@@ -4,7 +4,7 @@ Engine: tldraw 5.5.2 (pinned), React 19.3.0, Vite 8.3.4, Playwright 1.64.0.
 
 ## R1. Containment and layers
 
-Status: scenarios pass on `chromium` and `webkit` (19 of 19). Checkpoint 3.15 reached, owner decision pending on the clamp mechanism (see below).
+Status: scenarios pass on `chromium` and `webkit` (19 of 19). Checkpoint 3.15: the owner validated operation-level interpolation as the clamp mechanism (2026-10-11).
 
 | Behavior | How it is obtained | Engine hook | Passes without code? |
 |---|---|---|---|

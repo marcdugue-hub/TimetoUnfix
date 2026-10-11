@@ -35,19 +35,19 @@ Working rules for this change:
 - [x] 3.9 Write the failing tests of `Manual layer override` (2 scenarios) and see them fail
 - [x] 3.10 Verify arrange commands work and are not undone by later events, and verify the 2 tests pass
 - [x] 3.11 Write the failing tests of `Bases do not overlap by default` (7 scenarios), reading the setting from the document record with a default of enabled, and see them fail
-- [ ] 3.12 Apply the clamp at gesture level for move of one Base and of a rigid selection, and verify `Move stops at contact`, `Footprint includes overhanging members`, `Selection stops as one rigid body` and `Free area stays unconstrained` pass
-- [ ] 3.13 Apply the clamp to Base resize and member resize and verify `Resize stops at contact` and `Growing a member stops at contact` pass
-- [ ] 3.14 Apply the rule to paste, duplicate and creation and verify `Paste never produces overlapping Bases` passes
-- [ ] 3.15 Checkpoint R1: if gesture-level clamping was not feasible, switch to atomic revert, record the visible cost, and stop for the owner before going on; otherwise note "gesture level works" in the findings draft
-  - Status: 3.12 to 3.14 behaviors pass on both projects, but through operation-level interpolation in a store side effect, not the gesture level the task names. Left unticked until the owner validates the mechanism, see `findings-draft.md`.
+- [x] 3.12 Apply the clamp at gesture level for move of one Base and of a rigid selection, and verify `Move stops at contact`, `Footprint includes overhanging members`, `Selection stops as one rigid body` and `Free area stays unconstrained` pass
+- [x] 3.13 Apply the clamp to Base resize and member resize and verify `Resize stops at contact` and `Growing a member stops at contact` pass
+- [x] 3.14 Apply the rule to paste, duplicate and creation and verify `Paste never produces overlapping Bases` passes
+- [x] 3.15 Checkpoint R1: if gesture-level clamping was not feasible, switch to atomic revert, record the visible cost, and stop for the owner before going on; otherwise note "gesture level works" in the findings draft
+  - Status: owner validated operation-level interpolation (store side effect) as the mechanism on 2026-10-11, see `findings-draft.md`. 3.12 to 3.14 were met through it.
 
 ## 4. Document settings
 
-- [ ] 4.1 Write the failing tests of `Document settings menu` (1), `Base non-overlap switch` (5) and `Setting changes are not undoable` (1) and see them fail
-- [ ] 4.2 Store the setting in the document record, written with history ignored, and persist it with the engine's local persistence as a stand-in for the file, and verify `Setting is kept when the document is reopened` passes
-- [ ] 4.3 Build the in-app settings menu with stable test ids and verify `Open the settings menu` and `Enabled by default` pass
-- [ ] 4.4 Verify `Disabled allows overlap`, `Re-enabling moves nothing` and `Re-enabled rule applies to later gestures` pass
-- [ ] 4.5 Verify `Undo does not revert the setting` passes
+- [x] 4.1 Write the failing tests of `Document settings menu` (1), `Base non-overlap switch` (5) and `Setting changes are not undoable` (1) and see them fail
+- [x] 4.2 Store the setting in the document record, written with history ignored, and persist it with the engine's local persistence as a stand-in for the file, and verify `Setting is kept when the document is reopened` passes
+- [x] 4.3 Build the in-app settings menu with stable test ids and verify `Open the settings menu` and `Enabled by default` pass
+- [x] 4.4 Verify `Disabled allows overlap`, `Re-enabling moves nothing` and `Re-enabled rule applies to later gestures` pass
+- [x] 4.5 Verify `Undo does not revert the setting` passes
 
 ## 5. Post-it (R2)
 
