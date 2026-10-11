@@ -1,0 +1,41 @@
+# AGENTS.md
+
+Project context for all coding agents. Keep it short: domain knowledge lives in skills, decisions in `docs/decisions/`.
+
+## Project
+
+- Desktop editor (Mac, Linux, Windows) to build unFIX organization diagrams: an infinite, draw.io-like canvas with an unFIX symbol library. Free, open source, non-commercial.
+- Built on tldraw (React + TypeScript). The desktop shell (Electron or Tauri) is decided after the first spike.
+- v1 scope: Base level only. Product intent: `docs/prd.md`. Open product questions: `docs/open-questions.md`.
+
+## Collaboration
+
+- Challenge technical requests. When a request looks suboptimal, say so and propose a better-suited alternative, with its trade-offs, before implementing.
+- The user always makes the final call on technical choices. Explain the options clearly; never decide silently and never build on a choice the user has not validated.
+- Talk to the user in French. Code, specs, docs and commits are in English.
+
+## Workflow (SDD + TDD)
+
+- Specs drive code: no implementation without an OpenSpec change in `openspec/changes/`. Start with `/openspec-explore`, then `/openspec-propose`.
+- Test first: for every spec scenario, write the failing Playwright test, watch it fail, then implement.
+- Name each test `<Requirement> › <Scenario>`, exactly as in the spec.
+- Undo/redo (Cmd/Ctrl+Z) is a first-class requirement: one user gesture is one undoable step, and each is covered by an e2e test.
+- Never copy unFIX knowledge into specs: cite `unfix/` paths and load the `unfix-model` skill.
+
+## Git
+
+- You manage git; the user does not. One branch per OpenSpec change: `change/<name>`. Tell the user whenever you create or switch a branch.
+- Conventional Commits. After the bootstrap commit, never push directly to `main`; merge by pull request once CI is green.
+- Never commit a file larger than 20 MB. Big source material goes in a git-ignored `export_miro/` folder.
+
+## Boundaries
+
+- `unfix/` is read-only (maintained separately). Official unFIX images are documentation only and are never bundled in the app.
+- App icons come from `assets/pictos/` (open licenses). Never use Microsoft Office icons.
+
+## Where things are
+
+- Skills: `.agents/skills/` (symlinked from `.claude/skills`). `unfix-model` covers unFIX semantics and the visual norm.
+- Decisions: `docs/decisions/` (indexed, not loaded by default).
+- Telemetry: `ops/telemetry/`. Start agents with `ops/telemetry/launch.sh claude` (or `opencode`).
+- Build, test and e2e commands: none yet. The scaffold change adds them here.

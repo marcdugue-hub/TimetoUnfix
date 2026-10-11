@@ -1,0 +1,13 @@
+# Large source material (PDF, Miro exports, ...) stays local, never pushed.
+# Convention: any folder holding big files gets an export_miro/ subfolder.
+export_miro/
+
+# Local secrets and personal agent settings
+.env
+.claude/settings.local.json
+
+# Build artifacts
+node_modules/
+dist/
+
+.DS_Store

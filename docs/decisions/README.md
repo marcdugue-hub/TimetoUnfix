@@ -1,0 +1,15 @@
+# Decisions
+
+Short architecture decision records. Not loaded by default: read the one you need.
+
+| # | Decision | Status |
+|---|---|---|
+| [0001](0001-stack-and-deferred-shell.md) | Web UI in TypeScript; desktop shell chosen after the spike | Accepted |
+| [0002](0002-canvas-engine-tldraw.md) | tldraw as the canvas engine | Accepted |
+| [0003](0003-testing-strategy.md) | Test levels, Playwright, TDD rules | Accepted |
+| [0004](0004-licensing-and-assets.md) | Licenses and visual assets | Accepted |
+| [0005](0005-context-architecture.md) | How agent context is organized | Accepted |
+| [0006](0006-telemetry.md) | Development telemetry with OpenObserve | Accepted |
+| [0007](0007-git-workflow.md) | Git workflow | Accepted |
+
+Dates: all decided on 2026-10-11 during the initial discovery session.

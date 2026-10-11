@@ -1,0 +1,27 @@
+schema: spec-driven
+
+context: |
+  Project: desktop editor for unFIX organization diagrams (infinite draw.io-like canvas on tldraw, React + TypeScript).
+  Product intent: docs/prd.md. Decisions: docs/decisions/. Open questions: docs/open-questions.md.
+  unFIX knowledge lives in unfix/ and the unfix-model skill: load the skill and cite paths, never copy content.
+  Language: write all artifacts in English. Keep OpenSpec headings and SHALL/MUST keywords in English.
+  v1 scope is the Base level only. The user is free to do anything: no warnings, no hard unFIX constraints.
+
+rules:
+  specs:
+    - Every scenario must be verifiable end to end through the UI, with real user gestures.
+    - Give each requirement and scenario a stable, unique name; tests reuse it as "<Requirement> › <Scenario>".
+    - Cite unFIX facts by path under unfix/ instead of restating them.
+  tasks:
+    - For each spec scenario, the first task is to write the failing Playwright test, then the implementation task.
+    - Behavior that does not need a browser gets a Vitest test first.
+    - Undo/redo impact is a task of its own whenever the change adds a user gesture.
+  design:
+    - State which shell-dependent parts go through the HostAdapter.
+
+operations:
+  apply:
+    guidance:
+      - Run the new test and see it fail before writing implementation code.
+      - Never skip, weaken or delete a test to get to green.
+      - Work on the branch change/<change-name> and tell the user when creating or switching it.

@@ -1,0 +1,23 @@
+#!/bin/sh
+# Reject staged files larger than MAX_FILE_MB (default 20 MB).
+# Large source material belongs in an export_miro/ folder, which is git-ignored.
+# Enable once per clone:  git config core.hooksPath .githooks
+
+max_mb="${MAX_FILE_MB:-20}"
+max_bytes=$((max_mb * 1024 * 1024))
+list=$(mktemp)
+fail=0
+
+git -c core.quotepath=false diff --cached --name-only --diff-filter=ACM > "$list"
+
+while IFS= read -r file; do
+  size=$(git cat-file -s ":$file" 2>/dev/null) || continue
+  if [ "$size" -gt "$max_bytes" ]; then
+    echo "pre-commit: '$file' is $((size / 1024 / 1024)) MB (limit: ${max_mb} MB)." >&2
+    echo "  Move it to an export_miro/ folder (git-ignored) or unstage it." >&2
+    fail=1
+  fi
+done < "$list"
+
+rm -f "$list"
+exit "$fail"

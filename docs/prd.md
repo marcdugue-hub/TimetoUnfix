@@ -1,0 +1,70 @@
+# Product Requirements (v0, lean)
+
+Working name: TimetoUnfix. Written from the initial discovery session (2026-10-11).
+Anything marked **TBD** is not decided. Behavior at scenario level belongs in OpenSpec specs, not here.
+
+## 1. Goal
+
+Make it easy to build unFIX organization diagrams ("schémas unFIX") in a desktop application that behaves like draw.io, but is specialized for unFIX: its symbols, its nesting and its overlapping layers (Base, Turfs, Crews, Forums).
+
+## 2. Users
+
+- Individual practitioners (coaches, consultants, organization designers) who produce diagrams for workshops and slides. Primary user: the project owner.
+- **TBD**: validate this persona list and rank their needs.
+
+## 3. Product shape
+
+- A free-form, infinite canvas editor, not a semantic editor with automatic layout.
+- An unFIX symbol library whose shapes are typed (Base, Turf, Crews, Forums, people) and follow the official visual norm (see `unfix/02-lire-le-schema.md`).
+- Local-first desktop application for Mac, Linux and Windows. No account, no cloud, no real-time collaboration.
+- Free, open source, non-commercial.
+
+## 4. v1 scope
+
+In:
+
+- Infinite canvas; several Bases on the same canvas.
+- unFIX shapes at Base level: Base, Turf, the 7 Crew types, the 10 Forum types, people, Captain and Chair markers.
+- Overlapping layers and containment: moving or resizing a Base carries its members; default layering by shape type, adjustable by hand.
+- Titles and formatted text.
+- Images (JPG, PNG, SVG).
+- Post-its: formatted text, resizable, text auto-fitted to the post-it size.
+- Connectors between post-its (extension to other shapes **TBD**).
+- Reliable undo/redo (Cmd+Z on Mac, Ctrl+Z elsewhere).
+- Local document files (format **TBD**).
+- Export of diagrams (formats and granularity **TBD**; SVG and PNG are the priority).
+- UI in French and English, French by default.
+
+Out of v1:
+
+- unFIX annotations (Investment Horizons, Lifecycle Stages, Teaming Options) and scaling levels (League, Crowd).
+- Real-time collaboration, cloud storage, accounts.
+- Automatic layout, warnings or hard constraints on unFIX rules: the user does what they want.
+- A norm-conformance agent is a possible later idea, not planned.
+
+## 5. Principles
+
+- User freedom first: the editor never refuses or warns about a layout.
+- Fidelity to the unFIX visual norm, whose source of truth is `unfix/`.
+- Undo/redo is a headline requirement and is verified by end-to-end tests.
+- Every behavior is specified (OpenSpec) and covered by an end-to-end test.
+
+## 6. Constraints
+
+- Built on tldraw; desktop shell chosen after the first spike. See `docs/decisions/`.
+- Code under a permissive open-source license; unFIX-derived content stays CC BY-NC-SA.
+- Pictograms are open-license placeholders until replaced by in-house drawings.
+
+## 7. Success criteria
+
+**TBD.** Candidate to validate: a practitioner rebuilds the reference diagram `unfix/images/modele-complet-base.png` from scratch in a time to be set, with no fight against the tool and with undo behaving as expected.
+
+## 8. Known gaps
+
+Personas and priorities, performance targets (diagram size), accessibility, document format, export formats, multi-page documents, how images are stored in a file. See `docs/open-questions.md`.
+
+## 9. Sequencing
+
+1. Spike on tldraw: containment and layers, post-it, undo (first OpenSpec change).
+2. Scaffold: project setup, test harness, CI.
+3. Foundations, then unFIX shapes, then the rest of the v1 scope, as separate changes.

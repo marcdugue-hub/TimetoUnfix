@@ -1,0 +1,31 @@
+# Pictograms (placeholder set)
+
+Open-license line icons standing in for the unFIX pictograms. They are **not** the
+official unFIX artwork: the originals appear to come from Microsoft Office's icon
+library, which is licensed for use inside Microsoft apps only and cannot be
+redistributed in this repository.
+
+| File | unFIX concept | Upstream icon | Set | License |
+|---|---|---|---|---|
+| `base.svg` | Base | `house` | Lucide 1.55.0 | ISC |
+| `turf.svg` | Turf | `fence` | Lucide 1.55.0 | ISC |
+| `crew-value-stream.svg` | Value Stream Crew | `chart-no-axes-combined` | Lucide 1.55.0 | ISC |
+| `crew-governance.svg` | Governance Crew | `network` | Lucide 1.55.0 | ISC |
+| `crew-platform.svg` | Platform Crew | `train-track` | Lucide 1.55.0 | ISC |
+| `crew-facilitation.svg` | Facilitation Crew | `workflow` | Lucide 1.55.0 | ISC |
+| `crew-partnership.svg` | Partnership Crew | `handshake` | Lucide 1.55.0 | ISC |
+| `crew-experience.svg` | Experience Crew | `flower` | Lucide 1.55.0 | ISC |
+| `crew-capability.svg` | Capability Crew | `tools` | Tabler Icons 3.49.0 | MIT |
+| `forum-business-model.svg` | Business Model Forum | `stairs-up` | Tabler Icons 3.49.0 | MIT |
+| `forum-channel.svg` | Channel Forum | `shopping-cart` | Lucide 1.55.0 | ISC |
+| `forum-customer-journey.svg` | Customer Journey Forum | `footprints` | Lucide 1.55.0 | ISC |
+| `forum-functional.svg` | Functional Forum | `paint-roller` | Lucide 1.55.0 | ISC |
+| `forum-market.svg` | Market Forum | `store` | Lucide 1.55.0 | ISC |
+| `forum-organizational.svg` | Organizational Forum | `affiliate` | Tabler Icons 3.49.0 | MIT |
+| `forum-product.svg` | Product Forum | `gift` | Lucide 1.55.0 | ISC |
+| `forum-regional.svg` | Regional Forum | `globe` | Lucide 1.55.0 | ISC |
+| `forum-seasonal.svg` | Seasonal Forum | `rainbow` | Lucide 1.55.0 | ISC |
+| `forum-technological.svg` | Technological Forum | `usb` | Lucide 1.55.0 | ISC |
+
+Licenses: see `LICENSE-lucide.txt` (ISC, with MIT portions from Feather) and `LICENSE-tabler.txt` (MIT).
+Replace these placeholders with a final set before the first public release.
