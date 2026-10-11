@@ -29,11 +29,31 @@ Seeds for `/openspec-explore`. Decisions already taken are in `docs/decisions/`;
 - Multi-page documents: in or out of v1.
 - Connectors: only between post-its, or between any shapes.
 - How Captain and Chair markers are represented and attached to Crews and Forums.
-- Document settings: is changing a setting part of the undo history (default: no)? In-app menu or native shell menu (the latter goes through the `HostAdapter`)?
+- Document settings: in-app menu or native shell menu (the latter goes through the `HostAdapter`)? (Undo history: answered, a setting is not an undo step, see below.)
 - Base marker: linked to its detailed Base by identity or only by name? Does its outline carry the Base type? Navigation by click (later idea).
-- Base non-overlap: is exact contact without overlap tolerated? What does a stopped gesture look like (no message planned)?
+- Base non-overlap: should contact leave a visible margin? The spike stops at exact contact (0.25 micro-pixel short). See below for what a stopped gesture does.
 - Criteria for the parent Base when the rule is disabled (most avatars, then most surface): to test on the prototype.
-- Performance target: expected number of shapes per canvas.
+- Performance target: expected number of shapes per canvas. A baseline exists (10 Bases, 200 shapes, dragging stays at display refresh; the engaged clamp peaks at about one frame, see 0008).
 - Accessibility level.
 - Success criteria and the time budget for the reference diagram.
 - Code license (MIT or Apache-2.0) and when to make the repository public.
+
+## Answered by the spike (`docs/decisions/0008-tldraw-spike-findings.md`)
+
+- Setting changes are not undo steps: verified, and the scenario fails if the write is recorded.
+- Stopped gestures: the Base stays at contact, no message, no sliding along the edge; it follows the pointer again as soon as the pointer retreats.
+- Members follow a Base resize: each keeps its size and the relative position of its center. This was an assumption of the spike design (the PRD only says the Base "carries" its members) and it is what the running prototype does: to confirm by the owner.
+- Layering by type, manual override, overhanging members visible and selectable: work on the engine with the mechanisms of 0008.
+- Post-it auto-fit: derived, 8 to 72 px, no flicker.
+
+## New questions from the spike
+
+- Contact tolerance: is touching without overlap acceptable, and with what margin? (Refines the question above.)
+- A Base that already overlaps another when the rule is re-enabled: the spike lets a pair that overlaps at the start of a gesture move freely, so the user can always move Bases apart, and re-enabling moves nothing. Should a gesture be blocked instead, or allowed only while it does not worsen the overlap? No scenario covers it.
+- A member dragged out of Base A across Base B stops at contact until it is re-parented to B at drop. Acceptable, or should the pointer position decide earlier?
+- Placement of pasted, duplicated or created content that would overlap: the spike moves it along the line away from the overlapped Bases to the first free place. Is that the wanted outcome?
+- Keyboard nudge and rotation of a Base are covered by the same mechanism but have no scenario; to specify when the shapes are real.
+- Post-it below the minimum font size: clip (spike), scroll, or grow the note?
+- Undo skips selection-only steps and redo accepts Ctrl+Y: both are overrides of the engine's defaults, to confirm.
+- Persistence stand-in: the spike keeps the document in the browser's local storage so that "reopened" is testable; real open and save go through the `HostAdapter` in a later change.
+- Typing within about 100 ms of entering edit mode can be overwritten by the engine's start-up select-all: acceptable, or to guard in the real text shapes?

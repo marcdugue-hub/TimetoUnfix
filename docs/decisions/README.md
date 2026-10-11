@@ -11,5 +11,6 @@ Short architecture decision records. Not loaded by default: read the one you nee
 | [0005](0005-context-architecture.md) | How agent context is organized | Accepted |
 | [0006](0006-telemetry.md) | Development telemetry with OpenObserve | Accepted |
 | [0007](0007-git-workflow.md) | Git workflow | Accepted |
+| [0008](0008-tldraw-spike-findings.md) | tldraw spike: verdict per risk, workarounds, measures | Proposed |
 
-Dates: all decided on 2026-10-11 during the initial discovery session.
+Dates: all decided on 2026-10-11 during the initial discovery session and the spike that followed.

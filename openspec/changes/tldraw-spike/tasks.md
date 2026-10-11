@@ -77,8 +77,8 @@ Working rules for this change:
 
 ## 8. Findings and exit
 
-- [ ] 8.1 Write `docs/decisions/0008` with a verdict per risk (go, go with workaround, no-go), evidence, workaround and cost, the pinned engine version, the tuned constants, WebKit differences and the baseline measure, and add it to the `docs/decisions/README.md` index
-- [ ] 8.2 Update `docs/open-questions.md` with the answers and the new questions found, including the resize assumption, contact tolerance and the already-overlapping case
+- [x] 8.1 Write `docs/decisions/0008` with a verdict per risk (go, go with workaround, no-go), evidence, workaround and cost, the pinned engine version, the tuned constants, WebKit differences and the baseline measure, and add it to the `docs/decisions/README.md` index
+- [x] 8.2 Update `docs/open-questions.md` with the answers and the new questions found, including the resize assumption, contact tolerance and the already-overlapping case
 - [ ] 8.3 Ask the owner whether the spike scenario tests are kept (skipped until real shapes exist) or removed with the spike code
 - [ ] 8.4 Remove `src/spike/` shapes (and the tests if the owner chose so), then verify the build, the lint and the harness smoke test still pass on both projects
 - [ ] 8.5 Present the findings to the owner and wait for their go before any further change
