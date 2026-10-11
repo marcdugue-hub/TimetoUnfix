@@ -81,4 +81,4 @@ Working rules for this change:
 - [x] 8.2 Update `docs/open-questions.md` with the answers and the new questions found, including the resize assumption, contact tolerance and the already-overlapping case
 - [x] 8.3 Ask the owner whether the spike scenario tests are kept (skipped until real shapes exist) or removed with the spike code
 - [x] 8.4 Remove `src/spike/` shapes (and the tests if the owner chose so), then verify the build, the lint and the harness smoke test still pass on both projects
-- [ ] 8.5 Present the findings to the owner and wait for their go before any further change
+- [x] 8.5 Present the findings to the owner and wait for their go before any further change
