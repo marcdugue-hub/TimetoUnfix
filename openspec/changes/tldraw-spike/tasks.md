@@ -19,8 +19,8 @@ Working rules for this change:
 
 ## 2. Pure geometry (Vitest first)
 
-- [ ] 2.1 Write failing Vitest tests: footprint includes overhanging members; overlap detection for ellipse, rectangle and rotated rectangle; clamp of a translation returns exact contact; clamp of a scale; one result for a set of shapes; unconstrained transform returned in full; a pair already overlapping at the start does not constrain; and see them fail
-- [ ] 2.2 Implement footprint, overlap and bisection clamp as pure functions and verify the Vitest tests pass
+- [x] 2.1 Write failing Vitest tests: footprint includes overhanging members; overlap detection for ellipse, rectangle and rotated rectangle; clamp of a translation returns exact contact; clamp of a scale; one result for a set of shapes; unconstrained transform returned in full; a pair already overlapping at the start does not constrain; and see them fail
+- [x] 2.2 Implement footprint, overlap and bisection clamp as pure functions and verify the Vitest tests pass
 
 ## 3. Containment and layers (R1)
 
