@@ -51,14 +51,14 @@ Working rules for this change:
 
 ## 5. Post-it (R2)
 
-- [ ] 5.1 Write the failing tests of `Post-it text editing` (3 scenarios) and see them fail
-- [ ] 5.2 Implement the post-it shape with rich text, bold and italic, and verify the 3 tests pass
-- [ ] 5.3 Write the failing tests of `Post-it resize` (2 scenarios) and see them fail
-- [ ] 5.4 Implement handle resize keeping text and formatting and verify the 2 tests pass
-- [ ] 5.5 Write the failing tests of `Text fits the post-it` (4 scenarios), asserting invariants and not exact sizes, and see them fail
-- [ ] 5.6 Implement derived auto-fit by bisection and verify the 4 tests pass on both projects
-- [ ] 5.7 Tune the minimum and maximum font sizes, check a long text for cost and flicker, and record the constants and the behavior below the minimum in the findings draft
-- [ ] 5.8 Checkpoint R2: if rich text or auto-fit cannot satisfy the scenarios, stop for the owner with the evidence
+- [x] 5.1 Write the failing tests of `Post-it text editing` (3 scenarios) and see them fail
+- [x] 5.2 Implement the post-it shape with rich text, bold and italic, and verify the 3 tests pass
+- [x] 5.3 Write the failing tests of `Post-it resize` (2 scenarios) and see them fail
+- [x] 5.4 Implement handle resize keeping text and formatting and verify the 2 tests pass
+- [x] 5.5 Write the failing tests of `Text fits the post-it` (4 scenarios), asserting invariants and not exact sizes, and see them fail
+- [x] 5.6 Implement derived auto-fit by bisection and verify the 4 tests pass on both projects
+- [x] 5.7 Tune the minimum and maximum font sizes, check a long text for cost and flicker, and record the constants and the behavior below the minimum in the findings draft
+- [x] 5.8 Checkpoint R2: if rich text or auto-fit cannot satisfy the scenarios, stop for the owner with the evidence
 
 ## 6. Undo and redo (R3)
 

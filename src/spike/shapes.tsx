@@ -13,6 +13,7 @@ import {
 	type TLShape,
 	type Vec,
 } from 'tldraw'
+import { SpikePostitUtil } from './postit'
 import { BASE_TYPE } from './world'
 
 declare module 'tldraw' {
@@ -166,4 +167,10 @@ export class SpikeCrewUtil extends SpikeMemberUtil {
 	readonly stroke = '#000000'
 }
 
-export const spikeShapeUtils = [SpikeBaseUtil, SpikeForumUtil, SpikeTurfUtil, SpikeCrewUtil]
+export const spikeShapeUtils = [
+	SpikeBaseUtil,
+	SpikeForumUtil,
+	SpikeTurfUtil,
+	SpikeCrewUtil,
+	SpikePostitUtil,
+]

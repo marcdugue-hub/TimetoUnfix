@@ -12,6 +12,7 @@ import {
 	footprintsOnPage,
 	isBehind,
 	openEditor,
+	POSTIT,
 	readShape,
 	readShapes,
 	resizeByHandle,
@@ -199,11 +200,15 @@ test.describe('Default layering by shape type', () => {
 		await seedBase(page, B, B_AT)
 		await seedShape(page, CREW, 'shape:crew', { x: 50, y: 100 }, { w: 140, h: 40 }, A)
 		await seedShape(page, FORUM, 'shape:forum', { x: 50, y: 60 }, { w: 120, h: 100 }, B)
+		// A post-it ranks above a Crew: without rank-based placement the engine would drop
+		// the re-parented Crew on top of it.
+		await seedShape(page, POSTIT, 'shape:note', { x: 120, y: 90 }, { w: 90, h: 90 }, B)
 
 		await drag(page, await centerOf(page, 'shape:crew'), await centerOf(page, 'shape:forum'))
 
 		expect((await readShape(page, 'shape:crew')).parentId).toBe(B)
 		expect(await isBehind(page, 'shape:forum', 'shape:crew')).toBe(true)
+		expect(await isBehind(page, 'shape:crew', 'shape:note')).toBe(true)
 	})
 })
 

@@ -101,14 +101,46 @@ export async function redoCtrlY(page: Page): Promise<void> {
 	await page.keyboard.press('Control+y')
 }
 
-/** Types text in the focused editable (post-it or geo label) with real key events. */
+/**
+ * Types text in the focused editable (post-it or geo label) with real key events, at a
+ * pace a person can reach, then waits for the last character to be applied. Back to back,
+ * the engine's rich text editor applies characters after later key events, which moves
+ * the caret off by one.
+ */
 export async function typeText(page: Page, text: string): Promise<void> {
-	await page.keyboard.type(text)
+	await page.keyboard.type(text, { delay: 15 })
+	const last = text.slice(-1)
+	if (last && last !== '\n') {
+		await page.waitForFunction((ch) => {
+			const el = document.activeElement
+			return !el || !(el as HTMLElement).isContentEditable || (el.textContent ?? '').endsWith(ch)
+		}, last)
+	}
+	await page.evaluate(
+		() =>
+			new Promise((resolve) =>
+				requestAnimationFrame(() => requestAnimationFrame(() => resolve(null))),
+			),
+	)
 }
 
 /** Leaves the text edit mode of the current shape. */
 export async function exitEdit(page: Page): Promise<void> {
 	await page.keyboard.press('Escape')
+}
+
+/**
+ * Waits until the rich text editor of the edited shape is created, focused and past the
+ * engine's own start-up timer (selection of the text, final focus, about 100 ms). Keys
+ * sent earlier can be applied before that selection and be overwritten by it.
+ */
+export async function waitForTextEditor(page: Page): Promise<void> {
+	await page.waitForFunction(() => {
+		const editor = window.__e2e?.editor
+		const active = document.activeElement as HTMLElement | null
+		return Boolean(editor?.getRichTextEditor()) && Boolean(active?.isContentEditable)
+	})
+	await page.waitForTimeout(150)
 }
 
 export async function isEditing(page: Page): Promise<boolean> {

@@ -15,7 +15,7 @@ Status: scenarios pass on `chromium` and `webkit` (19 of 19). Checkpoint 3.15: t
 | Manual layer override | none needed: rank is not re-applied | arrange commands | passes without code |
 | Non-overlap | see below | store side effects | no: custom |
 
-Weak test noted: `Re-parented shape is layered by type in its new Base` passes without the layering code, because the engine drops a re-parented shape on top, and a Crew is the top rank among Forum, Turf and Crew. It becomes discriminating once a post-it (rank above Crew) is present in the target Base.
+Weak test found and fixed: `Re-parented shape is layered by type in its new Base` passed without the layering code, because the engine drops a re-parented shape on top. A post-it (rank above Crew) now sits in the target Base, which makes it fail without the code (mutation checked).
 
 ### Non-overlap: which mechanism
 
@@ -47,3 +47,24 @@ Why not option 1 here: translating exposes a protected `updateShapes` hook, but 
 - Contact tolerance: the clamp stops 0.25 micro-pixel short of contact.
 - Member dragged from a Base through another Base: sticks at contact until re-parented.
 - Member growth overlapping a neighbor Base when its own Base is not moving: clamped (scenario `Growing a member stops at contact`).
+
+## R2. Post-it
+
+Status: 9 of 9 scenarios pass on `chromium` and `webkit`, 8 repeats each with no failure (144 runs).
+
+- Shape: custom `ShapeUtil` with `w`, `h`, `richText`; text drawn and edited with the engine's own `RichTextLabel` (TipTap). Bold and italic work with keyboard shortcuts and the engine's contextual toolbar. No custom editor needed.
+- Auto-fit: derived, never stored. Bisection on whole pixels with `editor.textMeasure.measureHtml` (the engine's hidden measuring element), computed in render with `useMemo`, so there is no second pass and no flicker. The size is exposed as `data-fontsize`.
+- Constants: `MIN_FONT_SIZE` 8, `MAX_FONT_SIZE` 72 (px), padding 12, line height 1.3, minimum box 60 x 60.
+- Cost: a post-it with 400 words renders and fits in under one frame pair on both engines (23 to 42 ms including two animation frames of the probe itself).
+- Below the minimum: the text is clipped (`overflow: hidden`); a 400 word text in 200 x 200 is rendered at 8 px, 940 px tall, and clipped. Not specified: clip, scroll or grow the note is an open question for the owner.
+- Mutation checked: with the font range collapsed to a constant, the four `Text fits the post-it` scenarios fail.
+
+### Facts about the engine's rich text editor (these cost test time, they matter for the real shapes)
+
+- Keys sent back to back are partly dropped or applied out of order: 16 `ArrowLeft` sent without pause left the caret off by up to 3 characters (about 1 run in 4 on the built-in note too, measured). One animation frame between presses removed it.
+- Typing within about 100 ms of entering edit mode can be overwritten: on double-click the engine selects all text from a start-up timer, after the first typed characters. Measured: the post-it lost its first character in 2 runs of 16; the built-in note in 0 of 16. Tests wait for the editor to be created and the timer to pass.
+- On macOS, `Home` and `End` scroll instead of moving the caret, so tests use `Meta+ArrowDown` there.
+- `Cmd+A` then typing replaces the whole text in one step.
+- Clicking a toolbar-less shape: the post-it tool is a custom tool state (click to create, then `startEditingShapeWithRichText`) with a toolbar entry through `components.Toolbar` and `overrides.tools`.
+- Moving focus to a real `<input>` in a menu makes the canvas shortcuts ignore the next key press: the settings option is a `button role="switch"`, so undo works right after toggling.
+- Selecting then clicking on empty canvas is itself an undo step in the engine (deselect). Not a defect; tests of undo do not click the canvas in between.
