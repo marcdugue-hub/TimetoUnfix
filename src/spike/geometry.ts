@@ -201,6 +201,31 @@ export function clampFraction(moving: Movable[], fixed: Footprint[]): number {
 	return clampPairs(items, pairs)
 }
 
+type Box = [number, number, number, number]
+
+function footprintBox(fp: Footprint): Box {
+	let minX = Number.POSITIVE_INFINITY
+	let minY = Number.POSITIVE_INFINITY
+	let maxX = Number.NEGATIVE_INFINITY
+	let maxY = Number.NEGATIVE_INFINITY
+	for (const poly of fp) {
+		const [a, b, c, d] = polygonBounds(poly)
+		if (a < minX) minX = a
+		if (b < minY) minY = b
+		if (c > maxX) maxX = c
+		if (d > maxY) maxY = d
+	}
+	return [minX, minY, maxX, maxY]
+}
+
+function unionBox(a: Box, b: Box): Box {
+	return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]
+}
+
+function boxesMeet(a: Box, b: Box): boolean {
+	return a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
+}
+
 function clampPairs(items: Movable[], candidates: [number, number][]): number {
 	const starts = new Map<number, Footprint>()
 	const startOf = (i: number): Footprint => {
@@ -211,8 +236,22 @@ function clampPairs(items: Movable[], candidates: [number, number][]): number {
 		}
 		return fp
 	}
-	// Pairs that already overlap at the start never constrain the gesture.
-	const pairs = candidates.filter(([i, j]) => !footprintsOverlap(startOf(i), startOf(j)))
+	// Swept box of an item: every vertex moves linearly with `t`, so the item stays inside
+	// the union of its boxes at the start and at the end of the request.
+	const swept = new Map<number, Box>()
+	const sweptOf = (i: number): Box => {
+		let box = swept.get(i)
+		if (!box) {
+			box = unionBox(footprintBox(startOf(i)), footprintBox((items[i] as Movable).at(1)))
+			swept.set(i, box)
+		}
+		return box
+	}
+	// Pairs that already overlap at the start never constrain the gesture, and pairs whose
+	// swept boxes are apart can never meet.
+	const pairs = candidates.filter(
+		([i, j]) => boxesMeet(sweptOf(i), sweptOf(j)) && !footprintsOverlap(startOf(i), startOf(j)),
+	)
 	if (pairs.length === 0) return 1
 
 	const blocked = (t: number): boolean => {

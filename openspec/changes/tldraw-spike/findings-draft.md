@@ -100,3 +100,33 @@ Consequences to confirm with the owner:
 
 - A stopping point on every shape change makes 11 of the 15 fail, so the passing tests can fail.
 - Without the skipping wrapper `Undo after the edit session reaches the previous gesture` fails and nothing else.
+
+## R4. WebKit and cross-engine run
+
+Playwright 1.64.0, WebKit 27.2 (build 2370) against Chromium, on macOS 26 (Darwin 25.5). Whole suite: 54 tests per project, 108 runs, all pass; 5 to 8 repeat runs of the editing and undo suites with no failure.
+
+Differences and accommodations:
+
+- No scenario behaves differently on the two engines and no product code is engine specific.
+- Same font sizes on both engines for the five probe texts (27, 14, 34, 64, 72 px) on this host. Both use the same system font here: on a Linux or Windows host the numbers will differ, which is why the tests assert invariants.
+- Test-only accommodations, valid on both engines: pacing of key events, waiting for the rich text editor start-up (see R2), `Home` and `End` replaced on macOS, a wait between copy and paste.
+- One unexplained run: WebKit failed 4 scenarios once, in a full parallel run right after dependency changes (the dev server was reoptimizing); the same scenarios passed in every one of the following runs (more than ten full runs). Not reproduced.
+- Playwright's UA for Chromium is a Windows one while its `navigator.platform` follows the host, so tldraw sees Chromium as non-macOS. The Redo scenario for the platform therefore presses the host's own shortcut and the Ctrl+Y scenario emulates Linux explicitly.
+- Limit that remains: Playwright's WebKit is not WKWebView (macOS shell) nor WebKitGTK (Linux shell). The packaged-app smoke test of decision 0003 stays the real answer for the shell choice.
+
+## Baseline measure (information only)
+
+Scene: 10 Bases and 200 shapes (19 members each), dragging one Base with its members.
+
+| Situation | Chromium | WebKit |
+|---|---|---|
+| Frame interval, rule off (mean, max) | 16.8 ms, 33 ms | 16.7 ms, 31 ms |
+| Frame interval, rule on, free movement | 16.7 ms, 33 ms | 16.8 ms, 35 ms |
+| Frame interval, rule on, clamp engaged | 16.8 ms, 33 ms | 16.7 ms, 29 ms |
+| Synchronous cost of one move operation, rule off | 0.0 ms | 0.0 ms |
+| ... rule on, free movement (mean, p95) | 0.5 ms, 0.8 ms | 0.5 ms, 1 ms |
+| ... rule on, clamp engaged (mean, p95, max) | 7.2 ms, 15 ms, 18 ms | 5.4 ms, 11 ms, 20 ms |
+
+The frame interval is bound by the display refresh. Engaged clamping reaches 18 to 20 ms in the worst operation, about one frame, with 64 samples and 40 bisection steps on polygons rebuilt at each step.
+
+Finding while measuring: before a swept-box prefilter, a free move cost 14 to 21 ms per operation, because the tunnel guard sampled the whole request even far from any other Base. Pairs whose swept boxes cannot meet are now skipped, which brought it to 0.5 ms. The measure lives in `e2e/baseline-measure.spec.ts` and runs with `MEASURE=1`.

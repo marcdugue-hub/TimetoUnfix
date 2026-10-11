@@ -72,8 +72,8 @@ Working rules for this change:
 
 ## 7. Cross-engine run and baseline measure (R4)
 
-- [ ] 7.1 Run the whole suite on `chromium` and `webkit` and list every scenario that differs or needed an engine-specific accommodation
-- [ ] 7.2 Measure frame time while dragging a Base with its members among 10 Bases and about 200 shapes, with the clamp active and inactive, and record the figures as information
+- [x] 7.1 Run the whole suite on `chromium` and `webkit` and list every scenario that differs or needed an engine-specific accommodation
+- [x] 7.2 Measure frame time while dragging a Base with its members among 10 Bases and about 200 shapes, with the clamp active and inactive, and record the figures as information
 
 ## 8. Findings and exit
 
