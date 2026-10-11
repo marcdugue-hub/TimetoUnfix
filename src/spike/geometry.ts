@@ -28,6 +28,11 @@ export interface BoxSpec {
 
 /** Penetration below this depth counts as touching, not overlapping. */
 const EPSILON = 1e-6
+/**
+ * The clamp stops where penetration is at most this, a quarter of the tolerance, so a
+ * clamped position is touching with margin and never sits on the edge of the tolerance.
+ */
+const CLAMP_TOLERANCE = EPSILON / 4
 const ELLIPSE_SEGMENTS = 180
 const SAMPLES = 64
 const BISECTIONS = 40
@@ -95,8 +100,31 @@ function project(poly: Poly, ax: number, ay: number): [number, number] {
 	return [min, max]
 }
 
+function polygonBounds(poly: Poly): [number, number, number, number] {
+	let minX = Number.POSITIVE_INFINITY
+	let minY = Number.POSITIVE_INFINITY
+	let maxX = Number.NEGATIVE_INFINITY
+	let maxY = Number.NEGATIVE_INFINITY
+	for (const p of poly) {
+		if (p.x < minX) minX = p.x
+		if (p.y < minY) minY = p.y
+		if (p.x > maxX) maxX = p.x
+		if (p.y > maxY) maxY = p.y
+	}
+	return [minX, minY, maxX, maxY]
+}
+
 /** Separating axis test for two convex polygons. Touching is not overlapping. */
-export function polygonsOverlap(a: Poly, b: Poly): boolean {
+export function polygonsOverlap(a: Poly, b: Poly, tolerance = EPSILON): boolean {
+	// Cheap rejection on bounding boxes before the full test.
+	const [aMinX, aMinY, aMaxX, aMaxY] = polygonBounds(a)
+	const [bMinX, bMinY, bMaxX, bMaxY] = polygonBounds(b)
+	if (
+		Math.min(aMaxX, bMaxX) - Math.max(aMinX, bMinX) <= tolerance ||
+		Math.min(aMaxY, bMaxY) - Math.max(aMinY, bMinY) <= tolerance
+	) {
+		return false
+	}
 	for (const poly of [a, b]) {
 		for (let i = 0; i < poly.length; i++) {
 			const p = poly[i] as Pt
@@ -107,16 +135,16 @@ export function polygonsOverlap(a: Poly, b: Poly): boolean {
 			const ay = -(q.x - p.x) / len
 			const [aMin, aMax] = project(a, ax, ay)
 			const [bMin, bMax] = project(b, ax, ay)
-			if (Math.min(aMax, bMax) - Math.max(aMin, bMin) <= EPSILON) return false
+			if (Math.min(aMax, bMax) - Math.max(aMin, bMin) <= tolerance) return false
 		}
 	}
 	return true
 }
 
-export function footprintsOverlap(a: Footprint, b: Footprint): boolean {
+export function footprintsOverlap(a: Footprint, b: Footprint, tolerance = EPSILON): boolean {
 	for (const pa of a) {
 		for (const pb of b) {
-			if (polygonsOverlap(pa, pb)) return true
+			if (polygonsOverlap(pa, pb, tolerance)) return true
 		}
 	}
 	return false
@@ -163,24 +191,42 @@ export function scaling(fp: Footprint, anchor: Pt, sx: number, sy: number): Mova
  * cannot tunnel through a thin Base.
  */
 export function clampFraction(moving: Movable[], fixed: Footprint[]): number {
+	// Every moving item against every fixed footprint, and against the other moving items:
+	// a rigid set keeps its mutual state, but members of a set may move differently.
+	const items: Movable[] = [...moving, ...fixed.map((fp): Movable => ({ at: () => fp }))]
 	const pairs: [number, number][] = []
-	const starts = moving.map((m) => m.at(0))
 	for (let i = 0; i < moving.length; i++) {
-		for (let j = 0; j < fixed.length; j++) {
-			if (!footprintsOverlap(starts[i] as Footprint, fixed[j] as Footprint)) pairs.push([i, j])
-		}
+		for (let j = i + 1; j < items.length; j++) pairs.push([i, j])
 	}
+	return clampPairs(items, pairs)
+}
+
+function clampPairs(items: Movable[], candidates: [number, number][]): number {
+	const starts = new Map<number, Footprint>()
+	const startOf = (i: number): Footprint => {
+		let fp = starts.get(i)
+		if (!fp) {
+			fp = (items[i] as Movable).at(0)
+			starts.set(i, fp)
+		}
+		return fp
+	}
+	// Pairs that already overlap at the start never constrain the gesture.
+	const pairs = candidates.filter(([i, j]) => !footprintsOverlap(startOf(i), startOf(j)))
 	if (pairs.length === 0) return 1
 
 	const blocked = (t: number): boolean => {
 		const cache = new Map<number, Footprint>()
-		for (const [i, j] of pairs) {
-			let at = cache.get(i)
-			if (!at) {
-				at = (moving[i] as Movable).at(t)
-				cache.set(i, at)
+		const at = (i: number): Footprint => {
+			let fp = cache.get(i)
+			if (!fp) {
+				fp = (items[i] as Movable).at(t)
+				cache.set(i, fp)
 			}
-			if (footprintsOverlap(at, fixed[j] as Footprint)) return true
+			return fp
+		}
+		for (const [i, j] of pairs) {
+			if (footprintsOverlap(at(i), at(j), CLAMP_TOLERANCE)) return true
 		}
 		return false
 	}

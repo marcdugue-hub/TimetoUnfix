@@ -24,21 +24,22 @@ Working rules for this change:
 
 ## 3. Containment and layers (R1)
 
-- [ ] 3.1 Write the failing tests of `Membership by drop` (4 scenarios) and see them fail
-- [ ] 3.2 Implement the Base shape (non-clipping, receives children) and re-parenting on drop at the pointer position, and verify the 4 tests pass
-- [ ] 3.3 Write the failing test of `Members follow Base resize` (1 scenario) and see it fail
-- [ ] 3.4 Implement relative-position carrying on Base resize and verify the test passes
-- [ ] 3.5 Write the failing tests of `Members are not clipped by their Base` (2 scenarios) and see them fail
-- [ ] 3.6 Make overhanging members visible and selectable and verify the 2 tests pass
-- [ ] 3.7 Write the failing tests of `Default layering by shape type` (3 scenarios) and see them fail
-- [ ] 3.8 Implement rank-based placement at creation and re-parenting using the placeholder Forum, Turf and Crew bar shapes, and verify the 3 tests pass
-- [ ] 3.9 Write the failing tests of `Manual layer override` (2 scenarios) and see them fail
-- [ ] 3.10 Verify arrange commands work and are not undone by later events, and verify the 2 tests pass
-- [ ] 3.11 Write the failing tests of `Bases do not overlap by default` (7 scenarios), reading the setting from the document record with a default of enabled, and see them fail
+- [x] 3.1 Write the failing tests of `Membership by drop` (4 scenarios) and see them fail
+- [x] 3.2 Implement the Base shape (non-clipping, receives children) and re-parenting on drop at the pointer position, and verify the 4 tests pass
+- [x] 3.3 Write the failing test of `Members follow Base resize` (1 scenario) and see it fail
+- [x] 3.4 Implement relative-position carrying on Base resize and verify the test passes
+- [x] 3.5 Write the failing tests of `Members are not clipped by their Base` (2 scenarios) and see them fail
+- [x] 3.6 Make overhanging members visible and selectable and verify the 2 tests pass
+- [x] 3.7 Write the failing tests of `Default layering by shape type` (3 scenarios) and see them fail
+- [x] 3.8 Implement rank-based placement at creation and re-parenting using the placeholder Forum, Turf and Crew bar shapes, and verify the 3 tests pass
+- [x] 3.9 Write the failing tests of `Manual layer override` (2 scenarios) and see them fail
+- [x] 3.10 Verify arrange commands work and are not undone by later events, and verify the 2 tests pass
+- [x] 3.11 Write the failing tests of `Bases do not overlap by default` (7 scenarios), reading the setting from the document record with a default of enabled, and see them fail
 - [ ] 3.12 Apply the clamp at gesture level for move of one Base and of a rigid selection, and verify `Move stops at contact`, `Footprint includes overhanging members`, `Selection stops as one rigid body` and `Free area stays unconstrained` pass
 - [ ] 3.13 Apply the clamp to Base resize and member resize and verify `Resize stops at contact` and `Growing a member stops at contact` pass
 - [ ] 3.14 Apply the rule to paste, duplicate and creation and verify `Paste never produces overlapping Bases` passes
 - [ ] 3.15 Checkpoint R1: if gesture-level clamping was not feasible, switch to atomic revert, record the visible cost, and stop for the owner before going on; otherwise note "gesture level works" in the findings draft
+  - Status: 3.12 to 3.14 behaviors pass on both projects, but through operation-level interpolation in a store side effect, not the gesture level the task names. Left unticked until the owner validates the mechanism, see `findings-draft.md`.
 
 ## 4. Document settings
 
