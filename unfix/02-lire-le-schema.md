@@ -139,7 +139,7 @@ Ordre de pose qu'utilise la série d'atelier (A) : **Base (type d'abord) → Val
 
 | ID | Règle | Preuve |
 |---|---|---|
-| **P1** | Une personne = **un avatar rond** (émoji) sur disque **blanc** | K E A |
+| **P1** | Une personne = **un avatar rond** (émoji) sur disque **blanc**. L'image est libre en pratique (photo, illustration) : voir **H1** et **H2** dans [17](17-regles-implicites.md) | K E A (+P) |
 | **P2** | La personne qui porte le **rôle de tête** de l'équipe est marquée par un **disque gris à double contour** : en général **un par Crew ou Forum**. Dans la Governance Crew, **tous** peuvent l'être (Chiefs) | K E (+I) |
 | **P3** | Les avatars sont **alignés dans la barre**, après le nom et les étoiles, à **espacement régulier** ; dans une barre verticale, **empilés au milieu**, entre le libellé et l'icône | E A |
 | **P4** | **Un même avatar peut apparaître dans plusieurs Crews** (une personne = plusieurs appartenances) | A |

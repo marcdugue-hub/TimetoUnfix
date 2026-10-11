@@ -26,7 +26,7 @@ The knowledge lives in `unfix/` (French, read-only). This skill routes to it and
 | Team Identity Starter Kit (21 fields, 7 application levels) | `unfix/13-team-identity-starter-kit.md` |
 | How unFIX is presented in a client workshop (13-step build-up) | `unfix/14-presentation-atelier-client.md` |
 | The visual kit (shapes, sizes, avatars) and the 4 example diagrams | `unfix/15-kit-visuel-et-exemples.md` |
-| Implicit practice rules (Bases do not overlap, Base footprint, Base inside a Base) | `unfix/17-regles-implicites.md` |
+| Implicit practice rules (Bases do not overlap, Base footprint, Base inside a Base, free avatar image) | `unfix/17-regles-implicites.md` |
 | The 82 cards, EN and FR images and transcribed texts | `unfix/cartes/README.md` |
 
 Reference images: `unfix/images/` (`modele-complet-base.png` = Base-level diagram; `cartes-*.png` = card sheets) and `unfix/images/kit/` (`kit-formes.png` = every shape of the kit; `exemple-1..4-*.png` = the four example diagrams, one per Base type).
@@ -68,7 +68,7 @@ Full table, evidence levels and exclusions: `unfix/02-lire-le-schema.md`. Eviden
 | Technological Forum rim | `#fdbbec` | USB cable |
 | Turf | fill `#d9d9d9`, border `#bfbfbf`, square corners | picket fence |
 | Base | black outline, no fill | house, bottom-centered on the outline |
-| Avatar | white disc + yellow emoji `#ffb02e` | - |
+| Avatar | white disc + yellow emoji `#ffb02e` (the kit's faces match the Fluent Emoji Flat style; the image is free, see H1) | - |
 | Lead avatar | light grey disc (about `#d8d8d8`) with double ring | - |
 
 Crew outline and text: black `#000000`. The six other Forum types have no shape in the kit (card colors in `unfix/04-forums.md`).
@@ -108,7 +108,7 @@ Fully Integrated = **solid**; Strongly Aligned = **long dashes**; Loosely Aligne
 
 | ID | Rule |
 |---|---|
-| P1 | One person = one round emoji avatar on a white disc. |
+| P1 | One person = one round avatar on a white disc; the kit draws an emoji, the image is free in practice (H1). |
 | P2 | The team lead (Captain / Chair / Chief) is a **grey disc with a double ring**, usually one per Crew or Forum; in a Governance Crew every member may carry it. |
 | P3 | Avatars sit in the bar after the name and stars, evenly spaced; in a vertical bar they stack in the middle. |
 | P4 | The same avatar may appear in several Crews. |
@@ -123,7 +123,7 @@ Fully Integrated = **solid**; Strongly Aligned = **long dashes**; Loosely Aligne
 | F1 | A **house** placed in a stream bar means that stream is itself a Base. |
 | F2 | That Base may be drawn outside the circle with its own outline (its own Base type). |
 
-### Implicit practice (B, evidence P)
+### Implicit practice (B and H, evidence P)
 
 Source: `unfix/17-regles-implicites.md`. Conventions of practice, not written by unFIX.
 
@@ -133,6 +133,8 @@ Source: `unfix/17-regles-implicites.md`. Conventions of practice, not written by
 | B2 | A Base's footprint is its circle plus the members that overhang it; the footprint is what must not touch another. |
 | B3 | An overlap may be drawn on purpose to show an organization problem: B1 is a default, not a law of the model. |
 | B4 | A Base that belongs to another Base is a small ring with a house inside and its name below; its detail is a separate Base (variant of F1 and F2). |
+| H1 | An avatar's image is free: smiley (default, as in the kit), photo, illustration. |
+| H2 | An avatar's meaning is carried by its surround (white disc, grey double ring for the lead, P2), not by the image (interpretation, to confirm for photos). |
 
 ### Not established (do not invent)
 
@@ -147,4 +149,5 @@ No absolute sizes, no spacing or alignment rule, no limits on avatars per bar, b
 - Example diagrams are illustrations of the four Base types only; their content is not domain guidance. Mappings to other frameworks are out of scope for this skill.
 - Names used in the user's client-workshop deck (`14`) are fictional; reuse neither the example company name nor its people's names.
 - App icons are placeholders in `assets/pictos/`, not the official artwork. Official images are documentation only.
+- Avatar images (emoji sets, drawn people) are open-license collections in `assets/avatars/`; licenses and attribution duties are in `assets/README.md`. Do not bundle a set without checking its row there (OpenMoji is share-alike).
 - The product lets the user do anything: do not encode unFIX rules as hard constraints or warnings; visual rules are defaults and style, not validation. The single exception is B1 (Bases do not overlap), a default the user can disable per document.

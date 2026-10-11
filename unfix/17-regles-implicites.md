@@ -28,7 +28,20 @@ Cette fiche rassemble des règles que les praticiens unFIX appliquent **sans les
         Nom B                     avec tous ses détails
 ```
 
-## 2. Ce que ces règles ne disent pas
+## 2. Les personnes (avatars)
+
+Complète P1 à P6 ([02](02-lire-le-schema.md) §5). Le préfixe **H** désigne les règles sur les humains représentés ; il évite la confusion entre le code de preuve **P** et les identifiants P1–P6.
+
+| ID | Règle | Preuve |
+|---|---|---|
+| **H1** | **L'image d'un avatar est libre.** Le kit dessine un smiley (émoji), mais la pratique accepte toute sorte d'avatar : smiley, **photo**, illustration, etc. Un smiley est le choix par défaut, pas une obligation | P |
+| **H2** | Le **sens** d'un avatar est porté par son **entourage** (disque blanc, disque gris à double contour pour la tête d'équipe, voir P2 et [15](15-kit-visuel-et-exemples.md) §2.6), **non par l'image**. Changer l'image ne change pas la lecture du schéma | P + I |
+
+Source : le propriétaire du projet, d'après le PDF du kit (`export_miro/Organisation_Pr_voyance_Individuelle.pdf`, voir [15](15-kit-visuel-et-exemples.md)) où les smileys se distinguent par leur entourage. Le propriétaire précise que certains praticiens utilisent des photos.
+
+Lecture (I, à confirmer) : H2 suppose que le marqueur de tête (P2) s'applique aussi autour d'une photo ou d'une illustration. Le kit ne le montre qu'avec des smileys.
+
+## 3. Ce que ces règles ne disent pas
 
 À ne pas inventer :
 
@@ -36,7 +49,10 @@ Cette fiche rassemble des règles que les praticiens unFIX appliquent **sans les
 - **Aucune taille** pour le petit rond de B4, et **aucune règle sur son contour** : on ne sait pas s'il porte le style de contour du type de la Base (plein, tirets, pointillé).
 - **Aucun lien** formel entre le petit rond et la Base détaillée : le nom est la seule correspondance observée.
 - **Aucune règle sur la Base d'appartenance d'une Crew** quand deux Bases se chevauchent. Ce choix est une décision du produit, pas une pratique unFIX.
+- **Aucune règle sur les avatars non-émoji** : ni découpe (rond ou non), ni taille, ni manière de poser le marqueur de tête autour d'une photo, ni mélange de styles dans un même schéma.
 
-## 3. Lien avec le produit
+## 4. Lien avec le produit
 
 L'éditeur applique B1 par défaut et laisse l'utilisateur la **débrayer au niveau du document**. Les comportements associés (arrêt au contact, rattachement d'une Crew quand la règle est débrayée) sont des décisions de produit : voir `docs/prd.md` et `docs/decisions/0002-canvas-engine-tldraw.md`.
+
+Pour H1 et H2, les collections d'avatars libres de droits et leurs licences sont dans `assets/README.md`. Le choix des avatars proposés par défaut, et l'import de photos, sont des décisions de produit ouvertes (`docs/open-questions.md`).
