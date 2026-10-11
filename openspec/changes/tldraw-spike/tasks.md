@@ -9,13 +9,13 @@ Working rules for this change:
 
 ## 1. Harness (R4 enabler)
 
-- [ ] 1.1 Write the failing smoke test `Harness › Editor page mounts` in `e2e/harness.spec.ts` and run it to see it fail (no app yet)
-- [ ] 1.2 Initialize the package at the repository root (React, TypeScript `strict`, Vite, tldraw pinned exactly, Vitest, Playwright, Biome) and verify `npm install` and `npm run typecheck` succeed
-- [ ] 1.3 Configure Biome and verify `npm run lint` passes on the empty app
-- [ ] 1.4 Mount an empty editor page in `src/app/` (kept after the spike) with the e2e flag exposing a read and seed hook, and verify the smoke test passes
-- [ ] 1.5 Configure Playwright with `chromium` and `webkit` projects, install both browsers, and verify the smoke test passes on both
-- [ ] 1.6 Write gesture helpers in `e2e/helpers` (drag, handle resize, platform shortcuts for undo and redo, text editing) and a state reader, and verify a helper self-test passes on both projects
-- [ ] 1.7 Record the build, lint, unit and e2e commands in `AGENTS.md` and verify each command listed runs
+- [x] 1.1 Write the failing smoke test `Harness › Editor page mounts` in `e2e/harness.spec.ts` and run it to see it fail (no app yet)
+- [x] 1.2 Initialize the package at the repository root (React, TypeScript `strict`, Vite, tldraw pinned exactly, Vitest, Playwright, Biome) and verify `npm install` and `npm run typecheck` succeed
+- [x] 1.3 Configure Biome and verify `npm run lint` passes on the empty app
+- [x] 1.4 Mount an empty editor page in `src/app/` (kept after the spike) with the e2e flag exposing a read and seed hook, and verify the smoke test passes
+- [x] 1.5 Configure Playwright with `chromium` and `webkit` projects, install both browsers, and verify the smoke test passes on both
+- [x] 1.6 Write gesture helpers in `e2e/helpers` (drag, handle resize, platform shortcuts for undo and redo, text editing) and a state reader, and verify a helper self-test passes on both projects
+- [x] 1.7 Record the build, lint, unit and e2e commands in `AGENTS.md` and verify each command listed runs
 
 ## 2. Pure geometry (Vitest first)
 
