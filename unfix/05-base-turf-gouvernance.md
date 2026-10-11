@@ -35,6 +35,8 @@ Types inspirés du livre *Networked, Scaled, and Agile* (Kates, Kesler, DiMartin
 | 117 | **Loosely Aligned** | tirets courts | Des produits ou services différents avec **peu de dépendances** entre eux |
 | 118 | **Fully Segregated** | pointillés | **Plusieurs produits indépendants** et potentiellement concurrents (ex. un incubateur avec un portefeuille de startups) |
 
+Titres FR des cartes : **Intégrée**, **Fortement alignée**, **Faiblement alignée**, **Fractionnée** (le PDF écrit « Entièrement Intégrée / Fractionnée »).
+
 Le type de Base est discuté par la Governance Crew et a des conséquences sur le leadership et la gouvernance nécessaires.
 
 **Conséquences de coordination** (précisions de la *Librairie de patterns* FR, [fiche 11](11-complements-librairie-patterns-fr.md)) :

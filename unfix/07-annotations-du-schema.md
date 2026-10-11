@@ -26,6 +26,8 @@ Une **étoile à 8 branches** avec une lettre, posée près du nom d'une Crew, i
 
 > **Point à noter :** sur les schémas officiels, l'étoile verte porte la lettre **A**, alors que la carte actuelle du pattern « Extension » porte **E**. Il s'agit sans doute d'un ancien libellé de l'horizon (non vérifié — voir fiche 10). Couleur, forme et rang (H2) permettent de l'identifier sans ambiguïté.
 >
+> **Réponse apportée par le kit (fiche 15) :** le kit visuel et ses 4 exemples écrivent **A** sur l'étoile verte, alors que la carte « Extension » (n° 109) écrit **E**. Le kit semble reprendre un **libellé antérieur** ; la couleur et le rang (H2) restent le repère fiable. Dans les exemples, les étoiles sont à gauche de la barre, **plusieurs par Crew** possibles (« I » + « A »), et les pastilles de cycle de vie sont collées au bord d'un Turf ou d'un groupe de flux.
+>
 > **Attention aux lettres en français :** dans la *Librairie de patterns* FR (fiche 11), l'étoile **or** de l'Amélioration porte un **« A »** (et non un « I »). Le code stable entre langues est donc la **couleur et le rang** : rouge H0 Maintenance · or H1 Amélioration/Improvement · vert H2 Extension · bleu H3 Disruption.
 
 **Règle :** il vaut généralement mieux **ne pas mélanger Disruption avec les autres horizons** : ceux qui travaillent sur du disruptif ne devraient pas avoir à s'occuper du « business as usual ».

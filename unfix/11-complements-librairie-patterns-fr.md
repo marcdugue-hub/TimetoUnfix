@@ -1,6 +1,6 @@
 # 11 — Compléments : la « Librairie de patterns unFIX » (unFIX × BeTomorrow)
 
-Fiche issue du fichier `Librairie_de_patterns_unFIX.pdf` déposé dans ce dossier. Elle dit **ce que ce document apporte de plus** que les fiches 01–10 (construites à partir de unfix.com) et reprend le contenu qui n'avait pas encore de place.
+Fiche issue du fichier `Librairie_de_patterns_unFIX.pdf` (aujourd'hui dans `export_miro/`). Elle dit **ce que ce document apporte de plus** que les fiches 01–10 (construites à partir de unfix.com) et reprend le contenu qui n'avait pas encore de place.
 
 ## 1. Le document
 
@@ -313,6 +313,10 @@ Jeu **absent** du catalogue unfix.com consulté (page `/feedback-types` introuva
 | **Le Destructif** | **Anti-pattern** : critique sans solution ; démoralise et érode la confiance |
 
 Principes du PDF : adapter le feedback au contexte et à la dynamique, éviter le générique non spécifique, équilibrer positif et négatif pour maintenir motivation et engagement.
+
+> **Mise à jour :** la collection de cartes de la formation ([cartes/README.md](cartes/README.md), [fiche 12](12-ce-que-les-cartes-precisent.md)) a permis de **vérifier sur les cartes** les titres et définitions de ce §3 pour Crew, Forum, Base, Dependency Breakers, Role Attributes, Participation Levels, Teaming Options et Time Commitments : ils sont conformes. Seul §3.1 *Types de zones* (taille d'un Turf) reste une affirmation propre au PDF.
+
+> **Précision issue du kit (fiche 15) :** le quatrième exemple du kit (incubateur, Base *Fully Segregated*) contient pourtant une **Customer Experience Team**. La phrase du PDF « sans nécessité d'un Experience Crew » doit se lire comme une absence de *besoin*, pas comme une interdiction.
 
 ## 6. Droits d'usage
 
