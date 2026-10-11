@@ -62,13 +62,13 @@ Working rules for this change:
 
 ## 6. Undo and redo (R3)
 
-- [ ] 6.1 Write the failing tests of `One gesture is one undo step` (9 scenarios) and see them fail, or prove the passing ones can fail
-- [ ] 6.2 Fix history grouping where the side effects of tasks 3 and 5 split a gesture and verify the 9 tests pass
-- [ ] 6.3 Write the failing tests of `Redo` (3 scenarios) and see them fail, or prove the passing ones can fail
-- [ ] 6.4 Verify redo shortcuts per platform and verify the 3 tests pass
-- [ ] 6.5 Write the failing tests of `Text editing and canvas undo do not interfere` (3 scenarios) and see them fail
-- [ ] 6.6 Route undo and redo inside edit mode to the text editor and make an edit session one canvas step, and verify the 3 tests pass
-- [ ] 6.7 Checkpoint R3: if an undo scenario needs a workaround that changes its wording, stop for the owner with the evidence
+- [x] 6.1 Write the failing tests of `One gesture is one undo step` (9 scenarios) and see them fail, or prove the passing ones can fail
+- [x] 6.2 Fix history grouping where the side effects of tasks 3 and 5 split a gesture and verify the 9 tests pass
+- [x] 6.3 Write the failing tests of `Redo` (3 scenarios) and see them fail, or prove the passing ones can fail
+- [x] 6.4 Verify redo shortcuts per platform and verify the 3 tests pass
+- [x] 6.5 Write the failing tests of `Text editing and canvas undo do not interfere` (3 scenarios) and see them fail
+- [x] 6.6 Route undo and redo inside edit mode to the text editor and make an edit session one canvas step, and verify the 3 tests pass
+- [x] 6.7 Checkpoint R3: if an undo scenario needs a workaround that changes its wording, stop for the owner with the evidence
 
 ## 7. Cross-engine run and baseline measure (R4)
 

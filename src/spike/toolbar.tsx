@@ -12,6 +12,13 @@ import { SpikePostitTool } from './postit'
 export const spikeTools = [SpikePostitTool]
 
 export const spikeUiOverrides: TLUiOverrides = {
+	actions(_editor, actions) {
+		// The engine binds redo to Cmd+Shift+Z and Ctrl+Shift+Z only; Ctrl+Y is the other
+		// usual redo on Windows and Linux.
+		const redo = actions.redo
+		if (redo) redo.kbd = 'cmd+shift+z,ctrl+shift+z,ctrl+y'
+		return actions
+	},
 	tools(editor, tools) {
 		tools['spike-postit'] = {
 			id: 'spike-postit',

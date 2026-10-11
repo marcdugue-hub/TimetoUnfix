@@ -68,3 +68,35 @@ Status: 9 of 9 scenarios pass on `chromium` and `webkit`, 8 repeats each with no
 - Clicking a toolbar-less shape: the post-it tool is a custom tool state (click to create, then `startEditingShapeWithRichText`) with a toolbar entry through `components.Toolbar` and `overrides.tools`.
 - Moving focus to a real `<input>` in a menu makes the canvas shortcuts ignore the next key press: the settings option is a `button role="switch"`, so undo works right after toggling.
 - Selecting then clicking on empty canvas is itself an undo step in the engine (deselect). Not a defect; tests of undo do not click the canvas in between.
+
+## R3. Undo and redo
+
+Status: 15 of 15 scenarios pass on `chromium` and `webkit` (5 repeats each, 150 runs, no failure). Two engine behaviors needed an override, neither changes a scenario's wording (checkpoint 6.7 condition not met), both are product semantics the owner should confirm.
+
+| Scenario group | Result | How |
+|---|---|---|
+| One gesture is one step (move, resize, create, delete, multi-selection move, paste, layer command) | passes without code | the engine opens a history mark per gesture; corrections made by the spike side effects run inside the same operation |
+| Drop onto another Base, stopped move | passes with the spike code | re-parenting and the contact clamp stay in the gesture's mark |
+| Redo with Cmd+Shift+Z or Ctrl+Shift+Z | passes without code | bound by the engine |
+| Redo with Ctrl+Y | **needs an override** | the engine binds redo to `cmd+shift+z,ctrl+shift+z` only; `overrides.actions` adds `ctrl+y` |
+| A new gesture clears redo | passes without code | |
+| Undo inside text edit reverts typing only | passes without code | TipTap handles undo while editing |
+| Undo after leaving edit mode reverts the edit session | passes without code | the whole edit session is one entry |
+| Undo after the edit session reaches the previous gesture | **needs an override** | see below |
+
+### Selection is an undo step in the engine
+
+Measured sequence after "move a shape, double-click a post-it, type, leave edit mode": undo 1 reverts the text, undo 2 only restores the previous selection (nothing visible changes), undo 3 reverts the move. The scenario requires the move at undo 2.
+
+Mechanism built: `editor.undo` and `editor.redo` are wrapped and keep stepping while the step they just replayed changed no document record (shape, page, asset, binding, document), detected with `store.extractingChanges`. A selection-only entry is therefore never a stop.
+
+Consequences to confirm with the owner:
+
+- Selection can no longer be restored by undo. This is the usual behavior of diagram editors, and the engine's default is the exception.
+- The wrapper replays through the engine's own undo, so each skipped entry is still applied; a long run of selection-only entries is replayed in one call (bounded at 50).
+- Same wrapper family as the replay tracking of R1: `undo`, `redo`, `bail`, `bailToMark` are patched on the instance.
+
+### Mutation checks
+
+- A stopping point on every shape change makes 11 of the 15 fail, so the passing tests can fail.
+- Without the skipping wrapper `Undo after the edit session reaches the previous gesture` fails and nothing else.
