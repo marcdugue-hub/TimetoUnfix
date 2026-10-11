@@ -5,7 +5,7 @@ export default defineConfig({
 	testMatch: '**/*.spec.ts',
 	fullyParallel: true,
 	forbidOnly: !!process.env.CI,
-	reporter: [['list']],
+	reporter: process.env.CI ? [['github'], ['list']] : [['list']],
 	use: {
 		baseURL: 'http://localhost:5173',
 		trace: 'retain-on-failure',
