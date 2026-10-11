@@ -1,5 +1,4 @@
 import type { Editor } from 'tldraw'
-import { withoutNonOverlap } from '../spike/nonOverlap'
 
 /**
  * Test-only hook. It exists only when the page is opened with `?e2e=1`.
@@ -9,8 +8,6 @@ import { withoutNonOverlap } from '../spike/nonOverlap'
 export interface E2EHook {
 	ready: boolean
 	editor: Editor
-	/** Runs `fn` with the Base non-overlap rule suspended: fixtures only. */
-	bypass<T>(fn: () => T): T
 }
 
 declare global {
@@ -25,5 +22,5 @@ export function isE2E(): boolean {
 
 export function exposeE2E(editor: Editor): void {
 	if (!isE2E()) return
-	window.__e2e = { ready: true, editor, bypass: withoutNonOverlap }
+	window.__e2e = { ready: true, editor }
 }

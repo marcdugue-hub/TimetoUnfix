@@ -130,6 +130,18 @@ export async function exitEdit(page: Page): Promise<void> {
 }
 
 /**
+ * Presses a key `n` times at human speed: one animation frame between presses. Fired back
+ * to back, the engine's rich text editor drops or reorders some presses (measured on the
+ * built-in note shape too), which makes selections by keyboard flaky.
+ */
+export async function pressTimes(page: Page, key: string, n: number): Promise<void> {
+	for (let i = 0; i < n; i++) {
+		await page.keyboard.press(key)
+		await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve(null))))
+	}
+}
+
+/**
  * Waits until the rich text editor of the edited shape is created, focused and past the
  * engine's own start-up timer (selection of the text, final focus, about 100 ms). Keys
  * sent earlier can be applied before that selection and be overwritten by it.

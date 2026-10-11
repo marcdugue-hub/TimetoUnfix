@@ -7,5 +7,7 @@ export default defineConfig({
 	test: {
 		include: ['src/**/*.test.ts'],
 		environment: 'node',
+		// No unit test until the first change that owns pure logic.
+		passWithNoTests: true,
 	},
 })

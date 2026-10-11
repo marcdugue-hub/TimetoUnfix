@@ -80,6 +80,12 @@ Facts about the engine's editor that cost test time and will matter for real sha
 
 Frame interval stays at the display refresh (16.7 ms) in all three situations. Engaged clamping peaks at about one frame. A swept-box prefilter that skips pairs which cannot meet took the free case from 14 to 21 ms down to 0.5 ms.
 
+## Where the spike code is
+
+The spike shapes, the scenario tests (50 end-to-end, 20 unit) and the baseline measure were removed from the tree once this record was written, as decided by the owner. They are in git history at commit `f4af3ae` (branch `change/tldraw-spike`): `src/spike/` (`geometry.ts` and `world.ts` hold the pure footprint, overlap and contact clamp; `nonOverlap.ts`, `layering.ts`, `replay.ts`, `postit.tsx`, `shapes.tsx`) and `e2e/*.spec.ts`. They are a reference, not code to import.
+
+What stays: `src/app/` (editor page with the `?e2e=1` hook), `e2e/helpers`, `e2e/harness.spec.ts`, `e2e/helpers.spec.ts`, and the Vite, Playwright and Biome configuration.
+
 ## Consequences
 
 - The `scaffold` change reuses the harness as is: `e2e/helpers`, the Playwright projects, the Vite and Biome configuration, the e2e hook of `src/app/`.
