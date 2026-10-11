@@ -25,6 +25,9 @@ case "$branch" in
   *)        change="none" ;;
 esac
 
+# Marks the session as launched through this script (read by check-session.sh).
+export TIMETOUNFIX_TELEMETRY=1
+
 case "$agent" in
   claude)
     export CLAUDE_CODE_ENABLE_TELEMETRY=1
@@ -34,6 +37,11 @@ case "$agent" in
     export OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:5080/api/default
     export OTEL_EXPORTER_OTLP_HEADERS="Authorization=Basic ${auth},stream-name=claude_code"
     export OTEL_RESOURCE_ATTRIBUTES="project=timetounfix,openspec.change=${change}"
+    # Content logging (ADR 0006): lets a change be audited afterwards. Data stays on this machine.
+    export OTEL_LOG_USER_PROMPTS=1            # prompt text
+    export OTEL_LOG_ASSISTANT_RESPONSES=1     # agent reply text (where choices are explained)
+    export OTEL_LOG_TOOL_DETAILS=1            # bash commands, file paths, commit SHA and branch
+    export OTEL_METRICS_INCLUDE_REPOSITORY=1  # vcs.* repository attributes
     ;;
   opencode)
     # OpenCode telemetry has its own setting; only the receiver check applies for now.
