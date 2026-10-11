@@ -26,6 +26,7 @@ Si vous n'avez que dix minutes : lisez **02** (comment lire le schéma), puis re
 | [14-presentation-atelier-client.md](14-presentation-atelier-client.md) | Lecture de la série de 13 diapositives : la construction progressive du schéma en atelier, et ce qu'elle révèle de la méthode |
 | [15-kit-visuel-et-exemples.md](15-kit-visuel-et-exemples.md) | Le kit visuel Miro (formes, tailles, avatars) et 4 exemples de schémas, un par type de Base |
 | [16-unfix-et-autres-cadres.md](16-unfix-et-autres-cadres.md) | Correspondance unFIX ↔ SAFe (provisoire) |
+| [17-regles-implicites.md](17-regles-implicites.md) | Règles implicites de la pratique (niveau de preuve **P**) : les Bases ne se chevauchent pas, empreinte d'une Base, Base imbriquée en petit rond |
 | [cartes/README.md](cartes/README.md) | **Collection de 82 cartes EN / FR** avec textes transcrits |
 
 Le dossier `images/` contient les schémas et planches de cartes officiels utilisés par les fiches ; `cartes/` contient la collection de cartes EN/FR ; `export_miro/` conserve les fichiers sources déposés (voir la note de droits dans la fiche 10).

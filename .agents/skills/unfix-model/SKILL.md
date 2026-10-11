@@ -26,13 +26,14 @@ The knowledge lives in `unfix/` (French, read-only). This skill routes to it and
 | Team Identity Starter Kit (21 fields, 7 application levels) | `unfix/13-team-identity-starter-kit.md` |
 | How unFIX is presented in a client workshop (13-step build-up) | `unfix/14-presentation-atelier-client.md` |
 | The visual kit (shapes, sizes, avatars) and the 4 example diagrams | `unfix/15-kit-visuel-et-exemples.md` |
+| Implicit practice rules (Bases do not overlap, Base footprint, Base inside a Base) | `unfix/17-regles-implicites.md` |
 | The 82 cards, EN and FR images and transcribed texts | `unfix/cartes/README.md` |
 
 Reference images: `unfix/images/` (`modele-complet-base.png` = Base-level diagram; `cartes-*.png` = card sheets) and `unfix/images/kit/` (`kit-formes.png` = every shape of the kit; `exemple-1..4-*.png` = the four example diagrams, one per Base type).
 
 ## Visual norm - quick reference
 
-Full table, evidence levels and exclusions: `unfix/02-lire-le-schema.md`. Evidence codes: **K** kit shapes, **E** kit examples, **A** workshop deck, **C** official cards, **O** official model diagram, **I** interpretation (never promote to a requirement).
+Full table, evidence levels and exclusions: `unfix/02-lire-le-schema.md`. Evidence codes: **K** kit shapes, **E** kit examples, **A** workshop deck, **C** official cards, **O** official model diagram, **I** interpretation (never promote to a requirement), **P** implicit practice convention stated by the project owner (`unfix/17-regles-implicites.md`; not written by unFIX, never present it as an unFIX fact; not to be confused with the people rules P1 to P6).
 
 ### General (V)
 
@@ -122,17 +123,28 @@ Fully Integrated = **solid**; Strongly Aligned = **long dashes**; Loosely Aligne
 | F1 | A **house** placed in a stream bar means that stream is itself a Base. |
 | F2 | That Base may be drawn outside the circle with its own outline (its own Base type). |
 
+### Implicit practice (B, evidence P)
+
+Source: `unfix/17-regles-implicites.md`. Conventions of practice, not written by unFIX.
+
+| ID | Rule |
+|---|---|
+| B1 | Two Bases do not overlap. |
+| B2 | A Base's footprint is its circle plus the members that overhang it; the footprint is what must not touch another. |
+| B3 | An overlap may be drawn on purpose to show an organization problem: B1 is a default, not a law of the model. |
+| B4 | A Base that belongs to another Base is a small ring with a house inside and its name below; its detail is a separate Base (variant of F1 and F2). |
+
 ### Not established (do not invent)
 
 No absolute sizes, no spacing or alignment rule, no limits on avatars per bar, bars per Turf or Forums per Base, no meaning for bar length, no meaning for the black-ring avatar variant, no shapes for the six other Forum types or for League and Crowd levels in the kit.
 
 ## Rules
 
-- v1 scope is the Base level: files 01 to 05 plus 02's visual norm are the core; load 06 to 09 only when the task explicitly needs them.
+- v1 scope is the Base level: files 01 to 05 and 17 plus 02's visual norm are the core; load 06 to 09 only when the task explicitly needs them.
 - unFIX terms stay in English everywhere (Crew, Turf, Forum, Captain, Chair, Chief).
 - Facts written by unFIX (**T**, **C**) and facts observed on diagrams (**K**, **E**, **A**, **O**) are distinguished in `02` and `10`. Do not promote an interpretation (**I**) to a requirement without saying so.
 - If the FR library (`11`) disagrees with unfix.com or the cards, unfix.com and the cards win.
 - Example diagrams are illustrations of the four Base types only; their content is not domain guidance. Mappings to other frameworks are out of scope for this skill.
 - Names used in the user's client-workshop deck (`14`) are fictional; reuse neither the example company name nor its people's names.
 - App icons are placeholders in `assets/pictos/`, not the official artwork. Official images are documentation only.
-- The product lets the user do anything: do not encode unFIX rules as hard constraints or warnings; visual rules are defaults and style, not validation.
+- The product lets the user do anything: do not encode unFIX rules as hard constraints or warnings; visual rules are defaults and style, not validation. The single exception is B1 (Bases do not overlap), a default the user can disable per document.

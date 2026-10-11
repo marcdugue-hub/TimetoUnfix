@@ -17,6 +17,7 @@ Aucune de ces règles n'est publiée par unFIX sous forme de **norme écrite** :
 | **O** | Le schéma officiel du modèle (`images/modele-complet-base.png`) | — | observé, non recoupé règle par règle |
 | **T** | Texte écrit par unFIX | 01, 03–06 | définitions, pas de règle graphique |
 | **I** | Interprétation | — | **ne pas promouvoir en exigence** |
+| **P** | Convention de pratique, implicite, énoncée par le propriétaire du projet | [17](17-regles-implicites.md) | moyenne : non écrite par unFIX, **ne jamais la présenter comme un fait unFIX** |
 
 > Une règle observée sur **K+E** est fiable pour reproduire le style. Une règle **I** sert de lecture, pas de contrainte.
 
@@ -164,6 +165,7 @@ Ordre de pose qu'utilise la série d'atelier (A) : **Base (type d'abord) → Val
 | **F1** | Une **maison** posée dans (ou sur) une barre de flux signifie que **ce flux est lui-même une Base** | A |
 | **F2** | On peut **sortir** cette Base du cercle et la redessiner à côté, avec son **propre contour** (donc son propre type de Base) | A |
 | **F3** | Aux niveaux supérieurs, **la même grammaire** est répétée : League (château) et Crowd (stade), avec Cluster, Domain, Assembly… ([06](06-mise-a-l-echelle.md)) | O T |
+| **F4** | Variante pratiquée : une Base qui appartient à une autre Base se dessine en **petit rond avec une maison et son nom en dessous**, son détail étant dans une Base séparée. Voir **B4** dans [17](17-regles-implicites.md) | P |
 
 ## 8. Ce qui n'est PAS établi
 
@@ -177,6 +179,7 @@ Ordre de pose qu'utilise la série d'atelier (A) : **Base (type d'abord) → Val
 - **Les couleurs des cartes** (mosaïques) ne sont pas celles des formes de schéma : les formes utilisent des **aplats**, les cartes des **motifs**.
 - **Les 6 autres Forum types** n'ont pas de forme dans le kit.
 - **Les règles L1–L11** décrivent la **mise en page habituelle**, pas une obligation du modèle : unFIX rappelle que **tout est optionnel**.
+- **Le chevauchement de deux Bases** n'est ni interdit ni décrit par unFIX. La pratique l'évite par défaut ; voir **B1 à B3** dans [17](17-regles-implicites.md) (preuve P, non écrite par unFIX).
 
 ## 9. Légende des Crews (rappel de sens)
 
