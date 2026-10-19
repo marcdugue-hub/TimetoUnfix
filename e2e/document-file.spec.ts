@@ -1,0 +1,330 @@
+import type { Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
+import {
+	base,
+	buildTtufx,
+	click,
+	createShape,
+	drag,
+	manifestOf,
+	NOW,
+	openEditor,
+	openFile,
+	readAssets,
+	readCamera,
+	readDocument,
+	readHistory,
+	readShapes,
+	readTtufx,
+	saveFile,
+	seed,
+	seedAsset,
+	selectedIds,
+	setCamera,
+	sha256,
+	undo,
+	wheel,
+} from './helpers'
+
+const LATER = '2026-04-02T11:30:00Z'
+/** How the page writes a time: ISO 8601, UTC, with milliseconds. */
+const stamp = (time: string) => new Date(time).toISOString()
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3])
+
+/** Fixes the time the page reads, so that a save is a function of the document and this time. */
+async function at(page: Page, time: string): Promise<void> {
+	await page.clock.setFixedTime(new Date(time))
+}
+
+/** A fresh page: nothing of the previous session is left. */
+async function fresh(page: Page, time = NOW): Promise<void> {
+	await at(page, time)
+	await openEditor(page)
+}
+
+const alert = (page: Page) => page.getByRole('alert')
+
+test.describe('Saving a document', () => {
+	test.beforeEach(async ({ page }) => {
+		await fresh(page)
+		await seed(page, { shapes: [] })
+	})
+
+	test('Save gives a .ttufx file', async ({ page }) => {
+		await createShape(page, 'crewBar', { x: 500, y: 400 })
+		const file = await saveFile(page)
+		expect(file.name).toBe('untitled.ttufx')
+		expect(readTtufx(file.bytes).document.shapes).toHaveLength(1)
+	})
+
+	test('Save keeps the name of the opened file', async ({ page }) => {
+		await openFile(page, buildTtufx(), 'plan.ttufx')
+		await expect(alert(page)).toHaveCount(0)
+		expect((await saveFile(page)).name).toBe('plan.ttufx')
+	})
+
+	test('Save changes nothing in the session', async ({ page }) => {
+		await createShape(page, 'crewBar', { x: 500, y: 400 })
+		const before = { selection: await selectedIds(page), history: await readHistory(page) }
+		await saveFile(page)
+		expect(await selectedIds(page)).toEqual(before.selection)
+		expect(await readHistory(page)).toEqual(before.history)
+		await undo(page)
+		expect(await readShapes(page)).toHaveLength(0)
+	})
+})
+
+test.describe('Content of the file', () => {
+	test.beforeEach(async ({ page }) => {
+		await fresh(page)
+		await seed(page, { shapes: [base('A', 100, 100)] })
+	})
+
+	test('The file is a ZIP with the expected entries', async ({ page }) => {
+		const { names } = readTtufx((await saveFile(page)).bytes)
+		expect(names).toEqual(['manifest.json', 'document.json', 'README.md'])
+	})
+
+	test('The manifest records the format and the writer', async ({ page }) => {
+		const { manifest } = readTtufx((await saveFile(page)).bytes)
+		expect(manifest.format).toBe('ttufx')
+		expect(manifest.formatVersion).toBe(1)
+		expect(String(manifest.appVersion).length).toBeGreaterThan(0)
+		expect(manifest.createdAt).toBe(stamp(NOW))
+		expect(manifest.modifiedAt).toBe(manifest.createdAt)
+	})
+
+	test('The creation time is kept by later saves', async ({ page }) => {
+		const first = await saveFile(page)
+		await fresh(page, LATER)
+		await openFile(page, first.bytes, first.name)
+		await expect(alert(page)).toHaveCount(0)
+		const { manifest } = readTtufx((await saveFile(page)).bytes)
+		expect(manifest.createdAt).toBe(stamp(NOW))
+		expect(manifest.modifiedAt).toBe(stamp(LATER))
+	})
+
+	test('Author and title are carried through', async ({ page }) => {
+		const given = manifestOf({ author: 'Ada', title: 'Plan' })
+		await openFile(page, buildTtufx({ manifest: given }))
+		const { manifest } = readTtufx((await saveFile(page)).bytes)
+		expect(manifest.author).toBe('Ada')
+		expect(manifest.title).toBe('Plan')
+	})
+
+	test('Author and title are not invented', async ({ page }) => {
+		const { manifest } = readTtufx((await saveFile(page)).bytes)
+		expect(manifest).not.toHaveProperty('author')
+		expect(manifest).not.toHaveProperty('title')
+	})
+
+	test('The README is for people only', async ({ page }) => {
+		const before = await readDocument(page)
+		const saved = await saveFile(page)
+		const read = readTtufx(saved.bytes)
+		const edited = buildTtufx({
+			manifest: read.manifest,
+			document: read.document,
+			readme: 'Not what the application wrote.',
+		})
+		await fresh(page)
+		await openFile(page, edited)
+		await expect(alert(page)).toHaveCount(0)
+		expect(await readDocument(page)).toEqual(before)
+	})
+})
+
+test.describe('Saving is repeatable', () => {
+	test('Two saves at the same time are identical', async ({ page }) => {
+		await fresh(page)
+		await seed(page, { shapes: [] })
+		await createShape(page, 'base', { x: 400, y: 300 })
+		await createShape(page, 'crewBar', { x: 400, y: 300 })
+		const a = await saveFile(page)
+		const b = await saveFile(page)
+		expect(Buffer.from(a.bytes).equals(Buffer.from(b.bytes))).toBe(true)
+	})
+})
+
+test.describe('Opening a document', () => {
+	test.beforeEach(async ({ page }) => {
+		await fresh(page)
+		await seed(page, { shapes: [] })
+	})
+
+	test('Open restores the saved document', async ({ page }) => {
+		await createShape(page, 'base', { x: 400, y: 350 })
+		await createShape(page, 'crewBar', { x: 400, y: 350 })
+		await createShape(page, 'turf', { x: 900, y: 600 })
+		const saved = await readDocument(page)
+		const file = await saveFile(page)
+		await fresh(page)
+		await openFile(page, file.bytes, file.name)
+		await expect(alert(page)).toHaveCount(0)
+		expect(await readDocument(page)).toEqual(saved)
+	})
+
+	test('Fractional positions are exact', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100)] })
+		await setCamera(page, { x: 3.7, y: 1.3, zoom: 1.37 })
+		await drag(page, { x: 100, y: 200 }, { x: 163.3, y: 187.9 })
+		const saved = await readDocument(page)
+		expect(saved.shapes[0]?.x).not.toBe(Math.round(saved.shapes[0]?.x ?? 0))
+		const file = await saveFile(page)
+		await fresh(page)
+		await openFile(page, file.bytes, file.name)
+		const reopened = await readDocument(page)
+		for (const [a, b] of [
+			[saved.shapes[0]?.x, reopened.shapes[0]?.x],
+			[saved.shapes[0]?.y, reopened.shapes[0]?.y],
+			[saved.shapes[0]?.w, reopened.shapes[0]?.w],
+			[saved.shapes[0]?.h, reopened.shapes[0]?.h],
+		]) {
+			expect(Object.is(a, b)).toBe(true)
+		}
+	})
+
+	test('The setting travels with the file', async ({ page }) => {
+		await page.getByTestId('non-overlap-switch').click()
+		await expect(page.getByTestId('non-overlap-switch')).toHaveAttribute('aria-checked', 'false')
+		const file = await saveFile(page)
+		await fresh(page)
+		await expect(page.getByTestId('non-overlap-switch')).toHaveAttribute('aria-checked', 'true')
+		await openFile(page, file.bytes, file.name)
+		await expect(page.getByTestId('non-overlap-switch')).toHaveAttribute('aria-checked', 'false')
+	})
+
+	test('Open starts a fresh session', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100)] })
+		await createShape(page, 'crewBar', { x: 800, y: 600 })
+		await wheel(page, { x: 400, y: 300 }, { x: 50, y: 80 })
+		await page.getByTestId('palette-turf').click()
+		expect((await readHistory(page)).undo).toBeGreaterThan(0)
+		await click(page, { x: 100, y: 200 })
+		await page.getByTestId('palette-turf').click()
+		await openFile(page, buildTtufx({ document: { shapes: [base('Z', 10, 10)] } }))
+		await expect(alert(page)).toHaveCount(0)
+		expect(await selectedIds(page)).toEqual([])
+		expect(await page.getByTestId('palette').locator('[aria-pressed="true"]').count()).toBe(0)
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 0 })
+		expect(await readCamera(page)).toEqual({ x: 0, y: 0, zoom: 1 })
+	})
+
+	test('Ids continue after opening', async ({ page }) => {
+		await createShape(page, 'crewBar', { x: 500, y: 400 })
+		const deleted = (await readShapes(page))[0]?.id
+		await page.keyboard.press('Delete')
+		const file = await saveFile(page)
+		await fresh(page)
+		await openFile(page, file.bytes, file.name)
+		await createShape(page, 'crewBar', { x: 500, y: 400 })
+		const next = (await readShapes(page))[0]?.id
+		expect(next).toBeDefined()
+		expect(next).not.toBe(deleted)
+	})
+
+	test('Open replaces the current document', async ({ page }) => {
+		await createShape(page, 'crewBar', { x: 500, y: 400 })
+		await openFile(page, buildTtufx({ document: { shapes: [base('Z', 10, 10)] } }))
+		await expect(alert(page)).toHaveCount(0)
+		expect((await readShapes(page)).map((s) => s.id)).toEqual(['Z'])
+		await expect(page.locator('[data-shape-id]')).toHaveCount(1)
+	})
+})
+
+test.describe('Files that are refused', () => {
+	test.beforeEach(async ({ page }) => {
+		await fresh(page)
+		await seed(page, { shapes: [base('A', 100, 100)] })
+	})
+
+	const unchanged = async (page: Page) => {
+		expect((await readShapes(page)).map((s) => s.id)).toEqual(['A'])
+	}
+
+	test('A file from a newer format is refused', async ({ page }) => {
+		await openFile(page, buildTtufx({ manifest: manifestOf({ formatVersion: 2 }) }))
+		await expect(alert(page)).toContainText('newer version')
+		await unchanged(page)
+	})
+
+	test('A file that is not an archive is refused', async ({ page }) => {
+		await openFile(page, new TextEncoder().encode('this is not a zip archive'))
+		await expect(alert(page)).toContainText('not a valid document')
+		await unchanged(page)
+	})
+
+	test('A file without a document is refused', async ({ page }) => {
+		await openFile(page, buildTtufx({ omit: ['document.json'] }))
+		await expect(alert(page)).toContainText('not a valid document')
+		await unchanged(page)
+	})
+
+	test('A file with an unknown kind is refused', async ({ page }) => {
+		const hexagon = { id: 'h', kind: 'hexagon', x: 0, y: 0, w: 10, h: 10 }
+		await openFile(page, buildTtufx({ document: { shapes: [hexagon] } }))
+		await expect(alert(page)).toContainText('not a valid document')
+		await unchanged(page)
+	})
+
+	test('A file with a missing asset is refused', async ({ page }) => {
+		const declared = { id: sha256(PNG), mime: 'image/png', size: PNG.length }
+		await openFile(page, buildTtufx({ document: { shapes: [], assets: [declared] } }))
+		await expect(alert(page)).toContainText('not a valid document')
+		await unchanged(page)
+	})
+
+	test('A refused file leaves the session untouched', async ({ page }) => {
+		await click(page, { x: 100, y: 200 })
+		await createShape(page, 'turf', { x: 900, y: 600 })
+		await click(page, { x: 900, y: 600 })
+		const selection = await selectedIds(page)
+		expect(selection).toHaveLength(1)
+		const history = await readHistory(page)
+		await openFile(page, buildTtufx({ omit: ['manifest.json'] }))
+		await expect(alert(page)).toBeVisible()
+		expect(await selectedIds(page)).toEqual(selection)
+		expect(await readHistory(page)).toEqual(history)
+		await undo(page)
+		expect((await readShapes(page)).map((s) => s.id)).toEqual(['A'])
+	})
+
+	test('The alert goes away', async ({ page }) => {
+		await openFile(page, buildTtufx({ omit: ['document.json'] }))
+		await expect(alert(page)).toBeVisible()
+		await openFile(page, buildTtufx({ document: { shapes: [base('Z', 10, 10)] } }))
+		await expect(alert(page)).toHaveCount(0)
+	})
+})
+
+test.describe('Assets travel inside the file', () => {
+	test.beforeEach(async ({ page }) => {
+		await fresh(page)
+		await seed(page, { shapes: [] })
+	})
+
+	test('An asset survives a save and an open', async ({ page }) => {
+		const id = await seedAsset(page, 'image/png', PNG)
+		const file = await saveFile(page)
+		await fresh(page)
+		await openFile(page, file.bytes, file.name)
+		await expect(alert(page)).toHaveCount(0)
+		expect(await readAssets(page)).toEqual([{ id, mime: 'image/png', bytes: PNG }])
+		expect((await readDocument(page)).assets).toEqual([{ id, mime: 'image/png', size: PNG.length }])
+	})
+
+	test('Identical content is stored once', async ({ page }) => {
+		await seedAsset(page, 'image/png', PNG)
+		await seedAsset(page, 'image/png', PNG)
+		const read = readTtufx((await saveFile(page)).bytes)
+		expect(Object.keys(read.assets)).toHaveLength(1)
+		expect(read.document.assets).toHaveLength(1)
+	})
+
+	test('A saved file with assets lists them in the archive', async ({ page }) => {
+		const id = await seedAsset(page, 'image/png', PNG)
+		const read = readTtufx((await saveFile(page)).bytes)
+		expect(read.names).toContain(`assets/${id}.png`)
+		expect(read.assets[`${id}.png`]).toEqual(PNG)
+	})
+})

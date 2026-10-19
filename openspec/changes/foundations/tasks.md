@@ -78,11 +78,11 @@ Working rules for this change:
 
 ## 10. HostAdapter, Open and Save (`document-file`)
 
-- [ ] 10.1 Add `fflate` as a dev dependency, build the e2e helpers (`openFile`, `saveFile` download capture, `.ttufx` builder and reader, test hook `seedAsset` and `readAssets`), and verify a helper self-test round-trips a file on both projects
-- [ ] 10.2 Write the failing Playwright tests of `Saving a document` (3), `Content of the file` (6), `Saving is repeatable` (the same-time scenario; the language scenario waits for group 11), `Opening a document` (6), `Files that are refused` (7) and `Assets travel inside the file` (3), using `page.clock` for time, and see them fail
-- [ ] 10.3 Define the `HostAdapter` interface and its web implementation (`src/host/`), add the Open and Save commands and the refusal alert (`role="alert"`, removed on the next successful open) to the gateway and toolbar, with the file name kept in the gateway and the suggested name `untitled.ttufx`; verify the Playwright tests of 10.2 pass on both projects
-- [ ] 10.4 Verify the real chain once by hand with `npm run dev`: create shapes, save, reload the page, open the file, and confirm the board is identical; note anything the Playwright WebKit does not show
-- [ ] 10.5 Undo/redo impact: confirm that Open starts an empty history, that a refused open keeps the history, and that Save adds no step (scenarios in 10.2)
+- [x] 10.1 Add `fflate` as a dev dependency, build the e2e helpers (`openFile`, `saveFile` download capture, `.ttufx` builder and reader, test hook `seedAsset` and `readAssets`), and verify a helper self-test round-trips a file on both projects
+- [x] 10.2 Write the failing Playwright tests of `Saving a document` (3), `Content of the file` (6), `Saving is repeatable` (the same-time scenario; the language scenario waits for group 11), `Opening a document` (6), `Files that are refused` (7) and `Assets travel inside the file` (3), using `page.clock` for time, and see them fail
+- [x] 10.3 Define the `HostAdapter` interface and its web implementation (`src/host/`), add the Open and Save commands and the refusal alert (`role="alert"`, removed on the next successful open) to the gateway and toolbar, with the file name kept in the gateway and the suggested name `untitled.ttufx`; verify the Playwright tests of 10.2 pass on both projects
+- [x] 10.4 Verify the real chain once by hand with `npm run dev`: create shapes, save, reload the page, open the file, and confirm the board is identical; note anything the Playwright WebKit does not show
+- [x] 10.5 Undo/redo impact: confirm that Open starts an empty history, that a refused open keeps the history, and that Save adds no step (scenarios in 10.2)
 
 ## 11. Interface language scenarios (`i18n`)
 
