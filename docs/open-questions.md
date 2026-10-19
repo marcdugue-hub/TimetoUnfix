@@ -23,7 +23,7 @@ Seeds for `/openspec-explore`. Decisions already taken are in `docs/decisions/`;
 
 ## To decide in exploration
 
-- Document format: JSON snapshot of the tldraw store versus a zip bundle with assets; file extension; versioning and migration.
+- Document format: JSON of our own document model (it already serializes: shapes in paint order and settings) versus a zip bundle with assets; file extension; versioning and migration.
 - Images in files: embedded or referenced.
 - Export: SVG and PNG scope, PDF, selection or whole canvas.
 - Multi-page documents: in or out of v1.
@@ -57,3 +57,19 @@ Seeds for `/openspec-explore`. Decisions already taken are in `docs/decisions/`;
 - Undo skips selection-only steps and redo accepts Ctrl+Y: both are overrides of the engine's defaults, to confirm.
 - Persistence stand-in: the spike keeps the document in the browser's local storage so that "reopened" is testable; real open and save go through the `HostAdapter` in a later change.
 - Typing within about 100 ms of entering edit mode can be overwritten by the engine's start-up select-all: acceptable, or to guard in the real text shapes?
+
+## Answered by the core spike (`docs/decisions/0011-core-spike-findings.md`)
+
+- Architecture B holds: the Rust core compiled to WASM with a TypeScript page drawing SVG meets the fluidity limit on Chromium and WebKit, and native and WASM results are bit-identical on replayed sessions.
+- The Base non-overlap rule, set as a gesture rule (not a store hook), needs none of the three engine workarounds of 0008; undo, selection steps and Ctrl+Y are plain behavior.
+- Selection, camera and the setting are not undo steps because they are not records, not because a rule skips them.
+
+## New questions from the core spike
+
+- A Base is hit by its outline only (3 px); its interior reaches members and the canvas. Does it feel right, or should a press inside an empty Base drag it?
+- Fluidity limit proposed in the spec (8 ms at p95 per move, median frame within 10 % of idle): keep, or change?
+- Rich text on this architecture: TipTap in a DOM overlay placed from core coordinates, and auto-fit through the core's text measurement callback (cheap: 1 us across the boundary; DOM layout costs 0.1 to 1 ms per fit). To prove in the first change that has post-its.
+- Clamp compute margin (about 20 % under the limit): which algorithmic lever first (fewer bisections, reuse of the last separating axis, coarser polygons far from contact, WASM SIMD)?
+- Delta size for a Base with hundreds of members, and whether to batch one call per animation frame.
+- Safari pinch (gesture events) and WASM in WKWebView and WebKitGTK: covered by the packaged-app smoke test of the shell.
+- Keep the spike core as the seed of the scaffold, or discard it (design D11 of `core-spike`).

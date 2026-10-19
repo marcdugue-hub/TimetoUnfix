@@ -1,6 +1,6 @@
 # 0010 - Drop tldraw, build our own board
 
-**Status**: Proposed (2026-10-19); the direction (own board) is decided by the owner, the architecture (section "Architecture direction") awaits the validation of a second spike. Supersedes [0002](0002-canvas-engine-tldraw.md).
+**Status**: Proposed (2026-10-19); the direction (own board) is decided by the owner. The architecture (section "Architecture direction") was validated by the second spike: verdict **go** in [0011](0011-core-spike-findings.md), awaiting the owner's go. Supersedes [0002](0002-canvas-engine-tldraw.md).
 
 ## Context
 
@@ -42,7 +42,7 @@ Option **B**, chosen by the owner for exploration:
 
 Why this shape: the core is headless, so gestures can be replayed in `cargo test` in milliseconds; the same core serves a headless export and the later norm-conformance agent (PRD, out of v1); text editing and measurement stay in the browser, where mature tools exist. The alternatives were A (everything in TypeScript, with a DOM-free core designed to be ported later) and C (fully native Rust, no webview; rich text would have to be built). C is rejected for v1 because there is no mature rich-text editing in Rust and the Playwright harness would no longer apply.
 
-**Validation.** A short second spike: a Base that moves with non-overlap and undo, core in Rust/WASM, SVG rendering, measured for fluidity and for the cost of the WASM boundary and of generated shared types. If the boundary hurts, fall back to A. Until the spike, nothing is built on B.
+**Validation (done, 2026-10-19).** The second spike (`core-spike`) built the slice and measured it: boundary cost about 0.2 ms per event, p95 per move 0.5 ms free and 6.3 ms with the clamp engaged against the 8 ms limit, bit-identical results across native Rust and WASM in Chromium and WebKit, 57 of 57 scenarios without workaround. Option A (core in TypeScript) was not needed as a fallback. Details, frictions and carried risks (rich text first) are in 0011.
 
 ## Consequences
 

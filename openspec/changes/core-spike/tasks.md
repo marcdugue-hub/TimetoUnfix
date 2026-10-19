@@ -91,8 +91,8 @@ Working rules for this change:
 
 ## 11. Findings and exit
 
-- [ ] 11.1 Write `docs/decisions/0011` with a verdict per risk (C1 boundary and fluidity, C2 determinism and parity, C3 two-language ergonomics and type generation, C4 gesture and undo semantics, C5 WebKit; C6 informational), the pinned versions, the figures against the first spike's baseline, workarounds and their cost, and the risks carried to the scaffold (rich text, Safari pinch); add it to the `docs/decisions/README.md` index
-- [ ] 11.2 Update decision 0010 (status, result of the validation), `docs/open-questions.md` (answers and new questions, including the hit rule for a Base, contact tolerance and the already-overlapping case), and `docs/prd.md` if the verdict changes section 6 or 9
+- [x] 11.1 Write `docs/decisions/0011` with a verdict per risk (C1 boundary and fluidity, C2 determinism and parity, C3 two-language ergonomics and type generation, C4 gesture and undo semantics, C5 WebKit; C6 informational), the pinned versions, the figures against the first spike's baseline, workarounds and their cost, and the risks carried to the scaffold (rich text, Safari pinch); add it to the `docs/decisions/README.md` index
+- [x] 11.2 Update decision 0010 (status, result of the validation), `docs/open-questions.md` (answers and new questions, including the hit rule for a Base, contact tolerance and the already-overlapping case), and `docs/prd.md` if the verdict changes section 6 or 9
 - [ ] 11.3 Ask the owner whether the spike core and board code are kept as the seed of the scaffold or removed (design D11)
 - [ ] 11.4 Apply that choice, then verify the build, `npm run lint`, `cargo clippy`, the unit tests and the harness smoke test still pass on both projects
 - [ ] 11.5 Present the findings to the owner and wait for their go before any further change
