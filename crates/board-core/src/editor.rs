@@ -54,10 +54,19 @@ struct Translating {
     accepted: Pt,
 }
 
+/// A press made with a creation tool armed: it creates a shape on release unless it becomes a drag.
+#[derive(Debug)]
+struct Creating {
+    kind: KindId,
+    press_screen: Pt,
+    press_doc: Pt,
+}
+
 #[derive(Debug, Default)]
 enum Gesture {
     #[default]
     Idle,
+    Creating(Creating),
     Pointing(Pointing),
     Translating(Translating),
     /// Escape was pressed: ignore everything until the pointer is released.
@@ -274,6 +283,15 @@ impl Editor {
             return;
         }
         let press_doc = self.screen_to_doc(screen);
+        if let Some(kind) = self.tool.clone() {
+            // With a tool armed a press neither selects nor moves anything.
+            self.gesture = Gesture::Creating(Creating {
+                kind,
+                press_screen: screen,
+                press_doc,
+            });
+            return;
+        }
         let target = self.hit(press_doc);
         let mut deselect_on_release = false;
         let mut narrow_on_release = false;
@@ -315,12 +333,22 @@ impl Editor {
                 self.translate(&mut t, screen);
                 self.gesture = Gesture::Translating(t);
             }
+            Gesture::Creating(c) => {
+                let (dx, dy) = (screen.x - c.press_screen.x, screen.y - c.press_screen.y);
+                // A press that becomes a drag creates nothing and leaves the tool armed.
+                self.gesture = if dx * dx + dy * dy >= DRAG_DISTANCE * DRAG_DISTANCE {
+                    Gesture::Canceled
+                } else {
+                    Gesture::Creating(c)
+                };
+            }
             other => self.gesture = other,
         }
     }
 
     fn pointer_up(&mut self) {
         match std::mem::take(&mut self.gesture) {
+            Gesture::Creating(c) => self.create_shape(&c.kind, c.press_doc),
             Gesture::Translating(t) => {
                 let entry = Entry::between(&t.snapshot, &self.doc);
                 self.history.record(entry);
@@ -452,14 +480,22 @@ impl Editor {
     fn key_down(&mut self, key: &str, mods: Mods) {
         let key = key.to_lowercase();
         if key == "escape" {
-            if let Gesture::Translating(t) = std::mem::take(&mut self.gesture) {
-                for s in &t.snapshot {
-                    if let Some(d) = self.doc.find_mut(&s.id) {
-                        *d = s.clone();
-                        self.dirty.insert(s.id.clone());
+            match std::mem::take(&mut self.gesture) {
+                Gesture::Translating(t) => {
+                    for s in &t.snapshot {
+                        if let Some(d) = self.doc.find_mut(&s.id) {
+                            *d = s.clone();
+                            self.dirty.insert(s.id.clone());
+                        }
                     }
+                    self.gesture = Gesture::Canceled;
                 }
-                self.gesture = Gesture::Canceled;
+                // The press already started is canceled, so its release creates nothing.
+                Gesture::Creating(_) => {
+                    self.tool = None;
+                    self.gesture = Gesture::Canceled;
+                }
+                _ => self.tool = None,
             }
             return;
         }
@@ -488,6 +524,9 @@ impl Editor {
         self.selection.retain(|id| doc.find(id).is_some());
     }
 }
+
+#[path = "editor_lifecycle.rs"]
+mod lifecycle;
 
 #[cfg(test)]
 #[path = "editor_tests.rs"]

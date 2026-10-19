@@ -4,6 +4,11 @@ import { type Key, LANGUAGES, type Language } from '../i18n'
 export interface ToolbarProps {
 	language: Language
 	t: (key: Key) => string
+	/** The kinds of the palette, in layer order, as `{ key, nameKey }`. */
+	kinds: readonly { key: string; nameKey: string }[]
+	/** The armed tool, if any. */
+	tool: string | null
+	onTool: (kind: string) => void
 	nonOverlap: boolean
 	onNonOverlap: (enabled: boolean) => void
 	onLanguage: (language: Language) => void
@@ -25,7 +30,16 @@ const BAR: CSSProperties = {
 const PALETTE: CSSProperties = { display: 'flex', gap: 4, margin: 0, padding: 0, border: 0 }
 
 /** The toolbar: file commands, the palette, the non-overlap switch and the language control. */
-export function Toolbar({ language, t, nonOverlap, onNonOverlap, onLanguage }: ToolbarProps) {
+export function Toolbar({
+	language,
+	t,
+	kinds,
+	tool,
+	onTool,
+	nonOverlap,
+	onNonOverlap,
+	onLanguage,
+}: ToolbarProps) {
 	return (
 		<div role="toolbar" data-testid="toolbar" style={BAR}>
 			<button type="button" data-testid="open-button" disabled>
@@ -34,7 +48,19 @@ export function Toolbar({ language, t, nonOverlap, onNonOverlap, onLanguage }: T
 			<button type="button" data-testid="save-button" disabled>
 				{t('toolbar.save')}
 			</button>
-			<fieldset aria-label={t('toolbar.palette')} data-testid="palette" style={PALETTE} />
+			<fieldset aria-label={t('toolbar.palette')} data-testid="palette" style={PALETTE}>
+				{kinds.map((k) => (
+					<button
+						key={k.key}
+						type="button"
+						aria-pressed={tool === k.key}
+						data-testid={`palette-${k.key}`}
+						onClick={() => onTool(k.key)}
+					>
+						{t(k.nameKey as Key)}
+					</button>
+				))}
+			</fieldset>
 			<button
 				type="button"
 				role="switch"

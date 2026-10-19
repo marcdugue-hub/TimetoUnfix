@@ -117,3 +117,46 @@ pub fn sel(e: &Editor) -> Vec<String> {
 pub fn ids(e: &Editor) -> Vec<String> {
     e.document().shapes.iter().map(|s| s.id.0.clone()).collect()
 }
+
+pub fn arm(e: &mut Editor, kind: &str) {
+    e.handle(Input::SetTool {
+        kind: Some(kind.to_owned()),
+        t: 0.0,
+    });
+}
+
+/// The kind of the armed tool, read from the delta of a no-op input.
+pub fn tool(e: &mut Editor) -> Option<String> {
+    e.handle(Input::KeyUp {
+        key: "Shift".to_owned(),
+        mods: mods(),
+        t: 0.0,
+    })
+    .tool
+}
+
+/// The center of a shape, in document coordinates.
+pub fn center(e: &Editor, id: &str) -> (f64, f64) {
+    let s = get(e, id);
+    (s.x + s.w / 2.0, s.y + s.h / 2.0)
+}
+
+/// An editor with the non-overlap rule switched off.
+#[allow(clippy::needless_update)]
+pub fn editor_free(shapes: Vec<Shape>) -> Editor {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes,
+        settings: Settings { non_overlap: false },
+        ..Document::default()
+    });
+    e
+}
+
+pub fn kinds(e: &Editor) -> Vec<String> {
+    e.document()
+        .shapes
+        .iter()
+        .map(|s| s.kind.as_str().to_owned())
+        .collect()
+}

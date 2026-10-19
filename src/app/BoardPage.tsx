@@ -9,6 +9,8 @@ export function BoardPage() {
 	const svgRef = useRef<SVGSVGElement>(null)
 	const gateway = useRef<BoardGateway | null>(null)
 	const [nonOverlap, setNonOverlap] = useState(true)
+	const [kinds, setKinds] = useState<{ key: string; nameKey: string }[]>([])
+	const [tool, setTool] = useState<string | null>(null)
 	// The language is session state of the page: outside the document, the core and the history.
 	const [language, setLanguage] = useState<Language>(() => detectLanguage(navigator.language))
 	const t = (key: Key) => translate(language, key)
@@ -26,7 +28,11 @@ export function BoardPage() {
 		BoardGateway.create(root).then((c) => {
 			if (cancelled) return
 			gateway.current = c
-			unsubscribe = c.subscribe((s) => setNonOverlap(s.nonOverlap))
+			setKinds(c.definitions.map((d) => ({ key: d.key, nameKey: d.nameKey })))
+			unsubscribe = c.subscribe((s) => {
+				setNonOverlap(s.nonOverlap)
+				setTool(s.tool)
+			})
 			detach = c.attach()
 			c.seed(isE2E() ? { shapes: [] } : DEMO_DOCUMENT)
 			exposeE2E(c)
@@ -56,6 +62,9 @@ export function BoardPage() {
 			<Toolbar
 				language={language}
 				t={t}
+				kinds={kinds}
+				tool={tool}
+				onTool={(kind) => gateway.current?.setTool(kind)}
 				nonOverlap={nonOverlap}
 				onNonOverlap={(enabled) => gateway.current?.setNonOverlap(enabled)}
 				onLanguage={setLanguage}

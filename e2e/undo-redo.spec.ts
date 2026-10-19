@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import {
+	armTool,
 	BASES_ONLY,
 	click,
 	drag,
@@ -71,6 +72,15 @@ test.describe('One gesture is one undo step', () => {
 		expect(await xy(page, 'A')).toEqual([100, 100])
 		expect(await xy(page, 'C')).toEqual([100, 400])
 		expect(await xy(page, 'm1')).toEqual([150, 180])
+	})
+
+	test('A creation is one step and arming a tool adds none', async ({ page }) => {
+		await armTool(page, 'crewBar')
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 0 })
+		await click(page, { x: 800, y: 600 })
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		await undo(page)
+		expect(await readShapes(page)).toHaveLength(WORLD.shapes.length)
 	})
 
 	test('Several gestures undo in reverse order', async ({ page }) => {

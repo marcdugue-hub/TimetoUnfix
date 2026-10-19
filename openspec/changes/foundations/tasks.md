@@ -41,12 +41,12 @@ Working rules for this change:
 
 ## 5. Creation tool and palette (`shape-lifecycle`, `shape-definitions`)
 
-- [ ] 5.1 Write the failing `cargo test`s for the tool: `SetTool` arms and disarms, unknown kind ignored, Escape disarms, a press with a tool armed does not change the selection, a drag past the threshold creates nothing and keeps the tool, a click creates one shape centered on the press point, tool disarmed and shape selected afterwards; see them fail
-- [ ] 5.2 Write the failing `cargo test`s for paint position (insertion after the last shape of rank less than or equal) and membership (last containing Base for a Member; none for Container and Free); see them fail
-- [ ] 5.3 Write the failing Playwright tests of `Creating a shape with an armed tool` (9 scenarios), `Created shapes take their place in the paint order` (3), `Membership of a created shape` (4), the palette scenario of `Every kind has a definition` (1) and `Created shapes have the default size of their kind` (3), and see them fail
-- [ ] 5.4 Add `Input::SetTool`, the creation gesture, Escape handling, layer-aware insertion, membership and default sizes in the core; record each creation as one `Create` entry; verify the `cargo test`s pass
-- [ ] 5.5 Add the palette to the toolbar (one `aria-pressed` button per definition in layer order, labels from the dictionaries), relay `SetTool` through the gateway, mark the pressed button from `delta.tool`, and verify the 20 Playwright tests of 5.3 pass on both projects
-- [ ] 5.6 Undo/redo impact of the creation gesture: add a Playwright check in `undo-redo` that one creation is exactly one step and that arming adds none (the scenarios themselves are written in group 8)
+- [x] 5.1 Write the failing `cargo test`s for the tool: `SetTool` arms and disarms, unknown kind ignored, Escape disarms, a press with a tool armed does not change the selection, a drag past the threshold creates nothing and keeps the tool, a click creates one shape centered on the press point, tool disarmed and shape selected afterwards; see them fail
+- [x] 5.2 Write the failing `cargo test`s for paint position (insertion after the last shape of rank less than or equal) and membership (last containing Base for a Member; none for Container and Free); see them fail
+- [x] 5.3 Write the failing Playwright tests of `Creating a shape with an armed tool` (9 scenarios), `Created shapes take their place in the paint order` (3), `Membership of a created shape` (4), the palette scenario of `Every kind has a definition` (1) and `Created shapes have the default size of their kind` (3), and see them fail
+- [x] 5.4 Add `Input::SetTool`, the creation gesture, Escape handling, layer-aware insertion, membership and default sizes in the core; record each creation as one `Create` entry; verify the `cargo test`s pass
+- [x] 5.5 Add the palette to the toolbar (one `aria-pressed` button per definition in layer order, labels from the dictionaries), relay `SetTool` through the gateway, mark the pressed button from `delta.tool`, and verify the 20 Playwright tests of 5.3 pass on both projects
+- [x] 5.6 Undo/redo impact of the creation gesture: add a Playwright check in `undo-redo` that one creation is exactly one step and that arming adds none (the scenarios themselves are written in group 8)
 
 ## 6. Deletion and ids (`shape-lifecycle`)
 

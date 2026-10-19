@@ -5,6 +5,7 @@ import init, {
 	type Document,
 	type Input,
 	type Mods,
+	type ShapeDef,
 } from '../../core-pkg/board'
 import { Scene } from './scene'
 
@@ -23,6 +24,8 @@ export interface PerfStats {
 
 export interface UiState {
 	nonOverlap: boolean
+	/** The kind of the armed creation tool, if any. */
+	tool: string | null
 }
 
 function modsOf(e: {
@@ -62,6 +65,8 @@ export class BoardGateway {
 
 	private constructor(
 		readonly board: Board,
+		/** The kinds the palette offers, in layer order, back to front. */
+		readonly definitions: readonly ShapeDef[],
 		private readonly root: SVGSVGElement,
 		private readonly scene: Scene,
 	) {}
@@ -71,7 +76,8 @@ export class BoardGateway {
 		coreReady ??= init()
 		await coreReady
 		const board = new Board()
-		return new BoardGateway(board, root, new Scene(root, board.definitions().kinds))
+		const { kinds } = board.definitions()
+		return new BoardGateway(board, kinds, root, new Scene(root, kinds))
 	}
 
 	// ---------------------------------------------------------------- core calls
@@ -111,13 +117,18 @@ export class BoardGateway {
 		this.send({ type: 'setNonOverlap', enabled, t: performance.now() })
 	}
 
+	/** Arms the creation tool for a kind, or disarms it. The core owns the tool; this relays. */
+	setTool(kind: string | null): void {
+		this.send({ type: 'setTool', kind: kind ?? undefined, t: performance.now() })
+	}
+
 	subscribe(listener: (state: UiState) => void): () => void {
 		this.listeners.add(listener)
 		return () => this.listeners.delete(listener)
 	}
 
 	private emit(delta: Delta): void {
-		for (const l of this.listeners) l({ nonOverlap: delta.nonOverlap })
+		for (const l of this.listeners) l({ nonOverlap: delta.nonOverlap, tool: delta.tool ?? null })
 	}
 
 	// ---------------------------------------------------------------- recorder and measures

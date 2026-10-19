@@ -16,6 +16,11 @@ test.describe('Every kind has a definition', () => {
 		await openEditor(page)
 	})
 
+	test('The palette lists the defined kinds', async ({ page }) => {
+		const names = await page.getByTestId('palette').getByRole('button').allTextContents()
+		expect(names).toEqual(['Base', 'Turf', 'Crew bar'])
+	})
+
 	test('A free shape is hit on its whole surface', async ({ page }) => {
 		await seed(page, { shapes: [turf('T', 200, 200, 300, 120)] })
 		await click(page, { x: 350, y: 260 })
