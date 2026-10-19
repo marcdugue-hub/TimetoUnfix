@@ -1,5 +1,12 @@
-import type { Board, Camera, Delta, Document, Input, Mods } from '../../core-pkg/board'
-import type { Scene } from './scene'
+import init, {
+	Board,
+	type Camera,
+	type Delta,
+	type Document,
+	type Input,
+	type Mods,
+} from '../../core-pkg/board'
+import { Scene } from './scene'
 
 const IS_MAC = /Mac/i.test(navigator.platform)
 
@@ -33,11 +40,15 @@ function modsOf(e: {
 	}
 }
 
+let coreReady: Promise<unknown> | undefined
+
 /**
- * Forwards raw input to the core and draws what it returns. Every forwarded event is recorded,
- * so that a session can be replayed (core-spike, design D8).
+ * The gateway between the page and the Rust core: it forwards raw input, draws what the core
+ * returns and decides nothing. The controller of the architecture is the Rust `Editor`. It is
+ * the only module of the page that imports values from the WASM package (foundations, D1).
+ * Every forwarded event is recorded, so that a session can be replayed (core-spike, design D8).
  */
-export class BoardController {
+export class BoardGateway {
 	private readonly log: Input[] = []
 	private listeners = new Set<(state: UiState) => void>()
 	private pressed = false
@@ -49,11 +60,18 @@ export class BoardController {
 	private frameHandle = 0
 	private lastFrame = 0
 
-	constructor(
+	private constructor(
 		readonly board: Board,
 		private readonly root: SVGSVGElement,
 		private readonly scene: Scene,
 	) {}
+
+	/** Loads the core once, then builds a gateway that draws into `root`. */
+	static async create(root: SVGSVGElement): Promise<BoardGateway> {
+		coreReady ??= init()
+		await coreReady
+		return new BoardGateway(new Board(), root, new Scene(root))
+	}
 
 	// ---------------------------------------------------------------- core calls
 

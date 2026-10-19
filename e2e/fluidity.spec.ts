@@ -1,6 +1,6 @@
 import type { Page, TestInfo } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import type { PerfStats } from '../src/app/board/controller'
+import type { PerfStats } from '../src/app/board/gateway'
 import {
 	baselineDocument,
 	leftOf,

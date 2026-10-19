@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(feature = "ts")]
 use tsify::Tsify;
 
-use crate::model::{Shape, ShapeId, ShapeKind};
+use board_model::{KindId, Shape, ShapeId};
 
 /// The camera: `screen = (document - (x, y)) * zoom`.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -32,7 +32,7 @@ impl Default for Camera {
 #[serde(rename_all = "camelCase")]
 pub struct Outline {
     pub id: ShapeId,
-    pub kind: ShapeKind,
+    pub kind: KindId,
     pub x: f64,
     pub y: f64,
     pub w: f64,

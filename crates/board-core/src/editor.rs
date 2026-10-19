@@ -13,7 +13,8 @@ use crate::geometry::{
 };
 use crate::history::{Entry, History};
 use crate::input::{Input, Mods};
-use crate::model::{Document, Shape, ShapeId, ShapeKind};
+use crate::membership::{members_of, owner_of, role_of};
+use board_model::{Document, Primitive, Role, Shape, ShapeId, definition};
 
 /// Screen pixels the pointer must travel before a press becomes a drag
 /// (`board-interaction`, Pointing before dragging).
@@ -84,9 +85,9 @@ fn shape_polygon(s: &Shape) -> Poly {
         h: s.h,
         rotation: s.rotation,
     };
-    match s.kind {
-        ShapeKind::Base => ellipse_polygon(&b),
-        ShapeKind::CrewBar => rect_polygon(&b),
+    match definition(&s.kind).map(|d| d.primitive) {
+        Some(Primitive::Ellipse) => ellipse_polygon(&b),
+        Some(Primitive::RoundedRect { .. } | Primitive::Rect) | None => rect_polygon(&b),
     }
 }
 
@@ -210,7 +211,7 @@ impl Editor {
             .filter_map(|id| self.doc.find(id))
             .map(|s| Outline {
                 id: s.id.clone(),
-                kind: s.kind,
+                kind: s.kind.clone(),
                 x: s.x,
                 y: s.y,
                 w: s.w,
@@ -239,9 +240,9 @@ impl Editor {
         let margin = HIT_MARGIN / self.camera.zoom;
         self.doc.shapes.iter().rev().find_map(|s| {
             let poly = shape_polygon(s);
-            let hit = match s.kind {
-                ShapeKind::Base => distance_to_outline(p, &poly) <= margin,
-                ShapeKind::CrewBar => {
+            let hit = match role_of(s) {
+                Role::Container => distance_to_outline(p, &poly) <= margin,
+                Role::Member | Role::Free => {
                     point_in_convex(p, &poly) || distance_to_outline(p, &poly) <= margin
                 }
             };
@@ -329,8 +330,8 @@ impl Editor {
         for id in &self.selection {
             let Some(s) = self.doc.find(id) else { continue };
             moving.insert(s.id.clone());
-            if s.kind == ShapeKind::Base {
-                moving.extend(self.doc.members_of(&s.id).map(|m| m.id.clone()));
+            if role_of(s) == Role::Container {
+                moving.extend(members_of(&self.doc, &s.id).map(|m| m.id.clone()));
             }
         }
         moving
@@ -360,7 +361,7 @@ impl Editor {
         let mut owners: BTreeMap<ShapeId, usize> = BTreeMap::new();
         let mut parts = Vec::new();
         for s in &self.doc.shapes {
-            let Some(owner) = self.doc.owner_of(s) else {
+            let Some(owner) = owner_of(s) else {
                 continue;
             };
             let next = owners.len();

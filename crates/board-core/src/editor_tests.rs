@@ -1,14 +1,14 @@
 use super::*;
 use crate::geometry::{BoxSpec, EPSILON, ellipse_polygon, polygons_overlap, rect_polygon};
 use crate::input::Mods;
-use crate::model::{Settings, ShapeKind};
+use board_model::{KindId, Settings};
 
 // ---------------------------------------------------------------- fixtures
 
-fn shape(id: &str, kind: ShapeKind, parent: Option<&str>, b: (f64, f64, f64, f64)) -> Shape {
+fn shape(id: &str, kind: &str, parent: Option<&str>, b: (f64, f64, f64, f64)) -> Shape {
     Shape {
         id: ShapeId::new(id),
-        kind,
+        kind: KindId::new(kind),
         parent: parent.map(ShapeId::new),
         x: b.0,
         y: b.1,
@@ -24,21 +24,11 @@ fn world() -> Editor {
     let mut e = Editor::new();
     e.seed(Document {
         shapes: vec![
-            shape("A", ShapeKind::Base, None, (100.0, 100.0, 200.0, 200.0)),
-            shape("B", ShapeKind::Base, None, (500.0, 100.0, 200.0, 200.0)),
-            shape("C", ShapeKind::Base, None, (100.0, 400.0, 200.0, 200.0)),
-            shape(
-                "m1",
-                ShapeKind::CrewBar,
-                Some("A"),
-                (150.0, 180.0, 100.0, 40.0),
-            ),
-            shape(
-                "o1",
-                ShapeKind::CrewBar,
-                Some("A"),
-                (60.0, 230.0, 280.0, 30.0),
-            ),
+            shape("A", "base", None, (100.0, 100.0, 200.0, 200.0)),
+            shape("B", "base", None, (500.0, 100.0, 200.0, 200.0)),
+            shape("C", "base", None, (100.0, 400.0, 200.0, 200.0)),
+            shape("m1", "crewBar", Some("A"), (150.0, 180.0, 100.0, 40.0)),
+            shape("o1", "crewBar", Some("A"), (60.0, 230.0, 280.0, 30.0)),
         ],
         settings: Settings::default(),
     });
@@ -140,15 +130,15 @@ fn poly(s: &Shape) -> Vec<crate::geometry::Pt> {
         h: s.h,
         rotation: s.rotation,
     };
-    match s.kind {
-        ShapeKind::Base => ellipse_polygon(&b),
-        ShapeKind::CrewBar => rect_polygon(&b),
+    match s.kind.as_str() {
+        "base" => ellipse_polygon(&b),
+        _ => rect_polygon(&b),
     }
 }
 /// Footprint of a Base: its outline and its members.
 fn footprint(e: &Editor, base: &str) -> Vec<Vec<crate::geometry::Pt>> {
     let mut polys = vec![poly(get(e, base))];
-    polys.extend(e.document().members_of(&id(base)).map(poly));
+    polys.extend(crate::membership::members_of(e.document(), &id(base)).map(poly));
     polys
 }
 fn footprints_overlap(e: &Editor, a: &str, b: &str) -> bool {
@@ -162,7 +152,7 @@ fn footprints_overlap(e: &Editor, a: &str, b: &str) -> bool {
 /// The same world without members: only the outlines can touch.
 fn bases_only() -> Editor {
     let mut e = world();
-    e.doc.shapes.retain(|s| s.kind == ShapeKind::Base);
+    e.doc.shapes.retain(|s| s.kind.as_str() == "base");
     e
 }
 
@@ -511,7 +501,7 @@ fn an_overlapping_pair_can_be_separated() {
 fn contact_does_not_depend_on_zoom() {
     let gap_at = |zoom: f64| {
         let mut e = world();
-        e.doc.shapes.retain(|s| s.kind == ShapeKind::Base);
+        e.doc.shapes.retain(|s| s.kind.as_str() == "base");
         e.camera = Camera {
             x: 0.0,
             y: 0.0,
@@ -737,7 +727,7 @@ fn the_same_events_give_the_same_document() {
 fn seed_replaces_the_document() {
     let mut e = world();
     e.seed(Document {
-        shapes: vec![shape("z", ShapeKind::Base, None, (0.0, 0.0, 10.0, 10.0))],
+        shapes: vec![shape("z", "base", None, (0.0, 0.0, 10.0, 10.0))],
         settings: Settings::default(),
     });
     let ids: Vec<&str> = e

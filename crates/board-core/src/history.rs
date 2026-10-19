@@ -4,7 +4,7 @@
 //! redo apply those states directly: the non-overlap rule runs in gestures only, never here.
 //! Selection, camera and settings are not records, so they can never become steps.
 
-use crate::model::{Document, Shape, ShapeId};
+use board_model::{Document, Shape, ShapeId};
 
 /// A shape changed by a gesture.
 #[derive(Debug, Clone, PartialEq)]
@@ -109,12 +109,12 @@ impl History {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{Settings, ShapeKind};
+    use board_model::{KindId, Settings};
 
     fn bar(id: &str, x: f64, y: f64) -> Shape {
         Shape {
             id: ShapeId::new(id),
-            kind: ShapeKind::CrewBar,
+            kind: KindId::new("crewBar"),
             parent: None,
             x,
             y,

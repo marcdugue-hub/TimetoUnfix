@@ -12,9 +12,10 @@ workspace = true
 
 [features]
 # Generates TypeScript definitions for the boundary types. Off in native tests: the core stays web-free.
-ts = ["dep:tsify", "dep:wasm-bindgen"]
+ts = ["dep:tsify", "dep:wasm-bindgen", "board-model/ts"]
 
 [dependencies]
+board-model = { path = "../board-model" }
 serde = { version = "1", features = ["derive"] }
 libm = "0.2"
 tsify = { version = "0.5.8", features = ["js"], optional = true }
