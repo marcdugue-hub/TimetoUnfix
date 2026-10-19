@@ -101,6 +101,8 @@ The page records every forwarded event with its timestamp. `window.__e2e` expose
 
 Default, as in the first spike: the findings are written, then the spike core logic and board code are removed from the tree (they stay in git history), and the harness stays: hook contract, helpers, Playwright, Vite and Biome configuration, the Rust workspace skeleton with its build pipeline and CI job. If the verdict is go and the owner prefers to keep the spike core as the seed of the scaffold change, that is a decision for the checkpoint, not for the code.
 
+**Resolved at the checkpoint (2026-10-19)**: the owner chose to keep the spike code as the seed of the scaffold. See decision 0011.
+
 ## Risks / Trade-offs
 
 - **Toolchain mismatch** (Homebrew Rust without `rustup`, no WASM target, CLI version coupled to the crate). → First task checks and asks the owner before installing; pin the toolchain and the CLI; CI installs the same.

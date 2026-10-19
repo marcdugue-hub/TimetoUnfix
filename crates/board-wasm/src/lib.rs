@@ -77,7 +77,8 @@ impl Board {
     }
 }
 
-/// Spike probe (task 9.3, risk C6), removed with the spike: calls a synchronous JavaScript
+/// Measurement probe (core-spike task 9.3, risk C6), kept for now and to be removed once the
+/// text auto-fit exists and measures the real thing: calls a synchronous JavaScript
 /// function `calls` times, as the core would to measure text. With `pass_text` each call gets the
 /// text (copied across the boundary) and a font size and returns `[width, height]`; otherwise the
 /// callback is called with no argument. Returns the sum of the widths so that nothing is elided.
