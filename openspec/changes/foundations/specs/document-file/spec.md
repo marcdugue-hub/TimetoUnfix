@@ -1,0 +1,139 @@
+# Spec Delta
+
+## Purpose
+
+Defines the document file, `.ttufx`: one self-contained file that holds a whole board, how the user saves and opens it, what the file records about itself, and when the application refuses to open a file. Images and SVG files will be stored in the same file by a later change; the container already carries them.
+
+## ADDED Requirements
+
+### Requirement: Saving a document
+
+The system SHALL offer a Save command that gives the user the whole document as one file with the extension `.ttufx`. The suggested name SHALL be `untitled.ttufx` for a document that was not opened from a file, and the name of the file otherwise. The file SHALL be produced by the core from the document and handed to the host as bytes; the page SHALL NOT interpret or alter them. Saving SHALL NOT change the document, its history, its selection or its camera.
+
+#### Scenario: Save gives a .ttufx file
+- **WHEN** the user creates a shape and chooses Save
+- **THEN** the host receives a file named `untitled.ttufx`
+
+#### Scenario: Save keeps the name of the opened file
+- **WHEN** the user opens a file named `plan.ttufx` and chooses Save
+- **THEN** the host receives a file named `plan.ttufx`
+
+#### Scenario: Save changes nothing in the session
+- **WHEN** the user draws a shape, selects it, chooses Save, and presses undo
+- **THEN** the selection was kept by the save and the undo removes the shape, as if no save had happened
+
+### Requirement: Content of the file
+
+The file SHALL be a single ZIP archive containing, at its root: `manifest.json`, `document.json` and `README.md`, and an `assets/` folder when the document carries assets. The manifest SHALL record the format version (an integer, 1 for this change), the version of the application that wrote the file, the creation time and the last modification time (ISO 8601, UTC), and the author and the title when they are known. The creation time SHALL be set the first time the document is saved and kept by every later save, including after the file is opened again. The author and the title SHALL be kept as read when a file is opened and written back as they were; the application never invents them. `README.md` SHALL describe the format for a person who opens the archive; the application SHALL never read it back. The document SHALL hold no text meant for the interface.
+
+#### Scenario: The file is a ZIP with the expected entries
+- **WHEN** the user saves a document with one shape and the downloaded file is read as a ZIP archive
+- **THEN** it holds `manifest.json`, `document.json` and `README.md`, and no `assets/` folder
+
+#### Scenario: The manifest records the format and the writer
+- **WHEN** a document is saved
+- **THEN** the manifest has a format version of 1, a non-empty application version, and a creation time equal to its modification time
+
+#### Scenario: The creation time is kept by later saves
+- **WHEN** a document is saved at one time, opened again, and saved at a later time
+- **THEN** the second file has the creation time of the first and the later time as its modification time
+
+#### Scenario: Author and title are carried through
+- **WHEN** a file whose manifest names an author and a title is opened and saved again
+- **THEN** the new manifest names the same author and the same title
+
+#### Scenario: Author and title are not invented
+- **WHEN** a new document is saved
+- **THEN** the manifest has neither an author nor a title
+
+#### Scenario: The README is for people only
+- **WHEN** the text of `README.md` is changed inside a saved file and that file is opened
+- **THEN** the document opens and equals the one that was saved
+
+### Requirement: Saving is repeatable
+
+The system SHALL produce the same bytes when the same document is saved twice at the same time, whatever the interface language and the order of the previous gestures that led to the document. The time of a save SHALL come from the host, and the entries of the archive SHALL carry a fixed date.
+
+#### Scenario: Two saves at the same time are identical
+- **WHEN** the clock is fixed and the user saves the same document twice
+- **THEN** the two files are byte for byte identical
+
+#### Scenario: The language does not change the file
+- **WHEN** the clock is fixed and the same document is saved with the interface in French and then in English
+- **THEN** the two files are byte for byte identical
+
+### Requirement: Opening a document
+
+The system SHALL offer an Open command that asks the host for a file and replaces the current document with the one in it, without asking for confirmation. The reopened document SHALL equal the saved one exactly: the shapes, their paint order, their parents, the settings, the counter of ids and the assets, with every number identical bit for bit. Opening SHALL start a fresh session: the history is empty, nothing is selected, no tool is armed and the camera is at its default position. Ids issued after opening SHALL continue from the saved counter.
+
+#### Scenario: Open restores the saved document
+- **WHEN** the user creates a Base, a Crew bar inside it and a Turf, saves, and a fresh page opens the saved file
+- **THEN** the document of the fresh page equals the document that was saved
+
+#### Scenario: Fractional positions are exact
+- **WHEN** the user drags a Base by a distance that is not a whole number, saves, and a fresh page opens the file
+- **THEN** every position and size in the reopened document is identical to the saved one
+
+#### Scenario: The setting travels with the file
+- **WHEN** the user turns the non-overlap switch off, saves, and a fresh page opens the file
+- **THEN** the switch is off in the fresh page
+
+#### Scenario: Open starts a fresh session
+- **WHEN** a document is opened while shapes are selected, a tool is armed, the history holds steps and the camera has moved
+- **THEN** nothing is selected, no tool is armed, undo and redo do nothing, and the camera is at its default position
+
+#### Scenario: Ids continue after opening
+- **WHEN** the user creates a shape, deletes it, saves, opens the file in a fresh page and creates another shape
+- **THEN** the new shape has an id different from the deleted one
+
+#### Scenario: Open replaces the current document
+- **WHEN** the user draws a shape and then opens a file holding another document
+- **THEN** only the shapes of the file are shown
+
+### Requirement: Files that are refused
+
+The system SHALL refuse to open a file written with a format version newer than the one it knows, and SHALL refuse a file that is not a valid `.ttufx`: not a ZIP archive, missing `manifest.json` or `document.json`, a manifest or document that cannot be read, a shape of a kind that has no definition, or an asset that is declared but missing or whose content does not match its declared identity. A refused file SHALL leave the current document, history, selection and camera exactly as they were. The user SHALL be told in an alert, in the interface language, whether the file comes from a newer version or is not a valid document.
+
+#### Scenario: A file from a newer format is refused
+- **WHEN** the user opens a file whose manifest has a format version greater than 1
+- **THEN** an alert says that the file was written by a newer version of the application, and the document is unchanged
+
+#### Scenario: A file that is not an archive is refused
+- **WHEN** the user opens a file that is not a ZIP archive
+- **THEN** an alert says that the file is not a valid document, and the document is unchanged
+
+#### Scenario: A file without a document is refused
+- **WHEN** the user opens an archive that has a manifest but no `document.json`
+- **THEN** an alert says that the file is not a valid document, and the document is unchanged
+
+#### Scenario: A file with an unknown kind is refused
+- **WHEN** the user opens a file whose document holds a shape of a kind that is not defined
+- **THEN** an alert says that the file is not a valid document, and the document is unchanged
+
+#### Scenario: A file with a missing asset is refused
+- **WHEN** the user opens a file whose document declares an asset that is not in the archive
+- **THEN** an alert says that the file is not a valid document, and the document is unchanged
+
+#### Scenario: A refused file leaves the session untouched
+- **WHEN** a shape is selected, the history holds a step, and the user opens a refused file
+- **THEN** the shape is still selected and undo still reverts the step
+
+#### Scenario: The alert goes away
+- **WHEN** the alert of a refused file is shown and the user opens a valid file
+- **THEN** the alert is no longer shown
+
+### Requirement: Assets travel inside the file
+
+The system SHALL store each asset of a document once, in the `assets/` folder of the file, under a name derived from the content of the asset, so that identical content is stored once. The document SHALL declare its assets with their identity, their media type and their size. Opening a file and saving it again SHALL keep every declared asset, with identical bytes. Which assets a shape uses, and the removal of assets that no shape uses, belong to the change that adds the first shape that uses one.
+
+#### Scenario: An asset survives a save and an open
+- **WHEN** a document carries an asset, is saved, and a fresh page opens the file
+- **THEN** the fresh page holds an asset with the same identity, media type and bytes
+
+#### Scenario: Identical content is stored once
+- **WHEN** the same bytes are added twice as assets of a document and the document is saved
+- **THEN** the file holds one entry for them in `assets/` and the document declares one asset
+
+#### Scenario: A saved file with assets lists them in the archive
+- **WHEN** a document with an asset is saved and the file is read as a ZIP archive
+- **THEN** the archive holds the asset under `assets/` with the bytes that were added
