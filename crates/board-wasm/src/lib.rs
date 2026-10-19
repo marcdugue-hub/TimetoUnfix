@@ -76,32 +76,3 @@ impl Board {
         Ok(Pt { x, y }.into_ts()?)
     }
 }
-
-/// Measurement probe (core-spike task 9.3, risk C6), kept for now and to be removed once the
-/// text auto-fit exists and measures the real thing: calls a synchronous JavaScript
-/// function `calls` times, as the core would to measure text. With `pass_text` each call gets the
-/// text (copied across the boundary) and a font size and returns `[width, height]`; otherwise the
-/// callback is called with no argument. Returns the sum of the widths so that nothing is elided.
-#[wasm_bindgen]
-pub fn bench_host_callback(
-    callback: &js_sys::Function,
-    text: &str,
-    calls: u32,
-    pass_text: bool,
-) -> f64 {
-    let this = JsValue::NULL;
-    let mut sum = 0.0;
-    for i in 0..calls {
-        if pass_text {
-            let size = 8.0 + f64::from(i % 64);
-            let out = callback.call2(&this, &JsValue::from_str(text), &JsValue::from_f64(size));
-            if let Ok(v) = out {
-                let pair = js_sys::Array::from(&v);
-                sum += pair.get(0).as_f64().unwrap_or(0.0) + pair.get(1).as_f64().unwrap_or(0.0);
-            }
-        } else {
-            let _ = callback.call0(&this);
-        }
-    }
-    sum
-}

@@ -22,4 +22,3 @@ board-core = { path = "../board-core", features = ["ts"] }
 tsify = { version = "0.5.8", features = ["js"] }
 # Exact version: the wasm-bindgen CLI must match the crate (Homebrew wasm-bindgen 0.2.129).
 wasm-bindgen = "=0.2.129"
-js-sys = "0.3"
