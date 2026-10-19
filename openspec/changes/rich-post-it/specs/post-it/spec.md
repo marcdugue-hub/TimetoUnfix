@@ -1,0 +1,199 @@
+# Spec Delta
+
+## Purpose
+
+Defines the Post-it: a free shape that carries formatted text, opens for editing in place, fits its font to its box and grows in height when its text cannot fit. It is the first shape with text, and the behaviors of its edit mode (enter, leave, keys, undo) are the model for every later shape that carries text. The behaviors follow the catalog of `docs/research/tldraw-ergonomics.md` §6 and the measures of `docs/decisions/0008-tldraw-spike-findings.md` (R2).
+
+## ADDED Requirements
+
+### Requirement: A post-it is a free shape
+
+The system SHALL treat the Post-it as a free shape (see `shape-definitions`): hit on its whole surface, with no parent, no members and no footprint, drawn in front of every other kind. A post-it SHALL move, be selected, be deleted and be created like the other free shapes, and the Base non-overlap rule SHALL NOT apply to it.
+
+#### Scenario: A post-it moves alone over a Base
+- **WHEN** a post-it lies over a Base with members and the user drags the post-it
+- **THEN** only the post-it moves, it follows the pointer without stopping, and the Base and its members do not move
+
+#### Scenario: A post-it stays in front
+- **WHEN** a post-it is created over a Crew bar and a Turf
+- **THEN** the post-it is drawn in front of both, and a click on the overlapping area selects the post-it
+
+#### Scenario: Delete removes a selected post-it
+- **WHEN** a post-it is selected and the user presses Delete
+- **THEN** the post-it is removed from the document and from the drawing
+
+### Requirement: A created post-it opens for editing
+
+The system SHALL open a post-it for editing as soon as the user creates it, with the caret in the empty text and the keyboard focus in the text, so that what the user types next goes into the post-it with no further click. After the creation the tool SHALL be disarmed and the post-it SHALL be the only selected shape, as for every kind (`shape-lifecycle`). Typing right after the creation SHALL lose no character. A post-it left empty SHALL be kept.
+
+#### Scenario: A created post-it is open for editing
+- **WHEN** the user arms the Post-it tool and clicks an empty place of the canvas
+- **THEN** a post-it centered on the click exists, it is the only selected shape, the tool is disarmed, and the text of the post-it has the keyboard focus
+
+#### Scenario: Typing right after creation loses no character
+- **WHEN** the user creates a post-it and types "Bonjour" at once, with no pause
+- **THEN** after leaving the edit mode the text of the post-it is "Bonjour"
+
+#### Scenario: An empty post-it is kept
+- **WHEN** the user creates a post-it and presses Escape without typing
+- **THEN** the post-it is still in the document, with no text, and it is still selected
+
+### Requirement: Entering the edit mode
+
+The system SHALL open a post-it for editing when the user double clicks it, and when the user presses Enter while it is the only selected shape. Two clicks on the same shape within 450 ms and within 4 screen pixels of each other SHALL count as a double click. On entering, the caret SHALL be placed at the end of the text with nothing selected, and the keyboard focus SHALL be in the text. Typing right after entering SHALL add to the end of the text and SHALL NOT replace or lose anything. Enter with no shape, with several shapes, or with a shape that carries no text SHALL do nothing. A double click on a shape that carries no text SHALL do nothing more than its two clicks.
+
+#### Scenario: Double click opens the post-it
+- **WHEN** the user double clicks a post-it that holds the text "Alpha"
+- **THEN** the post-it is open for editing and the text "Alpha" is shown in the editor
+
+#### Scenario: Enter opens the selected post-it
+- **WHEN** a post-it is the only selected shape and the user presses Enter
+- **THEN** the post-it is open for editing
+
+#### Scenario: Enter does nothing with two shapes selected
+- **WHEN** two post-its are selected and the user presses Enter
+- **THEN** no post-it is open for editing and the selection is unchanged
+
+#### Scenario: Two slow clicks are not a double click
+- **WHEN** the user clicks a post-it, waits 600 ms, and clicks it again
+- **THEN** the post-it is selected and is not open for editing
+
+#### Scenario: A double click on a Turf does nothing
+- **WHEN** the user double clicks a Turf
+- **THEN** the Turf is selected and nothing is open for editing
+
+#### Scenario: The caret starts at the end
+- **WHEN** the user opens a post-it holding "Alpha" and types "!" at once
+- **THEN** the text becomes "Alpha!" after leaving the edit mode
+
+#### Scenario: Typing right after a double click loses nothing
+- **WHEN** the user double clicks a post-it holding "Alpha" and types "Beta" at once, with no pause
+- **THEN** the text becomes "AlphaBeta" after leaving the edit mode
+
+### Requirement: Leaving the edit mode
+
+The system SHALL close the edit mode and keep the text when the user presses Escape, and when the user presses anywhere outside the post-it and its formatting toolbar. The press outside SHALL then act as it would have with no edit mode open (it selects the shape under the pointer, or clears the selection on the empty canvas, or presses the palette button). After Escape the post-it SHALL remain selected.
+
+#### Scenario: Escape keeps the text and the selection
+- **WHEN** the user types "Plan" in an open post-it and presses Escape
+- **THEN** the edit mode is closed, the post-it holds "Plan" and it is still the only selected shape
+
+#### Scenario: A click on the canvas keeps the text
+- **WHEN** the user types "Plan" in an open post-it and clicks an empty place of the canvas
+- **THEN** the edit mode is closed, the post-it holds "Plan", and nothing is selected
+
+#### Scenario: A click on another shape selects it
+- **WHEN** the user types "Plan" in an open post-it and clicks a Turf
+- **THEN** the edit mode is closed, the post-it holds "Plan", and the Turf is the only selected shape
+
+#### Scenario: A palette button leaves the edit mode and arms the tool
+- **WHEN** the user types "Plan" in an open post-it and presses the Turf button of the palette
+- **THEN** the post-it holds "Plan" and the Turf tool is armed
+
+### Requirement: While editing, the keyboard and the pointer belong to the text
+
+While a post-it is open for editing, the keys SHALL act on the text and not on the board: Delete and Backspace SHALL erase characters and SHALL NOT delete the shape, the arrow keys SHALL move the caret, and the undo and redo shortcuts SHALL act on the text (see `undo-redo`). A press, a drag and a double click inside the open post-it SHALL place the caret, select text and select a word, and SHALL NOT move the shape. The wheel and the zoom gesture SHALL keep moving the camera, and the open post-it SHALL stay exactly over its shape. Keys sent one after the other without a pause SHALL all be applied, in order.
+
+#### Scenario: Backspace erases text and keeps the shape
+- **WHEN** the user types "ab" in an open post-it and presses Backspace
+- **THEN** the text is "a" and the post-it is still in the document
+
+#### Scenario: Fast keys are all applied
+- **WHEN** the user types a line of 40 characters with no pause in an open post-it, then presses the left arrow 16 times with no pause and types "X"
+- **THEN** the text is the first 24 characters, then "X", then the last 16 characters
+
+#### Scenario: A drag inside the open post-it selects text
+- **WHEN** the user presses inside the text of an open post-it and drags the pointer along the text
+- **THEN** a part of the text is selected and the position of the post-it has not changed
+
+#### Scenario: The camera still moves
+- **WHEN** a post-it is open for editing and the user scrolls the canvas and zooms with Ctrl and the wheel
+- **THEN** the camera has moved, and the open post-it is over the screen box of its shape within one pixel
+
+### Requirement: The text is fitted to the post-it
+
+The system SHALL draw the text of a post-it at the largest whole font size, from 8 to 72 document units, at which all its text fits in the box less a padding of 12 units on each side, with a line height of 1.3. The font size SHALL be derived from the text and the size of the box and SHALL NOT be stored in the document. A post-it with no text SHALL use the largest size. The font size SHALL be the same at every zoom level and in the edit mode and outside it, SHALL be recomputed as the user types and as the box is resized, and SHALL change at most once per key press or per resize step (no intermediate size is ever drawn). A word longer than the box SHALL break at the edge instead of overflowing. Headings (see `rich-text`) SHALL scale with the fitted size, so that the whole text fits.
+
+#### Scenario: An empty post-it uses the largest size
+- **WHEN** the user creates a post-it
+- **THEN** the font size of its text is 72
+
+#### Scenario: A short text is large and a long text is small
+- **WHEN** the user types "Oui" in a post-it, and "Oui" followed by 300 words in another one of the same size
+- **THEN** the font size of the first is larger than the font size of the second, and both are between 8 and 72
+
+#### Scenario: The text fits the box
+- **WHEN** the user types three paragraphs in a post-it
+- **THEN** the drawn text lies inside the box less the padding, and one size more would not fit
+
+#### Scenario: A larger box gives a larger font
+- **WHEN** a post-it holds a paragraph of 20 words and the user resizes it to twice its width and height
+- **THEN** the font size after the resize is larger than before
+
+#### Scenario: The font size does not depend on the zoom
+- **WHEN** the user zooms from 100 % to 200 % on a post-it holding a paragraph
+- **THEN** the font size, in document units, is unchanged
+
+#### Scenario: The font size is not in the document
+- **WHEN** the user types a text in a post-it and the document is read
+- **THEN** the post-it holds its text, its position and its size, and no font size
+
+#### Scenario: No intermediate size is drawn
+- **WHEN** the user types 30 characters one by one in a post-it and every change of the font size is recorded
+- **THEN** there is at most one change per character typed, and the font size after each key is the final size for the text typed so far
+
+#### Scenario: A long word breaks at the edge
+- **WHEN** the user types a word of 80 letters with no space in a post-it
+- **THEN** the drawn word lies inside the box, on several lines
+
+### Requirement: A post-it grows in height when its text does not fit
+
+When the text does not fit in the box even at the font size of 8, the system SHALL grow the post-it in height until it fits: the height stored in the document is a minimum that the post-it never goes below, and it grows only (it does not shrink back when text is erased; the user resizes it). While the post-it is open the growth SHALL be shown at once; leaving the edit mode SHALL store it. The growth made in an edit session SHALL be undone and redone with the text of that session, as one step.
+
+#### Scenario: A very long text grows the post-it
+- **WHEN** the user types 600 words in a post-it of the default size and leaves the edit mode
+- **THEN** the font size is 8, the height of the post-it in the document is larger than 200, and all the text is visible inside the box
+
+#### Scenario: The growth is shown while typing
+- **WHEN** the user types 600 words in an open post-it
+- **THEN** before leaving the edit mode the drawn post-it is already taller than 200 and the text is inside the box
+
+#### Scenario: Erasing text does not shrink the post-it
+- **WHEN** a post-it has grown to hold a long text, the user erases most of the text and leaves the edit mode
+- **THEN** the height of the post-it is the same as before the erasure
+
+#### Scenario: Undo gives back the text and the height
+- **WHEN** the user types a long text that makes the post-it grow, leaves the edit mode, and presses undo once
+- **THEN** the post-it has its former text and its former height
+
+### Requirement: A post-it never gets smaller than its text at the smallest size
+
+The system SHALL NOT let a resize make the post-it smaller than the box that holds its text at the font size of 8 at the new width, nor smaller than 60 by 60 document units. When a resize reaches that limit, the dragged edge SHALL stop and the opposite edge SHALL stay where it is.
+
+#### Scenario: The height stops at the text
+- **WHEN** a post-it holds a paragraph of 200 words and the user drags its bottom handle upwards past the point where the text still fits at the font size of 8
+- **THEN** the height stops at the height that holds the text at that size, and the top edge has not moved
+
+#### Scenario: Narrowing makes the post-it taller
+- **WHEN** a post-it holds a paragraph of 200 words at the font size of 8 and the user drags its right handle to the left
+- **THEN** the post-it gets taller as it gets narrower so that the text stays inside the box
+
+#### Scenario: The smallest empty post-it
+- **WHEN** the user drags the bottom right handle of an empty post-it towards its top left corner, far beyond it
+- **THEN** the post-it is 60 by 60 and its top left corner has not moved
+
+### Requirement: A post-it shows its formatted text
+
+Outside the edit mode, the system SHALL draw the text of a post-it with the formatting that the editor shows: bold, italic, underline, headings, bullets, links and the alignment of each paragraph (see `rich-text`). The text SHALL be drawn the same way before and after the edit mode, with the same line breaks. A press on the text of a post-it that is not open SHALL select the post-it and SHALL NOT place a caret.
+
+#### Scenario: Formatting is kept after leaving the edit mode
+- **WHEN** the user types a word, selects it, presses the bold shortcut, and leaves the edit mode
+- **THEN** the word is drawn in bold in the post-it
+
+#### Scenario: Line breaks do not move when leaving the edit mode
+- **WHEN** the user types a paragraph of 60 words in a post-it, notes where each line starts, and leaves the edit mode
+- **THEN** each line starts with the same word as before
+
+#### Scenario: A press on the text selects the post-it
+- **WHEN** the user clicks on the drawn text of a post-it that is not open
+- **THEN** the post-it is selected and is not open for editing
