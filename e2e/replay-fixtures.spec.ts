@@ -5,7 +5,9 @@ import { expect, test } from '@playwright/test'
 import type { Document } from '../src/core-pkg/board'
 import {
 	BASES_ONLY,
+	base,
 	click,
+	createShape,
 	drag,
 	dragShapeBy,
 	eventLog,
@@ -77,6 +79,25 @@ const SESSIONS: Session[] = [
 	},
 ]
 
+/** Creation, placement, deletion, undo and redo, with the palette and the keyboard. */
+const CREATION: Session = {
+	name: 'creation-and-deletion',
+	document: { shapes: [base('A', 100, 100, 416, 400)], settings: { nonOverlap: true } },
+	async play(page) {
+		// A Base over the first one: placed beside it. A Base in free space.
+		await createShape(page, 'base', { x: 400, y: 300 })
+		await createShape(page, 'base', { x: 1100, y: 650 })
+		// A Crew bar inside the first Base becomes its member; a Turf is free.
+		await createShape(page, 'crewBar', { x: 308, y: 300 })
+		await createShape(page, 'turf', { x: 700, y: 700 })
+		// Delete the first Base with its member, then undo and redo it.
+		await click(page, { x: 308, y: 100 })
+		await page.keyboard.press('Delete')
+		await undo(page)
+		await redo(page)
+	},
+}
+
 /**
  * Same structure and same non-numeric values, numbers within `tolerance`. Engines hand the page
  * slightly different pointer coordinates (WebKit rounds fractional client positions), so two real
@@ -122,40 +143,60 @@ async function endState(page: Page) {
 	}
 }
 
+/**
+ * Plays a session with real gestures and compares it with its fixture: the live end state within
+ * the pointer rounding of the engine, and the replay of the committed events exactly. With
+ * `UPDATE_FIXTURES=1` it records the fixture instead.
+ */
+async function verify(page: Page, session: Session): Promise<void> {
+	await openEditor(page)
+	await seed(page, session.document)
+	await session.play(page)
+	const recorded = {
+		name: session.name,
+		document: session.document,
+		log: await eventLog(page),
+		expected: await endState(page),
+	}
+	const file = `${DIR}${session.name}.json`
+	if (UPDATE) {
+		mkdirSync(DIR, { recursive: true })
+		writeFileSync(file, `${JSON.stringify(recorded, null, 2)}\n`)
+		return
+	}
+	const committed = JSON.parse(readFileSync(file, 'utf8')) as typeof recorded
+	committed.expected = withDefaults(committed.expected)
+
+	// The same real gestures still end where the committed session ended, up to the pointer
+	// coordinates the engine hands over (one document unit).
+	expect(
+		sameWithin(recorded.expected, committed.expected, 1),
+		`${session.name}: live session`,
+	).toEqual([])
+
+	// The committed events, replayed in a fresh page, reproduce it exactly.
+	await page.reload()
+	await page.waitForFunction(() => window.__e2e?.ready === true)
+	await seed(page, committed.document)
+	await page.evaluate((log) => window.__e2e?.replay(log), committed.log)
+	expect(await endState(page), `${session.name}: replayed`).toEqual(committed.expected)
+}
+
 test.describe('Deterministic gesture replay', () => {
 	test('Replay runs without a browser', async ({ page }) => {
-		for (const session of SESSIONS) {
-			await openEditor(page)
-			await seed(page, session.document)
-			await session.play(page)
-			const recorded = {
-				name: session.name,
-				document: session.document,
-				log: await eventLog(page),
-				expected: await endState(page),
-			}
-			const file = `${DIR}${session.name}.json`
-			if (UPDATE) {
-				mkdirSync(DIR, { recursive: true })
-				writeFileSync(file, `${JSON.stringify(recorded, null, 2)}\n`)
-				continue
-			}
-			const committed = JSON.parse(readFileSync(file, 'utf8')) as typeof recorded
-			committed.expected = withDefaults(committed.expected)
+		for (const session of SESSIONS) await verify(page, session)
+	})
 
-			// The same real gestures still end where the committed session ended, up to the pointer
-			// coordinates the engine hands over (one document unit).
-			expect(
-				sameWithin(recorded.expected, committed.expected, 1),
-				`${session.name}: live session`,
-			).toEqual([])
-
-			// The committed events, replayed in a fresh page, reproduce it exactly.
-			await page.reload()
-			await page.waitForFunction(() => window.__e2e?.ready === true)
-			await seed(page, committed.document)
-			await page.evaluate((log) => window.__e2e?.replay(log), committed.log)
-			expect(await endState(page), `${session.name}: replayed`).toEqual(committed.expected)
-		}
+	test('Replay covers creation and deletion', async ({ page }) => {
+		await verify(page, CREATION)
+		// The session really created and deleted: what is replayed is not an empty document.
+		const doc = await readDocument(page)
+		expect(doc.nextId).toBeGreaterThanOrEqual(4)
+		const committed = JSON.parse(readFileSync(`${DIR}${CREATION.name}.json`, 'utf8'))
+		const types = (committed.log as { type: string }[]).map((e) => e.type)
+		expect(types).toContain('setTool')
+		expect(doc.shapes.map((s) => s.id)).toEqual(
+			committed.expected.document.shapes.map((s: { id: string }) => s.id),
+		)
 	})
 })

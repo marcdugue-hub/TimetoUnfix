@@ -92,9 +92,9 @@ Working rules for this change:
 
 ## 12. Replay and parity (`board-core`: Deterministic gesture replay)
 
-- [ ] 12.1 Write the failing Playwright test `Deterministic gesture replay › Replay covers creation and deletion` and the matching `cargo test` that reads a new fixture, and see them fail
-- [ ] 12.2 Record the fixture with `UPDATE_FIXTURES=1 npx playwright test e2e/replay-fixtures.spec.ts --project=chromium` (arm a tool, create a Base, a Crew bar and a Turf, one Base placed beside another, delete a Base with members, undo, redo), commit `crates/board-core/tests/fixtures/` with the new file only, and verify the existing fixtures were not modified
-- [ ] 12.3 Verify the scenario passes natively, in Chromium and in WebKit with exact `f64` equality and identical ids, and that the original replay scenarios still pass
+- [x] 12.1 Write the failing Playwright test `Deterministic gesture replay › Replay covers creation and deletion` and the matching `cargo test` that reads a new fixture, and see them fail
+- [x] 12.2 Record the fixture with `UPDATE_FIXTURES=1 npx playwright test e2e/replay-fixtures.spec.ts --project=chromium` (arm a tool, create a Base, a Crew bar and a Turf, one Base placed beside another, delete a Base with members, undo, redo), commit `crates/board-core/tests/fixtures/` with the new file only, and verify the existing fixtures were not modified
+- [x] 12.3 Verify the scenario passes natively, in Chromium and in WebKit with exact `f64` equality and identical ids, and that the original replay scenarios still pass
 
 ## 13. Cross-cutting checks and CI
 
