@@ -195,7 +195,11 @@ pub struct Part {
 }
 
 const SAMPLES: usize = 64;
+/// Upper bound on bisection steps.
 const BISECTIONS: usize = 40;
+/// The bisection stops when the offset interval left is shorter than this (document units), well
+/// below the contact tolerance: more steps would not change what the user sees.
+const BISECT_TOLERANCE: f64 = 1e-7;
 
 /// Clamp of a translation of the moving parts against the fixed ones (rigid body, no sliding).
 ///
@@ -327,7 +331,12 @@ impl TranslateClamp {
             return to;
         };
         let mut lo = last_free;
+        let span =
+            libm::sqrt((to.x - from.x) * (to.x - from.x) + (to.y - from.y) * (to.y - from.y));
         for _ in 0..BISECTIONS {
+            if (hi - lo) * span <= BISECT_TOLERANCE {
+                break;
+            }
             let mid = (lo + hi) / 2.0;
             if blocked(mid) {
                 hi = mid;
@@ -457,6 +466,30 @@ mod tests {
         assert!((got.x - 200.0).abs() < 1e-5, "stopped at {}", got.x);
         assert!(got.y.abs() < 1e-12);
         assert!(!overlap_at(&parts, got, EPSILON));
+    }
+
+    #[test]
+    fn clamp_stops_within_a_micro_unit_of_contact() {
+        let parts = vec![
+            moving(0, ellipse(0.0, 0.0, 100.0, 100.0)),
+            fixed(1, ellipse(300.0, 0.0, 100.0, 100.0)),
+        ];
+        let c = TranslateClamp::new(parts);
+        // From a few units short of contact and from far away, with small and large requests.
+        for (from, to) in [(0.0, 400.0), (198.0, 203.0), (150.0, 260.0), (199.9, 200.5)] {
+            let got = c.clamp(pt(from, 0.0), pt(to, 0.0));
+            assert!(
+                (got.x - 200.0).abs() < 1e-6,
+                "from {from} to {to}: stopped at {}",
+                got.x
+            );
+            // At most the penetration the clamp tolerates (CLAMP_TOLERANCE), never more.
+            assert!(
+                got.x <= 200.0 + EPSILON / 3.0,
+                "went past contact: {}",
+                got.x
+            );
+        }
     }
 
     #[test]

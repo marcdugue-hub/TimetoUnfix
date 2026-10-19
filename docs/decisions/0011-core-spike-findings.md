@@ -12,7 +12,7 @@ Pinned: Rust 1.98.0, `wasm-bindgen` 0.2.129 (crate and CLI), `tsify` 0.5.8, `ser
 
 | Risk | Verdict | In one line |
 |---|---|---|
-| C1 Boundary cost and fluidity | **Go** | thresholds met on both engines; the boundary costs about 0.2 ms, the clamp is compute-bound with about 20 % headroom |
+| C1 Boundary cost and fluidity | **Go** | thresholds met on both engines; the boundary costs about 0.2 ms, the clamp is compute-bound and now has about 2x headroom |
 | C2 Determinism and parity | **Go** | native, WASM in Chromium and WASM in WebKit end in bit-identical states on replayed real sessions |
 | C3 Two-language ergonomics and shared types | **Go with workaround** | types are generated, nothing is written twice; `tsify` needs the `Ts<T>` wrapper, rustup is keg-only on Homebrew |
 | C4 Gesture and undo semantics | **Go** | 57 of 57 scenarios pass with no workaround; the three workarounds of 0008 are gone |
@@ -28,15 +28,15 @@ Per pointer move, from handler entry to the end of the SVG patch, on 10 Bases an
 | Situation | Total p50 | Total p95 | Core + boundary p50 | SVG patch p50 | Median frame (idle) |
 |---|---|---|---|---|---|
 | Free drag | 0.3 / 1 ms | 0.5 / 1 ms | 0.1 to 0.2 ms | 0.2 ms | 16.7 / 16 (16.7 / 17) |
-| Clamp engaged | 5.9 / 5 ms | 6.3 / 6 ms | 5.9 / 5 ms | 0.1 / 0 ms | 16.7 / 17 (16.7 / 17) |
+| Clamp engaged | 3.1 / 3.0 ms | 3.5 / 4.0 ms | 3.0 / 3.0 ms | 0.1 / 0 ms | 16.7 / 16 (16.7 / 17) |
 | Ctrl+wheel zoom, 20 steps | | | | | 16.7 / 17 (16.7 / 17) |
 
 - The spec limit (p95 at most 8 ms, median frame within 10 % of idle) holds on both. No boundary lever (typed arrays, flat buffers, batching) was needed, so none was applied.
 - Against 0008 inside tldraw (free 0.5 ms mean, 0.8 p95; engaged 7.2 mean, 15 p95, 18 max in Chromium): free is equal; engaged has about the same mean with a much tighter tail. Rust is not faster here; it is more regular.
-- The boundary itself, serde in both directions for about 20 changed shapes, is about 0.2 ms (visible on the free drag, where the core takes 0.03 ms natively). The engaged cost is compute: separating-axis tests of 96-gon ellipses against 19 bars, 41 times per move (sampling and 40 bisections). Natively 1.5 ms, in WASM about 6 ms, which is about 4 times slower. `opt-level = 3` gave a smaller binary and no speed change. Algorithmic levers exist and are not applied: fewer bisections, reusing the last separating axis, coarser polygons far from contact, WASM SIMD.
+- The boundary itself, serde in both directions for about 20 changed shapes, is about 0.2 ms (visible on the free drag, where the core takes 0.03 ms natively). The engaged cost is compute: separating-axis tests of 96-gon ellipses against 19 bars, 41 times per move (sampling and 40 bisections). Natively 0.4 ms, in WASM about 3 ms, which is about 7 times slower than native (first measure, before the lever below: 1.5 ms native, 6 ms WASM). `opt-level = 3` gave a smaller binary and no speed change. One algorithmic lever was applied after CI (below): the bisection stops when the interval left is under 1e-7 unit instead of always running 40 steps. Others are held: reusing the last separating axis, coarser polygons far from contact, WASM SIMD.
 - Two inefficiencies of the spike code were found by the measure and fixed, results unchanged (unit tests and bit-exact fixtures pass): the clamp construction repeated the footprint test per pair of shapes (first move of a drag took 20 to 37 ms, two lost frames; now 1 to 5 ms natively), and each candidate pair translated its own polygon copy.
 - On the CI runner (GitHub-hosted Ubuntu): Chromium engaged p50 2.6 ms, p95 2.9 ms, frames 16.7 ms; WebKit handles moves in 1 to 5 ms at p95 but its frame median is 75 ms on the free drag (16 ms idle), because headless WebKit renders in software on a shared machine. The frame-interval assertion is therefore not applied to WebKit under CI (`e2e/fluidity.spec.ts`); the handling-time limit is applied everywhere. A real-hardware WebKit measure belongs to the packaged-app smoke test.
-- Margin: 20 % under the limit on this machine. A slower machine or a larger Base needs the algorithmic levers first.
+- CI found the margin too thin: on a shared runner WebKit measured a 9 ms p95 against the 8 ms limit (the first run passed, the next did not, so no retry could be trusted). The adaptive bisection halved the engaged cost (p95 6.3 to 3.5 ms in Chromium, about 6 to 4 ms in WebKit, native 1.47 to 0.39 ms p50) and moved the recorded positions by at most 2e-9 unit, so the parity fixtures were regenerated on purpose and replay bit-for-bit again on native, Chromium and WebKit. Margin on this machine: about 2x. A slower machine or a larger Base needs the algorithmic levers first.
 
 ## C2. Determinism and parity
 
@@ -77,7 +77,7 @@ Per call, Chromium / WebKit: empty callback 0.15 / 0.10 us; a callback taking a 
 ## Risks carried to the scaffold
 
 - **Rich text and post-it auto-fit** were not in the slice. TipTap in a DOM overlay positioned from core coordinates, and the core calling text measurement (cheap, C6), are the next thing to prove.
-- **Compute margin** of the clamp (about 20 %): apply the algorithmic levers before the first large diagram.
+- **Compute margin** of the clamp (about 2x after the first lever): apply the held levers before the first large diagram.
 - **Delta size** was measured with about 20 changed shapes per move; a Base with hundreds of members would send more. Measure when members are real.
 - **Safari pinch** (gesture events) and WASM in WKWebView and WebKitGTK are untested.
 - **Path-dependent clamp and batching**: whether one call per animation frame is acceptable for the real editor stays open (no lever was needed).

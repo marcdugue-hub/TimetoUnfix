@@ -44,7 +44,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 270.89999997615814
+      "t": 281.80000001192093
     },
     {
       "type": "pointerMove",
@@ -57,7 +57,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 278.30000001192093
+      "t": 288.2000000476837
     },
     {
       "type": "pointerMove",
@@ -70,7 +70,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 291.30000001192093
+      "t": 319
     },
     {
       "type": "pointerMove",
@@ -83,7 +83,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 305.5
+      "t": 324.30000001192093
     },
     {
       "type": "pointerMove",
@@ -96,7 +96,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 323.19999998807907
+      "t": 341.4000000357628
     },
     {
       "type": "pointerMove",
@@ -109,7 +109,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 340.30000001192093
+      "t": 357.4000000357628
     },
     {
       "type": "pointerMove",
@@ -122,7 +122,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 356.5
+      "t": 374.7000000476837
     },
     {
       "type": "pointerMove",
@@ -135,7 +135,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 373.39999997615814
+      "t": 391.4000000357628
     },
     {
       "type": "pointerMove",
@@ -148,7 +148,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 399.30000001192093
+      "t": 417.80000001192093
     },
     {
       "type": "pointerMove",
@@ -161,7 +161,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 409.80000001192093
+      "t": 427.60000002384186
     },
     {
       "type": "pointerMove",
@@ -174,7 +174,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 429.19999998807907
+      "t": 444.80000001192093
     },
     {
       "type": "pointerMove",
@@ -187,7 +187,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 444.89999997615814
+      "t": 460.30000001192093
     },
     {
       "type": "pointerMove",
@@ -200,7 +200,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 461.30000001192093
+      "t": 477.80000001192093
     },
     {
       "type": "pointerUp",
@@ -214,7 +214,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 479.19999998807907
+      "t": 505.60000002384186
     }
   ],
   "expected": {
@@ -223,7 +223,7 @@
         {
           "id": "A",
           "kind": "base",
-          "x": 300.0000002501339,
+          "x": 300.00000024835276,
           "y": 100,
           "w": 200,
           "h": 200,

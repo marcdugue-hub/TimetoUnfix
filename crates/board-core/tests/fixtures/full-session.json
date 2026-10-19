@@ -62,7 +62,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 179.5999999642372
+      "t": 144.79999995231628
     },
     {
       "type": "pointerMove",
@@ -75,7 +75,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 181.69999998807907
+      "t": 150
     },
     {
       "type": "pointerMove",
@@ -88,7 +88,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 194.89999997615814
+      "t": 160.39999997615814
     },
     {
       "type": "pointerMove",
@@ -101,7 +101,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 212.0999999642372
+      "t": 177.29999995231628
     },
     {
       "type": "pointerMove",
@@ -114,7 +114,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 228.5999999642372
+      "t": 194.0999999642372
     },
     {
       "type": "pointerMove",
@@ -127,7 +127,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 244.30000001192093
+      "t": 210.29999995231628
     },
     {
       "type": "pointerMove",
@@ -140,7 +140,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 263.80000001192093
+      "t": 228.0999999642372
     },
     {
       "type": "pointerMove",
@@ -153,7 +153,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 279.89999997615814
+      "t": 244.69999998807907
     },
     {
       "type": "pointerMove",
@@ -166,7 +166,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 297.0999999642372
+      "t": 261.2999999523163
     },
     {
       "type": "pointerMove",
@@ -179,7 +179,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 313.80000001192093
+      "t": 278.0999999642372
     },
     {
       "type": "pointerMove",
@@ -192,7 +192,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 330.5
+      "t": 294.89999997615814
     },
     {
       "type": "pointerMove",
@@ -205,7 +205,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 345.19999998807907
+      "t": 311.89999997615814
     },
     {
       "type": "pointerMove",
@@ -218,7 +218,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 362.80000001192093
+      "t": 329.0999999642372
     },
     {
       "type": "pointerUp",
@@ -232,7 +232,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 379.89999997615814
+      "t": 347.2999999523163
     },
     {
       "type": "pointerDown",
@@ -246,7 +246,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 393.5999999642372
+      "t": 361.39999997615814
     },
     {
       "type": "pointerMove",
@@ -259,7 +259,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 397.30000001192093
+      "t": 365.89999997615814
     },
     {
       "type": "pointerMove",
@@ -272,7 +272,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 413.0999999642372
+      "t": 378.2999999523163
     },
     {
       "type": "pointerMove",
@@ -285,7 +285,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 428.69999998807907
+      "t": 393.2999999523163
     },
     {
       "type": "pointerMove",
@@ -298,7 +298,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 444.80000001192093
+      "t": 411.0999999642372
     },
     {
       "type": "pointerMove",
@@ -311,7 +311,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 461
+      "t": 427.5
     },
     {
       "type": "pointerMove",
@@ -324,7 +324,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 476.69999998807907
+      "t": 444.19999998807907
     },
     {
       "type": "pointerMove",
@@ -337,7 +337,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 495
+      "t": 460.69999998807907
     },
     {
       "type": "pointerMove",
@@ -350,7 +350,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 512.3000000119209
+      "t": 477.39999997615814
     },
     {
       "type": "keyDown",
@@ -362,7 +362,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 528.8999999761581
+      "t": 494.89999997615814
     },
     {
       "type": "keyUp",
@@ -374,7 +374,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 533
+      "t": 497.5
     },
     {
       "type": "pointerUp",
@@ -388,7 +388,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 535
+      "t": 499.0999999642372
     },
     {
       "type": "wheel",
@@ -403,7 +403,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 545.6999999880791
+      "t": 509.89999997615814
     },
     {
       "type": "keyDown",
@@ -415,7 +415,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 594.5999999642372
+      "t": 560.2999999523163
     },
     {
       "type": "wheel",
@@ -430,7 +430,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 596
+      "t": 561.7999999523163
     },
     {
       "type": "keyUp",
@@ -442,7 +442,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 629.8999999761581
+      "t": 594.2999999523163
     },
     {
       "type": "pointerDown",
@@ -456,7 +456,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 633.5
+      "t": 597.5
     },
     {
       "type": "pointerUp",
@@ -470,7 +470,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 633.5
+      "t": 597.5
     },
     {
       "type": "keyDown",
@@ -482,7 +482,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 639
+      "t": 601.7999999523163
     },
     {
       "type": "pointerDown",
@@ -496,7 +496,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 640.5999999642372
+      "t": 606.5
     },
     {
       "type": "pointerUp",
@@ -510,7 +510,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 640.6999999880791
+      "t": 606.5
     },
     {
       "type": "keyUp",
@@ -522,7 +522,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 642.5999999642372
+      "t": 608.2999999523163
     },
     {
       "type": "pointerDown",
@@ -536,7 +536,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 662.1999999880791
+      "t": 627.2999999523163
     },
     {
       "type": "pointerMove",
@@ -549,7 +549,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 664
+      "t": 629.3999999761581
     },
     {
       "type": "pointerMove",
@@ -562,7 +562,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 678.0999999642372
+      "t": 643.5999999642372
     },
     {
       "type": "pointerMove",
@@ -575,7 +575,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 695.8000000119209
+      "t": 661.5999999642372
     },
     {
       "type": "pointerMove",
@@ -588,7 +588,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 711.8000000119209
+      "t": 678.5
     },
     {
       "type": "pointerMove",
@@ -601,7 +601,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 727.3999999761581
+      "t": 693.8999999761581
     },
     {
       "type": "pointerMove",
@@ -614,7 +614,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 745.3999999761581
+      "t": 710
     },
     {
       "type": "pointerMove",
@@ -627,7 +627,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 762
+      "t": 727.2999999523163
     },
     {
       "type": "pointerMove",
@@ -640,7 +640,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 777.6999999880791
+      "t": 743.5
     },
     {
       "type": "pointerMove",
@@ -653,7 +653,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 795.0999999642372
+      "t": 760.7999999523163
     },
     {
       "type": "pointerMove",
@@ -666,7 +666,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 811.8000000119209
+      "t": 776.7999999523163
     },
     {
       "type": "pointerMove",
@@ -679,7 +679,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 828.5
+      "t": 793.8999999761581
     },
     {
       "type": "pointerMove",
@@ -692,7 +692,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 845.1999999880791
+      "t": 810.7999999523163
     },
     {
       "type": "pointerUp",
@@ -706,12 +706,12 @@
         "meta": false,
         "accel": false
       },
-      "t": 861.5999999642372
+      "t": 827.7999999523163
     },
     {
       "type": "setNonOverlap",
       "enabled": false,
-      "t": 900.8000000119209
+      "t": 867.3999999761581
     },
     {
       "type": "pointerDown",
@@ -725,7 +725,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 927.6999999880791
+      "t": 900
     },
     {
       "type": "pointerMove",
@@ -738,7 +738,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 930.0999999642372
+      "t": 901.8999999761581
     },
     {
       "type": "pointerMove",
@@ -751,7 +751,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 944.3999999761581
+      "t": 910.8999999761581
     },
     {
       "type": "pointerMove",
@@ -764,7 +764,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 961.1999999880791
+      "t": 926.7999999523163
     },
     {
       "type": "pointerMove",
@@ -777,7 +777,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 978
+      "t": 944.3999999761581
     },
     {
       "type": "pointerMove",
@@ -790,7 +790,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 998.5
+      "t": 960.5999999642372
     },
     {
       "type": "pointerMove",
@@ -803,7 +803,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1011.1999999880791
+      "t": 977.3999999761581
     },
     {
       "type": "pointerMove",
@@ -816,7 +816,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1027.800000011921
+      "t": 1005.3999999761581
     },
     {
       "type": "pointerMove",
@@ -829,7 +829,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1045.0999999642372
+      "t": 1010.6999999880791
     },
     {
       "type": "pointerMove",
@@ -842,7 +842,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1059.800000011921
+      "t": 1027.3999999761581
     },
     {
       "type": "pointerMove",
@@ -855,7 +855,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1078.3999999761581
+      "t": 1043.8999999761581
     },
     {
       "type": "pointerMove",
@@ -868,7 +868,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1093.800000011921
+      "t": 1060.5999999642372
     },
     {
       "type": "pointerMove",
@@ -881,7 +881,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1111.3999999761581
+      "t": 1077
     },
     {
       "type": "pointerUp",
@@ -895,7 +895,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1129.199999988079
+      "t": 1095.0999999642372
     },
     {
       "type": "keyDown",
@@ -907,7 +907,7 @@
         "meta": true,
         "accel": true
       },
-      "t": 1132.699999988079
+      "t": 1098.5999999642372
     },
     {
       "type": "keyDown",
@@ -919,7 +919,7 @@
         "meta": true,
         "accel": true
       },
-      "t": 1133.0999999642372
+      "t": 1098.8999999761581
     },
     {
       "type": "keyUp",
@@ -931,55 +931,7 @@
         "meta": true,
         "accel": true
       },
-      "t": 1133.5
-    },
-    {
-      "type": "keyUp",
-      "key": "Meta",
-      "mods": {
-        "shift": false,
-        "alt": false,
-        "ctrl": false,
-        "meta": false,
-        "accel": false
-      },
-      "t": 1133.800000011921
-    },
-    {
-      "type": "keyDown",
-      "key": "Meta",
-      "mods": {
-        "shift": false,
-        "alt": false,
-        "ctrl": false,
-        "meta": true,
-        "accel": true
-      },
-      "t": 1136.0999999642372
-    },
-    {
-      "type": "keyDown",
-      "key": "z",
-      "mods": {
-        "shift": false,
-        "alt": false,
-        "ctrl": false,
-        "meta": true,
-        "accel": true
-      },
-      "t": 1136.3999999761581
-    },
-    {
-      "type": "keyUp",
-      "key": "z",
-      "mods": {
-        "shift": false,
-        "alt": false,
-        "ctrl": false,
-        "meta": true,
-        "accel": true
-      },
-      "t": 1136.5999999642372
+      "t": 1099.5999999642372
     },
     {
       "type": "keyUp",
@@ -991,7 +943,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1136.8999999761581
+      "t": 1099.7999999523163
     },
     {
       "type": "keyDown",
@@ -1003,7 +955,55 @@
         "meta": true,
         "accel": true
       },
-      "t": 1138.800000011921
+      "t": 1102.0999999642372
+    },
+    {
+      "type": "keyDown",
+      "key": "z",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1102.3999999761581
+    },
+    {
+      "type": "keyUp",
+      "key": "z",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1102.5999999642372
+    },
+    {
+      "type": "keyUp",
+      "key": "Meta",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1102.7999999523163
+    },
+    {
+      "type": "keyDown",
+      "key": "Meta",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1105
     },
     {
       "type": "keyDown",
@@ -1015,7 +1015,7 @@
         "meta": true,
         "accel": true
       },
-      "t": 1139
+      "t": 1105.199999988079
     },
     {
       "type": "keyDown",
@@ -1027,7 +1027,7 @@
         "meta": true,
         "accel": true
       },
-      "t": 1139.199999988079
+      "t": 1105.2999999523163
     },
     {
       "type": "keyUp",
@@ -1039,7 +1039,7 @@
         "meta": true,
         "accel": true
       },
-      "t": 1139.3999999761581
+      "t": 1105.5999999642372
     },
     {
       "type": "keyUp",
@@ -1051,7 +1051,7 @@
         "meta": true,
         "accel": true
       },
-      "t": 1139.5999999642372
+      "t": 1105.7999999523163
     },
     {
       "type": "keyUp",
@@ -1063,7 +1063,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1139.699999988079
+      "t": 1105.8999999761581
     }
   ],
   "expected": {
@@ -1072,7 +1072,7 @@
         {
           "id": "A",
           "kind": "base",
-          "x": 264.6566282419358,
+          "x": 264.6566282398903,
           "y": 100,
           "w": 200,
           "h": 200,
@@ -1100,7 +1100,7 @@
           "id": "m1",
           "kind": "crewBar",
           "parent": "A",
-          "x": 314.6566282419358,
+          "x": 314.6566282398903,
           "y": 180,
           "w": 100,
           "h": 40,
@@ -1110,7 +1110,7 @@
           "id": "o1",
           "kind": "crewBar",
           "parent": "A",
-          "x": 224.65662824193575,
+          "x": 224.65662823989032,
           "y": 230,
           "w": 280,
           "h": 30,

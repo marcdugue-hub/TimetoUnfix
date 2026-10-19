@@ -69,7 +69,7 @@ Seeds for `/openspec-explore`. Decisions already taken are in `docs/decisions/`;
 - A Base is hit by its outline only (3 px); its interior reaches members and the canvas. Does it feel right, or should a press inside an empty Base drag it?
 - Fluidity limit proposed in the spec (8 ms at p95 per move, median frame within 10 % of idle): keep, or change?
 - Rich text on this architecture: TipTap in a DOM overlay placed from core coordinates, and auto-fit through the core's text measurement callback (cheap: 1 us across the boundary; DOM layout costs 0.1 to 1 ms per fit). To prove in the first change that has post-its.
-- Clamp compute margin (about 20 % under the limit): which algorithmic lever first (fewer bisections, reuse of the last separating axis, coarser polygons far from contact, WASM SIMD)?
+- Clamp compute margin (about 2x after the adaptive bisection): which lever next (reuse of the last separating axis, coarser polygons far from contact, WASM SIMD)?
 - Delta size for a Base with hundreds of members, and whether to batch one call per animation frame.
 - Safari pinch (gesture events) and WASM in WKWebView and WebKitGTK: covered by the packaged-app smoke test of the shell.
 - Keep the spike core as the seed of the scaffold, or discard it (design D11 of `core-spike`).
