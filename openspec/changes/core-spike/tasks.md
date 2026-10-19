@@ -18,19 +18,19 @@ Working rules for this change:
 
 ## 2. Harness: hook contract and helpers
 
-- [ ] 2.1 Write the failing smoke test `Harness › Board page mounts` (`e2e/harness.spec.ts`: the page shows an SVG board and `window.__e2e.ready` becomes true) and see it fail
-- [ ] 2.2 Replace the tldraw page by the thin board shell, define the `window.__e2e` contract (`ready`, `seed`, `readDocument`, `readHistory`, `toScreen`, `eventLog`, `clearLog`, `replay`, `perf`), remove `tldraw` from `package.json`, and verify the smoke test passes on both projects
-- [ ] 2.3 Rebuild `openEditor`, `seed`, `readShapes` and `toScreen` in `e2e/helpers` on the new contract, delete the tldraw-specific helpers and their self-tests, keep `drag`, undo and redo, and verify the helper self-test passes on both projects
+- [x] 2.1 Write the failing smoke test `Harness › Board page mounts` (`e2e/harness.spec.ts`: the page shows an SVG board and `window.__e2e.ready` becomes true) and see it fail
+- [x] 2.2 Replace the tldraw page by the thin board shell, define the `window.__e2e` contract (`ready`, `seed`, `readDocument`, `readHistory`, `toScreen`, `eventLog`, `clearLog`, `replay`, `perf`), remove `tldraw` from `package.json`, and verify the smoke test passes on both projects
+- [x] 2.3 Rebuild `openEditor`, `seed`, `readShapes` and `toScreen` in `e2e/helpers` on the new contract, delete the tldraw-specific helpers and their self-tests, keep `drag`, undo and redo, and verify the helper self-test passes on both projects
 - [ ] 2.4 Update `AGENTS.md` (commands: cargo and WASM build, the e2e fixture flag; "Built on tldraw" wording) and verify each listed command runs
 
 ## 3. Core: model, geometry, history (cargo first)
 
-- [ ] 3.1 Write the failing `cargo test`s for the document model and the determinism rules: ordered records, seed replaces the document and resets history, no clock or random source, transcendental functions through `libm`; see them fail
-- [ ] 3.2 Implement the model and verify the tests pass
-- [ ] 3.3 Write the failing `cargo test`s for pure geometry ported from the first spike (`f4af3ae`): footprint includes overhanging members; overlap of ellipse and rectangle; clamp of a translation returns exact contact; one result for a set of shapes; unconstrained move returned in full; a pair already overlapping at the start does not constrain; swept-bounds prefilter does not change results; see them fail
-- [ ] 3.4 Implement footprint, overlap and the bisection clamp, and verify the tests pass
-- [ ] 3.5 Write the failing `cargo test`s for history: one entry per gesture with before and after per record, undo and redo apply recorded states without the rule, a new entry clears redo, a canceled gesture records nothing, selection, camera and settings are outside the records; see them fail
-- [ ] 3.6 Implement history and verify the tests pass
+- [x] 3.1 Write the failing `cargo test`s for the document model and the determinism rules: ordered records, seed replaces the document and resets history, no clock or random source, transcendental functions through `libm`; see them fail
+- [x] 3.2 Implement the model and verify the tests pass
+- [x] 3.3 Write the failing `cargo test`s for pure geometry ported from the first spike (`f4af3ae`): footprint includes overhanging members; overlap of ellipse and rectangle; clamp of a translation returns exact contact; one result for a set of shapes; unconstrained move returned in full; a pair already overlapping at the start does not constrain; swept-bounds prefilter does not change results; see them fail
+- [x] 3.4 Implement footprint, overlap and the bisection clamp, and verify the tests pass
+- [x] 3.5 Write the failing `cargo test`s for history: one entry per gesture with before and after per record, undo and redo apply recorded states without the rule, a new entry clears redo, a canceled gesture records nothing, selection, camera and settings are outside the records; see them fail
+- [x] 3.6 Implement history and verify the tests pass
 
 ## 4. Boundary and rendering (`board-core`: The page draws what the document holds)
 
@@ -40,7 +40,7 @@ Working rules for this change:
 
 ## 5. Interaction (`board-interaction`)
 
-- [ ] 5.1 Write the failing `cargo test`s for hit testing (outline within 3 px, member surface including the overhanging part, empty interior not hit) and for the gesture state machine transitions (pointing, translating, canceled); see them fail
+- [x] 5.1 Write the failing `cargo test`s for hit testing (outline within 3 px, member surface including the overhanging part, empty interior not hit) and for the gesture state machine transitions (pointing, translating, canceled); see them fail
 - [ ] 5.2 Write the failing Playwright tests of `Selecting shapes` (7 scenarios) and see them fail
 - [ ] 5.3 Implement hit testing, selection and the selection outline overlay, and verify the 7 tests pass
 - [ ] 5.4 Write the failing Playwright tests of `Pointing before dragging` (4 scenarios, including zoom 200 %) and see them fail

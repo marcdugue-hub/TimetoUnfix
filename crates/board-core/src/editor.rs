@@ -1,0 +1,456 @@
+//! The editor: owns the document, the history and the session state (selection, camera,
+//! gesture in progress), and turns raw input into document changes.
+//!
+//! Constants below implement the requirements named next to them. The values come from the
+//! interaction catalog in `docs/research/tldraw-ergonomics.md` and are ours to change.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use crate::delta::{Camera, Delta, Outline};
+use crate::geometry::{
+    BoxSpec, Part, Poly, Pt, TranslateClamp, distance_to_outline, ellipse_polygon, point_in_convex,
+    pt, rect_polygon,
+};
+use crate::history::{Entry, History};
+use crate::input::{Input, Mods};
+use crate::model::{Document, Shape, ShapeId, ShapeKind};
+
+/// Screen pixels the pointer must travel before a press becomes a drag
+/// (`board-interaction`, Pointing before dragging).
+const DRAG_DISTANCE: f64 = 4.0;
+/// Screen pixels around a Base outline, or a member, that still count as a hit
+/// (`board-interaction`, Selecting shapes).
+const HIT_MARGIN: f64 = 3.0;
+/// Zoom bounds (`board-interaction`, Camera).
+const ZOOM_MIN: f64 = 0.05;
+const ZOOM_MAX: f64 = 8.0;
+/// Zoom per wheel delta unit, with the delta limited to one notch.
+const ZOOM_SPEED: f64 = 0.005;
+const WHEEL_NOTCH: f64 = 100.0;
+
+#[derive(Debug)]
+struct Pointing {
+    /// The shape under the press, or `None` for the canvas.
+    target: Option<ShapeId>,
+    press_screen: Pt,
+    press_doc: Pt,
+    /// Shift-press on a selected shape: it leaves the selection on release unless dragged.
+    deselect_on_release: bool,
+    /// Press on a shape of a multi-selection: it becomes the only selected shape on release
+    /// unless dragged.
+    narrow_on_release: bool,
+}
+
+#[derive(Debug)]
+struct Translating {
+    press_doc: Pt,
+    /// The moved shapes as they were when the drag started.
+    snapshot: Vec<Shape>,
+    moving: BTreeSet<ShapeId>,
+    /// Built on the first move that needs the non-overlap rule.
+    clamp: Option<TranslateClamp>,
+    /// Offset currently applied to the moving shapes.
+    accepted: Pt,
+}
+
+#[derive(Debug, Default)]
+enum Gesture {
+    #[default]
+    Idle,
+    Pointing(Pointing),
+    Translating(Translating),
+    /// Escape was pressed: ignore everything until the pointer is released.
+    Canceled,
+}
+
+/// Session state lives here, outside the document records, so it can never become an undo step.
+#[derive(Debug, Default)]
+pub struct Editor {
+    doc: Document,
+    history: History,
+    selection: Vec<ShapeId>,
+    camera: Camera,
+    gesture: Gesture,
+    dirty: BTreeSet<ShapeId>,
+    order_dirty: bool,
+    reset: bool,
+}
+
+fn shape_polygon(s: &Shape) -> Poly {
+    let b = BoxSpec {
+        x: s.x,
+        y: s.y,
+        w: s.w,
+        h: s.h,
+        rotation: s.rotation,
+    };
+    match s.kind {
+        ShapeKind::Base => ellipse_polygon(&b),
+        ShapeKind::CrewBar => rect_polygon(&b),
+    }
+}
+
+impl Editor {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Replaces the document. Fixture import: it bypasses every rule and resets the history and
+    /// the selection.
+    pub fn seed(&mut self, doc: Document) {
+        self.doc = doc;
+        self.history.clear();
+        self.selection.clear();
+        self.gesture = Gesture::Idle;
+        self.dirty = self.doc.shapes.iter().map(|s| s.id.clone()).collect();
+        self.order_dirty = true;
+        self.reset = true;
+    }
+
+    /// Handles one raw input event and returns what the page must redraw.
+    pub fn handle(&mut self, input: Input) -> Delta {
+        match input {
+            Input::PointerDown {
+                x,
+                y,
+                button: 0,
+                mods,
+                ..
+            } => self.pointer_down(pt(x, y), mods),
+            Input::PointerMove { x, y, .. } => self.pointer_move(pt(x, y)),
+            Input::PointerUp { button: 0, .. } => self.pointer_up(),
+            Input::Wheel {
+                x, y, dx, dy, mods, ..
+            } => self.wheel(pt(x, y), dx, dy, mods),
+            Input::KeyDown { key, mods, .. } => self.key_down(&key, mods),
+            Input::SetNonOverlap { enabled, .. } => self.doc.settings.non_overlap = enabled,
+            Input::PointerDown { .. } | Input::PointerUp { .. } | Input::KeyUp { .. } => {}
+        }
+        self.take_delta()
+    }
+
+    pub fn document(&self) -> &Document {
+        &self.doc
+    }
+
+    pub fn selection(&self) -> &[ShapeId] {
+        &self.selection
+    }
+
+    pub fn camera(&self) -> Camera {
+        self.camera
+    }
+
+    pub fn can_undo(&self) -> bool {
+        self.history.can_undo()
+    }
+
+    pub fn can_redo(&self) -> bool {
+        self.history.can_redo()
+    }
+
+    pub fn undo_count(&self) -> usize {
+        self.history.undo_count()
+    }
+
+    pub fn redo_count(&self) -> usize {
+        self.history.redo_count()
+    }
+
+    /// Document point under a screen point.
+    pub fn to_doc(&self, x: f64, y: f64) -> (f64, f64) {
+        let p = self.screen_to_doc(pt(x, y));
+        (p.x, p.y)
+    }
+
+    /// Screen point of a document point.
+    pub fn to_screen(&self, x: f64, y: f64) -> (f64, f64) {
+        let c = self.camera;
+        ((x - c.x) * c.zoom, (y - c.y) * c.zoom)
+    }
+
+    /// The delta of everything pending, as after a seed. Used for the first paint.
+    pub fn full_delta(&mut self) -> Delta {
+        self.dirty = self.doc.shapes.iter().map(|s| s.id.clone()).collect();
+        self.order_dirty = true;
+        self.reset = true;
+        self.take_delta()
+    }
+
+    fn screen_to_doc(&self, p: Pt) -> Pt {
+        let c = self.camera;
+        pt(p.x / c.zoom + c.x, p.y / c.zoom + c.y)
+    }
+
+    fn take_delta(&mut self) -> Delta {
+        let reset = std::mem::take(&mut self.reset);
+        let dirty = std::mem::take(&mut self.dirty);
+        let changed = self
+            .doc
+            .shapes
+            .iter()
+            .filter(|s| reset || dirty.contains(&s.id))
+            .cloned()
+            .collect();
+        let order = std::mem::take(&mut self.order_dirty)
+            .then(|| self.doc.shapes.iter().map(|s| s.id.clone()).collect());
+        let selection = self
+            .selection
+            .iter()
+            .filter_map(|id| self.doc.find(id))
+            .map(|s| Outline {
+                id: s.id.clone(),
+                kind: s.kind,
+                x: s.x,
+                y: s.y,
+                w: s.w,
+                h: s.h,
+                rotation: s.rotation,
+            })
+            .collect();
+        Delta {
+            reset,
+            changed,
+            removed: Vec::new(),
+            order,
+            selection,
+            camera: self.camera,
+            can_undo: self.history.can_undo(),
+            can_redo: self.history.can_redo(),
+            non_overlap: self.doc.settings.non_overlap,
+        }
+    }
+
+    // ------------------------------------------------------------------ hit testing
+
+    /// The topmost shape under a document point: a Base by its outline, a member anywhere on
+    /// its surface, within the hit margin.
+    fn hit(&self, p: Pt) -> Option<ShapeId> {
+        let margin = HIT_MARGIN / self.camera.zoom;
+        self.doc.shapes.iter().rev().find_map(|s| {
+            let poly = shape_polygon(s);
+            let hit = match s.kind {
+                ShapeKind::Base => distance_to_outline(p, &poly) <= margin,
+                ShapeKind::CrewBar => {
+                    point_in_convex(p, &poly) || distance_to_outline(p, &poly) <= margin
+                }
+            };
+            hit.then(|| s.id.clone())
+        })
+    }
+
+    // ------------------------------------------------------------------ pointer
+
+    fn pointer_down(&mut self, screen: Pt, mods: Mods) {
+        if !matches!(self.gesture, Gesture::Idle) {
+            return;
+        }
+        let press_doc = self.screen_to_doc(screen);
+        let target = self.hit(press_doc);
+        let mut deselect_on_release = false;
+        let mut narrow_on_release = false;
+        match &target {
+            Some(id) if mods.shift => {
+                if self.selection.contains(id) {
+                    deselect_on_release = true;
+                } else {
+                    self.selection.push(id.clone());
+                }
+            }
+            Some(id) if !self.selection.contains(id) => self.selection = vec![id.clone()],
+            Some(_) => narrow_on_release = self.selection.len() > 1,
+            None if !mods.shift => self.selection.clear(),
+            None => {}
+        }
+        self.gesture = Gesture::Pointing(Pointing {
+            target,
+            press_screen: screen,
+            press_doc,
+            deselect_on_release,
+            narrow_on_release,
+        });
+    }
+
+    fn pointer_move(&mut self, screen: Pt) {
+        match std::mem::take(&mut self.gesture) {
+            Gesture::Pointing(p) => {
+                let (dx, dy) = (screen.x - p.press_screen.x, screen.y - p.press_screen.y);
+                if p.target.is_some() && dx * dx + dy * dy >= DRAG_DISTANCE * DRAG_DISTANCE {
+                    let mut t = self.start_translating(p.press_doc);
+                    self.translate(&mut t, screen);
+                    self.gesture = Gesture::Translating(t);
+                } else {
+                    self.gesture = Gesture::Pointing(p);
+                }
+            }
+            Gesture::Translating(mut t) => {
+                self.translate(&mut t, screen);
+                self.gesture = Gesture::Translating(t);
+            }
+            other => self.gesture = other,
+        }
+    }
+
+    fn pointer_up(&mut self) {
+        match std::mem::take(&mut self.gesture) {
+            Gesture::Translating(t) => {
+                let entry = Entry::between(&t.snapshot, &self.doc);
+                self.history.record(entry);
+            }
+            Gesture::Pointing(Pointing {
+                target: Some(id),
+                narrow_on_release,
+                deselect_on_release,
+                ..
+            }) => {
+                if narrow_on_release {
+                    self.selection = vec![id];
+                } else if deselect_on_release {
+                    self.selection.retain(|s| s != &id);
+                }
+            }
+            Gesture::Pointing(_) | Gesture::Canceled | Gesture::Idle => {}
+        }
+    }
+
+    /// The selected shapes, plus the members of the selected Bases, in paint order.
+    fn moving_set(&self) -> BTreeSet<ShapeId> {
+        let mut moving = BTreeSet::new();
+        for id in &self.selection {
+            let Some(s) = self.doc.find(id) else { continue };
+            moving.insert(s.id.clone());
+            if s.kind == ShapeKind::Base {
+                moving.extend(self.doc.members_of(&s.id).map(|m| m.id.clone()));
+            }
+        }
+        moving
+    }
+
+    fn start_translating(&self, press_doc: Pt) -> Translating {
+        let moving = self.moving_set();
+        let snapshot = self
+            .doc
+            .shapes
+            .iter()
+            .filter(|s| moving.contains(&s.id))
+            .cloned()
+            .collect();
+        Translating {
+            press_doc,
+            snapshot,
+            moving,
+            clamp: None,
+            accepted: pt(0.0, 0.0),
+        }
+    }
+
+    /// The parts of every footprint, for the non-overlap clamp. A shape with no Base has no
+    /// footprint and never constrains anything.
+    fn clamp_parts(&self, moving: &BTreeSet<ShapeId>) -> Vec<Part> {
+        let mut owners: BTreeMap<ShapeId, usize> = BTreeMap::new();
+        let mut parts = Vec::new();
+        for s in &self.doc.shapes {
+            let Some(owner) = self.doc.owner_of(s) else {
+                continue;
+            };
+            let next = owners.len();
+            let owner = *owners.entry(owner).or_insert(next);
+            parts.push(Part {
+                owner,
+                moving: moving.contains(&s.id),
+                poly: shape_polygon(s),
+            });
+        }
+        parts
+    }
+
+    fn translate(&mut self, t: &mut Translating, screen: Pt) {
+        let cur = self.screen_to_doc(screen);
+        let target = pt(cur.x - t.press_doc.x, cur.y - t.press_doc.y);
+        let next = if self.doc.settings.non_overlap {
+            if t.clamp.is_none() {
+                t.clamp = Some(TranslateClamp::new(self.clamp_parts(&t.moving)));
+            }
+            t.clamp
+                .as_ref()
+                .map_or(target, |c| c.clamp(t.accepted, target))
+        } else {
+            target
+        };
+        if next == t.accepted && !t.snapshot.is_empty() && self.applied(t) {
+            return;
+        }
+        t.accepted = next;
+        self.apply_offset(t);
+    }
+
+    /// True when the document already holds the snapshot moved by the accepted offset.
+    fn applied(&self, t: &Translating) -> bool {
+        t.snapshot.iter().all(|s| {
+            self.doc
+                .find(&s.id)
+                .is_some_and(|d| d.x == s.x + t.accepted.x && d.y == s.y + t.accepted.y)
+        })
+    }
+
+    fn apply_offset(&mut self, t: &Translating) {
+        for s in &t.snapshot {
+            if let Some(d) = self.doc.find_mut(&s.id) {
+                d.x = s.x + t.accepted.x;
+                d.y = s.y + t.accepted.y;
+                self.dirty.insert(s.id.clone());
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ wheel and keys
+
+    fn wheel(&mut self, at: Pt, dx: f64, dy: f64, mods: Mods) {
+        if mods.ctrl {
+            let before = self.screen_to_doc(at);
+            let step = (-dy).clamp(-WHEEL_NOTCH, WHEEL_NOTCH) * ZOOM_SPEED;
+            let zoom = (self.camera.zoom * libm::exp(step)).clamp(ZOOM_MIN, ZOOM_MAX);
+            self.camera = Camera {
+                x: before.x - at.x / zoom,
+                y: before.y - at.y / zoom,
+                zoom,
+            };
+        } else {
+            self.camera.x += dx / self.camera.zoom;
+            self.camera.y += dy / self.camera.zoom;
+        }
+    }
+
+    fn key_down(&mut self, key: &str, mods: Mods) {
+        let key = key.to_lowercase();
+        if key == "escape" {
+            if let Gesture::Translating(t) = std::mem::take(&mut self.gesture) {
+                for s in &t.snapshot {
+                    if let Some(d) = self.doc.find_mut(&s.id) {
+                        *d = s.clone();
+                        self.dirty.insert(s.id.clone());
+                    }
+                }
+                self.gesture = Gesture::Canceled;
+            }
+            return;
+        }
+        if !matches!(self.gesture, Gesture::Idle) {
+            return;
+        }
+        let redo = (key == "z" && mods.accel && mods.shift) || (key == "y" && mods.ctrl);
+        let undo = key == "z" && mods.accel && !mods.shift;
+        let ids = if undo {
+            self.history.undo(&mut self.doc)
+        } else if redo {
+            self.history.redo(&mut self.doc)
+        } else {
+            None
+        };
+        self.dirty.extend(ids.unwrap_or_default());
+    }
+}
+
+#[cfg(test)]
+#[path = "editor_tests.rs"]
+mod tests;

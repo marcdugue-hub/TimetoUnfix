@@ -1,22 +1,73 @@
-//! WebAssembly binding of `board-core`.
+//! WebAssembly binding of `board-core`. It exposes the core and nothing else: the page forwards
+//! raw input and draws the deltas it gets back.
 
-use board_core::ProbePoint;
+use board_core::{Camera, Delta, Document, Editor, HistoryCounts, Input, Pt};
 use tsify::{Ts, Tsify};
 use wasm_bindgen::prelude::*;
 
-/// Smoke-test export: proves the package loads and a call crosses the boundary.
+/// One board: a document, its history and the session state.
 #[wasm_bindgen]
-pub fn probe_add(a: i32, b: i32) -> i32 {
-    a + b
+pub struct Board {
+    editor: Editor,
 }
 
-/// Type generation probe: a struct defined in the core crosses the boundary, typed in TypeScript.
-#[wasm_bindgen]
-pub fn probe_translate(p: Ts<ProbePoint>, dx: f64, dy: f64) -> Result<Ts<ProbePoint>, JsError> {
-    let p = p.to_rust()?;
-    Ok(ProbePoint {
-        x: p.x + dx,
-        y: p.y + dy,
+impl Default for Board {
+    fn default() -> Self {
+        Self::new()
     }
-    .into_ts()?)
+}
+
+#[wasm_bindgen]
+impl Board {
+    #[wasm_bindgen(constructor)]
+    pub fn new() -> Board {
+        Board {
+            editor: Editor::new(),
+        }
+    }
+
+    /// Replaces the document (fixtures, first paint) and returns the full delta.
+    pub fn seed(&mut self, doc: Ts<Document>) -> Result<Ts<Delta>, JsError> {
+        self.editor.seed(doc.to_rust()?);
+        Ok(self.editor.full_delta().into_ts()?)
+    }
+
+    /// Handles one raw input event and returns what to redraw.
+    pub fn handle(&mut self, input: Ts<Input>) -> Result<Ts<Delta>, JsError> {
+        Ok(self.editor.handle(input.to_rust()?).into_ts()?)
+    }
+
+    /// Everything, as after a seed.
+    pub fn full_delta(&mut self) -> Result<Ts<Delta>, JsError> {
+        Ok(self.editor.full_delta().into_ts()?)
+    }
+
+    pub fn document(&self) -> Result<Ts<Document>, JsError> {
+        Ok(self.editor.document().clone().into_ts()?)
+    }
+
+    pub fn history(&self) -> Result<Ts<HistoryCounts>, JsError> {
+        Ok(HistoryCounts {
+            undo: self.editor.undo_count(),
+            redo: self.editor.redo_count(),
+        }
+        .into_ts()?)
+    }
+
+    pub fn selection(&self) -> Vec<String> {
+        self.editor
+            .selection()
+            .iter()
+            .map(|s| s.0.clone())
+            .collect()
+    }
+
+    pub fn camera(&self) -> Result<Ts<Camera>, JsError> {
+        Ok(self.editor.camera().into_ts()?)
+    }
+
+    pub fn to_screen(&self, x: f64, y: f64) -> Result<Ts<Pt>, JsError> {
+        let (x, y) = self.editor.to_screen(x, y);
+        Ok(Pt { x, y }.into_ts()?)
+    }
 }

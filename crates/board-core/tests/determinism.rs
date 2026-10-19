@@ -1,0 +1,43 @@
+//! The core must give the same result in native Rust and in WASM (design D3). Sources of
+//! difference are banned from the production code: clocks, random sources, hash iteration
+//! order and the platform math library.
+
+const SOURCES: &[(&str, &str)] = &[
+    ("model.rs", include_str!("../src/model.rs")),
+    ("geometry.rs", include_str!("../src/geometry.rs")),
+    ("history.rs", include_str!("../src/history.rs")),
+    ("editor.rs", include_str!("../src/editor.rs")),
+    ("input.rs", include_str!("../src/input.rs")),
+    ("delta.rs", include_str!("../src/delta.rs")),
+];
+
+const BANNED: &[&str] = &[
+    "std::time",
+    "SystemTime",
+    "Instant::",
+    "HashMap",
+    "HashSet",
+    "rand::",
+    ".sin(",
+    ".cos(",
+    ".exp(",
+    ".hypot(",
+    ".atan2(",
+    ".powf(",
+    ".ln(",
+];
+
+/// Production code is what comes before the unit test module of each file.
+fn production(source: &str) -> &str {
+    source.split("#[cfg(test)]").next().unwrap_or(source)
+}
+
+#[test]
+fn production_code_has_no_nondeterministic_source() {
+    for (name, source) in SOURCES {
+        let code = production(source);
+        for banned in BANNED {
+            assert!(!code.contains(banned), "{name} uses `{banned}`");
+        }
+    }
+}

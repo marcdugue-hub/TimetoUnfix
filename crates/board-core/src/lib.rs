@@ -6,10 +6,23 @@ use serde::{Deserialize, Serialize};
 #[cfg(feature = "ts")]
 use tsify::Tsify;
 
-/// A point in document coordinates. Task 1.4 probe of the type generation tool.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub mod delta;
+pub mod editor;
+pub mod geometry;
+pub mod history;
+pub mod input;
+pub mod model;
+
+pub use delta::{Camera, Delta, Outline};
+pub use editor::Editor;
+pub use geometry::Pt;
+pub use input::{Input, Mods};
+pub use model::{Document, Settings, Shape, ShapeId, ShapeKind};
+
+/// Undo and redo availability for the test hook: the counts of recorded steps.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(Tsify))]
-pub struct ProbePoint {
-    pub x: f64,
-    pub y: f64,
+pub struct HistoryCounts {
+    pub undo: usize,
+    pub redo: usize,
 }

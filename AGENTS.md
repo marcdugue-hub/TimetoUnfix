@@ -5,7 +5,7 @@ Project context for all coding agents. Keep it short: domain knowledge lives in 
 ## Project
 
 - Desktop editor (Mac, Linux, Windows) to build unFIX organization diagrams: an infinite, draw.io-like canvas with an unFIX symbol library. Free, open source, non-commercial.
-- Built on tldraw (React + TypeScript). The desktop shell (Electron or Tauri) is decided after the first spike.
+- Own board engine, no tldraw (decision 0010): a headless Rust core compiled to WASM and a TypeScript web UI that draws SVG. The architecture is being validated by the `core-spike` change. The desktop shell (Electron or Tauri) is decided later.
 - v1 scope: Base level only. Product intent: `docs/prd.md`. Open product questions: `docs/open-questions.md`.
 
 ## Collaboration
@@ -40,8 +40,10 @@ Project context for all coding agents. Keep it short: domain knowledge lives in 
 - Telemetry: `ops/telemetry/`. Start agents with `ops/telemetry/launch.sh claude` (or `opencode`).
 - Commands (run from the repository root):
   - `npm run dev`: Vite dev server on http://localhost:5173 (e2e hook needs `?e2e=1`).
+  - `npm run build:core`: builds the WASM package into `src/core-pkg/` (git-ignored; types are generated from Rust). `dev`, `build` and `typecheck` run it first.
+  - `npm run test:core`: `cargo test` on the workspace. `npm run lint:rust`: `cargo fmt --check` and `cargo clippy -D warnings`.
   - `npm run build`: typecheck then production build. `npm run typecheck`: TypeScript `strict` only.
   - `npm run lint` / `npm run lint:fix`: Biome check (and write).
   - `npm run test:unit`: Vitest, pure logic in `src/**/*.test.ts`.
   - `npm run test:e2e`: Playwright, `e2e/*.spec.ts`, on `chromium` and `webkit`. One test: `npx playwright test e2e/<file>.spec.ts --project=chromium`.
-  - First run on a machine: `npx playwright install chromium webkit`.
+  - First run on a machine: `npx playwright install chromium webkit`. Rust: `brew install rustup wasm-bindgen binaryen`, then `rustup toolchain install 1.98.0 -t wasm32-unknown-unknown`. Homebrew's rustup is keg-only: the scripts in `scripts/` put it first in `PATH`; for a bare `cargo`, run `export PATH="$(brew --prefix rustup)/bin:$PATH"`.

@@ -1,0 +1,760 @@
+use super::*;
+use crate::geometry::{BoxSpec, EPSILON, ellipse_polygon, polygons_overlap, rect_polygon};
+use crate::input::Mods;
+use crate::model::{Settings, ShapeKind};
+
+// ---------------------------------------------------------------- fixtures
+
+fn shape(id: &str, kind: ShapeKind, parent: Option<&str>, b: (f64, f64, f64, f64)) -> Shape {
+    Shape {
+        id: ShapeId::new(id),
+        kind,
+        parent: parent.map(ShapeId::new),
+        x: b.0,
+        y: b.1,
+        w: b.2,
+        h: b.3,
+        rotation: 0.0,
+    }
+}
+
+/// A at (100, 100) and B at (500, 100), both 200 x 200, so that A touches B after moving 200 to
+/// the right. C is a third Base below A. Members: `m1` inside A, `o1` overhanging A on both sides.
+fn world() -> Editor {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("A", ShapeKind::Base, None, (100.0, 100.0, 200.0, 200.0)),
+            shape("B", ShapeKind::Base, None, (500.0, 100.0, 200.0, 200.0)),
+            shape("C", ShapeKind::Base, None, (100.0, 400.0, 200.0, 200.0)),
+            shape(
+                "m1",
+                ShapeKind::CrewBar,
+                Some("A"),
+                (150.0, 180.0, 100.0, 40.0),
+            ),
+            shape(
+                "o1",
+                ShapeKind::CrewBar,
+                Some("A"),
+                (60.0, 230.0, 280.0, 30.0),
+            ),
+        ],
+        settings: Settings::default(),
+    });
+    e
+}
+
+fn id(s: &str) -> ShapeId {
+    ShapeId::new(s)
+}
+fn get<'a>(e: &'a Editor, s: &str) -> &'a Shape {
+    e.document().find(&id(s)).unwrap()
+}
+fn sel(e: &Editor) -> Vec<&str> {
+    e.selection().iter().map(|s| s.0.as_str()).collect()
+}
+fn pos(e: &Editor, s: &str) -> (f64, f64) {
+    (get(e, s).x, get(e, s).y)
+}
+
+fn mods() -> Mods {
+    Mods::default()
+}
+fn shift() -> Mods {
+    Mods {
+        shift: true,
+        ..Mods::default()
+    }
+}
+fn accel() -> Mods {
+    Mods {
+        accel: true,
+        ..Mods::default()
+    }
+}
+fn down(e: &mut Editor, x: f64, y: f64, m: Mods) {
+    e.handle(Input::PointerDown {
+        x,
+        y,
+        button: 0,
+        mods: m,
+        t: 0.0,
+    });
+}
+fn mv(e: &mut Editor, x: f64, y: f64) {
+    e.handle(Input::PointerMove {
+        x,
+        y,
+        mods: mods(),
+        t: 0.0,
+    });
+}
+fn up(e: &mut Editor, x: f64, y: f64) {
+    e.handle(Input::PointerUp {
+        x,
+        y,
+        button: 0,
+        mods: mods(),
+        t: 0.0,
+    });
+}
+fn key(e: &mut Editor, k: &str, m: Mods) {
+    e.handle(Input::KeyDown {
+        key: k.to_owned(),
+        mods: m,
+        t: 0.0,
+    });
+}
+fn wheel(e: &mut Editor, x: f64, y: f64, dx: f64, dy: f64, m: Mods) {
+    e.handle(Input::Wheel {
+        x,
+        y,
+        dx,
+        dy,
+        mods: m,
+        t: 0.0,
+    });
+}
+/// Press, move in 20 steps, release.
+fn drag(e: &mut Editor, from: (f64, f64), to: (f64, f64)) {
+    down(e, from.0, from.1, mods());
+    moves(e, from, to);
+    up(e, to.0, to.1);
+}
+fn moves(e: &mut Editor, from: (f64, f64), to: (f64, f64)) {
+    for i in 1..=20 {
+        let t = f64::from(i) / 20.0;
+        mv(
+            e,
+            from.0 + (to.0 - from.0) * t,
+            from.1 + (to.1 - from.1) * t,
+        );
+    }
+}
+fn poly(s: &Shape) -> Vec<crate::geometry::Pt> {
+    let b = BoxSpec {
+        x: s.x,
+        y: s.y,
+        w: s.w,
+        h: s.h,
+        rotation: s.rotation,
+    };
+    match s.kind {
+        ShapeKind::Base => ellipse_polygon(&b),
+        ShapeKind::CrewBar => rect_polygon(&b),
+    }
+}
+/// Footprint of a Base: its outline and its members.
+fn footprint(e: &Editor, base: &str) -> Vec<Vec<crate::geometry::Pt>> {
+    let mut polys = vec![poly(get(e, base))];
+    polys.extend(e.document().members_of(&id(base)).map(poly));
+    polys
+}
+fn footprints_overlap(e: &Editor, a: &str, b: &str) -> bool {
+    footprint(e, a).iter().any(|pa| {
+        footprint(e, b)
+            .iter()
+            .any(|pb| polygons_overlap(pa, pb, EPSILON))
+    })
+}
+
+/// The same world without members: only the outlines can touch.
+fn bases_only() -> Editor {
+    let mut e = world();
+    e.doc.shapes.retain(|s| s.kind == ShapeKind::Base);
+    e
+}
+
+// A left extreme is (100, 200); the interior (200, 150) is covered by no member.
+const A_OUTLINE: (f64, f64) = (100.0, 200.0);
+
+// ---------------------------------------------------------------- selecting
+
+#[test]
+fn click_on_a_base_outline_selects_it() {
+    let mut e = world();
+    down(&mut e, A_OUTLINE.0, A_OUTLINE.1, mods());
+    up(&mut e, A_OUTLINE.0, A_OUTLINE.1);
+    assert_eq!(sel(&e), ["A"]);
+}
+
+#[test]
+fn click_within_the_hit_margin_selects_and_beyond_does_not() {
+    let mut e = world();
+    down(&mut e, 98.0, 200.0, mods());
+    up(&mut e, 98.0, 200.0);
+    assert_eq!(sel(&e), ["A"]);
+    down(&mut e, 96.0, 200.0, mods());
+    up(&mut e, 96.0, 200.0);
+    assert!(sel(&e).is_empty());
+}
+
+#[test]
+fn click_inside_an_empty_base_clears_the_selection() {
+    let mut e = world();
+    down(&mut e, A_OUTLINE.0, A_OUTLINE.1, mods());
+    up(&mut e, A_OUTLINE.0, A_OUTLINE.1);
+    down(&mut e, 200.0, 150.0, mods());
+    up(&mut e, 200.0, 150.0);
+    assert!(sel(&e).is_empty());
+}
+
+#[test]
+fn click_on_a_member_selects_the_member_only() {
+    let mut e = world();
+    down(&mut e, 200.0, 200.0, mods());
+    up(&mut e, 200.0, 200.0);
+    assert_eq!(sel(&e), ["m1"]);
+}
+
+#[test]
+fn the_overhanging_part_of_a_member_is_hit() {
+    let mut e = world();
+    down(&mut e, 80.0, 245.0, mods());
+    up(&mut e, 80.0, 245.0);
+    assert_eq!(sel(&e), ["o1"]);
+}
+
+#[test]
+fn click_on_empty_canvas_clears_the_selection() {
+    let mut e = world();
+    down(&mut e, A_OUTLINE.0, A_OUTLINE.1, mods());
+    up(&mut e, A_OUTLINE.0, A_OUTLINE.1);
+    down(&mut e, 800.0, 700.0, mods());
+    up(&mut e, 800.0, 700.0);
+    assert!(sel(&e).is_empty());
+}
+
+#[test]
+fn shift_click_extends_then_removes_from_the_selection() {
+    let mut e = world();
+    down(&mut e, A_OUTLINE.0, A_OUTLINE.1, mods());
+    up(&mut e, A_OUTLINE.0, A_OUTLINE.1);
+    down(&mut e, 500.0, 200.0, shift());
+    up(&mut e, 500.0, 200.0);
+    assert_eq!(sel(&e), ["A", "B"]);
+    down(&mut e, 100.0, 200.0, shift());
+    up(&mut e, 100.0, 200.0);
+    assert_eq!(sel(&e), ["B"]);
+}
+
+#[test]
+fn the_delta_carries_the_selection_outline() {
+    let mut e = world();
+    down(&mut e, A_OUTLINE.0, A_OUTLINE.1, mods());
+    let d = e.handle(Input::PointerUp {
+        x: 100.0,
+        y: 200.0,
+        button: 0,
+        mods: mods(),
+        t: 0.0,
+    });
+    assert_eq!(d.selection.len(), 1);
+    assert_eq!(d.selection[0].id, id("A"));
+    assert_eq!(d.selection[0].w, 200.0);
+}
+
+// ---------------------------------------------------------------- pointing before dragging
+
+#[test]
+fn a_small_movement_is_a_click() {
+    let mut e = world();
+    down(&mut e, 100.0, 200.0, mods());
+    mv(&mut e, 103.0, 200.0);
+    up(&mut e, 103.0, 200.0);
+    assert_eq!(sel(&e), ["A"]);
+    assert_eq!(pos(&e, "A"), (100.0, 100.0));
+    assert!(!e.can_undo());
+}
+
+#[test]
+fn movement_past_the_threshold_moves_by_the_full_displacement() {
+    let mut e = world();
+    drag(&mut e, (100.0, 200.0), (140.0, 200.0));
+    assert_eq!(pos(&e, "A"), (140.0, 100.0));
+}
+
+#[test]
+fn the_threshold_is_in_screen_pixels_at_every_zoom() {
+    let mut e = world();
+    e.camera = Camera {
+        x: 0.0,
+        y: 0.0,
+        zoom: 2.0,
+    };
+    // Outline point (100, 200) is at screen (200, 400) at zoom 2.
+    down(&mut e, 200.0, 400.0, mods());
+    mv(&mut e, 203.0, 400.0);
+    up(&mut e, 203.0, 400.0);
+    assert_eq!(pos(&e, "A"), (100.0, 100.0));
+    down(&mut e, 200.0, 400.0, mods());
+    mv(&mut e, 205.0, 400.0);
+    up(&mut e, 205.0, 400.0);
+    assert_eq!(pos(&e, "A"), (102.5, 100.0));
+}
+
+#[test]
+fn pressing_an_unselected_shape_selects_it_then_drags_it() {
+    let mut e = world();
+    down(&mut e, 100.0, 200.0, mods());
+    up(&mut e, 100.0, 200.0);
+    drag(&mut e, (500.0, 200.0), (500.0, 250.0));
+    assert_eq!(sel(&e), ["B"]);
+    assert_eq!(pos(&e, "B"), (500.0, 150.0));
+    assert_eq!(pos(&e, "A"), (100.0, 100.0));
+}
+
+// ---------------------------------------------------------------- moving
+
+#[test]
+fn members_follow_their_base() {
+    let mut e = world();
+    drag(&mut e, (100.0, 200.0), (130.0, 170.0));
+    assert_eq!(pos(&e, "A"), (130.0, 70.0));
+    assert_eq!(pos(&e, "m1"), (180.0, 150.0));
+    assert_eq!(pos(&e, "o1"), (90.0, 200.0));
+}
+
+#[test]
+fn a_member_moves_alone() {
+    let mut e = world();
+    drag(&mut e, (200.0, 200.0), (230.0, 210.0));
+    assert_eq!(pos(&e, "m1"), (180.0, 190.0));
+    assert_eq!(pos(&e, "A"), (100.0, 100.0));
+    assert_eq!(pos(&e, "o1"), (60.0, 230.0));
+}
+
+#[test]
+fn a_selection_moves_as_a_whole() {
+    let mut e = world();
+    down(&mut e, 100.0, 200.0, mods());
+    up(&mut e, 100.0, 200.0);
+    down(&mut e, 100.0, 500.0, shift());
+    up(&mut e, 100.0, 500.0);
+    assert_eq!(sel(&e), ["A", "C"]);
+    drag(&mut e, (100.0, 200.0), (130.0, 200.0));
+    assert_eq!(pos(&e, "A"), (130.0, 100.0));
+    assert_eq!(pos(&e, "C"), (130.0, 400.0));
+    assert_eq!(pos(&e, "m1"), (180.0, 180.0));
+}
+
+// ---------------------------------------------------------------- canceling
+
+#[test]
+fn escape_restores_the_positions_and_ignores_the_rest_of_the_gesture() {
+    let mut e = world();
+    down(&mut e, 100.0, 200.0, mods());
+    moves(&mut e, (100.0, 200.0), (200.0, 260.0));
+    assert_ne!(pos(&e, "A"), (100.0, 100.0));
+    key(&mut e, "Escape", mods());
+    assert_eq!(pos(&e, "A"), (100.0, 100.0));
+    assert_eq!(pos(&e, "m1"), (150.0, 180.0));
+    mv(&mut e, 300.0, 300.0);
+    up(&mut e, 300.0, 300.0);
+    assert_eq!(pos(&e, "A"), (100.0, 100.0));
+    assert!(!e.can_undo());
+}
+
+// ---------------------------------------------------------------- camera
+
+#[test]
+fn the_wheel_pans_without_moving_shapes() {
+    let mut e = world();
+    wheel(&mut e, 400.0, 300.0, 0.0, 100.0, mods());
+    assert_eq!(e.to_screen(100.0, 100.0), (100.0, 0.0));
+    assert_eq!(pos(&e, "A"), (100.0, 100.0));
+}
+
+#[test]
+fn ctrl_and_wheel_zoom_around_the_pointer() {
+    let mut e = world();
+    let before = e.to_doc(300.0, 200.0);
+    wheel(
+        &mut e,
+        300.0,
+        200.0,
+        0.0,
+        -100.0,
+        Mods {
+            ctrl: true,
+            ..mods()
+        },
+    );
+    assert!(e.camera().zoom > 1.0);
+    let after = e.to_doc(300.0, 200.0);
+    assert!((after.0 - before.0).abs() < 1e-9 && (after.1 - before.1).abs() < 1e-9);
+}
+
+#[test]
+fn zoom_is_bounded() {
+    let mut e = world();
+    for _ in 0..80 {
+        wheel(
+            &mut e,
+            0.0,
+            0.0,
+            0.0,
+            100.0,
+            Mods {
+                ctrl: true,
+                ..mods()
+            },
+        );
+    }
+    assert_eq!(e.camera().zoom, 0.05);
+    for _ in 0..200 {
+        wheel(
+            &mut e,
+            0.0,
+            0.0,
+            0.0,
+            -100.0,
+            Mods {
+                ctrl: true,
+                ..mods()
+            },
+        );
+    }
+    assert_eq!(e.camera().zoom, 8.0);
+}
+
+// ---------------------------------------------------------------- non-overlap
+
+#[test]
+fn a_move_stops_at_contact() {
+    let mut e = bases_only();
+    drag(&mut e, (100.0, 200.0), (500.0, 200.0));
+    let a = get(&e, "A");
+    assert!((a.x - 300.0).abs() < 1e-5, "A stopped at {}", a.x);
+    assert!(!footprints_overlap(&e, "A", "B"));
+}
+
+#[test]
+fn the_shape_follows_the_pointer_again_after_retreating() {
+    let mut e = bases_only();
+    down(&mut e, 100.0, 200.0, mods());
+    moves(&mut e, (100.0, 200.0), (500.0, 200.0));
+    assert!((get(&e, "A").x - 300.0).abs() < 1e-5);
+    moves(&mut e, (500.0, 200.0), (200.0, 200.0));
+    assert!((get(&e, "A").x - 200.0).abs() < 1e-9);
+    up(&mut e, 200.0, 200.0);
+}
+
+#[test]
+fn the_footprint_includes_overhanging_members() {
+    let mut e = world();
+    drag(&mut e, (100.0, 200.0), (500.0, 200.0));
+    // o1 reaches the second Base well before the outlines do.
+    assert!(get(&e, "A").x < 290.0, "A stopped at {}", get(&e, "A").x);
+    assert!(!footprints_overlap(&e, "A", "B"));
+}
+
+#[test]
+fn a_member_dragged_alone_stops_at_contact() {
+    let mut e = world();
+    drag(&mut e, (200.0, 200.0), (600.0, 200.0));
+    assert!(get(&e, "m1").x < 150.0 + 400.0);
+    assert!(get(&e, "m1").x > 150.0 + 200.0);
+    assert!(!footprints_overlap(&e, "A", "B"));
+    assert_eq!(pos(&e, "A"), (100.0, 100.0));
+}
+
+#[test]
+fn a_selection_stops_as_one_rigid_body() {
+    let mut e = world();
+    down(&mut e, 100.0, 200.0, mods());
+    up(&mut e, 100.0, 200.0);
+    down(&mut e, 100.0, 500.0, shift());
+    up(&mut e, 100.0, 500.0);
+    drag(&mut e, (100.0, 200.0), (500.0, 200.0));
+    let (a, c) = (get(&e, "A").x, get(&e, "C").x);
+    assert!(
+        a < 300.0 && (a - 100.0 - (c - 100.0)).abs() < 1e-9,
+        "A {a} C {c}"
+    );
+}
+
+#[test]
+fn the_shape_does_not_slide_along_the_edge() {
+    let mut e = world();
+    // Remove the overhang so only the outlines meet.
+    e.doc.shapes.retain(|s| s.id != id("o1"));
+    down(&mut e, 100.0, 200.0, mods());
+    moves(&mut e, (100.0, 200.0), (500.0, 200.0));
+    let stuck = pos(&e, "A");
+    moves(&mut e, (500.0, 200.0), (500.0, 280.0));
+    assert!((pos(&e, "A").0 - stuck.0).abs() < 1e-3 && (pos(&e, "A").1 - stuck.1).abs() < 1e-3);
+    up(&mut e, 500.0, 280.0);
+}
+
+#[test]
+fn free_area_is_unconstrained() {
+    let mut e = world();
+    drag(&mut e, (100.0, 200.0), (100.0, -200.0));
+    assert_eq!(pos(&e, "A"), (100.0, -300.0));
+}
+
+#[test]
+fn an_overlapping_pair_can_be_separated() {
+    let mut e = world();
+    e.doc.shapes[0].x = 400.0; // A now overlaps B.
+    e.doc
+        .shapes
+        .retain(|s| s.id != id("m1") && s.id != id("o1"));
+    assert!(footprints_overlap(&e, "A", "B"));
+    drag(&mut e, (400.0, 200.0), (100.0, 200.0));
+    assert_eq!(pos(&e, "A"), (100.0, 100.0));
+}
+
+#[test]
+fn contact_does_not_depend_on_zoom() {
+    let gap_at = |zoom: f64| {
+        let mut e = world();
+        e.doc.shapes.retain(|s| s.kind == ShapeKind::Base);
+        e.camera = Camera {
+            x: 0.0,
+            y: 0.0,
+            zoom,
+        };
+        let from = e.to_screen(100.0, 200.0);
+        let to = e.to_screen(500.0, 200.0);
+        drag(&mut e, from, to);
+        get(&e, "B").x - (get(&e, "A").x + get(&e, "A").w)
+    };
+    assert!((gap_at(0.5) - gap_at(4.0)).abs() < 0.01);
+}
+
+#[test]
+fn the_rule_can_be_switched_off_per_document() {
+    let mut e = world();
+    e.handle(Input::SetNonOverlap {
+        enabled: false,
+        t: 0.0,
+    });
+    assert!(!e.document().settings.non_overlap);
+    drag(&mut e, (100.0, 200.0), (500.0, 200.0));
+    assert_eq!(pos(&e, "A"), (500.0, 100.0));
+    assert!(footprints_overlap(&e, "A", "B"));
+}
+
+#[test]
+fn enabling_the_rule_again_moves_nothing() {
+    let mut e = world();
+    e.handle(Input::SetNonOverlap {
+        enabled: false,
+        t: 0.0,
+    });
+    drag(&mut e, (100.0, 200.0), (500.0, 200.0));
+    e.handle(Input::SetNonOverlap {
+        enabled: true,
+        t: 0.0,
+    });
+    assert_eq!(pos(&e, "A"), (500.0, 100.0));
+    assert!(e.document().settings.non_overlap);
+}
+
+// ---------------------------------------------------------------- undo and redo
+
+#[test]
+fn one_drag_is_one_undo_step_for_the_base_and_its_members() {
+    let mut e = world();
+    drag(&mut e, (100.0, 200.0), (130.0, 170.0));
+    assert_eq!(e.undo_count(), 1);
+    key(&mut e, "z", accel());
+    assert_eq!(pos(&e, "A"), (100.0, 100.0));
+    assert_eq!(pos(&e, "m1"), (150.0, 180.0));
+    assert_eq!(pos(&e, "o1"), (60.0, 230.0));
+}
+
+#[test]
+fn redo_restores_the_exact_stopped_position_without_the_rule() {
+    let mut e = world();
+    drag(&mut e, (100.0, 200.0), (500.0, 200.0));
+    let stopped = pos(&e, "A");
+    key(&mut e, "z", accel());
+    assert_eq!(pos(&e, "A"), (100.0, 100.0));
+    key(
+        &mut e,
+        "z",
+        Mods {
+            accel: true,
+            shift: true,
+            ..mods()
+        },
+    );
+    assert_eq!(pos(&e, "A"), stopped);
+    assert!(!footprints_overlap(&e, "A", "B"));
+}
+
+#[test]
+fn ctrl_y_redoes() {
+    let mut e = world();
+    drag(&mut e, (100.0, 200.0), (130.0, 200.0));
+    key(&mut e, "z", accel());
+    key(
+        &mut e,
+        "y",
+        Mods {
+            ctrl: true,
+            ..mods()
+        },
+    );
+    assert_eq!(pos(&e, "A"), (130.0, 100.0));
+}
+
+#[test]
+fn a_new_gesture_clears_redo() {
+    let mut e = world();
+    drag(&mut e, (100.0, 200.0), (130.0, 200.0));
+    key(&mut e, "z", accel());
+    assert!(e.can_redo());
+    drag(&mut e, (500.0, 200.0), (500.0, 230.0));
+    assert!(!e.can_redo());
+}
+
+#[test]
+fn a_canceled_drag_leaves_no_step_and_keeps_redo() {
+    let mut e = world();
+    drag(&mut e, (100.0, 200.0), (130.0, 200.0));
+    key(&mut e, "z", accel());
+    down(&mut e, 500.0, 200.0, mods());
+    moves(&mut e, (500.0, 200.0), (560.0, 200.0));
+    key(&mut e, "Escape", mods());
+    up(&mut e, 560.0, 200.0);
+    assert_eq!(e.undo_count(), 0);
+    assert!(e.can_redo());
+    key(
+        &mut e,
+        "z",
+        Mods {
+            accel: true,
+            shift: true,
+            ..mods()
+        },
+    );
+    assert_eq!(pos(&e, "A"), (130.0, 100.0));
+}
+
+#[test]
+fn undo_with_an_empty_history_does_nothing() {
+    let mut e = world();
+    key(&mut e, "z", accel());
+    assert_eq!(pos(&e, "A"), (100.0, 100.0));
+}
+
+#[test]
+fn selection_camera_and_settings_are_not_undo_steps() {
+    let mut e = world();
+    drag(&mut e, (100.0, 200.0), (130.0, 200.0));
+    assert_eq!(e.undo_count(), 1);
+    down(&mut e, 500.0, 200.0, mods());
+    up(&mut e, 500.0, 200.0);
+    down(&mut e, 800.0, 700.0, mods());
+    up(&mut e, 800.0, 700.0);
+    wheel(&mut e, 0.0, 0.0, 0.0, 50.0, mods());
+    wheel(
+        &mut e,
+        0.0,
+        0.0,
+        0.0,
+        -100.0,
+        Mods {
+            ctrl: true,
+            ..mods()
+        },
+    );
+    e.handle(Input::SetNonOverlap {
+        enabled: false,
+        t: 0.0,
+    });
+    assert_eq!(e.undo_count(), 1);
+    key(&mut e, "z", accel());
+    assert_eq!(pos(&e, "A"), (100.0, 100.0));
+    assert!(!e.document().settings.non_overlap);
+}
+
+// ---------------------------------------------------------------- delta and replay
+
+#[test]
+fn a_seed_makes_the_next_delta_a_full_reset() {
+    let mut e = world();
+    let d = e.full_delta();
+    assert!(d.reset);
+    assert_eq!(d.changed.len(), 5);
+    assert_eq!(d.order.as_ref().map(Vec::len), Some(5));
+    assert!(d.non_overlap);
+}
+
+#[test]
+fn a_move_changes_only_the_moved_shapes() {
+    let mut e = world();
+    e.full_delta();
+    down(&mut e, 500.0, 200.0, mods());
+    let d = e.handle(Input::PointerMove {
+        x: 560.0,
+        y: 200.0,
+        mods: mods(),
+        t: 0.0,
+    });
+    let ids: Vec<&str> = d.changed.iter().map(|s| s.id.0.as_str()).collect();
+    assert_eq!(ids, ["B"]);
+    assert!(!d.reset && d.order.is_none());
+}
+
+#[test]
+fn the_same_events_give_the_same_document() {
+    let log = |e: &mut Editor| {
+        drag(e, (100.0, 200.0), (500.0, 200.0));
+        key(e, "z", accel());
+        key(
+            e,
+            "z",
+            Mods {
+                accel: true,
+                shift: true,
+                ..mods()
+            },
+        );
+        down(e, 500.0, 200.0, mods());
+        moves(e, (500.0, 200.0), (520.0, 260.0));
+        key(e, "Escape", mods());
+        up(e, 520.0, 260.0);
+    };
+    let (mut a, mut b) = (world(), world());
+    log(&mut a);
+    log(&mut b);
+    assert_eq!(a.document(), b.document());
+    assert_eq!(
+        (a.undo_count(), a.redo_count()),
+        (b.undo_count(), b.redo_count())
+    );
+}
+
+// ---------------------------------------------------------------- seed
+
+#[test]
+fn seed_replaces_the_document() {
+    let mut e = world();
+    e.seed(Document {
+        shapes: vec![shape("z", ShapeKind::Base, None, (0.0, 0.0, 10.0, 10.0))],
+        settings: Settings::default(),
+    });
+    let ids: Vec<&str> = e
+        .document()
+        .shapes
+        .iter()
+        .map(|s| s.id.0.as_str())
+        .collect();
+    assert_eq!(ids, ["z"]);
+}
+
+#[test]
+fn seed_resets_history_and_selection() {
+    let mut e = world();
+    drag(&mut e, (100.0, 200.0), (130.0, 200.0));
+    assert!(e.can_undo() && !e.selection().is_empty());
+    e.seed(Document::default());
+    assert!(!e.can_undo() && !e.can_redo());
+    assert!(e.selection().is_empty());
+}
