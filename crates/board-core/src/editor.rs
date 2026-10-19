@@ -129,6 +129,16 @@ impl Editor {
         self.take_delta()
     }
 
+    /// Places the camera. Fixture setup: it is session state, never an undo step. The zoom is
+    /// kept within its bounds.
+    pub fn set_camera(&mut self, camera: Camera) -> Delta {
+        self.camera = Camera {
+            zoom: camera.zoom.clamp(ZOOM_MIN, ZOOM_MAX),
+            ..camera
+        };
+        self.take_delta()
+    }
+
     pub fn document(&self) -> &Document {
         &self.doc
     }

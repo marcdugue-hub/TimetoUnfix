@@ -1,4 +1,4 @@
-import type { Board, Delta, Document, Input, Mods } from '../../core-pkg/board'
+import type { Board, Camera, Delta, Document, Input, Mods } from '../../core-pkg/board'
 import type { Scene } from './scene'
 
 const IS_MAC = /Mac/i.test(navigator.platform)
@@ -64,6 +64,13 @@ export class BoardController {
 		this.log.length = 0
 		this.pressed = false
 		const delta = this.board.seed(doc)
+		this.scene.apply(delta)
+		this.emit(delta)
+	}
+
+	/** Fixture: places the camera. It is not an input, so it is not recorded. */
+	setCamera(camera: Camera): void {
+		const delta = this.board.set_camera(camera)
 		this.scene.apply(delta)
 		this.emit(delta)
 	}

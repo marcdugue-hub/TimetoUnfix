@@ -758,3 +758,31 @@ fn seed_resets_history_and_selection() {
     assert!(!e.can_undo() && !e.can_redo());
     assert!(e.selection().is_empty());
 }
+
+// ---------------------------------------------------------------- camera fixture
+
+#[test]
+fn set_camera_places_the_camera_within_the_zoom_bounds() {
+    let mut e = world();
+    let d = e.set_camera(Camera {
+        x: 10.0,
+        y: 20.0,
+        zoom: 2.0,
+    });
+    assert_eq!(
+        e.camera(),
+        Camera {
+            x: 10.0,
+            y: 20.0,
+            zoom: 2.0
+        }
+    );
+    assert_eq!(d.camera.zoom, 2.0);
+    e.set_camera(Camera {
+        x: 0.0,
+        y: 0.0,
+        zoom: 100.0,
+    });
+    assert_eq!(e.camera().zoom, 8.0);
+    assert!(!e.can_undo());
+}

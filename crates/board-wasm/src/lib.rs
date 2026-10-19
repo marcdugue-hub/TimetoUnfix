@@ -62,6 +62,11 @@ impl Board {
             .collect()
     }
 
+    /// Fixture: places the camera and returns the delta to draw.
+    pub fn set_camera(&mut self, camera: Ts<Camera>) -> Result<Ts<Delta>, JsError> {
+        Ok(self.editor.set_camera(camera.to_rust()?).into_ts()?)
+    }
+
     pub fn camera(&self) -> Result<Ts<Camera>, JsError> {
         Ok(self.editor.camera().into_ts()?)
     }

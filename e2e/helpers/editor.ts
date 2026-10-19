@@ -38,6 +38,34 @@ export async function seed(page: Page, doc: Document): Promise<void> {
 	await page.evaluate((d) => window.__e2e?.seed(d), doc)
 }
 
+/** Fixture: places the camera. */
+export async function setCamera(page: Page, camera: Camera): Promise<void> {
+	await page.evaluate((c) => window.__e2e?.setCamera(c), camera)
+}
+
+/**
+ * Asserts that every shape is drawn where the document and the camera put it: the bounding box
+ * of its SVG element starts at the screen position of its document position.
+ */
+export async function expectDrawnAsDocument(page: Page, tolerance = 2): Promise<void> {
+	for (const s of await readShapes(page)) {
+		const at = await toScreen(page, { x: s.x, y: s.y })
+		const box = await page.getByTestId(`shape-${s.id}`).boundingBox()
+		if (!box) throw new Error(`shape ${s.id} is not drawn`)
+		const zoom = (await readCamera(page)).zoom
+		for (const [what, got, want] of [
+			['x', box.x, at.x],
+			['y', box.y, at.y],
+			['width', box.width, s.w * zoom],
+			['height', box.height, s.h * zoom],
+		] as const) {
+			if (Math.abs(got - want) > tolerance) {
+				throw new Error(`${s.id} ${what}: drawn ${got}, document says ${want}`)
+			}
+		}
+	}
+}
+
 export async function readDocument(page: Page): Promise<Document> {
 	return page.evaluate(() => {
 		const hook = window.__e2e

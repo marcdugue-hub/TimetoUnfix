@@ -10,6 +10,8 @@ export interface E2EHook {
 	ready: boolean
 	/** Replaces the document, bypassing every rule, and resets the history and the log. */
 	seed(doc: Document): void
+	/** Fixture: places the camera (zoom is kept within bounds). */
+	setCamera(camera: Camera): void
 	readDocument(): Document
 	readHistory(): HistoryCounts
 	readSelection(): string[]
@@ -38,6 +40,7 @@ export function exposeE2E(c: BoardController): void {
 	window.__e2e = {
 		ready: true,
 		seed: (doc) => c.seed(doc),
+		setCamera: (camera) => c.setCamera(camera),
 		readDocument: () => c.board.document(),
 		readHistory: () => c.board.history(),
 		readSelection: () => c.board.selection(),

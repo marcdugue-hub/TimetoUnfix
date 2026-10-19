@@ -34,42 +34,42 @@ Working rules for this change:
 
 ## 4. Boundary and rendering (`board-core`: The page draws what the document holds)
 
-- [ ] 4.1 Write the failing tests of `The page draws what the document holds` (4 scenarios: positions as given, drawing follows the pointer during a drag, overhanging member fully visible, drawing and document equal after drag, undo and redo) and see them fail
-- [ ] 4.2 Define the delta and the raw event types in the core, expose them through the binding with generated types, and write the page's input forwarding (pointer capture, non-passive wheel) and keyed SVG patcher; verify `Shapes are drawn where the document says` and `Overhanging member is fully visible` pass
-- [ ] 4.3 Verify `The drawing follows the pointer during a drag` and `Drawing and document stay equal after any gesture` pass once tasks 5 and 7 provide the gestures and the history (come back and check; these two are closed there)
+- [x] 4.1 Write the failing tests of `The page draws what the document holds` (4 scenarios: positions as given, drawing follows the pointer during a drag, overhanging member fully visible, drawing and document equal after drag, undo and redo) and see them fail
+- [x] 4.2 Define the delta and the raw event types in the core, expose them through the binding with generated types, and write the page's input forwarding (pointer capture, non-passive wheel) and keyed SVG patcher; verify `Shapes are drawn where the document says` and `Overhanging member is fully visible` pass
+- [x] 4.3 Verify `The drawing follows the pointer during a drag` and `Drawing and document stay equal after any gesture` pass once tasks 5 and 7 provide the gestures and the history (come back and check; these two are closed there)
 
 ## 5. Interaction (`board-interaction`)
 
 - [x] 5.1 Write the failing `cargo test`s for hit testing (outline within 3 px, member surface including the overhanging part, empty interior not hit) and for the gesture state machine transitions (pointing, translating, canceled); see them fail
-- [ ] 5.2 Write the failing Playwright tests of `Selecting shapes` (7 scenarios) and see them fail
-- [ ] 5.3 Implement hit testing, selection and the selection outline overlay, and verify the 7 tests pass
-- [ ] 5.4 Write the failing Playwright tests of `Pointing before dragging` (4 scenarios, including zoom 200 %) and see them fail
-- [ ] 5.5 Implement the 4 px threshold in screen pixels and the full displacement after it, and verify the 4 tests pass
-- [ ] 5.6 Write the failing Playwright tests of `Moving a Base with its members` (3 scenarios) and see them fail
-- [ ] 5.7 Implement translating for Base with members, a member alone and a selection, and verify the 3 tests pass
-- [ ] 5.8 Write the failing Playwright tests of `Canceling a gesture` (2 scenarios) and see them fail
-- [ ] 5.9 Implement Escape restoring the snapshot and the canceled state, and verify the 2 tests pass
-- [ ] 5.10 Write the failing Playwright tests of `Camera` (3 scenarios) and see them fail
-- [ ] 5.11 Implement wheel pan, Ctrl plus wheel zoom around the pointer and the 5 % to 800 % bounds, and verify the 3 tests pass
+- [x] 5.2 Write the failing Playwright tests of `Selecting shapes` (7 scenarios) and see them fail
+- [x] 5.3 Implement hit testing, selection and the selection outline overlay, and verify the 7 tests pass
+- [x] 5.4 Write the failing Playwright tests of `Pointing before dragging` (4 scenarios, including zoom 200 %) and see them fail
+- [x] 5.5 Implement the 4 px threshold in screen pixels and the full displacement after it, and verify the 4 tests pass
+- [x] 5.6 Write the failing Playwright tests of `Moving a Base with its members` (3 scenarios) and see them fail
+- [x] 5.7 Implement translating for Base with members, a member alone and a selection, and verify the 3 tests pass
+- [x] 5.8 Write the failing Playwright tests of `Canceling a gesture` (2 scenarios) and see them fail
+- [x] 5.9 Implement Escape restoring the snapshot and the canceled state, and verify the 2 tests pass
+- [x] 5.10 Write the failing Playwright tests of `Camera` (3 scenarios) and see them fail
+- [x] 5.11 Implement wheel pan, Ctrl plus wheel zoom around the pointer and the 5 % to 800 % bounds, and verify the 3 tests pass
 
 ## 6. Non-overlap (`base-non-overlap`)
 
-- [ ] 6.1 Write the failing Playwright tests of `Bases do not overlap by default` (9 scenarios, with the rule read from the document, default enabled) and see them fail
-- [ ] 6.2 Apply the clamp in the translating state for one Base, a rigid selection and a member alone, with the obstacle and start-overlap rules of design D5, and verify `Move stops at contact`, `Footprint includes overhanging members`, `A member dragged alone stops at contact`, `Selection stops as one rigid body`, `No sliding along the edge`, `Shape follows the pointer again after retreating`, `Free area stays unconstrained` and `Overlapping pair can be separated` pass
-- [ ] 6.3 Verify `Contact is the same at every zoom level` passes at 50 % and 400 %
-- [ ] 6.4 Write the failing Playwright tests of `The non-overlap rule is a document setting` (4 scenarios) and see them fail
-- [ ] 6.5 Store the setting in the document record, add the in-page switch (a `button` with `role="switch"` and stable test id), and verify the 4 tests pass
+- [x] 6.1 Write the failing Playwright tests of `Bases do not overlap by default` (9 scenarios, with the rule read from the document, default enabled) and see them fail
+- [x] 6.2 Apply the clamp in the translating state for one Base, a rigid selection and a member alone, with the obstacle and start-overlap rules of design D5, and verify `Move stops at contact`, `Footprint includes overhanging members`, `A member dragged alone stops at contact`, `Selection stops as one rigid body`, `No sliding along the edge`, `Shape follows the pointer again after retreating`, `Free area stays unconstrained` and `Overlapping pair can be separated` pass
+- [x] 6.3 Verify `Contact is the same at every zoom level` passes at 50 % and 400 %
+- [x] 6.4 Write the failing Playwright tests of `The non-overlap rule is a document setting` (4 scenarios) and see them fail
+- [x] 6.5 Store the setting in the document record, add the in-page switch (a `button` with `role="switch"` and stable test id), and verify the 4 tests pass
 
 ## 7. Undo and redo (`undo-redo`)
 
-- [ ] 7.1 Write the failing Playwright tests of `One gesture is one undo step` (5 scenarios) and `Canceled gestures leave no step` (2) and see them fail, or prove the passing ones can fail
-- [ ] 7.2 Wire undo and redo of the core history to the keyboard and verify the 7 tests pass, including that redo restores the exact stopped position without applying the rule
-- [ ] 7.3 Write the failing Playwright tests of `Redo and its shortcuts` (4 scenarios) and see them fail, or prove the passing ones can fail
-- [ ] 7.4 Bind Cmd/Ctrl+Z, Cmd/Ctrl+Shift+Z and Ctrl+Y per platform and verify the 4 tests pass
-- [ ] 7.5 Write the failing Playwright tests of `Selection, camera and settings are not undo steps` (3 scenarios) and see them fail, or prove the passing ones can fail
-- [ ] 7.6 Verify the 3 tests pass and run a mutation check: recording a selection change as a step makes the tests fail
-- [ ] 7.7 Undo/redo impact of the whole change: re-run the undo scenarios against each gesture of task 5 and 6, and list any gesture that is not exactly one step
-- [ ] 7.8 Close the two scenarios left open in 4.3 and verify they pass
+- [x] 7.1 Write the failing Playwright tests of `One gesture is one undo step` (5 scenarios) and `Canceled gestures leave no step` (2) and see them fail, or prove the passing ones can fail
+- [x] 7.2 Wire undo and redo of the core history to the keyboard and verify the 7 tests pass, including that redo restores the exact stopped position without applying the rule
+- [x] 7.3 Write the failing Playwright tests of `Redo and its shortcuts` (4 scenarios) and see them fail, or prove the passing ones can fail
+- [x] 7.4 Bind Cmd/Ctrl+Z, Cmd/Ctrl+Shift+Z and Ctrl+Y per platform and verify the 4 tests pass
+- [x] 7.5 Write the failing Playwright tests of `Selection, camera and settings are not undo steps` (3 scenarios) and see them fail, or prove the passing ones can fail
+- [x] 7.6 Verify the 3 tests pass and run a mutation check: recording a selection change as a step makes the tests fail
+- [x] 7.7 Undo/redo impact of the whole change: re-run the undo scenarios against each gesture of task 5 and 6, and list any gesture that is not exactly one step
+- [x] 7.8 Close the two scenarios left open in 4.3 and verify they pass
 
 ## 8. Replay and parity (`board-core`: Deterministic gesture replay)
 
