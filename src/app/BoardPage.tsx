@@ -1,12 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
+import { detectLanguage, type Key, type Language, translate } from '../i18n'
 import { BoardGateway } from './board/gateway'
 import { DEMO_DOCUMENT } from './demo-document'
 import { exposeE2E, isE2E } from './e2e-hook'
+import { Toolbar } from './Toolbar'
 
 export function BoardPage() {
 	const svgRef = useRef<SVGSVGElement>(null)
 	const gateway = useRef<BoardGateway | null>(null)
 	const [nonOverlap, setNonOverlap] = useState(true)
+	// The language is session state of the page: outside the document, the core and the history.
+	const [language, setLanguage] = useState<Language>(() => detectLanguage(navigator.language))
+	const t = (key: Key) => translate(language, key)
+
+	useEffect(() => {
+		document.documentElement.lang = language
+	}, [language])
 
 	useEffect(() => {
 		const root = svgRef.current
@@ -35,7 +44,7 @@ export function BoardPage() {
 				ref={svgRef}
 				data-testid="board"
 				role="application"
-				aria-label="unFIX board"
+				aria-label={t('board.label')}
 				style={{
 					display: 'block',
 					width: '100%',
@@ -44,16 +53,13 @@ export function BoardPage() {
 					touchAction: 'none',
 				}}
 			/>
-			<button
-				type="button"
-				role="switch"
-				aria-checked={nonOverlap}
-				data-testid="non-overlap-switch"
-				onClick={() => gateway.current?.setNonOverlap(!nonOverlap)}
-				style={{ position: 'absolute', top: 12, left: 12, padding: '6px 10px', cursor: 'pointer' }}
-			>
-				Bases do not overlap: {nonOverlap ? 'on' : 'off'}
-			</button>
+			<Toolbar
+				language={language}
+				t={t}
+				nonOverlap={nonOverlap}
+				onNonOverlap={(enabled) => gateway.current?.setNonOverlap(enabled)}
+				onLanguage={setLanguage}
+			/>
 		</div>
 	)
 }

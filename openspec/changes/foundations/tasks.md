@@ -35,9 +35,9 @@ Working rules for this change:
 
 ## 4. Interface language infrastructure (`i18n`, groundwork)
 
-- [ ] 4.1 Write the failing Vitest tests: `fr` has exactly the keys of `en`, no value is empty, every definition name key exists in both, locale detection (`fr`, `fr-CA` give French; `de-DE`, `en-US`, empty give English), fallback to English for a missing key; see them fail
-- [ ] 4.2 Add `src/i18n/` (`en.ts`, `fr.ts`, `t()`, locale detection) with the existing strings (non-overlap switch) and the new toolbar strings; verify the Vitest tests pass and `tsc` rejects a missing key in `fr`
-- [ ] 4.3 Add the toolbar skeleton (Open, Save, palette, non-overlap switch, language `<select>` whose options are language names in their own language) driven by the language state, and verify the existing non-overlap switch scenarios still pass (labels come from the dictionary)
+- [x] 4.1 Write the failing Vitest tests: `fr` has exactly the keys of `en`, no value is empty, every definition name key exists in both, locale detection (`fr`, `fr-CA` give French; `de-DE`, `en-US`, empty give English), fallback to English for a missing key; see them fail
+- [x] 4.2 Add `src/i18n/` (`en.ts`, `fr.ts`, `t()`, locale detection) with the existing strings (non-overlap switch) and the new toolbar strings; verify the Vitest tests pass and `tsc` rejects a missing key in `fr`
+- [x] 4.3 Add the toolbar skeleton (Open, Save, palette, non-overlap switch, language `<select>` whose options are language names in their own language) driven by the language state, and verify the existing non-overlap switch scenarios still pass (labels come from the dictionary)
 
 ## 5. Creation tool and palette (`shape-lifecycle`, `shape-definitions`)
 
