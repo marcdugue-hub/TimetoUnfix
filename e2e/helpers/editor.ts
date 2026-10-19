@@ -46,8 +46,11 @@ export async function setCamera(page: Page, camera: Camera): Promise<void> {
 /**
  * Asserts that every shape is drawn where the document and the camera put it: the bounding box
  * of its SVG element starts at the screen position of its document position.
+ *
+ * The default tolerance covers the 2 px stroke: WebKit on Linux reports an SVG box that includes
+ * the stroke, WebKit on macOS and Chromium do not (found by CI, core-spike).
  */
-export async function expectDrawnAsDocument(page: Page, tolerance = 2): Promise<void> {
+export async function expectDrawnAsDocument(page: Page, tolerance = 3): Promise<void> {
 	for (const s of await readShapes(page)) {
 		const at = await toScreen(page, { x: s.x, y: s.y })
 		const box = await page.getByTestId(`shape-${s.id}`).boundingBox()
