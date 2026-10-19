@@ -15,6 +15,7 @@ export const en = {
 	'kind.base': 'Base',
 	'kind.turf': 'Turf',
 	'kind.crewBar': 'Crew bar',
+	'kind.postIt': 'Post-it',
 	'error.fileFormatTooNew': 'This file was written by a newer version of the application.',
 	'error.invalidFile': 'This file is not a valid document.',
 } as const

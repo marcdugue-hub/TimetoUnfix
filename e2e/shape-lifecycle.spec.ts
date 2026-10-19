@@ -198,6 +198,7 @@ test.describe('Created shapes have the default size of their kind', () => {
 		['A Base', 'base', 416, 400],
 		['A Crew bar', 'crewBar', 452, 44],
 		['A Turf', 'turf', 393, 112],
+		['A post-it', 'postIt', 200, 200],
 	] as const) {
 		test(`${name} is created at its default size`, async ({ page }) => {
 			await createShape(page, kind, { x: 500, y: 400 })

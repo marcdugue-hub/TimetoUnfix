@@ -16,6 +16,8 @@ export interface E2EHook {
 	readHistory(): HistoryCounts
 	readSelection(): string[]
 	readCamera(): Camera
+	/** The id of the shape open for editing, or null. */
+	readEditing(): string | null
 	/** Client (viewport) position of a document point, as used by the Playwright mouse. */
 	toScreen(p: Pt): Pt
 	/** Adds an asset to the session (no shape uses it yet) and returns its identity. */
@@ -51,6 +53,8 @@ export function exposeE2E(c: BoardGateway): void {
 		readHistory: () => c.board.history(),
 		readSelection: () => c.board.selection(),
 		readCamera: () => c.board.camera(),
+		// Wired to the core in group 5 (`Delta.editing`): nothing opens before that.
+		readEditing: () => null,
 		toScreen: (p) => c.toClient(c.board.to_screen(p.x, p.y)),
 		seedAsset: (mime, bytes) => c.board.add_asset(mime, new Uint8Array(bytes)),
 		readAssets: () =>

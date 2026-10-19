@@ -24,6 +24,7 @@ fn shape(id: &str, kind: &str, parent: Option<&str>, x: f64, y: f64) -> Shape {
         w: 100.0,
         h: 50.0,
         rotation: 0.0,
+        text: None,
     }
 }
 

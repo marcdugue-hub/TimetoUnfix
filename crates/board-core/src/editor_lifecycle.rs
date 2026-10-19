@@ -26,6 +26,7 @@ impl Editor {
             w: def.default_size.w,
             h: def.default_size.h,
             rotation: 0.0,
+            text: None,
         };
         if def.role == Role::Container && self.doc.settings.non_overlap {
             // Only a Base is subject to the rule. The place found is the place recorded, so redo

@@ -113,6 +113,15 @@ export async function selectedIds(page: Page): Promise<string[]> {
 	})
 }
 
+/** The id of the shape open for editing, or null. */
+export async function editingId(page: Page): Promise<string | null> {
+	return page.evaluate(() => {
+		const hook = window.__e2e
+		if (!hook) throw new Error('hook not ready')
+		return hook.readEditing()
+	})
+}
+
 export async function eventLog(page: Page): Promise<Input[]> {
 	return page.evaluate(() => window.__e2e?.eventLog() ?? [])
 }

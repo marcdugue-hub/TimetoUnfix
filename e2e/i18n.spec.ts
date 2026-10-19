@@ -20,13 +20,13 @@ const paletteNames = (page: Page) =>
 const FRENCH = {
 	open: 'Ouvrir',
 	save: 'Enregistrer',
-	palette: ['Base', 'Turf', 'Barre Crew'],
+	palette: ['Base', 'Turf', 'Barre Crew', 'Post-it'],
 	nonOverlap: 'Les Bases ne se chevauchent pas',
 }
 const ENGLISH = {
 	open: 'Open',
 	save: 'Save',
-	palette: ['Base', 'Turf', 'Crew bar'],
+	palette: ['Base', 'Turf', 'Crew bar', 'Post-it'],
 	nonOverlap: 'Bases do not overlap',
 }
 
