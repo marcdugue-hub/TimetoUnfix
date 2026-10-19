@@ -25,7 +25,7 @@ Project context for all coding agents. Keep it short: domain knowledge lives in 
 ## Git
 
 - You manage git; the user does not. One branch per OpenSpec change: `change/<name>`. Tell the user whenever you create or switch a branch.
-- Conventional Commits. After the bootstrap commit, never push directly to `main`; merge by pull request once CI is green.
+- Conventional Commits. After the bootstrap commit, never push directly to `main`; merge by pull request once CI is green (a documentation-only pull request runs only the guard check, see decision 0009).
 - Never commit a file larger than 20 MB. Big source material goes in a git-ignored `export_miro/` folder.
 
 ## Boundaries

@@ -1,0 +1,38 @@
+# Guard (decision 0009). Runs on every pull request and every push to main, whatever files changed:
+# big files arrive through assets/ and docs/, which ci.yml and e2e.yml ignore.
+name: Guard
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: guard-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  file-size:
+    name: Reject tracked files larger than 20 MB
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      # Same rule as .githooks/pre-commit, which is opt-in per clone. Tracked files only.
+      - name: Reject tracked files larger than 20 MB
+        shell: bash
+        run: |
+          fail=0
+          while IFS= read -r -d '' f; do
+            [ -f "$f" ] && [ ! -L "$f" ] || continue
+            size=$(wc -c < "$f")
+            if [ "$size" -gt 20971520 ]; then
+              echo "$f is $((size / 1048576)) MB (limit 20 MB; keep big material in a git-ignored export_miro/ folder)"
+              fail=1
+            fi
+          done < <(git ls-files -z)
+          exit "$fail"
