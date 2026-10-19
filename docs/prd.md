@@ -54,7 +54,7 @@ Out of v1:
 
 ## 6. Constraints
 
-- Built on tldraw; desktop shell chosen after the first spike. See `docs/decisions/`.
+- Own board engine, no tldraw (decisions 0010 and 0011): a headless core in Rust compiled to WASM, a TypeScript page drawing SVG; desktop shell chosen later. See `docs/decisions/`.
 - Code under a permissive open-source license; unFIX-derived content stays CC BY-NC-SA.
 - Pictograms are open-license placeholders until replaced by in-house drawings.
 
@@ -68,6 +68,6 @@ Personas and priorities, performance targets (diagram size), accessibility, docu
 
 ## 9. Sequencing
 
-1. Spike on tldraw (first OpenSpec change, `tldraw-spike`): containment and layers including Base non-overlap, post-it, undo, and the same end-to-end tests on Chromium and WebKit. Output: findings decision record and the reusable test harness; the spike shape code is discarded. A failed risk stops the work for a joint discussion.
+1. Two spikes, both done. The first, on tldraw (`tldraw-spike`, decision 0008), validated the behaviors; tldraw was then dropped because its license key is tied to a domain (0010). The second (`core-spike`, decision 0011) validated the Rust/WASM core with a TypeScript page. Output: findings records and the reusable test harness; the spike code is discarded by default.
 2. Scaffold: project setup, test harness, CI.
 3. Foundations, then unFIX shapes, then the rest of the v1 scope, as separate changes.

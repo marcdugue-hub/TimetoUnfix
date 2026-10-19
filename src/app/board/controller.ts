@@ -1,0 +1,227 @@
+import type { Board, Camera, Delta, Document, Input, Mods } from '../../core-pkg/board'
+import type { Scene } from './scene'
+
+const IS_MAC = /Mac/i.test(navigator.platform)
+
+export interface PerfStats {
+	/** Time from the start of a pointer move handler to the end of the drawing, in ms. */
+	moves: number[]
+	/** Of which: the call into the core, including both conversions across the boundary. */
+	handles: number[]
+	/** Of which: applying the delta to the SVG. */
+	draws: number[]
+	/** Intervals between animation frames, in ms. */
+	frames: number[]
+}
+
+export interface UiState {
+	nonOverlap: boolean
+}
+
+function modsOf(e: {
+	shiftKey: boolean
+	altKey: boolean
+	ctrlKey: boolean
+	metaKey: boolean
+}): Mods {
+	return {
+		shift: e.shiftKey,
+		alt: e.altKey,
+		ctrl: e.ctrlKey,
+		meta: e.metaKey,
+		accel: IS_MAC ? e.metaKey : e.ctrlKey,
+	}
+}
+
+/**
+ * Forwards raw input to the core and draws what it returns. Every forwarded event is recorded,
+ * so that a session can be replayed (core-spike, design D8).
+ */
+export class BoardController {
+	private readonly log: Input[] = []
+	private listeners = new Set<(state: UiState) => void>()
+	private pressed = false
+	private perfOn = false
+	private perfMoves: number[] = []
+	private perfHandles: number[] = []
+	private perfDraws: number[] = []
+	private perfFrames: number[] = []
+	private frameHandle = 0
+	private lastFrame = 0
+
+	constructor(
+		readonly board: Board,
+		private readonly root: SVGSVGElement,
+		private readonly scene: Scene,
+	) {}
+
+	// ---------------------------------------------------------------- core calls
+
+	/** Sends one input to the core and draws the result. */
+	send(input: Input, record = true): Delta {
+		if (record) this.log.push(input)
+		const timed = this.perfOn && input.type === 'pointerMove'
+		const t0 = timed ? performance.now() : 0
+		const delta = this.board.handle(input)
+		const t1 = timed ? performance.now() : 0
+		this.scene.apply(delta)
+		this.emit(delta)
+		if (timed) {
+			this.perfHandles.push(t1 - t0)
+			this.perfDraws.push(performance.now() - t1)
+		}
+		return delta
+	}
+
+	seed(doc: Document): void {
+		this.log.length = 0
+		this.pressed = false
+		const delta = this.board.seed(doc)
+		this.scene.apply(delta)
+		this.emit(delta)
+	}
+
+	/** Fixture: places the camera. It is not an input, so it is not recorded. */
+	setCamera(camera: Camera): void {
+		const delta = this.board.set_camera(camera)
+		this.scene.apply(delta)
+		this.emit(delta)
+	}
+
+	setNonOverlap(enabled: boolean): void {
+		this.send({ type: 'setNonOverlap', enabled, t: performance.now() })
+	}
+
+	subscribe(listener: (state: UiState) => void): () => void {
+		this.listeners.add(listener)
+		return () => this.listeners.delete(listener)
+	}
+
+	private emit(delta: Delta): void {
+		for (const l of this.listeners) l({ nonOverlap: delta.nonOverlap })
+	}
+
+	// ---------------------------------------------------------------- recorder and measures
+
+	eventLog(): Input[] {
+		return structuredClone(this.log)
+	}
+
+	clearLog(): void {
+		this.log.length = 0
+	}
+
+	replay(log: Input[]): void {
+		for (const input of log) this.send(input, false)
+	}
+
+	startPerf(): void {
+		this.perfOn = true
+		this.perfMoves = []
+		this.perfHandles = []
+		this.perfDraws = []
+		this.perfFrames = []
+		this.lastFrame = performance.now()
+		const tick = (now: number) => {
+			this.perfFrames.push(now - this.lastFrame)
+			this.lastFrame = now
+			this.frameHandle = requestAnimationFrame(tick)
+		}
+		this.frameHandle = requestAnimationFrame(tick)
+	}
+
+	stopPerf(): PerfStats {
+		this.perfOn = false
+		cancelAnimationFrame(this.frameHandle)
+		return {
+			moves: this.perfMoves,
+			handles: this.perfHandles,
+			draws: this.perfDraws,
+			frames: this.perfFrames.slice(1),
+		}
+	}
+
+	// ---------------------------------------------------------------- DOM input
+
+	/** Screen position relative to the board. */
+	private local(e: { clientX: number; clientY: number }): { x: number; y: number } {
+		const r = this.root.getBoundingClientRect()
+		return { x: e.clientX - r.left, y: e.clientY - r.top }
+	}
+
+	/** Client position of a point given relative to the board (for the test hook). */
+	toClient(p: { x: number; y: number }): { x: number; y: number } {
+		const r = this.root.getBoundingClientRect()
+		return { x: p.x + r.left, y: p.y + r.top }
+	}
+
+	attach(): () => void {
+		const root = this.root
+		const down = (e: PointerEvent) => {
+			if (e.button !== 0) return
+			e.preventDefault()
+			this.pressed = true
+			root.setPointerCapture(e.pointerId)
+			this.send({
+				type: 'pointerDown',
+				...this.local(e),
+				button: e.button,
+				mods: modsOf(e),
+				t: e.timeStamp,
+			})
+		}
+		const move = (e: PointerEvent) => {
+			if (!this.pressed) return
+			const start = this.perfOn ? performance.now() : 0
+			this.send({ type: 'pointerMove', ...this.local(e), mods: modsOf(e), t: e.timeStamp })
+			if (this.perfOn) this.perfMoves.push(performance.now() - start)
+		}
+		const up = (e: PointerEvent) => {
+			if (e.button !== 0 || !this.pressed) return
+			this.pressed = false
+			if (root.hasPointerCapture(e.pointerId)) root.releasePointerCapture(e.pointerId)
+			this.send({
+				type: 'pointerUp',
+				...this.local(e),
+				button: e.button,
+				mods: modsOf(e),
+				t: e.timeStamp,
+			})
+		}
+		const wheel = (e: WheelEvent) => {
+			e.preventDefault()
+			const lines = e.deltaMode === 1 ? 16 : 1
+			this.send({
+				type: 'wheel',
+				...this.local(e),
+				dx: e.deltaX * lines,
+				dy: e.deltaY * lines,
+				mods: modsOf(e),
+				t: e.timeStamp,
+			})
+		}
+		const keydown = (e: KeyboardEvent) => {
+			const mods = modsOf(e)
+			const k = e.key.toLowerCase()
+			if ((mods.accel && (k === 'z' || k === 'y')) || (mods.ctrl && k === 'y')) e.preventDefault()
+			this.send({ type: 'keyDown', key: e.key, mods, t: e.timeStamp })
+		}
+		const keyup = (e: KeyboardEvent) => {
+			this.send({ type: 'keyUp', key: e.key, mods: modsOf(e), t: e.timeStamp })
+		}
+		root.addEventListener('pointerdown', down)
+		root.addEventListener('pointermove', move)
+		root.addEventListener('pointerup', up)
+		root.addEventListener('wheel', wheel, { passive: false })
+		window.addEventListener('keydown', keydown)
+		window.addEventListener('keyup', keyup)
+		return () => {
+			root.removeEventListener('pointerdown', down)
+			root.removeEventListener('pointermove', move)
+			root.removeEventListener('pointerup', up)
+			root.removeEventListener('wheel', wheel)
+			window.removeEventListener('keydown', keydown)
+			window.removeEventListener('keyup', keyup)
+		}
+	}
+}

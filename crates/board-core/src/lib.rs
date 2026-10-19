@@ -1,0 +1,28 @@
+//! Headless core of the unFIX board (decision 0010, option B).
+//!
+//! Pure Rust with no web dependency, so that every behavior is testable with `cargo test`.
+
+use serde::{Deserialize, Serialize};
+#[cfg(feature = "ts")]
+use tsify::Tsify;
+
+pub mod delta;
+pub mod editor;
+pub mod geometry;
+pub mod history;
+pub mod input;
+pub mod model;
+
+pub use delta::{Camera, Delta, Outline};
+pub use editor::Editor;
+pub use geometry::Pt;
+pub use input::{Input, Mods};
+pub use model::{Document, Settings, Shape, ShapeId, ShapeKind};
+
+/// Undo and redo availability for the test hook: the counts of recorded steps.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+pub struct HistoryCounts {
+    pub undo: usize,
+    pub redo: usize,
+}

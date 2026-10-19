@@ -1,17 +1,7 @@
 import type { Page } from '@playwright/test'
-import { centerOf, isMac, type Pt, readShape, toScreen } from './editor'
+import { centerOf, isMac, type Pt, toScreen } from './editor'
 
-export type Handle =
-	| 'top_left'
-	| 'top_right'
-	| 'bottom_left'
-	| 'bottom_right'
-	| 'top'
-	| 'right'
-	| 'bottom'
-	| 'left'
-
-/** Drag between two page-space points with real mouse events. */
+/** Presses at a document point, moves to another in steps, and releases (unless asked not to). */
 export async function drag(
 	page: Page,
 	from: Pt,
@@ -26,7 +16,24 @@ export async function drag(
 	if (opts.release !== false) await page.mouse.up()
 }
 
-/** Drags a shape from `grab` (page point, defaults to its center) by an offset. */
+/** Press at a document point and keep the button down. */
+export async function press(page: Page, at: Pt): Promise<void> {
+	const s = await toScreen(page, at)
+	await page.mouse.move(s.x, s.y)
+	await page.mouse.down()
+}
+
+/** Moves the pointer, button held, to a document point. */
+export async function moveTo(page: Page, to: Pt, steps = 8): Promise<void> {
+	const s = await toScreen(page, to)
+	await page.mouse.move(s.x, s.y, { steps })
+}
+
+export async function release(page: Page): Promise<void> {
+	await page.mouse.up()
+}
+
+/** Drags a shape from `grab` (document point, defaults to its center) by an offset. */
 export async function dragShapeBy(
 	page: Page,
 	id: string,
@@ -38,48 +45,25 @@ export async function dragShapeBy(
 	await drag(page, start, { x: start.x + delta.x, y: start.y + delta.y }, opts)
 }
 
-export async function click(page: Page, at: Pt): Promise<void> {
+export async function click(page: Page, at: Pt, opts: { shift?: boolean } = {}): Promise<void> {
 	const s = await toScreen(page, at)
+	if (opts.shift) await page.keyboard.down('Shift')
 	await page.mouse.click(s.x, s.y)
+	if (opts.shift) await page.keyboard.up('Shift')
 }
 
-export async function doubleClick(page: Page, at: Pt): Promise<void> {
-	const s = await toScreen(page, at)
-	await page.mouse.dblclick(s.x, s.y)
-}
-
-/** Position of a resize handle of a shape (page space), from its page bounds. */
-export async function handlePoint(page: Page, id: string, handle: Handle): Promise<Pt> {
-	const { bounds: b } = await readShape(page, id)
-	const cx = b.x + b.w / 2
-	const cy = b.y + b.h / 2
-	const map: Record<Handle, Pt> = {
-		top_left: { x: b.x, y: b.y },
-		top_right: { x: b.x + b.w, y: b.y },
-		bottom_left: { x: b.x, y: b.y + b.h },
-		bottom_right: { x: b.x + b.w, y: b.y + b.h },
-		top: { x: cx, y: b.y },
-		bottom: { x: cx, y: b.y + b.h },
-		left: { x: b.x, y: cy },
-		right: { x: b.x + b.w, y: cy },
-	}
-	return map[handle]
-}
-
-/** Selects the shape, then drags one of its resize handles by an offset. */
-export async function resizeByHandle(
+/** Wheel over a document point; with `ctrl` it zooms, otherwise it pans. */
+export async function wheel(
 	page: Page,
-	id: string,
-	handle: Handle,
-	delta: Pt,
-	opts: { steps?: number } = {},
+	at: Pt,
+	delta: { x?: number; y?: number },
+	opts: { ctrl?: boolean } = {},
 ): Promise<void> {
-	await page.evaluate((shapeId) => {
-		const editor = window.__e2e?.editor
-		editor?.select(shapeId as never)
-	}, id)
-	const at = await handlePoint(page, id, handle)
-	await drag(page, at, { x: at.x + delta.x, y: at.y + delta.y }, opts)
+	const s = await toScreen(page, at)
+	await page.mouse.move(s.x, s.y)
+	if (opts.ctrl) await page.keyboard.down('Control')
+	await page.mouse.wheel(delta.x ?? 0, delta.y ?? 0)
+	if (opts.ctrl) await page.keyboard.up('Control')
 }
 
 export async function modifier(page: Page): Promise<'Meta' | 'Control'> {
@@ -96,65 +80,11 @@ export async function redo(page: Page): Promise<void> {
 	await page.keyboard.press(`${await modifier(page)}+Shift+z`)
 }
 
-/** Alternative redo: Ctrl+Y (non-macOS platforms). */
+/** Alternative redo: Ctrl+Y, on every platform. */
 export async function redoCtrlY(page: Page): Promise<void> {
 	await page.keyboard.press('Control+y')
 }
 
-/**
- * Types text in the focused editable (post-it or geo label) with real key events, at a
- * pace a person can reach, then waits for the last character to be applied. Back to back,
- * the engine's rich text editor applies characters after later key events, which moves
- * the caret off by one.
- */
-export async function typeText(page: Page, text: string): Promise<void> {
-	await page.keyboard.type(text, { delay: 15 })
-	const last = text.slice(-1)
-	if (last && last !== '\n') {
-		await page.waitForFunction((ch) => {
-			const el = document.activeElement
-			return !el || !(el as HTMLElement).isContentEditable || (el.textContent ?? '').endsWith(ch)
-		}, last)
-	}
-	await page.evaluate(
-		() =>
-			new Promise((resolve) =>
-				requestAnimationFrame(() => requestAnimationFrame(() => resolve(null))),
-			),
-	)
-}
-
-/** Leaves the text edit mode of the current shape. */
-export async function exitEdit(page: Page): Promise<void> {
+export async function pressEscape(page: Page): Promise<void> {
 	await page.keyboard.press('Escape')
-}
-
-/**
- * Presses a key `n` times at human speed: one animation frame between presses. Fired back
- * to back, the engine's rich text editor drops or reorders some presses (measured on the
- * built-in note shape too), which makes selections by keyboard flaky.
- */
-export async function pressTimes(page: Page, key: string, n: number): Promise<void> {
-	for (let i = 0; i < n; i++) {
-		await page.keyboard.press(key)
-		await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve(null))))
-	}
-}
-
-/**
- * Waits until the rich text editor of the edited shape is created, focused and past the
- * engine's own start-up timer (selection of the text, final focus, about 100 ms). Keys
- * sent earlier can be applied before that selection and be overwritten by it.
- */
-export async function waitForTextEditor(page: Page): Promise<void> {
-	await page.waitForFunction(() => {
-		const editor = window.__e2e?.editor
-		const active = document.activeElement as HTMLElement | null
-		return Boolean(editor?.getRichTextEditor()) && Boolean(active?.isContentEditable)
-	})
-	await page.waitForTimeout(150)
-}
-
-export async function isEditing(page: Page): Promise<boolean> {
-	return page.evaluate(() => Boolean(window.__e2e?.editor.getEditingShapeId()))
 }

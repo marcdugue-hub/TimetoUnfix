@@ -1,24 +1,19 @@
 import type { Page } from '@playwright/test'
+import type { Camera, Document, HistoryCounts, Input, Shape } from '../../src/core-pkg/board'
 
 export interface Pt {
 	x: number
 	y: number
 }
 
-export interface ShapeSnapshot {
-	id: string
-	type: string
-	parentId: string
+export interface Rect {
 	x: number
 	y: number
-	rotation: number
-	index: string
-	props: Record<string, unknown>
-	/** Page-space axis-aligned bounds of the shape geometry (without members). */
-	bounds: { x: number; y: number; w: number; h: number }
+	w: number
+	h: number
 }
 
-/** Opens the editor page with the e2e hook enabled and waits until it is ready. */
+/** Opens the board page with the e2e hook enabled and waits until it is ready. */
 export async function openEditor(page: Page, query = ''): Promise<void> {
 	await page.goto(`/?e2e=1${query}`)
 	await page.waitForFunction(() => window.__e2e?.ready === true)
@@ -29,69 +24,106 @@ export async function isMac(page: Page): Promise<boolean> {
 	return page.evaluate(() => /Mac/i.test(navigator.platform))
 }
 
-/** Page-space point to client (viewport) coordinates, as used by the Playwright mouse. */
+/** Document point to client (viewport) coordinates, as used by the Playwright mouse. */
 export async function toScreen(page: Page, p: Pt): Promise<Pt> {
 	return page.evaluate((pt) => {
-		const s = window.__e2e?.editor.pageToScreen(pt)
-		if (!s) throw new Error('editor not ready')
-		return { x: s.x, y: s.y }
+		const hook = window.__e2e
+		if (!hook) throw new Error('hook not ready')
+		return hook.toScreen(pt)
 	}, p)
 }
 
-/** Creates shapes through the editor API. Fixture setup only, never the behavior under test. */
-export async function seed(page: Page, shapes: Record<string, unknown>[]): Promise<void> {
-	await page.evaluate((list) => {
-		const editor = window.__e2e?.editor
-		if (!editor) throw new Error('editor not ready')
-		editor.run(
-			() => {
-				editor.createShapes(list as never)
-			},
-			{ history: 'ignore' },
-		)
-		editor.selectNone()
-	}, shapes)
+/** Replaces the document. Fixture setup only, never the behavior under test. */
+export async function seed(page: Page, doc: Document): Promise<void> {
+	await page.evaluate((d) => window.__e2e?.seed(d), doc)
 }
 
-/** Reads every shape of the current page, flat (children included). */
-export async function readShapes(page: Page): Promise<ShapeSnapshot[]> {
-	return page.evaluate(() => {
-		const editor = window.__e2e?.editor
-		if (!editor) throw new Error('editor not ready')
-		return editor.getCurrentPageShapes().map((s) => {
-			const b = editor.getShapePageBounds(s)
-			return {
-				id: s.id as string,
-				type: s.type as string,
-				parentId: s.parentId as string,
-				x: s.x,
-				y: s.y,
-				rotation: s.rotation,
-				index: s.index as string,
-				props: s.props as Record<string, unknown>,
-				bounds: { x: b?.x ?? 0, y: b?.y ?? 0, w: b?.w ?? 0, h: b?.h ?? 0 },
+/** Fixture: places the camera. */
+export async function setCamera(page: Page, camera: Camera): Promise<void> {
+	await page.evaluate((c) => window.__e2e?.setCamera(c), camera)
+}
+
+/**
+ * Asserts that every shape is drawn where the document and the camera put it: the bounding box
+ * of its SVG element starts at the screen position of its document position.
+ *
+ * The default tolerance covers the 2 px stroke: WebKit on Linux reports an SVG box that includes
+ * the stroke, WebKit on macOS and Chromium do not (found by CI, core-spike).
+ */
+export async function expectDrawnAsDocument(page: Page, tolerance = 3): Promise<void> {
+	for (const s of await readShapes(page)) {
+		const at = await toScreen(page, { x: s.x, y: s.y })
+		const box = await page.getByTestId(`shape-${s.id}`).boundingBox()
+		if (!box) throw new Error(`shape ${s.id} is not drawn`)
+		const zoom = (await readCamera(page)).zoom
+		for (const [what, got, want] of [
+			['x', box.x, at.x],
+			['y', box.y, at.y],
+			['width', box.width, s.w * zoom],
+			['height', box.height, s.h * zoom],
+		] as const) {
+			if (Math.abs(got - want) > tolerance) {
+				throw new Error(`${s.id} ${what}: drawn ${got}, document says ${want}`)
 			}
-		})
+		}
+	}
+}
+
+export async function readDocument(page: Page): Promise<Document> {
+	return page.evaluate(() => {
+		const hook = window.__e2e
+		if (!hook) throw new Error('hook not ready')
+		return hook.readDocument()
 	})
 }
 
-export async function readShape(page: Page, id: string): Promise<ShapeSnapshot> {
+/** Every shape of the document, in paint order. */
+export async function readShapes(page: Page): Promise<Shape[]> {
+	return (await readDocument(page)).shapes
+}
+
+export async function readShape(page: Page, id: string): Promise<Shape> {
 	const found = (await readShapes(page)).find((s) => s.id === id)
 	if (!found) throw new Error(`shape not found: ${id}`)
 	return found
 }
 
-/** Page-space center of a shape bounds, optionally shifted. */
-export async function centerOf(page: Page, id: string, dx = 0, dy = 0): Promise<Pt> {
-	const s = await readShape(page, id)
-	return { x: s.bounds.x + s.bounds.w / 2 + dx, y: s.bounds.y + s.bounds.h / 2 + dy }
+export async function readHistory(page: Page): Promise<HistoryCounts> {
+	return page.evaluate(() => {
+		const hook = window.__e2e
+		if (!hook) throw new Error('hook not ready')
+		return hook.readHistory()
+	})
+}
+
+export async function readCamera(page: Page): Promise<Camera> {
+	return page.evaluate(() => {
+		const hook = window.__e2e
+		if (!hook) throw new Error('hook not ready')
+		return hook.readCamera()
+	})
 }
 
 /** Ids of the selected shapes. */
 export async function selectedIds(page: Page): Promise<string[]> {
 	return page.evaluate(() => {
-		const editor = window.__e2e?.editor
-		if (!editor) throw new Error('editor not ready')
-		return editor.getSelectedShapeIds().map((i) => i as string)
+		const hook = window.__e2e
+		if (!hook) throw new Error('hook not ready')
+		return hook.readSelection()
 	})
+}
+
+export async function eventLog(page: Page): Promise<Input[]> {
+	return page.evaluate(() => window.__e2e?.eventLog() ?? [])
+}
+
+/** Axis-aligned box of an unrotated shape. */
+export function boxOf(s: Shape): Rect {
+	return { x: s.x, y: s.y, w: s.w, h: s.h }
+}
+
+/** Document-space center of an unrotated shape, optionally shifted. */
+export async function centerOf(page: Page, id: string, dx = 0, dy = 0): Promise<Pt> {
+	const s = await readShape(page, id)
+	return { x: s.x + s.w / 2 + dx, y: s.y + s.h / 2 + dy }
 }

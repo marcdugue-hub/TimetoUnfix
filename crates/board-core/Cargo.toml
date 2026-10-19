@@ -1,0 +1,24 @@
+[package]
+name = "board-core"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Headless core of the unFIX board: document, geometry, gestures, history. No web dependency."
+
+[lints]
+workspace = true
+
+[features]
+# Generates TypeScript definitions for the boundary types. Off in native tests: the core stays web-free.
+ts = ["dep:tsify", "dep:wasm-bindgen"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+libm = "0.2"
+tsify = { version = "0.5.8", features = ["js"], optional = true }
+wasm-bindgen = { version = "=0.2.129", optional = true }
+
+[dev-dependencies]
+serde_json = { version = "1", features = ["float_roundtrip"] }

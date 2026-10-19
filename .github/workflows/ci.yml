@@ -43,10 +43,13 @@ jobs:
           cache: npm
 
       - run: npm ci
+      - uses: ./.github/actions/setup-rust
       - run: npm run lint
-      - name: Typecheck and build
+      - run: npm run lint:rust
+      - name: Typecheck and build (builds the WASM package first)
         run: npm run build
       - run: npm run test:unit
+      - run: npm run test:core
 
   e2e:
     name: End-to-end (Chromium and WebKit)
@@ -61,6 +64,7 @@ jobs:
           cache: npm
 
       - run: npm ci
+      - uses: ./.github/actions/setup-rust
 
       - name: Cache Playwright browsers
         uses: actions/cache@v6
