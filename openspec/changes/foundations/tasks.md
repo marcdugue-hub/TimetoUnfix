@@ -100,7 +100,7 @@ Working rules for this change:
 
 - [x] 13.1 Re-run `Interaction stays fluid at baseline size` (3 scenarios) and record the figures against decision 0011; if a threshold is missed, apply one held lever at a time under the stop rule
 - [x] 13.2 Record the WASM size, gzip size and cold build time after the codec; compare to the 284 KB baseline of decision 0011 and report the growth
-- [ ] 13.3 Update CI for the two new crates and the `fflate` dev dependency (decision 0009; the path filters of the `ci`, `e2e` and `guard` workflows must include `crates/board-model` and `crates/board-file`), and verify the pull request checks go green
+- [x] 13.3 Update CI for the two new crates and the `fflate` dev dependency (decision 0009; the path filters of the `ci`, `e2e` and `guard` workflows must include `crates/board-model` and `crates/board-file`), and verify the pull request checks go green
 - [x] 13.4 Run the whole suite on `chromium` and `webkit`, list every scenario that needed an engine-specific accommodation, and verify `npm run lint`, `npm run lint:rust`, `npm run typecheck` and `npm run build` pass
 
 ## 14. Documents and exit
