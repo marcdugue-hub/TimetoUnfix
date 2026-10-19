@@ -1,0 +1,24 @@
+{
+	"$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+	"files": {
+		"includes": [
+			"**",
+			"!node_modules",
+			"!dist",
+			"!openspec",
+			"!docs",
+			"!unfix",
+			"!.claude",
+			"!.agents",
+			"!.opencode",
+			"!ops",
+			"!assets",
+			"!test-results",
+			"!playwright-report",
+			"!package-lock.json"
+		]
+	},
+	"formatter": { "indentStyle": "tab", "lineWidth": 100 },
+	"javascript": { "formatter": { "quoteStyle": "single", "semicolons": "asNeeded" } },
+	"linter": { "enabled": true, "rules": { "preset": "recommended" } }
+}

@@ -30,7 +30,7 @@ Project context for all coding agents. Keep it short: domain knowledge lives in 
 
 ## Boundaries
 
-- `unfix/` is read-only (maintained separately). Official unFIX images are documentation only and are never bundled in the app.
+- `unfix/` is read-only for agents (maintained separately), except when the owner explicitly asks for a change (for example fiche 17, implicit practice rules). Official unFIX images are documentation only and are never bundled in the app.
 - App icons come from `assets/pictos/` (open licenses). Never use Microsoft Office icons.
 
 ## Where things are
@@ -38,4 +38,10 @@ Project context for all coding agents. Keep it short: domain knowledge lives in 
 - Skills: `.agents/skills/` (symlinked from `.claude/skills`). `unfix-model` covers unFIX semantics and the visual norm.
 - Decisions: `docs/decisions/` (indexed, not loaded by default).
 - Telemetry: `ops/telemetry/`. Start agents with `ops/telemetry/launch.sh claude` (or `opencode`).
-- Build, test and e2e commands: none yet. The scaffold change adds them here.
+- Commands (run from the repository root):
+  - `npm run dev`: Vite dev server on http://localhost:5173 (e2e hook needs `?e2e=1`).
+  - `npm run build`: typecheck then production build. `npm run typecheck`: TypeScript `strict` only.
+  - `npm run lint` / `npm run lint:fix`: Biome check (and write).
+  - `npm run test:unit`: Vitest, pure logic in `src/**/*.test.ts`.
+  - `npm run test:e2e`: Playwright, `e2e/*.spec.ts`, on `chromium` and `webkit`. One test: `npx playwright test e2e/<file>.spec.ts --project=chromium`.
+  - First run on a machine: `npx playwright install chromium webkit`.

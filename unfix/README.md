@@ -11,7 +11,7 @@ Si vous n'avez que dix minutes : lisez **02** (comment lire le schéma), puis re
 | Fiche | Contenu |
 |---|---|
 | [01-vue-d-ensemble.md](01-vue-d-ensemble.md) | Ce qu'est (et n'est pas) unFIX, principes, origine, ce que le site est devenu |
-| [02-lire-le-schema.md](02-lire-le-schema.md) | **La norme visuelle** : légende complète du schéma, emboîtement, conventions de couleur / bordure / icône |
+| [02-lire-le-schema.md](02-lire-le-schema.md) | **La norme visuelle** : règles V/L/P/A/F numérotées, palette hex, proportions, ordre de superposition, niveau de preuve |
 | [03-crews.md](03-crews.md) | Les 7 types de Crew, le Captain, ce qui les distingue visuellement |
 | [04-forums.md](04-forums.md) | Les Forums, leurs 10 types, le Chair |
 | [05-base-turf-gouvernance.md](05-base-turf-gouvernance.md) | La Base et ses 4 types, les Turfs et leurs 4 types, la Governance Crew et les Chiefs |
@@ -20,9 +20,16 @@ Si vous n'avez que dix minutes : lisez **02** (comment lire le schéma), puis re
 | [08-roles-et-participation.md](08-roles-et-participation.md) | Role Attributes, Participation Levels, Time Commitments, Role Assignment |
 | [09-autres-bibliotheques-de-patterns.md](09-autres-bibliotheques-de-patterns.md) | Décision, objectifs, processus & croissance, Dependency Breakers (aperçu) |
 | [10-sources-et-limites.md](10-sources-et-limites.md) | Sources, glossaire EN → FR, points non vérifiés |
-| [11-complements-librairie-patterns-fr.md](11-complements-librairie-patterns-fr.md) | Compléments tirés de `Librairie_de_patterns_unFIX.pdf` (FR) : définitions détaillées, Types de feedback, coquilles du PDF |
+| [11-complements-librairie-patterns-fr.md](11-complements-librairie-patterns-fr.md) | Compléments tirés de la *Librairie de patterns* FR : définitions détaillées, Types de feedback, coquilles du PDF |
+| [12-ce-que-les-cartes-precisent.md](12-ce-que-les-cartes-precisent.md) | Ce que le matériel de formation précise ou corrige (chapeaux des rôles, jauges, numérotation, vocabulaire FR/EN) |
+| [13-team-identity-starter-kit.md](13-team-identity-starter-kit.md) | Le plateau Miro « Team Identity Starter Kit » : 21 champs, 7 niveaux d'application |
+| [14-presentation-atelier-client.md](14-presentation-atelier-client.md) | Lecture de la série de 13 diapositives : la construction progressive du schéma en atelier, et ce qu'elle révèle de la méthode |
+| [15-kit-visuel-et-exemples.md](15-kit-visuel-et-exemples.md) | Le kit visuel Miro (formes, tailles, avatars) et 4 exemples de schémas, un par type de Base |
+| [16-unfix-et-autres-cadres.md](16-unfix-et-autres-cadres.md) | Correspondance unFIX ↔ SAFe (provisoire) |
+| [17-regles-implicites.md](17-regles-implicites.md) | Règles implicites de la pratique (niveau de preuve **P**) : les Bases ne se chevauchent pas, empreinte d'une Base, Base imbriquée en petit rond |
+| [cartes/README.md](cartes/README.md) | **Collection de 82 cartes EN / FR** avec textes transcrits |
 
-Le dossier `images/` contient les schémas et planches de cartes officiels utilisés par les fiches (voir la note de droits dans la fiche 10).
+Le dossier `images/` contient les schémas et planches de cartes officiels utilisés par les fiches ; `cartes/` contient la collection de cartes EN/FR ; `export_miro/` conserve les fichiers sources déposés (voir la note de droits dans la fiche 10).
 
 ## Le modèle en une image
 

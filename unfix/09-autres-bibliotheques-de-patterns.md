@@ -20,15 +20,15 @@ Au-delà de la structure (fiches 03 à 08), unFIX propose d'autres jeux de patte
 
 Une dépendance n'est pas mauvaise en soi ; elle devient un problème quand elle **empêche la valeur de circuler**. L'idéal serait que tout ce qu'une Crew requiert soit sous son contrôle ; l'autonomie complète est une illusion, le but est de minimiser les dépendances **nuisibles**. Ce jeu propose 20 façons de la réduire.
 
-Définitions issues de la *Librairie de patterns* FR ([fiche 11](11-complements-librairie-patterns-fr.md)). La **correspondance EN ↔ FR est déduite** du titre de chaque carte (sa phrase de définition est sur la carte, page 4 du PDF) ; en cas de doute, la carte fait foi.
+Définitions issues des **cartes** (EN et FR, [collection](cartes/README.md#dependency-breakers)). La correspondance EN ↔ FR, d'abord déduite de la *Librairie* FR ([fiche 11](11-complements-librairie-patterns-fr.md)), est **confirmée par les cartes** de la formation (n° 036–055) ; les phrases ci-dessous reprennent les cartes FR.
 
 | Pattern (EN) | Carte FR | Idée |
 |---|---|---|
 | **Block** | Bloquer | Dire « non » aux demandes de travail qui créent de nouvelles dépendances, pour protéger la productivité |
 | **Throttle** | Limiter | Utiliser des limites de travail en cours (WIP) pour éviter la surcharge |
-| **Prioritize** | Prioriser | Traiter en priorité le travail dont dépendent d'autres équipes |
-| **Visualize** | Visualiser | Rendre les dépendances visibles (ex. program board) pour collaborer |
-| **Flag** | Marquer | Visualiser et signaler les dépendances avec des outils visuels (étiquettes, vignettes) |
+| **Prioritize** | Prioriser | Définir des règles pour rendre prioritaire et expéditif tout travail dont dépendent d'autres équipes |
+| **Visualize** | Visualiser | Visualiser toutes les dépendances entre équipes à l'aide d'un système de management visuel (« information radiators ») |
+| **Flag** | Marquer | Suivre les dépendances dans l'outil de suivi des tâches avec des libellés ou vignettes |
 | **Measure** | Mesurer | Utiliser des métriques de flux pour évaluer l'effet des dépendances |
 | **Automate** | Automatiser | Automatiser les tâches de support répétitives |
 | **Standardize** | Standardiser | Simplifier le flux de travail et minimiser les erreurs |
@@ -38,12 +38,12 @@ Définitions issues de la *Librairie de patterns* FR ([fiche 11](11-complements-
 | **Contain** | Contenir | Créer des équipes autonomes regroupant toutes les compétences |
 | **Coordinate** | Coordonner | Planifier à l'avance la résolution des dépendances importantes |
 | **Attend** | Participer | Visites inter-équipes : discuter des dépendances avec d'autres équipes |
-| **Reteam** | Réorganiser | Binômes temporaires ou équipes virtuelles pour améliorer coordination et collaboration |
+| **Reteam** | Réorganiser | Créer des binômes temporaires ou des équipes virtuelles pour résoudre les dépendances |
 | **Rotate** | Alterner | Partager les membres de l'équipe entre équipes (rotations) |
 | **Swarm** | Regrouper | Aligner temporairement, là où c'est le plus nécessaire, les membres qui ont les compétences requises |
-| **Volunteer** | S'engager | Donner accès aux systèmes et la possibilité d'initier des modifications ; prendre en charge soi-même les dépendances sur ses tâches |
+| **Volunteer** | S'engager | Prendre en charge soi-même les dépendances sur ses tâches (le PDF FR ajoute : donner accès aux systèmes et la possibilité d'initier des modifications) |
 | **Formalize** | Normaliser | Définir des accords de niveau de service (SLA) clairs entre équipes |
-| **Self-service** | Self-service | Permettre aux membres de l'équipe de proposer directement des modifications |
+| **Self-service** | Self-service | Créer un environnement qui permet aux équipes de se fournir des services entre elles (le PDF FR dit : permettre aux membres de proposer directement des modifications) |
 
 Le jeu ne porte aucune règle ou contrainte formelle sur unfix.com.
 

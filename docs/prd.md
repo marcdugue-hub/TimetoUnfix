@@ -24,14 +24,16 @@ Make it easy to build unFIX organization diagrams ("schémas unFIX") in a deskto
 In:
 
 - Infinite canvas; several Bases on the same canvas.
-- unFIX shapes at Base level: Base, Turf, the 7 Crew types, the 10 Forum types, people, Captain and Chair markers.
+- unFIX shapes at Base level: Base, Turf, the 7 Crew types, the 10 Forum types, people, Captain and Chair markers, and the Base marker (small ring with a house and the name below, for a Base that belongs to another Base; see `unfix/17-regles-implicites.md`, B4). The marker is not clickable in v1.
 - Overlapping layers and containment: moving or resizing a Base carries its members; default layering by shape type, adjustable by hand.
+- Bases do not overlap by default: a move, resize, paste or creation stops at contact, and the whole moved selection stops together. The footprint of a Base includes its members that overhang it (`unfix/17-regles-implicites.md`, B1 and B2).
+- A document settings menu. Its first option disables the Base non-overlap rule for that document; the setting is saved in the file. When disabled, a shape dropped on overlapping Bases joins the Base holding the most avatars, then the one covering most of its surface (to be tested on the prototype).
 - Titles and formatted text.
 - Images (JPG, PNG, SVG).
 - Post-its: formatted text, resizable, text auto-fitted to the post-it size.
 - Connectors between post-its (extension to other shapes **TBD**).
 - Reliable undo/redo (Cmd+Z on Mac, Ctrl+Z elsewhere).
-- Local document files (format **TBD**).
+- Local document files (format **TBD**); document settings are saved in the file.
 - Export of diagrams (formats and granularity **TBD**; SVG and PNG are the priority).
 - UI in French and English, French by default.
 
@@ -39,12 +41,13 @@ Out of v1:
 
 - unFIX annotations (Investment Horizons, Lifecycle Stages, Teaming Options) and scaling levels (League, Crowd).
 - Real-time collaboration, cloud storage, accounts.
-- Automatic layout, warnings or hard constraints on unFIX rules: the user does what they want.
+- Automatic layout, warnings or hard constraints on unFIX rules: the user does what they want. The one default constraint is the non-overlap of Bases, which the user can disable per document.
+- Clicking a Base marker to open its detailed Base (a later idea).
 - A norm-conformance agent is a possible later idea, not planned.
 
 ## 5. Principles
 
-- User freedom first: the editor never refuses or warns about a layout.
+- User freedom first: the editor never refuses or warns about a layout, with one exception: two Bases do not overlap by default, and the user can disable that rule per document.
 - Fidelity to the unFIX visual norm, whose source of truth is `unfix/`.
 - Undo/redo is a headline requirement and is verified by end-to-end tests.
 - Every behavior is specified (OpenSpec) and covered by an end-to-end test.
@@ -61,10 +64,10 @@ Out of v1:
 
 ## 8. Known gaps
 
-Personas and priorities, performance targets (diagram size), accessibility, document format, export formats, multi-page documents, how images are stored in a file. See `docs/open-questions.md`.
+Personas and priorities, performance targets (diagram size), accessibility, document format, export formats, multi-page documents, how images are stored in a file, how a Base marker is linked to its detailed Base, whether changing a document setting is undoable. See `docs/open-questions.md`.
 
 ## 9. Sequencing
 
-1. Spike on tldraw: containment and layers, post-it, undo (first OpenSpec change).
+1. Spike on tldraw (first OpenSpec change, `tldraw-spike`): containment and layers including Base non-overlap, post-it, undo, and the same end-to-end tests on Chromium and WebKit. Output: findings decision record and the reusable test harness; the spike shape code is discarded. A failed risk stops the work for a joint discussion.
 2. Scaffold: project setup, test harness, CI.
 3. Foundations, then unFIX shapes, then the rest of the v1 scope, as separate changes.

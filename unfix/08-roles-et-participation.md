@@ -28,6 +28,12 @@ Ce ne sont **pas des intitulés de poste** : les titres sont stables, les rôles
 | **Inspector** | Testeur, chercheur, détective : cherche des problèmes et des solutions | Assure la qualité en évaluant le travail des autres |
 | *(custom)* | Rôle propre à l'organisation | — |
 
+> **Cartes de la formation :** chaque rôle a un **chapeau** pour icône, et trois cartes **vierges** (n° 135–137) permettent d'inventer son rôle — voir [fiche 12](12-ce-que-les-cartes-precisent.md). Titres FR des cartes : Chef, Capitaine, Coordinateur, Facilitateur, Scribe, Émissaire, Agent, Guide, Producteur, Directeur, Gourou, Créateur, Interprète, Sage, Gardien, Inspecteur.
+
+### Marquage du rôle de tête sur les schémas
+
+Dans le kit visuel (fiche 15), les avatars existent en trois variantes ; la variante **disque gris à double contour** marque la personne qui porte le rôle de tête dans une Crew ou un Forum (en général **une par équipe**). Ce marquage est une régularité observée, pas une règle écrite par unFIX.
+
 ### Règles clés
 
 - Seul un **Chief** peut être manager de ligne ; il n'opère **que** dans la Governance Crew.
@@ -41,7 +47,7 @@ Ce ne sont **pas des intitulés de poste** : les titres sont stables, les rôles
 
 > *Team members need clarity on each other's level of commitment in Crews and Forums.*
 
-Qui « tire la charrette » ? Qui est de passage ? Dont la présence est cruciale pour décider ? Qui doit seulement être informé ? On annote chaque personne d'un niveau, surtout utile quand elle est dans plusieurs Crews/Forums. Icône de la carte : **cinq barres de signal** croissantes.
+Qui « tire la charrette » ? Qui est de passage ? Dont la présence est cruciale pour décider ? Qui doit seulement être informé ? On annote chaque personne d'un niveau, surtout utile quand elle est dans plusieurs Crews/Forums. Icône de la carte-jeu : **cinq barres de signal** croissantes ; sur chaque carte, le chiffre est dans un octogone dont le **remplissage monte** avec le niveau (fiche 12).
 
 | Niveau | Nom FR (carte) | Rôle dans la décision | Définition |
 |---|---|---|---|

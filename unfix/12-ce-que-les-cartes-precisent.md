@@ -9,10 +9,10 @@ Source : les cartes du dossier `export_miro/Formation Unfix` (140 fichiers), com
 | **8 jeux de cartes** | Crew Types, Forum Types, Base Types, Dependency Breakers, Role Attributes, Participation Levels, Teaming Options, Time Commitments |
 | **Langues** | EN pour les 8 jeux ; FR pour 3 (Crew, Forum, Base) dans le dossier de formation ; les 5 autres jeux en FR viennent de la *Librairie* FR (mêmes images, repérées par comparaison pixel à pixel) |
 | **Particularité** | Le dossier `Base-Types-cards-enUS` contient en réalité des cartes **néerlandaises** (rangées dans `cartes/nl/`) |
-| **Doublon** | Les cartes EN de `Crew Types EN` et `Forum Types EN` sont **identiques** (octet pour octet) à celles de `*-cards-enUS` ; seule la version Base diffère (néerlandais) |
+| **Doublon** | Les cartes EN de `Crew Types EN` et `Forum Types EN` sont **identiques pixel pour pixel** à celles de `*-cards-enUS` (fichiers simplement ré-encodés) ; seule la version Base diffère (néerlandais) |
 | **Dos de cartes** | Un dos par jeu (`cartes/dos/`) |
 | **Un plateau Miro** | « unFIX Team Identity Starter Kit » (9049 × 5414 px) — voir [13](13-team-identity-starter-kit.md) |
-| **Dossier « Présentation Unfix »** | **Vide** au moment de la lecture (0 fichier) : les slides ne sont pas encore exploitables |
+| **Dossier « Présentation Unfix »** | Vide à la première lecture ; rempli ensuite (13 diapositives) — voir [fiche 14](14-presentation-atelier-client.md) |
 
 ## 2. Ce que les cartes confirment
 
