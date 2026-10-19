@@ -6,6 +6,10 @@ const IS_MAC = /Mac/i.test(navigator.platform)
 export interface PerfStats {
 	/** Time from the start of a pointer move handler to the end of the drawing, in ms. */
 	moves: number[]
+	/** Of which: the call into the core, including both conversions across the boundary. */
+	handles: number[]
+	/** Of which: applying the delta to the SVG. */
+	draws: number[]
 	/** Intervals between animation frames, in ms. */
 	frames: number[]
 }
@@ -39,6 +43,8 @@ export class BoardController {
 	private pressed = false
 	private perfOn = false
 	private perfMoves: number[] = []
+	private perfHandles: number[] = []
+	private perfDraws: number[] = []
 	private perfFrames: number[] = []
 	private frameHandle = 0
 	private lastFrame = 0
@@ -54,9 +60,16 @@ export class BoardController {
 	/** Sends one input to the core and draws the result. */
 	send(input: Input, record = true): Delta {
 		if (record) this.log.push(input)
+		const timed = this.perfOn && input.type === 'pointerMove'
+		const t0 = timed ? performance.now() : 0
 		const delta = this.board.handle(input)
+		const t1 = timed ? performance.now() : 0
 		this.scene.apply(delta)
 		this.emit(delta)
+		if (timed) {
+			this.perfHandles.push(t1 - t0)
+			this.perfDraws.push(performance.now() - t1)
+		}
 		return delta
 	}
 
@@ -105,6 +118,8 @@ export class BoardController {
 	startPerf(): void {
 		this.perfOn = true
 		this.perfMoves = []
+		this.perfHandles = []
+		this.perfDraws = []
 		this.perfFrames = []
 		this.lastFrame = performance.now()
 		const tick = (now: number) => {
@@ -118,7 +133,12 @@ export class BoardController {
 	stopPerf(): PerfStats {
 		this.perfOn = false
 		cancelAnimationFrame(this.frameHandle)
-		return { moves: this.perfMoves, frames: this.perfFrames.slice(1) }
+		return {
+			moves: this.perfMoves,
+			handles: this.perfHandles,
+			draws: this.perfDraws,
+			frames: this.perfFrames.slice(1),
+		}
 	}
 
 	// ---------------------------------------------------------------- DOM input

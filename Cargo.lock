@@ -18,6 +18,7 @@ name = "board-wasm"
 version = "0.0.0"
 dependencies = [
  "board-core",
+ "js-sys",
  "tsify",
  "wasm-bindgen",
 ]

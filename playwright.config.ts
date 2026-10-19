@@ -11,8 +11,32 @@ export default defineConfig({
 		trace: 'retain-on-failure',
 	},
 	projects: [
-		{ name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-		{ name: 'webkit', use: { ...devices['Desktop Safari'] } },
+		{
+			name: 'chromium',
+			testIgnore: '**/fluidity.spec.ts',
+			use: { ...devices['Desktop Chrome'] },
+		},
+		{
+			name: 'webkit',
+			testIgnore: '**/fluidity.spec.ts',
+			use: { ...devices['Desktop Safari'] },
+		},
+		// Measures run after the others and alone, so that parallel workers do not take part in
+		// the frame intervals (use --no-deps to run them directly).
+		{
+			name: 'chromium-fluidity',
+			testMatch: '**/fluidity.spec.ts',
+			dependencies: ['chromium'],
+			fullyParallel: false,
+			use: { ...devices['Desktop Chrome'] },
+		},
+		{
+			name: 'webkit-fluidity',
+			testMatch: '**/fluidity.spec.ts',
+			dependencies: ['webkit', 'chromium-fluidity'],
+			fullyParallel: false,
+			use: { ...devices['Desktop Safari'] },
+		},
 	],
 	webServer: {
 		command: 'npm run dev',

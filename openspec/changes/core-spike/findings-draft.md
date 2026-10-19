@@ -35,3 +35,25 @@ Raw notes collected while applying the change; they feed `docs/decisions/0011`. 
 - The one divergence found was in the test, not in the core: `serde_json` without `float_roundtrip` parsed one coordinate one ULP away from the correctly rounded value. With the feature, native equals the browser. Lesson for the real project: any fixture reader must use exact float parsing.
 - The fixtures are sensitive: changing the ellipse resolution (96 to 97 segments) makes the native test and both browser projects fail.
 - Two real sessions never end on the same bits across engines, because the engines hand over different pointer coordinates (WebKit rounds fractional client positions at zoom other than 1). A fixture is therefore recorded once and replayed everywhere; the live session is only compared with a one-unit tolerance, to catch a stale fixture. Playwright's `mouse.move` steps also differ between engines. This is an input difference, not a core one.
+
+## Fluidity and costs (tasks 9.1 to 9.4, risks C1, C3, C6)
+
+Machine: the owner's Mac (Apple silicon), Playwright's Chromium and WebKit headless, 60 Hz. Document: 10 Bases and 200 shapes (the baseline of 0008), zoom 0.6, one Base with 19 members dragged in 120 pointer moves.
+
+Per pointer move, from handler entry to the end of the SVG patch (Chromium / WebKit):
+
+| Situation | Total p50 | Total p95 | Of which core + boundary p50 | Of which SVG patch p50 | Frame interval vs idle |
+|---|---|---|---|---|---|
+| Free drag | 0.4 ms / 1 ms | 0.5 ms / 1 ms | 0.2 ms | 0.2 ms | 16.7 / 16.7 (idle 16.7) |
+| Clamp engaged (most moves stopped) | 6.0 ms / 5 ms | 6.4 ms / 6 ms | 6.0 ms | 0 to 1 ms | 16.7 / 17 (idle 16.7 / 17) |
+| Ctrl+wheel zoom, 20 steps | not per-move | | | | 16.7 / 17 (idle 16.7 / 17) |
+
+- Threshold of the spec (p95 at most 8 ms, median frame within 10 % of idle): met on both engines, with about 20 % headroom for the engaged case. No boundary lever (typed arrays, flat buffers, batching) was needed or applied.
+- Against the first spike's TypeScript numbers inside tldraw (free 0.5 ms mean / 0.8 p95; engaged 7.2 mean / 15 p95 / 18 max in Chromium): free is equal, engaged is about the same mean with a much tighter tail (p95 6.4 against 15). Rust/WASM is not faster here; it is more regular.
+- Where the engaged cost lives: the core alone natively (aarch64, release) takes 1.5 ms p50 on the same document, the same code in WASM about 6 ms. The boundary itself (serde in both directions for about 20 changed shapes) is about 0.2 ms, measured on the free drag where the core takes 0.03 ms. So the cost is compute (separating-axis tests of 96-gon ellipses against 19 bars, 41 times per move because of the sampling and 40 bisections), about 4 times slower in WASM than native. Algorithmic levers exist and were not applied: fewer bisections, reuse of the previous separating axis, coarser polygons far from contact, WASM SIMD.
+- Two inefficiencies of my own implementation were fixed after the first measure, results unchanged (unit tests and bit-exact fixtures still pass): the clamp construction repeated the footprint-overlap test for every pair of shapes (O(n^3)), which made the first move of a drag take 20 to 37 ms (two missed frames); after memoizing per pair of Bases it takes 0.8 to 4.5 ms natively. And the move loop translated a polygon per candidate pair; it now rejects by bounds first and translates once per fraction.
+- Build settings: `opt-level = 3` gives a smaller WASM (284 KB) than `"s"` (385 KB) and is not slower. `wasm-opt -O3` brings it to 203 KB (88 to 76 KB gzip); it is not wired into the build.
+
+Host callback (task 9.3, informational), per call, Chromium / WebKit: empty callback 0.15 / 0.10 us; callback taking a 60-character string and a size and returning `[w, h]`: 0.8 / 0.7 us; same with a 2.7 KB string (400 words): 0.9 / 1.9 us; a callback measuring a hidden DOM element: 16 / 39 us for 10 words, 244 / 160 us for 400 words. A post-it fit (7 measures) therefore costs 0.1 to 0.3 ms for 10 words and 0.6 to 0.9 ms for 400 words, nearly all of it DOM layout. The boundary round trip is not the constraint for text auto-fit; the layout is, as in tldraw.
+
+Toolchain loop (task 9.4, risk C3): cold build of both crates and the JS package 21.8 s; one-line edit rebuilt in 3.0 s (`npm run build:core`), plus the Vite reload. Types: generated from Rust, no type written twice. Friction met: `tsify`'s `into_wasm_abi` is deprecated and needs `Ts<T>` in every exported signature; `Vec<String>` has no `Tsify` implementation (return it natively); optional fields come out as `x?: T | undefined`.

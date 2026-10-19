@@ -3,6 +3,8 @@
 //! Shapes are reduced to convex polygons; an ellipse is a polygon fine enough that the error is
 //! far below a pixel. Ported from the first spike (commit `f4af3ae`, `src/spike/geometry.ts`).
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 #[cfg(feature = "ts")]
 use tsify::Tsify;
@@ -231,6 +233,8 @@ impl TranslateClamp {
                         })
                 })
         };
+        // Whether two Bases' footprints overlap at the start is asked once per pair of owners.
+        let mut overlapping: BTreeMap<(usize, usize), bool> = BTreeMap::new();
         let mut pairs = Vec::new();
         for (i, a) in parts.iter().enumerate().filter(|(_, a)| a.moving) {
             for (j, b) in parts
@@ -238,8 +242,11 @@ impl TranslateClamp {
                 .enumerate()
                 .filter(|(_, b)| !b.moving && b.owner != a.owner)
             {
-                let (p, q) = (a.owner.min(b.owner), a.owner.max(b.owner));
-                if !footprint_overlap(p, q) {
+                let key = (a.owner.min(b.owner), a.owner.max(b.owner));
+                let overlap = *overlapping
+                    .entry(key)
+                    .or_insert_with(|| footprint_overlap(key.0, key.1));
+                if !overlap {
                     pairs.push((i, j));
                 }
             }
@@ -286,12 +293,24 @@ impl TranslateClamp {
         let offset = |t: f64| pt(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t);
         let blocked = |t: f64| -> bool {
             let o = offset(t);
+            // Moving parts are translated once per fraction, and only when some fixed part's
+            // bounds can meet them.
+            let mut moved: BTreeMap<usize, Poly> = BTreeMap::new();
             candidates.iter().any(|&(i, j)| {
-                polygons_overlap(
-                    &translate(&self.parts[i].poly, o.x, o.y),
-                    &self.parts[j].poly,
-                    CLAMP_TOLERANCE,
-                )
+                let bi = &self.bounds[i];
+                let shifted = Bounds {
+                    min_x: bi.min_x + o.x,
+                    min_y: bi.min_y + o.y,
+                    max_x: bi.max_x + o.x,
+                    max_y: bi.max_y + o.y,
+                };
+                if !meet(&shifted, &self.bounds[j]) {
+                    return false;
+                }
+                let poly = moved
+                    .entry(i)
+                    .or_insert_with(|| translate(&self.parts[i].poly, o.x, o.y));
+                polygons_overlap(poly, &self.parts[j].poly, CLAMP_TOLERANCE)
             })
         };
         let mut last_free = 0.0;

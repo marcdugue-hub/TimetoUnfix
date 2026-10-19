@@ -44,3 +44,22 @@ export function leftOf(s: Shape): { x: number; y: number } {
 export function rightOf(s: Shape): { x: number; y: number } {
 	return { x: s.x + s.w, y: s.y + s.h / 2 }
 }
+
+/**
+ * The baseline of decision 0008: 10 Bases and 200 shapes (each Base holds 19 members), laid out
+ * in two rows of five with 120 units of free space between neighbors. `D` is the Base at the top
+ * left; its right neighbor is `E`.
+ */
+export function baselineDocument(): Document {
+	const shapes: Shape[] = []
+	const names = ['D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M']
+	names.forEach((name, n) => {
+		const x = 100 + (n % 5) * 320
+		const y = 100 + Math.floor(n / 5) * 320
+		shapes.push(base(name, x, y))
+		for (let i = 0; i < 19; i++) {
+			shapes.push(bar(`${name}-m${i}`, name, x + 60, y + 20 + i * 8, 80, 8))
+		}
+	})
+	return { shapes, settings: { nonOverlap: true } }
+}

@@ -79,10 +79,10 @@ Working rules for this change:
 
 ## 9. Fluidity and measures (`board-core`: Interaction stays fluid at baseline size)
 
-- [ ] 9.1 Write the failing Playwright tests of `Interaction stays fluid at baseline size` (3 scenarios) on a document of 10 Bases and 200 shapes, recording the p95 handling time and the frame interval versus an idle page, and see them fail or record the first figures
-- [ ] 9.2 If a threshold is missed, apply one held lever (design D2) at a time, re-measure after each, and keep the numbers; verify the 3 scenarios pass or stop under the stop rule
-- [ ] 9.3 Measure the host callback cost (design D10, C6) with the test-only export: empty callback, string in and two numbers out, DOM measurement; record per-call and per-fit cost on both engines
-- [ ] 9.4 Measure WASM size with and without `wasm-opt`, cold build time, and edit-to-page loop time (C3); record the figures
+- [x] 9.1 Write the failing Playwright tests of `Interaction stays fluid at baseline size` (3 scenarios) on a document of 10 Bases and 200 shapes, recording the p95 handling time and the frame interval versus an idle page, and see them fail or record the first figures
+- [x] 9.2 If a threshold is missed, apply one held lever (design D2) at a time, re-measure after each, and keep the numbers; verify the 3 scenarios pass or stop under the stop rule
+- [x] 9.3 Measure the host callback cost (design D10, C6) with the test-only export: empty callback, string in and two numbers out, DOM measurement; record per-call and per-fit cost on both engines
+- [x] 9.4 Measure WASM size with and without `wasm-opt`, cold build time, and edit-to-page loop time (C3); record the figures
 
 ## 10. Cross-engine run and CI
 
