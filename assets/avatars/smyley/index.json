@@ -1,0 +1,1568 @@
+[
+ {
+  "slug": "alien",
+  "name": "alien",
+  "glyph": "👽",
+  "unicode": "1f47d",
+  "keywords": [
+   "alien",
+   "creature",
+   "extraterrestrial",
+   "face",
+   "fantasy",
+   "ufo"
+  ]
+ },
+ {
+  "slug": "alien-monster",
+  "name": "alien monster",
+  "glyph": "👾",
+  "unicode": "1f47e",
+  "keywords": [
+   "alien",
+   "creature",
+   "extraterrestrial",
+   "face",
+   "monster",
+   "ufo"
+  ]
+ },
+ {
+  "slug": "angry-face",
+  "name": "angry face",
+  "glyph": "😠",
+  "unicode": "1f620",
+  "keywords": [
+   "anger",
+   "angry",
+   "face",
+   "mad"
+  ]
+ },
+ {
+  "slug": "angry-face-with-horns",
+  "name": "angry face with horns",
+  "glyph": "👿",
+  "unicode": "1f47f",
+  "keywords": [
+   "angry face with horns",
+   "demon",
+   "devil",
+   "face",
+   "fantasy",
+   "imp"
+  ]
+ },
+ {
+  "slug": "anguished-face",
+  "name": "anguished face",
+  "glyph": "😧",
+  "unicode": "1f627",
+  "keywords": [
+   "anguished",
+   "face"
+  ]
+ },
+ {
+  "slug": "anxious-face-with-sweat",
+  "name": "anxious face with sweat",
+  "glyph": "😰",
+  "unicode": "1f630",
+  "keywords": [
+   "anxious face with sweat",
+   "blue",
+   "cold",
+   "face",
+   "rushed",
+   "sweat"
+  ]
+ },
+ {
+  "slug": "astonished-face",
+  "name": "astonished face",
+  "glyph": "😲",
+  "unicode": "1f632",
+  "keywords": [
+   "astonished",
+   "face",
+   "shocked",
+   "totally"
+  ]
+ },
+ {
+  "slug": "beaming-face-with-smiling-eyes",
+  "name": "beaming face with smiling eyes",
+  "glyph": "😁",
+  "unicode": "1f601",
+  "keywords": [
+   "beaming face with smiling eyes",
+   "eye",
+   "face",
+   "grin",
+   "smile"
+  ]
+ },
+ {
+  "slug": "cat-with-tears-of-joy",
+  "name": "cat with tears of joy",
+  "glyph": "😹",
+  "unicode": "1f639",
+  "keywords": [
+   "cat",
+   "cat with tears of joy",
+   "face",
+   "joy",
+   "tear"
+  ]
+ },
+ {
+  "slug": "cat-with-wry-smile",
+  "name": "cat with wry smile",
+  "glyph": "😼",
+  "unicode": "1f63c",
+  "keywords": [
+   "cat",
+   "cat with wry smile",
+   "face",
+   "ironic",
+   "smile",
+   "wry"
+  ]
+ },
+ {
+  "slug": "clown-face",
+  "name": "clown face",
+  "glyph": "🤡",
+  "unicode": "1f921",
+  "keywords": [
+   "clown",
+   "face"
+  ]
+ },
+ {
+  "slug": "cold-face",
+  "name": "cold face",
+  "glyph": "🥶",
+  "unicode": "1f976",
+  "keywords": [
+   "blue-faced",
+   "cold",
+   "cold face",
+   "freezing",
+   "frostbite",
+   "icicles"
+  ]
+ },
+ {
+  "slug": "confounded-face",
+  "name": "confounded face",
+  "glyph": "😖",
+  "unicode": "1f616",
+  "keywords": [
+   "confounded",
+   "face"
+  ]
+ },
+ {
+  "slug": "confused-face",
+  "name": "confused face",
+  "glyph": "😕",
+  "unicode": "1f615",
+  "keywords": [
+   "confused",
+   "face",
+   "meh"
+  ]
+ },
+ {
+  "slug": "cowboy-hat-face",
+  "name": "cowboy hat face",
+  "glyph": "🤠",
+  "unicode": "1f920",
+  "keywords": [
+   "cowboy",
+   "cowgirl",
+   "face",
+   "hat"
+  ]
+ },
+ {
+  "slug": "crying-cat",
+  "name": "crying cat",
+  "glyph": "😿",
+  "unicode": "1f63f",
+  "keywords": [
+   "cat",
+   "cry",
+   "crying cat",
+   "face",
+   "sad",
+   "tear"
+  ]
+ },
+ {
+  "slug": "crying-face",
+  "name": "crying face",
+  "glyph": "😢",
+  "unicode": "1f622",
+  "keywords": [
+   "cry",
+   "crying face",
+   "face",
+   "sad",
+   "tear"
+  ]
+ },
+ {
+  "slug": "disappointed-face",
+  "name": "disappointed face",
+  "glyph": "😞",
+  "unicode": "1f61e",
+  "keywords": [
+   "disappointed",
+   "face"
+  ]
+ },
+ {
+  "slug": "disguised-face",
+  "name": "disguised face",
+  "glyph": "🥸",
+  "unicode": "1f978",
+  "keywords": [
+   "disguise",
+   "disguised face",
+   "face",
+   "glasses",
+   "incognito",
+   "nose"
+  ]
+ },
+ {
+  "slug": "dotted-line-face",
+  "name": "dotted line face",
+  "glyph": "🫥",
+  "unicode": "1fae5",
+  "keywords": [
+   "depressed",
+   "disappear",
+   "dotted line face",
+   "hide",
+   "introvert",
+   "invisible"
+  ]
+ },
+ {
+  "slug": "downcast-face-with-sweat",
+  "name": "downcast face with sweat",
+  "glyph": "😓",
+  "unicode": "1f613",
+  "keywords": [
+   "cold",
+   "downcast face with sweat",
+   "face",
+   "sweat"
+  ]
+ },
+ {
+  "slug": "drooling-face",
+  "name": "drooling face",
+  "glyph": "🤤",
+  "unicode": "1f924",
+  "keywords": [
+   "drooling",
+   "face"
+  ]
+ },
+ {
+  "slug": "exploding-head",
+  "name": "exploding head",
+  "glyph": "🤯",
+  "unicode": "1f92f",
+  "keywords": [
+   "exploding head",
+   "mind blown",
+   "shocked"
+  ]
+ },
+ {
+  "slug": "expressionless-face",
+  "name": "expressionless face",
+  "glyph": "😑",
+  "unicode": "1f611",
+  "keywords": [
+   "expressionless",
+   "face",
+   "inexpressive",
+   "meh",
+   "unexpressive"
+  ]
+ },
+ {
+  "slug": "face-blowing-a-kiss",
+  "name": "face blowing a kiss",
+  "glyph": "😘",
+  "unicode": "1f618",
+  "keywords": [
+   "face",
+   "face blowing a kiss",
+   "kiss"
+  ]
+ },
+ {
+  "slug": "face-exhaling",
+  "name": "face exhaling",
+  "glyph": "😮‍💨",
+  "unicode": "1f62e 200d 1f4a8",
+  "keywords": [
+   "exhale",
+   "face exhaling",
+   "gasp",
+   "groan",
+   "relief",
+   "whisper",
+   "whistle"
+  ]
+ },
+ {
+  "slug": "face-holding-back-tears",
+  "name": "face holding back tears",
+  "glyph": "🥹",
+  "unicode": "1f979",
+  "keywords": [
+   "angry",
+   "cry",
+   "face holding back tears",
+   "proud",
+   "resist",
+   "sad"
+  ]
+ },
+ {
+  "slug": "face-in-clouds",
+  "name": "face in clouds",
+  "glyph": "😶‍🌫️",
+  "unicode": "1f636 200d 1f32b fe0f",
+  "keywords": [
+   "absentminded",
+   "face in clouds",
+   "face in the fog",
+   "head in clouds"
+  ]
+ },
+ {
+  "slug": "face-savoring-food",
+  "name": "face savoring food",
+  "glyph": "😋",
+  "unicode": "1f60b",
+  "keywords": [
+   "delicious",
+   "face",
+   "face savoring food",
+   "savouring",
+   "smile",
+   "yum"
+  ]
+ },
+ {
+  "slug": "face-screaming-in-fear",
+  "name": "face screaming in fear",
+  "glyph": "😱",
+  "unicode": "1f631",
+  "keywords": [
+   "face",
+   "face screaming in fear",
+   "fear",
+   "munch",
+   "scared",
+   "scream"
+  ]
+ },
+ {
+  "slug": "face-vomiting",
+  "name": "face vomiting",
+  "glyph": "🤮",
+  "unicode": "1f92e",
+  "keywords": [
+   "face vomiting",
+   "puke",
+   "sick",
+   "vomit"
+  ]
+ },
+ {
+  "slug": "face-with-diagonal-mouth",
+  "name": "face with diagonal mouth",
+  "glyph": "🫤",
+  "unicode": "1fae4",
+  "keywords": [
+   "disappointed",
+   "face with diagonal mouth",
+   "meh",
+   "skeptical",
+   "unsure"
+  ]
+ },
+ {
+  "slug": "face-with-hand-over-mouth",
+  "name": "face with hand over mouth",
+  "glyph": "🤭",
+  "unicode": "1f92d",
+  "keywords": [
+   "face with hand over mouth",
+   "whoops"
+  ]
+ },
+ {
+  "slug": "face-with-head-bandage",
+  "name": "face with head-bandage",
+  "glyph": "🤕",
+  "unicode": "1f915",
+  "keywords": [
+   "bandage",
+   "face",
+   "face with head-bandage",
+   "hurt",
+   "injury"
+  ]
+ },
+ {
+  "slug": "face-with-medical-mask",
+  "name": "face with medical mask",
+  "glyph": "😷",
+  "unicode": "1f637",
+  "keywords": [
+   "cold",
+   "doctor",
+   "face",
+   "face with medical mask",
+   "mask",
+   "sick"
+  ]
+ },
+ {
+  "slug": "face-with-monocle",
+  "name": "face with monocle",
+  "glyph": "🧐",
+  "unicode": "1f9d0",
+  "keywords": [
+   "face with monocle",
+   "stuffy"
+  ]
+ },
+ {
+  "slug": "face-with-open-eyes-and-hand-over-mouth",
+  "name": "face with open eyes and hand over mouth",
+  "glyph": "🫢",
+  "unicode": "1fae2",
+  "keywords": [
+   "amazement",
+   "awe",
+   "disbelief",
+   "embarrass",
+   "face with open eyes and hand over mouth",
+   "scared",
+   "surprise"
+  ]
+ },
+ {
+  "slug": "face-with-open-mouth",
+  "name": "face with open mouth",
+  "glyph": "😮",
+  "unicode": "1f62e",
+  "keywords": [
+   "face",
+   "face with open mouth",
+   "mouth",
+   "open",
+   "sympathy"
+  ]
+ },
+ {
+  "slug": "face-with-peeking-eye",
+  "name": "face with peeking eye",
+  "glyph": "🫣",
+  "unicode": "1fae3",
+  "keywords": [
+   "captivated",
+   "face with peeking eye",
+   "peep",
+   "stare"
+  ]
+ },
+ {
+  "slug": "face-with-raised-eyebrow",
+  "name": "face with raised eyebrow",
+  "glyph": "🤨",
+  "unicode": "1f928",
+  "keywords": [
+   "distrust",
+   "face with raised eyebrow",
+   "skeptic"
+  ]
+ },
+ {
+  "slug": "face-with-rolling-eyes",
+  "name": "face with rolling eyes",
+  "glyph": "🙄",
+  "unicode": "1f644",
+  "keywords": [
+   "eyeroll",
+   "eyes",
+   "face",
+   "face with rolling eyes",
+   "rolling"
+  ]
+ },
+ {
+  "slug": "face-with-spiral-eyes",
+  "name": "face with spiral eyes",
+  "glyph": "😵‍💫",
+  "unicode": "1f635 200d 1f4ab",
+  "keywords": [
+   "dizzy",
+   "face with spiral eyes",
+   "hypnotized",
+   "spiral",
+   "trouble",
+   "whoa"
+  ]
+ },
+ {
+  "slug": "face-with-steam-from-nose",
+  "name": "face with steam from nose",
+  "glyph": "😤",
+  "unicode": "1f624",
+  "keywords": [
+   "face",
+   "face with steam from nose",
+   "triumph",
+   "won"
+  ]
+ },
+ {
+  "slug": "face-with-symbols-on-mouth",
+  "name": "face with symbols on mouth",
+  "glyph": "🤬",
+  "unicode": "1f92c",
+  "keywords": [
+   "face with symbols on mouth",
+   "swearing"
+  ]
+ },
+ {
+  "slug": "face-with-tears-of-joy",
+  "name": "face with tears of joy",
+  "glyph": "😂",
+  "unicode": "1f602",
+  "keywords": [
+   "face",
+   "face with tears of joy",
+   "joy",
+   "laugh",
+   "tear"
+  ]
+ },
+ {
+  "slug": "face-with-thermometer",
+  "name": "face with thermometer",
+  "glyph": "🤒",
+  "unicode": "1f912",
+  "keywords": [
+   "face",
+   "face with thermometer",
+   "ill",
+   "sick",
+   "thermometer"
+  ]
+ },
+ {
+  "slug": "face-with-tongue",
+  "name": "face with tongue",
+  "glyph": "😛",
+  "unicode": "1f61b",
+  "keywords": [
+   "face",
+   "face with tongue",
+   "tongue"
+  ]
+ },
+ {
+  "slug": "face-without-mouth",
+  "name": "face without mouth",
+  "glyph": "😶",
+  "unicode": "1f636",
+  "keywords": [
+   "face",
+   "face without mouth",
+   "mouth",
+   "quiet",
+   "silent"
+  ]
+ },
+ {
+  "slug": "fearful-face",
+  "name": "fearful face",
+  "glyph": "😨",
+  "unicode": "1f628",
+  "keywords": [
+   "face",
+   "fear",
+   "fearful",
+   "scared"
+  ]
+ },
+ {
+  "slug": "flushed-face",
+  "name": "flushed face",
+  "glyph": "😳",
+  "unicode": "1f633",
+  "keywords": [
+   "dazed",
+   "face",
+   "flushed"
+  ]
+ },
+ {
+  "slug": "frowning-face",
+  "name": "frowning face",
+  "glyph": "☹️",
+  "unicode": "2639 fe0f",
+  "keywords": [
+   "face",
+   "frown",
+   "frowning face"
+  ]
+ },
+ {
+  "slug": "frowning-face-with-open-mouth",
+  "name": "frowning face with open mouth",
+  "glyph": "😦",
+  "unicode": "1f626",
+  "keywords": [
+   "face",
+   "frown",
+   "frowning face with open mouth",
+   "mouth",
+   "open"
+  ]
+ },
+ {
+  "slug": "ghost",
+  "name": "ghost",
+  "glyph": "👻",
+  "unicode": "1f47b",
+  "keywords": [
+   "creature",
+   "face",
+   "fairy tale",
+   "fantasy",
+   "ghost",
+   "monster"
+  ]
+ },
+ {
+  "slug": "goblin",
+  "name": "goblin",
+  "glyph": "👺",
+  "unicode": "1f47a",
+  "keywords": [
+   "creature",
+   "face",
+   "fairy tale",
+   "fantasy",
+   "goblin",
+   "monster"
+  ]
+ },
+ {
+  "slug": "grimacing-face",
+  "name": "grimacing face",
+  "glyph": "😬",
+  "unicode": "1f62c",
+  "keywords": [
+   "face",
+   "grimace",
+   "grimacing face"
+  ]
+ },
+ {
+  "slug": "grinning-cat",
+  "name": "grinning cat",
+  "glyph": "😺",
+  "unicode": "1f63a",
+  "keywords": [
+   "cat",
+   "face",
+   "grinning",
+   "mouth",
+   "open",
+   "smile"
+  ]
+ },
+ {
+  "slug": "grinning-cat-with-smiling-eyes",
+  "name": "grinning cat with smiling eyes",
+  "glyph": "😸",
+  "unicode": "1f638",
+  "keywords": [
+   "cat",
+   "eye",
+   "face",
+   "grin",
+   "grinning cat with smiling eyes",
+   "smile"
+  ]
+ },
+ {
+  "slug": "grinning-face",
+  "name": "grinning face",
+  "glyph": "😀",
+  "unicode": "1f600",
+  "keywords": [
+   "face",
+   "grin",
+   "grinning face"
+  ]
+ },
+ {
+  "slug": "grinning-face-with-big-eyes",
+  "name": "grinning face with big eyes",
+  "glyph": "😃",
+  "unicode": "1f603",
+  "keywords": [
+   "face",
+   "grinning face with big eyes",
+   "mouth",
+   "open",
+   "smile"
+  ]
+ },
+ {
+  "slug": "grinning-face-with-smiling-eyes",
+  "name": "grinning face with smiling eyes",
+  "glyph": "😄",
+  "unicode": "1f604",
+  "keywords": [
+   "eye",
+   "face",
+   "grinning face with smiling eyes",
+   "mouth",
+   "open",
+   "smile"
+  ]
+ },
+ {
+  "slug": "grinning-face-with-sweat",
+  "name": "grinning face with sweat",
+  "glyph": "😅",
+  "unicode": "1f605",
+  "keywords": [
+   "cold",
+   "face",
+   "grinning face with sweat",
+   "open",
+   "smile",
+   "sweat"
+  ]
+ },
+ {
+  "slug": "grinning-squinting-face",
+  "name": "grinning squinting face",
+  "glyph": "😆",
+  "unicode": "1f606",
+  "keywords": [
+   "face",
+   "grinning squinting face",
+   "laugh",
+   "mouth",
+   "satisfied",
+   "smile"
+  ]
+ },
+ {
+  "slug": "hear-no-evil-monkey",
+  "name": "hear-no-evil monkey",
+  "glyph": "🙉",
+  "unicode": "1f649",
+  "keywords": [
+   "evil",
+   "face",
+   "forbidden",
+   "hear",
+   "hear-no-evil monkey",
+   "monkey"
+  ]
+ },
+ {
+  "slug": "hot-face",
+  "name": "hot face",
+  "glyph": "🥵",
+  "unicode": "1f975",
+  "keywords": [
+   "feverish",
+   "heat stroke",
+   "hot",
+   "hot face",
+   "red-faced",
+   "sweating"
+  ]
+ },
+ {
+  "slug": "hugging-face",
+  "name": "hugging face",
+  "glyph": "🤗",
+  "unicode": "1f917",
+  "keywords": [
+   "face",
+   "hug",
+   "hugging",
+   "open hands",
+   "smiling face",
+   "smiling face with open hands"
+  ]
+ },
+ {
+  "slug": "hushed-face",
+  "name": "hushed face",
+  "glyph": "😯",
+  "unicode": "1f62f",
+  "keywords": [
+   "face",
+   "hushed",
+   "stunned",
+   "surprised"
+  ]
+ },
+ {
+  "slug": "kissing-cat",
+  "name": "kissing cat",
+  "glyph": "😽",
+  "unicode": "1f63d",
+  "keywords": [
+   "cat",
+   "eye",
+   "face",
+   "kiss",
+   "kissing cat"
+  ]
+ },
+ {
+  "slug": "kissing-face",
+  "name": "kissing face",
+  "glyph": "😗",
+  "unicode": "1f617",
+  "keywords": [
+   "face",
+   "kiss",
+   "kissing face"
+  ]
+ },
+ {
+  "slug": "kissing-face-with-closed-eyes",
+  "name": "kissing face with closed eyes",
+  "glyph": "😚",
+  "unicode": "1f61a",
+  "keywords": [
+   "closed",
+   "eye",
+   "face",
+   "kiss",
+   "kissing face with closed eyes"
+  ]
+ },
+ {
+  "slug": "kissing-face-with-smiling-eyes",
+  "name": "kissing face with smiling eyes",
+  "glyph": "😙",
+  "unicode": "1f619",
+  "keywords": [
+   "eye",
+   "face",
+   "kiss",
+   "kissing face with smiling eyes",
+   "smile"
+  ]
+ },
+ {
+  "slug": "knocked-out-face",
+  "name": "knocked-out face",
+  "glyph": "😵",
+  "unicode": "1f635",
+  "keywords": [
+   "crossed-out eyes",
+   "dead",
+   "face",
+   "face with crossed-out eyes",
+   "knocked out"
+  ]
+ },
+ {
+  "slug": "loudly-crying-face",
+  "name": "loudly crying face",
+  "glyph": "😭",
+  "unicode": "1f62d",
+  "keywords": [
+   "cry",
+   "face",
+   "loudly crying face",
+   "sad",
+   "sob",
+   "tear"
+  ]
+ },
+ {
+  "slug": "lying-face",
+  "name": "lying face",
+  "glyph": "🤥",
+  "unicode": "1f925",
+  "keywords": [
+   "face",
+   "lie",
+   "lying face",
+   "pinocchio"
+  ]
+ },
+ {
+  "slug": "melting-face",
+  "name": "melting face",
+  "glyph": "🫠",
+  "unicode": "1fae0",
+  "keywords": [
+   "disappear",
+   "dissolve",
+   "liquid",
+   "melt",
+   "melting face"
+  ]
+ },
+ {
+  "slug": "money-mouth-face",
+  "name": "money-mouth face",
+  "glyph": "🤑",
+  "unicode": "1f911",
+  "keywords": [
+   "face",
+   "money",
+   "money-mouth face",
+   "mouth"
+  ]
+ },
+ {
+  "slug": "nauseated-face",
+  "name": "nauseated face",
+  "glyph": "🤢",
+  "unicode": "1f922",
+  "keywords": [
+   "face",
+   "nauseated",
+   "vomit"
+  ]
+ },
+ {
+  "slug": "nerd-face",
+  "name": "nerd face",
+  "glyph": "🤓",
+  "unicode": "1f913",
+  "keywords": [
+   "face",
+   "geek",
+   "nerd"
+  ]
+ },
+ {
+  "slug": "neutral-face",
+  "name": "neutral face",
+  "glyph": "😐",
+  "unicode": "1f610",
+  "keywords": [
+   "deadpan",
+   "face",
+   "meh",
+   "neutral"
+  ]
+ },
+ {
+  "slug": "ogre",
+  "name": "ogre",
+  "glyph": "👹",
+  "unicode": "1f479",
+  "keywords": [
+   "creature",
+   "face",
+   "fairy tale",
+   "fantasy",
+   "monster",
+   "ogre"
+  ]
+ },
+ {
+  "slug": "partying-face",
+  "name": "partying face",
+  "glyph": "🥳",
+  "unicode": "1f973",
+  "keywords": [
+   "celebration",
+   "hat",
+   "horn",
+   "party",
+   "partying face"
+  ]
+ },
+ {
+  "slug": "pensive-face",
+  "name": "pensive face",
+  "glyph": "😔",
+  "unicode": "1f614",
+  "keywords": [
+   "dejected",
+   "face",
+   "pensive"
+  ]
+ },
+ {
+  "slug": "persevering-face",
+  "name": "persevering face",
+  "glyph": "😣",
+  "unicode": "1f623",
+  "keywords": [
+   "face",
+   "persevere",
+   "persevering face"
+  ]
+ },
+ {
+  "slug": "pleading-face",
+  "name": "pleading face",
+  "glyph": "🥺",
+  "unicode": "1f97a",
+  "keywords": [
+   "begging",
+   "mercy",
+   "pleading face",
+   "puppy eyes"
+  ]
+ },
+ {
+  "slug": "pouting-cat",
+  "name": "pouting cat",
+  "glyph": "😾",
+  "unicode": "1f63e",
+  "keywords": [
+   "cat",
+   "face",
+   "pouting"
+  ]
+ },
+ {
+  "slug": "pouting-face",
+  "name": "pouting face",
+  "glyph": "😡",
+  "unicode": "1f621",
+  "keywords": [
+   "angry",
+   "face",
+   "mad",
+   "pouting",
+   "rage",
+   "red"
+  ]
+ },
+ {
+  "slug": "relieved-face",
+  "name": "relieved face",
+  "glyph": "😌",
+  "unicode": "1f60c",
+  "keywords": [
+   "face",
+   "relieved"
+  ]
+ },
+ {
+  "slug": "robot",
+  "name": "robot",
+  "glyph": "🤖",
+  "unicode": "1f916",
+  "keywords": [
+   "face",
+   "monster",
+   "robot"
+  ]
+ },
+ {
+  "slug": "rolling-on-the-floor-laughing",
+  "name": "rolling on the floor laughing",
+  "glyph": "🤣",
+  "unicode": "1f923",
+  "keywords": [
+   "face",
+   "floor",
+   "laugh",
+   "rofl",
+   "rolling",
+   "rolling on the floor laughing",
+   "rotfl"
+  ]
+ },
+ {
+  "slug": "sad-but-relieved-face",
+  "name": "sad but relieved face",
+  "glyph": "😥",
+  "unicode": "1f625",
+  "keywords": [
+   "disappointed",
+   "face",
+   "relieved",
+   "sad but relieved face",
+   "whew"
+  ]
+ },
+ {
+  "slug": "saluting-face",
+  "name": "saluting face",
+  "glyph": "🫡",
+  "unicode": "1fae1",
+  "keywords": [
+   "OK",
+   "salute",
+   "saluting face",
+   "sunny",
+   "troops",
+   "yes"
+  ]
+ },
+ {
+  "slug": "see-no-evil-monkey",
+  "name": "see-no-evil monkey",
+  "glyph": "🙈",
+  "unicode": "1f648",
+  "keywords": [
+   "evil",
+   "face",
+   "forbidden",
+   "monkey",
+   "see",
+   "see-no-evil monkey"
+  ]
+ },
+ {
+  "slug": "shaking-face",
+  "name": "shaking face",
+  "glyph": "🫨",
+  "unicode": "1fae8",
+  "keywords": [
+   "earthquake",
+   "face",
+   "shaking",
+   "shock",
+   "vibrate"
+  ]
+ },
+ {
+  "slug": "shushing-face",
+  "name": "shushing face",
+  "glyph": "🤫",
+  "unicode": "1f92b",
+  "keywords": [
+   "quiet",
+   "shush",
+   "shushing face"
+  ]
+ },
+ {
+  "slug": "skull",
+  "name": "skull",
+  "glyph": "💀",
+  "unicode": "1f480",
+  "keywords": [
+   "death",
+   "face",
+   "fairy tale",
+   "monster",
+   "skull"
+  ]
+ },
+ {
+  "slug": "sleeping-face",
+  "name": "sleeping face",
+  "glyph": "😴",
+  "unicode": "1f634",
+  "keywords": [
+   "face",
+   "sleep",
+   "sleeping face",
+   "zzz"
+  ]
+ },
+ {
+  "slug": "sleepy-face",
+  "name": "sleepy face",
+  "glyph": "😪",
+  "unicode": "1f62a",
+  "keywords": [
+   "face",
+   "sleep",
+   "sleepy face"
+  ]
+ },
+ {
+  "slug": "slightly-frowning-face",
+  "name": "slightly frowning face",
+  "glyph": "🙁",
+  "unicode": "1f641",
+  "keywords": [
+   "face",
+   "frown",
+   "slightly frowning face"
+  ]
+ },
+ {
+  "slug": "slightly-smiling-face",
+  "name": "slightly smiling face",
+  "glyph": "🙂",
+  "unicode": "1f642",
+  "keywords": [
+   "face",
+   "slightly smiling face",
+   "smile"
+  ]
+ },
+ {
+  "slug": "smiling-cat-with-heart-eyes",
+  "name": "smiling cat with heart-eyes",
+  "glyph": "😻",
+  "unicode": "1f63b",
+  "keywords": [
+   "cat",
+   "eye",
+   "face",
+   "heart",
+   "love",
+   "smile",
+   "smiling cat with heart-eyes"
+  ]
+ },
+ {
+  "slug": "smiling-face",
+  "name": "smiling face",
+  "glyph": "☺️",
+  "unicode": "263a fe0f",
+  "keywords": [
+   "face",
+   "outlined",
+   "relaxed",
+   "smile",
+   "smiling face"
+  ]
+ },
+ {
+  "slug": "smiling-face-with-halo",
+  "name": "smiling face with halo",
+  "glyph": "😇",
+  "unicode": "1f607",
+  "keywords": [
+   "angel",
+   "face",
+   "fantasy",
+   "halo",
+   "innocent",
+   "smiling face with halo"
+  ]
+ },
+ {
+  "slug": "smiling-face-with-heart-eyes",
+  "name": "smiling face with heart-eyes",
+  "glyph": "😍",
+  "unicode": "1f60d",
+  "keywords": [
+   "eye",
+   "face",
+   "love",
+   "smile",
+   "smiling face with heart-eyes"
+  ]
+ },
+ {
+  "slug": "smiling-face-with-hearts",
+  "name": "smiling face with hearts",
+  "glyph": "🥰",
+  "unicode": "1f970",
+  "keywords": [
+   "adore",
+   "crush",
+   "hearts",
+   "in love",
+   "smiling face with hearts"
+  ]
+ },
+ {
+  "slug": "smiling-face-with-horns",
+  "name": "smiling face with horns",
+  "glyph": "😈",
+  "unicode": "1f608",
+  "keywords": [
+   "face",
+   "fairy tale",
+   "fantasy",
+   "horns",
+   "smile",
+   "smiling face with horns"
+  ]
+ },
+ {
+  "slug": "smiling-face-with-smiling-eyes",
+  "name": "smiling face with smiling eyes",
+  "glyph": "😊",
+  "unicode": "1f60a",
+  "keywords": [
+   "blush",
+   "eye",
+   "face",
+   "smile",
+   "smiling face with smiling eyes"
+  ]
+ },
+ {
+  "slug": "smiling-face-with-sunglasses",
+  "name": "smiling face with sunglasses",
+  "glyph": "😎",
+  "unicode": "1f60e",
+  "keywords": [
+   "bright",
+   "cool",
+   "face",
+   "smiling face with sunglasses",
+   "sun",
+   "sunglasses"
+  ]
+ },
+ {
+  "slug": "smiling-face-with-tear",
+  "name": "smiling face with tear",
+  "glyph": "🥲",
+  "unicode": "1f972",
+  "keywords": [
+   "grateful",
+   "proud",
+   "relieved",
+   "smiling",
+   "smiling face with tear",
+   "tear",
+   "touched"
+  ]
+ },
+ {
+  "slug": "smirking-face",
+  "name": "smirking face",
+  "glyph": "😏",
+  "unicode": "1f60f",
+  "keywords": [
+   "face",
+   "smirk",
+   "smirking face"
+  ]
+ },
+ {
+  "slug": "sneezing-face",
+  "name": "sneezing face",
+  "glyph": "🤧",
+  "unicode": "1f927",
+  "keywords": [
+   "face",
+   "gesundheit",
+   "sneeze",
+   "sneezing face"
+  ]
+ },
+ {
+  "slug": "speak-no-evil-monkey",
+  "name": "speak-no-evil monkey",
+  "glyph": "🙊",
+  "unicode": "1f64a",
+  "keywords": [
+   "evil",
+   "face",
+   "forbidden",
+   "monkey",
+   "speak",
+   "speak-no-evil monkey"
+  ]
+ },
+ {
+  "slug": "squinting-face-with-tongue",
+  "name": "squinting face with tongue",
+  "glyph": "😝",
+  "unicode": "1f61d",
+  "keywords": [
+   "eye",
+   "face",
+   "horrible",
+   "squinting face with tongue",
+   "taste",
+   "tongue"
+  ]
+ },
+ {
+  "slug": "star-struck",
+  "name": "star-struck",
+  "glyph": "🤩",
+  "unicode": "1f929",
+  "keywords": [
+   "eyes",
+   "face",
+   "grinning",
+   "star",
+   "star-struck"
+  ]
+ },
+ {
+  "slug": "thinking-face",
+  "name": "thinking face",
+  "glyph": "🤔",
+  "unicode": "1f914",
+  "keywords": [
+   "face",
+   "thinking"
+  ]
+ },
+ {
+  "slug": "tired-face",
+  "name": "tired face",
+  "glyph": "😫",
+  "unicode": "1f62b",
+  "keywords": [
+   "face",
+   "tired"
+  ]
+ },
+ {
+  "slug": "unamused-face",
+  "name": "unamused face",
+  "glyph": "😒",
+  "unicode": "1f612",
+  "keywords": [
+   "face",
+   "unamused",
+   "unhappy"
+  ]
+ },
+ {
+  "slug": "upside-down-face",
+  "name": "upside-down face",
+  "glyph": "🙃",
+  "unicode": "1f643",
+  "keywords": [
+   "face",
+   "upside-down"
+  ]
+ },
+ {
+  "slug": "weary-cat",
+  "name": "weary cat",
+  "glyph": "🙀",
+  "unicode": "1f640",
+  "keywords": [
+   "cat",
+   "face",
+   "oh",
+   "surprised",
+   "weary"
+  ]
+ },
+ {
+  "slug": "weary-face",
+  "name": "weary face",
+  "glyph": "😩",
+  "unicode": "1f629",
+  "keywords": [
+   "face",
+   "tired",
+   "weary"
+  ]
+ },
+ {
+  "slug": "winking-face",
+  "name": "winking face",
+  "glyph": "😉",
+  "unicode": "1f609",
+  "keywords": [
+   "face",
+   "wink",
+   "winking face"
+  ]
+ },
+ {
+  "slug": "winking-face-with-tongue",
+  "name": "winking face with tongue",
+  "glyph": "😜",
+  "unicode": "1f61c",
+  "keywords": [
+   "eye",
+   "face",
+   "joke",
+   "tongue",
+   "wink",
+   "winking face with tongue"
+  ]
+ },
+ {
+  "slug": "woozy-face",
+  "name": "woozy face",
+  "glyph": "🥴",
+  "unicode": "1f974",
+  "keywords": [
+   "dizzy",
+   "intoxicated",
+   "tipsy",
+   "uneven eyes",
+   "wavy mouth",
+   "woozy face"
+  ]
+ },
+ {
+  "slug": "worried-face",
+  "name": "worried face",
+  "glyph": "😟",
+  "unicode": "1f61f",
+  "keywords": [
+   "face",
+   "worried"
+  ]
+ },
+ {
+  "slug": "yawning-face",
+  "name": "yawning face",
+  "glyph": "🥱",
+  "unicode": "1f971",
+  "keywords": [
+   "bored",
+   "tired",
+   "yawn",
+   "yawning face"
+  ]
+ },
+ {
+  "slug": "zany-face",
+  "name": "zany face",
+  "glyph": "🤪",
+  "unicode": "1f92a",
+  "keywords": [
+   "eye",
+   "goofy",
+   "large",
+   "small",
+   "zany face"
+  ]
+ },
+ {
+  "slug": "zipper-mouth-face",
+  "name": "zipper-mouth face",
+  "glyph": "🤐",
+  "unicode": "1f910",
+  "keywords": [
+   "face",
+   "mouth",
+   "zipper",
+   "zipper-mouth face"
+  ]
+ }
+]

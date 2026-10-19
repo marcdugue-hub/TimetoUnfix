@@ -29,6 +29,7 @@ Seeds for `/openspec-explore`. Decisions already taken are in `docs/decisions/`;
 - Multi-page documents: in or out of v1.
 - Connectors: only between post-its, or between any shapes.
 - How Captain and Chair markers are represented and attached to Crews and Forums.
+- People avatars (rule H1, `unfix/17-regles-implicites.md`): emoji library only, or also import of photos and any image? Round crop? How does the lead marker (grey disc, double ring) surround a photo? Which emoji set is the default (Fluent Emoji Flat matches the kit; licenses in `assets/README.md`, OpenMoji is share-alike)? Photos in a document file are personal data: embedded in the file, stripped on export, or referenced?
 - Document settings: in-app menu or native shell menu (the latter goes through the `HostAdapter`)? (Undo history: answered, a setting is not an undo step, see below.)
 - Base marker: linked to its detailed Base by identity or only by name? Does its outline carry the Base type? Navigation by click (later idea).
 - Base non-overlap: should contact leave a visible margin? The spike stops at exact contact (0.25 micro-pixel short). See below for what a stopped gesture does.

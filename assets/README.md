@@ -1,0 +1,92 @@
+# Assets
+
+Images used or considered by the editor, with the license of each set. Read this file before adding, bundling or redistributing anything from this folder.
+
+| Folder | Content | License |
+|---|---|---|
+| [`pictos/`](pictos/README.md) | Placeholder pictograms for Base, Turf, Crews and Forums | ISC (Lucide), MIT (Tabler) |
+| `avatars/smyley/` | Fluent Emoji faces, `flat/` and `color/` styles, 125 faces | MIT |
+| `avatars/twemoji/` | Twemoji faces, same 125 faces | CC BY 4.0 (attribution required) |
+| `avatars/openmoji/` | OpenMoji faces, same 125 faces | **CC BY-SA 4.0** (attribution and share-alike) |
+| `avatars/noto-emoji/` | Noto Emoji faces, same 125 faces | Apache-2.0 |
+| `avatars/dicebear/` | Drawn people avatars, 4 styles x 24 samples | CC0 1.0 (no obligation) |
+
+Rules of the project (see `AGENTS.md`): official unFIX images are documentation only and are never bundled; Microsoft Office icons are never used.
+
+## What each license requires
+
+| Set | Keep the license text | Credit the authors | Share-alike | Notes |
+|---|---|---|---|---|
+| Lucide, Tabler (pictos) | yes | no | no | See `pictos/README.md` |
+| Fluent Emoji (`smyley/`) | yes, with the copyright line | no | no | MIT. The notice must travel with copies of the files |
+| Twemoji | yes | **yes** | no | CC BY 4.0. A mention in a README, an About or Legal screen is accepted by the maintainers |
+| OpenMoji | yes | **yes** | **yes** | CC BY-SA 4.0. Adapted artwork must be released under the same license |
+| Noto Emoji | yes | no | no | Apache-2.0. Keep the license; state any change you make to a file |
+| DiceBear styles | no | no (courtesy only) | no | CC0 1.0 |
+
+### Attribution text, ready to paste
+
+Needed in the About or Legal screen of the app (and in any release notes) as soon as one of these sets ships in the application or in an export template:
+
+- **Twemoji**: "Emoji graphics from Twemoji (https://github.com/jdecked/twemoji), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/". The upstream repository gives no copyright line for the graphics, only the license, so no author name is stated here.
+- **OpenMoji**: "All emojis designed by OpenMoji, the open-source emoji and icon project. License: CC BY-SA 4.0: https://openmoji.org/" (wording suggested by the OpenMoji README)
+- **Fluent Emoji**: "Fluent Emoji, Copyright (c) Microsoft Corporation, MIT License". No visible credit is required, the license text must be kept next to the files.
+- **Noto Emoji**: "Noto Emoji, Copyright 2013 Google, Inc., Apache License 2.0" (line taken from the upstream `2D/svg/LICENSE`)
+
+### Points to settle before shipping a set
+
+- **OpenMoji and share-alike.** The app code is meant to be permissive (MIT or Apache-2.0, ADR 0004). Bundling CC BY-SA artwork keeps that artwork under CC BY-SA, and any modified copy too. Whether this also reaches a diagram exported with those faces is a legal question this repository does not answer. Safest default: do not bundle OpenMoji unless the owner accepts share-alike on the assets.
+- **Attribution and exports.** For Twemoji (and OpenMoji), a diagram that embeds the faces redistributes the artwork. Where the credit lives for an exported file (footer, document metadata, nothing) is a product decision.
+- **Fluent Emoji is by Microsoft but is not an Office icon.** It is a separate open-source project under MIT (`github.com/microsoft/fluentui-emoji`). The ban on Microsoft Office icons in `AGENTS.md` and ADR 0004 targets the Office icon library, whose license forbids redistribution. Confirm that the distinction suits the project before shipping this set.
+
+## Avatars
+
+### Why these sets
+
+The unFIX visual kit draws a person as a yellow smiley on a white disc (rule P1 in `unfix/02-lire-le-schema.md`). The faces of the kit (`unfix/images/kit/kit-avatars-p1.png`) have the same shapes and the same yellow, `#ffb02e`, as the **Fluent Emoji "Flat"** style. That match is observed, not confirmed by unFIX: it is the reason `smyley/flat/` is the default set, since it reproduces the kit without any visual translation.
+
+The avatar content is free in practice (smileys, photos, illustrations): see rule H1 in `unfix/17-regles-implicites.md`.
+
+### Emoji sets (`smyley/`, `twemoji/`, `openmoji/`, `noto-emoji/`)
+
+- Same 125 faces in every set, **same file name** (`grinning-face.svg`), so a set can be swapped for another one. `smyley/index.json` maps each file name to its Unicode sequence, glyph and keywords.
+- Selection: the faces of the Unicode group "Smileys & Emotion" (names containing "face"), plus star-struck, rolling on the floor laughing, exploding head, ghost, alien, alien monster, robot, ogre, goblin, skull, the three monkeys and the cat faces. Hearts and symbols are left out.
+- Not downloaded: the 3D and High Contrast styles of Fluent Emoji, the people and body emojis with skin tones (the kit does not use them), the PNG renderings.
+
+| Folder | Style | Upstream | Revision | Path in upstream |
+|---|---|---|---|---|
+| `smyley/flat/` | Fluent Emoji Flat (flat fills, `#FFB02E`) | `microsoft/fluentui-emoji` | `1ffb34c752ec` (2026-08-24) | `assets/<Name>/Flat/*_flat.svg` |
+| `smyley/color/` | Fluent Emoji Color (gradients) | same | same | `assets/<Name>/Color/*_color.svg` |
+| `twemoji/` | Twemoji | `jdecked/twemoji` | `b6b55fef1e86` (2026-06-01) | `assets/svg/<codepoints>.svg` |
+| `openmoji/` | OpenMoji color | `hfg-gmuend/openmoji` | `aeb8bb3a59e2` (2026-08-12) | `color/svg/<CODEPOINTS>.svg` |
+| `noto-emoji/` | Noto Emoji color | `googlefonts/noto-emoji` | `e20cbc2bbec1` (2026-09-24) | `2D/svg/emoji_u<codepoints>.svg` |
+
+Files are unmodified copies of upstream, only renamed. Each folder holds its license (`smyley/LICENSE-fluentui-emoji.txt`, `twemoji/LICENSE-GRAPHICS.txt`, `openmoji/LICENSE.txt`, `noto-emoji/LICENSE.txt`).
+
+Rough sizes (SVG text): Fluent flat 0.3 MB, Fluent color 1.7 MB, Twemoji 0.2 MB, OpenMoji 0.3 MB, Noto 0.7 MB.
+
+### Drawn people (`dicebear/`)
+
+Illustrated faces for people who do not want a smiley. Generated from the styles of the DiceBear collection (library MIT, styles CC0), seeds `unfix-01` to `unfix-24`, regenerated with `dicebear/generate.cjs`.
+
+| Folder | Style | Author |
+|---|---|---|
+| `lorelei/` | Black line portraits | Lisa Wischofsky |
+| `notionists/` | Black line portraits, Notion style | Zoish |
+| `open-peeps/` | Colored hand-drawn faces | Pablo Stanley |
+| `thumbs/` | Abstract colored smiley blobs | DiceBear |
+
+These styles are square images that fill their frame: crop them round, as the unFIX disc, when they are placed in a diagram.
+
+DiceBear styles **not** downloaded, because they impose a condition:
+
+| Styles | License | Condition |
+|---|---|---|
+| adventurer, adventurerNeutral, bigEars, bigEarsNeutral, bigSmile, croodles, croodlesNeutral, dylan, funEmoji, micah, miniavs, personas, toonHead | CC BY 4.0 | credit the author of each style |
+| avataaars, avataaarsNeutral, bottts, botttsNeutral | "Free for personal and commercial use" (author's own terms) | not an open license; read the terms before any use |
+
+The remaining CC0 styles (glass, identicon, initials, pixelArt, pixelArtNeutral, rings, shapes) are abstract or text-based and were not downloaded. `initials` could replace a photo with the person's initials at no cost.
+
+### Photos
+
+No photo is provided. A photo of a person is personal data: when the editor lets users import photos, the document file will carry them and must be handled as such (sharing, export). This is a product question, tracked in `docs/open-questions.md`.

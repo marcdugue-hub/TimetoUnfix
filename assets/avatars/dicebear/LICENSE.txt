@@ -1,0 +1,15 @@
+DiceBear avatars (generated samples)
+
+The four styles in this folder are released by their authors under CC0 1.0
+Universal (public domain dedication, no attribution required):
+https://creativecommons.org/publicdomain/zero/1.0/
+
+  lorelei/     Lorelei     by Lisa Wischofsky  https://www.figma.com/community/file/1198749693280469639
+  notionists/  Notionists  by Zoish            https://heyzoish.gumroad.com/l/notionists
+  open-peeps/  Open Peeps  by Pablo Stanley    https://www.openpeeps.com/
+  thumbs/      Thumbs      by DiceBear         https://www.dicebear.com
+
+The SVG files were generated with @dicebear/core 9.4.3 and @dicebear/collection
+9.4.2 (MIT licensed, https://www.dicebear.com), using the seeds unfix-01 to
+unfix-24. See generate.cjs. License data comes from each style's `meta` block
+in @dicebear/collection.

@@ -37,6 +37,7 @@ Project context for all coding agents. Keep it short: domain knowledge lives in 
 
 - Skills: `.agents/skills/` (symlinked from `.claude/skills`). `unfix-model` covers unFIX semantics and the visual norm.
 - Decisions: `docs/decisions/` (indexed, not loaded by default).
+- Assets and their licenses: `assets/README.md` (pictograms, avatar collections).
 - Telemetry: `ops/telemetry/`. Start agents with `ops/telemetry/launch.sh claude` (or `opencode`).
 - Commands (run from the repository root):
   - `npm run build:core`: builds the WASM package into `src/core-pkg/` (git-ignored; types are generated from Rust). `dev`, `build` and `typecheck` run it first.
