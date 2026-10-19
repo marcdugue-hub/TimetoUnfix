@@ -1,5 +1,16 @@
-import type { Board, Camera, Delta, Document, Input, Mods } from '../../core-pkg/board'
-import type { Scene } from './scene'
+import init, {
+	Board,
+	type Camera,
+	type Delta,
+	type Document,
+	type Input,
+	type Mods,
+	type OpenCode,
+	type OpenResult,
+	type ShapeDef,
+} from '../../core-pkg/board'
+import type { HostAdapter } from '../../host'
+import { Scene } from './scene'
 
 const IS_MAC = /Mac/i.test(navigator.platform)
 
@@ -16,6 +27,10 @@ export interface PerfStats {
 
 export interface UiState {
 	nonOverlap: boolean
+	/** The kind of the armed creation tool, if any. */
+	tool: string | null
+	/** Why the last file was refused, until the next successful open. */
+	alert: OpenCode | null
 }
 
 function modsOf(e: {
@@ -33,11 +48,15 @@ function modsOf(e: {
 	}
 }
 
+let coreReady: Promise<unknown> | undefined
+
 /**
- * Forwards raw input to the core and draws what it returns. Every forwarded event is recorded,
- * so that a session can be replayed (core-spike, design D8).
+ * The gateway between the page and the Rust core: it forwards raw input, draws what the core
+ * returns and decides nothing. The controller of the architecture is the Rust `Editor`. It is
+ * the only module of the page that imports values from the WASM package (foundations, D1).
+ * Every forwarded event is recorded, so that a session can be replayed (core-spike, design D8).
  */
-export class BoardController {
+export class BoardGateway {
 	private readonly log: Input[] = []
 	private listeners = new Set<(state: UiState) => void>()
 	private pressed = false
@@ -49,11 +68,29 @@ export class BoardController {
 	private frameHandle = 0
 	private lastFrame = 0
 
-	constructor(
+	/** The name of the file the document came from, or the name a first save suggests. */
+	private fileName = 'untitled.ttufx'
+	private alert: OpenCode | null = null
+	private opens = 0
+	private lastDelta: Delta | undefined
+
+	private constructor(
 		readonly board: Board,
+		/** The kinds the palette offers, in layer order, back to front. */
+		readonly definitions: readonly ShapeDef[],
 		private readonly root: SVGSVGElement,
 		private readonly scene: Scene,
+		private readonly host: HostAdapter,
 	) {}
+
+	/** Loads the core once, then builds a gateway that draws into `root`. */
+	static async create(root: SVGSVGElement, host: HostAdapter): Promise<BoardGateway> {
+		coreReady ??= init()
+		await coreReady
+		const board = new Board()
+		const { kinds } = board.definitions()
+		return new BoardGateway(board, kinds, root, new Scene(root, kinds), host)
+	}
 
 	// ---------------------------------------------------------------- core calls
 
@@ -92,13 +129,72 @@ export class BoardController {
 		this.send({ type: 'setNonOverlap', enabled, t: performance.now() })
 	}
 
+	/**
+	 * Saves: the core makes the bytes, the host takes them. Neither the page nor the host reads
+	 * the format. `now` comes from here because the core reads no clock.
+	 */
+	async save(): Promise<void> {
+		const bytes = this.board.save(new Date().toISOString(), __APP_VERSION__)
+		await this.host.saveFile({ name: this.fileName, bytes })
+	}
+
+	/**
+	 * Opens: the host gives bytes, the core accepts them or names the reason it refuses. Open and
+	 * Save are not gestures on the document, so they are not in the event log.
+	 */
+	async open(): Promise<void> {
+		const file = await this.host.openFile()
+		if (!file) return
+		try {
+			this.accept(file.name, this.board.open(file.bytes))
+		} finally {
+			this.opens++
+		}
+	}
+
+	/** How many files the host has given and the core has answered, for the test hook. */
+	openCount(): number {
+		return this.opens
+	}
+
+	private accept(name: string, result: OpenResult): void {
+		if ('error' in result) {
+			this.alert = result.error
+			this.publish()
+			return
+		}
+		this.alert = null
+		this.log.length = 0
+		this.pressed = false
+		this.fileName = name
+		this.scene.apply(result.ok)
+		this.emit(result.ok)
+	}
+
+	/** Arms the creation tool for a kind, or disarms it. The core owns the tool; this relays. */
+	setTool(kind: string | null): void {
+		this.send({ type: 'setTool', kind: kind ?? undefined, t: performance.now() })
+	}
+
 	subscribe(listener: (state: UiState) => void): () => void {
 		this.listeners.add(listener)
 		return () => this.listeners.delete(listener)
 	}
 
 	private emit(delta: Delta): void {
-		for (const l of this.listeners) l({ nonOverlap: delta.nonOverlap })
+		this.lastDelta = delta
+		this.publish()
+	}
+
+	private publish(): void {
+		const delta = this.lastDelta
+		if (!delta) return
+		const state: UiState = {
+			nonOverlap: delta.nonOverlap,
+			tool: delta.tool ?? null,
+			alert: this.alert,
+		}
+		for (const l of this.listeners) l(state)
 	}
 
 	// ---------------------------------------------------------------- recorder and measures
@@ -204,6 +300,8 @@ export class BoardController {
 			const mods = modsOf(e)
 			const k = e.key.toLowerCase()
 			if ((mods.accel && (k === 'z' || k === 'y')) || (mods.ctrl && k === 'y')) e.preventDefault()
+			// Safari goes back in the page history on Backspace, which would drop the board.
+			if (k === 'backspace' || k === 'delete') e.preventDefault()
 			this.send({ type: 'keyDown', key: e.key, mods, t: e.timeStamp })
 		}
 		const keyup = (e: KeyboardEvent) => {

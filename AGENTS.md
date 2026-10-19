@@ -6,6 +6,7 @@ Project context for all coding agents. Keep it short: domain knowledge lives in 
 
 - Desktop editor (Mac, Linux, Windows) to build unFIX organization diagrams: an infinite, draw.io-like canvas with an unFIX symbol library. Free, open source, non-commercial.
 - Own board engine, no tldraw (decision 0010): a headless Rust core compiled to WASM and a TypeScript web UI that draws SVG. The architecture was validated by the `core-spike` change (decision 0011). The desktop shell (Electron or Tauri) is decided later.
+- Document file: `.ttufx`, a ZIP archive (manifest, `document.json`, README, assets), written and read by the Rust codec; the page only moves bytes through a `HostAdapter` (decision 0012).
 - v1 scope: Base level only. Product intent: `docs/prd.md`. Open product questions: `docs/open-questions.md`.
 
 ## Collaboration
@@ -33,6 +34,15 @@ Project context for all coding agents. Keep it short: domain knowledge lives in 
 - `unfix/` is read-only for agents (maintained separately), except when the owner explicitly asks for a change (for example fiche 17, implicit practice rules). Official unFIX images are documentation only and are never bundled in the app.
 - App icons come from `assets/pictos/` (open licenses). Never use Microsoft Office icons.
 
+## Layers
+
+- Model, behavior and view are separate, and tests enforce it (`crates/board-core/tests/layering.rs`, `src/layering.test.ts`):
+  - `crates/board-model`: the document and the table of shape definitions (role, primitive, layer, default size, style). Data only. A new unFIX shape is a new row; rules read the role, never the key.
+  - `crates/board-file`: the `.ttufx` codec (`zip`, `sha2`, `serde_json`). The editor cannot reach it.
+  - `crates/board-core`: the editor (gestures, history, rules, ids, placement). No file library, no clock, no random source.
+  - `crates/board-wasm`: the binding, and `file.rs`, the glue between editor and codec.
+  - `src/app/board/gateway.ts` (class `BoardGateway`): the only module of the page that imports values from `src/core-pkg`. It relays input and applies deltas. `scene.ts`, `src/i18n/` (fr, en dictionaries) and `src/host/` (`HostAdapter`, web implementation) import types only.
+
 ## Where things are
 
 - Skills: `.agents/skills/` (symlinked from `.claude/skills`). `unfix-model` covers unFIX semantics and the visual norm.
@@ -45,7 +55,8 @@ Project context for all coding agents. Keep it short: domain knowledge lives in 
   - `npm run build`: typecheck then production build. `npm run typecheck`: TypeScript `strict` only.
   - `npm run dev`: Vite dev server on http://localhost:5173 (e2e hook needs `?e2e=1`).
   - `npm run lint` / `npm run lint:fix`: Biome check (and write).
-  - `npm run test:unit`: Vitest, pure logic in `src/**/*.test.ts`.
+  - `npm run test:unit`: Vitest, pure logic in `src/**/*.test.ts` (dictionaries, TypeScript layering).
   - `npm run test:e2e`: Playwright, `e2e/*.spec.ts`, on `chromium` and `webkit`. One test: `npx playwright test e2e/<file>.spec.ts --project=chromium`.
   - First run on a machine: `npx playwright install chromium webkit`. Rust: `brew install rustup wasm-bindgen binaryen`, then `rustup toolchain install 1.98.0 -t wasm32-unknown-unknown`. Homebrew's rustup is keg-only: the scripts in `scripts/` put it first in `PATH`; for a bare `cargo`, run `export PATH="$(brew --prefix rustup)/bin:$PATH"`.
-  - Parity fixtures (recorded real sessions, replayed natively by `cargo test` and in both browsers): regenerate only on purpose, with `UPDATE_FIXTURES=1 npx playwright test e2e/replay-fixtures.spec.ts --project=chromium`, then commit `crates/board-core/tests/fixtures/`.
+  - Parity fixtures (recorded real sessions, replayed natively by `cargo test` and in both browsers): regenerate only on purpose, with `UPDATE_FIXTURES=1 npx playwright test e2e/replay-fixtures.spec.ts --project=chromium` (add `-g "<scenario>"` to record one), then commit `crates/board-core/tests/fixtures/`.
+  - File tests: `e2e/helpers/files.ts` builds and reads `.ttufx` archives (`fflate`), drives Open and Save through the real chooser and download, and the hook seeds and reads assets. Fix the time with `page.clock.setFixedTime`; use Playwright's `locale` option for language tests.

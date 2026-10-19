@@ -1,55 +1,90 @@
-//! Undo and redo: one entry per completed gesture (design D6).
+//! Undo and redo: one entry per completed gesture (design D6 of the spike, D4 of foundations).
 //!
-//! An entry holds, for every shape the gesture changed, the state before and after. Undo and
-//! redo apply those states directly: the non-overlap rule runs in gestures only, never here.
-//! Selection, camera and settings are not records, so they can never become steps.
+//! An entry holds the operations of one gesture in the order they were applied: a shape created,
+//! a shape deleted, or a shape changed from a state to another. Undo applies the opposite of
+//! each operation in reverse order, redo applies them in order, directly: the non-overlap rule
+//! runs in gestures only, never here. Selection, camera, the armed tool and settings are not
+//! records, so they can never become steps.
 
-use crate::model::{Document, Shape, ShapeId};
+use board_model::{Document, Shape, ShapeId};
 
-/// A shape changed by a gesture.
+/// One change to the document.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Change {
-    pub before: Shape,
-    pub after: Shape,
+pub enum Op {
+    /// A shape was inserted. `index` is its position in the paint order after the insertion.
+    Create { shape: Shape, index: usize },
+    /// A shape was removed. `index` is the position it had before the removal.
+    Delete { shape: Shape, index: usize },
+    /// A shape changed from `before` to `after`.
+    Modify { before: Shape, after: Shape },
 }
 
-/// All the changes of one gesture.
+impl Op {
+    fn id(&self) -> &ShapeId {
+        match self {
+            Op::Create { shape, .. } | Op::Delete { shape, .. } => &shape.id,
+            Op::Modify { after, .. } => &after.id,
+        }
+    }
+
+    fn apply(&self, doc: &mut Document, forward: bool) {
+        match (self, forward) {
+            (Op::Create { shape, index }, true) | (Op::Delete { shape, index }, false) => {
+                doc.shapes
+                    .insert((*index).min(doc.shapes.len()), shape.clone());
+            }
+            (Op::Create { shape, .. }, false) | (Op::Delete { shape, .. }, true) => {
+                doc.shapes.retain(|s| s.id != shape.id);
+            }
+            (Op::Modify { before, after }, forward) => {
+                let state = if forward { after } else { before };
+                if let Some(slot) = doc.find_mut(&state.id) {
+                    *slot = state.clone();
+                }
+            }
+        }
+    }
+}
+
+/// All the operations of one gesture.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Entry {
-    pub changes: Vec<Change>,
+    pub ops: Vec<Op>,
 }
 
 impl Entry {
     /// The entry that turns the `before` shapes into their current state in `doc`. Shapes that
     /// did not change are left out.
     pub fn between(before: &[Shape], doc: &Document) -> Entry {
-        let changes = before
+        let ops = before
             .iter()
             .filter_map(|b| {
                 let after = doc.find(&b.id)?;
-                (after != b).then(|| Change {
+                (after != b).then(|| Op::Modify {
                     before: b.clone(),
                     after: after.clone(),
                 })
             })
             .collect();
-        Entry { changes }
+        Entry { ops }
     }
 
     pub fn is_empty(&self) -> bool {
-        self.changes.is_empty()
+        self.ops.is_empty()
     }
 
-    fn apply(&self, doc: &mut Document, use_after: bool) -> Vec<ShapeId> {
-        self.changes
-            .iter()
-            .filter_map(|c| {
-                let state = if use_after { &c.after } else { &c.before };
-                let slot = doc.find_mut(&state.id)?;
-                *slot = state.clone();
-                Some(state.id.clone())
-            })
-            .collect()
+    /// Applies the entry forward (redo) or backward (undo) and returns the ids it touched.
+    fn apply(&self, doc: &mut Document, forward: bool) -> Vec<ShapeId> {
+        if forward {
+            for op in &self.ops {
+                op.apply(doc, true);
+            }
+        } else {
+            for op in self.ops.iter().rev() {
+                op.apply(doc, false);
+            }
+        }
+        self.ops.iter().map(|op| op.id().clone()).collect()
     }
 }
 
@@ -69,7 +104,7 @@ impl History {
         self.redos.clear();
     }
 
-    /// Undoes the last entry; returns the ids of the shapes it changed.
+    /// Undoes the last entry; returns the ids of the shapes it touched.
     pub fn undo(&mut self, doc: &mut Document) -> Option<Vec<ShapeId>> {
         let entry = self.undos.pop()?;
         let ids = entry.apply(doc, false);
@@ -109,12 +144,12 @@ impl History {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{Settings, ShapeKind};
+    use board_model::{KindId, Settings};
 
     fn bar(id: &str, x: f64, y: f64) -> Shape {
         Shape {
             id: ShapeId::new(id),
-            kind: ShapeKind::CrewBar,
+            kind: KindId::new("crewBar"),
             parent: None,
             x,
             y,
@@ -128,6 +163,7 @@ mod tests {
         Document {
             shapes,
             settings: Settings::default(),
+            ..Document::default()
         }
     }
 
@@ -161,7 +197,7 @@ mod tests {
         ]);
         let mut h = History::default();
         let e = gesture(&mut d, 7.0);
-        assert_eq!(e.changes.len(), 3);
+        assert_eq!(e.ops.len(), 3);
         h.record(e);
         assert_eq!(h.undo_count(), 1);
         h.undo(&mut d);
@@ -177,8 +213,8 @@ mod tests {
         let before = d.shapes.clone();
         d.shapes[1].x = 6.0;
         let e = Entry::between(&before, &d);
-        assert_eq!(e.changes.len(), 1);
-        assert_eq!(e.changes[0].after.id, ShapeId::new("b"));
+        assert_eq!(e.ops.len(), 1);
+        assert!(matches!(&e.ops[0], Op::Modify { after, .. } if after.id == ShapeId::new("b")));
     }
 
     #[test]
@@ -236,5 +272,143 @@ mod tests {
         h.record(e);
         h.clear();
         assert!(!h.can_undo() && !h.can_redo());
+    }
+
+    // ------------------------------------------------------------ create and delete
+
+    fn ids(d: &Document) -> Vec<&str> {
+        d.shapes.iter().map(|s| s.id.0.as_str()).collect()
+    }
+
+    /// Inserts a shape the way a creation does and returns the entry that records it.
+    fn create(d: &mut Document, shape: Shape, index: usize) -> Entry {
+        d.shapes.insert(index, shape.clone());
+        Entry {
+            ops: vec![Op::Create { shape, index }],
+        }
+    }
+
+    /// Removes the shapes the way a deletion does, from the highest index to the lowest.
+    fn delete(d: &mut Document, targets: &[&str]) -> Entry {
+        let mut found: Vec<(usize, Shape)> = d
+            .shapes
+            .iter()
+            .enumerate()
+            .filter(|(_, s)| targets.contains(&s.id.0.as_str()))
+            .map(|(i, s)| (i, s.clone()))
+            .collect();
+        found.sort_by_key(|(i, _)| std::cmp::Reverse(*i));
+        let ops = found
+            .into_iter()
+            .map(|(index, shape)| {
+                d.shapes.remove(index);
+                Op::Delete { shape, index }
+            })
+            .collect();
+        Entry { ops }
+    }
+
+    #[test]
+    fn undo_of_a_creation_removes_the_shape_and_redo_brings_it_back_in_place() {
+        let mut d = doc(vec![bar("a", 0.0, 0.0), bar("b", 5.0, 5.0)]);
+        let mut h = History::default();
+        let e = create(&mut d, bar("c", 9.0, 9.0), 1);
+        h.record(e);
+        assert_eq!(ids(&d), ["a", "c", "b"]);
+        h.undo(&mut d);
+        assert_eq!(ids(&d), ["a", "b"]);
+        h.redo(&mut d);
+        assert_eq!(ids(&d), ["a", "c", "b"]);
+        assert_eq!(d.shapes[1], bar("c", 9.0, 9.0));
+    }
+
+    #[test]
+    fn undo_of_a_deletion_restores_the_shape_at_its_former_index() {
+        let mut d = doc(vec![
+            bar("a", 0.0, 0.0),
+            bar("b", 5.0, 5.0),
+            bar("c", 9.0, 9.0),
+        ]);
+        let mut h = History::default();
+        let e = delete(&mut d, &["b"]);
+        h.record(e);
+        assert_eq!(ids(&d), ["a", "c"]);
+        h.undo(&mut d);
+        assert_eq!(ids(&d), ["a", "b", "c"]);
+        h.redo(&mut d);
+        assert_eq!(ids(&d), ["a", "c"]);
+    }
+
+    #[test]
+    fn several_deletions_restore_at_their_former_indexes() {
+        let mut d = doc(vec![
+            bar("a", 0.0, 0.0),
+            bar("b", 1.0, 0.0),
+            bar("c", 2.0, 0.0),
+            bar("d", 3.0, 0.0),
+            bar("e", 4.0, 0.0),
+        ]);
+        let before = d.clone();
+        let mut h = History::default();
+        let e = delete(&mut d, &["b", "d", "e"]);
+        assert_eq!(e.ops.len(), 3);
+        h.record(e);
+        assert_eq!(ids(&d), ["a", "c"]);
+        h.undo(&mut d);
+        assert_eq!(d, before);
+        h.redo(&mut d);
+        assert_eq!(ids(&d), ["a", "c"]);
+        assert_eq!(h.undo_count(), 1);
+    }
+
+    #[test]
+    fn operations_undo_in_reverse_order_and_redo_in_order() {
+        // One entry that creates a shape and then moves it: undo must put it back where the
+        // creation put it before removing it, and redo must create it before moving it.
+        let mut d = doc(vec![bar("a", 0.0, 0.0)]);
+        let created = bar("c", 9.0, 9.0);
+        let mut moved = created.clone();
+        moved.x = 40.0;
+        d.shapes.push(moved.clone());
+        let entry = Entry {
+            ops: vec![
+                Op::Create {
+                    shape: created.clone(),
+                    index: 1,
+                },
+                Op::Modify {
+                    before: created,
+                    after: moved,
+                },
+            ],
+        };
+        let mut h = History::default();
+        h.record(entry);
+        h.undo(&mut d);
+        assert_eq!(ids(&d), ["a"]);
+        h.redo(&mut d);
+        assert_eq!(ids(&d), ["a", "c"]);
+        assert_eq!(d.shapes[1].x, 40.0);
+    }
+
+    #[test]
+    fn undo_and_redo_report_every_shape_they_touched() {
+        let mut d = doc(vec![bar("a", 0.0, 0.0), bar("b", 5.0, 5.0)]);
+        let mut h = History::default();
+        let e = delete(&mut d, &["a", "b"]);
+        h.record(e);
+        let mut undone = h.undo(&mut d).unwrap();
+        undone.sort();
+        assert_eq!(undone, [ShapeId::new("a"), ShapeId::new("b")]);
+        let mut redone = h.redo(&mut d).unwrap();
+        redone.sort();
+        assert_eq!(redone, [ShapeId::new("a"), ShapeId::new("b")]);
+    }
+
+    #[test]
+    fn an_entry_with_no_operation_is_not_recorded() {
+        let mut h = History::default();
+        h.record(Entry { ops: Vec::new() });
+        assert!(!h.can_undo());
     }
 }

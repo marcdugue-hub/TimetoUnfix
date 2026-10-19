@@ -1,0 +1,180 @@
+//! Shared helpers of the black-box tests: documents, raw input and reading the editor state.
+#![allow(dead_code)]
+
+use board_core::{Document, Editor, Input, KindId, Mods, Settings, Shape, ShapeId};
+
+pub fn shape(id: &str, kind: &str, parent: Option<&str>, b: (f64, f64, f64, f64)) -> Shape {
+    Shape {
+        id: ShapeId::new(id),
+        kind: KindId::new(kind),
+        parent: parent.map(ShapeId::new),
+        x: b.0,
+        y: b.1,
+        w: b.2,
+        h: b.3,
+        rotation: 0.0,
+    }
+}
+
+// `..Default` keeps the tests compiling when the document gains fields with defaults.
+#[allow(clippy::needless_update)]
+pub fn editor(shapes: Vec<Shape>) -> Editor {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes,
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    e
+}
+
+pub fn mods() -> Mods {
+    Mods::default()
+}
+
+pub fn shift() -> Mods {
+    Mods {
+        shift: true,
+        ..Mods::default()
+    }
+}
+
+pub fn accel() -> Mods {
+    Mods {
+        accel: true,
+        ..Mods::default()
+    }
+}
+
+pub fn down(e: &mut Editor, x: f64, y: f64) {
+    e.handle(Input::PointerDown {
+        x,
+        y,
+        button: 0,
+        mods: mods(),
+        t: 0.0,
+    });
+}
+
+pub fn mv(e: &mut Editor, x: f64, y: f64) {
+    e.handle(Input::PointerMove {
+        x,
+        y,
+        mods: mods(),
+        t: 0.0,
+    });
+}
+
+pub fn up(e: &mut Editor, x: f64, y: f64) {
+    e.handle(Input::PointerUp {
+        x,
+        y,
+        button: 0,
+        mods: mods(),
+        t: 0.0,
+    });
+}
+
+pub fn key(e: &mut Editor, k: &str, m: Mods) {
+    e.handle(Input::KeyDown {
+        key: k.to_owned(),
+        mods: m,
+        t: 0.0,
+    });
+}
+
+pub fn click(e: &mut Editor, x: f64, y: f64) {
+    down(e, x, y);
+    up(e, x, y);
+}
+
+/// Press, move in 20 steps, release.
+pub fn drag(e: &mut Editor, from: (f64, f64), to: (f64, f64)) {
+    down(e, from.0, from.1);
+    for i in 1..=20 {
+        let t = f64::from(i) / 20.0;
+        mv(
+            e,
+            from.0 + (to.0 - from.0) * t,
+            from.1 + (to.1 - from.1) * t,
+        );
+    }
+    up(e, to.0, to.1);
+}
+
+pub fn get<'a>(e: &'a Editor, id: &str) -> &'a Shape {
+    e.document().find(&ShapeId::new(id)).expect(id)
+}
+
+pub fn pos(e: &Editor, id: &str) -> (f64, f64) {
+    (get(e, id).x, get(e, id).y)
+}
+
+pub fn sel(e: &Editor) -> Vec<String> {
+    e.selection().iter().map(|s| s.0.clone()).collect()
+}
+
+pub fn ids(e: &Editor) -> Vec<String> {
+    e.document().shapes.iter().map(|s| s.id.0.clone()).collect()
+}
+
+pub fn arm(e: &mut Editor, kind: &str) {
+    e.handle(Input::SetTool {
+        kind: Some(kind.to_owned()),
+        t: 0.0,
+    });
+}
+
+/// The kind of the armed tool, read from the delta of a no-op input.
+pub fn tool(e: &mut Editor) -> Option<String> {
+    e.handle(Input::KeyUp {
+        key: "Shift".to_owned(),
+        mods: mods(),
+        t: 0.0,
+    })
+    .tool
+}
+
+/// The center of a shape, in document coordinates.
+pub fn center(e: &Editor, id: &str) -> (f64, f64) {
+    let s = get(e, id);
+    (s.x + s.w / 2.0, s.y + s.h / 2.0)
+}
+
+/// An editor with the non-overlap rule switched off.
+#[allow(clippy::needless_update)]
+pub fn editor_free(shapes: Vec<Shape>) -> Editor {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes,
+        settings: Settings { non_overlap: false },
+        ..Document::default()
+    });
+    e
+}
+
+pub fn kinds(e: &Editor) -> Vec<String> {
+    e.document()
+        .shapes
+        .iter()
+        .map(|s| s.kind.as_str().to_owned())
+        .collect()
+}
+
+/// A click with Shift held.
+pub fn shift_click(e: &mut Editor, x: f64, y: f64) {
+    e.handle(Input::PointerDown {
+        x,
+        y,
+        button: 0,
+        mods: shift(),
+        t: 0.0,
+    });
+    e.handle(Input::PointerUp {
+        x,
+        y,
+        button: 0,
+        mods: shift(),
+        t: 0.0,
+    });
+}

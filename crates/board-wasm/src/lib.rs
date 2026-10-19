@@ -1,9 +1,38 @@
 //! WebAssembly binding of `board-core`. It exposes the core and nothing else: the page forwards
 //! raw input and draws the deltas it gets back.
 
-use board_core::{Camera, Delta, Document, Editor, HistoryCounts, Input, Pt};
+mod file;
+
+use board_core::{Camera, Definitions, Delta, Document, Editor, HistoryCounts, Input, Pt};
+use board_file::OpenError;
+use serde::Serialize;
 use tsify::{Ts, Tsify};
 use wasm_bindgen::prelude::*;
+
+/// Why a file was refused, for the page to show an alert in the language of the interface.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub enum OpenCode {
+    FileFormatTooNew,
+    InvalidFile,
+}
+
+impl From<OpenError> for OpenCode {
+    fn from(e: OpenError) -> Self {
+        match e {
+            OpenError::FileFormatTooNew => OpenCode::FileFormatTooNew,
+            OpenError::InvalidFile => OpenCode::InvalidFile,
+        }
+    }
+}
+
+/// The outcome of opening a file: what to draw, or why it was refused.
+#[derive(Debug, Clone, PartialEq, Serialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub enum OpenResult {
+    Ok(Delta),
+    Error(OpenCode),
+}
 
 /// One board: a document, its history and the session state.
 #[wasm_bindgen]
@@ -26,6 +55,12 @@ impl Board {
         }
     }
 
+    /// The table of definitions of the kinds of shape. The page loads it once at start and draws
+    /// every shape from it.
+    pub fn definitions(&self) -> Result<Ts<Definitions>, JsError> {
+        Ok(Definitions::all().into_ts()?)
+    }
+
     /// Replaces the document (fixtures, first paint) and returns the full delta.
     pub fn seed(&mut self, doc: Ts<Document>) -> Result<Ts<Delta>, JsError> {
         self.editor.seed(doc.to_rust()?);
@@ -35,6 +70,34 @@ impl Board {
     /// Handles one raw input event and returns what to redraw.
     pub fn handle(&mut self, input: Ts<Input>) -> Result<Ts<Delta>, JsError> {
         Ok(self.editor.handle(input.to_rust()?).into_ts()?)
+    }
+
+    /// The bytes of the `.ttufx` file of this document. `now` is an ISO 8601 UTC time given by
+    /// the host (the core reads no clock); `app_version` is the version of the application.
+    /// Saving changes nothing in the session.
+    pub fn save(&mut self, now: &str, app_version: &str) -> Result<Vec<u8>, JsError> {
+        file::save_bytes(&mut self.editor, now, app_version)
+            .map_err(|e| JsError::new(&format!("cannot save: {e:?}")))
+    }
+
+    /// Opens a `.ttufx` file. The document is replaced only when the whole file is valid; a
+    /// refusal returns its code and leaves the session as it was.
+    pub fn open(&mut self, bytes: &[u8]) -> Result<Ts<OpenResult>, JsError> {
+        let result = match file::open_bytes(&mut self.editor, bytes) {
+            Ok(delta) => OpenResult::Ok(delta),
+            Err(e) => OpenResult::Error(e.into()),
+        };
+        Ok(result.into_ts()?)
+    }
+
+    /// Adds an asset to the session and returns its identity (the SHA-256 of its bytes).
+    pub fn add_asset(&mut self, mime: &str, bytes: &[u8]) -> String {
+        file::add_asset_bytes(&mut self.editor, mime, bytes.to_vec())
+    }
+
+    /// The bytes of an asset, if the session holds it.
+    pub fn asset(&self, id: &str) -> Option<Vec<u8>> {
+        self.editor.asset(id).map(<[u8]>::to_vec)
     }
 
     /// Everything, as after a seed.

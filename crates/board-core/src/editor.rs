@@ -13,7 +13,8 @@ use crate::geometry::{
 };
 use crate::history::{Entry, History};
 use crate::input::{Input, Mods};
-use crate::model::{Document, Shape, ShapeId, ShapeKind};
+use crate::membership::{members_of, owner_of, role_of};
+use board_model::{AssetRef, Document, KindId, Primitive, Role, Shape, ShapeId, definition};
 
 /// Screen pixels the pointer must travel before a press becomes a drag
 /// (`board-interaction`, Pointing before dragging).
@@ -53,10 +54,19 @@ struct Translating {
     accepted: Pt,
 }
 
+/// A press made with a creation tool armed: it creates a shape on release unless it becomes a drag.
+#[derive(Debug)]
+struct Creating {
+    kind: KindId,
+    press_screen: Pt,
+    press_doc: Pt,
+}
+
 #[derive(Debug, Default)]
 enum Gesture {
     #[default]
     Idle,
+    Creating(Creating),
     Pointing(Pointing),
     Translating(Translating),
     /// Escape was pressed: ignore everything until the pointer is released.
@@ -70,6 +80,11 @@ pub struct Editor {
     history: History,
     selection: Vec<ShapeId>,
     camera: Camera,
+    /// The kind of the armed creation tool.
+    tool: Option<KindId>,
+    /// The bytes of the assets the document declares, by identity. Outside the document so that
+    /// it stays small across the WASM boundary and in fixtures.
+    assets: BTreeMap<String, Vec<u8>>,
     gesture: Gesture,
     dirty: BTreeSet<ShapeId>,
     order_dirty: bool,
@@ -84,9 +99,9 @@ fn shape_polygon(s: &Shape) -> Poly {
         h: s.h,
         rotation: s.rotation,
     };
-    match s.kind {
-        ShapeKind::Base => ellipse_polygon(&b),
-        ShapeKind::CrewBar => rect_polygon(&b),
+    match definition(&s.kind).map(|d| d.primitive) {
+        Some(Primitive::Ellipse) => ellipse_polygon(&b),
+        Some(Primitive::RoundedRect { .. } | Primitive::Rect) | None => rect_polygon(&b),
     }
 }
 
@@ -95,16 +110,72 @@ impl Editor {
         Self::default()
     }
 
-    /// Replaces the document. Fixture import: it bypasses every rule and resets the history and
-    /// the selection.
+    /// Replaces the document. Fixture import: it bypasses every rule and resets the history, the
+    /// selection, the tool and the store of assets. The camera is left where it is.
     pub fn seed(&mut self, doc: Document) {
+        self.replace_session(doc, BTreeMap::new());
+    }
+
+    /// Replaces the document with an opened one and starts a fresh session: empty history,
+    /// nothing selected, no tool armed, camera at its default position. Returns the full delta.
+    /// Reading and checking the file is the codec's work: this is called only on success, so a
+    /// refused file never touches the session.
+    pub fn open(&mut self, doc: Document, assets: BTreeMap<String, Vec<u8>>) -> Delta {
+        self.replace_session(doc, assets);
+        self.camera = Camera::default();
+        self.take_delta()
+    }
+
+    fn replace_session(&mut self, doc: Document, assets: BTreeMap<String, Vec<u8>>) {
         self.doc = doc;
+        self.assets = assets;
         self.history.clear();
         self.selection.clear();
+        self.tool = None;
         self.gesture = Gesture::Idle;
         self.dirty = self.doc.shapes.iter().map(|s| s.id.clone()).collect();
         self.order_dirty = true;
         self.reset = true;
+    }
+
+    /// Stores the bytes of an asset under its identity, once, and declares it in the document
+    /// (sorted by id). Not an undo step and not an input: no shape uses assets yet. The identity
+    /// is the SHA-256 of the bytes, computed by the caller (the codec crate owns that rule).
+    pub fn add_asset(&mut self, id: &str, mime: &str, bytes: Vec<u8>) {
+        let size = bytes.len() as u64;
+        self.assets.entry(id.to_owned()).or_insert(bytes);
+        if let Err(at) = self.doc.assets.binary_search_by(|a| a.id.as_str().cmp(id)) {
+            self.doc.assets.insert(
+                at,
+                AssetRef {
+                    id: id.to_owned(),
+                    mime: mime.to_owned(),
+                    size,
+                },
+            );
+        }
+    }
+
+    pub fn asset(&self, id: &str) -> Option<&[u8]> {
+        self.assets.get(id).map(Vec::as_slice)
+    }
+
+    pub fn assets(&self) -> &BTreeMap<String, Vec<u8>> {
+        &self.assets
+    }
+
+    /// Records the time of the first save in the metadata of the document, unless it is known.
+    /// The metadata lives in the manifest of the file, not in the document, and is not a step.
+    pub fn record_created_at(&mut self, now: &str) {
+        self.doc
+            .meta
+            .created_at
+            .get_or_insert_with(|| now.to_owned());
+    }
+
+    /// The kind of the armed creation tool, if any.
+    pub fn tool(&self) -> Option<&str> {
+        self.tool.as_ref().map(KindId::as_str)
     }
 
     /// Handles one raw input event and returns what the page must redraw.
@@ -124,6 +195,7 @@ impl Editor {
             } => self.wheel(pt(x, y), dx, dy, mods),
             Input::KeyDown { key, mods, .. } => self.key_down(&key, mods),
             Input::SetNonOverlap { enabled, .. } => self.doc.settings.non_overlap = enabled,
+            Input::SetTool { kind, .. } => self.set_tool(kind),
             Input::PointerDown { .. } | Input::PointerUp { .. } | Input::KeyUp { .. } => {}
         }
         self.take_delta()
@@ -192,9 +264,21 @@ impl Editor {
         pt(p.x / c.zoom + c.x, p.y / c.zoom + c.y)
     }
 
+    /// Arms the tool for a defined kind, or disarms it. An unknown key leaves the tool disarmed.
+    fn set_tool(&mut self, kind: Option<String>) {
+        self.tool = kind.map(KindId).filter(|k| definition(k).is_some());
+    }
+
     fn take_delta(&mut self) -> Delta {
         let reset = std::mem::take(&mut self.reset);
         let dirty = std::mem::take(&mut self.dirty);
+        // Computed here, not at the deletion, so that a shape deleted and restored within one
+        // delta is not reported removed.
+        let removed = dirty
+            .iter()
+            .filter(|id| self.doc.find(id).is_none())
+            .cloned()
+            .collect();
         let changed = self
             .doc
             .shapes
@@ -210,7 +294,7 @@ impl Editor {
             .filter_map(|id| self.doc.find(id))
             .map(|s| Outline {
                 id: s.id.clone(),
-                kind: s.kind,
+                kind: s.kind.clone(),
                 x: s.x,
                 y: s.y,
                 w: s.w,
@@ -221,13 +305,14 @@ impl Editor {
         Delta {
             reset,
             changed,
-            removed: Vec::new(),
+            removed,
             order,
             selection,
             camera: self.camera,
             can_undo: self.history.can_undo(),
             can_redo: self.history.can_redo(),
             non_overlap: self.doc.settings.non_overlap,
+            tool: self.tool.as_ref().map(|k| k.0.clone()),
         }
     }
 
@@ -239,9 +324,9 @@ impl Editor {
         let margin = HIT_MARGIN / self.camera.zoom;
         self.doc.shapes.iter().rev().find_map(|s| {
             let poly = shape_polygon(s);
-            let hit = match s.kind {
-                ShapeKind::Base => distance_to_outline(p, &poly) <= margin,
-                ShapeKind::CrewBar => {
+            let hit = match role_of(s) {
+                Role::Container => distance_to_outline(p, &poly) <= margin,
+                Role::Member | Role::Free => {
                     point_in_convex(p, &poly) || distance_to_outline(p, &poly) <= margin
                 }
             };
@@ -256,6 +341,15 @@ impl Editor {
             return;
         }
         let press_doc = self.screen_to_doc(screen);
+        if let Some(kind) = self.tool.clone() {
+            // With a tool armed a press neither selects nor moves anything.
+            self.gesture = Gesture::Creating(Creating {
+                kind,
+                press_screen: screen,
+                press_doc,
+            });
+            return;
+        }
         let target = self.hit(press_doc);
         let mut deselect_on_release = false;
         let mut narrow_on_release = false;
@@ -297,12 +391,22 @@ impl Editor {
                 self.translate(&mut t, screen);
                 self.gesture = Gesture::Translating(t);
             }
+            Gesture::Creating(c) => {
+                let (dx, dy) = (screen.x - c.press_screen.x, screen.y - c.press_screen.y);
+                // A press that becomes a drag creates nothing and leaves the tool armed.
+                self.gesture = if dx * dx + dy * dy >= DRAG_DISTANCE * DRAG_DISTANCE {
+                    Gesture::Canceled
+                } else {
+                    Gesture::Creating(c)
+                };
+            }
             other => self.gesture = other,
         }
     }
 
     fn pointer_up(&mut self) {
         match std::mem::take(&mut self.gesture) {
+            Gesture::Creating(c) => self.create_shape(&c.kind, c.press_doc),
             Gesture::Translating(t) => {
                 let entry = Entry::between(&t.snapshot, &self.doc);
                 self.history.record(entry);
@@ -329,8 +433,8 @@ impl Editor {
         for id in &self.selection {
             let Some(s) = self.doc.find(id) else { continue };
             moving.insert(s.id.clone());
-            if s.kind == ShapeKind::Base {
-                moving.extend(self.doc.members_of(&s.id).map(|m| m.id.clone()));
+            if role_of(s) == Role::Container {
+                moving.extend(members_of(&self.doc, &s.id).map(|m| m.id.clone()));
             }
         }
         moving
@@ -360,7 +464,7 @@ impl Editor {
         let mut owners: BTreeMap<ShapeId, usize> = BTreeMap::new();
         let mut parts = Vec::new();
         for s in &self.doc.shapes {
-            let Some(owner) = self.doc.owner_of(s) else {
+            let Some(owner) = owner_of(s) else {
                 continue;
             };
             let next = owners.len();
@@ -434,32 +538,57 @@ impl Editor {
     fn key_down(&mut self, key: &str, mods: Mods) {
         let key = key.to_lowercase();
         if key == "escape" {
-            if let Gesture::Translating(t) = std::mem::take(&mut self.gesture) {
-                for s in &t.snapshot {
-                    if let Some(d) = self.doc.find_mut(&s.id) {
-                        *d = s.clone();
-                        self.dirty.insert(s.id.clone());
+            match std::mem::take(&mut self.gesture) {
+                Gesture::Translating(t) => {
+                    for s in &t.snapshot {
+                        if let Some(d) = self.doc.find_mut(&s.id) {
+                            *d = s.clone();
+                            self.dirty.insert(s.id.clone());
+                        }
                     }
+                    self.gesture = Gesture::Canceled;
                 }
-                self.gesture = Gesture::Canceled;
+                // The press already started is canceled, so its release creates nothing.
+                Gesture::Creating(_) => {
+                    self.tool = None;
+                    self.gesture = Gesture::Canceled;
+                }
+                _ => self.tool = None,
             }
             return;
         }
         if !matches!(self.gesture, Gesture::Idle) {
             return;
         }
+        if key == "delete" || key == "backspace" {
+            self.delete_selection();
+            return;
+        }
         let redo = (key == "z" && mods.accel && mods.shift) || (key == "y" && mods.ctrl);
         let undo = key == "z" && mods.accel && !mods.shift;
+        if !undo && !redo {
+            return;
+        }
+        let order_before: Vec<ShapeId> = self.doc.shapes.iter().map(|s| s.id.clone()).collect();
         let ids = if undo {
             self.history.undo(&mut self.doc)
-        } else if redo {
-            self.history.redo(&mut self.doc)
         } else {
-            None
+            self.history.redo(&mut self.doc)
         };
         self.dirty.extend(ids.unwrap_or_default());
+        // A creation or a deletion changed the paint order; undo and redo never select anything,
+        // and a shape that is gone leaves the selection.
+        let order_after = self.doc.shapes.iter().map(|s| &s.id);
+        if order_before.iter().ne(order_after) {
+            self.order_dirty = true;
+        }
+        let doc = &self.doc;
+        self.selection.retain(|id| doc.find(id).is_some());
     }
 }
+
+#[path = "editor_lifecycle.rs"]
+mod lifecycle;
 
 #[cfg(test)]
 #[path = "editor_tests.rs"]

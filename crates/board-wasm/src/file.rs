@@ -1,0 +1,309 @@
+//! Save and open as plain Rust: the glue between the editor (`board-core`) and the codec
+//! (`board-file`). The `Board` binding calls these and converts the results for the page, so the
+//! rules are testable natively, with no browser.
+
+use board_core::{Delta, Editor};
+use board_file::{EncodeError, OpenError, asset_id, decode, encode};
+
+/// Adds an asset to the session and returns its identity (the SHA-256 of its bytes).
+pub fn add_asset_bytes(editor: &mut Editor, mime: &str, bytes: Vec<u8>) -> String {
+    let id = asset_id(&bytes);
+    editor.add_asset(&id, mime, bytes);
+    id
+}
+
+/// The `.ttufx` bytes of the session. `now` comes from the host; the creation time is recorded
+/// the first time the document is saved and kept after that. The session is not changed.
+pub fn save_bytes(
+    editor: &mut Editor,
+    now: &str,
+    app_version: &str,
+) -> Result<Vec<u8>, EncodeError> {
+    editor.record_created_at(now);
+    encode(editor.document(), editor.assets(), now, app_version)
+}
+
+/// Opens a file. The session is replaced only when the whole file is valid: a refusal leaves
+/// the document, the history, the selection and the camera exactly as they were.
+pub fn open_bytes(editor: &mut Editor, bytes: &[u8]) -> Result<Delta, OpenError> {
+    let opened = decode(bytes)?;
+    Ok(editor.open(opened.document, opened.assets))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+
+    use board_core::{Camera, Document, Editor, Input, KindId, Mods, Shape, ShapeId};
+    use board_file::OpenError;
+
+    use super::*;
+
+    const T1: &str = "2026-03-01T10:00:00Z";
+    const T2: &str = "2026-04-02T11:30:00Z";
+
+    fn shape(id: &str, kind: &str, x: f64) -> Shape {
+        Shape {
+            id: ShapeId::new(id),
+            kind: KindId::new(kind),
+            parent: None,
+            x,
+            y: 20.0,
+            w: 200.0,
+            h: 200.0,
+            rotation: 0.0,
+        }
+    }
+
+    fn input(e: &mut Editor, i: Input) {
+        e.handle(i);
+    }
+
+    fn click(e: &mut Editor, x: f64, y: f64) {
+        for i in [
+            Input::PointerDown {
+                x,
+                y,
+                button: 0,
+                mods: Mods::default(),
+                t: 0.0,
+            },
+            Input::PointerUp {
+                x,
+                y,
+                button: 0,
+                mods: Mods::default(),
+                t: 0.0,
+            },
+        ] {
+            input(e, i);
+        }
+    }
+
+    /// A session with a drawn shape, a selection, a history step, an armed tool and a moved camera.
+    fn busy() -> Editor {
+        let mut e = Editor::new();
+        e.seed(Document {
+            shapes: vec![shape("A", "base", 100.0), shape("B", "base", 500.0)],
+            ..Document::default()
+        });
+        click(&mut e, 100.0, 120.0);
+        input(
+            &mut e,
+            Input::KeyDown {
+                key: "Delete".to_owned(),
+                mods: Mods::default(),
+                t: 0.0,
+            },
+        );
+        click(&mut e, 500.0, 120.0);
+        input(
+            &mut e,
+            Input::SetTool {
+                kind: Some("crewBar".to_owned()),
+                t: 0.0,
+            },
+        );
+        e.set_camera(Camera {
+            x: 30.0,
+            y: 40.0,
+            zoom: 1.5,
+        });
+        e
+    }
+
+    fn snapshot(e: &Editor) -> (Document, Vec<String>, usize, usize, Camera, Option<String>) {
+        (
+            e.document().clone(),
+            e.selection().iter().map(|s| s.0.clone()).collect(),
+            e.undo_count(),
+            e.redo_count(),
+            e.camera(),
+            e.tool().map(str::to_owned),
+        )
+    }
+
+    fn saved(e: &mut Editor, now: &str) -> Vec<u8> {
+        save_bytes(e, now, "0.1.0").expect("saves")
+    }
+
+    #[test]
+    fn a_refused_open_leaves_the_session_untouched() {
+        let mut e = busy();
+        let before = snapshot(&e);
+        assert!(before.2 > 0 && !before.1.is_empty() && before.5.is_some());
+        assert_eq!(
+            open_bytes(&mut e, b"not a zip").map(|_| ()),
+            Err(OpenError::InvalidFile)
+        );
+        assert_eq!(snapshot(&e), before);
+    }
+
+    #[test]
+    fn a_newer_file_is_refused_and_leaves_the_session_untouched() {
+        let mut e = busy();
+        let before = snapshot(&e);
+        let mut other = Editor::new();
+        let file = saved(&mut other, T1);
+        // Rewrite the version in the manifest of a real file by re-archiving it.
+        let newer = with_format_version(&file, 2);
+        assert_eq!(
+            open_bytes(&mut e, &newer).map(|_| ()),
+            Err(OpenError::FileFormatTooNew)
+        );
+        assert_eq!(snapshot(&e), before);
+    }
+
+    #[test]
+    fn a_successful_open_starts_a_fresh_session() {
+        let mut other = Editor::new();
+        other.seed(Document {
+            shapes: vec![shape("Z", "turf", 5.0)],
+            next_id: 7,
+            ..Document::default()
+        });
+        let file = saved(&mut other, T1);
+
+        let mut e = busy();
+        let delta = open_bytes(&mut e, &file).expect("opens");
+        assert!(delta.reset);
+        let (doc, selection, undo, redo, camera, tool) = snapshot(&e);
+        assert_eq!(doc.shapes, other.document().shapes);
+        assert_eq!(doc.next_id, 7);
+        assert!(selection.is_empty() && undo == 0 && redo == 0);
+        assert_eq!(camera, Camera::default());
+        assert_eq!(tool, None);
+    }
+
+    #[test]
+    fn a_saved_document_reopens_equal_with_its_assets() {
+        let mut e = busy();
+        let id = add_asset_bytes(&mut e, "image/png", b"\x89PNGdata".to_vec());
+        let file = saved(&mut e, T1);
+        let mut fresh = Editor::new();
+        open_bytes(&mut fresh, &file).expect("opens");
+        assert_eq!(fresh.document().shapes, e.document().shapes);
+        assert_eq!(fresh.document().settings, e.document().settings);
+        assert_eq!(fresh.document().next_id, e.document().next_id);
+        assert_eq!(fresh.document().assets, e.document().assets);
+        assert_eq!(fresh.asset(&id), Some(b"\x89PNGdata".as_slice()));
+    }
+
+    #[test]
+    fn saving_changes_nothing_in_the_session() {
+        let mut e = busy();
+        let before = snapshot(&e);
+        saved(&mut e, T1);
+        let mut after = snapshot(&e);
+        // Only the creation time is recorded, and it is not part of the document JSON.
+        after.0.meta = before.0.meta.clone();
+        assert_eq!(after, before);
+    }
+
+    #[test]
+    fn the_creation_time_is_set_once_and_survives_open() {
+        let mut e = busy();
+        let first = saved(&mut e, T1);
+        let second = saved(&mut e, T2);
+        assert_eq!(created_at(&first), T1);
+        assert_eq!(created_at(&second), T1);
+        let mut fresh = Editor::new();
+        open_bytes(&mut fresh, &second).expect("opens");
+        let third = saved(&mut fresh, "2026-05-03T09:00:00Z");
+        assert_eq!(created_at(&third), T1);
+    }
+
+    #[test]
+    fn two_saves_at_the_same_time_are_identical() {
+        let mut e = busy();
+        assert_eq!(saved(&mut e, T1), saved(&mut e, T1));
+    }
+
+    #[test]
+    fn identical_bytes_are_one_asset() {
+        let mut e = Editor::new();
+        let a = add_asset_bytes(&mut e, "image/png", b"same".to_vec());
+        let b = add_asset_bytes(&mut e, "image/png", b"same".to_vec());
+        assert_eq!(a, b);
+        assert_eq!(a.len(), 64);
+        assert_eq!(e.document().assets.len(), 1);
+        assert_eq!(e.assets().len(), 1);
+        assert_eq!(e.document().assets[0].size, 4);
+    }
+
+    #[test]
+    fn ids_continue_after_opening() {
+        let mut e = Editor::new();
+        e.seed(Document::default());
+        input(
+            &mut e,
+            Input::SetTool {
+                kind: Some("crewBar".to_owned()),
+                t: 0.0,
+            },
+        );
+        click(&mut e, 300.0, 300.0);
+        let first = e.document().shapes[0].id.clone();
+        input(
+            &mut e,
+            Input::KeyDown {
+                key: "Delete".to_owned(),
+                mods: Mods::default(),
+                t: 0.0,
+            },
+        );
+        let file = saved(&mut e, T1);
+        let mut fresh = Editor::new();
+        open_bytes(&mut fresh, &file).expect("opens");
+        input(
+            &mut fresh,
+            Input::SetTool {
+                kind: Some("crewBar".to_owned()),
+                t: 0.0,
+            },
+        );
+        click(&mut fresh, 300.0, 300.0);
+        assert_ne!(fresh.document().shapes[0].id, first);
+    }
+
+    // ------------------------------------------------------------ helpers over the archive
+
+    fn created_at(file: &[u8]) -> String {
+        let mut archive = zip::ZipArchive::new(std::io::Cursor::new(file)).unwrap();
+        let mut manifest = String::new();
+        std::io::Read::read_to_string(
+            &mut archive.by_name("manifest.json").unwrap(),
+            &mut manifest,
+        )
+        .unwrap();
+        let v: serde_json::Value = serde_json::from_str(&manifest).unwrap();
+        v["createdAt"].as_str().unwrap().to_owned()
+    }
+
+    /// The same archive with another `formatVersion` in the manifest.
+    fn with_format_version(file: &[u8], version: u32) -> Vec<u8> {
+        use std::io::{Read, Write};
+        let mut archive = zip::ZipArchive::new(std::io::Cursor::new(file)).unwrap();
+        let mut out = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        let mut parts: BTreeMap<String, Vec<u8>> = BTreeMap::new();
+        for i in 0..archive.len() {
+            let mut f = archive.by_index(i).unwrap();
+            let mut bytes = Vec::new();
+            f.read_to_end(&mut bytes).unwrap();
+            parts.insert(f.name().unwrap().into_owned(), bytes);
+        }
+        let mut manifest: serde_json::Value =
+            serde_json::from_slice(&parts["manifest.json"]).unwrap();
+        manifest["formatVersion"] = serde_json::json!(version);
+        parts.insert(
+            "manifest.json".to_owned(),
+            serde_json::to_vec(&manifest).unwrap(),
+        );
+        for (name, bytes) in parts {
+            out.start_file(name, zip::write::SimpleFileOptions::default())
+                .unwrap();
+            out.write_all(&bytes).unwrap();
+        }
+        out.finish().unwrap().into_inner()
+    }
+}

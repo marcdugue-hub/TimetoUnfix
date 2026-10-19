@@ -1,9 +1,7 @@
-import type { Camera, Delta, Outline, Shape } from '../../core-pkg/board'
+import type { Camera, Delta, Outline, Shape, ShapeDef } from '../../core-pkg/board'
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
 const SELECTION_COLOR = '#2f80ed'
-/** Value Stream Crew color (V2 in unfix/02-lire-le-schema.md), a placeholder bar color. */
-const BAR_FILL = '#fad45a'
 
 function svg<K extends keyof SVGElementTagNameMap>(
 	tag: K,
@@ -22,23 +20,33 @@ function placement(s: { x: number; y: number; rotation: number }): string {
 	return `translate(${s.x} ${s.y}) rotate(${degrees(s.rotation)})`
 }
 
-function geometry(kind: Shape['kind'], w: number, h: number, selected: boolean): SVGElement {
+/** Dash of the outline of a selected shape that is not an ellipse, so its content shows through. */
+const SELECTED_DASH = '6 4'
+
+/**
+ * The figure of a kind, drawn from its definition: the primitive gives the shape, the style the
+ * colors. Nothing here depends on the name of the kind.
+ */
+function geometry(def: ShapeDef | undefined, w: number, h: number, selected: boolean): SVGElement {
+	if (!def) return svg('g')
+	const { primitive, style } = def
 	const common = {
 		'vector-effect': 'non-scaling-stroke',
-		'stroke-width': 2,
-		stroke: selected ? SELECTION_COLOR : '#000',
+		'stroke-width': style.strokeWidth,
+		stroke: selected ? SELECTION_COLOR : style.stroke,
+		fill: selected ? 'none' : (style.fill ?? 'none'),
 	}
-	if (kind === 'base') {
-		return svg('ellipse', { ...common, cx: w / 2, cy: h / 2, rx: w / 2, ry: h / 2, fill: 'none' })
+	const dash = selected ? SELECTED_DASH : style.dash
+	const dashed: Record<string, string> =
+		dash && primitive.type !== 'ellipse' ? { 'stroke-dasharray': dash } : {}
+	switch (primitive.type) {
+		case 'ellipse':
+			return svg('ellipse', { ...common, cx: w / 2, cy: h / 2, rx: w / 2, ry: h / 2 })
+		case 'roundedRect':
+			return svg('rect', { ...common, ...dashed, width: w, height: h, rx: primitive.radius })
+		case 'rect':
+			return svg('rect', { ...common, ...dashed, width: w, height: h })
 	}
-	return svg('rect', {
-		...common,
-		width: w,
-		height: h,
-		rx: 6,
-		fill: selected ? 'none' : BAR_FILL,
-		...(selected ? { 'stroke-dasharray': '6 4' } : {}),
-	})
 }
 
 interface Drawn {
@@ -58,7 +66,10 @@ export class Scene {
 	private readonly outlines = new Map<string, Drawn>()
 	private cameraSignature = ''
 
-	constructor(root: SVGSVGElement) {
+	private readonly definitions = new Map<string, ShapeDef>()
+
+	constructor(root: SVGSVGElement, definitions: readonly ShapeDef[]) {
+		for (const def of definitions) this.definitions.set(def.key, def)
 		this.camera = svg('g')
 		this.shapes = svg('g')
 		this.overlay = svg('g', { 'pointer-events': 'none' })
@@ -92,7 +103,7 @@ export class Scene {
 		if (!entry) {
 			const node = svg('g', { 'data-shape-id': s.id, 'data-kind': s.kind })
 			node.setAttribute('data-testid', `shape-${s.id}`)
-			node.append(geometry(s.kind, s.w, s.h, false))
+			node.append(geometry(this.definitions.get(s.kind), s.w, s.h, false))
 			this.shapes.append(node)
 			entry = { node, signature: '' }
 			this.drawn.set(s.id, entry)
@@ -100,7 +111,7 @@ export class Scene {
 		if (entry.signature === signature) return
 		entry.signature = signature
 		entry.node.setAttribute('transform', placement({ ...s, rotation }))
-		entry.node.replaceChildren(geometry(s.kind, s.w, s.h, false))
+		entry.node.replaceChildren(geometry(this.definitions.get(s.kind), s.w, s.h, false))
 	}
 
 	private drawOutlines(selection: Outline[]): void {
@@ -123,7 +134,7 @@ export class Scene {
 			if (entry.signature === signature) continue
 			entry.signature = signature
 			entry.node.setAttribute('transform', placement(o))
-			entry.node.replaceChildren(geometry(o.kind, o.w, o.h, true))
+			entry.node.replaceChildren(geometry(this.definitions.get(o.kind), o.w, o.h, true))
 		}
 	}
 

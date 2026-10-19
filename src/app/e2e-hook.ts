@@ -1,5 +1,5 @@
 import type { Camera, Document, HistoryCounts, Input, Pt } from '../core-pkg/board'
-import type { BoardController, PerfStats } from './board/controller'
+import type { BoardGateway, PerfStats } from './board/gateway'
 
 /**
  * Test-only hook. It exists only when the page is opened with `?e2e=1`. It has no dependency on
@@ -18,6 +18,12 @@ export interface E2EHook {
 	readCamera(): Camera
 	/** Client (viewport) position of a document point, as used by the Playwright mouse. */
 	toScreen(p: Pt): Pt
+	/** Adds an asset to the session (no shape uses it yet) and returns its identity. */
+	seedAsset(mime: string, bytes: number[]): string
+	/** The assets of the session with their bytes. */
+	readAssets(): { id: string; mime: string; bytes: number[] }[]
+	/** How many opened files the core has answered, so that a test can wait for an Open. */
+	openCount(): number
 	eventLog(): Input[]
 	clearLog(): void
 	/** Feeds recorded events to the core as they are, without recording them again. */
@@ -35,7 +41,7 @@ export function isE2E(): boolean {
 	return new URLSearchParams(window.location.search).has('e2e')
 }
 
-export function exposeE2E(c: BoardController): void {
+export function exposeE2E(c: BoardGateway): void {
 	if (!isE2E()) return
 	window.__e2e = {
 		ready: true,
@@ -46,6 +52,14 @@ export function exposeE2E(c: BoardController): void {
 		readSelection: () => c.board.selection(),
 		readCamera: () => c.board.camera(),
 		toScreen: (p) => c.toClient(c.board.to_screen(p.x, p.y)),
+		seedAsset: (mime, bytes) => c.board.add_asset(mime, new Uint8Array(bytes)),
+		readAssets: () =>
+			(c.board.document().assets ?? []).map((a) => ({
+				id: a.id,
+				mime: a.mime,
+				bytes: Array.from(c.board.asset(a.id) ?? []),
+			})),
+		openCount: () => c.openCount(),
 		eventLog: () => c.eventLog(),
 		clearLog: () => c.clearLog(),
 		replay: (log) => c.replay(log),

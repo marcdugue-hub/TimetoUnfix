@@ -70,4 +70,5 @@ Personas and priorities, performance targets (diagram size), accessibility, docu
 
 1. Two spikes, both done. The first, on tldraw (`tldraw-spike`, decision 0008), validated the behaviors; tldraw was then dropped because its license key is tied to a domain (0010). The second (`core-spike`, decision 0011) validated the Rust/WASM core with a TypeScript page. Output: findings records, the reusable test harness, and the spike code, kept as the seed of the product (0011).
 2. Scaffold: done by the second spike (project setup, test harness, CI), then closed by a cleanup chore (license, removal of the measurement probe, documents brought up to date).
-3. Foundations (creating and deleting shapes, an id source that keeps replays deterministic, an open shape model, `HostAdapter`, i18n skeleton), then unFIX shapes, then the rest of the v1 scope, as separate changes.
+3. Foundations: done (change `foundations`, decision 0012): creating and deleting shapes with a palette, ids from the document that keep replays deterministic, an open shape model (Base, Crew bar and Turf as rows of a table), the `.ttufx` file with `HostAdapter`, Open and Save, French and English.
+4. Contents next: image import (JPEG, PNG, SVG) and text, then the unFIX shapes, then the rest of the v1 scope, as separate changes.

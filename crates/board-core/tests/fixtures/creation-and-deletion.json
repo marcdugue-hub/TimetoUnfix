@@ -1,0 +1,372 @@
+{
+  "name": "creation-and-deletion",
+  "document": {
+    "shapes": [
+      {
+        "id": "A",
+        "kind": "base",
+        "x": 100,
+        "y": 100,
+        "w": 416,
+        "h": 400
+      }
+    ],
+    "settings": {
+      "nonOverlap": true
+    }
+  },
+  "log": [
+    {
+      "type": "setTool",
+      "kind": "base",
+      "t": 284.60000002384186
+    },
+    {
+      "type": "pointerDown",
+      "x": 400,
+      "y": 300,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 298.60000002384186
+    },
+    {
+      "type": "pointerUp",
+      "x": 400,
+      "y": 300,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 298.7000000476837
+    },
+    {
+      "type": "setTool",
+      "kind": "base",
+      "t": 363.10000002384186
+    },
+    {
+      "type": "pointerDown",
+      "x": 1100,
+      "y": 650,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 367.2000000476837
+    },
+    {
+      "type": "pointerUp",
+      "x": 1100,
+      "y": 650,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 367.2000000476837
+    },
+    {
+      "type": "setTool",
+      "kind": "crewBar",
+      "t": 394.80000001192093
+    },
+    {
+      "type": "pointerDown",
+      "x": 308,
+      "y": 300,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 399.10000002384186
+    },
+    {
+      "type": "pointerUp",
+      "x": 308,
+      "y": 300,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 399.2000000476837
+    },
+    {
+      "type": "setTool",
+      "kind": "turf",
+      "t": 428.4000000357628
+    },
+    {
+      "type": "pointerDown",
+      "x": 700,
+      "y": 700,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 432.2000000476837
+    },
+    {
+      "type": "pointerUp",
+      "x": 700,
+      "y": 700,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 432.2000000476837
+    },
+    {
+      "type": "pointerDown",
+      "x": 308,
+      "y": 100,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 436.5
+    },
+    {
+      "type": "pointerUp",
+      "x": 308,
+      "y": 100,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 436.5
+    },
+    {
+      "type": "keyDown",
+      "key": "Delete",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 438.5
+    },
+    {
+      "type": "keyUp",
+      "key": "Delete",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 440.5
+    },
+    {
+      "type": "keyDown",
+      "key": "Meta",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 442.9000000357628
+    },
+    {
+      "type": "keyDown",
+      "key": "z",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 443.5
+    },
+    {
+      "type": "keyUp",
+      "key": "z",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 444.10000002384186
+    },
+    {
+      "type": "keyUp",
+      "key": "Meta",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 444.30000001192093
+    },
+    {
+      "type": "keyDown",
+      "key": "Meta",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 447
+    },
+    {
+      "type": "keyDown",
+      "key": "Shift",
+      "mods": {
+        "shift": true,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 447.30000001192093
+    },
+    {
+      "type": "keyDown",
+      "key": "z",
+      "mods": {
+        "shift": true,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 447.5
+    },
+    {
+      "type": "keyUp",
+      "key": "z",
+      "mods": {
+        "shift": true,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 447.80000001192093
+    },
+    {
+      "type": "keyUp",
+      "key": "Shift",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 448.10000002384186
+    },
+    {
+      "type": "keyUp",
+      "key": "Meta",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 448.60000002384186
+    }
+  ],
+  "expected": {
+    "document": {
+      "shapes": [
+        {
+          "id": "base-0",
+          "kind": "base",
+          "x": 532,
+          "y": 100,
+          "w": 416,
+          "h": 400,
+          "rotation": 0
+        },
+        {
+          "id": "base-1",
+          "kind": "base",
+          "x": 892,
+          "y": 450,
+          "w": 416,
+          "h": 400,
+          "rotation": 0
+        },
+        {
+          "id": "turf-3",
+          "kind": "turf",
+          "x": 503.5,
+          "y": 644,
+          "w": 393,
+          "h": 112,
+          "rotation": 0
+        }
+      ],
+      "settings": {
+        "nonOverlap": true
+      },
+      "nextId": 4,
+      "assets": []
+    },
+    "history": {
+      "undo": 5,
+      "redo": 0
+    },
+    "selection": [],
+    "camera": {
+      "x": 0,
+      "y": 0,
+      "zoom": 1
+    }
+  }
+}

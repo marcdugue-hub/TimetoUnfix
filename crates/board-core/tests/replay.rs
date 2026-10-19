@@ -45,6 +45,36 @@ fn fixtures() -> Vec<Fixture> {
         .collect()
 }
 
+/// Replays a fixture on a fresh editor and compares it with what the browser ended with.
+fn assert_replays(f: Fixture) {
+    let mut editor = Editor::new();
+    editor.seed(f.document);
+    if let Some(camera) = f.camera {
+        editor.set_camera(camera);
+    }
+    for input in f.log {
+        editor.handle(input);
+    }
+    assert_eq!(
+        editor.document(),
+        &f.expected.document,
+        "{}: document",
+        f.name
+    );
+    assert_eq!(
+        HistoryCounts {
+            undo: editor.undo_count(),
+            redo: editor.redo_count()
+        },
+        f.expected.history,
+        "{}: history",
+        f.name
+    );
+    let selection: Vec<String> = editor.selection().iter().map(|s| s.0.clone()).collect();
+    assert_eq!(selection, f.expected.selection, "{}: selection", f.name);
+    assert_eq!(editor.camera(), f.expected.camera, "{}: camera", f.name);
+}
+
 #[test]
 fn replay_runs_without_a_browser() {
     let all = fixtures();
@@ -54,31 +84,35 @@ fn replay_runs_without_a_browser() {
         all.len()
     );
     for f in all {
-        let mut editor = Editor::new();
-        editor.seed(f.document);
-        if let Some(camera) = f.camera {
-            editor.set_camera(camera);
-        }
-        for input in f.log {
-            editor.handle(input);
-        }
-        assert_eq!(
-            editor.document(),
-            &f.expected.document,
-            "{}: document",
-            f.name
-        );
-        assert_eq!(
-            HistoryCounts {
-                undo: editor.undo_count(),
-                redo: editor.redo_count()
-            },
-            f.expected.history,
-            "{}: history",
-            f.name
-        );
-        let selection: Vec<String> = editor.selection().iter().map(|s| s.0.clone()).collect();
-        assert_eq!(selection, f.expected.selection, "{}: selection", f.name);
-        assert_eq!(editor.camera(), f.expected.camera, "{}: camera", f.name);
+        assert_replays(f);
     }
+}
+
+/// `board-core` / Deterministic gesture replay / Replay covers creation and deletion.
+#[test]
+fn replay_covers_creation_and_deletion() {
+    let f = fixtures()
+        .into_iter()
+        .find(|f| f.name == "creation-and-deletion")
+        .expect("the creation-and-deletion fixture, recorded by e2e/replay-fixtures.spec.ts");
+    let tools = f
+        .log
+        .iter()
+        .filter(|i| matches!(i, Input::SetTool { kind: Some(_), .. }))
+        .count();
+    assert!(
+        tools >= 4,
+        "the session arms a tool for each creation, found {tools}"
+    );
+    assert!(
+        f.log
+            .iter()
+            .any(|i| matches!(i, Input::KeyDown { key, .. } if key == "Delete")),
+        "the session deletes"
+    );
+    assert!(
+        f.expected.document.next_id >= 4,
+        "the counter of ids is part of what is replayed"
+    );
+    assert_replays(f);
 }

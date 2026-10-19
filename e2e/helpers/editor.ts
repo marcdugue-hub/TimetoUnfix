@@ -127,3 +127,16 @@ export async function centerOf(page: Page, id: string, dx = 0, dy = 0): Promise<
 	const s = await readShape(page, id)
 	return { x: s.x + s.w / 2 + dx, y: s.y + s.h / 2 + dy }
 }
+
+/**
+ * The document point under the pointer at the last pointer press, computed from the screen
+ * position the page really sent to the core and the camera, so that engines which round the
+ * pointer position do not matter.
+ */
+export async function lastPressInDocument(page: Page): Promise<Pt> {
+	const log = await eventLog(page)
+	const press = [...log].reverse().find((e) => e.type === 'pointerDown')
+	if (press?.type !== 'pointerDown') throw new Error('no pointer press was recorded')
+	const cam = await readCamera(page)
+	return { x: press.x / cam.zoom + cam.x, y: press.y / cam.zoom + cam.y }
+}

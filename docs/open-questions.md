@@ -23,8 +23,6 @@ Seeds for `/openspec-explore`. Decisions already taken are in `docs/decisions/`;
 
 ## To decide in exploration
 
-- Document format: JSON of our own document model (it already serializes: shapes in paint order and settings) versus a zip bundle with assets; file extension; versioning and migration.
-- Images in files: embedded or referenced.
 - Export: SVG and PNG scope, PDF, selection or whole canvas.
 - Multi-page documents: in or out of v1.
 - Connectors: only between post-its, or between any shapes.
@@ -52,7 +50,7 @@ Seeds for `/openspec-explore`. Decisions already taken are in `docs/decisions/`;
 - Contact tolerance: is touching without overlap acceptable, and with what margin? (Refines the question above.)
 - A Base that already overlaps another when the rule is re-enabled: the spike lets a pair that overlaps at the start of a gesture move freely, so the user can always move Bases apart, and re-enabling moves nothing. Should a gesture be blocked instead, or allowed only while it does not worsen the overlap? No scenario covers it.
 - A member dragged out of Base A across Base B stops at contact until it is re-parented to B at drop. Acceptable, or should the pointer position decide earlier?
-- Placement of pasted, duplicated or created content that would overlap: the spike moves it along the line away from the overlapped Bases to the first free place. Is that the wanted outcome?
+- Placement of pasted or duplicated content that would overlap: created Bases are now placed beside the Bases they overlap (see below); the same rule for paste and duplicate is to specify with those features.
 - Keyboard nudge and rotation of a Base are covered by the same mechanism but have no scenario; to specify when the shapes are real.
 - Post-it below the minimum font size: clip (spike), scroll, or grow the note?
 - Undo skips selection-only steps and redo accepts Ctrl+Y: both are overrides of the engine's defaults, to confirm.
@@ -74,3 +72,26 @@ Seeds for `/openspec-explore`. Decisions already taken are in `docs/decisions/`;
 - Delta size for a Base with hundreds of members, and whether to batch one call per animation frame.
 - Safari pinch (gesture events) and WASM in WKWebView and WebKitGTK: covered by the packaged-app smoke test of the shell.
 - Keep the spike core as the seed of the scaffold, or discard it (design D11 of `core-spike`).
+
+## Answered by foundations (`docs/decisions/0012-file-format-and-layering.md`)
+
+- Document format: one ZIP archive, extension `.ttufx`, with a manifest (format version, application version, dates, optional author and title), `document.json`, a generated README and an `assets/` folder; a version greater than the one known is refused. Saves are repeatable.
+- Images in files: embedded in the one file, stored once each under the SHA-256 of their content. Photos are therefore in the file; whether they are stripped on export belongs to the export change.
+- Created Bases are placed beside the Bases they would overlap, with a padding of 16 document units, pushed along the line from the center of the overlapped footprint to the click; other shapes may overlap a Base; dragging still stops at exact contact.
+- Creation: a palette arms a tool, one click places one shape at the default size of its kind and disarms the tool; Delete and Backspace delete the selection without confirmation; each is one undo step, arming is not.
+- Shape ids come from a counter stored in the document; a reopened document carries on from it.
+- Interface language: French or English from the host locale, switchable, not remembered; unFIX terms stay in English.
+
+## Answered after foundations (owner, 2026-10-19)
+
+- WASM size (686 KB, 243 KB gzip): fine for the product.
+- The Turf stays as the third kind.
+- EXIF metadata of photos: removed on import. Whether to make it a choice is a preference, see `docs/ux-optimisations.md`.
+- Open warns about unsaved changes: no. Open should open a new window, so the current document is never replaced and no warning is needed (shell work, see `docs/ux-optimisations.md`).
+- The language is remembered in the document (later, see `docs/ux-optimisations.md`).
+- Author and title are edited in the document properties (later, see `docs/ux-optimisations.md`).
+- Browser saves cannot overwrite in place; the desktop shell fixes it behind the same `HostAdapter`.
+
+## Still open from foundations
+
+- A created Base cannot settle when it lands between two Bases that are too close for it: see the placement rule in `docs/ux-optimisations.md`, which replaces the fallback.

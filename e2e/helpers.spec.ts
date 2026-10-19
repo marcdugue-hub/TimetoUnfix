@@ -1,12 +1,20 @@
 import { expect, test } from '@playwright/test'
 import {
 	BASES_ONLY,
+	base,
+	buildTtufx,
 	drag,
 	eventLog,
 	openEditor,
+	openFile,
+	readAssets,
 	readShape,
 	readShapes,
+	readTtufx,
+	saveFile,
 	seed,
+	seedAsset,
+	sha256,
 	toScreen,
 } from './helpers'
 
@@ -37,5 +45,66 @@ test.describe('Helpers', () => {
 		expect(types[0]).toBe('pointerDown')
 		expect(types.filter((t) => t === 'pointerMove')).toHaveLength(5)
 		expect(types.at(-1)).toBe('pointerUp')
+	})
+})
+
+test.describe('File helpers', () => {
+	test('A built archive reads back', () => {
+		const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47])
+		const id = sha256(png)
+		const file = buildTtufx({
+			document: { shapes: [base('A', 1, 2)], nextId: 4 },
+			assets: { [`${id}.png`]: png },
+		})
+		const read = readTtufx(file)
+		expect(read.names).toEqual(['manifest.json', 'document.json', 'README.md', `assets/${id}.png`])
+		expect(read.manifest).toMatchObject({ format: 'ttufx', formatVersion: 1 })
+		expect(read.document.nextId).toBe(4)
+		expect(read.assets[`${id}.png`]).toEqual(png)
+	})
+
+	test('A file goes in through the chooser and comes out as a download', async ({ page }) => {
+		// A minimal page with the same test ids as the toolbar, to prove the mechanics of the
+		// helpers on this engine: a file chooser in, a download out.
+		const html = `<!doctype html><meta charset="utf-8">
+			<input id="f" type="file" hidden>
+			<button data-testid="open-button" onclick="document.getElementById('f').click()">Open</button>
+			<button data-testid="save-button" onclick="
+				const a = document.createElement('a');
+				a.href = window.URL.createObjectURL(new Blob([window.__held ?? new Uint8Array()]));
+				a.download = window.__name ?? 'none.ttufx';
+				document.body.append(a);
+				a.click();
+				a.remove()">Save</button>
+			<script>
+				window.__e2e = { openCount: () => window.__opens ?? 0 };
+				document.getElementById('f').addEventListener('change', async (e) => {
+					const f = e.target.files[0];
+					window.__name = f.name;
+					window.__held = new Uint8Array(await f.arrayBuffer());
+					window.__opens = (window.__opens ?? 0) + 1;
+				});
+			</script>`
+		// Served from the origin of the application, as the real page is.
+		await page.route('**/__file-helpers', (route) =>
+			route.fulfill({ contentType: 'text/html', body: html }),
+		)
+		await page.goto('/__file-helpers')
+		const file = buildTtufx({ document: { shapes: [base('A', 1, 2)] } })
+		await openFile(page, file, 'plan.ttufx')
+		await page.waitForFunction(
+			() => (window as unknown as { __name?: string }).__name === 'plan.ttufx',
+		)
+		const saved = await saveFile(page)
+		expect(saved.name).toBe('plan.ttufx')
+		expect(saved.bytes).toEqual(file)
+	})
+
+	test('Assets seeded through the hook are read back', async ({ page }) => {
+		await openEditor(page)
+		const bytes = new Uint8Array([1, 2, 3, 4])
+		const id = await seedAsset(page, 'image/png', bytes)
+		expect(id).toBe(sha256(bytes))
+		expect(await readAssets(page)).toEqual([{ id, mime: 'image/png', bytes }])
 	})
 })

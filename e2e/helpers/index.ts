@@ -1,3 +1,5 @@
 export * from './editor'
+export * from './files'
 export * from './fixtures'
+export * from './geometry'
 export * from './gestures'

@@ -1,0 +1,336 @@
+import type { Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
+import {
+	armTool,
+	bar,
+	base,
+	click,
+	createShape,
+	drag,
+	dragShapeBy,
+	eventLog,
+	lastPressInDocument,
+	leftOf,
+	moveTo,
+	openEditor,
+	press,
+	pressEscape,
+	pressedTools,
+	readCamera,
+	readHistory,
+	readShape,
+	readShapes,
+	redo,
+	release,
+	seed,
+	selectedIds,
+	setCamera,
+	turf,
+	undo,
+	WORLD,
+	wheel,
+} from './helpers'
+
+/** Kinds of the shapes in paint order. */
+async function kindsInOrder(page: import('@playwright/test').Page): Promise<string[]> {
+	return (await readShapes(page)).map((s) => s.kind)
+}
+
+test.describe('Creating a shape with an armed tool', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	test('Choosing a kind arms the tool', async ({ page }) => {
+		await armTool(page, 'crewBar')
+		expect(await pressedTools(page)).toEqual(['crewBar'])
+		await expect(page.getByTestId('palette-crewBar')).toHaveAttribute('aria-pressed', 'true')
+	})
+
+	test('Choosing another kind replaces the tool', async ({ page }) => {
+		await armTool(page, 'crewBar')
+		await armTool(page, 'turf')
+		expect(await pressedTools(page)).toEqual(['turf'])
+	})
+
+	test('A click creates a shape centered on the pointer', async ({ page }) => {
+		await seed(page, { shapes: [] })
+		await createShape(page, 'crewBar', { x: 500, y: 400 })
+		const shapes = await readShapes(page)
+		expect(shapes).toHaveLength(1)
+		const made = shapes[0]
+		expect(made).toMatchObject({ kind: 'crewBar', w: 452, h: 44 })
+		const at = await lastPressInDocument(page)
+		expect(Math.abs((made?.x ?? 0) + 226 - at.x)).toBeLessThan(0.01)
+		expect(Math.abs((made?.y ?? 0) + 22 - at.y)).toBeLessThan(0.01)
+	})
+
+	test('Creation is exact when the camera is moved and zoomed', async ({ page }) => {
+		await seed(page, { shapes: [] })
+		await wheel(page, { x: 400, y: 300 }, { x: 70, y: 120 })
+		const panned = await readCamera(page)
+		await setCamera(page, { ...panned, zoom: 2 })
+		await createShape(page, 'crewBar', { x: 500, y: 400 })
+		const made = (await readShapes(page))[0]
+		const at = await lastPressInDocument(page)
+		expect(Math.abs((made?.x ?? 0) + 226 - at.x)).toBeLessThan(0.01)
+		expect(Math.abs((made?.y ?? 0) + 22 - at.y)).toBeLessThan(0.01)
+	})
+
+	test('The tool disarms and the new shape is selected', async ({ page }) => {
+		await seed(page, { shapes: [] })
+		await createShape(page, 'crewBar', { x: 500, y: 400 })
+		expect(await pressedTools(page)).toEqual([])
+		const made = (await readShapes(page))[0]
+		expect(await selectedIds(page)).toEqual([made?.id])
+		await expect(page.getByTestId(`selection-${made?.id}`)).toBeAttached()
+	})
+
+	test('A click on an existing shape creates instead of selecting', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100)] })
+		await createShape(page, 'crewBar', leftOf(base('A', 100, 100)))
+		expect(await readShapes(page)).toHaveLength(2)
+		expect(await selectedIds(page)).not.toContain('A')
+		expect(await selectedIds(page)).toHaveLength(1)
+	})
+
+	test('A press that becomes a drag creates nothing', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100)] })
+		await armTool(page, 'crewBar')
+		await drag(page, { x: 600, y: 500 }, { x: 640, y: 500 })
+		expect(await readShapes(page)).toHaveLength(1)
+		expect(await pressedTools(page)).toEqual(['crewBar'])
+	})
+
+	test('Escape disarms the tool', async ({ page }) => {
+		await seed(page, { shapes: [] })
+		await armTool(page, 'crewBar')
+		await pressEscape(page)
+		await click(page, { x: 500, y: 400 })
+		expect(await pressedTools(page)).toEqual([])
+		expect(await readShapes(page)).toHaveLength(0)
+	})
+
+	test('Creating one shape is one undo step', async ({ page }) => {
+		await seed(page, { shapes: [] })
+		await armTool(page, 'crewBar')
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 0 })
+		await click(page, { x: 500, y: 400 })
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		expect((await eventLog(page)).some((e) => e.type === 'setTool')).toBe(true)
+	})
+})
+
+test.describe('Created shapes take their place in the paint order', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	test('A Turf goes behind existing bars', async ({ page }) => {
+		await seed(page, { shapes: [bar('m', undefined, 100, 100, 200, 40)] })
+		await createShape(page, 'turf', { x: 600, y: 400 })
+		expect(await kindsInOrder(page)).toEqual(['turf', 'crewBar'])
+		const drawn = await page
+			.locator('[data-kind]')
+			.evaluateAll((n) => n.map((x) => x.getAttribute('data-kind')))
+		expect(drawn).toEqual(['turf', 'crewBar'])
+	})
+
+	test('A Crew bar goes in front of an existing Turf', async ({ page }) => {
+		await seed(page, { shapes: [turf('t', 100, 100, 200, 100)] })
+		await createShape(page, 'crewBar', { x: 600, y: 400 })
+		expect(await kindsInOrder(page)).toEqual(['turf', 'crewBar'])
+	})
+
+	test('Shapes of the same kind stack in creation order', async ({ page }) => {
+		await seed(page, { shapes: [] })
+		await createShape(page, 'crewBar', { x: 300, y: 300 })
+		const first = (await readShapes(page))[0]?.id
+		await createShape(page, 'crewBar', { x: 700, y: 500 })
+		const order = (await readShapes(page)).map((s) => s.id)
+		expect(order[0]).toBe(first)
+		expect(order).toHaveLength(2)
+	})
+})
+
+test.describe('Membership of a created shape', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+		await seed(page, { shapes: [base('A', 100, 100, 416, 400)] })
+	})
+
+	test('A Crew bar created inside a Base becomes its member', async ({ page }) => {
+		await createShape(page, 'crewBar', { x: 308, y: 300 })
+		const made = (await readShapes(page)).find((s) => s.kind === 'crewBar')
+		expect(made?.parent).toBe('A')
+	})
+
+	test('A Crew bar created outside every Base has no parent', async ({ page }) => {
+		await createShape(page, 'crewBar', { x: 900, y: 600 })
+		const made = (await readShapes(page)).find((s) => s.kind === 'crewBar')
+		expect(made?.parent ?? null).toBeNull()
+	})
+
+	test('A Turf created inside a Base is not a member', async ({ page }) => {
+		await createShape(page, 'turf', { x: 308, y: 300 })
+		const made = (await readShapes(page)).find((s) => s.kind === 'turf')
+		expect(made?.parent ?? null).toBeNull()
+	})
+
+	test('The new member follows its Base', async ({ page }) => {
+		await createShape(page, 'crewBar', { x: 308, y: 300 })
+		const before = (await readShapes(page)).find((s) => s.kind === 'crewBar')
+		// The top of the outline: the new bar is wider than the Base and covers its left side.
+		await dragShapeBy(page, 'A', { x: 60, y: 30 }, { x: 308, y: 100 })
+		const after = (await readShapes(page)).find((s) => s.kind === 'crewBar')
+		expect((after?.x ?? 0) - (before?.x ?? 0)).toBeCloseTo(60, 0)
+		expect((after?.y ?? 0) - (before?.y ?? 0)).toBeCloseTo(30, 0)
+	})
+})
+
+test.describe('Created shapes have the default size of their kind', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+		await seed(page, { shapes: [] })
+	})
+
+	for (const [name, kind, w, h] of [
+		['A Base', 'base', 416, 400],
+		['A Crew bar', 'crewBar', 452, 44],
+		['A Turf', 'turf', 393, 112],
+	] as const) {
+		test(`${name} is created at its default size`, async ({ page }) => {
+			await createShape(page, kind, { x: 500, y: 400 })
+			expect((await readShapes(page))[0]).toMatchObject({ kind, w, h })
+		})
+	}
+})
+
+test.describe('Deleting shapes', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+		await seed(page, WORLD)
+	})
+
+	const ids = async (page: Page) => (await readShapes(page)).map((s) => s.id)
+
+	test('Delete removes the selected shape', async ({ page }) => {
+		await click(page, { x: 200, y: 200 })
+		expect(await selectedIds(page)).toEqual(['m1'])
+		await page.keyboard.press('Delete')
+		expect(await ids(page)).toEqual(['A', 'B', 'C', 'o1'])
+		await expect(page.getByTestId('shape-m1')).toHaveCount(0)
+		expect(await selectedIds(page)).toEqual([])
+	})
+
+	test('Backspace removes the selected shape', async ({ page }) => {
+		await click(page, { x: 200, y: 200 })
+		await page.keyboard.press('Backspace')
+		expect(await ids(page)).toEqual(['A', 'B', 'C', 'o1'])
+		await expect(page.getByTestId('shape-m1')).toHaveCount(0)
+	})
+
+	test('Deleting a Base deletes its members', async ({ page }) => {
+		await click(page, { x: 100, y: 200 })
+		expect(await selectedIds(page)).toEqual(['A'])
+		await page.keyboard.press('Delete')
+		expect(await ids(page)).toEqual(['B', 'C'])
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+	})
+
+	test('Deleting a member leaves its Base', async ({ page }) => {
+		await click(page, { x: 200, y: 200 })
+		await page.keyboard.press('Delete')
+		const left = await ids(page)
+		expect(left).toContain('A')
+		expect(left).toContain('o1')
+		expect(left).not.toContain('m1')
+	})
+
+	test('Deleting a selection is one step', async ({ page }) => {
+		await click(page, { x: 200, y: 200 })
+		await click(page, { x: 200, y: 245 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['m1', 'o1'])
+		await page.keyboard.press('Delete')
+		expect(await ids(page)).toEqual(['A', 'B', 'C'])
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+	})
+
+	test('Delete with nothing selected does nothing', async ({ page }) => {
+		await page.keyboard.press('Delete')
+		expect(await ids(page)).toEqual(['A', 'B', 'C', 'm1', 'o1'])
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 0 })
+	})
+
+	test('Delete during a drag does nothing', async ({ page }) => {
+		await press(page, { x: 500, y: 200 })
+		await moveTo(page, { x: 540, y: 200 })
+		await page.keyboard.press('Delete')
+		expect(await ids(page)).toHaveLength(5)
+		await moveTo(page, { x: 580, y: 200 })
+		await release(page)
+		expect((await readShape(page, 'B')).x).toBeCloseTo(580, 0)
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+	})
+})
+
+test.describe('Shape ids are issued by the document', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	test('A created shape has a fresh id', async ({ page }) => {
+		await seed(page, WORLD)
+		await createShape(page, 'crewBar', { x: 900, y: 600 })
+		const all = (await readShapes(page)).map((s) => s.id)
+		expect(new Set(all).size).toBe(all.length)
+		expect(all).toHaveLength(WORLD.shapes.length + 1)
+	})
+
+	test('A deleted id is not reused', async ({ page }) => {
+		await seed(page, { shapes: [] })
+		await createShape(page, 'crewBar', { x: 500, y: 400 })
+		const first = (await readShapes(page))[0]?.id
+		await page.keyboard.press('Delete')
+		await createShape(page, 'crewBar', { x: 500, y: 400 })
+		const second = (await readShapes(page))[0]?.id
+		expect(second).toBeDefined()
+		expect(second).not.toBe(first)
+	})
+
+	test('Redo gives back the same id', async ({ page }) => {
+		await seed(page, { shapes: [] })
+		await createShape(page, 'crewBar', { x: 500, y: 400 })
+		const made = (await readShapes(page))[0]
+		await undo(page)
+		expect(await readShapes(page)).toHaveLength(0)
+		await redo(page)
+		expect((await readShapes(page))[0]).toEqual(made)
+	})
+
+	test('A loaded id never collides', async ({ page }) => {
+		await seed(page, { shapes: [base('base-1', 100, 100)] })
+		await createShape(page, 'base', { x: 900, y: 600 })
+		const all = (await readShapes(page)).map((s) => s.id)
+		expect(all).toHaveLength(2)
+		expect(all.filter((id) => id === 'base-1')).toHaveLength(1)
+	})
+
+	test('Ids are repeatable', async ({ page }) => {
+		const start = { shapes: [base('A', 100, 100)] }
+		await seed(page, start)
+		await createShape(page, 'crewBar', { x: 308, y: 300 })
+		await createShape(page, 'turf', { x: 800, y: 500 })
+		await click(page, { x: 308, y: 300 })
+		await page.keyboard.press('Delete')
+		await createShape(page, 'crewBar', { x: 900, y: 650 })
+		const first = (await readShapes(page)).map((s) => s.id)
+		const log = await eventLog(page)
+
+		await page.reload()
+		await page.waitForFunction(() => window.__e2e?.ready === true)
+		await seed(page, start)
+		await page.evaluate((events) => window.__e2e?.replay(events), log)
+		expect((await readShapes(page)).map((s) => s.id)).toEqual(first)
+	})
+})

@@ -10,14 +10,19 @@ pub mod delta;
 pub mod editor;
 pub mod geometry;
 pub mod history;
+pub mod ids;
 pub mod input;
-pub mod model;
+pub mod membership;
+pub mod placement;
 
+pub use board_model::{
+    AssetRef, Definitions, Document, KindId, Primitive, Role, Settings, Shape, ShapeDef, ShapeId,
+    definition,
+};
 pub use delta::{Camera, Delta, Outline};
 pub use editor::Editor;
 pub use geometry::Pt;
 pub use input::{Input, Mods};
-pub use model::{Document, Settings, Shape, ShapeId, ShapeKind};
 
 /// Undo and redo availability for the test hook: the counts of recorded steps.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

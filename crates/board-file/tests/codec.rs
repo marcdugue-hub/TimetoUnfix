@@ -1,0 +1,485 @@
+//! `document-file`: the `.ttufx` container. Black-box tests of `encode` and `decode`, reading the
+//! archives they produce with the `zip` crate as any other tool would.
+
+use std::collections::BTreeMap;
+use std::io::{Cursor, Read, Write};
+
+use board_file::{EncodeError, FORMAT_VERSION, OpenError, decode, encode};
+use board_model::{AssetRef, Document, KindId, Meta, Settings, Shape, ShapeId};
+use sha2::{Digest, Sha256};
+use zip::write::SimpleFileOptions;
+use zip::{CompressionMethod, DateTime, ZipArchive, ZipWriter};
+
+const T1: &str = "2026-03-01T10:00:00Z";
+const T2: &str = "2026-04-02T11:30:00Z";
+const APP: &str = "0.1.0";
+
+fn shape(id: &str, kind: &str, parent: Option<&str>, x: f64, y: f64) -> Shape {
+    Shape {
+        id: ShapeId::new(id),
+        kind: KindId::new(kind),
+        parent: parent.map(ShapeId::new),
+        x,
+        y,
+        w: 100.0,
+        h: 50.0,
+        rotation: 0.0,
+    }
+}
+
+fn sample() -> Document {
+    Document {
+        shapes: vec![
+            shape("base-0", "base", None, 10.0, 20.0),
+            shape("crewBar-1", "crewBar", Some("base-0"), 15.5, 25.25),
+        ],
+        settings: Settings { non_overlap: false },
+        next_id: 2,
+        ..Document::default()
+    }
+}
+
+fn sha256_hex(bytes: &[u8]) -> String {
+    Sha256::digest(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+const PNG: &[u8] = b"\x89PNG\r\n\x1a\nnot really an image";
+
+/// A document that declares one PNG asset, and its bytes.
+fn with_asset() -> (Document, BTreeMap<String, Vec<u8>>, String) {
+    let id = sha256_hex(PNG);
+    let mut doc = sample();
+    doc.assets.push(AssetRef {
+        id: id.clone(),
+        mime: "image/png".to_owned(),
+        size: PNG.len() as u64,
+    });
+    (doc, BTreeMap::from([(id.clone(), PNG.to_vec())]), id)
+}
+
+fn save(doc: &Document) -> Vec<u8> {
+    encode(doc, &BTreeMap::new(), T1, APP).expect("encodes")
+}
+
+fn names(bytes: &[u8]) -> Vec<String> {
+    let mut archive = ZipArchive::new(Cursor::new(bytes)).expect("a zip archive");
+    (0..archive.len())
+        .map(|i| archive.by_index(i).unwrap().name().unwrap().into_owned())
+        .collect()
+}
+
+fn entry(bytes: &[u8], name: &str) -> Vec<u8> {
+    let mut archive = ZipArchive::new(Cursor::new(bytes)).expect("a zip archive");
+    let mut file = archive
+        .by_name(name)
+        .unwrap_or_else(|e| panic!("{name}: {e}"));
+    let mut out = Vec::new();
+    file.read_to_end(&mut out).unwrap();
+    out
+}
+
+fn manifest(bytes: &[u8]) -> serde_json::Value {
+    serde_json::from_slice(&entry(bytes, "manifest.json")).unwrap()
+}
+
+/// Builds an archive by hand, for the files the codec must refuse.
+fn archive(entries: &[(&str, &[u8])]) -> Vec<u8> {
+    let mut w = ZipWriter::new(Cursor::new(Vec::new()));
+    for (name, bytes) in entries {
+        let opts = SimpleFileOptions::default()
+            .compression_method(CompressionMethod::Deflated)
+            .last_modified_time(DateTime::default());
+        w.start_file(*name, opts).unwrap();
+        w.write_all(bytes).unwrap();
+    }
+    w.finish().unwrap().into_inner()
+}
+
+fn manifest_json(version: u32) -> Vec<u8> {
+    serde_json::to_vec(&serde_json::json!({
+        "format": "ttufx",
+        "formatVersion": version,
+        "appVersion": APP,
+        "createdAt": T1,
+        "modifiedAt": T1,
+    }))
+    .unwrap()
+}
+
+fn document_json(doc: &Document) -> Vec<u8> {
+    serde_json::to_vec(doc).unwrap()
+}
+
+// ---------------------------------------------------------------- layout and manifest
+
+#[test]
+fn the_archive_holds_the_manifest_the_document_and_the_readme_in_that_order() {
+    assert_eq!(
+        names(&save(&sample())),
+        ["manifest.json", "document.json", "README.md"]
+    );
+}
+
+#[test]
+fn assets_come_after_the_readme_in_ascending_id_order() {
+    let (mut doc, mut bytes, first) = with_asset();
+    let other = b"<svg xmlns='http://www.w3.org/2000/svg'/>".to_vec();
+    let other_id = sha256_hex(&other);
+    doc.assets.push(AssetRef {
+        id: other_id.clone(),
+        mime: "image/svg+xml".to_owned(),
+        size: other.len() as u64,
+    });
+    doc.assets.sort_by(|a, b| a.id.cmp(&b.id));
+    bytes.insert(other_id.clone(), other);
+    let file = encode(&doc, &bytes, T1, APP).unwrap();
+    let mut expected = vec![(first.clone(), "png"), (other_id.clone(), "svg")];
+    expected.sort();
+    let tail: Vec<String> = expected
+        .into_iter()
+        .map(|(id, ext)| format!("assets/{id}.{ext}"))
+        .collect();
+    let all = names(&file);
+    assert_eq!(&all[..3], ["manifest.json", "document.json", "README.md"]);
+    assert_eq!(&all[3..], tail.as_slice());
+}
+
+#[test]
+fn the_manifest_records_the_format_and_the_writer() {
+    let m = manifest(&save(&sample()));
+    assert_eq!(m["format"], "ttufx");
+    assert_eq!(m["formatVersion"], FORMAT_VERSION);
+    assert_eq!(m["formatVersion"], 1);
+    assert_eq!(m["appVersion"], APP);
+    assert_eq!(m["createdAt"], T1);
+    assert_eq!(m["modifiedAt"], T1);
+}
+
+#[test]
+fn a_new_document_has_neither_author_nor_title() {
+    let m = manifest(&save(&sample()));
+    assert!(m.get("author").is_none());
+    assert!(m.get("title").is_none());
+}
+
+#[test]
+fn the_creation_time_is_kept_and_the_modification_time_is_set() {
+    let first = save(&sample());
+    let opened = decode(&first).unwrap();
+    assert_eq!(opened.document.meta.created_at.as_deref(), Some(T1));
+    let second = encode(&opened.document, &opened.assets, T2, APP).unwrap();
+    let m = manifest(&second);
+    assert_eq!(m["createdAt"], T1);
+    assert_eq!(m["modifiedAt"], T2);
+}
+
+#[test]
+fn author_and_title_are_carried_through_as_read() {
+    let mut doc = sample();
+    doc.meta = Meta {
+        created_at: Some(T1.to_owned()),
+        author: Some("Ada".to_owned()),
+        title: Some("Plan".to_owned()),
+    };
+    let first = encode(&doc, &BTreeMap::new(), T1, APP).unwrap();
+    let m = manifest(&first);
+    assert_eq!(
+        (m["author"].as_str(), m["title"].as_str()),
+        (Some("Ada"), Some("Plan"))
+    );
+    let opened = decode(&first).unwrap();
+    let second = encode(&opened.document, &opened.assets, T2, APP).unwrap();
+    let m = manifest(&second);
+    assert_eq!(
+        (m["author"].as_str(), m["title"].as_str()),
+        (Some("Ada"), Some("Plan"))
+    );
+}
+
+#[test]
+fn the_document_json_holds_no_metadata() {
+    let mut doc = sample();
+    doc.meta.author = Some("Ada".to_owned());
+    let file = encode(&doc, &BTreeMap::new(), T1, APP).unwrap();
+    let text = String::from_utf8(entry(&file, "document.json")).unwrap();
+    for absent in ["Ada", "author", "title", "createdAt", "meta"] {
+        assert!(!text.contains(absent), "document.json holds `{absent}`");
+    }
+    assert!(text.contains("nextId"));
+}
+
+#[test]
+fn the_readme_is_generated_and_never_read_back() {
+    let file = save(&sample());
+    let readme = String::from_utf8(entry(&file, "README.md")).unwrap();
+    assert!(readme.contains("ttufx"));
+    // Replace the README by something else: the document opens and equals the saved one.
+    let tampered = archive(&[
+        ("manifest.json", &entry(&file, "manifest.json")),
+        ("document.json", &entry(&file, "document.json")),
+        ("README.md", b"not what the application wrote"),
+    ]);
+    assert_eq!(decode(&tampered).unwrap(), decode(&file).unwrap());
+}
+
+// ---------------------------------------------------------------- repeatable
+
+#[test]
+fn the_same_document_at_the_same_time_gives_the_same_bytes() {
+    let (doc, bytes, _) = with_asset();
+    let a = encode(&doc, &bytes, T1, APP).unwrap();
+    let b = encode(&doc.clone(), &bytes.clone(), T1, APP).unwrap();
+    assert_eq!(a, b);
+}
+
+#[test]
+fn another_time_changes_only_the_modification_time() {
+    let a = manifest(&save(&sample()));
+    let other = encode(&sample(), &BTreeMap::new(), T2, APP).unwrap();
+    let b = manifest(&other);
+    assert_ne!(a["modifiedAt"], b["modifiedAt"]);
+}
+
+#[test]
+fn entries_carry_the_zip_epoch_and_the_json_is_deflated() {
+    let (doc, bytes, _) = with_asset();
+    let file = encode(&doc, &bytes, T1, APP).unwrap();
+    let mut archive = ZipArchive::new(Cursor::new(&file)).unwrap();
+    for i in 0..archive.len() {
+        let f = archive.by_index(i).unwrap();
+        assert_eq!(
+            f.last_modified(),
+            Some(DateTime::default()),
+            "{:?}",
+            f.name()
+        );
+        let expected = if f.name().unwrap().ends_with(".png") {
+            CompressionMethod::Stored
+        } else {
+            CompressionMethod::Deflated
+        };
+        assert_eq!(f.compression(), expected, "{:?}", f.name());
+    }
+}
+
+// ---------------------------------------------------------------- round trip
+
+#[test]
+fn a_document_reopens_equal() {
+    let doc = sample();
+    let opened = decode(&save(&doc)).unwrap();
+    let mut expected = doc;
+    expected.meta.created_at = Some(T1.to_owned());
+    assert_eq!(opened.document, expected);
+    assert!(opened.assets.is_empty());
+}
+
+#[test]
+fn numbers_reopen_bit_for_bit() {
+    let mut doc = sample();
+    let values = [
+        0.1 + 0.2,
+        1.0 / 3.0,
+        1e-7,
+        123_456_789.123_456_79,
+        f64::MIN_POSITIVE,
+        -0.0,
+        f64::MAX / 3.0,
+    ];
+    doc.shapes = values
+        .iter()
+        .enumerate()
+        .map(|(i, v)| {
+            let mut s = shape(&format!("s-{i}"), "base", None, *v, -*v);
+            s.w = v.abs() + 1.0;
+            s.rotation = *v;
+            s
+        })
+        .collect();
+    let opened = decode(&save(&doc)).unwrap();
+    for (a, b) in doc.shapes.iter().zip(&opened.document.shapes) {
+        for (x, y) in [(a.x, b.x), (a.y, b.y), (a.w, b.w), (a.rotation, b.rotation)] {
+            assert_eq!(x.to_bits(), y.to_bits(), "{x} != {y}");
+        }
+    }
+}
+
+#[test]
+fn the_counter_and_the_paint_order_travel() {
+    let doc = sample();
+    let opened = decode(&save(&doc)).unwrap();
+    assert_eq!(opened.document.next_id, 2);
+    let order: Vec<_> = opened
+        .document
+        .shapes
+        .iter()
+        .map(|s| s.id.0.as_str())
+        .collect();
+    assert_eq!(order, ["base-0", "crewBar-1"]);
+    assert!(!opened.document.settings.non_overlap);
+}
+
+// ---------------------------------------------------------------- assets
+
+#[test]
+fn an_asset_is_stored_under_its_identity_and_survives() {
+    let (doc, bytes, id) = with_asset();
+    let file = encode(&doc, &bytes, T1, APP).unwrap();
+    assert_eq!(entry(&file, &format!("assets/{id}.png")), PNG);
+    let opened = decode(&file).unwrap();
+    assert_eq!(opened.assets, bytes);
+    assert_eq!(opened.document.assets, doc.assets);
+    // Saving again keeps every asset, byte for byte.
+    let again = encode(&opened.document, &opened.assets, T2, APP).unwrap();
+    assert_eq!(entry(&again, &format!("assets/{id}.png")), PNG);
+}
+
+#[test]
+fn a_document_with_no_asset_has_no_assets_folder() {
+    assert!(
+        names(&save(&sample()))
+            .iter()
+            .all(|n| !n.starts_with("assets/"))
+    );
+}
+
+#[test]
+fn encoding_a_declared_asset_without_bytes_fails() {
+    let (doc, _, id) = with_asset();
+    assert_eq!(
+        encode(&doc, &BTreeMap::new(), T1, APP),
+        Err(EncodeError::MissingAsset(id))
+    );
+}
+
+// ---------------------------------------------------------------- refusals
+
+#[test]
+fn a_newer_format_is_refused_as_too_new() {
+    let file = archive(&[
+        ("manifest.json", &manifest_json(2)),
+        ("document.json", &document_json(&sample())),
+    ]);
+    assert_eq!(decode(&file), Err(OpenError::FileFormatTooNew));
+}
+
+#[test]
+fn a_newer_format_is_too_new_even_when_the_rest_is_unreadable() {
+    let file = archive(&[
+        ("manifest.json", &manifest_json(7)),
+        ("document.json", b"{ not json"),
+    ]);
+    assert_eq!(decode(&file), Err(OpenError::FileFormatTooNew));
+}
+
+#[test]
+fn a_file_that_is_not_an_archive_is_invalid() {
+    assert_eq!(decode(b"this is plain text"), Err(OpenError::InvalidFile));
+    assert_eq!(decode(b""), Err(OpenError::InvalidFile));
+}
+
+#[test]
+fn a_missing_document_is_invalid() {
+    let file = archive(&[("manifest.json", &manifest_json(1))]);
+    assert_eq!(decode(&file), Err(OpenError::InvalidFile));
+}
+
+#[test]
+fn a_missing_manifest_is_invalid() {
+    let file = archive(&[("document.json", &document_json(&sample()))]);
+    assert_eq!(decode(&file), Err(OpenError::InvalidFile));
+}
+
+#[test]
+fn an_unreadable_manifest_or_document_is_invalid() {
+    let bad_manifest = archive(&[
+        ("manifest.json", b"{ nope"),
+        ("document.json", &document_json(&sample())),
+    ]);
+    assert_eq!(decode(&bad_manifest), Err(OpenError::InvalidFile));
+    let bad_document = archive(&[
+        ("manifest.json", &manifest_json(1)),
+        ("document.json", b"[1, 2]"),
+    ]);
+    assert_eq!(decode(&bad_document), Err(OpenError::InvalidFile));
+}
+
+#[test]
+fn another_format_name_or_no_version_is_invalid() {
+    let other = serde_json::to_vec(&serde_json::json!({
+        "format": "something-else", "formatVersion": 1, "appVersion": APP,
+        "createdAt": T1, "modifiedAt": T1,
+    }))
+    .unwrap();
+    let file = archive(&[
+        ("manifest.json", &other),
+        ("document.json", &document_json(&sample())),
+    ]);
+    assert_eq!(decode(&file), Err(OpenError::InvalidFile));
+    let no_version = serde_json::to_vec(&serde_json::json!({ "format": "ttufx" })).unwrap();
+    let file = archive(&[
+        ("manifest.json", &no_version),
+        ("document.json", &document_json(&sample())),
+    ]);
+    assert_eq!(decode(&file), Err(OpenError::InvalidFile));
+}
+
+#[test]
+fn a_shape_of_an_undefined_kind_is_invalid() {
+    let mut doc = sample();
+    doc.shapes.push(shape("x-9", "hexagon", None, 0.0, 0.0));
+    let file = archive(&[
+        ("manifest.json", &manifest_json(1)),
+        ("document.json", &document_json(&doc)),
+    ]);
+    assert_eq!(decode(&file), Err(OpenError::InvalidFile));
+}
+
+#[test]
+fn a_declared_asset_that_is_missing_is_invalid() {
+    let (doc, _, _) = with_asset();
+    let file = archive(&[
+        ("manifest.json", &manifest_json(1)),
+        ("document.json", &document_json(&doc)),
+    ]);
+    assert_eq!(decode(&file), Err(OpenError::InvalidFile));
+}
+
+#[test]
+fn an_asset_whose_content_does_not_match_its_identity_is_invalid() {
+    let (doc, _, id) = with_asset();
+    let file = archive(&[
+        ("manifest.json", &manifest_json(1)),
+        ("document.json", &document_json(&doc)),
+        (
+            &format!("assets/{id}.png"),
+            b"other bytes of the same length!!!!!!",
+        ),
+    ]);
+    assert_eq!(decode(&file), Err(OpenError::InvalidFile));
+}
+
+#[test]
+fn an_asset_whose_size_does_not_match_its_declaration_is_invalid() {
+    let (mut doc, _, id) = with_asset();
+    doc.assets[0].size += 1;
+    let file = archive(&[
+        ("manifest.json", &manifest_json(1)),
+        ("document.json", &document_json(&doc)),
+        (&format!("assets/{id}.png"), PNG),
+    ]);
+    assert_eq!(decode(&file), Err(OpenError::InvalidFile));
+}
+
+#[test]
+fn an_entry_that_nothing_declares_is_ignored() {
+    let file = archive(&[
+        ("manifest.json", &manifest_json(1)),
+        ("document.json", &document_json(&sample())),
+        ("notes/extra.txt", b"hello"),
+    ]);
+    assert!(decode(&file).is_ok());
+}

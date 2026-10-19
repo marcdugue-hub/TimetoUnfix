@@ -88,3 +88,24 @@ export async function redoCtrlY(page: Page): Promise<void> {
 export async function pressEscape(page: Page): Promise<void> {
 	await page.keyboard.press('Escape')
 }
+
+/** Chooses a kind in the palette, which arms the creation tool. */
+export async function armTool(page: Page, kind: string): Promise<void> {
+	await page.getByTestId(`palette-${kind}`).click()
+}
+
+/** The keys of the palette buttons that are pressed. */
+export async function pressedTools(page: Page): Promise<string[]> {
+	return page
+		.getByTestId('palette')
+		.locator('button[aria-pressed="true"]')
+		.evaluateAll((nodes) =>
+			nodes.map((n) => n.getAttribute('data-testid')?.replace('palette-', '') ?? ''),
+		)
+}
+
+/** Arms a tool and clicks a document point. */
+export async function createShape(page: Page, kind: string, at: Pt): Promise<void> {
+	await armTool(page, kind)
+	await click(page, at)
+}

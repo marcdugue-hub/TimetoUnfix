@@ -1,14 +1,14 @@
 use super::*;
 use crate::geometry::{BoxSpec, EPSILON, ellipse_polygon, polygons_overlap, rect_polygon};
 use crate::input::Mods;
-use crate::model::{Settings, ShapeKind};
+use board_model::{KindId, Settings};
 
 // ---------------------------------------------------------------- fixtures
 
-fn shape(id: &str, kind: ShapeKind, parent: Option<&str>, b: (f64, f64, f64, f64)) -> Shape {
+fn shape(id: &str, kind: &str, parent: Option<&str>, b: (f64, f64, f64, f64)) -> Shape {
     Shape {
         id: ShapeId::new(id),
-        kind,
+        kind: KindId::new(kind),
         parent: parent.map(ShapeId::new),
         x: b.0,
         y: b.1,
@@ -24,23 +24,14 @@ fn world() -> Editor {
     let mut e = Editor::new();
     e.seed(Document {
         shapes: vec![
-            shape("A", ShapeKind::Base, None, (100.0, 100.0, 200.0, 200.0)),
-            shape("B", ShapeKind::Base, None, (500.0, 100.0, 200.0, 200.0)),
-            shape("C", ShapeKind::Base, None, (100.0, 400.0, 200.0, 200.0)),
-            shape(
-                "m1",
-                ShapeKind::CrewBar,
-                Some("A"),
-                (150.0, 180.0, 100.0, 40.0),
-            ),
-            shape(
-                "o1",
-                ShapeKind::CrewBar,
-                Some("A"),
-                (60.0, 230.0, 280.0, 30.0),
-            ),
+            shape("A", "base", None, (100.0, 100.0, 200.0, 200.0)),
+            shape("B", "base", None, (500.0, 100.0, 200.0, 200.0)),
+            shape("C", "base", None, (100.0, 400.0, 200.0, 200.0)),
+            shape("m1", "crewBar", Some("A"), (150.0, 180.0, 100.0, 40.0)),
+            shape("o1", "crewBar", Some("A"), (60.0, 230.0, 280.0, 30.0)),
         ],
         settings: Settings::default(),
+        ..Document::default()
     });
     e
 }
@@ -99,6 +90,10 @@ fn up(e: &mut Editor, x: f64, y: f64) {
         t: 0.0,
     });
 }
+fn click(e: &mut Editor, x: f64, y: f64) {
+    down(e, x, y, mods());
+    up(e, x, y);
+}
 fn key(e: &mut Editor, k: &str, m: Mods) {
     e.handle(Input::KeyDown {
         key: k.to_owned(),
@@ -140,15 +135,15 @@ fn poly(s: &Shape) -> Vec<crate::geometry::Pt> {
         h: s.h,
         rotation: s.rotation,
     };
-    match s.kind {
-        ShapeKind::Base => ellipse_polygon(&b),
-        ShapeKind::CrewBar => rect_polygon(&b),
+    match s.kind.as_str() {
+        "base" => ellipse_polygon(&b),
+        _ => rect_polygon(&b),
     }
 }
 /// Footprint of a Base: its outline and its members.
 fn footprint(e: &Editor, base: &str) -> Vec<Vec<crate::geometry::Pt>> {
     let mut polys = vec![poly(get(e, base))];
-    polys.extend(e.document().members_of(&id(base)).map(poly));
+    polys.extend(crate::membership::members_of(e.document(), &id(base)).map(poly));
     polys
 }
 fn footprints_overlap(e: &Editor, a: &str, b: &str) -> bool {
@@ -162,7 +157,7 @@ fn footprints_overlap(e: &Editor, a: &str, b: &str) -> bool {
 /// The same world without members: only the outlines can touch.
 fn bases_only() -> Editor {
     let mut e = world();
-    e.doc.shapes.retain(|s| s.kind == ShapeKind::Base);
+    e.doc.shapes.retain(|s| s.kind.as_str() == "base");
     e
 }
 
@@ -511,7 +506,7 @@ fn an_overlapping_pair_can_be_separated() {
 fn contact_does_not_depend_on_zoom() {
     let gap_at = |zoom: f64| {
         let mut e = world();
-        e.doc.shapes.retain(|s| s.kind == ShapeKind::Base);
+        e.doc.shapes.retain(|s| s.kind.as_str() == "base");
         e.camera = Camera {
             x: 0.0,
             y: 0.0,
@@ -737,8 +732,9 @@ fn the_same_events_give_the_same_document() {
 fn seed_replaces_the_document() {
     let mut e = world();
     e.seed(Document {
-        shapes: vec![shape("z", ShapeKind::Base, None, (0.0, 0.0, 10.0, 10.0))],
+        shapes: vec![shape("z", "base", None, (0.0, 0.0, 10.0, 10.0))],
         settings: Settings::default(),
+        ..Document::default()
     });
     let ids: Vec<&str> = e
         .document()
@@ -785,4 +781,148 @@ fn set_camera_places_the_camera_within_the_zoom_bounds() {
     });
     assert_eq!(e.camera().zoom, 8.0);
     assert!(!e.can_undo());
+}
+
+// ---------------------------------------------------------------- history operations
+
+/// A shape that a creation put at the end of the world, recorded the way the editor records it.
+fn with_created_shape() -> Editor {
+    let mut e = world();
+    let created = shape("N", "crewBar", None, (600.0, 500.0, 50.0, 20.0));
+    let index = e.doc.shapes.len();
+    e.doc.shapes.push(created.clone());
+    e.history.record(Entry {
+        ops: vec![crate::history::Op::Create {
+            shape: created,
+            index,
+        }],
+    });
+    e
+}
+
+#[test]
+fn a_shape_removed_by_undo_leaves_the_selection() {
+    let mut e = with_created_shape();
+    click(&mut e, 625.0, 510.0);
+    assert_eq!(sel(&e), ["N"]);
+    key(&mut e, "z", accel());
+    assert!(e.document().find(&id("N")).is_none());
+    assert!(sel(&e).is_empty());
+}
+
+#[test]
+fn undo_and_redo_select_nothing() {
+    let mut e = with_created_shape();
+    key(&mut e, "z", accel());
+    key(
+        &mut e,
+        "z",
+        Mods {
+            accel: true,
+            shift: true,
+            ..Mods::default()
+        },
+    );
+    assert!(e.document().find(&id("N")).is_some());
+    assert!(sel(&e).is_empty());
+}
+
+#[test]
+fn redo_does_not_select_what_it_brings_back() {
+    let mut e = with_created_shape();
+    click(&mut e, 625.0, 510.0);
+    key(&mut e, "z", accel());
+    key(
+        &mut e,
+        "z",
+        Mods {
+            accel: true,
+            shift: true,
+            ..Mods::default()
+        },
+    );
+    assert!(sel(&e).is_empty());
+}
+
+// ---------------------------------------------------------------- the delta after structural changes
+
+fn undo(e: &mut Editor) -> Delta {
+    e.handle(Input::KeyDown {
+        key: "z".to_owned(),
+        mods: accel(),
+        t: 0.0,
+    })
+}
+
+#[test]
+fn removed_lists_the_ids_that_are_no_longer_present() {
+    let mut e = with_created_shape();
+    let d = undo(&mut e);
+    assert_eq!(d.removed, [id("N")]);
+    assert!(d.changed.iter().all(|s| s.id != id("N")));
+}
+
+#[test]
+fn a_shape_deleted_and_restored_within_one_delta_is_not_removed() {
+    let mut e = with_created_shape();
+    e.dirty.insert(id("N"));
+    let d = e.take_delta();
+    assert!(d.removed.is_empty());
+    assert!(d.changed.iter().any(|s| s.id == id("N")));
+}
+
+#[test]
+fn order_is_reported_after_a_structural_change_and_not_after_a_move() {
+    let mut e = with_created_shape();
+    let d = undo(&mut e);
+    let order: Vec<&str> = d
+        .order
+        .as_ref()
+        .expect("order")
+        .iter()
+        .map(|s| s.0.as_str())
+        .collect();
+    assert_eq!(order, ["A", "B", "C", "m1", "o1"]);
+
+    let mut e = world();
+    drag(&mut e, (200.0, 200.0), (210.0, 200.0));
+    let d = undo(&mut e);
+    assert!(d.order.is_none());
+}
+
+#[test]
+fn the_delta_reports_the_armed_tool() {
+    let mut e = world();
+    assert_eq!(e.take_delta().tool, None);
+    let d = e.handle(Input::SetTool {
+        kind: Some("crewBar".to_owned()),
+        t: 0.0,
+    });
+    assert_eq!(d.tool.as_deref(), Some("crewBar"));
+    let d = e.handle(Input::SetTool { kind: None, t: 0.0 });
+    assert_eq!(d.tool, None);
+}
+
+#[test]
+fn an_unknown_kind_does_not_arm_the_tool() {
+    let mut e = world();
+    let d = e.handle(Input::SetTool {
+        kind: Some("nope".to_owned()),
+        t: 0.0,
+    });
+    assert_eq!(d.tool, None);
+}
+
+#[test]
+fn choosing_another_kind_replaces_the_tool() {
+    let mut e = world();
+    e.handle(Input::SetTool {
+        kind: Some("crewBar".to_owned()),
+        t: 0.0,
+    });
+    let d = e.handle(Input::SetTool {
+        kind: Some("turf".to_owned()),
+        t: 0.0,
+    });
+    assert_eq!(d.tool.as_deref(), Some("turf"));
 }

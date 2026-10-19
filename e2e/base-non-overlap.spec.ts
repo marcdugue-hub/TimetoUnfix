@@ -1,14 +1,19 @@
 import { expect, test } from '@playwright/test'
 import {
 	BASES_ONLY,
+	bar,
 	base,
 	click,
+	createShape,
 	drag,
+	lastPressInDocument,
 	moveTo,
 	openEditor,
+	outlineDistance,
 	press,
 	readDocument,
 	readShape,
+	readShapes,
 	release,
 	seed,
 	setCamera,
@@ -153,6 +158,109 @@ test.describe('The non-overlap rule is a document setting', () => {
 		expect((await readDocument(page)).settings?.nonOverlap).toBe(true)
 		await toggle(page).click()
 		expect((await readDocument(page)).settings?.nonOverlap).toBe(false)
+	})
+})
+
+test.describe('A created Base is placed beside the Bases it would overlap', () => {
+	const created = async (page: import('@playwright/test').Page, kind = 'base') => {
+		const all = await readShapes(page)
+		const last = [...all].reverse().find((s) => s.kind === kind)
+		if (!last) throw new Error(`no ${kind} was created`)
+		return last
+	}
+	/** One Base at the default size: center (308, 300), outline from x = 100 to x = 516. */
+	const ONE = { shapes: [base('A', 100, 100, 416, 400)] }
+
+	test('A Base created in free space is centered on the click', async ({ page }) => {
+		await seed(page, ONE)
+		await createShape(page, 'base', { x: 1100, y: 300 })
+		const b = await created(page)
+		const at = await lastPressInDocument(page)
+		expect(Math.abs(b.x + b.w / 2 - at.x)).toBeLessThan(0.01)
+		expect(Math.abs(b.y + b.h / 2 - at.y)).toBeLessThan(0.01)
+	})
+
+	test('A Base created over another is placed beside it', async ({ page }) => {
+		await seed(page, ONE)
+		await createShape(page, 'base', { x: 400, y: 300 })
+		const b = await created(page)
+		expect(outlineDistance(await readShape(page, 'A'), b)).toBeGreaterThan(15)
+		expect(await readShape(page, 'A')).toMatchObject({ x: 100, y: 100 })
+	})
+
+	test('The gap is the padding', async ({ page }) => {
+		await seed(page, ONE)
+		await createShape(page, 'base', { x: 400, y: 300 })
+		const b = await created(page)
+		const centerY = b.y + b.h / 2
+		expect(Math.abs(centerY - 300)).toBeLessThan(1)
+		const a = await readShape(page, 'A')
+		const g = b.x - (a.x + a.w)
+		expect(g).toBeGreaterThanOrEqual(16)
+		expect(g).toBeLessThan(17)
+	})
+
+	test('The new Base is pushed away from the Base it would overlap', async ({ page }) => {
+		await seed(page, ONE)
+		await createShape(page, 'base', { x: 400, y: 300 })
+		const b = await created(page)
+		const a = await readShape(page, 'A')
+		expect(b.x).toBeGreaterThanOrEqual(a.x + a.w)
+	})
+
+	test('Overhanging members count', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100, 416, 400), bar('o', 'A', 20, 280, 580, 40)] })
+		await createShape(page, 'base', { x: 60, y: 300 })
+		const b = await created(page)
+		expect(outlineDistance(await readShape(page, 'o'), b)).toBeGreaterThan(15)
+		expect(outlineDistance(await readShape(page, 'A'), b)).toBeGreaterThan(15)
+	})
+
+	test('Several Bases in the way', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100, 416, 400), base('B', 560, 100, 416, 400)] })
+		await createShape(page, 'base', { x: 538, y: 300 })
+		const b = await created(page)
+		expect(outlineDistance(await readShape(page, 'A'), b)).toBeGreaterThan(15)
+		expect(outlineDistance(await readShape(page, 'B'), b)).toBeGreaterThan(15)
+	})
+
+	test('With the rule off a Base is created where clicked', async ({ page }) => {
+		await seed(page, ONE)
+		await page.getByTestId('non-overlap-switch').click()
+		await createShape(page, 'base', { x: 400, y: 300 })
+		const b = await created(page)
+		const at = await lastPressInDocument(page)
+		expect(Math.abs(b.x + b.w / 2 - at.x)).toBeLessThan(0.01)
+		expect(Math.abs(b.y + b.h / 2 - at.y)).toBeLessThan(0.01)
+		expect(b.x).toBeLessThan((await readShape(page, 'A')).x + 416)
+	})
+
+	test('Other shapes may overlap a Base', async ({ page }) => {
+		await seed(page, ONE)
+		for (const kind of ['crewBar', 'turf']) {
+			await createShape(page, kind, { x: 308, y: kind === 'turf' ? 200 : 300 })
+			const s = await created(page, kind)
+			const at = await lastPressInDocument(page)
+			expect(Math.abs(s.x + s.w / 2 - at.x)).toBeLessThan(0.01)
+			expect(Math.abs(s.y + s.h / 2 - at.y)).toBeLessThan(0.01)
+		}
+	})
+
+	test('Dragging still stops at contact', async ({ page }) => {
+		await seed(page, { shapes: [] })
+		await createShape(page, 'base', { x: 300, y: 300 })
+		await createShape(page, 'base', { x: 1000, y: 300 })
+		const [first, second] = await readShapes(page)
+		if (!first || !second) throw new Error('two Bases expected')
+		await drag(
+			page,
+			{ x: first.x, y: first.y + first.h / 2 },
+			{ x: first.x + 600, y: first.y + first.h / 2 },
+		)
+		const [moved, fixed] = [await readShape(page, first.id), await readShape(page, second.id)]
+		const g = fixed.x - (moved.x + moved.w)
+		expect(g).toBeGreaterThanOrEqual(-1e-6)
+		expect(g).toBeLessThan(1e-3)
 	})
 })
 

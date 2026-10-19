@@ -3,7 +3,21 @@
 //! order and the platform math library.
 
 const SOURCES: &[(&str, &str)] = &[
-    ("model.rs", include_str!("../src/model.rs")),
+    (
+        "board-model/lib.rs",
+        include_str!("../../board-model/src/lib.rs"),
+    ),
+    (
+        "board-model/definitions.rs",
+        include_str!("../../board-model/src/definitions.rs"),
+    ),
+    (
+        "board-file/lib.rs",
+        include_str!("../../board-file/src/lib.rs"),
+    ),
+    ("ids.rs", include_str!("../src/ids.rs")),
+    ("placement.rs", include_str!("../src/placement.rs")),
+    ("membership.rs", include_str!("../src/membership.rs")),
     ("geometry.rs", include_str!("../src/geometry.rs")),
     ("history.rs", include_str!("../src/history.rs")),
     ("editor.rs", include_str!("../src/editor.rs")),

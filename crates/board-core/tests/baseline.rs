@@ -4,7 +4,7 @@
 
 use std::time::Instant;
 
-use board_core::{Document, Editor, Input, Mods, Settings, Shape, ShapeId, ShapeKind};
+use board_core::{Document, Editor, Input, KindId, Mods, Settings, Shape, ShapeId};
 
 fn baseline() -> Document {
     let mut shapes = Vec::new();
@@ -16,7 +16,7 @@ fn baseline() -> Document {
         let y = 100.0 + (n / 5) as f64 * 320.0;
         shapes.push(Shape {
             id: ShapeId::new(name),
-            kind: ShapeKind::Base,
+            kind: KindId::new("base"),
             parent: None,
             x,
             y,
@@ -27,7 +27,7 @@ fn baseline() -> Document {
         for i in 0..19 {
             shapes.push(Shape {
                 id: ShapeId::new(&format!("{name}-m{i}")),
-                kind: ShapeKind::CrewBar,
+                kind: KindId::new("crewBar"),
                 parent: Some(ShapeId::new(name)),
                 x: x + 60.0,
                 y: y + 20.0 + f64::from(i) * 8.0,
@@ -40,6 +40,7 @@ fn baseline() -> Document {
     Document {
         shapes,
         settings: Settings::default(),
+        ..Document::default()
     }
 }
 

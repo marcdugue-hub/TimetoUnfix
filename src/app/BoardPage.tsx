@@ -1,16 +1,29 @@
 import { useEffect, useRef, useState } from 'react'
-import init, { Board } from '../core-pkg/board'
-import { BoardController } from './board/controller'
-import { Scene } from './board/scene'
+import type { OpenCode } from '../core-pkg/board'
+import { webHost } from '../host/web'
+import { detectLanguage, type Key, type Language, translate } from '../i18n'
+import { BoardGateway } from './board/gateway'
 import { DEMO_DOCUMENT } from './demo-document'
 import { exposeE2E, isE2E } from './e2e-hook'
+import { Toolbar } from './Toolbar'
 
-let coreReady: Promise<unknown> | undefined
+/** The host of this page: a plain browser. The desktop shell will give another adapter. */
+const host = webHost()
 
 export function BoardPage() {
 	const svgRef = useRef<SVGSVGElement>(null)
-	const controller = useRef<BoardController | null>(null)
+	const gateway = useRef<BoardGateway | null>(null)
 	const [nonOverlap, setNonOverlap] = useState(true)
+	const [kinds, setKinds] = useState<{ key: string; nameKey: string }[]>([])
+	const [tool, setTool] = useState<string | null>(null)
+	const [alertCode, setAlertCode] = useState<OpenCode | null>(null)
+	// The language is session state of the page: outside the document, the core and the history.
+	const [language, setLanguage] = useState<Language>(() => detectLanguage(host.locale()))
+	const t = (key: Key) => translate(language, key)
+
+	useEffect(() => {
+		document.documentElement.lang = language
+	}, [language])
 
 	useEffect(() => {
 		const root = svgRef.current
@@ -18,12 +31,15 @@ export function BoardPage() {
 		let detach: (() => void) | undefined
 		let unsubscribe: (() => void) | undefined
 		let cancelled = false
-		coreReady ??= init()
-		coreReady.then(() => {
+		BoardGateway.create(root, host).then((c) => {
 			if (cancelled) return
-			const c = new BoardController(new Board(), root, new Scene(root))
-			controller.current = c
-			unsubscribe = c.subscribe((s) => setNonOverlap(s.nonOverlap))
+			gateway.current = c
+			setKinds(c.definitions.map((d) => ({ key: d.key, nameKey: d.nameKey })))
+			unsubscribe = c.subscribe((s) => {
+				setNonOverlap(s.nonOverlap)
+				setTool(s.tool)
+				setAlertCode(s.alert)
+			})
 			detach = c.attach()
 			c.seed(isE2E() ? { shapes: [] } : DEMO_DOCUMENT)
 			exposeE2E(c)
@@ -41,7 +57,7 @@ export function BoardPage() {
 				ref={svgRef}
 				data-testid="board"
 				role="application"
-				aria-label="unFIX board"
+				aria-label={t('board.label')}
 				style={{
 					display: 'block',
 					width: '100%',
@@ -50,16 +66,19 @@ export function BoardPage() {
 					touchAction: 'none',
 				}}
 			/>
-			<button
-				type="button"
-				role="switch"
-				aria-checked={nonOverlap}
-				data-testid="non-overlap-switch"
-				onClick={() => controller.current?.setNonOverlap(!nonOverlap)}
-				style={{ position: 'absolute', top: 12, left: 12, padding: '6px 10px', cursor: 'pointer' }}
-			>
-				Bases do not overlap: {nonOverlap ? 'on' : 'off'}
-			</button>
+			<Toolbar
+				language={language}
+				t={t}
+				kinds={kinds}
+				tool={tool}
+				onTool={(kind) => gateway.current?.setTool(kind)}
+				onOpen={() => void gateway.current?.open()}
+				onSave={() => void gateway.current?.save()}
+				alert={alertCode ? t(`error.${alertCode}`) : null}
+				nonOverlap={nonOverlap}
+				onNonOverlap={(enabled) => gateway.current?.setNonOverlap(enabled)}
+				onLanguage={setLanguage}
+			/>
 		</div>
 	)
 }
