@@ -1,0 +1,24 @@
+[package]
+name = "board-wasm"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "WebAssembly binding of board-core. Exposes the core and nothing else."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[lints.rust]
+# wasm-bindgen's macros expand to unsafe code, so the workspace-wide forbid cannot apply here.
+unsafe_code = "deny"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+
+[dependencies]
+board-core = { path = "../board-core", features = ["ts"] }
+tsify = { version = "0.5.8", features = ["js"] }
+# Exact version: the wasm-bindgen CLI must match the crate (Homebrew wasm-bindgen 0.2.129).
+wasm-bindgen = "=0.2.129"

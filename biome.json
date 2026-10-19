@@ -15,7 +15,10 @@
 			"!assets",
 			"!test-results",
 			"!playwright-report",
-			"!package-lock.json"
+			"!package-lock.json",
+			"!target",
+			"!crates",
+			"!src/core-pkg"
 		]
 	},
 	"formatter": { "indentStyle": "tab", "lineWidth": 100 },
