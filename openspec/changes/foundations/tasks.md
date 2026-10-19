@@ -64,9 +64,9 @@ Working rules for this change:
 
 ## 8. Undo and redo (`undo-redo`)
 
-- [ ] 8.1 Write the failing Playwright tests of `Creating and deleting shapes are undo steps` (7 scenarios) and of the two new scenarios of `Selection, camera and settings are not undo steps` (arming a tool; switching the language, written once the language select exists), and see them fail or prove the passing ones can fail
-- [ ] 8.2 Wire undo and redo to the new operations in the editor (removed ids and paint order in the delta, selection filtered, nothing selected by undo or redo) and verify the 7 tests and the 5 scenarios of the modified requirement pass; mutation check: recording a tool change as a step makes them fail
-- [ ] 8.3 Undo/redo impact of the whole change: re-run all undo scenarios against creation, deletion and placement, and list any gesture that is not exactly one step; run the whole Playwright suite on both projects
+- [x] 8.1 Write the failing Playwright tests of `Creating and deleting shapes are undo steps` (7 scenarios) and of the two new scenarios of `Selection, camera and settings are not undo steps` (arming a tool; switching the language, written once the language select exists), and see them fail or prove the passing ones can fail
+- [x] 8.2 Wire undo and redo to the new operations in the editor (removed ids and paint order in the delta, selection filtered, nothing selected by undo or redo) and verify the 7 tests and the 5 scenarios of the modified requirement pass; mutation check: recording a tool change as a step makes them fail
+- [x] 8.3 Undo/redo impact of the whole change: re-run all undo scenarios against creation, deletion and placement, and list any gesture that is not exactly one step; run the whole Playwright suite on both projects
 
 ## 9. The `.ttufx` codec (`document-file`, cargo first)
 

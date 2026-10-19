@@ -1,15 +1,19 @@
+import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import {
 	armTool,
 	BASES_ONLY,
+	bar,
 	base,
 	click,
 	createShape,
 	drag,
+	dragShapeBy,
 	moveTo,
 	openEditor,
 	press,
 	pressEscape,
+	pressedTools,
 	readHistory,
 	readShape,
 	readShapes,
@@ -17,6 +21,7 @@ import {
 	redoCtrlY,
 	release,
 	seed,
+	selectedIds,
 	undo,
 	WORLD,
 	wheel,
@@ -173,6 +178,23 @@ test.describe('Redo and its shortcuts', () => {
 })
 
 test.describe('Selection, camera and settings are not undo steps', () => {
+	test('Arming a tool is skipped', async ({ page }) => {
+		await drag(page, A_OUTLINE, { x: 130, y: 200 })
+		await armTool(page, 'crewBar')
+		await pressEscape(page)
+		expect(await pressedTools(page)).toEqual([])
+		await undo(page)
+		expect(await xy(page, 'A')).toEqual([100, 100])
+	})
+
+	test('Switching the language is skipped', async ({ page }) => {
+		await drag(page, A_OUTLINE, { x: 130, y: 200 })
+		await page.getByTestId('language-select').selectOption('fr')
+		await undo(page)
+		expect(await xy(page, 'A')).toEqual([100, 100])
+		await expect(page.getByTestId('language-select')).toHaveValue('fr')
+	})
+
 	test('Selection changes are skipped', async ({ page }) => {
 		await drag(page, A_OUTLINE, { x: 130, y: 200 })
 		await click(page, B_OUTLINE)
@@ -199,6 +221,63 @@ test.describe('Selection, camera and settings are not undo steps', () => {
 })
 
 test.describe('Creating and deleting shapes are undo steps', () => {
+	const ids = async (page: Page) => (await readShapes(page)).map((x) => x.id)
+
+	test('Undo removes a created shape', async ({ page }) => {
+		await seed(page, { shapes: [] })
+		await createShape(page, 'crewBar', { x: 500, y: 400 })
+		const made = (await readShapes(page))[0]
+		await undo(page)
+		expect(await readShapes(page)).toHaveLength(0)
+		await expect(page.getByTestId(`shape-${made?.id}`)).toHaveCount(0)
+		expect(await selectedIds(page)).toEqual([])
+	})
+
+	test('Redo brings back the same created shape', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100, 416, 400)] })
+		await createShape(page, 'crewBar', { x: 308, y: 300 })
+		const before = await readShapes(page)
+		await undo(page)
+		await redo(page)
+		expect(await readShapes(page)).toEqual(before)
+		expect(await selectedIds(page)).toEqual([])
+	})
+
+	test('Undo of a deletion restores the paint position', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				bar('b1', undefined, 100, 100, 200, 40),
+				bar('b2', undefined, 100, 200, 200, 40),
+				bar('b3', undefined, 100, 300, 200, 40),
+			],
+		})
+		await click(page, { x: 200, y: 220 })
+		await page.keyboard.press('Delete')
+		expect(await ids(page)).toEqual(['b1', 'b3'])
+		await undo(page)
+		expect(await ids(page)).toEqual(['b1', 'b2', 'b3'])
+		expect(await readShape(page, 'b2')).toMatchObject({ x: 100, y: 200 })
+	})
+
+	test('Undo of a Base deletion restores its members', async ({ page }) => {
+		await click(page, A_OUTLINE)
+		await page.keyboard.press('Delete')
+		expect(await ids(page)).toEqual(['B', 'C'])
+		await undo(page)
+		expect(await ids(page)).toEqual(WORLD.shapes.map((x) => x.id))
+		expect(await readShape(page, 'm1')).toMatchObject({ parent: 'A', x: 150, y: 180 })
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 1 })
+	})
+
+	test('Redo of a deletion deletes again', async ({ page }) => {
+		await click(page, { x: 200, y: 200 })
+		await page.keyboard.press('Delete')
+		await undo(page)
+		expect(await ids(page)).toContain('m1')
+		await redo(page)
+		expect(await ids(page)).not.toContain('m1')
+	})
+
 	test('A created Base placed beside another is restored as placed', async ({ page }) => {
 		await seed(page, { shapes: [base('A', 100, 100, 416, 400)] })
 		await createShape(page, 'base', { x: 400, y: 300 })
@@ -209,5 +288,23 @@ test.describe('Creating and deleting shapes are undo steps', () => {
 		expect(await readShapes(page)).toHaveLength(1)
 		await redo(page)
 		expect((await readShapes(page))[1]).toEqual(placed)
+	})
+
+	test('Creation and deletion are mixed with moves', async ({ page }) => {
+		await seed(page, { shapes: [] })
+		await createShape(page, 'crewBar', { x: 500, y: 400 })
+		const created = (await readShapes(page))[0]
+		if (!created) throw new Error('nothing was created')
+		await dragShapeBy(page, created.id, { x: 120, y: 60 })
+		const moved = await readShape(page, created.id)
+		expect(moved.x).toBeGreaterThan(created.x)
+		await page.keyboard.press('Delete')
+		expect(await readShapes(page)).toHaveLength(0)
+		await undo(page)
+		expect(await readShape(page, created.id)).toEqual(moved)
+		await undo(page)
+		expect(await readShape(page, created.id)).toEqual(created)
+		await undo(page)
+		expect(await readShapes(page)).toHaveLength(0)
 	})
 })
