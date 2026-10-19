@@ -70,7 +70,8 @@ export class BoardGateway {
 	static async create(root: SVGSVGElement): Promise<BoardGateway> {
 		coreReady ??= init()
 		await coreReady
-		return new BoardGateway(new Board(), root, new Scene(root))
+		const board = new Board()
+		return new BoardGateway(board, root, new Scene(root, board.definitions().kinds))
 	}
 
 	// ---------------------------------------------------------------- core calls

@@ -12,6 +12,11 @@ export function bar(
 	return { id, kind: 'crewBar', parent, x, y, w, h }
 }
 
+/** A Turf: the free kind (hit on its surface, no parent, no footprint). */
+export function turf(id: string, x: number, y: number, w: number, h: number): Shape {
+	return { id, kind: 'turf', x, y, w, h }
+}
+
 export function base(id: string, x: number, y: number, w = 200, h = 200): Shape {
 	return { id, kind: 'base', x, y, w, h }
 }

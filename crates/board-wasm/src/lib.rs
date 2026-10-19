@@ -1,7 +1,7 @@
 //! WebAssembly binding of `board-core`. It exposes the core and nothing else: the page forwards
 //! raw input and draws the deltas it gets back.
 
-use board_core::{Camera, Delta, Document, Editor, HistoryCounts, Input, Pt};
+use board_core::{Camera, Definitions, Delta, Document, Editor, HistoryCounts, Input, Pt};
 use tsify::{Ts, Tsify};
 use wasm_bindgen::prelude::*;
 
@@ -24,6 +24,12 @@ impl Board {
         Board {
             editor: Editor::new(),
         }
+    }
+
+    /// The table of definitions of the kinds of shape. The page loads it once at start and draws
+    /// every shape from it.
+    pub fn definitions(&self) -> Result<Ts<Definitions>, JsError> {
+        Ok(Definitions::all().into_ts()?)
     }
 
     /// Replaces the document (fixtures, first paint) and returns the full delta.

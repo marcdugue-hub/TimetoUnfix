@@ -10,7 +10,7 @@ use tsify::Tsify;
 
 pub mod definitions;
 
-pub use definitions::{Primitive, Role, ShapeDef, definition};
+pub use definitions::{Definitions, Primitive, Role, ShapeDef, Size, Style, definition};
 
 /// Stable identifier of a shape. Ids come from the seeded document, never from a random source.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]

@@ -20,10 +20,10 @@ Working rules for this change:
 
 ## 2. Definitions table and drawing from it (`shape-definitions`)
 
-- [ ] 2.1 Write the failing `cargo test`s for the table: every definition has a unique key, a name key `kind.<key>`, positive default size; roles drive hit-testing (Container by outline, Member and Free by surface), footprints and carrying members; a Free shape adds nothing to any footprint; see them fail
-- [ ] 2.2 Write the failing Playwright tests of `Every kind has a definition` that can run now (3 scenarios: free shape hit on its surface, no footprint, moves alone; the palette scenario waits for group 5) and of `Kinds are drawn from their definition` (3 scenarios), seeding a Turf with the e2e hook, and see them fail
-- [ ] 2.3 Add the `turf` definition (Free, square Rect, fill `#d9d9d9`, border `#bfbfbf`, layer 4, default 393 by 112) and the full definition fields (layer, default size, style, name key); complete the Base (layer 2, default 416 by 400) and Crew bar (layer 5, `#fad45a`, default 452 by 44) rows; make the core read roles only; verify the `cargo test`s pass
-- [ ] 2.4 Expose `definitions()` from the binding with a generated type, load it once at start, and make `scene.ts` draw from `primitive` and `style` with no branch on the key; verify the 6 Playwright tests pass and the existing rendering scenarios (`board-core`) still pass
+- [x] 2.1 Write the failing `cargo test`s for the table: every definition has a unique key, a name key `kind.<key>`, positive default size; roles drive hit-testing (Container by outline, Member and Free by surface), footprints and carrying members; a Free shape adds nothing to any footprint; see them fail
+- [x] 2.2 Write the failing Playwright tests of `Every kind has a definition` that can run now (3 scenarios: free shape hit on its surface, no footprint, moves alone; the palette scenario waits for group 5) and of `Kinds are drawn from their definition` (3 scenarios), seeding a Turf with the e2e hook, and see them fail
+- [x] 2.3 Add the `turf` definition (Free, square Rect, fill `#d9d9d9`, border `#bfbfbf`, layer 4, default 393 by 112) and the full definition fields (layer, default size, style, name key); complete the Base (layer 2, default 416 by 400) and Crew bar (layer 5, `#fad45a`, default 452 by 44) rows; make the core read roles only; verify the `cargo test`s pass
+- [x] 2.4 Expose `definitions()` from the binding with a generated type, load it once at start, and make `scene.ts` draw from `primitive` and `style` with no branch on the key; verify the 6 Playwright tests pass and the existing rendering scenarios (`board-core`) still pass
 
 ## 3. History that creates and removes; document additions (cargo first)
 

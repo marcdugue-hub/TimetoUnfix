@@ -13,7 +13,9 @@ pub mod history;
 pub mod input;
 pub mod membership;
 
-pub use board_model::{Document, KindId, Role, Settings, Shape, ShapeId};
+pub use board_model::{
+    Definitions, Document, KindId, Primitive, Role, Settings, Shape, ShapeDef, ShapeId, definition,
+};
 pub use delta::{Camera, Delta, Outline};
 pub use editor::Editor;
 pub use geometry::Pt;
