@@ -23,8 +23,6 @@ Seeds for `/openspec-explore`. Decisions already taken are in `docs/decisions/`;
 
 ## To decide in exploration
 
-- Document format: JSON of our own document model (it already serializes: shapes in paint order and settings) versus a zip bundle with assets; file extension; versioning and migration.
-- Images in files: embedded or referenced.
 - Export: SVG and PNG scope, PDF, selection or whole canvas.
 - Multi-page documents: in or out of v1.
 - Connectors: only between post-its, or between any shapes.
@@ -52,7 +50,7 @@ Seeds for `/openspec-explore`. Decisions already taken are in `docs/decisions/`;
 - Contact tolerance: is touching without overlap acceptable, and with what margin? (Refines the question above.)
 - A Base that already overlaps another when the rule is re-enabled: the spike lets a pair that overlaps at the start of a gesture move freely, so the user can always move Bases apart, and re-enabling moves nothing. Should a gesture be blocked instead, or allowed only while it does not worsen the overlap? No scenario covers it.
 - A member dragged out of Base A across Base B stops at contact until it is re-parented to B at drop. Acceptable, or should the pointer position decide earlier?
-- Placement of pasted, duplicated or created content that would overlap: the spike moves it along the line away from the overlapped Bases to the first free place. Is that the wanted outcome?
+- Placement of pasted or duplicated content that would overlap: created Bases are now placed beside the Bases they overlap (see below); the same rule for paste and duplicate is to specify with those features.
 - Keyboard nudge and rotation of a Base are covered by the same mechanism but have no scenario; to specify when the shapes are real.
 - Post-it below the minimum font size: clip (spike), scroll, or grow the note?
 - Undo skips selection-only steps and redo accepts Ctrl+Y: both are overrides of the engine's defaults, to confirm.
@@ -74,3 +72,25 @@ Seeds for `/openspec-explore`. Decisions already taken are in `docs/decisions/`;
 - Delta size for a Base with hundreds of members, and whether to batch one call per animation frame.
 - Safari pinch (gesture events) and WASM in WKWebView and WebKitGTK: covered by the packaged-app smoke test of the shell.
 - Keep the spike core as the seed of the scaffold, or discard it (design D11 of `core-spike`).
+
+## Answered by foundations (`docs/decisions/0012-file-format-and-layering.md`)
+
+- Document format: one ZIP archive, extension `.ttufx`, with a manifest (format version, application version, dates, optional author and title), `document.json`, a generated README and an `assets/` folder; a version greater than the one known is refused. Saves are repeatable.
+- Images in files: embedded in the one file, stored once each under the SHA-256 of their content. Photos are therefore in the file; whether they are stripped on export belongs to the export change.
+- Created Bases are placed beside the Bases they would overlap, with a padding of 16 document units, pushed along the line from the center of the overlapped footprint to the click; other shapes may overlap a Base; dragging still stops at exact contact.
+- Creation: a palette arms a tool, one click places one shape at the default size of its kind and disarms the tool; Delete and Backspace delete the selection without confirmation; each is one undo step, arming is not.
+- Shape ids come from a counter stored in the document; a reopened document carries on from it.
+- Interface language: French or English from the host locale, switchable, not remembered; unFIX terms stay in English.
+
+## New questions from foundations
+
+- Should author and title have an editing UI (a document properties dialog)? They are written and read back, never invented. Belongs with the document settings menu question.
+- Should the language be remembered, and the last opened file offered again? Needs the shell's preference store.
+- Should Open warn about unsaved changes? Needs dirty tracking; the product stance is "no warnings": to confirm.
+- Should photos lose their EXIF metadata on import? Decided in the images change.
+- Is the Turf the right third kind to keep in the product? It is a proof of the model; the unFIX shapes change can replace or keep it.
+- A Base created between two Bases that are too close for it cannot settle: the search ping-pongs and, after 16 rounds, the Base goes to the right of everything at the click's height. Acceptable, or should it look in other directions first?
+- Pressing the pressed palette button does not disarm the tool (Escape does). Should it toggle?
+- The padding of created Bases (16 units) is a constant in the core: is it the wanted value, and should it be a document setting?
+- The browser cannot save in place: every Save downloads a file. The desktop shell fixes it; is the web build kept as a product or only as the test and development surface?
+- WASM size grew from 284 KB to 686 KB with the codec (decision 0012). Acceptable for a desktop application; to watch when text and shapes land.
