@@ -33,11 +33,11 @@ Working rules for this change:
 
 ## 4. Resize in the core (`shape-resize`, gesture)
 
-- [ ] 4.1 Write the failing `cargo test`s for the resize gesture: a press on each of the eight handles starts a resize after 4 pixels and not before; corners win over edges; no handles for a non-resizable kind, for two shapes, or while editing; the opposite corner or edge is the anchor; Shift keeps the ratio on a corner and does nothing on an edge; Alt resizes about the center; modifiers are read at every move; minimum 60 by 60 with no flip; exact at zoom 0.5 and 2; Escape restores and adds no step; the release records one entry or none; `TextMeasured` raises the minimum height of a resize in progress and keeps the opposite edge; see them fail
-- [ ] 4.2 Add `Gesture::Resizing`, the handle hit test, the resize math, `Input::TextMeasured`, and the history entry in `board-core`; verify the tests of 4.1 pass and the existing gesture tests and fixtures are unchanged
-- [ ] 4.3 Write the failing Playwright tests of `shape-resize`: all 23 scenarios, seeding a post-it with the e2e hook and driving the mouse with `helpers/gestures`; see them fail (the handles are not drawn yet)
+- [x] 4.1 Write the failing `cargo test`s for the resize gesture: a press on each of the eight handles starts a resize after 4 pixels and not before; corners win over edges; no handles for a non-resizable kind, for two shapes, or while editing; the opposite corner or edge is the anchor; Shift keeps the ratio on a corner and does nothing on an edge; Alt resizes about the center; modifiers are read at every move; minimum 60 by 60 with no flip; exact at zoom 0.5 and 2; Escape restores and adds no step; the release records one entry or none; `TextMeasured` raises the minimum height of a resize in progress and keeps the opposite edge; see them fail
+- [x] 4.2 Add `Gesture::Resizing`, the handle hit test, the resize math, `Input::TextMeasured`, and the history entry in `board-core`; verify the tests of 4.1 pass and the existing gesture tests and fixtures are unchanged
+- [x] 4.3 Write the failing Playwright tests of `shape-resize`: all 23 scenarios, seeding a post-it with the e2e hook and driving the mouse with `helpers/gestures`; see them fail (the handles are not drawn yet)
 - [ ] 4.4 Draw the handles and the resize cursors in the scene from the selection outline and the definitions (8 screen pixels at every zoom, hidden when not applicable); verify the 23 Playwright tests pass on both projects. The two scenarios that need text (`The height stops at the text`, `Narrowing makes the post-it taller` of `post-it`) wait for group 7
-- [ ] 4.5 Undo/redo impact of the resize gesture: add the Playwright scenarios `A resize is one step`, and the canceled-resize scenario of `shape-resize`, to `e2e/undo-redo.spec.ts`; verify they pass
+- [x] 4.5 Undo/redo impact of the resize gesture: add the Playwright scenarios `A resize is one step`, and the canceled-resize scenario of `shape-resize`, to `e2e/undo-redo.spec.ts`; verify they pass
 
 ## 5. Edit mode in the core (`post-it`, entering and leaving)
 

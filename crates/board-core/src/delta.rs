@@ -59,4 +59,7 @@ pub struct Delta {
     pub non_overlap: bool,
     /// The kind of the armed creation tool, if any, so that the page marks the pressed button.
     pub tool: Option<String>,
+    /// The page draws the eight resize handles around the selected shape: it is the only selected
+    /// shape, its kind can be resized, and nothing is being dragged.
+    pub handles: bool,
 }

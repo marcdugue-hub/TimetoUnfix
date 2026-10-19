@@ -6,6 +6,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use self::resizing::Resizing;
 use crate::delta::{Camera, Delta, Outline};
 use crate::geometry::{
     BoxSpec, Part, Poly, Pt, TranslateClamp, distance_to_outline, ellipse_polygon, point_in_convex,
@@ -69,6 +70,8 @@ enum Gesture {
     Creating(Creating),
     Pointing(Pointing),
     Translating(Translating),
+    /// A press on a handle of the selected shape (see `editor_resize.rs`).
+    Resizing(Resizing),
     /// Escape was pressed: ignore everything until the pointer is released.
     Canceled,
 }
@@ -188,7 +191,7 @@ impl Editor {
                 mods,
                 ..
             } => self.pointer_down(pt(x, y), mods),
-            Input::PointerMove { x, y, .. } => self.pointer_move(pt(x, y)),
+            Input::PointerMove { x, y, mods, .. } => self.pointer_move(pt(x, y), mods),
             Input::PointerUp { button: 0, .. } => self.pointer_up(),
             Input::Wheel {
                 x, y, dx, dy, mods, ..
@@ -196,6 +199,12 @@ impl Editor {
             Input::KeyDown { key, mods, .. } => self.key_down(&key, mods),
             Input::SetNonOverlap { enabled, .. } => self.doc.settings.non_overlap = enabled,
             Input::SetTool { kind, .. } => self.set_tool(kind),
+            Input::TextMeasured {
+                id,
+                width,
+                min_height,
+                ..
+            } => self.text_measured(&id, width, min_height),
             Input::PointerDown { .. } | Input::PointerUp { .. } | Input::KeyUp { .. } => {}
         }
         self.take_delta()
@@ -313,6 +322,7 @@ impl Editor {
             can_redo: self.history.can_redo(),
             non_overlap: self.doc.settings.non_overlap,
             tool: self.tool.as_ref().map(|k| k.0.clone()),
+            handles: self.handles_visible(),
         }
     }
 
@@ -350,6 +360,9 @@ impl Editor {
             });
             return;
         }
+        if self.press_on_handle(screen, mods) {
+            return;
+        }
         let target = self.hit(press_doc);
         let mut deselect_on_release = false;
         let mut narrow_on_release = false;
@@ -375,7 +388,7 @@ impl Editor {
         });
     }
 
-    fn pointer_move(&mut self, screen: Pt) {
+    fn pointer_move(&mut self, screen: Pt, mods: Mods) {
         match std::mem::take(&mut self.gesture) {
             Gesture::Pointing(p) => {
                 let (dx, dy) = (screen.x - p.press_screen.x, screen.y - p.press_screen.y);
@@ -390,6 +403,10 @@ impl Editor {
             Gesture::Translating(mut t) => {
                 self.translate(&mut t, screen);
                 self.gesture = Gesture::Translating(t);
+            }
+            Gesture::Resizing(mut r) => {
+                self.resize_move(&mut r, screen, mods);
+                self.gesture = Gesture::Resizing(r);
             }
             Gesture::Creating(c) => {
                 let (dx, dy) = (screen.x - c.press_screen.x, screen.y - c.press_screen.y);
@@ -411,6 +428,7 @@ impl Editor {
                 let entry = Entry::between(&t.snapshot, &self.doc);
                 self.history.record(entry);
             }
+            Gesture::Resizing(r) => self.finish_resize(&r),
             Gesture::Pointing(Pointing {
                 target: Some(id),
                 narrow_on_release,
@@ -548,6 +566,10 @@ impl Editor {
                     }
                     self.gesture = Gesture::Canceled;
                 }
+                Gesture::Resizing(r) => {
+                    self.cancel_resize(&r);
+                    self.gesture = Gesture::Canceled;
+                }
                 // The press already started is canceled, so its release creates nothing.
                 Gesture::Creating(_) => {
                     self.tool = None;
@@ -589,6 +611,9 @@ impl Editor {
 
 #[path = "editor_lifecycle.rs"]
 mod lifecycle;
+
+#[path = "editor_resize.rs"]
+mod resizing;
 
 #[cfg(test)]
 #[path = "editor_tests.rs"]

@@ -54,6 +54,23 @@ interface Drawn {
 	signature: string
 }
 
+/** Side of a drawn handle and of the zone around it that shows the resize cursor, in screen pixels. */
+const HANDLE_SIZE = 8
+const HANDLE_ZONE = 12
+const HANDLE_COLOR = '#2f80ed'
+
+/** The handles, edges first so that a corner is on top of an edge when they overlap. */
+const HANDLES = [
+	{ name: 't', col: 0.5, row: 0, cursor: 'ns-resize' },
+	{ name: 'r', col: 1, row: 0.5, cursor: 'ew-resize' },
+	{ name: 'b', col: 0.5, row: 1, cursor: 'ns-resize' },
+	{ name: 'l', col: 0, row: 0.5, cursor: 'ew-resize' },
+	{ name: 'tl', col: 0, row: 0, cursor: 'nwse-resize' },
+	{ name: 'tr', col: 1, row: 0, cursor: 'nesw-resize' },
+	{ name: 'br', col: 1, row: 1, cursor: 'nwse-resize' },
+	{ name: 'bl', col: 0, row: 1, cursor: 'nesw-resize' },
+] as const
+
 /**
  * Draws the deltas of the core as SVG. It decides nothing: positions, order and selection come
  * from the core. Elements are keyed by shape id and only touched when their signature changes.
@@ -62,9 +79,12 @@ export class Scene {
 	private readonly camera: SVGGElement
 	private readonly shapes: SVGGElement
 	private readonly overlay: SVGGElement
+	/** The resize handles: in screen pixels, outside the camera group, so they keep their size. */
+	private readonly handles: SVGGElement
 	private readonly drawn = new Map<string, Drawn>()
 	private readonly outlines = new Map<string, Drawn>()
 	private cameraSignature = ''
+	private handlesSignature = ''
 
 	private readonly definitions = new Map<string, ShapeDef>()
 
@@ -74,7 +94,8 @@ export class Scene {
 		this.shapes = svg('g')
 		this.overlay = svg('g', { 'pointer-events': 'none' })
 		this.camera.append(this.shapes, this.overlay)
-		root.replaceChildren(this.camera)
+		this.handles = svg('g')
+		root.replaceChildren(this.camera, this.handles)
 	}
 
 	apply(delta: Delta): void {
@@ -94,6 +115,7 @@ export class Scene {
 			}
 		this.drawOutlines(delta.selection)
 		this.drawCamera(delta.camera)
+		this.drawHandles(delta)
 	}
 
 	private drawShape(s: Shape): void {
@@ -136,6 +158,57 @@ export class Scene {
 			entry.node.setAttribute('transform', placement(o))
 			entry.node.replaceChildren(geometry(this.definitions.get(o.kind), o.w, o.h, true))
 		}
+	}
+
+	/**
+	 * The eight handles of the selected shape, when the core says they are offered. Each one is a
+	 * small square with a larger transparent zone around it that shows the resize cursor; which
+	 * handle a press hits is decided by the core.
+	 */
+	private drawHandles(delta: Delta): void {
+		const o = delta.handles ? delta.selection[0] : undefined
+		const c = delta.camera
+		const signature = o ? `${o.id},${o.x},${o.y},${o.w},${o.h},${c.x},${c.y},${c.zoom}` : ''
+		if (signature === this.handlesSignature) return
+		this.handlesSignature = signature
+		if (!o) {
+			this.handles.replaceChildren()
+			return
+		}
+		const nodes = HANDLES.map(({ name, col, row, cursor }) => {
+			const x = (o.x + o.w * col - c.x) * c.zoom
+			const y = (o.y + o.h * row - c.y) * c.zoom
+			const node = svg('g', { transform: `translate(${x} ${y})`, style: `cursor: ${cursor}` })
+			const zone = svg('rect', {
+				x: -HANDLE_ZONE / 2,
+				y: -HANDLE_ZONE / 2,
+				width: HANDLE_ZONE,
+				height: HANDLE_ZONE,
+				fill: 'transparent',
+			})
+			zone.setAttribute('data-testid', `handle-hit-${name}`)
+			// A blue square with a white center: no stroke, so that every engine reports 8 pixels.
+			const square = svg('rect', {
+				x: -HANDLE_SIZE / 2,
+				y: -HANDLE_SIZE / 2,
+				width: HANDLE_SIZE,
+				height: HANDLE_SIZE,
+				fill: HANDLE_COLOR,
+				'pointer-events': 'none',
+			})
+			square.setAttribute('data-testid', `handle-${name}`)
+			const center = svg('rect', {
+				x: -HANDLE_SIZE / 2 + 1.5,
+				y: -HANDLE_SIZE / 2 + 1.5,
+				width: HANDLE_SIZE - 3,
+				height: HANDLE_SIZE - 3,
+				fill: '#fff',
+				'pointer-events': 'none',
+			})
+			node.append(zone, square, center)
+			return node
+		})
+		this.handles.replaceChildren(...nodes)
 	}
 
 	private drawCamera(c: Camera): void {

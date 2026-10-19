@@ -11,6 +11,7 @@ import {
 	dragShapeBy,
 	moveTo,
 	openEditor,
+	postIt,
 	press,
 	pressEscape,
 	pressedTools,
@@ -306,5 +307,54 @@ test.describe('Creating and deleting shapes are undo steps', () => {
 		expect(await readShape(page, created.id)).toEqual(created)
 		await undo(page)
 		expect(await readShapes(page)).toHaveLength(0)
+	})
+})
+
+test.describe('Editing text and resizing are undo steps', () => {
+	test.beforeEach(async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100)] })
+		await click(page, { x: 200, y: 200 })
+	})
+
+	test('A resize is one step', async ({ page }) => {
+		await drag(page, { x: 300, y: 300 }, { x: 377, y: 351 })
+		const resized = await readShape(page, 'P')
+		expect(resized).toMatchObject({ w: 277, h: 251 })
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		await undo(page)
+		expect(await readShape(page, 'P')).toMatchObject({ x: 100, y: 100, w: 200, h: 200 })
+		await redo(page)
+		expect(await readShape(page, 'P')).toEqual(resized)
+	})
+})
+
+test.describe('Escape cancels a resize', () => {
+	test.beforeEach(async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100)] })
+		await click(page, { x: 200, y: 200 })
+	})
+
+	test('A canceled resize adds no step', async ({ page }) => {
+		await dragShapeBy(page, 'P', { x: 60, y: 0 })
+		expect(await readShape(page, 'P')).toMatchObject({ x: 160 })
+		await press(page, { x: 360, y: 300 })
+		await moveTo(page, { x: 430, y: 380 })
+		await pressEscape(page)
+		await release(page)
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		await undo(page)
+		expect(await readShape(page, 'P')).toMatchObject({ x: 100, y: 100, w: 200, h: 200 })
+	})
+
+	test('A canceled resize keeps the redo stack', async ({ page }) => {
+		await dragShapeBy(page, 'P', { x: 60, y: 0 })
+		await undo(page)
+		await press(page, { x: 300, y: 300 })
+		await moveTo(page, { x: 380, y: 380 })
+		await pressEscape(page)
+		await release(page)
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 1 })
+		await redo(page)
+		expect(await readShape(page, 'P')).toMatchObject({ x: 160 })
 	})
 })

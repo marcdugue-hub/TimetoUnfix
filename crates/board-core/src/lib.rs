@@ -14,6 +14,7 @@ pub mod ids;
 pub mod input;
 pub mod membership;
 pub mod placement;
+pub mod resize;
 pub mod richtext;
 
 pub use board_model::{
