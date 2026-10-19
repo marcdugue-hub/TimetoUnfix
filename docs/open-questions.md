@@ -74,3 +74,4 @@ Seeds for `/openspec-explore`. Decisions already taken are in `docs/decisions/`;
 - Delta size for a Base with hundreds of members, and whether to batch one call per animation frame.
 - Safari pinch (gesture events) and WASM in WKWebView and WebKitGTK: covered by the packaged-app smoke test of the shell.
 - Keep the spike core as the seed of the scaffold, or discard it (design D11 of `core-spike`).
+
