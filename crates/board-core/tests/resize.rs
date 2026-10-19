@@ -38,13 +38,16 @@ fn selected() -> Editor {
     e
 }
 
-fn box_of(e: &Editor, id: &str) -> (f64, f64, f64, f64) {
+/// A box as `(x, y, w, h)`.
+type Box4 = (f64, f64, f64, f64);
+
+fn box_of(e: &Editor, id: &str) -> Box4 {
     let s = get(e, id);
     (s.x, s.y, s.w, s.h)
 }
 
 /// The screen position of a handle of a box drawn at the camera of the editor.
-fn handle(e: &Editor, h: H, b: (f64, f64, f64, f64)) -> (f64, f64) {
+fn handle(e: &Editor, h: H, b: Box4) -> (f64, f64) {
     let (x, y, w, hh) = b;
     let (px, py) = match h {
         H::Tl => (x, y),
@@ -94,7 +97,7 @@ fn grab_and_move(e: &mut Editor, h: H, offset: (f64, f64), m: Mods) {
     }
 }
 
-fn release_at(e: &mut Editor, h: H, offset: (f64, f64), b: (f64, f64, f64, f64), m: Mods) {
+fn release_at(e: &mut Editor, h: H, offset: (f64, f64), b: Box4, m: Mods) {
     let (x, y) = handle(e, h, b);
     e.handle(Input::PointerUp {
         x: x + offset.0,
@@ -112,7 +115,7 @@ fn resize(e: &mut Editor, h: H, offset: (f64, f64), m: Mods) {
     release_at(e, h, offset, before, m);
 }
 
-fn approx(a: (f64, f64, f64, f64), b: (f64, f64, f64, f64)) {
+fn approx(a: Box4, b: Box4) {
     for (i, (x, y)) in [(a.0, b.0), (a.1, b.1), (a.2, b.2), (a.3, b.3)]
         .into_iter()
         .enumerate()
@@ -291,7 +294,7 @@ fn a_corner_wins_over_an_edge_on_a_post_it_that_is_tiny_on_the_screen() {
 #[test]
 fn the_opposite_corner_or_edge_stays_where_it_is() {
     // (handle, offset in pixels, expected box from 100, 100, 200 by 200)
-    let cases: [(H, (f64, f64), (f64, f64, f64, f64)); 8] = [
+    let cases: [(H, (f64, f64), Box4); 8] = [
         (H::Br, (100.0, 60.0), (100.0, 100.0, 300.0, 260.0)),
         (H::Tl, (-30.0, -20.0), (70.0, 80.0, 230.0, 220.0)),
         (H::Tr, (50.0, -40.0), (100.0, 60.0, 250.0, 240.0)),
