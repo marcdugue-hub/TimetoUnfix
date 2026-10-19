@@ -107,4 +107,4 @@ Working rules for this change:
 
 - [x] 14.1 Write `docs/decisions/0012` (file format and layering: ZIP versus JSON with base64 versus binary, content addressing, repeatable saves, refusal policy, the five crates and their rules, measured sizes), and add it to the `docs/decisions/README.md` index
 - [x] 14.2 Update `AGENTS.md` (layout of the crates and `src/host`, `src/i18n`, the gateway name, the `.ttufx` extension, any new command), `docs/open-questions.md` (answered: images embedded in one file; placement and padding; new questions from the design Open Questions), and `docs/prd.md` (sequencing: foundations done, contents next)
-- [ ] 14.3 Present the result to the owner, in French, with what was verified, what needed a workaround, and the open questions; wait for their go before opening the pull request
+- [x] 14.3 Present the result to the owner, in French, with what was verified, what needed a workaround, and the open questions; wait for their go before opening the pull request

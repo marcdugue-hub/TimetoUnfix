@@ -1,6 +1,6 @@
 # 0012 - The `.ttufx` file format and the layering of the code
 
-**Status**: Proposed (2026-10-19, change `foundations`). Becomes Accepted when the owner gives the go at the end of the change (task 14.3). The owner validated the main choices before the design: the ZIP container, the `.ttufx` extension, the refusal of newer files, strict layers enforced by crates, the `HostAdapter`.
+**Status**: Accepted (2026-10-19, change `foundations`), owner go given on 2026-10-19 (task 14.3), who also found the WASM size fine. The owner validated the main choices before the design: the ZIP container, the `.ttufx` extension, the refusal of newer files, strict layers enforced by crates, the `HostAdapter`.
 
 ## Context
 
@@ -87,7 +87,7 @@ Apple silicon Mac, headless browsers, Rust 1.98.0.
 
 ## Risks carried
 
-- The WASM size is 2.4 times that of the spike; to watch when text and the other shapes land.
+- The WASM size is 2.4 times that of the spike; accepted by the owner, to watch when text and the other shapes land.
 - Saves downloaded by the browser cannot overwrite in place; the desktop shell fixes it behind the same `HostAdapter`.
 - Playwright's WebKit is neither WKWebView nor WebKitGTK: the file chooser and the download are covered for the web adapter only; the packaged-app smoke test covers the shell adapter later.
 - A language, the last opened file and unsaved-changes tracking are not remembered or tracked; they need the shell's preference store and dirty tracking.

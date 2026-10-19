@@ -82,15 +82,16 @@ Seeds for `/openspec-explore`. Decisions already taken are in `docs/decisions/`;
 - Shape ids come from a counter stored in the document; a reopened document carries on from it.
 - Interface language: French or English from the host locale, switchable, not remembered; unFIX terms stay in English.
 
-## New questions from foundations
+## Answered after foundations (owner, 2026-10-19)
 
-- Should author and title have an editing UI (a document properties dialog)? They are written and read back, never invented. Belongs with the document settings menu question.
-- Should the language be remembered, and the last opened file offered again? Needs the shell's preference store.
-- Should Open warn about unsaved changes? Needs dirty tracking; the product stance is "no warnings": to confirm.
-- Should photos lose their EXIF metadata on import? Decided in the images change.
-- Is the Turf the right third kind to keep in the product? It is a proof of the model; the unFIX shapes change can replace or keep it.
-- A Base created between two Bases that are too close for it cannot settle: the search ping-pongs and, after 16 rounds, the Base goes to the right of everything at the click's height. Acceptable, or should it look in other directions first?
-- Pressing the pressed palette button does not disarm the tool (Escape does). Should it toggle?
-- The padding of created Bases (16 units) is a constant in the core: is it the wanted value, and should it be a document setting?
-- The browser cannot save in place: every Save downloads a file. The desktop shell fixes it; is the web build kept as a product or only as the test and development surface?
-- WASM size grew from 284 KB to 686 KB with the codec (decision 0012). Acceptable for a desktop application; to watch when text and shapes land.
+- WASM size (686 KB, 243 KB gzip): fine for the product.
+- The Turf stays as the third kind.
+- EXIF metadata of photos: removed on import. Whether to make it a choice is a preference, see `docs/ux-optimisations.md`.
+- Open warns about unsaved changes: no. Open should open a new window, so the current document is never replaced and no warning is needed (shell work, see `docs/ux-optimisations.md`).
+- The language is remembered in the document (later, see `docs/ux-optimisations.md`).
+- Author and title are edited in the document properties (later, see `docs/ux-optimisations.md`).
+- Browser saves cannot overwrite in place; the desktop shell fixes it behind the same `HostAdapter`.
+
+## Still open from foundations
+
+- A created Base cannot settle when it lands between two Bases that are too close for it: see the placement rule in `docs/ux-optimisations.md`, which replaces the fallback.
