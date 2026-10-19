@@ -86,9 +86,9 @@ Working rules for this change:
 
 ## 11. Interface language scenarios (`i18n`)
 
-- [ ] 11.1 Write the failing Playwright tests of `The interface speaks French or English` (5), `unFIX terms are not translated` (2), `The document holds no interface text` (1) and the language scenario of `Saving is repeatable`, using Playwright's `locale` option, and see them fail
-- [ ] 11.2 Complete the dictionaries (every label, palette name, alert message) and the language switch, and verify the 9 tests pass on both projects
-- [ ] 11.3 Verify the language scenario of `Selection, camera and settings are not undo steps` (written in 8.1) now passes
+- [x] 11.1 Write the failing Playwright tests of `The interface speaks French or English` (5), `unFIX terms are not translated` (2), `The document holds no interface text` (1) and the language scenario of `Saving is repeatable`, using Playwright's `locale` option, and see them fail
+- [x] 11.2 Complete the dictionaries (every label, palette name, alert message) and the language switch, and verify the 9 tests pass on both projects
+- [x] 11.3 Verify the language scenario of `Selection, camera and settings are not undo steps` (written in 8.1) now passes
 
 ## 12. Replay and parity (`board-core`: Deterministic gesture replay)
 

@@ -146,6 +146,19 @@ test.describe('Saving is repeatable', () => {
 	})
 })
 
+test.describe('Saving is repeatable (language)', () => {
+	test('The language does not change the file', async ({ page }) => {
+		await fresh(page)
+		await seed(page, { shapes: [] })
+		await createShape(page, 'base', { x: 400, y: 300 })
+		await page.getByTestId('language-select').selectOption('fr')
+		const french = await saveFile(page)
+		await page.getByTestId('language-select').selectOption('en')
+		const english = await saveFile(page)
+		expect(Buffer.from(french.bytes).equals(Buffer.from(english.bytes))).toBe(true)
+	})
+})
+
 test.describe('Opening a document', () => {
 	test.beforeEach(async ({ page }) => {
 		await fresh(page)
