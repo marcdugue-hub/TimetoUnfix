@@ -1,0 +1,84 @@
+//! `board-core` / Deterministic gesture replay / Replay runs without a browser.
+//!
+//! Each fixture was recorded from a real session in the browser by `e2e/replay-fixtures.spec.ts`:
+//! the starting document, the raw input events, and the document, history and selection the page
+//! ended with. Replaying the events here, with no browser and no page, must give exactly the same
+//! state: the same `f64` bits, not a tolerance. The Playwright side replays the same files in
+//! Chromium and WebKit, so one set of fixtures proves parity across native, WASM and both engines.
+
+use std::path::PathBuf;
+
+use board_core::{Camera, Document, Editor, HistoryCounts, Input};
+use serde::Deserialize;
+
+#[derive(Deserialize)]
+struct Expected {
+    document: Document,
+    history: HistoryCounts,
+    selection: Vec<String>,
+    camera: Camera,
+}
+
+#[derive(Deserialize)]
+struct Fixture {
+    name: String,
+    document: Document,
+    camera: Option<Camera>,
+    log: Vec<Input>,
+    expected: Expected,
+}
+
+fn fixtures() -> Vec<Fixture> {
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+    let mut paths: Vec<PathBuf> = std::fs::read_dir(&dir)
+        .expect("fixtures directory")
+        .map(|e| e.expect("entry").path())
+        .filter(|p| p.extension().is_some_and(|x| x == "json"))
+        .collect();
+    paths.sort();
+    paths
+        .iter()
+        .map(|p| {
+            let text = std::fs::read_to_string(p).expect("readable fixture");
+            serde_json::from_str(&text).unwrap_or_else(|e| panic!("{}: {e}", p.display()))
+        })
+        .collect()
+}
+
+#[test]
+fn replay_runs_without_a_browser() {
+    let all = fixtures();
+    assert!(
+        all.len() >= 2,
+        "expected the recorded fixtures, found {}",
+        all.len()
+    );
+    for f in all {
+        let mut editor = Editor::new();
+        editor.seed(f.document);
+        if let Some(camera) = f.camera {
+            editor.set_camera(camera);
+        }
+        for input in f.log {
+            editor.handle(input);
+        }
+        assert_eq!(
+            editor.document(),
+            &f.expected.document,
+            "{}: document",
+            f.name
+        );
+        assert_eq!(
+            HistoryCounts {
+                undo: editor.undo_count(),
+                redo: editor.redo_count()
+            },
+            f.expected.history,
+            "{}: history",
+            f.name
+        );
+        let selection: Vec<String> = editor.selection().iter().map(|s| s.0.clone()).collect();
+        assert_eq!(selection, f.expected.selection, "{}: selection", f.name);
+        assert_eq!(editor.camera(), f.expected.camera, "{}: camera", f.name);
+    }
+}

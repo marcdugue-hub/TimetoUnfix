@@ -21,7 +21,7 @@ Working rules for this change:
 - [x] 2.1 Write the failing smoke test `Harness › Board page mounts` (`e2e/harness.spec.ts`: the page shows an SVG board and `window.__e2e.ready` becomes true) and see it fail
 - [x] 2.2 Replace the tldraw page by the thin board shell, define the `window.__e2e` contract (`ready`, `seed`, `readDocument`, `readHistory`, `toScreen`, `eventLog`, `clearLog`, `replay`, `perf`), remove `tldraw` from `package.json`, and verify the smoke test passes on both projects
 - [x] 2.3 Rebuild `openEditor`, `seed`, `readShapes` and `toScreen` in `e2e/helpers` on the new contract, delete the tldraw-specific helpers and their self-tests, keep `drag`, undo and redo, and verify the helper self-test passes on both projects
-- [ ] 2.4 Update `AGENTS.md` (commands: cargo and WASM build, the e2e fixture flag; "Built on tldraw" wording) and verify each listed command runs
+- [x] 2.4 Update `AGENTS.md` (commands: cargo and WASM build, the e2e fixture flag; "Built on tldraw" wording) and verify each listed command runs
 
 ## 3. Core: model, geometry, history (cargo first)
 
@@ -73,9 +73,9 @@ Working rules for this change:
 
 ## 8. Replay and parity (`board-core`: Deterministic gesture replay)
 
-- [ ] 8.1 Write the failing tests of `Deterministic gesture replay` (4 scenarios): the Playwright tests in a fresh page, and the `cargo test` `Replay runs without a browser` reading the committed fixture; see them fail
-- [ ] 8.2 Implement the event recorder, `replay(log)` and the fixture generator (`UPDATE_FIXTURES=1`) that writes the starting document, the log and the expected final state; commit the fixtures
-- [ ] 8.3 Verify the 4 scenarios pass, including bit-exact equality between native, WASM in `chromium` and WASM in `webkit`, and record any float difference found (C2)
+- [x] 8.1 Write the failing tests of `Deterministic gesture replay` (4 scenarios): the Playwright tests in a fresh page, and the `cargo test` `Replay runs without a browser` reading the committed fixture; see them fail
+- [x] 8.2 Implement the event recorder, `replay(log)` and the fixture generator (`UPDATE_FIXTURES=1`) that writes the starting document, the log and the expected final state; commit the fixtures
+- [x] 8.3 Verify the 4 scenarios pass, including bit-exact equality between native, WASM in `chromium` and WASM in `webkit`, and record any float difference found (C2)
 
 ## 9. Fluidity and measures (`board-core`: Interaction stays fluid at baseline size)
 

@@ -21,4 +21,4 @@ tsify = { version = "0.5.8", features = ["js"], optional = true }
 wasm-bindgen = { version = "=0.2.129", optional = true }
 
 [dev-dependencies]
-serde_json = "1"
+serde_json = { version = "1", features = ["float_roundtrip"] }
