@@ -316,6 +316,29 @@ test.describe('Editing text and resizing are undo steps', () => {
 		await click(page, { x: 200, y: 200 })
 	})
 
+	test('An edit session that changes nothing is not a step', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100), postIt('Q', 400, 100)] })
+		await dragShapeBy(page, 'P', { x: 0, y: 150 })
+		await click(page, { x: 500, y: 200 })
+		await page.keyboard.press('Enter')
+		await pressEscape(page)
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		await undo(page)
+		expect(await readShape(page, 'P')).toMatchObject({ x: 100, y: 100 })
+	})
+
+	test('An edit session that changes nothing keeps the redo stack', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100), postIt('Q', 400, 100)] })
+		await dragShapeBy(page, 'P', { x: 0, y: 150 })
+		await undo(page)
+		await click(page, { x: 500, y: 200 })
+		await page.keyboard.press('Enter')
+		await pressEscape(page)
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 1 })
+		await redo(page)
+		expect(await readShape(page, 'P')).toMatchObject({ y: 250 })
+	})
+
 	test('A resize is one step', async ({ page }) => {
 		await drag(page, { x: 300, y: 300 }, { x: 377, y: 351 })
 		const resized = await readShape(page, 'P')

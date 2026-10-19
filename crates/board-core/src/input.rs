@@ -74,4 +74,14 @@ pub enum Input {
         min_height: f64,
         t: f64,
     },
+    /// The edit session of the page ends: this is the text of the shape open for editing, as the
+    /// page's editor wrote it, and `min_height` the height it needs at the smallest font size at
+    /// the width of the shape. The core stores the canonical text, grows the height if needed and
+    /// records one history entry (rich-post-it, design D3).
+    #[serde(rename_all = "camelCase")]
+    CommitText {
+        text: String,
+        min_height: f64,
+        t: f64,
+    },
 }

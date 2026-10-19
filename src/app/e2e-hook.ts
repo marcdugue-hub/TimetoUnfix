@@ -53,8 +53,7 @@ export function exposeE2E(c: BoardGateway): void {
 		readHistory: () => c.board.history(),
 		readSelection: () => c.board.selection(),
 		readCamera: () => c.board.camera(),
-		// Wired to the core in group 5 (`Delta.editing`): nothing opens before that.
-		readEditing: () => null,
+		readEditing: () => c.editing(),
 		toScreen: (p) => c.toClient(c.board.to_screen(p.x, p.y)),
 		seedAsset: (mime, bytes) => c.board.add_asset(mime, new Uint8Array(bytes)),
 		readAssets: () =>

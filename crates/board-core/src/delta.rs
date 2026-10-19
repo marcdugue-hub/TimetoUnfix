@@ -62,4 +62,6 @@ pub struct Delta {
     /// The page draws the eight resize handles around the selected shape: it is the only selected
     /// shape, its kind can be resized, and nothing is being dragged.
     pub handles: bool,
+    /// The shape open for editing, so that the page mounts the text editor over it.
+    pub editing: Option<ShapeId>,
 }

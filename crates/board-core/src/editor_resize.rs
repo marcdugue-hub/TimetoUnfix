@@ -35,7 +35,7 @@ impl Editor {
     /// The shape whose handles are offered: the only selected shape, when its kind can be resized,
     /// nothing is being dragged and no creation tool is armed.
     fn resizable(&self) -> Option<&Shape> {
-        if !matches!(self.gesture, Gesture::Idle) || self.tool.is_some() {
+        if !matches!(self.gesture, Gesture::Idle) || self.tool.is_some() || self.editing.is_some() {
             return None;
         }
         let [id] = self.selection.as_slice() else {

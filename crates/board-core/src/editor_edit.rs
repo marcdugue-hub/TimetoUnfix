@@ -1,0 +1,92 @@
+//! The edit mode: which shape is open for editing, the double click that opens it, and the commit
+//! that ends a session (rich-post-it, design D3). The text editor lives in the page; the core
+//! only holds the state and the one history entry a session makes.
+
+use board_model::{ShapeId, definition};
+
+use super::{DRAG_DISTANCE, Editor};
+use crate::geometry::Pt;
+use crate::history::{Entry, Op};
+use crate::richtext;
+
+/// Milliseconds between the presses of a double click, read from the timestamps of the events.
+const DOUBLE_CLICK_MS: f64 = 450.0;
+
+/// A click on a shape, kept to recognize the second click of a double click.
+#[derive(Debug)]
+pub(super) struct Click {
+    id: ShapeId,
+    screen: Pt,
+    t: f64,
+}
+
+impl Editor {
+    /// Opens a shape for editing if its kind carries text. The shape becomes the only selected one.
+    pub(super) fn open_for_editing(&mut self, id: &ShapeId) {
+        let carries_text = self
+            .doc
+            .find(id)
+            .and_then(|s| definition(&s.kind))
+            .is_some_and(|d| d.text.is_some());
+        if carries_text {
+            self.editing = Some(id.clone());
+            self.selection = vec![id.clone()];
+        }
+    }
+
+    /// Enter: opens the only selected shape when its kind carries text.
+    pub(super) fn open_selected(&mut self) {
+        if let [id] = self.selection.clone().as_slice() {
+            self.open_for_editing(id);
+        }
+    }
+
+    /// A click on a shape, pressed at `screen` at time `t`: the second of a double click opens
+    /// the shape, any other is kept to be the first.
+    pub(super) fn register_click(&mut self, id: ShapeId, screen: Pt, t: f64) {
+        let double = self.last_click.as_ref().is_some_and(|c| {
+            let (dx, dy) = (screen.x - c.screen.x, screen.y - c.screen.y);
+            c.id == id
+                && (0.0..=DOUBLE_CLICK_MS).contains(&(t - c.t))
+                && dx * dx + dy * dy <= DRAG_DISTANCE * DRAG_DISTANCE
+        });
+        if double {
+            self.last_click = None;
+            self.open_for_editing(&id);
+        } else {
+            self.last_click = Some(Click { id, screen, t });
+        }
+    }
+
+    /// Ends the session: the text is stored in its canonical form (none when it is empty), the
+    /// height grows to hold it and never shrinks, and the whole session is one history entry, or
+    /// none when the shape is as it was.
+    pub(super) fn commit_text(&mut self, text: &str, min_height: f64) {
+        let Some(id) = self.editing.take() else {
+            return;
+        };
+        let Some(before) = self.doc.find(&id).cloned() else {
+            return;
+        };
+        let canonical = richtext::canonical(text);
+        let mut after = before.clone();
+        // A text that reads the same as the stored one is left as it is: opening a shape and
+        // leaving it again is not a change.
+        if richtext::canonical(before.text.as_deref().unwrap_or("")) != canonical {
+            after.text = (!canonical.is_empty()).then_some(canonical);
+        }
+        if min_height.is_finite() {
+            after.h = before.h.max(min_height);
+        }
+        if after == before {
+            return;
+        }
+        if let Some(slot) = self.doc.find_mut(&id) {
+            *slot = after.clone();
+        }
+        self.history.record(Entry {
+            ops: vec![Op::Modify { before, after }],
+        });
+        self.dirty.insert(id);
+    }
+}

@@ -25,6 +25,7 @@ const SOURCES: &[(&str, &str)] = &[
     ("delta.rs", include_str!("../src/delta.rs")),
     ("richtext.rs", include_str!("../src/richtext.rs")),
     ("resize.rs", include_str!("../src/resize.rs")),
+    ("editor_edit.rs", include_str!("../src/editor_edit.rs")),
     ("editor_resize.rs", include_str!("../src/editor_resize.rs")),
 ];
 

@@ -152,6 +152,22 @@ export class BoardGateway {
 		}
 	}
 
+	/** The shape open for editing, as the last delta of the core says. */
+	editing(): string | null {
+		return this.lastDelta?.editing ?? null
+	}
+
+	/**
+	 * Ends the edit session: the core stores the text and closes the mode. Until the text editor
+	 * is mounted (group 7) the text handed back is the one the shape already holds.
+	 */
+	endEdit(): void {
+		const id = this.editing()
+		if (id === null) return
+		const text = this.board.document().shapes.find((s) => s.id === id)?.text ?? ''
+		this.send({ type: 'commitText', text, minHeight: 0, t: performance.now() })
+	}
+
 	/** How many files the host has given and the core has answered, for the test hook. */
 	openCount(): number {
 		return this.opens
@@ -296,13 +312,29 @@ export class BoardGateway {
 				t: e.timeStamp,
 			})
 		}
+		// A press outside the text ends the edit session first, then acts as it would have.
+		const outside = (e: PointerEvent) => {
+			if (this.editing() === null) return
+			if (e.target instanceof Element && e.target.closest('[data-text-ui]')) return
+			this.endEdit()
+		}
 		const keydown = (e: KeyboardEvent) => {
 			const mods = modsOf(e)
 			const k = e.key.toLowerCase()
+			// While a shape is open the keys belong to its text: only Escape reaches the board.
+			if (this.editing() !== null) {
+				if (k === 'escape') {
+					e.preventDefault()
+					this.endEdit()
+				}
+				return
+			}
 			if ((mods.accel && (k === 'z' || k === 'y')) || (mods.ctrl && k === 'y')) e.preventDefault()
 			// Safari goes back in the page history on Backspace, which would drop the board.
 			if (k === 'backspace' || k === 'delete') e.preventDefault()
 			this.send({ type: 'keyDown', key: e.key, mods, t: e.timeStamp })
+			// Enter opened a shape: the key must not reach the text that now has the focus.
+			if (k === 'enter' && this.editing() !== null) e.preventDefault()
 		}
 		const keyup = (e: KeyboardEvent) => {
 			this.send({ type: 'keyUp', key: e.key, mods: modsOf(e), t: e.timeStamp })
@@ -311,6 +343,7 @@ export class BoardGateway {
 		root.addEventListener('pointermove', move)
 		root.addEventListener('pointerup', up)
 		root.addEventListener('wheel', wheel, { passive: false })
+		document.addEventListener('pointerdown', outside, true)
 		window.addEventListener('keydown', keydown)
 		window.addEventListener('keyup', keyup)
 		return () => {
@@ -318,6 +351,7 @@ export class BoardGateway {
 			root.removeEventListener('pointermove', move)
 			root.removeEventListener('pointerup', up)
 			root.removeEventListener('wheel', wheel)
+			document.removeEventListener('pointerdown', outside, true)
 			window.removeEventListener('keydown', keydown)
 			window.removeEventListener('keyup', keyup)
 		}
