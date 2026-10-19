@@ -1,6 +1,6 @@
 # 0002 - tldraw as the canvas engine
 
-**Status**: Accepted (2026-10-11); amended (2026-10-11), see "Amendment: containment and spike scope"
+**Status**: Superseded by [0010](0010-drop-tldraw-own-board.md) (2026-10-19). Was: Accepted (2026-10-11); amended (2026-10-11), see "Amendment: containment and spike scope". The amendment's rules about Bases (non-overlap, membership, layering) remain product requirements.
 
 ## Context
 

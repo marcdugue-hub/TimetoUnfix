@@ -5,7 +5,7 @@ Short architecture decision records. Not loaded by default: read the one you nee
 | # | Decision | Status |
 |---|---|---|
 | [0001](0001-stack-and-deferred-shell.md) | Web UI in TypeScript; desktop shell chosen after the spike | Accepted |
-| [0002](0002-canvas-engine-tldraw.md) | tldraw as the canvas engine | Accepted |
+| [0002](0002-canvas-engine-tldraw.md) | tldraw as the canvas engine | Superseded by 0010 |
 | [0003](0003-testing-strategy.md) | Test levels, Playwright, TDD rules | Accepted |
 | [0004](0004-licensing-and-assets.md) | Licenses and visual assets | Accepted |
 | [0005](0005-context-architecture.md) | How agent context is organized | Accepted |
@@ -13,5 +13,6 @@ Short architecture decision records. Not loaded by default: read the one you nee
 | [0007](0007-git-workflow.md) | Git workflow | Accepted |
 | [0008](0008-tldraw-spike-findings.md) | tldraw spike: verdict per risk, workarounds, measures | Proposed |
 | [0009](0009-ci-github-actions.md) | CI on GitHub Actions: Linux only, two jobs, no branch protection | Accepted |
+| [0010](0010-drop-tldraw-own-board.md) | Drop tldraw (license tied to a domain), build our own board; Rust/WASM core to validate | Proposed |
 
 Dates: all decided on 2026-10-11 during the initial discovery session and the spike that followed.
