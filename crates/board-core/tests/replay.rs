@@ -100,7 +100,10 @@ fn replay_covers_creation_and_deletion() {
         .iter()
         .filter(|i| matches!(i, Input::SetTool { kind: Some(_), .. }))
         .count();
-    assert!(tools >= 4, "the session arms a tool for each creation, found {tools}");
+    assert!(
+        tools >= 4,
+        "the session arms a tool for each creation, found {tools}"
+    );
     assert!(
         f.log
             .iter()
