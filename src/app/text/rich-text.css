@@ -1,0 +1,54 @@
+/*
+ * The look of formatted text (rich-post-it, design D5 and D6). One class for the text drawn in a
+ * shape, for the text editor and for the element that measures, so that all three break the lines
+ * in the same places. The font size is set on the element by the page (the fit), never here.
+ */
+.rich-text {
+	font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+	line-height: 1.3;
+	color: #1f1f1f;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	text-align: left;
+}
+
+.rich-text p,
+.rich-text h1,
+.rich-text h2,
+.rich-text h3,
+.rich-text ul,
+.rich-text li {
+	margin: 0;
+}
+
+.rich-text h1,
+.rich-text h2,
+.rich-text h3 {
+	font-weight: 700;
+}
+
+.rich-text h1 {
+	font-size: 2em;
+}
+
+.rich-text h2 {
+	font-size: 1.5em;
+}
+
+.rich-text h3 {
+	font-size: 1.25em;
+}
+
+.rich-text ul {
+	padding-left: 1.2em;
+	list-style: disc;
+}
+
+.rich-text a {
+	color: #1a5fb4;
+	text-decoration: underline;
+}
+
+.rich-text u {
+	text-decoration: underline;
+}

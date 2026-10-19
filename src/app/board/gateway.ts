@@ -7,6 +7,7 @@ import init, {
 	type Mods,
 	type OpenCode,
 	type OpenResult,
+	read_text,
 	type ShapeDef,
 } from '../../core-pkg/board'
 import type { HostAdapter } from '../../host'
@@ -89,7 +90,7 @@ export class BoardGateway {
 		await coreReady
 		const board = new Board()
 		const { kinds } = board.definitions()
-		return new BoardGateway(board, kinds, root, new Scene(root, kinds), host)
+		return new BoardGateway(board, kinds, root, new Scene(root, kinds, { read: read_text }), host)
 	}
 
 	// ---------------------------------------------------------------- core calls
@@ -107,7 +108,25 @@ export class BoardGateway {
 			this.perfHandles.push(t1 - t0)
 			this.perfDraws.push(performance.now() - t1)
 		}
+		// The core has no layout: after each step of a resize of a shape with text, the page says
+		// how tall the text needs the box to be at the new width, in the same task so that the
+		// intermediate state is never painted. A replay carries these inputs in its log.
+		if (record && input.type === 'pointerMove' && delta.resizing) return this.measureResized(delta)
 		return delta
+	}
+
+	private measureResized(delta: Delta): Delta {
+		const id = delta.resizing
+		const outline = delta.selection.find((o) => o.id === id)
+		const minHeight = id && outline ? this.scene.neededHeight(id, outline.w) : undefined
+		if (!id || minHeight === undefined || !outline) return delta
+		return this.send({
+			type: 'textMeasured',
+			id,
+			width: outline.w,
+			minHeight,
+			t: performance.now(),
+		})
 	}
 
 	seed(doc: Document): void {

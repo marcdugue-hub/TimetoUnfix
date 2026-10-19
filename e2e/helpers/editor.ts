@@ -149,3 +149,35 @@ export async function lastPressInDocument(page: Page): Promise<Pt> {
 	const cam = await readCamera(page)
 	return { x: press.x / cam.zoom + cam.x, y: press.y / cam.zoom + cam.y }
 }
+
+/** The font size the page drew the text of a shape with, in document units, or null if no text is drawn. */
+export async function fontSizeOf(page: Page, id: string): Promise<number | null> {
+	const text = page.getByTestId(`text-${id}`)
+	if ((await text.count()) === 0) return null
+	return Number(await text.getAttribute('data-fontsize'))
+}
+
+/** The box of the characters drawn for a shape, in client pixels, or null if no text is drawn. */
+export async function textBox(page: Page, id: string): Promise<Rect | null> {
+	return page.evaluate((shapeId) => {
+		const el = document.querySelector(`[data-testid="text-${shapeId}"]`)
+		if (!el) return null
+		const range = document.createRange()
+		range.selectNodeContents(el)
+		const r = range.getBoundingClientRect()
+		return { x: r.left, y: r.top, w: r.width, h: r.height }
+	}, id)
+}
+
+/** The box of a shape on the screen, from the document and the camera. */
+export async function screenBox(page: Page, id: string): Promise<Rect> {
+	const s = await readShape(page, id)
+	const at = await toScreen(page, { x: s.x, y: s.y })
+	const zoom = (await readCamera(page)).zoom
+	return { x: at.x, y: at.y, w: s.w * zoom, h: s.h * zoom }
+}
+
+/** A text of `n` words, for a paragraph that fills a post-it. */
+export function words(n: number): string {
+	return Array.from({ length: n }, (_, i) => `mot${i % 10}`).join(' ')
+}

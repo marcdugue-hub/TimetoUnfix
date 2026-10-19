@@ -64,4 +64,7 @@ pub struct Delta {
     pub handles: bool,
     /// The shape open for editing, so that the page mounts the text editor over it.
     pub editing: Option<ShapeId>,
+    /// The shape under a resize that has started, so that the page can measure its text at the
+    /// new width and hand the measure back (`Input::TextMeasured`).
+    pub resizing: Option<ShapeId>,
 }

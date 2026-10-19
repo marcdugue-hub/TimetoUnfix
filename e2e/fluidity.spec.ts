@@ -3,16 +3,19 @@ import { expect, test } from '@playwright/test'
 import type { PerfStats } from '../src/app/board/gateway'
 import {
 	baselineDocument,
+	click,
 	leftOf,
 	moveTo,
 	openEditor,
 	type Pt,
+	postIt,
 	press,
 	readShape,
 	release,
 	seed,
 	setCamera,
 	wheel,
+	words,
 } from './helpers'
 
 /**
@@ -146,6 +149,31 @@ test.describe('Interaction stays fluid at baseline size', () => {
 		}
 		const stats = await stopPerf(page)
 		await report('camera zoom', idle, stats, testInfo)
+		expectFramesFluid(testInfo, stats, idle)
+	})
+
+	test('Resize of a shape with text at baseline size', async ({ page }, testInfo) => {
+		await prepare(page)
+		const doc = baselineDocument()
+		// A post-it with a paragraph of 200 words, far from the Bases, resized by its corner: each
+		// move measures the text at the new width and hands the measure back to the core.
+		doc.shapes.push(postIt('PT', 1800, 100, 300, 400, words(200)))
+		await seed(page, doc)
+		await setCamera(page, { x: 0, y: 0, zoom: 0.6 })
+		await page.waitForTimeout(300)
+		await click(page, { x: 1950, y: 300 })
+		const idle = await idleFrame(page)
+		await startPerf(page)
+		await press(page, { x: 2100, y: 500 })
+		for (let i = 1; i <= MOVES; i++)
+			await moveTo(page, { x: 2100 + (250 * i) / MOVES, y: 500 + (200 * i) / MOVES }, 1)
+		const grown = await readShape(page, 'PT')
+		await release(page)
+		const stats = await stopPerf(page)
+		await report('resize of a shape with text', idle, stats, testInfo)
+		expect(grown.w).toBeGreaterThan(500)
+		expect(stats.moves.length).toBeGreaterThanOrEqual(MOVES)
+		expect(percentile(stats.moves, 0.95)).toBeLessThanOrEqual(MOVE_P95_MS)
 		expectFramesFluid(testInfo, stats, idle)
 	})
 })

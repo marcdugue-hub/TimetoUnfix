@@ -352,6 +352,7 @@ impl Editor {
             tool: self.tool.as_ref().map(|k| k.0.clone()),
             handles: self.handles_visible(),
             editing: self.editing.clone(),
+            resizing: self.resizing_shape(),
         }
     }
 

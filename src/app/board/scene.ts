@@ -1,6 +1,10 @@
-import type { Camera, Delta, Outline, Shape, ShapeDef } from '../../core-pkg/board'
+import type { Camera, Delta, Outline, RichText, Shape, ShapeDef } from '../../core-pkg/board'
+import { FitCache, fitFontSize, neededHeight } from '../text/fit'
+import { richTextToHtml } from '../text/html'
+import { DomMeasure } from '../text/measure'
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
+const XHTML_NS = 'http://www.w3.org/1999/xhtml'
 const SELECTION_COLOR = '#2f80ed'
 
 function svg<K extends keyof SVGElementTagNameMap>(
@@ -49,9 +53,25 @@ function geometry(def: ShapeDef | undefined, w: number, h: number, selected: boo
 	}
 }
 
-interface Drawn {
+interface Outlined {
 	node: SVGGElement
 	signature: string
+}
+
+interface Drawn {
+	node: SVGGElement
+	/** Where the shape is: it changes at every step of a move. */
+	place: string
+	/** What it looks like: its size and its text. */
+	content: string
+}
+
+/**
+ * What the scene needs from the core to draw text: the structure of a text string. The scene
+ * imports no value from the core package, so the gateway hands this over.
+ */
+export interface TextCodec {
+	read(text: string): RichText
 }
 
 /** Side of a drawn handle and of the zone around it that shows the resize cursor, in screen pixels. */
@@ -82,13 +102,22 @@ export class Scene {
 	/** The resize handles: in screen pixels, outside the camera group, so they keep their size. */
 	private readonly handles: SVGGElement
 	private readonly drawn = new Map<string, Drawn>()
-	private readonly outlines = new Map<string, Drawn>()
+	private readonly outlines = new Map<string, Outlined>()
 	private cameraSignature = ''
 	private handlesSignature = ''
 
 	private readonly definitions = new Map<string, ShapeDef>()
+	private readonly measure = new DomMeasure()
+	private readonly fits = new FitCache()
+	private readonly htmls = new Map<string, string>()
+	/** The kind and the text of every drawn shape that carries text, for measuring it. */
+	private readonly texts = new Map<string, { kind: string; text: string }>()
 
-	constructor(root: SVGSVGElement, definitions: readonly ShapeDef[]) {
+	constructor(
+		root: SVGSVGElement,
+		definitions: readonly ShapeDef[],
+		private readonly codec: TextCodec,
+	) {
 		for (const def of definitions) this.definitions.set(def.key, def)
 		this.camera = svg('g')
 		this.shapes = svg('g')
@@ -102,10 +131,12 @@ export class Scene {
 		if (delta.reset) {
 			this.shapes.replaceChildren()
 			this.drawn.clear()
+			this.texts.clear()
 		}
 		for (const id of delta.removed) {
 			this.drawn.get(id)?.node.remove()
 			this.drawn.delete(id)
+			this.texts.delete(id)
 		}
 		for (const shape of delta.changed) this.drawShape(shape)
 		if (delta.order)
@@ -120,20 +151,86 @@ export class Scene {
 
 	private drawShape(s: Shape): void {
 		const rotation = s.rotation ?? 0
-		const signature = `${s.x},${s.y},${s.w},${s.h},${rotation}`
 		let entry = this.drawn.get(s.id)
 		if (!entry) {
 			const node = svg('g', { 'data-shape-id': s.id, 'data-kind': s.kind })
 			node.setAttribute('data-testid', `shape-${s.id}`)
-			node.append(geometry(this.definitions.get(s.kind), s.w, s.h, false))
 			this.shapes.append(node)
-			entry = { node, signature: '' }
+			entry = { node, place: '', content: '' }
 			this.drawn.set(s.id, entry)
 		}
-		if (entry.signature === signature) return
-		entry.signature = signature
-		entry.node.setAttribute('transform', placement({ ...s, rotation }))
-		entry.node.replaceChildren(geometry(this.definitions.get(s.kind), s.w, s.h, false))
+		const place = `${s.x},${s.y},${rotation}`
+		if (entry.place !== place) {
+			entry.place = place
+			entry.node.setAttribute('transform', placement({ ...s, rotation }))
+		}
+		const content = `${s.w},${s.h},${s.text ?? ''}`
+		if (entry.content !== content) {
+			entry.content = content
+			entry.node.replaceChildren(
+				geometry(this.definitions.get(s.kind), s.w, s.h, false),
+				...this.textNodes(s),
+			)
+		}
+	}
+
+	/** The HTML of a text string, from the structure the core gives. */
+	private htmlOf(text: string): string {
+		let html = this.htmls.get(text)
+		if (html === undefined) {
+			html = richTextToHtml(this.codec.read(text))
+			if (this.htmls.size > 200) this.htmls.clear()
+			this.htmls.set(text, html)
+		}
+		return html
+	}
+
+	/**
+	 * The text of a shape that carries text, drawn in a `foreignObject` the size of the shape. The
+	 * font size is the largest that fits the box (derived here, never stored) and is set in
+	 * document units, so that it is the same at every zoom. The element takes no pointer event:
+	 * the shape is hit as a whole.
+	 */
+	private textNodes(s: Shape): SVGElement[] {
+		const spec = this.definitions.get(s.kind)?.text
+		if (!spec) return []
+		const text = s.text ?? ''
+		this.texts.set(s.id, { kind: s.kind, text })
+		const html = text === '' ? richTextToHtml({ paragraphs: [] }) : this.htmlOf(text)
+		// A post-it with no text uses the largest size, whatever the box.
+		const size =
+			text === ''
+				? spec.maxFont
+				: this.fits.get(FitCache.key(text, s.w, s.h), () => {
+						this.measure.setHtml(html)
+						return fitFontSize(this.measure, spec, s.w, s.h)
+					})
+		const object = svg('foreignObject', {
+			width: s.w,
+			height: s.h,
+			style: 'overflow: visible; pointer-events: none',
+		})
+		const div = document.createElementNS(XHTML_NS, 'div') as HTMLDivElement
+		div.className = 'rich-text'
+		div.setAttribute('data-testid', `text-${s.id}`)
+		div.setAttribute('data-fontsize', String(size))
+		div.style.cssText = `box-sizing:border-box;width:${s.w}px;height:${s.h}px;padding:${spec.padding}px;font-size:${size}px`
+		div.innerHTML = html
+		object.append(div)
+		return [object]
+	}
+
+	/**
+	 * The height that the text of a drawn shape needs at the smallest font size in a box of the
+	 * given width, or `undefined` for a shape that carries no text. The page hands it to the core
+	 * as data (`TextMeasured`), because the core has no layout.
+	 */
+	neededHeight(id: string, width: number): number | undefined {
+		const drawn = this.texts.get(id)
+		const spec = drawn && this.definitions.get(drawn.kind)?.text
+		if (!drawn || !spec) return undefined
+		this.measure.setHtml(drawn.text === '' ? '' : this.htmlOf(drawn.text))
+		return neededHeight(this.measure, spec, width)
 	}
 
 	private drawOutlines(selection: Outline[]): void {

@@ -3,7 +3,7 @@
 //! `Delta.handles` and the outline; which handle a press hits is decided here, so that a replay
 //! reproduces it.
 
-use board_model::{Shape, definition};
+use board_model::{Shape, ShapeId, definition};
 
 use super::{DRAG_DISTANCE, Editor, Gesture};
 use crate::geometry::{Pt, pt};
@@ -45,6 +45,14 @@ impl Editor {
         let resizable = definition(&shape.kind)?.resize.is_some();
         // Handles are offered for upright shapes only; no kind rotates yet.
         (resizable && shape.rotation == 0.0).then_some(shape)
+    }
+
+    /// The shape whose resize has started.
+    pub(super) fn resizing_shape(&self) -> Option<ShapeId> {
+        match &self.gesture {
+            Gesture::Resizing(r) if r.started => Some(r.snapshot.id.clone()),
+            _ => None,
+        }
     }
 
     pub(super) fn handles_visible(&self) -> bool {
