@@ -1,7 +1,5 @@
-import type { Camera, Delta, Outline, RichText, Shape, ShapeDef } from '../../core-pkg/board'
-import { FitCache, fitFontSize, neededHeight } from '../text/fit'
-import { richTextToHtml } from '../text/html'
-import { DomMeasure } from '../text/measure'
+import type { Camera, Delta, Outline, Shape, ShapeDef } from '../../core-pkg/board'
+import type { TextLayout } from '../text/layout'
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
 const XHTML_NS = 'http://www.w3.org/1999/xhtml'
@@ -66,14 +64,6 @@ interface Drawn {
 	content: string
 }
 
-/**
- * What the scene needs from the core to draw text: the structure of a text string. The scene
- * imports no value from the core package, so the gateway hands this over.
- */
-export interface TextCodec {
-	read(text: string): RichText
-}
-
 /** Side of a drawn handle and of the zone around it that shows the resize cursor, in screen pixels. */
 const HANDLE_SIZE = 8
 const HANDLE_ZONE = 12
@@ -107,16 +97,18 @@ export class Scene {
 	private handlesSignature = ''
 
 	private readonly definitions = new Map<string, ShapeDef>()
-	private readonly measure = new DomMeasure()
-	private readonly fits = new FitCache()
-	private readonly htmls = new Map<string, string>()
-	/** The kind and the text of every drawn shape that carries text, for measuring it. */
-	private readonly texts = new Map<string, { kind: string; text: string }>()
+	/** The last data of every drawn shape, to draw it again when what surrounds it changes. */
+	private readonly data = new Map<string, Shape>()
+	private selection: Outline[] = []
+	/** The shape open for editing: its drawn text is hidden, the editor shows it instead. */
+	private editing: string | null = null
+	/** The height a shape open for editing needs, when it is more than the document says. */
+	private growth: { id: string; h: number } | null = null
 
 	constructor(
 		root: SVGSVGElement,
 		definitions: readonly ShapeDef[],
-		private readonly codec: TextCodec,
+		private readonly layout: TextLayout,
 	) {
 		for (const def of definitions) this.definitions.set(def.key, def)
 		this.camera = svg('g')
@@ -131,12 +123,12 @@ export class Scene {
 		if (delta.reset) {
 			this.shapes.replaceChildren()
 			this.drawn.clear()
-			this.texts.clear()
+			this.data.clear()
 		}
 		for (const id of delta.removed) {
 			this.drawn.get(id)?.node.remove()
 			this.drawn.delete(id)
-			this.texts.delete(id)
+			this.data.delete(id)
 		}
 		for (const shape of delta.changed) this.drawShape(shape)
 		if (delta.order)
@@ -149,7 +141,37 @@ export class Scene {
 		this.drawHandles(delta)
 	}
 
+	/** The shape open for editing, or none. Its drawn text is hidden while the editor shows it. */
+	setEditing(id: string | null): void {
+		const before = this.editing
+		this.editing = id
+		for (const changed of [before, id]) this.redraw(changed)
+	}
+
+	/**
+	 * The height the open shape needs to show its text, drawn at once while the user types, or
+	 * `null` to draw the height of the document. The document only learns it when the edit mode is
+	 * left.
+	 */
+	setGrowth(growth: { id: string; h: number } | null): void {
+		const before = this.growth?.id ?? null
+		this.growth = growth
+		for (const changed of [before, growth?.id ?? null]) this.redraw(changed)
+		this.drawOutlines(this.selection)
+	}
+
+	private redraw(id: string | null): void {
+		const shape = id === null ? undefined : this.data.get(id)
+		if (shape) this.drawShape(shape)
+	}
+
+	/** The height a shape is drawn with: the document's, or more if its open text needs it. */
+	private heightOf(id: string, h: number): number {
+		return this.growth?.id === id ? Math.max(h, this.growth.h) : h
+	}
+
 	private drawShape(s: Shape): void {
+		this.data.set(s.id, s)
 		const rotation = s.rotation ?? 0
 		let entry = this.drawn.get(s.id)
 		if (!entry) {
@@ -164,25 +186,16 @@ export class Scene {
 			entry.place = place
 			entry.node.setAttribute('transform', placement({ ...s, rotation }))
 		}
-		const content = `${s.w},${s.h},${s.text ?? ''}`
+		const h = this.heightOf(s.id, s.h)
+		const hidden = this.editing === s.id
+		const content = `${s.w},${h},${s.h},${s.text ?? ''},${hidden}`
 		if (entry.content !== content) {
 			entry.content = content
 			entry.node.replaceChildren(
-				geometry(this.definitions.get(s.kind), s.w, s.h, false),
-				...this.textNodes(s),
+				geometry(this.definitions.get(s.kind), s.w, h, false),
+				...this.textNodes(s, h, hidden),
 			)
 		}
-	}
-
-	/** The HTML of a text string, from the structure the core gives. */
-	private htmlOf(text: string): string {
-		let html = this.htmls.get(text)
-		if (html === undefined) {
-			html = richTextToHtml(this.codec.read(text))
-			if (this.htmls.size > 200) this.htmls.clear()
-			this.htmls.set(text, html)
-		}
-		return html
 	}
 
 	/**
@@ -191,33 +204,35 @@ export class Scene {
 	 * document units, so that it is the same at every zoom. The element takes no pointer event:
 	 * the shape is hit as a whole.
 	 */
-	private textNodes(s: Shape): SVGElement[] {
+	private textNodes(s: Shape, h: number, hidden: boolean): SVGElement[] {
 		const spec = this.definitions.get(s.kind)?.text
 		if (!spec) return []
 		const text = s.text ?? ''
-		this.texts.set(s.id, { kind: s.kind, text })
-		const html = text === '' ? richTextToHtml({ paragraphs: [] }) : this.htmlOf(text)
-		// A post-it with no text uses the largest size, whatever the box.
-		const size =
-			text === ''
-				? spec.maxFont
-				: this.fits.get(FitCache.key(text, s.w, s.h), () => {
-						this.measure.setHtml(html)
-						return fitFontSize(this.measure, spec, s.w, s.h)
-					})
+		const size = this.layout.fit(spec, text, s.w, s.h)
 		const object = svg('foreignObject', {
 			width: s.w,
-			height: s.h,
+			height: h,
 			style: 'overflow: visible; pointer-events: none',
 		})
 		const div = document.createElementNS(XHTML_NS, 'div') as HTMLDivElement
 		div.className = 'rich-text'
 		div.setAttribute('data-testid', `text-${s.id}`)
 		div.setAttribute('data-fontsize', String(size))
-		div.style.cssText = `box-sizing:border-box;width:${s.w}px;height:${s.h}px;padding:${spec.padding}px;font-size:${size}px`
-		div.innerHTML = html
+		div.style.cssText = `box-sizing:border-box;width:${s.w}px;height:${h}px;padding:${spec.padding}px;font-size:${size}px${hidden ? ';visibility:hidden' : ''}`
+		div.innerHTML = text === '' ? '<p><br></p>' : this.layout.htmlOf(text)
 		object.append(div)
 		return [object]
+	}
+
+	/** The text string of a drawn shape, or the empty string. */
+	textOf(id: string): string {
+		return this.data.get(id)?.text ?? ''
+	}
+
+	/** The font size of a text in a box of a kind that carries text, computed afresh (for the test hook). */
+	fitFor(kind: string, text: string, w: number, h: number): number | undefined {
+		const spec = this.definitions.get(kind)?.text
+		return spec ? this.layout.fitNow(spec, text, w, h) : undefined
 	}
 
 	/**
@@ -226,21 +241,21 @@ export class Scene {
 	 * as data (`TextMeasured`), because the core has no layout.
 	 */
 	neededHeight(id: string, width: number): number | undefined {
-		const drawn = this.texts.get(id)
-		const spec = drawn && this.definitions.get(drawn.kind)?.text
-		if (!drawn || !spec) return undefined
-		this.measure.setHtml(drawn.text === '' ? '' : this.htmlOf(drawn.text))
-		return neededHeight(this.measure, spec, width)
+		const shape = this.data.get(id)
+		const spec = shape && this.definitions.get(shape.kind)?.text
+		return shape && spec ? this.layout.needed(spec, shape.text ?? '', width) : undefined
 	}
 
 	private drawOutlines(selection: Outline[]): void {
+		this.selection = selection
 		const keep = new Set(selection.map((o) => o.id))
 		for (const [id, entry] of this.outlines) {
 			if (keep.has(id)) continue
 			entry.node.remove()
 			this.outlines.delete(id)
 		}
-		for (const o of selection) {
+		for (const outline of selection) {
+			const o = { ...outline, h: this.heightOf(outline.id, outline.h) }
 			const signature = `${o.x},${o.y},${o.w},${o.h},${o.rotation}`
 			let entry = this.outlines.get(o.id)
 			if (!entry) {

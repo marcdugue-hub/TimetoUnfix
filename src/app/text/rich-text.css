@@ -52,3 +52,11 @@
 .rich-text u {
 	text-decoration: underline;
 }
+
+/* The editor: it fills the element placed over the shape, so a press anywhere in the note puts the caret in the text. */
+.rich-text.ProseMirror {
+	box-sizing: border-box;
+	width: 100%;
+	min-height: 100%;
+	outline: none;
+}

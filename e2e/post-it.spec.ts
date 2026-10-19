@@ -1,13 +1,23 @@
+import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import {
 	armTool,
+	bar,
+	base,
 	click,
 	drag,
+	dragShapeBy,
 	editingId,
+	editorFontSize,
+	editorText,
+	fitFor,
 	fontSizeOf,
+	lineStarts,
 	openEditor,
 	postIt,
+	pressedTools,
 	readDocument,
+	readShape,
 	readShapes,
 	screenBox,
 	seed,
@@ -16,8 +26,14 @@ import {
 	textBox,
 	toScreen,
 	turf,
+	undo,
+	wheel,
 	words,
 } from './helpers'
+
+async function isMacPlatform(page: Page): Promise<boolean> {
+	return page.evaluate(() => /Mac/i.test(navigator.platform))
+}
 
 test.beforeEach(async ({ page }) => {
 	await openEditor(page)
@@ -167,5 +183,337 @@ test.describe('A post-it shows its formatted text', () => {
 		await page.mouse.click(strong.x + strong.width / 2, strong.y + strong.height / 2)
 		expect(await selectedIds(page)).toEqual(['P'])
 		expect(await editingId(page)).toBeNull()
+	})
+})
+
+/** A post-it that is selected and then opened with Enter. */
+async function open(page: Page, at = { x: 200, y: 200 }) {
+	await click(page, at)
+	await page.keyboard.press('Enter')
+	expect(await editingId(page)).not.toBeNull()
+}
+
+const textOf = async (page: Page, id = 'P') => (await readShape(page, id)).text
+
+test.describe('A created post-it opens for editing', () => {
+	test('A created post-it is open for editing', async ({ page }) => {
+		await armTool(page, 'postIt')
+		await click(page, { x: 400, y: 300 })
+		const created = (await readShapes(page))[0]
+		expect(created).toMatchObject({ kind: 'postIt', x: 300, y: 200, w: 200, h: 200 })
+		expect(await selectedIds(page)).toEqual([created?.id])
+		expect(await pressedTools(page)).toEqual([])
+		expect(await editingId(page)).toBe(created?.id)
+		await expect(page.getByTestId('text-editor-input')).toBeFocused()
+	})
+
+	test('Typing right after creation loses no character', async ({ page }) => {
+		await armTool(page, 'postIt')
+		await click(page, { x: 400, y: 300 })
+		await page.keyboard.type('Bonjour')
+		await page.keyboard.press('Escape')
+		const created = (await readShapes(page))[0]
+		expect(created?.text).toBe('Bonjour')
+	})
+
+	test('An empty post-it is kept', async ({ page }) => {
+		await armTool(page, 'postIt')
+		await click(page, { x: 400, y: 300 })
+		await page.keyboard.press('Escape')
+		const shapes = await readShapes(page)
+		expect(shapes).toHaveLength(1)
+		expect(shapes[0]?.text).toBeUndefined()
+		expect(await selectedIds(page)).toEqual([shapes[0]?.id])
+		expect(await editingId(page)).toBeNull()
+	})
+})
+
+test.describe('Entering the edit mode', () => {
+	test.beforeEach(async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100, 200, 200, 'Alpha')] })
+	})
+
+	test('Double click opens the post-it', async ({ page }) => {
+		const at = await toScreen(page, { x: 200, y: 200 })
+		await page.mouse.dblclick(at.x, at.y)
+		expect(await editingId(page)).toBe('P')
+		expect(await editorText(page)).toBe('Alpha')
+	})
+
+	test('Enter opens the selected post-it', async ({ page }) => {
+		await click(page, { x: 200, y: 200 })
+		await page.keyboard.press('Enter')
+		expect(await editingId(page)).toBe('P')
+		expect(await editorText(page)).toBe('Alpha')
+	})
+
+	test('The caret starts at the end', async ({ page }) => {
+		await open(page)
+		await page.keyboard.type('!')
+		await page.keyboard.press('Escape')
+		expect(await textOf(page)).toBe('Alpha!')
+	})
+
+	test('Typing right after a double click loses nothing', async ({ page }) => {
+		const at = await toScreen(page, { x: 200, y: 200 })
+		await page.mouse.dblclick(at.x, at.y)
+		await page.keyboard.type('Beta')
+		await page.keyboard.press('Escape')
+		expect(await textOf(page)).toBe('AlphaBeta')
+	})
+})
+
+test.describe('Leaving the edit mode', () => {
+	test.beforeEach(async ({ page }) => {
+		await seed(page, {
+			shapes: [postIt('P', 100, 100), turf('T', 500, 100, 200, 100)],
+		})
+	})
+
+	test('Escape keeps the text and the selection', async ({ page }) => {
+		await open(page)
+		await page.keyboard.type('Plan')
+		await page.keyboard.press('Escape')
+		expect(await editingId(page)).toBeNull()
+		expect(await textOf(page)).toBe('Plan')
+		expect(await selectedIds(page)).toEqual(['P'])
+	})
+
+	test('A click on the canvas keeps the text', async ({ page }) => {
+		await open(page)
+		await page.keyboard.type('Plan')
+		await click(page, { x: 600, y: 600 })
+		expect(await editingId(page)).toBeNull()
+		expect(await textOf(page)).toBe('Plan')
+		expect(await selectedIds(page)).toEqual([])
+	})
+
+	test('A click on another shape selects it', async ({ page }) => {
+		await open(page)
+		await page.keyboard.type('Plan')
+		await click(page, { x: 600, y: 150 })
+		expect(await editingId(page)).toBeNull()
+		expect(await textOf(page)).toBe('Plan')
+		expect(await selectedIds(page)).toEqual(['T'])
+	})
+
+	test('A palette button leaves the edit mode and arms the tool', async ({ page }) => {
+		await open(page)
+		await page.keyboard.type('Plan')
+		await page.getByTestId('palette-turf').click()
+		expect(await editingId(page)).toBeNull()
+		expect(await textOf(page)).toBe('Plan')
+		expect(await pressedTools(page)).toEqual(['turf'])
+	})
+})
+
+test.describe('While editing, the keyboard and the pointer belong to the text', () => {
+	test.beforeEach(async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100)] })
+	})
+
+	test('Backspace erases text and keeps the shape', async ({ page }) => {
+		await open(page)
+		await page.keyboard.type('ab')
+		await page.keyboard.press('Backspace')
+		expect(await editorText(page)).toBe('a')
+		expect(await readShapes(page)).toHaveLength(1)
+	})
+
+	test('Fast keys are all applied', async ({ page }) => {
+		await open(page)
+		const line = 'abcdefghijklmnopqrstuvwxyz0123456789ABCD'
+		await page.keyboard.type(line)
+		for (let i = 0; i < 16; i++) await page.keyboard.press('ArrowLeft')
+		await page.keyboard.type('X')
+		await page.keyboard.press('Escape')
+		expect(await textOf(page)).toBe(`${line.slice(0, 24)}X${line.slice(24)}`)
+	})
+
+	test('A drag inside the open post-it selects text', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100, 200, 200, 'Alpha beta gamma')] })
+		await open(page)
+		const before = await readShape(page, 'P')
+		const box = await page.getByTestId('text-editor-input').boundingBox()
+		if (!box) throw new Error('no editor')
+		const y = box.y + 24
+		await page.mouse.move(box.x + 16, y)
+		await page.mouse.down()
+		await page.mouse.move(box.x + 120, y, { steps: 8 })
+		await page.mouse.up()
+		const selected = await page.evaluate(() => window.getSelection()?.toString() ?? '')
+		expect(selected.length).toBeGreaterThan(0)
+		expect(await readShape(page, 'P')).toEqual(before)
+		expect(await editingId(page)).toBe('P')
+	})
+
+	test('The camera still moves', async ({ page }) => {
+		await open(page)
+		const before = (await page.evaluate(() => window.__e2e?.readCamera())) ?? {
+			x: 0,
+			y: 0,
+			zoom: 1,
+		}
+		await wheel(page, { x: 600, y: 500 }, { y: 120 })
+		await wheel(page, { x: 600, y: 500 }, { y: -100 }, { ctrl: true })
+		// The wheel over the open post-it itself moves the camera too.
+		await wheel(page, { x: 200, y: 200 }, { x: 30 })
+		const after = (await page.evaluate(() => window.__e2e?.readCamera())) ?? before
+		expect(after).not.toEqual(before)
+		expect(after.zoom).not.toBe(before.zoom)
+		expect(await editingId(page)).toBe('P')
+		const box = await screenBox(page, 'P')
+		const editor = await page.getByTestId('text-editor').boundingBox()
+		expect(editor?.x).toBeCloseTo(box.x, 0)
+		expect(editor?.y).toBeCloseTo(box.y, 0)
+		expect(editor?.width).toBeCloseTo(box.w, 0)
+		expect(editor?.height).toBeCloseTo(box.h, 0)
+	})
+})
+
+test.describe('The text is fitted to the post-it', () => {
+	test('A short text is large and a long text is small', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100), postIt('Q', 400, 100)] })
+		await open(page)
+		await page.keyboard.type('Oui')
+		await page.keyboard.press('Escape')
+		await open(page, { x: 500, y: 200 })
+		await page.keyboard.type('Oui ')
+		await page.keyboard.insertText(words(300))
+		await page.keyboard.press('Escape')
+		const short = await fontSizeOf(page, 'P')
+		const long = await fontSizeOf(page, 'Q')
+		expect(short).toBeGreaterThan(long ?? 0)
+		for (const size of [short, long]) {
+			expect(size).toBeGreaterThanOrEqual(8)
+			expect(size).toBeLessThanOrEqual(72)
+		}
+	})
+
+	test('The text fits the box', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100)] })
+		await open(page)
+		await page.keyboard.type('Premier paragraphe du plan')
+		await page.keyboard.press('Enter')
+		await page.keyboard.type('Deuxieme paragraphe avec quelques mots de plus')
+		await page.keyboard.press('Enter')
+		await page.keyboard.type('Troisieme')
+		await page.keyboard.press('Escape')
+		const box = await screenBox(page, 'P')
+		const text = await textBox(page, 'P')
+		if (!text) throw new Error('no text')
+		expect(text.y + text.h).toBeLessThanOrEqual(box.y + box.h - 12 + 1)
+		expect(text.x + text.w).toBeLessThanOrEqual(box.x + box.w - 12 + 1)
+		// One size more would not fit: the page computes the fit afresh for one size more.
+		const size = (await fontSizeOf(page, 'P')) ?? 0
+		const bigger = await page.evaluate((px) => {
+			const el = document.querySelector('[data-testid="text-P"]')
+			if (!el) return Number.NaN
+			const clone = el.cloneNode(true) as HTMLElement
+			clone.style.cssText = `position:fixed;left:-9999px;top:0;visibility:hidden;box-sizing:content-box;padding:0;height:auto;width:176px;font-size:${px + 1}px`
+			document.body.append(clone)
+			const h = clone.getBoundingClientRect().height
+			clone.remove()
+			return h
+		}, size)
+		expect(bigger).toBeGreaterThan(176)
+	})
+
+	test('No intermediate size is drawn', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100)] })
+		await open(page)
+		await page.evaluate(() => {
+			const el = document.querySelector('[data-testid="text-editor-input"]')
+			const seen: string[] = []
+			;(window as unknown as { __sizes: string[] }).__sizes = seen
+			new MutationObserver(() => seen.push(el?.getAttribute('data-fontsize') ?? '')).observe(
+				el as Element,
+				{ attributes: true, attributeFilter: ['data-fontsize'] },
+			)
+		})
+		const typed = 'Les mots du plan de la semaine prochaine'.slice(0, 30)
+		let text = ''
+		for (const ch of typed) {
+			const before = await page.evaluate(
+				() => (window as unknown as { __sizes: string[] }).__sizes.length,
+			)
+			await page.keyboard.type(ch)
+			text += ch
+			const sizes = await page.evaluate(() => (window as unknown as { __sizes: string[] }).__sizes)
+			// At most one change per key press...
+			expect(sizes.length - before).toBeLessThanOrEqual(1)
+			// ...and the size after each key is the final size for the text so far.
+			const now = await editorFontSize(page)
+			expect(now).toBe(await fitFor(page, text, 200, 200))
+		}
+	})
+})
+
+test.describe('A post-it grows in height when its text does not fit', () => {
+	test.beforeEach(async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100)] })
+	})
+
+	test('A very long text grows the post-it', async ({ page }) => {
+		await open(page)
+		await page.keyboard.insertText(words(600))
+		await page.keyboard.press('Escape')
+		const shape = await readShape(page, 'P')
+		expect(shape.h).toBeGreaterThan(200)
+		expect(await fontSizeOf(page, 'P')).toBe(8)
+		const box = await screenBox(page, 'P')
+		const text = await textBox(page, 'P')
+		expect((text?.y ?? 0) + (text?.h ?? 0)).toBeLessThanOrEqual(box.y + box.h + 1)
+	})
+
+	test('The growth is shown while typing', async ({ page }) => {
+		await open(page)
+		await page.keyboard.insertText(words(600))
+		const drawn = await page.getByTestId('shape-P').boundingBox()
+		expect(drawn?.height).toBeGreaterThan(200 + 10)
+		const editor = await page.getByTestId('text-editor').boundingBox()
+		expect(editor?.height).toBeGreaterThan(200 + 10)
+		const input = await page.getByTestId('text-editor-input').boundingBox()
+		expect((input?.y ?? 0) + (input?.height ?? 0)).toBeLessThanOrEqual(
+			(drawn?.y ?? 0) + (drawn?.height ?? 0) + 3,
+		)
+		// The document keeps its height until the edit mode is left.
+		expect((await readShape(page, 'P')).h).toBe(200)
+	})
+
+	test('Erasing text does not shrink the post-it', async ({ page }) => {
+		await open(page)
+		await page.keyboard.insertText(words(600))
+		await page.keyboard.press('Escape')
+		const grown = (await readShape(page, 'P')).h
+		await open(page, { x: 200, y: 200 })
+		await page.keyboard.press(`${(await isMacPlatform(page)) ? 'Meta' : 'Control'}+a`)
+		await page.keyboard.type('court')
+		await page.keyboard.press('Escape')
+		expect(await textOf(page)).toBe('court')
+		expect((await readShape(page, 'P')).h).toBe(grown)
+	})
+
+	test('Undo gives back the text and the height', async ({ page }) => {
+		await open(page)
+		await page.keyboard.insertText(words(600))
+		await page.keyboard.press('Escape')
+		expect((await readShape(page, 'P')).h).toBeGreaterThan(200)
+		await undo(page)
+		const back = await readShape(page, 'P')
+		expect(back.h).toBe(200)
+		expect(back.text).toBeUndefined()
+	})
+})
+
+test.describe('A post-it shows its formatted text', () => {
+	test('Line breaks do not move when leaving the edit mode', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100, 240, 260)] })
+		await open(page, { x: 200, y: 200 })
+		await page.keyboard.insertText(words(60))
+		const editing = await lineStarts(page, '[data-testid="text-editor-input"]')
+		expect(editing.length).toBeGreaterThan(2)
+		await page.keyboard.press('Escape')
+		expect(await lineStarts(page, '[data-testid="text-P"]')).toEqual(editing)
 	})
 })

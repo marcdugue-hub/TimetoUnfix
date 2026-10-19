@@ -181,3 +181,60 @@ export async function screenBox(page: Page, id: string): Promise<Rect> {
 export function words(n: number): string {
 	return Array.from({ length: n }, (_, i) => `mot${i % 10}`).join(' ')
 }
+
+/** The font size a text would get in a box, computed afresh by the page. */
+export async function fitFor(
+	page: Page,
+	text: string,
+	w: number,
+	h: number,
+	kind = 'postIt',
+): Promise<number | null> {
+	return page.evaluate(
+		([k, t, bw, bh]) =>
+			window.__e2e?.fit(k as string, t as string, bw as number, bh as number) ?? null,
+		[kind, text, w, h] as const,
+	)
+}
+
+/** The text shown by the text editor that is open, or null when none is. */
+export async function editorText(page: Page): Promise<string | null> {
+	const input = page.getByTestId('text-editor-input')
+	if ((await input.count()) === 0) return null
+	return input.evaluate((el) => (el as HTMLElement).innerText.replace(/\n$/, ''))
+}
+
+/** The `data-fontsize` of the text editor that is open. */
+export async function editorFontSize(page: Page): Promise<number | null> {
+	const input = page.getByTestId('text-editor-input')
+	if ((await input.count()) === 0) return null
+	return Number(await input.getAttribute('data-fontsize'))
+}
+
+/**
+ * The first word of each line of the text drawn in an element, found from the position of every
+ * word: two words are on the same line when their tops are the same.
+ */
+export async function lineStarts(page: Page, selector: string): Promise<string[]> {
+	return page.evaluate((sel) => {
+		const root = document.querySelector(sel)
+		if (!root) return []
+		const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+		const starts: string[] = []
+		let lastTop: number | null = null
+		for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+			const text = node.textContent ?? ''
+			for (const m of text.matchAll(/\S+/g)) {
+				const range = document.createRange()
+				range.setStart(node, m.index ?? 0)
+				range.setEnd(node, (m.index ?? 0) + m[0].length)
+				const top = Math.round(range.getBoundingClientRect().top)
+				if (lastTop === null || Math.abs(top - lastTop) > 2) {
+					starts.push(m[0])
+					lastTop = top
+				}
+			}
+		}
+		return starts
+	}, selector)
+}

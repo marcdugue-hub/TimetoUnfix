@@ -4,13 +4,17 @@ import init, {
 	type Delta,
 	type Document,
 	type Input,
+	link_address,
 	type Mods,
 	type OpenCode,
 	type OpenResult,
 	read_text,
 	type ShapeDef,
+	write_text,
 } from '../../core-pkg/board'
 import type { HostAdapter } from '../../host'
+import { TextLayout } from '../text/layout'
+import { TextOverlay } from '../text/overlay'
 import { Scene } from './scene'
 
 const IS_MAC = /Mac/i.test(navigator.platform)
@@ -75,6 +79,10 @@ export class BoardGateway {
 	private opens = 0
 	private lastDelta: Delta | undefined
 
+	private readonly overlay: TextOverlay
+	/** The shape the overlay is open over. */
+	private overlayId: string | null = null
+
 	private constructor(
 		readonly board: Board,
 		/** The kinds the palette offers, in layer order, back to front. */
@@ -82,7 +90,15 @@ export class BoardGateway {
 		private readonly root: SVGSVGElement,
 		private readonly scene: Scene,
 		private readonly host: HostAdapter,
-	) {}
+		private readonly layout: TextLayout,
+	) {
+		this.overlay = new TextOverlay(
+			root.parentElement ?? document.body,
+			layout,
+			{ read: read_text, write: write_text, linkAddress: link_address },
+			(e) => this.forwardWheel(e),
+		)
+	}
 
 	/** Loads the core once, then builds a gateway that draws into `root`. */
 	static async create(root: SVGSVGElement, host: HostAdapter): Promise<BoardGateway> {
@@ -90,7 +106,8 @@ export class BoardGateway {
 		await coreReady
 		const board = new Board()
 		const { kinds } = board.definitions()
-		return new BoardGateway(board, kinds, root, new Scene(root, kinds, { read: read_text }), host)
+		const layout = new TextLayout({ read: read_text })
+		return new BoardGateway(board, kinds, root, new Scene(root, kinds, layout), host, layout)
 	}
 
 	// ---------------------------------------------------------------- core calls
@@ -103,6 +120,7 @@ export class BoardGateway {
 		const delta = this.board.handle(input)
 		const t1 = timed ? performance.now() : 0
 		this.scene.apply(delta)
+		this.syncEditor(delta)
 		this.emit(delta)
 		if (timed) {
 			this.perfHandles.push(t1 - t0)
@@ -134,6 +152,7 @@ export class BoardGateway {
 		this.pressed = false
 		const delta = this.board.seed(doc)
 		this.scene.apply(delta)
+		this.syncEditor(delta)
 		this.emit(delta)
 	}
 
@@ -141,6 +160,7 @@ export class BoardGateway {
 	setCamera(camera: Camera): void {
 		const delta = this.board.set_camera(camera)
 		this.scene.apply(delta)
+		this.syncEditor(delta)
 		this.emit(delta)
 	}
 
@@ -171,20 +191,59 @@ export class BoardGateway {
 		}
 	}
 
+	/** The font size the text would get in a box of this size, computed afresh (for the test hook). */
+	fitFor(kind: string, text: string, w: number, h: number): number | undefined {
+		return this.scene.fitFor(kind, text, w, h)
+	}
+
 	/** The shape open for editing, as the last delta of the core says. */
 	editing(): string | null {
 		return this.lastDelta?.editing ?? null
 	}
 
 	/**
-	 * Ends the edit session: the core stores the text and closes the mode. Until the text editor
-	 * is mounted (group 7) the text handed back is the one the shape already holds.
+	 * Opens, moves or closes the text editor so that it follows `Delta.editing`. It runs in the
+	 * same task as the input that changed the state, so the editor has the focus when the next key
+	 * arrives.
+	 */
+	private syncEditor(delta: Delta): void {
+		const id = delta.editing ?? null
+		const outline = delta.selection.find((o) => o.id === id)
+		if (id !== this.overlayId) {
+			if (this.overlayId !== null) {
+				this.overlay.close()
+				this.scene.setEditing(null)
+				this.scene.setGrowth(null)
+			}
+			this.overlayId = null
+			const spec = outline && this.definitions.find((d) => d.key === outline.kind)?.text
+			if (id === null || !outline || !spec) return
+			this.overlayId = id
+			const text = this.scene.textOf(id)
+			this.scene.setEditing(id)
+			this.overlay.open(
+				{ id, x: outline.x, y: outline.y, w: outline.w, h: outline.h },
+				text,
+				spec,
+				delta.camera,
+				(h) => this.scene.setGrowth({ id, h }),
+			)
+		} else if (outline) {
+			this.overlay.place(
+				{ id: outline.id, x: outline.x, y: outline.y, w: outline.w, h: outline.h },
+				delta.camera,
+			)
+		}
+	}
+
+	/**
+	 * Ends the edit session: the editor hands over the text it holds and the height it needs, and
+	 * the core stores them and closes the mode.
 	 */
 	endEdit(): void {
-		const id = this.editing()
-		if (id === null) return
-		const text = this.board.document().shapes.find((s) => s.id === id)?.text ?? ''
-		this.send({ type: 'commitText', text, minHeight: 0, t: performance.now() })
+		if (this.editing() === null) return
+		const { text, minHeight } = this.overlay.commit()
+		this.send({ type: 'commitText', text, minHeight, t: performance.now() })
 	}
 
 	/** How many files the host has given and the core has answered, for the test hook. */
@@ -203,6 +262,7 @@ export class BoardGateway {
 		this.pressed = false
 		this.fileName = name
 		this.scene.apply(result.ok)
+		this.syncEditor(result.ok)
 		this.emit(result.ok)
 	}
 
@@ -286,6 +346,20 @@ export class BoardGateway {
 		return { x: p.x + r.left, y: p.y + r.top }
 	}
 
+	/** The wheel and the zoom gesture move the camera, over the board and over an open shape. */
+	private forwardWheel(e: WheelEvent): void {
+		e.preventDefault()
+		const lines = e.deltaMode === 1 ? 16 : 1
+		this.send({
+			type: 'wheel',
+			...this.local(e),
+			dx: e.deltaX * lines,
+			dy: e.deltaY * lines,
+			mods: modsOf(e),
+			t: e.timeStamp,
+		})
+	}
+
 	attach(): () => void {
 		const root = this.root
 		const down = (e: PointerEvent) => {
@@ -319,18 +393,7 @@ export class BoardGateway {
 				t: e.timeStamp,
 			})
 		}
-		const wheel = (e: WheelEvent) => {
-			e.preventDefault()
-			const lines = e.deltaMode === 1 ? 16 : 1
-			this.send({
-				type: 'wheel',
-				...this.local(e),
-				dx: e.deltaX * lines,
-				dy: e.deltaY * lines,
-				mods: modsOf(e),
-				t: e.timeStamp,
-			})
-		}
+		const wheel = (e: WheelEvent) => this.forwardWheel(e)
 		// A press outside the text ends the edit session first, then acts as it would have.
 		const outside = (e: PointerEvent) => {
 			if (this.editing() === null) return
@@ -356,6 +419,7 @@ export class BoardGateway {
 			if (k === 'enter' && this.editing() !== null) e.preventDefault()
 		}
 		const keyup = (e: KeyboardEvent) => {
+			if (this.editing() !== null) return
 			this.send({ type: 'keyUp', key: e.key, mods: modsOf(e), t: e.timeStamp })
 		}
 		root.addEventListener('pointerdown', down)

@@ -1,0 +1,62 @@
+import type { RichText } from '../../core-pkg/board'
+import { FitCache, fitFontSize, neededHeight, type TextSpec } from './fit'
+import { richTextToHtml } from './html'
+import { DomMeasure } from './measure'
+
+/**
+ * What the core gives the page to deal with text: the structure of a string, and the canonical
+ * string of a structure. The gateway, the only module that imports values from the core package,
+ * hands this object over (rich-post-it, design D6).
+ */
+export interface TextCodec {
+	read(text: string): RichText
+	write(text: RichText): string
+	/** The address a link gets from what the user typed, or nothing when its scheme is not accepted. */
+	linkAddress(input: string): string | undefined
+}
+
+/**
+ * The layout of text for the whole page: one measuring element, one cache of fits, one cache of
+ * HTML. The scene draws with it, the text editor fits with it, and the heights the core is told
+ * come from it, so that all agree (rich-post-it, design D5).
+ */
+export class TextLayout {
+	private readonly measure = new DomMeasure()
+	private readonly fits = new FitCache()
+	private readonly htmls = new Map<string, string>()
+
+	constructor(private readonly codec: Pick<TextCodec, 'read'>) {}
+
+	/** The HTML of a text string, from the structure the core gives. */
+	htmlOf(text: string): string {
+		let html = this.htmls.get(text)
+		if (html === undefined) {
+			html = richTextToHtml(this.codec.read(text))
+			if (this.htmls.size > 200) this.htmls.clear()
+			this.htmls.set(text, html)
+		}
+		return html
+	}
+
+	/**
+	 * The font size of a text in a box. A text with no characters uses the largest size, whatever
+	 * the box; otherwise it is the largest whole size at which the text fits, and it is cached.
+	 */
+	fit(spec: TextSpec, text: string, w: number, h: number): number {
+		if (text === '') return spec.maxFont
+		return this.fits.get(FitCache.key(text, w, h), () => this.fitNow(spec, text, w, h))
+	}
+
+	/** The same, laid out afresh (for the test hook). */
+	fitNow(spec: TextSpec, text: string, w: number, h: number): number {
+		if (text === '') return spec.maxFont
+		this.measure.setHtml(this.htmlOf(text))
+		return fitFontSize(this.measure, spec, w, h)
+	}
+
+	/** The height of a box of width `w` that holds the text at the smallest font size. */
+	needed(spec: TextSpec, text: string, w: number): number {
+		this.measure.setHtml(text === '' ? '' : this.htmlOf(text))
+		return neededHeight(this.measure, spec, w)
+	}
+}
