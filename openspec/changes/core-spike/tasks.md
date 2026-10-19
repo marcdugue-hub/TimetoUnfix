@@ -86,7 +86,7 @@ Working rules for this change:
 
 ## 10. Cross-engine run and CI
 
-- [ ] 10.1 Run the whole suite (`cargo test` and Playwright) on `chromium` and `webkit` and list every scenario that differs or needed an engine-specific accommodation (C5)
+- [x] 10.1 Run the whole suite (`cargo test` and Playwright) on `chromium` and `webkit` and list every scenario that differs or needed an engine-specific accommodation (C5)
 - [ ] 10.2 Add the Rust toolchain, the WASM target, the `wasm-bindgen` CLI at the pinned version, `cargo fmt --check`, `cargo clippy` and `cargo test` to the CI workflow (decision 0009), and verify the pull request checks go green
 
 ## 11. Findings and exit

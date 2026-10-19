@@ -57,3 +57,10 @@ Per pointer move, from handler entry to the end of the SVG patch (Chromium / Web
 Host callback (task 9.3, informational), per call, Chromium / WebKit: empty callback 0.15 / 0.10 us; callback taking a 60-character string and a size and returning `[w, h]`: 0.8 / 0.7 us; same with a 2.7 KB string (400 words): 0.9 / 1.9 us; a callback measuring a hidden DOM element: 16 / 39 us for 10 words, 244 / 160 us for 400 words. A post-it fit (7 measures) therefore costs 0.1 to 0.3 ms for 10 words and 0.6 to 0.9 ms for 400 words, nearly all of it DOM layout. The boundary round trip is not the constraint for text auto-fit; the layout is, as in tldraw.
 
 Toolchain loop (task 9.4, risk C3): cold build of both crates and the JS package 21.8 s; one-line edit rebuilt in 3.0 s (`npm run build:core`), plus the Vite reload. Types: generated from Rust, no type written twice. Friction met: `tsify`'s `into_wasm_abi` is deprecated and needs `Ts<T>` in every exported signature; `Vec<String>` has no `Tsify` implementation (return it natively); optional fields come out as `x?: T | undefined`.
+
+## Cross-engine run (task 10.1, risk C5)
+
+- Whole suite on Playwright `chromium` and `webkit` (WebKit 27.2 on macOS): 124 runs, 124 pass (59 tests per engine plus 3 fluidity scenarios per engine), 66 + 3 `cargo test`s native.
+- No scenario differs between engines. Test-side accommodations: the live-session comparison of the replay fixtures needs a one-unit tolerance (WebKit rounds fractional pointer positions at zoom other than 1, so two real sessions never end on the same bits; a replay does). WebKit's `performance.now()` has a 1 ms resolution, so its handling-time figures are quantized (free drag reads 0 or 1 ms).
+- Ctrl+wheel zoom, Meta+Z and Ctrl+Y behave the same on both. Safari's pinch (gesture events) was not tested, as announced.
+- As before (0008, R4), Playwright's WebKit is neither WKWebView (macOS shell) nor WebKitGTK (Linux shell). New for this architecture: the WASM module must also load and run there; the packaged-app smoke test remains the real answer and now also covers WASM support in both webviews.
