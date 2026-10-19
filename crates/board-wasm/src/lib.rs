@@ -3,7 +3,9 @@
 
 mod file;
 
-use board_core::{Camera, Definitions, Delta, Document, Editor, HistoryCounts, Input, Pt};
+use board_core::{
+    Camera, Definitions, Delta, Document, Editor, HistoryCounts, Input, Pt, RichText, richtext,
+};
 use board_file::OpenError;
 use serde::Serialize;
 use tsify::{Ts, Tsify};
@@ -32,6 +34,26 @@ impl From<OpenError> for OpenCode {
 pub enum OpenResult {
     Ok(Delta),
     Error(OpenCode),
+}
+
+/// The structure of a text string (rich-post-it, design D2). Reading never fails: every string is
+/// a text. The page never parses the format, it asks here.
+#[wasm_bindgen]
+pub fn read_text(text: &str) -> Result<Ts<RichText>, JsError> {
+    Ok(richtext::read(text).into_ts()?)
+}
+
+/// The canonical string of a text structure: the one written in the document.
+#[wasm_bindgen]
+pub fn write_text(text: Ts<RichText>) -> Result<String, JsError> {
+    Ok(richtext::write(&text.to_rust()?))
+}
+
+/// The address a link gets from what the user typed (completed with `https://`), or nothing
+/// when its scheme is not accepted.
+#[wasm_bindgen]
+pub fn link_address(input: &str) -> Option<String> {
+    richtext::link_address(input)
 }
 
 /// One board: a document, its history and the session state.

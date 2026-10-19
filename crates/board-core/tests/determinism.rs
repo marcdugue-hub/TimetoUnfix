@@ -23,6 +23,7 @@ const SOURCES: &[(&str, &str)] = &[
     ("editor.rs", include_str!("../src/editor.rs")),
     ("input.rs", include_str!("../src/input.rs")),
     ("delta.rs", include_str!("../src/delta.rs")),
+    ("richtext.rs", include_str!("../src/richtext.rs")),
 ];
 
 const BANNED: &[&str] = &[

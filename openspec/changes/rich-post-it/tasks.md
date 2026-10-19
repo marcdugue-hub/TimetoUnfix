@@ -26,10 +26,10 @@ Working rules for this change:
 
 ## 3. The text format in the core (`rich-text`, grammar)
 
-- [ ] 3.1 Write the failing `cargo test`s in `crates/board-core/tests/richtext.rs` for the reader: every marker of design D2, the alignment marker first on the line, `::left::` read, an unknown `::word::` read as text, unmatched delimiters read as text, escapes, HTML and `![i](a.png)` read as characters, a link with `javascript:` keeps its text and drops the link, `https`, `http` and `mailto` accepted, nothing ever fails; see them fail
-- [ ] 3.2 Write the failing `cargo test`s for the writer and the round trip: canonical order link, underline, bold, italic; `***x***`; `::left::` never written; merged adjacent runs; escapes at line start; an empty paragraph kept; `read(write(m)) == m` and `write(read(s)) == s` over a fixed pseudo-random generator of structures and canonical strings (no clock, no random source, per the determinism guard); see them fail
-- [ ] 3.3 Implement `board-core/src/richtext.rs` (structure, total reader, canonical writer, normalization) and generate its TypeScript types with `tsify`; verify the tests of 3.1 and 3.2 pass and `tests/determinism.rs` covers the new module
-- [ ] 3.4 Export `read_text` and `write_text` from `board-wasm` and verify with a Node-side test of the package that a string round-trips through the binding
+- [x] 3.1 Write the failing `cargo test`s in `crates/board-core/tests/richtext.rs` for the reader: every marker of design D2, the alignment marker first on the line, `::left::` read, an unknown `::word::` read as text, unmatched delimiters read as text, escapes, HTML and `![i](a.png)` read as characters, a link with `javascript:` keeps its text and drops the link, `https`, `http` and `mailto` accepted, nothing ever fails; see them fail
+- [x] 3.2 Write the failing `cargo test`s for the writer and the round trip: canonical order link, underline, bold, italic; `***x***`; `::left::` never written; merged adjacent runs; escapes at line start; an empty paragraph kept; `read(write(m)) == m` and `write(read(s)) == s` over a fixed pseudo-random generator of structures and canonical strings (no clock, no random source, per the determinism guard); see them fail
+- [x] 3.3 Implement `board-core/src/richtext.rs` (structure, total reader, canonical writer, normalization) and generate its TypeScript types with `tsify`; verify the tests of 3.1 and 3.2 pass and `tests/determinism.rs` covers the new module
+- [x] 3.4 Export `read_text` and `write_text` from `board-wasm` and verify with a Node-side test of the package that a string round-trips through the binding
 
 ## 4. Resize in the core (`shape-resize`, gesture)
 

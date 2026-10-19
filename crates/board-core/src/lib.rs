@@ -14,6 +14,7 @@ pub mod ids;
 pub mod input;
 pub mod membership;
 pub mod placement;
+pub mod richtext;
 
 pub use board_model::{
     AssetRef, Definitions, Document, KindId, Primitive, Role, Settings, Shape, ShapeDef, ShapeId,
@@ -23,6 +24,7 @@ pub use delta::{Camera, Delta, Outline};
 pub use editor::Editor;
 pub use geometry::Pt;
 pub use input::{Input, Mods};
+pub use richtext::RichText;
 
 /// Undo and redo availability for the test hook: the counts of recorded steps.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
