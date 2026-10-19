@@ -14,7 +14,7 @@ use crate::geometry::{
 use crate::history::{Entry, History};
 use crate::input::{Input, Mods};
 use crate::membership::{members_of, owner_of, role_of};
-use board_model::{Document, KindId, Primitive, Role, Shape, ShapeId, definition};
+use board_model::{AssetRef, Document, KindId, Primitive, Role, Shape, ShapeId, definition};
 
 /// Screen pixels the pointer must travel before a press becomes a drag
 /// (`board-interaction`, Pointing before dragging).
@@ -82,6 +82,9 @@ pub struct Editor {
     camera: Camera,
     /// The kind of the armed creation tool.
     tool: Option<KindId>,
+    /// The bytes of the assets the document declares, by identity. Outside the document so that
+    /// it stays small across the WASM boundary and in fixtures.
+    assets: BTreeMap<String, Vec<u8>>,
     gesture: Gesture,
     dirty: BTreeSet<ShapeId>,
     order_dirty: bool,
@@ -107,10 +110,25 @@ impl Editor {
         Self::default()
     }
 
-    /// Replaces the document. Fixture import: it bypasses every rule and resets the history and
-    /// the selection.
+    /// Replaces the document. Fixture import: it bypasses every rule and resets the history, the
+    /// selection, the tool and the store of assets. The camera is left where it is.
     pub fn seed(&mut self, doc: Document) {
+        self.replace_session(doc, BTreeMap::new());
+    }
+
+    /// Replaces the document with an opened one and starts a fresh session: empty history,
+    /// nothing selected, no tool armed, camera at its default position. Returns the full delta.
+    /// Reading and checking the file is the codec's work: this is called only on success, so a
+    /// refused file never touches the session.
+    pub fn open(&mut self, doc: Document, assets: BTreeMap<String, Vec<u8>>) -> Delta {
+        self.replace_session(doc, assets);
+        self.camera = Camera::default();
+        self.take_delta()
+    }
+
+    fn replace_session(&mut self, doc: Document, assets: BTreeMap<String, Vec<u8>>) {
         self.doc = doc;
+        self.assets = assets;
         self.history.clear();
         self.selection.clear();
         self.tool = None;
@@ -118,6 +136,46 @@ impl Editor {
         self.dirty = self.doc.shapes.iter().map(|s| s.id.clone()).collect();
         self.order_dirty = true;
         self.reset = true;
+    }
+
+    /// Stores the bytes of an asset under its identity, once, and declares it in the document
+    /// (sorted by id). Not an undo step and not an input: no shape uses assets yet. The identity
+    /// is the SHA-256 of the bytes, computed by the caller (the codec crate owns that rule).
+    pub fn add_asset(&mut self, id: &str, mime: &str, bytes: Vec<u8>) {
+        let size = bytes.len() as u64;
+        self.assets.entry(id.to_owned()).or_insert(bytes);
+        if let Err(at) = self.doc.assets.binary_search_by(|a| a.id.as_str().cmp(id)) {
+            self.doc.assets.insert(
+                at,
+                AssetRef {
+                    id: id.to_owned(),
+                    mime: mime.to_owned(),
+                    size,
+                },
+            );
+        }
+    }
+
+    pub fn asset(&self, id: &str) -> Option<&[u8]> {
+        self.assets.get(id).map(Vec::as_slice)
+    }
+
+    pub fn assets(&self) -> &BTreeMap<String, Vec<u8>> {
+        &self.assets
+    }
+
+    /// Records the time of the first save in the metadata of the document, unless it is known.
+    /// The metadata lives in the manifest of the file, not in the document, and is not a step.
+    pub fn record_created_at(&mut self, now: &str) {
+        self.doc
+            .meta
+            .created_at
+            .get_or_insert_with(|| now.to_owned());
+    }
+
+    /// The kind of the armed creation tool, if any.
+    pub fn tool(&self) -> Option<&str> {
+        self.tool.as_ref().map(KindId::as_str)
     }
 
     /// Handles one raw input event and returns what the page must redraw.

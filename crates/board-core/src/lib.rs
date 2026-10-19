@@ -16,7 +16,8 @@ pub mod membership;
 pub mod placement;
 
 pub use board_model::{
-    Definitions, Document, KindId, Primitive, Role, Settings, Shape, ShapeDef, ShapeId, definition,
+    AssetRef, Definitions, Document, KindId, Primitive, Role, Settings, Shape, ShapeDef, ShapeId,
+    definition,
 };
 pub use delta::{Camera, Delta, Outline};
 pub use editor::Editor;

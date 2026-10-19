@@ -5,7 +5,7 @@
 //! | Crate         | May depend on                                                      |
 //! |---------------|--------------------------------------------------------------------|
 //! | `board-model` | `serde`; `tsify`, `wasm-bindgen` (generated types only)            |
-//! | `board-file`  | `board-model`, `zip`, `sha2`, `serde`, `serde_json`                |
+//! | `board-file`  | `board-model`, `zip`, `flate2`, `sha2`, `serde`, `serde_json`      |
 //! | `board-core`  | `board-model`, `serde`, `libm`; `tsify`, `wasm-bindgen` (types)    |
 //! | `board-wasm`  | the other `board-*` crates and the binding tools                   |
 
@@ -23,6 +23,18 @@ fn crates_dir() -> PathBuf {
 const REQUIRED: &[(&str, &[&str])] = &[
     ("board-model", &["serde", "tsify", "wasm-bindgen"]),
     (
+        "board-file",
+        &[
+            "board-model",
+            "zip",
+            // The pure Rust backend of the compressor, named for the wasm32 build.
+            "flate2",
+            "sha2",
+            "serde",
+            "serde_json",
+        ],
+    ),
+    (
         "board-core",
         &["board-model", "serde", "libm", "tsify", "wasm-bindgen"],
     ),
@@ -32,17 +44,13 @@ const REQUIRED: &[(&str, &[&str])] = &[
             "board-core",
             "board-file",
             "board-model",
+            // Derives for the types that only exist at the boundary.
+            "serde",
             "tsify",
             "wasm-bindgen",
         ],
     ),
 ];
-
-/// Crates that are checked as soon as they exist.
-const OPTIONAL: &[(&str, &[&str])] = &[(
-    "board-file",
-    &["board-model", "zip", "sha2", "serde", "serde_json"],
-)];
 
 /// The names in the `[dependencies]` table of a manifest (dev-dependencies are tools of tests).
 fn dependencies(manifest: &str) -> Vec<String> {
@@ -94,11 +102,6 @@ fn every_crate_depends_only_on_what_its_layer_allows() {
     for (name, allowed) in REQUIRED {
         check(name, allowed);
     }
-    for (name, allowed) in OPTIONAL {
-        if crates_dir().join(name).join("Cargo.toml").exists() {
-            check(name, allowed);
-        }
-    }
 }
 
 #[test]
@@ -142,9 +145,6 @@ fn the_editor_cannot_reach_the_file_libraries() {
 #[test]
 fn the_codec_cannot_reach_the_editor() {
     let dir = crates_dir().join("board-file");
-    if !dir.join("Cargo.toml").exists() {
-        return;
-    }
     for (path, source) in sources(&dir) {
         assert!(!source.contains("board_core"), "{path} uses board_core");
     }
