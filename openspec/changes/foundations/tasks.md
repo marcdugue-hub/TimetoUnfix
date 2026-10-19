@@ -57,10 +57,10 @@ Working rules for this change:
 
 ## 7. Base placement on creation (`base-non-overlap`)
 
-- [ ] 7.1 Write the failing `cargo test`s for the gap function between convex polygons (separated, touching, overlapping) and for placement: free click is kept; blocked click is pushed along the ray from the footprint center; right when the vector is zero; overhanging members count; two Bases in the way; the fallback after 16 rounds; rule off keeps the click; non-Bases are never moved; see them fail
-- [ ] 7.2 Write the failing Playwright tests of `A created Base is placed beside the Bases it would overlap` (9 scenarios) and see them fail
-- [ ] 7.3 Implement the gap function and the placement search of design D6 in the core, applied to a Container created with the rule on, and verify the `cargo test`s and the 9 Playwright tests pass, including that a drag still stops at exact contact
-- [ ] 7.4 Undo/redo impact: verify by a Playwright check that undoing and redoing a placed Base restores the placed position (scenario in group 8)
+- [x] 7.1 Write the failing `cargo test`s for the gap function between convex polygons (separated, touching, overlapping) and for placement: free click is kept; blocked click is pushed along the ray from the footprint center; right when the vector is zero; overhanging members count; two Bases in the way; the fallback after 16 rounds; rule off keeps the click; non-Bases are never moved; see them fail
+- [x] 7.2 Write the failing Playwright tests of `A created Base is placed beside the Bases it would overlap` (9 scenarios) and see them fail
+- [x] 7.3 Implement the gap function and the placement search of design D6 in the core, applied to a Container created with the rule on, and verify the `cargo test`s and the 9 Playwright tests pass, including that a drag still stops at exact contact
+- [x] 7.4 Undo/redo impact: verify by a Playwright check that undoing and redoing a placed Base restores the placed position (scenario in group 8)
 
 ## 8. Undo and redo (`undo-redo`)
 

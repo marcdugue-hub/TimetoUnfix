@@ -7,6 +7,8 @@ use super::{Editor, shape_polygon};
 use crate::geometry::{Pt, point_in_convex};
 use crate::history::{Entry, Op};
 use crate::ids::issue_id;
+use crate::membership::{members_of, role_of};
+use crate::placement::{Footprint, place};
 
 impl Editor {
     /// Creates one shape of `kind` centered on `center` at the default size of its kind, records
@@ -15,7 +17,7 @@ impl Editor {
         let Some(def) = definition(kind) else { return };
         let id = issue_id(&mut self.doc, kind);
         let parent = self.parent_for(def, center);
-        let shape = Shape {
+        let mut shape = Shape {
             id: id.clone(),
             kind: kind.clone(),
             parent,
@@ -25,6 +27,13 @@ impl Editor {
             h: def.default_size.h,
             rotation: 0.0,
         };
+        if def.role == Role::Container && self.doc.settings.non_overlap {
+            // Only a Base is subject to the rule. The place found is the place recorded, so redo
+            // does not run the search again.
+            let at = place(center, |c| centered_polygon(&shape, c), &self.footprints());
+            shape.x = at.x - shape.w / 2.0;
+            shape.y = at.y - shape.h / 2.0;
+        }
         let index = self.paint_index(def);
         self.doc.shapes.insert(index, shape.clone());
         self.history.record(Entry {
@@ -57,6 +66,20 @@ impl Editor {
         self.order_dirty = true;
     }
 
+    /// The footprint of every Base, in paint order: its outline and its members.
+    fn footprints(&self) -> Vec<Footprint> {
+        self.doc
+            .shapes
+            .iter()
+            .filter(|s| role_of(s) == Role::Container)
+            .map(|base| {
+                let mut parts = vec![shape_polygon(base)];
+                parts.extend(members_of(&self.doc, &base.id).map(shape_polygon));
+                Footprint { parts }
+            })
+            .collect()
+    }
+
     /// Where a new shape goes in the paint order: just after the last shape whose layer rank is
     /// the same or lower, so equal ranks stack in creation order and higher ranks stay in front.
     fn paint_index(&self, def: &ShapeDef) -> usize {
@@ -83,4 +106,13 @@ impl Editor {
             })
             .map(|s| s.id.clone())
     }
+}
+
+/// The polygon of `shape` moved so that its center is `center`.
+fn centered_polygon(shape: &Shape, center: Pt) -> crate::geometry::Poly {
+    shape_polygon(&Shape {
+        x: center.x - shape.w / 2.0,
+        y: center.y - shape.h / 2.0,
+        ..shape.clone()
+    })
 }

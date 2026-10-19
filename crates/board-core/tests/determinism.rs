@@ -12,6 +12,7 @@ const SOURCES: &[(&str, &str)] = &[
         include_str!("../../board-model/src/definitions.rs"),
     ),
     ("ids.rs", include_str!("../src/ids.rs")),
+    ("placement.rs", include_str!("../src/placement.rs")),
     ("membership.rs", include_str!("../src/membership.rs")),
     ("geometry.rs", include_str!("../src/geometry.rs")),
     ("history.rs", include_str!("../src/history.rs")),

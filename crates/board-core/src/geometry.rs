@@ -185,6 +185,17 @@ pub fn point_in_convex(p: Pt, poly: &[Pt]) -> bool {
     true
 }
 
+/// The smallest distance between two convex polygons: 0 when they touch or overlap. For
+/// separated convex polygons it is attained between a vertex of one and an edge of the other.
+pub fn polygon_gap(a: &[Pt], b: &[Pt]) -> f64 {
+    if polygons_overlap(a, b, EPSILON) {
+        return 0.0;
+    }
+    let from_a = a.iter().map(|&p| distance_to_outline(p, b));
+    let from_b = b.iter().map(|&p| distance_to_outline(p, a));
+    from_a.chain(from_b).fold(f64::INFINITY, f64::min)
+}
+
 /// One polygon taking part in a translation: the Base it belongs to (`owner`), and whether the
 /// gesture moves it.
 #[derive(Debug, Clone)]
@@ -574,5 +585,40 @@ mod tests {
             let b = c.clamp_with(pt(0.0, 0.0), pt(tx, ty), false);
             assert_eq!(a, b, "request ({tx}, {ty})");
         }
+    }
+
+    // ------------------------------------------------------------ gap between polygons
+
+    #[test]
+    fn the_gap_of_separated_polygons_is_the_smallest_distance() {
+        let a = rect(0.0, 0.0, 10.0, 10.0, 0.0);
+        let b = rect(25.0, 0.0, 10.0, 10.0, 0.0);
+        assert!((polygon_gap(&a, &b) - 15.0).abs() < 1e-9);
+        // Diagonal: corner to corner, 3-4-5.
+        let c = rect(13.0, 14.0, 10.0, 10.0, 0.0);
+        assert!((polygon_gap(&a, &c) - 5.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn the_gap_is_symmetric() {
+        let a = ellipse(0.0, 0.0, 100.0, 80.0);
+        let b = rect(150.0, 30.0, 40.0, 20.0, 0.3);
+        assert_eq!(polygon_gap(&a, &b), polygon_gap(&b, &a));
+    }
+
+    #[test]
+    fn the_gap_of_touching_polygons_is_zero() {
+        let a = rect(0.0, 0.0, 10.0, 10.0, 0.0);
+        let b = rect(10.0, 0.0, 10.0, 10.0, 0.0);
+        assert_eq!(polygon_gap(&a, &b), 0.0);
+    }
+
+    #[test]
+    fn the_gap_of_overlapping_polygons_is_zero() {
+        let a = rect(0.0, 0.0, 10.0, 10.0, 0.0);
+        let crossing = rect(-5.0, 4.0, 20.0, 2.0, 0.0);
+        assert_eq!(polygon_gap(&a, &crossing), 0.0);
+        let inside = rect(2.0, 2.0, 3.0, 3.0, 0.0);
+        assert_eq!(polygon_gap(&a, &inside), 0.0);
     }
 }

@@ -13,6 +13,7 @@ pub mod history;
 pub mod ids;
 pub mod input;
 pub mod membership;
+pub mod placement;
 
 pub use board_model::{
     Definitions, Document, KindId, Primitive, Role, Settings, Shape, ShapeDef, ShapeId, definition,

@@ -2,7 +2,9 @@ import { expect, test } from '@playwright/test'
 import {
 	armTool,
 	BASES_ONLY,
+	base,
 	click,
+	createShape,
 	drag,
 	moveTo,
 	openEditor,
@@ -193,5 +195,19 @@ test.describe('Selection, camera and settings are not undo steps', () => {
 		await undo(page)
 		expect(await xy(page, 'A')).toEqual([100, 100])
 		await expect(page.getByTestId('non-overlap-switch')).toHaveAttribute('aria-checked', 'false')
+	})
+})
+
+test.describe('Creating and deleting shapes are undo steps', () => {
+	test('A created Base placed beside another is restored as placed', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100, 416, 400)] })
+		await createShape(page, 'base', { x: 400, y: 300 })
+		const placed = (await readShapes(page))[1]
+		expect(placed).toBeDefined()
+		expect(placed?.x).toBeGreaterThanOrEqual(516)
+		await undo(page)
+		expect(await readShapes(page)).toHaveLength(1)
+		await redo(page)
+		expect((await readShapes(page))[1]).toEqual(placed)
 	})
 })
