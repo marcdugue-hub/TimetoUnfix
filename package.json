@@ -20,6 +20,10 @@
 		"pretypecheck": "npm run build:core"
 	},
 	"dependencies": {
+		"@tiptap/core": "3.32.0",
+		"@tiptap/extension-text-align": "3.32.0",
+		"@tiptap/pm": "3.32.0",
+		"@tiptap/starter-kit": "3.32.0",
 		"react": "19.3.0",
 		"react-dom": "19.3.0"
 	},
