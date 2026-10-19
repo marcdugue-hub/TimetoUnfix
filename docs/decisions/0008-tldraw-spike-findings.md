@@ -1,6 +1,6 @@
 # 0008 - tldraw spike findings
 
-**Status**: Proposed (2026-10-11); awaits the owner's go (change `tldraw-spike`, task 8.5)
+**Status**: Superseded by [0010](0010-drop-tldraw-own-board.md) (2026-10-19). Kept as a historical record and as the performance baseline that [0011](0011-core-spike-findings.md) and the `board-core` spec compare against. Was: Proposed (2026-10-11), never accepted (change `tldraw-spike`, task 8.5).
 
 ## Context
 

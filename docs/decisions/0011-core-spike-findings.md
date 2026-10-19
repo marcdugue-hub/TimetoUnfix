@@ -1,6 +1,6 @@
 # 0011 - Core spike findings (Rust/WASM core, own board)
 
-**Status**: Proposed (2026-10-19); awaits the owner's go (change `core-spike`, task 11.5)
+**Status**: Accepted (2026-10-19), owner go given on 2026-10-19 (change `core-spike`, task 11.5)
 
 ## Context
 

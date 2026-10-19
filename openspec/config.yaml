@@ -1,7 +1,7 @@
 schema: spec-driven
 
 context: |
-  Project: desktop editor for unFIX organization diagrams (infinite draw.io-like canvas on tldraw, React + TypeScript).
+  Project: desktop editor for unFIX organization diagrams (infinite draw.io-like canvas). Own board engine, no tldraw (decision 0010): a headless Rust core compiled to WASM and a TypeScript web UI that draws SVG. Desktop shell (Electron or Tauri) decided later.
   Product intent: docs/prd.md. Decisions: docs/decisions/. Open questions: docs/open-questions.md.
   unFIX knowledge lives in unfix/ and the unfix-model skill: load the skill and cite paths, never copy content.
   Language: write all artifacts in English. Keep OpenSpec headings and SHALL/MUST keywords in English.
