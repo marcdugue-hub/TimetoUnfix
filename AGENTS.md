@@ -5,7 +5,7 @@ Project context for all coding agents. Keep it short: domain knowledge lives in 
 ## Project
 
 - Desktop editor (Mac, Linux, Windows) to build unFIX organization diagrams: an infinite, draw.io-like canvas with an unFIX symbol library. Free, open source, non-commercial.
-- Own board engine, no tldraw (decision 0010): a headless Rust core compiled to WASM and a TypeScript web UI that draws SVG. The architecture is being validated by the `core-spike` change. The desktop shell (Electron or Tauri) is decided later.
+- Own board engine, no tldraw (decision 0010): a headless Rust core compiled to WASM and a TypeScript web UI that draws SVG. The architecture was validated by the `core-spike` change (decision 0011). The desktop shell (Electron or Tauri) is decided later.
 - v1 scope: Base level only. Product intent: `docs/prd.md`. Open product questions: `docs/open-questions.md`.
 
 ## Collaboration

@@ -55,7 +55,7 @@ Out of v1:
 ## 6. Constraints
 
 - Own board engine, no tldraw (decisions 0010 and 0011): a headless core in Rust compiled to WASM, a TypeScript page drawing SVG; desktop shell chosen later. See `docs/decisions/`.
-- Code under a permissive open-source license; unFIX-derived content stays CC BY-NC-SA.
+- Code under the permissive dual license `MIT OR Apache-2.0` (decision 0004); unFIX-derived content stays CC BY-NC-SA.
 - Pictograms are open-license placeholders until replaced by in-house drawings.
 
 ## 7. Success criteria
@@ -68,6 +68,6 @@ Personas and priorities, performance targets (diagram size), accessibility, docu
 
 ## 9. Sequencing
 
-1. Two spikes, both done. The first, on tldraw (`tldraw-spike`, decision 0008), validated the behaviors; tldraw was then dropped because its license key is tied to a domain (0010). The second (`core-spike`, decision 0011) validated the Rust/WASM core with a TypeScript page. Output: findings records and the reusable test harness; the spike code is discarded by default.
-2. Scaffold: project setup, test harness, CI.
-3. Foundations, then unFIX shapes, then the rest of the v1 scope, as separate changes.
+1. Two spikes, both done. The first, on tldraw (`tldraw-spike`, decision 0008), validated the behaviors; tldraw was then dropped because its license key is tied to a domain (0010). The second (`core-spike`, decision 0011) validated the Rust/WASM core with a TypeScript page. Output: findings records, the reusable test harness, and the spike code, kept as the seed of the product (0011).
+2. Scaffold: done by the second spike (project setup, test harness, CI), then closed by a cleanup chore (license, removal of the measurement probe, documents brought up to date).
+3. Foundations (creating and deleting shapes, an id source that keeps replays deterministic, an open shape model, `HostAdapter`, i18n skeleton), then unFIX shapes, then the rest of the v1 scope, as separate changes.
