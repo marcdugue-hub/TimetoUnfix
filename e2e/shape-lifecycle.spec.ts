@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import {
 	armTool,
@@ -10,16 +11,23 @@ import {
 	eventLog,
 	lastPressInDocument,
 	leftOf,
+	moveTo,
 	openEditor,
+	press,
 	pressEscape,
 	pressedTools,
 	readCamera,
 	readHistory,
+	readShape,
 	readShapes,
+	redo,
+	release,
 	seed,
 	selectedIds,
 	setCamera,
 	turf,
+	undo,
+	WORLD,
 	wheel,
 } from './helpers'
 
@@ -196,4 +204,133 @@ test.describe('Created shapes have the default size of their kind', () => {
 			expect((await readShapes(page))[0]).toMatchObject({ kind, w, h })
 		})
 	}
+})
+
+test.describe('Deleting shapes', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+		await seed(page, WORLD)
+	})
+
+	const ids = async (page: Page) => (await readShapes(page)).map((s) => s.id)
+
+	test('Delete removes the selected shape', async ({ page }) => {
+		await click(page, { x: 200, y: 200 })
+		expect(await selectedIds(page)).toEqual(['m1'])
+		await page.keyboard.press('Delete')
+		expect(await ids(page)).toEqual(['A', 'B', 'C', 'o1'])
+		await expect(page.getByTestId('shape-m1')).toHaveCount(0)
+		expect(await selectedIds(page)).toEqual([])
+	})
+
+	test('Backspace removes the selected shape', async ({ page }) => {
+		await click(page, { x: 200, y: 200 })
+		await page.keyboard.press('Backspace')
+		expect(await ids(page)).toEqual(['A', 'B', 'C', 'o1'])
+		await expect(page.getByTestId('shape-m1')).toHaveCount(0)
+	})
+
+	test('Deleting a Base deletes its members', async ({ page }) => {
+		await click(page, { x: 100, y: 200 })
+		expect(await selectedIds(page)).toEqual(['A'])
+		await page.keyboard.press('Delete')
+		expect(await ids(page)).toEqual(['B', 'C'])
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+	})
+
+	test('Deleting a member leaves its Base', async ({ page }) => {
+		await click(page, { x: 200, y: 200 })
+		await page.keyboard.press('Delete')
+		const left = await ids(page)
+		expect(left).toContain('A')
+		expect(left).toContain('o1')
+		expect(left).not.toContain('m1')
+	})
+
+	test('Deleting a selection is one step', async ({ page }) => {
+		await click(page, { x: 200, y: 200 })
+		await click(page, { x: 200, y: 245 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['m1', 'o1'])
+		await page.keyboard.press('Delete')
+		expect(await ids(page)).toEqual(['A', 'B', 'C'])
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+	})
+
+	test('Delete with nothing selected does nothing', async ({ page }) => {
+		await page.keyboard.press('Delete')
+		expect(await ids(page)).toEqual(['A', 'B', 'C', 'm1', 'o1'])
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 0 })
+	})
+
+	test('Delete during a drag does nothing', async ({ page }) => {
+		await press(page, { x: 500, y: 200 })
+		await moveTo(page, { x: 540, y: 200 })
+		await page.keyboard.press('Delete')
+		expect(await ids(page)).toHaveLength(5)
+		await moveTo(page, { x: 580, y: 200 })
+		await release(page)
+		expect((await readShape(page, 'B')).x).toBeCloseTo(580, 0)
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+	})
+})
+
+test.describe('Shape ids are issued by the document', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	test('A created shape has a fresh id', async ({ page }) => {
+		await seed(page, WORLD)
+		await createShape(page, 'crewBar', { x: 900, y: 600 })
+		const all = (await readShapes(page)).map((s) => s.id)
+		expect(new Set(all).size).toBe(all.length)
+		expect(all).toHaveLength(WORLD.shapes.length + 1)
+	})
+
+	test('A deleted id is not reused', async ({ page }) => {
+		await seed(page, { shapes: [] })
+		await createShape(page, 'crewBar', { x: 500, y: 400 })
+		const first = (await readShapes(page))[0]?.id
+		await page.keyboard.press('Delete')
+		await createShape(page, 'crewBar', { x: 500, y: 400 })
+		const second = (await readShapes(page))[0]?.id
+		expect(second).toBeDefined()
+		expect(second).not.toBe(first)
+	})
+
+	test('Redo gives back the same id', async ({ page }) => {
+		await seed(page, { shapes: [] })
+		await createShape(page, 'crewBar', { x: 500, y: 400 })
+		const made = (await readShapes(page))[0]
+		await undo(page)
+		expect(await readShapes(page)).toHaveLength(0)
+		await redo(page)
+		expect((await readShapes(page))[0]).toEqual(made)
+	})
+
+	test('A loaded id never collides', async ({ page }) => {
+		await seed(page, { shapes: [base('base-1', 100, 100)] })
+		await createShape(page, 'base', { x: 900, y: 600 })
+		const all = (await readShapes(page)).map((s) => s.id)
+		expect(all).toHaveLength(2)
+		expect(all.filter((id) => id === 'base-1')).toHaveLength(1)
+	})
+
+	test('Ids are repeatable', async ({ page }) => {
+		const start = { shapes: [base('A', 100, 100)] }
+		await seed(page, start)
+		await createShape(page, 'crewBar', { x: 308, y: 300 })
+		await createShape(page, 'turf', { x: 800, y: 500 })
+		await click(page, { x: 308, y: 300 })
+		await page.keyboard.press('Delete')
+		await createShape(page, 'crewBar', { x: 900, y: 650 })
+		const first = (await readShapes(page)).map((s) => s.id)
+		const log = await eventLog(page)
+
+		await page.reload()
+		await page.waitForFunction(() => window.__e2e?.ready === true)
+		await seed(page, start)
+		await page.evaluate((events) => window.__e2e?.replay(events), log)
+		expect((await readShapes(page)).map((s) => s.id)).toEqual(first)
+	})
 })

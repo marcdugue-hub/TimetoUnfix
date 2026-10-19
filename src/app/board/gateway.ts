@@ -234,6 +234,8 @@ export class BoardGateway {
 			const mods = modsOf(e)
 			const k = e.key.toLowerCase()
 			if ((mods.accel && (k === 'z' || k === 'y')) || (mods.ctrl && k === 'y')) e.preventDefault()
+			// Safari goes back in the page history on Backspace, which would drop the board.
+			if (k === 'backspace' || k === 'delete') e.preventDefault()
 			this.send({ type: 'keyDown', key: e.key, mods, t: e.timeStamp })
 		}
 		const keyup = (e: KeyboardEvent) => {

@@ -160,3 +160,21 @@ pub fn kinds(e: &Editor) -> Vec<String> {
         .map(|s| s.kind.as_str().to_owned())
         .collect()
 }
+
+/// A click with Shift held.
+pub fn shift_click(e: &mut Editor, x: f64, y: f64) {
+    e.handle(Input::PointerDown {
+        x,
+        y,
+        button: 0,
+        mods: shift(),
+        t: 0.0,
+    });
+    e.handle(Input::PointerUp {
+        x,
+        y,
+        button: 0,
+        mods: shift(),
+        t: 0.0,
+    });
+}

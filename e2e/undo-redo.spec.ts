@@ -83,6 +83,15 @@ test.describe('One gesture is one undo step', () => {
 		expect(await readShapes(page)).toHaveLength(WORLD.shapes.length)
 	})
 
+	test('A deletion is one step, whatever the number of shapes', async ({ page }) => {
+		await click(page, A_OUTLINE)
+		await page.keyboard.press('Delete')
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		await undo(page)
+		expect((await readShapes(page)).map((s) => s.id)).toEqual(WORLD.shapes.map((s) => s.id))
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 1 })
+	})
+
 	test('Several gestures undo in reverse order', async ({ page }) => {
 		await seed(page, BASES_ONLY)
 		const seen: number[] = []

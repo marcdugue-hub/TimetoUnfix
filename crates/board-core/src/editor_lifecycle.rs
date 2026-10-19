@@ -36,6 +36,27 @@ impl Editor {
         self.order_dirty = true;
     }
 
+    /// Deletes the selected shapes and the members of the selected Bases as one undo step. The
+    /// operations go from the highest index to the lowest, so that every recorded index is valid
+    /// when its undo runs (the lowest comes back first).
+    pub(super) fn delete_selection(&mut self) {
+        let doomed = self.moving_set();
+        if doomed.is_empty() {
+            return;
+        }
+        let mut ops = Vec::new();
+        for index in (0..self.doc.shapes.len()).rev() {
+            if doomed.contains(&self.doc.shapes[index].id) {
+                let shape = self.doc.shapes.remove(index);
+                self.dirty.insert(shape.id.clone());
+                ops.push(Op::Delete { shape, index });
+            }
+        }
+        self.history.record(Entry { ops });
+        self.selection.clear();
+        self.order_dirty = true;
+    }
+
     /// Where a new shape goes in the paint order: just after the last shape whose layer rank is
     /// the same or lower, so equal ranks stack in creation order and higher ranks stay in front.
     fn paint_index(&self, def: &ShapeDef) -> usize {

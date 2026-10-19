@@ -50,10 +50,10 @@ Working rules for this change:
 
 ## 6. Deletion and ids (`shape-lifecycle`)
 
-- [ ] 6.1 Write the failing `cargo test`s for deletion: Delete and Backspace in idle with a selection; Base takes its members, a member alone leaves its Base; a member is not deleted twice when its Base is also selected; empty selection and drag in progress do nothing and record nothing; selection cleared; descending-index operations; see them fail
-- [ ] 6.2 Write the failing Playwright tests of `Deleting shapes` (7 scenarios) and `Shape ids are issued by the document` (5), and see them fail
-- [ ] 6.3 Implement deletion in the core and the removal of drawn shapes from `delta.removed` in the scene; verify the `cargo test`s and the 12 Playwright tests pass, including `Ids are repeatable` through the event log replayed in a fresh page
-- [ ] 6.4 Undo/redo impact of the deletion gesture: add the Playwright check that one deletion is exactly one step (scenarios in group 8)
+- [x] 6.1 Write the failing `cargo test`s for deletion: Delete and Backspace in idle with a selection; Base takes its members, a member alone leaves its Base; a member is not deleted twice when its Base is also selected; empty selection and drag in progress do nothing and record nothing; selection cleared; descending-index operations; see them fail
+- [x] 6.2 Write the failing Playwright tests of `Deleting shapes` (7 scenarios) and `Shape ids are issued by the document` (5), and see them fail
+- [x] 6.3 Implement deletion in the core and the removal of drawn shapes from `delta.removed` in the scene; verify the `cargo test`s and the 12 Playwright tests pass, including `Ids are repeatable` through the event log replayed in a fresh page
+- [x] 6.4 Undo/redo impact of the deletion gesture: add the Playwright check that one deletion is exactly one step (scenarios in group 8)
 
 ## 7. Base placement on creation (`base-non-overlap`)
 

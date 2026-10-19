@@ -502,6 +502,10 @@ impl Editor {
         if !matches!(self.gesture, Gesture::Idle) {
             return;
         }
+        if key == "delete" || key == "backspace" {
+            self.delete_selection();
+            return;
+        }
         let redo = (key == "z" && mods.accel && mods.shift) || (key == "y" && mods.ctrl);
         let undo = key == "z" && mods.accel && !mods.shift;
         if !undo && !redo {
