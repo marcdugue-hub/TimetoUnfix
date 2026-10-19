@@ -13,7 +13,7 @@ Short architecture decision records. Not loaded by default: read the one you nee
 | [0007](0007-git-workflow.md) | Git workflow | Accepted |
 | [0008](0008-tldraw-spike-findings.md) | tldraw spike: verdict per risk, workarounds, measures | Proposed |
 | [0009](0009-ci-github-actions.md) | CI on GitHub Actions: Linux only, two jobs, no branch protection | Accepted |
-| [0010](0010-drop-tldraw-own-board.md) | Drop tldraw (license tied to a domain), build our own board; Rust/WASM core | Proposed |
-| [0011](0011-core-spike-findings.md) | Core spike: verdict per risk for the Rust/WASM core, measures, carried risks | Proposed |
+| [0010](0010-drop-tldraw-own-board.md) | Drop tldraw (license tied to a domain), build our own board; Rust/WASM core | Accepted |
+| [0011](0011-core-spike-findings.md) | Core spike: verdict per risk for the Rust/WASM core, measures, carried risks | Accepted |
 
 Dates: all decided on 2026-10-11 during the initial discovery session and the spike that followed.

@@ -1,6 +1,6 @@
 # 0010 - Drop tldraw, build our own board
 
-**Status**: Proposed (2026-10-19); the direction (own board) is decided by the owner. The architecture (section "Architecture direction") was validated by the second spike: verdict **go** in [0011](0011-core-spike-findings.md), awaiting the owner's go. Supersedes [0002](0002-canvas-engine-tldraw.md).
+**Status**: Accepted (2026-10-19); the direction (own board) was decided by the owner, and the architecture (section "Architecture direction") was validated by the second spike: verdict **go** in [0011](0011-core-spike-findings.md), accepted by the owner on 2026-10-19. Supersedes [0002](0002-canvas-engine-tldraw.md).
 
 ## Context
 
