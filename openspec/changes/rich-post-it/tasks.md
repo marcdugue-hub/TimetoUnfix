@@ -13,9 +13,9 @@ Working rules for this change:
 
 ## 1. Probe the risky parts first (no behavior yet)
 
-- [ ] 1.1 Add the TipTap packages of design D10 with exact versions, run `npm install`, and verify `npm run typecheck` and `npm run build` pass; record the bundle size before and after in a scratch note for decision 0013
-- [ ] 1.2 Write a throw-away Playwright probe (`e2e/probe-text.spec.ts`, deleted at the end of the group, result kept for 0013) that draws a `foreignObject` with HTML text inside a scaled and translated SVG group at zooms 5 %, 100 %, 400 % and 800 %, and compares its text box with an absolutely positioned `div` using `transform: scale(zoom)`; verify the result on `chromium` and `webkit` and record it. If WebKit differs by more than one pixel, stop and report to the owner before group 7 (fallback of the design risk list)
-- [ ] 1.3 Extend the same probe to type into a TipTap instance mounted in that `div` at once after mounting (no pause) and to send 40 characters and 16 arrow keys with no pause; verify no character is lost on both engines, and record it
+- [x] 1.1 Add the TipTap packages of design D10 with exact versions, run `npm install`, and verify `npm run typecheck` and `npm run build` pass; record the bundle size before and after in a scratch note for decision 0013
+- [x] 1.2 Write a throw-away Playwright probe (`e2e/probe-text.spec.ts`, deleted at the end of the group, result kept for 0013) that draws a `foreignObject` with HTML text inside a scaled and translated SVG group at zooms 5 %, 100 %, 400 % and 800 %, and compares its text box with an absolutely positioned `div` using `transform: scale(zoom)`; verify the result on `chromium` and `webkit` and record it. If WebKit differs by more than one pixel, stop and report to the owner before group 7 (fallback of the design risk list)
+- [x] 1.3 Extend the same probe to type into a TipTap instance mounted in that `div` at once after mounting (no pause) and to send 40 characters and 16 arrow keys with no pause; verify no character is lost on both engines, and record it
 
 ## 2. Model and definitions (`shape-definitions`)
 
