@@ -27,11 +27,11 @@ Working rules for this change:
 
 ## 3. History that creates and removes; document additions (cargo first)
 
-- [ ] 3.1 Write the failing `cargo test`s for history operations: `Create`, `Delete` and `Modify` entries; undo in reverse order and redo in order; several deletions restore at their former indexes; a created shape returns with its id and index on redo; an empty entry is not recorded; selection filtering after undo; see them fail
-- [ ] 3.2 Rework `Entry` and `History` to hold operations (design D4), keep `Entry::between` producing `Modify`, and verify the new tests and the existing history tests pass
-- [ ] 3.3 Write the failing `cargo test`s for ids: `next_id` default zero, `"{kind}-{n}"`, skipping used ids, never decremented, same inputs give the same ids, old documents without `nextId` still read; see them fail
-- [ ] 3.4 Add `next_id`, `assets` (`AssetRef`) and `meta` to `Document` with serde defaults (meta not serialized in `document.json`), implement id issuing in the core, and verify the tests and the existing replay fixtures still pass bit for bit
-- [ ] 3.5 Write the failing `cargo test`s for the delta: `removed` lists ids no longer present, a shape deleted and restored in one delta is not removed, `order` is reported after structural changes, `tool` is reported; implement them and verify they pass
+- [x] 3.1 Write the failing `cargo test`s for history operations: `Create`, `Delete` and `Modify` entries; undo in reverse order and redo in order; several deletions restore at their former indexes; a created shape returns with its id and index on redo; an empty entry is not recorded; selection filtering after undo; see them fail
+- [x] 3.2 Rework `Entry` and `History` to hold operations (design D4), keep `Entry::between` producing `Modify`, and verify the new tests and the existing history tests pass
+- [x] 3.3 Write the failing `cargo test`s for ids: `next_id` default zero, `"{kind}-{n}"`, skipping used ids, never decremented, same inputs give the same ids, old documents without `nextId` still read; see them fail
+- [x] 3.4 Add `next_id`, `assets` (`AssetRef`) and `meta` to `Document` with serde defaults (meta not serialized in `document.json`), implement id issuing in the core, and verify the tests and the existing replay fixtures still pass bit for bit
+- [x] 3.5 Write the failing `cargo test`s for the delta: `removed` lists ids no longer present, a shape deleted and restored in one delta is not removed, `order` is reported after structural changes, `tool` is reported; implement them and verify they pass
 
 ## 4. Interface language infrastructure (`i18n`, groundwork)
 

@@ -14,7 +14,7 @@ use crate::geometry::{
 use crate::history::{Entry, History};
 use crate::input::{Input, Mods};
 use crate::membership::{members_of, owner_of, role_of};
-use board_model::{Document, Primitive, Role, Shape, ShapeId, definition};
+use board_model::{Document, KindId, Primitive, Role, Shape, ShapeId, definition};
 
 /// Screen pixels the pointer must travel before a press becomes a drag
 /// (`board-interaction`, Pointing before dragging).
@@ -71,6 +71,8 @@ pub struct Editor {
     history: History,
     selection: Vec<ShapeId>,
     camera: Camera,
+    /// The kind of the armed creation tool.
+    tool: Option<KindId>,
     gesture: Gesture,
     dirty: BTreeSet<ShapeId>,
     order_dirty: bool,
@@ -102,6 +104,7 @@ impl Editor {
         self.doc = doc;
         self.history.clear();
         self.selection.clear();
+        self.tool = None;
         self.gesture = Gesture::Idle;
         self.dirty = self.doc.shapes.iter().map(|s| s.id.clone()).collect();
         self.order_dirty = true;
@@ -125,6 +128,7 @@ impl Editor {
             } => self.wheel(pt(x, y), dx, dy, mods),
             Input::KeyDown { key, mods, .. } => self.key_down(&key, mods),
             Input::SetNonOverlap { enabled, .. } => self.doc.settings.non_overlap = enabled,
+            Input::SetTool { kind, .. } => self.set_tool(kind),
             Input::PointerDown { .. } | Input::PointerUp { .. } | Input::KeyUp { .. } => {}
         }
         self.take_delta()
@@ -193,9 +197,21 @@ impl Editor {
         pt(p.x / c.zoom + c.x, p.y / c.zoom + c.y)
     }
 
+    /// Arms the tool for a defined kind, or disarms it. An unknown key leaves the tool disarmed.
+    fn set_tool(&mut self, kind: Option<String>) {
+        self.tool = kind.map(KindId).filter(|k| definition(k).is_some());
+    }
+
     fn take_delta(&mut self) -> Delta {
         let reset = std::mem::take(&mut self.reset);
         let dirty = std::mem::take(&mut self.dirty);
+        // Computed here, not at the deletion, so that a shape deleted and restored within one
+        // delta is not reported removed.
+        let removed = dirty
+            .iter()
+            .filter(|id| self.doc.find(id).is_none())
+            .cloned()
+            .collect();
         let changed = self
             .doc
             .shapes
@@ -222,13 +238,14 @@ impl Editor {
         Delta {
             reset,
             changed,
-            removed: Vec::new(),
+            removed,
             order,
             selection,
             camera: self.camera,
             can_undo: self.history.can_undo(),
             can_redo: self.history.can_redo(),
             non_overlap: self.doc.settings.non_overlap,
+            tool: self.tool.as_ref().map(|k| k.0.clone()),
         }
     }
 
@@ -451,14 +468,24 @@ impl Editor {
         }
         let redo = (key == "z" && mods.accel && mods.shift) || (key == "y" && mods.ctrl);
         let undo = key == "z" && mods.accel && !mods.shift;
+        if !undo && !redo {
+            return;
+        }
+        let order_before: Vec<ShapeId> = self.doc.shapes.iter().map(|s| s.id.clone()).collect();
         let ids = if undo {
             self.history.undo(&mut self.doc)
-        } else if redo {
-            self.history.redo(&mut self.doc)
         } else {
-            None
+            self.history.redo(&mut self.doc)
         };
         self.dirty.extend(ids.unwrap_or_default());
+        // A creation or a deletion changed the paint order; undo and redo never select anything,
+        // and a shape that is gone leaves the selection.
+        let order_after = self.doc.shapes.iter().map(|s| &s.id);
+        if order_before.iter().ne(order_after) {
+            self.order_dirty = true;
+        }
+        let doc = &self.doc;
+        self.selection.retain(|id| doc.find(id).is_some());
     }
 }
 

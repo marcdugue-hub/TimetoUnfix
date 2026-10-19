@@ -59,4 +59,8 @@ pub enum Input {
     /// reproduces it; it is a document setting, never an undo step.
     #[serde(rename_all = "camelCase")]
     SetNonOverlap { enabled: bool, t: f64 },
+    /// Arms the creation tool for a kind, or disarms it with `None`. Session state like the
+    /// selection: it travels in the log so that replay reproduces it, and is never an undo step.
+    #[serde(rename_all = "camelCase")]
+    SetTool { kind: Option<String>, t: f64 },
 }

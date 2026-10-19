@@ -40,6 +40,7 @@ fn baseline() -> Document {
     Document {
         shapes,
         settings: Settings::default(),
+        ..Document::default()
     }
 }
 

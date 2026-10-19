@@ -73,6 +73,28 @@ impl Default for Settings {
     }
 }
 
+/// A binary file the document carries (an image or an SVG), declared by its identity: the
+/// lowercase hexadecimal SHA-256 of its bytes. The bytes themselves are not part of the document.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+pub struct AssetRef {
+    pub id: String,
+    /// Media type, for example `image/png`.
+    pub mime: String,
+    /// Size in bytes.
+    pub size: u64,
+}
+
+/// What the file records about itself. It lives in the manifest of the file and not in the
+/// document JSON, so that no information has two homes. All optional, never invented.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Meta {
+    /// ISO 8601 UTC time of the first save, kept by every later save.
+    pub created_at: Option<String>,
+    pub author: Option<String>,
+    pub title: Option<String>,
+}
+
 /// The document: shapes in paint order (first is drawn first, so it is at the back).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(Tsify))]
@@ -81,6 +103,15 @@ pub struct Document {
     pub shapes: Vec<Shape>,
     #[serde(default)]
     pub settings: Settings,
+    /// Counter that issues the ids of new shapes. It only goes up.
+    #[serde(default)]
+    pub next_id: u64,
+    /// Declared assets, sorted by id.
+    #[serde(default)]
+    pub assets: Vec<AssetRef>,
+    /// Written to and read from the manifest of the file, never the document JSON.
+    #[serde(skip)]
+    pub meta: Meta,
 }
 
 impl Document {
@@ -118,7 +149,7 @@ mod tests {
                 shape("a", "base", None),
                 shape("m", "crewBar", Some("a")),
             ],
-            settings: Settings::default(),
+            ..Document::default()
         };
         let ids: Vec<&str> = doc.shapes.iter().map(|s| s.id.0.as_str()).collect();
         assert_eq!(ids, ["b", "a", "m"]);
@@ -133,5 +164,40 @@ mod tests {
         assert!(doc.settings.non_overlap);
         assert_eq!(doc.shapes[0].rotation, 0.0);
         assert_eq!(doc.shapes[0].parent, None);
+    }
+
+    #[test]
+    fn a_document_without_counter_assets_or_meta_reads_with_defaults() {
+        let doc: Document = serde_json::from_str(r#"{"shapes":[]}"#).unwrap();
+        assert_eq!(doc.next_id, 0);
+        assert!(doc.assets.is_empty());
+        assert_eq!(doc.meta, Meta::default());
+    }
+
+    #[test]
+    fn the_counter_and_the_assets_are_written_and_the_meta_is_not() {
+        let doc = Document {
+            next_id: 3,
+            assets: vec![AssetRef {
+                id: "ab".to_owned(),
+                mime: "image/png".to_owned(),
+                size: 4,
+            }],
+            meta: Meta {
+                created_at: Some("2026-01-01T00:00:00Z".to_owned()),
+                author: Some("Ada".to_owned()),
+                title: Some("Plan".to_owned()),
+            },
+            ..Document::default()
+        };
+        let json = serde_json::to_string(&doc).unwrap();
+        assert!(json.contains(r#""nextId":3"#), "{json}");
+        assert!(
+            json.contains(r#""assets":[{"id":"ab","mime":"image/png","size":4}]"#),
+            "{json}"
+        );
+        for absent in ["meta", "author", "title", "createdAt", "Ada"] {
+            assert!(!json.contains(absent), "{json} holds {absent}");
+        }
     }
 }

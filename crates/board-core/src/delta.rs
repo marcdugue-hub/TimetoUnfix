@@ -48,6 +48,7 @@ pub struct Delta {
     pub reset: bool,
     /// Shapes added or modified since the previous delta.
     pub changed: Vec<Shape>,
+    /// Ids drawn before that no longer exist.
     pub removed: Vec<ShapeId>,
     /// Paint order, back to front, present only when it changed.
     pub order: Option<Vec<ShapeId>>,
@@ -56,4 +57,6 @@ pub struct Delta {
     pub can_undo: bool,
     pub can_redo: bool,
     pub non_overlap: bool,
+    /// The kind of the armed creation tool, if any, so that the page marks the pressed button.
+    pub tool: Option<String>,
 }

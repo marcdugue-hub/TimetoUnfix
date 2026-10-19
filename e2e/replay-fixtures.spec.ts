@@ -104,6 +104,15 @@ function sameWithin(a: unknown, b: unknown, tolerance: number, path = 'state'): 
 	return Object.is(a, b) ? [] : [`${path}: ${String(a)} vs ${String(b)}`]
 }
 
+/**
+ * A fixture recorded before a field joined the document does not hold it, and the core reads it
+ * with the default of that field. The comparison does the same, so that old fixtures stay valid
+ * without being regenerated (foundations, design D3).
+ */
+function withDefaults<T extends { document: Document }>(state: T): T {
+	return { ...state, document: { nextId: 0, assets: [], ...state.document } }
+}
+
 async function endState(page: Page) {
 	return {
 		document: await readDocument(page),
@@ -132,6 +141,7 @@ test.describe('Deterministic gesture replay', () => {
 				continue
 			}
 			const committed = JSON.parse(readFileSync(file, 'utf8')) as typeof recorded
+			committed.expected = withDefaults(committed.expected)
 
 			// The same real gestures still end where the committed session ended, up to the pointer
 			// coordinates the engine hands over (one document unit).

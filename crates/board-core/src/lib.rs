@@ -10,6 +10,7 @@ pub mod delta;
 pub mod editor;
 pub mod geometry;
 pub mod history;
+pub mod ids;
 pub mod input;
 pub mod membership;
 

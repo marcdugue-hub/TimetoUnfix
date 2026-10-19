@@ -56,6 +56,7 @@ mod tests {
                 shape("m2", "crewBar", Some("b")),
             ],
             settings: Settings::default(),
+            ..Document::default()
         };
         let a = ShapeId::new("a");
         let members: Vec<&str> = members_of(&doc, &a).map(|s| s.id.0.as_str()).collect();
