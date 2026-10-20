@@ -10,6 +10,7 @@ import {
 	dragShapeBy,
 	editingId,
 	editorFontSize,
+	editorSelection,
 	editorText,
 	fitFor,
 	fontSizeOf,
@@ -187,6 +188,8 @@ test.describe('A post-it shows its formatted text', () => {
 		await page.keyboard.press('Enter')
 		await page.keyboard.type('mot')
 		for (let i = 0; i < 3; i++) await page.keyboard.press('Shift+ArrowLeft')
+		// The editor learns of the selection from the browser: wait for it before the shortcut.
+		await expect.poll(async () => (await editorSelection(page))?.text).toBe('mot')
 		await page.keyboard.press(`${(await isMacPlatform(page)) ? 'Meta' : 'Control'}+b`)
 		await page.keyboard.press('Escape')
 		expect(await editingId(page)).toBeNull()
