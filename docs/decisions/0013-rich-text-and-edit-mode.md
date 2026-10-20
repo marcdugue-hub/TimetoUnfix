@@ -81,9 +81,9 @@ Fluidity (`e2e/fluidity.spec.ts`, run alone, 120 moves, limit 8 ms at p95 per mo
 |---|---|---|
 | Free drag | 0.3 / 0.6 / 1.7 ms | 0 / 1 / 2 ms |
 | Drag against an obstacle | 3.3 / 4.0 / 7.7 ms | 3 / 4 / 9 ms |
-| Resize of a post-it with 200 words | 1.8 / 3.0 / 5.1 ms | 3 / 5 / 5 ms |
+| Resize of a post-it with 200 words | 1.0 / 1.9 / 2.4 ms | 2 / 4 / 4 ms |
 
-The resize of a text shape pays for the measure at every move (draw p95 2.3 ms in Chromium, 2 ms in WebKit) and stays inside the budget; only text shapes pay. Frame medians equal the idle ones in every scenario. The browsers' timers differ in resolution (WebKit rounds to whole milliseconds), which is why the WebKit figures are integers.
+The first CI run on a Linux runner (WebKit, software rendering) gave 21 ms at p95 for that resize, over the 8 ms limit, where the machine above gave 5. Two changes in the view brought it down without touching the limit: the width of the widest word is cached by font size (CI: 11 ms), and the search for the font size starts from the size found at the previous move and doubles its step, which takes two or three measures instead of eight and gives the same size as the bisection with any starting point (a unit test checks it). The figures above are after both. The resize of a text shape pays for the measure at every move (draw p95 2.3 ms in Chromium, 2 ms in WebKit) and stays inside the budget; only text shapes pay. Frame medians equal the idle ones in every scenario. The browsers' timers differ in resolution (WebKit rounds to whole milliseconds), which is why the WebKit figures are integers.
 
 ## Probe results (group 1)
 

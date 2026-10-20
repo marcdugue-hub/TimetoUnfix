@@ -23,27 +23,75 @@ const EPSILON = 0.01
  * The largest whole font size, from `minFont` to `maxFont`, at which the text fits the box less
  * the padding. A size at which a word would have to be broken to fit the width does not count,
  * unless the word is broken at the smallest size too (then nothing can keep it whole and only the
- * height decides). When even the smallest does not fit, the smallest. A bisection: the height and
- * the width of a word grow with the font size, so about seven measures are enough.
+ * height decides). When even the smallest does not fit, the smallest.
+ *
+ * What fits shrinks as the size grows, so a bisection finds it in about seven measures. `hint` is
+ * a size that was the answer for the same text a moment ago (the box of a shape being resized
+ * changes a little at each move): the search starts there and doubles its step, which takes two
+ * or three measures when the answer is the hint or next to it. The answer is the same with any
+ * hint or none.
  */
-export function fitFontSize(measure: ContentMeasure, spec: TextSpec, w: number, h: number): number {
+export function fitFontSize(
+	measure: ContentMeasure,
+	spec: TextSpec,
+	w: number,
+	h: number,
+	hint?: number,
+): number {
 	const width = w - 2 * spec.padding
 	const height = h - 2 * spec.padding
-	let low = Math.round(spec.minFont)
-	let high = Math.round(spec.maxFont)
+	const low = Math.round(spec.minFont)
+	const high = Math.round(spec.maxFont)
 	const wordsCanStayWhole = measure.wordWidth(low) <= width + EPSILON
 	const fits = (size: number) =>
 		measure.height(size, width) <= height + EPSILON &&
 		(!wordsCanStayWhole || measure.wordWidth(size) <= width + EPSILON)
-	if (!fits(low)) return low
-	if (fits(high)) return high
-	// Invariant: `low` fits and `high` does not.
-	while (high - low > 1) {
-		const mid = Math.floor((low + high) / 2)
-		if (fits(mid)) low = mid
-		else high = mid
+	// Invariant: `lo` fits and `hi` does not (`hi` may be one past the largest size).
+	let lo = low
+	let hi = high + 1
+	const start = hint === undefined ? undefined : Math.min(high, Math.max(low, Math.round(hint)))
+	if (start !== undefined && start > low) {
+		if (fits(start)) {
+			lo = start
+			for (let step = 1; ; step *= 2) {
+				const next = lo + step
+				if (next >= high) {
+					if (fits(high)) return high
+					hi = high
+					break
+				}
+				if (!fits(next)) {
+					hi = next
+					break
+				}
+				lo = next
+			}
+		} else {
+			hi = start
+			for (let step = 1; ; step *= 2) {
+				const next = hi - step
+				if (next <= low) {
+					if (!fits(low)) return low
+					break
+				}
+				if (fits(next)) {
+					lo = next
+					break
+				}
+				hi = next
+			}
+		}
+	} else {
+		if (!fits(low)) return low
+		if (fits(high)) return high
+		hi = high
 	}
-	return low
+	while (hi - lo > 1) {
+		const mid = Math.floor((lo + hi) / 2)
+		if (fits(mid)) lo = mid
+		else hi = mid
+	}
+	return lo
 }
 
 /** The height of a box of width `w` that holds the text at the smallest font size. */

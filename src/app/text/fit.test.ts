@@ -35,6 +35,40 @@ function brute(measure: ContentMeasure, w: number, h: number): number {
 	return SPEC.minFont
 }
 
+describe('Fit of the font size from a hint', () => {
+	it('gives the same size as the search with no hint, whatever the hint', () => {
+		for (const characters of [1, 20, 80, 300, 1200]) {
+			for (const longestWord of [1, 8, 30]) {
+				for (const [w, h] of [
+					[200, 200],
+					[120, 90],
+					[400, 150],
+					[60, 60],
+					[800, 800],
+				] as const) {
+					const measure = withWord(characters, longestWord)
+					const expected = fitFontSize(measure, SPEC, w, h)
+					for (const hint of [0, 8, 9, 20, expected - 1, expected, expected + 1, 50, 72, 100]) {
+						expect(
+							fitFontSize(measure, SPEC, w, h, hint),
+							`${characters} chars, word ${longestWord}, ${w}x${h}, hint ${hint}`,
+						).toBe(expected)
+					}
+				}
+			}
+		}
+	})
+
+	it('measures less when the hint is the answer or next to it', () => {
+		const answer = fitFontSize(fake(300), SPEC, 200, 200)
+		for (const hint of [answer, answer - 1, answer + 1]) {
+			const calls = { n: 0 }
+			expect(fitFontSize(fake(300, calls), SPEC, 200, 200, hint)).toBe(answer)
+			expect(calls.n, `hint ${hint}`).toBeLessThanOrEqual(4)
+		}
+	})
+})
+
 describe('Fit of the font size', () => {
 	it('does not count a size at which a word would be broken', () => {
 		// 20 characters: the height alone allows 40 and more, but a word of 20 characters is

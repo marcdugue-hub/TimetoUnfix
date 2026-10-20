@@ -24,6 +24,8 @@ export class TextLayout {
 	private readonly measure = new DomMeasure()
 	private readonly fits = new FitCache()
 	private readonly htmls = new Map<string, string>()
+	/** The last fitted size of each text: where the search for the next size starts. */
+	private readonly lastSizes = new Map<string, number>()
 
 	constructor(private readonly codec: Pick<TextCodec, 'read'>) {}
 
@@ -51,7 +53,10 @@ export class TextLayout {
 	fitNow(spec: TextSpec, text: string, w: number, h: number): number {
 		if (text === '') return spec.maxFont
 		this.measure.setHtml(this.htmlOf(text))
-		return fitFontSize(this.measure, spec, w, h)
+		const size = fitFontSize(this.measure, spec, w, h, this.lastSizes.get(text))
+		if (this.lastSizes.size > 200) this.lastSizes.clear()
+		this.lastSizes.set(text, size)
+		return size
 	}
 
 	/** The height of a box of width `w` that holds the text at the smallest font size. */
