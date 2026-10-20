@@ -93,7 +93,7 @@ Seeds for `/openspec-explore`. Decisions already taken are in `docs/decisions/`;
 
 - A created Base cannot settle when it lands between two Bases that are too close for it: see the placement rule in `docs/ux-optimisations.md`, which replaces the fallback.
 
-## Answered by rich-post-it (`docs/decisions/0013-rich-text-and-edit-mode.md`, proposed)
+## Answered by rich-post-it (`docs/decisions/0013-rich-text-and-edit-mode.md`)
 
 - Post-it below the minimum font size: the post-it grows in height so that the text fits at 8 px, and it never shrinks back by itself.
 - Start-up select-all: no guard needed in our own shapes. Focus is given in the task that mounts the editor, with no timer and no select-all, and typing right after creation or after Enter loses no character on either engine.
@@ -109,4 +109,4 @@ Seeds for `/openspec-explore`. Decisions already taken are in `docs/decisions/`;
 - Copy and paste of rich text, nested and numbered lists, export of text: not built.
 - The editor adds 388 kB (123 kB gzip) to the page: load it when a post-it is first opened, or keep it in the main bundle?
 - The manual check of input methods (dead keys, Japanese and Chinese composition) is to be done by the owner on macOS (decision 0013).
-- The format choices to confirm before release: `++x++` for underline, `*x*` for italic, the fixed order of marks, flat bullets, clamp instead of flip, toolbar shown for the whole session.
+- The format choices (`++x++` underline, `*x*` italic, the fixed order of marks, flat bullets, clamp instead of flip, toolbar for the whole session) were confirmed by the owner on 2026-10-20.

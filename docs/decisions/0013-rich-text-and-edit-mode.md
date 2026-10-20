@@ -1,6 +1,6 @@
 # 0013 - Rich text, edit mode, text measures and resize
 
-**Status**: Proposed (2026-10-20, change `rich-post-it`). Not accepted until the owner has tried the app on the points of "Choices to confirm" and gives the go (task 11.3). The owner decided before the design: the generic resize with eight handles, a text format of our own inspired by Markdown, left alignment by default, growth in height when the text does not fit at the smallest size.
+**Status**: Accepted (2026-10-20, change `rich-post-it`). The owner tried the app on 2026-10-20, found and had fixed two layout bugs (text overflowing the note, a word cut in the middle), then validated the choices listed under "Choices to confirm" and gave the go. The manual check of input methods (dead keys, composition) was not done and stays open (see below and `docs/open-questions.md`). The owner decided before the design: the generic resize with eight handles, a text format of our own inspired by Markdown, left alignment by default, growth in height when the text does not fit at the smallest size.
 
 ## Context
 
@@ -98,11 +98,11 @@ Playwright cannot drive an input method. To do on macOS, in `npm run dev`, with 
 - [ ] Pressing Escape during a composition cancels the composition and does not lose the text typed before it (note what it does).
 - [ ] The text fits (font size) while the composition is open.
 
-Result: _to be recorded by the owner._
+Result: not done by the owner at the time of the go (2026-10-20); it stays an open point, to do before the first release.
 
 ## Choices to confirm
 
-These are choices the owner did not name. Changing the first four later is a file format migration, so they need confirming before the format is released.
+These are choices the owner did not name. All were confirmed by the owner on 2026-10-20. Changing the first four later is a file format migration.
 
 1. **`++x++` for underline.** The "inserted text" convention of several Markdown tools. Alternative: `<u>x</u>` (rejected: HTML needs a sanitizer) or no underline.
 2. **`*x*` for italic and `**x**` for bold**, with `***x***` for both. The standard Markdown reading.
