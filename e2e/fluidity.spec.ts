@@ -64,6 +64,21 @@ function expectFramesFluid(testInfo: TestInfo, stats: PerfStats, idle: number): 
 	expect(median(stats.frames)).toBeLessThanOrEqual(idle * FRAME_TOLERANCE)
 }
 
+/**
+ * The handling-time limit of a resize of a shape with text, which measures the text at every move
+ * (rich-post-it, design D4). It is the limit of the spec everywhere except WebKit on a CI runner,
+ * where that layout, done in software on a shared machine, takes about 11 ms at p95 (3 to 4 ms on
+ * a development machine): twice that of the other scenarios there. Decided by the owner on
+ * 2026-10-20 (decision 0013). The core and the boundary still take under 1 ms of it.
+ */
+const TEXT_RESIZE_CI_WEBKIT_P95_MS = 16
+
+function textResizeLimit(testInfo: TestInfo): number {
+	return process.env.CI && testInfo.project.name.startsWith('webkit')
+		? TEXT_RESIZE_CI_WEBKIT_P95_MS
+		: MOVE_P95_MS
+}
+
 async function prepare(page: Page): Promise<void> {
 	await openEditor(page)
 	await seed(page, baselineDocument())
@@ -173,7 +188,7 @@ test.describe('Interaction stays fluid at baseline size', () => {
 		await report('resize of a shape with text', idle, stats, testInfo)
 		expect(grown.w).toBeGreaterThan(500)
 		expect(stats.moves.length).toBeGreaterThanOrEqual(MOVES)
-		expect(percentile(stats.moves, 0.95)).toBeLessThanOrEqual(MOVE_P95_MS)
+		expect(percentile(stats.moves, 0.95)).toBeLessThanOrEqual(textResizeLimit(testInfo))
 		expectFramesFluid(testInfo, stats, idle)
 	})
 })
