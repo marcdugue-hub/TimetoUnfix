@@ -4,7 +4,7 @@ Images used or considered by the editor, with the license of each set. Read this
 
 | Folder | Content | License |
 |---|---|---|
-| [`pictos/`](pictos/README.md) | Placeholder pictograms for Base, Turf, Crews and Forums | ISC (Lucide), MIT (Tabler) |
+| [`pictos/`](pictos/README.md) | Placeholder pictograms for Base, Turf, Crews and Forums, and the glyphs of the toolbar and the Post-it tile | ISC (Lucide), MIT (Tabler) |
 | `avatars/smyley/` | Fluent Emoji faces, `flat/` and `color/` styles, 125 faces | MIT |
 | `avatars/twemoji/` | Twemoji faces, same 125 faces | CC BY 4.0 (attribution required) |
 | `avatars/openmoji/` | OpenMoji faces, same 125 faces | **CC BY-SA 4.0** (attribution and share-alike) |

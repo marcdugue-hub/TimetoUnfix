@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 import {
 	base,
 	buildTtufx,
+	chooseLanguage,
 	click,
 	createShape,
 	editingId,
@@ -19,28 +20,42 @@ import {
 	selectedIds,
 } from './helpers'
 
-const language = (page: Page) => page.getByTestId('language-select')
-const paletteNames = (page: Page) =>
-	page.getByTestId('palette').getByRole('button').allTextContents()
+const name = (page: Page, testId: string) => page.getByTestId(testId).getAttribute('aria-label')
 
 const FRENCH = {
 	open: 'Ouvrir',
 	save: 'Enregistrer',
-	palette: ['Base', 'Turf', 'Barre Crew', 'Post-it'],
+	base: 'Base intégrée',
+	crew: 'Crew gouvernance',
+	forum: 'Forum régional',
+	postIt: 'Post-it',
 	nonOverlap: 'Les Bases ne se chevauchent pas',
+	memberNonOverlap: "Le redimensionnement s'arrête aux autres Bases",
+	language: 'Langue',
 }
 const ENGLISH = {
 	open: 'Open',
 	save: 'Save',
-	palette: ['Base', 'Turf', 'Crew bar', 'Post-it'],
+	base: 'Fully Integrated Base',
+	crew: 'Governance Crew',
+	forum: 'Regional Forum',
+	postIt: 'Post-it',
 	nonOverlap: 'Bases do not overlap',
+	memberNonOverlap: 'Resizing stops at other Bases',
+	language: 'Language',
 }
 
+/** The accessible names of the commands and of a tile of each family, in the current language. */
 async function expectLabels(page: Page, labels: typeof FRENCH): Promise<void> {
-	await expect(page.getByTestId('open-button')).toHaveText(labels.open)
-	await expect(page.getByTestId('save-button')).toHaveText(labels.save)
-	expect(await paletteNames(page)).toEqual(labels.palette)
-	await expect(page.getByTestId('non-overlap-switch')).toContainText(labels.nonOverlap)
+	expect(await name(page, 'open-button')).toBe(labels.open)
+	expect(await name(page, 'save-button')).toBe(labels.save)
+	expect(await name(page, 'non-overlap-switch')).toBe(labels.nonOverlap)
+	expect(await name(page, 'member-resize-switch')).toBe(labels.memberNonOverlap)
+	expect(await name(page, 'language-button')).toBe(labels.language)
+	expect(await name(page, 'palette-base')).toBe(labels.base)
+	expect(await name(page, 'palette-crewGovernance')).toBe(labels.crew)
+	expect(await name(page, 'palette-forumRegional')).toBe(labels.forum)
+	expect(await name(page, 'palette-postIt')).toBe(labels.postIt)
 }
 
 test.describe('The interface speaks French or English', () => {
@@ -50,7 +65,6 @@ test.describe('The interface speaks French or English', () => {
 		test('A French locale starts in French', async ({ page }) => {
 			await openEditor(page)
 			await expectLabels(page, FRENCH)
-			await expect(language(page)).toHaveValue('fr')
 			await expect(page.locator('html')).toHaveAttribute('lang', 'fr')
 		})
 
@@ -58,9 +72,9 @@ test.describe('The interface speaks French or English', () => {
 			await openEditor(page)
 			await openFile(page, buildTtufx({ omit: ['document.json'] }))
 			await expect(page.getByRole('alert')).toContainText('pas un document valide')
-			await language(page).selectOption('en')
+			await chooseLanguage(page, 'en')
 			await expect(page.getByRole('alert')).toContainText('not a valid document')
-			await language(page).selectOption('fr')
+			await chooseLanguage(page, 'fr')
 			await openFile(page, buildTtufx({ manifest: { format: 'ttufx', formatVersion: 3 } }))
 			await expect(page.getByRole('alert')).toContainText('plus récente')
 		})
@@ -72,7 +86,7 @@ test.describe('The interface speaks French or English', () => {
 		test('Any other locale starts in English', async ({ page }) => {
 			await openEditor(page)
 			await expectLabels(page, ENGLISH)
-			await expect(language(page)).toHaveValue('en')
+			await expect(page.locator('html')).toHaveAttribute('lang', 'en')
 		})
 	})
 
@@ -86,9 +100,11 @@ test.describe('The interface speaks French or English', () => {
 			await page.evaluate(() => {
 				;(window as unknown as { __marker: number }).__marker = 1
 			})
-			await language(page).selectOption('fr')
+			await chooseLanguage(page, 'fr')
 			await expectLabels(page, FRENCH)
-			await expect(language(page)).toHaveAccessibleName('Langue')
+			// The tooltip is in the new language as well.
+			await page.getByTestId('save-button').hover()
+			await expect(page.getByRole('tooltip')).toHaveText('Enregistrer')
 			expect(await page.evaluate(() => (window as unknown as { __marker?: number }).__marker)).toBe(
 				1,
 			)
@@ -96,11 +112,11 @@ test.describe('The interface speaks French or English', () => {
 
 		test('Switching leaves the session as it is', async ({ page }) => {
 			await openEditor(page)
-			await seed(page, { shapes: [base('A', 100, 100)] })
-			await click(page, { x: 100, y: 200 })
+			await seed(page, { shapes: [base('A', 300, 100)] })
+			await click(page, { x: 300, y: 200 })
 			await page.getByTestId('palette-crewBar').click()
 			const document = await readDocument(page)
-			await language(page).selectOption('fr')
+			await chooseLanguage(page, 'fr')
 			expect(await selectedIds(page)).toEqual(['A'])
 			expect(await pressedTools(page)).toEqual(['crewBar'])
 			expect(await readDocument(page)).toEqual(document)
@@ -113,16 +129,37 @@ test.describe('unFIX terms are not translated', () => {
 
 	test('Base and Turf keep their names', async ({ page }) => {
 		await openEditor(page)
-		await expect(page.getByTestId('palette-base')).toHaveText('Base')
-		await expect(page.getByTestId('palette-turf')).toHaveText('Turf')
+		expect(await name(page, 'palette-base')).toContain('Base')
+		expect(await name(page, 'palette-turf')).toBe('Turf')
 	})
 
 	test('Crew keeps its name inside a translated phrase', async ({ page }) => {
 		await openEditor(page)
-		const text = (await page.getByTestId('palette-crewBar').textContent()) ?? ''
-		expect(text).toContain('Crew')
-		expect(text).not.toBe('Crew bar')
+		const label = (await name(page, 'palette-crewGovernance')) ?? ''
+		expect(label).toContain('Crew')
+		expect(label).not.toBe('Governance Crew')
 	})
+
+	test('Forum keeps its name', async ({ page }) => {
+		await openEditor(page)
+		expect(await name(page, 'palette-forumRegional')).toContain('Forum')
+	})
+
+	for (const locale of ['en-US', 'fr-FR']) {
+		test.describe(`in ${locale}`, () => {
+			test.use({ locale })
+
+			test('Every kind has a different name', async ({ page }) => {
+				await openEditor(page)
+				const names = await page
+					.getByTestId('palette')
+					.locator('button')
+					.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label')))
+				expect(names).toHaveLength(23)
+				expect(new Set(names).size).toBe(23)
+			})
+		})
+	}
 })
 
 test.describe('The document holds no interface text', () => {
@@ -159,10 +196,7 @@ test.describe('The text controls are translated', () => {
 	}
 
 	/** Changes the language the way a user does: a real press on the control, then a choice. */
-	async function switchLanguage(page: Page, code: 'fr' | 'en'): Promise<void> {
-		await language(page).click()
-		await language(page).selectOption(code)
-	}
+	const switchLanguage = chooseLanguage
 
 	test('The toolbar follows the language', async ({ page }) => {
 		await openSelected(page, 'Plan')
@@ -192,9 +226,9 @@ test.describe('The text controls are translated', () => {
 
 	test('The post-it keeps its name', async ({ page }) => {
 		await openEditor(page)
-		await expect(page.getByTestId('palette-postIt')).toHaveText('Post-it')
+		expect(await name(page, 'palette-postIt')).toBe('Post-it')
 		await switchLanguage(page, 'en')
-		await expect(page.getByTestId('palette-postIt')).toHaveText('Post-it')
+		expect(await name(page, 'palette-postIt')).toBe('Post-it')
 	})
 
 	test('The text is not translated', async ({ page }) => {

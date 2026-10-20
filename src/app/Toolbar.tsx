@@ -1,20 +1,18 @@
-import type { CSSProperties } from 'react'
+import { type CSSProperties, useEffect, useRef, useState } from 'react'
 import { type Key, LANGUAGES, type Language } from '../i18n'
+import { IconButton, UiIcon } from './IconButton'
 
 export interface ToolbarProps {
 	language: Language
 	t: (key: Key) => string
-	/** The kinds of the palette, in layer order, as `{ key, nameKey }`. */
-	kinds: readonly { key: string; nameKey: string }[]
-	/** The armed tool, if any. */
-	tool: string | null
-	onTool: (kind: string) => void
 	onOpen: () => void
 	onSave: () => void
 	/** The message of a refused file, if one is to be shown. */
 	alert: string | null
 	nonOverlap: boolean
 	onNonOverlap: (enabled: boolean) => void
+	memberNonOverlap: boolean
+	onMemberNonOverlap: (enabled: boolean) => void
 	onLanguage: (language: Language) => void
 }
 
@@ -24,7 +22,7 @@ const BAR: CSSProperties = {
 	left: 12,
 	display: 'flex',
 	alignItems: 'center',
-	gap: 8,
+	gap: 4,
 	padding: 6,
 	background: '#fff',
 	border: '1px solid #d0d0d0',
@@ -33,8 +31,8 @@ const BAR: CSSProperties = {
 
 const ALERT: CSSProperties = {
 	position: 'absolute',
-	top: 60,
-	left: 12,
+	top: 12,
+	left: 224,
 	padding: '8px 12px',
 	background: '#fdecea',
 	color: '#611a15',
@@ -42,67 +40,148 @@ const ALERT: CSSProperties = {
 	borderRadius: 6,
 }
 
-const PALETTE: CSSProperties = { display: 'flex', gap: 4, margin: 0, padding: 0, border: 0 }
+const SEPARATOR: CSSProperties = { width: 1, height: 22, background: '#d0d0d0', margin: '0 4px' }
 
-/** The toolbar: file commands, the palette, the non-overlap switch and the language control. */
+/**
+ * The language control: an icon button that opens a menu of the languages, each named in its own
+ * language. Choosing one takes effect at once and closes the menu; Escape or a press outside
+ * closes it without a change. Its parts keep `data-text-ui`, so that using it does not leave an
+ * open text (spec `i18n`).
+ */
+function LanguageControl({
+	language,
+	t,
+	onLanguage,
+}: Pick<ToolbarProps, 'language' | 't' | 'onLanguage'>) {
+	const [open, setOpen] = useState(false)
+	const root = useRef<HTMLDivElement>(null)
+	const button = useRef<HTMLButtonElement>(null)
+
+	// Moves the focus into the menu when it opens, so that the keyboard works in it.
+	useEffect(() => {
+		if (open) root.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus()
+	}, [open])
+
+	// A press outside closes the menu.
+	useEffect(() => {
+		if (!open) return
+		const outside = (e: PointerEvent) => {
+			if (e.target instanceof Node && !root.current?.contains(e.target)) setOpen(false)
+		}
+		document.addEventListener('pointerdown', outside, true)
+		return () => document.removeEventListener('pointerdown', outside, true)
+	}, [open])
+
+	const close = () => {
+		setOpen(false)
+		button.current?.focus()
+	}
+
+	// The keys of the open menu: Escape closes it and nothing else (it does not reach the board),
+	// and the arrows move between the languages.
+	useEffect(() => {
+		const element = root.current
+		if (!open || !element) return
+		const onKey = (e: KeyboardEvent) => {
+			if (e.key === 'Escape') {
+				e.preventDefault()
+				e.stopPropagation()
+				setOpen(false)
+				button.current?.focus()
+			} else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+				e.preventDefault()
+				const items = [...element.querySelectorAll<HTMLElement>('[role="menuitemradio"]')]
+				const at = items.indexOf(document.activeElement as HTMLElement)
+				const step = e.key === 'ArrowDown' ? 1 : -1
+				items[(at + step + items.length) % items.length]?.focus()
+			}
+		}
+		element.addEventListener('keydown', onKey)
+		return () => element.removeEventListener('keydown', onKey)
+	}, [open])
+
+	return (
+		<div ref={root} style={{ position: 'relative' }} data-text-ui="">
+			<IconButton
+				ref={button}
+				label={t('toolbar.language')}
+				testId="language-button"
+				aria-haspopup="menu"
+				aria-expanded={open}
+				data-text-ui=""
+				onClick={() => setOpen(!open)}
+			>
+				<UiIcon name="ui-language" />
+			</IconButton>
+			{open && (
+				<div role="menu" className="menu" data-testid="language-menu" data-text-ui="">
+					{LANGUAGES.map((l) => (
+						<button
+							key={l.code}
+							type="button"
+							role="menuitemradio"
+							aria-checked={l.code === language}
+							className="menu-item"
+							data-testid={`language-option-${l.code}`}
+							data-text-ui=""
+							onClick={() => {
+								onLanguage(l.code)
+								close()
+							}}
+						>
+							{l.name}
+						</button>
+					))}
+				</div>
+			)}
+		</div>
+	)
+}
+
+/**
+ * The toolbar: icon buttons for the file commands, the two switches and the language control. It
+ * shows no word; every button has an accessible name and a tooltip. The shapes are in the palette.
+ */
 export function Toolbar({
 	language,
 	t,
-	kinds,
-	tool,
-	onTool,
 	onOpen,
 	onSave,
 	alert,
 	nonOverlap,
 	onNonOverlap,
+	memberNonOverlap,
+	onMemberNonOverlap,
 	onLanguage,
 }: ToolbarProps) {
 	return (
 		<>
-			<div role="toolbar" data-testid="toolbar" style={BAR}>
-				<button type="button" data-testid="open-button" onClick={onOpen}>
-					{t('toolbar.open')}
-				</button>
-				<button type="button" data-testid="save-button" onClick={onSave}>
-					{t('toolbar.save')}
-				</button>
-				<fieldset aria-label={t('toolbar.palette')} data-testid="palette" style={PALETTE}>
-					{kinds.map((k) => (
-						<button
-							key={k.key}
-							type="button"
-							aria-pressed={tool === k.key}
-							data-testid={`palette-${k.key}`}
-							onClick={() => onTool(k.key)}
-						>
-							{t(k.nameKey as Key)}
-						</button>
-					))}
-				</fieldset>
-				<button
-					type="button"
-					role="switch"
-					aria-checked={nonOverlap}
-					data-testid="non-overlap-switch"
+			<div role="toolbar" aria-label={t('toolbar.commands')} data-testid="toolbar" style={BAR}>
+				<IconButton label={t('toolbar.open')} testId="open-button" onClick={onOpen}>
+					<UiIcon name="ui-open" />
+				</IconButton>
+				<IconButton label={t('toolbar.save')} testId="save-button" onClick={onSave}>
+					<UiIcon name="ui-save" />
+				</IconButton>
+				<span style={SEPARATOR} />
+				<IconButton
+					label={t('toolbar.nonOverlap')}
+					testId="non-overlap-switch"
+					checked={nonOverlap}
 					onClick={() => onNonOverlap(!nonOverlap)}
 				>
-					{t('toolbar.nonOverlap')}: {nonOverlap ? t('toolbar.on') : t('toolbar.off')}
-				</button>
-				<select
-					aria-label={t('toolbar.language')}
-					data-testid="language-select"
-					// Switching the language keeps an open post-it open (spec i18n): this press does not leave the edit mode.
-					data-text-ui=""
-					value={language}
-					onChange={(e) => onLanguage(e.target.value === 'fr' ? 'fr' : 'en')}
+					<UiIcon name={nonOverlap ? 'ui-base-rule-on' : 'ui-base-rule-off'} />
+				</IconButton>
+				<IconButton
+					label={t('toolbar.memberNonOverlap')}
+					testId="member-resize-switch"
+					checked={memberNonOverlap}
+					onClick={() => onMemberNonOverlap(!memberNonOverlap)}
 				>
-					{LANGUAGES.map((l) => (
-						<option key={l.code} value={l.code}>
-							{l.name}
-						</option>
-					))}
-				</select>
+					<UiIcon name={memberNonOverlap ? 'ui-member-rule-on' : 'ui-member-rule-off'} />
+				</IconButton>
+				<span style={SEPARATOR} />
+				<LanguageControl language={language} t={t} onLanguage={onLanguage} />
 			</div>
 			{alert && (
 				<div role="alert" data-testid="file-alert" style={ALERT}>

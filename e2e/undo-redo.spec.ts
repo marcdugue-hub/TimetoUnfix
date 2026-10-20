@@ -5,6 +5,7 @@ import {
 	BASES_ONLY,
 	bar,
 	base,
+	chooseLanguage,
 	click,
 	createShape,
 	drag,
@@ -194,10 +195,10 @@ test.describe('Selection, camera and settings are not undo steps', () => {
 
 	test('Switching the language is skipped', async ({ page }) => {
 		await drag(page, A_OUTLINE, { x: 130, y: 200 })
-		await page.getByTestId('language-select').selectOption('fr')
+		await chooseLanguage(page, 'fr')
 		await undo(page)
 		expect(await xy(page, 'A')).toEqual([100, 100])
-		await expect(page.getByTestId('language-select')).toHaveValue('fr')
+		await expect(page.getByTestId('language-button')).toHaveAttribute('aria-label', 'Langue')
 	})
 
 	test('Selection changes are skipped', async ({ page }) => {

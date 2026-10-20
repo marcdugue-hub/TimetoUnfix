@@ -1,6 +1,7 @@
 # Pictograms (placeholder set)
 
-Open-license line icons standing in for the unFIX pictograms. They are **not** the
+Open-license line icons standing in for the unFIX pictograms, and the glyphs of the toolbar
+(`ui-*`) and of the Post-it tile (`note`), which are not unFIX pictograms. They are **not** the
 official unFIX artwork: the originals appear to come from Microsoft Office's icon
 library, which is licensed for use inside Microsoft apps only and cannot be
 redistributed in this repository.
@@ -26,6 +27,14 @@ redistributed in this repository.
 | `forum-regional.svg` | Regional Forum | `globe` | Lucide 1.55.0 | ISC |
 | `forum-seasonal.svg` | Seasonal Forum | `rainbow` | Lucide 1.55.0 | ISC |
 | `forum-technological.svg` | Technological Forum | `usb` | Lucide 1.55.0 | ISC |
+| `ui-open.svg` | Open command | `folder-open` | Lucide 1.55.0 | ISC |
+| `ui-save.svg` | Save command | `save` | Lucide 1.55.0 | ISC |
+| `ui-language.svg` | Language control | `languages` | Lucide 1.55.0 | ISC |
+| `ui-base-rule-on.svg` | Bases do not overlap switch, on | `ungroup` | Lucide 1.55.0 | ISC |
+| `ui-base-rule-off.svg` | Bases do not overlap switch, off | `combine` | Lucide 1.55.0 | ISC |
+| `ui-member-rule-on.svg` | Member resize switch, on | `scaling` | Lucide 1.55.0 | ISC |
+| `ui-member-rule-off.svg` | Member resize switch, off | `expand` | Lucide 1.55.0 | ISC |
+| `note.svg` | Post-it tile | `sticky-note` | Lucide 1.55.0 | ISC |
 
 Licenses: see `LICENSE-lucide.txt` (ISC, with MIT portions from Feather) and `LICENSE-tabler.txt` (MIT).
 Replace these placeholders with a final set before the first public release.

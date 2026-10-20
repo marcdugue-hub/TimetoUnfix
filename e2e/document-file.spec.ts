@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 import {
 	base,
 	buildTtufx,
+	chooseLanguage,
 	click,
 	createShape,
 	drag,
@@ -158,9 +159,9 @@ test.describe('Saving is repeatable (language)', () => {
 		await fresh(page)
 		await seed(page, { shapes: [] })
 		await createShape(page, 'base', { x: 400, y: 300 })
-		await page.getByTestId('language-select').selectOption('fr')
+		await chooseLanguage(page, 'fr')
 		const french = await saveFile(page)
-		await page.getByTestId('language-select').selectOption('en')
+		await chooseLanguage(page, 'en')
 		const english = await saveFile(page)
 		expect(Buffer.from(french.bytes).equals(Buffer.from(english.bytes))).toBe(true)
 	})

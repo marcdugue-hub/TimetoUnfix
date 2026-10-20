@@ -1,17 +1,18 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
-import { detectLanguage, dictionaries, type Key, translate } from './index'
+import { beforeAll, describe, expect, it } from 'vitest'
+import init, { Board, type ShapeDef } from '../core-pkg/board'
+import { detectLanguage, dictionaries, type Key, type Language, translate } from './index'
 
-/** The name keys of the definitions, read from the table the core compiles. */
-function definitionNameKeys(): string[] {
-	const source = readFileSync(
-		join(__dirname, '../../crates/board-model/src/definitions.rs'),
-		'utf8',
-	)
-	const production = source.split('#[cfg(test)]')[0] ?? ''
-	return [...production.matchAll(/name_key:\s*"([^"]+)"/g)].map((m) => m[1] ?? '')
-}
+/** The kinds of the table the core compiles: the names are checked against what is really defined. */
+let kinds: ShapeDef[] = []
+
+beforeAll(async () => {
+	await init({ module_or_path: readFileSync(join(__dirname, '../core-pkg/board_bg.wasm')) })
+	kinds = new Board().definitions().kinds
+})
+
+const nameOf = (language: Language, def: ShapeDef) => dictionaries[language][def.nameKey as Key]
 
 describe('Dictionaries', () => {
 	it('gives French exactly the keys of English', () => {
@@ -27,19 +28,85 @@ describe('Dictionaries', () => {
 	})
 
 	it('holds the name of every defined kind in both languages', () => {
-		const keys = definitionNameKeys()
-		expect(keys.length).toBeGreaterThanOrEqual(3)
-		for (const key of keys) {
-			expect(dictionaries.en, key).toHaveProperty([key])
-			expect(dictionaries.fr, key).toHaveProperty([key])
+		expect(kinds).toHaveLength(23)
+		for (const def of kinds) {
+			expect(dictionaries.en, def.nameKey).toHaveProperty([def.nameKey])
+			expect(dictionaries.fr, def.nameKey).toHaveProperty([def.nameKey])
 		}
 	})
 
-	it('keeps the unFIX terms in English', () => {
-		expect(dictionaries.fr['kind.base']).toBe('Base')
-		expect(dictionaries.fr['kind.turf']).toBe('Turf')
-		expect(dictionaries.fr['kind.crewBar']).toContain('Crew')
-		expect(dictionaries.fr['kind.crewBar']).not.toBe(dictionaries.en['kind.crewBar'])
+	it('has no name of a kind that is not defined', () => {
+		const defined = new Set(kinds.map((d) => d.nameKey))
+		const names = Object.keys(dictionaries.en).filter((k) => k.startsWith('kind.'))
+		expect(names.filter((k) => !defined.has(k))).toEqual([])
+	})
+
+	it.each(['en', 'fr'] as const)('gives the 23 kinds 23 different names in %s', (language) => {
+		const names = kinds.map((d) => nameOf(language, d))
+		expect(new Set(names).size).toBe(23)
+	})
+
+	it.each(['en', 'fr'] as const)(
+		'keeps the unFIX term of the family in the name, in %s',
+		(language) => {
+			const term = { base: 'Base', forum: 'Forum', crew: 'Crew' } as const
+			for (const def of kinds) {
+				const name = nameOf(language, def)
+				if (def.family === 'turf') expect(name, def.key).toBe('Turf')
+				else if (def.family === 'note') expect(name, def.key).toBe('Post-it')
+				else expect(name, def.key).toContain(term[def.family])
+			}
+		},
+	)
+
+	it('names the Fully Integrated Base, the Governance Crew and the Regional Forum', () => {
+		expect(dictionaries.en['kind.base']).toBe('Fully Integrated Base')
+		expect(dictionaries.en['kind.crewGovernance']).toBe('Governance Crew')
+		expect(dictionaries.en['kind.forumRegional']).toBe('Regional Forum')
+		expect(dictionaries.en['kind.crewBar']).toBe('Value Stream Crew')
+	})
+
+	it('translates a qualifier only where the French cards give a term', () => {
+		expect(dictionaries.fr['kind.base']).toBe('Base intégrée')
+		expect(dictionaries.fr['kind.baseFullySegregated']).toBe('Base fractionnée')
+		expect(dictionaries.fr['kind.crewBar']).toBe('Crew chaîne de valeur')
+		expect(dictionaries.fr['kind.crewCapability']).toBe('Crew spécialistes')
+		expect(dictionaries.fr['kind.forumRegional']).toBe('Forum régional')
+		expect(dictionaries.fr['kind.forumBusinessModel']).toBe('Forum Business Model')
+	})
+})
+
+describe('The toolbar commands', () => {
+	const keys = [
+		'toolbar.open',
+		'toolbar.save',
+		'toolbar.palette',
+		'toolbar.nonOverlap',
+		'toolbar.memberNonOverlap',
+		'toolbar.language',
+	] as const
+
+	it('has a name in both languages, and French differs', () => {
+		for (const key of keys) {
+			expect(dictionaries.en[key], key).toBeTruthy()
+			expect(dictionaries.fr[key], key).toBeTruthy()
+			expect(dictionaries.fr[key], key).not.toBe(dictionaries.en[key])
+		}
+	})
+
+	it('gives the two switches different names', () => {
+		for (const language of ['en', 'fr'] as const) {
+			expect(dictionaries[language]['toolbar.nonOverlap']).not.toBe(
+				dictionaries[language]['toolbar.memberNonOverlap'],
+			)
+		}
+		expect(dictionaries.en['toolbar.nonOverlap']).toBe('Bases do not overlap')
+		expect(dictionaries.en['toolbar.memberNonOverlap']).toBe('Resizing stops at other Bases')
+	})
+
+	it('has no word for the state of a switch: the icon shows it', () => {
+		expect(Object.keys(dictionaries.en)).not.toContain('toolbar.on')
+		expect(Object.keys(dictionaries.en)).not.toContain('toolbar.off')
 	})
 })
 

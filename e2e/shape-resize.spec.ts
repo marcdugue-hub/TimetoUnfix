@@ -8,6 +8,7 @@ import {
 	editingId,
 	moveTo,
 	openEditor,
+	part,
 	postIt,
 	press,
 	pressEscape,
@@ -19,6 +20,8 @@ import {
 	setCamera,
 	toScreen,
 	turf,
+	undo,
+	words,
 } from './helpers'
 
 const NAMES = ['tl', 't', 'tr', 'r', 'br', 'b', 'bl', 'l'] as const
@@ -78,21 +81,38 @@ test.describe('Eight handles on a selected resizable shape', () => {
 		}
 	})
 
-	test('Shapes that cannot be resized show none', async ({ page }) => {
+	test('A selected Crew shows eight handles', async ({ page }) => {
 		await seed(page, {
 			shapes: [
-				base('A', 100, 100),
-				bar('M', 'A', 150, 180, 100, 40),
-				turf('T', 500, 100, 200, 100),
+				base('A', 100, 100, 400, 400),
+				{ id: 'G', kind: 'crewGovernance', parent: 'A', x: 150, y: 250, w: 300, h: 44 },
 			],
 		})
-		for (const at of [
-			{ x: 100, y: 200 },
-			{ x: 200, y: 200 },
-			{ x: 600, y: 150 },
-		]) {
-			await click(page, at)
-			expect((await selectedIds(page)).length).toBe(1)
+		await click(page, { x: 250, y: 270 })
+		expect(await selectedIds(page)).toEqual(['G'])
+		await expect(handles(page)).toHaveCount(8)
+		for (const name of NAMES) {
+			const box = await handle(page, name).boundingBox()
+			expect(box?.width).toBeCloseTo(8, 0)
+			expect(box?.height).toBeCloseTo(8, 0)
+		}
+	})
+
+	test('Shapes that cannot be resized show none', async ({ page }) => {
+		const kinds = ['base', 'baseStronglyAligned', 'baseLooselyAligned', 'baseFullySegregated']
+		await seed(page, {
+			shapes: kinds.map((kind, i) => ({
+				id: `B${i}`,
+				kind,
+				x: 100 + i * 300,
+				y: 100,
+				w: 200,
+				h: 200,
+			})),
+		})
+		for (const [i] of kinds.entries()) {
+			await click(page, { x: 100 + i * 300, y: 200 })
+			expect(await selectedIds(page)).toEqual([`B${i}`])
 			await expect(handles(page)).toHaveCount(0)
 		}
 	})
@@ -113,6 +133,22 @@ test.describe('Eight handles on a selected resizable shape', () => {
 		await expect(handles(page)).toHaveCount(0)
 		await pressEscape(page)
 		expect(await editingId(page)).toBeNull()
+		await expect(handles(page)).toHaveCount(8)
+	})
+
+	test('An open Crew shows none', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 400, 400),
+				{ id: 'F', kind: 'forumRegional', parent: 'A', x: 250, y: 200, w: 143, h: 226 },
+			],
+		})
+		await click(page, { x: 300, y: 250 })
+		await expect(handles(page)).toHaveCount(8)
+		await page.keyboard.press('Enter')
+		expect(await editingId(page)).toBe('F')
+		await expect(handles(page)).toHaveCount(0)
+		await page.keyboard.press('Escape')
 		await expect(handles(page)).toHaveCount(8)
 	})
 
@@ -284,32 +320,105 @@ test.describe('Escape cancels a resize', () => {
 	})
 })
 
-test.describe('A kind says whether it can be resized, and its minimum size', () => {
-	test('Only the post-it is resizable', async ({ page }) => {
-		await seed(page, {
-			shapes: [
-				base('A', 100, 100),
-				bar('M', 'A', 150, 180, 100, 40),
-				turf('T', 500, 100, 200, 100),
-				postIt('P', 500, 300),
-			],
-		})
+test.describe('The definition of a kind says whether it can be resized, and its minimum size', () => {
+	/** A Base with a Crew, a Forum and a Turf, a Capability Crew and a post-it of its own. */
+	const KINDS = {
+		world: [
+			base('A', 100, 100, 400, 400),
+			{ id: 'S', kind: 'crewBar', parent: 'A', x: 150, y: 150, w: 300, h: 44 },
+			{ id: 'K', kind: 'crewCapability', parent: 'A', x: 150, y: 220, w: 136, h: 128 },
+			{ id: 'F', kind: 'forumChannel', parent: 'A', x: 310, y: 220, w: 143, h: 226 },
+			turf('T', 600, 100, 200, 100),
+			postIt('P', 600, 300),
+		],
+	}
+
+	test('Which kinds are resizable', async ({ page }) => {
+		await seed(page, { shapes: KINDS.world })
 		const counts: number[] = []
 		for (const at of [
-			{ x: 100, y: 200 },
-			{ x: 200, y: 200 },
-			{ x: 600, y: 150 },
-			{ x: 600, y: 400 },
+			{ x: 300, y: 100 },
+			{ x: 300, y: 170 },
+			{ x: 200, y: 300 },
+			{ x: 380, y: 300 },
+			{ x: 700, y: 150 },
+			{ x: 700, y: 400 },
 		]) {
 			await click(page, at)
 			counts.push(await handles(page).count())
 		}
-		expect(counts).toEqual([0, 0, 0, 8])
+		expect(counts).toEqual([0, 8, 8, 8, 8, 8])
 	})
 
-	test('The minimum size is 60 by 60', async ({ page }) => {
+	test('The minimum size of a post-it is 60 by 60', async ({ page }) => {
 		await selectPostIt(page)
 		await drag(page, { x: 300, y: 300 }, { x: -300, y: -300 })
 		expect(await SIZE(page)).toEqual({ x: 100, y: 100, w: 60, h: 60 })
+	})
+
+	test('The minimum size of a Crew is 40 by 40', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 400, 400),
+				{ id: 'L', kind: 'crewPlatform', parent: 'A', x: 150, y: 200, w: 300, h: 100 },
+			],
+		})
+		await click(page, { x: 250, y: 250 })
+		await drag(page, { x: 450, y: 300 }, { x: -300, y: -300 })
+		expect(await readShape(page, 'L')).toMatchObject({ x: 150, y: 200, w: 40, h: 40 })
+	})
+
+	test('The label does not raise the minimum of a Crew', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 400, 400),
+				{
+					id: 'G',
+					kind: 'crewGovernance',
+					parent: 'A',
+					x: 150,
+					y: 200,
+					w: 300,
+					h: 100,
+					text: words(30),
+				},
+			],
+		})
+		await click(page, { x: 250, y: 250 })
+		await drag(page, { x: 450, y: 300 }, { x: -300, y: -300 })
+		expect(await readShape(page, 'G')).toMatchObject({ w: 40, h: 40 })
+	})
+
+	test('A resized Crew keeps its kind', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 400, 400),
+				{ id: 'S', kind: 'crewBar', parent: 'A', x: 150, y: 150, w: 300, h: 44 },
+			],
+		})
+		await click(page, { x: 250, y: 170 })
+		await drag(page, { x: 450, y: 194 }, { x: 150, y: 450 })
+		const crew = await readShape(page, 'S')
+		expect(crew.kind).toBe('crewBar')
+		expect(crew.h).toBeGreaterThan(crew.w)
+		await expect(part(page, 'S', 'body')).toHaveAttribute('fill', '#fad45a')
+		await expect(part(page, 'S', 'icon')).toHaveAttribute('data-icon', 'crew-value-stream')
+	})
+
+	test('Resizing a Forum is one undo step', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 400, 400),
+				{ id: 'F', kind: 'forumBusinessModel', parent: 'A', x: 200, y: 200, w: 143, h: 226 },
+			],
+		})
+		await click(page, { x: 250, y: 250 })
+		const before = await readShape(page, 'F')
+		const steps = (await readHistory(page)).undo
+		await drag(page, { x: 343, y: 426 }, { x: 380, y: 450 })
+		expect((await readShape(page, 'F')).w).toBeGreaterThan(before.w)
+		expect((await readHistory(page)).undo).toBe(steps + 1)
+		await undo(page)
+		expect(await readShape(page, 'F')).toEqual(before)
 	})
 })

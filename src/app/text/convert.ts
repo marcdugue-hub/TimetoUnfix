@@ -43,8 +43,19 @@ function paragraph(p: Paragraph): JSONContent {
 	return { type: 'paragraph', attrs, ...(content.length > 0 && { content }) }
 }
 
-/** The document of the editor for a structure. An empty structure is one empty paragraph. */
-export function toDoc(text: RichText): JSONContent {
+/**
+ * The document of the editor for a structure. An empty text is one empty paragraph with the
+ * alignment of the kind (`empty`): the first paragraph of a label is created as the kind says.
+ */
+export function toDoc(text: RichText, empty: Align = 'left'): JSONContent {
+	// What the core reads from the empty string: one plain, left, empty paragraph.
+	const [only] = text.paragraphs
+	if (
+		text.paragraphs.length <= 1 &&
+		(!only || (only.runs.length === 0 && only.block === 'plain' && only.align === 'left'))
+	) {
+		return { type: 'doc', content: [{ type: 'paragraph', attrs: { textAlign: empty } }] }
+	}
 	const blocks: JSONContent[] = []
 	for (const p of text.paragraphs) {
 		const item = { type: 'listItem', content: [paragraph({ ...p, block: 'plain' })] }
@@ -53,7 +64,7 @@ export function toDoc(text: RichText): JSONContent {
 		else if (last?.type === 'bulletList') last.content?.push(item)
 		else blocks.push({ type: 'bulletList', content: [item] })
 	}
-	if (blocks.length === 0) blocks.push({ type: 'paragraph', attrs: { textAlign: 'left' } })
+	if (blocks.length === 0) blocks.push({ type: 'paragraph', attrs: { textAlign: empty } })
 	return { type: 'doc', content: blocks }
 }
 

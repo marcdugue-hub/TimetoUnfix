@@ -46,7 +46,9 @@ export class TextLayout {
 	 */
 	fit(spec: TextSpec, text: string, w: number, h: number): number {
 		if (text === '') return spec.maxFont
-		return this.fits.get(FitCache.key(text, w, h), () => this.fitNow(spec, text, w, h))
+		// The kinds do not fit alike (the range of the font and the padding): the key has the spec.
+		const key = FitCache.key(`${spec.minFont}/${spec.maxFont}/${spec.padding}|${text}`, w, h)
+		return this.fits.get(key, () => this.fitNow(spec, text, w, h))
 	}
 
 	/** The same, laid out afresh (for the test hook). */

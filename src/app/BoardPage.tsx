@@ -1,12 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
-import type { OpenCode } from '../core-pkg/board'
+import type { OpenCode, ShapeDef } from '../core-pkg/board'
 import { webHost } from '../host/web'
 import { detectLanguage, type Key, type Language, translate } from '../i18n'
 import { BoardGateway, type EditSession } from './board/gateway'
 import { DEMO_DOCUMENT } from './demo-document'
 import { exposeE2E, isE2E } from './e2e-hook'
+import { Palette } from './Palette'
 import { Toolbar } from './Toolbar'
 import { TextToolbar } from './text/TextToolbar'
+
+/** The board background (V1) and the width of the column on its left that the palette takes. */
+const PAGE_BACKGROUND = '#f2f2f2'
+const PALETTE_COLUMN = 128
 
 /** The host of this page: a plain browser. The desktop shell will give another adapter. */
 const host = webHost()
@@ -15,7 +20,8 @@ export function BoardPage() {
 	const svgRef = useRef<SVGSVGElement>(null)
 	const gateway = useRef<BoardGateway | null>(null)
 	const [nonOverlap, setNonOverlap] = useState(true)
-	const [kinds, setKinds] = useState<{ key: string; nameKey: string }[]>([])
+	const [memberNonOverlap, setMemberNonOverlap] = useState(true)
+	const [definitions, setDefinitions] = useState<readonly ShapeDef[]>([])
 	const [tool, setTool] = useState<string | null>(null)
 	const [alertCode, setAlertCode] = useState<OpenCode | null>(null)
 	const [session, setSession] = useState<EditSession | null>(null)
@@ -36,9 +42,10 @@ export function BoardPage() {
 		BoardGateway.create(root, host).then((c) => {
 			if (cancelled) return
 			gateway.current = c
-			setKinds(c.definitions.map((d) => ({ key: d.key, nameKey: d.nameKey })))
+			setDefinitions(c.definitions)
 			unsubscribe = c.subscribe((s) => {
 				setNonOverlap(s.nonOverlap)
+				setMemberNonOverlap(s.memberNonOverlap)
 				setTool(s.tool)
 				setAlertCode(s.alert)
 				setSession(s.editing)
@@ -55,33 +62,48 @@ export function BoardPage() {
 	}, [])
 
 	return (
-		<div data-testid="board-page" style={{ position: 'fixed', inset: 0 }}>
-			<svg
-				ref={svgRef}
-				data-testid="board"
-				role="application"
-				aria-label={t('board.label')}
-				style={{
-					display: 'block',
-					width: '100%',
-					height: '100%',
-					background: '#f2f2f2',
-					touchAction: 'none',
-				}}
-			/>
-			{session && <TextToolbar session={session} t={t} />}
+		<div
+			data-testid="board-page"
+			style={{ position: 'fixed', inset: 0, background: PAGE_BACKGROUND }}
+		>
+			{/* The board has its own area, to the right of the palette column: the text editor and its
+			    toolbar are placed in it, so that they follow the board and not the page. */}
+			<div
+				data-testid="board-area"
+				style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: PALETTE_COLUMN }}
+			>
+				<svg
+					ref={svgRef}
+					data-testid="board"
+					role="application"
+					aria-label={t('board.label')}
+					style={{
+						display: 'block',
+						width: '100%',
+						height: '100%',
+						background: PAGE_BACKGROUND,
+						touchAction: 'none',
+					}}
+				/>
+				{session && <TextToolbar session={session} t={t} />}
+			</div>
 			<Toolbar
 				language={language}
 				t={t}
-				kinds={kinds}
-				tool={tool}
-				onTool={(kind) => gateway.current?.setTool(kind)}
 				onOpen={() => void gateway.current?.open()}
 				onSave={() => void gateway.current?.save()}
 				alert={alertCode ? t(`error.${alertCode}`) : null}
 				nonOverlap={nonOverlap}
 				onNonOverlap={(enabled) => gateway.current?.setNonOverlap(enabled)}
+				memberNonOverlap={memberNonOverlap}
+				onMemberNonOverlap={(enabled) => gateway.current?.setMemberNonOverlap(enabled)}
 				onLanguage={setLanguage}
+			/>
+			<Palette
+				t={t}
+				definitions={definitions}
+				tool={tool}
+				onTool={(kind) => gateway.current?.setTool(kind)}
 			/>
 		</div>
 	)

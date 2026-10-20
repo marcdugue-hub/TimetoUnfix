@@ -1,18 +1,46 @@
 import type { Key } from './en'
 
-/** French dictionary. The unFIX terms (Base, Crew, Turf, Post-it) stay in English. */
+/**
+ * French dictionary. The unFIX terms (Base, Crew, Turf, Forum, Post-it) stay in English; the word
+ * that qualifies a type is translated only where the French cards give a title for it
+ * (`unfix/05-base-turf-gouvernance.md`, `unfix/11-complements-librairie-patterns-fr.md`).
+ */
 export const fr: Record<Key, string> = {
 	'board.label': 'Tableau unFIX',
 	'toolbar.open': 'Ouvrir',
 	'toolbar.save': 'Enregistrer',
+	'toolbar.commands': 'Commandes',
 	'toolbar.palette': 'Formes',
 	'toolbar.nonOverlap': 'Les Bases ne se chevauchent pas',
-	'toolbar.on': 'activé',
-	'toolbar.off': 'désactivé',
+	'toolbar.memberNonOverlap': "Le redimensionnement s'arrête aux autres Bases",
 	'toolbar.language': 'Langue',
-	'kind.base': 'Base',
+	'palette.family.base': 'Bases',
+	'palette.family.forum': 'Forums',
+	'palette.family.turf': 'Turf',
+	'palette.family.crew': 'Crews',
+	'palette.family.note': 'Post-it',
+	'kind.base': 'Base intégrée',
+	'kind.baseStronglyAligned': 'Base fortement alignée',
+	'kind.baseLooselyAligned': 'Base faiblement alignée',
+	'kind.baseFullySegregated': 'Base fractionnée',
+	'kind.forumBusinessModel': 'Forum Business Model',
+	'kind.forumChannel': 'Forum canal de distribution',
+	'kind.forumCustomerJourney': 'Forum expérience utilisateur',
+	'kind.forumFunctional': 'Forum fonctionnel',
+	'kind.forumMarket': 'Forum marché',
+	'kind.forumOrganizational': 'Forum organisationnel',
+	'kind.forumProduct': 'Forum produit',
+	'kind.forumRegional': 'Forum régional',
+	'kind.forumSeasonal': 'Forum saisonnier',
+	'kind.forumTechnological': 'Forum technologique',
 	'kind.turf': 'Turf',
-	'kind.crewBar': 'Barre Crew',
+	'kind.crewBar': 'Crew chaîne de valeur',
+	'kind.crewGovernance': 'Crew gouvernance',
+	'kind.crewPlatform': 'Crew plateforme',
+	'kind.crewFacilitation': 'Crew facilitation',
+	'kind.crewExperience': 'Crew expérience client',
+	'kind.crewPartnership': 'Crew partenariats',
+	'kind.crewCapability': 'Crew spécialistes',
 	'kind.postIt': 'Post-it',
 	'text.toolbar': 'Mise en forme du texte',
 	'text.bold': 'Gras',

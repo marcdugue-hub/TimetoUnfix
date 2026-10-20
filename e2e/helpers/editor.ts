@@ -53,7 +53,13 @@ export async function setCamera(page: Page, camera: Camera): Promise<void> {
 export async function expectDrawnAsDocument(page: Page, tolerance = 3): Promise<void> {
 	for (const s of await readShapes(page)) {
 		const at = await toScreen(page, { x: s.x, y: s.y })
-		const box = await page.getByTestId(`shape-${s.id}`).boundingBox()
+		// The figure of the shape, not the whole group: the pictogram of a Base sits astride the
+		// outline and its label is cut inside the box, so the group is not the box.
+		const figure = page
+			.getByTestId(`shape-${s.id}`)
+			.locator('[data-part="body"], [data-part="line"]')
+			.first()
+		const box = await figure.boundingBox()
 		if (!box) throw new Error(`shape ${s.id} is not drawn`)
 		const zoom = (await readCamera(page)).zoom
 		for (const [what, got, want] of [
@@ -268,4 +274,19 @@ export async function editorSelection(
 	page: Page,
 ): Promise<{ from: number; to: number; text: string } | null> {
 	return page.evaluate(() => window.__e2e?.readEditorSelection() ?? null)
+}
+
+/**
+ * A drawn part of a shape: `body` (the figure of a kind), `rim`, `card` and `line` (the three
+ * layers of the double outline of a Forum), `icon` (the pictogram) or `label` (the text area).
+ */
+export function part(page: Page, id: string, name: string) {
+	return page.getByTestId(`shape-${id}`).locator(`[data-part="${name}"]`)
+}
+
+/** The ids of the drawn shapes in paint order, read from the drawing and not from the document. */
+export async function drawnOrder(page: Page): Promise<string[]> {
+	return page
+		.locator('[data-shape-id]')
+		.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-shape-id') ?? ''))
 }

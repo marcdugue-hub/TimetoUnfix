@@ -23,9 +23,9 @@ Conventions: every spec scenario gets its Playwright test first, named `<Require
 
 ## 4. Assets and names
 
-- [ ] 4.1 Write a failing Vitest (`src/app/icons/icons.test.ts`) that every file of `assets/pictos/` has a row in `assets/pictos/README.md` with a set and a license, and that every `icon.key` of the table resolves to a file. Run and see it fail.
-- [ ] 4.2 Add the Lucide pictograms for Open, Save, the two states of each of the two switches (four glyphs, the Bases switch and the member resize switch looking different), language and Post-it to `assets/pictos/` with their license rows in `assets/pictos/README.md` and a summary line in `assets/README.md`; verify the Vitest of 4.1 passes.
-- [ ] 4.3 Write a failing Vitest in `src/i18n/i18n.test.ts`: every `kind.*` key of the table exists in both dictionaries, the 23 names are different in each language, the name of a Base kind contains "Base", of a Crew "Crew", of a Forum "Forum", of the Turf is "Turf". Then add the `kind.*` and `toolbar.*` keys in `en.ts` and `fr.ts` and verify `npm run test:unit` and `npm run typecheck` pass.
+- [x] 4.1 Write a failing Vitest (`src/app/icons/icons.test.ts`) that every file of `assets/pictos/` has a row in `assets/pictos/README.md` with a set and a license, and that every `icon.key` of the table resolves to a file. Run and see it fail.
+- [x] 4.2 Add the Lucide pictograms for Open, Save, the two states of each of the two switches (four glyphs, the Bases switch and the member resize switch looking different), language and Post-it to `assets/pictos/` with their license rows in `assets/pictos/README.md` and a summary line in `assets/README.md`; verify the Vitest of 4.1 passes.
+- [x] 4.3 Write a failing Vitest in `src/i18n/i18n.test.ts`: every `kind.*` key of the table exists in both dictionaries, the 23 names are different in each language, the name of a Base kind contains "Base", of a Crew "Crew", of a Forum "Forum", of the Turf is "Turf". Then add the `kind.*` and `toolbar.*` keys in `en.ts` and `fr.ts` and verify `npm run test:unit` and `npm run typecheck` pass.
 
 ## 5. Drawing on the canvas
 

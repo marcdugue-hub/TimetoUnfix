@@ -140,6 +140,9 @@ pub struct IconSpec {
     pub key: &'static str,
     /// Side of the square, in document units. It does not change when the shape is resized (V5).
     pub size: f64,
+    /// Space between the pictogram and the edge of the shape it is anchored to, in document
+    /// units. The label area leaves room for the pictogram and this space.
+    pub gap: f64,
     pub anchor: IconAnchor,
     /// CSS color of the pictogram.
     pub color: &'static str,
@@ -255,6 +258,7 @@ const fn base(
         icon: Some(IconSpec {
             key: "base",
             size: 56.0,
+            gap: GAP,
             anchor: IconAnchor::BottomCenterOnEdge,
             color: BLACK,
         }),
@@ -291,6 +295,7 @@ const fn forum(
         icon: Some(IconSpec {
             key: icon,
             size: 40.0,
+            gap: GAP,
             anchor: IconAnchor::BottomCenter,
             color: icon_color,
         }),
@@ -326,6 +331,7 @@ const fn bar(
         icon: Some(IconSpec {
             key: icon,
             size: ICON,
+            gap: GAP,
             anchor: IconAnchor::RightCenter,
             color: BLACK,
         }),
@@ -361,6 +367,7 @@ const fn vertical(
         icon: Some(IconSpec {
             key: icon,
             size: ICON,
+            gap: GAP,
             anchor: IconAnchor::BottomCenter,
             color: BLACK,
         }),
@@ -481,6 +488,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         icon: Some(IconSpec {
             key: "turf",
             size: 36.0,
+            gap: GAP,
             anchor: IconAnchor::BottomCenter,
             color: "#595959",
         }),
@@ -549,6 +557,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         icon: Some(IconSpec {
             key: "crew-capability",
             size: 40.0,
+            gap: GAP,
             anchor: IconAnchor::BottomCenter,
             color: BLACK,
         }),
@@ -580,7 +589,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
             line_height: 1.3,
             area: insets(0.0, 0.0, 0.0, 0.0),
             align: TextAlign::Left,
-            color: BLACK,
+            color: "#1f1f1f",
             grow: true,
             opens_on_create: true,
         }),
@@ -868,7 +877,7 @@ mod tests {
             assert_eq!(d.icon.unwrap().color, "#000", "{}", d.key);
         }
         for d in DEFINITIONS.iter().filter_map(|d| d.icon.map(|i| (d, i))) {
-            assert!(d.1.size > 0.0, "{}", d.0.key);
+            assert!(d.1.size > 0.0 && d.1.gap > 0.0, "{}", d.0.key);
         }
     }
 

@@ -10,6 +10,7 @@ import { Text } from '@tiptap/extension-text'
 import { TextAlign } from '@tiptap/extension-text-align'
 import { Underline } from '@tiptap/extension-underline'
 import { UndoRedo } from '@tiptap/extensions'
+import type { Align } from '../../core-pkg/board'
 import { Blocks } from './blocks'
 
 /**
@@ -17,11 +18,15 @@ import { Blocks } from './blocks'
  * format, and nothing else. No hard break, code, quote, strike, ordered list or rule; a bullet
  * item holds one paragraph, so a list cannot be nested.
  *
+ * The alignment a new paragraph takes is the one of the kind (unfix-shapes-icon-toolbar, design
+ * D6): left for a post-it and the horizontal bars, centered for the other labels. A centered
+ * paragraph is stored with the center marker like any other; a left one is stored with none.
+ *
  * Block input rules (`# `, `## `, `### `, `- `) stay, because the format is Markdown-inspired.
  * Inline ones (`**x**`) are removed: what the user types as characters of the format stays text
  * (spec `rich-text`, "Inline markers typed stay text").
  */
-export function textExtensions(): AnyExtension[] {
+export function textExtensions(defaultAlignment: Align = 'left'): AnyExtension[] {
 	return [
 		Document,
 		Paragraph,
@@ -55,7 +60,7 @@ export function textExtensions(): AnyExtension[] {
 		TextAlign.configure({
 			types: ['heading', 'paragraph'],
 			alignments: ['left', 'center', 'right'],
-			defaultAlignment: 'left',
+			defaultAlignment,
 		}),
 		UndoRedo,
 		Blocks,
