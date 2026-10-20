@@ -110,3 +110,7 @@ Seeds for `/openspec-explore`. Decisions already taken are in `docs/decisions/`;
 - The editor adds 388 kB (123 kB gzip) to the page: load it when a post-it is first opened, or keep it in the main bundle?
 - The manual check of input methods (dead keys, Japanese and Chinese composition) is to be done by the owner on macOS (decision 0013).
 - The format choices (`++x++` underline, `*x*` italic, the fixed order of marks, flat bullets, clamp instead of flip, toolbar for the whole session) were confirmed by the owner on 2026-10-20.
+
+## Deferred cleanups (owner, 2026-10-20)
+
+- Kind keys: `base` (Fully Integrated Base) and `crewBar` (Value Stream Crew) keep their first names while the new kinds get descriptive keys (`crewGovernance`, `baseStronglyAligned`...). Rename them to explicit keys (`baseFullyIntegrated`, `crewValueStream`) at a convenient moment. No file compatibility is needed (nobody uses the application and no file has been saved), so the cost is only the e2e tests, helpers and parity fixtures that name them, to regenerate on purpose (`UPDATE_FIXTURES=1`). Not urgent; decided in the change `unfix-shapes-icon-toolbar` (design D2).
