@@ -70,7 +70,7 @@ Working rules for this change:
 - [x] 8.4 Implement the toolbar (React, shown while a post-it is open, anchored above or below the post-it in screen pixels, clamped to the board, following the camera, pressing a button keeps focus and selection, stored marks and paragraph blocks with a collapsed caret, link disabled without a selection, pressed state from the selection or caret), with labels from the dictionaries; verify the tests of 8.3 pass on both projects
 - [x] 8.5 Add `openExternal(url)` to `HostAdapter` and its web implementation (`window.open` with `noopener,noreferrer`); write the failing Playwright tests of `Links` (9: the opening is read from the popup event of the page) and the Vitest test of the adapter; see them fail
 - [x] 8.6 Implement the link field of the toolbar (scheme check, `https://` completion, empty removes, Escape closes only the field), the accelerator-press opening and the link color; verify the 9 tests pass on both projects
-- [ ] 8.7 Undo/redo impact of editing: add the remaining scenarios of `Editing text and resizing are undo steps` (the nine not yet written) to `e2e/undo-redo.spec.ts`; verify they pass, in particular that the editor's undo does not reach the document history
+- [x] 8.7 Undo/redo impact of editing: add the remaining scenarios of `Editing text and resizing are undo steps` (the nine not yet written) to `e2e/undo-redo.spec.ts`; verify they pass, in particular that the editor's undo does not reach the document history
 
 ## 9. Language (`i18n`)
 

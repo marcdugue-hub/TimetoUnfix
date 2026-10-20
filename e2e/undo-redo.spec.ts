@@ -9,6 +9,10 @@ import {
 	createShape,
 	drag,
 	dragShapeBy,
+	editingId,
+	editorSelection,
+	editorText,
+	modifier,
 	moveTo,
 	openEditor,
 	postIt,
@@ -348,6 +352,115 @@ test.describe('Editing text and resizing are undo steps', () => {
 		expect(await readShape(page, 'P')).toMatchObject({ x: 100, y: 100, w: 200, h: 200 })
 		await redo(page)
 		expect(await readShape(page, 'P')).toEqual(resized)
+	})
+
+	/** Opens the post-it P, which holds `text`, with the caret at the end of the text. */
+	const openP = async (page: Page, text?: string) => {
+		await seed(page, { shapes: [postIt('P', 100, 100, 200, 200, text)] })
+		await click(page, { x: 200, y: 200 })
+		await page.keyboard.press('Enter')
+		expect(await editingId(page)).toBe('P')
+	}
+
+	/** Types a word, makes it bold and leaves: one session with typing and formatting. */
+	const editSession = async (page: Page) => {
+		await page.keyboard.type(' mot')
+		for (let i = 0; i < 3; i++) await page.keyboard.press('Shift+ArrowLeft')
+		// The editor learns of the selection from the browser: wait for it before the shortcut.
+		await expect.poll(async () => (await editorSelection(page))?.text).toBe('mot')
+		await page.keyboard.press(`${await modifier(page)}+b`)
+		await pressEscape(page)
+		expect(await editingId(page)).toBeNull()
+	}
+
+	test('One edit session is one step', async ({ page }) => {
+		await openP(page, 'avant')
+		await editSession(page)
+		expect((await readShape(page, 'P')).text).toBe('avant **mot**')
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		await undo(page)
+		expect((await readShape(page, 'P')).text).toBe('avant')
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 1 })
+	})
+
+	test('Redo gives back the whole session', async ({ page }) => {
+		await openP(page, 'avant')
+		await editSession(page)
+		await undo(page)
+		await redo(page)
+		expect((await readShape(page, 'P')).text).toBe('avant **mot**')
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+	})
+
+	test('Undo inside the session acts on the typing', async ({ page }) => {
+		await openP(page, 'a')
+		const history = await readHistory(page)
+		await page.keyboard.type('bc')
+		expect(await editorText(page)).toBe('abc')
+		await undo(page)
+		expect(await editorText(page)).toBe('a')
+		expect(await editingId(page)).toBe('P')
+		expect(await readHistory(page)).toEqual(history)
+	})
+
+	test('Redo inside the session acts on the typing', async ({ page }) => {
+		await openP(page, 'a')
+		const history = await readHistory(page)
+		await page.keyboard.type('bc')
+		await undo(page)
+		expect(await editorText(page)).toBe('a')
+		await redo(page)
+		expect(await editorText(page)).toBe('abc')
+		expect(await readHistory(page)).toEqual(history)
+	})
+
+	test('Undo with nothing left to undo in the session does nothing', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100), postIt('Q', 400, 100)] })
+		await dragShapeBy(page, 'P', { x: 0, y: 150 })
+		await click(page, { x: 500, y: 200 })
+		await page.keyboard.press('Enter')
+		expect(await editingId(page)).toBe('Q')
+		await undo(page)
+		expect(await editingId(page)).toBe('Q')
+		expect(await readShape(page, 'P')).toMatchObject({ y: 250 })
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+	})
+
+	test('A session that is all undone adds no step', async ({ page }) => {
+		await openP(page, 'a')
+		const history = await readHistory(page)
+		await page.keyboard.type('bc')
+		await undo(page)
+		expect(await editorText(page)).toBe('a')
+		await pressEscape(page)
+		expect(await editingId(page)).toBeNull()
+		expect((await readShape(page, 'P')).text).toBe('a')
+		expect(await readHistory(page)).toEqual(history)
+	})
+
+	test('Creating and typing are two steps', async ({ page }) => {
+		await seed(page, { shapes: [] })
+		await createShape(page, 'postIt', { x: 400, y: 300 })
+		const id = (await readShapes(page))[0]?.id ?? ''
+		expect(await editingId(page)).toBe(id)
+		await page.keyboard.type('Plan')
+		await pressEscape(page)
+		expect((await readShape(page, id)).text).toBe('Plan')
+		expect(await readHistory(page)).toEqual({ undo: 2, redo: 0 })
+		await undo(page)
+		expect((await readShape(page, id)).text).toBeUndefined()
+		await undo(page)
+		expect(await readShapes(page)).toHaveLength(0)
+	})
+
+	test('A text edit and a resize are separate steps', async ({ page }) => {
+		await openP(page)
+		await page.keyboard.type('Plan')
+		await pressEscape(page)
+		await drag(page, { x: 300, y: 300 }, { x: 377, y: 351 })
+		expect(await readShape(page, 'P')).toMatchObject({ w: 277, h: 251, text: 'Plan' })
+		await undo(page)
+		expect(await readShape(page, 'P')).toMatchObject({ w: 200, h: 200, text: 'Plan' })
 	})
 })
 
