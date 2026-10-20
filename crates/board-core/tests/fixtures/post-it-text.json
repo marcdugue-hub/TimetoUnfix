@@ -1,0 +1,531 @@
+{
+  "name": "post-it-text",
+  "document": {
+    "shapes": [],
+    "settings": {
+      "nonOverlap": true
+    }
+  },
+  "log": [
+    {
+      "type": "setTool",
+      "kind": "postIt",
+      "t": 367.5
+    },
+    {
+      "type": "pointerDown",
+      "x": 400,
+      "y": 300,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 378.09999999962747
+    },
+    {
+      "type": "pointerUp",
+      "x": 400,
+      "y": 300,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 378.09999999962747
+    },
+    {
+      "type": "commitText",
+      "text": "Plan",
+      "minHeight": 34.390625,
+      "t": 454
+    },
+    {
+      "type": "keyUp",
+      "key": "Escape",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 456.19999999925494
+    },
+    {
+      "type": "pointerDown",
+      "x": 500,
+      "y": 400,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 467
+    },
+    {
+      "type": "pointerMove",
+      "x": 506.4166564941406,
+      "y": 404.25,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 469.40000000037253
+    },
+    {
+      "type": "textMeasured",
+      "id": "postIt-0",
+      "width": 206.41665649414062,
+      "minHeight": 34.390625,
+      "t": 479.19999999925494
+    },
+    {
+      "type": "pointerMove",
+      "x": 512.8333129882812,
+      "y": 408.5,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 480.5
+    },
+    {
+      "type": "textMeasured",
+      "id": "postIt-0",
+      "width": 212.83331298828125,
+      "minHeight": 34.390625,
+      "t": 494.69999999925494
+    },
+    {
+      "type": "pointerMove",
+      "x": 519.25,
+      "y": 412.75,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 495.80000000074506
+    },
+    {
+      "type": "textMeasured",
+      "id": "postIt-0",
+      "width": 219.25,
+      "minHeight": 34.390625,
+      "t": 509.59999999962747
+    },
+    {
+      "type": "pointerMove",
+      "x": 525.6666870117188,
+      "y": 417,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 510.90000000037253
+    },
+    {
+      "type": "textMeasured",
+      "id": "postIt-0",
+      "width": 225.66668701171875,
+      "minHeight": 34.390625,
+      "t": 529.4000000003725
+    },
+    {
+      "type": "pointerMove",
+      "x": 532.0833129882812,
+      "y": 421.25,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 530.6999999992549
+    },
+    {
+      "type": "textMeasured",
+      "id": "postIt-0",
+      "width": 232.08331298828125,
+      "minHeight": 34.390625,
+      "t": 542.8000000007451
+    },
+    {
+      "type": "pointerMove",
+      "x": 538.5,
+      "y": 425.5,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 543.8000000007451
+    },
+    {
+      "type": "textMeasured",
+      "id": "postIt-0",
+      "width": 238.5,
+      "minHeight": 34.390625,
+      "t": 561.0999999996275
+    },
+    {
+      "type": "pointerMove",
+      "x": 544.9166870117188,
+      "y": 429.75,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 562.0999999996275
+    },
+    {
+      "type": "textMeasured",
+      "id": "postIt-0",
+      "width": 244.91668701171875,
+      "minHeight": 34.390625,
+      "t": 579
+    },
+    {
+      "type": "pointerMove",
+      "x": 551.3333129882812,
+      "y": 434,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 580.0999999996275
+    },
+    {
+      "type": "textMeasured",
+      "id": "postIt-0",
+      "width": 251.33331298828125,
+      "minHeight": 34.390625,
+      "t": 594.3000000007451
+    },
+    {
+      "type": "pointerMove",
+      "x": 557.75,
+      "y": 438.25,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 595.3000000007451
+    },
+    {
+      "type": "textMeasured",
+      "id": "postIt-0",
+      "width": 257.75,
+      "minHeight": 34.390625,
+      "t": 611.1999999992549
+    },
+    {
+      "type": "pointerMove",
+      "x": 564.1666870117188,
+      "y": 442.5,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 612.3000000007451
+    },
+    {
+      "type": "textMeasured",
+      "id": "postIt-0",
+      "width": 264.16668701171875,
+      "minHeight": 34.390625,
+      "t": 629
+    },
+    {
+      "type": "pointerMove",
+      "x": 570.5833129882812,
+      "y": 446.75,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 630.0999999996275
+    },
+    {
+      "type": "textMeasured",
+      "id": "postIt-0",
+      "width": 270.58331298828125,
+      "minHeight": 34.390625,
+      "t": 644.4000000003725
+    },
+    {
+      "type": "pointerMove",
+      "x": 577,
+      "y": 451,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 645.3000000007451
+    },
+    {
+      "type": "textMeasured",
+      "id": "postIt-0",
+      "width": 277,
+      "minHeight": 34.390625,
+      "t": 660.5999999996275
+    },
+    {
+      "type": "pointerUp",
+      "x": 577,
+      "y": 451,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 665.1999999992549
+    },
+    {
+      "type": "keyDown",
+      "key": "Meta",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 669.9000000003725
+    },
+    {
+      "type": "keyDown",
+      "key": "z",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 670.4000000003725
+    },
+    {
+      "type": "keyUp",
+      "key": "z",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 671.3000000007451
+    },
+    {
+      "type": "keyUp",
+      "key": "Meta",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 671.8000000007451
+    },
+    {
+      "type": "keyDown",
+      "key": "Meta",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 674.6999999992549
+    },
+    {
+      "type": "keyDown",
+      "key": "z",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 675.0999999996275
+    },
+    {
+      "type": "keyUp",
+      "key": "z",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 675.4000000003725
+    },
+    {
+      "type": "keyUp",
+      "key": "Meta",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 675.5999999996275
+    },
+    {
+      "type": "keyDown",
+      "key": "Meta",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 682.3000000007451
+    },
+    {
+      "type": "keyDown",
+      "key": "Shift",
+      "mods": {
+        "shift": true,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 683.3000000007451
+    },
+    {
+      "type": "keyDown",
+      "key": "z",
+      "mods": {
+        "shift": true,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 683.8000000007451
+    },
+    {
+      "type": "keyUp",
+      "key": "z",
+      "mods": {
+        "shift": true,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 684.3000000007451
+    },
+    {
+      "type": "keyUp",
+      "key": "Shift",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 684.5999999996275
+    },
+    {
+      "type": "keyUp",
+      "key": "Meta",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 684.8000000007451
+    }
+  ],
+  "expected": {
+    "document": {
+      "shapes": [
+        {
+          "id": "postIt-0",
+          "kind": "postIt",
+          "x": 300,
+          "y": 200,
+          "w": 200,
+          "h": 200,
+          "rotation": 0,
+          "text": "Plan"
+        }
+      ],
+      "settings": {
+        "nonOverlap": true
+      },
+      "nextId": 1,
+      "assets": []
+    },
+    "history": {
+      "undo": 2,
+      "redo": 1
+    },
+    "selection": [
+      "postIt-0"
+    ],
+    "camera": {
+      "x": 0,
+      "y": 0,
+      "zoom": 1
+    }
+  }
+}

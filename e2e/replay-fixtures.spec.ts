@@ -10,6 +10,7 @@ import {
 	createShape,
 	drag,
 	dragShapeBy,
+	editingId,
 	eventLog,
 	leftOf,
 	moveTo,
@@ -93,6 +94,25 @@ const CREATION: Session = {
 		// Delete the first Base with its member, then undo and redo it.
 		await click(page, { x: 308, y: 100 })
 		await page.keyboard.press('Delete')
+		await undo(page)
+		await redo(page)
+	},
+}
+
+/**
+ * A post-it is created, gets a text, is resized by a handle (the page hands the core the text
+ * measure as data), then the steps are undone and redone.
+ */
+const POST_IT_TEXT: Session = {
+	name: 'post-it-text',
+	document: { shapes: [], settings: { nonOverlap: true } },
+	async play(page) {
+		await createShape(page, 'postIt', { x: 400, y: 300 })
+		expect(await editingId(page)).not.toBeNull()
+		await page.keyboard.type('Plan')
+		await pressEscape(page)
+		await drag(page, { x: 500, y: 400 }, { x: 577, y: 451 })
+		await undo(page)
 		await undo(page)
 		await redo(page)
 	},
@@ -198,5 +218,23 @@ test.describe('Deterministic gesture replay', () => {
 		expect(doc.shapes.map((s) => s.id)).toEqual(
 			committed.expected.document.shapes.map((s: { id: string }) => s.id),
 		)
+	})
+})
+
+test.describe('Text edits and resizes replay identically', () => {
+	test('Replay reproduces a session with text and resize', async ({ page }) => {
+		await verify(page, POST_IT_TEXT)
+		const doc = await readDocument(page)
+		expect(doc.shapes).toHaveLength(1)
+		expect(doc.shapes[0]).toMatchObject({ kind: 'postIt', text: 'Plan' })
+		expect(await readHistory(page)).toEqual({ undo: 2, redo: 1 })
+	})
+
+	test('Replay with text needs no browser', async () => {
+		const committed = JSON.parse(readFileSync(`${DIR}${POST_IT_TEXT.name}.json`, 'utf8'))
+		const types = (committed.log as { type: string }[]).map((e) => e.type)
+		expect(types).toContain('commitText')
+		expect(types).toContain('textMeasured')
+		expect(committed.expected.document.shapes[0].text).toBe('Plan')
 	})
 })
