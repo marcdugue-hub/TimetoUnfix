@@ -111,6 +111,23 @@ Seeds for `/openspec-explore`. Decisions already taken are in `docs/decisions/`;
 - The manual check of input methods (dead keys, Japanese and Chinese composition) is to be done by the owner on macOS (decision 0013).
 - The format choices (`++x++` underline, `*x*` italic, the fixed order of marks, flat bullets, clamp instead of flip, toolbar for the whole session) were confirmed by the owner on 2026-10-20.
 
+## Answered by unfix-shapes-icon-toolbar (`docs/decisions/0014-unfix-shapes-and-icon-toolbar.md`)
+
+- Palette: a side panel of icon tiles grouped by family (Base, Forum, Turf, Crew, Post-it), in its own column to the left of the board. No visible text in the toolbar; the names are tooltips and accessible names.
+- Resize of the other kinds: Crews, Forums and the Turf are resizable (minimum 40 by 40, a label never raises it); a resized member stops at contact with another Base under a document setting of its own, independent of the Base rule. The Base is not resizable.
+- A label never changes the size of its shape; only the Post-it grows to its text.
+
+## New questions from unfix-shapes-icon-toolbar
+
+- Forum formats: the kit also draws a horizontal (278 x 64) and a square (143 x 156) Forum. Only the tall one (143 x 226) is the default; the others are reachable by resize. Should they be separate tiles?
+- French names: they follow the French cards (Base *fortement alignée*, Forum *régional*, Crew *chaîne de valeur*, Forum *expérience utilisateur* for Customer Journey). To confirm, and the Business Model Forum keeps its English title.
+- The rims of the six Forum types that the kit does not draw are an editor choice (level I): to confirm.
+- Default alignment of labels (left on the three horizontal bars, centered elsewhere) is a guess read on the kit images: to try on screen.
+- Base resize: the kit offers three sizes. A resizable Base needs a rule for its members.
+- Should the two switches (Base rule, member resize rule) become one document settings menu, as the PRD plans?
+- Pictograms, icon sizes, label font range and dash patterns are placeholders to adjust on screen before the first public release.
+- A press on a palette tile that is already pressed does not disarm it (see `docs/ux-optimisations.md`).
+
 ## Deferred cleanups (owner, 2026-10-20)
 
 - Kind keys: `base` (Fully Integrated Base) and `crewBar` (Value Stream Crew) keep their first names while the new kinds get descriptive keys (`crewGovernance`, `baseStronglyAligned`...). Rename them to explicit keys (`baseFullyIntegrated`, `crewValueStream`) at a convenient moment. No file compatibility is needed (nobody uses the application and no file has been saved), so the cost is only the e2e tests, helpers and parity fixtures that name them, to regenerate on purpose (`UPDATE_FIXTURES=1`). Not urgent; decided in the change `unfix-shapes-icon-toolbar` (design D2).

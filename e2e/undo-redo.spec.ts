@@ -495,3 +495,95 @@ test.describe('Escape cancels a resize', () => {
 		expect(await readShape(page, 'P')).toMatchObject({ x: 160 })
 	})
 })
+
+test.describe('Crews, Forums, labels and the member setting', () => {
+	const WORLD_WITH_MEMBERS: import('../src/core-pkg/board').Document = {
+		shapes: [
+			base('A', 100, 100),
+			base('B', 500, 100),
+			{ id: 'M', kind: 'crewPlatform', parent: 'A', x: 130, y: 180, w: 100, h: 40 },
+		],
+	}
+
+	test('A Crew resize is one step', async ({ page }) => {
+		await seed(page, WORLD_WITH_MEMBERS)
+		await click(page, { x: 180, y: 200 })
+		const steps = (await readHistory(page)).undo
+		await drag(page, { x: 230, y: 200 }, { x: 330, y: 200 })
+		expect(await readShape(page, 'M')).toMatchObject({ w: 200 })
+		expect((await readHistory(page)).undo).toBe(steps + 1)
+		await undo(page)
+		expect(await readShape(page, 'M')).toMatchObject({ x: 130, w: 100 })
+		await redo(page)
+		expect(await readShape(page, 'M')).toMatchObject({ x: 130, w: 200 })
+	})
+
+	test('A clamped resize goes back to the size before the gesture', async ({ page }) => {
+		await seed(page, WORLD_WITH_MEMBERS)
+		await click(page, { x: 180, y: 200 })
+		await drag(page, { x: 230, y: 200 }, { x: 800, y: 200 })
+		const stopped = await readShape(page, 'M')
+		expect(stopped.x + stopped.w).toBeLessThan(500.2)
+		await undo(page)
+		expect(await readShape(page, 'M')).toMatchObject({ x: 130, y: 180, w: 100, h: 40 })
+	})
+
+	test('A label edit on a Crew is one step', async ({ page }) => {
+		await seed(page, WORLD_WITH_MEMBERS)
+		await click(page, { x: 180, y: 200 })
+		const steps = (await readHistory(page)).undo
+		await page.keyboard.press('Enter')
+		await page.keyboard.type('Ops')
+		await pressEscape(page)
+		expect((await readShape(page, 'M')).text).toBe('Ops')
+		expect((await readHistory(page)).undo).toBe(steps + 1)
+		await undo(page)
+		expect((await readShape(page, 'M')).text).toBeUndefined()
+	})
+
+	test('A label edit on a Base is one step', async ({ page }) => {
+		await seed(page, WORLD_WITH_MEMBERS)
+		await click(page, { x: 200, y: 100 })
+		const steps = (await readHistory(page)).undo
+		await page.keyboard.press('Enter')
+		await page.keyboard.type('Payments')
+		await pressEscape(page)
+		expect((await readShape(page, 'A')).text).toContain('Payments')
+		expect((await readHistory(page)).undo).toBe(steps + 1)
+		await undo(page)
+		expect((await readShape(page, 'A')).text).toBeUndefined()
+	})
+
+	test('Creating a shape of each family is one step', async ({ page }) => {
+		await seed(page, { shapes: [] })
+		for (const [kind, at] of [
+			['baseFullySegregated', { x: 400, y: 300 }],
+			['forumSeasonal', { x: 400, y: 300 }],
+			['turf', { x: 900, y: 500 }],
+			['crewCapability', { x: 400, y: 300 }],
+		] as const) {
+			const before = (await readShapes(page)).length
+			const steps = (await readHistory(page)).undo
+			await createShape(page, kind, at)
+			expect((await readShapes(page)).length).toBe(before + 1)
+			expect((await readHistory(page)).undo).toBe(steps + 1)
+			await undo(page)
+			expect((await readShapes(page)).length).toBe(before)
+			await redo(page)
+			expect((await readShapes(page)).length).toBe(before + 1)
+		}
+	})
+
+	test('The member resize switch is not a step', async ({ page }) => {
+		await seed(page, WORLD_WITH_MEMBERS)
+		const before = await readHistory(page)
+		await page.getByTestId('member-resize-switch').click()
+		await page.getByTestId('member-resize-switch').click()
+		expect(await readHistory(page)).toEqual(before)
+		await createShape(page, 'turf', { x: 900, y: 500 })
+		await undo(page)
+		const redoable = (await readHistory(page)).redo
+		await page.getByTestId('member-resize-switch').click()
+		expect((await readHistory(page)).redo).toBe(redoable)
+	})
+})

@@ -1,0 +1,122 @@
+# unfix-shapes Specification
+
+## Purpose
+Defines the unFIX shapes of the Base level that the palette creates: the four Base types, the seven Crew types and the ten Forum types, with their fill, outline, orientation, default size, role and layer rank. Each is a kind with its own definition; the visual values come from the norm in `unfix/02-lire-le-schema.md`.
+
+## Requirements
+
+### Requirement: The four Base types are four outlines
+
+The system SHALL offer four kinds of Base, which differ only by the pattern of their outline (V8, section 3.1 of `unfix/02-lire-le-schema.md`): Fully Integrated, solid; Strongly Aligned, long dashes; Loosely Aligned, short dashes; Fully Segregated, dotted. The existing Base is the Fully Integrated Base. Every Base kind SHALL be an ellipse with no fill and a black outline, SHALL be created at 416 by 400 document units, and SHALL behave as a Base in every rule: hit by its outline, carries members, owns a footprint, never overlaps another Base by default. The long dashes SHALL be longer than the short dashes, and the short dashes longer than the dots. The Base type is not written on the shape.
+
+#### Scenario: A Fully Integrated Base has a solid outline
+- **WHEN** the user creates a Fully Integrated Base
+- **THEN** it is drawn as an ellipse with a solid black outline and no fill
+
+#### Scenario: A Strongly Aligned Base has long dashes
+- **WHEN** the user creates a Strongly Aligned Base
+- **THEN** its outline is dashed and no fill is drawn
+
+#### Scenario: The three dashed outlines differ
+- **WHEN** the user creates a Strongly Aligned, a Loosely Aligned and a Fully Segregated Base
+- **THEN** the dash length of the first is larger than that of the second, which is larger than that of the third
+
+#### Scenario: Every Base type is created at the default size
+- **WHEN** the user creates a Base of each of the four types
+- **THEN** each is 416 wide and 400 high
+
+#### Scenario: A dashed Base carries members and is hit by its outline
+- **WHEN** the user creates a Loosely Aligned Base, creates a Value Stream Crew inside it, and drags the Base by its outline
+- **THEN** the Crew moves with the Base, and a click inside the Base away from the Crew selects nothing
+
+#### Scenario: Two Bases of different types do not overlap
+- **WHEN** the user drags a Fully Segregated Base toward a Strongly Aligned Base past the point of contact
+- **THEN** the dragged Base stays touching the other without overlapping it
+
+### Requirement: The seven Crew types differ by fill, orientation and size
+
+The system SHALL offer seven kinds of Crew, each a rounded rectangle with a solid fill, a black outline, no gradient and no shadow (V2, V3, V6 in `unfix/02-lire-le-schema.md`). The fill of each type SHALL be the one of the palette in section 2 of that file. Value Stream, Governance and Platform SHALL be horizontal bars created at 452 by 44; Facilitation, Experience and Partnership SHALL be vertical bars created at 56 by 266; Capability SHALL be a block created at 136 by 128 with a larger corner radius than the bars. The Value Stream Crew is the kind formerly called Crew bar. A Crew SHALL be a member of a Base, like the Crew bar: hit on its whole surface, carried by its Base, adds to the footprint.
+
+#### Scenario: A Governance Crew is a blue horizontal bar
+- **WHEN** the user creates a Governance Crew
+- **THEN** it is drawn as a rounded rectangle filled with `#5abdfa`, outlined in black, 452 wide and 44 high
+
+#### Scenario: A Platform Crew is a green horizontal bar
+- **WHEN** the user creates a Platform Crew
+- **THEN** its fill is `#5afa84`, and it is 452 wide and 44 high
+
+#### Scenario: A Facilitation Crew is a violet vertical bar
+- **WHEN** the user creates a Facilitation Crew
+- **THEN** its fill is `#715afa`, and it is 56 wide and 266 high
+
+#### Scenario: An Experience Crew is a pink vertical bar
+- **WHEN** the user creates an Experience Crew
+- **THEN** its fill is `#fa5ad0`, and it is 56 wide and 266 high
+
+#### Scenario: A Partnership Crew is a lemon vertical bar
+- **WHEN** the user creates a Partnership Crew
+- **THEN** its fill is `#e7fa5a`, and it is 56 wide and 266 high
+
+#### Scenario: A Capability Crew is a rounded block
+- **WHEN** the user creates a Capability Crew
+- **THEN** its fill is `#fa5a5a`, it is 136 wide and 128 high, and its corner radius is larger than that of a Value Stream Crew
+
+#### Scenario: The Value Stream Crew keeps its fill
+- **WHEN** the user creates a Value Stream Crew
+- **THEN** its fill is `#fad45a`, and it is 452 wide and 44 high
+
+#### Scenario: Every Crew type is carried by its Base
+- **WHEN** the user creates a Base and one Crew of each type inside it, and drags the Base by its outline
+- **THEN** the seven Crews move with the Base
+
+### Requirement: The ten Forum types are white cards with a double outline
+
+The system SHALL offer ten kinds of Forum, one per type in `unfix/04-forums.md`. A Forum SHALL be drawn as a rounded card filled with white and bordered by two lines: a black inner line and an outer rim in the color of its type (V7 in `unfix/02-lire-le-schema.md`), never as a colored fill. The rim of the four types of the kit SHALL be: Regional `#c3fdbb`, Functional `#fdedbb`, Market `#bbe4fd`, Technological `#fdbbec`. The six types that the kit does not draw (Business Model, Channel, Customer Journey, Organizational, Product, Seasonal) SHALL use a pastel of the color of their card frame, which is an editor choice and not an unFIX fact (evidence level I): Business Model `#bbfdf6`, Channel `#fdbbbb`, Customer Journey `#d5c8fd`, Organizational `#e8bbfd`, Product `#fdd5bb`, Seasonal `#e7fdbb`. A Forum SHALL be created at 143 by 226 document units and SHALL be a member of a Base. The ten rims SHALL be pairwise different.
+
+#### Scenario: A Regional Forum is a white card with a green rim
+- **WHEN** the user creates a Regional Forum
+- **THEN** it is drawn white, with a black inner line and an outer rim `#c3fdbb`, 143 wide and 226 high
+
+#### Scenario: A Forum is never a colored fill
+- **WHEN** the user creates a Technological Forum
+- **THEN** the fill of the card is white and the color `#fdbbec` appears only on the rim
+
+#### Scenario: Every Forum type has its own rim
+- **WHEN** the user creates one Forum of each of the ten types
+- **THEN** the ten rim colors are different from one another
+
+#### Scenario: A Forum is carried by its Base
+- **WHEN** the user creates a Base and a Market Forum inside it, and drags the Base by its outline
+- **THEN** the Forum moves with the Base
+
+### Requirement: Layer ranks follow the layering of the norm
+
+The system SHALL give each kind a layer rank that follows the layering L of `unfix/02-lire-le-schema.md`, back to front, in steps of 10 so that future layers can be placed between them: Base 20, Forum 30, Turf 40, Value Stream Crew 50, Governance Crew and Platform Crew 60, Capability Crew and the vertical Crews 70, Post-it 100. The ranks 80 and 90 are reserved for the layers that the norm puts in front of the Crews (avatars, stars and badges, L8) and no kind uses them yet. A shape SHALL be created in front of the shapes of the same or a lower rank and behind the shapes of a higher rank, as it already is for the Turf and the Crew bar. The rank is a property of the kind and SHALL NOT be written in the document. The user SHALL still be able to change the order by hand where the editor allows it.
+
+#### Scenario: A Forum is drawn behind a Turf
+- **WHEN** a document holds a Turf and the user creates a Forum
+- **THEN** the Forum is before the Turf in the paint order and is drawn behind it
+
+#### Scenario: A Governance Crew is drawn in front of a Value Stream Crew
+- **WHEN** a document holds a Value Stream Crew and the user creates a Governance Crew
+- **THEN** the Governance Crew is after the Value Stream Crew in the paint order
+
+#### Scenario: A Capability Crew is drawn in front of a Platform Crew
+- **WHEN** a document holds a Capability Crew and the user creates a Platform Crew
+- **THEN** the Platform Crew is before the Capability Crew in the paint order
+
+#### Scenario: A post-it is in front of every unFIX shape
+- **WHEN** a document holds one Capability Crew and the user creates a Post-it
+- **THEN** the post-it is after the Capability Crew in the paint order
+
+### Requirement: Creating each new kind is one undo step
+
+The system SHALL treat the creation of any kind of this capability as one undoable step, like every other kind (see `shape-lifecycle` and `undo-redo`).
+
+#### Scenario: Undo removes a created Forum
+- **WHEN** the user creates a Product Forum and presses undo once
+- **THEN** the Forum is gone from the document and from the drawing
+
+#### Scenario: Redo gives back the same Crew
+- **WHEN** the user creates a Platform Crew, undoes, and redoes
+- **THEN** the Crew is back with the same id, position, size and place in the paint order

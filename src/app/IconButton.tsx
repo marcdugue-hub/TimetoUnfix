@@ -59,6 +59,9 @@ export function IconButton({
 				className={`icon-button ${className}`.trim()}
 				aria-label={label}
 				data-testid={testId}
+				// Safari leaves buttons out of the Tab order unless a setting is on; an explicit
+				// tabindex puts them back, so that the toolbar works with the keyboard everywhere.
+				tabIndex={0}
 				{...state}
 				{...handlers}
 				{...rest}

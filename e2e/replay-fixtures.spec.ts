@@ -100,6 +100,39 @@ const CREATION: Session = {
 }
 
 /**
+ * One shape of each family is created, a Crew gets a label and is resized, then resized again
+ * toward a second Base (the member stops at contact), the member resize switch is turned off and
+ * on, and the steps are undone and redone.
+ */
+const UNFIX_SHAPES: Session = {
+	name: 'unfix-shapes',
+	document: {
+		shapes: [base('A', 100, 100, 416, 400), base('B', 700, 100, 416, 400)],
+		settings: { nonOverlap: true },
+	},
+	async play(page) {
+		await createShape(page, 'forumRegional', { x: 250, y: 260 })
+		await createShape(page, 'crewPlatform', { x: 308, y: 430 })
+		await createShape(page, 'turf', { x: 900, y: 620 })
+		await createShape(page, 'baseStronglyAligned', { x: 300, y: 620 })
+		// A label on the Crew, then a free resize and a resize that stops at contact with Base B.
+		await click(page, { x: 308, y: 430 })
+		await page.keyboard.press('Enter')
+		await page.keyboard.type('Ops')
+		await pressEscape(page)
+		await drag(page, { x: 534, y: 430 }, { x: 560, y: 430 })
+		await drag(page, { x: 560, y: 430 }, { x: 900, y: 430 })
+		// With the member rule off the same resize overlaps the Base; then it is on again.
+		await page.getByTestId('member-resize-switch').click()
+		await drag(page, { x: 733, y: 430 }, { x: 790, y: 430 })
+		await page.getByTestId('member-resize-switch').click()
+		await undo(page)
+		await undo(page)
+		await redo(page)
+	},
+}
+
+/**
  * A post-it is created, gets a text, is resized by a handle (the page hands the core the text
  * measure as data), then the steps are undone and redone.
  */
@@ -237,5 +270,29 @@ test.describe('Text edits and resizes replay identically', () => {
 		expect(types).toContain('commitText')
 		expect(types).toContain('textMeasured')
 		expect(committed.expected.document.shapes[0].text).toBe('Plan')
+	})
+})
+
+test.describe('The unFIX shapes replay identically', () => {
+	test('Replay reproduces a session with shapes of each family', async ({ page }) => {
+		await verify(page, UNFIX_SHAPES)
+		const doc = await readDocument(page)
+		const kinds = doc.shapes.map((s) => s.kind)
+		for (const kind of ['forumRegional', 'crewPlatform', 'turf', 'baseStronglyAligned']) {
+			expect(kinds).toContain(kind)
+		}
+		expect(doc.shapes.find((s) => s.kind === 'crewPlatform')?.text).toBe('Ops')
+		// Four creations, a label and three resizes, of which two are undone and one redone.
+		expect(await readHistory(page)).toEqual({ undo: 7, redo: 1 })
+	})
+
+	test('Replay of the unFIX shapes needs no browser', async () => {
+		const committed = JSON.parse(readFileSync(`${DIR}${UNFIX_SHAPES.name}.json`, 'utf8'))
+		const types = (committed.log as { type: string }[]).map((e) => e.type)
+		expect(types).toContain('setTool')
+		expect(types).toContain('commitText')
+		expect(types).toContain('setMemberNonOverlap')
+		// The member rule is off in the middle of the session and on at the end.
+		expect(committed.expected.document.settings.memberNonOverlap).toBe(true)
 	})
 })

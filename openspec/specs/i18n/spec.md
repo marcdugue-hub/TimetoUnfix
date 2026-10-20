@@ -7,19 +7,19 @@ Defines the language of the interface: French and English, which one is used at 
 
 ### Requirement: The interface speaks French or English
 
-The system SHALL show every label, tooltip name and message of the interface in French or in English. At start the language SHALL be French when the locale reported by the host is French, whatever the region, and English otherwise. The user SHALL be able to switch the language at any time with a control in the toolbar; the switch SHALL take effect at once, without reloading the page and without touching the document, the selection, the armed tool or the camera. The language is not remembered between sessions in this change. A text that has no translation SHALL fall back to English rather than show a key.
+The system SHALL show every tooltip, accessible name and message of the interface in French or in English. At start the language SHALL be French when the locale reported by the host is French, whatever the region, and English otherwise. The user SHALL be able to switch the language at any time with the language control of the toolbar (see `icon-toolbar`); the switch SHALL take effect at once, without reloading the page and without touching the document, the selection, the armed tool or the camera. The language is not remembered between sessions in this change. A text that has no translation SHALL fall back to English rather than show a key. The toolbar shows no visible text (see `icon-toolbar`), so the language of the commands is the language of their tooltips and accessible names.
 
 #### Scenario: A French locale starts in French
 - **WHEN** the board is opened with a French locale (for example `fr-CA`)
-- **THEN** the Open, Save and non-overlap controls and the palette are labeled in French
+- **THEN** the accessible names of the Open, Save, the two switches and the language buttons and of the palette tiles are in French
 
 #### Scenario: Any other locale starts in English
 - **WHEN** the board is opened with a German locale
-- **THEN** the same controls are labeled in English
+- **THEN** the same accessible names are in English
 
 #### Scenario: Switching changes every label at once
 - **WHEN** the interface is in English and the user switches to French
-- **THEN** the labels of Open, Save, the non-overlap switch, the language control and every palette button change to French without a reload
+- **THEN** the labels (the accessible names and tooltips) of Open, Save, the two switches, the language control and every palette tile change to French without a reload
 
 #### Scenario: Switching leaves the session as it is
 - **WHEN** a shape is selected, a tool is armed and the user switches the language
@@ -31,15 +31,23 @@ The system SHALL show every label, tooltip name and message of the interface in 
 
 ### Requirement: unFIX terms are not translated
 
-The system SHALL keep the unFIX terms in English in both languages: Base, Crew, Turf, Forum, Captain, Chair and Chief (`unfix/10-sources-et-limites.md`). The words around them are translated.
+The system SHALL keep the unFIX terms in English in both languages: Base, Crew, Turf, Forum, Captain, Chair and Chief (`unfix/10-sources-et-limites.md`). The words around them are translated. The name of a kind (the tooltip and accessible name of its tile) SHALL contain the unFIX term of its family, Base, Crew, Forum or Turf, in both languages; the words that qualify the type (Governance, Regional, Fully Integrated...) are translated only where `unfix/` gives an established French term, and are otherwise kept in English.
 
 #### Scenario: Base and Turf keep their names
 - **WHEN** the interface is in French
-- **THEN** the palette buttons for the Base and the Turf are named "Base" and "Turf"
+- **THEN** the name of the Fully Integrated Base tile contains "Base" and the name of the Turf tile is "Turf"
 
 #### Scenario: Crew keeps its name inside a translated phrase
 - **WHEN** the interface is in French
-- **THEN** the palette button of the Crew bar contains the word "Crew" and is otherwise French
+- **THEN** the name of the Governance Crew tile contains the word "Crew"
+
+#### Scenario: Forum keeps its name
+- **WHEN** the interface is in French
+- **THEN** the name of the Regional Forum tile contains the word "Forum"
+
+#### Scenario: Every kind has a different name
+- **WHEN** the interface is in English or in French
+- **THEN** the 23 palette tiles have 23 different names
 
 ### Requirement: The document holds no interface text
 
