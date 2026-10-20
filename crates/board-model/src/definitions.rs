@@ -1,7 +1,10 @@
 //! The table of definitions: what each kind of shape is, as data (foundations, design D2).
 //!
 //! The behavior reads the `role` and the `primitive` of a definition, never its key, so that a
-//! new kind is a new row and no change to the rules of interaction.
+//! new kind is a new row and no change to the rules of interaction. The visual values come from
+//! the norm in `unfix/02-lire-le-schema.md`; those it does not give (icon sizes, label font range,
+//! dash patterns, the rim of the six Forums the kit does not draw) are placeholders of the editor,
+//! one line each (unfix-shapes-icon-toolbar, design D1).
 
 use serde::{Deserialize, Serialize};
 #[cfg(feature = "ts")]
@@ -20,6 +23,18 @@ pub enum Role {
     Member,
     /// Hit on its whole surface, no parent, no footprint.
     Free,
+}
+
+/// The group of the palette a kind belongs to. Pure data: no rule reads it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub enum Family {
+    Base,
+    Forum,
+    Turf,
+    Crew,
+    Note,
 }
 
 /// The geometric figure inscribed in the box of a shape.
@@ -50,10 +65,34 @@ pub struct Style {
     pub stroke_width: f64,
     /// SVG dash pattern of the outline, or `None` for a solid line.
     pub dash: Option<&'static str>,
+    /// SVG line cap of the outline (`round` for the dots of a Fully Segregated Base), or `None`.
+    pub linecap: Option<&'static str>,
+    /// The outer line of the double outline of a Forum (V7), or `None` for a single outline.
+    pub rim: Option<&'static str>,
 }
 
-/// How the text of a kind is fitted to its box (rich-post-it, design D1). A kind with this part
-/// opens for editing and draws text. The font size is derived from it and never stored.
+/// Distances from the edges of the box, in document units.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+pub struct Insets {
+    pub top: f64,
+    pub right: f64,
+    pub bottom: f64,
+    pub left: f64,
+}
+
+/// The alignment the paragraphs typed in a label take by default.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub enum TextAlign {
+    Left,
+    Center,
+}
+
+/// How the text of a kind is fitted to its box and where it sits (rich-post-it, design D1; labels:
+/// unfix-shapes-icon-toolbar, design D1 and D6). A kind with this part opens for editing and draws
+/// text. The font size is derived from it and never stored.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 #[cfg_attr(feature = "ts", derive(Tsify))]
 #[serde(rename_all = "camelCase")]
@@ -61,10 +100,49 @@ pub struct TextSpec {
     /// Smallest and largest font size, in document units. The fit picks a whole size in between.
     pub min_font: f64,
     pub max_font: f64,
-    /// Space between the box and the text, on each side.
+    /// Space between the text area and the text, on each side.
     pub padding: f64,
     /// Line height as a multiple of the font size.
     pub line_height: f64,
+    /// The text area: the box less these insets. It leaves out the pictogram.
+    pub area: Insets,
+    /// The alignment given to the paragraphs typed in the label. It is not a drawing default: it
+    /// is written in the text like any other alignment.
+    pub align: TextAlign,
+    /// CSS color of the text.
+    pub color: &'static str,
+    /// The text may grow the height of the shape and raises its minimum size (the Post-it). A
+    /// label never changes the size of its shape.
+    pub grow: bool,
+    /// The edit mode opens at the end of the creation of the shape.
+    pub opens_on_create: bool,
+}
+
+/// Where the pictogram of a shape sits. The anchor is given by the kind, not by the proportions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub enum IconAnchor {
+    /// Inside the right end, vertically centered (V4: a horizontal bar).
+    RightCenter,
+    /// Inside the bottom, horizontally centered.
+    BottomCenter,
+    /// Horizontally centered, astride the bottom edge (the house of a Base).
+    BottomCenterOnEdge,
+}
+
+/// The pictogram of a kind. The model holds a key and no image: the page owns the images.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct IconSpec {
+    /// File stem of the pictogram in `assets/pictos/`.
+    pub key: &'static str,
+    /// Side of the square, in document units. It does not change when the shape is resized (V5).
+    pub size: f64,
+    pub anchor: IconAnchor,
+    /// CSS color of the pictogram.
+    pub color: &'static str,
 }
 
 /// A kind with this part shows eight handles when selected alone (rich-post-it, design D1).
@@ -83,12 +161,16 @@ pub struct ShapeDef {
     pub key: &'static str,
     /// Key of the name in the interface dictionaries: the model holds no interface text.
     pub name_key: &'static str,
+    pub family: Family,
     pub role: Role,
     pub primitive: Primitive,
     /// Rank in the layering of `unfix/02-lire-le-schema.md` (L): the higher, the closer to the front.
     pub layer: u8,
     pub default_size: Size,
     pub style: Style,
+    /// Present when the kind shows a pictogram.
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub icon: Option<IconSpec>,
     /// Present when the kind carries text.
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub text: Option<TextSpec>,
@@ -97,76 +179,410 @@ pub struct ShapeDef {
     pub resize: Option<ResizeSpec>,
 }
 
-/// Every kind the board knows, in layer order, back to front. The palette follows this order.
-pub const DEFINITIONS: &[ShapeDef] = &[
+// ---------------------------------------------------------------------- rows
+
+const BLACK: &str = "#000";
+const WHITE: &str = "#fff";
+/// Space between a pictogram and the edge of the shape, and between a pictogram and the label.
+const GAP: f64 = 8.0;
+/// Corner radius of the Crew bars, and of the Capability block (V3: larger).
+const BAR_RADIUS: f64 = 6.0;
+const BLOCK_RADIUS: f64 = 14.0;
+const MIN_SIZE: ResizeSpec = ResizeSpec {
+    min_w: 40.0,
+    min_h: 40.0,
+};
+
+const fn insets(top: f64, right: f64, bottom: f64, left: f64) -> Insets {
+    Insets {
+        top,
+        right,
+        bottom,
+        left,
+    }
+}
+
+/// The label of a unFIX shape: a name, much smaller than a post-it text, which never changes the
+/// size of the shape.
+const fn label(area: Insets, align: TextAlign, color: &'static str, padding: f64) -> TextSpec {
+    TextSpec {
+        min_font: 8.0,
+        max_font: 14.0,
+        padding,
+        line_height: 1.3,
+        area,
+        align,
+        color,
+        grow: false,
+        opens_on_create: false,
+    }
+}
+
+const fn outline(
+    fill: Option<&'static str>,
+    stroke: &'static str,
+    dash: Option<&'static str>,
+) -> Style {
+    Style {
+        fill,
+        stroke,
+        stroke_width: 2.0,
+        dash,
+        linecap: None,
+        rim: None,
+    }
+}
+
+/// A Base: an ellipse outline whose pattern is its type (V8). The label is a band at the top,
+/// inside the outline; the house sits astride the bottom of the outline.
+const fn base(
+    key: &'static str,
+    name_key: &'static str,
+    dash: Option<&'static str>,
+    linecap: Option<&'static str>,
+) -> ShapeDef {
+    let mut style = outline(None, BLACK, dash);
+    style.linecap = linecap;
     ShapeDef {
-        key: "base",
-        name_key: "kind.base",
+        key,
+        name_key,
+        family: Family::Base,
         role: Role::Container,
         primitive: Primitive::Ellipse,
-        layer: 2,
+        layer: 20,
         default_size: Size { w: 416.0, h: 400.0 },
-        style: Style {
-            fill: None,
-            stroke: "#000",
-            stroke_width: 2.0,
-            dash: None,
-        },
-        text: None,
+        style,
+        icon: Some(IconSpec {
+            key: "base",
+            size: 56.0,
+            anchor: IconAnchor::BottomCenterOnEdge,
+            color: BLACK,
+        }),
+        text: Some(label(
+            insets(50.0, 100.0, 280.0, 100.0),
+            TextAlign::Center,
+            BLACK,
+            4.0,
+        )),
         resize: None,
-    },
+    }
+}
+
+/// A Forum: a white card with a double outline, black inside and the pastel of its type outside
+/// (V7). The pictogram is a darker tone of the rim, so that it stays legible on white.
+const fn forum(
+    key: &'static str,
+    name_key: &'static str,
+    icon: &'static str,
+    rim: &'static str,
+    icon_color: &'static str,
+) -> ShapeDef {
+    let mut style = outline(Some(WHITE), BLACK, None);
+    style.rim = Some(rim);
+    ShapeDef {
+        key,
+        name_key,
+        family: Family::Forum,
+        role: Role::Member,
+        primitive: Primitive::RoundedRect { radius: BAR_RADIUS },
+        layer: 30,
+        default_size: Size { w: 143.0, h: 226.0 },
+        style,
+        icon: Some(IconSpec {
+            key: icon,
+            size: 40.0,
+            anchor: IconAnchor::BottomCenter,
+            color: icon_color,
+        }),
+        text: Some(label(
+            insets(4.0, 4.0, 40.0 + 2.0 * GAP, 4.0),
+            TextAlign::Center,
+            BLACK,
+            4.0,
+        )),
+        resize: Some(MIN_SIZE),
+    }
+}
+
+/// A horizontal Crew bar (Value Stream, Governance, Platform): label at the top left, pictogram at
+/// the right end.
+const fn bar(
+    key: &'static str,
+    name_key: &'static str,
+    icon: &'static str,
+    layer: u8,
+    fill: &'static str,
+) -> ShapeDef {
+    const ICON: f64 = 28.0;
+    ShapeDef {
+        key,
+        name_key,
+        family: Family::Crew,
+        role: Role::Member,
+        primitive: Primitive::RoundedRect { radius: BAR_RADIUS },
+        layer,
+        default_size: Size { w: 452.0, h: 44.0 },
+        style: outline(Some(fill), BLACK, None),
+        icon: Some(IconSpec {
+            key: icon,
+            size: ICON,
+            anchor: IconAnchor::RightCenter,
+            color: BLACK,
+        }),
+        text: Some(label(
+            insets(2.0, ICON + 2.0 * GAP, 2.0, 4.0),
+            TextAlign::Left,
+            BLACK,
+            4.0,
+        )),
+        resize: Some(MIN_SIZE),
+    }
+}
+
+/// A vertical Crew bar (Facilitation, Experience, Partnership): label at the top, pictogram at the
+/// bottom center. The bar is 56 wide, so the label has almost all of it.
+const fn vertical(
+    key: &'static str,
+    name_key: &'static str,
+    icon: &'static str,
+    fill: &'static str,
+    label_color: &'static str,
+) -> ShapeDef {
+    const ICON: f64 = 32.0;
+    ShapeDef {
+        key,
+        name_key,
+        family: Family::Crew,
+        role: Role::Member,
+        primitive: Primitive::RoundedRect { radius: BAR_RADIUS },
+        layer: 70,
+        default_size: Size { w: 56.0, h: 266.0 },
+        style: outline(Some(fill), BLACK, None),
+        icon: Some(IconSpec {
+            key: icon,
+            size: ICON,
+            anchor: IconAnchor::BottomCenter,
+            color: BLACK,
+        }),
+        text: Some(label(
+            insets(4.0, 0.0, ICON + 2.0 * GAP, 0.0),
+            TextAlign::Center,
+            label_color,
+            2.0,
+        )),
+        resize: Some(MIN_SIZE),
+    }
+}
+
+/// Every kind the board knows, in layer order, back to front. The palette follows this order.
+pub const DEFINITIONS: &[ShapeDef] = &[
+    // The four Bases differ only by the pattern of their outline. `base` is the Fully Integrated
+    // Base; the dash patterns are placeholders to look at on screen, only their order matters.
+    base("base", "kind.base", None, None),
+    base(
+        "baseStronglyAligned",
+        "kind.baseStronglyAligned",
+        Some("14 8"),
+        None,
+    ),
+    base(
+        "baseLooselyAligned",
+        "kind.baseLooselyAligned",
+        Some("6 5"),
+        None,
+    ),
+    base(
+        "baseFullySegregated",
+        "kind.baseFullySegregated",
+        Some("0.1 5"),
+        Some("round"),
+    ),
+    // The four rims of the kit, then the six that the kit does not draw (a pastel of the color of
+    // the card frame, evidence level I: to confirm by the owner).
+    forum(
+        "forumBusinessModel",
+        "kind.forumBusinessModel",
+        "forum-business-model",
+        "#bbfdf6",
+        "#2a9a8e",
+    ),
+    forum(
+        "forumChannel",
+        "kind.forumChannel",
+        "forum-channel",
+        "#fdbbbb",
+        "#a64a4a",
+    ),
+    forum(
+        "forumCustomerJourney",
+        "kind.forumCustomerJourney",
+        "forum-customer-journey",
+        "#d5c8fd",
+        "#6a56b0",
+    ),
+    forum(
+        "forumFunctional",
+        "kind.forumFunctional",
+        "forum-functional",
+        "#fdedbb",
+        "#9a7b1f",
+    ),
+    forum(
+        "forumMarket",
+        "kind.forumMarket",
+        "forum-market",
+        "#bbe4fd",
+        "#2f7aa6",
+    ),
+    forum(
+        "forumOrganizational",
+        "kind.forumOrganizational",
+        "forum-organizational",
+        "#e8bbfd",
+        "#8b45a8",
+    ),
+    forum(
+        "forumProduct",
+        "kind.forumProduct",
+        "forum-product",
+        "#fdd5bb",
+        "#a8642d",
+    ),
+    forum(
+        "forumRegional",
+        "kind.forumRegional",
+        "forum-regional",
+        "#c3fdbb",
+        "#3f8f33",
+    ),
+    forum(
+        "forumSeasonal",
+        "kind.forumSeasonal",
+        "forum-seasonal",
+        "#e7fdbb",
+        "#7a9a2a",
+    ),
+    forum(
+        "forumTechnological",
+        "kind.forumTechnological",
+        "forum-technological",
+        "#fdbbec",
+        "#a63f86",
+    ),
     ShapeDef {
         key: "turf",
         name_key: "kind.turf",
+        family: Family::Turf,
         role: Role::Free,
         primitive: Primitive::Rect,
-        layer: 4,
+        layer: 40,
         default_size: Size { w: 393.0, h: 112.0 },
-        style: Style {
-            fill: Some("#d9d9d9"),
-            stroke: "#bfbfbf",
-            stroke_width: 2.0,
-            dash: None,
-        },
-        text: None,
-        resize: None,
+        style: outline(Some("#d9d9d9"), "#bfbfbf", None),
+        icon: Some(IconSpec {
+            key: "turf",
+            size: 36.0,
+            anchor: IconAnchor::BottomCenter,
+            color: "#595959",
+        }),
+        text: Some(label(
+            insets(4.0, 4.0, 36.0 + 2.0 * GAP, 4.0),
+            TextAlign::Center,
+            BLACK,
+            4.0,
+        )),
+        resize: Some(MIN_SIZE),
     },
+    // `crewBar` is the Value Stream Crew: the key is kept to avoid churn (design D2).
+    bar(
+        "crewBar",
+        "kind.crewBar",
+        "crew-value-stream",
+        50,
+        "#fad45a",
+    ),
+    bar(
+        "crewGovernance",
+        "kind.crewGovernance",
+        "crew-governance",
+        60,
+        "#5abdfa",
+    ),
+    bar(
+        "crewPlatform",
+        "kind.crewPlatform",
+        "crew-platform",
+        60,
+        "#5afa84",
+    ),
+    vertical(
+        "crewFacilitation",
+        "kind.crewFacilitation",
+        "crew-facilitation",
+        "#715afa",
+        WHITE,
+    ),
+    vertical(
+        "crewExperience",
+        "kind.crewExperience",
+        "crew-experience",
+        "#fa5ad0",
+        BLACK,
+    ),
+    vertical(
+        "crewPartnership",
+        "kind.crewPartnership",
+        "crew-partnership",
+        "#e7fa5a",
+        BLACK,
+    ),
     ShapeDef {
-        key: "crewBar",
-        name_key: "kind.crewBar",
+        key: "crewCapability",
+        name_key: "kind.crewCapability",
+        family: Family::Crew,
         role: Role::Member,
-        primitive: Primitive::RoundedRect { radius: 6.0 },
-        layer: 5,
-        default_size: Size { w: 452.0, h: 44.0 },
-        style: Style {
-            fill: Some("#fad45a"),
-            stroke: "#000",
-            stroke_width: 2.0,
-            dash: None,
+        primitive: Primitive::RoundedRect {
+            radius: BLOCK_RADIUS,
         },
-        text: None,
-        resize: None,
+        layer: 70,
+        default_size: Size { w: 136.0, h: 128.0 },
+        style: outline(Some("#fa5a5a"), BLACK, None),
+        icon: Some(IconSpec {
+            key: "crew-capability",
+            size: 40.0,
+            anchor: IconAnchor::BottomCenter,
+            color: BLACK,
+        }),
+        text: Some(label(
+            insets(4.0, 4.0, 40.0 + 2.0 * GAP, 4.0),
+            TextAlign::Center,
+            WHITE,
+            4.0,
+        )),
+        resize: Some(MIN_SIZE),
     },
     // Not an unFIX symbol: `unfix/` defines no post-it, so the colors are a placeholder of the
-    // editor (rich-post-it, design D1).
+    // editor (rich-post-it, design D1). It is in front of every unFIX shape, and the ranks 80 and
+    // 90 stay free for the layers that the norm puts in front of the Crews (L8).
     ShapeDef {
         key: "postIt",
         name_key: "kind.postIt",
+        family: Family::Note,
         role: Role::Free,
         primitive: Primitive::Rect,
-        layer: 6,
+        layer: 100,
         default_size: Size { w: 200.0, h: 200.0 },
-        style: Style {
-            fill: Some("#fff3a0"),
-            stroke: "#d9c24a",
-            stroke_width: 2.0,
-            dash: None,
-        },
+        style: outline(Some("#fff3a0"), "#d9c24a", None),
+        icon: None,
         text: Some(TextSpec {
             min_font: 8.0,
             max_font: 72.0,
             padding: 12.0,
             line_height: 1.3,
+            area: insets(0.0, 0.0, 0.0, 0.0),
+            align: TextAlign::Left,
+            color: BLACK,
+            grow: true,
+            opens_on_create: true,
         }),
         resize: Some(ResizeSpec {
             min_w: 60.0,
@@ -199,11 +615,43 @@ pub fn definition(kind: &KindId) -> Option<&'static ShapeDef> {
 mod tests {
     use super::*;
 
+    fn get(key: &str) -> &'static ShapeDef {
+        definition(&KindId::new(key)).expect(key)
+    }
+
+    const KEYS: [&str; 23] = [
+        "base",
+        "baseStronglyAligned",
+        "baseLooselyAligned",
+        "baseFullySegregated",
+        "forumBusinessModel",
+        "forumChannel",
+        "forumCustomerJourney",
+        "forumFunctional",
+        "forumMarket",
+        "forumOrganizational",
+        "forumProduct",
+        "forumRegional",
+        "forumSeasonal",
+        "forumTechnological",
+        "turf",
+        "crewBar",
+        "crewGovernance",
+        "crewPlatform",
+        "crewFacilitation",
+        "crewExperience",
+        "crewPartnership",
+        "crewCapability",
+        "postIt",
+    ];
+
     #[test]
-    fn every_definition_has_a_unique_key() {
+    fn there_are_23_definitions_with_unique_keys() {
+        assert_eq!(DEFINITIONS.len(), 23);
         for (i, a) in DEFINITIONS.iter().enumerate() {
             for b in &DEFINITIONS[i + 1..] {
                 assert_ne!(a.key, b.key);
+                assert_ne!(a.name_key, b.name_key);
             }
         }
     }
@@ -216,86 +664,351 @@ mod tests {
     }
 
     #[test]
-    fn every_default_size_is_positive() {
+    fn the_table_lists_the_kinds_in_the_order_of_the_palette() {
+        let keys: Vec<&str> = DEFINITIONS.iter().map(|d| d.key).collect();
+        assert_eq!(keys, KEYS);
+    }
+
+    #[test]
+    fn layer_ranks_follow_the_layering_in_steps_of_ten() {
+        let layers: Vec<u8> = DEFINITIONS.iter().map(|d| d.layer).collect();
+        assert_eq!(
+            layers,
+            [
+                20, 20, 20, 20, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 40, 50, 60, 60, 70, 70, 70,
+                70, 100
+            ]
+        );
+        assert!(layers.windows(2).all(|w| w[0] <= w[1]));
+        assert!(layers.iter().all(|l| *l != 80 && *l != 90));
+        assert_eq!(get("postIt").layer, 100);
+    }
+
+    #[test]
+    fn default_sizes_are_the_ones_of_the_kit() {
+        let size = |key: &str| (get(key).default_size.w, get(key).default_size.h);
+        for key in KEYS.iter().filter(|k| k.starts_with("base")) {
+            assert_eq!(size(key), (416.0, 400.0), "{key}");
+        }
+        for key in KEYS.iter().filter(|k| k.starts_with("forum")) {
+            assert_eq!(size(key), (143.0, 226.0), "{key}");
+        }
+        assert_eq!(size("turf"), (393.0, 112.0));
+        for key in ["crewBar", "crewGovernance", "crewPlatform"] {
+            assert_eq!(size(key), (452.0, 44.0), "{key}");
+        }
+        for key in ["crewFacilitation", "crewExperience", "crewPartnership"] {
+            assert_eq!(size(key), (56.0, 266.0), "{key}");
+        }
+        assert_eq!(size("crewCapability"), (136.0, 128.0));
+        assert_eq!(size("postIt"), (200.0, 200.0));
+    }
+
+    #[test]
+    fn every_kind_has_the_family_of_its_group() {
+        for d in DEFINITIONS {
+            let expected = match d.key {
+                k if k.starts_with("base") => Family::Base,
+                k if k.starts_with("forum") => Family::Forum,
+                "turf" => Family::Turf,
+                k if k.starts_with("crew") => Family::Crew,
+                _ => Family::Note,
+            };
+            assert_eq!(d.family, expected, "{}", d.key);
+        }
+    }
+
+    #[test]
+    fn roles_and_primitives() {
+        for d in DEFINITIONS {
+            let (role, ellipse) = match d.family {
+                Family::Base => (Role::Container, true),
+                Family::Forum | Family::Crew => (Role::Member, false),
+                Family::Turf | Family::Note => (Role::Free, false),
+            };
+            assert_eq!(d.role, role, "{}", d.key);
+            assert_eq!(d.primitive == Primitive::Ellipse, ellipse, "{}", d.key);
+        }
+        assert_eq!(get("turf").primitive, Primitive::Rect);
+        assert_eq!(get("postIt").primitive, Primitive::Rect);
+    }
+
+    #[test]
+    fn the_seven_crews_have_the_fills_of_the_norm() {
+        let fills = [
+            ("crewBar", "#fad45a"),
+            ("crewGovernance", "#5abdfa"),
+            ("crewPlatform", "#5afa84"),
+            ("crewFacilitation", "#715afa"),
+            ("crewExperience", "#fa5ad0"),
+            ("crewPartnership", "#e7fa5a"),
+            ("crewCapability", "#fa5a5a"),
+        ];
+        for (key, fill) in fills {
+            let d = get(key);
+            assert_eq!(d.style.fill, Some(fill), "{key}");
+            assert_eq!(d.style.stroke, "#000", "{key}");
+            assert!(
+                matches!(d.primitive, Primitive::RoundedRect { .. }),
+                "{key}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_capability_block_has_a_larger_radius_than_the_bars() {
+        let radius = |key: &str| match get(key).primitive {
+            Primitive::RoundedRect { radius } => radius,
+            other => panic!("{key} is {other:?}"),
+        };
+        assert!(radius("crewCapability") > radius("crewBar"));
+    }
+
+    #[test]
+    fn the_ten_forums_are_white_cards_with_ten_different_rims() {
+        let forums: Vec<&ShapeDef> = DEFINITIONS
+            .iter()
+            .filter(|d| d.family == Family::Forum)
+            .collect();
+        assert_eq!(forums.len(), 10);
+        let mut rims: Vec<&str> = Vec::new();
+        for f in &forums {
+            assert_eq!(f.style.fill, Some("#fff"), "{}", f.key);
+            assert_eq!(f.style.stroke, "#000", "{}", f.key);
+            rims.push(f.style.rim.expect(f.key));
+        }
+        rims.sort_unstable();
+        rims.dedup();
+        assert_eq!(rims.len(), 10);
+        let expected = [
+            ("forumRegional", "#c3fdbb"),
+            ("forumFunctional", "#fdedbb"),
+            ("forumMarket", "#bbe4fd"),
+            ("forumTechnological", "#fdbbec"),
+            ("forumBusinessModel", "#bbfdf6"),
+            ("forumChannel", "#fdbbbb"),
+            ("forumCustomerJourney", "#d5c8fd"),
+            ("forumOrganizational", "#e8bbfd"),
+            ("forumProduct", "#fdd5bb"),
+            ("forumSeasonal", "#e7fdbb"),
+        ];
+        for (key, rim) in expected {
+            assert_eq!(get(key).style.rim, Some(rim), "{key}");
+        }
+        for d in DEFINITIONS.iter().filter(|d| d.family != Family::Forum) {
+            assert_eq!(d.style.rim, None, "{}", d.key);
+        }
+    }
+
+    #[test]
+    fn the_four_base_outlines_are_solid_then_long_short_and_dotted() {
+        let first = |key: &str| -> f64 {
+            get(key)
+                .style
+                .dash
+                .expect(key)
+                .split_whitespace()
+                .next()
+                .and_then(|n| n.parse().ok())
+                .expect(key)
+        };
+        assert_eq!(get("base").style.dash, None);
+        assert!(first("baseStronglyAligned") > first("baseLooselyAligned"));
+        assert!(first("baseLooselyAligned") > first("baseFullySegregated"));
+        assert_eq!(get("baseFullySegregated").style.linecap, Some("round"));
+        for key in KEYS.iter().filter(|k| k.starts_with("base")) {
+            assert_eq!(get(key).style.fill, None, "{key}");
+            assert_eq!(get(key).style.stroke, "#000", "{key}");
+        }
+    }
+
+    #[test]
+    fn the_post_it_keeps_its_colors_and_is_the_only_kind_without_pictogram() {
+        let post_it = get("postIt");
+        assert_eq!(post_it.style.fill, Some("#fff3a0"));
+        assert_eq!(post_it.style.stroke, "#d9c24a");
+        for d in DEFINITIONS {
+            assert_eq!(d.icon.is_none(), d.key == "postIt", "{}", d.key);
+        }
+    }
+
+    #[test]
+    fn the_pictogram_has_a_size_an_anchor_and_a_color_from_the_kind() {
+        for key in ["crewBar", "crewGovernance", "crewPlatform"] {
+            assert_eq!(
+                get(key).icon.unwrap().anchor,
+                IconAnchor::RightCenter,
+                "{key}"
+            );
+        }
+        for key in [
+            "crewFacilitation",
+            "crewExperience",
+            "crewPartnership",
+            "crewCapability",
+            "turf",
+        ] {
+            assert_eq!(
+                get(key).icon.unwrap().anchor,
+                IconAnchor::BottomCenter,
+                "{key}"
+            );
+        }
+        for d in DEFINITIONS.iter().filter(|d| d.family == Family::Forum) {
+            let icon = d.icon.unwrap();
+            assert_eq!(icon.anchor, IconAnchor::BottomCenter, "{}", d.key);
+            assert!(icon.color != "#000" && icon.color != "#fff", "{}", d.key);
+        }
+        for d in DEFINITIONS.iter().filter(|d| d.family == Family::Base) {
+            let icon = d.icon.unwrap();
+            assert_eq!(icon.key, "base");
+            assert_eq!(icon.anchor, IconAnchor::BottomCenterOnEdge, "{}", d.key);
+        }
+        for d in DEFINITIONS.iter().filter(|d| d.family == Family::Crew) {
+            assert_eq!(d.icon.unwrap().color, "#000", "{}", d.key);
+        }
+        for d in DEFINITIONS.iter().filter_map(|d| d.icon.map(|i| (d, i))) {
+            assert!(d.1.size > 0.0, "{}", d.0.key);
+        }
+    }
+
+    #[test]
+    fn the_crew_and_forum_pictograms_are_all_different() {
+        let mut keys: Vec<&str> = DEFINITIONS
+            .iter()
+            .filter(|d| matches!(d.family, Family::Crew | Family::Forum))
+            .map(|d| d.icon.unwrap().key)
+            .collect();
+        let n = keys.len();
+        keys.sort_unstable();
+        keys.dedup();
+        assert_eq!(keys.len(), n);
+    }
+
+    #[test]
+    fn every_kind_carries_text_but_only_the_post_it_grows_and_opens_on_create() {
+        for d in DEFINITIONS {
+            let text = d.text.expect(d.key);
+            let post_it = d.key == "postIt";
+            assert_eq!(text.grow, post_it, "{}", d.key);
+            assert_eq!(text.opens_on_create, post_it, "{}", d.key);
+            assert_eq!(text.min_font, 8.0, "{}", d.key);
+            assert!(text.max_font > text.min_font, "{}", d.key);
+            if !post_it {
+                assert!(
+                    text.max_font < get("postIt").text.unwrap().max_font,
+                    "{}",
+                    d.key
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_label_area_leaves_room_for_the_pictogram() {
+        for key in ["crewBar", "crewGovernance", "crewPlatform"] {
+            let d = get(key);
+            let (area, icon) = (d.text.unwrap().area, d.icon.unwrap());
+            assert!(area.right >= icon.size, "{key}");
+            assert!(area.bottom < d.default_size.h, "{key}");
+        }
+        for d in DEFINITIONS.iter().filter(|d| {
+            matches!(d.family, Family::Forum | Family::Turf)
+                || [
+                    "crewFacilitation",
+                    "crewExperience",
+                    "crewPartnership",
+                    "crewCapability",
+                ]
+                .contains(&d.key)
+        }) {
+            let (area, icon) = (d.text.unwrap().area, d.icon.unwrap());
+            assert!(area.bottom >= icon.size, "{}", d.key);
+            assert!(area.top + area.bottom < d.default_size.h, "{}", d.key);
+        }
+        for d in DEFINITIONS {
+            let area = d.text.unwrap().area;
+            assert!(area.left + area.right < d.default_size.w, "{}", d.key);
+            assert!(area.top + area.bottom < d.default_size.h, "{}", d.key);
+        }
+    }
+
+    #[test]
+    fn labels_are_left_on_the_horizontal_bars_and_centered_elsewhere() {
+        for d in DEFINITIONS.iter().filter(|d| d.key != "postIt") {
+            let expected = if ["crewBar", "crewGovernance", "crewPlatform"].contains(&d.key) {
+                TextAlign::Left
+            } else {
+                TextAlign::Center
+            };
+            assert_eq!(d.text.unwrap().align, expected, "{}", d.key);
+        }
+        assert_eq!(get("postIt").text.unwrap().align, TextAlign::Left);
+    }
+
+    #[test]
+    fn two_labels_are_white_and_the_others_black() {
+        for d in DEFINITIONS.iter().filter(|d| d.key != "postIt") {
+            let white = ["crewFacilitation", "crewCapability"].contains(&d.key);
+            let expected = if white { "#fff" } else { "#000" };
+            assert_eq!(d.text.unwrap().color, expected, "{}", d.key);
+        }
+    }
+
+    #[test]
+    fn the_post_it_keeps_its_text_fit_and_its_size_limits() {
+        let post_it = get("postIt");
+        let text = post_it.text.unwrap();
+        assert_eq!((text.min_font, text.max_font), (8.0, 72.0));
+        assert_eq!((text.padding, text.line_height), (12.0, 1.3));
+        assert_eq!(
+            text.area,
+            Insets {
+                top: 0.0,
+                right: 0.0,
+                bottom: 0.0,
+                left: 0.0
+            }
+        );
+        assert_eq!(
+            post_it.resize,
+            Some(ResizeSpec {
+                min_w: 60.0,
+                min_h: 60.0
+            })
+        );
+    }
+
+    #[test]
+    fn crews_forums_and_the_turf_resize_down_to_40_and_a_base_does_not_resize() {
+        for d in DEFINITIONS {
+            match d.family {
+                Family::Base => assert_eq!(d.resize, None, "{}", d.key),
+                Family::Note => {}
+                _ => assert_eq!(
+                    d.resize,
+                    Some(ResizeSpec {
+                        min_w: 40.0,
+                        min_h: 40.0
+                    }),
+                    "{}",
+                    d.key
+                ),
+            }
+        }
+    }
+
+    #[test]
+    fn every_default_size_is_positive_and_holds_the_minimum() {
         for d in DEFINITIONS {
             assert!(
                 d.default_size.w > 0.0 && d.default_size.h > 0.0,
                 "{}",
                 d.key
             );
-        }
-    }
-
-    #[test]
-    fn the_table_lists_the_kinds_in_layer_order() {
-        let keys: Vec<&str> = DEFINITIONS.iter().map(|d| d.key).collect();
-        assert_eq!(keys, ["base", "turf", "crewBar", "postIt"]);
-        let layers: Vec<u8> = DEFINITIONS.iter().map(|d| d.layer).collect();
-        assert_eq!(layers, [2, 4, 5, 6]);
-        assert!(layers.windows(2).all(|w| w[0] <= w[1]));
-    }
-
-    #[test]
-    fn the_three_kinds_of_this_change_are_defined_as_specified() {
-        let get = |key: &str| definition(&KindId::new(key)).expect(key);
-        let base = get("base");
-        assert_eq!(base.role, Role::Container);
-        assert_eq!(base.primitive, Primitive::Ellipse);
-        assert_eq!((base.default_size.w, base.default_size.h), (416.0, 400.0));
-        assert_eq!(base.style.fill, None);
-        assert_eq!(base.style.stroke, "#000");
-
-        let bar = get("crewBar");
-        assert_eq!(bar.role, Role::Member);
-        assert!(matches!(bar.primitive, Primitive::RoundedRect { .. }));
-        assert_eq!((bar.default_size.w, bar.default_size.h), (452.0, 44.0));
-        assert_eq!(bar.style.fill, Some("#fad45a"));
-        assert_eq!(bar.style.stroke, "#000");
-
-        let turf = get("turf");
-        assert_eq!(turf.role, Role::Free);
-        assert_eq!(turf.primitive, Primitive::Rect);
-        assert_eq!((turf.default_size.w, turf.default_size.h), (393.0, 112.0));
-        assert_eq!(turf.style.fill, Some("#d9d9d9"));
-        assert_eq!(turf.style.stroke, "#bfbfbf");
-    }
-
-    #[test]
-    fn the_post_it_is_a_free_pale_yellow_square_that_carries_text_and_can_be_resized() {
-        let post_it = definition(&KindId::new("postIt")).expect("postIt");
-        assert_eq!(post_it.name_key, "kind.postIt");
-        assert_eq!(post_it.role, Role::Free);
-        assert_eq!(post_it.primitive, Primitive::Rect);
-        assert_eq!(post_it.layer, 6);
-        assert_eq!(
-            (post_it.default_size.w, post_it.default_size.h),
-            (200.0, 200.0)
-        );
-        assert_eq!(post_it.style.fill, Some("#fff3a0"));
-        assert_eq!(post_it.style.stroke, "#d9c24a");
-        assert_eq!(
-            post_it.text,
-            Some(TextSpec {
-                min_font: 8.0,
-                max_font: 72.0,
-                padding: 12.0,
-                line_height: 1.3,
-            })
-        );
-        assert_eq!(
-            post_it.resize,
-            Some(ResizeSpec {
-                min_w: 60.0,
-                min_h: 60.0,
-            })
-        );
-    }
-
-    #[test]
-    fn no_other_kind_carries_text_or_can_be_resized() {
-        for d in DEFINITIONS.iter().filter(|d| d.key != "postIt") {
-            assert_eq!(d.text, None, "{}", d.key);
-            assert_eq!(d.resize, None, "{}", d.key);
+            if let Some(r) = d.resize {
+                assert!(d.default_size.w >= r.min_w && d.default_size.h >= r.min_h);
+            }
         }
     }
 

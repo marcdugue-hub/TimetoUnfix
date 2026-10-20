@@ -156,32 +156,35 @@ fn a_selected_post_it_shows_handles_and_nothing_else_does() {
 }
 
 #[test]
-fn shapes_that_cannot_be_resized_show_no_handles() {
-    let mut e = editor(vec![
-        shape("A", "base", None, (100.0, 100.0, 200.0, 200.0)),
-        shape("M", "crewBar", Some("A"), (150.0, 180.0, 100.0, 40.0)),
-        shape("T", "turf", None, (400.0, 100.0, 200.0, 100.0)),
-    ]);
-    for (x, y) in [(100.0, 200.0), (200.0, 200.0), (500.0, 150.0)] {
-        down(&mut e, x, y);
+fn a_base_of_any_type_shows_no_handles() {
+    let kinds = [
+        "base",
+        "baseStronglyAligned",
+        "baseLooselyAligned",
+        "baseFullySegregated",
+    ];
+    for (i, kind) in kinds.into_iter().enumerate() {
+        let left = 100.0 + 300.0 * i as f64;
+        let mut e = editor(vec![shape("A", kind, None, (left, 100.0, 200.0, 200.0))]);
+        down(&mut e, left, 200.0);
         let d = e.handle(Input::PointerUp {
-            x,
-            y,
+            x: left,
+            y: 200.0,
             button: 0,
             mods: mods(),
             t: 0.0,
         });
-        assert_eq!(sel(&e).len(), 1);
-        assert!(!d.handles, "selection {:?}", sel(&e));
+        assert_eq!(sel(&e), ["A"], "{kind}");
+        assert!(!d.handles, "{kind}");
     }
 }
 
 #[test]
-fn a_press_where_a_handle_would_be_on_a_shape_that_cannot_be_resized_moves_it() {
-    let mut e = editor(vec![shape("T", "turf", None, (100.0, 100.0, 200.0, 100.0))]);
-    click(&mut e, 200.0, 150.0);
+fn a_press_where_a_handle_would_be_on_a_base_moves_it() {
+    let mut e = editor(vec![shape("A", "base", None, (100.0, 100.0, 200.0, 200.0))]);
+    click(&mut e, 100.0, 200.0);
     drag(&mut e, (300.0, 200.0), (350.0, 240.0));
-    assert_eq!(box_of(&e, "T"), (150.0, 140.0, 200.0, 100.0));
+    assert_eq!(box_of(&e, "A"), (150.0, 140.0, 200.0, 200.0));
 }
 
 #[test]

@@ -3,12 +3,16 @@
 //! `Delta.handles` and the outline; which handle a press hits is decided here, so that a replay
 //! reproduces it.
 
-use board_model::{Shape, ShapeId, definition};
+use std::collections::BTreeMap;
 
-use super::{DRAG_DISTANCE, Editor, Gesture};
-use crate::geometry::{Pt, pt};
+use board_model::{Role, Shape, ShapeId, definition};
+
+use super::text_edit::text_grows;
+use super::{DRAG_DISTANCE, Editor, Gesture, shape_polygon};
+use crate::geometry::{BoxSpec, Poly, Pt, ResizeClamp, pt, rect_polygon};
 use crate::history::Entry;
 use crate::input::Mods;
+use crate::membership::{owner_of, role_of};
 use crate::resize::{Handle, Limits, Rect, resized};
 
 /// Screen pixels around the center of a handle that still hit it (the handle itself is drawn 8
@@ -29,6 +33,11 @@ pub(super) struct Resizing {
     /// The last pointer position and modifiers, to apply the resize again when a measure arrives.
     last: Pt,
     mods: Mods,
+    /// Built when the resize starts, for a member while the member resize rule is on.
+    clamp: Option<ResizeClamp>,
+    /// The pointer movement, in document units, that the shape follows: the real movement, or
+    /// the farthest one the clamp lets through.
+    accepted: Pt,
 }
 
 impl Editor {
@@ -97,6 +106,8 @@ impl Editor {
             text_min: 0.0,
             last: screen,
             mods,
+            clamp: None,
+            accepted: pt(0.0, 0.0),
         });
         true
     }
@@ -110,13 +121,43 @@ impl Editor {
                 return;
             }
             r.started = true;
+            r.clamp = self.resize_clamp(&r.snapshot);
         }
         self.apply_resize(r);
     }
 
+    /// The clamp of the resize of a member against the other Bases (B2), or `None` when the
+    /// member resize rule is off or the shape is not a member of a Base. Only the member resize
+    /// setting is read: the Base non-overlap setting has no say here.
+    fn resize_clamp(&self, snapshot: &Shape) -> Option<ResizeClamp> {
+        if !self.doc.settings.member_non_overlap || role_of(snapshot) != Role::Member {
+            return None;
+        }
+        let owner = owner_of(snapshot)?;
+        let mut own: Vec<Poly> = Vec::new();
+        let mut others: Vec<(usize, Poly)> = Vec::new();
+        let mut numbers: BTreeMap<ShapeId, usize> = BTreeMap::new();
+        for s in &self.doc.shapes {
+            let Some(base) = owner_of(s) else { continue };
+            if base == owner {
+                // The member counts at the size it had when the gesture started.
+                own.push(shape_polygon(if s.id == snapshot.id {
+                    snapshot
+                } else {
+                    s
+                }));
+            } else {
+                let next = numbers.len();
+                let number = *numbers.entry(base).or_insert(next);
+                others.push((number, shape_polygon(s)));
+            }
+        }
+        Some(ResizeClamp::new(&own, others))
+    }
+
     /// Puts the shape where the pointer, the modifiers and the limits say, from the snapshot, so
     /// that nothing of an earlier move sticks.
-    fn apply_resize(&mut self, r: &Resizing) {
+    fn apply_resize(&mut self, r: &mut Resizing) {
         let Some(spec) = definition(&r.snapshot.kind).and_then(|d| d.resize) else {
             return;
         };
@@ -128,11 +169,34 @@ impl Editor {
             w: r.snapshot.w,
             h: r.snapshot.h,
         };
+        // Only the text of a kind that grows its shape raises the minimum height.
+        let text_min = if text_grows(&r.snapshot.kind) {
+            r.text_min
+        } else {
+            0.0
+        };
         let limits = Limits {
             min_w: spec.min_w,
-            min_h: spec.min_h.max(r.text_min),
+            min_h: spec.min_h.max(text_min),
         };
-        let next = resized(start, r.handle, delta, r.mods.shift, r.mods.alt, limits);
+        let (shift, alt, handle) = (r.mods.shift, r.mods.alt, r.handle);
+        let delta = match &r.clamp {
+            // The member stops at contact with another Base and follows the pointer again as
+            // soon as it no longer causes an overlap.
+            Some(clamp) => clamp.clamp(r.accepted, delta, |d| {
+                let b = resized(start, handle, d, shift, alt, limits);
+                rect_polygon(&BoxSpec {
+                    x: b.x,
+                    y: b.y,
+                    w: b.w,
+                    h: b.h,
+                    rotation: 0.0,
+                })
+            }),
+            None => delta,
+        };
+        r.accepted = delta;
+        let next = resized(start, handle, delta, shift, alt, limits);
         if let Some(shape) = self.doc.find_mut(&r.snapshot.id)
             && (shape.x, shape.y, shape.w, shape.h) != (next.x, next.y, next.w, next.h)
         {
@@ -172,7 +236,7 @@ impl Editor {
                     && current.is_some_and(|w| (w - width).abs() < 1e-6)
                 {
                     r.text_min = min_height;
-                    self.apply_resize(&r);
+                    self.apply_resize(&mut r);
                 }
                 Gesture::Resizing(r)
             }

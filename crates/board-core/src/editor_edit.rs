@@ -2,7 +2,7 @@
 //! that ends a session (rich-post-it, design D3). The text editor lives in the page; the core
 //! only holds the state and the one history entry a session makes.
 
-use board_model::{ShapeId, definition};
+use board_model::{KindId, ShapeId, definition};
 
 use super::{DRAG_DISTANCE, Editor};
 use crate::geometry::Pt;
@@ -18,6 +18,14 @@ pub(super) struct Click {
     id: ShapeId,
     screen: Pt,
     t: f64,
+}
+
+/// True when the text of the kind grows its shape and raises its minimum size (the post-it). The
+/// label of every other kind is cut at the edge of its area and never changes the shape.
+pub(super) fn text_grows(kind: &KindId) -> bool {
+    definition(kind)
+        .and_then(|d| d.text)
+        .is_some_and(|t| t.grow)
 }
 
 impl Editor {
@@ -59,8 +67,8 @@ impl Editor {
     }
 
     /// Ends the session: the text is stored in its canonical form (none when it is empty), the
-    /// height grows to hold it and never shrinks, and the whole session is one history entry, or
-    /// none when the shape is as it was.
+    /// height of a kind whose text grows its shape (the post-it) grows to hold it and never
+    /// shrinks, and the whole session is one history entry, or none when the shape is as it was.
     pub(super) fn commit_text(&mut self, text: &str, min_height: f64) {
         let Some(id) = self.editing.take() else {
             return;
@@ -75,7 +83,7 @@ impl Editor {
         if richtext::canonical(before.text.as_deref().unwrap_or("")) != canonical {
             after.text = (!canonical.is_empty()).then_some(canonical);
         }
-        if min_height.is_finite() {
+        if min_height.is_finite() && text_grows(&before.kind) {
             after.h = before.h.max(min_height);
         }
         if after == before {

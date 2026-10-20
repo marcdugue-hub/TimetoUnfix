@@ -142,13 +142,23 @@ pub fn center(e: &Editor, id: &str) -> (f64, f64) {
     (s.x + s.w / 2.0, s.y + s.h / 2.0)
 }
 
-/// An editor with the non-overlap rule switched off.
+/// An editor with the Base non-overlap rule switched off (the member resize rule stays on).
 #[allow(clippy::needless_update)]
 pub fn editor_free(shapes: Vec<Shape>) -> Editor {
+    editor_with(shapes, false, true)
+}
+
+/// An editor with the two document settings given: the Base non-overlap rule and the member
+/// resize rule.
+#[allow(clippy::needless_update)]
+pub fn editor_with(shapes: Vec<Shape>, non_overlap: bool, member_non_overlap: bool) -> Editor {
     let mut e = Editor::new();
     e.seed(Document {
         shapes,
-        settings: Settings { non_overlap: false },
+        settings: Settings {
+            non_overlap,
+            member_non_overlap,
+        },
         ..Document::default()
     });
     e

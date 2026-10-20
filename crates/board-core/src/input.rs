@@ -59,6 +59,10 @@ pub enum Input {
     /// reproduces it; it is a document setting, never an undo step.
     #[serde(rename_all = "camelCase")]
     SetNonOverlap { enabled: bool, t: f64 },
+    /// The in-page switch of the member resize rule (a resized Crew or Forum stops at another
+    /// Base). Independent of `SetNonOverlap`; like it, a document setting and never an undo step.
+    #[serde(rename_all = "camelCase")]
+    SetMemberNonOverlap { enabled: bool, t: f64 },
     /// Arms the creation tool for a kind, or disarms it with `None`. Session state like the
     /// selection: it travels in the log so that replay reproduces it, and is never an undo step.
     #[serde(rename_all = "camelCase")]

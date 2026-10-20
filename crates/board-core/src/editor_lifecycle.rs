@@ -42,8 +42,9 @@ impl Editor {
         });
         self.tool = None;
         self.selection = vec![id.clone()];
-        // A kind that carries text opens at once, so that what is typed next goes into it.
-        if def.text.is_some() {
+        // A kind that asks for it opens at once, so that what is typed next goes into it. A label
+        // does not: it is opened on purpose.
+        if def.text.is_some_and(|t| t.opens_on_create) {
             self.editing = Some(id.clone());
         }
         self.dirty.insert(id);
