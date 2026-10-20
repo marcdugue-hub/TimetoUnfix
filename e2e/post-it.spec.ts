@@ -517,4 +517,40 @@ test.describe('A post-it shows its formatted text', () => {
 		await page.keyboard.press('Escape')
 		expect(await lineStarts(page, '[data-testid="text-P"]')).toEqual(editing)
 	})
+
+	test('The editor lays text out with the properties of the drawn text', async ({ page }) => {
+		// P is open, Q is drawn: both use the one class of formatted text.
+		await seed(page, {
+			shapes: [postIt('P', 100, 100, 200, 200, 'abc'), postIt('Q', 400, 100, 200, 200, 'abc')],
+		})
+		await open(page, { x: 200, y: 200 })
+		const layoutOf = (selector: string) =>
+			page.evaluate((sel) => {
+				const style = getComputedStyle(document.querySelector(sel) as Element)
+				return {
+					whiteSpace: style.whiteSpace,
+					overflowWrap: style.overflowWrap,
+					wordBreak: style.wordBreak,
+					ligatures: style.fontVariantLigatures,
+					features: style.fontFeatureSettings,
+				}
+			}, selector)
+		expect(await layoutOf('[data-testid="text-editor-input"]')).toEqual(
+			await layoutOf('[data-testid="text-Q"]'),
+		)
+	})
+
+	test('The text stays in the box at every width, open or closed', async ({ page }) => {
+		const sentence = 'Ok, le copier coller ne fonctionne pas encore'
+		for (let w = 120; w <= 400; w += 7) {
+			await seed(page, { shapes: [postIt('P', 100, 100, w, 200, sentence)] })
+			await open(page, { x: 100 + w / 2, y: 200 })
+			const editing = await lineStarts(page, '[data-testid="text-editor-input"]')
+			await page.keyboard.press('Escape')
+			expect(await lineStarts(page, '[data-testid="text-P"]'), `width ${w}`).toEqual(editing)
+			const box = await screenBox(page, 'P')
+			const text = await textBox(page, 'P')
+			expect((text?.y ?? 0) + (text?.h ?? 0), `width ${w}`).toBeLessThanOrEqual(box.y + box.h + 1)
+		}
+	})
 })

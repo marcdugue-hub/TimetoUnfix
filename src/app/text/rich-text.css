@@ -10,6 +10,9 @@
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
 	text-align: left;
+	/* Ligatures change the width of letters: the three layouts must not differ in them. */
+	font-variant-ligatures: normal;
+	font-feature-settings: normal;
 }
 
 .rich-text p,
@@ -56,7 +59,17 @@
 }
 
 /* The editor: it fills the element placed over the shape, so a press anywhere in the note puts the caret in the text. */
+/*
+ * TipTap injects its own rules for `.ProseMirror` (`white-space: break-spaces`, no ligatures). With
+ * `break-spaces` a space at the end of a line takes room, so a word that fills the line exactly
+ * moves down in the editor and not in the drawn text or the measure: the text then overflows the
+ * note. The editor takes the properties of the drawn text, with a higher specificity.
+ */
 .rich-text.ProseMirror {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	font-variant-ligatures: normal;
+	font-feature-settings: normal;
 	box-sizing: border-box;
 	width: 100%;
 	min-height: 100%;
