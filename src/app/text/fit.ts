@@ -12,6 +12,8 @@ export type TextSpec = NonNullable<ShapeDef['text']>
 export interface ContentMeasure {
 	/** Height of the text laid out at `fontSize` in a content `width`, in document units. */
 	height(fontSize: number, width: number): number
+	/** Width of the widest word of the text at `fontSize`: the line it needs to stay whole. */
+	wordWidth(fontSize: number): number
 }
 
 /** The tolerance of a comparison between heights that come from a layout engine. */
@@ -19,15 +21,20 @@ const EPSILON = 0.01
 
 /**
  * The largest whole font size, from `minFont` to `maxFont`, at which the text fits the box less
- * the padding. When even the smallest does not fit, the smallest. A bisection: the height of a
- * text grows with its font size, so about seven measures are enough.
+ * the padding. A size at which a word would have to be broken to fit the width does not count,
+ * unless the word is broken at the smallest size too (then nothing can keep it whole and only the
+ * height decides). When even the smallest does not fit, the smallest. A bisection: the height and
+ * the width of a word grow with the font size, so about seven measures are enough.
  */
 export function fitFontSize(measure: ContentMeasure, spec: TextSpec, w: number, h: number): number {
 	const width = w - 2 * spec.padding
 	const height = h - 2 * spec.padding
-	const fits = (size: number) => measure.height(size, width) <= height + EPSILON
 	let low = Math.round(spec.minFont)
 	let high = Math.round(spec.maxFont)
+	const wordsCanStayWhole = measure.wordWidth(low) <= width + EPSILON
+	const fits = (size: number) =>
+		measure.height(size, width) <= height + EPSILON &&
+		(!wordsCanStayWhole || measure.wordWidth(size) <= width + EPSILON)
 	if (!fits(low)) return low
 	if (fits(high)) return high
 	// Invariant: `low` fits and `high` does not.

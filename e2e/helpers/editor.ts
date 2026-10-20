@@ -239,6 +239,30 @@ export async function lineStarts(page: Page, selector: string): Promise<string[]
 	}, selector)
 }
 
+/**
+ * The words of the text in an element that are cut in the middle by a line break: a word whose
+ * characters are on two lines. A hyphen is a place where a line may break, so the pieces of a
+ * hyphenated word are tested apart.
+ */
+export async function brokenWords(page: Page, selector: string): Promise<string[]> {
+	return page.evaluate((sel) => {
+		const root = document.querySelector(sel)
+		if (!root) return []
+		const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+		const broken: string[] = []
+		for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+			for (const m of (node.textContent ?? '').matchAll(/[^\s-]+/g)) {
+				const range = document.createRange()
+				range.setStart(node, m.index ?? 0)
+				range.setEnd(node, (m.index ?? 0) + m[0].length)
+				const lines = new Set([...range.getClientRects()].map((r) => Math.round(r.top)))
+				if (lines.size > 1) broken.push(m[0])
+			}
+		}
+		return broken
+	}, selector)
+}
+
 /** What the text editor itself holds as its selection (not the browser's). */
 export async function editorSelection(
 	page: Page,

@@ -7,8 +7,13 @@ const SPEC: TextSpec = { minFont: 8, maxFont: 72, padding: 12, lineHeight: 1.3 }
  * A fake layout: every character is half a font size wide, and a line is `lineHeight` font sizes
  * high. The real one is the browser's; what is tested here is the search, not the layout.
  */
-function fake(characters: number, calls: { n: number } = { n: 0 }): ContentMeasure {
+function fake(
+	characters: number,
+	calls: { n: number } = { n: 0 },
+	longestWord = 1,
+): ContentMeasure {
 	return {
+		wordWidth: (fontSize) => longestWord * fontSize * 0.5,
 		height(fontSize, width) {
 			calls.n++
 			const perLine = Math.max(1, Math.floor(width / (fontSize * 0.5)))
@@ -17,6 +22,10 @@ function fake(characters: number, calls: { n: number } = { n: 0 }): ContentMeasu
 		},
 	}
 }
+
+/** A text of `characters` whose longest word has `longestWord` characters. */
+const withWord = (characters: number, longestWord: number) =>
+	fake(characters, { n: 0 }, longestWord)
 
 /** The answer by brute force: the largest whole size that fits, from 72 down. */
 function brute(measure: ContentMeasure, w: number, h: number): number {
@@ -27,6 +36,27 @@ function brute(measure: ContentMeasure, w: number, h: number): number {
 }
 
 describe('Fit of the font size', () => {
+	it('does not count a size at which a word would be broken', () => {
+		// 20 characters: the height alone allows 40 and more, but a word of 20 characters is
+		// 10 font sizes wide and the content is 176 wide, so the word is whole up to size 17.
+		const measure = withWord(20, 20)
+		expect(measure.height(40, 176)).toBeLessThanOrEqual(176)
+		expect(fitFontSize(measure, SPEC, 200, 200)).toBe(17)
+	})
+
+	it('breaks a word only when it does not fit even at the smallest size', () => {
+		// 100 characters wide is 400 at size 8, wider than the 176 of the content.
+		expect(fitFontSize(withWord(100, 100), SPEC, 200, 200)).toBe(
+			brute(withWord(100, 100), 200, 200),
+		)
+	})
+
+	it('keeps the height rule when the words are short', () => {
+		expect(fitFontSize(withWord(120, 5), SPEC, 200, 200)).toBe(
+			fitFontSize(fake(120), SPEC, 200, 200),
+		)
+	})
+
 	it('gives the largest whole size at which the text fits', () => {
 		for (const characters of [1, 3, 20, 80, 300, 1200]) {
 			for (const [w, h] of [

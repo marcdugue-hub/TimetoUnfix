@@ -4,6 +4,7 @@ import {
 	armTool,
 	bar,
 	base,
+	brokenWords,
 	click,
 	drag,
 	dragShapeBy,
@@ -92,6 +93,21 @@ test.describe('The text is fitted to the post-it', () => {
 		expect(Object.keys(shape ?? {})).toEqual(expect.arrayContaining(['h', 'text', 'w', 'x', 'y']))
 		expect(Object.keys(shape ?? {}).filter((k) => /font/i.test(k))).toEqual([])
 		expect(JSON.stringify(await readDocument(page))).not.toMatch(/font/i)
+	})
+
+	test('A word is not broken when a smaller size holds it', async ({ page }) => {
+		for (const sentence of [
+			'Anticonstitutionnellement',
+			'Est-ce que maintenant cela fonctionne ?',
+			'Ok, le copier coller ne fonctionne pas encore',
+		]) {
+			for (const w of [160, 200, 240, 300]) {
+				await seed(page, { shapes: [postIt('P', 100, 100, w, 200, sentence)] })
+				const size = (await fontSizeOf(page, 'P')) ?? 0
+				expect(size, `${sentence} at ${w}`).toBeGreaterThanOrEqual(8)
+				expect(await brokenWords(page, '[data-testid="text-P"]'), `${sentence} at ${w}`).toEqual([])
+			}
+		}
 	})
 
 	test('A long word breaks at the edge', async ({ page }) => {
@@ -546,6 +562,7 @@ test.describe('A post-it shows its formatted text', () => {
 			await seed(page, { shapes: [postIt('P', 100, 100, w, 200, sentence)] })
 			await open(page, { x: 100 + w / 2, y: 200 })
 			const editing = await lineStarts(page, '[data-testid="text-editor-input"]')
+			expect(await brokenWords(page, '[data-testid="text-editor-input"]'), `width ${w}`).toEqual([])
 			await page.keyboard.press('Escape')
 			expect(await lineStarts(page, '[data-testid="text-P"]'), `width ${w}`).toEqual(editing)
 			const box = await screenBox(page, 'P')

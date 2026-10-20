@@ -112,7 +112,7 @@ While a post-it is open for editing, the keys SHALL act on the text and not on t
 
 ### Requirement: The text is fitted to the post-it
 
-The system SHALL draw the text of a post-it at the largest whole font size, from 8 to 72 document units, at which all its text fits in the box less a padding of 12 units on each side, with a line height of 1.3. The font size SHALL be derived from the text and the size of the box and SHALL NOT be stored in the document. A post-it with no text SHALL use the largest size. The font size SHALL be the same at every zoom level and in the edit mode and outside it, SHALL be recomputed as the user types and as the box is resized, and SHALL change at most once per key press or per resize step (no intermediate size is ever drawn). A word longer than the box SHALL break at the edge instead of overflowing. Headings (see `rich-text`) SHALL scale with the fitted size, so that the whole text fits.
+The system SHALL draw the text of a post-it at the largest whole font size, from 8 to 72 document units, at which all its text fits in the box less a padding of 12 units on each side, with a line height of 1.3. The font size SHALL be derived from the text and the size of the box and SHALL NOT be stored in the document. A post-it with no text SHALL use the largest size. The font size SHALL be the same at every zoom level and in the edit mode and outside it, SHALL be recomputed as the user types and as the box is resized, and SHALL change at most once per key press or per resize step (no intermediate size is ever drawn). A font size at which a word would have to be broken to fit the width SHALL NOT count as fitting: the text is drawn at the largest size at which every word stays whole on its line. Only a word longer than the width at the smallest size of 8 SHALL break at the edge, instead of overflowing. Headings (see `rich-text`) SHALL scale with the fitted size, so that the whole text fits.
 
 #### Scenario: An empty post-it uses the largest size
 - **WHEN** the user creates a post-it
@@ -145,6 +145,10 @@ The system SHALL draw the text of a post-it at the largest whole font size, from
 #### Scenario: A long word breaks at the edge
 - **WHEN** the user types a word of 80 letters with no space in a post-it
 - **THEN** the drawn word lies inside the box, on several lines
+
+#### Scenario: A word is not broken when a smaller size holds it
+- **WHEN** the user types a sentence whose longest word is wider than the box at the size that the height alone would allow, but fits at a smaller size
+- **THEN** the font size is the largest at which that word is on one line, and no word of the drawn text is cut in the middle
 
 ### Requirement: A post-it grows in height when its text does not fit
 
