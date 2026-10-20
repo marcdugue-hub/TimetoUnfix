@@ -9,15 +9,20 @@ import {
 	lastPressInDocument,
 	moveTo,
 	openEditor,
+	openFile,
 	outlineDistance,
 	press,
+	pressEscape,
 	readDocument,
 	readShape,
 	readShapes,
 	release,
+	saveFile,
 	seed,
+	selectedIds,
 	setCamera,
 	toScreen,
+	undo,
 	WORLD,
 } from './helpers'
 
@@ -265,3 +270,145 @@ test.describe('A created Base is placed beside the Bases it would overlap', () =
 })
 
 void toScreen
+
+/**
+ * Base A with the Platform Crew M and the Market Forum F, Base B to its right (its outline is at
+ * x = 500 at mid height) and Base C above it, a Turf T between A and B.
+ */
+const MEMBERS: import('../src/core-pkg/board').Document = {
+	shapes: [
+		base('A', 100, 100),
+		base('B', 500, 100),
+		base('C', 100, -250),
+		{ id: 'M', kind: 'crewPlatform', parent: 'A', x: 130, y: 180, w: 100, h: 40 },
+		{ id: 'F', kind: 'forumMarket', parent: 'A', x: 240, y: 150, w: 40, h: 100 },
+		{ id: 'T', kind: 'turf', x: 350, y: 50, w: 100, h: 100 },
+	],
+}
+
+const M_RIGHT = { x: 230, y: 200 }
+const memberSwitch = (page: import('@playwright/test').Page) =>
+	page.getByTestId('member-resize-switch')
+
+/** Selects M, then drags its right handle from its right edge by `dx`. */
+async function growMember(
+	page: import('@playwright/test').Page,
+	dx: number,
+	opts: { release?: boolean } = {},
+): Promise<void> {
+	await click(page, { x: 180, y: 200 })
+	await drag(page, M_RIGHT, { x: M_RIGHT.x + dx, y: M_RIGHT.y }, opts)
+}
+
+test.describe('Resizing a member respects the footprint', () => {
+	test.beforeEach(async ({ page }) => {
+		await seed(page, MEMBERS)
+	})
+
+	test('A Crew stops growing at contact with another Base', async ({ page }) => {
+		await growMember(page, 400)
+		const m = await readShape(page, 'M')
+		expect(m.x + m.w).toBeGreaterThanOrEqual(499.99)
+		expect(m.x + m.w).toBeLessThan(500.2)
+		expect(m.x).toBe(130)
+		await expect(page.getByRole('alert')).toHaveCount(0)
+	})
+
+	test('A Crew follows the pointer again after retreating', async ({ page }) => {
+		await click(page, { x: 180, y: 200 })
+		await press(page, M_RIGHT)
+		await moveTo(page, { x: 700, y: 200 })
+		expect((await readShape(page, 'M')).w).toBeLessThan(371)
+		await moveTo(page, { x: 280, y: 200 })
+		await release(page)
+		expect(await readShape(page, 'M')).toMatchObject({ x: 130, w: 150 })
+	})
+
+	test('A resize that overlaps nothing is free', async ({ page }) => {
+		await growMember(page, 100)
+		expect(await readShape(page, 'M')).toMatchObject({ x: 130, y: 180, w: 200, h: 40 })
+	})
+
+	test('A Forum stops at contact too', async ({ page }) => {
+		// Base C lies above Base A: pan the camera down so that the drag stays on the screen.
+		await setCamera(page, { x: 0, y: -330, zoom: 1 })
+		await click(page, { x: 260, y: 200 })
+		expect(await selectedIds(page)).toEqual(['F'])
+		await drag(page, { x: 260, y: 150 }, { x: 260, y: -300 })
+		const f = await readShape(page, 'F')
+		// The lowest point of Base C over the width of F (x 240 to 280) is at x = 240.
+		const contact = -150 + 100 * Math.sqrt(1 - 0.16)
+		expect(f.y).toBeLessThanOrEqual(contact + 0.2)
+		expect(f.y).toBeGreaterThan(contact - 0.2)
+		expect(f.y + f.h).toBe(250)
+	})
+
+	test('A Turf may be resized over a Base', async ({ page }) => {
+		await click(page, { x: 400, y: 100 })
+		expect(await selectedIds(page)).toEqual(['T'])
+		await drag(page, { x: 450, y: 100 }, { x: 750, y: 100 })
+		expect(await readShape(page, 'T')).toMatchObject({ x: 350, w: 400 })
+		expect(await readShape(page, 'B')).toMatchObject({ x: 500, y: 100 })
+	})
+
+	test('Escape cancels a stopped resize', async ({ page }) => {
+		await growMember(page, 400, { release: false })
+		expect((await readShape(page, 'M')).w).toBeGreaterThan(100)
+		await pressEscape(page)
+		await release(page)
+		expect(await readShape(page, 'M')).toMatchObject({ x: 130, y: 180, w: 100, h: 40 })
+	})
+})
+
+test.describe('The member resize rule is a document setting of its own', () => {
+	test.beforeEach(async ({ page }) => {
+		await seed(page, MEMBERS)
+	})
+
+	test('The member resize rule is on by default', async ({ page }) => {
+		await expect(memberSwitch(page)).toHaveAttribute('aria-checked', 'true')
+		expect((await readDocument(page)).settings?.memberNonOverlap).not.toBe(false)
+		await growMember(page, 400)
+		const m = await readShape(page, 'M')
+		expect(m.x + m.w).toBeLessThan(500.2)
+	})
+
+	test('Turning it off lets a member overlap another Base', async ({ page }) => {
+		await memberSwitch(page).click()
+		await growMember(page, 400)
+		expect(await readShape(page, 'M')).toMatchObject({ x: 130, w: 500 })
+	})
+
+	test('The two settings do not affect each other', async ({ page }) => {
+		await memberSwitch(page).click()
+		await expect(page.getByTestId('non-overlap-switch')).toHaveAttribute('aria-checked', 'true')
+		await drag(page, { x: 100, y: 200 }, { x: 600, y: 200 })
+		expect((await readShape(page, 'A')).x).toBeCloseTo(300, 3)
+	})
+
+	test('The member resize rule works with the Base rule off', async ({ page }) => {
+		await page.getByTestId('non-overlap-switch').click()
+		await growMember(page, 400)
+		const m = await readShape(page, 'M')
+		expect(m.x + m.w).toBeLessThan(500.2)
+	})
+
+	test('The setting is not an undo step', async ({ page }) => {
+		await growMember(page, 100)
+		await memberSwitch(page).click()
+		await undo(page)
+		await expect(memberSwitch(page)).toHaveAttribute('aria-checked', 'false')
+		expect(await readShape(page, 'M')).toMatchObject({ w: 100 })
+	})
+
+	test('The setting travels with the file', async ({ page }) => {
+		await memberSwitch(page).click()
+		const saved = await saveFile(page)
+		await page.reload()
+		await page.waitForFunction(() => window.__e2e?.ready === true)
+		await expect(memberSwitch(page)).toHaveAttribute('aria-checked', 'true')
+		await openFile(page, saved.bytes)
+		await expect(memberSwitch(page)).toHaveAttribute('aria-checked', 'false')
+		expect((await readDocument(page)).settings?.memberNonOverlap).toBe(false)
+	})
+})

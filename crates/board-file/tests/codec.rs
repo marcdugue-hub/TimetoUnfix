@@ -34,7 +34,10 @@ fn sample() -> Document {
             shape("base-0", "base", None, 10.0, 20.0),
             shape("crewBar-1", "crewBar", Some("base-0"), 15.5, 25.25),
         ],
-        settings: Settings { non_overlap: false },
+        settings: Settings {
+            non_overlap: false,
+            member_non_overlap: false,
+        },
         next_id: 2,
         ..Document::default()
     }
@@ -420,6 +423,7 @@ fn the_counter_and_the_paint_order_travel() {
         .collect();
     assert_eq!(order, ["base-0", "crewBar-1"]);
     assert!(!opened.document.settings.non_overlap);
+    assert!(!opened.document.settings.member_non_overlap);
 }
 
 // ---------------------------------------------------------------- assets

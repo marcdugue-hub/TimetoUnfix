@@ -1,0 +1,90 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { beforeAll, describe, expect, it } from 'vitest'
+import init, { Board } from '../../core-pkg/board'
+import { UI_ICON_KEYS } from './keys'
+
+/**
+ * The pictograms are the open-license placeholder set of `assets/pictos/` (spec `shape-icons`,
+ * "Pictograms come from the open-license placeholder set"). The keys of the kinds are read from
+ * the table the core compiles, so that a kind cannot name a pictogram that is not there.
+ */
+const PICTOS = join(__dirname, '../../../assets/pictos')
+
+beforeAll(async () => {
+	await init({ module_or_path: readFileSync(join(__dirname, '../../core-pkg/board_bg.wasm')) })
+})
+
+interface Row {
+	file: string
+	upstream: string
+	set: string
+	license: string
+}
+
+/** The rows of the table of `assets/pictos/README.md`: file, concept, upstream, set, license. */
+function readmeRows(): Row[] {
+	const rows: Row[] = []
+	for (const line of readFileSync(join(PICTOS, 'README.md'), 'utf8').split('\n')) {
+		const cells = line.split('|').map((c) => c.trim())
+		const file = /^`([^`]+\.svg)`$/.exec(cells[1] ?? '')?.[1]
+		if (!file) continue
+		rows.push({
+			file,
+			upstream: cells[3] ?? '',
+			set: cells[4] ?? '',
+			license: cells[5] ?? '',
+		})
+	}
+	return rows
+}
+
+const files = () => readdirSync(PICTOS).filter((f) => f.endsWith('.svg'))
+
+describe('The pictogram files', () => {
+	it('has a row in the README for every file, with its upstream name, set and license', () => {
+		const rows = new Map(readmeRows().map((r) => [r.file, r]))
+		for (const file of files()) {
+			const row = rows.get(file)
+			expect(row, `${file} has no row in assets/pictos/README.md`).toBeDefined()
+			expect(row?.upstream, `${file}: upstream name`).not.toBe('')
+			expect(row?.set, `${file}: set`).not.toBe('')
+			expect(row?.license, `${file}: license`).toMatch(/^(ISC|MIT)$/)
+		}
+	})
+
+	it('has a file for every row of the README', () => {
+		for (const row of readmeRows()) expect(existsSync(join(PICTOS, row.file)), row.file).toBe(true)
+	})
+
+	it('takes its color from the page: every pictogram draws with currentColor', () => {
+		for (const file of files()) {
+			expect(readFileSync(join(PICTOS, file), 'utf8'), file).toContain('currentColor')
+		}
+	})
+
+	it('has a 24 by 24 view box, the size the scene and the tiles scale from', () => {
+		for (const file of files()) {
+			expect(readFileSync(join(PICTOS, file), 'utf8'), file).toMatch(/viewBox="0 0 24 24"/)
+		}
+	})
+})
+
+describe('The keys', () => {
+	it('resolves the pictogram of every kind to a file', () => {
+		const { kinds } = new Board().definitions()
+		const keys = kinds.flatMap((d) => (d.icon ? [d.icon.key] : []))
+		expect(keys.length).toBe(22)
+		for (const key of keys) expect(existsSync(join(PICTOS, `${key}.svg`)), key).toBe(true)
+	})
+
+	it('resolves every pictogram of the interface to a file', () => {
+		for (const key of UI_ICON_KEYS) expect(existsSync(join(PICTOS, `${key}.svg`)), key).toBe(true)
+	})
+
+	it('gives the four glyphs of the two switches four different drawings', () => {
+		const keys = ['ui-base-rule-on', 'ui-base-rule-off', 'ui-member-rule-on', 'ui-member-rule-off']
+		const drawings = keys.map((k) => readFileSync(join(PICTOS, `${k}.svg`), 'utf8'))
+		expect(new Set(drawings).size).toBe(4)
+	})
+})

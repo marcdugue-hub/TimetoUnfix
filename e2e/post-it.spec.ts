@@ -41,7 +41,7 @@ test.beforeEach(async ({ page }) => {
 	await openEditor(page)
 })
 
-test.describe('Entering the edit mode', () => {
+test.describe('Entering the edit mode of a text', () => {
 	test('Enter does nothing with two shapes selected', async ({ page }) => {
 		await seed(page, { shapes: [postIt('P', 100, 100), postIt('Q', 400, 100)] })
 		await click(page, { x: 200, y: 200 })
@@ -61,12 +61,12 @@ test.describe('Entering the edit mode', () => {
 		expect(await editingId(page)).toBeNull()
 	})
 
-	test('A double click on a Turf does nothing', async ({ page }) => {
+	test('A double click on a Turf opens its label', async ({ page }) => {
 		await seed(page, { shapes: [turf('T', 100, 100, 300, 120)] })
 		const at = await toScreen(page, { x: 250, y: 160 })
 		await page.mouse.dblclick(at.x, at.y)
 		expect(await selectedIds(page)).toEqual(['T'])
-		expect(await editingId(page)).toBeNull()
+		expect(await editingId(page)).toBe('T')
 	})
 })
 
@@ -248,7 +248,7 @@ test.describe('A created post-it opens for editing', () => {
 	})
 })
 
-test.describe('Entering the edit mode', () => {
+test.describe('Entering the edit mode of a text', () => {
 	test.beforeEach(async ({ page }) => {
 		await seed(page, { shapes: [postIt('P', 100, 100, 200, 200, 'Alpha')] })
 	})

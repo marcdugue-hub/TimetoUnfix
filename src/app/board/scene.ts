@@ -1,18 +1,8 @@
 import type { Camera, Delta, Outline, Shape, ShapeDef } from '../../core-pkg/board'
 import type { TextLayout } from '../text/layout'
+import { figure, iconLayer, svg } from './figure'
 
-const SVG_NS = 'http://www.w3.org/2000/svg'
 const XHTML_NS = 'http://www.w3.org/1999/xhtml'
-const SELECTION_COLOR = '#2f80ed'
-
-function svg<K extends keyof SVGElementTagNameMap>(
-	tag: K,
-	attrs: Record<string, string | number> = {},
-): SVGElementTagNameMap[K] {
-	const node = document.createElementNS(SVG_NS, tag)
-	for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, String(value))
-	return node
-}
 
 function degrees(radians: number): number {
 	return (radians * 180) / Math.PI
@@ -22,33 +12,14 @@ function placement(s: { x: number; y: number; rotation: number }): string {
 	return `translate(${s.x} ${s.y}) rotate(${degrees(s.rotation)})`
 }
 
-/** Dash of the outline of a selected shape that is not an ellipse, so its content shows through. */
-const SELECTED_DASH = '6 4'
-
-/**
- * The figure of a kind, drawn from its definition: the primitive gives the shape, the style the
- * colors. Nothing here depends on the name of the kind.
- */
-function geometry(def: ShapeDef | undefined, w: number, h: number, selected: boolean): SVGElement {
-	if (!def) return svg('g')
-	const { primitive, style } = def
-	const common = {
-		'vector-effect': 'non-scaling-stroke',
-		'stroke-width': style.strokeWidth,
-		stroke: selected ? SELECTION_COLOR : style.stroke,
-		fill: selected ? 'none' : (style.fill ?? 'none'),
-	}
-	const dash = selected ? SELECTED_DASH : style.dash
-	const dashed: Record<string, string> =
-		dash && primitive.type !== 'ellipse' ? { 'stroke-dasharray': dash } : {}
-	switch (primitive.type) {
-		case 'ellipse':
-			return svg('ellipse', { ...common, cx: w / 2, cy: h / 2, rx: w / 2, ry: h / 2 })
-		case 'roundedRect':
-			return svg('rect', { ...common, ...dashed, width: w, height: h, rx: primitive.radius })
-		case 'rect':
-			return svg('rect', { ...common, ...dashed, width: w, height: h })
-	}
+/** The rectangle of the text of a shape: its box less the insets of its kind (the pictogram stays outside). */
+export function labelArea(
+	spec: NonNullable<ShapeDef['text']>,
+	w: number,
+	h: number,
+): { x: number; y: number; w: number; h: number } {
+	const { top, right, bottom, left } = spec.area
+	return { x: left, y: top, w: Math.max(0, w - left - right), h: Math.max(0, h - top - bottom) }
 }
 
 interface Outlined {
@@ -191,34 +162,44 @@ export class Scene {
 		const content = `${s.w},${h},${s.h},${s.text ?? ''},${hidden}`
 		if (entry.content !== content) {
 			entry.content = content
+			const def = this.definitions.get(s.kind)
 			entry.node.replaceChildren(
-				geometry(this.definitions.get(s.kind), s.w, h, false),
+				...figure(def, s.w, h, false),
+				...iconLayer(def, s.w, h),
 				...this.textNodes(s, h, hidden),
 			)
 		}
 	}
 
 	/**
-	 * The text of a shape that carries text, drawn in a `foreignObject` the size of the shape. The
-	 * font size is the largest that fits the box (derived here, never stored) and is set in
-	 * document units, so that it is the same at every zoom. The element takes no pointer event:
-	 * the shape is hit as a whole.
+	 * The text of a shape that carries text, drawn in a `foreignObject` the size of its text area
+	 * (the box less the insets of the kind, so that it avoids the pictogram). The font size is the
+	 * largest that fits the area (derived here, never stored) and is set in document units, so that
+	 * it is the same at every zoom. The element takes no pointer event: the shape is hit as a whole.
+	 * An empty label draws nothing; an empty post-it keeps its empty text.
 	 */
 	private textNodes(s: Shape, h: number, hidden: boolean): SVGElement[] {
 		const spec = this.definitions.get(s.kind)?.text
 		if (!spec) return []
 		const text = s.text ?? ''
-		const size = this.layout.fit(spec, text, s.w, s.h)
+		if (text === '' && !spec.grow) return []
+		const area = labelArea(spec, s.w, h)
+		const size = this.layout.fit(spec, text, area.w, area.h)
 		const object = svg('foreignObject', {
-			width: s.w,
-			height: h,
+			'data-part': 'label',
+			x: area.x,
+			y: area.y,
+			width: area.w,
+			height: area.h,
 			style: 'overflow: visible; pointer-events: none',
 		})
 		const div = document.createElementNS(XHTML_NS, 'div') as HTMLDivElement
 		div.className = 'rich-text'
 		div.setAttribute('data-testid', `text-${s.id}`)
 		div.setAttribute('data-fontsize', String(size))
-		div.style.cssText = `box-sizing:border-box;width:${s.w}px;height:${h}px;padding:${spec.padding}px;font-size:${size}px${hidden ? ';visibility:hidden' : ''}`
+		// A label is cut at the edge of its area: the box is the area and nothing overflows it.
+		const clip = spec.grow ? '' : ';overflow:hidden'
+		div.style.cssText = `box-sizing:border-box;width:${area.w}px;height:${area.h}px;padding:${spec.padding}px;font-size:${size}px;color:${spec.color}${clip}${hidden ? ';visibility:hidden' : ''}`
 		div.innerHTML = text === '' ? '<p><br></p>' : this.layout.htmlOf(text)
 		object.append(div)
 		return [object]
@@ -232,18 +213,21 @@ export class Scene {
 	/** The font size of a text in a box of a kind that carries text, computed afresh (for the test hook). */
 	fitFor(kind: string, text: string, w: number, h: number): number | undefined {
 		const spec = this.definitions.get(kind)?.text
-		return spec ? this.layout.fitNow(spec, text, w, h) : undefined
+		if (!spec) return undefined
+		const area = labelArea(spec, w, h)
+		return this.layout.fitNow(spec, text, area.w, area.h)
 	}
 
 	/**
 	 * The height that the text of a drawn shape needs at the smallest font size in a box of the
-	 * given width, or `undefined` for a shape that carries no text. The page hands it to the core
-	 * as data (`TextMeasured`), because the core has no layout.
+	 * given width, or `undefined` for a shape whose text does not grow it (a label is cut at the
+	 * edge of its area and never changes the shape). The page hands it to the core as data
+	 * (`TextMeasured`), because the core has no layout.
 	 */
 	neededHeight(id: string, width: number): number | undefined {
 		const shape = this.data.get(id)
 		const spec = shape && this.definitions.get(shape.kind)?.text
-		return shape && spec ? this.layout.needed(spec, shape.text ?? '', width) : undefined
+		return shape && spec?.grow ? this.layout.needed(spec, shape.text ?? '', width) : undefined
 	}
 
 	private drawOutlines(selection: Outline[]): void {
@@ -268,7 +252,7 @@ export class Scene {
 			if (entry.signature === signature) continue
 			entry.signature = signature
 			entry.node.setAttribute('transform', placement(o))
-			entry.node.replaceChildren(geometry(this.definitions.get(o.kind), o.w, o.h, true))
+			entry.node.replaceChildren(...figure(this.definitions.get(o.kind), o.w, o.h, true))
 		}
 	}
 

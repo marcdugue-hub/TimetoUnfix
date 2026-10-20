@@ -1,0 +1,132 @@
+/*
+ * The look of the icon toolbar, the side palette and the tooltip (unfix-shapes-icon-toolbar,
+ * design D8). Sizes are in screen pixels: none of it follows the zoom of the board.
+ */
+.icon-button {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 32px;
+	height: 32px;
+	padding: 0;
+	border: 1px solid transparent;
+	border-radius: 6px;
+	background: transparent;
+	color: #1f1f1f;
+	cursor: pointer;
+}
+
+.icon-button:hover {
+	background: #eef2f8;
+}
+
+.icon-button:focus-visible {
+	outline: 2px solid #2f80ed;
+	outline-offset: 1px;
+}
+
+.icon-button[aria-pressed="true"],
+.icon-button[aria-expanded="true"] {
+	background: #dbe8fb;
+	border-color: #2f80ed;
+}
+
+.icon-button svg {
+	display: block;
+	pointer-events: none;
+}
+
+.tile {
+	width: 40px;
+	height: 40px;
+}
+
+.tooltip {
+	position: absolute;
+	z-index: 30;
+	padding: 4px 8px;
+	border-radius: 4px;
+	background: #1f1f1f;
+	color: #fff;
+	font:
+		12px / 1.3 system-ui,
+		-apple-system,
+		"Segoe UI",
+		Roboto,
+		sans-serif;
+	white-space: nowrap;
+	pointer-events: none;
+}
+
+.palette {
+	position: absolute;
+	top: 64px;
+	bottom: 12px;
+	left: 12px;
+	box-sizing: border-box;
+	width: 104px;
+	padding: 6px;
+	overflow-y: auto;
+	background: #fff;
+	border: 1px solid #d0d0d0;
+	border-radius: 6px;
+}
+
+.palette-group {
+	min-width: 0;
+	display: grid;
+	grid-template-columns: repeat(2, 40px);
+	gap: 6px;
+	justify-content: center;
+	margin: 0;
+	padding: 6px 0;
+	border: 0;
+}
+
+.palette-group + .palette-group {
+	min-width: 0;
+	border-top: 1px solid #e2e2e2;
+}
+
+.menu {
+	position: absolute;
+	top: 100%;
+	right: 0;
+	z-index: 20;
+	margin-top: 4px;
+	padding: 4px;
+	min-width: 120px;
+	background: #fff;
+	border: 1px solid #d0d0d0;
+	border-radius: 6px;
+	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+.menu-item {
+	display: block;
+	width: 100%;
+	padding: 6px 10px;
+	border: 0;
+	border-radius: 4px;
+	background: transparent;
+	text-align: left;
+	font:
+		13px system-ui,
+		-apple-system,
+		"Segoe UI",
+		Roboto,
+		sans-serif;
+	cursor: pointer;
+}
+
+.menu-item:hover,
+.menu-item:focus-visible {
+	background: #eef2f8;
+	outline: none;
+}
+
+.menu-item[aria-checked="true"] {
+	font-weight: 600;
+	background: #dbe8fb;
+}

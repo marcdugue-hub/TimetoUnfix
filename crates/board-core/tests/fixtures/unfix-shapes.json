@@ -1,0 +1,1029 @@
+{
+  "name": "unfix-shapes",
+  "document": {
+    "shapes": [
+      {
+        "id": "A",
+        "kind": "base",
+        "x": 100,
+        "y": 100,
+        "w": 416,
+        "h": 400
+      },
+      {
+        "id": "B",
+        "kind": "base",
+        "x": 700,
+        "y": 100,
+        "w": 416,
+        "h": 400
+      }
+    ],
+    "settings": {
+      "nonOverlap": true
+    }
+  },
+  "log": [
+    {
+      "type": "setTool",
+      "kind": "forumRegional",
+      "t": 424.79999999701977
+    },
+    {
+      "type": "pointerDown",
+      "x": 250,
+      "y": 260,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 440.79999999701977
+    },
+    {
+      "type": "pointerUp",
+      "x": 250,
+      "y": 260,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 440.8999999985099
+    },
+    {
+      "type": "setTool",
+      "kind": "crewPlatform",
+      "t": 490.3999999985099
+    },
+    {
+      "type": "pointerDown",
+      "x": 308,
+      "y": 430,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 500.0999999977648
+    },
+    {
+      "type": "pointerUp",
+      "x": 308,
+      "y": 430,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 500.19999999925494
+    },
+    {
+      "type": "setTool",
+      "kind": "turf",
+      "t": 540
+    },
+    {
+      "type": "pointerDown",
+      "x": 900,
+      "y": 620,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 550
+    },
+    {
+      "type": "pointerUp",
+      "x": 900,
+      "y": 620,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 550
+    },
+    {
+      "type": "setTool",
+      "kind": "baseStronglyAligned",
+      "t": 590.3999999985099
+    },
+    {
+      "type": "pointerDown",
+      "x": 300,
+      "y": 620,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 604.7999999970198
+    },
+    {
+      "type": "pointerUp",
+      "x": 300,
+      "y": 620,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 605
+    },
+    {
+      "type": "pointerDown",
+      "x": 308,
+      "y": 430,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 625.1999999992549
+    },
+    {
+      "type": "pointerUp",
+      "x": 308,
+      "y": 430,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 625.1999999992549
+    },
+    {
+      "type": "keyDown",
+      "key": "Enter",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 629.1999999992549
+    },
+    {
+      "type": "commitText",
+      "text": "Ops",
+      "minHeight": 0,
+      "t": 684
+    },
+    {
+      "type": "keyUp",
+      "key": "Escape",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 688.8999999985099
+    },
+    {
+      "type": "pointerDown",
+      "x": 534,
+      "y": 430,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 706.8999999985099
+    },
+    {
+      "type": "pointerMove",
+      "x": 536.1666870117188,
+      "y": 430,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 710.0999999977648
+    },
+    {
+      "type": "pointerMove",
+      "x": 538.3333129882812,
+      "y": 430,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 722.2999999970198
+    },
+    {
+      "type": "pointerMove",
+      "x": 540.5,
+      "y": 430,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 738.6999999992549
+    },
+    {
+      "type": "pointerMove",
+      "x": 542.6666870117188,
+      "y": 430,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 756.8999999985099
+    },
+    {
+      "type": "pointerMove",
+      "x": 544.8333129882812,
+      "y": 430,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 772.2999999970198
+    },
+    {
+      "type": "pointerMove",
+      "x": 547,
+      "y": 430,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 788
+    },
+    {
+      "type": "pointerMove",
+      "x": 549.1666870117188,
+      "y": 430,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 809.5
+    },
+    {
+      "type": "pointerMove",
+      "x": 551.3333129882812,
+      "y": 430,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 822.6999999992549
+    },
+    {
+      "type": "pointerMove",
+      "x": 553.5,
+      "y": 430,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 839.5
+    },
+    {
+      "type": "pointerMove",
+      "x": 555.6666870117188,
+      "y": 430,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 856.1999999992549
+    },
+    {
+      "type": "pointerMove",
+      "x": 557.8333129882812,
+      "y": 430,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 872.6999999992549
+    },
+    {
+      "type": "pointerMove",
+      "x": 560,
+      "y": 430,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 889.2999999970198
+    },
+    {
+      "type": "pointerUp",
+      "x": 560,
+      "y": 430,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 908.5999999977648
+    },
+    {
+      "type": "pointerDown",
+      "x": 560,
+      "y": 430,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 925.2999999970198
+    },
+    {
+      "type": "pointerMove",
+      "x": 588.3333129882812,
+      "y": 430,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 929.8999999985099
+    },
+    {
+      "type": "pointerMove",
+      "x": 616.6666870117188,
+      "y": 430,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 939.2999999970198
+    },
+    {
+      "type": "pointerMove",
+      "x": 645,
+      "y": 430,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 955.8999999985099
+    },
+    {
+      "type": "pointerMove",
+      "x": 673.3333129882812,
+      "y": 430,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 973.5
+    },
+    {
+      "type": "pointerMove",
+      "x": 701.6666870117188,
+      "y": 430,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 989.2999999970198
+    },
+    {
+      "type": "pointerMove",
+      "x": 730,
+      "y": 430,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1006.1999999992549
+    },
+    {
+      "type": "pointerMove",
+      "x": 758.3333129882812,
+      "y": 430,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1023.5999999977648
+    },
+    {
+      "type": "pointerMove",
+      "x": 786.6666870117188,
+      "y": 430,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1045.699999999255
+    },
+    {
+      "type": "pointerMove",
+      "x": 815,
+      "y": 430,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1056
+    },
+    {
+      "type": "pointerMove",
+      "x": 843.3333129882812,
+      "y": 430,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1072.5999999977648
+    },
+    {
+      "type": "pointerMove",
+      "x": 871.6666870117188,
+      "y": 430,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1089.3999999985099
+    },
+    {
+      "type": "pointerMove",
+      "x": 900,
+      "y": 430,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1106.0999999977648
+    },
+    {
+      "type": "pointerUp",
+      "x": 900,
+      "y": 430,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1124.8999999985099
+    },
+    {
+      "type": "setMemberNonOverlap",
+      "enabled": false,
+      "t": 1157
+    },
+    {
+      "type": "pointerDown",
+      "x": 733,
+      "y": 430,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1190.3999999985099
+    },
+    {
+      "type": "pointerMove",
+      "x": 737.75,
+      "y": 430,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1193.8999999985099
+    },
+    {
+      "type": "pointerMove",
+      "x": 742.5,
+      "y": 430,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1205.7999999970198
+    },
+    {
+      "type": "pointerMove",
+      "x": 747.25,
+      "y": 430,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1222.699999999255
+    },
+    {
+      "type": "pointerMove",
+      "x": 752,
+      "y": 430,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1239.5999999977648
+    },
+    {
+      "type": "pointerMove",
+      "x": 756.75,
+      "y": 430,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1256.0999999977648
+    },
+    {
+      "type": "pointerMove",
+      "x": 761.5,
+      "y": 430,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1272.699999999255
+    },
+    {
+      "type": "pointerMove",
+      "x": 766.25,
+      "y": 430,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1290.0999999977648
+    },
+    {
+      "type": "pointerMove",
+      "x": 771,
+      "y": 430,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1305.699999999255
+    },
+    {
+      "type": "pointerMove",
+      "x": 775.75,
+      "y": 430,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1322.5999999977648
+    },
+    {
+      "type": "pointerMove",
+      "x": 780.5,
+      "y": 430,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1340.199999999255
+    },
+    {
+      "type": "pointerMove",
+      "x": 785.25,
+      "y": 430,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1356.2999999970198
+    },
+    {
+      "type": "pointerMove",
+      "x": 790,
+      "y": 430,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1372.199999999255
+    },
+    {
+      "type": "pointerUp",
+      "x": 790,
+      "y": 430,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1392.7999999970198
+    },
+    {
+      "type": "setMemberNonOverlap",
+      "enabled": true,
+      "t": 1423.699999999255
+    },
+    {
+      "type": "keyDown",
+      "key": "Meta",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1432.7999999970198
+    },
+    {
+      "type": "keyDown",
+      "key": "z",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1433.5
+    },
+    {
+      "type": "keyUp",
+      "key": "z",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1434
+    },
+    {
+      "type": "keyUp",
+      "key": "Meta",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1434.5
+    },
+    {
+      "type": "keyDown",
+      "key": "Meta",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1440
+    },
+    {
+      "type": "keyDown",
+      "key": "z",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1440.5
+    },
+    {
+      "type": "keyUp",
+      "key": "z",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1441
+    },
+    {
+      "type": "keyUp",
+      "key": "Meta",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1441.3999999985099
+    },
+    {
+      "type": "keyDown",
+      "key": "Meta",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1446.5999999977648
+    },
+    {
+      "type": "keyDown",
+      "key": "Shift",
+      "mods": {
+        "shift": true,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1447.199999999255
+    },
+    {
+      "type": "keyDown",
+      "key": "z",
+      "mods": {
+        "shift": true,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1447.3999999985099
+    },
+    {
+      "type": "keyUp",
+      "key": "z",
+      "mods": {
+        "shift": true,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1447.8999999985099
+    },
+    {
+      "type": "keyUp",
+      "key": "Shift",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1448.2999999970198
+    },
+    {
+      "type": "keyUp",
+      "key": "Meta",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1448.5
+    }
+  ],
+  "expected": {
+    "document": {
+      "shapes": [
+        {
+          "id": "A",
+          "kind": "base",
+          "x": 100,
+          "y": 100,
+          "w": 416,
+          "h": 400,
+          "rotation": 0
+        },
+        {
+          "id": "B",
+          "kind": "base",
+          "x": 700,
+          "y": 100,
+          "w": 416,
+          "h": 400,
+          "rotation": 0
+        },
+        {
+          "id": "baseStronglyAligned-3",
+          "kind": "baseStronglyAligned",
+          "x": 89.60797395387777,
+          "y": 515.6810418448899,
+          "w": 416,
+          "h": 400,
+          "rotation": 0
+        },
+        {
+          "id": "forumRegional-0",
+          "kind": "forumRegional",
+          "parent": "A",
+          "x": 178.5,
+          "y": 147,
+          "w": 143,
+          "h": 226,
+          "rotation": 0
+        },
+        {
+          "id": "turf-2",
+          "kind": "turf",
+          "x": 703.5,
+          "y": 564,
+          "w": 393,
+          "h": 112,
+          "rotation": 0
+        },
+        {
+          "id": "crewPlatform-1",
+          "kind": "crewPlatform",
+          "parent": "A",
+          "x": 82,
+          "y": 408,
+          "w": 651.040424777004,
+          "h": 44,
+          "rotation": 0,
+          "text": "Ops"
+        }
+      ],
+      "settings": {
+        "nonOverlap": true,
+        "memberNonOverlap": true
+      },
+      "nextId": 4,
+      "assets": []
+    },
+    "history": {
+      "undo": 7,
+      "redo": 1
+    },
+    "selection": [
+      "crewPlatform-1"
+    ],
+    "camera": {
+      "x": 0,
+      "y": 0,
+      "zoom": 1
+    }
+  }
+}

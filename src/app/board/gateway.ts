@@ -43,6 +43,8 @@ export interface UiState {
 	/** The text being edited, while a shape is open for editing. */
 	editing: EditSession | null
 	nonOverlap: boolean
+	/** The member resize rule, independent of `nonOverlap`. */
+	memberNonOverlap: boolean
 	/** The kind of the armed creation tool, if any. */
 	tool: string | null
 	/** Why the last file was refused, until the next successful open. */
@@ -180,6 +182,10 @@ export class BoardGateway {
 		this.send({ type: 'setNonOverlap', enabled, t: performance.now() })
 	}
 
+	setMemberNonOverlap(enabled: boolean): void {
+		this.send({ type: 'setMemberNonOverlap', enabled, t: performance.now() })
+	}
+
 	/**
 	 * Saves: the core makes the bytes, the host takes them. Neither the page nor the host reads
 	 * the format. `now` comes from here because the core reads no clock.
@@ -247,7 +253,8 @@ export class BoardGateway {
 				spec,
 				delta.camera,
 				(h) => {
-					this.scene.setGrowth({ id, h })
+					// Only a text that grows its shape (the post-it) draws it higher while typing.
+					if (spec.grow) this.scene.setGrowth({ id, h })
 					this.publish()
 				},
 			)
@@ -341,6 +348,7 @@ export class BoardGateway {
 		const state: UiState = {
 			editing: this.session(delta),
 			nonOverlap: delta.nonOverlap,
+			memberNonOverlap: delta.memberNonOverlap,
 			tool: delta.tool ?? null,
 			alert: this.alert,
 		}
@@ -433,6 +441,11 @@ export class BoardGateway {
 			if (e.button !== 0) return
 			this.openLinkAt(e)
 			e.preventDefault()
+			// The press does not move the focus (it is prevented above): a button that had it
+			// gives it back, so that Enter and Space go to the board again and not to the button.
+			const active = document.activeElement
+			if (active instanceof HTMLElement && active.closest('button, [role="menuitemradio"]'))
+				active.blur()
 			this.pressed = true
 			root.setPointerCapture(e.pointerId)
 			this.send({
@@ -471,6 +484,13 @@ export class BoardGateway {
 		const keydown = (e: KeyboardEvent) => {
 			const mods = modsOf(e)
 			const k = e.key.toLowerCase()
+			// Enter and Space on a button or a menu entry press it: the board does not take them.
+			if (
+				(k === 'enter' || k === ' ') &&
+				e.target instanceof Element &&
+				e.target.closest('button, [role="menuitemradio"]')
+			)
+				return
 			// While a shape is open the keys belong to its text: only Escape reaches the board.
 			if (this.editing() !== null) {
 				// Escape in the link field closes the field and nothing else.

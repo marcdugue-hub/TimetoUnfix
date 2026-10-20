@@ -148,7 +148,8 @@ fn a_click_that_became_a_drag_does_not_count() {
 }
 
 #[test]
-fn a_double_click_on_a_shape_without_text_does_nothing_more_than_two_clicks() {
+fn a_double_click_opens_the_label_of_a_turf_a_base_and_a_crew() {
+    // Every kind carries text now: the label of a Turf, of a Crew and of a Base (by its outline).
     for (x, y, id) in [
         (200.0, 450.0, "T"),
         (700.0, 200.0, "A"),
@@ -157,9 +158,18 @@ fn a_double_click_on_a_shape_without_text_does_nothing_more_than_two_clicks() {
         let mut e = world();
         click_at(&mut e, x, y, 1000.0);
         click_at(&mut e, x, y, 1100.0);
-        assert_eq!(editing(&mut e), None, "{id}");
+        assert_eq!(editing(&mut e).as_deref(), Some(id), "{id}");
         assert_eq!(sel(&e), [id]);
     }
+}
+
+#[test]
+fn a_double_click_inside_a_base_away_from_its_members_does_nothing() {
+    let mut e = world();
+    click_at(&mut e, 800.0, 130.0, 1000.0);
+    click_at(&mut e, 800.0, 130.0, 1100.0);
+    assert_eq!(editing(&mut e), None);
+    assert!(sel(&e).is_empty());
 }
 
 #[test]
@@ -172,7 +182,7 @@ fn enter_opens_the_only_selected_post_it() {
 }
 
 #[test]
-fn enter_does_nothing_with_no_shape_two_shapes_or_a_shape_without_text() {
+fn enter_does_nothing_with_no_shape_or_two_shapes() {
     let mut e = world();
     key(&mut e, "Enter", mods());
     assert_eq!(editing(&mut e), None, "no shape");
@@ -183,10 +193,14 @@ fn enter_does_nothing_with_no_shape_two_shapes_or_a_shape_without_text() {
     key(&mut e, "Enter", mods());
     assert_eq!(editing(&mut e), None, "two post-its");
     assert_eq!(sel(&e), ["P", "Q"]);
+}
 
+#[test]
+fn enter_opens_the_label_of_the_selected_turf() {
+    let mut e = world();
     click(&mut e, 200.0, 450.0);
     key(&mut e, "Enter", mods());
-    assert_eq!(editing(&mut e), None, "a Turf");
+    assert_eq!(editing(&mut e).as_deref(), Some("T"));
 }
 
 #[test]
@@ -203,7 +217,7 @@ fn the_end_of_a_creation_opens_a_kind_that_carries_text() {
 #[test]
 fn the_end_of_a_creation_of_another_kind_opens_nothing() {
     let mut e = world();
-    for kind in ["turf", "crewBar", "base"] {
+    for kind in ["turf", "crewBar", "base", "crewGovernance", "forumRegional"] {
         arm(&mut e, kind);
         click(&mut e, 1000.0, 700.0);
         assert_eq!(editing(&mut e), None, "{kind}");

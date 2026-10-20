@@ -1,7 +1,7 @@
 # shape-resize Specification
 
 ## Purpose
-Defines how the user resizes a shape with eight handles: which shapes can be resized, how the handles behave, the modifier keys, cancel, and the minimum size. The mechanism is generic and each kind opts in through its definition; only the Post-it opts in for now. The behaviors follow `docs/research/tldraw-ergonomics.md` §4 and §1 (pointing before dragging).
+Defines how the user resizes a shape with eight handles: which shapes can be resized, how the handles behave, the modifier keys, cancel, and the minimum size. The mechanism is generic and each kind opts in through its definition: the Post-it, every Crew, every Forum and the Turf do; the Base, of any type, does not. The behaviors follow `docs/research/tldraw-ergonomics.md` §4 and §1 (pointing before dragging).
 
 ## Requirements
 
@@ -13,12 +13,16 @@ The system SHALL show eight handles around a shape when it is the only selected 
 - **WHEN** the user selects a post-it
 - **THEN** eight handles are shown, four at the corners and four in the middle of the edges, each 8 screen pixels wide
 
+#### Scenario: A selected Crew shows eight handles
+- **WHEN** the user selects a Governance Crew
+- **THEN** eight handles are shown, each 8 screen pixels wide
+
 #### Scenario: Handles keep their size at every zoom
 - **WHEN** the user zooms from 100 % to 400 % on a selected post-it
 - **THEN** the handles are still 8 screen pixels wide and are still at the corners and the middle of the edges
 
 #### Scenario: Shapes that cannot be resized show none
-- **WHEN** the user selects a Base, then a Crew bar, then a Turf
+- **WHEN** the user selects in turn a Base of each of the four types
 - **THEN** no handle is shown for any of them
 
 #### Scenario: Several shapes show none
@@ -27,6 +31,10 @@ The system SHALL show eight handles around a shape when it is the only selected 
 
 #### Scenario: An open post-it shows none
 - **WHEN** the user opens a selected post-it for editing
+- **THEN** no handle is shown, and they are back after the user leaves the edit mode
+
+#### Scenario: An open Crew shows none
+- **WHEN** the user opens a selected Forum for editing
 - **THEN** no handle is shown, and they are back after the user leaves the edit mode
 
 #### Scenario: The cursor shows the direction
@@ -105,14 +113,30 @@ The system SHALL cancel a resize in progress when the user presses Escape: the s
 - **WHEN** the user resizes a post-it, cancels with Escape, and presses undo
 - **THEN** the undo reverts the gesture before the canceled one
 
-### Requirement: A kind says whether it can be resized, and its minimum size
+### Requirement: The definition of a kind says whether it can be resized, and its minimum size
 
-The system SHALL decide whether a shape can be resized from the definition of its kind and not from its name. The Post-it SHALL be resizable with a minimum size of 60 by 60 document units; the Base, the Crew bar and the Turf SHALL NOT be resizable in this version. The minimum size of a kind that carries text SHALL be raised to the box that holds its text at the smallest font size (see `post-it`).
+The system SHALL decide whether a shape can be resized from the definition of its kind and not from its name. The Post-it SHALL be resizable with a minimum size of 60 by 60 document units; every Crew, every Forum and the Turf SHALL be resizable with a minimum size of 40 by 40 document units, enough to hold the pictogram; the Base, of every type, SHALL NOT be resizable in this version. The minimum size of a kind whose text is allowed to grow its shape (the Post-it) SHALL be raised to the box that holds its text at the smallest font size (see `post-it`); the minimum size of the other kinds SHALL NOT depend on their label (see `shape-icons`). A Crew, a Forum or a Turf SHALL keep its orientation-independent identity when resized: a bar made taller than wide is still a bar of its kind.
 
-#### Scenario: Only the post-it is resizable
-- **WHEN** the user selects in turn a Base, a Crew bar, a Turf and a post-it
-- **THEN** handles are shown for the post-it only
+#### Scenario: Which kinds are resizable
+- **WHEN** the user selects in turn a Base, a Turf, a Value Stream Crew, a Capability Crew, a Forum and a post-it
+- **THEN** handles are shown for all of them except the Base
 
-#### Scenario: The minimum size is 60 by 60
+#### Scenario: The minimum size of a post-it is 60 by 60
 - **WHEN** the user drags the bottom right handle of an empty post-it far towards its top left corner
 - **THEN** the post-it is 60 by 60
+
+#### Scenario: The minimum size of a Crew is 40 by 40
+- **WHEN** the user drags the bottom right handle of a Platform Crew far towards its top left corner
+- **THEN** the Crew is 40 by 40
+
+#### Scenario: The label does not raise the minimum of a Crew
+- **WHEN** a Governance Crew holds a label of 30 words and the user drags its bottom right handle far towards its top left corner
+- **THEN** the Crew is 40 by 40
+
+#### Scenario: A resized Crew keeps its kind
+- **WHEN** the user resizes a Value Stream Crew until it is taller than wide
+- **THEN** it keeps its fill and its pictogram, and it is still a Value Stream Crew in the document
+
+#### Scenario: Resizing a Forum is one undo step
+- **WHEN** the user resizes a Business Model Forum with a handle and presses undo once
+- **THEN** the Forum is back at its size before the resize

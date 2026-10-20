@@ -164,3 +164,27 @@ describe('Schema of the editor', () => {
 		expect(Object.keys(schema.marks).sort()).toEqual(['bold', 'italic', 'link', 'underline'])
 	})
 })
+
+describe('The alignment of an empty label', () => {
+	const emptyText: RichText = { paragraphs: [para([])] }
+
+	it('is the one of the kind for the first paragraph', () => {
+		for (const align of ['left', 'center'] as const) {
+			const doc = toDoc(emptyText, align)
+			check(doc)
+			expect(doc.content?.[0]?.attrs?.textAlign).toBe(align)
+		}
+	})
+
+	it('keeps the alignment of a text that has one', () => {
+		const right: RichText = { paragraphs: [para([], 'plain', 'right')] }
+		expect(toDoc(right, 'center').content?.[0]?.attrs?.textAlign).toBe('right')
+		const centered: RichText = { paragraphs: [para([run('x')], 'plain', 'center')] }
+		expect(fromDoc(toDoc(centered, 'left'))).toEqual(centered)
+	})
+
+	it('does not move a text that has words: a left paragraph stays left in a centered kind', () => {
+		const left: RichText = { paragraphs: [para([run('Design')])] }
+		expect(fromDoc(toDoc(left, 'center'))).toEqual(left)
+	})
+})

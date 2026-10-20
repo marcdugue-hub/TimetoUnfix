@@ -3,7 +3,7 @@
 //! Shapes are reduced to convex polygons; an ellipse is a polygon fine enough that the error is
 //! far below a pixel. Ported from the first spike (commit `f4af3ae`, `src/spike/geometry.ts`).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 #[cfg(feature = "ts")]
@@ -305,9 +305,7 @@ impl TranslateClamp {
         if candidates.is_empty() {
             return to;
         }
-        let offset = |t: f64| pt(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t);
-        let blocked = |t: f64| -> bool {
-            let o = offset(t);
+        let blocked = |o: Pt| -> bool {
             // Moving parts are translated once per fraction, and only when some fixed part's
             // bounds can meet them.
             let mut moved: BTreeMap<usize, Poly> = BTreeMap::new();
@@ -328,34 +326,99 @@ impl TranslateClamp {
                 polygons_overlap(poly, &self.parts[j].poly, CLAMP_TOLERANCE)
             })
         };
-        let mut last_free = 0.0;
-        let mut first_blocked = None;
-        for s in 1..=SAMPLES {
-            let t = s as f64 / SAMPLES as f64;
-            if blocked(t) {
-                first_blocked = Some(t);
-                break;
-            }
-            last_free = t;
+        farthest_free(from, to, blocked)
+    }
+}
+
+/// The farthest point of the segment `from` to `to` that is not blocked, seen from `from` (which
+/// is free). The segment is sampled, then the first blocked interval is bisected: no sliding, the
+/// point stays on the segment. `to` itself when nothing on the segment is blocked.
+fn farthest_free(from: Pt, to: Pt, blocked: impl Fn(Pt) -> bool) -> Pt {
+    let offset = |t: f64| pt(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t);
+    let mut last_free = 0.0;
+    let mut first_blocked = None;
+    for s in 1..=SAMPLES {
+        let t = s as f64 / SAMPLES as f64;
+        if blocked(offset(t)) {
+            first_blocked = Some(t);
+            break;
         }
-        let Some(mut hi) = first_blocked else {
+        last_free = t;
+    }
+    let Some(mut hi) = first_blocked else {
+        return to;
+    };
+    let mut lo = last_free;
+    let span = libm::sqrt((to.x - from.x) * (to.x - from.x) + (to.y - from.y) * (to.y - from.y));
+    for _ in 0..BISECTIONS {
+        if (hi - lo) * span <= BISECT_TOLERANCE {
+            break;
+        }
+        let mid = (lo + hi) / 2.0;
+        if blocked(offset(mid)) {
+            hi = mid;
+        } else {
+            lo = mid;
+        }
+    }
+    offset(lo)
+}
+
+/// Clamp of the resize of a member against the footprints of the other Bases (B2). The resized
+/// member is a part of its own Base's footprint, so it may not overlap any part of another Base.
+///
+/// Like `TranslateClamp`, a Base whose footprint already overlaps the member's Base when the
+/// gesture starts never constrains it, so that the user can always get out of an overlap.
+#[derive(Debug)]
+pub struct ResizeClamp {
+    /// The parts of the other Bases that count, with their bounds.
+    fixed: Vec<(Bounds, Poly)>,
+}
+
+impl ResizeClamp {
+    /// `own` is every part of the footprint of the member's Base at the start of the gesture,
+    /// the member at its starting size included. `others` are the parts of every other Base,
+    /// tagged with the number of their Base.
+    pub fn new(own: &[Poly], others: Vec<(usize, Poly)>) -> Self {
+        let own_bounds: Vec<Bounds> = own.iter().map(|p| polygon_bounds(p)).collect();
+        // A Base is exempt as soon as one of its parts overlaps the member's footprint.
+        let mut exempt: BTreeSet<usize> = BTreeSet::new();
+        for (owner, poly) in &others {
+            if exempt.contains(owner) {
+                continue;
+            }
+            let bounds = polygon_bounds(poly);
+            let hits = own
+                .iter()
+                .zip(&own_bounds)
+                .any(|(p, b)| meet(b, &bounds) && polygons_overlap(p, poly, EPSILON));
+            if hits {
+                exempt.insert(*owner);
+            }
+        }
+        let fixed = others
+            .into_iter()
+            .filter(|(owner, _)| !exempt.contains(owner))
+            .map(|(_, poly)| (polygon_bounds(&poly), poly))
+            .collect();
+        Self { fixed }
+    }
+
+    /// Moves from the accepted pointer delta `from` toward `to`, and returns the farthest delta
+    /// on that segment at which the member, as `candidate` draws it for a delta, overlaps no
+    /// fixed part.
+    pub fn clamp(&self, from: Pt, to: Pt, candidate: impl Fn(Pt) -> Poly) -> Pt {
+        if from == to || self.fixed.is_empty() {
             return to;
-        };
-        let mut lo = last_free;
-        let span =
-            libm::sqrt((to.x - from.x) * (to.x - from.x) + (to.y - from.y) * (to.y - from.y));
-        for _ in 0..BISECTIONS {
-            if (hi - lo) * span <= BISECT_TOLERANCE {
-                break;
-            }
-            let mid = (lo + hi) / 2.0;
-            if blocked(mid) {
-                hi = mid;
-            } else {
-                lo = mid;
-            }
         }
-        offset(lo)
+        let blocked = |d: Pt| -> bool {
+            let poly = candidate(d);
+            let bounds = polygon_bounds(&poly);
+            self.fixed.iter().any(|(b, other)| {
+                meet(&bounds, b) && polygons_overlap(&poly, other, CLAMP_TOLERANCE)
+            })
+        };
+        farthest_free(from, to, blocked)
     }
 }
 

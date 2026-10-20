@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { centerOf, isMac, type Pt, toScreen } from './editor'
+import { centerOf, isMac, type Pt, selectedIds, toScreen } from './editor'
 
 /** Presses at a document point, moves to another in steps, and releases (unless asked not to). */
 export async function drag(
@@ -108,4 +108,18 @@ export async function pressedTools(page: Page): Promise<string[]> {
 export async function createShape(page: Page, kind: string, at: Pt): Promise<void> {
 	await armTool(page, kind)
 	await click(page, at)
+}
+
+/** Creates a shape of a kind at a document point with the palette, and returns its id. */
+export async function make(page: Page, kind: string, at: Pt): Promise<string> {
+	await createShape(page, kind, at)
+	const id = (await selectedIds(page))[0]
+	if (!id) throw new Error(`no ${kind} was created`)
+	return id
+}
+
+/** Chooses a language in the menu of the language control, as the user would. */
+export async function chooseLanguage(page: Page, code: 'en' | 'fr'): Promise<void> {
+	await page.getByTestId('language-button').click()
+	await page.getByTestId(`language-option-${code}`).click()
 }

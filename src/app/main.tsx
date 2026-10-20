@@ -1,4 +1,5 @@
 import './text/rich-text.css'
+import './ui.css'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BoardPage } from './BoardPage'

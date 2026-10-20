@@ -1,6 +1,7 @@
 import type { Page, TestInfo } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import type { PerfStats } from '../src/app/board/gateway'
+import type { Document } from '../src/core-pkg/board'
 import {
 	baselineDocument,
 	click,
@@ -79,9 +80,27 @@ function textResizeLimit(testInfo: TestInfo): number {
 		: MOVE_P95_MS
 }
 
-async function prepare(page: Page): Promise<void> {
+/**
+ * The baseline with Crews and Forums mixed in (unfix-shapes-icon-toolbar): every third member of
+ * a Base is a Governance Crew, a Market Forum or a Capability Crew instead of a plain bar, so that
+ * the pictograms and the new definitions are part of what the page draws and the core tests.
+ */
+const MIXED = ['crewGovernance', 'forumMarket', 'crewCapability']
+
+function mixedBaseline(): Document {
+	const doc = baselineDocument()
+	let n = 0
+	doc.shapes = doc.shapes.map((s) =>
+		s.parent && n++ % 3 === 0
+			? { ...s, kind: MIXED[((n / 3) % MIXED.length) | 0] ?? 'crewGovernance' }
+			: s,
+	)
+	return doc
+}
+
+async function prepare(page: Page, doc: Document = mixedBaseline()): Promise<void> {
 	await openEditor(page)
-	await seed(page, baselineDocument())
+	await seed(page, doc)
 	await setCamera(page, { x: 0, y: 0, zoom: 0.6 })
 	await page.waitForTimeout(300)
 }
@@ -169,19 +188,20 @@ test.describe('Interaction stays fluid at baseline size', () => {
 
 	test('Resize of a shape with text at baseline size', async ({ page }, testInfo) => {
 		await prepare(page)
-		const doc = baselineDocument()
-		// A post-it with a paragraph of 200 words, far from the Bases, resized by its corner: each
+		const doc = mixedBaseline()
+		// A post-it with a paragraph of 200 words, below the Bases (and on the screen, now that the
+		// palette takes a column), resized by its corner: each
 		// move measures the text at the new width and hands the measure back to the core.
-		doc.shapes.push(postIt('PT', 1800, 100, 300, 400, words(200)))
+		doc.shapes.push(postIt('PT', 1000, 700, 300, 400, words(200)))
 		await seed(page, doc)
 		await setCamera(page, { x: 0, y: 0, zoom: 0.6 })
 		await page.waitForTimeout(300)
-		await click(page, { x: 1950, y: 300 })
+		await click(page, { x: 1150, y: 900 })
 		const idle = await idleFrame(page)
 		await startPerf(page)
-		await press(page, { x: 2100, y: 500 })
+		await press(page, { x: 1300, y: 1100 })
 		for (let i = 1; i <= MOVES; i++)
-			await moveTo(page, { x: 2100 + (250 * i) / MOVES, y: 500 + (200 * i) / MOVES }, 1)
+			await moveTo(page, { x: 1300 + (250 * i) / MOVES, y: 1100 + (200 * i) / MOVES }, 1)
 		const grown = await readShape(page, 'PT')
 		await release(page)
 		const stats = await stopPerf(page)
@@ -189,6 +209,28 @@ test.describe('Interaction stays fluid at baseline size', () => {
 		expect(grown.w).toBeGreaterThan(500)
 		expect(stats.moves.length).toBeGreaterThanOrEqual(MOVES)
 		expect(percentile(stats.moves, 0.95)).toBeLessThanOrEqual(textResizeLimit(testInfo))
+		expectFramesFluid(testInfo, stats, idle)
+	})
+
+	test('Resize of a member against an obstacle at baseline size', async ({ page }, testInfo) => {
+		const doc = mixedBaseline()
+		// A Platform Crew in Base D, grown to the right toward Base E: it stops at contact for most
+		// of the gesture, and every move tests it against the parts of the other nine Bases.
+		doc.shapes.push({ id: 'RC', kind: 'crewPlatform', parent: 'D', x: 160, y: 190, w: 100, h: 40 })
+		await prepare(page, doc)
+		await click(page, { x: 200, y: 210 })
+		const idle = await idleFrame(page)
+		await startPerf(page)
+		await press(page, { x: 260, y: 210 })
+		for (let i = 1; i <= MOVES; i++) await moveTo(page, { x: 260 + (300 * i) / MOVES, y: 210 }, 1)
+		const stopped = await readShape(page, 'RC')
+		await release(page)
+		const stats = await stopPerf(page)
+		await report('resize of a member against an obstacle', idle, stats, testInfo)
+		// Base E starts at x = 420: the Crew really was stopped, a good way short of 560.
+		expect(stopped.x + stopped.w).toBeLessThan(430)
+		expect(stats.moves.length).toBeGreaterThanOrEqual(MOVES)
+		expect(percentile(stats.moves, 0.95)).toBeLessThanOrEqual(MOVE_P95_MS)
 		expectFramesFluid(testInfo, stats, idle)
 	})
 })

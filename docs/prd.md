@@ -27,7 +27,7 @@ In:
 - unFIX shapes at Base level: Base, Turf, the 7 Crew types, the 10 Forum types, people, Captain and Chair markers, and the Base marker (small ring with a house and the name below, for a Base that belongs to another Base; see `unfix/17-regles-implicites.md`, B4). The marker is not clickable in v1.
 - Overlapping layers and containment: moving or resizing a Base carries its members; default layering by shape type, adjustable by hand.
 - Bases do not overlap by default: a move, resize, paste or creation stops at contact, and the whole moved selection stops together. The footprint of a Base includes its members that overhang it (`unfix/17-regles-implicites.md`, B1 and B2).
-- A document settings menu. Its first option disables the Base non-overlap rule for that document; the setting is saved in the file. When disabled, a shape dropped on overlapping Bases joins the Base holding the most avatars, then the one covering most of its surface (to be tested on the prototype).
+- A document settings menu. Its options disable the Base non-overlap rule and the member resize rule (a resized Crew or Forum stops at another Base) for that document; the settings are saved in the file. Until the menu exists they are two switches in the toolbar. When disabled, a shape dropped on overlapping Bases joins the Base holding the most avatars, then the one covering most of its surface (to be tested on the prototype).
 - Titles and formatted text.
 - Images (JPG, PNG, SVG).
 - Post-its: formatted text, resizable, text auto-fitted to the post-it size.
@@ -72,4 +72,5 @@ Personas and priorities, performance targets (diagram size), accessibility, docu
 2. Scaffold: done by the second spike (project setup, test harness, CI), then closed by a cleanup chore (license, removal of the measurement probe, documents brought up to date).
 3. Foundations: done (change `foundations`, decision 0012): creating and deleting shapes with a palette, ids from the document that keep replays deterministic, an open shape model (Base, Crew bar and Turf as rows of a table), the `.ttufx` file with `HostAdapter`, Open and Save, French and English.
 4. Rich post-it: change `rich-post-it` (done, decision 0013): the Post-it, formatted text stored as a string in the file, edit mode with a formatting toolbar and links, text fitted to the box, and a generic resize with eight handles.
-5. Contents next: image import (JPEG, PNG, SVG) and free text and titles, then the unFIX shapes, then the rest of the v1 scope, as separate changes.
+5. The unFIX shapes: change `unfix-shapes-icon-toolbar` (done, decision 0014): the four Bases, the seven Crews and the ten Forums as rows of the table, with their pictogram and an editable label; Crews, Forums and the Turf resizable, with a resized member stopping at another Base under its own document setting; an icon toolbar and a side palette of tiles grouped by family.
+6. Contents next: image import (JPEG, PNG, SVG) and free text and titles, then people (avatars, Captain and Chair markers, the Base marker) and the annotations, then the rest of the v1 scope, as separate changes.

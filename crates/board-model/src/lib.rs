@@ -11,7 +11,8 @@ use tsify::Tsify;
 pub mod definitions;
 
 pub use definitions::{
-    Definitions, Primitive, ResizeSpec, Role, ShapeDef, Size, Style, TextSpec, definition,
+    Definitions, Family, IconAnchor, IconSpec, Insets, Primitive, ResizeSpec, Role, ShapeDef, Size,
+    Style, TextAlign, TextSpec, definition,
 };
 
 /// Stable identifier of a shape. Ids come from the seeded document, never from a random source.
@@ -73,11 +74,22 @@ pub struct Shape {
 pub struct Settings {
     /// The Base non-overlap rule (B1 in `unfix/17-regles-implicites.md`), on by default.
     pub non_overlap: bool,
+    /// The member resize rule: a resized Crew or Forum stops at contact with another Base (B2).
+    /// On by default, and independent of `non_overlap`.
+    #[serde(default = "enabled")]
+    pub member_non_overlap: bool,
+}
+
+fn enabled() -> bool {
+    true
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { non_overlap: true }
+        Self {
+            non_overlap: true,
+            member_non_overlap: true,
+        }
     }
 }
 
@@ -173,6 +185,26 @@ mod tests {
         assert!(doc.settings.non_overlap);
         assert_eq!(doc.shapes[0].rotation, 0.0);
         assert_eq!(doc.shapes[0].parent, None);
+    }
+
+    #[test]
+    fn member_non_overlap_is_on_by_default_and_independent_of_the_base_rule() {
+        assert!(Settings::default().member_non_overlap);
+        let doc: Document = serde_json::from_str(r#"{"shapes":[]}"#).unwrap();
+        assert!(doc.settings.member_non_overlap);
+        // A document saved before the setting existed has the Base rule only.
+        let doc: Document =
+            serde_json::from_str(r#"{"shapes":[],"settings":{"nonOverlap":false}}"#).unwrap();
+        assert!(!doc.settings.non_overlap);
+        assert!(doc.settings.member_non_overlap);
+        let doc: Document = serde_json::from_str(
+            r#"{"shapes":[],"settings":{"nonOverlap":true,"memberNonOverlap":false}}"#,
+        )
+        .unwrap();
+        assert!(doc.settings.non_overlap);
+        assert!(!doc.settings.member_non_overlap);
+        let json = serde_json::to_string(&doc.settings).unwrap();
+        assert!(json.contains(r#""memberNonOverlap":false"#), "{json}");
     }
 
     #[test]

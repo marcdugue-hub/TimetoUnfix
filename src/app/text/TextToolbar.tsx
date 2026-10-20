@@ -134,11 +134,12 @@ export function TextToolbar({ session, t }: Props) {
 		if (!bar || !board) return
 		const { width, height } = bar.getBoundingClientRect()
 		const room = board.getBoundingClientRect()
-		const clamp = (n: number, max: number) => Math.max(MARGIN, Math.min(n, max))
+		// The parent is the area of the board, which stops where the palette column starts.
+		const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(n, max))
 		const above = anchor.y - height - GAP
 		const top = above >= MARGIN ? above : anchor.y + anchor.h + GAP
-		bar.style.left = `${clamp(anchor.x + anchor.w / 2 - width / 2, room.width - width - MARGIN)}px`
-		bar.style.top = `${clamp(top, room.height - height - MARGIN)}px`
+		bar.style.left = `${clamp(anchor.x + anchor.w / 2 - width / 2, MARGIN, room.width - width - MARGIN)}px`
+		bar.style.top = `${clamp(top, MARGIN, room.height - height - MARGIN)}px`
 	}
 	useLayoutEffect(() => place.current())
 	useEffect(() => {

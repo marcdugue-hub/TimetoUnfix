@@ -223,6 +223,9 @@ impl Editor {
             } => self.wheel(pt(x, y), dx, dy, mods),
             Input::KeyDown { key, mods, .. } => self.key_down(&key, mods),
             Input::SetNonOverlap { enabled, .. } => self.doc.settings.non_overlap = enabled,
+            Input::SetMemberNonOverlap { enabled, .. } => {
+                self.doc.settings.member_non_overlap = enabled;
+            }
             Input::SetTool { kind, .. } => self.set_tool(kind),
             Input::TextMeasured {
                 id,
@@ -349,6 +352,7 @@ impl Editor {
             can_undo: self.history.can_undo(),
             can_redo: self.history.can_redo(),
             non_overlap: self.doc.settings.non_overlap,
+            member_non_overlap: self.doc.settings.member_non_overlap,
             tool: self.tool.as_ref().map(|k| k.0.clone()),
             handles: self.handles_visible(),
             editing: self.editing.clone(),

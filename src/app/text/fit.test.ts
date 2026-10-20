@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { type ContentMeasure, FitCache, fitFontSize, neededHeight, type TextSpec } from './fit'
 
-const SPEC: TextSpec = { minFont: 8, maxFont: 72, padding: 12, lineHeight: 1.3 }
+const SPEC: TextSpec = {
+	minFont: 8,
+	maxFont: 72,
+	padding: 12,
+	lineHeight: 1.3,
+	area: { top: 0, right: 0, bottom: 0, left: 0 },
+	align: 'left',
+	color: '#1f1f1f',
+	grow: true,
+	opensOnCreate: true,
+}
 
 /**
  * A fake layout: every character is half a font size wide, and a line is `lineHeight` font sizes

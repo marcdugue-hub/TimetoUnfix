@@ -60,7 +60,10 @@ describe('Layers of the page', () => {
 
 	it('keeps the scene, the dictionaries and the host adapter to types of the core', () => {
 		const viewOnly = files.filter(
-			(f) => rel(f) === 'app/board/scene.ts' || /^(i18n|host)\//.test(rel(f)),
+			(f) =>
+				/^app\/board\/(scene|figure)\.ts$/.test(rel(f)) ||
+				/^app\/icons\//.test(rel(f)) ||
+				/^(i18n|host)\//.test(rel(f)),
 		)
 		expect(viewOnly.length).toBeGreaterThan(0)
 		for (const f of viewOnly)

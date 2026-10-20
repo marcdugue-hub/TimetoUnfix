@@ -1,0 +1,55 @@
+# Spec Delta
+
+## MODIFIED Requirements
+
+### Requirement: Every kind has a definition
+
+The system SHALL describe each kind of shape by one definition holding its role, its geometric primitive, its layer rank, its default size, its style, the key of its name, whether it carries text (and then how the text is fitted and where it sits in the shape), whether it has a pictogram (and then which one, how large and where it is anchored) and whether it can be resized (and then its minimum size). The role SHALL be one of three: a container (a Base: hit by its outline, carries members, owns a footprint), a member (hit on its whole surface, belongs to a Base, adds to that Base's footprint), or free (hit on its whole surface, no parent, no footprint). The system SHALL hit-test, draw, layer, edit and constrain shapes from their definition and not from the name of the kind, so that adding a kind requires a new definition and no change to the rules of interaction. The palette SHALL list the defined kinds in layer order, back to front, grouped by family (see `icon-toolbar`).
+
+#### Scenario: The palette lists the defined kinds
+- **WHEN** the board is opened
+- **THEN** the palette shows one tile for each of the four Bases, the ten Forums, the Turf, the seven Crews and the Post-it, in that order of families, 23 in all
+
+#### Scenario: A free shape is hit on its whole surface
+- **WHEN** the user clicks the middle of a Turf, away from its edge
+- **THEN** the Turf becomes the only selected shape
+
+#### Scenario: A free shape carries no members and has no footprint
+- **WHEN** the user drags a Turf across a Base
+- **THEN** the Turf follows the pointer without stopping, and the Base does not move
+
+#### Scenario: A free shape moves alone
+- **WHEN** a Turf lies over a Base that has members and the user drags the Turf
+- **THEN** only the Turf moves
+
+#### Scenario: Only the kinds that carry text open for editing
+- **WHEN** the user double clicks, in turn, the outline of a Base, a Turf, a Crew, a Forum and a post-it
+- **THEN** each of them opens for editing, since every kind of the table now carries text
+
+#### Scenario: A new kind needs no new rule
+- **WHEN** the user creates a Capability Crew inside a Base, selects it, and drags it
+- **THEN** it is selected and moved like a Value Stream Crew, and it moves with the Base
+
+### Requirement: Kinds are drawn from their definition
+
+The system SHALL draw a Base as an ellipse outline with no fill, whose outline pattern is the one of its type (see `unfix-shapes`); a Crew as a rounded rectangle with the solid fill of its type and a black outline (V2, V3 in `unfix/02-lire-le-schema.md`); a Forum as a white rounded card with a black inner line and an outer rim in the color of its type (V7); a Turf as a rectangle with square corners, the fill `#d9d9d9` and the border `#bfbfbf`; and a Post-it as a rectangle with square corners, the fill `#fff3a0` and the border `#d9c24a`. The pictogram and the label of a shape are drawn on it (see `shape-icons`). The Post-it is not an unFIX symbol: its colors are a placeholder of the editor and `unfix/` does not define them. Shapes SHALL be drawn in paint order, which the document holds.
+
+#### Scenario: A Base is an outline
+- **WHEN** a Base is shown
+- **THEN** it is drawn as an ellipse with a black outline and no fill
+
+#### Scenario: A Crew bar is a filled rounded rectangle
+- **WHEN** a Crew bar, which is the Value Stream Crew, is shown
+- **THEN** it is drawn as a rounded rectangle filled with `#fad45a` and outlined in black
+
+#### Scenario: A Forum is a white card with a double outline
+- **WHEN** a Market Forum is shown
+- **THEN** it is drawn white, with a black inner line and an outer rim `#bbe4fd`
+
+#### Scenario: A Turf is a grey band
+- **WHEN** a Turf is shown
+- **THEN** it is drawn as a rectangle with square corners filled with `#d9d9d9` and bordered with `#bfbfbf`
+
+#### Scenario: A post-it is a pale yellow square
+- **WHEN** a post-it is shown
+- **THEN** it is drawn as a rectangle with square corners filled with `#fff3a0` and bordered with `#d9c24a`

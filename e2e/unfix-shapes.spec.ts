@@ -1,0 +1,286 @@
+import { expect, test } from '@playwright/test'
+import {
+	base,
+	click,
+	drag,
+	drawnOrder,
+	make,
+	openEditor,
+	part,
+	postIt,
+	readShape,
+	readShapes,
+	redo,
+	seed,
+	selectedIds,
+	turf,
+	undo,
+} from './helpers'
+
+const HERE = { x: 640, y: 360 }
+
+/** The dash pattern of a drawn outline, as its first number, or null for a solid line. */
+async function firstDash(
+	page: import('@playwright/test').Page,
+	id: string,
+): Promise<number | null> {
+	const dash = await part(page, id, 'body').getAttribute('stroke-dasharray')
+	return dash === null ? null : Number(dash.split(/[\s,]+/)[0])
+}
+
+test.beforeEach(async ({ page }) => {
+	await openEditor(page)
+})
+
+test.describe('The four Base types are four outlines', () => {
+	test('A Fully Integrated Base has a solid outline', async ({ page }) => {
+		const id = await make(page, 'base', HERE)
+		const body = part(page, id, 'body')
+		expect(await body.evaluate((n) => n.tagName.toLowerCase())).toBe('ellipse')
+		await expect(body).toHaveAttribute('stroke', '#000')
+		await expect(body).toHaveAttribute('fill', 'none')
+		await expect(body).not.toHaveAttribute('stroke-dasharray', /./)
+	})
+
+	test('A Strongly Aligned Base has long dashes', async ({ page }) => {
+		const id = await make(page, 'baseStronglyAligned', HERE)
+		const body = part(page, id, 'body')
+		await expect(body).toHaveAttribute('stroke-dasharray', /./)
+		await expect(body).toHaveAttribute('fill', 'none')
+	})
+
+	test('The three dashed outlines differ', async ({ page }) => {
+		const strong = await make(page, 'baseStronglyAligned', HERE)
+		const loose = await make(page, 'baseLooselyAligned', HERE)
+		const segregated = await make(page, 'baseFullySegregated', HERE)
+		const [a, b, c] = await Promise.all(
+			[strong, loose, segregated].map((id) => firstDash(page, id)),
+		)
+		expect(a).not.toBeNull()
+		expect(b).not.toBeNull()
+		expect(c).not.toBeNull()
+		expect(a as number).toBeGreaterThan(b as number)
+		expect(b as number).toBeGreaterThan(c as number)
+	})
+
+	test('Every Base type is created at the default size', async ({ page }) => {
+		for (const kind of [
+			'base',
+			'baseStronglyAligned',
+			'baseLooselyAligned',
+			'baseFullySegregated',
+		]) {
+			const id = await make(page, kind, HERE)
+			expect(await readShape(page, id)).toMatchObject({ kind, w: 416, h: 400 })
+		}
+	})
+
+	test('A dashed Base carries members and is hit by its outline', async ({ page }) => {
+		const baseId = await make(page, 'baseLooselyAligned', HERE)
+		const crewId = await make(page, 'crewBar', HERE)
+		const before = await readShape(page, crewId)
+		expect((await readShape(page, crewId)).parent).toBe(baseId)
+		// The top of the outline: the Crew bar covers the left and right ends at mid height.
+		const outline = { x: HERE.x, y: HERE.y - 200 }
+		await drag(page, outline, { x: outline.x + 100, y: outline.y })
+		expect(await readShape(page, baseId)).toMatchObject({ x: HERE.x - 208 + 100 })
+		expect(await readShape(page, crewId)).toMatchObject({ x: before.x + 100, y: before.y })
+		// Inside the Base, away from the Crew, a click selects nothing.
+		await click(page, { x: HERE.x + 100, y: HERE.y + 140 })
+		expect(await selectedIds(page)).toEqual([])
+	})
+
+	test('Two Bases of different types do not overlap', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{ id: 'A', kind: 'baseFullySegregated', x: 100, y: 100, w: 200, h: 200 },
+				{ id: 'B', kind: 'baseStronglyAligned', x: 500, y: 100, w: 200, h: 200 },
+			],
+			settings: { nonOverlap: true },
+		})
+		await drag(page, { x: 100, y: 200 }, { x: 600, y: 200 })
+		const a = await readShape(page, 'A')
+		expect(a.x).toBeGreaterThan(299)
+		expect(a.x).toBeLessThan(300.01)
+	})
+})
+
+const CREWS = {
+	crewBar: { fill: '#fad45a', size: [452, 44] },
+	crewGovernance: { fill: '#5abdfa', size: [452, 44] },
+	crewPlatform: { fill: '#5afa84', size: [452, 44] },
+	crewFacilitation: { fill: '#715afa', size: [56, 266] },
+	crewExperience: { fill: '#fa5ad0', size: [56, 266] },
+	crewPartnership: { fill: '#e7fa5a', size: [56, 266] },
+	crewCapability: { fill: '#fa5a5a', size: [136, 128] },
+} as const
+
+async function expectCrew(
+	page: import('@playwright/test').Page,
+	kind: keyof typeof CREWS,
+): Promise<string> {
+	const id = await make(page, kind, HERE)
+	const body = part(page, id, 'body')
+	await expect(body).toHaveAttribute('fill', CREWS[kind].fill)
+	await expect(body).toHaveAttribute('stroke', '#000')
+	expect(Number(await body.getAttribute('rx'))).toBeGreaterThan(0)
+	const s = await readShape(page, id)
+	expect([s.w, s.h]).toEqual(CREWS[kind].size)
+	return id
+}
+
+test.describe('The seven Crew types differ by fill, orientation and size', () => {
+	test('A Governance Crew is a blue horizontal bar', async ({ page }) => {
+		await expectCrew(page, 'crewGovernance')
+	})
+
+	test('A Platform Crew is a green horizontal bar', async ({ page }) => {
+		await expectCrew(page, 'crewPlatform')
+	})
+
+	test('A Facilitation Crew is a violet vertical bar', async ({ page }) => {
+		await expectCrew(page, 'crewFacilitation')
+	})
+
+	test('An Experience Crew is a pink vertical bar', async ({ page }) => {
+		await expectCrew(page, 'crewExperience')
+	})
+
+	test('A Partnership Crew is a lemon vertical bar', async ({ page }) => {
+		await expectCrew(page, 'crewPartnership')
+	})
+
+	test('A Capability Crew is a rounded block', async ({ page }) => {
+		const capability = await expectCrew(page, 'crewCapability')
+		const bar = await expectCrew(page, 'crewBar')
+		const radius = async (id: string) => Number(await part(page, id, 'body').getAttribute('rx'))
+		expect(await radius(capability)).toBeGreaterThan(await radius(bar))
+	})
+
+	test('The Value Stream Crew keeps its fill', async ({ page }) => {
+		await expectCrew(page, 'crewBar')
+	})
+
+	test('Every Crew type is carried by its Base', async ({ page }) => {
+		const baseId = await make(page, 'base', HERE)
+		const crews: string[] = []
+		for (const kind of Object.keys(CREWS)) crews.push(await make(page, kind, HERE))
+		const before = await Promise.all(crews.map((id) => readShape(page, id)))
+		for (const s of before) expect(s.parent).toBe(baseId)
+		await drag(page, { x: HERE.x, y: HERE.y - 200 }, { x: HERE.x + 100, y: HERE.y - 180 })
+		for (const [i, id] of crews.entries()) {
+			const s = await readShape(page, id)
+			expect([s.x, s.y]).toEqual([(before[i]?.x ?? 0) + 100, (before[i]?.y ?? 0) + 20])
+		}
+	})
+})
+
+const FORUM_RIMS = {
+	forumBusinessModel: '#bbfdf6',
+	forumChannel: '#fdbbbb',
+	forumCustomerJourney: '#d5c8fd',
+	forumFunctional: '#fdedbb',
+	forumMarket: '#bbe4fd',
+	forumOrganizational: '#e8bbfd',
+	forumProduct: '#fdd5bb',
+	forumRegional: '#c3fdbb',
+	forumSeasonal: '#e7fdbb',
+	forumTechnological: '#fdbbec',
+} as const
+
+test.describe('The ten Forum types are white cards with a double outline', () => {
+	test('A Regional Forum is a white card with a green rim', async ({ page }) => {
+		const id = await make(page, 'forumRegional', HERE)
+		await expect(part(page, id, 'card')).toHaveAttribute('fill', '#fff')
+		await expect(part(page, id, 'line')).toHaveAttribute('stroke', '#000')
+		await expect(part(page, id, 'rim')).toHaveAttribute('stroke', '#c3fdbb')
+		expect(await readShape(page, id)).toMatchObject({ w: 143, h: 226 })
+	})
+
+	test('A Forum is never a colored fill', async ({ page }) => {
+		const id = await make(page, 'forumTechnological', HERE)
+		const shape = page.getByTestId(`shape-${id}`)
+		await expect(part(page, id, 'card')).toHaveAttribute('fill', '#fff')
+		// The color is on the rim only: it is not the fill of anything.
+		await expect(shape.locator('[fill="#fdbbec"]')).toHaveCount(0)
+		await expect(shape.locator('[stroke="#fdbbec"]')).toHaveCount(1)
+	})
+
+	test('Every Forum type has its own rim', async ({ page }) => {
+		const rims: string[] = []
+		for (const [kind, rim] of Object.entries(FORUM_RIMS)) {
+			const id = await make(page, kind, HERE)
+			const drawn = await part(page, id, 'rim').getAttribute('stroke')
+			expect(drawn).toBe(rim)
+			rims.push(drawn ?? '')
+		}
+		expect(new Set(rims).size).toBe(10)
+	})
+
+	test('A Forum is carried by its Base', async ({ page }) => {
+		const baseId = await make(page, 'base', HERE)
+		const forum = await make(page, 'forumMarket', HERE)
+		const before = await readShape(page, forum)
+		expect(before.parent).toBe(baseId)
+		await drag(page, { x: HERE.x - 208, y: HERE.y }, { x: HERE.x - 148, y: HERE.y })
+		expect(await readShape(page, forum)).toMatchObject({ x: before.x + 60, y: before.y })
+	})
+})
+
+test.describe('Layer ranks follow the layering of the norm', () => {
+	test('A Forum is drawn behind a Turf', async ({ page }) => {
+		await seed(page, { shapes: [turf('T', 800, 100, 300, 112)] })
+		const id = await make(page, 'forumRegional', HERE)
+		const order = (await readShapes(page)).map((s) => s.id)
+		expect(order.indexOf(id)).toBeLessThan(order.indexOf('T'))
+		const drawn = await drawnOrder(page)
+		expect(drawn.indexOf(id)).toBeLessThan(drawn.indexOf('T'))
+	})
+
+	test('A Governance Crew is drawn in front of a Value Stream Crew', async ({ page }) => {
+		const stream = await make(page, 'crewBar', HERE)
+		const governance = await make(page, 'crewGovernance', HERE)
+		const order = (await readShapes(page)).map((s) => s.id)
+		expect(order.indexOf(governance)).toBeGreaterThan(order.indexOf(stream))
+		const drawn = await drawnOrder(page)
+		expect(drawn.indexOf(governance)).toBeGreaterThan(drawn.indexOf(stream))
+	})
+
+	test('A Capability Crew is drawn in front of a Platform Crew', async ({ page }) => {
+		const capability = await make(page, 'crewCapability', HERE)
+		const platform = await make(page, 'crewPlatform', HERE)
+		const order = (await readShapes(page)).map((s) => s.id)
+		expect(order.indexOf(platform)).toBeLessThan(order.indexOf(capability))
+	})
+
+	test('A post-it is in front of every unFIX shape', async ({ page }) => {
+		await make(page, 'crewCapability', HERE)
+		await seed(page, { shapes: [postIt('P0', 900, 100)] })
+		const forum = await make(page, 'forumChannel', HERE)
+		const note = await make(page, 'postIt', { x: 300, y: 560 })
+		const order = (await readShapes(page)).map((s) => s.id)
+		expect(order.indexOf(note)).toBeGreaterThan(order.indexOf(forum))
+		expect(order.indexOf('P0')).toBeLessThan(order.indexOf(note))
+	})
+})
+
+test.describe('Creating each new kind is one undo step', () => {
+	test('Undo removes a created Forum', async ({ page }) => {
+		const id = await make(page, 'forumProduct', HERE)
+		await undo(page)
+		expect(await readShapes(page)).toEqual([])
+		await expect(page.getByTestId(`shape-${id}`)).toHaveCount(0)
+	})
+
+	test('Redo gives back the same Crew', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100)] })
+		const id = await make(page, 'crewPlatform', { x: 200, y: 200 })
+		const created = await readShape(page, id)
+		const index = (await readShapes(page)).findIndex((s) => s.id === id)
+		await undo(page)
+		await expect(page.getByTestId(`shape-${id}`)).toHaveCount(0)
+		await redo(page)
+		expect(await readShape(page, id)).toEqual(created)
+		expect((await readShapes(page)).findIndex((s) => s.id === id)).toBe(index)
+	})
+})

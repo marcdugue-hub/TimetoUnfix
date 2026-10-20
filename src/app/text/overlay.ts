@@ -6,6 +6,17 @@ import { textExtensions } from './extensions'
 import type { TextSpec } from './fit'
 import type { TextCodec, TextLayout } from './layout'
 
+/** The rectangle of the text inside a box: the box less the insets of the kind, in document units. */
+function areaOf(box: { w: number; h: number }, spec: TextSpec) {
+	const { top, right, bottom, left } = spec.area
+	return {
+		x: left,
+		y: top,
+		w: Math.max(0, box.w - left - right),
+		h: Math.max(0, box.h - top - bottom),
+	}
+}
+
 /** The box of the shape being edited, in document units. */
 export interface EditBox {
 	id: string
@@ -49,9 +60,12 @@ export class TextOverlay {
 		return this.box?.id ?? null
 	}
 
-	/** The height the open shape is drawn with: the document's, or more if the text needs it. */
+	/**
+	 * The height the open shape is drawn with: the document's, or more if its text needs it. Only
+	 * a kind whose text grows its shape (the post-it) is drawn higher; a label never is.
+	 */
 	get drawnHeight(): number {
-		return Math.max(this.box?.h ?? 0, this.height)
+		return this.spec?.grow ? Math.max(this.box?.h ?? 0, this.height) : (this.box?.h ?? 0)
 	}
 
 	/** The editor of the open shape, for the toolbar. */
@@ -84,8 +98,8 @@ export class TextOverlay {
 		this.element = element
 		this.editor = new Editor({
 			element,
-			extensions: textExtensions(),
-			content: toDoc(this.codec.read(text)),
+			extensions: textExtensions(spec.align),
+			content: toDoc(this.codec.read(text), spec.align),
 			editorProps: {
 				attributes: {
 					class: 'rich-text',
@@ -103,15 +117,22 @@ export class TextOverlay {
 		onChange(this.refit())
 	}
 
-	/** Puts the editor over the shape again, after a move of the camera or a change of the shape. */
+	/**
+	 * Puts the editor over the text area of the shape again, after a move of the camera or a change
+	 * of the shape. The area is the box less the insets of the kind, so that the editor, the drawn
+	 * text and the fit agree (design D6).
+	 */
 	place(box: EditBox, camera: Camera): void {
 		const element = this.element
 		if (!element) return
 		this.box = box
-		element.style.left = `${(box.x - camera.x) * camera.zoom}px`
-		element.style.top = `${(box.y - camera.y) * camera.zoom}px`
-		element.style.width = `${box.w}px`
-		element.style.height = `${Math.max(box.h, this.height)}px`
+		const area = this.spec ? areaOf({ w: box.w, h: this.drawnHeight }, this.spec) : null
+		const left = area?.x ?? 0
+		const top = area?.y ?? 0
+		element.style.left = `${(box.x + left - camera.x) * camera.zoom}px`
+		element.style.top = `${(box.y + top - camera.y) * camera.zoom}px`
+		element.style.width = `${area?.w ?? box.w}px`
+		element.style.height = `${area?.h ?? this.drawnHeight}px`
 		element.style.transform = `scale(${camera.zoom})`
 	}
 
@@ -120,7 +141,9 @@ export class TextOverlay {
 		const { editor, box, spec } = this
 		if (!editor || !box || !spec) return { text: '', minHeight: 0 }
 		const text = this.codec.write(fromDoc(editor.getJSON()))
-		return { text, minHeight: this.layout.needed(spec, text, box.w) }
+		// Only a text that grows its shape reports a height; the core ignores it for a label.
+		const minHeight = spec.grow ? this.layout.needed(spec, text, areaOf(box, spec).w) : 0
+		return { text, minHeight }
 	}
 
 	close(): void {
@@ -142,13 +165,24 @@ export class TextOverlay {
 		const { editor, box, spec, element } = this
 		if (!editor || !box || !spec || !element) return 0
 		const text = this.codec.write(fromDoc(editor.getJSON()))
-		const size = this.layout.fit(spec, text, box.w, box.h)
+		const area = areaOf(box, spec)
+		const size = this.layout.fit(spec, text, area.w, area.h)
 		const dom = editor.view.dom as HTMLElement
 		dom.style.fontSize = `${size}px`
 		dom.style.padding = `${spec.padding}px`
+		dom.style.color = spec.color
+		dom.style.textAlign = spec.align
 		dom.setAttribute('data-fontsize', String(size))
-		this.height = Math.max(box.h, this.layout.needed(spec, text, box.w))
-		element.style.height = `${this.height}px`
+		if (spec.grow) {
+			this.height = Math.max(box.h, this.layout.needed(spec, text, area.w))
+			element.style.height = `${this.height}px`
+		} else {
+			// A label is cut at the edge of its area: the editor keeps the size of the area.
+			this.height = box.h
+			element.style.height = `${area.h}px`
+			dom.style.overflow = 'hidden'
+			dom.style.height = `${area.h}px`
+		}
 		return this.height
 	}
 }
