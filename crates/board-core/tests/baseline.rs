@@ -23,6 +23,7 @@ fn baseline() -> Document {
             w: 200.0,
             h: 200.0,
             rotation: 0.0,
+            text: None,
         });
         for i in 0..19 {
             shapes.push(Shape {
@@ -34,6 +35,7 @@ fn baseline() -> Document {
                 w: 80.0,
                 h: 8.0,
                 rotation: 0.0,
+                text: None,
             });
         }
     }

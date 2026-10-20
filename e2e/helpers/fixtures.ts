@@ -17,6 +17,13 @@ export function turf(id: string, x: number, y: number, w: number, h: number): Sh
 	return { id, kind: 'turf', x, y, w, h }
 }
 
+/** A post-it: the free kind that carries text (a string in the format of `rich-text`) and can be resized. */
+export function postIt(id: string, x: number, y: number, w = 200, h = 200, text?: string): Shape {
+	return text === undefined
+		? { id, kind: 'postIt', x, y, w, h }
+		: { id, kind: 'postIt', x, y, w, h, text }
+}
+
 export function base(id: string, x: number, y: number, w = 200, h = 200): Shape {
 	return { id, kind: 'base', x, y, w, h }
 }

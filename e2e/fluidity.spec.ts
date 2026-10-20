@@ -3,16 +3,19 @@ import { expect, test } from '@playwright/test'
 import type { PerfStats } from '../src/app/board/gateway'
 import {
 	baselineDocument,
+	click,
 	leftOf,
 	moveTo,
 	openEditor,
 	type Pt,
+	postIt,
 	press,
 	readShape,
 	release,
 	seed,
 	setCamera,
 	wheel,
+	words,
 } from './helpers'
 
 /**
@@ -59,6 +62,21 @@ async function idleFrame(page: Page): Promise<number> {
 function expectFramesFluid(testInfo: TestInfo, stats: PerfStats, idle: number): void {
 	if (process.env.CI && testInfo.project.name.startsWith('webkit')) return
 	expect(median(stats.frames)).toBeLessThanOrEqual(idle * FRAME_TOLERANCE)
+}
+
+/**
+ * The handling-time limit of a resize of a shape with text, which measures the text at every move
+ * (rich-post-it, design D4). It is the limit of the spec everywhere except WebKit on a CI runner,
+ * where that layout, done in software on a shared machine, takes about 11 ms at p95 (3 to 4 ms on
+ * a development machine): twice that of the other scenarios there. Decided by the owner on
+ * 2026-10-20 (decision 0013). The core and the boundary still take under 1 ms of it.
+ */
+const TEXT_RESIZE_CI_WEBKIT_P95_MS = 16
+
+function textResizeLimit(testInfo: TestInfo): number {
+	return process.env.CI && testInfo.project.name.startsWith('webkit')
+		? TEXT_RESIZE_CI_WEBKIT_P95_MS
+		: MOVE_P95_MS
 }
 
 async function prepare(page: Page): Promise<void> {
@@ -146,6 +164,31 @@ test.describe('Interaction stays fluid at baseline size', () => {
 		}
 		const stats = await stopPerf(page)
 		await report('camera zoom', idle, stats, testInfo)
+		expectFramesFluid(testInfo, stats, idle)
+	})
+
+	test('Resize of a shape with text at baseline size', async ({ page }, testInfo) => {
+		await prepare(page)
+		const doc = baselineDocument()
+		// A post-it with a paragraph of 200 words, far from the Bases, resized by its corner: each
+		// move measures the text at the new width and hands the measure back to the core.
+		doc.shapes.push(postIt('PT', 1800, 100, 300, 400, words(200)))
+		await seed(page, doc)
+		await setCamera(page, { x: 0, y: 0, zoom: 0.6 })
+		await page.waitForTimeout(300)
+		await click(page, { x: 1950, y: 300 })
+		const idle = await idleFrame(page)
+		await startPerf(page)
+		await press(page, { x: 2100, y: 500 })
+		for (let i = 1; i <= MOVES; i++)
+			await moveTo(page, { x: 2100 + (250 * i) / MOVES, y: 500 + (200 * i) / MOVES }, 1)
+		const grown = await readShape(page, 'PT')
+		await release(page)
+		const stats = await stopPerf(page)
+		await report('resize of a shape with text', idle, stats, testInfo)
+		expect(grown.w).toBeGreaterThan(500)
+		expect(stats.moves.length).toBeGreaterThanOrEqual(MOVES)
+		expect(percentile(stats.moves, 0.95)).toBeLessThanOrEqual(textResizeLimit(testInfo))
 		expectFramesFluid(testInfo, stats, idle)
 	})
 })

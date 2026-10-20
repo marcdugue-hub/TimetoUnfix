@@ -6,24 +6,31 @@ import {
 	click,
 	createShape,
 	drag,
+	editingId,
+	isMac,
 	manifestOf,
 	NOW,
 	openEditor,
 	openFile,
+	postIt,
 	readAssets,
 	readCamera,
 	readDocument,
 	readHistory,
+	readShape,
 	readShapes,
 	readTtufx,
 	saveFile,
+	screenBox,
 	seed,
 	seedAsset,
 	selectedIds,
 	setCamera,
 	sha256,
+	textBox,
 	undo,
 	wheel,
+	words,
 } from './helpers'
 
 const LATER = '2026-04-02T11:30:00Z'
@@ -339,5 +346,123 @@ test.describe('Assets travel inside the file', () => {
 		const read = readTtufx((await saveFile(page)).bytes)
 		expect(read.names).toContain(`assets/${id}.png`)
 		expect(read.assets[`${id}.png`]).toEqual(PNG)
+	})
+})
+
+test.describe('The text of a shape travels in the file', () => {
+	test.beforeEach(async ({ page }) => {
+		await fresh(page)
+		await seed(page, { shapes: [] })
+	})
+
+	/** Opens the post-it P for editing, with the caret at the end of its text. */
+	async function openP(page: Page): Promise<void> {
+		await click(page, { x: 200, y: 200 })
+		await page.keyboard.press('Enter')
+		expect(await editingId(page)).toBe('P')
+	}
+
+	test('A text survives a save and an open', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100, 300, 300)] })
+		await openP(page)
+		const accel = (await isMac(page)) ? 'Meta' : 'Control'
+		await page.keyboard.type('# Titre')
+		await page.keyboard.press('Enter')
+		await page.keyboard.type('- Point')
+		await page.keyboard.press('Enter')
+		await page.keyboard.press('Enter')
+		await page.keyboard.type('mot ')
+		await page.keyboard.insertText('🙂')
+		await page.keyboard.press(`${accel}+Shift+e`)
+		await page.keyboard.press('Enter')
+		await page.keyboard.type('site')
+		for (let i = 0; i < 4; i++) await page.keyboard.press('Shift+ArrowLeft')
+		await expect
+			.poll(() => page.evaluate(() => window.__e2e?.readEditorSelection()?.text))
+			.toBe('site')
+		await page.getByTestId('toolbar-link').click()
+		await page.getByTestId('toolbar-link-input').fill('https://exemple.org')
+		await page.keyboard.press('Enter')
+		await page.keyboard.press('Escape')
+		expect(await editingId(page)).toBeNull()
+		const written = (await readShape(page, 'P')).text ?? ''
+		expect(written).toContain('# Titre\n- Point\n')
+		expect(written).toContain('::center:: mot 🙂\n::center:: [site](https://exemple.org)')
+
+		const file = await saveFile(page)
+		await fresh(page)
+		await openFile(page, file.bytes, file.name)
+		expect((await readShape(page, 'P')).text).toBe(written)
+		const drawn = page.getByTestId('text-P')
+		await expect(drawn.locator('h1')).toHaveText('Titre')
+		await expect(drawn.locator('li')).toHaveText('Point')
+		await expect(drawn.locator('a')).toHaveAttribute('href', 'https://exemple.org')
+		await expect(drawn).toContainText('🙂')
+	})
+
+	test('The size of a grown post-it survives', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100)] })
+		await openP(page)
+		await page.keyboard.insertText(words(200))
+		await page.keyboard.press('Escape')
+		const grown = await readShape(page, 'P')
+		expect(grown.h).toBeGreaterThan(200)
+		const file = await saveFile(page)
+		await fresh(page)
+		await openFile(page, file.bytes, file.name)
+		const reopened = await readShape(page, 'P')
+		expect(reopened.h).toBe(grown.h)
+		expect(reopened.text).toBe(grown.text)
+		const box = await screenBox(page, 'P')
+		const text = await textBox(page, 'P')
+		expect(text).not.toBeNull()
+		expect((text?.y ?? 0) + (text?.h ?? 0)).toBeLessThanOrEqual(box.y + box.h + 1)
+	})
+
+	test('A document without text still opens', async ({ page }) => {
+		const shapes = [
+			{ id: 'base-0', kind: 'base', x: 10, y: 20, w: 200, h: 200 },
+			{ id: 'crewBar-1', kind: 'crewBar', parent: 'base-0', x: 20, y: 30, w: 100, h: 20 },
+		]
+		const bytes = buildTtufx({ document: { shapes, nextId: 2 } as never })
+		await openFile(page, bytes)
+		await expect(alert(page)).toHaveCount(0)
+		const opened = await readShapes(page)
+		expect(opened).toHaveLength(2)
+		for (const shape of opened) expect(shape).not.toHaveProperty('text')
+		expect(opened.map((s) => [s.id, s.x, s.y])).toEqual([
+			['base-0', 10, 20],
+			['crewBar-1', 20, 30],
+		])
+	})
+
+	test('A shape with no text has no text field', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100)] })
+		const saved = readTtufx((await saveFile(page)).bytes)
+		const shape = saved.document.shapes[0]
+		expect(shape).toMatchObject({ id: 'P', x: 100, y: 100, w: 200, h: 200 })
+		expect(shape).not.toHaveProperty('text')
+	})
+
+	test('The font size is not in the file', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100, 200, 200, 'un **mot**')] })
+		const read = readTtufx((await saveFile(page)).bytes)
+		expect(read.document.shapes[0]).toHaveProperty('text', 'un **mot**')
+		expect(JSON.stringify(read.document)).not.toMatch(/font/i)
+		const allowed = ['id', 'kind', 'parent', 'x', 'y', 'w', 'h', 'rotation', 'text']
+		for (const key of Object.keys(read.document.shapes[0] ?? {})) expect(allowed).toContain(key)
+		expect(read.readme).not.toContain('un **mot**')
+	})
+
+	test('Saving a text is repeatable', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				postIt('P', 100, 100, 200, 200, '# Titre\n- **gras** 🙂'),
+				postIt('Q', 400, 100, 200, 250, '::center:: [lien](https://unfix.com)'),
+			],
+		})
+		const first = await saveFile(page)
+		const second = await saveFile(page)
+		expect(Buffer.from(second.bytes).equals(Buffer.from(first.bytes))).toBe(true)
 	})
 })

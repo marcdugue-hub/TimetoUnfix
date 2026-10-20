@@ -5,10 +5,16 @@ import {
 	buildTtufx,
 	click,
 	createShape,
+	editingId,
+	editorSelection,
+	editorText,
+	isMac,
 	openEditor,
 	openFile,
+	postIt,
 	pressedTools,
 	readDocument,
+	readShape,
 	seed,
 	selectedIds,
 } from './helpers'
@@ -20,13 +26,13 @@ const paletteNames = (page: Page) =>
 const FRENCH = {
 	open: 'Ouvrir',
 	save: 'Enregistrer',
-	palette: ['Base', 'Turf', 'Barre Crew'],
+	palette: ['Base', 'Turf', 'Barre Crew', 'Post-it'],
 	nonOverlap: 'Les Bases ne se chevauchent pas',
 }
 const ENGLISH = {
 	open: 'Open',
 	save: 'Save',
-	palette: ['Base', 'Turf', 'Crew bar'],
+	palette: ['Base', 'Turf', 'Crew bar', 'Post-it'],
 	nonOverlap: 'Bases do not overlap',
 }
 
@@ -135,5 +141,74 @@ test.describe('The document holds no interface text', () => {
 		}
 		expect(documents[0]).toEqual(documents[1])
 		expect(JSON.stringify(documents[0])).not.toMatch(/Crew bar|Barre/)
+	})
+})
+
+test.describe('The text controls are translated', () => {
+	test.use({ locale: 'fr-CA' })
+
+	/** Opens a post-it holding `text` and selects all of it. */
+	async function openSelected(page: Page, text: string): Promise<void> {
+		await openEditor(page)
+		await seed(page, { shapes: [postIt('P', 100, 100, 200, 200, text)] })
+		await click(page, { x: 200, y: 200 })
+		await page.keyboard.press('Enter')
+		expect(await editingId(page)).toBe('P')
+		await page.keyboard.press(`${(await isMac(page)) ? 'Meta' : 'Control'}+a`)
+		await expect.poll(async () => (await editorSelection(page))?.text).toBe(text)
+	}
+
+	/** Changes the language the way a user does: a real press on the control, then a choice. */
+	async function switchLanguage(page: Page, code: 'fr' | 'en'): Promise<void> {
+		await language(page).click()
+		await language(page).selectOption(code)
+	}
+
+	test('The toolbar follows the language', async ({ page }) => {
+		await openSelected(page, 'Plan')
+		await expect(page.getByTestId('toolbar-bold')).toHaveAttribute('title', 'Gras')
+		await expect(page.getByTestId('toolbar-bullet')).toHaveAttribute('title', 'Liste à puces')
+		await switchLanguage(page, 'en')
+		await expect(page.getByTestId('toolbar-bold')).toHaveAttribute('title', 'Bold')
+		await expect(page.getByTestId('toolbar-bullet')).toHaveAttribute('title', 'Bullet list')
+	})
+
+	test('Switching while editing keeps the edit', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, { shapes: [postIt('P', 100, 100)] })
+		await click(page, { x: 200, y: 200 })
+		await page.keyboard.press('Enter')
+		await page.keyboard.type('Plan')
+		await page.keyboard.press(`${(await isMac(page)) ? 'Meta' : 'Control'}+a`)
+		await expect.poll(async () => (await editorSelection(page))?.text).toBe('Plan')
+		const before = await readDocument(page)
+		await switchLanguage(page, 'en')
+		expect(await editingId(page)).toBe('P')
+		expect(await editorText(page)).toBe('Plan')
+		expect((await editorSelection(page))?.text).toBe('Plan')
+		await expect(page.getByTestId('text-toolbar')).toHaveAccessibleName('Text formatting')
+		expect(await readDocument(page)).toEqual(before)
+	})
+
+	test('The post-it keeps its name', async ({ page }) => {
+		await openEditor(page)
+		await expect(page.getByTestId('palette-postIt')).toHaveText('Post-it')
+		await switchLanguage(page, 'en')
+		await expect(page.getByTestId('palette-postIt')).toHaveText('Post-it')
+	})
+
+	test('The text is not translated', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, { shapes: [postIt('P', 100, 100, 200, 200, 'Bonjour')] })
+		await switchLanguage(page, 'en')
+		expect((await readShape(page, 'P')).text).toBe('Bonjour')
+		await expect(page.getByTestId('text-P')).toHaveText('Bonjour')
+	})
+
+	test('The link field is translated', async ({ page }) => {
+		await openSelected(page, 'Plan')
+		await page.getByTestId('toolbar-link').click()
+		await expect(page.getByTestId('toolbar-link-input')).toHaveAccessibleName('Adresse du lien')
+		await expect(page.getByTestId('toolbar-link')).toHaveAttribute('title', 'Lien')
 	})
 })

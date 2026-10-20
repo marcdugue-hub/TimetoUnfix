@@ -16,5 +16,6 @@ Short architecture decision records. Not loaded by default: read the one you nee
 | [0010](0010-drop-tldraw-own-board.md) | Drop tldraw (license tied to a domain), build our own board; Rust/WASM core | Accepted |
 | [0011](0011-core-spike-findings.md) | Core spike: verdict per risk for the Rust/WASM core, measures, carried risks | Accepted |
 | [0012](0012-file-format-and-layering.md) | The `.ttufx` file (ZIP), strict layers enforced by crates, open shape kinds, ids and history, measures | Accepted |
+| [0013](0013-rich-text-and-edit-mode.md) | Rich text as a Markdown-inspired string owned by the core, edit mode, text measures as data, fit in the view, TipTap overlay, generic resize, measures | Accepted |
 
 Dates: all decided on 2026-10-11 during the initial discovery session and the spike that followed.

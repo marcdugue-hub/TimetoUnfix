@@ -10,7 +10,9 @@ use tsify::Tsify;
 
 pub mod definitions;
 
-pub use definitions::{Definitions, Primitive, Role, ShapeDef, Size, Style, definition};
+pub use definitions::{
+    Definitions, Primitive, ResizeSpec, Role, ShapeDef, Size, Style, TextSpec, definition,
+};
 
 /// Stable identifier of a shape. Ids come from the seeded document, never from a random source.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -57,6 +59,12 @@ pub struct Shape {
     pub h: f64,
     #[serde(default)]
     pub rotation: f64,
+    /// The text of the shape, in the format of `board-core/src/richtext.rs`. The model holds
+    /// the string and nothing else about it. A shape without text writes no field, so that
+    /// documents written before text existed read and write back unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub text: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -138,6 +146,7 @@ mod tests {
             w: 10.0,
             h: 10.0,
             rotation: 0.0,
+            text: None,
         }
     }
 
@@ -199,5 +208,33 @@ mod tests {
         for absent in ["meta", "author", "title", "createdAt", "Ada"] {
             assert!(!json.contains(absent), "{json} holds {absent}");
         }
+    }
+
+    #[test]
+    fn a_shape_has_no_text_by_default_and_an_old_document_reads() {
+        let doc: Document = serde_json::from_str(
+            r#"{"shapes":[{"id":"a","kind":"base","x":0,"y":0,"w":10,"h":10,"rotation":0}]}"#,
+        )
+        .unwrap();
+        assert_eq!(doc.shapes[0].text, None);
+    }
+
+    #[test]
+    fn a_shape_without_text_writes_no_text_field() {
+        let json = serde_json::to_string(&shape("a", "postIt", None)).unwrap();
+        assert!(!json.contains("text"), "{json}");
+    }
+
+    #[test]
+    fn a_text_round_trips_exactly_with_its_numbers() {
+        let mut s = shape("a", "postIt", None);
+        s.x = 0.1 + 0.2;
+        s.h = 233.33333333333334;
+        s.text = Some("# Titre\n::center:: **gras** \u{1F600} \\ \"q\"".to_owned());
+        let json = serde_json::to_string(&s).unwrap();
+        let back: Shape = serde_json::from_str(&json).unwrap();
+        assert_eq!(back, s);
+        assert_eq!(back.x.to_bits(), s.x.to_bits());
+        assert_eq!(back.h.to_bits(), s.h.to_bits());
     }
 }

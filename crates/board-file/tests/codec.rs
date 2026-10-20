@@ -24,6 +24,7 @@ fn shape(id: &str, kind: &str, parent: Option<&str>, x: f64, y: f64) -> Shape {
         w: 100.0,
         h: 50.0,
         rotation: 0.0,
+        text: None,
     }
 }
 
@@ -305,6 +306,105 @@ fn numbers_reopen_bit_for_bit() {
             assert_eq!(x.to_bits(), y.to_bits(), "{x} != {y}");
         }
     }
+}
+
+/// Every kind of character a text may hold: line feeds, accents, an emoji, and the characters
+/// of the text format.
+const RICH: &str = "# Titre é\n- **gras** *italique* ++souligné++\n::center:: [lien](https://unfix.com) 🙂\n\\* 2 * 3\n";
+
+fn post_it(id: &str, text: Option<&str>) -> Shape {
+    let mut s = shape(id, "postIt", None, 40.5, 60.25);
+    s.w = 200.0;
+    s.h = 341.75;
+    s.text = text.map(str::to_owned);
+    s
+}
+
+fn with_texts() -> Document {
+    let mut doc = sample();
+    doc.shapes.push(post_it("postIt-2", Some(RICH)));
+    doc.shapes.push(post_it("postIt-3", None));
+    doc.next_id = 4;
+    doc
+}
+
+fn document_value(bytes: &[u8]) -> serde_json::Value {
+    serde_json::from_slice(&entry(bytes, "document.json")).expect("a JSON document")
+}
+
+#[test]
+fn a_text_reopens_character_for_character_with_its_size() {
+    let doc = with_texts();
+    let opened = decode(&save(&doc)).unwrap().document;
+    let text = opened.shapes[2].text.as_deref();
+    assert_eq!(text, Some(RICH));
+    assert_eq!(opened.shapes[2].h.to_bits(), 341.75_f64.to_bits());
+    assert_eq!(opened.shapes[3].text, None);
+}
+
+#[test]
+fn a_shape_with_no_text_has_no_text_field() {
+    let value = document_value(&save(&with_texts()));
+    let shapes = value["shapes"].as_array().expect("shapes");
+    assert!(shapes[0].get("text").is_none());
+    assert!(shapes[3].get("text").is_none(), "{}", shapes[3]);
+    assert_eq!(shapes[2]["text"], RICH);
+    assert_eq!(shapes[3]["w"], 200.0);
+}
+
+#[test]
+fn no_font_size_is_written() {
+    let file = save(&with_texts());
+    let text = String::from_utf8(entry(&file, "document.json")).unwrap();
+    assert!(!text.contains("font"), "{text}");
+    let value = document_value(&file);
+    for shape in value["shapes"].as_array().unwrap() {
+        let keys: Vec<&str> = shape
+            .as_object()
+            .unwrap()
+            .keys()
+            .map(String::as_str)
+            .collect();
+        for key in keys {
+            assert!(
+                [
+                    "id", "kind", "parent", "x", "y", "w", "h", "rotation", "text"
+                ]
+                .contains(&key),
+                "unexpected field `{key}`"
+            );
+        }
+    }
+}
+
+#[test]
+fn the_readme_holds_no_text_of_a_shape() {
+    let file = save(&with_texts());
+    let readme = String::from_utf8(entry(&file, "README.md")).unwrap();
+    assert!(!readme.contains("Titre"));
+    assert!(!readme.contains("unfix.com"));
+}
+
+#[test]
+fn two_saves_of_texts_at_the_same_time_are_identical() {
+    let doc = with_texts();
+    assert_eq!(save(&doc), save(&doc));
+}
+
+#[test]
+fn a_document_written_before_text_existed_opens_with_no_text() {
+    let before = br#"{"shapes":[
+        {"id":"base-0","kind":"base","x":10.0,"y":20.0,"w":100.0,"h":50.0,"rotation":0.0},
+        {"id":"crewBar-1","kind":"crewBar","parent":"base-0","x":15.5,"y":25.25,"w":100.0,"h":50.0,"rotation":0.0}
+    ],"nextId":2}"#;
+    let file = archive(&[
+        ("manifest.json", &manifest_json(1)),
+        ("document.json", before),
+        ("README.md", b"# README"),
+    ]);
+    let opened = decode(&file).unwrap().document;
+    assert_eq!(opened.shapes.len(), 2);
+    assert!(opened.shapes.iter().all(|s| s.text.is_none()));
 }
 
 #[test]

@@ -113,6 +113,15 @@ export async function selectedIds(page: Page): Promise<string[]> {
 	})
 }
 
+/** The id of the shape open for editing, or null. */
+export async function editingId(page: Page): Promise<string | null> {
+	return page.evaluate(() => {
+		const hook = window.__e2e
+		if (!hook) throw new Error('hook not ready')
+		return hook.readEditing()
+	})
+}
+
 export async function eventLog(page: Page): Promise<Input[]> {
 	return page.evaluate(() => window.__e2e?.eventLog() ?? [])
 }
@@ -139,4 +148,124 @@ export async function lastPressInDocument(page: Page): Promise<Pt> {
 	if (press?.type !== 'pointerDown') throw new Error('no pointer press was recorded')
 	const cam = await readCamera(page)
 	return { x: press.x / cam.zoom + cam.x, y: press.y / cam.zoom + cam.y }
+}
+
+/** The font size the page drew the text of a shape with, in document units, or null if no text is drawn. */
+export async function fontSizeOf(page: Page, id: string): Promise<number | null> {
+	const text = page.getByTestId(`text-${id}`)
+	if ((await text.count()) === 0) return null
+	return Number(await text.getAttribute('data-fontsize'))
+}
+
+/** The box of the characters drawn for a shape, in client pixels, or null if no text is drawn. */
+export async function textBox(page: Page, id: string): Promise<Rect | null> {
+	return page.evaluate((shapeId) => {
+		const el = document.querySelector(`[data-testid="text-${shapeId}"]`)
+		if (!el) return null
+		const range = document.createRange()
+		range.selectNodeContents(el)
+		const r = range.getBoundingClientRect()
+		return { x: r.left, y: r.top, w: r.width, h: r.height }
+	}, id)
+}
+
+/** The box of a shape on the screen, from the document and the camera. */
+export async function screenBox(page: Page, id: string): Promise<Rect> {
+	const s = await readShape(page, id)
+	const at = await toScreen(page, { x: s.x, y: s.y })
+	const zoom = (await readCamera(page)).zoom
+	return { x: at.x, y: at.y, w: s.w * zoom, h: s.h * zoom }
+}
+
+/** A text of `n` words, for a paragraph that fills a post-it. */
+export function words(n: number): string {
+	return Array.from({ length: n }, (_, i) => `mot${i % 10}`).join(' ')
+}
+
+/** The font size a text would get in a box, computed afresh by the page. */
+export async function fitFor(
+	page: Page,
+	text: string,
+	w: number,
+	h: number,
+	kind = 'postIt',
+): Promise<number | null> {
+	return page.evaluate(
+		([k, t, bw, bh]) =>
+			window.__e2e?.fit(k as string, t as string, bw as number, bh as number) ?? null,
+		[kind, text, w, h] as const,
+	)
+}
+
+/** The text shown by the text editor that is open, or null when none is. */
+export async function editorText(page: Page): Promise<string | null> {
+	const input = page.getByTestId('text-editor-input')
+	if ((await input.count()) === 0) return null
+	return input.evaluate((el) => (el as HTMLElement).innerText.replace(/\n$/, ''))
+}
+
+/** The `data-fontsize` of the text editor that is open. */
+export async function editorFontSize(page: Page): Promise<number | null> {
+	const input = page.getByTestId('text-editor-input')
+	if ((await input.count()) === 0) return null
+	return Number(await input.getAttribute('data-fontsize'))
+}
+
+/**
+ * The first word of each line of the text drawn in an element, found from the position of every
+ * word: two words are on the same line when their tops are the same.
+ */
+export async function lineStarts(page: Page, selector: string): Promise<string[]> {
+	return page.evaluate((sel) => {
+		const root = document.querySelector(sel)
+		if (!root) return []
+		const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+		const starts: string[] = []
+		let lastTop: number | null = null
+		for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+			const text = node.textContent ?? ''
+			for (const m of text.matchAll(/\S+/g)) {
+				const range = document.createRange()
+				range.setStart(node, m.index ?? 0)
+				range.setEnd(node, (m.index ?? 0) + m[0].length)
+				const top = Math.round(range.getBoundingClientRect().top)
+				if (lastTop === null || Math.abs(top - lastTop) > 2) {
+					starts.push(m[0])
+					lastTop = top
+				}
+			}
+		}
+		return starts
+	}, selector)
+}
+
+/**
+ * The words of the text in an element that are cut in the middle by a line break: a word whose
+ * characters are on two lines. A hyphen is a place where a line may break, so the pieces of a
+ * hyphenated word are tested apart.
+ */
+export async function brokenWords(page: Page, selector: string): Promise<string[]> {
+	return page.evaluate((sel) => {
+		const root = document.querySelector(sel)
+		if (!root) return []
+		const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+		const broken: string[] = []
+		for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+			for (const m of (node.textContent ?? '').matchAll(/[^\s-]+/g)) {
+				const range = document.createRange()
+				range.setStart(node, m.index ?? 0)
+				range.setEnd(node, (m.index ?? 0) + m[0].length)
+				const lines = new Set([...range.getClientRects()].map((r) => Math.round(r.top)))
+				if (lines.size > 1) broken.push(m[0])
+			}
+		}
+		return broken
+	}, selector)
+}
+
+/** What the text editor itself holds as its selection (not the browser's). */
+export async function editorSelection(
+	page: Page,
+): Promise<{ from: number; to: number; text: string } | null> {
+	return page.evaluate(() => window.__e2e?.readEditorSelection() ?? null)
 }

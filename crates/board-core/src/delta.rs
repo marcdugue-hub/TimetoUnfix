@@ -59,4 +59,12 @@ pub struct Delta {
     pub non_overlap: bool,
     /// The kind of the armed creation tool, if any, so that the page marks the pressed button.
     pub tool: Option<String>,
+    /// The page draws the eight resize handles around the selected shape: it is the only selected
+    /// shape, its kind can be resized, and nothing is being dragged.
+    pub handles: bool,
+    /// The shape open for editing, so that the page mounts the text editor over it.
+    pub editing: Option<ShapeId>,
+    /// The shape under a resize that has started, so that the page can measure its text at the
+    /// new width and hand the measure back (`Input::TextMeasured`).
+    pub resizing: Option<ShapeId>,
 }

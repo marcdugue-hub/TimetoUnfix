@@ -6,6 +6,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use self::resizing::Resizing;
+use self::text_edit::Click;
 use crate::delta::{Camera, Delta, Outline};
 use crate::geometry::{
     BoxSpec, Part, Poly, Pt, TranslateClamp, distance_to_outline, ellipse_polygon, point_in_convex,
@@ -35,6 +37,10 @@ struct Pointing {
     target: Option<ShapeId>,
     press_screen: Pt,
     press_doc: Pt,
+    /// Time of the press, for the double click.
+    press_t: f64,
+    /// The press had Shift held: it is a selection command and never part of a double click.
+    shift: bool,
     /// Shift-press on a selected shape: it leaves the selection on release unless dragged.
     deselect_on_release: bool,
     /// Press on a shape of a multi-selection: it becomes the only selected shape on release
@@ -69,6 +75,8 @@ enum Gesture {
     Creating(Creating),
     Pointing(Pointing),
     Translating(Translating),
+    /// A press on a handle of the selected shape (see `editor_resize.rs`).
+    Resizing(Resizing),
     /// Escape was pressed: ignore everything until the pointer is released.
     Canceled,
 }
@@ -86,6 +94,10 @@ pub struct Editor {
     /// it stays small across the WASM boundary and in fixtures.
     assets: BTreeMap<String, Vec<u8>>,
     gesture: Gesture,
+    /// The shape open for editing. Session state like the selection: never a record.
+    editing: Option<ShapeId>,
+    /// The last click on a shape, to recognize a double click.
+    last_click: Option<Click>,
     dirty: BTreeSet<ShapeId>,
     order_dirty: bool,
     reset: bool,
@@ -133,6 +145,8 @@ impl Editor {
         self.selection.clear();
         self.tool = None;
         self.gesture = Gesture::Idle;
+        self.editing = None;
+        self.last_click = None;
         self.dirty = self.doc.shapes.iter().map(|s| s.id.clone()).collect();
         self.order_dirty = true;
         self.reset = true;
@@ -180,15 +194,29 @@ impl Editor {
 
     /// Handles one raw input event and returns what the page must redraw.
     pub fn handle(&mut self, input: Input) -> Delta {
+        // While a shape is open the keyboard and the pointer belong to its text. The wheel stays
+        // with the board, so that the camera still moves.
+        if self.editing.is_some()
+            && matches!(
+                input,
+                Input::PointerDown { .. }
+                    | Input::PointerMove { .. }
+                    | Input::PointerUp { .. }
+                    | Input::KeyDown { .. }
+                    | Input::KeyUp { .. }
+            )
+        {
+            return self.take_delta();
+        }
         match input {
             Input::PointerDown {
                 x,
                 y,
                 button: 0,
                 mods,
-                ..
-            } => self.pointer_down(pt(x, y), mods),
-            Input::PointerMove { x, y, .. } => self.pointer_move(pt(x, y)),
+                t,
+            } => self.pointer_down(pt(x, y), mods, t),
+            Input::PointerMove { x, y, mods, .. } => self.pointer_move(pt(x, y), mods),
             Input::PointerUp { button: 0, .. } => self.pointer_up(),
             Input::Wheel {
                 x, y, dx, dy, mods, ..
@@ -196,6 +224,15 @@ impl Editor {
             Input::KeyDown { key, mods, .. } => self.key_down(&key, mods),
             Input::SetNonOverlap { enabled, .. } => self.doc.settings.non_overlap = enabled,
             Input::SetTool { kind, .. } => self.set_tool(kind),
+            Input::TextMeasured {
+                id,
+                width,
+                min_height,
+                ..
+            } => self.text_measured(&id, width, min_height),
+            Input::CommitText {
+                text, min_height, ..
+            } => self.commit_text(&text, min_height),
             Input::PointerDown { .. } | Input::PointerUp { .. } | Input::KeyUp { .. } => {}
         }
         self.take_delta()
@@ -313,6 +350,9 @@ impl Editor {
             can_redo: self.history.can_redo(),
             non_overlap: self.doc.settings.non_overlap,
             tool: self.tool.as_ref().map(|k| k.0.clone()),
+            handles: self.handles_visible(),
+            editing: self.editing.clone(),
+            resizing: self.resizing_shape(),
         }
     }
 
@@ -336,7 +376,7 @@ impl Editor {
 
     // ------------------------------------------------------------------ pointer
 
-    fn pointer_down(&mut self, screen: Pt, mods: Mods) {
+    fn pointer_down(&mut self, screen: Pt, mods: Mods, t: f64) {
         if !matches!(self.gesture, Gesture::Idle) {
             return;
         }
@@ -348,6 +388,9 @@ impl Editor {
                 press_screen: screen,
                 press_doc,
             });
+            return;
+        }
+        if self.press_on_handle(screen, mods) {
             return;
         }
         let target = self.hit(press_doc);
@@ -370,12 +413,14 @@ impl Editor {
             target,
             press_screen: screen,
             press_doc,
+            press_t: t,
+            shift: mods.shift,
             deselect_on_release,
             narrow_on_release,
         });
     }
 
-    fn pointer_move(&mut self, screen: Pt) {
+    fn pointer_move(&mut self, screen: Pt, mods: Mods) {
         match std::mem::take(&mut self.gesture) {
             Gesture::Pointing(p) => {
                 let (dx, dy) = (screen.x - p.press_screen.x, screen.y - p.press_screen.y);
@@ -390,6 +435,10 @@ impl Editor {
             Gesture::Translating(mut t) => {
                 self.translate(&mut t, screen);
                 self.gesture = Gesture::Translating(t);
+            }
+            Gesture::Resizing(mut r) => {
+                self.resize_move(&mut r, screen, mods);
+                self.gesture = Gesture::Resizing(r);
             }
             Gesture::Creating(c) => {
                 let (dx, dy) = (screen.x - c.press_screen.x, screen.y - c.press_screen.y);
@@ -411,16 +460,23 @@ impl Editor {
                 let entry = Entry::between(&t.snapshot, &self.doc);
                 self.history.record(entry);
             }
+            Gesture::Resizing(r) => self.finish_resize(&r),
             Gesture::Pointing(Pointing {
                 target: Some(id),
                 narrow_on_release,
                 deselect_on_release,
+                press_screen,
+                press_t,
+                shift,
                 ..
             }) => {
                 if narrow_on_release {
-                    self.selection = vec![id];
+                    self.selection = vec![id.clone()];
                 } else if deselect_on_release {
                     self.selection.retain(|s| s != &id);
+                }
+                if !shift {
+                    self.register_click(id, press_screen, press_t);
                 }
             }
             Gesture::Pointing(_) | Gesture::Canceled | Gesture::Idle => {}
@@ -548,6 +604,10 @@ impl Editor {
                     }
                     self.gesture = Gesture::Canceled;
                 }
+                Gesture::Resizing(r) => {
+                    self.cancel_resize(&r);
+                    self.gesture = Gesture::Canceled;
+                }
                 // The press already started is canceled, so its release creates nothing.
                 Gesture::Creating(_) => {
                     self.tool = None;
@@ -558,6 +618,10 @@ impl Editor {
             return;
         }
         if !matches!(self.gesture, Gesture::Idle) {
+            return;
+        }
+        if key == "enter" {
+            self.open_selected();
             return;
         }
         if key == "delete" || key == "backspace" {
@@ -589,6 +653,12 @@ impl Editor {
 
 #[path = "editor_lifecycle.rs"]
 mod lifecycle;
+
+#[path = "editor_resize.rs"]
+mod resizing;
+
+#[path = "editor_edit.rs"]
+mod text_edit;
 
 #[cfg(test)]
 #[path = "editor_tests.rs"]

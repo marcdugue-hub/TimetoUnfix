@@ -1,0 +1,54 @@
+import type { ContentMeasure } from './fit'
+
+/**
+ * Measures text with the layout engine of the page: a hidden element with the class of the
+ * drawn text, filled with the HTML of the shape. It is the one place that touches the DOM for the
+ * fit (rich-post-it, design D5). One element is reused for every measure.
+ */
+export class DomMeasure implements ContentMeasure {
+	private readonly element: HTMLDivElement
+	/** The same text with no width given and no break inside a word: its width is the widest word. */
+	private readonly words: HTMLDivElement
+	private html = ''
+	/** The widest word at each font size for the text now measured: it depends on nothing else. */
+	private readonly wordWidths = new Map<number, number>()
+
+	constructor(parent: HTMLElement = document.body) {
+		this.element = document.createElement('div')
+		this.element.className = 'rich-text'
+		this.element.setAttribute('aria-hidden', 'true')
+		this.element.style.cssText =
+			'position:fixed;left:-100000px;top:0;visibility:hidden;pointer-events:none;box-sizing:content-box;padding:0;margin:0'
+		parent.append(this.element)
+		this.words = document.createElement('div')
+		this.words.className = 'rich-text'
+		this.words.setAttribute('aria-hidden', 'true')
+		this.words.style.cssText =
+			'position:fixed;left:-100000px;top:0;visibility:hidden;pointer-events:none;box-sizing:content-box;padding:0;margin:0;width:min-content;overflow-wrap:normal'
+		parent.append(this.words)
+	}
+
+	/** Sets the text to measure, as the HTML of `richTextToHtml`. */
+	setHtml(html: string): void {
+		if (html === this.html) return
+		this.html = html
+		this.element.innerHTML = html
+		this.words.innerHTML = html
+		this.wordWidths.clear()
+	}
+
+	height(fontSize: number, width: number): number {
+		this.element.style.fontSize = `${fontSize}px`
+		this.element.style.width = `${width}px`
+		return this.element.getBoundingClientRect().height
+	}
+
+	wordWidth(fontSize: number): number {
+		const known = this.wordWidths.get(fontSize)
+		if (known !== undefined) return known
+		this.words.style.fontSize = `${fontSize}px`
+		const width = this.words.getBoundingClientRect().width
+		this.wordWidths.set(fontSize, width)
+		return width
+	}
+}

@@ -16,4 +16,9 @@ export interface HostAdapter {
 	saveFile(file: HostFile): Promise<void>
 	/** The locale of the host, as a BCP 47 tag. */
 	locale(): string
+	/**
+	 * Opens an address outside the page: a link of a text. The caller has checked the scheme (the
+	 * core owns that rule); the host only opens what it is given, in its own way.
+	 */
+	openExternal(url: string): void
 }

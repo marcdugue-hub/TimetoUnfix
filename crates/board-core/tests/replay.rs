@@ -116,3 +116,32 @@ fn replay_covers_creation_and_deletion() {
     );
     assert_replays(f);
 }
+
+/// `board-core` / Text edits and resizes replay identically / Replay with text needs no browser.
+#[test]
+fn replay_with_text_needs_no_browser() {
+    let f = fixtures()
+        .into_iter()
+        .find(|f| f.name == "post-it-text")
+        .expect("the post-it-text fixture, recorded by e2e/replay-fixtures.spec.ts");
+    // The measures the page made are data in the log, so no layout engine is needed here.
+    assert!(
+        f.log.iter().any(|i| matches!(i, Input::CommitText { .. })),
+        "the session edits a text"
+    );
+    assert!(
+        f.log
+            .iter()
+            .any(|i| matches!(i, Input::TextMeasured { .. })),
+        "the session resizes a post-it that holds a text, with the measure as data"
+    );
+    assert!(
+        f.expected
+            .document
+            .shapes
+            .iter()
+            .any(|s| s.text.as_deref() == Some("Plan")),
+        "the text is part of what is replayed"
+    );
+    assert_replays(f);
+}

@@ -1,6 +1,8 @@
 import type { Camera, Delta, Outline, Shape, ShapeDef } from '../../core-pkg/board'
+import type { TextLayout } from '../text/layout'
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
+const XHTML_NS = 'http://www.w3.org/1999/xhtml'
 const SELECTION_COLOR = '#2f80ed'
 
 function svg<K extends keyof SVGElementTagNameMap>(
@@ -49,10 +51,35 @@ function geometry(def: ShapeDef | undefined, w: number, h: number, selected: boo
 	}
 }
 
-interface Drawn {
+interface Outlined {
 	node: SVGGElement
 	signature: string
 }
+
+interface Drawn {
+	node: SVGGElement
+	/** Where the shape is: it changes at every step of a move. */
+	place: string
+	/** What it looks like: its size and its text. */
+	content: string
+}
+
+/** Side of a drawn handle and of the zone around it that shows the resize cursor, in screen pixels. */
+const HANDLE_SIZE = 8
+const HANDLE_ZONE = 12
+const HANDLE_COLOR = '#2f80ed'
+
+/** The handles, edges first so that a corner is on top of an edge when they overlap. */
+const HANDLES = [
+	{ name: 't', col: 0.5, row: 0, cursor: 'ns-resize' },
+	{ name: 'r', col: 1, row: 0.5, cursor: 'ew-resize' },
+	{ name: 'b', col: 0.5, row: 1, cursor: 'ns-resize' },
+	{ name: 'l', col: 0, row: 0.5, cursor: 'ew-resize' },
+	{ name: 'tl', col: 0, row: 0, cursor: 'nwse-resize' },
+	{ name: 'tr', col: 1, row: 0, cursor: 'nesw-resize' },
+	{ name: 'br', col: 1, row: 1, cursor: 'nwse-resize' },
+	{ name: 'bl', col: 0, row: 1, cursor: 'nesw-resize' },
+] as const
 
 /**
  * Draws the deltas of the core as SVG. It decides nothing: positions, order and selection come
@@ -62,29 +89,46 @@ export class Scene {
 	private readonly camera: SVGGElement
 	private readonly shapes: SVGGElement
 	private readonly overlay: SVGGElement
+	/** The resize handles: in screen pixels, outside the camera group, so they keep their size. */
+	private readonly handles: SVGGElement
 	private readonly drawn = new Map<string, Drawn>()
-	private readonly outlines = new Map<string, Drawn>()
+	private readonly outlines = new Map<string, Outlined>()
 	private cameraSignature = ''
+	private handlesSignature = ''
 
 	private readonly definitions = new Map<string, ShapeDef>()
+	/** The last data of every drawn shape, to draw it again when what surrounds it changes. */
+	private readonly data = new Map<string, Shape>()
+	private selection: Outline[] = []
+	/** The shape open for editing: its drawn text is hidden, the editor shows it instead. */
+	private editing: string | null = null
+	/** The height a shape open for editing needs, when it is more than the document says. */
+	private growth: { id: string; h: number } | null = null
 
-	constructor(root: SVGSVGElement, definitions: readonly ShapeDef[]) {
+	constructor(
+		root: SVGSVGElement,
+		definitions: readonly ShapeDef[],
+		private readonly layout: TextLayout,
+	) {
 		for (const def of definitions) this.definitions.set(def.key, def)
 		this.camera = svg('g')
 		this.shapes = svg('g')
 		this.overlay = svg('g', { 'pointer-events': 'none' })
 		this.camera.append(this.shapes, this.overlay)
-		root.replaceChildren(this.camera)
+		this.handles = svg('g')
+		root.replaceChildren(this.camera, this.handles)
 	}
 
 	apply(delta: Delta): void {
 		if (delta.reset) {
 			this.shapes.replaceChildren()
 			this.drawn.clear()
+			this.data.clear()
 		}
 		for (const id of delta.removed) {
 			this.drawn.get(id)?.node.remove()
 			this.drawn.delete(id)
+			this.data.delete(id)
 		}
 		for (const shape of delta.changed) this.drawShape(shape)
 		if (delta.order)
@@ -94,34 +138,124 @@ export class Scene {
 			}
 		this.drawOutlines(delta.selection)
 		this.drawCamera(delta.camera)
+		this.drawHandles(delta)
+	}
+
+	/** The shape open for editing, or none. Its drawn text is hidden while the editor shows it. */
+	setEditing(id: string | null): void {
+		const before = this.editing
+		this.editing = id
+		for (const changed of [before, id]) this.redraw(changed)
+	}
+
+	/**
+	 * The height the open shape needs to show its text, drawn at once while the user types, or
+	 * `null` to draw the height of the document. The document only learns it when the edit mode is
+	 * left.
+	 */
+	setGrowth(growth: { id: string; h: number } | null): void {
+		const before = this.growth?.id ?? null
+		this.growth = growth
+		for (const changed of [before, growth?.id ?? null]) this.redraw(changed)
+		this.drawOutlines(this.selection)
+	}
+
+	private redraw(id: string | null): void {
+		const shape = id === null ? undefined : this.data.get(id)
+		if (shape) this.drawShape(shape)
+	}
+
+	/** The height a shape is drawn with: the document's, or more if its open text needs it. */
+	private heightOf(id: string, h: number): number {
+		return this.growth?.id === id ? Math.max(h, this.growth.h) : h
 	}
 
 	private drawShape(s: Shape): void {
+		this.data.set(s.id, s)
 		const rotation = s.rotation ?? 0
-		const signature = `${s.x},${s.y},${s.w},${s.h},${rotation}`
 		let entry = this.drawn.get(s.id)
 		if (!entry) {
 			const node = svg('g', { 'data-shape-id': s.id, 'data-kind': s.kind })
 			node.setAttribute('data-testid', `shape-${s.id}`)
-			node.append(geometry(this.definitions.get(s.kind), s.w, s.h, false))
 			this.shapes.append(node)
-			entry = { node, signature: '' }
+			entry = { node, place: '', content: '' }
 			this.drawn.set(s.id, entry)
 		}
-		if (entry.signature === signature) return
-		entry.signature = signature
-		entry.node.setAttribute('transform', placement({ ...s, rotation }))
-		entry.node.replaceChildren(geometry(this.definitions.get(s.kind), s.w, s.h, false))
+		const place = `${s.x},${s.y},${rotation}`
+		if (entry.place !== place) {
+			entry.place = place
+			entry.node.setAttribute('transform', placement({ ...s, rotation }))
+		}
+		const h = this.heightOf(s.id, s.h)
+		const hidden = this.editing === s.id
+		const content = `${s.w},${h},${s.h},${s.text ?? ''},${hidden}`
+		if (entry.content !== content) {
+			entry.content = content
+			entry.node.replaceChildren(
+				geometry(this.definitions.get(s.kind), s.w, h, false),
+				...this.textNodes(s, h, hidden),
+			)
+		}
+	}
+
+	/**
+	 * The text of a shape that carries text, drawn in a `foreignObject` the size of the shape. The
+	 * font size is the largest that fits the box (derived here, never stored) and is set in
+	 * document units, so that it is the same at every zoom. The element takes no pointer event:
+	 * the shape is hit as a whole.
+	 */
+	private textNodes(s: Shape, h: number, hidden: boolean): SVGElement[] {
+		const spec = this.definitions.get(s.kind)?.text
+		if (!spec) return []
+		const text = s.text ?? ''
+		const size = this.layout.fit(spec, text, s.w, s.h)
+		const object = svg('foreignObject', {
+			width: s.w,
+			height: h,
+			style: 'overflow: visible; pointer-events: none',
+		})
+		const div = document.createElementNS(XHTML_NS, 'div') as HTMLDivElement
+		div.className = 'rich-text'
+		div.setAttribute('data-testid', `text-${s.id}`)
+		div.setAttribute('data-fontsize', String(size))
+		div.style.cssText = `box-sizing:border-box;width:${s.w}px;height:${h}px;padding:${spec.padding}px;font-size:${size}px${hidden ? ';visibility:hidden' : ''}`
+		div.innerHTML = text === '' ? '<p><br></p>' : this.layout.htmlOf(text)
+		object.append(div)
+		return [object]
+	}
+
+	/** The text string of a drawn shape, or the empty string. */
+	textOf(id: string): string {
+		return this.data.get(id)?.text ?? ''
+	}
+
+	/** The font size of a text in a box of a kind that carries text, computed afresh (for the test hook). */
+	fitFor(kind: string, text: string, w: number, h: number): number | undefined {
+		const spec = this.definitions.get(kind)?.text
+		return spec ? this.layout.fitNow(spec, text, w, h) : undefined
+	}
+
+	/**
+	 * The height that the text of a drawn shape needs at the smallest font size in a box of the
+	 * given width, or `undefined` for a shape that carries no text. The page hands it to the core
+	 * as data (`TextMeasured`), because the core has no layout.
+	 */
+	neededHeight(id: string, width: number): number | undefined {
+		const shape = this.data.get(id)
+		const spec = shape && this.definitions.get(shape.kind)?.text
+		return shape && spec ? this.layout.needed(spec, shape.text ?? '', width) : undefined
 	}
 
 	private drawOutlines(selection: Outline[]): void {
+		this.selection = selection
 		const keep = new Set(selection.map((o) => o.id))
 		for (const [id, entry] of this.outlines) {
 			if (keep.has(id)) continue
 			entry.node.remove()
 			this.outlines.delete(id)
 		}
-		for (const o of selection) {
+		for (const outline of selection) {
+			const o = { ...outline, h: this.heightOf(outline.id, outline.h) }
 			const signature = `${o.x},${o.y},${o.w},${o.h},${o.rotation}`
 			let entry = this.outlines.get(o.id)
 			if (!entry) {
@@ -136,6 +270,57 @@ export class Scene {
 			entry.node.setAttribute('transform', placement(o))
 			entry.node.replaceChildren(geometry(this.definitions.get(o.kind), o.w, o.h, true))
 		}
+	}
+
+	/**
+	 * The eight handles of the selected shape, when the core says they are offered. Each one is a
+	 * small square with a larger transparent zone around it that shows the resize cursor; which
+	 * handle a press hits is decided by the core.
+	 */
+	private drawHandles(delta: Delta): void {
+		const o = delta.handles ? delta.selection[0] : undefined
+		const c = delta.camera
+		const signature = o ? `${o.id},${o.x},${o.y},${o.w},${o.h},${c.x},${c.y},${c.zoom}` : ''
+		if (signature === this.handlesSignature) return
+		this.handlesSignature = signature
+		if (!o) {
+			this.handles.replaceChildren()
+			return
+		}
+		const nodes = HANDLES.map(({ name, col, row, cursor }) => {
+			const x = (o.x + o.w * col - c.x) * c.zoom
+			const y = (o.y + o.h * row - c.y) * c.zoom
+			const node = svg('g', { transform: `translate(${x} ${y})`, style: `cursor: ${cursor}` })
+			const zone = svg('rect', {
+				x: -HANDLE_ZONE / 2,
+				y: -HANDLE_ZONE / 2,
+				width: HANDLE_ZONE,
+				height: HANDLE_ZONE,
+				fill: 'transparent',
+			})
+			zone.setAttribute('data-testid', `handle-hit-${name}`)
+			// A blue square with a white center: no stroke, so that every engine reports 8 pixels.
+			const square = svg('rect', {
+				x: -HANDLE_SIZE / 2,
+				y: -HANDLE_SIZE / 2,
+				width: HANDLE_SIZE,
+				height: HANDLE_SIZE,
+				fill: HANDLE_COLOR,
+				'pointer-events': 'none',
+			})
+			square.setAttribute('data-testid', `handle-${name}`)
+			const center = svg('rect', {
+				x: -HANDLE_SIZE / 2 + 1.5,
+				y: -HANDLE_SIZE / 2 + 1.5,
+				width: HANDLE_SIZE - 3,
+				height: HANDLE_SIZE - 3,
+				fill: '#fff',
+				'pointer-events': 'none',
+			})
+			node.append(zone, square, center)
+			return node
+		})
+		this.handles.replaceChildren(...nodes)
 	}
 
 	private drawCamera(c: Camera): void {

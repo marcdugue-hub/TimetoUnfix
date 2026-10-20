@@ -1,15 +1,21 @@
+import type { Editor } from '@tiptap/core'
 import init, {
 	Board,
 	type Camera,
 	type Delta,
 	type Document,
 	type Input,
+	link_address,
 	type Mods,
 	type OpenCode,
 	type OpenResult,
+	read_text,
 	type ShapeDef,
+	write_text,
 } from '../../core-pkg/board'
 import type { HostAdapter } from '../../host'
+import { TextLayout } from '../text/layout'
+import { TextOverlay } from '../text/overlay'
 import { Scene } from './scene'
 
 const IS_MAC = /Mac/i.test(navigator.platform)
@@ -25,7 +31,17 @@ export interface PerfStats {
 	frames: number[]
 }
 
+/** The text being edited: its editor and where the open shape is on the board, in screen pixels. */
+export interface EditSession {
+	editor: Editor
+	anchor: { x: number; y: number; w: number; h: number }
+	/** The address a link gets from what the user typed, or nothing when its scheme is not accepted. */
+	linkAddress(input: string): string | undefined
+}
+
 export interface UiState {
+	/** The text being edited, while a shape is open for editing. */
+	editing: EditSession | null
 	nonOverlap: boolean
 	/** The kind of the armed creation tool, if any. */
 	tool: string | null
@@ -74,6 +90,10 @@ export class BoardGateway {
 	private opens = 0
 	private lastDelta: Delta | undefined
 
+	private readonly overlay: TextOverlay
+	/** The shape the overlay is open over. */
+	private overlayId: string | null = null
+
 	private constructor(
 		readonly board: Board,
 		/** The kinds the palette offers, in layer order, back to front. */
@@ -81,7 +101,16 @@ export class BoardGateway {
 		private readonly root: SVGSVGElement,
 		private readonly scene: Scene,
 		private readonly host: HostAdapter,
-	) {}
+		private readonly layout: TextLayout,
+	) {
+		this.overlay = new TextOverlay(
+			root.parentElement ?? document.body,
+			layout,
+			{ read: read_text, write: write_text, linkAddress: link_address },
+			(e) => this.forwardWheel(e),
+			(e) => this.openLinkAt(e),
+		)
+	}
 
 	/** Loads the core once, then builds a gateway that draws into `root`. */
 	static async create(root: SVGSVGElement, host: HostAdapter): Promise<BoardGateway> {
@@ -89,7 +118,8 @@ export class BoardGateway {
 		await coreReady
 		const board = new Board()
 		const { kinds } = board.definitions()
-		return new BoardGateway(board, kinds, root, new Scene(root, kinds), host)
+		const layout = new TextLayout({ read: read_text })
+		return new BoardGateway(board, kinds, root, new Scene(root, kinds, layout), host, layout)
 	}
 
 	// ---------------------------------------------------------------- core calls
@@ -102,12 +132,31 @@ export class BoardGateway {
 		const delta = this.board.handle(input)
 		const t1 = timed ? performance.now() : 0
 		this.scene.apply(delta)
+		this.syncEditor(delta)
 		this.emit(delta)
 		if (timed) {
 			this.perfHandles.push(t1 - t0)
 			this.perfDraws.push(performance.now() - t1)
 		}
+		// The core has no layout: after each step of a resize of a shape with text, the page says
+		// how tall the text needs the box to be at the new width, in the same task so that the
+		// intermediate state is never painted. A replay carries these inputs in its log.
+		if (record && input.type === 'pointerMove' && delta.resizing) return this.measureResized(delta)
 		return delta
+	}
+
+	private measureResized(delta: Delta): Delta {
+		const id = delta.resizing
+		const outline = delta.selection.find((o) => o.id === id)
+		const minHeight = id && outline ? this.scene.neededHeight(id, outline.w) : undefined
+		if (!id || minHeight === undefined || !outline) return delta
+		return this.send({
+			type: 'textMeasured',
+			id,
+			width: outline.w,
+			minHeight,
+			t: performance.now(),
+		})
 	}
 
 	seed(doc: Document): void {
@@ -115,6 +164,7 @@ export class BoardGateway {
 		this.pressed = false
 		const delta = this.board.seed(doc)
 		this.scene.apply(delta)
+		this.syncEditor(delta)
 		this.emit(delta)
 	}
 
@@ -122,6 +172,7 @@ export class BoardGateway {
 	setCamera(camera: Camera): void {
 		const delta = this.board.set_camera(camera)
 		this.scene.apply(delta)
+		this.syncEditor(delta)
 		this.emit(delta)
 	}
 
@@ -152,6 +203,72 @@ export class BoardGateway {
 		}
 	}
 
+	/** The font size the text would get in a box of this size, computed afresh (for the test hook). */
+	fitFor(kind: string, text: string, w: number, h: number): number | undefined {
+		return this.scene.fitFor(kind, text, w, h)
+	}
+
+	/** What the text editor has selected, as the editor itself holds it (for the test hook). */
+	editorSelection(): { from: number; to: number; text: string } | null {
+		const editor = this.overlay.current
+		if (!editor) return null
+		const { from, to } = editor.state.selection
+		return { from, to, text: editor.state.doc.textBetween(from, to, '\n') }
+	}
+
+	/** The shape open for editing, as the last delta of the core says. */
+	editing(): string | null {
+		return this.lastDelta?.editing ?? null
+	}
+
+	/**
+	 * Opens, moves or closes the text editor so that it follows `Delta.editing`. It runs in the
+	 * same task as the input that changed the state, so the editor has the focus when the next key
+	 * arrives.
+	 */
+	private syncEditor(delta: Delta): void {
+		const id = delta.editing ?? null
+		const outline = delta.selection.find((o) => o.id === id)
+		if (id !== this.overlayId) {
+			if (this.overlayId !== null) {
+				this.overlay.close()
+				this.scene.setEditing(null)
+				this.scene.setGrowth(null)
+			}
+			this.overlayId = null
+			const spec = outline && this.definitions.find((d) => d.key === outline.kind)?.text
+			if (id === null || !outline || !spec) return
+			this.overlayId = id
+			const text = this.scene.textOf(id)
+			this.scene.setEditing(id)
+			this.overlay.open(
+				{ id, x: outline.x, y: outline.y, w: outline.w, h: outline.h },
+				text,
+				spec,
+				delta.camera,
+				(h) => {
+					this.scene.setGrowth({ id, h })
+					this.publish()
+				},
+			)
+		} else if (outline) {
+			this.overlay.place(
+				{ id: outline.id, x: outline.x, y: outline.y, w: outline.w, h: outline.h },
+				delta.camera,
+			)
+		}
+	}
+
+	/**
+	 * Ends the edit session: the editor hands over the text it holds and the height it needs, and
+	 * the core stores them and closes the mode.
+	 */
+	endEdit(): void {
+		if (this.editing() === null) return
+		const { text, minHeight } = this.overlay.commit()
+		this.send({ type: 'commitText', text, minHeight, t: performance.now() })
+	}
+
 	/** How many files the host has given and the core has answered, for the test hook. */
 	openCount(): number {
 		return this.opens
@@ -168,6 +285,7 @@ export class BoardGateway {
 		this.pressed = false
 		this.fileName = name
 		this.scene.apply(result.ok)
+		this.syncEditor(result.ok)
 		this.emit(result.ok)
 	}
 
@@ -186,10 +304,42 @@ export class BoardGateway {
 		this.publish()
 	}
 
+	private lastSession: EditSession | null = null
+
+	/** The session of the open text, the same object while nothing in it moved. */
+	private session(delta: Delta): EditSession | null {
+		const editor = this.overlay.current
+		const o = delta.selection.find((s) => s.id === delta.editing)
+		if (!editor || !o) {
+			this.lastSession = null
+			return null
+		}
+		const c = delta.camera
+		const anchor = {
+			x: (o.x - c.x) * c.zoom,
+			y: (o.y - c.y) * c.zoom,
+			w: o.w * c.zoom,
+			h: this.overlay.drawnHeight * c.zoom,
+		}
+		const last = this.lastSession
+		if (
+			last &&
+			last.editor === editor &&
+			last.anchor.x === anchor.x &&
+			last.anchor.y === anchor.y &&
+			last.anchor.w === anchor.w &&
+			last.anchor.h === anchor.h
+		)
+			return last
+		this.lastSession = { editor, anchor, linkAddress: link_address }
+		return this.lastSession
+	}
+
 	private publish(): void {
 		const delta = this.lastDelta
 		if (!delta) return
 		const state: UiState = {
+			editing: this.session(delta),
 			nonOverlap: delta.nonOverlap,
 			tool: delta.tool ?? null,
 			alert: this.alert,
@@ -251,10 +401,37 @@ export class BoardGateway {
 		return { x: p.x + r.left, y: p.y + r.top }
 	}
 
+	/**
+	 * A press with the accelerator key on a link opens its address outside the page, through the
+	 * host. The address was checked by the core when the text was read or written; the host is not
+	 * trusted to check it, so it is checked again here.
+	 */
+	private openLinkAt(e: PointerEvent): void {
+		if (!(IS_MAC ? e.metaKey : e.ctrlKey)) return
+		const link = e.target instanceof Element ? e.target.closest('.rich-text a[href]') : null
+		const href = link?.getAttribute('href')
+		if (href && link_address(href) === href) this.host.openExternal(href)
+	}
+
+	/** The wheel and the zoom gesture move the camera, over the board and over an open shape. */
+	private forwardWheel(e: WheelEvent): void {
+		e.preventDefault()
+		const lines = e.deltaMode === 1 ? 16 : 1
+		this.send({
+			type: 'wheel',
+			...this.local(e),
+			dx: e.deltaX * lines,
+			dy: e.deltaY * lines,
+			mods: modsOf(e),
+			t: e.timeStamp,
+		})
+	}
+
 	attach(): () => void {
 		const root = this.root
 		const down = (e: PointerEvent) => {
 			if (e.button !== 0) return
+			this.openLinkAt(e)
 			e.preventDefault()
 			this.pressed = true
 			root.setPointerCapture(e.pointerId)
@@ -284,33 +461,42 @@ export class BoardGateway {
 				t: e.timeStamp,
 			})
 		}
-		const wheel = (e: WheelEvent) => {
-			e.preventDefault()
-			const lines = e.deltaMode === 1 ? 16 : 1
-			this.send({
-				type: 'wheel',
-				...this.local(e),
-				dx: e.deltaX * lines,
-				dy: e.deltaY * lines,
-				mods: modsOf(e),
-				t: e.timeStamp,
-			})
+		const wheel = (e: WheelEvent) => this.forwardWheel(e)
+		// A press outside the text ends the edit session first, then acts as it would have.
+		const outside = (e: PointerEvent) => {
+			if (this.editing() === null) return
+			if (e.target instanceof Element && e.target.closest('[data-text-ui]')) return
+			this.endEdit()
 		}
 		const keydown = (e: KeyboardEvent) => {
 			const mods = modsOf(e)
 			const k = e.key.toLowerCase()
+			// While a shape is open the keys belong to its text: only Escape reaches the board.
+			if (this.editing() !== null) {
+				// Escape in the link field closes the field and nothing else.
+				const inField = e.target instanceof Element && e.target.closest('[data-text-field]')
+				if (k === 'escape' && !inField) {
+					e.preventDefault()
+					this.endEdit()
+				}
+				return
+			}
 			if ((mods.accel && (k === 'z' || k === 'y')) || (mods.ctrl && k === 'y')) e.preventDefault()
 			// Safari goes back in the page history on Backspace, which would drop the board.
 			if (k === 'backspace' || k === 'delete') e.preventDefault()
 			this.send({ type: 'keyDown', key: e.key, mods, t: e.timeStamp })
+			// Enter opened a shape: the key must not reach the text that now has the focus.
+			if (k === 'enter' && this.editing() !== null) e.preventDefault()
 		}
 		const keyup = (e: KeyboardEvent) => {
+			if (this.editing() !== null) return
 			this.send({ type: 'keyUp', key: e.key, mods: modsOf(e), t: e.timeStamp })
 		}
 		root.addEventListener('pointerdown', down)
 		root.addEventListener('pointermove', move)
 		root.addEventListener('pointerup', up)
 		root.addEventListener('wheel', wheel, { passive: false })
+		document.addEventListener('pointerdown', outside, true)
 		window.addEventListener('keydown', keydown)
 		window.addEventListener('keyup', keyup)
 		return () => {
@@ -318,6 +504,7 @@ export class BoardGateway {
 			root.removeEventListener('pointermove', move)
 			root.removeEventListener('pointerup', up)
 			root.removeEventListener('wheel', wheel)
+			document.removeEventListener('pointerdown', outside, true)
 			window.removeEventListener('keydown', keydown)
 			window.removeEventListener('keyup', keyup)
 		}

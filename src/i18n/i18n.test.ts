@@ -43,6 +43,41 @@ describe('Dictionaries', () => {
 	})
 })
 
+describe('The text controls', () => {
+	const keys = Object.keys(dictionaries.en).filter((k) => k.startsWith('text.')) as Key[]
+
+	it('has a label for every button and for the link field', () => {
+		const expected = [
+			'bold',
+			'italic',
+			'underline',
+			'h1',
+			'h2',
+			'h3',
+			'bullet',
+			'link',
+			'linkAddress',
+			'alignLeft',
+			'alignCenter',
+			'alignRight',
+			'toolbar',
+		].map((name) => `text.${name}`)
+		expect([...keys].sort()).toEqual(expected.sort())
+	})
+
+	it('has them in French as well as in English, and French differs', () => {
+		for (const key of keys) {
+			expect(dictionaries.fr[key], key).toBeTruthy()
+			expect(dictionaries.fr[key], key).not.toBe(dictionaries.en[key])
+		}
+	})
+
+	it('names the Post-it the same in both languages', () => {
+		expect(dictionaries.fr['kind.postIt']).toBe('Post-it')
+		expect(dictionaries.en['kind.postIt']).toBe('Post-it')
+	})
+})
+
 describe('Locale detection', () => {
 	it.each(['fr', 'fr-CA', 'fr-FR', 'FR-be'])('gives French for %s', (locale) => {
 		expect(detectLanguage(locale)).toBe('fr')

@@ -1,0 +1,77 @@
+/*
+ * The look of formatted text (rich-post-it, design D5 and D6). One class for the text drawn in a
+ * shape, for the text editor and for the element that measures, so that all three break the lines
+ * in the same places. The font size is set on the element by the page (the fit), never here.
+ */
+.rich-text {
+	font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+	line-height: 1.3;
+	color: #1f1f1f;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	text-align: left;
+	/* Ligatures change the width of letters: the three layouts must not differ in them. */
+	font-variant-ligatures: normal;
+	font-feature-settings: normal;
+}
+
+.rich-text p,
+.rich-text h1,
+.rich-text h2,
+.rich-text h3,
+.rich-text ul,
+.rich-text li {
+	margin: 0;
+}
+
+.rich-text h1,
+.rich-text h2,
+.rich-text h3 {
+	font-weight: 700;
+}
+
+.rich-text h1 {
+	font-size: 2em;
+}
+
+.rich-text h2 {
+	font-size: 1.5em;
+}
+
+.rich-text h3 {
+	font-size: 1.25em;
+}
+
+.rich-text ul {
+	padding-left: 1.2em;
+	list-style: disc;
+}
+
+.rich-text a {
+	color: #1a5fb4;
+	text-decoration: underline;
+	/* The drawn text takes no pointer event, except a link: a press on it with the accelerator key opens it. */
+	pointer-events: auto;
+}
+
+.rich-text u {
+	text-decoration: underline;
+}
+
+/* The editor: it fills the element placed over the shape, so a press anywhere in the note puts the caret in the text. */
+/*
+ * TipTap injects its own rules for `.ProseMirror` (`white-space: break-spaces`, no ligatures). With
+ * `break-spaces` a space at the end of a line takes room, so a word that fills the line exactly
+ * moves down in the editor and not in the drawn text or the measure: the text then overflows the
+ * note. The editor takes the properties of the drawn text, with a higher specificity.
+ */
+.rich-text.ProseMirror {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	font-variant-ligatures: normal;
+	font-feature-settings: normal;
+	box-sizing: border-box;
+	width: 100%;
+	min-height: 100%;
+	outline: none;
+}

@@ -3,18 +3,23 @@ import {
 	BASES_ONLY,
 	bar,
 	base,
+	buildTtufx,
 	drag,
 	eventLog,
 	expectDrawnAsDocument,
 	moveTo,
 	openEditor,
+	openFile,
+	postIt,
 	press,
 	pressEscape,
 	readDocument,
 	readHistory,
 	redo,
 	release,
+	screenBox,
 	seed,
+	textBox,
 	toScreen,
 	undo,
 	WORLD,
@@ -134,5 +139,44 @@ test.describe('Deterministic gesture replay', () => {
 		await seed(page, WORLD)
 		await page.evaluate((l) => window.__e2e?.replay(l), log)
 		expect(await state(page)).toEqual(real)
+	})
+})
+
+test.describe('The page draws the text of the document', () => {
+	test('The text is drawn where the document says', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				postIt('P', 100, 100, 200, 200, 'Un **texte** court'),
+				postIt('Q', 400, 150, 300, 120, '# Titre\nLe corps du texte'),
+			],
+		})
+		for (const id of ['P', 'Q']) {
+			const box = await screenBox(page, id)
+			const text = await textBox(page, id)
+			if (!text) throw new Error(`no text drawn for ${id}`)
+			expect(text.x).toBeGreaterThanOrEqual(box.x)
+			expect(text.y).toBeGreaterThanOrEqual(box.y)
+			expect(text.x + text.w).toBeLessThanOrEqual(box.x + box.w + 1)
+			expect(text.y + text.h).toBeLessThanOrEqual(box.y + box.h + 1)
+		}
+	})
+
+	test('Text is drawn after an open', async ({ page }) => {
+		await openFile(
+			page,
+			buildTtufx({
+				document: {
+					shapes: [postIt('P', 100, 100, 240, 200, 'Un **gras** et [un lien](https://unfix.com)')],
+				},
+			}),
+		)
+		await expect(page.getByTestId('text-P').locator('strong')).toHaveText('gras')
+		await expect(page.getByTestId('text-P').locator('a')).toHaveAttribute(
+			'href',
+			'https://unfix.com',
+		)
+		const box = await screenBox(page, 'P')
+		const text = await textBox(page, 'P')
+		expect((text?.x ?? 0) + (text?.w ?? 0)).toBeLessThanOrEqual(box.x + box.w + 1)
 	})
 })

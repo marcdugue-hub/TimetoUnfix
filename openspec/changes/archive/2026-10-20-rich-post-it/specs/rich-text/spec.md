@@ -1,0 +1,203 @@
+# Spec Delta
+
+## Purpose
+
+Defines the formatted text of a shape: the text format stored in the file (a dialect inspired by Markdown, owned by the application), the formatting the user can apply with shortcuts and a formatting toolbar, and links. Any shape that carries text uses it; the Post-it is the first (`post-it`).
+
+## ADDED Requirements
+
+### Requirement: Text is stored as one string in a Markdown-inspired format
+
+The system SHALL store the text of a shape as one string in `document.json`, written in this format, where a paragraph is a line and lines are separated by a line feed:
+
+| Meaning | Written |
+|---|---|
+| bold | `**text**` |
+| italic | `*text*` |
+| underline | `++text++` |
+| heading 1, 2, 3 | `# `, `## `, `### ` at the start of the line |
+| bullet item | `- ` at the start of the line |
+| link | `[text](url)` |
+| alignment | `::left::`, `::center::` or `::right::` at the very start of the line, then a space |
+
+The alignment marker comes first on a line, then the heading or bullet marker, then the text. A line with no alignment marker is aligned left, and the system SHALL NOT write `::left::`. Marks SHALL be written in a fixed order, from the outside to the inside: link, underline, bold, italic. A character that would otherwise be read as format SHALL be written after a backslash. Every string SHALL be a valid text: a delimiter that has no match, an unknown marker or a stray backslash is read as the characters it is, and reading a text SHALL never fail. A text SHALL be read and written back without loss: what the editor shows after the text is written and read again SHALL be what it showed before.
+
+#### Scenario: Bold, italic and underline are written
+- **WHEN** the user types "un deux trois", selects "deux", presses the bold shortcut, selects "trois", presses the italic shortcut and the underline shortcut, and leaves the edit mode
+- **THEN** the text in the document is `un **deux** ++*trois*++`
+
+#### Scenario: Marks are written in a fixed order
+- **WHEN** the user types "mot", selects it, and presses the italic, the bold and the underline shortcuts in any order
+- **THEN** the text in the document is `++***mot***++`
+
+#### Scenario: Headings and bullets are written
+- **WHEN** the user writes a heading 1 "Titre", a heading 3 "Sous-titre" and a bullet item "Point", each in its own paragraph, and leaves the edit mode
+- **THEN** the text in the document is the three lines `# Titre`, `### Sous-titre` and `- Point`
+
+#### Scenario: Alignment is written at the start of the paragraph
+- **WHEN** the user writes a centered paragraph "Au centre", a right-aligned heading 2 "À droite" and a paragraph "À gauche" aligned left, and leaves the edit mode
+- **THEN** the text in the document is the three lines `::center:: Au centre`, `::right:: ## À droite` and `À gauche`
+
+#### Scenario: Characters of the format typed as text are kept as text
+- **WHEN** the user types the text `2 * 3 ++ 4 [x] \ # - ::fin::` and leaves the edit mode
+- **THEN** the editor shows exactly that text with no formatting, and the same after the document is saved and opened again
+
+#### Scenario: An empty paragraph is kept
+- **WHEN** the user types "a", presses Enter twice, types "b" and leaves the edit mode
+- **THEN** the text in the document has three lines, the second one empty, and the editor shows three paragraphs
+
+#### Scenario: A document may hold any string
+- **WHEN** a document is opened whose post-it text is `**ouvert, [mal](formé, ++ ::centre:: \`
+- **THEN** the document opens, and the post-it shows the characters of that text, with no error
+
+#### Scenario: A line with the left marker is read as left
+- **WHEN** a document is opened whose post-it text is `::left:: Texte`
+- **THEN** the post-it shows "Texte" aligned left, and after the user edits and leaves the post-it the written text has no `::left::`
+
+#### Scenario: Markup other than the format is shown as text
+- **WHEN** a document is opened whose post-it text is `<b>gras</b> <script>x</script> ![i](a.png)`
+- **THEN** the post-it shows those characters as they are, with no bold, no image and nothing run
+
+### Requirement: Formatting commands and their shortcuts
+
+The system SHALL let the user apply the following formatting to the text of an open post-it, with the platform accelerator key (Cmd on macOS, Ctrl elsewhere): bold (accelerator and B), italic (I), underline (U), heading 1, 2 and 3 (accelerator, Alt and 1, 2, 3), bullet list (accelerator, Shift and 8), align left, center and right (accelerator, Shift and L, E, R). Applying a mark to a selection that has it all SHALL remove it; applying it to a selection that has it in part SHALL give it to all. With a collapsed caret, a mark SHALL apply to the next characters typed. A heading, a bullet or an alignment SHALL apply to every paragraph that the selection touches, and applying a heading or a bullet that the paragraph already has SHALL give back a plain paragraph. Typing `# `, `## `, `### ` or `- ` at the start of an empty or a plain paragraph SHALL turn it into a heading 1, 2, 3 or a bullet item and SHALL consume the marker typed; typing the marks of inline format, such as `**`, SHALL stay plain text. Enter SHALL end the paragraph; Enter in an empty bullet item SHALL turn it into a plain paragraph; Enter after a bullet item SHALL start another bullet item. Shift and Enter SHALL act as Enter. A bullet item SHALL not be nested and a list SHALL not be numbered.
+
+#### Scenario: The bold shortcut toggles
+- **WHEN** the user types "mot", selects it, presses the bold shortcut twice and leaves the edit mode
+- **THEN** the text in the document is `mot`
+
+#### Scenario: Bold on a mixed selection gives bold to all
+- **WHEN** the text is `un **deux**`, the user selects all of it and presses the bold shortcut
+- **THEN** the text becomes `**un deux**`
+
+#### Scenario: A mark with a collapsed caret applies to what is typed next
+- **WHEN** the user presses the italic shortcut with the caret in an empty post-it, types "ab", presses the italic shortcut again and types "cd"
+- **THEN** the text in the document is `*ab*cd`
+
+#### Scenario: A heading by shortcut
+- **WHEN** the user types "Titre", presses the shortcut of heading 2, and leaves the edit mode
+- **THEN** the text in the document is `## Titre`
+
+#### Scenario: The same heading shortcut gives back a paragraph
+- **WHEN** the paragraph is `## Titre` and the user presses the shortcut of heading 2 with the caret in it
+- **THEN** the paragraph is `Titre`
+
+#### Scenario: A marker typed at the start of a paragraph makes a heading
+- **WHEN** the user types `# Titre` at the start of an empty paragraph
+- **THEN** the paragraph is a heading 1 showing "Titre", and the `# ` typed is not in the text
+
+#### Scenario: A marker typed in the middle of a line stays text
+- **WHEN** the user types `a # b` in a plain paragraph
+- **THEN** the paragraph still shows `a # b`, as plain text
+
+#### Scenario: Inline markers typed stay text
+- **WHEN** the user types `**gras**` in a paragraph
+- **THEN** the editor shows the characters `**gras**` with no bold
+
+#### Scenario: A bullet by marker
+- **WHEN** the user types `- Un` at the start of an empty paragraph, presses Enter, types "Deux", presses Enter twice
+- **THEN** the text in the document is `- Un`, `- Deux` and an empty plain line
+
+#### Scenario: A bullet by shortcut applies to every touched paragraph
+- **WHEN** the text has three paragraphs, the user selects from the middle of the first to the middle of the third and presses the bullet shortcut
+- **THEN** all three paragraphs are bullet items
+
+#### Scenario: Alignment applies to the paragraphs of the selection
+- **WHEN** the text has three paragraphs, the user selects the second and the third and presses the center shortcut
+- **THEN** the first paragraph has no marker and the other two start with `::center:: `
+
+#### Scenario: Alignment is kept on the next paragraph
+- **WHEN** the user centers a paragraph, types "a", presses Enter and types "b"
+- **THEN** both paragraphs start with `::center:: `
+
+#### Scenario: Shift Enter acts as Enter
+- **WHEN** the user types "a", presses Shift and Enter, and types "b"
+- **THEN** the text in the document has two lines, `a` and `b`
+
+### Requirement: A formatting toolbar while editing
+
+The system SHALL show a formatting toolbar for as long as a post-it is open for editing, whether the caret is collapsed or some text is selected. The toolbar SHALL be anchored to the open post-it, centered above its top edge, or below its bottom edge when there is no room above, SHALL stay inside the visible board, SHALL follow the post-it when the camera moves, and SHALL keep a constant size on the screen whatever the zoom. It SHALL offer bold, italic, underline, heading 1, 2 and 3, bullet list, link, and align left, center and right, and each button SHALL have the same effect as its shortcut and a tooltip in the language of the interface. With a selection a button SHALL act on the selection; with a collapsed caret a mark button SHALL apply to the next characters typed, and a heading, bullet or alignment button SHALL apply to the paragraph of the caret. The link button SHALL be disabled while no text is selected. A button SHALL show that it is pressed when the whole selection, or the caret, has that format. Pressing a button SHALL NOT close the edit mode and SHALL NOT change the text or the selection. The toolbar SHALL disappear when the edit mode closes.
+
+#### Scenario: The toolbar is shown as soon as the post-it opens
+- **WHEN** the user opens a post-it holding "Alpha", with the caret at the end and nothing selected
+- **THEN** the toolbar is shown above the post-it
+
+#### Scenario: The toolbar stays while the selection changes
+- **WHEN** the user selects the word "Alpha" of an open post-it, then puts the caret in the text with no selection
+- **THEN** the toolbar is shown both times
+
+#### Scenario: A toolbar button formats the selection
+- **WHEN** the user selects "Alpha" and presses the bold button of the toolbar
+- **THEN** the text in the document, after leaving the edit mode, is `**Alpha**`, and the post-it stayed open until the user left it
+
+#### Scenario: A mark button with a collapsed caret formats what is typed next
+- **WHEN** the user opens an empty post-it, presses the bold button of the toolbar, types "ab", and leaves the edit mode
+- **THEN** the text in the document is `**ab**`
+
+#### Scenario: A block button with a collapsed caret formats the paragraph
+- **WHEN** the user types "Titre" in an open post-it, with no selection, presses the heading 2 button and then the center button, and leaves the edit mode
+- **THEN** the text in the document is `::center:: ## Titre`
+
+#### Scenario: A button shows the format at the caret and of the selection
+- **WHEN** the text is `**Alpha** beta`, and the user puts the caret inside "Alpha", then selects "Alpha", then selects "beta"
+- **THEN** the bold button is pressed with the caret in "Alpha", pressed with "Alpha" selected, and not pressed with "beta" selected
+
+#### Scenario: The link button needs selected text
+- **WHEN** the user opens a post-it with a collapsed caret, then selects a word
+- **THEN** the link button is disabled with the collapsed caret and enabled with the word selected
+
+#### Scenario: The toolbar has the same size at every zoom
+- **WHEN** the user opens a post-it at 100 % and at 200 %
+- **THEN** the toolbar has the same size on the screen both times and is inside the board
+
+#### Scenario: The toolbar stays inside the board
+- **WHEN** the user opens a post-it whose top edge is at the top of the visible board
+- **THEN** the toolbar is shown below the post-it, inside the board
+
+#### Scenario: The toolbar follows the post-it
+- **WHEN** a post-it is open and the user scrolls the canvas
+- **THEN** the toolbar stays anchored to the post-it
+
+#### Scenario: The toolbar closes with the edit mode
+- **WHEN** the user presses Escape in an open post-it
+- **THEN** the toolbar is gone
+
+### Requirement: Links
+
+The system SHALL let the user turn the selected text into a link with the link button of the toolbar, which opens a field for the address. Confirming a non-empty address with Enter SHALL link the selection; confirming an empty address SHALL remove the link from the selection; Escape SHALL close the field and leave the selection as it was. Only the schemes `http`, `https` and `mailto` SHALL be accepted: an address with no scheme SHALL be completed with `https://`, and an address with another scheme (for example `javascript:`) SHALL be refused with the field left open and the text unchanged. A link SHALL be shown underlined and in a link color, in the edit mode and outside it. Pressing a link with the platform accelerator key held SHALL open its address outside the page, through the host (see `docs/decisions/0012-file-format-and-layering.md`, `HostAdapter`); a press without the accelerator key SHALL NOT open it. A link whose scheme is not accepted, read from a document, SHALL be shown as its plain text.
+
+#### Scenario: A link is created
+- **WHEN** the user selects "unFIX" in a post-it, presses the link button, types `https://unfix.com` and presses Enter
+- **THEN** the text in the document, after leaving the edit mode, is `[unFIX](https://unfix.com)`
+
+#### Scenario: An address with no scheme is completed
+- **WHEN** the user links the selection "site" to `exemple.org`
+- **THEN** the text in the document is `[site](https://exemple.org)`
+
+#### Scenario: An unsafe address is refused
+- **WHEN** the user links the selection "x" to `javascript:alert(1)`
+- **THEN** the field stays open, and the text of the post-it has no link
+
+#### Scenario: An empty address removes the link
+- **WHEN** the text is `[unFIX](https://unfix.com)`, the user selects the link text, presses the link button, erases the address and presses Enter
+- **THEN** the text in the document is `unFIX`
+
+#### Scenario: Escape closes the field only
+- **WHEN** the user opens the link field and presses Escape
+- **THEN** the field is closed, the post-it is still open and the selection is unchanged
+
+#### Scenario: A link opens with the accelerator key
+- **WHEN** a post-it that is not open holds `[unFIX](https://unfix.com)` and the user clicks the link with the Cmd key (Ctrl elsewhere) held
+- **THEN** the address `https://unfix.com` is opened outside the page, once
+
+#### Scenario: A plain click does not open the link
+- **WHEN** the user clicks the link of a post-it that is not open, with no key held
+- **THEN** the post-it is selected and no address is opened
+
+#### Scenario: A link of an unsafe scheme in a document is plain text
+- **WHEN** a document is opened whose post-it text is `[clic](javascript:alert(1))`
+- **THEN** the post-it shows "clic" with no link, and a click with the accelerator key held opens nothing
+
+#### Scenario: A link is shown as a link
+- **WHEN** a post-it holds `[unFIX](https://unfix.com)`
+- **THEN** the text "unFIX" is drawn underlined and in a color different from the other text, in the edit mode and outside it

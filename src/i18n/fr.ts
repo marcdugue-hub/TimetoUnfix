@@ -1,6 +1,6 @@
 import type { Key } from './en'
 
-/** French dictionary. The unFIX terms (Base, Crew, Turf) stay in English. */
+/** French dictionary. The unFIX terms (Base, Crew, Turf, Post-it) stay in English. */
 export const fr: Record<Key, string> = {
 	'board.label': 'Tableau unFIX',
 	'toolbar.open': 'Ouvrir',
@@ -13,6 +13,20 @@ export const fr: Record<Key, string> = {
 	'kind.base': 'Base',
 	'kind.turf': 'Turf',
 	'kind.crewBar': 'Barre Crew',
+	'kind.postIt': 'Post-it',
+	'text.toolbar': 'Mise en forme du texte',
+	'text.bold': 'Gras',
+	'text.italic': 'Italique',
+	'text.underline': 'Souligné',
+	'text.h1': 'Titre 1',
+	'text.h2': 'Titre 2',
+	'text.h3': 'Titre 3',
+	'text.bullet': 'Liste à puces',
+	'text.link': 'Lien',
+	'text.linkAddress': 'Adresse du lien',
+	'text.alignLeft': 'Aligner à gauche',
+	'text.alignCenter': 'Centrer',
+	'text.alignRight': 'Aligner à droite',
 	'error.fileFormatTooNew': "Ce fichier a été écrit par une version plus récente de l'application.",
 	'error.invalidFile': "Ce fichier n'est pas un document valide.",
 }

@@ -52,6 +52,30 @@ pub struct Style {
     pub dash: Option<&'static str>,
 }
 
+/// How the text of a kind is fitted to its box (rich-post-it, design D1). A kind with this part
+/// opens for editing and draws text. The font size is derived from it and never stored.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct TextSpec {
+    /// Smallest and largest font size, in document units. The fit picks a whole size in between.
+    pub min_font: f64,
+    pub max_font: f64,
+    /// Space between the box and the text, on each side.
+    pub padding: f64,
+    /// Line height as a multiple of the font size.
+    pub line_height: f64,
+}
+
+/// A kind with this part shows eight handles when selected alone (rich-post-it, design D1).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct ResizeSpec {
+    pub min_w: f64,
+    pub min_h: f64,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 #[cfg_attr(feature = "ts", derive(Tsify))]
 #[serde(rename_all = "camelCase")]
@@ -65,6 +89,12 @@ pub struct ShapeDef {
     pub layer: u8,
     pub default_size: Size,
     pub style: Style,
+    /// Present when the kind carries text.
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub text: Option<TextSpec>,
+    /// Present when the kind can be resized.
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub resize: Option<ResizeSpec>,
 }
 
 /// Every kind the board knows, in layer order, back to front. The palette follows this order.
@@ -82,6 +112,8 @@ pub const DEFINITIONS: &[ShapeDef] = &[
             stroke_width: 2.0,
             dash: None,
         },
+        text: None,
+        resize: None,
     },
     ShapeDef {
         key: "turf",
@@ -96,6 +128,8 @@ pub const DEFINITIONS: &[ShapeDef] = &[
             stroke_width: 2.0,
             dash: None,
         },
+        text: None,
+        resize: None,
     },
     ShapeDef {
         key: "crewBar",
@@ -110,6 +144,34 @@ pub const DEFINITIONS: &[ShapeDef] = &[
             stroke_width: 2.0,
             dash: None,
         },
+        text: None,
+        resize: None,
+    },
+    // Not an unFIX symbol: `unfix/` defines no post-it, so the colors are a placeholder of the
+    // editor (rich-post-it, design D1).
+    ShapeDef {
+        key: "postIt",
+        name_key: "kind.postIt",
+        role: Role::Free,
+        primitive: Primitive::Rect,
+        layer: 6,
+        default_size: Size { w: 200.0, h: 200.0 },
+        style: Style {
+            fill: Some("#fff3a0"),
+            stroke: "#d9c24a",
+            stroke_width: 2.0,
+            dash: None,
+        },
+        text: Some(TextSpec {
+            min_font: 8.0,
+            max_font: 72.0,
+            padding: 12.0,
+            line_height: 1.3,
+        }),
+        resize: Some(ResizeSpec {
+            min_w: 60.0,
+            min_h: 60.0,
+        }),
     },
 ];
 
@@ -167,9 +229,9 @@ mod tests {
     #[test]
     fn the_table_lists_the_kinds_in_layer_order() {
         let keys: Vec<&str> = DEFINITIONS.iter().map(|d| d.key).collect();
-        assert_eq!(keys, ["base", "turf", "crewBar"]);
+        assert_eq!(keys, ["base", "turf", "crewBar", "postIt"]);
         let layers: Vec<u8> = DEFINITIONS.iter().map(|d| d.layer).collect();
-        assert_eq!(layers, [2, 4, 5]);
+        assert_eq!(layers, [2, 4, 5, 6]);
         assert!(layers.windows(2).all(|w| w[0] <= w[1]));
     }
 
@@ -196,6 +258,45 @@ mod tests {
         assert_eq!((turf.default_size.w, turf.default_size.h), (393.0, 112.0));
         assert_eq!(turf.style.fill, Some("#d9d9d9"));
         assert_eq!(turf.style.stroke, "#bfbfbf");
+    }
+
+    #[test]
+    fn the_post_it_is_a_free_pale_yellow_square_that_carries_text_and_can_be_resized() {
+        let post_it = definition(&KindId::new("postIt")).expect("postIt");
+        assert_eq!(post_it.name_key, "kind.postIt");
+        assert_eq!(post_it.role, Role::Free);
+        assert_eq!(post_it.primitive, Primitive::Rect);
+        assert_eq!(post_it.layer, 6);
+        assert_eq!(
+            (post_it.default_size.w, post_it.default_size.h),
+            (200.0, 200.0)
+        );
+        assert_eq!(post_it.style.fill, Some("#fff3a0"));
+        assert_eq!(post_it.style.stroke, "#d9c24a");
+        assert_eq!(
+            post_it.text,
+            Some(TextSpec {
+                min_font: 8.0,
+                max_font: 72.0,
+                padding: 12.0,
+                line_height: 1.3,
+            })
+        );
+        assert_eq!(
+            post_it.resize,
+            Some(ResizeSpec {
+                min_w: 60.0,
+                min_h: 60.0,
+            })
+        );
+    }
+
+    #[test]
+    fn no_other_kind_carries_text_or_can_be_resized() {
+        for d in DEFINITIONS.iter().filter(|d| d.key != "postIt") {
+            assert_eq!(d.text, None, "{}", d.key);
+            assert_eq!(d.resize, None, "{}", d.key);
+        }
     }
 
     #[test]

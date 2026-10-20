@@ -52,10 +52,8 @@ Seeds for `/openspec-explore`. Decisions already taken are in `docs/decisions/`;
 - A member dragged out of Base A across Base B stops at contact until it is re-parented to B at drop. Acceptable, or should the pointer position decide earlier?
 - Placement of pasted or duplicated content that would overlap: created Bases are now placed beside the Bases they overlap (see below); the same rule for paste and duplicate is to specify with those features.
 - Keyboard nudge and rotation of a Base are covered by the same mechanism but have no scenario; to specify when the shapes are real.
-- Post-it below the minimum font size: clip (spike), scroll, or grow the note?
 - Undo skips selection-only steps and redo accepts Ctrl+Y: both are overrides of the engine's defaults, to confirm.
 - Persistence stand-in: the spike keeps the document in the browser's local storage so that "reopened" is testable; real open and save go through the `HostAdapter` in a later change.
-- Typing within about 100 ms of entering edit mode can be overwritten by the engine's start-up select-all: acceptable, or to guard in the real text shapes?
 
 ## Answered by the core spike (`docs/decisions/0011-core-spike-findings.md`)
 
@@ -67,7 +65,6 @@ Seeds for `/openspec-explore`. Decisions already taken are in `docs/decisions/`;
 
 - A Base is hit by its outline only (3 px); its interior reaches members and the canvas. Does it feel right, or should a press inside an empty Base drag it?
 - Fluidity limit proposed in the spec (8 ms at p95 per move, median frame within 10 % of idle): keep, or change?
-- Rich text on this architecture: TipTap in a DOM overlay placed from core coordinates, and auto-fit through the core's text measurement callback (cheap: 1 us across the boundary; DOM layout costs 0.1 to 1 ms per fit). To prove in the first change that has post-its.
 - Clamp compute margin (about 2x after the adaptive bisection): which lever next (reuse of the last separating axis, coarser polygons far from contact, WASM SIMD)?
 - Delta size for a Base with hundreds of members, and whether to batch one call per animation frame.
 - Safari pinch (gesture events) and WASM in WKWebView and WebKitGTK: covered by the packaged-app smoke test of the shell.
@@ -95,3 +92,21 @@ Seeds for `/openspec-explore`. Decisions already taken are in `docs/decisions/`;
 ## Still open from foundations
 
 - A created Base cannot settle when it lands between two Bases that are too close for it: see the placement rule in `docs/ux-optimisations.md`, which replaces the fallback.
+
+## Answered by rich-post-it (`docs/decisions/0013-rich-text-and-edit-mode.md`)
+
+- Post-it below the minimum font size: the post-it grows in height so that the text fits at 8 px, and it never shrinks back by itself.
+- Start-up select-all: no guard needed in our own shapes. Focus is given in the task that mounts the editor, with no timer and no select-all, and typing right after creation or after Enter loses no character on either engine.
+- Rich text on this architecture: TipTap in a DOM overlay placed from the camera, the font size computed in the view, and the text measure handed to the core as data in the recorded inputs, not through a callback, so replays need no browser and no font.
+- Text format: a string inspired by Markdown, owned by the core (`::center::` first on the line, `++x++` underline, flat bullets), read without ever failing.
+
+## New questions from rich-post-it
+
+- Should a post-it shrink back when text is erased? Today it never does; the user resizes it.
+- Resize of the other kinds (Base, Crew bar, Turf): a Base needs the non-overlap clamp to learn the resize, and its members need a rule. Not built.
+- Rotation and flip, resize of several shapes at once: out of this change.
+- Post-it colors, fonts and a free text shape: not built; the post-it fill and border are a placeholder.
+- Copy and paste of rich text, nested and numbered lists, export of text: not built.
+- The editor adds 388 kB (123 kB gzip) to the page: load it when a post-it is first opened, or keep it in the main bundle?
+- The manual check of input methods (dead keys, Japanese and Chinese composition) is to be done by the owner on macOS (decision 0013).
+- The format choices (`++x++` underline, `*x*` italic, the fixed order of marks, flat bullets, clamp instead of flip, toolbar for the whole session) were confirmed by the owner on 2026-10-20.

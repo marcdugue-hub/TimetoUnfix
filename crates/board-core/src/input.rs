@@ -63,4 +63,25 @@ pub enum Input {
     /// selection: it travels in the log so that replay reproduces it, and is never an undo step.
     #[serde(rename_all = "camelCase")]
     SetTool { kind: Option<String>, t: f64 },
+    /// The page measured the text of a shape: at `width` it needs `min_height` at the smallest
+    /// font size. The layout is the one thing the core cannot compute (it depends on the fonts of
+    /// the machine), so it arrives as data, and a recorded session replays with no layout engine
+    /// (rich-post-it, design D4).
+    #[serde(rename_all = "camelCase")]
+    TextMeasured {
+        id: String,
+        width: f64,
+        min_height: f64,
+        t: f64,
+    },
+    /// The edit session of the page ends: this is the text of the shape open for editing, as the
+    /// page's editor wrote it, and `min_height` the height it needs at the smallest font size at
+    /// the width of the shape. The core stores the canonical text, grows the height if needed and
+    /// records one history entry (rich-post-it, design D3).
+    #[serde(rename_all = "camelCase")]
+    CommitText {
+        text: String,
+        min_height: f64,
+        t: f64,
+    },
 }
