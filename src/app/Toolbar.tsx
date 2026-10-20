@@ -92,6 +92,8 @@ export function Toolbar({
 				<select
 					aria-label={t('toolbar.language')}
 					data-testid="language-select"
+					// Switching the language keeps an open post-it open (spec i18n): this press does not leave the edit mode.
+					data-text-ui=""
 					value={language}
 					onChange={(e) => onLanguage(e.target.value === 'fr' ? 'fr' : 'en')}
 				>

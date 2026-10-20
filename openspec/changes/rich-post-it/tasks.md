@@ -74,8 +74,8 @@ Working rules for this change:
 
 ## 9. Language (`i18n`)
 
-- [ ] 9.1 Write the failing Vitest and Playwright tests: `fr` has exactly the keys of `en` for the new strings (toolbar buttons, tooltips, link field, `kind.postIt`), the 5 scenarios of `The text controls are translated`; see them fail
-- [ ] 9.2 Add the strings to `src/i18n/en.ts` and `fr.ts`, and make the toolbar and the link field read them; verify the tests pass and that switching the language with a post-it open keeps the edit
+- [x] 9.1 Write the failing Vitest and Playwright tests: `fr` has exactly the keys of `en` for the new strings (toolbar buttons, tooltips, link field, `kind.postIt`), the 5 scenarios of `The text controls are translated`; see them fail
+- [x] 9.2 Add the strings to `src/i18n/en.ts` and `fr.ts`, and make the toolbar and the link field read them; verify the tests pass and that switching the language with a post-it open keeps the edit
 
 ## 10. File and replay (`document-file`, `board-core`)
 
