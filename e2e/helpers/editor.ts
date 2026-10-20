@@ -238,3 +238,10 @@ export async function lineStarts(page: Page, selector: string): Promise<string[]
 		return starts
 	}, selector)
 }
+
+/** What the text editor itself holds as its selection (not the browser's). */
+export async function editorSelection(
+	page: Page,
+): Promise<{ from: number; to: number; text: string } | null> {
+	return page.evaluate(() => window.__e2e?.readEditorSelection() ?? null)
+}

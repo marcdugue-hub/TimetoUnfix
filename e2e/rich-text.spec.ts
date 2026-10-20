@@ -1,0 +1,591 @@
+import type { Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
+import {
+	click,
+	editingId,
+	editorSelection,
+	editorText,
+	modifier,
+	openEditor,
+	openFile,
+	postIt,
+	readShape,
+	saveFile,
+	screenBox,
+	seed,
+	selectedIds,
+	setCamera,
+	wheel,
+} from './helpers'
+
+test.beforeEach(async ({ page }) => {
+	await openEditor(page)
+	await seed(page, { shapes: [postIt('P', 100, 100)] })
+})
+
+// ---------------------------------------------------------------- helpers
+
+/** Selects the post-it and opens it for editing; the caret is at the end of its text. */
+async function open(page: Page): Promise<void> {
+	await click(page, { x: 200, y: 200 })
+	await page.keyboard.press('Enter')
+	expect(await editingId(page)).toBe('P')
+}
+
+/** Leaves the edit mode and returns the text of the post-it as the document holds it. */
+async function leave(page: Page): Promise<string | undefined> {
+	await page.keyboard.press('Escape')
+	expect(await editingId(page)).toBeNull()
+	return (await readShape(page, 'P')).text
+}
+
+/** Presses a shortcut with the accelerator key of the platform (Cmd on macOS, Ctrl elsewhere). */
+async function accel(page: Page, keys: string): Promise<void> {
+	await page.keyboard.press(`${await modifier(page)}+${keys}`)
+}
+
+/** What the text editor has selected: the editor's own state, which a shortcut acts on. */
+const selectedText = async (page: Page) => (await editorSelection(page))?.text ?? ''
+
+/**
+ * Selects the `n` characters before the caret. The editor learns of the selection from the
+ * browser after each key, so the test waits until the editor has it before it presses a shortcut
+ * that acts on it: a person cannot press the two within a millisecond, and a loaded machine can.
+ */
+async function selectBack(page: Page, n: number): Promise<void> {
+	for (let i = 0; i < n; i++) await page.keyboard.press('Shift+ArrowLeft')
+	await expect.poll(async () => (await selectedText(page)).length).toBe(n)
+}
+
+async function selectForward(page: Page, n: number): Promise<void> {
+	for (let i = 0; i < n; i++) await page.keyboard.press('Shift+ArrowRight')
+	await expect.poll(async () => (await selectedText(page)).length).toBe(n)
+}
+
+async function selectAll(page: Page): Promise<void> {
+	await accel(page, 'a')
+	await expect.poll(async () => (await editorSelection(page))?.from).toBe(0)
+}
+
+/** Waits until the editor itself has the caret at a position (a collapsed selection). */
+async function waitForCaret(page: Page, pos: number): Promise<void> {
+	await expect
+		.poll(async () => {
+			const s = await editorSelection(page)
+			return s && s.from === s.to ? s.from : -1
+		})
+		.toBe(pos)
+}
+
+const editor = (page: Page) => page.getByTestId('text-editor-input')
+
+/** Seeds a post-it holding `text`, then opens it. */
+async function openWith(page: Page, text: string): Promise<void> {
+	await seed(page, { shapes: [postIt('P', 100, 100, 200, 200, text)] })
+	await open(page)
+}
+
+// ---------------------------------------------------------------- Text is stored as one string
+
+test.describe('Text is stored as one string in a Markdown-inspired format', () => {
+	test('Bold, italic and underline are written', async ({ page }) => {
+		await open(page)
+		await page.keyboard.type('un deux trois')
+		for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowLeft')
+		await selectBack(page, 4)
+		await accel(page, 'b')
+		await page.keyboard.press('ArrowRight')
+		await page.keyboard.press('ArrowRight')
+		await selectForward(page, 5)
+		await accel(page, 'i')
+		await accel(page, 'u')
+		expect(await leave(page)).toBe('un **deux** ++*trois*++')
+	})
+
+	test('Marks are written in a fixed order', async ({ page }) => {
+		await open(page)
+		await page.keyboard.type('mot')
+		await selectAll(page)
+		await accel(page, 'i')
+		await accel(page, 'b')
+		await accel(page, 'u')
+		expect(await leave(page)).toBe('++***mot***++')
+	})
+
+	test('Headings and bullets are written', async ({ page }) => {
+		await open(page)
+		await page.keyboard.type('Titre')
+		await accel(page, 'Alt+1')
+		await page.keyboard.press('Enter')
+		await page.keyboard.type('Sous-titre')
+		await accel(page, 'Alt+3')
+		await page.keyboard.press('Enter')
+		await page.keyboard.type('Point')
+		await accel(page, 'Shift+8')
+		expect(await leave(page)).toBe('# Titre\n### Sous-titre\n- Point')
+	})
+
+	test('Alignment is written at the start of the paragraph', async ({ page }) => {
+		await open(page)
+		await page.keyboard.type('Au centre')
+		await accel(page, 'Shift+e')
+		await page.keyboard.press('Enter')
+		await page.keyboard.type('À droite')
+		await accel(page, 'Alt+2')
+		await accel(page, 'Shift+r')
+		await page.keyboard.press('Enter')
+		// The new paragraph is a plain one that keeps the alignment: back to the left.
+		await accel(page, 'Shift+l')
+		await page.keyboard.type('À gauche')
+		expect(await leave(page)).toBe('::center:: Au centre\n::right:: ## À droite\nÀ gauche')
+	})
+
+	test('Characters of the format typed as text are kept as text', async ({ page }) => {
+		const typed = '2 * 3 ++ 4 [x] \\ # - ::fin::'
+		await open(page)
+		await page.keyboard.type(typed)
+		expect(await editorText(page)).toBe(typed)
+		await expect(editor(page).locator('strong, em, u, a, h1, ul')).toHaveCount(0)
+		expect(await leave(page)).toBe('2 \\* 3 \\+\\+ 4 \\[x\\] \\\\ # - ::fin::')
+		// Opened again, the editor shows exactly what was typed, with no formatting.
+		await page.keyboard.press('Enter')
+		expect(await editorText(page)).toBe(typed)
+		await expect(editor(page).locator('strong, em, u, a, h1, ul')).toHaveCount(0)
+		await page.keyboard.press('Escape')
+		// And the same after the document is saved and opened again.
+		const file = await saveFile(page)
+		await openFile(page, file.bytes)
+		await click(page, { x: 200, y: 200 })
+		await page.keyboard.press('Enter')
+		expect(await editorText(page)).toBe(typed)
+		await expect(editor(page).locator('strong, em, u, a, h1, ul')).toHaveCount(0)
+	})
+
+	test('An empty paragraph is kept', async ({ page }) => {
+		await open(page)
+		await page.keyboard.type('a')
+		await page.keyboard.press('Enter')
+		await page.keyboard.press('Enter')
+		await page.keyboard.type('b')
+		await expect(editor(page).locator('p')).toHaveCount(3)
+		expect(await leave(page)).toBe('a\n\nb')
+	})
+
+	test('A document may hold any string', async ({ page }) => {
+		const odd = '**ouvert, [mal](formé, ++ ::centre:: \\'
+		await openWith(page, odd)
+		expect(await editorText(page)).toBe(odd)
+		await expect(editor(page).locator('strong, em, u, a')).toHaveCount(0)
+	})
+
+	test('A line with the left marker is read as left', async ({ page }) => {
+		await openWith(page, '::left:: Texte')
+		expect(await editorText(page)).toBe('Texte')
+		await page.keyboard.type('!')
+		expect(await leave(page)).toBe('Texte!')
+	})
+
+	test('Markup other than the format is shown as text', async ({ page }) => {
+		const markup = '<b>gras</b> <script>x</script> ![i](a.png)'
+		const requests: string[] = []
+		page.on('request', (r) => requests.push(r.url()))
+		await seed(page, { shapes: [postIt('P', 100, 100, 200, 200, markup)] })
+		const drawn = page.getByTestId('text-P')
+		await expect(drawn).toHaveText(markup)
+		await expect(drawn.locator('b, script, img, strong')).toHaveCount(0)
+		await click(page, { x: 200, y: 200 })
+		await page.keyboard.press('Enter')
+		expect(await editorText(page)).toBe(markup)
+		await expect(editor(page).locator('b, script, img, strong')).toHaveCount(0)
+		expect(requests.some((u) => u.includes('a.png'))).toBe(false)
+	})
+})
+
+// ---------------------------------------------------------------- Formatting commands and their shortcuts
+
+test.describe('Formatting commands and their shortcuts', () => {
+	test('The bold shortcut toggles', async ({ page }) => {
+		await open(page)
+		await page.keyboard.type('mot')
+		await selectAll(page)
+		await accel(page, 'b')
+		await accel(page, 'b')
+		expect(await leave(page)).toBe('mot')
+	})
+
+	test('Bold on a mixed selection gives bold to all', async ({ page }) => {
+		await openWith(page, 'un **deux**')
+		await selectAll(page)
+		await accel(page, 'b')
+		expect(await leave(page)).toBe('**un deux**')
+	})
+
+	test('A mark with a collapsed caret applies to what is typed next', async ({ page }) => {
+		await open(page)
+		await accel(page, 'i')
+		await page.keyboard.type('ab')
+		await accel(page, 'i')
+		await page.keyboard.type('cd')
+		expect(await leave(page)).toBe('*ab*cd')
+	})
+
+	test('A heading by shortcut', async ({ page }) => {
+		await open(page)
+		await page.keyboard.type('Titre')
+		await accel(page, 'Alt+2')
+		expect(await leave(page)).toBe('## Titre')
+	})
+
+	test('The same heading shortcut gives back a paragraph', async ({ page }) => {
+		await openWith(page, '## Titre')
+		await accel(page, 'Alt+2')
+		expect(await leave(page)).toBe('Titre')
+	})
+
+	test('A marker typed at the start of a paragraph makes a heading', async ({ page }) => {
+		await open(page)
+		await page.keyboard.type('# Titre')
+		await expect(editor(page).locator('h1')).toHaveText('Titre')
+		expect(await editorText(page)).toBe('Titre')
+		expect(await leave(page)).toBe('# Titre')
+	})
+
+	test('A marker typed in the middle of a line stays text', async ({ page }) => {
+		await open(page)
+		await page.keyboard.type('a # b')
+		expect(await editorText(page)).toBe('a # b')
+		await expect(editor(page).locator('h1, h2, h3')).toHaveCount(0)
+	})
+
+	test('Inline markers typed stay text', async ({ page }) => {
+		await open(page)
+		await page.keyboard.type('**gras**')
+		expect(await editorText(page)).toBe('**gras**')
+		await expect(editor(page).locator('strong')).toHaveCount(0)
+	})
+
+	test('A bullet by marker', async ({ page }) => {
+		await open(page)
+		await page.keyboard.type('- Un')
+		await page.keyboard.press('Enter')
+		await page.keyboard.type('Deux')
+		await page.keyboard.press('Enter')
+		await page.keyboard.press('Enter')
+		expect(await leave(page)).toBe('- Un\n- Deux\n')
+	})
+
+	test('A bullet by shortcut applies to every touched paragraph', async ({ page }) => {
+		await openWith(page, 'aaa\nbbb\nccc')
+		await page.keyboard.press('ArrowLeft')
+		await page.keyboard.press('Shift+ArrowUp')
+		await page.keyboard.press('Shift+ArrowUp')
+		await expect.poll(async () => ((await selectedText(page)).match(/\n/g) ?? []).length).toBe(2)
+		await accel(page, 'Shift+8')
+		expect(await leave(page)).toBe('- aaa\n- bbb\n- ccc')
+	})
+
+	test('Alignment applies to the paragraphs of the selection', async ({ page }) => {
+		await openWith(page, 'aaa\nbbb\nccc')
+		await page.keyboard.press('Shift+ArrowUp')
+		await expect.poll(async () => ((await selectedText(page)).match(/\n/g) ?? []).length).toBe(1)
+		await accel(page, 'Shift+e')
+		expect(await leave(page)).toBe('aaa\n::center:: bbb\n::center:: ccc')
+	})
+
+	test('Alignment is kept on the next paragraph', async ({ page }) => {
+		await open(page)
+		await accel(page, 'Shift+e')
+		await page.keyboard.type('a')
+		await page.keyboard.press('Enter')
+		await page.keyboard.type('b')
+		expect(await leave(page)).toBe('::center:: a\n::center:: b')
+	})
+
+	test('Shift Enter acts as Enter', async ({ page }) => {
+		await open(page)
+		await page.keyboard.type('a')
+		await page.keyboard.press('Shift+Enter')
+		await page.keyboard.type('b')
+		expect(await leave(page)).toBe('a\nb')
+	})
+})
+
+// ---------------------------------------------------------------- A formatting toolbar while editing
+
+const toolbar = (page: Page) => page.getByTestId('text-toolbar')
+const button = (page: Page, name: string) => page.getByTestId(`toolbar-${name}`)
+
+test.describe('A formatting toolbar while editing', () => {
+	test('The toolbar is shown as soon as the post-it opens', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 500, 300, 200, 200, 'Alpha')] })
+		await click(page, { x: 600, y: 400 })
+		await page.keyboard.press('Enter')
+		await expect(toolbar(page)).toBeVisible()
+		const bar = await toolbar(page).boundingBox()
+		const note = await screenBox(page, 'P')
+		expect((bar?.y ?? 0) + (bar?.height ?? 0)).toBeLessThanOrEqual(note.y + 1)
+		// Centered above the post-it.
+		expect((bar?.x ?? 0) + (bar?.width ?? 0) / 2).toBeCloseTo(note.x + note.w / 2, 0)
+	})
+
+	test('The toolbar stays while the selection changes', async ({ page }) => {
+		await openWith(page, 'Alpha')
+		await selectBack(page, 5)
+		await expect(toolbar(page)).toBeVisible()
+		await page.keyboard.press('ArrowRight')
+		await expect(toolbar(page)).toBeVisible()
+	})
+
+	test('A toolbar button formats the selection', async ({ page }) => {
+		await openWith(page, 'Alpha')
+		await selectBack(page, 5)
+		await button(page, 'bold').click()
+		expect(await editingId(page)).toBe('P')
+		expect(await leave(page)).toBe('**Alpha**')
+	})
+
+	test('A mark button with a collapsed caret formats what is typed next', async ({ page }) => {
+		await open(page)
+		await button(page, 'bold').click()
+		await page.keyboard.type('ab')
+		expect(await leave(page)).toBe('**ab**')
+	})
+
+	test('A block button with a collapsed caret formats the paragraph', async ({ page }) => {
+		await open(page)
+		await page.keyboard.type('Titre')
+		await button(page, 'h2').click()
+		await button(page, 'center').click()
+		expect(await leave(page)).toBe('::center:: ## Titre')
+	})
+
+	test('A button shows the format at the caret and of the selection', async ({ page }) => {
+		await open(page)
+		const pressed = async () => (await button(page, 'bold').getAttribute('aria-pressed')) === 'true'
+		await accel(page, 'b')
+		await page.keyboard.type('Alpha')
+		await accel(page, 'b')
+		await page.keyboard.type(' beta')
+		await waitForCaret(page, 11)
+		// The caret inside "Alpha".
+		for (let i = 1; i <= 8; i++) {
+			await page.keyboard.press('ArrowLeft')
+			await waitForCaret(page, 11 - i)
+		}
+		await expect.poll(pressed).toBe(true)
+		// "Al" is selected.
+		await selectBack(page, 2)
+		await expect.poll(pressed).toBe(true)
+		// "beta" is selected.
+		await page.keyboard.press('ArrowRight')
+		await waitForCaret(page, 3)
+		for (let i = 4; i <= 11; i++) {
+			await page.keyboard.press('ArrowRight')
+			await waitForCaret(page, i)
+		}
+		await selectBack(page, 4)
+		await expect.poll(pressed).toBe(false)
+	})
+
+	test('The link button needs selected text', async ({ page }) => {
+		await openWith(page, 'Alpha beta')
+		await expect(button(page, 'link')).toBeDisabled()
+		await selectBack(page, 4)
+		await expect(button(page, 'link')).toBeEnabled()
+	})
+
+	test('The toolbar has the same size at every zoom', async ({ page }) => {
+		await openWith(page, 'Alpha')
+		const first = await toolbar(page).boundingBox()
+		await page.keyboard.press('Escape')
+		await setCamera(page, { x: 0, y: 0, zoom: 2 })
+		await seed(page, { shapes: [postIt('P', 100, 100, 200, 200, 'Alpha')] })
+		await setCamera(page, { x: 0, y: 0, zoom: 2 })
+		await click(page, { x: 200, y: 200 })
+		await page.keyboard.press('Enter')
+		const second = await toolbar(page).boundingBox()
+		expect(second?.width).toBeCloseTo(first?.width ?? 0, 0)
+		expect(second?.height).toBeCloseTo(first?.height ?? 0, 0)
+		const board = await page.getByTestId('board').boundingBox()
+		expect(second?.x).toBeGreaterThanOrEqual(board?.x ?? 0)
+		expect((second?.x ?? 0) + (second?.width ?? 0)).toBeLessThanOrEqual(
+			(board?.x ?? 0) + (board?.width ?? 0),
+		)
+	})
+
+	test('The toolbar stays inside the board', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 0, 200, 200, 'Alpha')] })
+		await setCamera(page, { x: 0, y: 0, zoom: 1 })
+		await click(page, { x: 200, y: 100 })
+		await page.keyboard.press('Enter')
+		const bar = await toolbar(page).boundingBox()
+		const note = await screenBox(page, 'P')
+		const board = await page.getByTestId('board').boundingBox()
+		expect(bar?.y).toBeGreaterThanOrEqual(note.y + note.h - 1)
+		expect(bar?.y).toBeGreaterThanOrEqual(board?.y ?? 0)
+		expect((bar?.y ?? 0) + (bar?.height ?? 0)).toBeLessThanOrEqual(
+			(board?.y ?? 0) + (board?.height ?? 0),
+		)
+	})
+
+	test('The toolbar follows the post-it', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 500, 300, 200, 200, 'Alpha')] })
+		await click(page, { x: 600, y: 400 })
+		await page.keyboard.press('Enter')
+		const before = await toolbar(page).boundingBox()
+		await wheel(page, { x: 600, y: 500 }, { x: 40 })
+		const after = await toolbar(page).boundingBox()
+		expect((before?.x ?? 0) - (after?.x ?? 0)).toBeCloseTo(40, 0)
+		expect(after?.y).toBeCloseTo(before?.y ?? 0, 0)
+	})
+
+	test('The toolbar closes with the edit mode', async ({ page }) => {
+		await openWith(page, 'Alpha')
+		await expect(toolbar(page)).toBeVisible()
+		await page.keyboard.press('Escape')
+		await expect(toolbar(page)).toHaveCount(0)
+	})
+})
+
+// ---------------------------------------------------------------- Links
+
+const linkInput = (page: Page) => page.getByTestId('toolbar-link-input')
+
+/**
+ * Watches what the page opens outside itself, without reaching the network. `addresses()` gives
+ * the addresses once the pages opened have loaded (a popup first reports a blank address).
+ */
+async function watchPopups(page: Page): Promise<{ addresses: () => Promise<string[]> }> {
+	const opened: string[] = []
+	const loading: Promise<void>[] = []
+	await page
+		.context()
+		.route(/^https?:\/\/(?!localhost)/, (route) =>
+			route.fulfill({ contentType: 'text/html', body: '<title>outside</title>' }),
+		)
+	page.on('popup', (popup) => {
+		loading.push(
+			popup
+				.waitForLoadState('domcontentloaded')
+				.catch(() => undefined)
+				.then(() => {
+					opened.push(popup.url())
+				}),
+		)
+	})
+	return {
+		addresses: async () => {
+			await page.waitForTimeout(400)
+			await Promise.all(loading)
+			return opened
+		},
+	}
+}
+
+test.describe('Links', () => {
+	test('A link is created', async ({ page }) => {
+		await openWith(page, 'unFIX')
+		await selectBack(page, 5)
+		await button(page, 'link').click()
+		await linkInput(page).fill('https://unfix.com')
+		await linkInput(page).press('Enter')
+		expect(await leave(page)).toBe('[unFIX](https://unfix.com)')
+	})
+
+	test('An address with no scheme is completed', async ({ page }) => {
+		await openWith(page, 'site')
+		await selectBack(page, 4)
+		await button(page, 'link').click()
+		await linkInput(page).fill('exemple.org')
+		await linkInput(page).press('Enter')
+		expect(await leave(page)).toBe('[site](https://exemple.org)')
+	})
+
+	test('An unsafe address is refused', async ({ page }) => {
+		await openWith(page, 'x')
+		await selectBack(page, 1)
+		await button(page, 'link').click()
+		await linkInput(page).fill('javascript:alert(1)')
+		await linkInput(page).press('Enter')
+		await expect(linkInput(page)).toBeVisible()
+		await linkInput(page).press('Escape')
+		await expect(editor(page).locator('a')).toHaveCount(0)
+		expect(await leave(page)).toBe('x')
+	})
+
+	test('An empty address removes the link', async ({ page }) => {
+		await openWith(page, '[unFIX](https://unfix.com)')
+		await selectBack(page, 5)
+		await button(page, 'link').click()
+		await expect(linkInput(page)).toHaveValue('https://unfix.com')
+		await linkInput(page).fill('')
+		await linkInput(page).press('Enter')
+		expect(await leave(page)).toBe('unFIX')
+	})
+
+	test('Escape closes the field only', async ({ page }) => {
+		await openWith(page, 'Alpha')
+		await selectBack(page, 5)
+		const before = await editorSelection(page)
+		await button(page, 'link').click()
+		await expect(linkInput(page)).toBeVisible()
+		await linkInput(page).press('Escape')
+		await expect(linkInput(page)).toHaveCount(0)
+		expect(await editingId(page)).toBe('P')
+		expect(await editorSelection(page)).toEqual(before)
+	})
+
+	test('A link opens with the accelerator key', async ({ page }) => {
+		const opened = await watchPopups(page)
+		await seed(page, { shapes: [postIt('P', 100, 100, 200, 200, '[unFIX](https://unfix.com)')] })
+		await page
+			.getByTestId('text-P')
+			.locator('a')
+			.click({ modifiers: [await modifier(page)] })
+		expect(await opened.addresses()).toEqual(['https://unfix.com/'])
+	})
+
+	test('A plain click does not open the link', async ({ page }) => {
+		const opened = await watchPopups(page)
+		await seed(page, { shapes: [postIt('P', 100, 100, 200, 200, '[unFIX](https://unfix.com)')] })
+		await page.getByTestId('text-P').locator('a').click()
+		expect(await selectedIds(page)).toEqual(['P'])
+		expect(await opened.addresses()).toEqual([])
+	})
+
+	test('A link of an unsafe scheme in a document is plain text', async ({ page }) => {
+		const opened = await watchPopups(page)
+		await seed(page, { shapes: [postIt('P', 100, 100, 200, 200, '[clic](javascript:alert(1))')] })
+		await expect(page.getByTestId('text-P')).toHaveText('clic')
+		await expect(page.getByTestId('text-P').locator('a')).toHaveCount(0)
+		const box = await page.getByTestId('text-P').locator('p').boundingBox()
+		if (!box) throw new Error('no text')
+		await page.keyboard.down(await modifier(page))
+		await page.mouse.click(box.x + 8, box.y + box.height / 2)
+		await page.keyboard.up(await modifier(page))
+		expect(await opened.addresses()).toEqual([])
+	})
+
+	test('A link is shown as a link', async ({ page }) => {
+		await seed(page, {
+			shapes: [postIt('P', 100, 100, 200, 200, 'texte [unFIX](https://unfix.com)')],
+		})
+		const style = (selector: string) =>
+			page.evaluate((sel) => {
+				const a = document.querySelector(`${sel} a`)
+				const p = document.querySelector(`${sel} p`)
+				if (!a || !p) return null
+				return {
+					underline: getComputedStyle(a).textDecorationLine.includes('underline'),
+					differs: getComputedStyle(a).color !== getComputedStyle(p).color,
+				}
+			}, selector)
+		expect(await style('[data-testid="text-P"]')).toEqual({ underline: true, differs: true })
+		await click(page, { x: 200, y: 200 })
+		await page.keyboard.press('Enter')
+		expect(await style('[data-testid="text-editor-input"]')).toEqual({
+			underline: true,
+			differs: true,
+		})
+	})
+})

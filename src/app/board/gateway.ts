@@ -1,3 +1,4 @@
+import type { Editor } from '@tiptap/core'
 import init, {
 	Board,
 	type Camera,
@@ -30,7 +31,17 @@ export interface PerfStats {
 	frames: number[]
 }
 
+/** The text being edited: its editor and where the open shape is on the board, in screen pixels. */
+export interface EditSession {
+	editor: Editor
+	anchor: { x: number; y: number; w: number; h: number }
+	/** The address a link gets from what the user typed, or nothing when its scheme is not accepted. */
+	linkAddress(input: string): string | undefined
+}
+
 export interface UiState {
+	/** The text being edited, while a shape is open for editing. */
+	editing: EditSession | null
 	nonOverlap: boolean
 	/** The kind of the armed creation tool, if any. */
 	tool: string | null
@@ -97,6 +108,7 @@ export class BoardGateway {
 			layout,
 			{ read: read_text, write: write_text, linkAddress: link_address },
 			(e) => this.forwardWheel(e),
+			(e) => this.openLinkAt(e),
 		)
 	}
 
@@ -196,6 +208,14 @@ export class BoardGateway {
 		return this.scene.fitFor(kind, text, w, h)
 	}
 
+	/** What the text editor has selected, as the editor itself holds it (for the test hook). */
+	editorSelection(): { from: number; to: number; text: string } | null {
+		const editor = this.overlay.current
+		if (!editor) return null
+		const { from, to } = editor.state.selection
+		return { from, to, text: editor.state.doc.textBetween(from, to, '\n') }
+	}
+
 	/** The shape open for editing, as the last delta of the core says. */
 	editing(): string | null {
 		return this.lastDelta?.editing ?? null
@@ -226,7 +246,10 @@ export class BoardGateway {
 				text,
 				spec,
 				delta.camera,
-				(h) => this.scene.setGrowth({ id, h }),
+				(h) => {
+					this.scene.setGrowth({ id, h })
+					this.publish()
+				},
 			)
 		} else if (outline) {
 			this.overlay.place(
@@ -281,10 +304,42 @@ export class BoardGateway {
 		this.publish()
 	}
 
+	private lastSession: EditSession | null = null
+
+	/** The session of the open text, the same object while nothing in it moved. */
+	private session(delta: Delta): EditSession | null {
+		const editor = this.overlay.current
+		const o = delta.selection.find((s) => s.id === delta.editing)
+		if (!editor || !o) {
+			this.lastSession = null
+			return null
+		}
+		const c = delta.camera
+		const anchor = {
+			x: (o.x - c.x) * c.zoom,
+			y: (o.y - c.y) * c.zoom,
+			w: o.w * c.zoom,
+			h: this.overlay.drawnHeight * c.zoom,
+		}
+		const last = this.lastSession
+		if (
+			last &&
+			last.editor === editor &&
+			last.anchor.x === anchor.x &&
+			last.anchor.y === anchor.y &&
+			last.anchor.w === anchor.w &&
+			last.anchor.h === anchor.h
+		)
+			return last
+		this.lastSession = { editor, anchor, linkAddress: link_address }
+		return this.lastSession
+	}
+
 	private publish(): void {
 		const delta = this.lastDelta
 		if (!delta) return
 		const state: UiState = {
+			editing: this.session(delta),
 			nonOverlap: delta.nonOverlap,
 			tool: delta.tool ?? null,
 			alert: this.alert,
@@ -346,6 +401,18 @@ export class BoardGateway {
 		return { x: p.x + r.left, y: p.y + r.top }
 	}
 
+	/**
+	 * A press with the accelerator key on a link opens its address outside the page, through the
+	 * host. The address was checked by the core when the text was read or written; the host is not
+	 * trusted to check it, so it is checked again here.
+	 */
+	private openLinkAt(e: PointerEvent): void {
+		if (!(IS_MAC ? e.metaKey : e.ctrlKey)) return
+		const link = e.target instanceof Element ? e.target.closest('.rich-text a[href]') : null
+		const href = link?.getAttribute('href')
+		if (href && link_address(href) === href) this.host.openExternal(href)
+	}
+
 	/** The wheel and the zoom gesture move the camera, over the board and over an open shape. */
 	private forwardWheel(e: WheelEvent): void {
 		e.preventDefault()
@@ -364,6 +431,7 @@ export class BoardGateway {
 		const root = this.root
 		const down = (e: PointerEvent) => {
 			if (e.button !== 0) return
+			this.openLinkAt(e)
 			e.preventDefault()
 			this.pressed = true
 			root.setPointerCapture(e.pointerId)
@@ -405,7 +473,9 @@ export class BoardGateway {
 			const k = e.key.toLowerCase()
 			// While a shape is open the keys belong to its text: only Escape reaches the board.
 			if (this.editing() !== null) {
-				if (k === 'escape') {
+				// Escape in the link field closes the field and nothing else.
+				const inField = e.target instanceof Element && e.target.closest('[data-text-field]')
+				if (k === 'escape' && !inField) {
 					e.preventDefault()
 					this.endEdit()
 				}

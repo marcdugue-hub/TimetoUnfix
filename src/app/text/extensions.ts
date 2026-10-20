@@ -10,6 +10,7 @@ import { Text } from '@tiptap/extension-text'
 import { TextAlign } from '@tiptap/extension-text-align'
 import { Underline } from '@tiptap/extension-underline'
 import { UndoRedo } from '@tiptap/extensions'
+import { Blocks } from './blocks'
 
 /**
  * The extensions of the text editor (rich-post-it, design D6): exactly the nodes and marks of the
@@ -25,12 +26,14 @@ export function textExtensions(): AnyExtension[] {
 		Document,
 		Paragraph,
 		Text,
-		Heading.configure({ levels: [1, 2, 3] }),
+		// The shortcuts of headings and bullets are the ones of `Blocks`, which keeps the blocks exclusive.
+		Heading.configure({ levels: [1, 2, 3] }).extend({ addKeyboardShortcuts: () => ({}) }),
 		// Only the dash starts a list; `*` and `+` at the start of a line stay text.
 		BulletList.extend({
 			addInputRules() {
 				return [wrappingInputRule({ find: /^\s*(-)\s$/, type: this.type })]
 			},
+			addKeyboardShortcuts: () => ({}),
 		}),
 		ListItem.extend({ content: 'paragraph' }),
 		Bold.extend({
@@ -55,6 +58,7 @@ export function textExtensions(): AnyExtension[] {
 			defaultAlignment: 'left',
 		}),
 		UndoRedo,
+		Blocks,
 		ShiftEnter,
 	]
 }

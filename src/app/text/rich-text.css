@@ -47,6 +47,8 @@
 .rich-text a {
 	color: #1a5fb4;
 	text-decoration: underline;
+	/* The drawn text takes no pointer event, except a link: a press on it with the accelerator key opens it. */
+	pointer-events: auto;
 }
 
 .rich-text u {

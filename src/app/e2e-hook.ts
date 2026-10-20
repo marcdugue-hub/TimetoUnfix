@@ -18,6 +18,8 @@ export interface E2EHook {
 	readCamera(): Camera
 	/** The id of the shape open for editing, or null. */
 	readEditing(): string | null
+	/** What the open text editor has selected, as the editor itself holds it. */
+	readEditorSelection(): { from: number; to: number; text: string } | null
 	/** The font size a text would get in a box of a kind that carries text, computed afresh. */
 	fit(kind: string, text: string, w: number, h: number): number | null
 	/** Client (viewport) position of a document point, as used by the Playwright mouse. */
@@ -56,6 +58,7 @@ export function exposeE2E(c: BoardGateway): void {
 		readSelection: () => c.board.selection(),
 		readCamera: () => c.board.camera(),
 		readEditing: () => c.editing(),
+		readEditorSelection: () => c.editorSelection(),
 		fit: (kind, text, w, h) => c.fitFor(kind, text, w, h) ?? null,
 		toScreen: (p) => c.toClient(c.board.to_screen(p.x, p.y)),
 		seedAsset: (mime, bytes) => c.board.add_asset(mime, new Uint8Array(bytes)),

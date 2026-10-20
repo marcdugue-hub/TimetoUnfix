@@ -166,14 +166,15 @@ test.describe('A post-it never gets smaller than its text at the smallest size',
 
 test.describe('A post-it shows its formatted text', () => {
 	test('Formatting is kept after leaving the edit mode', async ({ page }) => {
-		await seed(page, { shapes: [postIt('P', 100, 100, 200, 200, 'un **mot** ++ici++')] })
+		await seed(page, { shapes: [postIt('P', 100, 100)] })
 		await click(page, { x: 200, y: 200 })
 		await page.keyboard.press('Enter')
-		expect(await editingId(page)).toBe('P')
+		await page.keyboard.type('mot')
+		for (let i = 0; i < 3; i++) await page.keyboard.press('Shift+ArrowLeft')
+		await page.keyboard.press(`${(await isMacPlatform(page)) ? 'Meta' : 'Control'}+b`)
 		await page.keyboard.press('Escape')
 		expect(await editingId(page)).toBeNull()
 		await expect(page.getByTestId('text-P').locator('strong')).toHaveText('mot')
-		await expect(page.getByTestId('text-P').locator('u')).toHaveText('ici')
 	})
 
 	test('A press on the text selects the post-it', async ({ page }) => {

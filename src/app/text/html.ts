@@ -15,7 +15,7 @@ const ESCAPES: Record<string, string> = {
 	'"': '&quot;',
 }
 
-function escape(text: string): string {
+function escapeText(text: string): string {
 	return text.replace(/[&<>]/g, (c) => ESCAPES[c] ?? c)
 }
 
@@ -24,7 +24,7 @@ function escapeAttribute(text: string): string {
 }
 
 function runHtml(run: Run): string {
-	let out = escape(run.text)
+	let out = escapeText(run.text)
 	if (run.italic) out = `<em>${out}</em>`
 	if (run.bold) out = `<strong>${out}</strong>`
 	if (run.underline) out = `<u>${out}</u>`

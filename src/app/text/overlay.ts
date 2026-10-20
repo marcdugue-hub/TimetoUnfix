@@ -41,10 +41,17 @@ export class TextOverlay {
 		private readonly codec: TextCodec,
 		/** The wheel keeps moving the camera over an open shape. */
 		private readonly onWheel: (e: WheelEvent) => void,
+		/** A press with the accelerator key on a link of the open text. */
+		private readonly onPress: (e: PointerEvent) => void,
 	) {}
 
 	get id(): string | null {
 		return this.box?.id ?? null
+	}
+
+	/** The height the open shape is drawn with: the document's, or more if the text needs it. */
+	get drawnHeight(): number {
+		return Math.max(this.box?.h ?? 0, this.height)
 	}
 
 	/** The editor of the open shape, for the toolbar. */
@@ -72,6 +79,7 @@ export class TextOverlay {
 		element.style.cssText =
 			'position:absolute;left:0;top:0;transform-origin:0 0;z-index:5;overflow:visible'
 		element.addEventListener('wheel', this.onWheel, { passive: false })
+		element.addEventListener('pointerdown', this.onPress)
 		this.parent.append(element)
 		this.element = element
 		this.editor = new Editor({

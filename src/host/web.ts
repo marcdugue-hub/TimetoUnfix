@@ -6,6 +6,10 @@ export function webHost(): HostAdapter {
 		openFile,
 		saveFile,
 		locale: () => navigator.language,
+		openExternal: (url) => {
+			// `noopener` and `noreferrer`: the page that opens is not given to the one that opens.
+			window.open(url, '_blank', 'noopener,noreferrer')
+		},
 	}
 }
 
