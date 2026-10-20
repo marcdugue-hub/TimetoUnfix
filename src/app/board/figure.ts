@@ -127,10 +127,26 @@ export function pictogram(
 	return node
 }
 
-/** The pictogram of a kind, at its size and its anchor, in a box of `w` by `h`. */
+/** The color of the board (V1): the backing of a pictogram that sits on an outline. */
+const BOARD_COLOR = '#f2f2f2'
+
+/**
+ * The pictogram of a kind, at its size and its anchor, in a box of `w` by `h`. A pictogram that
+ * sits astride the outline (the house of a Base) has a backing of the color of the board, drawn
+ * under it as a filled copy, so that the outline is hidden behind the house instead of crossing
+ * its drawing, as in the kit.
+ */
 export function iconLayer(def: ShapeDef | undefined, w: number, h: number): SVGElement[] {
 	const spec = def?.icon
 	if (!spec) return []
-	const node = pictogram(spec.key, iconPlacement(spec, w, h), spec.size, spec.color)
-	return node ? [node] : []
+	const at = iconPlacement(spec, w, h)
+	const node = pictogram(spec.key, at, spec.size, spec.color)
+	if (!node) return []
+	if (spec.anchor !== 'bottomCenterOnEdge') return [node]
+	const backing = pictogram(spec.key, at, spec.size, BOARD_COLOR)
+	if (!backing) return [node]
+	backing.setAttribute('fill', 'currentColor')
+	backing.setAttribute('data-part', 'icon-backing')
+	backing.removeAttribute('data-icon')
+	return [backing, node]
 }

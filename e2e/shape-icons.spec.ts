@@ -155,6 +155,25 @@ test.describe('The pictogram has a fixed size and an anchor', () => {
 		expect(i.y + i.h).toBeGreaterThan(s.h)
 	})
 
+	test('The outline does not cross the house', async ({ page }) => {
+		const id = await make(page, 'base', HERE)
+		const backing = part(page, id, 'icon-backing')
+		await expect(backing).toHaveCount(1)
+		await expect(backing).toHaveCSS('color', 'rgb(242, 242, 242)')
+		// Same box as the house, and drawn before it.
+		for (const a of ['x', 'y', 'width', 'height']) {
+			expect(await backing.getAttribute(a)).toBe(await part(page, id, 'icon').getAttribute(a))
+		}
+		const order = await page
+			.getByTestId(`shape-${id}`)
+			.locator('[data-part="icon-backing"], [data-part="icon"]')
+			.evaluateAll((n) => n.map((e) => e.getAttribute('data-part')))
+		expect(order).toEqual(['icon-backing', 'icon'])
+		// The other kinds have none: their pictogram does not sit on an outline.
+		const crew = await make(page, 'crewBar', HERE)
+		await expect(part(page, crew, 'icon-backing')).toHaveCount(0)
+	})
+
 	test('The pictogram keeps its size when the shape is resized', async ({ page }) => {
 		await seed(page, { shapes: [A] })
 		const id = await make(page, 'crewGovernance', HERE)

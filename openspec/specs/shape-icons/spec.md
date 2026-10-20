@@ -45,6 +45,10 @@ The system SHALL draw the pictogram at a size given by the kind and SHALL keep t
 - **WHEN** the user creates a Base
 - **THEN** its house is horizontally centered and crosses the bottom of the outline
 
+#### Scenario: The outline does not cross the house
+- **WHEN** the user creates a Base
+- **THEN** its house has a backing of the color of the board behind it, so that the outline is hidden behind the house and does not cross its drawing (the kit does the same, `unfix/images/kit/exemple-1-fully-integrated.png`)
+
 #### Scenario: The pictogram keeps its size when the shape is resized
 - **WHEN** the user doubles the width of a Governance Crew with its right handle
 - **THEN** its pictogram has the same size as before and is still at the right end
