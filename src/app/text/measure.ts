@@ -10,6 +10,8 @@ export class DomMeasure implements ContentMeasure {
 	/** The same text with no width given and no break inside a word: its width is the widest word. */
 	private readonly words: HTMLDivElement
 	private html = ''
+	/** The widest word at each font size for the text now measured: it depends on nothing else. */
+	private readonly wordWidths = new Map<number, number>()
 
 	constructor(parent: HTMLElement = document.body) {
 		this.element = document.createElement('div')
@@ -32,6 +34,7 @@ export class DomMeasure implements ContentMeasure {
 		this.html = html
 		this.element.innerHTML = html
 		this.words.innerHTML = html
+		this.wordWidths.clear()
 	}
 
 	height(fontSize: number, width: number): number {
@@ -41,7 +44,11 @@ export class DomMeasure implements ContentMeasure {
 	}
 
 	wordWidth(fontSize: number): number {
+		const known = this.wordWidths.get(fontSize)
+		if (known !== undefined) return known
 		this.words.style.fontSize = `${fontSize}px`
-		return this.words.getBoundingClientRect().width
+		const width = this.words.getBoundingClientRect().width
+		this.wordWidths.set(fontSize, width)
+		return width
 	}
 }
