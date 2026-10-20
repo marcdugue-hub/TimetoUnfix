@@ -49,12 +49,12 @@ Purpose: keep the feel of tldraw in our own board (decision [0010](../decisions/
 
 | Behavior | Detail | Tag |
 |---|---|---|
-| Aspect ratio | Shift while resizing locks the aspect ratio. | `[obs]` |
-| From center | Alt while resizing scales from the center of the selection. | `[obs]` |
+| Aspect ratio | Shift while resizing locks the aspect ratio. | `[obs]`; specified in `rich-post-it` (`shape-resize`): Shift keeps the ratio on a corner and does nothing on an edge, read at every move |
+| From center | Alt while resizing scales from the center of the selection. | `[obs]`; specified in `rich-post-it`: Alt resizes about the center of the shape, read at every move |
 | Rotation snap | Shift while rotating snaps in steps of 15 degrees (24 divisions); otherwise right angles attract slightly. | `[obs]` |
 | Rotate by key | Shift+. and Shift+, rotate clockwise and counterclockwise. | `[kbd]` |
 | Flip | Shift+H, Shift+V. | `[kbd]` |
-| Resize with a multi-selection | The selection box scales and each member scales with it. For our Base, members keep their size and the center follows (0008). | decision of ours |
+| Resize with a multi-selection | The selection box scales and each member scales with it. For our Base, members keep their size and the center follows (0008). | decision of ours; `rich-post-it` resizes one shape at a time and only for kinds whose definition allows it (the Post-it); the Base is not specified |
 
 ## 5. Camera
 
@@ -74,10 +74,10 @@ Purpose: keep the feel of tldraw in our own board (decision [0010](../decisions/
 
 | Behavior | Detail | Tag |
 |---|---|---|
-| Enter edit mode | Double click on a text-capable shape, or Enter with it selected. Double click on empty canvas creates a text shape. | `[obs]` (empty-canvas creation is a default option) |
-| Leave edit mode | Escape, or click outside. | `[obs]` |
-| Rich text | Bold and italic by Cmd/Ctrl+B and I, and a contextual toolbar. | seen in 0008 |
-| Known pitfalls | Typing right after entering edit mode can be overwritten by a start-up select-all; key events sent back to back can be applied late. Avoid both in our own shapes. | seen in 0008 |
+| Enter edit mode | Double click on a text-capable shape, or Enter with it selected. Double click on empty canvas creates a text shape. | `[obs]` (empty-canvas creation is a default option); specified in `rich-post-it` for the first two, plus the end of a creation: a double click is two presses within 450 ms and 4 screen pixels, Enter needs exactly one text-capable shape selected; the empty-canvas creation is not ours |
+| Leave edit mode | Escape, or click outside. | `[obs]`; specified in `rich-post-it`: Escape keeps the post-it selected; a press outside commits, then acts as usual (selects, clears, or presses the palette) |
+| Rich text | Bold and italic by Cmd/Ctrl+B and I, and a contextual toolbar. | seen in 0008; specified in `rich-post-it` (`rich-text`): bold, italic, underline, headings 1 to 3, flat bullets, alignment and links, with the shortcuts of the spec; the toolbar is shown for the whole session and not only with a selection (decision of ours) |
+| Known pitfalls | Typing right after entering edit mode can be overwritten by a start-up select-all; key events sent back to back can be applied late. Avoid both in our own shapes. | seen in 0008; avoided by construction in `rich-post-it` and covered by scenarios (`Typing right after creation loses no character`, `Fast keys are all applied`) |
 
 ## 7. History
 

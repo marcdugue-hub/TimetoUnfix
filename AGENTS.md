@@ -39,9 +39,9 @@ Project context for all coding agents. Keep it short: domain knowledge lives in 
 - Model, behavior and view are separate, and tests enforce it (`crates/board-core/tests/layering.rs`, `src/layering.test.ts`):
   - `crates/board-model`: the document and the table of shape definitions (role, primitive, layer, default size, style). Data only. A new unFIX shape is a new row; rules read the role, never the key.
   - `crates/board-file`: the `.ttufx` codec (`zip`, `sha2`, `serde_json`). The editor cannot reach it.
-  - `crates/board-core`: the editor (gestures, history, rules, ids, placement). No file library, no clock, no random source.
+  - `crates/board-core`: the editor (gestures, history, rules, ids, placement, the text format in `richtext.rs`). No file library, no clock, no random source.
   - `crates/board-wasm`: the binding, and `file.rs`, the glue between editor and codec.
-  - `src/app/board/gateway.ts` (class `BoardGateway`): the only module of the page that imports values from `src/core-pkg`. It relays input and applies deltas. `scene.ts`, `src/i18n/` (fr, en dictionaries) and `src/host/` (`HostAdapter`, web implementation) import types only.
+  - `src/app/board/gateway.ts` (class `BoardGateway`): the only module of the page that imports values from `src/core-pkg`. It relays input and applies deltas. `scene.ts`, `src/i18n/` (fr, en dictionaries) and `src/host/` (`HostAdapter`, web implementation) import types only. `src/app/text/` (TipTap overlay, fit, toolbar) gets the text codec from the gateway and imports types only.
 
 ## Where things are
 
