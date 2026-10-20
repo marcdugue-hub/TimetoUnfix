@@ -79,8 +79,8 @@ Working rules for this change:
 
 ## 10. File and replay (`document-file`, `board-core`)
 
-- [ ] 10.1 Write the failing `cargo test`s in `board-file` and `board-wasm` (a shape with text round-trips, exact bytes of two saves are equal, no `text` field for none, no font size anywhere, a document without text opens) and the 6 Playwright scenarios of `The text of a shape travels in the file`, using `e2e/helpers/files.ts`; see them fail where the behavior is missing
-- [ ] 10.2 Fix whatever the tests of 10.1 show missing in the codec or the glue; verify they pass, including `Saving a text is repeatable`
+- [x] 10.1 Write the failing `cargo test`s in `board-file` and `board-wasm` (a shape with text round-trips, exact bytes of two saves are equal, no `text` field for none, no font size anywhere, a document without text opens) and the 6 Playwright scenarios of `The text of a shape travels in the file`, using `e2e/helpers/files.ts`; see them fail where the behavior is missing
+- [x] 10.2 Fix whatever the tests of 10.1 show missing in the codec or the glue; verify they pass, including `Saving a text is repeatable`
 - [ ] 10.3 Record the fixture `post-it-text` (create, `CommitText`, resize with `TextMeasured`, undo, redo) with `UPDATE_FIXTURES=1 npx playwright test e2e/replay-fixtures.spec.ts --project=chromium -g "post-it"`, commit it, and write the 2 scenarios of `Text edits and resizes replay identically`; verify the fixture replays bit for bit with `cargo test` (no browser, no fonts) and in both browsers
 - [ ] 10.4 Run the whole suite on both projects (`npm run test:e2e`, `npm run test:core`, `npm run test:unit`, `npm run lint`, `npm run lint:rust`, `npm run typecheck`) and verify all pass with the fixtures of `foundations` unchanged
 

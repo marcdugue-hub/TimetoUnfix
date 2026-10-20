@@ -190,6 +190,36 @@ mod tests {
         assert_eq!(fresh.asset(&id), Some(b"\x89PNGdata".as_slice()));
     }
 
+    fn with_text() -> Editor {
+        let mut e = Editor::new();
+        let mut note = shape("P", "postIt", 100.0);
+        note.h = 341.75;
+        note.text = Some("# Titre\n- **gras** 🙂 [lien](https://unfix.com)".to_owned());
+        e.seed(Document {
+            shapes: vec![note, shape("Q", "postIt", 500.0)],
+            next_id: 2,
+            ..Document::default()
+        });
+        e
+    }
+
+    #[test]
+    fn a_text_and_the_grown_height_survive_a_save_and_an_open() {
+        let mut e = with_text();
+        let file = saved(&mut e, T1);
+        let mut fresh = Editor::new();
+        open_bytes(&mut fresh, &file).expect("opens");
+        assert_eq!(fresh.document().shapes, e.document().shapes);
+        assert_eq!(fresh.document().shapes[0].h.to_bits(), 341.75_f64.to_bits());
+        assert_eq!(fresh.document().shapes[1].text, None);
+    }
+
+    #[test]
+    fn a_session_with_text_saves_the_same_bytes_twice() {
+        let mut e = with_text();
+        assert_eq!(saved(&mut e, T1), saved(&mut e, T1));
+    }
+
     #[test]
     fn saving_changes_nothing_in_the_session() {
         let mut e = busy();
