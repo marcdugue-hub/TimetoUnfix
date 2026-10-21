@@ -63,6 +63,8 @@ export const en = {
 	'avatar.delete': 'Delete',
 	'error.fileFormatTooNew': 'This file was written by a newer version of the application.',
 	'error.invalidFile': 'This file is not a valid document.',
+	'error.windowBlocked': 'Your browser blocked the new window.',
+	'error.windowBlockedLink': 'Open the document',
 } as const
 
 export type Key = keyof typeof en

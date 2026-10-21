@@ -162,7 +162,7 @@ test.describe('The page draws the text of the document', () => {
 	})
 
 	test('Text is drawn after an open', async ({ page }) => {
-		await openFile(
+		const opened = await openFile(
 			page,
 			buildTtufx({
 				document: {
@@ -170,13 +170,13 @@ test.describe('The page draws the text of the document', () => {
 				},
 			}),
 		)
-		await expect(page.getByTestId('text-P').locator('strong')).toHaveText('gras')
-		await expect(page.getByTestId('text-P').locator('a')).toHaveAttribute(
+		await expect(opened.getByTestId('text-P').locator('strong')).toHaveText('gras')
+		await expect(opened.getByTestId('text-P').locator('a')).toHaveAttribute(
 			'href',
 			'https://unfix.com',
 		)
-		const box = await screenBox(page, 'P')
-		const text = await textBox(page, 'P')
+		const box = await screenBox(opened, 'P')
+		const text = await textBox(opened, 'P')
 		expect((text?.x ?? 0) + (text?.w ?? 0)).toBeLessThanOrEqual(box.x + box.w + 1)
 	})
 })

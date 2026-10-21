@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import type { OpenCode, ShapeDef } from '../core-pkg/board'
+import type { ShapeDef } from '../core-pkg/board'
 import { webHost } from '../host/web'
 import { detectLanguage, type Key, type Language, translate } from '../i18n'
 import { AvatarToolbar } from './AvatarToolbar'
-import { type AvatarSession, BoardGateway, type EditSession } from './board/gateway'
+import { type Alert, type AvatarSession, BoardGateway, type EditSession } from './board/gateway'
 import { DEMO_DOCUMENT } from './demo-document'
 import { exposeE2E, isE2E } from './e2e-hook'
 import { Palette } from './Palette'
@@ -24,7 +24,7 @@ export function BoardPage() {
 	const [memberNonOverlap, setMemberNonOverlap] = useState(true)
 	const [definitions, setDefinitions] = useState<readonly ShapeDef[]>([])
 	const [tool, setTool] = useState<string | null>(null)
-	const [alertCode, setAlertCode] = useState<OpenCode | null>(null)
+	const [alertCode, setAlertCode] = useState<Alert | null>(null)
 	const [session, setSession] = useState<EditSession | null>(null)
 	const [avatar, setAvatar] = useState<AvatarSession | null>(null)
 	// The language is session state of the page: outside the document, the core and the history.
@@ -41,7 +41,9 @@ export function BoardPage() {
 		let detach: (() => void) | undefined
 		let unsubscribe: (() => void) | undefined
 		let cancelled = false
-		BoardGateway.create(root, host).then((c) => {
+		const created = BoardGateway.create(root, host)
+		const initial = host.initialFile()
+		Promise.all([created, initial]).then(([c, file]) => {
 			if (cancelled) return
 			gateway.current = c
 			setDefinitions(c.definitions)
@@ -54,7 +56,9 @@ export function BoardPage() {
 				setAvatar(s.avatar)
 			})
 			detach = c.attach()
-			c.seed(isE2E() ? { shapes: [] } : DEMO_DOCUMENT)
+			// A window opened for a document starts on it; any other starts on its own board.
+			if (file) c.openInitial(file)
+			else c.seed(isE2E() ? { shapes: [] } : DEMO_DOCUMENT)
 			exposeE2E(c)
 		})
 		return () => {
@@ -108,6 +112,11 @@ export function BoardPage() {
 				onOpen={() => void gateway.current?.open()}
 				onSave={() => void gateway.current?.save()}
 				alert={alertCode ? t(`error.${alertCode}`) : null}
+				alertLink={
+					alertCode === 'windowBlocked'
+						? { label: t('error.windowBlockedLink'), onClick: () => gateway.current?.openBlocked() }
+						: undefined
+				}
 				nonOverlap={nonOverlap}
 				onNonOverlap={(enabled) => gateway.current?.setNonOverlap(enabled)}
 				memberNonOverlap={memberNonOverlap}

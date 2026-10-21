@@ -9,6 +9,7 @@ import {
 	editorText,
 	openEditor,
 	openFile,
+	openFileRefused,
 	postIt,
 	pressEscape,
 	pressedTools,
@@ -140,7 +141,7 @@ test.describe('The toolbar shows icons, not text', () => {
 	})
 
 	test('A refused file still shows its message', async ({ page }) => {
-		await openFile(page, buildTtufx({ omit: ['document.json'] }))
+		await openFileRefused(page, buildTtufx({ omit: ['document.json'] }))
 		await expect(page.getByRole('alert')).toHaveText(/not a valid document/)
 	})
 })
@@ -292,8 +293,8 @@ test.describe('The toolbar commands keep their behavior', () => {
 
 	test('Open still loads a file', async ({ page }) => {
 		const document = { shapes: [base('Z', 300, 300)] }
-		await openFile(page, buildTtufx({ document }))
-		expect((await readDocument(page)).shapes.map((s) => s.id)).toEqual(['Z'])
+		const opened = await openFile(page, buildTtufx({ document }))
+		expect((await readDocument(opened)).shapes.map((s) => s.id)).toEqual(['Z'])
 	})
 
 	test('The switch shows its state with the icon', async ({ page }) => {

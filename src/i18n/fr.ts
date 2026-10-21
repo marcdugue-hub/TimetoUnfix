@@ -65,4 +65,6 @@ export const fr: Record<Key, string> = {
 	'avatar.delete': 'Supprimer',
 	'error.fileFormatTooNew': "Ce fichier a été écrit par une version plus récente de l'application.",
 	'error.invalidFile': "Ce fichier n'est pas un document valide.",
+	'error.windowBlocked': 'Votre navigateur a bloqué la nouvelle fenêtre.',
+	'error.windowBlockedLink': 'Ouvrir le document',
 }

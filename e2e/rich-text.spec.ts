@@ -154,11 +154,11 @@ test.describe('Text is stored as one string in a Markdown-inspired format', () =
 		await page.keyboard.press('Escape')
 		// And the same after the document is saved and opened again.
 		const file = await saveFile(page)
-		await openFile(page, file.bytes)
-		await click(page, { x: 200, y: 200 })
-		await page.keyboard.press('Enter')
-		expect(await editorText(page)).toBe(typed)
-		await expect(editor(page).locator('strong, em, u, a, h1, ul')).toHaveCount(0)
+		const opened = await openFile(page, file.bytes)
+		await click(opened, { x: 200, y: 200 })
+		await opened.keyboard.press('Enter')
+		expect(await editorText(opened)).toBe(typed)
+		await expect(editor(opened).locator('strong, em, u, a, h1, ul')).toHaveCount(0)
 	})
 
 	test('An empty paragraph is kept', async ({ page }) => {

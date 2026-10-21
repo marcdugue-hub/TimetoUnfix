@@ -5,17 +5,24 @@ import { expect, test } from '@playwright/test'
 import type { Document } from '../src/core-pkg/board'
 import {
 	BASES_ONLY,
+	bar,
 	base,
 	click,
+	copyShortcut,
 	createShape,
+	cutShortcut,
 	drag,
+	dragRect,
 	dragShapeBy,
+	drawLasso,
+	duplicateShortcut,
 	editingId,
 	eventLog,
 	leftOf,
 	letterBox,
 	moveTo,
 	openEditor,
+	pasteShortcut,
 	press,
 	pressEscape,
 	readCamera,
@@ -26,6 +33,7 @@ import {
 	release,
 	seed,
 	selectedIds,
+	toScreen,
 	undo,
 	WORLD,
 	wheel,
@@ -181,6 +189,55 @@ const AVATARS: Session = {
 		await page.keyboard.type('Bob')
 		await pressEscape(page)
 		await page.getByTestId('avatar-delete').click()
+		await undo(page)
+		await undo(page)
+		await redo(page)
+	},
+}
+
+/**
+ * A rectangle, a Shift rectangle, a lasso, a rectangle canceled by Escape, a duplicate of a Base
+ * with its members beside another Base, a copy and a paste (the fragment travels in the log as
+ * data), a cut, and the steps undone and redone.
+ */
+const SELECTION_CLIPBOARD: Session = {
+	name: 'selection-clipboard',
+	document: {
+		shapes: [
+			base('A', 100, 100),
+			base('B', 500, 100),
+			bar('m1', 'A', 150, 180, 100, 40),
+			bar('o1', 'A', 60, 230, 280, 30),
+			bar('f1', undefined, 700, 500, 100, 40),
+			bar('f2', undefined, 900, 500, 100, 40),
+		],
+		settings: { nonOverlap: true },
+	},
+	async play(page) {
+		await dragRect(page, { x: 680, y: 480 }, { x: 820, y: 560 })
+		await dragRect(page, { x: 880, y: 480 }, { x: 1020, y: 560 }, { hold: ['Shift'] })
+		await drawLasso(page, [
+			{ x: 680, y: 480 },
+			{ x: 680, y: 560 },
+			{ x: 820, y: 560 },
+			{ x: 820, y: 480 },
+		])
+		// A rectangle canceled by Escape gives the selection of before it back.
+		await press(page, { x: 880, y: 480 })
+		await moveTo(page, { x: 1020, y: 560 })
+		await pressEscape(page)
+		await release(page)
+		// A Base with its members is duplicated beside the Base it would overlap.
+		await click(page, A_OUTLINE)
+		await duplicateShortcut(page)
+		// Copy a Base, paste it where the pointer is, cut a Crew bar.
+		await click(page, B_OUTLINE)
+		await copyShortcut(page)
+		const at = await toScreen(page, { x: 800, y: 380 })
+		await page.mouse.move(at.x, at.y)
+		await pasteShortcut(page)
+		await click(page, { x: 750, y: 520 })
+		await cutShortcut(page)
 		await undo(page)
 		await undo(page)
 		await redo(page)
@@ -357,5 +414,34 @@ test.describe('Avatars replay identically', () => {
 		]) {
 			expect(types, type).toContain(type)
 		}
+	})
+})
+
+test.describe('Selection and clipboard replay identically', () => {
+	test('Replay reproduces a session with selection by region and the clipboard', async ({
+		page,
+	}) => {
+		await verify(page, SELECTION_CLIPBOARD)
+		const doc = await readDocument(page)
+		// A and its copy, B and its paste: four Bases.
+		expect(doc.shapes.filter((s) => s.kind === 'base')).toHaveLength(4)
+		// Duplicate, copy-paste and cut are three steps of their own; two are undone and one redone.
+		expect((await readHistory(page)).undo + (await readHistory(page)).redo).toBe(3)
+	})
+
+	test('Replay of the selection and the clipboard needs no browser', async () => {
+		const committed = JSON.parse(readFileSync(`${DIR}${SELECTION_CLIPBOARD.name}.json`, 'utf8'))
+		const events = committed.log as { type: string; fragment?: { shapes: unknown[] } }[]
+		const types = events.map((e) => e.type)
+		expect(types).toContain('paste')
+		expect(types).toContain('deleteSelection')
+		// The pasted fragment travels in the log: no clipboard and no codec are needed to replay.
+		expect(events.find((e) => e.type === 'paste')?.fragment?.shapes.length).toBeGreaterThan(0)
+		// A control press started the lasso.
+		expect(
+			events.some(
+				(e) => e.type === 'pointerDown' && (e as { mods?: { ctrl?: boolean } }).mods?.ctrl,
+			),
+		).toBe(true)
 	})
 })

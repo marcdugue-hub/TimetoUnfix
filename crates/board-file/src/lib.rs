@@ -4,6 +4,8 @@
 //! The codec is a pure function of its inputs: no clock (the time comes from the host), no random
 //! source, no hash iteration, so the same document saved at the same time gives the same bytes.
 
+pub mod clipboard;
+
 use std::collections::BTreeMap;
 use std::io::{Cursor, Read, Write};
 

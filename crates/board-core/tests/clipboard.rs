@@ -1,0 +1,697 @@
+//! `clipboard`: duplicating the selection, copying, cutting and pasting. Black-box tests on the
+//! editor with raw input. A duplicate and a paste are one insertion of copies, so ids, membership,
+//! paint order and placement are checked for both.
+
+mod common;
+
+use board_core::geometry::{BoxSpec, Poly, ellipse_polygon, polygon_gap, rect_polygon};
+use board_core::{Camera, Editor, Fragment, Input, Shape, definition};
+use common::*;
+
+const PADDING: f64 = 16.0;
+
+fn scene_with(rule: bool) -> Editor {
+    let shapes = vec![
+        shape("A", "base", None, (100.0, 100.0, 200.0, 200.0)),
+        shape("B", "base", None, (500.0, 100.0, 200.0, 200.0)),
+        shape("T", "turf", None, (400.0, 600.0, 200.0, 100.0)),
+        shape("m1", "crewBar", Some("A"), (150.0, 180.0, 100.0, 40.0)),
+        shape("o1", "crewBar", Some("A"), (60.0, 230.0, 280.0, 30.0)),
+        shape("f1", "crewBar", None, (700.0, 500.0, 100.0, 40.0)),
+        shape("f2", "crewBar", None, (900.0, 500.0, 100.0, 40.0)),
+    ];
+    if rule {
+        editor(shapes)
+    } else {
+        editor_free(shapes)
+    }
+}
+
+/// Selects shapes by clicking them; the first click replaces, the others extend.
+fn select(e: &mut Editor, points: &[(f64, f64)]) {
+    for (i, &(x, y)) in points.iter().enumerate() {
+        if i == 0 {
+            click(e, x, y);
+        } else {
+            shift_click(e, x, y);
+        }
+    }
+}
+
+const ON_A: (f64, f64) = (100.0, 200.0);
+const ON_F1: (f64, f64) = (750.0, 520.0);
+const ON_F2: (f64, f64) = (950.0, 520.0);
+const ON_T: (f64, f64) = (500.0, 650.0);
+const ON_M1: (f64, f64) = (200.0, 200.0);
+
+fn duplicate(e: &mut Editor) {
+    key(e, "d", accel());
+}
+
+fn paste(e: &mut Editor, fragment: &Fragment, x: f64, y: f64) {
+    e.handle(Input::Paste {
+        fragment: fragment.clone(),
+        x,
+        y,
+        t: 0.0,
+    });
+}
+
+/// The ids that are in `after` and not in `before`, in paint order.
+fn added(before: &[String], after: &[String]) -> Vec<String> {
+    after
+        .iter()
+        .filter(|id| !before.contains(id))
+        .cloned()
+        .collect()
+}
+
+fn poly_of(s: &Shape) -> Poly {
+    let b = BoxSpec {
+        x: s.x,
+        y: s.y,
+        w: s.w,
+        h: s.h,
+        rotation: s.rotation,
+    };
+    if s.kind.as_str() == "base" {
+        ellipse_polygon(&b)
+    } else {
+        rect_polygon(&b)
+    }
+}
+
+fn group_center(e: &Editor, ids: &[String]) -> (f64, f64) {
+    let (mut x0, mut y0, mut x1, mut y1) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
+    for id in ids {
+        let s = get(e, id);
+        x0 = x0.min(s.x);
+        y0 = y0.min(s.y);
+        x1 = x1.max(s.x + s.w);
+        y1 = y1.max(s.y + s.h);
+    }
+    ((x0 + x1) / 2.0, (y0 + y1) / 2.0)
+}
+
+// ------------------------------------------------------------------ duplicating
+
+#[test]
+fn duplicate_makes_a_copy_24_units_right_and_down_with_the_size_of_the_original() {
+    let mut e = scene_with(true);
+    select(&mut e, &[ON_F1]);
+    let before = ids(&e);
+    duplicate(&mut e);
+    let new = added(&before, &ids(&e));
+    assert_eq!(new.len(), 1);
+    let copy = get(&e, &new[0]).clone();
+    assert_eq!(copy.kind.as_str(), "crewBar");
+    assert_eq!(
+        (copy.x, copy.y, copy.w, copy.h),
+        (724.0, 524.0, 100.0, 40.0)
+    );
+}
+
+#[test]
+fn the_copy_replaces_the_selection() {
+    let mut e = scene_with(true);
+    select(&mut e, &[ON_F1]);
+    let before = ids(&e);
+    duplicate(&mut e);
+    assert_eq!(sel(&e), added(&before, &ids(&e)));
+}
+
+#[test]
+fn duplicating_several_shapes_keeps_their_layout() {
+    let mut e = scene_with(true);
+    select(&mut e, &[ON_F1, ON_F2, ON_T]);
+    let before = ids(&e);
+    duplicate(&mut e);
+    let new = added(&before, &ids(&e));
+    assert_eq!(new.len(), 3);
+    let mut copies: Vec<(f64, f64)> = new.iter().map(|id| pos(&e, id)).collect();
+    copies.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    assert_eq!(copies, vec![(424.0, 624.0), (724.0, 524.0), (924.0, 524.0)]);
+    let mut selected = sel(&e);
+    selected.sort();
+    let mut expected = new.clone();
+    expected.sort();
+    assert_eq!(selected, expected);
+}
+
+#[test]
+fn duplicating_a_base_duplicates_its_members_and_selects_only_the_base() {
+    let mut e = scene_with(false);
+    select(&mut e, &[ON_A]);
+    let before = ids(&e);
+    duplicate(&mut e);
+    let new = added(&before, &ids(&e));
+    assert_eq!(new.len(), 3);
+    let base = new
+        .iter()
+        .find(|id| get(&e, id).kind.as_str() == "base")
+        .unwrap()
+        .clone();
+    let members: Vec<&String> = new.iter().filter(|id| **id != base).collect();
+    assert_eq!(members.len(), 2);
+    for m in members {
+        assert_eq!(get(&e, m).parent.as_ref().map(|p| &p.0), Some(&base));
+    }
+    assert_eq!(sel(&e), [base]);
+}
+
+#[test]
+fn with_the_rule_off_the_copy_of_a_base_is_exactly_at_the_offset() {
+    let mut e = scene_with(false);
+    select(&mut e, &[ON_A]);
+    let before = ids(&e);
+    duplicate(&mut e);
+    let new = added(&before, &ids(&e));
+    let base = new
+        .iter()
+        .find(|id| get(&e, id).kind.as_str() == "base")
+        .unwrap();
+    assert_eq!(pos(&e, base), (124.0, 124.0));
+    let mut spots: Vec<(f64, f64)> = new.iter().map(|id| pos(&e, id)).collect();
+    spots.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    assert_eq!(spots, vec![(84.0, 254.0), (124.0, 124.0), (174.0, 204.0)]);
+}
+
+#[test]
+fn with_the_rule_on_the_copy_of_a_base_is_placed_beside_the_bases_it_would_overlap() {
+    let mut e = scene_with(true);
+    select(&mut e, &[ON_A]);
+    let before = ids(&e);
+    duplicate(&mut e);
+    let new = added(&before, &ids(&e));
+    let copy: Vec<Shape> = new.iter().map(|id| get(&e, id).clone()).collect();
+    let original: Vec<Shape> = ["A", "m1", "o1", "B"]
+        .iter()
+        .map(|id| get(&e, id).clone())
+        .collect();
+    let mut closest = f64::INFINITY;
+    for c in &copy {
+        for o in &original {
+            closest = closest.min(polygon_gap(&poly_of(c), &poly_of(o)));
+        }
+    }
+    assert!(closest >= PADDING - 1e-6, "closest {closest}");
+    assert!(
+        closest < PADDING + 0.05,
+        "the push is as little as it takes: {closest}"
+    );
+    // The group moved as one rigid body: each member keeps its offset from the Base.
+    let base = copy.iter().find(|s| s.kind.as_str() == "base").unwrap();
+    let members: Vec<&Shape> = copy
+        .iter()
+        .filter(|s| s.kind.as_str() == "crewBar")
+        .collect();
+    let a = get(&e, "A");
+    for (member, orig) in members.iter().zip(["m1", "o1"]) {
+        let o = get(&e, orig);
+        assert!(((member.x - base.x) - (o.x - a.x)).abs() < 1e-9, "{orig}");
+        assert!(((member.y - base.y) - (o.y - a.y)).abs() < 1e-9, "{orig}");
+    }
+}
+
+#[test]
+fn a_group_with_no_base_stays_where_the_offset_puts_it_even_with_the_rule_on() {
+    let mut e = scene_with(true);
+    // The bar goes over the Base B, which is allowed for a shape that is not a Base.
+    select(&mut e, &[ON_M1]);
+    duplicate(&mut e);
+    let copy = e.document().shapes.last().unwrap().clone();
+    assert_eq!((copy.x, copy.y), (174.0, 204.0));
+}
+
+#[test]
+fn a_copied_member_joins_the_base_that_holds_its_center() {
+    let mut e = scene_with(true);
+    select(&mut e, &[ON_M1]);
+    duplicate(&mut e);
+    let copy = sel(&e)[0].clone();
+    assert_eq!(
+        get(&e, &copy).parent.as_ref().map(|p| p.0.as_str()),
+        Some("A")
+    );
+}
+
+#[test]
+fn a_copied_member_that_leaves_its_base_has_no_parent() {
+    let mut e = scene_with(true);
+    select(&mut e, &[ON_M1]);
+    let mut parents = Vec::new();
+    for _ in 0..3 {
+        duplicate(&mut e);
+        let id = sel(&e)[0].clone();
+        parents.push(get(&e, &id).parent.as_ref().map(|p| p.0.clone()));
+    }
+    assert_eq!(parents[0].as_deref(), Some("A"));
+    assert_eq!(parents[1].as_deref(), Some("A"));
+    assert_eq!(
+        parents[2], None,
+        "the center of the third copy is outside the ellipse"
+    );
+}
+
+#[test]
+fn a_copy_keeps_the_text_the_face_the_role_and_the_rotation() {
+    let mut note = shape("P", "postIt", None, (1100.0, 100.0, 200.0, 200.0));
+    note.text = Some("# Plan\n**gras**".to_owned());
+    note.rotation = 0.5;
+    let mut person = shape("V", "avatar", None, (1100.0, 400.0, 40.0, 40.0));
+    person.avatar = Some(board_core::Avatar {
+        face: "alien".to_owned(),
+        lead: true,
+    });
+    person.text = Some("Alice".to_owned());
+    let mut e = editor_free(vec![note.clone(), person.clone()]);
+    select(&mut e, &[(1200.0, 200.0), (1120.0, 420.0)]);
+    let before = ids(&e);
+    duplicate(&mut e);
+    let new = added(&before, &ids(&e));
+    assert_eq!(new.len(), 2);
+    let copy_note = new
+        .iter()
+        .map(|i| get(&e, i))
+        .find(|s| s.kind.as_str() == "postIt")
+        .unwrap();
+    let copy_person = new
+        .iter()
+        .map(|i| get(&e, i))
+        .find(|s| s.kind.as_str() == "avatar")
+        .unwrap();
+    assert_eq!(copy_note.text, note.text);
+    assert_eq!(copy_note.rotation.to_bits(), 0.5_f64.to_bits());
+    assert_eq!(copy_person.avatar, person.avatar);
+    assert_eq!(copy_person.text, person.text);
+    assert_eq!((copy_note.w, copy_note.h), (200.0, 200.0));
+}
+
+#[test]
+fn a_copy_has_a_new_id_even_after_a_deletion() {
+    let mut e = scene_with(true);
+    select(&mut e, &[ON_F1]);
+    duplicate(&mut e);
+    let first = sel(&e)[0].clone();
+    key(&mut e, "Delete", mods());
+    // Another point of the bar, so that the two clicks are not a double click.
+    select(&mut e, &[(720.0, 510.0)]);
+    duplicate(&mut e);
+    let second = sel(&e)[0].clone();
+    assert_ne!(first, second);
+    assert_eq!(ids(&e).iter().filter(|i| **i == second).count(), 1);
+    for original in ["A", "B", "T", "m1", "o1", "f1", "f2"] {
+        assert_ne!(second, original);
+    }
+}
+
+#[test]
+fn a_copy_goes_in_front_of_its_original_and_the_copies_keep_their_order() {
+    let mut e = scene_with(true);
+    select(&mut e, &[ON_F1, ON_F2, ON_T]);
+    let before = ids(&e);
+    duplicate(&mut e);
+    let order = ids(&e);
+    let new = added(&before, &order);
+    let position = |id: &str| order.iter().position(|i| i == id).unwrap();
+    let by_pos = |x: f64| {
+        new.iter()
+            .find(|id| (get(&e, id).x - x).abs() < 1e-9)
+            .unwrap()
+            .clone()
+    };
+    let (c1, c2) = (by_pos(724.0), by_pos(924.0));
+    assert!(position(&c1) > position("f1"));
+    assert!(position(&c2) > position("f2"));
+    assert!(position(&c1) < position(&c2), "f1 was before f2");
+    // The layer rank is respected: the Turf copy is behind the Crew bars.
+    let layers: Vec<u8> = order
+        .iter()
+        .map(|i| definition(&get(&e, i).kind).unwrap().layer)
+        .collect();
+    assert!(layers.windows(2).all(|w| w[0] <= w[1]), "{layers:?}");
+}
+
+#[test]
+fn duplicate_is_one_undo_step_and_redo_brings_back_the_same_copy() {
+    let mut e = scene_with(true);
+    select(&mut e, &[ON_A]);
+    let before = ids(&e);
+    let doc_before = e.document().clone();
+    let steps = e.undo_count();
+    duplicate(&mut e);
+    assert_eq!(e.undo_count(), steps + 1);
+    let after = e.document().shapes.clone();
+    key(&mut e, "z", accel());
+    assert_eq!(ids(&e), before);
+    assert_eq!(e.document().shapes, doc_before.shapes);
+    key(
+        &mut e,
+        "z",
+        board_core::Mods {
+            accel: true,
+            shift: true,
+            ..board_core::Mods::default()
+        },
+    );
+    assert_eq!(
+        e.document().shapes,
+        after,
+        "same ids, same places, same order"
+    );
+}
+
+#[test]
+fn duplicate_with_nothing_selected_does_nothing() {
+    let mut e = scene_with(true);
+    let doc = e.document().clone();
+    duplicate(&mut e);
+    assert_eq!(e.document(), &doc);
+    assert_eq!(e.undo_count(), 0);
+}
+
+#[test]
+fn a_duplicate_that_does_nothing_keeps_the_redo_stack() {
+    let mut e = scene_with(true);
+    drag(&mut e, ON_F1, (ON_F1.0 + 50.0, ON_F1.1));
+    key(&mut e, "z", accel());
+    assert_eq!(e.redo_count(), 1);
+    click(&mut e, 1200.0, 800.0);
+    assert!(sel(&e).is_empty());
+    duplicate(&mut e);
+    assert_eq!(e.redo_count(), 1);
+}
+
+#[test]
+fn duplicate_during_a_drag_does_nothing_and_the_drag_goes_on() {
+    let mut e = scene_with(true);
+    down(&mut e, ON_F1.0, ON_F1.1);
+    mv(&mut e, ON_F1.0 + 30.0, ON_F1.1);
+    let count = e.document().shapes.len();
+    duplicate(&mut e);
+    assert_eq!(e.document().shapes.len(), count);
+    mv(&mut e, ON_F1.0 + 60.0, ON_F1.1);
+    up(&mut e, ON_F1.0 + 60.0, ON_F1.1);
+    assert_eq!(pos(&e, "f1"), (760.0, 500.0));
+}
+
+#[test]
+fn duplicate_while_a_text_is_open_does_nothing() {
+    let mut e = editor_free(vec![shape(
+        "P",
+        "postIt",
+        None,
+        (100.0, 100.0, 200.0, 200.0),
+    )]);
+    click(&mut e, 200.0, 200.0);
+    key(&mut e, "Enter", mods());
+    assert!(
+        e.handle(Input::KeyUp {
+            key: "x".to_owned(),
+            mods: mods(),
+            t: 0.0
+        })
+        .editing
+        .is_some()
+    );
+    duplicate(&mut e);
+    assert_eq!(e.document().shapes.len(), 1);
+}
+
+// ------------------------------------------------------------------ copying
+
+#[test]
+fn the_fragment_holds_the_selection_and_the_members_of_selected_bases_in_paint_order() {
+    let mut e = scene_with(true);
+    select(&mut e, &[ON_F2, ON_A]);
+    let fragment = e.copy_fragment().expect("something is selected");
+    let kinds: Vec<&str> = fragment.shapes.iter().map(|s| s.kind.as_str()).collect();
+    assert_eq!(kinds, ["base", "crewBar", "crewBar", "crewBar"]);
+    // A, m1, o1 and f2, in the order of the document.
+    let at: Vec<(f64, f64)> = fragment.shapes.iter().map(|s| (s.x, s.y)).collect();
+    assert_eq!(
+        at,
+        [
+            (100.0, 100.0),
+            (150.0, 180.0),
+            (60.0, 230.0),
+            (900.0, 500.0)
+        ]
+    );
+    assert_eq!(
+        fragment.shapes[1].parent,
+        Some(fragment.shapes[0].id.clone())
+    );
+    assert_eq!(
+        fragment.shapes[2].parent,
+        Some(fragment.shapes[0].id.clone())
+    );
+    assert_eq!(fragment.shapes[3].parent, None);
+}
+
+#[test]
+fn the_fragment_holds_no_id_of_the_document() {
+    let mut e = scene_with(true);
+    select(&mut e, &[ON_A]);
+    let fragment = e.copy_fragment().unwrap();
+    let document = ids(&e);
+    for s in &fragment.shapes {
+        assert!(
+            !document.contains(&s.id.0),
+            "{} is an id of the document",
+            s.id.0
+        );
+    }
+    let local: std::collections::BTreeSet<_> = fragment.shapes.iter().map(|s| &s.id).collect();
+    assert_eq!(local.len(), fragment.shapes.len(), "ids are distinct");
+}
+
+#[test]
+fn a_parent_outside_the_copy_is_dropped_from_the_fragment() {
+    let mut e = scene_with(true);
+    select(&mut e, &[ON_M1]);
+    assert_eq!(e.copy_fragment().unwrap().shapes[0].parent, None);
+}
+
+#[test]
+fn a_selected_member_alone_is_copied_without_its_base() {
+    let mut e = scene_with(true);
+    select(&mut e, &[ON_M1]);
+    let fragment = e.copy_fragment().unwrap();
+    assert_eq!(fragment.shapes.len(), 1);
+}
+
+#[test]
+fn copy_with_nothing_selected_has_no_fragment() {
+    let e = scene_with(true);
+    assert_eq!(e.copy_fragment(), None);
+}
+
+#[test]
+fn copying_changes_nothing_in_the_session() {
+    let mut e = scene_with(true);
+    select(&mut e, &[ON_A]);
+    let (doc, selection, steps, camera) = (
+        e.document().clone(),
+        sel(&e),
+        (e.undo_count(), e.redo_count()),
+        e.camera(),
+    );
+    let _ = e.copy_fragment();
+    assert_eq!(e.document(), &doc);
+    assert_eq!(sel(&e), selection);
+    assert_eq!((e.undo_count(), e.redo_count()), steps);
+    assert_eq!(e.camera(), camera);
+}
+
+// ------------------------------------------------------------------ pasting
+
+fn one_bar_fragment() -> Fragment {
+    Fragment {
+        shapes: vec![shape("x", "crewBar", None, (5.0, 5.0, 100.0, 40.0))],
+    }
+}
+
+#[test]
+fn paste_puts_the_center_of_the_group_at_the_pointer() {
+    let mut e = scene_with(true);
+    paste(&mut e, &one_bar_fragment(), 1300.0, 900.0);
+    let copy = e.document().shapes.last().unwrap().clone();
+    assert_eq!(copy.kind.as_str(), "crewBar");
+    assert!((copy.x + copy.w / 2.0 - 1300.0).abs() < 0.01);
+    assert!((copy.y + copy.h / 2.0 - 900.0).abs() < 0.01);
+}
+
+#[test]
+fn paste_converts_the_pointer_with_the_camera_at_any_zoom() {
+    let mut e = scene_with(true);
+    e.set_camera(Camera {
+        x: 100.0,
+        y: 50.0,
+        zoom: 2.0,
+    });
+    // Screen (1200, 700) is the document point (700, 400).
+    paste(&mut e, &one_bar_fragment(), 1200.0, 700.0);
+    let copy = e.document().shapes.last().unwrap().clone();
+    assert!((copy.x + copy.w / 2.0 - 700.0).abs() < 0.01);
+    assert!((copy.y + copy.h / 2.0 - 400.0).abs() < 0.01);
+}
+
+#[test]
+fn the_pasted_layout_is_kept_and_the_box_of_the_group_is_centered() {
+    let mut e = scene_with(true);
+    let fragment = Fragment {
+        shapes: vec![
+            shape("x", "crewBar", None, (0.0, 0.0, 100.0, 40.0)),
+            shape("y", "crewBar", None, (100.0, 0.0, 100.0, 40.0)),
+        ],
+    };
+    let before = ids(&e);
+    paste(&mut e, &fragment, 1300.0, 900.0);
+    let new = added(&before, &ids(&e));
+    assert_eq!(new.len(), 2);
+    let (a, b) = (get(&e, &new[0]), get(&e, &new[1]));
+    assert!((b.x - a.x - 100.0).abs() < 1e-9);
+    let (cx, cy) = group_center(&e, &new);
+    assert!((cx - 1300.0).abs() < 0.01 && (cy - 900.0).abs() < 0.01);
+}
+
+#[test]
+fn the_pasted_shapes_replace_the_selection_and_a_pasted_base_selects_only_the_base() {
+    let mut src = scene_with(true);
+    select(&mut src, &[ON_A]);
+    let fragment = src.copy_fragment().unwrap();
+    let mut e = scene_with(true);
+    select(&mut e, &[ON_F1]);
+    let before = ids(&e);
+    paste(&mut e, &fragment, 1500.0, 900.0);
+    let new = added(&before, &ids(&e));
+    assert_eq!(new.len(), 3);
+    let selected = sel(&e);
+    assert_eq!(selected.len(), 1);
+    assert_eq!(get(&e, &selected[0]).kind.as_str(), "base");
+    for m in new.iter().filter(|i| **i != selected[0]) {
+        assert_eq!(get(&e, m).parent.as_ref().map(|p| &p.0), Some(&selected[0]));
+    }
+}
+
+#[test]
+fn a_pasted_base_is_placed_beside_the_bases_it_would_overlap() {
+    let mut src = scene_with(true);
+    select(&mut src, &[ON_A]);
+    let fragment = src.copy_fragment().unwrap();
+    let mut e = scene_with(true);
+    let before = ids(&e);
+    // The pointer is over the Base B.
+    paste(&mut e, &fragment, 600.0, 200.0);
+    let new = added(&before, &ids(&e));
+    let mut closest = f64::INFINITY;
+    for c in new.iter().map(|i| get(&e, i)) {
+        for o in ["A", "B", "m1", "o1"].iter().map(|i| get(&e, i)) {
+            closest = closest.min(polygon_gap(&poly_of(c), &poly_of(o)));
+        }
+    }
+    assert!(closest >= PADDING - 1e-6, "closest {closest}");
+}
+
+#[test]
+fn a_pasted_crew_bar_over_a_base_joins_it() {
+    let mut e = scene_with(true);
+    // Inside the ellipse of B, away from its outline.
+    paste(&mut e, &one_bar_fragment(), 600.0, 200.0);
+    let copy = e.document().shapes.last().unwrap().clone();
+    assert_eq!(copy.parent.as_ref().map(|p| p.0.as_str()), Some("B"));
+}
+
+#[test]
+fn the_ids_of_the_copy_are_not_reused_and_a_second_paste_is_a_new_set() {
+    let mut e = scene_with(true);
+    let fragment = one_bar_fragment();
+    paste(&mut e, &fragment, 1300.0, 900.0);
+    let first = sel(&e)[0].clone();
+    paste(&mut e, &fragment, 1300.0, 900.0);
+    let second = sel(&e)[0].clone();
+    assert_ne!(first, second);
+    assert_ne!(first, "x");
+    assert_ne!(second, "x");
+}
+
+#[test]
+fn an_empty_fragment_or_one_with_an_unknown_kind_does_nothing() {
+    let mut e = scene_with(true);
+    select(&mut e, &[ON_F1]);
+    let doc = e.document().clone();
+    let steps = e.undo_count();
+    paste(&mut e, &Fragment { shapes: vec![] }, 100.0, 100.0);
+    let unknown = Fragment {
+        shapes: vec![
+            shape("x", "crewBar", None, (0.0, 0.0, 10.0, 10.0)),
+            shape("y", "noSuchKind", None, (0.0, 0.0, 10.0, 10.0)),
+        ],
+    };
+    paste(&mut e, &unknown, 100.0, 100.0);
+    assert_eq!(e.document(), &doc);
+    assert_eq!(e.undo_count(), steps);
+    assert_eq!(sel(&e), ["f1"], "the selection is kept");
+}
+
+#[test]
+fn paste_is_one_undo_step_and_redo_gives_the_same_ids_and_places() {
+    let mut src = scene_with(true);
+    select(&mut src, &[ON_A]);
+    let fragment = src.copy_fragment().unwrap();
+    let mut e = scene_with(true);
+    let doc = e.document().shapes.clone();
+    paste(&mut e, &fragment, 600.0, 200.0);
+    assert_eq!(e.undo_count(), 1);
+    let after = e.document().shapes.clone();
+    key(&mut e, "z", accel());
+    assert_eq!(e.document().shapes, doc);
+    assert!(sel(&e).is_empty());
+    key(
+        &mut e,
+        "z",
+        board_core::Mods {
+            accel: true,
+            shift: true,
+            ..board_core::Mods::default()
+        },
+    );
+    assert_eq!(e.document().shapes, after);
+}
+
+#[test]
+fn paste_during_a_drag_or_while_a_text_is_open_does_nothing() {
+    let mut e = scene_with(true);
+    down(&mut e, ON_F1.0, ON_F1.1);
+    mv(&mut e, ON_F1.0 + 30.0, ON_F1.1);
+    let count = e.document().shapes.len();
+    paste(&mut e, &one_bar_fragment(), 100.0, 100.0);
+    assert_eq!(e.document().shapes.len(), count);
+    up(&mut e, ON_F1.0 + 30.0, ON_F1.1);
+
+    let mut e = editor_free(vec![shape(
+        "P",
+        "postIt",
+        None,
+        (100.0, 100.0, 200.0, 200.0),
+    )]);
+    click(&mut e, 200.0, 200.0);
+    key(&mut e, "Enter", mods());
+    paste(&mut e, &one_bar_fragment(), 100.0, 100.0);
+    assert_eq!(e.document().shapes.len(), 1);
+}
+
+#[test]
+fn cut_is_the_copy_followed_by_the_deletion_and_a_paste_after_it_moves_the_shape() {
+    let mut e = scene_with(true);
+    select(&mut e, &[ON_F1]);
+    let fragment = e.copy_fragment().unwrap();
+    e.handle(Input::DeleteSelection { t: 0.0 });
+    assert!(e.document().find(&board_core::ShapeId::new("f1")).is_none());
+    assert_eq!(e.undo_count(), 1);
+    paste(&mut e, &fragment, 300.0, 800.0);
+    assert_eq!(e.undo_count(), 2);
+    let copy = e.document().shapes.last().unwrap().clone();
+    assert!((copy.x + copy.w / 2.0 - 300.0).abs() < 0.01);
+}

@@ -63,9 +63,11 @@ test.describe('File helpers', () => {
 		expect(read.assets[`${id}.png`]).toEqual(png)
 	})
 
-	test('A file goes in through the chooser and comes out as a download', async ({ page }) => {
+	test('A file goes in through the chooser, opens a window and comes out as a download', async ({
+		page,
+	}) => {
 		// A minimal page with the same test ids as the toolbar, to prove the mechanics of the
-		// helpers on this engine: a file chooser in, a download out.
+		// helpers on this engine: a file chooser in, a new window on the file, a download out.
 		const html = `<!doctype html><meta charset="utf-8">
 			<input id="f" type="file" hidden>
 			<button data-testid="open-button" onclick="document.getElementById('f').click()">Open</button>
@@ -77,21 +79,26 @@ test.describe('File helpers', () => {
 				a.click();
 				a.remove()">Save</button>
 			<script>
-				window.__e2e = { openCount: () => window.__opens ?? 0 };
+				const popup = location.search.includes('popup');
+				window.__e2e = { ready: popup, openCount: () => window.__opens ?? 0 };
 				document.getElementById('f').addEventListener('change', async (e) => {
 					const f = e.target.files[0];
 					window.__name = f.name;
 					window.__held = new Uint8Array(await f.arrayBuffer());
 					window.__opens = (window.__opens ?? 0) + 1;
+					window.open('/__file-helpers?popup=1');
 				});
 			</script>`
-		// Served from the origin of the application, as the real page is.
-		await page.route('**/__file-helpers', (route) =>
-			route.fulfill({ contentType: 'text/html', body: html }),
-		)
+		// Served from the origin of the application, as the real page is, to the new window too.
+		await page
+			.context()
+			.route('**/__file-helpers*', (route) =>
+				route.fulfill({ contentType: 'text/html', body: html }),
+			)
 		await page.goto('/__file-helpers')
 		const file = buildTtufx({ document: { shapes: [base('A', 1, 2)] } })
-		await openFile(page, file, 'plan.ttufx')
+		const opened = await openFile(page, file, 'plan.ttufx')
+		expect(opened.url()).toContain('popup=1')
 		await page.waitForFunction(
 			() => (window as unknown as { __name?: string }).__name === 'plan.ttufx',
 		)

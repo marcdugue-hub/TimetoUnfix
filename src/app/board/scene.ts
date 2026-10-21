@@ -1,4 +1,4 @@
-import type { Camera, Delta, Outline, Shape, ShapeDef } from '../../core-pkg/board'
+import type { Brush, Camera, Delta, Outline, Shape, ShapeDef } from '../../core-pkg/board'
 import { textArea } from '../text/area'
 import type { TextLayout } from '../text/layout'
 import { avatarLayer, figure, iconLayer, svg } from './figure'
@@ -30,6 +30,9 @@ interface Drawn {
 const HANDLE_SIZE = 8
 const HANDLE_ZONE = 12
 const HANDLE_COLOR = '#2f80ed'
+/** The look of the selection rectangle and lasso: a thin stroke and a light fill, in screen pixels. */
+const BRUSH_STROKE = 1
+const BRUSH_FILL = 'rgba(47, 128, 237, 0.1)'
 
 /** The handles, edges first so that a corner is on top of an edge when they overlap. */
 const HANDLES = [
@@ -53,6 +56,9 @@ export class Scene {
 	private readonly overlay: SVGGElement
 	/** The resize handles: in screen pixels, outside the camera group, so they keep their size. */
 	private readonly handles: SVGGElement
+	/** The selection rectangle or lasso: in screen pixels too, above the shapes and below the handles. */
+	private readonly brush: SVGGElement
+	private brushSignature = ''
 	private readonly drawn = new Map<string, Drawn>()
 	private readonly outlines = new Map<string, Outlined>()
 	private cameraSignature = ''
@@ -77,8 +83,9 @@ export class Scene {
 		this.shapes = svg('g')
 		this.overlay = svg('g', { 'pointer-events': 'none' })
 		this.camera.append(this.shapes, this.overlay)
+		this.brush = svg('g', { 'pointer-events': 'none' })
 		this.handles = svg('g')
-		root.replaceChildren(this.camera, this.handles)
+		root.replaceChildren(this.camera, this.brush, this.handles)
 	}
 
 	apply(delta: Delta): void {
@@ -100,6 +107,7 @@ export class Scene {
 			}
 		this.drawOutlines(delta.selection)
 		this.drawCamera(delta.camera)
+		this.drawBrush(delta.brush, delta.camera)
 		this.drawHandles(delta)
 	}
 
@@ -323,6 +331,45 @@ export class Scene {
 			return node
 		})
 		this.handles.replaceChildren(...nodes)
+	}
+
+	/**
+	 * The rectangle or lasso the core says is being drawn, converted from document to screen
+	 * coordinates so that its stroke keeps its width at every zoom. The lasso is a polygon, which
+	 * the browser closes with a line back to the first point.
+	 */
+	private drawBrush(brush: Brush | undefined, c: Camera): void {
+		const screen = (x: number, y: number) => `${(x - c.x) * c.zoom},${(y - c.y) * c.zoom}`
+		let signature = ''
+		if (brush?.type === 'rect') signature = `r${brush.x},${brush.y},${brush.w},${brush.h}`
+		else if (brush) signature = `l${brush.points.map((p) => `${p.x},${p.y}`).join(' ')}`
+		if (signature) signature += `|${c.x},${c.y},${c.zoom}`
+		if (signature === this.brushSignature) return
+		this.brushSignature = signature
+		if (!brush) {
+			this.brush.replaceChildren()
+			return
+		}
+		const look = { fill: BRUSH_FILL, stroke: HANDLE_COLOR, 'stroke-width': BRUSH_STROKE }
+		if (brush.type === 'rect') {
+			const node = svg('rect', {
+				...look,
+				x: (brush.x - c.x) * c.zoom,
+				y: (brush.y - c.y) * c.zoom,
+				width: brush.w * c.zoom,
+				height: brush.h * c.zoom,
+			})
+			node.setAttribute('data-testid', 'brush-rectangle')
+			this.brush.replaceChildren(node)
+		} else {
+			const node = svg('polygon', {
+				...look,
+				points: brush.points.map((p) => screen(p.x, p.y)).join(' '),
+				'stroke-linejoin': 'round',
+			})
+			node.setAttribute('data-testid', 'brush-lasso')
+			this.brush.replaceChildren(node)
+		}
 	}
 
 	private drawCamera(c: Camera): void {

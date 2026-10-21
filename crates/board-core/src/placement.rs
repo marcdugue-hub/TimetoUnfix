@@ -1,9 +1,12 @@
-//! Where a created Base goes when the non-overlap rule is on (foundations, design D6).
+//! Where a created Base, or a group of copies that holds Bases, goes when the non-overlap rule is
+//! on (foundations, design D6; clipboard, design D3).
 //!
-//! The click is kept when it is free. Otherwise the new Base is pushed away from the footprint
+//! The click is kept when it is free. Otherwise the new group is pushed away from the footprint
 //! it would overlap, along the line from the center of that footprint to the click, as little as
-//! it takes to leave the padding. Existing shapes never move. Everything here is a pure function
-//! of its inputs, so the same document and click always give the same place.
+//! it takes to leave the padding. The group moves as one rigid body: its polygons are those of its
+//! Bases and of the members that come with them, and every one of them keeps the padding. Existing
+//! shapes never move. Everything here is a pure function of its inputs, so the same document and
+//! click always give the same place.
 
 use crate::geometry::{Bounds, Poly, Pt, polygon_bounds, polygon_gap, pt};
 
@@ -30,26 +33,30 @@ impl Footprint {
         polygon_bounds(&all)
     }
 
-    /// True when the candidate is closer than the padding to any part (or overlaps it).
-    fn blocks(&self, candidate: &[Pt], candidate_bounds: &Bounds) -> bool {
-        self.parts.iter().any(|part| {
-            let b = polygon_bounds(part);
-            // Far apart on one axis: the polygons cannot be closer than the padding.
-            let dx = (b.min_x - candidate_bounds.max_x).max(candidate_bounds.min_x - b.max_x);
-            let dy = (b.min_y - candidate_bounds.max_y).max(candidate_bounds.min_y - b.max_y);
-            dx.max(dy) < PADDING && polygon_gap(candidate, part) < PADDING
+    /// True when any polygon of the candidate group is closer than the padding to any part (or
+    /// overlaps it).
+    fn blocks(&self, candidate: &[Poly]) -> bool {
+        candidate.iter().any(|poly| {
+            let candidate_bounds = polygon_bounds(poly);
+            self.parts.iter().any(|part| {
+                let b = polygon_bounds(part);
+                // Far apart on one axis: the polygons cannot be closer than the padding.
+                let dx = (b.min_x - candidate_bounds.max_x).max(candidate_bounds.min_x - b.max_x);
+                let dy = (b.min_y - candidate_bounds.max_y).max(candidate_bounds.min_y - b.max_y);
+                dx.max(dy) < PADDING && polygon_gap(poly, part) < PADDING
+            })
         })
     }
 }
 
-fn first_blocking<'a>(obstacles: &'a [Footprint], candidate: &[Pt]) -> Option<&'a Footprint> {
-    let bounds = polygon_bounds(candidate);
-    obstacles.iter().find(|o| o.blocks(candidate, &bounds))
+fn first_blocking<'a>(obstacles: &'a [Footprint], candidate: &[Poly]) -> Option<&'a Footprint> {
+    obstacles.iter().find(|o| o.blocks(candidate))
 }
 
-/// The center where a created shape goes. `shape_at` gives the polygon of the new shape centered
-/// on a point; `obstacles` are the footprints of the existing Bases in paint order.
-pub fn place(click: Pt, shape_at: impl Fn(Pt) -> Poly, obstacles: &[Footprint]) -> Pt {
+/// The center where a created Base, or a group of copies, goes. `shape_at` gives the polygons of
+/// the group centered on a point (the center of the box that holds them all), one for a created
+/// Base; `obstacles` are the footprints of the existing Bases in paint order.
+pub fn place(click: Pt, shape_at: impl Fn(Pt) -> Vec<Poly>, obstacles: &[Footprint]) -> Pt {
     let mut center = click;
     for _ in 0..MAX_ROUNDS {
         let Some(blocker) = first_blocking(obstacles, &shape_at(center)) else {
@@ -65,7 +72,7 @@ pub fn place(click: Pt, shape_at: impl Fn(Pt) -> Poly, obstacles: &[Footprint]) 
 
 /// Moves the center along the ray from the middle of `blocker` until the footprint is cleared:
 /// doubles the step until a free position is found, then bisects back to the first free one.
-fn push_clear(center: Pt, blocker: &Footprint, shape_at: &impl Fn(Pt) -> Poly) -> Pt {
+fn push_clear(center: Pt, blocker: &Footprint, shape_at: &impl Fn(Pt) -> Vec<Poly>) -> Pt {
     let b = blocker.bounds();
     let from = pt((b.min_x + b.max_x) / 2.0, (b.min_y + b.max_y) / 2.0);
     let (vx, vy) = (center.x - from.x, center.y - from.y);
@@ -77,10 +84,7 @@ fn push_clear(center: Pt, blocker: &Footprint, shape_at: &impl Fn(Pt) -> Poly) -
         (vx / len, vy / len)
     };
     let at = |t: f64| pt(center.x + ux * t, center.y + uy * t);
-    let free = |t: f64| {
-        let candidate = shape_at(at(t));
-        !blocker.blocks(&candidate, &polygon_bounds(&candidate))
-    };
+    let free = |t: f64| !blocker.blocks(&shape_at(at(t)));
     let mut blocked = 0.0;
     let mut step = FIRST_STEP;
     for _ in 0..MAX_DOUBLINGS {
@@ -103,13 +107,14 @@ fn push_clear(center: Pt, blocker: &Footprint, shape_at: &impl Fn(Pt) -> Poly) -
 }
 
 /// To the right of the union of all footprints, at the height of the click.
-fn fallback(click: Pt, shape_at: &impl Fn(Pt) -> Poly, obstacles: &[Footprint]) -> Pt {
+fn fallback(click: Pt, shape_at: &impl Fn(Pt) -> Vec<Poly>, obstacles: &[Footprint]) -> Pt {
     let right = obstacles
         .iter()
         .map(|o| o.bounds().max_x)
         .fold(f64::NEG_INFINITY, f64::max);
-    // Half the width of the new shape, read from its polygon centered on the click.
-    let own = polygon_bounds(&shape_at(click));
+    // Half the width of the new group, read from its polygons centered on the click.
+    let all: Vec<Pt> = shape_at(click).into_iter().flatten().collect();
+    let own = polygon_bounds(&all);
     let half = (own.max_x - own.min_x) / 2.0;
     pt(right + PADDING + half, click.y)
 }

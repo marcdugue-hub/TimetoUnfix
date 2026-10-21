@@ -1,0 +1,631 @@
+import { expect, test } from '@playwright/test'
+import type { Document, Input, Shape } from '../src/core-pkg/board'
+import {
+	armTool,
+	avatar,
+	bar,
+	base,
+	buildTtufx,
+	click,
+	copiedFragment,
+	copiedText,
+	copyShortcut,
+	cutShortcut,
+	drawnOrder,
+	duplicateShortcut,
+	editingId,
+	editorText,
+	eventLog,
+	keyCanceled,
+	moveTo,
+	openEditor,
+	openFile,
+	outlineDistance,
+	pasteShortcut,
+	pasteText,
+	postIt,
+	press,
+	readCamera,
+	readDocument,
+	readHistory,
+	readShape,
+	readShapes,
+	redo,
+	release,
+	seed,
+	selectedIds,
+	setCamera,
+	toScreen,
+	turf,
+	undo,
+	WORLD,
+	watchClipboard,
+} from './helpers'
+
+const A_OUTLINE = { x: 100, y: 200 }
+const ON_F1 = { x: 750, y: 520 }
+const ON_F2 = { x: 950, y: 520 }
+const ON_T = { x: 500, y: 650 }
+const ON_M1 = { x: 200, y: 200 }
+const EMPTY = { x: 1100, y: 650 }
+
+/** WORLD, two free Crew bars and a Turf: a Base with two members, two Bases, loose shapes. */
+const DOC: Document = {
+	...WORLD,
+	shapes: [
+		...WORLD.shapes,
+		turf('T', 400, 600, 200, 100),
+		bar('f1', undefined, 700, 500, 100, 40),
+		bar('f2', undefined, 900, 500, 100, 40),
+	],
+}
+
+const DOC_RULE_OFF: Document = { ...DOC, settings: { nonOverlap: false } }
+
+test.beforeEach(async ({ page }) => {
+	await openEditor(page)
+	await seed(page, DOC)
+	await watchClipboard(page)
+})
+
+const count = async (page: import('@playwright/test').Page) => (await readShapes(page)).length
+
+/** The ids of the document that were not in `before`, in paint order. */
+async function addedSince(page: import('@playwright/test').Page, before: Shape[]) {
+	const known = new Set(before.map((s) => s.id))
+	return (await readShapes(page)).filter((s) => !known.has(s.id))
+}
+
+/** The document point under the pointer at the last paste, from what the page sent the core. */
+async function lastPasteInDocument(page: import('@playwright/test').Page) {
+	const log: Input[] = await eventLog(page)
+	const paste = [...log].reverse().find((e) => e.type === 'paste')
+	if (paste?.type !== 'paste') throw new Error('no paste was recorded')
+	const cam = await readCamera(page)
+	return { x: paste.x / cam.zoom + cam.x, y: paste.y / cam.zoom + cam.y }
+}
+
+function centerOfBox(shapes: Shape[]) {
+	const x0 = Math.min(...shapes.map((s) => s.x))
+	const y0 = Math.min(...shapes.map((s) => s.y))
+	const x1 = Math.max(...shapes.map((s) => s.x + s.w))
+	const y1 = Math.max(...shapes.map((s) => s.y + s.h))
+	return { x: (x0 + x1) / 2, y: (y0 + y1) / 2 }
+}
+
+/** Moves the pointer over the board without pressing, as the user does before a paste. */
+async function hover(page: import('@playwright/test').Page, at: { x: number; y: number }) {
+	const s = await toScreen(page, at)
+	await page.mouse.move(s.x, s.y)
+}
+
+test.describe('Duplicating the selection', () => {
+	test('Duplicate makes an offset copy', async ({ page }) => {
+		await click(page, ON_F1)
+		const before = await readShapes(page)
+		await duplicateShortcut(page)
+		const [copy, ...rest] = await addedSince(page, before)
+		expect(rest).toEqual([])
+		expect(copy).toMatchObject({ kind: 'crewBar', x: 724, y: 524, w: 100, h: 40 })
+	})
+
+	test('The copy replaces the selection', async ({ page }) => {
+		await click(page, ON_F1)
+		const before = await readShapes(page)
+		await duplicateShortcut(page)
+		expect(await selectedIds(page)).toEqual((await addedSince(page, before)).map((s) => s.id))
+	})
+
+	test('Duplicating several shapes keeps their layout', async ({ page }) => {
+		await click(page, ON_F1)
+		await click(page, ON_F2, { shift: true })
+		await click(page, ON_T, { shift: true })
+		const before = await readShapes(page)
+		await duplicateShortcut(page)
+		const copies = await addedSince(page, before)
+		expect(copies.map((s) => [s.kind, s.x, s.y]).sort()).toEqual([
+			['crewBar', 724, 524],
+			['crewBar', 924, 524],
+			['turf', 424, 624],
+		])
+		expect((await selectedIds(page)).sort()).toEqual(copies.map((s) => s.id).sort())
+	})
+
+	test('Duplicating a Base duplicates its members', async ({ page }) => {
+		await click(page, A_OUTLINE)
+		const before = await readShapes(page)
+		await duplicateShortcut(page)
+		const copies = await addedSince(page, before)
+		expect(copies).toHaveLength(3)
+		const copyBase = copies.find((s) => s.kind === 'base')
+		expect(copyBase).toBeDefined()
+		const members = copies.filter((s) => s.kind === 'crewBar')
+		expect(members).toHaveLength(2)
+		for (const m of members) expect(m.parent).toBe(copyBase?.id)
+		expect(await selectedIds(page)).toEqual([copyBase?.id])
+	})
+
+	test('A copy of a Base is placed beside the Bases it would overlap', async ({ page }) => {
+		await click(page, A_OUTLINE)
+		const before = await readShapes(page)
+		await duplicateShortcut(page)
+		const copies = await addedSince(page, before)
+		const copyBase = copies.find((s) => s.kind === 'base') as Shape
+		for (const other of before.filter((s) => s.kind === 'base')) {
+			expect(outlineDistance(copyBase, other)).toBeGreaterThan(15.9)
+		}
+		for (const m of copies.filter((s) => s.parent)) {
+			for (const other of before.filter((s) => s.kind === 'base' || s.parent)) {
+				expect(outlineDistance(m, other)).toBeGreaterThan(15.9)
+			}
+		}
+		// The same offset from its members as the original.
+		const a = await readShape(page, 'A')
+		for (const [orig, m] of [
+			['m1', copies.find((s) => s.w === 100 && s.parent)],
+			['o1', copies.find((s) => s.w === 280 && s.parent)],
+		] as const) {
+			const o = await readShape(page, orig)
+			expect((m?.x ?? 0) - copyBase.x).toBeCloseTo(o.x - a.x, 6)
+			expect((m?.y ?? 0) - copyBase.y).toBeCloseTo(o.y - a.y, 6)
+		}
+	})
+
+	test('The rule off leaves the copy at the offset', async ({ page }) => {
+		await seed(page, DOC_RULE_OFF)
+		await click(page, A_OUTLINE)
+		const before = await readShapes(page)
+		await duplicateShortcut(page)
+		const copyBase = (await addedSince(page, before)).find((s) => s.kind === 'base')
+		expect(copyBase).toMatchObject({ x: 124, y: 124 })
+	})
+
+	test('A copied member stays in its Base', async ({ page }) => {
+		await click(page, ON_M1)
+		await duplicateShortcut(page)
+		const [id] = await selectedIds(page)
+		expect((await readShape(page, id ?? '')).parent).toBe('A')
+	})
+
+	test('A copied member that leaves its Base has no parent', async ({ page }) => {
+		await click(page, ON_M1)
+		for (let i = 0; i < 3; i++) await duplicateShortcut(page)
+		const [id] = await selectedIds(page)
+		expect((await readShape(page, id ?? '')).parent ?? null).toBeNull()
+	})
+
+	test('A copy keeps the text and the face', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				postIt('P', 100, 100, 200, 200, '# Plan\n**gras**'),
+				avatar('V', 400, 100, { face: 'alien', lead: true, text: 'Alice' }),
+			],
+			settings: { nonOverlap: true },
+		})
+		await click(page, { x: 200, y: 200 })
+		await click(page, { x: 420, y: 120 }, { shift: true })
+		const before = await readShapes(page)
+		await duplicateShortcut(page)
+		const copies = await addedSince(page, before)
+		const note = copies.find((s) => s.kind === 'postIt') as Shape
+		const person = copies.find((s) => s.kind === 'avatar') as Shape
+		expect(note.text).toBe('# Plan\n**gras**')
+		expect(person.text).toBe('Alice')
+		expect(person.avatar).toEqual({ face: 'alien', lead: true })
+		const drawn = page.getByTestId(`shape-${person.id}`)
+		await expect(drawn).toHaveAttribute('data-face', 'alien')
+		await expect(drawn).toHaveAttribute('data-role', 'lead')
+	})
+
+	test('A copy has a new id', async ({ page }) => {
+		await click(page, ON_F1)
+		await duplicateShortcut(page)
+		const [first] = await selectedIds(page)
+		await page.keyboard.press('Delete')
+		await click(page, { x: 720, y: 510 })
+		await duplicateShortcut(page)
+		const [second] = await selectedIds(page)
+		const ids = (await readShapes(page)).map((s) => s.id)
+		expect(second).not.toBe(first)
+		expect(new Set(ids).size).toBe(ids.length)
+	})
+
+	test('A copy goes in front of its original', async ({ page }) => {
+		await click(page, ON_F1)
+		await duplicateShortcut(page)
+		const [copy] = await selectedIds(page)
+		const order = await drawnOrder(page)
+		expect(order.indexOf(copy ?? '')).toBeGreaterThan(order.indexOf('f1'))
+	})
+
+	test('Duplicate is one undo step', async ({ page }) => {
+		await click(page, A_OUTLINE)
+		const before = await readShapes(page)
+		await duplicateShortcut(page)
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		await undo(page)
+		expect(await readShapes(page)).toEqual(before)
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 1 })
+	})
+
+	test('Redo brings back the same copy', async ({ page }) => {
+		await click(page, A_OUTLINE)
+		await duplicateShortcut(page)
+		const after = await readShapes(page)
+		await undo(page)
+		await redo(page)
+		expect(await readShapes(page)).toEqual(after)
+	})
+
+	test('Duplicate with nothing selected does nothing', async ({ page }) => {
+		const before = await readDocument(page)
+		await duplicateShortcut(page)
+		expect(await readDocument(page)).toEqual(before)
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 0 })
+	})
+
+	test('Duplicate during a drag does nothing', async ({ page }) => {
+		const n = await count(page)
+		await press(page, ON_F1)
+		await moveTo(page, { x: ON_F1.x + 30, y: ON_F1.y })
+		await duplicateShortcut(page)
+		expect(await count(page)).toBe(n)
+		await moveTo(page, { x: ON_F1.x + 60, y: ON_F1.y })
+		await release(page)
+		expect((await readShape(page, 'f1')).x).toBeCloseTo(760, 6)
+	})
+
+	test('Duplicate while a text is open does nothing', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100)], settings: { nonOverlap: true } })
+		await click(page, { x: 200, y: 200 })
+		await page.keyboard.press('Enter')
+		expect(await editingId(page)).toBe('P')
+		await duplicateShortcut(page)
+		expect(await count(page)).toBe(1)
+	})
+
+	test('Duplicate does not bookmark the page', async ({ page }) => {
+		await click(page, ON_F1)
+		await duplicateShortcut(page)
+		expect(await keyCanceled(page, 'd')).toBe(true)
+	})
+})
+
+test.describe('Copying and cutting shapes', () => {
+	test('Copy puts the shapes on the clipboard', async ({ page }) => {
+		await click(page, ON_F1)
+		await copyShortcut(page)
+		const fragment = await copiedFragment(page)
+		expect(fragment?.shapes).toHaveLength(1)
+		expect(fragment?.shapes[0]).toMatchObject({ kind: 'crewBar', w: 100, h: 40 })
+	})
+
+	test('Copy changes nothing in the session', async ({ page }) => {
+		await armTool(page, 'crewBar')
+		await click(page, EMPTY)
+		const [created] = await selectedIds(page)
+		const camera = await readCamera(page)
+		await copyShortcut(page)
+		expect(await selectedIds(page)).toEqual([created])
+		expect(await readCamera(page)).toEqual(camera)
+		await undo(page)
+		expect((await readShapes(page)).some((s) => s.id === created)).toBe(false)
+	})
+
+	test('Copying a Base copies its members', async ({ page }) => {
+		await click(page, A_OUTLINE)
+		await copyShortcut(page)
+		const fragment = await copiedFragment(page)
+		expect(fragment?.shapes).toHaveLength(3)
+		const root = fragment?.shapes.find((s) => s.kind === 'base')
+		const members = fragment?.shapes.filter((s) => s.kind === 'crewBar') ?? []
+		expect(members).toHaveLength(2)
+		for (const m of members) expect(m.parent).toBe(root?.id)
+	})
+
+	test('The copy holds no ids and no settings', async ({ page }) => {
+		await armTool(page, 'crewBar')
+		await click(page, EMPTY)
+		const [created] = await selectedIds(page)
+		await copyShortcut(page)
+		const text = (await copiedText(page)) ?? ''
+		expect(text).not.toBe('')
+		expect(text).not.toContain(created ?? 'never')
+		for (const absent of ['settings', 'nonOverlap', 'nextId', 'assets']) {
+			expect(text).not.toContain(absent)
+		}
+		const ids = (await readShapes(page)).map((s) => s.id)
+		for (const id of ids) expect(text).not.toContain(`"${id}"`)
+	})
+
+	test('Copy with nothing selected leaves the clipboard', async ({ page }) => {
+		await click(page, ON_F1)
+		await copyShortcut(page)
+		await click(page, EMPTY)
+		expect(await selectedIds(page)).toEqual([])
+		await copyShortcut(page)
+		await hover(page, { x: 400, y: 450 })
+		const n = await count(page)
+		await pasteShortcut(page)
+		expect(await count(page)).toBe(n + 1)
+		expect((await readShapes(page)).at(-1)).toMatchObject({ kind: 'crewBar', w: 100 })
+	})
+
+	test('Cut removes the selection and fills the clipboard', async ({ page }) => {
+		await click(page, ON_F1)
+		await cutShortcut(page)
+		expect((await readShapes(page)).some((s) => s.id === 'f1')).toBe(false)
+		expect((await copiedFragment(page))?.shapes).toHaveLength(1)
+	})
+
+	test('Cut is one undo step', async ({ page }) => {
+		await click(page, A_OUTLINE)
+		const before = await readShapes(page)
+		await cutShortcut(page)
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		await undo(page)
+		expect(await readShapes(page)).toEqual(before)
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 1 })
+	})
+
+	test('Cut with nothing selected does nothing', async ({ page }) => {
+		const before = await readDocument(page)
+		await cutShortcut(page)
+		expect(await readDocument(page)).toEqual(before)
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 0 })
+	})
+
+	test('Copy while a text is open belongs to the text', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100)], settings: { nonOverlap: true } })
+		await click(page, { x: 200, y: 200 })
+		await page.keyboard.press('Enter')
+		await page.keyboard.type('Plan')
+		await page.keyboard.press(`${(await isMacKey(page)) ? 'Meta' : 'Control'}+a`)
+		await copyShortcut(page)
+		// The text went to the clipboard and not a shape: pasting it into the text adds it again.
+		expect(await copiedFragment(page)).toBeNull()
+		await page.keyboard.press('ArrowRight')
+		await pasteShortcut(page)
+		expect((await editorText(page))?.split('\n').filter(Boolean)).toEqual(['Plan', 'Plan'])
+		expect(await count(page)).toBe(1)
+	})
+})
+
+async function isMacKey(page: import('@playwright/test').Page): Promise<boolean> {
+	return page.evaluate(() => /Mac/i.test(navigator.platform))
+}
+
+test.describe('Pasting shapes', () => {
+	test('Paste creates the copied shape at the pointer', async ({ page }) => {
+		await click(page, ON_F1)
+		await copyShortcut(page)
+		for (const zoom of [1, 2]) {
+			await setCamera(page, { x: 300, y: 300, zoom })
+			await hover(page, { x: 600, y: 450 })
+			const before = await readShapes(page)
+			await pasteShortcut(page)
+			const [copy] = await addedSince(page, before)
+			const at = await lastPasteInDocument(page)
+			expect((copy?.x ?? 0) + (copy?.w ?? 0) / 2).toBeCloseTo(at.x, 2)
+			expect((copy?.y ?? 0) + (copy?.h ?? 0) / 2).toBeCloseTo(at.y, 2)
+			expect(copy).toMatchObject({ kind: 'crewBar', w: 100, h: 40 })
+		}
+	})
+
+	test('Paste without a pointer on the board uses the center', async ({ context, page }) => {
+		await click(page, ON_F1)
+		await copyShortcut(page)
+		const second = await context.newPage()
+		await openEditor(second)
+		await pasteShortcut(second)
+		const [copy] = await readShapes(second)
+		const box = await second.getByTestId('board').boundingBox()
+		const cam = await readCamera(second)
+		expect((copy?.x ?? 0) + (copy?.w ?? 0) / 2).toBeCloseTo(
+			(box?.width ?? 0) / 2 / cam.zoom + cam.x,
+			2,
+		)
+		expect((copy?.y ?? 0) + (copy?.h ?? 0) / 2).toBeCloseTo(
+			(box?.height ?? 0) / 2 / cam.zoom + cam.y,
+			2,
+		)
+	})
+
+	test('The pasted shapes replace the selection', async ({ page }) => {
+		await click(page, ON_F1)
+		await copyShortcut(page)
+		await click(page, A_OUTLINE)
+		const before = await readShapes(page)
+		await hover(page, { x: 400, y: 450 })
+		await pasteShortcut(page)
+		const added = await addedSince(page, before)
+		expect(await selectedIds(page)).toEqual(added.map((s) => s.id))
+		expect(added).toHaveLength(1)
+	})
+
+	test('Pasting a Base brings its members and selects the Base', async ({ page }) => {
+		await click(page, A_OUTLINE)
+		await copyShortcut(page)
+		const before = await readShapes(page)
+		await hover(page, { x: 800, y: 350 })
+		await pasteShortcut(page)
+		const added = await addedSince(page, before)
+		const root = added.find((s) => s.kind === 'base')
+		expect(added).toHaveLength(3)
+		for (const m of added.filter((s) => s.kind === 'crewBar')) expect(m.parent).toBe(root?.id)
+		expect(await selectedIds(page)).toEqual([root?.id])
+	})
+
+	test('The pasted layout is kept', async ({ page }) => {
+		await click(page, ON_F1)
+		await click(page, ON_F2, { shift: true })
+		await copyShortcut(page)
+		const before = await readShapes(page)
+		await hover(page, { x: 400, y: 450 })
+		await pasteShortcut(page)
+		const added = await addedSince(page, before)
+		expect(added).toHaveLength(2)
+		const [a, b] = [...added].sort((p, q) => p.x - q.x)
+		expect((b?.x ?? 0) - (a?.x ?? 0)).toBeCloseTo(200, 6)
+		const at = await lastPasteInDocument(page)
+		const c = centerOfBox(added)
+		expect(c.x).toBeCloseTo(at.x, 2)
+		expect(c.y).toBeCloseTo(at.y, 2)
+	})
+
+	test('A pasted Base is placed beside the Bases it would overlap', async ({ page }) => {
+		await click(page, A_OUTLINE)
+		await copyShortcut(page)
+		const before = await readShapes(page)
+		// Over the Base B, away from its outline.
+		await hover(page, { x: 600, y: 200 })
+		await pasteShortcut(page)
+		const added = await addedSince(page, before)
+		const root = added.find((s) => s.kind === 'base') as Shape
+		for (const other of before.filter((s) => s.kind === 'base')) {
+			expect(outlineDistance(root, other)).toBeGreaterThan(15.9)
+		}
+	})
+
+	test('A pasted Crew bar over a Base joins it', async ({ page }) => {
+		await click(page, ON_F1)
+		await copyShortcut(page)
+		const before = await readShapes(page)
+		await hover(page, { x: 600, y: 200 })
+		await pasteShortcut(page)
+		const [copy] = await addedSince(page, before)
+		expect(copy?.parent).toBe('B')
+	})
+
+	test('Paste works from another window', async ({ context, page }) => {
+		await click(page, ON_F1)
+		await copyShortcut(page)
+		const second = await context.newPage()
+		await openEditor(second)
+		await hover(second, { x: 400, y: 300 })
+		await pasteShortcut(second)
+		const shapes = await readShapes(second)
+		expect(shapes).toHaveLength(1)
+		expect(shapes[0]).toMatchObject({ kind: 'crewBar', w: 100, h: 40 })
+	})
+
+	test('Paste works in another document', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100),
+				avatar('V', 190, 200, { parent: 'A', face: 'alien', lead: true, text: 'Alice' }),
+				bar('m1', 'A', 150, 150, 100, 40),
+			],
+			settings: { nonOverlap: true },
+		})
+		await click(page, A_OUTLINE)
+		await copyShortcut(page)
+		const opened = await openFile(
+			page,
+			buildTtufx({ document: { shapes: [turf('T', 10, 10, 50, 50)] } }),
+		)
+		await hover(opened, { x: 600, y: 400 })
+		await pasteShortcut(opened)
+		const shapes = await readShapes(opened)
+		const root = shapes.find((s) => s.kind === 'base')
+		const person = shapes.find((s) => s.kind === 'avatar')
+		expect(shapes).toHaveLength(4)
+		expect(person?.parent).toBe(root?.id)
+		expect(person?.avatar).toEqual({ face: 'alien', lead: true })
+		expect(person?.text).toBe('Alice')
+		expect(shapes.find((s) => s.kind === 'crewBar')?.parent).toBe(root?.id)
+	})
+
+	test('Ids of the copy are not reused', async ({ page }) => {
+		await click(page, ON_F1)
+		await copyShortcut(page)
+		await hover(page, { x: 400, y: 450 })
+		await pasteShortcut(page)
+		const [first] = await selectedIds(page)
+		await pasteShortcut(page)
+		const [second] = await selectedIds(page)
+		expect(new Set([first, second, 'f1']).size).toBe(3)
+	})
+
+	test('A text that is not a copy is ignored', async ({ page }) => {
+		await click(page, ON_F1)
+		const before = await readDocument(page)
+		await pasteText(page, 'hello')
+		expect(await readDocument(page)).toEqual(before)
+		expect(await selectedIds(page)).toEqual(['f1'])
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 0 })
+	})
+
+	test('A copy with an unknown kind is ignored', async ({ page }) => {
+		await click(page, ON_F1)
+		const before = await readDocument(page)
+		const shapes = [
+			{ id: 'c0', kind: 'crewBar', x: 0, y: 0, w: 10, h: 10 },
+			{ id: 'c1', kind: 'noSuchKind', x: 0, y: 0, w: 10, h: 10 },
+		]
+		await pasteText(page, JSON.stringify({ ttufx: 'clipboard', version: 1, shapes }))
+		expect(await readDocument(page)).toEqual(before)
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 0 })
+	})
+
+	test('A copy that is too large is ignored', async ({ page }) => {
+		const shapes = Array.from({ length: 10_001 }, (_, i) => ({
+			id: `c${i}`,
+			kind: 'crewBar',
+			x: i,
+			y: 0,
+			w: 10,
+			h: 10,
+		}))
+		const before = await readDocument(page)
+		await pasteText(page, JSON.stringify({ ttufx: 'clipboard', version: 1, shapes }))
+		expect(await readDocument(page)).toEqual(before)
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 0 })
+	})
+
+	test('Paste is one undo step', async ({ page }) => {
+		await click(page, A_OUTLINE)
+		await copyShortcut(page)
+		const before = await readShapes(page)
+		await hover(page, { x: 800, y: 350 })
+		await pasteShortcut(page)
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		await undo(page)
+		expect(await readShapes(page)).toEqual(before)
+		expect(await drawnOrder(page)).toEqual(before.map((s) => s.id))
+	})
+
+	test('Redo brings back the same pasted shapes', async ({ page }) => {
+		await click(page, A_OUTLINE)
+		await copyShortcut(page)
+		await hover(page, { x: 800, y: 350 })
+		await pasteShortcut(page)
+		const after = await readShapes(page)
+		await undo(page)
+		await redo(page)
+		expect(await readShapes(page)).toEqual(after)
+	})
+
+	test('Paste while a text is open belongs to the text', async ({ page }) => {
+		await click(page, ON_F1)
+		await copyShortcut(page)
+		await seed(page, { shapes: [postIt('P', 100, 100)], settings: { nonOverlap: true } })
+		await click(page, { x: 200, y: 200 })
+		await page.keyboard.press('Enter')
+		await pasteShortcut(page)
+		expect(await count(page)).toBe(1)
+	})
+
+	test('Cut and paste moves a shape', async ({ page }) => {
+		await click(page, ON_F1)
+		await cutShortcut(page)
+		await hover(page, { x: 400, y: 450 })
+		await pasteShortcut(page)
+		const bars = (await readShapes(page)).filter((s) => s.kind === 'crewBar' && !s.parent)
+		expect(bars.filter((s) => s.id !== 'f2')).toHaveLength(1)
+		const at = await lastPasteInDocument(page)
+		const moved = bars.find((s) => s.id !== 'f2') as Shape
+		expect(moved.x + moved.w / 2).toBeCloseTo(at.x, 2)
+		expect((await readHistory(page)).undo).toBe(2)
+	})
+})

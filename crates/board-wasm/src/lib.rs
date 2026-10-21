@@ -4,7 +4,8 @@
 mod file;
 
 use board_core::{
-    Camera, Definitions, Delta, Document, Editor, HistoryCounts, Input, Pt, RichText, richtext,
+    Camera, Definitions, Delta, Document, Editor, Fragment, HistoryCounts, Input, Pt, RichText,
+    richtext,
 };
 use board_file::OpenError;
 use serde::Serialize;
@@ -54,6 +55,16 @@ pub fn write_text(text: Ts<RichText>) -> Result<String, JsError> {
 #[wasm_bindgen]
 pub fn link_address(input: &str) -> Option<String> {
     richtext::link_address(input)
+}
+
+/// The fragment a clipboard text holds, or nothing when the text is not a valid copy of this
+/// application (clipboard, design D4). The page ignores a paste of anything else.
+#[wasm_bindgen]
+pub fn read_clipboard(text: &str) -> Result<Option<Ts<Fragment>>, JsError> {
+    file::read_clipboard(text)
+        .map(|f| f.into_ts())
+        .transpose()
+        .map_err(JsError::from)
 }
 
 /// One board: a document, its history and the session state.
@@ -110,6 +121,22 @@ impl Board {
             Err(e) => OpenResult::Error(e.into()),
         };
         Ok(result.into_ts()?)
+    }
+
+    /// Checks a `.ttufx` file without opening it and without touching the session: nothing when it
+    /// is valid, otherwise why it is refused. The page checks before it asks for a new window.
+    pub fn check_file(&self, bytes: &[u8]) -> Result<Option<Ts<OpenCode>>, JsError> {
+        file::check_file(bytes)
+            .err()
+            .map(|e| OpenCode::from(e).into_ts())
+            .transpose()
+            .map_err(JsError::from)
+    }
+
+    /// The clipboard text of the selection, or nothing when nothing is selected. Copying changes
+    /// nothing in the session.
+    pub fn copy_text(&self) -> Option<String> {
+        file::copy_text(&self.editor)
     }
 
     /// Adds an asset to the session and returns its identity (the SHA-256 of its bytes).

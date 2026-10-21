@@ -9,10 +9,14 @@ import {
 	drag,
 	editingId,
 	isMac,
+	keyCanceled,
 	manifestOf,
 	NOW,
 	openEditor,
 	openFile,
+	openFileCanceled,
+	openFileRefused,
+	openFileUnanswered,
 	postIt,
 	readAssets,
 	readCamera,
@@ -30,6 +34,7 @@ import {
 	sha256,
 	textBox,
 	undo,
+	watchClipboard,
 	wheel,
 	words,
 } from './helpers'
@@ -66,9 +71,29 @@ test.describe('Saving a document', () => {
 	})
 
 	test('Save keeps the name of the opened file', async ({ page }) => {
-		await openFile(page, buildTtufx(), 'plan.ttufx')
+		const opened = await openFile(page, buildTtufx(), 'plan.ttufx')
 		await expect(alert(page)).toHaveCount(0)
-		expect((await saveFile(page)).name).toBe('plan.ttufx')
+		expect((await saveFile(opened)).name).toBe('plan.ttufx')
+	})
+
+	test('Save from the keyboard', async ({ page }) => {
+		await watchClipboard(page)
+		await createShape(page, 'crewBar', { x: 500, y: 400 })
+		const byButton = await saveFile(page)
+		const byKeyboard = await saveFile(page, 'keyboard')
+		expect(byKeyboard.name).toBe(byButton.name)
+		expect(Buffer.from(byKeyboard.bytes).equals(Buffer.from(byButton.bytes))).toBe(true)
+		expect(await keyCanceled(page, 's')).toBe(true)
+	})
+
+	test('Save while a text is open keeps the text', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100, 300, 300)] })
+		await click(page, { x: 200, y: 200 })
+		await page.keyboard.press('Enter')
+		expect(await editingId(page)).toBe('P')
+		await page.keyboard.type('Plan')
+		const saved = await saveFile(page, 'keyboard')
+		expect(readTtufx(saved.bytes).document.shapes[0]?.text).toContain('Plan')
 	})
 
 	test('Save changes nothing in the session', async ({ page }) => {
@@ -105,17 +130,17 @@ test.describe('Content of the file', () => {
 	test('The creation time is kept by later saves', async ({ page }) => {
 		const first = await saveFile(page)
 		await fresh(page, LATER)
-		await openFile(page, first.bytes, first.name)
-		await expect(alert(page)).toHaveCount(0)
-		const { manifest } = readTtufx((await saveFile(page)).bytes)
+		const opened = await openFile(page, first.bytes, first.name)
+		await expect(alert(opened)).toHaveCount(0)
+		const { manifest } = readTtufx((await saveFile(opened)).bytes)
 		expect(manifest.createdAt).toBe(stamp(NOW))
 		expect(manifest.modifiedAt).toBe(stamp(LATER))
 	})
 
 	test('Author and title are carried through', async ({ page }) => {
 		const given = manifestOf({ author: 'Ada', title: 'Plan' })
-		await openFile(page, buildTtufx({ manifest: given }))
-		const { manifest } = readTtufx((await saveFile(page)).bytes)
+		const opened = await openFile(page, buildTtufx({ manifest: given }))
+		const { manifest } = readTtufx((await saveFile(opened)).bytes)
 		expect(manifest.author).toBe('Ada')
 		expect(manifest.title).toBe('Plan')
 	})
@@ -135,10 +160,9 @@ test.describe('Content of the file', () => {
 			document: read.document,
 			readme: 'Not what the application wrote.',
 		})
-		await fresh(page)
-		await openFile(page, edited)
-		await expect(alert(page)).toHaveCount(0)
-		expect(await readDocument(page)).toEqual(before)
+		const opened = await openFile(page, edited)
+		await expect(alert(opened)).toHaveCount(0)
+		expect(await readDocument(opened)).toEqual(before)
 	})
 })
 
@@ -167,7 +191,7 @@ test.describe('Saving is repeatable (language)', () => {
 	})
 })
 
-test.describe('Opening a document', () => {
+test.describe('Opening a document in a new window', () => {
 	test.beforeEach(async ({ page }) => {
 		await fresh(page)
 		await seed(page, { shapes: [] })
@@ -179,10 +203,9 @@ test.describe('Opening a document', () => {
 		await createShape(page, 'turf', { x: 900, y: 600 })
 		const saved = await readDocument(page)
 		const file = await saveFile(page)
-		await fresh(page)
-		await openFile(page, file.bytes, file.name)
-		await expect(alert(page)).toHaveCount(0)
-		expect(await readDocument(page)).toEqual(saved)
+		const opened = await openFile(page, file.bytes, file.name)
+		await expect(alert(opened)).toHaveCount(0)
+		expect(await readDocument(opened)).toEqual(saved)
 	})
 
 	test('Fractional positions are exact', async ({ page }) => {
@@ -192,9 +215,8 @@ test.describe('Opening a document', () => {
 		const saved = await readDocument(page)
 		expect(saved.shapes[0]?.x).not.toBe(Math.round(saved.shapes[0]?.x ?? 0))
 		const file = await saveFile(page)
-		await fresh(page)
-		await openFile(page, file.bytes, file.name)
-		const reopened = await readDocument(page)
+		const opened = await openFile(page, file.bytes, file.name)
+		const reopened = await readDocument(opened)
 		for (const [a, b] of [
 			[saved.shapes[0]?.x, reopened.shapes[0]?.x],
 			[saved.shapes[0]?.y, reopened.shapes[0]?.y],
@@ -209,13 +231,11 @@ test.describe('Opening a document', () => {
 		await page.getByTestId('non-overlap-switch').click()
 		await expect(page.getByTestId('non-overlap-switch')).toHaveAttribute('aria-checked', 'false')
 		const file = await saveFile(page)
-		await fresh(page)
-		await expect(page.getByTestId('non-overlap-switch')).toHaveAttribute('aria-checked', 'true')
-		await openFile(page, file.bytes, file.name)
-		await expect(page.getByTestId('non-overlap-switch')).toHaveAttribute('aria-checked', 'false')
+		const opened = await openFile(page, file.bytes, file.name)
+		await expect(opened.getByTestId('non-overlap-switch')).toHaveAttribute('aria-checked', 'false')
 	})
 
-	test('Open starts a fresh session', async ({ page }) => {
+	test('Open starts a fresh session in the new window', async ({ page }) => {
 		await seed(page, { shapes: [base('A', 100, 100)] })
 		await createShape(page, 'crewBar', { x: 800, y: 600 })
 		await wheel(page, { x: 400, y: 300 }, { x: 50, y: 80 })
@@ -223,12 +243,32 @@ test.describe('Opening a document', () => {
 		expect((await readHistory(page)).undo).toBeGreaterThan(0)
 		await click(page, { x: 100, y: 200 })
 		await page.getByTestId('palette-turf').click()
+		const opened = await openFile(page, buildTtufx({ document: { shapes: [base('Z', 10, 10)] } }))
+		await expect(alert(opened)).toHaveCount(0)
+		expect(await selectedIds(opened)).toEqual([])
+		expect(await opened.getByTestId('palette').locator('[aria-pressed="true"]').count()).toBe(0)
+		expect(await readHistory(opened)).toEqual({ undo: 0, redo: 0 })
+		expect(await readCamera(opened)).toEqual({ x: 0, y: 0, zoom: 1 })
+	})
+
+	test('Open leaves the current window as it is', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100)] })
+		await drag(page, { x: 100, y: 200 }, { x: 160, y: 200 })
+		await wheel(page, { x: 400, y: 300 }, { x: 50, y: 80 })
+		const before = {
+			document: await readDocument(page),
+			selection: await selectedIds(page),
+			camera: await readCamera(page),
+			history: await readHistory(page),
+		}
+		expect(before.selection).toEqual(['A'])
 		await openFile(page, buildTtufx({ document: { shapes: [base('Z', 10, 10)] } }))
-		await expect(alert(page)).toHaveCount(0)
-		expect(await selectedIds(page)).toEqual([])
-		expect(await page.getByTestId('palette').locator('[aria-pressed="true"]').count()).toBe(0)
-		expect(await readHistory(page)).toEqual({ undo: 0, redo: 0 })
-		expect(await readCamera(page)).toEqual({ x: 0, y: 0, zoom: 1 })
+		expect(await readDocument(page)).toEqual(before.document)
+		expect(await selectedIds(page)).toEqual(before.selection)
+		expect(await readCamera(page)).toEqual(before.camera)
+		expect(await readHistory(page)).toEqual(before.history)
+		await undo(page)
+		expect((await readShape(page, 'A')).x).toBe(100)
 	})
 
 	test('Ids continue after opening', async ({ page }) => {
@@ -236,20 +276,81 @@ test.describe('Opening a document', () => {
 		const deleted = (await readShapes(page))[0]?.id
 		await page.keyboard.press('Delete')
 		const file = await saveFile(page)
-		await fresh(page)
-		await openFile(page, file.bytes, file.name)
-		await createShape(page, 'crewBar', { x: 500, y: 400 })
-		const next = (await readShapes(page))[0]?.id
+		const opened = await openFile(page, file.bytes, file.name)
+		await createShape(opened, 'crewBar', { x: 500, y: 400 })
+		const next = (await readShapes(opened))[0]?.id
 		expect(next).toBeDefined()
 		expect(next).not.toBe(deleted)
 	})
 
-	test('Open replaces the current document', async ({ page }) => {
+	test('Open does not replace the current document', async ({ page }) => {
 		await createShape(page, 'crewBar', { x: 500, y: 400 })
-		await openFile(page, buildTtufx({ document: { shapes: [base('Z', 10, 10)] } }))
-		await expect(alert(page)).toHaveCount(0)
-		expect((await readShapes(page)).map((s) => s.id)).toEqual(['Z'])
+		const opened = await openFile(page, buildTtufx({ document: { shapes: [base('Z', 10, 10)] } }))
+		await expect(alert(opened)).toHaveCount(0)
+		expect((await readShapes(opened)).map((s) => s.id)).toEqual(['Z'])
+		await expect(opened.locator('[data-shape-id]')).toHaveCount(1)
+		expect((await readShapes(page)).map((s) => s.kind)).toEqual(['crewBar'])
 		await expect(page.locator('[data-shape-id]')).toHaveCount(1)
+	})
+
+	test('Open asks for no confirmation', async ({ page }) => {
+		const dialogs: string[] = []
+		page.on('dialog', (d) => {
+			dialogs.push(d.message())
+			void d.dismiss()
+		})
+		await createShape(page, 'crewBar', { x: 500, y: 400 })
+		const opened = await openFile(page, buildTtufx({ document: { shapes: [base('Z', 10, 10)] } }))
+		expect((await readShapes(opened)).map((s) => s.id)).toEqual(['Z'])
+		expect(dialogs).toEqual([])
+	})
+
+	test('Open from the keyboard', async ({ page }) => {
+		await watchClipboard(page)
+		const opened = await openFile(
+			page,
+			buildTtufx({ document: { shapes: [base('Z', 10, 10)] } }),
+			'plan.ttufx',
+			'keyboard',
+		)
+		expect((await readShapes(opened)).map((s) => s.id)).toEqual(['Z'])
+		expect(await keyCanceled(page, 'o')).toBe(true)
+	})
+
+	test('Canceling the chooser opens nothing', async ({ page }) => {
+		await createShape(page, 'crewBar', { x: 500, y: 400 })
+		const before = await readDocument(page)
+		await openFileCanceled(page, 'keyboard')
+		expect(await readDocument(page)).toEqual(before)
+		expect(page.context().pages()).toHaveLength(1)
+	})
+
+	test('The new window remembers the name of the file', async ({ page }) => {
+		const opened = await openFile(page, buildTtufx(), 'plan.ttufx')
+		expect((await saveFile(opened)).name).toBe('plan.ttufx')
+		// The window where the file was asked for has its own name.
+		expect((await saveFile(page)).name).toBe('untitled.ttufx')
+	})
+
+	test('A blocked window offers a link', async ({ page }) => {
+		await page.evaluate(() => {
+			const w = window as unknown as { __open: typeof window.open }
+			w.__open = window.open
+			window.open = () => null
+		})
+		await openFileUnanswered(page, buildTtufx({ document: { shapes: [base('Z', 10, 10)] } }))
+		await expect(alert(page)).toContainText('blocked')
+		const link = page.getByTestId('file-alert-link')
+		await expect(link).toBeVisible()
+		await page.evaluate(() => {
+			window.open = (window as unknown as { __open: typeof window.open }).__open
+		})
+		const popup = page.waitForEvent('popup')
+		await link.click()
+		const opened = await popup
+		await opened.waitForFunction(() => window.__e2e?.ready === true)
+		expect((await readShapes(opened)).map((s) => s.id)).toEqual(['Z'])
+		await expect(alert(page)).toHaveCount(0)
 	})
 })
 
@@ -261,36 +362,37 @@ test.describe('Files that are refused', () => {
 
 	const unchanged = async (page: Page) => {
 		expect((await readShapes(page)).map((s) => s.id)).toEqual(['A'])
+		expect(page.context().pages()).toHaveLength(1)
 	}
 
 	test('A file from a newer format is refused', async ({ page }) => {
-		await openFile(page, buildTtufx({ manifest: manifestOf({ formatVersion: 2 }) }))
+		await openFileRefused(page, buildTtufx({ manifest: manifestOf({ formatVersion: 2 }) }))
 		await expect(alert(page)).toContainText('newer version')
 		await unchanged(page)
 	})
 
 	test('A file that is not an archive is refused', async ({ page }) => {
-		await openFile(page, new TextEncoder().encode('this is not a zip archive'))
+		await openFileRefused(page, new TextEncoder().encode('this is not a zip archive'))
 		await expect(alert(page)).toContainText('not a valid document')
 		await unchanged(page)
 	})
 
 	test('A file without a document is refused', async ({ page }) => {
-		await openFile(page, buildTtufx({ omit: ['document.json'] }))
+		await openFileRefused(page, buildTtufx({ omit: ['document.json'] }))
 		await expect(alert(page)).toContainText('not a valid document')
 		await unchanged(page)
 	})
 
 	test('A file with an unknown kind is refused', async ({ page }) => {
 		const hexagon = { id: 'h', kind: 'hexagon', x: 0, y: 0, w: 10, h: 10 }
-		await openFile(page, buildTtufx({ document: { shapes: [hexagon] } }))
+		await openFileRefused(page, buildTtufx({ document: { shapes: [hexagon] } }))
 		await expect(alert(page)).toContainText('not a valid document')
 		await unchanged(page)
 	})
 
 	test('A file with a missing asset is refused', async ({ page }) => {
 		const declared = { id: sha256(PNG), mime: 'image/png', size: PNG.length }
-		await openFile(page, buildTtufx({ document: { shapes: [], assets: [declared] } }))
+		await openFileRefused(page, buildTtufx({ document: { shapes: [], assets: [declared] } }))
 		await expect(alert(page)).toContainText('not a valid document')
 		await unchanged(page)
 	})
@@ -302,7 +404,7 @@ test.describe('Files that are refused', () => {
 		const selection = await selectedIds(page)
 		expect(selection).toHaveLength(1)
 		const history = await readHistory(page)
-		await openFile(page, buildTtufx({ omit: ['manifest.json'] }))
+		await openFileRefused(page, buildTtufx({ omit: ['manifest.json'] }))
 		await expect(alert(page)).toBeVisible()
 		expect(await selectedIds(page)).toEqual(selection)
 		expect(await readHistory(page)).toEqual(history)
@@ -311,7 +413,7 @@ test.describe('Files that are refused', () => {
 	})
 
 	test('The alert goes away', async ({ page }) => {
-		await openFile(page, buildTtufx({ omit: ['document.json'] }))
+		await openFileRefused(page, buildTtufx({ omit: ['document.json'] }))
 		await expect(alert(page)).toBeVisible()
 		await openFile(page, buildTtufx({ document: { shapes: [base('Z', 10, 10)] } }))
 		await expect(alert(page)).toHaveCount(0)
@@ -327,11 +429,12 @@ test.describe('Assets travel inside the file', () => {
 	test('An asset survives a save and an open', async ({ page }) => {
 		const id = await seedAsset(page, 'image/png', PNG)
 		const file = await saveFile(page)
-		await fresh(page)
-		await openFile(page, file.bytes, file.name)
-		await expect(alert(page)).toHaveCount(0)
-		expect(await readAssets(page)).toEqual([{ id, mime: 'image/png', bytes: PNG }])
-		expect((await readDocument(page)).assets).toEqual([{ id, mime: 'image/png', size: PNG.length }])
+		const opened = await openFile(page, file.bytes, file.name)
+		await expect(alert(opened)).toHaveCount(0)
+		expect(await readAssets(opened)).toEqual([{ id, mime: 'image/png', bytes: PNG }])
+		expect((await readDocument(opened)).assets).toEqual([
+			{ id, mime: 'image/png', size: PNG.length },
+		])
 	})
 
 	test('Identical content is stored once', async ({ page }) => {
@@ -391,10 +494,9 @@ test.describe('The text of a shape travels in the file', () => {
 		expect(written).toContain('::center:: mot 🙂\n::center:: [site](https://exemple.org)')
 
 		const file = await saveFile(page)
-		await fresh(page)
-		await openFile(page, file.bytes, file.name)
-		expect((await readShape(page, 'P')).text).toBe(written)
-		const drawn = page.getByTestId('text-P')
+		const opened = await openFile(page, file.bytes, file.name)
+		expect((await readShape(opened, 'P')).text).toBe(written)
+		const drawn = opened.getByTestId('text-P')
 		await expect(drawn.locator('h1')).toHaveText('Titre')
 		await expect(drawn.locator('li')).toHaveText('Point')
 		await expect(drawn.locator('a')).toHaveAttribute('href', 'https://exemple.org')
@@ -409,13 +511,12 @@ test.describe('The text of a shape travels in the file', () => {
 		const grown = await readShape(page, 'P')
 		expect(grown.h).toBeGreaterThan(200)
 		const file = await saveFile(page)
-		await fresh(page)
-		await openFile(page, file.bytes, file.name)
-		const reopened = await readShape(page, 'P')
+		const opened = await openFile(page, file.bytes, file.name)
+		const reopened = await readShape(opened, 'P')
 		expect(reopened.h).toBe(grown.h)
 		expect(reopened.text).toBe(grown.text)
-		const box = await screenBox(page, 'P')
-		const text = await textBox(page, 'P')
+		const box = await screenBox(opened, 'P')
+		const text = await textBox(opened, 'P')
 		expect(text).not.toBeNull()
 		expect((text?.y ?? 0) + (text?.h ?? 0)).toBeLessThanOrEqual(box.y + box.h + 1)
 	})
@@ -426,9 +527,9 @@ test.describe('The text of a shape travels in the file', () => {
 			{ id: 'crewBar-1', kind: 'crewBar', parent: 'base-0', x: 20, y: 30, w: 100, h: 20 },
 		]
 		const bytes = buildTtufx({ document: { shapes, nextId: 2 } as never })
-		await openFile(page, bytes)
-		await expect(alert(page)).toHaveCount(0)
-		const opened = await readShapes(page)
+		const window = await openFile(page, bytes)
+		await expect(alert(window)).toHaveCount(0)
+		const opened = await readShapes(window)
 		expect(opened).toHaveLength(2)
 		for (const shape of opened) expect(shape).not.toHaveProperty('text')
 		expect(opened.map((s) => [s.id, s.x, s.y])).toEqual([

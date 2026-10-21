@@ -207,3 +207,137 @@ fn dragging_still_stops_at_exact_contact_without_the_padding() {
     let gap = polygon_gap(&poly_of(get(&e, "A")), &poly_of(get(&e, "B")));
     assert!(gap < 1e-3, "a drag leaves no padding, gap {gap}");
 }
+
+// ------------------------------------------------------------------ a group of copies
+
+mod group {
+    use board_core::Pt;
+    use board_core::geometry::{
+        BoxSpec, Poly, ellipse_polygon, polygon_bounds, polygon_gap, pt, rect_polygon,
+    };
+    use board_core::placement::{Footprint, PADDING, place};
+
+    fn spec(x: f64, y: f64, w: f64, h: f64) -> BoxSpec {
+        BoxSpec {
+            x,
+            y,
+            w,
+            h,
+            rotation: 0.0,
+        }
+    }
+
+    fn base_at(c: Pt) -> Poly {
+        ellipse_polygon(&spec(c.x - 100.0, c.y - 100.0, 200.0, 200.0))
+    }
+
+    /// A Base of 200 by 200 and a member bar 280 wide that overhangs it on both sides, as one
+    /// group whose box is centered on `c`.
+    fn base_with_wide_member(c: Pt) -> Vec<Poly> {
+        vec![
+            base_at(c),
+            rect_polygon(&spec(c.x - 140.0, c.y - 15.0, 280.0, 30.0)),
+        ]
+    }
+
+    fn obstacle(x: f64, y: f64, w: f64, h: f64) -> Footprint {
+        Footprint {
+            parts: vec![ellipse_polygon(&spec(x, y, w, h))],
+        }
+    }
+
+    fn gaps(group: &[Poly], o: &Footprint) -> Vec<f64> {
+        group
+            .iter()
+            .flat_map(|g| o.parts.iter().map(move |p| polygon_gap(g, p)))
+            .collect()
+    }
+
+    #[test]
+    fn a_group_of_one_base_gets_exactly_the_place_the_single_base_got() {
+        // Values recorded from `place` before it took a group, for a Base 200 by 200 beside an
+        // obstacle of the same size at the origin.
+        let obstacles = [obstacle(0.0, 0.0, 200.0, 200.0)];
+        let one = |click: Pt| place(click, |c| vec![base_at(c)], &obstacles);
+        assert_eq!(one(pt(300.0, 100.0)), pt(316.0, 100.0));
+        assert_eq!(one(pt(100.0, 100.0)), pt(316.0, 100.0));
+        assert_eq!(
+            one(pt(50.0, 120.0)),
+            pt(-100.5002686131825, 180.200107445273)
+        );
+        assert_eq!(one(pt(900.0, 900.0)), pt(900.0, 900.0));
+    }
+
+    #[test]
+    fn a_group_in_free_space_stays_where_it_is_put() {
+        let obstacles = [obstacle(0.0, 0.0, 200.0, 200.0)];
+        let at = place(pt(900.0, 900.0), base_with_wide_member, &obstacles);
+        assert_eq!(at, pt(900.0, 900.0));
+    }
+
+    #[test]
+    fn a_base_and_its_members_are_pushed_clear_as_one_rigid_body() {
+        let o = obstacle(0.0, 0.0, 200.0, 200.0);
+        let at = place(
+            pt(150.0, 100.0),
+            base_with_wide_member,
+            std::slice::from_ref(&o),
+        );
+        let group = base_with_wide_member(at);
+        let gap = gaps(&group, &o).into_iter().fold(f64::INFINITY, f64::min);
+        assert!(
+            (PADDING..PADDING + 0.05).contains(&gap),
+            "the gap is the padding, got {gap}"
+        );
+        // Pushed along the line from the middle of the obstacle to the click: straight right.
+        assert_eq!(at.y, 100.0);
+        assert!(at.x > 150.0);
+        // The member, not the Base, is what stops the push: the Base alone would have come closer.
+        let base_gap = polygon_gap(&group[0], &o.parts[0]);
+        assert!(
+            base_gap > PADDING + 1.0,
+            "the Base alone is {base_gap} away"
+        );
+    }
+
+    #[test]
+    fn a_group_with_two_bases_clears_the_obstacles_for_both() {
+        let two = |c: Pt| vec![base_at(pt(c.x - 200.0, c.y)), base_at(pt(c.x + 200.0, c.y))];
+        let a = obstacle(0.0, 0.0, 200.0, 200.0);
+        let b = obstacle(1000.0, 0.0, 200.0, 200.0);
+        let at = place(pt(300.0, 100.0), two, &[a.clone(), b.clone()]);
+        let group = two(at);
+        for o in [&a, &b] {
+            for gap in gaps(&group, o) {
+                assert!(gap >= PADDING - 1e-9, "a Base of the group is {gap} away");
+            }
+        }
+        // Both Bases moved together: they are still 400 apart.
+        let (left, right) = (polygon_bounds(&group[0]), polygon_bounds(&group[1]));
+        assert!(((right.min_x - left.min_x) - 400.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_group_that_cannot_settle_goes_to_the_right_of_everything() {
+        // Two obstacles too close for the group between them, as in the single Base case.
+        let a = obstacle(100.0, 100.0, 416.0, 400.0);
+        let b = obstacle(560.0, 100.0, 416.0, 400.0);
+        let at = place(pt(538.0, 300.0), base_with_wide_member, &[a, b]);
+        // The union of the obstacles ends at 976, then the padding, then half the width of the box
+        // of the group (the member is 280 wide).
+        assert_eq!(at, pt(976.0 + PADDING + 140.0, 300.0));
+    }
+
+    #[test]
+    fn the_same_inputs_give_the_same_place() {
+        let o = obstacle(0.0, 0.0, 200.0, 200.0);
+        let run = || {
+            place(
+                pt(150.0, 120.0),
+                base_with_wide_member,
+                std::slice::from_ref(&o),
+            )
+        };
+        assert_eq!(run(), run());
+    }
+}
