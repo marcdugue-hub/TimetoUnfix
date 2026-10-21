@@ -23,3 +23,6 @@ playwright-report/
 # Rust and generated WASM package
 /target/
 src/core-pkg/
+
+# Compiled desktop shell
+electron/dist/

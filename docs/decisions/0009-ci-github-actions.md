@@ -1,6 +1,6 @@
 # 0009 - Continuous integration on GitHub Actions
 
-**Status**: Accepted (2026-10-11); amended (2026-10-19), see "Amendment: three workflows and path filters"
+**Status**: Accepted (2026-10-11); amended (2026-10-19), see "Amendment: three workflows and path filters"; amended (2026-10-21), see "Amendment: no WebKit, a desktop job"
 
 ## Context
 
@@ -34,3 +34,7 @@ A pull request that only touches documentation ran the full CI (about 5 minutes)
 - Filters apply to the whole diff of a pull request, so a pull request with one code commit and later documentation commits still runs everything. On a push they apply to the pushed commits.
 - A documentation-only pull request now shows only the `Guard` check. "CI is green" then means every check that was reported is green.
 - Cost: the browsers each pay the setup (about 60 s) instead of once, in exchange for about 1.5 minutes less waiting on a code pull request. Revisit if the quota runs short.
+
+## Amendment: no WebKit, a desktop job (2026-10-21)
+
+WebKit left the tests and the CI in the change `drop-webkit`: `e2e.yml` runs Chromium only, in two Playwright shards, and the fluidity measures once, alone. The sentences above that speak of one job per browser describe the state before that change. The change `electron-spike` adds a job `desktop` (ubuntu, `xvfb-run`, the unpackaged Electron app, Playwright's `_electron`), see [0017](0017-electron-shell-findings.md) for what it needed on the runner. macOS and Windows runners are still not used on pull requests (cost multipliers above); they come with `desktop-packaging`, on version tags and manual dispatch only.

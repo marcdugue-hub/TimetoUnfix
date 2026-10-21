@@ -1,5 +1,5 @@
 # End-to-end tests (decision 0009): Chromium only, the scenarios split in two Playwright shards that
-# run in parallel, and the fluidity measures in a job of their own.
+# run in parallel, the fluidity measures in a job of their own, and the desktop smoke in another.
 # Skipped when a change cannot alter what the browser runs: the folders ci.yml ignores, plus the
 # files that only configure lint, git hooks or the other workflows. A deny-list on purpose: a new,
 # unknown folder runs the tests instead of skipping them.
@@ -121,5 +121,45 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: playwright-test-results-fluidity
+          path: test-results/
+          retention-days: 7
+
+  # The desktop smoke (decision 0017): the unpackaged Electron app, driven through Playwright's
+  # `_electron`, under a virtual display. Electron ships its own Chromium, so no browser install.
+  # macOS and Windows runners are not used here (cost multipliers, decision 0009).
+  desktop:
+    name: Desktop smoke (Electron)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      # `npm ci` does not download the Electron binary (the package has no install script); the
+      # first launch does, so the download is cached.
+      - run: npm ci
+      - uses: ./.github/actions/setup-rust
+
+      - name: Cache the Electron binary
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/electron
+          key: electron-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Build the page and the core
+        run: npm run build
+
+      - name: Desktop smoke
+        run: xvfb-run -a npm run test:desktop
+
+      - name: Upload traces and results on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-test-results-desktop
           path: test-results/
           retention-days: 7

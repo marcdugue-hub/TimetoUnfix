@@ -56,4 +56,6 @@ jobs:
       - name: Typecheck and build (builds the WASM package first)
         run: npm run build
       - run: npm run test:unit
+      - name: Compile the desktop shell
+        run: npm run build:electron
       - run: npm run test:core
