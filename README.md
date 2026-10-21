@@ -1,0 +1,70 @@
+# unFIX board
+
+A desktop editor (macOS, Windows, Linux) to draw unFIX organization diagrams on an infinite canvas, with a library of unFIX symbols. Free, open source, non-commercial.
+
+The version in this repository covers the Base level. Product intent: [`docs/prd.md`](docs/prd.md). Decisions: [`docs/decisions/`](docs/decisions/README.md). Open questions: [`docs/open-questions.md`](docs/open-questions.md).
+
+## Install
+
+Download the file for your system from the Releases page of the repository.
+
+| System | File | Install |
+|---|---|---|
+| macOS (Apple silicon) | `timetounfix-<version>-mac-arm64.dmg` | Open the dmg, drag the app to Applications |
+| macOS (Intel) | `timetounfix-<version>-mac-x64.dmg` | Same |
+| Windows (64 bits) | `timetounfix-<version>-win-x64.exe` | Run it; it installs for your user only, no administrator rights |
+| Linux, any distribution | `timetounfix-<version>-linux-x64.AppImage` | `chmod +x` the file, then run it |
+| Linux, Debian and Ubuntu | `timetounfix-<version>-linux-x64.deb` | `sudo apt install ./timetounfix-<version>-linux-x64.deb` |
+
+The repository is private for now (the status of the unFIX material and of the placeholder pictograms is not settled, see decision 0004). A release of a private repository can be downloaded only by people who have access to it; to share a build with workshop participants before that, send them the files by hand, together with `SHA256SUMS.txt`.
+
+## Unsigned builds
+
+These builds are **not signed**: there is no code-signing certificate yet (and so no automatic update). The operating system warns before the first start. This is expected; it does not mean the file is damaged.
+
+Check what you downloaded first. Put `SHA256SUMS.txt` next to the file and run `sha256sum --check --ignore-missing SHA256SUMS.txt` (macOS: `shasum -a 256 --check --ignore-missing SHA256SUMS.txt`; Windows PowerShell: `Get-FileHash <file>` and compare with the line of the file). The release is built by the `Package` workflow of this repository from a version tag.
+
+### macOS
+
+The app is ad-hoc signed (so that it can run on Apple silicon) but not by a developer Apple knows. Gatekeeper says that it cannot verify the app.
+
+- On macOS 15 (Sequoia) and later: try to open the app once, then System Settings, Privacy and Security, scroll to the message about "unFIX board", and choose Open Anyway.
+- On older macOS: right-click (or Control-click) the app and choose Open, then Open again.
+- Or, in a terminal, remove the quarantine mark that the download added: `xattr -dr com.apple.quarantine "/Applications/unFIX board.app"`.
+
+### Windows
+
+SmartScreen shows "Windows protected your PC". Choose More info, then Run anyway.
+
+### Linux
+
+- AppImage: `chmod +x timetounfix-<version>-linux-x64.AppImage`, then run it. On Ubuntu 24.04 an AppImage needs FUSE 2: `sudo apt install libfuse2t64`. Without FUSE, run it with `APPIMAGE_EXTRACT_AND_RUN=1 ./timetounfix-<version>-linux-x64.AppImage`.
+- deb: `sudo apt install ./timetounfix-<version>-linux-x64.deb` installs the app in `/opt/unFIX board` and adds it to the application menu.
+
+## Develop
+
+Needs Node.js (see `.nvmrc`) and Rust (see `AGENTS.md` for the setup).
+
+```
+npm ci
+npm run dev            # the web page on http://localhost:5173 (test and dev bench)
+npm run dev:desktop    # the Electron app, unpackaged
+npm run package -- --dir   # a package for this system, without installer (needs npm run build and build:electron first)
+```
+
+All commands are listed in [`AGENTS.md`](AGENTS.md).
+
+## Releasing
+
+The version of the app is the `version` of `package.json`; a release is the tag `v<version>`.
+
+1. In a pull request, bump the version: `npm version <version> --no-git-tag-version` (for example `0.2.0`, or `0.2.0-rc.1` for a pre-release). Merge it.
+2. Tag the merge commit and push the tag: `git tag v<version> && git push origin v<version>`.
+3. The `Package` workflow checks that the tag and `package.json` agree, builds the page and the core once on Linux, packages and smoke-tests the three systems, and creates a **draft** GitHub Release with the installers and `SHA256SUMS.txt`. A tag with a suffix (`v0.2.0-rc.1`) is marked as a pre-release.
+4. Download and try an artifact, read the draft, then publish it by hand. The workflow never publishes.
+
+To test the packaging without releasing, run the `Package` workflow by hand (Actions tab, Run workflow): it packages and smoke-tests the three systems and keeps the files with their checksums as the artifact `release-files`, and publishes nothing. macOS runners are billed ten times and Windows runners twice on a private repository: a full run costs about 70 to 100 billed minutes of the 2 000 a month.
+
+## License
+
+MIT or Apache-2.0, at your option: [`LICENSE-MIT`](LICENSE-MIT), [`LICENSE-APACHE`](LICENSE-APACHE). Every package also carries the license of Electron (`LICENSE.electron.txt`), the notices of Chromium (`LICENSES.chromium.html`) and `THIRD_PARTY_NOTICES` for the bundled artwork. Official unFIX images are documentation only and are never bundled in the app.
