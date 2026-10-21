@@ -1,7 +1,14 @@
 {
 	"name": "timetounfix",
 	"private": true,
-	"version": "0.0.0",
+	"productName": "unFIX board",
+	"version": "0.1.0",
+	"description": "Desktop editor to draw unFIX organization diagrams on an infinite canvas.",
+	"author": {
+		"name": "Marc Dugué",
+		"email": "281397166+marcdugue-hub@users.noreply.github.com"
+	},
+	"homepage": "https://github.com/marcdugue-hub/TimetoUnfix",
 	"type": "module",
 	"license": "MIT OR Apache-2.0",
 	"scripts": {
@@ -21,9 +28,13 @@
 		"build:electron": "tsc -p electron/tsconfig.json",
 		"dev:desktop": "npm run build && npm run build:electron && electron .",
 		"test:desktop": "npm run build:electron && playwright test -c playwright.desktop.config.ts",
+		"prepackage": "node node_modules/electron/install.js",
+		"package": "electron-builder --publish never",
 		"test:packaged": "playwright test -c playwright.packaged.config.ts"
 	},
-	"dependencies": {
+	"devDependencies": {
+		"@biomejs/biome": "2.5.15",
+		"@playwright/test": "1.64.0",
 		"@tiptap/core": "3.32.0",
 		"@tiptap/extension-bold": "3.32.0",
 		"@tiptap/extension-document": "3.32.0",
@@ -37,18 +48,15 @@
 		"@tiptap/extension-underline": "3.32.0",
 		"@tiptap/extensions": "3.32.0",
 		"@tiptap/pm": "3.32.0",
-		"react": "19.3.0",
-		"react-dom": "19.3.0"
-	},
-	"devDependencies": {
-		"@biomejs/biome": "2.5.15",
-		"@playwright/test": "1.64.0",
 		"@types/node": "24.19.2",
 		"@types/react": "19.3.0",
 		"@types/react-dom": "19.3.0",
 		"@vitejs/plugin-react": "6.1.2",
 		"electron": "45.0.0",
+		"electron-builder": "26.15.3",
 		"fflate": "0.8.3",
+		"react": "19.3.0",
+		"react-dom": "19.3.0",
 		"typescript": "7.0.2",
 		"vite": "8.3.4",
 		"vitest": "5.0.3"

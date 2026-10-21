@@ -52,5 +52,5 @@ export async function launchPackaged(opts: { testSetting?: boolean } = {}): Prom
 
 /** Waits until the editor is drawn and its core has answered: the palette is built from the core. */
 export async function editorReady(page: Page): Promise<void> {
-	await page.getByTestId('palette-crewBar').waitFor({ state: 'visible' })
+	await page.getByTestId('palette-base').waitFor({ state: 'visible' })
 }

@@ -1,15 +1,22 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { expect, test } from '@playwright/test'
+import { expect, type Page, test } from '@playwright/test'
 import { readTtufx } from '../e2e/helpers/files'
 import { stubDialogs } from '../e2e-desktop/helpers/dialogs'
 import pkg from '../package.json' with { type: 'json' }
 import { editorReady, launchPackaged } from './helpers/app'
 
-/** Places a Value Stream Crew on the board the way a user does: choose the tile, click the board. */
-async function placeShape(page: import('@playwright/test').Page): Promise<void> {
-	await page.getByTestId('palette-crewBar').click()
-	await page.getByTestId('board').click({ position: { x: 500, y: 350 } })
+/**
+ * Places a Fully Integrated Base on the board the way a user does (choose the tile, click the
+ * board) and waits for it to appear. A new board is not empty, so the count before is read first.
+ */
+async function placeShape(page: Page): Promise<number> {
+	const shapes = page.locator('[data-shape-id]')
+	const before = await shapes.count()
+	await page.getByTestId('palette-base').click()
+	await page.getByTestId('board').click({ position: { x: 700, y: 450 } })
+	await expect(shapes).toHaveCount(before + 1)
+	return before + 1
 }
 
 test.describe('The packaged app is the editor', () => {
@@ -20,7 +27,6 @@ test.describe('The packaged app is the editor', () => {
 			expect(app.windows()).toHaveLength(1)
 			await expect(page.getByTestId('board')).toBeVisible()
 			await placeShape(page)
-			await expect(page.locator('[data-shape-id]')).toHaveCount(1)
 			expect(problems).toEqual([])
 		} finally {
 			await app.close()
@@ -32,7 +38,6 @@ test.describe('The packaged app is the editor', () => {
 		try {
 			await editorReady(page)
 			await placeShape(page)
-			await expect(page.locator('[data-shape-id]')).toHaveCount(1)
 			expect(requests.length).toBeGreaterThan(0)
 			expect(requests.filter((u) => !u.startsWith('app://ttufx/'))).toEqual([])
 			// The core itself came out of the package, through the application protocol.
@@ -47,8 +52,7 @@ test.describe('The packaged app is the editor', () => {
 		const dialogs = await stubDialogs(app)
 		try {
 			await editorReady(page)
-			await placeShape(page)
-			await expect(page.locator('[data-shape-id]')).toHaveCount(1)
+			const total = await placeShape(page)
 			const path = join(dialogs.dir, 'plan.ttufx')
 			await dialogs.answerSave(path)
 			await page.getByRole('button', { name: 'Save', exact: true }).click()
@@ -60,7 +64,7 @@ test.describe('The packaged app is the editor', () => {
 						return null
 					}
 				})
-				.toBe(1)
+				.toBe(total)
 			const saved = readTtufx(new Uint8Array(await readFile(path)))
 			expect(saved.manifest.format).toBe('ttufx')
 			expect(saved.names).toContain('document.json')
