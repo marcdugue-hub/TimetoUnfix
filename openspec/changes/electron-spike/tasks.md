@@ -12,28 +12,28 @@ Working rules for this change:
 
 ## 1. Toolchain and skeleton
 
-- [ ] 1.1 Add `electron` as an exact-pinned dev dependency (latest stable at apply time), record its version and Chromium version, and verify `npx electron --version` runs and `npm ci` succeeds from a clean `node_modules`; note the download size and the `npm ci` time before and after
-- [ ] 1.2 Create `electron/` (`main.ts`, `preload.ts`, `menu.ts`, `tsconfig.json`), the git-ignored `electron/dist/`, the `main` entry in `package.json` and scripts (`build:electron`, `test:desktop`); verify `npm run build:electron` produces `main.js` and a CommonJS `preload.js`, and `npm run typecheck` and `npm run lint` still pass
-- [ ] 1.3 Add the `electron` Playwright project (`testDir: e2e-desktop`, no web server) and verify `npx playwright test --project=electron --list` lists the desktop tests and `--project=chromium --list` lists none of them
+- [x] 1.1 Add `electron` as an exact-pinned dev dependency (latest stable at apply time), record its version and Chromium version, and verify `npx electron --version` runs and `npm ci` succeeds from a clean `node_modules`; note the download size and the `npm ci` time before and after
+- [x] 1.2 Create `electron/` (`main.ts`, `preload.ts`, `menu.ts`, `tsconfig.json`), the git-ignored `electron/dist/`, the `main` entry in `package.json` and scripts (`build:electron`, `test:desktop`); verify `npm run build:electron` produces `main.js` and a CommonJS `preload.js`, and `npm run typecheck` and `npm run lint` still pass
+- [x] 1.3 Add the `electron` Playwright project (`testDir: e2e-desktop`, no web server) and verify `npx playwright test --project=electron --list` lists the desktop tests and `--project=chromium --list` lists none of them
 
 ## 2. Loading the build (risk c): `app://`, WASM and CSP
 
-- [ ] 2.1 Measure `file://`: load `dist/index.html` from a throwaway window and record whether the WASM fetch and the board work (and the origin and CSP limits); verify the observation is written in the findings draft
-- [ ] 2.2 Write the failing test `The editor runs in a desktop window › The built editor starts with its core` (one window, board drawn, `__e2e.ready`, no console error or failed request) and see it fail
-- [ ] 2.3 Implement the privileged `app://` scheme, the file handler (MIME table with `application/wasm`, refusal of paths outside `dist/`) and the CSP header, then verify the test passes; verify a Vitest test of the path guard (`..`, encoded `..`, absolute paths, backslashes) passes, written first
-- [ ] 2.4 Tighten the CSP: remove each directive in turn, note what breaks, and keep the strictest policy that passes; verify `unsafe-eval` is absent and every loosened directive has a reason in the findings
-- [ ] 2.5 Write the failing tests `A drag works in the window` (real mouse drag moves a seeded shape) and `Nothing is loaded from the network` (every request of the page is `app://`), see them fail, and make them pass
+- [x] 2.1 Measure `file://`: load `dist/index.html` from a throwaway window and record whether the WASM fetch and the board work (and the origin and CSP limits); verify the observation is written in the findings draft
+- [x] 2.2 Write the failing test `The editor runs in a desktop window › The built editor starts with its core` (one window, board drawn, `__e2e.ready`, no console error or failed request) and see it fail
+- [x] 2.3 Implement the privileged `app://` scheme, the file handler (MIME table with `application/wasm`, refusal of paths outside `dist/`) and the CSP header, then verify the test passes; verify a Vitest test of the path guard (`..`, encoded `..`, absolute paths, backslashes) passes, written first
+- [x] 2.4 Tighten the CSP: remove each directive in turn, note what breaks, and keep the strictest policy that passes; verify `unsafe-eval` is absent and every loosened directive has a reason in the findings
+- [x] 2.5 Write the failing tests `A drag works in the window` (real mouse drag moves a seeded shape) and `Nothing is loaded from the network` (every request of the page is `app://`), see them fail, and make them pass
 
 ## 3. Isolation (risk d)
 
-- [ ] 3.1 Write the failing tests of `The page is isolated from the system` (3 scenarios: no `require`, `process`, `module`; the exposed API is exactly the documented list; navigation and new windows denied, permission request denied) and see them fail
-- [ ] 3.2 Implement the window options, the navigation, window-open and permission handlers and the preload API (`window.ttufx`: platform, menu-command subscription with unsubscribe, allow-listed channels checked in preload and main) and verify the 3 tests pass
-- [ ] 3.3 Verify the preload does not hand the page `ipcRenderer` or the IPC event (a test lists the keys of `window.ttufx` and calls its subscription with a non-listed channel)
+- [x] 3.1 Write the failing tests of `The page is isolated from the system` (3 scenarios: no `require`, `process`, `module`; the exposed API is exactly the documented list; navigation and new windows denied, permission request denied) and see them fail
+- [x] 3.2 Implement the window options, the navigation, window-open and permission handlers and the preload API (`window.ttufx`: platform, menu-command subscription with unsubscribe, allow-listed channels checked in preload and main) and verify the 3 tests pass
+- [x] 3.3 Verify the preload does not hand the page `ipcRenderer` or the IPC event (a test lists the keys of `window.ttufx` and calls its subscription with a non-listed channel)
 
 ## 4. Test hook and launch (risks e, f)
 
-- [ ] 4.1 Write a Vitest test of the pure function that decides whether the hook is allowed (`TTUFX_E2E` and `isPackaged`) and see it fail; implement it and verify it passes
-- [ ] 4.2 Write the failing tests `The test hook never exists in a release › A normal start has no hook` and `› The test launch setting gives the hook`, see them fail, and implement the launch setting (the query is added by main only when allowed); verify both pass
+- [x] 4.1 Write a Vitest test of the pure function that decides whether the hook is allowed (`TTUFX_E2E` and `isPackaged`) and see it fail; implement it and verify it passes
+- [x] 4.2 Write the failing tests `The test hook never exists in a release › A normal start has no hook` and `› The test launch setting gives the hook`, see them fail, and implement the launch setting (the query is added by main only when allowed); verify both pass
 - [ ] 4.3 Add the throwaway dialog probe (test launch mode only), stub `dialog.showOpenDialog` and `showSaveDialog` through `electronApp.evaluate`, and verify main receives the stubbed answer; record the time from `launch` to `ready`; then remove the probe and verify no trace is left (`grep` finds nothing)
 
 ## 5. Menu, clipboard and keyboard (risks a, b)

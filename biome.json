@@ -18,7 +18,8 @@
 			"!package-lock.json",
 			"!target",
 			"!crates",
-			"!src/core-pkg"
+			"!src/core-pkg",
+			"!electron/dist"
 		]
 	},
 	"formatter": { "indentStyle": "tab", "lineWidth": 100 },
