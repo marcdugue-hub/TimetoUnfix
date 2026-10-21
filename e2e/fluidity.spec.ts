@@ -1,4 +1,4 @@
-import type { Page, TestInfo } from '@playwright/test'
+import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import type { PerfStats } from '../src/app/board/gateway'
 import type { Document } from '../src/core-pkg/board'
@@ -52,32 +52,6 @@ async function idleFrame(page: Page): Promise<number> {
 	await startPerf(page)
 	await page.waitForTimeout(600)
 	return median((await stopPerf(page)).frames)
-}
-
-/**
- * The frame interval is held to the spec everywhere except WebKit on a CI runner: there the
- * browser renders in software on a shared machine and frames take 75 ms against 16 ms idle even
- * though the core handles each move in 1 ms (found by CI, core-spike). The handling-time limit,
- * which is what the core and the boundary control, is asserted everywhere.
- */
-function expectFramesFluid(testInfo: TestInfo, stats: PerfStats, idle: number): void {
-	if (process.env.CI && testInfo.project.name.startsWith('webkit')) return
-	expect(median(stats.frames)).toBeLessThanOrEqual(idle * FRAME_TOLERANCE)
-}
-
-/**
- * The handling-time limit of a resize of a shape with text, which measures the text at every move
- * (rich-post-it, design D4). It is the limit of the spec everywhere except WebKit on a CI runner,
- * where that layout, done in software on a shared machine, takes about 11 ms at p95 (3 to 4 ms on
- * a development machine): twice that of the other scenarios there. Decided by the owner on
- * 2026-10-20 (decision 0013). The core and the boundary still take under 1 ms of it.
- */
-const TEXT_RESIZE_CI_WEBKIT_P95_MS = 16
-
-function textResizeLimit(testInfo: TestInfo): number {
-	return process.env.CI && testInfo.project.name.startsWith('webkit')
-		? TEXT_RESIZE_CI_WEBKIT_P95_MS
-		: MOVE_P95_MS
 }
 
 /**
@@ -151,7 +125,7 @@ test.describe('Interaction stays fluid at baseline size', () => {
 		await report('free drag', idle, stats, testInfo)
 		expect(stats.moves.length).toBeGreaterThanOrEqual(MOVES)
 		expect(percentile(stats.moves, 0.95)).toBeLessThanOrEqual(MOVE_P95_MS)
-		expectFramesFluid(testInfo, stats, idle)
+		expect(median(stats.frames)).toBeLessThanOrEqual(idle * FRAME_TOLERANCE)
 	})
 
 	test('Drag against an obstacle at baseline size', async ({ page }, testInfo) => {
@@ -171,7 +145,7 @@ test.describe('Interaction stays fluid at baseline size', () => {
 		expect(stopped.x).toBeLessThan(start.x + 300 - 100)
 		expect(stats.moves.length).toBeGreaterThanOrEqual(MOVES)
 		expect(percentile(stats.moves, 0.95)).toBeLessThanOrEqual(MOVE_P95_MS)
-		expectFramesFluid(testInfo, stats, idle)
+		expect(median(stats.frames)).toBeLessThanOrEqual(idle * FRAME_TOLERANCE)
 	})
 
 	test('Camera zoom at baseline size', async ({ page }, testInfo) => {
@@ -183,7 +157,7 @@ test.describe('Interaction stays fluid at baseline size', () => {
 		}
 		const stats = await stopPerf(page)
 		await report('camera zoom', idle, stats, testInfo)
-		expectFramesFluid(testInfo, stats, idle)
+		expect(median(stats.frames)).toBeLessThanOrEqual(idle * FRAME_TOLERANCE)
 	})
 
 	test('Resize of a shape with text at baseline size', async ({ page }, testInfo) => {
@@ -208,8 +182,8 @@ test.describe('Interaction stays fluid at baseline size', () => {
 		await report('resize of a shape with text', idle, stats, testInfo)
 		expect(grown.w).toBeGreaterThan(500)
 		expect(stats.moves.length).toBeGreaterThanOrEqual(MOVES)
-		expect(percentile(stats.moves, 0.95)).toBeLessThanOrEqual(textResizeLimit(testInfo))
-		expectFramesFluid(testInfo, stats, idle)
+		expect(percentile(stats.moves, 0.95)).toBeLessThanOrEqual(MOVE_P95_MS)
+		expect(median(stats.frames)).toBeLessThanOrEqual(idle * FRAME_TOLERANCE)
 	})
 
 	test('Resize of a member against an obstacle at baseline size', async ({ page }, testInfo) => {
@@ -231,7 +205,7 @@ test.describe('Interaction stays fluid at baseline size', () => {
 		expect(stopped.x + stopped.w).toBeLessThan(430)
 		expect(stats.moves.length).toBeGreaterThanOrEqual(MOVES)
 		expect(percentile(stats.moves, 0.95)).toBeLessThanOrEqual(MOVE_P95_MS)
-		expectFramesFluid(testInfo, stats, idle)
+		expect(median(stats.frames)).toBeLessThanOrEqual(idle * FRAME_TOLERANCE)
 	})
 
 	test('Lasso at baseline size', async ({ page }, testInfo) => {
@@ -257,6 +231,6 @@ test.describe('Interaction stays fluid at baseline size', () => {
 		await report('lasso of 400 points', idle, stats, testInfo)
 		expect(stats.moves.length).toBeGreaterThanOrEqual(POINTS)
 		expect(percentile(stats.moves, 0.95)).toBeLessThanOrEqual(MOVE_P95_MS)
-		expectFramesFluid(testInfo, stats, idle)
+		expect(median(stats.frames)).toBeLessThanOrEqual(idle * FRAME_TOLERANCE)
 	})
 })

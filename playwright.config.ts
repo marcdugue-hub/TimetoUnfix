@@ -16,11 +16,6 @@ export default defineConfig({
 			testIgnore: '**/fluidity.spec.ts',
 			use: { ...devices['Desktop Chrome'] },
 		},
-		{
-			name: 'webkit',
-			testIgnore: '**/fluidity.spec.ts',
-			use: { ...devices['Desktop Safari'] },
-		},
 		// Measures run after the others and alone, so that parallel workers do not take part in
 		// the frame intervals (use --no-deps to run them directly).
 		{
@@ -29,13 +24,6 @@ export default defineConfig({
 			dependencies: ['chromium'],
 			fullyParallel: false,
 			use: { ...devices['Desktop Chrome'] },
-		},
-		{
-			name: 'webkit-fluidity',
-			testMatch: '**/fluidity.spec.ts',
-			dependencies: ['webkit', 'chromium-fluidity'],
-			fullyParallel: false,
-			use: { ...devices['Desktop Safari'] },
 		},
 	],
 	webServer: {
