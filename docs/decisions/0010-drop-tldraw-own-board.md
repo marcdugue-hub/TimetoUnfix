@@ -1,6 +1,6 @@
 # 0010 - Drop tldraw, build our own board
 
-**Status**: Accepted (2026-10-19); the direction (own board) was decided by the owner, and the architecture (section "Architecture direction") was validated by the second spike: verdict **go** in [0011](0011-core-spike-findings.md), accepted by the owner on 2026-10-19. Supersedes [0002](0002-canvas-engine-tldraw.md).
+**Status**: Accepted (2026-10-19); see the note on the shell in [0017](0017-electron-shell-findings.md) (2026-10-21); the direction (own board) was decided by the owner, and the architecture (section "Architecture direction") was validated by the second spike: verdict **go** in [0011](0011-core-spike-findings.md), accepted by the owner on 2026-10-19. Supersedes [0002](0002-canvas-engine-tldraw.md).
 
 ## Context
 
@@ -59,3 +59,7 @@ Why this shape: the core is headless, so gestures can be replayed in `cargo test
 - Core/UI boundary: which data crosses WASM per frame (scene diff, overlays), how types are shared (generated from Rust), and how text measurement is called back for the post-it auto-fit.
 - Rendering: SVG/DOM per shape (like tldraw, crisp text, free export) versus Canvas2D, for the expected diagram size.
 - Which parts of the interaction ergonomics to keep as is and which to change for unFIX (see the catalog, section "Decide").
+
+## Note: the shell does not use the core natively (2026-10-21)
+
+The diagram of "Architecture direction" says the core is also "used natively by the shell". With Electron ([0017](0017-electron-shell-findings.md)) that is superseded: the shell loads the same WASM package as the page, in the renderer, and does not link the Rust crates. A headless export (a later change) would load the WASM in Node, in the main process or in a script, not a native binary of the core. The native `cargo test` replay of recorded sessions is unchanged.

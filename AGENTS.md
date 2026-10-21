@@ -5,7 +5,7 @@ Project context for all coding agents. Keep it short: domain knowledge lives in 
 ## Project
 
 - Desktop editor (Mac, Linux, Windows) to build unFIX organization diagrams: an infinite, draw.io-like canvas with an unFIX symbol library. Free, open source, non-commercial.
-- Own board engine, no tldraw (decision 0010): a headless Rust core compiled to WASM and a TypeScript web UI that draws SVG. The architecture was validated by the `core-spike` change (decision 0011). The desktop shell (Electron or Tauri) is decided later.
+- Own board engine, no tldraw (decision 0010): a headless Rust core compiled to WASM and a TypeScript web UI that draws SVG. The architecture was validated by the `core-spike` change (decision 0011). The desktop shell is Electron (decision 0017): one Chromium engine on the three systems. The web build stays a dev and test bench, not a deliverable; Safari is not supported.
 - Document file: `.ttufx`, a ZIP archive (manifest, `document.json`, README, assets), written and read by the Rust codec; the page only moves bytes through a `HostAdapter` (decision 0012).
 - v1 scope: Base level only. Product intent: `docs/prd.md`. Open product questions: `docs/open-questions.md`.
 
@@ -41,6 +41,7 @@ Project context for all coding agents. Keep it short: domain knowledge lives in 
   - `crates/board-file`: the `.ttufx` codec (`zip`, `sha2`, `serde_json`). The editor cannot reach it.
   - `crates/board-core`: the editor (gestures, history, rules, ids, placement, the text format in `richtext.rs`). No file library, no clock, no random source.
   - `crates/board-wasm`: the binding, and `file.rs`, the glue between editor and codec.
+  - `electron/`: the desktop shell (main process, preload, application menu, `app://` protocol), compiled by `tsc` alone to `electron/dist/` (CommonJS). The renderer never imports from it and it never imports from `src/` (a seed rule; the layering test comes with `electron-shell`). The preload exposes a narrow `window.ttufx` API with `contextBridge`.
   - `src/app/board/gateway.ts` (class `BoardGateway`): the only module of the page that imports values from `src/core-pkg`. It relays input and applies deltas. `scene.ts` and `figure.ts` (how a kind is drawn, shared with the palette tiles), `src/app/icons/`, `src/i18n/` (fr, en dictionaries) and `src/host/` (`HostAdapter`, web implementation) import types only. `src/app/text/` (TipTap overlay, fit, toolbar) gets the text codec from the gateway and imports types only.
 
 ## Where things are
@@ -54,6 +55,7 @@ Project context for all coding agents. Keep it short: domain knowledge lives in 
   - `npm run test:core`: `cargo test` on the workspace. `npm run lint:rust`: `cargo fmt --check` and `cargo clippy -D warnings`.
   - `npm run build`: typecheck then production build. `npm run typecheck`: TypeScript `strict` only.
   - `npm run dev`: Vite dev server on http://localhost:5173 (e2e hook needs `?e2e=1`).
+  - `npm run build:electron`: compiles `electron/`. `npm run test:desktop`: builds it and runs the Playwright `_electron` smoke (`e2e-desktop/`, config `playwright.desktop.config.ts`, needs `npm run build` first; under `xvfb-run -a` on Linux). `TTUFX_OS_KEYS=1 npm run test:desktop` adds the macOS specs that press real OS keys and menu items (the terminal needs the Accessibility permission, the app must stay in front). The Electron binary is downloaded at its first launch, not by `npm ci`.
   - `npm run lint` / `npm run lint:fix`: Biome check (and write).
   - `npm run test:unit`: Vitest, pure logic in `src/**/*.test.ts` (dictionaries, TypeScript layering).
   - `npm run test:e2e`: Playwright, `e2e/*.spec.ts`, on `chromium` only (shards in CI). One test: `npx playwright test e2e/<file>.spec.ts --project=chromium`.

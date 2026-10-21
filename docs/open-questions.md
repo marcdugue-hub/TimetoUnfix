@@ -19,7 +19,7 @@ Seeds for `/openspec-explore`. Decisions already taken are in `docs/decisions/`;
 | Document | Open, save, autosave, recent files |
 | Export | Formats, granularity (selection, frame, whole canvas) |
 | Internationalization | fr and en UI, unFIX terms untranslated |
-| Desktop shell | Electron or Tauri, packaging, menus, native dialogs |
+| Desktop shell | Electron (decided, 0017); open: packaging and signing, native menus in fr and en, native Open and Save in place, auto-update |
 
 ## To decide in exploration
 
@@ -131,3 +131,21 @@ Seeds for `/openspec-explore`. Decisions already taken are in `docs/decisions/`;
 ## Deferred cleanups (owner, 2026-10-20)
 
 - Kind keys: `base` (Fully Integrated Base) and `crewBar` (Value Stream Crew) keep their first names while the new kinds get descriptive keys (`crewGovernance`, `baseStronglyAligned`...). Rename them to explicit keys (`baseFullyIntegrated`, `crewValueStream`) at a convenient moment. No file compatibility is needed (nobody uses the application and no file has been saved), so the cost is only the e2e tests, helpers and parity fixtures that name them, to regenerate on purpose (`UPDATE_FIXTURES=1`). Not urgent; decided in the change `unfix-shapes-icon-toolbar` (design D2).
+
+## Answered by the electron spike (`docs/decisions/0017-electron-shell-findings.md`)
+
+- The shell is Electron, one Chromium on the three systems, pinned exactly and bumped by hand; WebKit and Safari are out. The web build stays a bench (`npm run dev`, the main Playwright suite on Chromium), not a deliverable.
+- A custom application menu keeps the board working: `copy`, `cut` and `paste` reach the page from the Edit roles, the keys Cmd+Z, Cmd+Shift+Z, Ctrl+Y, Cmd+D, Cmd+S and Cmd+O reach the page's own handler first (so no command runs twice), and a menu click presses the same key. No page change was needed.
+- `file://` cannot start the editor (absolute asset addresses, then a `fetch` of the WASM); a privileged `app://` protocol under a strict CSP does.
+- Linux CI starts Electron under `xvfb` on the hosted Ubuntu image without any sandbox workaround.
+
+## New questions from the electron spike
+
+- How should a menu command reach the page in `electron-shell`: keep the key injection of the seed (no page change, same effect as the keyboard, coupled to the page's key bindings) or a command channel to a `gateway.command(name)`? Recommendation in 0017: keys for undo, redo, duplicate, save and open; the channel for commands with no key.
+- Native Open and Save in place (a path or handle in `HostFile`), "Save As", and recent files: in scope of `electron-shell`; the shape of the data is open.
+- Menu labels and accelerators must follow the language of the host: fr and en dictionaries for the menu, and who owns them (the page's `src/i18n/` cannot be imported by the shell).
+- Auto-update: out of scope for now; needs signed builds on macOS and Windows first.
+- Signing: builds are unsigned for now (macOS Gatekeeper and Windows SmartScreen warnings, to document in the README of `desktop-packaging`).
+- The CSP still allows `style-src 'unsafe-inline'` (the page writes style attributes and style elements); removing it needs a page change.
+- Windows was not measured (accelerators, `Ctrl+Y`, path handling): to settle by the first Windows packaging run and the owner.
+- The owner's checks on a Mac listed in 0017 (real keys, trackpad pinch and pan, input methods, copy to and from other applications).

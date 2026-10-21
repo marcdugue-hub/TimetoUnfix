@@ -102,15 +102,16 @@ test.describe('The page is isolated from the system', () => {
 		const { app, page } = await launch()
 		try {
 			await page.waitForFunction(() => window.__e2e?.ready === true)
+			// A camera is not needed to see the answer: the permission itself is asked for, so a runner
+			// with no device gives the same result as a Mac with one.
 			const result = await page.evaluate(async () => {
 				const notification = await Notification.requestPermission()
-				const media = await navigator.mediaDevices
-					.getUserMedia({ video: true })
-					.then(() => 'granted')
-					.catch((e: Error) => e.name)
-				return { notification, media }
+				const geolocation = (await navigator.permissions.query({ name: 'geolocation' })).state
+				const camera = (await navigator.permissions.query({ name: 'camera' as PermissionName }))
+					.state
+				return { notification, geolocation, camera }
 			})
-			expect(result).toEqual({ notification: 'denied', media: 'NotAllowedError' })
+			expect(result).toEqual({ notification: 'denied', geolocation: 'denied', camera: 'denied' })
 		} finally {
 			await app.close()
 		}
