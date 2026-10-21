@@ -28,4 +28,4 @@ Order: this is a tooling change with one wording delta, so there is no new behav
 ## 6. Full local checks and CI
 
 - [x] 6.1 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run build`, `npm run test:unit`, `npm run test:core` and `npx playwright test --project=chromium`; verify all pass.
-- [ ] 6.2 Push, open the pull request, run `gh pr checks <n> --watch`; verify the three checks (two shards, fluidity) are green and note the durations against the previous WebKit job. If a test is flaky or a measure fails, fix it, do not retry or relax.
+- [x] 6.2 Push, open the pull request, run `gh pr checks <n> --watch`; verify the three checks (two shards, fluidity) are green and note the durations against the previous WebKit job. If a test is flaky or a measure fails, fix it, do not retry or relax.
