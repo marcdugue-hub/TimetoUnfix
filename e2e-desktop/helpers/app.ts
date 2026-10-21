@@ -14,14 +14,16 @@ export interface Desktop {
 
 /**
  * Starts the unpackaged app. `hook` is the test launch setting (TTUFX_E2E=1), which gives the page
- * its test hook; without it the app starts as a user would start it.
+ * its test hook; without it the app starts as a user would start it. `lang` is Chromium's `--lang`
+ * switch, which sets the locale the host reports.
  */
-export async function launch(opts: { hook?: boolean } = {}): Promise<Desktop> {
+export async function launch(opts: { hook?: boolean; lang?: string } = {}): Promise<Desktop> {
 	const env: Record<string, string> = {}
 	for (const [k, v] of Object.entries(process.env)) if (v !== undefined) env[k] = v
 	if (opts.hook === false) delete env.TTUFX_E2E
 	else env.TTUFX_E2E = '1'
-	const app = await electron.launch({ args: [MAIN], env })
+	const args = opts.lang ? [MAIN, `--lang=${opts.lang}`] : [MAIN]
+	const app = await electron.launch({ args, env })
 	const page = await app.firstWindow()
 	const problems: string[] = []
 	const requests: string[] = []
@@ -32,4 +34,19 @@ export async function launch(opts: { hook?: boolean } = {}): Promise<Desktop> {
 	page.on('request', (r) => requests.push(r.url()))
 	page.on('requestfailed', (r) => problems.push(`requestfailed: ${r.url()}`))
 	return { app, page, problems, requests }
+}
+
+/**
+ * Runs an action that makes the app open a window, and returns the page of that window once its
+ * board is ready. The listener is set before the action, so that no event is missed.
+ */
+export async function windowOpenedBy(
+	app: ElectronApplication,
+	action: () => Promise<unknown>,
+): Promise<Page> {
+	const opened = app.waitForEvent('window')
+	await action()
+	const page = await opened
+	await page.waitForFunction(() => window.__e2e?.ready === true)
+	return page
 }

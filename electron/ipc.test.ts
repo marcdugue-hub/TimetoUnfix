@@ -1,0 +1,159 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import {
+	CHANNELS,
+	isOwnPage,
+	MAX_FILE_BYTES,
+	MAX_URL_LENGTH,
+	parseFile,
+	parseMode,
+	parseRef,
+	parseUrl,
+} from './ipc'
+
+const MAIN_FRAME = { parent: null, url: 'app://ttufx/index.html' }
+
+describe('isOwnPage', () => {
+	it('accepts the main frame of the application page', () => {
+		expect(isOwnPage(MAIN_FRAME)).toBe(true)
+		expect(isOwnPage({ parent: null, url: 'app://ttufx/index.html?e2e=1' })).toBe(true)
+		expect(isOwnPage({ parent: null, url: 'app://ttufx/' })).toBe(true)
+	})
+
+	it('refuses a sub frame', () => {
+		expect(isOwnPage({ parent: {}, url: 'app://ttufx/index.html' })).toBe(false)
+	})
+
+	it('refuses another origin, whatever it looks like', () => {
+		for (const url of [
+			'https://ttufx/index.html',
+			'file:///tmp/index.html',
+			'app://other/index.html',
+			'app://ttufx.evil/index.html',
+			'app://ttufx@evil/index.html',
+			'app://ttufx',
+			'http://app://ttufx/',
+			'',
+		])
+			expect(isOwnPage({ parent: null, url }), url).toBe(false)
+	})
+
+	it('refuses a call with no frame', () => {
+		expect(isOwnPage(null)).toBe(false)
+		expect(isOwnPage(undefined)).toBe(false)
+	})
+})
+
+describe('parseMode', () => {
+	it('accepts the two modes only', () => {
+		expect(parseMode('save')).toBe('save')
+		expect(parseMode('saveAs')).toBe('saveAs')
+		for (const v of ['', 'SAVE', 'save ', 'delete', undefined, null, 1, {}, ['save']])
+			expect(parseMode(v), String(v)).toBeNull()
+	})
+})
+
+describe('parseRef', () => {
+	it('accepts a token of the format of the registry', () => {
+		expect(parseRef('0123456789abcdef0123456789abcdef')).toBe('0123456789abcdef0123456789abcdef')
+		expect(parseRef(undefined)).toBeUndefined()
+	})
+
+	it('refuses anything that is not a token, a path included', () => {
+		for (const v of [
+			'',
+			'/etc/passwd',
+			'C:\\Users\\me\\plan.ttufx',
+			'0123456789ABCDEF0123456789ABCDEF',
+			'0123456789abcdef',
+			`${'a'.repeat(33)}`,
+			42,
+			null,
+			{},
+		])
+			expect(parseRef(v), String(v)).toBeNull()
+	})
+})
+
+describe('parseUrl', () => {
+	it('accepts a string up to the limit', () => {
+		expect(parseUrl('https://unfix.com')).toBe('https://unfix.com')
+		expect(parseUrl(`https://a.com/${'x'.repeat(MAX_URL_LENGTH - 14)}`)).toBeTypeOf('string')
+	})
+
+	it('refuses a longer string, an empty one and what is not a string', () => {
+		expect(parseUrl(`https://a.com/${'x'.repeat(MAX_URL_LENGTH)}`)).toBeNull()
+		for (const v of ['', undefined, null, 5, {}, ['https://unfix.com'], new URL('https://a.com')])
+			expect(parseUrl(v), String(v)).toBeNull()
+	})
+})
+
+describe('parseFile', () => {
+	const bytes = new Uint8Array([1, 2, 3])
+
+	it('accepts a name and bytes, and keeps nothing else', () => {
+		expect(parseFile({ name: 'plan.ttufx', bytes, extra: 'x', path: '/etc' })).toEqual({
+			name: 'plan.ttufx',
+			bytes,
+		})
+	})
+
+	it('keeps a reference of the right format', () => {
+		const ref = '0123456789abcdef0123456789abcdef'
+		expect(parseFile({ name: 'a.ttufx', bytes, ref })).toEqual({ name: 'a.ttufx', bytes, ref })
+		expect(parseFile({ name: 'a.ttufx', bytes, ref: '/etc/passwd' })).toBeNull()
+	})
+
+	it('accepts a name of 255 characters and not of 256', () => {
+		expect(parseFile({ name: 'a'.repeat(255), bytes })).not.toBeNull()
+		expect(parseFile({ name: 'a'.repeat(256), bytes })).toBeNull()
+	})
+
+	it('refuses a name that is empty, holds a separator or a null byte, or is not a string', () => {
+		for (const name of ['', 'a/b', '..\\x', 'a\0b', '/etc/passwd', 5, null, undefined, {}])
+			expect(parseFile({ name, bytes }), String(name)).toBeNull()
+	})
+
+	it('refuses bytes that are not bytes', () => {
+		for (const b of ['abc', [1, 2, 3], { length: 3 }, new ArrayBuffer(3), null, undefined, 7])
+			expect(parseFile({ name: 'a.ttufx', bytes: b }), String(b)).toBeNull()
+	})
+
+	it('accepts a Buffer, which is bytes', () => {
+		expect(parseFile({ name: 'a.ttufx', bytes: Buffer.from([1]) })).not.toBeNull()
+	})
+
+	it('holds bytes to the size limit, to the byte', () => {
+		expect(MAX_FILE_BYTES).toBe(256 * 1024 * 1024)
+		expect(parseFile({ name: 'a.ttufx', bytes: new Uint8Array(8) }, 8)).not.toBeNull()
+		expect(parseFile({ name: 'a.ttufx', bytes: new Uint8Array(9) }, 8)).toBeNull()
+	})
+
+	it('refuses what is not an object', () => {
+		for (const v of [null, undefined, 'plan.ttufx', 5, [], () => 1])
+			expect(parseFile(v), String(v)).toBeNull()
+	})
+})
+
+describe('The channels of the preload and of the shell', () => {
+	const channels = (file: string): Record<string, string> => {
+		const source = readFileSync(join(__dirname, file), 'utf8')
+		const body = /const CHANNELS = \{([^}]*)\}/.exec(source)?.[1] ?? ''
+		return Object.fromEntries(
+			[...body.matchAll(/(\w+):\s*'([^']+)'/g)].map((m) => [m[1] ?? '', m[2] ?? '']),
+		)
+	}
+
+	it('are the same list in both files (a sandboxed preload cannot import the shell)', () => {
+		const inShell = channels('ipc.ts')
+		expect(Object.keys(inShell).length).toBeGreaterThan(0)
+		expect(channels('preload.ts')).toEqual(inShell)
+		expect(inShell).toEqual(CHANNELS)
+	})
+
+	it('are all different', () => {
+		const names = Object.values(CHANNELS)
+		expect(new Set(names).size).toBe(names.length)
+	})
+})

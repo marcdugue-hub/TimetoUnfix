@@ -15,8 +15,8 @@ import {
 	watchClipboard,
 } from '../e2e/helpers'
 import { launch } from './helpers/app'
+import { stubDialogs } from './helpers/dialogs'
 import { bringToFront, OS_KEYS, OS_KEYS_REASON, osKey, osMenu } from './helpers/os'
-import { dialogCalls, spyDialogs } from './helpers/page'
 
 // The native menu consumes accelerators before the page on some systems; Playwright's keyboard goes
 // around the menu, so only a key pressed through the operating system proves the real path. These
@@ -64,8 +64,8 @@ test.describe('Real macOS keys and menu (opt-in)', () => {
 
 	test('Duplicate, Save and Open by real keys, once each, no system dialog', async () => {
 		const { app, page } = await start()
+		const dialogs = await stubDialogs(app)
 		try {
-			await spyDialogs(page)
 			await click(page, A_OUTLINE)
 			const n = (await readShapes(page)).length
 			osKey(app, 'd', ['command'])
@@ -73,12 +73,13 @@ test.describe('Real macOS keys and menu (opt-in)', () => {
 			const after = (await readShapes(page)).length
 			osKey(app, 's', ['command'])
 			osKey(app, 'o', ['command'])
-			await expect.poll(() => dialogCalls(page)).toEqual({ save: 1, open: 1 })
+			await expect.poll(() => dialogs.counts()).toEqual({ save: 1, open: 1 })
 			await page.waitForTimeout(500)
-			expect(await dialogCalls(page)).toEqual({ save: 1, open: 1 })
+			expect(await dialogs.counts()).toEqual({ save: 1, open: 1 })
 			expect((await readShapes(page)).length).toBe(after)
 		} finally {
 			await app.close()
+			await dialogs.dispose()
 		}
 	})
 

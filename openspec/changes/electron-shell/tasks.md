@@ -16,17 +16,17 @@ Test names are `<Requirement> › <Scenario>`, as in the delta specs. Each task 
 
 ## 3. Pure modules of the shell (Vitest first, one file each in `electron/`)
 
-- [ ] 3.1 `files.test.ts` then `files.ts`: `withExtension` (adds `.ttufx` when missing, any case, keeps a name that has it), `writeAtomic` with an injected file system (writes a temporary file beside the target then renames; a failure at write or at rename removes the temporary file and leaves the target's content; keeps the target's mode)
-- [ ] 3.2 `ipc.test.ts` then `ipc.ts`: `isOwnPage` (main frame only, origin `app://ttufx`), argument validators (name, bytes and the size limit, mode, ref, url) with accepted and rejected samples, and a test that reads `preload.ts` and `ipc.ts` and checks that the channel lists are equal
-- [ ] 3.3 `external.test.ts` then `external.ts`: allow-list of `http:`, `https:`, `mailto:` (case, userinfo, `javascript:`, `file:`, `ftp:`, `data:`, malformed, too long)
-- [ ] 3.4 `labels.test.ts` then `labels.ts`: French for `fr` and `fr-*`, English otherwise, same keys in both tables, the locale tag validator of the launch argument
-- [ ] 3.5 `registry.test.ts` then `registry.ts`: the per-window record (path, pending document, one pull) and the token table (single use, 16 newest kept, unknown token gives nothing)
-- [ ] 3.6 `window.test.ts` then `window.ts`: `cascade` (offset from the focused window, wraps inside the work area) and the window title from a file name
+- [x] 3.1 `files.test.ts` then `files.ts`: `withExtension` (adds `.ttufx` when missing, any case, keeps a name that has it), `writeAtomic` with an injected file system (writes a temporary file beside the target then renames; a failure at write or at rename removes the temporary file and leaves the target's content; keeps the target's mode)
+- [x] 3.2 `ipc.test.ts` then `ipc.ts`: `isOwnPage` (main frame only, origin `app://ttufx`), argument validators (name, bytes and the size limit, mode, ref, url) with accepted and rejected samples, and a test that reads `preload.ts` and `ipc.ts` and checks that the channel lists are equal
+- [x] 3.3 `external.test.ts` then `external.ts`: allow-list of `http:`, `https:`, `mailto:` (case, userinfo, `javascript:`, `file:`, `ftp:`, `data:`, malformed, too long)
+- [x] 3.4 `labels.test.ts` then `labels.ts`: French for `fr` and `fr-*`, English otherwise, same keys in both tables, the locale tag validator of the launch argument
+- [x] 3.5 `registry.test.ts` then `registry.ts`: the per-window record (path, pending document, one pull) and the token table (single use, 16 newest kept, unknown token gives nothing)
+- [x] 3.6 `window.test.ts` then `window.ts`: `cascade` (offset from the focused window, wraps inside the work area) and the window title from a file name
 
 ## 4. Desktop helpers and the first desktop tests
 
-- [ ] 4.1 Write `e2e-desktop/helpers/dialogs.ts` (queue answers for `showOpenDialog` and `showSaveDialog` through `electronApp.evaluate`, record each call's options, a temporary folder per test); replace the spike's page-level `spyDialogs` in `undo-menu.spec.ts` and the other specs that use it, and see that they fail while the shell still lets the page show its own chooser
-- [ ] 4.2 Update `isolation.spec.ts` to the new API list and write the failing `The page is isolated from the system › The page never receives a path` and `› A malformed call is ignored`
+- [x] 4.1 Write `e2e-desktop/helpers/dialogs.ts` (queue answers for `showOpenDialog` and `showSaveDialog` through `electronApp.evaluate`, record each call's options, a temporary folder per test); replace the spike's page-level `spyDialogs` in `undo-menu.spec.ts` and the other specs that use it, and see that they fail while the shell still lets the page show its own chooser
+- [x] 4.2 Update `isolation.spec.ts` to the new API list and write the failing `The page is isolated from the system › The page never receives a path` and `› A malformed call is ignored`
 
 ## 5. Main process: IPC, dialogs, windows (each group starts with its failing desktop test)
 

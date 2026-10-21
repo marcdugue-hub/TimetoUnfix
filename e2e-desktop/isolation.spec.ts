@@ -1,8 +1,13 @@
+import { readdir, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
+import { buildTtufx } from '../e2e/helpers'
 import { launch } from './helpers/app'
+import { stubDialogs } from './helpers/dialogs'
+import { stubOpenExternal } from './helpers/external'
 
-/** The functions the preload hands the page (`window.ttufx`), and nothing else. */
-const API = ['onMenuCommand', 'platform']
+/** The functions the preload hands the page (`window.ttufx`): those of the host adapter, nothing else. */
+const API = ['initialFile', 'locale', 'openExternal', 'openFile', 'openInNewWindow', 'saveFile']
 
 test.describe('The page is isolated from the system', () => {
 	test('The page has no Node.js', async () => {
@@ -34,45 +39,117 @@ test.describe('The page is isolated from the system', () => {
 			await page.waitForFunction(() => window.__e2e?.ready === true)
 			const keys = await page.evaluate(() => Object.keys(window.ttufx ?? {}).sort())
 			expect(keys).toEqual(API)
-			// The subscription is a function that returns its own unsubscribe, and the object is frozen.
 			const shape = await page.evaluate(() => {
-				const api = window.ttufx
-				const off = api?.onMenuCommand(() => {})
-				const frozen = Object.isFrozen(api)
-				off?.()
-				return { off: typeof off, frozen, platform: api?.platform }
+				const api = window.ttufx as unknown as Record<string, unknown>
+				return {
+					frozen: Object.isFrozen(api),
+					functions: Object.values(api).every((v) => typeof v === 'function'),
+				}
 			})
-			expect(shape).toEqual({ off: 'function', frozen: true, platform: process.platform })
+			expect(shape).toEqual({ frozen: true, functions: true })
 		} finally {
 			await app.close()
 		}
 	})
 
-	test('The preload hands the page commands and nothing of the IPC', async () => {
+	test('The page never receives a path', async () => {
 		const { app, page } = await launch()
+		const dialogs = await stubDialogs(app)
 		try {
 			await page.waitForFunction(() => window.__e2e?.ready === true)
-			await page.evaluate(() => {
-				const got: unknown[] = []
-				;(window as unknown as { __got: unknown[] }).__got = got
-				window.ttufx?.onMenuCommand((...args: unknown[]) => got.push(args))
+			const plan = join(dialogs.dir, 'plan.ttufx')
+			await writeFile(plan, buildTtufx())
+			const saved = join(dialogs.dir, 'saved.ttufx')
+			await dialogs.answerOpen(plan)
+			await dialogs.answerSave(saved)
+			// Everything the page is given, read through the bridge itself: a file it opened, the
+			// answer of a first save, the answer of opening that file in a window.
+			const seen = await page.evaluate(async () => {
+				const api = window.ttufx
+				if (!api) throw new Error('no API')
+				const file = await api.openFile()
+				if (!file) throw new Error('no file')
+				const written = await api.saveFile({ name: file.name, bytes: file.bytes }, 'save')
+				const again = await api.saveFile({ name: file.name, bytes: file.bytes }, 'save')
+				const opened = await api.openInNewWindow(file)
+				return {
+					file: { name: file.name, ref: file.ref, keys: Object.keys(file).sort() },
+					written,
+					again,
+					opened,
+					locale: api.locale(),
+				}
 			})
-			// Main sends a listed command, an unlisted command, and a message on another channel.
-			await app.evaluate(({ BrowserWindow }) => {
-				const wc = BrowserWindow.getAllWindows()[0]?.webContents
-				wc?.send('menu-command', 'undo')
-				wc?.send('menu-command', 'format-disk')
-				wc?.send('menu-command', { name: 'undo' })
-				wc?.send('somewhere-else', 'undo')
-			})
-			await expect
-				.poll(() => page.evaluate(() => (window as unknown as { __got: unknown[] }).__got.length))
-				.toBe(1)
-			const got = await page.evaluate(() => (window as unknown as { __got: unknown[] }).__got)
-			// One argument, a plain string: no event, no sender.
-			expect(got).toEqual([['undo']])
+			const everything = JSON.stringify(seen)
+			expect(everything).not.toContain(dialogs.dir)
+			expect(everything).not.toMatch(/[\\/]/)
+			expect(seen.file.name).toBe('plan.ttufx')
+			expect(seen.file.keys).toEqual(['bytes', 'name', 'ref'])
+			expect(seen.file.ref).toMatch(/^[0-9a-f]{32}$/)
+			expect(seen.written).toEqual({ name: 'saved.ttufx' })
+			// The second save is in place: no second dialog, and the same answer.
+			expect(seen.again).toEqual({ name: 'saved.ttufx' })
+			expect(await dialogs.counts()).toEqual({ open: 1, save: 1 })
+			expect(seen.opened).toBe('opened')
 		} finally {
 			await app.close()
+			await dialogs.dispose()
+		}
+	})
+
+	test('A malformed call is ignored', async () => {
+		const { app, page } = await launch()
+		const dialogs = await stubDialogs(app)
+		const external = await stubOpenExternal(app)
+		try {
+			await page.waitForFunction(() => window.__e2e?.ready === true)
+			const refused = await page.evaluate(
+				async (limit) => {
+					const api = window.ttufx as unknown as Record<string, (...a: unknown[]) => unknown>
+					if (!api) throw new Error('no API')
+					const good = { name: 'a.ttufx', bytes: new Uint8Array([1]) }
+					const calls: [string, unknown[]][] = [
+						['saveFile', [{ name: 'a.ttufx', bytes: 'not bytes' }, 'save']],
+						['saveFile', [{ name: 'a.ttufx', bytes: [1, 2, 3] }, 'save']],
+						['saveFile', [good, 'delete']],
+						['saveFile', [good]],
+						['saveFile', [{ name: '../escape.ttufx', bytes: new Uint8Array(1) }, 'save']],
+						['saveFile', [{ name: '', bytes: new Uint8Array(1) }, 'save']],
+						['saveFile', [{ name: 'a.ttufx', bytes: new Uint8Array(limit + 1) }, 'save']],
+						['saveFile', [null, 'save']],
+						['openInNewWindow', [{ name: 'a.ttufx', bytes: 'nope' }]],
+						[
+							'openInNewWindow',
+							[{ name: 'a.ttufx', bytes: new Uint8Array(1), ref: '/etc/passwd' }],
+						],
+						['openInNewWindow', [undefined]],
+					]
+					const results: string[] = []
+					for (const [name, args] of calls) {
+						try {
+							await api[name]?.(...args)
+							results.push('answered')
+						} catch {
+							results.push('rejected')
+						}
+					}
+					// An address that is not a string does nothing and throws nothing.
+					api.openExternal?.(5)
+					api.openExternal?.({ href: 'https://unfix.com' })
+					return results
+				},
+				256 * 1024 * 1024,
+			)
+			expect(refused).toEqual(Array(11).fill('rejected'))
+			// No dialog, no file, no window, no address opened.
+			await page.waitForTimeout(300)
+			expect(await dialogs.counts()).toEqual({ open: 0, save: 0 })
+			expect(await readdir(dialogs.dir)).toEqual([])
+			expect(app.windows()).toHaveLength(1)
+			expect(await external.calls()).toEqual([])
+		} finally {
+			await app.close()
+			await dialogs.dispose()
 		}
 	})
 
