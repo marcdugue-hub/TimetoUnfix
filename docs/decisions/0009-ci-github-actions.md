@@ -1,6 +1,6 @@
 # 0009 - Continuous integration on GitHub Actions
 
-**Status**: Accepted (2026-10-11); amended (2026-10-19), see "Amendment: three workflows and path filters"; amended (2026-10-21), see "Amendment: no WebKit, a desktop job"
+**Status**: Accepted (2026-10-11); amended (2026-10-19), see "Amendment: three workflows and path filters"; amended (2026-10-21), see "Amendment: no WebKit, a desktop job"; amended (2026-10-22), see "Amendment: packaging workflows"
 
 ## Context
 
@@ -38,3 +38,13 @@ A pull request that only touches documentation ran the full CI (about 5 minutes)
 ## Amendment: no WebKit, a desktop job (2026-10-21)
 
 WebKit left the tests and the CI in the change `drop-webkit`: `e2e.yml` runs Chromium only, in two Playwright shards, and the fluidity measures once, alone. The sentences above that speak of one job per browser describe the state before that change. The change `electron-spike` adds a job `desktop` (ubuntu, `xvfb-run`, the unpackaged Electron app, Playwright's `_electron`), see [0017](0017-electron-shell-findings.md) for what it needed on the runner. macOS and Windows runners are still not used on pull requests (cost multipliers above); they come with `desktop-packaging`, on version tags and manual dispatch only.
+
+## Amendment: packaging workflows (2026-10-22)
+
+The change `desktop-packaging` adds three workflows (decision [0019](0019-desktop-packaging.md)) and, with them, the first macOS and Windows runners.
+
+- `package-linux.yml` is reusable: one `build` job (Rust, `npm run build`, `npm run build:electron`, artifact `app-build`), then a Linux job with no Rust that packages (AppImage and deb), checks the deb structurally and runs the packaged smoke on the AppImage under `xvfb-run -a`.
+- `package-smoke.yml` calls it: on pushes to `main` (the deny-list of `e2e.yml` plus the workflows that cannot change what is packaged), and on pull requests that touch a packaging file (an allow-list: `electron-builder.yml`, `package.json`, `package-lock.json`, `build/`, `electron/`, `e2e-packaged/`, `playwright.packaged.config.ts`, `scripts/`, `vite.config.ts` and the packaging workflows). The pull request trigger is one step beyond "a smoke on `main`": a change to packaging files would otherwise first fail after the merge. `e2e.yml` skips a change that only touches the packaging workflows.
+- `package.yml` runs on tags `v*` and by hand (`workflow_dispatch`, a full dry run that publishes nothing): tag check, the Linux half, then `package-mac` (two dmg, packaged smoke on the unpacked arm64 app) and `package-windows` (NSIS, smoke on `win-unpacked`) with no Rust, then `collect` (`SHA256SUMS.txt`) and, for tags only, `release` (a draft GitHub Release, the only job with `contents: write`). macOS and Windows wait for the Linux half, so a Linux failure costs nothing at 10x or 2x.
+- Cost: see 0019 for the measured billed minutes. The macOS and Windows runners are never used on pull requests or on `main`.
+- Dependabot or Renovate (Electron, electron-builder, actions) are still not set up.

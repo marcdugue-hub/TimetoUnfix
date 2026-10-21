@@ -18,7 +18,7 @@
 - **Locale from the host**: main passes `--ttufx-locale=<tag>` to each window (validated), the preload answers `locale()` synchronously. The menu is written in French (`fr`, `fr-*`) or English from the same locale with the page's rule, two tables in `electron/labels.ts` (duplicated on purpose: the shell never imports `src/`). A language chosen later in a window changes that window only.
 - **Layering**: `src/layering.test.ts` checks that no file of `src/` imports `electron/` or the `electron` package, and no file of `electron/` imports `src/`.
 - **Dev**: `npm run dev:desktop` builds the page and the shell, then starts Electron on `app://`. Electron never loads the Vite dev server (strict CSP and navigation guards stay); the fast loop is `npm run dev` on the web bench. A View menu with the developer tools exists in an unpackaged app only.
-- **Policy choices** (recorded as the orchestrator's choices under the owner's delegation): the last window closed quits on every system (macOS lifecycle decided with packaging); no focus of a window that already has the same file (last save wins, two windows on one file overwrite each other silently); no dirty tracking and no "unsaved changes" prompt; no recent files.
+- **Policy choices** (recorded as the orchestrator's choices under the owner's delegation): the last window closed quits on every system (macOS lifecycle decided with packaging: kept, see 0019); no focus of a window that already has the same file (last save wins, two windows on one file overwrite each other silently); no dirty tracking and no "unsaved changes" prompt; no recent files.
 
 ## Measures and findings (this Mac, darwin, Electron 45.0.0)
 
@@ -50,7 +50,7 @@ Run `npm run dev:desktop` and check:
 6. A link in a text opened with Cmd+click goes to the default browser, and a `mailto:` link to the mail client; no second window of the app.
 7. Two windows on the same file, a file in a folder without write permission (the alert says the file could not be saved, the old file is intact), a file replaced by another program while open.
 8. Cut, Copy and Paste from the Edit menu and the real keys still work (0017 list), and Cmd+Z after a Save undoes the last gesture.
-9. Quit with Cmd+Q, close with Cmd+W: closing the last window quits (known, decided with packaging).
+9. Quit with Cmd+Q, close with Cmd+W: closing the last window quits (known, decided with packaging: kept, 0019).
 
 The owner's answer is recorded here before the change is archived: *(to fill in)*.
 

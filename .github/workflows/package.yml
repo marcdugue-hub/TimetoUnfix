@@ -12,9 +12,6 @@ name: Package
 on:
   push:
     tags: ["v*"]
-    # TEMPORARY (change desktop-packaging): a workflow that exists only on a branch cannot be
-    # dispatched, so one dry run is made from a push to this branch. Removed before the merge.
-    branches: [change/desktop-packaging]
   workflow_dispatch:
 
 concurrency:

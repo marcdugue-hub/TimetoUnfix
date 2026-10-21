@@ -13,8 +13,8 @@ Download the file for your system from the Releases page of the repository.
 | macOS (Apple silicon) | `timetounfix-<version>-mac-arm64.dmg` | Open the dmg, drag the app to Applications |
 | macOS (Intel) | `timetounfix-<version>-mac-x64.dmg` | Same |
 | Windows (64 bits) | `timetounfix-<version>-win-x64.exe` | Run it; it installs for your user only, no administrator rights |
-| Linux, any distribution | `timetounfix-<version>-linux-x64.AppImage` | `chmod +x` the file, then run it |
-| Linux, Debian and Ubuntu | `timetounfix-<version>-linux-x64.deb` | `sudo apt install ./timetounfix-<version>-linux-x64.deb` |
+| Linux, any distribution | `timetounfix-<version>-linux-x86_64.AppImage` | `chmod +x` the file, then run it |
+| Linux, Debian and Ubuntu | `timetounfix-<version>-linux-amd64.deb` | `sudo apt install ./timetounfix-<version>-linux-amd64.deb` |
 
 The repository is private for now (the status of the unFIX material and of the placeholder pictograms is not settled, see decision 0004). A release of a private repository can be downloaded only by people who have access to it; to share a build with workshop participants before that, send them the files by hand, together with `SHA256SUMS.txt`.
 
@@ -38,8 +38,8 @@ SmartScreen shows "Windows protected your PC". Choose More info, then Run anyway
 
 ### Linux
 
-- AppImage: `chmod +x timetounfix-<version>-linux-x64.AppImage`, then run it. On Ubuntu 24.04 an AppImage needs FUSE 2: `sudo apt install libfuse2t64`. Without FUSE, run it with `APPIMAGE_EXTRACT_AND_RUN=1 ./timetounfix-<version>-linux-x64.AppImage`.
-- deb: `sudo apt install ./timetounfix-<version>-linux-x64.deb` installs the app in `/opt/unFIX board` and adds it to the application menu.
+- AppImage: `chmod +x timetounfix-<version>-linux-x86_64.AppImage`, then run it. On Ubuntu 24.04 an AppImage needs FUSE 2: `sudo apt install libfuse2t64`. Without FUSE, run it with `APPIMAGE_EXTRACT_AND_RUN=1 ./timetounfix-<version>-linux-x86_64.AppImage`.
+- deb: `sudo apt install ./timetounfix-<version>-linux-amd64.deb` installs the app in `/opt/unFIX board` and adds it to the application menu.
 
 ## Develop
 
