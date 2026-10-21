@@ -8,6 +8,7 @@ describe('The key a menu command stands for', () => {
 		expect(keyFor('duplicate', 'darwin')).toEqual({ keyCode: 'D', modifiers: ['meta'] })
 		expect(keyFor('save', 'darwin')).toEqual({ keyCode: 'S', modifiers: ['meta'] })
 		expect(keyFor('open', 'darwin')).toEqual({ keyCode: 'O', modifiers: ['meta'] })
+		expect(keyFor('saveAs', 'darwin')).toEqual({ keyCode: 'S', modifiers: ['meta', 'shift'] })
 	})
 
 	it('is Control elsewhere, with Ctrl+Y for redo', () => {
@@ -15,6 +16,7 @@ describe('The key a menu command stands for', () => {
 			expect(keyFor('undo', platform)).toEqual({ keyCode: 'Z', modifiers: ['control'] })
 			expect(keyFor('redo', platform)).toEqual({ keyCode: 'Y', modifiers: ['control'] })
 			expect(keyFor('save', platform)).toEqual({ keyCode: 'S', modifiers: ['control'] })
+			expect(keyFor('saveAs', platform)).toEqual({ keyCode: 'S', modifiers: ['control', 'shift'] })
 		}
 	})
 })

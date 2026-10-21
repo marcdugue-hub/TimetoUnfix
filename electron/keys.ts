@@ -1,4 +1,6 @@
-import type { Command } from './menu'
+/** The commands of the menu that stand for a key of the page. */
+export const COMMANDS = ['undo', 'redo', 'duplicate', 'save', 'saveAs', 'open'] as const
+export type Command = (typeof COMMANDS)[number]
 
 export interface KeyPress {
 	keyCode: string
@@ -23,6 +25,8 @@ export function keyFor(command: Command, platform: NodeJS.Platform): KeyPress {
 			return { keyCode: 'D', modifiers: [accel] }
 		case 'save':
 			return { keyCode: 'S', modifiers: [accel] }
+		case 'saveAs':
+			return { keyCode: 'S', modifiers: [accel, 'shift'] }
 		case 'open':
 			return { keyCode: 'O', modifiers: [accel] }
 	}

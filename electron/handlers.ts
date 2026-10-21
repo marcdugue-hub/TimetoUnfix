@@ -1,0 +1,108 @@
+import { readFile, stat } from 'node:fs/promises'
+import { basename, dirname, join } from 'node:path'
+import {
+	BrowserWindow,
+	dialog,
+	type IpcMainInvokeEvent,
+	ipcMain,
+	shell,
+	type WebContents,
+} from 'electron'
+import { externalAddress } from './external'
+import { EXTENSION, withExtension, writeAtomic } from './files'
+import { CHANNELS, isOwnPage, MAX_FILE_BYTES, parseFile, parseMode, parseUrl } from './ipc'
+import type { Tokens, Windows } from './registry'
+
+/** What the shell needs from the rest of the process: the windows' memory and how to open one. */
+export interface Shell {
+	windows: Windows
+	tokens: Tokens
+	/** Opens a window for a document; the page of that window pulls it. */
+	openWindow(document: { name: string; bytes: Uint8Array }, path: string | undefined): void
+	/** The window names itself after its file (title, and on macOS the proxy icon). */
+	nameWindow(contents: WebContents, fileName: string, path: string): void
+}
+
+const FILTERS = [{ name: 'unFIX board', extensions: [EXTENSION.slice(1)] }]
+
+/** A call that is not from the application's own page, or whose arguments are wrong, is refused. */
+function refuse(): never {
+	throw new Error('The call was refused')
+}
+
+function handle(
+	channel: string,
+	run: (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown,
+): void {
+	ipcMain.handle(channel, (event, ...args: unknown[]) => {
+		if (!isOwnPage(event.senderFrame)) refuse()
+		return run(event, ...args)
+	})
+}
+
+export function registerIpc(shellState: Shell): void {
+	const { windows, tokens } = shellState
+
+	// Open: the native dialog, attached to the window that asked. The file is read here and only
+	// its name, bytes and an opaque token go to the page: the path stays in the shell.
+	handle(CHANNELS.openFile, async (event) => {
+		const win = BrowserWindow.fromWebContents(event.sender)
+		const options = { filters: FILTERS, properties: ['openFile' as const] }
+		const answer = win
+			? await dialog.showOpenDialog(win, options)
+			: await dialog.showOpenDialog(options)
+		const path = answer.filePaths[0]
+		if (answer.canceled || !path) return null
+		if ((await stat(path)).size > MAX_FILE_BYTES) throw new Error('The file is too large')
+		const bytes = new Uint8Array(await readFile(path))
+		return { name: basename(path), bytes, ref: tokens.issue(path) }
+	})
+
+	// Save writes in place when the window has a file and the mode says so; Save As, and a window
+	// with no file yet, ask where. The window's file changes only after a successful write.
+	handle(CHANNELS.saveFile, async (event, rawFile, rawMode) => {
+		const file = parseFile(rawFile)
+		const mode = parseMode(rawMode)
+		if (!file || !mode) refuse()
+		const current = windows.pathOf(event.sender)
+		let target = mode === 'save' ? current : undefined
+		if (!target) {
+			const win = BrowserWindow.fromWebContents(event.sender)
+			const options = {
+				// Beside the current file when there is one, so the user need not look for the folder.
+				defaultPath: current ? join(dirname(current), file.name) : file.name,
+				filters: FILTERS,
+			}
+			const answer = win
+				? await dialog.showSaveDialog(win, options)
+				: await dialog.showSaveDialog(options)
+			if (answer.canceled || !answer.filePath) return null
+			target = withExtension(answer.filePath)
+		}
+		await writeAtomic(target, file.bytes)
+		windows.setPath(event.sender, target)
+		shellState.nameWindow(event.sender, basename(target), target)
+		return { name: basename(target) }
+	})
+
+	// A new window for a document. The token, when it is one the shell issued, gives the file the
+	// document came from; the window then saves in place into it.
+	handle(CHANNELS.openInNewWindow, (_event, rawFile) => {
+		const file = parseFile(rawFile)
+		if (!file) refuse()
+		const path = file.ref ? tokens.take(file.ref) : undefined
+		shellState.openWindow({ name: file.name, bytes: file.bytes }, path)
+		return 'opened'
+	})
+
+	// The window pulls its document once, when its page starts: nothing is sent to a page that may
+	// not be listening yet, so there is no timer and no race.
+	handle(CHANNELS.initialFile, (event) => windows.pull(event.sender))
+
+	handle(CHANNELS.openExternal, async (_event, rawUrl) => {
+		const url = externalAddress(parseUrl(rawUrl))
+		if (url === null) return
+		// The system's own handler answers the user; a failure is not the page's business.
+		await shell.openExternal(url).catch(() => undefined)
+	})
+}

@@ -130,4 +130,28 @@ test.describe('Undo and redo work from the menu and the keyboard', () => {
 			await dialogs.dispose()
 		}
 	})
+
+	test('Save, Save As and Open from the File menu', async () => {
+		const { app, page } = await start()
+		const dialogs = await stubDialogs(app)
+		try {
+			await dragShapeBy(page, 'B', { x: 100, y: 0 }, B_OUTLINE)
+			const history = await readHistory(page)
+			const shapes = await readShapes(page)
+			// Each entry does what its shortcut does, once: a dialog for each (answered with a cancel).
+			await chooseMenuItem(app, 'save')
+			await expect.poll(() => dialogs.counts()).toEqual({ open: 0, save: 1 })
+			await chooseMenuItem(app, 'saveAs')
+			await expect.poll(() => dialogs.counts()).toEqual({ open: 0, save: 2 })
+			await chooseMenuItem(app, 'open')
+			await expect.poll(() => dialogs.counts()).toEqual({ open: 1, save: 2 })
+			await page.waitForTimeout(300)
+			expect(await dialogs.counts()).toEqual({ open: 1, save: 2 })
+			expect(await readHistory(page)).toEqual(history)
+			expect(await readShapes(page)).toEqual(shapes)
+		} finally {
+			await app.close()
+			await dialogs.dispose()
+		}
+	})
 })

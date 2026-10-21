@@ -15,14 +15,15 @@ export interface Desktop {
 /**
  * Starts the unpackaged app. `hook` is the test launch setting (TTUFX_E2E=1), which gives the page
  * its test hook; without it the app starts as a user would start it. `lang` is Chromium's `--lang`
- * switch, which sets the locale the host reports.
+ * switch, which sets the locale the host reports (`en-US` by default).
  */
 export async function launch(opts: { hook?: boolean; lang?: string } = {}): Promise<Desktop> {
 	const env: Record<string, string> = {}
 	for (const [k, v] of Object.entries(process.env)) if (v !== undefined) env[k] = v
 	if (opts.hook === false) delete env.TTUFX_E2E
 	else env.TTUFX_E2E = '1'
-	const args = opts.lang ? [MAIN, `--lang=${opts.lang}`] : [MAIN]
+	// English unless a test asks otherwise, so that the tests do not depend on the machine's language.
+	const args = [MAIN, `--lang=${opts.lang ?? 'en-US'}`]
 	const app = await electron.launch({ args, env })
 	const page = await app.firstWindow()
 	const problems: string[] = []
