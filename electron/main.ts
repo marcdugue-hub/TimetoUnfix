@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { app, BrowserWindow, protocol, session } from 'electron'
 import { CSP } from './csp'
 import { APP_ORIGIN, hookAllowed, startUrl } from './hook'
+import { installMenu } from './menu'
 import { fileForPath, mimeOf } from './paths'
 
 /** The build of the page (`npm run build`), next to the compiled shell: electron/dist/../../dist. */
@@ -77,6 +78,7 @@ lockDown()
 
 app.whenReady().then(() => {
 	denyPermissions()
+	installMenu()
 	serveApp()
 	openWindow()
 })

@@ -1,0 +1,20 @@
+import { describe, expect, it } from 'vitest'
+import { keyFor } from './keys'
+
+describe('The key a menu command stands for', () => {
+	it('is the accelerator key of the platform and the key the board handles', () => {
+		expect(keyFor('undo', 'darwin')).toEqual({ keyCode: 'Z', modifiers: ['meta'] })
+		expect(keyFor('redo', 'darwin')).toEqual({ keyCode: 'Z', modifiers: ['meta', 'shift'] })
+		expect(keyFor('duplicate', 'darwin')).toEqual({ keyCode: 'D', modifiers: ['meta'] })
+		expect(keyFor('save', 'darwin')).toEqual({ keyCode: 'S', modifiers: ['meta'] })
+		expect(keyFor('open', 'darwin')).toEqual({ keyCode: 'O', modifiers: ['meta'] })
+	})
+
+	it('is Control elsewhere, with Ctrl+Y for redo', () => {
+		for (const platform of ['win32', 'linux'] as const) {
+			expect(keyFor('undo', platform)).toEqual({ keyCode: 'Z', modifiers: ['control'] })
+			expect(keyFor('redo', platform)).toEqual({ keyCode: 'Y', modifiers: ['control'] })
+			expect(keyFor('save', platform)).toEqual({ keyCode: 'S', modifiers: ['control'] })
+		}
+	})
+})

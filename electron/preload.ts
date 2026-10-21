@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 
 // A sandboxed preload cannot load other files of the shell, so the names below are repeated from
-// main.ts and menu.ts on purpose; both sides check them.
+// menu.ts on purpose.
 const MENU_COMMAND = 'menu-command'
 const COMMANDS: readonly string[] = ['undo', 'redo', 'duplicate', 'save', 'open']
 

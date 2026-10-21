@@ -34,17 +34,17 @@ Working rules for this change:
 
 - [x] 4.1 Write a Vitest test of the pure function that decides whether the hook is allowed (`TTUFX_E2E` and `isPackaged`) and see it fail; implement it and verify it passes
 - [x] 4.2 Write the failing tests `The test hook never exists in a release › A normal start has no hook` and `› The test launch setting gives the hook`, see them fail, and implement the launch setting (the query is added by main only when allowed); verify both pass
-- [ ] 4.3 Add the throwaway dialog probe (test launch mode only), stub `dialog.showOpenDialog` and `showSaveDialog` through `electronApp.evaluate`, and verify main receives the stubbed answer; record the time from `launch` to `ready`; then remove the probe and verify no trace is left (`grep` finds nothing)
+- [x] 4.3 Add the throwaway dialog probe (test launch mode only), stub `dialog.showOpenDialog` and `showSaveDialog` through `electronApp.evaluate`, and verify main receives the stubbed answer; record the time from `launch` to `ready`; then remove the probe and verify no trace is left (`grep` finds nothing)
 
 ## 5. Menu, clipboard and keyboard (risks a, b)
 
-- [ ] 5.1 Write the failing tests of `The Edit commands reach the board` (3 scenarios: Copy then Paste, Cut as one undoable step, Copy with nothing selected leaves the clipboard) driven by clicking the menu items through `electronApp.evaluate`, and see them fail
-- [ ] 5.2 Build the application menu with the Edit roles `copy`, `cut`, `paste` (no `undo` or `redo` role) and the macOS app menu, and verify the 3 tests pass; record whether `copy`, `cut` and `paste` reach `document` with `clipboardData`, with a custom menu and with `Menu.setApplicationMenu(null)` for comparison
-- [ ] 5.3 Measure which injection exercises the native accelerator path on this Mac: `page.keyboard.press`, `webContents.sendInputEvent`, a menu item `click`, and an OS-level key press (System Events, Accessibility permission); record for each whether the menu consumed it and whether the gateway's `keydown` ran
-- [ ] 5.4 Write the failing tests of `Undo and redo work from the menu and the keyboard` (5 scenarios: undo and redo from the keyboard by the best route of 5.3, from the menu, not run twice, Duplicate, Save and Open) and see them fail
-- [ ] 5.5 Implement M1 (accelerators displayed, not registered) for undo, redo, duplicate, save and open with menu clicks sent to the page by the preload channel; verify the 5 tests pass and record, key by key (Cmd+Z, Cmd+Shift+Z, Ctrl+Y, Cmd+D, Cmd+S, Cmd+O), whether the key reached the page; if one does not, try M2 for it and record why M1 failed
-- [ ] 5.6 Verify undo and redo are not an undo of text: with a text open in a shape, Cmd+Z undoes the text edit and not the board (same as the browser); record the result
-- [ ] 5.7 Undo/redo impact: list in the findings every command that now has a menu entry and confirm each is one undoable step by the same test as in the browser; confirm no new gesture was added
+- [x] 5.1 Write the failing tests of `The Edit commands reach the board` (3 scenarios: Copy then Paste, Cut as one undoable step, Copy with nothing selected leaves the clipboard) driven by clicking the menu items through `electronApp.evaluate`, and see them fail
+- [x] 5.2 Build the application menu with the Edit roles `copy`, `cut`, `paste` (no `undo` or `redo` role) and the macOS app menu, and verify the 3 tests pass; record whether `copy`, `cut` and `paste` reach `document` with `clipboardData`, with a custom menu and with `Menu.setApplicationMenu(null)` for comparison
+- [x] 5.3 Measure which injection exercises the native accelerator path on this Mac: `page.keyboard.press`, `webContents.sendInputEvent`, a menu item `click`, and an OS-level key press (System Events, Accessibility permission); record for each whether the menu consumed it and whether the gateway's `keydown` ran
+- [x] 5.4 Write the failing tests of `Undo and redo work from the menu and the keyboard` (5 scenarios: undo and redo from the keyboard by the best route of 5.3, from the menu, not run twice, Duplicate, Save and Open) and see them fail
+- [x] 5.5 Implement M1 (accelerators displayed, not registered) for undo, redo, duplicate, save and open with menu clicks sent to the page by the preload channel; verify the 5 tests pass and record, key by key (Cmd+Z, Cmd+Shift+Z, Ctrl+Y, Cmd+D, Cmd+S, Cmd+O), whether the key reached the page; if one does not, try M2 for it and record why M1 failed
+- [x] 5.6 Verify undo and redo are not an undo of text: with a text open in a shape, Cmd+Z undoes the text edit and not the board (same as the browser); record the result
+- [x] 5.7 Undo/redo impact: list in the findings every command that now has a menu entry and confirm each is one undoable step by the same test as in the browser; confirm no new gesture was added
 
 ## 6. Linux CI (risk g)
 
