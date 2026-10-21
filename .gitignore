@@ -6,6 +6,9 @@ export_miro/
 .env
 .claude/settings.local.json
 
+# Local telemetry analysis (quotes prompts and agent replies)
+TELEMETRY-REPORT.md
+
 # Build artifacts
 node_modules/
 dist/
