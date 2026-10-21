@@ -1,0 +1,48 @@
+import type { HostAdapter, HostFile, SavedFile, SaveMode } from './index'
+
+/**
+ * What the desktop shell's preload hands the page as `window.ttufx` (electron/preload.ts): exactly
+ * the functions of the host adapter, frozen. The shape is repeated here, not imported, because the
+ * page and the shell share nothing (`src/layering.test.ts`); the desktop smoke pins the list of
+ * names from the page's side.
+ */
+export interface TtufxApi {
+	locale(): string
+	openFile(): Promise<HostFile | null>
+	saveFile(file: Pick<HostFile, 'name' | 'bytes'>, mode: SaveMode): Promise<SavedFile | null>
+	openInNewWindow(file: HostFile): Promise<'opened' | 'blocked'>
+	initialFile(): Promise<HostFile | null>
+	openExternal(url: string): void
+}
+
+declare global {
+	interface Window {
+		/** The preload's API; absent in a plain browser, where the web host is used. */
+		ttufx?: TtufxApi
+	}
+}
+
+/**
+ * The `HostAdapter` of the desktop shell: a thin wrapper on `window.ttufx`. The shell owns the
+ * dialogs, the files and the windows; the page only ever holds a name, bytes and an opaque
+ * reference.
+ */
+export function electronHost(api: TtufxApi | undefined = window.ttufx): HostAdapter {
+	if (!api) throw new Error('The desktop shell did not provide its API')
+	// The document handed to this window is pulled once per page, whoever asks (React runs an
+	// effect twice in development), as the web host does.
+	let initial: Promise<HostFile | null> | undefined
+	return {
+		openFile: () => api.openFile(),
+		saveFile: (file, mode) => api.saveFile(file, mode),
+		openInNewWindow: (file) => api.openInNewWindow(file),
+		initialFile: () => {
+			initial ??= api.initialFile()
+			return initial
+		},
+		locale: () => api.locale(),
+		openExternal: (url) => {
+			api.openExternal(url)
+		},
+	}
+}

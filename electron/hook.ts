@@ -13,3 +13,8 @@ export function hookAllowed(env: Record<string, string | undefined>, isPackaged:
 export function startUrl(hook: boolean): string {
 	return `${APP_ORIGIN}/index.html${hook ? '?e2e=1' : ''}`
 }
+
+/** The View menu with the developer tools exists in an unpackaged app only, never in a release. */
+export function devToolsAllowed(isPackaged: boolean): boolean {
+	return !isPackaged
+}

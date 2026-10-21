@@ -1,5 +1,5 @@
 import { isOpenedForFile, receiveFile, serveFile } from './handover'
-import type { HostAdapter, HostFile } from './index'
+import type { HostAdapter, HostFile, SavedFile } from './index'
 
 /** The `HostAdapter` of a plain web page: a file chooser, a download, `navigator.language`. */
 export function webHost(): HostAdapter {
@@ -67,8 +67,8 @@ function openFile(): Promise<HostFile | null> {
 	})
 }
 
-/** The web cannot write in place: every save downloads a file. */
-async function saveFile(file: HostFile): Promise<void> {
+/** The web cannot write in place: every save, whatever the mode, downloads a file. */
+async function saveFile(file: Pick<HostFile, 'name' | 'bytes'>): Promise<SavedFile> {
 	const url = URL.createObjectURL(new Blob([file.bytes as BlobPart], { type: 'application/zip' }))
 	const link = document.createElement('a')
 	link.href = url
@@ -77,4 +77,5 @@ async function saveFile(file: HostFile): Promise<void> {
 	link.click()
 	link.remove()
 	setTimeout(() => URL.revokeObjectURL(url), 10_000)
+	return { name: file.name }
 }

@@ -1,0 +1,79 @@
+/**
+ * The channels between the page and the shell, one per function of the host adapter that needs
+ * the main process. The sandboxed preload cannot import this file, so it repeats the list;
+ * `ipc.test.ts` checks that the two are equal.
+ */
+export const CHANNELS = {
+	openFile: 'ttufx:open-file',
+	saveFile: 'ttufx:save-file',
+	openInNewWindow: 'ttufx:open-in-new-window',
+	initialFile: 'ttufx:initial-file',
+	openExternal: 'ttufx:open-external',
+}
+
+/** The largest file that crosses the bridge, either way. IPC copies it, so the limit is a bound. */
+export const MAX_FILE_BYTES = 256 * 1024 * 1024
+export const MAX_NAME_LENGTH = 255
+export const MAX_URL_LENGTH = 2048
+
+const PAGE_PREFIX = 'app://ttufx/'
+
+/** The frame that sent a message, as Electron reports it (`event.senderFrame`). */
+export interface SenderFrame {
+	parent: unknown
+	url: string
+}
+
+/** Only the main frame of the application's own page may call the shell. */
+export function isOwnPage(frame: SenderFrame | null | undefined): boolean {
+	return !!frame && frame.parent === null && frame.url.startsWith(PAGE_PREFIX)
+}
+
+export type SaveMode = 'save' | 'saveAs'
+
+export function parseMode(value: unknown): SaveMode | null {
+	return value === 'save' || value === 'saveAs' ? value : null
+}
+
+/** The format of the token that `registry.ts` issues. */
+export const REF_PATTERN = /^[0-9a-f]{32}$/
+
+/** A reference token, nothing for none given, or `null` for a value that is not a token. */
+export function parseRef(value: unknown): string | undefined | null {
+	if (value === undefined) return undefined
+	return typeof value === 'string' && REF_PATTERN.test(value) ? value : null
+}
+
+export function parseUrl(value: unknown): string | null {
+	return typeof value === 'string' && value.length > 0 && value.length <= MAX_URL_LENGTH
+		? value
+		: null
+}
+
+function isBytes(value: unknown): value is Uint8Array {
+	return (
+		value instanceof Uint8Array || Object.prototype.toString.call(value) === '[object Uint8Array]'
+	)
+}
+
+export interface ParsedFile {
+	name: string
+	bytes: Uint8Array
+	ref?: string
+}
+
+/**
+ * A file as the page gives it, checked: a name that is a file name and not a path (it is only a
+ * suggestion for a dialog, never a path to write), bytes within the limit, and a reference of the
+ * token format when there is one. Anything else about the object is dropped.
+ */
+export function parseFile(value: unknown, maxBytes: number = MAX_FILE_BYTES): ParsedFile | null {
+	if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
+	const { name, bytes, ref } = value as Record<string, unknown>
+	if (typeof name !== 'string' || name.length === 0 || name.length > MAX_NAME_LENGTH) return null
+	if (/[\\/\0]/.test(name)) return null
+	if (!isBytes(bytes) || bytes.byteLength > maxBytes) return null
+	const token = parseRef(ref)
+	if (token === null) return null
+	return token === undefined ? { name, bytes } : { name, bytes, ref: token }
+}

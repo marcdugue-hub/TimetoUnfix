@@ -1,13 +1,20 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { app, BrowserWindow, protocol, session } from 'electron'
+import { app, BrowserWindow, protocol, screen, session, type WebContents } from 'electron'
 import { CSP } from './csp'
+import { registerIpc } from './handlers'
 import { APP_ORIGIN, hookAllowed, startUrl } from './hook'
+import { localeTag } from './labels'
 import { installMenu } from './menu'
 import { fileForPath, mimeOf } from './paths'
+import { type HandedFile, Tokens, Windows } from './registry'
+import { cascade, titleFor } from './window'
 
 /** The build of the page (`npm run build`), next to the compiled shell: electron/dist/../../dist. */
 const PAGE_ROOT = join(__dirname, '..', '..', 'dist')
+
+const windows = new Windows()
+const tokens = new Tokens()
 
 // Must run before the app is ready. `standard` and `secure` give the scheme an origin and let the
 // page load the core; `supportFetchAPI` lets it `fetch` its own files. Not `bypassCSP`.
@@ -57,10 +64,29 @@ function denyPermissions(): void {
 	session.defaultSession.setPermissionCheckHandler(() => false)
 }
 
-function openWindow(): BrowserWindow {
+/** The title of a window names its file; on macOS the proxy icon in the title bar follows. */
+function nameWindow(contents: WebContents, fileName: string, path: string): void {
+	const win = BrowserWindow.fromWebContents(contents)
+	if (!win || win.isDestroyed()) return
+	win.setTitle(titleFor(fileName))
+	if (process.platform === 'darwin') win.setRepresentedFilename(path)
+}
+
+const WINDOW_SIZE = { width: 1280, height: 800 }
+
+/**
+ * A window on the editor. `document` is the document it is opened for, which its page pulls once
+ * (`initialFile`); `path` is the file it came from, into which Save writes. A window with neither
+ * starts blank.
+ */
+function openWindow(document?: HandedFile, path?: string): BrowserWindow {
+	const focused = BrowserWindow.getFocusedWindow()
+	const from = focused?.getBounds()
+	const work = screen.getDisplayMatching(from ?? screen.getPrimaryDisplay().bounds).workArea
 	const win = new BrowserWindow({
-		width: 1280,
-		height: 800,
+		...WINDOW_SIZE,
+		...cascade(from, WINDOW_SIZE, work),
+		title: titleFor(document?.name),
 		useContentSize: true,
 		webPreferences: {
 			preload: join(__dirname, 'preload.js'),
@@ -68,8 +94,14 @@ function openWindow(): BrowserWindow {
 			sandbox: true,
 			nodeIntegration: false,
 			webSecurity: true,
+			// The host's locale for the page (`locale()` in the preload); validated here, read there.
+			additionalArguments: [`--ttufx-locale=${localeTag(app.getLocale())}`],
 		},
 	})
+	// The page's own <title> must not rename a window that is named for its file.
+	win.on('page-title-updated', (event) => event.preventDefault())
+	if (document) windows.prepare(win.webContents, document, path)
+	if (document && path) nameWindow(win.webContents, document.name, path)
 	void win.loadURL(startUrl(hookAllowed(process.env, app.isPackaged)))
 	return win
 }
@@ -78,7 +110,8 @@ lockDown()
 
 app.whenReady().then(() => {
 	denyPermissions()
-	installMenu()
+	installMenu(app.getLocale())
+	registerIpc({ windows, tokens, openWindow, nameWindow })
 	serveApp()
 	openWindow()
 })

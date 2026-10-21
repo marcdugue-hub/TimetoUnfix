@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hookAllowed, startUrl } from './hook'
+import { devToolsAllowed, hookAllowed, startUrl } from './hook'
 
 describe('The test hook is allowed only to an unpackaged test launch', () => {
 	it('allows it when the launch asks and the app is not packaged', () => {
@@ -20,5 +20,15 @@ describe('The test hook is allowed only to an unpackaged test launch', () => {
 	it('adds the page query only when allowed', () => {
 		expect(startUrl(true)).toBe('app://ttufx/index.html?e2e=1')
 		expect(startUrl(false)).toBe('app://ttufx/index.html')
+	})
+})
+
+describe('The developer tools menu is for an unpackaged app only', () => {
+	it('is allowed when the app is not packaged', () => {
+		expect(devToolsAllowed(false)).toBe(true)
+	})
+
+	it('is never allowed in a packaged app', () => {
+		expect(devToolsAllowed(true)).toBe(false)
 	})
 })

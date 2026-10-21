@@ -14,14 +14,17 @@ export interface Desktop {
 
 /**
  * Starts the unpackaged app. `hook` is the test launch setting (TTUFX_E2E=1), which gives the page
- * its test hook; without it the app starts as a user would start it.
+ * its test hook; without it the app starts as a user would start it. `lang` is Chromium's `--lang`
+ * switch, which sets the locale the host reports (`en-US` by default).
  */
-export async function launch(opts: { hook?: boolean } = {}): Promise<Desktop> {
+export async function launch(opts: { hook?: boolean; lang?: string } = {}): Promise<Desktop> {
 	const env: Record<string, string> = {}
 	for (const [k, v] of Object.entries(process.env)) if (v !== undefined) env[k] = v
 	if (opts.hook === false) delete env.TTUFX_E2E
 	else env.TTUFX_E2E = '1'
-	const app = await electron.launch({ args: [MAIN], env })
+	// English unless a test asks otherwise, so that the tests do not depend on the machine's language.
+	const args = [MAIN, `--lang=${opts.lang ?? 'en-US'}`]
+	const app = await electron.launch({ args, env })
 	const page = await app.firstWindow()
 	const problems: string[] = []
 	const requests: string[] = []
@@ -34,12 +37,17 @@ export async function launch(opts: { hook?: boolean } = {}): Promise<Desktop> {
 	return { app, page, problems, requests }
 }
 
-declare global {
-	interface Window {
-		/** The preload's API (electron/preload.ts); absent in a plain browser. */
-		ttufx?: {
-			readonly platform: string
-			onMenuCommand(callback: (command: string) => void): () => void
-		}
-	}
+/**
+ * Runs an action that makes the app open a window, and returns the page of that window once its
+ * board is ready. The listener is set before the action, so that no event is missed.
+ */
+export async function windowOpenedBy(
+	app: ElectronApplication,
+	action: () => Promise<unknown>,
+): Promise<Page> {
+	const opened = app.waitForEvent('window')
+	await action()
+	const page = await opened
+	await page.waitForFunction(() => window.__e2e?.ready === true)
+	return page
 }

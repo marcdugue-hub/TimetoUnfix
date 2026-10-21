@@ -13,8 +13,8 @@ import {
 	WORLD,
 } from '../e2e/helpers'
 import { launch } from './helpers/app'
+import { stubDialogs } from './helpers/dialogs'
 import { chooseMenuItem } from './helpers/menu'
-import { dialogCalls, spyDialogs } from './helpers/page'
 
 const A_OUTLINE = { x: 100, y: 200 }
 const B_OUTLINE = { x: 500, y: 200 }
@@ -100,21 +100,24 @@ test.describe('Undo and redo work from the menu and the keyboard', () => {
 
 	test('Duplicate, Save and Open from the keyboard', async () => {
 		const { app, page } = await start()
+		const dialogs = await stubDialogs(app)
 		try {
-			await spyDialogs(page)
 			const mod = await modifier(page)
 			await click(page, A_OUTLINE)
 			const n = (await readShapes(page)).length
 			await page.keyboard.press(`${mod}+d`)
 			expect((await readShapes(page)).length).toBeGreaterThan(n)
 			const after = (await readShapes(page)).length
+			// A first Save, with no file yet, and Open each ask the shell for one native dialog (answered
+			// with a cancel here), and the page shows no chooser or download of its own.
 			await page.keyboard.press(`${mod}+s`)
+			await expect.poll(() => dialogs.counts()).toEqual({ open: 0, save: 1 })
 			await page.keyboard.press(`${mod}+o`)
-			await expect.poll(() => dialogCalls(page)).toEqual({ save: 1, open: 1 })
+			await expect.poll(() => dialogs.counts()).toEqual({ open: 1, save: 1 })
 			// And from the menu, once each, with the same effect.
 			await chooseMenuItem(app, 'save')
 			await chooseMenuItem(app, 'open')
-			await expect.poll(() => dialogCalls(page)).toEqual({ save: 2, open: 2 })
+			await expect.poll(() => dialogs.counts()).toEqual({ open: 2, save: 2 })
 			await chooseMenuItem(app, 'duplicate')
 			await expect.poll(async () => (await readShapes(page)).length).toBeGreaterThan(after)
 			// Each Duplicate is one undoable step (Save and Open leave no step), the same as in the browser.
@@ -124,6 +127,31 @@ test.describe('Undo and redo work from the menu and the keyboard', () => {
 			expect((await readShapes(page)).length).toBe(n)
 		} finally {
 			await app.close()
+			await dialogs.dispose()
+		}
+	})
+
+	test('Save, Save As and Open from the File menu', async () => {
+		const { app, page } = await start()
+		const dialogs = await stubDialogs(app)
+		try {
+			await dragShapeBy(page, 'B', { x: 100, y: 0 }, B_OUTLINE)
+			const history = await readHistory(page)
+			const shapes = await readShapes(page)
+			// Each entry does what its shortcut does, once: a dialog for each (answered with a cancel).
+			await chooseMenuItem(app, 'save')
+			await expect.poll(() => dialogs.counts()).toEqual({ open: 0, save: 1 })
+			await chooseMenuItem(app, 'saveAs')
+			await expect.poll(() => dialogs.counts()).toEqual({ open: 0, save: 2 })
+			await chooseMenuItem(app, 'open')
+			await expect.poll(() => dialogs.counts()).toEqual({ open: 1, save: 2 })
+			await page.waitForTimeout(300)
+			expect(await dialogs.counts()).toEqual({ open: 1, save: 2 })
+			expect(await readHistory(page)).toEqual(history)
+			expect(await readShapes(page)).toEqual(shapes)
+		} finally {
+			await app.close()
+			await dialogs.dispose()
 		}
 	})
 })

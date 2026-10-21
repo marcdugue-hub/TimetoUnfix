@@ -2,6 +2,8 @@
 
 **Status**: Accepted pending the owner's checks on a Mac listed under "To check by the owner on a Mac" and the owner's answer on the keyboard mechanism (change `electron-spike`, 2026-10-21). The owner decided before the spike: Electron, no WebKit, the web build stays a bench, Safari is not supported.
 
+**Follow-up**: the shell was built by change `electron-shell`, see 0018 (host contract, Save in place, windows, IPC checks). Where the two differ, 0018 is current: the preload channel `onMenuCommand` and `platform` of the seed were removed (every menu command has a key), and the menu follows the host locale.
+
 ## Context
 
 0001 left the shell open ("Electron or Tauri, chosen after the first spike"). The owner chose Electron and gave up WebKit: Electron ships its own Chromium on the three systems, so there is one engine, and the CI time spent on WebKit goes away (change `drop-webkit`). A few risks decide the design of the shell and are cheap to measure before building it: a custom application menu consumes keys on macOS and undo/redo is a first-class requirement; the board relies on the DOM events `copy`, `cut` and `paste` on `document` (0016, D4); `file://` very probably cannot load the WASM; Playwright's `_electron` sends keys through the debugging protocol, which skips the native menu; Linux CI needs a display and a working Chromium sandbox. This spike answers each with a measure made on one Mac (darwin, Apple silicon), as `core-spike` did for the core.

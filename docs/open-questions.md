@@ -19,7 +19,7 @@ Seeds for `/openspec-explore`. Decisions already taken are in `docs/decisions/`;
 | Document | Open, save, autosave, recent files |
 | Export | Formats, granularity (selection, frame, whole canvas) |
 | Internationalization | fr and en UI, unFIX terms untranslated |
-| Desktop shell | Electron (decided, 0017); open: packaging and signing, native menus in fr and en, native Open and Save in place, auto-update |
+| Desktop shell | Electron (decided, 0017), native Open, Save and Save As in place and menus in fr and en (0018); open: packaging and signing, auto-update, macOS lifecycle |
 
 ## To decide in exploration
 
@@ -87,7 +87,7 @@ Seeds for `/openspec-explore`. Decisions already taken are in `docs/decisions/`;
 - Open warns about unsaved changes: no. Open should open a new window, so the current document is never replaced and no warning is needed (shell work, see `docs/ux-optimisations.md`).
 - The language is remembered in the document (later, see `docs/ux-optimisations.md`).
 - Author and title are edited in the document properties (later, see `docs/ux-optimisations.md`).
-- Browser saves cannot overwrite in place; the desktop shell fixes it behind the same `HostAdapter`.
+- Browser saves cannot overwrite in place; the desktop shell does it behind the same `HostAdapter` (0018).
 
 ## Still open from foundations
 
@@ -149,3 +149,17 @@ Seeds for `/openspec-explore`. Decisions already taken are in `docs/decisions/`;
 - The CSP still allows `style-src 'unsafe-inline'` (the page writes style attributes and style elements); removing it needs a page change.
 - Windows was not measured (accelerators, `Ctrl+Y`, path handling): to settle by the first Windows packaging run and the owner.
 - The owner's checks on a Mac listed in 0017 (real keys, trackpad pinch and pan, input methods, copy to and from other applications).
+
+## Answered by the electron shell (`docs/decisions/0018-desktop-host-and-file-in-place.md`)
+
+- Menu commands reach the page as key presses; no `gateway.command` channel (the preload channel was removed, it returns with the first command that has no key).
+- Save and Save As in place: the shell keeps the file of each window and the page holds an opaque reference; the menu and the page follow the host locale, the menu from two small tables in `electron/`.
+
+## New questions from the electron shell
+
+- Auto-update: out of scope; it needs signed builds on macOS and Windows first, and the owner chose unsigned builds for now.
+- Language of the menu: it follows the host, not the language control of the focused window. Following the page would need the preload to tell main the language and a menu rebuilt on window focus. Revisit if users change the page language often.
+- Application lifecycle on macOS: the app quits when the last window closes, on every system. The macOS convention keeps the app alive with no window, a "New" command and a dock click that opens a blank window. To decide with `desktop-packaging`.
+- The same file open in two windows: last save wins, silently. Options: focus the window that already has the file, or warn on Save when the file changed on disk.
+- Unsaved changes: closing a window and opening a file ask nothing, and there is no dirty marker (the title does not show unsaved work). To decide with the first user feedback.
+- Recent files and double click on a `.ttufx` (file association, needs packaging).

@@ -1,0 +1,95 @@
+import { describe, expect, it } from 'vitest'
+import { LABELS } from './labels'
+import { type MenuItem, menuTemplate } from './menu-template'
+
+/** Every item of the template with an id, depth first. */
+function byId(items: readonly MenuItem[]): Map<string, MenuItem> {
+	const found = new Map<string, MenuItem>()
+	const walk = (list: readonly MenuItem[]) => {
+		for (const item of list) {
+			if (item.id) found.set(item.id, item)
+			if (Array.isArray(item.submenu)) walk(item.submenu)
+		}
+	}
+	walk(items)
+	return found
+}
+
+const topLabels = (items: readonly MenuItem[]) => items.map((i) => i.label ?? i.role)
+
+describe('The application menu', () => {
+	const build = (o: Partial<Parameters<typeof menuTemplate>[0]> = {}) =>
+		menuTemplate({
+			labels: LABELS.en,
+			platform: 'linux',
+			packaged: false,
+			appName: 'unFIX board',
+			send: () => {},
+			...o,
+		})
+
+	it('has File, Edit, View and Window on Linux and Windows', () => {
+		expect(topLabels(build())).toEqual(['File', 'Edit', 'View', 'Window'])
+	})
+
+	it('adds the application menu first on macOS', () => {
+		expect(topLabels(build({ platform: 'darwin' }))[0]).toBe('unFIX board')
+		expect(topLabels(build({ platform: 'darwin' })).slice(1)).toEqual([
+			'File',
+			'Edit',
+			'View',
+			'Window',
+		])
+	})
+
+	it('has the commands of the page, with their shown accelerators not registered', () => {
+		const items = byId(build())
+		const accelerators: Record<string, string> = {
+			open: 'CmdOrCtrl+O',
+			save: 'CmdOrCtrl+S',
+			saveAs: 'Shift+CmdOrCtrl+S',
+			undo: 'CmdOrCtrl+Z',
+			redo: 'CmdOrCtrl+Y',
+			duplicate: 'CmdOrCtrl+D',
+		}
+		for (const [id, accelerator] of Object.entries(accelerators)) {
+			expect(items.get(id)?.accelerator, id).toBe(accelerator)
+			expect(items.get(id)?.registerAccelerator, id).toBe(false)
+		}
+		expect(byId(build({ platform: 'darwin' })).get('redo')?.accelerator).toBe('Shift+CmdOrCtrl+Z')
+	})
+
+	it('sends the id of the command when an item is chosen', () => {
+		const sent: string[] = []
+		const items = byId(build({ send: (id) => sent.push(id) }))
+		for (const id of ['open', 'save', 'saveAs', 'undo', 'redo', 'duplicate']) {
+			const click = items.get(id)?.click as (() => void) | undefined
+			click?.()
+		}
+		expect(sent).toEqual(['open', 'save', 'saveAs', 'undo', 'redo', 'duplicate'])
+	})
+
+	it('keeps Cut, Copy and Paste as native roles', () => {
+		const items = byId(build())
+		for (const id of ['cut', 'copy', 'paste']) expect(items.get(id)?.role, id).toBe(id)
+	})
+
+	it('writes its labels in the language it is given', () => {
+		const fr = byId(build({ labels: LABELS.fr }))
+		expect(fr.get('open')?.label).toBe('Ouvrir…')
+		expect(fr.get('saveAs')?.label).toBe('Enregistrer sous…')
+		expect(fr.get('undo')?.label).toBe('Annuler')
+		expect(topLabels(build({ labels: LABELS.fr }))).toEqual([
+			'Fichier',
+			'Édition',
+			'Affichage',
+			'Fenêtre',
+		])
+	})
+
+	it('has the developer tools entry in an unpackaged app only', () => {
+		expect(byId(build({ packaged: false })).get('devtools')?.role).toBe('toggleDevTools')
+		expect(byId(build({ packaged: true })).has('devtools')).toBe(false)
+		expect(topLabels(build({ packaged: true }))).not.toContain('View')
+	})
+})
