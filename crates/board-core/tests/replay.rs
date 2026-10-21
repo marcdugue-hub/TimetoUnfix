@@ -4,7 +4,7 @@
 //! the starting document, the raw input events, and the document, history and selection the page
 //! ended with. Replaying the events here, with no browser and no page, must give exactly the same
 //! state: the same `f64` bits, not a tolerance. The Playwright side replays the same files in
-//! Chromium and WebKit, so one set of fixtures proves parity across native, WASM and both engines.
+//! Chromium, so one set of fixtures proves parity across native, WASM and the browser.
 
 use std::path::PathBuf;
 

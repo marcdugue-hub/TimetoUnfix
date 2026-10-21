@@ -1,4 +1,5 @@
-# End-to-end tests (decision 0009), one job per browser so that the two run in parallel.
+# End-to-end tests (decision 0009): Chromium only, the scenarios split in two Playwright shards that
+# run in parallel, and the fluidity measures in a job of their own.
 # Skipped when a change cannot alter what the browser runs: the folders ci.yml ignores, plus the
 # files that only configure lint, git hooks or the other workflows. A deny-list on purpose: a new,
 # unknown folder runs the tests instead of skipping them.
@@ -48,13 +49,13 @@ permissions:
 
 jobs:
   e2e:
-    name: End-to-end (${{ matrix.browser }})
+    name: End-to-end (shard ${{ matrix.shard }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium, webkit]
+        shard: ["1/2", "2/2"]
     steps:
       - uses: actions/checkout@v7
 
@@ -70,23 +71,55 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ matrix.browser }}-${{ hashFiles('package-lock.json') }}
+          key: playwright-${{ runner.os }}-chromium-${{ hashFiles('package-lock.json') }}
 
       - name: Install the Playwright browser and its system dependencies
-        run: npx playwright install --with-deps ${{ matrix.browser }}
+        run: npx playwright install --with-deps chromium
 
       - name: Scenarios
-        run: npx playwright test --project=${{ matrix.browser }}
-
-      # Measures run alone, after the scenarios, so that parallel workers do not take part in the
-      # frame intervals (playwright.config.ts). --no-deps: the scenarios just ran above.
-      - name: Fluidity measures
-        run: npx playwright test --project=${{ matrix.browser }}-fluidity --no-deps
+        run: npx playwright test --project=chromium --shard=${{ matrix.shard }}
 
       - name: Upload traces and results on failure
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-test-results-${{ matrix.browser }}
+          name: playwright-test-results-shard-${{ strategy.job-index }}
+          path: test-results/
+          retention-days: 7
+
+  # Measures run alone on their own runner, so that parallel workers do not take part in the frame
+  # intervals (playwright.config.ts). --no-deps: the scenarios run in the shards above.
+  fluidity:
+    name: Fluidity measures
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+      - uses: ./.github/actions/setup-rust
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-chromium-${{ hashFiles('package-lock.json') }}
+
+      - name: Install the Playwright browser and its system dependencies
+        run: npx playwright install --with-deps chromium
+
+      - name: Fluidity measures
+        run: npx playwright test --project=chromium-fluidity --no-deps
+
+      - name: Upload traces and results on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-test-results-fluidity
           path: test-results/
           retention-days: 7

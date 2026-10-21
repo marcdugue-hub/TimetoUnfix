@@ -245,9 +245,10 @@ const SELECTION_CLIPBOARD: Session = {
 }
 
 /**
- * Same structure and same non-numeric values, numbers within `tolerance`. Engines hand the page
- * slightly different pointer coordinates (WebKit rounds fractional client positions), so two real
- * sessions never end on the same bits; only a replay of the same events must.
+ * Same structure and same non-numeric values, numbers within `tolerance`. Two real sessions never
+ * end on the same bits: Chromium hands the page pointer coordinates that differ from the recorded
+ * ones in the last digits (measured: a few 1e-6 of a document unit between a live session and the
+ * committed fixture). Only a replay of the same events must.
  */
 function sameWithin(a: unknown, b: unknown, tolerance: number, path = 'state'): string[] {
 	if (typeof a === 'number' && typeof b === 'number') {
@@ -292,7 +293,7 @@ async function endState(page: Page) {
 
 /**
  * Plays a session with real gestures and compares it with its fixture: the live end state within
- * the pointer rounding of the engine, and the replay of the committed events exactly. With
+ * the pointer coordinates of Chromium, and the replay of the committed events exactly. With
  * `UPDATE_FIXTURES=1` it records the fixture instead.
  */
 async function verify(page: Page, session: Session): Promise<void> {
@@ -315,7 +316,7 @@ async function verify(page: Page, session: Session): Promise<void> {
 	committed.expected = withDefaults(committed.expected)
 
 	// The same real gestures still end where the committed session ended, up to the pointer
-	// coordinates the engine hands over (one document unit).
+	// coordinates Chromium hands over (one document unit, far above what was measured).
 	expect(
 		sameWithin(recorded.expected, committed.expected, 1),
 		`${session.name}: live session`,
