@@ -36,7 +36,11 @@ impl Editor {
         if def.role == Role::Container && self.doc.settings.non_overlap {
             // Only a Base is subject to the rule. The place found is the place recorded, so redo
             // does not run the search again.
-            let at = place(center, |c| centered_polygon(&shape, c), &self.footprints());
+            let at = place(
+                center,
+                |c| vec![centered_polygon(&shape, c)],
+                &self.footprints(),
+            );
             shape.x = at.x - shape.w / 2.0;
             shape.y = at.y - shape.h / 2.0;
         }
@@ -78,7 +82,7 @@ impl Editor {
     }
 
     /// The footprint of every Base, in paint order: its outline and its members.
-    fn footprints(&self) -> Vec<Footprint> {
+    pub(super) fn footprints(&self) -> Vec<Footprint> {
         self.doc
             .shapes
             .iter()
@@ -93,7 +97,7 @@ impl Editor {
 
     /// Where a new shape goes in the paint order: just after the last shape whose layer rank is
     /// the same or lower, so equal ranks stack in creation order and higher ranks stay in front.
-    fn paint_index(&self, def: &ShapeDef) -> usize {
+    pub(super) fn paint_index(&self, def: &ShapeDef) -> usize {
         self.doc
             .shapes
             .iter()
@@ -103,7 +107,7 @@ impl Editor {
 
     /// The Base a new member belongs to: the last container in paint order whose outline
     /// contains the center. Other roles have no parent.
-    fn parent_for(&self, def: &ShapeDef, center: Pt) -> Option<ShapeId> {
+    pub(super) fn parent_for(&self, def: &ShapeDef, center: Pt) -> Option<ShapeId> {
         if def.role != Role::Member {
             return None;
         }

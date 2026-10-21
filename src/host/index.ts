@@ -5,7 +5,7 @@ export interface HostFile {
 }
 
 /**
- * What depends on the shell around the page: files and the locale (foundations, design D10).
+ * What depends on the shell around the page: files, windows and the locale (foundations, design D10).
  * Pointer and keyboard input, the clock and text measurement are not here: they are the same in
  * every shell. The web implementation uses a file input and a download; the desktop shell will
  * use native dialogs behind the same interface.
@@ -21,4 +21,13 @@ export interface HostAdapter {
 	 * core owns that rule); the host only opens what it is given, in its own way.
 	 */
 	openExternal(url: string): void
+	/**
+	 * Opens a document in a new window (document-file, "Opening a document in a new window"). The
+	 * answer is `blocked` when the host refuses to open one, so that the page can offer a link that
+	 * tries again from a click. In the web build the window is a new browser tab; the desktop shell
+	 * gives a real window. It must open the window before it awaits anything.
+	 */
+	openInNewWindow(file: HostFile): Promise<'opened' | 'blocked'>
+	/** The document this window was opened for, if any; `null` for a window that starts blank. */
+	initialFile(): Promise<HostFile | null>
 }

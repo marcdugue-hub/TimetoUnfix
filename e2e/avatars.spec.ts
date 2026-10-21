@@ -175,8 +175,9 @@ test.describe('An avatar is a member shape with a smiley', () => {
 
 	test('Nothing changes the size', async ({ page }) => {
 		const id = await makeAvatar(page)
+		let reader = page
 		const size = async () => {
-			const s = await readShape(page, id)
+			const s = await readShape(reader, id)
 			return [s.w, s.h]
 		}
 		await page.getByTestId('avatar-face').click()
@@ -190,7 +191,7 @@ test.describe('An avatar is a member shape with a smiley', () => {
 		expect(await size()).toEqual([40, 40])
 		const saved = await saveFile(page)
 		expect(readTtufx(saved.bytes).document.shapes[0]).toMatchObject({ w: 40, h: 40 })
-		await openFile(page, saved.bytes)
+		reader = await openFile(page, saved.bytes)
 		expect(await size()).toEqual([40, 40])
 	})
 })
@@ -269,10 +270,10 @@ test.describe('An avatar is drawn as a smiley on a disc', () => {
 
 	test('A name read from a file is clickable', async ({ page }) => {
 		const document = { shapes: [avatar('V', 600, 300, { text: 'Alice' })], settings: SETTINGS }
-		await openFile(page, buildTtufx({ document }))
-		await waitForExtent(page, 'V')
-		await clickClient(page, await nameCenter(page, 'V'))
-		expect(await selectedIds(page)).toEqual(['V'])
+		const opened = await openFile(page, buildTtufx({ document }))
+		await waitForExtent(opened, 'V')
+		await clickClient(opened, await nameCenter(opened, 'V'))
+		expect(await selectedIds(opened)).toEqual(['V'])
 	})
 
 	test('A name given back by undo is clickable', async ({ page }) => {
@@ -483,8 +484,9 @@ test.describe('An avatar has an optional name under its disc', () => {
 		await openWithButton(page)
 		await page.keyboard.type(typed)
 		await page.keyboard.press('Enter')
+		let shownIn = page
 		const shown = async () => {
-			const el = page.getByTestId(`text-${id}`)
+			const el = shownIn.getByTestId(`text-${id}`)
 			return {
 				text: await el.evaluate((n) => n.textContent),
 				marked: await el.evaluate((n) => n.querySelector('strong, em, u, a, h1, ul') !== null),
@@ -492,7 +494,7 @@ test.describe('An avatar has an optional name under its disc', () => {
 		}
 		expect(await shown()).toEqual({ text: typed, marked: false })
 		const saved = await saveFile(page)
-		await openFile(page, saved.bytes)
+		shownIn = await openFile(page, saved.bytes)
 		expect(await shown()).toEqual({ text: typed, marked: false })
 	})
 
@@ -1066,10 +1068,10 @@ test.describe('The face and the role of an avatar travel in the file', () => {
 		await page.getByTestId('avatar-role').click()
 		await rename(page, 'Alice')
 		const saved = await saveFile(page)
-		await openFile(page, saved.bytes)
-		expect((await readShape(page, id)).avatar).toEqual({ face: 'alien', lead: true })
-		expect(await drawn(page, id)).toEqual({ face: 'alien', role: 'lead' })
-		await expect(page.getByTestId(`text-${id}`)).toHaveText('Alice')
+		const opened = await openFile(page, saved.bytes)
+		expect((await readShape(opened, id)).avatar).toEqual({ face: 'alien', lead: true })
+		expect(await drawn(opened, id)).toEqual({ face: 'alien', role: 'lead' })
+		await expect(opened.getByTestId(`text-${id}`)).toHaveText('Alice')
 	})
 
 	test('A Member writes no role', async ({ page }) => {

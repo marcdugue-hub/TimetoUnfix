@@ -1,0 +1,195 @@
+//! `clipboard`: the text a copy puts on the system clipboard. Black-box tests of `clipboard::write`
+//! and `clipboard::read`. A clipboard is untrusted input: anything that is not a whole, valid copy
+//! of this application is refused as a whole.
+
+use board_file::clipboard;
+use board_model::{Avatar, Fragment, KindId, Shape, ShapeId};
+use serde_json::{Value, json};
+
+fn shape(id: &str, kind: &str, parent: Option<&str>, x: f64, y: f64) -> Shape {
+    Shape {
+        id: ShapeId::new(id),
+        kind: KindId::new(kind),
+        parent: parent.map(ShapeId::new),
+        x,
+        y,
+        w: 100.0,
+        h: 50.0,
+        rotation: 0.0,
+        text: None,
+        avatar: None,
+    }
+}
+
+fn sample() -> Fragment {
+    let mut member = shape("crewBar-1", "crewBar", Some("base-0"), 15.5, 25.25);
+    member.rotation = 0.1 + 0.2;
+    member.text = Some("# Titre\n::center:: **gras** \u{1F600}".to_owned());
+    let mut person = shape("avatar-2", "avatar", None, 300.0, 40.0);
+    person.avatar = Some(Avatar {
+        face: "alien".to_owned(),
+        lead: true,
+    });
+    Fragment {
+        shapes: vec![shape("base-0", "base", None, 10.0, 20.0), member, person],
+    }
+}
+
+fn json_of(text: &str) -> Value {
+    serde_json::from_str(text).expect("the clipboard text is JSON")
+}
+
+/// A well-formed text around a list of shapes, written by hand.
+fn text_with(shapes: Value) -> String {
+    json!({"ttufx": "clipboard", "version": 1, "shapes": shapes}).to_string()
+}
+
+fn raw_shape(id: &str, kind: &str) -> Value {
+    json!({"id": id, "kind": kind, "x": 0.0, "y": 0.0, "w": 10.0, "h": 10.0})
+}
+
+#[test]
+fn a_fragment_written_and_read_back_is_equal_bit_for_bit() {
+    let fragment = sample();
+    let back = clipboard::read(&clipboard::write(&fragment)).expect("a valid copy");
+    assert_eq!(back, fragment);
+    assert_eq!(back.shapes[1].rotation.to_bits(), (0.1_f64 + 0.2).to_bits());
+    assert_eq!(back.shapes[1].x.to_bits(), 15.5_f64.to_bits());
+    assert_eq!(back.shapes[1].parent, Some(ShapeId::new("base-0")));
+    assert_eq!(back.shapes[2].avatar, fragment.shapes[2].avatar);
+    assert_eq!(back.shapes[1].text, fragment.shapes[1].text);
+}
+
+#[test]
+fn the_text_holds_the_mark_and_version_one() {
+    let value = json_of(&clipboard::write(&sample()));
+    assert_eq!(value["ttufx"], "clipboard");
+    assert_eq!(value["version"], 1);
+    assert_eq!(value["shapes"].as_array().map(Vec::len), Some(3));
+}
+
+#[test]
+fn the_text_holds_no_document_id_and_no_setting() {
+    let text = clipboard::write(&sample());
+    let value = json_of(&text);
+    let keys: Vec<&str> = value
+        .as_object()
+        .expect("an object")
+        .keys()
+        .map(String::as_str)
+        .collect();
+    assert_eq!(keys.len(), 3, "{keys:?}");
+    for absent in ["settings", "nextId", "assets", "nonOverlap", "history"] {
+        assert!(!text.contains(absent), "{text} holds {absent}");
+    }
+}
+
+#[test]
+fn the_same_fragment_gives_the_same_bytes_twice() {
+    assert_eq!(clipboard::write(&sample()), clipboard::write(&sample()));
+}
+
+#[test]
+fn an_empty_fragment_is_a_valid_copy() {
+    let empty = Fragment { shapes: vec![] };
+    assert_eq!(clipboard::read(&clipboard::write(&empty)), Some(empty));
+}
+
+#[test]
+fn a_wrong_or_missing_mark_is_refused() {
+    let wrong = json!({"ttufx": "document", "version": 1, "shapes": []}).to_string();
+    let missing = json!({"version": 1, "shapes": []}).to_string();
+    let other = json!({"app": "someone-else", "version": 1, "shapes": []}).to_string();
+    for text in [wrong, missing, other] {
+        assert_eq!(clipboard::read(&text), None, "{text}");
+    }
+}
+
+#[test]
+fn a_version_other_than_one_is_refused() {
+    for version in [json!(0), json!(2), json!("1"), json!(null)] {
+        let text = json!({"ttufx": "clipboard", "version": version, "shapes": []}).to_string();
+        assert_eq!(clipboard::read(&text), None, "{text}");
+    }
+    let no_version = json!({"ttufx": "clipboard", "shapes": []}).to_string();
+    assert_eq!(clipboard::read(&no_version), None);
+}
+
+#[test]
+fn a_kind_with_no_definition_refuses_the_whole_text() {
+    let text = text_with(json!([
+        raw_shape("a", "base"),
+        raw_shape("b", "noSuchKind")
+    ]));
+    assert_eq!(clipboard::read(&text), None);
+}
+
+#[test]
+fn a_number_that_is_not_finite_refuses_the_whole_text() {
+    let beyond = r#"{"ttufx":"clipboard","version":1,"shapes":[{"id":"a","kind":"base","x":1e999,"y":0,"w":10,"h":10}]}"#;
+    let not_a_number = r#"{"ttufx":"clipboard","version":1,"shapes":[{"id":"a","kind":"base","x":NaN,"y":0,"w":10,"h":10}]}"#;
+    let as_string = text_with(json!([
+        {"id": "a", "kind": "base", "x": "12", "y": 0.0, "w": 10.0, "h": 10.0}
+    ]));
+    for text in [beyond, not_a_number, as_string.as_str()] {
+        assert_eq!(clipboard::read(text), None, "{text}");
+    }
+}
+
+#[test]
+fn two_shapes_with_one_id_refuse_the_whole_text() {
+    let text = text_with(json!([raw_shape("a", "base"), raw_shape("a", "crewBar")]));
+    assert_eq!(clipboard::read(&text), None);
+}
+
+#[test]
+fn more_than_ten_thousand_shapes_are_refused() {
+    let many = |n: usize| {
+        let shapes: Vec<Value> = (0..n)
+            .map(|i| raw_shape(&format!("s{i}"), "crewBar"))
+            .collect();
+        text_with(Value::Array(shapes))
+    };
+    assert_eq!(
+        clipboard::read(&many(10_000)).map(|f| f.shapes.len()),
+        Some(10_000)
+    );
+    assert_eq!(clipboard::read(&many(10_001)), None);
+}
+
+#[test]
+fn a_text_that_is_not_json_is_refused() {
+    for text in [
+        "hello",
+        "",
+        "{",
+        "[1, 2]",
+        "null",
+        "{\"ttufx\":\"clipboard\"",
+    ] {
+        assert_eq!(clipboard::read(text), None, "{text:?}");
+    }
+}
+
+#[test]
+fn a_shape_with_a_missing_field_refuses_the_whole_text() {
+    let text = text_with(json!([{"id": "a", "kind": "base", "x": 0.0}]));
+    assert_eq!(clipboard::read(&text), None);
+}
+
+#[test]
+fn a_parent_outside_the_fragment_is_dropped() {
+    let mut member = raw_shape("m", "crewBar");
+    member["parent"] = json!("base-elsewhere");
+    let back = clipboard::read(&text_with(json!([member]))).expect("a valid copy");
+    assert_eq!(back.shapes[0].parent, None);
+}
+
+#[test]
+fn a_parent_inside_the_fragment_is_kept() {
+    let mut member = raw_shape("m", "crewBar");
+    member["parent"] = json!("b");
+    let back =
+        clipboard::read(&text_with(json!([raw_shape("b", "base"), member]))).expect("a valid copy");
+    assert_eq!(back.shapes[1].parent, Some(ShapeId::new("b")));
+}

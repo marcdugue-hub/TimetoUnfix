@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(feature = "ts")]
 use tsify::Tsify;
 
+pub mod brush;
 pub mod delta;
 pub mod editor;
 pub mod geometry;
@@ -18,10 +19,10 @@ pub mod resize;
 pub mod richtext;
 
 pub use board_model::{
-    AssetRef, Avatar, Definitions, Document, KindId, Primitive, Role, Settings, Shape, ShapeDef,
-    ShapeId, definition,
+    AssetRef, Avatar, Definitions, Document, Fragment, KindId, Primitive, Role, Settings, Shape,
+    ShapeDef, ShapeId, definition,
 };
-pub use delta::{Camera, Delta, Outline};
+pub use delta::{Brush, Camera, Delta, Outline};
 pub use editor::Editor;
 pub use geometry::Pt;
 pub use input::{Input, Mods};

@@ -11,7 +11,8 @@ import {
 	editorText,
 	isMac,
 	openEditor,
-	openFile,
+	openFileRefused,
+	openFileUnanswered,
 	postIt,
 	pressedTools,
 	readDocument,
@@ -70,13 +71,26 @@ test.describe('The interface speaks French or English', () => {
 
 		test('Messages follow the language', async ({ page }) => {
 			await openEditor(page)
-			await openFile(page, buildTtufx({ omit: ['document.json'] }))
+			await openFileRefused(page, buildTtufx({ omit: ['document.json'] }))
 			await expect(page.getByRole('alert')).toContainText('pas un document valide')
 			await chooseLanguage(page, 'en')
 			await expect(page.getByRole('alert')).toContainText('not a valid document')
 			await chooseLanguage(page, 'fr')
-			await openFile(page, buildTtufx({ manifest: { format: 'ttufx', formatVersion: 3 } }))
+			await openFileRefused(page, buildTtufx({ manifest: { format: 'ttufx', formatVersion: 3 } }))
 			await expect(page.getByRole('alert')).toContainText('plus récente')
+		})
+
+		test('Messages follow the language for a blocked window', async ({ page }) => {
+			await openEditor(page)
+			await page.evaluate(() => {
+				window.open = () => null
+			})
+			await openFileUnanswered(page, buildTtufx())
+			await expect(page.getByRole('alert')).toContainText('bloqué la nouvelle fenêtre')
+			await expect(page.getByTestId('file-alert-link')).toHaveText('Ouvrir le document')
+			await chooseLanguage(page, 'en')
+			await expect(page.getByRole('alert')).toContainText('blocked the new window')
+			await expect(page.getByTestId('file-alert-link')).toHaveText('Open the document')
 		})
 	})
 

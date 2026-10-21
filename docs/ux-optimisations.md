@@ -16,4 +16,5 @@ Improvements the owner wants, none urgent. Each is its own small change when the
 
 ## Files and windows
 
-- **Open.** Opens a new window instead of replacing the current document, so no unsaved-changes warning is needed (needs the desktop shell).
+- **Open.** Opens the document in a new window instead of replacing the current one, so no unsaved-changes warning is needed. **Done for the web build** (change `selection-clipboard`, decision 0016): a new browser tab, with a link in an alert when the browser blocks it. A real window waits for the desktop shell, which will give the same `HostAdapter` method.
+- **New document (Cmd/Ctrl+N).** A blank document in a new window. Waits for the desktop shell: a browser reserves the shortcut and a page cannot take it.

@@ -233,4 +233,30 @@ test.describe('Interaction stays fluid at baseline size', () => {
 		expect(percentile(stats.moves, 0.95)).toBeLessThanOrEqual(MOVE_P95_MS)
 		expectFramesFluid(testInfo, stats, idle)
 	})
+
+	test('Lasso at baseline size', async ({ page }, testInfo) => {
+		await prepare(page)
+		const idle = await idleFrame(page)
+		await startPerf(page)
+		await page.keyboard.down('Control')
+		// An empty point below the Bases; a spiral of 400 points that sweeps over the whole layout,
+		// so that the selection changes while the region grows (clipboard design D8).
+		const center: Pt = { x: 900, y: 420 }
+		const first: Pt = { x: 40, y: 800 }
+		await press(page, first)
+		const POINTS = 400
+		for (let i = 1; i <= POINTS; i++) {
+			const t = i / POINTS
+			const a = t * Math.PI * 6
+			const r = 100 + 900 * t
+			await moveTo(page, { x: center.x + r * Math.cos(a), y: center.y + r * Math.sin(a) * 0.5 }, 1)
+		}
+		await release(page)
+		await page.keyboard.up('Control')
+		const stats = await stopPerf(page)
+		await report('lasso of 400 points', idle, stats, testInfo)
+		expect(stats.moves.length).toBeGreaterThanOrEqual(POINTS)
+		expect(percentile(stats.moves, 0.95)).toBeLessThanOrEqual(MOVE_P95_MS)
+		expectFramesFluid(testInfo, stats, idle)
+	})
 })

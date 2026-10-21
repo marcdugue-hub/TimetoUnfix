@@ -2,8 +2,8 @@
 //! (`board-file`). The `Board` binding calls these and converts the results for the page, so the
 //! rules are testable natively, with no browser.
 
-use board_core::{Delta, Editor};
-use board_file::{EncodeError, OpenError, asset_id, decode, encode};
+use board_core::{Delta, Editor, Fragment};
+use board_file::{EncodeError, OpenError, asset_id, clipboard, decode, encode};
 
 /// Adds an asset to the session and returns its identity (the SHA-256 of its bytes).
 pub fn add_asset_bytes(editor: &mut Editor, mime: &str, bytes: Vec<u8>) -> String {
@@ -28,6 +28,24 @@ pub fn save_bytes(
 pub fn open_bytes(editor: &mut Editor, bytes: &[u8]) -> Result<Delta, OpenError> {
     let opened = decode(bytes)?;
     Ok(editor.open(opened.document, opened.assets))
+}
+
+/// The clipboard text of the selection, or `None` when nothing is selected (the clipboard is then
+/// left as it is). The session is not changed.
+pub fn copy_text(editor: &Editor) -> Option<String> {
+    editor.copy_fragment().map(|f| clipboard::write(&f))
+}
+
+/// The fragment a clipboard text holds, or `None` when the text is not a valid copy of this
+/// application: it is then ignored as a whole.
+pub fn read_clipboard(text: &str) -> Option<Fragment> {
+    clipboard::read(text)
+}
+
+/// Checks a file without opening it: the answer `open_bytes` would give, with no session
+/// touched. The page uses it before it asks the host for a new window.
+pub fn check_file(bytes: &[u8]) -> Result<(), OpenError> {
+    decode(bytes).map(|_| ())
 }
 
 #[cfg(test)]
@@ -298,6 +316,85 @@ mod tests {
         assert_ne!(fresh.document().shapes[0].id, first);
     }
 
+    // ------------------------------------------------------------ checking a file (document-file)
+
+    #[test]
+    fn a_valid_file_passes_the_check() {
+        let mut e = busy();
+        let file = saved(&mut e, T1);
+        assert_eq!(check_file(&file), Ok(()));
+    }
+
+    #[test]
+    fn the_check_names_why_a_file_is_refused() {
+        let mut e = busy();
+        let file = saved(&mut e, T1);
+        assert_eq!(check_file(b"not a zip"), Err(OpenError::InvalidFile));
+        assert_eq!(
+            check_file(&with_format_version(&file, 2)),
+            Err(OpenError::FileFormatTooNew)
+        );
+        let no_document = rewritten(&file, |parts| {
+            parts.remove("document.json");
+        });
+        assert_eq!(check_file(&no_document), Err(OpenError::InvalidFile));
+        let unknown_kind = rewritten(&file, |parts| {
+            parts.insert(
+                "document.json".to_owned(),
+                br#"{"shapes":[{"id":"a","kind":"noSuchKind","x":0,"y":0,"w":1,"h":1}]}"#.to_vec(),
+            );
+        });
+        assert_eq!(check_file(&unknown_kind), Err(OpenError::InvalidFile));
+    }
+
+    #[test]
+    fn the_check_agrees_with_open_on_every_file() {
+        let mut e = busy();
+        let file = saved(&mut e, T1);
+        let files = [
+            file.clone(),
+            b"not a zip".to_vec(),
+            with_format_version(&file, 2),
+            rewritten(&file, |parts| {
+                parts.remove("manifest.json");
+            }),
+        ];
+        for bytes in files {
+            let mut fresh = Editor::new();
+            assert_eq!(
+                check_file(&bytes),
+                open_bytes(&mut fresh, &bytes).map(|_| ())
+            );
+        }
+    }
+
+    // ------------------------------------------------------------ the clipboard (clipboard)
+
+    #[test]
+    fn nothing_selected_has_no_text_to_copy() {
+        let e = Editor::new();
+        assert_eq!(copy_text(&e), None);
+    }
+
+    #[test]
+    fn the_text_of_a_copy_is_read_back_as_the_same_fragment() {
+        // `busy` leaves the Base B selected.
+        let e = busy();
+        let text = copy_text(&e).expect("a shape is selected");
+        assert_eq!(read_clipboard(&text), e.copy_fragment());
+        assert_eq!(copy_text(&e), Some(text), "repeatable");
+    }
+
+    #[test]
+    fn copying_changes_nothing_in_the_session_and_a_foreign_text_is_ignored() {
+        let e = busy();
+        let before = snapshot(&e);
+        assert!(copy_text(&e).is_some());
+        assert_eq!(snapshot(&e), before);
+        assert_eq!(read_clipboard("hello"), None);
+        assert_eq!(read_clipboard(""), None);
+    }
+
     // ------------------------------------------------------------ helpers over the archive
 
     fn created_at(file: &[u8]) -> String {
@@ -312,8 +409,8 @@ mod tests {
         v["createdAt"].as_str().unwrap().to_owned()
     }
 
-    /// The same archive with another `formatVersion` in the manifest.
-    fn with_format_version(file: &[u8], version: u32) -> Vec<u8> {
+    /// The same archive with its parts changed by `edit` (name to bytes).
+    fn rewritten(file: &[u8], edit: impl FnOnce(&mut BTreeMap<String, Vec<u8>>)) -> Vec<u8> {
         use std::io::{Read, Write};
         let mut archive = zip::ZipArchive::new(std::io::Cursor::new(file)).unwrap();
         let mut out = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
@@ -324,18 +421,25 @@ mod tests {
             f.read_to_end(&mut bytes).unwrap();
             parts.insert(f.name().unwrap().into_owned(), bytes);
         }
-        let mut manifest: serde_json::Value =
-            serde_json::from_slice(&parts["manifest.json"]).unwrap();
-        manifest["formatVersion"] = serde_json::json!(version);
-        parts.insert(
-            "manifest.json".to_owned(),
-            serde_json::to_vec(&manifest).unwrap(),
-        );
+        edit(&mut parts);
         for (name, bytes) in parts {
             out.start_file(name, zip::write::SimpleFileOptions::default())
                 .unwrap();
             out.write_all(&bytes).unwrap();
         }
         out.finish().unwrap().into_inner()
+    }
+
+    /// The same archive with another `formatVersion` in the manifest.
+    fn with_format_version(file: &[u8], version: u32) -> Vec<u8> {
+        rewritten(file, |parts| {
+            let mut manifest: serde_json::Value =
+                serde_json::from_slice(&parts["manifest.json"]).unwrap();
+            manifest["formatVersion"] = serde_json::json!(version);
+            parts.insert(
+                "manifest.json".to_owned(),
+                serde_json::to_vec(&manifest).unwrap(),
+            );
+        })
     }
 }

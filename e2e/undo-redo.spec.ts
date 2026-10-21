@@ -7,15 +7,23 @@ import {
 	base,
 	chooseLanguage,
 	click,
+	copyShortcut,
 	createShape,
+	cutShortcut,
 	drag,
+	dragRect,
 	dragShapeBy,
+	drawLasso,
+	drawnOrder,
+	duplicateShortcut,
 	editingId,
 	editorSelection,
 	editorText,
 	modifier,
 	moveTo,
 	openEditor,
+	pasteShortcut,
+	pasteText,
 	postIt,
 	press,
 	pressEscape,
@@ -30,6 +38,7 @@ import {
 	selectedIds,
 	undo,
 	WORLD,
+	watchClipboard,
 	wheel,
 } from './helpers'
 
@@ -585,5 +594,128 @@ test.describe('Crews, Forums, labels and the member setting', () => {
 		const redoable = (await readHistory(page)).redo
 		await page.getByTestId('member-resize-switch').click()
 		expect((await readHistory(page)).redo).toBe(redoable)
+	})
+})
+
+test.describe('Duplicating, pasting and cutting are undo steps', () => {
+	/** The loose Crew bars of the document, `f1` and `f2`, far from the Bases. */
+	const WITH_LOOSE_BARS = {
+		...WORLD,
+		shapes: [
+			...WORLD.shapes,
+			bar('f1', undefined, 700, 500, 100, 40),
+			bar('f2', undefined, 900, 500, 100, 40),
+		],
+	}
+	const ON_F1 = { x: 750, y: 520 }
+	const ON_F2 = { x: 950, y: 520 }
+
+	test.beforeEach(async ({ page }) => {
+		await seed(page, WITH_LOOSE_BARS)
+		await watchClipboard(page)
+	})
+
+	test('Undo of a duplicate removes the copies', async ({ page }) => {
+		await click(page, ON_F1)
+		await click(page, ON_F2, { shift: true })
+		const before = await readShapes(page)
+		await duplicateShortcut(page)
+		expect(await readShapes(page)).toHaveLength(before.length + 2)
+		await undo(page)
+		expect(await readShapes(page)).toEqual(before)
+		expect(await selectedIds(page)).toEqual([])
+	})
+
+	test('Undo of a paste removes the pasted shapes', async ({ page }) => {
+		await click(page, A_OUTLINE)
+		await copyShortcut(page)
+		const before = await readShapes(page)
+		await pasteShortcut(page)
+		expect(await readShapes(page)).toHaveLength(before.length + 3)
+		await undo(page)
+		expect(await readShapes(page)).toEqual(before)
+		expect(await drawnOrder(page)).toEqual(before.map((s) => s.id))
+	})
+
+	test('Undo of a cut brings the shapes back', async ({ page }) => {
+		await click(page, ON_F1)
+		const before = await readShapes(page)
+		await cutShortcut(page)
+		expect((await readShapes(page)).some((s) => s.id === 'f1')).toBe(false)
+		await undo(page)
+		expect(await readShapes(page)).toEqual(before)
+		expect(await drawnOrder(page)).toEqual(before.map((s) => s.id))
+	})
+
+	test('Redo of a duplicate gives the same copies', async ({ page }) => {
+		await click(page, ON_F1)
+		await duplicateShortcut(page)
+		const after = await readShapes(page)
+		await undo(page)
+		await redo(page)
+		expect(await readShapes(page)).toEqual(after)
+		expect(await drawnOrder(page)).toEqual(after.map((s) => s.id))
+	})
+
+	test('A copy is skipped by undo', async ({ page }) => {
+		await drag(page, A_OUTLINE, { x: 160, y: 200 })
+		await click(page, { x: 160, y: 200 })
+		expect(await selectedIds(page)).toEqual(['A'])
+		await copyShortcut(page)
+		await undo(page)
+		expect((await readShape(page, 'A')).x).toBe(100)
+	})
+
+	test('A rectangle selection is skipped by undo', async ({ page }) => {
+		await drag(page, A_OUTLINE, { x: 160, y: 200 })
+		await dragRect(page, { x: 680, y: 480 }, { x: 820, y: 560 })
+		expect(await selectedIds(page)).toEqual(['f1'])
+		await undo(page)
+		expect((await readShape(page, 'A')).x).toBe(100)
+	})
+
+	test('A lasso selection is skipped by undo', async ({ page }) => {
+		await drag(page, A_OUTLINE, { x: 160, y: 200 })
+		await drawLasso(page, [
+			{ x: 680, y: 480 },
+			{ x: 680, y: 560 },
+			{ x: 820, y: 560 },
+			{ x: 820, y: 480 },
+		])
+		expect(await selectedIds(page)).toEqual(['f1'])
+		await undo(page)
+		expect((await readShape(page, 'A')).x).toBe(100)
+	})
+
+	test('A paste that does nothing keeps the redo stack', async ({ page }) => {
+		await drag(page, A_OUTLINE, { x: 160, y: 200 })
+		await undo(page)
+		expect((await readHistory(page)).redo).toBe(1)
+		await pasteText(page, 'a sentence that is not a copy')
+		expect((await readHistory(page)).redo).toBe(1)
+		await redo(page)
+		expect((await readShape(page, 'A')).x).toBe(160)
+	})
+
+	test('Duplicating, pasting and moving undo in reverse order', async ({ page }) => {
+		await click(page, ON_F1)
+		await copyShortcut(page)
+		await duplicateShortcut(page)
+		const [copy] = await selectedIds(page)
+		const first = await readShape(page, copy ?? '')
+		// Move the copy by dragging it, then paste a Crew bar.
+		await drag(page, { x: first.x + 50, y: first.y + 20 }, { x: first.x + 50, y: first.y + 120 })
+		const moved = await readShape(page, copy ?? '')
+		expect(moved.y).toBeGreaterThan(first.y)
+		await pasteShortcut(page)
+		const [pasted] = await selectedIds(page)
+		expect(pasted).not.toBe(copy)
+		await undo(page)
+		expect((await readShapes(page)).some((s) => s.id === pasted)).toBe(false)
+		expect(await readShape(page, copy ?? '')).toEqual(moved)
+		await undo(page)
+		expect(await readShape(page, copy ?? '')).toEqual(first)
+		await undo(page)
+		expect((await readShapes(page)).some((s) => s.id === copy)).toBe(false)
 	})
 })

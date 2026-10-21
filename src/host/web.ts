@@ -1,3 +1,4 @@
+import { isOpenedForFile, receiveFile, serveFile } from './handover'
 import type { HostAdapter, HostFile } from './index'
 
 /** The `HostAdapter` of a plain web page: a file chooser, a download, `navigator.language`. */
@@ -5,12 +6,44 @@ export function webHost(): HostAdapter {
 	return {
 		openFile,
 		saveFile,
+		openInNewWindow,
+		initialFile,
 		locale: () => navigator.language,
 		openExternal: (url) => {
 			// `noopener` and `noreferrer`: the page that opens is not given to the one that opens.
 			window.open(url, '_blank', 'noopener,noreferrer')
 		},
 	}
+}
+
+/**
+ * A new browser tab on this page, marked `#open`, to which the document is handed by message once
+ * the tab asks for it. A browser may refuse the tab (it opens windows only shortly after a click),
+ * and then the answer is `blocked`.
+ */
+async function openInNewWindow(file: HostFile): Promise<'opened' | 'blocked'> {
+	const address = `${location.origin}${location.pathname}${location.search}#open`
+	const child = window.open(address, '_blank')
+	if (!child) return 'blocked'
+	serveFile(window, child, file, location.origin)
+	return 'opened'
+}
+
+/**
+ * The document handed over by the window that opened this one, or nothing for a window that was
+ * not opened for a file (or whose opener does not answer in time). The mark is removed from the
+ * address, so that a reload starts blank. The answer is asked for once per page, whoever asks
+ * (React runs an effect twice in development).
+ */
+let initial: Promise<HostFile | null> | undefined
+
+function initialFile(): Promise<HostFile | null> {
+	initial ??= (() => {
+		if (!isOpenedForFile(location.hash, window.opener)) return Promise.resolve(null)
+		history.replaceState(null, '', `${location.pathname}${location.search}`)
+		return receiveFile(window, window.opener as Window, location.origin)
+	})()
+	return initial
 }
 
 function openFile(): Promise<HostFile | null> {

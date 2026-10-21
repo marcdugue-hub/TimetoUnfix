@@ -9,6 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use self::avatars::Extent;
 use self::resizing::Resizing;
 use self::text_edit::Click;
+use crate::brush::Path;
 use crate::delta::{Camera, Delta, Outline};
 use crate::geometry::{
     BoxSpec, Part, Poly, Pt, TranslateClamp, distance_to_outline, ellipse_polygon, point_in_convex,
@@ -47,6 +48,24 @@ struct Pointing {
     /// Press on a shape of a multi-selection: it becomes the only selected shape on release
     /// unless dragged.
     narrow_on_release: bool,
+    /// The press had Control held: on the background it draws a lasso and not a rectangle. Read
+    /// at the press only, like Shift.
+    ctrl: bool,
+    /// The selection before the press, which Escape gives back during a brush and Shift keeps.
+    before: Vec<ShapeId>,
+}
+
+/// A rectangle or a lasso being drawn from a press on the background (`editor_brush.rs`).
+#[derive(Debug)]
+struct Brushing {
+    before: Vec<ShapeId>,
+    /// Shift was held at the press: the shapes of the region are added to `before`.
+    shift: bool,
+    /// The press point and the pointer, in document coordinates.
+    origin: Pt,
+    tip: Pt,
+    /// The path of a lasso. `None` for a rectangle.
+    path: Option<Path>,
 }
 
 #[derive(Debug)]
@@ -76,6 +95,7 @@ enum Gesture {
     Creating(Creating),
     Pointing(Pointing),
     Translating(Translating),
+    Brushing(Brushing),
     /// A press on a handle of the selected shape (see `editor_resize.rs`).
     Resizing(Resizing),
     /// Escape was pressed: ignore everything until the pointer is released.
@@ -217,6 +237,7 @@ impl Editor {
                     | Input::SetAvatarLead { .. }
                     | Input::EditSelection { .. }
                     | Input::DeleteSelection { .. }
+                    | Input::Paste { .. }
             )
         {
             return self.take_delta();
@@ -256,6 +277,11 @@ impl Editor {
             Input::DeleteSelection { .. } => {
                 if matches!(self.gesture, Gesture::Idle) {
                     self.delete_selection();
+                }
+            }
+            Input::Paste { fragment, x, y, .. } => {
+                if matches!(self.gesture, Gesture::Idle) {
+                    self.paste_fragment(&fragment, pt(x, y));
                 }
             }
             Input::TextExtent {
@@ -390,7 +416,8 @@ impl Editor {
             handles: self.handles_visible(),
             editing: self.editing.clone(),
             resizing: self.resizing_shape(),
-            dragging: matches!(self.gesture, Gesture::Translating(_)),
+            dragging: matches!(self.gesture, Gesture::Translating(_) | Gesture::Brushing(_)),
+            brush: self.brush_view(),
             measure,
         }
     }
@@ -435,6 +462,7 @@ impl Editor {
             return;
         }
         let target = self.hit(press_doc);
+        let before = self.selection.clone();
         let mut deselect_on_release = false;
         let mut narrow_on_release = false;
         match &target {
@@ -458,20 +486,29 @@ impl Editor {
             shift: mods.shift,
             deselect_on_release,
             narrow_on_release,
+            ctrl: mods.ctrl,
+            before,
         });
     }
 
     fn pointer_move(&mut self, screen: Pt, mods: Mods) {
         match std::mem::take(&mut self.gesture) {
             Gesture::Pointing(p) => {
-                let (dx, dy) = (screen.x - p.press_screen.x, screen.y - p.press_screen.y);
-                if p.target.is_some() && dx * dx + dy * dy >= DRAG_DISTANCE * DRAG_DISTANCE {
+                if !Self::past_threshold(p.press_screen, screen) {
+                    self.gesture = Gesture::Pointing(p);
+                } else if p.target.is_some() {
                     let mut t = self.start_translating(p.press_doc);
                     self.translate(&mut t, screen);
                     self.gesture = Gesture::Translating(t);
                 } else {
-                    self.gesture = Gesture::Pointing(p);
+                    let mut b = self.start_brushing(&p);
+                    self.brush_move(&mut b, screen);
+                    self.gesture = Gesture::Brushing(b);
                 }
+            }
+            Gesture::Brushing(mut b) => {
+                self.brush_move(&mut b, screen);
+                self.gesture = Gesture::Brushing(b);
             }
             Gesture::Translating(mut t) => {
                 self.translate(&mut t, screen);
@@ -520,7 +557,8 @@ impl Editor {
                     self.register_click(id, press_screen, press_t);
                 }
             }
-            Gesture::Pointing(_) | Gesture::Canceled | Gesture::Idle => {}
+            // The selection of the region stays; nothing was recorded.
+            Gesture::Brushing(_) | Gesture::Pointing(_) | Gesture::Canceled | Gesture::Idle => {}
         }
     }
 
@@ -649,6 +687,7 @@ impl Editor {
                     self.cancel_resize(&r);
                     self.gesture = Gesture::Canceled;
                 }
+                Gesture::Brushing(b) => self.cancel_brushing(b),
                 // The press already started is canceled, so its release creates nothing.
                 Gesture::Creating(_) => {
                     self.tool = None;
@@ -667,6 +706,10 @@ impl Editor {
         }
         if key == "delete" || key == "backspace" {
             self.delete_selection();
+            return;
+        }
+        if key == "d" && mods.accel && !mods.shift && !mods.alt {
+            self.duplicate_selection();
             return;
         }
         let redo = (key == "z" && mods.accel && mods.shift) || (key == "y" && mods.ctrl);
@@ -694,6 +737,12 @@ impl Editor {
 
 #[path = "editor_lifecycle.rs"]
 mod lifecycle;
+
+#[path = "editor_brush.rs"]
+mod brushing;
+
+#[path = "editor_copy.rs"]
+mod copying;
 
 #[path = "editor_resize.rs"]
 mod resizing;

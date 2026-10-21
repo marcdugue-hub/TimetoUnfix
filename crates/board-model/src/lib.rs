@@ -91,6 +91,16 @@ pub struct Shape {
     pub avatar: Option<Avatar>,
 }
 
+/// The shapes of a copy, in paint order. Ids and parents only mean something inside the fragment:
+/// a paste gives every shape a new id. Data only, like the document; the clipboard text that
+/// carries it is written and read by `board-file`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct Fragment {
+    pub shapes: Vec<Shape>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(Tsify))]
 #[serde(rename_all = "camelCase")]

@@ -123,3 +123,65 @@ export async function chooseLanguage(page: Page, code: 'en' | 'fr'): Promise<voi
 	await page.getByTestId('language-button').click()
 	await page.getByTestId(`language-option-${code}`).click()
 }
+
+/** Keys held for the whole of a brush gesture, from before the press to after the release. */
+export type HeldKey = 'Shift' | 'Control'
+
+export interface BrushOptions {
+	/** Keys held down before the press and released after the gesture is over. */
+	hold?: HeldKey[]
+	/** Leave the button down at the end (the selection is then still live). */
+	release?: boolean
+	steps?: number
+}
+
+async function holding(page: Page, keys: HeldKey[], run: () => Promise<void>): Promise<void> {
+	for (const k of keys) await page.keyboard.down(k)
+	try {
+		await run()
+	} finally {
+		for (const k of [...keys].reverse()) await page.keyboard.up(k)
+	}
+}
+
+/**
+ * Draws a selection rectangle with real mouse events: presses at `from`, moves to `to` (document
+ * points) and releases unless asked not to. `hold: ['Shift']` holds Shift from the press on.
+ */
+export async function dragRect(
+	page: Page,
+	from: Pt,
+	to: Pt,
+	opts: BrushOptions = {},
+): Promise<void> {
+	await holding(page, opts.hold ?? [], () =>
+		drag(page, from, to, { steps: opts.steps ?? 12, release: opts.release }),
+	)
+}
+
+/**
+ * Draws a lasso along a list of document points, with the Control key held unless `hold` says
+ * otherwise: presses at the first point, moves along the others and releases unless asked not to.
+ */
+export async function drawLasso(page: Page, points: Pt[], opts: BrushOptions = {}): Promise<void> {
+	const [first, ...rest] = points
+	if (!first) throw new Error('a lasso needs points')
+	await holding(page, opts.hold ?? ['Control'], async () => {
+		await press(page, first)
+		for (const p of rest) await moveTo(page, p, opts.steps ?? 6)
+		if (opts.release !== false) await release(page)
+	})
+}
+
+/** Which brush the page draws now: `rectangle`, `lasso` or none. */
+export async function drawnBrush(page: Page): Promise<'rectangle' | 'lasso' | null> {
+	if ((await page.getByTestId('brush-rectangle').count()) > 0) return 'rectangle'
+	if ((await page.getByTestId('brush-lasso').count()) > 0) return 'lasso'
+	return null
+}
+
+/** The box of the drawn selection rectangle in client pixels, or null when none is drawn. */
+export async function brushRectBox(page: Page) {
+	const el = page.getByTestId('brush-rectangle')
+	return (await el.count()) === 0 ? null : el.boundingBox()
+}

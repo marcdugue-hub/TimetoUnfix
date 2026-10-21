@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import type { Page } from '@playwright/test'
 import { strFromU8, strToU8, unzipSync, type ZipOptions, type Zippable, zipSync } from 'fflate'
 import type { Document } from '../../src/core-pkg/board'
+import { isMac } from './editor'
 
 /** A fixed date, so that the archives the tests build are repeatable. */
 const EPOCH = new Date(1980, 0, 1)
@@ -79,18 +80,85 @@ export function readTtufx(bytes: Uint8Array): TtufxContent {
 	}
 }
 
-/** Gives a file to the application through the Open command, as the user would. */
-export async function openFile(page: Page, bytes: Uint8Array, name = 'plan.ttufx'): Promise<void> {
-	const answered = await page.evaluate(() => window.__e2e?.openCount() ?? 0)
+/** How a test asks for the Open command: the toolbar button, or the keyboard shortcut. */
+export type OpenVia = 'button' | 'keyboard'
+
+async function chooseFile(
+	page: Page,
+	bytes: Uint8Array,
+	name: string,
+	via: OpenVia,
+): Promise<void> {
 	const chooser = page.waitForEvent('filechooser')
-	await page.getByTestId('open-button').click()
+	if (via === 'button') await page.getByTestId('open-button').click()
+	else await page.keyboard.press(`${(await isMac(page)) ? 'Meta' : 'Control'}+o`)
 	await (await chooser).setFiles({
 		name,
 		mimeType: 'application/octet-stream',
 		buffer: Buffer.from(bytes),
 	})
+}
+
+/**
+ * Gives a file to the application through the Open command, as the user would, and returns the
+ * page of the new window that opens on it, once its board is ready. The window where the file was
+ * asked for is left as it is.
+ */
+export async function openFile(
+	page: Page,
+	bytes: Uint8Array,
+	name = 'plan.ttufx',
+	via: OpenVia = 'button',
+): Promise<Page> {
+	const popup = page.waitForEvent('popup')
+	await chooseFile(page, bytes, name, via)
+	const opened = await popup
+	await opened.waitForFunction(() => window.__e2e?.ready === true)
+	return opened
+}
+
+/**
+ * Gives a file that the application must refuse, and waits for the answer in the window where it
+ * was asked for. No window may open: the call fails if one does.
+ */
+export async function openFileRefused(
+	page: Page,
+	bytes: Uint8Array,
+	name = 'plan.ttufx',
+	via: OpenVia = 'button',
+): Promise<void> {
+	await openFileUnanswered(page, bytes, name, via)
+}
+
+/** Asks for the Open command and cancels the file chooser; waits until the page has finished. */
+export async function openFileCanceled(page: Page, via: OpenVia = 'button'): Promise<void> {
+	const answered = await page.evaluate(() => window.__e2e?.openCount() ?? 0)
+	const windows = page.context().pages().length
+	const chooser = page.waitForEvent('filechooser')
+	if (via === 'button') await page.getByTestId('open-button').click()
+	else await page.keyboard.press(`${(await isMac(page)) ? 'Meta' : 'Control'}+o`)
+	await (await chooser).setFiles([])
+	await page.waitForFunction((n) => (window.__e2e?.openCount() ?? 0) > n, answered)
+	if (page.context().pages().length !== windows) throw new Error('a window was opened')
+}
+
+/**
+ * Chooses a file in the window where it was asked for and waits until the page has answered it,
+ * with no window opened (the file is refused, the chooser is canceled, or the browser blocks the
+ * window).
+ */
+export async function openFileUnanswered(
+	page: Page,
+	bytes: Uint8Array,
+	name = 'plan.ttufx',
+	via: OpenVia = 'button',
+): Promise<void> {
+	const answered = await page.evaluate(() => window.__e2e?.openCount() ?? 0)
+	const windows = page.context().pages().length
+	await chooseFile(page, bytes, name, via)
 	// The page reads the file and the core answers after the chooser is done: wait for it.
 	await page.waitForFunction((n) => (window.__e2e?.openCount() ?? 0) > n, answered)
+	if (page.context().pages().length !== windows) throw new Error('a window was opened')
 }
 
 export interface SavedFile {
@@ -98,10 +166,11 @@ export interface SavedFile {
 	bytes: Uint8Array
 }
 
-/** Chooses Save and captures what the host receives. */
-export async function saveFile(page: Page): Promise<SavedFile> {
+/** Chooses Save, with the button or the shortcut, and captures what the host receives. */
+export async function saveFile(page: Page, via: OpenVia = 'button'): Promise<SavedFile> {
 	const download = page.waitForEvent('download')
-	await page.getByTestId('save-button').click()
+	if (via === 'button') await page.getByTestId('save-button').click()
+	else await page.keyboard.press(`${(await isMac(page)) ? 'Meta' : 'Control'}+s`)
 	const d = await download
 	const path = await d.path()
 	return { name: d.suggestedFilename(), bytes: new Uint8Array(await readFile(path)) }

@@ -7,8 +7,10 @@ export interface ToolbarProps {
 	t: (key: Key) => string
 	onOpen: () => void
 	onSave: () => void
-	/** The message of a refused file, if one is to be shown. */
+	/** The message of a refused file or of a blocked window, if one is to be shown. */
 	alert: string | null
+	/** A link inside the alert (the blocked window), if it has one. */
+	alertLink?: { label: string; onClick: () => void }
 	nonOverlap: boolean
 	onNonOverlap: (enabled: boolean) => void
 	memberNonOverlap: boolean
@@ -38,6 +40,16 @@ const ALERT: CSSProperties = {
 	color: '#611a15',
 	border: '1px solid #f5c6c2',
 	borderRadius: 6,
+}
+
+const LINK: CSSProperties = {
+	background: 'none',
+	border: 'none',
+	padding: 0,
+	font: 'inherit',
+	color: '#0b57d0',
+	textDecoration: 'underline',
+	cursor: 'pointer',
 }
 
 const SEPARATOR: CSSProperties = { width: 1, height: 22, background: '#d0d0d0', margin: '0 4px' }
@@ -148,6 +160,7 @@ export function Toolbar({
 	onOpen,
 	onSave,
 	alert,
+	alertLink,
 	nonOverlap,
 	onNonOverlap,
 	memberNonOverlap,
@@ -186,6 +199,19 @@ export function Toolbar({
 			{alert && (
 				<div role="alert" data-testid="file-alert" style={ALERT}>
 					{alert}
+					{alertLink && (
+						<>
+							{' '}
+							<button
+								type="button"
+								data-testid="file-alert-link"
+								style={LINK}
+								onClick={alertLink.onClick}
+							>
+								{alertLink.label}
+							</button>
+						</>
+					)}
 				</div>
 			)}
 		</>

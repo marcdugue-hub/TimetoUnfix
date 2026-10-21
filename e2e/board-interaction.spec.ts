@@ -1,8 +1,14 @@
 import { expect, test } from '@playwright/test'
+import type { Document } from '../src/core-pkg/board'
 import {
 	BASES_ONLY,
+	bar,
+	brushRectBox,
 	click,
 	drag,
+	dragRect,
+	drawLasso,
+	drawnBrush,
 	leftOf,
 	moveTo,
 	openEditor,
@@ -16,6 +22,7 @@ import {
 	selectedIds,
 	setCamera,
 	toScreen,
+	turf,
 	WORLD,
 	wheel,
 } from './helpers'
@@ -23,6 +30,24 @@ import {
 const A_OUTLINE = { x: 100, y: 200 }
 const B_OUTLINE = { x: 500, y: 200 }
 const C_OUTLINE = { x: 100, y: 500 }
+
+/** WORLD and two free Crew bars, `f1` and `f2`, far to the right of the Bases. */
+const WITH_BARS: Document = {
+	...WORLD,
+	shapes: [
+		...WORLD.shapes,
+		bar('f1', undefined, 700, 500, 100, 40),
+		bar('f2', undefined, 900, 500, 100, 40),
+	],
+}
+
+/** A loop that encloses `f1` and not `f2`. */
+const AROUND_F1 = [
+	{ x: 680, y: 480 },
+	{ x: 680, y: 560 },
+	{ x: 820, y: 560 },
+	{ x: 820, y: 480 },
+]
 
 test.beforeEach(async ({ page }) => {
 	await openEditor(page)
@@ -162,6 +187,289 @@ test.describe('Canceling a gesture', () => {
 		await moveTo(page, { x: 300, y: 300 })
 		await release(page)
 		expect(await readShape(page, 'A')).toMatchObject({ x: 100, y: 100 })
+	})
+
+	test('Escape cancels a rectangle', async ({ page }) => {
+		await seed(page, WITH_BARS)
+		await click(page, A_OUTLINE)
+		await press(page, { x: 680, y: 480 })
+		await moveTo(page, { x: 820, y: 560 })
+		expect(await selectedIds(page)).toEqual(['f1'])
+		await pressEscape(page)
+		await release(page)
+		expect(await selectedIds(page)).toEqual(['A'])
+		expect(await drawnBrush(page)).toBeNull()
+	})
+
+	test('Escape cancels a lasso', async ({ page }) => {
+		await seed(page, WITH_BARS)
+		await click(page, A_OUTLINE)
+		await drawLasso(page, AROUND_F1, { release: false })
+		expect(await selectedIds(page)).toEqual(['f1'])
+		await pressEscape(page)
+		await release(page)
+		await page.keyboard.up('Control')
+		expect(await selectedIds(page)).toEqual(['A'])
+		expect(await drawnBrush(page)).toBeNull()
+	})
+
+	test('Pointer moves after Escape do not select', async ({ page }) => {
+		await seed(page, WITH_BARS)
+		await press(page, { x: 680, y: 480 })
+		await moveTo(page, { x: 700, y: 500 })
+		await pressEscape(page)
+		await moveTo(page, { x: 820, y: 560 })
+		await release(page)
+		expect(await selectedIds(page)).toEqual([])
+		expect(await drawnBrush(page)).toBeNull()
+	})
+})
+
+test.describe('Selecting with a rectangle', () => {
+	test('A drag from the background draws a rectangle', async ({ page }) => {
+		const from = { x: 700, y: 400 }
+		await press(page, from)
+		await moveTo(page, { x: 800, y: 460 })
+		expect(await drawnBrush(page)).toBe('rectangle')
+		const box = await brushRectBox(page)
+		const at = await toScreen(page, from)
+		// Within the stroke: an engine may or may not count it in the box of a shape.
+		expect(Math.abs((box?.x ?? 0) - at.x)).toBeLessThan(2)
+		expect(Math.abs((box?.y ?? 0) - at.y)).toBeLessThan(2)
+		expect(Math.abs((box?.width ?? 0) - 100)).toBeLessThan(3)
+		expect(Math.abs((box?.height ?? 0) - 60)).toBeLessThan(3)
+		await release(page)
+	})
+
+	test('The rectangle selects the shapes it crosses', async ({ page }) => {
+		await seed(page, {
+			...BASES_ONLY,
+			shapes: [...BASES_ONLY.shapes, turf('T', 100, 650, 300, 100)],
+		})
+		await dragRect(page, { x: 150, y: 195 }, { x: 550, y: 205 })
+		expect((await selectedIds(page)).sort()).toEqual(['A', 'B'])
+	})
+
+	test('A rectangle that wraps a shape selects it', async ({ page }) => {
+		await seed(page, {
+			...BASES_ONLY,
+			shapes: [...BASES_ONLY.shapes, bar('f1', undefined, 350, 150, 100, 40)],
+		})
+		await dragRect(page, { x: 80, y: 80 }, { x: 480, y: 320 })
+		expect((await selectedIds(page)).sort()).toEqual(['A', 'f1'])
+	})
+
+	test('A rectangle inside a Base selects its members and not the Base', async ({ page }) => {
+		await dragRect(page, { x: 140, y: 130 }, { x: 260, y: 245 })
+		expect((await selectedIds(page)).sort()).toEqual(['m1', 'o1'])
+	})
+
+	test('A rectangle reaches the overhanging part of a member', async ({ page }) => {
+		await dragRect(page, { x: 50, y: 270 }, { x: 80, y: 245 })
+		expect(await selectedIds(page)).toEqual(['o1'])
+	})
+
+	test('The selection is live', async ({ page }) => {
+		await seed(page, WITH_BARS)
+		await press(page, { x: 680, y: 480 })
+		await moveTo(page, { x: 820, y: 560 })
+		expect(await selectedIds(page)).toEqual(['f1'])
+		await release(page)
+	})
+
+	test('A shape leaves the selection when the rectangle retreats', async ({ page }) => {
+		await seed(page, WITH_BARS)
+		await press(page, { x: 680, y: 480 })
+		await moveTo(page, { x: 820, y: 560 })
+		expect(await selectedIds(page)).toEqual(['f1'])
+		await moveTo(page, { x: 690, y: 490 })
+		expect(await selectedIds(page)).toEqual([])
+		await release(page)
+	})
+
+	test('The selection stays after the release', async ({ page }) => {
+		await seed(page, WITH_BARS)
+		await dragRect(page, { x: 680, y: 480 }, { x: 820, y: 560 })
+		expect(await selectedIds(page)).toEqual(['f1'])
+		expect(await drawnBrush(page)).toBeNull()
+	})
+
+	test('A rectangle replaces the selection', async ({ page }) => {
+		await seed(page, WITH_BARS)
+		await click(page, A_OUTLINE)
+		await dragRect(page, { x: 680, y: 480 }, { x: 820, y: 560 })
+		expect(await selectedIds(page)).toEqual(['f1'])
+	})
+
+	test('Shift keeps the previous selection', async ({ page }) => {
+		await seed(page, WITH_BARS)
+		await click(page, A_OUTLINE)
+		await dragRect(page, { x: 680, y: 480 }, { x: 820, y: 560 }, { hold: ['Shift'] })
+		expect((await selectedIds(page)).sort()).toEqual(['A', 'f1'])
+	})
+
+	test('A rectangle over nothing clears the selection', async ({ page }) => {
+		await click(page, A_OUTLINE)
+		await dragRect(page, { x: 1100, y: 700 }, { x: 1200, y: 760 })
+		expect(await selectedIds(page)).toEqual([])
+	})
+
+	test('A small movement is a click', async ({ page }) => {
+		await click(page, A_OUTLINE)
+		expect(await selectedIds(page)).toEqual(['A'])
+		const at = await toScreen(page, { x: 800, y: 650 })
+		await page.mouse.move(at.x, at.y)
+		await page.mouse.down()
+		await page.mouse.move(at.x + 3, at.y)
+		expect(await drawnBrush(page)).toBeNull()
+		await page.mouse.up()
+		expect(await selectedIds(page)).toEqual([])
+	})
+
+	test('The rectangle follows the pointer at any zoom', async ({ page }) => {
+		await seed(page, WITH_BARS)
+		await setCamera(page, { x: 600, y: 400, zoom: 2 })
+		// On the screen the rectangle covers f1 and stops short of f2.
+		await dragRect(page, { x: 680, y: 480 }, { x: 820, y: 560 })
+		expect(await selectedIds(page)).toEqual(['f1'])
+	})
+
+	test('Selecting with a rectangle moves nothing', async ({ page }) => {
+		const before = await readShapes(page)
+		await dragRect(page, { x: 90, y: 90 }, { x: 310, y: 310 })
+		expect((await selectedIds(page)).sort()).toEqual(['A', 'm1', 'o1'])
+		expect(await readShapes(page)).toEqual(before)
+	})
+})
+
+test.describe('Selecting with a lasso', () => {
+	test('A Control drag on the background draws a lasso', async ({ page }) => {
+		await seed(page, WITH_BARS)
+		await drawLasso(page, [...AROUND_F1, { x: 760, y: 470 }], { release: false })
+		expect(await drawnBrush(page)).toBe('lasso')
+		expect(await page.getByTestId('brush-rectangle').count()).toBe(0)
+		await release(page)
+		await page.keyboard.up('Control')
+	})
+
+	test('The lasso selects the shapes it encloses', async ({ page }) => {
+		await seed(page, WITH_BARS)
+		await drawLasso(page, AROUND_F1)
+		expect(await selectedIds(page)).toEqual(['f1'])
+	})
+
+	test('The lasso selects the shapes it crosses', async ({ page }) => {
+		await drawLasso(page, [
+			{ x: 40, y: 150 },
+			{ x: 150, y: 90 },
+			{ x: 200, y: 150 },
+		])
+		expect(await selectedIds(page)).toEqual(['A'])
+	})
+
+	test('The loop decides and not its bounding box', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{ id: 'b1', kind: 'crewBar', x: 700, y: 500, w: 50, h: 50 },
+				{ id: 'b2', kind: 'crewBar', x: 800, y: 560, w: 50, h: 50 },
+			],
+			settings: { nonOverlap: true },
+		})
+		await drawLasso(page, [
+			{ x: 680, y: 480 },
+			{ x: 780, y: 480 },
+			{ x: 780, y: 520 },
+			{ x: 720, y: 520 },
+			{ x: 720, y: 680 },
+			{ x: 900, y: 680 },
+			{ x: 900, y: 700 },
+			{ x: 680, y: 700 },
+		])
+		expect(await selectedIds(page)).toEqual(['b1'])
+	})
+
+	test('A lasso inside a Base selects its members and not the Base', async ({ page }) => {
+		await drawLasso(page, [
+			{ x: 140, y: 130 },
+			{ x: 260, y: 130 },
+			{ x: 260, y: 215 },
+			{ x: 140, y: 215 },
+		])
+		expect(await selectedIds(page)).toEqual(['m1'])
+	})
+
+	test('The lasso selection is live', async ({ page }) => {
+		await seed(page, WITH_BARS)
+		await drawLasso(page, AROUND_F1, { release: false })
+		expect(await selectedIds(page)).toEqual(['f1'])
+		await release(page)
+		await page.keyboard.up('Control')
+	})
+
+	test('A lasso replaces the selection', async ({ page }) => {
+		await seed(page, WITH_BARS)
+		await click(page, A_OUTLINE)
+		await drawLasso(page, AROUND_F1)
+		expect(await selectedIds(page)).toEqual(['f1'])
+	})
+
+	test('Shift keeps the previous selection with a lasso', async ({ page }) => {
+		await seed(page, WITH_BARS)
+		await click(page, A_OUTLINE)
+		await drawLasso(page, AROUND_F1, { hold: ['Shift', 'Control'] })
+		expect((await selectedIds(page)).sort()).toEqual(['A', 'f1'])
+	})
+
+	test('Releasing Control during the gesture changes nothing', async ({ page }) => {
+		await seed(page, WITH_BARS)
+		await page.keyboard.down('Control')
+		await press(page, { x: 680, y: 480 })
+		await moveTo(page, { x: 680, y: 560 })
+		await page.keyboard.up('Control')
+		await moveTo(page, { x: 820, y: 560 })
+		await moveTo(page, { x: 820, y: 480 })
+		expect(await drawnBrush(page)).toBe('lasso')
+		await release(page)
+		expect(await selectedIds(page)).toEqual(['f1'])
+		expect(await drawnBrush(page)).toBeNull()
+	})
+
+	test('A Control press on a shape does not start a lasso', async ({ page }) => {
+		await page.keyboard.down('Control')
+		await press(page, A_OUTLINE)
+		await moveTo(page, { x: 140, y: 200 })
+		expect(await drawnBrush(page)).toBeNull()
+		await release(page)
+		await page.keyboard.up('Control')
+		expect(await selectedIds(page)).toEqual(['A'])
+		expect((await readShape(page, 'A')).x).toBeCloseTo(140, 6)
+	})
+
+	test('A Control click on the background clears the selection', async ({ page }) => {
+		await click(page, A_OUTLINE)
+		const at = await toScreen(page, { x: 800, y: 650 })
+		await page.keyboard.down('Control')
+		await page.mouse.move(at.x, at.y)
+		await page.mouse.down()
+		await page.mouse.move(at.x + 3, at.y)
+		expect(await drawnBrush(page)).toBeNull()
+		await page.mouse.up()
+		await page.keyboard.up('Control')
+		expect(await selectedIds(page)).toEqual([])
+	})
+
+	test('A Control press does not open the browser menu', async ({ page }) => {
+		await page.evaluate(() => {
+			const seen: boolean[] = []
+			;(window as unknown as { __menus: boolean[] }).__menus = seen
+			window.addEventListener('contextmenu', (e) => seen.push(e.defaultPrevented))
+		})
+		const at = await toScreen(page, { x: 800, y: 650 })
+		await page.keyboard.down('Control')
+		await page.mouse.click(at.x, at.y, { button: 'right' })
+		await page.keyboard.up('Control')
+		const seen = await page.evaluate(() => (window as unknown as { __menus: boolean[] }).__menus)
+		expect(seen).toEqual([true])
 	})
 })
 

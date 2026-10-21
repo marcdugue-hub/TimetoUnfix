@@ -1,3 +1,4 @@
+export * from './clipboard'
 export * from './editor'
 export * from './files'
 export * from './fixtures'

@@ -9,13 +9,15 @@ import init, {
 	type Mods,
 	type OpenCode,
 	type OpenResult,
+	read_clipboard,
 	read_text,
 	type ShapeDef,
 	write_text,
 } from '../../core-pkg/board'
-import type { HostAdapter } from '../../host'
+import type { HostAdapter, HostFile } from '../../host'
 import { TextLayout } from '../text/layout'
 import { TextOverlay } from '../text/overlay'
+import { boardOwnsClipboardEvent } from './clipboard-events'
 import { Scene } from './scene'
 
 const IS_MAC = /Mac/i.test(navigator.platform)
@@ -49,6 +51,9 @@ export interface AvatarSession {
 	anchor: { x: number; y: number; w: number; h: number }
 }
 
+/** What the alert says: a refused file, or a new window the browser blocked. */
+export type Alert = OpenCode | 'windowBlocked'
+
 export interface UiState {
 	/** The avatar whose toolbar is shown: one avatar selected, no drag, no text open. */
 	avatar: AvatarSession | null
@@ -59,8 +64,11 @@ export interface UiState {
 	memberNonOverlap: boolean
 	/** The kind of the armed creation tool, if any. */
 	tool: string | null
-	/** Why the last file was refused, until the next successful open. */
-	alert: OpenCode | null
+	/**
+	 * Why the last file was refused, or that the browser blocked the new window, until the next
+	 * successful open.
+	 */
+	alert: Alert | null
 }
 
 function modsOf(e: {
@@ -100,8 +108,12 @@ export class BoardGateway {
 
 	/** The name of the file the document came from, or the name a first save suggests. */
 	private fileName = 'untitled.ttufx'
-	private alert: OpenCode | null = null
+	private alert: Alert | null = null
+	/** The valid file whose window the browser blocked, kept for the link of the alert. */
+	private blocked: HostFile | null = null
 	private opens = 0
+	/** The last point of the board the pointer was over, in screen pixels relative to the board. */
+	private pointer: { x: number; y: number } | null = null
 	private lastDelta: Delta | undefined
 
 	private readonly overlay: TextOverlay
@@ -228,22 +240,67 @@ export class BoardGateway {
 	 * the format. `now` comes from here because the core reads no clock.
 	 */
 	async save(): Promise<void> {
+		// A text still being typed is part of the document: the edit ends as a click outside would.
+		this.endEdit()
 		const bytes = this.board.save(new Date().toISOString(), __APP_VERSION__)
 		await this.host.saveFile({ name: this.fileName, bytes })
 	}
 
 	/**
-	 * Opens: the host gives bytes, the core accepts them or names the reason it refuses. Open and
-	 * Save are not gestures on the document, so they are not in the event log.
+	 * Opens: the host gives bytes, the core checks them and names the reason it refuses, and a valid
+	 * file opens in a new window; this window is never touched. Open and Save are not gestures on
+	 * the document, so they are not in the event log.
 	 */
 	async open(): Promise<void> {
-		const file = await this.host.openFile()
-		if (!file) return
 		try {
-			this.accept(file.name, this.board.open(file.bytes))
+			const file = await this.host.openFile()
+			if (!file) return
+			const refusal = this.board.check_file(file.bytes)
+			if (refusal) {
+				this.alert = refusal
+				this.blocked = null
+				this.publish()
+				return
+			}
+			await this.launch(file)
 		} finally {
 			this.opens++
 		}
+	}
+
+	/** Asks the host for a window on a file; a window the browser blocks is offered as a link. */
+	private async launch(file: HostFile): Promise<void> {
+		const answer = await this.host.openInNewWindow(file)
+		this.alert = answer === 'blocked' ? 'windowBlocked' : null
+		this.blocked = answer === 'blocked' ? file : null
+		this.publish()
+	}
+
+	/** The link of the alert of a blocked window: tries again, from the click that follows it. */
+	openBlocked(): void {
+		if (this.blocked) void this.launch(this.blocked)
+	}
+
+	/** The document this window was opened for: a fresh session on it, as Open used to give. */
+	openInitial(file: HostFile): void {
+		this.accept(file.name, this.board.open(file.bytes))
+	}
+
+	/** The shapes of the selection as the text of the clipboard, or nothing when none is selected. */
+	copyText(): string | undefined {
+		return this.board.copy_text()
+	}
+
+	/**
+	 * Pastes the copy that a clipboard text holds where the pointer last was over the board, or at
+	 * the center of the board. A text that is not a copy of this application is ignored.
+	 */
+	pasteText(text: string): void {
+		const fragment = read_clipboard(text)
+		if (!fragment) return
+		const r = this.root.getBoundingClientRect()
+		const at = this.pointer ?? { x: r.width / 2, y: r.height / 2 }
+		this.send({ type: 'paste', fragment, ...at, t: performance.now() })
 	}
 
 	/** The font size the text would get in a box of this size, computed afresh (for the test hook). */
@@ -313,7 +370,7 @@ export class BoardGateway {
 		this.send({ type: 'commitText', text, minHeight, t: performance.now() })
 	}
 
-	/** How many files the host has given and the core has answered, for the test hook. */
+	/** How many Open commands have ended (answered, refused or canceled), for the test hook. */
 	openCount(): number {
 		return this.opens
 	}
@@ -559,6 +616,7 @@ export class BoardGateway {
 			})
 		}
 		const move = (e: PointerEvent) => {
+			this.pointer = this.local(e)
 			if (!this.pressed) return
 			const start = this.perfOn ? performance.now() : 0
 			this.send({ type: 'pointerMove', ...this.local(e), mods: modsOf(e), t: e.timeStamp })
@@ -576,6 +634,25 @@ export class BoardGateway {
 				t: e.timeStamp,
 			})
 		}
+		// A browser that cancels the pointer (a system gesture) must never leave a gesture open: the
+		// cancel is a release at the last point.
+		const cancel = (e: PointerEvent) => {
+			if (!this.pressed) return
+			this.pressed = false
+			if (root.hasPointerCapture(e.pointerId)) root.releasePointerCapture(e.pointerId)
+			this.send({
+				type: 'pointerUp',
+				...this.local(e),
+				button: 0,
+				mods: modsOf(e),
+				t: e.timeStamp,
+			})
+		}
+		// On macOS a click with Control is a right click. The lasso is a Control press, so the
+		// browser menu must not open; the board has no menu of its own.
+		const menu = (e: MouseEvent) => {
+			if (e.ctrlKey) e.preventDefault()
+		}
 		const wheel = (e: WheelEvent) => this.forwardWheel(e)
 		// A press outside the text ends the edit session first, then acts as it would have.
 		const outside = (e: PointerEvent) => {
@@ -583,9 +660,43 @@ export class BoardGateway {
 			if (e.target instanceof Element && e.target.closest('[data-text-ui]')) return
 			this.endEdit()
 		}
+		// Copy, cut and paste are the events the shortcuts raise: the clipboard is the system one, with
+		// a text that carries a mark (clipboard, design D4). While a text is open they are the text's.
+		const clipboardEvent = (e: ClipboardEvent): boolean =>
+			boardOwnsClipboardEvent(e.target instanceof Element ? e.target : null, {
+				editing: this.editing() !== null,
+				gesture: this.pressed,
+			})
+		const copy = (e: ClipboardEvent) => {
+			if (!clipboardEvent(e)) return
+			e.preventDefault()
+			const text = this.copyText()
+			if (text !== undefined) e.clipboardData?.setData('text/plain', text)
+		}
+		const cut = (e: ClipboardEvent) => {
+			if (!clipboardEvent(e)) return
+			e.preventDefault()
+			const text = this.copyText()
+			if (text === undefined) return
+			e.clipboardData?.setData('text/plain', text)
+			this.deleteSelection()
+		}
+		const paste = (e: ClipboardEvent) => {
+			if (!clipboardEvent(e)) return
+			e.preventDefault()
+			this.pasteText(e.clipboardData?.getData('text/plain') ?? '')
+		}
 		const keydown = (e: KeyboardEvent) => {
 			const mods = modsOf(e)
 			const k = e.key.toLowerCase()
+			// Save and Open are the commands of the toolbar buttons, from the keyboard: the browser must
+			// not show its own dialog. The Shift and Alt variants are other commands and stay as they
+			// are. They work wherever the focus is, in an open text too (Save ends the edit first).
+			if (mods.accel && !e.shiftKey && !e.altKey && (k === 's' || k === 'o')) {
+				e.preventDefault()
+				if (!e.repeat) void (k === 's' ? this.save() : this.open())
+				return
+			}
 			// Enter and Space on a button or a menu entry press it: the board does not take them.
 			if (
 				(k === 'enter' || k === ' ') &&
@@ -603,7 +714,8 @@ export class BoardGateway {
 				}
 				return
 			}
-			if ((mods.accel && (k === 'z' || k === 'y')) || (mods.ctrl && k === 'y')) e.preventDefault()
+			if ((mods.accel && (k === 'z' || k === 'y' || k === 'd')) || (mods.ctrl && k === 'y'))
+				e.preventDefault()
 			// Safari goes back in the page history on Backspace, which would drop the board.
 			if (k === 'backspace' || k === 'delete') e.preventDefault()
 			this.send({ type: 'keyDown', key: e.key, mods, t: e.timeStamp })
@@ -617,16 +729,26 @@ export class BoardGateway {
 		root.addEventListener('pointerdown', down)
 		root.addEventListener('pointermove', move)
 		root.addEventListener('pointerup', up)
+		root.addEventListener('pointercancel', cancel)
+		root.addEventListener('contextmenu', menu)
 		root.addEventListener('wheel', wheel, { passive: false })
 		document.addEventListener('pointerdown', outside, true)
+		document.addEventListener('copy', copy)
+		document.addEventListener('cut', cut)
+		document.addEventListener('paste', paste)
 		window.addEventListener('keydown', keydown)
 		window.addEventListener('keyup', keyup)
 		return () => {
 			root.removeEventListener('pointerdown', down)
 			root.removeEventListener('pointermove', move)
 			root.removeEventListener('pointerup', up)
+			root.removeEventListener('pointercancel', cancel)
+			root.removeEventListener('contextmenu', menu)
 			root.removeEventListener('wheel', wheel)
 			document.removeEventListener('pointerdown', outside, true)
+			document.removeEventListener('copy', copy)
+			document.removeEventListener('cut', cut)
+			document.removeEventListener('paste', paste)
 			window.removeEventListener('keydown', keydown)
 			window.removeEventListener('keyup', keyup)
 		}

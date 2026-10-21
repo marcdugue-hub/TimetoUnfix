@@ -19,5 +19,6 @@ Short architecture decision records. Not loaded by default: read the one you nee
 | [0013](0013-rich-text-and-edit-mode.md) | Rich text as a Markdown-inspired string owned by the core, edit mode, text measures as data, fit in the view, TipTap overlay, generic resize, measures | Accepted |
 | [0014](0014-unfix-shapes-and-icon-toolbar.md) | The 23 unFIX kinds as rows, pictograms and labels as data, member resize clamp with its own setting, icon toolbar and side palette | Accepted pending review of the chosen values |
 | [0015](0015-avatars.md) | Avatars: a smiley on a disc as a table row, face and role as data, four inputs, a plain one-line name that is clickable over its measured extent (`TextExtent`), toolbar and grid of 125 faces | Accepted pending review of the chosen values and the French face names |
+| [0016](0016-selection-and-clipboard.md) | Selection by rectangle and lasso (one region test), duplicate and paste as one insertion of copies, the system clipboard as a marked text with local ids, Save and Open shortcuts, Open in a new window with a hand-over by message and a blocked-window fallback | Accepted pending review of the chosen values and the real checks on a Mac |
 
 Dates: all decided on 2026-10-11 during the initial discovery session and the spike that followed.

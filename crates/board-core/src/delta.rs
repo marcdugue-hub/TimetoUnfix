@@ -6,6 +6,8 @@ use tsify::Tsify;
 
 use board_model::{KindId, Shape, ShapeId};
 
+use crate::geometry::Pt;
+
 /// The camera: `screen = (document - (x, y)) * zoom`.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(Tsify))]
@@ -40,6 +42,25 @@ pub struct Outline {
     pub rotation: f64,
 }
 
+/// The selection rectangle or lasso the page draws while the pointer moves, in document
+/// coordinates. It is a view of the gesture and never a record.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum Brush {
+    Rect {
+        x: f64,
+        y: f64,
+        w: f64,
+        h: f64,
+    },
+    /// The path of the pointer from the press; the page closes it with a line back to the first
+    /// point.
+    Lasso {
+        points: Vec<Pt>,
+    },
+}
+
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(Tsify))]
 #[serde(rename_all = "camelCase")]
@@ -69,9 +90,11 @@ pub struct Delta {
     /// The shape under a resize that has started, so that the page can measure its text at the
     /// new width and hand the measure back (`Input::TextMeasured`).
     pub resizing: Option<ShapeId>,
-    /// A drag of the selection is running, so that the page hides what it shows next to the selected
-    /// shape (the toolbar of an avatar) until the drop.
+    /// A drag of the selection, or a rectangle or lasso that changes it, is running, so that the
+    /// page hides what it shows next to the selected shape (the toolbar of an avatar) until it ends.
     pub dragging: bool,
+    /// The rectangle or lasso being drawn, while a selection by region runs.
+    pub brush: Option<Brush>,
     /// The shapes whose drawn text the page must measure and report (`Input::TextExtent`): a kind
     /// that draws its text outside its box, whose text is new. Each shape is listed once per
     /// change of its text.

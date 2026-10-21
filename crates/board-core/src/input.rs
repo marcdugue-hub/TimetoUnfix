@@ -2,6 +2,7 @@
 //!
 //! Timestamps are data: the core never reads a clock, so a recorded log replays identically.
 
+use board_model::Fragment;
 use serde::{Deserialize, Serialize};
 #[cfg(feature = "ts")]
 use tsify::Tsify;
@@ -103,6 +104,17 @@ pub enum Input {
     /// What the Delete key does: deletes the selection. The Delete button of a toolbar sends it.
     #[serde(rename_all = "camelCase")]
     DeleteSelection { t: f64 },
+    /// What the paste command does: puts the copies of `fragment` where the screen point `(x, y)`
+    /// is. The page read the fragment from the clipboard; it travels in the log as data, like
+    /// `TextMeasured`, so that a recorded session replays with no clipboard and no codec. Ignored
+    /// while a text is open or a gesture runs.
+    #[serde(rename_all = "camelCase")]
+    Paste {
+        fragment: Fragment,
+        x: f64,
+        y: f64,
+        t: f64,
+    },
     /// The page measured the drawn `text` of shape `id`: its letters take `width` by `height`
     /// document units (the width cut at the text area). Like `TextMeasured` it is data in the log,
     /// because the core has no layout. The core keeps it as transient state to hit-test the text
