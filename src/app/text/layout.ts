@@ -45,7 +45,7 @@ export class TextLayout {
 	 * the box; otherwise it is the largest whole size at which the text fits, and it is cached.
 	 */
 	fit(spec: TextSpec, text: string, w: number, h: number): number {
-		if (text === '') return spec.maxFont
+		if (text === '' || spec.minFont === spec.maxFont) return spec.maxFont
 		// The kinds do not fit alike (the range of the font and the padding): the key has the spec.
 		const key = FitCache.key(`${spec.minFont}/${spec.maxFont}/${spec.padding}|${text}`, w, h)
 		return this.fits.get(key, () => this.fitNow(spec, text, w, h))
@@ -59,6 +59,18 @@ export class TextLayout {
 		if (this.lastSizes.size > 200) this.lastSizes.clear()
 		this.lastSizes.set(text, size)
 		return size
+	}
+
+	/**
+	 * The space a text takes drawn on one line in a field `w` wide, as the scene draws it: the width
+	 * of its letters, cut at the width of the field, and the height of the line. The core hit-tests
+	 * a drawn text with it (avatar-smileys, design D10).
+	 */
+	extent(spec: TextSpec, text: string, w: number, h: number): { width: number; height: number } {
+		const size = this.fit(spec, text, w, h)
+		this.measure.setHtml(this.htmlOf(text))
+		const natural = this.measure.natural(size)
+		return { width: Math.min(natural.width, w), height: natural.height }
 	}
 
 	/** The height of a box of width `w` that holds the text at the smallest font size. */

@@ -1,0 +1,1121 @@
+import { type Browser, expect, type Page, test } from '@playwright/test'
+import {
+	avatar,
+	buildTtufx,
+	centerOf,
+	chooseLanguage,
+	click,
+	drag,
+	drawnOrder,
+	editingId,
+	editorText,
+	eventLog,
+	letterBox,
+	make,
+	moveTo,
+	openEditor,
+	openFile,
+	part,
+	press,
+	pressEscape,
+	pressedTools,
+	readCamera,
+	readHistory,
+	readShape,
+	readShapes,
+	readTtufx,
+	redo,
+	release,
+	saveFile,
+	screenBox,
+	seed,
+	selectedIds,
+	setCamera,
+	toScreen,
+	undo,
+	wheel,
+} from './helpers'
+
+const HERE = { x: 640, y: 360 }
+const SETTINGS = { nonOverlap: true, memberNonOverlap: true }
+
+/** What the page drew for an avatar, read from the drawing and not from the document. */
+async function drawn(
+	page: Page,
+	id: string,
+): Promise<{ face: string | null; role: string | null }> {
+	const group = page.getByTestId(`shape-${id}`)
+	return {
+		face: await group.getAttribute('data-face'),
+		role: await group.getAttribute('data-role'),
+	}
+}
+
+/** Creates an avatar with its tile, as the user would, and returns its id. */
+async function makeAvatar(page: Page, at = HERE): Promise<string> {
+	return make(page, 'avatar', at)
+}
+
+/** Seeds a document of avatars (and nothing else) with the Base rule on. */
+async function seedAvatars(page: Page, ...shapes: ReturnType<typeof avatar>[]): Promise<void> {
+	await seed(page, { shapes, settings: SETTINGS })
+}
+
+/** Presses the pointer at a client point, in pixels. */
+async function clickClient(page: Page, p: { x: number; y: number }): Promise<void> {
+	await page.mouse.click(p.x, p.y)
+}
+
+/** The middle of the letters of a name, in client pixels. */
+async function nameCenter(page: Page, id: string): Promise<{ x: number; y: number }> {
+	const box = await letterBox(page, id)
+	if (!box) throw new Error(`no name is drawn for ${id}`)
+	return { x: box.x + box.w / 2, y: box.y + box.h / 2 }
+}
+
+/** A client point `dx` document units to the right of the middle of a name. */
+async function besideName(page: Page, id: string, dx: number) {
+	const c = await nameCenter(page, id)
+	const zoom = (await readCamera(page)).zoom
+	return { x: c.x + dx * zoom, y: c.y }
+}
+
+/** Selects a shape with a click on its middle, then leaves nothing else to do. */
+async function selectByClick(page: Page, id: string): Promise<void> {
+	await click(page, await centerOf(page, id))
+}
+
+/** Waits until the page has told the core how big the name of `id` is drawn. */
+async function waitForExtent(page: Page, id: string): Promise<void> {
+	await page.waitForFunction(
+		(shapeId) => window.__e2e?.eventLog().some((i) => i.type === 'textExtent' && i.id === shapeId),
+		id,
+	)
+}
+
+/** Opens the name field of the selected avatar with Enter, replaces the name and ends with Enter. */
+async function rename(page: Page, name: string): Promise<void> {
+	await page.keyboard.press('Enter')
+	await page.getByTestId('text-editor-input').waitFor()
+	await page.keyboard.press('ControlOrMeta+a')
+	if (name === '') await page.keyboard.press('Backspace')
+	else await page.keyboard.type(name)
+	await page.keyboard.press('Enter')
+	await page.getByTestId('text-editor').waitFor({ state: 'detached' })
+}
+
+test.beforeEach(async ({ page }) => {
+	await openEditor(page)
+})
+
+test.describe('An avatar is a member shape with a smiley', () => {
+	test('A click creates a default avatar', async ({ page }) => {
+		const id = await makeAvatar(page)
+		const shape = await readShape(page, id)
+		expect(shape).toMatchObject({ kind: 'avatar', w: 40, h: 40 })
+		expect(shape.avatar).toEqual({ face: 'grinning-face' })
+		expect(shape.text).toBeUndefined()
+		expect(await centerOf(page, id)).toEqual(HERE)
+		expect(await selectedIds(page)).toEqual([id])
+		expect(await pressedTools(page)).toEqual([])
+		expect(await drawn(page, id)).toEqual({ face: 'grinning-face', role: 'member' })
+		expect((await readHistory(page)).undo).toBe(1)
+	})
+
+	test('An avatar created on a Base belongs to it', async ({ page }) => {
+		const baseId = await make(page, 'base', HERE)
+		const id = await makeAvatar(page)
+		expect((await readShape(page, id)).parent).toBe(baseId)
+		const before = await readShape(page, id)
+		await drag(page, { x: HERE.x, y: HERE.y - 200 }, { x: HERE.x + 60, y: HERE.y - 200 })
+		const after = await readShape(page, id)
+		expect(after.x).toBeCloseTo(before.x + 60, 0)
+	})
+
+	test('An avatar is drawn in front of a Crew', async ({ page }) => {
+		const crewId = await make(page, 'crewCapability', HERE)
+		const id = await makeAvatar(page)
+		const order = await drawnOrder(page)
+		expect(order.indexOf(crewId)).toBeLessThan(order.indexOf(id))
+		await click(page, { x: 100, y: 100 })
+		expect(await selectedIds(page)).toEqual([])
+		await click(page, HERE)
+		expect(await selectedIds(page)).toEqual([id])
+	})
+
+	test('An avatar is drawn behind a post-it', async ({ page }) => {
+		const id = await makeAvatar(page)
+		const postItId = await make(page, 'postIt', HERE)
+		const order = await drawnOrder(page)
+		expect(order.indexOf(id)).toBeLessThan(order.indexOf(postItId))
+	})
+
+	test('An avatar can be moved', async ({ page }) => {
+		const id = await makeAvatar(page)
+		await drag(page, HERE, { x: HERE.x + 120, y: HERE.y + 40 })
+		expect(await centerOf(page, id)).toEqual({ x: HERE.x + 120, y: HERE.y + 40 })
+	})
+
+	test('An avatar shows no resize handle', async ({ page }) => {
+		const id = await makeAvatar(page)
+		expect(await selectedIds(page)).toEqual([id])
+		await expect(page.locator('[data-testid^="handle-"]')).toHaveCount(0)
+		await expect(page.getByTestId('handle-hit-br')).toHaveCount(0)
+	})
+
+	test('An avatar cannot be resized by a drag on its edge', async ({ page }) => {
+		const id = await makeAvatar(page)
+		const s = await readShape(page, id)
+		const edge = { x: s.x + s.w, y: s.y + s.h / 2 }
+		await drag(page, edge, { x: edge.x + 80, y: edge.y })
+		const after = await readShape(page, id)
+		expect([after.w, after.h]).toEqual([40, 40])
+		expect(after.x).toBeCloseTo(s.x + 80, 0)
+	})
+
+	test('Nothing changes the size', async ({ page }) => {
+		const id = await makeAvatar(page)
+		const size = async () => {
+			const s = await readShape(page, id)
+			return [s.w, s.h]
+		}
+		await page.getByTestId('avatar-face').click()
+		await page.getByTestId('avatar-face-alien').click()
+		await page.getByTestId('avatar-role').click()
+		await rename(page, 'Alice')
+		expect(await size()).toEqual([40, 40])
+		for (let i = 0; i < 3; i++) await undo(page)
+		expect(await size()).toEqual([40, 40])
+		for (let i = 0; i < 3; i++) await redo(page)
+		expect(await size()).toEqual([40, 40])
+		const saved = await saveFile(page)
+		expect(readTtufx(saved.bytes).document.shapes[0]).toMatchObject({ w: 40, h: 40 })
+		await openFile(page, saved.bytes)
+		expect(await size()).toEqual([40, 40])
+	})
+})
+
+test.describe('An avatar is drawn as a smiley on a disc', () => {
+	test('A Member avatar has a white disc', async ({ page }) => {
+		const id = await makeAvatar(page)
+		const disc = part(page, id, 'disc')
+		await expect(disc).toHaveAttribute('fill', '#ffffff')
+		await expect(part(page, id, 'ring')).toHaveCount(0)
+		await expect(part(page, id, 'face')).toHaveCount(1)
+		await expect(part(page, id, 'face')).toHaveAttribute('data-glyph', 'grinning-face')
+	})
+
+	test('A Lead avatar has a grey disc and a double ring', async ({ page }) => {
+		await seedAvatars(page, avatar('V', 600, 300, { lead: true }))
+		await expect(part(page, 'V', 'disc')).toHaveAttribute('fill', '#d8d8d8')
+		const rings = part(page, 'V', 'ring')
+		await expect(rings).toHaveCount(2)
+		for (const ring of await rings.all()) await expect(ring).toHaveAttribute('stroke', '#000')
+		expect(await drawn(page, 'V')).toEqual({ face: 'grinning-face', role: 'lead' })
+	})
+
+	test('The face does not change the disc', async ({ page }) => {
+		await seedAvatars(page, avatar('V', 600, 300, { lead: true }))
+		await selectByClick(page, 'V')
+		await page.getByTestId('avatar-face').click()
+		await page.getByTestId('avatar-face-alien').click()
+		await expect(page.getByTestId('shape-V')).toHaveAttribute('data-face', 'alien')
+		await expect(part(page, 'V', 'disc')).toHaveAttribute('fill', '#d8d8d8')
+		await expect(part(page, 'V', 'ring')).toHaveCount(2)
+	})
+
+	test('An unknown face is drawn as the default face', async ({ page }) => {
+		await seedAvatars(page, avatar('V', 600, 300, { face: 'no-such-face' }))
+		await expect(page.getByTestId('shape-V')).toHaveAttribute('data-face', 'no-such-face')
+		await expect(part(page, 'V', 'face')).toHaveAttribute('data-glyph', 'grinning-face')
+		const saved = await saveFile(page)
+		expect(readTtufx(saved.bytes).document.shapes[0]?.avatar?.face).toBe('no-such-face')
+	})
+
+	test('An avatar with no name is hit on its disc only', async ({ page }) => {
+		await seedAvatars(page, avatar('V', 600, 300))
+		// Just under the disc: 10 document units below its bottom edge.
+		await click(page, { x: 620, y: 350 })
+		expect(await selectedIds(page)).toEqual([])
+		await click(page, { x: 620, y: 320 })
+		expect(await selectedIds(page)).toEqual(['V'])
+	})
+
+	test('A named avatar is hit on its name', async ({ page }) => {
+		await seedAvatars(page, avatar('V', 600, 300, { text: 'Alice' }))
+		await waitForExtent(page, 'V')
+		await clickClient(page, await nameCenter(page, 'V'))
+		expect(await selectedIds(page)).toEqual(['V'])
+		await expect(page.getByTestId('avatar-toolbar')).toBeVisible()
+	})
+
+	test('A click beside a short name does not select', async ({ page }) => {
+		await seedAvatars(page, avatar('V', 600, 300, { text: 'Al' }))
+		await waitForExtent(page, 'V')
+		await clickClient(page, await besideName(page, 'V', 30))
+		expect(await selectedIds(page)).toEqual([])
+	})
+
+	test('The clickable box follows a longer name', async ({ page }) => {
+		await seedAvatars(page, avatar('V', 600, 300, { text: 'Al' }))
+		await waitForExtent(page, 'V')
+		await selectByClick(page, 'V')
+		await rename(page, 'Alexandra Martin')
+		await click(page, { x: 100, y: 100 })
+		expect(await selectedIds(page)).toEqual([])
+		await clickClient(page, await besideName(page, 'V', 30))
+		expect(await selectedIds(page)).toEqual(['V'])
+	})
+
+	test('A name read from a file is clickable', async ({ page }) => {
+		const document = { shapes: [avatar('V', 600, 300, { text: 'Alice' })], settings: SETTINGS }
+		await openFile(page, buildTtufx({ document }))
+		await waitForExtent(page, 'V')
+		await clickClient(page, await nameCenter(page, 'V'))
+		expect(await selectedIds(page)).toEqual(['V'])
+	})
+
+	test('A name given back by undo is clickable', async ({ page }) => {
+		await seedAvatars(page, avatar('V', 600, 300, { text: 'Alice' }))
+		await selectByClick(page, 'V')
+		await rename(page, '')
+		await expect(page.getByTestId('text-V')).toHaveCount(0)
+		await undo(page)
+		await expect(page.getByTestId('text-V')).toHaveCount(1)
+		await click(page, { x: 100, y: 100 })
+		expect(await selectedIds(page)).toEqual([])
+		await page.waitForFunction(
+			() => (window.__e2e?.eventLog().filter((i) => i.type === 'textExtent').length ?? 0) >= 1,
+		)
+		await clickClient(page, await nameCenter(page, 'V'))
+		expect(await selectedIds(page)).toEqual(['V'])
+	})
+
+	test('The clickable box does not depend on the zoom', async ({ page }) => {
+		await seedAvatars(page, avatar('V', 300, 200, { text: 'Al' }))
+		await waitForExtent(page, 'V')
+		await setCamera(page, { x: 0, y: 0, zoom: 2 })
+		await clickClient(page, await besideName(page, 'V', 30))
+		expect(await selectedIds(page)).toEqual([])
+		await clickClient(page, await nameCenter(page, 'V'))
+		expect(await selectedIds(page)).toEqual(['V'])
+	})
+
+	test('The outline stays the disc', async ({ page }) => {
+		await seedAvatars(page, avatar('V', 600, 300, { text: 'Alice' }))
+		await waitForExtent(page, 'V')
+		await clickClient(page, await nameCenter(page, 'V'))
+		expect(await selectedIds(page)).toEqual(['V'])
+		const outline = await page.getByTestId('selection-V').locator('*').first().boundingBox()
+		expect(outline?.width).toBeCloseTo(40, -1)
+		expect(outline?.height).toBeCloseTo(40, -1)
+	})
+})
+
+test.describe('The page reports the drawn size of a name', () => {
+	/** The sizes the page reported to the core, from the log of the inputs it sent. */
+	async function reported(page: Page) {
+		const log = await eventLog(page)
+		return log.flatMap((i) => (i.type === 'textExtent' ? [i] : []))
+	}
+
+	test('A short name is reported at the size of its letters', async ({ page }) => {
+		await seedAvatars(page, avatar('V', 600, 300, { text: 'Al' }))
+		await waitForExtent(page, 'V')
+		const [extent, ...others] = await reported(page)
+		expect(others).toEqual([])
+		expect(extent).toMatchObject({ id: 'V', text: 'Al' })
+		const box = await letterBox(page, 'V')
+		expect(Math.abs((extent?.width ?? 0) - (box?.w ?? 0))).toBeLessThan(1.5)
+		// One line of 12 units at the line height of the text.
+		expect(Math.abs((extent?.height ?? 0) - 15.6)).toBeLessThan(1)
+	})
+
+	test('A long name is reported cut at the field', async ({ page }) => {
+		await seedAvatars(page, avatar('V', 600, 300, { text: 'W'.repeat(80) }))
+		await waitForExtent(page, 'V')
+		const [extent] = await reported(page)
+		expect(extent?.width).toBe(96)
+		expect(Math.abs((extent?.height ?? 0) - 15.6)).toBeLessThan(1)
+	})
+
+	test('A name written by the user is reported once', async ({ page }) => {
+		const id = await makeAvatar(page)
+		expect(await reported(page)).toEqual([])
+		await rename(page, 'Alice')
+		await waitForExtent(page, id)
+		const all = await reported(page)
+		expect(all).toHaveLength(1)
+		expect(all[0]).toMatchObject({ id, text: 'Alice' })
+	})
+})
+
+test.describe('An avatar has an optional name under its disc', () => {
+	/** Opens the name field with the Name button of the toolbar of the selected avatar. */
+	async function openWithButton(page: Page): Promise<void> {
+		await page.getByTestId('avatar-name').click()
+		await page.getByTestId('text-editor-input').waitFor()
+	}
+
+	/** The text of the open name field. */
+	const field = (page: Page) => page.getByTestId('text-editor-input')
+
+	test('The Name button opens the field', async ({ page }) => {
+		const id = await makeAvatar(page)
+		await page.getByTestId('avatar-name').click()
+		expect(await editingId(page)).toBe(id)
+		await expect(field(page)).toBeFocused()
+		await expect(page.getByTestId('avatar-toolbar')).toHaveCount(0)
+	})
+
+	test('A double click opens the field', async ({ page }) => {
+		const id = await makeAvatar(page)
+		await click(page, { x: 100, y: 100 })
+		const at = await toScreen(page, HERE)
+		await page.mouse.dblclick(at.x, at.y)
+		expect(await editingId(page)).toBe(id)
+		expect(await selectedIds(page)).toEqual([id])
+	})
+
+	test('A double click on the name opens the field', async ({ page }) => {
+		await seedAvatars(page, avatar('V', 600, 300, { text: 'Alice' }))
+		await waitForExtent(page, 'V')
+		const at = await nameCenter(page, 'V')
+		await page.mouse.dblclick(at.x, at.y)
+		expect(await editingId(page)).toBe('V')
+		expect(await editorText(page)).toBe('Alice')
+		expect(await selectedIds(page)).toEqual(['V'])
+	})
+
+	test('Enter opens the field of the selected avatar', async ({ page }) => {
+		const id = await makeAvatar(page)
+		await page.keyboard.press('Enter')
+		expect(await editingId(page)).toBe(id)
+		await expect(field(page)).toBeFocused()
+	})
+
+	test('An avatar never named draws nothing under it', async ({ page }) => {
+		const id = await makeAvatar(page)
+		expect((await readShape(page, id)).text).toBeUndefined()
+		await expect(page.getByTestId(`text-${id}`)).toHaveCount(0)
+	})
+
+	test('Opening and leaving the field does not create a name', async ({ page }) => {
+		const id = await makeAvatar(page)
+		const steps = (await readHistory(page)).undo
+		await openWithButton(page)
+		await pressEscape(page)
+		expect((await readShape(page, id)).text).toBeUndefined()
+		await expect(page.getByTestId(`text-${id}`)).toHaveCount(0)
+		expect((await readHistory(page)).undo).toBe(steps)
+	})
+
+	test('A written name is drawn under the disc', async ({ page }) => {
+		const id = await makeAvatar(page)
+		await openWithButton(page)
+		await page.keyboard.type('Alice')
+		await page.keyboard.press('Enter')
+		expect((await readShape(page, id)).text).toBe('Alice')
+		const disc = await screenBox(page, id)
+		const box = await letterBox(page, id)
+		if (!box) throw new Error('no name is drawn')
+		expect(box.y).toBeGreaterThanOrEqual(disc.y + disc.h)
+		expect(Math.abs(box.x + box.w / 2 - (disc.x + disc.w / 2))).toBeLessThan(2)
+		expect(await selectedIds(page)).toEqual([id])
+		await expect(page.getByTestId('avatar-toolbar')).toBeVisible()
+	})
+
+	test('Enter ends the name', async ({ page }) => {
+		const id = await makeAvatar(page)
+		await openWithButton(page)
+		await page.keyboard.type('Alice')
+		await page.keyboard.press('Enter')
+		expect(await editingId(page)).toBeNull()
+		await expect(page.getByTestId('text-editor')).toHaveCount(0)
+		expect((await readShape(page, id)).text).not.toMatch(/\n/)
+	})
+
+	test('A pasted line break becomes a space', async ({ page }) => {
+		const id = await makeAvatar(page)
+		await openWithButton(page)
+		await field(page).evaluate((el) => {
+			const data = new DataTransfer()
+			data.setData('text/plain', 'Alice\nMartin')
+			el.dispatchEvent(
+				new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
+			)
+		})
+		await page.keyboard.press('Enter')
+		expect((await readShape(page, id)).text).toBe('Alice Martin')
+	})
+
+	test('Escape keeps the name', async ({ page }) => {
+		const id = await makeAvatar(page)
+		await openWithButton(page)
+		await page.keyboard.type('Alice')
+		await pressEscape(page)
+		expect(await editingId(page)).toBeNull()
+		expect((await readShape(page, id)).text).toBe('Alice')
+		expect(await selectedIds(page)).toEqual([id])
+	})
+
+	test('A click on the canvas keeps the name', async ({ page }) => {
+		const id = await makeAvatar(page)
+		await openWithButton(page)
+		await page.keyboard.type('Alice')
+		await click(page, { x: 100, y: 100 })
+		expect(await editingId(page)).toBeNull()
+		expect((await readShape(page, id)).text).toBe('Alice')
+		expect(await selectedIds(page)).toEqual([])
+	})
+
+	test('Emptying the name removes it', async ({ page }) => {
+		await seedAvatars(page, avatar('V', 600, 300, { text: 'Alice' }))
+		await selectByClick(page, 'V')
+		await rename(page, '')
+		expect((await readShape(page, 'V')).text).toBeUndefined()
+		await expect(page.getByTestId('text-V')).toHaveCount(0)
+	})
+
+	test('Characters of the format stay as typed', async ({ page }) => {
+		const typed = '*a* # [b](c)'
+		const id = await makeAvatar(page)
+		await openWithButton(page)
+		await page.keyboard.type(typed)
+		await page.keyboard.press('Enter')
+		const shown = async () => {
+			const el = page.getByTestId(`text-${id}`)
+			return {
+				text: await el.evaluate((n) => n.textContent),
+				marked: await el.evaluate((n) => n.querySelector('strong, em, u, a, h1, ul') !== null),
+			}
+		}
+		expect(await shown()).toEqual({ text: typed, marked: false })
+		const saved = await saveFile(page)
+		await openFile(page, saved.bytes)
+		expect(await shown()).toEqual({ text: typed, marked: false })
+	})
+
+	test('No formatting toolbar for a name', async ({ page }) => {
+		const id = await makeAvatar(page)
+		await openWithButton(page)
+		await expect(page.getByTestId('text-toolbar')).toHaveCount(0)
+		await page.keyboard.type('ab')
+		await page.keyboard.press('ControlOrMeta+a')
+		for (const shortcut of ['ControlOrMeta+b', 'ControlOrMeta+i', 'ControlOrMeta+u']) {
+			await page.keyboard.press(shortcut)
+		}
+		await page.keyboard.press('Enter')
+		const el = page.getByTestId(`text-${id}`)
+		expect(await el.evaluate((n) => n.querySelector('strong, em, u') !== null)).toBe(false)
+		expect((await readShape(page, id)).text).toBe('ab')
+	})
+
+	test('A long name is cut, not wrapped', async ({ page }) => {
+		await seedAvatars(page, avatar('V', 600, 300, { text: 'W'.repeat(80) }))
+		const el = page.getByTestId('text-V')
+		const sizes = await el.evaluate((n) => ({
+			client: n.clientWidth,
+			scroll: n.scrollWidth,
+			height: n.clientHeight,
+		}))
+		expect(sizes.client).toBe(96)
+		expect(sizes.scroll).toBeGreaterThan(96)
+		expect(sizes.height).toBeLessThan(20)
+		const box = await letterBox(page, 'V')
+		expect(box?.h).toBeLessThan(20)
+		expect(await readShape(page, 'V')).toMatchObject({ w: 40, h: 40 })
+	})
+
+	test('The name moves with the avatar', async ({ page }) => {
+		await seedAvatars(page, avatar('V', 600, 300, { text: 'Alice' }))
+		await selectByClick(page, 'V')
+		const centered = async () => {
+			const disc = await screenBox(page, 'V')
+			const box = await letterBox(page, 'V')
+			if (!box) throw new Error('no name is drawn')
+			return {
+				dx: Math.abs(box.x + box.w / 2 - (disc.x + disc.w / 2)),
+				below: box.y >= disc.y + disc.h,
+			}
+		}
+		await press(page, { x: 620, y: 320 })
+		await moveTo(page, { x: 720, y: 350 })
+		expect(await centered()).toMatchObject({ below: true })
+		expect((await centered()).dx).toBeLessThan(2)
+		await release(page)
+		expect((await centered()).dx).toBeLessThan(2)
+		expect((await readShape(page, 'V')).x).toBeCloseTo(700, 0)
+	})
+
+	test('A drag from the name moves the avatar', async ({ page }) => {
+		await seedAvatars(page, avatar('V', 600, 300, { text: 'Alice' }))
+		await waitForExtent(page, 'V')
+		const before = await nameCenter(page, 'V')
+		await page.mouse.move(before.x, before.y)
+		await page.mouse.down()
+		await page.mouse.move(before.x + 60, before.y, { steps: 10 })
+		await page.mouse.up()
+		const moved = await readShape(page, 'V')
+		expect(moved).toMatchObject({ x: 660, y: 300, w: 40, h: 40 })
+		const after = await nameCenter(page, 'V')
+		expect(Math.abs(after.x - before.x - 60)).toBeLessThan(2)
+		expect(await selectedIds(page)).toEqual(['V'])
+	})
+
+	test('An emptied name is no longer clickable', async ({ page }) => {
+		await seedAvatars(page, avatar('V', 600, 300, { text: 'Alice' }))
+		await waitForExtent(page, 'V')
+		const where = await nameCenter(page, 'V')
+		await selectByClick(page, 'V')
+		await rename(page, '')
+		await click(page, { x: 100, y: 100 })
+		await clickClient(page, where)
+		expect(await selectedIds(page)).toEqual([])
+	})
+
+	test('Leaving with the same name adds no step', async ({ page }) => {
+		const id = await makeAvatar(page)
+		await rename(page, 'Alice')
+		const steps = (await readHistory(page)).undo
+		await page.keyboard.press('Enter')
+		await page.getByTestId('text-editor-input').waitFor()
+		await pressEscape(page)
+		expect((await readHistory(page)).undo).toBe(steps)
+		await undo(page)
+		expect((await readShape(page, id)).text).toBeUndefined()
+	})
+})
+
+test.describe('Selecting one avatar shows its toolbar', () => {
+	const toolbar = (page: Page) => page.getByTestId('avatar-toolbar')
+	const BUTTONS = ['avatar-face', 'avatar-role', 'avatar-name', 'avatar-delete']
+
+	test('The toolbar appears on selection', async ({ page }) => {
+		const id = await makeAvatar(page)
+		await click(page, { x: 100, y: 100 })
+		expect(await selectedIds(page)).toEqual([])
+		await expect(toolbar(page)).toHaveCount(0)
+		await selectByClick(page, id)
+		await expect(toolbar(page)).toBeVisible()
+		const ids = await toolbar(page)
+			.locator('button')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
+		expect(ids).toEqual(BUTTONS)
+		const bar = await toolbar(page).boundingBox()
+		const disc = await screenBox(page, id)
+		if (!bar) throw new Error('the toolbar is not drawn')
+		expect(bar.y + bar.height).toBeLessThanOrEqual(disc.y)
+		expect(Math.abs(bar.x + bar.width / 2 - (disc.x + disc.w / 2))).toBeLessThan(3)
+	})
+
+	test('The toolbar goes under the avatar when there is no room', async ({ page }) => {
+		await seedAvatars(page, avatar('V', 600, 4))
+		await selectByClick(page, 'V')
+		const bar = await toolbar(page).boundingBox()
+		const disc = await screenBox(page, 'V')
+		const board = await page.getByTestId('board').boundingBox()
+		if (!bar || !board) throw new Error('not drawn')
+		expect(bar.y).toBeGreaterThanOrEqual(disc.y + disc.h)
+		expect(bar.y).toBeGreaterThanOrEqual(board.y)
+		expect(bar.y + bar.height).toBeLessThanOrEqual(board.y + board.height)
+	})
+
+	test('The toolbar has no visible text', async ({ page }) => {
+		await makeAvatar(page)
+		const buttons = toolbar(page).locator('button')
+		await expect(buttons).toHaveCount(4)
+		const named = await buttons.evaluateAll((nodes) =>
+			nodes.map((n) => [n.getAttribute('aria-label'), n.textContent?.trim()]),
+		)
+		for (const [label, text] of named) {
+			expect(label).toBeTruthy()
+			expect(text).toBe('')
+		}
+	})
+
+	test('The toolbar is not shown for another kind', async ({ page }) => {
+		await make(page, 'crewBar', HERE)
+		await expect(toolbar(page)).toHaveCount(0)
+	})
+
+	test('The toolbar is not shown for two shapes', async ({ page }) => {
+		await seed(page, {
+			shapes: [avatar('V', 600, 300), { id: 'C', kind: 'crewBar', x: 200, y: 200, w: 200, h: 44 }],
+			settings: SETTINGS,
+		})
+		await click(page, { x: 620, y: 320 })
+		await click(page, { x: 300, y: 222 }, { shift: true })
+		expect((await selectedIds(page)).sort()).toEqual(['C', 'V'])
+		await expect(toolbar(page)).toHaveCount(0)
+	})
+
+	test('The toolbar hides while the avatar is dragged', async ({ page }) => {
+		const id = await makeAvatar(page)
+		await expect(toolbar(page)).toBeVisible()
+		await press(page, HERE)
+		await moveTo(page, { x: HERE.x + 120, y: HERE.y + 20 })
+		await expect(toolbar(page)).toHaveCount(0)
+		await release(page)
+		await expect(toolbar(page)).toBeVisible()
+		const bar = await toolbar(page).boundingBox()
+		const disc = await screenBox(page, id)
+		if (!bar) throw new Error('the toolbar is not drawn')
+		expect(bar.y + bar.height).toBeLessThanOrEqual(disc.y)
+	})
+
+	test('The toolbar follows the camera', async ({ page }) => {
+		const id = await makeAvatar(page)
+		const before = await toolbar(page).boundingBox()
+		await wheel(page, HERE, { x: 80, y: 40 })
+		await expect.poll(async () => (await toolbar(page).boundingBox())?.x).not.toBe(before?.x)
+		const bar = await toolbar(page).boundingBox()
+		const disc = await screenBox(page, id)
+		if (!bar) throw new Error('the toolbar is not drawn')
+		expect(bar.y + bar.height).toBeLessThanOrEqual(disc.y)
+		expect(Math.abs(bar.x + bar.width / 2 - (disc.x + disc.w / 2))).toBeLessThan(3)
+	})
+
+	test('A press on the toolbar keeps the selection', async ({ page }) => {
+		const id = await makeAvatar(page)
+		await page.getByTestId('avatar-role').click()
+		expect(await selectedIds(page)).toEqual([id])
+		await expect(toolbar(page)).toBeVisible()
+	})
+
+	test('The toolbar works with the keyboard', async ({ page }) => {
+		const id = await makeAvatar(page)
+		for (let i = 0; i < 8; i++) {
+			const focused = await page.evaluate(() => document.activeElement?.getAttribute('data-testid'))
+			if (focused === 'avatar-role') break
+			await page.keyboard.press('Tab')
+		}
+		await expect(page.getByTestId('avatar-role')).toBeFocused()
+		await page.keyboard.press('Enter')
+		expect((await readShape(page, id)).avatar?.lead).toBe(true)
+	})
+})
+
+test.describe('The face is chosen in a grid of every smiley', () => {
+	const grid = (page: Page) => page.getByTestId('avatar-grid')
+	const faceButtons = (page: Page) => page.locator('[data-testid^="avatar-face-"]')
+
+	test('The grid lists every smiley', async ({ page }) => {
+		await makeAvatar(page)
+		await page.getByTestId('avatar-face').click()
+		await expect(grid(page)).toBeVisible()
+		await expect(faceButtons(page)).toHaveCount(125)
+		const labels = await faceButtons(page).evaluateAll((nodes) =>
+			nodes.map((n) => n.getAttribute('aria-label')),
+		)
+		expect(labels.every((l) => (l ?? '').trim() !== '')).toBe(true)
+	})
+
+	test('Choosing a face changes the avatar', async ({ page }) => {
+		const id = await makeAvatar(page)
+		await page.getByTestId('avatar-face').click()
+		await page.getByTestId('avatar-face-alien').click()
+		await expect(page.getByTestId(`shape-${id}`)).toHaveAttribute('data-face', 'alien')
+		expect((await readShape(page, id)).avatar?.face).toBe('alien')
+		await expect(grid(page)).toHaveCount(0)
+		expect(await selectedIds(page)).toEqual([id])
+	})
+
+	test('The current face is marked', async ({ page }) => {
+		await seedAvatars(page, avatar('V', 600, 300, { face: 'alien' }))
+		await selectByClick(page, 'V')
+		await page.getByTestId('avatar-face').click()
+		const pressed = await grid(page)
+			.locator('button[aria-pressed="true"]')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
+		expect(pressed).toEqual(['avatar-face-alien'])
+	})
+
+	test('The Face button shows the current face', async ({ page }) => {
+		await makeAvatar(page)
+		const button = page.getByTestId('avatar-face')
+		await expect(button.locator('[data-glyph="grinning-face"]')).toHaveCount(1)
+		await button.click()
+		await page.getByTestId('avatar-face-alien').click()
+		await expect(button.locator('[data-glyph="alien"]')).toHaveCount(1)
+	})
+
+	test('Choosing the same face adds no step', async ({ page }) => {
+		const id = await makeAvatar(page)
+		await page.getByTestId('avatar-face').click()
+		await page.getByTestId('avatar-face-alien').click()
+		const steps = (await readHistory(page)).undo
+		await page.getByTestId('avatar-face').click()
+		await page.getByTestId('avatar-face-alien').click()
+		await expect(grid(page)).toHaveCount(0)
+		expect((await readHistory(page)).undo).toBe(steps)
+		await undo(page)
+		expect((await readShape(page, id)).avatar?.face).toBe('grinning-face')
+	})
+
+	test('Escape closes the grid only', async ({ page }) => {
+		const id = await makeAvatar(page)
+		await page.getByTestId('avatar-face').click()
+		await expect(grid(page)).toBeVisible()
+		await pressEscape(page)
+		await expect(grid(page)).toHaveCount(0)
+		expect((await readShape(page, id)).avatar?.face).toBe('grinning-face')
+		expect(await selectedIds(page)).toEqual([id])
+	})
+
+	test('A press outside closes the grid', async ({ page }) => {
+		const id = await makeAvatar(page)
+		await page.getByTestId('avatar-face').click()
+		await click(page, { x: 100, y: 100 })
+		await expect(grid(page)).toHaveCount(0)
+		expect((await readShape(page, id)).avatar?.face).toBe('grinning-face')
+		expect(await selectedIds(page)).toEqual([])
+	})
+
+	test('A face is chosen with the keyboard', async ({ page }) => {
+		const id = await makeAvatar(page)
+		await page.getByTestId('avatar-face').click()
+		for (let i = 0; i < 140; i++) {
+			const focused = await page.evaluate(() => document.activeElement?.getAttribute('data-testid'))
+			if (focused === 'avatar-face-alien') break
+			await page.keyboard.press('Tab')
+		}
+		await expect(page.getByTestId('avatar-face-alien')).toBeFocused()
+		await page.keyboard.press('Enter')
+		expect((await readShape(page, id)).avatar?.face).toBe('alien')
+		await expect(grid(page)).toHaveCount(0)
+	})
+
+	test('The grid scrolls in a short window', async ({ page }) => {
+		await page.setViewportSize({ width: 1280, height: 400 })
+		await makeAvatar(page, { x: 640, y: 200 })
+		await page.getByTestId('avatar-face').click()
+		const scroller = grid(page)
+		expect(await scroller.evaluate((n) => n.scrollHeight > n.clientHeight)).toBe(true)
+		const last = page.locator('[data-testid^="avatar-face-"]').last()
+		await last.scrollIntoViewIfNeeded()
+		const box = await last.boundingBox()
+		const board = await page.getByTestId('board').boundingBox()
+		const frame = await scroller.boundingBox()
+		if (!box || !board || !frame) throw new Error('not drawn')
+		expect(frame.y).toBeGreaterThanOrEqual(board.y)
+		expect(frame.y + frame.height).toBeLessThanOrEqual(board.y + board.height)
+		expect(box.y + box.height).toBeLessThanOrEqual(frame.y + frame.height)
+	})
+})
+
+test.describe('The role is Member or Lead', () => {
+	test('The Role button makes a Lead', async ({ page }) => {
+		const id = await makeAvatar(page)
+		const role = page.getByTestId('avatar-role')
+		await expect(role).toHaveAttribute('aria-pressed', 'false')
+		await role.click()
+		expect(await drawn(page, id)).toEqual({ face: 'grinning-face', role: 'lead' })
+		await expect(part(page, id, 'disc')).toHaveAttribute('fill', '#d8d8d8')
+		await expect(part(page, id, 'ring')).toHaveCount(2)
+		await expect(role).toHaveAttribute('aria-pressed', 'true')
+	})
+
+	test('The Role button gives back a Member', async ({ page }) => {
+		await seedAvatars(page, avatar('V', 600, 300, { lead: true }))
+		await selectByClick(page, 'V')
+		const role = page.getByTestId('avatar-role')
+		await expect(role).toHaveAttribute('aria-pressed', 'true')
+		await role.click()
+		expect(await drawn(page, 'V')).toEqual({ face: 'grinning-face', role: 'member' })
+		await expect(part(page, 'V', 'disc')).toHaveAttribute('fill', '#ffffff')
+		await expect(role).toHaveAttribute('aria-pressed', 'false')
+		expect((await readShape(page, 'V')).avatar?.lead).toBeUndefined()
+	})
+
+	test('Several Leads are allowed', async ({ page }) => {
+		await make(page, 'base', HERE)
+		const a = await makeAvatar(page, { x: HERE.x - 40, y: HERE.y })
+		await page.getByTestId('avatar-role').click()
+		const b = await makeAvatar(page, { x: HERE.x + 40, y: HERE.y })
+		await page.getByTestId('avatar-role').click()
+		expect((await drawn(page, a)).role).toBe('lead')
+		expect((await drawn(page, b)).role).toBe('lead')
+		await expect(page.getByRole('alert')).toHaveCount(0)
+	})
+})
+
+test.describe('An avatar can be deleted from its toolbar', () => {
+	test('The Delete button removes the avatar', async ({ page }) => {
+		const id = await makeAvatar(page)
+		await page.getByTestId('avatar-delete').click()
+		expect((await readShapes(page)).find((s) => s.id === id)).toBeUndefined()
+		await expect(page.getByTestId(`shape-${id}`)).toHaveCount(0)
+		expect(await selectedIds(page)).toEqual([])
+		await expect(page.getByTestId('avatar-toolbar')).toHaveCount(0)
+	})
+
+	test('Deleting an avatar leaves its Base alone', async ({ page }) => {
+		const baseId = await make(page, 'base', HERE)
+		const crewId = await make(page, 'crewBar', { x: HERE.x, y: HERE.y + 100 })
+		await makeAvatar(page, { x: HERE.x, y: HERE.y - 60 })
+		await page.getByTestId('avatar-delete').click()
+		const ids = (await readShapes(page)).map((s) => s.id)
+		expect(ids).toEqual([baseId, crewId])
+	})
+
+	test('The Delete key does the same', async ({ page }) => {
+		const id = await makeAvatar(page)
+		await page.keyboard.press('Delete')
+		expect((await readShapes(page)).find((s) => s.id === id)).toBeUndefined()
+		await expect(page.getByTestId(`shape-${id}`)).toHaveCount(0)
+		expect(await selectedIds(page)).toEqual([])
+		await expect(page.getByTestId('avatar-toolbar')).toHaveCount(0)
+	})
+})
+
+test.describe('Avatar gestures are undo steps', () => {
+	test('Undo removes a created avatar', async ({ page }) => {
+		const id = await makeAvatar(page)
+		await undo(page)
+		expect((await readShapes(page)).find((s) => s.id === id)).toBeUndefined()
+		await expect(page.getByTestId(`shape-${id}`)).toHaveCount(0)
+	})
+
+	test('Undo gives back the previous face', async ({ page }) => {
+		const id = await makeAvatar(page)
+		await page.getByTestId('avatar-face').click()
+		await page.getByTestId('avatar-face-alien').click()
+		await undo(page)
+		expect((await readShape(page, id)).avatar?.face).toBe('grinning-face')
+		await expect(page.getByTestId(`shape-${id}`)).toHaveAttribute('data-face', 'grinning-face')
+	})
+
+	test('Redo gives back the new face', async ({ page }) => {
+		const id = await makeAvatar(page)
+		await page.getByTestId('avatar-face').click()
+		await page.getByTestId('avatar-face-alien').click()
+		await undo(page)
+		await redo(page)
+		expect((await readShape(page, id)).avatar?.face).toBe('alien')
+		await expect(page.getByTestId(`shape-${id}`)).toHaveAttribute('data-face', 'alien')
+	})
+
+	test('Undo gives back the previous role', async ({ page }) => {
+		const id = await makeAvatar(page)
+		await page.getByTestId('avatar-role').click()
+		expect((await drawn(page, id)).role).toBe('lead')
+		await undo(page)
+		expect((await drawn(page, id)).role).toBe('member')
+		await expect(part(page, id, 'ring')).toHaveCount(0)
+	})
+
+	test('Undo removes a written name', async ({ page }) => {
+		const id = await makeAvatar(page)
+		await rename(page, 'Alice')
+		await undo(page)
+		expect((await readShape(page, id)).text).toBeUndefined()
+		await expect(page.getByTestId(`text-${id}`)).toHaveCount(0)
+	})
+
+	test('Redo gives back the name', async ({ page }) => {
+		const id = await makeAvatar(page)
+		await rename(page, 'Alice')
+		await undo(page)
+		await redo(page)
+		expect((await readShape(page, id)).text).toBe('Alice')
+		await expect(page.getByTestId(`text-${id}`)).toHaveText('Alice')
+	})
+
+	test('Undo of an emptied name gives back the name', async ({ page }) => {
+		await seedAvatars(page, avatar('V', 600, 300, { text: 'Alice' }))
+		await selectByClick(page, 'V')
+		await rename(page, '')
+		await expect(page.getByTestId('text-V')).toHaveCount(0)
+		await undo(page)
+		await expect(page.getByTestId('text-V')).toHaveText('Alice')
+		expect((await readShape(page, 'V')).text).toBe('Alice')
+	})
+
+	test('Undo gives back a deleted avatar', async ({ page }) => {
+		const baseId = await make(page, 'base', HERE)
+		const id = await makeAvatar(page, { x: HERE.x, y: HERE.y - 60 })
+		await page.getByTestId('avatar-face').click()
+		await page.getByTestId('avatar-face-alien').click()
+		await page.getByTestId('avatar-role').click()
+		await rename(page, 'Alice')
+		const before = await readShape(page, id)
+		const order = (await readShapes(page)).map((s) => s.id)
+		await page.getByTestId('avatar-delete').click()
+		expect((await readShapes(page)).map((s) => s.id)).toEqual([baseId])
+		await undo(page)
+		expect(await readShape(page, id)).toEqual(before)
+		expect((await readShapes(page)).map((s) => s.id)).toEqual(order)
+	})
+
+	test('One gesture is one step', async ({ page }) => {
+		const id = await makeAvatar(page)
+		await page.getByTestId('avatar-face').click()
+		await page.getByTestId('avatar-face-alien').click()
+		await page.getByTestId('avatar-role').click()
+		await rename(page, 'Alice')
+		await undo(page)
+		expect((await readShape(page, id)).text).toBeUndefined()
+		expect((await readShape(page, id)).avatar).toEqual({ face: 'alien', lead: true })
+		await undo(page)
+		expect((await readShape(page, id)).avatar).toEqual({ face: 'alien' })
+		await undo(page)
+		expect((await readShape(page, id)).avatar).toEqual({ face: 'grinning-face' })
+	})
+
+	test('The grid and the toolbar are not undo steps', async ({ page }) => {
+		const id = await makeAvatar(page)
+		await click(page, { x: 100, y: 100 })
+		await selectByClick(page, id)
+		await page.getByTestId('avatar-face').click()
+		await pressEscape(page)
+		await undo(page)
+		expect((await readShapes(page)).find((s) => s.id === id)).toBeUndefined()
+	})
+})
+
+test.describe('The avatar controls and the face names are translated', () => {
+	async function openIn(browser: Browser, locale: 'fr-FR' | 'en-US'): Promise<Page> {
+		const context = await browser.newContext({ locale })
+		const page = await context.newPage()
+		await openEditor(page)
+		return page
+	}
+
+	const labels = (page: Page) =>
+		page
+			.getByTestId('avatar-toolbar')
+			.locator('> div button')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label')))
+
+	test('The toolbar follows the language', async ({ browser }) => {
+		const page = await openIn(browser, 'fr-FR')
+		await makeAvatar(page)
+		expect(await labels(page)).toEqual(['Visage', 'Lead', 'Nom', 'Supprimer'])
+		await chooseLanguage(page, 'en')
+		expect(await labels(page)).toEqual(['Face', 'Lead', 'Name', 'Delete'])
+		expect(await selectedIds(page)).toHaveLength(1)
+		await page.context().close()
+	})
+
+	test('The face names follow the language', async ({ browser }) => {
+		const page = await openIn(browser, 'en-US')
+		await makeAvatar(page)
+		await page.getByTestId('avatar-face').click()
+		const alien = page.getByTestId('avatar-face-alien')
+		await expect(alien).toHaveAttribute('aria-label', 'Alien')
+		await expect(page.getByTestId('avatar-face-grinning-face')).toHaveAttribute(
+			'aria-label',
+			'Grinning face',
+		)
+		await chooseLanguage(page, 'fr')
+		await expect(page.getByTestId('avatar-grid')).toBeVisible()
+		await expect(alien).toHaveAttribute('aria-label', 'Extraterrestre')
+		await expect(page.getByTestId('avatar-face-grinning-face')).toHaveAttribute(
+			'aria-label',
+			'Visage souriant',
+		)
+		expect(await selectedIds(page)).toHaveLength(1)
+		await page.context().close()
+	})
+
+	test('Every face has a name in both languages', async ({ browser }) => {
+		for (const locale of ['fr-FR', 'en-US'] as const) {
+			const page = await openIn(browser, locale)
+			await makeAvatar(page)
+			await page.getByTestId('avatar-face').click()
+			const names = await page
+				.locator('[data-testid^="avatar-face-"]')
+				.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label') ?? ''))
+			expect(names).toHaveLength(125)
+			expect(names.every((n) => n.trim() !== '')).toBe(true)
+			expect(new Set(names).size).toBe(125)
+			await page.context().close()
+		}
+	})
+
+	test('The stored face does not depend on the language', async ({ browser }) => {
+		const stored: (string | undefined)[] = []
+		for (const locale of ['fr-FR', 'en-US'] as const) {
+			const page = await openIn(browser, locale)
+			const id = await makeAvatar(page)
+			await page.getByTestId('avatar-face').click()
+			await page.getByTestId('avatar-face-alien').click()
+			const saved = await saveFile(page)
+			stored.push(readTtufx(saved.bytes).document.shapes.find((s) => s.id === id)?.avatar?.face)
+			await page.context().close()
+		}
+		expect(stored).toEqual(['alien', 'alien'])
+	})
+
+	test('A written name is not translated', async ({ browser }) => {
+		const page = await openIn(browser, 'fr-FR')
+		await seedAvatars(page, avatar('V', 600, 300, { text: 'Alice' }))
+		await chooseLanguage(page, 'en')
+		expect((await readShape(page, 'V')).text).toBe('Alice')
+		await expect(page.getByTestId('text-V')).toHaveText('Alice')
+		await page.context().close()
+	})
+})
+
+test.describe('The face and the role of an avatar travel in the file', () => {
+	test('A face and a role survive a save and an open', async ({ page }) => {
+		const id = await makeAvatar(page)
+		await page.getByTestId('avatar-face').click()
+		await page.getByTestId('avatar-face-alien').click()
+		await page.getByTestId('avatar-role').click()
+		await rename(page, 'Alice')
+		const saved = await saveFile(page)
+		await openFile(page, saved.bytes)
+		expect((await readShape(page, id)).avatar).toEqual({ face: 'alien', lead: true })
+		expect(await drawn(page, id)).toEqual({ face: 'alien', role: 'lead' })
+		await expect(page.getByTestId(`text-${id}`)).toHaveText('Alice')
+	})
+
+	test('A Member writes no role', async ({ page }) => {
+		await makeAvatar(page)
+		const [saved] = readTtufx((await saveFile(page)).bytes).document.shapes
+		expect(saved?.avatar).toEqual({ face: 'grinning-face' })
+		expect(saved?.avatar).not.toHaveProperty('lead')
+	})
+
+	test('An avatar with no name has no text', async ({ page }) => {
+		await makeAvatar(page)
+		const [saved] = readTtufx((await saveFile(page)).bytes).document.shapes
+		expect(saved).toMatchObject({ x: 620, y: 340, w: 40, h: 40 })
+		expect(saved?.avatar).toEqual({ face: 'grinning-face' })
+		expect(saved).not.toHaveProperty('text')
+	})
+
+	test('No image is written for a face', async ({ page }) => {
+		await makeAvatar(page)
+		const content = readTtufx((await saveFile(page)).bytes)
+		expect(content.names.filter((n) => /\.(svg|png|jpg|jpeg|webp)$/i.test(n))).toEqual([])
+		expect(Object.keys(content.assets)).toEqual([])
+		expect(JSON.stringify(content.document)).not.toMatch(/<svg|<path|data:image/)
+	})
+
+	test('A document without avatars is unchanged', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{ id: 'A', kind: 'base', x: 100, y: 100, w: 416, h: 400 },
+				{ id: 'M', kind: 'crewBar', parent: 'A', x: 150, y: 150, w: 200, h: 44 },
+			],
+			settings: SETTINGS,
+		})
+		const { shapes } = readTtufx((await saveFile(page)).bytes).document
+		expect(shapes).toHaveLength(2)
+		for (const shape of shapes) expect(shape).not.toHaveProperty('avatar')
+	})
+
+	test('Saving an avatar is repeatable', async ({ page }) => {
+		await page.clock.setFixedTime(new Date('2026-03-01T10:00:00Z'))
+		await openEditor(page)
+		await makeAvatar(page)
+		await page.getByTestId('avatar-role').click()
+		await rename(page, 'Alice')
+		const first = await saveFile(page)
+		const second = await saveFile(page)
+		expect(Buffer.from(second.bytes).equals(Buffer.from(first.bytes))).toBe(true)
+	})
+})

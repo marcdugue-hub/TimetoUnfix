@@ -25,6 +25,7 @@ fn shape(id: &str, kind: &str, parent: Option<&str>, x: f64, y: f64) -> Shape {
         h: 50.0,
         rotation: 0.0,
         text: None,
+        avatar: None,
     }
 }
 
@@ -586,4 +587,73 @@ fn an_entry_that_nothing_declares_is_ignored() {
         ("notes/extra.txt", b"hello"),
     ]);
     assert!(decode(&file).is_ok());
+}
+
+// ---------------------------------------------------------------- avatars
+
+fn with_avatars() -> Document {
+    let mut doc = sample();
+    let mut lead = shape("avatar-2", "avatar", Some("base-0"), 30.0, 40.0);
+    lead.avatar = Some(board_model::Avatar {
+        face: "alien".to_owned(),
+        lead: true,
+    });
+    lead.text = Some("Alice".to_owned());
+    let mut member = shape("avatar-3", "avatar", Some("base-0"), 80.0, 40.0);
+    member.avatar = Some(board_model::Avatar {
+        face: "no-such-face".to_owned(),
+        lead: false,
+    });
+    doc.shapes.extend([lead, member]);
+    doc.next_id = 4;
+    doc
+}
+
+#[test]
+fn the_face_and_the_role_of_an_avatar_survive_a_save_and_an_open() {
+    let doc = with_avatars();
+    let opened = decode(&save(&doc)).unwrap();
+    assert_eq!(opened.document.shapes, doc.shapes);
+}
+
+#[test]
+fn an_avatar_is_written_with_its_face_and_a_role_only_for_a_lead() {
+    let bytes = save(&with_avatars());
+    let json: serde_json::Value = serde_json::from_slice(&entry(&bytes, "document.json")).unwrap();
+    let shapes = json["shapes"].as_array().unwrap();
+    assert_eq!(
+        shapes[2]["avatar"],
+        serde_json::json!({"face": "alien", "lead": true})
+    );
+    assert_eq!(shapes[2]["text"], "Alice");
+    // A Member writes no role, and an avatar with no name writes no text; an unknown face is kept.
+    assert_eq!(
+        shapes[3]["avatar"],
+        serde_json::json!({"face": "no-such-face"})
+    );
+    assert!(shapes[3].get("text").is_none());
+}
+
+#[test]
+fn no_image_is_written_for_a_face() {
+    let bytes = save(&with_avatars());
+    let listed = names(&bytes);
+    assert!(listed.iter().all(|n| !n.ends_with(".svg")), "{listed:?}");
+    assert!(
+        !listed.iter().any(|n| n.starts_with("assets/")),
+        "{listed:?}"
+    );
+}
+
+#[test]
+fn a_document_with_no_avatar_writes_no_avatar_field() {
+    let bytes = save(&sample());
+    let text = String::from_utf8(entry(&bytes, "document.json")).unwrap();
+    assert!(!text.contains("avatar"), "{text}");
+}
+
+#[test]
+fn saving_a_document_with_avatars_is_repeatable() {
+    let doc = with_avatars();
+    assert_eq!(save(&doc), save(&doc));
 }

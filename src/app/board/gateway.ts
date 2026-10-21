@@ -35,11 +35,23 @@ export interface PerfStats {
 export interface EditSession {
 	editor: Editor
 	anchor: { x: number; y: number; w: number; h: number }
+	/** The text is plain (the name of an avatar): it has no formatting toolbar. */
+	plain: boolean
 	/** The address a link gets from what the user typed, or nothing when its scheme is not accepted. */
 	linkAddress(input: string): string | undefined
 }
 
+/** The only selected avatar, while its toolbar is shown, and where it is on the board in screen pixels. */
+export interface AvatarSession {
+	id: string
+	face: string
+	lead: boolean
+	anchor: { x: number; y: number; w: number; h: number }
+}
+
 export interface UiState {
+	/** The avatar whose toolbar is shown: one avatar selected, no drag, no text open. */
+	avatar: AvatarSession | null
 	/** The text being edited, while a shape is open for editing. */
 	editing: EditSession | null
 	nonOverlap: boolean
@@ -111,6 +123,7 @@ export class BoardGateway {
 			{ read: read_text, write: write_text, linkAddress: link_address },
 			(e) => this.forwardWheel(e),
 			(e) => this.openLinkAt(e),
+			() => this.endEdit(),
 		)
 	}
 
@@ -144,7 +157,30 @@ export class BoardGateway {
 		// how tall the text needs the box to be at the new width, in the same task so that the
 		// intermediate state is never painted. A replay carries these inputs in its log.
 		if (record && input.type === 'pointerMove' && delta.resizing) return this.measureResized(delta)
+		if (record && delta.measure.length > 0) return this.measureExtents(delta)
 		return delta
+	}
+
+	/**
+	 * The core asks for the drawn size of the names it lists in `Delta.measure`: the page measures
+	 * each one and answers in the same task, so that the answer is in the log and a replay needs no
+	 * layout. A text that is not there any more is not answered.
+	 */
+	private measureExtents(delta: Delta): Delta {
+		let last = delta
+		for (const id of delta.measure) {
+			const extent = this.scene.extentOf(id)
+			if (!extent) continue
+			last = this.send({
+				type: 'textExtent',
+				id,
+				text: extent.text,
+				width: extent.width,
+				height: extent.height,
+				t: performance.now(),
+			})
+		}
+		return last
 	}
 
 	private measureResized(delta: Delta): Delta {
@@ -168,6 +204,7 @@ export class BoardGateway {
 		this.scene.apply(delta)
 		this.syncEditor(delta)
 		this.emit(delta)
+		this.measureExtents(delta)
 	}
 
 	/** Fixture: places the camera. It is not an input, so it is not recorded. */
@@ -294,6 +331,26 @@ export class BoardGateway {
 		this.scene.apply(result.ok)
 		this.syncEditor(result.ok)
 		this.emit(result.ok)
+		this.measureExtents(result.ok)
+	}
+
+	/** The commands of the avatar toolbar: each is one input, and the core makes the history entry. */
+	setAvatarFace(face: string): void {
+		this.send({ type: 'setAvatarFace', face, t: performance.now() })
+	}
+
+	setAvatarLead(lead: boolean): void {
+		this.send({ type: 'setAvatarLead', lead, t: performance.now() })
+	}
+
+	/** What Enter does: opens the name of the selected avatar. */
+	editSelection(): void {
+		this.send({ type: 'editSelection', t: performance.now() })
+	}
+
+	/** What the Delete key does. */
+	deleteSelection(): void {
+		this.send({ type: 'deleteSelection', t: performance.now() })
 	}
 
 	/** Arms the creation tool for a kind, or disarms it. The core owns the tool; this relays. */
@@ -335,17 +392,62 @@ export class BoardGateway {
 			last.anchor.x === anchor.x &&
 			last.anchor.y === anchor.y &&
 			last.anchor.w === anchor.w &&
+			last.anchor.h === anchor.h &&
+			last.plain === this.overlay.plain
+		)
+			return last
+		this.lastSession = {
+			editor,
+			anchor,
+			plain: this.overlay.plain,
+			linkAddress: link_address,
+		}
+		return this.lastSession
+	}
+
+	private lastAvatar: AvatarSession | null = null
+
+	/**
+	 * The avatar whose toolbar is shown: exactly one avatar is selected, nothing is being dragged
+	 * and no text is open. The same object while nothing in it moved.
+	 */
+	private avatarSession(delta: Delta): AvatarSession | null {
+		const [o, ...others] = delta.selection
+		const spec = o && this.definitions.find((d) => d.key === o.kind)?.avatar
+		if (!o || others.length > 0 || !spec || delta.dragging || delta.editing) {
+			this.lastAvatar = null
+			return null
+		}
+		const c = delta.camera
+		const face = this.scene.dataOf(o.id)?.avatar?.face ?? spec.defaultFace
+		const lead = this.scene.dataOf(o.id)?.avatar?.lead === true
+		const anchor = {
+			x: (o.x - c.x) * c.zoom,
+			y: (o.y - c.y) * c.zoom,
+			w: o.w * c.zoom,
+			h: o.h * c.zoom,
+		}
+		const last = this.lastAvatar
+		if (
+			last &&
+			last.id === o.id &&
+			last.face === face &&
+			last.lead === lead &&
+			last.anchor.x === anchor.x &&
+			last.anchor.y === anchor.y &&
+			last.anchor.w === anchor.w &&
 			last.anchor.h === anchor.h
 		)
 			return last
-		this.lastSession = { editor, anchor, linkAddress: link_address }
-		return this.lastSession
+		this.lastAvatar = { id: o.id, face, lead, anchor }
+		return this.lastAvatar
 	}
 
 	private publish(): void {
 		const delta = this.lastDelta
 		if (!delta) return
 		const state: UiState = {
+			avatar: this.avatarSession(delta),
 			editing: this.session(delta),
 			nonOverlap: delta.nonOverlap,
 			memberNonOverlap: delta.memberNonOverlap,

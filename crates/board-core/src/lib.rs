@@ -18,8 +18,8 @@ pub mod resize;
 pub mod richtext;
 
 pub use board_model::{
-    AssetRef, Definitions, Document, KindId, Primitive, Role, Settings, Shape, ShapeDef, ShapeId,
-    definition,
+    AssetRef, Avatar, Definitions, Document, KindId, Primitive, Role, Settings, Shape, ShapeDef,
+    ShapeId, definition,
 };
 pub use delta::{Camera, Delta, Outline};
 pub use editor::Editor;

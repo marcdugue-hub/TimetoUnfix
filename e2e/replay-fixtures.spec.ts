@@ -13,6 +13,7 @@ import {
 	editingId,
 	eventLog,
 	leftOf,
+	letterBox,
 	moveTo,
 	openEditor,
 	press,
@@ -145,6 +146,41 @@ const POST_IT_TEXT: Session = {
 		await page.keyboard.type('Plan')
 		await pressEscape(page)
 		await drag(page, { x: 500, y: 400 }, { x: 577, y: 451 })
+		await undo(page)
+		await undo(page)
+		await redo(page)
+	},
+}
+
+/**
+ * An avatar is created, gets another face, becomes a Lead and a name (the page hands the core the
+ * drawn size of the name as data), is moved, is clicked on its name, has its name edited, is
+ * deleted by its toolbar, and the steps are undone and redone.
+ */
+const AVATARS: Session = {
+	name: 'avatars',
+	document: { shapes: [base('A', 100, 100, 416, 400)], settings: { nonOverlap: true } },
+	async play(page) {
+		await createShape(page, 'avatar', { x: 250, y: 250 })
+		const [id] = await selectedIds(page)
+		if (!id) throw new Error('no avatar was created')
+		await page.getByTestId('avatar-face').click()
+		await page.getByTestId('avatar-face-alien').click()
+		await page.getByTestId('avatar-role').click()
+		await page.getByTestId('avatar-name').click()
+		await page.keyboard.type('Alice')
+		await page.keyboard.press('Enter')
+		await dragShapeBy(page, id, { x: 60, y: 30 })
+		// Leave the selection, then select the avatar again by a click on its name.
+		await click(page, { x: 800, y: 650 })
+		const name = await letterBox(page, id)
+		if (!name) throw new Error('the name is not drawn')
+		await page.mouse.click(name.x + name.w / 2, name.y + name.h / 2)
+		await page.keyboard.press('Enter')
+		await page.keyboard.press('ControlOrMeta+a')
+		await page.keyboard.type('Bob')
+		await pressEscape(page)
+		await page.getByTestId('avatar-delete').click()
 		await undo(page)
 		await undo(page)
 		await redo(page)
@@ -294,5 +330,32 @@ test.describe('The unFIX shapes replay identically', () => {
 		expect(types).toContain('setMemberNonOverlap')
 		// The member rule is off in the middle of the session and on at the end.
 		expect(committed.expected.document.settings.memberNonOverlap).toBe(true)
+	})
+})
+
+test.describe('Avatars replay identically', () => {
+	test('Replay reproduces a session with avatars', async ({ page }) => {
+		await verify(page, AVATARS)
+		const doc = await readDocument(page)
+		expect(doc.shapes.filter((s) => s.kind === 'avatar')).toHaveLength(1)
+		expect(doc.shapes.find((s) => s.kind === 'avatar')).toMatchObject({
+			avatar: { face: 'alien', lead: true },
+			text: 'Bob',
+		})
+	})
+
+	test('Replay of the avatars needs no browser', async () => {
+		const committed = JSON.parse(readFileSync(`${DIR}${AVATARS.name}.json`, 'utf8'))
+		const types = (committed.log as { type: string }[]).map((e) => e.type)
+		for (const type of [
+			'setAvatarFace',
+			'setAvatarLead',
+			'editSelection',
+			'deleteSelection',
+			'textExtent',
+			'commitText',
+		]) {
+			expect(types, type).toContain(type)
+		}
 	})
 })

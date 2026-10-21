@@ -24,6 +24,27 @@ export function postIt(id: string, x: number, y: number, w = 200, h = 200, text?
 		: { id, kind: 'postIt', x, y, w, h, text }
 }
 
+/** An avatar (the member kind with a smiley): 40 by 40, a Member with the given face unless said. */
+export function avatar(
+	id: string,
+	x: number,
+	y: number,
+	opts: { parent?: string; face?: string; lead?: boolean; text?: string } = {},
+): Shape {
+	const data = { face: opts.face ?? 'grinning-face', ...(opts.lead && { lead: true }) }
+	return {
+		id,
+		kind: 'avatar',
+		parent: opts.parent,
+		x,
+		y,
+		w: 40,
+		h: 40,
+		avatar: data,
+		...(opts.text !== undefined && { text: opts.text }),
+	}
+}
+
 export function base(id: string, x: number, y: number, w = 200, h = 200): Shape {
 	return { id, kind: 'base', x, y, w, h }
 }

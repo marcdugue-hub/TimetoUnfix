@@ -1,0 +1,613 @@
+{
+  "name": "avatars",
+  "document": {
+    "shapes": [
+      {
+        "id": "A",
+        "kind": "base",
+        "x": 100,
+        "y": 100,
+        "w": 416,
+        "h": 400
+      }
+    ],
+    "settings": {
+      "nonOverlap": true
+    }
+  },
+  "log": [
+    {
+      "type": "setTool",
+      "kind": "avatar",
+      "t": 470.80000000447035
+    },
+    {
+      "type": "pointerDown",
+      "x": 250,
+      "y": 250,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 495.20000000298023
+    },
+    {
+      "type": "pointerUp",
+      "x": 250,
+      "y": 250,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 495.20000000298023
+    },
+    {
+      "type": "setAvatarFace",
+      "face": "alien",
+      "t": 645.2000000029802
+    },
+    {
+      "type": "setAvatarLead",
+      "lead": true,
+      "t": 691.2000000029802
+    },
+    {
+      "type": "editSelection",
+      "t": 742.1000000014901
+    },
+    {
+      "type": "commitText",
+      "text": "Alice",
+      "minHeight": 0,
+      "t": 793.6000000014901
+    },
+    {
+      "type": "textExtent",
+      "id": "avatar-0",
+      "text": "Alice",
+      "width": 27.65625,
+      "height": 15.59375,
+      "t": 796
+    },
+    {
+      "type": "keyUp",
+      "key": "Enter",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 801.5
+    },
+    {
+      "type": "pointerDown",
+      "x": 250,
+      "y": 250,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 824.1000000014901
+    },
+    {
+      "type": "pointerMove",
+      "x": 255,
+      "y": 252.5,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 827.7000000029802
+    },
+    {
+      "type": "pointerMove",
+      "x": 260,
+      "y": 255,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 845.2000000029802
+    },
+    {
+      "type": "pointerMove",
+      "x": 265,
+      "y": 257.5,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 856.8999999985099
+    },
+    {
+      "type": "pointerMove",
+      "x": 270,
+      "y": 260,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 873.2000000029802
+    },
+    {
+      "type": "pointerMove",
+      "x": 275,
+      "y": 262.5,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 890.2000000029802
+    },
+    {
+      "type": "pointerMove",
+      "x": 280,
+      "y": 265,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 908.8999999985099
+    },
+    {
+      "type": "pointerMove",
+      "x": 285,
+      "y": 267.5,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 924.3999999985099
+    },
+    {
+      "type": "pointerMove",
+      "x": 290,
+      "y": 270,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 941.8000000044703
+    },
+    {
+      "type": "pointerMove",
+      "x": 295,
+      "y": 272.5,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 957.8000000044703
+    },
+    {
+      "type": "pointerMove",
+      "x": 300,
+      "y": 275,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 973.5
+    },
+    {
+      "type": "pointerMove",
+      "x": 305,
+      "y": 277.5,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 991.2000000029802
+    },
+    {
+      "type": "pointerMove",
+      "x": 310,
+      "y": 280,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1006.5
+    },
+    {
+      "type": "pointerUp",
+      "x": 310,
+      "y": 280,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1025.7000000029802
+    },
+    {
+      "type": "pointerDown",
+      "x": 800,
+      "y": 650,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1038
+    },
+    {
+      "type": "pointerUp",
+      "x": 800,
+      "y": 650,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1038
+    },
+    {
+      "type": "pointerDown",
+      "x": 310,
+      "y": 311.5,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1047.8999999985099
+    },
+    {
+      "type": "pointerUp",
+      "x": 310,
+      "y": 311.5,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1047.8999999985099
+    },
+    {
+      "type": "keyDown",
+      "key": "Enter",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1058.3999999985099
+    },
+    {
+      "type": "commitText",
+      "text": "Bob",
+      "minHeight": 0,
+      "t": 1080.3999999985099
+    },
+    {
+      "type": "textExtent",
+      "id": "avatar-0",
+      "text": "Bob",
+      "width": 22.359375,
+      "height": 15.59375,
+      "t": 1081.3000000044703
+    },
+    {
+      "type": "keyUp",
+      "key": "Escape",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1086.3000000044703
+    },
+    {
+      "type": "deleteSelection",
+      "t": 1124.3999999985099
+    },
+    {
+      "type": "keyDown",
+      "key": "Meta",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1133.1000000014901
+    },
+    {
+      "type": "keyDown",
+      "key": "z",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1133.7000000029802
+    },
+    {
+      "type": "textExtent",
+      "id": "avatar-0",
+      "text": "Bob",
+      "width": 22.359375,
+      "height": 15.59375,
+      "t": 1134.2000000029802
+    },
+    {
+      "type": "keyUp",
+      "key": "z",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1134.3999999985099
+    },
+    {
+      "type": "keyUp",
+      "key": "Meta",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1134.5
+    },
+    {
+      "type": "keyDown",
+      "key": "Meta",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1137.8999999985099
+    },
+    {
+      "type": "keyDown",
+      "key": "z",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1138.2000000029802
+    },
+    {
+      "type": "textExtent",
+      "id": "avatar-0",
+      "text": "Alice",
+      "width": 27.65625,
+      "height": 15.59375,
+      "t": 1139.3000000044703
+    },
+    {
+      "type": "keyUp",
+      "key": "z",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1139.6000000014901
+    },
+    {
+      "type": "keyUp",
+      "key": "Meta",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1139.7000000029802
+    },
+    {
+      "type": "keyDown",
+      "key": "Meta",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1145.1000000014901
+    },
+    {
+      "type": "keyDown",
+      "key": "Shift",
+      "mods": {
+        "shift": true,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1145.3999999985099
+    },
+    {
+      "type": "keyDown",
+      "key": "z",
+      "mods": {
+        "shift": true,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1145.5
+    },
+    {
+      "type": "textExtent",
+      "id": "avatar-0",
+      "text": "Bob",
+      "width": 22.359375,
+      "height": 15.59375,
+      "t": 1146.1000000014901
+    },
+    {
+      "type": "keyUp",
+      "key": "z",
+      "mods": {
+        "shift": true,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1146.3000000044703
+    },
+    {
+      "type": "keyUp",
+      "key": "Shift",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1146.5
+    },
+    {
+      "type": "keyUp",
+      "key": "Meta",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1146.6000000014901
+    }
+  ],
+  "expected": {
+    "document": {
+      "shapes": [
+        {
+          "id": "A",
+          "kind": "base",
+          "x": 100,
+          "y": 100,
+          "w": 416,
+          "h": 400,
+          "rotation": 0
+        },
+        {
+          "id": "avatar-0",
+          "kind": "avatar",
+          "parent": "A",
+          "x": 290,
+          "y": 260,
+          "w": 40,
+          "h": 40,
+          "rotation": 0,
+          "text": "Bob",
+          "avatar": {
+            "face": "alien",
+            "lead": true
+          }
+        }
+      ],
+      "settings": {
+        "nonOverlap": true,
+        "memberNonOverlap": true
+      },
+      "nextId": 1,
+      "assets": []
+    },
+    "history": {
+      "undo": 6,
+      "redo": 1
+    },
+    "selection": [],
+    "camera": {
+      "x": 0,
+      "y": 0,
+      "zoom": 1
+    }
+  }
+}

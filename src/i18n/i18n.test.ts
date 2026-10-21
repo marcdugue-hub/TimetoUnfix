@@ -1,7 +1,8 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
 import init, { Board, type ShapeDef } from '../core-pkg/board'
+import { FACE_NAMES, faceName } from './faces'
 import { detectLanguage, dictionaries, type Key, type Language, translate } from './index'
 
 /** The kinds of the table the core compiles: the names are checked against what is really defined. */
@@ -28,7 +29,7 @@ describe('Dictionaries', () => {
 	})
 
 	it('holds the name of every defined kind in both languages', () => {
-		expect(kinds).toHaveLength(23)
+		expect(kinds).toHaveLength(24)
 		for (const def of kinds) {
 			expect(dictionaries.en, def.nameKey).toHaveProperty([def.nameKey])
 			expect(dictionaries.fr, def.nameKey).toHaveProperty([def.nameKey])
@@ -41,9 +42,9 @@ describe('Dictionaries', () => {
 		expect(names.filter((k) => !defined.has(k))).toEqual([])
 	})
 
-	it.each(['en', 'fr'] as const)('gives the 23 kinds 23 different names in %s', (language) => {
+	it.each(['en', 'fr'] as const)('gives the 24 kinds 24 different names in %s', (language) => {
 		const names = kinds.map((d) => nameOf(language, d))
-		expect(new Set(names).size).toBe(23)
+		expect(new Set(names).size).toBe(24)
 	})
 
 	it.each(['en', 'fr'] as const)(
@@ -54,6 +55,7 @@ describe('Dictionaries', () => {
 				const name = nameOf(language, def)
 				if (def.family === 'turf') expect(name, def.key).toBe('Turf')
 				else if (def.family === 'note') expect(name, def.key).toBe('Post-it')
+				else if (def.family === 'person') expect(name, def.key).toBe('Avatar')
 				else expect(name, def.key).toContain(term[def.family])
 			}
 		},
@@ -165,5 +167,66 @@ describe('Lookup', () => {
 	it('falls back to English for a missing key, and never shows a key', () => {
 		const partial = { en: { 'toolbar.save': 'Save' }, fr: {} }
 		expect(translate('fr', 'toolbar.save' as Key, partial)).toBe('Save')
+	})
+})
+
+describe('The avatar controls', () => {
+	const keys = [
+		'palette.family.person',
+		'kind.avatar',
+		'avatar.toolbar',
+		'avatar.face',
+		'avatar.faces',
+		'avatar.role',
+		'avatar.name',
+		'avatar.delete',
+	] as const
+
+	it.each(['en', 'fr'] as const)('are named in %s, with no empty name', (language) => {
+		for (const key of keys) expect(dictionaries[language][key].trim(), key).not.toBe('')
+	})
+
+	it('call the family Avatars and the tile Avatar in both languages', () => {
+		for (const language of ['en', 'fr'] as const) {
+			expect(dictionaries[language]['palette.family.person']).toBe('Avatars')
+			expect(dictionaries[language]['kind.avatar']).toBe('Avatar')
+		}
+	})
+})
+
+describe('The names of the faces', () => {
+	const FACES = join(__dirname, '../../assets/avatars/smyley/flat')
+	const stems = readdirSync(FACES)
+		.filter((f) => f.endsWith('.svg'))
+		.map((f) => f.replace(/\.svg$/, ''))
+		.sort()
+
+	it('are 125 files, the set of the grid', () => {
+		expect(stems).toHaveLength(125)
+	})
+
+	it.each(['en', 'fr'] as const)('give every file a name in %s', (language) => {
+		const missing = stems.filter((stem) => !FACE_NAMES[language][stem])
+		expect(missing).toEqual([])
+	})
+
+	it.each(['en', 'fr'] as const)('name no file that is not in the set, in %s', (language) => {
+		const extra = Object.keys(FACE_NAMES[language]).filter((stem) => !stems.includes(stem))
+		expect(extra).toEqual([])
+	})
+
+	it.each(['en', 'fr'] as const)('are not empty, in %s', (language) => {
+		for (const stem of stems) expect(faceName(language, stem).trim(), stem).not.toBe('')
+	})
+
+	it.each(['en', 'fr'] as const)('do not repeat within a language, in %s', (language) => {
+		const names = stems.map((stem) => faceName(language, stem))
+		const repeated = names.filter((name, i) => names.indexOf(name) !== i)
+		expect(repeated).toEqual([])
+	})
+
+	it('differ between the two languages for most faces', () => {
+		const same = stems.filter((stem) => FACE_NAMES.en[stem] === FACE_NAMES.fr[stem])
+		expect(same.length).toBeLessThan(20)
 	})
 })

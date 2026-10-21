@@ -1,5 +1,6 @@
-import type { ShapeDef } from '../../core-pkg/board'
+import type { Avatar, AvatarSpec, ShapeDef } from '../../core-pkg/board'
 import { iconNode } from '../icons'
+import { faceNode, hasFace } from '../icons/faces'
 import { iconPlacement } from '../icons/placement'
 
 /**
@@ -101,6 +102,64 @@ export function figure(
 	})
 	body.setAttribute('data-part', 'body')
 	return [body]
+}
+
+/**
+ * An avatar drawn in a box of `w` by `h` (a disc: the box is square): the disc, the double ring of
+ * a Lead, and the face of the set at `faceShare` of the diameter, centered (avatar-smileys, design
+ * D3). A Member has a plain disc (P1), a Lead a grey disc with two black rings (P2): the role is
+ * carried by the disc and not by the face (H2). A face the set does not hold is drawn as the
+ * default face; `data-glyph` says which one was drawn. The rings are in document units, so they
+ * follow the zoom with the disc.
+ */
+export function avatarLayer(
+	spec: AvatarSpec,
+	avatar: Avatar | undefined,
+	w: number,
+	h: number,
+): SVGElement[] {
+	const lead = avatar?.lead === true
+	const radius = Math.min(w, h) / 2
+	const center = { cx: w / 2, cy: h / 2 }
+	const nodes: SVGElement[] = []
+	const disc = svg('ellipse', {
+		...center,
+		rx: w / 2,
+		ry: h / 2,
+		fill: lead ? spec.leadFill : spec.memberFill,
+		stroke: 'none',
+	})
+	disc.setAttribute('data-part', 'disc')
+	nodes.push(disc)
+	if (lead) {
+		// One ring on the edge of the disc, one inside it.
+		for (const r of [radius - spec.ringWidth / 2, radius - spec.ringInset]) {
+			const ring = svg('circle', {
+				...center,
+				r,
+				fill: 'none',
+				stroke: spec.ringColor,
+				'stroke-width': spec.ringWidth,
+			})
+			ring.setAttribute('data-part', 'ring')
+			nodes.push(ring)
+		}
+	}
+	const wanted = avatar?.face ?? spec.defaultFace
+	const glyph = hasFace(wanted) ? wanted : spec.defaultFace
+	const face = faceNode(glyph)
+	if (face) {
+		const size = Math.min(w, h) * spec.faceShare
+		face.setAttribute('x', String((w - size) / 2))
+		face.setAttribute('y', String((h - size) / 2))
+		face.setAttribute('width', String(size))
+		face.setAttribute('height', String(size))
+		face.setAttribute('pointer-events', 'none')
+		face.setAttribute('data-part', 'face')
+		face.setAttribute('data-glyph', glyph)
+		nodes.push(face)
+	}
+	return nodes
 }
 
 /**

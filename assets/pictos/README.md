@@ -35,6 +35,10 @@ redistributed in this repository.
 | `ui-member-rule-on.svg` | Member resize switch, on | `scaling` | Lucide 1.55.0 | ISC |
 | `ui-member-rule-off.svg` | Member resize switch, off | `expand` | Lucide 1.55.0 | ISC |
 | `note.svg` | Post-it tile | `sticky-note` | Lucide 1.55.0 | ISC |
+| `ui-role-member.svg` | Role button of an avatar, Member | `user` | Lucide 0.517.0 | ISC |
+| `ui-role-lead.svg` | Role button of an avatar, Lead | `crown` | Lucide 0.517.0 | ISC |
+| `ui-avatar-name.svg` | Name button of an avatar | `pencil` | Lucide 0.517.0 | ISC |
+| `ui-avatar-delete.svg` | Delete button of an avatar | `trash-2` | Lucide 0.517.0 | ISC |
 
 Licenses: see `LICENSE-lucide.txt` (ISC, with MIT portions from Feather) and `LICENSE-tabler.txt` (MIT).
 Replace these placeholders with a final set before the first public release.

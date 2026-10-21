@@ -82,6 +82,13 @@ describe('The keys', () => {
 		for (const key of UI_ICON_KEYS) expect(existsSync(join(PICTOS, `${key}.svg`)), key).toBe(true)
 	})
 
+	it('gives the two states of the role of an avatar two different drawings', () => {
+		const [member, lead] = ['ui-role-member', 'ui-role-lead'].map((k) =>
+			readFileSync(join(PICTOS, `${k}.svg`), 'utf8'),
+		)
+		expect(member).not.toBe(lead)
+	})
+
 	it('gives the four glyphs of the two switches four different drawings', () => {
 		const keys = ['ui-base-rule-on', 'ui-base-rule-off', 'ui-member-rule-on', 'ui-member-rule-off']
 		const drawings = keys.map((k) => readFileSync(join(PICTOS, `${k}.svg`), 'utf8'))

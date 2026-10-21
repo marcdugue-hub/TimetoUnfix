@@ -9,6 +9,8 @@ export class DomMeasure implements ContentMeasure {
 	private readonly element: HTMLDivElement
 	/** The same text with no width given and no break inside a word: its width is the widest word. */
 	private readonly words: HTMLDivElement
+	/** The same text on one line, as wide as its letters: its natural size. */
+	private readonly line: HTMLDivElement
 	private html = ''
 	/** The widest word at each font size for the text now measured: it depends on nothing else. */
 	private readonly wordWidths = new Map<number, number>()
@@ -26,6 +28,12 @@ export class DomMeasure implements ContentMeasure {
 		this.words.style.cssText =
 			'position:fixed;left:-100000px;top:0;visibility:hidden;pointer-events:none;box-sizing:content-box;padding:0;margin:0;width:min-content;overflow-wrap:normal'
 		parent.append(this.words)
+		this.line = document.createElement('div')
+		this.line.className = 'rich-text'
+		this.line.setAttribute('aria-hidden', 'true')
+		this.line.style.cssText =
+			'position:fixed;left:-100000px;top:0;visibility:hidden;pointer-events:none;box-sizing:content-box;padding:0;margin:0;width:max-content;white-space:nowrap'
+		parent.append(this.line)
 	}
 
 	/** Sets the text to measure, as the HTML of `richTextToHtml`. */
@@ -34,6 +42,7 @@ export class DomMeasure implements ContentMeasure {
 		this.html = html
 		this.element.innerHTML = html
 		this.words.innerHTML = html
+		this.line.innerHTML = html
 		this.wordWidths.clear()
 	}
 
@@ -41,6 +50,13 @@ export class DomMeasure implements ContentMeasure {
 		this.element.style.fontSize = `${fontSize}px`
 		this.element.style.width = `${width}px`
 		return this.element.getBoundingClientRect().height
+	}
+
+	/** The size of the text on one line at `fontSize`: the space its letters take. */
+	natural(fontSize: number): { width: number; height: number } {
+		this.line.style.fontSize = `${fontSize}px`
+		const { width, height } = this.line.getBoundingClientRect()
+		return { width, height }
 	}
 
 	wordWidth(fontSize: number): number {

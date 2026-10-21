@@ -5,7 +5,7 @@ Images used or considered by the editor, with the license of each set. Read this
 | Folder | Content | License |
 |---|---|---|
 | [`pictos/`](pictos/README.md) | Placeholder pictograms for Base, Turf, Crews and Forums, and the glyphs of the toolbar and the Post-it tile | ISC (Lucide), MIT (Tabler) |
-| `avatars/smyley/` | Fluent Emoji faces, `flat/` and `color/` styles, 125 faces | MIT |
+| `avatars/smyley/` | Fluent Emoji faces, `flat/` and `color/` styles, 125 faces. **Bundled in the application** (`flat/` only; the build ships the notice as `THIRD_PARTY_NOTICES`) | MIT |
 | `avatars/twemoji/` | Twemoji faces, same 125 faces | CC BY 4.0 (attribution required) |
 | `avatars/openmoji/` | OpenMoji faces, same 125 faces | **CC BY-SA 4.0** (attribution and share-alike) |
 | `avatars/noto-emoji/` | Noto Emoji faces, same 125 faces | Apache-2.0 |
@@ -37,7 +37,7 @@ Needed in the About or Legal screen of the app (and in any release notes) as soo
 
 - **OpenMoji and share-alike.** The app code is meant to be permissive (MIT or Apache-2.0, ADR 0004). Bundling CC BY-SA artwork keeps that artwork under CC BY-SA, and any modified copy too. Whether this also reaches a diagram exported with those faces is a legal question this repository does not answer. Safest default: do not bundle OpenMoji unless the owner accepts share-alike on the assets.
 - **Attribution and exports.** For Twemoji (and OpenMoji), a diagram that embeds the faces redistributes the artwork. Where the credit lives for an exported file (footer, document metadata, nothing) is a product decision.
-- **Fluent Emoji is by Microsoft but is not an Office icon.** It is a separate open-source project under MIT (`github.com/microsoft/fluentui-emoji`). The ban on Microsoft Office icons in `AGENTS.md` and ADR 0004 targets the Office icon library, whose license forbids redistribution. Confirm that the distinction suits the project before shipping this set.
+- **Fluent Emoji is by Microsoft but is not an Office icon.** It is a separate open-source project under MIT (`github.com/microsoft/fluentui-emoji`). The ban on Microsoft Office icons in `AGENTS.md` and ADR 0004 targets the Office icon library, whose license forbids redistribution. **Confirmed by the owner on 2026-10-21** (avatar-smileys): the distinction suits the project, and `smyley/flat/` ships with the application.
 
 ## Avatars
 

@@ -145,3 +145,54 @@ fn replay_with_text_needs_no_browser() {
     );
     assert_replays(f);
 }
+
+/// `board-core` / Avatars replay identically / Replay of the avatars needs no browser.
+#[test]
+fn replay_of_the_avatars_needs_no_browser() {
+    let f = fixtures()
+        .into_iter()
+        .find(|f| f.name == "avatars")
+        .expect("the avatars fixture, recorded by e2e/replay-fixtures.spec.ts");
+    // The size of the name is data in the log, so no layout engine is needed here, and the click
+    // on the name is hit-tested from it.
+    assert!(
+        f.log.iter().any(|i| matches!(i, Input::TextExtent { .. })),
+        "the page reported the drawn size of the name"
+    );
+    for (what, found) in [
+        (
+            "face",
+            f.log
+                .iter()
+                .any(|i| matches!(i, Input::SetAvatarFace { .. })),
+        ),
+        (
+            "role",
+            f.log
+                .iter()
+                .any(|i| matches!(i, Input::SetAvatarLead { .. })),
+        ),
+        (
+            "edit",
+            f.log
+                .iter()
+                .any(|i| matches!(i, Input::EditSelection { .. })),
+        ),
+        (
+            "delete",
+            f.log
+                .iter()
+                .any(|i| matches!(i, Input::DeleteSelection { .. })),
+        ),
+    ] {
+        assert!(found, "the session changes the {what} with a command");
+    }
+    assert!(
+        f.expected.document.shapes.iter().any(|s| s
+            .avatar
+            .as_ref()
+            .is_some_and(|a| a.lead && a.face == "alien")),
+        "the avatar is part of what is replayed"
+    );
+    assert_replays(f);
+}

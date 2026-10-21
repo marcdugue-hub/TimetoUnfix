@@ -1,21 +1,11 @@
 import { Editor } from '@tiptap/core'
 import { Selection } from '@tiptap/pm/state'
 import type { Camera } from '../../core-pkg/board'
+import { textArea } from './area'
 import { fromDoc, toDoc } from './convert'
-import { textExtensions } from './extensions'
+import { plainExtensions, textExtensions } from './extensions'
 import type { TextSpec } from './fit'
 import type { TextCodec, TextLayout } from './layout'
-
-/** The rectangle of the text inside a box: the box less the insets of the kind, in document units. */
-function areaOf(box: { w: number; h: number }, spec: TextSpec) {
-	const { top, right, bottom, left } = spec.area
-	return {
-		x: left,
-		y: top,
-		w: Math.max(0, box.w - left - right),
-		h: Math.max(0, box.h - top - bottom),
-	}
-}
 
 /** The box of the shape being edited, in document units. */
 export interface EditBox {
@@ -54,6 +44,8 @@ export class TextOverlay {
 		private readonly onWheel: (e: WheelEvent) => void,
 		/** A press with the accelerator key on a link of the open text. */
 		private readonly onPress: (e: PointerEvent) => void,
+		/** Enter in a plain text (the name of an avatar) ends the edit. */
+		private readonly onEnter: () => void,
 	) {}
 
 	get id(): string | null {
@@ -66,6 +58,11 @@ export class TextOverlay {
 	 */
 	get drawnHeight(): number {
 		return this.spec?.grow ? Math.max(this.box?.h ?? 0, this.height) : (this.box?.h ?? 0)
+	}
+
+	/** True while the open text is plain: no formatting toolbar is shown for it. */
+	get plain(): boolean {
+		return this.spec?.plain === true
 	}
 
 	/** The editor of the open shape, for the toolbar. */
@@ -98,7 +95,7 @@ export class TextOverlay {
 		this.element = element
 		this.editor = new Editor({
 			element,
-			extensions: textExtensions(spec.align),
+			extensions: spec.plain ? plainExtensions(this.onEnter) : textExtensions(spec.align),
 			content: toDoc(this.codec.read(text), spec.align),
 			editorProps: {
 				attributes: {
@@ -126,7 +123,7 @@ export class TextOverlay {
 		const element = this.element
 		if (!element) return
 		this.box = box
-		const area = this.spec ? areaOf({ w: box.w, h: this.drawnHeight }, this.spec) : null
+		const area = this.spec ? textArea(this.spec, box.w, this.drawnHeight) : null
 		const left = area?.x ?? 0
 		const top = area?.y ?? 0
 		element.style.left = `${(box.x + left - camera.x) * camera.zoom}px`
@@ -142,7 +139,7 @@ export class TextOverlay {
 		if (!editor || !box || !spec) return { text: '', minHeight: 0 }
 		const text = this.codec.write(fromDoc(editor.getJSON()))
 		// Only a text that grows its shape reports a height; the core ignores it for a label.
-		const minHeight = spec.grow ? this.layout.needed(spec, text, areaOf(box, spec).w) : 0
+		const minHeight = spec.grow ? this.layout.needed(spec, text, textArea(spec, box.w, box.h).w) : 0
 		return { text, minHeight }
 	}
 
@@ -165,13 +162,15 @@ export class TextOverlay {
 		const { editor, box, spec, element } = this
 		if (!editor || !box || !spec || !element) return 0
 		const text = this.codec.write(fromDoc(editor.getJSON()))
-		const area = areaOf(box, spec)
+		const area = textArea(spec, box.w, box.h)
 		const size = this.layout.fit(spec, text, area.w, area.h)
 		const dom = editor.view.dom as HTMLElement
 		dom.style.fontSize = `${size}px`
 		dom.style.padding = `${spec.padding}px`
 		dom.style.color = spec.color
 		dom.style.textAlign = spec.align
+		// A plain text is one line, cut at the edge of its field like the drawn one.
+		if (spec.plain) dom.style.whiteSpace = 'nowrap'
 		dom.setAttribute('data-fontsize', String(size))
 		if (spec.grow) {
 			this.height = Math.max(box.h, this.layout.needed(spec, text, area.w))
