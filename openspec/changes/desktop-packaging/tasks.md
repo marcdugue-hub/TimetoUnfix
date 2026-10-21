@@ -2,13 +2,13 @@
 
 ## 1. Version and tag check (pure logic, tests first)
 
-- [ ] 1.1 Write the failing Vitest test `scripts/release-tag.test.ts` named after the spec ("A release is built from a version tag › The tag and the version agree / The tag and the version disagree / A pre-release tag"), and watch it fail; add `scripts/**/*.test.ts` to the Vitest `include` and `scripts` to `tsconfig.json`
-- [ ] 1.2 Implement `scripts/release-tag.ts` (check function, a CLI entry that prints both versions on failure and writes `prerelease=true|false` to `$GITHUB_OUTPUT`); verify `npm run test:unit` passes and `node scripts/release-tag.ts v0.0.0` passes locally
+- [x] 1.1 Write the failing Vitest test `scripts/release-tag.test.ts` named after the spec ("A release is built from a version tag › The tag and the version agree / The tag and the version disagree / A pre-release tag"), and watch it fail; add `scripts/**/*.test.ts` to the Vitest `include` and `scripts` to `tsconfig.json`
+- [x] 1.2 Implement `scripts/release-tag.ts` (check function, a CLI entry that prints both versions on failure and writes `prerelease=true|false` to `$GITHUB_OUTPUT`); verify `npm run test:unit` passes and `node scripts/release-tag.ts v0.0.0` passes locally
 
 ## 2. Packaged smoke tests (written before the config makes them pass)
 
-- [ ] 2.1 Add `playwright.packaged.config.ts`, the helper `e2e-packaged/helpers/app.ts` (`TTUFX_APP`, `--lang=en-US`, `APPIMAGE_EXTRACT_AND_RUN=1` for an AppImage, dialog stub imported from `e2e-desktop/helpers/`) and the script `test:packaged`; verify `npx playwright test --project=chromium --list` still never lists these files and `npm run typecheck` is green
-- [ ] 2.2 Write the failing tests, named "<Requirement> › <Scenario>" as in the spec: "The packaged app is the editor" (starts with its core and a palette drag creates a shape; nothing is loaded from the network; Save writes a file from the package, read back with `fflate`; names itself, name and `package.json` version), "A packaged build has no test hook and no developer tools" (both scenarios, the app started with `TTUFX_E2E=1`), "The package carries the license notices" (both scenarios: files listed next to the executable and in resources, `THIRD_PARTY_NOTICES` fetched as text from the page). Verify they fail with no package (clear error naming `TTUFX_APP`)
+- [x] 2.1 Add `playwright.packaged.config.ts`, the helper `e2e-packaged/helpers/app.ts` (`TTUFX_APP`, `--lang=en-US`, `APPIMAGE_EXTRACT_AND_RUN=1` for an AppImage, dialog stub imported from `e2e-desktop/helpers/`) and the script `test:packaged`; verify `npx playwright test --project=chromium --list` still never lists these files and `npm run typecheck` is green
+- [x] 2.2 Write the failing tests, named "<Requirement> › <Scenario>" as in the spec: "The packaged app is the editor" (starts with its core and choosing a palette tile and clicking the board creates a shape (the palette arms a tool, it has no drag); nothing is loaded from the network; Save writes a file from the package, read back with `fflate`; names itself, name and `package.json` version), "A packaged build has no test hook and no developer tools" (both scenarios, the app started with `TTUFX_E2E=1`), "The package carries the license notices" (both scenarios: files listed next to the executable and in resources, `THIRD_PARTY_NOTICES` fetched as text from the page). Verify they fail with no package (clear error naming `TTUFX_APP`)
 
 ## 3. Packaging configuration
 

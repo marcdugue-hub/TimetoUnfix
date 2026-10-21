@@ -12,7 +12,7 @@ The system SHALL produce, for macOS, Windows and Linux, a package that starts th
 
 #### Scenario: The package starts with its core
 - **WHEN** the packaged app is started
-- **THEN** one window opens, the board is drawn, a shape dragged from the palette onto the board appears there, and the page reports no loading error
+- **THEN** one window opens, the board is drawn, a shape chosen in the palette and placed on the board appears there, and the page reports no loading error
 
 #### Scenario: Nothing is loaded from the network
 - **WHEN** the packaged app starts and the board is used

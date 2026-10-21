@@ -17,8 +17,11 @@
 		"src",
 		"e2e",
 		"e2e-desktop",
+		"e2e-packaged",
+		"scripts",
 		"vite.config.ts",
 		"playwright.config.ts",
-		"playwright.desktop.config.ts"
+		"playwright.desktop.config.ts",
+		"playwright.packaged.config.ts"
 	]
 }

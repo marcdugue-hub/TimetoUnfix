@@ -1,0 +1,124 @@
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { expect, test } from '@playwright/test'
+import { readTtufx } from '../e2e/helpers/files'
+import { stubDialogs } from '../e2e-desktop/helpers/dialogs'
+import pkg from '../package.json' with { type: 'json' }
+import { editorReady, launchPackaged } from './helpers/app'
+
+/** Places a Value Stream Crew on the board the way a user does: choose the tile, click the board. */
+async function placeShape(page: import('@playwright/test').Page): Promise<void> {
+	await page.getByTestId('palette-crewBar').click()
+	await page.getByTestId('board').click({ position: { x: 500, y: 350 } })
+}
+
+test.describe('The packaged app is the editor', () => {
+	test('The package starts with its core', async () => {
+		const { app, page, problems } = await launchPackaged()
+		try {
+			await editorReady(page)
+			expect(app.windows()).toHaveLength(1)
+			await expect(page.getByTestId('board')).toBeVisible()
+			await placeShape(page)
+			await expect(page.locator('[data-shape-id]')).toHaveCount(1)
+			expect(problems).toEqual([])
+		} finally {
+			await app.close()
+		}
+	})
+
+	test('Nothing is loaded from the network', async () => {
+		const { app, page, requests } = await launchPackaged()
+		try {
+			await editorReady(page)
+			await placeShape(page)
+			await expect(page.locator('[data-shape-id]')).toHaveCount(1)
+			expect(requests.length).toBeGreaterThan(0)
+			expect(requests.filter((u) => !u.startsWith('app://ttufx/'))).toEqual([])
+			// The core itself came out of the package, through the application protocol.
+			expect(requests.some((u) => u.endsWith('.wasm'))).toBe(true)
+		} finally {
+			await app.close()
+		}
+	})
+
+	test('Save writes a file from the package', async () => {
+		const { app, page } = await launchPackaged()
+		const dialogs = await stubDialogs(app)
+		try {
+			await editorReady(page)
+			await placeShape(page)
+			await expect(page.locator('[data-shape-id]')).toHaveCount(1)
+			const path = join(dialogs.dir, 'plan.ttufx')
+			await dialogs.answerSave(path)
+			await page.getByRole('button', { name: 'Save', exact: true }).click()
+			await expect
+				.poll(async () => {
+					try {
+						return (await readTtufx(new Uint8Array(await readFile(path)))).document.shapes.length
+					} catch {
+						return null
+					}
+				})
+				.toBe(1)
+			const saved = readTtufx(new Uint8Array(await readFile(path)))
+			expect(saved.manifest.format).toBe('ttufx')
+			expect(saved.names).toContain('document.json')
+		} finally {
+			await app.close()
+			await dialogs.dispose()
+		}
+	})
+
+	test('The package names itself', async () => {
+		const { app, page } = await launchPackaged()
+		try {
+			await editorReady(page)
+			const identity = await app.evaluate(({ app: a }) => ({
+				name: a.getName(),
+				version: a.getVersion(),
+				packaged: a.isPackaged,
+			}))
+			expect(identity).toEqual({ name: 'unFIX board', version: pkg.version, packaged: true })
+		} finally {
+			await app.close()
+		}
+	})
+})
+
+test.describe('A packaged build has no test hook and no developer tools', () => {
+	test('The test launch setting is ignored', async () => {
+		const { app, page } = await launchPackaged({ testSetting: true })
+		try {
+			await editorReady(page)
+			expect(await page.evaluate(() => window.__e2e)).toBeUndefined()
+			expect(page.url()).not.toContain('e2e')
+		} finally {
+			await app.close()
+		}
+	})
+
+	test('No developer tools menu', async () => {
+		const { app, page } = await launchPackaged({ testSetting: true })
+		try {
+			await editorReady(page)
+			const items = await app.evaluate(({ Menu }) => {
+				type Item = { id?: string; role?: string; label: string; submenu?: { items: Item[] } }
+				const out: { id: string; role: string; label: string }[] = []
+				const walk = (list: Item[]) => {
+					for (const i of list) {
+						out.push({ id: i.id ?? '', role: i.role ?? '', label: i.label })
+						if (i.submenu) walk(i.submenu.items)
+					}
+				}
+				walk((Menu.getApplicationMenu()?.items ?? []) as unknown as Item[])
+				return out
+			})
+			expect(items.length).toBeGreaterThan(0)
+			expect(items.filter((i) => i.id === 'devtools' || /devtools/i.test(i.role))).toEqual([])
+			expect(items.filter((i) => i.label === 'View')).toEqual([])
+		} finally {
+			await app.close()
+		}
+	})
+})
