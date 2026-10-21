@@ -48,7 +48,7 @@ Working rules for this change:
 
 ## 6. Linux CI (risk g)
 
-- [ ] 6.1 Add the `desktop` job to `.github/workflows/e2e.yml` (Node, Rust, `npm ci`, `npm run build`, `build:electron`, `xvfb-run -a npx playwright test --project=electron`, trace upload on failure) and `ELECTRON_SKIP_BINARY_DOWNLOAD=1` in `ci.yml` and in the Chromium job; verify the YAML is valid (`actionlint` if available) and that a docs-only change still runs none of them
+- [x] 6.1 Add the `desktop` job to `.github/workflows/e2e.yml` (Node, Rust, `npm ci`, `npm run build`, `build:electron`, `xvfb-run -a npx playwright test --project=electron`, trace upload on failure) and `ELECTRON_SKIP_BINARY_DOWNLOAD=1` in `ci.yml` and in the Chromium job; verify the YAML is valid (`actionlint` if available) and that a docs-only change still runs none of them
 - [ ] 6.2 Push the branch (apply step), run the job, and record in the findings whether Electron starts on the runner without `--no-sandbox`; if not, apply the remedies of design D7 in order and record which one worked; verify the job is green and note its duration
 
 ## 7. Findings and decisions
