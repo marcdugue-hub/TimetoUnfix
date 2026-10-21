@@ -22,6 +22,9 @@ on:
       - ".githooks/**"
       - ".github/workflows/ci.yml"
       - ".github/workflows/guard.yml"
+      - ".github/workflows/package.yml"
+      - ".github/workflows/package-smoke.yml"
+      - ".github/workflows/package-linux.yml"
   push:
     branches: [main]
     paths-ignore:
@@ -39,6 +42,9 @@ on:
       - ".githooks/**"
       - ".github/workflows/ci.yml"
       - ".github/workflows/guard.yml"
+      - ".github/workflows/package.yml"
+      - ".github/workflows/package-smoke.yml"
+      - ".github/workflows/package-linux.yml"
 
 concurrency:
   group: e2e-${{ github.ref }}

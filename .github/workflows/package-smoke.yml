@@ -1,0 +1,53 @@
+# The cheap packaging check (decision 0019): the Linux half only (build once, package, smoke-test
+# the AppImage). On main, so that packaging cannot rot unseen, with the same deny-list as e2e.yml
+# plus the workflows that cannot change what is packaged. On a pull request it runs only when a
+# file that can break packaging is touched (an allow-list on purpose: the point is to catch a
+# packaging break before the merge, not to run on every change).
+name: Package smoke
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "openspec/**"
+      - "unfix/**"
+      - "ops/**"
+      - "assets/**"
+      - ".claude/**"
+      - ".agents/**"
+      - ".opencode/**"
+      - "**/*.md"
+      - "biome.json"
+      - ".gitignore"
+      - ".githooks/**"
+      - ".github/workflows/ci.yml"
+      - ".github/workflows/guard.yml"
+      - ".github/workflows/e2e.yml"
+      - ".github/workflows/package.yml"
+  pull_request:
+    paths:
+      - "electron-builder.yml"
+      - "package.json"
+      - "package-lock.json"
+      - "build/**"
+      - "electron/**"
+      - "e2e-packaged/**"
+      - "playwright.packaged.config.ts"
+      - "scripts/**"
+      - "vite.config.ts"
+      - ".github/workflows/package-smoke.yml"
+      - ".github/workflows/package-linux.yml"
+      - ".github/workflows/package.yml"
+
+concurrency:
+  group: package-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Package (Linux)
+    uses: ./.github/workflows/package-linux.yml
