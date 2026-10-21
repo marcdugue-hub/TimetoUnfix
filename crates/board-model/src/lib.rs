@@ -11,8 +11,8 @@ use tsify::Tsify;
 pub mod definitions;
 
 pub use definitions::{
-    Definitions, Family, IconAnchor, IconSpec, Insets, Primitive, ResizeSpec, Role, ShapeDef, Size,
-    Style, TextAlign, TextSpec, definition,
+    AvatarSpec, Definitions, Family, IconAnchor, IconSpec, Insets, Primitive, ResizeSpec, Role,
+    ShapeDef, Size, Style, TextAlign, TextPlacement, TextSpec, definition,
 };
 
 /// Stable identifier of a shape. Ids come from the seeded document, never from a random source.
@@ -44,6 +44,24 @@ impl KindId {
     }
 }
 
+/// What makes a shape a person: the face drawn on its disc and its role. The model holds the name
+/// of the face (a file stem of `assets/avatars/smyley/flat/`) and no image: the page owns the
+/// images, as it owns the pictograms. A Member writes no role.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct Avatar {
+    pub face: String,
+    /// The Lead look (a grey disc with a double ring, P2). Written only when true.
+    #[serde(default, skip_serializing_if = "is_false")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub lead: bool,
+}
+
+fn is_false(value: &bool) -> bool {
+    !*value
+}
+
 /// A shape. Positions are absolute document coordinates; `parent` only records membership.
 /// The box is placed at `(x, y)` and rotated about that point.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -66,6 +84,11 @@ pub struct Shape {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub text: Option<String>,
+    /// The face and the role of an avatar. A shape that is not an avatar writes no field, so that a
+    /// document with no avatar is written exactly as before.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub avatar: Option<Avatar>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -159,6 +182,7 @@ mod tests {
             h: 10.0,
             rotation: 0.0,
             text: None,
+            avatar: None,
         }
     }
 
@@ -268,5 +292,74 @@ mod tests {
         assert_eq!(back, s);
         assert_eq!(back.x.to_bits(), s.x.to_bits());
         assert_eq!(back.h.to_bits(), s.h.to_bits());
+    }
+
+    fn avatar_shape(face: &str, lead: bool) -> Shape {
+        Shape {
+            avatar: Some(Avatar {
+                face: face.to_owned(),
+                lead,
+            }),
+            ..shape("a", "avatar", None)
+        }
+    }
+
+    #[test]
+    fn a_member_avatar_writes_its_face_and_no_role() {
+        let json = serde_json::to_string(&avatar_shape("alien", false)).unwrap();
+        assert!(json.contains(r#""avatar":{"face":"alien"}"#), "{json}");
+        assert!(!json.contains("lead"), "{json}");
+    }
+
+    #[test]
+    fn a_lead_avatar_writes_lead_true() {
+        let json = serde_json::to_string(&avatar_shape("alien", true)).unwrap();
+        assert!(
+            json.contains(r#""avatar":{"face":"alien","lead":true}"#),
+            "{json}"
+        );
+    }
+
+    #[test]
+    fn an_avatar_reads_back_the_same() {
+        for lead in [false, true] {
+            let s = avatar_shape("grinning-face", lead);
+            let back: Shape = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+            assert_eq!(back, s);
+        }
+        let back: Shape = serde_json::from_str(
+            r#"{"id":"a","kind":"avatar","x":0,"y":0,"w":40,"h":40,"avatar":{"face":"x"}}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            back.avatar,
+            Some(Avatar {
+                face: "x".to_owned(),
+                lead: false
+            })
+        );
+    }
+
+    #[test]
+    fn a_shape_that_is_not_an_avatar_writes_no_avatar_key() {
+        for kind in ["base", "crewBar", "postIt"] {
+            let json = serde_json::to_string(&shape("a", kind, None)).unwrap();
+            assert!(!json.contains("avatar"), "{json}");
+        }
+    }
+
+    #[test]
+    fn a_document_with_no_avatar_reads_and_writes_unchanged() {
+        let text = r#"{"shapes":[{"id":"a","kind":"base","parent":null,"x":0.0,"y":0.0,"w":10.0,"h":10.0,"rotation":0.0}],"settings":{"nonOverlap":true,"memberNonOverlap":true},"nextId":0,"assets":[]}"#;
+        let doc: Document = serde_json::from_str(text).unwrap();
+        assert_eq!(doc.shapes[0].avatar, None);
+        assert_eq!(serde_json::to_string(&doc).unwrap(), text);
+    }
+
+    #[test]
+    fn an_unknown_face_is_kept_as_it_is() {
+        let s = avatar_shape("no-such-face", false);
+        let back: Shape = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+        assert_eq!(back.avatar.unwrap().face, "no-such-face");
     }
 }

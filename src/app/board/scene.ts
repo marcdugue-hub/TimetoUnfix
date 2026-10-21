@@ -1,6 +1,7 @@
 import type { Camera, Delta, Outline, Shape, ShapeDef } from '../../core-pkg/board'
+import { textArea } from '../text/area'
 import type { TextLayout } from '../text/layout'
-import { figure, iconLayer, svg } from './figure'
+import { avatarLayer, figure, iconLayer, svg } from './figure'
 
 const XHTML_NS = 'http://www.w3.org/1999/xhtml'
 
@@ -10,16 +11,6 @@ function degrees(radians: number): number {
 
 function placement(s: { x: number; y: number; rotation: number }): string {
 	return `translate(${s.x} ${s.y}) rotate(${degrees(s.rotation)})`
-}
-
-/** The rectangle of the text of a shape: its box less the insets of its kind (the pictogram stays outside). */
-export function labelArea(
-	spec: NonNullable<ShapeDef['text']>,
-	w: number,
-	h: number,
-): { x: number; y: number; w: number; h: number } {
-	const { top, right, bottom, left } = spec.area
-	return { x: left, y: top, w: Math.max(0, w - left - right), h: Math.max(0, h - top - bottom) }
 }
 
 interface Outlined {
@@ -159,12 +150,19 @@ export class Scene {
 		}
 		const h = this.heightOf(s.id, s.h)
 		const hidden = this.editing === s.id
-		const content = `${s.w},${h},${s.h},${s.text ?? ''},${hidden}`
+		const content = `${s.w},${h},${s.h},${s.text ?? ''},${hidden},${s.avatar?.face ?? ''},${s.avatar?.lead ?? false}`
 		if (entry.content !== content) {
 			entry.content = content
 			const def = this.definitions.get(s.kind)
+			// An avatar is a disc with a face; its group says which face and which role it draws, so
+			// that a test reads what is drawn and not the pixels.
+			const person = def?.avatar
+			if (person) {
+				entry.node.setAttribute('data-face', s.avatar?.face ?? person.defaultFace)
+				entry.node.setAttribute('data-role', s.avatar?.lead ? 'lead' : 'member')
+			}
 			entry.node.replaceChildren(
-				...figure(def, s.w, h, false),
+				...(person ? avatarLayer(person, s.avatar, s.w, h) : figure(def, s.w, h, false)),
 				...iconLayer(def, s.w, h),
 				...this.textNodes(s, h, hidden),
 			)
@@ -183,7 +181,7 @@ export class Scene {
 		if (!spec) return []
 		const text = s.text ?? ''
 		if (text === '' && !spec.grow) return []
-		const area = labelArea(spec, s.w, h)
+		const area = textArea(spec, s.w, h)
 		const size = this.layout.fit(spec, text, area.w, area.h)
 		const object = svg('foreignObject', {
 			'data-part': 'label',
@@ -197,12 +195,19 @@ export class Scene {
 		div.className = 'rich-text'
 		div.setAttribute('data-testid', `text-${s.id}`)
 		div.setAttribute('data-fontsize', String(size))
-		// A label is cut at the edge of its area: the box is the area and nothing overflows it.
+		// A label is cut at the edge of its area: the box is the area and nothing overflows it. A
+		// plain name (below its shape) is one line with the alignment of its kind, as the editor.
 		const clip = spec.grow ? '' : ';overflow:hidden'
-		div.style.cssText = `box-sizing:border-box;width:${area.w}px;height:${area.h}px;padding:${spec.padding}px;font-size:${size}px;color:${spec.color}${clip}${hidden ? ';visibility:hidden' : ''}`
+		const line = spec.plain ? `;white-space:nowrap;text-align:${spec.align}` : ''
+		div.style.cssText = `box-sizing:border-box;width:${area.w}px;height:${area.h}px;padding:${spec.padding}px;font-size:${size}px;color:${spec.color}${clip}${line}${hidden ? ';visibility:hidden' : ''}`
 		div.innerHTML = text === '' ? '<p><br></p>' : this.layout.htmlOf(text)
 		object.append(div)
 		return [object]
+	}
+
+	/** The last data of a drawn shape. */
+	dataOf(id: string): Shape | undefined {
+		return this.data.get(id)
 	}
 
 	/** The text string of a drawn shape, or the empty string. */
@@ -214,7 +219,7 @@ export class Scene {
 	fitFor(kind: string, text: string, w: number, h: number): number | undefined {
 		const spec = this.definitions.get(kind)?.text
 		if (!spec) return undefined
-		const area = labelArea(spec, w, h)
+		const area = textArea(spec, w, h)
 		return this.layout.fitNow(spec, text, area.w, area.h)
 	}
 
@@ -228,6 +233,19 @@ export class Scene {
 		const shape = this.data.get(id)
 		const spec = shape && this.definitions.get(shape.kind)?.text
 		return shape && spec?.grow ? this.layout.needed(spec, shape.text ?? '', width) : undefined
+	}
+
+	/**
+	 * The space the name of a drawn shape takes, for a kind that draws its text below its shape, or
+	 * `undefined` for anything else. The page hands it to the core as data (`TextExtent`), because
+	 * the core has no layout.
+	 */
+	extentOf(id: string): { text: string; width: number; height: number } | undefined {
+		const shape = this.data.get(id)
+		const spec = shape && this.definitions.get(shape.kind)?.text
+		if (!shape?.text || !spec || spec.placement.type !== 'below') return undefined
+		const area = textArea(spec, shape.w, shape.h)
+		return { text: shape.text, ...this.layout.extent(spec, shape.text, area.w, area.h) }
 	}
 
 	private drawOutlines(selection: Outline[]): void {

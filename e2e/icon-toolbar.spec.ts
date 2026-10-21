@@ -45,6 +45,7 @@ const KINDS = [
 	'crewExperience',
 	'crewPartnership',
 	'crewCapability',
+	'avatar',
 	'postIt',
 ]
 
@@ -83,7 +84,7 @@ test.describe('The toolbar shows icons, not text', () => {
 		const names = await page
 			.locator('[data-testid="toolbar"] button, [data-testid="palette"] button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label') ?? ''))
-		expect(names).toHaveLength(5 + 23)
+		expect(names).toHaveLength(5 + 24)
 		expect(names.every((n) => n.trim() !== '')).toBe(true)
 		await expect(page.getByRole('button', { name: 'Open', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible()
@@ -155,6 +156,7 @@ test.describe('The palette is a side panel of tiles grouped by family', () => {
 			['forum', 10],
 			['turf', 1],
 			['crew', 7],
+			['person', 1],
 			['note', 1],
 		] as const) {
 			await expect(page.getByTestId(`palette-group-${family}`).locator('button')).toHaveCount(count)
@@ -202,6 +204,11 @@ test.describe('The palette is a side panel of tiles grouped by family', () => {
 		const shapes = await readShapes(page)
 		expect(shapes.map((s) => s.kind)).toEqual(['baseStronglyAligned'])
 		expect(await pressedTools(page)).toEqual([])
+	})
+
+	test('The avatar tile arms the avatar tool', async ({ page }) => {
+		await tile(page, 'avatar').click()
+		expect(await pressedTools(page)).toEqual(['avatar'])
 	})
 
 	test('Pressing another tile replaces the tool', async ({ page }) => {
@@ -386,5 +393,32 @@ test.describe('The toolbar commands keep their behavior', () => {
 		await chooseLanguage(page, 'Français')
 		expect(await editingId(page)).toBe('C')
 		expect(await editorText(page)).toBe('Team')
+	})
+})
+
+test.describe('The avatar tile shows the default smiley', () => {
+	test('The avatar tile shows the default face', async ({ page }) => {
+		const avatarTile = tile(page, 'avatar')
+		await expect(avatarTile.locator('[data-part="disc"]')).toHaveAttribute('fill', '#ffffff')
+		await expect(avatarTile.locator('[data-part="ring"]')).toHaveCount(0)
+		await expect(avatarTile.locator('[data-part="face"]')).toHaveAttribute(
+			'data-glyph',
+			'grinning-face',
+		)
+		expect(await avatarTile.evaluate((n) => n.textContent?.trim())).toBe('')
+	})
+
+	test('The avatar tile has a name', async ({ browser }) => {
+		for (const [locale, family] of [
+			['fr-FR', 'Avatars'],
+			['en-US', 'Avatars'],
+		] as const) {
+			const context = await browser.newContext({ locale })
+			const page = await context.newPage()
+			await openEditor(page)
+			await expect(tile(page, 'avatar')).toHaveAttribute('aria-label', 'Avatar')
+			await expect(page.getByTestId('palette-group-person')).toHaveAttribute('aria-label', family)
+			await context.close()
+		}
 	})
 })

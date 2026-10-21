@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import type { OpenCode, ShapeDef } from '../core-pkg/board'
 import { webHost } from '../host/web'
 import { detectLanguage, type Key, type Language, translate } from '../i18n'
-import { BoardGateway, type EditSession } from './board/gateway'
+import { AvatarToolbar } from './AvatarToolbar'
+import { type AvatarSession, BoardGateway, type EditSession } from './board/gateway'
 import { DEMO_DOCUMENT } from './demo-document'
 import { exposeE2E, isE2E } from './e2e-hook'
 import { Palette } from './Palette'
@@ -25,6 +26,7 @@ export function BoardPage() {
 	const [tool, setTool] = useState<string | null>(null)
 	const [alertCode, setAlertCode] = useState<OpenCode | null>(null)
 	const [session, setSession] = useState<EditSession | null>(null)
+	const [avatar, setAvatar] = useState<AvatarSession | null>(null)
 	// The language is session state of the page: outside the document, the core and the history.
 	const [language, setLanguage] = useState<Language>(() => detectLanguage(host.locale()))
 	const t = (key: Key) => translate(language, key)
@@ -49,6 +51,7 @@ export function BoardPage() {
 				setTool(s.tool)
 				setAlertCode(s.alert)
 				setSession(s.editing)
+				setAvatar(s.avatar)
 			})
 			detach = c.attach()
 			c.seed(isE2E() ? { shapes: [] } : DEMO_DOCUMENT)
@@ -85,7 +88,19 @@ export function BoardPage() {
 						touchAction: 'none',
 					}}
 				/>
-				{session && <TextToolbar session={session} t={t} />}
+				{session && !session.plain && <TextToolbar session={session} t={t} />}
+				{avatar && (
+					<AvatarToolbar
+						key={avatar.id}
+						session={avatar}
+						language={language}
+						t={t}
+						onFace={(face) => gateway.current?.setAvatarFace(face)}
+						onRole={(lead) => gateway.current?.setAvatarLead(lead)}
+						onName={() => gateway.current?.editSelection()}
+						onDelete={() => gateway.current?.deleteSelection()}
+					/>
+				)}
 			</div>
 			<Toolbar
 				language={language}

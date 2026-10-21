@@ -33,6 +33,7 @@ mod tests {
             h: 10.0,
             rotation: 0.0,
             text: None,
+            avatar: None,
         }
     }
 

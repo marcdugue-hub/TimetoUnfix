@@ -32,7 +32,7 @@ impl From<OpenError> for OpenCode {
 #[derive(Debug, Clone, PartialEq, Serialize, Tsify)]
 #[serde(rename_all = "camelCase")]
 pub enum OpenResult {
-    Ok(Delta),
+    Ok(Box<Delta>),
     Error(OpenCode),
 }
 
@@ -106,7 +106,7 @@ impl Board {
     /// refusal returns its code and leaves the session as it was.
     pub fn open(&mut self, bytes: &[u8]) -> Result<Ts<OpenResult>, JsError> {
         let result = match file::open_bytes(&mut self.editor, bytes) {
-            Ok(delta) => OpenResult::Ok(delta),
+            Ok(delta) => OpenResult::Ok(Box::new(delta)),
             Err(e) => OpenResult::Error(e.into()),
         };
         Ok(result.into_ts()?)

@@ -10,6 +10,7 @@ import { Text } from '@tiptap/extension-text'
 import { TextAlign } from '@tiptap/extension-text-align'
 import { Underline } from '@tiptap/extension-underline'
 import { UndoRedo } from '@tiptap/extensions'
+import { Plugin } from '@tiptap/pm/state'
 import type { Align } from '../../core-pkg/board'
 import { Blocks } from './blocks'
 
@@ -77,3 +78,46 @@ const ShiftEnter = Extension.create({
 		}
 	},
 })
+
+/** A text on one line: a line feed, with the spaces around it, becomes one space. */
+export function singleLine(text: string): string {
+	return text.replace(/\s*[\r\n]+\s*/g, ' ')
+}
+
+/**
+ * The extensions of a plain text (avatar-smileys, design D4): the name of an avatar. A document of
+ * paragraphs of text and nothing else: no mark, no block, no alignment, so that what is typed
+ * stays as typed. Enter ends the edit (`onEnter`) instead of starting a line, and a pasted line
+ * feed becomes a space.
+ */
+export function plainExtensions(onEnter: () => void): AnyExtension[] {
+	return [
+		Document,
+		Paragraph,
+		Text,
+		UndoRedo,
+		Extension.create({
+			name: 'singleLine',
+			// Before the keymap of the editor, whose Enter splits the paragraph.
+			priority: 1000,
+			addProseMirrorPlugins() {
+				return [
+					new Plugin({
+						props: {
+							// Enter (with or without Shift) ends the edit. The key stops here: it must not reach
+							// the board, whose Enter would open the shape that has just been closed.
+							handleKeyDown: (_view, event) => {
+								if (event.key !== 'Enter') return false
+								event.preventDefault()
+								event.stopPropagation()
+								onEnter()
+								return true
+							},
+							transformPastedText: singleLine,
+						},
+					}),
+				]
+			},
+		}),
+	]
+}

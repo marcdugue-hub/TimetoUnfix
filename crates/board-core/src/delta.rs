@@ -69,4 +69,11 @@ pub struct Delta {
     /// The shape under a resize that has started, so that the page can measure its text at the
     /// new width and hand the measure back (`Input::TextMeasured`).
     pub resizing: Option<ShapeId>,
+    /// A drag of the selection is running, so that the page hides what it shows next to the selected
+    /// shape (the toolbar of an avatar) until the drop.
+    pub dragging: bool,
+    /// The shapes whose drawn text the page must measure and report (`Input::TextExtent`): a kind
+    /// that draws its text outside its box, whose text is new. Each shape is listed once per
+    /// change of its text.
+    pub measure: Vec<ShapeId>,
 }

@@ -34,6 +34,8 @@ pub enum Family {
     Forum,
     Turf,
     Crew,
+    /// The people: the avatar.
+    Person,
     Note,
 }
 
@@ -90,6 +92,18 @@ pub enum TextAlign {
     Center,
 }
 
+/// Where the text area of a kind lies relative to its box.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum TextPlacement {
+    /// The box less the insets of the kind (every kind but the avatar).
+    Inside,
+    /// Outside the box, under it: a rectangle `width` wide, centered on the box, starting `gap`
+    /// under it, one line high (the name of an avatar, avatar-smileys, design D4).
+    Below { gap: f64, width: f64 },
+}
+
 /// How the text of a kind is fitted to its box and where it sits (rich-post-it, design D1; labels:
 /// unfix-shapes-icon-toolbar, design D1 and D6). A kind with this part opens for editing and draws
 /// text. The font size is derived from it and never stored.
@@ -116,6 +130,11 @@ pub struct TextSpec {
     pub grow: bool,
     /// The edit mode opens at the end of the creation of the shape.
     pub opens_on_create: bool,
+    /// Where the text area lies: inside the box (`area` gives its insets) or under it.
+    pub placement: TextPlacement,
+    /// The text has no formatting and one line: the editor holds no mark and no block, and a line
+    /// feed becomes a space (the name of an avatar).
+    pub plain: bool,
 }
 
 /// Where the pictogram of a shape sits. The anchor is given by the kind, not by the proportions.
@@ -157,6 +176,26 @@ pub struct ResizeSpec {
     pub min_h: f64,
 }
 
+/// A kind with this part is an avatar: a smiley on a disc whose look carries the role. The model
+/// holds colors and shares and no image: the page owns the faces (avatar-smileys, design D1).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct AvatarSpec {
+    /// Face given at creation: a file stem of `assets/avatars/smyley/flat/`.
+    pub default_face: &'static str,
+    /// Fill of the disc of a Member (P1) and of a Lead (P2).
+    pub member_fill: &'static str,
+    pub lead_fill: &'static str,
+    /// The double ring of a Lead: its color, its width and how far the inner circle sits inside the
+    /// edge, in document units.
+    pub ring_color: &'static str,
+    pub ring_width: f64,
+    pub ring_inset: f64,
+    /// The share of the diameter of the disc that the face takes.
+    pub face_share: f64,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 #[cfg_attr(feature = "ts", derive(Tsify))]
 #[serde(rename_all = "camelCase")]
@@ -180,6 +219,9 @@ pub struct ShapeDef {
     /// Present when the kind can be resized.
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub resize: Option<ResizeSpec>,
+    /// Present when the kind is an avatar.
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub avatar: Option<AvatarSpec>,
 }
 
 // ---------------------------------------------------------------------- rows
@@ -218,6 +260,8 @@ const fn label(area: Insets, align: TextAlign, color: &'static str, padding: f64
         color,
         grow: false,
         opens_on_create: false,
+        placement: TextPlacement::Inside,
+        plain: false,
     }
 }
 
@@ -269,6 +313,7 @@ const fn base(
             4.0,
         )),
         resize: None,
+        avatar: None,
     }
 }
 
@@ -306,6 +351,7 @@ const fn forum(
             4.0,
         )),
         resize: Some(MIN_SIZE),
+        avatar: None,
     }
 }
 
@@ -342,6 +388,7 @@ const fn bar(
             4.0,
         )),
         resize: Some(MIN_SIZE),
+        avatar: None,
     }
 }
 
@@ -378,6 +425,7 @@ const fn vertical(
             2.0,
         )),
         resize: Some(MIN_SIZE),
+        avatar: None,
     }
 }
 
@@ -499,6 +547,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
             4.0,
         )),
         resize: Some(MIN_SIZE),
+        avatar: None,
     },
     // `crewBar` is the Value Stream Crew: the key is kept to avoid churn (design D2).
     bar(
@@ -568,6 +617,49 @@ pub const DEFINITIONS: &[ShapeDef] = &[
             4.0,
         )),
         resize: Some(MIN_SIZE),
+        avatar: None,
+    },
+    // A person: a smiley on a disc, a member of a Base like a Crew, in front of the Crews. The size
+    // and the ring are editor choices (`unfix/` only says "double contour", P2); there is no
+    // `resize` part, so the size is for good. The name is plain text on one line under the disc
+    // (avatar-smileys, design D1 and D4). The rank 90 stays free for the stars and badges (L8).
+    ShapeDef {
+        key: "avatar",
+        name_key: "kind.avatar",
+        family: Family::Person,
+        role: Role::Member,
+        primitive: Primitive::Ellipse,
+        layer: 80,
+        default_size: Size { w: 40.0, h: 40.0 },
+        // The disc has no outline of its own; the stroke width is the one of the selection outline.
+        style: outline(Some(WHITE), "none", None),
+        icon: None,
+        text: Some(TextSpec {
+            min_font: 12.0,
+            max_font: 12.0,
+            padding: 0.0,
+            line_height: 1.3,
+            area: insets(0.0, 0.0, 0.0, 0.0),
+            align: TextAlign::Center,
+            color: BLACK,
+            grow: false,
+            opens_on_create: false,
+            placement: TextPlacement::Below {
+                gap: 4.0,
+                width: 96.0,
+            },
+            plain: true,
+        }),
+        resize: None,
+        avatar: Some(AvatarSpec {
+            default_face: "grinning-face",
+            member_fill: "#ffffff",
+            lead_fill: "#d8d8d8",
+            ring_color: BLACK,
+            ring_width: 1.5,
+            ring_inset: 3.0,
+            face_share: 0.7,
+        }),
     },
     // Not an unFIX symbol: `unfix/` defines no post-it, so the colors are a placeholder of the
     // editor (rich-post-it, design D1). It is in front of every unFIX shape, and the ranks 80 and
@@ -592,11 +684,14 @@ pub const DEFINITIONS: &[ShapeDef] = &[
             color: "#1f1f1f",
             grow: true,
             opens_on_create: true,
+            placement: TextPlacement::Inside,
+            plain: false,
         }),
         resize: Some(ResizeSpec {
             min_w: 60.0,
             min_h: 60.0,
         }),
+        avatar: None,
     },
 ];
 
@@ -628,7 +723,7 @@ mod tests {
         definition(&KindId::new(key)).expect(key)
     }
 
-    const KEYS: [&str; 23] = [
+    const KEYS: [&str; 24] = [
         "base",
         "baseStronglyAligned",
         "baseLooselyAligned",
@@ -651,12 +746,13 @@ mod tests {
         "crewExperience",
         "crewPartnership",
         "crewCapability",
+        "avatar",
         "postIt",
     ];
 
     #[test]
-    fn there_are_23_definitions_with_unique_keys() {
-        assert_eq!(DEFINITIONS.len(), 23);
+    fn there_are_24_definitions_with_unique_keys() {
+        assert_eq!(DEFINITIONS.len(), 24);
         for (i, a) in DEFINITIONS.iter().enumerate() {
             for b in &DEFINITIONS[i + 1..] {
                 assert_ne!(a.key, b.key);
@@ -685,11 +781,13 @@ mod tests {
             layers,
             [
                 20, 20, 20, 20, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 40, 50, 60, 60, 70, 70, 70,
-                70, 100
+                70, 80, 100
             ]
         );
         assert!(layers.windows(2).all(|w| w[0] <= w[1]));
-        assert!(layers.iter().all(|l| *l != 80 && *l != 90));
+        // 80 is the avatar's; 90 stays free for the stars and badges the norm puts in front (L8).
+        assert!(layers.iter().all(|l| *l != 90));
+        assert_eq!(get("avatar").layer, 80);
         assert_eq!(get("postIt").layer, 100);
     }
 
@@ -710,6 +808,7 @@ mod tests {
             assert_eq!(size(key), (56.0, 266.0), "{key}");
         }
         assert_eq!(size("crewCapability"), (136.0, 128.0));
+        assert_eq!(size("avatar"), (40.0, 40.0));
         assert_eq!(size("postIt"), (200.0, 200.0));
     }
 
@@ -721,6 +820,7 @@ mod tests {
                 k if k.starts_with("forum") => Family::Forum,
                 "turf" => Family::Turf,
                 k if k.starts_with("crew") => Family::Crew,
+                "avatar" => Family::Person,
                 _ => Family::Note,
             };
             assert_eq!(d.family, expected, "{}", d.key);
@@ -733,6 +833,7 @@ mod tests {
             let (role, ellipse) = match d.family {
                 Family::Base => (Role::Container, true),
                 Family::Forum | Family::Crew => (Role::Member, false),
+                Family::Person => (Role::Member, true),
                 Family::Turf | Family::Note => (Role::Free, false),
             };
             assert_eq!(d.role, role, "{}", d.key);
@@ -832,12 +933,18 @@ mod tests {
     }
 
     #[test]
-    fn the_post_it_keeps_its_colors_and_is_the_only_kind_without_pictogram() {
+    fn the_post_it_keeps_its_colors_and_only_it_and_the_avatar_have_no_pictogram() {
         let post_it = get("postIt");
         assert_eq!(post_it.style.fill, Some("#fff3a0"));
         assert_eq!(post_it.style.stroke, "#d9c24a");
+        // The avatar draws a smiley and no pictogram.
         for d in DEFINITIONS {
-            assert_eq!(d.icon.is_none(), d.key == "postIt", "{}", d.key);
+            assert_eq!(
+                d.icon.is_none(),
+                d.key == "postIt" || d.key == "avatar",
+                "{}",
+                d.key
+            );
         }
     }
 
@@ -896,7 +1003,7 @@ mod tests {
 
     #[test]
     fn every_kind_carries_text_but_only_the_post_it_grows_and_opens_on_create() {
-        for d in DEFINITIONS {
+        for d in DEFINITIONS.iter().filter(|d| d.key != "avatar") {
             let text = d.text.expect(d.key);
             let post_it = d.key == "postIt";
             assert_eq!(text.grow, post_it, "{}", d.key);
@@ -989,10 +1096,10 @@ mod tests {
     }
 
     #[test]
-    fn crews_forums_and_the_turf_resize_down_to_40_and_a_base_does_not_resize() {
+    fn crews_forums_and_the_turf_resize_down_to_40_and_a_base_and_an_avatar_do_not_resize() {
         for d in DEFINITIONS {
             match d.family {
-                Family::Base => assert_eq!(d.resize, None, "{}", d.key),
+                Family::Base | Family::Person => assert_eq!(d.resize, None, "{}", d.key),
                 Family::Note => {}
                 _ => assert_eq!(
                     d.resize,
@@ -1018,6 +1125,62 @@ mod tests {
             if let Some(r) = d.resize {
                 assert!(d.default_size.w >= r.min_w && d.default_size.h >= r.min_h);
             }
+        }
+    }
+
+    #[test]
+    fn the_avatar_is_a_member_disc_of_40_in_front_of_the_crews() {
+        let d = get("avatar");
+        assert_eq!(d.name_key, "kind.avatar");
+        assert_eq!(d.family, Family::Person);
+        assert_eq!(d.role, Role::Member);
+        assert_eq!(d.primitive, Primitive::Ellipse);
+        assert_eq!(d.layer, 80);
+        assert_eq!(d.default_size, Size { w: 40.0, h: 40.0 });
+        assert_eq!(d.icon, None);
+        // No `resize` part: no handle is drawn and no resize gesture exists (the size is for good).
+        assert_eq!(d.resize, None);
+    }
+
+    #[test]
+    fn the_avatar_is_the_only_kind_with_an_avatar_part() {
+        for d in DEFINITIONS {
+            assert_eq!(d.avatar.is_some(), d.key == "avatar", "{}", d.key);
+        }
+        let spec = get("avatar").avatar.unwrap();
+        assert_eq!(spec.default_face, "grinning-face");
+        assert_eq!(spec.member_fill, "#ffffff");
+        assert_eq!(spec.lead_fill, "#d8d8d8");
+        assert!(spec.face_share > 0.0 && spec.face_share < 1.0);
+        assert_eq!(spec.face_share, 0.7);
+        assert!(spec.ring_inset > 0.0 && spec.ring_width > 0.0);
+        assert!(spec.ring_inset < get("avatar").default_size.w / 2.0);
+    }
+
+    #[test]
+    fn the_avatar_name_is_plain_one_line_below_the_disc_and_never_grows() {
+        let text = get("avatar").text.unwrap();
+        assert_eq!(
+            text.placement,
+            TextPlacement::Below {
+                gap: 4.0,
+                width: 96.0
+            }
+        );
+        assert!(text.plain);
+        assert!(!text.grow);
+        assert!(!text.opens_on_create);
+        assert_eq!((text.min_font, text.max_font), (12.0, 12.0));
+        assert_eq!(text.color, "#000");
+        assert_eq!(text.align, TextAlign::Center);
+    }
+
+    #[test]
+    fn every_other_kind_keeps_its_text_inside_and_rich() {
+        for d in DEFINITIONS.iter().filter(|d| d.key != "avatar") {
+            let text = d.text.unwrap();
+            assert_eq!(text.placement, TextPlacement::Inside, "{}", d.key);
+            assert!(!text.plain, "{}", d.key);
         }
     }
 

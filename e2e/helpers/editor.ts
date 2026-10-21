@@ -57,7 +57,7 @@ export async function expectDrawnAsDocument(page: Page, tolerance = 3): Promise<
 		// outline and its label is cut inside the box, so the group is not the box.
 		const figure = page
 			.getByTestId(`shape-${s.id}`)
-			.locator('[data-part="body"], [data-part="line"]')
+			.locator('[data-part="body"], [data-part="line"], [data-part="disc"]')
 			.first()
 		const box = await figure.boundingBox()
 		if (!box) throw new Error(`shape ${s.id} is not drawn`)
@@ -172,6 +172,35 @@ export async function textBox(page: Page, id: string): Promise<Rect | null> {
 		range.selectNodeContents(el)
 		const r = range.getBoundingClientRect()
 		return { x: r.left, y: r.top, w: r.width, h: r.height }
+	}, id)
+}
+
+/**
+ * The box of the letters drawn for a shape, in client pixels: the union of the boxes of its text
+ * nodes, so that the box of the paragraph around them does not count. Null when no text is drawn.
+ */
+export async function letterBox(page: Page, id: string): Promise<Rect | null> {
+	return page.evaluate((shapeId) => {
+		const root = document.querySelector(`[data-testid="text-${shapeId}"]`)
+		if (!root) return null
+		const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+		let left = Number.POSITIVE_INFINITY
+		let top = Number.POSITIVE_INFINITY
+		let right = Number.NEGATIVE_INFINITY
+		let bottom = Number.NEGATIVE_INFINITY
+		for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+			if (!(node.textContent ?? '').trim()) continue
+			const range = document.createRange()
+			range.selectNodeContents(node)
+			for (const r of range.getClientRects()) {
+				left = Math.min(left, r.left)
+				top = Math.min(top, r.top)
+				right = Math.max(right, r.right)
+				bottom = Math.max(bottom, r.bottom)
+			}
+		}
+		if (left === Number.POSITIVE_INFINITY) return null
+		return { x: left, y: top, w: right - left, h: bottom - top }
 	}, id)
 }
 

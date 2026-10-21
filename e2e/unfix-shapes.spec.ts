@@ -262,6 +262,33 @@ test.describe('Layer ranks follow the layering of the norm', () => {
 		expect(order.indexOf(note)).toBeGreaterThan(order.indexOf(forum))
 		expect(order.indexOf('P0')).toBeLessThan(order.indexOf(note))
 	})
+
+	test('A post-it is in front of a Capability Crew and an avatar', async ({ page }) => {
+		const crew = await make(page, 'crewCapability', HERE)
+		const person = await make(page, 'avatar', HERE)
+		const note = await make(page, 'postIt', HERE)
+		const order = (await readShapes(page)).map((s) => s.id)
+		expect(order.indexOf(note)).toBeGreaterThan(order.indexOf(crew))
+		expect(order.indexOf(note)).toBeGreaterThan(order.indexOf(person))
+	})
+
+	test('An avatar is in front of every Crew', async ({ page }) => {
+		const capability = await make(page, 'crewCapability', HERE)
+		const stream = await make(page, 'crewBar', HERE)
+		const person = await make(page, 'avatar', HERE)
+		const order = (await readShapes(page)).map((s) => s.id)
+		expect(order.indexOf(person)).toBeGreaterThan(order.indexOf(capability))
+		expect(order.indexOf(person)).toBeGreaterThan(order.indexOf(stream))
+		const drawn = await drawnOrder(page)
+		expect(drawn.indexOf(person)).toBeGreaterThan(drawn.indexOf(capability))
+	})
+
+	test('A Crew created later stays behind an avatar', async ({ page }) => {
+		const person = await make(page, 'avatar', HERE)
+		const capability = await make(page, 'crewCapability', HERE)
+		const order = (await readShapes(page)).map((s) => s.id)
+		expect(order.indexOf(capability)).toBeLessThan(order.indexOf(person))
+	})
 })
 
 test.describe('Creating each new kind is one undo step', () => {

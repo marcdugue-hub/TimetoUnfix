@@ -3,7 +3,7 @@ import type { Key } from '../i18n'
 import { IconButton } from './IconButton'
 import { Tile } from './Tile'
 
-const FAMILIES = ['base', 'forum', 'turf', 'crew', 'note'] as const
+const FAMILIES = ['base', 'forum', 'turf', 'crew', 'person', 'note'] as const
 
 interface Props {
 	t: (key: Key) => string
@@ -16,7 +16,7 @@ interface Props {
 
 /**
  * The palette: a panel along the left edge with one tile per kind and no text, grouped by family
- * (Base, Forum, Turf, Crew, Post-it) with a line between families. The groups come from the
+ * (Base, Forum, Turf, Crew, Avatar, Post-it) with a line between families. The groups come from the
  * `family` of the definitions and the order from the table, never from the key of a kind.
  */
 export function Palette({ t, definitions, tool, onTool }: Props) {

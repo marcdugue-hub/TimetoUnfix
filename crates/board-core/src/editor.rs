@@ -6,6 +6,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use self::avatars::Extent;
 use self::resizing::Resizing;
 use self::text_edit::Click;
 use crate::delta::{Camera, Delta, Outline};
@@ -101,6 +102,12 @@ pub struct Editor {
     dirty: BTreeSet<ShapeId>,
     order_dirty: bool,
     reset: bool,
+    /// What the page reported about the drawn text of the shapes that ask for it (`TextExtent`),
+    /// by shape. Session state, never a record: not saved, not in the history.
+    extents: BTreeMap<ShapeId, Extent>,
+    /// The text each shape was last listed for in `Delta::measure`, so that it is listed once per
+    /// change of its text.
+    asked: BTreeMap<ShapeId, String>,
 }
 
 fn shape_polygon(s: &Shape) -> Poly {
@@ -147,6 +154,8 @@ impl Editor {
         self.gesture = Gesture::Idle;
         self.editing = None;
         self.last_click = None;
+        self.extents.clear();
+        self.asked.clear();
         self.dirty = self.doc.shapes.iter().map(|s| s.id.clone()).collect();
         self.order_dirty = true;
         self.reset = true;
@@ -204,6 +213,10 @@ impl Editor {
                     | Input::PointerUp { .. }
                     | Input::KeyDown { .. }
                     | Input::KeyUp { .. }
+                    | Input::SetAvatarFace { .. }
+                    | Input::SetAvatarLead { .. }
+                    | Input::EditSelection { .. }
+                    | Input::DeleteSelection { .. }
             )
         {
             return self.take_delta();
@@ -233,6 +246,25 @@ impl Editor {
                 min_height,
                 ..
             } => self.text_measured(&id, width, min_height),
+            Input::SetAvatarFace { face, .. } => self.set_avatar_face(face),
+            Input::SetAvatarLead { lead, .. } => self.set_avatar_lead(lead),
+            Input::EditSelection { .. } => {
+                if matches!(self.gesture, Gesture::Idle) {
+                    self.open_selected();
+                }
+            }
+            Input::DeleteSelection { .. } => {
+                if matches!(self.gesture, Gesture::Idle) {
+                    self.delete_selection();
+                }
+            }
+            Input::TextExtent {
+                id,
+                text,
+                width,
+                height,
+                ..
+            } => self.text_extent(&id, &text, width, height),
             Input::CommitText {
                 text, min_height, ..
             } => self.commit_text(&text, min_height),
@@ -314,18 +346,19 @@ impl Editor {
         let dirty = std::mem::take(&mut self.dirty);
         // Computed here, not at the deletion, so that a shape deleted and restored within one
         // delta is not reported removed.
-        let removed = dirty
+        let removed: Vec<ShapeId> = dirty
             .iter()
             .filter(|id| self.doc.find(id).is_none())
             .cloned()
             .collect();
-        let changed = self
+        let changed: Vec<Shape> = self
             .doc
             .shapes
             .iter()
             .filter(|s| reset || dirty.contains(&s.id))
             .cloned()
             .collect();
+        let measure = self.settle_extents(&changed, &removed);
         let order = std::mem::take(&mut self.order_dirty)
             .then(|| self.doc.shapes.iter().map(|s| s.id.clone()).collect());
         let selection = self
@@ -357,6 +390,8 @@ impl Editor {
             handles: self.handles_visible(),
             editing: self.editing.clone(),
             resizing: self.resizing_shape(),
+            dragging: matches!(self.gesture, Gesture::Translating(_)),
+            measure,
         }
     }
 
@@ -371,7 +406,9 @@ impl Editor {
             let hit = match role_of(s) {
                 Role::Container => distance_to_outline(p, &poly) <= margin,
                 Role::Member | Role::Free => {
-                    point_in_convex(p, &poly) || distance_to_outline(p, &poly) <= margin
+                    point_in_convex(p, &poly)
+                        || distance_to_outline(p, &poly) <= margin
+                        || self.name_hit(s, p, margin)
                 }
             };
             hit.then(|| s.id.clone())
@@ -663,6 +700,9 @@ mod resizing;
 
 #[path = "editor_edit.rs"]
 mod text_edit;
+
+#[path = "editor_avatar.rs"]
+mod avatars;
 
 #[cfg(test)]
 #[path = "editor_tests.rs"]

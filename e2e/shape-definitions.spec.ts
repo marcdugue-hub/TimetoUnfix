@@ -27,7 +27,7 @@ test.describe('Every kind has a definition', () => {
 			.evaluateAll((nodes) =>
 				nodes.map((n) => n.getAttribute('data-testid')?.replace('palette-', '') ?? ''),
 			)
-		expect(keys).toHaveLength(23)
+		expect(keys).toHaveLength(24)
 		const families = await page
 			.getByTestId('palette')
 			.locator('fieldset')
@@ -39,6 +39,7 @@ test.describe('Every kind has a definition', () => {
 			['palette-group-forum', 10],
 			['palette-group-turf', 1],
 			['palette-group-crew', 7],
+			['palette-group-person', 1],
 			['palette-group-note', 1],
 		])
 		expect(keys.slice(0, 4)).toEqual([

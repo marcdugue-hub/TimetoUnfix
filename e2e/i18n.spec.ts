@@ -155,8 +155,8 @@ test.describe('unFIX terms are not translated', () => {
 					.getByTestId('palette')
 					.locator('button')
 					.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label')))
-				expect(names).toHaveLength(23)
-				expect(new Set(names).size).toBe(23)
+				expect(names).toHaveLength(24)
+				expect(new Set(names).size).toBe(24)
 			})
 		})
 	}

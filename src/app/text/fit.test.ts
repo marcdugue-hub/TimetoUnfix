@@ -11,6 +11,8 @@ const SPEC: TextSpec = {
 	color: '#1f1f1f',
 	grow: true,
 	opensOnCreate: true,
+	placement: { type: 'inside' },
+	plain: false,
 }
 
 /**

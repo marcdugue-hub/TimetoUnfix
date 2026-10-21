@@ -88,4 +88,32 @@ pub enum Input {
         min_height: f64,
         t: f64,
     },
+    /// The face of the only selected avatar (a file stem of the set of faces). One history entry;
+    /// nothing for another kind, for a selection of two, or for the face it already has
+    /// (avatar-smileys, design D2).
+    #[serde(rename_all = "camelCase")]
+    SetAvatarFace { face: String, t: f64 },
+    /// The role of the only selected avatar: Lead (`true`) or Member. Same rules as the face.
+    #[serde(rename_all = "camelCase")]
+    SetAvatarLead { lead: bool, t: f64 },
+    /// What Enter does: opens the text of the only selected shape. The Name button of a toolbar
+    /// sends it, so that the log does not say a key was pressed that was not.
+    #[serde(rename_all = "camelCase")]
+    EditSelection { t: f64 },
+    /// What the Delete key does: deletes the selection. The Delete button of a toolbar sends it.
+    #[serde(rename_all = "camelCase")]
+    DeleteSelection { t: f64 },
+    /// The page measured the drawn `text` of shape `id`: its letters take `width` by `height`
+    /// document units (the width cut at the text area). Like `TextMeasured` it is data in the log,
+    /// because the core has no layout. The core keeps it as transient state to hit-test the text
+    /// that a kind draws outside its box. It is not in the document and not an undo step
+    /// (avatar-smileys, design D10).
+    #[serde(rename_all = "camelCase")]
+    TextExtent {
+        id: String,
+        text: String,
+        width: f64,
+        height: f64,
+        t: f64,
+    },
 }

@@ -1,7 +1,7 @@
 //! Creation and deletion of shapes: where a created shape sits in the paint order, which Base it
 //! belongs to, and how a gesture is recorded as one undo step (foundations, design D5 and D7).
 
-use board_model::{KindId, Role, Shape, ShapeDef, ShapeId, definition};
+use board_model::{Avatar, KindId, Role, Shape, ShapeDef, ShapeId, definition};
 
 use super::{Editor, shape_polygon};
 use crate::geometry::{Pt, point_in_convex};
@@ -27,6 +27,11 @@ impl Editor {
             h: def.default_size.h,
             rotation: 0.0,
             text: None,
+            // A kind that is an avatar starts as a Member with the default face of its kind.
+            avatar: def.avatar.map(|a| Avatar {
+                face: a.default_face.to_owned(),
+                lead: false,
+            }),
         };
         if def.role == Role::Container && self.doc.settings.non_overlap {
             // Only a Base is subject to the rule. The place found is the place recorded, so redo

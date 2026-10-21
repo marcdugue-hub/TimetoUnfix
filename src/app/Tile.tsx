@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { ShapeDef } from '../core-pkg/board'
-import { figure, pictogram, svg } from './board/figure'
+import { avatarLayer, figure, pictogram, svg } from './board/figure'
 
 /** Side of a tile drawing, in pixels. */
 const SIZE = 32
@@ -22,7 +22,10 @@ export function Tile({ def }: { def: ShapeDef }) {
 		const inset = def.family === 'base' ? 1 : 3
 		const inner = SIZE - 2 * inset
 		const group = svg('g', { transform: `translate(${inset} ${inset})` })
-		group.append(...figure(def, inner, inner, false, SCALE))
+		// An avatar tile is a small Member avatar: a white disc with the default smiley, drawn by the
+		// function that draws the shape.
+		if (def.avatar) group.append(...avatarLayer(def.avatar, undefined, inner, inner))
+		else group.append(...figure(def, inner, inner, false, SCALE))
 		const key = def.icon?.key ?? (def.family === 'note' ? NOTE_ICON : undefined)
 		if (key) {
 			const size = def.family === 'base' ? 14 : 16
