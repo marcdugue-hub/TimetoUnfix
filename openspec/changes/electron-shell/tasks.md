@@ -46,16 +46,16 @@ Test names are `<Requirement> › <Scenario>`, as in the delta specs. Each task 
 
 ## 7. Undo and redo impact
 
-- [ ] 7.1 Check and write down that this change adds no gesture on the document: Save, Save As and Open leave no step (covered by `Undo and redo work from the menu and the keyboard › Save, Save As and Open from the File menu` and `Desktop: Saving in place keeps the session`), and that the undo e2e suite of the web build and the desktop undo specs pass unchanged
+- [x] 7.1 Check and write down that this change adds no gesture on the document: Save, Save As and Open leave no step (covered by `Undo and redo work from the menu and the keyboard › Save, Save As and Open from the File menu` and `Desktop: Saving in place keeps the session`), and that the undo e2e suite of the web build and the desktop undo specs pass unchanged
 
 ## 8. Dev command, docs, decision
 
-- [ ] 8.1 Add `npm run dev:desktop` (build the page and the shell, start Electron) and verify it by running it and checking that the window shows the board
-- [ ] 8.2 Write decision 0018 (the file-in-place model, the opaque reference, the IPC checks, the pull of the document, the menu locale, what was measured at apply) and its row in `docs/decisions/README.md`; add a status note to 0017 pointing to it
-- [ ] 8.3 Update `AGENTS.md` (the layers paragraph: `src/host/electron.ts` and `electron/`, the layering rules; the commands: `dev:desktop`, `test:desktop`), `docs/open-questions.md` (auto-update, language of the menu, lifecycle on macOS, same file in two windows), and the context of `openspec/config.yaml` if it still says that Open and Save are the web's
+- [x] 8.1 Add `npm run dev:desktop` (build the page and the shell, start Electron) and verify it by running it and checking that the window shows the board
+- [x] 8.2 Write decision 0018 (the file-in-place model, the opaque reference, the IPC checks, the pull of the document, the menu locale, what was measured at apply) and its row in `docs/decisions/README.md`; add a status note to 0017 pointing to it
+- [x] 8.3 Update `AGENTS.md` (the layers paragraph: `src/host/electron.ts` and `electron/`, the layering rules; the commands: `dev:desktop`, `test:desktop`), `docs/open-questions.md` (auto-update, language of the menu, lifecycle on macOS, same file in two windows), and the context of `openspec/config.yaml` if it still says that Open and Save are the web's
 
 ## 9. Verification
 
-- [ ] 9.1 Run the full local checks: `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run build`, `npm run test:unit`, `npm run test:core`, `npx playwright test --project=chromium`, `npm run test:desktop`; the main suite must not list a desktop test
+- [x] 9.1 Run the full local checks: `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run build`, `npm run test:unit`, `npm run test:core`, `npx playwright test --project=chromium`, `npm run test:desktop`; the main suite must not list a desktop test
 - [ ] 9.2 Push the branch, open the pull request, and watch the checks until the `desktop` job is green on the Linux runner with the larger smoke (record its duration in decision 0018)
 - [ ] 9.3 Owner checkpoint on a Mac (not an agent task, stays unchecked until the owner answers): the real native dialogs (Open, Save, Save As; Cmd+S then Cmd+S writes in place; Cmd+Shift+S), the title and the proxy behavior of the window, a French macOS menu, a link opened with Cmd+click, two windows, and a file saved in a folder without write permission

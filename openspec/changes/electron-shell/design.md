@@ -84,3 +84,12 @@ The gateway's keydown handler already takes Save and Open with the accelerator a
 - Application lifecycle on macOS: the seed quits when the last window closes, on every system. The macOS convention keeps the app alive with no window, with a "New" command and a dock click that opens a blank window. Recommendation: keep the seed's behavior in this change, decide with packaging.
 - Open the same file twice: focus the existing window instead of opening a second? Recommendation: no, see Risks.
 - Dev tools: a View menu with "Toggle developer tools" only when the app is unpackaged, for `dev:desktop`. Recommendation: yes, a role entry, absent from any packaged build (tested by the pure `isPackaged` switch).
+
+## Notes from apply
+
+- `MAX_FILE_BYTES` (256 MiB) confirmed: a file of 256 MiB plus one byte is rejected through the bridge in the desktop smoke.
+- `--lang` does move `app.getLocale()` (measured), so the fallback of D6 was not needed. The desktop tests start with `--lang=en-US` by default, because the owner's machine is French.
+- Dialogs get no `title`: the system's own, localized, titles are better than two more strings. The save dialog suggests `<folder of the current file>/<name>` when the window has a file (Save As beside the file) and the bare name otherwise. This detail was not in the design; it does not change a scenario.
+- The menu's application and Window entries have explicit labels in the two tables (About, Hide, Hide Others, Show All, Quit, Close Window, Minimize, Zoom), so that the whole menu follows the host locale and not the operating system's language.
+- On macOS `setRepresentedFilename` gives the proxy icon of the file; it is in the owner's Mac checks (decision 0018), not tested.
+- Added tests beyond the spec scenarios: a new window is not placed exactly over the focused one, a window holds the bytes it was opened with, a failed Open alert goes away with the next Open, a regional French locale gives French.

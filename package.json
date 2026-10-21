@@ -19,6 +19,7 @@
 		"prebuild": "npm run build:core",
 		"pretypecheck": "npm run build:core",
 		"build:electron": "tsc -p electron/tsconfig.json",
+		"dev:desktop": "npm run build && npm run build:electron && electron .",
 		"test:desktop": "npm run build:electron && playwright test -c playwright.desktop.config.ts"
 	},
 	"dependencies": {
