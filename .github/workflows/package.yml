@@ -1,0 +1,199 @@
+# Packaging for the three systems (decision 0019), on a version tag and by hand. macOS runners
+# cost 10x and Windows 2x on a private repository, so they run here and nowhere else.
+#
+# The page, the core and the shell are built once on Linux (package-linux.yml); the macOS and
+# Windows jobs only download that build and run electron-builder, with no Rust toolchain.
+#
+# A manual run (workflow_dispatch) is a full dry run: every system is packaged and smoke-tested
+# and the files are collected with their checksums, but nothing is published. A tag `v<version>`
+# also creates a DRAFT GitHub Release; the owner reads it and publishes it by hand.
+name: Package
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+concurrency:
+  group: package-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  # The tag and the version of package.json must agree (scripts/release-tag.ts).
+  check-tag:
+    name: Check the tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      prerelease: ${{ steps.check.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: The tag matches package.json
+        id: check
+        if: github.ref_type == 'tag'
+        run: node scripts/release-tag.ts "$GITHUB_REF_NAME"
+
+  linux:
+    name: Linux
+    needs: check-tag
+    uses: ./.github/workflows/package-linux.yml
+
+  package-mac:
+    name: Package and smoke-test (macOS)
+    needs: linux
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: Download the build
+        uses: actions/download-artifact@v8
+        with:
+          name: app-build
+          path: .
+
+      # Two dmg files (x64 and arm64), ad-hoc signed. The runner is arm64: only that app is run.
+      - name: Package (dmg)
+        run: npm run package -- --mac
+
+      - name: Packaged smoke (unpacked arm64 app)
+        env:
+          TTUFX_APP: release/mac-arm64/unFIX board.app/Contents/MacOS/unFIX board
+        run: npm run test:packaged
+
+      - name: Upload the macOS packages
+        uses: actions/upload-artifact@v7
+        with:
+          name: packages-mac
+          path: release/*.dmg
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload traces and results on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-test-results-packaged-mac
+          path: test-results/
+          retention-days: 7
+
+  package-windows:
+    name: Package and smoke-test (Windows)
+    needs: linux
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: Download the build
+        uses: actions/download-artifact@v8
+        with:
+          name: app-build
+          path: .
+
+      - name: Package (NSIS)
+        run: npm run package -- --win
+
+      - name: Packaged smoke (unpacked app)
+        env:
+          TTUFX_APP: release\win-unpacked\timetounfix.exe
+        run: npm run test:packaged
+
+      - name: Upload the Windows packages
+        uses: actions/upload-artifact@v7
+        with:
+          name: packages-windows
+          path: release/*.exe
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload traces and results on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-test-results-packaged-windows
+          path: test-results/
+          retention-days: 7
+
+  # Every run, tags and manual runs alike: the files with their checksums, as one artifact.
+  collect:
+    name: Collect the files and their checksums
+    needs: [linux, package-mac, package-windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download the packages
+        uses: actions/download-artifact@v8
+        with:
+          pattern: packages-*
+          merge-multiple: true
+          path: release-files
+
+      - name: Write and verify SHA256SUMS.txt
+        working-directory: release-files
+        run: |
+          ls -l
+          sha256sum -- timetounfix-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          sha256sum --check SHA256SUMS.txt
+
+      - name: Upload the release files
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-files
+          path: release-files/*
+          if-no-files-found: error
+          retention-days: 7
+
+  # Tags only. A draft: the workflow never publishes a release. The only job that can write.
+  release:
+    name: Draft the GitHub Release
+    if: github.ref_type == 'tag'
+    needs: [check-tag, collect]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download the release files
+        uses: actions/download-artifact@v8
+        with:
+          name: release-files
+          path: release-files
+
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PRERELEASE: ${{ needs.check-tag.outputs.prerelease }}
+        run: |
+          cat > notes.md <<NOTES
+          These builds are not signed: macOS and Windows warn before the first start. See "Unsigned builds" in the README: https://github.com/${GITHUB_REPOSITORY}#unsigned-builds
+          Check a download against SHA256SUMS.txt (\`sha256sum --check SHA256SUMS.txt\`).
+
+          NOTES
+          flags=(--draft --verify-tag --generate-notes --notes-file notes.md)
+          if [ "$PRERELEASE" = "true" ]; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" "${flags[@]}" release-files/*

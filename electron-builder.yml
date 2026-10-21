@@ -1,0 +1,66 @@
+# Packaging of the desktop app (decision 0019). Nothing here rebuilds the page or the shell:
+# `npm run build` and `npm run build:electron` come first (or the `app-build` artifact of CI).
+appId: io.github.marcdugue-hub.timetounfix
+productName: unFIX board
+copyright: Copyright (c) 2026 Marc Dugué, Le sens de l'IA
+artifactName: timetounfix-${version}-${os}-${arch}.${ext}
+directories:
+  output: release
+  buildResources: build
+# No native module: nothing to rebuild.
+npmRebuild: false
+asar: true
+# Only the built shell and the built page. `electron/package.json` makes the compiled shell
+# CommonJS (the root package is a module). The libraries the page bundles are devDependencies, so
+# no node_modules travels.
+files:
+  - package.json
+  - electron/package.json
+  - electron/dist/**
+  - dist/**
+extraResources:
+  - from: LICENSE-MIT
+    to: LICENSE-MIT
+  - from: LICENSE-APACHE
+    to: LICENSE-APACHE
+# Unsigned builds. An unsigned arm64 binary does not run on macOS at all, so the app is ad-hoc
+# signed ("-": no certificate, no secret). Gatekeeper still warns about a downloaded copy.
+mac:
+  target:
+    - target: dmg
+      arch: [x64, arm64]
+  category: public.app-category.productivity
+  identity: "-"
+  hardenedRuntime: false
+  notarize: false
+  # The macOS Electron build leaves its two notices outside the app, so they are added to the
+  # bundle (Contents/Resources) from the Electron the project pins. `npm run package` makes sure
+  # that Electron is downloaded first (prepackage).
+  extraResources:
+    - from: node_modules/electron/dist/LICENSE
+      to: LICENSE.electron.txt
+    - from: node_modules/electron/dist/LICENSES.chromium.html
+      to: LICENSES.chromium.html
+# No auto-update (out of scope): no block map and no latest-*.yml next to the installers.
+dmg:
+  sign: false
+  writeUpdateInfo: false
+win:
+  executableName: timetounfix
+  target:
+    - target: nsis
+      arch: [x64]
+nsis:
+  oneClick: true
+  perMachine: false
+  differentialPackage: false
+linux:
+  executableName: timetounfix
+  target:
+    - target: AppImage
+      arch: [x64]
+    - target: deb
+      arch: [x64]
+  category: Office
+  maintainer: Marc Dugué <281397166+marcdugue-hub@users.noreply.github.com>
+  synopsis: Draw unFIX organization diagrams

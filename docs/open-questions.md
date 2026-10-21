@@ -19,7 +19,7 @@ Seeds for `/openspec-explore`. Decisions already taken are in `docs/decisions/`;
 | Document | Open, save, autosave, recent files |
 | Export | Formats, granularity (selection, frame, whole canvas) |
 | Internationalization | fr and en UI, unFIX terms untranslated |
-| Desktop shell | Electron (decided, 0017), native Open, Save and Save As in place and menus in fr and en (0018); open: packaging and signing, auto-update, macOS lifecycle |
+| Desktop shell | Electron (decided, 0017), native Open, Save and Save As in place and menus in fr and en (0018); packaging by electron-builder, unsigned (0019); open: signing, auto-update, file association |
 
 ## To decide in exploration
 
@@ -145,9 +145,9 @@ Seeds for `/openspec-explore`. Decisions already taken are in `docs/decisions/`;
 - Native Open and Save in place (a path or handle in `HostFile`), "Save As", and recent files: in scope of `electron-shell`; the shape of the data is open.
 - Menu labels and accelerators must follow the language of the host: fr and en dictionaries for the menu, and who owns them (the page's `src/i18n/` cannot be imported by the shell).
 - Auto-update: out of scope for now; needs signed builds on macOS and Windows first.
-- Signing: builds are unsigned for now (macOS Gatekeeper and Windows SmartScreen warnings, to document in the README of `desktop-packaging`).
+- Signing: builds are unsigned for now (macOS Gatekeeper and Windows SmartScreen warnings, documented in the README, answered by 0019).
 - The CSP still allows `style-src 'unsafe-inline'` (the page writes style attributes and style elements); removing it needs a page change.
-- Windows was not measured (accelerators, `Ctrl+Y`, path handling): to settle by the first Windows packaging run and the owner.
+- Windows was not measured (accelerators, `Ctrl+Y`, path handling): the packaged smoke runs on Windows at every dry run; real keys and Save over an open file are the owner's checks (0019).
 - The owner's checks on a Mac listed in 0017 (real keys, trackpad pinch and pan, input methods, copy to and from other applications).
 
 ## Answered by the electron shell (`docs/decisions/0018-desktop-host-and-file-in-place.md`)
@@ -159,7 +159,16 @@ Seeds for `/openspec-explore`. Decisions already taken are in `docs/decisions/`;
 
 - Auto-update: out of scope; it needs signed builds on macOS and Windows first, and the owner chose unsigned builds for now.
 - Language of the menu: it follows the host, not the language control of the focused window. Following the page would need the preload to tell main the language and a menu rebuilt on window focus. Revisit if users change the page language often.
-- Application lifecycle on macOS: the app quits when the last window closes, on every system. The macOS convention keeps the app alive with no window, a "New" command and a dock click that opens a blank window. To decide with `desktop-packaging`.
+- Application lifecycle on macOS (answered by 0019: kept, revisit with file association): the app quits when the last window closes, on every system. The macOS convention keeps the app alive with no window, a "New" command and a dock click that opens a blank window. Decided in 0019.
 - The same file open in two windows: last save wins, silently. Options: focus the window that already has the file, or warn on Save when the file changed on disk.
 - Unsaved changes: closing a window and opening a file ask nothing, and there is no dirty marker (the title does not show unsaved work). To decide with the first user feedback.
 - Recent files and double click on a `.ttufx` (file association, needs packaging).
+
+## New questions from desktop packaging (`docs/decisions/0019-desktop-packaging.md`)
+
+- Signing and notarization: a paid Apple Developer account and a Windows certificate (or a signing service) would remove the Gatekeeper and SmartScreen warnings; the owner chose unsigned builds for now.
+- Auto-update: needs signed builds first; electron-builder can write the update metadata (`latest-*.yml`), which is switched off for now.
+- File association and double click on a `.ttufx`, and the macOS lifecycle with it (stay alive with no window, "New", open with no window): need main-process file opening.
+- Electron fuses hardening (needs a way to keep testing the package), Dependabot or Renovate for Electron, electron-builder and the actions.
+- Before a public release: the app icon, the product name `unFIX board` (a third party's mark) and the app id are placeholders; the repository is private, so a Release is visible to collaborators only (0004).
+- A macOS Intel package is built but never launched in CI; Windows ARM and Linux ARM are not built.

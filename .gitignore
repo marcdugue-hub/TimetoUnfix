@@ -26,3 +26,6 @@ src/core-pkg/
 
 # Compiled desktop shell
 electron/dist/
+
+# Packages built by electron-builder
+release/

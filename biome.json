@@ -19,7 +19,8 @@
 			"!target",
 			"!crates",
 			"!src/core-pkg",
-			"!electron/dist"
+			"!electron/dist",
+			"!release"
 		]
 	},
 	"formatter": { "indentStyle": "tab", "lineWidth": 100 },

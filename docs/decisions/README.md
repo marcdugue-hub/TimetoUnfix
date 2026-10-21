@@ -12,7 +12,7 @@ Short architecture decision records. Not loaded by default: read the one you nee
 | [0006](0006-telemetry.md) | Development telemetry with OpenObserve | Accepted |
 | [0007](0007-git-workflow.md) | Git workflow | Accepted |
 | [0008](0008-tldraw-spike-findings.md) | tldraw spike: verdict per risk, workarounds, measures | Superseded by 0010 |
-| [0009](0009-ci-github-actions.md) | CI on GitHub Actions: Linux only, three workflows with path filters, no branch protection | Accepted, amended 2026-10-19 |
+| [0009](0009-ci-github-actions.md) | CI on GitHub Actions: Linux on pull requests, workflows with path filters, no branch protection, packaging workflows on tags and by hand | Accepted, amended 2026-10-22 |
 | [0010](0010-drop-tldraw-own-board.md) | Drop tldraw (license tied to a domain), build our own board; Rust/WASM core | Accepted |
 | [0011](0011-core-spike-findings.md) | Core spike: verdict per risk for the Rust/WASM core, measures, carried risks | Accepted |
 | [0012](0012-file-format-and-layering.md) | The `.ttufx` file (ZIP), strict layers enforced by crates, open shape kinds, ids and history, measures | Accepted |
@@ -22,5 +22,6 @@ Short architecture decision records. Not loaded by default: read the one you nee
 | [0016](0016-selection-and-clipboard.md) | Selection by rectangle and lasso (one region test), duplicate and paste as one insertion of copies, the system clipboard as a marked text with local ids, Save and Open shortcuts, Open in a new window with a hand-over by message and a blocked-window fallback | Accepted pending review of the chosen values and the real checks on a Mac |
 | [0017](0017-electron-shell-findings.md) | The desktop shell is Electron (pinned, built with tsc alone); the web build is a test and dev bench, Safari unsupported; verdict per risk (menu and clipboard events, accelerators and undo/redo, `app://` and CSP, isolation, `_electron` smoke, test hook, Linux CI), carried risks, owner checks on a Mac | Accepted pending the owner's checks on a Mac |
 | [0018](0018-desktop-host-and-file-in-place.md) | The desktop host: Save and Save As in place with an opaque reference (the page never sees a path), atomic write, real windows pulled by the new page, every IPC call checked, locale and menu language from the host, layering rules, dev command | Accepted pending the owner's checks on a Mac |
+| [0019](0019-desktop-packaging.md) | Desktop packaging: electron-builder (dmg, NSIS, AppImage, deb), unsigned builds with an ad-hoc signed macOS app, built once on Linux, notices in every package, packaged smoke, workflows on tags and by hand, draft releases with checksums, macOS lifecycle kept | Accepted pending the owner's checks on a Mac, Windows and Linux |
 
 Dates: all decided on 2026-10-11 during the initial discovery session and the spike that followed.

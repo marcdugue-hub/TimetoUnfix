@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img">
+  <title>unFIX board</title>
+  <!-- Placeholder mark of the app: an original abstract shape (a rounded square, a ring and a disc).
+       It uses no pictogram of assets/pictos, no unFIX artwork and no Microsoft Office icon. -->
+  <rect x="64" y="64" width="896" height="896" rx="200" fill="#1f3a5f"/>
+  <circle cx="512" cy="512" r="260" fill="none" stroke="#f4f1ea" stroke-width="72"/>
+  <circle cx="664" cy="360" r="104" fill="#f2a541"/>
+</svg>

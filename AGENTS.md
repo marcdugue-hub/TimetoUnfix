@@ -48,6 +48,7 @@ Project context for all coding agents. Keep it short: domain knowledge lives in 
 
 - Skills: `.agents/skills/` (symlinked from `.claude/skills`). `unfix-model` covers unFIX semantics and the visual norm.
 - Decisions: `docs/decisions/` (indexed, not loaded by default).
+- `README.md`: install per system, unsigned builds (Gatekeeper, SmartScreen), releasing. Packaging config: `electron-builder.yml`, `build/` (icon), `scripts/release-tag.ts`.
 - Assets and their licenses: `assets/README.md` (pictograms, avatar collections).
 - Telemetry: `ops/telemetry/`. Start agents with `ops/telemetry/launch.sh claude` (or `opencode`).
 - Commands (run from the repository root):
@@ -56,6 +57,8 @@ Project context for all coding agents. Keep it short: domain knowledge lives in 
   - `npm run build`: typecheck then production build. `npm run typecheck`: TypeScript `strict` only.
   - `npm run dev`: Vite dev server on http://localhost:5173 (e2e hook needs `?e2e=1`).
   - `npm run dev:desktop`: builds the page and the shell, starts Electron on `app://`. `npm run build:electron`: compiles `electron/`. `npm run test:desktop`: builds it and runs the Playwright `_electron` smoke (`e2e-desktop/`, config `playwright.desktop.config.ts`, native dialogs stubbed by `e2e-desktop/helpers/dialogs.ts`, starts with `--lang=en-US`; needs `npm run build` first; under `xvfb-run -a` on Linux). `TTUFX_OS_KEYS=1 npm run test:desktop` adds the macOS specs that press real OS keys and menu items (the terminal needs the Accessibility permission, the app must stay in front). The Electron binary is downloaded at its first launch, not by `npm ci`.
+  - `npm run package -- <flags>`: electron-builder on a built page and shell (`npm run build` and `npm run build:electron` first; it never rebuilds), output in `release/`. `--dir` gives the unpacked app only, `--mac`, `--win`, `--linux` the installers (dmg, NSIS, AppImage and deb); `prepackage` downloads Electron if needed. On a Mac keep the output outside iCloud Drive (`-c.directories.output=<folder>`). `TTUFX_APP=<executable of the package> npm run test:packaged`: the packaged smoke (`e2e-packaged/`, config `playwright.packaged.config.ts`; the AppImage on Linux under `xvfb-run -a`, `Contents/MacOS/unFIX board` of the unpacked app on macOS, `win-unpacked/timetounfix.exe` on Windows).
+  - Releasing (README, decision 0019): a pull request bumps `version` in `package.json`, then tag the merge commit `v<version>` and push the tag; workflow `Package` builds, smoke-tests and drafts the GitHub Release (never published by the workflow). Workflows: `ci.yml`, `e2e.yml`, `guard.yml`, `package-smoke.yml` (Linux packaging on `main` and on packaging pull requests), `package.yml` (tags and manual dry run, macOS and Windows), `package-linux.yml` (reusable).
   - `npm run lint` / `npm run lint:fix`: Biome check (and write).
   - `npm run test:unit`: Vitest, pure logic in `src/**/*.test.ts` (dictionaries, TypeScript layering).
   - `npm run test:e2e`: Playwright, `e2e/*.spec.ts`, on `chromium` only (shards in CI). One test: `npx playwright test e2e/<file>.spec.ts --project=chromium`.
