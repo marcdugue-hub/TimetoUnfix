@@ -73,4 +73,20 @@ The owner's answer is recorded here before the change is archived: *(to fill in)
 
 ## Result of the pull request
 
-*(filled in from the CI runs, see below)*
+All checks green (PR #23). The Linux half of the packaging ran on the pull request itself (`package-smoke.yml`, triggered by the packaging files of the change): `Build the page, the core and the shell` 50 to 60 s, `Package and smoke-test (Linux)` 2 min 16 s (Electron download and AppImage and deb build about 90 s with an empty cache, the deb check 4 s, the smoke on the AppImage 19 s), so about 3 min 10 s of wall time and about 4 billed minutes (each job rounds up to a minute). The other checks of the pull request: lint, typecheck, build, unit tests 1 min 19 s; desktop smoke 2 min 1 s; the Chromium shards 8 min 11 s and 6 min 37 s; fluidity 2 min 10 s; guard 8 s.
+
+**The dry run of `package.yml`** (run 39690514566, from a temporary `push` trigger on the branch, since a workflow that is not on `main` cannot be dispatched; no tag, the `release` job skipped, nothing public): green on the three systems in 7 min 50 s of wall time.
+
+| Job | Duration | Billed (rounded up per job, multiplier) |
+|---|---|---|
+| Check the tag | 7 s | 1 min |
+| Linux / build | 59 s | 1 min |
+| Linux / package and smoke | 2 min 17 s | 3 min |
+| macOS (two dmg, smoke on the arm64 app) | 2 min 8 s (`npm ci` 9 s, package 77 s, smoke 11 s, upload 11 s) | 3 min x 10 = 30 |
+| Windows (NSIS, smoke on `win-unpacked`) | 3 min 42 s (`npm ci` 23 s, package 2 min 34 s, smoke 11 s) | 4 min x 2 = 8 |
+| Collect | 33 s | 1 min |
+| **Full run** | | **about 44 billed minutes** |
+
+That is below the estimate of 70 to 100 made at the proposal: macOS is two thirds of it. A release (a tag) costs the same plus the `release` job (seconds). `main` and pull requests that touch packaging files cost about 4 billed minutes each. The monthly quota is 2 000 minutes: one dry run and a handful of pull requests a month is about 5 to 10 percent.
+
+The packaged smoke passed all 8 tests on macOS (arm64) and Windows (so the notices of Electron and Chromium are in both packages, the page and the core load from the `asar`, the test launch setting is ignored and the app names itself) and on the AppImage; the deb check passed. The artifact `release-files` holds the five installers (`timetounfix-0.1.0-mac-arm64.dmg`, `-mac-x64.dmg`, `-win-x64.exe`, `-linux-x86_64.AppImage`, `-linux-amd64.deb`, 100 to 127 MB each) and a `SHA256SUMS.txt` of five lines that verifies with `sha256sum --check` (re-checked after downloading the artifact).

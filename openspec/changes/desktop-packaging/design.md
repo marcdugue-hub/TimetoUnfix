@@ -113,3 +113,16 @@ New files and one dependency move; no data migration. Order: the packaged smoke 
 ## Open Questions
 
 Answered by recommendation under the owner's delegation, to be confirmed in the report: D2 (appId, product name, noreply maintainer address), D4 (generated icon), D8 (lifecycle unchanged), D9 (`pull_request` trigger on packaging files), D10 (packaged smoke on macOS and Windows at release time, beyond the Linux-only smoke the brief asked for). Deferrable: Dependabot or Renovate for Electron, electron-builder and actions; Electron fuses; file association; code signing and auto-update; a macOS Intel smoke.
+
+## Findings at apply (decisions made or measured while implementing)
+
+- electron-builder `26.15.3` (the `latest` dist-tag; the `v26` tag already says 26.18.0). Recorded in 0019.
+- **`asar` broke nothing**: no `asarUnpack`, no change to `main.ts`. But `electron/package.json` has to be in `files` (it makes the compiled shell CommonJS inside the archive).
+- **`productName` in `package.json`**: without it `app.getName()` reported `timetounfix` (the spec scenario "The package names itself" failed first); it is also what the macOS application menu shows.
+- **`executableName` only on Windows and Linux**: set at the top level it also renamed the macOS `.app` and its executable; the `.app` is now `unFIX board.app` (the smoke executable path on macOS is `Contents/MacOS/unFIX board`).
+- **macOS notices**: the macOS Electron zip leaves `LICENSE` and `LICENSES.chromium.html` outside the app, so `mac.extraResources` adds them to `Contents/Resources` from `node_modules/electron/dist`, which exists only once Electron is installed: `npm run package` therefore has a `prepackage` step (`node node_modules/electron/install.js`, a no-op when present). D7 said no `prepackage` hook because it must not rebuild; this one only fetches the pinned Electron, which electron-builder would download anyway.
+- **File names**: electron-builder names the AppImage `-linux-x86_64.AppImage` and the deb `-linux-amd64.deb` whatever `artifactName` says for `${arch}`; the README says so. `dmg.writeUpdateInfo` and `nsis.differentialPackage` are off (no block map, no `latest-*.yml`: no auto-update).
+- **The spec said "dragged from the palette"; the palette arms a tool and a click on the board creates the shape**, so the scenario and the test say "chosen in the palette and placed on the board". A new board holds a demo document, so the test compares the shape count before and after.
+- **Dispatch from a branch is impossible** until the workflow is on `main` (404 from `gh workflow run`). The dry run of task 4.3 was made through a temporary `push` trigger on the change's branch (removed before the merge); it ran the real `package.yml` on the three systems and produced the artifact `release-files` whose `SHA256SUMS.txt` verifies. No tag, no release.
+- Packaging from `~/Documents` on a Mac with iCloud Drive fails in `codesign` (extended attributes) or on reads of evicted files: local builds go to `-c.directories.output=<folder outside iCloud>`. Not a CI matter.
+- The `desktop` smoke test "a new window is not placed on top of the one that asked" failed on this Mac (two displays, unrelated to this change, `electron/` untouched, green on CI); noted for the owner, not changed here.
