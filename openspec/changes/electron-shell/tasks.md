@@ -57,5 +57,5 @@ Test names are `<Requirement> › <Scenario>`, as in the delta specs. Each task 
 ## 9. Verification
 
 - [x] 9.1 Run the full local checks: `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run build`, `npm run test:unit`, `npm run test:core`, `npx playwright test --project=chromium`, `npm run test:desktop`; the main suite must not list a desktop test
-- [ ] 9.2 Push the branch, open the pull request, and watch the checks until the `desktop` job is green on the Linux runner with the larger smoke (record its duration in decision 0018)
+- [x] 9.2 Push the branch, open the pull request, and watch the checks until the `desktop` job is green on the Linux runner with the larger smoke (record its duration in decision 0018)
 - [ ] 9.3 Owner checkpoint on a Mac (not an agent task, stays unchecked until the owner answers): the real native dialogs (Open, Save, Save As; Cmd+S then Cmd+S writes in place; Cmd+Shift+S), the title and the proxy behavior of the window, a French macOS menu, a link opened with Cmd+click, two windows, and a file saved in a folder without write permission

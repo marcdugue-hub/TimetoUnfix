@@ -56,4 +56,4 @@ The owner's answer is recorded here before the change is archived: *(to fill in)
 
 ## Result of the pull request
 
-*(filled in when CI is green)*
+All checks green on the first run (PR #21): the `desktop` job (ubuntu-latest, `xvfb-run`, dialogs stubbed, no sandbox workaround) ran the larger smoke of 50 tests in 1 min 37 s; the Chromium shards took 8 min 13 s and 5 min 34 s, the fluidity job 2 min 25 s, lint/typecheck/build/unit tests 1 min 26 s.
