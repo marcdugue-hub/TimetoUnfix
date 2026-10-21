@@ -28,6 +28,18 @@ describe('Dictionaries', () => {
 		}
 	})
 
+	it.each(['en', 'fr'] as const)(
+		'says why a file could not be written or read, in %s',
+		(language) => {
+			for (const key of ['error.saveFailed', 'error.readFailed']) {
+				expect(dictionaries[language], key).toHaveProperty([key])
+			}
+			expect(dictionaries[language]['error.saveFailed' as Key]).not.toBe(
+				dictionaries[language]['error.readFailed' as Key],
+			)
+		},
+	)
+
 	it('holds the name of every defined kind in both languages', () => {
 		expect(kinds).toHaveLength(24)
 		for (const def of kinds) {

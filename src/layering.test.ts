@@ -22,6 +22,15 @@ function sourceFiles(dir: string): string[] {
 	return out
 }
 
+/** Every module address a file names: static and side-effect imports, re-exports, dynamic imports. */
+function specifiers(source: string): string[] {
+	const found: string[] = []
+	const pattern =
+		/(?:\bimport|\bexport)\s+(?:type\s+)?(?:[^'";]*?\s*from\s*)?['"]([^'"]+)['"]|\bimport\(\s*['"]([^'"]+)['"]\s*\)|\brequire\(\s*['"]([^'"]+)['"]\s*\)/g
+	for (const m of source.matchAll(pattern)) found.push(m[1] ?? m[2] ?? m[3] ?? '')
+	return found
+}
+
 /** The import statements of a file: what is imported and from where. */
 function imports(source: string): { from: string; typeOnly: boolean }[] {
 	const found: { from: string; typeOnly: boolean }[] = []
@@ -81,5 +90,84 @@ describe('Layers of the page', () => {
 			import { type Camera, Board } from '../core-pkg/board'
 		`
 		expect(imports(sample).map((i) => i.typeOnly)).toEqual([false, true, true, false])
+	})
+})
+
+/**
+ * The page and the shell are two programs that share nothing but the shape of the preload's API
+ * (decision 0018): the renderer never reaches into `electron/`, and `electron/` never reaches into
+ * `src/`. The shell's own tests are the only files of `electron/` that may read the page's files,
+ * as text, and they do not import them.
+ */
+const SHELL = join(__dirname, '..', 'electron')
+
+function shellFiles(): string[] {
+	return readdirSync(SHELL)
+		.filter((n) => /\.ts$/.test(n))
+		.map((n) => join(SHELL, n))
+}
+
+/** Where an import from `file` lands, as a path from the repository root, or null for a package. */
+function landing(file: string, address: string): string | null {
+	if (!address.startsWith('.')) return null
+	return relative(join(__dirname, '..'), join(file, '..', address))
+		.split('\\')
+		.join('/')
+}
+
+describe('Layers between the page and the shell', () => {
+	const pageFiles = sourceFiles(SRC)
+
+	it('keeps the renderer from importing the shell or the electron package', () => {
+		const offenders = pageFiles.flatMap((f) =>
+			specifiers(readFileSync(f, 'utf8'))
+				.filter((a) => {
+					const to = landing(f, a)
+					return (
+						a === 'electron' || a.startsWith('electron/') || to?.startsWith('electron/') === true
+					)
+				})
+				.map((a) => `${relative(SRC, f)} imports ${a}`),
+		)
+		expect(offenders).toEqual([])
+	})
+
+	it('keeps the shell from importing the page', () => {
+		const offenders = shellFiles().flatMap((f) =>
+			specifiers(readFileSync(f, 'utf8'))
+				.filter((a) => landing(f, a)?.startsWith('src/') === true)
+				.map((a) => `${relative(SHELL, f)} imports ${a}`),
+		)
+		expect(offenders).toEqual([])
+	})
+
+	it('reads every form of import', () => {
+		const sample = `
+			import a from 'a'
+			import type { B } from './b'
+			import { c, type D } from "../c"
+			import './side-effect'
+			export { e } from '../../e'
+			export type * from './f'
+			const g = await import('./g')
+			const h = require('h')
+		`
+		expect(specifiers(sample)).toEqual([
+			'a',
+			'./b',
+			'../c',
+			'./side-effect',
+			'../../e',
+			'./f',
+			'./g',
+			'h',
+		])
+	})
+
+	it('resolves a relative address to a path of the repository', () => {
+		expect(landing(join(SHELL, 'main.ts'), '../src/host/index')).toBe('src/host/index')
+		expect(landing(join(SRC, 'app/main.tsx'), '../../electron/preload')).toBe('electron/preload')
+		expect(landing(join(SRC, 'app/main.tsx'), './BoardPage')).toBe('src/app/BoardPage')
+		expect(landing(join(SHELL, 'main.ts'), 'electron')).toBeNull()
 	})
 })

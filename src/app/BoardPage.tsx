@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ShapeDef } from '../core-pkg/board'
-import { webHost } from '../host/web'
+import type { HostAdapter } from '../host'
 import { detectLanguage, type Key, type Language, translate } from '../i18n'
 import { AvatarToolbar } from './AvatarToolbar'
 import { type Alert, type AvatarSession, BoardGateway, type EditSession } from './board/gateway'
@@ -14,10 +14,8 @@ import { TextToolbar } from './text/TextToolbar'
 const PAGE_BACKGROUND = '#f2f2f2'
 const PALETTE_COLUMN = 128
 
-/** The host of this page: a plain browser. The desktop shell will give another adapter. */
-const host = webHost()
-
-export function BoardPage() {
+/** `host` is what the shell around the page gives (`main.tsx`): the desktop shell, or a plain browser. */
+export function BoardPage({ host }: { host: HostAdapter }) {
 	const svgRef = useRef<SVGSVGElement>(null)
 	const gateway = useRef<BoardGateway | null>(null)
 	const [nonOverlap, setNonOverlap] = useState(true)
@@ -66,7 +64,7 @@ export function BoardPage() {
 			detach?.()
 			unsubscribe?.()
 		}
-	}, [])
+	}, [host])
 
 	return (
 		<div

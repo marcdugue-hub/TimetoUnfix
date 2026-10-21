@@ -166,11 +166,16 @@ export interface SavedFile {
 	bytes: Uint8Array
 }
 
+/** How a test asks for Save: the toolbar button, the shortcut, or the Save As shortcut. */
+export type SaveVia = OpenVia | 'saveAs'
+
 /** Chooses Save, with the button or the shortcut, and captures what the host receives. */
-export async function saveFile(page: Page, via: OpenVia = 'button'): Promise<SavedFile> {
+export async function saveFile(page: Page, via: SaveVia = 'button'): Promise<SavedFile> {
 	const download = page.waitForEvent('download')
+	const mod = (await isMac(page)) ? 'Meta' : 'Control'
 	if (via === 'button') await page.getByTestId('save-button').click()
-	else await page.keyboard.press(`${(await isMac(page)) ? 'Meta' : 'Control'}+s`)
+	else if (via === 'saveAs') await page.keyboard.press(`${mod}+Shift+s`)
+	else await page.keyboard.press(`${mod}+s`)
 	const d = await download
 	const path = await d.path()
 	return { name: d.suggestedFilename(), bytes: new Uint8Array(await readFile(path)) }

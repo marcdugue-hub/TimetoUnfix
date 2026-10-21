@@ -1,19 +1,39 @@
-/** A file as the host moves it: a name and bytes. The host never knows the format. */
+/**
+ * A file as the host moves it: a name and bytes. The host never knows the format. `ref` is an
+ * opaque token that only the host which read the file understands (the desktop shell uses it to
+ * remember where the file is, without the page ever learning a path); the web host never sets it.
+ */
 export interface HostFile {
 	name: string
 	bytes: Uint8Array
+	ref?: string
+}
+
+/**
+ * Save writes into the file of the window when the host has one (the desktop shell) and asks where
+ * otherwise; Save As always asks. The web host cannot write in place and downloads in both modes.
+ */
+export type SaveMode = 'save' | 'saveAs'
+
+/** What a save reports: the name of the file that was written. */
+export interface SavedFile {
+	name: string
 }
 
 /**
  * What depends on the shell around the page: files, windows and the locale (foundations, design D10).
  * Pointer and keyboard input, the clock and text measurement are not here: they are the same in
- * every shell. The web implementation uses a file input and a download; the desktop shell will
- * use native dialogs behind the same interface.
+ * every shell. The web implementation (the test and dev bench) uses a file input and a download;
+ * the desktop shell uses native dialogs behind the same interface.
  */
 export interface HostAdapter {
 	/** Asks the user for a file; `null` when they cancel. */
 	openFile(): Promise<HostFile | null>
-	saveFile(file: HostFile): Promise<void>
+	/**
+	 * Saves a file. Answers the name that was written, or `null` when the user canceled a dialog;
+	 * rejects when the file cannot be written.
+	 */
+	saveFile(file: Pick<HostFile, 'name' | 'bytes'>, mode: SaveMode): Promise<SavedFile | null>
 	/** The locale of the host, as a BCP 47 tag. */
 	locale(): string
 	/**

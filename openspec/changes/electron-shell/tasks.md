@@ -4,15 +4,15 @@ Test names are `<Requirement> › <Scenario>`, as in the delta specs. Each task 
 
 ## 1. Contract of the host and layering (Vitest first)
 
-- [ ] 1.1 Write the failing `src/layering.test.ts` cases: no file under `src/` imports from `electron/` or the `electron` package, no file under `electron/` imports from `src/` (with a sample for the import reader); see them fail on a throwaway offender, then pass on the tree
-- [ ] 1.2 Write the failing Vitest tests of `src/host/electron.ts` with a fake `window.ttufx`: each adapter method calls its function with the right arguments, `initialFile()` asks once for any number of callers, `saveFile` passes the mode and returns `{ name }` or `null`, `openExternal` returns nothing; then add `ref?` to `HostFile`, the mode and the answer to `HostAdapter` in `src/host/index.ts`, make `webHost().saveFile` answer `{ name }` (extend `src/host/web.test.ts`), and write `src/host/electron.ts`
-- [ ] 1.3 Make `src/app/main.tsx` choose `electronHost()` when `window.ttufx` exists, else `webHost()`, and pass it to `BoardPage`; verify with `npm run typecheck` and that `npx playwright test --project=chromium e2e/document-file.spec.ts` still passes
+- [x] 1.1 Write the failing `src/layering.test.ts` cases: no file under `src/` imports from `electron/` or the `electron` package, no file under `electron/` imports from `src/` (with a sample for the import reader); see them fail on a throwaway offender, then pass on the tree
+- [x] 1.2 Write the failing Vitest tests of `src/host/electron.ts` with a fake `window.ttufx`: each adapter method calls its function with the right arguments, `initialFile()` asks once for any number of callers, `saveFile` passes the mode and returns `{ name }` or `null`, `openExternal` returns nothing; then add `ref?` to `HostFile`, the mode and the answer to `HostAdapter` in `src/host/index.ts`, make `webHost().saveFile` answer `{ name }` (extend `src/host/web.test.ts`), and write `src/host/electron.ts`
+- [x] 1.3 Make `src/app/main.tsx` choose `electronHost()` when `window.ttufx` exists, else `webHost()`, and pass it to `BoardPage`; verify with `npm run typecheck` and that `npx playwright test --project=chromium e2e/document-file.spec.ts` still passes
 
 ## 2. Save As and the new alerts in the page (web build)
 
-- [ ] 2.1 Write the failing e2e test `Saving under another name › Save As from the keyboard gives the same file in the browser` in `e2e/document-file.spec.ts` (same bytes as Save at a fixed time, key event canceled) and see it fail; add the Shift variant of `s` to the gateway's keydown handler, calling the save with mode `saveAs`
-- [ ] 2.2 Write the failing dictionary test (`src/i18n`) for `error.saveFailed` and `error.readFailed` in French and English; add the keys and the two codes to `Alert`; make `save()` and `open()` catch a rejected host call into those alerts and clear them on the next success, and set `fileName` from the host's answer (a `null` answer changes nothing); verify with `npm run test:unit` and `npm run typecheck`
-- [ ] 2.2b Check that `Saving a document › Save keeps the name of the opened file` and `Opening a document in a new window › The new window remembers the name of the file` still pass on the web build
+- [x] 2.1 Write the failing e2e test `Saving under another name › Save As from the keyboard gives the same file in the browser` in `e2e/document-file.spec.ts` (same bytes as Save at a fixed time, key event canceled) and see it fail; add the Shift variant of `s` to the gateway's keydown handler, calling the save with mode `saveAs`
+- [x] 2.2 Write the failing dictionary test (`src/i18n`) for `error.saveFailed` and `error.readFailed` in French and English; add the keys and the two codes to `Alert`; make `save()` and `open()` catch a rejected host call into those alerts and clear them on the next success, and set `fileName` from the host's answer (a `null` answer changes nothing); verify with `npm run test:unit` and `npm run typecheck`
+- [x] 2.2b Check that `Saving a document › Save keeps the name of the opened file` and `Opening a document in a new window › The new window remembers the name of the file` still pass on the web build
 
 ## 3. Pure modules of the shell (Vitest first, one file each in `electron/`)
 

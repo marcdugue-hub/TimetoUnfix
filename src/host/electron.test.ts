@@ -1,0 +1,88 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { electronHost, type TtufxApi } from './electron'
+
+const FILE = { name: 'plan.ttufx', bytes: new Uint8Array([1, 2, 3]) }
+
+function fakeApi(overrides: Partial<TtufxApi> = {}): TtufxApi {
+	return {
+		locale: vi.fn(() => 'fr-FR'),
+		openFile: vi.fn(async () => ({ ...FILE, ref: 'token' })),
+		saveFile: vi.fn(async (file) => ({ name: file.name })),
+		openInNewWindow: vi.fn(async () => 'opened' as const),
+		initialFile: vi.fn(async () => FILE),
+		openExternal: vi.fn(),
+		...overrides,
+	}
+}
+
+describe('Electron host', () => {
+	afterEach(() => {
+		vi.unstubAllGlobals()
+	})
+
+	it('reads the preload API from the window', () => {
+		const api = fakeApi()
+		vi.stubGlobal('window', { ttufx: api })
+		expect(electronHost().locale()).toBe('fr-FR')
+		expect(api.locale).toHaveBeenCalledOnce()
+	})
+
+	it('refuses to start without the preload API', () => {
+		vi.stubGlobal('window', {})
+		expect(() => electronHost()).toThrow()
+	})
+
+	it('opens a file through the shell and keeps its reference', async () => {
+		const api = fakeApi()
+		expect(await electronHost(api).openFile()).toEqual({ ...FILE, ref: 'token' })
+		expect(api.openFile).toHaveBeenCalledOnce()
+		const canceled = fakeApi({ openFile: vi.fn(async () => null) })
+		expect(await electronHost(canceled).openFile()).toBeNull()
+	})
+
+	it('saves with the mode it is given and returns the name written', async () => {
+		const api = fakeApi()
+		const host = electronHost(api)
+		expect(await host.saveFile(FILE, 'save')).toEqual({ name: 'plan.ttufx' })
+		expect(await host.saveFile(FILE, 'saveAs')).toEqual({ name: 'plan.ttufx' })
+		expect(api.saveFile).toHaveBeenNthCalledWith(1, FILE, 'save')
+		expect(api.saveFile).toHaveBeenNthCalledWith(2, FILE, 'saveAs')
+	})
+
+	it('answers null when the user cancels the save dialog', async () => {
+		const api = fakeApi({ saveFile: vi.fn(async () => null) })
+		expect(await electronHost(api).saveFile(FILE, 'save')).toBeNull()
+	})
+
+	it('lets a failed save reject', async () => {
+		const api = fakeApi({
+			saveFile: vi.fn(async () => {
+				throw new Error('disk full')
+			}),
+		})
+		await expect(electronHost(api).saveFile(FILE, 'save')).rejects.toThrow('disk full')
+	})
+
+	it('hands the file with its reference to a new window', async () => {
+		const api = fakeApi()
+		const file = { ...FILE, ref: 'token' }
+		expect(await electronHost(api).openInNewWindow(file)).toBe('opened')
+		expect(api.openInNewWindow).toHaveBeenCalledExactlyOnceWith(file)
+	})
+
+	it('asks for the initial file once, whoever asks', async () => {
+		const api = fakeApi()
+		const host = electronHost(api)
+		const [a, b] = await Promise.all([host.initialFile(), host.initialFile()])
+		expect(a).toEqual(FILE)
+		expect(b).toEqual(FILE)
+		await host.initialFile()
+		expect(api.initialFile).toHaveBeenCalledOnce()
+	})
+
+	it('opens an address through the shell and returns nothing', () => {
+		const api = fakeApi()
+		expect(electronHost(api).openExternal('https://unfix.com')).toBeUndefined()
+		expect(api.openExternal).toHaveBeenCalledExactlyOnceWith('https://unfix.com')
+	})
+})

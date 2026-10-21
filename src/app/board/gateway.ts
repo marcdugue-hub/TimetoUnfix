@@ -14,7 +14,7 @@ import init, {
 	type ShapeDef,
 	write_text,
 } from '../../core-pkg/board'
-import type { HostAdapter, HostFile } from '../../host'
+import type { HostAdapter, HostFile, SaveMode } from '../../host'
 import { TextLayout } from '../text/layout'
 import { TextOverlay } from '../text/overlay'
 import { boardOwnsClipboardEvent } from './clipboard-events'
@@ -51,8 +51,11 @@ export interface AvatarSession {
 	anchor: { x: number; y: number; w: number; h: number }
 }
 
-/** What the alert says: a refused file, or a new window the browser blocked. */
-export type Alert = OpenCode | 'windowBlocked'
+/**
+ * What the alert says: a refused file, a new window the browser blocked, or a file the host could
+ * not write or read.
+ */
+export type Alert = OpenCode | 'windowBlocked' | 'saveFailed' | 'readFailed'
 
 export interface UiState {
 	/** The avatar whose toolbar is shown: one avatar selected, no drag, no text open. */
@@ -237,13 +240,27 @@ export class BoardGateway {
 
 	/**
 	 * Saves: the core makes the bytes, the host takes them. Neither the page nor the host reads
-	 * the format. `now` comes from here because the core reads no clock.
+	 * the format. `now` comes from here because the core reads no clock. The host answers with the
+	 * name it wrote (the window then goes by that name) or nothing when the user canceled; a host
+	 * that cannot write rejects, and the alert says so, the file of the window left as it was.
 	 */
-	async save(): Promise<void> {
+	async save(mode: SaveMode = 'save'): Promise<void> {
 		// A text still being typed is part of the document: the edit ends as a click outside would.
 		this.endEdit()
 		const bytes = this.board.save(new Date().toISOString(), __APP_VERSION__)
-		await this.host.saveFile({ name: this.fileName, bytes })
+		try {
+			const saved = await this.host.saveFile({ name: this.fileName, bytes }, mode)
+			if (!saved) return
+			this.fileName = saved.name
+			if (this.alert === 'saveFailed' || this.alert === 'readFailed') {
+				this.alert = null
+				this.publish()
+			}
+		} catch {
+			this.alert = 'saveFailed'
+			this.blocked = null
+			this.publish()
+		}
 	}
 
 	/**
@@ -253,7 +270,15 @@ export class BoardGateway {
 	 */
 	async open(): Promise<void> {
 		try {
-			const file = await this.host.openFile()
+			let file: HostFile | null
+			try {
+				file = await this.host.openFile()
+			} catch {
+				this.alert = 'readFailed'
+				this.blocked = null
+				this.publish()
+				return
+			}
 			if (!file) return
 			const refusal = this.board.check_file(file.bytes)
 			if (refusal) {
@@ -690,11 +715,12 @@ export class BoardGateway {
 			const mods = modsOf(e)
 			const k = e.key.toLowerCase()
 			// Save and Open are the commands of the toolbar buttons, from the keyboard: the browser must
-			// not show its own dialog. The Shift and Alt variants are other commands and stay as they
-			// are. They work wherever the focus is, in an open text too (Save ends the edit first).
-			if (mods.accel && !e.shiftKey && !e.altKey && (k === 's' || k === 'o')) {
+			// not show its own dialog. With Shift, `s` is Save As, which has no button. The other Shift
+			// and Alt variants are other commands and stay as they are. They work wherever the focus is,
+			// in an open text too (Save ends the edit first).
+			if (mods.accel && !e.altKey && (k === 's' || (k === 'o' && !e.shiftKey))) {
 				e.preventDefault()
-				if (!e.repeat) void (k === 's' ? this.save() : this.open())
+				if (!e.repeat) void (k === 's' ? this.save(e.shiftKey ? 'saveAs' : 'save') : this.open())
 				return
 			}
 			// Enter and Space on a button or a menu entry press it: the board does not take them.

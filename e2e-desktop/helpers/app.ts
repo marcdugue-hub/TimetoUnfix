@@ -33,13 +33,3 @@ export async function launch(opts: { hook?: boolean } = {}): Promise<Desktop> {
 	page.on('requestfailed', (r) => problems.push(`requestfailed: ${r.url()}`))
 	return { app, page, problems, requests }
 }
-
-declare global {
-	interface Window {
-		/** The preload's API (electron/preload.ts); absent in a plain browser. */
-		ttufx?: {
-			readonly platform: string
-			onMenuCommand(callback: (command: string) => void): () => void
-		}
-	}
-}

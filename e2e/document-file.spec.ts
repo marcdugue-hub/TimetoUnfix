@@ -107,6 +107,23 @@ test.describe('Saving a document', () => {
 	})
 })
 
+test.describe('Saving under another name', () => {
+	test.beforeEach(async ({ page }) => {
+		await fresh(page)
+	})
+
+	test('Save As from the keyboard gives the same file in the browser', async ({ page }) => {
+		await page.clock.setFixedTime(new Date(NOW))
+		await watchClipboard(page)
+		await createShape(page, 'crewBar', { x: 500, y: 400 })
+		const bySave = await saveFile(page, 'keyboard')
+		const bySaveAs = await saveFile(page, 'saveAs')
+		expect(bySaveAs.name).toBe(bySave.name)
+		expect(Buffer.from(bySaveAs.bytes).equals(Buffer.from(bySave.bytes))).toBe(true)
+		expect(await keyCanceled(page, 's')).toBe(true)
+	})
+})
+
 test.describe('Content of the file', () => {
 	test.beforeEach(async ({ page }) => {
 		await fresh(page)
