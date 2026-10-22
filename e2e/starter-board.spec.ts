@@ -1,15 +1,16 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
+import type { Shape } from '../src/core-pkg/board'
 import {
 	base,
 	buildTtufx,
 	click,
+	eventLog,
 	openEditor,
 	openFile,
 	readCamera,
 	readDocument,
 	readHistory,
-	readShape,
 	readShapes,
 	readTtufx,
 	saveFile,
@@ -24,6 +25,14 @@ const STARTING = { id: 'base-0', kind: 'base', x: 0, y: 0, w: 416, h: 400 }
 
 const boardArea = (page: Page) => page.getByTestId('board-area')
 
+/** Asserts that a document holds exactly the starting Base, with no parent and no label. */
+function expectOnlyStartingBase(shapes: Shape[]): void {
+	expect(shapes).toHaveLength(1)
+	expect(shapes[0]).toMatchObject(STARTING)
+	expect(shapes[0]?.parent ?? undefined).toBeUndefined()
+	expect(shapes[0]?.text ?? undefined).toBeUndefined()
+}
+
 /** The geometry of the starting Base on the screen, from the document and the camera. */
 async function drawnAt(page: Page) {
 	const area = await boardArea(page).boundingBox()
@@ -34,17 +43,15 @@ async function drawnAt(page: Page) {
 test.describe('A window opened without a file starts on one Base', () => {
 	test('A fresh window holds one Fully Integrated Base', async ({ page }) => {
 		await openEditor(page, '&starter=1')
-		expect(await readShapes(page)).toEqual([STARTING])
+		expectOnlyStartingBase(await readShapes(page))
 		expect(await readHistory(page)).toEqual({ undo: 0, redo: 0 })
-		// The detail of the spec: no member, no label.
-		expect(await readShape(page, STARTING.id)).not.toHaveProperty('parent')
 		expect(await page.getByTestId(`text-${STARTING.id}`).count()).toBe(0)
 	})
 
 	test('Opening a file does not add the Base', async ({ page }) => {
 		await openEditor(page, '&starter=1')
 		// The window the file is opened from did start on the starting document.
-		expect(await readShapes(page)).toEqual([STARTING])
+		expectOnlyStartingBase(await readShapes(page))
 		const file = buildTtufx({ document: { shapes: [base('A', 100, 100), base('B', 500, 100)] } })
 		const opened = await openFile(page, file, 'plan.ttufx')
 		expect((await readShapes(opened)).map((s) => s.id)).toEqual(['A', 'B'])
@@ -62,6 +69,8 @@ test.describe('The starting Base is framed in the visible board area', () => {
 	test('The Base is centred at 100 %', async ({ page }) => {
 		await openEditor(page, '&starter=1')
 		expect((await readCamera(page)).zoom).toBe(1)
+		// The camera is placed by one recorded input, as every camera change is (decision 0020).
+		expect((await eventLog(page)).map((e) => e.type)).toEqual(['setCamera'])
 		const { area, box } = await drawnAt(page)
 		const centre = await toScreen(page, {
 			x: STARTING.x + STARTING.w / 2,
@@ -98,7 +107,7 @@ test.describe('The starting Base is framed in the visible board area', () => {
 	test('Resizing the window moves nothing', async ({ page }) => {
 		await openEditor(page, '&starter=1')
 		// The starting board is shown before the window changes.
-		expect(await readShapes(page)).toEqual([STARTING])
+		expectOnlyStartingBase(await readShapes(page))
 		const camera = await readCamera(page)
 		const document = await readDocument(page)
 		await page.setViewportSize({ width: 800, height: 600 })
@@ -112,7 +121,7 @@ test.describe('The starting Base is initial state, never an undo step', () => {
 	test('Undo at start does nothing', async ({ page }) => {
 		await openEditor(page, '&starter=1')
 		// The board has just started on the starting document.
-		expect(await readShapes(page)).toEqual([STARTING])
+		expectOnlyStartingBase(await readShapes(page))
 		const camera = await readCamera(page)
 		const document = await readDocument(page)
 		await undo(page)
@@ -131,12 +140,12 @@ test.describe('The starting Base is initial state, never an undo step', () => {
 		expect(await readShapes(page)).toEqual([])
 		expect((await readHistory(page)).undo).toBe(1)
 		await undo(page)
-		expect(await readShapes(page)).toEqual([STARTING])
+		expectOnlyStartingBase(await readShapes(page))
 	})
 
 	test('The starting Base is saved like any other shape', async ({ page }) => {
 		await openEditor(page, '&starter=1')
 		const file = await saveFile(page)
-		expect(readTtufx(file.bytes).document.shapes).toEqual([STARTING])
+		expectOnlyStartingBase(readTtufx(file.bytes).document.shapes)
 	})
 })
