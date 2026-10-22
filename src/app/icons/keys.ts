@@ -18,6 +18,8 @@ export const UI_ICON_KEYS = [
 	'ui-role-lead',
 	'ui-avatar-name',
 	'ui-avatar-delete',
+	'ui-zoom-out',
+	'ui-zoom-in',
 ] as const
 
 export type UiIconKey = (typeof UI_ICON_KEYS)[number]

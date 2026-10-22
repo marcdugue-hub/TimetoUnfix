@@ -67,6 +67,8 @@ export interface UiState {
 	memberNonOverlap: boolean
 	/** The kind of the armed creation tool, if any. */
 	tool: string | null
+	/** The zoom of the camera, for the number of the zoom controls. */
+	zoom: number
 	/**
 	 * Why the last file was refused, or that the browser blocked the new window, until the next
 	 * successful open.
@@ -440,6 +442,15 @@ export class BoardGateway {
 		this.send({ type: 'setTool', kind: kind ?? undefined, t: performance.now() })
 	}
 
+	/**
+	 * Zooms to a level about the centre of the visible board area: the page knows the area, the
+	 * core computes the camera and keeps it in the recorded input stream (`zoomTo`).
+	 */
+	zoomTo(level: number): void {
+		const r = this.root.getBoundingClientRect()
+		this.send({ type: 'zoomTo', level, x: r.width / 2, y: r.height / 2, t: performance.now() })
+	}
+
 	subscribe(listener: (state: UiState) => void): () => void {
 		this.listeners.add(listener)
 		return () => this.listeners.delete(listener)
@@ -534,6 +545,7 @@ export class BoardGateway {
 			nonOverlap: delta.nonOverlap,
 			memberNonOverlap: delta.memberNonOverlap,
 			tool: delta.tool ?? null,
+			zoom: delta.camera.zoom,
 			alert: this.alert,
 		}
 		for (const l of this.listeners) l(state)

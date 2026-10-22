@@ -4,6 +4,7 @@ import { faceName } from '../i18n/faces'
 import type { AvatarSession } from './board/gateway'
 import { IconButton, UiIcon } from './IconButton'
 import { FACE_KEYS, faceNode } from './icons/faces'
+import { clearOfZoomCluster } from './zoom'
 
 interface Props {
 	session: AvatarSession
@@ -112,8 +113,17 @@ export function AvatarToolbar({ session, language, t, onFace, onRole, onName, on
 		const { width, height } = bar.getBoundingClientRect()
 		const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(n, max))
 		const top = goAbove ? anchor.y - GAP - height : anchor.y + anchor.h + GAP
-		bar.style.left = `${clamp(anchor.x + anchor.w / 2 - width / 2, MARGIN, room.width - width - MARGIN)}px`
-		bar.style.top = `${clamp(top, MARGIN, room.height - height - MARGIN)}px`
+		const placed = clearOfZoomCluster(
+			{
+				x: clamp(anchor.x + anchor.w / 2 - width / 2, MARGIN, room.width - width - MARGIN),
+				y: clamp(top, MARGIN, room.height - height - MARGIN),
+				w: width,
+				h: height,
+			},
+			room,
+		)
+		bar.style.left = `${placed.x}px`
+		bar.style.top = `${placed.y}px`
 	}
 	useLayoutEffect(() => place.current())
 	useEffect(() => {

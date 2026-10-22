@@ -9,6 +9,7 @@ import { exposeE2E, isE2E } from './e2e-hook'
 import { Palette } from './Palette'
 import { Toolbar } from './Toolbar'
 import { TextToolbar } from './text/TextToolbar'
+import { ZoomControls } from './ZoomControls'
 
 /** The board background (V1) and the width of the column on its left that the palette takes. */
 const PAGE_BACKGROUND = '#f2f2f2'
@@ -25,6 +26,8 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	const [alertCode, setAlertCode] = useState<Alert | null>(null)
 	const [session, setSession] = useState<EditSession | null>(null)
 	const [avatar, setAvatar] = useState<AvatarSession | null>(null)
+	// The zoom of the camera, published by the gateway: the controls keep no copy of the camera.
+	const [zoom, setZoom] = useState(1)
 	// The language is session state of the page: outside the document, the core and the history.
 	const [language, setLanguage] = useState<Language>(() => detectLanguage(host.locale()))
 	const t = (key: Key) => translate(language, key)
@@ -52,6 +55,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				setAlertCode(s.alert)
 				setSession(s.editing)
 				setAvatar(s.avatar)
+				setZoom(s.zoom)
 			})
 			detach = c.attach()
 			// A window opened for a document starts on it; any other starts on its own board.
@@ -103,6 +107,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						onDelete={() => gateway.current?.deleteSelection()}
 					/>
 				)}
+				<ZoomControls zoom={zoom} t={t} onZoomTo={(level) => gateway.current?.zoomTo(level)} />
 			</div>
 			<Toolbar
 				language={language}

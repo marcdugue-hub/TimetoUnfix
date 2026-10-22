@@ -10,6 +10,7 @@ import {
 } from 'react'
 import type { Block } from '../../core-pkg/board'
 import type { Key } from '../../i18n'
+import { clearOfZoomCluster } from '../zoom'
 import { commonAlign, commonBlock } from './blocks'
 
 /** The open text and where its shape is on the board, in screen pixels. */
@@ -138,8 +139,17 @@ export function TextToolbar({ session, t }: Props) {
 		const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(n, max))
 		const above = anchor.y - height - GAP
 		const top = above >= MARGIN ? above : anchor.y + anchor.h + GAP
-		bar.style.left = `${clamp(anchor.x + anchor.w / 2 - width / 2, MARGIN, room.width - width - MARGIN)}px`
-		bar.style.top = `${clamp(top, MARGIN, room.height - height - MARGIN)}px`
+		const placed = clearOfZoomCluster(
+			{
+				x: clamp(anchor.x + anchor.w / 2 - width / 2, MARGIN, room.width - width - MARGIN),
+				y: clamp(top, MARGIN, room.height - height - MARGIN),
+				w: width,
+				h: height,
+			},
+			room,
+		)
+		bar.style.left = `${placed.x}px`
+		bar.style.top = `${placed.y}px`
 	}
 	useLayoutEffect(() => place.current())
 	useEffect(() => {

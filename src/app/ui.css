@@ -130,3 +130,70 @@
 	font-weight: 600;
 	background: #dbe8fb;
 }
+
+/*
+ * The zoom cluster (change zoom-controls, design D3). Its size is asserted by the geometry of
+ * `src/app/zoom.ts`: the padding, the border, the gap and the 32 px buttons make 130 by 42.
+ */
+.zoom-controls {
+	position: absolute;
+	right: 12px;
+	bottom: 12px;
+	z-index: 6;
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	padding: 4px;
+	box-sizing: border-box;
+	margin: 0;
+	min-width: 0;
+	background: #fff;
+	border: 1px solid #d0d0d0;
+	border-radius: 6px;
+	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+	user-select: none;
+}
+
+.zoom-controls .icon-button {
+	box-sizing: border-box;
+}
+
+.zoom-level {
+	box-sizing: border-box;
+	min-width: 52px;
+	height: 32px;
+	padding: 0 6px;
+	border: 1px solid transparent;
+	border-radius: 6px;
+	background: transparent;
+	color: #1f1f1f;
+	font:
+		13px system-ui,
+		-apple-system,
+		"Segoe UI",
+		Roboto,
+		sans-serif;
+	font-variant-numeric: tabular-nums;
+	cursor: pointer;
+}
+
+.zoom-level:hover {
+	background: #eef2f8;
+}
+
+.zoom-level:focus-visible {
+	outline: 2px solid #2f80ed;
+	outline-offset: 1px;
+}
+
+.zoom-level[aria-expanded="true"] {
+	background: #dbe8fb;
+	border-color: #2f80ed;
+}
+
+.menu-above {
+	top: auto;
+	bottom: 100%;
+	margin-top: 0;
+	margin-bottom: 4px;
+}
