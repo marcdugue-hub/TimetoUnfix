@@ -1,0 +1,72 @@
+{
+  "name": "zoom-controls",
+  "document": {
+    "shapes": [
+      {
+        "id": "A",
+        "kind": "base",
+        "x": 100,
+        "y": 100,
+        "w": 200,
+        "h": 200
+      }
+    ],
+    "settings": {
+      "nonOverlap": true
+    }
+  },
+  "log": [
+    {
+      "type": "zoomTo",
+      "level": 1.1,
+      "x": 576,
+      "y": 360,
+      "t": 509.59999999403954
+    },
+    {
+      "type": "zoomTo",
+      "level": 1,
+      "x": 576,
+      "y": 360,
+      "t": 576.5999999940395
+    },
+    {
+      "type": "zoomTo",
+      "level": 1.5,
+      "x": 576,
+      "y": 360,
+      "t": 642.6999999880791
+    }
+  ],
+  "expected": {
+    "document": {
+      "shapes": [
+        {
+          "id": "A",
+          "kind": "base",
+          "x": 100,
+          "y": 100,
+          "w": 200,
+          "h": 200,
+          "rotation": 0
+        }
+      ],
+      "settings": {
+        "nonOverlap": true,
+        "memberNonOverlap": true
+      },
+      "nextId": 0,
+      "assets": []
+    },
+    "history": {
+      "undo": 0,
+      "redo": 0
+    },
+    "selection": [],
+    "camera": {
+      "x": 192,
+      "y": 120,
+      "zoom": 1.5
+    }
+  }
+}

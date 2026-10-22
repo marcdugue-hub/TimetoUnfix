@@ -100,7 +100,7 @@ The system SHALL restore the state from before a drag when the user presses Esca
 
 ### Requirement: Camera
 
-The system SHALL pan the camera with the mouse wheel or trackpad scroll, and SHALL zoom with Ctrl plus the wheel or a pinch, around the pointer position so that the point under the pointer stays where it is. Zoom SHALL stay between 5 % and 800 %. Shapes keep their document coordinates whatever the camera does.
+The system SHALL pan the camera with the mouse wheel or trackpad scroll, and SHALL zoom with Ctrl plus the wheel or a pinch, around the pointer position so that the point under the pointer stays where it is. Zoom SHALL stay between 5 % and 800 %. The system SHALL also be able to zoom to a level that the user chooses, about the centre of the visible board area (the controls are in `zoom-controls`): the document point under that centre SHALL stay under it, and the level SHALL be kept within the same bounds. A change of the camera SHALL NOT change the document. Shapes keep their document coordinates whatever the camera does.
 
 #### Scenario: Wheel pans the canvas
 - **WHEN** the user scrolls the wheel down by 100 pixels over the canvas

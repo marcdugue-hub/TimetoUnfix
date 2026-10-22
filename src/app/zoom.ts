@@ -1,0 +1,81 @@
+/**
+ * The arithmetic and the geometry of the zoom controls (change `zoom-controls`, design D2, D3
+ * and D4). Pure functions: no React and no import from the core, so that the rules of the
+ * percentage, of a ten-point step and of the placement of a floating toolbar are tested alone.
+ */
+
+/** The bounds of the camera zoom, the same values as the core (`board-core/src/editor.rs`). */
+export const ZOOM_MIN = 0.05
+export const ZOOM_MAX = 8
+
+/** The footprint of the cluster, in screen pixels, used by both its style and the clearance. */
+export const CLUSTER_WIDTH = 130
+export const CLUSTER_HEIGHT = 42
+export const CLUSTER_MARGIN = 12
+
+/** The gap between a floating toolbar and the cluster, and the margin of the board. */
+const GAP = 8
+const BOARD_MARGIN = 8
+
+/** The camera zoom as a whole percent, rounded half up (`0.8737` gives `87`). */
+export function wholePercent(zoom: number): number {
+	return Math.round(zoom * 100)
+}
+
+/** The number of the cluster: digits, a space and `%`, identical in both languages. */
+export function wholePercentText(zoom: number): string {
+	return `${wholePercent(zoom)} %`
+}
+
+/**
+ * The next zoom of the plus (`direction` 1) or minus (-1) button: the actual zoom in percent,
+ * plus or minus ten points, rounded half up to the nearest multiple of ten, then kept between
+ * 5 % and 800 %. The clamp comes after the rounding, which is the only way to reach 5 %.
+ */
+export function stepZoom(zoom: number, direction: 1 | -1): number {
+	const stepped = Math.round((zoom * 100 + direction * 10) / 10) * 10
+	return Math.min(800, Math.max(5, stepped)) / 100
+}
+
+/** True at the lower bound, where the minus button is `aria-disabled`. */
+export function atZoomMin(zoom: number): boolean {
+	return zoom <= ZOOM_MIN
+}
+
+/** True at the upper bound, where the plus button is `aria-disabled`. */
+export function atZoomMax(zoom: number): boolean {
+	return zoom >= ZOOM_MAX
+}
+
+/** A rectangle of the board area, in screen pixels, as the toolbars compute it. */
+export interface ZoomRect {
+	x: number
+	y: number
+	w: number
+	h: number
+}
+
+/** The visible board area, which is what the cluster and the toolbars are placed in. */
+export interface ZoomRoom {
+	width: number
+	height: number
+}
+
+/**
+ * Moves a floating toolbar clear of the cluster when the two overlap: above the cluster, or to
+ * its left when there is no room above. A bar that does not touch the corner is left alone
+ * (design D4).
+ */
+export function clearOfZoomCluster(rect: ZoomRect, room: ZoomRoom): ZoomRect {
+	const left = room.width - CLUSTER_MARGIN - CLUSTER_WIDTH
+	const top = room.height - CLUSTER_MARGIN - CLUSTER_HEIGHT
+	const touches =
+		rect.x < left + CLUSTER_WIDTH &&
+		rect.x + rect.w > left &&
+		rect.y < top + CLUSTER_HEIGHT &&
+		rect.y + rect.h > top
+	if (!touches) return rect
+	const above = room.height - CLUSTER_MARGIN - CLUSTER_HEIGHT - GAP - rect.h
+	if (above >= BOARD_MARGIN) return { ...rect, y: above }
+	return { ...rect, x: room.width - CLUSTER_MARGIN - CLUSTER_WIDTH - GAP - rect.w }
+}

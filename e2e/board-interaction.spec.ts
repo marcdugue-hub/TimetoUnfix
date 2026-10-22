@@ -310,7 +310,8 @@ test.describe('Selecting with a rectangle', () => {
 
 	test('A rectangle over nothing clears the selection', async ({ page }) => {
 		await click(page, A_OUTLINE)
-		await dragRect(page, { x: 1100, y: 700 }, { x: 1200, y: 760 })
+		// Empty board left of and above the zoom cluster, which now holds the corner.
+		await dragRect(page, { x: 900, y: 600 }, { x: 1000, y: 660 })
 		expect(await selectedIds(page)).toEqual([])
 	})
 

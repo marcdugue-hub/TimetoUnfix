@@ -39,6 +39,8 @@ redistributed in this repository.
 | `ui-role-lead.svg` | Role button of an avatar, Lead | `crown` | Lucide 0.517.0 | ISC |
 | `ui-avatar-name.svg` | Name button of an avatar | `pencil` | Lucide 0.517.0 | ISC |
 | `ui-avatar-delete.svg` | Delete button of an avatar | `trash-2` | Lucide 0.517.0 | ISC |
+| `ui-zoom-out.svg` | Zoom out button of the zoom controls | `zoom-out` | Lucide 1.55.0 | ISC |
+| `ui-zoom-in.svg` | Zoom in button of the zoom controls | `zoom-in` | Lucide 1.55.0 | ISC |
 
 Licenses: see `LICENSE-lucide.txt` (ISC, with MIT portions from Feather) and `LICENSE-tabler.txt` (MIT).
 Replace these placeholders with a final set before the first public release.
