@@ -8,11 +8,11 @@ Defines the avatar: the round shape that stands for one person in a Crew or a Fo
 
 ### Requirement: An avatar is a member shape with a smiley
 
-The system SHALL offer one kind of shape, the avatar, which stands for one person. It SHALL be created at 40 by 40 document units, with the face "grinning-face", the role Member and no name, when the user arms its tile and clicks the canvas (the same gesture as every other kind: see `shape-lifecycle`). It SHALL be a member of a Base: it belongs to the Base whose outline contains its center at creation, or to none, and it moves with its Base. It SHALL be drawn in front of the Crews and behind the Post-it (see `unfix-shapes`). The avatar SHALL keep that size for good: it cannot be resized, no resize handle is shown when it is selected, and no gesture, change of face, role or name, undo, redo, save or open changes its size. The size, the face and the role are editor choices where `unfix/` is silent (no size is established, "Not established" in `unfix/02-lire-le-schema.md`).
+The system SHALL offer one kind of shape, the avatar, which stands for one person. It SHALL be created at 20 by 20 document units, with the face "grinning-face", the role Member and no name, when the user arms its tile and clicks the canvas (the same gesture as every other kind: see `shape-lifecycle`). It SHALL be a member of a Base: it belongs to the Base whose outline contains its center at creation, or to none, and it moves with its Base. It SHALL be drawn in front of the Crews and behind the Post-it (see `unfix-shapes`). The avatar SHALL keep that size for good: the size it was created at, or the size written in the file it was read from. It cannot be resized, no resize handle is shown when it is selected, and no gesture, change of face, role or name, undo, redo, save or open changes its size. A size read from a file SHALL be kept as written: there is no migration and no change of the file format. The size, the face and the role are editor choices where `unfix/` is silent (no size is established, "Not established" in `unfix/02-lire-le-schema.md`).
 
 #### Scenario: A click creates a default avatar
 - **WHEN** the user presses the avatar tile and clicks the empty canvas
-- **THEN** one avatar is created, 40 by 40, centered on the click, with the face "grinning-face", the role Member and no text, it is the only selected shape, and no tile is pressed
+- **THEN** one avatar is created, 20 by 20, centered on the click, with the face "grinning-face", the role Member and no text, it is the only selected shape, and no tile is pressed
 
 #### Scenario: An avatar created on a Base belongs to it
 - **WHEN** the user creates an avatar with its center inside a Base
@@ -36,11 +36,15 @@ The system SHALL offer one kind of shape, the avatar, which stands for one perso
 
 #### Scenario: An avatar cannot be resized by a drag on its edge
 - **WHEN** the user presses on the edge of a selected avatar and drags away from its center
-- **THEN** the avatar moves with the pointer and is still 40 by 40
+- **THEN** the avatar moves with the pointer and is still 20 by 20
 
 #### Scenario: Nothing changes the size
 - **WHEN** the user changes the face, the role and the name of an avatar, saves, opens the file, undoes and redoes
-- **THEN** the avatar is 40 by 40 at every step
+- **THEN** the avatar is 20 by 20 at every step
+
+#### Scenario: An avatar read from a file keeps its size
+- **WHEN** a document written before this change holds a 40 by 40 avatar and the user selects it, drags its edge, changes its face, its role and its name, undoes, redoes, saves and opens the file
+- **THEN** the avatar is still 40 by 40 at every step, and the file still writes 40 by 40
 
 ### Requirement: An avatar is drawn as a smiley on a disc
 
@@ -192,7 +196,7 @@ The system SHALL let the user switch the role of the selected avatar between Mem
 
 ### Requirement: An avatar has an optional name under its disc
 
-The system SHALL let the user write a name for an avatar, as plain text on one line, shown under the disc, centered (P5). An avatar SHALL have no name until the user first writes one: an avatar never named holds no text and draws nothing under its disc. The name field SHALL open when the user presses the Name button, when the user double clicks the avatar or its name, and when the user presses Enter while the avatar is the only selected shape. While it is open, the field SHALL be under the disc where the name is shown, the caret at the end of the name, no formatting toolbar and no avatar toolbar SHALL be shown, and the keyboard and the pointer belong to the field as for any text (see `post-it`). Enter SHALL leave the edit mode and keep the name (the name has one line: a line feed typed or pasted SHALL become a space). Escape, or a press outside, SHALL leave it and keep the name, as for any text (see `post-it`). A name left empty, or emptied, SHALL leave the avatar with no text and nothing drawn under it. The name SHALL be kept as written, with no format: characters such as `*`, `#` or `[` typed in it SHALL be shown as typed. The name SHALL be drawn at a size of 12 document units, in black, in a field of 96 units wide and one line high centered under the disc, and cut at the edge of that field when it does not fit; the size of the avatar SHALL NOT change with its name. While the name exists, the box of its letters is clickable (see "An avatar is drawn as a smiley on a disc"): a press on it SHALL select the avatar, a drag from it SHALL move the avatar, and a double click on it SHALL open the field; once the name is emptied, nothing under the disc is clickable. Leaving the edit mode with a name equal to the one the avatar had SHALL add no undo step.
+The system SHALL let the user write a name for an avatar, as plain text on one line, shown under the disc, centered (P5). An avatar SHALL have no name until the user first writes one: an avatar never named holds no text and draws nothing under its disc. The name field SHALL open when the user presses the Name button, when the user double clicks the avatar or its name, and when the user presses Enter while the avatar is the only selected shape. While it is open, the field SHALL be under the disc where the name is shown, the caret at the end of the name, no formatting toolbar and no avatar toolbar SHALL be shown, and the keyboard and the pointer belong to the field as for any text (see `post-it`). Enter SHALL leave the edit mode and keep the name (the name has one line: a line feed typed or pasted SHALL become a space). Escape, or a press outside, SHALL leave it and keep the name, as for any text (see `post-it`). A name left empty, or emptied, SHALL leave the avatar with no text and nothing drawn under it. The name SHALL be kept as written, with no format: characters such as `*`, `#` or `[` typed in it SHALL be shown as typed. The name SHALL be drawn at a size of 8 document units, in black, in a field of 96 units wide and one line high centered under the disc, and cut at the edge of that field when it does not fit; the size of the avatar SHALL NOT change with its name. While the name exists, the box of its letters is clickable (see "An avatar is drawn as a smiley on a disc"): a press on it SHALL select the avatar, a drag from it SHALL move the avatar, and a double click on it SHALL open the field; once the name is emptied, nothing under the disc is clickable. Leaving the edit mode with a name equal to the one the avatar had SHALL add no undo step.
 
 #### Scenario: The Name button opens the field
 - **WHEN** the user selects an avatar and presses the Name button
@@ -220,7 +224,11 @@ The system SHALL let the user write a name for an avatar, as plain text on one l
 
 #### Scenario: A written name is drawn under the disc
 - **WHEN** the user presses the Name button, types "Alice" and presses Enter
-- **THEN** "Alice" is drawn centered under the disc, the avatar holds the text "Alice" and it is still selected with its toolbar shown
+- **THEN** "Alice" is drawn centered under the disc at font size 8, the avatar holds the text "Alice" and it is still selected with its toolbar shown
+
+#### Scenario: A name read from a file is drawn at 8
+- **WHEN** a document written before this change holds a 40 by 40 avatar with the name "Alice" and the user opens it
+- **THEN** "Alice" is drawn under the disc at font size 8 and the avatar is still 40 by 40
 
 #### Scenario: Enter ends the name
 - **WHEN** the user types "Alice" in the field and presses Enter
