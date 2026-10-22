@@ -12,7 +12,10 @@ const SMALL: [number, number] = [372, 360]
 const TINY: [number, number] = [10, 10]
 
 /** The camera the core builds from a `setCamera` input. */
-function cameraOf(frame: { centerX: number; centerY: number; zoom: number }, area: [number, number]) {
+function cameraOf(
+	frame: { centerX: number; centerY: number; zoom: number },
+	area: [number, number],
+) {
 	const [width, height] = area
 	return {
 		x: frame.centerX - width / (2 * frame.zoom),
@@ -38,9 +41,7 @@ function marginsOf(
 describe('The starting document', () => {
 	it('holds one Fully Integrated Base of the size of its kind', () => {
 		const doc = starterDocument(BASE)
-		expect(doc.shapes).toEqual([
-			{ id: 'base-0', kind: 'base', x: 0, y: 0, w: BASE.w, h: BASE.h },
-		])
+		expect(doc.shapes).toEqual([{ id: 'base-0', kind: 'base', x: 0, y: 0, w: BASE.w, h: BASE.h }])
 		expect(doc.shapes[0]).not.toHaveProperty('parent')
 		expect(doc.shapes[0]).not.toHaveProperty('text')
 	})
