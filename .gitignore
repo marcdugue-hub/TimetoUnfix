@@ -29,3 +29,6 @@ electron/dist/
 
 # Packages built by electron-builder
 release/
+
+# Personal notes of the owner, never leave this machine
+_Marc/
