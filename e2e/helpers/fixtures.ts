@@ -24,7 +24,11 @@ export function postIt(id: string, x: number, y: number, w = 200, h = 200, text?
 		: { id, kind: 'postIt', x, y, w, h, text }
 }
 
-/** An avatar (the member kind with a smiley): 40 by 40, a Member with the given face unless said. */
+/**
+ * An avatar (the member kind with a smiley): 40 by 40, the size an avatar was written at before
+ * `smaller-avatars` (a created avatar is 20 by 20 since then, a stored one keeps its size). A
+ * Member with the given face unless said.
+ */
 export function avatar(
 	id: string,
 	x: number,

@@ -122,7 +122,7 @@ fn creating_an_avatar_gives_the_default_face_member_role_and_no_text() {
     let mut e = base_world();
     let id = create_avatar(&mut e, (300.0, 300.0));
     let s = get(&e, &id);
-    assert_eq!((s.w, s.h), (40.0, 40.0));
+    assert_eq!((s.w, s.h), (20.0, 20.0));
     assert_eq!(
         s.avatar,
         Some(Avatar {
@@ -325,7 +325,7 @@ fn the_size_of_an_avatar_never_changes() {
     undo(&mut e);
     redo(&mut e);
     let s = get(&e, &id);
-    assert_eq!((s.w, s.h), (40.0, 40.0));
+    assert_eq!((s.w, s.h), (20.0, 20.0));
 }
 
 #[test]
