@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { base, readShape, readShapes } from '../e2e/helpers'
-import { windowOpenedBy } from './helpers/app'
+import { launch, windowOpenedBy } from './helpers/app'
 import { expect, openThrough, press, settle, test, titleOf, writeDoc } from './helpers/session'
 
 const PLAN = { shapes: [base('A', 100, 100), base('B', 500, 100)] }
@@ -33,6 +33,24 @@ test.describe('Windows are real windows that know their file', () => {
 		expect(await readShapes(s.page)).toEqual([])
 		expect(await titleOf(s.app, s.page)).toBe('unFIX board')
 		expect(s.app.windows()).toHaveLength(1)
+	})
+
+	test('A window opened without a document starts on the starting board', async () => {
+		// The start the user gets: no test hook, so the board is asserted from what it draws.
+		const desktop = await launch({ hook: false })
+		try {
+			const board = desktop.page.getByTestId('board')
+			await expect(board).toBeVisible()
+			await expect(desktop.page.locator('[data-shape-id]')).toHaveCount(1)
+			const kinds = await desktop.page
+				.locator('[data-shape-id]')
+				.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-kind')))
+			expect(kinds).toEqual(['base'])
+			expect(await titleOf(desktop.app, desktop.page)).toBe('unFIX board')
+			expect(desktop.app.windows()).toHaveLength(1)
+		} finally {
+			await desktop.app.close().catch(() => undefined)
+		}
 	})
 
 	test('The title names the file', async ({ start }) => {
