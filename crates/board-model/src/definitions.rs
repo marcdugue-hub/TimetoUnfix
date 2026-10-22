@@ -621,8 +621,9 @@ pub const DEFINITIONS: &[ShapeDef] = &[
     },
     // A person: a smiley on a disc, a member of a Base like a Crew, in front of the Crews. The size
     // and the ring are editor choices (`unfix/` only says "double contour", P2); there is no
-    // `resize` part, so the size is for good. The name is plain text on one line under the disc
-    // (avatar-smileys, design D1 and D4). The rank 90 stays free for the stars and badges (L8).
+    // `resize` part, so the size is for good. 20 by 20, the name at font 8 (smaller-avatars, issue
+    // #32); the name is plain text on one line under the disc (avatar-smileys, design D1 and D4).
+    // The rank 90 stays free for the stars and badges (L8).
     ShapeDef {
         key: "avatar",
         name_key: "kind.avatar",
@@ -630,13 +631,13 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         role: Role::Member,
         primitive: Primitive::Ellipse,
         layer: 80,
-        default_size: Size { w: 40.0, h: 40.0 },
+        default_size: Size { w: 20.0, h: 20.0 },
         // The disc has no outline of its own; the stroke width is the one of the selection outline.
         style: outline(Some(WHITE), "none", None),
         icon: None,
         text: Some(TextSpec {
-            min_font: 12.0,
-            max_font: 12.0,
+            min_font: 8.0,
+            max_font: 8.0,
             padding: 0.0,
             line_height: 1.3,
             area: insets(0.0, 0.0, 0.0, 0.0),
@@ -656,8 +657,8 @@ pub const DEFINITIONS: &[ShapeDef] = &[
             member_fill: "#ffffff",
             lead_fill: "#d8d8d8",
             ring_color: BLACK,
-            ring_width: 1.5,
-            ring_inset: 3.0,
+            ring_width: 1.0,
+            ring_inset: 2.0,
             face_share: 0.7,
         }),
     },
