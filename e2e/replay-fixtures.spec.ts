@@ -245,6 +245,28 @@ const SELECTION_CLIPBOARD: Session = {
 }
 
 /**
+ * The zoom controls: a ten-point step up, a ten-point step down and a menu level, each about the
+ * centre of the visible board area. The camera inputs travel in the log, so a replay reproduces
+ * the camera as well as the document (change `zoom-controls`, design D8).
+ */
+const ZOOM_CONTROLS: Session = {
+	name: 'zoom-controls',
+	document: {
+		shapes: [base('A', 100, 100, 200, 200)],
+		settings: { nonOverlap: true },
+	},
+	async play(page) {
+		await page.getByTestId('zoom-in').click()
+		await expect(page.getByTestId('zoom-level')).toHaveText('110 %')
+		await page.getByTestId('zoom-out').click()
+		await expect(page.getByTestId('zoom-level')).toHaveText('100 %')
+		await page.getByTestId('zoom-level').click()
+		await page.getByTestId('zoom-option-150').click()
+		await expect(page.getByTestId('zoom-level')).toHaveText('150 %')
+	},
+}
+
+/**
  * Same structure and same non-numeric values, numbers within `tolerance`. Two real sessions never
  * end on the same bits: Chromium hands the page pointer coordinates that differ from the recorded
  * ones in the last digits (measured: a few 1e-6 of a document unit between a live session and the
@@ -444,5 +466,24 @@ test.describe('Selection and clipboard replay identically', () => {
 				(e) => e.type === 'pointerDown' && (e as { mods?: { ctrl?: boolean } }).mods?.ctrl,
 			),
 		).toBe(true)
+	})
+})
+
+test.describe('The zoom controls replay identically', () => {
+	test('Replay reproduces the zoom-controls session', async ({ page }) => {
+		await verify(page, ZOOM_CONTROLS)
+		const camera = await readCamera(page)
+		expect(camera.zoom).toBe(1.5)
+		// Board area 1152 by 720: the point at its centre stays at the centre at every level.
+		expect(camera.x).toBeCloseTo(192, 6)
+		expect(camera.y).toBeCloseTo(120, 6)
+	})
+
+	test('Replay of the camera inputs needs no browser', async () => {
+		const committed = JSON.parse(readFileSync(`${DIR}${ZOOM_CONTROLS.name}.json`, 'utf8'))
+		const types = (committed.log as { type: string }[]).map((e) => e.type)
+		expect(types).toContain('zoomTo')
+		expect(types).not.toContain('setCamera')
+		expect(committed.expected.camera).toMatchObject({ zoom: 1.5 })
 	})
 })
