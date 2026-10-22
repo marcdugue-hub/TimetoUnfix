@@ -384,6 +384,81 @@ fn ctrl_and_wheel_zoom_around_the_pointer() {
 }
 
 #[test]
+fn zoom_to_keeps_the_point_under_the_screen_point() {
+    let mut e = world();
+    for level in [1.5, 0.25] {
+        let before = e.to_doc(300.0, 200.0);
+        e.handle(Input::ZoomTo {
+            level,
+            x: 300.0,
+            y: 200.0,
+            t: 0.0,
+        });
+        assert!(
+            (e.camera().zoom - level).abs() < 1e-12,
+            "zoom {}",
+            e.camera().zoom
+        );
+        let after = e.to_doc(300.0, 200.0);
+        assert!(
+            (after.0 - before.0).abs() < 1e-9 && (after.1 - before.1).abs() < 1e-9,
+            "point moved from {before:?} to {after:?}"
+        );
+    }
+    // A level outside the bounds is clamped, and the point still stays under the screen point.
+    let before = e.to_doc(300.0, 200.0);
+    e.handle(Input::ZoomTo {
+        level: 99.0,
+        x: 300.0,
+        y: 200.0,
+        t: 0.0,
+    });
+    assert_eq!(e.camera().zoom, 8.0);
+    let after = e.to_doc(300.0, 200.0);
+    assert!((after.0 - before.0).abs() < 1e-9 && (after.1 - before.1).abs() < 1e-9);
+}
+
+#[test]
+fn zoom_to_is_clamped_to_the_bounds() {
+    let mut e = world();
+    e.handle(Input::ZoomTo {
+        level: 0.001,
+        x: 300.0,
+        y: 200.0,
+        t: 0.0,
+    });
+    assert_eq!(e.camera().zoom, 0.05);
+    e.handle(Input::ZoomTo {
+        level: 99.0,
+        x: 300.0,
+        y: 200.0,
+        t: 0.0,
+    });
+    assert_eq!(e.camera().zoom, 8.0);
+}
+
+#[test]
+fn zoom_to_changes_no_document_and_adds_no_step() {
+    let mut e = world();
+    drag(&mut e, (100.0, 200.0), (130.0, 200.0));
+    assert_eq!(e.undo_count(), 1);
+    let doc = e.document().clone();
+    let selection = e.selection().to_vec();
+    e.handle(Input::ZoomTo {
+        level: 1.5,
+        x: 300.0,
+        y: 200.0,
+        t: 0.0,
+    });
+    assert_eq!(e.document(), &doc);
+    assert_eq!(e.selection(), selection.as_slice());
+    assert_eq!(e.undo_count(), 1);
+    assert!(!e.can_redo());
+    key(&mut e, "z", accel());
+    assert_eq!(pos(&e, "A"), (100.0, 100.0));
+}
+
+#[test]
 fn zoom_is_bounded() {
     let mut e = world();
     for _ in 0..80 {
@@ -755,6 +830,55 @@ fn seed_resets_history_and_selection() {
     e.seed(Document::default());
     assert!(!e.can_undo() && !e.can_redo());
     assert!(e.selection().is_empty());
+}
+
+// ---------------------------------------------------------------- camera input
+
+#[test]
+fn set_camera_centers_the_given_document_point() {
+    let mut e = world();
+    e.handle(Input::SetCamera {
+        center_x: 400.0,
+        center_y: 300.0,
+        zoom: 1.5,
+        width: 1000.0,
+        height: 600.0,
+        t: 0.0,
+    });
+    assert_eq!(e.camera().zoom, 1.5);
+    let (x, y) = e.to_screen(400.0, 300.0);
+    assert!((x - 500.0).abs() < 1e-9, "x {x}");
+    assert!((y - 300.0).abs() < 1e-9, "y {y}");
+}
+
+#[test]
+fn set_camera_is_clamped_to_the_bounds() {
+    let mut e = world();
+    e.handle(Input::SetCamera {
+        center_x: 400.0,
+        center_y: 300.0,
+        zoom: 0.001,
+        width: 1000.0,
+        height: 600.0,
+        t: 0.0,
+    });
+    assert_eq!(e.camera().zoom, 0.05);
+    let (x, y) = e.to_screen(400.0, 300.0);
+    assert!((x - 500.0).abs() < 1e-9, "x {x}");
+    assert!((y - 300.0).abs() < 1e-9, "y {y}");
+    e.handle(Input::SetCamera {
+        center_x: 400.0,
+        center_y: 300.0,
+        zoom: 99.0,
+        width: 1000.0,
+        height: 600.0,
+        t: 0.0,
+    });
+    assert_eq!(e.camera().zoom, 8.0);
+    let (x, y) = e.to_screen(400.0, 300.0);
+    assert!((x - 500.0).abs() < 1e-9, "x {x}");
+    assert!((y - 300.0).abs() < 1e-9, "y {y}");
+    assert!(!e.can_undo());
 }
 
 // ---------------------------------------------------------------- camera fixture

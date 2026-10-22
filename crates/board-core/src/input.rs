@@ -68,6 +68,23 @@ pub enum Input {
     /// selection: it travels in the log so that replay reproduces it, and is never an undo step.
     #[serde(rename_all = "camelCase")]
     SetTool { kind: Option<String>, t: f64 },
+    /// Zooms to `level` (a fraction: `1.0` is 100 %) about the screen point `(x, y)`: the
+    /// document point under it stays there. The level is kept within 5 % .. 800 %. Camera state,
+    /// like the wheel: never an undo step. The page records it, so a replay reproduces the camera.
+    #[serde(rename_all = "camelCase")]
+    ZoomTo { level: f64, x: f64, y: f64, t: f64 },
+    /// Places the document point `(center_x, center_y)` at the centre of a `width` by `height`
+    /// viewport at `zoom`, kept within the same bounds. Camera state like `ZoomTo`; the next
+    /// change frames its starter document with it.
+    #[serde(rename_all = "camelCase")]
+    SetCamera {
+        center_x: f64,
+        center_y: f64,
+        zoom: f64,
+        width: f64,
+        height: f64,
+        t: f64,
+    },
     /// The page measured the text of a shape: at `width` it needs `min_height` at the smallest
     /// font size. The layout is the one thing the core cannot compute (it depends on the fonts of
     /// the machine), so it arrives as data, and a recorded session replays with no layout engine

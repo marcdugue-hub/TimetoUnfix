@@ -255,6 +255,15 @@ impl Editor {
             Input::Wheel {
                 x, y, dx, dy, mods, ..
             } => self.wheel(pt(x, y), dx, dy, mods),
+            Input::ZoomTo { level, x, y, .. } => self.zoom_about(pt(x, y), level),
+            Input::SetCamera {
+                center_x,
+                center_y,
+                zoom,
+                width,
+                height,
+                ..
+            } => self.place_camera_about(pt(center_x, center_y), zoom, width, height),
             Input::KeyDown { key, mods, .. } => self.key_down(&key, mods),
             Input::SetNonOverlap { enabled, .. } => self.doc.settings.non_overlap = enabled,
             Input::SetMemberNonOverlap { enabled, .. } => {
@@ -656,18 +665,35 @@ impl Editor {
 
     fn wheel(&mut self, at: Pt, dx: f64, dy: f64, mods: Mods) {
         if mods.ctrl {
-            let before = self.screen_to_doc(at);
             let step = (-dy).clamp(-WHEEL_NOTCH, WHEEL_NOTCH) * ZOOM_SPEED;
-            let zoom = (self.camera.zoom * libm::exp(step)).clamp(ZOOM_MIN, ZOOM_MAX);
-            self.camera = Camera {
-                x: before.x - at.x / zoom,
-                y: before.y - at.y / zoom,
-                zoom,
-            };
+            self.zoom_about(at, self.camera.zoom * libm::exp(step));
         } else {
             self.camera.x += dx / self.camera.zoom;
             self.camera.y += dy / self.camera.zoom;
         }
+    }
+
+    /// Places the camera so that the document point under `at` stays under it at `zoom`, kept
+    /// within its bounds. Camera state: no document change and no history entry.
+    fn zoom_about(&mut self, at: Pt, zoom: f64) {
+        let before = self.screen_to_doc(at);
+        let zoom = zoom.clamp(ZOOM_MIN, ZOOM_MAX);
+        self.camera = Camera {
+            x: before.x - at.x / zoom,
+            y: before.y - at.y / zoom,
+            zoom,
+        };
+    }
+
+    /// Places the document point `at` at the centre of a `width` by `height` viewport at `zoom`,
+    /// kept within its bounds. Camera state: no document change and no history entry.
+    fn place_camera_about(&mut self, at: Pt, zoom: f64, width: f64, height: f64) {
+        let zoom = zoom.clamp(ZOOM_MIN, ZOOM_MAX);
+        self.camera = Camera {
+            x: at.x - width / (2.0 * zoom),
+            y: at.y - height / (2.0 * zoom),
+            zoom,
+        };
     }
 
     fn key_down(&mut self, key: &str, mods: Mods) {
