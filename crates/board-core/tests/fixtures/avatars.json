@@ -19,7 +19,7 @@
     {
       "type": "setTool",
       "kind": "avatar",
-      "t": 470.80000000447035
+      "t": 413.7999999821186
     },
     {
       "type": "pointerDown",
@@ -33,7 +33,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 495.20000000298023
+      "t": 432
     },
     {
       "type": "pointerUp",
@@ -47,35 +47,35 @@
         "meta": false,
         "accel": false
       },
-      "t": 495.20000000298023
+      "t": 432
     },
     {
       "type": "setAvatarFace",
       "face": "alien",
-      "t": 645.2000000029802
+      "t": 566.4000000059605
     },
     {
       "type": "setAvatarLead",
       "lead": true,
-      "t": 691.2000000029802
+      "t": 610.1999999880791
     },
     {
       "type": "editSelection",
-      "t": 742.1000000014901
+      "t": 643.5999999940395
     },
     {
       "type": "commitText",
       "text": "Alice",
       "minHeight": 0,
-      "t": 793.6000000014901
+      "t": 675.6999999880791
     },
     {
       "type": "textExtent",
       "id": "avatar-0",
       "text": "Alice",
-      "width": 27.65625,
-      "height": 15.59375,
-      "t": 796
+      "width": 19.46875,
+      "height": 10.390625,
+      "t": 677.2999999821186
     },
     {
       "type": "keyUp",
@@ -87,7 +87,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 801.5
+      "t": 683.5
     },
     {
       "type": "pointerDown",
@@ -101,7 +101,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 824.1000000014901
+      "t": 711.0999999940395
     },
     {
       "type": "pointerMove",
@@ -114,7 +114,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 827.7000000029802
+      "t": 715
     },
     {
       "type": "pointerMove",
@@ -127,7 +127,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 845.2000000029802
+      "t": 732
     },
     {
       "type": "pointerMove",
@@ -140,7 +140,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 856.8999999985099
+      "t": 742.9000000059605
     },
     {
       "type": "pointerMove",
@@ -153,7 +153,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 873.2000000029802
+      "t": 758.1999999880791
     },
     {
       "type": "pointerMove",
@@ -166,7 +166,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 890.2000000029802
+      "t": 776
     },
     {
       "type": "pointerMove",
@@ -179,7 +179,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 908.8999999985099
+      "t": 792.5
     },
     {
       "type": "pointerMove",
@@ -192,7 +192,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 924.3999999985099
+      "t": 809.2999999821186
     },
     {
       "type": "pointerMove",
@@ -205,7 +205,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 941.8000000044703
+      "t": 825
     },
     {
       "type": "pointerMove",
@@ -218,7 +218,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 957.8000000044703
+      "t": 842
     },
     {
       "type": "pointerMove",
@@ -231,7 +231,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 973.5
+      "t": 858.6999999880791
     },
     {
       "type": "pointerMove",
@@ -244,7 +244,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 991.2000000029802
+      "t": 875.7999999821186
     },
     {
       "type": "pointerMove",
@@ -257,7 +257,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1006.5
+      "t": 892
     },
     {
       "type": "pointerUp",
@@ -271,7 +271,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1025.7000000029802
+      "t": 911.0999999940395
     },
     {
       "type": "pointerDown",
@@ -285,7 +285,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1038
+      "t": 925.1999999880791
     },
     {
       "type": "pointerUp",
@@ -299,12 +299,12 @@
         "meta": false,
         "accel": false
       },
-      "t": 1038
+      "t": 925.1999999880791
     },
     {
       "type": "pointerDown",
       "x": 310,
-      "y": 311.5,
+      "y": 299,
       "button": 0,
       "mods": {
         "shift": false,
@@ -313,12 +313,12 @@
         "meta": false,
         "accel": false
       },
-      "t": 1047.8999999985099
+      "t": 934.6999999880791
     },
     {
       "type": "pointerUp",
       "x": 310,
-      "y": 311.5,
+      "y": 299,
       "button": 0,
       "mods": {
         "shift": false,
@@ -327,7 +327,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1047.8999999985099
+      "t": 934.6999999880791
     },
     {
       "type": "keyDown",
@@ -339,21 +339,21 @@
         "meta": false,
         "accel": false
       },
-      "t": 1058.3999999985099
+      "t": 943.5999999940395
     },
     {
       "type": "commitText",
       "text": "Bob",
       "minHeight": 0,
-      "t": 1080.3999999985099
+      "t": 963.2999999821186
     },
     {
       "type": "textExtent",
       "id": "avatar-0",
       "text": "Bob",
-      "width": 22.359375,
-      "height": 15.59375,
-      "t": 1081.3000000044703
+      "width": 15.53125,
+      "height": 10.390625,
+      "t": 964.4000000059605
     },
     {
       "type": "keyUp",
@@ -365,11 +365,11 @@
         "meta": false,
         "accel": false
       },
-      "t": 1086.3000000044703
+      "t": 969.4000000059605
     },
     {
       "type": "deleteSelection",
-      "t": 1124.3999999985099
+      "t": 994.0999999940395
     },
     {
       "type": "keyDown",
@@ -381,7 +381,7 @@
         "meta": true,
         "accel": true
       },
-      "t": 1133.1000000014901
+      "t": 1003.2999999821186
     },
     {
       "type": "keyDown",
@@ -393,15 +393,15 @@
         "meta": true,
         "accel": true
       },
-      "t": 1133.7000000029802
+      "t": 1004
     },
     {
       "type": "textExtent",
       "id": "avatar-0",
       "text": "Bob",
-      "width": 22.359375,
-      "height": 15.59375,
-      "t": 1134.2000000029802
+      "width": 15.53125,
+      "height": 10.390625,
+      "t": 1004.5
     },
     {
       "type": "keyUp",
@@ -413,7 +413,7 @@
         "meta": true,
         "accel": true
       },
-      "t": 1134.3999999985099
+      "t": 1004.6999999880791
     },
     {
       "type": "keyUp",
@@ -425,7 +425,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1134.5
+      "t": 1004.7999999821186
     },
     {
       "type": "keyDown",
@@ -437,7 +437,7 @@
         "meta": true,
         "accel": true
       },
-      "t": 1137.8999999985099
+      "t": 1009.2999999821186
     },
     {
       "type": "keyDown",
@@ -449,15 +449,15 @@
         "meta": true,
         "accel": true
       },
-      "t": 1138.2000000029802
+      "t": 1009.5
     },
     {
       "type": "textExtent",
       "id": "avatar-0",
       "text": "Alice",
-      "width": 27.65625,
-      "height": 15.59375,
-      "t": 1139.3000000044703
+      "width": 19.46875,
+      "height": 10.390625,
+      "t": 1010.0999999940395
     },
     {
       "type": "keyUp",
@@ -469,7 +469,7 @@
         "meta": true,
         "accel": true
       },
-      "t": 1139.6000000014901
+      "t": 1010.2999999821186
     },
     {
       "type": "keyUp",
@@ -481,7 +481,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1139.7000000029802
+      "t": 1010.4000000059605
     },
     {
       "type": "keyDown",
@@ -493,7 +493,7 @@
         "meta": true,
         "accel": true
       },
-      "t": 1145.1000000014901
+      "t": 1014.5999999940395
     },
     {
       "type": "keyDown",
@@ -505,7 +505,7 @@
         "meta": true,
         "accel": true
       },
-      "t": 1145.3999999985099
+      "t": 1014.7999999821186
     },
     {
       "type": "keyDown",
@@ -517,15 +517,15 @@
         "meta": true,
         "accel": true
       },
-      "t": 1145.5
+      "t": 1014.9000000059605
     },
     {
       "type": "textExtent",
       "id": "avatar-0",
       "text": "Bob",
-      "width": 22.359375,
-      "height": 15.59375,
-      "t": 1146.1000000014901
+      "width": 15.53125,
+      "height": 10.390625,
+      "t": 1015.4000000059605
     },
     {
       "type": "keyUp",
@@ -537,7 +537,7 @@
         "meta": true,
         "accel": true
       },
-      "t": 1146.3000000044703
+      "t": 1015.5
     },
     {
       "type": "keyUp",
@@ -549,7 +549,7 @@
         "meta": true,
         "accel": true
       },
-      "t": 1146.5
+      "t": 1015.6999999880791
     },
     {
       "type": "keyUp",
@@ -561,7 +561,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1146.6000000014901
+      "t": 1015.7999999821186
     }
   ],
   "expected": {
@@ -580,10 +580,10 @@
           "id": "avatar-0",
           "kind": "avatar",
           "parent": "A",
-          "x": 290,
-          "y": 260,
-          "w": 40,
-          "h": 40,
+          "x": 300,
+          "y": 270,
+          "w": 20,
+          "h": 20,
           "rotation": 0,
           "text": "Bob",
           "avatar": {

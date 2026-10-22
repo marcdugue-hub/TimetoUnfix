@@ -10,6 +10,7 @@ import {
 	editingId,
 	editorText,
 	eventLog,
+	fontSizeOf,
 	letterBox,
 	make,
 	moveTo,
@@ -112,7 +113,7 @@ test.describe('An avatar is a member shape with a smiley', () => {
 	test('A click creates a default avatar', async ({ page }) => {
 		const id = await makeAvatar(page)
 		const shape = await readShape(page, id)
-		expect(shape).toMatchObject({ kind: 'avatar', w: 40, h: 40 })
+		expect(shape).toMatchObject({ kind: 'avatar', w: 20, h: 20 })
 		expect(shape.avatar).toEqual({ face: 'grinning-face' })
 		expect(shape.text).toBeUndefined()
 		expect(await centerOf(page, id)).toEqual(HERE)
@@ -169,7 +170,7 @@ test.describe('An avatar is a member shape with a smiley', () => {
 		const edge = { x: s.x + s.w, y: s.y + s.h / 2 }
 		await drag(page, edge, { x: edge.x + 80, y: edge.y })
 		const after = await readShape(page, id)
-		expect([after.w, after.h]).toEqual([40, 40])
+		expect([after.w, after.h]).toEqual([20, 20])
 		expect(after.x).toBeCloseTo(s.x + 80, 0)
 	})
 
@@ -184,15 +185,42 @@ test.describe('An avatar is a member shape with a smiley', () => {
 		await page.getByTestId('avatar-face-alien').click()
 		await page.getByTestId('avatar-role').click()
 		await rename(page, 'Alice')
-		expect(await size()).toEqual([40, 40])
+		expect(await size()).toEqual([20, 20])
 		for (let i = 0; i < 3; i++) await undo(page)
-		expect(await size()).toEqual([40, 40])
+		expect(await size()).toEqual([20, 20])
 		for (let i = 0; i < 3; i++) await redo(page)
-		expect(await size()).toEqual([40, 40])
+		expect(await size()).toEqual([20, 20])
+		const saved = await saveFile(page)
+		expect(readTtufx(saved.bytes).document.shapes[0]).toMatchObject({ w: 20, h: 20 })
+		reader = await openFile(page, saved.bytes)
+		expect(await size()).toEqual([20, 20])
+	})
+
+	test('An avatar read from a file keeps its size', async ({ page }) => {
+		await seedAvatars(page, avatar('V', 600, 300))
+		const size = async (reader: Page) => {
+			const s = await readShape(reader, 'V')
+			return [s.w, s.h]
+		}
+		expect(await size(page)).toEqual([40, 40])
+		await selectByClick(page, 'V')
+		const s = await readShape(page, 'V')
+		const edge = { x: s.x + s.w, y: s.y + s.h / 2 }
+		await drag(page, edge, { x: edge.x + 80, y: edge.y })
+		expect(await size(page)).toEqual([40, 40])
+		await page.getByTestId('avatar-face').click()
+		await page.getByTestId('avatar-face-alien').click()
+		await page.getByTestId('avatar-role').click()
+		await rename(page, 'Alice')
+		expect(await size(page)).toEqual([40, 40])
+		for (let i = 0; i < 3; i++) await undo(page)
+		expect(await size(page)).toEqual([40, 40])
+		for (let i = 0; i < 3; i++) await redo(page)
+		expect(await size(page)).toEqual([40, 40])
 		const saved = await saveFile(page)
 		expect(readTtufx(saved.bytes).document.shapes[0]).toMatchObject({ w: 40, h: 40 })
-		reader = await openFile(page, saved.bytes)
-		expect(await size()).toEqual([40, 40])
+		const opened = await openFile(page, saved.bytes)
+		expect(await size(opened)).toEqual([40, 40])
 	})
 })
 
@@ -328,8 +356,8 @@ test.describe('The page reports the drawn size of a name', () => {
 		expect(extent).toMatchObject({ id: 'V', text: 'Al' })
 		const box = await letterBox(page, 'V')
 		expect(Math.abs((extent?.width ?? 0) - (box?.w ?? 0))).toBeLessThan(1.5)
-		// One line of 12 units at the line height of the text.
-		expect(Math.abs((extent?.height ?? 0) - 15.6)).toBeLessThan(1)
+		// One line of 8 units at the line height of the text.
+		expect(Math.abs((extent?.height ?? 0) - 10.4)).toBeLessThan(1)
 	})
 
 	test('A long name is reported cut at the field', async ({ page }) => {
@@ -337,7 +365,7 @@ test.describe('The page reports the drawn size of a name', () => {
 		await waitForExtent(page, 'V')
 		const [extent] = await reported(page)
 		expect(extent?.width).toBe(96)
-		expect(Math.abs((extent?.height ?? 0) - 15.6)).toBeLessThan(1)
+		expect(Math.abs((extent?.height ?? 0) - 10.4)).toBeLessThan(1)
 	})
 
 	test('A name written by the user is reported once', async ({ page }) => {
@@ -424,6 +452,15 @@ test.describe('An avatar has an optional name under its disc', () => {
 		expect(Math.abs(box.x + box.w / 2 - (disc.x + disc.w / 2))).toBeLessThan(2)
 		expect(await selectedIds(page)).toEqual([id])
 		await expect(page.getByTestId('avatar-toolbar')).toBeVisible()
+	})
+
+	test('A name read from a file is drawn at 8', async ({ page }) => {
+		const document = { shapes: [avatar('V', 600, 300, { text: 'Alice' })], settings: SETTINGS }
+		const opened = await openFile(page, buildTtufx({ document }))
+		await expect(opened.getByTestId('text-V')).toHaveCount(1)
+		expect(await fontSizeOf(opened, 'V')).toBe(8)
+		const shape = await readShape(opened, 'V')
+		expect([shape.w, shape.h]).toEqual([40, 40])
 	})
 
 	test('Enter ends the name', async ({ page }) => {
@@ -1084,7 +1121,7 @@ test.describe('The face and the role of an avatar travel in the file', () => {
 	test('An avatar with no name has no text', async ({ page }) => {
 		await makeAvatar(page)
 		const [saved] = readTtufx((await saveFile(page)).bytes).document.shapes
-		expect(saved).toMatchObject({ x: 620, y: 340, w: 40, h: 40 })
+		expect(saved).toMatchObject({ x: 630, y: 350, w: 20, h: 20 })
 		expect(saved?.avatar).toEqual({ face: 'grinning-face' })
 		expect(saved).not.toHaveProperty('text')
 	})

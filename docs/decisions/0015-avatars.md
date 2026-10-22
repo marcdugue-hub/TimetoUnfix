@@ -1,6 +1,6 @@
 # 0015 - Avatars: a smiley on a disc, its toolbar, and a name that is clickable
 
-**Status**: Accepted pending the owner's review of the values listed under "Values chosen by the editor" and of the French face names (change `avatar-smileys`, 2026-10-21). The owner decided before the design: two roles only (Member and Lead, as in the kit), a one-line plain-text name, a fixed 40 by 40 size with no resize, and a name that is clickable over the real extent of its text. The owner confirmed on 2026-10-21 that Fluent Emoji (Microsoft, MIT, not the Office icon library) suits the project.
+**Status**: Accepted pending the owner's review of the values listed under "Values chosen by the editor" and of the French face names (change `avatar-smileys`, 2026-10-21). The owner decided before the design: two roles only (Member and Lead, as in the kit), a one-line plain-text name, a fixed size with no resize, and a name that is clickable over the real extent of its text. The owner confirmed on 2026-10-21 that Fluent Emoji (Microsoft, MIT, not the Office icon library) suits the project. On 2026-10-22 the owner asked for smaller avatars (issue #32, change `smaller-avatars`): a created avatar is 20 by 20 instead of 40 by 40, its name is drawn at font 8 instead of 12, and an avatar stored in a file keeps its written size (no migration).
 
 ## Context
 
@@ -8,7 +8,7 @@ After 0014 a practitioner could draw Bases, Forums, Crews and Turfs but not the 
 
 ## Decision 1: an avatar is a row, and its face and role are data of the shape
 
-The table holds 24 rows. The `avatar` row is a Member, an ellipse, layer 80, 40 by 40, with no `resize` part (so no handle exists and nothing else writes its size). `ShapeDef` gains an `avatar` part (default face, disc fills, ring, share of the disc taken by the face) and `TextSpec` gains `placement` (`inside`, or `below { gap, width }`) and `plain`. `Shape` gains an optional `avatar { face, lead }`: `lead` is written only when true, a shape that is not an avatar writes no field, so a document with no avatar is written exactly as before. The model holds the name of the face (the file stem of `assets/avatars/smyley/flat/`) and no image; a face the page does not know is drawn as the default face and kept through a save. No rule names the avatar: move, delete, layer and undo come from the definition.
+The table holds 24 rows. The `avatar` row is a Member, an ellipse, layer 80, 20 by 20 (40 by 40 before `smaller-avatars`), with no `resize` part (so no handle exists and nothing else writes its size). `ShapeDef` gains an `avatar` part (default face, disc fills, ring, share of the disc taken by the face) and `TextSpec` gains `placement` (`inside`, or `below { gap, width }`) and `plain`. `Shape` gains an optional `avatar { face, lead }`: `lead` is written only when true, a shape that is not an avatar writes no field, so a document with no avatar is written exactly as before. The model holds the name of the face (the file stem of `assets/avatars/smyley/flat/`) and no image; a face the page does not know is drawn as the default face and kept through a save. No rule names the avatar: move, delete, layer and undo come from the definition.
 
 ## Decision 2: four inputs, one history entry each
 
@@ -32,7 +32,7 @@ Fluent Emoji Flat is MIT. The faces are bundled in the page, so the build ships 
 
 ## Values chosen by the editor (not unFIX facts)
 
-Size 40 by 40; the Lead disc `#d8d8d8` and the Member disc `#ffffff` (from the kit); the double ring (black, 1.5 wide, the outer on the edge, the inner 3 inside); the face at 70 % of the disc; the name under the disc (gap 4, field 96 wide, one line, font 12, black, centered); the choice of `crown` for the Lead glyph. The 125 French face names are written by the editor, close to the Unicode names in French, and are **to review by the owner** (`src/i18n/faces.ts`; a change touches only that file).
+Size 20 by 20 for a created avatar (40 by 40 when this decision was written; an avatar read from a file keeps the size written in it, no migration and no format change, `smaller-avatars` 2026-10-22); the Lead disc `#d8d8d8` and the Member disc `#ffffff` (from the kit); the double ring (black, 1.0 wide, the outer on the edge, the inner 2 inside, adjusted for the 20-unit disc and checked against `unfix/images/kit/kit-avatars-p1.png`); the face at 70 % of the disc; the name under the disc (gap 4, field 96 wide, one line, font 8, black, centered); the choice of `crown` for the Lead glyph. These are editor values, not unFIX rules: `unfix/02-lire-le-schema.md` establishes no absolute size ("Not established"). The 125 French face names are written by the editor, close to the Unicode names in French, and are **to review by the owner** (`src/i18n/faces.ts`; a change touches only that file).
 
 ## Measures
 

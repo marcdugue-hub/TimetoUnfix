@@ -621,8 +621,9 @@ pub const DEFINITIONS: &[ShapeDef] = &[
     },
     // A person: a smiley on a disc, a member of a Base like a Crew, in front of the Crews. The size
     // and the ring are editor choices (`unfix/` only says "double contour", P2); there is no
-    // `resize` part, so the size is for good. The name is plain text on one line under the disc
-    // (avatar-smileys, design D1 and D4). The rank 90 stays free for the stars and badges (L8).
+    // `resize` part, so the size is for good. 20 by 20, the name at font 8 (smaller-avatars, issue
+    // #32); the name is plain text on one line under the disc (avatar-smileys, design D1 and D4).
+    // The rank 90 stays free for the stars and badges (L8).
     ShapeDef {
         key: "avatar",
         name_key: "kind.avatar",
@@ -630,13 +631,13 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         role: Role::Member,
         primitive: Primitive::Ellipse,
         layer: 80,
-        default_size: Size { w: 40.0, h: 40.0 },
+        default_size: Size { w: 20.0, h: 20.0 },
         // The disc has no outline of its own; the stroke width is the one of the selection outline.
         style: outline(Some(WHITE), "none", None),
         icon: None,
         text: Some(TextSpec {
-            min_font: 12.0,
-            max_font: 12.0,
+            min_font: 8.0,
+            max_font: 8.0,
             padding: 0.0,
             line_height: 1.3,
             area: insets(0.0, 0.0, 0.0, 0.0),
@@ -656,8 +657,8 @@ pub const DEFINITIONS: &[ShapeDef] = &[
             member_fill: "#ffffff",
             lead_fill: "#d8d8d8",
             ring_color: BLACK,
-            ring_width: 1.5,
-            ring_inset: 3.0,
+            ring_width: 1.0,
+            ring_inset: 2.0,
             face_share: 0.7,
         }),
     },
@@ -808,7 +809,7 @@ mod tests {
             assert_eq!(size(key), (56.0, 266.0), "{key}");
         }
         assert_eq!(size("crewCapability"), (136.0, 128.0));
-        assert_eq!(size("avatar"), (40.0, 40.0));
+        assert_eq!(size("avatar"), (20.0, 20.0));
         assert_eq!(size("postIt"), (200.0, 200.0));
     }
 
@@ -1129,14 +1130,14 @@ mod tests {
     }
 
     #[test]
-    fn the_avatar_is_a_member_disc_of_40_in_front_of_the_crews() {
+    fn the_avatar_is_a_member_disc_of_20_in_front_of_the_crews() {
         let d = get("avatar");
         assert_eq!(d.name_key, "kind.avatar");
         assert_eq!(d.family, Family::Person);
         assert_eq!(d.role, Role::Member);
         assert_eq!(d.primitive, Primitive::Ellipse);
         assert_eq!(d.layer, 80);
-        assert_eq!(d.default_size, Size { w: 40.0, h: 40.0 });
+        assert_eq!(d.default_size, Size { w: 20.0, h: 20.0 });
         assert_eq!(d.icon, None);
         // No `resize` part: no handle is drawn and no resize gesture exists (the size is for good).
         assert_eq!(d.resize, None);
@@ -1153,6 +1154,8 @@ mod tests {
         assert_eq!(spec.lead_fill, "#d8d8d8");
         assert!(spec.face_share > 0.0 && spec.face_share < 1.0);
         assert_eq!(spec.face_share, 0.7);
+        assert_eq!(spec.ring_width, 1.0);
+        assert_eq!(spec.ring_inset, 2.0);
         assert!(spec.ring_inset > 0.0 && spec.ring_width > 0.0);
         assert!(spec.ring_inset < get("avatar").default_size.w / 2.0);
     }
@@ -1170,7 +1173,7 @@ mod tests {
         assert!(text.plain);
         assert!(!text.grow);
         assert!(!text.opens_on_create);
-        assert_eq!((text.min_font, text.max_font), (12.0, 12.0));
+        assert_eq!((text.min_font, text.max_font), (8.0, 8.0));
         assert_eq!(text.color, "#000");
         assert_eq!(text.align, TextAlign::Center);
     }
