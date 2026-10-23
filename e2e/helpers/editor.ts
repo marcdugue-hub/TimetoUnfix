@@ -239,6 +239,35 @@ export async function editorText(page: Page): Promise<string | null> {
 	return input.evaluate((el) => (el as HTMLElement).innerText.replace(/\n$/, ''))
 }
 
+declare global {
+	interface Window {
+		__caretMoved?: Promise<void>
+	}
+}
+
+/**
+ * Presses a key that collapses the selection of the open text to a caret, and returns once the
+ * editor has taken the caret into account. ProseMirror learns the selection from a
+ * `selectionchange` event, which the browser raises after the key: a shortcut pressed right away (a
+ * paste) would still act on the old selection and replace it. The listener is added after the
+ * editor's own, so it runs once the editor has seen the change; it skips the events that are still
+ * on their way from an earlier selection (Select all), by waiting for a collapsed selection.
+ */
+export async function moveCaret(page: Page, key: string): Promise<void> {
+	await page.evaluate(() => {
+		window.__caretMoved = new Promise<void>((resolve) => {
+			const onChange = () => {
+				if (!window.getSelection()?.isCollapsed) return
+				document.removeEventListener('selectionchange', onChange)
+				setTimeout(resolve, 0)
+			}
+			document.addEventListener('selectionchange', onChange)
+		})
+	})
+	await page.keyboard.press(key)
+	await page.evaluate(() => window.__caretMoved)
+}
+
 /** The `data-fontsize` of the text editor that is open. */
 export async function editorFontSize(page: Page): Promise<number | null> {
 	const input = page.getByTestId('text-editor-input')
