@@ -1,0 +1,4 @@
+#!/bin/bash
+# Guard for the batch agents: GitHub is the coordinator's job.
+echo "gh is not allowed for batch agents; the coordinator does GitHub." >&2
+exit 126
