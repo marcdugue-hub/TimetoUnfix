@@ -4,9 +4,9 @@ import type { HostAdapter } from '../host'
 import { detectLanguage, type Key, type Language, translate } from '../i18n'
 import { AvatarToolbar } from './AvatarToolbar'
 import { type Alert, type AvatarSession, BoardGateway, type EditSession } from './board/gateway'
-import { DEMO_DOCUMENT } from './demo-document'
-import { exposeE2E, isE2E } from './e2e-hook'
+import { exposeE2E, isE2E, isStarterRequested } from './e2e-hook'
 import { Palette } from './Palette'
+import { starterDocument } from './starter'
 import { Toolbar } from './Toolbar'
 import { TextToolbar } from './text/TextToolbar'
 import { ZoomControls } from './ZoomControls'
@@ -58,9 +58,17 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				setZoom(s.zoom)
 			})
 			detach = c.attach()
-			// A window opened for a document starts on it; any other starts on its own board.
+			// A window opened for a document starts on it; a window without a file starts on the
+			// starting board (one Base, framed once), except the test hook alone, which stays empty.
 			if (file) c.openInitial(file)
-			else c.seed(isE2E() ? { shapes: [] } : DEMO_DOCUMENT)
+			else if (isE2E() && !isStarterRequested()) c.seed({ shapes: [] })
+			else {
+				const base = c.definitions.find((d) => d.key === 'base')
+				if (base) {
+					c.seed(starterDocument(base.defaultSize))
+					c.startBoard(base.defaultSize)
+				}
+			}
 			exposeE2E(c)
 		})
 		return () => {

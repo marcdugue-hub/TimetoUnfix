@@ -12,9 +12,11 @@ import init, {
 	read_clipboard,
 	read_text,
 	type ShapeDef,
+	type Size,
 	write_text,
 } from '../../core-pkg/board'
 import type { HostAdapter, HostFile, SaveMode } from '../../host'
+import { starterFrame } from '../starter'
 import { TextLayout } from '../text/layout'
 import { TextOverlay } from '../text/overlay'
 import { boardOwnsClipboardEvent } from './clipboard-events'
@@ -230,6 +232,25 @@ export class BoardGateway {
 		this.scene.apply(delta)
 		this.syncEditor(delta)
 		this.emit(delta)
+	}
+
+	/**
+	 * Frames the starting document once, at start (change `starter-board`, design D5): the board
+	 * area measured here, the arithmetic in `starterFrame`, and one recorded `setCamera` input.
+	 * The camera inputs are session state and never an undo step (decision 0020).
+	 */
+	startBoard(size: Size): void {
+		const r = this.root.getBoundingClientRect()
+		const { centerX, centerY, zoom } = starterFrame(r.width, r.height, size)
+		this.send({
+			type: 'setCamera',
+			centerX,
+			centerY,
+			zoom,
+			width: r.width,
+			height: r.height,
+			t: performance.now(),
+		})
 	}
 
 	setNonOverlap(enabled: boolean): void {

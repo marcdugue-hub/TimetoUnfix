@@ -47,6 +47,20 @@ export function isE2E(): boolean {
 	return new URLSearchParams(window.location.search).has('e2e')
 }
 
+/**
+ * True when the page runs the production start under the test hook: `?e2e=1&starter=1`. The hook
+ * alone keeps the empty start every existing test relies on (change `starter-board`, design D4);
+ * without the hook the production start is the default and the flag has no effect.
+ */
+export function starterRequested(search: string): boolean {
+	const params = new URLSearchParams(search)
+	return params.has('e2e') && params.has('starter')
+}
+
+export function isStarterRequested(): boolean {
+	return starterRequested(window.location.search)
+}
+
 export function exposeE2E(c: BoardGateway): void {
 	if (!isE2E()) return
 	window.__e2e = {
