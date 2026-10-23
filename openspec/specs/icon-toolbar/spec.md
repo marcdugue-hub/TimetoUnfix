@@ -7,7 +7,7 @@ Defines the toolbar made of icons instead of text, and the side palette that hol
 
 ### Requirement: The toolbar shows icons, not text
 
-The system SHALL show every command of the toolbar as an icon button: Open, Save, the Base non-overlap switch, the member resize switch (see `base-non-overlap`) and the language control, and every tile of the palette. No button SHALL show a visible word, except that the menu of the language control lists the names of the languages in their own language. Each button SHALL have an accessible name and a tooltip in the language of the interface, which name the command or the kind, and SHALL be reachable and operable with the keyboard (Tab, then Enter or Space). The tooltip SHALL appear when the pointer rests on the button or when it has the keyboard focus. The alert for a refused file is a message, not a command, and SHALL stay written.
+The system SHALL show every command of the toolbar as an icon button: Open, Save, the Base non-overlap switch, the member resize switch, the member scaling switch (see `base-non-overlap` and `shape-resize`) and the language control, and every tile of the palette. No button SHALL show a visible word, except that the menu of the language control lists the names of the languages in their own language. Each button SHALL have an accessible name and a tooltip in the language of the interface, which name the command or the kind, and SHALL be reachable and operable with the keyboard (Tab, then Enter or Space). The tooltip SHALL appear when the pointer rests on the button or when it has the keyboard focus. The alert for a refused file is a message, not a command, and SHALL stay written.
 
 #### Scenario: No button shows text
 - **WHEN** the board is opened
@@ -15,11 +15,11 @@ The system SHALL show every command of the toolbar as an icon button: Open, Save
 
 #### Scenario: Every button has a name
 - **WHEN** the board is opened in English
-- **THEN** each button of the toolbar and of the palette has an accessible name, and the names of the Open and Save buttons are "Open" and "Save", and the two switches have different names
+- **THEN** each button of the toolbar and of the palette has an accessible name, and the names of the Open and Save buttons are "Open" and "Save", and the three switches have different names
 
 #### Scenario: The names follow the language
 - **WHEN** the interface is in French and the user switches to English
-- **THEN** the accessible names and the tooltips of the Open, Save, the two switches and the language button change to English at once
+- **THEN** the accessible names and the tooltips of the Open, Save, the three switches and the language button change to English at once
 
 #### Scenario: A tooltip shows on rest
 - **WHEN** the pointer rests on the Save button
@@ -107,7 +107,7 @@ The system SHALL draw each tile as a small version of its kind, so that the shap
 
 ### Requirement: The toolbar commands keep their behavior
 
-The system SHALL keep the behavior of Open, Save, the Base non-overlap switch and the language control, and change only how they are shown, and SHALL add a second switch, for the member resize rule (`base-non-overlap`), next to the first. The Save and Open buttons SHALL do what their keyboard shortcuts do (`document-file`) on each host: in the web build Save downloads a file and Open uses the browser's file chooser; in the desktop app they use the native dialogs of the shell and Save writes in place when the window has a file. The toolbar SHALL have no button for Save As. Each switch SHALL expose its state to assistive technology (`aria-checked`) and show it with the icon itself, which differs between on and off, with no word; the two switches SHALL have different icons and different names. The Base switch is named for the Bases ("Bases do not overlap" in English) and the member switch for the resize ("Resizing stops at other Bases" in English). The language control SHALL be an icon button that opens a menu with the languages; choosing a language SHALL take effect at once, close the menu, and keep the document, the selection, the armed tool, the camera and an open text exactly as they were (`i18n`). Escape or a press outside SHALL close the menu without changing the language. The toolbar SHALL stay at the top left of the board.
+The system SHALL keep the behavior of Open, Save, the Base non-overlap switch and the language control, and change only how they are shown, and SHALL add a second switch, for the member resize rule (`base-non-overlap`), and a third switch, for the member scaling rule (`shape-resize`), next to the first two. The Save and Open buttons SHALL do what their keyboard shortcuts do (`document-file`) on each host: in the web build Save downloads a file and Open uses the browser's file chooser; in the desktop app they use the native dialogs of the shell and Save writes in place when the window has a file. The toolbar SHALL have no button for Save As. Each switch SHALL expose its state to assistive technology (`aria-checked`) and show it with the icon itself, which differs between on and off, with no word; the three switches SHALL have pairwise different icons and pairwise different names. The Base switch is named for the Bases ("Bases do not overlap" in English), the member switch for the resize ("Resizing stops at other Bases" in English) and the member scaling switch for its rule ("Scale members with the Base" in English). The language control SHALL be an icon button that opens a menu with the languages; choosing a language SHALL take effect at once, close the menu, and keep the document, the selection, the armed tool, the camera and an open text exactly as they were (`i18n`). Escape or a press outside SHALL close the menu without changing the language. The toolbar SHALL stay at the top left of the board.
 
 #### Scenario: Save still downloads the document
 - **WHEN** in the web build the user presses the Save button
@@ -133,9 +133,21 @@ The system SHALL keep the behavior of Open, Save, the Base non-overlap switch an
 - **WHEN** the user presses the member resize switch
 - **THEN** its `aria-checked` value changes and its drawing changes, and no word appears
 
+#### Scenario: The member scaling switch shows its state with the icon
+- **WHEN** the user presses the member scaling switch
+- **THEN** its `aria-checked` value changes and its drawing changes, and no word appears
+
+#### Scenario: The member scaling switch turns the rule off
+- **WHEN** the user turns the member scaling switch off, then resizes a Base that holds a Crew
+- **THEN** the Base takes the size asked and the Crew has not moved, and the setting is stored in the document
+
 #### Scenario: The two switches are two controls
 - **WHEN** the board is opened
-- **THEN** the toolbar holds two switches with different names and different icons, both on, and pressing one leaves the other as it was
+- **THEN** the two non-overlap switches have different names and different icons, both on, and pressing one leaves the other as it was
+
+#### Scenario: The three switches are three controls
+- **WHEN** the board is opened
+- **THEN** the toolbar holds three switches with pairwise different names and pairwise different icons, all on, and pressing one leaves the other two as they were
 
 #### Scenario: Choosing a language
 - **WHEN** the user presses the language button and chooses a language in the menu

@@ -8,7 +8,7 @@ Defines when a user action is one undoable step, which actions are not steps at 
 
 ### Requirement: One gesture is one undo step
 
-The system SHALL record one undo step for each completed gesture, whatever the number of shapes it changed, including the shapes carried by a Base and any correction made by the non-overlap rule. Undo SHALL restore the exact document state from before the gesture, and redo SHALL restore the exact state from after it, without applying the non-overlap rule again.
+The system SHALL record one undo step for each completed gesture, whatever the number of shapes it changed, including the shapes carried by a Base, the members scaled by a Base resize, and any correction made by the non-overlap rule. Undo SHALL restore the exact document state from before the gesture, and redo SHALL restore the exact state from after it, without applying the non-overlap rule again.
 
 #### Scenario: Undo restores a moved Base and its members
 - **WHEN** the user drags a Base with two members and presses the undo shortcut once
@@ -26,6 +26,14 @@ The system SHALL record one undo step for each completed gesture, whatever the n
 - **WHEN** the user drags a selection of two Bases and presses undo once
 - **THEN** both Bases and their members are back at their original positions
 
+#### Scenario: Undo restores a resized Base and its members
+- **WHEN** the user resizes a Base that holds a Crew and an avatar, releases, and presses the undo shortcut once
+- **THEN** the Base, the Crew and the avatar are back at their size and position from before the gesture
+
+#### Scenario: Redo restores the scaled members
+- **WHEN** the user resizes a Base with its members, undoes, and redoes
+- **THEN** the Base and every member have exactly the size and position they had after the resize
+
 #### Scenario: Several gestures undo in reverse order
 - **WHEN** the user performs three separate drags and presses undo three times
 - **THEN** the shapes pass through the state after the second drag, then after the first, then the original state
@@ -41,6 +49,10 @@ A gesture canceled with Escape SHALL NOT add an undo step and SHALL NOT clear th
 #### Scenario: Canceled drag keeps the redo stack
 - **WHEN** the user undoes a drag, then starts another drag and cancels it with Escape, and presses redo
 - **THEN** the first drag is redone
+
+#### Scenario: A canceled Base resize restores the members
+- **WHEN** the user resizes a Base that holds two members, cancels with Escape, and presses undo
+- **THEN** the Base and both members have their former size and position, and the undo reverts the gesture before the canceled one
 
 ### Requirement: Redo and its shortcuts
 
@@ -77,6 +89,10 @@ Changing the selection, moving the camera, arming or disarming a creation tool, 
 #### Scenario: Undo does not revert the setting
 - **WHEN** the user drags a Base, turns the non-overlap switch off, and presses undo
 - **THEN** the Base is back at its original position and the switch is still off
+
+#### Scenario: The member scaling switch is not an undo step
+- **WHEN** the user moves a Base, turns the member scaling switch off, and presses undo once
+- **THEN** the Base is back at its original position and the member scaling switch is still off
 
 #### Scenario: Arming a tool is skipped
 - **WHEN** the user drags a Base, arms a creation tool, disarms it with Escape, and presses undo once

@@ -1,7 +1,7 @@
 # shape-resize Specification
 
 ## Purpose
-Defines how the user resizes a shape with eight handles: which shapes can be resized, how the handles behave, the modifier keys, cancel, and the minimum size. The mechanism is generic and each kind opts in through its definition: the Post-it, every Crew, every Forum and the Turf do; the Base, of any type, does not. The behaviors follow `docs/research/tldraw-ergonomics.md` §4 and §1 (pointing before dragging).
+Defines how the user resizes a shape with eight handles: which shapes can be resized, how the handles behave, the modifier keys, cancel, and the minimum size. The mechanism is generic and each kind opts in through its definition: the Post-it, every Crew, every Forum, the Turf and the Base of any type do. The behaviors follow `docs/research/tldraw-ergonomics.md` §4 and §1 (pointing before dragging).
 
 ## Requirements
 
@@ -17,13 +17,17 @@ The system SHALL show eight handles around a shape when it is the only selected 
 - **WHEN** the user selects a Governance Crew
 - **THEN** eight handles are shown, each 8 screen pixels wide
 
+#### Scenario: A selected Base of each type shows eight handles
+- **WHEN** the user selects in turn a Base of each of the four types
+- **THEN** eight handles are shown each time, four at the corners and four in the middle of the edges, each 8 screen pixels wide
+
 #### Scenario: Handles keep their size at every zoom
 - **WHEN** the user zooms from 100 % to 400 % on a selected post-it
 - **THEN** the handles are still 8 screen pixels wide and are still at the corners and the middle of the edges
 
 #### Scenario: Shapes that cannot be resized show none
-- **WHEN** the user selects in turn a Base of each of the four types
-- **THEN** no handle is shown for any of them
+- **WHEN** the user selects in turn an avatar
+- **THEN** no handle is shown
 
 #### Scenario: Several shapes show none
 - **WHEN** the user selects two post-its with Shift
@@ -47,7 +51,7 @@ The system SHALL show eight handles around a shape when it is the only selected 
 
 ### Requirement: Dragging a handle resizes the shape
 
-The system SHALL resize the shape when the user presses a handle and moves the pointer 4 screen pixels or more, as for any drag. A corner handle SHALL change the width and the height; an edge handle SHALL change one of them. The opposite corner, or the opposite edge, SHALL stay where it is. The size SHALL follow the pointer exactly at every zoom level and camera position. A press on a handle released before 4 pixels of movement SHALL change nothing. A resize SHALL NOT change the selection. The size SHALL not go below the minimum (see below): dragging a handle past the opposite edge SHALL stop the shape at its minimum and SHALL NOT flip it. The Base non-overlap rule SHALL NOT apply to a free shape that is resized.
+The system SHALL resize the shape when the user presses a handle and moves the pointer 4 screen pixels or more, as for any drag. A corner handle SHALL change the width and the height; an edge handle SHALL change one of them. The opposite corner, or the opposite edge, SHALL stay where it is. The size SHALL follow the pointer exactly at every zoom level and camera position. A press on a handle released before 4 pixels of movement SHALL change nothing. A resize SHALL NOT change the selection. The size SHALL not go below the minimum (see below): dragging a handle past the opposite edge SHALL stop the shape at its minimum and SHALL NOT flip it. The Base non-overlap rule SHALL NOT apply to a free shape that is resized; while its setting is on it SHALL apply to a Base that is resized (see `base-non-overlap`).
 
 #### Scenario: The bottom right corner resizes both sides
 - **WHEN** the user drags the bottom right handle of a post-it by 100 pixels to the right and 60 down at 100 % zoom
@@ -115,11 +119,11 @@ The system SHALL cancel a resize in progress when the user presses Escape: the s
 
 ### Requirement: The definition of a kind says whether it can be resized, and its minimum size
 
-The system SHALL decide whether a shape can be resized from the definition of its kind and not from its name. The Post-it SHALL be resizable with a minimum size of 60 by 60 document units; every Crew, every Forum and the Turf SHALL be resizable with a minimum size of 40 by 40 document units, enough to hold the pictogram; the Base, of every type, SHALL NOT be resizable in this version. The minimum size of a kind whose text is allowed to grow its shape (the Post-it) SHALL be raised to the box that holds its text at the smallest font size (see `post-it`); the minimum size of the other kinds SHALL NOT depend on their label (see `shape-icons`). A Crew, a Forum or a Turf SHALL keep its orientation-independent identity when resized: a bar made taller than wide is still a bar of its kind.
+The system SHALL decide whether a shape can be resized from the definition of its kind and not from its name. The Post-it SHALL be resizable with a minimum size of 60 by 60 document units; every Crew, every Forum, the Turf and the Base of every type SHALL be resizable with a minimum size of 40 by 40 document units, enough to hold the pictogram. The minimum size of a kind whose text is allowed to grow its shape (the Post-it) SHALL be raised to the box that holds its text at the smallest font size (see `post-it`); the minimum size of the other kinds SHALL NOT depend on their label (see `shape-icons`). A Crew, a Forum or a Turf SHALL keep its orientation-independent identity when resized: a bar made taller than wide is still a bar of its kind. A Base SHALL NOT be locked to a circle: its width and its height SHALL change independently, and it SHALL stay an ellipse in whatever box it takes, with its house keeping its size and its anchor on the bottom of the outline (`shape-icons`, V5 in `unfix/02-lire-le-schema.md`).
 
 #### Scenario: Which kinds are resizable
 - **WHEN** the user selects in turn a Base, a Turf, a Value Stream Crew, a Capability Crew, a Forum and a post-it
-- **THEN** handles are shown for all of them except the Base
+- **THEN** handles are shown for every one of them
 
 #### Scenario: The minimum size of a post-it is 60 by 60
 - **WHEN** the user drags the bottom right handle of an empty post-it far towards its top left corner
@@ -129,9 +133,21 @@ The system SHALL decide whether a shape can be resized from the definition of it
 - **WHEN** the user drags the bottom right handle of a Platform Crew far towards its top left corner
 - **THEN** the Crew is 40 by 40
 
+#### Scenario: The minimum size of a Base is 40 by 40
+- **WHEN** the user drags the bottom right handle of a Base far towards its top left corner
+- **THEN** the Base is 40 by 40, its top left corner has not moved, and it is not flipped
+
 #### Scenario: The label does not raise the minimum of a Crew
 - **WHEN** a Governance Crew holds a label of 30 words and the user drags its bottom right handle far towards its top left corner
 - **THEN** the Crew is 40 by 40
+
+#### Scenario: A Base is not locked to a circle
+- **WHEN** the user drags the right handle of a 416 by 400 Base 200 pixels to the right
+- **THEN** the Base is 616 by 400 and is still an ellipse in that box
+
+#### Scenario: The house keeps its size and anchor when the Base is resized
+- **WHEN** the user resizes a Base with its bottom right handle
+- **THEN** its house has the same size as before and is still centered on the bottom of the outline
 
 #### Scenario: A resized Crew keeps its kind
 - **WHEN** the user resizes a Value Stream Crew until it is taller than wide
@@ -140,3 +156,55 @@ The system SHALL decide whether a shape can be resized from the definition of it
 #### Scenario: Resizing a Forum is one undo step
 - **WHEN** the user resizes a Business Model Forum with a handle and presses undo once
 - **THEN** the Forum is back at its size before the resize
+
+### Requirement: The members of a Base are scaled with it
+
+When a Base is resized while the member scaling setting is on (see below), the system SHALL scale every member of that Base with the same factors as the box of the Base: a factor of the new width to the old width, and a factor of the new height to the old height. The position of a member SHALL be taken relative to the box of the Base before the gesture and scaled by those factors, and its size SHALL be multiplied by them, so that a member keeps its place inside the Base and grows or shrinks with it. An avatar, which cannot be resized (see `avatars`), SHALL keep its size and only its center SHALL follow the scale. A member SHALL never go below the minimum size of its kind: below it the member keeps that minimum size and its scaled center. The scaling SHALL be computed from the state at the start of the gesture at every pointer move, so that the members follow the pointer exactly and nothing of an earlier move sticks. The Base and its members SHALL be one gesture and one undo step (see `undo-redo`), and Escape SHALL restore all of them. A resize SHALL NOT create, delete or reparent a shape, and SHALL NOT change the paint order.
+
+#### Scenario: Members grow with the Base
+- **WHEN** the user drags the bottom right handle of a Base that holds a Platform Crew by 100 pixels to the right and 50 down at 100 % zoom
+- **THEN** the Crew is wider and taller, its left and top edges have moved by the same factors as the Base box, and it is still a member of the Base
+
+#### Scenario: Members keep their position relative to the Base
+- **WHEN** the user doubles the width of a Base that holds a Crew bar inside it, aligned on its left side
+- **THEN** the Crew starts at the same relative place inside the Base, and its width is doubled
+
+#### Scenario: Shrinking the Base shrinks its members
+- **WHEN** the user drags the bottom right handle of a Base that holds a Capability Crew towards the top left
+- **THEN** the Crew is smaller than before and still lies inside the Base
+
+#### Scenario: An avatar keeps its size and follows by its center
+- **WHEN** the user doubles the width and the height of a Base that holds a 20 by 20 avatar
+- **THEN** the avatar is still 20 by 20 and the distance from its center to the center of the Base is doubled
+
+#### Scenario: A member stops at its minimum size
+- **WHEN** the user shrinks a Base that holds a Crew bar far below the size of the Crew
+- **THEN** the Crew is 40 by 40 and its center is at the scaled position
+
+#### Scenario: Escape restores the Base and its members
+- **WHEN** the user resizes a Base that holds a Crew, presses Escape, and releases
+- **THEN** the Base and the Crew have the size and position they had before the gesture
+
+#### Scenario: Members of another Base do not move
+- **WHEN** the user resizes a Base while another Base holds members
+- **THEN** the members of the other Base have not moved and have not changed size
+
+### Requirement: The member scaling is a document setting
+
+The system SHALL keep the member scaling in a document setting of its own, on by default, written in the document and in the file (see `document-file`). The user SHALL turn it on and off with the third switch of the toolbar (see `icon-toolbar`). The switch SHALL act at once, SHALL NOT be an undo step, and SHALL NOT change either non-overlap setting. When the setting is off, resizing a Base SHALL NOT move or resize its members: only the Base changes. Turning the setting on SHALL move nothing until the next resize. A file written before the setting existed SHALL open with it on.
+
+#### Scenario: The member scaling is on by default
+- **WHEN** a new document is opened
+- **THEN** the member scaling switch is on and resizing a Base scales its members
+
+#### Scenario: Turning it off keeps the members still
+- **WHEN** the user turns the member scaling switch off and resizes a Base that holds a Crew
+- **THEN** the Base takes the size asked and the Crew has not moved and has not changed size
+
+#### Scenario: Turning it on moves nothing
+- **WHEN** the user resizes a Base with the member scaling off, then turns the switch on
+- **THEN** neither the Base nor its members move, and the next resize scales the members
+
+#### Scenario: The setting does not change the non-overlap switches
+- **WHEN** the user turns the member scaling switch off
+- **THEN** the Base non-overlap switch and the member resize switch are unchanged
