@@ -72,6 +72,8 @@ Alternative rejected: clamping the Base outline only and then checking the membe
 
 The page mirrors the two existing settings: `UiState.scaleMembers` from the delta, `BoardGateway.setScaleMembers(enabled)`, a `BoardPage` state, and a `Toolbar` prop. The third switch is an `IconButton` with `checked`, `data-testid="scale-members-switch"` and the label `t('toolbar.scaleMembers')`, placed after the member resize switch, before the separator. Its two drawings are `ui-scale-members-on` and `ui-scale-members-off`: Lucide 1.55.0 `link` and `unlink` (ISC), added to `assets/pictos/` with their rows in `assets/pictos/README.md` and their keys in `UI_ICON_KEYS`. They are distinct from the four icons of the other switches.
 
+The third button makes the toolbar wider than the fixed left offset (224 pixels) of the alert of a refused file, which then covered the language control. The alert now follows the toolbar in one flex row at the top left, so that it stays beside it whatever the number of buttons; its content, role and tests are unchanged.
+
 Names: English "Scale members with the Base", French "Mettre les membres à l'échelle de la Base", key `toolbar.scaleMembers` in `src/i18n/en.ts` and `src/i18n/fr.ts`. The tooltip and the accessible name are the same string, as for the other switches.
 
 ### D6: Shell-dependent parts

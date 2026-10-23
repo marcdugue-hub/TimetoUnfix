@@ -103,7 +103,7 @@ Seeds for `/openspec-explore`. Decisions already taken are in `docs/decisions/`;
 ## New questions from rich-post-it
 
 - Should a post-it shrink back when text is erased? Today it never does; the user resizes it.
-- Resize of the other kinds (Base, Crew bar, Turf): a Base needs the non-overlap clamp to learn the resize, and its members need a rule. Not built.
+- Resize of the other kinds (Base, Crew bar, Turf): a Base needs the non-overlap clamp to learn the resize, and its members need a rule. Not built. (Answered by `base-resize` below.)
 - Rotation and flip, resize of several shapes at once: out of this change.
 - Post-it colors, fonts and a free text shape: not built; the post-it fill and border are a placeholder.
 - Copy and paste of rich text, nested and numbered lists, export of text: not built.
@@ -114,7 +114,7 @@ Seeds for `/openspec-explore`. Decisions already taken are in `docs/decisions/`;
 ## Answered by unfix-shapes-icon-toolbar (`docs/decisions/0014-unfix-shapes-and-icon-toolbar.md`)
 
 - Palette: a side panel of icon tiles grouped by family (Base, Forum, Turf, Crew, Post-it), in its own column to the left of the board. No visible text in the toolbar; the names are tooltips and accessible names.
-- Resize of the other kinds: Crews, Forums and the Turf are resizable (minimum 40 by 40, a label never raises it); a resized member stops at contact with another Base under a document setting of its own, independent of the Base rule. The Base is not resizable.
+- Resize of the other kinds: Crews, Forums and the Turf are resizable (minimum 40 by 40, a label never raises it); a resized member stops at contact with another Base under a document setting of its own, independent of the Base rule. The Base is not resizable (answered by `base-resize` below).
 - A label never changes the size of its shape; only the Post-it grows to its text.
 
 ## New questions from unfix-shapes-icon-toolbar
@@ -123,8 +123,8 @@ Seeds for `/openspec-explore`. Decisions already taken are in `docs/decisions/`;
 - French names: they follow the French cards (Base *fortement alignée*, Forum *régional*, Crew *chaîne de valeur*, Forum *expérience utilisateur* for Customer Journey). To confirm, and the Business Model Forum keeps its English title.
 - The rims of the six Forum types that the kit does not draw are an editor choice (level I): to confirm.
 - Default alignment of labels (left on the three horizontal bars, centered elsewhere) is a guess read on the kit images: to try on screen.
-- Base resize: the kit offers three sizes. A resizable Base needs a rule for its members.
-- Should the two switches (Base rule, member resize rule) become one document settings menu, as the PRD plans?
+- Base resize: the kit offers three sizes. A resizable Base needs a rule for its members. (Answered: `base-resize`, decision 0022.)
+- Should the three switches (Base rule, member resize rule, member scaling) become one document settings menu, as the PRD plans?
 - Pictograms, icon sizes, label font range and dash patterns are placeholders to adjust on screen before the first public release.
 - A press on a palette tile that is already pressed does not disarm it (see `docs/ux-optimisations.md`).
 
@@ -172,3 +172,17 @@ Seeds for `/openspec-explore`. Decisions already taken are in `docs/decisions/`;
 - Electron fuses hardening (needs a way to keep testing the package), Dependabot or Renovate for Electron, electron-builder and the actions.
 - Before a public release: the app icon, the product name `unFIX board` (a third party's mark) and the app id are placeholders; the repository is private, so a Release is visible to collaborators only (0004).
 - A macOS Intel package is built but never launched in CI; Windows ARM and Linux ARM are not built.
+
+## Answered by base-resize (`docs/decisions/0022-base-resize.md`)
+
+- A Base resize, and its members: every Base of the four types is resizable through the generic mechanism (minimum 40 by 40, no circle lock, the house keeps its size and anchor). Its members scale with the same factors as the Base box, positions taken relative to the box before the gesture; an avatar keeps its size and only its center follows; a member never goes below the minimum of its kind and keeps its scaled center. The whole gesture is one undo step and Escape restores all of it.
+- The Base non-overlap rule learned the resize: while it is on, a Base stops at exact contact with the footprint of another Base, computed after the members are scaled, with no message and no sliding, and follows the pointer again when it moves back. A pair that already overlaps at the start of the gesture is exempt, as for the two other clamps.
+- The member rule became a third document setting of its own: "scale members with the Base", on by default, saved in `document.json` as `scaleMembers` and read as on when a file does not hold it. It has its own toolbar switch, after the member resize switch, with the `link` and `unlink` pictograms, and it is not an undo step.
+- A press on the edge midpoint of a selected Base resizes it: the eight handles sit on the box of the ellipse, the handle wins over the shape, as for every resizable kind. Moving a Base means pressing its outline between the handles.
+
+## New questions from base-resize
+
+- A member floored at its minimum keeps following by its center and may leave the outline of a Base shrunk below it. Acceptable, or should the Base stop instead?
+- Should Shift on a corner keep the ratio of each member as well as that of the Base? Today the ratio lock applies to the Base box and the members take its two factors.
+- Should a Base resize snap to the three sizes of the kit (the palette's default size plus the two smaller ones)?
+- The member scaling has no keyboard entry and no per-member opt-out; both would be new commands.
