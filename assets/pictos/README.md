@@ -34,6 +34,8 @@ redistributed in this repository.
 | `ui-base-rule-off.svg` | Bases do not overlap switch, off | `combine` | Lucide 1.55.0 | ISC |
 | `ui-member-rule-on.svg` | Member resize switch, on | `scaling` | Lucide 1.55.0 | ISC |
 | `ui-member-rule-off.svg` | Member resize switch, off | `expand` | Lucide 1.55.0 | ISC |
+| `ui-scale-members-on.svg` | Member scaling switch, on | `link` | Lucide 1.55.0 | ISC |
+| `ui-scale-members-off.svg` | Member scaling switch, off | `unlink` | Lucide 1.55.0 | ISC |
 | `note.svg` | Post-it tile | `sticky-note` | Lucide 1.55.0 | ISC |
 | `ui-role-member.svg` | Role button of an avatar, Member | `user` | Lucide 0.517.0 | ISC |
 | `ui-role-lead.svg` | Role button of an avatar, Lead | `crown` | Lucide 0.517.0 | ISC |

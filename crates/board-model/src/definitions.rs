@@ -281,7 +281,9 @@ const fn outline(
 }
 
 /// A Base: an ellipse outline whose pattern is its type (V8). The label is a band at the top,
-/// inside the outline; the house sits astride the bottom of the outline.
+/// inside the outline; the house sits astride the bottom of the outline. It is resizable like the
+/// other kinds: the pictogram keeps its size and its anchor (V5, `unfix/02-lire-le-schema.md`),
+/// and the ellipse is inscribed in whatever box it takes, so there is no circle lock.
 const fn base(
     key: &'static str,
     name_key: &'static str,
@@ -312,7 +314,7 @@ const fn base(
             BLACK,
             4.0,
         )),
-        resize: None,
+        resize: Some(MIN_SIZE),
         avatar: None,
     }
 }
@@ -1097,10 +1099,27 @@ mod tests {
     }
 
     #[test]
-    fn crews_forums_and_the_turf_resize_down_to_40_and_a_base_and_an_avatar_do_not_resize() {
+    fn the_base_is_resizable_with_a_minimum_of_40() {
+        for d in DEFINITIONS.iter().filter(|d| d.family == Family::Base) {
+            assert_eq!(
+                d.resize,
+                Some(ResizeSpec {
+                    min_w: 40.0,
+                    min_h: 40.0
+                }),
+                "{}",
+                d.key
+            );
+            // No circle lock: the primitive is the ellipse of an independent width and height.
+            assert_eq!(d.primitive, Primitive::Ellipse, "{}", d.key);
+        }
+    }
+
+    #[test]
+    fn every_kind_but_the_avatar_resizes_down_to_its_minimum() {
         for d in DEFINITIONS {
             match d.family {
-                Family::Base | Family::Person => assert_eq!(d.resize, None, "{}", d.key),
+                Family::Person => assert_eq!(d.resize, None, "{}", d.key),
                 Family::Note => {}
                 _ => assert_eq!(
                     d.resize,

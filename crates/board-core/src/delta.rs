@@ -80,6 +80,8 @@ pub struct Delta {
     pub non_overlap: bool,
     /// The member resize rule, independent of `non_overlap`.
     pub member_non_overlap: bool,
+    /// The member scaling rule: a resized Base scales its members, independent of the two others.
+    pub scale_members: bool,
     /// The kind of the armed creation tool, if any, so that the page marks the pressed button.
     pub tool: Option<String>,
     /// The page draws the eight resize handles around the selected shape: it is the only selected

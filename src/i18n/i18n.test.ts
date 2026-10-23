@@ -97,6 +97,7 @@ describe('The toolbar commands', () => {
 		'toolbar.palette',
 		'toolbar.nonOverlap',
 		'toolbar.memberNonOverlap',
+		'toolbar.scaleMembers',
 		'toolbar.language',
 	] as const
 
@@ -108,14 +109,18 @@ describe('The toolbar commands', () => {
 		}
 	})
 
-	it('gives the two switches different names', () => {
+	it('gives the three switches different names', () => {
 		for (const language of ['en', 'fr'] as const) {
-			expect(dictionaries[language]['toolbar.nonOverlap']).not.toBe(
+			const names = [
+				dictionaries[language]['toolbar.nonOverlap'],
 				dictionaries[language]['toolbar.memberNonOverlap'],
-			)
+				dictionaries[language]['toolbar.scaleMembers'],
+			]
+			expect(new Set(names).size, language).toBe(3)
 		}
 		expect(dictionaries.en['toolbar.nonOverlap']).toBe('Bases do not overlap')
 		expect(dictionaries.en['toolbar.memberNonOverlap']).toBe('Resizing stops at other Bases')
+		expect(dictionaries.en['toolbar.scaleMembers']).toBe('Scale members with the Base')
 	})
 
 	it('has no word for the state of a switch: the icon shows it', () => {

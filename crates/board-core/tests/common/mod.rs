@@ -150,7 +150,7 @@ pub fn editor_free(shapes: Vec<Shape>) -> Editor {
 }
 
 /// An editor with the two document settings given: the Base non-overlap rule and the member
-/// resize rule.
+/// resize rule. The member scaling rule stays on.
 #[allow(clippy::needless_update)]
 pub fn editor_with(shapes: Vec<Shape>, non_overlap: bool, member_non_overlap: bool) -> Editor {
     let mut e = Editor::new();
@@ -159,6 +159,7 @@ pub fn editor_with(shapes: Vec<Shape>, non_overlap: bool, member_non_overlap: bo
         settings: Settings {
             non_overlap,
             member_non_overlap,
+            ..Settings::default()
         },
         ..Document::default()
     });

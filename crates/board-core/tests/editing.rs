@@ -150,9 +150,11 @@ fn a_click_that_became_a_drag_does_not_count() {
 #[test]
 fn a_double_click_opens_the_label_of_a_turf_a_base_and_a_crew() {
     // Every kind carries text now: the label of a Turf, of a Crew and of a Base (by its outline).
+    // The point of the Base is on its outline at 45 degrees, away from the eight handles: a
+    // selected Base offers them, and a press on one resizes it instead of selecting it.
     for (x, y, id) in [
         (200.0, 450.0, "T"),
-        (700.0, 200.0, "A"),
+        (870.71, 129.29, "A"),
         (800.0, 200.0, "M"),
     ] {
         let mut e = world();

@@ -12,6 +12,7 @@ import {
 	leftOf,
 	moveTo,
 	openEditor,
+	outlineOf,
 	press,
 	pressEscape,
 	readCamera,
@@ -119,7 +120,9 @@ test.describe('Pointing before dragging', () => {
 	test('Threshold does not depend on zoom', async ({ page }) => {
 		await setCamera(page, { x: 0, y: 0, zoom: 2 })
 		expect((await readCamera(page)).zoom).toBe(2)
-		const at = await toScreen(page, A_OUTLINE)
+		// The outline point is away from the handles the Base offers once the first press selects
+		// it, so both presses move it instead of resizing it.
+		const at = await toScreen(page, outlineOf(await readShape(page, 'A')))
 		await page.mouse.move(at.x, at.y)
 		await page.mouse.down()
 		await page.mouse.move(at.x + 3, at.y)

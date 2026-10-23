@@ -67,6 +67,8 @@ export interface UiState {
 	nonOverlap: boolean
 	/** The member resize rule, independent of `nonOverlap`. */
 	memberNonOverlap: boolean
+	/** The member scaling rule: a resized Base scales its members, independent of the two others. */
+	scaleMembers: boolean
 	/** The kind of the armed creation tool, if any. */
 	tool: string | null
 	/** The zoom of the camera, for the number of the zoom controls. */
@@ -259,6 +261,10 @@ export class BoardGateway {
 
 	setMemberNonOverlap(enabled: boolean): void {
 		this.send({ type: 'setMemberNonOverlap', enabled, t: performance.now() })
+	}
+
+	setScaleMembers(enabled: boolean): void {
+		this.send({ type: 'setScaleMembers', enabled, t: performance.now() })
 	}
 
 	/**
@@ -565,6 +571,7 @@ export class BoardGateway {
 			editing: this.session(delta),
 			nonOverlap: delta.nonOverlap,
 			memberNonOverlap: delta.memberNonOverlap,
+			scaleMembers: delta.scaleMembers,
 			tool: delta.tool ?? null,
 			zoom: delta.camera.zoom,
 			alert: this.alert,

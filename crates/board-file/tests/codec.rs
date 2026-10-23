@@ -38,6 +38,7 @@ fn sample() -> Document {
         settings: Settings {
             non_overlap: false,
             member_non_overlap: false,
+            scale_members: false,
         },
         next_id: 2,
         ..Document::default()

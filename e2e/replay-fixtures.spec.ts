@@ -300,7 +300,12 @@ function sameWithin(a: unknown, b: unknown, tolerance: number, path = 'state'): 
  * without being regenerated (foundations, design D3).
  */
 function withDefaults<T extends { document: Document }>(state: T): T {
-	const settings = { nonOverlap: true, memberNonOverlap: true, ...state.document.settings }
+	const settings = {
+		nonOverlap: true,
+		memberNonOverlap: true,
+		scaleMembers: true,
+		...state.document.settings,
+	}
 	return { ...state, document: { nextId: 0, assets: [], ...state.document, settings } }
 }
 

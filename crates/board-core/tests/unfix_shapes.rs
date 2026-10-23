@@ -248,7 +248,7 @@ fn a_post_it_measure_still_raises_the_minimum_height() {
 // ---------------------------------------------------------------- resizable kinds
 
 #[test]
-fn crews_forums_and_turfs_show_handles_and_a_base_does_not() {
+fn every_resizable_kind_shows_handles() {
     let mut e = editor(vec![
         shape("A", "base", None, (100.0, 100.0, 300.0, 300.0)),
         shape(
@@ -264,7 +264,8 @@ fn crews_forums_and_turfs_show_handles_and_a_base_does_not() {
         ((200.0, 200.0), true),
         ((340.0, 250.0), true),
         ((600.0, 150.0), true),
-        ((100.0, 250.0), false),
+        // The Base of every type is resizable since `base-resize` (spec `shape-resize`).
+        ((100.0, 250.0), true),
     ] {
         down(&mut e, at.0, at.1);
         let d = e.handle(Input::PointerUp {

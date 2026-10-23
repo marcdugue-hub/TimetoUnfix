@@ -56,6 +56,7 @@ const toolbarButtons = (page: Page) => page.getByTestId('toolbar').locator('butt
 const languageButton = (page: Page) => page.getByTestId('language-button')
 const baseSwitch = (page: Page) => page.getByTestId('non-overlap-switch')
 const memberSwitch = (page: Page) => page.getByTestId('member-resize-switch')
+const scaleSwitch = (page: Page) => page.getByTestId('scale-members-switch')
 const tooltip = (page: Page) => page.getByRole('tooltip')
 
 async function chooseLanguage(page: Page, name: string): Promise<void> {
@@ -85,16 +86,16 @@ test.describe('The toolbar shows icons, not text', () => {
 		const names = await page
 			.locator('[data-testid="toolbar"] button, [data-testid="palette"] button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label') ?? ''))
-		expect(names).toHaveLength(5 + 24)
+		expect(names).toHaveLength(6 + 24)
 		expect(names.every((n) => n.trim() !== '')).toBe(true)
 		await expect(page.getByRole('button', { name: 'Open', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible()
 		const switches = page.getByRole('switch')
-		await expect(switches).toHaveCount(2)
-		const [a, b] = await switches.evaluateAll((nodes) =>
+		await expect(switches).toHaveCount(3)
+		const labels = await switches.evaluateAll((nodes) =>
 			nodes.map((n) => n.getAttribute('aria-label')),
 		)
-		expect(a).not.toBe(b)
+		expect(new Set(labels).size).toBe(3)
 	})
 
 	test('The names follow the language', async ({ browser }) => {
@@ -107,6 +108,7 @@ test.describe('The toolbar shows icons, not text', () => {
 		await expect(page.getByTestId('save-button')).toHaveAttribute('aria-label', 'Save')
 		await expect(baseSwitch(page)).toHaveAttribute('aria-label', 'Bases do not overlap')
 		await expect(memberSwitch(page)).toHaveAttribute('aria-label', 'Resizing stops at other Bases')
+		await expect(scaleSwitch(page)).toHaveAttribute('aria-label', 'Scale members with the Base')
 		await expect(languageButton(page)).toHaveAttribute('aria-label', 'Language')
 		await page.getByTestId('save-button').hover()
 		await expect(tooltip(page)).toHaveText('Save')
@@ -323,6 +325,33 @@ test.describe('The toolbar commands keep their behavior', () => {
 		expect(((await memberSwitch(page).textContent()) ?? '').trim()).toBe('')
 	})
 
+	test('The member scaling switch shows its state with the icon', async ({ page }) => {
+		const before = await drawing(scaleSwitch(page))
+		await expect(scaleSwitch(page)).toHaveAttribute('aria-checked', 'true')
+		await scaleSwitch(page).click()
+		await expect(scaleSwitch(page)).toHaveAttribute('aria-checked', 'false')
+		expect(await drawing(scaleSwitch(page))).not.toBe(before)
+		expect(((await scaleSwitch(page).textContent()) ?? '').trim()).toBe('')
+	})
+
+	test('The member scaling switch turns the rule off', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100),
+				{ id: 'L', kind: 'crewPlatform', parent: 'A', x: 150, y: 150, w: 100, h: 40 },
+			],
+		})
+		await scaleSwitch(page).click()
+		await expect(scaleSwitch(page)).toHaveAttribute('aria-checked', 'false')
+		// Select the Base, then resize it: the Crew stays where it is.
+		await click(page, { x: 100, y: 200 })
+		expect(await selectedIds(page)).toEqual(['A'])
+		await drag(page, { x: 300, y: 300 }, { x: 400, y: 350 })
+		expect(await readShape(page, 'A')).toMatchObject({ x: 100, y: 100, w: 300, h: 250 })
+		expect(await readShape(page, 'L')).toMatchObject({ x: 150, y: 150, w: 100, h: 40 })
+		expect((await readDocument(page)).settings?.scaleMembers).toBe(false)
+	})
+
 	test('The two switches are two controls', async ({ page }) => {
 		await expect(baseSwitch(page)).toHaveAttribute('aria-checked', 'true')
 		await expect(memberSwitch(page)).toHaveAttribute('aria-checked', 'true')
@@ -334,6 +363,19 @@ test.describe('The toolbar commands keep their behavior', () => {
 		await memberSwitch(page).click()
 		await expect(baseSwitch(page)).toHaveAttribute('aria-checked', 'true')
 		await expect(memberSwitch(page)).toHaveAttribute('aria-checked', 'false')
+	})
+
+	test('The three switches are three controls', async ({ page }) => {
+		const switches = [baseSwitch(page), memberSwitch(page), scaleSwitch(page)]
+		for (const s of switches) await expect(s).toHaveAttribute('aria-checked', 'true')
+		const names = await Promise.all(switches.map((s) => s.getAttribute('aria-label')))
+		const drawings = await Promise.all(switches.map((s) => drawing(s)))
+		expect(new Set(names).size).toBe(3)
+		expect(new Set(drawings).size).toBe(3)
+		await scaleSwitch(page).click()
+		await expect(baseSwitch(page)).toHaveAttribute('aria-checked', 'true')
+		await expect(memberSwitch(page)).toHaveAttribute('aria-checked', 'true')
+		await expect(scaleSwitch(page)).toHaveAttribute('aria-checked', 'false')
 	})
 
 	test('Choosing a language', async ({ page }) => {

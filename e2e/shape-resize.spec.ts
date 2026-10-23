@@ -8,10 +8,12 @@ import {
 	editingId,
 	moveTo,
 	openEditor,
+	outlineOf,
 	part,
 	postIt,
 	press,
 	pressEscape,
+	readDocument,
 	readHistory,
 	readShape,
 	release,
@@ -26,6 +28,17 @@ import {
 
 const NAMES = ['tl', 't', 'tr', 'r', 'br', 'b', 'bl', 'l'] as const
 type Name = (typeof NAMES)[number]
+
+const scaleSwitch = (page: Page) => page.getByTestId('scale-members-switch')
+
+/** The box of the pictogram of a shape, in document units, from the shape's own origin. */
+async function iconBox(page: Page, id: string) {
+	const icon = part(page, id, 'icon')
+	const [x, y, w, h] = await Promise.all(
+		['x', 'y', 'width', 'height'].map(async (a) => Number(await icon.getAttribute(a))),
+	)
+	return { x: x ?? 0, y: y ?? 0, w: w ?? 0, h: h ?? 0 }
+}
 
 /** The document point of each handle of a box. */
 function handlePoint(name: Name, b: { x: number; y: number; w: number; h: number }) {
@@ -99,6 +112,16 @@ test.describe('Eight handles on a selected resizable shape', () => {
 	})
 
 	test('Shapes that cannot be resized show none', async ({ page }) => {
+		// The avatar is the only kind without a `resize` part: its size is for good.
+		await seed(page, {
+			shapes: [{ id: 'V', kind: 'avatar', x: 100, y: 100, w: 20, h: 20 }],
+		})
+		await click(page, { x: 110, y: 110 })
+		expect(await selectedIds(page)).toEqual(['V'])
+		await expect(handles(page)).toHaveCount(0)
+	})
+
+	test('A selected Base of each type shows eight handles', async ({ page }) => {
 		const kinds = ['base', 'baseStronglyAligned', 'baseLooselyAligned', 'baseFullySegregated']
 		await seed(page, {
 			shapes: kinds.map((kind, i) => ({
@@ -110,10 +133,19 @@ test.describe('Eight handles on a selected resizable shape', () => {
 				h: 200,
 			})),
 		})
-		for (const [i] of kinds.entries()) {
-			await click(page, { x: 100 + i * 300, y: 200 })
-			expect(await selectedIds(page)).toEqual([`B${i}`])
-			await expect(handles(page)).toHaveCount(0)
+		for (const [i, kind] of kinds.entries()) {
+			const box = { x: 100 + i * 300, y: 100, w: 200, h: 200 }
+			await click(page, { x: box.x, y: box.y + box.h / 2 })
+			expect(await selectedIds(page), kind).toEqual([`B${i}`])
+			await expect(handles(page), kind).toHaveCount(8)
+			for (const name of NAMES) {
+				const handleBox = await handle(page, name).boundingBox()
+				const at = await toScreen(page, handlePoint(name, box))
+				expect(handleBox?.width, `${kind} ${name}`).toBeCloseTo(8, 0)
+				expect(handleBox?.height, `${kind} ${name}`).toBeCloseTo(8, 0)
+				expect((handleBox?.x ?? 0) + 4, `${kind} ${name}`).toBeCloseTo(at.x, 0)
+				expect((handleBox?.y ?? 0) + 4, `${kind} ${name}`).toBeCloseTo(at.y, 0)
+			}
 		}
 	})
 
@@ -347,7 +379,38 @@ test.describe('The definition of a kind says whether it can be resized, and its 
 			await click(page, at)
 			counts.push(await handles(page).count())
 		}
-		expect(counts).toEqual([0, 8, 8, 8, 8, 8])
+		expect(counts).toEqual([8, 8, 8, 8, 8, 8])
+	})
+
+	test('The minimum size of a Base is 40 by 40', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100, 416, 400)] })
+		await click(page, outlineOf(await readShape(page, 'A')))
+		expect(await selectedIds(page)).toEqual(['A'])
+		await drag(page, { x: 516, y: 500 }, { x: -300, y: -300 })
+		// The dragged corner stops at the minimum: the opposite corner does not move, nothing flips.
+		expect(await readShape(page, 'A')).toMatchObject({ x: 100, y: 100, w: 40, h: 40 })
+	})
+
+	test('A Base is not locked to a circle', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100, 416, 400)] })
+		await click(page, outlineOf(await readShape(page, 'A')))
+		await drag(page, { x: 516, y: 300 }, { x: 716, y: 300 })
+		expect(await readShape(page, 'A')).toMatchObject({ x: 100, y: 100, w: 616, h: 400 })
+		expect(await part(page, 'A', 'body').evaluate((n) => n.tagName.toLowerCase())).toBe('ellipse')
+	})
+
+	test('The house keeps its size and anchor when the Base is resized', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100, 416, 400)] })
+		const before = await iconBox(page, 'A')
+		expect([before.w, before.h]).toEqual([56, 56])
+		await click(page, outlineOf(await readShape(page, 'A')))
+		await drag(page, { x: 516, y: 500 }, { x: 700, y: 640 })
+		const after = await iconBox(page, 'A')
+		const a = await readShape(page, 'A')
+		// The same size, and its center on the middle of the bottom of the new outline.
+		expect([after.w, after.h]).toEqual([before.w, before.h])
+		expect(after.x + after.w / 2).toBeCloseTo(a.w / 2, 6)
+		expect(after.y + after.h / 2).toBeCloseTo(a.h, 6)
 	})
 
 	test('The minimum size of a post-it is 60 by 60', async ({ page }) => {
@@ -420,5 +483,171 @@ test.describe('The definition of a kind says whether it can be resized, and its 
 		expect((await readHistory(page)).undo).toBe(steps + 1)
 		await undo(page)
 		expect(await readShape(page, 'F')).toEqual(before)
+	})
+})
+
+/** Base A at (100, 100, 200, 200) with a Platform Crew and a 20 by 20 avatar as its members. */
+const MEMBERS = {
+	shapes: [
+		base('A', 100, 100),
+		{ id: 'L', kind: 'crewPlatform', parent: 'A', x: 150, y: 150, w: 100, h: 40 },
+		{ id: 'V', kind: 'avatar', parent: 'A', x: 200, y: 150, w: 20, h: 20 },
+	],
+}
+
+/** Selects Base A of `MEMBERS` on its outline, away from its handles and its members. */
+async function selectBaseA(page: Page): Promise<void> {
+	await click(page, { x: 100, y: 200 })
+	expect(await selectedIds(page)).toEqual(['A'])
+}
+
+test.describe('The members of a Base are scaled with it', () => {
+	test('Members grow with the Base', async ({ page }) => {
+		await seed(page, MEMBERS)
+		await selectBaseA(page)
+		await drag(page, { x: 300, y: 300 }, { x: 400, y: 350 })
+		expect(await readShape(page, 'A')).toMatchObject({ x: 100, y: 100, w: 300, h: 250 })
+		// The factors are 1.5 across and 1.25 down: the Crew keeps its place and takes both.
+		expect(await readShape(page, 'L')).toMatchObject({
+			parent: 'A',
+			x: 175,
+			y: 162.5,
+			w: 150,
+			h: 50,
+		})
+	})
+
+	test('Members keep their position relative to the Base', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100),
+				{ id: 'S', kind: 'crewBar', parent: 'A', x: 100, y: 150, w: 100, h: 40 },
+			],
+		})
+		await selectBaseA(page)
+		// The right handle doubles the width and leaves the height alone.
+		await drag(page, { x: 300, y: 200 }, { x: 500, y: 200 })
+		expect(await readShape(page, 'A')).toMatchObject({ x: 100, y: 100, w: 400, h: 200 })
+		// The bar stays against the left side of the Base and is twice as wide.
+		expect(await readShape(page, 'S')).toMatchObject({ x: 100, y: 150, w: 200, h: 40 })
+	})
+
+	test('Shrinking the Base shrinks its members', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 400, 400),
+				{ id: 'K', kind: 'crewCapability', parent: 'A', x: 150, y: 150, w: 136, h: 128 },
+			],
+		})
+		await click(page, { x: 100, y: 300 })
+		expect(await selectedIds(page)).toEqual(['A'])
+		await drag(page, { x: 500, y: 500 }, { x: 400, y: 400 })
+		const [a, k] = await Promise.all([readShape(page, 'A'), readShape(page, 'K')])
+		expect(a).toMatchObject({ x: 100, y: 100, w: 300, h: 300 })
+		expect(k.w).toBeLessThan(136)
+		expect(k.h).toBeLessThan(128)
+		expect(k.x).toBeGreaterThanOrEqual(a.x)
+		expect(k.y).toBeGreaterThanOrEqual(a.y)
+		expect(k.x + k.w).toBeLessThanOrEqual(a.x + a.w)
+		expect(k.y + k.h).toBeLessThanOrEqual(a.y + a.h)
+	})
+
+	test('An avatar keeps its size and follows by its center', async ({ page }) => {
+		await seed(page, MEMBERS)
+		await selectBaseA(page)
+		// The bottom right corner doubles both sides: the Base is 400 by 400 at (100, 100).
+		await drag(page, { x: 300, y: 300 }, { x: 500, y: 500 })
+		expect(await readShape(page, 'A')).toMatchObject({ x: 100, y: 100, w: 400, h: 400 })
+		const v = await readShape(page, 'V')
+		expect(v).toMatchObject({ w: 20, h: 20 })
+		// Its center was 10 right of and 40 above the center of the Base: both are doubled.
+		expect(v.x + v.w / 2).toBeCloseTo(320, 6)
+		expect(v.y + v.h / 2).toBeCloseTo(220, 6)
+	})
+
+	test('A member stops at its minimum size', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 400, 400),
+				{ id: 'L', kind: 'crewBar', parent: 'A', x: 150, y: 180, w: 100, h: 40 },
+			],
+		})
+		await click(page, { x: 100, y: 300 })
+		expect(await selectedIds(page)).toEqual(['A'])
+		await drag(page, { x: 500, y: 500 }, { x: -300, y: -300 })
+		expect(await readShape(page, 'A')).toMatchObject({ x: 100, y: 100, w: 40, h: 40 })
+		// The Crew keeps the minimum of its kind, and its center is the scaled one.
+		const l = await readShape(page, 'L')
+		expect(l).toMatchObject({ w: 40, h: 40 })
+		expect(l.x + l.w / 2).toBeCloseTo(110, 6)
+		expect(l.y + l.h / 2).toBeCloseTo(110, 6)
+	})
+
+	test('Escape restores the Base and its members', async ({ page }) => {
+		await seed(page, MEMBERS)
+		await selectBaseA(page)
+		const before = await Promise.all(['A', 'L', 'V'].map((id) => readShape(page, id)))
+		await press(page, { x: 300, y: 300 })
+		await moveTo(page, { x: 400, y: 350 })
+		expect((await readShape(page, 'L')).w).toBeGreaterThan(100)
+		await pressEscape(page)
+		await release(page)
+		expect(await Promise.all(['A', 'L', 'V'].map((id) => readShape(page, id)))).toEqual(before)
+	})
+
+	test('Members of another Base do not move', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				...MEMBERS.shapes,
+				base('B', 700, 100),
+				{ id: 'M', kind: 'crewGovernance', parent: 'B', x: 750, y: 150, w: 100, h: 40 },
+			],
+		})
+		await selectBaseA(page)
+		await drag(page, { x: 300, y: 300 }, { x: 400, y: 350 })
+		expect((await readShape(page, 'A')).w).toBe(300)
+		expect(await readShape(page, 'M')).toMatchObject({ x: 750, y: 150, w: 100, h: 40 })
+	})
+})
+
+test.describe('The member scaling is a document setting', () => {
+	test('The member scaling is on by default', async ({ page }) => {
+		await seed(page, MEMBERS)
+		await expect(scaleSwitch(page)).toHaveAttribute('aria-checked', 'true')
+		expect((await readDocument(page)).settings?.scaleMembers).not.toBe(false)
+		await selectBaseA(page)
+		await drag(page, { x: 300, y: 300 }, { x: 400, y: 350 })
+		expect((await readShape(page, 'L')).w).toBeGreaterThan(100)
+	})
+
+	test('Turning it off keeps the members still', async ({ page }) => {
+		await seed(page, MEMBERS)
+		await scaleSwitch(page).click()
+		await expect(scaleSwitch(page)).toHaveAttribute('aria-checked', 'false')
+		await selectBaseA(page)
+		await drag(page, { x: 300, y: 300 }, { x: 400, y: 350 })
+		expect(await readShape(page, 'A')).toMatchObject({ x: 100, y: 100, w: 300, h: 250 })
+		expect(await readShape(page, 'L')).toMatchObject({ x: 150, y: 150, w: 100, h: 40 })
+		expect(await readShape(page, 'V')).toMatchObject({ x: 200, y: 150, w: 20, h: 20 })
+	})
+
+	test('Turning it on moves nothing', async ({ page }) => {
+		await seed(page, MEMBERS)
+		await scaleSwitch(page).click()
+		await selectBaseA(page)
+		await drag(page, { x: 300, y: 300 }, { x: 400, y: 350 })
+		const before = await Promise.all(['A', 'L', 'V'].map((id) => readShape(page, id)))
+		await scaleSwitch(page).click()
+		expect(await Promise.all(['A', 'L', 'V'].map((id) => readShape(page, id)))).toEqual(before)
+		// The next resize scales the members again.
+		await drag(page, { x: 400, y: 350 }, { x: 460, y: 400 })
+		expect((await readShape(page, 'L')).w).not.toBe(100)
+	})
+
+	test('The setting does not change the non-overlap switches', async ({ page }) => {
+		await seed(page, MEMBERS)
+		await scaleSwitch(page).click()
+		await expect(page.getByTestId('non-overlap-switch')).toHaveAttribute('aria-checked', 'true')
+		await expect(page.getByTestId('member-resize-switch')).toHaveAttribute('aria-checked', 'true')
 	})
 })
