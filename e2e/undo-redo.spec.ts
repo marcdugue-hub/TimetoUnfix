@@ -23,6 +23,7 @@ import {
 	moveTo,
 	openEditor,
 	outlineOf,
+	part,
 	pasteShortcut,
 	pasteText,
 	postIt,
@@ -767,5 +768,140 @@ test.describe('Duplicating, pasting and cutting are undo steps', () => {
 		expect(await readShape(page, copy ?? '')).toEqual(first)
 		await undo(page)
 		expect((await readShapes(page)).some((s) => s.id === copy)).toBe(false)
+	})
+})
+
+test.describe('Changing the type or the fill of a Base is one undo step', () => {
+	/** Selects a Base by a press on its outline, away from its handles. */
+	async function selectBase(page: Page, id = 'A'): Promise<void> {
+		await click(page, outlineOf(await readShape(page, id)))
+		expect(await selectedIds(page)).toEqual([id])
+	}
+
+	/** Creates a Base with its tile, as the user would, and leaves it selected. */
+	async function createBase(page: Page): Promise<string> {
+		await seed(page, { shapes: [] })
+		await createShape(page, 'base', { x: 640, y: 360 })
+		const [id] = await selectedIds(page)
+		if (!id) throw new Error('no Base was created')
+		return id
+	}
+
+	test('Undo gives back the previous type', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100, 200, 200)] })
+		await selectBase(page)
+		await page.getByTestId('base-kind-baseLooselyAligned').click()
+		expect((await readShape(page, 'A')).kind).toBe('baseLooselyAligned')
+		await undo(page)
+		expect(await readShape(page, 'A')).toMatchObject({
+			kind: 'base',
+			x: 100,
+			y: 100,
+			w: 200,
+			h: 200,
+		})
+	})
+
+	test('Redo gives back the new type', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100, 200, 200)] })
+		await selectBase(page)
+		await page.getByTestId('base-kind-baseStronglyAligned').click()
+		await undo(page)
+		expect((await readShape(page, 'A')).kind).toBe('base')
+		await redo(page)
+		expect((await readShape(page, 'A')).kind).toBe('baseStronglyAligned')
+	})
+
+	test('Undo gives back the previous fill', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100, 200, 200)] })
+		await selectBase(page)
+		await page.getByTestId('base-fill-bfbfbf').click()
+		expect((await readShape(page, 'A')).fill).toBe('#bfbfbf')
+		await undo(page)
+		expect((await readShape(page, 'A')).fill).toBeUndefined()
+		await expect(part(page, 'A', 'fill')).toHaveCount(0)
+	})
+
+	test('Redo gives back the new fill', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100, 200, 200)] })
+		await selectBase(page)
+		await page.getByTestId('base-fill-bfbfbf').click()
+		await undo(page)
+		await redo(page)
+		expect((await readShape(page, 'A')).fill).toBe('#bfbfbf')
+		await expect(part(page, 'A', 'fill')).toHaveAttribute('fill', '#bfbfbf')
+	})
+
+	test('A type change and a fill change are two steps', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100, 200, 200)] })
+		await selectBase(page)
+		await page.getByTestId('base-kind-baseStronglyAligned').click()
+		await page.getByTestId('base-fill-a6a6a6').click()
+		expect(await readHistory(page)).toEqual({ undo: 2, redo: 0 })
+		await undo(page)
+		expect((await readShape(page, 'A')).fill).toBeUndefined()
+		expect((await readShape(page, 'A')).kind).toBe('baseStronglyAligned')
+		await undo(page)
+		expect((await readShape(page, 'A')).kind).toBe('base')
+	})
+
+	test('Undo of a type change keeps the members and the place in the paint order', async ({
+		page,
+	}) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 200, 200),
+				{ id: 'G', kind: 'crewGovernance', parent: 'A', x: 150, y: 150, w: 100, h: 40 },
+			],
+		})
+		await selectBase(page)
+		const before = await readShapes(page)
+		await page.getByTestId('base-kind-baseFullySegregated').click()
+		await undo(page)
+		expect(await readShapes(page)).toEqual(before)
+		expect(await drawnOrder(page)).toEqual(['A', 'G'])
+	})
+
+	test('The current type is no step', async ({ page }) => {
+		const id = await createBase(page)
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		await page.getByTestId('base-kind-base').click()
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		await undo(page)
+		expect((await readShapes(page)).some((s) => s.id === id)).toBe(false)
+	})
+
+	test('The current fill is no step', async ({ page }) => {
+		const id = await createBase(page)
+		await page.getByTestId('base-fill-none').click()
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		await undo(page)
+		expect((await readShapes(page)).some((s) => s.id === id)).toBe(false)
+	})
+
+	test('Selecting a Base and its toolbar are not steps', async ({ page }) => {
+		const id = await createBase(page)
+		await page.getByTestId('base-kind-baseStronglyAligned').click()
+		await page.getByTestId('base-fill-a6a6a6').click()
+		await click(page, { x: 1100, y: 650 })
+		expect(await selectedIds(page)).toEqual([])
+		expect(await readHistory(page)).toEqual({ undo: 3, redo: 0 })
+		await undo(page)
+		expect((await readShape(page, id)).fill).toBeUndefined()
+		expect((await readShape(page, id)).kind).toBe('baseStronglyAligned')
+		await undo(page)
+		expect((await readShape(page, id)).kind).toBe('base')
+	})
+
+	test('A no-step type press keeps the redo stack', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100, 200, 200)] })
+		await selectBase(page)
+		await page.getByTestId('base-kind-baseStronglyAligned').click()
+		await undo(page)
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 1 })
+		await page.getByTestId('base-kind-base').click()
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 1 })
+		await redo(page)
+		expect((await readShape(page, 'A')).kind).toBe('baseStronglyAligned')
 	})
 })

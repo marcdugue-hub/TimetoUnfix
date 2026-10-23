@@ -13,6 +13,7 @@ import {
 	openEditor,
 	openFileRefused,
 	openFileUnanswered,
+	outlineOf,
 	postIt,
 	pressedTools,
 	readDocument,
@@ -258,5 +259,128 @@ test.describe('The text controls are translated', () => {
 		await page.getByTestId('toolbar-link').click()
 		await expect(page.getByTestId('toolbar-link-input')).toHaveAccessibleName('Adresse du lien')
 		await expect(page.getByTestId('toolbar-link')).toHaveAttribute('title', 'Lien')
+	})
+})
+
+const BASE_TYPE_NAMES_EN = [
+	'Fully Integrated Base',
+	'Strongly Aligned Base',
+	'Loosely Aligned Base',
+	'Fully Segregated Base',
+]
+const BASE_TYPE_NAMES_FR = [
+	'Base intégrée',
+	'Base fortement alignée',
+	'Base faiblement alignée',
+	'Base fractionnée',
+]
+const BASE_FILL_NAMES_EN = [
+	'No fill',
+	'Lightest grey',
+	'Light grey',
+	'Medium grey',
+	'Dark grey',
+	'Darkest grey',
+]
+const BASE_FILL_NAMES_FR = [
+	'Aucun remplissage',
+	'Gris très clair',
+	'Gris clair',
+	'Gris moyen',
+	'Gris foncé',
+	'Gris très foncé',
+]
+const BASE_KIND_KEYS = [
+	'base',
+	'baseStronglyAligned',
+	'baseLooselyAligned',
+	'baseFullySegregated',
+] as const
+
+/** Seeds one strongly aligned Base and selects it on its outline. */
+async function selectStrongBase(page: Page): Promise<void> {
+	await seed(page, {
+		shapes: [base('A', 100, 100, 200, 200, { kind: 'baseStronglyAligned' })],
+	})
+	await click(page, outlineOf(await readShape(page, 'A')))
+	expect(await selectedIds(page)).toEqual(['A'])
+}
+
+const baseToolbar = (page: Page) => page.getByTestId('base-toolbar')
+
+async function typeNames(page: Page): Promise<(string | null)[]> {
+	return baseToolbar(page)
+		.locator('button[data-testid^="base-kind-"]')
+		.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label')))
+}
+
+async function fillNames(page: Page): Promise<(string | null)[]> {
+	return baseToolbar(page)
+		.locator('button[data-testid^="base-fill-"]')
+		.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label')))
+}
+
+test.describe('The Base toolbar names are translated', () => {
+	test.describe('with a French locale', () => {
+		test.use({ locale: 'fr-FR' })
+
+		test('The Base toolbar follows the language', async ({ page }) => {
+			await openEditor(page)
+			await selectStrongBase(page)
+			expect(await typeNames(page)).toEqual(BASE_TYPE_NAMES_FR)
+			expect(await fillNames(page)).toEqual(BASE_FILL_NAMES_FR)
+			await chooseLanguage(page, 'en')
+			expect(await typeNames(page)).toEqual(BASE_TYPE_NAMES_EN)
+			expect(await fillNames(page)).toEqual(BASE_FILL_NAMES_EN)
+			// The Base is still selected, with the same type and fill.
+			expect(await selectedIds(page)).toEqual(['A'])
+			const a = await readShape(page, 'A')
+			expect(a.kind).toBe('baseStronglyAligned')
+			expect(a.fill).toBeUndefined()
+		})
+	})
+
+	test('The type buttons are named after their type', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, {
+			shapes: [base('A', 100, 100, 200, 200, { kind: 'baseLooselyAligned' })],
+		})
+		await click(page, outlineOf(await readShape(page, 'A')))
+		for (const names of [BASE_TYPE_NAMES_EN, BASE_TYPE_NAMES_FR]) {
+			const labels = await typeNames(page)
+			expect(labels).toEqual(names)
+			expect(new Set(labels).size).toBe(4)
+			for (const [i, kind] of BASE_KIND_KEYS.entries()) {
+				expect(await page.getByTestId(`palette-${kind}`).getAttribute('aria-label')).toBe(labels[i])
+			}
+			await chooseLanguage(page, names === BASE_TYPE_NAMES_EN ? 'fr' : 'en')
+		}
+	})
+
+	test('Every fill button has a name in both languages', async ({ page }) => {
+		await openEditor(page)
+		await selectStrongBase(page)
+		for (const names of [BASE_FILL_NAMES_EN, BASE_FILL_NAMES_FR]) {
+			const labels = await fillNames(page)
+			expect(labels).toEqual(names)
+			for (const label of labels) expect((label ?? '').trim()).not.toBe('')
+			expect(new Set(labels).size).toBe(6)
+			await chooseLanguage(page, names === BASE_FILL_NAMES_EN ? 'fr' : 'en')
+		}
+	})
+
+	test('The stored fill does not depend on the language', async ({ browser }) => {
+		const documents: unknown[] = []
+		for (const locale of ['fr-FR', 'en-US']) {
+			const context = await browser.newContext({ locale })
+			const page = await context.newPage()
+			await openEditor(page)
+			await selectStrongBase(page)
+			await page.getByTestId('base-fill-bfbfbf').click()
+			documents.push(await readDocument(page))
+			await context.close()
+		}
+		expect((documents[0] as { shapes: { fill?: string }[] }).shapes[0]?.fill).toBe('#bfbfbf')
+		expect(documents[0]).toEqual(documents[1])
 	})
 })

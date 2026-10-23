@@ -90,6 +90,49 @@ test.describe('The four Base types are four outlines', () => {
 		expect(await selectedIds(page)).toEqual([])
 	})
 
+	test('A filled Base keeps the pattern of its type', async ({ page }) => {
+		await seed(page, {
+			shapes: [base('A', 100, 100, 200, 200, { kind: 'baseStronglyAligned', fill: '#d4d4d4' })],
+		})
+		const fill = part(page, 'A', 'fill')
+		expect(await fill.evaluate((n) => n.tagName.toLowerCase())).toBe('ellipse')
+		await expect(fill).toHaveAttribute('fill', '#d4d4d4')
+		await expect(part(page, 'A', 'body')).toHaveAttribute('stroke-dasharray', '14 8')
+	})
+
+	test('The fill leaves the members in front', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 200, 200, { fill: '#bfbfbf' }),
+				{ id: 'G', kind: 'crewGovernance', parent: 'A', x: 150, y: 150, w: 100, h: 40 },
+			],
+		})
+		expect(await drawnOrder(page)).toEqual(['A', 'G'])
+		await click(page, { x: 200, y: 170 })
+		expect(await selectedIds(page)).toEqual(['G'])
+	})
+
+	test('The fill is not part of the hit area', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100, 200, 200, { fill: '#8c8c8c' })] })
+		await click(page, { x: 100, y: 200 })
+		expect(await selectedIds(page)).toEqual(['A'])
+		await click(page, { x: 200, y: 200 })
+		expect(await selectedIds(page)).toEqual([])
+	})
+
+	test('The house shows no patch of the board on a filled Base', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100, 200, 200, { fill: '#8c8c8c' })] })
+		const backing = part(page, 'A', 'icon-backing')
+		const color = () => backing.evaluate((n) => getComputedStyle(n).color)
+		expect(await color()).toBe('rgb(140, 140, 140)')
+		await click(page, { x: 100, y: 200 })
+		expect(await selectedIds(page)).toEqual(['A'])
+		expect(await color()).toBe('rgb(140, 140, 140)')
+		await click(page, { x: 700, y: 600 })
+		expect(await selectedIds(page)).toEqual([])
+		expect(await color()).toBe('rgb(140, 140, 140)')
+	})
+
 	test('Two Bases of different types do not overlap', async ({ page }) => {
 		await seed(page, {
 			shapes: [

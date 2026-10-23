@@ -1,0 +1,473 @@
+import type { Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
+import type { Shape } from '../src/core-pkg/board'
+import {
+	click,
+	dragShapeBy,
+	editingId,
+	make,
+	moveTo,
+	openEditor,
+	outlineOf,
+	part,
+	press,
+	pressEscape,
+	readHistory,
+	readShape,
+	readShapes,
+	release,
+	screenBox,
+	seed,
+	selectedIds,
+	toScreen,
+} from './helpers'
+
+/** The four Base kinds, in the order of the table and of the toolbar. */
+const KIND_KEYS = [
+	'base',
+	'baseStronglyAligned',
+	'baseLooselyAligned',
+	'baseFullySegregated',
+] as const
+
+/** The six swatches, in order: no fill, then the five greys. */
+const FILL_KEYS = ['none', 'e8e8e8', 'd4d4d4', 'bfbfbf', 'a6a6a6', '8c8c8c'] as const
+
+const TYPE_NAMES_EN = [
+	'Fully Integrated Base',
+	'Strongly Aligned Base',
+	'Loosely Aligned Base',
+	'Fully Segregated Base',
+]
+
+const FILL_NAMES_EN = [
+	'No fill',
+	'Lightest grey',
+	'Light grey',
+	'Medium grey',
+	'Dark grey',
+	'Darkest grey',
+]
+
+/** A Base with a label, a kind and a fill, for a document that a test seeds. */
+function shaped(
+	id: string,
+	x: number,
+	y: number,
+	w: number,
+	h: number,
+	opts: { kind?: string; fill?: string; text?: string } = {},
+): Shape {
+	return {
+		id,
+		kind: opts.kind ?? 'base',
+		x,
+		y,
+		w,
+		h,
+		...(opts.fill !== undefined && { fill: opts.fill }),
+		...(opts.text !== undefined && { text: opts.text }),
+	}
+}
+
+const toolbar = (page: Page) => page.getByTestId('base-toolbar')
+
+/** The box of the toolbar in client pixels. */
+async function toolbarBox(page: Page) {
+	const box = await toolbar(page).boundingBox()
+	if (!box) throw new Error('the Base toolbar is not shown')
+	return box
+}
+
+/** The test ids of the buttons of the toolbar whose `aria-pressed` is true. */
+async function pressed(page: Page, prefix: 'base-kind-' | 'base-fill-'): Promise<string[]> {
+	return toolbar(page)
+		.locator(`button[data-testid^="${prefix}"][aria-pressed="true"]`)
+		.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid') ?? ''))
+}
+
+/** Selects a Base by a press on its outline, away from its handles and its members. */
+async function selectBase(page: Page, id = 'A'): Promise<void> {
+	await click(page, outlineOf(await readShape(page, id)))
+	expect(await selectedIds(page)).toEqual([id])
+}
+
+/** True when the toolbar is above `id`, centered on it, with a 12-pixel gap. */
+async function expectAbove(page: Page, id: string): Promise<void> {
+	const anchor = await screenBox(page, id)
+	const box = await toolbarBox(page)
+	expect(Math.abs(box.y + box.height - (anchor.y - 12))).toBeLessThanOrEqual(1)
+	expect(Math.abs(box.x + box.width / 2 - (anchor.x + anchor.w / 2))).toBeLessThanOrEqual(1)
+}
+
+test.beforeEach(async ({ page }) => {
+	await openEditor(page)
+})
+
+test.describe('Selecting one Base shows its toolbar', () => {
+	test('The toolbar appears on selection', async ({ page }) => {
+		await seed(page, { shapes: [shaped('A', 100, 100, 416, 400)] })
+		await selectBase(page)
+		await expect(toolbar(page)).toBeVisible()
+		const ids = await toolbar(page)
+			.locator('button')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
+		expect(ids).toEqual([
+			...KIND_KEYS.map((k) => `base-kind-${k}`),
+			...FILL_KEYS.map((f) => `base-fill-${f}`),
+		])
+		await expectAbove(page, 'A')
+	})
+
+	test('The toolbar is shown for each Base type', async ({ page }) => {
+		await seed(page, {
+			shapes: KIND_KEYS.map((kind, i) => shaped(`B${i}`, 100 + i * 260, 100, 200, 200, { kind })),
+		})
+		for (const [i, kind] of KIND_KEYS.entries()) {
+			await selectBase(page, `B${i}`)
+			await expect(toolbar(page), kind).toBeVisible()
+			expect(await pressed(page, 'base-kind-'), kind).toEqual([`base-kind-${kind}`])
+		}
+	})
+
+	test('The toolbar goes under the Base when there is no room', async ({ page }) => {
+		// Far enough right of the commands of the page, which overlay the top left of the board.
+		await seed(page, { shapes: [shaped('A', 700, 0, 200, 200)] })
+		await selectBase(page)
+		const anchor = await screenBox(page, 'A')
+		const box = await toolbarBox(page)
+		expect(Math.abs(box.y - (anchor.y + anchor.h + 12))).toBeLessThanOrEqual(1)
+	})
+
+	test('The toolbar stays inside the board', async ({ page }) => {
+		const board = await page.getByTestId('board-area').boundingBox()
+		await seed(page, { shapes: [shaped('A', 1100, 100, 200, 200)] })
+		await selectBase(page)
+		const box = await toolbarBox(page)
+		if (!board) throw new Error('the board is not drawn')
+		expect(box.x).toBeGreaterThanOrEqual(board.x + 8 - 1)
+		expect(box.x + box.width).toBeLessThanOrEqual(board.x + board.width - 8 + 1)
+	})
+
+	test('The toolbar leaves the top handles reachable', async ({ page }) => {
+		await seed(page, { shapes: [shaped('A', 100, 100, 416, 400)] })
+		await selectBase(page)
+		const anchor = await screenBox(page, 'A')
+		const box = await toolbarBox(page)
+		expect(anchor.y - (box.y + box.height)).toBeGreaterThanOrEqual(12 - 1)
+		// Four screen pixels above the middle of the top edge: the top handle, not the toolbar.
+		const at = await toScreen(page, { x: 100 + 208, y: 100 })
+		await page.mouse.move(at.x, at.y - 4)
+		await page.mouse.down()
+		await page.mouse.move(at.x, at.y - 40, { steps: 8 })
+		await page.mouse.up()
+		const a = await readShape(page, 'A')
+		expect(a.h).toBeGreaterThan(400)
+		expect(await selectedIds(page)).toEqual(['A'])
+	})
+
+	test('The toolbar has no visible text', async ({ page }) => {
+		await seed(page, { shapes: [shaped('A', 100, 100, 416, 400)] })
+		await selectBase(page)
+		const buttons = toolbar(page).locator('button')
+		await expect(buttons).toHaveCount(10)
+		for (let i = 0; i < 10; i++) {
+			const button = buttons.nth(i)
+			const label = (await button.getAttribute('aria-label'))?.trim()
+			expect(label).not.toBe('')
+			expect(((await button.innerText()) ?? '').trim()).toBe('')
+			await button.hover()
+			await expect(page.getByRole('tooltip')).toHaveText(label ?? '')
+			await page.mouse.move(0, 0)
+		}
+	})
+
+	test('The toolbar is not shown for another kind', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				shaped('A', 100, 100, 200, 200),
+				{ id: 'M', kind: 'crewBar', parent: 'A', x: 150, y: 150, w: 100, h: 40 },
+			],
+		})
+		await click(page, { x: 200, y: 170 })
+		expect(await selectedIds(page)).toEqual(['M'])
+		await expect(toolbar(page)).toHaveCount(0)
+	})
+
+	test('The toolbar is not shown for two shapes', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				shaped('A', 100, 100, 200, 200),
+				{ id: 'M', kind: 'crewBar', parent: 'A', x: 150, y: 150, w: 100, h: 40 },
+			],
+		})
+		await selectBase(page)
+		await click(page, { x: 200, y: 170 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['A', 'M'])
+		await expect(toolbar(page)).toHaveCount(0)
+	})
+
+	test('The toolbar is not shown with no selection', async ({ page }) => {
+		await seed(page, { shapes: [shaped('A', 100, 100, 200, 200)] })
+		await selectBase(page)
+		await click(page, { x: 700, y: 600 })
+		expect(await selectedIds(page)).toEqual([])
+		await expect(toolbar(page)).toHaveCount(0)
+	})
+
+	test('The toolbar hides while the Base is dragged and follows it after the drop', async ({
+		page,
+	}) => {
+		await seed(page, { shapes: [shaped('A', 100, 100, 200, 200)] })
+		await selectBase(page)
+		await press(page, outlineOf(await readShape(page, 'A')))
+		await moveTo(page, { x: 300, y: 200 })
+		await expect(toolbar(page)).toHaveCount(0)
+		await release(page)
+		await expect(toolbar(page)).toBeVisible()
+		await expectAbove(page, 'A')
+	})
+
+	test('The toolbar hides while the Base is resized and follows the new top edge', async ({
+		page,
+	}) => {
+		await seed(page, { shapes: [shaped('A', 100, 100, 416, 400)] })
+		await selectBase(page)
+		await press(page, { x: 516, y: 500 })
+		await moveTo(page, { x: 566, y: 550 })
+		await expect(toolbar(page)).toHaveCount(0)
+		await release(page)
+		await expect(toolbar(page)).toBeVisible()
+		await expectAbove(page, 'A')
+	})
+
+	test('The toolbar hides while the label is open', async ({ page }) => {
+		await seed(page, { shapes: [shaped('A', 100, 100, 416, 400)] })
+		const at = await toScreen(page, outlineOf(await readShape(page, 'A')))
+		await page.mouse.dblclick(at.x, at.y)
+		await expect.poll(() => editingId(page)).toBe('A')
+		await expect(toolbar(page)).toHaveCount(0)
+		await pressEscape(page)
+		await expect.poll(() => editingId(page)).toBeNull()
+		await expect(toolbar(page)).toBeVisible()
+	})
+
+	test('The toolbar follows the camera', async ({ page }) => {
+		await seed(page, { shapes: [shaped('A', 100, 100, 416, 400)] })
+		await selectBase(page)
+		const before = await toolbarBox(page)
+		await page.mouse.move(before.x + 4, before.y + 4)
+		await page.mouse.wheel(120, 60)
+		await expectAbove(page, 'A')
+	})
+
+	test('A press on the toolbar keeps the selection', async ({ page }) => {
+		await seed(page, { shapes: [shaped('A', 100, 100, 416, 400)] })
+		await selectBase(page)
+		await page.getByTestId('base-fill-bfbfbf').click()
+		expect(await selectedIds(page)).toEqual(['A'])
+		await expect(toolbar(page)).toBeVisible()
+	})
+
+	test('The toolbar works with the keyboard', async ({ page }) => {
+		await seed(page, { shapes: [shaped('A', 100, 100, 416, 400)] })
+		await selectBase(page)
+		await page.keyboard.press('Tab')
+		for (let i = 0; i < 20; i++) {
+			const focused = await page.evaluate(
+				() => document.activeElement?.getAttribute('data-testid') ?? '',
+			)
+			if (focused === 'base-kind-baseFullySegregated') break
+			await page.keyboard.press('Tab')
+		}
+		expect(
+			await page.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? ''),
+		).toBe('base-kind-baseFullySegregated')
+		await page.keyboard.press('Enter')
+		expect((await readShape(page, 'A')).kind).toBe('baseFullySegregated')
+	})
+})
+
+test.describe('The type toggle changes the kind in place', () => {
+	test('The type buttons are the four Base types', async ({ page }) => {
+		await seed(page, { shapes: [shaped('A', 100, 100, 416, 400)] })
+		await selectBase(page)
+		const names = await toolbar(page)
+			.locator('button[data-testid^="base-kind-"]')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label')))
+		expect(names).toEqual(TYPE_NAMES_EN)
+		for (const [i, label] of TYPE_NAMES_EN.entries()) {
+			const button = toolbar(page).locator('button[data-testid^="base-kind-"]').nth(i)
+			await button.hover()
+			await expect(page.getByRole('tooltip')).toHaveText(label)
+			await page.mouse.move(0, 0)
+		}
+	})
+
+	test('Pressing another type changes the kind in place', async ({ page }) => {
+		await seed(page, {
+			shapes: [shaped('A', 100, 100, 200, 200, { kind: 'baseStronglyAligned', text: 'Sales' })],
+		})
+		await selectBase(page)
+		await page.getByTestId('base-kind-baseFullySegregated').click()
+		const a = await readShape(page, 'A')
+		expect(a).toMatchObject({
+			id: 'A',
+			kind: 'baseFullySegregated',
+			x: 100,
+			y: 100,
+			w: 200,
+			h: 200,
+			text: 'Sales',
+		})
+		expect(await selectedIds(page)).toEqual(['A'])
+		await expect(part(page, 'A', 'body')).toHaveAttribute('stroke-dasharray', '0.1 5')
+	})
+
+	test('The current type is marked', async ({ page }) => {
+		await seed(page, {
+			shapes: [shaped('A', 100, 100, 200, 200, { kind: 'baseLooselyAligned' })],
+		})
+		await selectBase(page)
+		expect(await pressed(page, 'base-kind-')).toEqual(['base-kind-baseLooselyAligned'])
+	})
+
+	test('Pressing the current type adds no step', async ({ page }) => {
+		await seed(page, { shapes: [] })
+		const id = await make(page, 'base', { x: 640, y: 360 })
+		expect(await selectedIds(page)).toEqual([id])
+		await page.getByTestId('base-kind-base').click()
+		await expect.poll(async () => (await readHistory(page)).undo).toBe(1)
+		await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z')
+		expect(await readShapes(page)).toEqual([])
+	})
+
+	test('A type change keeps the members', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				shaped('A', 100, 100, 200, 200),
+				{ id: 'M', kind: 'crewBar', parent: 'A', x: 150, y: 150, w: 100, h: 40 },
+				{ id: 'V', kind: 'avatar', parent: 'A', x: 250, y: 180, w: 20, h: 20 },
+			],
+		})
+		await selectBase(page)
+		await page.getByTestId('base-kind-baseFullySegregated').click()
+		expect((await readShape(page, 'M')).parent).toBe('A')
+		expect((await readShape(page, 'V')).parent).toBe('A')
+		const before = await readShapes(page)
+		await dragShapeBy(page, 'A', { x: 40, y: 30 }, outlineOf(await readShape(page, 'A')))
+		const after = await readShapes(page)
+		const members = before.filter((s) => s.id === 'A' || s.parent === 'A')
+		expect(members).toHaveLength(3)
+		for (const start of members) {
+			const now = after.find((s) => s.id === start.id)
+			expect(now?.x, start.id).toBeCloseTo(start.x + 40, 0)
+			expect(now?.y, start.id).toBeCloseTo(start.y + 30, 0)
+		}
+	})
+
+	test('A type change keeps the place in the paint order', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				shaped('A', 100, 100, 200, 200),
+				{ id: 'M', kind: 'crewBar', parent: 'A', x: 150, y: 150, w: 100, h: 40 },
+				{ id: 'P', kind: 'postIt', x: 700, y: 100, w: 120, h: 120 },
+			],
+		})
+		await selectBase(page)
+		await page.getByTestId('base-kind-baseStronglyAligned').click()
+		expect((await readShapes(page)).map((s) => s.id)).toEqual(['A', 'M', 'P'])
+	})
+
+	test('A type change keeps the label and the fill', async ({ page }) => {
+		await seed(page, {
+			shapes: [shaped('A', 100, 100, 200, 200, { text: 'Platform', fill: '#bfbfbf' })],
+		})
+		await selectBase(page)
+		await page.getByTestId('base-kind-baseFullySegregated').click()
+		const a = await readShape(page, 'A')
+		expect(a.text).toBe('Platform')
+		expect(a.fill).toBe('#bfbfbf')
+		await expect(page.getByTestId('text-A')).toHaveText('Platform')
+		await expect(part(page, 'A', 'fill')).toHaveAttribute('fill', '#bfbfbf')
+	})
+
+	test('The toolbar follows the type', async ({ page }) => {
+		await seed(page, { shapes: [shaped('A', 100, 100, 200, 200)] })
+		await selectBase(page)
+		await page.getByTestId('base-kind-baseFullySegregated').click()
+		expect(await pressed(page, 'base-kind-')).toEqual(['base-kind-baseFullySegregated'])
+		await expect(page.getByTestId('base-kind-baseFullySegregated')).toHaveAttribute(
+			'aria-pressed',
+			'true',
+		)
+		await expect(page.getByTestId('base-kind-base')).toHaveAttribute('aria-pressed', 'false')
+	})
+})
+
+test.describe('The fill is chosen among six swatches', () => {
+	test('A new Base has no fill', async ({ page }) => {
+		await seed(page, { shapes: [] })
+		const id = await make(page, 'base', { x: 640, y: 360 })
+		expect((await readShape(page, id)).fill).toBeUndefined()
+		await expect(part(page, id, 'fill')).toHaveCount(0)
+		await expect(page.getByTestId('base-fill-none')).toHaveAttribute('aria-pressed', 'true')
+	})
+
+	test('The six swatches are in order', async ({ page }) => {
+		await seed(page, { shapes: [shaped('A', 100, 100, 416, 400)] })
+		await selectBase(page)
+		const names = await toolbar(page)
+			.locator('button[data-testid^="base-fill-"]')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label')))
+		expect(names).toEqual(FILL_NAMES_EN)
+		const ids = await toolbar(page)
+			.locator('button[data-testid^="base-fill-"]')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
+		expect(ids).toEqual(FILL_KEYS.map((f) => `base-fill-${f}`))
+	})
+
+	test('Choosing a grey sets the fill', async ({ page }) => {
+		await seed(page, { shapes: [shaped('A', 100, 100, 200, 200)] })
+		await selectBase(page)
+		await page.getByTestId('base-fill-bfbfbf').click()
+		expect((await readShape(page, 'A')).fill).toBe('#bfbfbf')
+		await expect(part(page, 'A', 'fill')).toHaveAttribute('fill', '#bfbfbf')
+		expect(await pressed(page, 'base-fill-')).toEqual(['base-fill-bfbfbf'])
+	})
+
+	test('The current fill is marked', async ({ page }) => {
+		await seed(page, { shapes: [shaped('A', 100, 100, 200, 200, { fill: '#a6a6a6' })] })
+		await selectBase(page)
+		expect(await pressed(page, 'base-fill-')).toEqual(['base-fill-a6a6a6'])
+	})
+
+	test('Choosing the current fill adds no step', async ({ page }) => {
+		await seed(page, { shapes: [shaped('A', 100, 100, 200, 200, { fill: '#d4d4d4' })] })
+		await selectBase(page)
+		const steps = (await readHistory(page)).undo
+		await page.getByTestId('base-fill-d4d4d4').click()
+		expect((await readHistory(page)).undo).toBe(steps)
+		await page.getByTestId('base-fill-none').click()
+		expect((await readHistory(page)).undo).toBe(steps + 1)
+		await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z')
+		expect((await readShape(page, 'A')).fill).toBe('#d4d4d4')
+	})
+
+	test('A fill the toolbar does not offer keeps no swatch pressed', async ({ page }) => {
+		await seed(page, { shapes: [shaped('A', 100, 100, 200, 200, { fill: '#123456' })] })
+		await selectBase(page)
+		expect(await pressed(page, 'base-fill-')).toEqual([])
+		await expect(part(page, 'A', 'fill')).toHaveAttribute('fill', '#123456')
+	})
+
+	test('No fill removes the fill', async ({ page }) => {
+		await seed(page, { shapes: [shaped('A', 100, 100, 200, 200, { fill: '#8c8c8c' })] })
+		await selectBase(page)
+		await expect(part(page, 'A', 'fill')).toHaveCount(1)
+		await page.getByTestId('base-fill-none').click()
+		expect((await readShape(page, 'A')).fill).toBeUndefined()
+		await expect(part(page, 'A', 'fill')).toHaveCount(0)
+		expect(await pressed(page, 'base-fill-')).toEqual(['base-fill-none'])
+	})
+})

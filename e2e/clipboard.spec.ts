@@ -22,6 +22,8 @@ import {
 	openEditor,
 	openFile,
 	outlineDistance,
+	outlineOf,
+	part,
 	pasteShortcut,
 	pasteText,
 	postIt,
@@ -218,6 +220,17 @@ test.describe('Duplicating the selection', () => {
 		await expect(drawn).toHaveAttribute('data-role', 'lead')
 	})
 
+	test('A copy keeps the fill', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100, 200, 200, { fill: '#a6a6a6' })] })
+		await click(page, outlineOf(await readShape(page, 'A')))
+		const before = await readShapes(page)
+		await duplicateShortcut(page)
+		const [copy] = await addedSince(page, before)
+		expect(copy).toMatchObject({ kind: 'base', fill: '#a6a6a6' })
+		if (!copy) throw new Error('no copy was added')
+		await expect(part(page, copy.id, 'fill')).toHaveAttribute('fill', '#a6a6a6')
+	})
+
 	test('A copy has a new id', async ({ page }) => {
 		await click(page, ON_F1)
 		await duplicateShortcut(page)
@@ -322,6 +335,14 @@ test.describe('Copying and cutting shapes', () => {
 		const members = fragment?.shapes.filter((s) => s.kind === 'crewBar') ?? []
 		expect(members).toHaveLength(2)
 		for (const m of members) expect(m.parent).toBe(root?.id)
+	})
+
+	test('The copy holds the fill', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100, 200, 200, { fill: '#bfbfbf' })] })
+		await click(page, outlineOf(await readShape(page, 'A')))
+		await copyShortcut(page)
+		const fragment = await copiedFragment(page)
+		expect(fragment?.shapes[0]).toMatchObject({ kind: 'base', fill: '#bfbfbf' })
 	})
 
 	test('The copy holds no ids and no settings', async ({ page }) => {
@@ -472,6 +493,20 @@ test.describe('Pasting shapes', () => {
 		const c = centerOfBox(added)
 		expect(c.x).toBeCloseTo(at.x, 2)
 		expect(c.y).toBeCloseTo(at.y, 2)
+	})
+
+	test('A pasted Base keeps its fill', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100, 200, 200, { fill: '#d4d4d4' })] })
+		await click(page, outlineOf(await readShape(page, 'A')))
+		await copyShortcut(page)
+		await click(page, EMPTY)
+		await hover(page, { x: 800, y: 500 })
+		const before = await readShapes(page)
+		await pasteShortcut(page)
+		const [copy] = await addedSince(page, before)
+		expect(copy).toMatchObject({ kind: 'base', fill: '#d4d4d4' })
+		if (!copy) throw new Error('no copy was pasted')
+		await expect(part(page, copy.id, 'fill')).toHaveAttribute('fill', '#d4d4d4')
 	})
 
 	test('A pasted Base is placed beside the Bases it would overlap', async ({ page }) => {
