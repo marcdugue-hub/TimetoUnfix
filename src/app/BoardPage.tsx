@@ -3,7 +3,14 @@ import type { ShapeDef } from '../core-pkg/board'
 import type { HostAdapter } from '../host'
 import { detectLanguage, type Key, type Language, translate } from '../i18n'
 import { AvatarToolbar } from './AvatarToolbar'
-import { type Alert, type AvatarSession, BoardGateway, type EditSession } from './board/gateway'
+import { BaseToolbar } from './BaseToolbar'
+import {
+	type Alert,
+	type AvatarSession,
+	type BaseSession,
+	BoardGateway,
+	type EditSession,
+} from './board/gateway'
 import { exposeE2E, isE2E, isStarterRequested } from './e2e-hook'
 import { Palette } from './Palette'
 import { starterDocument } from './starter'
@@ -27,6 +34,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	const [alertCode, setAlertCode] = useState<Alert | null>(null)
 	const [session, setSession] = useState<EditSession | null>(null)
 	const [avatar, setAvatar] = useState<AvatarSession | null>(null)
+	const [base, setBase] = useState<BaseSession | null>(null)
 	// The zoom of the camera, published by the gateway: the controls keep no copy of the camera.
 	const [zoom, setZoom] = useState(1)
 	// The language is session state of the page: outside the document, the core and the history.
@@ -57,6 +65,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				setAlertCode(s.alert)
 				setSession(s.editing)
 				setAvatar(s.avatar)
+				setBase(s.base)
 				setZoom(s.zoom)
 			})
 			detach = c.attach()
@@ -115,6 +124,16 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						onRole={(lead) => gateway.current?.setAvatarLead(lead)}
 						onName={() => gateway.current?.editSelection()}
 						onDelete={() => gateway.current?.deleteSelection()}
+					/>
+				)}
+				{base && (
+					<BaseToolbar
+						key={base.id}
+						session={base}
+						definitions={definitions}
+						t={t}
+						onKind={(kind) => gateway.current?.setBaseKind(kind)}
+						onFill={(fill) => gateway.current?.setBaseFill(fill)}
 					/>
 				)}
 				<ZoomControls zoom={zoom} t={t} onZoomTo={(level) => gateway.current?.zoomTo(level)} />
