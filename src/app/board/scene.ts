@@ -1,7 +1,7 @@
 import type { Brush, Camera, Delta, Outline, Shape, ShapeDef } from '../../core-pkg/board'
 import { textArea } from '../text/area'
 import type { TextLayout } from '../text/layout'
-import { avatarLayer, figure, iconLayer, svg } from './figure'
+import { avatarLayer, figure, fillLayer, iconLayer, svg } from './figure'
 
 const XHTML_NS = 'http://www.w3.org/1999/xhtml'
 
@@ -158,10 +158,16 @@ export class Scene {
 		}
 		const h = this.heightOf(s.id, s.h)
 		const hidden = this.editing === s.id
-		const content = `${s.w},${h},${s.h},${s.text ?? ''},${hidden},${s.avatar?.face ?? ''},${s.avatar?.lead ?? false}`
+		const def = this.definitions.get(s.kind)
+		// Only a kind whose definition gives no fill draws the fill of its shape: today the four
+		// Bases. The other kinds keep the field and ignore it (base-toolbar, design D5).
+		const fill = def && def.style.fill === undefined ? s.fill : undefined
+		const content = `${s.kind},${s.w},${h},${s.h},${s.text ?? ''},${hidden},${s.avatar?.face ?? ''},${s.avatar?.lead ?? false},${fill ?? ''}`
 		if (entry.content !== content) {
 			entry.content = content
-			const def = this.definitions.get(s.kind)
+			entry.node.setAttribute('data-kind', s.kind)
+			if (fill === undefined) entry.node.removeAttribute('data-fill')
+			else entry.node.setAttribute('data-fill', fill)
 			// An avatar is a disc with a face; its group says which face and which role it draws, so
 			// that a test reads what is drawn and not the pixels.
 			const person = def?.avatar
@@ -170,8 +176,9 @@ export class Scene {
 				entry.node.setAttribute('data-role', s.avatar?.lead ? 'lead' : 'member')
 			}
 			entry.node.replaceChildren(
+				...(fill === undefined ? [] : fillLayer(def, s.w, h, fill)),
 				...(person ? avatarLayer(person, s.avatar, s.w, h) : figure(def, s.w, h, false)),
-				...iconLayer(def, s.w, h),
+				...iconLayer(def, s.w, h, fill),
 				...this.textNodes(s, h, hidden),
 			)
 		}
@@ -266,7 +273,7 @@ export class Scene {
 		}
 		for (const outline of selection) {
 			const o = { ...outline, h: this.heightOf(outline.id, outline.h) }
-			const signature = `${o.x},${o.y},${o.w},${o.h},${o.rotation}`
+			const signature = `${o.kind},${o.x},${o.y},${o.w},${o.h},${o.rotation}`
 			let entry = this.outlines.get(o.id)
 			if (!entry) {
 				const node = svg('g', { 'data-outline-for': o.id })
