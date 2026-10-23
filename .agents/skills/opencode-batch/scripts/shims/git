@@ -1,0 +1,15 @@
+#!/bin/bash
+# Guard for the batch agents: no push, no remote edits, no clean, no switch to main, no hard reset.
+# Everything else goes to the real git. Put this directory first in the PATH of the agent.
+args=("$@"); sub=""
+for a in "${args[@]}"; do case "$a" in -*) ;; *) sub="$a"; break;; esac; done
+case "$sub" in
+  push|remote|clean) echo "git $sub is not allowed for batch agents; the coordinator does it." >&2; exit 126;;
+esac
+if { [ "$sub" = checkout ] || [ "$sub" = switch ]; } && [[ " $* " == *" main "* ]]; then
+  echo "switching to main is not allowed for batch agents." >&2; exit 126
+fi
+if [ "$sub" = reset ] && [[ " $* " == *" --hard "* ]]; then
+  echo "git reset --hard is not allowed for batch agents." >&2; exit 126
+fi
+exec /usr/bin/git "$@"
