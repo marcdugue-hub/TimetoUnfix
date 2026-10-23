@@ -15,6 +15,7 @@ pub fn shape(id: &str, kind: &str, parent: Option<&str>, b: (f64, f64, f64, f64)
         rotation: 0.0,
         text: None,
         avatar: None,
+        fill: None,
     }
 }
 

@@ -46,6 +46,7 @@ mod tests {
             rotation: 0.0,
             text: None,
             avatar: None,
+            fill: None,
         }
     }
 

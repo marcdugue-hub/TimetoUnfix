@@ -18,6 +18,7 @@ fn shape(id: &str, kind: &str, parent: Option<&str>, x: f64, y: f64) -> Shape {
         rotation: 0.0,
         text: None,
         avatar: None,
+        fill: None,
     }
 }
 
