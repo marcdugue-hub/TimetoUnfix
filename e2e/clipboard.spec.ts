@@ -99,6 +99,11 @@ async function hover(page: import('@playwright/test').Page, at: { x: number; y: 
 	await page.mouse.move(s.x, s.y)
 }
 
+// The copy and paste shortcuts go through the clipboard of the browser, which the workers of a run
+// can share on the CI runner: two clipboard scenarios in parallel overwrite each other's copy
+// ("Copy while a text is open belongs to the text" pasted nothing). One worker, one at a time.
+test.describe.configure({ mode: 'serial' })
+
 test.describe('Duplicating the selection', () => {
 	test('Duplicate makes an offset copy', async ({ page }) => {
 		await click(page, ON_F1)
