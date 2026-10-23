@@ -17,6 +17,7 @@ import {
 	editorText,
 	eventLog,
 	keyCanceled,
+	moveCaret,
 	moveTo,
 	openEditor,
 	openFile,
@@ -384,7 +385,7 @@ test.describe('Copying and cutting shapes', () => {
 		await copyShortcut(page)
 		// The text went to the clipboard and not a shape: pasting it into the text adds it again.
 		expect(await copiedFragment(page)).toBeNull()
-		await page.keyboard.press('ArrowRight')
+		await moveCaret(page, 'ArrowRight')
 		await pasteShortcut(page)
 		expect((await editorText(page))?.split('\n').filter(Boolean)).toEqual(['Plan', 'Plan'])
 		expect(await count(page)).toBe(1)
