@@ -32,6 +32,8 @@ impl Editor {
                 face: a.default_face.to_owned(),
                 lead: false,
             }),
+            // A new shape has no fill: the Base toolbar gives it one (base-toolbar, design D1).
+            fill: None,
         };
         if def.role == Role::Container && self.doc.settings.non_overlap {
             // Only a Base is subject to the rule. The place found is the place recorded, so redo

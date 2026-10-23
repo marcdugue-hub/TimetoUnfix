@@ -118,6 +118,19 @@ pub enum Input {
     /// The role of the only selected avatar: Lead (`true`) or Member. Same rules as the face.
     #[serde(rename_all = "camelCase")]
     SetAvatarLead { lead: bool, t: f64 },
+    /// The kind of the only selected Base (base-toolbar, design D2): a key of the table whose
+    /// definition has the container role. One history entry; nothing for another kind, for two
+    /// shapes, for a gesture in progress, or for the kind the Base already has.
+    #[serde(rename_all = "camelCase")]
+    SetBaseKind { kind: String, t: f64 },
+    /// The fill of the only selected Base: a color, or no fill when absent or empty. Same rules as
+    /// the kind.
+    #[serde(rename_all = "camelCase")]
+    SetBaseFill {
+        #[serde(default)]
+        fill: Option<String>,
+        t: f64,
+    },
     /// What Enter does: opens the text of the only selected shape. The Name button of a toolbar
     /// sends it, so that the log does not say a key was pressed that was not.
     #[serde(rename_all = "camelCase")]

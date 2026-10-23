@@ -243,6 +243,8 @@ impl Editor {
                     | Input::KeyUp { .. }
                     | Input::SetAvatarFace { .. }
                     | Input::SetAvatarLead { .. }
+                    | Input::SetBaseKind { .. }
+                    | Input::SetBaseFill { .. }
                     | Input::EditSelection { .. }
                     | Input::DeleteSelection { .. }
                     | Input::Paste { .. }
@@ -287,6 +289,8 @@ impl Editor {
             } => self.text_measured(&id, width, min_height),
             Input::SetAvatarFace { face, .. } => self.set_avatar_face(face),
             Input::SetAvatarLead { lead, .. } => self.set_avatar_lead(lead),
+            Input::SetBaseKind { kind, .. } => self.set_base_kind(kind),
+            Input::SetBaseFill { fill, .. } => self.set_base_fill(fill),
             Input::EditSelection { .. } => {
                 if matches!(self.gesture, Gesture::Idle) {
                     self.open_selected();
@@ -788,6 +792,9 @@ mod text_edit;
 
 #[path = "editor_avatar.rs"]
 mod avatars;
+
+#[path = "editor_base.rs"]
+mod base;
 
 #[cfg(test)]
 #[path = "editor_tests.rs"]
