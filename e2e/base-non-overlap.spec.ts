@@ -412,3 +412,147 @@ test.describe('The member resize rule is a document setting of its own', () => {
 		expect((await readDocument(opened)).settings?.memberNonOverlap).toBe(false)
 	})
 })
+
+/**
+ * Base A at (100, 100, 200, 200) and Base B at (500, 100): A's right edge touches B at x = 500.
+ * A is selected on its outline, away from its handles, then resized by its right handle.
+ */
+const TWO = { shapes: [base('A', 100, 100), base('B', 500, 100)] }
+const A_LEFT = { x: 100, y: 200 }
+const A_RIGHT_HANDLE = { x: 300, y: 200 }
+const scaleSwitch = (page: import('@playwright/test').Page) =>
+	page.getByTestId('scale-members-switch')
+
+/** Selects A and drags its right handle to a document point. */
+async function growRight(
+	page: import('@playwright/test').Page,
+	to: { x: number; y: number },
+	opts: { release?: boolean } = {},
+): Promise<void> {
+	await click(page, A_LEFT)
+	expect(await selectedIds(page)).toEqual(['A'])
+	await drag(page, A_RIGHT_HANDLE, to, opts)
+}
+
+test.describe('Resizing a Base respects the footprint', () => {
+	test('A Base stops growing at contact with another Base', async ({ page }) => {
+		await seed(page, TWO)
+		await growRight(page, { x: 600, y: 200 })
+		const a = await readShape(page, 'A')
+		expect(a.x).toBe(100)
+		expect(a.x + a.w).toBeCloseTo(500, 3)
+		expect(await gap(page, 'A', 'B')).toBeGreaterThanOrEqual(-1e-6)
+		await expect(page.getByRole('alert')).toHaveCount(0)
+	})
+
+	test('The footprint after scaling counts', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100),
+				base('B', 500, 100),
+				// A bar that overhangs both sides of A: 20 past its right edge at the start.
+				bar('M', 'A', 60, 190, 280, 20),
+			],
+		})
+		// The bar covers A's left extreme: the top of the outline selects the Base.
+		await click(page, { x: 200, y: 100 })
+		expect(await selectedIds(page)).toEqual(['A'])
+		await drag(page, A_RIGHT_HANDLE, { x: 600, y: 200 })
+		const a = await readShape(page, 'A')
+		// The scaled bar reaches x = 500 when the Base is 333.33 wide, before the outlines meet.
+		expect(a.w).toBeCloseTo(1000 / 3, 1)
+		expect(a.x + a.w).toBeLessThan(460)
+		expect(await gap(page, 'A', 'B')).toBeGreaterThan(0)
+	})
+
+	test('A Base resize contact is the same at every zoom level', async ({ page }) => {
+		const world = { shapes: [base('A', 100, 100), base('B', 330, 100)] }
+		const rights: number[] = []
+		for (const zoom of [0.5, 4]) {
+			await seed(page, world)
+			await setCamera(page, { x: 90, y: 60, zoom })
+			await click(page, A_LEFT)
+			expect(await selectedIds(page)).toEqual(['A'])
+			await drag(page, A_RIGHT_HANDLE, { x: 360, y: 200 })
+			const a = await readShape(page, 'A')
+			rights.push(a.x + a.w)
+		}
+		expect(rights[0]).toBeCloseTo(330, 1)
+		expect(Math.abs((rights[0] ?? 0) - (rights[1] ?? 1))).toBeLessThan(0.01)
+	})
+
+	test('A stopped Base resize does not slide', async ({ page }) => {
+		await seed(page, TWO)
+		await click(page, A_LEFT)
+		await press(page, { x: 300, y: 300 })
+		await moveTo(page, { x: 900, y: 650 })
+		const stopped = await readShape(page, 'A')
+		await moveTo(page, { x: 1100, y: 700 })
+		const after = await readShape(page, 'A')
+		await release(page)
+		expect(after.x).toBeCloseTo(stopped.x, 3)
+		expect(after.y).toBeCloseTo(stopped.y, 3)
+		expect(after.w).toBeCloseTo(stopped.w, 3)
+		expect(after.h).toBeCloseTo(stopped.h, 3)
+	})
+
+	test('A Base follows the pointer again after retreating', async ({ page }) => {
+		await seed(page, TWO)
+		await click(page, A_LEFT)
+		await press(page, A_RIGHT_HANDLE)
+		await moveTo(page, { x: 900, y: 200 })
+		expect((await readShape(page, 'A')).x + (await readShape(page, 'A')).w).toBeCloseTo(500, 3)
+		await moveTo(page, { x: 350, y: 200 })
+		await release(page)
+		expect((await readShape(page, 'A')).w).toBeCloseTo(250, 6)
+	})
+
+	test('A Base resize that overlaps nothing is free', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100)] })
+		await growRight(page, { x: 400, y: 200 })
+		expect(await readShape(page, 'A')).toMatchObject({ x: 100, y: 100, w: 300, h: 200 })
+	})
+
+	test('A Base stops at contact with the member scaling off', async ({ page }) => {
+		await seed(page, {
+			shapes: [base('A', 100, 100), base('B', 500, 100), bar('M', 'A', 60, 190, 280, 20)],
+		})
+		await scaleSwitch(page).click()
+		await expect(scaleSwitch(page)).toHaveAttribute('aria-checked', 'false')
+		await click(page, { x: 200, y: 100 })
+		expect(await selectedIds(page)).toEqual(['A'])
+		await drag(page, A_RIGHT_HANDLE, { x: 600, y: 200 })
+		// The bar keeps its size, so only the outlines stop the resize: A is 400 wide.
+		expect((await readShape(page, 'A')).w).toBeCloseTo(400, 3)
+		expect(await readShape(page, 'M')).toMatchObject({ x: 60, w: 280 })
+	})
+
+	test('With the rule off a Base is resized freely', async ({ page }) => {
+		await seed(page, TWO)
+		await page.getByTestId('non-overlap-switch').click()
+		await growRight(page, { x: 600, y: 200 })
+		expect(await readShape(page, 'A')).toMatchObject({ x: 100, w: 500 })
+		expect(await gap(page, 'A', 'B')).toBeLessThan(0)
+	})
+
+	test('An overlapping pair can be resized without constraint', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100), base('B', 250, 100)] })
+		await growRight(page, { x: 600, y: 200 })
+		expect(await readShape(page, 'A')).toMatchObject({ x: 100, w: 500 })
+	})
+
+	test('Escape cancels a stopped Base resize', async ({ page }) => {
+		await seed(page, {
+			shapes: [base('A', 100, 100), base('B', 500, 100), bar('M', 'A', 60, 190, 280, 20)],
+		})
+		await click(page, { x: 200, y: 100 })
+		expect(await selectedIds(page)).toEqual(['A'])
+		await press(page, A_RIGHT_HANDLE)
+		await moveTo(page, { x: 900, y: 200 })
+		expect((await readShape(page, 'A')).w).toBeGreaterThan(200)
+		await pressEscape(page)
+		await release(page)
+		expect(await readShape(page, 'A')).toMatchObject({ x: 100, y: 100, w: 200, h: 200 })
+		expect(await readShape(page, 'M')).toMatchObject({ x: 60, y: 190, w: 280, h: 20 })
+	})
+})

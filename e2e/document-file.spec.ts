@@ -585,3 +585,72 @@ test.describe('The text of a shape travels in the file', () => {
 		expect(Buffer.from(second.bytes).equals(Buffer.from(first.bytes))).toBe(true)
 	})
 })
+
+/** Base A at (100, 100, 200, 200) with a Platform Crew as its member. */
+const WITH_A_MEMBER = {
+	shapes: [
+		base('A', 100, 100),
+		{ id: 'L', kind: 'crewPlatform', parent: 'A', x: 150, y: 150, w: 100, h: 40 },
+	],
+}
+
+const scaleSwitch = (page: Page) => page.getByTestId('scale-members-switch')
+
+test.describe('The document settings are written in the file', () => {
+	test.beforeEach(async ({ page }) => {
+		await fresh(page)
+	})
+
+	test('The member scaling setting survives a save and an open', async ({ page }) => {
+		await seed(page, WITH_A_MEMBER)
+		await scaleSwitch(page).click()
+		await click(page, { x: 100, y: 200 })
+		expect(await selectedIds(page)).toEqual(['A'])
+		await drag(page, { x: 300, y: 300 }, { x: 400, y: 350 })
+		expect((await readShape(page, 'L')).x).toBe(150)
+		const saved = await saveFile(page)
+		expect(readTtufx(saved.bytes).document.settings?.scaleMembers).toBe(false)
+		const opened = await openFile(page, saved.bytes, saved.name)
+		await expect(alert(opened)).toHaveCount(0)
+		await expect(scaleSwitch(opened)).toHaveAttribute('aria-checked', 'false')
+		// The rule is off there too: resizing the Base leaves its member still.
+		await click(opened, { x: 100, y: 200 })
+		expect(await selectedIds(opened)).toEqual(['A'])
+		await drag(opened, { x: 400, y: 350 }, { x: 500, y: 400 })
+		expect(await readShape(opened, 'A')).toMatchObject({ x: 100, y: 100, w: 400, h: 300 })
+		expect(await readShape(opened, 'L')).toMatchObject({ x: 150, y: 150, w: 100, h: 40 })
+	})
+
+	test('A file without the setting opens with it on', async ({ page }) => {
+		// A document written before the setting existed: its `settings` has no `scaleMembers`.
+		const document = JSON.stringify({
+			shapes: [
+				{ id: 'A', kind: 'base', x: 100, y: 100, w: 200, h: 200 },
+				{ id: 'L', kind: 'crewPlatform', parent: 'A', x: 150, y: 150, w: 100, h: 40 },
+			],
+			settings: { nonOverlap: true, memberNonOverlap: true },
+		})
+		const opened = await openFile(page, buildTtufx({ document }))
+		await expect(alert(opened)).toHaveCount(0)
+		await expect(scaleSwitch(opened)).toHaveAttribute('aria-checked', 'true')
+		await click(opened, { x: 100, y: 200 })
+		expect(await selectedIds(opened)).toEqual(['A'])
+		await drag(opened, { x: 300, y: 300 }, { x: 400, y: 350 })
+		expect((await readShape(opened, 'L')).w).toBeGreaterThan(100)
+	})
+
+	test('The three settings travel together', async ({ page }) => {
+		await page.getByTestId('non-overlap-switch').click()
+		await page.getByTestId('member-resize-switch').click()
+		await expect(scaleSwitch(page)).toHaveAttribute('aria-checked', 'true')
+		const saved = await saveFile(page)
+		const opened = await openFile(page, saved.bytes, saved.name)
+		await expect(alert(opened)).toHaveCount(0)
+		await expect(opened.getByTestId('non-overlap-switch')).toHaveAttribute('aria-checked', 'false')
+		await expect(opened.getByTestId('member-resize-switch')).toHaveAttribute(
+			'aria-checked',
+			'false',
+		)
+		await expect(scaleSwitch(opened)).toHaveAttribute('aria-checked', 'true')
+	})
+})

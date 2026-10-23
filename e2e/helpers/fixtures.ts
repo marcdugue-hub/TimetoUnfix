@@ -83,6 +83,16 @@ export function rightOf(s: Shape): { x: number; y: number } {
 }
 
 /**
+ * A point of the outline of an unrotated Base, at 45 degrees between its top left corner and the
+ * middle of its left edge: away from the eight handles, so that a press there moves the Base
+ * instead of resizing it (`shape-resize`).
+ */
+export function outlineOf(s: Shape): { x: number; y: number } {
+	const c = Math.SQRT1_2
+	return { x: s.x + (s.w * (1 - c)) / 2, y: s.y + (s.h * (1 - c)) / 2 }
+}
+
+/**
  * The baseline of decision 0008: 10 Bases and 200 shapes (each Base holds 19 members), laid out
  * in two rows of five with 120 units of free space between neighbors. `D` is the Base at the top
  * left; its right neighbor is `E`.

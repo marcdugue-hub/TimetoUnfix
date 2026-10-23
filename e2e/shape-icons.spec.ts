@@ -246,7 +246,9 @@ test.describe('Bases, Turfs, Crews and Forums carry an editable label', () => {
 
 	test('A double click on the outline of a Base opens its label', async ({ page }) => {
 		await seed(page, { shapes: [A] })
-		const at = await toScreen(page, { x: 640, y: 160 })
+		// A point of the outline at 45 degrees: the second click lands on a Base that is already
+		// selected, whose eight handles sit at the corners and the middle of the edges.
+		const at = await toScreen(page, { x: 787.1, y: 218.6 })
 		await page.mouse.dblclick(at.x, at.y)
 		expect(await editingId(page)).toBe('A')
 	})

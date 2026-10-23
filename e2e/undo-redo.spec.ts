@@ -22,6 +22,7 @@ import {
 	modifier,
 	moveTo,
 	openEditor,
+	outlineOf,
 	pasteShortcut,
 	pasteText,
 	postIt,
@@ -117,10 +118,10 @@ test.describe('One gesture is one undo step', () => {
 	test('Several gestures undo in reverse order', async ({ page }) => {
 		await seed(page, BASES_ONLY)
 		const seen: number[] = []
-		let at = { ...A_OUTLINE }
 		for (const dx of [20, 30, 40]) {
+			// A press on the outline, away from the handles of the now selected Base.
+			const at = outlineOf(await readShape(page, 'A'))
 			await drag(page, at, { x: at.x + dx, y: at.y })
-			at = { x: at.x + dx, y: at.y }
 			seen.push((await readShape(page, 'A')).x)
 		}
 		expect(seen).toEqual([120, 150, 190])
@@ -130,6 +131,27 @@ test.describe('One gesture is one undo step', () => {
 			back.push((await readShape(page, 'A')).x)
 		}
 		expect(back).toEqual([150, 120, 100])
+	})
+
+	test('Undo restores a resized Base and its members', async ({ page }) => {
+		await click(page, A_OUTLINE)
+		expect(await selectedIds(page)).toEqual(['A'])
+		await drag(page, { x: 300, y: 300 }, { x: 400, y: 350 })
+		expect((await readShape(page, 'm1')).w).not.toBe(100)
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		await undo(page)
+		expect(await readShape(page, 'A')).toMatchObject({ x: 100, y: 100, w: 200, h: 200 })
+		expect(await readShape(page, 'm1')).toMatchObject({ x: 150, y: 180, w: 100, h: 40 })
+		expect(await readShape(page, 'o1')).toMatchObject({ x: 60, y: 230, w: 280, h: 30 })
+	})
+
+	test('Redo restores the scaled members', async ({ page }) => {
+		await click(page, A_OUTLINE)
+		await drag(page, { x: 300, y: 300 }, { x: 400, y: 350 })
+		const after = await Promise.all(['A', 'm1', 'o1'].map((id) => readShape(page, id)))
+		await undo(page)
+		await redo(page)
+		expect(await Promise.all(['A', 'm1', 'o1'].map((id) => readShape(page, id)))).toEqual(after)
 	})
 })
 
@@ -156,6 +178,25 @@ test.describe('Canceled gestures leave no step', () => {
 		expect(await readHistory(page)).toEqual({ undo: 0, redo: 1 })
 		await redo(page)
 		expect((await readShape(page, 'A')).x).toBeCloseTo(130, 6)
+	})
+
+	test('A canceled Base resize restores the members', async ({ page }) => {
+		// One gesture first, so that undo has something to revert after the canceled resize.
+		await drag(page, A_OUTLINE, { x: 130, y: 200 })
+		expect(await xy(page, 'A')).toEqual([130, 100])
+		await press(page, { x: 330, y: 300 })
+		await moveTo(page, { x: 430, y: 350 })
+		expect((await readShape(page, 'm1')).x).toBeGreaterThan(180)
+		await pressEscape(page)
+		await release(page)
+		// The Base and both members are back where the move had put them.
+		expect(await readShape(page, 'A')).toMatchObject({ x: 130, y: 100, w: 200, h: 200 })
+		expect(await readShape(page, 'm1')).toMatchObject({ x: 180, y: 180, w: 100, h: 40 })
+		expect(await readShape(page, 'o1')).toMatchObject({ x: 90, y: 230, w: 280, h: 30 })
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		// Undo reverts the move, not the canceled resize.
+		await undo(page)
+		expect(await xy(page, 'A')).toEqual([100, 100])
 	})
 })
 
@@ -232,6 +273,15 @@ test.describe('Selection, camera and settings are not undo steps', () => {
 		await undo(page)
 		expect(await xy(page, 'A')).toEqual([100, 100])
 		await expect(page.getByTestId('non-overlap-switch')).toHaveAttribute('aria-checked', 'false')
+	})
+
+	test('The member scaling switch is not an undo step', async ({ page }) => {
+		await drag(page, A_OUTLINE, { x: 130, y: 200 })
+		await page.getByTestId('scale-members-switch').click()
+		await expect(page.getByTestId('scale-members-switch')).toHaveAttribute('aria-checked', 'false')
+		await undo(page)
+		expect(await xy(page, 'A')).toEqual([100, 100])
+		await expect(page.getByTestId('scale-members-switch')).toHaveAttribute('aria-checked', 'false')
 	})
 })
 

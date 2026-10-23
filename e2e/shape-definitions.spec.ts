@@ -3,7 +3,9 @@ import {
 	bar,
 	base,
 	click,
+	drag,
 	dragShapeBy,
+	drawnOrder,
 	editingId,
 	openEditor,
 	part,
@@ -93,8 +95,10 @@ test.describe('Every kind has a definition', () => {
 			],
 		})
 		// Each kind carries text now: the outline of a Base, a Crew, a Turf, a Forum and a post-it.
+		// The point of the Base is on its outline at 45 degrees, away from its eight handles: the
+		// second click of the double click lands on a selected Base.
 		for (const [at, opens] of [
-			[{ x: 100, y: 200 }, 'A'],
+			[{ x: 270.71, y: 129.29 }, 'A'],
 			[{ x: 200, y: 200 }, 'm1'],
 			[{ x: 700, y: 150 }, 'T'],
 			[{ x: 970, y: 200 }, 'F'],
@@ -170,5 +174,77 @@ test.describe('Kinds are drawn from their definition', () => {
 		await expect(rect).toHaveAttribute('fill', '#fff3a0')
 		await expect(rect).toHaveAttribute('stroke', '#d9c24a')
 		expect(Number((await rect.getAttribute('rx')) ?? 0)).toBe(0)
+	})
+})
+
+test.describe('The Base keeps its ellipse in any box', () => {
+	/** The box of the pictogram of a shape, in document units, from the shape's own origin. */
+	async function iconBox(page: import('@playwright/test').Page, id: string) {
+		const icon = part(page, id, 'icon')
+		const [x, y, w, h] = await Promise.all(
+			['x', 'y', 'width', 'height'].map(async (a) => Number(await icon.getAttribute(a))),
+		)
+		return { x: x ?? 0, y: y ?? 0, w: w ?? 0, h: h ?? 0 }
+	}
+
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	test('A resized Base keeps the outline pattern of its type', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{ id: 'S', kind: 'baseStronglyAligned', x: 100, y: 100, w: 200, h: 200 },
+				{ id: 'G', kind: 'baseFullySegregated', x: 500, y: 100, w: 200, h: 200 },
+			],
+		})
+		for (const id of ['S', 'G']) {
+			const s = await readShape(page, id)
+			await click(page, { x: s.x, y: s.y + s.h / 2 })
+			expect(await selectedIds(page)).toEqual([id])
+			// The right handle widens it: the box is no longer 1 : 1 and the type does not change.
+			await drag(page, { x: s.x + s.w, y: s.y + s.h / 2 }, { x: s.x + s.w + 150, y: s.y + s.h / 2 })
+			expect((await readShape(page, id)).w).toBe(s.w + 150)
+			await click(page, { x: 900, y: 650 })
+			expect(await selectedIds(page)).toEqual([])
+		}
+		expect(await readShape(page, 'S')).toMatchObject({ kind: 'baseStronglyAligned' })
+		expect(await readShape(page, 'G')).toMatchObject({ kind: 'baseFullySegregated' })
+		// The long dashes of the Strongly Aligned Base, the dots of the Fully Segregated one.
+		await expect(part(page, 'S', 'body')).toHaveAttribute('stroke-dasharray', '14 8')
+		await expect(part(page, 'G', 'body')).toHaveAttribute('stroke-dasharray', '0.1 5')
+		await expect(part(page, 'G', 'body')).toHaveAttribute('stroke-linecap', 'round')
+		for (const id of ['S', 'G']) {
+			expect(await part(page, id, 'body').evaluate((n) => n.tagName.toLowerCase())).toBe('ellipse')
+		}
+	})
+
+	test('A Base made tall keeps its house at the bottom', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100, 416, 400)] })
+		const before = await iconBox(page, 'A')
+		await click(page, { x: 100, y: 300 })
+		expect(await selectedIds(page)).toEqual(['A'])
+		await drag(page, { x: 308, y: 500 }, { x: 308, y: 700 })
+		expect(await readShape(page, 'A')).toMatchObject({ x: 100, y: 100, w: 416, h: 600 })
+		const after = await iconBox(page, 'A')
+		expect([after.w, after.h]).toEqual([before.w, before.h])
+		expect(after.x + after.w / 2).toBeCloseTo(208, 6)
+		expect(after.y + after.h / 2).toBeCloseTo(600, 6)
+	})
+
+	test('A resized Base keeps its place in the layering', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 400, 400),
+				bar('m1', 'A', 150, 180, 100, 40),
+				postIt('P', 300, 300),
+			],
+		})
+		expect(await drawnOrder(page)).toEqual(['A', 'm1', 'P'])
+		await click(page, { x: 100, y: 300 })
+		expect(await selectedIds(page)).toEqual(['A'])
+		await drag(page, { x: 500, y: 500 }, { x: 600, y: 600 })
+		expect((await readShape(page, 'A')).w).toBeGreaterThan(400)
+		expect(await drawnOrder(page)).toEqual(['A', 'm1', 'P'])
 	})
 })
