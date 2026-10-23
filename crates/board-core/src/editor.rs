@@ -131,16 +131,24 @@ pub struct Editor {
 }
 
 fn shape_polygon(s: &Shape) -> Poly {
-    let b = BoxSpec {
-        x: s.x,
-        y: s.y,
-        w: s.w,
-        h: s.h,
-        rotation: s.rotation,
-    };
-    match definition(&s.kind).map(|d| d.primitive) {
-        Some(Primitive::Ellipse) => ellipse_polygon(&b),
-        Some(Primitive::RoundedRect { .. } | Primitive::Rect) | None => rect_polygon(&b),
+    kind_polygon(
+        &s.kind,
+        &BoxSpec {
+            x: s.x,
+            y: s.y,
+            w: s.w,
+            h: s.h,
+            rotation: s.rotation,
+        },
+    )
+}
+
+/// The polygon of a kind placed in a box: the figure its definition names. Used by the hit test
+/// and by the non-overlap clamps, which need a candidate box that no shape holds yet.
+pub(super) fn kind_polygon(kind: &KindId, b: &BoxSpec) -> Poly {
+    match definition(kind).map(|d| d.primitive) {
+        Some(Primitive::Ellipse) => ellipse_polygon(b),
+        Some(Primitive::RoundedRect { .. } | Primitive::Rect) | None => rect_polygon(b),
     }
 }
 
@@ -269,6 +277,7 @@ impl Editor {
             Input::SetMemberNonOverlap { enabled, .. } => {
                 self.doc.settings.member_non_overlap = enabled;
             }
+            Input::SetScaleMembers { enabled, .. } => self.doc.settings.scale_members = enabled,
             Input::SetTool { kind, .. } => self.set_tool(kind),
             Input::TextMeasured {
                 id,
@@ -421,6 +430,7 @@ impl Editor {
             can_redo: self.history.can_redo(),
             non_overlap: self.doc.settings.non_overlap,
             member_non_overlap: self.doc.settings.member_non_overlap,
+            scale_members: self.doc.settings.scale_members,
             tool: self.tool.as_ref().map(|k| k.0.clone()),
             handles: self.handles_visible(),
             editing: self.editing.clone(),

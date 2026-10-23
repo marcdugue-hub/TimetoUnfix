@@ -50,6 +50,9 @@ fn sel(e: &Editor) -> Vec<&str> {
 fn pos(e: &Editor, s: &str) -> (f64, f64) {
     (get(e, s).x, get(e, s).y)
 }
+fn box4(s: &Shape) -> (f64, f64, f64, f64) {
+    (s.x, s.y, s.w, s.h)
+}
 
 fn mods() -> Mods {
     Mods::default()
@@ -163,6 +166,29 @@ fn bases_only() -> Editor {
     e
 }
 
+/// One Base at (100, 100, 200, 200) alone on the board with a Crew inside it (`m1`), a Crew bar
+/// that overhangs both sides (`o1`) and an avatar (`v1`, which cannot be resized).
+fn base_with_members() -> Editor {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("A", "base", None, (100.0, 100.0, 200.0, 200.0)),
+            shape("m1", "crewBar", Some("A"), (150.0, 180.0, 100.0, 40.0)),
+            shape("o1", "crewBar", Some("A"), (60.0, 230.0, 280.0, 30.0)),
+            shape("v1", "avatar", Some("A"), (110.0, 110.0, 20.0, 20.0)),
+        ],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    e
+}
+
+/// Selects the Base of `base_with_members` by a press on its outline, away from its handles.
+fn select_the_base(e: &mut Editor) {
+    click(e, 100.0, 200.0);
+    assert_eq!(sel(e), ["A"]);
+}
+
 // A left extreme is (100, 200); the interior (200, 150) is covered by no member.
 const A_OUTLINE: (f64, f64) = (100.0, 200.0);
 
@@ -182,9 +208,14 @@ fn click_within_the_hit_margin_selects_and_beyond_does_not() {
     down(&mut e, 98.0, 200.0, mods());
     up(&mut e, 98.0, 200.0);
     assert_eq!(sel(&e), ["A"]);
-    down(&mut e, 96.0, 200.0, mods());
-    up(&mut e, 96.0, 200.0);
-    assert!(sel(&e).is_empty());
+    // A is selected now, so its handles are offered: the probe is a point of the outline away
+    // from them (at y = 150 the ellipse is at x = 113.42, and no handle is near).
+    down(&mut e, 112.0, 150.0, mods());
+    up(&mut e, 112.0, 150.0);
+    assert_eq!(sel(&e), ["A"], "within the margin");
+    down(&mut e, 107.0, 150.0, mods());
+    up(&mut e, 107.0, 150.0);
+    assert!(sel(&e).is_empty(), "beyond the margin");
 }
 
 #[test]
@@ -624,6 +655,86 @@ fn enabling_the_rule_again_moves_nothing() {
     });
     assert_eq!(pos(&e, "A"), (500.0, 100.0));
     assert!(e.document().settings.non_overlap);
+}
+
+// ---------------------------------------------------------------- members of a resized Base
+
+#[test]
+fn a_base_resize_scales_its_members() {
+    let mut e = base_with_members();
+    select_the_base(&mut e);
+    // The bottom right handle of A, 100 to the right and 50 down: the Base is 300 by 250.
+    drag(&mut e, (300.0, 300.0), (400.0, 350.0));
+    let a = get(&e, "A");
+    assert_eq!((a.x, a.y, a.w, a.h), (100.0, 100.0, 300.0, 250.0));
+    // The factors are 1.5 across and 1.25 down; every member keeps its relative place.
+    let m1 = get(&e, "m1");
+    assert_eq!((m1.x, m1.y, m1.w, m1.h), (175.0, 200.0, 150.0, 50.0));
+    assert_eq!(m1.parent.as_ref(), Some(&id("A")), "it is still a member");
+    // The overhanging bar overhangs further, on both sides and by the same factors; its height
+    // would be 37.5 and stops at the minimum of its kind, keeping the scaled center.
+    let o1 = get(&e, "o1");
+    assert_eq!((o1.x, o1.y, o1.w, o1.h), (40.0, 261.25, 420.0, 40.0));
+    assert!((o1.y + o1.h / 2.0 - 281.25).abs() < 1e-9);
+    // The avatar keeps its size and its center follows.
+    let v1 = get(&e, "v1");
+    assert_eq!((v1.w, v1.h), (20.0, 20.0));
+    assert!((v1.x + 10.0 - (100.0 + (120.0 - 100.0) * 1.5)).abs() < 1e-9);
+    assert!((v1.y + 10.0 - (100.0 + (120.0 - 100.0) * 1.25)).abs() < 1e-9);
+}
+
+#[test]
+fn a_base_resize_records_one_entry_for_the_base_and_its_members() {
+    let mut e = base_with_members();
+    select_the_base(&mut e);
+    let before: Vec<(String, f64, f64, f64, f64)> = e
+        .document()
+        .shapes
+        .iter()
+        .map(|s| (s.id.0.clone(), s.x, s.y, s.w, s.h))
+        .collect();
+    drag(&mut e, (300.0, 300.0), (400.0, 350.0));
+    assert_eq!(e.undo_count(), 1);
+    key(&mut e, "z", accel());
+    let after: Vec<(String, f64, f64, f64, f64)> = e
+        .document()
+        .shapes
+        .iter()
+        .map(|s| (s.id.0.clone(), s.x, s.y, s.w, s.h))
+        .collect();
+    assert_eq!(after, before, "one undo step gives every box back");
+}
+
+#[test]
+fn escape_restores_the_members_of_a_resized_base() {
+    let mut e = base_with_members();
+    select_the_base(&mut e);
+    down(&mut e, 300.0, 300.0, mods());
+    moves(&mut e, (300.0, 300.0), (400.0, 350.0));
+    assert_ne!(pos(&e, "m1"), (150.0, 180.0));
+    key(&mut e, "Escape", mods());
+    assert_eq!(pos(&e, "A"), (100.0, 100.0));
+    assert_eq!((get(&e, "m1").x, get(&e, "m1").y), (150.0, 180.0));
+    assert_eq!((get(&e, "o1").x, get(&e, "o1").y), (60.0, 230.0));
+    assert_eq!((get(&e, "v1").x, get(&e, "v1").y), (110.0, 110.0));
+    up(&mut e, 400.0, 350.0);
+    assert_eq!(e.undo_count(), 0, "a canceled gesture is no step");
+}
+
+#[test]
+fn the_member_scaling_setting_keeps_the_members_still() {
+    let mut e = base_with_members();
+    e.handle(Input::SetScaleMembers {
+        enabled: false,
+        t: 0.0,
+    });
+    assert!(!e.document().settings.scale_members);
+    select_the_base(&mut e);
+    drag(&mut e, (300.0, 300.0), (400.0, 350.0));
+    assert_eq!(box4(get(&e, "A")), (100.0, 100.0, 300.0, 250.0));
+    assert_eq!(box4(get(&e, "m1")), (150.0, 180.0, 100.0, 40.0));
+    assert_eq!(box4(get(&e, "o1")), (60.0, 230.0, 280.0, 30.0));
+    assert_eq!(box4(get(&e, "v1")), (110.0, 110.0, 20.0, 20.0));
 }
 
 // ---------------------------------------------------------------- undo and redo

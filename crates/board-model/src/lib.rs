@@ -101,6 +101,8 @@ pub struct Fragment {
     pub shapes: Vec<Shape>,
 }
 
+/// The document settings. Every one of them is written in `document.json` with the shapes and
+/// read back with a default when an older file does not hold it (spec `document-file`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(Tsify))]
 #[serde(rename_all = "camelCase")]
@@ -111,6 +113,10 @@ pub struct Settings {
     /// On by default, and independent of `non_overlap`.
     #[serde(default = "enabled")]
     pub member_non_overlap: bool,
+    /// The member scaling rule: resizing a Base scales its members with it (spec `shape-resize`).
+    /// On by default, and independent of the two rules above.
+    #[serde(default = "enabled")]
+    pub scale_members: bool,
 }
 
 fn enabled() -> bool {
@@ -122,6 +128,7 @@ impl Default for Settings {
         Self {
             non_overlap: true,
             member_non_overlap: true,
+            scale_members: true,
         }
     }
 }
@@ -239,6 +246,24 @@ mod tests {
         assert!(!doc.settings.member_non_overlap);
         let json = serde_json::to_string(&doc.settings).unwrap();
         assert!(json.contains(r#""memberNonOverlap":false"#), "{json}");
+    }
+
+    #[test]
+    fn scale_members_is_on_by_default_and_missing_fields_take_defaults() {
+        assert!(Settings::default().scale_members);
+        // A document written before the setting existed reads with it on.
+        let doc: Document = serde_json::from_str(r#"{"shapes":[]}"#).unwrap();
+        assert!(doc.settings.scale_members);
+        // A document that holds it false reads false, and the two other settings keep their own
+        // defaults.
+        let doc: Document = serde_json::from_str(
+            r#"{"shapes":[],"settings":{"nonOverlap":true,"scaleMembers":false}}"#,
+        )
+        .unwrap();
+        assert!(!doc.settings.scale_members);
+        assert!(doc.settings.non_overlap && doc.settings.member_non_overlap);
+        let json = serde_json::to_string(&doc.settings).unwrap();
+        assert!(json.contains(r#""scaleMembers":false"#), "{json}");
     }
 
     #[test]
@@ -360,7 +385,7 @@ mod tests {
 
     #[test]
     fn a_document_with_no_avatar_reads_and_writes_unchanged() {
-        let text = r#"{"shapes":[{"id":"a","kind":"base","parent":null,"x":0.0,"y":0.0,"w":10.0,"h":10.0,"rotation":0.0}],"settings":{"nonOverlap":true,"memberNonOverlap":true},"nextId":0,"assets":[]}"#;
+        let text = r#"{"shapes":[{"id":"a","kind":"base","parent":null,"x":0.0,"y":0.0,"w":10.0,"h":10.0,"rotation":0.0}],"settings":{"nonOverlap":true,"memberNonOverlap":true,"scaleMembers":true},"nextId":0,"assets":[]}"#;
         let doc: Document = serde_json::from_str(text).unwrap();
         assert_eq!(doc.shapes[0].avatar, None);
         assert_eq!(serde_json::to_string(&doc).unwrap(), text);

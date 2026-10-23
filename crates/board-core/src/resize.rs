@@ -118,6 +118,69 @@ pub fn resized(
     }
 }
 
+// ---------------------------------------------------------------- the members of a resized Base
+
+/// The factors a Base resize applies to its members: the new size over the old one, on each axis.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Scale {
+    pub sx: f64,
+    pub sy: f64,
+}
+
+impl Scale {
+    /// The factors from the box of the Base before the gesture to the one it has now. A Base of no
+    /// size (a data error) has no factor: its members keep their size.
+    pub fn between(start: Rect, next: Rect) -> Self {
+        Self {
+            sx: if start.w > 0.0 { next.w / start.w } else { 1.0 },
+            sy: if start.h > 0.0 { next.h / start.h } else { 1.0 },
+        }
+    }
+}
+
+/// A member's box scaled with the Base: its place relative to the origin of the Base and its size
+/// both take the factors.
+pub fn scale_box(before: Rect, start: Rect, next: Rect, scale: Scale) -> Rect {
+    Rect {
+        x: next.x + (before.x - start.x) * scale.sx,
+        y: next.y + (before.y - start.y) * scale.sy,
+        w: before.w * scale.sx,
+        h: before.h * scale.sy,
+    }
+}
+
+/// A member that cannot be resized (the avatar): its center follows the scale, its size stays.
+pub fn scale_fixed_center(before: Rect, start: Rect, next: Rect, scale: Scale) -> Rect {
+    let center = scale_box(before, start, next, scale);
+    Rect {
+        x: center.x + center.w / 2.0 - before.w / 2.0,
+        y: center.y + center.h / 2.0 - before.h / 2.0,
+        w: before.w,
+        h: before.h,
+    }
+}
+
+/// A resizable member: `scale_box` with the size floored at the minimum of its kind. A member that
+/// reaches its minimum stops shrinking but keeps following the Base by its center.
+pub fn scale_member(
+    before: Rect,
+    start: Rect,
+    next: Rect,
+    scale: Scale,
+    min_w: f64,
+    min_h: f64,
+) -> Rect {
+    let scaled = scale_box(before, start, next, scale);
+    let w = scaled.w.max(min_w);
+    let h = scaled.h.max(min_h);
+    Rect {
+        x: scaled.x + scaled.w / 2.0 - w / 2.0,
+        y: scaled.y + scaled.h / 2.0 - h / 2.0,
+        w,
+        h,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -196,5 +259,94 @@ mod tests {
         assert!((r.w / r.h - 2.0).abs() < 1e-12);
         assert!(r.w >= 60.0 && r.h >= 60.0);
         assert_eq!((r.x, r.y), (100.0, 100.0));
+    }
+
+    // ------------------------------------------------------------ the members of a Base
+
+    fn box4(x: f64, y: f64, w: f64, h: f64) -> Rect {
+        Rect { x, y, w, h }
+    }
+
+    #[test]
+    fn scale_box_takes_the_factors_of_the_base() {
+        let next = box4(100.0, 100.0, 400.0, 200.0);
+        let scale = Scale::between(START, next);
+        assert_eq!(scale, Scale { sx: 2.0, sy: 2.0 });
+        let member = box4(150.0, 130.0, 40.0, 20.0);
+        assert_eq!(
+            scale_box(member, START, next, scale),
+            box4(200.0, 160.0, 80.0, 40.0)
+        );
+    }
+
+    #[test]
+    fn a_member_keeps_its_relative_place() {
+        // The Base grows by 2.5 across and by 3 down: the factors differ.
+        let next = box4(100.0, 100.0, 500.0, 300.0);
+        let scale = Scale::between(START, next);
+        assert_eq!(scale, Scale { sx: 2.5, sy: 3.0 });
+        let member = box4(140.0, 120.0, 40.0, 20.0);
+        let scaled = scale_box(member, START, next, scale);
+        assert_eq!(scaled, box4(200.0, 160.0, 100.0, 60.0));
+        let relative = |f: f64, origin: f64, size: f64| (f - origin) / size;
+        assert!(
+            (relative(scaled.x, next.x, next.w) - relative(member.x, START.x, START.w)).abs()
+                < 1e-12
+        );
+        assert!(
+            (relative(scaled.y, next.y, next.h) - relative(member.y, START.y, START.h)).abs()
+                < 1e-12
+        );
+    }
+
+    #[test]
+    fn an_avatar_keeps_its_size_and_scales_its_center() {
+        let next = box4(100.0, 100.0, 400.0, 200.0);
+        let scale = Scale::between(START, next);
+        // 20 by 20 at (200, 140): its center is 110 and 50 from the origin of the Base.
+        let avatar = box4(200.0, 140.0, 20.0, 20.0);
+        let moved = scale_fixed_center(avatar, START, next, scale);
+        assert_eq!((moved.w, moved.h), (20.0, 20.0));
+        assert!((moved.x + moved.w / 2.0 - 320.0).abs() < 1e-9, "{moved:?}");
+        assert!((moved.y + moved.h / 2.0 - 200.0).abs() < 1e-9, "{moved:?}");
+    }
+
+    #[test]
+    fn a_member_stops_at_its_minimum() {
+        // The Base shrinks ten times across and not down: the bar would be 4 by 20.
+        let next = box4(100.0, 100.0, 20.0, 100.0);
+        let scale = Scale::between(START, next);
+        let member = box4(120.0, 130.0, 40.0, 20.0);
+        let floored = scale_member(member, START, next, scale, 40.0, 10.0);
+        assert_eq!((floored.w, floored.h), (40.0, 20.0));
+        // Its center is the scaled one: the width may not go below the minimum, the place does.
+        let center_x = 100.0 + (140.0 - 100.0) * 0.1;
+        assert!(
+            (floored.x + floored.w / 2.0 - center_x).abs() < 1e-9,
+            "{floored:?}"
+        );
+        assert!((floored.y - 130.0).abs() < 1e-9, "{floored:?}");
+        // Both axes at their minimum.
+        let both = scale_member(member, START, next, scale, 40.0, 40.0);
+        assert_eq!((both.w, both.h), (40.0, 40.0));
+    }
+
+    #[test]
+    fn a_zero_size_base_does_not_divide() {
+        let empty = box4(10.0, 20.0, 0.0, 0.0);
+        let next = box4(0.0, 0.0, 10.0, 10.0);
+        let scale = Scale::between(empty, next);
+        assert_eq!(scale, Scale { sx: 1.0, sy: 1.0 });
+        let member = box4(1.0, 1.0, 2.0, 2.0);
+        for b in [
+            scale_box(member, empty, next, scale),
+            scale_fixed_center(member, empty, next, scale),
+            scale_member(member, empty, next, scale, 40.0, 40.0),
+        ] {
+            assert!(
+                b.x.is_finite() && b.y.is_finite() && b.w.is_finite() && b.h.is_finite(),
+                "{b:?}"
+            );
+        }
     }
 }

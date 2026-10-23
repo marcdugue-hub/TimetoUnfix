@@ -64,6 +64,10 @@ pub enum Input {
     /// Base). Independent of `SetNonOverlap`; like it, a document setting and never an undo step.
     #[serde(rename_all = "camelCase")]
     SetMemberNonOverlap { enabled: bool, t: f64 },
+    /// The in-page switch of the member scaling rule (a resized Base scales its members). A third
+    /// document setting, independent of the two others and never an undo step.
+    #[serde(rename_all = "camelCase")]
+    SetScaleMembers { enabled: bool, t: f64 },
     /// Arms the creation tool for a kind, or disarms it with `None`. Session state like the
     /// selection: it travels in the log so that replay reproduces it, and is never an undo step.
     #[serde(rename_all = "camelCase")]

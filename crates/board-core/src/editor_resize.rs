@@ -8,16 +8,38 @@ use std::collections::BTreeMap;
 use board_model::{Role, Shape, ShapeId, definition};
 
 use super::text_edit::text_grows;
-use super::{DRAG_DISTANCE, Editor, Gesture, shape_polygon};
-use crate::geometry::{BoxSpec, Poly, Pt, ResizeClamp, pt, rect_polygon};
+use super::{DRAG_DISTANCE, Editor, Gesture, kind_polygon, shape_polygon};
+use crate::geometry::{BoxSpec, Poly, Pt, ResizeClamp, pt};
 use crate::history::Entry;
 use crate::input::Mods;
-use crate::membership::{owner_of, role_of};
-use crate::resize::{Handle, Limits, Rect, resized};
+use crate::membership::{members_of, owner_of, role_of};
+use crate::resize::{Handle, Limits, Rect, Scale, resized, scale_fixed_center, scale_member};
 
 /// Screen pixels around the center of a handle that still hit it (the handle itself is drawn 8
 /// pixels wide).
 const HANDLE_HIT: f64 = 6.0;
+
+/// The box of a shape as the resize arithmetic takes it.
+fn rect_of(s: &Shape) -> Rect {
+    Rect {
+        x: s.x,
+        y: s.y,
+        w: s.w,
+        h: s.h,
+    }
+}
+
+/// The box a member takes when the Base goes from `start` to `next`: the same arithmetic as the
+/// footprint clamp, so that what stops the gesture is what is drawn.
+///
+/// A kind with no `resize` part (the avatar) keeps its size and only its center follows; the
+/// others are scaled and floored at the minimum of their kind.
+fn member_box(member: &Shape, start: Rect, next: Rect, scale: Scale) -> Rect {
+    match definition(&member.kind).and_then(|d| d.resize) {
+        Some(spec) => scale_member(rect_of(member), start, next, scale, spec.min_w, spec.min_h),
+        None => scale_fixed_center(rect_of(member), start, next, scale),
+    }
+}
 
 /// A press on a handle. Nothing changes until the pointer has travelled `DRAG_DISTANCE`.
 #[derive(Debug)]
@@ -25,6 +47,12 @@ pub(super) struct Resizing {
     handle: Handle,
     /// The shape as it was when the press happened.
     snapshot: Shape,
+    /// The members of the Base at the press, in paint order; empty for a shape that is not a
+    /// container.
+    members: Vec<Shape>,
+    /// Whether the members follow the gesture: the setting as it was at the press, so that a
+    /// mid-gesture change cannot split one gesture into two rules.
+    scale_members: bool,
     press_screen: Pt,
     press_doc: Pt,
     started: bool,
@@ -33,7 +61,8 @@ pub(super) struct Resizing {
     /// The last pointer position and modifiers, to apply the resize again when a measure arrives.
     last: Pt,
     mods: Mods,
-    /// Built when the resize starts, for a member while the member resize rule is on.
+    /// Built when the resize starts: for a member while the member resize rule is on, for a Base
+    /// while the Base non-overlap rule is on.
     clamp: Option<ResizeClamp>,
     /// The pointer movement, in document units, that the shape follows: the real movement, or
     /// the farthest one the clamp lets through.
@@ -97,9 +126,18 @@ impl Editor {
         let Some(handle) = nearest(&Handle::CORNERS).or_else(|| nearest(&Handle::EDGES)) else {
             return false;
         };
+        // A Base carries its members: they are snapshotted once, and the setting is read once.
+        let members: Vec<Shape> = if role_of(&snapshot) == Role::Container {
+            members_of(&self.doc, &snapshot.id).cloned().collect()
+        } else {
+            Vec::new()
+        };
+        let scale_members = self.doc.settings.scale_members;
         self.gesture = Gesture::Resizing(Resizing {
             handle,
             snapshot,
+            members,
+            scale_members,
             press_screen: screen,
             press_doc: self.screen_to_doc(screen),
             started: false,
@@ -121,15 +159,38 @@ impl Editor {
                 return;
             }
             r.started = true;
-            r.clamp = self.resize_clamp(&r.snapshot);
+            r.clamp = self.resize_clamp(&r.snapshot, &r.members);
         }
         self.apply_resize(r);
     }
 
-    /// The clamp of the resize of a member against the other Bases (B2), or `None` when the
-    /// member resize rule is off or the shape is not a member of a Base. Only the member resize
-    /// setting is read: the Base non-overlap setting has no say here.
-    fn resize_clamp(&self, snapshot: &Shape) -> Option<ResizeClamp> {
+    /// The clamp of the resize, or `None` when the rule that applies is off.
+    ///
+    /// A member stops at the footprints of the other Bases while the member resize rule is on.
+    /// A Base drags its whole footprint, the outline and its members, and stops at the footprints
+    /// of the other Bases while the Base non-overlap rule is on, whatever the member resize rule
+    /// says.
+    fn resize_clamp(&self, snapshot: &Shape, members: &[Shape]) -> Option<ResizeClamp> {
+        if role_of(snapshot) == Role::Container {
+            if !self.doc.settings.non_overlap {
+                return None;
+            }
+            let mut own: Vec<Poly> = vec![shape_polygon(snapshot)];
+            own.extend(members.iter().map(shape_polygon));
+            let mut others: Vec<(usize, Poly)> = Vec::new();
+            let mut numbers: BTreeMap<ShapeId, usize> = BTreeMap::new();
+            for s in &self.doc.shapes {
+                // The Base and its members are the gesture's own footprint, not obstacles.
+                if s.id == snapshot.id || s.parent.as_ref() == Some(&snapshot.id) {
+                    continue;
+                }
+                let Some(base) = owner_of(s) else { continue };
+                let next = numbers.len();
+                let number = *numbers.entry(base).or_insert(next);
+                others.push((number, shape_polygon(s)));
+            }
+            return Some(ResizeClamp::new(&own, others));
+        }
         if !self.doc.settings.member_non_overlap || role_of(snapshot) != Role::Member {
             return None;
         }
@@ -156,19 +217,15 @@ impl Editor {
     }
 
     /// Puts the shape where the pointer, the modifiers and the limits say, from the snapshot, so
-    /// that nothing of an earlier move sticks.
+    /// that nothing of an earlier move sticks. A Base also scales its members from their own
+    /// snapshots when the member scaling setting was on at the press.
     fn apply_resize(&mut self, r: &mut Resizing) {
         let Some(spec) = definition(&r.snapshot.kind).and_then(|d| d.resize) else {
             return;
         };
         let cur = self.screen_to_doc(r.last);
         let delta = pt(cur.x - r.press_doc.x, cur.y - r.press_doc.y);
-        let start = Rect {
-            x: r.snapshot.x,
-            y: r.snapshot.y,
-            w: r.snapshot.w,
-            h: r.snapshot.h,
-        };
+        let start = rect_of(&r.snapshot);
         // Only the text of a kind that grows its shape raises the minimum height.
         let text_min = if text_grows(&r.snapshot.kind) {
             r.text_min
@@ -180,21 +237,34 @@ impl Editor {
             min_h: spec.min_h.max(text_min),
         };
         let (shift, alt, handle) = (r.mods.shift, r.mods.alt, r.handle);
-        let delta = match &r.clamp {
-            // The member stops at contact with another Base and follows the pointer again as
-            // soon as it no longer causes an overlap.
-            Some(clamp) => clamp.clamp(r.accepted, delta, |d| {
-                let b = resized(start, handle, d, shift, alt, limits);
-                rect_polygon(&BoxSpec {
-                    x: b.x,
-                    y: b.y,
-                    w: b.w,
-                    h: b.h,
-                    rotation: 0.0,
-                })
-            }),
-            None => delta,
-        };
+        let (clamp, members, scale_on, kind) =
+            (&r.clamp, &r.members, r.scale_members, &r.snapshot.kind);
+        let delta =
+            match clamp {
+                // The shape stops at contact with another Base and follows the pointer again as soon
+                // as it no longer causes an overlap.
+                Some(clamp) => clamp.clamp(r.accepted, delta, |d| {
+                    let b = resized(start, handle, d, shift, alt, limits);
+                    let box_spec = |b: Rect| BoxSpec {
+                        x: b.x,
+                        y: b.y,
+                        w: b.w,
+                        h: b.h,
+                        rotation: 0.0,
+                    };
+                    let mut footprint = vec![kind_polygon(kind, &box_spec(b))];
+                    if scale_on {
+                        let scale = Scale::between(start, b);
+                        footprint.extend(members.iter().map(|m| {
+                            kind_polygon(&m.kind, &box_spec(member_box(m, start, b, scale)))
+                        }));
+                    } else {
+                        footprint.extend(members.iter().map(shape_polygon));
+                    }
+                    footprint
+                }),
+                None => delta,
+            };
         r.accepted = delta;
         let next = resized(start, handle, delta, shift, alt, limits);
         if let Some(shape) = self.doc.find_mut(&r.snapshot.id)
@@ -203,23 +273,47 @@ impl Editor {
             (shape.x, shape.y, shape.w, shape.h) = (next.x, next.y, next.w, next.h);
             self.dirty.insert(r.snapshot.id.clone());
         }
+        if r.scale_members {
+            self.place_members(r, start, next);
+        }
     }
 
-    /// The release: one step if the shape changed, none otherwise.
+    /// Puts every member of the Base at the box the scaling of `start` to `next` gives, from the
+    /// snapshots: never accumulated, so nothing of an earlier move sticks. Only the box changes,
+    /// never the name, the face, the role, the parent or the paint order.
+    fn place_members(&mut self, r: &Resizing, start: Rect, next: Rect) {
+        let scale = Scale::between(start, next);
+        for member in &r.members {
+            let b = member_box(member, start, next, scale);
+            if let Some(shape) = self.doc.find_mut(&member.id)
+                && (shape.x, shape.y, shape.w, shape.h) != (b.x, b.y, b.w, b.h)
+            {
+                (shape.x, shape.y, shape.w, shape.h) = (b.x, b.y, b.w, b.h);
+                self.dirty.insert(member.id.clone());
+            }
+        }
+    }
+
+    /// The release: one step if the shape or one of its members changed, none otherwise.
     pub(super) fn finish_resize(&mut self, r: &Resizing) {
         if r.started {
-            let entry = Entry::between(std::slice::from_ref(&r.snapshot), &self.doc);
+            let mut before = Vec::with_capacity(1 + r.members.len());
+            before.push(r.snapshot.clone());
+            before.extend(r.members.iter().cloned());
+            let entry = Entry::between(&before, &self.doc);
             self.history.record(entry);
         }
     }
 
-    /// Escape: the shape goes back to what it was when the press happened.
+    /// Escape: the Base and its members go back to what they were when the press happened.
     pub(super) fn cancel_resize(&mut self, r: &Resizing) {
-        if let Some(shape) = self.doc.find_mut(&r.snapshot.id)
-            && *shape != r.snapshot
-        {
-            *shape = r.snapshot.clone();
-            self.dirty.insert(r.snapshot.id.clone());
+        for snapshot in std::iter::once(&r.snapshot).chain(r.members.iter()) {
+            if let Some(shape) = self.doc.find_mut(&snapshot.id)
+                && *shape != *snapshot
+            {
+                *shape = snapshot.clone();
+                self.dirty.insert(snapshot.id.clone());
+            }
         }
     }
 

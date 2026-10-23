@@ -364,10 +364,12 @@ fn farthest_free(from: Pt, to: Pt, blocked: impl Fn(Pt) -> bool) -> Pt {
     offset(lo)
 }
 
-/// Clamp of the resize of a member against the footprints of the other Bases (B2). The resized
-/// member is a part of its own Base's footprint, so it may not overlap any part of another Base.
+/// Clamp of the resize of a shape against the footprints of the other Bases (B2). A resized member
+/// is one part of its own Base's footprint and may not overlap any part of another Base; a resized
+/// Base drags its whole footprint, the outline and its members, so the candidate is several
+/// polygons there.
 ///
-/// Like `TranslateClamp`, a Base whose footprint already overlaps the member's Base when the
+/// Like `TranslateClamp`, a Base whose footprint already overlaps the gesture's own parts when the
 /// gesture starts never constrains it, so that the user can always get out of an overlap.
 #[derive(Debug)]
 pub struct ResizeClamp {
@@ -376,12 +378,12 @@ pub struct ResizeClamp {
 }
 
 impl ResizeClamp {
-    /// `own` is every part of the footprint of the member's Base at the start of the gesture,
-    /// the member at its starting size included. `others` are the parts of every other Base,
-    /// tagged with the number of their Base.
+    /// `own` is every part of the footprint of the shape being resized at the start of the gesture
+    /// (the member at its starting size, or the Base and its members). `others` are the parts of
+    /// every other Base, tagged with the number of their Base.
     pub fn new(own: &[Poly], others: Vec<(usize, Poly)>) -> Self {
         let own_bounds: Vec<Bounds> = own.iter().map(|p| polygon_bounds(p)).collect();
-        // A Base is exempt as soon as one of its parts overlaps the member's footprint.
+        // A Base is exempt as soon as one of its parts overlaps the gesture's own footprint.
         let mut exempt: BTreeSet<usize> = BTreeSet::new();
         for (owner, poly) in &others {
             if exempt.contains(owner) {
@@ -404,18 +406,19 @@ impl ResizeClamp {
         Self { fixed }
     }
 
-    /// Moves from the accepted pointer delta `from` toward `to`, and returns the farthest delta
-    /// on that segment at which the member, as `candidate` draws it for a delta, overlaps no
-    /// fixed part.
-    pub fn clamp(&self, from: Pt, to: Pt, candidate: impl Fn(Pt) -> Poly) -> Pt {
+    /// Moves from the accepted pointer delta `from` toward `to`, and returns the farthest delta on
+    /// that segment at which none of the polygons `candidate` gives for a delta overlaps a fixed
+    /// part.
+    pub fn clamp(&self, from: Pt, to: Pt, candidate: impl Fn(Pt) -> Vec<Poly>) -> Pt {
         if from == to || self.fixed.is_empty() {
             return to;
         }
         let blocked = |d: Pt| -> bool {
-            let poly = candidate(d);
-            let bounds = polygon_bounds(&poly);
-            self.fixed.iter().any(|(b, other)| {
-                meet(&bounds, b) && polygons_overlap(&poly, other, CLAMP_TOLERANCE)
+            candidate(d).iter().any(|poly| {
+                let bounds = polygon_bounds(poly);
+                self.fixed.iter().any(|(b, other)| {
+                    meet(&bounds, b) && polygons_overlap(poly, other, CLAMP_TOLERANCE)
+                })
             })
         };
         farthest_free(from, to, blocked)
@@ -683,5 +686,55 @@ mod tests {
         assert_eq!(polygon_gap(&a, &crossing), 0.0);
         let inside = rect(2.0, 2.0, 3.0, 3.0, 0.0);
         assert_eq!(polygon_gap(&a, &inside), 0.0);
+    }
+
+    // ------------------------------------------------------------ the clamp of a whole footprint
+
+    /// A Base of `w` by `h` at the origin whose member bar overhangs its right side, grown by
+    /// `d.x` across (the right handle of the Base). The bar keeps its relative place and scale.
+    fn growing_footprint(d: Pt) -> Vec<Poly> {
+        let sx = (100.0 + d.x) / 100.0;
+        vec![
+            ellipse(0.0, 0.0, 100.0 + d.x, 100.0),
+            rect(20.0 * sx, 40.0, 100.0 * sx, 20.0, 0.0),
+        ]
+    }
+
+    #[test]
+    fn a_footprint_clamp_stops_on_the_overhanging_part() {
+        // The Base is 100 wide and its bar reaches 20 past it; another Base starts at x = 400.
+        let own = vec![
+            ellipse(0.0, 0.0, 100.0, 100.0),
+            rect(20.0, 40.0, 100.0, 20.0, 0.0),
+        ];
+        let clamp = ResizeClamp::new(&own, vec![(1, ellipse(400.0, 0.0, 100.0, 100.0))]);
+        let got = clamp.clamp(pt(0.0, 0.0), pt(400.0, 0.0), growing_footprint);
+        // The right edge of the bar is 120 x sx: it touches x = 400 when the Base is 333.33 wide.
+        assert!((got.x - 700.0 / 3.0).abs() < 1e-5, "stopped at {}", got.x);
+        // The outline alone would have allowed far more: only the bar stops it.
+        assert!(100.0 + got.x < 340.0, "the outline is at {}", 100.0 + got.x);
+    }
+
+    #[test]
+    fn a_footprint_already_overlapping_does_not_constrain() {
+        // The other Base crosses the bar only (the outlines do not meet): the pair already
+        // overlaps, so it never constrains the gesture.
+        let own = vec![
+            ellipse(0.0, 0.0, 100.0, 100.0),
+            rect(60.0, 45.0, 200.0, 10.0, 0.0),
+        ];
+        assert!(!polygons_overlap(
+            &own[0],
+            &ellipse(200.0, 0.0, 100.0, 100.0),
+            EPSILON
+        ));
+        assert!(polygons_overlap(
+            &own[1],
+            &ellipse(200.0, 0.0, 100.0, 100.0),
+            EPSILON
+        ));
+        let clamp = ResizeClamp::new(&own, vec![(1, ellipse(200.0, 0.0, 100.0, 100.0))]);
+        let to = pt(400.0, 0.0);
+        assert_eq!(clamp.clamp(pt(0.0, 0.0), to, growing_footprint), to);
     }
 }

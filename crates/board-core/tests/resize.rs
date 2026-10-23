@@ -156,7 +156,7 @@ fn a_selected_post_it_shows_handles_and_nothing_else_does() {
 }
 
 #[test]
-fn a_base_of_any_type_shows_no_handles() {
+fn a_base_of_any_type_shows_handles() {
     let kinds = [
         "base",
         "baseStronglyAligned",
@@ -175,16 +175,19 @@ fn a_base_of_any_type_shows_no_handles() {
             t: 0.0,
         });
         assert_eq!(sel(&e), ["A"], "{kind}");
-        assert!(!d.handles, "{kind}");
+        assert!(d.handles, "{kind}");
     }
 }
 
 #[test]
-fn a_press_where_a_handle_would_be_on_a_base_moves_it() {
+fn a_press_where_a_handle_is_on_a_base_resizes_it() {
     let mut e = editor(vec![shape("A", "base", None, (100.0, 100.0, 200.0, 200.0))]);
+    // The Base opts in through its definition: once selected it offers its handles, and a press
+    // on the right one resizes it instead of moving it.
     click(&mut e, 100.0, 200.0);
+    assert_eq!(sel(&e), ["A"]);
     drag(&mut e, (300.0, 200.0), (350.0, 240.0));
-    assert_eq!(box_of(&e, "A"), (150.0, 140.0, 200.0, 200.0));
+    assert_eq!(box_of(&e, "A"), (100.0, 100.0, 250.0, 200.0));
 }
 
 #[test]
