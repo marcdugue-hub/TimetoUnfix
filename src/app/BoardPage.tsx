@@ -9,8 +9,10 @@ import {
 	type AvatarSession,
 	type BaseSession,
 	BoardGateway,
+	type CompositionSession,
 	type EditSession,
 } from './board/gateway'
+import { CompositionPalette } from './CompositionPalette'
 import { exposeE2E, isE2E, isStarterRequested } from './e2e-hook'
 import { Palette } from './Palette'
 import { starterDocument } from './starter'
@@ -35,6 +37,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	const [session, setSession] = useState<EditSession | null>(null)
 	const [avatar, setAvatar] = useState<AvatarSession | null>(null)
 	const [base, setBase] = useState<BaseSession | null>(null)
+	const [composition, setComposition] = useState<CompositionSession | null>(null)
 	// The zoom of the camera, published by the gateway: the controls keep no copy of the camera.
 	const [zoom, setZoom] = useState(1)
 	// The language is session state of the page: outside the document, the core and the history.
@@ -66,6 +69,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				setSession(s.editing)
 				setAvatar(s.avatar)
 				setBase(s.base)
+				setComposition(s.composition)
 				setZoom(s.zoom)
 			})
 			detach = c.attach()
@@ -134,6 +138,13 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						t={t}
 						onKind={(kind) => gateway.current?.setBaseKind(kind)}
 						onFill={(fill) => gateway.current?.setBaseFill(fill)}
+					/>
+				)}
+				{composition && (
+					<CompositionPalette
+						session={composition}
+						t={t}
+						onCommand={(command) => gateway.current?.compose(command)}
 					/>
 				)}
 				<ZoomControls zoom={zoom} t={t} onZoomTo={(level) => gateway.current?.zoomTo(level)} />

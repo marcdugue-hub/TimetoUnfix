@@ -1,18 +1,21 @@
 import type { Editor } from '@tiptap/core'
+import type {
+	Camera,
+	ComposeCommand,
+	Delta,
+	Document,
+	Input,
+	Mods,
+	OpenCode,
+	OpenResult,
+	ShapeDef,
+	Size,
+} from '../../core-pkg/board'
 import init, {
 	Board,
-	type Camera,
-	type Delta,
-	type Document,
-	type Input,
 	link_address,
-	type Mods,
-	type OpenCode,
-	type OpenResult,
 	read_clipboard,
 	read_text,
-	type ShapeDef,
-	type Size,
 	write_text,
 } from '../../core-pkg/board'
 import type { HostAdapter, HostFile, SaveMode } from '../../host'
@@ -66,6 +69,14 @@ export interface BaseSession {
 }
 
 /**
+ * Two or more selected shapes, while the composition palette is shown: the bounding box of the
+ * selection in screen pixels (selection-composition, design D8).
+ */
+export interface CompositionSession {
+	anchor: { x: number; y: number; w: number; h: number }
+}
+
+/**
  * What the alert says: a refused file, a new window the browser blocked, or a file the host could
  * not write or read.
  */
@@ -76,6 +87,8 @@ export interface UiState {
 	avatar: AvatarSession | null
 	/** The Base whose toolbar is shown: one Base selected, no gesture, no text open. */
 	base: BaseSession | null
+	/** The composition palette: two or more shapes selected, no gesture, no text open. */
+	composition: CompositionSession | null
 	/** The text being edited, while a shape is open for editing. */
 	editing: EditSession | null
 	nonOverlap: boolean
@@ -482,6 +495,21 @@ export class BoardGateway {
 		this.send({ type: 'setBaseFill', fill, t: performance.now() })
 	}
 
+	/**
+	 * The commands of the composition palette: each is one input, and the core makes the one
+	 * history entry (selection-composition, design D8). The page measures the height the text of
+	 * every selected Post-it or free text needs at its current width and hands it over as data,
+	 * because the core has no layout (design D4).
+	 */
+	compose(command: ComposeCommand): void {
+		const textMins: { id: string; width: number; minHeight: number }[] = []
+		for (const o of this.lastDelta?.selection ?? []) {
+			const minHeight = this.scene.neededHeight(o.id, o.w)
+			if (minHeight !== undefined) textMins.push({ id: o.id, width: o.w, minHeight })
+		}
+		this.send({ type: 'compose', command, textMins, t: performance.now() })
+	}
+
 	/** What Enter does: opens the name of the selected avatar. */
 	editSelection(): void {
 		this.send({ type: 'editSelection', t: performance.now() })
@@ -592,7 +620,6 @@ export class BoardGateway {
 	}
 
 	private lastBase: BaseSession | null = null
-
 	/**
 	 * The Base whose toolbar is shown (base-toolbar, design D3): exactly one shape is selected, its
 	 * definition has the container role, no gesture runs (a drag, a brush, a resize) and no text is
@@ -638,12 +665,58 @@ export class BoardGateway {
 		return this.lastBase
 	}
 
+	private lastComposition: CompositionSession | null = null
+
+	/**
+	 * The composition palette (selection-composition, design D8): shown for two or more selected
+	 * shapes, after a click, a Shift-click, a rectangle or a lasso, when no gesture runs (no drag,
+	 * no resize, no brush) and no text is open. The anchor is the union of the selected outlines in
+	 * screen pixels. The same object while nothing in it moved, so that the palette does not
+	 * re-render on every frame.
+	 */
+	private compositionSession(delta: Delta): CompositionSession | null {
+		const selection = delta.selection
+		if (selection.length < 2 || delta.dragging || delta.resizing || delta.editing) {
+			this.lastComposition = null
+			return null
+		}
+		const c = delta.camera
+		let left = Number.POSITIVE_INFINITY
+		let top = Number.POSITIVE_INFINITY
+		let right = Number.NEGATIVE_INFINITY
+		let bottom = Number.NEGATIVE_INFINITY
+		for (const o of selection) {
+			left = Math.min(left, o.x)
+			top = Math.min(top, o.y)
+			right = Math.max(right, o.x + o.w)
+			bottom = Math.max(bottom, o.y + o.h)
+		}
+		const anchor = {
+			x: (left - c.x) * c.zoom,
+			y: (top - c.y) * c.zoom,
+			w: (right - left) * c.zoom,
+			h: (bottom - top) * c.zoom,
+		}
+		const last = this.lastComposition
+		if (
+			last &&
+			last.anchor.x === anchor.x &&
+			last.anchor.y === anchor.y &&
+			last.anchor.w === anchor.w &&
+			last.anchor.h === anchor.h
+		)
+			return last
+		this.lastComposition = { anchor }
+		return this.lastComposition
+	}
+
 	private publish(): void {
 		const delta = this.lastDelta
 		if (!delta) return
 		const state: UiState = {
 			avatar: this.avatarSession(delta),
 			base: this.baseSession(delta),
+			composition: this.compositionSession(delta),
 			editing: this.session(delta),
 			nonOverlap: delta.nonOverlap,
 			memberNonOverlap: delta.memberNonOverlap,

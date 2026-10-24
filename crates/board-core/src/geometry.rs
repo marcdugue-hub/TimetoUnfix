@@ -364,6 +364,44 @@ fn farthest_free(from: Pt, to: Pt, blocked: impl Fn(Pt) -> bool) -> Pt {
     offset(lo)
 }
 
+/// The farthest value of the interval `from` to `to` that is not blocked, seen from `from` (which
+/// is free): the scalar twin of `farthest_free`. A composition command changes one coordinate or
+/// one size at a time, so its motion is one-dimensional by construction; sampling then bisecting
+/// the first blocked interval reaches the same exact contact without building fake points.
+pub fn farthest_free_scalar(from: f64, to: f64, blocked: impl Fn(f64) -> bool) -> f64 {
+    if from == to {
+        return to;
+    }
+    let value = |t: f64| from + (to - from) * t;
+    let mut last_free = 0.0;
+    let mut first_blocked = None;
+    for s in 1..=SAMPLES {
+        let t = s as f64 / SAMPLES as f64;
+        if blocked(value(t)) {
+            first_blocked = Some(t);
+            break;
+        }
+        last_free = t;
+    }
+    let Some(mut hi) = first_blocked else {
+        return to;
+    };
+    let mut lo = last_free;
+    let span = (to - from).abs();
+    for _ in 0..BISECTIONS {
+        if (hi - lo) * span <= BISECT_TOLERANCE {
+            break;
+        }
+        let mid = (lo + hi) / 2.0;
+        if blocked(value(mid)) {
+            hi = mid;
+        } else {
+            lo = mid;
+        }
+    }
+    value(lo)
+}
+
 /// Clamp of the resize of a shape against the footprints of the other Bases (B2). A resized member
 /// is one part of its own Base's footprint and may not overlap any part of another Base; a resized
 /// Base drags its whole footprint, the outline and its members, so the candidate is several
@@ -736,5 +774,31 @@ mod tests {
         let clamp = ResizeClamp::new(&own, vec![(1, ellipse(200.0, 0.0, 100.0, 100.0))]);
         let to = pt(400.0, 0.0);
         assert_eq!(clamp.clamp(pt(0.0, 0.0), to, growing_footprint), to);
+    }
+
+    // ------------------------------------------------------------ the sweep of one scalar
+
+    #[test]
+    fn a_scalar_sweep_over_a_free_interval_gives_the_target() {
+        assert_eq!(farthest_free_scalar(10.0, 20.0, |_| false), 20.0);
+        assert_eq!(farthest_free_scalar(20.0, 10.0, |_| false), 10.0);
+    }
+
+    #[test]
+    fn a_scalar_sweep_from_a_blocked_start_stays_at_the_start() {
+        assert_eq!(farthest_free_scalar(10.0, 20.0, |_| true), 10.0);
+        assert_eq!(farthest_free_scalar(20.0, 10.0, |_| true), 20.0);
+    }
+
+    #[test]
+    fn a_scalar_sweep_stops_at_the_contact() {
+        // Free up to 42, blocked past it: the stop is at the contact, within the tolerance.
+        let up = farthest_free_scalar(10.0, 200.0, |v| v > 42.0);
+        assert!((up - 42.0).abs() < 1e-5, "stopped at {up}");
+        assert!(up <= 42.0 + EPSILON, "went past the contact: {up}");
+        // The same going down: free above 42, blocked below it.
+        let down = farthest_free_scalar(200.0, 10.0, |v| v < 42.0);
+        assert!((down - 42.0).abs() < 1e-5, "stopped at {down}");
+        assert!(down >= 42.0 - EPSILON, "went past the contact: {down}");
     }
 }

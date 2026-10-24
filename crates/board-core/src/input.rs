@@ -20,6 +20,35 @@ pub struct Mods {
     pub accel: bool,
 }
 
+/// One composition command of the palette (`selection-composition`, design D2). The core owns the
+/// rules of the reference and of the eight commands; the page sends the key, so that the log holds
+/// one variant and not eight.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub enum ComposeCommand {
+    SameWidth,
+    SameHeight,
+    AlignLeft,
+    AlignCenter,
+    AlignRight,
+    AlignTop,
+    AlignMiddle,
+    AlignBottom,
+}
+
+/// The height the text of a shape needs at a width, measured by the page (design D4). The core has
+/// no layout, so "same height" may only shrink a Post-it or a free text down to a number the page
+/// hands over, for the width the command leaves untouched.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct TextMin {
+    pub id: String,
+    pub width: f64,
+    pub min_height: f64,
+}
+
 /// One input event. Pointer coordinates are in screen pixels relative to the board.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(Tsify))]
@@ -138,6 +167,17 @@ pub enum Input {
     /// What the Delete key does: deletes the selection. The Delete button of a toolbar sends it.
     #[serde(rename_all = "camelCase")]
     DeleteSelection { t: f64 },
+    /// One composition command of the palette (`selection-composition`, design D2): align or give
+    /// the same size to the two or more selected shapes, from the first selected one. One history
+    /// entry; nothing while a gesture runs or a text is open. `text_mins` carries the height the
+    /// page measured for each selected Post-it or free text, as data (design D4).
+    #[serde(rename_all = "camelCase")]
+    Compose {
+        command: ComposeCommand,
+        #[serde(default)]
+        text_mins: Vec<TextMin>,
+        t: f64,
+    },
     /// What the paste command does: puts the copies of `fragment` where the screen point `(x, y)`
     /// is. The page read the fragment from the clipboard; it travels in the log as data, like
     /// `TextMeasured`, so that a recorded session replays with no clipboard and no codec. Ignored

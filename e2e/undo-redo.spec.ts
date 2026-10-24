@@ -905,3 +905,152 @@ test.describe('Changing the type or the fill of a Base is one undo step', () => 
 		expect((await readShape(page, 'A')).kind).toBe('baseStronglyAligned')
 	})
 })
+
+/** The document box of a shape, as the tests compare it. */
+async function shapeBox(page: Page, id: string) {
+	const s = await readShape(page, id)
+	return { x: s.x, y: s.y, w: s.w, h: s.h }
+}
+
+/** Two free Crew bars of different sizes: `W` (100 by 40) is the reference, `N` the other. */
+const COMPOSE_WORLD = {
+	shapes: [bar('W', undefined, 400, 300, 100, 40), bar('N', undefined, 600, 400, 200, 80)],
+}
+
+/** Selects `W` then Shift-clicks `N`: the order of the selection, and so the reference. */
+async function selectComposePair(page: Page): Promise<void> {
+	await click(page, { x: 450, y: 320 })
+	await click(page, { x: 700, y: 440 }, { shift: true })
+	expect(await selectedIds(page)).toEqual(['W', 'N'])
+}
+
+/**
+ * Presses one command, checks that it changed `N` by one step, undoes it, checks that both bars
+ * are back as they were, and redoes it.
+ */
+async function expectOneStep(
+	page: Page,
+	command: string,
+	changed: { x: number; y: number; w: number; h: number },
+): Promise<void> {
+	const before = { W: await shapeBox(page, 'W'), N: await shapeBox(page, 'N') }
+	const steps = (await readHistory(page)).undo
+	await page.getByTestId(`compose-${command}`).click()
+	expect(await shapeBox(page, 'N')).toEqual(changed)
+	expect((await readHistory(page)).undo).toBe(steps + 1)
+	await undo(page)
+	expect(await shapeBox(page, 'N')).toEqual(before.N)
+	expect(await shapeBox(page, 'W')).toEqual(before.W)
+	await redo(page)
+	expect(await shapeBox(page, 'N')).toEqual(changed)
+}
+
+test.describe('A composition command is one undo step', () => {
+	test('Undo of same width gives the widths back', async ({ page }) => {
+		await seed(page, COMPOSE_WORLD)
+		await selectComposePair(page)
+		await expectOneStep(page, 'sameWidth', { x: 600, y: 400, w: 100, h: 80 })
+	})
+
+	test('Undo of same height gives the heights back', async ({ page }) => {
+		await seed(page, COMPOSE_WORLD)
+		await selectComposePair(page)
+		await expectOneStep(page, 'sameHeight', { x: 600, y: 400, w: 200, h: 40 })
+	})
+
+	test('Undo of align left restores the positions', async ({ page }) => {
+		await seed(page, COMPOSE_WORLD)
+		await selectComposePair(page)
+		await expectOneStep(page, 'alignLeft', { x: 400, y: 400, w: 200, h: 80 })
+	})
+
+	test('Undo of align center restores the positions', async ({ page }) => {
+		await seed(page, COMPOSE_WORLD)
+		await selectComposePair(page)
+		await expectOneStep(page, 'alignCenter', { x: 350, y: 400, w: 200, h: 80 })
+	})
+
+	test('Undo of align right restores the positions', async ({ page }) => {
+		await seed(page, COMPOSE_WORLD)
+		await selectComposePair(page)
+		await expectOneStep(page, 'alignRight', { x: 300, y: 400, w: 200, h: 80 })
+	})
+
+	test('Undo of align top restores the positions', async ({ page }) => {
+		await seed(page, COMPOSE_WORLD)
+		await selectComposePair(page)
+		await expectOneStep(page, 'alignTop', { x: 600, y: 300, w: 200, h: 80 })
+	})
+
+	test('Undo of align middle restores the positions', async ({ page }) => {
+		await seed(page, COMPOSE_WORLD)
+		await selectComposePair(page)
+		await expectOneStep(page, 'alignMiddle', { x: 600, y: 280, w: 200, h: 80 })
+	})
+
+	test('Undo of align bottom restores the positions', async ({ page }) => {
+		await seed(page, COMPOSE_WORLD)
+		await selectComposePair(page)
+		await expectOneStep(page, 'alignBottom', { x: 600, y: 260, w: 200, h: 80 })
+	})
+
+	test('Undo restores the members carried by a Base', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 200, 200, 200),
+				bar('M', 'A', 150, 280, 100, 40),
+				bar('F', undefined, 500, 600, 100, 40),
+			],
+		})
+		// F is the reference; the Base takes its top edge and carries M.
+		await click(page, { x: 550, y: 620 })
+		await click(page, outlineOf(await readShape(page, 'A')), { shift: true })
+		expect(await selectedIds(page)).toEqual(['F', 'A'])
+		await page.getByTestId('compose-alignTop').click()
+		expect(await shapeBox(page, 'A')).toEqual({ x: 100, y: 600, w: 200, h: 200 })
+		expect(await shapeBox(page, 'M')).toEqual({ x: 150, y: 680, w: 100, h: 40 })
+		expect((await readHistory(page)).undo).toBe(1)
+		await undo(page)
+		expect(await shapeBox(page, 'A')).toEqual({ x: 100, y: 200, w: 200, h: 200 })
+		expect(await shapeBox(page, 'M')).toEqual({ x: 150, y: 280, w: 100, h: 40 })
+		await redo(page)
+		expect(await shapeBox(page, 'A')).toEqual({ x: 100, y: 600, w: 200, h: 200 })
+		expect(await shapeBox(page, 'M')).toEqual({ x: 150, y: 680, w: 100, h: 40 })
+	})
+
+	test('A command that changes nothing adds no step', async ({ page }) => {
+		// Two bars already aligned left: the drag is the only step the undo has to give back.
+		await seed(page, {
+			shapes: [bar('A', undefined, 400, 300, 100, 40), bar('B', undefined, 400, 500, 200, 40)],
+		})
+		await dragShapeBy(page, 'A', { x: 0, y: 50 })
+		expect(await shapeBox(page, 'A')).toEqual({ x: 400, y: 350, w: 100, h: 40 })
+		expect((await readHistory(page)).undo).toBe(1)
+		await click(page, { x: 500, y: 520 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['A', 'B'])
+		await page.getByTestId('compose-alignLeft').click()
+		expect((await readHistory(page)).undo).toBe(1)
+		await undo(page)
+		expect(await shapeBox(page, 'A')).toEqual({ x: 400, y: 300, w: 100, h: 40 })
+		expect(await shapeBox(page, 'B')).toEqual({ x: 400, y: 500, w: 200, h: 40 })
+	})
+
+	test('A command that changes nothing keeps the redo stack', async ({ page }) => {
+		await seed(page, {
+			shapes: [bar('A', undefined, 400, 300, 100, 40), bar('B', undefined, 400, 500, 200, 40)],
+		})
+		await click(page, { x: 450, y: 320 })
+		await click(page, { x: 500, y: 520 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['A', 'B'])
+		await page.getByTestId('compose-alignTop').click()
+		expect((await readShape(page, 'B')).y).toBe(300)
+		await undo(page)
+		expect((await readShape(page, 'B')).y).toBe(500)
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 1 })
+		// Both are already at x = 400: no step, and the redo stack stays.
+		await page.getByTestId('compose-alignLeft').click()
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 1 })
+		await redo(page)
+		expect((await readShape(page, 'B')).y).toBe(300)
+	})
+})

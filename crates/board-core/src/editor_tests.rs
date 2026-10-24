@@ -1,6 +1,6 @@
 use super::*;
 use crate::geometry::{BoxSpec, EPSILON, ellipse_polygon, polygons_overlap, rect_polygon};
-use crate::input::Mods;
+use crate::input::{ComposeCommand, Mods};
 use board_model::{KindId, Settings};
 
 // ---------------------------------------------------------------- fixtures
@@ -1460,4 +1460,308 @@ fn a_commit_stores_the_exact_height_of_an_auto_free_text_but_never_shrinks_a_fit
         t: 0.0,
     });
     close(get(&e, "X").h, fitted);
+}
+
+// ---------------------------------------------------------------- the order of the selection
+
+/// Three free Crew bars whose paint order is `p1`, `p2`, `p3` while their spatial order is `p2`
+/// (top), `p1`, `p3` (bottom): a brush carries no order and must read the spatial one.
+fn three_bars() -> Editor {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("p1", "crewBar", None, (600.0, 300.0, 100.0, 40.0)),
+            shape("p2", "crewBar", None, (700.0, 100.0, 100.0, 40.0)),
+            shape("p3", "crewBar", None, (600.0, 500.0, 100.0, 40.0)),
+        ],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    e
+}
+
+/// A lasso through the points, with Control held at the press (as the user draws one).
+fn lasso(e: &mut Editor, points: &[(f64, f64)]) {
+    let (first, rest) = points.split_first().expect("a lasso needs points");
+    down(
+        e,
+        first.0,
+        first.1,
+        Mods {
+            ctrl: true,
+            ..Mods::default()
+        },
+    );
+    for p in rest {
+        mv(e, p.0, p.1);
+    }
+    up(e, first.0, first.1);
+}
+
+const AROUND_P1_AND_P2: [(f64, f64); 5] = [
+    (550.0, 50.0),
+    (850.0, 50.0),
+    (850.0, 380.0),
+    (550.0, 380.0),
+    (550.0, 50.0),
+];
+
+#[test]
+fn a_rectangle_gives_the_shapes_a_top_edge_then_left_edge_order() {
+    let mut e = three_bars();
+    drag(&mut e, (550.0, 50.0), (850.0, 380.0));
+    assert_eq!(sel(&e), ["p2", "p1"]);
+}
+
+#[test]
+fn a_lasso_gives_the_shapes_the_same_order_as_a_rectangle() {
+    let mut e = three_bars();
+    lasso(&mut e, &AROUND_P1_AND_P2);
+    assert_eq!(sel(&e), ["p2", "p1"]);
+}
+
+#[test]
+fn a_shift_brush_appends_the_touched_shapes_in_that_order() {
+    let mut e = three_bars();
+    click(&mut e, 650.0, 520.0);
+    assert_eq!(sel(&e), ["p3"]);
+    down(&mut e, 550.0, 50.0, shift());
+    moves(&mut e, (550.0, 50.0), (850.0, 380.0));
+    up(&mut e, 850.0, 380.0);
+    assert_eq!(sel(&e), ["p3", "p2", "p1"]);
+}
+
+#[test]
+fn a_press_on_a_shape_selected_by_a_brush_keeps_the_order() {
+    let mut e = three_bars();
+    drag(&mut e, (550.0, 50.0), (850.0, 380.0));
+    assert_eq!(sel(&e), ["p2", "p1"]);
+    // The press of a click on a selected shape keeps the selection as it is; the release narrows
+    // it to the pressed shape, which is the rule of board-interaction.
+    down(&mut e, 650.0, 320.0, mods());
+    assert_eq!(sel(&e), ["p2", "p1"]);
+    up(&mut e, 650.0, 320.0);
+    assert_eq!(sel(&e), ["p1"]);
+}
+
+// ---------------------------------------------------------------- the composition commands
+
+/// Three free Crew bars of different sizes, far apart so that no footprint ever constrains them:
+/// `R` (100 wide) is the reference a test selects first, `A` (200 wide) is below it and `B` (300
+/// wide) to its right.
+fn compose_world() -> Editor {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("R", "crewBar", None, (100.0, 100.0, 100.0, 40.0)),
+            shape("A", "crewBar", None, (100.0, 300.0, 200.0, 80.0)),
+            shape("B", "crewBar", None, (500.0, 100.0, 300.0, 60.0)),
+        ],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    e
+}
+
+/// Selects `R` first, then Shift-clicks `A` and `B`: the order is the one of the clicks.
+fn select_compose_world(e: &mut Editor) {
+    click(e, 150.0, 120.0);
+    down(e, 200.0, 340.0, shift());
+    up(e, 200.0, 340.0);
+    down(e, 650.0, 130.0, shift());
+    up(e, 650.0, 130.0);
+    assert_eq!(sel(e), ["R", "A", "B"]);
+}
+
+fn compose(e: &mut Editor, command: ComposeCommand) {
+    e.handle(Input::Compose {
+        command,
+        text_mins: Vec::new(),
+        t: 0.0,
+    });
+}
+
+/// A Base `A` at (100, 100, 200, 200) with a Crew member `m1` and an avatar `v1`, and a free bar
+/// `F` at (400, 600) far below it: the reference of the tests of the carried members.
+fn base_with_reference() -> Editor {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("A", "base", None, (100.0, 100.0, 200.0, 200.0)),
+            shape("m1", "crewBar", Some("A"), (150.0, 180.0, 100.0, 40.0)),
+            shape("v1", "avatar", Some("A"), (110.0, 110.0, 20.0, 20.0)),
+            shape("F", "crewBar", None, (400.0, 600.0, 100.0, 40.0)),
+        ],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    e
+}
+
+/// Selects the free bar `F` first (the reference), then the Base `A` on its outline.
+fn select_base_after_reference(e: &mut Editor) {
+    click(e, 450.0, 620.0);
+    down(e, 100.0, 200.0, shift());
+    up(e, 100.0, 200.0);
+    assert_eq!(sel(e), ["F", "A"]);
+}
+
+#[test]
+fn a_composition_command_records_exactly_one_entry() {
+    let mut e = compose_world();
+    select_compose_world(&mut e);
+    assert_eq!(e.undo_count(), 0);
+
+    compose(&mut e, ComposeCommand::SameWidth);
+
+    assert_eq!(box4(get(&e, "R")), (100.0, 100.0, 100.0, 40.0));
+    assert_eq!(box4(get(&e, "A")), (100.0, 300.0, 100.0, 80.0));
+    assert_eq!(box4(get(&e, "B")), (500.0, 100.0, 100.0, 60.0));
+    assert_eq!(e.undo_count(), 1);
+    // The selection is untouched: the palette stays and the reference stays the reference.
+    assert_eq!(sel(&e), ["R", "A", "B"]);
+}
+
+#[test]
+fn undo_restores_every_changed_shape_and_redo_restores_them_exactly() {
+    let mut e = compose_world();
+    select_compose_world(&mut e);
+    compose(&mut e, ComposeCommand::AlignLeft);
+    let aligned: Vec<_> = ["R", "A", "B"].iter().map(|s| box4(get(&e, s))).collect();
+
+    key(&mut e, "z", accel());
+    assert_eq!(
+        ["R", "A", "B"].map(|s| box4(get(&e, s))),
+        [
+            (100.0, 100.0, 100.0, 40.0),
+            (100.0, 300.0, 200.0, 80.0),
+            (500.0, 100.0, 300.0, 60.0)
+        ]
+    );
+    key(
+        &mut e,
+        "z",
+        Mods {
+            accel: true,
+            shift: true,
+            ..Mods::default()
+        },
+    );
+    assert_eq!(
+        ["R", "A", "B"]
+            .iter()
+            .map(|s| box4(get(&e, s)))
+            .collect::<Vec<_>>(),
+        aligned
+    );
+    assert_eq!(e.undo_count(), 1);
+}
+
+#[test]
+fn a_composition_command_that_changes_nothing_records_no_entry_and_keeps_redo() {
+    let mut e = compose_world();
+    click(&mut e, 150.0, 120.0);
+    down(&mut e, 200.0, 340.0, shift());
+    up(&mut e, 200.0, 340.0);
+    assert_eq!(sel(&e), ["R", "A"]);
+
+    compose(&mut e, ComposeCommand::AlignTop);
+    assert_eq!(get(&e, "A").y, 100.0);
+    assert_eq!(e.undo_count(), 1);
+    key(&mut e, "z", accel());
+    assert_eq!(get(&e, "A").y, 300.0);
+    assert!(e.can_redo());
+
+    // Both are already at x = 100: nothing changes, and the redo stack is kept.
+    compose(&mut e, ComposeCommand::AlignLeft);
+    assert_eq!(e.undo_count(), 0);
+    assert!(e.can_redo());
+    key(
+        &mut e,
+        "z",
+        Mods {
+            accel: true,
+            shift: true,
+            ..Mods::default()
+        },
+    );
+    assert_eq!(get(&e, "A").y, 100.0);
+}
+
+#[test]
+fn a_composition_command_is_ignored_while_a_drag_runs() {
+    let mut e = compose_world();
+    click(&mut e, 150.0, 120.0);
+    down(&mut e, 200.0, 340.0, shift());
+    up(&mut e, 200.0, 340.0);
+    assert_eq!(sel(&e), ["R", "A"]);
+    down(&mut e, 150.0, 120.0, mods());
+    moves(&mut e, (150.0, 120.0), (190.0, 160.0));
+    let dragged = box4(get(&e, "A"));
+
+    compose(&mut e, ComposeCommand::SameWidth);
+    assert_eq!(box4(get(&e, "A")), dragged);
+    assert_eq!(e.undo_count(), 0);
+
+    up(&mut e, 190.0, 160.0);
+    assert_eq!(e.undo_count(), 1);
+}
+
+#[test]
+fn a_composition_command_is_ignored_while_a_text_is_open() {
+    let mut e = compose_world();
+    select_compose_world(&mut e);
+    // Opening a text is session state; its guard is what keeps a command out of the undo step.
+    e.editing = Some(id("R"));
+    let before = e.document().clone();
+
+    compose(&mut e, ComposeCommand::SameWidth);
+
+    assert_eq!(e.document(), &before);
+    assert_eq!(e.undo_count(), 0);
+}
+
+#[test]
+fn the_members_of_a_selected_base_follow_it() {
+    let mut e = base_with_reference();
+    select_base_after_reference(&mut e);
+
+    compose(&mut e, ComposeCommand::AlignLeft);
+
+    // The Base takes the left edge of the reference (x = 400) and its members move by the same
+    // offset: m1 stays 50 across and 80 down from the corner of the Base, and the avatar too.
+    assert_eq!(box4(get(&e, "A")), (400.0, 100.0, 200.0, 200.0));
+    assert_eq!(box4(get(&e, "m1")), (450.0, 180.0, 100.0, 40.0));
+    assert_eq!(box4(get(&e, "v1")), (410.0, 110.0, 20.0, 20.0));
+    assert_eq!(box4(get(&e, "F")), (400.0, 600.0, 100.0, 40.0));
+    assert_eq!(e.undo_count(), 1);
+}
+
+#[test]
+fn same_width_scales_the_members_of_a_base() {
+    let mut e = base_with_reference();
+    select_base_after_reference(&mut e);
+
+    compose(&mut e, ComposeCommand::SameWidth);
+
+    // A goes from 200 to 100 wide: the factor of 0.5 applies to the members, and 1 down.
+    assert_eq!(box4(get(&e, "A")), (100.0, 100.0, 100.0, 200.0));
+    assert_eq!(box4(get(&e, "m1")), (125.0, 180.0, 50.0, 40.0));
+    // The avatar cannot be resized: its size stays and its center follows the scale. Its center
+    // was 20 across from the corner of the Base, so it is 10 across after the halving.
+    assert_eq!(box4(get(&e, "v1")), (100.0, 110.0, 20.0, 20.0));
+    assert_eq!(e.undo_count(), 1);
+}
+
+#[test]
+fn with_member_scaling_off_a_composed_resize_keeps_the_members_still() {
+    let mut e = base_with_reference();
+    e.doc.settings.scale_members = false;
+    select_base_after_reference(&mut e);
+
+    compose(&mut e, ComposeCommand::SameWidth);
+
+    assert_eq!(box4(get(&e, "A")), (100.0, 100.0, 100.0, 200.0));
+    assert_eq!(box4(get(&e, "m1")), (150.0, 180.0, 100.0, 40.0));
+    assert_eq!(box4(get(&e, "v1")), (110.0, 110.0, 20.0, 20.0));
 }
