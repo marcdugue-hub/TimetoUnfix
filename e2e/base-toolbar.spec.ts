@@ -30,8 +30,8 @@ const KIND_KEYS = [
 	'baseFullySegregated',
 ] as const
 
-/** The six swatches, in order: no fill, then the five greys. */
-const FILL_KEYS = ['none', 'e8e8e8', 'd4d4d4', 'bfbfbf', 'a6a6a6', '8c8c8c'] as const
+/** The seven swatches, in order: no fill, white, then the five greys. */
+const FILL_KEYS = ['none', 'ffffff', 'e8e8e8', 'd4d4d4', 'bfbfbf', 'a6a6a6', '8c8c8c'] as const
 
 const TYPE_NAMES_EN = [
 	'Fully Integrated Base',
@@ -42,6 +42,7 @@ const TYPE_NAMES_EN = [
 
 const FILL_NAMES_EN = [
 	'No fill',
+	'White',
 	'Lightest grey',
 	'Light grey',
 	'Medium grey',
@@ -119,6 +120,14 @@ test.describe('Selecting one Base shows its toolbar', () => {
 		await expectAbove(page, 'A')
 	})
 
+	test('The toolbar appears when the Base is clicked inside', async ({ page }) => {
+		await seed(page, { shapes: [shaped('A', 100, 100, 416, 400)] })
+		// Inside the ellipse, away from the outline.
+		await click(page, { x: 308, y: 300 })
+		expect(await selectedIds(page)).toEqual(['A'])
+		await expect(toolbar(page)).toBeVisible()
+	})
+
 	test('The toolbar is shown for each Base type', async ({ page }) => {
 		await seed(page, {
 			shapes: KIND_KEYS.map((kind, i) => shaped(`B${i}`, 100 + i * 260, 100, 200, 200, { kind })),
@@ -170,8 +179,8 @@ test.describe('Selecting one Base shows its toolbar', () => {
 		await seed(page, { shapes: [shaped('A', 100, 100, 416, 400)] })
 		await selectBase(page)
 		const buttons = toolbar(page).locator('button')
-		await expect(buttons).toHaveCount(10)
-		for (let i = 0; i < 10; i++) {
+		await expect(buttons).toHaveCount(11)
+		for (let i = 0; i < 11; i++) {
 			const button = buttons.nth(i)
 			const label = (await button.getAttribute('aria-label'))?.trim()
 			expect(label).not.toBe('')
@@ -405,7 +414,7 @@ test.describe('The type toggle changes the kind in place', () => {
 	})
 })
 
-test.describe('The fill is chosen among six swatches', () => {
+test.describe('The fill is chosen among seven swatches', () => {
 	test('A new Base has no fill', async ({ page }) => {
 		await seed(page, { shapes: [] })
 		const id = await make(page, 'base', { x: 640, y: 360 })
@@ -414,7 +423,7 @@ test.describe('The fill is chosen among six swatches', () => {
 		await expect(page.getByTestId('base-fill-none')).toHaveAttribute('aria-pressed', 'true')
 	})
 
-	test('The six swatches are in order', async ({ page }) => {
+	test('The seven swatches are in order', async ({ page }) => {
 		await seed(page, { shapes: [shaped('A', 100, 100, 416, 400)] })
 		await selectBase(page)
 		const names = await toolbar(page)
@@ -434,6 +443,40 @@ test.describe('The fill is chosen among six swatches', () => {
 		expect((await readShape(page, 'A')).fill).toBe('#bfbfbf')
 		await expect(part(page, 'A', 'fill')).toHaveAttribute('fill', '#bfbfbf')
 		expect(await pressed(page, 'base-fill-')).toEqual(['base-fill-bfbfbf'])
+	})
+
+	test('Choosing White sets a white fill', async ({ page }) => {
+		await seed(page, { shapes: [shaped('A', 100, 100, 200, 200)] })
+		await selectBase(page)
+		await page.getByTestId('base-fill-ffffff').click()
+		expect((await readShape(page, 'A')).fill).toBe('#ffffff')
+		await expect(part(page, 'A', 'fill')).toHaveAttribute('fill', '#ffffff')
+		expect(await pressed(page, 'base-fill-')).toEqual(['base-fill-ffffff'])
+	})
+
+	test('Choosing White is one undo step', async ({ page }) => {
+		await seed(page, { shapes: [shaped('A', 100, 100, 200, 200)] })
+		await selectBase(page)
+		const steps = (await readHistory(page)).undo
+		await page.getByTestId('base-fill-ffffff').click()
+		expect((await readHistory(page)).undo).toBe(steps + 1)
+		await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z')
+		expect((await readShape(page, 'A')).fill).toBeUndefined()
+		await page.keyboard.press(
+			process.platform === 'darwin' ? 'Meta+Shift+z' : 'Control+Shift+z',
+		)
+		expect((await readShape(page, 'A')).fill).toBe('#ffffff')
+	})
+
+	test('Pressing White again adds no step', async ({ page }) => {
+		await seed(page, { shapes: [shaped('A', 100, 100, 200, 200)] })
+		await selectBase(page)
+		await page.getByTestId('base-fill-ffffff').click()
+		const steps = (await readHistory(page)).undo
+		await page.getByTestId('base-fill-ffffff').click()
+		expect((await readHistory(page)).undo).toBe(steps)
+		await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z')
+		expect((await readShape(page, 'A')).fill).toBeUndefined()
 	})
 
 	test('The current fill is marked', async ({ page }) => {
@@ -469,5 +512,14 @@ test.describe('The fill is chosen among six swatches', () => {
 		expect((await readShape(page, 'A')).fill).toBeUndefined()
 		await expect(part(page, 'A', 'fill')).toHaveCount(0)
 		expect(await pressed(page, 'base-fill-')).toEqual(['base-fill-none'])
+	})
+
+	test('No fill removes a white fill', async ({ page }) => {
+		await seed(page, { shapes: [shaped('A', 100, 100, 200, 200, { fill: '#ffffff' })] })
+		await selectBase(page)
+		await expect(part(page, 'A', 'fill')).toHaveAttribute('fill', '#ffffff')
+		await page.getByTestId('base-fill-none').click()
+		expect((await readShape(page, 'A')).fill).toBeUndefined()
+		await expect(part(page, 'A', 'fill')).toHaveCount(0)
 	})
 })

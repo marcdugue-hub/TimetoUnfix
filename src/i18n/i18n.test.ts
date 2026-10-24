@@ -99,6 +99,7 @@ describe('The toolbar commands', () => {
 		'toolbar.nonOverlap',
 		'toolbar.memberNonOverlap',
 		'toolbar.scaleMembers',
+		'toolbar.shadows',
 		'toolbar.language',
 	] as const
 
@@ -110,23 +111,48 @@ describe('The toolbar commands', () => {
 		}
 	})
 
-	it('gives the three switches different names', () => {
+	it('gives the four switches different names', () => {
 		for (const language of ['en', 'fr'] as const) {
 			const names = [
 				dictionaries[language]['toolbar.nonOverlap'],
 				dictionaries[language]['toolbar.memberNonOverlap'],
 				dictionaries[language]['toolbar.scaleMembers'],
+				dictionaries[language]['toolbar.shadows'],
 			]
-			expect(new Set(names).size, language).toBe(3)
+			expect(new Set(names).size, language).toBe(4)
 		}
 		expect(dictionaries.en['toolbar.nonOverlap']).toBe('Bases do not overlap')
 		expect(dictionaries.en['toolbar.memberNonOverlap']).toBe('Resizing stops at other Bases')
 		expect(dictionaries.en['toolbar.scaleMembers']).toBe('Scale members with the Base')
+		expect(dictionaries.en['toolbar.shadows']).toBe('Shapes cast a shadow')
 	})
 
 	it('has no word for the state of a switch: the icon shows it', () => {
 		expect(Object.keys(dictionaries.en)).not.toContain('toolbar.on')
 		expect(Object.keys(dictionaries.en)).not.toContain('toolbar.off')
+	})
+})
+
+describe('The Base toolbar names', () => {
+	const fills = [
+		'base.fill.none',
+		'base.fill.white',
+		'base.fill.lightest',
+		'base.fill.light',
+		'base.fill.medium',
+		'base.fill.dark',
+		'base.fill.darkest',
+	] as const
+
+	it('gives White a name in both languages', () => {
+		expect(dictionaries.en['base.fill.white']).toBe('White')
+		expect(dictionaries.fr['base.fill.white']).toBe('Blanc')
+	})
+
+	it.each(['en', 'fr'] as const)('gives the seven fills seven different names in %s', (language) => {
+		const names = fills.map((key) => dictionaries[language][key])
+		for (const name of names) expect(name.trim()).not.toBe('')
+		expect(new Set(names).size).toBe(7)
 	})
 })
 

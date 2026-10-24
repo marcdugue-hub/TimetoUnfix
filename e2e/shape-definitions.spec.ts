@@ -63,6 +63,13 @@ test.describe('Every kind has a definition', () => {
 		expect(await selectedIds(page)).toEqual(['T'])
 	})
 
+	test('A container is hit inside its outline', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100, 200, 200)] })
+		// The middle of the ellipse, away from its members (there are none).
+		await click(page, { x: 200, y: 200 })
+		expect(await selectedIds(page)).toEqual(['A'])
+	})
+
 	test('A free shape carries no members and has no footprint', async ({ page }) => {
 		await seed(page, {
 			shapes: [base('A', 100, 100), turf('T', 350, 150, 100, 50)],

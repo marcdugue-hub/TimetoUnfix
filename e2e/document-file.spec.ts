@@ -599,6 +599,7 @@ const WITH_A_MEMBER = {
 }
 
 const scaleSwitch = (page: Page) => page.getByTestId('scale-members-switch')
+const shadowsSwitch = (page: Page) => page.getByTestId('shadows-switch')
 
 test.describe('The document settings are written in the file', () => {
 	test.beforeEach(async ({ page }) => {
@@ -643,6 +644,42 @@ test.describe('The document settings are written in the file', () => {
 		expect((await readShape(opened, 'L')).w).toBeGreaterThan(100)
 	})
 
+	test('The shadows setting survives a save and an open', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewGovernance', x: 100, y: 100, w: 200, h: 44 }],
+		})
+		await expect(shadowsSwitch(page)).toHaveAttribute('aria-checked', 'true')
+		await expect(page.getByTestId('shape-C').locator('[data-part="surface"]')).toHaveAttribute(
+			'filter',
+			'url(#shape-shadow)',
+		)
+		await shadowsSwitch(page).click()
+		await expect(shadowsSwitch(page)).toHaveAttribute('aria-checked', 'false')
+		const saved = await saveFile(page)
+		expect(readTtufx(saved.bytes).document.settings?.shadows).toBe(false)
+		const opened = await openFile(page, saved.bytes, saved.name)
+		await expect(alert(opened)).toHaveCount(0)
+		await expect(shadowsSwitch(opened)).toHaveAttribute('aria-checked', 'false')
+		await expect(
+			opened.getByTestId('shape-C').locator('[data-part="surface"]'),
+		).not.toHaveAttribute('filter', /./)
+	})
+
+	test('A file without the shadows setting opens with shadows on', async ({ page }) => {
+		// A document written before the setting existed: its `settings` has no `shadows`.
+		const document = JSON.stringify({
+			shapes: [{ id: 'C', kind: 'crewGovernance', x: 100, y: 100, w: 200, h: 44 }],
+			settings: { nonOverlap: true, memberNonOverlap: true, scaleMembers: true },
+		})
+		const opened = await openFile(page, buildTtufx({ document }))
+		await expect(alert(opened)).toHaveCount(0)
+		await expect(shadowsSwitch(opened)).toHaveAttribute('aria-checked', 'true')
+		expect((await readDocument(opened)).settings?.shadows).toBe(true)
+		await expect(
+			opened.getByTestId('shape-C').locator('[data-part="surface"]'),
+		).toHaveAttribute('filter', 'url(#shape-shadow)')
+	})
+
 	test('The three settings travel together', async ({ page }) => {
 		await page.getByTestId('non-overlap-switch').click()
 		await page.getByTestId('member-resize-switch').click()
@@ -680,6 +717,23 @@ test.describe('The fill of a Base travels in the file', () => {
 		await expect(alert(opened)).toHaveCount(0)
 		expect((await readShape(opened, 'A')).fill).toBe('#d4d4d4')
 		await expect(part(opened, 'A', 'fill')).toHaveAttribute('fill', '#d4d4d4')
+	})
+
+	test('A white fill survives a save and an open', async ({ page }) => {
+		await fresh(page)
+		await seed(page, { shapes: [base('A', 100, 100)] })
+		await selectBase(page)
+		await page.getByTestId('base-fill-ffffff').click()
+		const file = await saveFile(page)
+		expect(readTtufx(file.bytes).document.shapes[0]).toMatchObject({
+			id: 'A',
+			fill: '#ffffff',
+		})
+		const opened = await openFile(page, file.bytes, file.name)
+		await expect(alert(opened)).toHaveCount(0)
+		expect((await readShape(opened, 'A')).fill).toBe('#ffffff')
+		await expect(part(opened, 'A', 'fill')).toHaveAttribute('fill', '#ffffff')
+		await expect(opened.getByTestId('base-fill-ffffff')).toHaveAttribute('aria-pressed', 'true')
 	})
 
 	test('A Base with no fill writes no fill field', async ({ page }) => {

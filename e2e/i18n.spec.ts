@@ -34,6 +34,7 @@ const FRENCH = {
 	postIt: 'Post-it',
 	nonOverlap: 'Les Bases ne se chevauchent pas',
 	memberNonOverlap: "Le redimensionnement s'arrête aux autres Bases",
+	shadows: 'Les formes projettent une ombre',
 	language: 'Langue',
 }
 const ENGLISH = {
@@ -45,6 +46,7 @@ const ENGLISH = {
 	postIt: 'Post-it',
 	nonOverlap: 'Bases do not overlap',
 	memberNonOverlap: 'Resizing stops at other Bases',
+	shadows: 'Shapes cast a shadow',
 	language: 'Language',
 }
 
@@ -54,6 +56,7 @@ async function expectLabels(page: Page, labels: typeof FRENCH): Promise<void> {
 	expect(await name(page, 'save-button')).toBe(labels.save)
 	expect(await name(page, 'non-overlap-switch')).toBe(labels.nonOverlap)
 	expect(await name(page, 'member-resize-switch')).toBe(labels.memberNonOverlap)
+	expect(await name(page, 'shadows-switch')).toBe(labels.shadows)
 	expect(await name(page, 'language-button')).toBe(labels.language)
 	expect(await name(page, 'palette-base')).toBe(labels.base)
 	expect(await name(page, 'palette-crewGovernance')).toBe(labels.crew)
@@ -277,6 +280,7 @@ const BASE_TYPE_NAMES_FR = [
 ]
 const BASE_FILL_NAMES_EN = [
 	'No fill',
+	'White',
 	'Lightest grey',
 	'Light grey',
 	'Medium grey',
@@ -285,6 +289,7 @@ const BASE_FILL_NAMES_EN = [
 ]
 const BASE_FILL_NAMES_FR = [
 	'Aucun remplissage',
+	'Blanc',
 	'Gris très clair',
 	'Gris clair',
 	'Gris moyen',
@@ -365,9 +370,17 @@ test.describe('The Base toolbar names are translated', () => {
 			const labels = await fillNames(page)
 			expect(labels).toEqual(names)
 			for (const label of labels) expect((label ?? '').trim()).not.toBe('')
-			expect(new Set(labels).size).toBe(6)
+			expect(new Set(labels).size).toBe(7)
 			await chooseLanguage(page, names === BASE_FILL_NAMES_EN ? 'fr' : 'en')
 		}
+	})
+
+	test('White is named in both languages', async ({ page }) => {
+		await openEditor(page)
+		await selectStrongBase(page)
+		await expect(page.getByTestId('base-fill-ffffff')).toHaveAttribute('aria-label', 'White')
+		await chooseLanguage(page, 'fr')
+		await expect(page.getByTestId('base-fill-ffffff')).toHaveAttribute('aria-label', 'Blanc')
 	})
 
 	test('The stored fill does not depend on the language', async ({ browser }) => {

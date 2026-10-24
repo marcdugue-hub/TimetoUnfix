@@ -284,6 +284,14 @@ test.describe('Selection, camera and settings are not undo steps', () => {
 		expect(await xy(page, 'A')).toEqual([100, 100])
 		await expect(page.getByTestId('scale-members-switch')).toHaveAttribute('aria-checked', 'false')
 	})
+	test('The shadows switch is not an undo step', async ({ page }) => {
+		await drag(page, A_OUTLINE, { x: 130, y: 200 })
+		await page.getByTestId('shadows-switch').click()
+		await expect(page.getByTestId('shadows-switch')).toHaveAttribute('aria-checked', 'false')
+		await undo(page)
+		expect(await xy(page, 'A')).toEqual([100, 100])
+		await expect(page.getByTestId('shadows-switch')).toHaveAttribute('aria-checked', 'false')
+	})
 })
 
 test.describe('Creating and deleting shapes are undo steps', () => {

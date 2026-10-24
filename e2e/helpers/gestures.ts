@@ -125,7 +125,7 @@ export async function chooseLanguage(page: Page, code: 'en' | 'fr'): Promise<voi
 }
 
 /** Keys held for the whole of a brush gesture, from before the press to after the release. */
-export type HeldKey = 'Shift' | 'Control'
+export type HeldKey = 'Shift' | 'Control' | 'Alt'
 
 export interface BrushOptions {
 	/** Keys held down before the press and released after the gesture is over. */
