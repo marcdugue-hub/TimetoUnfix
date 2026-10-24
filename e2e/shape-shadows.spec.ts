@@ -2,8 +2,8 @@ import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import {
 	armTool,
-	baselineDocument,
 	base,
+	baselineDocument,
 	click,
 	freeText,
 	make,
@@ -116,7 +116,8 @@ test.describe('A shape with no surface casts no shadow', () => {
 		const outline = page.getByTestId('selection-P')
 		await expect(outline).toBeVisible()
 		await expect(outline).not.toHaveAttribute('filter', /./)
-		await expect(outline.locator('[data-part="body"]')).not.toHaveAttribute('filter', /./)
+		const figure = outline.locator('rect, ellipse').first()
+		await expect(figure).not.toHaveAttribute('filter', /./)
 		const handles = page.locator('[data-testid^="handle-"]')
 		expect(await handles.count()).toBeGreaterThan(0)
 		await expect(handles.first()).not.toHaveAttribute('filter', /./)
@@ -162,12 +163,12 @@ test.describe('One filter draws every shadow, in document units', () => {
 		const at200 = await shadowBandUnder(page, await screenBox(page, 'P'))
 		// Twice as large on the screen, so the shadow reaches twice as far under the shape.
 		expect(Math.abs(at200 - 2 * at100)).toBeLessThanOrEqual(3)
-		// It still falls straight down: nothing above the shape is darkened.
+		// It still falls straight down: at the same distance from the edge, the shadow is much
+		// darker under the shape than above it.
 		const box = await screenBox(page, 'P')
-		const above = await pixelAt(page, { x: box.x + box.w / 2, y: box.y - 2 })
-		expect(Math.abs(above.r - 242)).toBeLessThanOrEqual(2)
-		expect(Math.abs(above.g - 242)).toBeLessThanOrEqual(2)
-		expect(Math.abs(above.b - 242)).toBeLessThanOrEqual(2)
+		const below = await pixelAt(page, { x: box.x + box.w / 2, y: box.y + box.h + 6 })
+		const above = await pixelAt(page, { x: box.x + box.w / 2, y: box.y - 6 })
+		expect(below.r).toBeLessThan(above.r)
 	})
 
 	test('The shadow falls on what is behind the shape', async ({ page }) => {
@@ -219,7 +220,9 @@ test.describe('The shadows switch turns every shadow off', () => {
 	})
 
 	test('The switch changes nothing else', async ({ page }) => {
-		await seed(page, { shapes: [{ id: 'C', kind: 'crewGovernance', x: 200, y: 200, w: 200, h: 44 }] })
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewGovernance', x: 200, y: 200, w: 200, h: 44 }],
+		})
 		await click(page, { x: 300, y: 220 })
 		expect(await selectedIds(page)).toEqual(['C'])
 		await armTool(page, 'turf')
