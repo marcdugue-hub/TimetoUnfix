@@ -1,7 +1,8 @@
 /**
  * The pictograms the interface itself uses, besides the ones the definitions name: the file
- * commands, the language control, the three switches in their two states, the Post-it tile and the
- * buttons of the avatar toolbar.
+ * commands, the language control, the three switches in their two states, the zoom controls, the
+ * Post-it tile, the buttons of the avatar toolbar and the eight commands of the composition
+ * palette.
  * Each key is the file stem of a pictogram in `assets/pictos/` (unfix-shapes-icon-toolbar,
  * design D5). The keys of the kinds come from their definitions and are not listed here.
  */
@@ -22,6 +23,14 @@ export const UI_ICON_KEYS = [
 	'ui-avatar-delete',
 	'ui-zoom-out',
 	'ui-zoom-in',
+	'ui-compose-same-width',
+	'ui-compose-same-height',
+	'ui-compose-align-left',
+	'ui-compose-align-center',
+	'ui-compose-align-right',
+	'ui-compose-align-top',
+	'ui-compose-align-middle',
+	'ui-compose-align-bottom',
 ] as const
 
 export type UiIconKey = (typeof UI_ICON_KEYS)[number]

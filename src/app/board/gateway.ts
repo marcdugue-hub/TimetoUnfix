@@ -69,6 +69,14 @@ export interface BaseSession {
 }
 
 /**
+ * Two or more selected shapes, while the composition palette is shown: the bounding box of the
+ * selection in screen pixels (selection-composition, design D8).
+ */
+export interface CompositionSession {
+	anchor: { x: number; y: number; w: number; h: number }
+}
+
+/**
  * What the alert says: a refused file, a new window the browser blocked, or a file the host could
  * not write or read.
  */
@@ -79,6 +87,8 @@ export interface UiState {
 	avatar: AvatarSession | null
 	/** The Base whose toolbar is shown: one Base selected, no gesture, no text open. */
 	base: BaseSession | null
+	/** The composition palette: two or more shapes selected, no gesture, no text open. */
+	composition: CompositionSession | null
 	/** The text being edited, while a shape is open for editing. */
 	editing: EditSession | null
 	nonOverlap: boolean
@@ -610,7 +620,6 @@ export class BoardGateway {
 	}
 
 	private lastBase: BaseSession | null = null
-
 	/**
 	 * The Base whose toolbar is shown (base-toolbar, design D3): exactly one shape is selected, its
 	 * definition has the container role, no gesture runs (a drag, a brush, a resize) and no text is
@@ -656,12 +665,58 @@ export class BoardGateway {
 		return this.lastBase
 	}
 
+	private lastComposition: CompositionSession | null = null
+
+	/**
+	 * The composition palette (selection-composition, design D8): shown for two or more selected
+	 * shapes, after a click, a Shift-click, a rectangle or a lasso, when no gesture runs (no drag,
+	 * no resize, no brush) and no text is open. The anchor is the union of the selected outlines in
+	 * screen pixels. The same object while nothing in it moved, so that the palette does not
+	 * re-render on every frame.
+	 */
+	private compositionSession(delta: Delta): CompositionSession | null {
+		const selection = delta.selection
+		if (selection.length < 2 || delta.dragging || delta.resizing || delta.editing) {
+			this.lastComposition = null
+			return null
+		}
+		const c = delta.camera
+		let left = Number.POSITIVE_INFINITY
+		let top = Number.POSITIVE_INFINITY
+		let right = Number.NEGATIVE_INFINITY
+		let bottom = Number.NEGATIVE_INFINITY
+		for (const o of selection) {
+			left = Math.min(left, o.x)
+			top = Math.min(top, o.y)
+			right = Math.max(right, o.x + o.w)
+			bottom = Math.max(bottom, o.y + o.h)
+		}
+		const anchor = {
+			x: (left - c.x) * c.zoom,
+			y: (top - c.y) * c.zoom,
+			w: (right - left) * c.zoom,
+			h: (bottom - top) * c.zoom,
+		}
+		const last = this.lastComposition
+		if (
+			last &&
+			last.anchor.x === anchor.x &&
+			last.anchor.y === anchor.y &&
+			last.anchor.w === anchor.w &&
+			last.anchor.h === anchor.h
+		)
+			return last
+		this.lastComposition = { anchor }
+		return this.lastComposition
+	}
+
 	private publish(): void {
 		const delta = this.lastDelta
 		if (!delta) return
 		const state: UiState = {
 			avatar: this.avatarSession(delta),
 			base: this.baseSession(delta),
+			composition: this.compositionSession(delta),
 			editing: this.session(delta),
 			nonOverlap: delta.nonOverlap,
 			memberNonOverlap: delta.memberNonOverlap,

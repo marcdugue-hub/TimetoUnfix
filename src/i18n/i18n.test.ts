@@ -220,6 +220,64 @@ describe('The avatar controls', () => {
 	})
 })
 
+describe('The composition palette', () => {
+	const keys = [
+		'compose.toolbar',
+		'compose.sameWidth',
+		'compose.sameHeight',
+		'compose.alignLeft',
+		'compose.alignCenter',
+		'compose.alignRight',
+		'compose.alignTop',
+		'compose.alignMiddle',
+		'compose.alignBottom',
+	] as const
+	const commands = keys.slice(1)
+
+	it.each(['en', 'fr'] as const)('names the palette in %s', (language) => {
+		expect(dictionaries[language]['compose.toolbar'].trim()).not.toBe('')
+	})
+
+	it.each(['en', 'fr'] as const)('names its eight commands in %s', (language) => {
+		for (const key of commands) expect(dictionaries[language][key].trim(), key).not.toBe('')
+	})
+
+	it.each(['en', 'fr'] as const)(
+		'gives the eight commands eight different names in %s',
+		(language) => {
+			const names = commands.map((key) => dictionaries[language][key])
+			expect(new Set(names).size).toBe(8)
+		},
+	)
+
+	it('names every command in French differently from English', () => {
+		for (const key of commands) expect(dictionaries.fr[key], key).not.toBe(dictionaries.en[key])
+	})
+
+	it('names the eight commands as the specification does', () => {
+		expect(commands.map((key) => dictionaries.en[key])).toEqual([
+			'Same width',
+			'Same height',
+			'Align left',
+			'Align center',
+			'Align right',
+			'Align top',
+			'Align middle',
+			'Align bottom',
+		])
+		expect(commands.map((key) => dictionaries.fr[key])).toEqual([
+			'Même largeur',
+			'Même hauteur',
+			'Aligner à gauche',
+			'Aligner au centre',
+			'Aligner à droite',
+			'Aligner en haut',
+			'Aligner au milieu',
+			'Aligner en bas',
+		])
+	})
+})
+
 describe('The names of the faces', () => {
 	const FACES = join(__dirname, '../../assets/avatars/smyley/flat')
 	const stems = readdirSync(FACES)

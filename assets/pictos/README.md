@@ -43,6 +43,14 @@ redistributed in this repository.
 | `ui-avatar-delete.svg` | Delete button of an avatar | `trash-2` | Lucide 0.517.0 | ISC |
 | `ui-zoom-out.svg` | Zoom out button of the zoom controls | `zoom-out` | Lucide 1.55.0 | ISC |
 | `ui-zoom-in.svg` | Zoom in button of the zoom controls | `zoom-in` | Lucide 1.55.0 | ISC |
+| `ui-compose-same-width.svg` | Composition palette, same width | `stretch-horizontal` | Lucide 1.55.0 | ISC |
+| `ui-compose-same-height.svg` | Composition palette, same height | `stretch-vertical` | Lucide 1.55.0 | ISC |
+| `ui-compose-align-left.svg` | Composition palette, align left | `align-start-vertical` | Lucide 1.55.0 | ISC |
+| `ui-compose-align-center.svg` | Composition palette, align center | `align-center-vertical` | Lucide 1.55.0 | ISC |
+| `ui-compose-align-right.svg` | Composition palette, align right | `align-end-vertical` | Lucide 1.55.0 | ISC |
+| `ui-compose-align-top.svg` | Composition palette, align top | `align-start-horizontal` | Lucide 1.55.0 | ISC |
+| `ui-compose-align-middle.svg` | Composition palette, align middle | `align-center-horizontal` | Lucide 1.55.0 | ISC |
+| `ui-compose-align-bottom.svg` | Composition palette, align bottom | `align-end-horizontal` | Lucide 1.55.0 | ISC |
 
 Licenses: see `LICENSE-lucide.txt` (ISC, with MIT portions from Feather) and `LICENSE-tabler.txt` (MIT).
 Replace these placeholders with a final set before the first public release.

@@ -123,3 +123,21 @@ No document, file-format or settings change: the eight commands work on the shap
 ## Open Questions
 
 None that could change the specs or the tasks. The exact drawing of the eight icons is a placeholder choice like the rest of `assets/pictos/`, to be replaced with the final set before the first public release (`assets/pictos/README.md`).
+
+## Apply-step choices
+
+Decisions taken while implementing the tasks, where the spec left a detail open:
+
+- **The palette comes back after a text closes only with the selection again.** Opening a text makes
+  the clicked shape the only selected one (`board-interaction`, "Selecting shapes": a click without
+  Shift makes the clicked shape the only selected one, and `open_for_editing` applies it), so after
+  Escape the selection holds one shape and the palette stays hidden. The scenario "The palette hides
+  while a text is open" is therefore tested as: hidden while the text is open, then hidden after
+  Escape, then shown again once the user Shift-clicks a second shape. Showing it for one shape would
+  contradict "The palette is not shown for one shape".
+- **The order of the work inside one command.** Shapes that are not Bases are applied first, then
+  the Bases are swept nearest-first (D7): a member moved on its own is part of the footprint of its
+  Base in the fixed set, so applying it first keeps the footprints the sweeps read honest.
+- **A Base with no footprint polygon of its own is still a Base.** Only `Role::Container` shapes take
+  part in the non-overlap sweeps; a free shape and a member are aligned and resized freely, as the
+  specs say, and only a member resized on its own is clamped (`member_non_overlap`).
