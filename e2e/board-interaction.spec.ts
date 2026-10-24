@@ -83,8 +83,9 @@ test.describe('Selecting shapes with a click', () => {
 	test('A point of the box outside the ellipse is not inside the Base', async ({ page }) => {
 		await click(page, A_OUTLINE)
 		expect(await selectedIds(page)).toEqual(['A'])
-		// A corner of the box of A, far from its ellipse: the box is not the hit area.
-		await click(page, { x: 105, y: 105 })
+		// A point of the box of A outside its ellipse, more than 3 screen pixels from the outline
+		// and clear of the handles of the selected Base.
+		await click(page, { x: 115, y: 140 })
 		expect(await selectedIds(page)).toEqual([])
 	})
 
@@ -343,7 +344,8 @@ test.describe('Selecting with a rectangle', () => {
 			...BASES_ONLY,
 			shapes: [...BASES_ONLY.shapes, turf('T', 100, 650, 300, 100)],
 		})
-		await dragRect(page, { x: 150, y: 195 }, { x: 550, y: 205 })
+		// From the background above both Bases, across their outlines only.
+		await dragRect(page, { x: 150, y: 40 }, { x: 550, y: 205 })
 		expect((await selectedIds(page)).sort()).toEqual(['A', 'B'])
 	})
 
@@ -371,7 +373,9 @@ test.describe('Selecting with a rectangle', () => {
 		expect((await selectedIds(page)).sort()).toEqual(['m1', 'o1'])
 	})
 
-	test('A rectangle that touches only the inside of a Base does not select it', async ({ page }) => {
+	test('A rectangle that touches only the inside of a Base does not select it', async ({
+		page,
+	}) => {
 		// The press is outside the ellipse of A but in a corner of its box; the rectangle stays in
 		// that gap, so it touches no part of the outline (A is an ellipse, not its box).
 		await press(page, { x: 105, y: 105 })
@@ -572,7 +576,11 @@ test.describe('Selecting with a lasso from anywhere', () => {
 			window.addEventListener('contextmenu', (e) => seen.push(e.defaultPrevented))
 		})
 		// Wherever the press lands: the background, a shape, the inside of a Base.
-		const presses = [await toScreen(page, { x: 800, y: 650 }), await toScreen(page, A_OUTLINE), await toScreen(page, { x: 200, y: 150 })]
+		const presses = [
+			await toScreen(page, { x: 800, y: 650 }),
+			await toScreen(page, A_OUTLINE),
+			await toScreen(page, { x: 200, y: 150 }),
+		]
 		await page.keyboard.down('Control')
 		for (const at of presses) await page.mouse.click(at.x, at.y, { button: 'right' })
 		await page.keyboard.up('Control')

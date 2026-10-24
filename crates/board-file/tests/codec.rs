@@ -41,6 +41,7 @@ fn sample() -> Document {
             non_overlap: false,
             member_non_overlap: false,
             scale_members: false,
+            shadows: true,
         },
         next_id: 2,
         ..Document::default()
@@ -437,8 +438,9 @@ fn the_shadows_setting_survives_a_save_and_an_open() {
     let opened = decode(&save(&doc)).unwrap().document;
     assert!(!opened.settings.shadows);
     // The setting is written with the shapes, in `document.json`.
-    let json = String::from_utf8(entry(&save(&doc), "document.json")).unwrap();
-    assert!(json.contains(r#""shadows":false"#), "{json}");
+    let json: serde_json::Value =
+        serde_json::from_slice(&entry(&save(&doc), "document.json")).unwrap();
+    assert_eq!(json["settings"]["shadows"], serde_json::json!(false));
 }
 
 #[test]

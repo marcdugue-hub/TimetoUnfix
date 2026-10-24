@@ -25,6 +25,13 @@ fn ctrl() -> Mods {
     }
 }
 
+fn alt() -> Mods {
+    Mods {
+        alt: true,
+        ..Mods::default()
+    }
+}
+
 fn shift_ctrl() -> Mods {
     Mods {
         shift: true,
@@ -154,8 +161,11 @@ fn the_rectangle_selects_the_shapes_it_crosses_and_wraps() {
 #[test]
 fn a_rectangle_inside_a_base_selects_members_and_not_the_base() {
     let mut e = scene();
-    // From an empty point inside the ellipse, over both bars, without crossing the outline.
-    drag(&mut e, (140.0, 130.0), (260.0, 245.0));
+    // With Alt held at the press (the inside of a Base belongs to the Base now), from an empty
+    // point inside the ellipse, over both bars, without crossing the outline.
+    press(&mut e, 140.0, 130.0, alt());
+    move_to(&mut e, 260.0, 245.0, mods());
+    release(&mut e, 260.0, 245.0, mods());
     assert_eq!(sorted(&e), ["m1", "o1"]);
 }
 
@@ -424,14 +434,17 @@ fn control_pressed_after_the_press_does_not_turn_a_rectangle_into_a_lasso() {
 }
 
 #[test]
-fn a_control_press_on_a_shape_is_a_plain_press() {
+fn a_control_press_on_a_shape_starts_a_lasso() {
     let mut e = scene();
     press(&mut e, 100.0, 200.0, ctrl());
     let d = move_to(&mut e, 140.0, 200.0, ctrl());
-    assert_eq!(d.brush, None);
+    assert!(
+        matches!(d.brush, Some(Brush::Lasso { .. })),
+        "{:?}",
+        d.brush
+    );
     release(&mut e, 140.0, 200.0, ctrl());
-    assert_eq!(sel(&e), ["A"]);
-    assert_eq!(pos(&e, "A"), (140.0, 100.0));
+    assert_eq!(pos(&e, "A"), (100.0, 100.0));
 }
 
 #[test]
