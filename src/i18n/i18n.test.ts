@@ -41,7 +41,7 @@ describe('Dictionaries', () => {
 	)
 
 	it('holds the name of every defined kind in both languages', () => {
-		expect(kinds).toHaveLength(24)
+		expect(kinds).toHaveLength(25)
 		for (const def of kinds) {
 			expect(dictionaries.en, def.nameKey).toHaveProperty([def.nameKey])
 			expect(dictionaries.fr, def.nameKey).toHaveProperty([def.nameKey])
@@ -54,9 +54,9 @@ describe('Dictionaries', () => {
 		expect(names.filter((k) => !defined.has(k))).toEqual([])
 	})
 
-	it.each(['en', 'fr'] as const)('gives the 24 kinds 24 different names in %s', (language) => {
+	it.each(['en', 'fr'] as const)('gives the 25 kinds 25 different names in %s', (language) => {
 		const names = kinds.map((d) => nameOf(language, d))
-		expect(new Set(names).size).toBe(24)
+		expect(new Set(names).size).toBe(25)
 	})
 
 	it.each(['en', 'fr'] as const)(
@@ -66,7 +66,8 @@ describe('Dictionaries', () => {
 			for (const def of kinds) {
 				const name = nameOf(language, def)
 				if (def.family === 'turf') expect(name, def.key).toBe('Turf')
-				else if (def.family === 'note') expect(name, def.key).toBe('Post-it')
+				else if (def.key === 'postIt') expect(name, def.key).toBe('Post-it')
+				else if (def.family === 'note') expect(['Text', 'Texte'], def.key).toContain(name)
 				else if (def.family === 'person') expect(name, def.key).toBe('Avatar')
 				else expect(name, def.key).toContain(term[def.family])
 			}
@@ -161,6 +162,14 @@ describe('The text controls', () => {
 	it('names the Post-it the same in both languages', () => {
 		expect(dictionaries.fr['kind.postIt']).toBe('Post-it')
 		expect(dictionaries.en['kind.postIt']).toBe('Post-it')
+	})
+
+	it('names the free text Text in English and Texte in French, in a family called Notes', () => {
+		expect(dictionaries.en['kind.text']).toBe('Text')
+		expect(dictionaries.fr['kind.text']).toBe('Texte')
+		for (const language of ['en', 'fr'] as const) {
+			expect(dictionaries[language]['palette.family.note']).toBe('Notes')
+		}
 	})
 })
 

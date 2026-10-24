@@ -77,6 +77,10 @@ export function figure(
 			def.primitive.type === 'ellipse' ? {} : { 'stroke-dasharray': SELECTED_DASH }
 		return [primitive(def, w, h, { ...base, ...dashed, stroke: SELECTION_COLOR, fill: 'none' })]
 	}
+	// A kind with no surface (no fill, no outline, no rim) draws no figure: only its text is
+	// visible, and the selection outline while it is selected (free-text, design D5). Read from
+	// the style, not from the key, so the palette tile can show it too.
+	if (style.fill === undefined && style.stroke === 'none' && !style.rim) return []
 	if (style.rim) {
 		// The double outline of a Forum (V7): the pastel rim under, then the card that hides the
 		// inside half of it, then the black line on the edge, so that the black is the inner line.

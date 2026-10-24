@@ -6,6 +6,7 @@ import { fromDoc, toDoc } from './convert'
 import { plainExtensions, textExtensions } from './extensions'
 import type { TextSpec } from './fit'
 import type { TextCodec, TextLayout } from './layout'
+import { exactText } from './spec'
 
 /** The box of the shape being edited, in document units. */
 export interface EditBox {
@@ -53,11 +54,12 @@ export class TextOverlay {
 	}
 
 	/**
-	 * The height the open shape is drawn with: the document's, or more if its text needs it. Only
-	 * a kind whose text grows its shape (the post-it) is drawn higher; a label never is.
+	 * The height the open shape is drawn with: the document's, or the one its text needs. An auto
+	 * free text takes the exact height, smaller or larger; a fitted text and a Post-it only grow.
 	 */
 	get drawnHeight(): number {
-		return this.spec?.grow ? Math.max(this.box?.h ?? 0, this.height) : (this.box?.h ?? 0)
+		if (!this.spec?.grow) return this.box?.h ?? 0
+		return exactText(this.spec) ? this.height : Math.max(this.box?.h ?? 0, this.height)
 	}
 
 	/** True while the open text is plain: no formatting toolbar is shown for it. */
@@ -173,7 +175,9 @@ export class TextOverlay {
 		if (spec.plain) dom.style.whiteSpace = 'nowrap'
 		dom.setAttribute('data-fontsize', String(size))
 		if (spec.grow) {
-			this.height = Math.max(box.h, this.layout.needed(spec, text, area.w))
+			const needed = this.layout.needed(spec, text, area.w)
+			// An auto free text is exactly as high as its text; a fitted text and a Post-it grow.
+			this.height = exactText(spec) ? needed : Math.max(box.h, needed)
 			element.style.height = `${this.height}px`
 		} else {
 			// A label is cut at the edge of its area: the editor keeps the size of the area.
