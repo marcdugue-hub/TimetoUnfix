@@ -114,17 +114,11 @@ rerun the apply step once with the problem written in the report; second failure
 - **Port 5173**: Playwright has `reuseExistingServer`; a dev server of the owner on 5173 serves
   another checkout and makes tests run the wrong code. An agent once killed it. Never kill it: run
   the tests on another port or report it.
-- **Failing clipboard test (open problem)**: `e2e/clipboard.spec.ts › Copying and cutting shapes ›
-  Copy while a text is open belongs to the text` fails in CI Linux, always in shard 1/2 at position
-  206 (expected `['Plan','Plan']`, received `['Plan']`), about every other run; it passes 5/5 locally on
-  macOS. It is the only test that does a real Ctrl+C then a real Ctrl+V inside the text editor. First
-  guess (parallel workers share the clipboard) was **tried and refuted**: serial mode (draft PR #38) did
-  not help. The failure trace (`gh run download <run> -R marcdugue-hub/TimetoUnfix`, then
-  `playwright-test-results-shard-0/*/error-context.md`) shows a healthy page where the paste inserted
-  nothing, so the likely cause is the real clipboard read right after the copy returning nothing on the
-  runner (timing or permission). Not proven. Ideas to try, one at a time, by the owner's decision:
-  poll until the clipboard holds the text before pasting; paste a synthetic event with `pasteText`
-  as the sibling tests do. Never skip or delete the test.
+- **Clipboard test (solved, PR #40)**: `Copy while a text is open belongs to the text` failed in CI
+  Linux about every other run, and ~60 % of the time on macOS with one worker. The cause was a race in
+  the test (the paste reached the page before ProseMirror had taken the caret), not shared clipboards:
+  serial mode (PR #38) was refuted and closed. The test now waits for the caret before pasting. A
+  "passes locally" claim is only worth something over many repeats (`--repeat-each`).
 - **CI status lies**: `gh pr checks` can show a finished shard as `pending`. Use `wait-ci.sh`, which
   reads the runs of the exact pushed commit.
 - **Shell**: macOS `sed -i` needs `-i ''` (use python or temp files); there is no `timeout`; zsh arrays
@@ -134,6 +128,28 @@ rerun the apply step once with the problem written in the report; second failure
   OpenCode config was tried and did **not** block `git push`: do not rely on it.
 - **Deleted scratch files**: the Claude scratchpad is wiped between sessions; everything the scripts
   need is in `$STATE` (`~/.cache/ttufx-batch`) or in GitHub.
+- **An agent session outlives its client.** `opencode run` can exit with `exit=1` while the session
+  goes on under `opencode serve --service` (it ran the tests and made its commits later). Before
+  rereading a step or rerunning it: `ps -ef | grep -E "opencode run|playwright|vite"`, `git log`,
+  `git status`. `exit=1` without a `BLOCKED:` line is not a failure by itself.
+- **A background command is killed at its time limit** (2 h at most) without the agent stopping.
+  Watch the agent's PID, not only the wrapper. For a long wait, poll with `gh pr checks <pr>` in a
+  loop under `run_in_background` instead of one long foreground command.
+- **A sleeping machine skews durations and timeouts.** After a wake-up, background macOS tasks can push
+  the load to 50-120 (`sysctl -n vm.loadavg`); local suites then fail in unrelated tests. Do not
+  conclude from a local suite under heavy load; let the Linux CI judge.
+- **A test can sit on the edge of a layout clamp.** The text toolbar (`TextToolbar.tsx`) is clamped to
+  the board with an 8 px margin and is wider on the CI runner (394.8 px) than on a Mac (384.1 px), so a
+  centering assertion on an object near the left edge fails only on the runner (PR #43). Measure on the
+  runner before guessing: a throwaway draft PR whose test throws the numbers shows them in
+  `gh run view <run> --log-failed`. The avatar, Base and composition toolbars hold icons only, so their
+  width does not depend on fonts.
+- **Reproducing Linux locally**: copy the repo without `node_modules`, `target`, `.git`, `dist`, `unfix`,
+  add a Playwright config whose `webServer` runs `npx vite --port 5173 --host 127.0.0.1` (the WASM is
+  already built in `src/core-pkg/`), then `docker run --rm --ipc=host -v <copy>:/work -w /work
+  mcr.microsoft.com/playwright:v1.64.0-noble bash -c 'npm ci --ignore-scripts && CI=1 npx playwright
+  test -c <config> --project=chromium <file> -g "<test>"'`. It does not reproduce the runner's fonts.
+- **zsh**: a variable is not word-split (`for c in "npm run x"; do $c` fails; use `bash -c "$c"`).
 - **Reports in French**: agents answer in French because `AGENTS.md` says so; that is fine for the report.
 
 ## Style of the PRs and commits
@@ -142,18 +158,13 @@ Conventional Commits, English. PR title like `feat(zoom): fixed zoom controls wi
 with the user-visible summary, `Closes #<n>`, the batch epic, and the two attribution lines of the
 session reminder. One squash merge per change; never push to `main`.
 
-## Handover snapshot (2026-10-23, may be stale: trust GitHub over this list)
+## State of the UI batch 2026-10-22 (epic #33, closed 2026-10-24)
 
-- Merged: change 1 `smaller-avatars` (#32, PR #35), change 2 `zoom-controls` (#26, PR #36).
-- Change 3 `starter-board` (#27) is complete on `change/starter-board` (PR #37, issue `blocked`): its
-  E2E workflow failed twice on the clipboard test above, which has nothing to do with the change.
-  Draft PR #38 (`fix/clipboard-tests-serial`, serial mode) did **not** fix it: do not merge it. The
-  owner must decide how the clipboard test is dealt with (see the open problem above). Once the test
-  is fixed and merged on `main`: update #37 onto `main` (`git rebase origin/main` in the worktree,
-  `git push --force-with-lease`), `wait-ci.sh change/starter-board`, then
-  `finish.sh 37 27 starter-board base-resize "<note>"`, remove the `blocked` label and say so in the epic.
-  Nothing else of the batch has started after change 3.
-- To do, in this order: change 4 `base-resize` (#28), 5 `base-toolbar` (#29, needs 4), 6 `free-text`
-  (#30), 7 `selection-composition` (#31, needs 4). Their briefs are the issue bodies.
-- Change 4 touches the heart of the Base (members scaled with it, a third switch, non-overlap on
-  resize) and 7 touches selection order and non-overlap: expect the most trouble there; review harder.
+All seven changes are merged on `main`: smaller-avatars (#35), zoom-controls (#36), starter-board (#37),
+base-resize (#41), base-toolbar (#42), free-text (#43), selection-composition (#45). Nothing is left in
+the batch. To run another batch, create an epic and one issue per change (body = brief, ending with the
+`## Progress` checklist), then follow the loop above. Trust GitHub over any list written here.
+
+Lessons of the run: read the propose artifacts against the brief before apply; run the review gate
+after apply and check scenario names against the tests with a script; read the part of the agent's
+report that says whether it wrote the tests first (change 6 did not; change 7 said so for some e2e).
