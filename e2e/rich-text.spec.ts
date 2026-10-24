@@ -635,7 +635,15 @@ test.describe('The free text uses the formatting of a post-it', () => {
 		await expect(toolbar(page)).toBeVisible()
 		const first = await toolbar(page).boundingBox()
 		const box = await screenBox(page, 'T')
-		expect((first?.y ?? 0) + (first?.height ?? 0)).toBeLessThanOrEqual(box.y + 1)
+		const fontInfo = await page.evaluate(() => {
+			const el = document.querySelector('[role="toolbar"], .text-toolbar') as HTMLElement | null
+			return {
+				vw: window.innerWidth,
+				family: el ? getComputedStyle(el).fontFamily : null,
+				loaded: [...document.fonts].map((f) => `${f.family}:${f.status}`),
+			}
+		})
+		throw new Error(`MEASURE ${JSON.stringify({ first, box, fontInfo })}`)
 		// Centered above the free text, within the rounding of the drawing.
 		expect(
 			Math.abs((first?.x ?? 0) + (first?.width ?? 0) / 2 - (box.x + box.w / 2)),
