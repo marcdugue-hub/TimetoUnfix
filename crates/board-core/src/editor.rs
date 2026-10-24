@@ -313,6 +313,8 @@ impl Editor {
                 height,
                 ..
             } => self.text_extent(&id, &text, width, height),
+            // Handled by `editor_compose` (task 3.2).
+            Input::Compose { .. } => {}
             Input::CommitText {
                 text, min_height, ..
             } => self.commit_text(&text, min_height),

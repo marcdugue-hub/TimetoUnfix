@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use tsify::Tsify;
 
 pub mod brush;
+pub mod compose;
 pub mod delta;
 pub mod editor;
 pub mod geometry;
@@ -25,7 +26,7 @@ pub use board_model::{
 pub use delta::{Brush, Camera, Delta, Outline};
 pub use editor::Editor;
 pub use geometry::Pt;
-pub use input::{Input, Mods};
+pub use input::{ComposeCommand, Input, Mods, TextMin};
 pub use richtext::RichText;
 
 /// Undo and redo availability for the test hook: the counts of recorded steps.

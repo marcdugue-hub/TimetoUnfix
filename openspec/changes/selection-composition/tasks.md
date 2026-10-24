@@ -8,8 +8,8 @@
 
 ## 2. The arithmetic of the eight commands
 
-- [ ] 2.1 Write the failing Rust unit tests in `crates/board-core/src/compose.rs` (module `tests`) for the plan of a command: the reference is the first eligible shape, a carried member is skipped and cannot be the reference, the target box of each of the eight commands, the top-left anchoring of a size, a size floored at the minimum of the kind, an avatar skipped by the two size commands, and the text minimum used for a Post-it when it is given; run `npm run test:core` and watch the module fail to compile
-- [ ] 2.2 Implement `compose.rs` (D3) with `ComposeCommand`, the reference rule, the target boxes, the minimum floor and the text minimum, and add `ComposeCommand`, `TextMin` and `Input::Compose` to `crates/board-core/src/input.rs` (D2); run `npm run test:core` until the tests of 2.1 pass and `cargo clippy` stays clean
+- [x] 2.1 Write the failing Rust unit tests in `crates/board-core/src/compose.rs` (module `tests`) for the plan of a command: the reference is the first eligible shape, a carried member is skipped and cannot be the reference, the target box of each of the eight commands, the top-left anchoring of a size, a size floored at the minimum of the kind, an avatar skipped by the two size commands, and the text minimum used for a Post-it when it is given; run `npm run test:core` and watch the module fail to compile
+- [x] 2.2 Implement `compose.rs` (D3) with `ComposeCommand`, the reference rule, the target boxes, the minimum floor and the text minimum, and add `ComposeCommand`, `TextMin` and `Input::Compose` to `crates/board-core/src/input.rs` (D2); run `npm run test:core` until the tests of 2.1 pass and `cargo clippy` stays clean
 
 ## 3. One compose input, one history entry
 
