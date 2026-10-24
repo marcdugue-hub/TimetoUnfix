@@ -13,9 +13,9 @@
 
 ## 3. One compose input, one history entry
 
-- [ ] 3.1 Write the failing Rust unit tests in `crates/board-core/src/editor_tests.rs` for the input: a command changes the shapes and records exactly one entry, undo restores every changed shape and redo restores them exactly, a command that changes nothing records no entry and keeps the redo stack, a command sent during a drag or with a text open changes nothing, the members of a selected Base follow it (offset for a move, `Scale` for a size with `scale_members` on, still when off), and the selection is untouched; run `npm run test:core` and watch them fail
-- [ ] 3.2 Implement `crates/board-core/src/editor_compose.rs` (D5, D6): the guard, the snapshot of the selection and of the members of the selected Bases, the apply and the single `Entry::between`; run `npm run test:core` until 3.1 passes
-- [ ] 3.3 Add the `compose` relay to `src/app/board/gateway.ts` (`compose(command)`, one recorded input, the text minima of D4 measured through `Scene::neededHeight` for the selected Post-its and free texts) and run `npm run typecheck`
+- [x] 3.1 Write the failing Rust unit tests in `crates/board-core/src/editor_tests.rs` for the input: a command changes the shapes and records exactly one entry, undo restores every changed shape and redo restores them exactly, a command that changes nothing records no entry and keeps the redo stack, a command sent during a drag or with a text open changes nothing, the members of a selected Base follow it (offset for a move, `Scale` for a size with `scale_members` on, still when off), and the selection is untouched; run `npm run test:core` and watch them fail
+- [x] 3.2 Implement `crates/board-core/src/editor_compose.rs` (D5, D6): the guard, the snapshot of the selection and of the members of the selected Bases, the apply and the single `Entry::between`; run `npm run test:core` until 3.1 passes
+- [x] 3.3 Add the `compose` relay to `src/app/board/gateway.ts` (`compose(command)`, one recorded input, the text minima of D4 measured through `Scene::neededHeight` for the selected Post-its and free texts) and run `npm run typecheck`
 
 ## 4. The composition palette
 

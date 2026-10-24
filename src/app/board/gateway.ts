@@ -1,18 +1,21 @@
 import type { Editor } from '@tiptap/core'
+import type {
+	Camera,
+	ComposeCommand,
+	Delta,
+	Document,
+	Input,
+	Mods,
+	OpenCode,
+	OpenResult,
+	ShapeDef,
+	Size,
+} from '../../core-pkg/board'
 import init, {
 	Board,
-	type Camera,
-	type Delta,
-	type Document,
-	type Input,
 	link_address,
-	type Mods,
-	type OpenCode,
-	type OpenResult,
 	read_clipboard,
 	read_text,
-	type ShapeDef,
-	type Size,
 	write_text,
 } from '../../core-pkg/board'
 import type { HostAdapter, HostFile, SaveMode } from '../../host'
@@ -480,6 +483,21 @@ export class BoardGateway {
 
 	setBaseFill(fill: string | undefined): void {
 		this.send({ type: 'setBaseFill', fill, t: performance.now() })
+	}
+
+	/**
+	 * The commands of the composition palette: each is one input, and the core makes the one
+	 * history entry (selection-composition, design D8). The page measures the height the text of
+	 * every selected Post-it or free text needs at its current width and hands it over as data,
+	 * because the core has no layout (design D4).
+	 */
+	compose(command: ComposeCommand): void {
+		const textMins: { id: string; width: number; minHeight: number }[] = []
+		for (const o of this.lastDelta?.selection ?? []) {
+			const minHeight = this.scene.neededHeight(o.id, o.w)
+			if (minHeight !== undefined) textMins.push({ id: o.id, width: o.w, minHeight })
+		}
+		this.send({ type: 'compose', command, textMins, t: performance.now() })
 	}
 
 	/** What Enter does: opens the name of the selected avatar. */

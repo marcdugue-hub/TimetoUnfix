@@ -34,7 +34,7 @@ fn rect_of(s: &Shape) -> Rect {
 ///
 /// A kind with no `resize` part (the avatar) keeps its size and only its center follows; the
 /// others are scaled and floored at the minimum of their kind.
-fn member_box(member: &Shape, start: Rect, next: Rect, scale: Scale) -> Rect {
+pub(super) fn member_box(member: &Shape, start: Rect, next: Rect, scale: Scale) -> Rect {
     match definition(&member.kind).and_then(|d| d.resize) {
         Some(spec) => scale_member(rect_of(member), start, next, scale, spec.min_w, spec.min_h),
         None => scale_fixed_center(rect_of(member), start, next, scale),

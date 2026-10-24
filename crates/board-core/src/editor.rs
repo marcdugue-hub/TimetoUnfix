@@ -247,6 +247,7 @@ impl Editor {
                     | Input::SetBaseFill { .. }
                     | Input::EditSelection { .. }
                     | Input::DeleteSelection { .. }
+                    | Input::Compose { .. }
                     | Input::Paste { .. }
             )
         {
@@ -313,8 +314,11 @@ impl Editor {
                 height,
                 ..
             } => self.text_extent(&id, &text, width, height),
-            // Handled by `editor_compose` (task 3.2).
-            Input::Compose { .. } => {}
+            Input::Compose {
+                command,
+                text_mins,
+                ..
+            } => self.compose(command, &text_mins),
             Input::CommitText {
                 text, min_height, ..
             } => self.commit_text(&text, min_height),
@@ -797,6 +801,9 @@ mod avatars;
 
 #[path = "editor_base.rs"]
 mod base;
+
+#[path = "editor_compose.rs"]
+mod composing;
 
 #[cfg(test)]
 #[path = "editor_tests.rs"]
