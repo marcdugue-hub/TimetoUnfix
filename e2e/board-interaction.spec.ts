@@ -344,8 +344,9 @@ test.describe('Selecting with a rectangle', () => {
 			...BASES_ONLY,
 			shapes: [...BASES_ONLY.shapes, turf('T', 100, 650, 300, 100)],
 		})
-		// From the background above both Bases, across their outlines only.
-		await dragRect(page, { x: 150, y: 40 }, { x: 550, y: 205 })
+		// From the background above both Bases, across their outlines only (below the toolbar of
+		// the page, which overlays the top left of the board).
+		await dragRect(page, { x: 150, y: 80 }, { x: 550, y: 205 })
 		expect((await selectedIds(page)).sort()).toEqual(['A', 'B'])
 	})
 

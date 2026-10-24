@@ -462,9 +462,7 @@ test.describe('The fill is chosen among seven swatches', () => {
 		expect((await readHistory(page)).undo).toBe(steps + 1)
 		await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z')
 		expect((await readShape(page, 'A')).fill).toBeUndefined()
-		await page.keyboard.press(
-			process.platform === 'darwin' ? 'Meta+Shift+z' : 'Control+Shift+z',
-		)
+		await page.keyboard.press(process.platform === 'darwin' ? 'Meta+Shift+z' : 'Control+Shift+z')
 		expect((await readShape(page, 'A')).fill).toBe('#ffffff')
 	})
 
