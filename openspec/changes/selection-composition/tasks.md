@@ -41,8 +41,8 @@
 
 ## 7. Undo and redo of every command
 
-- [ ] 7.1 Write the failing Playwright tests in `e2e/undo-redo.spec.ts` for `A composition command is one undo step`: one per command (same width, same height, align left, align center, align right, align top, align middle, align bottom, each undone and redone), the members carried by a Base, a command that changes nothing adds no step, and a command that changes nothing keeps the redo stack; run the file and watch the eleven fail
-- [ ] 7.2 Make the eleven pass without touching the tests: the single `Entry::between` of 3.2 must already cover them; if one fails, fix the core, never the test
+- [x] 7.1 Write the failing Playwright tests in `e2e/undo-redo.spec.ts` for `A composition command is one undo step`: one per command (same width, same height, align left, align center, align right, align top, align middle, align bottom, each undone and redone), the members carried by a Base, a command that changes nothing adds no step, and a command that changes nothing keeps the redo stack; run the file and watch the eleven fail
+- [x] 7.2 Make the eleven pass without touching the tests: the single `Entry::between` of 3.2 must already cover them; if one fails, fix the core, never the test
 
 ## 8. Checks before the apply step ends
 
