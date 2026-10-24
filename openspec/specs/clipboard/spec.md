@@ -7,7 +7,7 @@ Defines how the user repeats and moves shapes: duplicating the selection, and co
 
 ### Requirement: Duplicating the selection
 
-The system SHALL duplicate the selected shapes when the user presses Cmd+D on macOS or Ctrl+D elsewhere, with no confirmation. The copies SHALL replace the selection. A copy has the same kind, size, rotation, text and, for an avatar, the same face and role as its original, and the id of a new shape (see "Shape ids are issued by the document" in `shape-lifecycle`). Duplicating a Base SHALL duplicate its members with it, and the members of the copy belong to the copy. A member duplicated without its Base SHALL belong to the Base whose ellipse holds the center of the copy, in front when several do, and to none otherwise, as for a created shape (see "Membership of a created shape" in `shape-lifecycle`). The copies SHALL be placed 24 document units to the right and 24 down from their originals, as one group. When the non-overlap rule is on and the group holds a Base, the group SHALL be placed beside the footprints of the Bases it would overlap, exactly as a created Base is (see "A created Base is placed beside the Bases it would overlap" in `base-non-overlap`), the whole group moving together as one rigid body; with the rule off, or with no Base in the group, the copies stay where the offset puts them. Copies take their place in the paint order by the layer rank of their kind, and keep the order their originals had among themselves (see "Created shapes take their place in the paint order" in `shape-lifecycle`). The selection after a duplicate is the copies that have no parent among the copies: a copied Base, not the members that came with it. A duplicate SHALL be one undo step. Duplicating with nothing selected, during a drag or while a shape is open for editing SHALL do nothing and SHALL NOT add an undo step. The page SHALL keep the browser from reacting to the shortcut (bookmarking the page).
+The system SHALL duplicate the selected shapes when the user presses Cmd+D on macOS or Ctrl+D elsewhere, with no confirmation. The copies SHALL replace the selection. A copy has the same kind, size, rotation, text, fill and, for an avatar, the same face and role as its original, and the id of a new shape (see "Shape ids are issued by the document" in `shape-lifecycle`). Duplicating a Base SHALL duplicate its members with it, and the members of the copy belong to the copy. A member duplicated without its Base SHALL belong to the Base whose ellipse holds the center of the copy, in front when several do, and to none otherwise, as for a created shape (see "Membership of a created shape" in `shape-lifecycle`). The copies SHALL be placed 24 document units to the right and 24 down from their originals, as one group. When the non-overlap rule is on and the group holds a Base, the group SHALL be placed beside the footprints of the Bases it would overlap, exactly as a created Base is (see "A created Base is placed beside the Bases it would overlap" in `base-non-overlap`), the whole group moving together as one rigid body; with the rule off, or with no Base in the group, the copies stay where the offset puts them. Copies take their place in the paint order by the layer rank of their kind, and keep the order their originals had among themselves (see "Created shapes take their place in the paint order" in `shape-lifecycle`). The selection after a duplicate is the copies that have no parent among the copies: a copied Base, not the members that came with it. A duplicate SHALL be one undo step. Duplicating with nothing selected, during a drag or while a shape is open for editing SHALL do nothing and SHALL NOT add an undo step. The page SHALL keep the browser from reacting to the shortcut (bookmarking the page).
 
 #### Scenario: Duplicate makes an offset copy
 - **WHEN** the user selects a Crew bar outside every Base and presses the duplicate shortcut
@@ -45,6 +45,10 @@ The system SHALL duplicate the selected shapes when the user presses Cmd+D on ma
 - **WHEN** the user duplicates a post-it holding a text and an avatar named "Alice" with the face "alien" and the role Lead
 - **THEN** the new post-it shows the same text, and the new avatar shows "Alice", the face "alien" and the Lead look
 
+#### Scenario: A copy keeps the fill
+- **WHEN** the user selects a Base with the fill `#a6a6a6` and presses the duplicate shortcut
+- **THEN** the new Base has the fill `#a6a6a6` and is drawn with it
+
 #### Scenario: A copy has a new id
 - **WHEN** the user duplicates a shape
 - **THEN** the id of the copy differs from the id of every other shape, including one deleted earlier
@@ -79,7 +83,7 @@ The system SHALL duplicate the selected shapes when the user presses Cmd+D on ma
 
 ### Requirement: Copying and cutting shapes
 
-The system SHALL put the selected shapes on the system clipboard, as one text, when the user presses Cmd+C on macOS or Ctrl+C elsewhere. The members of a selected Base are copied with it. The text holds, for each copied shape: its kind, position, size, rotation, text and, for an avatar, its face and role; which copied shape is the parent of which; and the paint order of the copies. It also holds a mark that identifies this application and the version of the format of the clipboard, so that the application recognizes its own copies. The text SHALL NOT hold the ids of the document, its settings or its history. Copying SHALL NOT change the document, its history, its selection or its camera. Copying with nothing selected SHALL leave the clipboard as it is. Cutting, with Cmd+X on macOS or Ctrl+X elsewhere, SHALL copy as above and then delete the selection as the Delete key does (see "Deleting shapes" in `shape-lifecycle`), as one undo step. While a shape is open for editing, and during a drag, the copy, cut and paste commands belong to the text being edited or SHALL do nothing.
+The system SHALL put the selected shapes on the system clipboard, as one text, when the user presses Cmd+C on macOS or Ctrl+C elsewhere. The members of a selected Base are copied with it. The text holds, for each copied shape: its kind, position, size, rotation, text, fill and, for an avatar, its face and role; which copied shape is the parent of which; and the paint order of the copies. It also holds a mark that identifies this application and the version of the format of the clipboard, so that the application recognizes its own copies. The text SHALL NOT hold the ids of the document, its settings or its history. Copying SHALL NOT change the document, its history, its selection or its camera. Copying with nothing selected SHALL leave the clipboard as it is. Cutting, with Cmd+X on macOS or Ctrl+X elsewhere, SHALL copy as above and then delete the selection as the Delete key does (see "Deleting shapes" in `shape-lifecycle`), as one undo step. While a shape is open for editing, and during a drag, the copy, cut and paste commands belong to the text being edited or SHALL do nothing.
 
 #### Scenario: Copy puts the shapes on the clipboard
 - **WHEN** the user selects a Crew bar and presses the copy shortcut
@@ -92,6 +96,10 @@ The system SHALL put the selected shapes on the system clipboard, as one text, w
 #### Scenario: Copying a Base copies its members
 - **WHEN** the user selects a Base with two members and presses the copy shortcut
 - **THEN** the copy holds three shapes, and the two members have the Base as parent
+
+#### Scenario: The copy holds the fill
+- **WHEN** the user selects a Base with the fill `#bfbfbf` and presses the copy shortcut
+- **THEN** the text on the clipboard holds that fill for the Base
 
 #### Scenario: The copy holds no ids and no settings
 - **WHEN** the user copies a shape and reads the text of the clipboard
@@ -119,7 +127,7 @@ The system SHALL put the selected shapes on the system clipboard, as one text, w
 
 ### Requirement: Pasting shapes
 
-The system SHALL paste the shapes of the system clipboard when the user presses Cmd+V on macOS or Ctrl+V elsewhere, if the clipboard holds a copy made by this application. The text may come from this window, from another window or from another document. Each pasted shape SHALL get a new id, so ids of the copy are never used (see "Shape ids are issued by the document" in `shape-lifecycle`); a parent is kept only between shapes of the pasted group, and a pasted member whose Base is not in the group belongs to the Base whose ellipse holds its center, as for a created shape. The pasted group SHALL be placed so that the center of its bounding box is the document point under the pointer, the last point where the pointer was over the board, or the center of the visible board if the pointer has not been over it. When the non-overlap rule is on and the group holds a Base, it SHALL then be placed beside the Bases it would overlap, as in "Duplicating the selection". The pasted shapes take their place in the paint order by their layer rank. They replace the selection, and the shapes selected are those that have no parent among the pasted shapes. A paste SHALL be one undo step. A clipboard text that is not a copy of this application, that cannot be read, that holds a shape of a kind that has no definition, or that holds more than 10 000 shapes SHALL be ignored as a whole: no shape is added, the selection is kept and no undo step is added. While a shape is open for editing, a paste belongs to the text being edited.
+The system SHALL paste the shapes of the system clipboard when the user presses Cmd+V on macOS or Ctrl+V elsewhere, if the clipboard holds a copy made by this application. The text may come from this window, from another window or from another document. Each pasted shape SHALL get a new id, so ids of the copy are never used (see "Shape ids are issued by the document" in `shape-lifecycle`); a parent is kept only between shapes of the pasted group, and a pasted member whose Base is not in the group belongs to the Base whose ellipse holds its center, as for a created shape. Each pasted shape SHALL keep the fill it was copied with. The pasted group SHALL be placed so that the center of its bounding box is the document point under the pointer, the last point where the pointer was over the board, or the center of the visible board if the pointer has not been over it. When the non-overlap rule is on and the group holds a Base, it SHALL then be placed beside the Bases it would overlap, as in "Duplicating the selection". The pasted shapes take their place in the paint order by their layer rank. They replace the selection, and the shapes selected are those that have no parent among the pasted shapes. A paste SHALL be one undo step. A clipboard text that is not a copy of this application, that cannot be read, that holds a shape of a kind that has no definition, or that holds more than 10 000 shapes SHALL be ignored as a whole: no shape is added, the selection is kept and no undo step is added. While a shape is open for editing, a paste belongs to the text being edited.
 
 #### Scenario: Paste creates the copied shape at the pointer
 - **WHEN** the user copies a Crew bar, moves the pointer over the board to a given point and presses the paste shortcut
@@ -140,6 +148,10 @@ The system SHALL paste the shapes of the system clipboard when the user presses 
 #### Scenario: The pasted layout is kept
 - **WHEN** the user copies two Crew bars that are 100 units apart and pastes them
 - **THEN** the two new bars are 100 units apart, and the center of the box that holds both is under the pointer
+
+#### Scenario: A pasted Base keeps its fill
+- **WHEN** the user copies a Base with the fill `#d4d4d4` and presses the paste shortcut elsewhere
+- **THEN** the pasted Base has the fill `#d4d4d4` and is drawn with it
 
 #### Scenario: A pasted Base is placed beside the Bases it would overlap
 - **WHEN** the non-overlap rule is on and the user pastes a Base with the pointer over another Base
