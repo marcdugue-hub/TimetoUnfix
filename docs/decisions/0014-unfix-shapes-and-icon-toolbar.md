@@ -19,7 +19,7 @@ Layer ranks are in steps of ten: Base 20, Forum 30, Turf 40, Value Stream 50, Go
 
 ## Decision 2: labels never change a shape; only the post-it grows
 
-`grow` is true only for the Post-it. `CommitText` grows a shape and `TextMeasured` raises the minimum size only for a kind with `grow`; a Crew, a Forum, a Turf or a Base is cut at the edge of its label area and keeps its size. `opens_on_create` is true only for the Post-it, so creating a Crew does not open the edit mode, but a double click or Enter does (all 23 kinds carry text; a Base opens on its outline only, because its interior is not hit).
+`grow` is true only for the Post-it. `CommitText` grows a shape and `TextMeasured` raises the minimum size only for a kind with `grow`; a Crew, a Forum, a Turf or a Base is cut at the edge of its label area and keeps its size. `opens_on_create` is true only for the Post-it, so creating a Crew does not open the edit mode, but a double click or Enter does (all 23 kinds carry text; a Base opens anywhere inside its outline since decision 0024).
 
 The label area is the box less the insets of the kind, so that it avoids the pictogram. The drawn text, the fit and the editor overlay all work on that rectangle (rule of 0013 D4 and D5). The font range of a label is 8 to 14. The page sends `TextMeasured` during a resize only for a kind that grows, which keeps the log of a Crew resize free of inputs the core would ignore.
 

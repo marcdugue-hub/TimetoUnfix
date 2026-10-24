@@ -63,7 +63,6 @@ Seeds for `/openspec-explore`. Decisions already taken are in `docs/decisions/`;
 
 ## New questions from the core spike
 
-- A Base is hit by its outline only (3 px); its interior reaches members and the canvas. Does it feel right, or should a press inside an empty Base drag it?
 - Fluidity limit proposed in the spec (8 ms at p95 per move, median frame within 10 % of idle): keep, or change?
 - Clamp compute margin (about 2x after the adaptive bisection): which lever next (reuse of the last separating axis, coarser polygons far from contact, WASM SIMD)?
 - Delta size for a Base with hundreds of members, and whether to batch one call per animation frame.

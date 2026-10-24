@@ -165,3 +165,13 @@ No migration and nothing to roll back in a file: an older document has no `shado
 ## Open Questions
 
 None that change a spec, the approach or the tasks. The choices the brief left open are recorded in D2 (a double click with Alt opens nothing), D4 (no shadow on the palette tiles, the Forum and the avatar cast one, a white Base casts one) and D6 (the words of the switch in both languages).
+
+## Notes from the apply step
+
+Three points of this design did not survive the code and the geometry; the implementation follows the brief and the specs, and this section records how.
+
+- **D4, the shadow flag of a Base.** D4 says `Style.shadow` is false "for the Base rows". With one flag, a Base with a fill could then never cast the shadow that `shape-shadows` requires of it. The flag is therefore **true for the four Bases**: the page still casts nothing for a Base with no fill, because the rule is `style.shadow && the shape has a surface colour`. The free text is the only row with `shadow: false` (it has no surface, and a hand-written fill must not give it one). `the_shadow_is_a_part_of_the_drawn_kinds` states that rule.
+- **"A rectangle that touches only the inside of a Base does not select it".** For a convex outline, a rectangle whose press is on the background and whose pointer ends inside the ellipse always has an edge that crosses the outline, so the literal scenario cannot be drawn. The e2e test presses in the gap between the ellipse and its box (a background point inside the box) and drags inside that gap: the rectangle touches only the inside of the box of the Base, never its outline, and the Base is not selected. That is the reading that keeps the rule the scenario is about (the box is not the hit area of a region selection).
+- **"The pressed shape is selected only if the region reaches it".** A rectangle anchored at the press point always contains that point, so a press *on the surface* of a shape is always inside the region. The test presses 2 screen pixels outside the bar, within the 3-pixel hit margin that still hits it, and drags the rectangle away: the press is a press on the shape, the region never reaches its surface, and nothing is selected. With the same press and a rectangle back over the bar, the bar is selected.
+- **Fixtures.** The e2e helper that fills the defaults of a field added after a fixture was recorded (`withDefaults`) gained `shadows: true`, as it already did for the three other settings. With that, no fixture changed: the four sessions that press inside a Base (`avatars`, `creation-and-deletion`, `full-session`, `unfix-shapes`) still end on the selection their fixture records, and the replay of their committed events reproduces it exactly. Nothing was regenerated.
+

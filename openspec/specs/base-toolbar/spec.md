@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines the small toolbar of a selected Base: when and where it appears, the four buttons that change the type of the Base in place, and the six swatches that give it a grey fill or take it away.
+Defines the small toolbar of a selected Base: when and where it appears, the four buttons that change the type of the Base in place, and the seven swatches that give it a white or grey fill or take it away.
 
 ## Requirements
 
