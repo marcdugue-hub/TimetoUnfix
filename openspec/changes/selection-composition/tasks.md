@@ -2,9 +2,9 @@
 
 ## 1. The order of the selection
 
-- [ ] 1.1 Write the failing Playwright tests in `e2e/board-interaction.spec.ts` for `Selecting shapes › Shift-click appends the shape at the end of the selection`, `Selecting shapes › Removing a shape keeps the order of the others` and `Selecting shapes › A click without Shift starts a new selection`, using `selectedIds` (it reads the delta order); run `npx playwright test e2e/board-interaction.spec.ts --project=chromium` and watch them fail
-- [ ] 1.2 Add the failing Rust unit tests of the brush order in `crates/board-core/src/editor_tests.rs`: a rectangle over two shapes gives them top-edge-then-left-edge order, the same with a lasso and with Shift, and a click on a shape already selected by a brush keeps the order; run `npm run test:core` and watch them fail
-- [ ] 1.3 Sort the ids `Editor::brush_move` builds by `(y, x)` (top edge, then left edge), run `npm run test:core` then the Playwright tests of 1.1, and check the existing rectangle and lasso scenarios stay green
+- [x] 1.1 Write the failing Playwright tests in `e2e/board-interaction.spec.ts` for `Selecting shapes › Shift-click appends the shape at the end of the selection`, `Selecting shapes › Removing a shape keeps the order of the others` and `Selecting shapes › A click without Shift starts a new selection`, using `selectedIds` (it reads the delta order); run `npx playwright test e2e/board-interaction.spec.ts --project=chromium` and watch them fail
+- [x] 1.2 Add the failing Rust unit tests of the brush order in `crates/board-core/src/editor_tests.rs`: a rectangle over two shapes gives them top-edge-then-left-edge order, the same with a lasso and with Shift, and a click on a shape already selected by a brush keeps the order; run `npm run test:core` and watch them fail
+- [x] 1.3 Sort the ids `Editor::brush_move` builds by `(y, x)` (top edge, then left edge), run `npm run test:core` then the Playwright tests of 1.1, and check the existing rectangle and lasso scenarios stay green
 
 ## 2. The arithmetic of the eight commands
 

@@ -38,7 +38,15 @@ impl Editor {
         if let Some(path) = &mut b.path {
             path.push(at, PATH_STEP / self.camera.zoom);
         }
-        let touched = self.touched_by(&b.region());
+        let mut touched = self.touched_by(&b.region());
+        // A brush carries no order: the selection it gives reads from the top edge, then from the
+        // left edge, so that the first selected shape (the reference of the composition palette)
+        // is the top-left-most one, mid-gesture as after the release (selection-composition D1).
+        touched.sort_by(|a, b| {
+            let key = |id: &ShapeId| self.doc.find(id).map_or((f64::MAX, f64::MAX), |s| (s.y, s.x));
+            let (a, b) = (key(a), key(b));
+            a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1))
+        });
         let mut selection = if b.shift {
             b.before.clone()
         } else {

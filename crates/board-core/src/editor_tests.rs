@@ -1461,3 +1461,85 @@ fn a_commit_stores_the_exact_height_of_an_auto_free_text_but_never_shrinks_a_fit
     });
     close(get(&e, "X").h, fitted);
 }
+
+// ---------------------------------------------------------------- the order of the selection
+
+/// Three free Crew bars whose paint order is `p1`, `p2`, `p3` while their spatial order is `p2`
+/// (top), `p1`, `p3` (bottom): a brush carries no order and must read the spatial one.
+fn three_bars() -> Editor {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("p1", "crewBar", None, (600.0, 300.0, 100.0, 40.0)),
+            shape("p2", "crewBar", None, (700.0, 100.0, 100.0, 40.0)),
+            shape("p3", "crewBar", None, (600.0, 500.0, 100.0, 40.0)),
+        ],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    e
+}
+
+/// A lasso through the points, with Control held at the press (as the user draws one).
+fn lasso(e: &mut Editor, points: &[(f64, f64)]) {
+    let (first, rest) = points.split_first().expect("a lasso needs points");
+    down(
+        e,
+        first.0,
+        first.1,
+        Mods {
+            ctrl: true,
+            ..Mods::default()
+        },
+    );
+    for p in rest {
+        mv(e, p.0, p.1);
+    }
+    up(e, first.0, first.1);
+}
+
+const AROUND_P1_AND_P2: [(f64, f64); 5] = [
+    (550.0, 50.0),
+    (850.0, 50.0),
+    (850.0, 380.0),
+    (550.0, 380.0),
+    (550.0, 50.0),
+];
+
+#[test]
+fn a_rectangle_gives_the_shapes_a_top_edge_then_left_edge_order() {
+    let mut e = three_bars();
+    drag(&mut e, (550.0, 50.0), (850.0, 380.0));
+    assert_eq!(sel(&e), ["p2", "p1"]);
+}
+
+#[test]
+fn a_lasso_gives_the_shapes_the_same_order_as_a_rectangle() {
+    let mut e = three_bars();
+    lasso(&mut e, &AROUND_P1_AND_P2);
+    assert_eq!(sel(&e), ["p2", "p1"]);
+}
+
+#[test]
+fn a_shift_brush_appends_the_touched_shapes_in_that_order() {
+    let mut e = three_bars();
+    click(&mut e, 650.0, 520.0);
+    assert_eq!(sel(&e), ["p3"]);
+    down(&mut e, 550.0, 50.0, shift());
+    moves(&mut e, (550.0, 50.0), (850.0, 380.0));
+    up(&mut e, 850.0, 380.0);
+    assert_eq!(sel(&e), ["p3", "p2", "p1"]);
+}
+
+#[test]
+fn a_press_on_a_shape_selected_by_a_brush_keeps_the_order() {
+    let mut e = three_bars();
+    drag(&mut e, (550.0, 50.0), (850.0, 380.0));
+    assert_eq!(sel(&e), ["p2", "p1"]);
+    // The press of a click on a selected shape keeps the selection as it is; the release narrows
+    // it to the pressed shape, which is the rule of board-interaction.
+    down(&mut e, 650.0, 320.0, mods());
+    assert_eq!(sel(&e), ["p2", "p1"]);
+    up(&mut e, 650.0, 320.0);
+    assert_eq!(sel(&e), ["p1"]);
+}

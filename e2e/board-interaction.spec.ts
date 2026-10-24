@@ -97,6 +97,53 @@ test.describe('Selecting shapes', () => {
 		await click(page, A_OUTLINE, { shift: true })
 		expect(await selectedIds(page)).toEqual(['B'])
 	})
+
+	// The order of the selection is the order of the clicks: it is the reference of the
+	// composition palette (`selection-composition`).
+	test('Shift-click appends the shape at the end of the selection', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				bar('A', undefined, 200, 100, 100, 40),
+				bar('B', undefined, 400, 100, 100, 40),
+				bar('C', undefined, 600, 100, 100, 40),
+			],
+		})
+		await click(page, { x: 250, y: 120 })
+		await click(page, { x: 450, y: 120 }, { shift: true })
+		await click(page, { x: 650, y: 120 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['A', 'B', 'C'])
+	})
+
+	test('Removing a shape keeps the order of the others', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				bar('A', undefined, 200, 100, 100, 40),
+				bar('B', undefined, 400, 100, 100, 40),
+				bar('C', undefined, 600, 100, 100, 40),
+			],
+		})
+		await click(page, { x: 250, y: 120 })
+		await click(page, { x: 450, y: 120 }, { shift: true })
+		await click(page, { x: 650, y: 120 }, { shift: true })
+		await click(page, { x: 450, y: 120 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['A', 'C'])
+	})
+
+	test('A click without Shift starts a new selection', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				bar('A', undefined, 200, 100, 100, 40),
+				bar('B', undefined, 400, 100, 100, 40),
+				bar('C', undefined, 600, 100, 100, 40),
+				bar('D', undefined, 800, 100, 100, 40),
+			],
+		})
+		await click(page, { x: 250, y: 120 })
+		await click(page, { x: 450, y: 120 }, { shift: true })
+		await click(page, { x: 650, y: 120 }, { shift: true })
+		await click(page, { x: 850, y: 120 })
+		expect(await selectedIds(page)).toEqual(['D'])
+	})
 })
 
 test.describe('Pointing before dragging', () => {
