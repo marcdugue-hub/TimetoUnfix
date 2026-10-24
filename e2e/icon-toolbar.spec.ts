@@ -48,6 +48,7 @@ const KINDS = [
 	'crewCapability',
 	'avatar',
 	'postIt',
+	'text',
 ]
 
 const tile = (page: Page, kind: string) => page.getByTestId(`palette-${kind}`)
@@ -86,7 +87,7 @@ test.describe('The toolbar shows icons, not text', () => {
 		const names = await page
 			.locator('[data-testid="toolbar"] button, [data-testid="palette"] button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label') ?? ''))
-		expect(names).toHaveLength(6 + 24)
+		expect(names).toHaveLength(6 + 25)
 		expect(names.every((n) => n.trim() !== '')).toBe(true)
 		await expect(page.getByRole('button', { name: 'Open', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible()
@@ -160,7 +161,7 @@ test.describe('The palette is a side panel of tiles grouped by family', () => {
 			['turf', 1],
 			['crew', 7],
 			['person', 1],
-			['note', 1],
+			['note', 2],
 		] as const) {
 			await expect(page.getByTestId(`palette-group-${family}`).locator('button')).toHaveCount(count)
 		}
@@ -463,5 +464,51 @@ test.describe('The avatar tile shows the default smiley', () => {
 			await expect(page.getByTestId('palette-group-person')).toHaveAttribute('aria-label', family)
 			await context.close()
 		}
+	})
+})
+
+test.describe('The Text tile shows lines on a transparent square', () => {
+	const lines = (page: Page) => tile(page, 'text').locator('[data-part="tile-line"]')
+
+	test('The Text tile shows lines and no fill', async ({ page }) => {
+		await expect(lines(page)).toHaveCount(3)
+		await expect(tile(page, 'text').locator('[data-part="body"]')).toHaveCount(0)
+		await expect(tile(page, 'text').locator('[data-part="icon"]')).toHaveCount(0)
+		await expect(tile(page, 'text').locator('rect, ellipse')).toHaveCount(0)
+		const strokes = await lines(page).evaluateAll((nodes) =>
+			nodes.map((n) => n.getAttribute('stroke')),
+		)
+		expect(strokes).toEqual(['#1f1f1f', '#1f1f1f', '#1f1f1f'])
+	})
+
+	test('The Text tile follows the Post-it tile', async ({ page }) => {
+		const keys = await tiles(page).evaluateAll((nodes) =>
+			nodes.map((n) => n.getAttribute('data-testid')?.replace('palette-', '') ?? ''),
+		)
+		expect(keys).toHaveLength(25)
+		expect(keys.indexOf('text')).toBe(keys.indexOf('postIt') + 1)
+		await expect(page.getByTestId('palette-group-note').locator('button')).toHaveCount(2)
+	})
+
+	test('The Text tile arms the creation of a free text', async ({ page }) => {
+		await tile(page, 'text').click()
+		expect(await pressedTools(page)).toEqual(['text'])
+		await click(page, { x: 640, y: 360 })
+		const shapes = await readShapes(page)
+		expect(shapes.map((s) => s.kind)).toEqual(['text'])
+		expect(await pressedTools(page)).toEqual([])
+	})
+
+	test('The Text tile differs from the Post-it tile', async ({ page }) => {
+		await expect(tile(page, 'postIt').locator('[data-part="body"]')).toHaveAttribute(
+			'fill',
+			'#fff3a0',
+		)
+		await expect(tile(page, 'postIt').locator('[data-part="icon"]')).toHaveCount(1)
+		const [note, text] = await Promise.all([
+			tile(page, 'postIt').evaluate((n) => n.innerHTML),
+			tile(page, 'text').evaluate((n) => n.innerHTML),
+		])
+		expect(note).not.toBe(text)
 	})
 })

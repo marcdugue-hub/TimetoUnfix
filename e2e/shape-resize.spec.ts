@@ -6,6 +6,8 @@ import {
 	click,
 	drag,
 	editingId,
+	fontSizeOf,
+	freeText,
 	moveTo,
 	openEditor,
 	outlineOf,
@@ -649,5 +651,130 @@ test.describe('The member scaling is a document setting', () => {
 		await scaleSwitch(page).click()
 		await expect(page.getByTestId('non-overlap-switch')).toHaveAttribute('aria-checked', 'true')
 		await expect(page.getByTestId('member-resize-switch')).toHaveAttribute('aria-checked', 'true')
+	})
+})
+
+test.describe('The handles of a free text change its width or enter its fit mode', () => {
+	const ONE_LINE = 20.8
+	const SENTENCE = 'a b c d e f g h i j'
+	const font = (page: Page, id = 'T') => fontSizeOf(page, id)
+	const exact = async (page: Page, id = 'T') => (await readShape(page, id)).textFit === true
+
+	/** Selects the free text T by a press in the middle of its box. */
+	async function selectFreeText(page: Page): Promise<void> {
+		const s = await readShape(page, 'T')
+		await click(page, { x: s.x + s.w / 2, y: s.y + s.h / 2 })
+		expect(await selectedIds(page)).toEqual(['T'])
+	}
+
+	/** Opens T for editing, at the end of its text. */
+	async function openFreeText(page: Page): Promise<void> {
+		await selectFreeText(page)
+		await page.keyboard.press('Enter')
+		expect(await editingId(page)).toBe('T')
+	}
+
+	test('A selected free text shows eight handles', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 100, 100, { text: 'Plan' })] })
+		await selectFreeText(page)
+		await expect(handles(page)).toHaveCount(8)
+		const box = { x: 100, y: 100, w: 200, h: ONE_LINE }
+		for (const name of NAMES) {
+			const drawn = await handle(page, name).boundingBox()
+			const at = await toScreen(page, handlePoint(name, box))
+			expect(drawn?.width).toBeCloseTo(8, 0)
+			expect(drawn?.height).toBeCloseTo(8, 0)
+			expect((drawn?.x ?? 0) + 4).toBeCloseTo(at.x, 0)
+			expect((drawn?.y ?? 0) + 4).toBeCloseTo(at.y, 0)
+		}
+	})
+
+	test('The width handle keeps the auto mode', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 100, 100, { text: SENTENCE })] })
+		await selectFreeText(page)
+		await drag(page, { x: 300, y: 100 + ONE_LINE / 2 }, { x: 200, y: 100 + ONE_LINE / 2 })
+		expect(await readShape(page, 'T')).toMatchObject({ w: 100 })
+		expect(await exact(page)).toBe(false)
+		expect(await font(page)).toBe(16)
+		// A text typed afterwards wraps and grows the height with no height handle dragged.
+		await openFreeText(page)
+		await page.keyboard.insertText(' et quelques mots de plus')
+		await page.keyboard.press('Escape')
+		expect((await readShape(page, 'T')).h).toBeGreaterThan(ONE_LINE)
+		expect(await exact(page)).toBe(false)
+	})
+
+	test('The height handle enters the fit mode', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 100, 100, { text: 'mot' })] })
+		await selectFreeText(page)
+		await drag(page, { x: 200, y: 100 + ONE_LINE }, { x: 200, y: 180 + ONE_LINE })
+		const shape = await readShape(page, 'T')
+		expect(Math.abs(shape.h - (ONE_LINE + 80))).toBeLessThan(0.2)
+		expect(await exact(page)).toBe(true)
+		expect(await font(page)).toBeGreaterThan(16)
+	})
+
+	test('Shift keeps the ratio and enters the fit mode', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 100, 100)] })
+		await selectFreeText(page)
+		await page.keyboard.down('Shift')
+		await drag(page, { x: 300, y: 100 + ONE_LINE }, { x: 400, y: 141.6 + ONE_LINE })
+		await page.keyboard.up('Shift')
+		const shape = await readShape(page, 'T')
+		expect(shape.w / shape.h).toBeCloseTo(200 / ONE_LINE, 2)
+		expect(await exact(page)).toBe(true)
+	})
+
+	test('Alt resizes a free text about its center', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 100, 100, { text: 'Plan' })] })
+		await selectFreeText(page)
+		await page.keyboard.down('Alt')
+		await drag(page, { x: 300, y: 100 + ONE_LINE / 2 }, { x: 340, y: 100 + ONE_LINE / 2 })
+		await page.keyboard.up('Alt')
+		const shape = await readShape(page, 'T')
+		expect(shape.w).toBe(280)
+		expect(shape.x + shape.w / 2).toBeCloseTo(200, 0)
+		expect(await font(page)).toBe(16)
+		expect(await exact(page)).toBe(false)
+	})
+
+	test('Escape cancels a free text resize and its mode', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 100, 100, { text: 'Plan' })] })
+		await selectFreeText(page)
+		const before = await readShape(page, 'T')
+		await press(page, { x: 200, y: 100 + ONE_LINE })
+		await moveTo(page, { x: 200, y: 200 + ONE_LINE })
+		expect(await exact(page)).toBe(true)
+		await pressEscape(page)
+		await release(page)
+		const back = await readShape(page, 'T')
+		expect(back.w).toBe(before.w)
+		expect(Math.abs(back.h - ONE_LINE)).toBeLessThan(0.2)
+		expect(await exact(page)).toBe(false)
+		expect(await font(page)).toBe(16)
+		// It wraps and grows again as in the auto mode.
+		await openFreeText(page)
+		await page.keyboard.insertText(' et quelques mots de plus')
+		await page.keyboard.press('Escape')
+		expect((await readShape(page, 'T')).h).toBeGreaterThan(ONE_LINE)
+	})
+
+	test('A free text stops at 40 wide', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 100, 100, { text: 'Plan' })] })
+		await selectFreeText(page)
+		await drag(page, { x: 300, y: 100 + ONE_LINE / 2 }, { x: -300, y: 100 + ONE_LINE / 2 })
+		expect(await readShape(page, 'T')).toMatchObject({ x: 100, w: 40 })
+	})
+
+	test('A small movement on a handle is a click', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 100, 100, { text: 'Plan' })] })
+		await selectFreeText(page)
+		const steps = (await readHistory(page)).undo
+		await press(page, { x: 200, y: 100 + ONE_LINE })
+		await moveTo(page, { x: 200, y: 103 + ONE_LINE }, 1)
+		await release(page)
+		expect(await readShape(page, 'T')).toMatchObject({ x: 100, w: 200 })
+		expect(await exact(page)).toBe(false)
+		expect((await readHistory(page)).undo).toBe(steps)
 	})
 })

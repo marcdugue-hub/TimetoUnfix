@@ -1,0 +1,620 @@
+import type { Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
+import {
+	armTool,
+	bar,
+	base,
+	brokenWords,
+	click,
+	drag,
+	dragShapeBy,
+	drawnOrder,
+	editingId,
+	editorSelection,
+	fontSizeOf,
+	freeText,
+	lineStarts,
+	modifier,
+	moveTo,
+	openEditor,
+	outlineOf,
+	part,
+	postIt,
+	press,
+	pressEscape,
+	pressedTools,
+	readDocument,
+	readShape,
+	readShapes,
+	redo,
+	release,
+	screenBox,
+	seed,
+	selectedIds,
+	textBox,
+	toScreen,
+	undo,
+	wheel,
+	words,
+} from './helpers'
+
+/** One line of the auto mode: the font size of 16 with a line height of 1.3. */
+const ONE_LINE = 20.8
+/** A sentence of ten words that fits on one line in a free text 200 wide at font 16. */
+const SENTENCE = 'a b c d e f g h i j'
+
+const shapeOf = (page: Page, id = 'T') => readShape(page, id)
+const font = (page: Page, id = 'T') => fontSizeOf(page, id)
+const isFitted = async (page: Page, id = 'T') => (await readShape(page, id)).textFit === true
+const textOf = async (page: Page, id = 'T') => (await readShape(page, id)).text
+
+/** The document point of the middle of the box of a shape. */
+async function center(page: Page, id = 'T') {
+	const s = await readShape(page, id)
+	return { x: s.x + s.w / 2, y: s.y + s.h / 2 }
+}
+
+/** Selects the free text T by a press in the middle of its box. */
+async function selectT(page: Page): Promise<void> {
+	await click(page, await center(page))
+	expect(await selectedIds(page)).toEqual(['T'])
+}
+
+/** Selects the free text T and opens it with Enter; the caret is at the end of its text. */
+async function openT(page: Page): Promise<void> {
+	await selectT(page)
+	await page.keyboard.press('Enter')
+	expect(await editingId(page)).toBe('T')
+}
+
+/** Leaves the edit mode and returns the text of T as the document holds it. */
+async function leaveT(page: Page): Promise<string | undefined> {
+	await page.keyboard.press('Escape')
+	expect(await editingId(page)).toBeNull()
+	return textOf(page)
+}
+
+/** The accelerator shortcut of the platform (Cmd on macOS, Ctrl elsewhere). */
+async function accel(page: Page, keys: string): Promise<void> {
+	await page.keyboard.press(`${await modifier(page)}+${keys}`)
+}
+
+/** Selects the `n` characters before the caret and waits until the editor knows it. */
+async function selectBack(page: Page, n: number): Promise<void> {
+	for (let i = 0; i < n; i++) await page.keyboard.press('Shift+ArrowLeft')
+	await expect.poll(async () => (await editorSelection(page))?.text.length).toBe(n)
+}
+
+/** Replaces the whole text of the open free text with `text`. */
+async function retype(page: Page, text: string): Promise<void> {
+	await accel(page, 'a')
+	await page.keyboard.insertText(text)
+}
+
+/** A height of the document that a browser layout may round: within a tenth of a unit. */
+function expectHeight(actual: number | undefined, expected: number): void {
+	expect(actual).toBeDefined()
+	expect(Math.abs((actual ?? 0) - expected)).toBeLessThan(0.2)
+}
+
+test.beforeEach(async ({ page }) => {
+	await openEditor(page)
+})
+
+test.describe('A free text is a free shape with no fill and no outline', () => {
+	test('A free text moves alone over a Base', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 400, 400),
+				bar('m1', 'A', 150, 180, 100, 40),
+				freeText('T', 150, 300, { text: 'Plan' }),
+			],
+		})
+		await drag(page, { x: 250, y: 310 }, { x: 250, y: 410 })
+		expect(await shapeOf(page)).toMatchObject({ x: 150, y: 400 })
+		expect(await readShape(page, 'A')).toMatchObject({ x: 100, y: 100 })
+		expect(await readShape(page, 'm1')).toMatchObject({ x: 150, y: 180 })
+	})
+
+	test('A free text is hit on its whole box', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 100, 100, { text: 'Plan' })] })
+		// The word is about 35 units wide: the point is on the empty part of the box.
+		await click(page, { x: 280, y: 110 })
+		expect(await selectedIds(page)).toEqual(['T'])
+	})
+
+	test('A free text created inside a Base is not a member', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100, 400, 400)] })
+		await armTool(page, 'text')
+		await click(page, { x: 300, y: 300 })
+		await pressEscape(page)
+		const created = (await readShapes(page)).find((s) => s.kind === 'text')
+		expect(created?.parent).toBeUndefined()
+		await dragShapeBy(page, 'A', { x: 100, y: 0 }, outlineOf(await readShape(page, 'A')))
+		expect(await readShape(page, 'A')).toMatchObject({ x: 200, y: 100 })
+		expect(await readShape(page, created?.id ?? '')).toMatchObject({
+			x: created?.x,
+			y: created?.y,
+		})
+	})
+
+	test('A free text stays in front of a Post-it', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100)] })
+		await armTool(page, 'text')
+		await click(page, { x: 200, y: 200 })
+		await pressEscape(page)
+		const created = (await readShapes(page)).find((s) => s.kind === 'text')
+		expect(created).toBeDefined()
+		expect(await drawnOrder(page)).toEqual(['P', created?.id])
+		await click(page, { x: 280, y: 200 })
+		expect(await selectedIds(page)).toEqual([created?.id])
+	})
+
+	test('A free text has neither fill nor outline', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 100, 100, { text: 'Plan' })] })
+		await expect(page.getByTestId('text-T')).toHaveText('Plan')
+		await expect(part(page, 'T', 'body')).toHaveCount(0)
+		await expect(part(page, 'T', 'fill')).toHaveCount(0)
+		await expect(page.getByTestId('shape-T').locator('rect, ellipse')).toHaveCount(0)
+	})
+
+	test('Delete removes a selected free text', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 100, 100, { text: 'Plan' })] })
+		await selectT(page)
+		await page.keyboard.press('Delete')
+		expect(await readShapes(page)).toEqual([])
+		await expect(page.getByTestId('shape-T')).toHaveCount(0)
+	})
+})
+
+test.describe('A created free text opens for editing', () => {
+	test('A created free text is open for editing', async ({ page }) => {
+		await armTool(page, 'text')
+		await click(page, { x: 400, y: 300 })
+		const created = (await readShapes(page))[0]
+		expect(created).toMatchObject({
+			kind: 'text',
+			x: 300,
+			y: 300 - ONE_LINE / 2,
+			w: 200,
+			h: ONE_LINE,
+		})
+		expect(await selectedIds(page)).toEqual([created?.id])
+		expect(await pressedTools(page)).toEqual([])
+		expect(await editingId(page)).toBe(created?.id)
+		await expect(page.getByTestId('text-editor-input')).toBeFocused()
+	})
+
+	test('Typing right after creation loses no character', async ({ page }) => {
+		await armTool(page, 'text')
+		await click(page, { x: 400, y: 300 })
+		await page.keyboard.type('Bonjour')
+		await page.keyboard.press('Escape')
+		expect((await readShapes(page))[0]?.text).toBe('Bonjour')
+	})
+
+	test('An empty free text is kept', async ({ page }) => {
+		await armTool(page, 'text')
+		await click(page, { x: 400, y: 300 })
+		await page.keyboard.press('Escape')
+		const shapes = await readShapes(page)
+		expect(shapes).toHaveLength(1)
+		expect(shapes[0]?.text).toBeUndefined()
+		expect(await selectedIds(page)).toEqual([shapes[0]?.id])
+		expect(await editingId(page)).toBeNull()
+		expectHeight(shapes[0]?.h, ONE_LINE)
+	})
+
+	test('A new free text is left aligned and dark grey', async ({ page }) => {
+		await armTool(page, 'text')
+		await click(page, { x: 400, y: 300 })
+		await page.keyboard.type('Plan')
+		await page.keyboard.press('Escape')
+		const id = (await readShapes(page))[0]?.id ?? ''
+		expect((await readShapes(page))[0]?.text).toBe('Plan')
+		const box = await screenBox(page, id)
+		const letters = await page.evaluate((shapeId) => {
+			const root = document.querySelector(`[data-testid="text-${shapeId}"]`)
+			if (!root) return null
+			const range = document.createRange()
+			range.selectNodeContents(root)
+			const r = range.getBoundingClientRect()
+			return { x: r.left, color: getComputedStyle(root).color }
+		}, id)
+		expect(letters?.x ?? Number.NaN).toBeGreaterThanOrEqual(box.x - 1)
+		expect(letters?.x ?? Number.NaN).toBeLessThanOrEqual(box.x + 4)
+		expect(letters?.color).toBe('rgb(31, 31, 31)')
+	})
+})
+
+test.describe('In the auto mode the text wraps and the height follows it', () => {
+	test('The auto font size is 16', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 100, 100, { text: 'Plan' })] })
+		expect(await font(page)).toBe(16)
+		await selectT(page)
+		await drag(page, { x: 300, y: 110 }, { x: 200, y: 110 })
+		expect((await shapeOf(page)).w).toBe(100)
+		expect(await font(page)).toBe(16)
+	})
+
+	test('The height follows the wrapped text', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 100, 100)] })
+		await openT(page)
+		await page.keyboard.type('un')
+		await page.keyboard.press('Enter')
+		await page.keyboard.type('deux')
+		await page.keyboard.press('Enter')
+		await page.keyboard.type('trois')
+		await leaveT(page)
+		const shape = await shapeOf(page)
+		expect(shape.text).toBe('un\ndeux\ntrois')
+		expectHeight(shape.h, 3 * ONE_LINE)
+		const box = await screenBox(page, 'T')
+		const drawn = await textBox(page, 'T')
+		expect((drawn?.y ?? 0) + (drawn?.h ?? 0)).toBeLessThanOrEqual(box.y + box.h + 1)
+	})
+
+	test('Erasing text gives the one-line height back', async ({ page }) => {
+		await seed(page, {
+			shapes: [freeText('T', 100, 100, { h: 3 * ONE_LINE, text: 'un\ndeux\ntrois' })],
+		})
+		await openT(page)
+		await retype(page, 'Plan')
+		expect(await leaveT(page)).toBe('Plan')
+		expectHeight((await shapeOf(page)).h, ONE_LINE)
+	})
+
+	test('An empty free text is one line high', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 100, 100, { text: 'Plan' })] })
+		await openT(page)
+		await accel(page, 'a')
+		await page.keyboard.press('Backspace')
+		expect(await leaveT(page)).toBeUndefined()
+		expectHeight((await shapeOf(page)).h, ONE_LINE)
+	})
+
+	test('A narrower box wraps the words and grows', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 100, 100, { text: SENTENCE })] })
+		expectHeight((await shapeOf(page)).h, ONE_LINE)
+		await selectT(page)
+		await drag(page, { x: 300, y: 110 }, { x: 200, y: 110 })
+		expect((await shapeOf(page)).w).toBe(100)
+		expect((await shapeOf(page)).h).toBeGreaterThan(ONE_LINE)
+		expect(await brokenWords(page, '[data-testid="text-T"]')).toEqual([])
+		expect((await lineStarts(page, '[data-testid="text-T"]')).length).toBeGreaterThan(1)
+	})
+
+	test('A long word breaks at the edge', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 100, 100)] })
+		await openT(page)
+		await page.keyboard.insertText('a'.repeat(80))
+		await leaveT(page)
+		const box = await screenBox(page, 'T')
+		const drawn = await textBox(page, 'T')
+		if (!drawn) throw new Error('no text drawn')
+		expect(drawn.x).toBeGreaterThanOrEqual(box.x - 1)
+		expect(drawn.x + drawn.w).toBeLessThanOrEqual(box.x + box.w + 1)
+		expect(drawn.y + drawn.h).toBeLessThanOrEqual(box.y + box.h + 1)
+		expect((await shapeOf(page)).h).toBeGreaterThan(ONE_LINE)
+	})
+
+	test('A heading is larger than the text', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 100, 100)] })
+		await openT(page)
+		await page.keyboard.type('# Titre')
+		expect(await leaveT(page)).toBe('# Titre')
+		const heading = page.getByTestId('text-T').locator('h1')
+		await expect(heading).toHaveText('Titre')
+		const size = await heading.evaluate((n) => Number.parseFloat(getComputedStyle(n).fontSize))
+		expect(size).toBeGreaterThan(16)
+		const box = await screenBox(page, 'T')
+		const drawn = await textBox(page, 'T')
+		expect((drawn?.y ?? 0) + (drawn?.h ?? 0)).toBeLessThanOrEqual(box.y + box.h + 1)
+	})
+})
+
+test.describe('The width handles change the width only', () => {
+	test('The right handle narrows an auto free text and the box gets taller', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 100, 100, { text: SENTENCE })] })
+		await selectT(page)
+		await drag(page, { x: 300, y: 110 }, { x: 200, y: 110 })
+		const shape = await shapeOf(page)
+		expect(shape).toMatchObject({ x: 100, w: 100 })
+		expect(shape.h).toBeGreaterThan(ONE_LINE)
+		expect(await font(page)).toBe(16)
+	})
+
+	test('The left handle keeps the right edge', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 100, 100, { text: 'Plan' })] })
+		await selectT(page)
+		await drag(page, { x: 100, y: 110 }, { x: 60, y: 110 })
+		expect(await shapeOf(page)).toMatchObject({ x: 60, w: 240 })
+		expect(await font(page)).toBe(16)
+	})
+
+	test('A width handle keeps a fitted free text fitted', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 100, 100, { text: 'mot' })] })
+		await selectT(page)
+		// The bottom handle: the box is 120.8 high and fitted.
+		await drag(page, { x: 200, y: 120.8 }, { x: 200, y: 220.8 })
+		const fitted = await shapeOf(page)
+		const before = await font(page)
+		expect(await isFitted(page)).toBe(true)
+		// The right handle, 60 to the left: still fitted at the height the drag gave.
+		await drag(page, { x: 300, y: 160 }, { x: 240, y: 160 })
+		const narrowed = await shapeOf(page)
+		expect(await isFitted(page)).toBe(true)
+		expectHeight(narrowed.h, fitted.h)
+		expect(await font(page)).toBeLessThanOrEqual(before ?? 0)
+	})
+
+	test('The width stops at 40', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 100, 100, { text: 'Plan' })] })
+		await selectT(page)
+		await drag(page, { x: 300, y: 110 }, { x: -300, y: 110 })
+		expect(await shapeOf(page)).toMatchObject({ x: 100, w: 40 })
+	})
+})
+
+test.describe('Dragging a height handle enters the fit mode', () => {
+	test('The bottom handle enters the fit mode', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 100, 100)] })
+		await selectT(page)
+		await drag(page, { x: 200, y: 120.8 }, { x: 200, y: 220.8 })
+		const shape = await shapeOf(page)
+		expect(shape.w).toBe(200)
+		expectHeight(shape.h, 120.8)
+		expect(await isFitted(page)).toBe(true)
+		expect(await font(page)).toBeGreaterThan(16)
+	})
+
+	test('The top handle enters the fit mode', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 100, 100, { text: 'mot' })] })
+		await selectT(page)
+		await drag(page, { x: 200, y: 100 }, { x: 200, y: 40 })
+		const shape = await shapeOf(page)
+		expectHeight(shape.y + shape.h, 120.8)
+		expectHeight(shape.h, ONE_LINE + 60)
+		expect(await isFitted(page)).toBe(true)
+		expect(await font(page)).toBeGreaterThan(16)
+	})
+
+	test('A corner enters the fit mode', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 100, 100)] })
+		await selectT(page)
+		await drag(page, { x: 300, y: 120.8 }, { x: 350, y: 160 })
+		const shape = await shapeOf(page)
+		expect(shape.w).toBe(250)
+		expectHeight(shape.h, 60)
+		expect(await isFitted(page)).toBe(true)
+	})
+
+	test('A larger fitted box gives a larger font', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 100, 100, { text: 'mot' })] })
+		await selectT(page)
+		await drag(page, { x: 200, y: 120.8 }, { x: 200, y: 160.8 })
+		const first = await font(page)
+		await drag(page, { x: 200, y: 160 }, { x: 200, y: 220 })
+		const second = await font(page)
+		expect(first).not.toBeNull()
+		expect(second).not.toBeNull()
+		expect(second).toBeGreaterThan(first ?? 0)
+		for (const size of [first ?? 0, second ?? 0]) {
+			expect(Number.isInteger(size)).toBe(true)
+			expect(size).toBeGreaterThanOrEqual(8)
+			expect(size).toBeLessThanOrEqual(72)
+		}
+	})
+
+	test('A fitted box grows when even 8 does not fit', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 100, 100, { h: 600, text: words(120) })] })
+		await click(page, { x: 200, y: 400 })
+		expect(await selectedIds(page)).toEqual(['T'])
+		// The bottom handle, dragged up so that the box would be 50 high.
+		await drag(page, { x: 200, y: 700 }, { x: 200, y: 150 })
+		const shape = await shapeOf(page)
+		expect(shape.y).toBe(100)
+		expect(shape.h).toBeGreaterThan(50)
+		expect(await font(page)).toBe(8)
+		const box = await screenBox(page, 'T')
+		const drawn = await textBox(page, 'T')
+		expect((drawn?.y ?? 0) + (drawn?.h ?? 0)).toBeLessThanOrEqual(box.y + box.h + 1)
+	})
+
+	test('Erasing does not shrink a fitted box', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 100, 100, { h: 600, text: words(120) })] })
+		await click(page, { x: 200, y: 400 })
+		await drag(page, { x: 200, y: 700 }, { x: 200, y: 650 })
+		const grown = (await shapeOf(page)).h
+		await openT(page)
+		await retype(page, 'court')
+		await leaveT(page)
+		expectHeight((await shapeOf(page)).h, grown)
+	})
+
+	test('Typing in a fitted free text fits the font again', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 100, 100, { text: 'mot' })] })
+		await selectT(page)
+		await drag(page, { x: 200, y: 120.8 }, { x: 200, y: 700 })
+		expect(await font(page)).toBe(72)
+		await openT(page)
+		await page.keyboard.insertText(` ${words(50)}`)
+		await leaveT(page)
+		expect(await font(page)).toBeLessThan(72)
+		const box = await screenBox(page, 'T')
+		const drawn = await textBox(page, 'T')
+		expect((drawn?.y ?? 0) + (drawn?.h ?? 0)).toBeLessThanOrEqual(box.y + box.h + 1)
+	})
+
+	test('There is no way back to the auto mode', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 100, 100, { text: 'mot' })] })
+		await selectT(page)
+		await drag(page, { x: 200, y: 120.8 }, { x: 200, y: 220.8 })
+		const fitted = await shapeOf(page)
+		await drag(page, { x: 300, y: 160 }, { x: 240, y: 160 })
+		await openT(page)
+		await page.keyboard.insertText(' plan')
+		await leaveT(page)
+		expect(await isFitted(page)).toBe(true)
+		expectHeight((await shapeOf(page)).h, fitted.h)
+	})
+
+	test('Escape cancels a height drag and its mode', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 100, 100)] })
+		await selectT(page)
+		await press(page, { x: 200, y: 120.8 })
+		await moveTo(page, { x: 200, y: 220.8 })
+		expect(await isFitted(page)).toBe(true)
+		await pressEscape(page)
+		await release(page)
+		expect(await shapeOf(page)).toMatchObject({ x: 100, y: 100, w: 200 })
+		expectHeight((await shapeOf(page)).h, ONE_LINE)
+		expect(await isFitted(page)).toBe(false)
+		expect(await font(page)).toBe(16)
+		await openT(page)
+		await page.keyboard.insertText(words(60))
+		await leaveT(page)
+		expect((await shapeOf(page)).h).toBeGreaterThan(ONE_LINE)
+		await openT(page)
+		await retype(page, 'Plan')
+		await leaveT(page)
+		expectHeight((await shapeOf(page)).h, ONE_LINE)
+	})
+
+	test('The fitted font size is not stored', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 100, 100, { text: 'mot' })] })
+		await selectT(page)
+		await drag(page, { x: 200, y: 120.8 }, { x: 200, y: 220.8 })
+		const shape = await shapeOf(page)
+		expect(shape.textFit).toBe(true)
+		expect(shape).toMatchObject({ text: 'mot', x: 100, y: 100, w: 200 })
+		expect(Object.keys(shape).filter((k) => /font/i.test(k))).toEqual([])
+		expect(JSON.stringify(await readDocument(page))).not.toMatch(/font/i)
+	})
+})
+
+test.describe('The free text is drawn and edited with the formatting of a post-it', () => {
+	test('Formatting is kept after leaving the edit mode', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 100, 100)] })
+		await openT(page)
+		await page.keyboard.type('word')
+		await selectBack(page, 4)
+		await accel(page, 'b')
+		expect(await leaveT(page)).toBe('**word**')
+		await expect(page.getByTestId('text-T').locator('strong')).toHaveText('word')
+	})
+
+	test('A press on the text selects the free text', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 100, 100, { text: '**Titre** du plan' })] })
+		const strong = await page.getByTestId('text-T').locator('strong').boundingBox()
+		if (!strong) throw new Error('no text drawn')
+		await page.mouse.click(strong.x + strong.width / 2, strong.y + strong.height / 2)
+		expect(await selectedIds(page)).toEqual(['T'])
+		expect(await editingId(page)).toBeNull()
+	})
+
+	test('A double click opens a free text', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 100, 100, { text: 'Alpha' })] })
+		const at = await toScreen(page, { x: 200, y: 110 })
+		await page.mouse.dblclick(at.x, at.y)
+		expect(await editingId(page)).toBe('T')
+		await page.keyboard.type('Beta')
+		expect(await leaveT(page)).toBe('AlphaBeta')
+	})
+
+	test('The formatting toolbar follows a free text', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 500, 300, { text: 'Alpha' })] })
+		await openT(page)
+		const toolbar = page.getByTestId('text-toolbar')
+		await expect(toolbar).toBeVisible()
+		const bar = await toolbar.boundingBox()
+		const box = await screenBox(page, 'T')
+		expect((bar?.y ?? 0) + (bar?.height ?? 0)).toBeLessThanOrEqual(box.y + 1)
+		expect((bar?.x ?? 0) + (bar?.width ?? 0) / 2).toBeCloseTo(box.x + box.w / 2, 0)
+		const before = await toolbar.boundingBox()
+		await wheel(page, { x: 600, y: 400 }, { x: 40 })
+		await expect(toolbar).toBeVisible()
+		const after = await toolbar.boundingBox()
+		expect((before?.x ?? 0) - (after?.x ?? 0)).toBeCloseTo(40, 0)
+	})
+
+	test('A link is created in a free text', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 100, 100, { text: 'unFIX' })] })
+		await openT(page)
+		await selectBack(page, 5)
+		await page.getByTestId('toolbar-link').click()
+		const input = page.getByTestId('toolbar-link-input')
+		await input.fill('https://unfix.com')
+		await input.press('Enter')
+		expect(await leaveT(page)).toBe('[unFIX](https://unfix.com)')
+	})
+})
+
+test.describe('One gesture of a free text is one undo step', () => {
+	test('Undo of a free text gives back the empty box, then removes it', async ({ page }) => {
+		await armTool(page, 'text')
+		await click(page, { x: 400, y: 300 })
+		await page.keyboard.type('Plan')
+		await page.keyboard.press('Escape')
+		const id = (await readShapes(page))[0]?.id ?? ''
+		await undo(page)
+		const emptied = await readShape(page, id)
+		expect(emptied.text).toBeUndefined()
+		expectHeight(emptied.h, ONE_LINE)
+		await undo(page)
+		expect(await readShapes(page)).toEqual([])
+	})
+
+	test('Undo of a wrapped text gives back the one-line height', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 100, 100)] })
+		await openT(page)
+		await page.keyboard.insertText(words(30))
+		await leaveT(page)
+		expect((await shapeOf(page)).h).toBeGreaterThan(ONE_LINE)
+		await undo(page)
+		const back = await shapeOf(page)
+		expect(back.text).toBeUndefined()
+		expectHeight(back.h, ONE_LINE)
+	})
+
+	test('Undo of a width resize gives back the width and the height', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 100, 100, { text: SENTENCE })] })
+		await selectT(page)
+		await drag(page, { x: 300, y: 110 }, { x: 200, y: 110 })
+		expect((await shapeOf(page)).h).toBeGreaterThan(ONE_LINE)
+		await undo(page)
+		expect(await shapeOf(page)).toMatchObject({ x: 100, w: 200 })
+		expectHeight((await shapeOf(page)).h, ONE_LINE)
+	})
+
+	test('Undo of a height drag gives back the auto mode', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 100, 100, { text: 'mot' })] })
+		await selectT(page)
+		await drag(page, { x: 200, y: 120.8 }, { x: 200, y: 220.8 })
+		expect(await isFitted(page)).toBe(true)
+		await undo(page)
+		const back = await shapeOf(page)
+		expect(back.w).toBe(200)
+		expectHeight(back.h, ONE_LINE)
+		expect(back.textFit).toBeUndefined()
+		expect(await font(page)).toBe(16)
+		await openT(page)
+		await page.keyboard.insertText(words(60))
+		await leaveT(page)
+		expect((await shapeOf(page)).h).toBeGreaterThan(ONE_LINE)
+	})
+
+	test('Redo gives back the fitted box', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 100, 100, { text: 'mot' })] })
+		await selectT(page)
+		await drag(page, { x: 200, y: 120.8 }, { x: 200, y: 220.8 })
+		const fitted = await shapeOf(page)
+		const size = await font(page)
+		await undo(page)
+		await redo(page)
+		const redone = await shapeOf(page)
+		expect(redone.textFit).toBe(true)
+		expectHeight(redone.h, fitted.h)
+		expect(await font(page)).toBe(size)
+	})
+})

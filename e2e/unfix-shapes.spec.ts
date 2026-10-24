@@ -8,6 +8,7 @@ import {
 	openEditor,
 	part,
 	postIt,
+	pressEscape,
 	readShape,
 	readShapes,
 	redo,
@@ -331,6 +332,26 @@ test.describe('Layer ranks follow the layering of the norm', () => {
 		const capability = await make(page, 'crewCapability', HERE)
 		const order = (await readShapes(page)).map((s) => s.id)
 		expect(order.indexOf(capability)).toBeLessThan(order.indexOf(person))
+	})
+
+	test('A free text is in front of a Post-it', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P0', 900, 100)] })
+		const text = await make(page, 'text', HERE)
+		await pressEscape(page)
+		const order = (await readShapes(page)).map((s) => s.id)
+		expect(order.indexOf(text)).toBeGreaterThan(order.indexOf('P0'))
+		const drawn = await drawnOrder(page)
+		expect(drawn.indexOf(text)).toBeGreaterThan(drawn.indexOf('P0'))
+	})
+
+	test('A Post-it created later stays behind a free text', async ({ page }) => {
+		const text = await make(page, 'text', HERE)
+		await pressEscape(page)
+		const note = await make(page, 'postIt', { x: 300, y: 560 })
+		const order = (await readShapes(page)).map((s) => s.id)
+		expect(order.indexOf(note)).toBeLessThan(order.indexOf(text))
+		const drawn = await drawnOrder(page)
+		expect(drawn.indexOf(note)).toBeLessThan(drawn.indexOf(text))
 	})
 })
 

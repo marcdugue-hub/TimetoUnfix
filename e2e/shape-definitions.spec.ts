@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import {
+	armTool,
 	bar,
 	base,
 	click,
@@ -7,10 +8,13 @@ import {
 	dragShapeBy,
 	drawnOrder,
 	editingId,
+	fontSizeOf,
+	freeText,
 	openEditor,
 	part,
 	postIt,
 	readShape,
+	readShapes,
 	seed,
 	selectedIds,
 	toScreen,
@@ -29,7 +33,7 @@ test.describe('Every kind has a definition', () => {
 			.evaluateAll((nodes) =>
 				nodes.map((n) => n.getAttribute('data-testid')?.replace('palette-', '') ?? ''),
 			)
-		expect(keys).toHaveLength(24)
+		expect(keys).toHaveLength(25)
 		const families = await page
 			.getByTestId('palette')
 			.locator('fieldset')
@@ -42,7 +46,7 @@ test.describe('Every kind has a definition', () => {
 			['palette-group-turf', 1],
 			['palette-group-crew', 7],
 			['palette-group-person', 1],
-			['palette-group-note', 1],
+			['palette-group-note', 2],
 		])
 		expect(keys.slice(0, 4)).toEqual([
 			'base',
@@ -50,7 +54,7 @@ test.describe('Every kind has a definition', () => {
 			'baseLooselyAligned',
 			'baseFullySegregated',
 		])
-		expect(keys.at(-1)).toBe('postIt')
+		expect(keys.at(-1)).toBe('text')
 	})
 
 	test('A free shape is hit on its whole surface', async ({ page }) => {
@@ -92,6 +96,7 @@ test.describe('Every kind has a definition', () => {
 				turf('T', 600, 100, 200, 100),
 				{ id: 'F', kind: 'forumRegional', x: 900, y: 100, w: 143, h: 226 },
 				postIt('P', 600, 300),
+				freeText('X', 600, 500, { text: 'Plan' }),
 			],
 		})
 		// Each kind carries text now: the outline of a Base, a Crew, a Turf, a Forum and a post-it.
@@ -103,6 +108,7 @@ test.describe('Every kind has a definition', () => {
 			[{ x: 700, y: 150 }, 'T'],
 			[{ x: 970, y: 200 }, 'F'],
 			[{ x: 700, y: 400 }, 'P'],
+			[{ x: 700, y: 510 }, 'X'],
 		] as const) {
 			const s = await toScreen(page, at)
 			await page.mouse.dblclick(s.x, s.y)
@@ -259,5 +265,56 @@ test.describe('The Base keeps its ellipse in any box', () => {
 		await drag(page, { x: 500, y: 500 }, { x: 600, y: 600 })
 		expect((await readShape(page, 'A')).w).toBeGreaterThan(400)
 		expect(await drawnOrder(page)).toEqual(['A', 'm1', 'P'])
+	})
+})
+
+test.describe('Kinds are drawn from their definition', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	test('The free text follows the two layout modes of its definition', async ({ page }) => {
+		await armTool(page, 'text')
+		await click(page, { x: 400, y: 300 })
+		await page.keyboard.type('Plan')
+		await page.keyboard.press('Escape')
+		const created = (await readShapes(page))[0]
+		const id = created?.id ?? ''
+		// The auto mode: the fixed font size of 16 and the height of the wrapped text.
+		expect(await fontSizeOf(page, id)).toBe(16)
+		expect(created?.h).toBeCloseTo(20.8, 1)
+		expect(created?.textFit).toBeUndefined()
+		// A height handle enters the fit mode: a fitted font between 8 and 72.
+		await click(page, { x: 400, y: 300 })
+		await drag(page, { x: 400, y: 310.4 }, { x: 400, y: 410.4 })
+		const fitted = await readShape(page, id)
+		const size = (await fontSizeOf(page, id)) ?? 0
+		expect(fitted.textFit).toBe(true)
+		expect(Number.isInteger(size)).toBe(true)
+		expect(size).toBeGreaterThanOrEqual(8)
+		expect(size).toBeLessThanOrEqual(72)
+	})
+
+	test('A free text is its text alone', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 100, 100, { text: 'Plan' })] })
+		// Not selected: only the text is drawn, with no filled surface and no outline.
+		await expect(page.getByTestId('text-T')).toHaveText('Plan')
+		await expect(page.getByTestId('shape-T').locator('rect, ellipse')).toHaveCount(0)
+		await expect(part(page, 'T', 'body')).toHaveCount(0)
+		// Selected: the text and the usual selection outline.
+		await click(page, { x: 200, y: 110 })
+		expect(await selectedIds(page)).toEqual(['T'])
+		await expect(page.getByTestId('selection-T')).toHaveCount(1)
+		await expect(page.getByTestId('text-T')).toHaveText('Plan')
+		await expect(part(page, 'T', 'body')).toHaveCount(0)
+	})
+
+	test('A free text is created one line high', async ({ page }) => {
+		await armTool(page, 'text')
+		await click(page, { x: 400, y: 300 })
+		const created = (await readShapes(page))[0]
+		expect(created?.kind).toBe('text')
+		expect(created?.w).toBe(200)
+		expect(created?.h).toBeCloseTo(20.8, 1)
 	})
 })

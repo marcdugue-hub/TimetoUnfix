@@ -25,6 +25,29 @@ export function postIt(id: string, x: number, y: number, w = 200, h = 200, text?
 }
 
 /**
+ * A free text: the free kind with no fill and no outline. Its default size is 200 by one line
+ * (20.8, the font size of 16 with a line height of 1.3); `fit` stores the fit mode on the shape.
+ */
+export function freeText(
+	id: string,
+	x: number,
+	y: number,
+	opts: { w?: number; h?: number; text?: string; fit?: boolean } = {},
+): Shape {
+	const shape: Shape = {
+		id,
+		kind: 'text',
+		x,
+		y,
+		w: opts.w ?? 200,
+		h: opts.h ?? 20.8,
+	}
+	if (opts.text !== undefined) shape.text = opts.text
+	if (opts.fit) shape.textFit = true
+	return shape
+}
+
+/**
  * An avatar (the member kind with a smiley): 40 by 40, the size an avatar was written at before
  * `smaller-avatars` (a created avatar is 20 by 20 since then, a stored one keeps its size). A
  * Member with the given face unless said.
