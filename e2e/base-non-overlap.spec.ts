@@ -739,10 +739,7 @@ test.describe('A member resized by a composition command respects the member res
 	test('With the member resize setting off it takes the size', async ({ page }) => {
 		await seed(page, MEMBER)
 		await page.getByTestId('member-resize-switch').click()
-		await expect(page.getByTestId('member-resize-switch')).toHaveAttribute(
-			'aria-checked',
-			'false',
-		)
+		await expect(page.getByTestId('member-resize-switch')).toHaveAttribute('aria-checked', 'false')
 		await selectMember(page)
 		await compose(page, 'sameWidth')
 		expect(await readShape(page, 'M')).toMatchObject({ x: 150, y: 280, w: 600, h: 40 })

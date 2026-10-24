@@ -6,8 +6,8 @@ import {
 	base,
 	chooseLanguage,
 	click,
-	drawLasso,
 	dragRect,
+	drawLasso,
 	editingId,
 	moveTo,
 	openEditor,
@@ -393,10 +393,7 @@ test.describe('Same width and same height copy one side of the reference', () =>
 
 	test('Same height takes the height of the reference', async ({ page }) => {
 		await seed(page, {
-			shapes: [
-				bar('B', undefined, 400, 300, 120, 44),
-				turf('T', 600, 400, 300, 200),
-			],
+			shapes: [bar('B', undefined, 400, 300, 120, 44), turf('T', 600, 400, 300, 200)],
 		})
 		await click(page, { x: 460, y: 320 })
 		await click(page, { x: 750, y: 500 }, { shift: true })
@@ -433,10 +430,7 @@ test.describe('Same width and same height copy one side of the reference', () =>
 
 	test('A Post-it keeps the height its text needs', async ({ page }) => {
 		await seed(page, {
-			shapes: [
-				bar('B', undefined, 400, 300, 120, 44),
-				postIt('P', 700, 400, 200, 600, words(200)),
-			],
+			shapes: [bar('B', undefined, 400, 300, 120, 44), postIt('P', 700, 400, 200, 600, words(200))],
 		})
 		await click(page, { x: 460, y: 320 })
 		await click(page, { x: 800, y: 700 }, { shift: true })

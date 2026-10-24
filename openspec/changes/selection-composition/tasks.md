@@ -46,6 +46,6 @@
 
 ## 8. Checks before the apply step ends
 
-- [ ] 8.1 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core` and `npm run test:unit` and fix every failure
-- [ ] 8.2 Run the full `npm run test:e2e` and fix every failure without skipping or weakening a test
-- [ ] 8.3 Update `docs/open-questions.md` if it still lists alignment or composition as open, and check that `src/layering.test.ts` and `crates/board-core/tests/layering.rs` still pass with the new modules
+- [x] 8.1 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core` and `npm run test:unit` and fix every failure
+- [x] 8.2 Run the full `npm run test:e2e` and fix every failure without skipping or weakening a test
+- [x] 8.3 Update `docs/open-questions.md` if it still lists alignment or composition as open, and check that `src/layering.test.ts` and `crates/board-core/tests/layering.rs` still pass with the new modules
