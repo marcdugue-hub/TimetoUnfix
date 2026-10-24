@@ -18,6 +18,7 @@ fn shape(id: &str, kind: &str, parent: Option<&str>, b: (f64, f64, f64, f64)) ->
         text: None,
         avatar: None,
         fill: None,
+        text_fit: false,
     }
 }
 
@@ -1324,4 +1325,139 @@ fn a_kind_outside_the_base_types_is_refused() {
 
     assert_eq!(e.document(), &before);
     assert_eq!(e.undo_count(), 0);
+}
+
+// ---------------------------------------------------------------- the free text
+
+/// A free text at (100, 100, 200, 20.8), selected by a click inside its box.
+fn free_text() -> Editor {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![shape("X", "text", None, (100.0, 100.0, 200.0, 20.8))],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    click(&mut e, 200.0, 110.0);
+    assert_eq!(sel(&e), ["X"]);
+    e
+}
+
+/// The page's measure of the free text: at this width its text needs this height.
+fn measured(e: &mut Editor, width: f64, min_height: f64) {
+    e.handle(Input::TextMeasured {
+        id: "X".to_owned(),
+        width,
+        min_height,
+        t: 0.0,
+    });
+}
+
+fn close(a: f64, b: f64) {
+    assert!((a - b).abs() < 1e-9, "{a} is not {b}");
+}
+
+#[test]
+fn a_height_handle_sets_the_fit_mode() {
+    let mut e = free_text();
+    // The bottom handle of the box, 100 down.
+    down(&mut e, 200.0, 120.8, mods());
+    moves(&mut e, (200.0, 120.8), (200.0, 220.8));
+    assert!(get(&e, "X").text_fit, "the mode is set as the drag starts");
+    close(get(&e, "X").h, 120.8);
+    up(&mut e, 200.0, 220.8);
+    assert!(get(&e, "X").text_fit);
+    assert_eq!(e.undo_count(), 1, "the mode belongs to the gesture");
+}
+
+#[test]
+fn a_width_handle_keeps_the_auto_mode() {
+    let mut e = free_text();
+    // The right handle, 100 to the left.
+    down(&mut e, 300.0, 110.0, mods());
+    moves(&mut e, (300.0, 110.0), (200.0, 110.0));
+    assert!(!get(&e, "X").text_fit);
+    close(get(&e, "X").w, 100.0);
+    up(&mut e, 200.0, 110.0);
+    assert!(!get(&e, "X").text_fit);
+}
+
+#[test]
+fn escape_gives_the_auto_mode_back() {
+    let mut e = free_text();
+    down(&mut e, 200.0, 120.8, mods());
+    moves(&mut e, (200.0, 120.8), (200.0, 220.8));
+    assert!(get(&e, "X").text_fit);
+    key(&mut e, "Escape", mods());
+    assert!(!get(&e, "X").text_fit, "Escape gives the auto mode back");
+    assert_eq!(box4(get(&e, "X")), (100.0, 100.0, 200.0, 20.8));
+    up(&mut e, 200.0, 220.8);
+    assert!(!get(&e, "X").text_fit);
+    assert_eq!(e.undo_count(), 0, "a canceled gesture is no step");
+}
+
+#[test]
+fn the_fit_mode_and_the_size_are_one_entry() {
+    let mut e = free_text();
+    drag(&mut e, (200.0, 120.8), (200.0, 220.8));
+    assert!(get(&e, "X").text_fit);
+    assert_eq!(e.undo_count(), 1);
+    key(&mut e, "z", accel());
+    assert_eq!(box4(get(&e, "X")), (100.0, 100.0, 200.0, 20.8));
+    assert!(!get(&e, "X").text_fit, "undo gives the auto mode back");
+    key(
+        &mut e,
+        "z",
+        Mods {
+            shift: true,
+            ..accel()
+        },
+    );
+    assert!(get(&e, "X").text_fit, "redo gives the fitted box back");
+    close(get(&e, "X").h, 120.8);
+}
+
+#[test]
+fn a_width_resize_takes_the_exact_measured_height_of_an_auto_free_text() {
+    let mut e = free_text();
+    down(&mut e, 300.0, 110.0, mods());
+    moves(&mut e, (300.0, 110.0), (200.0, 110.0));
+    // The height of the auto mode is the page's measure at the new width, down or up.
+    measured(&mut e, 100.0, 62.4);
+    close(get(&e, "X").w, 100.0);
+    close(get(&e, "X").h, 62.4);
+    assert!(!get(&e, "X").text_fit);
+    up(&mut e, 200.0, 110.0);
+    close(get(&e, "X").h, 62.4);
+}
+
+#[test]
+fn a_commit_stores_the_exact_height_of_an_auto_free_text_but_never_shrinks_a_fitted_one() {
+    let mut e = free_text();
+    // The auto mode: the height is what the text needs, both larger and smaller.
+    key(&mut e, "enter", mods());
+    e.handle(Input::CommitText {
+        text: "a b c".to_owned(),
+        min_height: 62.4,
+        t: 0.0,
+    });
+    close(get(&e, "X").h, 62.4);
+    key(&mut e, "enter", mods());
+    e.handle(Input::CommitText {
+        text: "x".to_owned(),
+        min_height: 20.8,
+        t: 0.0,
+    });
+    close(get(&e, "X").h, 20.8);
+
+    // The fit mode: the box keeps the height the drag gave, whatever the text needs.
+    drag(&mut e, (200.0, 120.8), (200.0, 220.8));
+    let fitted = get(&e, "X").h;
+    assert!(get(&e, "X").text_fit);
+    key(&mut e, "enter", mods());
+    e.handle(Input::CommitText {
+        text: "x".to_owned(),
+        min_height: 20.8,
+        t: 0.0,
+    });
+    close(get(&e, "X").h, fitted);
 }

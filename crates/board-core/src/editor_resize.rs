@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 
 use board_model::{Role, Shape, ShapeId, definition};
 
-use super::text_edit::text_grows;
+use super::text_edit::{exact_text, has_auto_text, one_line, text_grows};
 use super::{DRAG_DISTANCE, Editor, Gesture, kind_polygon, shape_polygon};
 use crate::geometry::{BoxSpec, Poly, Pt, ResizeClamp, pt};
 use crate::history::Entry;
@@ -160,6 +160,19 @@ impl Editor {
             }
             r.started = true;
             r.clamp = self.resize_clamp(&r.snapshot, &r.members);
+            // A kind with a second layout enters its fit mode from any handle that changes the
+            // height; the left and right middle handles change the width only (free-text, design
+            // D3). The flag is part of the gesture: `Entry::between` and `cancel_resize` compare
+            // and restore the whole shape, so it is the same undo step and the same Escape.
+            if has_auto_text(&r.snapshot.kind) && r.handle.changes_height() {
+                let id = r.snapshot.id.clone();
+                if self.doc.find(&id).is_some_and(|s| !s.text_fit) {
+                    if let Some(shape) = self.doc.find_mut(&id) {
+                        shape.text_fit = true;
+                    }
+                    self.dirty.insert(id);
+                }
+            }
         }
         self.apply_resize(r);
     }
@@ -266,7 +279,14 @@ impl Editor {
                 None => delta,
             };
         r.accepted = delta;
-        let next = resized(start, handle, delta, shift, alt, limits);
+        let mut next = resized(start, handle, delta, shift, alt, limits);
+        // An auto free text takes the exact height of its wrapped text, down or up, once the page
+        // has measured it at this width (free-text, design D2). A fitted text and the post-it
+        // only raise their minimum, which `limits` already did.
+        let fitted = self.doc.find(&r.snapshot.id).is_some_and(|s| s.text_fit);
+        if exact_text(&r.snapshot.kind, fitted) && r.text_min > 0.0 {
+            next.h = r.text_min.max(one_line(&r.snapshot.kind));
+        }
         if let Some(shape) = self.doc.find_mut(&r.snapshot.id)
             && (shape.x, shape.y, shape.w, shape.h) != (next.x, next.y, next.w, next.h)
         {

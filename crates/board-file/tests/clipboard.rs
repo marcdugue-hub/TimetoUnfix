@@ -19,6 +19,7 @@ fn shape(id: &str, kind: &str, parent: Option<&str>, x: f64, y: f64) -> Shape {
         text: None,
         avatar: None,
         fill: None,
+        text_fit: false,
     }
 }
 

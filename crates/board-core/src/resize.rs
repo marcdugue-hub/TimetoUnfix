@@ -41,6 +41,13 @@ impl Handle {
         let (sx, sy) = self.sides();
         sx != 0.0 && sy != 0.0
     }
+
+    /// True when the handle moves the top or the bottom edge: a corner, or the top or the
+    /// bottom middle. The left and right middle handles change the width only (free-text,
+    /// design D3).
+    pub fn changes_height(self) -> bool {
+        self.sides().1 != 0.0
+    }
 }
 
 /// An axis-aligned box in document units.

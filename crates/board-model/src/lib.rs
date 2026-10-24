@@ -95,6 +95,13 @@ pub struct Shape {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub fill: Option<String>,
+    /// The free text is in its fit mode (free-text, design D1): its box is frozen and its font is
+    /// fitted to it, instead of the auto mode where the font is fixed and the height follows the
+    /// text. Written only when true, so an auto free text is written exactly as a shape with no
+    /// such field and the format version stays 1; a document without the field reads as auto.
+    #[serde(default, skip_serializing_if = "is_false")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub text_fit: bool,
 }
 
 /// The shapes of a copy, in paint order. Ids and parents only mean something inside the fragment:
@@ -207,6 +214,7 @@ mod tests {
             text: None,
             avatar: None,
             fill: None,
+            text_fit: false,
         }
     }
 
@@ -433,6 +441,31 @@ mod tests {
         let text = r#"{"shapes":[{"id":"a","kind":"base","parent":null,"x":0.0,"y":0.0,"w":10.0,"h":10.0,"rotation":0.0}],"settings":{"nonOverlap":true,"memberNonOverlap":true,"scaleMembers":true},"nextId":0,"assets":[]}"#;
         let doc: Document = serde_json::from_str(text).unwrap();
         assert_eq!(doc.shapes[0].fill, None);
+        assert_eq!(serde_json::to_string(&doc).unwrap(), text);
+    }
+
+    #[test]
+    fn a_fit_free_text_is_written_as_text_fit() {
+        let mut s = shape("a", "text", None);
+        s.text_fit = true;
+        let json = serde_json::to_string(&s).unwrap();
+        assert!(json.contains(r#""textFit":true"#), "{json}");
+        let back: Shape = serde_json::from_str(&json).unwrap();
+        assert!(back.text_fit);
+        assert_eq!(back, s);
+    }
+
+    #[test]
+    fn an_auto_free_text_writes_no_text_fit() {
+        let json = serde_json::to_string(&shape("a", "text", None)).unwrap();
+        assert!(!json.contains("textFit"), "{json}");
+    }
+
+    #[test]
+    fn a_document_without_text_fit_reads_auto() {
+        let text = r#"{"shapes":[{"id":"a","kind":"text","parent":null,"x":0.0,"y":0.0,"w":200.0,"h":20.8,"rotation":0.0}],"settings":{"nonOverlap":true,"memberNonOverlap":true,"scaleMembers":true},"nextId":0,"assets":[]}"#;
+        let doc: Document = serde_json::from_str(text).unwrap();
+        assert!(!doc.shapes[0].text_fit);
         assert_eq!(serde_json::to_string(&doc).unwrap(), text);
     }
 }
