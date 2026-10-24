@@ -16,6 +16,8 @@ export const UI_ICON_KEYS = [
 	'ui-member-rule-off',
 	'ui-scale-members-on',
 	'ui-scale-members-off',
+	'ui-shadows-on',
+	'ui-shadows-off',
 	'note',
 	'ui-role-member',
 	'ui-role-lead',

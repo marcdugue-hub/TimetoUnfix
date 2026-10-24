@@ -36,6 +36,8 @@ redistributed in this repository.
 | `ui-member-rule-off.svg` | Member resize switch, off | `expand` | Lucide 1.55.0 | ISC |
 | `ui-scale-members-on.svg` | Member scaling switch, on | `link` | Lucide 1.55.0 | ISC |
 | `ui-scale-members-off.svg` | Member scaling switch, off | `unlink` | Lucide 1.55.0 | ISC |
+| `ui-shadows-on.svg` | Shadows switch, on | `original drawing` | unFIX board | MIT |
+| `ui-shadows-off.svg` | Shadows switch, off | `original drawing` | unFIX board | MIT |
 | `note.svg` | Post-it tile | `sticky-note` | Lucide 1.55.0 | ISC |
 | `ui-role-member.svg` | Role button of an avatar, Member | `user` | Lucide 0.517.0 | ISC |
 | `ui-role-lead.svg` | Role button of an avatar, Lead | `crown` | Lucide 0.517.0 | ISC |

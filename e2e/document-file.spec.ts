@@ -675,9 +675,10 @@ test.describe('The document settings are written in the file', () => {
 		await expect(alert(opened)).toHaveCount(0)
 		await expect(shadowsSwitch(opened)).toHaveAttribute('aria-checked', 'true')
 		expect((await readDocument(opened)).settings?.shadows).toBe(true)
-		await expect(
-			opened.getByTestId('shape-C').locator('[data-part="surface"]'),
-		).toHaveAttribute('filter', 'url(#shape-shadow)')
+		await expect(opened.getByTestId('shape-C').locator('[data-part="surface"]')).toHaveAttribute(
+			'filter',
+			'url(#shape-shadow)',
+		)
 	})
 
 	test('The three settings travel together', async ({ page }) => {
@@ -733,6 +734,8 @@ test.describe('The fill of a Base travels in the file', () => {
 		await expect(alert(opened)).toHaveCount(0)
 		expect((await readShape(opened, 'A')).fill).toBe('#ffffff')
 		await expect(part(opened, 'A', 'fill')).toHaveAttribute('fill', '#ffffff')
+		// Select the Base in the fresh window: its toolbar shows the fill it holds.
+		await click(opened, { x: 200, y: 200 })
 		await expect(opened.getByTestId('base-fill-ffffff')).toHaveAttribute('aria-pressed', 'true')
 	})
 

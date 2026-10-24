@@ -149,11 +149,14 @@ describe('The Base toolbar names', () => {
 		expect(dictionaries.fr['base.fill.white']).toBe('Blanc')
 	})
 
-	it.each(['en', 'fr'] as const)('gives the seven fills seven different names in %s', (language) => {
-		const names = fills.map((key) => dictionaries[language][key])
-		for (const name of names) expect(name.trim()).not.toBe('')
-		expect(new Set(names).size).toBe(7)
-	})
+	it.each(['en', 'fr'] as const)(
+		'gives the seven fills seven different names in %s',
+		(language) => {
+			const names = fills.map((key) => dictionaries[language][key])
+			for (const name of names) expect(name.trim()).not.toBe('')
+			expect(new Set(names).size).toBe(7)
+		},
+	)
 })
 
 describe('The text controls', () => {

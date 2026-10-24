@@ -96,6 +96,8 @@ export interface UiState {
 	memberNonOverlap: boolean
 	/** The member scaling rule: a resized Base scales its members, independent of the two others. */
 	scaleMembers: boolean
+	/** The soft shadow of every filled shape (spec `shape-shadows`). */
+	shadows: boolean
 	/** The kind of the armed creation tool, if any. */
 	tool: string | null
 	/** The zoom of the camera, for the number of the zoom controls. */
@@ -292,6 +294,10 @@ export class BoardGateway {
 
 	setScaleMembers(enabled: boolean): void {
 		this.send({ type: 'setScaleMembers', enabled, t: performance.now() })
+	}
+
+	setShadows(enabled: boolean): void {
+		this.send({ type: 'setShadows', enabled, t: performance.now() })
 	}
 
 	/**
@@ -721,6 +727,7 @@ export class BoardGateway {
 			nonOverlap: delta.nonOverlap,
 			memberNonOverlap: delta.memberNonOverlap,
 			scaleMembers: delta.scaleMembers,
+			shadows: delta.shadows,
 			tool: delta.tool ?? null,
 			zoom: delta.camera.zoom,
 			alert: this.alert,
