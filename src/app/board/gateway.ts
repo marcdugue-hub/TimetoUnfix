@@ -54,6 +54,17 @@ export interface AvatarSession {
 }
 
 /**
+ * The only selected Base, while its toolbar is shown: its id, its kind, its fill (or none) and
+ * where it is on the board in screen pixels.
+ */
+export interface BaseSession {
+	id: string
+	kind: string
+	fill: string | undefined
+	anchor: { x: number; y: number; w: number; h: number }
+}
+
+/**
  * What the alert says: a refused file, a new window the browser blocked, or a file the host could
  * not write or read.
  */
@@ -62,6 +73,8 @@ export type Alert = OpenCode | 'windowBlocked' | 'saveFailed' | 'readFailed'
 export interface UiState {
 	/** The avatar whose toolbar is shown: one avatar selected, no drag, no text open. */
 	avatar: AvatarSession | null
+	/** The Base whose toolbar is shown: one Base selected, no gesture, no text open. */
+	base: BaseSession | null
 	/** The text being edited, while a shape is open for editing. */
 	editing: EditSession | null
 	nonOverlap: boolean
@@ -454,6 +467,15 @@ export class BoardGateway {
 		this.send({ type: 'setAvatarLead', lead, t: performance.now() })
 	}
 
+	/** The commands of the Base toolbar: each is one input, and the core makes the history entry. */
+	setBaseKind(kind: string): void {
+		this.send({ type: 'setBaseKind', kind, t: performance.now() })
+	}
+
+	setBaseFill(fill: string | undefined): void {
+		this.send({ type: 'setBaseFill', fill, t: performance.now() })
+	}
+
 	/** What Enter does: opens the name of the selected avatar. */
 	editSelection(): void {
 		this.send({ type: 'editSelection', t: performance.now() })
@@ -563,11 +585,59 @@ export class BoardGateway {
 		return this.lastAvatar
 	}
 
+	private lastBase: BaseSession | null = null
+
+	/**
+	 * The Base whose toolbar is shown (base-toolbar, design D3): exactly one shape is selected, its
+	 * definition has the container role, no gesture runs (a drag, a brush, a resize) and no text is
+	 * open. The same object while nothing in it moved, so the toolbar does not re-render on every
+	 * frame.
+	 */
+	private baseSession(delta: Delta): BaseSession | null {
+		const [o, ...others] = delta.selection
+		const def = o && this.definitions.find((d) => d.key === o.kind)
+		if (
+			!o ||
+			others.length > 0 ||
+			def?.role !== 'container' ||
+			delta.dragging ||
+			delta.resizing ||
+			delta.editing
+		) {
+			this.lastBase = null
+			return null
+		}
+		const c = delta.camera
+		const kind = o.kind
+		const fill = this.scene.dataOf(o.id)?.fill
+		const anchor = {
+			x: (o.x - c.x) * c.zoom,
+			y: (o.y - c.y) * c.zoom,
+			w: o.w * c.zoom,
+			h: o.h * c.zoom,
+		}
+		const last = this.lastBase
+		if (
+			last &&
+			last.id === o.id &&
+			last.kind === kind &&
+			last.fill === fill &&
+			last.anchor.x === anchor.x &&
+			last.anchor.y === anchor.y &&
+			last.anchor.w === anchor.w &&
+			last.anchor.h === anchor.h
+		)
+			return last
+		this.lastBase = { id: o.id, kind, fill, anchor }
+		return this.lastBase
+	}
+
 	private publish(): void {
 		const delta = this.lastDelta
 		if (!delta) return
 		const state: UiState = {
 			avatar: this.avatarSession(delta),
+			base: this.baseSession(delta),
 			editing: this.session(delta),
 			nonOverlap: delta.nonOverlap,
 			memberNonOverlap: delta.memberNonOverlap,

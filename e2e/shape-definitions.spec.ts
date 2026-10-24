@@ -146,6 +146,19 @@ test.describe('Kinds are drawn from their definition', () => {
 		await expect(ellipse).toHaveAttribute('stroke', '#000')
 	})
 
+	test('A Base is drawn with the fill of its shape', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('F', 100, 100, 200, 200, { kind: 'baseStronglyAligned', fill: '#a6a6a6' }),
+				base('E', 400, 100, 200, 200, { kind: 'baseStronglyAligned' }),
+			],
+		})
+		await expect(part(page, 'F', 'fill')).toHaveAttribute('fill', '#a6a6a6')
+		await expect(part(page, 'F', 'body')).toHaveAttribute('stroke-dasharray', '14 8')
+		await expect(part(page, 'E', 'fill')).toHaveCount(0)
+		await expect(part(page, 'E', 'body')).toHaveAttribute('fill', 'none')
+	})
+
 	test('A Crew bar is a filled rounded rectangle', async ({ page }) => {
 		const rect = part(page, 'm1', 'body')
 		await expect(rect).toHaveAttribute('fill', '#fad45a')

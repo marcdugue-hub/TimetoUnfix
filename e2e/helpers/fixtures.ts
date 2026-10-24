@@ -49,8 +49,24 @@ export function avatar(
 	}
 }
 
-export function base(id: string, x: number, y: number, w = 200, h = 200): Shape {
-	return { id, kind: 'base', x, y, w, h }
+/** A Base of the default kind, or of the kind and with the fill a test gives it. */
+export function base(
+	id: string,
+	x: number,
+	y: number,
+	w = 200,
+	h = 200,
+	opts: { kind?: string; fill?: string } = {},
+): Shape {
+	return {
+		id,
+		kind: opts.kind ?? 'base',
+		x,
+		y,
+		w,
+		h,
+		...(opts.fill !== undefined && { fill: opts.fill }),
+	}
 }
 
 /**

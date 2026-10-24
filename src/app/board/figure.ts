@@ -105,6 +105,26 @@ export function figure(
 }
 
 /**
+ * The fill of a shape inside its figure: the primitive of the kind, filled with `color` and with
+ * no stroke, drawn before the outline so that the pattern of the type stays visible over it, and
+ * before the members, which the paint order draws in front of their Base (base-toolbar, design D5).
+ * Only a kind whose definition gives no fill draws one; a kind that has its own fill keeps ignoring
+ * the field of the shape. It takes no pointer event: the fill is not part of the hit area, which
+ * the core decides.
+ */
+export function fillLayer(
+	def: ShapeDef | undefined,
+	w: number,
+	h: number,
+	color: string,
+): SVGElement[] {
+	if (!def || color === '') return []
+	const node = primitive(def, w, h, { fill: color, stroke: 'none', 'pointer-events': 'none' })
+	node.setAttribute('data-part', 'fill')
+	return [node]
+}
+
+/**
  * An avatar drawn in a box of `w` by `h` (a disc: the box is square): the disc, the double ring of
  * a Lead, and the face of the set at `faceShare` of the diameter, centered (avatar-smileys, design
  * D3). A Member has a plain disc (P1), a Lead a grey disc with two black rings (P2): the role is
@@ -191,18 +211,24 @@ const BOARD_COLOR = '#f2f2f2'
 
 /**
  * The pictogram of a kind, at its size and its anchor, in a box of `w` by `h`. A pictogram that
- * sits astride the outline (the house of a Base) has a backing of the color of the board, drawn
- * under it as a filled copy, so that the outline is hidden behind the house instead of crossing
- * its drawing, as in the kit.
+ * sits astride the outline (the house of a Base) has a backing drawn under it as a filled copy, so
+ * that the outline is hidden behind the house instead of crossing its drawing, as in the kit. The
+ * backing is the color of the board, or the fill of the shape, so that a filled Base shows no
+ * patch of the board around its house (base-toolbar, design D5).
  */
-export function iconLayer(def: ShapeDef | undefined, w: number, h: number): SVGElement[] {
+export function iconLayer(
+	def: ShapeDef | undefined,
+	w: number,
+	h: number,
+	backingColor: string = BOARD_COLOR,
+): SVGElement[] {
 	const spec = def?.icon
 	if (!spec) return []
 	const at = iconPlacement(spec, w, h)
 	const node = pictogram(spec.key, at, spec.size, spec.color)
 	if (!node) return []
 	if (spec.anchor !== 'bottomCenterOnEdge') return [node]
-	const backing = pictogram(spec.key, at, spec.size, BOARD_COLOR)
+	const backing = pictogram(spec.key, at, spec.size, backingColor)
 	if (!backing) return [node]
 	backing.setAttribute('fill', 'currentColor')
 	backing.setAttribute('data-part', 'icon-backing')

@@ -17,6 +17,8 @@ import {
 	openFileCanceled,
 	openFileRefused,
 	openFileUnanswered,
+	outlineOf,
+	part,
 	postIt,
 	readAssets,
 	readCamera,
@@ -652,5 +654,77 @@ test.describe('The document settings are written in the file', () => {
 			'false',
 		)
 		await expect(scaleSwitch(opened)).toHaveAttribute('aria-checked', 'true')
+	})
+})
+
+test.describe('The fill of a Base travels in the file', () => {
+	/** Selects Base A on its outline, away from its handles. */
+	async function selectBase(page: Page): Promise<void> {
+		await click(page, outlineOf(await readShape(page, 'A')))
+		expect(await selectedIds(page)).toEqual(['A'])
+	}
+
+	test('A fill survives a save and an open', async ({ page }) => {
+		await fresh(page)
+		await seed(page, { shapes: [base('A', 100, 100)] })
+		await selectBase(page)
+		await page.getByTestId('base-fill-d4d4d4').click()
+		const file = await saveFile(page)
+		expect(readTtufx(file.bytes).document.shapes[0]).toMatchObject({
+			id: 'A',
+			fill: '#d4d4d4',
+		})
+		const opened = await openFile(page, file.bytes, file.name)
+		await expect(alert(opened)).toHaveCount(0)
+		expect((await readShape(opened, 'A')).fill).toBe('#d4d4d4')
+		await expect(part(opened, 'A', 'fill')).toHaveAttribute('fill', '#d4d4d4')
+	})
+
+	test('A Base with no fill writes no fill field', async ({ page }) => {
+		await fresh(page)
+		await seed(page, { shapes: [base('A', 100, 100)] })
+		const saved = readTtufx((await saveFile(page)).bytes)
+		expect(saved.document.shapes[0]).toMatchObject({ id: 'A' })
+		expect(saved.document.shapes[0]).not.toHaveProperty('fill')
+	})
+
+	test('No fill removes the fill field', async ({ page }) => {
+		await fresh(page)
+		await seed(page, { shapes: [base('A', 100, 100, 200, 200, { fill: '#d4d4d4' })] })
+		await selectBase(page)
+		await page.getByTestId('base-fill-none').click()
+		expect(readTtufx((await saveFile(page)).bytes).document.shapes[0]).not.toHaveProperty('fill')
+	})
+
+	test('A document with no fill is written as before', async ({ page }) => {
+		await fresh(page)
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100),
+				{ id: 'C', kind: 'crewBar', parent: 'A', x: 150, y: 150, w: 100, h: 40 },
+				postIt('P', 500, 100),
+			],
+		})
+		const a = await saveFile(page)
+		const b = await saveFile(page)
+		const document = readTtufx(a.bytes).document
+		expect(document.shapes).toHaveLength(3)
+		for (const shape of document.shapes) expect(shape).not.toHaveProperty('fill')
+		expect(Buffer.from(a.bytes).equals(Buffer.from(b.bytes))).toBe(true)
+	})
+
+	test('A color read from a file is kept and drawn', async ({ page }) => {
+		await fresh(page)
+		const bytes = buildTtufx({
+			document: {
+				shapes: [{ id: 'A', kind: 'base', x: 100, y: 100, w: 200, h: 200, fill: '#123456' }],
+			},
+		})
+		const opened = await openFile(page, bytes)
+		await expect(alert(opened)).toHaveCount(0)
+		expect((await readShape(opened, 'A')).fill).toBe('#123456')
+		await expect(part(opened, 'A', 'fill')).toHaveAttribute('fill', '#123456')
+		const saved = await saveFile(opened)
+		expect(readTtufx(saved.bytes).document.shapes[0]).toMatchObject({ fill: '#123456' })
 	})
 })

@@ -17,6 +17,7 @@ fn shape(id: &str, kind: &str, parent: Option<&str>, b: (f64, f64, f64, f64)) ->
         rotation: 0.0,
         text: None,
         avatar: None,
+        fill: None,
     }
 }
 
@@ -1162,4 +1163,165 @@ fn choosing_another_kind_replaces_the_tool() {
         t: 0.0,
     });
     assert_eq!(d.tool.as_deref(), Some("turf"));
+}
+
+// ---------------------------------------------------------------- the Base toolbar
+
+fn set_base_kind(e: &mut Editor, kind: &str) {
+    e.handle(Input::SetBaseKind {
+        kind: kind.to_owned(),
+        t: 0.0,
+    });
+}
+
+fn set_base_fill(e: &mut Editor, fill: Option<&str>) {
+    e.handle(Input::SetBaseFill {
+        fill: fill.map(str::to_owned),
+        t: 0.0,
+    });
+}
+
+fn ids_in_paint_order(e: &Editor) -> Vec<String> {
+    e.document().shapes.iter().map(|s| s.id.0.clone()).collect()
+}
+
+/// A Base with two members, a label, a fill and a Post-it in front of everything.
+fn base_world() -> Editor {
+    let mut e = base_with_members();
+    if let Some(a) = e.doc.find_mut(&id("A")) {
+        a.text = Some("Sales".to_owned());
+        a.fill = Some("#bfbfbf".to_owned());
+    }
+    e.doc
+        .shapes
+        .push(shape("P", "postIt", None, (700.0, 100.0, 120.0, 120.0)));
+    e
+}
+
+#[test]
+fn changing_the_base_kind_keeps_everything_but_the_kind() {
+    let mut e = base_world();
+    select_the_base(&mut e);
+    let before = get(&e, "A").clone();
+    let order = ids_in_paint_order(&e);
+    let steps = e.undo_count();
+
+    set_base_kind(&mut e, "baseFullySegregated");
+
+    let after = get(&e, "A");
+    assert_eq!(after.kind.as_str(), "baseFullySegregated");
+    assert_eq!(after.id, before.id);
+    assert_eq!(box4(after), box4(&before));
+    assert_eq!(after.text, before.text);
+    assert_eq!(after.fill, before.fill);
+    assert_eq!(after.parent, before.parent);
+    assert_eq!(sel(&e), ["A"]);
+    assert_eq!(e.undo_count(), steps + 1);
+    assert_eq!(ids_in_paint_order(&e), order);
+    for member in ["m1", "o1", "v1"] {
+        assert_eq!(get(&e, member).parent, Some(id("A")), "{member}");
+    }
+}
+
+#[test]
+fn changing_the_base_kind_to_the_current_one_records_nothing() {
+    let mut e = base_world();
+    select_the_base(&mut e);
+    let before = e.document().clone();
+    let steps = e.undo_count();
+
+    set_base_kind(&mut e, "base");
+
+    assert_eq!(e.document(), &before);
+    assert_eq!(e.undo_count(), steps);
+}
+
+#[test]
+fn changing_the_base_fill_records_one_entry() {
+    let mut e = base_with_members();
+    select_the_base(&mut e);
+    let steps = e.undo_count();
+
+    set_base_fill(&mut e, Some("#d4d4d4"));
+    assert_eq!(get(&e, "A").fill.as_deref(), Some("#d4d4d4"));
+    assert_eq!(e.undo_count(), steps + 1);
+
+    set_base_fill(&mut e, None);
+    assert_eq!(get(&e, "A").fill, None);
+    assert_eq!(e.undo_count(), steps + 2);
+}
+
+#[test]
+fn changing_the_base_fill_to_the_current_one_records_nothing() {
+    let mut e = base_with_members();
+    select_the_base(&mut e);
+    let steps = e.undo_count();
+
+    // No fill is the fill of a new Base, and an empty colour is read as no fill.
+    set_base_fill(&mut e, None);
+    set_base_fill(&mut e, Some(""));
+    assert_eq!(get(&e, "A").fill, None);
+    assert_eq!(e.undo_count(), steps);
+
+    set_base_fill(&mut e, Some("#a6a6a6"));
+    let before = e.document().clone();
+    set_base_fill(&mut e, Some("#a6a6a6"));
+    assert_eq!(e.document(), &before);
+    assert_eq!(e.undo_count(), steps + 1);
+}
+
+#[test]
+fn the_kind_and_fill_inputs_ignore_another_kind_and_two_shapes() {
+    let mut e = world();
+    // A Crew is not a Base.
+    click(&mut e, 200.0, 200.0);
+    assert_eq!(sel(&e), ["m1"]);
+    let before = e.document().clone();
+    set_base_kind(&mut e, "baseFullySegregated");
+    set_base_fill(&mut e, Some("#bfbfbf"));
+    assert_eq!(e.document(), &before);
+    assert!(e.undo_count() == 0);
+
+    // Two Bases selected: the toolbar is not shown, so the inputs do nothing.
+    click(&mut e, A_OUTLINE.0, A_OUTLINE.1);
+    down(&mut e, 100.0, 500.0, shift());
+    up(&mut e, 100.0, 500.0);
+    assert_eq!(sel(&e), ["A", "C"]);
+    set_base_kind(&mut e, "baseFullySegregated");
+    set_base_fill(&mut e, Some("#bfbfbf"));
+    assert_eq!(sel(&e), ["A", "C"]);
+    assert_eq!(get(&e, "A").kind.as_str(), "base");
+    assert_eq!(get(&e, "A").fill, None);
+    assert!(e.undo_count() == 0);
+}
+
+#[test]
+fn the_kind_and_fill_inputs_are_ignored_while_a_text_is_open() {
+    let mut e = base_with_members();
+    select_the_base(&mut e);
+    key(&mut e, "enter", mods());
+    assert_eq!(e.editing, Some(id("A")));
+    let before = e.document().clone();
+    let steps = e.undo_count();
+
+    set_base_kind(&mut e, "baseFullySegregated");
+    set_base_fill(&mut e, Some("#bfbfbf"));
+
+    assert_eq!(e.document(), &before);
+    assert_eq!(e.undo_count(), steps);
+    assert_eq!(get(&e, "A").kind.as_str(), "base");
+    assert_eq!(get(&e, "A").fill, None);
+}
+
+#[test]
+fn a_kind_outside_the_base_types_is_refused() {
+    let mut e = base_with_members();
+    select_the_base(&mut e);
+    let before = e.document().clone();
+
+    set_base_kind(&mut e, "crewBar");
+    set_base_kind(&mut e, "nope");
+
+    assert_eq!(e.document(), &before);
+    assert_eq!(e.undo_count(), 0);
 }

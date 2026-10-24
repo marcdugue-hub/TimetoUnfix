@@ -89,6 +89,12 @@ pub struct Shape {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub avatar: Option<Avatar>,
+    /// The fill of the shape: a color as a string, written only when it is set, so that a document
+    /// with no fill is written exactly as before (base-toolbar, design D1). The model holds the
+    /// string and no color rule: no rule of the core reads it, the page draws it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub fill: Option<String>,
 }
 
 /// The shapes of a copy, in paint order. Ids and parents only mean something inside the fragment:
@@ -200,6 +206,7 @@ mod tests {
             rotation: 0.0,
             text: None,
             avatar: None,
+            fill: None,
         }
     }
 
@@ -396,5 +403,36 @@ mod tests {
         let s = avatar_shape("no-such-face", false);
         let back: Shape = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
         assert_eq!(back.avatar.unwrap().face, "no-such-face");
+    }
+
+    #[test]
+    fn a_fill_is_written_only_when_set() {
+        let mut filled = shape("a", "base", None);
+        filled.fill = Some("#bfbfbf".to_owned());
+        let json = serde_json::to_string(&filled).unwrap();
+        assert!(json.contains(r##""fill":"#bfbfbf""##), "{json}");
+        let json = serde_json::to_string(&shape("b", "base", None)).unwrap();
+        assert!(!json.contains("fill"), "{json}");
+    }
+
+    #[test]
+    fn a_fill_reads_back_exactly() {
+        let mut s = shape("a", "base", None);
+        s.fill = Some("#123456".to_owned());
+        let back: Shape = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+        assert_eq!(back.fill.as_deref(), Some("#123456"));
+        let back: Shape = serde_json::from_str(
+            r##"{"id":"a","kind":"base","x":0,"y":0,"w":10,"h":10,"fill":"#abcdef"}"##,
+        )
+        .unwrap();
+        assert_eq!(back.fill.as_deref(), Some("#abcdef"));
+    }
+
+    #[test]
+    fn a_document_without_fill_reads_and_writes_unchanged() {
+        let text = r#"{"shapes":[{"id":"a","kind":"base","parent":null,"x":0.0,"y":0.0,"w":10.0,"h":10.0,"rotation":0.0}],"settings":{"nonOverlap":true,"memberNonOverlap":true,"scaleMembers":true},"nextId":0,"assets":[]}"#;
+        let doc: Document = serde_json::from_str(text).unwrap();
+        assert_eq!(doc.shapes[0].fill, None);
+        assert_eq!(serde_json::to_string(&doc).unwrap(), text);
     }
 }
