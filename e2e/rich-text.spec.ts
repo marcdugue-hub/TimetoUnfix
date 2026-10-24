@@ -593,9 +593,9 @@ test.describe('Links', () => {
 
 test.describe('The free text uses the formatting of a post-it', () => {
 	/** A free text holding `text`, selected and opened for editing at the end of its text. */
-	async function openFree(page: Page, text = ''): Promise<void> {
-		await seed(page, { shapes: [freeText('T', 100, 100, text === '' ? {} : { text })] })
-		await click(page, { x: 200, y: 110 })
+	async function openFree(page: Page, text = '', x = 100): Promise<void> {
+		await seed(page, { shapes: [freeText('T', x, 100, text === '' ? {} : { text })] })
+		await click(page, { x: x + 100, y: 110 })
 		await page.keyboard.press('Enter')
 		expect(await editingId(page)).toBe('T')
 	}
@@ -631,7 +631,9 @@ test.describe('The free text uses the formatting of a post-it', () => {
 	})
 
 	test('The formatting toolbar is anchored to a free text', async ({ page }) => {
-		await openFree(page, 'Alpha')
+		// Far enough from the left edge for the toolbar to fit centered above the text whatever the
+		// width the fonts of the machine give it (it stays inside the board otherwise).
+		await openFree(page, 'Alpha', 300)
 		await expect(toolbar(page)).toBeVisible()
 		const first = await toolbar(page).boundingBox()
 		const box = await screenBox(page, 'T')
