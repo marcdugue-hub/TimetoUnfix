@@ -47,7 +47,7 @@ The system SHALL keep the unFIX terms in English in both languages: Base, Crew, 
 
 #### Scenario: Every kind has a different name
 - **WHEN** the interface is in English or in French
-- **THEN** the 23 palette tiles have 23 different names
+- **THEN** the 25 palette tiles have 25 different names
 
 ### Requirement: The document holds no interface text
 
@@ -124,3 +124,23 @@ The system SHALL show the accessible name and the tooltip of the Base toolbar, t
 #### Scenario: The stored fill does not depend on the language
 - **WHEN** the user chooses the middle grey in French in one document and in English in another
 - **THEN** both documents hold the same fill value
+
+### Requirement: The free text is named in both languages
+
+The system SHALL name the free text "Text" in English and "Texte" in French, in the accessible name and the tooltip of its tile, and SHALL name the family that holds the Post-it and the free text "Notes" in both languages. The free text is not an unFIX symbol, so its name carries no unFIX term and is translated like any other word of the interface. The document SHALL hold no name: a kind is the key `text`. Switching the language SHALL change the name of the tile and of the family at once, SHALL keep a free text open for editing, and SHALL NOT change its text.
+
+#### Scenario: The Text tile follows the language
+- **WHEN** the board is opened in French and then in English
+- **THEN** the tile is named "Texte" and its tooltip is "Texte" in French, and both are "Text" in English
+
+#### Scenario: The family of the free text is named Notes
+- **WHEN** the board is opened in French and then in English
+- **THEN** the group that holds the Post-it and the Text tiles is named "Notes" in both languages
+
+#### Scenario: Switching the language keeps a free text open
+- **WHEN** a free text holds "Plan", is open for editing, and the user switches the language
+- **THEN** the free text is still open, its text is still "Plan", and the tooltip of its tile is in the new language
+
+#### Scenario: The text of a free text is not translated
+- **WHEN** a free text holds "Bonjour" and the user switches the language to English
+- **THEN** the free text still holds "Bonjour"

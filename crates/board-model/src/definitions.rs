@@ -135,6 +135,13 @@ pub struct TextSpec {
     /// The text has no formatting and one line: the editor holds no mark and no block, and a line
     /// feed becomes a space (the name of an avatar).
     pub plain: bool,
+    /// The font size of the second layout of the kind, in document units, or `None` for a kind
+    /// whose text is always fitted (free-text, design D1). A shape of a kind that has it lays its
+    /// text out at this fixed size and takes the height of the wrapped text while the shape is
+    /// not in its fit mode; once fitted, the range above applies.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub auto_font: Option<f64>,
 }
 
 /// Where the pictogram of a shape sits. The anchor is given by the kind, not by the proportions.
@@ -262,6 +269,7 @@ const fn label(area: Insets, align: TextAlign, color: &'static str, padding: f64
         opens_on_create: false,
         placement: TextPlacement::Inside,
         plain: false,
+        auto_font: None,
     }
 }
 
@@ -652,6 +660,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
                 width: 96.0,
             },
             plain: true,
+            auto_font: None,
         }),
         resize: None,
         avatar: Some(AvatarSpec {
@@ -689,10 +698,47 @@ pub const DEFINITIONS: &[ShapeDef] = &[
             opens_on_create: true,
             placement: TextPlacement::Inside,
             plain: false,
+            auto_font: None,
         }),
         resize: Some(ResizeSpec {
             min_w: 60.0,
             min_h: 60.0,
+        }),
+        avatar: None,
+    },
+    // The free text (free-text, design D1): text alone, with no fill and no outline, in front of
+    // the Post-it. It is not an unFIX symbol either, so its colors are a placeholder of the
+    // editor. Its `auto_font` is the second layout: at 16 the height follows the wrapped text
+    // (one line is 20.8); once the user drags its height it is fitted like a Post-it, and the
+    // flag on the shape records it. The rank 90 stays free for the stars and badges (L8).
+    ShapeDef {
+        key: "text",
+        name_key: "kind.text",
+        family: Family::Note,
+        role: Role::Free,
+        primitive: Primitive::Rect,
+        layer: 110,
+        default_size: Size { w: 200.0, h: 20.8 },
+        // No surface: the stroke width is the one of the selection outline.
+        style: outline(None, "none", None),
+        icon: None,
+        text: Some(TextSpec {
+            min_font: 8.0,
+            max_font: 72.0,
+            padding: 0.0,
+            line_height: 1.3,
+            area: insets(0.0, 0.0, 0.0, 0.0),
+            align: TextAlign::Left,
+            color: "#1f1f1f",
+            grow: true,
+            opens_on_create: true,
+            placement: TextPlacement::Inside,
+            plain: false,
+            auto_font: Some(16.0),
+        }),
+        resize: Some(ResizeSpec {
+            min_w: 40.0,
+            min_h: 20.8,
         }),
         avatar: None,
     },
@@ -726,7 +772,7 @@ mod tests {
         definition(&KindId::new(key)).expect(key)
     }
 
-    const KEYS: [&str; 24] = [
+    const KEYS: [&str; 25] = [
         "base",
         "baseStronglyAligned",
         "baseLooselyAligned",
@@ -751,11 +797,12 @@ mod tests {
         "crewCapability",
         "avatar",
         "postIt",
+        "text",
     ];
 
     #[test]
-    fn there_are_24_definitions_with_unique_keys() {
-        assert_eq!(DEFINITIONS.len(), 24);
+    fn there_are_25_definitions_with_unique_keys() {
+        assert_eq!(DEFINITIONS.len(), 25);
         for (i, a) in DEFINITIONS.iter().enumerate() {
             for b in &DEFINITIONS[i + 1..] {
                 assert_ne!(a.key, b.key);
@@ -784,7 +831,7 @@ mod tests {
             layers,
             [
                 20, 20, 20, 20, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 40, 50, 60, 60, 70, 70, 70,
-                70, 80, 100
+                70, 80, 100, 110
             ]
         );
         assert!(layers.windows(2).all(|w| w[0] <= w[1]));
@@ -792,6 +839,7 @@ mod tests {
         assert!(layers.iter().all(|l| *l != 90));
         assert_eq!(get("avatar").layer, 80);
         assert_eq!(get("postIt").layer, 100);
+        assert_eq!(get("text").layer, 110);
     }
 
     #[test]
@@ -813,6 +861,7 @@ mod tests {
         assert_eq!(size("crewCapability"), (136.0, 128.0));
         assert_eq!(size("avatar"), (20.0, 20.0));
         assert_eq!(size("postIt"), (200.0, 200.0));
+        assert_eq!(size("text"), (200.0, 20.8));
     }
 
     #[test]
@@ -936,15 +985,15 @@ mod tests {
     }
 
     #[test]
-    fn the_post_it_keeps_its_colors_and_only_it_and_the_avatar_have_no_pictogram() {
+    fn the_post_it_keeps_its_colors_and_no_surface_kind_has_a_pictogram() {
         let post_it = get("postIt");
         assert_eq!(post_it.style.fill, Some("#fff3a0"));
         assert_eq!(post_it.style.stroke, "#d9c24a");
-        // The avatar draws a smiley and no pictogram.
+        // The avatar draws a smiley and no pictogram; the free text draws its text alone.
         for d in DEFINITIONS {
             assert_eq!(
                 d.icon.is_none(),
-                d.key == "postIt" || d.key == "avatar",
+                ["postIt", "avatar", "text"].contains(&d.key),
                 "{}",
                 d.key
             );
@@ -1005,15 +1054,15 @@ mod tests {
     }
 
     #[test]
-    fn every_kind_carries_text_but_only_the_post_it_grows_and_opens_on_create() {
+    fn every_kind_carries_text_but_only_the_post_it_and_the_free_text_grow_and_open_on_create() {
         for d in DEFINITIONS.iter().filter(|d| d.key != "avatar") {
             let text = d.text.expect(d.key);
-            let post_it = d.key == "postIt";
-            assert_eq!(text.grow, post_it, "{}", d.key);
-            assert_eq!(text.opens_on_create, post_it, "{}", d.key);
+            let grows = ["postIt", "text"].contains(&d.key);
+            assert_eq!(text.grow, grows, "{}", d.key);
+            assert_eq!(text.opens_on_create, grows, "{}", d.key);
             assert_eq!(text.min_font, 8.0, "{}", d.key);
             assert!(text.max_font > text.min_font, "{}", d.key);
-            if !post_it {
+            if d.key != "postIt" && d.key != "text" {
                 assert!(
                     text.max_font < get("postIt").text.unwrap().max_font,
                     "{}",
@@ -1053,8 +1102,11 @@ mod tests {
     }
 
     #[test]
-    fn labels_are_left_on_the_horizontal_bars_and_centered_elsewhere() {
-        for d in DEFINITIONS.iter().filter(|d| d.key != "postIt") {
+    fn labels_are_left_on_the_horizontal_bars_and_the_free_text_and_centered_elsewhere() {
+        for d in DEFINITIONS
+            .iter()
+            .filter(|d| d.key != "postIt" && d.key != "text")
+        {
             let expected = if ["crewBar", "crewGovernance", "crewPlatform"].contains(&d.key) {
                 TextAlign::Left
             } else {
@@ -1063,14 +1115,64 @@ mod tests {
             assert_eq!(d.text.unwrap().align, expected, "{}", d.key);
         }
         assert_eq!(get("postIt").text.unwrap().align, TextAlign::Left);
+        assert_eq!(get("text").text.unwrap().align, TextAlign::Left);
     }
 
     #[test]
-    fn two_labels_are_white_and_the_others_black() {
-        for d in DEFINITIONS.iter().filter(|d| d.key != "postIt") {
+    fn two_labels_are_white_the_post_its_are_black_and_the_free_text_is_dark_grey() {
+        for d in DEFINITIONS
+            .iter()
+            .filter(|d| d.key != "postIt" && d.key != "text")
+        {
             let white = ["crewFacilitation", "crewCapability"].contains(&d.key);
             let expected = if white { "#fff" } else { "#000" };
             assert_eq!(d.text.unwrap().color, expected, "{}", d.key);
+        }
+        assert_eq!(get("postIt").text.unwrap().color, "#1f1f1f");
+        assert_eq!(get("text").text.unwrap().color, "#1f1f1f");
+    }
+
+    #[test]
+    fn the_free_text_is_a_free_row_in_front_of_the_post_it() {
+        let d = get("text");
+        assert_eq!(d.name_key, "kind.text");
+        assert_eq!(d.family, Family::Note);
+        assert_eq!(d.role, Role::Free);
+        assert_eq!(d.primitive, Primitive::Rect);
+        assert_eq!(d.layer, 110);
+        assert!(d.layer > get("postIt").layer, "in front of the Post-it");
+        assert_eq!(d.style.fill, None);
+        assert_eq!(d.style.stroke, "none");
+        assert_eq!(d.style.rim, None);
+        assert_eq!(d.icon, None);
+        assert_eq!(d.avatar, None);
+        assert_eq!(d.default_size, Size { w: 200.0, h: 20.8 });
+        assert_eq!(
+            d.resize,
+            Some(ResizeSpec {
+                min_w: 40.0,
+                min_h: 20.8
+            })
+        );
+    }
+
+    #[test]
+    fn the_free_text_has_an_auto_font_and_a_fitted_range() {
+        let text = get("text").text.unwrap();
+        assert_eq!(text.auto_font, Some(16.0));
+        assert_eq!((text.min_font, text.max_font), (8.0, 72.0));
+        assert_eq!(text.padding, 0.0);
+        assert_eq!(text.line_height, 1.3);
+        assert!(text.grow && text.opens_on_create);
+        assert_eq!(text.color, "#1f1f1f");
+        assert_eq!(text.align, TextAlign::Left);
+        assert_eq!(text.placement, TextPlacement::Inside);
+        assert!(!text.plain);
+        // One line at the auto font is the height the kind is created with.
+        assert_eq!(get("text").default_size.h, 16.0 * text.line_height);
+        // No other kind has a second layout.
+        for d in DEFINITIONS.iter().filter(|d| d.key != "text") {
+            assert_eq!(d.text.unwrap().auto_font, None, "{}", d.key);
         }
     }
 

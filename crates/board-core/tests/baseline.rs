@@ -26,6 +26,7 @@ fn baseline() -> Document {
             text: None,
             avatar: None,
             fill: None,
+            text_fit: false,
         });
         for i in 0..19 {
             shapes.push(Shape {
@@ -40,6 +41,7 @@ fn baseline() -> Document {
                 text: None,
                 avatar: None,
                 fill: None,
+                text_fit: false,
             });
         }
     }

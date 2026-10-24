@@ -9,6 +9,7 @@ import {
 	editingId,
 	editorSelection,
 	editorText,
+	freeText,
 	isMac,
 	openEditor,
 	openFileRefused,
@@ -170,8 +171,8 @@ test.describe('unFIX terms are not translated', () => {
 					.getByTestId('palette')
 					.locator('button')
 					.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label')))
-				expect(names).toHaveLength(24)
-				expect(new Set(names).size).toBe(24)
+				expect(names).toHaveLength(25)
+				expect(new Set(names).size).toBe(25)
 			})
 		})
 	}
@@ -382,5 +383,49 @@ test.describe('The Base toolbar names are translated', () => {
 		}
 		expect((documents[0] as { shapes: { fill?: string }[] }).shapes[0]?.fill).toBe('#bfbfbf')
 		expect(documents[0]).toEqual(documents[1])
+	})
+})
+
+test.describe('The free text is named in both languages', () => {
+	test.use({ locale: 'fr-CA' })
+
+	const tile = (page: Page) => page.getByTestId('palette-text')
+
+	test('The Text tile follows the language', async ({ page }) => {
+		await openEditor(page)
+		expect(await name(page, 'palette-text')).toBe('Texte')
+		await tile(page).hover()
+		await expect(page.getByRole('tooltip')).toHaveText('Texte')
+		await chooseLanguage(page, 'en')
+		expect(await name(page, 'palette-text')).toBe('Text')
+		await tile(page).hover()
+		await expect(page.getByRole('tooltip')).toHaveText('Text')
+	})
+
+	test('The family of the free text is named Notes', async ({ page }) => {
+		await openEditor(page)
+		expect(await name(page, 'palette-group-note')).toBe('Notes')
+		await chooseLanguage(page, 'en')
+		expect(await name(page, 'palette-group-note')).toBe('Notes')
+	})
+
+	test('Switching the language keeps a free text open', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, { shapes: [freeText('T', 100, 100, { text: 'Plan' })] })
+		await click(page, { x: 200, y: 110 })
+		await page.keyboard.press('Enter')
+		expect(await editingId(page)).toBe('T')
+		await chooseLanguage(page, 'en')
+		expect(await editingId(page)).toBe('T')
+		expect(await editorText(page)).toBe('Plan')
+		expect(await name(page, 'palette-text')).toBe('Text')
+	})
+
+	test('The text of a free text is not translated', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, { shapes: [freeText('T', 100, 100, { text: 'Bonjour' })] })
+		await chooseLanguage(page, 'en')
+		expect((await readShape(page, 'T')).text).toBe('Bonjour')
+		await expect(page.getByTestId('text-T')).toHaveText('Bonjour')
 	})
 })

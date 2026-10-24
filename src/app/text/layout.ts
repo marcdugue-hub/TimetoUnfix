@@ -75,6 +75,9 @@ export class TextLayout {
 
 	/** The height of a box of width `w` that holds the text at the smallest font size. */
 	needed(spec: TextSpec, text: string, w: number): number {
+		// An empty text at a fixed font is one line high, not the zero a measure of nothing gives:
+		// the auto free text keeps its one-line box when its last character is erased.
+		if (text === '' && spec.minFont === spec.maxFont) return spec.lineHeight * spec.maxFont
 		this.measure.setHtml(text === '' ? '' : this.htmlOf(text))
 		return neededHeight(this.measure, spec, w)
 	}

@@ -1,0 +1,95 @@
+# Spec Delta
+
+## MODIFIED Requirements
+
+### Requirement: Every kind has a definition
+
+The system SHALL describe each kind of shape by one definition holding its role, its geometric primitive, its layer rank, its default size, its style, the key of its name, whether it carries text (and then how the text is fitted, where it sits relative to the shape, inside it or under it, whether it is rich or plain, and whether it has a second layout: an auto mode with a fixed font whose height follows the wrapped text, and the range of fitted font sizes that a shape of the kind may enter instead), whether it has a pictogram (and then which one, how large and where it is anchored), whether it is an avatar (and then its default face and the look of its discs) and whether it can be resized (and then its minimum size). The role SHALL be one of three: a container (a Base: hit by its outline, carries members, owns a footprint), a member (hit on its whole surface, belongs to a Base, adds to that Base's footprint), or free (hit on its whole surface, no parent, no footprint). A kind whose text sits under the shape SHALL add the box of that text as it is drawn to its hit area while the shape has a text, and only then; the page measures the drawn text and reports its width and height to the system, which never lays text out itself. The system SHALL hit-test, draw, layer, edit and constrain shapes from their definition and not from the name of the kind, so that adding a kind requires a new definition and no change to the rules of interaction. The palette SHALL list the defined kinds in layer order, back to front, grouped by family (see `icon-toolbar`).
+
+#### Scenario: The palette lists the defined kinds
+- **WHEN** the board is opened
+- **THEN** the palette shows one tile for each of the four Bases, the ten Forums, the Turf, the seven Crews, the avatar, the Post-it and the free text, in that order of families, 25 in all
+
+#### Scenario: A free shape is hit on its whole surface
+- **WHEN** the user clicks the middle of a Turf, away from its edge
+- **THEN** the Turf becomes the only selected shape
+
+#### Scenario: A free shape carries no members and has no footprint
+- **WHEN** the user drags a Turf across a Base
+- **THEN** the Turf follows the pointer without stopping, and the Base does not move
+
+#### Scenario: A free shape moves alone
+- **WHEN** a Turf lies over a Base that has members and the user drags the Turf
+- **THEN** only the Turf moves
+
+#### Scenario: Only the kinds that carry text open for editing
+- **WHEN** the user double clicks, in turn, the outline of a Base, a Turf, a Crew, a Forum, an avatar, a post-it and a free text
+- **THEN** each of them opens for editing, since every kind of the table now carries text
+
+#### Scenario: A new kind needs no new rule
+- **WHEN** the user creates a Capability Crew inside a Base, selects it, and drags it
+- **THEN** it is selected and moved like a Value Stream Crew, and it moves with the Base
+
+#### Scenario: The avatar is a new kind with no new rule
+- **WHEN** the user creates an avatar inside a Base, selects it, and drags it
+- **THEN** it is selected and moved like a Crew, and it moves with the Base
+
+#### Scenario: The free text follows the two layout modes of its definition
+- **WHEN** the user creates a free text and types a word, then drags its bottom handle
+- **THEN** the first drawing uses the fixed font size of 16 with the height of the wrapped text, and the second uses a fitted font size between 8 and 72, as the definition of the kind says
+
+### Requirement: Kinds are drawn from their definition
+
+The system SHALL draw a Base as an ellipse outline, in the color of the fill that its shape carries when it has one and with no fill when it has none, whose outline pattern is the one of its type (see `unfix-shapes`); a Crew as a rounded rectangle with the solid fill of its type and a black outline (V2, V3 in `unfix/02-lire-le-schema.md`); a Forum as a white rounded card with a black inner line and an outer rim in the color of its type (V7); a Turf as a rectangle with square corners, the fill `#d9d9d9` and the border `#bfbfbf`; a Post-it as a rectangle with square corners, the fill `#fff3a0` and the border `#d9c24a`; and a free text as its text alone, with no filled surface and no outline, so that only the text and the selection outline are visible. The fill of a Base is not part of its definition: it belongs to the shape, so that two Bases of one type may carry different fills, and a kind whose definition gives no fill stays an outline. The pictogram and the label of a shape are drawn on it (see `shape-icons`). The Post-it and the free text are not unFIX symbols: their colors are a placeholder of the editor and `unfix/` does not define them. Shapes SHALL be drawn in paint order, which the document holds.
+
+#### Scenario: A Base is an outline
+- **WHEN** a Base is shown
+- **THEN** it is drawn as an ellipse with a black outline and no fill
+
+#### Scenario: A Base is drawn with the fill of its shape
+- **WHEN** two Strongly Aligned Bases are shown, one with the fill `#a6a6a6` and one with no fill
+- **THEN** the first is drawn with its inside filled and the second with no fill, and both keep the long dashes of their type
+
+#### Scenario: A Crew bar is a filled rounded rectangle
+- **WHEN** a Crew bar, which is the Value Stream Crew, is shown
+- **THEN** it is drawn as a rounded rectangle filled with `#fad45a` and outlined in black
+
+#### Scenario: A Forum is a white card with a double outline
+- **WHEN** a Market Forum is shown
+- **THEN** it is drawn white, with a black inner line and an outer rim `#bbe4fd`
+
+#### Scenario: A Turf is a grey band
+- **WHEN** a Turf is shown
+- **THEN** it is drawn as a rectangle with square corners filled with `#d9d9d9` and bordered with `#bfbfbf`
+
+#### Scenario: A post-it is a pale yellow square
+- **WHEN** a post-it is shown
+- **THEN** it is drawn as a rectangle with square corners filled with `#fff3a0` and bordered with `#d9c24a`
+
+#### Scenario: A free text is its text alone
+- **WHEN** a free text holding "Plan" is shown, selected and then deselected
+- **THEN** only the text is drawn around the box when it is not selected, and only the text and the selection outline when it is
+
+### Requirement: Created shapes have the default size of their kind
+
+The system SHALL create each kind at the default size of its definition, taken from the proportions of the kit (`unfix/02-lire-le-schema.md`) where the kit defines them: a Base 416 by 400 document units (about 1.04 to 1), a Crew bar 452 by 44, and a Turf 393 by 112. A Post-it, which the kit does not define, SHALL be created at 200 by 200. A free text, which the kit does not define either, SHALL be created 200 wide and one line high: 20.8 document units, the font size of 16 with a line height of 1.3.
+
+#### Scenario: A Base is created at its default size
+- **WHEN** the user creates a Base
+- **THEN** its width is 416 and its height is 400
+
+#### Scenario: A Crew bar is created at its default size
+- **WHEN** the user creates a Crew bar
+- **THEN** its width is 452 and its height is 44
+
+#### Scenario: A Turf is created at its default size
+- **WHEN** the user creates a Turf
+- **THEN** its width is 393 and its height is 112
+
+#### Scenario: A post-it is created at its default size
+- **WHEN** the user creates a post-it
+- **THEN** its width is 200 and its height is 200
+
+#### Scenario: A free text is created one line high
+- **WHEN** the user creates a free text
+- **THEN** its width is 200 and its height is 20.8

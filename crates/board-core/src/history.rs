@@ -159,6 +159,7 @@ mod tests {
             text: None,
             avatar: None,
             fill: None,
+            text_fit: false,
         }
     }
 

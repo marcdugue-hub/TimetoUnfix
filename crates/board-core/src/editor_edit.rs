@@ -20,12 +20,33 @@ pub(super) struct Click {
     t: f64,
 }
 
-/// True when the text of the kind grows its shape and raises its minimum size (the post-it). The
-/// label of every other kind is cut at the edge of its area and never changes the shape.
+/// True when the text of the kind grows its shape and raises its minimum size (the post-it, the
+/// free text). The label of every other kind is cut at the edge of its area and never changes the
+/// shape.
 pub(super) fn text_grows(kind: &KindId) -> bool {
     definition(kind)
         .and_then(|d| d.text)
         .is_some_and(|t| t.grow)
+}
+
+/// True when the kind has a second layout: a fixed font whose height follows the wrapped text,
+/// which the user leaves by dragging a height handle (the free text, free-text design D1).
+pub(super) fn has_auto_text(kind: &KindId) -> bool {
+    definition(kind)
+        .and_then(|d| d.text)
+        .is_some_and(|t| t.auto_font.is_some())
+}
+
+/// True when a shape of the kind lays its text out at the fixed font and takes the height of the
+/// wrapped text, growing and shrinking: the free text while it is not in its fit mode (free-text,
+/// design D2).
+pub(super) fn exact_text(kind: &KindId, text_fit: bool) -> bool {
+    !text_fit && has_auto_text(kind)
+}
+
+/// The height of one line of the kind: the floor of the exact height of an auto free text.
+pub(super) fn one_line(kind: &KindId) -> f64 {
+    definition(kind).map_or(0.0, |d| d.default_size.h)
 }
 
 impl Editor {
@@ -67,8 +88,9 @@ impl Editor {
     }
 
     /// Ends the session: the text is stored in its canonical form (none when it is empty), the
-    /// height of a kind whose text grows its shape (the post-it) grows to hold it and never
-    /// shrinks, and the whole session is one history entry, or none when the shape is as it was.
+    /// height of a kind whose text grows its shape grows to hold it and never shrinks (the
+    /// post-it), or is set to exactly what the text needs (an auto free text), and the whole
+    /// session is one history entry, or none when the shape is as it was.
     pub(super) fn commit_text(&mut self, text: &str, min_height: f64) {
         let Some(id) = self.editing.take() else {
             return;
@@ -84,7 +106,12 @@ impl Editor {
             after.text = (!canonical.is_empty()).then_some(canonical);
         }
         if min_height.is_finite() && text_grows(&before.kind) {
-            after.h = before.h.max(min_height);
+            after.h = if exact_text(&before.kind, before.text_fit) {
+                // The auto mode holds the height of the wrapped text, one line at least.
+                min_height.max(one_line(&before.kind))
+            } else {
+                before.h.max(min_height)
+            };
         }
         if after == before {
             return;

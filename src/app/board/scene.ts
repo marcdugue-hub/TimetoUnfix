@@ -1,6 +1,7 @@
 import type { Brush, Camera, Delta, Outline, Shape, ShapeDef } from '../../core-pkg/board'
 import { textArea } from '../text/area'
 import type { TextLayout } from '../text/layout'
+import { exactText, textSpecFor, textSpecOf } from '../text/spec'
 import { avatarLayer, figure, fillLayer, iconLayer, svg } from './figure'
 
 const XHTML_NS = 'http://www.w3.org/1999/xhtml'
@@ -135,9 +136,18 @@ export class Scene {
 		if (shape) this.drawShape(shape)
 	}
 
-	/** The height a shape is drawn with: the document's, or more if its open text needs it. */
+	/** The height a shape is drawn with: the document's, or the one its open text needs. */
 	private heightOf(id: string, h: number): number {
-		return this.growth?.id === id ? Math.max(h, this.growth.h) : h
+		if (this.growth?.id !== id) return h
+		// An auto free text is drawn at the height its text needs, smaller or larger; a fitted
+		// text, and a Post-it, only ever grow.
+		return exactText(this.specOf(id)) ? this.growth.h : Math.max(h, this.growth.h)
+	}
+
+	/** The text part a shape is drawn and measured with, from the mode stored on the shape. */
+	private specOf(id: string) {
+		const shape = this.data.get(id)
+		return textSpecFor(shape && this.definitions.get(shape.kind), shape)
 	}
 
 	private drawShape(s: Shape): void {
@@ -162,7 +172,7 @@ export class Scene {
 		// Only a kind whose definition gives no fill draws the fill of its shape: today the four
 		// Bases. The other kinds keep the field and ignore it (base-toolbar, design D5).
 		const fill = def && def.style.fill === undefined ? s.fill : undefined
-		const content = `${s.kind},${s.w},${h},${s.h},${s.text ?? ''},${hidden},${s.avatar?.face ?? ''},${s.avatar?.lead ?? false},${fill ?? ''}`
+		const content = `${s.kind},${s.w},${h},${s.h},${s.text ?? ''},${hidden},${s.avatar?.face ?? ''},${s.avatar?.lead ?? false},${fill ?? ''},${s.textFit === true}`
 		if (entry.content !== content) {
 			entry.content = content
 			entry.node.setAttribute('data-kind', s.kind)
@@ -192,7 +202,7 @@ export class Scene {
 	 * An empty label draws nothing; an empty post-it keeps its empty text.
 	 */
 	private textNodes(s: Shape, h: number, hidden: boolean): SVGElement[] {
-		const spec = this.definitions.get(s.kind)?.text
+		const spec = textSpecFor(this.definitions.get(s.kind), s)
 		if (!spec) return []
 		const text = s.text ?? ''
 		if (text === '' && !spec.grow) return []
@@ -231,8 +241,8 @@ export class Scene {
 	}
 
 	/** The font size of a text in a box of a kind that carries text, computed afresh (for the test hook). */
-	fitFor(kind: string, text: string, w: number, h: number): number | undefined {
-		const spec = this.definitions.get(kind)?.text
+	fitFor(kind: string, text: string, w: number, h: number, fitted = false): number | undefined {
+		const spec = textSpecOf(this.definitions.get(kind), fitted)
 		if (!spec) return undefined
 		const area = textArea(spec, w, h)
 		return this.layout.fitNow(spec, text, area.w, area.h)
@@ -242,11 +252,12 @@ export class Scene {
 	 * The height that the text of a drawn shape needs at the smallest font size in a box of the
 	 * given width, or `undefined` for a shape whose text does not grow it (a label is cut at the
 	 * edge of its area and never changes the shape). The page hands it to the core as data
-	 * (`TextMeasured`), because the core has no layout.
+	 * (`TextMeasured`), because the core has no layout. In the auto mode it is the height at the
+	 * fixed font, so the core can set the height exactly.
 	 */
 	neededHeight(id: string, width: number): number | undefined {
+		const spec = this.specOf(id)
 		const shape = this.data.get(id)
-		const spec = shape && this.definitions.get(shape.kind)?.text
 		return shape && spec?.grow ? this.layout.needed(spec, shape.text ?? '', width) : undefined
 	}
 

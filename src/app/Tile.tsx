@@ -7,11 +7,32 @@ const SIZE = 32
 /** The lines and dashes of a tile are lighter than those of a shape, so that the pattern reads. */
 const SCALE = 0.6
 const NOTE_ICON = 'note'
+/** The color of the text of a free text, when the definition gives none. */
+const TEXT_COLOR = '#1f1f1f'
+
+/** Three plain lines, the writing a kind with no surface creates (free-text, design D6). */
+function writingLines(color: string): SVGElement[] {
+	return [8, 14, 20].map((y, i) => {
+		const line = svg('line', {
+			x1: 6,
+			x2: i === 2 ? 18 : 26,
+			y1: y,
+			y2: y,
+			stroke: color,
+			'stroke-width': 2,
+			'stroke-linecap': 'round',
+			'vector-effect': 'non-scaling-stroke',
+		})
+		line.setAttribute('data-part', 'tile-line')
+		return line
+	})
+}
 
 /**
  * A kind drawn small, as the kit does with its tiles: the figure of the definition (a Base as a
  * circle, a Crew as a rounded square, a Forum as a white card with its rim), drawn by the same
- * function as the shape, plus its pictogram. A tile cannot disagree with its shape.
+ * function as the shape, plus its pictogram. A tile cannot disagree with its shape. A kind whose
+ * figure draws nothing (the free text) shows its writing instead, in the color of its text.
  */
 export function Tile({ def }: { def: ShapeDef }) {
 	const ref = useRef<SVGSVGElement>(null)
@@ -24,9 +45,16 @@ export function Tile({ def }: { def: ShapeDef }) {
 		const group = svg('g', { transform: `translate(${inset} ${inset})` })
 		// An avatar tile is a small Member avatar: a white disc with the default smiley, drawn by the
 		// function that draws the shape.
-		if (def.avatar) group.append(...avatarLayer(def.avatar, undefined, inner, inner))
-		else group.append(...figure(def, inner, inner, false, SCALE))
-		const key = def.icon?.key ?? (def.family === 'note' ? NOTE_ICON : undefined)
+		const drawn = def.avatar
+			? avatarLayer(def.avatar, undefined, inner, inner)
+			: figure(def, inner, inner, false, SCALE)
+		group.append(...drawn)
+		// A tile whose figure draws nothing shows the writing it creates, and no pictogram.
+		const writing = !def.avatar && drawn.length === 0
+		if (writing) group.append(...writingLines(def.text?.color ?? TEXT_COLOR))
+		const key = writing
+			? undefined
+			: (def.icon?.key ?? (def.family === 'note' ? NOTE_ICON : undefined))
 		if (key) {
 			const size = def.family === 'base' ? 14 : 16
 			const color = def.icon?.color ?? '#7a6a1a'

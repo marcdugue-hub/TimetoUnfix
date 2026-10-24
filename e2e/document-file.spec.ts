@@ -8,6 +8,8 @@ import {
 	createShape,
 	drag,
 	editingId,
+	fontSizeOf,
+	freeText,
 	isMac,
 	keyCanceled,
 	manifestOf,
@@ -726,5 +728,112 @@ test.describe('The fill of a Base travels in the file', () => {
 		await expect(part(opened, 'A', 'fill')).toHaveAttribute('fill', '#123456')
 		const saved = await saveFile(opened)
 		expect(readTtufx(saved.bytes).document.shapes[0]).toMatchObject({ fill: '#123456' })
+	})
+})
+
+test.describe('The kind and the layout mode of a free text travel in the file', () => {
+	test.beforeEach(async ({ page }) => {
+		await fresh(page)
+		await seed(page, { shapes: [] })
+	})
+
+	/** Selects the free text T and enters its fit mode with the bottom handle, 100 down. */
+	async function fitT(page: Page): Promise<void> {
+		const s = await readShape(page, 'T')
+		await click(page, { x: s.x + s.w / 2, y: s.y + s.h / 2 })
+		expect(await selectedIds(page)).toEqual(['T'])
+		await drag(page, { x: s.x + s.w / 2, y: s.y + s.h }, { x: s.x + s.w / 2, y: s.y + s.h + 100 })
+	}
+
+	test('A fitted free text opens in the fit mode', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 100, 100, { text: 'mot' })] })
+		await fitT(page)
+		const fitted = await readShape(page, 'T')
+		const size = await fontSizeOf(page, 'T')
+		expect(fitted.textFit).toBe(true)
+		const file = await saveFile(page)
+		const opened = await openFile(page, file.bytes, file.name)
+		const reopened = await readShape(opened, 'T')
+		expect(reopened.textFit).toBe(true)
+		expect(reopened.text).toBe('mot')
+		expect(reopened.w).toBe(fitted.w)
+		expect(reopened.h).toBe(fitted.h)
+		expect(await fontSizeOf(opened, 'T')).toBe(size)
+	})
+
+	test('An auto free text writes no fit field', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 100, 100)] })
+		await click(page, { x: 200, y: 110 })
+		await page.keyboard.press('Enter')
+		await page.keyboard.insertText(words(30))
+		await page.keyboard.press('Escape')
+		const typed = await readShape(page, 'T')
+		expect(typed.textFit).toBeUndefined()
+		expect(typed.h).toBeGreaterThan(20.8)
+		const read = readTtufx((await saveFile(page)).bytes)
+		const shape = read.document.shapes[0]
+		expect(shape).toMatchObject({ kind: 'text', text: typed.text })
+		expect(shape).not.toHaveProperty('textFit')
+		expect(Number(shape?.h)).toBeCloseTo(typed.h, 5)
+	})
+
+	test('A file with no fit field opens in the auto mode', async ({ page }) => {
+		const shapes = [{ id: 'T', kind: 'text', x: 100, y: 100, w: 200, h: 20.8 }]
+		const bytes = buildTtufx({ document: { shapes, nextId: 1 } as never })
+		const opened = await openFile(page, bytes)
+		expect(await alert(opened)).toHaveCount(0)
+		await click(opened, { x: 200, y: 110 })
+		await opened.keyboard.press('Enter')
+		await expect(opened.getByTestId('text-editor-input')).toBeVisible()
+		await opened.keyboard.insertText(words(30))
+		await opened.keyboard.press('Escape')
+		const wrapped = await readShape(opened, 'T')
+		expect(wrapped.textFit).toBeUndefined()
+		expect(wrapped.h).toBeGreaterThan(20.8)
+		const saved = readTtufx((await saveFile(opened)).bytes)
+		expect(saved.document.shapes[0]).not.toHaveProperty('textFit')
+	})
+
+	test('The mode of two free texts travels apart', async ({ page }) => {
+		await seed(page, {
+			shapes: [freeText('T', 100, 100, { text: 'mot' }), freeText('U', 100, 400, { text: 'Plan' })],
+		})
+		await fitT(page)
+		const fitted = await readShape(page, 'T')
+		const file = await saveFile(page)
+		const opened = await openFile(page, file.bytes, file.name)
+		const first = await readShape(opened, 'T')
+		const second = await readShape(opened, 'U')
+		expect(first.textFit).toBe(true)
+		expect(first.h).toBe(fitted.h)
+		expect(second.textFit).toBeUndefined()
+		expect(second.h).toBeCloseTo(20.8, 1)
+	})
+
+	test('The height of a wrapped free text survives a save and an open', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 100, 100)] })
+		await click(page, { x: 200, y: 110 })
+		await page.keyboard.press('Enter')
+		await page.keyboard.insertText(words(30))
+		await page.keyboard.press('Escape')
+		const wrapped = await readShape(page, 'T')
+		expect(wrapped.h).toBeGreaterThan(20.8)
+		const file = await saveFile(page)
+		const opened = await openFile(page, file.bytes, file.name)
+		const reopened = await readShape(opened, 'T')
+		expect(reopened.h).toBe(wrapped.h)
+		expect(reopened.text).toBe(wrapped.text)
+		const box = await screenBox(opened, 'T')
+		const text = await textBox(opened, 'T')
+		expect((text?.y ?? 0) + (text?.h ?? 0)).toBeLessThanOrEqual(box.y + box.h + 1)
+	})
+
+	test('Saving a fitted free text is repeatable', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 100, 100, { text: 'mot' })] })
+		await fitT(page)
+		expect((await readShape(page, 'T')).textFit).toBe(true)
+		const first = await saveFile(page)
+		const second = await saveFile(page)
+		expect(Buffer.from(second.bytes).equals(Buffer.from(first.bytes))).toBe(true)
 	})
 })

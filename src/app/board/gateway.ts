@@ -19,6 +19,7 @@ import type { HostAdapter, HostFile, SaveMode } from '../../host'
 import { starterFrame } from '../starter'
 import { TextLayout } from '../text/layout'
 import { TextOverlay } from '../text/overlay'
+import { textSpecFor } from '../text/spec'
 import { boardOwnsClipboardEvent } from './clipboard-events'
 import { Scene } from './scene'
 
@@ -403,8 +404,12 @@ export class BoardGateway {
 				this.scene.setGrowth(null)
 			}
 			this.overlayId = null
-			const spec = outline && this.definitions.find((d) => d.key === outline.kind)?.text
-			if (id === null || !outline || !spec) return
+			if (id === null || !outline) return
+			const def = this.definitions.find((d) => d.key === outline.kind)
+			// The spec the shape is drawn with: the fixed font of an auto free text, or the range
+			// of a fitted one (free-text, design D4).
+			const spec = textSpecFor(def, this.scene.dataOf(id))
+			if (!spec) return
 			this.overlayId = id
 			const text = this.scene.textOf(id)
 			this.scene.setEditing(id)
@@ -414,7 +419,8 @@ export class BoardGateway {
 				spec,
 				delta.camera,
 				(h) => {
-					// Only a text that grows its shape (the post-it) draws it higher while typing.
+					// A text that grows its shape (a post-it, a free text) draws it at the height it
+					// needs while typing: exactly so in the auto mode, upwards only once fitted.
 					if (spec.grow) this.scene.setGrowth({ id, h })
 					this.publish()
 				},

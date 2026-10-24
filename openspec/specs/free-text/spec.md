@@ -1,0 +1,199 @@
+# free-text Specification
+
+## Purpose
+
+Defines the free text: text alone on the board, with no fill and no outline, that either wraps at its width with a fixed font and a height equal to what it holds, or keeps the box the user dragged and fits its font to it like a Post-it.
+
+## Requirements
+
+### Requirement: A free text is a free shape with no fill and no outline
+
+The system SHALL treat the free text as a free shape (see `shape-definitions`): hit on its whole box, with no parent, no members and no footprint, drawn in front of every other kind (see `unfix-shapes`), and the Base non-overlap rule SHALL NOT apply to it (B1 in `unfix/17-regles-implicites.md`). It SHALL be drawn with **no fill and no outline**: only its text, and the usual selection outline while it is selected, are visible. It SHALL move, be selected and be deleted like the other free shapes.
+
+#### Scenario: A free text moves alone over a Base
+- **WHEN** a free text lies over a Base that has members and the user drags the free text
+- **THEN** only the free text moves, it follows the pointer without stopping, and the Base and its members have not moved
+
+#### Scenario: A free text is hit on its whole box
+- **WHEN** the user clicks inside the box of a free text that holds the word "Plan", on the empty part of the box to the right of the word
+- **THEN** the free text is the only selected shape
+
+#### Scenario: A free text created inside a Base is not a member
+- **WHEN** the user creates a free text inside the ellipse of a Base and then drags the Base by its outline
+- **THEN** the free text has no parent and has not moved
+
+#### Scenario: A free text stays in front of a Post-it
+- **WHEN** a document holds a Post-it and the user creates a free text over it
+- **THEN** the free text is after the Post-it in the paint order, and a click on the overlapping part selects the free text
+
+#### Scenario: A free text has neither fill nor outline
+- **WHEN** the user types "Plan" in a free text and leaves the edit mode
+- **THEN** the drawing of the free text holds its text and no filled surface and no outline around its box
+
+#### Scenario: Delete removes a selected free text
+- **WHEN** a free text is selected and the user presses Delete
+- **THEN** the free text is removed from the document and from the drawing
+
+### Requirement: A created free text opens for editing
+
+The system SHALL create a free text when the user arms its tile and clicks the canvas: the box SHALL be centered on the click, **200 document units wide and one line high** (20.8 units, the font size of 16 with a line height of 1.3), the tool SHALL be disarmed and the free text SHALL be the only selected shape, as for every kind (see `shape-lifecycle`). It SHALL be open for editing at once, with the caret in the empty text and the keyboard focus in the text, so that what the user types next goes into it with no further click. Typing right after the creation SHALL lose no character. A free text left empty SHALL be kept. Its paragraphs SHALL be aligned left and its text SHALL be drawn in `#1f1f1f` unless a paragraph says otherwise (see `rich-text`).
+
+#### Scenario: A created free text is open for editing
+- **WHEN** the user arms the Text tile and clicks an empty place of the canvas
+- **THEN** a free text 200 wide and one line high is centered on the click, it is the only selected shape, the tool is disarmed, and its text has the keyboard focus
+
+#### Scenario: Typing right after creation loses no character
+- **WHEN** the user creates a free text and types "Bonjour" at once, with no pause
+- **THEN** after leaving the edit mode the text of the free text is "Bonjour"
+
+#### Scenario: An empty free text is kept
+- **WHEN** the user creates a free text and presses Escape without typing
+- **THEN** the free text is still in the document, with no text, one line high, and it is still selected
+
+#### Scenario: A new free text is left aligned and dark grey
+- **WHEN** the user types "Plan" in a new free text and leaves the edit mode
+- **THEN** the drawn line starts at the left edge of the box and its color is `#1f1f1f`, and the text in the document is "Plan" with no alignment marker
+
+### Requirement: In the auto mode the text wraps and the height follows it
+
+While the fit mode is not set on the shape, the system SHALL draw the text at the fixed font size of **16** document units with a line height of 1.3, headings scaling as usual (see `rich-text`), and SHALL wrap the text at the stored width. The height stored in the document SHALL equal the height of the wrapped text, from **one line (20.8 units)** up, and SHALL both grow and shrink with the text and with the width, so that no line is ever cut and no empty band is left under the text. Words SHALL stay whole on their line, and only a word longer than the width SHALL break at the edge. The height SHALL be the one that is drawn, in the edit mode and outside it, and SHALL be stored when the session closes. The font size of the auto mode SHALL NOT change with the width, the height or the zoom.
+
+#### Scenario: The auto font size is 16
+- **WHEN** the user types "Plan" in a free text and leaves the edit mode, then drags its right handle to halve its width
+- **THEN** the font size of the drawn text is 16 both times
+
+#### Scenario: The height follows the wrapped text
+- **WHEN** the user types three lines of text in a free text 200 wide and leaves the edit mode
+- **THEN** the height of the free text in the document is 62.4 units, three lines of 20.8, and every line lies inside the box
+
+#### Scenario: Erasing text gives the one-line height back
+- **WHEN** a free text holds three lines of text, the user erases all but the word "Plan" and leaves the edit mode
+- **THEN** the height of the free text is 20.8 units
+
+#### Scenario: An empty free text is one line high
+- **WHEN** the last characters of a free text are erased and the user leaves the edit mode
+- **THEN** the height of the free text is 20.8 units
+
+#### Scenario: A narrower box wraps the words and grows
+- **WHEN** a free text holds a sentence of ten words that fits on one line at 200 wide and the user drags its right handle to 100 wide
+- **THEN** no word is cut in the middle, the text is drawn on several lines, and the height of the free text is larger than 20.8
+
+#### Scenario: A long word breaks at the edge
+- **WHEN** the user types a word of 80 letters with no space in a free text 200 wide
+- **THEN** the drawn word lies inside the box, on several lines, and the height of the free text is larger than 20.8
+
+#### Scenario: A heading is larger than the text
+- **WHEN** the user types `# Titre` in a free text and leaves the edit mode
+- **THEN** the heading is drawn in a font size larger than 16, the height of the free text holds it, and the text in the document is `# Titre`
+
+### Requirement: The width handles change the width only
+
+The left and right middle handles of a free text SHALL change its width and nothing else: the opposite edge SHALL stay where it is, the minimum width SHALL be 40, the font of the auto mode SHALL stay at 16, the text SHALL re-wrap at the new width and the height SHALL follow it (see the auto mode above). In the fit mode the same handles SHALL change the width only, SHALL keep the height the user dragged and SHALL have the font fitted again at the new width (see the fit mode below). Neither handle SHALL change the layout mode of the shape.
+
+#### Scenario: The right handle narrows an auto free text and the box gets taller
+- **WHEN** the user drags the right handle of a free text that holds a sentence of ten words 100 pixels to the left at 100 % zoom
+- **THEN** its width is 100, its left edge has not moved, its font size is 16, and its height is larger than 20.8
+
+#### Scenario: The left handle keeps the right edge
+- **WHEN** the user drags the left handle of a free text 40 pixels to the left at 100 % zoom
+- **THEN** its width grows by 40, its right edge has not moved, and its font size is 16
+
+#### Scenario: A width handle keeps a fitted free text fitted
+- **WHEN** the user fits the font of a free text that holds a short word by dragging its bottom handle, then drags its right handle 60 pixels to the left
+- **THEN** the free text is still in the fit mode, its height is the one the height drag gave, and its font size is no larger than before the width drag
+
+#### Scenario: The width stops at 40
+- **WHEN** the user drags the right handle of a free text far to the left of its left edge
+- **THEN** the free text is 40 wide, its left edge has not moved, and it is not mirrored
+
+### Requirement: Dragging a height handle enters the fit mode
+
+The system SHALL set the fit mode of the free text when the user drags a handle that changes its height: the top, the bottom, or any corner. The box SHALL then be frozen at the size the drag gives, the opposite corner or edge staying where it is, and the text SHALL be drawn at the largest whole font size, from **8 to 72** document units, at which all its text fits in the box and every word stays whole, exactly as for a Post-it (see `post-it`); a size at which a word would have to be broken SHALL NOT count as fitting. When even 8 does not fit, the height of the box SHALL grow down to hold the text, and it SHALL never shrink back when the text is erased; the top edge SHALL stay where it is. The font size SHALL be recomputed as the user types and as the box is resized, SHALL be the same in the edit mode and outside it, and SHALL NOT be stored. The fit mode SHALL be recorded on the shape and there SHALL be no way back to the auto mode: a width drag and a later edit keep it. Escape SHALL cancel the drag, the size and the mode included.
+
+#### Scenario: The bottom handle enters the fit mode
+- **WHEN** the user drags the bottom handle of an empty 200 by 20.8 free text 100 pixels down at 100 % zoom
+- **THEN** the free text is 200 wide and 120.8 high, it is in the fit mode, and its font size is larger than 16
+
+#### Scenario: The top handle enters the fit mode
+- **WHEN** the user drags the top handle of a free text 60 pixels upwards at 100 % zoom
+- **THEN** its height grows by 60, its bottom edge has not moved, it is in the fit mode, and its font size is larger than 16
+
+#### Scenario: A corner enters the fit mode
+- **WHEN** the user drags a corner handle of a free text so that both its width and its height change
+- **THEN** the box takes the size the drag gives and the free text is in the fit mode
+
+#### Scenario: A larger fitted box gives a larger font
+- **WHEN** the user fits the font of a free text that holds a word in a box 60 high, then drags its bottom handle down to 120 high
+- **THEN** the font size of the second box is larger than that of the first, and both are whole numbers between 8 and 72
+
+#### Scenario: A fitted box grows when even 8 does not fit
+- **WHEN** a free text holds a long text, the user drags its bottom handle up so that the box would be shorter than the text at the font size of 8, and releases
+- **THEN** the height of the free text is the height that holds the text at the font size of 8, and the top edge has not moved
+
+#### Scenario: Erasing does not shrink a fitted box
+- **WHEN** a free text in the fit mode has grown in height to hold a long text, the user erases most of the text and leaves the edit mode
+- **THEN** the height of the free text is the same as before the erasure
+
+#### Scenario: Typing in a fitted free text fits the font again
+- **WHEN** a one-word free text in the fit mode is drawn at the font size of 72 in a box large enough for it, and the user types fifty more words and leaves the edit mode
+- **THEN** the font size is smaller than 72, and all the text lies inside the box
+
+#### Scenario: There is no way back to the auto mode
+- **WHEN** the user fits a free text that holds a short word by dragging its bottom handle, then drags its right handle and edits its text
+- **THEN** the free text is still in the fit mode after both, and its height is still the one the height drag gave
+
+#### Scenario: Escape cancels a height drag and its mode
+- **WHEN** the user drags the bottom handle of a free text, presses Escape, then releases the pointer
+- **THEN** the free text is 200 by 20.8, its font size is 16, a long text typed afterwards grows its height, and erasing it shrinks the height back
+
+#### Scenario: The fitted font size is not stored
+- **WHEN** the user fits the font of a free text and the document is read
+- **THEN** the free text holds its text, its position, its size and its fit mode, and no font size
+
+### Requirement: The free text is drawn and edited with the formatting of a post-it
+
+The system SHALL draw the text of a free text with the formatting that the editor shows, outside as inside the edit mode, as the Post-it does (see `rich-text`): bold, italic, underline, headings, bullets, links and the alignment of each paragraph, with the same line breaks. The formatting commands, their shortcuts, the formatting toolbar, the link field, the keys and the way the edit mode opens and closes SHALL be those of `rich-text`, with no rule of its own. A press on the text of a free text that is not open SHALL select the free text and SHALL NOT place a caret.
+
+#### Scenario: Formatting is kept after leaving the edit mode
+- **WHEN** the user types a word in a free text, selects it, presses the bold shortcut, and leaves the edit mode
+- **THEN** the word is drawn in bold and the text in the document is `**word**`
+
+#### Scenario: A press on the text selects the free text
+- **WHEN** the user clicks on the drawn text of a free text that is not open
+- **THEN** the free text is selected and is not open for editing
+
+#### Scenario: A double click opens a free text
+- **WHEN** the user double clicks a free text that holds the text "Alpha" and types "Beta" at once
+- **THEN** after leaving the edit mode the text is "AlphaBeta"
+
+#### Scenario: The formatting toolbar follows a free text
+- **WHEN** a free text is open for editing and the user scrolls the canvas
+- **THEN** the formatting toolbar is shown, anchored to the free text, and it stays anchored while the camera moves
+
+#### Scenario: A link is created in a free text
+- **WHEN** the user selects "unFIX" in a free text, presses the link button, types `https://unfix.com` and presses Enter
+- **THEN** the text in the document, after leaving the edit mode, is `[unFIX](https://unfix.com)`
+
+### Requirement: One gesture of a free text is one undo step
+
+The system SHALL record one undo step for each completed gesture on a free text: one for its creation, one for each edit session (the height growth and the shrink included), and one for each resize (the change of layout mode included). Undo of an edit session SHALL restore the text and the height from before the session; undo of a resize SHALL restore the width, the height and the layout mode from before the drag, so that an undone height drag gives the auto mode back. Redo SHALL restore exactly what undo took away. A press on a handle released before 4 screen pixels of movement, and an edit session that changes nothing, SHALL add no step.
+
+#### Scenario: Undo of a free text gives back the empty box, then removes it
+- **WHEN** the user creates a free text, types "Plan", leaves the edit mode, and presses undo once, then once more
+- **THEN** the first undo leaves an empty free text one line high and the second removes the free text
+
+#### Scenario: Undo of a wrapped text gives back the one-line height
+- **WHEN** the user types a paragraph that wraps to several lines in a free text, leaves the edit mode, and presses undo once
+- **THEN** the free text has no text and is 20.8 high
+
+#### Scenario: Undo of a width resize gives back the width and the height
+- **WHEN** the user drags the right handle of a free text that holds a short sentence on one line so that its text wraps, releases, and presses undo once
+- **THEN** the free text is 200 wide and 20.8 high
+
+#### Scenario: Undo of a height drag gives back the auto mode
+- **WHEN** the user drags the bottom handle of a free text to fit its font, releases, and presses undo once
+- **THEN** the free text is 200 by 20.8, its font size is 16, and a text typed afterwards wraps and grows its height again
+
+#### Scenario: Redo gives back the fitted box
+- **WHEN** the user fits a free text by dragging its bottom handle, undoes, and redoes
+- **THEN** the free text has the size, the font size and the fit mode it had after the drag

@@ -5,6 +5,7 @@ import {
 	editingId,
 	editorSelection,
 	editorText,
+	freeText,
 	modifier,
 	openEditor,
 	openFile,
@@ -587,5 +588,89 @@ test.describe('Links', () => {
 			underline: true,
 			differs: true,
 		})
+	})
+})
+
+test.describe('The free text uses the formatting of a post-it', () => {
+	/** A free text holding `text`, selected and opened for editing at the end of its text. */
+	async function openFree(page: Page, text = '', x = 100): Promise<void> {
+		await seed(page, { shapes: [freeText('T', x, 100, text === '' ? {} : { text })] })
+		await click(page, { x: x + 100, y: 110 })
+		await page.keyboard.press('Enter')
+		expect(await editingId(page)).toBe('T')
+	}
+
+	const leaveFree = async (page: Page): Promise<string | undefined> => {
+		await page.keyboard.press('Escape')
+		expect(await editingId(page)).toBeNull()
+		return (await readShape(page, 'T')).text
+	}
+
+	test('The bold shortcut works in a free text', async ({ page }) => {
+		await openFree(page)
+		await page.keyboard.type('un deux')
+		await selectBack(page, 4)
+		await accel(page, 'b')
+		expect(await leaveFree(page)).toBe('un **deux**')
+		await expect(page.getByTestId('text-T').locator('strong')).toHaveText('deux')
+	})
+
+	test('A heading marker works in a free text', async ({ page }) => {
+		await openFree(page)
+		await page.keyboard.type('# Titre')
+		expect(await leaveFree(page)).toBe('# Titre')
+		await expect(page.getByTestId('text-T').locator('h1')).toHaveText('Titre')
+	})
+
+	test('The toolbar formats a free text', async ({ page }) => {
+		await openFree(page, 'Alpha')
+		await selectBack(page, 5)
+		await button(page, 'bold').click()
+		expect(await editingId(page)).toBe('T')
+		expect(await leaveFree(page)).toBe('**Alpha**')
+	})
+
+	test('The formatting toolbar is anchored to a free text', async ({ page }) => {
+		// Far enough from the left edge for the toolbar to fit centered above the text whatever the
+		// width the fonts of the machine give it (it stays inside the board otherwise).
+		await openFree(page, 'Alpha', 300)
+		await expect(toolbar(page)).toBeVisible()
+		const first = await toolbar(page).boundingBox()
+		const box = await screenBox(page, 'T')
+		expect((first?.y ?? 0) + (first?.height ?? 0)).toBeLessThanOrEqual(box.y + 1)
+		// Centered above the free text, within the rounding of the drawing.
+		expect(
+			Math.abs((first?.x ?? 0) + (first?.width ?? 0) / 2 - (box.x + box.w / 2)),
+		).toBeLessThanOrEqual(2)
+		// Same size on the screen at 200 % zoom.
+		await page.keyboard.press('Escape')
+		await seed(page, { shapes: [freeText('T', 100, 100, { text: 'Alpha' })] })
+		await setCamera(page, { x: 0, y: 0, zoom: 2 })
+		await click(page, { x: 200, y: 110 })
+		await page.keyboard.press('Enter')
+		const second = await toolbar(page).boundingBox()
+		expect(second?.width).toBeCloseTo(first?.width ?? 0, 0)
+		expect(second?.height).toBeCloseTo(first?.height ?? 0, 0)
+		const zoomed = await screenBox(page, 'T')
+		expect(
+			Math.abs((second?.x ?? 0) + (second?.width ?? 0) / 2 - (zoomed.x + zoomed.w / 2)),
+		).toBeLessThanOrEqual(2)
+	})
+
+	test('An address with no scheme is completed in a free text', async ({ page }) => {
+		await openFree(page, 'site')
+		await selectBack(page, 4)
+		await button(page, 'link').click()
+		const input = page.getByTestId('toolbar-link-input')
+		await input.fill('exemple.org')
+		await input.press('Enter')
+		expect(await leaveFree(page)).toBe('[site](https://exemple.org)')
+	})
+
+	test('Escape leaves a free text and keeps its text', async ({ page }) => {
+		await openFree(page)
+		await page.keyboard.type('Plan')
+		expect(await leaveFree(page)).toBe('Plan')
+		expect(await selectedIds(page)).toEqual(['T'])
 	})
 })

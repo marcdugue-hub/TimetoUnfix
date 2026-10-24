@@ -16,6 +16,8 @@ import {
 	editingId,
 	editorText,
 	eventLog,
+	fontSizeOf,
+	freeText,
 	keyCanceled,
 	moveCaret,
 	moveTo,
@@ -663,5 +665,69 @@ test.describe('Pasting shapes', () => {
 		const moved = bars.find((s) => s.id !== 'f2') as Shape
 		expect(moved.x + moved.w / 2).toBeCloseTo(at.x, 2)
 		expect((await readHistory(page)).undo).toBe(2)
+	})
+})
+
+test.describe('A copy keeps the layout mode of a free text', () => {
+	/** Selects the free text T by a press in the middle of its box. */
+	async function selectT(page: import('@playwright/test').Page): Promise<void> {
+		const s = await readShape(page, 'T')
+		await click(page, { x: s.x + s.w / 2, y: s.y + s.h / 2 })
+		expect(await selectedIds(page)).toEqual(['T'])
+	}
+
+	test('A duplicate of a fitted free text is fitted', async ({ page }) => {
+		await seed(page, {
+			shapes: [freeText('T', 100, 100, { h: 120.8, text: 'mot', fit: true })],
+		})
+		await selectT(page)
+		const size = await fontSizeOf(page, 'T')
+		const before = await readShapes(page)
+		await duplicateShortcut(page)
+		const [copy] = await addedSince(page, before)
+		expect(copy?.kind).toBe('text')
+		expect(copy?.textFit).toBe(true)
+		expect(copy?.text).toBe('mot')
+		expect(copy?.w).toBe(200)
+		expect(copy?.h).toBe(120.8)
+		expect(await fontSizeOf(page, copy?.id ?? '')).toBe(size)
+		expect((await readShape(page, 'T')).textFit).toBe(true)
+	})
+
+	test('A pasted free text keeps its mode', async ({ page }) => {
+		await seed(page, {
+			shapes: [freeText('T', 100, 100, { h: 120.8, text: 'mot', fit: true })],
+		})
+		await selectT(page)
+		const size = await fontSizeOf(page, 'T')
+		await copyShortcut(page)
+		await hover(page, { x: 700, y: 500 })
+		const before = await readShapes(page)
+		await pasteShortcut(page)
+		const [pasted] = await addedSince(page, before)
+		expect(pasted?.textFit).toBe(true)
+		expect(pasted?.h).toBe(120.8)
+		expect(await fontSizeOf(page, pasted?.id ?? '')).toBe(size)
+	})
+
+	test('An auto free text copied stays auto', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 100, 100, { text: 'a b c d e f g h i j' })] })
+		await selectT(page)
+		await copyShortcut(page)
+		await hover(page, { x: 700, y: 500 })
+		const before = await readShapes(page)
+		await pasteShortcut(page)
+		const [pasted] = await addedSince(page, before)
+		expect(pasted?.textFit).toBeUndefined()
+		expect(pasted?.h).toBeCloseTo(20.8, 1)
+		// More text in the copy: it stays in the auto mode and its height follows.
+		await click(page, { x: 700, y: 500 })
+		await page.keyboard.press('Enter')
+		await expect(page.getByTestId('text-editor-input')).toBeVisible()
+		await page.keyboard.insertText(' et beaucoup plus de mots pour la suite')
+		await page.keyboard.press('Escape')
+		const grown = await readShape(page, pasted?.id ?? '')
+		expect(grown.textFit).toBeUndefined()
+		expect(grown.h).toBeGreaterThan(20.8)
 	})
 })
