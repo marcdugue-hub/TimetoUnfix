@@ -11,6 +11,7 @@ import {
 	openEditor,
 	openFile,
 	outlineDistance,
+	outlineOf,
 	press,
 	pressEscape,
 	readDocument,
@@ -554,5 +555,196 @@ test.describe('Resizing a Base respects the footprint', () => {
 		await release(page)
 		expect(await readShape(page, 'A')).toMatchObject({ x: 100, y: 100, w: 200, h: 200 })
 		expect(await readShape(page, 'M')).toMatchObject({ x: 60, y: 190, w: 280, h: 20 })
+	})
+})
+
+/** Presses one of the eight commands of the composition palette. */
+async function compose(page: import('@playwright/test').Page, command: string): Promise<void> {
+	await page.getByTestId(`compose-${command}`).click()
+}
+
+/** Selects a shape by a press on its centre (a free bar) or on its outline (a Base). */
+async function selectShape(
+	page: import('@playwright/test').Page,
+	id: string,
+	shift = false,
+): Promise<void> {
+	const s = await readShape(page, id)
+	const at = s.kind === 'base' ? outlineOf(s) : { x: s.x + s.w / 2, y: s.y + s.h / 2 }
+	await click(page, at, { shift })
+}
+
+test.describe('A composition command stops Bases at contact', () => {
+	/** R is the reference at x = 100; O stands between it and A, which align left aims at R. */
+	const STOP = {
+		shapes: [
+			bar('R', undefined, 100, 380, 40, 40),
+			base('O', 300, 250, 200, 200),
+			base('A', 700, 300, 200, 200),
+		],
+	}
+
+	test('An alignment stops a Base at contact', async ({ page }) => {
+		await seed(page, STOP)
+		await selectShape(page, 'R')
+		await selectShape(page, 'A', true)
+		expect(await selectedIds(page)).toEqual(['R', 'A'])
+		await compose(page, 'alignLeft')
+		const a = await readShape(page, 'A')
+		const o = await readShape(page, 'O')
+		// O's ellipse reaches x = 400 at its centre line: A stops at A.x = 493.65, not at 100.
+		expect(a.x).toBeGreaterThan(490)
+		expect(a.x).toBeLessThan(500)
+		expect(a.y).toBe(300)
+		expect(await outlineDistance(a, o)).toBeLessThan(1)
+		await expect(page.getByRole('alert')).toHaveCount(0)
+	})
+
+	test('The Bases are placed from the nearest to the farthest', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('R', 100, 300, 200, 200),
+				base('N', 500, 300, 200, 200),
+				base('F', 900, 300, 200, 200),
+			],
+		})
+		// The farthest Base is selected first: the order of the placement is the distance, not the
+		// order of the clicks.
+		await selectShape(page, 'R')
+		await selectShape(page, 'F', true)
+		await selectShape(page, 'N', true)
+		await compose(page, 'alignLeft')
+		// N stops on the reference at x = 300, F on N at x = 500 (the ellipses touch, 200 apart).
+		expect((await readShape(page, 'N')).x).toBeCloseTo(300, 2)
+		expect((await readShape(page, 'F')).x).toBeCloseTo(500, 2)
+	})
+
+	test('The footprint of a stopped Base counts its members', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				bar('R', undefined, 50, 380, 40, 40),
+				base('O', 100, 300, 200, 200),
+				base('A', 700, 300, 200, 200),
+				// M overhangs A by 100 on the left, across the centre line of the ellipses.
+				bar('M', 'A', 600, 380, 300, 40),
+			],
+		})
+		await selectShape(page, 'R')
+		await selectShape(page, 'A', true)
+		await compose(page, 'alignLeft')
+		const a = await readShape(page, 'A')
+		const m = await readShape(page, 'M')
+		const o = await readShape(page, 'O')
+		expect(a.x).toBeCloseTo(400, 2)
+		expect(m.x).toBeCloseTo(300, 2)
+		// The member touches O; the outline of A is still 100 away.
+		expect(await outlineDistance(m, o)).toBeLessThan(1)
+		expect(await outlineDistance(a, o)).toBeGreaterThan(50)
+	})
+
+	test('With the rule off an alignment is exact', async ({ page }) => {
+		await seed(page, STOP)
+		await page.getByTestId('non-overlap-switch').click()
+		await expect(page.getByTestId('non-overlap-switch')).toHaveAttribute('aria-checked', 'false')
+		await selectShape(page, 'R')
+		await selectShape(page, 'A', true)
+		await compose(page, 'alignLeft')
+		expect((await readShape(page, 'A')).x).toBe(100)
+		expect((await readShape(page, 'A')).y).toBe(300)
+	})
+
+	test('Same width stops a Base at contact', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				bar('R', undefined, 100, 600, 400, 40),
+				base('A', 300, 300, 200, 200),
+				base('B', 650, 300, 200, 200),
+			],
+		})
+		await selectShape(page, 'R')
+		await selectShape(page, 'A', true)
+		await compose(page, 'sameWidth')
+		const a = await readShape(page, 'A')
+		// The reference is 400 wide; A stops at 350, where its ellipse touches B's ellipse
+		// (the centres are 200 + w / 2 apart, B's being at 750).
+		expect(a.w).toBeCloseTo(350, 2)
+		expect(a.x).toBe(300)
+		expect(await outlineDistance(a, await readShape(page, 'B'))).toBeLessThan(1)
+	})
+
+	test('A Base stopped by same width uses the members at their current size', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				bar('R', undefined, 400, 600, 400, 40),
+				base('A', 300, 300, 200, 200),
+				// M overhangs A on the right, 10 short of B: it is not scaled with the Base.
+				bar('M', 'A', 400, 380, 250, 20),
+				base('B', 660, 300, 200, 200),
+			],
+		})
+		await page.getByTestId('scale-members-switch').click()
+		await selectShape(page, 'R')
+		await selectShape(page, 'A', true)
+		await compose(page, 'sameWidth')
+		const a = await readShape(page, 'A')
+		expect(a.w).toBeCloseTo(360, 2)
+		expect(await readShape(page, 'M')).toMatchObject({ x: 400, y: 380, w: 250, h: 20 })
+		expect(await outlineDistance(a, await readShape(page, 'B'))).toBeLessThan(1)
+	})
+
+	test('Bases that already overlap are not constrained', async ({ page }) => {
+		await seed(page, {
+			shapes: [base('B', 400, 300, 200, 200), base('A', 300, 300, 200, 200)],
+		})
+		// B is the reference, selected by its right extreme, outside A.
+		await click(page, { x: 600, y: 400 })
+		expect(await selectedIds(page)).toEqual(['B'])
+		await selectShape(page, 'A', true)
+		await compose(page, 'alignLeft')
+		expect((await readShape(page, 'A')).x).toBe(400)
+	})
+})
+
+test.describe('A member resized by a composition command respects the member resize rule', () => {
+	/** Base A at (100, 200, 300, 200) holds the Crew M at (150, 280); B's left extreme is x = 700. */
+	const MEMBER = {
+		shapes: [
+			base('A', 100, 200, 300, 200),
+			bar('M', 'A', 150, 280, 100, 40),
+			base('B', 700, 200, 200, 200),
+			bar('R', undefined, 400, 500, 600, 40),
+		],
+	}
+
+	/** Selects the 600 wide reference R, then the member M. */
+	async function selectMember(page: import('@playwright/test').Page): Promise<void> {
+		await click(page, { x: 700, y: 520 })
+		expect(await selectedIds(page)).toEqual(['R'])
+		await click(page, { x: 200, y: 300 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['R', 'M'])
+	}
+
+	test('A member resized by same width stops at another Base', async ({ page }) => {
+		await seed(page, MEMBER)
+		await selectMember(page)
+		await compose(page, 'sameWidth')
+		const m = await readShape(page, 'M')
+		// M would be 600 wide, up to x = 750, inside B: it stops touching B at 550.
+		expect(m.w).toBeCloseTo(550, 2)
+		expect(m.x).toBe(150)
+		expect(await outlineDistance(m, await readShape(page, 'B'))).toBeLessThan(1)
+		await expect(page.getByRole('alert')).toHaveCount(0)
+	})
+
+	test('With the member resize setting off it takes the size', async ({ page }) => {
+		await seed(page, MEMBER)
+		await page.getByTestId('member-resize-switch').click()
+		await expect(page.getByTestId('member-resize-switch')).toHaveAttribute(
+			'aria-checked',
+			'false',
+		)
+		await selectMember(page)
+		await compose(page, 'sameWidth')
+		expect(await readShape(page, 'M')).toMatchObject({ x: 150, y: 280, w: 600, h: 40 })
 	})
 })

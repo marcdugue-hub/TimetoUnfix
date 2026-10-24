@@ -1638,13 +1638,20 @@ fn undo_restores_every_changed_shape_and_redo_restores_them_exactly() {
             (500.0, 100.0, 300.0, 60.0)
         ]
     );
-    key(&mut e, "z", Mods {
-        accel: true,
-        shift: true,
-        ..Mods::default()
-    });
+    key(
+        &mut e,
+        "z",
+        Mods {
+            accel: true,
+            shift: true,
+            ..Mods::default()
+        },
+    );
     assert_eq!(
-        ["R", "A", "B"].iter().map(|s| box4(get(&e, s))).collect::<Vec<_>>(),
+        ["R", "A", "B"]
+            .iter()
+            .map(|s| box4(get(&e, s)))
+            .collect::<Vec<_>>(),
         aligned
     );
     assert_eq!(e.undo_count(), 1);
@@ -1669,11 +1676,15 @@ fn a_composition_command_that_changes_nothing_records_no_entry_and_keeps_redo() 
     compose(&mut e, ComposeCommand::AlignLeft);
     assert_eq!(e.undo_count(), 0);
     assert!(e.can_redo());
-    key(&mut e, "z", Mods {
-        accel: true,
-        shift: true,
-        ..Mods::default()
-    });
+    key(
+        &mut e,
+        "z",
+        Mods {
+            accel: true,
+            shift: true,
+            ..Mods::default()
+        },
+    );
     assert_eq!(get(&e, "A").y, 100.0);
 }
 

@@ -610,6 +610,37 @@ test.describe('The members of a Base are scaled with it', () => {
 		expect((await readShape(page, 'A')).w).toBe(300)
 		expect(await readShape(page, 'M')).toMatchObject({ x: 750, y: 150, w: 100, h: 40 })
 	})
+
+	test('Same width scales the members of a Base horizontally', async ({ page }) => {
+		await seed(page, {
+			shapes: [...MEMBERS.shapes, bar('R', undefined, 500, 600, 100, 40)],
+		})
+		// The reference is 100 wide, so the Base goes from 200 to 100: the factor across is 0.5 and
+		// the factor down is 1.
+		await click(page, { x: 550, y: 620 })
+		expect(await selectedIds(page)).toEqual(['R'])
+		await click(page, outlineOf(await readShape(page, 'A')), { shift: true })
+		await page.getByTestId('compose-sameWidth').click()
+		expect(await readShape(page, 'A')).toMatchObject({ x: 100, y: 100, w: 100, h: 200 })
+		expect(await readShape(page, 'L')).toMatchObject({ x: 125, y: 150, w: 50, h: 40 })
+		// The avatar keeps its size and follows the scale by its centre (210 -> 155).
+		expect(await readShape(page, 'V')).toMatchObject({ x: 145, y: 150, w: 20, h: 20 })
+	})
+
+	test('With the member scaling off a composed resize keeps the members still', async ({
+		page,
+	}) => {
+		await seed(page, {
+			shapes: [...MEMBERS.shapes, bar('R', undefined, 500, 600, 100, 40)],
+		})
+		await scaleSwitch(page).click()
+		await click(page, { x: 550, y: 620 })
+		await click(page, outlineOf(await readShape(page, 'A')), { shift: true })
+		await page.getByTestId('compose-sameWidth').click()
+		expect(await readShape(page, 'A')).toMatchObject({ x: 100, y: 100, w: 100, h: 200 })
+		expect(await readShape(page, 'L')).toMatchObject({ x: 150, y: 150, w: 100, h: 40 })
+		expect(await readShape(page, 'V')).toMatchObject({ x: 200, y: 150, w: 20, h: 20 })
+	})
 })
 
 test.describe('The member scaling is a document setting', () => {

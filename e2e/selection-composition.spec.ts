@@ -3,13 +3,15 @@ import { expect, test } from '@playwright/test'
 import type { Shape } from '../src/core-pkg/board'
 import {
 	bar,
+	base,
 	chooseLanguage,
 	click,
-	drag,
+	drawLasso,
 	dragRect,
 	editingId,
 	moveTo,
 	openEditor,
+	outlineOf,
 	postIt,
 	press,
 	pressEscape,
@@ -19,8 +21,11 @@ import {
 	screenBox,
 	seed,
 	selectedIds,
+	textBox,
 	toScreen,
+	turf,
 	wheel,
+	words,
 } from './helpers'
 
 /** The eight commands of the palette, in its order. */
@@ -280,5 +285,270 @@ test.describe('The composition palette shows for several selected shapes', () =>
 		).toBe('compose-alignLeft')
 		await page.keyboard.press('Enter')
 		expect((await readShape(page, 'B')).x).toBe(400)
+	})
+})
+
+/** Presses one of the eight commands of the palette. */
+async function compose(page: Page, command: (typeof COMMANDS)[number]): Promise<void> {
+	await page.getByTestId(`compose-${command}`).click()
+}
+
+/** The document box of a shape, as the tests compare it. */
+async function boxOf(page: Page, id: string) {
+	const s = await readShape(page, id)
+	return { x: s.x, y: s.y, w: s.w, h: s.h }
+}
+
+test.describe('The first selected shape is the reference', () => {
+	test('The first clicked shape is the reference', async ({ page }) => {
+		await seed(page, {
+			shapes: [bar('W', undefined, 400, 300, 100, 40), bar('N', undefined, 600, 400, 200, 40)],
+		})
+		await click(page, { x: 450, y: 320 })
+		await click(page, { x: 700, y: 420 }, { shift: true })
+		await compose(page, 'sameWidth')
+		// The second bar takes the width of the first, and the first does not change.
+		expect(await boxOf(page, 'N')).toEqual({ x: 600, y: 400, w: 100, h: 40 })
+		expect(await boxOf(page, 'W')).toEqual({ x: 400, y: 300, w: 100, h: 40 })
+	})
+
+	test('A removed shape leaves the order of the others', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				bar('A', undefined, 400, 300, 100, 40),
+				bar('B', undefined, 600, 400, 250, 40),
+				bar('C', undefined, 800, 500, 300, 40),
+			],
+		})
+		await click(page, { x: 450, y: 320 })
+		await click(page, { x: 725, y: 420 }, { shift: true })
+		await click(page, { x: 950, y: 520 }, { shift: true })
+		// Shift-clicking B again removes it: the order of A and C stays.
+		await click(page, { x: 725, y: 420 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['A', 'C'])
+		await compose(page, 'sameWidth')
+		expect((await readShape(page, 'C')).w).toBe(100)
+		expect((await readShape(page, 'A')).w).toBe(100)
+		expect((await readShape(page, 'B')).w).toBe(250)
+	})
+
+	test('A rectangle selection reads its reference from the top-left', async ({ page }) => {
+		await seed(page, {
+			shapes: [bar('N', undefined, 400, 300, 100, 40), bar('W', undefined, 600, 500, 300, 40)],
+		})
+		await dragRect(page, { x: 360, y: 260 }, { x: 940, y: 580 })
+		expect(await selectedIds(page)).toEqual(['N', 'W'])
+		await compose(page, 'sameWidth')
+		expect((await readShape(page, 'W')).w).toBe(100)
+		expect((await readShape(page, 'N')).w).toBe(100)
+	})
+
+	test('A lasso selection reads its reference from the top-left', async ({ page }) => {
+		await seed(page, {
+			shapes: [bar('N', undefined, 400, 300, 100, 40), bar('W', undefined, 600, 500, 300, 40)],
+		})
+		await drawLasso(page, [
+			{ x: 360, y: 250 },
+			{ x: 950, y: 250 },
+			{ x: 950, y: 590 },
+			{ x: 360, y: 590 },
+		])
+		expect(await selectedIds(page)).toEqual(['N', 'W'])
+		await compose(page, 'sameWidth')
+		expect((await readShape(page, 'W')).w).toBe(100)
+	})
+
+	test('A carried member is not the reference', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 300, 200, 200, 200),
+				bar('M', 'A', 350, 280, 100, 40),
+				bar('F', undefined, 700, 500, 120, 40),
+			],
+		})
+		await click(page, { x: 400, y: 300 })
+		expect(await selectedIds(page)).toEqual(['M'])
+		await click(page, outlineOf(await readShape(page, 'A')), { shift: true })
+		await click(page, { x: 760, y: 520 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['M', 'A', 'F'])
+		await compose(page, 'sameWidth')
+		// The free bar takes the width of the Base; the carried Crew keeps its own width.
+		expect((await readShape(page, 'F')).w).toBe(200)
+		expect((await readShape(page, 'A')).w).toBe(200)
+		expect((await readShape(page, 'M')).w).toBe(100)
+	})
+})
+
+test.describe('Same width and same height copy one side of the reference', () => {
+	test('Same width takes the width of the reference', async ({ page }) => {
+		await seed(page, {
+			shapes: [bar('W', undefined, 400, 300, 100, 40), bar('N', undefined, 600, 400, 200, 40)],
+		})
+		await click(page, { x: 450, y: 320 })
+		await click(page, { x: 700, y: 420 }, { shift: true })
+		await compose(page, 'sameWidth')
+		expect(await boxOf(page, 'N')).toEqual({ x: 600, y: 400, w: 100, h: 40 })
+		expect(await boxOf(page, 'W')).toEqual({ x: 400, y: 300, w: 100, h: 40 })
+	})
+
+	test('Same height takes the height of the reference', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				bar('B', undefined, 400, 300, 120, 44),
+				turf('T', 600, 400, 300, 200),
+			],
+		})
+		await click(page, { x: 460, y: 320 })
+		await click(page, { x: 750, y: 500 }, { shift: true })
+		await compose(page, 'sameHeight')
+		expect(await boxOf(page, 'T')).toEqual({ x: 600, y: 400, w: 300, h: 44 })
+		expect(await boxOf(page, 'B')).toEqual({ x: 400, y: 300, w: 120, h: 44 })
+	})
+
+	test('An avatar is left as it is by same width', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				bar('B', undefined, 400, 300, 120, 40),
+				{ id: 'V', kind: 'avatar', x: 700, y: 400, w: 40, h: 40 },
+			],
+		})
+		await click(page, { x: 460, y: 320 })
+		await click(page, { x: 720, y: 420 }, { shift: true })
+		await compose(page, 'sameWidth')
+		expect(await boxOf(page, 'V')).toEqual({ x: 700, y: 400, w: 40, h: 40 })
+		expect(await boxOf(page, 'B')).toEqual({ x: 400, y: 300, w: 120, h: 40 })
+	})
+
+	test('A shape stops at the minimum width of its kind', async ({ page }) => {
+		await seed(page, {
+			shapes: [bar('T', undefined, 400, 300, 20, 40), bar('W', undefined, 600, 400, 200, 40)],
+		})
+		await click(page, { x: 410, y: 320 })
+		await click(page, { x: 700, y: 420 }, { shift: true })
+		await compose(page, 'sameWidth')
+		// 40 is the minimum width of a Crew, under the 20 of the reference.
+		expect((await readShape(page, 'W')).w).toBe(40)
+		expect((await readShape(page, 'T')).w).toBe(20)
+	})
+
+	test('A Post-it keeps the height its text needs', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				bar('B', undefined, 400, 300, 120, 44),
+				postIt('P', 700, 400, 200, 600, words(200)),
+			],
+		})
+		await click(page, { x: 460, y: 320 })
+		await click(page, { x: 800, y: 700 }, { shift: true })
+		await compose(page, 'sameHeight')
+		const p = await readShape(page, 'P')
+		// Not 44: the height the text needs at the width of the Post-it, which is below the seeded
+		// 600 so that the measure really is what stopped it.
+		expect(p.h).toBeGreaterThan(44)
+		expect(p.h).toBeLessThan(600)
+		const box = await screenBox(page, 'P')
+		const text = await textBox(page, 'P')
+		expect((text?.y ?? 0) + (text?.h ?? 0)).toBeLessThanOrEqual(box.y + box.h + 1)
+	})
+})
+
+test.describe('The alignment commands put one edge or center on the reference', () => {
+	/** The reference bar at (400, 300, 200, 100) and the other bar at (700, 500, 80, 40). */
+	const ALIGN = {
+		shapes: [bar('R', undefined, 400, 300, 200, 100), bar('O', undefined, 700, 500, 80, 40)],
+	}
+	const selectPair = async (page: Page): Promise<void> => {
+		await click(page, { x: 500, y: 350 })
+		await click(page, { x: 740, y: 520 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['R', 'O'])
+	}
+
+	test('Align left puts the left edges on the reference', async ({ page }) => {
+		await seed(page, ALIGN)
+		await selectPair(page)
+		await compose(page, 'alignLeft')
+		expect(await boxOf(page, 'O')).toEqual({ x: 400, y: 500, w: 80, h: 40 })
+	})
+
+	test('Align center centers every other shape on the reference', async ({ page }) => {
+		await seed(page, ALIGN)
+		await selectPair(page)
+		await compose(page, 'alignCenter')
+		expect(await boxOf(page, 'O')).toEqual({ x: 460, y: 500, w: 80, h: 40 })
+	})
+
+	test('Align right puts the right edges on the reference', async ({ page }) => {
+		await seed(page, ALIGN)
+		await selectPair(page)
+		await compose(page, 'alignRight')
+		expect(await boxOf(page, 'O')).toEqual({ x: 520, y: 500, w: 80, h: 40 })
+	})
+
+	test('Align top puts the top edges on the reference', async ({ page }) => {
+		await seed(page, ALIGN)
+		await selectPair(page)
+		await compose(page, 'alignTop')
+		expect(await boxOf(page, 'O')).toEqual({ x: 700, y: 300, w: 80, h: 40 })
+	})
+
+	test('Align middle centers every other shape vertically on the reference', async ({ page }) => {
+		await seed(page, ALIGN)
+		await selectPair(page)
+		await compose(page, 'alignMiddle')
+		expect(await boxOf(page, 'O')).toEqual({ x: 700, y: 330, w: 80, h: 40 })
+	})
+
+	test('Align bottom puts the bottom edges on the reference', async ({ page }) => {
+		await seed(page, ALIGN)
+		await selectPair(page)
+		await compose(page, 'alignBottom')
+		expect(await boxOf(page, 'O')).toEqual({ x: 700, y: 360, w: 80, h: 40 })
+	})
+})
+
+test.describe('A Base selected with a member carries that member', () => {
+	/** Base A at (300, 200, 200, 200) with the Crew M inside it, and the free bar F at (700, 500). */
+	const MEMBER = {
+		shapes: [
+			base('A', 300, 200, 200, 200),
+			bar('M', 'A', 350, 280, 100, 40),
+			bar('F', undefined, 700, 500, 120, 40),
+		],
+	}
+
+	test('A member follows its Base when the Base is aligned', async ({ page }) => {
+		await seed(page, MEMBER)
+		// F is the reference (top edge 500); A takes it and carries M.
+		await click(page, { x: 760, y: 520 })
+		await click(page, outlineOf(await readShape(page, 'A')), { shift: true })
+		expect(await selectedIds(page)).toEqual(['F', 'A'])
+		await compose(page, 'alignTop')
+		expect(await boxOf(page, 'A')).toEqual({ x: 300, y: 500, w: 200, h: 200 })
+		expect(await boxOf(page, 'M')).toEqual({ x: 350, y: 580, w: 100, h: 40 })
+		expect((await readShape(page, 'M')).parent).toBe('A')
+	})
+
+	test('A selected member of a selected Base is not aligned on its own', async ({ page }) => {
+		await seed(page, MEMBER)
+		await click(page, { x: 400, y: 300 })
+		await click(page, outlineOf(await readShape(page, 'A')), { shift: true })
+		await click(page, { x: 760, y: 520 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['M', 'A', 'F'])
+		// The reference is A, not M: F takes the top edge of A, and M keeps its offset inside A.
+		await compose(page, 'alignTop')
+		expect(await boxOf(page, 'A')).toEqual({ x: 300, y: 200, w: 200, h: 200 })
+		expect(await boxOf(page, 'M')).toEqual({ x: 350, y: 280, w: 100, h: 40 })
+		expect(await boxOf(page, 'F')).toEqual({ x: 700, y: 200, w: 120, h: 40 })
+	})
+
+	test('A member whose Base is not selected is aligned alone', async ({ page }) => {
+		await seed(page, MEMBER)
+		await click(page, { x: 400, y: 300 })
+		await click(page, { x: 760, y: 520 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['M', 'F'])
+		await compose(page, 'alignLeft')
+		expect(await boxOf(page, 'F')).toEqual({ x: 350, y: 500, w: 120, h: 40 })
+		expect(await boxOf(page, 'M')).toEqual({ x: 350, y: 280, w: 100, h: 40 })
+		expect(await boxOf(page, 'A')).toEqual({ x: 300, y: 200, w: 200, h: 200 })
 	})
 })

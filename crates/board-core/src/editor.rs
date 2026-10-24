@@ -315,9 +315,7 @@ impl Editor {
                 ..
             } => self.text_extent(&id, &text, width, height),
             Input::Compose {
-                command,
-                text_mins,
-                ..
+                command, text_mins, ..
             } => self.compose(command, &text_mins),
             Input::CommitText {
                 text, min_height, ..
