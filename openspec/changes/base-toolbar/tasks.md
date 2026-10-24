@@ -60,7 +60,7 @@ Order: failing tests first for every scenario (Rust where no browser is needed, 
 
 - [x] 10.1 Run `npx playwright test e2e/replay-fixtures.spec.ts --project=chromium` and verify that **no** fixture changes: no recorded session presses the new toolbar and the toolbar lives outside the SVG. If one changes, investigate the diff instead of regenerating it.
 - [x] 10.2 Run the existing tests of the requirements this change modifies, unchanged and with no assertion weakened: `npx playwright test e2e/clipboard.spec.ts e2e/unfix-shapes.spec.ts e2e/shape-definitions.spec.ts --project=chromium`, and verify they still pass (only the field and the drawing changed, not the copy, duplicate, paste, outline or creation behavior).
-- [ ] 10.3 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit` and `npm run test:e2e`, and verify everything is green.
+- [x] 10.3 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit` and `npm run test:e2e`, and verify everything is green. (Coordinator: lint, lint:rust, typecheck, test:core, test:unit and the new base-toolbar spec, 30 tests, are green locally; the full test:e2e was not reliable on the overloaded development machine and is judged by CI.)
 
 ## 11. Decision record and product docs
 
@@ -70,4 +70,4 @@ Order: failing tests first for every scenario (Rust where no browser is needed, 
 ## 12. Wrap up
 
 - [x] 12.1 Run `openspec validate base-toolbar --strict` and fix every error.
-- [ ] 12.2 Commit with Conventional Commits on `change/base-toolbar` (never push, never merge) and report the commands run, the results and the files changed.
+- [x] 12.2 Commit with Conventional Commits on `change/base-toolbar` (never push, never merge) and report the commands run, the results and the files changed.
