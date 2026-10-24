@@ -94,6 +94,10 @@ Changing the selection, moving the camera, arming or disarming a creation tool, 
 - **WHEN** the user moves a Base, turns the member scaling switch off, and presses undo once
 - **THEN** the Base is back at its original position and the member scaling switch is still off
 
+#### Scenario: The shadows switch is not an undo step
+- **WHEN** the user moves a Base, turns the shadows switch off, and presses undo once
+- **THEN** the Base is back at its original position and the shadows switch is still off
+
 #### Scenario: Arming a tool is skipped
 - **WHEN** the user drags a Base, arms a creation tool, disarms it with Escape, and presses undo once
 - **THEN** the Base is back at its position from before the drag
