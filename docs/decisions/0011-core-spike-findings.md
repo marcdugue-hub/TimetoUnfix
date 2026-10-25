@@ -69,7 +69,7 @@ Per call, Chromium / WebKit: empty callback 0.15 / 0.10 us; a callback taking a 
 
 ## Findings about the product, to confirm by the owner
 
-- A Base is hit by its outline only (3 px), its empty interior is a way to reach members and the canvas. It worked in every scenario; whether it feels right needs the owner to try it (`npm run dev`, demo document).
+- A Base is hit by its outline only (3 px), its empty interior is a way to reach members and the canvas. It worked in every scenario; whether it feels right needs the owner to try it (`npm run dev`, demo document). *Decided since (decision 0024): a Base is hit anywhere inside its outline, and Alt or Control starts a region selection from there.*
 - Members are carried rigidly by a Base move. A member dragged alone is constrained too, since it changes its Base's footprint.
 - Exact contact (0.25 micro-pixel short) still has no visible margin. The question of contact tolerance is unchanged.
 - Fluidity limit proposed in the spec (8 ms at p95 per move, median frame within 10 %): met; keep or change.

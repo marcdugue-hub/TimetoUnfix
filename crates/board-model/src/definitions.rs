@@ -71,6 +71,10 @@ pub struct Style {
     pub linecap: Option<&'static str>,
     /// The outer line of the double outline of a Forum (V7), or `None` for a single outline.
     pub rim: Option<&'static str>,
+    /// The kind draws a surface that casts the soft shadow of `shape-shadows` when it has a
+    /// colour: the fill of the definition, or the fill of the shape for a kind with none (the
+    /// Bases). The free text draws nothing to cast a shadow with.
+    pub shadow: bool,
 }
 
 /// Distances from the edges of the box, in document units.
@@ -285,6 +289,7 @@ const fn outline(
         dash,
         linecap: None,
         rim: None,
+        shadow: true,
     }
 }
 
@@ -719,8 +724,17 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         primitive: Primitive::Rect,
         layer: 110,
         default_size: Size { w: 200.0, h: 20.8 },
-        // No surface: the stroke width is the one of the selection outline.
-        style: outline(None, "none", None),
+        // No surface: the stroke width is the one of the selection outline. Nothing casts a
+        // shadow either: the text is its letters alone.
+        style: Style {
+            fill: None,
+            stroke: "none",
+            stroke_width: 2.0,
+            dash: None,
+            linecap: None,
+            rim: None,
+            shadow: false,
+        },
         icon: None,
         text: Some(TextSpec {
             min_font: 8.0,
@@ -1306,6 +1320,22 @@ mod tests {
             assert_eq!(text.placement, TextPlacement::Inside, "{}", d.key);
             assert!(!text.plain, "{}", d.key);
         }
+    }
+
+    #[test]
+    fn the_shadow_is_a_part_of_the_drawn_kinds() {
+        // Every kind that draws a filled surface casts the soft shadow of `shape-shadows`: the
+        // seven Crews, the ten Forums, the Turf, the Post-it and the avatar disc. The four Bases
+        // draw one too, but only when the shape carries a fill: the surface colour decides, and a
+        // Base has no fill of its own (V1). The free text has no surface and never casts one.
+        for d in DEFINITIONS {
+            let expected = d.key != "text";
+            assert_eq!(d.style.shadow, expected, "{}", d.key);
+        }
+        for key in ["crewGovernance", "forumMarket", "turf", "postIt", "avatar"] {
+            assert!(get(key).style.shadow, "{key}");
+        }
+        assert!(!get("text").style.shadow);
     }
 
     #[test]

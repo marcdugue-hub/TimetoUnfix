@@ -304,6 +304,7 @@ function withDefaults<T extends { document: Document }>(state: T): T {
 		nonOverlap: true,
 		memberNonOverlap: true,
 		scaleMembers: true,
+		shadows: true,
 		...state.document.settings,
 	}
 	return { ...state, document: { nextId: 0, assets: [], ...state.document, settings } }

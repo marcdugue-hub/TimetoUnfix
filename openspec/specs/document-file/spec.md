@@ -79,7 +79,7 @@ The file SHALL be a single ZIP archive containing, at its root: `manifest.json`,
 
 ### Requirement: The document settings are written in the file
 
-The system SHALL write every setting of the document in `document.json`, with the shapes, so that opening the file gives them back exactly: the Base non-overlap rule, the member resize rule and the member scaling rule (`shape-resize`). A setting that is on by default and missing from a file SHALL read as on, so that a file written before a setting existed opens with that setting on. Saving and opening SHALL NOT change a setting, and a setting SHALL never be written anywhere else in the file.
+The system SHALL write every setting of the document in `document.json`, with the shapes, so that opening the file gives them back exactly: the Base non-overlap rule, the member resize rule, the member scaling rule (`shape-resize`) and the shadows of the shapes (`shape-shadows`). A setting that is on by default and missing from a file SHALL read as on, so that a file written before a setting existed opens with that setting on. Saving and opening SHALL NOT change a setting, and a setting SHALL never be written anywhere else in the file.
 
 #### Scenario: The member scaling setting survives a save and an open
 - **WHEN** the user turns the member scaling switch off, resizes a Base so that its members stay still, saves, and a fresh page opens the file
@@ -88,6 +88,14 @@ The system SHALL write every setting of the document in `document.json`, with th
 #### Scenario: A file without the setting opens with it on
 - **WHEN** a `.ttufx` file whose `document.json` holds no member scaling setting is opened
 - **THEN** the member scaling switch is on and resizing a Base scales its members
+
+#### Scenario: The shadows setting survives a save and an open
+- **WHEN** the user turns the shadows switch off, saves, and a fresh page opens the file
+- **THEN** the shadows switch is off in the fresh page and no shape of the board draws a shadow
+
+#### Scenario: A file without the shadows setting opens with shadows on
+- **WHEN** a `.ttufx` file whose `document.json` holds no shadows setting is opened
+- **THEN** the shadows switch is on, the setting is in the document of the new window, and the filled shapes draw their shadows
 
 #### Scenario: The three settings travel together
 - **WHEN** the user turns the Base non-overlap switch off, turns the member resize switch off, leaves the member scaling switch on, saves, and opens the file
@@ -316,6 +324,10 @@ The system SHALL write the fill of a shape in `document.json`, in a `fill` field
 #### Scenario: A fill survives a save and an open
 - **WHEN** the user gives a Base the fill `#d4d4d4`, saves, and a fresh page opens the file
 - **THEN** the Base is drawn with that fill and still holds it
+
+#### Scenario: A white fill survives a save and an open
+- **WHEN** the user gives a Base the white fill, saves, and a fresh page opens the file
+- **THEN** the Base is drawn white, still holds the fill `#ffffff`, and the "White" button of its toolbar is pressed
 
 #### Scenario: A Base with no fill writes no fill field
 - **WHEN** the user creates a Base, saves, and reads `document.json` of the file

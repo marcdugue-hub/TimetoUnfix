@@ -58,6 +58,7 @@ const languageButton = (page: Page) => page.getByTestId('language-button')
 const baseSwitch = (page: Page) => page.getByTestId('non-overlap-switch')
 const memberSwitch = (page: Page) => page.getByTestId('member-resize-switch')
 const scaleSwitch = (page: Page) => page.getByTestId('scale-members-switch')
+const shadowsSwitch = (page: Page) => page.getByTestId('shadows-switch')
 const tooltip = (page: Page) => page.getByRole('tooltip')
 
 async function chooseLanguage(page: Page, name: string): Promise<void> {
@@ -87,16 +88,16 @@ test.describe('The toolbar shows icons, not text', () => {
 		const names = await page
 			.locator('[data-testid="toolbar"] button, [data-testid="palette"] button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label') ?? ''))
-		expect(names).toHaveLength(6 + 25)
+		expect(names).toHaveLength(7 + 25)
 		expect(names.every((n) => n.trim() !== '')).toBe(true)
 		await expect(page.getByRole('button', { name: 'Open', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible()
 		const switches = page.getByRole('switch')
-		await expect(switches).toHaveCount(3)
+		await expect(switches).toHaveCount(4)
 		const labels = await switches.evaluateAll((nodes) =>
 			nodes.map((n) => n.getAttribute('aria-label')),
 		)
-		expect(new Set(labels).size).toBe(3)
+		expect(new Set(labels).size).toBe(4)
 	})
 
 	test('The names follow the language', async ({ browser }) => {
@@ -110,6 +111,7 @@ test.describe('The toolbar shows icons, not text', () => {
 		await expect(baseSwitch(page)).toHaveAttribute('aria-label', 'Bases do not overlap')
 		await expect(memberSwitch(page)).toHaveAttribute('aria-label', 'Resizing stops at other Bases')
 		await expect(scaleSwitch(page)).toHaveAttribute('aria-label', 'Scale members with the Base')
+		await expect(shadowsSwitch(page)).toHaveAttribute('aria-label', 'Shapes cast a shadow')
 		await expect(languageButton(page)).toHaveAttribute('aria-label', 'Language')
 		await page.getByTestId('save-button').hover()
 		await expect(tooltip(page)).toHaveText('Save')
@@ -335,6 +337,15 @@ test.describe('The toolbar commands keep their behavior', () => {
 		expect(((await scaleSwitch(page).textContent()) ?? '').trim()).toBe('')
 	})
 
+	test('The shadows switch shows its state with the icon', async ({ page }) => {
+		const before = await drawing(shadowsSwitch(page))
+		await expect(shadowsSwitch(page)).toHaveAttribute('aria-checked', 'true')
+		await shadowsSwitch(page).click()
+		await expect(shadowsSwitch(page)).toHaveAttribute('aria-checked', 'false')
+		expect(await drawing(shadowsSwitch(page))).not.toBe(before)
+		expect(((await shadowsSwitch(page).textContent()) ?? '').trim()).toBe('')
+	})
+
 	test('The member scaling switch turns the rule off', async ({ page }) => {
 		await seed(page, {
 			shapes: [
@@ -377,6 +388,20 @@ test.describe('The toolbar commands keep their behavior', () => {
 		await expect(baseSwitch(page)).toHaveAttribute('aria-checked', 'true')
 		await expect(memberSwitch(page)).toHaveAttribute('aria-checked', 'true')
 		await expect(scaleSwitch(page)).toHaveAttribute('aria-checked', 'false')
+	})
+
+	test('The four switches are four controls', async ({ page }) => {
+		const switches = [baseSwitch(page), memberSwitch(page), scaleSwitch(page), shadowsSwitch(page)]
+		for (const s of switches) await expect(s).toHaveAttribute('aria-checked', 'true')
+		const names = await Promise.all(switches.map((s) => s.getAttribute('aria-label')))
+		const drawings = await Promise.all(switches.map((s) => drawing(s)))
+		expect(new Set(names).size).toBe(4)
+		expect(new Set(drawings).size).toBe(4)
+		await shadowsSwitch(page).click()
+		await expect(baseSwitch(page)).toHaveAttribute('aria-checked', 'true')
+		await expect(memberSwitch(page)).toHaveAttribute('aria-checked', 'true')
+		await expect(scaleSwitch(page)).toHaveAttribute('aria-checked', 'true')
+		await expect(shadowsSwitch(page)).toHaveAttribute('aria-checked', 'false')
 	})
 
 	test('Choosing a language', async ({ page }) => {

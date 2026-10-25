@@ -48,11 +48,19 @@ struct Pointing {
     /// Press on a shape of a multi-selection: it becomes the only selected shape on release
     /// unless dragged.
     narrow_on_release: bool,
-    /// The press had Control held: on the background it draws a lasso and not a rectangle. Read
-    /// at the press only, like Shift.
-    ctrl: bool,
+    /// The region the press starts whatever it hits, when Alt or Control forced one (design D2).
+    /// Read at the press only, like Shift.
+    forced: Option<BrushKind>,
     /// The selection before the press, which Escape gives back during a brush and Shift keeps.
     before: Vec<ShapeId>,
+}
+
+/// The region a press starts when a modifier forces one: a rectangle with Alt, a lasso with
+/// Control (design D2). Control wins when both are held.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum BrushKind {
+    Rect,
+    Lasso,
 }
 
 /// A rectangle or a lasso being drawn from a press on the background (`editor_brush.rs`).
@@ -281,6 +289,7 @@ impl Editor {
                 self.doc.settings.member_non_overlap = enabled;
             }
             Input::SetScaleMembers { enabled, .. } => self.doc.settings.scale_members = enabled,
+            Input::SetShadows { enabled, .. } => self.doc.settings.shadows = enabled,
             Input::SetTool { kind, .. } => self.set_tool(kind),
             Input::TextMeasured {
                 id,
@@ -439,6 +448,7 @@ impl Editor {
             non_overlap: self.doc.settings.non_overlap,
             member_non_overlap: self.doc.settings.member_non_overlap,
             scale_members: self.doc.settings.scale_members,
+            shadows: self.doc.settings.shadows,
             tool: self.tool.as_ref().map(|k| k.0.clone()),
             handles: self.handles_visible(),
             editing: self.editing.clone(),
@@ -451,14 +461,16 @@ impl Editor {
 
     // ------------------------------------------------------------------ hit testing
 
-    /// The topmost shape under a document point: a Base by its outline, a member anywhere on
-    /// its surface, within the hit margin.
+    /// The topmost shape under a document point: a Base anywhere inside its outline or within the
+    /// hit margin around it, a member anywhere on its surface within the margin.
     fn hit(&self, p: Pt) -> Option<ShapeId> {
         let margin = HIT_MARGIN / self.camera.zoom;
         self.doc.shapes.iter().rev().find_map(|s| {
             let poly = shape_polygon(s);
             let hit = match role_of(s) {
-                Role::Container => distance_to_outline(p, &poly) <= margin,
+                Role::Container => {
+                    point_in_convex(p, &poly) || distance_to_outline(p, &poly) <= margin
+                }
                 Role::Member | Role::Free => {
                     point_in_convex(p, &poly)
                         || distance_to_outline(p, &poly) <= margin
@@ -488,6 +500,29 @@ impl Editor {
         if self.press_on_handle(screen, mods) {
             return;
         }
+        // Alt and Control force a region selection from anywhere: the press hits no shape, so it
+        // selects, moves and resizes nothing. Control wins when both are held (design D2).
+        let forced = if mods.ctrl {
+            Some(BrushKind::Lasso)
+        } else if mods.alt {
+            Some(BrushKind::Rect)
+        } else {
+            None
+        };
+        if forced.is_some() {
+            self.gesture = Gesture::Pointing(Pointing {
+                target: None,
+                press_screen: screen,
+                press_doc,
+                press_t: t,
+                shift: mods.shift,
+                deselect_on_release: false,
+                narrow_on_release: false,
+                forced,
+                before: self.selection.clone(),
+            });
+            return;
+        }
         let target = self.hit(press_doc);
         let before = self.selection.clone();
         let mut deselect_on_release = false;
@@ -513,7 +548,7 @@ impl Editor {
             shift: mods.shift,
             deselect_on_release,
             narrow_on_release,
-            ctrl: mods.ctrl,
+            forced: None,
             before,
         });
     }
@@ -584,8 +619,19 @@ impl Editor {
                     self.register_click(id, press_screen, press_t);
                 }
             }
-            // The selection of the region stays; nothing was recorded.
-            Gesture::Brushing(_) | Gesture::Pointing(_) | Gesture::Canceled | Gesture::Idle => {}
+            // The selection of the region stays; nothing was recorded. A forced press released
+            // before the threshold is a click on the background: it clears the selection unless
+            // Shift was held at the press (design D2).
+            Gesture::Pointing(Pointing {
+                target: None,
+                shift,
+                ..
+            }) => {
+                if !shift {
+                    self.selection.clear();
+                }
+            }
+            Gesture::Brushing(_) | Gesture::Canceled | Gesture::Idle => {}
         }
     }
 

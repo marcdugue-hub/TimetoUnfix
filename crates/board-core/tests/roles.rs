@@ -27,10 +27,10 @@ fn a_free_shape_is_hit_on_its_whole_surface() {
 }
 
 #[test]
-fn a_container_is_hit_by_its_outline_only_and_a_member_by_its_surface() {
+fn a_container_is_hit_inside_its_outline_and_a_member_by_its_surface() {
     let mut e = world();
     click(&mut e, 200.0, 140.0);
-    assert!(sel(&e).is_empty(), "inside the Base, away from the outline");
+    assert_eq!(sel(&e), ["A"], "inside the Base, away from the outline");
     click(&mut e, 200.0, 200.0);
     assert_eq!(sel(&e), ["m1"]);
 }

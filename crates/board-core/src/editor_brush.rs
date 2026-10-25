@@ -4,7 +4,7 @@
 
 use board_model::{Role, ShapeId};
 
-use super::{Brushing, DRAG_DISTANCE, Editor, Gesture, Pointing, shape_polygon};
+use super::{BrushKind, Brushing, DRAG_DISTANCE, Editor, Gesture, Pointing, shape_polygon};
 use crate::brush::{Path, Region};
 use crate::delta::Brush;
 use crate::geometry::Pt;
@@ -14,14 +14,15 @@ use crate::membership::role_of;
 const PATH_STEP: f64 = 2.0;
 
 impl Editor {
-    /// Turns the press on the background that moved far enough into a brush.
+    /// Turns the press that moved far enough into a brush: a rectangle, or a lasso when Control
+    /// was held at the press or forced one (design D2).
     pub(super) fn start_brushing(&self, p: &Pointing) -> Brushing {
         Brushing {
             before: p.before.clone(),
             shift: p.shift,
             origin: p.press_doc,
             tip: p.press_doc,
-            path: p.ctrl.then(|| Path::start(p.press_doc)),
+            path: (p.forced == Some(BrushKind::Lasso)).then(|| Path::start(p.press_doc)),
         }
     }
 

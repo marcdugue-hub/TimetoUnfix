@@ -11,7 +11,7 @@ The system SHALL show every tooltip, accessible name and message of the interfac
 
 #### Scenario: A French locale starts in French
 - **WHEN** the board is opened with a French locale (for example `fr-CA`)
-- **THEN** the accessible names of the Open, Save, the two switches and the language buttons and of the palette tiles are in French
+- **THEN** the accessible names of the Open and Save buttons, of the switches, of the language control and of the palette tiles are in French
 
 #### Scenario: Any other locale starts in English
 - **WHEN** the board is opened with a German locale
@@ -19,7 +19,7 @@ The system SHALL show every tooltip, accessible name and message of the interfac
 
 #### Scenario: Switching changes every label at once
 - **WHEN** the interface is in English and the user switches to French
-- **THEN** the labels (the accessible names and tooltips) of Open, Save, the two switches, the language control and every palette tile change to French without a reload
+- **THEN** the labels (the accessible names and tooltips) of Open, Save, the switches, the language control and every palette tile change to French without a reload
 
 #### Scenario: Switching leaves the session as it is
 - **WHEN** a shape is selected, a tool is armed and the user switches the language
@@ -107,7 +107,7 @@ The system SHALL show the names and tooltips of the avatar toolbar (Face, Role, 
 
 ### Requirement: The Base toolbar names are translated
 
-The system SHALL show the accessible name and the tooltip of the Base toolbar, the names of its four type buttons and the names of its six fill buttons in French or in English, following the language of the interface, with the same rules as the rest of the interface: no visible word on a button, and a name that never falls back to a key. Each type button SHALL be named after the Base type it sets, with the name that the palette gives that kind. "No fill" and the five greys SHALL each have a name of their own in both languages, and no two of the six SHALL share a name. A fill is a color stored in the document and SHALL NOT depend on the language. Switching the language while a Base is selected SHALL change those names at once, without a reload, and SHALL keep the Base selected, its type, its fill, the pressed buttons of the toolbar and the document unchanged.
+The system SHALL show the accessible name and the tooltip of the Base toolbar, the names of its four type buttons and the names of its seven fill buttons in French or in English, following the language of the interface, with the same rules as the rest of the interface: no visible word on a button, and a name that never falls back to a key. Each type button SHALL be named after the Base type it sets, with the name that the palette gives that kind. "No fill", "White" and the five greys SHALL each have a name of their own in both languages, and no two of the seven SHALL share a name. A fill is a color stored in the document and SHALL NOT depend on the language. Switching the language while a Base is selected SHALL change those names at once, without a reload, and SHALL keep the Base selected, its type, its fill, the pressed buttons of the toolbar and the document unchanged.
 
 #### Scenario: The Base toolbar follows the language
 - **WHEN** the interface is in French and the user selects a Strongly Aligned Base, then switches to English
@@ -119,7 +119,11 @@ The system SHALL show the accessible name and the tooltip of the Base toolbar, t
 
 #### Scenario: Every fill button has a name in both languages
 - **WHEN** the Base toolbar is shown in French and in English
-- **THEN** none of its six fill buttons has an empty name, and no two of them share a name
+- **THEN** none of its seven fill buttons has an empty name, and no two of them share a name
+
+#### Scenario: White is named in both languages
+- **WHEN** the Base toolbar is shown in English and in French
+- **THEN** the button of the white fill is named "White" and "Blanc"
 
 #### Scenario: The stored fill does not depend on the language
 - **WHEN** the user chooses the middle grey in French in one document and in English in another

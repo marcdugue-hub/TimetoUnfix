@@ -86,9 +86,9 @@ test.describe('The four Base types are four outlines', () => {
 		await drag(page, outline, { x: outline.x + 100, y: outline.y })
 		expect(await readShape(page, baseId)).toMatchObject({ x: HERE.x - 208 + 100 })
 		expect(await readShape(page, crewId)).toMatchObject({ x: before.x + 100, y: before.y })
-		// Inside the Base, away from the Crew, a click selects nothing.
+		// Inside the Base, away from the Crew, a click selects the Base.
 		await click(page, { x: HERE.x + 100, y: HERE.y + 140 })
-		expect(await selectedIds(page)).toEqual([])
+		expect(await selectedIds(page)).toEqual([baseId])
 	})
 
 	test('A filled Base keeps the pattern of its type', async ({ page }) => {
@@ -117,8 +117,17 @@ test.describe('The four Base types are four outlines', () => {
 		await seed(page, { shapes: [base('A', 100, 100, 200, 200, { fill: '#8c8c8c' })] })
 		await click(page, { x: 100, y: 200 })
 		expect(await selectedIds(page)).toEqual(['A'])
+		// The inside of the ellipse is the hit area, whether the Base carries a fill or not.
 		await click(page, { x: 200, y: 200 })
-		expect(await selectedIds(page)).toEqual([])
+		expect(await selectedIds(page)).toEqual(['A'])
+	})
+
+	test('A Base with no fill is hit inside its outline', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100, 200, 200)] })
+		await click(page, { x: 100, y: 200 })
+		expect(await selectedIds(page)).toEqual(['A'])
+		await click(page, { x: 200, y: 200 })
+		expect(await selectedIds(page)).toEqual(['A'])
 	})
 
 	test('The house shows no patch of the board on a filled Base', async ({ page }) => {

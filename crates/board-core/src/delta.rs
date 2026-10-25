@@ -82,6 +82,8 @@ pub struct Delta {
     pub member_non_overlap: bool,
     /// The member scaling rule: a resized Base scales its members, independent of the two others.
     pub scale_members: bool,
+    /// The soft shadow of every filled shape (spec `shape-shadows`), independent of the rules.
+    pub shadows: bool,
     /// The kind of the armed creation tool, if any, so that the page marks the pressed button.
     pub tool: Option<String>,
     /// The page draws the eight resize handles around the selected shape: it is the only selected

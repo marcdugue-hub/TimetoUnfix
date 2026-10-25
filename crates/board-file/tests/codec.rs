@@ -41,6 +41,7 @@ fn sample() -> Document {
             non_overlap: false,
             member_non_overlap: false,
             scale_members: false,
+            shadows: true,
         },
         next_id: 2,
         ..Document::default()
@@ -428,6 +429,30 @@ fn the_counter_and_the_paint_order_travel() {
     assert_eq!(order, ["base-0", "crewBar-1"]);
     assert!(!opened.document.settings.non_overlap);
     assert!(!opened.document.settings.member_non_overlap);
+}
+
+#[test]
+fn the_shadows_setting_survives_a_save_and_an_open() {
+    let mut doc = sample();
+    doc.settings.shadows = false;
+    let opened = decode(&save(&doc)).unwrap().document;
+    assert!(!opened.settings.shadows);
+    // The setting is written with the shapes, in `document.json`.
+    let json: serde_json::Value =
+        serde_json::from_slice(&entry(&save(&doc), "document.json")).unwrap();
+    assert_eq!(json["settings"]["shadows"], serde_json::json!(false));
+}
+
+#[test]
+fn a_file_without_the_shadows_setting_opens_with_it_on() {
+    let before = br#"{"shapes":[],"settings":{"nonOverlap":true,"memberNonOverlap":true,"scaleMembers":true},"nextId":0,"assets":[]}"#;
+    let file = archive(&[
+        ("manifest.json", &manifest_json(1)),
+        ("document.json", before),
+        ("README.md", b"# README"),
+    ]);
+    let opened = decode(&file).unwrap().document;
+    assert!(opened.settings.shadows);
 }
 
 // ---------------------------------------------------------------- assets

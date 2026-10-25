@@ -57,9 +57,9 @@ The system SHALL draw the pictogram at a size given by the kind and SHALL keep t
 - **WHEN** the user resizes a Value Stream Crew until it is taller than wide
 - **THEN** its pictogram is still at the right end, vertically centered
 
-### Requirement: Bases, Turfs, Crews and Forums carry an editable label
+### Requirement: The label of a Base, a Turf, a Crew and a Forum is editable
 
-The system SHALL let the user give a free label, in the formatted text of `rich-text`, to every Base, Turf, Crew and Forum (V11). A shape SHALL be created with an empty label, which draws nothing, and SHALL NOT open for editing on creation. The label SHALL open for editing in the same way as the text of a post-it (see `post-it`: double click, or Enter with the shape alone selected) and SHALL use the same edit mode, the same formatting toolbar, the same links and the same history (one step when the edit mode closes with a change). The label SHALL be stored in the document as the same text string, and SHALL NOT be translated. A Base SHALL open on a double click on its outline and not on its empty interior.
+The system SHALL let the user give a free label, in the formatted text of `rich-text`, to every Base, Turf, Crew and Forum (V11). A shape SHALL be created with an empty label, which draws nothing, and SHALL NOT open for editing on creation. The label SHALL open for editing in the same way as the text of a post-it (see `post-it`: double click, or Enter with the shape alone selected) and SHALL use the same edit mode, the same formatting toolbar, the same links and the same history (one step when the edit mode closes with a change). The label SHALL be stored in the document as the same text string, and SHALL NOT be translated. A Base SHALL open on a double click anywhere inside its outline, as well as on the outline itself.
 
 #### Scenario: A created Crew has an empty label and is not open
 - **WHEN** the user creates a Platform Crew
@@ -85,9 +85,13 @@ The system SHALL let the user give a free label, in the formatted text of `rich-
 - **WHEN** the user double clicks the outline of a Base
 - **THEN** the Base is open for editing
 
-#### Scenario: A double click inside a Base does nothing
+#### Scenario: A double click inside a Base opens its label
 - **WHEN** the user double clicks inside a Base, at a point covered by no member
-- **THEN** nothing is selected and nothing is open for editing
+- **THEN** the Base is the only selected shape, it is open for editing, and the formatting toolbar is shown
+
+#### Scenario: Enter still opens the label of a selected Base
+- **WHEN** the user selects a Base with a click inside it and presses Enter
+- **THEN** the Base is open for editing
 
 #### Scenario: The label of a Forum has a format
 - **WHEN** the user types "Chapter" in a Functional Forum, selects it and presses the bold button

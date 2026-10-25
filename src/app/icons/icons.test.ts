@@ -94,4 +94,10 @@ describe('The keys', () => {
 		const drawings = keys.map((k) => readFileSync(join(PICTOS, `${k}.svg`), 'utf8'))
 		expect(new Set(drawings).size).toBe(4)
 	})
+
+	it('gives the four switches four different drawings', () => {
+		const keys = ['ui-base-rule-on', 'ui-member-rule-on', 'ui-scale-members-on', 'ui-shadows-on']
+		const drawings = keys.map((k) => readFileSync(join(PICTOS, `${k}.svg`), 'utf8'))
+		expect(new Set(drawings).size).toBe(4)
+	})
 })

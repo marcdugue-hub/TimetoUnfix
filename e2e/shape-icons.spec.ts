@@ -200,7 +200,7 @@ test.describe('The pictogram has a fixed size and an anchor', () => {
 	})
 })
 
-test.describe('Bases, Turfs, Crews and Forums carry an editable label', () => {
+test.describe('The label of a Base, a Turf, a Crew and a Forum is editable', () => {
 	test('A created Crew has an empty label and is not open', async ({ page }) => {
 		const id = await make(page, 'crewPlatform', HERE)
 		expect(await selectedIds(page)).toEqual([id])
@@ -253,12 +253,22 @@ test.describe('Bases, Turfs, Crews and Forums carry an editable label', () => {
 		expect(await editingId(page)).toBe('A')
 	})
 
-	test('A double click inside a Base does nothing', async ({ page }) => {
+	test('A double click inside a Base opens its label', async ({ page }) => {
 		await seed(page, { shapes: [A] })
+		// Inside the ellipse, at a point covered by no member.
 		const at = await toScreen(page, { x: 640, y: 400 })
 		await page.mouse.dblclick(at.x, at.y)
-		expect(await editingId(page)).toBeNull()
-		expect(await selectedIds(page)).toEqual([])
+		expect(await editingId(page)).toBe('A')
+		expect(await selectedIds(page)).toEqual(['A'])
+		await expect(page.getByTestId('text-toolbar')).toBeVisible()
+	})
+
+	test('Enter still opens the label of a selected Base', async ({ page }) => {
+		await seed(page, { shapes: [A] })
+		await click(page, { x: 640, y: 400 })
+		expect(await selectedIds(page)).toEqual(['A'])
+		await page.keyboard.press('Enter')
+		expect(await editingId(page)).toBe('A')
 	})
 
 	test('The label of a Forum has a format', async ({ page }) => {

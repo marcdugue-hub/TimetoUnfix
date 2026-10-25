@@ -7,7 +7,7 @@ Defines the unFIX shapes of the Base level that the palette creates: the four Ba
 
 ### Requirement: The four Base types are four outlines
 
-The system SHALL offer four kinds of Base, which differ only by the pattern of their outline (V8, section 3.1 of `unfix/02-lire-le-schema.md`): Fully Integrated, solid; Strongly Aligned, long dashes; Loosely Aligned, short dashes; Fully Segregated, dotted. The existing Base is the Fully Integrated Base. Every Base kind SHALL be an ellipse with no fill of its own and a black outline, SHALL be created at 416 by 400 document units, and SHALL behave as a Base in every rule: hit by its outline, carries members, owns a footprint, never overlaps another Base by default. A Base MAY carry a fill given by the user (see `base-toolbar`): the fill SHALL be drawn inside the ellipse, under the outline so that the pattern of the type stays visible, and under the members, which are drawn in front of their Base in the paint order. A fill is a choice of the user and not an unFIX fact: `unfix/` states only that a Base has no fill of its own (V1 in `unfix/02-lire-le-schema.md`). A fill SHALL NOT change the hit area of a Base, which stays its outline: a press inside a filled Base, away from its outline and from its members, SHALL select nothing. The long dashes SHALL be longer than the short dashes, and the short dashes longer than the dots. The Base type is not written on the shape.
+The system SHALL offer four kinds of Base, which differ only by the pattern of their outline (V8, section 3.1 of `unfix/02-lire-le-schema.md`): Fully Integrated, solid; Strongly Aligned, long dashes; Loosely Aligned, short dashes; Fully Segregated, dotted. The existing Base is the Fully Integrated Base. Every Base kind SHALL be an ellipse with no fill of its own and a black outline, SHALL be created at 416 by 400 document units, and SHALL behave as a Base in every rule: hit anywhere inside its outline, carries members, owns a footprint, never overlaps another Base by default. A Base MAY carry a fill given by the user (see `base-toolbar`): the fill SHALL be drawn inside the ellipse, under the outline so that the pattern of the type stays visible, and under the members, which are drawn in front of their Base in the paint order. A fill is a choice of the user and not an unFIX fact: `unfix/` states only that a Base has no fill of its own (V1 in `unfix/02-lire-le-schema.md`). The fill SHALL NOT change the hit area of a Base, which is its whole inside whether it carries a fill or not. The long dashes SHALL be longer than the short dashes, and the short dashes longer than the dots. The Base type is not written on the shape.
 
 #### Scenario: A Fully Integrated Base has a solid outline
 - **WHEN** the user creates a Fully Integrated Base
@@ -27,7 +27,7 @@ The system SHALL offer four kinds of Base, which differ only by the pattern of t
 
 #### Scenario: A dashed Base carries members and is hit by its outline
 - **WHEN** the user creates a Loosely Aligned Base, creates a Value Stream Crew inside it, and drags the Base by its outline
-- **THEN** the Crew moves with the Base, and a click inside the Base away from the Crew selects nothing
+- **THEN** the Crew moves with the Base, and a click inside the Base away from the Crew selects the Base
 
 #### Scenario: Two Bases of different types do not overlap
 - **WHEN** the user drags a Fully Segregated Base toward a Strongly Aligned Base past the point of contact
@@ -43,7 +43,11 @@ The system SHALL offer four kinds of Base, which differ only by the pattern of t
 
 #### Scenario: The fill is not part of the hit area
 - **WHEN** a Base with the fill `#8c8c8c`, that holds no member under the press, is selected and the user clicks inside its ellipse, away from its outline
-- **THEN** nothing is selected
+- **THEN** the Base is the only selected shape: the hit area is the inside of the ellipse, whether the Base carries a fill or not
+
+#### Scenario: A Base with no fill is hit inside its outline
+- **WHEN** a Base with no fill, that holds no member under the press, is selected and the user clicks inside its ellipse, away from its outline
+- **THEN** the Base is still the only selected shape
 
 #### Scenario: The house shows no patch of the board on a filled Base
 - **WHEN** a Base with a fill is selected and deselected
@@ -51,7 +55,7 @@ The system SHALL offer four kinds of Base, which differ only by the pattern of t
 
 ### Requirement: The seven Crew types differ by fill, orientation and size
 
-The system SHALL offer seven kinds of Crew, each a rounded rectangle with a solid fill, a black outline, no gradient and no shadow (V2, V3, V6 in `unfix/02-lire-le-schema.md`). The fill of each type SHALL be the one of the palette in section 2 of that file. Value Stream, Governance and Platform SHALL be horizontal bars created at 452 by 44; Facilitation, Experience and Partnership SHALL be vertical bars created at 56 by 266; Capability SHALL be a block created at 136 by 128 with a larger corner radius than the bars. The Value Stream Crew is the kind formerly called Crew bar. A Crew SHALL be a member of a Base, like the Crew bar: hit on its whole surface, carried by its Base, adds to the footprint.
+The system SHALL offer seven kinds of Crew, each a rounded rectangle with a solid fill, a black outline and no gradient, and the soft shadow of `shape-shadows` (V2, V3, V6 in `unfix/02-lire-le-schema.md`; V3 draws no shadow, the shadow is a choice of the editor). The fill of each type SHALL be the one of the palette in section 2 of that file. Value Stream, Governance and Platform SHALL be horizontal bars created at 452 by 44; Facilitation, Experience and Partnership SHALL be vertical bars created at 56 by 266; Capability SHALL be a block created at 136 by 128 with a larger corner radius than the bars. The Value Stream Crew is the kind formerly called Crew bar. A Crew SHALL be a member of a Base, like the Crew bar: hit on its whole surface, carried by its Base, adds to the footprint.
 
 #### Scenario: A Governance Crew is a blue horizontal bar
 - **WHEN** the user creates a Governance Crew

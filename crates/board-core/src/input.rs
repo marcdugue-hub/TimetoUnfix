@@ -97,6 +97,10 @@ pub enum Input {
     /// document setting, independent of the two others and never an undo step.
     #[serde(rename_all = "camelCase")]
     SetScaleMembers { enabled: bool, t: f64 },
+    /// The in-page switch of the shadows of the shapes (spec `shape-shadows`). A fourth document
+    /// setting, independent of the three rules and never an undo step.
+    #[serde(rename_all = "camelCase")]
+    SetShadows { enabled: bool, t: f64 },
     /// Arms the creation tool for a kind, or disarms it with `None`. Session state like the
     /// selection: it travels in the log so that replay reproduces it, and is never an undo step.
     #[serde(rename_all = "camelCase")]

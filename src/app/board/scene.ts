@@ -34,6 +34,21 @@ const HANDLE_COLOR = '#2f80ed'
 /** The look of the selection rectangle and lasso: a thin stroke and a light fill, in screen pixels. */
 const BRUSH_STROKE = 1
 const BRUSH_FILL = 'rgba(47, 128, 237, 0.1)'
+/**
+ * The one filter that draws every shadow of the board (`shape-shadows`, design D4): black at 15 %,
+ * blurred with a standard deviation of 5 document units and offset 3 document units down. The
+ * primitives are in the user space of the shape, so the shadow follows the zoom; the region is
+ * generous enough that a thin bar does not clip its own blur.
+ */
+const SHADOW_ID = 'shape-shadow'
+const SHADOW_FILTER = `url(#${SHADOW_ID})`
+const SHADOW = {
+	dx: 0,
+	dy: 3,
+	stdDeviation: 5,
+	'flood-color': '#000',
+	'flood-opacity': 0.15,
+}
 
 /** The handles, edges first so that a corner is on top of an edge when they overlap. */
 const HANDLES = [
@@ -69,6 +84,8 @@ export class Scene {
 	/** The last data of every drawn shape, to draw it again when what surrounds it changes. */
 	private readonly data = new Map<string, Shape>()
 	private selection: Outline[] = []
+	/** The document setting: whether a filled surface draws the shared shadow filter. */
+	private shadows = true
 	/** The shape open for editing: its drawn text is hidden, the editor shows it instead. */
 	private editing: string | null = null
 	/** The height a shape open for editing needs, when it is more than the document says. */
@@ -86,10 +103,29 @@ export class Scene {
 		this.camera.append(this.shapes, this.overlay)
 		this.brush = svg('g', { 'pointer-events': 'none' })
 		this.handles = svg('g')
-		root.replaceChildren(this.camera, this.brush, this.handles)
+		root.replaceChildren(this.defs(), this.camera, this.brush, this.handles)
+	}
+
+	/** The shared resources of the drawing: today the one filter that draws every shadow. */
+	private defs(): SVGDefsElement {
+		const defs = svg('defs')
+		const filter = svg('filter', {
+			id: SHADOW_ID,
+			x: '-100%',
+			y: '-100%',
+			width: '300%',
+			height: '300%',
+			'color-interpolation-filters': 'sRGB',
+		})
+		filter.setAttribute('data-testid', SHADOW_ID)
+		filter.append(svg('feDropShadow', SHADOW))
+		defs.append(filter)
+		return defs
 	}
 
 	apply(delta: Delta): void {
+		const toggled = delta.shadows !== this.shadows
+		this.shadows = delta.shadows
 		if (delta.reset) {
 			this.shapes.replaceChildren()
 			this.drawn.clear()
@@ -106,10 +142,24 @@ export class Scene {
 				const node = this.drawn.get(id)?.node
 				if (node) this.shapes.append(node)
 			}
+		if (toggled) this.paintShadows()
 		this.drawOutlines(delta.selection)
 		this.drawCamera(delta.camera)
 		this.drawBrush(delta.brush, delta.camera)
 		this.drawHandles(delta)
+	}
+
+	/**
+	 * Turns the shadows of every drawn surface on or off without rebuilding a shape: the filter is
+	 * one attribute of an existing node (`shape-shadows`, design D4).
+	 */
+	private paintShadows(): void {
+		for (const entry of this.drawn.values()) {
+			for (const node of entry.node.querySelectorAll('[data-part="surface"]')) {
+				if (this.shadows) node.setAttribute('filter', SHADOW_FILTER)
+				else node.removeAttribute('filter')
+			}
+		}
 	}
 
 	/** The shape open for editing, or none. Its drawn text is hidden while the editor shows it. */
@@ -172,7 +222,12 @@ export class Scene {
 		// Only a kind whose definition gives no fill draws the fill of its shape: today the four
 		// Bases. The other kinds keep the field and ignore it (base-toolbar, design D5).
 		const fill = def && def.style.fill === undefined ? s.fill : undefined
-		const content = `${s.kind},${s.w},${h},${s.h},${s.text ?? ''},${hidden},${s.avatar?.face ?? ''},${s.avatar?.lead ?? false},${fill ?? ''},${s.textFit === true}`
+		// The surface of a shape: the colour its figure is filled with, whether it comes from the
+		// definition or from the shape. A kind that casts a shadow casts it only with a colour, so
+		// a Base with no fill casts none and a filled Base casts one (`shape-shadows`, design D4).
+		const surface = def?.style.fill ?? fill
+		const casts = def?.style.shadow === true && surface !== undefined && surface !== ''
+		const content = `${s.kind},${s.w},${h},${s.h},${s.text ?? ''},${hidden},${s.avatar?.face ?? ''},${s.avatar?.lead ?? false},${fill ?? ''},${s.textFit === true},${this.shadows}`
 		if (entry.content !== content) {
 			entry.content = content
 			entry.node.setAttribute('data-kind', s.kind)
@@ -185,9 +240,34 @@ export class Scene {
 				entry.node.setAttribute('data-face', s.avatar?.face ?? person.defaultFace)
 				entry.node.setAttribute('data-role', s.avatar?.lead ? 'lead' : 'member')
 			}
+			// The surface: the fill and the figure of the shape, or the disc and the rings of an
+			// avatar. The face of an avatar, the pictogram and the label stay outside it so that
+			// they never cast a shadow of their own.
+			let skin: SVGElement[] = []
+			let above: SVGElement[] = []
+			if (person) {
+				const nodes = avatarLayer(person, s.avatar, s.w, h)
+				skin = nodes.filter((n) => n.getAttribute('data-part') !== 'face')
+				above = nodes.filter((n) => n.getAttribute('data-part') === 'face')
+			} else {
+				skin = [
+					...(fill === undefined ? [] : fillLayer(def, s.w, h, fill)),
+					...figure(def, s.w, h, false),
+				]
+			}
+			const children: SVGElement[] = []
+			if (casts) {
+				const group = svg('g')
+				group.setAttribute('data-part', 'surface')
+				if (this.shadows) group.setAttribute('filter', SHADOW_FILTER)
+				group.append(...skin)
+				children.push(group)
+			} else {
+				children.push(...skin)
+			}
 			entry.node.replaceChildren(
-				...(fill === undefined ? [] : fillLayer(def, s.w, h, fill)),
-				...(person ? avatarLayer(person, s.avatar, s.w, h) : figure(def, s.w, h, false)),
+				...children,
+				...above,
 				...iconLayer(def, s.w, h, fill),
 				...this.textNodes(s, h, hidden),
 			)

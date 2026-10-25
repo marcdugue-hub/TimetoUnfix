@@ -166,12 +166,12 @@ fn a_double_click_opens_the_label_of_a_turf_a_base_and_a_crew() {
 }
 
 #[test]
-fn a_double_click_inside_a_base_away_from_its_members_does_nothing() {
+fn a_double_click_inside_a_base_away_from_its_members_opens_its_label() {
     let mut e = world();
     click_at(&mut e, 800.0, 130.0, 1000.0);
     click_at(&mut e, 800.0, 130.0, 1100.0);
-    assert_eq!(editing(&mut e), None);
-    assert!(sel(&e).is_empty());
+    assert_eq!(editing(&mut e).as_deref(), Some("A"));
+    assert_eq!(sel(&e), ["A"]);
 }
 
 #[test]

@@ -71,6 +71,25 @@ fn accel() -> Mods {
         ..Mods::default()
     }
 }
+fn alt() -> Mods {
+    Mods {
+        alt: true,
+        ..Mods::default()
+    }
+}
+fn ctrl() -> Mods {
+    Mods {
+        ctrl: true,
+        ..Mods::default()
+    }
+}
+fn alt_ctrl() -> Mods {
+    Mods {
+        alt: true,
+        ctrl: true,
+        ..Mods::default()
+    }
+}
 fn down(e: &mut Editor, x: f64, y: f64, m: Mods) {
     e.handle(Input::PointerDown {
         x,
@@ -221,13 +240,64 @@ fn click_within_the_hit_margin_selects_and_beyond_does_not() {
 }
 
 #[test]
-fn click_inside_an_empty_base_clears_the_selection() {
+fn a_click_inside_a_base_selects_it() {
     let mut e = world();
     down(&mut e, A_OUTLINE.0, A_OUTLINE.1, mods());
     up(&mut e, A_OUTLINE.0, A_OUTLINE.1);
     down(&mut e, 200.0, 150.0, mods());
     up(&mut e, 200.0, 150.0);
+    assert_eq!(sel(&e), ["A"]);
+}
+
+#[test]
+fn a_point_of_the_box_outside_the_ellipse_is_not_in_the_base() {
+    let mut e = world();
+    // The corner (105, 105) lies in the box of A but far outside its ellipse.
+    down(&mut e, 105.0, 105.0, mods());
+    up(&mut e, 105.0, 105.0);
     assert!(sel(&e).is_empty());
+}
+
+#[test]
+fn shift_click_inside_a_base_removes_it_from_the_selection() {
+    let mut e = world();
+    click(&mut e, A_OUTLINE.0, A_OUTLINE.1);
+    down(&mut e, 500.0, 200.0, shift());
+    up(&mut e, 500.0, 200.0);
+    assert_eq!(sel(&e), ["A", "B"]);
+    down(&mut e, 200.0, 150.0, shift());
+    up(&mut e, 200.0, 150.0);
+    assert_eq!(sel(&e), ["B"]);
+}
+
+#[test]
+fn a_shape_behind_a_base_is_hit_only_outside_it() {
+    let mut e = Editor::new();
+    e.seed(Document {
+        // The Turf is drawn first, so it lies behind the Base.
+        shapes: vec![
+            shape("T", "turf", None, (50.0, 50.0, 400.0, 400.0)),
+            shape("A", "base", None, (100.0, 100.0, 200.0, 200.0)),
+        ],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    // Inside the ellipse, over the Turf: the Base answers first.
+    click(&mut e, 200.0, 150.0);
+    assert_eq!(sel(&e), ["A"]);
+    // Outside the ellipse, over the Turf: the Turf is hit.
+    click(&mut e, 60.0, 60.0);
+    assert_eq!(sel(&e), ["T"]);
+}
+
+#[test]
+fn a_drag_from_inside_a_base_moves_it_with_its_members() {
+    let mut e = world();
+    drag(&mut e, (200.0, 150.0), (240.0, 150.0));
+    assert_eq!(pos(&e, "A"), (140.0, 100.0));
+    assert_eq!(pos(&e, "m1"), (190.0, 180.0));
+    assert_eq!(pos(&e, "o1"), (100.0, 230.0));
+    assert_eq!(e.undo_count(), 1);
 }
 
 #[test]
@@ -1542,6 +1612,127 @@ fn a_press_on_a_shape_selected_by_a_brush_keeps_the_order() {
     assert_eq!(sel(&e), ["p2", "p1"]);
     up(&mut e, 650.0, 320.0);
     assert_eq!(sel(&e), ["p1"]);
+}
+
+// ---------------------------------------------------------------- the modifiers of a press
+
+/// The brush the page draws now: `rectangle`, `lasso` or `none`.
+fn drawn_brush(e: &Editor) -> &'static str {
+    match e.brush_view() {
+        Some(crate::delta::Brush::Rect { .. }) => "rectangle",
+        Some(crate::delta::Brush::Lasso { .. }) => "lasso",
+        None => "none",
+    }
+}
+
+/// Presses on the background with `m`, moves 100 pixels and returns what the press started.
+fn brushed(e: &mut Editor, m: Mods) -> &'static str {
+    down(e, 800.0, 700.0, m);
+    mv(e, 900.0, 760.0);
+    let kind = drawn_brush(e);
+    up(e, 900.0, 760.0);
+    kind
+}
+
+#[test]
+fn the_four_modifiers_of_a_region() {
+    let mut e = world();
+    assert_eq!(brushed(&mut e, mods()), "rectangle");
+    assert_eq!(brushed(&mut e, shift()), "rectangle");
+    assert_eq!(brushed(&mut e, alt()), "rectangle");
+    assert_eq!(brushed(&mut e, ctrl()), "lasso");
+}
+
+#[test]
+fn alt_press_on_a_shape_starts_a_rectangle() {
+    let mut e = world();
+    let before = e.document().shapes.clone();
+    down(&mut e, 200.0, 200.0, alt());
+    let d = e.handle(Input::PointerMove {
+        x: 400.0,
+        y: 300.0,
+        mods: alt(),
+        t: 0.0,
+    });
+    assert_eq!(drawn_brush(&e), "rectangle");
+    assert!(matches!(d.brush, Some(crate::delta::Brush::Rect { .. })));
+    assert_eq!(e.document().shapes, before, "no shape moved");
+}
+
+#[test]
+fn ctrl_press_on_a_shape_starts_a_lasso() {
+    let mut e = world();
+    down(&mut e, A_OUTLINE.0, A_OUTLINE.1, ctrl());
+    mv(&mut e, 140.0, 200.0);
+    assert_eq!(drawn_brush(&e), "lasso");
+    assert_eq!(pos(&e, "A"), (100.0, 100.0));
+    up(&mut e, 140.0, 200.0);
+}
+
+#[test]
+fn ctrl_wins_over_alt() {
+    let mut e = world();
+    down(&mut e, 200.0, 200.0, alt_ctrl());
+    mv(&mut e, 400.0, 300.0);
+    assert_eq!(drawn_brush(&e), "lasso");
+    up(&mut e, 400.0, 300.0);
+}
+
+#[test]
+fn a_forced_press_released_before_the_threshold_clears_the_selection() {
+    let mut e = world();
+    click(&mut e, A_OUTLINE.0, A_OUTLINE.1);
+    assert_eq!(sel(&e), ["A"]);
+    down(&mut e, 200.0, 200.0, alt());
+    mv(&mut e, 203.0, 200.0);
+    assert_eq!(drawn_brush(&e), "none");
+    up(&mut e, 203.0, 200.0);
+    assert!(sel(&e).is_empty());
+    assert_eq!(pos(&e, "m1"), (150.0, 180.0));
+}
+
+#[test]
+fn a_forced_press_does_not_move_or_resize_the_shape() {
+    let mut e = world();
+    click(&mut e, A_OUTLINE.0, A_OUTLINE.1);
+    down(&mut e, 200.0, 200.0, alt());
+    moves(&mut e, (200.0, 200.0), (500.0, 500.0));
+    up(&mut e, 500.0, 500.0);
+    assert_eq!(box4(get(&e, "A")), (100.0, 100.0, 200.0, 200.0));
+    assert_eq!(box4(get(&e, "m1")), (150.0, 180.0, 100.0, 40.0));
+    assert_eq!(e.undo_count(), 0);
+}
+
+#[test]
+fn an_alt_press_on_a_handle_still_resizes() {
+    let mut e = world();
+    click(&mut e, A_OUTLINE.0, A_OUTLINE.1);
+    // The bottom right handle of A is at its box corner (300, 300).
+    down(&mut e, 300.0, 300.0, alt());
+    mv(&mut e, 350.0, 350.0);
+    assert_eq!(drawn_brush(&e), "none");
+    up(&mut e, 350.0, 350.0);
+    assert_eq!(box4(get(&e, "A")), (100.0, 100.0, 250.0, 250.0));
+}
+
+#[test]
+fn set_shadows_records_no_entry_and_changes_the_setting() {
+    let mut e = world();
+    let d = e.handle(Input::SetShadows {
+        enabled: false,
+        t: 0.0,
+    });
+    assert!(!e.document().settings.shadows);
+    assert!(!d.shadows);
+    assert_eq!(e.undo_count(), 0);
+    assert!(!e.can_undo());
+    let d = e.handle(Input::SetShadows {
+        enabled: true,
+        t: 0.0,
+    });
+    assert!(e.document().settings.shadows);
+    assert!(d.shadows);
+    assert_eq!(e.undo_count(), 0);
 }
 
 // ---------------------------------------------------------------- the composition commands

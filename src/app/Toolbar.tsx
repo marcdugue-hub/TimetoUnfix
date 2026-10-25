@@ -17,6 +17,8 @@ export interface ToolbarProps {
 	onMemberNonOverlap: (enabled: boolean) => void
 	scaleMembers: boolean
 	onScaleMembers: (enabled: boolean) => void
+	shadows: boolean
+	onShadows: (enabled: boolean) => void
 	onLanguage: (language: Language) => void
 }
 
@@ -176,6 +178,8 @@ export function Toolbar({
 	onMemberNonOverlap,
 	scaleMembers,
 	onScaleMembers,
+	shadows,
+	onShadows,
 	onLanguage,
 }: ToolbarProps) {
 	return (
@@ -212,6 +216,14 @@ export function Toolbar({
 						onClick={() => onScaleMembers(!scaleMembers)}
 					>
 						<UiIcon name={scaleMembers ? 'ui-scale-members-on' : 'ui-scale-members-off'} />
+					</IconButton>
+					<IconButton
+						label={t('toolbar.shadows')}
+						testId="shadows-switch"
+						checked={shadows}
+						onClick={() => onShadows(!shadows)}
+					>
+						<UiIcon name={shadows ? 'ui-shadows-on' : 'ui-shadows-off'} />
 					</IconButton>
 					<span style={SEPARATOR} />
 					<LanguageControl language={language} t={t} onLanguage={onLanguage} />

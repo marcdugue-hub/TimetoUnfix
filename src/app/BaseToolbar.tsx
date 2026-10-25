@@ -24,6 +24,8 @@ const GAP = 12
 const TYPE_SIZE = 22
 const TYPE_SCALE = 0.55
 const SWATCH_SIZE = 16
+/** The white fill: a Base shown as a plain white card over what lies behind it. */
+const WHITE = '#ffffff'
 
 /** The five greys of the fill, in the order of the swatches, with the key of their name. */
 const GREYS = [
@@ -109,8 +111,8 @@ function Swatch({ color }: { color?: string }) {
 /**
  * The toolbar of the only selected Base (base-toolbar, design D4): above the Base, or below it when
  * there is no room, 12 screen pixels away from its edge, in screen pixels so that its size does not
- * follow the zoom, and kept inside the board. Four icon buttons change the kind in place and six
- * swatches give the Base a grey fill or take it away. It decides no rule: every button sends one
+ * follow the zoom, and kept inside the board. Four icon buttons change the kind in place and seven
+ * swatches give the Base a white or grey fill or take it away. It decides no rule: every button sends one
  * command to the gateway and the core makes the one history entry. A press on a button keeps the
  * focus on the board, so that the keys of the board still work.
  */
@@ -191,6 +193,15 @@ export function BaseToolbar({ session, definitions, t, onKind, onFill }: Props) 
 					onClick={() => onFill(undefined)}
 				>
 					<Swatch />
+				</IconButton>
+				<IconButton
+					label={t('base.fill.white')}
+					testId="base-fill-ffffff"
+					pressed={fill === WHITE}
+					onMouseDown={keepFocus}
+					onClick={() => onFill(WHITE)}
+				>
+					<Swatch color={WHITE} />
 				</IconButton>
 				{GREYS.map((grey) => (
 					<IconButton

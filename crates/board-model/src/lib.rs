@@ -130,6 +130,10 @@ pub struct Settings {
     /// On by default, and independent of the two rules above.
     #[serde(default = "enabled")]
     pub scale_members: bool,
+    /// The soft shadow of every filled shape (spec `shape-shadows`). A document setting, written
+    /// with the shapes and not an undo step; on by default, so an older file reads with it on.
+    #[serde(default = "enabled")]
+    pub shadows: bool,
 }
 
 fn enabled() -> bool {
@@ -142,6 +146,7 @@ impl Default for Settings {
             non_overlap: true,
             member_non_overlap: true,
             scale_members: true,
+            shadows: true,
         }
     }
 }
@@ -282,6 +287,40 @@ mod tests {
     }
 
     #[test]
+    fn shadows_default_to_true() {
+        assert!(Settings::default().shadows);
+        let doc: Document = serde_json::from_str(r#"{"shapes":[]}"#).unwrap();
+        assert!(doc.settings.shadows);
+    }
+
+    #[test]
+    fn shadows_are_written() {
+        let settings = Settings {
+            shadows: false,
+            ..Settings::default()
+        };
+        let json = serde_json::to_string(&settings).unwrap();
+        assert!(json.contains(r#""shadows":false"#), "{json}");
+        let json = serde_json::to_string(&Settings::default()).unwrap();
+        assert!(json.contains(r#""shadows":true"#), "{json}");
+    }
+
+    #[test]
+    fn a_document_without_shadows_reads_true() {
+        let doc: Document =
+            serde_json::from_str(r#"{"shapes":[],"settings":{"nonOverlap":true}}"#).unwrap();
+        assert!(doc.settings.shadows);
+        let doc: Document =
+            serde_json::from_str(r#"{"shapes":[],"settings":{"shadows":false,"nonOverlap":true}}"#)
+                .unwrap();
+        assert!(!doc.settings.shadows);
+        // The other settings keep their own defaults.
+        assert!(doc.settings.non_overlap);
+        assert!(doc.settings.member_non_overlap);
+        assert!(doc.settings.scale_members);
+    }
+
+    #[test]
     fn a_document_without_counter_assets_or_meta_reads_with_defaults() {
         let doc: Document = serde_json::from_str(r#"{"shapes":[]}"#).unwrap();
         assert_eq!(doc.next_id, 0);
@@ -400,7 +439,7 @@ mod tests {
 
     #[test]
     fn a_document_with_no_avatar_reads_and_writes_unchanged() {
-        let text = r#"{"shapes":[{"id":"a","kind":"base","parent":null,"x":0.0,"y":0.0,"w":10.0,"h":10.0,"rotation":0.0}],"settings":{"nonOverlap":true,"memberNonOverlap":true,"scaleMembers":true},"nextId":0,"assets":[]}"#;
+        let text = r#"{"shapes":[{"id":"a","kind":"base","parent":null,"x":0.0,"y":0.0,"w":10.0,"h":10.0,"rotation":0.0}],"settings":{"nonOverlap":true,"memberNonOverlap":true,"scaleMembers":true,"shadows":true},"nextId":0,"assets":[]}"#;
         let doc: Document = serde_json::from_str(text).unwrap();
         assert_eq!(doc.shapes[0].avatar, None);
         assert_eq!(serde_json::to_string(&doc).unwrap(), text);
@@ -438,7 +477,7 @@ mod tests {
 
     #[test]
     fn a_document_without_fill_reads_and_writes_unchanged() {
-        let text = r#"{"shapes":[{"id":"a","kind":"base","parent":null,"x":0.0,"y":0.0,"w":10.0,"h":10.0,"rotation":0.0}],"settings":{"nonOverlap":true,"memberNonOverlap":true,"scaleMembers":true},"nextId":0,"assets":[]}"#;
+        let text = r#"{"shapes":[{"id":"a","kind":"base","parent":null,"x":0.0,"y":0.0,"w":10.0,"h":10.0,"rotation":0.0}],"settings":{"nonOverlap":true,"memberNonOverlap":true,"scaleMembers":true,"shadows":true},"nextId":0,"assets":[]}"#;
         let doc: Document = serde_json::from_str(text).unwrap();
         assert_eq!(doc.shapes[0].fill, None);
         assert_eq!(serde_json::to_string(&doc).unwrap(), text);
@@ -463,7 +502,7 @@ mod tests {
 
     #[test]
     fn a_document_without_text_fit_reads_auto() {
-        let text = r#"{"shapes":[{"id":"a","kind":"text","parent":null,"x":0.0,"y":0.0,"w":200.0,"h":20.8,"rotation":0.0}],"settings":{"nonOverlap":true,"memberNonOverlap":true,"scaleMembers":true},"nextId":0,"assets":[]}"#;
+        let text = r#"{"shapes":[{"id":"a","kind":"text","parent":null,"x":0.0,"y":0.0,"w":200.0,"h":20.8,"rotation":0.0}],"settings":{"nonOverlap":true,"memberNonOverlap":true,"scaleMembers":true,"shadows":true},"nextId":0,"assets":[]}"#;
         let doc: Document = serde_json::from_str(text).unwrap();
         assert!(!doc.shapes[0].text_fit);
         assert_eq!(serde_json::to_string(&doc).unwrap(), text);
