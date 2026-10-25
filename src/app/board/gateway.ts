@@ -962,7 +962,10 @@ export class BoardGateway {
 				}
 				return
 			}
-			if ((mods.accel && (k === 'z' || k === 'y' || k === 'd')) || (mods.ctrl && k === 'y'))
+			if (
+				(mods.accel && (k === 'z' || k === 'y' || k === 'd' || k === 'g')) ||
+				(mods.ctrl && k === 'y')
+			)
 				e.preventDefault()
 			// Safari goes back in the page history on Backspace, which would drop the board.
 			if (k === 'backspace' || k === 'delete') e.preventDefault()

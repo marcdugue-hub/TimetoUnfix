@@ -4,6 +4,7 @@ import type { Document, Group, Shape } from '../src/core-pkg/board'
 import {
 	avatar,
 	bar,
+	base,
 	click,
 	cutShortcut,
 	dragRect,
@@ -14,8 +15,10 @@ import {
 	pasteText,
 	postIt,
 	press,
+	pressEscape,
 	readCamera,
 	readDocument,
+	readHistory,
 	readShape,
 	redo,
 	release,
@@ -382,5 +385,97 @@ test.describe('A group keeps at least two children', () => {
 		const pasted = doc.shapes.filter((s) => s.id !== 'a' && s.id !== 'b')
 		expect(pasted).toHaveLength(1)
 		expect(pasted[0].group).toBeUndefined()
+	})
+})
+
+/** The group `g` holds the two bars `a` and `b` and the Turf `t`. */
+const MOVING_GROUP: Document = {
+	shapes: [
+		inGroup(bar('a', undefined, 300, 200, 120, 40), 'g'),
+		inGroup(bar('b', undefined, 300, 300, 120, 40), 'g'),
+		inGroup(turf('t', 300, 400, 300, 80), 'g'),
+	],
+	groups: [group('g')],
+}
+
+/** The group `g` holds the Base `A` and the Turf `T`; `M` is a member of `A` outside the group. */
+const BASE_IN_GROUP: Document = {
+	shapes: [
+		inGroup(base('A', 300, 200, 200, 200), 'g'),
+		inGroup(turf('T', 300, 450, 200, 60), 'g'),
+		bar('M', 'A', 350, 280, 100, 40),
+	],
+	groups: [group('g')],
+}
+
+/** The group `g` holds the Base `A` and its member `M`, whose center is inside `A`. */
+const MEMBER_IN_GROUP: Document = {
+	shapes: [
+		inGroup(base('A', 300, 200, 200, 200), 'g'),
+		inGroup(bar('M', 'A', 350, 280, 100, 40), 'g'),
+	],
+	groups: [group('g')],
+}
+
+const near = (a: number, b: number, tolerance = 1) => Math.abs(a - b) <= tolerance
+
+test.describe('Moving a group moves all of its shapes', () => {
+	test('Dragging a group moves every shape of the group', async ({ page }) => {
+		await seed(page, MOVING_GROUP)
+		await dragShapeBy(page, { x: 100, y: 40 }, A)
+		expect(await readShape(page, 'a')).toMatchObject({ x: 400, y: 240 })
+		expect(await readShape(page, 'b')).toMatchObject({ x: 400, y: 340 })
+		expect(await readShape(page, 't')).toMatchObject({ x: 400, y: 440 })
+	})
+
+	test('A Base in a group carries its members with it', async ({ page }) => {
+		await seed(page, BASE_IN_GROUP)
+		await dragShapeBy(page, { x: 60, y: 0 }, { x: 400, y: 220 })
+		const a = await readShape(page, 'A')
+		const m = await readShape(page, 'M')
+		const t = await readShape(page, 'T')
+		expect(near(a.x, 360)).toBe(true)
+		expect(near(t.x, 360)).toBe(true)
+		expect(near(m.x, 410)).toBe(true)
+		expect(near(m.y, 280)).toBe(true)
+	})
+
+	test('A member of a Base in a group is not moved twice', async ({ page }) => {
+		await seed(page, MEMBER_IN_GROUP)
+		await dragShapeBy(page, { x: 0, y: 50 }, { x: 400, y: 220 })
+		const a = await readShape(page, 'A')
+		const m = await readShape(page, 'M')
+		expect(near(a.y, 250)).toBe(true)
+		expect(near(m.y, 330)).toBe(true)
+	})
+
+	test('Escape puts every shape of the group back', async ({ page }) => {
+		await seed(page, MOVING_GROUP)
+		await press(page, A)
+		await moveTo(page, { x: A.x + 100, y: A.y + 40 })
+		await pressEscape(page)
+		await release(page)
+		expect(await readShape(page, 'a')).toMatchObject({ x: 300, y: 200 })
+		expect(await readShape(page, 'b')).toMatchObject({ x: 300, y: 300 })
+		expect(await readShape(page, 't')).toMatchObject({ x: 300, y: 400 })
+	})
+
+	test('Dragging a group is one undo step', async ({ page }) => {
+		await seed(page, MOVING_GROUP)
+		await dragShapeBy(page, { x: 100, y: 40 }, A)
+		expect((await readHistory(page)).undo).toBe(1)
+		await undo(page)
+		expect(await readShape(page, 'a')).toMatchObject({ x: 300, y: 200 })
+		expect(await readShape(page, 'b')).toMatchObject({ x: 300, y: 300 })
+		expect(await readShape(page, 't')).toMatchObject({ x: 300, y: 400 })
+	})
+
+	test('Selecting a group does not move it', async ({ page }) => {
+		await seed(page, MOVING_GROUP)
+		await click(page, A)
+		expect(await readShape(page, 'a')).toMatchObject({ x: 300, y: 200 })
+		expect(await readShape(page, 'b')).toMatchObject({ x: 300, y: 300 })
+		expect(await readShape(page, 't')).toMatchObject({ x: 300, y: 400 })
+		expect((await readHistory(page)).undo).toBe(0)
 	})
 })

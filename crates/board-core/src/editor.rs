@@ -847,6 +847,15 @@ impl Editor {
             self.duplicate_selection();
             return;
         }
+        // Cmd+G / Ctrl+G groups, with Shift it ungroups (`groups`, design D11).
+        if key == "g" && mods.accel && !mods.alt {
+            if mods.shift {
+                self.ungroup_units();
+            } else {
+                self.group_units();
+            }
+            return;
+        }
         let redo = (key == "z" && mods.accel && mods.shift) || (key == "y" && mods.ctrl);
         let undo = key == "z" && mods.accel && !mods.shift;
         if !undo && !redo {

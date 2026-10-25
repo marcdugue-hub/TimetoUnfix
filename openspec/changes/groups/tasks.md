@@ -51,13 +51,13 @@ The tests of a scenario that a modified requirement keeps already exist under th
 
 ## 9. Moving a group
 
-- [ ] 9.1 Write the failing Playwright tests in `e2e/groups.spec.ts` for `Moving a group moves all of its shapes`: `Dragging a group moves every shape of the group`, `A Base in a group carries its members with it`, `A member of a Base in a group is not moved twice`, `Escape puts every shape of the group back`, `Dragging a group is one undo step` and `Selecting a group does not move it`; run them (most fail only before task 4; a failure after it is a bug of the move and is fixed in the core, never in the test)
-- [ ] 9.2 Make 9.1 pass: the move of a group is the existing move of a multi-selection, so the fix is in `moving_set` or the selection of task 4 if a shape is missed or moved twice (design D4); keep `e2e/board-interaction.spec.ts` and `e2e/undo-redo.spec.ts` green
+- [x] 9.1 Write the failing Playwright tests in `e2e/groups.spec.ts` for `Moving a group moves all of its shapes`: `Dragging a group moves every shape of the group`, `A Base in a group carries its members with it`, `A member of a Base in a group is not moved twice`, `Escape puts every shape of the group back`, `Dragging a group is one undo step` and `Selecting a group does not move it`; run them (most fail only before task 4; a failure after it is a bug of the move and is fixed in the core, never in the test)
+- [x] 9.2 Make 9.1 pass: the move of a group is the existing move of a multi-selection, so the fix is in `moving_set` or the selection of task 4 if a shape is missed or moved twice (design D4); keep `e2e/board-interaction.spec.ts` and `e2e/undo-redo.spec.ts` green
 
 ## 10. The group gestures are undo steps
 
-- [ ] 10.1 Write the failing Playwright tests in `e2e/undo-redo.spec.ts` for `Grouping, ungrouping and the normalization of the groups are undo steps`: `Undo of a group gives the free shapes back`, `Undo of an ungroup restores the group`, `Undo of an ungroup of a descended inner group restores it`, `Undo of a deletion restores the group it dissolved`, `Undo of a cut restores the group it dissolved`, `Undo of a paste removes the pasted groups` and `A group command that does nothing keeps the redo stack`; run the file and watch them fail
-- [ ] 10.2 Make the six pass without touching the tests; if one fails, fix the entry of `Op::Groups` or the normalization, never the test (design D8)
+- [x] 10.1 Write the failing Playwright tests in `e2e/undo-redo.spec.ts` for `Grouping, ungrouping and the normalization of the groups are undo steps`: `Undo of a group gives the free shapes back`, `Undo of an ungroup restores the group`, `Undo of an ungroup of a descended inner group restores it`, `Undo of a deletion restores the group it dissolved`, `Undo of a cut restores the group it dissolved`, `Undo of a paste removes the pasted groups` and `A group command that does nothing keeps the redo stack`; run the file and watch them fail
+- [x] 10.2 Make the six pass without touching the tests; if one fails, fix the entry of `Op::Groups` or the normalization, never the test (design D8)
 
 ## 11. The file keeps the groups
 
