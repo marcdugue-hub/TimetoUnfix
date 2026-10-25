@@ -119,6 +119,16 @@ test.describe('Creating a shape with an armed tool', () => {
 		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
 		expect((await eventLog(page)).some((e) => e.type === 'setTool')).toBe(true)
 	})
+
+	test('A created shape lands its top-left corner on the grid', async ({ page }) => {
+		await seed(page, { shapes: [] })
+		await page.getByTestId('snap-toggle').click()
+		await armTool(page, 'crewBar')
+		await click(page, { x: 600, y: 300 })
+		const created = (await readShapes(page))[0]
+		expect(created).toMatchObject({ kind: 'crewBar', x: 380, y: 280, w: 452, h: 44 })
+		expect((await readHistory(page)).undo).toBe(1)
+	})
 })
 
 test.describe('Created shapes take their place in the paint order', () => {

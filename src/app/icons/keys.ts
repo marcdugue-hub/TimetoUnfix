@@ -1,6 +1,6 @@
 /**
  * The pictograms the interface itself uses, besides the ones the definitions name: the file
- * commands, the language control, the three switches in their two states, the zoom controls, the
+ * commands, the language control, the six switches in their two states, the zoom controls, the
  * Post-it tile, the buttons of the avatar toolbar and the eight commands of the composition
  * palette.
  * Each key is the file stem of a pictogram in `assets/pictos/` (unfix-shapes-icon-toolbar,
@@ -20,6 +20,10 @@ export const UI_ICON_KEYS = [
 	'ui-scale-members-off',
 	'ui-shadows-on',
 	'ui-shadows-off',
+	'ui-grid-on',
+	'ui-grid-off',
+	'ui-snap-on',
+	'ui-snap-off',
 	'note',
 	'ui-role-member',
 	'ui-role-lead',

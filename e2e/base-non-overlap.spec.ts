@@ -31,6 +31,9 @@ const A_OUTLINE = { x: 100, y: 200 }
 const B_OUTLINE = { x: 500, y: 200 }
 const C_OUTLINE = { x: 100, y: 500 }
 
+const onGrid = (value: number) => Math.abs(value - Math.round(value / 20) * 20) < 1e-6
+const snapSwitch = (page: import('@playwright/test').Page) => page.getByTestId('snap-toggle')
+
 /** Horizontal gap between two equal-height Bases side by side, a left of b. */
 async function gap(page: import('@playwright/test').Page, a: string, b: string): Promise<number> {
 	const [sa, sb] = await Promise.all([readShape(page, a), readShape(page, b)])
@@ -126,6 +129,18 @@ test.describe('Bases do not overlap by default', () => {
 		await seed(page, { shapes: [base('A', 100, 100), base('B', 250, 100)] })
 		await drag(page, A_OUTLINE, { x: 0, y: 200 })
 		expect((await readShape(page, 'A')).x).toBeCloseTo(0, 6)
+	})
+
+	test('The magnet does not move a stopped Base off the contact', async ({ page }) => {
+		// B is off the grid, so the contact is too.
+		await seed(page, { shapes: [base('A', 100, 100), base('B', 505, 100)] })
+		await snapSwitch(page).click()
+		await drag(page, A_OUTLINE, { x: 400, y: 200 })
+		const a = await readShape(page, 'A')
+		expect(a.x).toBeCloseTo(305, 3)
+		expect(await gap(page, 'A', 'B')).toBeGreaterThanOrEqual(-1e-6)
+		expect(await gap(page, 'A', 'B')).toBeLessThan(1e-4)
+		expect(onGrid(a.x)).toBe(false)
 	})
 })
 
@@ -267,6 +282,18 @@ test.describe('A created Base is placed beside the Bases it would overlap', () =
 		const g = fixed.x - (moved.x + moved.w)
 		expect(g).toBeGreaterThanOrEqual(-1e-6)
 		expect(g).toBeLessThan(1e-3)
+	})
+
+	test('The placement wins over the magnet', async ({ page }) => {
+		await seed(page, ONE)
+		await snapSwitch(page).click()
+		await createShape(page, 'base', { x: 400, y: 300 })
+		const b = await created(page)
+		const a = await readShape(page, 'A')
+		const g = b.x - (a.x + a.w)
+		expect(g).toBeGreaterThanOrEqual(16)
+		expect(g).toBeLessThan(17)
+		expect(onGrid(b.x)).toBe(false)
 	})
 })
 
@@ -555,6 +582,20 @@ test.describe('Resizing a Base respects the footprint', () => {
 		await release(page)
 		expect(await readShape(page, 'A')).toMatchObject({ x: 100, y: 100, w: 200, h: 200 })
 		expect(await readShape(page, 'M')).toMatchObject({ x: 60, y: 190, w: 280, h: 20 })
+	})
+
+	test('The magnet does not pull a stopped resize off the contact', async ({ page }) => {
+		// B is off the grid, so the contact edge is too.
+		await seed(page, { shapes: [base('A', 100, 100), base('B', 505, 100)] })
+		await snapSwitch(page).click()
+		await click(page, A_LEFT)
+		expect(await selectedIds(page)).toEqual(['A'])
+		await drag(page, A_RIGHT_HANDLE, { x: 900, y: 200 })
+		const a = await readShape(page, 'A')
+		expect(a.x + a.w).toBeCloseTo(505, 3)
+		expect(await gap(page, 'A', 'B')).toBeGreaterThanOrEqual(-1e-6)
+		expect(await gap(page, 'A', 'B')).toBeLessThan(1e-4)
+		expect(onGrid(a.x + a.w)).toBe(false)
 	})
 })
 

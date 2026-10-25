@@ -265,6 +265,64 @@ test.describe('Moving a Base with its members', () => {
 		expect((await readShape(page, 'm1')).x).toBeCloseTo(180, 6)
 		expect((await readShape(page, 'o1')).x).toBeCloseTo(90, 6)
 	})
+
+	const onGrid = (value: number) => Math.abs(value - Math.round(value / 20) * 20) < 1e-6
+
+	test('The magnet lands a moved shape on the grid', async ({ page }) => {
+		await seed(page, { shapes: [bar('f', undefined, 100, 100, 100, 40)] })
+		await page.getByTestId('snap-toggle').click()
+		await drag(page, { x: 150, y: 120 }, { x: 163, y: 127 })
+		const f = await readShape(page, 'f')
+		expect(f).toMatchObject({ x: 120, y: 100 })
+		expect(onGrid(f.x) && onGrid(f.y)).toBe(true)
+	})
+
+	test('The magnet uses the top-left of a Base and its members', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 107, 107, 200, 200),
+				// It overhangs the top left of the Base: the box of the two is what snaps.
+				bar('o', 'A', 67, 97, 100, 40),
+			],
+		})
+		await page.getByTestId('snap-toggle').click()
+		await drag(page, { x: 207, y: 207 }, { x: 220, y: 214 })
+		const [a, o] = await Promise.all([readShape(page, 'A'), readShape(page, 'o')])
+		expect(onGrid(Math.min(a.x, o.x)) && onGrid(Math.min(a.y, o.y))).toBe(true)
+		expect(a.x - 107).toBeCloseTo(o.x - 67, 6)
+		expect(a.y - 107).toBeCloseTo(o.y - 97, 6)
+		expect(onGrid(a.y)).toBe(false)
+	})
+
+	test('A selection snaps as one block', async ({ page }) => {
+		await seed(page, {
+			shapes: [bar('a', undefined, 303, 303, 100, 40), bar('b', undefined, 403, 403, 100, 40)],
+		})
+		await click(page, { x: 353, y: 323 })
+		await click(page, { x: 453, y: 423 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['a', 'b'])
+		await page.getByTestId('snap-toggle').click()
+		await drag(page, { x: 353, y: 323 }, { x: 366, y: 330 })
+		expect(await readShape(page, 'a')).toMatchObject({ x: 320, y: 320 })
+		expect(await readShape(page, 'b')).toMatchObject({ x: 420, y: 420 })
+	})
+
+	test('A group snaps as one block', async ({ page }) => {
+		const grouped: Document = {
+			shapes: [
+				{ ...bar('a', undefined, 303, 303, 100, 40), group: 'g' },
+				{ ...bar('b', undefined, 403, 403, 100, 40), group: 'g' },
+			],
+			groups: [{ id: 'g' }],
+		}
+		await seed(page, grouped)
+		await click(page, { x: 353, y: 323 })
+		expect(await selectedIds(page)).toEqual(['a', 'b'])
+		await page.getByTestId('snap-toggle').click()
+		await drag(page, { x: 353, y: 323 }, { x: 366, y: 330 })
+		expect(await readShape(page, 'a')).toMatchObject({ x: 320, y: 320 })
+		expect(await readShape(page, 'b')).toMatchObject({ x: 420, y: 420 })
+	})
 })
 
 test.describe('Canceling a gesture', () => {

@@ -15,6 +15,8 @@ export const en = {
 	'toolbar.memberNonOverlap': 'Resizing stops at other Bases',
 	'toolbar.scaleMembers': 'Scale members with the Base',
 	'toolbar.shadows': 'Shapes cast a shadow',
+	'toolbar.grid': 'Show the grid',
+	'toolbar.snap': 'Snap to the grid',
 	'toolbar.language': 'Language',
 	'palette.family.base': 'Bases',
 	'palette.family.forum': 'Forums',

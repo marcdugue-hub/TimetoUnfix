@@ -2378,3 +2378,275 @@ fn cutting_a_shape_of_a_group_dissolves_it_in_the_same_step() {
     key(&mut e, "z", accel());
     assert_eq!(e.document().groups, vec![only_group("g", None)]);
 }
+
+// ---------------------------------------------------------------- the magnet (grid-snap)
+
+/// Turns the grid and the magnet on, as the toolbar switches do.
+fn magnet_on(e: &mut Editor) {
+    e.handle(Input::SetGrid {
+        enabled: true,
+        t: 0.0,
+    });
+    e.handle(Input::SetSnap {
+        enabled: true,
+        t: 0.0,
+    });
+}
+
+fn is_dot(value: f64) -> bool {
+    (value - (value / 20.0).round() * 20.0).abs() < 1e-9
+}
+
+/// Press, move in 20 steps with the given modifiers, release.
+fn drag_with(e: &mut Editor, from: (f64, f64), to: (f64, f64), m: Mods) {
+    down(e, from.0, from.1, m);
+    for i in 1..=20 {
+        let t = f64::from(i) / 20.0;
+        e.handle(Input::PointerMove {
+            x: from.0 + (to.0 - from.0) * t,
+            y: from.1 + (to.1 - from.1) * t,
+            mods: m,
+            t: 0.0,
+        });
+    }
+    e.handle(Input::PointerUp {
+        x: to.0,
+        y: to.1,
+        button: 0,
+        mods: m,
+        t: 0.0,
+    });
+}
+
+fn free_bar(x: f64, y: f64) -> Editor {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![shape("f", "crewBar", None, (x, y, 100.0, 40.0))],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    e
+}
+
+#[test]
+fn a_snapped_move_lands_on_a_dot() {
+    let mut e = free_bar(100.0, 100.0);
+    magnet_on(&mut e);
+    drag(&mut e, (150.0, 120.0), (163.0, 127.0));
+    assert_eq!(pos(&e, "f"), (120.0, 100.0));
+    assert!(is_dot(get(&e, "f").x) && is_dot(get(&e, "f").y));
+}
+
+#[test]
+fn the_snap_uses_the_moved_set_box() {
+    // The Base is off-grid on both axes and its member overhangs its top left: the box of the two
+    // is what snaps, so the Base alone is not put on a dot.
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("A", "base", None, (107.0, 107.0, 200.0, 200.0)),
+            shape("o", "crewBar", Some("A"), (67.0, 97.0, 100.0, 40.0)),
+        ],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    magnet_on(&mut e);
+    drag(&mut e, (207.0, 207.0), (220.0, 214.0));
+    let a = get(&e, "A");
+    let o = get(&e, "o");
+    assert!(is_dot(a.x.min(o.x)) && is_dot(a.y.min(o.y)), "{a:?} {o:?}");
+    assert_eq!((a.x - 107.0, a.y - 107.0), (o.x - 67.0, o.y - 97.0));
+    assert!(!is_dot(a.y), "the Base is not snapped on its own");
+}
+
+#[test]
+fn a_selection_and_a_group_snap_as_one_block() {
+    let two = || {
+        let mut e = Editor::new();
+        e.seed(Document {
+            shapes: vec![
+                shape("a", "crewBar", None, (303.0, 303.0, 100.0, 40.0)),
+                shape("b", "crewBar", None, (403.0, 403.0, 100.0, 40.0)),
+            ],
+            settings: Settings::default(),
+            ..Document::default()
+        });
+        e
+    };
+    let mut selection = two();
+    click(&mut selection, 353.0, 323.0);
+    down(&mut selection, 403.0, 423.0, shift());
+    up(&mut selection, 403.0, 423.0);
+    assert_eq!(sel(&selection), ["a", "b"]);
+    magnet_on(&mut selection);
+    drag(&mut selection, (353.0, 323.0), (366.0, 330.0));
+    assert_eq!(pos(&selection, "a"), (320.0, 320.0));
+    assert_eq!(pos(&selection, "b"), (420.0, 420.0));
+
+    let mut grouped = two();
+    grouped.doc.groups.push(only_group("g", None));
+    for name in ["a", "b"] {
+        grouped.doc.find_mut(&id(name)).unwrap().group = Some(gid("g"));
+    }
+    click(&mut grouped, 353.0, 323.0);
+    assert_eq!(sel(&grouped), ["a", "b"]);
+    magnet_on(&mut grouped);
+    drag(&mut grouped, (353.0, 323.0), (366.0, 330.0));
+    assert_eq!(pos(&grouped, "a"), (320.0, 320.0));
+    assert_eq!(pos(&grouped, "b"), (420.0, 420.0));
+}
+
+#[test]
+fn the_magnet_yields_to_a_contact() {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("A", "base", None, (100.0, 100.0, 200.0, 200.0)),
+            // Its left edge is off the grid, so the contact is off the grid too.
+            shape("B", "base", None, (505.0, 100.0, 200.0, 200.0)),
+        ],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    magnet_on(&mut e);
+    drag(&mut e, (100.0, 200.0), (400.0, 200.0));
+    assert!((get(&e, "A").x - 305.0).abs() < 1e-3, "{}", get(&e, "A").x);
+    assert!(!is_dot(get(&e, "A").x), "the clamp wins over the magnet");
+}
+
+#[test]
+fn a_snapped_resize_lands_the_dragged_edge() {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![shape("P", "postIt", None, (100.0, 100.0, 200.0, 200.0))],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    magnet_on(&mut e);
+    click(&mut e, 200.0, 200.0);
+    drag(&mut e, (300.0, 200.0), (313.0, 200.0));
+    assert_eq!(box4(get(&e, "P")), (100.0, 100.0, 220.0, 200.0));
+}
+
+#[test]
+fn the_opposite_edge_stays_with_the_magnet() {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![shape("P", "postIt", None, (100.0, 100.0, 200.0, 200.0))],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    magnet_on(&mut e);
+    click(&mut e, 200.0, 200.0);
+    drag(&mut e, (100.0, 200.0), (87.0, 200.0));
+    assert_eq!(box4(get(&e, "P")), (80.0, 100.0, 220.0, 200.0));
+}
+
+#[test]
+fn alt_and_shift_on_a_corner_do_not_snap() {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![shape("P", "postIt", None, (100.0, 100.0, 200.0, 200.0))],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    magnet_on(&mut e);
+    click(&mut e, 200.0, 200.0);
+    drag_with(&mut e, (300.0, 200.0), (313.0, 200.0), alt());
+    let p = get(&e, "P");
+    assert_eq!(box4(p), (87.0, 100.0, 226.0, 200.0));
+    assert!(!is_dot(p.x + p.w));
+
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![shape("P", "postIt", None, (100.0, 100.0, 200.0, 100.0))],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    magnet_on(&mut e);
+    click(&mut e, 200.0, 150.0);
+    drag_with(&mut e, (300.0, 200.0), (313.0, 207.0), shift());
+    let p = get(&e, "P");
+    assert!((p.w / p.h - 2.0).abs() < 1e-9, "{p:?}");
+    assert_eq!((p.x, p.y), (100.0, 100.0));
+    assert!(!is_dot(p.x + p.w) && !is_dot(p.y + p.h));
+}
+
+#[test]
+fn the_minimum_wins_over_the_magnet() {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![shape("P", "postIt", None, (100.0, 100.0, 200.0, 200.0))],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    magnet_on(&mut e);
+    click(&mut e, 200.0, 200.0);
+    drag(&mut e, (300.0, 200.0), (-300.0, 200.0));
+    assert_eq!(box4(get(&e, "P")), (100.0, 100.0, 60.0, 200.0));
+}
+
+#[test]
+fn a_snapped_creation_lands_its_corner() {
+    let mut e = Editor::new();
+    e.seed(Document::default());
+    magnet_on(&mut e);
+    e.handle(Input::SetTool {
+        kind: Some("crewBar".to_owned()),
+        t: 0.0,
+    });
+    click(&mut e, 600.0, 300.0);
+    let created = e.document().shapes.first().expect("one shape");
+    assert_eq!(box4(created), (380.0, 280.0, 452.0, 44.0));
+    assert!(is_dot(created.x) && is_dot(created.y));
+}
+
+#[test]
+fn the_base_placement_wins_over_the_magnet() {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![shape("A", "base", None, (100.0, 100.0, 416.0, 400.0))],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    magnet_on(&mut e);
+    e.handle(Input::SetTool {
+        kind: Some("base".to_owned()),
+        t: 0.0,
+    });
+    click(&mut e, 400.0, 300.0);
+    let created = e.document().shapes.last().expect("one shape");
+    let gap = created.x - (100.0 + 416.0);
+    assert!((16.0..17.0).contains(&gap), "gap {gap}");
+    assert!(!is_dot(created.x), "the placement wins over the magnet");
+}
+
+#[test]
+fn set_grid_and_set_snap_record_no_entry_and_change_the_settings() {
+    let mut e = world();
+    let steps = e.undo_count();
+    let delta = e.handle(Input::SetGrid {
+        enabled: true,
+        t: 0.0,
+    });
+    assert!(e.document().settings.grid);
+    assert!(delta.grid);
+    assert!(!delta.snap);
+    let delta = e.handle(Input::SetSnap {
+        enabled: true,
+        t: 0.0,
+    });
+    assert!(e.document().settings.snap);
+    assert!(delta.snap);
+    assert_eq!(e.undo_count(), steps, "a switch is never an undo step");
+    let delta = e.handle(Input::SetGrid {
+        enabled: false,
+        t: 0.0,
+    });
+    assert!(!e.document().settings.grid);
+    assert!(!delta.grid);
+    assert!(
+        e.document().settings.snap,
+        "the two settings are independent"
+    );
+}

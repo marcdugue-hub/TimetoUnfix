@@ -8,7 +8,7 @@ Defines when a user action is one undoable step, which actions are not steps at 
 
 ### Requirement: One gesture is one undo step
 
-The system SHALL record one undo step for each completed gesture, whatever the number of shapes it changed, including the shapes carried by a Base, the members scaled by a Base resize, and any correction made by the non-overlap rule. Undo SHALL restore the exact document state from before the gesture, and redo SHALL restore the exact state from after it, without applying the non-overlap rule again.
+The system SHALL record one undo step for each completed gesture, whatever the number of shapes it changed, including the shapes carried by a Base, the members scaled by a Base resize, any snap made by the magnet (see `grid-snap`), and any correction made by the non-overlap rule. Undo SHALL restore the exact document state from before the gesture, and redo SHALL restore the exact state from after it, without applying the non-overlap rule again.
 
 #### Scenario: Undo restores a moved Base and its members
 - **WHEN** the user drags a Base with two members and presses the undo shortcut once
@@ -37,6 +37,10 @@ The system SHALL record one undo step for each completed gesture, whatever the n
 #### Scenario: Several gestures undo in reverse order
 - **WHEN** the user performs three separate drags and presses undo three times
 - **THEN** the shapes pass through the state after the second drag, then after the first, then the original state
+
+#### Scenario: A snapped drag is one undo step
+- **WHEN** the magnet is on and the user drags a shape to a grid point and presses undo once
+- **THEN** the shape is back at its position from before the drag, and one redo puts it back on the same grid point
 
 ### Requirement: Canceled gestures leave no step
 
@@ -97,6 +101,14 @@ Changing the selection, moving the camera, arming or disarming a creation tool, 
 #### Scenario: The shadows switch is not an undo step
 - **WHEN** the user moves a Base, turns the shadows switch off, and presses undo once
 - **THEN** the Base is back at its original position and the shadows switch is still off
+
+#### Scenario: The grid switch is not an undo step
+- **WHEN** the user moves a Base, turns the grid switch on, and presses undo once
+- **THEN** the Base is back at its original position and the grid switch is still on
+
+#### Scenario: The snap switch is not an undo step
+- **WHEN** the user moves a Base, turns the snap switch on, and presses undo once
+- **THEN** the Base is back at its original position and the snap switch is still on
 
 #### Scenario: Arming a tool is skipped
 - **WHEN** the user drags a Base, arms a creation tool, disarms it with Escape, and presses undo once

@@ -10,6 +10,7 @@ use board_model::{Role, Shape, ShapeId, definition};
 use super::text_edit::{exact_text, has_auto_text, one_line, text_grows};
 use super::{DRAG_DISTANCE, Editor, Gesture, kind_polygon, shape_polygon};
 use crate::geometry::{BoxSpec, Poly, Pt, ResizeClamp, pt};
+use crate::grid;
 use crate::history::Entry;
 use crate::input::Mods;
 use crate::membership::{members_of, owner_of, role_of};
@@ -229,6 +230,30 @@ impl Editor {
         Some(ResizeClamp::new(&own, others))
     }
 
+    /// The pointer movement with the dragged edges put on the nearest dots. An axis whose edge the
+    /// handle does not drag keeps its movement; Alt, which resizes about the center, and Shift on a
+    /// corner, which keeps the ratio, never snap (design D3).
+    fn snapped_resize_delta(&self, r: &Resizing, start: Rect, delta: Pt) -> Pt {
+        if !self.doc.settings.snap || r.mods.alt || (r.mods.shift && r.handle.is_corner()) {
+            return delta;
+        }
+        let (sx, sy) = r.handle.sides();
+        let snap_edge = |side: f64, origin: f64, size: f64, value: f64| {
+            if side < 0.0 {
+                grid::snap(origin + value) - origin
+            } else if side > 0.0 {
+                let edge = origin + size;
+                grid::snap(edge + value) - edge
+            } else {
+                value
+            }
+        };
+        pt(
+            snap_edge(sx, start.x, start.w, delta.x),
+            snap_edge(sy, start.y, start.h, delta.y),
+        )
+    }
+
     /// Puts the shape where the pointer, the modifiers and the limits say, from the snapshot, so
     /// that nothing of an earlier move sticks. A Base also scales its members from their own
     /// snapshots when the member scaling setting was on at the press.
@@ -237,8 +262,11 @@ impl Editor {
             return;
         };
         let cur = self.screen_to_doc(r.last);
-        let delta = pt(cur.x - r.press_doc.x, cur.y - r.press_doc.y);
         let start = rect_of(&r.snapshot);
+        // The magnet snaps the edge or the edges the handle drags, from the unsnapped pointer of
+        // this move; `resized` then applies the minimum and the clamp wins (`grid-snap`, D3).
+        let delta =
+            self.snapped_resize_delta(r, start, pt(cur.x - r.press_doc.x, cur.y - r.press_doc.y));
         // Only the text of a kind that grows its shape raises the minimum height.
         let text_min = if text_grows(&r.snapshot.kind) {
             r.text_min

@@ -35,6 +35,8 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	const [memberNonOverlap, setMemberNonOverlap] = useState(true)
 	const [scaleMembers, setScaleMembers] = useState(true)
 	const [shadows, setShadows] = useState(true)
+	const [grid, setGrid] = useState(false)
+	const [snap, setSnap] = useState(false)
 	const [definitions, setDefinitions] = useState<readonly ShapeDef[]>([])
 	const [tool, setTool] = useState<string | null>(null)
 	const [alertCode, setAlertCode] = useState<Alert | null>(null)
@@ -97,6 +99,8 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				setMemberNonOverlap(s.memberNonOverlap)
 				setScaleMembers(s.scaleMembers)
 				setShadows(s.shadows)
+				setGrid(s.grid)
+				setSnap(s.snap)
 				setTool(s.tool)
 				setAlertCode(s.alert)
 				setBlockedWindow(s.blockedWindow)
@@ -219,6 +223,10 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				onScaleMembers={(enabled) => gateway.current?.setScaleMembers(enabled)}
 				shadows={shadows}
 				onShadows={(enabled) => gateway.current?.setShadows(enabled)}
+				grid={grid}
+				onGrid={(enabled) => gateway.current?.setGrid(enabled)}
+				snap={snap}
+				onSnap={(enabled) => gateway.current?.setSnap(enabled)}
 				onLanguage={setLanguage}
 			/>
 			<Palette

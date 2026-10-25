@@ -342,6 +342,75 @@ export function part(page: Page, id: string, name: string) {
 	return page.getByTestId(`shape-${id}`).locator(`[data-part="${name}"]`)
 }
 
+/**
+ * The grid layer and its one pattern, as the page draws them (`grid-snap`). A hidden layer keeps
+ * `display="none"`; the tile is `width` by `height` screen pixels and the dot its centre. The
+ * page has no node per dot, so the readout counts the patterns and the circles of the pattern.
+ */
+export interface GridReadout {
+	/** `none` when the layer is hidden, `missing` when the page draws no layer. */
+	display: string
+	width: number
+	height: number
+	cx: number
+	cy: number
+	r: number
+	fill: string
+	transform: string
+	patterns: number
+	dots: number
+}
+
+export async function readGrid(page: Page): Promise<GridReadout> {
+	return page.getByTestId('board').evaluate((root) => {
+		const layer = root.querySelector('[data-testid="grid-layer"]')
+		const patterns = root.querySelectorAll('[data-testid="grid-pattern"]')
+		const pattern = patterns[0] ?? null
+		const dot = pattern?.querySelector('circle') ?? null
+		const num = (el: Element | null, attribute: string) =>
+			Number(el?.getAttribute(attribute) ?? Number.NaN)
+		return {
+			display: layer?.getAttribute('display') ?? 'missing',
+			width: num(pattern, 'width'),
+			height: num(pattern, 'height'),
+			cx: num(dot, 'cx'),
+			cy: num(dot, 'cy'),
+			r: num(dot, 'r'),
+			fill: dot?.getAttribute('fill') ?? '',
+			transform: pattern?.getAttribute('patternTransform') ?? '',
+			patterns: patterns.length,
+			dots: pattern?.querySelectorAll('circle').length ?? 0,
+		}
+	})
+}
+
+/** The children of the board SVG in DOM order: their `data-testid`, or their tag name. */
+export async function boardChildren(page: Page): Promise<string[]> {
+	return page
+		.getByTestId('board')
+		.evaluate((root) =>
+			[...root.children].map((n) => n.getAttribute('data-testid') ?? n.tagName.toLowerCase()),
+		)
+}
+
+/**
+ * True when the grid layer comes before every drawn shape in document order, so that no dot is
+ * ever painted over a shape (`grid-snap`, "The grid is drawn under every shape").
+ */
+export async function gridIsBeforeShapes(page: Page): Promise<boolean> {
+	return page.getByTestId('board').evaluate((root) => {
+		const grid = root.querySelector('[data-testid="grid-layer"]')
+		const shapes = [...root.querySelectorAll('[data-shape-id]')]
+		return (
+			grid !== null &&
+			shapes.length > 0 &&
+			shapes.every(
+				(s) => (grid.compareDocumentPosition(s) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+			)
+		)
+	})
+}
+
 /** The ids of the drawn shapes in paint order, read from the drawing and not from the document. */
 export async function drawnOrder(page: Page): Promise<string[]> {
 	return page

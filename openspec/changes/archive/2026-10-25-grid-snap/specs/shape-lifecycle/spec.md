@@ -1,0 +1,47 @@
+# Spec Delta
+
+## MODIFIED Requirements
+
+### Requirement: Creating a shape with an armed tool
+
+The system SHALL offer a palette with one button per defined kind (see `shape-definitions`). Choosing a kind SHALL arm the creation tool for that kind and mark its button as pressed; only one tool is armed at a time, and choosing another kind replaces the armed one. While a tool is armed, a click on the canvas SHALL create exactly one shape of that kind, centered on the pointer, with the default size of its kind, and SHALL NOT select or move whatever lies under the pointer, including a shape. A click is a press released before the pointer moved 4 screen pixels. After the creation the tool SHALL be disarmed and the new shape SHALL be the only selected shape. A press that moves 4 screen pixels or more SHALL create nothing and SHALL leave the tool armed. Escape SHALL disarm the tool without creating anything. The creation SHALL be exact at every zoom level and camera position: the center of the shape is the document point under the pointer. While the magnet is on (see `grid-snap`), the top-left corner of the created shape SHALL land on the nearest grid point instead, and the placement rule of `base-non-overlap` SHALL then apply and SHALL win over the magnet. Creating a shape SHALL be one undo step; arming and disarming SHALL NOT.
+
+#### Scenario: Choosing a kind arms the tool
+- **WHEN** the user chooses the Crew bar button in the palette
+- **THEN** that button is pressed and no other palette button is pressed
+
+#### Scenario: Choosing another kind replaces the tool
+- **WHEN** the user chooses the Crew bar button and then the Turf button
+- **THEN** only the Turf button is pressed
+
+#### Scenario: A click creates a shape centered on the pointer
+- **WHEN** the user arms the Crew bar tool and clicks the empty canvas at a given point
+- **THEN** the document holds one more shape, of kind Crew bar, at the default size of that kind, whose center is the document point of the click
+
+#### Scenario: Creation is exact when the camera is moved and zoomed
+- **WHEN** the camera is at 200 % zoom after a scroll, and the user arms the Crew bar tool and clicks a point of the canvas
+- **THEN** the center of the new shape is the document point under the pointer, within one hundredth of a document unit
+
+#### Scenario: The tool disarms and the new shape is selected
+- **WHEN** the user arms a tool and clicks the canvas
+- **THEN** no palette button is pressed and the new shape is the only selected shape, with a selection outline drawn
+
+#### Scenario: A click on an existing shape creates instead of selecting
+- **WHEN** the user arms the Crew bar tool and clicks the outline of a Base
+- **THEN** a new shape is created and the Base is not selected
+
+#### Scenario: A press that becomes a drag creates nothing
+- **WHEN** the user arms a tool, presses on the canvas, moves the pointer 40 pixels and releases
+- **THEN** the document is unchanged and the tool is still armed
+
+#### Scenario: Escape disarms the tool
+- **WHEN** the user arms a tool, presses Escape, and clicks the canvas
+- **THEN** no palette button is pressed and no shape is created
+
+#### Scenario: Creating one shape is one undo step
+- **WHEN** the user creates a shape
+- **THEN** the history holds exactly one more undo step, and arming the tool alone added none
+
+#### Scenario: A created shape lands its top-left corner on the grid
+- **WHEN** the magnet is on and the user arms the Crew bar tool and clicks a point of the canvas
+- **THEN** the new shape has the default size of its kind and its top-left corner is at a multiple of 20 on both axes

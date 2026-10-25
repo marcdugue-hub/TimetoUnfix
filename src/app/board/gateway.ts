@@ -105,6 +105,10 @@ export interface UiState {
 	scaleMembers: boolean
 	/** The soft shadow of every filled shape (spec `shape-shadows`). */
 	shadows: boolean
+	/** The dot grid behind the shapes (spec `grid-snap`), off by default. */
+	grid: boolean
+	/** The magnet that snaps gestures to the grid (spec `grid-snap`), independent of `grid`. */
+	snap: boolean
 	/** The kind of the armed creation tool, if any. */
 	tool: string | null
 	/** The zoom of the camera, for the number of the zoom controls. */
@@ -307,6 +311,14 @@ export class BoardGateway {
 
 	setShadows(enabled: boolean): void {
 		this.send({ type: 'setShadows', enabled, t: performance.now() })
+	}
+
+	setGrid(enabled: boolean): void {
+		this.send({ type: 'setGrid', enabled, t: performance.now() })
+	}
+
+	setSnap(enabled: boolean): void {
+		this.send({ type: 'setSnap', enabled, t: performance.now() })
 	}
 
 	/**
@@ -770,6 +782,8 @@ export class BoardGateway {
 			memberNonOverlap: delta.memberNonOverlap,
 			scaleMembers: delta.scaleMembers,
 			shadows: delta.shadows,
+			grid: delta.grid,
+			snap: delta.snap,
 			tool: delta.tool ?? null,
 			zoom: delta.camera.zoom,
 			alert: this.alert,

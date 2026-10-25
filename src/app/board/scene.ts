@@ -35,6 +35,19 @@ interface Drawn {
 	content: string
 }
 
+/**
+ * The dot grid (`grid-snap`, design D2): dots every 20 document units, a disc of 1.2 screen pixels
+ * painted by one pattern in screen space, hidden when the dots would be closer than 8 pixels.
+ */
+const GRID_SIZE = 20
+const GRID_PATTERN_ID = 'grid-pattern'
+const GRID_DOT_RADIUS = 1.2
+const GRID_DOT_COLOR = '#c4c4c4'
+const GRID_MIN_SPACING = 8
+
+/** A positive remainder, so that the pattern offsets stay inside one tile. */
+const mod = (value: number, tile: number) => ((value % tile) + tile) % tile
+
 /** Side of a drawn handle and of the zone around it that shows the resize cursor, in screen pixels. */
 const HANDLE_SIZE = 8
 const HANDLE_ZONE = 12
@@ -75,6 +88,11 @@ const HANDLES = [
  * from the core. Elements are keyed by shape id and only touched when their signature changes.
  */
 export class Scene {
+	/** The grid: a screen-space rectangle filled by one pattern, under every shape (design D2). */
+	private readonly gridLayer: SVGRectElement
+	private readonly gridPattern: SVGPatternElement
+	private readonly gridDot: SVGCircleElement
+	private gridSignature = ''
 	private readonly camera: SVGGElement
 	private readonly shapes: SVGGElement
 	private readonly overlay: SVGGElement
@@ -111,6 +129,25 @@ export class Scene {
 		private readonly layout: TextLayout,
 	) {
 		for (const def of definitions) this.definitions.set(def.key, def)
+		this.gridLayer = svg('rect', {
+			x: 0,
+			y: 0,
+			width: '100%',
+			height: '100%',
+			fill: `url(#${GRID_PATTERN_ID})`,
+			'pointer-events': 'none',
+			display: 'none',
+		})
+		this.gridLayer.setAttribute('data-testid', 'grid-layer')
+		this.gridDot = svg('circle', { r: GRID_DOT_RADIUS, fill: GRID_DOT_COLOR })
+		this.gridPattern = svg('pattern', {
+			id: GRID_PATTERN_ID,
+			patternUnits: 'userSpaceOnUse',
+		})
+		this.gridPattern.setAttribute('data-testid', GRID_PATTERN_ID)
+		this.gridPattern.append(this.gridDot)
+		const defs = this.defs()
+		defs.append(this.gridPattern)
 		this.camera = svg('g')
 		this.shapes = svg('g')
 		this.overlay = svg('g', { 'pointer-events': 'none' })
@@ -118,7 +155,16 @@ export class Scene {
 		this.groupOutlines = svg('g', { 'pointer-events': 'none' })
 		this.brush = svg('g', { 'pointer-events': 'none' })
 		this.handles = svg('g')
-		root.replaceChildren(this.defs(), this.camera, this.groupOutlines, this.brush, this.handles)
+		// The grid sits after `<defs>` and before the camera group: no dot is ever painted over a
+		// shape, and a Base with no fill lets it show through (design D2).
+		root.replaceChildren(
+			defs,
+			this.gridLayer,
+			this.camera,
+			this.groupOutlines,
+			this.brush,
+			this.handles,
+		)
 	}
 
 	/** The shared resources of the drawing: today the one filter that draws every shadow. */
@@ -159,6 +205,7 @@ export class Scene {
 			}
 		if (toggled) this.paintShadows()
 		this.drawOutlines(delta.selection)
+		this.drawGrid(delta.grid, delta.camera)
 		this.drawGroupOutlines(delta.groupOutlines, delta.camera)
 		this.drawCamera(delta.camera)
 		this.drawBrush(delta.brush, delta.camera)
@@ -513,6 +560,34 @@ export class Scene {
 			node.setAttribute('data-testid', 'brush-lasso')
 			this.brush.replaceChildren(node)
 		}
+	}
+
+	/**
+	 * The dot grid, from one pattern in screen space (design D2): its tile is the spacing at the
+	 * current zoom, its dot keeps a radius of 1.2 screen pixels, and its offset puts a dot on every
+	 * document multiple of 20 under the camera. A pan or a zoom only touches the tile and the two
+	 * offsets; the layer is hidden when the setting is off or the spacing is under 8 pixels, and
+	 * the magnet keeps working then.
+	 */
+	private drawGrid(grid: boolean, c: Camera): void {
+		const tile = GRID_SIZE * c.zoom
+		const visible = grid && tile >= GRID_MIN_SPACING
+		const signature = `${grid},${c.x},${c.y},${c.zoom}`
+		if (signature === this.gridSignature) return
+		this.gridSignature = signature
+		this.gridLayer.setAttribute('display', visible ? 'inline' : 'none')
+		if (!visible) return
+		const half = tile / 2
+		this.gridPattern.setAttribute('width', String(tile))
+		this.gridPattern.setAttribute('height', String(tile))
+		this.gridPattern.setAttribute(
+			'patternTransform',
+			`translate(${mod(-c.x * c.zoom - half, tile)} ${mod(-c.y * c.zoom - half, tile)})`,
+		)
+		this.gridDot.setAttribute('cx', String(half))
+		this.gridDot.setAttribute('cy', String(half))
+		this.gridDot.setAttribute('r', String(GRID_DOT_RADIUS))
+		this.gridDot.setAttribute('fill', GRID_DOT_COLOR)
 	}
 
 	private drawCamera(c: Camera): void {

@@ -203,6 +203,18 @@ test.describe('One gesture is one undo step', () => {
 		await redo(page)
 		expect(await Promise.all(['A', 'm1', 'o1'].map((id) => readShape(page, id)))).toEqual(after)
 	})
+
+	test('A snapped drag is one undo step', async ({ page }) => {
+		await seed(page, { shapes: [bar('f', undefined, 103, 103, 100, 40)] })
+		await page.getByTestId('snap-toggle').click()
+		await drag(page, { x: 153, y: 123 }, { x: 166, y: 116 })
+		expect(await readShape(page, 'f')).toMatchObject({ x: 120, y: 100 })
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		await undo(page)
+		expect(await readShape(page, 'f')).toMatchObject({ x: 103, y: 103 })
+		await redo(page)
+		expect(await readShape(page, 'f')).toMatchObject({ x: 120, y: 100 })
+	})
 })
 
 test.describe('Canceled gestures leave no step', () => {
@@ -333,6 +345,24 @@ test.describe('Selection, camera and settings are not undo steps', () => {
 		expect(await xy(page, 'A')).toEqual([100, 100])
 		await expect(page.getByTestId('scale-members-switch')).toHaveAttribute('aria-checked', 'false')
 	})
+	test('The grid switch is not an undo step', async ({ page }) => {
+		await drag(page, A_OUTLINE, { x: 130, y: 200 })
+		await page.getByTestId('grid-toggle').click()
+		await expect(page.getByTestId('grid-toggle')).toHaveAttribute('aria-checked', 'true')
+		await undo(page)
+		expect(await xy(page, 'A')).toEqual([100, 100])
+		await expect(page.getByTestId('grid-toggle')).toHaveAttribute('aria-checked', 'true')
+	})
+
+	test('The snap switch is not an undo step', async ({ page }) => {
+		await drag(page, A_OUTLINE, { x: 130, y: 200 })
+		await page.getByTestId('snap-toggle').click()
+		await expect(page.getByTestId('snap-toggle')).toHaveAttribute('aria-checked', 'true')
+		await undo(page)
+		expect(await xy(page, 'A')).toEqual([100, 100])
+		await expect(page.getByTestId('snap-toggle')).toHaveAttribute('aria-checked', 'true')
+	})
+
 	test('The shadows switch is not an undo step', async ({ page }) => {
 		await drag(page, A_OUTLINE, { x: 130, y: 200 })
 		await page.getByTestId('shadows-switch').click()

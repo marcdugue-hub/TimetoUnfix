@@ -4,7 +4,8 @@
 use board_model::{Avatar, KindId, Role, Shape, ShapeDef, ShapeId, definition};
 
 use super::{Editor, shape_polygon};
-use crate::geometry::{Pt, point_in_convex};
+use crate::geometry::{Pt, point_in_convex, pt};
+use crate::grid;
 use crate::groups::normalize;
 use crate::history::{Entry, Op};
 use crate::ids::issue_id;
@@ -17,13 +18,23 @@ impl Editor {
     pub(super) fn create_shape(&mut self, kind: &KindId, center: Pt) {
         let Some(def) = definition(kind) else { return };
         let id = issue_id(&mut self.doc, kind);
+        // The magnet puts the top-left corner of the new shape on the nearest dots, at the default
+        // size; the center used for the parent and the Base placement is the one of that box, so
+        // the placement wins over the magnet when it moves the Base (design D3).
+        let mut x = center.x - def.default_size.w / 2.0;
+        let mut y = center.y - def.default_size.h / 2.0;
+        if self.doc.settings.snap {
+            x = grid::snap(x);
+            y = grid::snap(y);
+        }
+        let center = pt(x + def.default_size.w / 2.0, y + def.default_size.h / 2.0);
         let parent = self.parent_for(def, center);
         let mut shape = Shape {
             id: id.clone(),
             kind: kind.clone(),
             parent,
-            x: center.x - def.default_size.w / 2.0,
-            y: center.y - def.default_size.h / 2.0,
+            x,
+            y,
             w: def.default_size.w,
             h: def.default_size.h,
             rotation: 0.0,
