@@ -14,6 +14,10 @@ The system SHALL record one undo step for each Group command and one for each Un
 - **WHEN** the user ungroups a group of two Crew bars and presses undo once
 - **THEN** the group is back with the same id and the two bars belong to it, and one redo removes it again
 
+#### Scenario: Undo of an ungroup of a descended inner group restores it
+- **WHEN** an outer group holds an inner group of two bars and two other shapes, the user clicks a bar twice so that the inner group is selected, presses the ungroup shortcut, then presses undo once and then redo once
+- **THEN** the undo gives the inner group back with the same id as a child of the outer group with its two bars, and the redo frees the two bars into the outer group again
+
 #### Scenario: Undo of a deletion restores the group it dissolved
 - **WHEN** the user deletes one of the two bars of a group and presses undo once
 - **THEN** the bar and the group are back, with the same id and the two bars, and one redo deletes the bar and the group again

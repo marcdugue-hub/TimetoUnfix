@@ -8,7 +8,7 @@ Lets the user keep shapes together as a group, possibly nested, so that a group 
 
 ### Requirement: A group is the unit of the selection
 
-The system SHALL treat a group as the unit of the selection. A click on any shape of a group SHALL select every shape of its outermost group, and a click on a shape outside every group SHALL select that shape alone. A click on a shape whose outermost group is already exactly the selection SHALL go down one level: it SHALL select every shape of the next group of the chain that contains the clicked shape, and at the last level the shape alone. The level SHALL be read from the selection itself, compared with the chain of groups of the clicked shape, so that no other state records it. Holding Shift SHALL add every shape of the outermost group of the clicked shape to the selection, after the shapes selected before it, or remove every shape of it when all of them are selected, leaving the order of the other shapes as it was; whether Shift is held SHALL be read at the press. A rectangle or a lasso that reaches a shape of a group SHALL select every shape of its outermost group, live while the pointer moves, and a group SHALL leave the selection as a whole when the region no longer reaches any of its shapes, unless it was selected before the press and Shift was held. A selected group SHALL NOT add anything to the selection beyond its shapes: a member of a Base in the group is selected only when it belongs to the group as well. A click on empty canvas SHALL still clear the selection, and a selection that holds every shape of a group SHALL show that group as selected.
+The system SHALL treat a group as the unit of the selection. For a selected shape, its **unit group** SHALL be the largest group of its chain of groups whose every shape is selected: the outermost group in the usual case, or an inner group once the click has gone down to it. A group SHALL be a **selected group** when it is the unit group of at least one selected shape, whether it is outermost or inner, and the system SHALL treat every selected group as a group of the selection, whatever its level in its chain. A click on any shape of a group SHALL select every shape of its outermost group, and a click on a shape outside every group SHALL select that shape alone. A click on a shape whose selection is exactly the shapes of one group of that shape's chain SHALL go down one level: it SHALL select every shape of the next group of the chain that contains the clicked shape, and at the last level the shape alone, which is in no selected group. The level SHALL be read from the selection itself, compared with the chain of groups of the clicked shape, so that no other state records it. Holding Shift SHALL add every shape of the outermost group of the clicked shape to the selection, after the shapes selected before it, or remove every shape of it when all of them are selected, leaving the order of the other shapes as it was; whether Shift is held SHALL be read at the press. A rectangle or a lasso that reaches a shape of a group SHALL select every shape of its outermost group, live while the pointer moves, and a group SHALL leave the selection as a whole when the region no longer reaches any of its shapes, unless it was selected before the press and Shift was held. A selected group SHALL NOT add anything to the selection beyond its shapes: a member of a Base in the group is selected only when it belongs to the group as well. A click on empty canvas SHALL still clear the selection, and a selection that holds every shape of an inner group and no other shape of its outer group SHALL show that inner group as a selected group.
 
 #### Scenario: A click on a shape of a group selects the whole group
 - **WHEN** two Crew bars and a Turf form a group and the user clicks one of the bars
@@ -60,7 +60,7 @@ The system SHALL treat a group as the unit of the selection. A click on any shap
 
 ### Requirement: A selected group is drawn with one dashed outline
 
-The system SHALL draw the usual selection outline of every selected shape and, in addition, one dashed outline around the bounding box of each selected outermost group, drawn in screen pixels so that its stroke keeps its width at every zoom and follows the camera. A group SHALL offer no resize handles. A group SHALL carry no text of its own: a double click SHALL open the text of the shape under the pointer, and Enter SHALL open the text of the only selected shape, as for any selection; with a group of several shapes selected Enter SHALL do nothing. A toolbar of a single shape (the avatar toolbar, the Base toolbar) SHALL show only when exactly one shape is selected.
+The system SHALL draw the usual selection outline of every selected shape and, in addition, one dashed outline around the bounding box of each selected group (see "A group is the unit of the selection"), wherever that group sits in its chain: an outermost group and a descended inner group alike. The dashed outline SHALL be drawn in screen pixels so that its stroke keeps its width at every zoom and follows the camera. A group SHALL offer no resize handles. A group SHALL carry no text of its own: a double click SHALL open the text of the shape under the pointer, and Enter SHALL open the text of the only selected shape, as for any selection; with a group of several shapes selected Enter SHALL do nothing. A toolbar of a single shape (the avatar toolbar, the Base toolbar) SHALL show only when exactly one shape is selected.
 
 #### Scenario: A selected group draws one dashed outline around its box
 - **WHEN** a group of two bars and a Turf is selected
@@ -69,6 +69,10 @@ The system SHALL draw the usual selection outline of every selected shape and, i
 #### Scenario: Each selected outermost group draws its own dashed outline
 - **WHEN** two separate groups are selected with a click and a Shift-click
 - **THEN** two dashed outlines are drawn, one around the box of each group
+
+#### Scenario: A selected inner group draws its own dashed outline
+- **WHEN** an outer group holds an inner group of two bars and a Turf, and the user clicks one of the bars twice so that the inner group is selected
+- **THEN** the two bars draw their per-shape outlines, one dashed outline is drawn around the box of the two bars only, and the Turf draws no outline
 
 #### Scenario: A dashed outline keeps its width at every zoom
 - **WHEN** a group is selected at 100 % zoom and the user zooms to 200 %
@@ -92,7 +96,7 @@ The system SHALL draw the usual selection outline of every selected shape and, i
 
 ### Requirement: Grouping the selection
 
-The system SHALL create one group from two or more selected units when the user presses Cmd+G on macOS or Ctrl+G elsewhere, or the Group button of the composition palette. The units SHALL be, for each selected shape, the outermost group of its chain whose every shape is selected — the outermost group in the usual case, an inner group when the user has gone down to it — or the shape itself when no group qualifies. Every unit SHALL become a direct child of the new group: a shape by its group, an existing group by its parent, so that an existing group becomes a child of the new one. Grouping SHALL NOT move a shape, change its membership of a Base, or change its place in the paint order, and the selection SHALL keep exactly the shapes it had, now inside the new group, in the same order. Grouping SHALL be one undo step. With fewer than two units it SHALL do nothing and SHALL NOT add an undo step. The page SHALL keep the browser from reacting to the shortcut.
+The system SHALL create one group from two or more selected units when the user presses Cmd+G on macOS or Ctrl+G elsewhere, or the Group button of the composition palette. The units SHALL be, for each selected shape, its unit group — the outermost group in the usual case, an inner group when the user has gone down to it — or the shape itself when no group qualifies. Every unit SHALL become a direct child of the new group: a shape by its group, an existing group by its parent, so that an existing group becomes a child of the new one. Grouping SHALL NOT move a shape, change its membership of a Base, or change its place in the paint order, and the selection SHALL keep exactly the shapes it had, now inside the new group, in the same order. Grouping SHALL be one undo step. With fewer than two units it SHALL do nothing and SHALL NOT add an undo step. The page SHALL keep the browser from reacting to the shortcut.
 
 #### Scenario: Grouping two shapes makes one group
 - **WHEN** the user selects two free Crew bars and presses the group shortcut
@@ -105,6 +109,10 @@ The system SHALL create one group from two or more selected units when the user 
 #### Scenario: Grouping a group and a shape nests the group
 - **WHEN** the user selects a group of two bars with a click, Shift-clicks a free Turf, and presses the group shortcut
 - **THEN** a new group holds the first group and the Turf as its direct children, and a click on one of the bars selects the two bars and the Turf
+
+#### Scenario: A descended inner group is grouped with another unit
+- **WHEN** an outer group holds an inner group of two bars and two other shapes, the user clicks a bar twice so that the inner group is selected, Shift-clicks a free Turf, and presses the group shortcut
+- **THEN** a new group holds the inner group and the Turf as its direct children, the outer group keeps its two other shapes, and the two bars and the Turf are still selected
 
 #### Scenario: A group may mix a Base, its member and a free shape
 - **WHEN** the user groups a Base that holds a Crew bar as a member with a Turf
@@ -136,7 +144,7 @@ The system SHALL create one group from two or more selected units when the user 
 
 ### Requirement: Ungrouping the selection
 
-The system SHALL remove one level of grouping when the user presses Cmd+Shift+G on macOS or Ctrl+Shift+G elsewhere, or the Ungroup button of the composition palette. For each selected outermost group, the group SHALL be removed and its direct children — shapes or groups — SHALL be freed to the parent of that group, so that a child group keeps its own shapes and becomes a root, and every shape of the children SHALL stay selected. Only the outer level of each selected outermost group SHALL be removed. Ungrouping SHALL be one undo step. With no outermost group entirely selected it SHALL do nothing and SHALL NOT add an undo step. Grouping and ungrouping SHALL do nothing while a gesture runs or a shape is open for editing, and the page SHALL keep the browser from reacting to the shortcut.
+The system SHALL remove one level of grouping when the user presses Cmd+Shift+G on macOS or Ctrl+Shift+G elsewhere, or the Ungroup button of the composition palette. For each selected group, outermost or inner, that group alone SHALL be removed and its direct children — shapes or groups — SHALL be freed to the parent of that group: no group when it was outermost, its outer group when it was inner, so that a child group keeps its own shapes, an outer group keeps its other children, and every shape of the freed children SHALL stay selected. Only one level of each selected group SHALL be removed. Ungrouping SHALL be one undo step. With no selected group it SHALL do nothing and SHALL NOT add an undo step. Grouping and ungrouping SHALL do nothing while a gesture runs or a shape is open for editing, and the page SHALL keep the browser from reacting to the shortcut.
 
 #### Scenario: Ungrouping frees the shapes
 - **WHEN** a group of two Crew bars is selected and the user presses the ungroup shortcut
@@ -146,7 +154,11 @@ The system SHALL remove one level of grouping when the user presses Cmd+Shift+G 
 - **WHEN** a group of an inner group of two bars and a Turf is selected and the user presses the ungroup shortcut
 - **THEN** the inner group still holds the two bars as its direct children, the Turf is free, and the three shapes are selected
 
-#### Scenario: Ungrouping needs a whole outermost group
+#### Scenario: Ungrouping a descended inner group frees its children
+- **WHEN** an outer group holds an inner group of two bars and two other shapes, the user clicks a bar twice so that the inner group is selected, and presses the ungroup shortcut
+- **THEN** the inner group is gone, the two bars are direct children of the outer group, the outer group still holds its two other shapes, the two bars are still selected, the two other shapes are not, and no shape has moved
+
+#### Scenario: Ungrouping needs a whole selected group
 - **WHEN** one bar of a group is selected alone with a second click and the user presses the ungroup shortcut
 - **THEN** the group is unchanged and the history holds no new step
 

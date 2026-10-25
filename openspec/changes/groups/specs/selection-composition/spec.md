@@ -4,7 +4,7 @@
 
 ### Requirement: The composition palette shows for several selected shapes
 
-The system SHALL show the composition palette when the selection holds two or more units (see `groups`), whatever the way they were selected, when no gesture is running (no drag, no resize, no rectangle and no lasso) and when no shape is open for editing. It SHALL also show when the selection is exactly one group, even though that group holds several shapes, and it SHALL then hold the Ungroup button only. It SHALL be placed above the bounding box of the selected shapes, or below that box when there is no room above, kept inside the board, drawn in screen pixels so that its size does not follow the zoom, and it SHALL follow the camera and the shapes. It SHALL hold eight icon-only buttons, in this order: same width, same height, align left, align center, align right, align top, align middle, align bottom; each SHALL have an accessible name and a tooltip in the language of the interface and SHALL contain no visible word. With two or more units it SHALL also hold a Group button, and it SHALL hold an Ungroup button when the selection holds a whole outermost group, after the eight buttons, in that order. A press on the palette SHALL NOT change the selection and SHALL NOT start a drag, a click or a selection on the board. The palette SHALL NOT be shown for no shape or for one shape alone. It SHALL be reachable and operable with the keyboard (Tab, then Enter or Space).
+The system SHALL show the composition palette when the selection holds two or more units (see `groups`), whatever the way they were selected, when no gesture is running (no drag, no resize, no rectangle and no lasso) and when no shape is open for editing. It SHALL also show when the selection is exactly one selected group (see `groups`), an outermost group or a descended inner group, even though that group holds several shapes, and it SHALL then hold the Ungroup button only. It SHALL be placed above the bounding box of the selected shapes, or below that box when there is no room above, kept inside the board, drawn in screen pixels so that its size does not follow the zoom, and it SHALL follow the camera and the shapes. It SHALL hold eight icon-only buttons, in this order: same width, same height, align left, align center, align right, align top, align middle, align bottom; each SHALL have an accessible name and a tooltip in the language of the interface and SHALL contain no visible word. With two or more units it SHALL also hold a Group button, and it SHALL hold an Ungroup button when the selection holds at least one selected group, outermost or inner, after the eight buttons, in that order. A press on the palette SHALL NOT change the selection and SHALL NOT start a drag, a click or a selection on the board. The palette SHALL NOT be shown for no shape or for one shape alone. It SHALL be reachable and operable with the keyboard (Tab, then Enter or Space).
 
 #### Scenario: The palette appears for two selected shapes
 - **WHEN** the user clicks a Crew bar and Shift-clicks a second Crew bar
@@ -69,6 +69,10 @@ The system SHALL show the composition palette when the selection holds two or mo
 #### Scenario: One selected group shows the Ungroup button only
 - **WHEN** the user clicks a shape of a group of three shapes
 - **THEN** the palette is shown above the box of the group with one button named "Ungroup", and no other button
+
+#### Scenario: A descended inner group shows the Ungroup button only
+- **WHEN** a group holds an inner group of two bars and a Turf, and the user clicks one of the bars twice so that the inner group is selected
+- **THEN** the palette is shown above the box of the inner group with one button named "Ungroup", and no other button
 
 #### Scenario: The palette shows Group for two units
 - **WHEN** the user selects two free Crew bars
