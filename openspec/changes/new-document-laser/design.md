@@ -143,6 +143,12 @@ The text is `laser.hint` in `src/i18n/en.ts` and `fr.ts`; the palette tile names
 7. **Two presses are one click**: the board is inert, so a double press neither opens a text nor selects; the laser tile is exempt from the "a press on a control leaves" rule so that its own toggle is the single source of truth (D7).
 8. **The mode is not remembered** across a reload or another window; the existing page state is the whole storage (spec, "A reload starts with the mode off").
 9. **`newWindow` names the host method**, matching `openInNewWindow`; the IPC channel and the preload function keep the same name.
+10. **The address of the New tab** joins `starter=1` with `&` when the page already has a search and with `?` when it has none (a production page has no `?e2e=1`), so the address is always valid.
+11. **Behavior markers, not test ids**: the board SVG carries `data-board` and the laser tile `data-laser-tile`. The inert board and the exempt tile are decided from these page-owned attributes; `data-testid` stays a test concern.
+12. **The fake clock is installed, not paused**: `page.clock.install()` runs before navigation so `performance.now` and `requestAnimationFrame` are fake, and the trail and the rings are aged with `fastForward(600)` and `fastForward(700)`. Time keeps flowing between the gestures and the read, which keeps the driver's actionability checks working; a read follows its gesture by milliseconds, far inside the 600 and 700 ms lives.
+13. **The ring geometry takes its progress** (`ringRadius`, `ringStroke`, `ringOpacity` of 0 to 1) and `ringProgress(age)` turns an age into it, while `trailWidth` and `trailAlpha` take an age. A point of exactly 600 ms and a ring of exactly 700 ms are gone (`prune` keeps strictly younger points), as the two "rests" scenarios ask.
+14. **The hint takes no pointer events**: it is not a control, so a press on it reaches the board underneath, like a press on the board.
+15. **`exposeE2E` takes the laser getter as a required second argument**, supplied by `BoardPage`; there is no default that could hide a page that forgets it.
 
 ## Risks / Trade-offs
 
