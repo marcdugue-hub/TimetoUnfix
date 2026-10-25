@@ -5,18 +5,33 @@ import { defineConfig, type Plugin } from 'vitest/config'
 const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
 
 /**
- * The faces of the avatars are bundled in the page, so the build ships the license notice that
- * travels with them (Fluent Emoji, MIT: avatar-smileys, design D8).
+ * The faces of the avatars and the four text fonts are bundled in the page, so the build ships the
+ * license notices that travel with them (Fluent Emoji, MIT: avatar-smileys, design D8; Inter,
+ * Lora, Caveat and JetBrains Mono, SIL OFL 1.1: spec `text-style`, design D10).
  */
 function thirdPartyNotices(): Plugin {
-	const notice = new URL('./assets/avatars/smyley/LICENSE-fluentui-emoji.txt', import.meta.url)
+	const emoji = new URL('./assets/avatars/smyley/LICENSE-fluentui-emoji.txt', import.meta.url)
+	/** The four bundled fonts, with the upstream address of each (the `@fontsource` family). */
+	const fonts = [
+		['Inter', 'https://github.com/rsms/inter', 'LICENSE-inter.txt'],
+		['Lora', 'https://github.com/cyrealtype/Lora-Cyrillic', 'LICENSE-lora.txt'],
+		['Caveat', 'https://github.com/googlefonts/caveat', 'LICENSE-caveat.txt'],
+		['JetBrains Mono', 'https://github.com/JetBrains/JetBrainsMono', 'LICENSE-jetbrains-mono.txt'],
+	] as const
 	return {
 		name: 'third-party-notices',
 		generateBundle() {
+			const blocks = [
+				`Fluent Emoji (faces of the avatars)\nhttps://github.com/microsoft/fluentui-emoji\n\n${readFileSync(emoji, 'utf8')}`,
+			]
+			for (const [name, url, file] of fonts) {
+				const license = readFileSync(new URL(`./assets/fonts/${file}`, import.meta.url), 'utf8')
+				blocks.push(`${name} (text font)\n${url}\n\n${license}`)
+			}
 			this.emitFile({
 				type: 'asset',
 				fileName: 'THIRD_PARTY_NOTICES',
-				source: `Fluent Emoji (faces of the avatars)\nhttps://github.com/microsoft/fluentui-emoji\n\n${readFileSync(notice, 'utf8')}`,
+				source: blocks.join('\n\n'),
 			})
 		},
 	}
