@@ -1,0 +1,163 @@
+# Spec Delta
+
+## Purpose
+
+Defines the floating toolbar of a single selected Crew, Forum or Turf, the reusable color sub-menu it holds, and the twelve swatches that color the disc behind a pictogram. The Base keeps its own toolbar (`base-toolbar`), which holds the same sub-menu, so that the color of a disc is chosen the same way on every kind.
+
+## ADDED Requirements
+
+### Requirement: Selecting one Crew, Forum or Turf shows its toolbar
+
+The system SHALL show the shape toolbar when exactly one shape is selected, the kind of that shape has a pictogram (see `shape-icons`) and is not a Base, no gesture is running (no drag, no resize, no rectangle and no lasso) and the label of the shape is not open for editing. It SHALL be placed above the shape, or below it when there is no room above, at least 12 screen pixels away from the edge it faces — farther than the 6 screen pixels within which a resize handle is hit, so that the eight handles stay reachable (see `shape-resize`) —, kept inside the board, drawn in screen pixels so that its size does not follow the zoom, and following the shape when the camera moves, after a move and after a resize. It SHALL hold the icon color button of "The color sub-menu shows the current color and opens the palette" for now; later changes may add more buttons to it. A press on the toolbar SHALL NOT change the selection and SHALL NOT start a drag, a click or a selection on the board. It SHALL NOT be shown with no selection, with several shapes selected, for a Base (which has its own toolbar, see `base-toolbar`), or for a Post-it, a free text or an avatar (which have no pictogram). It SHALL carry `data-testid="shape-toolbar"` and SHALL be reachable and operable with the keyboard (Tab, then Enter or Space).
+
+#### Scenario: The shape toolbar appears on selection
+- **WHEN** the user clicks a Platform Crew
+- **THEN** a toolbar is shown above it, centered on it, holding the icon color button, and the Crew is the only selected shape
+
+#### Scenario: The toolbar is shown for a Crew, a Forum and a Turf
+- **WHEN** the user selects in turn a Regional Forum, a Capability Crew and a Turf
+- **THEN** the shape toolbar is shown each time
+
+#### Scenario: The shape toolbar goes under the shape when there is no room
+- **WHEN** a Crew bar lies at the top edge of the board and the user selects it
+- **THEN** the toolbar is shown below it, inside the board, at least 12 screen pixels under its bottom edge
+
+#### Scenario: The toolbar stays inside the board
+- **WHEN** a Turf lies at the right edge of the board and the user selects it
+- **THEN** the whole toolbar is inside the board, next to the Turf
+
+#### Scenario: The toolbar leaves the top handles reachable
+- **WHEN** the toolbar is shown above a selected Capability Crew and the user presses 4 screen pixels above the middle of its top edge
+- **THEN** the bottom edge of the toolbar is at least 12 screen pixels above the top edge of the shape, and the press starts a resize and not a press on the toolbar
+
+#### Scenario: The toolbar has no visible text
+- **WHEN** the shape toolbar is shown
+- **THEN** each of its buttons has an accessible name and no button contains visible text
+
+#### Scenario: The toolbar is not shown for a Base
+- **WHEN** the user selects a Base
+- **THEN** no shape toolbar is shown, and the Base toolbar is shown instead
+
+#### Scenario: The toolbar is not shown for a kind without a pictogram
+- **WHEN** the user selects in turn a Post-it, a free text and an avatar
+- **THEN** no shape toolbar is shown for any of them
+
+#### Scenario: The toolbar is not shown for two shapes
+- **WHEN** the user selects a Crew bar and a Turf together
+- **THEN** no shape toolbar is shown
+
+#### Scenario: The toolbar is not shown with no selection
+- **WHEN** a Crew bar is selected and the user clicks the empty canvas
+- **THEN** no shape toolbar is shown
+
+#### Scenario: The toolbar hides while the shape is dragged and follows it after the drop
+- **WHEN** the user presses a selected Crew bar and drags it
+- **THEN** no shape toolbar is shown during the drag, and it is shown again above the shape at its new place after the release
+
+#### Scenario: The toolbar hides while the shape is resized and follows the new top edge
+- **WHEN** the user selects a Capability Crew and drags its bottom right handle
+- **THEN** no shape toolbar is shown during the resize, and it is shown again above the shape, clear of the top handles, after the release
+
+#### Scenario: The toolbar hides while the label is open
+- **WHEN** the user double clicks the label of a selected Forum so that its text is open for editing
+- **THEN** no shape toolbar is shown, and it is back after the user leaves the edit mode
+
+#### Scenario: The toolbar follows the camera
+- **WHEN** a Turf is selected and the user pans the camera
+- **THEN** the toolbar stays above the Turf
+
+#### Scenario: A press on the toolbar keeps the selection
+- **WHEN** a Crew bar is selected and the user presses a button of its toolbar
+- **THEN** the Crew bar is still the only selected shape and the toolbar is still shown
+
+#### Scenario: The toolbar works with the keyboard
+- **WHEN** a Crew bar is selected and the user presses Tab until the icon color button has the focus, then presses Enter
+- **THEN** the palette of disc colors is open
+
+### Requirement: The color sub-menu shows the current color and opens the palette
+
+The system SHALL offer the disc color of a shape through one icon-only button, called the color sub-menu, that shows the current disc color of the shape (white when it holds none), carries `data-testid="shape-icon-color"`, has an accessible name and a tooltip and exposes whether its palette is open with `aria-expanded`. Pressing it SHALL open a popover grid of the twelve swatches of "The disc color is chosen among twelve swatches", laid out in four columns and three rows in the order of that table. The grid SHALL open on the side of the button that has room — above when the button is under the shape, below when it is over the shape — as the grid of faces of `avatars` does, SHALL stay inside the board, and SHALL scroll vertically when the window is too short to show the three rows. Pressing the button again, choosing a swatch, or a press outside the grid and the toolbar SHALL close the grid; a press outside SHALL then act as it would without the grid (a press on the board selects what it hits). Escape SHALL close the grid and nothing else: the shape SHALL stay selected, no tool SHALL be armed or disarmed and no undo step SHALL be added. Every swatch SHALL be reachable with the keyboard (Tab, then Enter or Space). The same sub-menu, with the same names, order, current-color marking and closing rules, SHALL serve the Base toolbar (see `base-toolbar`).
+
+#### Scenario: The button shows the current color
+- **WHEN** a Platform Crew is shown with no disc color, then given the disc color Plum
+- **THEN** the icon color button shows white first, then `#7a487c`
+
+#### Scenario: The palette lists the twelve swatches
+- **WHEN** the user selects a Crew bar and presses the icon color button
+- **THEN** the grid shows twelve swatch buttons
+
+#### Scenario: The palette lies in four columns and three rows
+- **WHEN** the grid of disc colors is open
+- **THEN** the twelve swatches lie in four columns and three rows, in the order of the table
+
+#### Scenario: The current color is marked
+- **WHEN** the grid of disc colors is open on a Crew bar with no disc color
+- **THEN** the White swatch is the only one shown as pressed
+
+#### Scenario: Choosing a swatch closes the palette
+- **WHEN** a Crew bar is selected, the grid of disc colors is open, and the user presses the Plum swatch
+- **THEN** the disc is drawn plum and the grid is closed
+
+#### Scenario: Escape closes the palette only
+- **WHEN** the grid of disc colors is open and the user presses Escape
+- **THEN** the grid is closed, the disc color is unchanged, the shape is still selected and no undo step was added
+
+#### Scenario: A press outside closes the palette
+- **WHEN** the grid of disc colors is open and the user clicks the empty canvas
+- **THEN** the grid is closed, the disc color is unchanged and nothing is selected
+
+#### Scenario: The palette stays inside the board
+- **WHEN** the shape lies at the bottom edge of the board and the user opens the grid
+- **THEN** the whole grid is inside the board
+
+#### Scenario: The palette scrolls in a short window
+- **WHEN** the window is 400 pixels high and the grid of disc colors is open
+- **THEN** every swatch can be reached by scrolling the grid, which stays inside the board
+
+#### Scenario: A swatch is chosen with the keyboard
+- **WHEN** the grid is open and the user presses Tab until the Plum swatch has the focus, then presses Enter
+- **THEN** the disc is drawn plum, the grid is closed and the shape is still selected
+
+### Requirement: The disc color is chosen among twelve swatches
+
+The system SHALL offer twelve swatches, held as one constant table of the interface with a name in French and in English for each (see `i18n`), in this order, four columns by three rows:
+
+| Row | Swatches |
+|---|---|
+| neutrals | White `#ffffff`, Light grey `#d0d0d0`, Grey `#757575`, Black `#000000` |
+| hues | Brick `#8d4540`, Ochre `#7e5403`, Olive `#5c6413`, Forest `#236e44` |
+| hues | Teal `#006e6f`, Steel `#176490`, Indigo `#4e5895`, Plum `#7a487c` |
+
+Each swatch SHALL be a button that shows its color, SHALL carry `data-testid="color-<hex without #>"`, SHALL have an accessible name and a tooltip from its own key in the language of the interface, and SHALL expose the current disc color with `aria-pressed`: exactly one swatch SHALL be pressed when the shape holds no disc color or one of the twelve, White when it holds none. The hues SHALL stay deep and muted, in the hue families of the unFIX palette (`unfix/02-lire-le-schema.md`) and far enough from the fills of the Crew types that a disc is never mistaken for a Crew type color; the reason is recorded in `design.md`. Pressing a swatch SHALL set the disc color of the selected shape, or remove it for White, which is the default, and SHALL be one undo step (see `undo-redo`). Pressing the swatch of the color the shape already has SHALL change nothing and SHALL add no undo step. The disc color SHALL NOT change the kind, the fill, the position, the size, the label, the parent, the members or the place in the paint order of the shape. When the shape holds a color that the palette does not offer (a file written by another version or by hand), no swatch SHALL be pressed, White included, and the color SHALL be kept and drawn.
+
+#### Scenario: The twelve swatches are in order
+- **WHEN** the grid of disc colors is open
+- **THEN** its buttons have the test ids `color-ffffff`, `color-d0d0d0`, `color-757575`, `color-000000`, `color-8d4540`, `color-7e5403`, `color-5c6413`, `color-236e44`, `color-006e6f`, `color-176490`, `color-4e5895` and `color-7a487c`, in that order
+
+#### Scenario: A new shape has the white disc
+- **WHEN** the user creates a Turf and opens the grid of disc colors
+- **THEN** the shape has no disc color in the document, its disc is white, and the White swatch is the only one pressed
+
+#### Scenario: Choosing a swatch colours the disc
+- **WHEN** a Turf is selected and the user presses the Plum swatch
+- **THEN** its disc is drawn `#7a487c` and the document holds that color for the Turf
+
+#### Scenario: The chosen color is marked
+- **WHEN** the grid of disc colors is open on a Crew bar whose disc color is Plum
+- **THEN** the Plum swatch is the only one shown as pressed
+
+#### Scenario: Choosing White gives the default disc
+- **WHEN** a shape whose disc color is Plum is selected and the user presses the White swatch
+- **THEN** its disc is drawn white and the document holds no disc color for it
+
+#### Scenario: Choosing the current color adds no step
+- **WHEN** the user gives a Turf the disc color Plum, presses the Plum swatch again, and presses undo once
+- **THEN** the disc is white: the undo reverted the choice of Plum, not a second step for the same color
+
+#### Scenario: A color outside the palette keeps no swatch pressed
+- **WHEN** a `.ttufx` file whose Turf holds the disc color `#123456` is opened and the Turf is selected
+- **THEN** its disc is drawn `#123456` and no swatch of the grid is pressed, White included
+
+#### Scenario: The palette follows the selected shape
+- **WHEN** the user selects in turn two shapes whose discs are Plum and White, and opens the grid of disc colors on each
+- **THEN** the Plum swatch is pressed for the first and the White swatch for the second
