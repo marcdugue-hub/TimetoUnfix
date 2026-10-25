@@ -80,7 +80,7 @@ The system SHALL keep the grid and the magnet in two document settings, `grid` a
 
 ### Requirement: The magnet snaps to the nearest grid point
 
-While the magnet setting is on, the system SHALL snap a gesture to the nearest grid point, with no distance threshold: on each axis independently, the value SHALL become the multiple of 20 closest to the unsnapped value. A snap SHALL be computed from the unsnapped pointer position of each pointer move, never accumulated, so that a shape follows the pointer in steps and does not drift. Commands that place or move shapes without a pointer gesture — a duplicate, a paste, a composition command (see `selection-composition`) and a keyboard nudge where the board offers one — SHALL NOT snap.
+While the magnet setting is on, the system SHALL snap a gesture to the nearest grid point, with no distance threshold: on each axis independently, the value SHALL become the multiple of 20 closest to the unsnapped value. A snap SHALL be computed from the unsnapped pointer position of each pointer move, never accumulated, so that a shape follows the pointer in steps and does not drift. On an axis where an alignment guide applies (see `alignment-guides`), the magnet SHALL NOT snap, because the guide wins on that axis; on the other axis the magnet SHALL still snap, from the same unsnapped pointer. Commands that place or move shapes without a pointer gesture — a duplicate, a paste, a composition command (see `selection-composition`) and a keyboard nudge where the board offers one — SHALL NOT snap.
 
 #### Scenario: A drag lands on the nearest grid point
 - **WHEN** the magnet is on and the user drags a shape whose top-left is at (100, 100) by 13 pixels to the right and 7 pixels down at 100 % zoom
@@ -105,3 +105,11 @@ While the magnet setting is on, the system SHALL snap a gesture to the nearest g
 #### Scenario: A composition command is not snapped
 - **WHEN** the magnet is on and the user aligns a shape left on a reference whose left edge is not on a grid point
 - **THEN** the shape takes the left edge of the reference, off the grid
+
+#### Scenario: A guide wins over the magnet on its axis
+- **WHEN** the magnet and the guides are on and the user drags a shape so that its left edge would land 4 document units from the left edge of another shape that is not on a grid point
+- **THEN** the left edge is on the other shape's left edge, off the grid, and one vertical guide is drawn
+
+#### Scenario: The magnet still snaps on the other axis
+- **WHEN** the magnet and the guides are on and the user drags a shape so that a vertical guide applies on one axis while no alignment is within the threshold on the other axis
+- **THEN** the aligned edge is on the guide line and the other coordinate is a multiple of 20

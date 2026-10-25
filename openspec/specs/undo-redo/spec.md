@@ -8,7 +8,7 @@ Defines when a user action is one undoable step, which actions are not steps at 
 
 ### Requirement: One gesture is one undo step
 
-The system SHALL record one undo step for each completed gesture, whatever the number of shapes it changed, including the shapes carried by a Base, the members scaled by a Base resize, any snap made by the magnet (see `grid-snap`), and any correction made by the non-overlap rule. Undo SHALL restore the exact document state from before the gesture, and redo SHALL restore the exact state from after it, without applying the non-overlap rule again.
+The system SHALL record one undo step for each completed gesture, whatever the number of shapes it changed, including the shapes carried by a Base, the members scaled by a Base resize, any snap made by the magnet (see `grid-snap`), any shift made by the alignment guides and any size matched to another shape (see `alignment-guides`), and any correction made by the non-overlap rule. Undo SHALL restore the exact document state from before the gesture, and redo SHALL restore the exact state from after it, without applying the non-overlap rule again.
 
 #### Scenario: Undo restores a moved Base and its members
 - **WHEN** the user drags a Base with two members and presses the undo shortcut once
@@ -41,6 +41,10 @@ The system SHALL record one undo step for each completed gesture, whatever the n
 #### Scenario: A snapped drag is one undo step
 - **WHEN** the magnet is on and the user drags a shape to a grid point and presses undo once
 - **THEN** the shape is back at its position from before the drag, and one redo puts it back on the same grid point
+
+#### Scenario: A move with guides is one undo step
+- **WHEN** the guides are on and the user drags a shape onto an alignment with another shape, releases, and presses undo once
+- **THEN** the shape is back at its position from before the drag, no guide is drawn, and one redo puts it back on the same alignment
 
 ### Requirement: Canceled gestures leave no step
 
