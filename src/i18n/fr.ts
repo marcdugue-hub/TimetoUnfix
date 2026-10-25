@@ -19,6 +19,7 @@ export const fr: Record<Key, string> = {
 	'toolbar.shadows': 'Les formes projettent une ombre',
 	'toolbar.grid': 'Afficher la grille',
 	'toolbar.snap': 'Aligner sur la grille',
+	'toolbar.guides': "Repères d'alignement",
 	'toolbar.language': 'Langue',
 	'palette.family.base': 'Bases',
 	'palette.family.forum': 'Forums',

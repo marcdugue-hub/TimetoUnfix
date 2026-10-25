@@ -37,6 +37,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	const [shadows, setShadows] = useState(true)
 	const [grid, setGrid] = useState(false)
 	const [snap, setSnap] = useState(false)
+	const [guides, setGuides] = useState(true)
 	const [definitions, setDefinitions] = useState<readonly ShapeDef[]>([])
 	const [tool, setTool] = useState<string | null>(null)
 	const [alertCode, setAlertCode] = useState<Alert | null>(null)
@@ -101,6 +102,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				setShadows(s.shadows)
 				setGrid(s.grid)
 				setSnap(s.snap)
+				setGuides(s.guides)
 				setTool(s.tool)
 				setAlertCode(s.alert)
 				setBlockedWindow(s.blockedWindow)
@@ -227,6 +229,8 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				onGrid={(enabled) => gateway.current?.setGrid(enabled)}
 				snap={snap}
 				onSnap={(enabled) => gateway.current?.setSnap(enabled)}
+				guides={guides}
+				onGuides={(enabled) => gateway.current?.setGuides(enabled)}
 				onLanguage={setLanguage}
 			/>
 			<Palette

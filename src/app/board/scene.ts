@@ -3,9 +3,11 @@ import type {
 	Camera,
 	Delta,
 	GroupOutline,
+	Guide,
 	Outline,
 	Shape,
 	ShapeDef,
+	SizeGuide,
 } from '../../core-pkg/board'
 import { textArea } from '../text/area'
 import type { TextLayout } from '../text/layout'
@@ -71,6 +73,16 @@ const SHADOW = {
 	'flood-opacity': 0.15,
 }
 
+/**
+ * The alignment guides of a move and a resize (`alignment-guides`, design D6): one-pixel magenta
+ * lines in the camera group, above the shapes and below the selection outline. The core gives
+ * their document coordinates and the margin, so the page decides no alignment.
+ */
+const GUIDE_COLOR = '#ff2d95'
+const GUIDE_STROKE = 1
+/** The length of the end ticks of a size marker, in document units (the layer keeps a zoom cache). */
+const GUIDE_TICK = 4
+
 /** The handles, edges first so that a corner is on top of an edge when they overlap. */
 const HANDLES = [
 	{ name: 't', col: 0.5, row: 0, cursor: 'ns-resize' },
@@ -95,6 +107,9 @@ export class Scene {
 	private gridSignature = ''
 	private readonly camera: SVGGElement
 	private readonly shapes: SVGGElement
+	/** The guides of a running gesture: in camera space, above the shapes and below the overlay. */
+	private readonly guidesLayer: SVGGElement
+	private guidesSignature = ''
 	private readonly overlay: SVGGElement
 	/** The resize handles: in screen pixels, outside the camera group, so they keep their size. */
 	private readonly handles: SVGGElement
@@ -150,8 +165,10 @@ export class Scene {
 		defs.append(this.gridPattern)
 		this.camera = svg('g')
 		this.shapes = svg('g')
+		this.guidesLayer = svg('g', { 'pointer-events': 'none' })
+		this.guidesLayer.setAttribute('data-testid', 'guides')
 		this.overlay = svg('g', { 'pointer-events': 'none' })
-		this.camera.append(this.shapes, this.overlay)
+		this.camera.append(this.shapes, this.guidesLayer, this.overlay)
 		this.groupOutlines = svg('g', { 'pointer-events': 'none' })
 		this.brush = svg('g', { 'pointer-events': 'none' })
 		this.handles = svg('g')
@@ -208,6 +225,7 @@ export class Scene {
 		this.drawGrid(delta.grid, delta.camera)
 		this.drawGroupOutlines(delta.groupOutlines, delta.camera)
 		this.drawCamera(delta.camera)
+		this.drawGuides(delta.guides, delta.sizeGuides)
 		this.drawBrush(delta.brush, delta.camera)
 		this.drawHandles(delta)
 	}
@@ -560,6 +578,83 @@ export class Scene {
 			node.setAttribute('data-testid', 'brush-lasso')
 			this.brush.replaceChildren(node)
 		}
+	}
+
+	/**
+	 * The alignment guides and the size markers of a running gesture (`alignment-guides`, design
+	 * D6). The lines carry their document coordinates as data attributes, so a test reads them and
+	 * not a pixel. The layer is in camera space, so a pan or a zoom never rebuilds it: the cache
+	 * only follows the lists of the delta.
+	 */
+	private drawGuides(lines: Guide[], sizes: SizeGuide[]): void {
+		const signature = `${lines.map((g) => `${g.axis},${g.at},${g.from},${g.to}`).join('|')}#${sizes
+			.map(
+				(s) =>
+					`${s.axis},${s.value},${s.boxes.map((b) => `${b.x},${b.y},${b.w},${b.h}`).join(';')}`,
+			)
+			.join('|')}`
+		if (signature === this.guidesSignature) return
+		this.guidesSignature = signature
+		if (lines.length === 0 && sizes.length === 0) {
+			this.guidesLayer.replaceChildren()
+			return
+		}
+		const segment = (axis: string, at: number, from: number, to: number): SVGLineElement =>
+			svg(
+				'line',
+				axis === 'vertical'
+					? { x1: at, y1: from, x2: at, y2: to }
+					: { x1: from, y1: at, x2: to, y2: at },
+			)
+		const look = {
+			stroke: GUIDE_COLOR,
+			'stroke-width': GUIDE_STROKE,
+			'vector-effect': 'non-scaling-stroke',
+		} as const
+		const nodes: SVGElement[] = []
+		lines.forEach((g, i) => {
+			const node = segment(g.axis, g.at, g.from, g.to)
+			for (const [name, value] of Object.entries(look)) node.setAttribute(name, String(value))
+			node.setAttribute('data-testid', `guide-line-${i}`)
+			node.setAttribute('data-axis', g.axis)
+			node.setAttribute('data-at', String(g.at))
+			node.setAttribute('data-from', String(g.from))
+			node.setAttribute('data-to', String(g.to))
+			nodes.push(node)
+		})
+		sizes.forEach((s, i) => {
+			const group = svg('g')
+			group.setAttribute('data-testid', `guide-size-${i}`)
+			group.setAttribute('data-axis', s.axis)
+			group.setAttribute('data-value', String(s.value))
+			s.boxes.forEach((b, k) => {
+				// A width runs along the top edge of the box, a height along its left edge; the
+				// ticks turn away from the box (down, right).
+				const vertical = s.axis === 'vertical'
+				const at = vertical ? b.y : b.x
+				const from = vertical ? b.x : b.y
+				const to = vertical ? b.x + b.w : b.y + b.h
+				const line = segment(s.axis, at, from, to)
+				for (const [name, value] of Object.entries(look)) line.setAttribute(name, String(value))
+				line.setAttribute('data-part', 'line')
+				line.setAttribute('data-box', String(k))
+				line.setAttribute('data-at', String(at))
+				line.setAttribute('data-from', String(from))
+				line.setAttribute('data-to', String(to))
+				group.append(line)
+				for (const end of [from, to]) {
+					const tick = vertical
+						? svg('line', { x1: end, y1: at, x2: end, y2: at + GUIDE_TICK })
+						: svg('line', { x1: at, y1: end, x2: at + GUIDE_TICK, y2: end })
+					for (const [name, value] of Object.entries(look)) tick.setAttribute(name, String(value))
+					tick.setAttribute('data-part', 'tick')
+					tick.setAttribute('data-box', String(k))
+					group.append(tick)
+				}
+			})
+			nodes.push(group)
+		})
+		this.guidesLayer.replaceChildren(...nodes)
 	}
 
 	/**

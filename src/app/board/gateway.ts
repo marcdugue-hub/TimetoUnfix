@@ -109,6 +109,8 @@ export interface UiState {
 	grid: boolean
 	/** The magnet that snaps gestures to the grid (spec `grid-snap`), independent of `grid`. */
 	snap: boolean
+	/** The alignment guides of a move and a resize (spec `alignment-guides`), on by default. */
+	guides: boolean
 	/** The kind of the armed creation tool, if any. */
 	tool: string | null
 	/** The zoom of the camera, for the number of the zoom controls. */
@@ -319,6 +321,10 @@ export class BoardGateway {
 
 	setSnap(enabled: boolean): void {
 		this.send({ type: 'setSnap', enabled, t: performance.now() })
+	}
+
+	setGuides(enabled: boolean): void {
+		this.send({ type: 'setGuides', enabled, t: performance.now() })
 	}
 
 	/**
@@ -784,6 +790,7 @@ export class BoardGateway {
 			shadows: delta.shadows,
 			grid: delta.grid,
 			snap: delta.snap,
+			guides: delta.guidesEnabled,
 			tool: delta.tool ?? null,
 			zoom: delta.camera.zoom,
 			alert: this.alert,

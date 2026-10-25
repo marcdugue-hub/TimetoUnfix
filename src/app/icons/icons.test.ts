@@ -101,11 +101,18 @@ describe('The keys', () => {
 		expect(new Set(drawings).size).toBe(4)
 	})
 
-	it('gives the six switches twelve different drawings, one per state', () => {
+	it('gives the seven switches fourteen different drawings, one per state', () => {
 		const keys = ['ui-base-rule', 'ui-member-rule', 'ui-scale-members', 'ui-shadows']
 			.flatMap((k) => [`${k}-on`, `${k}-off`])
-			.concat(['ui-grid-on', 'ui-grid-off', 'ui-snap-on', 'ui-snap-off'])
+			.concat([
+				'ui-grid-on',
+				'ui-grid-off',
+				'ui-snap-on',
+				'ui-snap-off',
+				'ui-guides-on',
+				'ui-guides-off',
+			])
 		const drawings = keys.map((k) => readFileSync(join(PICTOS, `${k}.svg`), 'utf8'))
-		expect(new Set(drawings).size).toBe(12)
+		expect(new Set(drawings).size).toBe(14)
 	})
 })
