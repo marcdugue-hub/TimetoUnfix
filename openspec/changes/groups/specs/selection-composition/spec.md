@@ -1,0 +1,183 @@
+# Spec Delta
+
+## MODIFIED Requirements
+
+### Requirement: The composition palette shows for several selected shapes
+
+The system SHALL show the composition palette when the selection holds two or more units (see `groups`), whatever the way they were selected, when no gesture is running (no drag, no resize, no rectangle and no lasso) and when no shape is open for editing. It SHALL also show when the selection is exactly one group, even though that group holds several shapes, and it SHALL then hold the Ungroup button only. It SHALL be placed above the bounding box of the selected shapes, or below that box when there is no room above, kept inside the board, drawn in screen pixels so that its size does not follow the zoom, and it SHALL follow the camera and the shapes. It SHALL hold eight icon-only buttons, in this order: same width, same height, align left, align center, align right, align top, align middle, align bottom; each SHALL have an accessible name and a tooltip in the language of the interface and SHALL contain no visible word. With two or more units it SHALL also hold a Group button, and it SHALL hold an Ungroup button when the selection holds a whole outermost group, after the eight buttons, in that order. A press on the palette SHALL NOT change the selection and SHALL NOT start a drag, a click or a selection on the board. The palette SHALL NOT be shown for no shape or for one shape alone. It SHALL be reachable and operable with the keyboard (Tab, then Enter or Space).
+
+#### Scenario: The palette appears for two selected shapes
+- **WHEN** the user clicks a Crew bar and Shift-clicks a second Crew bar
+- **THEN** a palette is shown above the bounding box of the two bars, and both bars are selected
+
+#### Scenario: The palette appears after a rectangle selection
+- **WHEN** the user drags a rectangle over two Crew bars
+- **THEN** the palette is shown
+
+#### Scenario: The eight buttons are in order and named in English
+- **WHEN** the composition palette is shown in English for two free shapes
+- **THEN** its first eight buttons are named "Same width", "Same height", "Align left", "Align center", "Align right", "Align top", "Align middle" and "Align bottom", in that order, its ninth button is named "Group", and no button contains a visible word
+
+#### Scenario: The names of the buttons follow the language
+- **WHEN** the interface is in French and the composition palette is shown
+- **THEN** its eight first buttons are named "Même largeur", "Même hauteur", "Aligner à gauche", "Aligner au centre", "Aligner à droite", "Aligner en haut", "Aligner au milieu" and "Aligner en bas", in that order
+
+#### Scenario: A button is named by its tooltip too
+- **WHEN** the pointer rests on the "Same width" button of the palette
+- **THEN** a tooltip reading "Same width" is shown
+
+#### Scenario: The palette goes under the selection when there is no room above
+- **WHEN** two shapes at the top edge of the board are selected
+- **THEN** the palette is shown below their bounding box, inside the board
+
+#### Scenario: The palette stays inside the board
+- **WHEN** two shapes at the right edge of the board are selected
+- **THEN** the whole palette is inside the board
+
+#### Scenario: The palette is not shown for one shape
+- **WHEN** the user clicks a Crew bar
+- **THEN** no composition palette is shown
+
+#### Scenario: The palette goes with the selection
+- **WHEN** two shapes are selected and the user clicks the empty canvas
+- **THEN** no composition palette is shown
+
+#### Scenario: The palette hides while the selection is dragged and follows it after the drop
+- **WHEN** the user presses one of two selected shapes and drags the selection
+- **THEN** no palette is shown during the drag, and it is shown again above the selection at its new place after the release
+
+#### Scenario: The palette hides while a text is open
+- **WHEN** the user double-clicks a selected Post-it so that its text is open for editing
+- **THEN** no palette is shown, and it is back after the user leaves the edit mode
+
+#### Scenario: The palette follows the camera
+- **WHEN** two shapes are selected and the user pans the camera
+- **THEN** the palette stays above their bounding box
+
+#### Scenario: The palette keeps its size when the camera zooms
+- **WHEN** two shapes are selected at 100 % zoom and the user zooms to 200 %
+- **THEN** the palette is still the same size on the screen and still above the bounding box
+
+#### Scenario: A press on the palette keeps the selection
+- **WHEN** two shapes are selected and the user presses a button of the palette
+- **THEN** both shapes are still selected and the palette is still shown
+
+#### Scenario: The palette works with the keyboard
+- **WHEN** two shapes are selected, the user presses Tab until the "Align left" button has the focus, then presses Enter
+- **THEN** the two shapes are aligned left
+
+#### Scenario: One selected group shows the Ungroup button only
+- **WHEN** the user clicks a shape of a group of three shapes
+- **THEN** the palette is shown above the box of the group with one button named "Ungroup", and no other button
+
+#### Scenario: The palette shows Group for two units
+- **WHEN** the user selects two free Crew bars
+- **THEN** the palette holds the eight composition buttons followed by a button named "Group" and no Ungroup button
+
+#### Scenario: The palette shows Group and Ungroup when a group is selected with another unit
+- **WHEN** the user selects a group with a click and Shift-clicks a free Crew bar
+- **THEN** the palette holds the eight composition buttons, then "Group", then "Ungroup"
+
+#### Scenario: Group and Ungroup are named in the language
+- **WHEN** the interface is in French and two units including a group are selected
+- **THEN** the last two buttons of the palette are named "Grouper" and "Dégrouper"
+
+### Requirement: The first selected shape is the reference
+
+The system SHALL take the reference of every command from the order of the selection: the unit (see `groups`) of the first selected shape. A click without Shift SHALL make the clicked shape's unit the only selected unit. Holding Shift while clicking SHALL add the clicked shape's unit at the end of the order, or remove it from the selection leaving the order of the other units as it was. A rectangle, a lasso and any selection that carries no order SHALL be read from the top-left-most unit: the smallest top edge of its bounding box, then the smallest left edge. A unit SHALL be read by the bounding box of its shapes, and a group SHALL be read by the box that holds all of them. A member whose Base is also selected SHALL NOT be the reference: the reference SHALL be the first selected shape whose unit is not such a member. The reference SHALL never move and never change size, whatever the command.
+
+#### Scenario: The first clicked shape is the reference
+- **WHEN** the user clicks a bar that is 100 wide, Shift-clicks a bar that is 200 wide, and presses "Same width"
+- **THEN** the second bar is 100 wide and the first bar has not changed
+
+#### Scenario: A removed shape leaves the order of the others
+- **WHEN** the user clicks bar A, Shift-clicks bar B, Shift-clicks bar C, Shift-clicks B again to remove it, and presses "Same width"
+- **THEN** C takes the width of A and A has not changed
+
+#### Scenario: A rectangle selection reads its reference from the top-left
+- **WHEN** the user drags a rectangle over two bars, the narrower one being above and to the left of the wider one, and presses "Same width"
+- **THEN** the wider bar takes the width of the narrower one
+
+#### Scenario: A lasso selection reads its reference from the top-left
+- **WHEN** the user draws a lasso around two bars, the narrower one being above and to the left of the wider one, and presses "Same width"
+- **THEN** the wider bar takes the width of the narrower one
+
+#### Scenario: A carried member is not the reference
+- **WHEN** the user clicks a Crew that is a member of a Base, Shift-clicks its Base, Shift-clicks a free bar, and presses "Same width"
+- **THEN** the free bar takes the width of the Base and the Crew has not changed
+
+#### Scenario: A group is the reference by the box of its shapes
+- **WHEN** the user clicks a group whose box is 300 wide, Shift-clicks a free bar that is 100 wide, and presses "Same width"
+- **THEN** the free bar is 300 wide and no shape of the group has changed
+
+#### Scenario: A rectangle reads a group from the top-left of its box
+- **WHEN** the user drags a rectangle over a group and a free bar, the group's box being above and to the left of the bar, and presses "Align left"
+- **THEN** the bar takes the left edge of the group's box
+
+### Requirement: Same width and same height copy one side of the reference
+
+The system SHALL set the width of every other selected shape to the width of the reference when the user presses "Same width", and its height when the user presses "Same height", keeping the top-left corner of the shape and changing nothing else: no other coordinate, no size on the other axis, no kind, no label, no parent and no place in the paint order. A shape that cannot be resized SHALL be left as it is and SHALL NOT take the size of the reference. A group SHALL be left as it is by the two commands, because a group has no resize: its shapes SHALL keep their size and place. A shape SHALL never go below the minimum size of its kind; a kind whose text grows its shape (the Post-it, the free text) SHALL keep the height its text needs at its width, which the page measures and hands to the core as data. A Base whose width or height the command changes SHALL scale its members as a resize with a handle does (see `shape-resize`).
+
+#### Scenario: Same width takes the width of the reference
+- **WHEN** the user selects a bar that is 100 wide and Shift-clicks a bar that is 200 wide, then presses "Same width"
+- **THEN** the second bar is 100 wide, its top-left corner has not moved, and the first bar has not changed
+
+#### Scenario: Same height takes the height of the reference
+- **WHEN** the user selects a bar that is 44 high and Shift-clicks a Turf that is 200 high, then presses "Same height"
+- **THEN** the Turf is 44 high, its top-left corner has not moved, and the bar has not changed
+
+#### Scenario: An avatar is left as it is by same width
+- **WHEN** the user selects a bar and Shift-clicks an avatar, then presses "Same width"
+- **THEN** the avatar has the size it had and the bar has not changed
+
+#### Scenario: A shape stops at the minimum width of its kind
+- **WHEN** the user selects a bar that is 20 wide and Shift-clicks a bar that is 200 wide, then presses "Same width"
+- **THEN** the second bar is 40 wide, the minimum of a Crew, and the first bar has not changed
+
+#### Scenario: A Post-it keeps the height its text needs
+- **WHEN** the user selects a bar that is 44 high and Shift-clicks a Post-it whose text needs more height, then presses "Same height"
+- **THEN** the Post-it is as high as its text needs at its width, and not 44
+
+#### Scenario: A group is left as it is by same width and same height
+- **WHEN** the user selects a bar and Shift-clicks a group, then presses "Same width" and "Same height"
+- **THEN** every shape of the group keeps its size and its place, and the bar has not changed
+
+### Requirement: The alignment commands put one edge or center on the reference
+
+The system SHALL move every other selected unit, when the user presses one of the six alignment buttons, so that the left edge, the horizontal center, the right edge, the top edge, the vertical center or the bottom edge of its bounding box — following the button, in the order align left, align center, align right, align top, align middle, align bottom — lies on that edge or center of the reference's bounding box. The command SHALL move every shape of the unit by the same offset, so that a group moves as one rigid body, and SHALL NOT change the size of a shape and SHALL NOT change the coordinate on the other axis. A Base in the moving unit SHALL carry its members with it, and a shape that is both in the unit and a member of a Base in the unit SHALL be moved once. A member whose Base is not selected SHALL be moved with the group like any other shape of it.
+
+#### Scenario: Align left puts the left edges on the reference
+- **WHEN** the reference is at a left edge of 100 and the user presses "Align left"
+- **THEN** every other selected shape has a left edge of 100, and its size and top edge have not changed
+
+#### Scenario: Align center centers every other shape on the reference
+- **WHEN** the user presses "Align center"
+- **THEN** the center of every other selected shape is at the horizontal center of the reference, and its size and top edge have not changed
+
+#### Scenario: Align right puts the right edges on the reference
+- **WHEN** the user presses "Align right"
+- **THEN** the right edge of every other selected shape is at the right edge of the reference, and its size and top edge have not changed
+
+#### Scenario: Align top puts the top edges on the reference
+- **WHEN** the user presses "Align top"
+- **THEN** every other selected shape has the top edge of the reference, and its size and left edge have not changed
+
+#### Scenario: Align middle centers every other shape vertically on the reference
+- **WHEN** the user presses "Align middle"
+- **THEN** the center of every other selected shape is at the vertical center of the reference, and its size and left edge have not changed
+
+#### Scenario: Align bottom puts the bottom edges on the reference
+- **WHEN** the user presses "Align bottom"
+- **THEN** the bottom edge of every other selected shape is at the bottom edge of the reference, and its size and left edge have not changed
+
+#### Scenario: Align left moves a whole group to the reference
+- **WHEN** the user selects a free bar and Shift-clicks a group of two bars whose box is 80 units to the right of the bar, then presses "Align left"
+- **THEN** both bars of the group have moved by exactly 80 units to the left, the group's box has the left edge of the bar, and the bar has not changed
+
+#### Scenario: Align top moves every shape of a group by the same offset
+- **WHEN** the user selects a free bar and Shift-clicks a group of two bars and a Turf, then presses "Align top"
+- **THEN** the two bars and the Turf have moved by the same offset, their sizes have not changed, and the free bar has not changed
+
+#### Scenario: A Base in a moving group carries its member once
+- **WHEN** the user selects a free bar and Shift-clicks a group that holds a Base and its member, then presses "Align left"
+- **THEN** the Base, its member and the other shapes of the group have moved by the same offset, and the member has moved by that offset once
