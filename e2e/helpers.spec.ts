@@ -8,6 +8,7 @@ import {
 	openEditor,
 	openFile,
 	readAssets,
+	readGuides,
 	readShape,
 	readShapes,
 	readTtufx,
@@ -37,6 +38,10 @@ test.describe('Helpers', () => {
 		expect(moved.y - origin.y).toBeCloseTo(50, 6)
 		const box = await page.getByTestId('board').boundingBox()
 		expect(origin.x).toBeCloseTo(box?.x ?? Number.NaN, 6)
+	})
+
+	test('The guides layer reads empty while no gesture runs', async ({ page }) => {
+		expect(await readGuides(page)).toEqual({ lines: [], sizes: [] })
 	})
 
 	test('Drag sends real pointer events to the core', async ({ page }) => {
