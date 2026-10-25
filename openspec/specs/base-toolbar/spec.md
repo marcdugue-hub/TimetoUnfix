@@ -8,11 +8,11 @@ Defines the small toolbar of a selected Base: when and where it appears, the fou
 
 ### Requirement: Selecting one Base shows its toolbar
 
-The system SHALL show the Base toolbar when exactly one Base, of any of the four types, is selected, no gesture is running (no drag, no resize, no rectangle and no lasso) and the label of the Base is not open for editing. It SHALL be placed above the Base, or below it when there is no room above, kept inside the board, drawn in screen pixels so that its size does not follow the zoom, and following the Base when the camera moves, after a move and after a resize. It SHALL leave a gap of at least 12 screen pixels between itself and the edge of the Base it faces, farther than the 6 screen pixels within which a resize handle is hit, so that the eight handles stay reachable (see `shape-resize`). A press on the toolbar SHALL NOT change the selection and SHALL NOT start a drag, a click or a selection on the board. It SHALL hold twelve icon-only buttons, in this order: the four buttons of the type toggle, then the seven fill swatches, then the icon color button of "The Base toolbar holds the icon color sub-menu"; each SHALL have an accessible name and a tooltip in the language of the interface and SHALL contain no visible word. It SHALL NOT be shown with no selection, with several shapes selected, or when the only selected shape is not a Base. It SHALL be reachable and operable with the keyboard (Tab, then Enter or Space).
+The system SHALL show the Base toolbar when exactly one Base, of any of the four types, is selected, no gesture is running (no drag, no resize, no rectangle and no lasso) and the label of the Base is not open for editing. It SHALL be placed above the Base, or below it when there is no room above, kept inside the board, drawn in screen pixels so that its size does not follow the zoom, and following the Base when the camera moves, after a move and after a resize. It SHALL leave a gap of at least 12 screen pixels between itself and the edge of the Base it faces, farther than the 6 screen pixels within which a resize handle is hit, so that the eight handles stay reachable (see `shape-resize`). A press on the toolbar SHALL NOT change the selection and SHALL NOT start a drag, a click or a selection on the board. It SHALL hold fourteen buttons, in this order: the four buttons of the type toggle, then the seven fill swatches, then the icon color button of "The Base toolbar holds the icon color sub-menu", then a divider and the font and the text color buttons of "The Base toolbar holds the font and the text color sub-menus"; each SHALL have an accessible name and a tooltip in the language of the interface and SHALL contain no visible word. It SHALL NOT be shown with no selection, with several shapes selected, or when the only selected shape is not a Base. It SHALL be reachable and operable with the keyboard (Tab, then Enter or Space).
 
 #### Scenario: The toolbar appears on selection
 - **WHEN** the user clicks the outline of a Base
-- **THEN** a toolbar is shown above it, centered on it, holding the four type buttons, then the seven fill swatches, then the icon color button, and the Base is the only selected shape
+- **THEN** a toolbar is shown above it, centered on it, holding the four type buttons, then the seven fill swatches, then the icon color button, then the font and the text color buttons, and the Base is the only selected shape
 
 #### Scenario: The toolbar appears when the Base is clicked inside
 - **WHEN** the user clicks inside a Base, away from its outline and from its members
@@ -36,7 +36,7 @@ The system SHALL show the Base toolbar when exactly one Base, of any of the four
 
 #### Scenario: The toolbar has no visible text
 - **WHEN** the Base toolbar is shown
-- **THEN** each of its twelve buttons has an accessible name and no button contains visible text
+- **THEN** each of its fourteen buttons has an accessible name and no button contains visible text
 
 #### Scenario: The toolbar is not shown for another kind
 - **WHEN** the user selects a Crew bar
@@ -185,3 +185,27 @@ The system SHALL hold, in the Base toolbar, the color sub-menu of `shape-toolbar
 #### Scenario: The icon color button changes no fill
 - **WHEN** a Base with no fill is selected and the user presses the icon color button and the Plum swatch
 - **THEN** the Base still has no fill and the "No fill" button is still pressed
+
+### Requirement: The Base toolbar holds the font and the text color sub-menus
+
+The system SHALL hold, in the Base toolbar, the Font and the Text color sub-menus of `text-style` as its last two buttons, in this order and after the icon color button, with a divider before the font button. The font button SHALL show the font of the Base and SHALL open the same list as the shape toolbars, with the same entries, the same order, the same marking of the current font and the same closing rules; the text color button SHALL show the text color of the Base and SHALL open the same grid as the shape toolbars, Automatic included. Choosing a font or a text color SHALL change the label of the Base only, as one undo step each (see `undo-redo`), and SHALL NOT change its type, its fill, its disc color, its position, its size, its parent, its members or its place in the paint order. Choosing Automatic SHALL remove the text color, which draws the label in the color of the kind: white for a Facilitation or a Capability Crew, black for a Base, a Turf, a Forum or another Crew. Choosing the value the Base already holds SHALL add no undo step.
+
+#### Scenario: The Base toolbar holds the font and text color buttons
+- **WHEN** a Base is selected
+- **THEN** the last two buttons of its toolbar are the font button and the text color button, with the test ids `text-font` and `text-color`, after the icon color button
+
+#### Scenario: Choosing a font changes the label of the Base
+- **WHEN** a Base with the label "Payments" is selected and the user presses the font button then the Caveat entry
+- **THEN** the label is drawn in Caveat and the Base is still selected
+
+#### Scenario: Choosing a text color changes the label of the Base
+- **WHEN** a Base with the label "Payments" receives the text color Plum
+- **THEN** the label is drawn `#7a487c`
+
+#### Scenario: Automatic gives the label its kind color
+- **WHEN** a Base whose label is drawn Plum is selected and the user presses the Automatic swatch
+- **THEN** the label is drawn black again and the document holds no text color for the Base
+
+#### Scenario: The two buttons change no fill
+- **WHEN** a Base with no fill is selected and the user chooses the font Lora and the text color Plum
+- **THEN** the Base still has no fill and its type and disc color are unchanged

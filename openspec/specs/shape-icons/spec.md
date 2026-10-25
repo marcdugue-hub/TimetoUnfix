@@ -187,7 +187,7 @@ The system SHALL let the user give a free label, in the formatted text of `rich-
 
 ### Requirement: The label is anchored at the top and avoids the pictogram
 
-The system SHALL lay the label out in an area of the shape given by its kind, at the top of the shape (V4), and the area SHALL NOT include the pictogram. On a horizontal bar (Value Stream, Governance, Platform) the area SHALL be the top left of the bar, as wide as the bar less the pictogram. On the vertical bars, the Capability block, the Forum and the Turf the area SHALL be the width of the shape at the top, above the pictogram. On a Base the area SHALL be centered at the top, inside the outline. The area SHALL also leave room for the disc that every pictogram carries (see "Every kind with a pictogram draws a disc behind it"): on the side of the pictogram it SHALL leave 4 more document units, the radius that the disc adds around the pictogram, so that the label never runs under the disc. On a Base the area is at the top and is already clear of the disc. Each kind has a default alignment for the paragraphs that the user types in its label: left for the three horizontal bars, centered for every other kind. A new paragraph SHALL take that alignment when it is typed, and the alignment SHALL be written in the text like any other (a centered paragraph is written with the center marker, a left paragraph with none, see `rich-text`); the format of the text and the reading of a text without a marker (aligned left) do not change. An alignment chosen with the formatting toolbar SHALL replace the alignment of the paragraph, including a return to left in a kind that is centered by default. The label of a Facilitation Crew and of a Capability Crew SHALL be white; the other labels SHALL be black (section 2 of `unfix/02-lire-le-schema.md`).
+The system SHALL lay the label out in an area of the shape given by its kind, at the top of the shape (V4), and the area SHALL NOT include the pictogram. On a horizontal bar (Value Stream, Governance, Platform) the area SHALL be the top left of the bar, as wide as the bar less the pictogram. On the vertical bars, the Capability block, the Forum and the Turf the area SHALL be the width of the shape at the top, above the pictogram. On a Base the area SHALL be centered at the top, inside the outline. The area SHALL also leave room for the disc that every pictogram carries (see "Every kind with a pictogram draws a disc behind it"): on the side of the pictogram it SHALL leave 4 more document units, the radius that the disc adds around the pictogram, so that the label never runs under the disc. On a Base the area is at the top and is already clear of the disc. Each kind has a default alignment for the paragraphs that the user types in its label: left for the three horizontal bars, centered for every other kind. A new paragraph SHALL take that alignment when it is typed, and the alignment SHALL be written in the text like any other (a centered paragraph is written with the center marker, a left paragraph with none, see `rich-text`); the format of the text and the reading of a text without a marker (aligned left) do not change. An alignment chosen with the formatting toolbar SHALL replace the alignment of the paragraph, including a return to left in a kind that is centered by default. The label of a Facilitation Crew and of a Capability Crew SHALL be white; the other labels SHALL be black (section 2 of `unfix/02-lire-le-schema.md`). That color is the Automatic text color of the label: a text color chosen on the shape SHALL replace it for the whole label, and Automatic SHALL give it back (see `text-style`).
 
 #### Scenario: The label of a bar does not run under the pictogram
 - **WHEN** the user types a very long label in a Value Stream Crew
@@ -221,6 +221,14 @@ The system SHALL lay the label out in an area of the shape given by its kind, at
 - **WHEN** the user types "A" in a Facilitation Crew, in a Capability Crew and in a Platform Crew
 - **THEN** the first two texts are white and the third is black
 
+#### Scenario: A chosen text color replaces the white label
+- **WHEN** the user types "A" in a Facilitation Crew and gives it the text color `#8d4540`
+- **THEN** the label is drawn `#8d4540`
+
+#### Scenario: Automatic gives the white label back
+- **WHEN** a Facilitation Crew whose label is drawn `#8d4540` is selected and the user presses the Automatic swatch
+- **THEN** the label is drawn white again
+
 #### Scenario: The toolbar alignment replaces the default
 - **WHEN** the user types "Ops" in a Governance Crew, selects it and presses the center button
 - **THEN** the text is centered in the label area
@@ -235,7 +243,7 @@ The system SHALL lay the label out in an area of the shape given by its kind, at
 
 ### Requirement: The label fits its area and never changes the shape
 
-The system SHALL draw the label at the largest whole font size, from 8 to a maximum given by the kind, at which all of it fits in its area with every word whole (the rule of the post-it, see `post-it`), and SHALL derive the size from the text and the area without storing it. The maximum of a label SHALL be much smaller than that of a post-it, so that a label reads as a name. A label SHALL NOT change the size of its shape: a text that does not fit at size 8 SHALL be cut at the edge of the area, the shape keeping its size, and the minimum size of the shape SHALL NOT depend on its label.
+The system SHALL draw the label at the largest whole font size, from 8 to a maximum given by the kind, at which all of it fits in its area with every word whole (the rule of the post-it, see `post-it`), in the font of the shape (see `text-style`), and SHALL derive the size from the text, the area and the font without storing it. The maximum of a label SHALL be much smaller than that of a post-it, so that a label reads as a name. A label SHALL NOT change the size of its shape: a text that does not fit at size 8 SHALL be cut at the edge of the area, the shape keeping its size, and the minimum size of the shape SHALL NOT depend on its label.
 
 #### Scenario: A short label uses the maximum size
 - **WHEN** the user types "Ops" in a Platform Crew
