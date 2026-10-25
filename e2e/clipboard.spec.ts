@@ -375,17 +375,11 @@ test.describe('Duplicating the selection', () => {
 		await duplicateShortcut(page)
 		const selected = await selectedIds(page)
 		expect(selected).toHaveLength(3)
-		expect(selected.sort()).toEqual(
-			['ga', 'gb', 'gt']
-				.map((id) => id)
-				.filter(() => false)
-				.concat(selected.sort()),
-		)
 		const originals = ['ga', 'gb', 'gt']
 		expect(selected.every((id) => !originals.includes(id))).toBe(true)
-		const group = await groupOf(page, selected[0])
-		expect(selected.every((id) => group !== undefined)).toBe(true)
-		expect(await groupOf(page, selected[0])).not.toBe('g')
+		const newGroup = (await groupsOf(page)).find((g) => g.id !== 'g')?.id
+		expect(newGroup).toBeDefined()
+		for (const id of selected) expect(await groupOf(page, id)).toBe(newGroup)
 	})
 })
 
@@ -486,8 +480,9 @@ test.describe('Copying and cutting shapes', () => {
 		await click(page, { x: 360, y: 220 })
 		await copyShortcut(page)
 		const fragment = await copiedFragment(page)
+		expect(fragment).not.toBeNull()
 		expect(fragment?.groups).toHaveLength(1)
-		expect(fragment?.groups?.[0].id).toBe('g0')
+		expect(fragment?.groups?.[0]?.id).toBe('g0')
 		expect(fragment?.shapes.every((s) => s.group === 'g0')).toBe(true)
 	})
 
@@ -798,7 +793,7 @@ test.describe('Pasting shapes', () => {
 		expect(groups).toHaveLength(4)
 		const roots = groups.filter((g) => g.parent === undefined && g.id !== 'o')
 		expect(roots).toHaveLength(1)
-		const pastedRoot = roots[0].id
+		const pastedRoot = roots[0]?.id
 		const inner = groups.find((g) => g.parent === pastedRoot)
 		expect(inner).toBeDefined()
 		const selected = await selectedIds(page)

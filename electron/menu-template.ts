@@ -85,6 +85,8 @@ export function menuTemplate(o: MenuOptions): MenuItem[] {
 				{ id: 'paste', role: 'paste', label: l.paste },
 				{ type: 'separator' },
 				command('duplicate', l.duplicate, o),
+				command('group', l.group, o),
+				command('ungroup', l.ungroup, o),
 			],
 		},
 		...(devToolsAllowed(o.packaged)

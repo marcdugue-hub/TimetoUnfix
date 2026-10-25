@@ -1004,7 +1004,7 @@ test.describe('The groups of the document travel in the file', () => {
 		)
 		await expect(alert(opened)).toHaveCount(0)
 		const doc = await readDocument(opened)
-		expect(doc.shapes[0].group).toBeUndefined()
+		expect(doc.shapes[0]?.group).toBeUndefined()
 		expect(doc.groups ?? []).toEqual([])
 	})
 
@@ -1057,6 +1057,6 @@ test.describe('The groups of the document travel in the file', () => {
 		await expect(alert(opened)).toHaveCount(0)
 		const doc = await readDocument(opened)
 		expect(doc.groups ?? []).toEqual([])
-		expect(doc.shapes[0].group).toBeUndefined()
+		expect(doc.shapes[0]?.group).toBeUndefined()
 	})
 })

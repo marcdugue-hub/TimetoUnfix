@@ -1,5 +1,14 @@
 /** The commands of the menu that stand for a key of the page. */
-export const COMMANDS = ['undo', 'redo', 'duplicate', 'save', 'saveAs', 'open'] as const
+export const COMMANDS = [
+	'undo',
+	'redo',
+	'duplicate',
+	'group',
+	'ungroup',
+	'save',
+	'saveAs',
+	'open',
+] as const
 export type Command = (typeof COMMANDS)[number]
 
 export interface KeyPress {
@@ -23,6 +32,10 @@ export function keyFor(command: Command, platform: NodeJS.Platform): KeyPress {
 				: { keyCode: 'Y', modifiers: ['control'] }
 		case 'duplicate':
 			return { keyCode: 'D', modifiers: [accel] }
+		case 'group':
+			return { keyCode: 'G', modifiers: [accel] }
+		case 'ungroup':
+			return { keyCode: 'G', modifiers: [accel, 'shift'] }
 		case 'save':
 			return { keyCode: 'S', modifiers: [accel] }
 		case 'saveAs':

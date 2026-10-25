@@ -22,6 +22,8 @@ describe('labelsFor', () => {
 			undo: 'Annuler',
 			redo: 'Rétablir',
 			duplicate: 'Dupliquer',
+			group: 'Grouper',
+			ungroup: 'Dégrouper',
 		})
 	})
 
@@ -42,6 +44,8 @@ describe('labelsFor', () => {
 			'undo',
 			'redo',
 			'duplicate',
+			'group',
+			'ungroup',
 		] as const)
 			expect(LABELS.fr[key], key).not.toBe(LABELS.en[key])
 	})

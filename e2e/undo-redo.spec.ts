@@ -1120,11 +1120,12 @@ test.describe('Grouping, ungrouping and the normalization of the groups are undo
 		await page.getByTestId('compose-group').click()
 		const groups = await groupsOf(page)
 		expect(groups).toHaveLength(1)
+		const id = groups[0]?.id
 		await undo(page)
 		expect(await groupsOf(page)).toHaveLength(0)
 		expect((await readShapes(page)).every((s) => s.group === undefined)).toBe(true)
 		await redo(page)
-		expect((await groupsOf(page)).map((g) => g.id)).toEqual([groups[0].id])
+		expect((await groupsOf(page)).map((g) => g.id)).toEqual([id])
 	})
 
 	test('Undo of an ungroup restores the group', async ({ page }) => {

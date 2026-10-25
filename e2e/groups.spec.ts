@@ -9,7 +9,10 @@ import {
 	cutShortcut,
 	dragRect,
 	drawLasso,
+	drawnOrder,
 	editingId,
+	keyCanceled,
+	modifier,
 	moveTo,
 	openEditor,
 	pasteText,
@@ -27,6 +30,7 @@ import {
 	toScreen,
 	turf,
 	undo,
+	watchClipboard,
 	wheel,
 } from './helpers'
 
@@ -384,7 +388,7 @@ test.describe('A group keeps at least two children', () => {
 		expect(doc.groups?.map((g) => g.id) ?? []).toEqual(['g'])
 		const pasted = doc.shapes.filter((s) => s.id !== 'a' && s.id !== 'b')
 		expect(pasted).toHaveLength(1)
-		expect(pasted[0].group).toBeUndefined()
+		expect(pasted[0]?.group).toBeUndefined()
 	})
 })
 
@@ -476,6 +480,247 @@ test.describe('Moving a group moves all of its shapes', () => {
 		expect(await readShape(page, 'a')).toMatchObject({ x: 300, y: 200 })
 		expect(await readShape(page, 'b')).toMatchObject({ x: 300, y: 300 })
 		expect(await readShape(page, 't')).toMatchObject({ x: 300, y: 400 })
+		expect((await readHistory(page)).undo).toBe(0)
+	})
+})
+
+/** The group shortcut and the ungroup shortcut, as the user presses them. */
+async function groupKey(page: Page): Promise<void> {
+	await page.keyboard.press(`${await modifier(page)}+g`)
+}
+async function ungroupKey(page: Page): Promise<void> {
+	await page.keyboard.press(`${await modifier(page)}+Shift+g`)
+}
+
+/** Two free bars `a` and `b`, far from any group. */
+const TWO_FREE: Document = {
+	shapes: [bar('a', undefined, 300, 200, 120, 40), bar('b', undefined, 300, 300, 120, 40)],
+}
+
+/** The group `g` holds the Base `A` with its member `M`, and the Turf `T`. */
+const GROUP_WITH_MEMBER: Document = {
+	shapes: [
+		inGroup(base('A', 300, 200, 200, 200), 'g'),
+		inGroup(turf('T', 300, 450, 200, 60), 'g'),
+		bar('M', 'A', 350, 280, 100, 40),
+	],
+	groups: [group('g')],
+}
+
+test.describe('Grouping the selection', () => {
+	test('Grouping does not ask the browser to find', async ({ page }) => {
+		await seed(page, TWO_GROUPS)
+		await click(page, A)
+		await click(page, { x: 760, y: 220 }, { shift: true })
+		await watchClipboard(page)
+		await groupKey(page)
+		expect(await keyCanceled(page, 'g')).toBe(true)
+	})
+
+	test('Grouping two shapes makes one group', async ({ page }) => {
+		await seed(page, TWO_FREE)
+		await click(page, A)
+		await click(page, { x: 360, y: 320 }, { shift: true })
+		await groupKey(page)
+		const groups = await groupsOf(page)
+		expect(groups).toHaveLength(1)
+		expect((await readShape(page, 'a')).group).toBe(groups[0]?.id)
+		expect((await readShape(page, 'b')).group).toBe(groups[0]?.id)
+		expect(await readShape(page, 'a')).toMatchObject({ x: 300, y: 200 })
+		expect(await readShape(page, 'b')).toMatchObject({ x: 300, y: 300 })
+	})
+
+	test('Grouping keeps the same shapes selected', async ({ page }) => {
+		await seed(page, NESTED)
+		await click(page, A)
+		await click(page, F, { shift: true })
+		const before = await selectedIds(page)
+		await groupKey(page)
+		expect(await selectedIds(page)).toEqual(before)
+	})
+
+	test('Grouping a group and a shape nests the group', async ({ page }) => {
+		await seed(page, NESTED)
+		await click(page, A)
+		await click(page, F, { shift: true })
+		await groupKey(page)
+		const outer = (await groupsOf(page)).find(
+			(g) => g.parent === undefined && g.id !== 'o' && g.id !== 'i',
+		)
+		expect(outer).toBeDefined()
+		expect((await groupsOf(page)).find((g) => g.id === 'o')?.parent).toBe(outer?.id)
+		// A click on a bar still selects the two bars, the Turf and the free bar.
+		await page.waitForTimeout(500)
+		await click(page, { x: 900, y: 600 })
+		await click(page, A)
+		expect((await selectedIds(page)).sort()).toEqual(['a', 'b', 'f', 't'])
+	})
+
+	test('A descended inner group is grouped with another unit', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				inGroup(bar('a', undefined, 300, 200, 120, 40), 'i'),
+				inGroup(bar('b', undefined, 300, 300, 120, 40), 'i'),
+				inGroup(turf('t', 300, 400, 300, 60), 'o'),
+				inGroup(turf('u', 300, 500, 300, 60), 'o'),
+				bar('f', undefined, 700, 200, 120, 40),
+			],
+			groups: [group('o'), group('i', 'o')],
+		})
+		await click(page, A)
+		await page.waitForTimeout(500)
+		await click(page, A)
+		expect((await selectedIds(page)).sort()).toEqual(['a', 'b'])
+		await click(page, F, { shift: true })
+		await groupKey(page)
+		const groups = await groupsOf(page)
+		const outer = groups.find((g) => g.parent === undefined && g.id !== 'o' && g.id !== 'i')
+		expect(outer).toBeDefined()
+		expect(groups.find((g) => g.id === 'i')?.parent).toBe(outer?.id)
+		// The outer group keeps its Turf and survives with two children.
+		expect(groups.some((g) => g.id === 'o')).toBe(true)
+		expect((await readShape(page, 't')).group).toBe('o')
+		expect((await selectedIds(page)).sort()).toEqual(['a', 'b', 'f'])
+	})
+
+	test('A group may mix a Base, its member and a free shape', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 300, 200, 200, 200),
+				bar('M', 'A', 350, 280, 100, 40),
+				turf('T', 300, 450, 200, 60),
+			],
+		})
+		await click(page, { x: 300, y: 300 })
+		await click(page, { x: 400, y: 480 }, { shift: true })
+		await groupKey(page)
+		const groups = await groupsOf(page)
+		expect(groups).toHaveLength(1)
+		expect((await readShape(page, 'A')).group).toBe(groups[0]?.id)
+		expect((await readShape(page, 'T')).group).toBe(groups[0]?.id)
+		expect((await readShape(page, 'M')).group).toBeUndefined()
+		expect((await readShape(page, 'M')).parent).toBe('A')
+	})
+
+	test('The Group button of the palette creates the group', async ({ page }) => {
+		await seed(page, TWO_GROUPS)
+		await click(page, A)
+		await click(page, { x: 760, y: 220 }, { shift: true })
+		await page.getByTestId('compose-group').click()
+		expect(await groupsOf(page)).toHaveLength(3)
+	})
+
+	test('Grouping is one undo step', async ({ page }) => {
+		await seed(page, TWO_GROUPS)
+		await click(page, A)
+		await click(page, { x: 760, y: 220 }, { shift: true })
+		await groupKey(page)
+		await undo(page)
+		expect(await groupsOf(page)).toHaveLength(2)
+		expect((await readHistory(page)).undo).toBe(0)
+	})
+
+	test('Redo gives the same group back', async ({ page }) => {
+		await seed(page, TWO_GROUPS)
+		await click(page, A)
+		await click(page, { x: 760, y: 220 }, { shift: true })
+		await groupKey(page)
+		const after = await groupsOf(page)
+		await undo(page)
+		await redo(page)
+		expect(await groupsOf(page)).toEqual(after)
+	})
+
+	test('Grouping fewer than two units does nothing', async ({ page }) => {
+		await seed(page, TWO_GROUPS)
+		await click(page, A)
+		await groupKey(page)
+		expect(await groupsOf(page)).toHaveLength(2)
+		expect((await readHistory(page)).undo).toBe(0)
+	})
+
+	test('Grouping does not change the paint order', async ({ page }) => {
+		await seed(page, TWO_GROUPS)
+		const before = await drawnOrder(page)
+		await click(page, A)
+		await click(page, { x: 760, y: 220 }, { shift: true })
+		await groupKey(page)
+		expect(await drawnOrder(page)).toEqual(before)
+	})
+})
+
+test.describe('Ungrouping the selection', () => {
+	test('Ungrouping frees the shapes', async ({ page }) => {
+		await seed(page, GROUP_OF_TWO)
+		await click(page, A)
+		await ungroupKey(page)
+		expect(await groupsOf(page)).toHaveLength(0)
+		expect((await selectedIds(page)).sort()).toEqual(['a', 'b'])
+		expect(await readShape(page, 'a')).toMatchObject({ x: 300, y: 200 })
+	})
+
+	test('Ungrouping removes one outer level only', async ({ page }) => {
+		await seed(page, NESTED)
+		await click(page, A)
+		await ungroupKey(page)
+		const groups = await groupsOf(page)
+		expect(groups.map((g) => g.id)).toEqual(['i'])
+		expect(groups[0]?.parent).toBeUndefined()
+		expect((await readShape(page, 'a')).group).toBe('i')
+		expect((await readShape(page, 't')).group).toBeUndefined()
+		expect((await selectedIds(page)).sort()).toEqual(['a', 'b', 't'])
+	})
+
+	test('Ungrouping a descended inner group frees its children', async ({ page }) => {
+		await seed(page, NESTED)
+		await click(page, A)
+		await page.waitForTimeout(500)
+		await click(page, A)
+		await ungroupKey(page)
+		const groups = await groupsOf(page)
+		expect(groups.map((g) => g.id)).toEqual(['o'])
+		expect((await readShape(page, 'a')).group).toBe('o')
+		expect((await readShape(page, 'b')).group).toBe('o')
+		expect((await readShape(page, 't')).group).toBe('o')
+		expect((await selectedIds(page)).sort()).toEqual(['a', 'b'])
+		expect(await readShape(page, 'a')).toMatchObject({ x: 300, y: 200 })
+	})
+
+	test('Ungrouping needs a whole selected group', async ({ page }) => {
+		await seed(page, GROUP_OF_TWO)
+		await click(page, A)
+		await page.waitForTimeout(500)
+		await click(page, A)
+		expect(await selectedIds(page)).toEqual(['a'])
+		await ungroupKey(page)
+		expect(await groupsOf(page)).toHaveLength(1)
+		expect((await readHistory(page)).undo).toBe(0)
+	})
+
+	test('The Ungroup button of the palette removes the group', async ({ page }) => {
+		await seed(page, GROUP_OF_TWO)
+		await click(page, A)
+		await page.getByTestId('compose-ungroup').click()
+		expect(await groupsOf(page)).toHaveLength(0)
+		expect((await selectedIds(page)).sort()).toEqual(['a', 'b'])
+	})
+
+	test('Ungrouping is one undo step', async ({ page }) => {
+		await seed(page, GROUP_OF_TWO)
+		await click(page, A)
+		await ungroupKey(page)
+		await undo(page)
+		expect((await groupsOf(page)).map((g) => g.id)).toEqual(['g'])
+		expect((await readShape(page, 'a')).group).toBe('g')
+		await redo(page)
+		expect(await groupsOf(page)).toHaveLength(0)
+	})
+
+	test('Ungrouping with nothing to ungroup does nothing', async ({ page }) => {
+		await seed(page, NESTED)
+		await click(page, F)
+		await ungroupKey(page)
+		expect(await groupsOf(page)).toHaveLength(2)
 		expect((await readHistory(page)).undo).toBe(0)
 	})
 })
