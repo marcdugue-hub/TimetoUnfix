@@ -257,6 +257,8 @@ impl Editor {
                     | Input::DeleteSelection { .. }
                     | Input::Compose { .. }
                     | Input::Paste { .. }
+                    | Input::GroupUnits { .. }
+                    | Input::UngroupUnits { .. }
             )
         {
             return self.take_delta();
@@ -326,6 +328,8 @@ impl Editor {
             Input::Compose {
                 command, text_mins, ..
             } => self.compose(command, &text_mins),
+            Input::GroupUnits { .. } => self.group_units(),
+            Input::UngroupUnits { .. } => self.ungroup_units(),
             Input::CommitText {
                 text, min_height, ..
             } => self.commit_text(&text, min_height),
@@ -850,6 +854,9 @@ mod base;
 
 #[path = "editor_compose.rs"]
 mod composing;
+
+#[path = "editor_groups.rs"]
+mod grouping;
 
 #[cfg(test)]
 #[path = "editor_tests.rs"]

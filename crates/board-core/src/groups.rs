@@ -186,7 +186,7 @@ pub fn normalize(doc: &mut Document) -> bool {
             .find(|g| counts.get(&g.id).copied().unwrap_or(0) < 2)
             .map(|g| g.id.clone());
         let Some(id) = short else { break };
-        changed |= dissolve(doc, &id);
+        changed |= remove_group(doc, &id);
     }
     changed
 }
@@ -234,8 +234,10 @@ fn child_counts(doc: &Document) -> BTreeMap<GroupId, usize> {
     counts
 }
 
-/// Removes one group and gives each of its direct children the place of the group.
-fn dissolve(doc: &mut Document, id: &GroupId) -> bool {
+/// Removes one group and gives each of its direct children the place of the group: a shape gets
+/// the group of the removed group, a child group its parent. One level only; normalization makes
+/// the rest of the repair.
+pub fn remove_group(doc: &mut Document, id: &GroupId) -> bool {
     let Some(index) = doc.groups.iter().position(|g| &g.id == id) else {
         return false;
     };

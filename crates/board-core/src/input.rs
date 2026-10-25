@@ -193,6 +193,16 @@ pub enum Input {
         y: f64,
         t: f64,
     },
+    /// Group the selected units into one new group (`groups`, design D3): Cmd+G on macOS, Ctrl+G
+    /// elsewhere, and the Group button of the composition palette. One history entry; nothing with
+    /// fewer than two units, during a gesture or with a text open.
+    #[serde(rename_all = "camelCase")]
+    GroupUnits { t: f64 },
+    /// Remove one level of every selected group (`groups`, design D3): Cmd+Shift+G on macOS,
+    /// Ctrl+Shift+G elsewhere, and the Ungroup button of the palette. One history entry; nothing
+    /// with no selected group, during a gesture or with a text open.
+    #[serde(rename_all = "camelCase")]
+    UngroupUnits { t: f64 },
     /// The page measured the drawn `text` of shape `id`: its letters take `width` by `height`
     /// document units (the width cut at the text area). Like `TextMeasured` it is data in the log,
     /// because the core has no layout. The core keeps it as transient state to hit-test the text
