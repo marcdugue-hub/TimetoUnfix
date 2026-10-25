@@ -509,6 +509,7 @@ fn copying_changes_nothing_in_the_session() {
 fn one_bar_fragment() -> Fragment {
     Fragment {
         shapes: vec![shape("x", "crewBar", None, (5.0, 5.0, 100.0, 40.0))],
+        groups: Vec::new(),
     }
 }
 
@@ -545,6 +546,7 @@ fn the_pasted_layout_is_kept_and_the_box_of_the_group_is_centered() {
             shape("x", "crewBar", None, (0.0, 0.0, 100.0, 40.0)),
             shape("y", "crewBar", None, (100.0, 0.0, 100.0, 40.0)),
         ],
+        groups: Vec::new(),
     };
     let before = ids(&e);
     paste(&mut e, &fragment, 1300.0, 900.0);
@@ -622,12 +624,21 @@ fn an_empty_fragment_or_one_with_an_unknown_kind_does_nothing() {
     select(&mut e, &[ON_F1]);
     let doc = e.document().clone();
     let steps = e.undo_count();
-    paste(&mut e, &Fragment { shapes: vec![] }, 100.0, 100.0);
+    paste(
+        &mut e,
+        &Fragment {
+            shapes: vec![],
+            groups: Vec::new(),
+        },
+        100.0,
+        100.0,
+    );
     let unknown = Fragment {
         shapes: vec![
             shape("x", "crewBar", None, (0.0, 0.0, 10.0, 10.0)),
             shape("y", "noSuchKind", None, (0.0, 0.0, 10.0, 10.0)),
         ],
+        groups: Vec::new(),
     };
     paste(&mut e, &unknown, 100.0, 100.0);
     assert_eq!(e.document(), &doc);

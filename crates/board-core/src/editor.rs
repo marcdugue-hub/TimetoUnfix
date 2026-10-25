@@ -456,6 +456,8 @@ impl Editor {
             dragging: matches!(self.gesture, Gesture::Translating(_) | Gesture::Brushing(_)),
             brush: self.brush_view(),
             measure,
+            composition: crate::delta::Composition::default(),
+            group_outlines: Vec::new(),
         }
     }
 

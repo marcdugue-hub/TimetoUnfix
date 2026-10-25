@@ -9,6 +9,9 @@
 use board_model::{Document, Shape, ShapeId};
 
 /// One change to the document.
+// The two states of a modification are kept by value: an entry is a small list of them, and the
+// sizes are close enough that boxing would buy nothing.
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone, PartialEq)]
 pub enum Op {
     /// A shape was inserted. `index` is its position in the paint order after the insertion.
@@ -160,6 +163,7 @@ mod tests {
             avatar: None,
             fill: None,
             text_fit: false,
+            group: None,
         }
     }
 

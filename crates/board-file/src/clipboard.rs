@@ -69,5 +69,8 @@ pub fn read(text: &str) -> Option<Fragment> {
             shape.parent = None;
         }
     }
-    Some(Fragment { shapes })
+    Some(Fragment {
+        shapes,
+        groups: Vec::new(),
+    })
 }

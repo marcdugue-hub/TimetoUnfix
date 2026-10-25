@@ -20,6 +20,7 @@ fn shape(id: &str, kind: &str, parent: Option<&str>, x: f64, y: f64) -> Shape {
         avatar: None,
         fill: None,
         text_fit: false,
+        group: None,
     }
 }
 
@@ -34,6 +35,7 @@ fn sample() -> Fragment {
     });
     Fragment {
         shapes: vec![shape("base-0", "base", None, 10.0, 20.0), member, person],
+        groups: Vec::new(),
     }
 }
 
@@ -93,7 +95,10 @@ fn the_same_fragment_gives_the_same_bytes_twice() {
 
 #[test]
 fn an_empty_fragment_is_a_valid_copy() {
-    let empty = Fragment { shapes: vec![] };
+    let empty = Fragment {
+        shapes: vec![],
+        groups: Vec::new(),
+    };
     assert_eq!(clipboard::read(&clipboard::write(&empty)), Some(empty));
 }
 

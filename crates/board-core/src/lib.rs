@@ -11,6 +11,7 @@ pub mod compose;
 pub mod delta;
 pub mod editor;
 pub mod geometry;
+pub mod groups;
 pub mod history;
 pub mod ids;
 pub mod input;
@@ -20,10 +21,10 @@ pub mod resize;
 pub mod richtext;
 
 pub use board_model::{
-    AssetRef, Avatar, Definitions, Document, Fragment, KindId, Primitive, Role, Settings, Shape,
-    ShapeDef, ShapeId, definition,
+    AssetRef, Avatar, Definitions, Document, Fragment, Group, GroupId, KindId, Primitive, Role,
+    Settings, Shape, ShapeDef, ShapeId, definition,
 };
-pub use delta::{Brush, Camera, Delta, Outline};
+pub use delta::{Brush, Camera, Composition, Delta, GroupOutline, Outline};
 pub use editor::Editor;
 pub use geometry::Pt;
 pub use input::{ComposeCommand, Input, Mods, TextMin};

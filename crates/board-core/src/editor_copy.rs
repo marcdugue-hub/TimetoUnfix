@@ -47,6 +47,7 @@ impl Editor {
             .map(|(i, s)| (&s.id, ShapeId(format!("c{i}"))))
             .collect();
         Some(Fragment {
+            groups: Vec::new(),
             shapes: originals
                 .iter()
                 .map(|s| Shape {
