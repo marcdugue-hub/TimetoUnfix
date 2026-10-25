@@ -456,6 +456,36 @@ fn a_file_without_the_shadows_setting_opens_with_it_on() {
     assert!(opened.settings.shadows);
 }
 
+#[test]
+fn the_grid_and_snap_settings_survive_a_save_and_an_open() {
+    let mut doc = sample();
+    doc.settings.grid = true;
+    doc.settings.snap = true;
+    let opened = decode(&save(&doc)).unwrap().document;
+    assert!(opened.settings.grid);
+    assert!(opened.settings.snap);
+    // Both settings are written with the shapes, in `document.json`.
+    let json: serde_json::Value =
+        serde_json::from_slice(&entry(&save(&doc), "document.json")).unwrap();
+    assert_eq!(json["settings"]["grid"], serde_json::json!(true));
+    assert_eq!(json["settings"]["snap"], serde_json::json!(true));
+}
+
+#[test]
+fn a_file_without_grid_and_snap_opens_with_them_off() {
+    let before = br#"{"shapes":[],"settings":{"nonOverlap":true,"memberNonOverlap":true,"scaleMembers":true,"shadows":true},"nextId":0,"assets":[]}"#;
+    let file = archive(&[
+        ("manifest.json", &manifest_json(1)),
+        ("document.json", before),
+        ("README.md", b"# README"),
+    ]);
+    let opened = decode(&file).unwrap().document;
+    assert!(!opened.settings.grid);
+    assert!(!opened.settings.snap);
+    // The other settings keep the values the file names.
+    assert!(opened.settings.shadows);
+}
+
 // ---------------------------------------------------------------- assets
 
 #[test]

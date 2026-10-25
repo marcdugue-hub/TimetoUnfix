@@ -11,6 +11,7 @@ pub mod compose;
 pub mod delta;
 pub mod editor;
 pub mod geometry;
+pub mod grid;
 pub mod groups;
 pub mod history;
 pub mod ids;

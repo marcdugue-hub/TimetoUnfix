@@ -347,6 +347,43 @@ mod tests {
     }
 
     #[test]
+    fn grid_and_snap_default_to_false() {
+        assert!(!Settings::default().grid);
+        assert!(!Settings::default().snap);
+        let doc: Document = serde_json::from_str(r#"{"shapes":[]}"#).unwrap();
+        assert!(!doc.settings.grid);
+        assert!(!doc.settings.snap);
+    }
+
+    #[test]
+    fn grid_and_snap_are_written() {
+        let json = serde_json::to_string(&Settings::default()).unwrap();
+        assert!(json.contains(r#""grid":false"#), "{json}");
+        assert!(json.contains(r#""snap":false"#), "{json}");
+        let settings = Settings {
+            grid: true,
+            snap: true,
+            ..Settings::default()
+        };
+        let json = serde_json::to_string(&settings).unwrap();
+        assert!(json.contains(r#""grid":true"#), "{json}");
+        assert!(json.contains(r#""snap":true"#), "{json}");
+    }
+
+    #[test]
+    fn a_document_without_grid_and_snap_reads_false() {
+        let doc: Document =
+            serde_json::from_str(r#"{"shapes":[],"settings":{"nonOverlap":true}}"#).unwrap();
+        assert!(!doc.settings.grid);
+        assert!(!doc.settings.snap);
+        // The settings written before this change keep their own defaults.
+        assert!(doc.settings.non_overlap);
+        assert!(doc.settings.member_non_overlap);
+        assert!(doc.settings.scale_members);
+        assert!(doc.settings.shadows);
+    }
+
+    #[test]
     fn a_document_without_shadows_reads_true() {
         let doc: Document =
             serde_json::from_str(r#"{"shapes":[],"settings":{"nonOverlap":true}}"#).unwrap();
