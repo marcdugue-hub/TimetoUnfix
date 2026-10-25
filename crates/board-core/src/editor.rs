@@ -266,6 +266,7 @@ impl Editor {
                     | Input::SetAvatarLead { .. }
                     | Input::SetBaseKind { .. }
                     | Input::SetBaseFill { .. }
+                    | Input::SetIconFill { .. }
                     | Input::EditSelection { .. }
                     | Input::DeleteSelection { .. }
                     | Input::Compose { .. }
@@ -319,6 +320,7 @@ impl Editor {
             Input::SetAvatarLead { lead, .. } => self.set_avatar_lead(lead),
             Input::SetBaseKind { kind, .. } => self.set_base_kind(kind),
             Input::SetBaseFill { fill, .. } => self.set_base_fill(fill),
+            Input::SetIconFill { fill, .. } => self.set_icon_fill(fill),
             Input::EditSelection { .. } => {
                 if matches!(self.gesture, Gesture::Idle) {
                     self.open_selected();
@@ -1005,6 +1007,9 @@ mod avatars;
 
 #[path = "editor_base.rs"]
 mod base;
+
+#[path = "editor_icon.rs"]
+mod icon;
 
 #[path = "editor_compose.rs"]
 mod composing;

@@ -310,6 +310,7 @@ mod tests {
             text: None,
             avatar: None,
             fill: None,
+            icon_fill: None,
             text_fit: false,
             group: group.map(GroupId::new),
         }

@@ -176,6 +176,16 @@ pub enum Input {
         fill: Option<String>,
         t: f64,
     },
+    /// The colour of the disc behind the pictogram of the only selected shape (spec `shape-toolbar`,
+    /// design D2): a colour, or the default white when absent, empty or white. One history entry;
+    /// nothing for a kind without a pictogram, for two shapes, for a gesture in progress, or for
+    /// the colour the shape already has.
+    #[serde(rename_all = "camelCase")]
+    SetIconFill {
+        #[serde(default)]
+        fill: Option<String>,
+        t: f64,
+    },
     /// What Enter does: opens the text of the only selected shape. The Name button of a toolbar
     /// sends it, so that the log does not say a key was pressed that was not.
     #[serde(rename_all = "camelCase")]

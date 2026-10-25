@@ -26,6 +26,7 @@ fn baseline() -> Document {
             text: None,
             avatar: None,
             fill: None,
+            icon_fill: None,
             text_fit: false,
             group: None,
         });
@@ -42,6 +43,7 @@ fn baseline() -> Document {
                 text: None,
                 avatar: None,
                 fill: None,
+                icon_fill: None,
                 text_fit: false,
                 group: None,
             });

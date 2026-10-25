@@ -18,6 +18,7 @@ fn shape(id: &str, kind: &str, parent: Option<&str>, b: (f64, f64, f64, f64)) ->
         text: None,
         avatar: None,
         fill: None,
+        icon_fill: None,
         text_fit: false,
         group: None,
     }
@@ -3120,4 +3121,123 @@ fn the_guides_switch_off_stops_the_snap() {
     let d = mv_delta(&mut e, 554.0, 120.0);
     assert_eq!(pos(&e, "A"), (504.0, 100.0));
     assert!(d.guides.is_empty());
+}
+
+// ---------------------------------------------------------------- the disc colour (icon-discs)
+
+fn set_icon_fill(e: &mut Editor, fill: Option<&str>) {
+    e.handle(Input::SetIconFill {
+        fill: fill.map(str::to_owned),
+        t: 0.0,
+    });
+}
+
+#[test]
+fn setting_the_icon_fill_records_one_entry() {
+    let mut e = world();
+    click(&mut e, 200.0, 200.0);
+    assert_eq!(sel(&e), ["m1"]);
+    let before = get(&e, "m1").clone();
+    let order = ids_in_paint_order(&e);
+    let steps = e.undo_count();
+
+    set_icon_fill(&mut e, Some("#7a487c"));
+
+    let after = get(&e, "m1");
+    assert_eq!(after.icon_fill.as_deref(), Some("#7a487c"));
+    assert_eq!(after.id, before.id);
+    assert_eq!(after.kind, before.kind);
+    assert_eq!(box4(after), box4(&before));
+    assert_eq!(after.fill, before.fill);
+    assert_eq!(after.parent, before.parent);
+    assert_eq!(sel(&e), ["m1"]);
+    assert_eq!(e.undo_count(), steps + 1);
+    assert_eq!(ids_in_paint_order(&e), order);
+}
+
+#[test]
+fn setting_the_current_icon_fill_records_nothing() {
+    let mut e = world();
+    click(&mut e, 200.0, 200.0);
+    set_icon_fill(&mut e, Some("#7a487c"));
+    let before = e.document().clone();
+    let steps = e.undo_count();
+
+    set_icon_fill(&mut e, Some("#7a487c"));
+
+    assert_eq!(e.document(), &before);
+    assert_eq!(e.undo_count(), steps);
+}
+
+#[test]
+fn white_clears_the_icon_fill() {
+    let mut e = world();
+    click(&mut e, 200.0, 200.0);
+    set_icon_fill(&mut e, Some("#7a487c"));
+    assert_eq!(get(&e, "m1").icon_fill.as_deref(), Some("#7a487c"));
+    let steps = e.undo_count();
+
+    // White is the default, and an empty colour is read as white.
+    set_icon_fill(&mut e, Some("#ffffff"));
+    assert_eq!(get(&e, "m1").icon_fill, None);
+    assert_eq!(e.undo_count(), steps + 1);
+    // An empty colour on a shape that already has no colour adds no step.
+    set_icon_fill(&mut e, Some(""));
+    assert_eq!(get(&e, "m1").icon_fill, None);
+    assert_eq!(e.undo_count(), steps + 1);
+}
+
+#[test]
+fn the_icon_fill_input_ignores_a_kind_without_a_pictogram() {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("P", "postIt", None, (100.0, 100.0, 120.0, 120.0)),
+            shape("T", "text", None, (300.0, 100.0, 120.0, 20.8)),
+            shape("V", "avatar", None, (500.0, 100.0, 20.0, 20.0)),
+        ],
+        ..Document::default()
+    });
+    for s in ["P", "T", "V"] {
+        e.selection = vec![id(s)];
+        set_icon_fill(&mut e, Some("#7a487c"));
+        assert_eq!(get(&e, s).icon_fill, None, "{s}");
+    }
+    assert_eq!(e.undo_count(), 0);
+}
+
+#[test]
+fn the_icon_fill_input_ignores_two_shapes_a_gesture_and_a_text() {
+    let mut e = world();
+    // Two shapes selected: the toolbar is not shown, so the input does nothing.
+    e.selection = vec![id("m1"), id("o1")];
+    set_icon_fill(&mut e, Some("#7a487c"));
+    assert!(e.document().shapes.iter().all(|s| s.icon_fill.is_none()));
+    assert_eq!(e.undo_count(), 0);
+
+    // A gesture in progress: the press on the shape is still held.
+    e.selection = vec![id("m1")];
+    down(&mut e, 200.0, 200.0, mods());
+    set_icon_fill(&mut e, Some("#7a487c"));
+    assert_eq!(get(&e, "m1").icon_fill, None);
+    up(&mut e, 200.0, 200.0);
+
+    // A text open for editing.
+    e.selection = vec![id("A")];
+    key(&mut e, "enter", mods());
+    assert_eq!(e.editing, Some(id("A")));
+    set_icon_fill(&mut e, Some("#7a487c"));
+    assert_eq!(get(&e, "A").icon_fill, None);
+    assert_eq!(e.undo_count(), 0);
+}
+
+#[test]
+fn a_copy_carries_the_icon_fill() {
+    let mut e = base_with_members();
+    e.selection = vec![id("m1")];
+    set_icon_fill(&mut e, Some("#7a487c"));
+    let fragment = e.copy_fragment().expect("a copy");
+    assert_eq!(fragment.shapes[0].icon_fill.as_deref(), Some("#7a487c"));
+    let json = serde_json::to_string(&fragment).unwrap();
+    assert!(json.contains(r##""iconFill":"#7a487c""##), "{json}");
 }

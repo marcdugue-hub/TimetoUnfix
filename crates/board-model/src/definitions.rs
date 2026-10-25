@@ -241,6 +241,10 @@ const BLACK: &str = "#000";
 const WHITE: &str = "#fff";
 /// Space between a pictogram and the edge of the shape, and between a pictogram and the label.
 const GAP: f64 = 8.0;
+/// The radius that the disc behind a pictogram adds around it, in document units (icon-discs,
+/// design D3). Every label area leaves it free on the side of the pictogram, so that the label
+/// never runs under the disc.
+const DISC_PADDING: f64 = 4.0;
 /// Corner radius of the Crew bars, and of the Capability block (V3: larger).
 const BAR_RADIUS: f64 = 6.0;
 const BLOCK_RADIUS: f64 = 14.0;
@@ -360,7 +364,7 @@ const fn forum(
             color: icon_color,
         }),
         text: Some(label(
-            insets(4.0, 4.0, 40.0 + 2.0 * GAP, 4.0),
+            insets(4.0, 4.0, 40.0 + 2.0 * GAP + DISC_PADDING, 4.0),
             TextAlign::Center,
             BLACK,
             4.0,
@@ -397,7 +401,7 @@ const fn bar(
             color: BLACK,
         }),
         text: Some(label(
-            insets(2.0, ICON + 2.0 * GAP, 2.0, 4.0),
+            insets(2.0, ICON + 2.0 * GAP + DISC_PADDING, 2.0, 4.0),
             TextAlign::Left,
             BLACK,
             4.0,
@@ -434,7 +438,7 @@ const fn vertical(
             color: BLACK,
         }),
         text: Some(label(
-            insets(4.0, 0.0, ICON + 2.0 * GAP, 0.0),
+            insets(4.0, 0.0, ICON + 2.0 * GAP + DISC_PADDING, 0.0),
             TextAlign::Center,
             label_color,
             2.0,
@@ -556,7 +560,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
             color: "#595959",
         }),
         text: Some(label(
-            insets(4.0, 4.0, 36.0 + 2.0 * GAP, 4.0),
+            insets(4.0, 4.0, 36.0 + 2.0 * GAP + DISC_PADDING, 4.0),
             TextAlign::Center,
             BLACK,
             4.0,
@@ -626,7 +630,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
             color: BLACK,
         }),
         text: Some(label(
-            insets(4.0, 4.0, 40.0 + 2.0 * GAP, 4.0),
+            insets(4.0, 4.0, 40.0 + 2.0 * GAP + DISC_PADDING, 4.0),
             TextAlign::Center,
             WHITE,
             4.0,
@@ -1336,6 +1340,53 @@ mod tests {
             assert!(get(key).style.shadow, "{key}");
         }
         assert!(!get("text").style.shadow);
+    }
+
+    #[test]
+    fn every_label_area_leaves_room_for_the_disc() {
+        // The disc behind a pictogram adds DISC_PADDING around it (icon-discs, design D3): the
+        // label area of every kind must stop before that circle, at the default size and at the
+        // smallest one a resize allows, so that a label never runs under the disc.
+        for d in DEFINITIONS {
+            let (Some(icon), Some(text)) = (d.icon, d.text) else {
+                continue;
+            };
+            if !matches!(text.placement, TextPlacement::Inside) {
+                continue;
+            }
+            for size in [
+                d.default_size,
+                d.resize.map_or(d.default_size, |r| Size {
+                    w: r.min_w,
+                    h: r.min_h,
+                }),
+            ] {
+                let placed = icon_position(&icon, size);
+                let disc_left = placed.0 - DISC_PADDING;
+                let disc_top = placed.1 - DISC_PADDING;
+                let area_right = size.w - text.area.right;
+                let area_bottom = size.h - text.area.bottom;
+                match icon.anchor {
+                    IconAnchor::RightCenter => {
+                        assert!(area_right <= disc_left, "{} at {:?}", d.key, size)
+                    }
+                    IconAnchor::BottomCenter | IconAnchor::BottomCenterOnEdge => {
+                        assert!(area_bottom <= disc_top, "{} at {:?}", d.key, size)
+                    }
+                }
+            }
+        }
+    }
+
+    /// The position of a pictogram in a box, from its anchor and its size.
+    fn icon_position(icon: &IconSpec, size: Size) -> (f64, f64) {
+        match icon.anchor {
+            IconAnchor::RightCenter => (size.w - icon.size - icon.gap, (size.h - icon.size) / 2.0),
+            IconAnchor::BottomCenter => ((size.w - icon.size) / 2.0, size.h - icon.size - icon.gap),
+            IconAnchor::BottomCenterOnEdge => {
+                ((size.w - icon.size) / 2.0, size.h - icon.size / 2.0)
+            }
+        }
     }
 
     #[test]
