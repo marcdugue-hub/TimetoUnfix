@@ -148,7 +148,7 @@ The system SHALL record the font and the text color of a shape as choices of the
 
 ### Requirement: The measure and the fit follow the font
 
-The system SHALL measure the text of a shape with the font of the shape, so that the fitted font size of a Post-it, of a free text and of a label (see `post-it`, `free-text` and `shape-icons`) SHALL be derived from the text, the box and the font, and SHALL be redone when the font changes. The four fonts SHALL be loaded before the first measure, and a fit SHALL be redone when a font finishes loading. The result of a fit SHALL be kept per font, so that two shapes with the same text and the same box in different fonts are fitted apart. The default font SHALL give the fits it gave before this change, and the measure SHALL continue to reach the core as data.
+The system SHALL measure the text of a shape with the font of the shape, so that the fitted font size of a Post-it, of a free text and of a label (see `post-it`, `free-text` and `shape-icons`) SHALL be derived from the text, the box and the font, and SHALL be redone when the font changes. The four fonts SHALL be loaded before the first measure, and a fit SHALL be redone when a font finishes loading. A face that cannot be loaded SHALL NOT keep the board from opening: the text SHALL be drawn with the rest of its stack (the system font) and fitted with it, and SHALL be fitted again if the face arrives later. The result of a fit SHALL be kept per font, so that two shapes with the same text and the same box in different fonts are fitted apart. The default font SHALL give the fits it gave before this change, and the measure SHALL continue to reach the core as data.
 
 #### Scenario: A long label is fitted again in a wider font
 - **WHEN** a Value Stream Crew holds a long label at the font size of 14 and the user gives it the font Caveat
@@ -165,3 +165,7 @@ The system SHALL measure the text of a shape with the font of the shape, so that
 #### Scenario: A Post-it keeps its text inside after a font change
 - **WHEN** a Post-it holds a long text and the user gives it the font Caveat
 - **THEN** all its text lies inside the Post-it and the Post-it is no smaller than before
+
+#### Scenario: A font that fails to load leaves the board usable
+- **WHEN** the woff2 files of the four fonts cannot be fetched and a `.ttufx` file whose Post-it holds the font Caveat is opened
+- **THEN** the board opens, the Post-it is drawn with the rest of its stack, the system font, and its text still fits inside the Post-it

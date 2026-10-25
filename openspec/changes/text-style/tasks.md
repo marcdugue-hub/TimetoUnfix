@@ -100,3 +100,9 @@ Order: failing tests first for every scenario (Vitest or `cargo test` where no b
 - [x] 12.2 Run `npx playwright test e2e/replay-fixtures.spec.ts --project=chromium` without `UPDATE_FIXTURES`: no fixture may change, since the default font path is untouched; if one does, treat it as a regression to explain.
 - [x] 12.3 Run the whole `npm run test:e2e` and fix every failure without skipping, weakening or deleting a test.
 - [x] 12.4 Commit with Conventional Commits on `change/text-style` and report the commands run, their results, the files changed, the sizes, the tests written and seen failing first, and any doubt. State in the commit why the existing tests of the base, shape and avatar toolbars and the avatar name bar changed (the button lists are now longer and the name bar has the two sub-menus), as `AGENTS.md` asks.
+
+## 13. A font face that cannot be loaded (review finding)
+
+- [x] 13.1 Add the scenario `A font that fails to load leaves the board usable` to `The measure and the fit follow the font` in the spec delta and the Playwright test of the same name to `e2e/text-style.spec.ts`: it aborts every woff2 with `context.route`, opens a `.ttufx` file whose Post-it holds Caveat and checks that the board opens, that the face is absent, and that the text is fitted with the rest of its stack and stays inside the Post-it. Run it and see it fail on `openFile`: the board never becomes ready.
+- [x] 13.2 Add the Vitest cases `never rejects when a face fails to load` and `never rejects when the wait for the faces fails` to `src/app/text/fonts.test.ts`; run them and see both fail with the `NetworkError`.
+- [ ] 13.3 Catch the failure of every `document.fonts.load` and of the `document.fonts.ready` wait in `loadFonts`, record why in design D3 and in the risks; verify the three tests pass and run the usual checks: `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit` and the full `npm run test:e2e`.

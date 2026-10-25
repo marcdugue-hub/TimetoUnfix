@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { FONTS, fontStack, SYSTEM_STACK } from './fonts'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { FONTS, fontStack, loadFonts, SYSTEM_STACK } from './fonts'
 
 /**
  * The catalogue of the four fonts bundled with the application (spec `text-style`, design D3). The
@@ -34,5 +34,36 @@ describe('The four bundled fonts', () => {
 		for (const stack of stacks) {
 			expect(stack).not.toMatch(/https?:|url\(|\/\//)
 		}
+	})
+})
+
+/**
+ * `loadFonts` runs before the first draw, so it must never reject: a woff2 that is missing, blocked
+ * or cut makes `document.fonts.load` reject with a `NetworkError`, and a rejection here kept the
+ * board from starting at all (spec `text-style`, design D3).
+ */
+describe('The loading of the fonts', () => {
+	afterEach(() => {
+		vi.unstubAllGlobals()
+	})
+
+	it('never rejects when a face fails to load', async () => {
+		const load = vi.fn(() => Promise.reject(new Error('NetworkError')))
+		vi.stubGlobal('document', { fonts: { load, ready: Promise.resolve() } })
+		await expect(loadFonts()).resolves.toBeUndefined()
+		// Every face is asked for, and one failure does not stop the others.
+		expect(load).toHaveBeenCalledTimes(14)
+	})
+
+	it('never rejects when the wait for the faces fails', async () => {
+		vi.stubGlobal('document', {
+			fonts: {
+				load: vi.fn(() => Promise.resolve([])),
+				get ready(): Promise<void> {
+					return Promise.reject(new Error('NetworkError'))
+				},
+			},
+		})
+		await expect(loadFonts()).resolves.toBeUndefined()
 	})
 })

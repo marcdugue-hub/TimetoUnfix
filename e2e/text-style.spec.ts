@@ -629,4 +629,32 @@ test.describe('The measure and the fit follow the font', () => {
 		expect(letters.x + letters.w).toBeLessThanOrEqual(box.x + box.width + 1)
 		expect(letters.y + letters.h).toBeLessThanOrEqual(box.y + box.height + 1)
 	})
+
+	test('A font that fails to load leaves the board usable', async ({ page, context }) => {
+		// A woff2 that cannot be fetched used to reject `loadFonts`, and the board never started
+		// (review finding). It now starts with the system stack, and the text is fitted again.
+		await context.route('**/*.woff2', (route) => route.abort())
+		const text = words(40)
+		const file = buildTtufx({
+			document: { shapes: [{ ...postIt('P', 100, 100, 200, 200, text), font: 'caveat' }] },
+		})
+		const opened = await openFile(page, file)
+		// The shape is drawn: the face it names never arrived, so the system stack draws it.
+		await expect(opened.getByTestId('text-P')).toBeVisible()
+		expect(await opened.evaluate(() => document.fonts.check('16px "Caveat"'))).toBe(false)
+		// The fit follows the font that is really drawn, and keeps the text inside the Post-it.
+		const expected = await opened.evaluate(
+			([t, w, h]) => window.__e2e?.fit('postIt', t, w, h) ?? null,
+			[text, 200, 200] as const,
+		)
+		expect(await fontSizeOf(opened, 'P')).toBe(expected)
+		const box = await opened.getByTestId('shape-P').boundingBox()
+		const letters = await letterBox(opened, 'P')
+		expect(box && letters).toBeTruthy()
+		if (!box || !letters) return
+		expect(letters.x).toBeGreaterThanOrEqual(box.x - 1)
+		expect(letters.y).toBeGreaterThanOrEqual(box.y - 1)
+		expect(letters.x + letters.w).toBeLessThanOrEqual(box.x + box.width + 1)
+		expect(letters.y + letters.h).toBeLessThanOrEqual(box.y + box.height + 1)
+	})
 })

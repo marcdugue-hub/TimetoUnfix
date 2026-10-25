@@ -89,7 +89,7 @@ FONTS = [
 ]
 ```
 
-plus `SYSTEM_STACK` (the exact stack of `.rich-text`), `fontStack(key: string | undefined)` (the system stack for absent or unknown keys) and `loadFonts()`. `loadFonts` calls `document.fonts.load('400 16px "Inter"')`, `'700 ...'`, `'italic 400 ...'` and `'italic 700 ...'` for every face that exists and awaits `document.fonts.ready`. `BoardGateway.create` awaits it before it builds the scene, so **the first measure always sees the loaded faces**. A `document.fonts` `loadingdone` listener (or `document.fonts.ready` in a dev reload) clears the fit cache and redraws the last delta, so a fit is redone when a face arrives late.
+plus `SYSTEM_STACK` (the exact stack of `.rich-text`), `fontStack(key: string | undefined)` (the system stack for absent or unknown keys) and `loadFonts()`. `loadFonts` calls `document.fonts.load('400 16px "Inter"')`, `'700 ...'`, `'italic 400 ...'` and `'italic 700 ...'` for every face that exists and awaits `document.fonts.ready`. `BoardGateway.create` awaits it before it builds the scene, so **the first measure always sees the loaded faces**. A `document.fonts` `loadingdone` listener (or `document.fonts.ready` in a dev reload) clears the fit cache and redraws the last delta, so a fit is redone when a face arrives late. **`loadFonts` never rejects**: each `load` and the `ready` wait catch their failure, because a woff2 that is missing, blocked or cut makes `load` reject with a `NetworkError` and a rejection there kept the board from starting at all. The board then opens with the system stack, and the `loadingdone` listener still refits the text if the face arrives later (review finding on the apply, covered by `A font that fails to load leaves the board usable`).
 
 Alternative rejected: loading only the fonts in use. The font menu draws every entry in its own font, so all four are needed as soon as a font menu can open; loading them once at start is simpler and makes the first measure right for a file that names a font.
 
@@ -175,6 +175,7 @@ Nobody could answer during the run, so these readings of the brief are recorded 
 
 - **About 375 KiB of fonts added to the package** → latin woff2 only, no woff, no network; the sizes are recorded above. The installed npm packages are devDependencies and never ship.
 - **A measure made before a font is ready** → `loadFonts` is awaited before the first scene; a late face clears the fit cache and redraws; the parity fixtures of the default font are untouched because the system stack is unchanged.
+- **A face that cannot be loaded** (a missing, blocked or cut woff2) → `loadFonts` catches the failure instead of rejecting, so the board still opens with the system stack and the text is fitted with it; the `loadingdone` listener refits the text if the face arrives later.
 - **A wider font overflows a text that has a stored height** → a font change carries the measured height for a kind whose text grows its shape (D5); a label is cut at its area as before, at a smaller fitted size.
 - **Two steps where a user may expect one** (a style choice during an editing session) → the brief allows either; this one keeps the style visible at once and its own undo step, and the reasons are in D9.
 - **A menu with a long font list in a short window** → the list scrolls, as the grid of faces and the disc palette do.
