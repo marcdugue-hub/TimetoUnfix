@@ -11,6 +11,7 @@ export interface MenuLabels {
 	showAll: string
 	quit: string
 	file: string
+	new: string
 	open: string
 	save: string
 	saveAs: string
@@ -39,6 +40,7 @@ export const LABELS: Record<'en' | 'fr', MenuLabels> = {
 		showAll: 'Show All',
 		quit: 'Quit',
 		file: 'File',
+		new: 'New',
 		open: 'Open...',
 		save: 'Save',
 		saveAs: 'Save As...',
@@ -65,6 +67,7 @@ export const LABELS: Record<'en' | 'fr', MenuLabels> = {
 		showAll: 'Tout afficher',
 		quit: 'Quitter',
 		file: 'Fichier',
+		new: 'Nouveau',
 		open: 'Ouvrir…',
 		save: 'Enregistrer',
 		saveAs: 'Enregistrer sous…',

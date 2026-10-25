@@ -1,0 +1,291 @@
+import {
+	AURA_OPACITY,
+	AURA_RADIUS,
+	canvasSize,
+	DOT_RADIUS,
+	prune,
+	RED,
+	RING_MS,
+	ringOpacity,
+	ringProgress,
+	ringRadius,
+	ringStroke,
+	TRAIL_MS,
+	trailAlpha,
+	trailWidth,
+} from './model'
+
+/** What the test hook reads of the mode: its state, the live trail points and the live rings. */
+export interface LaserReadout {
+	on: boolean
+	trailPoints: number
+	rings: number
+}
+
+export interface LaserPointerOptions {
+	/** The board area the overlay covers, in CSS pixels. */
+	area: HTMLElement
+	/** The overlay canvas, already in the page and stretched over the area. */
+	canvas: HTMLCanvasElement
+	/** A press outside the board that is not the laser tile's leaves the mode. */
+	onLeave: () => void
+	/** The clock, `performance.now` by default. */
+	now?: () => number
+}
+
+/** A point of the trail or a ring of a press, with the time it was recorded. */
+interface Point {
+	x: number
+	y: number
+	t: number
+}
+
+/** A full circle, in radians. */
+const TAU = Math.PI * 2
+
+/**
+ * The drawing and the input of the laser pointer mode (change `new-document-laser`, design D6 and
+ * D7). It lives in the page only: it draws on a canvas over the board area and listens on `window`
+ * in the capture phase, so that it sees a press before the board and the controls do. Nothing here
+ * reaches the core, the document, the file or the history.
+ *
+ * Input while the mode is on: a press on the board is consumed and makes a ring; a movement on the
+ * board is recorded and moves the dot; a press anywhere else — the laser tile excepted, whose own
+ * click toggles the mode — leaves the mode and is left to its control. Escape leaves. Every other
+ * key except Tab, and the clipboard events, are consumed. The wheel is not touched, so the camera
+ * keeps working.
+ */
+export class LaserPointer {
+	private readonly ctx: CanvasRenderingContext2D | null
+	private readonly points: Point[] = []
+	private readonly rings: Point[] = []
+	private readonly now: () => number
+	private readonly observer: ResizeObserver
+	private dot: Point | null = null
+	private frame = 0
+	private stopped = false
+
+	constructor(private readonly o: LaserPointerOptions) {
+		this.ctx = o.canvas.getContext('2d')
+		this.now = o.now ?? (() => performance.now())
+		this.resize()
+		this.observer = new ResizeObserver(() => this.resize())
+		this.observer.observe(o.area)
+		window.addEventListener('pointerdown', this.down, true)
+		window.addEventListener('pointermove', this.move, true)
+		window.addEventListener('pointerup', this.up, true)
+		window.addEventListener('click', this.click, true)
+		window.addEventListener('dblclick', this.click, true)
+		window.addEventListener('contextmenu', this.click, true)
+		window.addEventListener('keydown', this.key, true)
+		window.addEventListener('copy', this.clipboard, true)
+		window.addEventListener('cut', this.clipboard, true)
+		window.addEventListener('paste', this.clipboard, true)
+		this.frame = requestAnimationFrame(this.tick)
+	}
+
+	/** The live counts, pruned by the clock so that a read is never a stale number. */
+	read(): Omit<LaserReadout, 'on'> {
+		const now = this.now()
+		return {
+			trailPoints: prune(this.points, now, TRAIL_MS).length,
+			rings: prune(this.rings, now, RING_MS).length,
+		}
+	}
+
+	/** Stops the drawing and the input, and clears everything the mode recorded. */
+	stop(): void {
+		if (this.stopped) return
+		this.stopped = true
+		cancelAnimationFrame(this.frame)
+		this.observer.disconnect()
+		window.removeEventListener('pointerdown', this.down, true)
+		window.removeEventListener('pointermove', this.move, true)
+		window.removeEventListener('pointerup', this.up, true)
+		window.removeEventListener('click', this.click, true)
+		window.removeEventListener('dblclick', this.click, true)
+		window.removeEventListener('contextmenu', this.click, true)
+		window.removeEventListener('keydown', this.key, true)
+		window.removeEventListener('copy', this.clipboard, true)
+		window.removeEventListener('cut', this.clipboard, true)
+		window.removeEventListener('paste', this.clipboard, true)
+		this.points.length = 0
+		this.rings.length = 0
+		this.dot = null
+		const ctx = this.ctx
+		if (!ctx) return
+		const { canvas } = this.o
+		ctx.setTransform(1, 0, 0, 1, 0, 0)
+		ctx.clearRect(0, 0, canvas.width, canvas.height)
+	}
+
+	// ---------------------------------------------------------------- drawing
+
+	/** The backing store follows the board area and the device pixel ratio of the screen. */
+	private resize(): void {
+		const { area, canvas } = this.o
+		const rect = area.getBoundingClientRect()
+		const dpr = window.devicePixelRatio || 1
+		const size = canvasSize(rect, dpr)
+		canvas.width = size.width
+		canvas.height = size.height
+		const ctx = this.ctx
+		if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+	}
+
+	private readonly tick = (): void => {
+		if (this.stopped) return
+		this.draw(this.now())
+		this.frame = requestAnimationFrame(this.tick)
+	}
+
+	private draw(now: number): void {
+		const ctx = this.ctx
+		if (!ctx) return
+		const dpr = window.devicePixelRatio || 1
+		const { canvas } = this.o
+		ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+		ctx.clearRect(0, 0, canvas.width / dpr, canvas.height / dpr)
+		this.pruneAll(now)
+		this.drawTrail(ctx, now)
+		this.drawDot(ctx)
+		this.drawRings(ctx, now)
+		ctx.globalAlpha = 1
+	}
+
+	/** Drops the points and the rings of the lists that outlived their life. */
+	private pruneAll(now: number): void {
+		keep(this.points, prune(this.points, now, TRAIL_MS))
+		keep(this.rings, prune(this.rings, now, RING_MS))
+	}
+
+	private drawTrail(ctx: CanvasRenderingContext2D, now: number): void {
+		const points = this.points
+		ctx.strokeStyle = RED
+		ctx.lineCap = 'round'
+		ctx.lineJoin = 'round'
+		for (let i = 1; i < points.length; i++) {
+			const from = points[i - 1]
+			const to = points[i]
+			if (!from || !to) continue
+			const age = now - to.t
+			ctx.globalAlpha = trailAlpha(age)
+			ctx.lineWidth = trailWidth(age)
+			ctx.beginPath()
+			ctx.moveTo(from.x, from.y)
+			ctx.lineTo(to.x, to.y)
+			ctx.stroke()
+		}
+	}
+
+	private drawDot(ctx: CanvasRenderingContext2D): void {
+		const dot = this.dot
+		if (!dot) return
+		const aura = ctx.createRadialGradient(dot.x, dot.y, 0, dot.x, dot.y, AURA_RADIUS)
+		aura.addColorStop(0, RED)
+		aura.addColorStop(1, 'rgba(225, 29, 29, 0)')
+		ctx.globalAlpha = AURA_OPACITY
+		ctx.fillStyle = aura
+		ctx.beginPath()
+		ctx.arc(dot.x, dot.y, AURA_RADIUS, 0, TAU)
+		ctx.fill()
+		ctx.globalAlpha = 1
+		ctx.fillStyle = RED
+		ctx.beginPath()
+		ctx.arc(dot.x, dot.y, DOT_RADIUS, 0, TAU)
+		ctx.fill()
+	}
+
+	private drawRings(ctx: CanvasRenderingContext2D, now: number): void {
+		ctx.strokeStyle = RED
+		for (const ring of this.rings) {
+			const progress = ringProgress(now - ring.t)
+			ctx.globalAlpha = ringOpacity(progress)
+			ctx.lineWidth = ringStroke(progress)
+			ctx.beginPath()
+			ctx.arc(ring.x, ring.y, ringRadius(progress), 0, TAU)
+			ctx.stroke()
+		}
+	}
+
+	// ---------------------------------------------------------------- input
+
+	/** True when the event happened on the board itself (or inside one of its shapes). */
+	private onBoard(target: EventTarget | null): boolean {
+		return target instanceof Element && target.closest('[data-board]') !== null
+	}
+
+	/** True on the laser tile, whose own click is the one thing a press there does. */
+	private onLaserTile(target: EventTarget | null): boolean {
+		return target instanceof Element && target.closest('[data-laser-tile]') !== null
+	}
+
+	/** The position of a pointer event in the coordinates of the overlay. */
+	private point(e: { clientX: number; clientY: number }): { x: number; y: number } {
+		const rect = this.o.area.getBoundingClientRect()
+		return { x: e.clientX - rect.left, y: e.clientY - rect.top }
+	}
+
+	private readonly down = (e: PointerEvent): void => {
+		if (this.onBoard(e.target)) {
+			e.preventDefault()
+			e.stopPropagation()
+			if (e.button === 0) this.rings.push({ ...this.point(e), t: this.now() })
+			return
+		}
+		if (e.button !== 0) return
+		// The laser tile toggles its own state on click: leaving here would toggle twice.
+		if (this.onLaserTile(e.target)) return
+		// Any other press leaves the mode and reaches its control untouched.
+		this.o.onLeave()
+	}
+
+	private readonly move = (e: PointerEvent): void => {
+		// Over a control the dot goes away and neither the trail nor a ring grows there.
+		if (!this.onBoard(e.target)) {
+			this.dot = null
+			return
+		}
+		const point = { ...this.point(e), t: this.now() }
+		this.dot = point
+		this.points.push(point)
+		e.stopPropagation()
+	}
+
+	private readonly up = (e: PointerEvent): void => {
+		if (!this.onBoard(e.target)) return
+		e.preventDefault()
+		e.stopPropagation()
+	}
+
+	/** A press or a double press on the board opens nothing, and the board draws nothing. */
+	private readonly click = (e: MouseEvent): void => {
+		if (!this.onBoard(e.target)) return
+		e.preventDefault()
+		e.stopPropagation()
+	}
+
+	private readonly key = (e: KeyboardEvent): void => {
+		if (e.key === 'Escape') {
+			e.preventDefault()
+			e.stopPropagation()
+			this.o.onLeave()
+			return
+		}
+		// Tab is a focus move, not an editing key: the controls stay reachable with the keyboard.
+		if (e.key === 'Tab') return
+		e.preventDefault()
+		e.stopPropagation()
+	}
+
+	private readonly clipboard = (e: ClipboardEvent): void => {
+		e.preventDefault()
+		e.stopPropagation()
+	}
+}
+
+/** Makes `target` hold the items of `items`, in place, so that a live list keeps its identity. */
+function keep<T>(target: T[], items: T[]): void {
+	target.length = 0
+	target.push(...items)
+}

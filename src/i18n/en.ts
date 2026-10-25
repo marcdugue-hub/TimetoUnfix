@@ -5,8 +5,10 @@
  */
 export const en = {
 	'board.label': 'unFIX board',
+	'toolbar.new': 'New',
 	'toolbar.open': 'Open',
 	'toolbar.save': 'Save',
+	'toolbar.laser': 'Laser pointer',
 	'toolbar.commands': 'Commands',
 	'toolbar.palette': 'Shapes',
 	'toolbar.nonOverlap': 'Bases do not overlap',
@@ -20,6 +22,8 @@ export const en = {
 	'palette.family.crew': 'Crews',
 	'palette.family.person': 'Avatars',
 	'palette.family.note': 'Notes',
+	'palette.family.laser': 'Presentation',
+	'laser.hint': 'Press Esc to exit the laser pointer',
 	'kind.base': 'Fully Integrated Base',
 	'kind.baseStronglyAligned': 'Strongly Aligned Base',
 	'kind.baseLooselyAligned': 'Loosely Aligned Base',
@@ -96,6 +100,7 @@ export const en = {
 	'error.readFailed': 'This file could not be read.',
 	'error.windowBlocked': 'Your browser blocked the new window.',
 	'error.windowBlockedLink': 'Open the document',
+	'error.windowBlockedNewLink': 'Open the window',
 } as const
 
 export type Key = keyof typeof en

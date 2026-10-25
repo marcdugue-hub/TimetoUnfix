@@ -48,6 +48,14 @@ export interface HostAdapter {
 	 * gives a real window. It must open the window before it awaits anything.
 	 */
 	openInNewWindow(file: HostFile): Promise<'opened' | 'blocked'>
+	/**
+	 * Opens a window on a new, blank document (`document-file`, "Starting a new document in a new
+	 * window"). The window pulls no file, so the page starts on the starting board of
+	 * `starter-board`. The answer is `blocked` when the host refuses to open a window, so that the
+	 * page can offer a link that tries again from a click. It must open the window before it
+	 * awaits anything.
+	 */
+	newWindow(): Promise<'opened' | 'blocked'>
 	/** The document this window was opened for, if any; `null` for a window that starts blank. */
 	initialFile(): Promise<HostFile | null>
 }

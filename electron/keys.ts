@@ -1,5 +1,6 @@
 /** The commands of the menu that stand for a key of the page. */
 export const COMMANDS = [
+	'new',
 	'undo',
 	'redo',
 	'duplicate',
@@ -24,6 +25,8 @@ export interface KeyPress {
 export function keyFor(command: Command, platform: NodeJS.Platform): KeyPress {
 	const accel = platform === 'darwin' ? 'meta' : 'control'
 	switch (command) {
+		case 'new':
+			return { keyCode: 'N', modifiers: [accel] }
 		case 'undo':
 			return { keyCode: 'Z', modifiers: [accel] }
 		case 'redo':

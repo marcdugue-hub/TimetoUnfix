@@ -114,6 +114,8 @@ export interface UiState {
 	 * successful open.
 	 */
 	alert: Alert | null
+	/** The kind of window the browser blocked, which the link of the alert opens. */
+	blockedWindow: 'document' | 'blank' | null
 }
 
 function modsOf(e: {
@@ -154,8 +156,8 @@ export class BoardGateway {
 	/** The name of the file the document came from, or the name a first save suggests. */
 	private fileName = 'untitled.ttufx'
 	private alert: Alert | null = null
-	/** The valid file whose window the browser blocked, kept for the link of the alert. */
-	private blocked: HostFile | null = null
+	/** The valid file whose window the browser blocked, or the blank window New asked for. */
+	private blocked: { document: HostFile } | { blank: true } | null = null
 	private opens = 0
 	/** The last point of the board the pointer was over, in screen pixels relative to the board. */
 	private pointer: { x: number; y: number } | null = null
@@ -172,7 +174,7 @@ export class BoardGateway {
 		private readonly root: SVGSVGElement,
 		private readonly scene: Scene,
 		private readonly host: HostAdapter,
-		private readonly layout: TextLayout,
+		layout: TextLayout,
 	) {
 		this.overlay = new TextOverlay(
 			root.parentElement ?? document.body,
@@ -366,13 +368,27 @@ export class BoardGateway {
 	private async launch(file: HostFile): Promise<void> {
 		const answer = await this.host.openInNewWindow(file)
 		this.alert = answer === 'blocked' ? 'windowBlocked' : null
-		this.blocked = answer === 'blocked' ? file : null
+		this.blocked = answer === 'blocked' ? { document: file } : null
+		this.publish()
+	}
+
+	/**
+	 * New: a window on a blank document, from the host, which starts on the starting board of
+	 * `starter-board`. Nothing of this window changes: not the document, the history, the selection,
+	 * the armed tool or the camera. A window the browser blocks is offered as a link, as Open does.
+	 */
+	async newDocument(): Promise<void> {
+		const answer = await this.host.newWindow()
+		this.alert = answer === 'blocked' ? 'windowBlocked' : null
+		this.blocked = answer === 'blocked' ? { blank: true } : null
 		this.publish()
 	}
 
 	/** The link of the alert of a blocked window: tries again, from the click that follows it. */
 	openBlocked(): void {
-		if (this.blocked) void this.launch(this.blocked)
+		if (!this.blocked) return
+		if ('blank' in this.blocked) void this.newDocument()
+		else void this.launch(this.blocked.document)
 	}
 
 	/** The document this window was opened for: a fresh session on it, as Open used to give. */
@@ -757,6 +773,7 @@ export class BoardGateway {
 			tool: delta.tool ?? null,
 			zoom: delta.camera.zoom,
 			alert: this.alert,
+			blockedWindow: this.blocked ? ('document' in this.blocked ? 'document' : 'blank') : null,
 		}
 		for (const l of this.listeners) l(state)
 	}
@@ -936,13 +953,18 @@ export class BoardGateway {
 		const keydown = (e: KeyboardEvent) => {
 			const mods = modsOf(e)
 			const k = e.key.toLowerCase()
-			// Save and Open are the commands of the toolbar buttons, from the keyboard: the browser must
-			// not show its own dialog. With Shift, `s` is Save As, which has no button. The other Shift
-			// and Alt variants are other commands and stay as they are. They work wherever the focus is,
-			// in an open text too (Save ends the edit first).
-			if (mods.accel && !e.altKey && (k === 's' || (k === 'o' && !e.shiftKey))) {
+			// New, Save and Open are the commands of the toolbar buttons, from the keyboard: the
+			// browser must not show its own dialog or open a window of its own. With Shift, `s` is
+			// Save As, which has no button. The other Shift and Alt variants are other commands and
+			// stay as they are. They work wherever the focus is, in an open text too (Save ends the
+			// edit first).
+			if (mods.accel && !e.altKey && (k === 's' || ((k === 'o' || k === 'n') && !e.shiftKey))) {
 				e.preventDefault()
-				if (!e.repeat) void (k === 's' ? this.save(e.shiftKey ? 'saveAs' : 'save') : this.open())
+				if (!e.repeat) {
+					if (k === 's') void this.save(e.shiftKey ? 'saveAs' : 'save')
+					else if (k === 'o') void this.open()
+					else void this.newDocument()
+				}
 				return
 			}
 			// Enter and Space on a button or a menu entry press it: the board does not take them.

@@ -7,6 +7,7 @@ export function webHost(): HostAdapter {
 		openFile,
 		saveFile,
 		openInNewWindow,
+		newWindow,
 		initialFile,
 		locale: () => navigator.language,
 		openExternal: (url) => {
@@ -27,6 +28,19 @@ async function openInNewWindow(file: HostFile): Promise<'opened' | 'blocked'> {
 	if (!child) return 'blocked'
 	serveFile(window, child, file, location.origin)
 	return 'opened'
+}
+
+/**
+ * A new browser tab on this page for a blank document. `starter=1` asks the test hook to run the
+ * production start, which is what New promises and what a test can then observe through the UI;
+ * without the hook the flag is inert (`starter-board`). There is no `#open` mark: the child pulls
+ * no file. A browser may refuse the tab, and then the answer is `blocked`.
+ */
+async function newWindow(): Promise<'opened' | 'blocked'> {
+	const { origin, pathname, search } = location
+	const address = `${origin}${pathname}${search}${search ? '&' : '?'}starter=1`
+	const child = window.open(address, '_blank')
+	return child ? 'opened' : 'blocked'
 }
 
 /**

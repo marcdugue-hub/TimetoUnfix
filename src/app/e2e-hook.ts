@@ -1,5 +1,6 @@
 import type { Camera, Document, HistoryCounts, Input, Pt } from '../core-pkg/board'
 import type { BoardGateway, PerfStats } from './board/gateway'
+import type { LaserReadout } from './laser/LaserPointer'
 
 /**
  * Test-only hook. It exists only when the page is opened with `?e2e=1`. It has no dependency on
@@ -30,6 +31,8 @@ export interface E2EHook {
 	readAssets(): { id: string; mime: string; bytes: number[] }[]
 	/** How many opened files the core has answered, so that a test can wait for an Open. */
 	openCount(): number
+	/** The laser pointer mode: its state, the live trail points and the live rings, never a pixel. */
+	laser(): LaserReadout
 	eventLog(): Input[]
 	clearLog(): void
 	/** Feeds recorded events to the core as they are, without recording them again. */
@@ -61,7 +64,7 @@ export function isStarterRequested(): boolean {
 	return starterRequested(window.location.search)
 }
 
-export function exposeE2E(c: BoardGateway): void {
+export function exposeE2E(c: BoardGateway, laser: () => LaserReadout): void {
 	if (!isE2E()) return
 	window.__e2e = {
 		ready: true,
@@ -83,6 +86,7 @@ export function exposeE2E(c: BoardGateway): void {
 				bytes: Array.from(c.board.asset(a.id) ?? []),
 			})),
 		openCount: () => c.openCount(),
+		laser,
 		eventLog: () => c.eventLog(),
 		clearLog: () => c.clearLog(),
 		replay: (log) => c.replay(log),

@@ -6,6 +6,7 @@ const CHANNELS = {
 	openFile: 'ttufx:open-file',
 	saveFile: 'ttufx:save-file',
 	openInNewWindow: 'ttufx:open-in-new-window',
+	newWindow: 'ttufx:new-window',
 	initialFile: 'ttufx:initial-file',
 	openExternal: 'ttufx:open-external',
 }
@@ -30,6 +31,7 @@ contextBridge.exposeInMainWorld(
 			ipcRenderer.invoke(CHANNELS.saveFile, file, mode),
 		openInNewWindow: (file: unknown): Promise<unknown> =>
 			ipcRenderer.invoke(CHANNELS.openInNewWindow, file),
+		newWindow: (): Promise<unknown> => ipcRenderer.invoke(CHANNELS.newWindow),
 		initialFile: (): Promise<unknown> => ipcRenderer.invoke(CHANNELS.initialFile),
 		openExternal: (url: unknown): void => {
 			// Nothing comes back: a refused or failed address is the shell's business, not the page's.
