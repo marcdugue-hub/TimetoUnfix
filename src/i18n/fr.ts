@@ -7,8 +7,10 @@ import type { Key } from './en'
  */
 export const fr: Record<Key, string> = {
 	'board.label': 'Tableau unFIX',
+	'toolbar.new': 'Nouveau',
 	'toolbar.open': 'Ouvrir',
 	'toolbar.save': 'Enregistrer',
+	'toolbar.laser': 'Pointeur laser',
 	'toolbar.commands': 'Commandes',
 	'toolbar.palette': 'Formes',
 	'toolbar.nonOverlap': 'Les Bases ne se chevauchent pas',
@@ -22,6 +24,8 @@ export const fr: Record<Key, string> = {
 	'palette.family.crew': 'Crews',
 	'palette.family.person': 'Avatars',
 	'palette.family.note': 'Notes',
+	'palette.family.laser': 'Présentation',
+	'laser.hint': 'Appuyez sur Échap pour quitter le pointeur laser',
 	'kind.base': 'Base intégrée',
 	'kind.baseStronglyAligned': 'Base fortement alignée',
 	'kind.baseLooselyAligned': 'Base faiblement alignée',
@@ -98,4 +102,5 @@ export const fr: Record<Key, string> = {
 	'error.readFailed': "Ce fichier n'a pas pu être lu.",
 	'error.windowBlocked': 'Votre navigateur a bloqué la nouvelle fenêtre.',
 	'error.windowBlockedLink': 'Ouvrir le document',
+	'error.windowBlockedNewLink': 'Ouvrir la fenêtre',
 }

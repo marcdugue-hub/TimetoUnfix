@@ -28,6 +28,8 @@ redistributed in this repository.
 | `forum-seasonal.svg` | Seasonal Forum | `rainbow` | Lucide 1.55.0 | ISC |
 | `forum-technological.svg` | Technological Forum | `usb` | Lucide 1.55.0 | ISC |
 | `ui-open.svg` | Open command | `folder-open` | Lucide 1.55.0 | ISC |
+| `ui-new.svg` | New command | `file-plus` | Lucide 1.55.0 | ISC |
+| `ui-laser.svg` | Laser pointer tile | `mouse-pointer-click` | Lucide 1.55.0 | ISC |
 | `ui-save.svg` | Save command | `save` | Lucide 1.55.0 | ISC |
 | `ui-language.svg` | Language control | `languages` | Lucide 1.55.0 | ISC |
 | `ui-base-rule-on.svg` | Bases do not overlap switch, on | `ungroup` | Lucide 1.55.0 | ISC |

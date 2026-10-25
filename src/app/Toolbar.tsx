@@ -5,6 +5,7 @@ import { IconButton, UiIcon } from './IconButton'
 export interface ToolbarProps {
 	language: Language
 	t: (key: Key) => string
+	onNew: () => void
 	onOpen: () => void
 	onSave: () => void
 	/** The message of a refused file or of a blocked window, if one is to be shown. */
@@ -168,6 +169,7 @@ function LanguageControl({
 export function Toolbar({
 	language,
 	t,
+	onNew,
 	onOpen,
 	onSave,
 	alert,
@@ -183,70 +185,71 @@ export function Toolbar({
 	onLanguage,
 }: ToolbarProps) {
 	return (
-		<>
-			<div style={TOP_LEFT}>
-				<div role="toolbar" aria-label={t('toolbar.commands')} data-testid="toolbar" style={BAR}>
-					<IconButton label={t('toolbar.open')} testId="open-button" onClick={onOpen}>
-						<UiIcon name="ui-open" />
-					</IconButton>
-					<IconButton label={t('toolbar.save')} testId="save-button" onClick={onSave}>
-						<UiIcon name="ui-save" />
-					</IconButton>
-					<span style={SEPARATOR} />
-					<IconButton
-						label={t('toolbar.nonOverlap')}
-						testId="non-overlap-switch"
-						checked={nonOverlap}
-						onClick={() => onNonOverlap(!nonOverlap)}
-					>
-						<UiIcon name={nonOverlap ? 'ui-base-rule-on' : 'ui-base-rule-off'} />
-					</IconButton>
-					<IconButton
-						label={t('toolbar.memberNonOverlap')}
-						testId="member-resize-switch"
-						checked={memberNonOverlap}
-						onClick={() => onMemberNonOverlap(!memberNonOverlap)}
-					>
-						<UiIcon name={memberNonOverlap ? 'ui-member-rule-on' : 'ui-member-rule-off'} />
-					</IconButton>
-					<IconButton
-						label={t('toolbar.scaleMembers')}
-						testId="scale-members-switch"
-						checked={scaleMembers}
-						onClick={() => onScaleMembers(!scaleMembers)}
-					>
-						<UiIcon name={scaleMembers ? 'ui-scale-members-on' : 'ui-scale-members-off'} />
-					</IconButton>
-					<IconButton
-						label={t('toolbar.shadows')}
-						testId="shadows-switch"
-						checked={shadows}
-						onClick={() => onShadows(!shadows)}
-					>
-						<UiIcon name={shadows ? 'ui-shadows-on' : 'ui-shadows-off'} />
-					</IconButton>
-					<span style={SEPARATOR} />
-					<LanguageControl language={language} t={t} onLanguage={onLanguage} />
-				</div>
-				{alert && (
-					<div role="alert" data-testid="file-alert" style={ALERT}>
-						{alert}
-						{alertLink && (
-							<>
-								{' '}
-								<button
-									type="button"
-									data-testid="file-alert-link"
-									style={LINK}
-									onClick={alertLink.onClick}
-								>
-									{alertLink.label}
-								</button>
-							</>
-						)}
-					</div>
-				)}
+		<div style={TOP_LEFT}>
+			<div role="toolbar" aria-label={t('toolbar.commands')} data-testid="toolbar" style={BAR}>
+				<IconButton label={t('toolbar.new')} testId="new-button" onClick={onNew}>
+					<UiIcon name="ui-new" />
+				</IconButton>
+				<IconButton label={t('toolbar.open')} testId="open-button" onClick={onOpen}>
+					<UiIcon name="ui-open" />
+				</IconButton>
+				<IconButton label={t('toolbar.save')} testId="save-button" onClick={onSave}>
+					<UiIcon name="ui-save" />
+				</IconButton>
+				<span style={SEPARATOR} />
+				<IconButton
+					label={t('toolbar.nonOverlap')}
+					testId="non-overlap-switch"
+					checked={nonOverlap}
+					onClick={() => onNonOverlap(!nonOverlap)}
+				>
+					<UiIcon name={nonOverlap ? 'ui-base-rule-on' : 'ui-base-rule-off'} />
+				</IconButton>
+				<IconButton
+					label={t('toolbar.memberNonOverlap')}
+					testId="member-resize-switch"
+					checked={memberNonOverlap}
+					onClick={() => onMemberNonOverlap(!memberNonOverlap)}
+				>
+					<UiIcon name={memberNonOverlap ? 'ui-member-rule-on' : 'ui-member-rule-off'} />
+				</IconButton>
+				<IconButton
+					label={t('toolbar.scaleMembers')}
+					testId="scale-members-switch"
+					checked={scaleMembers}
+					onClick={() => onScaleMembers(!scaleMembers)}
+				>
+					<UiIcon name={scaleMembers ? 'ui-scale-members-on' : 'ui-scale-members-off'} />
+				</IconButton>
+				<IconButton
+					label={t('toolbar.shadows')}
+					testId="shadows-switch"
+					checked={shadows}
+					onClick={() => onShadows(!shadows)}
+				>
+					<UiIcon name={shadows ? 'ui-shadows-on' : 'ui-shadows-off'} />
+				</IconButton>
+				<span style={SEPARATOR} />
+				<LanguageControl language={language} t={t} onLanguage={onLanguage} />
 			</div>
-		</>
+			{alert && (
+				<div role="alert" data-testid="file-alert" style={ALERT}>
+					{alert}
+					{alertLink && (
+						<>
+							{' '}
+							<button
+								type="button"
+								data-testid="file-alert-link"
+								style={LINK}
+								onClick={alertLink.onClick}
+							>
+								{alertLink.label}
+							</button>
+						</>
+					)}
+				</div>
+			)}
+		</div>
 	)
 }

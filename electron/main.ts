@@ -80,8 +80,11 @@ const WINDOW_SIZE = { width: 1280, height: 800 }
  * starts blank.
  */
 function openWindow(document?: HandedFile, path?: string): BrowserWindow {
-	const focused = BrowserWindow.getFocusedWindow()
-	const from = focused?.getBounds()
+	// A new window cascades from the one that asked: the focused one, or the last one when the
+	// application is not active (a command of the page from a window the window server did not
+	// focus), so that it never lands exactly on top of that window.
+	const reference = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows().at(-1)
+	const from = reference?.getBounds()
 	const work = screen.getDisplayMatching(from ?? screen.getPrimaryDisplay().bounds).workArea
 	const win = new BrowserWindow({
 		...WINDOW_SIZE,

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ShapeDef } from '../core-pkg/board'
 import type { HostAdapter } from '../host'
 import { detectLanguage, type Key, type Language, translate } from '../i18n'
@@ -14,6 +14,8 @@ import {
 } from './board/gateway'
 import { CompositionPalette } from './CompositionPalette'
 import { exposeE2E, isE2E, isStarterRequested } from './e2e-hook'
+import { LaserLayer } from './laser/LaserLayer'
+import type { LaserPointer } from './laser/LaserPointer'
 import { Palette } from './Palette'
 import { starterDocument } from './starter'
 import { Toolbar } from './Toolbar'
@@ -27,6 +29,7 @@ const PALETTE_COLUMN = 128
 /** `host` is what the shell around the page gives (`main.tsx`): the desktop shell, or a plain browser. */
 export function BoardPage({ host }: { host: HostAdapter }) {
 	const svgRef = useRef<SVGSVGElement>(null)
+	const areaRef = useRef<HTMLDivElement>(null)
 	const gateway = useRef<BoardGateway | null>(null)
 	const [nonOverlap, setNonOverlap] = useState(true)
 	const [memberNonOverlap, setMemberNonOverlap] = useState(true)
@@ -35,6 +38,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	const [definitions, setDefinitions] = useState<readonly ShapeDef[]>([])
 	const [tool, setTool] = useState<string | null>(null)
 	const [alertCode, setAlertCode] = useState<Alert | null>(null)
+	const [blockedWindow, setBlockedWindow] = useState<'document' | 'blank' | null>(null)
 	const [session, setSession] = useState<EditSession | null>(null)
 	const [avatar, setAvatar] = useState<AvatarSession | null>(null)
 	const [base, setBase] = useState<BaseSession | null>(null)
@@ -44,6 +48,33 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	// The language is session state of the page: outside the document, the core and the history.
 	const [language, setLanguage] = useState<Language>(() => detectLanguage(host.locale()))
 	const t = (key: Key) => translate(language, key)
+
+	// The laser pointer is session state of the page too (`laser-pointer`, design D6): its state
+	// lives in a ref as well, so that the test hook reads the value of the click that just ran.
+	const [laser, setLaser] = useState(false)
+	const laserOn = useRef(false)
+	const laserPointer = useRef<LaserPointer | null>(null)
+	const setLaserMode = (on: boolean) => {
+		// Entering the mode closes an open text exactly as Escape does, and keeps its undo step.
+		if (on) gateway.current?.endEdit()
+		laserOn.current = on
+		setLaser(on)
+	}
+	const leaveLaser = useCallback(() => {
+		laserOn.current = false
+		setLaser(false)
+	}, [])
+	const registerLaserPointer = useCallback((pointer: LaserPointer | null) => {
+		laserPointer.current = pointer
+	}, [])
+	const readLaser = useCallback(() => {
+		const counts = laserPointer.current?.read()
+		return {
+			on: laserOn.current,
+			trailPoints: counts?.trailPoints ?? 0,
+			rings: counts?.rings ?? 0,
+		}
+	}, [])
 
 	useEffect(() => {
 		document.documentElement.lang = language
@@ -68,6 +99,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				setShadows(s.shadows)
 				setTool(s.tool)
 				setAlertCode(s.alert)
+				setBlockedWindow(s.blockedWindow)
 				setSession(s.editing)
 				setAvatar(s.avatar)
 				setBase(s.base)
@@ -86,14 +118,14 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					c.startBoard(base.defaultSize)
 				}
 			}
-			exposeE2E(c)
+			exposeE2E(c, readLaser)
 		})
 		return () => {
 			cancelled = true
 			detach?.()
 			unsubscribe?.()
 		}
-	}, [host])
+	}, [host, readLaser])
 
 	return (
 		<div
@@ -103,12 +135,14 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 			{/* The board has its own area, to the right of the palette column: the text editor and its
 			    toolbar are placed in it, so that they follow the board and not the page. */}
 			<div
+				ref={areaRef}
 				data-testid="board-area"
 				style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: PALETTE_COLUMN }}
 			>
 				<svg
 					ref={svgRef}
 					data-testid="board"
+					data-board=""
 					role="application"
 					aria-label={t('board.label')}
 					style={{
@@ -117,8 +151,13 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						height: '100%',
 						background: PAGE_BACKGROUND,
 						touchAction: 'none',
+						// Over the drawing area the mode replaces the system cursor with its dot.
+						cursor: laser ? 'none' : undefined,
 					}}
 				/>
+				{laser && (
+					<LaserLayer t={t} area={areaRef} onLeave={leaveLaser} onPointer={registerLaserPointer} />
+				)}
 				{session && !session.plain && <TextToolbar session={session} t={t} />}
 				{avatar && (
 					<AvatarToolbar
@@ -156,12 +195,20 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 			<Toolbar
 				language={language}
 				t={t}
+				onNew={() => void gateway.current?.newDocument()}
 				onOpen={() => void gateway.current?.open()}
 				onSave={() => void gateway.current?.save()}
 				alert={alertCode ? t(`error.${alertCode}`) : null}
 				alertLink={
 					alertCode === 'windowBlocked'
-						? { label: t('error.windowBlockedLink'), onClick: () => gateway.current?.openBlocked() }
+						? {
+								label: t(
+									blockedWindow === 'blank'
+										? 'error.windowBlockedNewLink'
+										: 'error.windowBlockedLink',
+								),
+								onClick: () => gateway.current?.openBlocked(),
+							}
 						: undefined
 				}
 				nonOverlap={nonOverlap}
@@ -179,6 +226,8 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				definitions={definitions}
 				tool={tool}
 				onTool={(kind) => gateway.current?.setTool(kind)}
+				laser={laser}
+				onLaser={setLaserMode}
 			/>
 		</div>
 	)

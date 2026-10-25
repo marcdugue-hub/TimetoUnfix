@@ -6,6 +6,7 @@ describe('The key a menu command stands for', () => {
 		expect(keyFor('undo', 'darwin')).toEqual({ keyCode: 'Z', modifiers: ['meta'] })
 		expect(keyFor('redo', 'darwin')).toEqual({ keyCode: 'Z', modifiers: ['meta', 'shift'] })
 		expect(keyFor('duplicate', 'darwin')).toEqual({ keyCode: 'D', modifiers: ['meta'] })
+		expect(keyFor('new', 'darwin')).toEqual({ keyCode: 'N', modifiers: ['meta'] })
 		expect(keyFor('save', 'darwin')).toEqual({ keyCode: 'S', modifiers: ['meta'] })
 		expect(keyFor('open', 'darwin')).toEqual({ keyCode: 'O', modifiers: ['meta'] })
 		expect(keyFor('saveAs', 'darwin')).toEqual({ keyCode: 'S', modifiers: ['meta', 'shift'] })
@@ -20,6 +21,7 @@ describe('The key a menu command stands for', () => {
 		for (const platform of ['win32', 'linux'] as const) {
 			expect(keyFor('undo', platform)).toEqual({ keyCode: 'Z', modifiers: ['control'] })
 			expect(keyFor('redo', platform)).toEqual({ keyCode: 'Y', modifiers: ['control'] })
+			expect(keyFor('new', platform)).toEqual({ keyCode: 'N', modifiers: ['control'] })
 			expect(keyFor('save', platform)).toEqual({ keyCode: 'S', modifiers: ['control'] })
 			expect(keyFor('saveAs', platform)).toEqual({ keyCode: 'S', modifiers: ['control', 'shift'] })
 			expect(keyFor('group', platform)).toEqual({ keyCode: 'G', modifiers: ['control'] })

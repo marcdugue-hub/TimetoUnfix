@@ -11,6 +11,7 @@ export interface TtufxApi {
 	openFile(): Promise<HostFile | null>
 	saveFile(file: Pick<HostFile, 'name' | 'bytes'>, mode: SaveMode): Promise<SavedFile | null>
 	openInNewWindow(file: HostFile): Promise<'opened' | 'blocked'>
+	newWindow(): Promise<'opened' | 'blocked'>
 	initialFile(): Promise<HostFile | null>
 	openExternal(url: string): void
 }
@@ -36,6 +37,7 @@ export function electronHost(api: TtufxApi | undefined = window.ttufx): HostAdap
 		openFile: () => api.openFile(),
 		saveFile: (file, mode) => api.saveFile(file, mode),
 		openInNewWindow: (file) => api.openInNewWindow(file),
+		newWindow: () => api.newWindow(),
 		initialFile: () => {
 			initial ??= api.initialFile()
 			return initial

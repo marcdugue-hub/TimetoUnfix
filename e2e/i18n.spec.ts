@@ -172,7 +172,7 @@ test.describe('unFIX terms are not translated', () => {
 				await openEditor(page)
 				const names = await page
 					.getByTestId('palette')
-					.locator('button')
+					.locator('button[data-testid^="palette-"]')
 					.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label')))
 				expect(names).toHaveLength(25)
 				expect(new Set(names).size).toBe(25)

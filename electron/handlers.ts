@@ -17,8 +17,8 @@ import type { Tokens, Windows } from './registry'
 export interface Shell {
 	windows: Windows
 	tokens: Tokens
-	/** Opens a window for a document; the page of that window pulls it. */
-	openWindow(document: { name: string; bytes: Uint8Array }, path: string | undefined): void
+	/** Opens a window for a document; the page of that window pulls it. No document: a blank one. */
+	openWindow(document?: { name: string; bytes: Uint8Array }, path?: string): void
 	/** The window names itself after its file (title, and on macOS the proxy icon). */
 	nameWindow(contents: WebContents, fileName: string, path: string): void
 }
@@ -92,6 +92,14 @@ export function registerIpc(shellState: Shell): void {
 		if (!file) refuse()
 		const path = file.ref ? tokens.take(file.ref) : undefined
 		shellState.openWindow({ name: file.name, bytes: file.bytes }, path)
+		return 'opened'
+	})
+
+	// A window on a new, blank document: no file, so its page runs the production start (the
+	// starting board of `starter-board`). The shell never blocks a window, but the answer keeps
+	// the type of `HostAdapter.newWindow` so the page needs no branch per host.
+	handle(CHANNELS.newWindow, () => {
+		shellState.openWindow()
 		return 'opened'
 	})
 

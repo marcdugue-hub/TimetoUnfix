@@ -7,6 +7,8 @@
  * design D5). The keys of the kinds come from their definitions and are not listed here.
  */
 export const UI_ICON_KEYS = [
+	'ui-new',
+	'ui-laser',
 	'ui-open',
 	'ui-save',
 	'ui-language',

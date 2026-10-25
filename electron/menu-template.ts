@@ -65,6 +65,7 @@ export function menuTemplate(o: MenuOptions): MenuItem[] {
 		{
 			label: l.file,
 			submenu: [
+				command('new', l.new, o),
 				command('open', l.open, o),
 				{ type: 'separator' },
 				command('save', l.save, o),

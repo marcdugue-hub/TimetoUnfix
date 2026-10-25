@@ -29,7 +29,7 @@ test.describe('Every kind has a definition', () => {
 	test('The palette lists the defined kinds', async ({ page }) => {
 		const keys = await page
 			.getByTestId('palette')
-			.locator('button')
+			.locator('button[data-testid^="palette-"]')
 			.evaluateAll((nodes) =>
 				nodes.map((n) => n.getAttribute('data-testid')?.replace('palette-', '') ?? ''),
 			)
@@ -47,6 +47,8 @@ test.describe('Every kind has a definition', () => {
 			['palette-group-crew', 7],
 			['palette-group-person', 1],
 			['palette-group-note', 2],
+			// The laser pointer tile is not a kind: its own group closes the palette.
+			['palette-group-laser', 1],
 		])
 		expect(keys.slice(0, 4)).toEqual([
 			'base',

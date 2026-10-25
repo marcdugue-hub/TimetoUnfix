@@ -106,3 +106,29 @@ describe('The application menu', () => {
 		expect(topLabels(build({ packaged: true }))).not.toContain('View')
 	})
 })
+
+describe('The File menu starts a new document', () => {
+	const build = (o: Partial<Parameters<typeof menuTemplate>[0]> = {}) =>
+		menuTemplate({
+			labels: LABELS.en,
+			platform: 'linux',
+			packaged: false,
+			appName: 'unFIX board',
+			send: () => {},
+			...o,
+		})
+
+	it('The File menu shows the accelerator of New', () => {
+		const items = byId(build())
+		expect(items.get('new')?.accelerator).toBe('CmdOrCtrl+N')
+		expect(items.get('new')?.registerAccelerator).toBe(false)
+		const file = build().find((item) => item.label === 'File')
+		const submenu = Array.isArray(file?.submenu) ? file.submenu : []
+		expect(submenu[0]?.id).toBe('new')
+		const sent: string[] = []
+		const clicked = byId(build({ send: (id) => sent.push(id) }))
+		const click = clicked.get('new')?.click as (() => void) | undefined
+		click?.()
+		expect(sent).toEqual(['new'])
+	})
+})

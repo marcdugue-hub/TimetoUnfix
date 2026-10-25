@@ -7,7 +7,15 @@ import { stubDialogs } from './helpers/dialogs'
 import { stubOpenExternal } from './helpers/external'
 
 /** The functions the preload hands the page (`window.ttufx`): those of the host adapter, nothing else. */
-const API = ['initialFile', 'locale', 'openExternal', 'openFile', 'openInNewWindow', 'saveFile']
+const API = [
+	'initialFile',
+	'locale',
+	'newWindow',
+	'openExternal',
+	'openFile',
+	'openInNewWindow',
+	'saveFile',
+]
 
 test.describe('The page is isolated from the system', () => {
 	test('The page has no Node.js', async () => {
