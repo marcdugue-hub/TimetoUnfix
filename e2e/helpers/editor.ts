@@ -417,3 +417,79 @@ export async function drawnOrder(page: Page): Promise<string[]> {
 		.locator('[data-shape-id]')
 		.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-shape-id') ?? ''))
 }
+
+/**
+ * One guide line as the page draws it (`alignment-guides`, design D6): its orientation, the line
+ * (`at`) and its span on the cross axis, in document coordinates, and its order in the layer.
+ */
+export interface GuideLineReadout {
+	testId: string
+	index: number
+	axis: string
+	at: number
+	from: number
+	to: number
+}
+
+/** One size marker of a match: its value and the two boxes it is drawn on, in document coordinates. */
+export interface SizeMarkerReadout {
+	testId: string
+	index: number
+	axis: string
+	value: number
+	/** One entry per box (`data-box="0"` and `"1"`): the line along its edge. */
+	lines: { box: number; at: number; from: number; to: number }[]
+	/** The end ticks, two per box. */
+	ticks: number
+}
+
+export interface GuidesReadout {
+	lines: GuideLineReadout[]
+	sizes: SizeMarkerReadout[]
+}
+
+/**
+ * The guides the page draws, read from the DOM of the guides layer by `data-testid` and never from
+ * pixels (`alignment-guides`, design D6). Empty lists when no guide is drawn.
+ */
+export async function readGuides(page: Page): Promise<GuidesReadout> {
+	return page.getByTestId('board').evaluate((root) => {
+		const layer = root.querySelector('[data-testid="guides"]')
+		const num = (el: Element | null, attribute: string) =>
+			Number(el?.getAttribute(attribute) ?? Number.NaN)
+		const coordinates = (el: Element) => ({
+			at: num(el, 'data-at'),
+			from: num(el, 'data-from'),
+			to: num(el, 'data-to'),
+		})
+		const lines = layer
+			? [...layer.children]
+					.filter((n) => n.getAttribute('data-testid')?.startsWith('guide-line-'))
+					.map((n, index) => ({
+						testId: n.getAttribute('data-testid') ?? '',
+						index,
+						axis: n.getAttribute('data-axis') ?? '',
+						...coordinates(n),
+					}))
+			: []
+		const sizes = layer
+			? [...layer.children]
+					.filter((n) => n.getAttribute('data-testid')?.startsWith('guide-size-'))
+					.map((n, index) => {
+						const markers = [...n.querySelectorAll('[data-part="line"]')].map((el) => ({
+							box: Number(el.getAttribute('data-box') ?? Number.NaN),
+							...coordinates(el),
+						}))
+						return {
+							testId: n.getAttribute('data-testid') ?? '',
+							index,
+							axis: n.getAttribute('data-axis') ?? '',
+							value: num(n, 'data-value'),
+							lines: markers,
+							ticks: n.querySelectorAll('[data-part="tick"]').length,
+						}
+					})
+			: []
+		return { lines, sizes }
+	})
+}

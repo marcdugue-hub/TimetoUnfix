@@ -1,22 +1,27 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import {
+	bar,
 	base,
 	buildTtufx,
 	click,
 	drag,
 	editingId,
 	editorText,
+	moveTo,
 	openEditor,
 	openFile,
 	openFileRefused,
 	postIt,
+	press,
 	pressEscape,
 	pressedTools,
 	readDocument,
+	readGuides,
 	readShape,
 	readShapes,
 	readTtufx,
+	release,
 	saveFile,
 	seed,
 	selectedIds,
@@ -64,6 +69,7 @@ const scaleSwitch = (page: Page) => page.getByTestId('scale-members-switch')
 const shadowsSwitch = (page: Page) => page.getByTestId('shadows-switch')
 const gridToggle = (page: Page) => page.getByTestId('grid-toggle')
 const snapToggle = (page: Page) => page.getByTestId('snap-toggle')
+const guidesSwitch = (page: Page) => page.getByTestId('guides-toggle')
 const tooltip = (page: Page) => page.getByRole('tooltip')
 
 async function chooseLanguage(page: Page, name: string): Promise<void> {
@@ -93,8 +99,8 @@ test.describe('The toolbar shows icons, not text', () => {
 		const names = await page
 			.locator('[data-testid="toolbar"] button, [data-testid="palette"] button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label') ?? ''))
-		// New, Open, Save, six switches and the language control; 25 shape tiles and the laser tile.
-		expect(names).toHaveLength(10 + 26)
+		// New, Open, Save, seven switches and the language control; 25 shape tiles and the laser tile.
+		expect(names).toHaveLength(11 + 26)
 		expect(names.every((n) => n.trim() !== '')).toBe(true)
 		await expect(page.getByRole('button', { name: 'New', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Open', exact: true })).toBeVisible()
@@ -102,11 +108,11 @@ test.describe('The toolbar shows icons, not text', () => {
 		await expect(paletteButtons(page)).toHaveCount(26)
 		expect(await tiles(page).count()).toBe(25)
 		const switches = page.getByRole('switch')
-		await expect(switches).toHaveCount(6)
+		await expect(switches).toHaveCount(7)
 		const labels = await switches.evaluateAll((nodes) =>
 			nodes.map((n) => n.getAttribute('aria-label')),
 		)
-		expect(new Set(labels).size).toBe(6)
+		expect(new Set(labels).size).toBe(7)
 	})
 
 	test('The names follow the language', async ({ browser }) => {
@@ -117,6 +123,7 @@ test.describe('The toolbar shows icons, not text', () => {
 		await expect(page.getByTestId('open-button')).toHaveAttribute('aria-label', 'Ouvrir')
 		await expect(gridToggle(page)).toHaveAttribute('aria-label', 'Afficher la grille')
 		await expect(snapToggle(page)).toHaveAttribute('aria-label', 'Aligner sur la grille')
+		await expect(guidesSwitch(page)).toHaveAttribute('aria-label', "Repères d'alignement")
 		await chooseLanguage(page, 'English')
 		await expect(page.getByTestId('new-button')).toHaveAttribute('aria-label', 'New')
 		await expect(page.getByTestId('open-button')).toHaveAttribute('aria-label', 'Open')
@@ -127,6 +134,7 @@ test.describe('The toolbar shows icons, not text', () => {
 		await expect(shadowsSwitch(page)).toHaveAttribute('aria-label', 'Shapes cast a shadow')
 		await expect(gridToggle(page)).toHaveAttribute('aria-label', 'Show the grid')
 		await expect(snapToggle(page)).toHaveAttribute('aria-label', 'Snap to the grid')
+		await expect(guidesSwitch(page)).toHaveAttribute('aria-label', 'Alignment guides')
 		await expect(languageButton(page)).toHaveAttribute('aria-label', 'Language')
 		await page.getByTestId('save-button').hover()
 		await expect(tooltip(page)).toHaveText('Save')
@@ -458,6 +466,29 @@ test.describe('The toolbar commands keep their behavior', () => {
 		expect(((await shadowsSwitch(page).textContent()) ?? '').trim()).toBe('')
 	})
 
+	test('The guides switch shows its state with the icon', async ({ page }) => {
+		const before = await drawing(guidesSwitch(page))
+		await expect(guidesSwitch(page)).toHaveAttribute('aria-checked', 'true')
+		await guidesSwitch(page).click()
+		await expect(guidesSwitch(page)).toHaveAttribute('aria-checked', 'false')
+		expect(await drawing(guidesSwitch(page))).not.toBe(before)
+		expect(((await guidesSwitch(page).textContent()) ?? '').trim()).toBe('')
+	})
+
+	test('The guides switch turns the guides off', async ({ page }) => {
+		await seed(page, {
+			shapes: [bar('A', undefined, 100, 100, 100, 40), bar('B', undefined, 500, 300, 60, 40)],
+		})
+		await guidesSwitch(page).click()
+		await expect(guidesSwitch(page)).toHaveAttribute('aria-checked', 'false')
+		await press(page, { x: 150, y: 120 })
+		await moveTo(page, { x: 554, y: 120 })
+		expect((await readShape(page, 'A')).x).toBe(504)
+		expect((await readGuides(page)).lines).toEqual([])
+		await release(page)
+		expect((await readDocument(page)).settings?.guides).toBe(false)
+	})
+
 	test('The member scaling switch turns the rule off', async ({ page }) => {
 		await seed(page, {
 			shapes: [
@@ -612,17 +643,18 @@ test.describe('The grid and the magnet are two switches in the toolbar', () => {
 			memberSwitch(page),
 			scaleSwitch(page),
 			shadowsSwitch(page),
+			guidesSwitch(page),
 			gridToggle(page),
 			snapToggle(page),
 		]
-		await expect(page.getByRole('switch')).toHaveCount(6)
+		await expect(page.getByRole('switch')).toHaveCount(7)
 		for (const [i, s] of switches.entries()) {
-			await expect(s).toHaveAttribute('aria-checked', i < 4 ? 'true' : 'false')
+			await expect(s).toHaveAttribute('aria-checked', i < 5 ? 'true' : 'false')
 		}
 		const names = await Promise.all(switches.map((s) => s.getAttribute('aria-label')))
 		const drawings = await Promise.all(switches.map((s) => drawing(s)))
-		expect(new Set(names).size).toBe(6)
-		expect(new Set(drawings).size).toBe(6)
+		expect(new Set(names).size).toBe(7)
+		expect(new Set(drawings).size).toBe(7)
 	})
 
 	test('Pressing a toggle leaves the other switches as they were', async ({ page }) => {

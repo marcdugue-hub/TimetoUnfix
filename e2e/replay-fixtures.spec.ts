@@ -307,6 +307,7 @@ function withDefaults<T extends { document: Document }>(state: T): T {
 		shadows: true,
 		grid: false,
 		snap: false,
+		guides: true,
 		...state.document.settings,
 	}
 	return { ...state, document: { nextId: 0, assets: [], ...state.document, settings } }

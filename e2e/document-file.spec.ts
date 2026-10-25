@@ -14,6 +14,7 @@ import {
 	isMac,
 	keyCanceled,
 	manifestOf,
+	moveTo,
 	NOW,
 	openEditor,
 	openFile,
@@ -23,14 +24,17 @@ import {
 	outlineOf,
 	part,
 	postIt,
+	press,
 	readAssets,
 	readCamera,
 	readDocument,
 	readGrid,
+	readGuides,
 	readHistory,
 	readShape,
 	readShapes,
 	readTtufx,
+	release,
 	saveFile,
 	screenBox,
 	seed,
@@ -256,6 +260,42 @@ test.describe('Opening a document in a new window', () => {
 		const file = await saveFile(page)
 		const opened = await openFile(page, file.bytes, file.name)
 		await expect(opened.getByTestId('non-overlap-switch')).toHaveAttribute('aria-checked', 'false')
+	})
+
+	test('The guides setting survives a save and an open', async ({ page }) => {
+		await seed(page, {
+			shapes: [bar('A', undefined, 100, 100, 100, 40), bar('B', undefined, 500, 300, 60, 40)],
+		})
+		await page.getByTestId('guides-toggle').click()
+		await expect(page.getByTestId('guides-toggle')).toHaveAttribute('aria-checked', 'false')
+		const file = await saveFile(page)
+		const opened = await openFile(page, file.bytes, file.name)
+		await expect(opened.getByTestId('guides-toggle')).toHaveAttribute('aria-checked', 'false')
+		expect((await readDocument(opened)).settings?.guides).toBe(false)
+		// A shape dragged to an alignment there neither snaps nor draws a guide.
+		await press(opened, { x: 150, y: 120 })
+		await moveTo(opened, { x: 554, y: 120 })
+		expect((await readShape(opened, 'A')).x).toBe(504)
+		expect((await readGuides(opened)).lines).toEqual([])
+		await release(opened)
+	})
+
+	test('A file without the guides setting opens with the guides on', async ({ page }) => {
+		const opened = await openFile(
+			page,
+			buildTtufx({
+				document: {
+					shapes: [bar('A', undefined, 100, 100, 100, 40), bar('B', undefined, 500, 300, 60, 40)],
+					settings: { nonOverlap: true },
+				},
+			}),
+		)
+		await expect(opened.getByTestId('guides-toggle')).toHaveAttribute('aria-checked', 'true')
+		await press(opened, { x: 150, y: 120 })
+		await moveTo(opened, { x: 554, y: 120 })
+		expect((await readShape(opened, 'A')).x).toBe(500)
+		expect((await readGuides(opened)).lines).toHaveLength(1)
+		await release(opened)
 	})
 
 	test('Open starts a fresh session in the new window', async ({ page }) => {

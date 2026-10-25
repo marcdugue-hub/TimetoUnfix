@@ -37,6 +37,7 @@ const FRENCH = {
 	shadows: 'Les formes projettent une ombre',
 	grid: 'Afficher la grille',
 	snap: 'Aligner sur la grille',
+	guides: "Repères d'alignement",
 	language: 'Langue',
 }
 const ENGLISH = {
@@ -51,6 +52,7 @@ const ENGLISH = {
 	shadows: 'Shapes cast a shadow',
 	grid: 'Show the grid',
 	snap: 'Snap to the grid',
+	guides: 'Alignment guides',
 	language: 'Language',
 }
 
@@ -63,6 +65,7 @@ async function expectLabels(page: Page, labels: typeof FRENCH): Promise<void> {
 	expect(await name(page, 'shadows-switch')).toBe(labels.shadows)
 	expect(await name(page, 'grid-toggle')).toBe(labels.grid)
 	expect(await name(page, 'snap-toggle')).toBe(labels.snap)
+	expect(await name(page, 'guides-toggle')).toBe(labels.guides)
 	expect(await name(page, 'language-button')).toBe(labels.language)
 	expect(await name(page, 'palette-base')).toBe(labels.base)
 	expect(await name(page, 'palette-crewGovernance')).toBe(labels.crew)
