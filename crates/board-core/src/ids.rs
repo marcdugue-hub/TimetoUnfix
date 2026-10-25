@@ -50,6 +50,8 @@ mod tests {
             avatar: None,
             fill: None,
             icon_fill: None,
+            font: None,
+            text_color: None,
             text_fit: false,
             group: None,
         }

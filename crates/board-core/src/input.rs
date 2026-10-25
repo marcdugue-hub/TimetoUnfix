@@ -186,6 +186,29 @@ pub enum Input {
         fill: Option<String>,
         t: f64,
     },
+    /// The font of the only selected shape whose kind carries text (spec `text-style`, design D2):
+    /// a key the page knows, or none for the system font. `min_height` is the height the page
+    /// measured for the new font, applied by the rule of `CommitText` for a Post-it or a free text;
+    /// it is ignored when missing, not finite or not positive. One history entry; nothing for two
+    /// shapes, for a gesture in progress, for a kind with no text, or for the current font. Unlike
+    /// `SetIconFill` it is accepted while a text is open, so that the choice shows at once.
+    #[serde(rename_all = "camelCase")]
+    SetFont {
+        #[serde(default)]
+        font: Option<String>,
+        #[serde(default)]
+        min_height: f64,
+        t: f64,
+    },
+    /// The colour of the text of the only selected shape whose kind carries text: a colour, or
+    /// Automatic when absent or empty. Same rules as `SetFont`, and a colour never changes a
+    /// height.
+    #[serde(rename_all = "camelCase")]
+    SetTextColor {
+        #[serde(default)]
+        color: Option<String>,
+        t: f64,
+    },
     /// What Enter does: opens the text of the only selected shape. The Name button of a toolbar
     /// sends it, so that the log does not say a key was pressed that was not.
     #[serde(rename_all = "camelCase")]

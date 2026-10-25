@@ -9,11 +9,13 @@ use super::{Editor, Gesture};
 use crate::geometry::{BoxSpec, Poly, Pt, distance_to_outline, point_in_convex, rect_polygon};
 use crate::history::{Entry, Op};
 
-/// The size the page reported for the drawn text of a shape, and the text it measured. It is used
-/// only while the shape still has that text.
+/// The size the page reported for the drawn text of a shape, the text it measured and the font it
+/// measured it in. It is used only while the shape still has that text and that font.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct Extent {
     text: String,
+    /// The font key of the shape at the measure, or `None` for the system font.
+    font: Option<String>,
     w: f64,
     h: f64,
 }
@@ -93,6 +95,7 @@ impl Editor {
             id,
             Extent {
                 text: text.to_owned(),
+                font: shape.font.clone(),
                 w,
                 h,
             },
@@ -100,8 +103,8 @@ impl Editor {
     }
 
     /// Settles the extents after a step and returns the shapes the page must measure. An extent
-    /// is dropped with its shape and when the text it was measured for is gone; a shape is listed
-    /// once for each text it has.
+    /// is dropped with its shape and when the text it was measured for, or the font, is gone; a
+    /// shape is listed once for each text and font it has (a font change gives a new width).
     pub(super) fn settle_extents(
         &mut self,
         changed: &[Shape],
@@ -114,17 +117,20 @@ impl Editor {
         let mut measure = Vec::new();
         for s in changed {
             let text = s.text.as_deref().filter(|t| !t.is_empty());
+            let font = s.font.as_deref();
             if self
                 .extents
                 .get(&s.id)
-                .is_some_and(|x| Some(x.text.as_str()) != text)
+                .is_some_and(|x| Some(x.text.as_str()) != text || x.font.as_deref() != font)
             {
                 self.extents.remove(&s.id);
             }
             match text {
                 Some(t) if asks_extent(&s.kind) => {
-                    if self.asked.get(&s.id).map(String::as_str) != Some(t) {
-                        self.asked.insert(s.id.clone(), t.to_owned());
+                    // The key is the font and the text: a change of either asks for a measure.
+                    let key = format!("{}|{t}", font.unwrap_or(""));
+                    if self.asked.get(&s.id) != Some(&key) {
+                        self.asked.insert(s.id.clone(), key);
                         measure.push(s.id.clone());
                     }
                 }

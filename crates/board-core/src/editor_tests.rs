@@ -19,6 +19,8 @@ fn shape(id: &str, kind: &str, parent: Option<&str>, b: (f64, f64, f64, f64)) ->
         avatar: None,
         fill: None,
         icon_fill: None,
+        font: None,
+        text_color: None,
         text_fit: false,
         group: None,
     }
@@ -3240,4 +3242,244 @@ fn a_copy_carries_the_icon_fill() {
     assert_eq!(fragment.shapes[0].icon_fill.as_deref(), Some("#7a487c"));
     let json = serde_json::to_string(&fragment).unwrap();
     assert!(json.contains(r##""iconFill":"#7a487c""##), "{json}");
+}
+
+// ---------------------------------------------- the font and the text colour (text-style)
+
+fn set_font(e: &mut Editor, font: Option<&str>, min_height: f64) {
+    e.handle(Input::SetFont {
+        font: font.map(str::to_owned),
+        min_height,
+        t: 0.0,
+    });
+}
+
+fn set_text_color(e: &mut Editor, color: Option<&str>) {
+    e.handle(Input::SetTextColor {
+        color: color.map(str::to_owned),
+        t: 0.0,
+    });
+}
+
+/// A Post-it, a free text and a Governance Crew, laid out apart.
+fn text_world() -> Editor {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("P", "postIt", None, (100.0, 100.0, 120.0, 120.0)),
+            shape("X", "text", None, (300.0, 100.0, 200.0, 20.8)),
+            shape("C", "crewGovernance", None, (100.0, 400.0, 452.0, 44.0)),
+        ],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    e
+}
+
+#[test]
+fn setting_the_font_records_one_entry() {
+    let mut e = text_world();
+    e.selection = vec![id("P")];
+    let before = get(&e, "P").clone();
+    let order = ids_in_paint_order(&e);
+    let steps = e.undo_count();
+
+    set_font(&mut e, Some("caveat"), 0.0);
+
+    let after = get(&e, "P");
+    assert_eq!(after.font.as_deref(), Some("caveat"));
+    assert_eq!(after.id, before.id);
+    assert_eq!(after.kind, before.kind);
+    assert_eq!(box4(after), box4(&before), "no measure handed over");
+    assert_eq!(after.text, before.text);
+    assert_eq!(sel(&e), ["P"]);
+    assert_eq!(e.undo_count(), steps + 1);
+    assert_eq!(ids_in_paint_order(&e), order);
+}
+
+#[test]
+fn setting_the_current_font_records_nothing() {
+    let mut e = text_world();
+    e.selection = vec![id("P")];
+    set_font(&mut e, Some("lora"), 0.0);
+    let before = e.document().clone();
+    let steps = e.undo_count();
+
+    set_font(&mut e, Some("lora"), 0.0);
+
+    assert_eq!(e.document(), &before);
+    assert_eq!(e.undo_count(), steps);
+    // The default font is "no font": choosing it clears the field, one step.
+    set_font(&mut e, None, 0.0);
+    assert_eq!(get(&e, "P").font, None);
+    assert_eq!(e.undo_count(), steps + 1);
+}
+
+#[test]
+fn the_font_input_ignores_two_shapes_and_a_gesture() {
+    let mut e = text_world();
+    // Two shapes selected: no toolbar, no change.
+    e.selection = vec![id("P"), id("C")];
+    set_font(&mut e, Some("caveat"), 0.0);
+    assert!(e.document().shapes.iter().all(|s| s.font.is_none()));
+    assert_eq!(e.undo_count(), 0);
+
+    // A gesture in progress (the press on the shape is still held).
+    e.selection = vec![id("P")];
+    down(&mut e, 150.0, 150.0, mods());
+    set_font(&mut e, Some("caveat"), 0.0);
+    assert_eq!(get(&e, "P").font, None);
+    up(&mut e, 150.0, 150.0);
+    assert_eq!(e.undo_count(), 0);
+}
+
+#[test]
+fn the_font_input_is_accepted_while_a_text_is_open() {
+    let mut e = text_world();
+    e.selection = vec![id("P")];
+    key(&mut e, "enter", mods());
+    assert_eq!(e.editing, Some(id("P")));
+
+    set_font(&mut e, Some("inter"), 0.0);
+    assert_eq!(get(&e, "P").font.as_deref(), Some("inter"));
+    assert_eq!(e.undo_count(), 1);
+    assert_eq!(e.editing, Some(id("P")), "the session stays open");
+}
+
+#[test]
+fn a_font_change_sets_the_height_of_a_growing_text() {
+    let mut e = text_world();
+    // The auto free text takes the measured height exactly, larger or smaller.
+    e.selection = vec![id("X")];
+    set_font(&mut e, Some("caveat"), 62.4);
+    close(get(&e, "X").h, 62.4);
+    set_font(&mut e, Some("lora"), 20.8);
+    close(get(&e, "X").h, 20.8);
+    // A Post-it only grows.
+    e.selection = vec![id("P")];
+    set_font(&mut e, Some("caveat"), 40.0);
+    close(get(&e, "P").h, 120.0);
+    set_font(&mut e, Some("lora"), 180.0);
+    close(get(&e, "P").h, 180.0);
+    // A label never changes the size of its shape.
+    e.selection = vec![id("C")];
+    set_font(&mut e, Some("caveat"), 400.0);
+    close(get(&e, "C").h, 44.0);
+}
+
+#[test]
+fn setting_the_text_color_records_one_entry() {
+    let mut e = text_world();
+    e.selection = vec![id("P")];
+    let before = get(&e, "P").clone();
+    let steps = e.undo_count();
+
+    set_text_color(&mut e, Some("#7a487c"));
+
+    let after = get(&e, "P");
+    assert_eq!(after.text_color.as_deref(), Some("#7a487c"));
+    assert_eq!(
+        box4(after),
+        box4(&before),
+        "a colour never changes a height"
+    );
+    assert_eq!(after.font, before.font);
+    assert_eq!(e.undo_count(), steps + 1);
+}
+
+#[test]
+fn setting_the_current_text_color_records_nothing() {
+    let mut e = text_world();
+    e.selection = vec![id("P")];
+    set_text_color(&mut e, Some("#7a487c"));
+    let before = e.document().clone();
+    let steps = e.undo_count();
+
+    set_text_color(&mut e, Some("#7a487c"));
+
+    assert_eq!(e.document(), &before);
+    assert_eq!(e.undo_count(), steps);
+    // Automatic is "no colour": choosing it clears the field, one step.
+    set_text_color(&mut e, None);
+    assert_eq!(get(&e, "P").text_color, None);
+    assert_eq!(e.undo_count(), steps + 1);
+}
+
+#[test]
+fn the_text_color_input_ignores_two_shapes_and_a_gesture() {
+    let mut e = text_world();
+    e.selection = vec![id("P"), id("C")];
+    set_text_color(&mut e, Some("#7a487c"));
+    assert!(e.document().shapes.iter().all(|s| s.text_color.is_none()));
+    assert_eq!(e.undo_count(), 0);
+
+    e.selection = vec![id("P")];
+    down(&mut e, 150.0, 150.0, mods());
+    set_text_color(&mut e, Some("#7a487c"));
+    assert_eq!(get(&e, "P").text_color, None);
+    up(&mut e, 150.0, 150.0);
+    assert_eq!(e.undo_count(), 0);
+}
+
+#[test]
+fn a_copy_carries_the_font_and_the_text_color() {
+    let mut e = base_with_members();
+    e.selection = vec![id("m1")];
+    set_font(&mut e, Some("lora"), 0.0);
+    set_text_color(&mut e, Some("#7a487c"));
+    let fragment = e.copy_fragment().expect("a copy");
+    assert_eq!(fragment.shapes[0].font.as_deref(), Some("lora"));
+    assert_eq!(fragment.shapes[0].text_color.as_deref(), Some("#7a487c"));
+    let json = serde_json::to_string(&fragment).unwrap();
+    assert!(json.contains(r#""font":"lora""#), "{json}");
+    assert!(json.contains(r##""textColor":"#7a487c""##), "{json}");
+}
+
+#[test]
+fn a_font_change_lists_a_named_avatar_for_a_new_measure() {
+    let mut e = Editor::new();
+    let mut v = shape("V", "avatar", None, (300.0, 300.0, 40.0, 40.0));
+    v.text = Some("Alice".to_owned());
+    e.seed(Document {
+        shapes: vec![v],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    assert_eq!(e.full_delta().measure, [id("V")]);
+    e.handle(Input::TextExtent {
+        id: "V".to_owned(),
+        text: "Alice".to_owned(),
+        width: 50.0,
+        height: 16.0,
+        t: 0.0,
+    });
+    assert!(e.full_delta().measure.is_empty(), "measured once");
+
+    e.selection = vec![id("V")];
+    let delta = e.handle(Input::SetFont {
+        font: Some("caveat".to_owned()),
+        min_height: 0.0,
+        t: 0.0,
+    });
+    assert_eq!(
+        delta.measure,
+        [id("V")],
+        "the font changes the width measured"
+    );
+
+    // The reply stops the listing.
+    let reply = e.handle(Input::TextExtent {
+        id: "V".to_owned(),
+        text: "Alice".to_owned(),
+        width: 80.0,
+        height: 16.0,
+        t: 0.0,
+    });
+    assert!(reply.measure.is_empty());
+    // A text colour never changes an extent.
+    let delta = e.handle(Input::SetTextColor {
+        color: Some("#7a487c".to_owned()),
+        t: 0.0,
+    });
+    assert!(delta.measure.is_empty());
 }

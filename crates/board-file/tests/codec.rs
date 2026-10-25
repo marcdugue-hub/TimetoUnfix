@@ -28,6 +28,8 @@ fn shape(id: &str, kind: &str, parent: Option<&str>, x: f64, y: f64) -> Shape {
         avatar: None,
         fill: None,
         icon_fill: None,
+        font: None,
+        text_color: None,
         text_fit: false,
         group: None,
     }
@@ -815,4 +817,40 @@ fn a_document_with_no_icon_fill_writes_no_field_and_is_repeatable() {
     let text = String::from_utf8(entry(&save(&doc), "document.json")).unwrap();
     assert!(!text.contains("iconFill"), "{text}");
     assert_eq!(save(&doc), save(&doc.clone()));
+}
+
+// ---------------------------------------------- the font and the text colour (text-style)
+
+/// A Post-it in Caveat with the text colour Plum.
+fn styled() -> Document {
+    let mut doc = sample();
+    doc.shapes[1].font = Some("caveat".to_owned());
+    doc.shapes[1].text_color = Some("#7a487c".to_owned());
+    doc
+}
+
+#[test]
+fn a_font_and_a_text_color_survive_a_save_and_an_open() {
+    let mut doc = styled();
+    let file = save(&doc);
+    let opened = decode(&file).unwrap();
+    doc.meta.created_at = Some(T1.to_owned());
+    assert_eq!(opened.document, doc);
+    assert_eq!(opened.document.shapes[1].font.as_deref(), Some("caveat"));
+    assert_eq!(
+        opened.document.shapes[1].text_color.as_deref(),
+        Some("#7a487c")
+    );
+    let text = String::from_utf8(entry(&file, "document.json")).unwrap();
+    assert!(text.contains(r#""font": "caveat""#), "{text}");
+    assert!(text.contains(r##""textColor": "#7a487c""##), "{text}");
+}
+
+#[test]
+fn a_document_with_no_style_is_written_as_before() {
+    let doc = sample();
+    let text = String::from_utf8(entry(&save(&doc), "document.json")).unwrap();
+    assert!(!text.contains("font"), "{text}");
+    assert!(!text.contains("textColor"), "{text}");
+    assert_eq!(save(&doc), save(&doc.clone()), "repeatable");
 }
