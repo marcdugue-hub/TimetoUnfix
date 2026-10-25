@@ -24,7 +24,7 @@ impl Handle {
 
     /// The sides the handle moves, on each axis: -1 for left or top, 1 for right or bottom, 0 for
     /// an axis the handle does not change.
-    fn sides(self) -> (f64, f64) {
+    pub(crate) fn sides(self) -> (f64, f64) {
         match self {
             Handle::Tl => (-1.0, -1.0),
             Handle::T => (0.0, -1.0),

@@ -43,6 +43,8 @@ fn sample() -> Document {
             member_non_overlap: false,
             scale_members: false,
             shadows: true,
+            grid: false,
+            snap: false,
         },
         next_id: 2,
         ..Document::default()

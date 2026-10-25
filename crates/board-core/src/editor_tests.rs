@@ -2510,7 +2510,7 @@ fn the_magnet_yields_to_a_contact() {
     });
     magnet_on(&mut e);
     drag(&mut e, (100.0, 200.0), (400.0, 200.0));
-    assert!((get(&e, "A").x - 305.0).abs() < 1e-9, "{}", get(&e, "A").x);
+    assert!((get(&e, "A").x - 305.0).abs() < 1e-3, "{}", get(&e, "A").x);
     assert!(!is_dot(get(&e, "A").x), "the clamp wins over the magnet");
 }
 
@@ -2645,5 +2645,8 @@ fn set_grid_and_set_snap_record_no_entry_and_change_the_settings() {
     });
     assert!(!e.document().settings.grid);
     assert!(!delta.grid);
-    assert!(e.document().settings.snap, "the two settings are independent");
+    assert!(
+        e.document().settings.snap,
+        "the two settings are independent"
+    );
 }

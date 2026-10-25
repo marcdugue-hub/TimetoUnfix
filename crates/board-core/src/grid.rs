@@ -1,6 +1,15 @@
 //! The dot grid and the magnet of `grid-snap`: the spacing of the dots in document units and the
 //! pure arithmetic that puts a value on the nearest dot. The drawing is the page's business.
 
+/// Document units between two dots (`grid-snap`, design D3).
+pub const GRID_SIZE: f64 = 20.0;
+
+/// The nearest multiple of `GRID_SIZE` to `value`, with no threshold. A tie goes away from zero,
+/// as Rust's `round` does; the specs never ask for a particular side of a tie.
+pub fn snap(value: f64) -> f64 {
+    (value / GRID_SIZE).round() * GRID_SIZE
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

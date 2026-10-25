@@ -107,6 +107,10 @@ pub struct Delta {
     pub scale_members: bool,
     /// The soft shadow of every filled shape (spec `shape-shadows`), independent of the rules.
     pub shadows: bool,
+    /// The dot grid behind the shapes (spec `grid-snap`), off by default and independent of `snap`.
+    pub grid: bool,
+    /// The magnet that snaps gestures to the grid, independent of `grid`.
+    pub snap: bool,
     /// The kind of the armed creation tool, if any, so that the page marks the pressed button.
     pub tool: Option<String>,
     /// The page draws the eight resize handles around the selected shape: it is the only selected

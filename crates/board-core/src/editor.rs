@@ -13,8 +13,9 @@ use crate::brush::Path;
 use crate::delta::{Camera, Composition, Delta, GroupOutline, Outline};
 use crate::geometry::{
     BoxSpec, Part, Poly, Pt, TranslateClamp, distance_to_outline, ellipse_polygon, point_in_convex,
-    pt, rect_polygon,
+    polygon_bounds, pt, rect_polygon,
 };
+use crate::grid;
 use crate::groups;
 use crate::history::{Entry, History};
 use crate::input::{Input, Mods};
@@ -297,6 +298,8 @@ impl Editor {
             }
             Input::SetScaleMembers { enabled, .. } => self.doc.settings.scale_members = enabled,
             Input::SetShadows { enabled, .. } => self.doc.settings.shadows = enabled,
+            Input::SetGrid { enabled, .. } => self.doc.settings.grid = enabled,
+            Input::SetSnap { enabled, .. } => self.doc.settings.snap = enabled,
             Input::SetTool { kind, .. } => self.set_tool(kind),
             Input::TextMeasured {
                 id,
@@ -478,6 +481,8 @@ impl Editor {
             member_non_overlap: self.doc.settings.member_non_overlap,
             scale_members: self.doc.settings.scale_members,
             shadows: self.doc.settings.shadows,
+            grid: self.doc.settings.grid,
+            snap: self.doc.settings.snap,
             tool: self.tool.as_ref().map(|k| k.0.clone()),
             handles: self.handles_visible(),
             editing: self.editing.clone(),
@@ -734,6 +739,10 @@ impl Editor {
     fn translate(&mut self, t: &mut Translating, screen: Pt) {
         let cur = self.screen_to_doc(screen);
         let target = pt(cur.x - t.press_doc.x, cur.y - t.press_doc.y);
+        // The magnet puts the top-left of the bounding box of the whole moved set on a dot, from
+        // the unsnapped pointer of this move: the set is rigid and nothing is accumulated
+        // (`grid-snap`, design D3). The clamp runs on that offset and its result wins.
+        let target = self.snapped_offset(t, target);
         let next = if self.doc.settings.non_overlap {
             if t.clamp.is_none() {
                 t.clamp = Some(TranslateClamp::new(self.clamp_parts(&t.moving)));
@@ -749,6 +758,21 @@ impl Editor {
         }
         t.accepted = next;
         self.apply_offset(t);
+    }
+
+    /// The offset that puts the top-left corner of the bounding box of the moving set on the
+    /// nearest dots, or `target` unchanged while the magnet is off. Members, the shapes of a
+    /// selection and the shapes of a group are never snapped on their own (design D3).
+    fn snapped_offset(&self, t: &Translating, target: Pt) -> Pt {
+        if !self.doc.settings.snap || t.snapshot.is_empty() {
+            return target;
+        }
+        let all: Vec<Pt> = t.snapshot.iter().flat_map(shape_polygon).collect();
+        let b = polygon_bounds(&all);
+        pt(
+            grid::snap(b.min_x + target.x) - b.min_x,
+            grid::snap(b.min_y + target.y) - b.min_y,
+        )
     }
 
     /// True when the document already holds the snapshot moved by the accepted offset.

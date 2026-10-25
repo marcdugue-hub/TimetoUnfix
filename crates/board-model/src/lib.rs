@@ -170,6 +170,14 @@ pub struct Settings {
     /// with the shapes and not an undo step; on by default, so an older file reads with it on.
     #[serde(default = "enabled")]
     pub shadows: bool,
+    /// The dot grid behind the shapes (spec `grid-snap`). A document setting, written with the
+    /// shapes and not an undo step; off by default, so an older file reads with it off.
+    #[serde(default)]
+    pub grid: bool,
+    /// The magnet that snaps gestures to the grid (spec `grid-snap`). Off by default, independent
+    /// of `grid`, and written with the shapes like every other setting.
+    #[serde(default)]
+    pub snap: bool,
 }
 
 fn enabled() -> bool {
@@ -183,6 +191,8 @@ impl Default for Settings {
             member_non_overlap: true,
             scale_members: true,
             shadows: true,
+            grid: false,
+            snap: false,
         }
     }
 }
@@ -517,7 +527,7 @@ mod tests {
 
     #[test]
     fn a_document_with_no_avatar_reads_and_writes_unchanged() {
-        let text = r#"{"shapes":[{"id":"a","kind":"base","parent":null,"x":0.0,"y":0.0,"w":10.0,"h":10.0,"rotation":0.0}],"settings":{"nonOverlap":true,"memberNonOverlap":true,"scaleMembers":true,"shadows":true},"nextId":0,"assets":[]}"#;
+        let text = r#"{"shapes":[{"id":"a","kind":"base","parent":null,"x":0.0,"y":0.0,"w":10.0,"h":10.0,"rotation":0.0}],"settings":{"nonOverlap":true,"memberNonOverlap":true,"scaleMembers":true,"shadows":true,"grid":false,"snap":false},"nextId":0,"assets":[]}"#;
         let doc: Document = serde_json::from_str(text).unwrap();
         assert_eq!(doc.shapes[0].avatar, None);
         assert_eq!(serde_json::to_string(&doc).unwrap(), text);
@@ -555,7 +565,7 @@ mod tests {
 
     #[test]
     fn a_document_without_fill_reads_and_writes_unchanged() {
-        let text = r#"{"shapes":[{"id":"a","kind":"base","parent":null,"x":0.0,"y":0.0,"w":10.0,"h":10.0,"rotation":0.0}],"settings":{"nonOverlap":true,"memberNonOverlap":true,"scaleMembers":true,"shadows":true},"nextId":0,"assets":[]}"#;
+        let text = r#"{"shapes":[{"id":"a","kind":"base","parent":null,"x":0.0,"y":0.0,"w":10.0,"h":10.0,"rotation":0.0}],"settings":{"nonOverlap":true,"memberNonOverlap":true,"scaleMembers":true,"shadows":true,"grid":false,"snap":false},"nextId":0,"assets":[]}"#;
         let doc: Document = serde_json::from_str(text).unwrap();
         assert_eq!(doc.shapes[0].fill, None);
         assert_eq!(serde_json::to_string(&doc).unwrap(), text);
@@ -580,7 +590,7 @@ mod tests {
 
     #[test]
     fn a_document_without_text_fit_reads_auto() {
-        let text = r#"{"shapes":[{"id":"a","kind":"text","parent":null,"x":0.0,"y":0.0,"w":200.0,"h":20.8,"rotation":0.0}],"settings":{"nonOverlap":true,"memberNonOverlap":true,"scaleMembers":true,"shadows":true},"nextId":0,"assets":[]}"#;
+        let text = r#"{"shapes":[{"id":"a","kind":"text","parent":null,"x":0.0,"y":0.0,"w":200.0,"h":20.8,"rotation":0.0}],"settings":{"nonOverlap":true,"memberNonOverlap":true,"scaleMembers":true,"shadows":true,"grid":false,"snap":false},"nextId":0,"assets":[]}"#;
         let doc: Document = serde_json::from_str(text).unwrap();
         assert!(!doc.shapes[0].text_fit);
         assert_eq!(serde_json::to_string(&doc).unwrap(), text);

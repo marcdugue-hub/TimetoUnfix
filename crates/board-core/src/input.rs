@@ -101,6 +101,14 @@ pub enum Input {
     /// setting, independent of the three rules and never an undo step.
     #[serde(rename_all = "camelCase")]
     SetShadows { enabled: bool, t: f64 },
+    /// The in-page switch of the dot grid (spec `grid-snap`). A document setting, independent of
+    /// the others, and never an undo step.
+    #[serde(rename_all = "camelCase")]
+    SetGrid { enabled: bool, t: f64 },
+    /// The in-page switch of the magnet that snaps gestures to the grid (spec `grid-snap`). Off by
+    /// default, independent of `SetGrid`, and never an undo step.
+    #[serde(rename_all = "camelCase")]
+    SetSnap { enabled: bool, t: f64 },
     /// Arms the creation tool for a kind, or disarms it with `None`. Session state like the
     /// selection: it travels in the log so that replay reproduces it, and is never an undo step.
     #[serde(rename_all = "camelCase")]
