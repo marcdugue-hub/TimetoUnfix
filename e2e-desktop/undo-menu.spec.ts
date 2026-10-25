@@ -22,7 +22,9 @@ const B_OUTLINE = { x: 500, y: 200 }
 async function start(): Promise<{ app: ElectronApplication; page: Page }> {
 	const { app, page } = await launch()
 	await page.waitForFunction(() => window.__e2e?.ready === true)
-	await seed(page, WORLD)
+	// These tests are about undo, not about the alignment guides, which snap a drag by a few units
+	// next to another shape (`alignment-guides`): the guides are off so that the drags stay exact.
+	await seed(page, { ...WORLD, settings: { nonOverlap: true, guides: false } })
 	return { app, page }
 }
 
