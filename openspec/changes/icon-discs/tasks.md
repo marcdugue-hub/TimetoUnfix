@@ -76,5 +76,5 @@ Order: failing tests first for every scenario (Rust or Vitest where no browser i
 - [x] 11.1 Run `npm run test:core` and `cargo test -p board-file`; explain every change to an existing Rust test.
 - [x] 11.2 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck` and `npm run test:unit`.
 - [x] 11.3 Run `npx playwright test e2e/replay-fixtures.spec.ts --project=chromium` without `UPDATE_FIXTURES`; if a fixture changes, treat it as a regression to explain, and regenerate only a scenario that the spec legitimately alters, with the diff explained in the commit.
-- [ ] 11.4 Run the whole `npm run test:e2e` and fix every failure without skipping, weakening or deleting a test.
-- [ ] 11.5 Commit with Conventional Commits on `change/icon-discs` and report the commands run, their results, the files changed and any doubt.
+- [x] 11.4 Run the whole `npm run test:e2e` and fix every failure without skipping, weakening or deleting a test.
+- [x] 11.5 Commit with Conventional Commits on `change/icon-discs` and report the commands run, their results, the files changed and any doubt.
