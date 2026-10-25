@@ -66,11 +66,19 @@ const FACES: readonly { family: string; weight: string; style: string }[] = FONT
 /**
  * Loads every face of the four fonts and waits for the browser to be done. Called before the first
  * measure, so that a text named in a file is fitted in its real font and not in a fallback.
+ *
+ * It never rejects: a woff2 that is missing, blocked or cut makes `document.fonts.load` reject with
+ * a `NetworkError`, and the board must still start (spec `text-style`, design D3). The system stack
+ * draws the text, and the `loadingdone` listener of the gateway refits it if a face arrives later.
  */
 export async function loadFonts(): Promise<void> {
 	if (typeof document === 'undefined' || !document.fonts) return
 	await Promise.all(
-		FACES.map((face) => document.fonts.load(`${face.style} ${face.weight} 16px "${face.family}"`)),
+		FACES.map((face) =>
+			document.fonts
+				.load(`${face.style} ${face.weight} 16px "${face.family}"`)
+				.catch(() => undefined),
+		),
 	)
-	await document.fonts.ready
+	await document.fonts.ready.catch(() => undefined)
 }
