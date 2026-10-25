@@ -78,6 +78,6 @@ The tests of a scenario that a modified requirement keeps already exist under th
 
 ## 14. Checks before the apply step ends
 
-- [ ] 14.1 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core` and `npm run test:unit` and fix every failure
-- [ ] 14.2 Run the new and modified Playwright files one by one (`e2e/groups.spec.ts`, `e2e/board-interaction.spec.ts`, `e2e/selection-composition.spec.ts`, `e2e/clipboard.spec.ts`, `e2e/document-file.spec.ts`, `e2e/undo-redo.spec.ts`) and then the full `npm run test:e2e`; fix every failure without skipping or weakening a test
-- [ ] 14.3 Check that the parity fixtures are unchanged (`git status` shows no file under `crates/board-core/tests/fixtures/`), that `src/layering.test.ts` and `crates/board-core/tests/layering.rs` pass with `groups.rs` and `editor_groups.rs`, and that `docs/open-questions.md` needs no update for grouping
+- [x] 14.1 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core` and `npm run test:unit` and fix every failure
+- [x] 14.2 Run the new and modified Playwright files one by one (`e2e/groups.spec.ts`, `e2e/board-interaction.spec.ts`, `e2e/selection-composition.spec.ts`, `e2e/clipboard.spec.ts`, `e2e/document-file.spec.ts`, `e2e/undo-redo.spec.ts`) and then the full `npm run test:e2e`; fix every failure without skipping or weakening a test
+- [x] 14.3 Check that the parity fixtures are unchanged (`git status` shows no file under `crates/board-core/tests/fixtures/`), that `src/layering.test.ts` and `crates/board-core/tests/layering.rs` pass with `groups.rs` and `editor_groups.rs`, and that `docs/open-questions.md` needs no update for grouping
