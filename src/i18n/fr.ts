@@ -17,6 +17,8 @@ export const fr: Record<Key, string> = {
 	'toolbar.memberNonOverlap': "Le redimensionnement s'arrête aux autres Bases",
 	'toolbar.scaleMembers': "Mettre les membres à l'échelle de la Base",
 	'toolbar.shadows': 'Les formes projettent une ombre',
+	'toolbar.grid': 'Afficher la grille',
+	'toolbar.snap': 'Aligner sur la grille',
 	'toolbar.language': 'Langue',
 	'palette.family.base': 'Bases',
 	'palette.family.forum': 'Forums',

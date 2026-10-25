@@ -40,6 +40,10 @@ redistributed in this repository.
 | `ui-scale-members-off.svg` | Member scaling switch, off | `unlink` | Lucide 1.55.0 | ISC |
 | `ui-shadows-on.svg` | Shadows switch, on | `original drawing` | unFIX board | MIT |
 | `ui-shadows-off.svg` | Shadows switch, off | `original drawing` | unFIX board | MIT |
+| `ui-grid-on.svg` | Grid switch, on | `original drawing` | unFIX board | MIT |
+| `ui-grid-off.svg` | Grid switch, off | `original drawing` | unFIX board | MIT |
+| `ui-snap-on.svg` | Snap switch, on | `magnet` | Lucide 1.55.0 | ISC |
+| `ui-snap-off.svg` | Snap switch, off | `magnet with a slash` | unFIX board, after Lucide | MIT |
 | `note.svg` | Post-it tile | `sticky-note` | Lucide 1.55.0 | ISC |
 | `ui-role-member.svg` | Role button of an avatar, Member | `user` | Lucide 0.517.0 | ISC |
 | `ui-role-lead.svg` | Role button of an avatar, Lead | `crown` | Lucide 0.517.0 | ISC |

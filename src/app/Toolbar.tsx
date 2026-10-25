@@ -20,6 +20,10 @@ export interface ToolbarProps {
 	onScaleMembers: (enabled: boolean) => void
 	shadows: boolean
 	onShadows: (enabled: boolean) => void
+	grid: boolean
+	onGrid: (enabled: boolean) => void
+	snap: boolean
+	onSnap: (enabled: boolean) => void
 	onLanguage: (language: Language) => void
 }
 
@@ -182,6 +186,10 @@ export function Toolbar({
 	onScaleMembers,
 	shadows,
 	onShadows,
+	grid,
+	onGrid,
+	snap,
+	onSnap,
 	onLanguage,
 }: ToolbarProps) {
 	return (
@@ -228,6 +236,22 @@ export function Toolbar({
 					onClick={() => onShadows(!shadows)}
 				>
 					<UiIcon name={shadows ? 'ui-shadows-on' : 'ui-shadows-off'} />
+				</IconButton>
+				<IconButton
+					label={t('toolbar.grid')}
+					testId="grid-toggle"
+					checked={grid}
+					onClick={() => onGrid(!grid)}
+				>
+					<UiIcon name={grid ? 'ui-grid-on' : 'ui-grid-off'} />
+				</IconButton>
+				<IconButton
+					label={t('toolbar.snap')}
+					testId="snap-toggle"
+					checked={snap}
+					onClick={() => onSnap(!snap)}
+				>
+					<UiIcon name={snap ? 'ui-snap-on' : 'ui-snap-off'} />
 				</IconButton>
 				<span style={SEPARATOR} />
 				<LanguageControl language={language} t={t} onLanguage={onLanguage} />
