@@ -163,6 +163,9 @@ Nobody could answer during the run, so these readings of the brief are recorded 
 - **The fit is invalidated globally when a font finishes loading**, not per shape: a fit cache entry that used a fallback is wrong for every shape of that font, and the redraw is one pass.
 - **The labels of the two menus** are "Font" / "Police" and "Text color" / "Couleur du texte"; the grid is "Fonts" / "Polices" and "Text colors" / "Couleurs du texte"; Automatic is "Automatic" / "Automatique"; System is "System" / "Système"; the four font names are proper nouns, identical in both languages.
 - **The accessible name of the Post-it and free-text toolbar** is "Text options" / "Options du texte".
+- **The text toolbar keeps one row.** The two sub-menus come before the marks in the same row, as the brief says, rather than on a second row. A second row made the bar taller than the room above a shape near the top of the board: it then covered the page's command strip and made the language control unreachable. One row keeps the bar above the shape, inside the board, and clear of the commands.
+- **The toolbar of an open text is drawn above the commands of the page when it must overlap them.** The spec places it above the shape and inside the board, not clear of the page chrome; the existing scenario of a free text near the top depends on it. The command bar stays in the DOM before the board toolbars, so a toolbar is never unreachable in the normal placement, and the one-row bar clears the command strip in the scenarios of the suite.
+- **The avatar toolbar measures the side from one button**, not from its whole row: the row holds the two popovers, whose height changes when they open, and the bar would flip for ever between above and below.
 
 ### D12: Shell-dependent parts
 
