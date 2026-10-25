@@ -1,13 +1,16 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
+import type { Shape } from '../src/core-pkg/board'
 import {
 	bar,
 	base,
+	boxOf,
 	click,
 	drag,
 	editingId,
 	fontSizeOf,
 	freeText,
+	letterBox,
 	moveTo,
 	openEditor,
 	outlineOf,
@@ -879,5 +882,161 @@ test.describe('The handles of a free text change its width or enter its fit mode
 		expect(await readShape(page, 'T')).toMatchObject({ x: 100, w: 200 })
 		expect(await exact(page)).toBe(false)
 		expect((await readHistory(page)).undo).toBe(steps)
+	})
+})
+
+// ------------------------------------ The text box of a shape scales with the shape
+
+/** The document rectangle of the stored text box of a shape. */
+function resolvedBox(s: Shape) {
+	const b = s.textBox
+	if (!b) throw new Error(`${s.id} has no text box`)
+	// The name of an avatar is stored in document units; a label in fractions of its shape.
+	return s.kind === 'avatar'
+		? { x: s.x + b.x, y: s.y + b.y, w: b.w, h: b.h }
+		: { x: s.x + b.x * s.w, y: s.y + b.y * s.h, w: b.w * s.w, h: b.h * s.h }
+}
+
+test.describe('The text box of a shape scales with the shape', () => {
+	test('The label box of a resized Base scales', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{
+					id: 'A',
+					kind: 'base',
+					x: 100,
+					y: 100,
+					w: 416,
+					h: 400,
+					text: 'Payments',
+					textBox: { x: 0.25, y: 0.125, w: 0.25, h: 0.1 },
+				},
+			],
+		})
+		await click(page, { x: 400, y: 300 })
+		expect(await selectedIds(page)).toEqual(['A'])
+		const before = resolvedBox(await readShape(page, 'A'))
+		// The right middle handle is at (516, 300): dragging it to 932 doubles the width.
+		await drag(page, { x: 516, y: 300 }, { x: 932, y: 300 })
+		const after = await readShape(page, 'A')
+		expect(after.w).toBeCloseTo(832, 6)
+		expect(after.h).toBeCloseTo(400, 6)
+		expect(after.textBox).toEqual({ x: 0.25, y: 0.125, w: 0.25, h: 0.1 })
+		const box = resolvedBox(after)
+		expect(box.x - after.x).toBeCloseTo(2 * (before.x - 100), 6)
+		expect(box.w).toBeCloseTo(2 * before.w, 6)
+		expect(box.y).toBeCloseTo(before.y, 6)
+	})
+
+	test("A member's label box scales with its Base", async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{ id: 'A', kind: 'base', x: 100, y: 100, w: 416, h: 400 },
+				{
+					id: 'M',
+					kind: 'crewGovernance',
+					parent: 'A',
+					x: 150,
+					y: 180,
+					w: 200,
+					h: 40,
+					text: 'Ops',
+					textBox: { x: 0.1, y: 0.1, w: 0.5, h: 0.5 },
+				},
+			],
+		})
+		await click(page, { x: 400, y: 300 })
+		expect(await selectedIds(page)).toEqual(['A'])
+		const before = resolvedBox(await readShape(page, 'M'))
+		await drag(page, { x: 516, y: 300 }, { x: 932, y: 300 })
+		const member = await readShape(page, 'M')
+		expect(member.w).toBeCloseTo(400, 6)
+		expect(member.textBox).toEqual({ x: 0.1, y: 0.1, w: 0.5, h: 0.5 })
+		const box = resolvedBox(member)
+		expect(box.w).toBeCloseTo(2 * before.w, 6)
+		expect((box.x - member.x) / member.w).toBeCloseTo((before.x - 150) / 200, 6)
+	})
+
+	test('The avatar name keeps its place when its Base is resized', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{ id: 'A', kind: 'base', x: 100, y: 100, w: 416, h: 400 },
+				{
+					id: 'V',
+					kind: 'avatar',
+					parent: 'A',
+					x: 300,
+					y: 300,
+					w: 20,
+					h: 20,
+					text: 'Alice',
+					textBox: { x: 0, y: 24, w: 40, h: 10.4 },
+				},
+			],
+		})
+		await click(page, { x: 200, y: 300 })
+		expect(await selectedIds(page)).toEqual(['A'])
+		await drag(page, { x: 516, y: 500 }, { x: 932, y: 900 })
+		const avatar = await readShape(page, 'V')
+		// The avatar keeps its size and its center follows the scale; its name box keeps its
+		// offset from the disc, in document units.
+		expect(avatar.w).toBeCloseTo(20, 6)
+		expect(avatar.h).toBeCloseTo(20, 6)
+		expect(avatar.textBox).toEqual({ x: 0, y: 24, w: 40, h: 10.4 })
+		expect(avatar.x).toBeCloseTo(510, 6)
+		expect(avatar.y).toBeCloseTo(510, 6)
+	})
+
+	test('A shape narrowed keeps its box inside', async ({ page }) => {
+		const text = words(40)
+		await seed(page, {
+			shapes: [
+				{
+					id: 'A',
+					kind: 'base',
+					x: 100,
+					y: 100,
+					w: 416,
+					h: 400,
+					text,
+					textBox: { x: 0.3, y: 0.2, w: 0.5, h: 0.2 },
+				},
+			],
+		})
+		await click(page, { x: 400, y: 300 })
+		// The bottom right handle to the top left corner: the Base stops at 40 by 40.
+		await drag(page, { x: 516, y: 500 }, { x: 105, y: 105 })
+		const shape = await readShape(page, 'A')
+		expect(boxOf(shape)).toEqual({ x: 100, y: 100, w: 40, h: 40 })
+		expect(shape.textBox).toEqual({ x: 0.3, y: 0.2, w: 0.5, h: 0.2 })
+		const box = resolvedBox(shape)
+		expect(box.x).toBeGreaterThanOrEqual(shape.x)
+		expect(box.y).toBeGreaterThanOrEqual(shape.y)
+		expect(box.x + box.w).toBeLessThanOrEqual(shape.x + shape.w)
+		expect(box.y + box.h).toBeLessThanOrEqual(shape.y + shape.h)
+		const letters = await letterBox(page, 'A')
+		if (!letters) throw new Error('nothing drawn')
+		const at = await toScreen(page, { x: box.x, y: box.y })
+		expect(letters.x).toBeGreaterThanOrEqual(at.x - 1)
+		expect(letters.x + letters.w).toBeLessThanOrEqual(at.x + box.w + 1)
+	})
+
+	test('The fit follows the scaled box', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewGovernance', x: 100, y: 100, w: 452, h: 44, text: words(20) }],
+		})
+		await click(page, { x: 150, y: 130 })
+		expect(await selectedIds(page)).toEqual(['C'])
+		const before = await fontSizeOf(page, 'C')
+		// The right middle handle of the bar is at (552, 122): dragging it to 1004 doubles the width.
+		await drag(page, { x: 552, y: 122 }, { x: 1004, y: 122 })
+		expect((await readShape(page, 'C')).w).toBeCloseTo(904, 6)
+		expect(await fontSizeOf(page, 'C')).toBeGreaterThan(before ?? 0)
+		const label = part(page, 'C', 'label')
+		const letters = await letterBox(page, 'C')
+		const box = await label.boundingBox()
+		if (!letters || !box) throw new Error('nothing drawn')
+		expect(letters.x).toBeGreaterThanOrEqual(box.x - 1)
+		expect(letters.x + letters.w).toBeLessThanOrEqual(box.x + box.width + 1)
 	})
 })

@@ -22,6 +22,7 @@ import {
 	editorSelection,
 	editorText,
 	fontFamilyOf,
+	make,
 	modifier,
 	moveTo,
 	openEditor,
@@ -1588,5 +1589,121 @@ test.describe('Changing the font or the text color is one undo step', () => {
 		await chooseFont(page)
 		await redo(page)
 		expect(firstFamily(await fontFamilyOf(page, 'P'))).toBe('Caveat')
+	})
+})
+
+// ------------------------------------ Moving, resizing and resetting a text box
+
+test.describe('Moving, resizing and resetting a text box are undo steps', () => {
+	test('Selecting the text box is not a step', async ({ page }) => {
+		await openEditor(page)
+		const id = await make(page, 'base', { x: 640, y: 360 })
+		await page.keyboard.press('Enter')
+		await page.keyboard.type('Payments')
+		await page.keyboard.press('Escape')
+		await click(page, { x: 640, y: 360 })
+		const shape = await readShape(page, id)
+		const textAt = { x: shape.x + 150, y: shape.y + 80 }
+		await click(page, textAt)
+		await expect(page.getByTestId('board').locator('[data-text-box]')).toHaveCount(1)
+		await click(page, { x: 1200, y: 700 })
+		await undo(page)
+		expect((await readShape(page, id)).text).toBeUndefined()
+		await undo(page)
+		const shapes = await page.evaluate(() => window.__e2e?.readDocument().shapes ?? [])
+		expect(shapes.find((s) => s.id === id)).toBeUndefined()
+	})
+
+	test('A canceled text box drag keeps the redo stack', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewGovernance', x: 100, y: 100, w: 452, h: 44, text: 'Ops' }],
+		})
+		await click(page, { x: 150, y: 130 })
+		await click(page, { x: 300, y: 120 })
+		await drag(page, { x: 300, y: 120 }, { x: 400, y: 120 })
+		const moved = (await readShape(page, 'C')).textBox
+		expect(moved).toBeDefined()
+		await undo(page)
+		expect((await readShape(page, 'C')).textBox).toBeUndefined()
+		// Another drag of the box, canceled with Escape, must not clear the redo stack.
+		await drag(page, { x: 300, y: 120 }, { x: 360, y: 120 }, { release: false })
+		await pressEscape(page)
+		await release(page)
+		expect((await readShape(page, 'C')).textBox).toBeUndefined()
+		await redo(page)
+		expect((await readShape(page, 'C')).textBox).toEqual(moved)
+	})
+
+	test('Undo of a reset gives the text box back', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, {
+			shapes: [{ id: 'A', kind: 'base', x: 100, y: 100, w: 416, h: 400, text: 'Payments' }],
+		})
+		await click(page, { x: 400, y: 300 })
+		await click(page, { x: 250, y: 180 })
+		await drag(page, { x: 250, y: 180 }, { x: 250, y: 220 })
+		expect((await readShape(page, 'A')).textBox).toBeDefined()
+		await page.getByTestId('reset-text-box').click()
+		expect((await readShape(page, 'A')).textBox).toBeUndefined()
+		await undo(page)
+		expect((await readShape(page, 'A')).textBox).toBeDefined()
+		await redo(page)
+		expect((await readShape(page, 'A')).textBox).toBeUndefined()
+	})
+
+	test('Undo of a text box gesture keeps the other fields and the paint order', async ({
+		page,
+	}) => {
+		await openEditor(page)
+		await seed(page, {
+			shapes: [
+				{ id: 'A', kind: 'base', x: 100, y: 100, w: 416, h: 400, text: 'Payments' },
+				{
+					id: 'M',
+					kind: 'crewGovernance',
+					parent: 'A',
+					x: 150,
+					y: 180,
+					w: 200,
+					h: 40,
+					text: 'Ops',
+				},
+			],
+		})
+		await click(page, { x: 400, y: 300 })
+		// The label area of the Base is (200, 150, 216, 70); (380, 170) is not over the member.
+		await click(page, { x: 380, y: 170 })
+		await drag(page, { x: 380, y: 170 }, { x: 430, y: 250 })
+		const memberBefore = await readShape(page, 'M')
+		await undo(page)
+		const base = await readShape(page, 'A')
+		expect(base.textBox).toBeUndefined()
+		expect(await readShape(page, 'M')).toEqual(memberBefore)
+		const order = await page.evaluate(
+			() => window.__e2e?.readDocument().shapes.map((s) => s.id) ?? [],
+		)
+		expect(order.indexOf('A')).toBeLessThan(order.indexOf('M'))
+		expect(await selectedIds(page)).toEqual(['A'])
+	})
+
+	test('A text box gesture and a shape move are two steps', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewGovernance', x: 100, y: 100, w: 452, h: 44, text: 'Ops' }],
+		})
+		await click(page, { x: 150, y: 130 })
+		await click(page, { x: 300, y: 120 })
+		await drag(page, { x: 300, y: 120 }, { x: 350, y: 120 })
+		const box = (await readShape(page, 'C')).textBox
+		expect(box).toBeDefined()
+		// A press on the bar outside the box moves the Crew and clears the box selection.
+		await drag(page, { x: 200, y: 101 }, { x: 240, y: 101 })
+		expect((await readShape(page, 'C')).x).toBeCloseTo(140, 6)
+		await undo(page)
+		expect((await readShape(page, 'C')).x).toBeCloseTo(100, 6)
+		expect((await readShape(page, 'C')).textBox).toEqual(box)
+		await undo(page)
+		expect((await readShape(page, 'C')).textBox).toBeUndefined()
 	})
 })
