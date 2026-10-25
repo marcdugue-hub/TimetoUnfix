@@ -11,12 +11,14 @@ import {
 	BoardGateway,
 	type CompositionSession,
 	type EditSession,
+	type ShapeSession,
 } from './board/gateway'
 import { CompositionPalette } from './CompositionPalette'
 import { exposeE2E, isE2E, isStarterRequested } from './e2e-hook'
 import { LaserLayer } from './laser/LaserLayer'
 import type { LaserPointer } from './laser/LaserPointer'
 import { Palette } from './Palette'
+import { ShapeToolbar } from './ShapeToolbar'
 import { starterDocument } from './starter'
 import { Toolbar } from './Toolbar'
 import { TextToolbar } from './text/TextToolbar'
@@ -45,6 +47,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	const [session, setSession] = useState<EditSession | null>(null)
 	const [avatar, setAvatar] = useState<AvatarSession | null>(null)
 	const [base, setBase] = useState<BaseSession | null>(null)
+	const [shapeToolbar, setShapeToolbar] = useState<ShapeSession | null>(null)
 	const [composition, setComposition] = useState<CompositionSession | null>(null)
 	// The zoom of the camera, published by the gateway: the controls keep no copy of the camera.
 	const [zoom, setZoom] = useState(1)
@@ -109,6 +112,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				setSession(s.editing)
 				setAvatar(s.avatar)
 				setBase(s.base)
+				setShapeToolbar(s.shape)
 				setComposition(s.composition)
 				setZoom(s.zoom)
 			})
@@ -185,6 +189,15 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						t={t}
 						onKind={(kind) => gateway.current?.setBaseKind(kind)}
 						onFill={(fill) => gateway.current?.setBaseFill(fill)}
+						onIconFill={(fill) => gateway.current?.setIconFill(fill)}
+					/>
+				)}
+				{shapeToolbar && (
+					<ShapeToolbar
+						key={shapeToolbar.id}
+						session={shapeToolbar}
+						t={t}
+						onIconFill={(fill) => gateway.current?.setIconFill(fill)}
 					/>
 				)}
 				{composition && (

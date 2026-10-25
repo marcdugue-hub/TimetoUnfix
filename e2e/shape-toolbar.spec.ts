@@ -1,0 +1,553 @@
+import type { Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
+import {
+	base,
+	buildTtufx,
+	click,
+	editingId,
+	make,
+	moveTo,
+	openEditor,
+	openFile,
+	outlineOf,
+	part,
+	press,
+	pressEscape,
+	readHistory,
+	readShape,
+	release,
+	screenBox,
+	seed,
+	selectedIds,
+	toScreen,
+	turf,
+	undo,
+} from './helpers'
+
+const HERE = { x: 640, y: 360 }
+
+/** The twelve swatches, in the order of the spec `shape-toolbar`. */
+const SWATCHES = [
+	'ffffff',
+	'd0d0d0',
+	'757575',
+	'000000',
+	'8d4540',
+	'7e5403',
+	'5c6413',
+	'236e44',
+	'006e6f',
+	'176490',
+	'4e5895',
+	'7a487c',
+] as const
+
+const toolbar = (page: Page) => page.getByTestId('shape-toolbar')
+const palette = (page: Page) => page.getByTestId('color-palette')
+const trigger = (page: Page) => page.getByTestId('shape-icon-color')
+const button = (page: Page, hex: string) => page.getByTestId(`color-${hex}`)
+
+/** The box of the shape toolbar in client pixels. */
+async function toolbarBox(page: Page) {
+	const box = await toolbar(page).boundingBox()
+	if (!box) throw new Error('the shape toolbar is not shown')
+	return box
+}
+
+/** True when the toolbar is above the shape, centered on it, with a 12-pixel gap. */
+async function expectAbove(page: Page, id: string): Promise<void> {
+	const anchor = await screenBox(page, id)
+	const box = await toolbarBox(page)
+	expect(Math.abs(box.y + box.height - (anchor.y - 12))).toBeLessThanOrEqual(1)
+	expect(Math.abs(box.x + box.width / 2 - (anchor.x + anchor.w / 2))).toBeLessThanOrEqual(1)
+}
+
+/** Selects a free shape by a press on a point of its surface. */
+async function select(page: Page, id: string, at?: { x: number; y: number }): Promise<void> {
+	const s = await readShape(page, id)
+	await click(page, at ?? { x: s.x + s.w / 2, y: s.y + s.h / 2 })
+	expect(await selectedIds(page)).toEqual([id])
+}
+
+async function openPalette(page: Page): Promise<void> {
+	await trigger(page).click()
+	await expect(palette(page)).toBeVisible()
+}
+
+/** The test ids of the swatches shown as pressed. */
+async function pressedSwatches(page: Page): Promise<(string | null)[]> {
+	return palette(page)
+		.locator('button[aria-pressed="true"]')
+		.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
+}
+
+test.beforeEach(async ({ page }) => {
+	await openEditor(page)
+})
+
+test.describe('Selecting one Crew, Forum or Turf shows its toolbar', () => {
+	test('The shape toolbar appears on selection', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewPlatform', x: 300, y: 300, w: 452, h: 44 }],
+		})
+		await select(page, 'C', { x: 400, y: 320 })
+		await expect(toolbar(page)).toBeVisible()
+		const ids = await toolbar(page)
+			.locator('button')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
+		expect(ids).toEqual(['shape-icon-color'])
+		await expectAbove(page, 'C')
+	})
+
+	test('The toolbar is shown for a Crew, a Forum and a Turf', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{ id: 'F', kind: 'forumRegional', x: 200, y: 100, w: 143, h: 226 },
+				{ id: 'C', kind: 'crewCapability', x: 600, y: 100, w: 136, h: 128 },
+				turf('T', 900, 100, 280, 112),
+			],
+		})
+		for (const id of ['F', 'C', 'T']) {
+			await select(page, id)
+			await expect(toolbar(page), id).toBeVisible()
+		}
+	})
+
+	test('The shape toolbar goes under the shape when there is no room', async ({ page }) => {
+		// Far enough right of the commands of the page, which overlay the top left of the board.
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewBar', x: 700, y: 0, w: 300, h: 44 }],
+		})
+		await select(page, 'C')
+		const anchor = await screenBox(page, 'C')
+		const box = await toolbarBox(page)
+		expect(Math.abs(box.y - (anchor.y + anchor.h + 12))).toBeLessThanOrEqual(1)
+	})
+
+	test('The toolbar stays inside the board', async ({ page }) => {
+		const board = await page.getByTestId('board-area').boundingBox()
+		await seed(page, { shapes: [turf('T', 1000, 300, 300, 112)] })
+		await select(page, 'T', { x: 1100, y: 350 })
+		const box = await toolbarBox(page)
+		if (!board) throw new Error('the board is not drawn')
+		expect(box.x).toBeGreaterThanOrEqual(board.x + 8 - 1)
+		expect(box.x + box.width).toBeLessThanOrEqual(board.x + board.width - 8 + 1)
+	})
+
+	test('The toolbar leaves the top handles reachable', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewCapability', x: 300, y: 200, w: 136, h: 128 }],
+		})
+		await select(page, 'C')
+		const anchor = await screenBox(page, 'C')
+		const box = await toolbarBox(page)
+		expect(anchor.y - (box.y + box.height)).toBeGreaterThanOrEqual(12 - 1)
+		// Four screen pixels above the middle of the top edge: the top handle, not the toolbar.
+		const at = await toScreen(page, { x: 300 + 68, y: 200 })
+		await page.mouse.move(at.x, at.y - 4)
+		await page.mouse.down()
+		await page.mouse.move(at.x, at.y - 40, { steps: 8 })
+		await page.mouse.up()
+		expect((await readShape(page, 'C')).h).toBeGreaterThan(128)
+		expect(await selectedIds(page)).toEqual(['C'])
+	})
+
+	test('The toolbar has no visible text', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewPlatform', x: 300, y: 300, w: 452, h: 44 }],
+		})
+		await select(page, 'C')
+		const buttons = toolbar(page).locator('button')
+		await expect(buttons).toHaveCount(1)
+		for (let i = 0; i < (await buttons.count()); i++) {
+			const one = buttons.nth(i)
+			const label = (await one.getAttribute('aria-label'))?.trim()
+			expect(label).not.toBe('')
+			expect(((await one.innerText()) ?? '').trim()).toBe('')
+			await one.hover()
+			await expect(page.getByRole('tooltip')).toHaveText(label ?? '')
+			await page.mouse.move(0, 0)
+		}
+	})
+
+	test('The toolbar is not shown for a Base', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100, 416, 400)] })
+		await click(page, outlineOf(await readShape(page, 'A')))
+		expect(await selectedIds(page)).toEqual(['A'])
+		await expect(toolbar(page)).toHaveCount(0)
+		await expect(page.getByTestId('base-toolbar')).toBeVisible()
+	})
+
+	test('The toolbar is not shown for a kind without a pictogram', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{ id: 'P', kind: 'postIt', x: 200, y: 100, w: 200, h: 200 },
+				{ id: 'T', kind: 'text', x: 500, y: 100, w: 200, h: 20.8 },
+				{ id: 'V', kind: 'avatar', x: 900, y: 100, w: 40, h: 40 },
+			],
+		})
+		const at = { P: { x: 300, y: 200 }, T: { x: 560, y: 110 }, V: { x: 920, y: 120 } }
+		for (const id of ['P', 'T', 'V'] as const) {
+			await select(page, id, at[id])
+			await expect(toolbar(page), id).toHaveCount(0)
+		}
+	})
+
+	test('The toolbar is not shown for two shapes', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{ id: 'C', kind: 'crewBar', x: 300, y: 200, w: 300, h: 44 },
+				turf('T', 300, 400, 300, 112),
+			],
+		})
+		await select(page, 'C')
+		await click(page, { x: 400, y: 450 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['C', 'T'])
+		await expect(toolbar(page)).toHaveCount(0)
+	})
+
+	test('The toolbar is not shown with no selection', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewBar', x: 300, y: 200, w: 300, h: 44 }],
+		})
+		await select(page, 'C')
+		await click(page, { x: 700, y: 600 })
+		expect(await selectedIds(page)).toEqual([])
+		await expect(toolbar(page)).toHaveCount(0)
+	})
+
+	test('The toolbar hides while the shape is dragged and follows it after the drop', async ({
+		page,
+	}) => {
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewBar', x: 300, y: 200, w: 300, h: 44 }],
+		})
+		await select(page, 'C')
+		await press(page, { x: 450, y: 220 })
+		await moveTo(page, { x: 500, y: 320 })
+		await expect(toolbar(page)).toHaveCount(0)
+		await release(page)
+		await expect(toolbar(page)).toBeVisible()
+		await expectAbove(page, 'C')
+	})
+
+	test('The toolbar hides while the shape is resized and follows the new top edge', async ({
+		page,
+	}) => {
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewCapability', x: 300, y: 200, w: 136, h: 128 }],
+		})
+		await select(page, 'C')
+		await press(page, { x: 436, y: 328 })
+		await moveTo(page, { x: 486, y: 378 })
+		await expect(toolbar(page)).toHaveCount(0)
+		await release(page)
+		await expect(toolbar(page)).toBeVisible()
+		await expectAbove(page, 'C')
+	})
+
+	test('The toolbar hides while the label is open', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'F', kind: 'forumRegional', x: 300, y: 200, w: 143, h: 226 }],
+		})
+		await select(page, 'F')
+		const at = await toScreen(page, { x: 371, y: 240 })
+		await page.mouse.dblclick(at.x, at.y)
+		await expect.poll(() => editingId(page)).toBe('F')
+		await expect(toolbar(page)).toHaveCount(0)
+		await pressEscape(page)
+		await expect.poll(() => editingId(page)).toBeNull()
+		await expect(toolbar(page)).toBeVisible()
+	})
+
+	test('The toolbar follows the camera', async ({ page }) => {
+		await seed(page, { shapes: [turf('T', 300, 200, 300, 112)] })
+		await select(page, 'T')
+		const before = await toolbarBox(page)
+		await page.mouse.move(before.x + 4, before.y + 4)
+		await page.mouse.wheel(120, 60)
+		await expectAbove(page, 'T')
+	})
+
+	test('A press on the toolbar keeps the selection', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewBar', x: 300, y: 200, w: 300, h: 44 }],
+		})
+		await select(page, 'C')
+		await trigger(page).click()
+		expect(await selectedIds(page)).toEqual(['C'])
+		await expect(toolbar(page)).toBeVisible()
+	})
+
+	test('The toolbar works with the keyboard', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewBar', x: 300, y: 200, w: 300, h: 44 }],
+		})
+		await select(page, 'C')
+		await page.keyboard.press('Tab')
+		for (let i = 0; i < 20; i++) {
+			const focused = await page.evaluate(
+				() => document.activeElement?.getAttribute('data-testid') ?? '',
+			)
+			if (focused === 'shape-icon-color') break
+			await page.keyboard.press('Tab')
+		}
+		expect(
+			await page.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? ''),
+		).toBe('shape-icon-color')
+		await page.keyboard.press('Enter')
+		await expect(palette(page)).toBeVisible()
+	})
+})
+
+test.describe('The color sub-menu shows the current color and opens the palette', () => {
+	test('The button shows the current color', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewPlatform', x: 300, y: 300, w: 452, h: 44 }],
+		})
+		await select(page, 'C')
+		await expect(trigger(page)).toHaveAttribute('data-color', '#ffffff')
+		await openPalette(page)
+		await button(page, '7a487c').click()
+		await expect(trigger(page)).toHaveAttribute('data-color', '#7a487c')
+		await expect(trigger(page)).toHaveAttribute('aria-expanded', 'false')
+	})
+
+	test('The palette lists the twelve swatches', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewBar', x: 300, y: 200, w: 300, h: 44 }],
+		})
+		await select(page, 'C')
+		await openPalette(page)
+		await expect(palette(page).locator('button')).toHaveCount(12)
+	})
+
+	test('The palette lies in four columns and three rows', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewBar', x: 300, y: 200, w: 300, h: 44 }],
+		})
+		await select(page, 'C')
+		await openPalette(page)
+		const boxes = await palette(page)
+			.locator('button')
+			.evaluateAll((nodes) =>
+				nodes.map((n) => {
+					const r = n.getBoundingClientRect()
+					return { x: Math.round(r.x), y: Math.round(r.y) }
+				}),
+			)
+		expect(boxes).toHaveLength(12)
+		const rows = [...new Set(boxes.map((b) => b.y))]
+		const columns = [...new Set(boxes.map((b) => b.x))]
+		expect(rows).toHaveLength(3)
+		expect(columns).toHaveLength(4)
+		for (const row of rows) expect(boxes.filter((b) => b.y === row)).toHaveLength(4)
+	})
+
+	test('The current color is marked', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewBar', x: 300, y: 200, w: 300, h: 44 }],
+		})
+		await select(page, 'C')
+		await openPalette(page)
+		expect(await pressedSwatches(page)).toEqual(['color-ffffff'])
+	})
+
+	test('Choosing a swatch closes the palette', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewBar', x: 300, y: 200, w: 300, h: 44 }],
+		})
+		await select(page, 'C')
+		await openPalette(page)
+		await button(page, '7a487c').click()
+		await expect(palette(page)).toHaveCount(0)
+		await expect(page.getByTestId('shape-C')).toHaveAttribute('data-icon-fill', '#7a487c')
+	})
+
+	test('Escape closes the palette only', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewBar', x: 300, y: 200, w: 300, h: 44 }],
+		})
+		await select(page, 'C')
+		const steps = (await readHistory(page)).undo
+		await openPalette(page)
+		await pressEscape(page)
+		await expect(palette(page)).toHaveCount(0)
+		expect(await selectedIds(page)).toEqual(['C'])
+		expect((await readHistory(page)).undo).toBe(steps)
+		await expect(page.getByTestId('shape-C')).toHaveAttribute('data-icon-fill', '#ffffff')
+		await expect(toolbar(page)).toBeVisible()
+	})
+
+	test('A press outside closes the palette', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewBar', x: 300, y: 200, w: 300, h: 44 }],
+		})
+		await select(page, 'C')
+		await openPalette(page)
+		await click(page, { x: 900, y: 600 })
+		await expect(palette(page)).toHaveCount(0)
+		expect(await selectedIds(page)).toEqual([])
+		await expect(page.getByTestId('shape-C')).toHaveAttribute('data-icon-fill', '#ffffff')
+	})
+
+	test('The palette stays inside the board', async ({ page }) => {
+		const board = await page.getByTestId('board-area').boundingBox()
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewBar', x: 700, y: 650, w: 300, h: 44 }],
+		})
+		await select(page, 'C')
+		await openPalette(page)
+		const box = await palette(page).boundingBox()
+		if (!board || !box) throw new Error('the board or the palette is not drawn')
+		expect(box.y).toBeGreaterThanOrEqual(board.y + 8 - 1)
+		expect(box.y + box.height).toBeLessThanOrEqual(board.y + board.height - 8 + 1)
+		expect(box.x).toBeGreaterThanOrEqual(board.x + 8 - 1)
+		expect(box.x + box.width).toBeLessThanOrEqual(board.x + board.width - 8 + 1)
+	})
+
+	test('The palette scrolls in a short window', async ({ page }) => {
+		await page.setViewportSize({ width: 1280, height: 400 })
+		// A tall shape in the middle leaves less room on each side than the grid needs.
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewExperience', x: 400, y: 114, w: 56, h: 200 }],
+		})
+		await select(page, 'C')
+		await openPalette(page)
+		const grid = palette(page)
+		const size = await grid.evaluate((n) => ({
+			client: n.clientHeight,
+			scroll: n.scrollHeight,
+			overflow: getComputedStyle(n).overflowY,
+		}))
+		expect(size.overflow).toBe('auto')
+		expect(size.scroll).toBeGreaterThan(size.client)
+		const board = await page.getByTestId('board-area').boundingBox()
+		const box = await grid.boundingBox()
+		if (!board || !box) throw new Error('the board or the palette is not drawn')
+		expect(box.y).toBeGreaterThanOrEqual(board.y + 8 - 1)
+		expect(box.y + box.height).toBeLessThanOrEqual(board.y + board.height - 8 + 1)
+		// The last swatch is reached by scrolling the grid.
+		await button(page, '7a487c').scrollIntoViewIfNeeded()
+		await button(page, '7a487c').click()
+		await expect(page.getByTestId('shape-C')).toHaveAttribute('data-icon-fill', '#7a487c')
+	})
+
+	test('A swatch is chosen with the keyboard', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewBar', x: 300, y: 200, w: 300, h: 44 }],
+		})
+		await select(page, 'C')
+		await openPalette(page)
+		await page.keyboard.press('Tab')
+		for (let i = 0; i < 20; i++) {
+			const focused = await page.evaluate(
+				() => document.activeElement?.getAttribute('data-testid') ?? '',
+			)
+			if (focused === 'color-7a487c') break
+			await page.keyboard.press('Tab')
+		}
+		expect(
+			await page.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? ''),
+		).toBe('color-7a487c')
+		await page.keyboard.press('Enter')
+		await expect(page.getByTestId('shape-C')).toHaveAttribute('data-icon-fill', '#7a487c')
+		await expect(palette(page)).toHaveCount(0)
+		expect(await selectedIds(page)).toEqual(['C'])
+	})
+})
+
+test.describe('The disc color is chosen among twelve swatches', () => {
+	test('The twelve swatches are in order', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewBar', x: 300, y: 200, w: 300, h: 44 }],
+		})
+		await select(page, 'C')
+		await openPalette(page)
+		const ids = await palette(page)
+			.locator('button')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
+		expect(ids).toEqual(SWATCHES.map((hex) => `color-${hex}`))
+	})
+
+	test('A new shape has the white disc', async ({ page }) => {
+		const id = await make(page, 'turf', HERE)
+		expect((await readShape(page, id)).iconFill).toBeUndefined()
+		await expect(page.getByTestId(`shape-${id}`)).toHaveAttribute('data-icon-fill', '#ffffff')
+		await openPalette(page)
+		expect(await pressedSwatches(page)).toEqual(['color-ffffff'])
+	})
+
+	test('Choosing a swatch colours the disc', async ({ page }) => {
+		await seed(page, { shapes: [turf('T', 300, 200, 393, 112)] })
+		await select(page, 'T')
+		await openPalette(page)
+		await button(page, '7a487c').click()
+		await expect(page.getByTestId('shape-T')).toHaveAttribute('data-icon-fill', '#7a487c')
+		expect((await readShape(page, 'T')).iconFill).toBe('#7a487c')
+		await expect(part(page, 'T', 'icon-disc')).toHaveAttribute('fill', '#7a487c')
+	})
+
+	test('The chosen color is marked', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewBar', x: 300, y: 200, w: 300, h: 44, iconFill: '#7a487c' }],
+		})
+		await select(page, 'C')
+		await openPalette(page)
+		expect(await pressedSwatches(page)).toEqual(['color-7a487c'])
+	})
+
+	test('Choosing White gives the default disc', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewBar', x: 300, y: 200, w: 300, h: 44, iconFill: '#7a487c' }],
+		})
+		await select(page, 'C')
+		await openPalette(page)
+		await button(page, 'ffffff').click()
+		await expect(page.getByTestId('shape-C')).toHaveAttribute('data-icon-fill', '#ffffff')
+		expect((await readShape(page, 'C')).iconFill).toBeUndefined()
+	})
+
+	test('Choosing the current color adds no step', async ({ page }) => {
+		await seed(page, { shapes: [turf('T', 300, 200, 393, 112)] })
+		await select(page, 'T')
+		await openPalette(page)
+		await button(page, '7a487c').click()
+		await openPalette(page)
+		await button(page, '7a487c').click()
+		await undo(page)
+		await expect(page.getByTestId('shape-T')).toHaveAttribute('data-icon-fill', '#ffffff')
+		expect((await readShape(page, 'T')).iconFill).toBeUndefined()
+	})
+
+	test('A color outside the palette keeps no swatch pressed', async ({ page }) => {
+		const doc = {
+			shapes: [{ ...turf('T', 300, 200, 393, 112), iconFill: '#123456' }],
+		}
+		const opened = await openFile(page, buildTtufx({ document: doc }))
+		await click(opened, { x: 400, y: 250 })
+		expect(await selectedIds(opened)).toEqual(['T'])
+		await opened.getByTestId('shape-icon-color').click()
+		await expect(opened.getByTestId('color-palette')).toBeVisible()
+		expect(
+			await opened.getByTestId('color-palette').locator('button[aria-pressed="true"]').count(),
+		).toBe(0)
+		await expect(opened.getByTestId('shape-T')).toHaveAttribute('data-icon-fill', '#123456')
+	})
+
+	test('The palette follows the selected shape', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{ id: 'P', kind: 'crewBar', x: 300, y: 200, w: 300, h: 44, iconFill: '#7a487c' },
+				{ id: 'W', kind: 'crewBar', x: 300, y: 400, w: 300, h: 44 },
+			],
+		})
+		await select(page, 'P')
+		await openPalette(page)
+		expect(await pressedSwatches(page)).toEqual(['color-7a487c'])
+		await pressEscape(page)
+		await select(page, 'W')
+		await openPalette(page)
+		expect(await pressedSwatches(page)).toEqual(['color-ffffff'])
+	})
+})

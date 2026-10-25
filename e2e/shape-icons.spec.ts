@@ -13,6 +13,7 @@ import {
 	make,
 	openEditor,
 	part,
+	pixelAt,
 	readHistory,
 	readShape,
 	readShapes,
@@ -64,6 +65,17 @@ async function iconBox(page: Page, id: string) {
 	)
 	return { x: x ?? 0, y: y ?? 0, w: w ?? 0, h: h ?? 0 }
 }
+
+/** The disc behind the pictogram of a shape: its centre and radius, from the shape's own origin. */
+async function discBox(page: Page, id: string) {
+	const disc = part(page, id, 'icon-disc')
+	const [cx, cy, r] = await Promise.all(
+		['cx', 'cy', 'r'].map(async (a) => Number(await disc.getAttribute(a))),
+	)
+	return { cx: cx ?? 0, cy: cy ?? 0, r: r ?? 0 }
+}
+
+const discFill = (page: Page, id: string) => part(page, id, 'icon-disc').getAttribute('fill')
 
 const color = (locator: ReturnType<typeof part>) =>
 	locator.evaluate((n) => getComputedStyle(n).color)
@@ -159,7 +171,8 @@ test.describe('The pictogram has a fixed size and an anchor', () => {
 		const id = await make(page, 'base', HERE)
 		const backing = part(page, id, 'icon-backing')
 		await expect(backing).toHaveCount(1)
-		await expect(backing).toHaveCSS('color', 'rgb(242, 242, 242)')
+		// The backing is the colour of the disc now, so that only the disc shows around the house.
+		await expect(backing).toHaveCSS('color', 'rgb(255, 255, 255)')
 		// Same box as the house, and drawn before it.
 		for (const a of ['x', 'y', 'width', 'height']) {
 			expect(await backing.getAttribute(a)).toBe(await part(page, id, 'icon').getAttribute(a))
@@ -292,6 +305,39 @@ test.describe('The label is anchored at the top and avoids the pictogram', () =>
 		const text = await textBox(page, id)
 		expect(text).not.toBeNull()
 		expect((text?.x ?? 0) + (text?.w ?? 0)).toBeLessThanOrEqual(left + 0.5)
+	})
+
+	test('The label of a bar ends before the disc', async ({ page }) => {
+		const id = await make(page, 'crewBar', HERE)
+		await typeLabel(page, id, words(40))
+		const s = await readShape(page, id)
+		const disc = await discBox(page, id)
+		const left = (await toScreen(page, { x: s.x + disc.cx - disc.r, y: s.y })).x
+		const text = await textBox(page, id)
+		expect(text).not.toBeNull()
+		expect((text?.x ?? 0) + (text?.w ?? 0)).toBeLessThanOrEqual(left + 0.5)
+	})
+
+	test('The label of a vertical bar stays above the disc', async ({ page }) => {
+		const id = await make(page, 'crewExperience', HERE)
+		await typeLabel(page, id, words(30))
+		const s = await readShape(page, id)
+		const disc = await discBox(page, id)
+		const top = (await toScreen(page, { x: s.x, y: s.y + disc.cy - disc.r })).y
+		const text = await textBox(page, id)
+		expect(text).not.toBeNull()
+		expect((text?.y ?? 0) + (text?.h ?? 0)).toBeLessThanOrEqual(top + 0.5)
+	})
+
+	test('The label of a Turf stays above the disc', async ({ page }) => {
+		const id = await make(page, 'turf', HERE)
+		await typeLabel(page, id, words(40))
+		const s = await readShape(page, id)
+		const disc = await discBox(page, id)
+		const top = (await toScreen(page, { x: s.x, y: s.y + disc.cy - disc.r })).y
+		const text = await textBox(page, id)
+		expect(text).not.toBeNull()
+		expect((text?.y ?? 0) + (text?.h ?? 0)).toBeLessThanOrEqual(top + 0.5)
 	})
 
 	test('The label of a bar starts at the left', async ({ page }) => {
@@ -432,5 +478,242 @@ test.describe('The label fits its area and never changes the shape', () => {
 		expect(size).toBeGreaterThanOrEqual(8)
 		expect(await brokenWords(page, `[data-testid="text-${id}"]`)).toEqual([])
 		expect((await readShape(page, id)).w).toBe(56)
+	})
+})
+
+test.describe('Every kind with a pictogram draws a disc behind it', () => {
+	/** The disc is `padding` document units larger than the pictogram on every side, and centered on it. */
+	async function expectDiscAround(page: Page, id: string, padding = 4): Promise<void> {
+		const icon = await iconBox(page, id)
+		const disc = await discBox(page, id)
+		expect(disc.r).toBeCloseTo(icon.w / 2 + padding, 3)
+		expect(disc.cx).toBeCloseTo(icon.x + icon.w / 2, 3)
+		expect(disc.cy).toBeCloseTo(icon.y + icon.h / 2, 3)
+	}
+
+	test('A Base has a disc behind its house', async ({ page }) => {
+		const id = await make(page, 'base', HERE)
+		await expect(part(page, id, 'icon-disc')).toHaveCount(1)
+		expect(await discFill(page, id)).toBe('#ffffff')
+		await expectDiscAround(page, id)
+		const order = await page
+			.getByTestId(`shape-${id}`)
+			.locator('[data-part="body"], [data-part="icon-disc"], [data-part="icon"]')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-part')))
+		expect(order).toEqual(['body', 'icon-disc', 'icon'])
+	})
+
+	test('A Crew has a disc behind its pictogram', async ({ page }) => {
+		const id = await make(page, 'crewGovernance', HERE)
+		await expect(part(page, id, 'icon-disc')).toHaveCount(1)
+		expect(await discFill(page, id)).toBe('#ffffff')
+		await expectDiscAround(page, id)
+	})
+
+	test('A Forum has a disc behind its pictogram', async ({ page }) => {
+		const id = await make(page, 'forumRegional', HERE)
+		await expect(part(page, id, 'icon-disc')).toHaveCount(1)
+		expect(await discFill(page, id)).toBe('#ffffff')
+		await expectDiscAround(page, id)
+	})
+
+	test('A Turf has a disc behind its fence', async ({ page }) => {
+		const id = await make(page, 'turf', HERE)
+		await expect(part(page, id, 'icon-disc')).toHaveCount(1)
+		expect(await discFill(page, id)).toBe('#ffffff')
+		await expectDiscAround(page, id)
+	})
+
+	test('The disc keeps its size when the shape is resized', async ({ page }) => {
+		await seed(page, { shapes: [A] })
+		const id = await make(page, 'crewGovernance', HERE)
+		const before = await discBox(page, id)
+		const s = await readShape(page, id)
+		await drag(page, { x: s.x + s.w, y: s.y + s.h / 2 }, { x: s.x + 2 * s.w, y: s.y + s.h / 2 })
+		const after = await readShape(page, id)
+		expect(after.w).toBeCloseTo(2 * s.w, 3)
+		const disc = await discBox(page, id)
+		expect(disc.r).toBeCloseTo(before.r, 3)
+		const icon = await iconBox(page, id)
+		expect(disc.cx).toBeCloseTo(icon.x + icon.w / 2, 3)
+		expect(disc.cy).toBeCloseTo(icon.y + icon.h / 2, 3)
+	})
+
+	test('The disc has no outline', async ({ page }) => {
+		const id = await make(page, 'crewPlatform', HERE)
+		const disc = part(page, id, 'icon-disc')
+		expect(await disc.getAttribute('stroke')).toBe('none')
+		expect(await disc.getAttribute('stroke-width')).toBeNull()
+	})
+
+	test('A Post-it, a Text and an avatar draw no disc', async ({ page }) => {
+		for (const kind of ['postIt', 'text', 'avatar']) {
+			const id = await make(page, kind, HERE)
+			await expect(part(page, id, 'icon-disc'), kind).toHaveCount(0)
+		}
+	})
+
+	test('A press on the disc selects the shape', async ({ page }) => {
+		const id = await make(page, 'crewPlatform', HERE)
+		await click(page, { x: 10, y: 10 })
+		expect(await selectedIds(page)).toEqual([])
+		const s = await readShape(page, id)
+		const i = await iconBox(page, id)
+		await click(page, { x: s.x + i.x + i.w / 2, y: s.y + i.y + i.h / 2 })
+		expect(await selectedIds(page)).toEqual([id])
+		// The disc is part of the drawing, never a shape of its own: it takes no pointer event.
+		expect(await part(page, id, 'icon-disc').getAttribute('pointer-events')).toBe('none')
+		expect(await readShapes(page)).toHaveLength(1)
+	})
+})
+
+test.describe('The disc is drawn above its shape and under the pictogram', () => {
+	test('The disc is drawn over the outline and under the pictogram', async ({ page }) => {
+		const id = await make(page, 'crewGovernance', HERE)
+		const order = await page
+			.getByTestId(`shape-${id}`)
+			.locator(
+				'[data-part="surface"], [data-part="icon-disc"], [data-part="icon-backing"], [data-part="icon"]',
+			)
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-part')))
+		expect(order).toEqual(['surface', 'icon-disc', 'icon'])
+	})
+
+	test('The disc hides the outline where it crosses', async ({ page }) => {
+		// A white fill makes what lies inside the Base white, except the black outline itself: the
+		// only difference between the two samples is the disc that covers the outline.
+		await seed(page, {
+			shapes: [base('A', HERE.x - 208, HERE.y - 200, 416, 400, { fill: '#ffffff' })],
+		})
+		const id = 'A'
+		await click(page, { x: 10, y: 10 })
+		const discOrder = await page
+			.getByTestId(`shape-${id}`)
+			.locator('[data-part="body"], [data-part="icon-disc"]')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-part')))
+		expect(discOrder).toEqual(['body', 'icon-disc'])
+		// On the outline of the ellipse, inside the disc (x = 180) and outside it (x = 160).
+		const inside = await pixelAt(page, await toScreen(page, { x: 432 + 180, y: 160 + 398.2 }))
+		const outside = await pixelAt(page, await toScreen(page, { x: 432 + 160, y: 160 + 394.7 }))
+		expect(inside).toEqual({ r: 255, g: 255, b: 255 })
+		// The outline is drawn there, darker than the white fill and than the board: it is only
+		// hidden under the disc.
+		expect(outside.r + outside.g + outside.b).toBeLessThan(600)
+	})
+
+	test('A shape in front covers the disc', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 432, 160, 416, 400),
+				{ id: 'M', kind: 'crewBar', parent: 'A', x: 600, y: 510, w: 80, h: 44 },
+			],
+		})
+		// The disc of the Base is centered on (640, 532): the bar covers its centre.
+		const disc = await discBox(page, 'A')
+		expect(disc.cx).toBeCloseTo(208, 3)
+		expect(disc.cy).toBeCloseTo(400, 3)
+		const order = await page
+			.locator('[data-shape-id]')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-shape-id')))
+		expect(order).toEqual(['A', 'M'])
+		const over = await pixelAt(page, await toScreen(page, { x: 640, y: 520 }))
+		expect(over).toEqual({ r: 250, g: 212, b: 90 })
+	})
+
+	test('The disc casts no shadow', async ({ page }) => {
+		await seed(page, { shapes: [{ id: 'P', kind: 'crewPlatform', x: 300, y: 300, w: 452, h: 44 }] })
+		const disc = part(page, 'P', 'icon-disc')
+		expect(await disc.getAttribute('filter')).toBeNull()
+		expect(
+			await disc.evaluate(
+				(n) =>
+					n.closest('[data-part="surface"]') === null &&
+					n.parentElement?.querySelector('[data-part="body"]') !== null,
+			),
+		).toBe(true)
+		const surface = part(page, 'P', 'body').locator('..')
+		await expect(surface).toHaveAttribute('data-part', 'surface')
+		await expect(surface).toHaveAttribute('filter', 'url(#shape-shadow)')
+	})
+
+	test('The disc leaves the members in front', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 432, 160, 416, 400, { kind: 'baseStronglyAligned', fill: '#bfbfbf' }),
+				{ id: 'M', kind: 'crewGovernance', parent: 'A', x: 560, y: 470, w: 160, h: 44 },
+			],
+		})
+		// A black disc on the Base: it must stay under the member, which moves with the Base.
+		await page.evaluate(() => {
+			const doc = window.__e2e?.readDocument()
+			if (!doc) throw new Error('hook not ready')
+			const a = doc.shapes.find((s) => s.id === 'A')
+			if (!a) throw new Error('Base A is missing')
+			a.iconFill = '#000000'
+			window.__e2e?.seed(doc)
+		})
+		expect(await discFill(page, 'A')).toBe('#000000')
+		await drag(page, { x: 848, y: 360 }, { x: 648, y: 260 })
+		const order = await page
+			.locator('[data-shape-id]')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-shape-id')))
+		expect(order).toEqual(['A', 'M'])
+		const a = await readShape(page, 'A')
+		const m = await readShape(page, 'M')
+		expect(a.x).toBeCloseTo(232, 0)
+		expect(m.x).toBeCloseTo(360, 0)
+		expect(m.y).toBeCloseTo(370, 0)
+	})
+})
+
+test.describe('The pictogram follows the color of the disc', () => {
+	/** A document with one shape of a kind, its disc colour set, as a file or the hook can carry it. */
+	async function seedWithDisc(
+		page: Page,
+		kind: string,
+		iconFill: string | undefined,
+	): Promise<string> {
+		const id = 'S'
+		await seed(page, {
+			shapes: [{ id, kind, x: 400, y: 250, w: 300, h: 200, ...(iconFill && { iconFill }) }],
+		})
+		return id
+	}
+
+	test('A dark disc gives a white pictogram', async ({ page }) => {
+		const id = await seedWithDisc(page, 'crewGovernance', '#000000')
+		expect(await color(part(page, id, 'icon'))).toBe('rgb(255, 255, 255)')
+		await expect(part(page, id, 'icon')).toHaveAttribute('data-icon-color', '#ffffff')
+	})
+
+	test('A black disc gives a white house', async ({ page }) => {
+		const id = await seedWithDisc(page, 'base', '#000000')
+		expect(await color(part(page, id, 'icon'))).toBe('rgb(255, 255, 255)')
+	})
+
+	test('A light grey disc keeps the black pictogram', async ({ page }) => {
+		const id = await seedWithDisc(page, 'crewGovernance', '#d0d0d0')
+		expect(await color(part(page, id, 'icon'))).toBe('rgb(0, 0, 0)')
+	})
+
+	test('A white disc keeps the black pictogram', async ({ page }) => {
+		const id = await make(page, 'crewPlatform', HERE)
+		expect(await color(part(page, id, 'icon'))).toBe('rgb(0, 0, 0)')
+	})
+
+	test('A tinted Forum pictogram turns white on a dark disc', async ({ page }) => {
+		const id = await seedWithDisc(page, 'forumRegional', '#7a487c')
+		expect(await color(part(page, id, 'icon'))).toBe('rgb(255, 255, 255)')
+		await seed(page, {
+			shapes: [{ id, kind: 'forumRegional', x: 400, y: 250, w: 143, h: 226 }],
+		})
+		const tint = await color(part(page, id, 'icon'))
+		expect(tint).not.toBe('rgb(0, 0, 0)')
+		expect(tint).not.toBe('rgb(255, 255, 255)')
+	})
+
+	test('A color outside the palette follows the same rule', async ({ page }) => {
+		const id = await seedWithDisc(page, 'crewGovernance', '#123456')
+		expect(await color(part(page, id, 'icon'))).toBe('rgb(255, 255, 255)')
 	})
 })

@@ -883,3 +883,96 @@ test.describe('A copy keeps the layout mode of a free text', () => {
 		expect(grown.h).toBeGreaterThan(20.8)
 	})
 })
+
+test.describe('A copy keeps the disc color', () => {
+	const palette = (page: import('@playwright/test').Page) => page.getByTestId('color-palette')
+
+	test('A duplicate keeps the disc color', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ ...base('A', 100, 100, 200, 200), iconFill: '#7a487c' }],
+			settings: { nonOverlap: false },
+		})
+		await click(page, A_OUTLINE)
+		await duplicateShortcut(page)
+		const bases = (await readShapes(page)).filter((s) => s.kind === 'base')
+		expect(bases).toHaveLength(2)
+		for (const shape of bases) expect(shape.iconFill).toBe('#7a487c')
+		const copy = bases.find((s) => s.id !== 'A')
+		expect(copy).toBeDefined()
+		await expect(page.getByTestId(`shape-${copy?.id}`)).toHaveAttribute('data-icon-fill', '#7a487c')
+	})
+
+	test('The copy holds the disc color', async ({ page }) => {
+		await seed(page, { shapes: [{ ...turf('T', 300, 200, 300, 112), iconFill: '#7a487c' }] })
+		await click(page, { x: 400, y: 250 })
+		expect(await selectedIds(page)).toEqual(['T'])
+		await copyShortcut(page)
+		const fragment = await copiedFragment(page)
+		expect(fragment?.shapes[0]?.iconFill).toBe('#7a487c')
+		expect((await copiedText(page)) ?? '').toContain('"iconFill":"#7a487c"')
+	})
+
+	test('A pasted shape keeps the disc color', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{ id: 'G', kind: 'crewGovernance', x: 300, y: 200, w: 300, h: 44, iconFill: '#7a487c' },
+			],
+		})
+		await click(page, { x: 400, y: 220 })
+		expect(await selectedIds(page)).toEqual(['G'])
+		await copyShortcut(page)
+		await click(page, { x: 900, y: 500 })
+		const before = await readShapes(page)
+		await hover(page, { x: 900, y: 500 })
+		await pasteShortcut(page)
+		const pasted = (await readShapes(page)).filter((s) => !before.some((b) => b.id === s.id))
+		expect(pasted).toHaveLength(1)
+		expect(pasted[0]?.iconFill).toBe('#7a487c')
+		await expect(page.getByTestId(`shape-${pasted[0]?.id}`)).toHaveAttribute(
+			'data-icon-fill',
+			'#7a487c',
+		)
+	})
+
+	test('A copy does not change the original', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewBar', x: 300, y: 200, w: 300, h: 44 }],
+		})
+		await click(page, { x: 400, y: 220 })
+		await duplicateShortcut(page)
+		const copy = (await readShapes(page)).find((s) => s.id !== 'C')
+		expect(copy).toBeDefined()
+		await click(page, { x: (copy?.x ?? 0) + 150, y: (copy?.y ?? 0) + 22 })
+		expect(await selectedIds(page)).toEqual([copy?.id])
+		await page.getByTestId('shape-icon-color').click()
+		await expect(palette(page)).toBeVisible()
+		await page.getByTestId('color-000000').click()
+		expect((await readShape(page, copy?.id ?? '')).iconFill).toBe('#000000')
+		expect((await readShape(page, 'C')).iconFill).toBeUndefined()
+		await expect(page.getByTestId('shape-C')).toHaveAttribute('data-icon-fill', '#ffffff')
+	})
+
+	test('A shape with no disc color copies as none', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100, 200, 200)], settings: { nonOverlap: false } })
+		await click(page, A_OUTLINE)
+		await copyShortcut(page)
+		await click(page, { x: 900, y: 500 })
+		const before = await readShapes(page)
+		await hover(page, { x: 900, y: 500 })
+		await pasteShortcut(page)
+		const pasted = (await readShapes(page)).find((s) => !before.some((b) => b.id === s.id))
+		expect(pasted?.iconFill).toBeUndefined()
+		await click(page, {
+			x: (pasted?.x ?? 0) + (pasted?.w ?? 0) / 2,
+			y: (pasted?.y ?? 0) + (pasted?.h ?? 0) / 2,
+		})
+		expect(await selectedIds(page)).toEqual([pasted?.id])
+		await page.getByTestId('shape-icon-color').click()
+		await expect(palette(page)).toBeVisible()
+		expect(
+			await palette(page)
+				.locator('button[aria-pressed="true"]')
+				.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid'))),
+		).toEqual(['color-ffffff'])
+	})
+})

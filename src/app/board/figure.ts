@@ -1,5 +1,6 @@
-import type { Avatar, AvatarSpec, ShapeDef } from '../../core-pkg/board'
+import type { Avatar, AvatarSpec, IconSpec, ShapeDef } from '../../core-pkg/board'
 import { iconNode } from '../icons'
+import { pictogramColor } from '../icons/contrast'
 import { faceNode, hasFace } from '../icons/faces'
 import { iconPlacement } from '../icons/placement'
 
@@ -210,32 +211,72 @@ export function pictogram(
 	return node
 }
 
-/** The color of the board (V1): the backing of a pictogram that sits on an outline. */
-const BOARD_COLOR = '#f2f2f2'
+/** The white a disc defaults to, and what selecting White clears the field to. */
+export const DISC_FILL = '#ffffff'
+/** The radius the disc adds around the pictogram, in document units (icon-discs, design D3). */
+export const DISC_PADDING = 4
+
+/** The diameter of the disc behind a pictogram drawn at `scale` (1 for a shape, smaller for a tile). */
+export function discDiameter(icon: Pick<IconSpec, 'size'>, scale = 1): number {
+	return (icon.size + 2 * DISC_PADDING) * scale
+}
 
 /**
- * The pictogram of a kind, at its size and its anchor, in a box of `w` by `h`. A pictogram that
- * sits astride the outline (the house of a Base) has a backing drawn under it as a filled copy, so
- * that the outline is hidden behind the house instead of crossing its drawing, as in the kit. The
- * backing is the color of the board, or the fill of the shape, so that a filled Base shows no
- * patch of the board around its house (base-toolbar, design D5).
+ * The disc behind a pictogram of `size` whose box starts at `at`: a circle centered on the
+ * pictogram, filled with `color`, with no stroke and no pointer event, so that a press on it acts
+ * on the shape under it. Its diameter is the one of `discDiameter` unless the caller gives one (a
+ * palette tile, in the proportion of its shape). The pictogram keeps its size and its anchor (V5 in
+ * `unfix/02-lire-le-schema.md`); only the disc is added around it.
+ */
+export function discNode(
+	at: { x: number; y: number },
+	size: number,
+	color: string,
+	diameter: number = size + 2 * DISC_PADDING,
+): SVGElement {
+	const node = svg('circle', {
+		cx: at.x + size / 2,
+		cy: at.y + size / 2,
+		r: diameter / 2,
+		fill: color,
+		stroke: 'none',
+		'pointer-events': 'none',
+	})
+	node.setAttribute('data-part', 'icon-disc')
+	return node
+}
+
+/**
+ * The pictogram of a kind, at its size and its anchor, in a box of `w` by `h`, over the disc that
+ * carries its colour (icon-discs, design D3), back to front: the disc, the backing of a house and
+ * the pictogram. A pictogram that sits astride the outline (the house of a Base) has a backing
+ * drawn under it as a filled copy, in the colour of the disc, so that the outline is hidden behind
+ * the house instead of crossing its drawing, as in the kit. The pictogram turns white when the disc
+ * is dark (design D4).
  */
 export function iconLayer(
 	def: ShapeDef | undefined,
 	w: number,
 	h: number,
-	backingColor: string = BOARD_COLOR,
+	discColor: string = DISC_FILL,
 ): SVGElement[] {
 	const spec = def?.icon
 	if (!spec) return []
 	const at = iconPlacement(spec, w, h)
-	const node = pictogram(spec.key, at, spec.size, spec.color)
+	const color = pictogramColor(spec.color, discColor)
+	const node = pictogram(spec.key, at, spec.size, color)
 	if (!node) return []
-	if (spec.anchor !== 'bottomCenterOnEdge') return [node]
-	const backing = pictogram(spec.key, at, spec.size, backingColor)
-	if (!backing) return [node]
-	backing.setAttribute('fill', 'currentColor')
-	backing.setAttribute('data-part', 'icon-backing')
-	backing.removeAttribute('data-icon')
-	return [backing, node]
+	node.setAttribute('data-icon-color', color)
+	const nodes: SVGElement[] = [discNode(at, spec.size, discColor)]
+	if (spec.anchor === 'bottomCenterOnEdge') {
+		const backing = pictogram(spec.key, at, spec.size, discColor)
+		if (backing) {
+			backing.setAttribute('fill', 'currentColor')
+			backing.setAttribute('data-part', 'icon-backing')
+			backing.removeAttribute('data-icon')
+			nodes.push(backing)
+		}
+	}
+	nodes.push(node)
+	return nodes
 }

@@ -344,14 +344,19 @@ test.describe('The Base toolbar names are translated', () => {
 			await selectStrongBase(page)
 			expect(await typeNames(page)).toEqual(BASE_TYPE_NAMES_FR)
 			expect(await fillNames(page)).toEqual(BASE_FILL_NAMES_FR)
+			// A disc colour chosen before the switch stays on the Base.
+			await page.getByTestId('shape-icon-color').click()
+			await page.getByTestId('color-7a487c').click()
 			await chooseLanguage(page, 'en')
 			expect(await typeNames(page)).toEqual(BASE_TYPE_NAMES_EN)
 			expect(await fillNames(page)).toEqual(BASE_FILL_NAMES_EN)
-			// The Base is still selected, with the same type and fill.
+			// The Base is still selected, with the same type, fill and disc colour.
 			expect(await selectedIds(page)).toEqual(['A'])
 			const a = await readShape(page, 'A')
 			expect(a.kind).toBe('baseStronglyAligned')
 			expect(a.fill).toBeUndefined()
+			expect(a.iconFill).toBe('#7a487c')
+			await expect(page.getByTestId('shape-icon-color')).toHaveAttribute('aria-label', 'Icon color')
 		})
 	})
 
@@ -449,5 +454,142 @@ test.describe('The free text is named in both languages', () => {
 		await chooseLanguage(page, 'en')
 		expect((await readShape(page, 'T')).text).toBe('Bonjour')
 		await expect(page.getByTestId('text-T')).toHaveText('Bonjour')
+	})
+})
+
+const SWATCH_NAMES_EN = [
+	'White',
+	'Light grey',
+	'Grey',
+	'Black',
+	'Brick',
+	'Ochre',
+	'Olive',
+	'Forest',
+	'Teal',
+	'Steel',
+	'Indigo',
+	'Plum',
+]
+const SWATCH_NAMES_FR = [
+	'Blanc',
+	'Gris clair',
+	'Gris',
+	'Noir',
+	'Brique',
+	'Ocre',
+	'Olive',
+	'Forêt',
+	'Sarcelle',
+	'Acier',
+	'Indigo',
+	'Prune',
+]
+
+/** The names of the twelve swatches of the open grid of disc colours. */
+async function swatchNames(page: Page): Promise<(string | null)[]> {
+	return page
+		.getByTestId('color-palette')
+		.locator('button')
+		.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label')))
+}
+
+/** Seeds a Turf and opens the grid of disc colours of its shape toolbar. */
+async function openTurfPalette(page: Page): Promise<void> {
+	await seed(page, { shapes: [{ id: 'T', kind: 'turf', x: 300, y: 200, w: 393, h: 112 }] })
+	await click(page, { x: 450, y: 250 })
+	expect(await selectedIds(page)).toEqual(['T'])
+	await page.getByTestId('shape-icon-color').click()
+	await expect(page.getByTestId('color-palette')).toBeVisible()
+}
+
+test.describe('The shape toolbar and the disc colors are named in both languages', () => {
+	test.describe('with a French locale', () => {
+		test.use({ locale: 'fr-FR' })
+
+		test('The icon color button follows the language', async ({ page }) => {
+			await openEditor(page)
+			await seed(page, {
+				shapes: [{ id: 'C', kind: 'crewBar', x: 300, y: 200, w: 300, h: 44 }],
+			})
+			await click(page, { x: 400, y: 220 })
+			await expect(page.getByTestId('shape-icon-color')).toHaveAttribute(
+				'aria-label',
+				"Couleur de l'icône",
+			)
+			await chooseLanguage(page, 'en')
+			await expect(page.getByTestId('shape-icon-color')).toHaveAttribute('aria-label', 'Icon color')
+			expect(await selectedIds(page)).toEqual(['C'])
+		})
+	})
+
+	test('The swatches are named in both languages', async ({ page }) => {
+		await openEditor(page)
+		await openTurfPalette(page)
+		expect(await swatchNames(page)).toEqual(SWATCH_NAMES_EN)
+		await chooseLanguage(page, 'fr')
+		await expect(page.getByTestId('color-palette')).toBeVisible()
+		expect(await swatchNames(page)).toEqual(SWATCH_NAMES_FR)
+	})
+
+	test('The twelve swatch names are different', async ({ page }) => {
+		await openEditor(page)
+		await openTurfPalette(page)
+		for (const names of [SWATCH_NAMES_FR, SWATCH_NAMES_EN]) {
+			await chooseLanguage(page, names === SWATCH_NAMES_FR ? 'fr' : 'en')
+			const labels = await swatchNames(page)
+			expect(labels).toHaveLength(12)
+			for (const label of labels) expect((label ?? '').trim()).not.toBe('')
+			expect(new Set(labels).size).toBe(12)
+		}
+	})
+
+	test('Switching the language keeps the palette open', async ({ page }) => {
+		await openEditor(page)
+		await openTurfPalette(page)
+		await page.getByTestId('color-7a487c').click()
+		const before = await readDocument(page)
+		await page.getByTestId('shape-icon-color').click()
+		await expect(page.getByTestId('color-palette')).toBeVisible()
+		await chooseLanguage(page, 'fr')
+		expect(await selectedIds(page)).toEqual(['T'])
+		await expect(page.getByTestId('color-palette')).toBeVisible()
+		expect(await swatchNames(page)).toEqual(SWATCH_NAMES_FR)
+		expect(await readDocument(page)).toEqual(before)
+		expect((await readShape(page, 'T')).iconFill).toBe('#7a487c')
+	})
+
+	test('The stored disc color does not depend on the language', async ({ browser }) => {
+		const documents: unknown[] = []
+		for (const locale of ['fr-FR', 'en-US']) {
+			const context = await browser.newContext({ locale })
+			const page = await context.newPage()
+			await openEditor(page)
+			await openTurfPalette(page)
+			await page.getByTestId('color-7a487c').click()
+			documents.push(await readDocument(page))
+			await context.close()
+		}
+		expect((documents[0] as { shapes: { iconFill?: string }[] }).shapes[0]?.iconFill).toBe(
+			'#7a487c',
+		)
+		expect(documents[0]).toEqual(documents[1])
+	})
+})
+
+test.describe('The Base toolbar icon color button is named in both languages', () => {
+	test('The icon color button is named in both languages', async ({ page }) => {
+		await openEditor(page)
+		await selectStrongBase(page)
+		await expect(page.getByTestId('shape-icon-color')).toHaveAttribute('aria-label', 'Icon color')
+		await page.getByTestId('shape-icon-color').hover()
+		await expect(page.getByRole('tooltip')).toHaveText('Icon color')
+		await chooseLanguage(page, 'fr')
+		await expect(page.getByTestId('shape-icon-color')).toHaveAttribute(
+			'aria-label',
+			"Couleur de l'icône",
+		)
+		await page.getByTestId('shape-icon-color').hover()
+		await expect(page.getByRole('tooltip')).toHaveText("Couleur de l'icône")
 	})
 })

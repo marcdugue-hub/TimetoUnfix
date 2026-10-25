@@ -27,6 +27,7 @@ fn shape(id: &str, kind: &str, parent: Option<&str>, x: f64, y: f64) -> Shape {
         text: None,
         avatar: None,
         fill: None,
+        icon_fill: None,
         text_fit: false,
         group: None,
     }
@@ -790,4 +791,28 @@ fn the_same_document_with_groups_gives_the_same_bytes() {
     let first = encode(&doc, &BTreeMap::new(), T1, APP).expect("encodes");
     let second = encode(&doc, &BTreeMap::new(), T1, APP).expect("encodes");
     assert_eq!(first, second);
+}
+
+// ---------------------------------------------------------------- the disc colour
+
+#[test]
+fn an_icon_fill_survives_a_save_and_an_open() {
+    let mut doc = sample();
+    doc.shapes[1].icon_fill = Some("#7a487c".to_owned());
+    let file = save(&doc);
+    let opened = decode(&file).unwrap();
+    // The creation time lives in the manifest and comes back from it.
+    doc.meta.created_at = Some(T1.to_owned());
+    assert_eq!(opened.document, doc);
+    let text = String::from_utf8(entry(&file, "document.json")).unwrap();
+    assert!(text.contains("iconFill"), "{text}");
+    assert!(text.contains("#7a487c"), "{text}");
+}
+
+#[test]
+fn a_document_with_no_icon_fill_writes_no_field_and_is_repeatable() {
+    let doc = sample();
+    let text = String::from_utf8(entry(&save(&doc), "document.json")).unwrap();
+    assert!(!text.contains("iconFill"), "{text}");
+    assert_eq!(save(&doc), save(&doc.clone()));
 }

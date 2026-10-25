@@ -116,6 +116,7 @@ test.describe('Selecting one Base shows its toolbar', () => {
 		expect(ids).toEqual([
 			...KIND_KEYS.map((k) => `base-kind-${k}`),
 			...FILL_KEYS.map((f) => `base-fill-${f}`),
+			'shape-icon-color',
 		])
 		await expectAbove(page, 'A')
 	})
@@ -179,8 +180,8 @@ test.describe('Selecting one Base shows its toolbar', () => {
 		await seed(page, { shapes: [shaped('A', 100, 100, 416, 400)] })
 		await selectBase(page)
 		const buttons = toolbar(page).locator('button')
-		await expect(buttons).toHaveCount(11)
-		for (let i = 0; i < 11; i++) {
+		await expect(buttons).toHaveCount(12)
+		for (let i = 0; i < 12; i++) {
 			const button = buttons.nth(i)
 			const label = (await button.getAttribute('aria-label'))?.trim()
 			expect(label).not.toBe('')
@@ -519,5 +520,123 @@ test.describe('The fill is chosen among seven swatches', () => {
 		await page.getByTestId('base-fill-none').click()
 		expect((await readShape(page, 'A')).fill).toBeUndefined()
 		await expect(part(page, 'A', 'fill')).toHaveCount(0)
+	})
+})
+
+test.describe('The Base toolbar holds the icon color sub-menu', () => {
+	const palette = (page: Page) => page.getByTestId('color-palette')
+	const trigger = (page: Page) => page.getByTestId('shape-icon-color')
+	const swatch = (page: Page, hex: string) => page.getByTestId(`color-${hex}`)
+
+	/** Opens the grid of disc colours of the Base toolbar. */
+	async function openPalette(page: Page): Promise<void> {
+		await trigger(page).click()
+		await expect(palette(page)).toBeVisible()
+	}
+
+	/** The test ids of the swatches shown as pressed. */
+	async function pressedSwatches(page: Page): Promise<(string | null)[]> {
+		return palette(page)
+			.locator('button[aria-pressed="true"]')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
+	}
+
+	/** The swatch test ids of the grid, in order. */
+	async function swatchIds(page: Page): Promise<(string | null)[]> {
+		return palette(page)
+			.locator('button')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
+	}
+
+	test('The Base toolbar holds the icon color button', async ({ page }) => {
+		await seed(page, { shapes: [shaped('A', 100, 100, 416, 400)] })
+		await selectBase(page)
+		const ids = await toolbar(page)
+			.locator('button')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
+		expect(ids).toHaveLength(12)
+		expect(ids.at(-1)).toBe('shape-icon-color')
+		expect(ids.indexOf('shape-icon-color')).toBeGreaterThan(
+			ids.indexOf(`base-fill-${FILL_KEYS.at(-1)}`),
+		)
+	})
+
+	test('The button opens the same palette as the shape toolbar', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				shaped('A', 100, 100, 200, 200),
+				{ id: 'C', kind: 'crewBar', x: 600, y: 200, w: 300, h: 44 },
+			],
+		})
+		await selectBase(page)
+		await openPalette(page)
+		const fromBase = await swatchIds(page)
+		await pressEscape(page)
+		await click(page, { x: 700, y: 220 })
+		expect(await selectedIds(page)).toEqual(['C'])
+		await page.getByTestId('shape-toolbar').getByTestId('shape-icon-color').click()
+		await expect(palette(page)).toBeVisible()
+		expect(await swatchIds(page)).toEqual(fromBase)
+		expect(fromBase).toHaveLength(12)
+	})
+
+	test('Choosing a color colors the disc of the Base', async ({ page }) => {
+		await seed(page, {
+			shapes: [shaped('A', 100, 100, 416, 400, { kind: 'baseStronglyAligned', fill: '#bfbfbf' })],
+		})
+		await selectBase(page)
+		await openPalette(page)
+		await swatch(page, '7a487c').click()
+		const a = await readShape(page, 'A')
+		expect(a.iconFill).toBe('#7a487c')
+		expect(a.fill).toBe('#bfbfbf')
+		expect(a.kind).toBe('baseStronglyAligned')
+		await expect(page.getByTestId('shape-A')).toHaveAttribute('data-icon-fill', '#7a487c')
+		await expect(part(page, 'A', 'icon-disc')).toHaveAttribute('fill', '#7a487c')
+	})
+
+	test('The current disc color is marked', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ ...shaped('A', 100, 100, 416, 400), iconFill: '#7a487c' }],
+		})
+		await selectBase(page)
+		await openPalette(page)
+		expect(await pressedSwatches(page)).toEqual(['color-7a487c'])
+	})
+
+	test('A Base with no disc color marks White', async ({ page }) => {
+		await seed(page, { shapes: [shaped('A', 100, 100, 416, 400)] })
+		await selectBase(page)
+		await openPalette(page)
+		expect(await pressedSwatches(page)).toEqual(['color-ffffff'])
+	})
+
+	test('Choosing White removes the color of the Base', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{
+					...shaped('A', 100, 100, 416, 400, { kind: 'baseLooselyAligned', fill: '#bfbfbf' }),
+					iconFill: '#7a487c',
+				},
+			],
+		})
+		await selectBase(page)
+		await openPalette(page)
+		await swatch(page, 'ffffff').click()
+		const a = await readShape(page, 'A')
+		expect(a.iconFill).toBeUndefined()
+		expect(a.fill).toBe('#bfbfbf')
+		expect(a.kind).toBe('baseLooselyAligned')
+		await expect(page.getByTestId('shape-A')).toHaveAttribute('data-icon-fill', '#ffffff')
+	})
+
+	test('The icon color button changes no fill', async ({ page }) => {
+		await seed(page, { shapes: [shaped('A', 100, 100, 416, 400)] })
+		await selectBase(page)
+		await openPalette(page)
+		await swatch(page, '7a487c').click()
+		expect((await readShape(page, 'A')).fill).toBeUndefined()
+		expect(await pressed(page, 'base-fill-')).toEqual(['base-fill-none'])
+		await expect(page.getByTestId('base-fill-none')).toHaveAttribute('aria-pressed', 'true')
 	})
 })

@@ -88,6 +88,19 @@ fn is_false(value: &bool) -> bool {
     !*value
 }
 
+/// The white that the disc colour defaults to. The application writes lowercase six-digit
+/// hexadecimal colours, so the comparison is exact (icon-discs, design D1).
+const WHITE: &str = "#ffffff";
+
+/// Reads the optional disc colour, with a stored white read as none: white is the default, so a
+/// hand-written white opens as the default and is written back with no field.
+fn icon_fill<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    Ok(Option::<String>::deserialize(deserializer)?.filter(|colour| colour != WHITE))
+}
+
 /// A shape. Positions are absolute document coordinates; `parent` only records membership.
 /// The box is placed at `(x, y)` and rotated about that point.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -121,6 +134,17 @@ pub struct Shape {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub fill: Option<String>,
+    /// The colour of the disc behind the pictogram (icon-discs, design D1), written only when it is
+    /// not the default white, so that a document with no disc colour is written exactly as before.
+    /// The model holds the string and no colour rule: no rule of the core reads it, the page draws
+    /// it. White is the default, so a stored white reads back as none.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "icon_fill"
+    )]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub icon_fill: Option<String>,
     /// The free text is in its fit mode (free-text, design D1): its box is frozen and its font is
     /// fitted to it, instead of the auto mode where the font is fixed and the height follows the
     /// text. Written only when true, so an auto free text is written exactly as a shape with no
@@ -275,6 +299,7 @@ mod tests {
             text: None,
             avatar: None,
             fill: None,
+            icon_fill: None,
             text_fit: false,
             group: None,
         }
@@ -711,5 +736,48 @@ mod tests {
         let json = serde_json::to_string(&fragment).unwrap();
         assert!(!json.contains("groups"), "{json}");
         assert!(!json.contains(r#""group""#), "{json}");
+    }
+
+    // ----------------------------------------------------------- the disc colour
+
+    #[test]
+    fn an_icon_fill_is_written_only_when_set() {
+        let mut marked = shape("a", "crewBar", None);
+        marked.icon_fill = Some("#7a487c".to_owned());
+        let json = serde_json::to_string(&marked).unwrap();
+        assert!(json.contains(r##""iconFill":"#7a487c""##), "{json}");
+        let json = serde_json::to_string(&shape("b", "crewBar", None)).unwrap();
+        assert!(!json.contains("iconFill"), "{json}");
+    }
+
+    #[test]
+    fn an_icon_fill_reads_back_exactly() {
+        let back: Shape = serde_json::from_str(
+            r##"{"id":"a","kind":"turf","x":0,"y":0,"w":10,"h":10,"iconFill":"#123456"}"##,
+        )
+        .unwrap();
+        assert_eq!(back.icon_fill.as_deref(), Some("#123456"));
+        let mut s = shape("a", "turf", None);
+        s.icon_fill = Some("#123456".to_owned());
+        let back: Shape = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+        assert_eq!(back, s);
+    }
+
+    #[test]
+    fn a_white_icon_fill_reads_as_the_default() {
+        let back: Shape = serde_json::from_str(
+            r##"{"id":"a","kind":"turf","x":0,"y":0,"w":10,"h":10,"iconFill":"#ffffff"}"##,
+        )
+        .unwrap();
+        assert_eq!(back.icon_fill, None);
+        assert!(!serde_json::to_string(&back).unwrap().contains("iconFill"));
+    }
+
+    #[test]
+    fn a_document_without_icon_fill_reads_and_writes_unchanged() {
+        let text = r#"{"shapes":[{"id":"a","kind":"turf","parent":null,"x":0.0,"y":0.0,"w":10.0,"h":10.0,"rotation":0.0}],"settings":{"nonOverlap":true,"memberNonOverlap":true,"scaleMembers":true,"shadows":true,"grid":false,"snap":false,"guides":true},"nextId":0,"assets":[]}"#;
+        let doc: Document = serde_json::from_str(text).unwrap();
+        assert_eq!(doc.shapes[0].icon_fill, None);
+        assert_eq!(serde_json::to_string(&doc).unwrap(), text);
     }
 }

@@ -1,8 +1,10 @@
-import { type CSSProperties, useEffect, useLayoutEffect, useRef } from 'react'
+import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ShapeDef } from '../core-pkg/board'
 import type { Key } from '../i18n'
 import { figure, svg } from './board/figure'
 import type { BaseSession } from './board/gateway'
+import { ColorMenu } from './ColorMenu'
+import { WHITE as DISC_WHITE } from './colors'
 import { IconButton } from './IconButton'
 import { clearOfZoomCluster } from './zoom'
 
@@ -12,6 +14,7 @@ interface Props {
 	t: (key: Key) => string
 	onKind: (kind: string) => void
 	onFill: (fill: string | undefined) => void
+	onIconFill: (fill: string | undefined) => void
 }
 
 const MARGIN = 8
@@ -24,6 +27,11 @@ const GAP = 12
 const TYPE_SIZE = 22
 const TYPE_SCALE = 0.55
 const SWATCH_SIZE = 16
+/** The room the grid of disc colours needs on the side of the toolbar where it opens. */
+const MIN_GRID_ROOM = 120
+/** The padding of the bar and its border, around the row of buttons. */
+const PADDING = 4
+const BORDER = 1
 /** The white fill: a Base shown as a plain white card over what lies behind it. */
 const WHITE = '#ffffff'
 
@@ -41,7 +49,7 @@ const BAR: CSSProperties = {
 	display: 'flex',
 	alignItems: 'center',
 	gap: 4,
-	padding: 4,
+	padding: PADDING,
 	background: '#fff',
 	border: '1px solid #d0d0d0',
 	borderRadius: 6,
@@ -116,11 +124,16 @@ function Swatch({ color }: { color?: string }) {
  * command to the gateway and the core makes the one history entry. A press on a button keeps the
  * focus on the board, so that the keys of the board still work.
  */
-export function BaseToolbar({ session, definitions, t, onKind, onFill }: Props) {
+export function BaseToolbar({ session, definitions, t, onKind, onFill, onIconFill }: Props) {
 	const { anchor } = session
 	const ref = useRef<HTMLDivElement>(null)
 	const types = definitions.filter((d) => d.role === 'container')
 	const fill = session.fill === '' ? undefined : session.fill
+	// Which side of the Base the bar is on, and the room the grid of disc colours has there. The
+	// grid needs more room than the row of buttons when it is open.
+	const [above, setAbove] = useState(true)
+	const [gridMax, setGridMax] = useState(0)
+	const [open, setOpen] = useState(false)
 
 	// Placed after each render from its measured size: above the Base, below when there is no
 	// room, and inside the board.
@@ -128,14 +141,20 @@ export function BaseToolbar({ session, definitions, t, onKind, onFill }: Props) 
 	place.current = () => {
 		const bar = ref.current
 		const board = bar?.parentElement
-		if (!bar || !board) return
+		const row = bar?.querySelector('button')
+		if (!bar || !board || !row) return
 		const room = board.getBoundingClientRect()
 		const { width, height } = bar.getBoundingClientRect()
+		const rowHeight = row.getBoundingClientRect().height + 2 * PADDING + 2 * BORDER
 		const roomAbove = anchor.y - GAP - MARGIN
 		const roomBelow = room.height - (anchor.y + anchor.h + GAP) - MARGIN
-		const above = roomAbove >= height || (roomBelow < height && roomAbove >= roomBelow)
+		const need = rowHeight + (open ? MIN_GRID_ROOM : 0)
+		const goAbove = roomAbove >= need || (roomBelow < need && roomAbove >= roomBelow)
+		const side = goAbove ? roomAbove : roomBelow
+		setAbove(goAbove)
+		setGridMax(Math.max(0, side - rowHeight))
 		const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(n, max))
-		const top = above ? anchor.y - GAP - height : anchor.y + anchor.h + GAP
+		const top = goAbove ? anchor.y - GAP - height : anchor.y + anchor.h + GAP
 		const placed = clearOfZoomCluster(
 			{
 				x: clamp(anchor.x + anchor.w / 2 - width / 2, MARGIN, room.width - width - MARGIN),
@@ -156,6 +175,9 @@ export function BaseToolbar({ session, definitions, t, onKind, onFill }: Props) 
 		observer.observe(bar)
 		return () => observer.disconnect()
 	}, [])
+	// The bar grows when the grid of disc colours opens: it is placed again from its new size.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: `open` is the signal, `place` reads it.
+	useEffect(() => place.current(), [open])
 
 	const keepFocus = (e: { preventDefault(): void }) => e.preventDefault()
 
@@ -166,7 +188,7 @@ export function BaseToolbar({ session, definitions, t, onKind, onFill }: Props) 
 			aria-label={t('base.toolbar')}
 			data-testid="base-toolbar"
 			data-base-ui=""
-			style={BAR}
+			style={{ ...BAR, alignItems: above ? 'flex-end' : 'flex-start' }}
 		>
 			<fieldset aria-label={t('base.types')} style={GROUP}>
 				{types.map((def) => (
@@ -216,6 +238,17 @@ export function BaseToolbar({ session, definitions, t, onKind, onFill }: Props) 
 					</IconButton>
 				))}
 			</fieldset>
+			<span aria-hidden="true" style={DIVIDER} />
+			<ColorMenu
+				value={session.iconFill}
+				label={t('shape.iconColor')}
+				gridLabel={t('shape.iconColors')}
+				t={t}
+				above={above}
+				maxHeight={gridMax}
+				onOpenChange={setOpen}
+				onChoose={(hex) => onIconFill(hex === DISC_WHITE ? undefined : hex)}
+			/>
 		</div>
 	)
 }

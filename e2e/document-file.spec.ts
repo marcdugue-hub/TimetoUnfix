@@ -1131,3 +1131,108 @@ test.describe('The groups of the document travel in the file', () => {
 		expect(doc.shapes[0]?.group).toBeUndefined()
 	})
 })
+
+test.describe('The disc color of a shape travels in the file', () => {
+	const palette = (page: Page) => page.getByTestId('color-palette')
+
+	/** Gives the selected shape the disc colour `hex` through its toolbar. */
+	async function chooseDisc(page: Page, hex: string): Promise<void> {
+		await page.getByTestId('shape-icon-color').click()
+		await expect(palette(page)).toBeVisible()
+		await page.getByTestId(`color-${hex}`).click()
+	}
+
+	test('A disc color survives a save and an open', async ({ page }) => {
+		await fresh(page)
+		await seed(page, { shapes: [{ id: 'C', kind: 'turf', x: 400, y: 300, w: 300, h: 44 }] })
+		await click(page, { x: 500, y: 320 })
+		expect(await selectedIds(page)).toEqual(['C'])
+		await chooseDisc(page, '7a487c')
+		const file = await saveFile(page)
+		const opened = await openFile(page, file.bytes, file.name)
+		await expect(alert(opened)).toHaveCount(0)
+		expect((await readShape(opened, 'C')).iconFill).toBe('#7a487c')
+		await expect(opened.getByTestId('shape-C')).toHaveAttribute('data-icon-fill', '#7a487c')
+		// The Plum swatch is pressed when the toolbar of the Turf is shown.
+		await click(opened, { x: 500, y: 320 })
+		await opened.getByTestId('shape-icon-color').click()
+		await expect(opened.getByTestId('color-7a487c')).toHaveAttribute('aria-pressed', 'true')
+	})
+
+	test('A shape with no disc color writes no iconFill field', async ({ page }) => {
+		await fresh(page)
+		await seed(page, { shapes: [] })
+		await createShape(page, 'base', { x: 400, y: 300 })
+		await createShape(page, 'crewBar', { x: 400, y: 300 })
+		await createShape(page, 'turf', { x: 900, y: 500 })
+		const text = readTtufx((await saveFile(page)).bytes)
+		expect(text.document.shapes).toHaveLength(3)
+		for (const shape of text.document.shapes as { iconFill?: string }[]) {
+			expect(shape.iconFill, JSON.stringify(shape)).toBeUndefined()
+		}
+	})
+
+	test('Choosing White removes the iconFill field', async ({ page }) => {
+		await fresh(page)
+		await seed(page, { shapes: [bar('C', undefined, 400, 300, 300, 44)] })
+		await click(page, { x: 500, y: 320 })
+		await chooseDisc(page, '7a487c')
+		await chooseDisc(page, 'ffffff')
+		const text = readTtufx((await saveFile(page)).bytes)
+		expect((text.document.shapes[0] as { iconFill?: string }).iconFill).toBeUndefined()
+	})
+
+	test('A document with no disc color is written as before', async ({ page }) => {
+		await fresh(page)
+		await seed(page, { shapes: [] })
+		await createShape(page, 'base', { x: 400, y: 300 })
+		await createShape(page, 'crewBar', { x: 400, y: 300 })
+		await createShape(page, 'postIt', { x: 900, y: 500 })
+		const first = await saveFile(page)
+		const second = await saveFile(page)
+		for (const shape of readTtufx(first.bytes).document.shapes as { iconFill?: string }[]) {
+			expect(shape.iconFill).toBeUndefined()
+		}
+		expect(Buffer.from(second.bytes).equals(Buffer.from(first.bytes))).toBe(true)
+	})
+
+	test('A color read from a file is kept and drawn', async ({ page }) => {
+		await fresh(page)
+		const doc = {
+			shapes: [{ id: 'C', kind: 'turf', x: 400, y: 300, w: 300, h: 44, iconFill: '#123456' }],
+		}
+		const opened = await openFile(page, buildTtufx({ document: doc }))
+		await expect(alert(opened)).toHaveCount(0)
+		await expect(opened.getByTestId('shape-C')).toHaveAttribute('data-icon-fill', '#123456')
+		const saved = readTtufx((await saveFile(opened)).bytes)
+		expect((saved.document.shapes[0] as { iconFill?: string }).iconFill).toBe('#123456')
+	})
+
+	test('A white read from a file is the default', async ({ page }) => {
+		await fresh(page)
+		const doc = {
+			shapes: [{ id: 'C', kind: 'turf', x: 400, y: 300, w: 300, h: 44, iconFill: '#ffffff' }],
+		}
+		const opened = await openFile(page, buildTtufx({ document: doc }))
+		await expect(alert(opened)).toHaveCount(0)
+		expect((await readShape(opened, 'C')).iconFill).toBeUndefined()
+		await expect(opened.getByTestId('shape-C')).toHaveAttribute('data-icon-fill', '#ffffff')
+		await click(opened, { x: 500, y: 320 })
+		await opened.getByTestId('shape-icon-color').click()
+		await expect(opened.getByTestId('color-ffffff')).toHaveAttribute('aria-pressed', 'true')
+		// Saving writes no field again.
+		await opened.keyboard.press('Escape')
+		const saved = readTtufx((await saveFile(opened)).bytes)
+		expect((saved.document.shapes[0] as { iconFill?: string }).iconFill).toBeUndefined()
+	})
+
+	test('Saving a disc color is repeatable', async ({ page }) => {
+		await fresh(page)
+		await seed(page, { shapes: [bar('C', undefined, 400, 300, 300, 44)] })
+		await click(page, { x: 500, y: 320 })
+		await chooseDisc(page, '7a487c')
+		const first = await saveFile(page)
+		const second = await saveFile(page)
+		expect(Buffer.from(second.bytes).equals(Buffer.from(first.bytes))).toBe(true)
+	})
+})

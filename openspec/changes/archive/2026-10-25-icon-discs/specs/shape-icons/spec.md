@@ -1,0 +1,165 @@
+# Spec Delta
+
+## ADDED Requirements
+
+### Requirement: Every kind with a pictogram draws a disc behind it
+
+The system SHALL draw a disc behind the pictogram of every kind that has one: the four Bases, the ten Forums, the Turf and the seven Crews. The disc SHALL be a circle centered on the pictogram, of a diameter 8 document units larger than the pictogram (the size of the pictogram plus 2 × 4 document units), with no outline, filled with the disc color of the shape: white `#ffffff` when the shape holds no disc color (the color is chosen with a toolbar, see `shape-toolbar` and `base-toolbar`). The disc SHALL be the same on every kind, SHALL keep the size of the pictogram when the shape is resized (V5 in `unfix/02-lire-le-schema.md`), and SHALL NOT change the size, the anchor or the drawing of the pictogram. A Post-it, a free text and an avatar SHALL draw no disc, since they have no pictogram. The disc is part of the drawing of its shape and not a shape of its own: a press on it SHALL act on the shape under it, and it SHALL NOT be a separate selectable object.
+
+#### Scenario: A Base has a disc behind its house
+- **WHEN** the user creates a Fully Integrated Base
+- **THEN** a white disc is drawn centered on the house, 8 document units larger than it, and the house is drawn over the disc
+
+#### Scenario: A Crew has a disc behind its pictogram
+- **WHEN** the user creates a Governance Crew
+- **THEN** a white disc is drawn centered on its pictogram, 8 document units larger than it
+
+#### Scenario: A Forum has a disc behind its pictogram
+- **WHEN** the user creates a Regional Forum
+- **THEN** a white disc is drawn centered on its pictogram, 8 document units larger than it
+
+#### Scenario: A Turf has a disc behind its fence
+- **WHEN** the user creates a Turf
+- **THEN** a white disc is drawn centered on its fence, 8 document units larger than it
+
+#### Scenario: The disc keeps its size when the shape is resized
+- **WHEN** the user doubles the width of a Governance Crew with its right handle
+- **THEN** its disc has the same diameter as before and is still centered on the pictogram
+
+#### Scenario: The disc has no outline
+- **WHEN** a Platform Crew is shown
+- **THEN** its disc is drawn as one filled circle with no line of another color around it
+
+#### Scenario: A Post-it, a Text and an avatar draw no disc
+- **WHEN** the user creates a Post-it, a free text and an avatar in turn
+- **THEN** none of the three shows a disc
+
+#### Scenario: A press on the disc selects the shape
+- **WHEN** the user clicks on the disc of a Platform Crew
+- **THEN** the Platform Crew becomes the only selected shape
+
+### Requirement: The disc is drawn above its shape and under the pictogram
+
+The system SHALL draw the disc after the outline and the fill of the shape that owns it and before its pictogram, inside the drawing of that shape. The disc of a Base SHALL hide the part of the outline it crosses, since the house sits astride the bottom edge of the outline; the pictogram SHALL always be drawn over the disc. A shape in front of the shape that owns the disc — a member of a Base, a Post-it, or any shape of a higher layer rank in the layering of `unfix/02-lire-le-schema.md` — SHALL cover the disc and SHALL never be covered by it. The disc SHALL cast no shadow, whatever the shadows setting of `shape-shadows`, and SHALL NOT change the place of its shape in the paint order, the members of a Base, its footprint or its hit area.
+
+#### Scenario: The disc is drawn over the outline and under the pictogram
+- **WHEN** a Governance Crew is shown
+- **THEN** in its drawing the disc comes after the body of the Crew and before its pictogram
+
+#### Scenario: The disc hides the outline where it crosses
+- **WHEN** the user creates a Base
+- **THEN** the part of the outline that the disc covers is not visible, and the house is drawn over the disc
+
+#### Scenario: A shape in front covers the disc
+- **WHEN** a document holds a Base with a Crew bar as member over the bottom of the Base, and the user selects nothing
+- **THEN** the Crew bar is drawn over the disc of the Base
+
+#### Scenario: The disc casts no shadow
+- **WHEN** the shadows are on and a Platform Crew is shown
+- **THEN** the disc has no shadow of its own while the body of the Crew does
+
+#### Scenario: The disc leaves the members in front
+- **WHEN** a Base holding a Crew bar receives the disc color Black, and the user drags the Base
+- **THEN** the Crew bar is still drawn over the disc and still moves with the Base
+
+### Requirement: The pictogram follows the color of the disc
+
+The system SHALL draw the pictogram of a kind in white `#ffffff` when the relative luminance of the disc color is under 0.4, and in the color that the definition of the kind gives it otherwise (see "Every unFIX shape shows its pictogram"). The relative luminance SHALL be computed from the color the shape holds, with the formula of the sRGB space, so that the rule holds for a color that the palette does not offer (a file written by another version or by hand). The rule SHALL be a pure function of the disc color and of the color of the definition, and SHALL be covered by a unit test. It SHALL NOT change the disc, the shape, the document or the file.
+
+#### Scenario: A dark disc gives a white pictogram
+- **WHEN** the user gives a Governance Crew the disc color Black
+- **THEN** its pictogram is drawn white
+
+#### Scenario: A black disc gives a white house
+- **WHEN** the user gives a Base the disc color Black
+- **THEN** its house is drawn white
+
+#### Scenario: A light grey disc keeps the black pictogram
+- **WHEN** the user gives a Governance Crew the disc color Light grey
+- **THEN** its pictogram is still drawn black
+
+#### Scenario: A white disc keeps the black pictogram
+- **WHEN** the user creates a Platform Crew and leaves its disc white
+- **THEN** its pictogram is drawn black
+
+#### Scenario: A tinted Forum pictogram turns white on a dark disc
+- **WHEN** the user gives a Regional Forum the disc color Plum
+- **THEN** its pictogram is drawn white, and it is tinted again when the disc is White
+
+#### Scenario: A color outside the palette follows the same rule
+- **WHEN** a `.ttufx` file whose Governance Crew holds the disc color `#123456` is opened
+- **THEN** the pictogram of the Crew is drawn white
+
+## MODIFIED Requirements
+
+### Requirement: Every unFIX shape shows its pictogram
+
+The system SHALL draw on every Base, Turf, Crew and Forum the pictogram of its kind, taken from the placeholder set in `assets/pictos/` (see `assets/README.md`): the house on a Base of any type, the fence on a Turf, the pictogram of its type on each Crew and each Forum. The pictogram of a Crew SHALL be black; the pictogram of a Forum SHALL be drawn in a darker tone of the rim of its type, so that it stays legible on white (the tone is an editor choice, evidence level I). Both SHALL turn white when the disc behind them is dark, and only then (see "The pictogram follows the color of the disc"). A Post-it SHALL show no pictogram. The pictogram SHALL be part of the drawing only: a press on it SHALL act on the shape under it, and it SHALL NOT be a separate selectable object.
+
+#### Scenario: A Governance Crew shows its pictogram
+- **WHEN** the user creates a Governance Crew
+- **THEN** the shape shows one pictogram, drawn in black
+
+#### Scenario: Every kind shows one pictogram
+- **WHEN** the user creates one shape of each kind except the Post-it
+- **THEN** each shows exactly one pictogram, and the pictograms of two Crew types are different from one another
+
+#### Scenario: A Forum pictogram is tinted
+- **WHEN** the user creates a Regional Forum
+- **THEN** its pictogram is neither black nor white
+
+#### Scenario: A post-it shows no pictogram
+- **WHEN** the user creates a post-it
+- **THEN** it shows no pictogram
+
+#### Scenario: A press on the pictogram selects the shape
+- **WHEN** the user clicks on the pictogram of a Platform Crew
+- **THEN** the Platform Crew becomes the only selected shape
+
+### Requirement: The label is anchored at the top and avoids the pictogram
+
+The system SHALL lay the label out in an area of the shape given by its kind, at the top of the shape (V4), and the area SHALL NOT include the pictogram. On a horizontal bar (Value Stream, Governance, Platform) the area SHALL be the top left of the bar, as wide as the bar less the pictogram. On the vertical bars, the Capability block, the Forum and the Turf the area SHALL be the width of the shape at the top, above the pictogram. On a Base the area SHALL be centered at the top, inside the outline. The area SHALL also leave room for the disc that every pictogram carries (see "Every kind with a pictogram draws a disc behind it"): on the side of the pictogram it SHALL leave 4 more document units, the radius that the disc adds around the pictogram, so that the label never runs under the disc. On a Base the area is at the top and is already clear of the disc. Each kind has a default alignment for the paragraphs that the user types in its label: left for the three horizontal bars, centered for every other kind. A new paragraph SHALL take that alignment when it is typed, and the alignment SHALL be written in the text like any other (a centered paragraph is written with the center marker, a left paragraph with none, see `rich-text`); the format of the text and the reading of a text without a marker (aligned left) do not change. An alignment chosen with the formatting toolbar SHALL replace the alignment of the paragraph, including a return to left in a kind that is centered by default. The label of a Facilitation Crew and of a Capability Crew SHALL be white; the other labels SHALL be black (section 2 of `unfix/02-lire-le-schema.md`).
+
+#### Scenario: The label of a bar does not run under the pictogram
+- **WHEN** the user types a very long label in a Value Stream Crew
+- **THEN** the drawn text ends before the left edge of the pictogram
+
+#### Scenario: The label of a bar ends before the disc
+- **WHEN** the user types a very long label in a Value Stream Crew
+- **THEN** the drawn text ends before the left edge of the disc, which is 4 document units left of the pictogram
+
+#### Scenario: The label of a vertical bar stays above the disc
+- **WHEN** the user types a very long label in an Experience Crew
+- **THEN** the drawn text ends above the top of the disc
+
+#### Scenario: The label of a Turf stays above the disc
+- **WHEN** the user types a very long label in a Turf
+- **THEN** the drawn text ends above the top of the disc
+
+#### Scenario: The label of a bar starts at the left
+- **WHEN** the user types "Checkout" in a Governance Crew
+- **THEN** the text starts at the left of the bar and is not centered
+
+#### Scenario: The label of a vertical bar is centered at the top
+- **WHEN** the user types "Design" in an Experience Crew
+- **THEN** the text is horizontally centered and lies above the pictogram, and the stored text starts with the center marker
+
+#### Scenario: The label of a Base is centered at the top
+- **WHEN** the user types "Payments" in a Base
+- **THEN** the text is horizontally centered in the upper part of the Base, inside its outline
+
+#### Scenario: Two Crews have white labels
+- **WHEN** the user types "A" in a Facilitation Crew, in a Capability Crew and in a Platform Crew
+- **THEN** the first two texts are white and the third is black
+
+#### Scenario: The toolbar alignment replaces the default
+- **WHEN** the user types "Ops" in a Governance Crew, selects it and presses the center button
+- **THEN** the text is centered in the label area
+
+#### Scenario: A return to left is kept in a centered kind
+- **WHEN** the user types "Design" in an Experience Crew, selects it, presses the left button, leaves the edit mode and opens the Crew again
+- **THEN** the text is aligned left, and the stored text has no center marker
+
+#### Scenario: A second paragraph takes the default alignment
+- **WHEN** the user types "One", presses Enter and types "Two" in a Forum
+- **THEN** both paragraphs are centered

@@ -58,13 +58,27 @@ export interface AvatarSession {
 }
 
 /**
- * The only selected Base, while its toolbar is shown: its id, its kind, its fill (or none) and
- * where it is on the board in screen pixels.
+ * The only selected Base, while its toolbar is shown: its id, its kind, its fill (or none), the
+ * colour of the disc behind its house (or none, white by default) and where it is on the board in
+ * screen pixels.
  */
 export interface BaseSession {
 	id: string
 	kind: string
 	fill: string | undefined
+	iconFill: string | undefined
+	anchor: { x: number; y: number; w: number; h: number }
+}
+
+/**
+ * The only selected Crew, Forum or Turf, while its toolbar is shown: its id, its kind, the colour
+ * of the disc behind its pictogram (or none, white by default) and where it is on the board in
+ * screen pixels (spec `shape-toolbar`, design D8).
+ */
+export interface ShapeSession {
+	id: string
+	kind: string
+	iconFill: string | undefined
 	anchor: { x: number; y: number; w: number; h: number }
 }
 
@@ -91,6 +105,10 @@ export interface UiState {
 	avatar: AvatarSession | null
 	/** The Base whose toolbar is shown: one Base selected, no gesture, no text open. */
 	base: BaseSession | null
+	/**
+	 * The shape toolbar: one Crew, Forum or Turf selected, no gesture running, no text open.
+	 */
+	shape: ShapeSession | null
 	/**
 	 * The composition palette: two or more units selected, or exactly one selected group, with no
 	 * gesture running and no text open.
@@ -543,6 +561,14 @@ export class BoardGateway {
 	}
 
 	/**
+	 * The disc colour of the only selected shape whose kind has a pictogram: the sub-menu of the
+	 * Base toolbar and of the shape toolbar send it. `undefined` is the default white.
+	 */
+	setIconFill(fill: string | undefined): void {
+		this.send({ type: 'setIconFill', fill, t: performance.now() })
+	}
+
+	/**
 	 * The commands of the composition palette: each is one input, and the core makes the one
 	 * history entry (selection-composition, design D8). The page measures the height the text of
 	 * every selected Post-it or free text needs at its current width and hands it over as data,
@@ -699,7 +725,9 @@ export class BoardGateway {
 		}
 		const c = delta.camera
 		const kind = o.kind
-		const fill = this.scene.dataOf(o.id)?.fill
+		const data = this.scene.dataOf(o.id)
+		const fill = data?.fill
+		const iconFill = data?.iconFill
 		const anchor = {
 			x: (o.x - c.x) * c.zoom,
 			y: (o.y - c.y) * c.zoom,
@@ -712,14 +740,63 @@ export class BoardGateway {
 			last.id === o.id &&
 			last.kind === kind &&
 			last.fill === fill &&
+			last.iconFill === iconFill &&
 			last.anchor.x === anchor.x &&
 			last.anchor.y === anchor.y &&
 			last.anchor.w === anchor.w &&
 			last.anchor.h === anchor.h
 		)
 			return last
-		this.lastBase = { id: o.id, kind, fill, anchor }
+		this.lastBase = { id: o.id, kind, fill, iconFill, anchor }
 		return this.lastBase
+	}
+
+	private lastShape: ShapeSession | null = null
+
+	/**
+	 * The shape toolbar (spec `shape-toolbar`, design D8): exactly one shape is selected, its
+	 * definition has a pictogram and its role is not that of a Base (which has its own toolbar), no
+	 * gesture runs (a drag, a brush, a resize) and no text is open. The anchor is the box of the
+	 * shape in screen pixels. The same object while nothing in it moved.
+	 */
+	private shapeSession(delta: Delta): ShapeSession | null {
+		const [o, ...others] = delta.selection
+		const def = o && this.definitions.find((d) => d.key === o.kind)
+		if (
+			!o ||
+			others.length > 0 ||
+			!def?.icon ||
+			def.role === 'container' ||
+			delta.dragging ||
+			delta.resizing ||
+			delta.editing
+		) {
+			this.lastShape = null
+			return null
+		}
+		const c = delta.camera
+		const kind = o.kind
+		const iconFill = this.scene.dataOf(o.id)?.iconFill
+		const anchor = {
+			x: (o.x - c.x) * c.zoom,
+			y: (o.y - c.y) * c.zoom,
+			w: o.w * c.zoom,
+			h: o.h * c.zoom,
+		}
+		const last = this.lastShape
+		if (
+			last &&
+			last.id === o.id &&
+			last.kind === kind &&
+			last.iconFill === iconFill &&
+			last.anchor.x === anchor.x &&
+			last.anchor.y === anchor.y &&
+			last.anchor.w === anchor.w &&
+			last.anchor.h === anchor.h
+		)
+			return last
+		this.lastShape = { id: o.id, kind, iconFill, anchor }
+		return this.lastShape
 	}
 
 	private lastComposition: CompositionSession | null = null
@@ -782,6 +859,7 @@ export class BoardGateway {
 		const state: UiState = {
 			avatar: this.avatarSession(delta),
 			base: this.baseSession(delta),
+			shape: this.shapeSession(delta),
 			composition: this.compositionSession(delta),
 			editing: this.session(delta),
 			nonOverlap: delta.nonOverlap,
