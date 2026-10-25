@@ -26,8 +26,8 @@ The tests of a scenario that a modified requirement keeps already exist under th
 
 ## 5. The dashed outline and the absence of a group's own text and handles
 
-- [ ] 5.1 Write the failing Playwright tests in `e2e/groups.spec.ts` for `A selected group is drawn with one dashed outline`: `A selected group draws one dashed outline around its box`, `Each selected outermost group draws its own dashed outline`, `A selected inner group draws its own dashed outline`, `A dashed outline keeps its width at every zoom`, `A selected group offers no resize handles`, `Enter with a group selected opens nothing`, `A double click inside a group opens the text of the shape under the pointer` and `The toolbar of a single shape is hidden for a group`; watch them fail
-- [ ] 5.2 Add `GroupOutline` and `Delta.group_outlines` in `crates/board-core/src/delta.rs` and compute the selected groups (outermost or descended inner) in `take_delta`; draw the dashed boxes in `src/app/board/scene.ts` (design D7); run the tests of 5.1 until they pass, and check that the handles of a single descended shape still show
+- [x] 5.1 Write the failing Playwright tests in `e2e/groups.spec.ts` for `A selected group is drawn with one dashed outline`: `A selected group draws one dashed outline around its box`, `Each selected outermost group draws its own dashed outline`, `A selected inner group draws its own dashed outline`, `A dashed outline keeps its width at every zoom`, `A selected group offers no resize handles`, `Enter with a group selected opens nothing`, `A double click inside a group opens the text of the shape under the pointer` and `The toolbar of a single shape is hidden for a group`; watch them fail
+- [x] 5.2 Add `GroupOutline` and `Delta.group_outlines` in `crates/board-core/src/delta.rs` and compute the selected groups (outermost or descended inner) in `take_delta`; draw the dashed boxes in `src/app/board/scene.ts` (design D7); run the tests of 5.1 until they pass, and check that the handles of a single descended shape still show
 
 ## 6. The composition palette and its two new buttons
 

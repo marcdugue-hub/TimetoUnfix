@@ -10,7 +10,7 @@ use self::avatars::Extent;
 use self::resizing::Resizing;
 use self::text_edit::Click;
 use crate::brush::Path;
-use crate::delta::{Camera, Delta, Outline};
+use crate::delta::{Camera, Composition, Delta, GroupOutline, Outline};
 use crate::geometry::{
     BoxSpec, Part, Poly, Pt, TranslateClamp, distance_to_outline, ellipse_polygon, point_in_convex,
     pt, rect_polygon,
@@ -428,6 +428,26 @@ impl Editor {
         let measure = self.settle_extents(&changed, &removed);
         let order = std::mem::take(&mut self.order_dirty)
             .then(|| self.doc.shapes.iter().map(|s| s.id.clone()).collect());
+        let selected_groups = groups::selected_groups(&self.doc, &self.selection);
+        let composition = Composition {
+            units: groups::units(&self.doc, &self.selection).len(),
+            groups: selected_groups.len(),
+        };
+        // One dashed box per selected group, outermost or descended inner: the union of the boxes
+        // of its shapes, which the page draws in screen pixels (design D7).
+        let group_outlines: Vec<GroupOutline> = selected_groups
+            .into_iter()
+            .filter_map(|id| {
+                let unit = crate::groups::Unit::Group(id.clone());
+                groups::unit_bounds(&self.doc, &unit).map(|(x, y, w, h)| GroupOutline {
+                    id,
+                    x,
+                    y,
+                    w,
+                    h,
+                })
+            })
+            .collect();
         let selection = self
             .selection
             .iter()
@@ -462,8 +482,8 @@ impl Editor {
             dragging: matches!(self.gesture, Gesture::Translating(_) | Gesture::Brushing(_)),
             brush: self.brush_view(),
             measure,
-            composition: crate::delta::Composition::default(),
-            group_outlines: Vec::new(),
+            composition,
+            group_outlines,
         }
     }
 

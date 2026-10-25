@@ -2,17 +2,24 @@ import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import type { Document, Group, Shape } from '../src/core-pkg/board'
 import {
+	avatar,
 	bar,
 	click,
 	dragRect,
 	drawLasso,
+	editingId,
 	moveTo,
 	openEditor,
+	postIt,
 	press,
+	readCamera,
+	readShape,
 	release,
 	seed,
 	selectedIds,
+	toScreen,
 	turf,
+	wheel,
 } from './helpers'
 
 /** A group of the fixture; a nested group names its parent. */
@@ -42,6 +49,21 @@ const NESTED: Document = {
 const A = { x: 360, y: 220 }
 const B = { x: 360, y: 320 }
 const F = { x: 760, y: 220 }
+
+/** A press of a shape with a keyboard modifier, kept in document coordinates. */
+async function dragShapeBy(
+	page: Page,
+	id: string,
+	delta: { x: number; y: number },
+	grab: { x: number; y: number },
+): Promise<void> {
+	const a = await toScreen(page, grab)
+	await page.mouse.move(a.x, a.y)
+	await page.mouse.down()
+	const b = await toScreen(page, { x: grab.x + delta.x, y: grab.y + delta.y })
+	await page.mouse.move(b.x, b.y, { steps: 10 })
+	await page.mouse.up()
+}
 
 /** A click, at least a double-click interval after the previous one, so that it never doubles. */
 async function clickAlone(page: Page, at: { x: number; y: number }): Promise<void> {
@@ -136,5 +158,137 @@ test.describe('A group is the unit of the selection', () => {
 		await click(page, A)
 		await click(page, { x: 900, y: 600 })
 		expect(await selectedIds(page)).toEqual([])
+	})
+})
+
+/**
+ * Two separate groups `g1` (`a`, `b`) and `g2` (`c`, `d`), far apart. Centers: a (360, 220),
+ * b (360, 320), c (760, 220), d (760, 320).
+ */
+const TWO_GROUPS: Document = {
+	shapes: [
+		inGroup(bar('a', undefined, 300, 200, 120, 40), 'g1'),
+		inGroup(bar('b', undefined, 300, 300, 120, 40), 'g1'),
+		inGroup(bar('c', undefined, 700, 200, 120, 40), 'g2'),
+		inGroup(bar('d', undefined, 700, 300, 120, 40), 'g2'),
+	],
+	groups: [group('g1'), group('g2')],
+}
+
+/** The box of the union of the screen boxes of `ids`, in client pixels. */
+async function unionOf(page: Page, ids: string[]) {
+	const boxes = await Promise.all(
+		ids.map(async (id) => {
+			const s = await readShape(page, id)
+			const at = await toScreen(page, { x: s.x, y: s.y })
+			const zoom = (await readCamera(page)).zoom
+			return { x: at.x, y: at.y, w: s.w * zoom, h: s.h * zoom }
+		}),
+	)
+	const left = Math.min(...boxes.map((b) => b.x))
+	const top = Math.min(...boxes.map((b) => b.y))
+	const right = Math.max(...boxes.map((b) => b.x + b.w))
+	const bottom = Math.max(...boxes.map((b) => b.y + b.h))
+	return { x: left, y: top, w: right - left, h: bottom - top }
+}
+
+test.describe('A selected group is drawn with one dashed outline', () => {
+	test('A selected group draws one dashed outline around its box', async ({ page }) => {
+		await click(page, A)
+		const outline = page.getByTestId('group-outline-o')
+		await expect(outline).toHaveCount(1)
+		const box = await outline.boundingBox()
+		const union = await unionOf(page, ['a', 'b', 't'])
+		expect(Math.abs((box?.x ?? 0) - union.x)).toBeLessThanOrEqual(1)
+		expect(Math.abs((box?.y ?? 0) - union.y)).toBeLessThanOrEqual(1)
+		expect(Math.abs((box?.width ?? 0) - union.w)).toBeLessThanOrEqual(1)
+		expect(Math.abs((box?.height ?? 0) - union.h)).toBeLessThanOrEqual(1)
+		await expect(outline).toHaveAttribute('stroke-dasharray', '6 4')
+		await expect(outline).toHaveAttribute('fill', 'none')
+	})
+
+	test('Each selected outermost group draws its own dashed outline', async ({ page }) => {
+		await seed(page, TWO_GROUPS)
+		await click(page, A)
+		await click(page, { x: 760, y: 220 }, { shift: true })
+		await expect(page.getByTestId('group-outline-g1')).toHaveCount(1)
+		await expect(page.getByTestId('group-outline-g2')).toHaveCount(1)
+		await expect(page.locator('[data-testid^="group-outline-"]')).toHaveCount(2)
+	})
+
+	test('A selected inner group draws its own dashed outline', async ({ page }) => {
+		await click(page, A)
+		await clickAlone(page, A)
+		await expect(page.getByTestId('group-outline-i')).toHaveCount(1)
+		await expect(page.getByTestId('group-outline-o')).toHaveCount(0)
+		// The Turf of the outer group is not selected: no per-shape outline either.
+		await expect(page.getByTestId('selection-t')).toHaveCount(0)
+	})
+
+	test('A dashed outline keeps its width at every zoom', async ({ page }) => {
+		await click(page, A)
+		const before = await page.getByTestId('group-outline-o').boundingBox()
+		await wheel(page, A, { y: -100 }, { ctrl: true })
+		await expect(page.getByTestId('group-outline-o')).toHaveCount(1)
+		const outline = page.getByTestId('group-outline-o')
+		await expect(outline).toHaveAttribute('stroke-width', '1')
+		const after = await outline.boundingBox()
+		const zoom = (await readCamera(page)).zoom
+		expect(zoom).toBeGreaterThan(1)
+		expect((after?.width ?? 0) / (before?.width ?? 1)).toBeCloseTo(zoom, 1)
+	})
+
+	test('A selected group offers no resize handles', async ({ page }) => {
+		await click(page, A)
+		expect(await page.getByTestId('handle-t').count()).toBe(0)
+		const before = await readShape(page, 'a')
+		await dragShapeBy(page, 'a', { x: 60, y: 30 }, { x: 310, y: 202 })
+		const after = await readShape(page, 'a')
+		expect(after.x - before.x).toBeCloseTo(60, 0)
+		expect(after.y - before.y).toBeCloseTo(30, 0)
+		expect(after.w).toBe(before.w)
+		expect(after.h).toBe(before.h)
+	})
+
+	test('Enter with a group selected opens nothing', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				inGroup(postIt('p', 300, 200, 200, 200), 'g'),
+				inGroup(postIt('q', 600, 200, 200, 200), 'g'),
+			],
+			groups: [group('g')],
+		})
+		await click(page, { x: 400, y: 300 })
+		await page.keyboard.press('Enter')
+		expect(await editingId(page)).toBeNull()
+	})
+
+	test('A double click inside a group opens the text of the shape under the pointer', async ({
+		page,
+	}) => {
+		await seed(page, {
+			shapes: [
+				inGroup(postIt('p', 300, 200, 200, 200), 'g'),
+				inGroup(postIt('q', 600, 200, 200, 200), 'g'),
+			],
+			groups: [group('g')],
+		})
+		await click(page, { x: 400, y: 300 })
+		const at = await toScreen(page, { x: 400, y: 300 })
+		await page.mouse.dblclick(at.x, at.y)
+		expect(await editingId(page)).toBe('p')
+		expect(await selectedIds(page)).toEqual(['p'])
+	})
+
+	test('The toolbar of a single shape is hidden for a group', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				inGroup(avatar('v', 300, 200), 'g'),
+				inGroup(bar('a', undefined, 400, 200, 120, 40), 'g'),
+			],
+			groups: [group('g')],
+		})
+		await click(page, { x: 460, y: 220 })
+		await expect(page.getByTestId('avatar-toolbar')).toHaveCount(0)
 	})
 })
