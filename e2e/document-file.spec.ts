@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import {
+	bar,
 	base,
 	buildTtufx,
 	chooseLanguage,
@@ -892,5 +893,170 @@ test.describe('The kind and the layout mode of a free text travel in the file', 
 		const first = await saveFile(page)
 		const second = await saveFile(page)
 		expect(Buffer.from(second.bytes).equals(Buffer.from(first.bytes))).toBe(true)
+	})
+})
+
+test.describe('The groups of the document travel in the file', () => {
+	/** The same shape, in a group. */
+	function inGroup<T extends { id: string }>(shape: T, id: string): T {
+		return { ...shape, group: id }
+	}
+
+	/** The group `g` holds the two bars `a` and `b`. */
+	const GROUPED = {
+		shapes: [
+			inGroup(bar('a', undefined, 300, 200, 120, 40), 'g'),
+			inGroup(bar('b', undefined, 300, 300, 120, 40), 'g'),
+		],
+		groups: [{ id: 'g' }],
+	}
+
+	/** The outer group `o` holds the inner group `i` (`a`, `b`) and the Turf `t`. */
+	const NESTED = {
+		shapes: [
+			inGroup(bar('a', undefined, 300, 200, 120, 40), 'i'),
+			inGroup(bar('b', undefined, 300, 300, 120, 40), 'i'),
+			inGroup({ id: 't', kind: 'turf', x: 300, y: 400, w: 300, h: 60 }, 'o'),
+		],
+		groups: [{ id: 'o' }, { id: 'i', parent: 'o' }],
+	}
+
+	test('A group survives a save and an open', async ({ page }) => {
+		await fresh(page)
+		await seed(page, GROUPED)
+		const file = await saveFile(page)
+		const opened = await openFile(page, file.bytes, file.name)
+		await expect(alert(opened)).toHaveCount(0)
+		const doc = await readDocument(opened)
+		expect(doc.groups).toEqual([{ id: 'g' }])
+		expect((await readShapes(opened)).every((s) => s.group === 'g')).toBe(true)
+		// A click on one of the bars still selects both.
+		await click(opened, { x: 360, y: 220 })
+		expect((await selectedIds(opened)).sort()).toEqual(['a', 'b'])
+	})
+
+	test('A nested group survives a save and an open', async ({ page }) => {
+		await fresh(page)
+		await seed(page, NESTED)
+		const file = await saveFile(page)
+		const opened = await openFile(page, file.bytes, file.name)
+		const doc = await readDocument(opened)
+		expect(doc.groups).toEqual([{ id: 'o' }, { id: 'i', parent: 'o' }])
+		await click(opened, { x: 360, y: 220 })
+		expect((await selectedIds(opened)).sort()).toEqual(['a', 'b', 't'])
+	})
+
+	test('A document with no group is written as before', async ({ page }) => {
+		await fresh(page)
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100),
+				{ id: 'c', kind: 'crewBar', x: 150, y: 180, w: 100, h: 40 },
+				postIt('p', 500, 100),
+			],
+		})
+		const first = await saveFile(page)
+		const second = await saveFile(page)
+		const doc = readTtufx(first.bytes).document
+		expect(doc).not.toHaveProperty('groups')
+		expect(doc.shapes.every((s) => !('group' in s))).toBe(true)
+		expect(Buffer.from(first.bytes).equals(Buffer.from(second.bytes))).toBe(true)
+	})
+
+	test('An older file opens without groups', async ({ page }) => {
+		await fresh(page)
+		const opened = await openFile(
+			page,
+			buildTtufx({
+				document: {
+					shapes: [
+						{ id: 'a', kind: 'crewBar', x: 300, y: 200, w: 120, h: 40 },
+						{ id: 'b', kind: 'crewBar', x: 300, y: 300, w: 120, h: 40 },
+					],
+				},
+			}),
+		)
+		await expect(alert(opened)).toHaveCount(0)
+		expect((await readDocument(opened)).groups ?? []).toEqual([])
+		await click(opened, { x: 360, y: 220 })
+		expect(await selectedIds(opened)).toEqual(['a'])
+	})
+
+	test('Saving a document with groups is repeatable', async ({ page }) => {
+		await fresh(page)
+		await seed(page, NESTED)
+		const first = await saveFile(page)
+		const second = await saveFile(page)
+		expect(Buffer.from(first.bytes).equals(Buffer.from(second.bytes))).toBe(true)
+	})
+
+	test('A shape pointing to an unknown group opens without it', async ({ page }) => {
+		await fresh(page)
+		const opened = await openFile(
+			page,
+			buildTtufx({
+				document: {
+					shapes: [
+						{ id: 'a', kind: 'crewBar', x: 300, y: 200, w: 120, h: 40, group: 'no-such-group' },
+					],
+				},
+			}),
+		)
+		await expect(alert(opened)).toHaveCount(0)
+		const doc = await readDocument(opened)
+		expect(doc.shapes[0].group).toBeUndefined()
+		expect(doc.groups ?? []).toEqual([])
+	})
+
+	test('A cycle of groups opens dissolved', async ({ page }) => {
+		await fresh(page)
+		const opened = await openFile(
+			page,
+			buildTtufx({
+				document: {
+					shapes: [
+						{ id: 'A', kind: 'base', x: 100, y: 100, w: 200, h: 200 },
+						{ id: 'm', kind: 'crewBar', parent: 'A', x: 150, y: 180, w: 100, h: 40, group: 'g0' },
+						{ id: 'n', kind: 'crewBar', parent: 'A', x: 150, y: 240, w: 100, h: 40, group: 'g1' },
+					],
+					groups: [
+						{ id: 'g0', parent: 'g1' },
+						{ id: 'g1', parent: 'g0' },
+					],
+				},
+			}),
+		)
+		await expect(alert(opened)).toHaveCount(0)
+		const doc = await readDocument(opened)
+		for (const group of doc.groups ?? []) {
+			const seen = new Set<string>([group.id])
+			let current = group.parent
+			while (current !== undefined) {
+				expect(seen.has(current)).toBe(false)
+				seen.add(current)
+				current = (doc.groups ?? []).find((g) => g.id === current)?.parent
+			}
+		}
+		const m = doc.shapes.find((s) => s.id === 'm')
+		const n = doc.shapes.find((s) => s.id === 'n')
+		expect(m).toMatchObject({ x: 150, y: 180, parent: 'A' })
+		expect(n).toMatchObject({ x: 150, y: 240, parent: 'A' })
+	})
+
+	test('A group with one child opens dissolved', async ({ page }) => {
+		await fresh(page)
+		const opened = await openFile(
+			page,
+			buildTtufx({
+				document: {
+					shapes: [{ id: 'a', kind: 'crewBar', x: 300, y: 200, w: 120, h: 40, group: 'g' }],
+					groups: [{ id: 'g' }],
+				},
+			}),
+		)
+		await expect(alert(opened)).toHaveCount(0)
+		const doc = await readDocument(opened)
+		expect(doc.groups ?? []).toEqual([])
+		expect(doc.shapes[0].group).toBeUndefined()
 	})
 })

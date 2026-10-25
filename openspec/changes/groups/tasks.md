@@ -61,9 +61,9 @@ The tests of a scenario that a modified requirement keeps already exist under th
 
 ## 11. The file keeps the groups
 
-- [ ] 11.1 Write the failing Playwright tests in `e2e/document-file.spec.ts` for `The groups of the document travel in the file`: `A group survives a save and an open`, `A nested group survives a save and an open`, `A document with no group is written as before`, `An older file opens without groups`, `Saving a document with groups is repeatable`, `A shape pointing to an unknown group opens without it`, `A cycle of groups opens dissolved` and `A group with one child opens dissolved`; watch them fail
-- [ ] 11.2 Write the failing Rust tests in `crates/board-file/tests/codec.rs` and `crates/board-wasm/src/file.rs` for the round trip of the groups, the absent fields of a document without groups, the repeatable bytes and the normalization at open; watch them fail
-- [ ] 11.3 Implement the normalization in `Editor::open`, the README line of the archive (design D10), and check that `check_file` and `open` agree on a file with faulty groups; run `npm run test:core`, then the Playwright tests of 11.1 and the existing `e2e/document-file.spec.ts` until all pass
+- [x] 11.1 Write the failing Playwright tests in `e2e/document-file.spec.ts` for `The groups of the document travel in the file`: `A group survives a save and an open`, `A nested group survives a save and an open`, `A document with no group is written as before`, `An older file opens without groups`, `Saving a document with groups is repeatable`, `A shape pointing to an unknown group opens without it`, `A cycle of groups opens dissolved` and `A group with one child opens dissolved`; watch them fail
+- [x] 11.2 Write the failing Rust tests in `crates/board-file/tests/codec.rs` and `crates/board-wasm/src/file.rs` for the round trip of the groups, the absent fields of a document without groups, the repeatable bytes and the normalization at open; watch them fail
+- [x] 11.3 Implement the normalization in `Editor::open`, the README line of the archive (design D10), and check that `check_file` and `open` agree on a file with faulty groups; run `npm run test:core`, then the Playwright tests of 11.1 and the existing `e2e/document-file.spec.ts` until all pass
 
 ## 12. Group and Ungroup in the desktop menu
 

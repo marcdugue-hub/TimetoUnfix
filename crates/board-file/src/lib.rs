@@ -39,7 +39,8 @@ It is a plain ZIP archive; you can open it with any archive tool.
   wrote the file, the creation and last modification times (UTC), and the author and title
   when they are known.
 - `document.json`: the shapes in paint order (first is drawn first), the settings, the
-  counter that issues shape ids, and the list of assets.
+  counter that issues shape ids, the list of assets, and the groups of the document when it
+  has any (each shape names the group it belongs to, a group may belong to another one).
 - `assets/`: the images and SVG files of the document, each stored once under the SHA-256 of
   its content.
 

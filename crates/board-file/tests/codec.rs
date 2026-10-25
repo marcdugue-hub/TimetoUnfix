@@ -686,3 +686,49 @@ fn saving_a_document_with_avatars_is_repeatable() {
     let doc = with_avatars();
     assert_eq!(save(&doc), save(&doc));
 }
+
+// ------------------------------------------------------------ groups (groups, design D10)
+
+fn grouped() -> Document {
+    let mut a = shape("crewBar-0", "crewBar", None, 10.0, 20.0);
+    let mut b = shape("crewBar-1", "crewBar", None, 200.0, 20.0);
+    a.group = Some(board_model::GroupId::new("group-2"));
+    b.group = Some(board_model::GroupId::new("group-2"));
+    let mut doc = Document {
+        shapes: vec![a, b],
+        next_id: 3,
+        ..Document::default()
+    };
+    doc.groups = vec![board_model::Group {
+        id: board_model::GroupId::new("group-2"),
+        parent: None,
+    }];
+    doc
+}
+
+#[test]
+fn the_groups_round_trip_exactly() {
+    let doc = grouped();
+    let file = encode(&doc, &BTreeMap::new(), T1, APP).expect("encodes");
+    let opened = decode(&file).expect("decodes");
+    // The manifest carries the creation time, which is not part of the document JSON.
+    assert_eq!(opened.document.shapes, doc.shapes);
+    assert_eq!(opened.document.groups, doc.groups);
+    assert_eq!(opened.document.next_id, doc.next_id);
+    assert_eq!(opened.document.groups[0].id.0, "group-2");
+}
+
+#[test]
+fn a_document_with_no_group_writes_no_group_field() {
+    let text = String::from_utf8(document_json(&sample())).unwrap();
+    assert!(!text.contains("groups"), "{text}");
+    assert!(!text.contains(r#""group""#), "{text}");
+}
+
+#[test]
+fn the_same_document_with_groups_gives_the_same_bytes() {
+    let doc = grouped();
+    let first = encode(&doc, &BTreeMap::new(), T1, APP).expect("encodes");
+    let second = encode(&doc, &BTreeMap::new(), T1, APP).expect("encodes");
+    assert_eq!(first, second);
+}
