@@ -7,7 +7,7 @@
 
 use std::collections::BTreeSet;
 
-use board_model::{Fragment, Shape, definition};
+use board_model::{Fragment, Group, Shape, definition};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -22,6 +22,10 @@ struct Text<'a> {
     ttufx: &'a str,
     version: u32,
     shapes: &'a [Shape],
+    /// The groups whose children are all inside the copy. Written only when there is one, so a
+    /// copy of a plain shape is the same text as before.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    groups: &'a Vec<Group>,
 }
 
 /// The clipboard text of a fragment. The same fragment always gives the same bytes. It holds
@@ -31,6 +35,7 @@ pub fn write(fragment: &Fragment) -> String {
         ttufx: MARK,
         version: VERSION,
         shapes: &fragment.shapes,
+        groups: &fragment.groups,
     })
     .expect("a fragment serializes")
 }
@@ -64,13 +69,36 @@ pub fn read(text: &str) -> Option<Fragment> {
     if !shapes.iter().all(|s| ids.insert(s.id.clone())) {
         return None;
     }
+    // The groups of the copy, under ids local to it. A malformed group refuses the whole text.
+    let listed_groups = match object.get("groups") {
+        None => Vec::new(),
+        Some(_) => object.get("groups")?.as_array()?.clone(),
+    };
+    let mut groups = Vec::with_capacity(listed_groups.len());
+    for item in listed_groups {
+        groups.push(serde_json::from_value::<Group>(item).ok()?);
+    }
+    let mut group_ids = BTreeSet::new();
+    if !groups.iter().all(|g| group_ids.insert(g.id.clone())) {
+        return None;
+    }
     for shape in &mut shapes {
         if shape.parent.as_ref().is_some_and(|p| !ids.contains(p)) {
             shape.parent = None;
         }
+        if shape.group.as_ref().is_some_and(|g| !group_ids.contains(g)) {
+            shape.group = None;
+        }
     }
-    Some(Fragment {
-        shapes,
-        groups: Vec::new(),
-    })
+    // A group whose parent is not part of the copy is a root group.
+    for group in &mut groups {
+        if group
+            .parent
+            .as_ref()
+            .is_some_and(|p| !group_ids.contains(p))
+        {
+            group.parent = None;
+        }
+    }
+    Some(Fragment { shapes, groups })
 }

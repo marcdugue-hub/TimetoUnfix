@@ -5,7 +5,9 @@
 mod common;
 
 use board_core::geometry::{BoxSpec, Poly, ellipse_polygon, polygon_gap, rect_polygon};
-use board_core::{Camera, Editor, Fragment, Input, Shape, definition};
+use board_core::{
+    Camera, Document, Editor, Fragment, Group, GroupId, Input, Settings, Shape, definition,
+};
 use common::*;
 
 const PADDING: f64 = 16.0;
@@ -705,4 +707,236 @@ fn cut_is_the_copy_followed_by_the_deletion_and_a_paste_after_it_moves_the_shape
     assert_eq!(e.undo_count(), 2);
     let copy = e.document().shapes.last().unwrap().clone();
     assert!((copy.x + copy.w / 2.0 - 300.0).abs() < 0.01);
+}
+
+// ------------------------------------------------------------ groups (groups, design D9)
+
+/// `g1` and `g2` are the group `g0`; `f` is free.
+fn grouped_editor() -> Editor {
+    let mut a = shape("g1", "crewBar", None, (300.0, 300.0, 100.0, 40.0));
+    let mut b = shape("g2", "crewBar", None, (500.0, 300.0, 100.0, 40.0));
+    a.group = Some(GroupId::new("g0"));
+    b.group = Some(GroupId::new("g0"));
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            a,
+            b,
+            shape("f", "crewBar", None, (700.0, 300.0, 100.0, 40.0)),
+        ],
+        settings: Settings::default(),
+        groups: vec![Group {
+            id: GroupId::new("g0"),
+            parent: None,
+        }],
+        next_id: 0,
+        ..Document::default()
+    });
+    e
+}
+
+fn groups_of(e: &Editor) -> Vec<(String, Option<String>)> {
+    e.document()
+        .groups
+        .iter()
+        .map(|g| (g.id.0.clone(), g.parent.as_ref().map(|p| p.0.clone())))
+        .collect()
+}
+
+fn group_field(e: &Editor, id: &str) -> Option<String> {
+    get(e, id).group.as_ref().map(|g| g.0.clone())
+}
+
+#[test]
+fn the_copy_of_a_group_holds_its_group() {
+    let mut e = grouped_editor();
+    select(&mut e, &[(350.0, 320.0)]);
+    let fragment = e.copy_fragment().expect("a copy");
+    assert_eq!(fragment.shapes.len(), 2);
+    assert_eq!(
+        fragment.groups,
+        vec![Group {
+            id: GroupId::new("g0"),
+            parent: None
+        }]
+    );
+    assert!(
+        fragment
+            .shapes
+            .iter()
+            .all(|s| s.group == Some(GroupId::new("g0")))
+    );
+}
+
+#[test]
+fn a_copy_holds_only_the_groups_whose_children_are_all_inside_it() {
+    let mut base = shape("A", "base", None, (100.0, 100.0, 200.0, 200.0));
+    base.group = None;
+    let mut m1 = shape("m1", "crewBar", Some("A"), (120.0, 150.0, 60.0, 40.0));
+    m1.group = Some(GroupId::new("g0"));
+    let mut f = shape("f", "crewBar", None, (900.0, 600.0, 60.0, 40.0)); // the other child of g0
+    f.group = Some(GroupId::new("g0"));
+    let m2 = shape("m2", "crewBar", Some("A"), (120.0, 220.0, 60.0, 40.0));
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![base, m1, m2, f],
+        settings: Settings::default(),
+        groups: vec![Group {
+            id: GroupId::new("g0"),
+            parent: None,
+        }],
+        ..Document::default()
+    });
+    select(&mut e, &[(100.0, 200.0)]);
+    let fragment = e.copy_fragment().expect("a copy");
+    assert_eq!(fragment.shapes.len(), 3, "the Base and its two members");
+    assert!(
+        fragment.groups.is_empty(),
+        "g0 has a child outside the copy"
+    );
+    assert!(fragment.shapes.iter().all(|s| s.group.is_none()));
+}
+
+#[test]
+fn a_duplicate_of_a_group_gets_a_new_group_id_and_is_selected_whole() {
+    let mut e = grouped_editor();
+    select(&mut e, &[(350.0, 320.0)]);
+    let before: Vec<String> = e.document().shapes.iter().map(|s| s.id.0.clone()).collect();
+    duplicate(&mut e);
+    let after: Vec<String> = e.document().shapes.iter().map(|s| s.id.0.clone()).collect();
+    let new = added(&before, &after);
+    assert_eq!(new.len(), 2);
+    let groups = groups_of(&e);
+    assert_eq!(groups.len(), 2);
+    let new_group = groups
+        .iter()
+        .find(|(id, _)| id != "g0")
+        .map(|(id, _)| id.clone())
+        .expect("a new group");
+    for id in &new {
+        assert_eq!(group_field(&e, id).as_deref(), Some(new_group.as_str()));
+    }
+    let mut selection = e
+        .selection()
+        .iter()
+        .map(|s| s.0.clone())
+        .collect::<Vec<_>>();
+    selection.sort();
+    let mut expected = new.clone();
+    expected.sort();
+    assert_eq!(selection, expected);
+    assert_eq!(e.undo_count(), 1);
+}
+
+#[test]
+fn a_pasted_group_gets_a_new_group_id_and_is_selected_whole() {
+    let mut e = grouped_editor();
+    select(&mut e, &[(350.0, 320.0)]);
+    let fragment = e.copy_fragment().expect("a copy");
+    let before: Vec<String> = e.document().shapes.iter().map(|s| s.id.0.clone()).collect();
+    paste(&mut e, &fragment, 800.0, 500.0);
+    let after: Vec<String> = e.document().shapes.iter().map(|s| s.id.0.clone()).collect();
+    let new = added(&before, &after);
+    assert_eq!(new.len(), 2);
+    let groups = groups_of(&e);
+    assert_eq!(groups.len(), 2);
+    let pasted = groups
+        .iter()
+        .find(|(id, _)| id != "g0")
+        .map(|(id, _)| id.clone())
+        .expect("a new group");
+    assert!(
+        new.iter()
+            .all(|id| group_field(&e, id).as_deref() == Some(pasted.as_str()))
+    );
+    let mut selection = e
+        .selection()
+        .iter()
+        .map(|s| s.0.clone())
+        .collect::<Vec<_>>();
+    selection.sort();
+    let mut expected = new.clone();
+    expected.sort();
+    assert_eq!(selection, expected);
+    assert_eq!(e.undo_count(), 1);
+}
+
+#[test]
+fn a_pasted_nested_group_keeps_the_nesting() {
+    let mut a = shape("a", "crewBar", None, (300.0, 300.0, 100.0, 40.0));
+    let mut b = shape("b", "crewBar", None, (300.0, 400.0, 100.0, 40.0));
+    let mut t = shape("t", "turf", None, (300.0, 500.0, 200.0, 60.0));
+    a.group = Some(GroupId::new("i"));
+    b.group = Some(GroupId::new("i"));
+    t.group = Some(GroupId::new("o"));
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![a, b, t],
+        settings: Settings::default(),
+        groups: vec![
+            Group {
+                id: GroupId::new("o"),
+                parent: None,
+            },
+            Group {
+                id: GroupId::new("i"),
+                parent: Some(GroupId::new("o")),
+            },
+        ],
+        ..Document::default()
+    });
+    select(&mut e, &[(350.0, 320.0)]);
+    let fragment = e.copy_fragment().expect("a copy");
+    assert_eq!(fragment.groups.len(), 2);
+    let before: Vec<String> = e.document().shapes.iter().map(|s| s.id.0.clone()).collect();
+    paste(&mut e, &fragment, 900.0, 500.0);
+    let after: Vec<String> = e.document().shapes.iter().map(|s| s.id.0.clone()).collect();
+    let new = added(&before, &after);
+    assert_eq!(new.len(), 3);
+    // The pasted groups keep the nesting, under new ids.
+    let groups = groups_of(&e);
+    assert_eq!(groups.len(), 4);
+    let roots: Vec<&String> = groups
+        .iter()
+        .filter(|(id, parent)| parent.is_none() && id != "o")
+        .map(|(id, _)| id)
+        .collect();
+    assert_eq!(roots.len(), 1, "{groups:?}");
+    let root = roots[0].clone();
+    let inner = groups
+        .iter()
+        .find(|(_, parent)| parent.as_deref() == Some(root.as_str()))
+        .map(|(id, _)| id.clone())
+        .expect("the pasted inner group");
+    let inner_shapes = new
+        .iter()
+        .filter(|id| group_field(&e, id).as_deref() == Some(inner.as_str()))
+        .count();
+    assert_eq!(inner_shapes, 2);
+    let root_shapes = new
+        .iter()
+        .filter(|id| group_field(&e, id).as_deref() == Some(root.as_str()))
+        .count();
+    assert_eq!(
+        root_shapes, 1,
+        "the Turf is a direct child of the outer group"
+    );
+}
+
+#[test]
+fn a_pasted_shape_of_a_group_the_copy_does_not_hold_belongs_to_no_group() {
+    let mut lone = shape("x", "crewBar", None, (0.0, 0.0, 100.0, 40.0));
+    lone.group = Some(GroupId::new("gone"));
+    let fragment = Fragment {
+        shapes: vec![lone],
+        groups: Vec::new(),
+    };
+    let mut e = grouped_editor();
+    let before: Vec<String> = e.document().shapes.iter().map(|s| s.id.0.clone()).collect();
+    paste(&mut e, &fragment, 800.0, 500.0);
+    let after: Vec<String> = e.document().shapes.iter().map(|s| s.id.0.clone()).collect();
+    let new = added(&before, &after);
+    assert_eq!(new.len(), 1);
+    assert_eq!(group_field(&e, &new[0]), None);
+    assert_eq!(groups_of(&e).len(), 1, "no group was added");
 }

@@ -5,6 +5,7 @@ use board_model::{Avatar, KindId, Role, Shape, ShapeDef, ShapeId, definition};
 
 use super::{Editor, shape_polygon};
 use crate::geometry::{Pt, point_in_convex};
+use crate::groups::normalize;
 use crate::history::{Entry, Op};
 use crate::ids::issue_id;
 use crate::membership::{members_of, role_of};
@@ -72,6 +73,16 @@ impl Editor {
         if doomed.is_empty() {
             return;
         }
+        // The groups and every surviving shape that carries one, for the normalization below and
+        // for the one history entry that holds it (`groups`, design D8).
+        let groups_before = self.doc.groups.clone();
+        let shapes_before: Vec<Shape> = self
+            .doc
+            .shapes
+            .iter()
+            .filter(|s| s.group.is_some() && !doomed.contains(&s.id))
+            .cloned()
+            .collect();
         let mut ops = Vec::new();
         for index in (0..self.doc.shapes.len()).rev() {
             if doomed.contains(&self.doc.shapes[index].id) {
@@ -79,6 +90,18 @@ impl Editor {
                 self.dirty.insert(shape.id.clone());
                 ops.push(Op::Delete { shape, index });
             }
+        }
+        // A group left with fewer than two children is dissolved in the same step.
+        normalize(&mut self.doc);
+        ops.extend(Entry::between(&shapes_before, &self.doc).ops);
+        for shape in &shapes_before {
+            self.dirty.insert(shape.id.clone());
+        }
+        if groups_before != self.doc.groups {
+            ops.push(Op::Groups {
+                before: groups_before,
+                after: self.doc.groups.clone(),
+            });
         }
         self.history.record(Entry { ops });
         self.selection.clear();

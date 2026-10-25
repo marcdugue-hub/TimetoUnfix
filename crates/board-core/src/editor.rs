@@ -177,7 +177,10 @@ impl Editor {
     /// nothing selected, no tool armed, camera at its default position. Returns the full delta.
     /// Reading and checking the file is the codec's work: this is called only on success, so a
     /// refused file never touches the session.
-    pub fn open(&mut self, doc: Document, assets: BTreeMap<String, Vec<u8>>) -> Delta {
+    pub fn open(&mut self, mut doc: Document, assets: BTreeMap<String, Vec<u8>>) -> Delta {
+        // A file whose group data is inconsistent opens with the faulty groups dissolved, without
+        // an error: the rule lives here, not in the codec (`groups`, design D10).
+        groups::normalize(&mut doc);
         self.replace_session(doc, assets);
         self.camera = Camera::default();
         self.take_delta()

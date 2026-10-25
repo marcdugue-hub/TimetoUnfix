@@ -3,12 +3,13 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use board_model::{Fragment, Role, Shape, ShapeId, definition};
+use board_model::{Fragment, Group, GroupId, Role, Shape, ShapeId, definition};
 
 use super::{Editor, shape_polygon};
 use crate::geometry::{Poly, Pt, polygon_bounds, pt, translate};
+use crate::groups;
 use crate::history::{Entry, Op};
-use crate::ids::issue_id;
+use crate::ids::{issue_group_id, issue_id};
 use crate::membership::role_of;
 use crate::placement::place;
 
@@ -46,16 +47,42 @@ impl Editor {
             .enumerate()
             .map(|(i, s)| (&s.id, ShapeId(format!("c{i}"))))
             .collect();
+        // The groups whose every shape below them is copied, under local `g0`, `g1`... ids in
+        // document order (`groups`, design D9). A group with a child outside the copy is left
+        // out, so no copied group can fall below two children.
+        let mut local_groups: BTreeMap<&GroupId, GroupId> = BTreeMap::new();
+        let mut carried: Vec<(&Group, GroupId)> = Vec::new();
+        for group in &self.doc.groups {
+            let below = groups::shapes_of(&self.doc, &group.id);
+            if below.is_empty() || !below.iter().all(|id| copied.contains(id)) {
+                continue;
+            }
+            let id = GroupId(format!("g{}", local_groups.len()));
+            local_groups.insert(&group.id, id.clone());
+            carried.push((group, id));
+        }
+        let groups: Vec<Group> = carried
+            .iter()
+            .map(|(original, id)| Group {
+                id: id.clone(),
+                parent: original
+                    .parent
+                    .as_ref()
+                    .and_then(|parent| local_groups.get(parent))
+                    .cloned(),
+            })
+            .collect();
         Some(Fragment {
-            groups: Vec::new(),
             shapes: originals
                 .iter()
                 .map(|s| Shape {
                     id: local[&s.id].clone(),
                     parent: s.parent.as_ref().and_then(|p| local.get(p)).cloned(),
+                    group: s.group.as_ref().and_then(|g| local_groups.get(g)).cloned(),
                     ..(*s).clone()
                 })
                 .collect(),
+            groups,
         })
     }
 
@@ -88,7 +115,24 @@ impl Editor {
             return;
         }
 
-        // 1. New ids, and the parents remapped to them; a parent outside the group is dropped.
+        // 1. New ids, for the groups and for the shapes, and the parents and groups remapped to
+        // them; a parent or a group outside the fragment is dropped (`groups`, design D9). The
+        // new group ids come from the one counter, like the shape ids.
+        let groups_before = self.doc.groups.clone();
+        let mut renamed_groups: BTreeMap<GroupId, GroupId> = BTreeMap::new();
+        let mut new_groups: Vec<Group> = Vec::with_capacity(fragment.groups.len());
+        for group in &fragment.groups {
+            let id = issue_group_id(&mut self.doc);
+            renamed_groups.insert(group.id.clone(), id.clone());
+            new_groups.push(Group { id, parent: None });
+        }
+        for (new, original) in new_groups.iter_mut().zip(fragment.groups.iter()) {
+            new.parent = original
+                .parent
+                .as_ref()
+                .and_then(|p| renamed_groups.get(p))
+                .cloned();
+        }
         let mut renamed: BTreeMap<ShapeId, ShapeId> = BTreeMap::new();
         let mut copies: Vec<Shape> = Vec::with_capacity(fragment.shapes.len());
         for original in &fragment.shapes {
@@ -96,17 +140,17 @@ impl Editor {
             renamed.insert(original.id.clone(), id.clone());
             copies.push(Shape {
                 id,
+                group: original
+                    .group
+                    .as_ref()
+                    .and_then(|g| renamed_groups.get(g))
+                    .cloned(),
                 ..original.clone()
             });
         }
         for copy in &mut copies {
             copy.parent = copy.parent.as_ref().and_then(|p| renamed.get(p)).cloned();
         }
-        let grouped: BTreeSet<ShapeId> = copies
-            .iter()
-            .filter(|c| c.parent.is_some())
-            .map(|c| c.id.clone())
-            .collect();
 
         // 2. Where the anchor puts the group.
         let whole = center_of(
@@ -186,13 +230,44 @@ impl Editor {
             }
         }
 
-        // 6. One step; the copies that came without a parent are selected.
-        self.history.record(Entry { ops });
-        self.selection = copies
+        // 6. The pasted groups join the document and are normalized with it: a pasted group that
+        // would have fewer than two children is dissolved in the same step.
+        self.doc.groups.extend(new_groups.iter().cloned());
+        groups::normalize(&mut self.doc);
+        let root_groups: BTreeSet<GroupId> = new_groups
             .iter()
-            .filter(|c| !grouped.contains(&c.id))
-            .map(|c| c.id.clone())
+            .filter(|g| g.parent.is_none())
+            .map(|g| g.id.clone())
+            .filter(|id| self.doc.groups.iter().any(|g| &g.id == id))
             .collect();
+        let copy_ids: BTreeSet<&ShapeId> = copies.iter().map(|c| &c.id).collect();
+        // The copies of the units: every shape of each pasted outermost group, and each pasted
+        // shape with no group and no parent among the copies (design D9).
+        self.selection = self
+            .doc
+            .shapes
+            .iter()
+            .filter(|s| copy_ids.contains(&s.id))
+            .filter(|s| match &s.group {
+                Some(_) => {
+                    let chain = groups::chain(&self.doc, &s.id);
+                    chain.iter().any(|g| root_groups.contains(g))
+                }
+                None => s
+                    .parent
+                    .as_ref()
+                    .is_none_or(|parent| !copy_ids.contains(parent)),
+            })
+            .map(|s| s.id.clone())
+            .collect();
+        // One step: the shapes and the groups together (`groups`, design D8).
+        if groups_before != self.doc.groups {
+            ops.push(Op::Groups {
+                before: groups_before,
+                after: self.doc.groups.clone(),
+            });
+        }
+        self.history.record(Entry { ops });
         for copy in &copies {
             self.dirty.insert(copy.id.clone());
         }

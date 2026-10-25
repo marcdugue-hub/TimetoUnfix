@@ -5,20 +5,25 @@ import {
 	avatar,
 	bar,
 	click,
+	cutShortcut,
 	dragRect,
 	drawLasso,
 	editingId,
 	moveTo,
 	openEditor,
+	pasteText,
 	postIt,
 	press,
 	readCamera,
+	readDocument,
 	readShape,
+	redo,
 	release,
 	seed,
 	selectedIds,
 	toScreen,
 	turf,
+	undo,
 	wheel,
 } from './helpers'
 
@@ -289,5 +294,93 @@ test.describe('A selected group is drawn with one dashed outline', () => {
 		})
 		await click(page, { x: 460, y: 220 })
 		await expect(page.getByTestId('avatar-toolbar')).toHaveCount(0)
+	})
+})
+
+/**
+ * The group `g` holds the two bars `a` and `b` only: removing one leaves a group of one child.
+ * Centers: a (360, 220), b (360, 320).
+ */
+const GROUP_OF_TWO: Document = {
+	shapes: [
+		inGroup(bar('a', undefined, 300, 200, 120, 40), 'g'),
+		inGroup(bar('b', undefined, 300, 300, 120, 40), 'g'),
+	],
+	groups: [group('g')],
+}
+
+/** Selects `a` alone: the group first, then its bar by a second click. */
+async function selectAAlone(page: Page): Promise<void> {
+	await click(page, A)
+	await page.waitForTimeout(500)
+	await click(page, A)
+	expect(await selectedIds(page)).toEqual(['a'])
+}
+
+const groupsOf = async (page: Page) => (await readDocument(page)).groups ?? []
+const groupOf = async (page: Page, id: string) => (await readShape(page, id)).group
+
+test.describe('A group keeps at least two children', () => {
+	test('Deleting a shape of a group dissolves a group left with one child', async ({ page }) => {
+		await seed(page, GROUP_OF_TWO)
+		await selectAAlone(page)
+		await page.keyboard.press('Delete')
+		expect(await groupsOf(page)).toHaveLength(0)
+		expect(await groupOf(page, 'b')).toBeUndefined()
+	})
+
+	test('Undo of a deletion gives the dissolved group back', async ({ page }) => {
+		await seed(page, GROUP_OF_TWO)
+		await selectAAlone(page)
+		await page.keyboard.press('Delete')
+		await undo(page)
+		expect((await groupsOf(page)).map((g) => g.id)).toEqual(['g'])
+		expect(await groupOf(page, 'a')).toBe('g')
+		expect(await groupOf(page, 'b')).toBe('g')
+		await redo(page)
+		expect(await groupsOf(page)).toHaveLength(0)
+		expect(await readShape(page, 'a').catch(() => null)).toBeNull()
+	})
+
+	test('Cutting a shape of a group dissolves a group left with one child', async ({ page }) => {
+		await seed(page, GROUP_OF_TWO)
+		await selectAAlone(page)
+		await cutShortcut(page)
+		expect(await groupsOf(page)).toHaveLength(0)
+		expect(await groupOf(page, 'b')).toBeUndefined()
+	})
+
+	test('Deleting every shape of a group removes its groups', async ({ page }) => {
+		await seed(page, GROUP_OF_TWO)
+		await click(page, A)
+		expect((await selectedIds(page)).sort()).toEqual(['a', 'b'])
+		await page.keyboard.press('Delete')
+		expect(await groupsOf(page)).toHaveLength(0)
+		expect(await readDocument(page)).toMatchObject({ shapes: [] })
+	})
+
+	test('A pasted fragment does not create a group of one child', async ({ page }) => {
+		await seed(page, GROUP_OF_TWO)
+		const text = JSON.stringify({
+			ttufx: 'clipboard',
+			version: 1,
+			shapes: [
+				{
+					id: 'c0',
+					kind: 'crewBar',
+					x: 700,
+					y: 500,
+					w: 120,
+					h: 40,
+					group: 'gone',
+				},
+			],
+		})
+		await pasteText(page, text)
+		const doc = await readDocument(page)
+		expect(doc.groups?.map((g) => g.id) ?? []).toEqual(['g'])
+		const pasted = doc.shapes.filter((s) => s.id !== 'a' && s.id !== 'b')
+		expect(pasted).toHaveLength(1)
+		expect(pasted[0].group).toBeUndefined()
 	})
 })

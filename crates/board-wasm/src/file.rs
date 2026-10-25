@@ -388,6 +388,58 @@ mod tests {
         assert_eq!(copy_text(&e), Some(text), "repeatable");
     }
 
+    fn grouped() -> Editor {
+        let mut e = Editor::new();
+        let mut a = shape("a", "crewBar", 100.0);
+        let mut b = shape("b", "crewBar", 300.0);
+        a.group = Some(board_core::GroupId::new("g"));
+        b.group = Some(board_core::GroupId::new("g"));
+        e.seed(Document {
+            shapes: vec![a, b],
+            groups: vec![board_core::Group {
+                id: board_core::GroupId::new("g"),
+                parent: None,
+            }],
+            ..Document::default()
+        });
+        e
+    }
+
+    #[test]
+    fn the_clipboard_text_of_a_group_holds_its_group() {
+        let mut e = grouped();
+        click(&mut e, 120.0, 120.0);
+        let text = copy_text(&e).expect("the group is selected");
+        assert!(text.contains(r#""groups":[{"id":"g0"}]"#), "{text}");
+        let fragment = read_clipboard(&text).expect("a copy");
+        assert_eq!(fragment.groups.len(), 1);
+        assert!(
+            fragment
+                .shapes
+                .iter()
+                .all(|s| s.group == Some(board_core::GroupId::new("g0")))
+        );
+    }
+
+    #[test]
+    fn a_copy_of_a_plain_shape_writes_no_groups_field() {
+        let mut e = Editor::new();
+        e.seed(Document {
+            shapes: vec![shape("a", "crewBar", 100.0)],
+            ..Document::default()
+        });
+        click(&mut e, 120.0, 120.0);
+        let text = copy_text(&e).expect("a shape is selected");
+        assert!(!text.contains("groups"), "{text}");
+        assert!(!text.contains(r#""group""#), "{text}");
+    }
+
+    #[test]
+    fn a_malformed_group_refuses_the_whole_copy() {
+        let text = r#"{"ttufx":"clipboard","version":1,"shapes":[{"id":"c0","kind":"crewBar","x":0,"y":0,"w":10,"h":10}],"groups":[{"id":"g0"},{"id":"g0"}]}"#;
+        assert_eq!(read_clipboard(text), None);
+    }
+
     #[test]
     fn copying_changes_nothing_in_the_session_and_a_foreign_text_is_ignored() {
         let e = busy();

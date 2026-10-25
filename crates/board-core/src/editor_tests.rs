@@ -2307,3 +2307,74 @@ fn the_non_overlap_rule_stops_a_moving_group_as_one_body() {
     assert_eq!(pos(&e, "M").0, ax + 50.0, "the member follows its Base");
     assert_eq!(e.undo_count(), 1);
 }
+
+// ---------------------------------------------------------------- deleting and the groups
+
+/// The group `g` holds the two bars `a` and `b`.
+fn group_of_two() -> Editor {
+    let mut e = two_bars();
+    e.doc.groups.push(only_group("g", None));
+    for id in ["a", "b"] {
+        e.doc.find_mut(&ShapeId::new(id)).unwrap().group = Some(gid("g"));
+    }
+    e
+}
+
+fn delete(e: &mut Editor) {
+    key(e, "Delete", mods());
+}
+
+#[test]
+fn deleting_a_shape_dissolves_a_group_left_with_one_child() {
+    let mut e = group_of_two();
+    e.selection = vec![id("a")];
+    delete(&mut e);
+    assert_eq!(e.document().shapes.len(), 1);
+    assert!(e.document().groups.is_empty(), "the group of one is gone");
+    assert_eq!(group_of(&e, "b"), None);
+    assert_eq!(e.undo_count(), 1);
+
+    key(&mut e, "z", accel());
+    assert_eq!(e.document().shapes.len(), 2);
+    assert_eq!(
+        e.document().groups,
+        vec![only_group("g", None)],
+        "the same group id comes back"
+    );
+    assert_eq!(group_of(&e, "a").as_deref(), Some("g"));
+    assert_eq!(group_of(&e, "b").as_deref(), Some("g"));
+
+    key(
+        &mut e,
+        "z",
+        Mods {
+            shift: true,
+            ..accel()
+        },
+    );
+    assert_eq!(e.document().shapes.len(), 1);
+    assert!(e.document().groups.is_empty());
+}
+
+#[test]
+fn deleting_every_shape_of_a_group_removes_its_groups() {
+    let mut e = outer_with_inner();
+    e.selection = vec![id("a"), id("b"), id("t"), id("u")];
+    delete(&mut e);
+    assert!(e.document().shapes.is_empty());
+    assert!(e.document().groups.is_empty());
+    assert_eq!(e.undo_count(), 1);
+}
+
+#[test]
+fn cutting_a_shape_of_a_group_dissolves_it_in_the_same_step() {
+    let mut e = group_of_two();
+    e.selection = vec![id("a")];
+    // A cut is a copy then a delete: one history step in the page, one here.
+    assert!(e.copy_fragment().is_some());
+    delete(&mut e);
+    assert!(e.document().groups.is_empty());
+    assert_eq!(e.undo_count(), 1);
+    key(&mut e, "z", accel());
+    assert_eq!(e.document().groups, vec![only_group("g", None)]);
+}
