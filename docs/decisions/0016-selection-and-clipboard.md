@@ -45,7 +45,7 @@ Duplicate offset 24 document units; a pasted group at the pointer; path thinning
 
 ## Measures
 
-Lasso of 400 points on the baseline document (10 Bases, 200 shapes, zoom 0.6, `fluidity.spec.ts`), 95th percentile of a pointer move, whole handler: Chromium 2.2 ms, WebKit 2 ms; budget 8 ms. The remedy of the design (test only the shapes whose box meets the box of the path) was not needed.
+Lasso of 400 points on the baseline document (10 Bases, 200 shapes, zoom 0.6, `fluidity.spec.ts`), 95th percentile of a pointer move, whole handler: Chromium 2.2 ms, WebKit 2 ms; budget 8 ms. The remedy of the design (test only the shapes whose box meets the box of the path) was not needed. Since 2026-10-25 this measure is no longer enforced: the lasso performance test is disabled until the lasso is reworked (`docs/open-questions.md`, "Deferred").
 
 ## Consequences
 
