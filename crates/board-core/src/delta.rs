@@ -84,6 +84,52 @@ pub enum Brush {
     },
 }
 
+/// The orientation of a guide (spec `alignment-guides`): a vertical line runs along y, a horizontal
+/// line along x.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "lowercase")]
+pub enum GuideAxis {
+    Vertical,
+    Horizontal,
+}
+
+/// A guide the page draws as one line, in document coordinates. `at` is the line (x for a vertical
+/// guide, y for a horizontal one); `from` and `to` are the ends of the span on the cross axis, the
+/// margin of 8 screen pixels already included by the core.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct Guide {
+    pub axis: GuideAxis,
+    pub at: f64,
+    pub from: f64,
+    pub to: f64,
+}
+
+/// The box of a shape a size marker is drawn on, in document coordinates.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct GuideBox {
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+}
+
+/// A size match of a resize (spec `alignment-guides`): `axis` says which size is matched (a vertical
+/// axis lives on x and marks a width), `value` is the common size, `boxes` the two shapes it is
+/// drawn on.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct SizeGuide {
+    pub axis: GuideAxis,
+    pub value: f64,
+    pub boxes: [GuideBox; 2],
+}
+
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(Tsify))]
 #[serde(rename_all = "camelCase")]
@@ -133,8 +179,15 @@ pub struct Delta {
     /// The units and the selected groups of the selection, so that the page picks the buttons of
     /// the composition palette without knowing the rules (design D6).
     pub composition: Composition,
-    /// One box per selected group, outermost or descended inner, for the dashed outline (design
+    /// The one box per selected group, outermost or descended inner, for the dashed outline (design
     /// D7). Recomputed at every delta from the selection, so undo and redo need no rule of their
     /// own.
     pub group_outlines: Vec<GroupOutline>,
+    /// The guides to draw while a move or a resize runs (spec `alignment-guides`). Session view
+    /// data: never in the document, in the history or in a record, and empty outside a gesture.
+    pub guides: Vec<Guide>,
+    /// The size markers of a resize that matched the width or the height of another shape.
+    pub size_guides: Vec<SizeGuide>,
+    /// The alignment guides setting, relayed like the other switches (spec `alignment-guides`).
+    pub guides_enabled: bool,
 }

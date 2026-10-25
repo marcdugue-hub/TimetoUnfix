@@ -379,6 +379,8 @@ fn movement_past_the_threshold_moves_by_the_full_displacement() {
 #[test]
 fn the_threshold_is_in_screen_pixels_at_every_zoom() {
     let mut e = world();
+    // The guides are on by default: this test is about the drag threshold, not the alignment.
+    guides_off(&mut e);
     e.camera = Camera {
         x: 0.0,
         y: 0.0,
@@ -398,6 +400,8 @@ fn the_threshold_is_in_screen_pixels_at_every_zoom() {
 #[test]
 fn pressing_an_unselected_shape_selects_it_then_drags_it() {
     let mut e = world();
+    // The guides are on by default: this test is about selecting and dragging, not aligning.
+    guides_off(&mut e);
     down(&mut e, 100.0, 200.0, mods());
     up(&mut e, 100.0, 200.0);
     drag(&mut e, (500.0, 200.0), (500.0, 250.0));
@@ -2649,4 +2653,471 @@ fn set_grid_and_set_snap_record_no_entry_and_change_the_settings() {
         e.document().settings.snap,
         "the two settings are independent"
     );
+}
+
+// ---------------------------------------------------------------- the alignment guides (alignment-guides)
+
+use crate::delta::Camera;
+
+/// Turns the guides off, as the toolbar switch does.
+fn guides_off(e: &mut Editor) {
+    e.handle(Input::SetGuides {
+        enabled: false,
+        t: 0.0,
+    });
+}
+
+/// A free bar A at (100, 100, 100, 40) and a narrower reference B at (500, 300, 60, 40): only
+/// their left edges can align.
+fn guide_bars() -> Editor {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("A", "crewBar", None, (100.0, 100.0, 100.0, 40.0)),
+            shape("B", "crewBar", None, (500.0, 300.0, 60.0, 40.0)),
+        ],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    e
+}
+
+/// A free bar A at (100, 100, 100, 40) and a reference B whose left edge is at 400: the right
+/// edge of A lands on it after a resize.
+fn resize_bars() -> Editor {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("A", "crewBar", None, (100.0, 100.0, 100.0, 40.0)),
+            shape("B", "crewBar", None, (400.0, 300.0, 60.0, 40.0)),
+        ],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    e
+}
+
+/// One pointer move, returning the delta it produced (the guides live in it only).
+fn mv_delta(e: &mut Editor, x: f64, y: f64) -> Delta {
+    e.handle(Input::PointerMove {
+        x,
+        y,
+        mods: mods(),
+        t: 0.0,
+    })
+}
+
+fn mv_with(e: &mut Editor, x: f64, y: f64, m: Mods) -> Delta {
+    e.handle(Input::PointerMove {
+        x,
+        y,
+        mods: m,
+        t: 0.0,
+    })
+}
+
+fn guide_ats(d: &Delta) -> Vec<(crate::delta::GuideAxis, f64)> {
+    d.guides.iter().map(|g| (g.axis, g.at)).collect()
+}
+
+#[test]
+fn a_move_snaps_its_left_edge_and_reports_one_guide() {
+    use crate::delta::GuideAxis;
+    let mut e = guide_bars();
+    down(&mut e, 150.0, 120.0, mods());
+    // The pointer would leave A's left edge 4 to the right of B's left edge.
+    let d = mv_delta(&mut e, 554.0, 120.0);
+    assert_eq!(pos(&e, "A"), (500.0, 100.0));
+    assert_eq!(d.guides.len(), 1, "{:?}", d.guides);
+    let g = &d.guides[0];
+    assert_eq!(g.axis, GuideAxis::Vertical);
+    assert_eq!(g.at, 500.0);
+    // The span is the union of the two boxes on the cross axis, plus the margin of 8.
+    assert_eq!((g.from, g.to), (92.0, 348.0));
+    assert!(d.size_guides.is_empty());
+}
+
+#[test]
+fn the_move_reports_every_coincident_line() {
+    use crate::delta::GuideAxis;
+    // A's left edge lands on one reference's left and its centre on another's, both 4 away.
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("A", "crewBar", None, (100.0, 100.0, 100.0, 40.0)),
+            shape("r1", "crewBar", None, (504.0, 500.0, 10.0, 10.0)),
+            shape("r2", "crewBar", None, (554.0, 500.0, 10.0, 10.0)),
+        ],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    down(&mut e, 150.0, 120.0, mods());
+    let d = mv_delta(&mut e, 550.0, 120.0);
+    assert_eq!(get(&e, "A").x, 504.0);
+    assert_eq!(
+        guide_ats(&d),
+        [(GuideAxis::Vertical, 504.0), (GuideAxis::Vertical, 554.0)]
+    );
+}
+
+#[test]
+fn the_move_uses_the_box_of_a_base_and_its_members() {
+    use crate::delta::GuideAxis;
+    // M overhangs the left of the Base: the box of the two is what aligns on the other Base.
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("B1", "base", None, (100.0, 100.0, 200.0, 200.0)),
+            shape("M", "crewBar", Some("B1"), (60.0, 150.0, 100.0, 40.0)),
+            shape("B2", "base", None, (500.0, 700.0, 200.0, 200.0)),
+        ],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    // A press inside the Base, where no member covers it.
+    down(&mut e, 250.0, 180.0, mods());
+    let d = mv_delta(&mut e, 694.0, 180.0);
+    let b1 = get(&e, "B1");
+    let m = get(&e, "M");
+    assert_eq!((b1.x, m.x), (540.0, 500.0));
+    assert_eq!(b1.x - 100.0, m.x - 60.0, "the set moved as one block");
+    assert_eq!(guide_ats(&d), [(GuideAxis::Vertical, 500.0)]);
+}
+
+#[test]
+fn a_member_is_never_a_reference_of_its_base() {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("B1", "base", None, (100.0, 100.0, 200.0, 200.0)),
+            shape("M", "crewBar", Some("B1"), (60.0, 150.0, 100.0, 40.0)),
+            shape("R", "base", None, (900.0, 700.0, 100.0, 100.0)),
+        ],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    down(&mut e, 250.0, 180.0, mods());
+    let d = mv_delta(&mut e, 253.0, 180.0);
+    // The moved set is alone near its own lines: the overhanging member is part of it, never a
+    // reference, so nothing coincides.
+    assert!(d.guides.is_empty(), "{:?}", d.guides);
+}
+
+#[test]
+fn the_threshold_is_in_screen_pixels() {
+    // The same 4 document units are 4 screen pixels at 100 % and 8 at 200 %.
+    let mut one = guide_bars();
+    down(&mut one, 150.0, 120.0, mods());
+    let d = mv_delta(&mut one, 554.0, 120.0);
+    assert_eq!(get(&one, "A").x, 500.0);
+    assert_eq!(d.guides.len(), 1);
+
+    let mut two = guide_bars();
+    two.set_camera(Camera {
+        x: 0.0,
+        y: 0.0,
+        zoom: 2.0,
+    });
+    down(&mut two, 300.0, 240.0, mods());
+    // Document (554, 120) is screen (1108, 240) at 200 %.
+    let d = mv_delta(&mut two, 1108.0, 240.0);
+    assert_eq!(get(&two, "A").x, 504.0);
+    assert!(d.guides.is_empty(), "{:?}", d.guides);
+}
+
+#[test]
+fn the_clamp_wins_and_no_guide_is_reported() {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("A", "base", None, (100.0, 100.0, 200.0, 200.0)),
+            // Its left edge is off the grid and its center is on A's, so the contact is exact.
+            shape("B", "base", None, (505.0, 100.0, 200.0, 200.0)),
+        ],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    down(&mut e, 100.0, 200.0, mods());
+    let d = mv_delta(&mut e, 507.0, 200.0);
+    assert!((get(&e, "A").x - 305.0).abs() < 1e-3, "{}", get(&e, "A").x);
+    assert!(d.guides.is_empty(), "{:?}", d.guides);
+}
+
+#[test]
+fn a_resize_snaps_its_dragged_edge() {
+    use crate::delta::GuideAxis;
+    let mut e = resize_bars();
+    click(&mut e, 150.0, 120.0);
+    down(&mut e, 200.0, 120.0, mods());
+    let d = mv_delta(&mut e, 404.0, 120.0);
+    assert_eq!(box4(get(&e, "A")), (100.0, 100.0, 300.0, 40.0));
+    assert_eq!(guide_ats(&d), [(GuideAxis::Vertical, 400.0)]);
+    assert!(d.size_guides.is_empty());
+}
+
+#[test]
+fn only_the_dragged_edge_is_reported() {
+    use crate::delta::GuideAxis;
+    // A and C share their left edge, but only A's right edge is dragged.
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("A", "crewBar", None, (100.0, 100.0, 100.0, 40.0)),
+            shape("C", "crewBar", None, (100.0, 500.0, 60.0, 40.0)),
+            shape("B", "crewBar", None, (400.0, 300.0, 60.0, 40.0)),
+        ],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    click(&mut e, 150.0, 120.0);
+    down(&mut e, 200.0, 120.0, mods());
+    let d = mv_delta(&mut e, 404.0, 120.0);
+    assert_eq!(guide_ats(&d), [(GuideAxis::Vertical, 400.0)]);
+}
+
+#[test]
+fn a_resize_matches_a_width_and_reports_two_markers() {
+    use crate::delta::{GuideAxis, GuideBox};
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("A", "crewBar", None, (100.0, 100.0, 100.0, 40.0)),
+            shape("B", "crewBar", None, (500.0, 300.0, 220.0, 40.0)),
+        ],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    click(&mut e, 150.0, 120.0);
+    down(&mut e, 200.0, 120.0, mods());
+    let d = mv_delta(&mut e, 316.0, 120.0);
+    assert_eq!(box4(get(&e, "A")), (100.0, 100.0, 220.0, 40.0));
+    assert_eq!(d.size_guides.len(), 1, "{:?}", d.size_guides);
+    let s = &d.size_guides[0];
+    assert_eq!(s.axis, GuideAxis::Vertical);
+    assert_eq!(s.value, 220.0);
+    assert_eq!(
+        s.boxes,
+        [
+            GuideBox {
+                x: 100.0,
+                y: 100.0,
+                w: 220.0,
+                h: 40.0
+            },
+            GuideBox {
+                x: 500.0,
+                y: 300.0,
+                w: 220.0,
+                h: 40.0
+            }
+        ]
+    );
+}
+
+#[test]
+fn a_resize_matches_a_height() {
+    use crate::delta::GuideAxis;
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("A", "crewBar", None, (100.0, 100.0, 100.0, 40.0)),
+            shape("B", "crewBar", None, (500.0, 300.0, 100.0, 80.0)),
+        ],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    click(&mut e, 150.0, 120.0);
+    down(&mut e, 150.0, 140.0, mods());
+    let d = mv_delta(&mut e, 150.0, 176.0);
+    assert_eq!(box4(get(&e, "A")), (100.0, 100.0, 100.0, 80.0));
+    assert_eq!(d.size_guides.len(), 1, "{:?}", d.size_guides);
+    let s = &d.size_guides[0];
+    assert_eq!((s.axis, s.value), (GuideAxis::Horizontal, 80.0));
+}
+
+#[test]
+fn the_nearer_of_an_edge_and_a_size_wins() {
+    // An alignment 2 away and a size 5 away: the edge.
+    let mut edge = Editor::new();
+    edge.seed(Document {
+        shapes: vec![
+            shape("A", "crewBar", None, (100.0, 100.0, 100.0, 40.0)),
+            shape("B", "crewBar", None, (300.0, 300.0, 207.0, 40.0)),
+        ],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    click(&mut edge, 150.0, 120.0);
+    down(&mut edge, 200.0, 120.0, mods());
+    let d = mv_delta(&mut edge, 302.0, 120.0);
+    assert_eq!(box4(get(&edge, "A")), (100.0, 100.0, 200.0, 40.0));
+    assert_eq!(d.guides.len(), 1);
+    assert!(d.size_guides.is_empty());
+
+    // The swapped distances: an alignment 5 away and a size 2 away.
+    let mut size = Editor::new();
+    size.seed(Document {
+        shapes: vec![
+            shape("A", "crewBar", None, (100.0, 100.0, 100.0, 40.0)),
+            shape("B", "crewBar", None, (300.0, 300.0, 203.0, 40.0)),
+        ],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    click(&mut size, 150.0, 120.0);
+    down(&mut size, 200.0, 120.0, mods());
+    let d = mv_delta(&mut size, 305.0, 120.0);
+    assert_eq!(box4(get(&size, "A")), (100.0, 100.0, 203.0, 40.0));
+    assert!(d.guides.is_empty(), "{:?}", d.guides);
+    assert_eq!(d.size_guides.len(), 1);
+    assert_eq!(d.size_guides[0].value, 203.0);
+}
+
+#[test]
+fn a_tie_goes_to_the_edge() {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("A", "crewBar", None, (100.0, 100.0, 100.0, 40.0)),
+            shape("B", "crewBar", None, (300.0, 300.0, 208.0, 40.0)),
+        ],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    click(&mut e, 150.0, 120.0);
+    down(&mut e, 200.0, 120.0, mods());
+    let d = mv_delta(&mut e, 304.0, 120.0);
+    assert_eq!(box4(get(&e, "A")), (100.0, 100.0, 200.0, 40.0));
+    assert_eq!(d.guides.len(), 1, "{:?}", d.guides);
+    assert!(d.size_guides.is_empty(), "{:?}", d.size_guides);
+}
+
+#[test]
+fn alt_keeps_the_center_and_still_snaps() {
+    let mut e = resize_bars();
+    click(&mut e, 150.0, 120.0);
+    down(&mut e, 200.0, 120.0, alt());
+    let d = mv_with(&mut e, 404.0, 120.0, alt());
+    let a = get(&e, "A");
+    assert_eq!(box4(a), (-100.0, 100.0, 500.0, 40.0));
+    assert_eq!(a.x + a.w / 2.0, 150.0, "the center has not moved");
+    assert_eq!(d.guides.len(), 1);
+    assert_eq!(d.guides[0].at, 400.0);
+    assert!(d.size_guides.is_empty());
+}
+
+#[test]
+fn alt_never_matches_a_size() {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("A", "crewBar", None, (100.0, 100.0, 100.0, 40.0)),
+            shape("B", "crewBar", None, (500.0, 300.0, 300.0, 40.0)),
+        ],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    click(&mut e, 150.0, 120.0);
+    down(&mut e, 200.0, 120.0, alt());
+    let d = mv_with(&mut e, 302.0, 120.0, alt());
+    assert_eq!(box4(get(&e, "A")), (-2.0, 100.0, 304.0, 40.0));
+    assert!(d.size_guides.is_empty(), "{:?}", d.size_guides);
+    assert!(d.guides.is_empty(), "{:?}", d.guides);
+}
+
+#[test]
+fn shift_keeps_the_ratio_and_never_matches_a_size() {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("A", "crewBar", None, (100.0, 100.0, 100.0, 40.0)),
+            shape("B", "crewBar", None, (800.0, 300.0, 208.0, 40.0)),
+        ],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    click(&mut e, 150.0, 120.0);
+    down(&mut e, 200.0, 140.0, shift());
+    let d = mv_with(&mut e, 320.64, 140.0, shift());
+    let a = get(&e, "A");
+    assert!((a.w - 204.0).abs() < 1e-9, "{a:?}");
+    assert!((a.h - 81.6).abs() < 1e-9, "{a:?}");
+    assert!((a.w / a.h - 2.5).abs() < 1e-9, "the ratio is kept");
+    assert!(d.size_guides.is_empty(), "{:?}", d.size_guides);
+}
+
+#[test]
+fn the_minimum_wins_over_a_size_match() {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("P", "postIt", None, (100.0, 100.0, 200.0, 200.0)),
+            shape("B", "crewBar", None, (500.0, 300.0, 100.0, 40.0)),
+        ],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    click(&mut e, 200.0, 200.0);
+    down(&mut e, 200.0, 300.0, mods());
+    let d = mv_delta(&mut e, 200.0, 144.0);
+    assert_eq!(box4(get(&e, "P")), (100.0, 100.0, 200.0, 60.0));
+    assert!(d.size_guides.is_empty(), "{:?}", d.size_guides);
+}
+
+#[test]
+fn set_guides_records_no_entry_and_changes_the_setting() {
+    let mut e = guide_bars();
+    let steps = e.undo_count();
+    let delta = e.handle(Input::SetGuides {
+        enabled: false,
+        t: 0.0,
+    });
+    assert!(!e.document().settings.guides);
+    assert!(!delta.guides_enabled);
+    assert_eq!(e.undo_count(), steps, "a switch is never an undo step");
+    assert!(!e.document().settings.snap && !e.document().settings.grid);
+    let delta = e.handle(Input::SetGuides {
+        enabled: true,
+        t: 0.0,
+    });
+    assert!(delta.guides_enabled);
+    assert!(e.document().settings.guides);
+}
+
+#[test]
+fn no_guides_are_reported_outside_a_gesture() {
+    let mut e = guide_bars();
+    down(&mut e, 150.0, 120.0, mods());
+    let d = mv_delta(&mut e, 554.0, 120.0);
+    assert_eq!(d.guides.len(), 1);
+    let released = e.handle(Input::PointerUp {
+        x: 554.0,
+        y: 120.0,
+        button: 0,
+        mods: mods(),
+        t: 0.0,
+    });
+    assert!(released.guides.is_empty());
+
+    let mut e = guide_bars();
+    down(&mut e, 150.0, 120.0, mods());
+    let d = mv_delta(&mut e, 554.0, 120.0);
+    assert_eq!(d.guides.len(), 1);
+    let canceled = e.handle(Input::KeyDown {
+        key: "Escape".to_owned(),
+        mods: mods(),
+        t: 0.0,
+    });
+    assert!(canceled.guides.is_empty(), "{:?}", canceled.guides);
+    assert_eq!(pos(&e, "A"), (100.0, 100.0));
+}
+
+#[test]
+fn the_guides_switch_off_stops_the_snap() {
+    let mut e = guide_bars();
+    guides_off(&mut e);
+    down(&mut e, 150.0, 120.0, mods());
+    let d = mv_delta(&mut e, 554.0, 120.0);
+    assert_eq!(pos(&e, "A"), (504.0, 100.0));
+    assert!(d.guides.is_empty());
 }

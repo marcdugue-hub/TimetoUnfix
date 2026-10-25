@@ -10,13 +10,14 @@ use self::avatars::Extent;
 use self::resizing::Resizing;
 use self::text_edit::Click;
 use crate::brush::Path;
-use crate::delta::{Camera, Composition, Delta, GroupOutline, Outline};
+use crate::delta::{Camera, Composition, Delta, GroupOutline, Guide, Outline};
 use crate::geometry::{
-    BoxSpec, Part, Poly, Pt, TranslateClamp, distance_to_outline, ellipse_polygon, point_in_convex,
-    polygon_bounds, pt, rect_polygon,
+    Bounds, BoxSpec, Part, Poly, Pt, TranslateClamp, distance_to_outline, ellipse_polygon,
+    point_in_convex, polygon_bounds, pt, rect_polygon,
 };
 use crate::grid;
 use crate::groups;
+use crate::guides;
 use crate::history::{Entry, History};
 use crate::input::{Input, Mods};
 use crate::membership::{members_of, owner_of, role_of};
@@ -89,6 +90,9 @@ struct Translating {
     clamp: Option<TranslateClamp>,
     /// Offset currently applied to the moving shapes.
     accepted: Pt,
+    /// The guides of the accepted position (spec `alignment-guides`). Session view data: never a
+    /// record, and cleared when the gesture ends.
+    guides: Vec<Guide>,
 }
 
 /// A press made with a creation tool armed: it creates a shape on release unless it becomes a drag.
@@ -99,6 +103,9 @@ struct Creating {
     press_doc: Pt,
 }
 
+/// The gesture in progress. A box around a variant would add an allocation on the first move of
+/// every drag for no gain: the enum lives in the editor and is moved as a whole.
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Default)]
 enum Gesture {
     #[default]
@@ -300,6 +307,7 @@ impl Editor {
             Input::SetShadows { enabled, .. } => self.doc.settings.shadows = enabled,
             Input::SetGrid { enabled, .. } => self.doc.settings.grid = enabled,
             Input::SetSnap { enabled, .. } => self.doc.settings.snap = enabled,
+            Input::SetGuides { enabled, .. } => self.doc.settings.guides = enabled,
             Input::SetTool { kind, .. } => self.set_tool(kind),
             Input::TextMeasured {
                 id,
@@ -468,6 +476,13 @@ impl Editor {
                 rotation: s.rotation,
             })
             .collect();
+        // The guides are view data of the running gesture: never stored, so undo and redo never
+        // restore or clear them (`alignment-guides`, design D2 and D7).
+        let (guides, size_guides) = match &self.gesture {
+            Gesture::Translating(t) => (t.guides.clone(), Vec::new()),
+            Gesture::Resizing(r) => (r.guides.clone(), r.size_guides.clone()),
+            _ => (Vec::new(), Vec::new()),
+        };
         Delta {
             reset,
             changed,
@@ -492,6 +507,9 @@ impl Editor {
             measure,
             composition,
             group_outlines,
+            guides,
+            size_guides,
+            guides_enabled: self.doc.settings.guides,
         }
     }
 
@@ -713,6 +731,7 @@ impl Editor {
             moving,
             clamp: None,
             accepted: pt(0.0, 0.0),
+            guides: Vec::new(),
         }
     }
 
@@ -739,10 +758,29 @@ impl Editor {
     fn translate(&mut self, t: &mut Translating, screen: Pt) {
         let cur = self.screen_to_doc(screen);
         let target = pt(cur.x - t.press_doc.x, cur.y - t.press_doc.y);
-        // The magnet puts the top-left of the bounding box of the whole moved set on a dot, from
-        // the unsnapped pointer of this move: the set is rigid and nothing is accumulated
-        // (`grid-snap`, design D3). The clamp runs on that offset and its result wins.
-        let target = self.snapped_offset(t, target);
+        // The guides snap the whole moved set onto the lines of the other shapes, on each axis
+        // independently; the magnet then puts the axes a guide left free on a dot, from the
+        // unsnapped pointer (`alignment-guides`, `grid-snap`, design D3 and D5). The clamp runs on
+        // that offset and its result wins.
+        let threshold = guides::GUIDE_THRESHOLD / self.camera.zoom;
+        let margin = guides::GUIDE_MARGIN / self.camera.zoom;
+        let refs = self.reference_boxes(&t.moving);
+        let on = self.doc.settings.guides;
+        let start = self.snapshot_bounds(t);
+        let (shift_x, shift_y) = if on {
+            guides::shift_axes(
+                &guides::translated(&start, target.x, target.y),
+                &refs,
+                threshold,
+            )
+        } else {
+            (None, None)
+        };
+        let target = pt(
+            target.x + shift_x.unwrap_or(0.0),
+            target.y + shift_y.unwrap_or(0.0),
+        );
+        let target = self.magnet_on_free_axes(t, target, (shift_x.is_some(), shift_y.is_some()));
         let next = if self.doc.settings.non_overlap {
             if t.clamp.is_none() {
                 t.clamp = Some(TranslateClamp::new(self.clamp_parts(&t.moving)));
@@ -756,22 +794,66 @@ impl Editor {
         if next == t.accepted && !t.snapshot.is_empty() && self.applied(t) {
             return;
         }
+        // A contact the clamp had to correct takes the gesture: no guide is drawn for the
+        // alignment the non-overlap rule took away (`base-non-overlap`, design D5).
+        let clamped = next != target;
         t.accepted = next;
         self.apply_offset(t);
+        // The guides are those of the final position, never of the candidate the clamp took away.
+        t.guides = if on && !clamped {
+            guides::alignments(&guides::translated(&start, next.x, next.y), &refs, margin)
+        } else {
+            Vec::new()
+        };
+    }
+
+    /// The axis-aligned box of the moved set at the press: a group counts for its box and a Base
+    /// carries its members, which are part of the snapshot (design D3).
+    fn snapshot_bounds(&self, t: &Translating) -> Bounds {
+        t.snapshot
+            .iter()
+            .map(|s| guides::bounds(s.x, s.y, s.w, s.h))
+            .reduce(guides::union)
+            .unwrap_or(guides::bounds(0.0, 0.0, 0.0, 0.0))
+    }
+
+    /// The boxes a move aligns on: every shape outside the moved set, taken alone. A member of the
+    /// moved Base is in the set and never a reference; the parent Base of a moved member is not in
+    /// the set and is one (design D3).
+    fn reference_boxes(&self, moving: &BTreeSet<ShapeId>) -> Vec<Bounds> {
+        self.doc
+            .shapes
+            .iter()
+            .filter(|s| !moving.contains(&s.id))
+            .map(|s| guides::bounds(s.x, s.y, s.w, s.h))
+            .collect()
     }
 
     /// The offset that puts the top-left corner of the bounding box of the moving set on the
-    /// nearest dots, or `target` unchanged while the magnet is off. Members, the shapes of a
-    /// selection and the shapes of a group are never snapped on their own (design D3).
-    fn snapped_offset(&self, t: &Translating, target: Pt) -> Pt {
+    /// nearest dots, or `target` unchanged while the magnet is off. A guide wins on the axis it
+    /// applies to, so the magnet only moves the axes `free` names (design D3).
+    fn magnet_on_free_axes(
+        &self,
+        t: &Translating,
+        target: Pt,
+        (guide_x, guide_y): (bool, bool),
+    ) -> Pt {
         if !self.doc.settings.snap || t.snapshot.is_empty() {
             return target;
         }
         let all: Vec<Pt> = t.snapshot.iter().flat_map(shape_polygon).collect();
         let b = polygon_bounds(&all);
         pt(
-            grid::snap(b.min_x + target.x) - b.min_x,
-            grid::snap(b.min_y + target.y) - b.min_y,
+            if guide_x {
+                target.x
+            } else {
+                grid::snap(b.min_x + target.x) - b.min_x
+            },
+            if guide_y {
+                target.y
+            } else {
+                grid::snap(b.min_y + target.y) - b.min_y
+            },
         )
     }
 

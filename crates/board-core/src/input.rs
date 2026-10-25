@@ -109,6 +109,10 @@ pub enum Input {
     /// default, independent of `SetGrid`, and never an undo step.
     #[serde(rename_all = "camelCase")]
     SetSnap { enabled: bool, t: f64 },
+    /// The in-page switch of the alignment guides (spec `alignment-guides`). A document setting, on
+    /// by default, independent of the others, and never an undo step.
+    #[serde(rename_all = "camelCase")]
+    SetGuides { enabled: bool, t: f64 },
     /// Arms the creation tool for a kind, or disarms it with `None`. Session state like the
     /// selection: it travels in the log so that replay reproduces it, and is never an undo step.
     #[serde(rename_all = "camelCase")]

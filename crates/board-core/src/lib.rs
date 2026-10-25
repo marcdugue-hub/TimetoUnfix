@@ -13,6 +13,7 @@ pub mod editor;
 pub mod geometry;
 pub mod grid;
 pub mod groups;
+pub mod guides;
 pub mod history;
 pub mod ids;
 pub mod input;
