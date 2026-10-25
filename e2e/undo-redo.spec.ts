@@ -1260,3 +1260,134 @@ test.describe('Grouping, ungrouping and the normalization of the groups are undo
 		expect(await groupsOf(page)).toHaveLength(1)
 	})
 })
+
+test.describe('Changing the disc color is one undo step', () => {
+	const palette = (page: Page) => page.getByTestId('color-palette')
+
+	/** Gives the selected shape the disc colour `hex` through the toolbar it shows. */
+	async function chooseDisc(page: Page, hex: string): Promise<void> {
+		await page.getByTestId('shape-icon-color').click()
+		await expect(palette(page)).toBeVisible()
+		await page.getByTestId(`color-${hex}`).click()
+	}
+
+	const turfAt = (id: string, x: number, y: number) => ({
+		id,
+		kind: 'turf',
+		x,
+		y,
+		w: 300,
+		h: 112,
+	})
+
+	test('Undo gives back the previous disc color', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, { shapes: [turfAt('T', 300, 200)] })
+		await click(page, { x: 400, y: 250 })
+		await chooseDisc(page, '7a487c')
+		expect((await readShape(page, 'T')).iconFill).toBe('#7a487c')
+		await undo(page)
+		expect((await readShape(page, 'T')).iconFill).toBeUndefined()
+		await expect(page.getByTestId('shape-T')).toHaveAttribute('data-icon-fill', '#ffffff')
+	})
+
+	test('Redo gives back the new disc color', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, { shapes: [turfAt('T', 300, 200)] })
+		await click(page, { x: 400, y: 250 })
+		await chooseDisc(page, '7a487c')
+		await undo(page)
+		await redo(page)
+		expect((await readShape(page, 'T')).iconFill).toBe('#7a487c')
+		await expect(page.getByTestId('shape-T')).toHaveAttribute('data-icon-fill', '#7a487c')
+	})
+
+	test('Undo of White gives the color back', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, { shapes: [{ ...turfAt('T', 300, 200), iconFill: '#7a487c' }] })
+		await click(page, { x: 400, y: 250 })
+		await chooseDisc(page, 'ffffff')
+		expect((await readShape(page, 'T')).iconFill).toBeUndefined()
+		await undo(page)
+		expect((await readShape(page, 'T')).iconFill).toBe('#7a487c')
+		await redo(page)
+		expect((await readShape(page, 'T')).iconFill).toBeUndefined()
+	})
+
+	test('The current disc color is no step', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewBar', x: 300, y: 200, w: 300, h: 44 }],
+		})
+		await click(page, { x: 400, y: 220 })
+		await chooseDisc(page, '7a487c')
+		const steps = (await readHistory(page)).undo
+		await chooseDisc(page, '7a487c')
+		expect((await readHistory(page)).undo).toBe(steps)
+		await undo(page)
+		expect((await readShape(page, 'C')).iconFill).toBeUndefined()
+	})
+
+	test('A disc color and a fill are two steps', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, { shapes: [base('A', 100, 100, 200, 200)] })
+		await click(page, outlineOf(await readShape(page, 'A')))
+		await chooseDisc(page, '7a487c')
+		await page.getByTestId('base-fill-bfbfbf').click()
+		expect((await readShape(page, 'A')).fill).toBe('#bfbfbf')
+		await undo(page)
+		expect((await readShape(page, 'A')).fill).toBeUndefined()
+		expect((await readShape(page, 'A')).iconFill).toBe('#7a487c')
+		await undo(page)
+		expect((await readShape(page, 'A')).iconFill).toBeUndefined()
+	})
+
+	test('Selecting a shape and the palette are not steps', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, { shapes: [] })
+		await createShape(page, 'turf', { x: 500, y: 400 })
+		const id = (await selectedIds(page))[0]
+		await page.getByTestId('shape-icon-color').click()
+		await expect(palette(page)).toBeVisible()
+		await pressEscape(page)
+		await expect(palette(page)).toHaveCount(0)
+		await undo(page)
+		expect((await readShapes(page)).some((s) => s.id === id)).toBe(false)
+	})
+
+	test('A no-step color press keeps the redo stack', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, { shapes: [turfAt('T', 300, 200)] })
+		await click(page, { x: 400, y: 250 })
+		await chooseDisc(page, '7a487c')
+		await undo(page)
+		// White is the current colour: the press changes nothing and keeps the redo stack.
+		await chooseDisc(page, 'ffffff')
+		await redo(page)
+		expect((await readShape(page, 'T')).iconFill).toBe('#7a487c')
+	})
+
+	test('Undo of a disc color keeps the members and the place in the paint order', async ({
+		page,
+	}) => {
+		await openEditor(page)
+		await seed(page, {
+			shapes: [
+				base('A', 432, 160, 416, 400),
+				{ id: 'C', kind: 'crewGovernance', parent: 'A', x: 560, y: 470, w: 160, h: 44 },
+			],
+		})
+		await click(page, outlineOf(await readShape(page, 'A')))
+		expect(await selectedIds(page)).toEqual(['A'])
+		await chooseDisc(page, '000000')
+		expect((await readShape(page, 'A')).iconFill).toBe('#000000')
+		await undo(page)
+		expect((await readShape(page, 'A')).iconFill).toBeUndefined()
+		const crew = await readShape(page, 'C')
+		expect(crew.parent).toBe('A')
+		expect(crew.x).toBeCloseTo(560, 3)
+		expect(crew.y).toBeCloseTo(470, 3)
+		expect(await drawnOrder(page)).toEqual(['A', 'C'])
+		await expect(page.getByTestId('shape-A')).toHaveAttribute('data-icon-fill', '#ffffff')
+	})
+})
