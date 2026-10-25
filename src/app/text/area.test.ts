@@ -60,3 +60,23 @@ describe('The area of a text', () => {
 		expect(textArea(odd, 40, 40)).toEqual(textArea(BELOW, 40, 40))
 	})
 })
+
+describe('A stored text box', () => {
+	it('replaces the insets of a label and is multiplied by the size of the shape', () => {
+		const area = textArea(INSIDE, 143, 226, { x: 0.2, y: 0.1, w: 0.5, h: 0.25 })
+		expect(area.x).toBeCloseTo(28.6, 10)
+		expect(area.y).toBeCloseTo(22.6, 10)
+		expect(area.w).toBeCloseTo(71.5, 10)
+		expect(area.h).toBeCloseTo(56.5, 10)
+	})
+
+	it('is used in document units for an avatar', () => {
+		const area = textArea(BELOW, 20, 20, { x: -20, y: 5, w: 40, h: 10.4 })
+		expect(area).toEqual({ x: -20, y: 5, w: 40, h: 10.4 })
+	})
+
+	it('keeps the default of its kind with no box', () => {
+		expect(textArea(INSIDE, 143, 226, undefined)).toEqual(textArea(INSIDE, 143, 226))
+		expect(textArea(BELOW, 40, 40, undefined)).toEqual(textArea(BELOW, 40, 40))
+	})
+})

@@ -76,6 +76,7 @@ mod tests {
             icon_fill: None,
             font: None,
             text_color: None,
+            text_box: None,
             text_fit: false,
             group: None,
         }

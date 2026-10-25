@@ -91,6 +91,7 @@ export const fr: Record<Key, string> = {
 	'shape.toolbar': 'Options de la forme',
 	'shape.iconColor': "Couleur de l'icône",
 	'shape.iconColors': "Couleurs de l'icône",
+	'textBox.reset': 'Replacer le texte',
 	'font.system': 'Système',
 	'font.inter': 'Inter',
 	'font.lora': 'Lora',

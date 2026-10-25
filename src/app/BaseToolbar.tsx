@@ -6,7 +6,7 @@ import type { BaseSession } from './board/gateway'
 import { ColorMenu } from './ColorMenu'
 import { WHITE as DISC_WHITE } from './colors'
 import { FontMenu } from './FontMenu'
-import { IconButton } from './IconButton'
+import { IconButton, UiIcon } from './IconButton'
 import { clearOfZoomCluster } from './zoom'
 
 interface Props {
@@ -18,6 +18,7 @@ interface Props {
 	onIconFill: (fill: string | undefined) => void
 	onFont: (font: string | undefined) => void
 	onTextColor: (color: string | undefined) => void
+	onResetTextBox: () => void
 }
 
 const MARGIN = 8
@@ -137,6 +138,7 @@ export function BaseToolbar({
 	onIconFill,
 	onFont,
 	onTextColor,
+	onResetTextBox,
 }: Props) {
 	const { anchor } = session
 	const ref = useRef<HTMLDivElement>(null)
@@ -295,6 +297,19 @@ export function BaseToolbar({
 					onChoose: () => onTextColor(undefined),
 				}}
 			/>
+			{session.textBox && (
+				<>
+					<span aria-hidden="true" style={DIVIDER} />
+					<IconButton
+						label={t('textBox.reset')}
+						testId="reset-text-box"
+						onMouseDown={keepFocus}
+						onClick={onResetTextBox}
+					>
+						<UiIcon name="ui-text-box-reset" />
+					</IconButton>
+				</>
+			)}
 		</div>
 	)
 }

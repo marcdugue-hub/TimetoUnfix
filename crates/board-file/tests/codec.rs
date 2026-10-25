@@ -30,6 +30,7 @@ fn shape(id: &str, kind: &str, parent: Option<&str>, x: f64, y: f64) -> Shape {
         icon_fill: None,
         font: None,
         text_color: None,
+        text_box: None,
         text_fit: false,
         group: None,
     }
@@ -853,4 +854,47 @@ fn a_document_with_no_style_is_written_as_before() {
     assert!(!text.contains("font"), "{text}");
     assert!(!text.contains("textColor"), "{text}");
     assert_eq!(save(&doc), save(&doc.clone()), "repeatable");
+}
+
+// ---------------------------------------------------------------- the text box of a shape
+
+fn text_box(x: f64, y: f64, w: f64, h: f64) -> board_model::TextBox {
+    board_model::TextBox { x, y, w, h }
+}
+
+#[test]
+fn a_moved_label_box_and_a_moved_name_box_survive_a_save_and_an_open_exactly() {
+    let mut doc = sample();
+    // A label: fractions of the box of the shape.
+    doc.shapes[1].text_box = Some(text_box(0.24, 0.125, 0.52, 0.2));
+    // A name: document units from the disc.
+    let mut avatar = shape("avatar-2", "avatar", Some("base-0"), 30.0, 40.0);
+    avatar.text = Some("Alice".to_owned());
+    avatar.text_box = Some(text_box(-38.0, 24.0, 96.0, 10.4));
+    doc.shapes.push(avatar);
+    doc.next_id = 3;
+
+    let opened = decode(&save(&doc)).expect("opens").document;
+    assert_eq!(opened.shapes, doc.shapes);
+    assert_eq!(opened.settings, doc.settings);
+    assert_eq!(opened.next_id, doc.next_id);
+    assert_eq!(
+        opened.shapes[1].text_box,
+        Some(text_box(0.24, 0.125, 0.52, 0.2))
+    );
+    assert_eq!(
+        opened.shapes[2].text_box,
+        Some(text_box(-38.0, 24.0, 96.0, 10.4))
+    );
+}
+
+#[test]
+fn a_document_without_a_text_box_is_written_as_before() {
+    let bytes = save(&sample());
+    let json: serde_json::Value = serde_json::from_slice(&entry(&bytes, "document.json")).unwrap();
+    for shape in json["shapes"].as_array().unwrap() {
+        assert!(shape.get("textBox").is_none(), "{shape}");
+    }
+    // Two encodes of the same document with no box are byte for byte identical.
+    assert_eq!(save(&sample()), bytes);
 }

@@ -1,7 +1,7 @@
 import { Editor } from '@tiptap/core'
 import { Selection } from '@tiptap/pm/state'
 import type { Camera } from '../../core-pkg/board'
-import { textArea } from './area'
+import { type StoredBox, textArea } from './area'
 import { fromDoc, toDoc } from './convert'
 import { plainExtensions, textExtensions } from './extensions'
 import type { TextSpec } from './fit'
@@ -16,6 +16,8 @@ export interface EditBox {
 	y: number
 	w: number
 	h: number
+	/** The text box the user gave the shape, or nothing for the default area of its kind. */
+	textBox?: StoredBox
 }
 
 export interface Committed {
@@ -137,7 +139,7 @@ export class TextOverlay {
 		const element = this.element
 		if (!element) return
 		this.box = box
-		const area = this.spec ? textArea(this.spec, box.w, this.drawnHeight) : null
+		const area = this.spec ? textArea(this.spec, box.w, this.drawnHeight, box.textBox) : null
 		const left = area?.x ?? 0
 		const top = area?.y ?? 0
 		element.style.left = `${(box.x + left - camera.x) * camera.zoom}px`
@@ -167,7 +169,12 @@ export class TextOverlay {
 		const text = this.codec.write(fromDoc(editor.getJSON()))
 		// Only a text that grows its shape reports a height; the core ignores it for a label.
 		const minHeight = spec.grow
-			? this.layout.needed(spec, text, textArea(spec, box.w, box.h).w, fontStack(this.font))
+			? this.layout.needed(
+					spec,
+					text,
+					textArea(spec, box.w, box.h, box.textBox).w,
+					fontStack(this.font),
+				)
 			: 0
 		return { text, minHeight }
 	}
@@ -194,7 +201,7 @@ export class TextOverlay {
 		const { editor, box, spec, element } = this
 		if (!editor || !box || !spec || !element) return 0
 		const text = this.codec.write(fromDoc(editor.getJSON()))
-		const area = textArea(spec, box.w, box.h)
+		const area = textArea(spec, box.w, box.h, box.textBox)
 		const stack = fontStack(this.font)
 		const size = this.layout.fit(spec, text, area.w, area.h, stack)
 		const dom = editor.view.dom as HTMLElement

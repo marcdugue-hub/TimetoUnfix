@@ -20,7 +20,7 @@ use crate::resize::{Handle, Limits, Rect, Scale, resized, scale_fixed_center, sc
 
 /// Screen pixels around the center of a handle that still hit it (the handle itself is drawn 8
 /// pixels wide).
-const HANDLE_HIT: f64 = 6.0;
+pub(super) const HANDLE_HIT: f64 = 6.0;
 
 /// What a resize took on one axis while the guides are on: nothing (the magnet may apply), the
 /// dragged edge or a size match (design D4).

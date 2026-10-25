@@ -132,8 +132,8 @@ export async function eventLog(page: Page): Promise<Input[]> {
 	return page.evaluate(() => window.__e2e?.eventLog() ?? [])
 }
 
-/** Axis-aligned box of an unrotated shape. */
-export function boxOf(s: Shape): Rect {
+/** Axis-aligned box of an unrotated shape, or of a rectangle of the document. */
+export function boxOf(s: Pick<Shape, 'x' | 'y' | 'w' | 'h'>): Rect {
 	return { x: s.x, y: s.y, w: s.w, h: s.h }
 }
 
@@ -225,18 +225,71 @@ export async function fitFor(
 	h: number,
 	kind = 'postIt',
 	font?: string,
+	box?: { x: number; y: number; w: number; h: number },
 ): Promise<number | null> {
 	return page.evaluate(
-		([k, t, bw, bh, f]) =>
+		([k, t, bw, bh, f, b]) =>
 			window.__e2e?.fit(
 				k as string,
 				t as string,
 				bw as number,
 				bh as number,
 				f as string | undefined,
+				b as { x: number; y: number; w: number; h: number } | undefined,
 			) ?? null,
-		[kind, text, w, h, font] as const,
+		[kind, text, w, h, font, box] as const,
 	)
+}
+
+/**
+ * The text box the page draws (`text-box`, design D4): its rectangle in client pixels as drawn on
+ * the board, its four numbers in document units as the group carries them, and the names of the
+ * eight handles it shows. `box` is null when no text box outline is drawn.
+ */
+export interface TextBoxReadout {
+	box: Rect | null
+	document: Rect | null
+	handles: string[]
+}
+
+export async function textBoxOf(page: Page): Promise<TextBoxReadout> {
+	return page.getByTestId('board').evaluate((root) => {
+		const group = root.querySelector('[data-text-box]')
+		if (!group) return { box: null, document: null, handles: [] }
+		const outline = group.querySelector('[data-part="outline"]') ?? group
+		const num = (el: Element | null, attribute: string) =>
+			Number(el?.getAttribute(attribute) ?? Number.NaN)
+		// The outline is drawn in screen pixels in the coordinate system of the board; the helper
+		// answers in client pixels, like every other box of the helpers.
+		const board = root.getBoundingClientRect()
+		return {
+			box: {
+				x: num(outline, 'x') + board.left,
+				y: num(outline, 'y') + board.top,
+				w: num(outline, 'width'),
+				h: num(outline, 'height'),
+			},
+			document: {
+				x: num(group, 'data-x'),
+				y: num(group, 'data-y'),
+				w: num(group, 'data-w'),
+				h: num(group, 'data-h'),
+			},
+			handles: [...group.querySelectorAll('[data-testid^="text-box-handle-"]')]
+				.map((n) => n.getAttribute('data-testid') ?? '')
+				.filter((id) => !id.startsWith('text-box-handle-hit-'))
+				.map((id) => id.slice('text-box-handle-'.length)),
+		}
+	})
+}
+
+/** The handle of the text box named `name`, or its hit zone with `hit`. */
+export function textBoxHandle(page: Page, name: string) {
+	return page.getByTestId(`text-box-handle-${name}`)
+}
+
+export function textBoxHandleHit(page: Page, name: string) {
+	return page.getByTestId(`text-box-handle-hit-${name}`)
 }
 
 /** The computed font family of the text drawn for a shape, or null when it draws none. */

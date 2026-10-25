@@ -21,10 +21,11 @@ pub mod membership;
 pub mod placement;
 pub mod resize;
 pub mod richtext;
+pub mod textbox;
 
 pub use board_model::{
     AssetRef, Avatar, Definitions, Document, Fragment, Group, GroupId, KindId, Primitive, Role,
-    Settings, Shape, ShapeDef, ShapeId, definition,
+    Settings, Shape, ShapeDef, ShapeId, TextBox, definition,
 };
 pub use delta::{Brush, Camera, Composition, Delta, GroupOutline, Outline};
 pub use editor::Editor;

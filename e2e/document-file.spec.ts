@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 import {
 	bar,
 	base,
+	boxOf,
 	buildTtufx,
 	chooseLanguage,
 	click,
@@ -1382,6 +1383,153 @@ test.describe('The font and the text color of a shape travel in the file', () =>
 		})
 		const first = await saveFile(page)
 		const second = await saveFile(page)
+		expect(Buffer.from(second.bytes).equals(Buffer.from(first.bytes))).toBe(true)
+	})
+})
+
+// ------------------------------------ The text box of a shape travels in the file
+
+/** The attributes of the drawn label of a shape, in document units from its origin. */
+async function drawnLabel(page: Page, id: string) {
+	const label = part(page, id, 'label')
+	return {
+		x: Number(await label.getAttribute('x')),
+		y: Number(await label.getAttribute('y')),
+		w: Number(await label.getAttribute('width')),
+		h: Number(await label.getAttribute('height')),
+	}
+}
+
+test.describe('The text box of a shape travels in the file', () => {
+	test('A text box survives a save and an open', async ({ page }) => {
+		await fresh(page)
+		await seed(page, {
+			shapes: [
+				{
+					id: 'A',
+					kind: 'base',
+					x: 100,
+					y: 100,
+					w: 416,
+					h: 400,
+					text: 'Payments',
+					textBox: { x: 0.25, y: 0.125, w: 0.5, h: 0.175 },
+				},
+			],
+		})
+		const before = await readShape(page, 'A')
+		const labelBefore = await drawnLabel(page, 'A')
+		const file = await saveFile(page)
+		const opened = await openFile(page, file.bytes, file.name)
+		await expect(alert(opened)).toHaveCount(0)
+		const after = await readShape(opened, 'A')
+		expect(after.textBox).toEqual(before.textBox)
+		expect(await drawnLabel(opened, 'A')).toEqual(labelBefore)
+	})
+
+	test('An avatar name box survives a save and an open', async ({ page }) => {
+		await fresh(page)
+		await seed(page, {
+			shapes: [
+				{
+					id: 'V',
+					kind: 'avatar',
+					x: 400,
+					y: 300,
+					w: 20,
+					h: 20,
+					text: 'Alice',
+					textBox: { x: -8, y: 24, w: 60, h: 10.4 },
+				},
+			],
+		})
+		const labelBefore = await drawnLabel(page, 'V')
+		const file = await saveFile(page)
+		const opened = await openFile(page, file.bytes, file.name)
+		await expect(alert(opened)).toHaveCount(0)
+		const after = await readShape(opened, 'V')
+		expect(after.textBox).toEqual({ x: -8, y: 24, w: 60, h: 10.4 })
+		expect(boxOf(after)).toEqual({ x: 400, y: 300, w: 20, h: 20 })
+		expect(await drawnLabel(opened, 'V')).toEqual(labelBefore)
+	})
+
+	test('A shape with no text box writes no field', async ({ page }) => {
+		await fresh(page)
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100),
+				{ id: 'C', kind: 'crewBar', x: 600, y: 100, w: 452, h: 44, text: 'Ops' },
+				turf('T', 100, 600, 393, 112),
+				{ id: 'V', kind: 'avatar', x: 900, y: 600, w: 20, h: 20, text: 'Alice' },
+			],
+		})
+		const saved = readTtufx((await saveFile(page)).bytes)
+		for (const shape of saved.document.shapes) {
+			expect(shape).not.toHaveProperty('textBox')
+		}
+	})
+
+	test('Resetting removes the text box field', async ({ page }) => {
+		await fresh(page)
+		await seed(page, {
+			shapes: [
+				{
+					id: 'C',
+					kind: 'crewGovernance',
+					x: 100,
+					y: 100,
+					w: 452,
+					h: 44,
+					text: 'Ops',
+					textBox: { x: 0.2, y: 0.1, w: 0.5, h: 0.5 },
+				},
+			],
+		})
+		await click(page, { x: 300, y: 120 })
+		await page.getByTestId('reset-text-box').click()
+		const saved = readTtufx((await saveFile(page)).bytes)
+		expect(saved.document.shapes[0]).not.toHaveProperty('textBox')
+	})
+
+	test('A document with no text box is written as before', async ({ page }) => {
+		await fresh(page)
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100),
+				{ id: 'C', kind: 'crewBar', x: 600, y: 100, w: 452, h: 44, text: 'Ops' },
+				postIt('P', 100, 600, 200, 200, 'Note'),
+			],
+		})
+		const first = await saveFile(page)
+		const second = await saveFile(page)
+		const read = readTtufx(first.bytes)
+		for (const shape of read.document.shapes) {
+			expect(shape).not.toHaveProperty('textBox')
+		}
+		expect(Buffer.from(second.bytes).equals(Buffer.from(first.bytes))).toBe(true)
+	})
+
+	test('Saving a text box is repeatable', async ({ page }) => {
+		await fresh(page)
+		await seed(page, {
+			shapes: [
+				{
+					id: 'A',
+					kind: 'base',
+					x: 100,
+					y: 100,
+					w: 416,
+					h: 400,
+					text: 'Payments',
+					textBox: { x: 0.25, y: 0.125, w: 0.5, h: 0.175 },
+				},
+			],
+		})
+		const first = await saveFile(page)
+		const second = await saveFile(page)
+		expect(readTtufx(first.bytes).document.shapes[0]).toMatchObject({
+			textBox: { x: 0.25, y: 0.125, w: 0.5, h: 0.175 },
+		})
 		expect(Buffer.from(second.bytes).equals(Buffer.from(first.bytes))).toBe(true)
 	})
 })

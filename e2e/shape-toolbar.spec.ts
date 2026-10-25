@@ -4,6 +4,7 @@ import {
 	base,
 	buildTtufx,
 	click,
+	drag,
 	editingId,
 	fontFamilyOf,
 	make,
@@ -652,5 +653,86 @@ test.describe('The shape toolbar holds the font and the text color sub-menus', (
 		expect(firstFamily(await fontFamilyOf(page, 'P'))).toBe('Caveat')
 		expect(await textColorOf(page, 'P')).toBe(rgb('7a487c'))
 		expect((await readShape(page, 'P')).iconFill).toBe('#000000')
+	})
+})
+
+// ------------------------------------ The reset text position button
+
+const resetButton = (page: Page) => page.getByTestId('reset-text-box')
+
+test.describe('The shape toolbar holds the reset text position button', () => {
+	test('The reset button comes after the text color', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{
+					id: 'P',
+					kind: 'crewPlatform',
+					x: 200,
+					y: 300,
+					w: 452,
+					h: 44,
+					text: 'Ops',
+					textBox: { x: 0.2, y: 0.1, w: 0.5, h: 0.5 },
+				},
+			],
+		})
+		await select(page, 'P')
+		const ids = await toolbar(page)
+			.locator('button')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
+		expect(ids).toEqual(['shape-icon-color', 'text-font', 'text-color', 'reset-text-box'])
+	})
+
+	test('The reset button is shown only with a text box', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'T', kind: 'turf', x: 200, y: 200, w: 393, h: 112, text: 'Field' }],
+		})
+		await select(page, 'T')
+		await expect(resetButton(page)).toHaveCount(0)
+		// Move the label box: the default area of the Turf at (200, 200) is (204, 204, 385, 52).
+		await click(page, { x: 400, y: 220 })
+		await drag(page, { x: 400, y: 220 }, { x: 440, y: 220 })
+		await expect(resetButton(page)).toBeVisible()
+		expect((await readShape(page, 'T')).textBox).toBeDefined()
+	})
+
+	test('The reset button changes no other field', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{
+					id: 'C',
+					kind: 'crewGovernance',
+					x: 200,
+					y: 300,
+					w: 452,
+					h: 44,
+					text: 'Ops',
+					textBox: { x: 0.2, y: 0.1, w: 0.5, h: 0.5 },
+					iconFill: '#7a487c',
+					font: 'caveat',
+				},
+				{ id: 'W', kind: 'crewBar', x: 200, y: 500, w: 300, h: 44 },
+			],
+		})
+		await select(page, 'C')
+		const before = await readShape(page, 'C')
+		const order = await page.evaluate(
+			() => window.__e2e?.readDocument().shapes.map((s) => s.id) ?? [],
+		)
+		await resetButton(page).click()
+		const after = await readShape(page, 'C')
+		expect(after.textBox).toBeUndefined()
+		expect(after.kind).toBe(before.kind)
+		expect(after.iconFill).toBe(before.iconFill)
+		expect(after.font).toBe(before.font)
+		expect(after.text).toBe(before.text)
+		expect(after.x).toBe(before.x)
+		expect(after.y).toBe(before.y)
+		expect(after.w).toBe(before.w)
+		expect(after.h).toBe(before.h)
+		expect(
+			await page.evaluate(() => window.__e2e?.readDocument().shapes.map((s) => s.id) ?? []),
+		).toEqual(order)
+		expect(await selectedIds(page)).toEqual(['C'])
 	})
 })

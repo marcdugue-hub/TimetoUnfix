@@ -12,6 +12,7 @@ import {
 	copiedText,
 	copyShortcut,
 	cutShortcut,
+	drag,
 	drawnOrder,
 	duplicateShortcut,
 	editingId,
@@ -1087,5 +1088,152 @@ test.describe('A copy keeps the font and the text color', () => {
 		expect(copy.textColor).toBeUndefined()
 		expect(firstFamily(await fontFamilyOf(page, copy.id))).toBe(firstFamily(SYSTEM_FIRST))
 		expect(await textColorOf(page, copy.id)).toBe(rgb('1f1f1f'))
+	})
+})
+
+// ------------------------------------ A copy keeps the text box
+
+test.describe('A copy keeps the text box', () => {
+	test('A duplicate keeps the text box', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, {
+			shapes: [
+				{
+					id: 'A',
+					kind: 'base',
+					x: 100,
+					y: 100,
+					w: 416,
+					h: 400,
+					text: 'Payments',
+					textBox: { x: 0.25, y: 0.125, w: 0.5, h: 0.175 },
+				},
+			],
+		})
+		await click(page, { x: 400, y: 300 })
+		await duplicateShortcut(page)
+		const copy = (await readShapes(page)).find((s) => s.id !== 'A' && s.kind === 'base')
+		expect(copy).toBeDefined()
+		expect(copy?.textBox).toEqual({ x: 0.25, y: 0.125, w: 0.5, h: 0.175 })
+		const label = part(page, copy?.id ?? '', 'label')
+		expect(Number(await label.getAttribute('x'))).toBeCloseTo(0.25 * 416, 6)
+		expect(Number(await label.getAttribute('width'))).toBeCloseTo(0.5 * 416, 6)
+	})
+
+	test('The copy holds the text box', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, {
+			shapes: [
+				{
+					id: 'C',
+					kind: 'crewGovernance',
+					x: 100,
+					y: 100,
+					w: 452,
+					h: 44,
+					text: 'Ops',
+					textBox: { x: 0.2, y: 0.1, w: 0.5, h: 0.5 },
+				},
+			],
+		})
+		await click(page, { x: 150, y: 130 })
+		await watchClipboard(page)
+		await copyShortcut(page)
+		const fragment = await copiedFragment(page)
+		expect(fragment?.shapes[0]?.textBox).toEqual({ x: 0.2, y: 0.1, w: 0.5, h: 0.5 })
+	})
+
+	test('A pasted shape keeps the text box', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, {
+			shapes: [
+				{
+					id: 'T',
+					kind: 'turf',
+					x: 100,
+					y: 100,
+					w: 393,
+					h: 112,
+					text: 'Field',
+					textBox: { x: 0.2, y: 0.1, w: 0.5, h: 0.5 },
+				},
+			],
+		})
+		await click(page, { x: 200, y: 180 })
+		await watchClipboard(page)
+		await copyShortcut(page)
+		const at = await toScreen(page, { x: 700, y: 500 })
+		await page.mouse.move(at.x, at.y)
+		await pasteShortcut(page)
+		const pasted = (await readShapes(page)).find((s) => s.id !== 'T' && s.kind === 'turf')
+		expect(pasted).toBeDefined()
+		expect(pasted?.textBox).toEqual({ x: 0.2, y: 0.1, w: 0.5, h: 0.5 })
+		const label = part(page, pasted?.id ?? '', 'label')
+		expect(Number(await label.getAttribute('x'))).toBeCloseTo(0.2 * 393, 6)
+	})
+
+	test('A copy of a Base member keeps its text box', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, {
+			shapes: [
+				{ id: 'A', kind: 'base', x: 100, y: 100, w: 416, h: 400 },
+				{
+					id: 'C',
+					kind: 'crewGovernance',
+					parent: 'A',
+					x: 150,
+					y: 180,
+					w: 200,
+					h: 40,
+					text: 'Ops',
+					textBox: { x: 0.1, y: 0.1, w: 0.5, h: 0.5 },
+				},
+			],
+		})
+		await click(page, { x: 400, y: 300 })
+		await duplicateShortcut(page)
+		const shapes = await readShapes(page)
+		const copyBase = shapes.find((s) => s.id !== 'A' && s.kind === 'base' && s.id !== 'C')
+		expect(copyBase).toBeDefined()
+		const copyMember = shapes.find((s) => s.parent === copyBase?.id)
+		expect(copyMember).toBeDefined()
+		expect(copyMember?.textBox).toEqual({ x: 0.1, y: 0.1, w: 0.5, h: 0.5 })
+	})
+
+	test('A copy does not change the original', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewGovernance', x: 100, y: 100, w: 452, h: 44, text: 'Ops' }],
+		})
+		await click(page, { x: 150, y: 130 })
+		await duplicateShortcut(page)
+		const copyId = (await selectedIds(page))[0]
+		if (!copyId) throw new Error('the duplicate is not selected')
+		expect(copyId).not.toBe('C')
+		const copy = await readShape(page, copyId)
+		const textAt = { x: copy.x + 200, y: copy.y + 20 }
+		await click(page, textAt)
+		await drag(page, textAt, { x: textAt.x + 40, y: textAt.y })
+		expect((await readShape(page, copyId)).textBox).toBeDefined()
+		expect((await readShape(page, 'C')).textBox).toBeUndefined()
+	})
+
+	test('A shape with no text box copies as none', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, {
+			shapes: [{ id: 'A', kind: 'base', x: 100, y: 100, w: 416, h: 400, text: 'Payments' }],
+		})
+		await click(page, { x: 400, y: 300 })
+		await watchClipboard(page)
+		await copyShortcut(page)
+		const at = await toScreen(page, { x: 900, y: 700 })
+		await page.mouse.move(at.x, at.y)
+		await pasteShortcut(page)
+		const pasted = (await readShapes(page)).find((s) => s.id !== 'A' && s.kind === 'base')
+		expect(pasted).toBeDefined()
+		expect(pasted?.textBox).toBeUndefined()
+		const label = part(page, pasted?.id ?? '', 'label')
+		expect(Number(await label.getAttribute('x'))).toBeCloseTo(100, 6)
+		expect(Number(await label.getAttribute('y'))).toBeCloseTo(50, 6)
 	})
 })

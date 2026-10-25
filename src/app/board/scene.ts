@@ -9,7 +9,7 @@ import type {
 	ShapeDef,
 	SizeGuide,
 } from '../../core-pkg/board'
-import { textArea } from '../text/area'
+import { type StoredBox, textArea } from '../text/area'
 import { fontFamily, fontStack } from '../text/fonts'
 import type { TextLayout } from '../text/layout'
 import { exactText, textSpecFor, textSpecOf } from '../text/spec'
@@ -114,6 +114,12 @@ export class Scene {
 	private readonly overlay: SVGGElement
 	/** The resize handles: in screen pixels, outside the camera group, so they keep their size. */
 	private readonly handles: SVGGElement
+	/**
+	 * The outline and the eight handles of the selected text box, above the handles of the shape so
+	 * that the box wins the press when the two overlap (spec `text-box`, design D4).
+	 */
+	private readonly textBoxLayer: SVGGElement
+	private textBoxSignature = ''
 	/** The selection rectangle or lasso: in screen pixels too, above the shapes and below the handles. */
 	private readonly brush: SVGGElement
 	private brushSignature = ''
@@ -173,6 +179,7 @@ export class Scene {
 		this.groupOutlines = svg('g', { 'pointer-events': 'none' })
 		this.brush = svg('g', { 'pointer-events': 'none' })
 		this.handles = svg('g')
+		this.textBoxLayer = svg('g')
 		// The grid sits after `<defs>` and before the camera group: no dot is ever painted over a
 		// shape, and a Base with no fill lets it show through (design D2).
 		root.replaceChildren(
@@ -182,6 +189,7 @@ export class Scene {
 			this.groupOutlines,
 			this.brush,
 			this.handles,
+			this.textBoxLayer,
 		)
 	}
 
@@ -229,6 +237,7 @@ export class Scene {
 		this.drawGuides(delta.guides, delta.sizeGuides)
 		this.drawBrush(delta.brush, delta.camera)
 		this.drawHandles(delta)
+		this.drawTextBox(delta)
 	}
 
 	/**
@@ -312,7 +321,8 @@ export class Scene {
 		// a Base with no fill casts none and a filled Base casts one (`shape-shadows`, design D4).
 		const surface = def?.style.fill ?? fill
 		const casts = def?.style.shadow === true && surface !== undefined && surface !== ''
-		const content = `${s.kind},${s.w},${h},${s.h},${s.text ?? ''},${hidden},${s.avatar?.face ?? ''},${s.avatar?.lead ?? false},${fill ?? ''},${s.textFit === true},${this.shadows},${iconFill ?? ''},${s.font ?? ''},${s.textColor ?? ''}`
+		const box = s.textBox ? `${s.textBox.x},${s.textBox.y},${s.textBox.w},${s.textBox.h}` : ''
+		const content = `${s.kind},${s.w},${h},${s.h},${s.text ?? ''},${hidden},${s.avatar?.face ?? ''},${s.avatar?.lead ?? false},${fill ?? ''},${s.textFit === true},${this.shadows},${iconFill ?? ''},${s.font ?? ''},${s.textColor ?? ''},${box}`
 		if (entry.content !== content) {
 			entry.content = content
 			entry.node.setAttribute('data-kind', s.kind)
@@ -375,7 +385,7 @@ export class Scene {
 		if (!spec) return []
 		const text = s.text ?? ''
 		if (text === '' && !spec.grow) return []
-		const area = textArea(spec, s.w, h)
+		const area = textArea(spec, s.w, h, s.textBox)
 		const stack = fontStack(s.font)
 		const size = this.layout.fit(spec, text, area.w, area.h, stack)
 		const object = svg('foreignObject', {
@@ -426,10 +436,11 @@ export class Scene {
 		h: number,
 		fitted = false,
 		font?: string,
+		box?: StoredBox,
 	): number | undefined {
 		const spec = textSpecOf(this.definitions.get(kind), fitted)
 		if (!spec) return undefined
-		const area = textArea(spec, w, h)
+		const area = textArea(spec, w, h, box)
 		return this.layout.fitNow(spec, text, area.w, area.h, fontStack(font))
 	}
 
@@ -457,7 +468,7 @@ export class Scene {
 		const shape = this.data.get(id)
 		const spec = shape && this.definitions.get(shape.kind)?.text
 		if (!shape?.text || !spec || spec.placement.type !== 'below') return undefined
-		const area = textArea(spec, shape.w, shape.h)
+		const area = textArea(spec, shape.w, shape.h, shape.textBox)
 		return {
 			text: shape.text,
 			...this.layout.extent(spec, shape.text, area.w, area.h, fontStack(shape.font)),
@@ -568,6 +579,88 @@ export class Scene {
 			return node
 		})
 		this.handles.replaceChildren(...nodes)
+	}
+
+	/**
+	 * The outline of the selected text box and its eight handles (`text-box`, design D4): a
+	 * rectangle in the accent colour, in screen pixels so that its stroke and handles keep their
+	 * size at every zoom, with the four numbers of the document on the group so that a test reads
+	 * them without a pixel. The handles are hidden while a drag of the box runs, so that its
+	 * outline follows the pointer alone.
+	 */
+	private drawTextBox(delta: Delta): void {
+		const o = delta.textBox ? delta.selection[0] : undefined
+		const shape = o ? this.data.get(o.id) : undefined
+		const spec = shape ? this.specOf(shape.id) : undefined
+		if (!o || !shape || !spec) {
+			if (this.textBoxSignature !== '') {
+				this.textBoxSignature = ''
+				this.textBoxLayer.replaceChildren()
+			}
+			return
+		}
+		const area = textArea(spec, shape.w, shape.h, shape.textBox)
+		const x = shape.x + area.x
+		const y = shape.y + area.y
+		const c = delta.camera
+		const signature = `${o.id},${x},${y},${area.w},${area.h},${c.x},${c.y},${c.zoom},${delta.dragging}`
+		if (signature === this.textBoxSignature) return
+		this.textBoxSignature = signature
+		const left = (x - c.x) * c.zoom
+		const top = (y - c.y) * c.zoom
+		const group = svg('g')
+		group.setAttribute('data-text-box', '')
+		group.setAttribute('data-testid', 'text-box')
+		group.setAttribute('data-x', String(x))
+		group.setAttribute('data-y', String(y))
+		group.setAttribute('data-w', String(area.w))
+		group.setAttribute('data-h', String(area.h))
+		const outline = svg('rect', {
+			x: left,
+			y: top,
+			width: area.w * c.zoom,
+			height: area.h * c.zoom,
+			fill: 'none',
+			stroke: HANDLE_COLOR,
+			'stroke-width': 1,
+		})
+		outline.setAttribute('data-part', 'outline')
+		group.append(outline)
+		if (!delta.dragging) {
+			for (const { name, col, row, cursor } of HANDLES) {
+				const hx = left + area.w * c.zoom * col
+				const hy = top + area.h * c.zoom * row
+				const node = svg('g', { transform: `translate(${hx} ${hy})`, style: `cursor: ${cursor}` })
+				const zone = svg('rect', {
+					x: -HANDLE_ZONE / 2,
+					y: -HANDLE_ZONE / 2,
+					width: HANDLE_ZONE,
+					height: HANDLE_ZONE,
+					fill: 'transparent',
+				})
+				zone.setAttribute('data-testid', `text-box-handle-hit-${name}`)
+				const square = svg('rect', {
+					x: -HANDLE_SIZE / 2,
+					y: -HANDLE_SIZE / 2,
+					width: HANDLE_SIZE,
+					height: HANDLE_SIZE,
+					fill: HANDLE_COLOR,
+					'pointer-events': 'none',
+				})
+				square.setAttribute('data-testid', `text-box-handle-${name}`)
+				const center = svg('rect', {
+					x: -HANDLE_SIZE / 2 + 1.5,
+					y: -HANDLE_SIZE / 2 + 1.5,
+					width: HANDLE_SIZE - 3,
+					height: HANDLE_SIZE - 3,
+					fill: '#fff',
+					'pointer-events': 'none',
+				})
+				node.append(zone, square, center)
+				group.append(node)
+			}
+		}
+		this.textBoxLayer.replaceChildren(group)
 	}
 
 	/**

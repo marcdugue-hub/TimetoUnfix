@@ -3,11 +3,20 @@
 //! reads. No rule names the avatar: a kind is an avatar because its definition has the part, and
 //! its name is hit because its text is placed below the shape.
 
-use board_model::{Avatar, KindId, Shape, ShapeId, TextAlign, TextPlacement, definition};
+use board_model::{Avatar, KindId, Shape, ShapeId, TextAlign, TextBox, TextPlacement, definition};
 
 use super::{Editor, Gesture};
 use crate::geometry::{BoxSpec, Poly, Pt, distance_to_outline, point_in_convex, rect_polygon};
 use crate::history::{Entry, Op};
+use crate::textbox;
+
+/// The key of a text box in the measure bookkeeping: the four numbers, or none.
+fn box_key(text_box: Option<TextBox>) -> String {
+    match text_box {
+        Some(b) => format!("{},{}|{},{}", b.x, b.y, b.w, b.h),
+        None => String::new(),
+    }
+}
 
 /// The size the page reported for the drawn text of a shape, the text it measured and the font it
 /// measured it in. It is used only while the shape still has that text and that font.
@@ -127,8 +136,9 @@ impl Editor {
             }
             match text {
                 Some(t) if asks_extent(&s.kind) => {
-                    // The key is the font and the text: a change of either asks for a measure.
-                    let key = format!("{}|{t}", font.unwrap_or(""));
+                    // The key is the font, the text box and the text: a change of any of them
+                    // asks for a measure (the name is cut at the width of its new box).
+                    let key = format!("{}|{}|{t}", font.unwrap_or(""), box_key(s.text_box));
                     if self.asked.get(&s.id) != Some(&key) {
                         self.asked.insert(s.id.clone(), key);
                         measure.push(s.id.clone());
@@ -143,23 +153,25 @@ impl Editor {
     }
 
     /// The box of the drawn text of a shape, when its kind places the text below the shape and the
-    /// page reported its extent for the current text. It is centered (or from the left of the text
-    /// area), starts `gap` under the shape and is as large as the extent, cut at the area.
+    /// page reported its extent for the current text. It lies in the resolved text box of the
+    /// shape (the default field under the disc, or the one the user moved), centered when the kind
+    /// centers its name, and is as large as the extent, cut at the box.
     fn name_polygon(&self, s: &Shape) -> Option<Poly> {
         let spec = definition(&s.kind)?.text?;
-        let TextPlacement::Below { gap, width } = spec.placement else {
+        let TextPlacement::Below { .. } = spec.placement else {
             return None;
         };
         let extent = self.extents.get(&s.id)?;
         if s.text.as_deref() != Some(extent.text.as_str()) {
             return None;
         }
-        let w = extent.w.min(width);
+        let area = textbox::resolve(s);
+        let w = extent.w.min(area.w);
         let left = match spec.align {
-            TextAlign::Center => (s.w - w) / 2.0,
-            TextAlign::Left => (s.w - width) / 2.0,
+            TextAlign::Center => area.x + (area.w - w) / 2.0,
+            TextAlign::Left => area.x,
         };
-        let top = s.h + gap + spec.padding;
+        let top = area.y + spec.padding;
         let (sin, cos) = (libm::sin(s.rotation), libm::cos(s.rotation));
         Some(rect_polygon(&BoxSpec {
             x: s.x + left * cos - top * sin,
