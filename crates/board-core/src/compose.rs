@@ -8,26 +8,31 @@ use std::collections::BTreeSet;
 
 use board_model::{Document, Role, Shape, ShapeId, definition};
 
+use crate::groups::{self, Unit};
 use crate::input::{ComposeCommand, TextMin};
 use crate::membership::{members_of, role_of};
 use crate::resize::Rect;
 
-/// The box a shape of the selection takes when the command runs, and the box it had before. The
-/// editor applies the difference, one shape at a time, and makes the one history entry.
+/// One unit of the composition, with the shapes it holds, its box before the command and the box
+/// it takes (`groups`, design D5). Every shape of a unit moves by the same offset or, for the two
+/// size commands, is left as it is.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Target {
-    pub id: ShapeId,
+pub struct TargetUnit {
+    pub unit: Unit,
+    pub ids: Vec<ShapeId>,
     pub before: Rect,
     pub after: Rect,
 }
 
-/// What one command does: the shape it works from, and the target box of every other shape that
-/// takes part, in the order of the selection. The reference is never among the targets, so it can
-/// neither move nor resize, by construction.
+/// What one command does: the unit it works from, its box, and the target of every other unit of
+/// the selection, in the order of the selection. The reference is never among the targets, so it
+/// can neither move nor resize, by construction.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Plan {
-    pub reference: ShapeId,
-    pub targets: Vec<Target>,
+    pub reference: Unit,
+    pub reference_ids: Vec<ShapeId>,
+    pub reference_box: Rect,
+    pub targets: Vec<TargetUnit>,
 }
 
 /// The box of a shape as the composition arithmetic takes it.
@@ -38,6 +43,30 @@ pub fn box_of(s: &Shape) -> Rect {
         w: s.w,
         h: s.h,
     }
+}
+
+/// The box that holds every shape of a unit, as the union of the boxes of its shapes.
+fn box_of_ids(doc: &Document, ids: &[ShapeId]) -> Option<Rect> {
+    let boxes: Vec<Rect> = ids
+        .iter()
+        .filter_map(|id| doc.find(id))
+        .map(box_of)
+        .collect();
+    let first = *boxes.first()?;
+    let (mut left, mut top) = (first.x, first.y);
+    let (mut right, mut bottom) = (first.x + first.w, first.y + first.h);
+    for b in boxes.iter().skip(1) {
+        left = left.min(b.x);
+        top = top.min(b.y);
+        right = right.max(b.x + b.w);
+        bottom = bottom.max(b.y + b.h);
+    }
+    Some(Rect {
+        x: left,
+        y: top,
+        w: right - left,
+        h: bottom - top,
+    })
 }
 
 /// The members of every selected container: they are carried by their Base and never aligned or
@@ -55,8 +84,8 @@ fn carried(doc: &Document, selection: &[ShapeId]) -> BTreeSet<ShapeId> {
     ids
 }
 
-/// The plan of a command, or `None` when the selection holds no shape the document knows, or
-/// holds only carried members: with no reference there is nothing to align to.
+/// The plan of a command, or `None` when the selection holds no unit the document knows, or holds
+/// only carried members: with no reference there is nothing to align to.
 pub fn plan(
     doc: &Document,
     selection: &[ShapeId],
@@ -64,80 +93,111 @@ pub fn plan(
     text_mins: &[TextMin],
 ) -> Option<Plan> {
     let carried = carried(doc, selection);
-    let reference = selection
+    let units = groups::units(doc, selection);
+    // The reference is the first unit of the selection that is not a carried member (design D5).
+    let reference = units
         .iter()
-        .filter(|id| !carried.contains(*id))
-        .find_map(|id| doc.find(id))?;
+        .find(|unit| match unit {
+            Unit::Shape(id) => !carried.contains(id) && doc.find(id).is_some(),
+            Unit::Group(_) => true,
+        })?
+        .clone();
+    let reference_ids = groups::ids_of(doc, &reference);
+    let reference_box = box_of_ids(doc, &reference_ids)?;
     let mut targets = Vec::new();
-    for id in selection {
-        if id == &reference.id || carried.contains(id) {
+    for unit in &units {
+        if unit == &reference {
             continue;
         }
-        let Some(shape) = doc.find(id) else {
+        let ids = groups::ids_of(doc, unit);
+        let Some(before) = box_of_ids(doc, &ids) else {
             continue;
         };
-        // A kind the command cannot resize (the avatar) is left out of the plan entirely.
-        let Some(after) = target_of(reference, shape, command, text_mins) else {
+        // A carried member is moved by its Base, never on its own.
+        if ids.len() == 1 && carried.contains(&ids[0]) {
+            continue;
+        }
+        // A kind the command cannot resize (the avatar) and a group, which has no resize, are
+        // left out of the plan for the two size commands.
+        let Some(after) = target_box(doc, &reference_box, unit, &ids, before, command, text_mins)
+        else {
             continue;
         };
-        targets.push(Target {
-            id: id.clone(),
-            before: box_of(shape),
+        targets.push(TargetUnit {
+            unit: unit.clone(),
+            ids,
+            before,
             after,
         });
     }
     Some(Plan {
-        reference: reference.id.clone(),
+        reference,
+        reference_ids,
+        reference_box,
         targets,
     })
 }
 
-/// The box `shape` takes against `reference` for `command`, or `None` when the command cannot
-/// change it: the two size commands skip a kind with no `resize` part.
-///
-/// A size is floored at the minimum of the kind and, for a kind whose text grows its shape, at
-/// the height the page measured at the width the command leaves untouched (design D4).
-fn target_of(
-    reference: &Shape,
-    shape: &Shape,
+/// The box a unit takes against the reference box for `command`, or `None` when the command cannot
+/// change it: the two size commands need one resizable shape, so they skip a group and a kind
+/// with no `resize` part. The six alignments move the unit box by one offset.
+fn target_box(
+    doc: &Document,
+    reference: &Rect,
+    unit: &Unit,
+    ids: &[ShapeId],
+    b: Rect,
     command: ComposeCommand,
     text_mins: &[TextMin],
 ) -> Option<Rect> {
-    let b = box_of(shape);
-    let spec = definition(&shape.kind).and_then(|d| d.resize);
+    if !matches!(
+        command,
+        ComposeCommand::SameWidth | ComposeCommand::SameHeight
+    ) {
+        return Some(match command {
+            ComposeCommand::AlignLeft => Rect {
+                x: reference.x,
+                ..b
+            },
+            ComposeCommand::AlignCenter => Rect {
+                x: reference.x + (reference.w - b.w) / 2.0,
+                ..b
+            },
+            ComposeCommand::AlignRight => Rect {
+                x: reference.x + reference.w - b.w,
+                ..b
+            },
+            ComposeCommand::AlignTop => Rect {
+                y: reference.y,
+                ..b
+            },
+            ComposeCommand::AlignMiddle => Rect {
+                y: reference.y + (reference.h - b.h) / 2.0,
+                ..b
+            },
+            ComposeCommand::AlignBottom => Rect {
+                y: reference.y + reference.h - b.h,
+                ..b
+            },
+            ComposeCommand::SameWidth | ComposeCommand::SameHeight => b,
+        });
+    }
+    let Unit::Shape(id) = unit else {
+        return None;
+    };
+    let shape = doc.find(id)?;
+    let spec = definition(&shape.kind).and_then(|d| d.resize)?;
+    debug_assert_eq!(ids, std::slice::from_ref(id));
     Some(match command {
         ComposeCommand::SameWidth => Rect {
-            w: reference.w.max(spec?.min_w),
+            w: reference.w.max(spec.min_w),
             ..b
         },
         ComposeCommand::SameHeight => Rect {
-            h: reference.h.max(spec?.min_h).max(text_min(shape, text_mins)),
+            h: reference.h.max(spec.min_h).max(text_min(shape, text_mins)),
             ..b
         },
-        ComposeCommand::AlignLeft => Rect {
-            x: reference.x,
-            ..b
-        },
-        ComposeCommand::AlignCenter => Rect {
-            x: reference.x + (reference.w - b.w) / 2.0,
-            ..b
-        },
-        ComposeCommand::AlignRight => Rect {
-            x: reference.x + reference.w - b.w,
-            ..b
-        },
-        ComposeCommand::AlignTop => Rect {
-            y: reference.y,
-            ..b
-        },
-        ComposeCommand::AlignMiddle => Rect {
-            y: reference.y + (reference.h - b.h) / 2.0,
-            ..b
-        },
-        ComposeCommand::AlignBottom => Rect {
-            y: reference.y + reference.h - b.h,
-            ..b
-        },
+        _ => b,
     })
 }
 
@@ -196,13 +256,17 @@ mod tests {
     fn after(plan: &Plan, id: &str) -> Rect {
         plan.targets
             .iter()
-            .find(|t| t.id == ShapeId::new(id))
+            .find(|t| t.ids.contains(&ShapeId::new(id)))
             .unwrap_or_else(|| panic!("{id} takes no part in the plan: {:?}", plan.targets))
             .after
     }
 
     fn ids(plan: &Plan) -> Vec<&str> {
-        plan.targets.iter().map(|t| t.id.0.as_str()).collect()
+        plan.targets
+            .iter()
+            .flat_map(|t| t.ids.iter())
+            .map(|id| id.0.as_str())
+            .collect()
     }
 
     /// Two free Crew bars: the reference at (100, 100, 200, 100) and the other at (400, 300, 80, 40).
@@ -217,7 +281,7 @@ mod tests {
     fn the_reference_is_the_first_selected_shape() {
         let d = two_bars();
         let plan = plan(&d, &sel(&["O", "R"]), ComposeCommand::SameWidth, &[]).unwrap();
-        assert_eq!(plan.reference, ShapeId::new("O"));
+        assert_eq!(plan.reference, Unit::Shape(ShapeId::new("O")));
         // The reference is never a target: it can neither move nor resize.
         assert_eq!(ids(&plan), ["R"]);
         assert_eq!(
@@ -240,7 +304,7 @@ mod tests {
             shape("F", "crewBar", None, (500.0, 100.0, 300.0, 40.0)),
         ]);
         let plan = plan(&d, &sel(&["M", "A", "F"]), ComposeCommand::SameWidth, &[]).unwrap();
-        assert_eq!(plan.reference, ShapeId::new("A"));
+        assert_eq!(plan.reference, Unit::Shape(ShapeId::new("A")));
         assert_eq!(ids(&plan), ["F"]);
         assert_eq!(after(&plan, "F").w, 200.0);
     }
@@ -253,7 +317,7 @@ mod tests {
             shape("F", "crewBar", None, (500.0, 100.0, 300.0, 40.0)),
         ]);
         let plan = plan(&d, &sel(&["M", "F"]), ComposeCommand::AlignLeft, &[]).unwrap();
-        assert_eq!(plan.reference, ShapeId::new("M"));
+        assert_eq!(plan.reference, Unit::Shape(ShapeId::new("M")));
         assert_eq!(after(&plan, "F").x, 150.0);
         assert_eq!(
             after(&plan, "F"),
@@ -452,6 +516,74 @@ mod tests {
         assert_eq!(ids(&plan), ["B", "A"]);
     }
 
+    fn grouped_doc() -> Document {
+        let mut d = doc(vec![
+            Shape {
+                group: Some(board_model::GroupId::new("g")),
+                ..shape("a", "crewBar", None, (100.0, 100.0, 300.0, 40.0))
+            },
+            Shape {
+                group: Some(board_model::GroupId::new("g")),
+                ..shape("b", "crewBar", None, (100.0, 200.0, 100.0, 40.0))
+            },
+            shape("O", "crewBar", None, (500.0, 300.0, 80.0, 40.0)),
+        ]);
+        d.groups = vec![board_model::Group {
+            id: board_model::GroupId::new("g"),
+            parent: None,
+        }];
+        d
+    }
+
+    #[test]
+    fn a_group_is_one_target_by_the_box_of_its_shapes() {
+        let d = grouped_doc();
+        let plan = plan(&d, &sel(&["a", "b", "O"]), ComposeCommand::AlignLeft, &[]).unwrap();
+        assert_eq!(plan.reference, Unit::Group(board_model::GroupId::new("g")));
+        assert_eq!(
+            plan.reference_box,
+            Rect {
+                x: 100.0,
+                y: 100.0,
+                w: 300.0,
+                h: 140.0
+            }
+        );
+        assert_eq!(plan.targets.len(), 1);
+        assert_eq!(plan.targets[0].ids, sel(&["O"]));
+        assert_eq!(after(&plan, "O").x, 100.0);
+    }
+
+    #[test]
+    fn a_group_is_skipped_by_the_two_size_commands() {
+        let d = grouped_doc();
+        let p = plan(&d, &sel(&["O", "a", "b"]), ComposeCommand::SameWidth, &[]).unwrap();
+        assert_eq!(p.reference, Unit::Shape(ShapeId::new("O")));
+        assert!(p.targets.is_empty(), "a group has no resize");
+        let p = plan(&d, &sel(&["O", "a", "b"]), ComposeCommand::SameHeight, &[]).unwrap();
+        assert!(p.targets.is_empty());
+    }
+
+    #[test]
+    fn a_group_can_be_the_reference_by_its_box() {
+        let d = grouped_doc();
+        let plan = plan(&d, &sel(&["a", "b", "O"]), ComposeCommand::SameWidth, &[]).unwrap();
+        assert_eq!(plan.reference_box.w, 300.0);
+        assert_eq!(after(&plan, "O").w, 300.0);
+        assert_eq!(after(&plan, "O").h, 40.0);
+    }
+
+    #[test]
+    fn an_alignment_gives_one_offset_from_the_box_of_a_group() {
+        let d = grouped_doc();
+        let plan = plan(&d, &sel(&["O", "a", "b"]), ComposeCommand::AlignTop, &[]).unwrap();
+        let target = &plan.targets[0];
+        assert_eq!(target.ids, sel(&["a", "b"]));
+        assert_eq!(target.before.y, 100.0);
+        assert_eq!(target.after.y, 300.0);
+        assert_eq!(target.after.h, target.before.h);
+    }
+
     #[test]
     fn a_selection_with_no_eligible_reference_gives_no_plan() {
         let d = two_bars();
@@ -460,7 +592,7 @@ mod tests {
         assert!(plan(&d, &sel(&["nope"]), ComposeCommand::SameWidth, &[]).is_none());
         // One shape alone has nothing to align.
         let plan = plan(&d, &sel(&["R"]), ComposeCommand::SameWidth, &[]).unwrap();
-        assert_eq!(plan.reference, ShapeId::new("R"));
+        assert_eq!(plan.reference, Unit::Shape(ShapeId::new("R")));
         assert!(plan.targets.is_empty());
     }
 }

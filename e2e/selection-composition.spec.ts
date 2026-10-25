@@ -107,6 +107,50 @@ const GROUP_AND_BAR: Document = {
 	groups: [group('g')],
 }
 
+/**
+ * The group `g` holds two bars whose box is 300 wide at (400, 300), and `C` is a free bar at
+ * (800, 450): the group is above and to the left of `C`.
+ */
+const WIDE_GROUP_AND_BAR: Document = {
+	shapes: [
+		inGroup(bar('A', undefined, 400, 300, 300, 40), 'g'),
+		inGroup(bar('B', undefined, 400, 400, 100, 40), 'g'),
+		bar('C', undefined, 800, 450, 100, 40),
+	],
+	groups: [group('g')],
+}
+
+/** The free bar `R` at (400, 300) is the reference; the group `g` is 80 to its right. */
+const BAR_AND_GROUP: Document = {
+	shapes: [
+		bar('R', undefined, 400, 300, 100, 40),
+		inGroup(bar('A', undefined, 480, 300, 120, 40), 'g'),
+		inGroup(bar('B', undefined, 480, 400, 120, 40), 'g'),
+	],
+	groups: [group('g')],
+}
+
+/** The free bar `R` is above the group `g`; its box is 200 lower than the box of the group. */
+const BAR_ABOVE_GROUP: Document = {
+	shapes: [
+		bar('R', undefined, 400, 500, 100, 40),
+		inGroup(bar('A', undefined, 480, 300, 120, 40), 'g'),
+		inGroup(bar('B', undefined, 480, 400, 120, 40), 'g'),
+	],
+	groups: [group('g')],
+}
+
+/** The group `g` holds the Base `A` and the Turf `T`; `M` is a member of `A` outside the group. */
+const GROUP_WITH_BASE: Document = {
+	shapes: [
+		inGroup(base('A', 500, 300, 200, 200), 'g'),
+		inGroup(turf('T', 500, 520, 200, 60), 'g'),
+		bar('M', 'A', 550, 380, 100, 40),
+		bar('R', undefined, 300, 300, 100, 40),
+	],
+	groups: [group('g')],
+}
+
 /** `i` (the two bars) is the inner group of `o`, which also holds the Turf `t`. */
 const NESTED: Document = {
 	shapes: [
@@ -431,6 +475,26 @@ test.describe('The first selected shape is the reference', () => {
 		expect((await readShape(page, 'B')).w).toBe(250)
 	})
 
+	test('A group is the reference by the box of its shapes', async ({ page }) => {
+		await seed(page, WIDE_GROUP_AND_BAR)
+		// The group first (a click on one of its bars), then the free bar.
+		await click(page, { x: 550, y: 320 })
+		await click(page, { x: 850, y: 470 }, { shift: true })
+		await page.getByTestId('compose-sameWidth').click()
+		expect((await readShape(page, 'C')).w).toBe(300)
+		expect((await readShape(page, 'A')).w).toBe(300)
+		expect((await readShape(page, 'B')).w).toBe(100)
+	})
+
+	test('A rectangle reads a group from the top-left of its box', async ({ page }) => {
+		await seed(page, WIDE_GROUP_AND_BAR)
+		await dragRect(page, { x: 380, y: 280 }, { x: 950, y: 520 })
+		expect((await selectedIds(page)).sort()).toEqual(['A', 'B', 'C'])
+		await page.getByTestId('compose-alignLeft').click()
+		expect((await readShape(page, 'C')).x).toBe(400)
+		expect((await readShape(page, 'A')).x).toBe(400)
+	})
+
 	test('A rectangle selection reads its reference from the top-left', async ({ page }) => {
 		await seed(page, {
 			shapes: [bar('N', undefined, 400, 300, 100, 40), bar('W', undefined, 600, 500, 300, 40)],
@@ -527,6 +591,17 @@ test.describe('Same width and same height copy one side of the reference', () =>
 		expect((await readShape(page, 'T')).w).toBe(20)
 	})
 
+	test('A group is left as it is by same width and same height', async ({ page }) => {
+		await seed(page, BAR_AND_GROUP)
+		await click(page, { x: 450, y: 320 })
+		await click(page, { x: 540, y: 320 }, { shift: true })
+		await page.getByTestId('compose-sameWidth').click()
+		await page.getByTestId('compose-sameHeight').click()
+		expect(await readShape(page, 'A')).toMatchObject({ x: 480, y: 300, w: 120, h: 40 })
+		expect(await readShape(page, 'B')).toMatchObject({ x: 480, y: 400, w: 120, h: 40 })
+		expect(await readShape(page, 'R')).toMatchObject({ x: 400, y: 300, w: 100, h: 40 })
+	})
+
 	test('A Post-it keeps the height its text needs', async ({ page }) => {
 		await seed(page, {
 			shapes: [bar('B', undefined, 400, 300, 120, 44), postIt('P', 700, 400, 200, 600, words(200))],
@@ -589,6 +664,41 @@ test.describe('The alignment commands put one edge or center on the reference', 
 		await selectPair(page)
 		await compose(page, 'alignMiddle')
 		expect(await boxOf(page, 'O')).toEqual({ x: 700, y: 330, w: 80, h: 40 })
+	})
+
+	test('Align left moves a whole group to the reference', async ({ page }) => {
+		await seed(page, BAR_AND_GROUP)
+		await click(page, { x: 450, y: 320 })
+		await click(page, { x: 540, y: 320 }, { shift: true })
+		await page.getByTestId('compose-alignLeft').click()
+		expect((await readShape(page, 'A')).x).toBe(400)
+		expect((await readShape(page, 'B')).x).toBe(400)
+		expect((await readShape(page, 'A')).w).toBe(120)
+	})
+
+	test('Align top moves every shape of a group by the same offset', async ({ page }) => {
+		await seed(page, BAR_ABOVE_GROUP)
+		await click(page, { x: 450, y: 520 })
+		await click(page, { x: 540, y: 320 }, { shift: true })
+		await page.getByTestId('compose-alignTop').click()
+		expect((await readShape(page, 'A')).y).toBe(500)
+		expect((await readShape(page, 'B')).y).toBe(600)
+		expect((await readShape(page, 'R')).y).toBe(500)
+	})
+
+	test('A Base in a moving group carries its member once', async ({ page }) => {
+		await seed(page, GROUP_WITH_BASE)
+		await click(page, { x: 350, y: 320 })
+		await click(page, { x: 600, y: 550 }, { shift: true })
+		await page.getByTestId('compose-alignLeft').click()
+		const a = await readShape(page, 'A')
+		const t = await readShape(page, 'T')
+		const m = await readShape(page, 'M')
+		// The group box moves from x = 500 to x = 300: every shape moves by -200, once.
+		expect(a.x).toBe(300)
+		expect(t.x).toBe(300)
+		expect(m.x).toBe(350)
+		expect(m.y).toBe(380)
 	})
 
 	test('Align bottom puts the bottom edges on the reference', async ({ page }) => {

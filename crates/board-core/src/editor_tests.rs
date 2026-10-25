@@ -2173,3 +2173,137 @@ fn the_group_commands_do_nothing_during_a_gesture_or_with_a_text_open() {
     group_input(&mut e);
     assert!(e.document().groups.is_empty());
 }
+
+// ---------------------------------------------------------------- composing on units
+
+/// `g` holds the two bars `a` and `b`; `F` is a free reference bar far to their right.
+fn group_and_reference() -> Editor {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("a", "crewBar", None, (100.0, 100.0, 100.0, 40.0)),
+            shape("b", "crewBar", None, (100.0, 200.0, 100.0, 40.0)),
+            shape("F", "crewBar", None, (400.0, 300.0, 100.0, 40.0)),
+        ],
+        settings: Settings::default(),
+        groups: vec![only_group("g", None)],
+        ..Document::default()
+    });
+    for id in ["a", "b"] {
+        e.doc
+            .find_mut(&board_model::ShapeId::new(id))
+            .unwrap()
+            .group = Some(gid("g"));
+    }
+    e
+}
+
+fn select_reference_then_group(e: &mut Editor, members: &[&str]) {
+    e.selection = std::iter::once(id("F"))
+        .chain(members.iter().map(|s| id(s)))
+        .collect();
+}
+
+#[test]
+fn align_left_moves_every_shape_of_a_group_to_the_reference() {
+    let mut e = group_and_reference();
+    select_reference_then_group(&mut e, &["a", "b"]);
+
+    compose(&mut e, ComposeCommand::AlignLeft);
+
+    // The box of the group is 100 wide at x = 100; F is at x = 400: every shape moves by 300.
+    assert_eq!(pos(&e, "a"), (400.0, 100.0));
+    assert_eq!(pos(&e, "b"), (400.0, 200.0));
+    assert_eq!(box4(get(&e, "a")), (400.0, 100.0, 100.0, 40.0), "no resize");
+    assert_eq!(pos(&e, "F"), (400.0, 300.0));
+    assert_eq!(e.undo_count(), 1);
+}
+
+#[test]
+fn align_top_moves_every_shape_of_a_group_by_the_same_offset() {
+    let mut e = group_and_reference();
+    select_reference_then_group(&mut e, &["b", "a"]);
+
+    compose(&mut e, ComposeCommand::AlignTop);
+
+    assert_eq!(pos(&e, "a"), (100.0, 300.0));
+    assert_eq!(pos(&e, "b"), (100.0, 400.0));
+    assert_eq!(pos(&e, "F"), (400.0, 300.0));
+    assert_eq!(e.undo_count(), 1);
+}
+
+#[test]
+fn same_width_leaves_a_group_as_it_is() {
+    let mut e = group_and_reference();
+    select_reference_then_group(&mut e, &["a", "b"]);
+
+    compose(&mut e, ComposeCommand::SameWidth);
+    compose(&mut e, ComposeCommand::SameHeight);
+
+    assert_eq!(box4(get(&e, "a")), (100.0, 100.0, 100.0, 40.0));
+    assert_eq!(box4(get(&e, "b")), (100.0, 200.0, 100.0, 40.0));
+    assert_eq!(e.undo_count(), 0);
+}
+
+/// `g` holds the Base `A` and the Turf `T`; `M` is a Crew bar inside `A` but outside the group.
+fn group_with_base() -> Editor {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("A", "base", None, (100.0, 100.0, 200.0, 200.0)),
+            shape("T", "turf", None, (100.0, 320.0, 200.0, 100.0)),
+            shape("M", "crewBar", Some("A"), (150.0, 180.0, 100.0, 40.0)),
+            shape("F", "crewBar", None, (700.0, 100.0, 100.0, 40.0)),
+        ],
+        settings: Settings::default(),
+        groups: vec![only_group("g", None)],
+        ..Document::default()
+    });
+    for id in ["A", "T"] {
+        e.doc
+            .find_mut(&board_model::ShapeId::new(id))
+            .unwrap()
+            .group = Some(gid("g"));
+    }
+    e
+}
+
+#[test]
+fn a_base_in_a_moving_group_carries_its_member_once() {
+    let mut e = group_with_base();
+    e.selection = vec![id("F"), id("A"), id("T")];
+
+    compose(&mut e, ComposeCommand::AlignLeft);
+
+    // The box of the group is at x = 100; F is at x = 700: everything moves by 600, once.
+    assert_eq!(pos(&e, "A"), (700.0, 100.0));
+    assert_eq!(pos(&e, "T"), (700.0, 320.0));
+    assert_eq!(pos(&e, "M"), (750.0, 180.0));
+    assert_eq!(box4(get(&e, "M")), (750.0, 180.0, 100.0, 40.0));
+    assert_eq!(e.undo_count(), 1);
+}
+
+#[test]
+fn the_non_overlap_rule_stops_a_moving_group_as_one_body() {
+    // `B` sits between the group and the reference; the Base `A` of the group may not reach it.
+    let mut e = group_with_base();
+    e.doc
+        .shapes
+        .push(shape("B", "base", None, (400.0, 100.0, 200.0, 200.0)));
+    e.selection = vec![id("F"), id("A"), id("T")];
+
+    compose(&mut e, ComposeCommand::AlignLeft);
+
+    // A moves right until its outline touches the left of B at x = 400: 100 units at most.
+    let (ax, _) = pos(&e, "A");
+    assert!((ax - 200.0).abs() < 1.0, "A stopped at {ax}");
+    // The Turf moved with the group, by the very same offset.
+    let (tx, ty) = pos(&e, "T");
+    assert!(
+        (tx - (100.0 + (ax - 100.0))).abs() < 1e-9,
+        "the Turf is rigid"
+    );
+    assert_eq!(ty, 320.0);
+    assert_eq!(pos(&e, "M").0, ax + 50.0, "the member follows its Base");
+    assert_eq!(e.undo_count(), 1);
+}

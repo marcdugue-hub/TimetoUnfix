@@ -9,11 +9,12 @@ use board_model::{Document, Role, Shape, ShapeId};
 
 use super::resizing::member_box;
 use super::{Editor, Gesture, kind_polygon};
-use crate::compose::{Target, box_of, plan};
+use crate::compose::{TargetUnit, box_of, plan};
 use crate::geometry::{
     Bounds, BoxSpec, CLAMP_TOLERANCE, EPSILON, Poly, farthest_free_scalar, polygon_bounds,
     polygon_gap, polygons_overlap,
 };
+use crate::groups::Unit;
 use crate::history::Entry;
 use crate::input::{ComposeCommand, TextMin};
 use crate::membership::{members_of, role_of};
@@ -44,45 +45,73 @@ impl Editor {
         let Some(plan) = plan(&self.doc, &selection, command, text_mins) else {
             return;
         };
-        // Every shape the command may change: the selection (its targets are all selected) and the
-        // members of every selected Base, which the Base carries. Deduplicated by id, since a
-        // selected member of a selected Base is in both sets.
+        // Every shape the command may change: the shapes of the selection, the members of every
+        // selected Base, and the members of the Bases held by a selected group, which the group
+        // carries. Deduplicated by id, since a selected member of a selected Base is in both sets.
         let mut before: BTreeMap<ShapeId, Shape> = BTreeMap::new();
-        for id in &selection {
-            let Some(shape) = self.doc.find(id) else {
-                continue;
-            };
-            before.insert(shape.id.clone(), shape.clone());
-            if role_of(shape) == Role::Container {
-                for member in members_of(&self.doc, &shape.id) {
-                    before.insert(member.id.clone(), member.clone());
+        let snapshot = |editor: &Editor, ids: &[ShapeId], before: &mut BTreeMap<ShapeId, Shape>| {
+            for id in ids {
+                let Some(shape) = editor.doc.find(id) else {
+                    continue;
+                };
+                before.insert(shape.id.clone(), shape.clone());
+                if role_of(shape) == Role::Container {
+                    for member in members_of(&editor.doc, &shape.id) {
+                        before.insert(member.id.clone(), member.clone());
+                    }
                 }
+            }
+        };
+        snapshot(self, &selection, &mut before);
+        for target in &plan.targets {
+            if matches!(target.unit, Unit::Group(_)) {
+                snapshot(self, &target.ids, &mut before);
             }
         }
         // The shapes that are not Bases move and resize freely: a member on its own still stops at
         // the footprint of another Base while the member resize rule is on (design D7). They are
         // placed first, so that the footprints the Base sweeps read are the ones at apply time.
-        let free: Vec<Target> = plan
+        let free: Vec<TargetUnit> = plan
             .targets
             .iter()
-            .filter(|t| !self.is_container(&t.id))
+            .filter(|t| match &t.unit {
+                Unit::Shape(id) => !self.is_container(id),
+                Unit::Group(_) => false,
+            })
             .cloned()
             .collect();
         for target in &free {
             self.place_free(target);
         }
-        let bases: Vec<Target> = plan
+        // The selected Bases that are units of their own are swept one by one; a Base that is part
+        // of a group moves with the group.
+        let bases: Vec<TargetUnit> = plan
             .targets
             .iter()
-            .filter(|t| self.is_container(&t.id))
+            .filter(|t| match &t.unit {
+                Unit::Shape(id) => self.is_container(id),
+                Unit::Group(_) => false,
+            })
             .cloned()
             .collect();
         if self.doc.settings.non_overlap {
-            self.place_bases(&bases, &plan.reference);
+            self.place_bases(&bases, &plan.reference_ids);
         } else {
             for target in &bases {
-                self.apply_target(&target.id, target.before, target.after);
+                let id = target.ids[0].clone();
+                self.apply_target(&id, target.before, target.after);
             }
+        }
+        // A group moves as one rigid body, its Bases carrying their members; the non-overlap rule
+        // stops the whole group at its nearest contact (design D5).
+        let grouped: Vec<TargetUnit> = plan
+            .targets
+            .iter()
+            .filter(|t| matches!(t.unit, Unit::Group(_)))
+            .cloned()
+            .collect();
+        for target in &grouped {
+            self.place_group(target);
         }
         let before: Vec<Shape> = before.into_values().collect();
         self.history.record(Entry::between(&before, &self.doc));
@@ -96,19 +125,22 @@ impl Editor {
 
     /// A shape that is not a Base: exact, unless a member's size changes while the member resize
     /// rule is on, in which case it stops at the footprint of another Base, as a handle would.
-    fn place_free(&mut self, target: &Target) {
+    fn place_free(&mut self, target: &TargetUnit) {
+        let Some(id) = target.ids.first().cloned() else {
+            return;
+        };
         let Some((axis, to)) = axis_of(target.before, target.after) else {
             return;
         };
         let member = self
             .doc
-            .find(&target.id)
+            .find(&id)
             .is_some_and(|s| role_of(s) == Role::Member);
         let sizes = matches!(axis, Axis::W | Axis::H);
         if member && sizes && self.doc.settings.member_non_overlap {
             let from = axis.value(target.before);
-            let fixed = self.member_obstacles(&target.id);
-            let shape = self.doc.find(&target.id).cloned();
+            let fixed = self.member_obstacles(&id);
+            let shape = self.doc.find(&id).cloned();
             let blocked = |v: f64| {
                 let Some(shape) = &shape else {
                     return false;
@@ -117,9 +149,9 @@ impl Editor {
                 hits(&candidate, &fixed, CLAMP_TOLERANCE)
             };
             let accepted = farthest_free_scalar(from, to, blocked);
-            self.apply_target(&target.id, target.before, axis.at(target.before, accepted));
+            self.apply_target(&id, target.before, axis.at(target.before, accepted));
         } else {
-            self.apply_target(&target.id, target.before, target.after);
+            self.apply_target(&id, target.before, target.after);
         }
     }
 
@@ -154,11 +186,11 @@ impl Editor {
         fixed
     }
 
-    /// The Bases of a command, one by one from the nearest to the farthest from the reference
-    /// (design D7). A Base stops at its first contact with a Base that stays or that is already
-    /// placed; the reference stays where it is.
-    fn place_bases(&mut self, bases: &[Target], reference: &ShapeId) {
-        let moving: Vec<Target> = bases
+    /// The Bases of a command that are units of their own, one by one from the nearest to the
+    /// farthest from the reference (design D7). A Base stops at its first contact with a Base that
+    /// stays or that is already placed; the reference stays where it is.
+    fn place_bases(&mut self, bases: &[TargetUnit], reference: &[ShapeId]) {
+        let moving: Vec<TargetUnit> = bases
             .iter()
             .filter(|t| axis_of(t.before, t.after).is_some())
             .cloned()
@@ -178,35 +210,36 @@ impl Editor {
             .collect();
         let mut exempt: BTreeMap<ShapeId, BTreeSet<ShapeId>> = BTreeMap::new();
         for target in &moving {
+            let id = &target.ids[0];
             let mine = starts
                 .iter()
-                .find(|(id, _, _)| id == &target.id)
+                .find(|(other, _, _)| other == id)
                 .map(|(_, _, parts)| parts.clone())
                 .unwrap_or_default();
             let set: BTreeSet<ShapeId> = starts
                 .iter()
-                .filter(|(id, _, _)| id != &target.id)
+                .filter(|(other, _, _)| other != id)
                 .filter(|(_, _, parts)| hits(&mine, parts, EPSILON))
-                .map(|(id, _, _)| id.clone())
+                .map(|(other, _, _)| other.clone())
                 .collect();
-            exempt.insert(target.id.clone(), set);
+            exempt.insert(id.clone(), set);
         }
         // The order of the placement: the gap to the reference's footprint, then the paint order.
-        let reference_parts = self.doc.find(reference).map_or_else(Vec::new, |shape| {
-            if role_of(shape) == Role::Container {
-                with_bounds(footprint(&self.doc, shape))
-            } else {
-                with_bounds(vec![poly_at(shape, box_of(shape))])
-            }
-        });
-        let mut order: Vec<(f64, usize, Target)> = moving
+        let reference_parts = with_bounds(
+            reference
+                .iter()
+                .filter_map(|id| self.doc.find(id))
+                .flat_map(|shape| footprint(&self.doc, shape))
+                .collect(),
+        );
+        let mut order: Vec<(f64, usize, TargetUnit)> = moving
             .iter()
             .map(|t| {
                 let (_, index, parts) = starts
                     .iter()
-                    .find(|(id, _, _)| id == &t.id)
-                    .map(|(_, i, parts)| (t.id.clone(), *i, parts.clone()))
-                    .unwrap_or((t.id.clone(), usize::MAX, Vec::new()));
+                    .find(|(id, _, _)| id == &t.ids[0])
+                    .map(|(_, i, parts)| (t.ids[0].clone(), *i, parts.clone()))
+                    .unwrap_or((t.ids[0].clone(), usize::MAX, Vec::new()));
                 (gap(&parts, &reference_parts), index, t.clone())
             })
             .collect();
@@ -214,19 +247,21 @@ impl Editor {
 
         // A Base not yet placed is not an obstacle: the spec says "a fixed or an already placed
         // Base", so the pending ones leave the fixed set until their turn.
-        let mut pending: BTreeSet<ShapeId> = order.iter().map(|(_, _, t)| t.id.clone()).collect();
+        let mut pending: BTreeSet<ShapeId> =
+            order.iter().map(|(_, _, t)| t.ids[0].clone()).collect();
         for (_, _, target) in order {
+            let id = target.ids[0].clone();
             let Some((axis, to)) = axis_of(target.before, target.after) else {
                 continue;
             };
-            let Some(shape) = self.doc.find(&target.id).cloned() else {
+            let Some(shape) = self.doc.find(&id).cloned() else {
                 continue;
             };
-            let members: Vec<Shape> = members_of(&self.doc, &target.id).cloned().collect();
+            let members: Vec<Shape> = members_of(&self.doc, &id).cloned().collect();
             let scale_members = self.doc.settings.scale_members;
             // Every Base still to be placed, this one included, is not an obstacle yet.
             let skip = pending.clone();
-            let fixed = self.fixed_parts(&skip, exempt.get(&target.id));
+            let fixed = self.fixed_parts(&skip, exempt.get(&id));
             let blocked = |v: f64| {
                 let next = axis.at(target.before, v);
                 let polys =
@@ -234,8 +269,110 @@ impl Editor {
                 hits(&with_bounds(polys), &fixed, CLAMP_TOLERANCE)
             };
             let accepted = farthest_free_scalar(axis.value(target.before), to, blocked);
-            pending.remove(&target.id);
-            self.apply_target(&target.id, target.before, axis.at(target.before, accepted));
+            pending.remove(&id);
+            self.apply_target(&id, target.before, axis.at(target.before, accepted));
+        }
+    }
+
+    /// A group moves as one rigid body: every shape of the unit by the same offset, its Bases
+    /// carrying their members (a shape in the unit and a member of a Base of the unit moves once).
+    /// While the non-overlap rule is on, its Bases are swept together by the single axis value of
+    /// the alignment: the one that stops first decides for the whole group (design D5).
+    fn place_group(&mut self, target: &TargetUnit) {
+        let Some((axis, to)) = axis_of(target.before, target.after) else {
+            return;
+        };
+        // A size command never targets a group (the plan skips it): only a move reaches here.
+        if matches!(axis, Axis::W | Axis::H) {
+            return;
+        }
+        let delta = to - axis.value(target.before);
+        if delta == 0.0 {
+            return;
+        }
+        let movement = if self.doc.settings.non_overlap {
+            self.group_movement(target, axis, delta)
+        } else {
+            delta
+        };
+        if movement != 0.0 {
+            self.translate_unit(&target.ids, axis, movement);
+        }
+    }
+
+    /// The offset a group may travel along one axis without a Base of the group meeting another
+    /// Base's footprint: the smallest movement among its Bases, each swept on its own, the Bases of
+    /// the group never being obstacles to one another because they move together.
+    fn group_movement(&self, target: &TargetUnit, axis: Axis, delta: f64) -> f64 {
+        let unit: BTreeSet<&ShapeId> = target.ids.iter().collect();
+        let starts: Vec<(ShapeId, Vec<Part>)> = self
+            .doc
+            .shapes
+            .iter()
+            .filter(|s| role_of(s) == Role::Container)
+            .map(|s| (s.id.clone(), with_bounds(footprint(&self.doc, s))))
+            .collect();
+        let mut movement = delta;
+        for id in &target.ids {
+            let Some(base) = self.doc.find(id) else {
+                continue;
+            };
+            if role_of(base) != Role::Container {
+                continue;
+            }
+            let mine = starts
+                .iter()
+                .find(|(other, _)| other == id)
+                .map(|(_, parts)| parts.clone())
+                .unwrap_or_default();
+            // Pair exemption: a Base whose footprint already overlaps this one never constrains it.
+            let exempt: BTreeSet<ShapeId> = starts
+                .iter()
+                .filter(|(other, _)| other != id && !unit.contains(other))
+                .filter(|(_, parts)| hits(&mine, parts, EPSILON))
+                .map(|(other, _)| other.clone())
+                .collect();
+            // The Bases of the unit move with it and are never obstacles.
+            let fixed = self.fixed_parts(
+                &unit.iter().map(|id| (*id).clone()).collect(),
+                Some(&exempt),
+            );
+            let members: Vec<Shape> = members_of(&self.doc, id).cloned().collect();
+            let start = box_of(base);
+            let from = axis.value(start);
+            let blocked = |v: f64| {
+                let next = axis.at(start, v);
+                let polys = footprint_at(base, &members, start, next, axis, false);
+                hits(&with_bounds(polys), &fixed, CLAMP_TOLERANCE)
+            };
+            let accepted = farthest_free_scalar(from, from + delta, blocked);
+            let allowed = accepted - from;
+            if allowed.abs() < movement.abs() {
+                movement = allowed;
+            }
+        }
+        movement
+    }
+
+    /// Moves every shape of a unit along one axis and carries the members of its Bases that are
+    /// outside the unit, once (design D5).
+    fn translate_unit(&mut self, ids: &[ShapeId], axis: Axis, delta: f64) {
+        let mut moved: BTreeSet<ShapeId> = ids.iter().cloned().collect();
+        for id in ids {
+            if self.is_container(id) {
+                moved.extend(members_of(&self.doc, id).map(|m| m.id.clone()));
+            }
+        }
+        for id in moved {
+            let Some(shape) = self.doc.find_mut(&id) else {
+                continue;
+            };
+            match axis {
+                Axis::X => shape.x += delta,
+                Axis::Y => shape.y += delta,
+                Axis::W | Axis::H => {}
+            }
+            self.dirty.insert(id);
         }
     }
 
