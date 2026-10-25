@@ -83,6 +83,8 @@ export const en = {
 	'compose.alignTop': 'Align top',
 	'compose.alignMiddle': 'Align middle',
 	'compose.alignBottom': 'Align bottom',
+	'compose.group': 'Group',
+	'compose.ungroup': 'Ungroup',
 	'zoom.group': 'Zoom',
 	'zoom.out': 'Zoom out',
 	'zoom.in': 'Zoom in',

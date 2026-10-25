@@ -1,4 +1,12 @@
-import type { Brush, Camera, Delta, GroupOutline, Outline, Shape, ShapeDef } from '../../core-pkg/board'
+import type {
+	Brush,
+	Camera,
+	Delta,
+	GroupOutline,
+	Outline,
+	Shape,
+	ShapeDef,
+} from '../../core-pkg/board'
 import { textArea } from '../text/area'
 import type { TextLayout } from '../text/layout'
 import { exactText, textSpecFor, textSpecOf } from '../text/spec'
@@ -110,13 +118,7 @@ export class Scene {
 		this.groupOutlines = svg('g', { 'pointer-events': 'none' })
 		this.brush = svg('g', { 'pointer-events': 'none' })
 		this.handles = svg('g')
-		root.replaceChildren(
-			this.defs(),
-			this.camera,
-			this.groupOutlines,
-			this.brush,
-			this.handles,
-		)
+		root.replaceChildren(this.defs(), this.camera, this.groupOutlines, this.brush, this.handles)
 	}
 
 	/** The shared resources of the drawing: today the one filter that draws every shadow. */

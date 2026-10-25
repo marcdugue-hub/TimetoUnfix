@@ -53,7 +53,6 @@ const F = { x: 760, y: 220 }
 /** A press of a shape with a keyboard modifier, kept in document coordinates. */
 async function dragShapeBy(
 	page: Page,
-	id: string,
 	delta: { x: number; y: number },
 	grab: { x: number; y: number },
 ): Promise<void> {
@@ -242,7 +241,7 @@ test.describe('A selected group is drawn with one dashed outline', () => {
 		await click(page, A)
 		expect(await page.getByTestId('handle-t').count()).toBe(0)
 		const before = await readShape(page, 'a')
-		await dragShapeBy(page, 'a', { x: 60, y: 30 }, { x: 310, y: 202 })
+		await dragShapeBy(page, { x: 60, y: 30 }, { x: 310, y: 202 })
 		const after = await readShape(page, 'a')
 		expect(after.x - before.x).toBeCloseTo(60, 0)
 		expect(after.y - before.y).toBeCloseTo(30, 0)

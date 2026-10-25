@@ -69,11 +69,15 @@ export interface BaseSession {
 }
 
 /**
- * Two or more selected shapes, while the composition palette is shown: the bounding box of the
- * selection in screen pixels (selection-composition, design D8).
+ * Two or more selected shapes, or exactly one selected group, while the composition palette is
+ * shown: the bounding box of the selection in screen pixels, the number of units and the number of
+ * selected groups, so that the palette picks its buttons without knowing a rule (`groups`, design
+ * D6).
  */
 export interface CompositionSession {
 	anchor: { x: number; y: number; w: number; h: number }
+	units: number
+	groups: number
 }
 
 /**
@@ -87,7 +91,10 @@ export interface UiState {
 	avatar: AvatarSession | null
 	/** The Base whose toolbar is shown: one Base selected, no gesture, no text open. */
 	base: BaseSession | null
-	/** The composition palette: two or more shapes selected, no gesture, no text open. */
+	/**
+	 * The composition palette: two or more units selected, or exactly one selected group, with no
+	 * gesture running and no text open.
+	 */
 	composition: CompositionSession | null
 	/** The text being edited, while a shape is open for editing. */
 	editing: EditSession | null
@@ -526,6 +533,16 @@ export class BoardGateway {
 		this.send({ type: 'deleteSelection', t: performance.now() })
 	}
 
+	/** The Group command: Cmd+G / Ctrl+G and the Group button. One input, one history entry. */
+	groupSelection(): void {
+		this.send({ type: 'groupUnits', t: performance.now() })
+	}
+
+	/** The Ungroup command: Cmd+Shift+G / Ctrl+Shift+G and the Ungroup button. */
+	ungroupSelection(): void {
+		this.send({ type: 'ungroupUnits', t: performance.now() })
+	}
+
 	/** Arms the creation tool for a kind, or disarms it. The core owns the tool; this relays. */
 	setTool(kind: string | null): void {
 		this.send({ type: 'setTool', kind: kind ?? undefined, t: performance.now() })
@@ -674,15 +691,22 @@ export class BoardGateway {
 	private lastComposition: CompositionSession | null = null
 
 	/**
-	 * The composition palette (selection-composition, design D8): shown for two or more selected
-	 * shapes, after a click, a Shift-click, a rectangle or a lasso, when no gesture runs (no drag,
-	 * no resize, no brush) and no text is open. The anchor is the union of the selected outlines in
-	 * screen pixels. The same object while nothing in it moved, so that the palette does not
-	 * re-render on every frame.
+	 * The composition palette (selection-composition, design D8; `groups`, design D6): shown for
+	 * two or more units, or for exactly one selected group, after a click, a Shift-click, a
+	 * rectangle or a lasso, when no gesture runs (no drag, no resize, no brush) and no text is
+	 * open. The anchor is the union of the selected outlines in screen pixels. The same object
+	 * while nothing in it moved, so that the palette does not re-render on every frame.
 	 */
 	private compositionSession(delta: Delta): CompositionSession | null {
 		const selection = delta.selection
-		if (selection.length < 2 || delta.dragging || delta.resizing || delta.editing) {
+		const { units, groups } = delta.composition
+		if (
+			(units < 2 && groups < 1) ||
+			selection.length < 1 ||
+			delta.dragging ||
+			delta.resizing ||
+			delta.editing
+		) {
 			this.lastComposition = null
 			return null
 		}
@@ -709,10 +733,12 @@ export class BoardGateway {
 			last.anchor.x === anchor.x &&
 			last.anchor.y === anchor.y &&
 			last.anchor.w === anchor.w &&
-			last.anchor.h === anchor.h
+			last.anchor.h === anchor.h &&
+			last.units === units &&
+			last.groups === groups
 		)
 			return last
-		this.lastComposition = { anchor }
+		this.lastComposition = { anchor, units, groups }
 		return this.lastComposition
 	}
 
