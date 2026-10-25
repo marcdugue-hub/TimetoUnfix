@@ -131,16 +131,24 @@ test.describe('The four Base types are four outlines', () => {
 	})
 
 	test('The house shows no patch of the board on a filled Base', async ({ page }) => {
-		await seed(page, { shapes: [base('A', 100, 100, 200, 200, { fill: '#8c8c8c' })] })
+		// The backing of the house is the colour of the disc behind it, not the board and not the
+		// fill of the Base: the disc covers the outline around the house, so no patch of the board
+		// shows there and the fill stays visible around the disc (icon-discs, design D3).
+		await seed(page, {
+			shapes: [{ ...base('A', 100, 100, 200, 200, { fill: '#8c8c8c' }), iconFill: '#000000' }],
+		})
 		const backing = part(page, 'A', 'icon-backing')
 		const color = () => backing.evaluate((n) => getComputedStyle(n).color)
-		expect(await color()).toBe('rgb(140, 140, 140)')
+		expect(await color()).toBe('rgb(0, 0, 0)')
 		await click(page, { x: 100, y: 200 })
 		expect(await selectedIds(page)).toEqual(['A'])
-		expect(await color()).toBe('rgb(140, 140, 140)')
+		expect(await color()).toBe('rgb(0, 0, 0)')
 		await click(page, { x: 700, y: 600 })
 		expect(await selectedIds(page)).toEqual([])
-		expect(await color()).toBe('rgb(140, 140, 140)')
+		expect(await color()).toBe('rgb(0, 0, 0)')
+		// The fill is still drawn, and the board colour never shows around the house.
+		await expect(part(page, 'A', 'fill')).toHaveAttribute('fill', '#8c8c8c')
+		expect(await color()).not.toBe('rgb(242, 242, 242)')
 	})
 
 	test('Two Bases of different types do not overlap', async ({ page }) => {

@@ -12,7 +12,7 @@ import type {
 import { textArea } from '../text/area'
 import type { TextLayout } from '../text/layout'
 import { exactText, textSpecFor, textSpecOf } from '../text/spec'
-import { avatarLayer, figure, fillLayer, iconLayer, svg } from './figure'
+import { avatarLayer, DISC_FILL, figure, fillLayer, iconLayer, svg } from './figure'
 
 const XHTML_NS = 'http://www.w3.org/1999/xhtml'
 
@@ -303,17 +303,24 @@ export class Scene {
 		// Only a kind whose definition gives no fill draws the fill of its shape: today the four
 		// Bases. The other kinds keep the field and ignore it (base-toolbar, design D5).
 		const fill = def && def.style.fill === undefined ? s.fill : undefined
+		// The disc behind the pictogram: only a kind that has one carries a disc colour, white by
+		// default (icon-discs, design D3).
+		const iconFill = def?.icon ? (s.iconFill ?? DISC_FILL) : undefined
 		// The surface of a shape: the colour its figure is filled with, whether it comes from the
 		// definition or from the shape. A kind that casts a shadow casts it only with a colour, so
 		// a Base with no fill casts none and a filled Base casts one (`shape-shadows`, design D4).
 		const surface = def?.style.fill ?? fill
 		const casts = def?.style.shadow === true && surface !== undefined && surface !== ''
-		const content = `${s.kind},${s.w},${h},${s.h},${s.text ?? ''},${hidden},${s.avatar?.face ?? ''},${s.avatar?.lead ?? false},${fill ?? ''},${s.textFit === true},${this.shadows}`
+		const content = `${s.kind},${s.w},${h},${s.h},${s.text ?? ''},${hidden},${s.avatar?.face ?? ''},${s.avatar?.lead ?? false},${fill ?? ''},${s.textFit === true},${this.shadows},${iconFill ?? ''}`
 		if (entry.content !== content) {
 			entry.content = content
 			entry.node.setAttribute('data-kind', s.kind)
 			if (fill === undefined) entry.node.removeAttribute('data-fill')
 			else entry.node.setAttribute('data-fill', fill)
+			// The colour of the disc is written on the group, so that a test reads what is drawn
+			// without sampling pixels and a colour change redraws the shape.
+			if (iconFill === undefined) entry.node.removeAttribute('data-icon-fill')
+			else entry.node.setAttribute('data-icon-fill', iconFill)
 			// An avatar is a disc with a face; its group says which face and which role it draws, so
 			// that a test reads what is drawn and not the pixels.
 			const person = def?.avatar
@@ -349,7 +356,7 @@ export class Scene {
 			entry.node.replaceChildren(
 				...children,
 				...above,
-				...iconLayer(def, s.w, h, fill),
+				...iconLayer(def, s.w, h, iconFill),
 				...this.textNodes(s, h, hidden),
 			)
 		}

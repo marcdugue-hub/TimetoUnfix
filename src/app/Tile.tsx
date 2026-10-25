@@ -1,6 +1,14 @@
 import { useEffect, useRef } from 'react'
 import type { ShapeDef } from '../core-pkg/board'
-import { avatarLayer, figure, pictogram, svg } from './board/figure'
+import {
+	avatarLayer,
+	DISC_FILL,
+	DISC_PADDING,
+	discNode,
+	figure,
+	pictogram,
+	svg,
+} from './board/figure'
 
 /** Side of a tile drawing, in pixels. */
 const SIZE = 32
@@ -63,6 +71,11 @@ export function Tile({ def }: { def: ShapeDef }) {
 				def.family === 'base'
 					? { x: (SIZE - size) / 2, y: SIZE - inset - size / 2 }
 					: { x: (SIZE - size) / 2, y: (SIZE - size) / 2 }
+			// The disc of a tile is the default white and keeps the proportion of the shape, at the
+			// size of the pictogram of the tile (icon-discs, design D6). The note pictogram that the
+			// Post-it tile adds as a decoration of its family is not the pictogram of a kind: no disc.
+			if (def.icon)
+				group.append(discNode(at, size, DISC_FILL, DISC_PADDING * (size / def.icon.size)))
 			const icon = pictogram(key, at, size, color)
 			if (icon) group.append(icon)
 		}

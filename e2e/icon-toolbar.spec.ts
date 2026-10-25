@@ -738,3 +738,64 @@ test.describe('The Text tile shows lines on a transparent square', () => {
 		expect(note).not.toBe(text)
 	})
 })
+
+test.describe('A palette tile shows the default disc of its kind', () => {
+	/** The disc of a tile and the pictogram it carries, as the tile draws them. */
+	async function tileDisc(page: Page, kind: string) {
+		const icon = tile(page, kind).locator('[data-part="icon"]')
+		const disc = tile(page, kind).locator('[data-part="icon-disc"]')
+		const attrs = async (node: Locator, names: string[]) =>
+			Promise.all(names.map(async (n) => Number(await node.getAttribute(n))))
+		const [x, y, width, height] = await attrs(icon, ['x', 'y', 'width', 'height'])
+		const [cx, cy, r] = await attrs(disc, ['cx', 'cy', 'r'])
+		const fill = await disc.getAttribute('fill')
+		return {
+			icon: { x: x ?? 0, y: y ?? 0, w: width ?? 0, h: height ?? 0 },
+			disc: { cx: cx ?? 0, cy: cy ?? 0, r: r ?? 0 },
+			fill,
+		}
+	}
+
+	test('A Crew tile shows a white disc behind its pictogram', async ({ page }) => {
+		const { icon, disc, fill } = await tileDisc(page, 'crewCapability')
+		expect(fill).toBe('#ffffff')
+		expect(disc.r).toBeGreaterThan(icon.w / 2)
+		expect(disc.cx).toBeCloseTo(icon.x + icon.w / 2, 3)
+		expect(disc.cy).toBeCloseTo(icon.y + icon.h / 2, 3)
+		// Above the figure of the tile and under its pictogram.
+		const order = await tile(page, 'crewCapability')
+			.locator('[data-part="body"], [data-part="icon-disc"], [data-part="icon"]')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-part')))
+		expect(order).toEqual(['body', 'icon-disc', 'icon'])
+	})
+
+	test('A Base tile shows a white disc behind its house', async ({ page }) => {
+		for (const kind of [
+			'base',
+			'baseStronglyAligned',
+			'baseLooselyAligned',
+			'baseFullySegregated',
+		]) {
+			const { icon, disc, fill } = await tileDisc(page, kind)
+			expect(fill, kind).toBe('#ffffff')
+			expect(disc.cx, kind).toBeCloseTo(icon.x + icon.w / 2, 3)
+			expect(disc.cy, kind).toBeCloseTo(icon.y + icon.h / 2, 3)
+		}
+	})
+
+	test('A Forum and a Turf tile show a white disc', async ({ page }) => {
+		for (const kind of ['forumRegional', 'turf']) {
+			const { icon, disc, fill } = await tileDisc(page, kind)
+			expect(fill, kind).toBe('#ffffff')
+			expect(disc.r, kind).toBeGreaterThan(icon.w / 2)
+			expect(disc.cx, kind).toBeCloseTo(icon.x + icon.w / 2, 3)
+		}
+	})
+
+	test('A tile without a pictogram shows no disc', async ({ page }) => {
+		for (const kind of ['avatar', 'postIt', 'text']) {
+			await expect(tile(page, kind).locator('[data-part="icon-disc"]'), kind).toHaveCount(0)
+		}
+		await expect(laserTile(page).locator('[data-part="icon-disc"]')).toHaveCount(0)
+	})
+})
