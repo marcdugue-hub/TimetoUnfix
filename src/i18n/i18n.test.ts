@@ -113,7 +113,7 @@ describe('The toolbar commands', () => {
 		}
 	})
 
-	it('gives the six switch names different names', () => {
+	it('gives the six switches different names', () => {
 		for (const language of ['en', 'fr'] as const) {
 			const names = [
 				dictionaries[language]['toolbar.nonOverlap'],
