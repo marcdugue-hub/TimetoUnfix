@@ -1,6 +1,6 @@
 ---
 name: opencode-batch
-description: Coordinate a batch of OpenSpec changes that OpenCode agents (deepseek/deepseek-flash) implement in a dedicated Orca worktree, tracked by GitHub issues (an epic plus one issue per change), one pull request per change. Use to resume or continue the "UI batch 2026-10-22" (epic #33), or any batch tracked the same way. Also use when the user says "relève le batch", "continue le batch OpenCode", "opencode-batch".
+description: Coordinate a batch of OpenSpec changes that OpenCode agents (deepseek/deepseek-flash) implement in a dedicated Orca worktree, tracked by GitHub issues (an epic plus one issue per change), one pull request per change. Use to resume or continue a UI batch (the last one: "UI batch 2026-10-25", epic #55, finished), or any batch tracked the same way. Also use when the user says "relève le batch", "continue le batch OpenCode", "opencode-batch".
 ---
 
 # OpenCode batch coordinator
@@ -11,12 +11,12 @@ Talk to the owner in French; specs, code, docs, commits, issues and PRs are in E
 
 ## Where the truth is
 
-1. **GitHub tracker** (read it first, always): the epic issue (`$EPIC`, default #33) lists the
+1. **GitHub tracker** (read it first, always): the epic issue (`$EPIC`, set in `scripts/env.sh`) lists the
    changes in order; each change has an issue whose **body is the brief** (decisions of the owner,
    specs expected to change) and ends with a `## Progress` checklist (propose, apply, archive,
-   pull request merged). Labels: `change`, `epic`, `blocked`. Milestone: `UI batch 2026-10-22`.
+   pull request merged). Labels: `change`, `epic`, `blocked`. Milestone: `$MILESTONE` (`scripts/env.sh`).
 2. **Git**: `main` plus the branches `change/<name>` and open PRs.
-3. **The owner's report**: `_Marc/20261022_batch_change_report.md` in the main checkout (git-ignored).
+3. **The owner's report**: `$REPORT` (`scripts/env.sh`; `_Marc/20261025_batch2_change_report.md` for the last batch) in the main checkout (git-ignored).
    Append to it after every step; it is where the owner reads what happened.
 
 Run `scripts/status.sh` to see all of this in one go. Scripts live in this skill's `scripts/`
@@ -29,8 +29,8 @@ folder; they read `scripts/env.sh` (paths and defaults, overridable by environme
 - One **dedicated Orca worktree**, reused, strictly **sequential**: a change starts only when the
   previous one is merged and `main` is up to date. The worktree is outside iCloud Drive.
 - Per change: **propose, apply, archive** as three separate agent runs, then **one PR** (the three
-  stages on branch `change/<name>`), squash-merged by you once CI is green. Open the PR **after**
-  archive, so CI runs once.
+  stages on branch `change/<name>`), squash-merged by you once the gate is green (GitHub CI, or the local gate below while Actions are
+  off). Open the PR **after** archive, so CI runs once.
 - The owner is not available during the run: **never ask questions**; decide with the simplest
   reading of the brief and say so in the report. Challenge duties of `AGENTS.md` apply to the
   owner's technical requests, not to routine decisions of the batch.
@@ -65,7 +65,7 @@ cp <main checkout>/ops/telemetry/.env $WORKTREE/ops/telemetry/.env   # git-ignor
 | Branch `change/X` exists, no propose commit | run the **propose** step |
 | propose commit, `tasks.md` not fully ticked | run the **apply** step (the agent continues the ticked tasks) |
 | `tasks.md` fully ticked, change not under `openspec/changes/archive/` | run the **archive** step |
-| archived, branch not pushed | push, open the PR, `wait-ci.sh`, `finish.sh` |
+| archived, branch not pushed | push, open the PR, `wait-ci.sh` (or the local gate if Actions are off), `finish.sh` |
 | PR merged, issue closed | next change of the epic (branch it from fresh `origin/main`) |
 | uncommitted changes in the worktree after a run | an agent was cut mid-step: read `git status`, finish or `git stash`, then rerun the step; note it in the report |
 
@@ -84,8 +84,9 @@ All commands from the skill folder (`$S` = `.agents/skills/opencode-batch/script
 4. **Archive**: `$S/go-step.sh <name> archive <n>` (background, about 10 min). Check that
    `openspec/changes/` has no `<name>` left and `openspec/specs/` has the new requirements.
 5. Push and PR (you, from the worktree): `git push -u origin change/<name>` then
-   `gh pr create --base main --milestone "UI batch 2026-10-22" --title "<conventional title>" --body "Closes #<n>. Part of the UI batch (#33). ... Written by an OpenCode agent (deepseek/deepseek-flash), reviewed by the coordinator.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"`.
+   `gh pr create --base main --milestone "$MILESTONE" --title "<conventional title>" --body "Closes #<n>. Part of the batch (epic #$EPIC). ... Written by an OpenCode agent (deepseek/deepseek-flash), reviewed by the coordinator.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"`.
 6. `$S/wait-ci.sh change/<name>` (background): waits, retries the failed jobs once. `CI GREEN` or stop.
+   **If GitHub Actions are disabled** (`gh workflow list --all`), run the local gate instead (next section).
 7. `$S/finish.sh <pr> <n> <name> <next-change|none> "<note>"`: merges, updates `main`, branches the next
    change, ticks, logs, updates the epic.
 
@@ -158,13 +159,73 @@ Conventional Commits, English. PR title like `feat(zoom): fixed zoom controls wi
 with the user-visible summary, `Closes #<n>`, the batch epic, and the two attribution lines of the
 session reminder. One squash merge per change; never push to `main`.
 
-## State of the UI batch 2026-10-22 (epic #33, closed 2026-10-24)
+## Local gate (when GitHub Actions are off)
 
-All seven changes are merged on `main`: smaller-avatars (#35), zoom-controls (#36), starter-board (#37),
-base-resize (#41), base-toolbar (#42), free-text (#43), selection-composition (#45). Nothing is left in
-the batch. To run another batch, create an epic and one issue per change (body = brief, ending with the
-`## Progress` checklist), then follow the loop above. Trust GitHub over any list written here.
+GitHub Actions were disabled by the owner on 2026-10-25 for the rest of the project (the account billing
+failed: every job was refused before it started, with the annotation "recent account payments have
+failed or your spending limit needs to be increased"; `gh workflow disable`, undone by
+`gh workflow enable <id>`). Nothing blocks a merge: the free plan has no branch protection. Until the
+workflows are enabled again, **before every squash merge run, in the worktree, on the archived branch**
+(`export PATH="$(brew --prefix rustup)/bin:$PATH"`), and read the output yourself:
 
-Lessons of the run: read the propose artifacts against the brief before apply; run the review gate
-after apply and check scenario names against the tests with a script; read the part of the agent's
-report that says whether it wrote the tests first (change 6 did not; change 7 said so for some e2e).
+1. `npm run typecheck`, `npm run lint`, `npm run test:unit`, `npm run lint:rust`, `npm run test:core`.
+   A `&&` chain behind `| tail` hides a failing command: check `tsc --noEmit` on its own if in doubt.
+2. The e2e specs of the change, the ones its deltas touch, plus `e2e/replay-fixtures.spec.ts`
+   (`npx playwright test <files> --project=chromium`). The full `npm run test:e2e` is the agent's report;
+   run it on `main` at the end of the batch.
+3. `npx playwright test e2e/fluidity.spec.ts --project=chromium-fluidity --no-deps` (limit 8 ms p95; read
+   the numbers, and discount them if `sysctl -n vm.loadavg` is high).
+4. **`npm run test:desktop`** (the whole Electron suite, about a minute). It was never part of the
+   gate in batch 2 until the last change, and it caught a regression of an earlier change that had been
+   merged without it (the alignment guides snapped a drag in `e2e-desktop/undo-menu.spec.ts`).
+5. If the change touches packaging, fonts, the CSP or the notices: `npm run build`,
+   `npm run build:electron`, `npm run package -- --dir`, then
+   `TTUFX_APP="$PWD/release/mac-arm64/unFIX board.app/Contents/MacOS/unFIX board" npm run test:packaged`.
+
+`finish.sh` does not check anything: it merges what you give it. Write the gate you ran in its note.
+
+## State of the batches
+
+- **UI batch 2026-10-22** (epic #33, closed 2026-10-24): seven changes merged (smaller-avatars #35,
+  zoom-controls #36, starter-board #37, base-resize #41, base-toolbar #42, free-text #43,
+  selection-composition #45).
+- **UI batch 2026-10-25** (epic #55): eight changes merged, in this order: base-hit-shadows #56, groups
+  #57, new-document-laser #58, grid-snap #59, smart-guides #60, icon-discs #61, text-style #62, text-box
+  #63. CI was green for the first four; Actions were then disabled (above), so #60 to #63 were merged on
+  the local gate. The lasso performance test stays `test.fixme` by order of the owner (decision 0016,
+  `docs/open-questions.md`, "Deferred") until the lasso is redone.
+
+To run another batch, create an epic and one issue per change (body = brief, ending with the
+`## Progress` checklist), set `EPIC`, `MILESTONE`, `WORKTREE` and `REPORT` in `scripts/env.sh`, then follow
+the loop above. Trust GitHub over any list written here.
+
+## Lessons
+
+From batch 1: read the propose artifacts against the brief before apply; run the review gate after apply
+and check scenario names against the tests with a script; read the part of the agent's report that says
+whether it wrote the tests first.
+
+From batch 2:
+
+- **Resume after a dead session**: first `ps -ef | grep "opencode run"`, the `.exit` file of the step,
+  `git status` in the worktree. An interrupted agent is an infrastructure accident and does not count as
+  one of the two attempts. Give the new agent a short note in the issue body ("resume the uncommitted work,
+  do not redo it"): the brief is read at launch. A surviving old session may keep writing in the worktree;
+  read the final tree.
+- **The scenario check must read the right places.** Playwright names a test `describe` + `test`, so look
+  for the requirement title and the scenario title separately, over `e2e`, `e2e-desktop`, `e2e-packaged`,
+  `src/**/*.test.ts` and `electron/*.test.ts` (a scenario can live in `e2e-desktop`).
+- **A review finding is worth one more apply run.** `text-style` passed every check and still had a
+  defect: `document.fonts.load()` rejects with a `NetworkError` when a face fails to load, and the page
+  awaited it unguarded, so a missing font kept the board from starting. Verify the suspicion in a real
+  Chromium before asking for the fix, write it in the issue brief, ask for the test first.
+- **A setting that is on by default breaks tests nobody runs.** `smart-guides` (on by default) made a
+  desktop test land 5 units off. When a change adds a default-on behavior, run `npm run test:desktop`
+  and every spec that drags, not only the specs of the change.
+- **Read the agent's "doubts"**: they were accurate every time (a contradictory brief on links and text
+  color, an avatar font range of 8..8 that makes "fit to width" a clipping rule, the Shift-on-a-corner
+  resize that lets the ratio win). Pass the ones that need the owner on to the owner.
+- **Out-of-scope edits in a diff** (a config file, lint clean-ups) are cheap to accept when they are
+  small and explained; say so in the PR body.
+- **Orphan dev servers**: an agent's `vite` can outlive its step on 5173 or 5273. It serves the worktree,
+  so Playwright's reuse is harmless; never kill it, and tell the owner.
