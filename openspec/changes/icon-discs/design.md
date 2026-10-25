@@ -125,6 +125,9 @@ Nobody could answer during the run, so these readings of the brief are recorded 
 - **The "Automatic" swatch** is built into `ColorMenu` but this change passes none: no key, no button, no test, since no requirement uses it yet.
 - **The name of the shape toolbar** is "Shape options" / "Options de la forme", a neutral label that will still fit when the text style joins it.
 - **An unreadable disc color** is treated as dark by the pure function (D4), so the pictogram is white; no scenario relies on it, the unit test does.
+- **The side the grid opens on**: the grid opens on the same side as the bar, that is away from the shape (above when the bar is above the shape), as the grid of faces does. The scenario "The palette stays inside the board" — a shape at the bottom edge of the board — only holds this way, so the parenthetical of the spec that reads the other way is read as "the side of the button that has room".
+- **How the bar knows the grid is open**: `ColorMenu` owns its open state, as the grid of faces does, and reports it to the toolbar, which recomputes its side and the room left for the grid. The trigger writes the current colour on the button (`data-color`) and the pictogram writes the colour it was drawn in (`data-icon-color`), next to `data-icon-fill` on the group, so that a test reads the drawing and never a pixel.
+- **`discNode` takes a diameter** for the two callers: a shape gives none and takes the formula of D3, a tile gives `discDiameter(def.icon, scale)` and keeps the proportion of its shape (D6).
 
 ## Risks / Trade-offs
 

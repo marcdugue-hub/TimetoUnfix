@@ -3,7 +3,7 @@ import type { ShapeDef } from '../core-pkg/board'
 import {
 	avatarLayer,
 	DISC_FILL,
-	DISC_PADDING,
+	discDiameter,
 	discNode,
 	figure,
 	pictogram,
@@ -75,7 +75,7 @@ export function Tile({ def }: { def: ShapeDef }) {
 			// size of the pictogram of the tile (icon-discs, design D6). The note pictogram that the
 			// Post-it tile adds as a decoration of its family is not the pictogram of a kind: no disc.
 			if (def.icon)
-				group.append(discNode(at, size, DISC_FILL, DISC_PADDING * (size / def.icon.size)))
+				group.append(discNode(at, size, DISC_FILL, discDiameter(def.icon, size / def.icon.size)))
 			const icon = pictogram(key, at, size, color)
 			if (icon) group.append(icon)
 		}

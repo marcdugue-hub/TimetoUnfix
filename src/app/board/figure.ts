@@ -223,20 +223,21 @@ export function discDiameter(icon: Pick<IconSpec, 'size'>, scale = 1): number {
 
 /**
  * The disc behind a pictogram of `size` whose box starts at `at`: a circle centered on the
- * pictogram, `padding` further on every side, filled with `color`, with no stroke and no pointer
- * event, so that a press on it acts on the shape under it. The pictogram keeps its size and its
- * anchor (V5 in `unfix/02-lire-le-schema.md`); only the disc is added around it.
+ * pictogram, filled with `color`, with no stroke and no pointer event, so that a press on it acts
+ * on the shape under it. Its diameter is the one of `discDiameter` unless the caller gives one (a
+ * palette tile, in the proportion of its shape). The pictogram keeps its size and its anchor (V5 in
+ * `unfix/02-lire-le-schema.md`); only the disc is added around it.
  */
 export function discNode(
 	at: { x: number; y: number },
 	size: number,
 	color: string,
-	padding: number = DISC_PADDING,
+	diameter: number = size + 2 * DISC_PADDING,
 ): SVGElement {
 	const node = svg('circle', {
 		cx: at.x + size / 2,
 		cy: at.y + size / 2,
-		r: size / 2 + padding,
+		r: diameter / 2,
 		fill: color,
 		stroke: 'none',
 		'pointer-events': 'none',
