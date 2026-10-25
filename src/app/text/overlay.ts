@@ -5,6 +5,7 @@ import { textArea } from './area'
 import { fromDoc, toDoc } from './convert'
 import { plainExtensions, textExtensions } from './extensions'
 import type { TextSpec } from './fit'
+import { fontStack } from './fonts'
 import type { TextCodec, TextLayout } from './layout'
 import { exactText } from './spec'
 
@@ -36,6 +37,12 @@ export class TextOverlay {
 	private box: EditBox | null = null
 	private spec: TextSpec | null = null
 	private height = 0
+	/** The font key of the open shape, or none for the system font (`text-style`, design D4). */
+	private font: string | undefined
+	/** The text colour of the open shape, or none for the colour of its kind. */
+	private color: string | undefined
+	/** Told the height the open text needs after a change of font or colour. */
+	private onChange: ((height: number) => void) | null = null
 
 	constructor(
 		private readonly parent: HTMLElement,
@@ -82,10 +89,15 @@ export class TextOverlay {
 		spec: TextSpec,
 		camera: Camera,
 		onChange: (height: number) => void,
+		font?: string,
+		color?: string,
 	): void {
 		this.close()
 		this.box = box
 		this.spec = spec
+		this.font = font
+		this.color = color
+		this.onChange = onChange
 		const element = document.createElement('div')
 		element.setAttribute('data-testid', 'text-editor')
 		element.setAttribute('data-text-ui', '')
@@ -135,13 +147,28 @@ export class TextOverlay {
 		element.style.transform = `scale(${camera.zoom})`
 	}
 
+	/**
+	 * Gives the open text the font and the colour of its shape, chosen from the text toolbar while
+	 * it is open (`text-style`, design D4): the editor is drawn again and fitted in the same task.
+	 */
+	restyle(font: string | undefined, color: string | undefined): void {
+		if (this.font === font && this.color === color) return
+		this.font = font
+		this.color = color
+		const { element } = this
+		if (!element) return
+		this.onChange?.(this.refit())
+	}
+
 	/** The text as the editor holds it now, as the core writes it, and the height it needs. */
 	commit(): Committed {
 		const { editor, box, spec } = this
 		if (!editor || !box || !spec) return { text: '', minHeight: 0 }
 		const text = this.codec.write(fromDoc(editor.getJSON()))
 		// Only a text that grows its shape reports a height; the core ignores it for a label.
-		const minHeight = spec.grow ? this.layout.needed(spec, text, textArea(spec, box.w, box.h).w) : 0
+		const minHeight = spec.grow
+			? this.layout.needed(spec, text, textArea(spec, box.w, box.h).w, fontStack(this.font))
+			: 0
 		return { text, minHeight }
 	}
 
@@ -153,6 +180,9 @@ export class TextOverlay {
 		this.box = null
 		this.spec = null
 		this.height = 0
+		this.font = undefined
+		this.color = undefined
+		this.onChange = null
 	}
 
 	/**
@@ -165,17 +195,21 @@ export class TextOverlay {
 		if (!editor || !box || !spec || !element) return 0
 		const text = this.codec.write(fromDoc(editor.getJSON()))
 		const area = textArea(spec, box.w, box.h)
-		const size = this.layout.fit(spec, text, area.w, area.h)
+		const stack = fontStack(this.font)
+		const size = this.layout.fit(spec, text, area.w, area.h, stack)
 		const dom = editor.view.dom as HTMLElement
 		dom.style.fontSize = `${size}px`
 		dom.style.padding = `${spec.padding}px`
-		dom.style.color = spec.color
+		dom.style.color = this.color ?? spec.color
+		dom.style.fontFamily = stack
 		dom.style.textAlign = spec.align
+		dom.setAttribute('data-font', this.font ?? '')
+		dom.setAttribute('data-text-color', this.color ?? spec.color)
 		// A plain text is one line, cut at the edge of its field like the drawn one.
 		if (spec.plain) dom.style.whiteSpace = 'nowrap'
 		dom.setAttribute('data-fontsize', String(size))
 		if (spec.grow) {
-			const needed = this.layout.needed(spec, text, area.w)
+			const needed = this.layout.needed(spec, text, area.w, stack)
 			// An auto free text is exactly as high as its text; a fitted text and a Post-it grow.
 			this.height = exactText(spec) ? needed : Math.max(box.h, needed)
 			element.style.height = `${this.height}px`

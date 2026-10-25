@@ -12,7 +12,9 @@ export class DomMeasure implements ContentMeasure {
 	/** The same text on one line, as wide as its letters: its natural size. */
 	private readonly line: HTMLDivElement
 	private html = ''
-	/** The widest word at each font size for the text now measured: it depends on nothing else. */
+	/** The font stack last set; the three elements keep the one of `.rich-text` until one is set. */
+	private stack = ''
+	/** The widest word at each font size for the text now measured and the font now set. */
 	private readonly wordWidths = new Map<number, number>()
 
 	constructor(parent: HTMLElement = document.body) {
@@ -34,6 +36,17 @@ export class DomMeasure implements ContentMeasure {
 		this.line.style.cssText =
 			'position:fixed;left:-100000px;top:0;visibility:hidden;pointer-events:none;box-sizing:content-box;padding:0;margin:0;width:max-content;white-space:nowrap'
 		parent.append(this.line)
+	}
+
+	/** The font stack the three elements are measured with; the widest-word cache follows it. */
+	setFont(stack: string): void {
+		if (this.stack === stack) return
+		this.stack = stack
+		for (const element of [this.element, this.words, this.line]) {
+			element.style.fontFamily = stack
+		}
+		// A word is not as wide in two fonts.
+		this.wordWidths.clear()
 	}
 
 	/** Sets the text to measure, as the HTML of `richTextToHtml`. */

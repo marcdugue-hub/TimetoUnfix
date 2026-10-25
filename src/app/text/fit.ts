@@ -105,9 +105,18 @@ export class FitCache {
 
 	constructor(private readonly limit = 500) {}
 
-	/** The key of a fit: the text and both sides of the box. The text is last, so it cannot be mistaken for a size. */
-	static key(text: string, w: number, h: number): string {
-		return `${w}x${h}|${text}`
+	/**
+	 * The key of a fit: both sides of the box, the font and the text. The text is last, so it cannot
+	 * be mistaken for a size; the font comes before it, so the same text in two fonts is fitted
+	 * apart (spec `text-style`, "The measure and the fit follow the font").
+	 */
+	static key(text: string, w: number, h: number, font?: string): string {
+		return `${w}x${h}|${font ?? ''}|${text}`
+	}
+
+	/** Forgets every entry: a font finished loading, so every fit may have used a fallback. */
+	clear(): void {
+		this.entries.clear()
 	}
 
 	get(key: string, compute: () => number): number {

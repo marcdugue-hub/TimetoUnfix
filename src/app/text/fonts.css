@@ -1,0 +1,138 @@
+/*
+ * The four fonts bundled with the application (spec `text-style`, design D3). Each face is the
+ * Latin subset of its `@fontsource` package, as woff2 only: the application runs on Chromium alone,
+ * so the woff fallback would ship about 450 KiB that no engine reads. Vite resolves the files and
+ * emits them under `dist/assets/`; nothing is loaded from the network (the shell serves the page
+ * from `app://` and its policy allows `font-src 'self'` only).
+ *
+ * `font-display: block` keeps the browser from drawing a text in a fallback face before the font
+ * arrives: the measure would be wrong. The gateway also awaits `loadFonts` before the first draw.
+ */
+
+@font-face {
+	font-family: "Inter";
+	font-style: normal;
+	font-weight: 400;
+	font-display: block;
+	src: url("../../../node_modules/@fontsource/inter/files/inter-latin-400-normal.woff2")
+		format("woff2");
+}
+
+@font-face {
+	font-family: "Inter";
+	font-style: normal;
+	font-weight: 700;
+	font-display: block;
+	src: url("../../../node_modules/@fontsource/inter/files/inter-latin-700-normal.woff2")
+		format("woff2");
+}
+
+@font-face {
+	font-family: "Inter";
+	font-style: italic;
+	font-weight: 400;
+	font-display: block;
+	src: url("../../../node_modules/@fontsource/inter/files/inter-latin-400-italic.woff2")
+		format("woff2");
+}
+
+@font-face {
+	font-family: "Inter";
+	font-style: italic;
+	font-weight: 700;
+	font-display: block;
+	src: url("../../../node_modules/@fontsource/inter/files/inter-latin-700-italic.woff2")
+		format("woff2");
+}
+
+@font-face {
+	font-family: "Lora";
+	font-style: normal;
+	font-weight: 400;
+	font-display: block;
+	src: url("../../../node_modules/@fontsource/lora/files/lora-latin-400-normal.woff2")
+		format("woff2");
+}
+
+@font-face {
+	font-family: "Lora";
+	font-style: normal;
+	font-weight: 700;
+	font-display: block;
+	src: url("../../../node_modules/@fontsource/lora/files/lora-latin-700-normal.woff2")
+		format("woff2");
+}
+
+@font-face {
+	font-family: "Lora";
+	font-style: italic;
+	font-weight: 400;
+	font-display: block;
+	src: url("../../../node_modules/@fontsource/lora/files/lora-latin-400-italic.woff2")
+		format("woff2");
+}
+
+@font-face {
+	font-family: "Lora";
+	font-style: italic;
+	font-weight: 700;
+	font-display: block;
+	src: url("../../../node_modules/@fontsource/lora/files/lora-latin-700-italic.woff2")
+		format("woff2");
+}
+
+/* Caveat has no italic face: italic text takes the browser's synthetic oblique. */
+
+@font-face {
+	font-family: "Caveat";
+	font-style: normal;
+	font-weight: 400;
+	font-display: block;
+	src: url("../../../node_modules/@fontsource/caveat/files/caveat-latin-400-normal.woff2")
+		format("woff2");
+}
+
+@font-face {
+	font-family: "Caveat";
+	font-style: normal;
+	font-weight: 700;
+	font-display: block;
+	src: url("../../../node_modules/@fontsource/caveat/files/caveat-latin-700-normal.woff2")
+		format("woff2");
+}
+
+@font-face {
+	font-family: "JetBrains Mono";
+	font-style: normal;
+	font-weight: 400;
+	font-display: block;
+	src: url("../../../node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2")
+		format("woff2");
+}
+
+@font-face {
+	font-family: "JetBrains Mono";
+	font-style: normal;
+	font-weight: 700;
+	font-display: block;
+	src: url("../../../node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-700-normal.woff2")
+		format("woff2");
+}
+
+@font-face {
+	font-family: "JetBrains Mono";
+	font-style: italic;
+	font-weight: 400;
+	font-display: block;
+	src: url("../../../node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-italic.woff2")
+		format("woff2");
+}
+
+@font-face {
+	font-family: "JetBrains Mono";
+	font-style: italic;
+	font-weight: 700;
+	font-display: block;
+	src: url("../../../node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-700-italic.woff2")
+		format("woff2");
+}
