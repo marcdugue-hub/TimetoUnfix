@@ -217,19 +217,61 @@ export function words(n: number): string {
 	return Array.from({ length: n }, (_, i) => `mot${i % 10}`).join(' ')
 }
 
-/** The font size a text would get in a box, computed afresh by the page. */
+/** The font size a text would get in a box, computed afresh by the page, in the font it names. */
 export async function fitFor(
 	page: Page,
 	text: string,
 	w: number,
 	h: number,
 	kind = 'postIt',
+	font?: string,
 ): Promise<number | null> {
 	return page.evaluate(
-		([k, t, bw, bh]) =>
-			window.__e2e?.fit(k as string, t as string, bw as number, bh as number) ?? null,
-		[kind, text, w, h] as const,
+		([k, t, bw, bh, f]) =>
+			window.__e2e?.fit(
+				k as string,
+				t as string,
+				bw as number,
+				bh as number,
+				f as string | undefined,
+			) ?? null,
+		[kind, text, w, h, font] as const,
 	)
+}
+
+/** The computed font family of the text drawn for a shape, or null when it draws none. */
+export async function fontFamilyOf(page: Page, id: string): Promise<string | null> {
+	const text = page.getByTestId(`text-${id}`)
+	if ((await text.count()) === 0) return null
+	return text.evaluate((el) => getComputedStyle(el).fontFamily)
+}
+
+/** The computed color of the text drawn for a shape, or null when it draws none. */
+export async function textColorOf(page: Page, id: string): Promise<string | null> {
+	const text = page.getByTestId(`text-${id}`)
+	if ((await text.count()) === 0) return null
+	return text.evaluate((el) => getComputedStyle(el).color)
+}
+
+/** The computed font family of the open text editor, or null when none is open. */
+export async function fontFamilyOfEditor(page: Page): Promise<string | null> {
+	const input = page.getByTestId('text-editor-input')
+	if ((await input.count()) === 0) return null
+	return input.evaluate((el) => getComputedStyle(el).fontFamily)
+}
+
+/** The computed color of the open text editor, or null when none is open. */
+export async function textColorOfEditor(page: Page): Promise<string | null> {
+	const input = page.getByTestId('text-editor-input')
+	if ((await input.count()) === 0) return null
+	return input.evaluate((el) => getComputedStyle(el).color)
+}
+
+/** The color of the first link drawn in the text of a shape, or null when it holds none. */
+export async function linkColorOf(page: Page, id: string): Promise<string | null> {
+	const link = page.getByTestId(`text-${id}`).locator('a')
+	if ((await link.count()) === 0) return null
+	return link.first().evaluate((el) => getComputedStyle(el).color)
 }
 
 /** The text shown by the text editor that is open, or null when none is. */

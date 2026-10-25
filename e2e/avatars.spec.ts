@@ -10,6 +10,7 @@ import {
 	editingId,
 	editorText,
 	eventLog,
+	fontFamilyOf,
 	fontSizeOf,
 	letterBox,
 	make,
@@ -32,6 +33,7 @@ import {
 	seed,
 	selectedIds,
 	setCamera,
+	textColorOf,
 	toScreen,
 	undo,
 	wheel,
@@ -39,6 +41,11 @@ import {
 
 const HERE = { x: 640, y: 360 }
 const SETTINGS = { nonOverlap: true, memberNonOverlap: true }
+
+/** The first family of a computed `font-family`, without its quotes. */
+function firstFamily(stack: string | null): string {
+	return (stack ?? '').split(',')[0]?.replace(/["']/g, '').trim() ?? ''
+}
 
 /** What the page drew for an avatar, read from the drawing and not from the document. */
 async function drawn(
@@ -535,10 +542,18 @@ test.describe('An avatar has an optional name under its disc', () => {
 		expect(await shown()).toEqual({ text: typed, marked: false })
 	})
 
+	// The spec changed with `text-style`: the bar of a plain name now exists but holds only the
+	// Font and the Text color sub-menus, with no bold, italic, heading, bullet, link or alignment.
 	test('No formatting toolbar for a name', async ({ page }) => {
 		const id = await makeAvatar(page)
 		await openWithButton(page)
-		await expect(page.getByTestId('text-toolbar')).toHaveCount(0)
+		const bar = page.getByTestId('text-toolbar')
+		await expect(bar).toBeVisible()
+		expect(
+			await bar
+				.locator('button')
+				.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid'))),
+		).toEqual(['text-font', 'text-color'])
 		await page.keyboard.type('ab')
 		await page.keyboard.press('ControlOrMeta+a')
 		for (const shortcut of ['ControlOrMeta+b', 'ControlOrMeta+i', 'ControlOrMeta+u']) {
@@ -548,6 +563,59 @@ test.describe('An avatar has an optional name under its disc', () => {
 		const el = page.getByTestId(`text-${id}`)
 		expect(await el.evaluate((n) => n.querySelector('strong, em, u') !== null)).toBe(false)
 		expect((await readShape(page, id)).text).toBe('ab')
+	})
+
+	test('The name takes the font of the shape', async ({ page }) => {
+		await seedAvatars(page, avatar('V', 600, 300, { text: 'Alice' }))
+		await selectByClick(page, 'V')
+		await page.getByTestId('text-font').click()
+		await page.getByTestId('font-caveat').click()
+		expect(firstFamily(await fontFamilyOf(page, 'V'))).toBe('Caveat')
+	})
+
+	test('The name takes the text color of the shape', async ({ page }) => {
+		await seedAvatars(page, avatar('V', 600, 300, { text: 'Alice' }))
+		await selectByClick(page, 'V')
+		await page.getByTestId('text-color').click()
+		await page.getByTestId('color-7a487c').click()
+		expect(await textColorOf(page, 'V')).toBe('rgb(122, 72, 124)')
+	})
+
+	test('Automatic keeps the name black', async ({ page }) => {
+		await seedAvatars(page, { ...avatar('V', 600, 300, { text: 'Alice' }), textColor: '#7a487c' })
+		expect(await textColorOf(page, 'V')).toBe('rgb(122, 72, 124)')
+		await selectByClick(page, 'V')
+		await page.getByTestId('text-color').click()
+		await page.getByTestId('color-automatic').click()
+		expect(await textColorOf(page, 'V')).toBe('rgb(0, 0, 0)')
+	})
+
+	test('The clickable box follows the font', async ({ page }) => {
+		await seedAvatars(page, avatar('V', 600, 300, { text: 'Alice' }))
+		await selectByClick(page, 'V')
+		await page.getByTestId('text-font').click()
+		await page.getByTestId('font-caveat').click()
+		await waitForExtent(page, 'V')
+		await click(page, { x: 100, y: 100 })
+		expect(await selectedIds(page)).toEqual([])
+		await clickClient(page, await nameCenter(page, 'V'))
+		expect(await selectedIds(page)).toEqual(['V'])
+	})
+
+	test('A long name in a wider font is still cut', async ({ page }) => {
+		await seedAvatars(page, avatar('V', 600, 300, { text: 'W'.repeat(80) }))
+		await selectByClick(page, 'V')
+		await page.getByTestId('text-font').click()
+		await page.getByTestId('font-caveat').click()
+		const sizes = await page.getByTestId('text-V').evaluate((n) => ({
+			client: n.clientWidth,
+			scroll: n.scrollWidth,
+			height: n.clientHeight,
+		}))
+		expect(sizes.client).toBe(96)
+		expect(sizes.scroll).toBeGreaterThan(96)
+		expect(sizes.height).toBeLessThan(20)
+		expect(await readShape(page, 'V')).toMatchObject({ w: 40, h: 40 })
 	})
 
 	test('A long name is cut, not wrapped', async ({ page }) => {
@@ -628,7 +696,14 @@ test.describe('An avatar has an optional name under its disc', () => {
 
 test.describe('Selecting one avatar shows its toolbar', () => {
 	const toolbar = (page: Page) => page.getByTestId('avatar-toolbar')
-	const BUTTONS = ['avatar-face', 'avatar-role', 'avatar-name', 'avatar-delete']
+	const BUTTONS = [
+		'avatar-face',
+		'avatar-role',
+		'avatar-name',
+		'avatar-delete',
+		'text-font',
+		'text-color',
+	]
 
 	test('The toolbar appears on selection', async ({ page }) => {
 		const id = await makeAvatar(page)
@@ -648,6 +723,16 @@ test.describe('Selecting one avatar shows its toolbar', () => {
 		expect(Math.abs(bar.x + bar.width / 2 - (disc.x + disc.w / 2))).toBeLessThan(3)
 	})
 
+	test('The toolbar holds the font and the text color', async ({ page }) => {
+		await makeAvatar(page)
+		await page.getByTestId('text-font').click()
+		await expect(page.getByTestId('font-menu')).toBeVisible()
+		await page.getByTestId('text-font').click()
+		await expect(page.getByTestId('font-menu')).toHaveCount(0)
+		await page.getByTestId('text-color').click()
+		await expect(page.getByTestId('color-palette')).toBeVisible()
+	})
+
 	test('The toolbar goes under the avatar when there is no room', async ({ page }) => {
 		await seedAvatars(page, avatar('V', 600, 4))
 		await selectByClick(page, 'V')
@@ -663,7 +748,7 @@ test.describe('Selecting one avatar shows its toolbar', () => {
 	test('The toolbar has no visible text', async ({ page }) => {
 		await makeAvatar(page)
 		const buttons = toolbar(page).locator('button')
-		await expect(buttons).toHaveCount(4)
+		await expect(buttons).toHaveCount(6)
 		const named = await buttons.evaluateAll((nodes) =>
 			nodes.map((n) => [n.getAttribute('aria-label'), n.textContent?.trim()]),
 		)
@@ -1030,9 +1115,16 @@ test.describe('The avatar controls and the face names are translated', () => {
 	test('The toolbar follows the language', async ({ browser }) => {
 		const page = await openIn(browser, 'fr-FR')
 		await makeAvatar(page)
-		expect(await labels(page)).toEqual(['Visage', 'Lead', 'Nom', 'Supprimer'])
+		expect(await labels(page)).toEqual([
+			'Visage',
+			'Lead',
+			'Nom',
+			'Supprimer',
+			'Police',
+			'Couleur du texte',
+		])
 		await chooseLanguage(page, 'en')
-		expect(await labels(page)).toEqual(['Face', 'Lead', 'Name', 'Delete'])
+		expect(await labels(page)).toEqual(['Face', 'Lead', 'Name', 'Delete', 'Font', 'Text color'])
 		expect(await selectedIds(page)).toHaveLength(1)
 		await page.context().close()
 	})

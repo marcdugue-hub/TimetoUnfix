@@ -1,0 +1,632 @@
+import type { Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
+import { SYSTEM_STACK } from '../src/app/text/fonts'
+import type { Shape } from '../src/core-pkg/board'
+import {
+	avatar,
+	base,
+	buildTtufx,
+	click,
+	fontFamilyOf,
+	fontFamilyOfEditor,
+	fontSizeOf,
+	freeText,
+	letterBox,
+	linkColorOf,
+	openEditor,
+	openFile,
+	outlineOf,
+	part,
+	postIt,
+	readHistory,
+	readShape,
+	readTtufx,
+	saveFile,
+	seed,
+	selectedIds,
+	textColorOf,
+	textColorOfEditor,
+	turf,
+	words,
+} from './helpers'
+
+/** The four bundled fonts and their families, in the order of the menu. */
+const FONTS = [
+	['inter', 'Inter'],
+	['lora', 'Lora'],
+	['caveat', 'Caveat'],
+	['jetbrains-mono', 'JetBrains Mono'],
+] as const
+
+const PLUM = '#7a487c'
+const BRICK = '#8d4540'
+
+const fontTrigger = (page: Page) => page.getByTestId('text-font')
+const fontMenu = (page: Page) => page.getByTestId('font-menu')
+const fontEntry = (page: Page, key?: string) =>
+	page.getByTestId(key === undefined ? 'font-system' : `font-${key}`)
+const colorTrigger = (page: Page) => page.getByTestId('text-color')
+const colorMenu = (page: Page) => page.getByTestId('color-palette')
+const swatch = (page: Page, name: string) => page.getByTestId(`color-${name}`)
+
+/** `#rrggbb` to the `rgb()` form the computed style reports. */
+function rgb(hex: string): string {
+	const value = hex.replace('#', '')
+	const [r, g, b] = [0, 2, 4].map((i) => Number.parseInt(value.slice(i, i + 2), 16))
+	return `rgb(${r}, ${g}, ${b})`
+}
+
+/** The first family of a computed `font-family`, without its quotes. */
+function firstFamily(stack: string | null): string {
+	return (stack ?? '').split(',')[0]?.replace(/["']/g, '').trim() ?? ''
+}
+
+async function expectFamily(page: Page, id: string, family: string): Promise<void> {
+	await expect
+		.poll(async () => firstFamily(await fontFamilyOf(page, id)), { timeout: 5000 })
+		.toBe(family)
+}
+
+async function openFontMenu(page: Page): Promise<void> {
+	await fontTrigger(page).click()
+	await expect(fontMenu(page)).toBeVisible()
+}
+
+async function chooseFont(page: Page, key?: string): Promise<void> {
+	await openFontMenu(page)
+	await fontEntry(page, key).click()
+	await expect(fontMenu(page)).toHaveCount(0)
+}
+
+async function openTextColorMenu(page: Page): Promise<void> {
+	await colorTrigger(page).click()
+	await expect(colorMenu(page)).toBeVisible()
+}
+
+async function chooseTextColor(page: Page, name: string): Promise<void> {
+	await openTextColorMenu(page)
+	await swatch(page, name).click()
+	await expect(colorMenu(page)).toHaveCount(0)
+}
+
+/** Selects a shape with one press, at a document point of its surface. */
+async function select(page: Page, id: string, at?: { x: number; y: number }): Promise<void> {
+	const s = await readShape(page, id)
+	const point = at ?? (s.kind === 'base' ? outlineOf(s) : { x: s.x + s.w / 2, y: s.y + s.h / 2 })
+	await click(page, point)
+	expect(await selectedIds(page)).toEqual([id])
+}
+
+/** The ids of the menu entries shown as pressed. */
+async function pressed(page: Page, menu: 'font' | 'color'): Promise<string[]> {
+	return (menu === 'font' ? fontMenu(page) : colorMenu(page))
+		.locator('button[aria-pressed="true"]')
+		.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid') ?? '')) as Promise<
+		string[]
+	>
+}
+
+/** Opens the label of a shape for editing, with a double click on its surface. */
+async function openText(page: Page, id: string): Promise<void> {
+	const s = await readShape(page, id)
+	const at = await page.evaluate(
+		(p) => {
+			const hook = window.__e2e
+			if (!hook) throw new Error('hook not ready')
+			return hook.toScreen(p)
+		},
+		{ x: s.x + s.w / 2, y: s.y + s.h / 2 },
+	)
+	await page.mouse.dblclick(at.x, at.y)
+	await expect(page.getByTestId('text-editor-input')).toBeVisible()
+}
+
+/** A long text for a label or a Post-it. */
+const LONG = words(30)
+
+test.beforeEach(async ({ page }) => {
+	await openEditor(page)
+})
+
+test.describe('The text of a shape takes one of four bundled fonts or the system font', () => {
+	test('A new shape keeps the system font', async ({ page }) => {
+		await page.getByTestId('palette-postIt').click()
+		await click(page, { x: 300, y: 250 })
+		const postItId = (await selectedIds(page))[0] ?? ''
+		await page.keyboard.type('Plan')
+		await page.keyboard.press('Escape')
+
+		await page.getByTestId('palette-crewGovernance').click()
+		await click(page, { x: 500, y: 450 })
+		const crewId = (await selectedIds(page))[0] ?? ''
+		await openText(page, crewId)
+		await page.keyboard.type('Ops')
+		await page.keyboard.press('Escape')
+
+		await click(page, { x: 900, y: 600 })
+		expect(await selectedIds(page)).toEqual([])
+		for (const id of [postItId, crewId]) {
+			expect(firstFamily(await fontFamilyOf(page, id))).toBe(firstFamily(SYSTEM_STACK))
+			expect((await readShape(page, id)).font).toBeUndefined()
+		}
+	})
+
+	test('Each font is drawn on the text', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 200, 200, 200, 200, 'Plan')] })
+		await select(page, 'P')
+		for (const [key, family] of FONTS) {
+			await chooseFont(page, key)
+			await expectFamily(page, 'P', family)
+			expect((await readShape(page, 'P')).font).toBe(key)
+		}
+	})
+
+	test('The font of a label is drawn', async ({ page }) => {
+		const shapes: Shape[] = [
+			{ ...base('A', 100, 100, 300, 300), text: 'Sales' },
+			{ ...turf('T', 500, 100, 400, 120), text: 'Zone' },
+			{
+				id: 'C',
+				kind: 'crewGovernance',
+				x: 100,
+				y: 500,
+				w: 452,
+				h: 44,
+				text: 'Ops',
+			},
+			{
+				id: 'F',
+				kind: 'forumRegional',
+				x: 700,
+				y: 500,
+				w: 278,
+				h: 64,
+				text: 'Market',
+			},
+		]
+		await seed(page, { shapes })
+		for (const shape of shapes) {
+			await select(page, shape.id)
+			await chooseFont(page, 'lora')
+			await expectFamily(page, shape.id, 'Lora')
+		}
+	})
+
+	test('The font of a Post-it and of a free text is drawn', async ({ page }) => {
+		await seed(page, {
+			shapes: [postIt('P', 100, 100, 200, 200, 'Plan'), freeText('X', 500, 100, { text: 'Note' })],
+		})
+		for (const id of ['P', 'X']) {
+			await select(page, id)
+			await chooseFont(page, 'jetbrains-mono')
+			await expectFamily(page, id, 'JetBrains Mono')
+		}
+	})
+
+	test('The font of an avatar name is drawn', async ({ page }) => {
+		await seed(page, { shapes: [avatar('V', 300, 300, { text: 'Alice' })] })
+		await select(page, 'V')
+		await chooseFont(page, 'caveat')
+		await expectFamily(page, 'V', 'Caveat')
+	})
+
+	test('The font applies to the whole text', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 200, 200, 300, 200, 'Plan and act')] })
+		await openText(page, 'P')
+		for (let i = 0; i < 4; i++) await page.keyboard.press('Shift+ArrowLeft')
+		await chooseFont(page, 'caveat')
+		// The choice applies to the shape at once, with no need to leave the edit mode.
+		expect(firstFamily(await fontFamilyOfEditor(page))).toBe('Caveat')
+		await page.keyboard.press('Escape')
+		await expectFamily(page, 'P', 'Caveat')
+		expect((await readShape(page, 'P')).text).toBe('Plan and act')
+	})
+
+	test('The headings keep their relative sizes in another font', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 200, 100, 300, 300, '# Titre\ncorps du texte')] })
+		await select(page, 'P')
+		await chooseFont(page, 'lora')
+		const sizes = await page.getByTestId('text-P').evaluate((root) => {
+			const h1 = root.querySelector('h1')
+			const p = root.querySelector('p')
+			return {
+				heading: Number(getComputedStyle(h1 as Element).fontSize.replace('px', '')),
+				body: Number(getComputedStyle(p as Element).fontSize.replace('px', '')),
+			}
+		})
+		expect(sizes.heading).toBeGreaterThan(sizes.body)
+	})
+
+	test('A font the page does not know is drawn in the system font and kept', async ({ page }) => {
+		const file = buildTtufx({
+			document: {
+				shapes: [{ ...postIt('P', 200, 200, 200, 200, 'Plan'), font: 'no-such-font' }],
+			},
+		})
+		const opened = await openFile(page, file)
+		expect(firstFamily(await fontFamilyOf(opened, 'P'))).toBe(firstFamily(SYSTEM_STACK))
+		const saved = await saveFile(opened)
+		expect(readTtufx(saved.bytes).document.shapes[0]?.font).toBe('no-such-font')
+	})
+})
+
+test.describe('The font is chosen in a font sub-menu', () => {
+	test.beforeEach(async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 200, 200, 300, 200, 'Plan')] })
+		await select(page, 'P')
+	})
+
+	test('The font menu lists the five choices', async ({ page }) => {
+		await openFontMenu(page)
+		const entries = fontMenu(page).locator('button')
+		await expect(entries).toHaveCount(5)
+		expect(
+			await entries.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid'))),
+		).toEqual(['font-system', 'font-inter', 'font-lora', 'font-caveat', 'font-jetbrains-mono'])
+		expect(await entries.evaluateAll((nodes) => nodes.map((n) => n.textContent))).toEqual([
+			'System',
+			'Inter',
+			'Lora',
+			'Caveat',
+			'JetBrains Mono',
+		])
+	})
+
+	test('Each entry is drawn in its own font', async ({ page }) => {
+		await openFontMenu(page)
+		const families = await fontMenu(page)
+			.locator('button')
+			.evaluateAll((nodes) => nodes.map((n) => getComputedStyle(n).fontFamily))
+		expect(families.map((f) => firstFamily(f))).toEqual([
+			firstFamily(SYSTEM_STACK),
+			'Inter',
+			'Lora',
+			'Caveat',
+			'JetBrains Mono',
+		])
+	})
+
+	test('Choosing an entry changes the whole shape', async ({ page }) => {
+		await chooseFont(page, 'caveat')
+		await expectFamily(page, 'P', 'Caveat')
+		await expect(fontMenu(page)).toHaveCount(0)
+		expect(await selectedIds(page)).toEqual(['P'])
+	})
+
+	test('The current font is marked', async ({ page }) => {
+		// The font is given through the menu first: a press on it would then mark the entry.
+		await chooseFont(page, 'lora')
+		await openFontMenu(page)
+		expect(await pressed(page, 'font')).toEqual(['font-lora'])
+	})
+
+	test('A shape with no font marks System', async ({ page }) => {
+		await openFontMenu(page)
+		expect(await pressed(page, 'font')).toEqual(['font-system'])
+	})
+
+	test('Escape closes the font list only', async ({ page }) => {
+		const before = await readHistory(page)
+		await openFontMenu(page)
+		await page.keyboard.press('Escape')
+		await expect(fontMenu(page)).toHaveCount(0)
+		expect(await selectedIds(page)).toEqual(['P'])
+		expect((await readShape(page, 'P')).font).toBeUndefined()
+		expect(await readHistory(page)).toEqual(before)
+	})
+
+	test('A press outside closes the font list', async ({ page }) => {
+		await openFontMenu(page)
+		await click(page, { x: 900, y: 600 })
+		await expect(fontMenu(page)).toHaveCount(0)
+		expect(await selectedIds(page)).toEqual([])
+		expect((await readShape(page, 'P')).font).toBeUndefined()
+	})
+
+	test('The font list stays inside the board', async ({ page }) => {
+		await seed(page, { shapes: [postIt('B', 400, 620, 200, 100, 'Plan')] })
+		await select(page, 'B', { x: 500, y: 650 })
+		await openFontMenu(page)
+		const board = await page.getByTestId('board').boundingBox()
+		const menu = await fontMenu(page).boundingBox()
+		expect(board && menu).toBeTruthy()
+		if (!board || !menu) return
+		expect(menu.x).toBeGreaterThanOrEqual(board.x - 1)
+		expect(menu.y).toBeGreaterThanOrEqual(board.y - 1)
+		expect(menu.x + menu.width).toBeLessThanOrEqual(board.x + board.width + 1)
+		expect(menu.y + menu.height).toBeLessThanOrEqual(board.y + board.height + 1)
+	})
+
+	test('A font is chosen with the keyboard', async ({ page }) => {
+		await openFontMenu(page)
+		for (let i = 0; i < 10; i++) {
+			const focused = await page.evaluate(
+				() => document.activeElement?.getAttribute('data-testid') ?? '',
+			)
+			if (focused === 'font-jetbrains-mono') break
+			await page.keyboard.press('Tab')
+		}
+		expect(await page.evaluate(() => document.activeElement?.getAttribute('data-testid'))).toBe(
+			'font-jetbrains-mono',
+		)
+		await page.keyboard.press('Enter')
+		await expect(fontMenu(page)).toHaveCount(0)
+		await expectFamily(page, 'P', 'JetBrains Mono')
+		expect(await selectedIds(page)).toEqual(['P'])
+	})
+
+	test('The font menu follows the language', async ({ page }) => {
+		await page.getByTestId('language-button').click()
+		await page.getByTestId('language-option-fr').click()
+		await openFontMenu(page)
+		await expect(fontEntry(page)).toHaveAccessibleName('Système')
+		await page.getByTestId('language-button').click()
+		await page.getByTestId('language-option-en').click()
+		await expect(fontMenu(page)).toBeVisible()
+		await expect(fontEntry(page)).toHaveAccessibleName('System')
+		await expect(fontEntry(page, 'inter')).toHaveAccessibleName('Inter')
+	})
+})
+
+test.describe('The text color is chosen among the twelve swatches and Automatic', () => {
+	test('Automatic uses the color of the kind', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{ id: 'F', kind: 'crewFacilitation', x: 100, y: 100, w: 452, h: 44, text: 'A' },
+				{ id: 'P', kind: 'crewPlatform', x: 100, y: 300, w: 452, h: 44, text: 'A' },
+			],
+		})
+		expect(await textColorOf(page, 'F')).toBe(rgb('#ffffff'))
+		expect(await textColorOf(page, 'P')).toBe(rgb('#000000'))
+	})
+
+	test('A swatch colors the whole text', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 200, 200, 250, 250, 'Un\nDeux\nTrois')] })
+		await select(page, 'P')
+		await chooseTextColor(page, '7a487c')
+		expect(await textColorOf(page, 'P')).toBe(rgb(PLUM))
+		const colors = await page
+			.getByTestId('text-P')
+			.locator('p')
+			.evaluateAll((nodes) => nodes.map((n) => getComputedStyle(n).color))
+		expect(colors).toEqual([rgb(PLUM), rgb(PLUM), rgb(PLUM)])
+	})
+
+	test('Automatic restores the color of the kind', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{
+					id: 'P',
+					kind: 'crewPlatform',
+					x: 100,
+					y: 300,
+					w: 452,
+					h: 44,
+					text: 'A',
+					textColor: PLUM,
+				},
+			],
+		})
+		await select(page, 'P')
+		await chooseTextColor(page, 'automatic')
+		expect(await textColorOf(page, 'P')).toBe(rgb('#000000'))
+		expect((await readShape(page, 'P')).textColor).toBeUndefined()
+	})
+
+	test('The current text color is marked', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ ...postIt('P', 200, 200, 300, 200, 'Plan'), textColor: PLUM }],
+		})
+		await select(page, 'P')
+		await openTextColorMenu(page)
+		expect(await pressed(page, 'color')).toEqual(['color-7a487c'])
+	})
+
+	test('Automatic is marked when there is no color', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 200, 200, 300, 200, 'Plan')] })
+		await select(page, 'P')
+		await openTextColorMenu(page)
+		expect(await pressed(page, 'color')).toEqual(['color-automatic'])
+	})
+
+	test('A link keeps its own color', async ({ page }) => {
+		await seed(page, {
+			shapes: [postIt('P', 200, 200, 300, 250, '[unFIX](https://unfix.com) and more')],
+		})
+		await select(page, 'P')
+		await chooseTextColor(page, '7a487c')
+		expect(await textColorOf(page, 'P')).toBe(rgb(PLUM))
+		expect(await linkColorOf(page, 'P')).toBe(rgb('#1a5fb4'))
+		const decoration = await page
+			.getByTestId('text-P')
+			.locator('a')
+			.evaluate((a) => getComputedStyle(a).textDecorationLine)
+		expect(decoration).toContain('underline')
+	})
+
+	test('A color outside the palette keeps no swatch pressed', async ({ page }) => {
+		const file = buildTtufx({
+			document: {
+				shapes: [
+					{
+						...turf('T', 200, 200, 400, 120),
+						text: 'Zone',
+						textColor: '#123456',
+					},
+				],
+			},
+		})
+		const opened = await openFile(page, file)
+		expect(await textColorOf(opened, 'T')).toBe(rgb('#123456'))
+		await select(opened, 'T')
+		await openTextColorMenu(opened)
+		expect(await pressed(opened, 'color')).toEqual([])
+	})
+
+	test('The text color menu stays inside the board', async ({ page }) => {
+		await seed(page, { shapes: [postIt('B', 400, 620, 200, 100, 'Plan')] })
+		await select(page, 'B', { x: 500, y: 650 })
+		await openTextColorMenu(page)
+		const board = await page.getByTestId('board').boundingBox()
+		const menu = await colorMenu(page).boundingBox()
+		expect(board && menu).toBeTruthy()
+		if (!board || !menu) return
+		expect(menu.x).toBeGreaterThanOrEqual(board.x - 1)
+		expect(menu.y).toBeGreaterThanOrEqual(board.y - 1)
+		expect(menu.x + menu.width).toBeLessThanOrEqual(board.x + board.width + 1)
+		expect(menu.y + menu.height).toBeLessThanOrEqual(board.y + board.height + 1)
+	})
+
+	test('The text color menu follows the language', async ({ page }) => {
+		await page.getByTestId('language-button').click()
+		await page.getByTestId('language-option-fr').click()
+		await seed(page, { shapes: [postIt('P', 200, 200, 300, 200, 'Plan')] })
+		await select(page, 'P')
+		await openTextColorMenu(page)
+		await expect(swatch(page, 'automatic')).toHaveAccessibleName('Automatique')
+		await page.getByTestId('language-button').click()
+		await page.getByTestId('language-option-en').click()
+		await expect(colorMenu(page)).toBeVisible()
+		await expect(swatch(page, 'automatic')).toHaveAccessibleName('Automatic')
+	})
+})
+
+test.describe('The font and the color belong to the shape and not to its text', () => {
+	test('The text in the document does not change with the style', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 200, 200, 300, 200, '**Plan**')] })
+		await select(page, 'P')
+		await chooseFont(page, 'caveat')
+		await chooseTextColor(page, '7a487c')
+		expect((await readShape(page, 'P')).text).toBe('**Plan**')
+	})
+
+	test('A font and a color keep the other fields of the shape', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{
+					...base('A', 100, 100, 416, 400, { kind: 'baseStronglyAligned', fill: '#bfbfbf' }),
+					iconFill: PLUM,
+					text: 'Sales',
+				},
+			],
+		})
+		const before = await readShape(page, 'A')
+		await select(page, 'A')
+		await chooseFont(page, 'lora')
+		await chooseTextColor(page, '236e44')
+		const after = await readShape(page, 'A')
+		expect(after.font).toBe('lora')
+		expect(after.textColor).toBe('#236e44')
+		const { font: _font, textColor: _color, ...rest } = after
+		const { font: _f0, textColor: _c0, ...kept } = before
+		expect(rest).toEqual(kept)
+	})
+
+	test('The font and the color are chosen one at a time', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewGovernance', x: 100, y: 200, w: 452, h: 44, text: 'Ops' }],
+		})
+		await select(page, 'C')
+		await chooseFont(page, 'caveat')
+		await chooseTextColor(page, '8d4540')
+		await openFontMenu(page)
+		expect(await pressed(page, 'font')).toEqual(['font-caveat'])
+		await page.keyboard.press('Escape')
+		await openTextColorMenu(page)
+		expect(await pressed(page, 'color')).toEqual(['color-8d4540'])
+		await page.keyboard.press('Escape')
+		await expectFamily(page, 'C', 'Caveat')
+		expect(await textColorOf(page, 'C')).toBe(rgb(BRICK))
+	})
+
+	test('A choice made while editing shows at once', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 200, 200, 300, 250)] })
+		await openText(page, 'P')
+		await page.keyboard.type('Plan')
+		await chooseFont(page, 'caveat')
+		expect(firstFamily(await fontFamilyOfEditor(page))).toBe('Caveat')
+		await chooseTextColor(page, '7a487c')
+		expect(await textColorOfEditor(page)).toBe(rgb(PLUM))
+		await expect(page.getByTestId('text-editor-input')).toBeVisible()
+	})
+})
+
+test.describe('The measure and the fit follow the font', () => {
+	test('A long label is fitted again in a wider font', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewBar', x: 100, y: 200, w: 452, h: 44, text: LONG }],
+		})
+		await select(page, 'C')
+		await chooseFont(page, 'caveat')
+		const shape = await readShape(page, 'C')
+		const expected = await page.evaluate(
+			([t, w, h]) => window.__e2e?.fit('crewBar', t, w, h, 'caveat') ?? null,
+			[shape.text ?? '', shape.w, shape.h] as const,
+		)
+		expect(await fontSizeOf(page, 'C')).toBe(expected)
+		expect(await fontSizeOf(page, 'C')).toBeGreaterThanOrEqual(8)
+		const area = await part(page, 'C', 'label').boundingBox()
+		const letters = await letterBox(page, 'C')
+		expect(area && letters).toBeTruthy()
+		if (!area || !letters) return
+		expect(letters.x).toBeGreaterThanOrEqual(area.x - 1)
+		expect(letters.y).toBeGreaterThanOrEqual(area.y - 1)
+		expect(letters.x + letters.w).toBeLessThanOrEqual(area.x + area.width + 1)
+		expect(letters.y + letters.h).toBeLessThanOrEqual(area.y + area.height + 1)
+	})
+
+	test('A text still fits its area after a font change', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewGovernance', x: 100, y: 200, w: 452, h: 44, text: LONG }],
+		})
+		await select(page, 'C')
+		for (const [key] of FONTS) {
+			await chooseFont(page, key)
+			expect(await fontSizeOf(page, 'C')).toBeGreaterThanOrEqual(8)
+			const area = await part(page, 'C', 'label').boundingBox()
+			const letters = await letterBox(page, 'C')
+			expect(area && letters).toBeTruthy()
+			if (!area || !letters) return
+			expect(letters.x).toBeGreaterThanOrEqual(area.x - 1)
+			expect(letters.x + letters.w).toBeLessThanOrEqual(area.x + area.width + 1)
+		}
+	})
+
+	test('Two shapes with the same text in different fonts are fitted apart', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				postIt('S', 100, 100, 200, 200, words(25)),
+				{ ...postIt('C', 400, 100, 200, 200, words(25)), font: 'caveat' },
+			],
+		})
+		const system = await fontSizeOf(page, 'S')
+		const caveat = await fontSizeOf(page, 'C')
+		const freshSystem = await page.evaluate(
+			([t, w, h]) => window.__e2e?.fit('postIt', t, w, h) ?? null,
+			[words(25), 200, 200] as const,
+		)
+		const freshCaveat = await page.evaluate(
+			([t, w, h]) => window.__e2e?.fit('postIt', t, w, h, 'caveat') ?? null,
+			[words(25), 200, 200] as const,
+		)
+		expect(system).toBe(freshSystem)
+		expect(caveat).toBe(freshCaveat)
+	})
+
+	test('A Post-it keeps its text inside after a font change', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 200, 150, 200, 200, words(40))] })
+		const before = await readShape(page, 'P')
+		await select(page, 'P')
+		await chooseFont(page, 'caveat')
+		const after = await readShape(page, 'P')
+		expect(after.h).toBeGreaterThanOrEqual(before.h)
+		const box = await page.getByTestId('shape-P').boundingBox()
+		const letters = await letterBox(page, 'P')
+		expect(box && letters).toBeTruthy()
+		if (!box || !letters) return
+		expect(letters.x).toBeGreaterThanOrEqual(box.x - 1)
+		expect(letters.y).toBeGreaterThanOrEqual(box.y - 1)
+		expect(letters.x + letters.w).toBeLessThanOrEqual(box.x + box.width + 1)
+		expect(letters.y + letters.h).toBeLessThanOrEqual(box.y + box.height + 1)
+	})
+})

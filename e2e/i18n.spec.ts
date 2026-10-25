@@ -593,3 +593,71 @@ test.describe('The Base toolbar icon color button is named in both languages', (
 		await expect(page.getByRole('tooltip')).toHaveText("Couleur de l'icône")
 	})
 })
+
+// ------------------------------------ the font and the text colour menus (text-style)
+
+/** The accessible names of the entries of the font menu, in order. */
+async function fontNames(page: Page): Promise<(string | null)[]> {
+	return page
+		.getByTestId('font-menu')
+		.locator('button')
+		.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label')))
+}
+
+test.describe('The font and the text colour menus are named in both languages', () => {
+	test('The Base toolbar names the font, the text color and the font entries', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, { shapes: [{ ...base('A', 100, 100, 416, 400), text: 'Payments' }] })
+		await click(page, outlineOf(await readShape(page, 'A')))
+		await expect(page.getByTestId('text-font')).toHaveAttribute('aria-label', 'Font')
+		await expect(page.getByTestId('text-color')).toHaveAttribute('aria-label', 'Text color')
+		await page.getByTestId('text-font').click()
+		expect(await fontNames(page)).toEqual(['System', 'Inter', 'Lora', 'Caveat', 'JetBrains Mono'])
+		await chooseLanguage(page, 'fr')
+		await expect(page.getByTestId('font-menu')).toBeVisible()
+		expect(await fontNames(page)).toEqual(['Système', 'Inter', 'Lora', 'Caveat', 'JetBrains Mono'])
+		await expect(page.getByTestId('text-font')).toHaveAttribute('aria-label', 'Police')
+		await expect(page.getByTestId('text-color')).toHaveAttribute('aria-label', 'Couleur du texte')
+		await page.keyboard.press('Escape')
+		await page.getByTestId('text-color').click()
+		await expect(page.getByTestId('color-automatic')).toHaveAttribute('aria-label', 'Automatique')
+		await chooseLanguage(page, 'en')
+		await expect(page.getByTestId('color-palette')).toBeVisible()
+		await expect(page.getByTestId('color-automatic')).toHaveAttribute('aria-label', 'Automatic')
+		// The stored values do not depend on the language.
+		expect((await readShape(page, 'A')).font).toBeUndefined()
+		expect((await readShape(page, 'A')).textColor).toBeUndefined()
+	})
+
+	test('The text toolbar names them, and switching keeps the menu open and the values', async ({
+		page,
+	}) => {
+		await openEditor(page)
+		await seed(page, { shapes: [postIt('P', 300, 300, 200, 200, 'Plan')] })
+		const at = await page.evaluate((p) => window.__e2e?.toScreen(p) ?? { x: 0, y: 0 }, {
+			x: 400,
+			y: 400,
+		})
+		await page.mouse.dblclick(at.x, at.y)
+		await expect(page.getByTestId('text-editor-input')).toBeVisible()
+		await page.getByTestId('text-font').click()
+		await page.getByTestId('font-lora').click()
+		await page.getByTestId('text-color').click()
+		await page.getByTestId('color-7a487c').click()
+		await expect(page.getByTestId('text-font')).toHaveAttribute('aria-label', 'Font')
+		await expect(page.getByTestId('text-color')).toHaveAttribute('aria-label', 'Text color')
+		await page.getByTestId('text-font').click()
+		expect(await fontNames(page)).toEqual(['System', 'Inter', 'Lora', 'Caveat', 'JetBrains Mono'])
+		await chooseLanguage(page, 'fr')
+		await expect(page.getByTestId('font-menu')).toBeVisible()
+		expect(await fontNames(page)).toEqual(['Système', 'Inter', 'Lora', 'Caveat', 'JetBrains Mono'])
+		await expect(page.getByTestId('font-lora')).toHaveAttribute('aria-pressed', 'true')
+		await page.keyboard.press('Escape')
+		await page.getByTestId('text-color').click()
+		await expect(page.getByTestId('color-automatic')).toHaveAttribute('aria-label', 'Automatique')
+		await expect(page.getByTestId('color-7a487c')).toHaveAttribute('aria-pressed', 'true')
+		const shape = await readShape(page, 'P')
+		expect(shape.font).toBe('lora')
+		expect(shape.textColor).toBe('#7a487c')
+	})
+})

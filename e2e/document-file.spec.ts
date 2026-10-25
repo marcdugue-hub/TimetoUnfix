@@ -9,6 +9,7 @@ import {
 	createShape,
 	drag,
 	editingId,
+	fontFamilyOf,
 	fontSizeOf,
 	freeText,
 	isMac,
@@ -43,6 +44,8 @@ import {
 	setCamera,
 	sha256,
 	textBox,
+	textColorOf,
+	turf,
 	undo,
 	watchClipboard,
 	wheel,
@@ -1231,6 +1234,152 @@ test.describe('The disc color of a shape travels in the file', () => {
 		await seed(page, { shapes: [bar('C', undefined, 400, 300, 300, 44)] })
 		await click(page, { x: 500, y: 320 })
 		await chooseDisc(page, '7a487c')
+		const first = await saveFile(page)
+		const second = await saveFile(page)
+		expect(Buffer.from(second.bytes).equals(Buffer.from(first.bytes))).toBe(true)
+	})
+})
+
+// ------------------------------------------ the font and the text colour travel (text-style)
+
+test.describe('The font and the text color of a shape travel in the file', () => {
+	/** Chooses a font through the toolbar of the selected shape. */
+	async function chooseFont(page: Page, key?: string): Promise<void> {
+		await page.getByTestId('text-font').click()
+		await page.getByTestId(key === undefined ? 'font-system' : `font-${key}`).click()
+	}
+
+	/** Chooses a text colour through the toolbar of the selected shape. */
+	async function chooseTextColor(page: Page, name: string): Promise<void> {
+		await page.getByTestId('text-color').click()
+		await page.getByTestId(`color-${name}`).click()
+	}
+
+	function firstFamily(stack: string | null): string {
+		return (stack ?? '').split(',')[0]?.replace(/["']/g, '').trim() ?? ''
+	}
+
+	function rgb(hex: string): string {
+		const value = hex.replace('#', '')
+		const [r, g, b] = [0, 2, 4].map((i) => Number.parseInt(value.slice(i, i + 2), 16))
+		return `rgb(${r}, ${g}, ${b})`
+	}
+
+	test('A font survives a save and an open', async ({ page }) => {
+		await fresh(page)
+		await seed(page, { shapes: [postIt('P', 300, 300, 200, 200, 'Plan')] })
+		await click(page, { x: 400, y: 400 })
+		await chooseFont(page, 'caveat')
+		const file = await saveFile(page)
+		const opened = await openFile(page, file.bytes, file.name)
+		expect((await readShape(opened, 'P')).font).toBe('caveat')
+		expect(firstFamily(await fontFamilyOf(opened, 'P'))).toBe('Caveat')
+		await click(opened, { x: 400, y: 400 })
+		await opened.getByTestId('text-font').click()
+		await expect(opened.getByTestId('font-caveat')).toHaveAttribute('aria-pressed', 'true')
+	})
+
+	test('A text color survives a save and an open', async ({ page }) => {
+		await fresh(page)
+		await seed(page, { shapes: [{ ...turf('T', 300, 300, 300, 120), text: 'Zone' }] })
+		await click(page, { x: 450, y: 360 })
+		await chooseTextColor(page, '7a487c')
+		const file = await saveFile(page)
+		const opened = await openFile(page, file.bytes, file.name)
+		expect((await readShape(opened, 'T')).textColor).toBe('#7a487c')
+		expect(await textColorOf(opened, 'T')).toBe(rgb('7a487c'))
+		await click(opened, { x: 450, y: 360 })
+		await opened.getByTestId('text-color').click()
+		await expect(opened.getByTestId('color-7a487c')).toHaveAttribute('aria-pressed', 'true')
+	})
+
+	test('A shape with no style writes no field', async ({ page }) => {
+		await fresh(page)
+		await seed(page, { shapes: [] })
+		await createShape(page, 'base', { x: 300, y: 300 })
+		await createShape(page, 'crewBar', { x: 300, y: 300 })
+		await createShape(page, 'postIt', { x: 800, y: 400 })
+		await createShape(page, 'avatar', { x: 1000, y: 500 })
+		const shapes = readTtufx((await saveFile(page)).bytes).document.shapes as {
+			font?: string
+			textColor?: string
+		}[]
+		expect(shapes.length).toBeGreaterThanOrEqual(4)
+		for (const shape of shapes) {
+			expect(shape.font, JSON.stringify(shape)).toBeUndefined()
+			expect(shape.textColor, JSON.stringify(shape)).toBeUndefined()
+		}
+	})
+
+	test('Choosing System removes the font field', async ({ page }) => {
+		await fresh(page)
+		await seed(page, { shapes: [bar('C', undefined, 400, 300, 300, 44)] })
+		await click(page, { x: 500, y: 320 })
+		await chooseFont(page, 'lora')
+		await chooseFont(page)
+		const shapes = readTtufx((await saveFile(page)).bytes).document.shapes as { font?: string }[]
+		expect(shapes[0]?.font).toBeUndefined()
+	})
+
+	test('Choosing Automatic removes the text color field', async ({ page }) => {
+		await fresh(page)
+		await seed(page, { shapes: [bar('C', undefined, 400, 300, 300, 44)] })
+		await click(page, { x: 500, y: 320 })
+		await chooseTextColor(page, '7a487c')
+		await chooseTextColor(page, 'automatic')
+		const shapes = readTtufx((await saveFile(page)).bytes).document.shapes as {
+			textColor?: string
+		}[]
+		expect(shapes[0]?.textColor).toBeUndefined()
+	})
+
+	test('A font the page does not know is kept', async ({ page }) => {
+		await fresh(page)
+		const doc = { shapes: [{ ...postIt('P', 300, 300, 200, 200), font: 'no-such-font' }] }
+		const opened = await openFile(page, buildTtufx({ document: doc }))
+		const saved = readTtufx((await saveFile(opened)).bytes)
+		expect((saved.document.shapes[0] as { font?: string }).font).toBe('no-such-font')
+	})
+
+	test('A text color read from a file is kept and drawn', async ({ page }) => {
+		await fresh(page)
+		const doc = {
+			shapes: [{ ...turf('T', 300, 300, 300, 120), text: 'Zone', textColor: '#123456' }],
+		}
+		const opened = await openFile(page, buildTtufx({ document: doc }))
+		expect(await textColorOf(opened, 'T')).toBe(rgb('123456'))
+		const saved = readTtufx((await saveFile(opened)).bytes)
+		expect((saved.document.shapes[0] as { textColor?: string }).textColor).toBe('#123456')
+	})
+
+	test('A document with no style is written as before', async ({ page }) => {
+		await fresh(page)
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100),
+				bar('C', 'A', 150, 150, 200, 44),
+				postIt('P', 600, 300, 200, 200, 'Plan'),
+			],
+		})
+		const first = await saveFile(page)
+		const second = await saveFile(page)
+		for (const shape of readTtufx(first.bytes).document.shapes as {
+			font?: string
+			textColor?: string
+		}[]) {
+			expect(shape.font, JSON.stringify(shape)).toBeUndefined()
+			expect(shape.textColor, JSON.stringify(shape)).toBeUndefined()
+		}
+		expect(Buffer.from(second.bytes).equals(Buffer.from(first.bytes))).toBe(true)
+	})
+
+	test('Saving a style is repeatable', async ({ page }) => {
+		await fresh(page)
+		await seed(page, {
+			shapes: [
+				{ ...postIt('P', 600, 300, 200, 200, 'Plan'), font: 'caveat', textColor: '#7a487c' },
+			],
+		})
 		const first = await saveFile(page)
 		const second = await saveFile(page)
 		expect(Buffer.from(second.bytes).equals(Buffer.from(first.bytes))).toBe(true)

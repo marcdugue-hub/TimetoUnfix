@@ -5,6 +5,7 @@ import {
 	click,
 	dragShapeBy,
 	editingId,
+	fontFamilyOf,
 	make,
 	moveTo,
 	openEditor,
@@ -19,6 +20,7 @@ import {
 	screenBox,
 	seed,
 	selectedIds,
+	textColorOf,
 	toScreen,
 } from './helpers'
 
@@ -117,6 +119,8 @@ test.describe('Selecting one Base shows its toolbar', () => {
 			...KIND_KEYS.map((k) => `base-kind-${k}`),
 			...FILL_KEYS.map((f) => `base-fill-${f}`),
 			'shape-icon-color',
+			'text-font',
+			'text-color',
 		])
 		await expectAbove(page, 'A')
 	})
@@ -180,8 +184,8 @@ test.describe('Selecting one Base shows its toolbar', () => {
 		await seed(page, { shapes: [shaped('A', 100, 100, 416, 400)] })
 		await selectBase(page)
 		const buttons = toolbar(page).locator('button')
-		await expect(buttons).toHaveCount(12)
-		for (let i = 0; i < 12; i++) {
+		await expect(buttons).toHaveCount(14)
+		for (let i = 0; i < 14; i++) {
 			const button = buttons.nth(i)
 			const label = (await button.getAttribute('aria-label'))?.trim()
 			expect(label).not.toBe('')
@@ -554,8 +558,9 @@ test.describe('The Base toolbar holds the icon color sub-menu', () => {
 		const ids = await toolbar(page)
 			.locator('button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
-		expect(ids).toHaveLength(12)
-		expect(ids.at(-1)).toBe('shape-icon-color')
+		expect(ids).toHaveLength(14)
+		// The two text sub-menus come after the icon colour (`text-style`).
+		expect(ids.slice(-3)).toEqual(['shape-icon-color', 'text-font', 'text-color'])
 		expect(ids.indexOf('shape-icon-color')).toBeGreaterThan(
 			ids.indexOf(`base-fill-${FILL_KEYS.at(-1)}`),
 		)
@@ -638,5 +643,70 @@ test.describe('The Base toolbar holds the icon color sub-menu', () => {
 		expect((await readShape(page, 'A')).fill).toBeUndefined()
 		expect(await pressed(page, 'base-fill-')).toEqual(['base-fill-none'])
 		await expect(page.getByTestId('base-fill-none')).toHaveAttribute('aria-pressed', 'true')
+	})
+})
+
+// ------------------------------------ the font and the text colour of the label (text-style)
+
+function rgb(hex: string): string {
+	const value = hex.replace('#', '')
+	const [r, g, b] = [0, 2, 4].map((i) => Number.parseInt(value.slice(i, i + 2), 16))
+	return `rgb(${r}, ${g}, ${b})`
+}
+
+function firstFamily(stack: string | null): string {
+	return (stack ?? '').split(',')[0]?.replace(/["']/g, '').trim() ?? ''
+}
+
+test.describe('The Base toolbar holds the font and the text color sub-menus', () => {
+	test.beforeEach(async ({ page }) => {
+		await seed(page, { shapes: [shaped('A', 100, 100, 416, 400, { text: 'Payments' })] })
+		await selectBase(page)
+	})
+
+	test('The Base toolbar holds the font and text color buttons', async ({ page }) => {
+		const ids = await toolbar(page)
+			.locator('button')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
+		expect(ids.slice(-2)).toEqual(['text-font', 'text-color'])
+		expect(ids.at(-3)).toBe('shape-icon-color')
+	})
+
+	test('Choosing a font changes the label of the Base', async ({ page }) => {
+		await page.getByTestId('text-font').click()
+		await page.getByTestId('font-caveat').click()
+		expect(firstFamily(await fontFamilyOf(page, 'A'))).toBe('Caveat')
+		expect(await selectedIds(page)).toEqual(['A'])
+	})
+
+	test('Choosing a text color changes the label of the Base', async ({ page }) => {
+		await page.getByTestId('text-color').click()
+		await page.getByTestId('color-7a487c').click()
+		expect(await textColorOf(page, 'A')).toBe(rgb('7a487c'))
+	})
+
+	test('Automatic gives the label its kind color', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ ...shaped('A', 100, 100, 416, 400, { text: 'Payments' }), textColor: '#7a487c' }],
+		})
+		await selectBase(page)
+		expect(await textColorOf(page, 'A')).toBe(rgb('7a487c'))
+		await page.getByTestId('text-color').click()
+		await page.getByTestId('color-automatic').click()
+		expect(await textColorOf(page, 'A')).toBe(rgb('000000'))
+		expect((await readShape(page, 'A')).textColor).toBeUndefined()
+	})
+
+	test('The two buttons change no fill', async ({ page }) => {
+		const before = await readShape(page, 'A')
+		await page.getByTestId('text-font').click()
+		await page.getByTestId('font-lora').click()
+		await page.getByTestId('text-color').click()
+		await page.getByTestId('color-7a487c').click()
+		const after = await readShape(page, 'A')
+		expect(after.fill).toBeUndefined()
+		expect(after.kind).toBe(before.kind)
+		expect(after.iconFill).toBe(before.iconFill)
+		expect(after.id).toBe(before.id)
 	})
 })

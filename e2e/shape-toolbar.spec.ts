@@ -5,6 +5,7 @@ import {
 	buildTtufx,
 	click,
 	editingId,
+	fontFamilyOf,
 	make,
 	moveTo,
 	openEditor,
@@ -19,6 +20,7 @@ import {
 	screenBox,
 	seed,
 	selectedIds,
+	textColorOf,
 	toScreen,
 	turf,
 	undo,
@@ -46,6 +48,8 @@ const toolbar = (page: Page) => page.getByTestId('shape-toolbar')
 const palette = (page: Page) => page.getByTestId('color-palette')
 const trigger = (page: Page) => page.getByTestId('shape-icon-color')
 const button = (page: Page, hex: string) => page.getByTestId(`color-${hex}`)
+
+const fontMenu = (page: Page) => page.getByTestId('font-menu')
 
 /** The box of the shape toolbar in client pixels. */
 async function toolbarBox(page: Page) {
@@ -95,7 +99,7 @@ test.describe('Selecting one Crew, Forum or Turf shows its toolbar', () => {
 		const ids = await toolbar(page)
 			.locator('button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
-		expect(ids).toEqual(['shape-icon-color'])
+		expect(ids).toEqual(['shape-icon-color', 'text-font', 'text-color'])
 		await expectAbove(page, 'C')
 	})
 
@@ -158,7 +162,7 @@ test.describe('Selecting one Crew, Forum or Turf shows its toolbar', () => {
 		})
 		await select(page, 'C')
 		const buttons = toolbar(page).locator('button')
-		await expect(buttons).toHaveCount(1)
+		await expect(buttons).toHaveCount(3)
 		for (let i = 0; i < (await buttons.count()); i++) {
 			const one = buttons.nth(i)
 			const label = (await one.getAttribute('aria-label'))?.trim()
@@ -549,5 +553,104 @@ test.describe('The disc color is chosen among twelve swatches', () => {
 		await select(page, 'W')
 		await openPalette(page)
 		expect(await pressedSwatches(page)).toEqual(['color-ffffff'])
+	})
+})
+
+// ------------------------------------ the font and the text colour of the label (text-style)
+
+function rgb(hex: string): string {
+	const value = hex.replace('#', '')
+	const [r, g, b] = [0, 2, 4].map((i) => Number.parseInt(value.slice(i, i + 2), 16))
+	return `rgb(${r}, ${g}, ${b})`
+}
+
+function firstFamily(stack: string | null): string {
+	return (stack ?? '').split(',')[0]?.replace(/["']/g, '').trim() ?? ''
+}
+
+/** Selects a shape with a press at a client-neutral document point. */
+async function selectShape(page: Page, id: string): Promise<void> {
+	const s = await readShape(page, id)
+	await click(page, { x: s.x + s.w / 2, y: s.y + s.h / 2 })
+	expect(await selectedIds(page)).toEqual([id])
+}
+
+test.describe('The shape toolbar holds the font and the text color sub-menus', () => {
+	test.beforeEach(async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewGovernance', x: 200, y: 300, w: 452, h: 44, text: 'Ops' }],
+		})
+		await selectShape(page, 'C')
+	})
+
+	test('The shape toolbar holds the three sub-menus', async ({ page }) => {
+		const ids = await toolbar(page)
+			.locator('button')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
+		expect(ids).toEqual(['shape-icon-color', 'text-font', 'text-color'])
+	})
+
+	test('Choosing a font changes the label', async ({ page }) => {
+		await page.getByTestId('text-font').click()
+		await page.getByTestId('font-lora').click()
+		expect(firstFamily(await fontFamilyOf(page, 'C'))).toBe('Lora')
+		expect(await selectedIds(page)).toEqual(['C'])
+	})
+
+	test('Choosing a text color changes the label', async ({ page }) => {
+		await page.getByTestId('text-color').click()
+		await page.getByTestId('color-7a487c').click()
+		expect(await textColorOf(page, 'C')).toBe(rgb('7a487c'))
+	})
+
+	test('Automatic gives the label its kind color', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{
+					id: 'P',
+					kind: 'crewPlatform',
+					x: 200,
+					y: 300,
+					w: 452,
+					h: 44,
+					text: 'Ops',
+					textColor: '#7a487c',
+				},
+			],
+		})
+		await selectShape(page, 'P')
+		expect(await textColorOf(page, 'P')).toBe(rgb('7a487c'))
+		await page.getByTestId('text-color').click()
+		await page.getByTestId('color-automatic').click()
+		expect(await textColorOf(page, 'P')).toBe(rgb('000000'))
+	})
+
+	test('The three sub-menus are independent', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'P', kind: 'crewPlatform', x: 200, y: 300, w: 452, h: 44, text: 'Ops' }],
+		})
+		await selectShape(page, 'P')
+		await page.getByTestId('text-color').click()
+		await page.getByTestId('color-7a487c').click()
+		await page.getByTestId('text-font').click()
+		await page.getByTestId('font-caveat').click()
+		await page.getByTestId('shape-icon-color').click()
+		await page.getByTestId('color-000000').click()
+
+		await page.getByTestId('text-color').click()
+		expect(await pressedSwatches(page)).toEqual(['color-7a487c'])
+		await page.keyboard.press('Escape')
+		await page.getByTestId('text-font').click()
+		expect(
+			await fontMenu(page)
+				.locator('button[aria-pressed="true"]')
+				.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid'))),
+		).toEqual(['font-caveat'])
+		await page.keyboard.press('Escape')
+		await page.getByTestId('shape-icon-color').click()
+		expect(await pressedSwatches(page)).toEqual(['color-000000'])
+		expect(firstFamily(await fontFamilyOf(page, 'P'))).toBe('Caveat')
+		expect(await textColorOf(page, 'P')).toBe(rgb('7a487c'))
+		expect((await readShape(page, 'P')).iconFill).toBe('#000000')
 	})
 })

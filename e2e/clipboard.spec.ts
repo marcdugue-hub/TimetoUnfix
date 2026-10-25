@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { SYSTEM_STACK } from '../src/app/text/fonts'
 import type { Document, Group, Input, Shape } from '../src/core-pkg/board'
 import {
 	armTool,
@@ -16,6 +17,7 @@ import {
 	editingId,
 	editorText,
 	eventLog,
+	fontFamilyOf,
 	fontSizeOf,
 	freeText,
 	keyCanceled,
@@ -40,6 +42,7 @@ import {
 	seed,
 	selectedIds,
 	setCamera,
+	textColorOf,
 	toScreen,
 	turf,
 	undo,
@@ -47,6 +50,7 @@ import {
 	watchClipboard,
 } from './helpers'
 
+const SYSTEM_FIRST = SYSTEM_STACK
 const A_OUTLINE = { x: 100, y: 200 }
 const ON_F1 = { x: 750, y: 520 }
 const ON_F2 = { x: 950, y: 520 }
@@ -974,5 +978,114 @@ test.describe('A copy keeps the disc color', () => {
 				.locator('button[aria-pressed="true"]')
 				.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid'))),
 		).toEqual(['color-ffffff'])
+	})
+})
+
+// ------------------------------------------ the font and the text color of a copy (text-style)
+
+function firstFamily(stack: string | null): string {
+	return (stack ?? '').split(',')[0]?.replace(/["']/g, '').trim() ?? ''
+}
+
+function rgb(hex: string): string {
+	const value = hex.replace('#', '')
+	const [r, g, b] = [0, 2, 4].map((i) => Number.parseInt(value.slice(i, i + 2), 16))
+	return `rgb(${r}, ${g}, ${b})`
+}
+
+test.describe('A copy keeps the font and the text color', () => {
+	test('A duplicate keeps the font and the color', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{ ...postIt('P', 300, 300, 200, 200, 'Plan'), font: 'caveat', textColor: '#7a487c' },
+			],
+		})
+		await click(page, { x: 400, y: 400 })
+		const before = await readShapes(page)
+		await duplicateShortcut(page)
+		const [copy] = await addedSince(page, before)
+		expect(copy).toMatchObject({ font: 'caveat', textColor: '#7a487c' })
+		if (!copy) throw new Error('no copy')
+		expect(firstFamily(await fontFamilyOf(page, copy.id))).toBe('Caveat')
+		expect(await textColorOf(page, copy.id)).toBe(rgb('7a487c'))
+	})
+
+	test('The copy holds the font and the color', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{
+					id: 'C',
+					kind: 'crewGovernance',
+					x: 300,
+					y: 300,
+					w: 452,
+					h: 44,
+					text: 'Ops',
+					font: 'lora',
+					textColor: '#7a487c',
+				},
+			],
+		})
+		await click(page, { x: 500, y: 320 })
+		await copyShortcut(page)
+		const fragment = await copiedFragment(page)
+		expect(fragment?.shapes[0]).toMatchObject({ font: 'lora', textColor: '#7a487c' })
+	})
+
+	test('A pasted shape keeps the font and the color', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{
+					...base('A', 100, 100, 200, 200),
+					font: 'caveat',
+					textColor: '#7a487c',
+					text: 'Sales',
+				},
+			],
+		})
+		await click(page, outlineOf(await readShape(page, 'A')))
+		await copyShortcut(page)
+		await click(page, EMPTY)
+		await hover(page, { x: 800, y: 500 })
+		const before = await readShapes(page)
+		await pasteShortcut(page)
+		const [copy] = await addedSince(page, before)
+		if (!copy) throw new Error('no copy was pasted')
+		expect(firstFamily(await fontFamilyOf(page, copy.id))).toBe('Caveat')
+		expect(await textColorOf(page, copy.id)).toBe(rgb('7a487c'))
+	})
+
+	test('A copy does not change the original', async ({ page }) => {
+		await seed(page, { shapes: [{ ...bar('C', undefined, 300, 300, 300, 44), text: 'Ops' }] })
+		await click(page, { x: 400, y: 320 })
+		const before = await readShapes(page)
+		await duplicateShortcut(page)
+		const [copy] = await addedSince(page, before)
+		if (!copy) throw new Error('no copy')
+		await page.getByTestId('text-font').click()
+		await page.getByTestId('font-caveat').click()
+		await page.getByTestId('text-color').click()
+		await page.getByTestId('color-000000').click()
+		const original = await readShape(page, 'C')
+		expect(original.font).toBeUndefined()
+		expect(original.textColor).toBeUndefined()
+		expect(firstFamily(await fontFamilyOf(page, 'C'))).toBe(firstFamily(SYSTEM_FIRST))
+		expect((await readShape(page, copy.id)).font).toBe('caveat')
+	})
+
+	test('A shape with no style copies as none', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 300, 300, 200, 200, 'Plan')] })
+		await click(page, { x: 400, y: 400 })
+		await copyShortcut(page)
+		await click(page, EMPTY)
+		await hover(page, { x: 800, y: 500 })
+		const before = await readShapes(page)
+		await pasteShortcut(page)
+		const [copy] = await addedSince(page, before)
+		if (!copy) throw new Error('no copy was pasted')
+		expect(copy.font).toBeUndefined()
+		expect(copy.textColor).toBeUndefined()
+		expect(firstFamily(await fontFamilyOf(page, copy.id))).toBe(firstFamily(SYSTEM_FIRST))
+		expect(await textColorOf(page, copy.id)).toBe(rgb('1f1f1f'))
 	})
 })

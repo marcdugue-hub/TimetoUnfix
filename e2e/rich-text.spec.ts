@@ -5,6 +5,7 @@ import {
 	editingId,
 	editorSelection,
 	editorText,
+	fontFamilyOfEditor,
 	freeText,
 	modifier,
 	openEditor,
@@ -16,6 +17,7 @@ import {
 	seed,
 	selectedIds,
 	setCamera,
+	textColorOfEditor,
 	wheel,
 } from './helpers'
 
@@ -672,5 +674,66 @@ test.describe('The free text uses the formatting of a post-it', () => {
 		await page.keyboard.type('Plan')
 		expect(await leaveFree(page)).toBe('Plan')
 		expect(await selectedIds(page)).toEqual(['T'])
+	})
+})
+
+// ---------------------------------------------- the first group: font and text colour
+
+/** Chooses a font in the first group of the text toolbar. */
+async function chooseFont(page: Page, key: string): Promise<void> {
+	await page.getByTestId('text-font').click()
+	await page.getByTestId(`font-${key}`).click()
+}
+
+/** Chooses a text colour in the first group of the text toolbar. */
+async function chooseTextColor(page: Page, hex: string): Promise<void> {
+	await page.getByTestId('text-color').click()
+	await page.getByTestId(`color-${hex}`).click()
+}
+
+/** The first family of a computed `font-family`. */
+function firstFamily(stack: string | null): string {
+	return (stack ?? '').split(',')[0]?.replace(/["']/g, '').trim() ?? ''
+}
+
+test.describe('A formatting toolbar while editing', () => {
+	test('The text toolbar holds the font and the text color', async ({ page }) => {
+		await open(page)
+		const ids = await toolbar(page)
+			.locator('button')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid') ?? '').filter(Boolean))
+		expect(ids.slice(0, 2)).toEqual(['text-font', 'text-color'])
+		expect(ids[2]).toBe('toolbar-bold')
+	})
+
+	test('A font chosen while editing shows at once', async ({ page }) => {
+		await open(page)
+		await page.keyboard.type('Plan')
+		await chooseFont(page, 'caveat')
+		expect(firstFamily(await fontFamilyOfEditor(page))).toBe('Caveat')
+		expect(await editingId(page)).toBe('P')
+		expect(await editorText(page)).toBe('Plan')
+	})
+
+	test('A text color chosen while editing shows at once', async ({ page }) => {
+		await open(page)
+		await page.keyboard.type('Plan')
+		await chooseTextColor(page, '7a487c')
+		expect(await textColorOfEditor(page)).toBe('rgb(122, 72, 124)')
+		expect(await editingId(page)).toBe('P')
+		expect(await editorText(page)).toBe('Plan')
+	})
+
+	test('A style choice keeps the selection', async ({ page }) => {
+		await open(page)
+		await page.keyboard.type('Plan')
+		// The text toolbar pressed before this one kept the selection; select all of "Plan".
+		await page.keyboard.press(`${await modifier(page)}+a`)
+		const before = await editorSelection(page)
+		expect(before?.text).toBe('Plan')
+		await chooseFont(page, 'lora')
+		expect(await editorSelection(page)).toEqual(before)
+		await expect(toolbar(page)).toBeVisible()
+		expect(firstFamily(await fontFamilyOfEditor(page))).toBe('Lora')
 	})
 })

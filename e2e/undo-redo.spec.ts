@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
+import { SYSTEM_STACK } from '../src/app/text/fonts'
 import type { Document, Group, Shape } from '../src/core-pkg/board'
 import {
 	armTool,
@@ -20,6 +21,7 @@ import {
 	editingId,
 	editorSelection,
 	editorText,
+	fontFamilyOf,
 	modifier,
 	moveTo,
 	openEditor,
@@ -41,6 +43,8 @@ import {
 	release,
 	seed,
 	selectedIds,
+	textColorOf,
+	turf,
 	undo,
 	WORLD,
 	watchClipboard,
@@ -1389,5 +1393,200 @@ test.describe('Changing the disc color is one undo step', () => {
 		expect(crew.y).toBeCloseTo(470, 3)
 		expect(await drawnOrder(page)).toEqual(['A', 'C'])
 		await expect(page.getByTestId('shape-A')).toHaveAttribute('data-icon-fill', '#ffffff')
+	})
+})
+
+// ------------------------------- the font and the text colour are one step each (text-style)
+
+/** Chooses a font through the toolbar of the selected shape. */
+async function chooseFont(page: Page, key?: string): Promise<void> {
+	await page.getByTestId('text-font').click()
+	await page.getByTestId(key === undefined ? 'font-system' : `font-${key}`).click()
+}
+
+/** Chooses a text colour through the toolbar of the selected shape. */
+async function chooseTextColor(page: Page, name: string): Promise<void> {
+	await page.getByTestId('text-color').click()
+	await page.getByTestId(`color-${name}`).click()
+}
+
+function firstFamily(stack: string | null): string {
+	return (stack ?? '').split(',')[0]?.replace(/["']/g, '').trim() ?? ''
+}
+
+function rgb(hex: string): string {
+	const value = hex.replace('#', '')
+	const [r, g, b] = [0, 2, 4].map((i) => Number.parseInt(value.slice(i, i + 2), 16))
+	return `rgb(${r}, ${g}, ${b})`
+}
+
+test.describe('Changing the font or the text color is one undo step', () => {
+	test.beforeEach(async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 300, 250, 200, 200, 'Plan')] })
+		await click(page, { x: 400, y: 350 })
+		expect(await selectedIds(page)).toEqual(['P'])
+	})
+
+	test('Undo gives back the previous font', async ({ page }) => {
+		await chooseFont(page, 'caveat')
+		expect((await readShape(page, 'P')).font).toBe('caveat')
+		await undo(page)
+		expect((await readShape(page, 'P')).font).toBeUndefined()
+		expect(firstFamily(await fontFamilyOf(page, 'P'))).toBe(firstFamily(SYSTEM_STACK))
+	})
+
+	test('Redo gives back the new font', async ({ page }) => {
+		await chooseFont(page, 'caveat')
+		await undo(page)
+		await redo(page)
+		expect(firstFamily(await fontFamilyOf(page, 'P'))).toBe('Caveat')
+	})
+
+	test('Undo gives back the previous text color', async ({ page }) => {
+		await seed(page, { shapes: [{ ...turf('T', 300, 200, 300, 120), text: 'Zone' }] })
+		await click(page, { x: 450, y: 260 })
+		await chooseTextColor(page, '7a487c')
+		expect(await textColorOf(page, 'T')).toBe(rgb('7a487c'))
+		await undo(page)
+		expect((await readShape(page, 'T')).textColor).toBeUndefined()
+		expect(await textColorOf(page, 'T')).toBe(rgb('000000'))
+	})
+
+	test('Redo gives back the new text color', async ({ page }) => {
+		await seed(page, { shapes: [{ ...turf('T', 300, 200, 300, 120), text: 'Zone' }] })
+		await click(page, { x: 450, y: 260 })
+		await chooseTextColor(page, '7a487c')
+		await undo(page)
+		await redo(page)
+		expect(await textColorOf(page, 'T')).toBe(rgb('7a487c'))
+	})
+
+	test('Undo of Automatic gives the color back', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ ...postIt('P', 300, 250, 200, 200, 'Plan'), textColor: '#7a487c' }],
+		})
+		await click(page, { x: 400, y: 350 })
+		await chooseTextColor(page, 'automatic')
+		expect((await readShape(page, 'P')).textColor).toBeUndefined()
+		await undo(page)
+		expect(await textColorOf(page, 'P')).toBe(rgb('7a487c'))
+		await redo(page)
+		expect((await readShape(page, 'P')).textColor).toBeUndefined()
+	})
+
+	test('A font change and a text color change are two steps', async ({ page }) => {
+		await chooseFont(page, 'caveat')
+		await chooseTextColor(page, '7a487c')
+		await undo(page)
+		expect((await readShape(page, 'P')).textColor).toBeUndefined()
+		expect((await readShape(page, 'P')).font).toBe('caveat')
+		await undo(page)
+		expect((await readShape(page, 'P')).font).toBeUndefined()
+	})
+
+	test('The current font is no step', async ({ page }) => {
+		await page.getByTestId('text-font').click()
+		await page.getByTestId('font-caveat').click()
+		await page.getByTestId('text-font').click()
+		await page.getByTestId('font-caveat').click()
+		await undo(page)
+		expect((await readShape(page, 'P')).font).toBeUndefined()
+	})
+
+	test('The current text color is no step', async ({ page }) => {
+		await seed(page, { shapes: [{ id: 'C', kind: 'crewBar', x: 300, y: 300, w: 452, h: 44 }] })
+		await click(page, { x: 500, y: 320 })
+		await chooseTextColor(page, '7a487c')
+		await chooseTextColor(page, '7a487c')
+		await undo(page)
+		expect((await readShape(page, 'C')).textColor).toBeUndefined()
+	})
+
+	test('Opening a menu is no step', async ({ page }) => {
+		await seed(page, { shapes: [] })
+		await createShape(page, 'turf', { x: 500, y: 300 })
+		const id = (await selectedIds(page))[0] ?? ''
+		await page.getByTestId('text-font').click()
+		await page.keyboard.press('Escape')
+		await page.getByTestId('text-color').click()
+		await page.keyboard.press('Escape')
+		await undo(page)
+		expect((await readShapes(page)).map((s) => s.id)).not.toContain(id)
+	})
+
+	test('A font change during an edit session is its own step', async ({ page }) => {
+		const at = await page.evaluate((p) => window.__e2e?.toScreen(p) ?? { x: 0, y: 0 }, {
+			x: 400,
+			y: 350,
+		})
+		await page.mouse.dblclick(at.x, at.y)
+		await expect(page.getByTestId('text-editor-input')).toBeVisible()
+		await chooseFont(page, 'caveat')
+		await page.keyboard.type('s')
+		await page.keyboard.press('Escape')
+		expect(firstFamily(await fontFamilyOf(page, 'P'))).toBe('Caveat')
+		await undo(page)
+		expect((await readShape(page, 'P')).text).toBe('Plan')
+		expect((await readShape(page, 'P')).font).toBe('caveat')
+		await undo(page)
+		expect((await readShape(page, 'P')).font).toBeUndefined()
+	})
+
+	test('The undo shortcut acts on the typing while a style change is in the history', async ({
+		page,
+	}) => {
+		await seed(page, { shapes: [postIt('P', 300, 250, 200, 200, 'a')] })
+		const at = await page.evaluate((p) => window.__e2e?.toScreen(p) ?? { x: 0, y: 0 }, {
+			x: 400,
+			y: 350,
+		})
+		await page.mouse.dblclick(at.x, at.y)
+		await expect(page.getByTestId('text-editor-input')).toBeVisible()
+		await chooseFont(page, 'caveat')
+		await page.keyboard.type('bc')
+		await page.keyboard.press(`${await modifier(page)}+z`)
+		expect(await editingId(page)).toBe('P')
+		expect(await editorText(page)).toBe('a')
+		expect((await readShape(page, 'P')).font).toBe('caveat')
+	})
+
+	test('Undo of a style change keeps the other fields and the paint order', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 416, 400),
+				{
+					id: 'C',
+					kind: 'crewGovernance',
+					parent: 'A',
+					x: 150,
+					y: 150,
+					w: 452,
+					h: 44,
+					text: 'Ops',
+				},
+			],
+		})
+		const crew = await readShape(page, 'C')
+		const order = await drawnOrder(page)
+		await click(page, outlineOf(await readShape(page, 'A')))
+		await chooseFont(page, 'caveat')
+		await chooseTextColor(page, '7a487c')
+		await undo(page)
+		await undo(page)
+		expect((await readShape(page, 'A')).font).toBeUndefined()
+		expect((await readShape(page, 'A')).textColor).toBeUndefined()
+		const after = await readShape(page, 'C')
+		expect(after.parent).toBe('A')
+		expect(after.x).toBe(crew.x)
+		expect(after.y).toBe(crew.y)
+		expect(await drawnOrder(page)).toEqual(order)
+	})
+
+	test('A no-step style press keeps the redo stack', async ({ page }) => {
+		await chooseFont(page, 'caveat')
+		await undo(page)
+		await chooseFont(page)
+		await redo(page)
+		expect(firstFamily(await fontFamilyOf(page, 'P'))).toBe('Caveat')
 	})
 })
