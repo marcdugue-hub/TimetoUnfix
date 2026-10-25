@@ -100,6 +100,8 @@ describe('The toolbar commands', () => {
 		'toolbar.memberNonOverlap',
 		'toolbar.scaleMembers',
 		'toolbar.shadows',
+		'toolbar.grid',
+		'toolbar.snap',
 		'toolbar.language',
 	] as const
 
@@ -111,20 +113,26 @@ describe('The toolbar commands', () => {
 		}
 	})
 
-	it('gives the four switches different names', () => {
+	it('gives the six switch names different names', () => {
 		for (const language of ['en', 'fr'] as const) {
 			const names = [
 				dictionaries[language]['toolbar.nonOverlap'],
 				dictionaries[language]['toolbar.memberNonOverlap'],
 				dictionaries[language]['toolbar.scaleMembers'],
 				dictionaries[language]['toolbar.shadows'],
+				dictionaries[language]['toolbar.grid'],
+				dictionaries[language]['toolbar.snap'],
 			]
-			expect(new Set(names).size, language).toBe(4)
+			expect(new Set(names).size, language).toBe(6)
 		}
 		expect(dictionaries.en['toolbar.nonOverlap']).toBe('Bases do not overlap')
 		expect(dictionaries.en['toolbar.memberNonOverlap']).toBe('Resizing stops at other Bases')
 		expect(dictionaries.en['toolbar.scaleMembers']).toBe('Scale members with the Base')
 		expect(dictionaries.en['toolbar.shadows']).toBe('Shapes cast a shadow')
+		expect(dictionaries.en['toolbar.grid']).toBe('Show the grid')
+		expect(dictionaries.en['toolbar.snap']).toBe('Snap to the grid')
+		expect(dictionaries.fr['toolbar.grid']).toBe('Afficher la grille')
+		expect(dictionaries.fr['toolbar.snap']).toBe('Aligner sur la grille')
 	})
 
 	it('has no word for the state of a switch: the icon shows it', () => {

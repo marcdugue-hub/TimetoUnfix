@@ -26,6 +26,7 @@ import {
 	readAssets,
 	readCamera,
 	readDocument,
+	readGrid,
 	readHistory,
 	readShape,
 	readShapes,
@@ -695,6 +696,36 @@ test.describe('The document settings are written in the file', () => {
 			'false',
 		)
 		await expect(scaleSwitch(opened)).toHaveAttribute('aria-checked', 'true')
+	})
+
+	test('The grid and snap settings survive a save and an open', async ({ page }) => {
+		await seed(page, { shapes: [bar('f', undefined, 100, 100, 100, 40)] })
+		await page.getByTestId('grid-toggle').click()
+		await page.getByTestId('snap-toggle').click()
+		const saved = await saveFile(page)
+		expect(readTtufx(saved.bytes).document.settings).toMatchObject({ grid: true, snap: true })
+		const opened = await openFile(page, saved.bytes, saved.name)
+		await expect(alert(opened)).toHaveCount(0)
+		await expect(opened.getByTestId('grid-toggle')).toHaveAttribute('aria-checked', 'true')
+		await expect(opened.getByTestId('snap-toggle')).toHaveAttribute('aria-checked', 'true')
+		expect((await readGrid(opened)).display).not.toBe('none')
+		await drag(opened, { x: 150, y: 120 }, { x: 163, y: 127 })
+		expect(await readShape(opened, 'f')).toMatchObject({ x: 120, y: 100 })
+	})
+
+	test('A file without the grid and snap settings opens with them off', async ({ page }) => {
+		// A document written before the two settings existed.
+		const document = JSON.stringify({
+			shapes: [{ id: 'f', kind: 'crewBar', x: 100, y: 100, w: 100, h: 40 }],
+			settings: { nonOverlap: true, memberNonOverlap: true, scaleMembers: true, shadows: true },
+		})
+		const opened = await openFile(page, buildTtufx({ document }))
+		await expect(alert(opened)).toHaveCount(0)
+		await expect(opened.getByTestId('grid-toggle')).toHaveAttribute('aria-checked', 'false')
+		await expect(opened.getByTestId('snap-toggle')).toHaveAttribute('aria-checked', 'false')
+		expect((await readGrid(opened)).display).toBe('none')
+		await drag(opened, { x: 150, y: 120 }, { x: 163, y: 127 })
+		expect(await readShape(opened, 'f')).toMatchObject({ x: 113, y: 107 })
 	})
 })
 

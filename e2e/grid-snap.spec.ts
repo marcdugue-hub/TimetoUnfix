@@ -1,0 +1,291 @@
+import type { Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
+import {
+	bar,
+	base,
+	boardChildren,
+	click,
+	copyShortcut,
+	drag,
+	duplicateShortcut,
+	gridIsBeforeShapes,
+	moveTo,
+	openEditor,
+	pasteShortcut,
+	pixelAt,
+	postIt,
+	press,
+	readCamera,
+	readDocument,
+	readGrid,
+	readShape,
+	readShapes,
+	release,
+	seed,
+	selectedIds,
+	setCamera,
+	toScreen,
+	turf,
+	wheel,
+} from './helpers'
+
+const gridToggle = (page: Page) => page.getByTestId('grid-toggle')
+const snapToggle = (page: Page) => page.getByTestId('snap-toggle')
+
+const mod = (v: number, m: number) => ((v % m) + m) % m
+
+/** The screen position of a dot centre of the pattern, modulo the tile. */
+function dotPhase(grid: Awaited<ReturnType<typeof readGrid>>): number {
+	const [tx] = grid.transform
+		.replace('translate(', '')
+		.replace(')', '')
+		.split(/[ ,]+/)
+		.map(Number)
+	return mod((tx ?? 0) + grid.cx, grid.width)
+}
+
+/** Moves the pointer over a document point without pressing, as before a paste. */
+async function hover(page: Page, at: { x: number; y: number }): Promise<void> {
+	const s = await toScreen(page, at)
+	await page.mouse.move(s.x, s.y)
+}
+
+test.beforeEach(async ({ page }) => {
+	await openEditor(page)
+})
+
+test.describe('The board draws a dot grid', () => {
+	test('The grid is off in a new document', async ({ page }) => {
+		await expect(gridToggle(page)).toHaveAttribute('aria-checked', 'false')
+		expect((await readDocument(page)).settings?.grid).toBe(false)
+		expect((await readGrid(page)).display).toBe('none')
+	})
+
+	test('The grid draws a dot at every grid point', async ({ page }) => {
+		await gridToggle(page).click()
+		const grid = await readGrid(page)
+		expect(grid.display).not.toBe('none')
+		expect(grid.width).toBeCloseTo(20, 6)
+		expect(grid.height).toBeCloseTo(20, 6)
+		expect(grid.cx).toBeCloseTo(10, 6)
+		expect(grid.cy).toBeCloseTo(10, 6)
+		expect(grid.r).toBeCloseTo(1.2, 6)
+		expect(grid.fill).toBe('#c4c4c4')
+		// At the default camera a dot centre is a multiple of 20 on the screen too.
+		expect(dotPhase(grid)).toBeCloseTo(0, 6)
+	})
+
+	test('The dots keep their size at every zoom', async ({ page }) => {
+		await gridToggle(page).click()
+		await setCamera(page, { x: 0, y: 0, zoom: 4 })
+		const grid = await readGrid(page)
+		expect(grid.r).toBeCloseTo(1.2, 6)
+		expect(grid.width).toBeCloseTo(80, 6)
+		expect(grid.height).toBeCloseTo(80, 6)
+		expect(dotPhase(grid)).toBeCloseTo(0, 6)
+	})
+
+	test('The dots follow a pan', async ({ page }) => {
+		await gridToggle(page).click()
+		await wheel(page, { x: 400, y: 300 }, { y: 37 })
+		const camera = await readCamera(page)
+		expect(camera.y).toBeCloseTo(37, 6)
+		const grid = await readGrid(page)
+		// The dot under a document point is still under it after the pan.
+		expect(dotPhase(grid)).toBeCloseTo(mod(-camera.y, grid.height), 6)
+	})
+
+	test('The dots follow a zoom', async ({ page }) => {
+		await gridToggle(page).click()
+		await setCamera(page, { x: 0, y: 0, zoom: 2 })
+		const grid = await readGrid(page)
+		expect(grid.width).toBeCloseTo(40, 6)
+		expect(grid.height).toBeCloseTo(40, 6)
+		expect(dotPhase(grid)).toBeCloseTo(0, 6)
+	})
+
+	test('The dots are hidden when their spacing is under 8 pixels', async ({ page }) => {
+		await gridToggle(page).click()
+		await setCamera(page, { x: 0, y: 0, zoom: 0.35 })
+		expect((await readGrid(page)).display).toBe('none')
+		await setCamera(page, { x: 0, y: 0, zoom: 0.4 })
+		const grid = await readGrid(page)
+		expect(grid.display).not.toBe('none')
+		expect(grid.width).toBeCloseTo(8, 6)
+	})
+
+	test('The grid is drawn under every shape', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('B', 100, 100),
+				bar('C', undefined, 700, 500, 100, 40),
+				turf('T', 900, 100, 200, 100),
+				postIt('P', 300, 600),
+			],
+		})
+		await gridToggle(page).click()
+		const children = await boardChildren(page)
+		expect(children[0]).toBe('defs')
+		expect(children[1]).toBe('grid-layer')
+		expect(await gridIsBeforeShapes(page)).toBe(true)
+	})
+
+	test('A Base with no fill shows the dots through it', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 400, 400)] })
+		const dot = await toScreen(page, { x: 500, y: 500 })
+		const off = await pixelAt(page, dot)
+		await gridToggle(page).click()
+		const on = await pixelAt(page, dot)
+		expect(on.r).toBeLessThan(off.r - 10)
+		expect(on.g).toBeLessThan(off.g - 10)
+		expect(on.b).toBeLessThan(off.b - 10)
+	})
+
+	test('The grid adds one pattern and no node per dot', async ({ page }) => {
+		await gridToggle(page).click()
+		for (const zoom of [0.5, 1, 4]) {
+			await setCamera(page, { x: 0, y: 0, zoom })
+			const grid = await readGrid(page)
+			expect(grid.patterns).toBe(1)
+			expect(grid.dots).toBe(1)
+		}
+	})
+})
+
+test.describe('The grid and the magnet are two independent document settings', () => {
+	test('Both settings are off in a new document', async ({ page }) => {
+		await expect(gridToggle(page)).toHaveAttribute('aria-checked', 'false')
+		await expect(snapToggle(page)).toHaveAttribute('aria-checked', 'false')
+		const settings = (await readDocument(page)).settings
+		expect(settings?.grid).toBe(false)
+		expect(settings?.snap).toBe(false)
+		expect((await readGrid(page)).display).toBe('none')
+	})
+
+	test('The magnet works with the grid hidden', async ({ page }) => {
+		await seed(page, { shapes: [bar('f', undefined, 103, 103, 100, 40)] })
+		await snapToggle(page).click()
+		await expect(gridToggle(page)).toHaveAttribute('aria-checked', 'false')
+		await drag(page, { x: 153, y: 123 }, { x: 166, y: 116 })
+		expect(await readShape(page, 'f')).toMatchObject({ x: 120, y: 100 })
+		expect((await readGrid(page)).display).toBe('none')
+	})
+
+	test('The grid is drawn with the magnet off', async ({ page }) => {
+		await seed(page, { shapes: [bar('f', undefined, 103, 103, 100, 40)] })
+		await gridToggle(page).click()
+		await drag(page, { x: 153, y: 123 }, { x: 166, y: 116 })
+		expect(await readShape(page, 'f')).toMatchObject({ x: 116, y: 96 })
+		expect((await readGrid(page)).display).not.toBe('none')
+	})
+
+	test('Turning a switch moves nothing', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100)] })
+		await click(page, { x: 100, y: 200 })
+		expect(await selectedIds(page)).toEqual(['A'])
+		const before = await readShapes(page)
+		await gridToggle(page).click()
+		await snapToggle(page).click()
+		expect(await readShapes(page)).toEqual(before)
+		expect(await selectedIds(page)).toEqual(['A'])
+	})
+
+	test('Turning the grid off hides the dots', async ({ page }) => {
+		await seed(page, { shapes: [bar('f', undefined, 103, 103, 100, 40)] })
+		await gridToggle(page).click()
+		expect((await readGrid(page)).display).not.toBe('none')
+		const before = await readShapes(page)
+		await gridToggle(page).click()
+		expect((await readGrid(page)).display).toBe('none')
+		expect(await readShapes(page)).toEqual(before)
+		await expect(snapToggle(page)).toHaveAttribute('aria-checked', 'false')
+	})
+
+	test('With the magnet off a drag is free', async ({ page }) => {
+		await seed(page, { shapes: [bar('f', undefined, 100, 100, 100, 40)] })
+		await drag(page, { x: 150, y: 120 }, { x: 163, y: 127 })
+		expect(await readShape(page, 'f')).toMatchObject({ x: 113, y: 107 })
+	})
+
+	test('The two settings do not change each other', async ({ page }) => {
+		await gridToggle(page).click()
+		await snapToggle(page).click()
+		await gridToggle(page).click()
+		await expect(gridToggle(page)).toHaveAttribute('aria-checked', 'false')
+		await expect(snapToggle(page)).toHaveAttribute('aria-checked', 'true')
+		await snapToggle(page).click()
+		await expect(gridToggle(page)).toHaveAttribute('aria-checked', 'false')
+		await expect(snapToggle(page)).toHaveAttribute('aria-checked', 'false')
+	})
+})
+
+test.describe('The magnet snaps to the nearest grid point', () => {
+	test('A drag lands on the nearest grid point', async ({ page }) => {
+		await seed(page, { shapes: [bar('f', undefined, 100, 100, 100, 40)] })
+		await snapToggle(page).click()
+		await drag(page, { x: 150, y: 120 }, { x: 163, y: 127 })
+		expect(await readShape(page, 'f')).toMatchObject({ x: 120, y: 100 })
+	})
+
+	test('The nearest point is chosen with no threshold', async ({ page }) => {
+		await seed(page, { shapes: [bar('f', undefined, 103, 103, 100, 40)] })
+		await snapToggle(page).click()
+		await press(page, { x: 153, y: 123 })
+		// Past the drag threshold, then back to one pixel from the press.
+		await moveTo(page, { x: 158, y: 128 })
+		await moveTo(page, { x: 154, y: 124 })
+		await release(page)
+		expect(await readShape(page, 'f')).toMatchObject({ x: 100, y: 100 })
+	})
+
+	test('The snap is computed from the pointer and not accumulated', async ({ page }) => {
+		await seed(page, { shapes: [bar('f', undefined, 100, 100, 100, 40)] })
+		await snapToggle(page).click()
+		await press(page, { x: 150, y: 120 })
+		await moveTo(page, { x: 156, y: 126 })
+		await moveTo(page, { x: 168, y: 138 })
+		await moveTo(page, { x: 156, y: 126 })
+		await release(page)
+		expect(await readShape(page, 'f')).toMatchObject({ x: 100, y: 100 })
+	})
+
+	test('A duplicate is not snapped', async ({ page }) => {
+		await seed(page, { shapes: [bar('f', undefined, 100, 100, 100, 40)] })
+		await click(page, { x: 150, y: 120 })
+		await snapToggle(page).click()
+		const before = await readShapes(page)
+		await duplicateShortcut(page)
+		const copy = (await readShapes(page)).find((s) => !before.some((b) => b.id === s.id))
+		expect(copy).toMatchObject({ x: 124, y: 124 })
+	})
+
+	test('A paste is not snapped', async ({ page }) => {
+		await seed(page, { shapes: [bar('f', undefined, 100, 100, 100, 40)] })
+		await click(page, { x: 150, y: 120 })
+		await copyShortcut(page)
+		await snapToggle(page).click()
+		await hover(page, { x: 503, y: 403 })
+		await pasteShortcut(page)
+		const copy = (await readShapes(page)).at(-1)
+		expect(copy).toMatchObject({ x: 453, y: 383 })
+		expect(Math.abs((copy?.x ?? 0) + (copy?.w ?? 0) / 2 - 503)).toBeLessThan(0.01)
+		expect(Math.abs((copy?.y ?? 0) + (copy?.h ?? 0) / 2 - 403)).toBeLessThan(0.01)
+	})
+
+	test('A composition command is not snapped', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				bar('R', undefined, 103, 100, 100, 40),
+				bar('T', undefined, 300, 300, 100, 40),
+			],
+		})
+		await click(page, { x: 153, y: 120 })
+		await click(page, { x: 350, y: 320 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['R', 'T'])
+		await snapToggle(page).click()
+		await page.getByTestId('compose-align-left').click()
+		const target = await readShape(page, 'T')
+		expect(target.x).toBeCloseTo(103, 6)
+		expect(mod(target.x, 20)).toBeGreaterThan(1)
+	})
+})

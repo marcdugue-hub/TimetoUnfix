@@ -275,6 +275,63 @@ test.describe('Dragging a handle resizes the shape', () => {
 		expect(await readShape(page, 'A')).toMatchObject({ x: 500, y: 100 })
 		expect(await readShape(page, 'M')).toMatchObject({ x: 550, y: 180 })
 	})
+
+	const snapSwitch = (page: Page) => page.getByTestId('snap-toggle')
+	const onGrid = (value: number) => Math.abs(value - Math.round(value / 20) * 20) < 1e-6
+
+	test('The dragged edge lands on the grid', async ({ page }) => {
+		await snapSwitch(page).click()
+		await drag(page, { x: 300, y: 200 }, { x: 313, y: 200 })
+		expect(await SIZE(page)).toEqual({ x: 100, y: 100, w: 220, h: 200 })
+		expect((await readHistory(page)).undo).toBe(1)
+	})
+
+	test('A corner lands both dragged edges on the grid', async ({ page }) => {
+		await snapSwitch(page).click()
+		await drag(page, { x: 300, y: 300 }, { x: 313, y: 327 })
+		const s = await SIZE(page)
+		expect(s).toMatchObject({ x: 100, y: 100, w: 220, h: 220 })
+		expect(onGrid(s.x + s.w) && onGrid(s.y + s.h)).toBe(true)
+	})
+
+	test('The opposite edge stays with the magnet', async ({ page }) => {
+		await snapSwitch(page).click()
+		await drag(page, { x: 100, y: 200 }, { x: 87, y: 200 })
+		const s = await SIZE(page)
+		expect(s).toMatchObject({ x: 80, w: 220 })
+		expect(s.x + s.w).toBe(300)
+	})
+
+	test('Alt resizes without snapping', async ({ page }) => {
+		await snapSwitch(page).click()
+		await page.keyboard.down('Alt')
+		await drag(page, { x: 300, y: 200 }, { x: 313, y: 200 })
+		await page.keyboard.up('Alt')
+		const s = await SIZE(page)
+		expect(s.w).toBe(226)
+		expect(s.x + s.w / 2).toBe(200)
+		expect(onGrid(s.x + s.w)).toBe(false)
+	})
+
+	test('Shift on a corner resizes without snapping', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100, 200, 100)] })
+		await selectPostIt(page, { x: 200, y: 150 })
+		await snapSwitch(page).click()
+		await page.keyboard.down('Shift')
+		await drag(page, { x: 300, y: 200 }, { x: 313, y: 207 })
+		await page.keyboard.up('Shift')
+		const s = await SIZE(page)
+		expect(s.w / s.h).toBeCloseTo(2, 6)
+		expect([s.x, s.y]).toEqual([100, 100])
+		expect(onGrid(s.x + s.w)).toBe(false)
+		expect(onGrid(s.y + s.h)).toBe(false)
+	})
+
+	test('The minimum size wins over the magnet', async ({ page }) => {
+		await snapSwitch(page).click()
+		await drag(page, { x: 300, y: 200 }, { x: -300, y: 200 })
+		expect(await SIZE(page)).toEqual({ x: 100, y: 100, w: 60, h: 200 })
+	})
 })
 
 test.describe('Modifier keys while resizing', () => {
@@ -625,6 +682,17 @@ test.describe('The members of a Base are scaled with it', () => {
 		expect(await readShape(page, 'L')).toMatchObject({ x: 125, y: 150, w: 50, h: 40 })
 		// The avatar keeps its size and follows the scale by its centre (210 -> 155).
 		expect(await readShape(page, 'V')).toMatchObject({ x: 145, y: 150, w: 20, h: 20 })
+	})
+
+	test('The members scale with the snapped box', async ({ page }) => {
+		await seed(page, MEMBERS)
+		await selectBaseA(page)
+		await page.getByTestId('snap-toggle').click()
+		await drag(page, { x: 300, y: 300 }, { x: 313, y: 327 })
+		expect(await readShape(page, 'A')).toMatchObject({ x: 100, y: 100, w: 220, h: 220 })
+		// The factors of the snapped box are 1.1 on both sides.
+		expect(await readShape(page, 'L')).toMatchObject({ x: 155, y: 155, w: 110, h: 44 })
+		expect((await readHistory(page)).undo).toBe(1)
 	})
 
 	test('With the member scaling off a composed resize keeps the members still', async ({
