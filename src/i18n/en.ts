@@ -17,6 +17,7 @@ export const en = {
 	'toolbar.shadows': 'Shapes cast a shadow',
 	'toolbar.grid': 'Show the grid',
 	'toolbar.snap': 'Snap to the grid',
+	'toolbar.guides': 'Alignment guides',
 	'toolbar.language': 'Language',
 	'palette.family.base': 'Bases',
 	'palette.family.forum': 'Forums',

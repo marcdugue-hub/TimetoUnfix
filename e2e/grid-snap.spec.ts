@@ -18,6 +18,7 @@ import {
 	readCamera,
 	readDocument,
 	readGrid,
+	readGuides,
 	readShape,
 	readShapes,
 	release,
@@ -267,6 +268,39 @@ test.describe('The magnet snaps to the nearest grid point', () => {
 		expect(copy).toMatchObject({ x: 453, y: 383 })
 		expect(Math.abs((copy?.x ?? 0) + (copy?.w ?? 0) / 2 - 503)).toBeLessThan(0.01)
 		expect(Math.abs((copy?.y ?? 0) + (copy?.h ?? 0) / 2 - 403)).toBeLessThan(0.01)
+	})
+
+	test('A guide wins over the magnet on its axis', async ({ page }) => {
+		// The other bar's left edge is off the grid, at 503.
+		await seed(page, {
+			shapes: [bar('A', undefined, 100, 100, 100, 40), bar('B', undefined, 503, 300, 60, 40)],
+		})
+		await snapToggle(page).click()
+		await press(page, { x: 150, y: 120 })
+		await moveTo(page, { x: 557, y: 120 })
+		// The guide wins over the magnet, which would have put A at 500.
+		expect((await readShape(page, 'A')).x).toBe(503)
+		const { lines } = await readGuides(page)
+		expect(lines).toHaveLength(1)
+		expect(lines[0]).toMatchObject({ axis: 'vertical', at: 503 })
+		await release(page)
+	})
+
+	test('The magnet still snaps on the other axis', async ({ page }) => {
+		await seed(page, {
+			shapes: [bar('A', undefined, 100, 100, 100, 40), bar('B', undefined, 503, 300, 60, 40)],
+		})
+		await snapToggle(page).click()
+		await press(page, { x: 150, y: 120 })
+		await moveTo(page, { x: 557, y: 143 })
+		const a = await readShape(page, 'A')
+		expect(a.x).toBe(503)
+		expect(a.y).toBe(120)
+		expect(mod(a.y, 20)).toBe(0)
+		const { lines } = await readGuides(page)
+		expect(lines).toHaveLength(1)
+		expect(lines[0]).toMatchObject({ axis: 'vertical', at: 503 })
+		await release(page)
 	})
 
 	test('A composition command is not snapped', async ({ page }) => {

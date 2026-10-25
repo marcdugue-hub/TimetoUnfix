@@ -32,6 +32,7 @@ import {
 	pressEscape,
 	pressedTools,
 	readDocument,
+	readGuides,
 	readHistory,
 	readShape,
 	readShapes,
@@ -87,7 +88,7 @@ const groupShortcut = async (page: Page) => {
 	const mod = await modifier(page)
 	await page.keyboard.press(`${mod}+g`)
 }
-const ungroupShortcut = async (page: Page) => {
+const _ungroupShortcut = async (page: Page) => {
 	const mod = await modifier(page)
 	await page.keyboard.press(`${mod}+Shift+g`)
 }
@@ -202,6 +203,20 @@ test.describe('One gesture is one undo step', () => {
 		await undo(page)
 		await redo(page)
 		expect(await Promise.all(['A', 'm1', 'o1'].map((id) => readShape(page, id)))).toEqual(after)
+	})
+
+	test('A move with guides is one undo step', async ({ page }) => {
+		await seed(page, {
+			shapes: [bar('A', undefined, 100, 100, 100, 40), bar('B', undefined, 500, 300, 60, 40)],
+		})
+		await drag(page, { x: 150, y: 120 }, { x: 554, y: 120 })
+		expect((await readShape(page, 'A')).x).toBe(500)
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		await undo(page)
+		expect((await readShape(page, 'A')).x).toBe(100)
+		expect((await readGuides(page)).lines).toEqual([])
+		await redo(page)
+		expect((await readShape(page, 'A')).x).toBe(500)
 	})
 
 	test('A snapped drag is one undo step', async ({ page }) => {

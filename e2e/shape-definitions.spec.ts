@@ -89,7 +89,8 @@ test.describe('Every kind has a definition', () => {
 				bar('m1', 'A', 150, 180, 100, 40),
 				turf('T', 140, 120, 120, 150),
 			],
-			settings: { nonOverlap: true },
+			// The test is about the free shape moving alone, not about the alignment lines.
+			settings: { nonOverlap: true, guides: false },
 		})
 		await dragShapeBy(page, 'T', { x: 400, y: 0 }, { x: 200, y: 250 })
 		expect(await readShape(page, 'T')).toMatchObject({ x: 540, y: 120 })

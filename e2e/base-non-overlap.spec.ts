@@ -15,6 +15,7 @@ import {
 	press,
 	pressEscape,
 	readDocument,
+	readGuides,
 	readShape,
 	readShapes,
 	release,
@@ -129,6 +130,20 @@ test.describe('Bases do not overlap by default', () => {
 		await seed(page, { shapes: [base('A', 100, 100), base('B', 250, 100)] })
 		await drag(page, A_OUTLINE, { x: 0, y: 200 })
 		expect((await readShape(page, 'A')).x).toBeCloseTo(0, 6)
+	})
+
+	test('The contact wins over a guide', async ({ page }) => {
+		// B's left extreme is off the grid and at x = 505; A's right extreme touches it at A.x = 305.
+		await seed(page, { shapes: [base('A', 100, 100), base('B', 505, 100)] })
+		await press(page, A_OUTLINE)
+		// The pointer would overlap B and put A's left edge 2 from B's left edge.
+		await moveTo(page, { x: 507, y: 200 })
+		expect((await readGuides(page)).lines).toEqual([])
+		await release(page)
+		const a = await readShape(page, 'A')
+		expect(a.x).toBeCloseTo(305, 3)
+		expect(await gap(page, 'A', 'B')).toBeGreaterThanOrEqual(-1e-6)
+		expect(await gap(page, 'A', 'B')).toBeLessThan(1e-4)
 	})
 
 	test('The magnet does not move a stopped Base off the contact', async ({ page }) => {
@@ -582,6 +597,21 @@ test.describe('Resizing a Base respects the footprint', () => {
 		await release(page)
 		expect(await readShape(page, 'A')).toMatchObject({ x: 100, y: 100, w: 200, h: 200 })
 		expect(await readShape(page, 'M')).toMatchObject({ x: 60, y: 190, w: 280, h: 20 })
+	})
+
+	test('A Base resize at contact draws no guide', async ({ page }) => {
+		await seed(page, TWO)
+		await click(page, A_LEFT)
+		expect(await selectedIds(page)).toEqual(['A'])
+		// The pointer would overlap B and bring A's right edge 6 from B's left edge.
+		await press(page, A_RIGHT_HANDLE)
+		await moveTo(page, { x: 506, y: 200 })
+		expect((await readGuides(page)).lines).toEqual([])
+		expect((await readGuides(page)).sizes).toEqual([])
+		await release(page)
+		expect(await readShape(page, 'A')).toMatchObject({ x: 100, w: 400 })
+		expect(await gap(page, 'A', 'B')).toBeGreaterThanOrEqual(-1e-6)
+		expect(await gap(page, 'A', 'B')).toBeLessThan(1e-4)
 	})
 
 	test('The magnet does not pull a stopped resize off the contact', async ({ page }) => {

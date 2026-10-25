@@ -2,12 +2,9 @@ import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import {
 	armTool,
-	bar,
-	base,
 	brokenWords,
 	click,
 	drag,
-	dragShapeBy,
 	editingId,
 	editorFontSize,
 	editorSelection,

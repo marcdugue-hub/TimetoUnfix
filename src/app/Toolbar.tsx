@@ -24,6 +24,8 @@ export interface ToolbarProps {
 	onGrid: (enabled: boolean) => void
 	snap: boolean
 	onSnap: (enabled: boolean) => void
+	guides: boolean
+	onGuides: (enabled: boolean) => void
 	onLanguage: (language: Language) => void
 }
 
@@ -190,6 +192,8 @@ export function Toolbar({
 	onGrid,
 	snap,
 	onSnap,
+	guides,
+	onGuides,
 	onLanguage,
 }: ToolbarProps) {
 	return (
@@ -252,6 +256,14 @@ export function Toolbar({
 					onClick={() => onSnap(!snap)}
 				>
 					<UiIcon name={snap ? 'ui-snap-on' : 'ui-snap-off'} />
+				</IconButton>
+				<IconButton
+					label={t('toolbar.guides')}
+					testId="guides-toggle"
+					checked={guides}
+					onClick={() => onGuides(!guides)}
+				>
+					<UiIcon name={guides ? 'ui-guides-on' : 'ui-guides-off'} />
 				</IconButton>
 				<span style={SEPARATOR} />
 				<LanguageControl language={language} t={t} onLanguage={onLanguage} />

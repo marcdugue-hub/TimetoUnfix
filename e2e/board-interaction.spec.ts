@@ -34,6 +34,15 @@ const A_OUTLINE = { x: 100, y: 200 }
 const B_OUTLINE = { x: 500, y: 200 }
 const C_OUTLINE = { x: 100, y: 500 }
 
+/**
+ * WORLD with the alignment guides off: the two tests below are about the drag threshold and about
+ * selecting an unselected shape, not about the alignment lines (`alignment-guides`, design D8).
+ */
+const WORLD_WITHOUT_GUIDES: Document = {
+	...WORLD,
+	settings: { nonOverlap: true, guides: false },
+}
+
 /** WORLD and two free Crew bars, `f1` and `f2`, far to the right of the Bases. */
 const WITH_BARS: Document = {
 	...WORLD,
@@ -205,6 +214,7 @@ test.describe('Pointing before dragging', () => {
 	})
 
 	test('Threshold does not depend on zoom', async ({ page }) => {
+		await seed(page, WORLD_WITHOUT_GUIDES)
 		await setCamera(page, { x: 0, y: 0, zoom: 2 })
 		expect((await readCamera(page)).zoom).toBe(2)
 		// The outline point is away from the handles the Base offers once the first press selects
@@ -224,6 +234,7 @@ test.describe('Pointing before dragging', () => {
 	})
 
 	test('Press on an unselected shape selects it then drags it', async ({ page }) => {
+		await seed(page, WORLD_WITHOUT_GUIDES)
 		await click(page, A_OUTLINE)
 		await drag(page, B_OUTLINE, { x: 500, y: 250 })
 		expect(await selectedIds(page)).toEqual(['B'])

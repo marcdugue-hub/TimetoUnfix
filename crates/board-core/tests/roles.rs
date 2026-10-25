@@ -55,6 +55,8 @@ fn a_free_shape_moves_alone() {
         shape("m1", "crewBar", Some("A"), (150.0, 180.0, 100.0, 40.0)),
         shape("T", "turf", None, (140.0, 120.0, 120.0, 150.0)),
     ]);
+    // The test is about the free shape moving alone, not about the alignment lines.
+    guides_off(&mut e);
     drag(&mut e, (200.0, 250.0), (600.0, 250.0));
     assert_eq!(pos(&e, "T"), (540.0, 120.0));
     assert_eq!(pos(&e, "A"), (100.0, 100.0));

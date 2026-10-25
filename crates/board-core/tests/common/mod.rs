@@ -33,6 +33,16 @@ pub fn editor(shapes: Vec<Shape>) -> Editor {
     e
 }
 
+/// Turns the alignment guides off, as the toolbar switch does. A test that is about something
+/// else than the guides states that the alignment must not shift its gesture (`alignment-guides`,
+/// design D8).
+pub fn guides_off(e: &mut Editor) {
+    e.handle(Input::SetGuides {
+        enabled: false,
+        t: 0.0,
+    });
+}
+
 pub fn mods() -> Mods {
     Mods::default()
 }

@@ -9,8 +9,10 @@ use board_model::{Role, Shape, ShapeId, definition};
 
 use super::text_edit::{exact_text, has_auto_text, one_line, text_grows};
 use super::{DRAG_DISTANCE, Editor, Gesture, kind_polygon, shape_polygon};
-use crate::geometry::{BoxSpec, Poly, Pt, ResizeClamp, pt};
+use crate::delta::{Guide, GuideAxis, SizeGuide};
+use crate::geometry::{Bounds, BoxSpec, Poly, Pt, ResizeClamp, pt};
 use crate::grid;
+use crate::guides;
 use crate::history::Entry;
 use crate::input::Mods;
 use crate::membership::{members_of, owner_of, role_of};
@@ -19,6 +21,19 @@ use crate::resize::{Handle, Limits, Rect, Scale, resized, scale_fixed_center, sc
 /// Screen pixels around the center of a handle that still hit it (the handle itself is drawn 8
 /// pixels wide).
 const HANDLE_HIT: f64 = 6.0;
+
+/// What a resize took on one axis while the guides are on: nothing (the magnet may apply), the
+/// dragged edge or a size match (design D4).
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum GuideChoice {
+    None,
+    Edge,
+    /// The width or the height matched, with the reference size and the reference's index.
+    Size {
+        value: f64,
+        index: usize,
+    },
+}
 
 /// The box of a shape as the resize arithmetic takes it.
 fn rect_of(s: &Shape) -> Rect {
@@ -68,6 +83,89 @@ pub(super) struct Resizing {
     /// The pointer movement, in document units, that the shape follows: the real movement, or
     /// the farthest one the clamp lets through.
     accepted: Pt,
+    /// The guides of the dragged edges at the final box, and the size markers of a match (spec
+    /// `alignment-guides`). Session view data, cleared when the gesture ends.
+    pub(super) guides: Vec<Guide>,
+    pub(super) size_guides: Vec<SizeGuide>,
+}
+
+/// The correction one axis of a resize takes, and what it took: the dragged edge or a size match.
+///
+/// `start_edge` is the dragged edge at the press, `delta` the pointer movement on that axis,
+/// `size_before` the size at the press and `side` its sign. The edge candidate is the dragged edge
+/// plus the movement; the size candidate is the size the movement gives. The smaller distance wins
+/// and a tie goes to the edge (design D4). The correction is expressed as a movement, so a size
+/// match is applied with the sign of the dragged side.
+#[allow(clippy::too_many_arguments)]
+fn guide_axis(
+    start_edge: f64,
+    delta: f64,
+    size_before: f64,
+    side: f64,
+    refs: &[Bounds],
+    threshold: f64,
+    allow_size: bool,
+    vertical: bool,
+) -> (f64, GuideChoice) {
+    let edge = start_edge + delta;
+    let mut edge_best: Option<(f64, f64)> = None;
+    for r in refs {
+        let (v, h) = guides::lines(r);
+        let lines = if vertical { v } else { h };
+        if let Some(correction) = guides::edge_shift(edge, lines, threshold) {
+            let distance = correction.abs();
+            edge_best = Some(match edge_best {
+                None => (distance, correction),
+                Some((d, c)) => {
+                    if distance < d - f64::EPSILON {
+                        (distance, correction)
+                    } else {
+                        (d, c)
+                    }
+                }
+            });
+        }
+    }
+    let sizes: Vec<f64> = refs
+        .iter()
+        .map(|r| {
+            if vertical {
+                r.max_x - r.min_x
+            } else {
+                r.max_y - r.min_y
+            }
+        })
+        .collect();
+    let size = size_before + side * delta;
+    let size_best = if allow_size {
+        guides::size_shift(size, &sizes, threshold)
+    } else {
+        None
+    };
+    match (edge_best, size_best) {
+        (Some((edge_distance, edge_correction)), Some((correction, size_distance, index))) => {
+            if edge_distance <= size_distance {
+                (delta + edge_correction, GuideChoice::Edge)
+            } else {
+                (
+                    delta + correction * side,
+                    GuideChoice::Size {
+                        value: sizes[index],
+                        index,
+                    },
+                )
+            }
+        }
+        (Some((_, correction)), None) => (delta + correction, GuideChoice::Edge),
+        (None, Some((correction, _, index))) => (
+            delta + correction * side,
+            GuideChoice::Size {
+                value: sizes[index],
+                index,
+            },
+        ),
+        (None, None) => (delta, GuideChoice::None),
+    }
 }
 
 impl Editor {
@@ -147,6 +245,8 @@ impl Editor {
             mods,
             clamp: None,
             accepted: pt(0.0, 0.0),
+            guides: Vec::new(),
+            size_guides: Vec::new(),
         });
         true
     }
@@ -254,6 +354,19 @@ impl Editor {
         )
     }
 
+    /// The boxes a resize aligns on: every shape the gesture does not move, taken alone. A Base
+    /// carries its members, so they are excluded with it (design D4).
+    fn resize_refs(&self, snapshot: &Shape) -> Vec<Bounds> {
+        let container = role_of(snapshot) == Role::Container;
+        self.doc
+            .shapes
+            .iter()
+            .filter(|s| s.id != snapshot.id)
+            .filter(|s| !(container && s.parent.as_ref() == Some(&snapshot.id)))
+            .map(|s| guides::bounds(s.x, s.y, s.w, s.h))
+            .collect()
+    }
+
     /// Puts the shape where the pointer, the modifiers and the limits say, from the snapshot, so
     /// that nothing of an earlier move sticks. A Base also scales its members from their own
     /// snapshots when the member scaling setting was on at the press.
@@ -263,10 +376,50 @@ impl Editor {
         };
         let cur = self.screen_to_doc(r.last);
         let start = rect_of(&r.snapshot);
-        // The magnet snaps the edge or the edges the handle drags, from the unsnapped pointer of
-        // this move; `resized` then applies the minimum and the clamp wins (`grid-snap`, D3).
-        let delta =
-            self.snapped_resize_delta(r, start, pt(cur.x - r.press_doc.x, cur.y - r.press_doc.y));
+        let raw = pt(cur.x - r.press_doc.x, cur.y - r.press_doc.y);
+        let (sx, sy) = r.handle.sides();
+        // The guides snap the dragged edges, and the width or the height to another shape, from
+        // the unsnapped pointer of this move (`alignment-guides`, design D4).
+        let margin = guides::GUIDE_MARGIN / self.camera.zoom;
+        let threshold = guides::GUIDE_THRESHOLD / self.camera.zoom;
+        let on = self.doc.settings.guides;
+        let refs = if on {
+            self.resize_refs(&r.snapshot)
+        } else {
+            Vec::new()
+        };
+        let mut delta = raw;
+        let mut choice_x = GuideChoice::None;
+        let mut choice_y = GuideChoice::None;
+        if on {
+            // Alt doubles the edge correction and Shift applies the ratio after it: neither ever
+            // matches a size, and the edge alignment stays for both (design D4).
+            let allow_size = !r.mods.alt && !r.mods.shift;
+            if sx != 0.0 {
+                let edge = if sx < 0.0 { start.x } else { start.x + start.w };
+                let (d, choice) =
+                    guide_axis(edge, raw.x, start.w, sx, &refs, threshold, allow_size, true);
+                delta.x = d;
+                choice_x = choice;
+            }
+            if sy != 0.0 {
+                let edge = if sy < 0.0 { start.y } else { start.y + start.h };
+                let (d, choice) = guide_axis(
+                    edge, raw.y, start.h, sy, &refs, threshold, allow_size, false,
+                );
+                delta.y = d;
+                choice_y = choice;
+            }
+        }
+        // The magnet puts the axes a guide left free on a dot, from the same unsnapped pointer;
+        // `resized` then applies the minimum and the clamp wins (`grid-snap`, design D3).
+        let magnet = self.snapped_resize_delta(r, start, raw);
+        if !on || matches!(choice_x, GuideChoice::None) {
+            delta.x = magnet.x;
+        }
+        if !on || matches!(choice_y, GuideChoice::None) {
+            delta.y = magnet.y;
+        }
         // Only the text of a kind that grows its shape raises the minimum height.
         let text_min = if text_grows(&r.snapshot.kind) {
             r.text_min
@@ -280,6 +433,7 @@ impl Editor {
         let (shift, alt, handle) = (r.mods.shift, r.mods.alt, r.handle);
         let (clamp, members, scale_on, kind) =
             (&r.clamp, &r.members, r.scale_members, &r.snapshot.kind);
+        let magnitude = delta;
         let delta =
             match clamp {
                 // The shape stops at contact with another Base and follows the pointer again as soon
@@ -306,6 +460,9 @@ impl Editor {
                 }),
                 None => delta,
             };
+        // A contact the clamp had to correct takes the gesture: no guide and no marker is drawn
+        // for the alignment or the size the non-overlap rule took away (`base-non-overlap`).
+        let clamped = delta != magnitude;
         r.accepted = delta;
         let mut next = resized(start, handle, delta, shift, alt, limits);
         // An auto free text takes the exact height of its wrapped text, down or up, once the page
@@ -323,6 +480,37 @@ impl Editor {
         }
         if r.scale_members {
             self.place_members(r, start, next);
+        }
+        // The guides and the markers are those of the final box: the ratio, the minimum and the
+        // clamp are applied before them, so a guide the projection pulled away is never drawn.
+        r.guides.clear();
+        r.size_guides.clear();
+        if on && !clamped {
+            let final_box = guides::bounds(next.x, next.y, next.w, next.h);
+            if sx != 0.0 {
+                let edge = if sx < 0.0 { next.x } else { next.x + next.w };
+                r.guides
+                    .extend(guides::edge_guides(edge, &refs, &final_box, margin, true));
+            }
+            if sy != 0.0 {
+                let edge = if sy < 0.0 { next.y } else { next.y + next.h };
+                r.guides
+                    .extend(guides::edge_guides(edge, &refs, &final_box, margin, false));
+            }
+            // A size match only draws its markers when the final size still is the reference size:
+            // a minimum or a clamp that won leaves no marker at all (design D5).
+            for (choice, size, axis) in [
+                (choice_x, next.w, GuideAxis::Vertical),
+                (choice_y, next.h, GuideAxis::Horizontal),
+            ] {
+                if let GuideChoice::Size { value, index } = choice
+                    && (size - value).abs() <= guides::GUIDE_TOLERANCE
+                    && let Some(reference) = refs.get(index)
+                {
+                    r.size_guides
+                        .push(guides::size_guide(axis, value, &final_box, reference));
+                }
+            }
         }
     }
 

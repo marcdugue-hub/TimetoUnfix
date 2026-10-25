@@ -8,7 +8,7 @@ Defines the default rule that two Bases never overlap, and the per-document swit
 
 ### Requirement: Bases do not overlap by default
 
-The system SHALL stop a Base at exact contact with another Base when a move would make them overlap. The footprint of a Base is its outline plus all its members, including parts that overhang the outline (B2). When several shapes are selected, the whole selection SHALL stop together as one rigid body, with the same offset applied to all of it, and the shapes SHALL NOT slide along the edge of the obstacle. The shapes SHALL follow the pointer again as soon as the pointer moves back so that the move no longer causes an overlap. A move that causes no overlap SHALL NOT be constrained. Contact SHALL be exact in document coordinates at every zoom level. The magnet of `grid-snap` SHALL NOT override this rule: a Base stopped at contact SHALL stay at contact, even when the contact position is not a grid point.
+The system SHALL stop a Base at exact contact with another Base when a move would make them overlap. The footprint of a Base is its outline plus all its members, including parts that overhang the outline (B2). When several shapes are selected, the whole selection SHALL stop together as one rigid body, with the same offset applied to all of it, and the shapes SHALL NOT slide along the edge of the obstacle. The shapes SHALL follow the pointer again as soon as the pointer moves back so that the move no longer causes an overlap. A move that causes no overlap SHALL NOT be constrained. Contact SHALL be exact in document coordinates at every zoom level. The magnet of `grid-snap` SHALL NOT override this rule: a Base stopped at contact SHALL stay at contact, even when the contact position is not a grid point. The alignment guides of `alignment-guides` SHALL NOT override it either: a stopped Base SHALL stay at contact, and the guides drawn SHALL be those of the final position, so no guide SHALL be drawn for an alignment the contact took away.
 
 #### Scenario: Move stops at contact
 - **WHEN** the user drags a Base toward another Base and keeps moving the pointer past the point of contact
@@ -49,6 +49,10 @@ The system SHALL stop a Base at exact contact with another Base when a move woul
 #### Scenario: The magnet does not move a stopped Base off the contact
 - **WHEN** the magnet is on and the user drags a Base toward another Base past the point of contact
 - **THEN** the two Bases stay at exact contact, with no overlap, and the stopped Base is not on a grid point
+
+#### Scenario: The contact wins over a guide
+- **WHEN** the guides are on and the user drags a Base toward another Base so that the pointer would both overlap it and put one of the Base's edges within the threshold of one of its edges
+- **THEN** the Base stops at exact contact with the other Base, no overlap, and no guide is drawn
 
 ### Requirement: The non-overlap rule is a document setting
 
@@ -144,7 +148,7 @@ The system SHALL stop a member (a Crew or a Forum) that is resized at exact cont
 
 ### Requirement: Resizing a Base respects the footprint
 
-While the Base non-overlap setting is on, the system SHALL stop a Base being resized at exact contact with the footprint of another Base (the outline plus all its members, including the parts that overhang, B2 in `unfix/17-regles-implicites.md`). The footprint of the Base being resized SHALL be the one it has after its members are scaled (see `shape-resize`), or its current one when the member scaling is off. The Base SHALL stop growing with no message and SHALL NOT slide along the contact; it SHALL follow the pointer again as soon as the pointer moves back so that the resize no longer causes an overlap. A resize that causes no overlap SHALL NOT be constrained. Two Bases whose footprints already overlap when the gesture starts SHALL NOT constrain each other for that gesture, so that the user can always get out of an overlap. Contact SHALL be exact in document coordinates at every zoom level. With the Base non-overlap setting off, a Base SHALL be resized freely. This requirement SHALL depend on the Base non-overlap setting alone: it applies whatever the state of the member scaling setting. The magnet of `grid-snap` SHALL NOT override this stop: a Base resized at contact SHALL keep that contact.
+While the Base non-overlap setting is on, the system SHALL stop a Base being resized at exact contact with the footprint of another Base (the outline plus all its members, including the parts that overhang, B2 in `unfix/17-regles-implicites.md`). The footprint of the Base being resized SHALL be the one it has after its members are scaled (see `shape-resize`), or its current one when the member scaling is off. The Base SHALL stop growing with no message and SHALL NOT slide along the contact; it SHALL follow the pointer again as soon as the pointer moves back so that the resize no longer causes an overlap. A resize that causes no overlap SHALL NOT be constrained. Two Bases whose footprints already overlap when the gesture starts SHALL NOT constrain each other for that gesture, so that the user can always get out of an overlap. Contact SHALL be exact in document coordinates at every zoom level. With the Base non-overlap setting off, a Base SHALL be resized freely. This requirement SHALL depend on the Base non-overlap setting alone: it applies whatever the state of the member scaling setting. The magnet of `grid-snap` SHALL NOT override this stop: a Base resized at contact SHALL keep that contact. The alignment guides of `alignment-guides` SHALL NOT override it either: a Base stopped at contact SHALL keep that contact, and the guides and size markers drawn SHALL be those of the final box.
 
 #### Scenario: A Base stops growing at contact with another Base
 - **WHEN** the user drags the right handle of a Base toward another Base, past the point of contact
@@ -189,6 +193,10 @@ While the Base non-overlap setting is on, the system SHALL stop a Base being res
 #### Scenario: The magnet does not pull a stopped resize off the contact
 - **WHEN** the magnet is on and the user drags the right handle of a Base toward another Base past the point of contact
 - **THEN** the right edge of the Base stays at exact contact with the other Base, and that edge is not on a grid point
+
+#### Scenario: A Base resize at contact draws no guide
+- **WHEN** the guides are on and the user drags the right handle of a Base toward another Base so that the pointer would both overlap it and bring the right edge within the threshold of one of its edges
+- **THEN** the Base stops at exact contact with the other Base, and no guide and no size marker are drawn
 
 ### Requirement: The member resize rule is a document setting of its own
 

@@ -498,7 +498,7 @@ const TWO_FREE: Document = {
 }
 
 /** The group `g` holds the Base `A` with its member `M`, and the Turf `T`. */
-const GROUP_WITH_MEMBER: Document = {
+const _GROUP_WITH_MEMBER: Document = {
 	shapes: [
 		inGroup(base('A', 300, 200, 200, 200), 'g'),
 		inGroup(turf('T', 300, 450, 200, 60), 'g'),

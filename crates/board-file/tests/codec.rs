@@ -45,6 +45,7 @@ fn sample() -> Document {
             shadows: true,
             grid: false,
             snap: false,
+            guides: true,
         },
         next_id: 2,
         ..Document::default()
@@ -484,6 +485,32 @@ fn a_file_without_grid_and_snap_opens_with_them_off() {
     let opened = decode(&file).unwrap().document;
     assert!(!opened.settings.grid);
     assert!(!opened.settings.snap);
+    // The other settings keep the values the file names.
+    assert!(opened.settings.shadows);
+}
+
+#[test]
+fn the_guides_setting_survives_a_save_and_an_open() {
+    let mut doc = sample();
+    doc.settings.guides = false;
+    let opened = decode(&save(&doc)).unwrap().document;
+    assert!(!opened.settings.guides);
+    // The setting is written with the shapes, in `document.json`.
+    let json: serde_json::Value =
+        serde_json::from_slice(&entry(&save(&doc), "document.json")).unwrap();
+    assert_eq!(json["settings"]["guides"], serde_json::json!(false));
+}
+
+#[test]
+fn a_file_without_guides_opens_with_them_on() {
+    let before = br#"{"shapes":[],"settings":{"nonOverlap":true,"memberNonOverlap":true,"scaleMembers":true,"shadows":true,"grid":false,"snap":false},"nextId":0,"assets":[]}"#;
+    let file = archive(&[
+        ("manifest.json", &manifest_json(1)),
+        ("document.json", before),
+        ("README.md", b"# README"),
+    ]);
+    let opened = decode(&file).unwrap().document;
+    assert!(opened.settings.guides);
     // The other settings keep the values the file names.
     assert!(opened.settings.shadows);
 }
