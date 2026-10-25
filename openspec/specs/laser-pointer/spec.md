@@ -1,0 +1,159 @@
+# laser-pointer Specification
+
+## Purpose
+
+Turns the board into something to point at during a presentation: the pointer becomes a red dot with a short trail, a press makes a radar ring, the board stops reacting to everything but the camera, and Escape or any press on a control leaves the mode. It lives entirely in the page and changes neither the document, nor the file, nor the history.
+
+## Requirements
+
+### Requirement: The laser pointer is a page mode
+
+The system SHALL offer a laser pointer mode, turned on and off only from its palette tile (`icon-toolbar`, "The laser pointer tile has a group of its own"), as a state of the page and of the session: it SHALL NOT be a shape kind, SHALL NOT be an input of the Rust core, SHALL NOT be written in the document or in the `.ttufx` file, and SHALL NOT add, remove or change an undo step of its own. Turning it on SHALL close a text that is open for editing exactly as Escape does, committing what was typed and keeping the undo step that leaving an edit gives, and SHALL keep the selection and the armed tool. While it is on, the page SHALL show the pointer (see "The pointer is a red dot over the drawing area"), the trail (see "The trail follows the pointer"), the rings of presses (see "A press makes a radar ring"), the inert board (see "The board is inert while the mode is on") and the hint (see "The hint says how to leave"). A window SHALL start with the mode off, and a page SHALL leave nothing running when the mode ends or when its window is closed: the drawing stops, its listeners are removed, and no timer keeps the mode alive.
+
+#### Scenario: The laser tile turns the mode on and off
+- **WHEN** the user presses the laser tile and then presses it again
+- **THEN** the mode is on after the first press and off after the second, and the tile is pressed only while the mode is on
+
+#### Scenario: The mode leaves the document and the history untouched
+- **WHEN** the document holds a Base and the user turns the mode on, moves the pointer, presses three times on the board and turns the mode off
+- **THEN** the document is unchanged and the history holds no step
+
+#### Scenario: Entering the mode closes an open text
+- **WHEN** the user types "Plan" in a post-it that is open for editing and presses the laser tile
+- **THEN** the edit mode is closed, the post-it holds the text "Plan", and no shape is open for editing
+
+#### Scenario: Entering the mode keeps the selection
+- **WHEN** a Base is selected and the user turns the mode on
+- **THEN** the Base is still the only selected shape
+
+#### Scenario: A reload starts with the mode off
+- **WHEN** the mode is on and the user reloads the page
+- **THEN** the mode is off, the hint is not shown, and no trail point and no ring is alive
+
+### Requirement: The pointer is a red dot over the drawing area
+
+The system SHALL hide the system cursor over the drawing area while the mode is on (`cursor: none`) and draw in its place a red dot of 10 screen pixels in the color `#e11d1d` with a soft aura: a radial gradient of the same red, about 28 screen pixels in radius, starting at about 35 % opacity and fading to 0. The dot and the aura SHALL be drawn on a canvas laid over the board area that takes no pointer events, SHALL follow the pointer with no visible lag, and SHALL be sharp on high-DPI screens: the backing store of the canvas follows the device pixel ratio of the screen and its size follows the board area. Over a toolbar, the palette, the zoom controls or any other control, the system cursor SHALL be the control's own and the dot SHALL NOT be drawn, and neither the trail nor a ring SHALL grow there. Leaving the mode SHALL clear the canvas and give the system cursor back.
+
+#### Scenario: The cursor is hidden over the board
+- **WHEN** the mode is on and the pointer is over the drawing area
+- **THEN** the drawing area shows no system cursor, and a canvas lying over the board area, which takes no pointer events, holds the pointer drawing
+
+#### Scenario: The cursor comes back over a control
+- **WHEN** the mode is on and the pointer is over a palette tile
+- **THEN** that control shows its own cursor and a movement there adds no point to the trail
+
+#### Scenario: The overlay is sharp on a high-DPI screen
+- **WHEN** the page runs at a device pixel ratio of 2 and the mode is on
+- **THEN** the backing store of the canvas is twice its size on the screen in each dimension, and the canvas covers the board area
+
+### Requirement: The trail follows the pointer
+
+The system SHALL draw the path of the pointer over the last 600 milliseconds as a red line in the color `#e11d1d` that thins with age from 8 screen pixels to 1 and fades to transparent, so that the movement stays visible just after it was made. The path SHALL be built from the points the pointer passed over while the mode is on, inside the drawing area only, and SHALL lose every point older than 600 milliseconds, so that it disappears when the pointer rests for 600 milliseconds. Leaving the mode SHALL remove the trail at once.
+
+#### Scenario: The trail grows with the movement
+- **WHEN** the mode is on and the user moves the pointer over the board in several steps
+- **THEN** the trail holds several points
+
+#### Scenario: The trail disappears when the pointer rests
+- **WHEN** the mode is on, the user moves the pointer, and the pointer then rests for 600 milliseconds
+- **THEN** the trail holds no point
+
+#### Scenario: The trail goes with the mode
+- **WHEN** the trail holds points and the user presses Escape
+- **THEN** the mode is off and the trail holds no point
+
+### Requirement: A press makes a radar ring
+
+The system SHALL start a radar ring at the pointer at each primary press on the drawing area while the mode is on: a ring that expands from 8 to 64 screen pixels in radius, its stroke thinning from 3 to 0.5 screen pixels and its opacity falling from 0.9 to 0, over 700 milliseconds, after which it is removed. Several quick presses SHALL give several rings, each at the point of its press and each living its own 700 milliseconds. A press on a control SHALL make no ring. A ring SHALL be drawn on the same overlay as the dot and SHALL take no pointer events.
+
+#### Scenario: A press starts a ring
+- **WHEN** the mode is on and the user presses the drawing area
+- **THEN** one ring is alive at the point of the press
+
+#### Scenario: Several presses give several rings
+- **WHEN** the mode is on and the user presses the drawing area three times in quick succession
+- **THEN** three rings are alive
+
+#### Scenario: A ring goes away after 700 milliseconds
+- **WHEN** the mode is on, the user presses the drawing area, and 700 milliseconds pass
+- **THEN** no ring is alive
+
+#### Scenario: A press on a control makes no ring
+- **WHEN** the mode is on and the user presses a palette tile
+- **THEN** no ring is alive
+
+### Requirement: The board is inert while the mode is on
+
+The system SHALL make the board inert while the mode is on: a primary press on the drawing area SHALL NOT select or deselect a shape, SHALL NOT create one, SHALL NOT start a move, a resize, a rectangle, a lasso or the editing of a text, whatever button or modifier is used, and a double press SHALL NOT open a text. The keyboard and the clipboard SHALL NOT act on the board or on the history: Delete, undo, redo, select all, cut, copy, paste, duplicate and group SHALL be ignored. The camera SHALL keep working: the wheel SHALL pan and Ctrl with the wheel SHALL zoom around the pointer, with the same rules as outside the mode (`board-interaction`, "Camera"), and the zoom controls SHALL zoom (see "A press on a control leaves the mode and still acts"). A press, a movement or a key SHALL leave the document, the history, the selection and the armed tool exactly as they were.
+
+#### Scenario: A press on the board selects nothing
+- **WHEN** a Base is selected, the user turns the mode on, and presses the empty board and then a Crew bar
+- **THEN** the Base is still the only selected shape
+
+#### Scenario: A drag on the board moves nothing
+- **WHEN** the mode is on and the user drags a Base by 100 pixels
+- **THEN** the Base has not moved and the history holds no step
+
+#### Scenario: A press on the board creates nothing
+- **WHEN** the Crew tile is armed, the user turns the mode on and presses the board
+- **THEN** the document holds no Crew bar
+
+#### Scenario: A double press opens no text
+- **WHEN** the mode is on and the user double-presses a post-it
+- **THEN** no shape is open for editing
+
+#### Scenario: Editing keys and shortcuts are ignored
+- **WHEN** the user drags a Base, turns the mode on and presses Delete, then the undo shortcut, then the select-all shortcut
+- **THEN** the Base is still there at its dragged position, the history still holds the step, and the selection is unchanged
+
+#### Scenario: Wheel panning and zooming still work
+- **WHEN** the mode is on and the user turns the wheel by 100 pixels, then holds Ctrl and turns the wheel
+- **THEN** the camera has panned and then zoomed around the pointer, and the document is unchanged
+
+### Requirement: Escape leaves the mode
+
+The system SHALL leave the mode when the user presses Escape, with no other effect: the pointer, the trail, the rings and the hint SHALL go away, the system cursor SHALL come back, the board SHALL react again as it does outside the mode, and the selection, the armed tool, the document, the history and the camera SHALL stay as they were. The Escape key SHALL NOT reach the board as a gesture.
+
+#### Scenario: Escape leaves the mode
+- **WHEN** the mode is on and the user presses Escape
+- **THEN** the mode is off, the hint is gone, and a click on a Crew bar selects it
+
+#### Scenario: Escape changes nothing else
+- **WHEN** the user drags a Base, selects it, turns the mode on and presses Escape
+- **THEN** the Base is still selected at its dragged position, and the document and the history are unchanged
+
+### Requirement: A press on a control leaves the mode and still acts
+
+The system SHALL leave the mode at a press of the primary button on any control outside the drawing area — the palette, the top toolbar, the zoom controls and their menu, a selection toolbar, and the toolbars of a Base, an avatar or a text — and SHALL let the press reach that control, so that it does its normal action: the leaving SHALL be observed before the control acts, without consuming the event. A press on the laser tile itself SHALL only leave the mode and do nothing else. A press on the page outside the board area and outside every control SHALL leave the mode too.
+
+#### Scenario: A press on the palette leaves the mode and arms its tool
+- **WHEN** the mode is on and the user presses the Governance Crew tile
+- **THEN** the mode is off, that tile is pressed, and a click on the board creates a Governance Crew
+
+#### Scenario: A press on the top toolbar leaves the mode and acts
+- **WHEN** the mode is on and the user presses the shadows switch
+- **THEN** the mode is off, the switch is off, and no shape of the board draws a shadow
+
+#### Scenario: A press on the zoom controls leaves the mode and zooms
+- **WHEN** the camera is at 100 %, the mode is on, and the user presses the plus button
+- **THEN** the mode is off and the camera is at 110 %
+
+#### Scenario: A press on the laser tile only leaves the mode
+- **WHEN** the mode is on and the user presses the laser tile
+- **THEN** the mode is off, no shape tile is pressed, and the document is unchanged
+
+### Requirement: The hint says how to leave
+
+The system SHALL show, while the mode is on, a hint at the bottom left of the board area, clear of the palette, with `role="status"`: a small rounded dark pill, in the same family as the other floating controls of the page, holding "Press Esc to exit the laser pointer" in English and "Appuyez sur Échap pour quitter le pointeur laser" in French, in the language of the interface. The hint SHALL be shown only while the mode is on and SHALL go away at once when the mode ends. The zoom controls sit at the bottom right of the board area; the hint SHALL keep clear of them and SHALL wrap rather than overlap them, down to a 500 by 360 window.
+
+#### Scenario: The hint is shown only in the mode
+- **WHEN** the user turns the mode on and then presses Escape
+- **THEN** a status at the bottom left reads "Press Esc to exit the laser pointer" only while the mode is on, and it is gone afterwards
+
+#### Scenario: The hint is written in the language of the interface
+- **WHEN** the page is in French with the mode on, then the user switches to English and turns the mode on again
+- **THEN** the status reads "Appuyez sur Échap pour quitter le pointeur laser" in French, and "Press Esc to exit the laser pointer" in English
+
+#### Scenario: The hint keeps clear of the zoom controls
+- **WHEN** the window is 500 by 360 and the mode is on
+- **THEN** the hint and the zoom controls do not overlap, and both are inside the board area
