@@ -74,6 +74,7 @@ mod tests {
             avatar: None,
             fill: None,
             text_fit: false,
+            group: None,
         }
     }
 
@@ -318,6 +319,65 @@ mod tests {
         assert_ne!(fresh.document().shapes[0].id, first);
     }
 
+    // ------------------------------------------------------------ groups in a file
+
+    fn document_text(file: &[u8]) -> String {
+        let mut archive = zip::ZipArchive::new(std::io::Cursor::new(file)).unwrap();
+        let mut text = String::new();
+        std::io::Read::read_to_string(&mut archive.by_name("document.json").unwrap(), &mut text)
+            .unwrap();
+        text
+    }
+
+    #[test]
+    fn a_group_survives_a_save_and_an_open() {
+        let mut e = grouped();
+        let file = saved(&mut e, T1);
+        let text = document_text(&file);
+        assert!(text.contains(r#""groups""#), "{text}");
+        assert!(text.contains(r#""group": "g""#), "{text}");
+        let mut fresh = Editor::new();
+        open_bytes(&mut fresh, &file).expect("opens");
+        assert_eq!(fresh.document().groups, e.document().groups);
+        assert_eq!(fresh.document().shapes, e.document().shapes);
+    }
+
+    #[test]
+    fn a_file_with_no_group_writes_no_group_field() {
+        let mut e = Editor::new();
+        e.seed(Document {
+            shapes: vec![shape("a", "crewBar", 100.0)],
+            ..Document::default()
+        });
+        let text = document_text(&saved(&mut e, T1));
+        assert!(!text.contains("groups"), "{text}");
+        assert!(!text.contains(r#""group""#), "{text}");
+    }
+
+    #[test]
+    fn a_file_with_faulty_groups_passes_the_check_and_opens_dissolved() {
+        // A group with one child, and a shape pointing to an unknown group.
+        let mut lone = shape("a", "crewBar", 100.0);
+        lone.group = Some(board_core::GroupId::new("g"));
+        let mut other = shape("b", "crewBar", 300.0);
+        other.group = Some(board_core::GroupId::new("gone"));
+        let mut writer = Editor::new();
+        writer.seed(Document {
+            shapes: vec![lone, other],
+            groups: vec![board_core::Group {
+                id: board_core::GroupId::new("g"),
+                parent: None,
+            }],
+            ..Document::default()
+        });
+        let file = saved(&mut writer, T1);
+        assert_eq!(check_file(&file), Ok(()), "the codec still answers valid");
+        let mut fresh = Editor::new();
+        open_bytes(&mut fresh, &file).expect("opens without an error");
+        assert!(fresh.document().groups.is_empty());
+        assert!(fresh.document().shapes.iter().all(|s| s.group.is_none()));
+    }
+
     // ------------------------------------------------------------ checking a file (document-file)
 
     #[test]
@@ -385,6 +445,58 @@ mod tests {
         let text = copy_text(&e).expect("a shape is selected");
         assert_eq!(read_clipboard(&text), e.copy_fragment());
         assert_eq!(copy_text(&e), Some(text), "repeatable");
+    }
+
+    fn grouped() -> Editor {
+        let mut e = Editor::new();
+        let mut a = shape("a", "crewBar", 100.0);
+        let mut b = shape("b", "crewBar", 300.0);
+        a.group = Some(board_core::GroupId::new("g"));
+        b.group = Some(board_core::GroupId::new("g"));
+        e.seed(Document {
+            shapes: vec![a, b],
+            groups: vec![board_core::Group {
+                id: board_core::GroupId::new("g"),
+                parent: None,
+            }],
+            ..Document::default()
+        });
+        e
+    }
+
+    #[test]
+    fn the_clipboard_text_of_a_group_holds_its_group() {
+        let mut e = grouped();
+        click(&mut e, 120.0, 120.0);
+        let text = copy_text(&e).expect("the group is selected");
+        assert!(text.contains(r#""groups":[{"id":"g0"}]"#), "{text}");
+        let fragment = read_clipboard(&text).expect("a copy");
+        assert_eq!(fragment.groups.len(), 1);
+        assert!(
+            fragment
+                .shapes
+                .iter()
+                .all(|s| s.group == Some(board_core::GroupId::new("g0")))
+        );
+    }
+
+    #[test]
+    fn a_copy_of_a_plain_shape_writes_no_groups_field() {
+        let mut e = Editor::new();
+        e.seed(Document {
+            shapes: vec![shape("a", "crewBar", 100.0)],
+            ..Document::default()
+        });
+        click(&mut e, 120.0, 120.0);
+        let text = copy_text(&e).expect("a shape is selected");
+        assert!(!text.contains("groups"), "{text}");
+        assert!(!text.contains(r#""group""#), "{text}");
+    }
+
+    #[test]
+    fn a_malformed_group_refuses_the_whole_copy() {
+        let text = r#"{"ttufx":"clipboard","version":1,"shapes":[{"id":"c0","kind":"crewBar","x":0,"y":0,"w":10,"h":10}],"groups":[{"id":"g0"},{"id":"g0"}]}"#;
+        assert_eq!(read_clipboard(text), None);
     }
 
     #[test]

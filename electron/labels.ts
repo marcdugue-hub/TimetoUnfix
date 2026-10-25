@@ -22,6 +22,8 @@ export interface MenuLabels {
 	copy: string
 	paste: string
 	duplicate: string
+	group: string
+	ungroup: string
 	view: string
 	toggleDevTools: string
 	window: string
@@ -48,6 +50,8 @@ export const LABELS: Record<'en' | 'fr', MenuLabels> = {
 		copy: 'Copy',
 		paste: 'Paste',
 		duplicate: 'Duplicate',
+		group: 'Group',
+		ungroup: 'Ungroup',
 		view: 'View',
 		toggleDevTools: 'Toggle Developer Tools',
 		window: 'Window',
@@ -72,6 +76,8 @@ export const LABELS: Record<'en' | 'fr', MenuLabels> = {
 		copy: 'Copier',
 		paste: 'Coller',
 		duplicate: 'Dupliquer',
+		group: 'Grouper',
+		ungroup: 'Dégrouper',
 		view: 'Affichage',
 		toggleDevTools: 'Outils de développement',
 		window: 'Fenêtre',

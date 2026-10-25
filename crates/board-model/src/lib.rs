@@ -26,6 +26,32 @@ impl ShapeId {
     }
 }
 
+/// Stable identifier of a group. Ids come from the same seeded counter as shape ids, so that a
+/// replay is deterministic and a group id can never be taken twice (design D1).
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(transparent)]
+pub struct GroupId(pub String);
+
+impl GroupId {
+    pub fn new(id: &str) -> Self {
+        Self(id.to_owned())
+    }
+}
+
+/// A group: an id and the group it belongs to, when it is nested. Data only: whether a group is
+/// valid, what a unit is and how grouping works are rules of `board-core` (design D1).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct Group {
+    pub id: GroupId,
+    /// The group this one is a child of, written only when it is nested.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub parent: Option<GroupId>,
+}
+
 /// Key of a kind of shape: a plain string in the document, looked up in the table of
 /// definitions (`definitions`). The core reads the role and the primitive of the definition,
 /// never the key.
@@ -102,6 +128,12 @@ pub struct Shape {
     #[serde(default, skip_serializing_if = "is_false")]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub text_fit: bool,
+    /// The group the shape is a direct child of, written only when it is in one, so that a
+    /// document with no group is written exactly as before (design D1). Data only: the rules of
+    /// the unit, the level and the normalization live in `board-core`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub group: Option<GroupId>,
 }
 
 /// The shapes of a copy, in paint order. Ids and parents only mean something inside the fragment:
@@ -112,6 +144,10 @@ pub struct Shape {
 #[serde(rename_all = "camelCase")]
 pub struct Fragment {
     pub shapes: Vec<Shape>,
+    /// The groups whose every shape is inside the copy, under ids local to the copy. Written only
+    /// when the copy carries one, so a copy of a plain shape is the same text as before.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub groups: Vec<Group>,
 }
 
 /// The document settings. Every one of them is written in `document.json` with the shapes and
@@ -187,6 +223,10 @@ pub struct Document {
     /// Declared assets, sorted by id.
     #[serde(default)]
     pub assets: Vec<AssetRef>,
+    /// The groups of the document, in creation order. Written only when the document holds one, so
+    /// that a document with no group is written exactly as before (design D1).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub groups: Vec<Group>,
     /// Written to and read from the manifest of the file, never the document JSON.
     #[serde(skip)]
     pub meta: Meta,
@@ -220,6 +260,7 @@ mod tests {
             avatar: None,
             fill: None,
             text_fit: false,
+            group: None,
         }
     }
 
@@ -506,5 +547,86 @@ mod tests {
         let doc: Document = serde_json::from_str(text).unwrap();
         assert!(!doc.shapes[0].text_fit);
         assert_eq!(serde_json::to_string(&doc).unwrap(), text);
+    }
+
+    // ------------------------------------------------------------ groups
+
+    fn grouped_shape(id: &str, group: &str) -> Shape {
+        Shape {
+            group: Some(GroupId::new(group)),
+            ..shape(id, "crewBar", None)
+        }
+    }
+
+    #[test]
+    fn a_shape_and_a_document_with_no_group_write_no_group_field() {
+        let json = serde_json::to_string(&shape("a", "crewBar", None)).unwrap();
+        assert!(!json.contains("group"), "{json}");
+        let doc = Document {
+            shapes: vec![shape("a", "crewBar", None)],
+            ..Document::default()
+        };
+        let json = serde_json::to_string(&doc).unwrap();
+        assert!(!json.contains("groups"), "{json}");
+    }
+
+    #[test]
+    fn a_group_and_the_shape_that_points_to_it_round_trip_exactly() {
+        let doc = Document {
+            shapes: vec![grouped_shape("a", "group-0"), grouped_shape("b", "group-0")],
+            groups: vec![Group {
+                id: GroupId::new("group-0"),
+                parent: None,
+            }],
+            ..Document::default()
+        };
+        let json = serde_json::to_string(&doc).unwrap();
+        assert!(json.contains(r#""groups":[{"id":"group-0"}]"#), "{json}");
+        assert!(json.contains(r#""group":"group-0""#), "{json}");
+        let back: Document = serde_json::from_str(&json).unwrap();
+        assert_eq!(back, doc);
+    }
+
+    #[test]
+    fn a_nested_group_keeps_its_parent() {
+        let doc = Document {
+            shapes: vec![grouped_shape("a", "group-1")],
+            groups: vec![
+                Group {
+                    id: GroupId::new("group-0"),
+                    parent: None,
+                },
+                Group {
+                    id: GroupId::new("group-1"),
+                    parent: Some(GroupId::new("group-0")),
+                },
+            ],
+            ..Document::default()
+        };
+        let json = serde_json::to_string(&doc).unwrap();
+        assert!(json.contains(r#""parent":"group-0""#), "{json}");
+        let back: Document = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.groups, doc.groups);
+    }
+
+    #[test]
+    fn an_absent_groups_field_reads_as_no_group() {
+        let doc: Document = serde_json::from_str(
+            r#"{"shapes":[{"id":"a","kind":"crewBar","x":0,"y":0,"w":10,"h":10}]}"#,
+        )
+        .unwrap();
+        assert!(doc.groups.is_empty());
+        assert_eq!(doc.shapes[0].group, None);
+    }
+
+    #[test]
+    fn a_fragment_with_no_group_writes_no_groups_field() {
+        let fragment = Fragment {
+            shapes: vec![shape("c0", "crewBar", None)],
+            groups: Vec::new(),
+        };
+        let json = serde_json::to_string(&fragment).unwrap();
+        assert!(!json.contains("groups"), "{json}");
+        assert!(!json.contains(r#""group""#), "{json}");
     }
 }

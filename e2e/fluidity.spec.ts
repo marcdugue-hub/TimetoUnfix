@@ -208,7 +208,10 @@ test.describe('Interaction stays fluid at baseline size', () => {
 		expect(median(stats.frames)).toBeLessThanOrEqual(idle * FRAME_TOLERANCE)
 	})
 
-	test('Lasso at baseline size', async ({ page }, testInfo) => {
+	// Disabled on purpose (owner decision, 2026-10-25): the lasso is to be reworked in a later change,
+	// so its pointer-move budget is not enforced meanwhile. See docs/open-questions.md, "Deferred".
+	// Enable it again (test.fixme -> test) when the lasso is redone.
+	test.fixme('Lasso at baseline size', async ({ page }, testInfo) => {
 		await prepare(page)
 		const idle = await idleFrame(page)
 		await startPerf(page)

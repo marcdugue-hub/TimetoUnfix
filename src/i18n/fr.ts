@@ -85,6 +85,8 @@ export const fr: Record<Key, string> = {
 	'compose.alignTop': 'Aligner en haut',
 	'compose.alignMiddle': 'Aligner au milieu',
 	'compose.alignBottom': 'Aligner en bas',
+	'compose.group': 'Grouper',
+	'compose.ungroup': 'Dégrouper',
 	'zoom.group': 'Zoom',
 	'zoom.out': 'Réduire le zoom',
 	'zoom.in': 'Agrandir le zoom',

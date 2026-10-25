@@ -283,6 +283,30 @@ describe('The composition palette', () => {
 		for (const key of commands) expect(dictionaries.fr[key], key).not.toBe(dictionaries.en[key])
 	})
 
+	it.each(['en', 'fr'] as const)('names Group and Ungroup in %s', (language) => {
+		for (const key of ['compose.group', 'compose.ungroup'] as const) {
+			expect(dictionaries[language][key].trim(), key).not.toBe('')
+		}
+	})
+
+	it('names Group and Ungroup as the specification does', () => {
+		expect(dictionaries.en['compose.group']).toBe('Group')
+		expect(dictionaries.en['compose.ungroup']).toBe('Ungroup')
+		expect(dictionaries.fr['compose.group']).toBe('Grouper')
+		expect(dictionaries.fr['compose.ungroup']).toBe('Dégrouper')
+	})
+
+	it('gives Group and Ungroup names of their own', () => {
+		for (const language of ['en', 'fr'] as const) {
+			const all = [
+				...commands.map((key) => dictionaries[language][key]),
+				dictionaries[language]['compose.group'],
+				dictionaries[language]['compose.ungroup'],
+			]
+			expect(new Set(all).size).toBe(all.length)
+		}
+	})
+
 	it('names the eight commands as the specification does', () => {
 		expect(commands.map((key) => dictionaries.en[key])).toEqual([
 			'Same width',

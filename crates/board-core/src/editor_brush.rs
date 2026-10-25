@@ -8,6 +8,7 @@ use super::{BrushKind, Brushing, DRAG_DISTANCE, Editor, Gesture, Pointing, shape
 use crate::brush::{Path, Region};
 use crate::delta::Brush;
 use crate::geometry::Pt;
+use crate::groups;
 use crate::membership::role_of;
 
 /// Screen pixels the pointer must travel before a point is added to the path of a lasso.
@@ -39,16 +40,23 @@ impl Editor {
         if let Some(path) = &mut b.path {
             path.push(at, PATH_STEP / self.camera.zoom);
         }
-        let mut touched = self.touched_by(&b.region());
-        // A brush carries no order: the selection it gives reads from the top edge, then from the
-        // left edge, so that the first selected shape (the reference of the composition palette)
-        // is the top-left-most one, mid-gesture as after the release (selection-composition D1).
-        touched.sort_by(|a, b| {
-            let key = |id: &ShapeId| {
-                self.doc
-                    .find(id)
-                    .map_or((f64::MAX, f64::MAX), |s| (s.y, s.x))
-            };
+        // A shape of a group is taken as its whole outermost group (`groups`, design D2): the
+        // touched shapes are expanded to units, deduplicated, and the units are read from the top
+        // edge then from the left edge of their box, so that the first selected unit (the
+        // reference of the composition palette) is the top-left-most one, mid-gesture as after
+        // the release (selection-composition D1).
+        let mut units: Vec<(groups::Unit, (f64, f64, f64, f64))> = Vec::new();
+        for id in self.touched_by(&b.region()) {
+            let unit = groups::unit_of_outermost(&self.doc, &id);
+            if units.iter().any(|(seen, _)| seen == &unit) {
+                continue;
+            }
+            if let Some(bounds) = groups::unit_bounds(&self.doc, &unit) {
+                units.push((unit, bounds));
+            }
+        }
+        units.sort_by(|a, b| {
+            let key = |u: &(groups::Unit, (f64, f64, f64, f64))| (u.1.1, u.1.0);
             let (a, b) = (key(a), key(b));
             a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1))
         });
@@ -57,9 +65,11 @@ impl Editor {
         } else {
             Vec::new()
         };
-        for id in touched {
-            if !selection.contains(&id) {
-                selection.push(id);
+        for (unit, _) in units {
+            for id in groups::ids_of(&self.doc, &unit) {
+                if !selection.contains(&id) {
+                    selection.push(id);
+                }
             }
         }
         self.selection = selection;

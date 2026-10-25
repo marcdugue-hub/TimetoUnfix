@@ -51,6 +51,8 @@ describe('The application menu', () => {
 			undo: 'CmdOrCtrl+Z',
 			redo: 'CmdOrCtrl+Y',
 			duplicate: 'CmdOrCtrl+D',
+			group: 'CmdOrCtrl+G',
+			ungroup: 'Shift+CmdOrCtrl+G',
 		}
 		for (const [id, accelerator] of Object.entries(accelerators)) {
 			expect(items.get(id)?.accelerator, id).toBe(accelerator)
@@ -62,11 +64,20 @@ describe('The application menu', () => {
 	it('sends the id of the command when an item is chosen', () => {
 		const sent: string[] = []
 		const items = byId(build({ send: (id) => sent.push(id) }))
-		for (const id of ['open', 'save', 'saveAs', 'undo', 'redo', 'duplicate']) {
+		for (const id of ['open', 'save', 'saveAs', 'undo', 'redo', 'duplicate', 'group', 'ungroup']) {
 			const click = items.get(id)?.click as (() => void) | undefined
 			click?.()
 		}
-		expect(sent).toEqual(['open', 'save', 'saveAs', 'undo', 'redo', 'duplicate'])
+		expect(sent).toEqual([
+			'open',
+			'save',
+			'saveAs',
+			'undo',
+			'redo',
+			'duplicate',
+			'group',
+			'ungroup',
+		])
 	})
 
 	it('keeps Cut, Copy and Paste as native roles', () => {
@@ -79,6 +90,8 @@ describe('The application menu', () => {
 		expect(fr.get('open')?.label).toBe('Ouvrir…')
 		expect(fr.get('saveAs')?.label).toBe('Enregistrer sous…')
 		expect(fr.get('undo')?.label).toBe('Annuler')
+		expect(fr.get('group')?.label).toBe('Grouper')
+		expect(fr.get('ungroup')?.label).toBe('Dégrouper')
 		expect(topLabels(build({ labels: LABELS.fr }))).toEqual([
 			'Fichier',
 			'Édition',

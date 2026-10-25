@@ -1,4 +1,12 @@
-import type { Brush, Camera, Delta, Outline, Shape, ShapeDef } from '../../core-pkg/board'
+import type {
+	Brush,
+	Camera,
+	Delta,
+	GroupOutline,
+	Outline,
+	Shape,
+	ShapeDef,
+} from '../../core-pkg/board'
 import { textArea } from '../text/area'
 import type { TextLayout } from '../text/layout'
 import { exactText, textSpecFor, textSpecOf } from '../text/spec'
@@ -75,6 +83,12 @@ export class Scene {
 	/** The selection rectangle or lasso: in screen pixels too, above the shapes and below the handles. */
 	private readonly brush: SVGGElement
 	private brushSignature = ''
+	/**
+	 * The dashed boxes of the selected groups: in screen pixels, above the per-shape outlines and
+	 * below the brush and the handles (`groups`, design D7).
+	 */
+	private readonly groupOutlines: SVGGElement
+	private groupOutlinesSignature = ''
 	private readonly drawn = new Map<string, Drawn>()
 	private readonly outlines = new Map<string, Outlined>()
 	private cameraSignature = ''
@@ -101,9 +115,10 @@ export class Scene {
 		this.shapes = svg('g')
 		this.overlay = svg('g', { 'pointer-events': 'none' })
 		this.camera.append(this.shapes, this.overlay)
+		this.groupOutlines = svg('g', { 'pointer-events': 'none' })
 		this.brush = svg('g', { 'pointer-events': 'none' })
 		this.handles = svg('g')
-		root.replaceChildren(this.defs(), this.camera, this.brush, this.handles)
+		root.replaceChildren(this.defs(), this.camera, this.groupOutlines, this.brush, this.handles)
 	}
 
 	/** The shared resources of the drawing: today the one filter that draws every shadow. */
@@ -144,6 +159,7 @@ export class Scene {
 			}
 		if (toggled) this.paintShadows()
 		this.drawOutlines(delta.selection)
+		this.drawGroupOutlines(delta.groupOutlines, delta.camera)
 		this.drawCamera(delta.camera)
 		this.drawBrush(delta.brush, delta.camera)
 		this.drawHandles(delta)
@@ -378,6 +394,35 @@ export class Scene {
 			entry.node.setAttribute('transform', placement(o))
 			entry.node.replaceChildren(...figure(this.definitions.get(o.kind), o.w, o.h, true))
 		}
+	}
+
+	/**
+	 * One dashed box per selected group, outermost or descended inner, in screen pixels so that
+	 * the stroke and the dashes keep their size at every zoom (`groups`, design D7). The core
+	 * gives the boxes: the scene knows nothing of what a group is.
+	 */
+	private drawGroupOutlines(outlines: GroupOutline[], c: Camera): void {
+		const signature = `${outlines
+			.map((o) => `${o.id},${o.x},${o.y},${o.w},${o.h}`)
+			.join('|')}#${c.x},${c.y},${c.zoom}`
+		if (signature === this.groupOutlinesSignature) return
+		this.groupOutlinesSignature = signature
+		this.groupOutlines.replaceChildren(
+			...outlines.map((o) => {
+				const node = svg('rect', {
+					x: (o.x - c.x) * c.zoom,
+					y: (o.y - c.y) * c.zoom,
+					width: o.w * c.zoom,
+					height: o.h * c.zoom,
+					fill: 'none',
+					stroke: HANDLE_COLOR,
+					'stroke-width': 1,
+					'stroke-dasharray': '6 4',
+				})
+				node.setAttribute('data-testid', `group-outline-${o.id}`)
+				return node
+			}),
+		)
 	}
 
 	/**

@@ -19,6 +19,7 @@ fn shape(id: &str, kind: &str, parent: Option<&str>, b: (f64, f64, f64, f64)) ->
         avatar: None,
         fill: None,
         text_fit: false,
+        group: None,
     }
 }
 
@@ -1955,4 +1956,425 @@ fn with_member_scaling_off_a_composed_resize_keeps_the_members_still() {
     assert_eq!(box4(get(&e, "A")), (100.0, 100.0, 100.0, 200.0));
     assert_eq!(box4(get(&e, "m1")), (150.0, 180.0, 100.0, 40.0));
     assert_eq!(box4(get(&e, "v1")), (110.0, 110.0, 20.0, 20.0));
+}
+
+// ---------------------------------------------------------------- groups
+
+fn gid(id: &str) -> board_model::GroupId {
+    board_model::GroupId::new(id)
+}
+
+fn group_input(e: &mut Editor) {
+    e.handle(Input::GroupUnits { t: 0.0 });
+}
+
+fn ungroup_input(e: &mut Editor) {
+    e.handle(Input::UngroupUnits { t: 0.0 });
+}
+
+fn group_of(e: &Editor, shape: &str) -> Option<String> {
+    get(e, shape).group.as_ref().map(|g| g.0.clone())
+}
+
+fn grouped_doc(shapes: Vec<Shape>, groups: Vec<board_model::Group>) -> Editor {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes,
+        settings: Settings::default(),
+        groups,
+        ..Document::default()
+    });
+    e
+}
+
+fn only_group(id: &str, parent: Option<&str>) -> board_model::Group {
+    board_model::Group {
+        id: gid(id),
+        parent: parent.map(gid),
+    }
+}
+
+/// Two free bars `a` and `b`, far apart.
+fn two_bars() -> Editor {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("a", "crewBar", None, (100.0, 100.0, 100.0, 40.0)),
+            shape("b", "crewBar", None, (400.0, 100.0, 100.0, 40.0)),
+        ],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    e
+}
+
+/// `o` holds the inner group `i` (`a`, `b`) and two other shapes `t` and `u`.
+fn outer_with_inner() -> Editor {
+    let mut shapes = vec![
+        shape("a", "crewBar", None, (100.0, 100.0, 100.0, 40.0)),
+        shape("b", "crewBar", None, (220.0, 100.0, 100.0, 40.0)),
+        shape("t", "turf", None, (100.0, 200.0, 300.0, 100.0)),
+        shape("u", "turf", None, (100.0, 340.0, 300.0, 100.0)),
+    ];
+    for s in &mut shapes {
+        s.group = Some(gid(if s.id.0 == "a" || s.id.0 == "b" {
+            "i"
+        } else {
+            "o"
+        }));
+    }
+    grouped_doc(
+        shapes,
+        vec![only_group("o", None), only_group("i", Some("o"))],
+    )
+}
+
+#[test]
+fn two_units_make_one_group_and_keep_the_selection() {
+    let mut e = two_bars();
+    e.selection = vec![id("a"), id("b")];
+    group_input(&mut e);
+    assert_eq!(e.document().groups, vec![only_group("group-0", None)]);
+    assert_eq!(group_of(&e, "a").as_deref(), Some("group-0"));
+    assert_eq!(group_of(&e, "b").as_deref(), Some("group-0"));
+    assert_eq!(sel(&e), ["a", "b"]);
+    assert_eq!(e.undo_count(), 1);
+    assert_eq!(e.document().next_id, 1, "the id comes from the counter");
+}
+
+#[test]
+fn an_existing_group_becomes_a_child_of_the_new_one() {
+    let mut e = grouped_doc(
+        vec![
+            shape("a", "crewBar", None, (100.0, 100.0, 100.0, 40.0)),
+            shape("b", "crewBar", None, (220.0, 100.0, 100.0, 40.0)),
+            shape("c", "turf", None, (100.0, 200.0, 300.0, 100.0)),
+        ],
+        vec![only_group("o", None)],
+    );
+    e.doc.shapes[0].group = Some(gid("o"));
+    e.doc.shapes[1].group = Some(gid("o"));
+    e.selection = vec![id("a"), id("b"), id("c")];
+    group_input(&mut e);
+    assert_eq!(
+        e.document().groups,
+        vec![
+            only_group("o", Some("group-0")),
+            only_group("group-0", None)
+        ]
+    );
+    assert_eq!(group_of(&e, "c").as_deref(), Some("group-0"));
+    assert_eq!(group_of(&e, "a").as_deref(), Some("o"));
+}
+
+#[test]
+fn a_descended_inner_group_is_grouped_with_a_free_shape_and_leaves_its_outer_group() {
+    let mut e = outer_with_inner();
+    let mut f = shape("f", "turf", None, (500.0, 100.0, 100.0, 40.0));
+    f.group = None;
+    e.doc.shapes.push(f);
+    e.selection = vec![id("a"), id("b"), id("f")];
+    group_input(&mut e);
+    let groups = &e.document().groups;
+    let inner = groups.iter().find(|g| g.id == gid("i")).unwrap();
+    assert_eq!(inner.parent, Some(gid("group-0")));
+    let outer = groups.iter().find(|g| g.id == gid("o")).unwrap();
+    assert_eq!(outer.parent, None);
+    assert_eq!(group_of(&e, "f").as_deref(), Some("group-0"));
+    assert_eq!(group_of(&e, "a").as_deref(), Some("i"));
+    // The outer group keeps its two other shapes and survives.
+    assert_eq!(group_of(&e, "t").as_deref(), Some("o"));
+    assert_eq!(group_of(&e, "u").as_deref(), Some("o"));
+    assert_eq!(sel(&e), ["a", "b", "f"]);
+}
+
+#[test]
+fn grouping_fewer_than_two_units_does_nothing_and_adds_no_step() {
+    let mut e = two_bars();
+    e.selection = vec![id("a")];
+    group_input(&mut e);
+    assert!(e.document().groups.is_empty());
+    assert_eq!(e.undo_count(), 0);
+}
+
+#[test]
+fn ungroup_removes_one_level_of_each_selected_group() {
+    let mut e = grouped_doc(
+        vec![
+            shape("a", "crewBar", None, (100.0, 100.0, 100.0, 40.0)),
+            shape("b", "crewBar", None, (220.0, 100.0, 100.0, 40.0)),
+        ],
+        vec![only_group("o", None)],
+    );
+    e.doc.shapes[0].group = Some(gid("o"));
+    e.doc.shapes[1].group = Some(gid("o"));
+    e.selection = vec![id("a"), id("b")];
+    ungroup_input(&mut e);
+    assert!(e.document().groups.is_empty());
+    assert!(e.document().shapes.iter().all(|s| s.group.is_none()));
+    assert_eq!(sel(&e), ["a", "b"]);
+    assert_eq!(e.undo_count(), 1);
+}
+
+#[test]
+fn ungrouping_a_descended_inner_group_keeps_the_outer_group() {
+    let mut e = outer_with_inner();
+    e.selection = vec![id("a"), id("b")];
+    ungroup_input(&mut e);
+    assert_eq!(e.document().groups, vec![only_group("o", None)]);
+    assert_eq!(group_of(&e, "a").as_deref(), Some("o"));
+    assert_eq!(group_of(&e, "b").as_deref(), Some("o"));
+    assert_eq!(group_of(&e, "t").as_deref(), Some("o"));
+    assert_eq!(sel(&e), ["a", "b"]);
+}
+
+#[test]
+fn ungrouping_needs_a_whole_selected_group() {
+    let mut e = outer_with_inner();
+    e.selection = vec![id("a")];
+    ungroup_input(&mut e);
+    assert_eq!(e.undo_count(), 0);
+    assert_eq!(e.document().groups.len(), 2);
+}
+
+#[test]
+fn undo_and_redo_of_the_group_commands_give_the_same_ids() {
+    let mut e = two_bars();
+    e.selection = vec![id("a"), id("b")];
+    group_input(&mut e);
+    let groups = e.document().groups.clone();
+    ungroup_input(&mut e);
+    assert!(e.document().groups.is_empty());
+    key(&mut e, "z", accel());
+    assert_eq!(e.document().groups, groups);
+    key(&mut e, "z", accel());
+    assert!(e.document().groups.is_empty());
+    key(
+        &mut e,
+        "z",
+        Mods {
+            shift: true,
+            ..accel()
+        },
+    );
+    assert_eq!(e.document().groups, groups);
+}
+
+#[test]
+fn the_group_commands_do_nothing_during_a_gesture_or_with_a_text_open() {
+    let mut e = two_bars();
+    e.selection = vec![id("a"), id("b")];
+    down(&mut e, 150.0, 120.0, mods());
+    group_input(&mut e);
+    assert!(e.document().groups.is_empty());
+    up(&mut e, 150.0, 120.0);
+
+    e.editing = Some(id("a"));
+    group_input(&mut e);
+    assert!(e.document().groups.is_empty());
+}
+
+// ---------------------------------------------------------------- composing on units
+
+/// `g` holds the two bars `a` and `b`; `F` is a free reference bar far to their right.
+fn group_and_reference() -> Editor {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("a", "crewBar", None, (100.0, 100.0, 100.0, 40.0)),
+            shape("b", "crewBar", None, (100.0, 200.0, 100.0, 40.0)),
+            shape("F", "crewBar", None, (400.0, 300.0, 100.0, 40.0)),
+        ],
+        settings: Settings::default(),
+        groups: vec![only_group("g", None)],
+        ..Document::default()
+    });
+    for id in ["a", "b"] {
+        e.doc
+            .find_mut(&board_model::ShapeId::new(id))
+            .unwrap()
+            .group = Some(gid("g"));
+    }
+    e
+}
+
+fn select_reference_then_group(e: &mut Editor, members: &[&str]) {
+    e.selection = std::iter::once(id("F"))
+        .chain(members.iter().map(|s| id(s)))
+        .collect();
+}
+
+#[test]
+fn align_left_moves_every_shape_of_a_group_to_the_reference() {
+    let mut e = group_and_reference();
+    select_reference_then_group(&mut e, &["a", "b"]);
+
+    compose(&mut e, ComposeCommand::AlignLeft);
+
+    // The box of the group is 100 wide at x = 100; F is at x = 400: every shape moves by 300.
+    assert_eq!(pos(&e, "a"), (400.0, 100.0));
+    assert_eq!(pos(&e, "b"), (400.0, 200.0));
+    assert_eq!(box4(get(&e, "a")), (400.0, 100.0, 100.0, 40.0), "no resize");
+    assert_eq!(pos(&e, "F"), (400.0, 300.0));
+    assert_eq!(e.undo_count(), 1);
+}
+
+#[test]
+fn align_top_moves_every_shape_of_a_group_by_the_same_offset() {
+    let mut e = group_and_reference();
+    select_reference_then_group(&mut e, &["b", "a"]);
+
+    compose(&mut e, ComposeCommand::AlignTop);
+
+    assert_eq!(pos(&e, "a"), (100.0, 300.0));
+    assert_eq!(pos(&e, "b"), (100.0, 400.0));
+    assert_eq!(pos(&e, "F"), (400.0, 300.0));
+    assert_eq!(e.undo_count(), 1);
+}
+
+#[test]
+fn same_width_leaves_a_group_as_it_is() {
+    let mut e = group_and_reference();
+    select_reference_then_group(&mut e, &["a", "b"]);
+
+    compose(&mut e, ComposeCommand::SameWidth);
+    compose(&mut e, ComposeCommand::SameHeight);
+
+    assert_eq!(box4(get(&e, "a")), (100.0, 100.0, 100.0, 40.0));
+    assert_eq!(box4(get(&e, "b")), (100.0, 200.0, 100.0, 40.0));
+    assert_eq!(e.undo_count(), 0);
+}
+
+/// `g` holds the Base `A` and the Turf `T`; `M` is a Crew bar inside `A` but outside the group.
+fn group_with_base() -> Editor {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("A", "base", None, (100.0, 100.0, 200.0, 200.0)),
+            shape("T", "turf", None, (100.0, 320.0, 200.0, 100.0)),
+            shape("M", "crewBar", Some("A"), (150.0, 180.0, 100.0, 40.0)),
+            shape("F", "crewBar", None, (700.0, 100.0, 100.0, 40.0)),
+        ],
+        settings: Settings::default(),
+        groups: vec![only_group("g", None)],
+        ..Document::default()
+    });
+    for id in ["A", "T"] {
+        e.doc
+            .find_mut(&board_model::ShapeId::new(id))
+            .unwrap()
+            .group = Some(gid("g"));
+    }
+    e
+}
+
+#[test]
+fn a_base_in_a_moving_group_carries_its_member_once() {
+    let mut e = group_with_base();
+    e.selection = vec![id("F"), id("A"), id("T")];
+
+    compose(&mut e, ComposeCommand::AlignLeft);
+
+    // The box of the group is at x = 100; F is at x = 700: everything moves by 600, once.
+    assert_eq!(pos(&e, "A"), (700.0, 100.0));
+    assert_eq!(pos(&e, "T"), (700.0, 320.0));
+    assert_eq!(pos(&e, "M"), (750.0, 180.0));
+    assert_eq!(box4(get(&e, "M")), (750.0, 180.0, 100.0, 40.0));
+    assert_eq!(e.undo_count(), 1);
+}
+
+#[test]
+fn the_non_overlap_rule_stops_a_moving_group_as_one_body() {
+    // `B` sits between the group and the reference; the Base `A` of the group may not reach it.
+    let mut e = group_with_base();
+    e.doc
+        .shapes
+        .push(shape("B", "base", None, (400.0, 100.0, 200.0, 200.0)));
+    e.selection = vec![id("F"), id("A"), id("T")];
+
+    compose(&mut e, ComposeCommand::AlignLeft);
+
+    // A moves right until its outline touches the left of B at x = 400: 100 units at most.
+    let (ax, _) = pos(&e, "A");
+    assert!((ax - 200.0).abs() < 1.0, "A stopped at {ax}");
+    // The Turf moved with the group, by the very same offset.
+    let (tx, ty) = pos(&e, "T");
+    assert!(
+        (tx - (100.0 + (ax - 100.0))).abs() < 1e-9,
+        "the Turf is rigid"
+    );
+    assert_eq!(ty, 320.0);
+    assert_eq!(pos(&e, "M").0, ax + 50.0, "the member follows its Base");
+    assert_eq!(e.undo_count(), 1);
+}
+
+// ---------------------------------------------------------------- deleting and the groups
+
+/// The group `g` holds the two bars `a` and `b`.
+fn group_of_two() -> Editor {
+    let mut e = two_bars();
+    e.doc.groups.push(only_group("g", None));
+    for id in ["a", "b"] {
+        e.doc.find_mut(&ShapeId::new(id)).unwrap().group = Some(gid("g"));
+    }
+    e
+}
+
+fn delete(e: &mut Editor) {
+    key(e, "Delete", mods());
+}
+
+#[test]
+fn deleting_a_shape_dissolves_a_group_left_with_one_child() {
+    let mut e = group_of_two();
+    e.selection = vec![id("a")];
+    delete(&mut e);
+    assert_eq!(e.document().shapes.len(), 1);
+    assert!(e.document().groups.is_empty(), "the group of one is gone");
+    assert_eq!(group_of(&e, "b"), None);
+    assert_eq!(e.undo_count(), 1);
+
+    key(&mut e, "z", accel());
+    assert_eq!(e.document().shapes.len(), 2);
+    assert_eq!(
+        e.document().groups,
+        vec![only_group("g", None)],
+        "the same group id comes back"
+    );
+    assert_eq!(group_of(&e, "a").as_deref(), Some("g"));
+    assert_eq!(group_of(&e, "b").as_deref(), Some("g"));
+
+    key(
+        &mut e,
+        "z",
+        Mods {
+            shift: true,
+            ..accel()
+        },
+    );
+    assert_eq!(e.document().shapes.len(), 1);
+    assert!(e.document().groups.is_empty());
+}
+
+#[test]
+fn deleting_every_shape_of_a_group_removes_its_groups() {
+    let mut e = outer_with_inner();
+    e.selection = vec![id("a"), id("b"), id("t"), id("u")];
+    delete(&mut e);
+    assert!(e.document().shapes.is_empty());
+    assert!(e.document().groups.is_empty());
+    assert_eq!(e.undo_count(), 1);
+}
+
+#[test]
+fn cutting_a_shape_of_a_group_dissolves_it_in_the_same_step() {
+    let mut e = group_of_two();
+    e.selection = vec![id("a")];
+    // A cut is a copy then a delete: one history step in the page, one here.
+    assert!(e.copy_fragment().is_some());
+    delete(&mut e);
+    assert!(e.document().groups.is_empty());
+    assert_eq!(e.undo_count(), 1);
+    key(&mut e, "z", accel());
+    assert_eq!(e.document().groups, vec![only_group("g", None)]);
 }

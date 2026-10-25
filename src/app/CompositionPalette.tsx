@@ -9,6 +9,8 @@ interface Props {
 	session: CompositionSession
 	t: (key: Key) => string
 	onCommand: (command: ComposeCommand) => void
+	onGroup: () => void
+	onUngroup: () => void
 }
 
 const MARGIN = 8
@@ -45,13 +47,15 @@ const BAR: CSSProperties = {
 }
 
 /**
- * The composition palette (selection-composition, design D8): eight icon buttons above the bounding
- * box of the selection, or below it when there is no room, in screen pixels so that its size does
- * not follow the zoom, and kept inside the board. It decides no rule: every button sends one
- * command to the gateway and the core makes the one history entry. A press on a button keeps the
- * focus on the board, so that the keys of the board still work.
+ * The composition palette (selection-composition, design D8; `groups`, design D6): eight icon
+ * buttons above the bounding box of the selection, or below it when there is no room, in screen
+ * pixels so that its size does not follow the zoom, and kept inside the board. With two or more
+ * units it adds Group, then Ungroup when the selection holds a selected group; with one selected
+ * group it shows Ungroup only. It decides no rule: every button sends one command to the gateway
+ * and the core makes the one history entry. A press on a button keeps the focus on the board, so
+ * that the keys of the board still work.
  */
-export function CompositionPalette({ session, t, onCommand }: Props) {
+export function CompositionPalette({ session, t, onCommand, onGroup, onUngroup }: Props) {
 	const { anchor } = session
 	const ref = useRef<HTMLDivElement>(null)
 
@@ -101,17 +105,38 @@ export function CompositionPalette({ session, t, onCommand }: Props) {
 			data-compose-ui=""
 			style={BAR}
 		>
-			{COMMANDS.map(({ command, icon, label }) => (
+			{session.units >= 2 &&
+				COMMANDS.map(({ command, icon, label }) => (
+					<IconButton
+						key={command}
+						label={t(label)}
+						testId={`compose-${command}`}
+						onMouseDown={keepFocus}
+						onClick={() => onCommand(command)}
+					>
+						<UiIcon name={icon} />
+					</IconButton>
+				))}
+			{session.units >= 2 && (
 				<IconButton
-					key={command}
-					label={t(label)}
-					testId={`compose-${command}`}
+					label={t('compose.group')}
+					testId="compose-group"
 					onMouseDown={keepFocus}
-					onClick={() => onCommand(command)}
+					onClick={onGroup}
 				>
-					<UiIcon name={icon} />
+					<UiIcon name="ui-compose-group" />
 				</IconButton>
-			))}
+			)}
+			{session.groups >= 1 && (
+				<IconButton
+					label={t('compose.ungroup')}
+					testId="compose-ungroup"
+					onMouseDown={keepFocus}
+					onClick={onUngroup}
+				>
+					<UiIcon name="ui-compose-ungroup" />
+				</IconButton>
+			)}
 		</div>
 	)
 }

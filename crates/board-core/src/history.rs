@@ -6,9 +6,12 @@
 //! runs in gestures only, never here. Selection, camera, the armed tool and settings are not
 //! records, so they can never become steps.
 
-use board_model::{Document, Shape, ShapeId};
+use board_model::{Document, Group, Shape, ShapeId};
 
 /// One change to the document.
+// The two states of a modification are kept by value: an entry is a small list of them, and the
+// sizes are close enough that boxing would buy nothing.
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone, PartialEq)]
 pub enum Op {
     /// A shape was inserted. `index` is its position in the paint order after the insertion.
@@ -17,13 +20,21 @@ pub enum Op {
     Delete { shape: Shape, index: usize },
     /// A shape changed from `before` to `after`.
     Modify { before: Shape, after: Shape },
+    /// The list of groups of the document changed from `before` to `after` (design D8). A group
+    /// and the shapes that point to it come and go together: this operation is applied last on
+    /// redo and, being last in the entry, first on undo.
+    Groups {
+        before: Vec<Group>,
+        after: Vec<Group>,
+    },
 }
 
 impl Op {
-    fn id(&self) -> &ShapeId {
+    fn id(&self) -> Option<&ShapeId> {
         match self {
-            Op::Create { shape, .. } | Op::Delete { shape, .. } => &shape.id,
-            Op::Modify { after, .. } => &after.id,
+            Op::Create { shape, .. } | Op::Delete { shape, .. } => Some(&shape.id),
+            Op::Modify { after, .. } => Some(&after.id),
+            Op::Groups { .. } => None,
         }
     }
 
@@ -41,6 +52,9 @@ impl Op {
                 if let Some(slot) = doc.find_mut(&state.id) {
                     *slot = state.clone();
                 }
+            }
+            (Op::Groups { before, after }, forward) => {
+                doc.groups = if forward { after } else { before }.clone();
             }
         }
     }
@@ -69,6 +83,20 @@ impl Entry {
         Entry { ops }
     }
 
+    /// The entry that turns the `before` shapes into their current state in `doc`, plus one
+    /// `Groups` operation when the list of groups changed (design D8). The shapes that did not
+    /// change are left out; the group operation is last, so it applies first on undo.
+    pub fn between_with_groups(before: &[Shape], groups: &[Group], doc: &Document) -> Entry {
+        let mut entry = Entry::between(before, doc);
+        if groups != doc.groups.as_slice() {
+            entry.ops.push(Op::Groups {
+                before: groups.to_vec(),
+                after: doc.groups.clone(),
+            });
+        }
+        entry
+    }
+
     pub fn is_empty(&self) -> bool {
         self.ops.is_empty()
     }
@@ -84,7 +112,7 @@ impl Entry {
                 op.apply(doc, false);
             }
         }
-        self.ops.iter().map(|op| op.id().clone()).collect()
+        self.ops.iter().filter_map(|op| op.id().cloned()).collect()
     }
 }
 
@@ -160,6 +188,7 @@ mod tests {
             avatar: None,
             fill: None,
             text_fit: false,
+            group: None,
         }
     }
 
@@ -414,5 +443,79 @@ mod tests {
         let mut h = History::default();
         h.record(Entry { ops: Vec::new() });
         assert!(!h.can_undo());
+    }
+
+    // ------------------------------------------------------------ groups
+
+    fn group(id: &str, parent: Option<&str>) -> board_model::Group {
+        board_model::Group {
+            id: board_model::GroupId::new(id),
+            parent: parent.map(board_model::GroupId::new),
+        }
+    }
+
+    #[test]
+    fn undo_restores_the_group_list_and_redo_gives_it_back() {
+        let mut d = doc(vec![bar("a", 0.0, 0.0), bar("b", 5.0, 5.0)]);
+        let shapes_before = d.shapes.clone();
+        let groups_before = d.groups.clone();
+        for s in &mut d.shapes {
+            s.group = Some(board_model::GroupId::new("group-0"));
+        }
+        d.groups.push(group("group-0", None));
+        let mut h = History::default();
+        h.record(Entry::between_with_groups(
+            &shapes_before,
+            &groups_before,
+            &d,
+        ));
+        assert_eq!(h.undo_count(), 1);
+        h.undo(&mut d);
+        assert!(d.groups.is_empty());
+        assert!(d.shapes.iter().all(|s| s.group.is_none()));
+        h.redo(&mut d);
+        assert_eq!(d.groups, vec![group("group-0", None)]);
+        assert_eq!(
+            d.shapes[0].group,
+            Some(board_model::GroupId::new("group-0"))
+        );
+    }
+
+    #[test]
+    fn between_with_groups_records_one_group_operation_and_one_modify_per_shape() {
+        let d = doc(vec![bar("a", 0.0, 0.0), bar("b", 5.0, 5.0)]);
+        let before = d.shapes.clone();
+        let mut after = d.clone();
+        after.shapes[0].group = Some(board_model::GroupId::new("group-0"));
+        after.shapes[1].group = Some(board_model::GroupId::new("group-0"));
+        after.groups.push(group("group-0", None));
+        let e = Entry::between_with_groups(&before, &[], &after);
+        assert_eq!(
+            e.ops
+                .iter()
+                .filter(|o| matches!(o, Op::Modify { .. }))
+                .count(),
+            2
+        );
+        assert_eq!(
+            e.ops
+                .iter()
+                .filter(|o| matches!(o, Op::Groups { .. }))
+                .count(),
+            1
+        );
+        assert!(
+            matches!(e.ops.last(), Some(Op::Groups { before, after }) if before.is_empty() && after.len() == 1)
+        );
+    }
+
+    #[test]
+    fn an_entry_that_changes_no_shape_but_a_group_is_recorded() {
+        let d = doc(vec![bar("a", 0.0, 0.0)]);
+        let mut after = d.clone();
+        after.groups.push(group("group-0", None));
+        let mut h = History::default();
+        h.record(Entry::between_with_groups(&[], &[], &after));
+        assert_eq!(h.undo_count(), 1);
     }
 }

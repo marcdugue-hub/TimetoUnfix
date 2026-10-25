@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import type { Document, Input, Shape } from '../src/core-pkg/board'
+import type { Document, Group, Input, Shape } from '../src/core-pkg/board'
 import {
 	armTool,
 	avatar,
@@ -66,6 +66,55 @@ const DOC: Document = {
 }
 
 const DOC_RULE_OFF: Document = { ...DOC, settings: { nonOverlap: false } }
+
+/** The same shape, in a group. */
+function inGroup(shape: Shape, id: string): Shape {
+	return { ...shape, group: id }
+}
+
+/** The group `g` holds the two bars `ga` and `gb`, with the Turf `gt`. */
+const GROUPED: Document = {
+	shapes: [
+		inGroup(bar('ga', undefined, 300, 200, 120, 40), 'g'),
+		inGroup(bar('gb', undefined, 300, 300, 120, 40), 'g'),
+		inGroup(turf('gt', 300, 400, 300, 80), 'g'),
+	],
+	groups: [{ id: 'g' }],
+}
+
+/** The group `g` holds two bars only, so removing one leaves the group with one child. */
+const GROUP_OF_TWO: Document = {
+	shapes: [
+		inGroup(bar('ga', undefined, 300, 200, 120, 40), 'g'),
+		inGroup(bar('gb', undefined, 300, 300, 120, 40), 'g'),
+	],
+	groups: [{ id: 'g' }],
+}
+
+/** The Base `A` holds `m1`, which shares the group `g` with `f` outside the Base. */
+const HALF_GROUP: Document = {
+	shapes: [
+		base('A', 100, 100),
+		inGroup(bar('m1', 'A', 150, 180, 100, 40), 'g'),
+		inGroup(bar('f', undefined, 700, 500, 100, 40), 'g'),
+	],
+	groups: [{ id: 'g' }],
+}
+
+/** The outer group `o` holds the inner group `i` (`ia`, `ib`) and the Turf `ot`. */
+const NESTED: Document = {
+	shapes: [
+		inGroup(bar('ia', undefined, 300, 200, 120, 40), 'i'),
+		inGroup(bar('ib', undefined, 300, 300, 120, 40), 'i'),
+		inGroup(turf('ot', 300, 400, 300, 80), 'o'),
+	],
+	groups: [{ id: 'o' }, { id: 'i', parent: 'o' }],
+}
+
+const groupsOf = async (page: import('@playwright/test').Page): Promise<Group[]> =>
+	(await readDocument(page)).groups ?? []
+const groupOf = async (page: import('@playwright/test').Page, id: string) =>
+	(await readShape(page, id)).group
 
 test.beforeEach(async ({ page }) => {
 	await openEditor(page)
@@ -305,6 +354,33 @@ test.describe('Duplicating the selection', () => {
 		await duplicateShortcut(page)
 		expect(await keyCanceled(page, 'd')).toBe(true)
 	})
+
+	test('A duplicated group gets a new group id', async ({ page }) => {
+		await seed(page, GROUPED)
+		await click(page, { x: 360, y: 220 })
+		await duplicateShortcut(page)
+		const groups = await groupsOf(page)
+		expect(groups).toHaveLength(2)
+		const newGroup = groups.find((g) => g.id !== 'g')
+		expect(newGroup).toBeDefined()
+		const bars = (await readShapes(page)).filter((s) => s.kind === 'crewBar')
+		expect(bars).toHaveLength(4)
+		const copied = bars.filter((s) => s.id !== 'ga' && s.id !== 'gb')
+		expect(copied.every((s) => s.group === newGroup?.id)).toBe(true)
+	})
+
+	test('A duplicated group is selected as a whole', async ({ page }) => {
+		await seed(page, GROUPED)
+		await click(page, { x: 360, y: 220 })
+		await duplicateShortcut(page)
+		const selected = await selectedIds(page)
+		expect(selected).toHaveLength(3)
+		const originals = ['ga', 'gb', 'gt']
+		expect(selected.every((id) => !originals.includes(id))).toBe(true)
+		const newGroup = (await groupsOf(page)).find((g) => g.id !== 'g')?.id
+		expect(newGroup).toBeDefined()
+		for (const id of selected) expect(await groupOf(page, id)).toBe(newGroup)
+	})
 })
 
 test.describe('Copying and cutting shapes', () => {
@@ -397,6 +473,44 @@ test.describe('Copying and cutting shapes', () => {
 		await cutShortcut(page)
 		expect(await readDocument(page)).toEqual(before)
 		expect(await readHistory(page)).toEqual({ undo: 0, redo: 0 })
+	})
+
+	test('The copy of a group holds its group', async ({ page }) => {
+		await seed(page, GROUPED)
+		await click(page, { x: 360, y: 220 })
+		await copyShortcut(page)
+		const fragment = await copiedFragment(page)
+		expect(fragment).not.toBeNull()
+		expect(fragment?.groups).toHaveLength(1)
+		expect(fragment?.groups?.[0]?.id).toBe('g0')
+		expect(fragment?.shapes.every((s) => s.group === 'g0')).toBe(true)
+	})
+
+	test('A copy holds only the groups whose children are all inside it', async ({ page }) => {
+		await seed(page, HALF_GROUP)
+		await click(page, A_OUTLINE)
+		await copyShortcut(page)
+		const fragment = await copiedFragment(page)
+		expect(fragment?.shapes).toHaveLength(2)
+		expect(fragment?.groups).toHaveLength(0)
+		expect(fragment?.shapes.every((s) => s.group === undefined)).toBe(true)
+	})
+
+	test('A cut shape of a group normalizes the group', async ({ page }) => {
+		await seed(page, GROUP_OF_TWO)
+		await click(page, { x: 360, y: 220 })
+		await page.waitForTimeout(500)
+		await click(page, { x: 360, y: 220 })
+		expect(await selectedIds(page)).toEqual(['ga'])
+		await cutShortcut(page)
+		expect((await readShapes(page)).some((s) => s.id === 'ga')).toBe(false)
+		expect(await groupsOf(page)).toHaveLength(0)
+		expect(await groupOf(page, 'gb')).toBeUndefined()
+		const fragment = await copiedFragment(page)
+		expect(fragment?.shapes).toHaveLength(1)
+		await undo(page)
+		expect((await groupsOf(page)).map((g) => g.id)).toEqual(['g'])
+		expect(await groupOf(page, 'ga')).toBe('g')
 	})
 
 	test('Copy while a text is open belongs to the text', async ({ page }) => {
@@ -652,6 +766,44 @@ test.describe('Pasting shapes', () => {
 		await page.keyboard.press('Enter')
 		await pasteShortcut(page)
 		expect(await count(page)).toBe(1)
+	})
+
+	test('A pasted group gets a new group id', async ({ page }) => {
+		await seed(page, GROUPED)
+		await click(page, { x: 360, y: 220 })
+		await copyShortcut(page)
+		await hover(page, { x: 900, y: 500 })
+		await pasteShortcut(page)
+		const groups = await groupsOf(page)
+		expect(groups).toHaveLength(2)
+		const newGroup = groups.find((g) => g.id !== 'g')
+		expect(newGroup).toBeDefined()
+		const selected = await selectedIds(page)
+		expect(selected).toHaveLength(3)
+		for (const id of selected) expect(await groupOf(page, id)).toBe(newGroup?.id)
+	})
+
+	test('A pasted nested group keeps the nesting', async ({ page }) => {
+		await seed(page, NESTED)
+		await click(page, { x: 360, y: 220 })
+		await copyShortcut(page)
+		await hover(page, { x: 900, y: 500 })
+		await pasteShortcut(page)
+		const groups = await groupsOf(page)
+		expect(groups).toHaveLength(4)
+		const roots = groups.filter((g) => g.parent === undefined && g.id !== 'o')
+		expect(roots).toHaveLength(1)
+		const pastedRoot = roots[0]?.id
+		const inner = groups.find((g) => g.parent === pastedRoot)
+		expect(inner).toBeDefined()
+		const selected = await selectedIds(page)
+		expect(selected).toHaveLength(3)
+		const inInner = []
+		for (const id of selected) if ((await groupOf(page, id)) === inner?.id) inInner.push(id)
+		expect(inInner).toHaveLength(2)
+		const inRoot = []
+		for (const id of selected) if ((await groupOf(page, id)) === pastedRoot) inRoot.push(id)
+		expect(inRoot).toHaveLength(1)
 	})
 
 	test('Cut and paste moves a shape', async ({ page }) => {

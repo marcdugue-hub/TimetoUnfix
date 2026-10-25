@@ -147,6 +147,8 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						session={composition}
 						t={t}
 						onCommand={(command) => gateway.current?.compose(command)}
+						onGroup={() => gateway.current?.groupSelection()}
+						onUngroup={() => gateway.current?.ungroupSelection()}
 					/>
 				)}
 				<ZoomControls zoom={zoom} t={t} onZoomTo={(level) => gateway.current?.zoomTo(level)} />

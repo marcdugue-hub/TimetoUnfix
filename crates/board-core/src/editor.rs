@@ -10,11 +10,12 @@ use self::avatars::Extent;
 use self::resizing::Resizing;
 use self::text_edit::Click;
 use crate::brush::Path;
-use crate::delta::{Camera, Delta, Outline};
+use crate::delta::{Camera, Composition, Delta, GroupOutline, Outline};
 use crate::geometry::{
     BoxSpec, Part, Poly, Pt, TranslateClamp, distance_to_outline, ellipse_polygon, point_in_convex,
     pt, rect_polygon,
 };
+use crate::groups;
 use crate::history::{Entry, History};
 use crate::input::{Input, Mods};
 use crate::membership::{members_of, owner_of, role_of};
@@ -43,11 +44,12 @@ struct Pointing {
     press_t: f64,
     /// The press had Shift held: it is a selection command and never part of a double click.
     shift: bool,
-    /// Shift-press on a selected shape: it leaves the selection on release unless dragged.
-    deselect_on_release: bool,
-    /// Press on a shape of a multi-selection: it becomes the only selected shape on release
-    /// unless dragged.
-    narrow_on_release: bool,
+    /// Shift-press on a selection whose whole unit is already selected: those shapes leave the
+    /// selection on release, unless the press becomes a drag.
+    deselect: Vec<ShapeId>,
+    /// Press on an already selected shape: a click without a drag goes down one level, from the
+    /// selection itself (`groups::click_selection`), so that a drag still moves the whole unit.
+    descend: bool,
     /// The region the press starts whatever it hits, when Alt or Control forced one (design D2).
     /// Read at the press only, like Shift.
     forced: Option<BrushKind>,
@@ -175,7 +177,10 @@ impl Editor {
     /// nothing selected, no tool armed, camera at its default position. Returns the full delta.
     /// Reading and checking the file is the codec's work: this is called only on success, so a
     /// refused file never touches the session.
-    pub fn open(&mut self, doc: Document, assets: BTreeMap<String, Vec<u8>>) -> Delta {
+    pub fn open(&mut self, mut doc: Document, assets: BTreeMap<String, Vec<u8>>) -> Delta {
+        // A file whose group data is inconsistent opens with the faulty groups dissolved, without
+        // an error: the rule lives here, not in the codec (`groups`, design D10).
+        groups::normalize(&mut doc);
         self.replace_session(doc, assets);
         self.camera = Camera::default();
         self.take_delta()
@@ -257,6 +262,8 @@ impl Editor {
                     | Input::DeleteSelection { .. }
                     | Input::Compose { .. }
                     | Input::Paste { .. }
+                    | Input::GroupUnits { .. }
+                    | Input::UngroupUnits { .. }
             )
         {
             return self.take_delta();
@@ -326,6 +333,8 @@ impl Editor {
             Input::Compose {
                 command, text_mins, ..
             } => self.compose(command, &text_mins),
+            Input::GroupUnits { .. } => self.group_units(),
+            Input::UngroupUnits { .. } => self.ungroup_units(),
             Input::CommitText {
                 text, min_height, ..
             } => self.commit_text(&text, min_height),
@@ -422,6 +431,26 @@ impl Editor {
         let measure = self.settle_extents(&changed, &removed);
         let order = std::mem::take(&mut self.order_dirty)
             .then(|| self.doc.shapes.iter().map(|s| s.id.clone()).collect());
+        let selected_groups = groups::selected_groups(&self.doc, &self.selection);
+        let composition = Composition {
+            units: groups::units(&self.doc, &self.selection).len(),
+            groups: selected_groups.len(),
+        };
+        // One dashed box per selected group, outermost or descended inner: the union of the boxes
+        // of its shapes, which the page draws in screen pixels (design D7).
+        let group_outlines: Vec<GroupOutline> = selected_groups
+            .into_iter()
+            .filter_map(|id| {
+                let unit = crate::groups::Unit::Group(id.clone());
+                groups::unit_bounds(&self.doc, &unit).map(|(x, y, w, h)| GroupOutline {
+                    id,
+                    x,
+                    y,
+                    w,
+                    h,
+                })
+            })
+            .collect();
         let selection = self
             .selection
             .iter()
@@ -456,6 +485,8 @@ impl Editor {
             dragging: matches!(self.gesture, Gesture::Translating(_) | Gesture::Brushing(_)),
             brush: self.brush_view(),
             measure,
+            composition,
+            group_outlines,
         }
     }
 
@@ -516,8 +547,8 @@ impl Editor {
                 press_doc,
                 press_t: t,
                 shift: mods.shift,
-                deselect_on_release: false,
-                narrow_on_release: false,
+                deselect: Vec::new(),
+                descend: false,
                 forced,
                 before: self.selection.clone(),
             });
@@ -525,18 +556,25 @@ impl Editor {
         }
         let target = self.hit(press_doc);
         let before = self.selection.clone();
-        let mut deselect_on_release = false;
-        let mut narrow_on_release = false;
+        let mut deselect = Vec::new();
+        let mut descend = false;
         match &target {
             Some(id) if mods.shift => {
-                if self.selection.contains(id) {
-                    deselect_on_release = true;
+                // Shift takes the whole outermost group: it is added at the end of the selection,
+                // or removed when every one of its shapes is already selected.
+                let shapes = groups::ids_of(&self.doc, &groups::unit_of_outermost(&self.doc, id));
+                if shapes.iter().all(|s| self.selection.contains(s)) {
+                    deselect = shapes;
                 } else {
-                    self.selection.push(id.clone());
+                    for shape in shapes {
+                        if !self.selection.contains(&shape) {
+                            self.selection.push(shape);
+                        }
+                    }
                 }
             }
-            Some(id) if !self.selection.contains(id) => self.selection = vec![id.clone()],
-            Some(_) => narrow_on_release = self.selection.len() > 1,
+            Some(id) if !self.selection.contains(id) => self.selection = self.unit_selection(id),
+            Some(_) => descend = true,
             None if !mods.shift => self.selection.clear(),
             None => {}
         }
@@ -546,8 +584,8 @@ impl Editor {
             press_doc,
             press_t: t,
             shift: mods.shift,
-            deselect_on_release,
-            narrow_on_release,
+            deselect,
+            descend,
             forced: None,
             before,
         });
@@ -603,17 +641,18 @@ impl Editor {
             Gesture::Resizing(r) => self.finish_resize(&r),
             Gesture::Pointing(Pointing {
                 target: Some(id),
-                narrow_on_release,
-                deselect_on_release,
+                descend,
+                deselect,
                 press_screen,
                 press_t,
                 shift,
                 ..
             }) => {
-                if narrow_on_release {
-                    self.selection = vec![id.clone()];
-                } else if deselect_on_release {
-                    self.selection.retain(|s| s != &id);
+                if descend {
+                    let selection = self.selection.clone();
+                    self.selection = groups::click_selection(&self.doc, &selection, &id);
+                } else if !deselect.is_empty() {
+                    self.selection.retain(|s| !deselect.contains(s));
                 }
                 if !shift {
                     self.register_click(id, press_screen, press_t);
@@ -633,6 +672,12 @@ impl Editor {
             }
             Gesture::Brushing(_) | Gesture::Canceled | Gesture::Idle => {}
         }
+    }
+
+    /// The shapes a plain click on `id` selects: every shape of its outermost group, or the shape
+    /// itself when it is in none (`groups`, design D2).
+    fn unit_selection(&self, id: &ShapeId) -> Vec<ShapeId> {
+        groups::ids_of(&self.doc, &groups::unit_of_outermost(&self.doc, id))
     }
 
     /// The selected shapes, plus the members of the selected Bases, in paint order.
@@ -802,6 +847,15 @@ impl Editor {
             self.duplicate_selection();
             return;
         }
+        // Cmd+G / Ctrl+G groups, with Shift it ungroups (`groups`, design D11).
+        if key == "g" && mods.accel && !mods.alt {
+            if mods.shift {
+                self.ungroup_units();
+            } else {
+                self.group_units();
+            }
+            return;
+        }
         let redo = (key == "z" && mods.accel && mods.shift) || (key == "y" && mods.ctrl);
         let undo = key == "z" && mods.accel && !mods.shift;
         if !undo && !redo {
@@ -848,6 +902,9 @@ mod base;
 
 #[path = "editor_compose.rs"]
 mod composing;
+
+#[path = "editor_groups.rs"]
+mod grouping;
 
 #[cfg(test)]
 #[path = "editor_tests.rs"]

@@ -51,8 +51,8 @@ export async function copiedFragment(page: Page): Promise<Fragment | null> {
 	const text = await copiedText(page)
 	if (text === null) return null
 	try {
-		const parsed = JSON.parse(text) as { shapes?: Fragment['shapes'] }
-		return parsed.shapes ? { shapes: parsed.shapes } : null
+		const parsed = JSON.parse(text) as { shapes?: Fragment['shapes']; groups?: Fragment['groups'] }
+		return parsed.shapes ? { shapes: parsed.shapes, groups: parsed.groups ?? [] } : null
 	} catch {
 		return null
 	}

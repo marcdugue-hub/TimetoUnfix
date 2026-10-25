@@ -3,7 +3,7 @@
 //! of this application is refused as a whole.
 
 use board_file::clipboard;
-use board_model::{Avatar, Fragment, KindId, Shape, ShapeId};
+use board_model::{Avatar, Fragment, Group, GroupId, KindId, Shape, ShapeId};
 use serde_json::{Value, json};
 
 fn shape(id: &str, kind: &str, parent: Option<&str>, x: f64, y: f64) -> Shape {
@@ -20,6 +20,7 @@ fn shape(id: &str, kind: &str, parent: Option<&str>, x: f64, y: f64) -> Shape {
         avatar: None,
         fill: None,
         text_fit: false,
+        group: None,
     }
 }
 
@@ -34,6 +35,7 @@ fn sample() -> Fragment {
     });
     Fragment {
         shapes: vec![shape("base-0", "base", None, 10.0, 20.0), member, person],
+        groups: Vec::new(),
     }
 }
 
@@ -93,7 +95,10 @@ fn the_same_fragment_gives_the_same_bytes_twice() {
 
 #[test]
 fn an_empty_fragment_is_a_valid_copy() {
-    let empty = Fragment { shapes: vec![] };
+    let empty = Fragment {
+        shapes: vec![],
+        groups: Vec::new(),
+    };
     assert_eq!(clipboard::read(&clipboard::write(&empty)), Some(empty));
 }
 
@@ -194,4 +199,77 @@ fn a_parent_inside_the_fragment_is_kept() {
     let back =
         clipboard::read(&text_with(json!([raw_shape("b", "base"), member]))).expect("a valid copy");
     assert_eq!(back.shapes[1].parent, Some(ShapeId::new("b")));
+}
+
+// ------------------------------------------------------------ groups of a copy
+
+fn grouped_fragment() -> Fragment {
+    let mut a = shape("c0", "crewBar", None, 0.0, 0.0);
+    let mut b = shape("c1", "crewBar", None, 120.0, 0.0);
+    a.group = Some(GroupId::new("g0"));
+    b.group = Some(GroupId::new("g0"));
+    Fragment {
+        shapes: vec![a, b],
+        groups: vec![Group {
+            id: GroupId::new("g0"),
+            parent: None,
+        }],
+    }
+}
+
+#[test]
+fn a_copy_of_a_group_holds_its_group() {
+    let fragment = grouped_fragment();
+    let back = clipboard::read(&clipboard::write(&fragment)).expect("a valid copy");
+    assert_eq!(back, fragment);
+    let value = json_of(&clipboard::write(&fragment));
+    assert_eq!(value["groups"][0]["id"], "g0");
+    assert_eq!(value["shapes"][0]["group"], "g0");
+}
+
+#[test]
+fn a_copy_of_a_plain_shape_writes_no_groups_field() {
+    let text = clipboard::write(&sample());
+    assert!(!text.contains("groups"), "{text}");
+    assert!(!text.contains(r#""group""#), "{text}");
+}
+
+#[test]
+fn a_shape_pointing_to_a_group_the_copy_does_not_hold_loses_it() {
+    let text = json!({
+        "ttufx": "clipboard",
+        "version": 1,
+        "shapes": [{"id": "c0", "kind": "crewBar", "x": 0.0, "y": 0.0, "w": 10.0, "h": 10.0, "group": "gone"}],
+    })
+    .to_string();
+    let back = clipboard::read(&text).expect("a valid copy");
+    assert_eq!(back.shapes[0].group, None);
+}
+
+#[test]
+fn a_malformed_group_refuses_the_whole_text() {
+    let duplicate = json!({
+        "ttufx": "clipboard",
+        "version": 1,
+        "shapes": [raw_shape("c0", "crewBar")],
+        "groups": [{"id": "g0"}, {"id": "g0"}],
+    })
+    .to_string();
+    let not_an_array = json!({
+        "ttufx": "clipboard",
+        "version": 1,
+        "shapes": [raw_shape("c0", "crewBar")],
+        "groups": "g0",
+    })
+    .to_string();
+    let no_parent = json!({
+        "ttufx": "clipboard",
+        "version": 1,
+        "shapes": [raw_shape("c0", "crewBar")],
+        "groups": [{"parent": null}],
+    })
+    .to_string();
+    for text in [duplicate, not_an_array, no_parent] {
+        assert_eq!(clipboard::read(&text), None, "{text}");
+    }
 }

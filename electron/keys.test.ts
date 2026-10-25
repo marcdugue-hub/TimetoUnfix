@@ -9,6 +9,11 @@ describe('The key a menu command stands for', () => {
 		expect(keyFor('save', 'darwin')).toEqual({ keyCode: 'S', modifiers: ['meta'] })
 		expect(keyFor('open', 'darwin')).toEqual({ keyCode: 'O', modifiers: ['meta'] })
 		expect(keyFor('saveAs', 'darwin')).toEqual({ keyCode: 'S', modifiers: ['meta', 'shift'] })
+		expect(keyFor('group', 'darwin')).toEqual({ keyCode: 'G', modifiers: ['meta'] })
+		expect(keyFor('ungroup', 'darwin')).toEqual({
+			keyCode: 'G',
+			modifiers: ['meta', 'shift'],
+		})
 	})
 
 	it('is Control elsewhere, with Ctrl+Y for redo', () => {
@@ -17,6 +22,11 @@ describe('The key a menu command stands for', () => {
 			expect(keyFor('redo', platform)).toEqual({ keyCode: 'Y', modifiers: ['control'] })
 			expect(keyFor('save', platform)).toEqual({ keyCode: 'S', modifiers: ['control'] })
 			expect(keyFor('saveAs', platform)).toEqual({ keyCode: 'S', modifiers: ['control', 'shift'] })
+			expect(keyFor('group', platform)).toEqual({ keyCode: 'G', modifiers: ['control'] })
+			expect(keyFor('ungroup', platform)).toEqual({
+				keyCode: 'G',
+				modifiers: ['control', 'shift'],
+			})
 		}
 	})
 })

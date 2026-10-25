@@ -3,7 +3,7 @@
 //! Ids come from the document and from nothing else, so the same document and the same inputs
 //! always give the same ids; a counter that only goes up means an id is never reused.
 
-use board_model::{Document, KindId, ShapeId};
+use board_model::{Document, GroupId, KindId, ShapeId};
 
 /// Issues the next id for a shape of `kind`: `"{kind}-{n}"` with `n` taken from the counter,
 /// which is then incremented, repeated until no shape of the document holds that id.
@@ -12,6 +12,20 @@ pub fn issue_id(doc: &mut Document, kind: &KindId) -> ShapeId {
         let candidate = ShapeId(format!("{}-{}", kind.as_str(), doc.next_id));
         doc.next_id += 1;
         if doc.find(&candidate).is_none() {
+            return candidate;
+        }
+    }
+}
+
+/// Issues the next id for a group: `"group-{n}"` from the same counter as the shapes, repeated
+/// until neither a shape nor a group of the document holds that id (design D1).
+pub fn issue_group_id(doc: &mut Document) -> GroupId {
+    loop {
+        let candidate = GroupId(format!("group-{}", doc.next_id));
+        doc.next_id += 1;
+        let held = doc.find(&ShapeId(candidate.0.clone())).is_some()
+            || doc.groups.iter().any(|g| g.id == candidate);
+        if !held {
             return candidate;
         }
     }
@@ -36,6 +50,7 @@ mod tests {
             avatar: None,
             fill: None,
             text_fit: false,
+            group: None,
         }
     }
 
@@ -101,6 +116,47 @@ mod tests {
                     )
                 })
                 .collect::<Vec<_>>()
+        };
+        assert_eq!(run(), run());
+    }
+
+    // ------------------------------------------------------------ group ids
+
+    #[test]
+    fn a_group_id_is_the_kind_and_the_counter() {
+        let mut doc = Document::default();
+        assert_eq!(issue_group_id(&mut doc), GroupId::new("group-0"));
+        assert_eq!(doc.next_id, 1);
+    }
+
+    #[test]
+    fn group_ids_share_the_counter_with_shape_ids() {
+        let mut doc = Document::default();
+        let _ = issue_id(&mut doc, &KindId::new("base"));
+        assert_eq!(issue_group_id(&mut doc), GroupId::new("group-1"));
+    }
+
+    #[test]
+    fn a_group_id_held_by_a_group_or_a_shape_is_skipped() {
+        let mut doc = Document {
+            shapes: vec![shape("group-0")],
+            groups: vec![board_model::Group {
+                id: GroupId::new("group-1"),
+                parent: None,
+            }],
+            next_id: 0,
+            ..Document::default()
+        };
+        assert_eq!(issue_group_id(&mut doc), GroupId::new("group-2"));
+        assert_eq!(doc.next_id, 3);
+    }
+
+    #[test]
+    fn the_same_document_gives_the_same_group_ids() {
+        let run = || {
+            let mut doc = Document::default();
+            let ids: Vec<GroupId> = (0..3).map(|_| issue_group_id(&mut doc)).collect();
+            (ids, doc.next_id)
         };
         assert_eq!(run(), run());
     }

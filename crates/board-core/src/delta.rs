@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(feature = "ts")]
 use tsify::Tsify;
 
-use board_model::{KindId, Shape, ShapeId};
+use board_model::{GroupId, KindId, Shape, ShapeId};
 
 use crate::geometry::Pt;
 
@@ -40,6 +40,29 @@ pub struct Outline {
     pub w: f64,
     pub h: f64,
     pub rotation: f64,
+}
+
+/// The box of a selected group, in document coordinates: the union of the boxes of its shapes,
+/// drawn as one dashed outline above the per-shape outlines (design D7).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct GroupOutline {
+    pub id: GroupId,
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+}
+
+/// What the composition palette must know of the selection, so that it decides no rule (design
+/// D6): `units` is the number of selected units, `groups` the number of selected groups.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct Composition {
+    pub units: usize,
+    pub groups: usize,
 }
 
 /// The selection rectangle or lasso the page draws while the pointer moves, in document
@@ -103,4 +126,11 @@ pub struct Delta {
     /// that draws its text outside its box, whose text is new. Each shape is listed once per
     /// change of its text.
     pub measure: Vec<ShapeId>,
+    /// The units and the selected groups of the selection, so that the page picks the buttons of
+    /// the composition palette without knowing the rules (design D6).
+    pub composition: Composition,
+    /// One box per selected group, outermost or descended inner, for the dashed outline (design
+    /// D7). Recomputed at every delta from the selection, so undo and redo need no rule of their
+    /// own.
+    pub group_outlines: Vec<GroupOutline>,
 }

@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
+import type { Document, Group, Shape } from '../src/core-pkg/board'
 import {
 	armTool,
 	BASES_ONLY,
@@ -30,6 +31,7 @@ import {
 	press,
 	pressEscape,
 	pressedTools,
+	readDocument,
 	readHistory,
 	readShape,
 	readShapes,
@@ -43,6 +45,53 @@ import {
 	watchClipboard,
 	wheel,
 } from './helpers'
+
+/** A group of the fixture, and the same shape in a group. */
+function group(id: string, parent?: string): Group {
+	return parent === undefined ? { id } : { id, parent }
+}
+function inGroup(shape: Shape, id: string): Shape {
+	return { ...shape, group: id }
+}
+
+/** Two free bars `a` (300, 200) and `b` (300, 300), far from the Bases of WORLD. */
+const TWO_FREE: Document = {
+	shapes: [bar('a', undefined, 300, 200, 120, 40), bar('b', undefined, 300, 300, 120, 40)],
+}
+
+/** The same two bars, in the group `g`. */
+const GROUPED: Document = {
+	shapes: [
+		inGroup(bar('a', undefined, 300, 200, 120, 40), 'g'),
+		inGroup(bar('b', undefined, 300, 300, 120, 40), 'g'),
+	],
+	groups: [group('g')],
+}
+
+/** The outer group `o` holds the inner group `i` (`a`, `b`) and the two Turfs `t` and `u`. */
+const NESTED: Document = {
+	shapes: [
+		inGroup(bar('a', undefined, 300, 200, 120, 40), 'i'),
+		inGroup(bar('b', undefined, 300, 300, 120, 40), 'i'),
+		inGroup(turfAt('t', 300, 400), 'o'),
+		inGroup(turfAt('u', 300, 500), 'o'),
+	],
+	groups: [group('o'), group('i', 'o')],
+}
+function turfAt(id: string, x: number, y: number): Shape {
+	return { id, kind: 'turf', x, y, w: 300, h: 60 }
+}
+
+const A = { x: 360, y: 220 }
+const groupShortcut = async (page: Page) => {
+	const mod = await modifier(page)
+	await page.keyboard.press(`${mod}+g`)
+}
+const ungroupShortcut = async (page: Page) => {
+	const mod = await modifier(page)
+	await page.keyboard.press(`${mod}+Shift+g`)
+}
+const groupsOf = async (page: Page) => (await readDocument(page)).groups ?? []
 
 const A_OUTLINE = { x: 100, y: 200 }
 const B_OUTLINE = { x: 500, y: 200 }
@@ -1060,5 +1109,109 @@ test.describe('A composition command is one undo step', () => {
 		expect(await readHistory(page)).toEqual({ undo: 0, redo: 1 })
 		await redo(page)
 		expect((await readShape(page, 'B')).y).toBe(300)
+	})
+})
+
+test.describe('Grouping, ungrouping and the normalization of the groups are undo steps', () => {
+	test('Undo of a group gives the free shapes back', async ({ page }) => {
+		await seed(page, TWO_FREE)
+		await click(page, A)
+		await click(page, { x: 360, y: 320 }, { shift: true })
+		await page.getByTestId('compose-group').click()
+		const groups = await groupsOf(page)
+		expect(groups).toHaveLength(1)
+		const id = groups[0]?.id
+		await undo(page)
+		expect(await groupsOf(page)).toHaveLength(0)
+		expect((await readShapes(page)).every((s) => s.group === undefined)).toBe(true)
+		await redo(page)
+		expect((await groupsOf(page)).map((g) => g.id)).toEqual([id])
+	})
+
+	test('Undo of an ungroup restores the group', async ({ page }) => {
+		await seed(page, GROUPED)
+		await click(page, A)
+		await page.getByTestId('compose-ungroup').click()
+		expect(await groupsOf(page)).toHaveLength(0)
+		await undo(page)
+		expect((await groupsOf(page)).map((g) => g.id)).toEqual(['g'])
+		expect((await readShape(page, 'a')).group).toBe('g')
+		await redo(page)
+		expect(await groupsOf(page)).toHaveLength(0)
+	})
+
+	test('Undo of an ungroup of a descended inner group restores it', async ({ page }) => {
+		await seed(page, NESTED)
+		await click(page, A)
+		await page.waitForTimeout(500)
+		await click(page, A)
+		expect((await selectedIds(page)).sort()).toEqual(['a', 'b'])
+		await page.getByTestId('compose-ungroup').click()
+		expect((await groupsOf(page)).map((g) => g.id)).toEqual(['o'])
+		expect((await readShape(page, 'a')).group).toBe('o')
+		await undo(page)
+		const groups = await groupsOf(page)
+		expect(groups.map((g) => g.id).sort()).toEqual(['i', 'o'])
+		expect(groups.find((g) => g.id === 'i')?.parent).toBe('o')
+		expect((await readShape(page, 'a')).group).toBe('i')
+		await redo(page)
+		expect((await readShape(page, 'a')).group).toBe('o')
+	})
+
+	test('Undo of a deletion restores the group it dissolved', async ({ page }) => {
+		await seed(page, GROUPED)
+		await click(page, A)
+		await page.waitForTimeout(500)
+		await click(page, A)
+		await page.keyboard.press('Delete')
+		expect(await groupsOf(page)).toHaveLength(0)
+		await undo(page)
+		expect((await groupsOf(page)).map((g) => g.id)).toEqual(['g'])
+		expect((await readShape(page, 'a')).group).toBe('g')
+		await redo(page)
+		expect(await groupsOf(page)).toHaveLength(0)
+	})
+
+	test('Undo of a cut restores the group it dissolved', async ({ page }) => {
+		await seed(page, GROUPED)
+		await click(page, A)
+		await page.waitForTimeout(500)
+		await click(page, A)
+		await cutShortcut(page)
+		expect(await groupsOf(page)).toHaveLength(0)
+		await undo(page)
+		expect((await groupsOf(page)).map((g) => g.id)).toEqual(['g'])
+	})
+
+	test('Undo of a paste removes the pasted groups', async ({ page }) => {
+		await seed(page, GROUPED)
+		await click(page, A)
+		await copyShortcut(page)
+		await page.mouse.move(900, 500)
+		await pasteShortcut(page)
+		const pasted = await groupsOf(page)
+		expect(pasted).toHaveLength(2)
+		const pastedId = pasted.find((g) => g.id !== 'g')?.id
+		await undo(page)
+		expect((await groupsOf(page)).map((g) => g.id)).toEqual(['g'])
+		await redo(page)
+		expect((await groupsOf(page)).map((g) => g.id).sort()).toEqual(['g', pastedId].sort())
+	})
+
+	test('A group command that does nothing keeps the redo stack', async ({ page }) => {
+		await seed(page, TWO_FREE)
+		await click(page, A)
+		await click(page, { x: 360, y: 320 }, { shift: true })
+		await groupShortcut(page)
+		expect(await groupsOf(page)).toHaveLength(1)
+		await undo(page)
+		expect(await groupsOf(page)).toHaveLength(0)
+		// One shape selected: the group command does nothing and must not clear the redo stack.
+		await page.waitForTimeout(500)
+		await click(page, A)
+		await groupShortcut(page)
+		expect(await groupsOf(page)).toHaveLength(0)
+		await redo(page)
+		expect(await groupsOf(page)).toHaveLength(1)
 	})
 })

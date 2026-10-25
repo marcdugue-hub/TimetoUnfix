@@ -33,6 +33,8 @@ export const UI_ICON_KEYS = [
 	'ui-compose-align-top',
 	'ui-compose-align-middle',
 	'ui-compose-align-bottom',
+	'ui-compose-group',
+	'ui-compose-ungroup',
 ] as const
 
 export type UiIconKey = (typeof UI_ICON_KEYS)[number]
