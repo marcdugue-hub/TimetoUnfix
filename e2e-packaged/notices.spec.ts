@@ -42,4 +42,22 @@ test.describe('The package carries the license notices', () => {
 			await app.close()
 		}
 	})
+
+	test('The font notices are in the package', async () => {
+		const { app, page } = await launchPackaged()
+		try {
+			await editorReady(page)
+			const text = await page.evaluate(async () => {
+				const r = await fetch('/THIRD_PARTY_NOTICES')
+				return r.text()
+			})
+			for (const family of ['Inter', 'Lora', 'Caveat', 'JetBrains Mono']) {
+				expect(text).toContain(family)
+			}
+			// One SIL Open Font License notice per bundled font.
+			expect(text.match(/SIL OPEN FONT LICENSE Version 1\.1/g)).toHaveLength(4)
+		} finally {
+			await app.close()
+		}
+	})
 })

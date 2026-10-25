@@ -158,6 +158,20 @@ pub struct Shape {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub group: Option<GroupId>,
+    /// The font of the text of the shape (spec `text-style`, design D1): a key of the catalogue the
+    /// page holds (`inter`, `lora`, `caveat`, `jetbrains-mono`), written only when it is set, so that
+    /// a shape in the system font is written exactly as before. The model keeps the string and
+    /// knows no key: a key the page does not know is drawn in the system font and written back as
+    /// it is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub font: Option<String>,
+    /// The colour of the text of the shape (spec `text-style`, design D1), written only when it is
+    /// set: absent is Automatic, the colour of the kind, which lives in the definition. Kept as
+    /// written, with no normalization.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub text_color: Option<String>,
 }
 
 /// The shapes of a copy, in paint order. Ids and parents only mean something inside the fragment:
@@ -300,6 +314,8 @@ mod tests {
             avatar: None,
             fill: None,
             icon_fill: None,
+            font: None,
+            text_color: None,
             text_fit: false,
             group: None,
         }
@@ -778,6 +794,54 @@ mod tests {
         let text = r#"{"shapes":[{"id":"a","kind":"turf","parent":null,"x":0.0,"y":0.0,"w":10.0,"h":10.0,"rotation":0.0}],"settings":{"nonOverlap":true,"memberNonOverlap":true,"scaleMembers":true,"shadows":true,"grid":false,"snap":false,"guides":true},"nextId":0,"assets":[]}"#;
         let doc: Document = serde_json::from_str(text).unwrap();
         assert_eq!(doc.shapes[0].icon_fill, None);
+        assert_eq!(serde_json::to_string(&doc).unwrap(), text);
+    }
+
+    // ------------------------------------------------- the font and the text colour
+
+    #[test]
+    fn a_font_is_written_only_when_set() {
+        let mut written = shape("a", "postIt", None);
+        written.font = Some("lora".to_owned());
+        let json = serde_json::to_string(&written).unwrap();
+        assert!(json.contains(r#""font":"lora""#), "{json}");
+        let json = serde_json::to_string(&shape("b", "postIt", None)).unwrap();
+        assert!(!json.contains("font"), "{json}");
+    }
+
+    #[test]
+    fn a_text_color_is_written_only_when_set() {
+        let mut written = shape("a", "turf", None);
+        written.text_color = Some("#7a487c".to_owned());
+        let json = serde_json::to_string(&written).unwrap();
+        assert!(json.contains(r##""textColor":"#7a487c""##), "{json}");
+        let json = serde_json::to_string(&shape("b", "turf", None)).unwrap();
+        assert!(!json.contains("textColor"), "{json}");
+    }
+
+    #[test]
+    fn a_font_and_a_text_color_read_back_exactly() {
+        // A key and a colour the page does not know travel as they were written: no
+        // normalization, unlike the white of the disc.
+        let back: Shape = serde_json::from_str(
+            r##"{"id":"a","kind":"postIt","x":0,"y":0,"w":10,"h":10,"font":"no-such-font","textColor":"#123456"}"##,
+        )
+        .unwrap();
+        assert_eq!(back.font.as_deref(), Some("no-such-font"));
+        assert_eq!(back.text_color.as_deref(), Some("#123456"));
+        let mut s = shape("a", "postIt", None);
+        s.font = Some("caveat".to_owned());
+        s.text_color = Some("#236e44".to_owned());
+        let back: Shape = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+        assert_eq!(back, s);
+    }
+
+    #[test]
+    fn a_document_without_style_reads_and_writes_unchanged() {
+        let text = r#"{"shapes":[{"id":"a","kind":"postIt","parent":null,"x":0.0,"y":0.0,"w":10.0,"h":10.0,"rotation":0.0}],"settings":{"nonOverlap":true,"memberNonOverlap":true,"scaleMembers":true,"shadows":true,"grid":false,"snap":false,"guides":true},"nextId":0,"assets":[]}"#;
+        let doc: Document = serde_json::from_str(text).unwrap();
+        assert_eq!(doc.shapes[0].font, None);
+        assert_eq!(doc.shapes[0].text_color, None);
         assert_eq!(serde_json::to_string(&doc).unwrap(), text);
     }
 }

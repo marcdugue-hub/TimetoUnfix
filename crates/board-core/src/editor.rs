@@ -321,6 +321,10 @@ impl Editor {
             Input::SetBaseKind { kind, .. } => self.set_base_kind(kind),
             Input::SetBaseFill { fill, .. } => self.set_base_fill(fill),
             Input::SetIconFill { fill, .. } => self.set_icon_fill(fill),
+            Input::SetFont {
+                font, min_height, ..
+            } => self.set_font(font, min_height),
+            Input::SetTextColor { color, .. } => self.set_text_color(color),
             Input::EditSelection { .. } => {
                 if matches!(self.gesture, Gesture::Idle) {
                     self.open_selected();
@@ -1010,6 +1014,9 @@ mod base;
 
 #[path = "editor_icon.rs"]
 mod icon;
+
+#[path = "editor_text_style.rs"]
+mod text_style;
 
 #[path = "editor_compose.rs"]
 mod composing;

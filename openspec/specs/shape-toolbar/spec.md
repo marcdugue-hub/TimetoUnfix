@@ -8,11 +8,11 @@ Defines the floating toolbar of a single selected Crew, Forum or Turf, the reusa
 
 ### Requirement: Selecting one Crew, Forum or Turf shows its toolbar
 
-The system SHALL show the shape toolbar when exactly one shape is selected, the kind of that shape has a pictogram (see `shape-icons`) and is not a Base, no gesture is running (no drag, no resize, no rectangle and no lasso) and the label of the shape is not open for editing. It SHALL be placed above the shape, or below it when there is no room above, at least 12 screen pixels away from the edge it faces — farther than the 6 screen pixels within which a resize handle is hit, so that the eight handles stay reachable (see `shape-resize`) —, kept inside the board, drawn in screen pixels so that its size does not follow the zoom, and following the shape when the camera moves, after a move and after a resize. It SHALL hold the icon color button of "The color sub-menu shows the current color and opens the palette" for now; later changes may add more buttons to it. A press on the toolbar SHALL NOT change the selection and SHALL NOT start a drag, a click or a selection on the board. It SHALL NOT be shown with no selection, with several shapes selected, for a Base (which has its own toolbar, see `base-toolbar`), or for a Post-it, a free text or an avatar (which have no pictogram). It SHALL carry `data-testid="shape-toolbar"` and SHALL be reachable and operable with the keyboard (Tab, then Enter or Space).
+The system SHALL show the shape toolbar when exactly one shape is selected, the kind of that shape has a pictogram (see `shape-icons`) and is not a Base, no gesture is running (no drag, no resize, no rectangle and no lasso) and the label of the shape is not open for editing. It SHALL be placed above the shape, or below it when there is no room above, at least 12 screen pixels away from the edge it faces — farther than the 6 screen pixels within which a resize handle is hit, so that the eight handles stay reachable (see `shape-resize`) —, kept inside the board, drawn in screen pixels so that its size does not follow the zoom, and following the shape when the camera moves, after a move and after a resize. It SHALL hold the icon color button of "The color sub-menu shows the current color and opens the palette", then a divider and the font and the text color buttons of "The shape toolbar holds the font and the text color sub-menus"; later changes may add more buttons to it. A press on the toolbar SHALL NOT change the selection and SHALL NOT start a drag, a click or a selection on the board. It SHALL NOT be shown with no selection, with several shapes selected, for a Base (which has its own toolbar, see `base-toolbar`), or for a Post-it, a free text or an avatar (which have their own toolbars, see `post-it`, `free-text` and `avatars`). It SHALL carry `data-testid="shape-toolbar"` and SHALL be reachable and operable with the keyboard (Tab, then Enter or Space).
 
 #### Scenario: The shape toolbar appears on selection
 - **WHEN** the user clicks a Platform Crew
-- **THEN** a toolbar is shown above it, centered on it, holding the icon color button, and the Crew is the only selected shape
+- **THEN** a toolbar is shown above it, centered on it, holding the icon color, font and text color buttons, and the Crew is the only selected shape
 
 #### Scenario: The toolbar is shown for a Crew, a Forum and a Turf
 - **WHEN** the user selects in turn a Regional Forum, a Capability Crew and a Turf
@@ -161,3 +161,27 @@ Each swatch SHALL be a button that shows its color, SHALL carry `data-testid="co
 #### Scenario: The palette follows the selected shape
 - **WHEN** the user selects in turn two shapes whose discs are Plum and White, and opens the grid of disc colors on each
 - **THEN** the Plum swatch is pressed for the first and the White swatch for the second
+
+### Requirement: The shape toolbar holds the font and the text color sub-menus
+
+The system SHALL hold, in the shape toolbar, the Font and the Text color sub-menus of `text-style` beside the icon color sub-menu, in this order: icon color, then the font, then the text color, with a divider before the font. Each SHALL open the same list or grid as everywhere, with the same entries, order, current-value marking and closing rules. Choosing a font or a text color SHALL change the label of the selected Crew, Forum or Turf only, as one undo step each (see `undo-redo`), and SHALL NOT change its kind, its fill, its disc color, its position, its size, its parent, its members or its place in the paint order. Automatic SHALL remove the text color, which draws the label in the color of the kind: white for a Facilitation or a Capability Crew, black for the other kinds. The icon color sub-menu SHALL NOT change the font nor the text color, and the text color sub-menu SHALL NOT change the disc color.
+
+#### Scenario: The shape toolbar holds the three sub-menus
+- **WHEN** a Platform Crew is selected
+- **THEN** its toolbar holds the icon color button, then the font button, then the text color button, with the test ids `shape-icon-color`, `text-font` and `text-color`
+
+#### Scenario: Choosing a font changes the label
+- **WHEN** a Governance Crew with the label "Ops" is selected and the user presses the font button then the Lora entry
+- **THEN** the label is drawn in Lora and the Crew is still selected
+
+#### Scenario: Choosing a text color changes the label
+- **WHEN** a Governance Crew with the label "Ops" receives the text color Plum
+- **THEN** the label is drawn `#7a487c`
+
+#### Scenario: Automatic gives the label its kind color
+- **WHEN** a Platform Crew whose label is drawn Plum is selected and the user presses the Automatic swatch
+- **THEN** the label is drawn black again
+
+#### Scenario: The three sub-menus are independent
+- **WHEN** the user gives a Platform Crew the text color Plum, then the font Caveat, then the disc color Black and opens the three menus
+- **THEN** each menu marks its own value and the label is drawn in Caveat and Plum on a black disc

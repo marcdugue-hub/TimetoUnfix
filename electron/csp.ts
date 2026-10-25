@@ -7,6 +7,8 @@
  * - `style-src 'unsafe-inline'`: the page writes style attributes and a style element (the page's
  *   own `<style>` and its text editor); both were blocked and broke the editor without it.
  * - `connect-src 'self'`: the page fetches its own WASM file.
+ * - `font-src 'self'`: the four bundled fonts are woff2 files of the page (spec `text-style`,
+ *   design D10); no `data:`, no origin, nothing from the network.
  * - Everything else falls to `default-src 'none'`.
  */
 export const CSP = [
@@ -14,6 +16,7 @@ export const CSP = [
 	"script-src 'self' 'wasm-unsafe-eval'",
 	"style-src 'self' 'unsafe-inline'",
 	"img-src 'self'",
+	"font-src 'self'",
 	"connect-src 'self'",
 	"object-src 'none'",
 	"base-uri 'none'",

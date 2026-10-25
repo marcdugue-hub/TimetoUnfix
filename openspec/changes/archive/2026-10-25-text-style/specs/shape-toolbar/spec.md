@@ -1,0 +1,97 @@
+# Spec Delta
+
+## ADDED Requirements
+
+### Requirement: The shape toolbar holds the font and the text color sub-menus
+
+The system SHALL hold, in the shape toolbar, the Font and the Text color sub-menus of `text-style` beside the icon color sub-menu, in this order: icon color, then the font, then the text color, with a divider before the font. Each SHALL open the same list or grid as everywhere, with the same entries, order, current-value marking and closing rules. Choosing a font or a text color SHALL change the label of the selected Crew, Forum or Turf only, as one undo step each (see `undo-redo`), and SHALL NOT change its kind, its fill, its disc color, its position, its size, its parent, its members or its place in the paint order. Automatic SHALL remove the text color, which draws the label in the color of the kind: white for a Facilitation or a Capability Crew, black for the other kinds. The icon color sub-menu SHALL NOT change the font nor the text color, and the text color sub-menu SHALL NOT change the disc color.
+
+#### Scenario: The shape toolbar holds the three sub-menus
+- **WHEN** a Platform Crew is selected
+- **THEN** its toolbar holds the icon color button, then the font button, then the text color button, with the test ids `shape-icon-color`, `text-font` and `text-color`
+
+#### Scenario: Choosing a font changes the label
+- **WHEN** a Governance Crew with the label "Ops" is selected and the user presses the font button then the Lora entry
+- **THEN** the label is drawn in Lora and the Crew is still selected
+
+#### Scenario: Choosing a text color changes the label
+- **WHEN** a Governance Crew with the label "Ops" receives the text color Plum
+- **THEN** the label is drawn `#7a487c`
+
+#### Scenario: Automatic gives the label its kind color
+- **WHEN** a Platform Crew whose label is drawn Plum is selected and the user presses the Automatic swatch
+- **THEN** the label is drawn black again
+
+#### Scenario: The three sub-menus are independent
+- **WHEN** the user gives a Platform Crew the text color Plum, then the font Caveat, then the disc color Black and opens the three menus
+- **THEN** each menu marks its own value and the label is drawn in Caveat and Plum on a black disc
+
+## MODIFIED Requirements
+
+### Requirement: Selecting one Crew, Forum or Turf shows its toolbar
+
+The system SHALL show the shape toolbar when exactly one shape is selected, the kind of that shape has a pictogram (see `shape-icons`) and is not a Base, no gesture is running (no drag, no resize, no rectangle and no lasso) and the label of the shape is not open for editing. It SHALL be placed above the shape, or below it when there is no room above, at least 12 screen pixels away from the edge it faces — farther than the 6 screen pixels within which a resize handle is hit, so that the eight handles stay reachable (see `shape-resize`) —, kept inside the board, drawn in screen pixels so that its size does not follow the zoom, and following the shape when the camera moves, after a move and after a resize. It SHALL hold the icon color button of "The color sub-menu shows the current color and opens the palette", then a divider and the font and the text color buttons of "The shape toolbar holds the font and the text color sub-menus"; later changes may add more buttons to it. A press on the toolbar SHALL NOT change the selection and SHALL NOT start a drag, a click or a selection on the board. It SHALL NOT be shown with no selection, with several shapes selected, for a Base (which has its own toolbar, see `base-toolbar`), or for a Post-it, a free text or an avatar (which have their own toolbars, see `post-it`, `free-text` and `avatars`). It SHALL carry `data-testid="shape-toolbar"` and SHALL be reachable and operable with the keyboard (Tab, then Enter or Space).
+
+#### Scenario: The shape toolbar appears on selection
+- **WHEN** the user clicks a Platform Crew
+- **THEN** a toolbar is shown above it, centered on it, holding the icon color, font and text color buttons, and the Crew is the only selected shape
+
+#### Scenario: The toolbar is shown for a Crew, a Forum and a Turf
+- **WHEN** the user selects in turn a Regional Forum, a Capability Crew and a Turf
+- **THEN** the shape toolbar is shown each time
+
+#### Scenario: The shape toolbar goes under the shape when there is no room
+- **WHEN** a Crew bar lies at the top edge of the board and the user selects it
+- **THEN** the toolbar is shown below it, inside the board, at least 12 screen pixels under its bottom edge
+
+#### Scenario: The toolbar stays inside the board
+- **WHEN** a Turf lies at the right edge of the board and the user selects it
+- **THEN** the whole toolbar is inside the board, next to the Turf
+
+#### Scenario: The toolbar leaves the top handles reachable
+- **WHEN** the toolbar is shown above a selected Capability Crew and the user presses 4 screen pixels above the middle of its top edge
+- **THEN** the bottom edge of the toolbar is at least 12 screen pixels above the top edge of the shape, and the press starts a resize and not a press on the toolbar
+
+#### Scenario: The toolbar has no visible text
+- **WHEN** the shape toolbar is shown
+- **THEN** each of its buttons has an accessible name and no button contains visible text
+
+#### Scenario: The toolbar is not shown for a Base
+- **WHEN** the user selects a Base
+- **THEN** no shape toolbar is shown, and the Base toolbar is shown instead
+
+#### Scenario: The toolbar is not shown for a kind without a pictogram
+- **WHEN** the user selects in turn a Post-it, a free text and an avatar
+- **THEN** no shape toolbar is shown for any of them
+
+#### Scenario: The toolbar is not shown for two shapes
+- **WHEN** the user selects a Crew bar and a Turf together
+- **THEN** no shape toolbar is shown
+
+#### Scenario: The toolbar is not shown with no selection
+- **WHEN** a Crew bar is selected and the user clicks the empty canvas
+- **THEN** no shape toolbar is shown
+
+#### Scenario: The toolbar hides while the shape is dragged and follows it after the drop
+- **WHEN** the user presses a selected Crew bar and drags it
+- **THEN** no shape toolbar is shown during the drag, and it is shown again above the shape at its new place after the release
+
+#### Scenario: The toolbar hides while the shape is resized and follows the new top edge
+- **WHEN** the user selects a Capability Crew and drags its bottom right handle
+- **THEN** no shape toolbar is shown during the resize, and it is shown again above the shape, clear of the top handles, after the release
+
+#### Scenario: The toolbar hides while the label is open
+- **WHEN** the user double clicks the label of a selected Forum so that its text is open for editing
+- **THEN** no shape toolbar is shown, and it is back after the user leaves the edit mode
+
+#### Scenario: The toolbar follows the camera
+- **WHEN** a Turf is selected and the user pans the camera
+- **THEN** the toolbar stays above the Turf
+
+#### Scenario: A press on the toolbar keeps the selection
+- **WHEN** a Crew bar is selected and the user presses a button of its toolbar
+- **THEN** the Crew bar is still the only selected shape and the toolbar is still shown
+
+#### Scenario: The toolbar works with the keyboard
+- **WHEN** a Crew bar is selected and the user presses Tab until the icon color button has the focus, then presses Enter
+- **THEN** the palette of disc colors is open

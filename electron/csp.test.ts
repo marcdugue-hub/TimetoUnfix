@@ -19,4 +19,9 @@ describe('The Content Security Policy', () => {
 		expect(CSP).not.toMatch(/https?:|\*/)
 		expect(directives.get('frame-ancestors')).toEqual(["'none'"])
 	})
+
+	it('lets the page fetch its own font files and no other source', () => {
+		expect(directives.get('font-src')).toEqual(["'self'"])
+		expect(directives.get('default-src')).toEqual(["'none'"])
+	})
 })

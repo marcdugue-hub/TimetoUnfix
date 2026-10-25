@@ -21,6 +21,7 @@ import {
 	seed,
 	selectedIds,
 	textBox,
+	textColorOf,
 	toScreen,
 	turf,
 	undo,
@@ -715,5 +716,55 @@ test.describe('The pictogram follows the color of the disc', () => {
 	test('A color outside the palette follows the same rule', async ({ page }) => {
 		const id = await seedWithDisc(page, 'crewGovernance', '#123456')
 		expect(await color(part(page, id, 'icon'))).toBe('rgb(255, 255, 255)')
+	})
+})
+
+// ------------------------------------------- the text colour of the label (text-style)
+
+/** The color a `#rrggbb` takes in the computed style. */
+function rgb(hex: string): string {
+	const value = hex.replace('#', '')
+	const [r, g, b] = [0, 2, 4].map((i) => Number.parseInt(value.slice(i, i + 2), 16))
+	return `rgb(${r}, ${g}, ${b})`
+}
+
+/** Selects a Crew by a press on its surface and opens its text colour menu. */
+async function openTextColors(page: Page, id: string): Promise<void> {
+	const s = await readShape(page, id)
+	await click(page, { x: s.x + s.w / 2, y: s.y + s.h / 2 })
+	expect(await selectedIds(page)).toEqual([id])
+	await page.getByTestId('text-color').click()
+	await expect(page.getByTestId('color-palette')).toBeVisible()
+}
+
+test.describe('The label takes the text color of the shape', () => {
+	test('A chosen text color replaces the white label', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'F', kind: 'crewFacilitation', x: 200, y: 200, w: 452, h: 44, text: 'A' }],
+		})
+		await openTextColors(page, 'F')
+		await page.getByTestId('color-8d4540').click()
+		expect(await textColorOf(page, 'F')).toBe(rgb('8d4540'))
+	})
+
+	test('Automatic gives the white label back', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{
+					id: 'F',
+					kind: 'crewFacilitation',
+					x: 200,
+					y: 200,
+					w: 452,
+					h: 44,
+					text: 'A',
+					textColor: '#8d4540',
+				},
+			],
+		})
+		expect(await textColorOf(page, 'F')).toBe(rgb('8d4540'))
+		await openTextColors(page, 'F')
+		await page.getByTestId('color-automatic').click()
+		expect(await textColorOf(page, 'F')).toBe(rgb('ffffff'))
 	})
 })

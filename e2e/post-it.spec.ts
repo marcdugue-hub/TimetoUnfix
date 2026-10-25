@@ -10,25 +10,35 @@ import {
 	editorSelection,
 	editorText,
 	fitFor,
+	fontFamilyOf,
 	fontSizeOf,
 	lineStarts,
+	moveTo,
 	openEditor,
 	postIt,
+	press,
 	pressedTools,
 	readDocument,
 	readShape,
 	readShapes,
+	release,
 	screenBox,
 	seed,
 	selectedIds,
 	setCamera,
 	textBox,
+	textColorOf,
 	toScreen,
 	turf,
 	undo,
 	wheel,
 	words,
 } from './helpers'
+
+/** The first family of a computed `font-family`, without its quotes. */
+function firstFamily(stack: string | null): string {
+	return (stack ?? '').split(',')[0]?.replace(/["']/g, '').trim() ?? ''
+}
 
 async function isMacPlatform(page: Page): Promise<boolean> {
 	return page.evaluate(() => /Mac/i.test(navigator.platform))
@@ -569,5 +579,173 @@ test.describe('A post-it shows its formatted text', () => {
 			const text = await textBox(page, 'P')
 			expect((text?.y ?? 0) + (text?.h ?? 0), `width ${w}`).toBeLessThanOrEqual(box.y + box.h + 1)
 		}
+	})
+})
+
+// ------------------------------------------- the text toolbar of the selected Post-it
+
+const textToolbar = (page: Page) => page.getByTestId('post-it-toolbar')
+
+/** The box of the text toolbar in client pixels. */
+async function toolbarBox(page: Page) {
+	const box = await textToolbar(page).boundingBox()
+	if (!box) throw new Error('the text toolbar is not shown')
+	return box
+}
+
+/** True when the toolbar is above the shape, centered on it, 12 pixels away from its edge. */
+async function expectAbove(page: Page, id: string): Promise<void> {
+	const anchor = await screenBox(page, id)
+	const box = await toolbarBox(page)
+	expect(Math.abs(box.y + box.height - (anchor.y - 12))).toBeLessThanOrEqual(1)
+	expect(Math.abs(box.x + box.width / 2 - (anchor.x + anchor.w / 2))).toBeLessThanOrEqual(1)
+}
+
+/** The color a `#rrggbb` takes in the computed style. */
+function rgb(hex: string): string {
+	const value = hex.replace('#', '')
+	const [r, g, b] = [0, 2, 4].map((i) => Number.parseInt(value.slice(i, i + 2), 16))
+	return `rgb(${r}, ${g}, ${b})`
+}
+
+test.describe('Selecting one Post-it shows its text toolbar', () => {
+	test.beforeEach(async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 300, 300, 200, 200, 'Plan')] })
+	})
+
+	test('The text toolbar appears on selection', async ({ page }) => {
+		await click(page, { x: 400, y: 400 })
+		await expect(textToolbar(page)).toBeVisible()
+		const ids = await textToolbar(page)
+			.locator('button')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
+		expect(ids).toEqual(['text-font', 'text-color'])
+		expect(await selectedIds(page)).toEqual(['P'])
+		await expectAbove(page, 'P')
+	})
+
+	test('The text toolbar goes under the post-it when there is no room', async ({ page }) => {
+		await seed(page, { shapes: [postIt('T', 300, 10, 200, 150, 'Plan')] })
+		await click(page, { x: 400, y: 80 })
+		const anchor = await screenBox(page, 'T')
+		const box = await toolbarBox(page)
+		expect(box.y).toBeGreaterThanOrEqual(anchor.y + anchor.h + 12 - 1)
+		const board = await page.getByTestId('board').boundingBox()
+		expect(box.y + box.height).toBeLessThanOrEqual((board?.y ?? 0) + (board?.height ?? 0))
+	})
+
+	test('The text toolbar stays inside the board', async ({ page }) => {
+		await seed(page, { shapes: [postIt('R', 1000, 300, 200, 150, 'Plan')] })
+		await click(page, { x: 1100, y: 370 })
+		await expect(textToolbar(page)).toBeVisible()
+		const board = await page.getByTestId('board').boundingBox()
+		const box = await toolbarBox(page)
+		expect(board && box).toBeTruthy()
+		if (!board || !box) return
+		expect(box.x).toBeGreaterThanOrEqual(board.x - 1)
+		expect(box.x + box.width).toBeLessThanOrEqual(board.x + board.width + 1)
+	})
+
+	test('The text toolbar has no visible text', async ({ page }) => {
+		await click(page, { x: 400, y: 400 })
+		await expect(textToolbar(page)).toBeVisible()
+		const buttons = textToolbar(page).locator('button')
+		await expect(buttons).toHaveCount(2)
+		for (let i = 0; i < 2; i++) {
+			const button = buttons.nth(i)
+			expect(((await button.getAttribute('aria-label')) ?? '').trim()).not.toBe('')
+			expect(((await button.innerText()) ?? '').trim()).toBe('')
+		}
+	})
+
+	test('The text toolbar hides while the text is open', async ({ page }) => {
+		await click(page, { x: 400, y: 400 })
+		await expect(textToolbar(page)).toBeVisible()
+		const at = await toScreen(page, { x: 400, y: 400 })
+		await page.mouse.dblclick(at.x, at.y)
+		expect(await editingId(page)).toBe('P')
+		await expect(page.getByTestId('text-toolbar')).toBeVisible()
+		await expect(textToolbar(page)).toHaveCount(0)
+		await page.keyboard.press('Escape')
+		await expect(textToolbar(page)).toBeVisible()
+	})
+
+	test('The text toolbar hides while the post-it is dragged and follows it after the drop', async ({
+		page,
+	}) => {
+		await click(page, { x: 400, y: 400 })
+		await expect(textToolbar(page)).toBeVisible()
+		await press(page, { x: 400, y: 400 })
+		await moveTo(page, { x: 500, y: 420 })
+		await expect(textToolbar(page)).toHaveCount(0)
+		await release(page)
+		await expect(textToolbar(page)).toBeVisible()
+		await expectAbove(page, 'P')
+	})
+
+	test('The text toolbar is not shown for two shapes', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				postIt('P', 300, 300, 200, 200, 'Plan'),
+				{ id: 'C', kind: 'crewBar', x: 100, y: 100, w: 452, h: 44 },
+			],
+		})
+		await click(page, { x: 400, y: 400 })
+		await click(page, { x: 300, y: 120 }, { shift: true })
+		expect((await selectedIds(page)).length).toBe(2)
+		await expect(textToolbar(page)).toHaveCount(0)
+	})
+
+	test('The text toolbar is not shown with no selection', async ({ page }) => {
+		await click(page, { x: 400, y: 400 })
+		await expect(textToolbar(page)).toBeVisible()
+		await click(page, { x: 900, y: 600 })
+		await expect(textToolbar(page)).toHaveCount(0)
+	})
+
+	test('The text toolbar follows the camera', async ({ page }) => {
+		await click(page, { x: 400, y: 400 })
+		await expectAbove(page, 'P')
+		await wheel(page, { x: 700, y: 400 }, { x: -120, y: -40 })
+		await expectAbove(page, 'P')
+	})
+
+	test('A press on the text toolbar keeps the selection', async ({ page }) => {
+		await click(page, { x: 400, y: 400 })
+		await page.getByTestId('text-color').click()
+		expect(await selectedIds(page)).toEqual(['P'])
+		await expect(textToolbar(page)).toBeVisible()
+	})
+
+	test('The text toolbar works with the keyboard', async ({ page }) => {
+		await click(page, { x: 400, y: 400 })
+		for (let i = 0; i < 20; i++) {
+			const focused = await page.evaluate(
+				() => document.activeElement?.getAttribute('data-testid') ?? '',
+			)
+			if (focused === 'text-font') break
+			await page.keyboard.press('Tab')
+		}
+		expect(await page.evaluate(() => document.activeElement?.getAttribute('data-testid'))).toBe(
+			'text-font',
+		)
+		await page.keyboard.press('Enter')
+		await expect(page.getByTestId('font-menu')).toBeVisible()
+	})
+
+	test('The style of an edited post-it is kept', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 300, 250, 250, 250)] })
+		const at = await toScreen(page, { x: 420, y: 380 })
+		await page.mouse.dblclick(at.x, at.y)
+		expect(await editingId(page)).toBe('P')
+		await page.keyboard.type('Plan')
+		await page.getByTestId('text-font').click()
+		await page.getByTestId('font-caveat').click()
+		await page.getByTestId('text-color').click()
+		await page.getByTestId('color-7a487c').click()
+		await page.keyboard.press('Escape')
+		expect(firstFamily(await fontFamilyOf(page, 'P'))).toBe('Caveat')
+		expect(await textColorOf(page, 'P')).toBe(rgb('7a487c'))
+		expect((await readShape(page, 'P')).text).toBe('Plan')
 	})
 })

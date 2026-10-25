@@ -213,6 +213,14 @@ describe('Cache of the fit', () => {
 		expect(FitCache.key('a|b', 1, 2)).not.toBe(FitCache.key('a', 1, 2))
 	})
 
+	it('keys on the font too, so the same text and box in two fonts are fitted apart', () => {
+		expect(FitCache.key('a', 200, 200, 'caveat')).not.toBe(FitCache.key('a', 200, 200, 'lora'))
+		expect(FitCache.key('a', 200, 200, undefined)).not.toBe(FitCache.key('a', 200, 200, 'inter'))
+		expect(FitCache.key('a', 200, 200, 'lora')).toBe(FitCache.key('a', 200, 200, 'lora'))
+		// The font cannot be mistaken for the text.
+		expect(FitCache.key('a', 200, 200, 'lora|a')).not.toBe(FitCache.key('a', 200, 200, 'lora'))
+	})
+
 	it('forgets the oldest entries when it is full', () => {
 		const cache = new FitCache(3)
 		let computed = 0

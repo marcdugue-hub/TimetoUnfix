@@ -10,6 +10,7 @@ import type {
 	SizeGuide,
 } from '../../core-pkg/board'
 import { textArea } from '../text/area'
+import { fontFamily, fontStack } from '../text/fonts'
 import type { TextLayout } from '../text/layout'
 import { exactText, textSpecFor, textSpecOf } from '../text/spec'
 import { avatarLayer, DISC_FILL, figure, fillLayer, iconLayer, svg } from './figure'
@@ -311,7 +312,7 @@ export class Scene {
 		// a Base with no fill casts none and a filled Base casts one (`shape-shadows`, design D4).
 		const surface = def?.style.fill ?? fill
 		const casts = def?.style.shadow === true && surface !== undefined && surface !== ''
-		const content = `${s.kind},${s.w},${h},${s.h},${s.text ?? ''},${hidden},${s.avatar?.face ?? ''},${s.avatar?.lead ?? false},${fill ?? ''},${s.textFit === true},${this.shadows},${iconFill ?? ''}`
+		const content = `${s.kind},${s.w},${h},${s.h},${s.text ?? ''},${hidden},${s.avatar?.face ?? ''},${s.avatar?.lead ?? false},${fill ?? ''},${s.textFit === true},${this.shadows},${iconFill ?? ''},${s.font ?? ''},${s.textColor ?? ''}`
 		if (entry.content !== content) {
 			entry.content = content
 			entry.node.setAttribute('data-kind', s.kind)
@@ -375,7 +376,8 @@ export class Scene {
 		const text = s.text ?? ''
 		if (text === '' && !spec.grow) return []
 		const area = textArea(spec, s.w, h)
-		const size = this.layout.fit(spec, text, area.w, area.h)
+		const stack = fontStack(s.font)
+		const size = this.layout.fit(spec, text, area.w, area.h, stack)
 		const object = svg('foreignObject', {
 			'data-part': 'label',
 			x: area.x,
@@ -388,11 +390,19 @@ export class Scene {
 		div.className = 'rich-text'
 		div.setAttribute('data-testid', `text-${s.id}`)
 		div.setAttribute('data-fontsize', String(size))
+		// The font and the text colour are written on the element, so that a test reads what is
+		// drawn and a change redraws it (spec `text-style`, design D4). The system font is not
+		// written inline: the rule of `.rich-text` gives the same stack the measure uses.
+		div.setAttribute('data-font', s.font ?? '')
+		const color = s.textColor ?? spec.color
+		div.setAttribute('data-text-color', color)
 		// A label is cut at the edge of its area: the box is the area and nothing overflows it. A
 		// plain name (below its shape) is one line with the alignment of its kind, as the editor.
 		const clip = spec.grow ? '' : ';overflow:hidden'
 		const line = spec.plain ? `;white-space:nowrap;text-align:${spec.align}` : ''
-		div.style.cssText = `box-sizing:border-box;width:${area.w}px;height:${area.h}px;padding:${spec.padding}px;font-size:${size}px;color:${spec.color}${clip}${line}${hidden ? ';visibility:hidden' : ''}`
+		const family = fontFamily(s.font)
+		const face = family === undefined ? '' : `;font-family:${stack}`
+		div.style.cssText = `box-sizing:border-box;width:${area.w}px;height:${area.h}px;padding:${spec.padding}px;font-size:${size}px;color:${color}${face}${clip}${line}${hidden ? ';visibility:hidden' : ''}`
 		div.innerHTML = text === '' ? '<p><br></p>' : this.layout.htmlOf(text)
 		object.append(div)
 		return [object]
@@ -409,11 +419,18 @@ export class Scene {
 	}
 
 	/** The font size of a text in a box of a kind that carries text, computed afresh (for the test hook). */
-	fitFor(kind: string, text: string, w: number, h: number, fitted = false): number | undefined {
+	fitFor(
+		kind: string,
+		text: string,
+		w: number,
+		h: number,
+		fitted = false,
+		font?: string,
+	): number | undefined {
 		const spec = textSpecOf(this.definitions.get(kind), fitted)
 		if (!spec) return undefined
 		const area = textArea(spec, w, h)
-		return this.layout.fitNow(spec, text, area.w, area.h)
+		return this.layout.fitNow(spec, text, area.w, area.h, fontStack(font))
 	}
 
 	/**
@@ -426,7 +443,9 @@ export class Scene {
 	neededHeight(id: string, width: number): number | undefined {
 		const spec = this.specOf(id)
 		const shape = this.data.get(id)
-		return shape && spec?.grow ? this.layout.needed(spec, shape.text ?? '', width) : undefined
+		return shape && spec?.grow
+			? this.layout.needed(spec, shape.text ?? '', width, fontStack(shape.font))
+			: undefined
 	}
 
 	/**
@@ -439,7 +458,10 @@ export class Scene {
 		const spec = shape && this.definitions.get(shape.kind)?.text
 		if (!shape?.text || !spec || spec.placement.type !== 'below') return undefined
 		const area = textArea(spec, shape.w, shape.h)
-		return { text: shape.text, ...this.layout.extent(spec, shape.text, area.w, area.h) }
+		return {
+			text: shape.text,
+			...this.layout.extent(spec, shape.text, area.w, area.h, fontStack(shape.font)),
+		}
 	}
 
 	private drawOutlines(selection: Outline[]): void {

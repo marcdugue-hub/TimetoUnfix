@@ -20,6 +20,8 @@ fn shape(id: &str, kind: &str, parent: Option<&str>, x: f64, y: f64) -> Shape {
         avatar: None,
         fill: None,
         icon_fill: None,
+        font: None,
+        text_color: None,
         text_fit: false,
         group: None,
     }

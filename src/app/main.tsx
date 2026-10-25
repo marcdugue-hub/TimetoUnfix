@@ -1,3 +1,4 @@
+import './text/fonts.css'
 import './text/rich-text.css'
 import './ui.css'
 import { StrictMode } from 'react'

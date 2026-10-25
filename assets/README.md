@@ -10,6 +10,7 @@ Images used or considered by the editor, with the license of each set. Read this
 | `avatars/openmoji/` | OpenMoji faces, same 125 faces | **CC BY-SA 4.0** (attribution and share-alike) |
 | `avatars/noto-emoji/` | Noto Emoji faces, same 125 faces | Apache-2.0 |
 | `avatars/dicebear/` | Drawn people avatars, 4 styles x 24 samples | CC0 1.0 (no obligation) |
+| [`fonts/`](#fonts) | Licenses of the four bundled text fonts: Inter, Lora, Caveat, JetBrains Mono. **Bundled in the application** (`@fontsource/*`, latin woff2 only; the build ships their notices in `THIRD_PARTY_NOTICES`) | SIL OFL 1.1 |
 
 Rules of the project (see `AGENTS.md`): official unFIX images are documentation only and are never bundled; Microsoft Office icons are never used.
 
@@ -23,6 +24,7 @@ Rules of the project (see `AGENTS.md`): official unFIX images are documentation 
 | OpenMoji | yes | **yes** | **yes** | CC BY-SA 4.0. Adapted artwork must be released under the same license |
 | Noto Emoji | yes | no | no | Apache-2.0. Keep the license; state any change you make to a file |
 | DiceBear styles | no | no (courtesy only) | no | CC0 1.0 |
+| Inter, Lora, Caveat, JetBrains Mono (`fonts/`) | yes, with the copyright line | no | no | SIL OFL 1.1. A copy of the license ships with the files and in `THIRD_PARTY_NOTICES`; the fonts are never modified and never sold on their own |
 
 ### Attribution text, ready to paste
 
@@ -90,3 +92,25 @@ The remaining CC0 styles (glass, identicon, initials, pixelArt, pixelArtNeutral,
 ### Photos
 
 No photo is provided. A photo of a person is personal data: when the editor lets users import photos, the document file will carry them and must be handled as such (sharing, export). This is a product question, tracked in `docs/open-questions.md`.
+
+## Fonts
+
+The text of a shape takes the system font of the interface or one of four fonts bundled with the
+application (`text-style`). They come from the `@fontsource/*` packages (5.3.0) as latin woff2
+files only, declared in `src/app/text/fonts.css` and emitted by Vite into the page: nothing is
+loaded from the network.
+
+| Folder | Content | License |
+|---|---|---|
+| `fonts/LICENSE-inter.txt` | Inter, sans | SIL OFL 1.1 |
+| `fonts/LICENSE-lora.txt` | Lora, serif | SIL OFL 1.1 |
+| `fonts/LICENSE-caveat.txt` | Caveat, handwriting | SIL OFL 1.1 |
+| `fonts/LICENSE-jetbrains-mono.txt` | JetBrains Mono, mono | SIL OFL 1.1 |
+
+Each file is the `LICENSE` of the matching `@fontsource` package, unmodified. The build reads the
+four of them and appends one titled block per font to `THIRD_PARTY_NOTICES`, which ships with the
+package (decision 0019, spec `desktop-packaging`). The woff2 files themselves are build outputs:
+they are not committed here, and the npm packages are devDependencies that never ship.
+
+Total shipped: 14 faces, about 375 KiB of woff2 plus a small stylesheet (sizes in the `text-style`
+design, D3).

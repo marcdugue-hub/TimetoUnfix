@@ -1,5 +1,6 @@
 import type { RichText } from '../../core-pkg/board'
 import { FitCache, fitFontSize, neededHeight, type TextSpec } from './fit'
+import { SYSTEM_STACK } from './fonts'
 import { richTextToHtml } from './html'
 import { DomMeasure } from './measure'
 
@@ -40,24 +41,33 @@ export class TextLayout {
 		return html
 	}
 
+	/** Forget every fit and every hint: they all depend on the font that changed. */
+	clear(): void {
+		this.fits.clear()
+		this.lastSizes.clear()
+	}
+
 	/**
-	 * The font size of a text in a box. A text with no characters uses the largest size, whatever
-	 * the box; otherwise it is the largest whole size at which the text fits, and it is cached.
+	 * The font size of a text in a box, in the font it names (the system stack when it names none).
+	 * A text with no characters uses the largest size, whatever the box; otherwise it is the largest
+	 * whole size at which the text fits, and it is cached per font.
 	 */
-	fit(spec: TextSpec, text: string, w: number, h: number): number {
+	fit(spec: TextSpec, text: string, w: number, h: number, font = SYSTEM_STACK): number {
 		if (text === '' || spec.minFont === spec.maxFont) return spec.maxFont
 		// The kinds do not fit alike (the range of the font and the padding): the key has the spec.
-		const key = FitCache.key(`${spec.minFont}/${spec.maxFont}/${spec.padding}|${text}`, w, h)
-		return this.fits.get(key, () => this.fitNow(spec, text, w, h))
+		const key = FitCache.key(`${spec.minFont}/${spec.maxFont}/${spec.padding}|${text}`, w, h, font)
+		return this.fits.get(key, () => this.fitNow(spec, text, w, h, font))
 	}
 
 	/** The same, laid out afresh (for the test hook). */
-	fitNow(spec: TextSpec, text: string, w: number, h: number): number {
+	fitNow(spec: TextSpec, text: string, w: number, h: number, font = SYSTEM_STACK): number {
 		if (text === '') return spec.maxFont
+		this.measure.setFont(font)
 		this.measure.setHtml(this.htmlOf(text))
-		const size = fitFontSize(this.measure, spec, w, h, this.lastSizes.get(text))
+		const hint = `${font}|${text}`
+		const size = fitFontSize(this.measure, spec, w, h, this.lastSizes.get(hint))
 		if (this.lastSizes.size > 200) this.lastSizes.clear()
-		this.lastSizes.set(text, size)
+		this.lastSizes.set(hint, size)
 		return size
 	}
 
@@ -66,18 +76,26 @@ export class TextLayout {
 	 * of its letters, cut at the width of the field, and the height of the line. The core hit-tests
 	 * a drawn text with it (avatar-smileys, design D10).
 	 */
-	extent(spec: TextSpec, text: string, w: number, h: number): { width: number; height: number } {
-		const size = this.fit(spec, text, w, h)
+	extent(
+		spec: TextSpec,
+		text: string,
+		w: number,
+		h: number,
+		font = SYSTEM_STACK,
+	): { width: number; height: number } {
+		const size = this.fit(spec, text, w, h, font)
+		this.measure.setFont(font)
 		this.measure.setHtml(this.htmlOf(text))
 		const natural = this.measure.natural(size)
 		return { width: Math.min(natural.width, w), height: natural.height }
 	}
 
 	/** The height of a box of width `w` that holds the text at the smallest font size. */
-	needed(spec: TextSpec, text: string, w: number): number {
+	needed(spec: TextSpec, text: string, w: number, font = SYSTEM_STACK): number {
 		// An empty text at a fixed font is one line high, not the zero a measure of nothing gives:
 		// the auto free text keeps its one-line box when its last character is erased.
 		if (text === '' && spec.minFont === spec.maxFont) return spec.lineHeight * spec.maxFont
+		this.measure.setFont(font)
 		this.measure.setHtml(text === '' ? '' : this.htmlOf(text))
 		return neededHeight(this.measure, spec, w)
 	}

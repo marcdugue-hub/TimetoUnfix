@@ -12,12 +12,14 @@ import {
 	type CompositionSession,
 	type EditSession,
 	type ShapeSession,
+	type TextSession,
 } from './board/gateway'
 import { CompositionPalette } from './CompositionPalette'
 import { exposeE2E, isE2E, isStarterRequested } from './e2e-hook'
 import { LaserLayer } from './laser/LaserLayer'
 import type { LaserPointer } from './laser/LaserPointer'
 import { Palette } from './Palette'
+import { PostItToolbar } from './PostItToolbar'
 import { ShapeToolbar } from './ShapeToolbar'
 import { starterDocument } from './starter'
 import { Toolbar } from './Toolbar'
@@ -48,6 +50,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	const [avatar, setAvatar] = useState<AvatarSession | null>(null)
 	const [base, setBase] = useState<BaseSession | null>(null)
 	const [shapeToolbar, setShapeToolbar] = useState<ShapeSession | null>(null)
+	const [textToolbar, setTextToolbar] = useState<TextSession | null>(null)
 	const [composition, setComposition] = useState<CompositionSession | null>(null)
 	// The zoom of the camera, published by the gateway: the controls keep no copy of the camera.
 	const [zoom, setZoom] = useState(1)
@@ -113,6 +116,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				setAvatar(s.avatar)
 				setBase(s.base)
 				setShapeToolbar(s.shape)
+				setTextToolbar(s.text)
 				setComposition(s.composition)
 				setZoom(s.zoom)
 			})
@@ -168,7 +172,23 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				{laser && (
 					<LaserLayer t={t} area={areaRef} onLeave={leaveLaser} onPointer={registerLaserPointer} />
 				)}
-				{session && !session.plain && <TextToolbar session={session} t={t} />}
+				{session && (
+					<TextToolbar
+						session={session}
+						t={t}
+						onFont={(font) => gateway.current?.setFont(font)}
+						onTextColor={(color) => gateway.current?.setTextColor(color)}
+					/>
+				)}
+				{textToolbar && (
+					<PostItToolbar
+						key={textToolbar.id}
+						session={textToolbar}
+						t={t}
+						onFont={(font) => gateway.current?.setFont(font)}
+						onTextColor={(color) => gateway.current?.setTextColor(color)}
+					/>
+				)}
 				{avatar && (
 					<AvatarToolbar
 						key={avatar.id}
@@ -179,6 +199,8 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						onRole={(lead) => gateway.current?.setAvatarLead(lead)}
 						onName={() => gateway.current?.editSelection()}
 						onDelete={() => gateway.current?.deleteSelection()}
+						onFont={(font) => gateway.current?.setFont(font)}
+						onTextColor={(color) => gateway.current?.setTextColor(color)}
 					/>
 				)}
 				{base && (
@@ -190,6 +212,8 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						onKind={(kind) => gateway.current?.setBaseKind(kind)}
 						onFill={(fill) => gateway.current?.setBaseFill(fill)}
 						onIconFill={(fill) => gateway.current?.setIconFill(fill)}
+						onFont={(font) => gateway.current?.setFont(font)}
+						onTextColor={(color) => gateway.current?.setTextColor(color)}
 					/>
 				)}
 				{shapeToolbar && (
@@ -198,6 +222,8 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						session={shapeToolbar}
 						t={t}
 						onIconFill={(fill) => gateway.current?.setIconFill(fill)}
+						onFont={(font) => gateway.current?.setFont(font)}
+						onTextColor={(color) => gateway.current?.setTextColor(color)}
 					/>
 				)}
 				{composition && (

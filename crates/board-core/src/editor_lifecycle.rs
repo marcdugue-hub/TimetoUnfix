@@ -47,6 +47,8 @@ impl Editor {
             // A new shape has no fill: the Base toolbar gives it one (base-toolbar, design D1).
             fill: None,
             icon_fill: None,
+            font: None,
+            text_color: None,
             text_fit: false,
             group: None,
         };

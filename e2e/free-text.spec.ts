@@ -11,6 +11,7 @@ import {
 	drawnOrder,
 	editingId,
 	editorSelection,
+	fontFamilyOf,
 	fontSizeOf,
 	freeText,
 	lineStarts,
@@ -32,6 +33,7 @@ import {
 	seed,
 	selectedIds,
 	textBox,
+	textColorOf,
 	toScreen,
 	undo,
 	wheel,
@@ -616,5 +618,146 @@ test.describe('One gesture of a free text is one undo step', () => {
 		expect(redone.textFit).toBe(true)
 		expectHeight(redone.h, fitted.h)
 		expect(await font(page)).toBe(size)
+	})
+})
+
+// ------------------------------------------- the text toolbar of the selected free text
+
+const textToolbar = (page: Page) => page.getByTestId('post-it-toolbar')
+
+async function toolbarBox(page: Page) {
+	const box = await textToolbar(page).boundingBox()
+	if (!box) throw new Error('the text toolbar is not shown')
+	return box
+}
+
+async function expectAbove(page: Page, id: string): Promise<void> {
+	const anchor = await screenBox(page, id)
+	const box = await toolbarBox(page)
+	expect(Math.abs(box.y + box.height - (anchor.y - 12))).toBeLessThanOrEqual(1)
+	expect(Math.abs(box.x + box.width / 2 - (anchor.x + anchor.w / 2))).toBeLessThanOrEqual(1)
+}
+
+function rgb(hex: string): string {
+	const value = hex.replace('#', '')
+	const [r, g, b] = [0, 2, 4].map((i) => Number.parseInt(value.slice(i, i + 2), 16))
+	return `rgb(${r}, ${g}, ${b})`
+}
+
+function firstFamily(stack: string | null): string {
+	return (stack ?? '').split(',')[0]?.replace(/["']/g, '').trim() ?? ''
+}
+
+/** Selects a free text with one press and opens it for editing with a double click. */
+async function openFreeText(page: Page, id: string): Promise<void> {
+	const s = await readShape(page, id)
+	const at = await toScreen(page, { x: s.x + s.w / 2, y: s.y + s.h / 2 })
+	await page.mouse.dblclick(at.x, at.y)
+	await expect(page.getByTestId('text-editor-input')).toBeVisible()
+}
+
+test.describe('Selecting one free text shows its text toolbar', () => {
+	test.beforeEach(async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 300, 300, { text: 'Plan' })] })
+	})
+
+	test('The free text toolbar appears on selection', async ({ page }) => {
+		await click(page, { x: 400, y: 310 })
+		await expect(textToolbar(page)).toBeVisible()
+		const ids = await textToolbar(page)
+			.locator('button')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
+		expect(ids).toEqual(['text-font', 'text-color'])
+		expect(await selectedIds(page)).toEqual(['T'])
+		await expectAbove(page, 'T')
+	})
+
+	test('The free text toolbar hides while the text is open', async ({ page }) => {
+		await click(page, { x: 400, y: 310 })
+		await expect(textToolbar(page)).toBeVisible()
+		await openFreeText(page, 'T')
+		await expect(page.getByTestId('text-toolbar')).toBeVisible()
+		await expect(textToolbar(page)).toHaveCount(0)
+		await page.keyboard.press('Escape')
+		await expect(textToolbar(page)).toBeVisible()
+	})
+
+	test('The free text toolbar hides while the free text is dragged', async ({ page }) => {
+		await click(page, { x: 400, y: 310 })
+		await expect(textToolbar(page)).toBeVisible()
+		await press(page, { x: 400, y: 310 })
+		await moveTo(page, { x: 500, y: 340 })
+		await expect(textToolbar(page)).toHaveCount(0)
+		await release(page)
+		await expect(textToolbar(page)).toBeVisible()
+		await expectAbove(page, 'T')
+	})
+
+	test('The free text toolbar is not shown for another kind', async ({ page }) => {
+		await seed(page, { shapes: [bar('C', undefined, 100, 100, 452, 44)] })
+		await click(page, { x: 300, y: 120 })
+		await expect(textToolbar(page)).toHaveCount(0)
+	})
+
+	test('The free text toolbar follows the camera', async ({ page }) => {
+		await click(page, { x: 400, y: 310 })
+		await expectAbove(page, 'T')
+		await wheel(page, { x: 700, y: 310 }, { x: -80, y: -30 })
+		await expectAbove(page, 'T')
+	})
+
+	test('A press on the free text toolbar keeps the selection', async ({ page }) => {
+		await click(page, { x: 400, y: 310 })
+		await page.getByTestId('text-font').click()
+		expect(await selectedIds(page)).toEqual(['T'])
+		await expect(page.getByTestId('font-menu')).toBeVisible()
+		await expect(textToolbar(page)).toBeVisible()
+	})
+})
+
+test.describe('The free text follows its font and its text color', () => {
+	test('A free text is drawn in its font', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 300, 300, { text: 'Plan' })] })
+		await click(page, { x: 400, y: 310 })
+		await page.getByTestId('text-font').click()
+		await page.getByTestId('font-lora').click()
+		expect(firstFamily(await fontFamilyOf(page, 'T'))).toBe('Lora')
+	})
+
+	test('A fitted free text is fitted again when its font changes', async ({ page }) => {
+		await seed(page, {
+			shapes: [freeText('T', 200, 200, { w: 200, h: 120, text: words(20), fit: true })],
+		})
+		await click(page, { x: 300, y: 260 })
+		await page.getByTestId('text-font').click()
+		await page.getByTestId('font-caveat').click()
+		const size = await fontSizeOf(page, 'T')
+		expect(size).toBeGreaterThanOrEqual(8)
+		const box = await screenBox(page, 'T')
+		const letters = await textBox(page, 'T')
+		expect(box && letters).toBeTruthy()
+		if (!box || !letters) return
+		expect(letters.x).toBeGreaterThanOrEqual(box.x - 1)
+		expect(letters.x + letters.w).toBeLessThanOrEqual(box.x + box.w + 1)
+		expect(letters.y + letters.h).toBeLessThanOrEqual(box.y + box.h + 1)
+	})
+
+	test('A chosen color replaces the dark grey', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 300, 300, { text: 'Plan' })] })
+		await click(page, { x: 400, y: 310 })
+		await page.getByTestId('text-color').click()
+		await page.getByTestId('color-7a487c').click()
+		expect(await textColorOf(page, 'T')).toBe(rgb('7a487c'))
+	})
+
+	test('Automatic gives the dark grey back', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ ...freeText('T', 300, 300, { text: 'Plan' }), textColor: '#7a487c' }],
+		})
+		expect(await textColorOf(page, 'T')).toBe(rgb('7a487c'))
+		await click(page, { x: 400, y: 310 })
+		await page.getByTestId('text-color').click()
+		await page.getByTestId('color-automatic').click()
+		expect(await textColorOf(page, 'T')).toBe(rgb('1f1f1f'))
 	})
 })
