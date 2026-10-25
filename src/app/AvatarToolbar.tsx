@@ -2,6 +2,8 @@ import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from
 import type { Key, Language } from '../i18n'
 import { faceName } from '../i18n/faces'
 import type { AvatarSession } from './board/gateway'
+import { ColorMenu } from './ColorMenu'
+import { FontMenu } from './FontMenu'
 import { IconButton, UiIcon } from './IconButton'
 import { FACE_KEYS, faceNode } from './icons/faces'
 import { clearOfZoomCluster } from './zoom'
@@ -14,12 +16,15 @@ interface Props {
 	onRole: (lead: boolean) => void
 	onName: () => void
 	onDelete: () => void
+	onFont: (font: string | undefined) => void
+	onTextColor: (color: string | undefined) => void
 }
 
 const MARGIN = 8
 const GAP = 8
 /** The room the grid of faces needs on the side of the avatar where the toolbar opens. */
-const MIN_GRID_ROOM = 120
+const MIN_GRID_ROOM = 160
+// 160 keeps the font list (about 140 pixels high) inside the side it opens on.
 const COLUMNS = 10
 
 const BAR: CSSProperties = {
@@ -59,7 +64,17 @@ function FaceIcon({ face }: { face: string }) {
  * gateway and the core makes the one history entry. A press on a button keeps the focus on the
  * board, so that the keys of the board still work.
  */
-export function AvatarToolbar({ session, language, t, onFace, onRole, onName, onDelete }: Props) {
+export function AvatarToolbar({
+	session,
+	language,
+	t,
+	onFace,
+	onRole,
+	onName,
+	onDelete,
+	onFont,
+	onTextColor,
+}: Props) {
 	const { anchor } = session
 	const ref = useRef<HTMLDivElement>(null)
 	const [open, setOpen] = useState(false)
@@ -67,6 +82,10 @@ export function AvatarToolbar({ session, language, t, onFace, onRole, onName, on
 	// grid, when it is open, needs more room than the row of buttons.
 	const [above, setAbove] = useState(true)
 	const [gridMax, setGridMax] = useState(0)
+	const [fontOpen, setFontOpen] = useState(false)
+	const [colorOpen, setColorOpen] = useState(false)
+	// Any open menu (the grid of faces or a text sub-menu) reserves the room it needs.
+	const anyOpen = open || fontOpen || colorOpen
 
 	// A press outside the bar closes the grid and acts as it would have with no grid. Escape closes
 	// the grid and nothing else: it is taken before it reaches the board.
@@ -99,13 +118,14 @@ export function AvatarToolbar({ session, language, t, onFace, onRole, onName, on
 	place.current = () => {
 		const bar = ref.current
 		const board = bar?.parentElement
-		const row = bar?.firstElementChild
+		// One button, not the whole row: an open menu inside the row must not change the side.
+		const row = bar?.querySelector('button')
 		if (!bar || !board || !row) return
 		const room = board.getBoundingClientRect()
 		const rowHeight = row.getBoundingClientRect().height + 2 * 4 + 2
 		const roomAbove = anchor.y - GAP - MARGIN
 		const roomBelow = room.height - (anchor.y + anchor.h + GAP) - MARGIN
-		const need = rowHeight + (open ? MIN_GRID_ROOM : 0)
+		const need = rowHeight + (anyOpen ? MIN_GRID_ROOM : 0)
 		const goAbove = roomAbove >= need || (roomBelow < need && roomAbove >= roomBelow)
 		const side = goAbove ? roomAbove : roomBelow
 		setAbove(goAbove)
@@ -181,6 +201,38 @@ export function AvatarToolbar({ session, language, t, onFace, onRole, onName, on
 				>
 					<UiIcon name="ui-avatar-delete" />
 				</IconButton>
+				<span
+					aria-hidden="true"
+					style={{ width: 1, alignSelf: 'stretch', background: '#e0e0e0', margin: '0 4px' }}
+				/>
+				<FontMenu
+					value={session.font}
+					label={t('text.font')}
+					listLabel={t('text.fonts')}
+					t={t}
+					above={above}
+					maxHeight={gridMax}
+					onOpenChange={setFontOpen}
+					onChoose={onFont}
+				/>
+				<ColorMenu
+					value={session.textColor}
+					defaultColor={session.automaticColor}
+					testId="text-color"
+					label={t('text.textColor')}
+					gridLabel={t('text.textColors')}
+					t={t}
+					above={above}
+					maxHeight={gridMax}
+					onOpenChange={setColorOpen}
+					onChoose={onTextColor}
+					automatic={{
+						label: t('color.automatic'),
+						current: session.textColor === undefined,
+						color: session.automaticColor,
+						onChoose: () => onTextColor(undefined),
+					}}
+				/>
 			</div>
 			{open && (
 				<fieldset

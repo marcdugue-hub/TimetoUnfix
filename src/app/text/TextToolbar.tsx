@@ -10,6 +10,8 @@ import {
 } from 'react'
 import type { Block } from '../../core-pkg/board'
 import type { Key } from '../../i18n'
+import { ColorMenu } from '../ColorMenu'
+import { FontMenu } from '../FontMenu'
 import { clearOfZoomCluster } from '../zoom'
 import { commonAlign, commonBlock } from './blocks'
 
@@ -17,6 +19,14 @@ import { commonAlign, commonBlock } from './blocks'
 export interface ToolbarSession {
 	editor: Editor
 	anchor: { x: number; y: number; w: number; h: number }
+	/** The text is plain (the name of an avatar): only the two text sub-menus are shown. */
+	plain: boolean
+	/** The font key of the shape, or `undefined` for the system font. */
+	font: string | undefined
+	/** The text colour of the shape, or `undefined` for Automatic. */
+	textColor: string | undefined
+	/** The colour Automatic draws: the colour of the kind. */
+	automaticColor: string
 	/** The address a link gets from what the user typed, or nothing when its scheme is not accepted. */
 	linkAddress(input: string): string | undefined
 }
@@ -24,10 +34,18 @@ export interface ToolbarSession {
 interface Props {
 	session: ToolbarSession
 	t: (key: Key) => string
+	onFont: (font: string | undefined) => void
+	onTextColor: (color: string | undefined) => void
 }
 
 const MARGIN = 8
 const GAP = 8
+/**
+ * The room a menu of the first group needs on the side of the bar where it opens: the five entries
+ * of the font list are about 150 pixels high, plus one row of buttons. Below that the bar goes on
+ * the other side of the shape, so that a list never runs over the commands of the page.
+ */
+const MIN_MENU_ROOM = 160
 
 const BAR: CSSProperties = {
 	position: 'absolute',
@@ -87,13 +105,24 @@ function Lines({ align }: { align: 'left' | 'center' | 'right' }) {
  * inside the board. A press on a button keeps the focus and the selection in the text. It
  * decides no rule of the format: every button is a command of the editor.
  */
-export function TextToolbar({ session, t }: Props) {
+export function TextToolbar({ session, t, onFont, onTextColor }: Props) {
 	const { editor, anchor } = session
 	const ref = useRef<HTMLDivElement>(null)
 	const [, refresh] = useReducer((n: number) => n + 1, 0)
 	// The address being typed in the link field, or `null` when the field is closed.
 	const [field, setField] = useState<string | null>(null)
 	const [refused, setRefused] = useState(false)
+	// Which side of the bar its two menus open on, and the room they have there.
+	const [above, setAbove] = useState(true)
+	const [menuMax, setMenuMax] = useState(0)
+	const [menuOpen, setMenuOpen] = useState(false)
+	const fontOpen = useRef(false)
+	const colorOpen = useRef(false)
+	const setOpen = (which: 'font' | 'color') => (open: boolean) => {
+		if (which === 'font') fontOpen.current = open
+		else colorOpen.current = open
+		setMenuOpen(fontOpen.current || colorOpen.current)
+	}
 
 	const closeField = () => {
 		setField(null)
@@ -137,11 +166,19 @@ export function TextToolbar({ session, t }: Props) {
 		const room = board.getBoundingClientRect()
 		// The parent is the area of the board, which stops where the palette column starts.
 		const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(n, max))
-		const above = anchor.y - height - GAP
-		const top = above >= MARGIN ? above : anchor.y + anchor.h + GAP
+		const row = bar.querySelector('button')
+		const rowHeight = (row?.getBoundingClientRect().height ?? height) + 2 * 4 + 2
+		const left = clamp(anchor.x + anchor.w / 2 - width / 2, MARGIN, room.width - width - MARGIN)
+		const roomAbove = anchor.y - GAP - MARGIN
+		const roomBelow = room.height - (anchor.y + anchor.h + GAP) - MARGIN
+		// The side is decided from one row of buttons, not from the whole bar: an open menu must
+		// not make the bar change side and grow again for ever.
+		const need = rowHeight + (menuOpen ? MIN_MENU_ROOM : 0)
+		const goAbove = roomAbove >= need || (roomBelow < need && roomAbove >= roomBelow)
+		const top = goAbove ? anchor.y - GAP - height : anchor.y + anchor.h + GAP
 		const placed = clearOfZoomCluster(
 			{
-				x: clamp(anchor.x + anchor.w / 2 - width / 2, MARGIN, room.width - width - MARGIN),
+				x: left,
 				y: clamp(top, MARGIN, room.height - height - MARGIN),
 				w: width,
 				h: height,
@@ -150,6 +187,12 @@ export function TextToolbar({ session, t }: Props) {
 		)
 		bar.style.left = `${placed.x}px`
 		bar.style.top = `${placed.y}px`
+		// Set only on a real change, with whole pixels: a state set on every measure would render
+		// again for ever, and a fraction of a pixel enough to keep it going.
+		const isAbove = goAbove
+		const max = Math.round(Math.max(0, (isAbove ? roomAbove : roomBelow) - rowHeight))
+		setAbove((was) => (was === isAbove ? was : isAbove))
+		setMenuMax((was) => (was === max ? was : max))
 	}
 	useLayoutEffect(() => place.current())
 	useEffect(() => {
@@ -159,6 +202,9 @@ export function TextToolbar({ session, t }: Props) {
 		observer.observe(bar)
 		return () => observer.disconnect()
 	}, [])
+	// The bar grows when a menu of the first group opens: it is placed again from its new size.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: `menuOpen` is the signal, `place` reads it.
+	useEffect(() => place.current(), [menuOpen])
 
 	const block: Block | null = commonBlock(editor.state)
 	const align = commonAlign(editor.state)
@@ -204,74 +250,107 @@ export function TextToolbar({ session, t }: Props) {
 			style={BAR}
 		>
 			<div style={ROW}>
-				{item(
-					'bold',
-					'text.bold',
-					<b>B</b>,
-					() => editor.chain().toggleBold().run(),
-					editor.isActive('bold'),
-				)}
-				{item(
-					'italic',
-					'text.italic',
-					<i>I</i>,
-					() => editor.chain().toggleItalic().run(),
-					editor.isActive('italic'),
-				)}
-				{item(
-					'underline',
-					'text.underline',
-					<u>U</u>,
-					() => editor.chain().toggleUnderline().run(),
-					editor.isActive('underline'),
-				)}
-				<span style={SEPARATOR} />
-				{item('h1', 'text.h1', 'H1', () => editor.commands.setBlock('h1'), block === 'h1')}
-				{item('h2', 'text.h2', 'H2', () => editor.commands.setBlock('h2'), block === 'h2')}
-				{item('h3', 'text.h3', 'H3', () => editor.commands.setBlock('h3'), block === 'h3')}
-				{item(
-					'bullet',
-					'text.bullet',
-					'•',
-					() => editor.commands.setBlock('bullet'),
-					block === 'bullet',
-				)}
-				<span style={SEPARATOR} />
-				{item(
-					'link',
-					'text.link',
-					'↗',
-					() => {
-						setRefused(false)
-						setField(String(editor.getAttributes('link').href ?? ''))
-					},
-					editor.isActive('link'),
-					!selected,
-				)}
-				<span style={SEPARATOR} />
-				{item(
-					'left',
-					'text.alignLeft',
-					<Lines align="left" />,
-					() => editor.chain().setTextAlign('left').run(),
-					align === 'left',
-				)}
-				{item(
-					'center',
-					'text.alignCenter',
-					<Lines align="center" />,
-					() => editor.chain().setTextAlign('center').run(),
-					align === 'center',
-				)}
-				{item(
-					'right',
-					'text.alignRight',
-					<Lines align="right" />,
-					() => editor.chain().setTextAlign('right').run(),
-					align === 'right',
+				<FontMenu
+					value={session.font}
+					label={t('text.font')}
+					listLabel={t('text.fonts')}
+					t={t}
+					above={above}
+					maxHeight={menuMax}
+					onOpenChange={setOpen('font')}
+					onChoose={onFont}
+				/>
+				<ColorMenu
+					value={session.textColor}
+					defaultColor={session.automaticColor}
+					testId="text-color"
+					label={t('text.textColor')}
+					gridLabel={t('text.textColors')}
+					t={t}
+					above={above}
+					maxHeight={menuMax}
+					onOpenChange={setOpen('color')}
+					onChoose={onTextColor}
+					automatic={{
+						label: t('color.automatic'),
+						current: session.textColor === undefined,
+						color: session.automaticColor,
+						onChoose: () => onTextColor(undefined),
+					}}
+				/>
+				{!session.plain && <span style={SEPARATOR} />}
+				{!session.plain && (
+					<>
+						{item(
+							'bold',
+							'text.bold',
+							<b>B</b>,
+							() => editor.chain().toggleBold().run(),
+							editor.isActive('bold'),
+						)}
+						{item(
+							'italic',
+							'text.italic',
+							<i>I</i>,
+							() => editor.chain().toggleItalic().run(),
+							editor.isActive('italic'),
+						)}
+						{item(
+							'underline',
+							'text.underline',
+							<u>U</u>,
+							() => editor.chain().toggleUnderline().run(),
+							editor.isActive('underline'),
+						)}
+						<span style={SEPARATOR} />
+						{item('h1', 'text.h1', 'H1', () => editor.commands.setBlock('h1'), block === 'h1')}
+						{item('h2', 'text.h2', 'H2', () => editor.commands.setBlock('h2'), block === 'h2')}
+						{item('h3', 'text.h3', 'H3', () => editor.commands.setBlock('h3'), block === 'h3')}
+						{item(
+							'bullet',
+							'text.bullet',
+							'•',
+							() => editor.commands.setBlock('bullet'),
+							block === 'bullet',
+						)}
+						<span style={SEPARATOR} />
+						{item(
+							'link',
+							'text.link',
+							'↗',
+							() => {
+								setRefused(false)
+								setField(String(editor.getAttributes('link').href ?? ''))
+							},
+							editor.isActive('link'),
+							!selected,
+						)}
+						<span style={SEPARATOR} />
+						{item(
+							'left',
+							'text.alignLeft',
+							<Lines align="left" />,
+							() => editor.chain().setTextAlign('left').run(),
+							align === 'left',
+						)}
+						{item(
+							'center',
+							'text.alignCenter',
+							<Lines align="center" />,
+							() => editor.chain().setTextAlign('center').run(),
+							align === 'center',
+						)}
+						{item(
+							'right',
+							'text.alignRight',
+							<Lines align="right" />,
+							() => editor.chain().setTextAlign('right').run(),
+							align === 'right',
+						)}
+					</>
 				)}
 			</div>
-			{field !== null && (
+			{!session.plain && field !== null && (
 				<div style={ROW}>
 					<input
 						data-testid="toolbar-link-input"

@@ -189,6 +189,12 @@ describe('The text controls', () => {
 			'alignCenter',
 			'alignRight',
 			'toolbar',
+			// The first group of the text toolbar and of the text tools (`text-style`).
+			'options',
+			'font',
+			'fonts',
+			'textColor',
+			'textColors',
 		].map((name) => `text.${name}`)
 		expect([...keys].sort()).toEqual(expected.sort())
 	})

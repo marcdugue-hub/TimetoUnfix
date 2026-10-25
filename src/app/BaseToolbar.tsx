@@ -5,6 +5,7 @@ import { figure, svg } from './board/figure'
 import type { BaseSession } from './board/gateway'
 import { ColorMenu } from './ColorMenu'
 import { WHITE as DISC_WHITE } from './colors'
+import { FontMenu } from './FontMenu'
 import { IconButton } from './IconButton'
 import { clearOfZoomCluster } from './zoom'
 
@@ -15,6 +16,8 @@ interface Props {
 	onKind: (kind: string) => void
 	onFill: (fill: string | undefined) => void
 	onIconFill: (fill: string | undefined) => void
+	onFont: (font: string | undefined) => void
+	onTextColor: (color: string | undefined) => void
 }
 
 const MARGIN = 8
@@ -28,7 +31,8 @@ const TYPE_SIZE = 22
 const TYPE_SCALE = 0.55
 const SWATCH_SIZE = 16
 /** The room the grid of disc colours needs on the side of the toolbar where it opens. */
-const MIN_GRID_ROOM = 120
+const MIN_GRID_ROOM = 160
+// 160 keeps the font list (about 140 pixels high) inside the side it opens on.
 /** The padding of the bar and its border, around the row of buttons. */
 const PADDING = 4
 const BORDER = 1
@@ -124,7 +128,16 @@ function Swatch({ color }: { color?: string }) {
  * command to the gateway and the core makes the one history entry. A press on a button keeps the
  * focus on the board, so that the keys of the board still work.
  */
-export function BaseToolbar({ session, definitions, t, onKind, onFill, onIconFill }: Props) {
+export function BaseToolbar({
+	session,
+	definitions,
+	t,
+	onKind,
+	onFill,
+	onIconFill,
+	onFont,
+	onTextColor,
+}: Props) {
 	const { anchor } = session
 	const ref = useRef<HTMLDivElement>(null)
 	const types = definitions.filter((d) => d.role === 'container')
@@ -133,7 +146,11 @@ export function BaseToolbar({ session, definitions, t, onKind, onFill, onIconFil
 	// grid needs more room than the row of buttons when it is open.
 	const [above, setAbove] = useState(true)
 	const [gridMax, setGridMax] = useState(0)
-	const [open, setOpen] = useState(false)
+	const [iconOpen, setIconOpen] = useState(false)
+	const [fontOpen, setFontOpen] = useState(false)
+	const [colorOpen, setColorOpen] = useState(false)
+	// Any open menu reserves the room it needs on its side of the bar.
+	const open = iconOpen || fontOpen || colorOpen
 
 	// Placed after each render from its measured size: above the Base, below when there is no
 	// room, and inside the board.
@@ -246,8 +263,37 @@ export function BaseToolbar({ session, definitions, t, onKind, onFill, onIconFil
 				t={t}
 				above={above}
 				maxHeight={gridMax}
-				onOpenChange={setOpen}
+				onOpenChange={setIconOpen}
 				onChoose={(hex) => onIconFill(hex === DISC_WHITE ? undefined : hex)}
+			/>
+			<span aria-hidden="true" style={DIVIDER} />
+			<FontMenu
+				value={session.font}
+				label={t('text.font')}
+				listLabel={t('text.fonts')}
+				t={t}
+				above={above}
+				maxHeight={gridMax}
+				onOpenChange={setFontOpen}
+				onChoose={onFont}
+			/>
+			<ColorMenu
+				value={session.textColor}
+				defaultColor={session.automaticColor}
+				testId="text-color"
+				label={t('text.textColor')}
+				gridLabel={t('text.textColors')}
+				t={t}
+				above={above}
+				maxHeight={gridMax}
+				onOpenChange={setColorOpen}
+				onChoose={onTextColor}
+				automatic={{
+					label: t('color.automatic'),
+					current: session.textColor === undefined,
+					color: session.automaticColor,
+					onChoose: () => onTextColor(undefined),
+				}}
 			/>
 		</div>
 	)

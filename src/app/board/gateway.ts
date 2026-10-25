@@ -20,6 +20,7 @@ import init, {
 } from '../../core-pkg/board'
 import type { HostAdapter, HostFile, SaveMode } from '../../host'
 import { starterFrame } from '../starter'
+import { loadFonts } from '../text/fonts'
 import { TextLayout } from '../text/layout'
 import { TextOverlay } from '../text/overlay'
 import { textSpecFor } from '../text/spec'
@@ -43,8 +44,14 @@ export interface PerfStats {
 export interface EditSession {
 	editor: Editor
 	anchor: { x: number; y: number; w: number; h: number }
-	/** The text is plain (the name of an avatar): it has no formatting toolbar. */
+	/** The text is plain (the name of an avatar): it has no marks, only the two text sub-menus. */
 	plain: boolean
+	/** The font key of the shape, or `undefined` for the system font (spec `text-style`). */
+	font: string | undefined
+	/** The text colour of the shape, or `undefined` for Automatic, the colour of its kind. */
+	textColor: string | undefined
+	/** The colour Automatic draws: the `text.color` of the kind. */
+	automaticColor: string
 	/** The address a link gets from what the user typed, or nothing when its scheme is not accepted. */
 	linkAddress(input: string): string | undefined
 }
@@ -54,31 +61,53 @@ export interface AvatarSession {
 	id: string
 	face: string
 	lead: boolean
+	font: string | undefined
+	textColor: string | undefined
+	automaticColor: string
 	anchor: { x: number; y: number; w: number; h: number }
 }
 
 /**
  * The only selected Base, while its toolbar is shown: its id, its kind, its fill (or none), the
- * colour of the disc behind its house (or none, white by default) and where it is on the board in
- * screen pixels.
+ * colour of the disc behind its house (or none, white by default), the font and the text colour of
+ * its label (or none) and where it is on the board in screen pixels.
  */
 export interface BaseSession {
 	id: string
 	kind: string
 	fill: string | undefined
 	iconFill: string | undefined
+	font: string | undefined
+	textColor: string | undefined
+	automaticColor: string
 	anchor: { x: number; y: number; w: number; h: number }
 }
 
 /**
  * The only selected Crew, Forum or Turf, while its toolbar is shown: its id, its kind, the colour
- * of the disc behind its pictogram (or none, white by default) and where it is on the board in
- * screen pixels (spec `shape-toolbar`, design D8).
+ * of the disc behind its pictogram (or none, white by default), the font and the text colour of its
+ * label (or none) and where it is on the board in screen pixels (spec `shape-toolbar`, design D8).
  */
 export interface ShapeSession {
 	id: string
 	kind: string
 	iconFill: string | undefined
+	font: string | undefined
+	textColor: string | undefined
+	automaticColor: string
+	anchor: { x: number; y: number; w: number; h: number }
+}
+
+/**
+ * The only selected Post-it or free text, while its text toolbar is shown (spec `post-it` and
+ * `free-text`): its id, its font and text colour (or none), the colour of its kind and where it is
+ * on the board in screen pixels.
+ */
+export interface TextSession {
+	id: string
+	font: string | undefined
+	textColor: string | undefined
+	automaticColor: string
 	anchor: { x: number; y: number; w: number; h: number }
 }
 
@@ -109,6 +138,11 @@ export interface UiState {
 	 * The shape toolbar: one Crew, Forum or Turf selected, no gesture running, no text open.
 	 */
 	shape: ShapeSession | null
+	/**
+	 * The text toolbar of a selected Post-it or free text: one of them selected, no gesture
+	 * running and no text open (spec `post-it`, `free-text`).
+	 */
+	text: TextSession | null
 	/**
 	 * The composition palette: two or more units selected, or exactly one selected group, with no
 	 * gesture running and no text open.
@@ -213,11 +247,29 @@ export class BoardGateway {
 	/** Loads the core once, then builds a gateway that draws into `root`. */
 	static async create(root: SVGSVGElement, host: HostAdapter): Promise<BoardGateway> {
 		coreReady ??= init()
-		await coreReady
+		// The fonts are loaded before the first draw, so that the first measure of a file that
+		// names one sees the real faces and not a fallback (spec `text-style`, design D3).
+		await Promise.all([coreReady, loadFonts()])
 		const board = new Board()
 		const { kinds } = board.definitions()
 		const layout = new TextLayout({ read: read_text })
-		return new BoardGateway(board, kinds, root, new Scene(root, kinds, layout), host, layout)
+		const gateway = new BoardGateway(
+			board,
+			kinds,
+			root,
+			new Scene(root, kinds, layout),
+			host,
+			layout,
+		)
+		// A face that arrives late invalidates every fit that used a fallback: the cache is
+		// cleared and the last state drawn again.
+		if (typeof document !== 'undefined' && document.fonts) {
+			document.fonts.addEventListener('loadingdone', () => {
+				layout.clear()
+				if (gateway.lastDelta) gateway.scene.apply(gateway.lastDelta)
+			})
+		}
+		return gateway
 	}
 
 	// ---------------------------------------------------------------- core calls
@@ -450,8 +502,8 @@ export class BoardGateway {
 	}
 
 	/** The font size the text would get in a box of this size, computed afresh (for the test hook). */
-	fitFor(kind: string, text: string, w: number, h: number): number | undefined {
-		return this.scene.fitFor(kind, text, w, h)
+	fitFor(kind: string, text: string, w: number, h: number, font?: string): number | undefined {
+		return this.scene.fitFor(kind, text, w, h, false, font)
 	}
 
 	/** What the text editor has selected, as the editor itself holds it (for the test hook). */
@@ -490,6 +542,7 @@ export class BoardGateway {
 			if (!spec) return
 			this.overlayId = id
 			const text = this.scene.textOf(id)
+			const data = this.scene.dataOf(id)
 			this.scene.setEditing(id)
 			this.overlay.open(
 				{ id, x: outline.x, y: outline.y, w: outline.w, h: outline.h },
@@ -502,8 +555,13 @@ export class BoardGateway {
 					if (spec.grow) this.scene.setGrowth({ id, h })
 					this.publish()
 				},
+				data?.font,
+				data?.textColor,
 			)
 		} else if (outline) {
+			// A font or a colour chosen in the text toolbar shows in the open editor at once.
+			const data = this.scene.dataOf(outline.id)
+			this.overlay.restyle(data?.font, data?.textColor)
 			this.overlay.place(
 				{ id: outline.id, x: outline.x, y: outline.y, w: outline.w, h: outline.h },
 				delta.camera,
@@ -566,6 +624,28 @@ export class BoardGateway {
 	 */
 	setIconFill(fill: string | undefined): void {
 		this.send({ type: 'setIconFill', fill, t: performance.now() })
+	}
+
+	/**
+	 * The font of the only selected shape whose kind carries text: the font sub-menu of every
+	 * toolbar and of the open text sends it, `undefined` being the system font. The page measured
+	 * the height the text needs in that font and hands it over as data, because the core has no
+	 * layout; while a text is open the editor owns the live height, so nothing is measured here.
+	 */
+	setFont(font: string | undefined): void {
+		const outline = this.lastDelta?.selection[0]
+		const id = outline?.id
+		const minHeight =
+			id && this.editing() === null ? (this.scene.neededHeight(id, outline.w) ?? 0) : 0
+		this.send({ type: 'setFont', font, minHeight, t: performance.now() })
+	}
+
+	/**
+	 * The text colour of the only selected shape whose kind carries text: `undefined` is Automatic,
+	 * the colour of its kind. A colour never changes a height.
+	 */
+	setTextColor(color: string | undefined): void {
+		this.send({ type: 'setTextColor', color, t: performance.now() })
 	}
 
 	/**
@@ -644,6 +724,11 @@ export class BoardGateway {
 			w: o.w * c.zoom,
 			h: this.overlay.drawnHeight * c.zoom,
 		}
+		const data = this.scene.dataOf(o.id)
+		const def = this.definitions.find((d) => d.key === o.kind)
+		const font = data?.font
+		const textColor = data?.textColor
+		const automaticColor = def?.text?.color ?? '#1f1f1f'
 		const last = this.lastSession
 		if (
 			last &&
@@ -652,13 +737,19 @@ export class BoardGateway {
 			last.anchor.y === anchor.y &&
 			last.anchor.w === anchor.w &&
 			last.anchor.h === anchor.h &&
-			last.plain === this.overlay.plain
+			last.plain === this.overlay.plain &&
+			last.font === font &&
+			last.textColor === textColor &&
+			last.automaticColor === automaticColor
 		)
 			return last
 		this.lastSession = {
 			editor,
 			anchor,
 			plain: this.overlay.plain,
+			font,
+			textColor,
+			automaticColor,
 			linkAddress: link_address,
 		}
 		return this.lastSession
@@ -678,8 +769,12 @@ export class BoardGateway {
 			return null
 		}
 		const c = delta.camera
-		const face = this.scene.dataOf(o.id)?.avatar?.face ?? spec.defaultFace
-		const lead = this.scene.dataOf(o.id)?.avatar?.lead === true
+		const data = this.scene.dataOf(o.id)
+		const face = data?.avatar?.face ?? spec.defaultFace
+		const lead = data?.avatar?.lead === true
+		const font = data?.font
+		const textColor = data?.textColor
+		const automaticColor = this.definitions.find((d) => d.key === o.kind)?.text?.color ?? '#000000'
 		const anchor = {
 			x: (o.x - c.x) * c.zoom,
 			y: (o.y - c.y) * c.zoom,
@@ -692,13 +787,16 @@ export class BoardGateway {
 			last.id === o.id &&
 			last.face === face &&
 			last.lead === lead &&
+			last.font === font &&
+			last.textColor === textColor &&
+			last.automaticColor === automaticColor &&
 			last.anchor.x === anchor.x &&
 			last.anchor.y === anchor.y &&
 			last.anchor.w === anchor.w &&
 			last.anchor.h === anchor.h
 		)
 			return last
-		this.lastAvatar = { id: o.id, face, lead, anchor }
+		this.lastAvatar = { id: o.id, face, lead, font, textColor, automaticColor, anchor }
 		return this.lastAvatar
 	}
 
@@ -728,6 +826,9 @@ export class BoardGateway {
 		const data = this.scene.dataOf(o.id)
 		const fill = data?.fill
 		const iconFill = data?.iconFill
+		const font = data?.font
+		const textColor = data?.textColor
+		const automaticColor = def?.text?.color ?? '#000000'
 		const anchor = {
 			x: (o.x - c.x) * c.zoom,
 			y: (o.y - c.y) * c.zoom,
@@ -741,13 +842,16 @@ export class BoardGateway {
 			last.kind === kind &&
 			last.fill === fill &&
 			last.iconFill === iconFill &&
+			last.font === font &&
+			last.textColor === textColor &&
+			last.automaticColor === automaticColor &&
 			last.anchor.x === anchor.x &&
 			last.anchor.y === anchor.y &&
 			last.anchor.w === anchor.w &&
 			last.anchor.h === anchor.h
 		)
 			return last
-		this.lastBase = { id: o.id, kind, fill, iconFill, anchor }
+		this.lastBase = { id: o.id, kind, fill, iconFill, font, textColor, automaticColor, anchor }
 		return this.lastBase
 	}
 
@@ -776,7 +880,11 @@ export class BoardGateway {
 		}
 		const c = delta.camera
 		const kind = o.kind
-		const iconFill = this.scene.dataOf(o.id)?.iconFill
+		const data = this.scene.dataOf(o.id)
+		const iconFill = data?.iconFill
+		const font = data?.font
+		const textColor = data?.textColor
+		const automaticColor = def?.text?.color ?? '#000000'
 		const anchor = {
 			x: (o.x - c.x) * c.zoom,
 			y: (o.y - c.y) * c.zoom,
@@ -789,14 +897,68 @@ export class BoardGateway {
 			last.id === o.id &&
 			last.kind === kind &&
 			last.iconFill === iconFill &&
+			last.font === font &&
+			last.textColor === textColor &&
+			last.automaticColor === automaticColor &&
 			last.anchor.x === anchor.x &&
 			last.anchor.y === anchor.y &&
 			last.anchor.w === anchor.w &&
 			last.anchor.h === anchor.h
 		)
 			return last
-		this.lastShape = { id: o.id, kind, iconFill, anchor }
+		this.lastShape = { id: o.id, kind, iconFill, font, textColor, automaticColor, anchor }
 		return this.lastShape
+	}
+
+	private lastText: TextSession | null = null
+
+	/**
+	 * The text toolbar of a Post-it or a free text (spec `post-it` and `free-text`): exactly one
+	 * shape is selected, its kind is free (the Post-it and the free text, and nothing else), its
+	 * definition carries text, no gesture runs and no text is open. The same object while nothing
+	 * in it moved.
+	 */
+	private textSession(delta: Delta): TextSession | null {
+		const [o, ...others] = delta.selection
+		const def = o && this.definitions.find((d) => d.key === o.kind)
+		if (
+			!o ||
+			others.length > 0 ||
+			def?.role !== 'free' ||
+			def?.text?.grow !== true ||
+			delta.dragging ||
+			delta.resizing ||
+			delta.editing
+		) {
+			this.lastText = null
+			return null
+		}
+		const c = delta.camera
+		const data = this.scene.dataOf(o.id)
+		const font = data?.font
+		const textColor = data?.textColor
+		const automaticColor = def.text?.color ?? '#1f1f1f'
+		const anchor = {
+			x: (o.x - c.x) * c.zoom,
+			y: (o.y - c.y) * c.zoom,
+			w: o.w * c.zoom,
+			h: o.h * c.zoom,
+		}
+		const last = this.lastText
+		if (
+			last &&
+			last.id === o.id &&
+			last.font === font &&
+			last.textColor === textColor &&
+			last.automaticColor === automaticColor &&
+			last.anchor.x === anchor.x &&
+			last.anchor.y === anchor.y &&
+			last.anchor.w === anchor.w &&
+			last.anchor.h === anchor.h
+		)
+			return last
+		this.lastText = { id: o.id, font, textColor, automaticColor, anchor }
+		return this.lastText
 	}
 
 	private lastComposition: CompositionSession | null = null
@@ -860,6 +1022,7 @@ export class BoardGateway {
 			avatar: this.avatarSession(delta),
 			base: this.baseSession(delta),
 			shape: this.shapeSession(delta),
+			text: this.textSession(delta),
 			composition: this.compositionSession(delta),
 			editing: this.session(delta),
 			nonOverlap: delta.nonOverlap,

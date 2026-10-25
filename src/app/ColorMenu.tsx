@@ -8,14 +8,20 @@ export interface AutomaticSwatch {
 	label: string
 	/** True when the shape holds no colour at all, so that the automatic value is the current one. */
 	current: boolean
+	/** The colour the automatic value draws (the colour of the kind); white when not told. */
+	color?: string
 	onChoose: () => void
 }
 
 interface Props {
 	/** The colours offered, in the order of the grid: the disc colours of `shape-toolbar`. */
 	swatches?: readonly ColorSwatch[]
-	/** The current colour, or `undefined` for the default, shown as white. */
+	/** The current colour, or `undefined` for the default. */
 	value: string | undefined
+	/** The colour shown when no value is held: white for a disc, the colour of the kind for a text. */
+	defaultColor?: string
+	/** The `data-testid` of the trigger: `shape-icon-color`, or `text-color` for a text colour. */
+	testId?: string
 	/** The accessible name and the tooltip of the trigger. */
 	label: string
 	/** The accessible name of the grid. */
@@ -85,6 +91,8 @@ function ColorDisc({ color, size }: { color: string; size: number }) {
 export function ColorMenu({
 	swatches = ICON_COLORS,
 	value,
+	defaultColor = WHITE,
+	testId = 'shape-icon-color',
 	label,
 	gridLabel,
 	t,
@@ -124,13 +132,13 @@ export function ColorMenu({
 	useEffect(() => onOpenChange?.(open), [open, onOpenChange])
 
 	const keepFocus = (e: { preventDefault(): void }) => e.preventDefault()
-	const current = value ?? WHITE
+	const current = value ?? defaultColor
 
 	return (
 		<div ref={ref} style={{ ...MENU, flexDirection: above ? 'column-reverse' : 'column' }}>
 			<IconButton
 				label={label}
-				testId="shape-icon-color"
+				testId={testId}
 				aria-haspopup="true"
 				aria-expanded={open}
 				data-color={current}
@@ -153,7 +161,7 @@ export function ColorMenu({
 									automatic.onChoose()
 								}}
 							>
-								<ColorDisc color={WHITE} size={SWATCH_SIZE} />
+								<ColorDisc color={automatic.color ?? WHITE} size={SWATCH_SIZE} />
 							</IconButton>
 						)}
 						{swatches.map((swatch) => (
@@ -161,7 +169,12 @@ export function ColorMenu({
 								key={swatch.hex}
 								label={t(swatch.nameKey)}
 								testId={`color-${swatch.hex.slice(1)}`}
-								pressed={swatch.hex === current}
+								// With an Automatic swatch a held colour is the only pressed one: a shape
+								// with no colour marks Automatic, whatever the colour of its kind
+								// (spec `text-style`, design D6).
+								pressed={
+									automatic ? value !== undefined && swatch.hex === value : swatch.hex === current
+								}
 								onMouseDown={keepFocus}
 								onClick={() => {
 									setOpen(false)
