@@ -36,11 +36,7 @@ const mod = (v: number, m: number) => ((v % m) + m) % m
 
 /** The screen position of a dot centre of the pattern, modulo the tile. */
 function dotPhase(grid: Awaited<ReturnType<typeof readGrid>>): number {
-	const [tx] = grid.transform
-		.replace('translate(', '')
-		.replace(')', '')
-		.split(/[ ,]+/)
-		.map(Number)
+	const [tx] = grid.transform.replace('translate(', '').replace(')', '').split(/[ ,]+/).map(Number)
 	return mod((tx ?? 0) + grid.cx, grid.width)
 }
 
@@ -87,12 +83,13 @@ test.describe('The board draws a dot grid', () => {
 
 	test('The dots follow a pan', async ({ page }) => {
 		await gridToggle(page).click()
-		await wheel(page, { x: 400, y: 300 }, { y: 37 })
+		await wheel(page, { x: 400, y: 300 }, { x: 37, y: 37 })
 		const camera = await readCamera(page)
+		expect(camera.x).toBeCloseTo(37, 6)
 		expect(camera.y).toBeCloseTo(37, 6)
 		const grid = await readGrid(page)
 		// The dot under a document point is still under it after the pan.
-		expect(dotPhase(grid)).toBeCloseTo(mod(-camera.y, grid.height), 6)
+		expect(dotPhase(grid)).toBeCloseTo(mod(-camera.x, grid.width), 6)
 	})
 
 	test('The dots follow a zoom', async ({ page }) => {
@@ -274,16 +271,13 @@ test.describe('The magnet snaps to the nearest grid point', () => {
 
 	test('A composition command is not snapped', async ({ page }) => {
 		await seed(page, {
-			shapes: [
-				bar('R', undefined, 103, 100, 100, 40),
-				bar('T', undefined, 300, 300, 100, 40),
-			],
+			shapes: [bar('R', undefined, 103, 100, 100, 40), bar('T', undefined, 300, 300, 100, 40)],
 		})
 		await click(page, { x: 153, y: 120 })
 		await click(page, { x: 350, y: 320 }, { shift: true })
 		expect(await selectedIds(page)).toEqual(['R', 'T'])
 		await snapToggle(page).click()
-		await page.getByTestId('compose-align-left').click()
+		await page.getByTestId('compose-alignLeft').click()
 		const target = await readShape(page, 'T')
 		expect(target.x).toBeCloseTo(103, 6)
 		expect(mod(target.x, 20)).toBeGreaterThan(1)

@@ -691,7 +691,11 @@ test.describe('The members of a Base are scaled with it', () => {
 		await drag(page, { x: 300, y: 300 }, { x: 313, y: 327 })
 		expect(await readShape(page, 'A')).toMatchObject({ x: 100, y: 100, w: 220, h: 220 })
 		// The factors of the snapped box are 1.1 on both sides.
-		expect(await readShape(page, 'L')).toMatchObject({ x: 155, y: 155, w: 110, h: 44 })
+		const member = await readShape(page, 'L')
+		expect(member.x).toBeCloseTo(155, 6)
+		expect(member.y).toBeCloseTo(155, 6)
+		expect(member.w).toBeCloseTo(110, 6)
+		expect(member.h).toBeCloseTo(44, 6)
 		expect((await readHistory(page)).undo).toBe(1)
 	})
 

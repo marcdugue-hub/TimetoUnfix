@@ -296,10 +296,7 @@ test.describe('Moving a Base with its members', () => {
 
 	test('A selection snaps as one block', async ({ page }) => {
 		await seed(page, {
-			shapes: [
-				bar('a', undefined, 303, 303, 100, 40),
-				bar('b', undefined, 403, 403, 100, 40),
-			],
+			shapes: [bar('a', undefined, 303, 303, 100, 40), bar('b', undefined, 403, 403, 100, 40)],
 		})
 		await click(page, { x: 353, y: 323 })
 		await click(page, { x: 453, y: 423 }, { shift: true })
