@@ -38,6 +38,7 @@ describe('labelsFor', () => {
 		for (const key of [
 			'file',
 			'edit',
+			'new',
 			'open',
 			'save',
 			'saveAs',
@@ -48,6 +49,16 @@ describe('labelsFor', () => {
 			'ungroup',
 		] as const)
 			expect(LABELS.fr[key], key).not.toBe(LABELS.en[key])
+	})
+})
+
+describe('The File menu starts a new document', () => {
+	it('The French File menu names New', () => {
+		expect(LABELS.fr.new).toBe('Nouveau')
+	})
+
+	it('The English File menu names New', () => {
+		expect(LABELS.en.new).toBe('New')
 	})
 })
 

@@ -156,4 +156,8 @@ describe('The channels of the preload and of the shell', () => {
 		const names = Object.values(CHANNELS)
 		expect(new Set(names).size).toBe(names.length)
 	})
+
+	it('has a channel for the New command', () => {
+		expect(CHANNELS.newWindow).toBe('ttufx:new-window')
+	})
 })

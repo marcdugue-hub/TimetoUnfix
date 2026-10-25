@@ -32,4 +32,35 @@ describe('Web host', () => {
 		expect(await webHost().saveFile(file, 'saveAs')).toEqual({ name: 'plan.ttufx' })
 		expect(clicks).toEqual(['plan.ttufx', 'plan.ttufx'])
 	})
+
+	it('opens a blank tab on the starting board, with no hand-over', async () => {
+		const calls: unknown[][] = []
+		const open = vi.fn((...args: unknown[]) => {
+			calls.push(args)
+			return {}
+		})
+		vi.stubGlobal('window', { open })
+		vi.stubGlobal('location', {
+			origin: 'http://localhost:5173',
+			pathname: '/',
+			search: '?e2e=1',
+		})
+		expect(await webHost().newWindow()).toBe('opened')
+		expect(calls).toEqual([['http://localhost:5173/?e2e=1&starter=1', '_blank']])
+		expect(String(calls[0]?.[0])).not.toContain('#open')
+	})
+
+	it('opens the starting board in production too, where the flag is inert', async () => {
+		const open = vi.fn((...args: unknown[]) => ({ args }))
+		vi.stubGlobal('window', { open })
+		vi.stubGlobal('location', { origin: 'http://localhost:5173', pathname: '/', search: '' })
+		expect(await webHost().newWindow()).toBe('opened')
+		expect(open).toHaveBeenCalledExactlyOnceWith('http://localhost:5173/?starter=1', '_blank')
+	})
+
+	it('answers blocked when the browser refuses the tab', async () => {
+		vi.stubGlobal('window', { open: () => null })
+		vi.stubGlobal('location', { origin: 'http://localhost:5173', pathname: '/', search: '' })
+		expect(await webHost().newWindow()).toBe('blocked')
+	})
 })

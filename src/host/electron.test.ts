@@ -9,6 +9,7 @@ function fakeApi(overrides: Partial<TtufxApi> = {}): TtufxApi {
 		openFile: vi.fn(async () => ({ ...FILE, ref: 'token' })),
 		saveFile: vi.fn(async (file) => ({ name: file.name })),
 		openInNewWindow: vi.fn(async () => 'opened' as const),
+		newWindow: vi.fn(async () => 'opened' as const),
 		initialFile: vi.fn(async () => FILE),
 		openExternal: vi.fn(),
 		...overrides,
@@ -68,6 +69,12 @@ describe('Electron host', () => {
 		const file = { ...FILE, ref: 'token' }
 		expect(await electronHost(api).openInNewWindow(file)).toBe('opened')
 		expect(api.openInNewWindow).toHaveBeenCalledExactlyOnceWith(file)
+	})
+
+	it('opens a blank window through the shell', async () => {
+		const api = fakeApi()
+		expect(await electronHost(api).newWindow()).toBe('opened')
+		expect(api.newWindow).toHaveBeenCalledOnce()
 	})
 
 	it('asks for the initial file once, whoever asks', async () => {
