@@ -15,6 +15,7 @@ use crate::geometry::{
     BoxSpec, Part, Poly, Pt, TranslateClamp, distance_to_outline, ellipse_polygon, point_in_convex,
     pt, rect_polygon,
 };
+use crate::groups;
 use crate::history::{Entry, History};
 use crate::input::{Input, Mods};
 use crate::membership::{members_of, owner_of, role_of};
@@ -43,11 +44,12 @@ struct Pointing {
     press_t: f64,
     /// The press had Shift held: it is a selection command and never part of a double click.
     shift: bool,
-    /// Shift-press on a selected shape: it leaves the selection on release unless dragged.
-    deselect_on_release: bool,
-    /// Press on a shape of a multi-selection: it becomes the only selected shape on release
-    /// unless dragged.
-    narrow_on_release: bool,
+    /// Shift-press on a selection whose whole unit is already selected: those shapes leave the
+    /// selection on release, unless the press becomes a drag.
+    deselect: Vec<ShapeId>,
+    /// Press on an already selected shape: a click without a drag goes down one level, from the
+    /// selection itself (`groups::click_selection`), so that a drag still moves the whole unit.
+    descend: bool,
     /// The region the press starts whatever it hits, when Alt or Control forced one (design D2).
     /// Read at the press only, like Shift.
     forced: Option<BrushKind>,
@@ -522,8 +524,8 @@ impl Editor {
                 press_doc,
                 press_t: t,
                 shift: mods.shift,
-                deselect_on_release: false,
-                narrow_on_release: false,
+                deselect: Vec::new(),
+                descend: false,
                 forced,
                 before: self.selection.clone(),
             });
@@ -531,18 +533,25 @@ impl Editor {
         }
         let target = self.hit(press_doc);
         let before = self.selection.clone();
-        let mut deselect_on_release = false;
-        let mut narrow_on_release = false;
+        let mut deselect = Vec::new();
+        let mut descend = false;
         match &target {
             Some(id) if mods.shift => {
-                if self.selection.contains(id) {
-                    deselect_on_release = true;
+                // Shift takes the whole outermost group: it is added at the end of the selection,
+                // or removed when every one of its shapes is already selected.
+                let shapes = groups::ids_of(&self.doc, &groups::unit_of_outermost(&self.doc, id));
+                if shapes.iter().all(|s| self.selection.contains(s)) {
+                    deselect = shapes;
                 } else {
-                    self.selection.push(id.clone());
+                    for shape in shapes {
+                        if !self.selection.contains(&shape) {
+                            self.selection.push(shape);
+                        }
+                    }
                 }
             }
-            Some(id) if !self.selection.contains(id) => self.selection = vec![id.clone()],
-            Some(_) => narrow_on_release = self.selection.len() > 1,
+            Some(id) if !self.selection.contains(id) => self.selection = self.unit_selection(id),
+            Some(_) => descend = true,
             None if !mods.shift => self.selection.clear(),
             None => {}
         }
@@ -552,8 +561,8 @@ impl Editor {
             press_doc,
             press_t: t,
             shift: mods.shift,
-            deselect_on_release,
-            narrow_on_release,
+            deselect,
+            descend,
             forced: None,
             before,
         });
@@ -609,17 +618,18 @@ impl Editor {
             Gesture::Resizing(r) => self.finish_resize(&r),
             Gesture::Pointing(Pointing {
                 target: Some(id),
-                narrow_on_release,
-                deselect_on_release,
+                descend,
+                deselect,
                 press_screen,
                 press_t,
                 shift,
                 ..
             }) => {
-                if narrow_on_release {
-                    self.selection = vec![id.clone()];
-                } else if deselect_on_release {
-                    self.selection.retain(|s| s != &id);
+                if descend {
+                    let selection = self.selection.clone();
+                    self.selection = groups::click_selection(&self.doc, &selection, &id);
+                } else if !deselect.is_empty() {
+                    self.selection.retain(|s| !deselect.contains(s));
                 }
                 if !shift {
                     self.register_click(id, press_screen, press_t);
@@ -639,6 +649,12 @@ impl Editor {
             }
             Gesture::Brushing(_) | Gesture::Canceled | Gesture::Idle => {}
         }
+    }
+
+    /// The shapes a plain click on `id` selects: every shape of its outermost group, or the shape
+    /// itself when it is in none (`groups`, design D2).
+    fn unit_selection(&self, id: &ShapeId) -> Vec<ShapeId> {
+        groups::ids_of(&self.doc, &groups::unit_of_outermost(&self.doc, id))
     }
 
     /// The selected shapes, plus the members of the selected Bases, in paint order.

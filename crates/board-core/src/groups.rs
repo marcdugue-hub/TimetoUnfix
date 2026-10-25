@@ -127,6 +127,43 @@ pub fn selected_groups(doc: &Document, selection: &[ShapeId]) -> Vec<GroupId> {
     found
 }
 
+/// The unit a shape belongs to when it is taken as a whole: its outermost group, or the shape
+/// itself when it is in none. Used by a click and by a region selection.
+pub fn unit_of_outermost(doc: &Document, shape: &ShapeId) -> Unit {
+    match outermost(doc, shape) {
+        Some(group) => Unit::Group(group),
+        None => Unit::Shape(shape.clone()),
+    }
+}
+
+/// The shapes of a unit, in paint order.
+pub fn ids_of(doc: &Document, unit: &Unit) -> Vec<ShapeId> {
+    match unit {
+        Unit::Group(group) => shapes_in_order(doc, group),
+        Unit::Shape(id) => vec![id.clone()],
+    }
+}
+
+/// The box that holds every shape of a unit, as `(x, y, w, h)`, or nothing when the document
+/// holds no shape of it.
+pub fn unit_bounds(doc: &Document, unit: &Unit) -> Option<(f64, f64, f64, f64)> {
+    let ids = ids_of(doc, unit);
+    let shapes: Vec<&board_model::Shape> =
+        doc.shapes.iter().filter(|s| ids.contains(&s.id)).collect();
+    let first = shapes.first()?;
+    let mut left = first.x;
+    let mut top = first.y;
+    let mut right = first.x + first.w;
+    let mut bottom = first.y + first.h;
+    for s in shapes.iter().skip(1) {
+        left = left.min(s.x);
+        top = top.min(s.y);
+        right = right.max(s.x + s.w);
+        bottom = bottom.max(s.y + s.h);
+    }
+    Some((left, top, right - left, bottom - top))
+}
+
 /// The ids of the shapes below a group, in paint order: the selection a click on the group gives.
 pub fn shapes_in_order(doc: &Document, group: &GroupId) -> Vec<ShapeId> {
     doc.shapes
