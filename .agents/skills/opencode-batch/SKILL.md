@@ -227,5 +227,12 @@ From batch 2:
   resize that lets the ratio win). Pass the ones that need the owner on to the owner.
 - **Out-of-scope edits in a diff** (a config file, lint clean-ups) are cheap to accept when they are
   small and explained; say so in the PR body.
+- **After a merge that edits `package.json`, run `npm install` in every checkout and worktree that serves
+  the app.** `text-style` added four `@fontsource/*` packages; the owner's `npm run dev` ran from the main
+  checkout, which did not have them. Vite answered the font URLs with `200 text/html` (its `index.html`
+  fallback), the browser silently kept the system font, and the text color (which needs no file) still
+  worked: "the font never changes". The agents' worktree had the packages, so every test passed there. Check
+  with `curl -s -o /dev/null -w "%{http_code} %{content_type}" localhost:5173/node_modules/@fontsource/inter/files/inter-latin-400-normal.woff2`
+  (expect `200 font/woff2`). Use `npm install`, not `npm ci`, under a running dev server.
 - **Orphan dev servers**: an agent's `vite` can outlive its step on 5173 or 5273. It serves the worktree,
   so Playwright's reuse is harmless; never kill it, and tell the owner.
