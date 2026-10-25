@@ -1,0 +1,223 @@
+# Spec Delta
+
+## Purpose
+
+Gives the label of a Base, a Turf, a Crew and a Forum, and the name of an avatar, a text box of their own inside the shape: the user selects it on the text, moves it and resizes it with eight handles, and the wrapping and the fitted font follow it, while the box keeps inside its shape and travels with the document.
+
+## ADDED Requirements
+
+### Requirement: The text box of a shape is an optional field
+
+The system SHALL let a Base, a Turf, a Crew, a Forum and an avatar carry a text box of their own, held in an optional field of the shape with four numbers, `x`, `y`, `w` and `h`. For a kind whose text lies inside the shape, the four numbers SHALL be fractions of the box of the shape, from its top-left corner, so that the box follows the shape when the shape is resized. For an avatar, whose name lies under its disc and outside the shape, the four numbers SHALL be document units from the top-left corner of the disc; the exact representation is recorded in `design.md`. A shape SHALL carry no text box until the user moves or resizes the one of its kind, and a shape with no text box SHALL lay its text out in the default area of its kind, the area that avoids the pictogram and the disc (see `shape-icons`). The field SHALL be written only when it is set, SHALL be read back as it was written, and SHALL NOT change the format version. A Post-it and a free text SHALL NOT carry a text box: their text is their box, and a click on their text SHALL select the shape as before, with no text box outline. A shape that carries a text box SHALL draw its text there instead of in the default area of its kind.
+
+#### Scenario: A new shape has no text box
+- **WHEN** the user creates a Governance Crew, types "Ops" and leaves the edit mode
+- **THEN** the document holds no text box for the Crew and the label is drawn in the top left of the bar, in the default area of its kind
+
+#### Scenario: A Post-it and a free text carry no text box
+- **WHEN** the user creates a Post-it and a free text with a text, selects each in turn and clicks its text
+- **THEN** no text box outline is drawn on either, each stays the only selected shape, and dragging its text moves the shape
+
+#### Scenario: The document holds the box as four fractions
+- **WHEN** the user selects a Governance Crew holding "Ops", selects its text box and drags it 40 pixels to the right
+- **THEN** the document holds a text box for the Crew with four numbers between 0 and 1, and its `x` is larger than the fraction it had before the drag
+
+#### Scenario: A shape with a text box draws its text there
+- **WHEN** the user moves the label box of a Base holding "Payments" to the bottom of the shape
+- **THEN** the label is drawn in the box at the bottom of the Base and no longer in the upper part of the shape
+
+### Requirement: The text box stays inside the shape and keeps a minimum size
+
+The system SHALL keep the text box inside the box of its shape while the user moves it: the four fractions SHALL stay between 0 and 1, with `x + w` at most 1 and `y + h` at most 1. A drag that would take the box past an edge SHALL stop the box there and SHALL NOT change its size, and a resize that would take it past an edge SHALL stop the dragged edge at the edge of the shape. The box SHALL NOT be narrower than 24 document units, nor lower than one line of the smallest font of its kind, which is the smallest font size of the kind times its line height (10.4 document units for a label at 8 and 1.3). A move SHALL NOT change the size of the box and a resize SHALL NOT move the edge opposite the handle. An avatar's box is bounded by the rectangle that holds its disc and the default name zone, and is resized in width only (see "The name of an avatar has a text box under its disc").
+
+#### Scenario: A moved box stays inside the shape
+- **WHEN** the user selects the text box of a Governance Crew and drags it 500 pixels to the right and 500 pixels down
+- **THEN** the right edge of the box is the right edge of the bar, its bottom edge is the bottom edge of the bar, and it is still as large as before the drag
+
+#### Scenario: The box keeps a minimum width and a minimum height
+- **WHEN** the user selects the text box of a Governance Crew and drags its right handle far to the left, then its bottom handle far up
+- **THEN** the box is 24 document units wide and 10.4 document units high
+
+#### Scenario: A resize that leaves the shape stops at the edge
+- **WHEN** the user drags the bottom right handle of the text box of a Platform Crew far beyond the right and bottom edges of the bar
+- **THEN** the right and bottom edges of the box are the right and bottom edges of the bar, its top left corner has not moved and it is not flipped
+
+### Requirement: A click on the text of a single selected shape selects its text box
+
+When exactly one Base, Turf, Crew, Forum or avatar is selected, no gesture is running, its text is not open for editing and its text is not empty, the system SHALL select the text box of that shape when the user makes a click — a press released after moving less than 4 screen pixels — inside the area where its text is drawn. Selecting the text box SHALL draw its outline in the accent colour with eight resize handles, and SHALL change nothing else: the shape SHALL stay the only selected shape, its own outline and handles SHALL stay, and its toolbar SHALL stay shown. Selecting the text box SHALL NOT be an undo step and SHALL NOT move, resize or edit any shape. The selection SHALL be cleared when the selection of the board changes, when the user presses Escape outside a gesture, when the user clicks outside the text box and the shape, and by any gesture on the shape. A click on the text of a shape that is not selected SHALL select the shape as before and SHALL NOT select its text box. A click with Shift held SHALL NOT select a text box. A double click on the text, and Enter while the shape is the only selected shape, SHALL still open the text for editing. The text box of a Post-it and of a free text SHALL NOT be selectable, since those kinds carry none.
+
+#### Scenario: A click on the text of an unselected shape selects the shape
+- **WHEN** a Governance Crew holding "Ops" is not selected and the user clicks its label
+- **THEN** the Crew is the only selected shape and no text box outline is drawn
+
+#### Scenario: A click on the text of the selected shape selects the text box
+- **WHEN** a Governance Crew holding "Ops" is the only selected shape and the user clicks its label
+- **THEN** the text box is drawn with an outline in the accent colour and eight resize handles, and the Crew is still the only selected shape
+
+#### Scenario: The toolbar of the shape stays while the text box is selected
+- **WHEN** a Base holding "Payments" is the only selected shape and the user clicks its label
+- **THEN** the Base toolbar is still shown, with its buttons, and the eight handles of the text box are drawn on the text box and not in the toolbar
+
+#### Scenario: Selecting the text box adds no undo step
+- **WHEN** the user creates a Governance Crew, types "Ops", leaves the edit mode, clicks the label, and presses undo once
+- **THEN** the label is empty again: the undo reverted the edit session, not a step for the selection of the text box, and one more undo removes the Crew
+
+#### Scenario: A shift-click does not select the text box
+- **WHEN** a Governance Crew holding "Ops" and a Turf are selected and the user Shift-clicks the label of the Crew
+- **THEN** the Crew leaves the selection, only the Turf remains selected, and no text box outline is drawn
+
+#### Scenario: A press on the shape outside the text box moves the shape
+- **WHEN** the text box of a selected Governance Crew is selected and the user presses the bar outside the box and drags it 60 pixels to the right
+- **THEN** the Crew has moved 60 pixels, the text box selection is cleared, and the label has moved with the shape
+
+#### Scenario: A click elsewhere clears the text box selection
+- **WHEN** the text box of a selected Turf is selected and the user clicks the empty canvas
+- **THEN** nothing is selected and no text box outline is drawn
+
+#### Scenario: Escape clears the text box selection
+- **WHEN** the text box of a selected Forum is selected and the user presses Escape
+- **THEN** no text box outline is drawn, no undo step was added and the Forum is still the only selected shape
+
+#### Scenario: A double click on the text still edits it
+- **WHEN** the text box of a selected Crew holding "Ops" is selected and the user double clicks its label
+- **THEN** the label is open for editing, with its text in the editor
+
+#### Scenario: Enter still edits the text
+- **WHEN** the text box of a selected Crew holding "Ops" is selected and the user presses Enter
+- **THEN** the label is open for editing
+
+#### Scenario: A click on the name of an avatar selects its text box
+- **WHEN** an avatar named "Alice" is the only selected shape and the user clicks its name under the disc
+- **THEN** the name is drawn with an outline in the accent colour and eight resize handles, and the avatar is still the only selected shape
+
+### Requirement: Dragging inside the text box moves it
+
+When the text box of the selected shape is selected, the system SHALL move it when the user presses inside it and moves the pointer 4 screen pixels or more, and SHALL draw it and its text at every step of the drag, clamped to its bounds. The shape SHALL NOT move, and the text SHALL keep its font and its wrapping while the box keeps its size. The toolbar of the shape SHALL stay hidden during the drag and SHALL be shown again after the drop. Escape during the drag SHALL give the box back the place it had before the press, SHALL add no undo step, SHALL keep the redo stack and SHALL ignore the rest of the gesture, including the release. The completed drag SHALL be one undo step.
+
+#### Scenario: The text box follows the pointer during the drag
+- **WHEN** the user presses inside the text box of a selected Crew and moves the pointer 40 pixels to the right without releasing
+- **THEN** the box outline and the label are already drawn 40 pixels to the right
+
+#### Scenario: The shape does not move with the text box
+- **WHEN** the user drags the text box of a selected Crew 100 pixels to the left and releases
+- **THEN** the Crew is at the place it had before the drag and the label is 100 pixels to the left
+
+#### Scenario: The toolbar hides during the drag and is back after the drop
+- **WHEN** the user drags the text box of a selected Base
+- **THEN** no Base toolbar is shown during the drag, and it is shown again above the Base after the release
+
+#### Scenario: Escape cancels the move of the text box
+- **WHEN** the user drags the text box of a selected Turf, presses Escape while the pointer is still down, then releases
+- **THEN** the box and its label are back at their former place and the history holds no new step
+
+#### Scenario: A move of the text box is one undo step
+- **WHEN** the user drags the text box of a selected Crew 100 pixels to the right, releases, and presses undo once, then redo once
+- **THEN** the first undo gives the box back its former place, and the redo puts it back where the drag left it
+
+### Requirement: The eight handles resize the text box
+
+When the text box of the selected shape is selected, the system SHALL show eight resize handles around it — four at the corners and four in the middle of the edges — and SHALL resize the box with the same rules as the shapes (see `shape-resize`): a press on a handle moved 4 screen pixels or more changes the box, a corner changes the width and the height, an edge changes one of them, the opposite corner or edge stays where it is, the box never flips below its minimum size, and Shift and Alt have no effect. The text SHALL be fitted again at every step of the drag, so that its font size and its wrapping follow the box live. The shape SHALL keep its size. Escape during the drag SHALL give the box its former size and the text its former fit, SHALL add no undo step and SHALL keep the redo stack. The completed drag SHALL be one undo step. An avatar's box is resized in width only (see "The name of an avatar has a text box under its disc").
+
+#### Scenario: A corner handle changes both sides
+- **WHEN** the user drags the bottom right handle of the text box of a Governance Crew 40 pixels to the right and 20 pixels down
+- **THEN** the box is 40 document units wider and 20 higher and its top left corner has not moved
+
+#### Scenario: An edge handle changes one side
+- **WHEN** the user drags the right handle of the text box of a Governance Crew 40 pixels to the left
+- **THEN** the box is 40 document units narrower, its left edge has not moved and its height has not changed
+
+#### Scenario: The fit follows the resize
+- **WHEN** the user narrows the text box of a Governance Crew holding a sentence of 20 words and then widens it
+- **THEN** the drawn font size is smaller after the narrowing and larger after the widening, and the text lies inside the box each time
+
+#### Scenario: The shape keeps its size when the box is resized
+- **WHEN** the user drags the handles of the text box of a 452 by 44 Governance Crew
+- **THEN** the Crew is still 452 by 44
+
+#### Scenario: Shift and Alt change nothing
+- **WHEN** the user drags the bottom right handle of the text box of a Turf with Shift held, then with Alt held
+- **THEN** each drag gives the box the size it would have without the modifier
+
+#### Scenario: Escape cancels the resize and the fit
+- **WHEN** the user drags the right handle of the text box of a Crew, presses Escape while the pointer is still down, then releases
+- **THEN** the box has its former size and the label its former drawn font size, and the history holds no new step
+
+#### Scenario: A resize of the text box is one undo step
+- **WHEN** the user drags the bottom right handle of the text box of a Crew, releases, and presses undo once
+- **THEN** the box has its former size and the label its former drawn font size
+
+### Requirement: The text is fitted to the text box and never grows the shape
+
+The system SHALL draw the label of a shape in its text box at the largest whole font size, from the smallest to the largest of its kind, at which all of it fits with every word whole, in the font of the shape (see `text-style`), with the line height of the kind, and SHALL derive the size from the text, the box and the font without storing it. A text that does not fit in the box at the smallest size of its kind SHALL be cut at the edge of the box, and SHALL NOT change the size of the shape. The box SHALL NOT be bound by the pictogram or the disc of the kind: a box the user moves over the pictogram SHALL be kept and its text SHALL be drawn there, since the user is free to place it: `unfix/02-lire-le-schema.md` establishes no spacing or alignment rule, and the editor encodes none as a constraint. An empty label SHALL draw nothing, whatever its box.
+
+#### Scenario: The label is fitted to the text box
+- **WHEN** the user moves and narrows the text box of a Governance Crew holding a sentence of 20 words
+- **THEN** the drawn font size is the largest whole size at which the sentence fits the box with every word whole, and the whole text lies inside the box
+
+#### Scenario: A label larger than the box is cut at the smallest size
+- **WHEN** a Crew holds 300 words and the user narrows its text box to 24 document units wide
+- **THEN** the drawn font size is 8, no part of the text is drawn outside the box, and the Crew is still 452 by 44
+
+#### Scenario: A text box over the pictogram is allowed
+- **WHEN** the user drags the text box of a Platform Crew over its pictogram and releases
+- **THEN** the box stays where the user left it and its label is drawn over the disc
+
+#### Scenario: An empty label draws nothing
+- **WHEN** a Base with no label has its text box moved
+- **THEN** nothing is drawn in the box
+
+### Requirement: The name of an avatar has a text box under its disc
+
+An avatar's name SHALL be laid out in a text box whose default is the field of 96 document units wide and one line high under its disc (see `avatars`). The box SHALL be stored in document units from the top-left corner of the disc, SHALL stay inside the rectangle that holds the disc and that default field, and SHALL be moved like the box of a label. The avatar cannot be resized: a drag of any of the eight handles SHALL change the width of the box only, and the height SHALL stay one line of the font of the name. The name SHALL stay on one line, SHALL be fitted to the width of the box between the smallest and the largest font of its kind, and SHALL be cut at the edge of the box. The height of the box SHALL follow the fitted font. The name SHALL move with its avatar, the avatar SHALL keep its size, and the box of the drawn name SHALL be part of the hit area of the avatar, so that a press on the name at its new place selects the avatar and a press where the name is no longer drawn selects nothing.
+
+#### Scenario: The name box moves inside the rectangle of the disc and its field
+- **WHEN** the user selects the name box of an avatar and drags it far to the right, then far up
+- **THEN** the right edge of the box stops at the right edge of the rectangle that holds the disc and the default field, and the top edge stops at the top edge of the disc
+
+#### Scenario: The name is resized in width only
+- **WHEN** the user drags the bottom right handle of the name box of an avatar 30 pixels to the right and 30 pixels down
+- **THEN** the box is wider, its height is still one line of the font of the name, and the name is still drawn on one line
+
+#### Scenario: The name is cut at the width of its box
+- **WHEN** an avatar named "Alexandra Martin" has its name box narrowed to 30 document units wide
+- **THEN** the name is drawn on one line, cut at the right edge of the box, and the avatar is still 20 by 20
+
+#### Scenario: The clickable box follows the moved name
+- **WHEN** the user moves the name box of an avatar 30 document units to the right, clicks where the name is drawn, then clicks on the empty part of the default field under the disc
+- **THEN** the first click selects the avatar and the second selects nothing
+
+#### Scenario: The name moves with its avatar
+- **WHEN** the user moves the name box of an avatar and then drags the avatar 60 pixels to the right
+- **THEN** the avatar and its name have moved 60 pixels together, and the name is still in its box
+
+#### Scenario: The avatar keeps its size
+- **WHEN** the user moves and resizes the name box of an avatar
+- **THEN** the avatar is still 20 by 20
+
+### Requirement: A shape with a text box offers to reset it
+
+The system SHALL show a reset button, named "Reset text position" in English and "Replacer le texte" in French, in the toolbar of a Base (see `base-toolbar`), of a Crew, a Forum or a Turf (see `shape-toolbar`) and of an avatar (see `avatars`) when, and only when, the shape carries a text box. The button SHALL carry `data-testid="reset-text-box"`, SHALL have a tooltip and an accessible name in the language of the interface, SHALL contain no visible word, and SHALL be reachable and operable with the keyboard. Pressing it SHALL remove the text box from the shape, which SHALL draw its text in the default area of its kind again, and SHALL be one undo step; it SHALL NOT change the kind, the position, the size, the text, the font, the text colour, the disc colour, the fill, the parent, the members or the place in the paint order of the shape. The button SHALL NOT be shown for a shape with no text box, nor for a Post-it or a free text.
+
+#### Scenario: The Base toolbar shows the reset button only with a text box
+- **WHEN** the user creates a Base, types "Payments", selects the Base and looks at its toolbar, then selects the label box and moves it and looks at the toolbar again
+- **THEN** the first toolbar holds no reset button, and the second holds one named "Reset text position"
+
+#### Scenario: The Base toolbar resets the text box
+- **WHEN** a Base holding "Payments" has a text box and the user presses the reset button
+- **THEN** the label is drawn in the default area of the Base again and the document holds no text box for it
+
+#### Scenario: The shape toolbar resets the text box
+- **WHEN** a Crew, a Forum and a Turf have a text box and the user presses the reset button of each in turn
+- **THEN** each label is drawn in the default area of its kind again and the document holds no text box for any of them
+
+#### Scenario: The avatar toolbar resets the name box
+- **WHEN** an avatar named "Alice" has a name box and the user presses the reset button
+- **THEN** the name is drawn under the disc again, centered in the field of its kind, and the document holds no text box for the avatar
+
+#### Scenario: The reset button follows the language
+- **WHEN** the interface is in French and the user selects a Base with a text box, then switches to English
+- **THEN** the button is named "Replacer le texte" then "Reset text position"
+
+#### Scenario: Resetting is one undo step
+- **WHEN** the user resets the text box of a Crew and presses undo once, then redo once
+- **THEN** the undo gives the box and its place back, and the redo removes it again
