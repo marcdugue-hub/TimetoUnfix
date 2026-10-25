@@ -201,6 +201,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						onDelete={() => gateway.current?.deleteSelection()}
 						onFont={(font) => gateway.current?.setFont(font)}
 						onTextColor={(color) => gateway.current?.setTextColor(color)}
+						onResetTextBox={() => gateway.current?.resetTextBox()}
 					/>
 				)}
 				{base && (
@@ -214,6 +215,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						onIconFill={(fill) => gateway.current?.setIconFill(fill)}
 						onFont={(font) => gateway.current?.setFont(font)}
 						onTextColor={(color) => gateway.current?.setTextColor(color)}
+						onResetTextBox={() => gateway.current?.resetTextBox()}
 					/>
 				)}
 				{shapeToolbar && (
@@ -224,6 +226,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						onIconFill={(fill) => gateway.current?.setIconFill(fill)}
 						onFont={(font) => gateway.current?.setFont(font)}
 						onTextColor={(color) => gateway.current?.setTextColor(color)}
+						onResetTextBox={() => gateway.current?.resetTextBox()}
 					/>
 				)}
 				{composition && (

@@ -21,6 +21,7 @@ fn shape(id: &str, kind: &str, parent: Option<&str>, b: (f64, f64, f64, f64)) ->
         icon_fill: None,
         font: None,
         text_color: None,
+        text_box: None,
         text_fit: false,
         group: None,
     }
@@ -3482,4 +3483,406 @@ fn a_font_change_lists_a_named_avatar_for_a_new_measure() {
         t: 0.0,
     });
     assert!(delta.measure.is_empty());
+}
+
+// ---------------------------------------------------------------- the text box of a shape
+
+/// A Governance Crew at (100, 100) holding "Ops", and a Turf at (700, 100) holding "Field".
+/// The default label area of the Crew is (104, 102, 400, 40) in document units.
+fn label_world() -> Editor {
+    let mut e = Editor::new();
+    let mut crew = shape("C", "crewGovernance", None, (100.0, 100.0, 452.0, 44.0));
+    crew.text = Some("Ops".to_owned());
+    let mut turf = shape("T", "turf", None, (700.0, 100.0, 393.0, 112.0));
+    turf.text = Some("Field".to_owned());
+    e.seed(Document {
+        shapes: vec![crew, turf],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    e
+}
+
+/// The point inside the label area of the Crew, away from the point that selects the shape.
+const C_TEXT: (f64, f64) = (300.0, 120.0);
+/// The point that selects the Crew, inside its surface and inside its label area too.
+const C_SELECT: (f64, f64) = (150.0, 130.0);
+/// A point of the bar above the label area: pressing it moves the shape and clears the box.
+const C_OUTSIDE_BOX: (f64, f64) = (200.0, 101.0);
+
+fn reset_text_box(e: &mut Editor) {
+    e.handle(Input::ResetTextBox { t: 0.0 });
+}
+
+fn text_box_of(e: &Editor, id: &str) -> Option<BoardTextBox> {
+    get(e, id).text_box
+}
+
+type BoardTextBox = board_model::TextBox;
+
+/// Selects the Crew alone, then its text box by a click on the label.
+fn select_the_text_box(e: &mut Editor) {
+    click(e, C_SELECT.0, C_SELECT.1);
+    assert_eq!(sel(e), ["C"]);
+    click(e, C_TEXT.0, C_TEXT.1);
+    assert_eq!(e.text_box, Some(id("C")));
+}
+
+#[test]
+fn a_click_on_the_text_of_the_selected_shape_selects_its_text_box() {
+    let mut e = label_world();
+    click(&mut e, C_SELECT.0, C_SELECT.1);
+    let press = e.handle(Input::PointerDown {
+        x: C_TEXT.0,
+        y: C_TEXT.1,
+        button: 0,
+        mods: mods(),
+        t: 0.0,
+    });
+    assert!(!press.text_box, "the box is selected on the release");
+    let release = e.handle(Input::PointerUp {
+        x: C_TEXT.0,
+        y: C_TEXT.1,
+        button: 0,
+        mods: mods(),
+        t: 0.0,
+    });
+    assert!(release.text_box);
+    assert_eq!(e.text_box, Some(id("C")));
+    assert_eq!(sel(&e), ["C"]);
+}
+
+#[test]
+fn a_click_on_the_text_of_an_unselected_shape_selects_the_shape() {
+    let mut e = label_world();
+    click(&mut e, C_TEXT.0, C_TEXT.1);
+    assert_eq!(sel(&e), ["C"]);
+    assert_eq!(e.text_box, None);
+}
+
+#[test]
+fn a_shift_click_never_selects_the_text_box() {
+    let mut e = label_world();
+    click(&mut e, C_SELECT.0, C_SELECT.1);
+    down(&mut e, 800.0, 150.0, shift());
+    up(&mut e, 800.0, 150.0);
+    assert_eq!(sel(&e), ["C", "T"]);
+    // Shift-clicking the label of the Crew removes it from the selection.
+    down(&mut e, C_TEXT.0, C_TEXT.1, shift());
+    up(&mut e, C_TEXT.0, C_TEXT.1);
+    assert_eq!(sel(&e), ["T"]);
+    assert_eq!(e.text_box, None);
+}
+
+#[test]
+fn the_text_box_selection_is_cleared_by_a_press_on_the_shape() {
+    let mut e = label_world();
+    select_the_text_box(&mut e);
+    let delta = e.handle(Input::PointerDown {
+        x: C_OUTSIDE_BOX.0,
+        y: C_OUTSIDE_BOX.1,
+        button: 0,
+        mods: mods(),
+        t: 10.0,
+    });
+    assert!(!delta.text_box, "the press on the shape clears the box");
+    up(&mut e, C_OUTSIDE_BOX.0, C_OUTSIDE_BOX.1);
+    assert_eq!(e.text_box, None);
+    assert_eq!(sel(&e), ["C"]);
+}
+
+#[test]
+fn the_text_box_selection_is_cleared_by_escape_and_by_a_click_on_the_canvas() {
+    let mut e = label_world();
+    select_the_text_box(&mut e);
+    let steps = e.undo_count();
+    let delta = e.handle(Input::KeyDown {
+        key: "escape".to_owned(),
+        mods: mods(),
+        t: 0.0,
+    });
+    assert!(!delta.text_box);
+    assert_eq!(e.text_box, None);
+    assert_eq!(sel(&e), ["C"], "the shape stays selected");
+    assert_eq!(e.undo_count(), steps);
+
+    select_the_text_box(&mut e);
+    click(&mut e, 1200.0, 700.0);
+    assert_eq!(e.text_box, None);
+    assert!(sel(&e).is_empty());
+}
+
+#[test]
+fn the_text_box_selection_is_cleared_when_the_selection_changes() {
+    let mut e = label_world();
+    select_the_text_box(&mut e);
+    click(&mut e, 800.0, 150.0);
+    assert_eq!(sel(&e), ["T"]);
+    assert_eq!(e.text_box, None);
+}
+
+#[test]
+fn a_text_box_move_is_one_entry() {
+    let mut e = label_world();
+    select_the_text_box(&mut e);
+    let steps = e.undo_count();
+
+    down(&mut e, C_TEXT.0, C_TEXT.1, mods());
+    moves(&mut e, C_TEXT, (C_TEXT.0 + 40.0, C_TEXT.1 + 10.0));
+    up(&mut e, C_TEXT.0 + 40.0, C_TEXT.1 + 10.0);
+
+    let stored = text_box_of(&e, "C").expect("a text box");
+    // The numbers are fractions of the shape: the default box is (4, 2, 400, 40).
+    close(stored.x * 452.0, 44.0);
+    // The box is 40 high in a bar of 44: a move down stops at 4.
+    close(stored.y * 44.0, 4.0);
+    close(stored.w * 452.0, 400.0);
+    close(stored.h * 44.0, 40.0);
+    assert_eq!(e.undo_count(), steps + 1);
+    assert_eq!(
+        e.text_box,
+        Some(id("C")),
+        "the box stays selected after the drag"
+    );
+
+    key(&mut e, "z", accel());
+    assert_eq!(
+        text_box_of(&e, "C"),
+        None,
+        "undo gives the default area back"
+    );
+    key(
+        &mut e,
+        "z",
+        Mods {
+            shift: true,
+            accel: true,
+            ..Mods::default()
+        },
+    );
+    assert!(text_box_of(&e, "C").is_some(), "redo gives the box back");
+}
+
+#[test]
+fn a_text_box_move_stops_at_the_edge() {
+    let mut e = label_world();
+    select_the_text_box(&mut e);
+    drag(&mut e, C_TEXT, (2000.0, 2000.0));
+    let r = crate::textbox::resolve(get(&e, "C"));
+    close(r.x + r.w, 452.0);
+    close(r.y + r.h, 44.0);
+    close(r.w, 400.0);
+    close(r.h, 40.0);
+}
+
+#[test]
+fn a_canceled_text_box_move_records_nothing_and_keeps_redo() {
+    let mut e = label_world();
+    // A step to undo, so that the redo stack is not empty.
+    click(&mut e, C_SELECT.0, C_SELECT.1);
+    drag(&mut e, (150.0, 130.0), (170.0, 130.0));
+    let moved = pos(&e, "C");
+    assert_eq!(moved, (120.0, 100.0));
+    key(&mut e, "z", accel());
+    assert!(e.can_redo());
+    let steps = e.undo_count();
+
+    // The box moves a little, then Escape gives it back and keeps the redo stack. The click that
+    // gives the Crew back is far enough from the first one to be no double click.
+    click(&mut e, C_SELECT.0 + 20.0, C_SELECT.1);
+    click(&mut e, C_TEXT.0, C_TEXT.1);
+    assert_eq!(e.text_box, Some(id("C")));
+    down(&mut e, C_TEXT.0, C_TEXT.1, mods());
+    moves(&mut e, C_TEXT, (C_TEXT.0 + 60.0, C_TEXT.1));
+    key(&mut e, "escape", mods());
+    up(&mut e, C_TEXT.0 + 60.0, C_TEXT.1);
+
+    assert_eq!(text_box_of(&e, "C"), None);
+    assert_eq!(e.undo_count(), steps);
+    assert!(e.can_redo(), "Escape keeps the redo stack");
+}
+
+#[test]
+fn a_text_box_resize_is_one_entry() {
+    let mut e = label_world();
+    select_the_text_box(&mut e);
+    let steps = e.undo_count();
+
+    // The bottom right handle of the box at (504, 142), dragged 20 right and 5 down.
+    down(&mut e, 504.0, 142.0, mods());
+    moves(&mut e, (504.0, 142.0), (524.0, 147.0));
+    up(&mut e, 524.0, 147.0);
+
+    let r = crate::textbox::resolve(get(&e, "C"));
+    close(r.x, 4.0);
+    close(r.y, 2.0);
+    close(r.w, 420.0);
+    // The box is 40 high in a bar of 44: a drag down stops at 42.
+    close(r.h, 42.0);
+    assert_eq!(e.undo_count(), steps + 1);
+    assert_eq!(
+        box4(get(&e, "C")),
+        (100.0, 100.0, 452.0, 44.0),
+        "the shape keeps its size"
+    );
+}
+
+#[test]
+fn a_canceled_text_box_resize_restores_the_box() {
+    let mut e = label_world();
+    select_the_text_box(&mut e);
+    let steps = e.undo_count();
+
+    down(&mut e, 504.0, 142.0, mods());
+    moves(&mut e, (504.0, 142.0), (560.0, 160.0));
+    key(&mut e, "escape", mods());
+    up(&mut e, 560.0, 160.0);
+
+    assert_eq!(text_box_of(&e, "C"), None);
+    assert_eq!(e.undo_count(), steps);
+}
+
+#[test]
+fn a_post_it_and_a_free_text_have_no_text_box() {
+    let mut e = text_world();
+    for name in ["P", "X"] {
+        e.selection = vec![id(name)];
+        let s = get(&e, name).clone();
+        let at = (s.x + s.w / 2.0, s.y + s.h / 2.0);
+        let delta = e.handle(Input::PointerDown {
+            x: at.0,
+            y: at.1,
+            button: 0,
+            mods: mods(),
+            t: 1.0,
+        });
+        up(&mut e, at.0, at.1);
+        assert!(!delta.text_box, "{name}");
+        assert_eq!(e.text_box, None, "{name}");
+    }
+}
+
+#[test]
+fn reset_text_box_removes_the_field_and_records_one_entry() {
+    let mut e = label_world();
+    select_the_text_box(&mut e);
+    drag(&mut e, C_TEXT, (C_TEXT.0 + 40.0, C_TEXT.1));
+    assert!(text_box_of(&e, "C").is_some());
+    let before = get(&e, "C").clone();
+    let steps = e.undo_count();
+
+    reset_text_box(&mut e);
+
+    let after = get(&e, "C");
+    assert_eq!(after.text_box, None);
+    assert_eq!(after.text, before.text);
+    assert_eq!(after.kind, before.kind);
+    assert_eq!(box4(after), box4(&before));
+    assert_eq!(e.undo_count(), steps + 1);
+
+    key(&mut e, "z", accel());
+    assert!(text_box_of(&e, "C").is_some(), "undo gives the box back");
+}
+
+#[test]
+fn reset_text_box_does_nothing_without_a_box_or_for_two_shapes() {
+    let mut e = label_world();
+    e.selection = vec![id("C")];
+    let steps = e.undo_count();
+    reset_text_box(&mut e);
+    assert_eq!(e.undo_count(), steps, "no box, no step");
+
+    e.selection = vec![id("C"), id("T")];
+    if let Some(shape) = e.doc.find_mut(&id("C")) {
+        shape.text_box = Some(BoardTextBox {
+            x: 0.25,
+            y: 0.25,
+            w: 0.5,
+            h: 0.5,
+        });
+    }
+    reset_text_box(&mut e);
+    assert!(text_box_of(&e, "C").is_some());
+    assert_eq!(e.undo_count(), steps, "two shapes, no step");
+}
+
+#[test]
+fn a_text_box_copies_with_the_shape() {
+    let mut e = label_world();
+    e.selection = vec![id("C")];
+    if let Some(shape) = e.doc.find_mut(&id("C")) {
+        shape.text_box = Some(BoardTextBox {
+            x: 0.25,
+            y: 0.125,
+            w: 0.5,
+            h: 0.25,
+        });
+    }
+    let fragment = e.copy_fragment().expect("a copy");
+    assert_eq!(
+        fragment.shapes[0].text_box,
+        Some(BoardTextBox {
+            x: 0.25,
+            y: 0.125,
+            w: 0.5,
+            h: 0.25,
+        })
+    );
+    let json = serde_json::to_string(&fragment).unwrap();
+    assert!(json.contains("textBox"), "{json}");
+}
+
+#[test]
+fn a_click_on_the_name_of_an_avatar_selects_its_text_box() {
+    let mut e = Editor::new();
+    let mut v = shape("V", "avatar", None, (400.0, 300.0, 20.0, 20.0));
+    v.text = Some("Alice".to_owned());
+    e.seed(Document {
+        shapes: vec![v],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    assert_eq!(e.full_delta().measure, [id("V")]);
+    e.handle(Input::TextExtent {
+        id: "V".to_owned(),
+        text: "Alice".to_owned(),
+        width: 20.0,
+        height: 10.4,
+        t: 0.0,
+    });
+    click(&mut e, 410.0, 310.0);
+    assert_eq!(sel(&e), ["V"]);
+    click(&mut e, 410.0, 329.0);
+    assert_eq!(sel(&e), ["V"]);
+    assert_eq!(e.text_box, Some(id("V")));
+}
+
+#[test]
+fn a_text_box_inside_a_group_is_selected_without_descending() {
+    let mut e = Editor::new();
+    let group = board_model::GroupId::new("g");
+    let mut c = shape("C", "crewGovernance", None, (100.0, 100.0, 452.0, 44.0));
+    c.text = Some("Ops".to_owned());
+    c.group = Some(group.clone());
+    let mut d = shape("D", "crewGovernance", None, (100.0, 300.0, 452.0, 44.0));
+    d.text = Some("Ops".to_owned());
+    d.group = Some(group.clone());
+    e.seed(Document {
+        shapes: vec![c, d],
+        groups: vec![board_model::Group {
+            id: group,
+            parent: None,
+        }],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    // A click selects the whole group, a second one descends to the shape alone.
+    click(&mut e, 150.0, 130.0);
+    assert_eq!(sel(&e), ["C", "D"]);
+    click(&mut e, 160.0, 130.0);
+    assert_eq!(sel(&e), ["C"]);
+    // A click on the text of the only selected shape selects its box and does not go back up.
+    click(&mut e, 300.0, 120.0);
+    assert_eq!(e.text_box, Some(id("C")));
+    assert_eq!(sel(&e), ["C"]);
 }

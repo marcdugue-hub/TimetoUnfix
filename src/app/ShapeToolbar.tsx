@@ -4,6 +4,7 @@ import type { ShapeSession } from './board/gateway'
 import { ColorMenu } from './ColorMenu'
 import { WHITE } from './colors'
 import { FontMenu } from './FontMenu'
+import { IconButton, UiIcon } from './IconButton'
 import { clearOfZoomCluster } from './zoom'
 
 interface Props {
@@ -12,6 +13,7 @@ interface Props {
 	onIconFill: (fill: string | undefined) => void
 	onFont: (font: string | undefined) => void
 	onTextColor: (color: string | undefined) => void
+	onResetTextBox: () => void
 }
 
 const MARGIN = 8
@@ -47,7 +49,14 @@ const BAR: CSSProperties = {
  * colour sub-menu alone for now; a later change adds the text style beside it. It decides no rule:
  * the button sends one command to the gateway and the core makes the one history entry.
  */
-export function ShapeToolbar({ session, t, onIconFill, onFont, onTextColor }: Props) {
+export function ShapeToolbar({
+	session,
+	t,
+	onIconFill,
+	onFont,
+	onTextColor,
+	onResetTextBox,
+}: Props) {
 	const { anchor } = session
 	const ref = useRef<HTMLDivElement>(null)
 	// Which side of the shape the bar is on, and the room the grid has there. The grid, when it is
@@ -155,6 +164,22 @@ export function ShapeToolbar({ session, t, onIconFill, onFont, onTextColor }: Pr
 					onChoose: () => onTextColor(undefined),
 				}}
 			/>
+			{session.textBox && (
+				<>
+					<span
+						aria-hidden="true"
+						style={{ width: 1, alignSelf: 'stretch', background: '#e0e0e0', margin: '0 4px' }}
+					/>
+					<IconButton
+						label={t('textBox.reset')}
+						testId="reset-text-box"
+						onMouseDown={(e) => e.preventDefault()}
+						onClick={onResetTextBox}
+					>
+						<UiIcon name="ui-text-box-reset" />
+					</IconButton>
+				</>
+			)}
 		</div>
 	)
 }

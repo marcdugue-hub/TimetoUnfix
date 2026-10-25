@@ -64,6 +64,8 @@ export interface AvatarSession {
 	font: string | undefined
 	textColor: string | undefined
 	automaticColor: string
+	/** The avatar carries a text box: its toolbar offers the reset button (spec `text-box`). */
+	textBox: boolean
 	anchor: { x: number; y: number; w: number; h: number }
 }
 
@@ -80,6 +82,8 @@ export interface BaseSession {
 	font: string | undefined
 	textColor: string | undefined
 	automaticColor: string
+	/** The Base carries a text box: its toolbar offers the reset button (spec `text-box`). */
+	textBox: boolean
 	anchor: { x: number; y: number; w: number; h: number }
 }
 
@@ -95,6 +99,8 @@ export interface ShapeSession {
 	font: string | undefined
 	textColor: string | undefined
 	automaticColor: string
+	/** The shape carries a text box: its toolbar offers the reset button (spec `text-box`). */
+	textBox: boolean
 	anchor: { x: number; y: number; w: number; h: number }
 }
 
@@ -502,8 +508,15 @@ export class BoardGateway {
 	}
 
 	/** The font size the text would get in a box of this size, computed afresh (for the test hook). */
-	fitFor(kind: string, text: string, w: number, h: number, font?: string): number | undefined {
-		return this.scene.fitFor(kind, text, w, h, false, font)
+	fitFor(
+		kind: string,
+		text: string,
+		w: number,
+		h: number,
+		font?: string,
+		box?: { x: number; y: number; w: number; h: number },
+	): number | undefined {
+		return this.scene.fitFor(kind, text, w, h, false, font, box)
 	}
 
 	/** What the text editor has selected, as the editor itself holds it (for the test hook). */
@@ -545,7 +558,14 @@ export class BoardGateway {
 			const data = this.scene.dataOf(id)
 			this.scene.setEditing(id)
 			this.overlay.open(
-				{ id, x: outline.x, y: outline.y, w: outline.w, h: outline.h },
+				{
+					id,
+					x: outline.x,
+					y: outline.y,
+					w: outline.w,
+					h: outline.h,
+					textBox: data?.textBox,
+				},
 				text,
 				spec,
 				delta.camera,
@@ -563,7 +583,14 @@ export class BoardGateway {
 			const data = this.scene.dataOf(outline.id)
 			this.overlay.restyle(data?.font, data?.textColor)
 			this.overlay.place(
-				{ id: outline.id, x: outline.x, y: outline.y, w: outline.w, h: outline.h },
+				{
+					id: outline.id,
+					x: outline.x,
+					y: outline.y,
+					w: outline.w,
+					h: outline.h,
+					textBox: data?.textBox,
+				},
 				delta.camera,
 			)
 		}
@@ -673,6 +700,11 @@ export class BoardGateway {
 		this.send({ type: 'deleteSelection', t: performance.now() })
 	}
 
+	/** The reset button of a text box: the core removes the field, one history entry. */
+	resetTextBox(): void {
+		this.send({ type: 'resetTextBox', t: performance.now() })
+	}
+
 	/** The Group command: Cmd+G / Ctrl+G and the Group button. One input, one history entry. */
 	groupSelection(): void {
 		this.send({ type: 'groupUnits', t: performance.now() })
@@ -774,6 +806,7 @@ export class BoardGateway {
 		const lead = data?.avatar?.lead === true
 		const font = data?.font
 		const textColor = data?.textColor
+		const textBox = data?.textBox !== undefined
 		const automaticColor = this.definitions.find((d) => d.key === o.kind)?.text?.color ?? '#000000'
 		const anchor = {
 			x: (o.x - c.x) * c.zoom,
@@ -789,6 +822,7 @@ export class BoardGateway {
 			last.lead === lead &&
 			last.font === font &&
 			last.textColor === textColor &&
+			last.textBox === textBox &&
 			last.automaticColor === automaticColor &&
 			last.anchor.x === anchor.x &&
 			last.anchor.y === anchor.y &&
@@ -796,7 +830,16 @@ export class BoardGateway {
 			last.anchor.h === anchor.h
 		)
 			return last
-		this.lastAvatar = { id: o.id, face, lead, font, textColor, automaticColor, anchor }
+		this.lastAvatar = {
+			id: o.id,
+			face,
+			lead,
+			font,
+			textColor,
+			textBox,
+			automaticColor,
+			anchor,
+		}
 		return this.lastAvatar
 	}
 
@@ -828,6 +871,7 @@ export class BoardGateway {
 		const iconFill = data?.iconFill
 		const font = data?.font
 		const textColor = data?.textColor
+		const textBox = data?.textBox !== undefined
 		const automaticColor = def?.text?.color ?? '#000000'
 		const anchor = {
 			x: (o.x - c.x) * c.zoom,
@@ -844,6 +888,7 @@ export class BoardGateway {
 			last.iconFill === iconFill &&
 			last.font === font &&
 			last.textColor === textColor &&
+			last.textBox === textBox &&
 			last.automaticColor === automaticColor &&
 			last.anchor.x === anchor.x &&
 			last.anchor.y === anchor.y &&
@@ -851,7 +896,17 @@ export class BoardGateway {
 			last.anchor.h === anchor.h
 		)
 			return last
-		this.lastBase = { id: o.id, kind, fill, iconFill, font, textColor, automaticColor, anchor }
+		this.lastBase = {
+			id: o.id,
+			kind,
+			fill,
+			iconFill,
+			font,
+			textColor,
+			textBox,
+			automaticColor,
+			anchor,
+		}
 		return this.lastBase
 	}
 
@@ -884,6 +939,7 @@ export class BoardGateway {
 		const iconFill = data?.iconFill
 		const font = data?.font
 		const textColor = data?.textColor
+		const textBox = data?.textBox !== undefined
 		const automaticColor = def?.text?.color ?? '#000000'
 		const anchor = {
 			x: (o.x - c.x) * c.zoom,
@@ -899,6 +955,7 @@ export class BoardGateway {
 			last.iconFill === iconFill &&
 			last.font === font &&
 			last.textColor === textColor &&
+			last.textBox === textBox &&
 			last.automaticColor === automaticColor &&
 			last.anchor.x === anchor.x &&
 			last.anchor.y === anchor.y &&
@@ -906,7 +963,16 @@ export class BoardGateway {
 			last.anchor.h === anchor.h
 		)
 			return last
-		this.lastShape = { id: o.id, kind, iconFill, font, textColor, automaticColor, anchor }
+		this.lastShape = {
+			id: o.id,
+			kind,
+			iconFill,
+			font,
+			textColor,
+			textBox,
+			automaticColor,
+			anchor,
+		}
 		return this.lastShape
 	}
 

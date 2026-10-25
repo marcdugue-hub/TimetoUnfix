@@ -25,7 +25,14 @@ export interface E2EHook {
 	 * The font size a text would get in a box of a kind that carries text, computed afresh, in the
 	 * font it names (an absent or unknown key is the system font).
 	 */
-	fit(kind: string, text: string, w: number, h: number, font?: string): number | null
+	fit(
+		kind: string,
+		text: string,
+		w: number,
+		h: number,
+		font?: string,
+		box?: { x: number; y: number; w: number; h: number },
+	): number | null
 	/** Client (viewport) position of a document point, as used by the Playwright mouse. */
 	toScreen(p: Pt): Pt
 	/** Adds an asset to the session (no shape uses it yet) and returns its identity. */
@@ -79,7 +86,7 @@ export function exposeE2E(c: BoardGateway, laser: () => LaserReadout): void {
 		readCamera: () => c.board.camera(),
 		readEditing: () => c.editing(),
 		readEditorSelection: () => c.editorSelection(),
-		fit: (kind, text, w, h, font) => c.fitFor(kind, text, w, h, font) ?? null,
+		fit: (kind, text, w, h, font, box) => c.fitFor(kind, text, w, h, font, box) ?? null,
 		toScreen: (p) => c.toClient(c.board.to_screen(p.x, p.y)),
 		seedAsset: (mime, bytes) => c.board.add_asset(mime, new Uint8Array(bytes)),
 		readAssets: () =>

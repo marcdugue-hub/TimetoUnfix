@@ -216,6 +216,10 @@ pub enum Input {
     /// What the Delete key does: deletes the selection. The Delete button of a toolbar sends it.
     #[serde(rename_all = "camelCase")]
     DeleteSelection { t: f64 },
+    /// The reset button of the text box (spec `text-box`, design D7): removes the `textBox` field
+    /// of the only selected shape, one history entry; nothing without a box or for two shapes.
+    #[serde(rename_all = "camelCase")]
+    ResetTextBox { t: f64 },
     /// One composition command of the palette (`selection-composition`, design D2): align or give
     /// the same size to the two or more selected shapes, from the first selected one. One history
     /// entry; nothing while a gesture runs or a text is open. `text_mins` carries the height the

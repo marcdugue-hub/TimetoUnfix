@@ -21,6 +21,7 @@ use crate::guides;
 use crate::history::{Entry, History};
 use crate::input::{Input, Mods};
 use crate::membership::{members_of, owner_of, role_of};
+use crate::resize::Handle;
 use board_model::{AssetRef, Document, KindId, Primitive, Role, Shape, ShapeId, definition};
 
 /// Screen pixels the pointer must travel before a press becomes a drag
@@ -57,6 +58,29 @@ struct Pointing {
     forced: Option<BrushKind>,
     /// The selection before the press, which Escape gives back during a brush and Shift keeps.
     before: Vec<ShapeId>,
+    /// The press landed inside the selected text box: a drag moves the box, not the shape.
+    inside_text_box: bool,
+    /// A release under the drag distance selects the text box of the pressed shape.
+    selects_text_box: bool,
+}
+
+/// A drag inside the selected text box (`editor_text_box.rs`): the box of the shape at the press,
+/// the box it had then, and the press point.
+#[derive(Debug)]
+struct MovingTextBox {
+    snapshot: Shape,
+    start: board_model::TextBox,
+    press_doc: Pt,
+}
+
+/// A drag of one handle of the selected text box (`editor_text_box.rs`).
+#[derive(Debug)]
+struct ResizingTextBox {
+    snapshot: Shape,
+    start: board_model::TextBox,
+    handle: Handle,
+    press_screen: Pt,
+    started: bool,
 }
 
 /// The region a press starts when a modifier forces one: a rectangle with Alt, a lasso with
@@ -116,6 +140,10 @@ enum Gesture {
     Brushing(Brushing),
     /// A press on a handle of the selected shape (see `editor_resize.rs`).
     Resizing(Resizing),
+    /// A drag inside the selected text box (see `editor_text_box.rs`).
+    MovingTextBox(MovingTextBox),
+    /// A drag of a handle of the selected text box.
+    ResizingTextBox(ResizingTextBox),
     /// Escape was pressed: ignore everything until the pointer is released.
     Canceled,
 }
@@ -135,6 +163,9 @@ pub struct Editor {
     gesture: Gesture,
     /// The shape open for editing. Session state like the selection: never a record.
     editing: Option<ShapeId>,
+    /// The shape whose text box is selected (`text-box`, design D4). Session state like the
+    /// selection: never a record, and never an undo step.
+    text_box: Option<ShapeId>,
     /// The last click on a shape, to recognize a double click.
     last_click: Option<Click>,
     dirty: BTreeSet<ShapeId>,
@@ -202,6 +233,7 @@ impl Editor {
         self.tool = None;
         self.gesture = Gesture::Idle;
         self.editing = None;
+        self.text_box = None;
         self.last_click = None;
         self.extents.clear();
         self.asked.clear();
@@ -335,6 +367,7 @@ impl Editor {
                     self.delete_selection();
                 }
             }
+            Input::ResetTextBox { .. } => self.reset_text_box(),
             Input::Paste { fragment, x, y, .. } => {
                 if matches!(self.gesture, Gesture::Idle) {
                     self.paste_fragment(&fragment, pt(x, y));
@@ -507,8 +540,15 @@ impl Editor {
             tool: self.tool.as_ref().map(|k| k.0.clone()),
             handles: self.handles_visible(),
             editing: self.editing.clone(),
+            text_box: self.text_box_visible().is_some(),
             resizing: self.resizing_shape(),
-            dragging: matches!(self.gesture, Gesture::Translating(_) | Gesture::Brushing(_)),
+            dragging: matches!(
+                self.gesture,
+                Gesture::Translating(_)
+                    | Gesture::Brushing(_)
+                    | Gesture::MovingTextBox(_)
+                    | Gesture::ResizingTextBox(_)
+            ),
             brush: self.brush_view(),
             measure,
             composition,
@@ -550,6 +590,7 @@ impl Editor {
         let press_doc = self.screen_to_doc(screen);
         if let Some(kind) = self.tool.clone() {
             // With a tool armed a press neither selects nor moves anything.
+            self.text_box = None;
             self.gesture = Gesture::Creating(Creating {
                 kind,
                 press_screen: screen,
@@ -557,6 +598,30 @@ impl Editor {
             });
             return;
         }
+        // The handles of the selected text box win the press over the handles of the shape.
+        if self.press_on_text_box_handle(screen) {
+            return;
+        }
+        // A press inside the selected text box starts its drag; a click without Shift keeps it.
+        if !mods.shift && self.press_inside_selected_text_box(press_doc) {
+            let id = self.text_box.clone().expect("the box has a shape");
+            self.gesture = Gesture::Pointing(Pointing {
+                target: Some(id),
+                press_screen: screen,
+                press_doc,
+                press_t: t,
+                shift: false,
+                deselect: Vec::new(),
+                descend: false,
+                forced: None,
+                before: self.selection.clone(),
+                inside_text_box: true,
+                selects_text_box: true,
+            });
+            return;
+        }
+        // Any other press on the board clears the box selection.
+        self.text_box = None;
         if self.press_on_handle(screen, mods) {
             return;
         }
@@ -580,11 +645,19 @@ impl Editor {
                 descend: false,
                 forced,
                 before: self.selection.clone(),
+                inside_text_box: false,
+                selects_text_box: false,
             });
             return;
         }
         let target = self.hit(press_doc);
         let before = self.selection.clone();
+        // The box is selected on the release of a click on the text of the shape that is already
+        // the only selected one; a click on a shape that is not selected selects the shape only.
+        let selects_text_box = !mods.shift
+            && target
+                .as_ref()
+                .is_some_and(|id| self.text_box_click(id, press_doc));
         let mut deselect = Vec::new();
         let mut descend = false;
         match &target {
@@ -617,6 +690,8 @@ impl Editor {
             descend,
             forced: None,
             before,
+            inside_text_box: false,
+            selects_text_box,
         });
     }
 
@@ -625,6 +700,10 @@ impl Editor {
             Gesture::Pointing(p) => {
                 if !Self::past_threshold(p.press_screen, screen) {
                     self.gesture = Gesture::Pointing(p);
+                } else if p.inside_text_box {
+                    let mut m = self.start_moving_text_box(&p);
+                    self.move_text_box(&mut m, screen);
+                    self.gesture = Gesture::MovingTextBox(m);
                 } else if p.target.is_some() {
                     let mut t = self.start_translating(p.press_doc);
                     self.translate(&mut t, screen);
@@ -647,6 +726,14 @@ impl Editor {
                 self.resize_move(&mut r, screen, mods);
                 self.gesture = Gesture::Resizing(r);
             }
+            Gesture::MovingTextBox(mut m) => {
+                self.move_text_box(&mut m, screen);
+                self.gesture = Gesture::MovingTextBox(m);
+            }
+            Gesture::ResizingTextBox(mut r) => {
+                self.resize_text_box(&mut r, screen);
+                self.gesture = Gesture::ResizingTextBox(r);
+            }
             Gesture::Creating(c) => {
                 let (dx, dy) = (screen.x - c.press_screen.x, screen.y - c.press_screen.y);
                 // A press that becomes a drag creates nothing and leaves the tool armed.
@@ -668,6 +755,11 @@ impl Editor {
                 self.history.record(entry);
             }
             Gesture::Resizing(r) => self.finish_resize(&r),
+            Gesture::MovingTextBox(m) => {
+                let entry = Entry::between(&[m.snapshot], &self.doc);
+                self.history.record(entry);
+            }
+            Gesture::ResizingTextBox(r) => self.finish_text_box_resize(&r),
             Gesture::Pointing(Pointing {
                 target: Some(id),
                 descend,
@@ -675,9 +767,14 @@ impl Editor {
                 press_screen,
                 press_t,
                 shift,
+                selects_text_box,
                 ..
             }) => {
-                if descend {
+                if selects_text_box {
+                    // The box belongs to one shape, not to its group: the click selects it and
+                    // leaves the selection as it is, without descending (`text-box`, design D11).
+                    self.text_box = Some(id.clone());
+                } else if descend {
                     let selection = self.selection.clone();
                     self.selection = groups::click_selection(&self.doc, &selection, &id);
                 } else if !deselect.is_empty() {
@@ -934,13 +1031,24 @@ impl Editor {
                     self.cancel_resize(&r);
                     self.gesture = Gesture::Canceled;
                 }
+                Gesture::MovingTextBox(m) => {
+                    self.cancel_text_box(&m.snapshot);
+                    self.gesture = Gesture::Canceled;
+                }
+                Gesture::ResizingTextBox(r) => {
+                    self.cancel_text_box(&r.snapshot);
+                    self.gesture = Gesture::Canceled;
+                }
                 Gesture::Brushing(b) => self.cancel_brushing(b),
                 // The press already started is canceled, so its release creates nothing.
                 Gesture::Creating(_) => {
                     self.tool = None;
                     self.gesture = Gesture::Canceled;
                 }
-                _ => self.tool = None,
+                _ => {
+                    self.tool = None;
+                    self.text_box = None;
+                }
             }
             return;
         }
@@ -1017,6 +1125,9 @@ mod icon;
 
 #[path = "editor_text_style.rs"]
 mod text_style;
+
+#[path = "editor_text_box.rs"]
+mod text_box_edit;
 
 #[path = "editor_compose.rs"]
 mod composing;

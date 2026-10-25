@@ -60,6 +60,8 @@ impl Editor {
         if carries_text {
             self.editing = Some(id.clone());
             self.selection = vec![id.clone()];
+            // Opening the text ends the selection of its box: the editor takes the clicks.
+            self.text_box = None;
         }
     }
 

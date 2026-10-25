@@ -101,6 +101,20 @@ where
     Ok(Option::<String>::deserialize(deserializer)?.filter(|colour| colour != WHITE))
 }
 
+/// The text box of a shape (spec `text-box`, design D1): four numbers whose unit the placement of
+/// the text of the kind gives. For a label they are fractions of the box of the shape, from its
+/// top-left corner, so that the box follows the shape when it is resized. For the name of an
+/// avatar they are document units from the top-left corner of its disc.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct TextBox {
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+}
+
 /// A shape. Positions are absolute document coordinates; `parent` only records membership.
 /// The box is placed at `(x, y)` and rotated about that point.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -172,6 +186,12 @@ pub struct Shape {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub text_color: Option<String>,
+    /// The box of the text of the shape (spec `text-box`, design D1), written only when the user
+    /// gave the shape one. Absent is the default text area of its kind. The unit is given by the
+    /// placement of the text of the kind: fractions for a label, document units for an avatar.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub text_box: Option<TextBox>,
 }
 
 /// The shapes of a copy, in paint order. Ids and parents only mean something inside the fragment:
@@ -316,6 +336,7 @@ mod tests {
             icon_fill: None,
             font: None,
             text_color: None,
+            text_box: None,
             text_fit: false,
             group: None,
         }
@@ -842,6 +863,48 @@ mod tests {
         let doc: Document = serde_json::from_str(text).unwrap();
         assert_eq!(doc.shapes[0].font, None);
         assert_eq!(doc.shapes[0].text_color, None);
+        assert_eq!(serde_json::to_string(&doc).unwrap(), text);
+    }
+
+    // ------------------------------------------------------- the text box of a shape
+
+    fn stored_text_box(x: f64, y: f64, w: f64, h: f64) -> TextBox {
+        TextBox { x, y, w, h }
+    }
+
+    #[test]
+    fn a_text_box_is_written_only_when_set() {
+        let mut written = shape("a", "crewBar", None);
+        written.text_box = Some(stored_text_box(0.25, 0.5, 0.5, 0.25));
+        let json = serde_json::to_string(&written).unwrap();
+        assert!(
+            json.contains(r#""textBox":{"x":0.25,"y":0.5,"w":0.5,"h":0.25}"#),
+            "{json}"
+        );
+        let json = serde_json::to_string(&shape("b", "crewBar", None)).unwrap();
+        assert!(!json.contains("textBox"), "{json}");
+    }
+
+    #[test]
+    fn a_text_box_reads_back_number_for_number() {
+        // A fraction above 1 is kept as written: the model normalizes nothing, the next gesture of
+        // the box brings it back inside its shape.
+        let back: Shape = serde_json::from_str(
+            r#"{"id":"a","kind":"crewBar","x":0,"y":0,"w":10,"h":10,"textBox":{"x":0.1,"y":0.2,"w":0.3,"h":1.5}}"#,
+        )
+        .unwrap();
+        assert_eq!(back.text_box, Some(stored_text_box(0.1, 0.2, 0.3, 1.5)));
+        let mut s = shape("b", "avatar", None);
+        s.text_box = Some(stored_text_box(-38.0, 24.0, 96.0, 10.4));
+        let back: Shape = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+        assert_eq!(back.text_box, s.text_box);
+    }
+
+    #[test]
+    fn a_shape_without_a_text_box_writes_no_field() {
+        let text = r#"{"shapes":[{"id":"a","kind":"crewBar","parent":null,"x":0.0,"y":0.0,"w":10.0,"h":10.0,"rotation":0.0}],"settings":{"nonOverlap":true,"memberNonOverlap":true,"scaleMembers":true,"shadows":true,"grid":false,"snap":false,"guides":true},"nextId":0,"assets":[]}"#;
+        let doc: Document = serde_json::from_str(text).unwrap();
+        assert_eq!(doc.shapes[0].text_box, None);
         assert_eq!(serde_json::to_string(&doc).unwrap(), text);
     }
 }

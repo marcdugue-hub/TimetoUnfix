@@ -164,6 +164,9 @@ pub struct Delta {
     pub handles: bool,
     /// The shape open for editing, so that the page mounts the text editor over it.
     pub editing: Option<ShapeId>,
+    /// The page draws the outline and the eight handles of the text box of the only selected
+    /// shape: its text is not empty, its kind carries a box, and no text is open.
+    pub text_box: bool,
     /// The shape under a resize that has started, so that the page can measure its text at the
     /// new width and hand the measure back (`Input::TextMeasured`).
     pub resizing: Option<ShapeId>,

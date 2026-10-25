@@ -89,6 +89,7 @@ export const en = {
 	'shape.toolbar': 'Shape options',
 	'shape.iconColor': 'Icon color',
 	'shape.iconColors': 'Icon colors',
+	'textBox.reset': 'Reset text position',
 	'font.system': 'System',
 	'font.inter': 'Inter',
 	'font.lora': 'Lora',

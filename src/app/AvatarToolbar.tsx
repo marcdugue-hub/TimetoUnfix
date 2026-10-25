@@ -18,6 +18,7 @@ interface Props {
 	onDelete: () => void
 	onFont: (font: string | undefined) => void
 	onTextColor: (color: string | undefined) => void
+	onResetTextBox: () => void
 }
 
 const MARGIN = 8
@@ -74,6 +75,7 @@ export function AvatarToolbar({
 	onDelete,
 	onFont,
 	onTextColor,
+	onResetTextBox,
 }: Props) {
 	const { anchor } = session
 	const ref = useRef<HTMLDivElement>(null)
@@ -233,6 +235,22 @@ export function AvatarToolbar({
 						onChoose: () => onTextColor(undefined),
 					}}
 				/>
+				{session.textBox && (
+					<>
+						<span
+							aria-hidden="true"
+							style={{ width: 1, alignSelf: 'stretch', background: '#e0e0e0', margin: '0 4px' }}
+						/>
+						<IconButton
+							label={t('textBox.reset')}
+							testId="reset-text-box"
+							onMouseDown={keepFocus}
+							onClick={onResetTextBox}
+						>
+							<UiIcon name="ui-text-box-reset" />
+						</IconButton>
+					</>
+				)}
 			</div>
 			{open && (
 				<fieldset

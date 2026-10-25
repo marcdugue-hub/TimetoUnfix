@@ -64,6 +64,7 @@ redistributed in this repository.
 | `ui-compose-align-bottom.svg` | Composition palette, align bottom | `align-end-horizontal` | Lucide 1.55.0 | ISC |
 | `ui-compose-group.svg` | Composition palette, group | `combine` | Lucide 1.55.0 | ISC |
 | `ui-compose-ungroup.svg` | Composition palette, ungroup | `ungroup` | Lucide 1.55.0 | ISC |
+| `ui-text-box-reset.svg` | Reset text position button | `move` | Lucide 1.55.0 | ISC |
 
 Licenses: see `LICENSE-lucide.txt` (ISC, with MIT portions from Feather) and `LICENSE-tabler.txt` (MIT).
 Replace these placeholders with a final set before the first public release.
