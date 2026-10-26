@@ -3,7 +3,7 @@
 //! `Delta.handles` and the outline; which handle a press hits is decided here, so that a replay
 //! reproduces it.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use board_model::{Shape, ShapeId, definition};
 
@@ -15,7 +15,7 @@ use crate::grid;
 use crate::guides;
 use crate::history::Entry;
 use crate::input::Mods;
-use crate::membership::{base_owner, children_of, descendants_of, is_base};
+use crate::membership::{base_owner, contains, descendants_of, is_base};
 use crate::resize::{Handle, Limits, Rect, Scale, resized, scale_fixed_center, scale_member};
 
 /// Screen pixels around the center of a handle that still hit it (the handle itself is drawn 8
@@ -45,11 +45,11 @@ fn rect_of(s: &Shape) -> Rect {
     }
 }
 
-/// The box a member takes when the Base goes from `start` to `next`: the same arithmetic as the
-/// footprint clamp, so that what stops the gesture is what is drawn.
+/// The box a shape a container holds takes when the container goes from `start` to `next`: the
+/// same arithmetic as the footprint clamp, so that what stops the gesture is what is drawn.
 ///
 /// A kind with no `resize` part (the avatar) keeps its size and only its center follows; the
-/// others are scaled and floored at the minimum of their kind.
+/// others are scaled and floored at the minimum of their kind (`nested-copy-resize`, design D4).
 pub(super) fn member_box(member: &Shape, start: Rect, next: Rect, scale: Scale) -> Rect {
     match definition(&member.kind).and_then(|d| d.resize) {
         Some(spec) => scale_member(rect_of(member), start, next, scale, spec.min_w, spec.min_h),
@@ -63,13 +63,11 @@ pub(super) struct Resizing {
     handle: Handle,
     /// The shape as it was when the press happened.
     snapshot: Shape,
-    /// The children of the Base at the press, in paint order: the shapes a resize scales; empty
-    /// for a shape that is not a Base.
-    members: Vec<Shape>,
-    /// The deeper descendants of the Base at the press: they keep their size and their place
-    /// (`nested-copy-resize` will scale them), but they still count in the Base's footprint.
-    rest: Vec<Shape>,
-    /// Whether the members follow the gesture: the setting as it was at the press, so that a
+    /// Everything the shape contains at the press, in paint order, whatever the state of the
+    /// member scaling setting: every descendant at every depth, taken once. A kind that contains
+    /// nothing has an empty list.
+    subtree: Vec<Shape>,
+    /// Whether the subtree follows the gesture: the setting as it was at the press, so that a
     /// mid-gesture change cannot split one gesture into two rules.
     scale_members: bool,
     press_screen: Pt,
@@ -228,24 +226,18 @@ impl Editor {
         let Some(handle) = nearest(&Handle::CORNERS).or_else(|| nearest(&Handle::EDGES)) else {
             return false;
         };
-        // A Base carries its children: they are snapshotted once, and the setting is read once.
-        // Its deeper descendants are snapshotted too, because the footprint counts them.
-        let (members, rest): (Vec<Shape>, Vec<Shape>) = if is_base(&snapshot) {
-            let children: Vec<Shape> = children_of(&self.doc, &snapshot.id).cloned().collect();
-            let rest = descendants_of(&self.doc, &snapshot.id)
-                .filter(|s| s.parent.as_ref() != Some(&snapshot.id))
-                .cloned()
-                .collect();
-            (children, rest)
+        // A container carries its whole subtree: every shape it holds, at every depth, is taken
+        // once at the press, so that a pointer move applies the factors to the same boxes.
+        let subtree: Vec<Shape> = if contains(&snapshot) {
+            descendants_of(&self.doc, &snapshot.id).cloned().collect()
         } else {
-            (Vec::new(), Vec::new())
+            Vec::new()
         };
         let scale_members = self.doc.settings.scale_members;
         self.gesture = Gesture::Resizing(Resizing {
             handle,
             snapshot,
-            members,
-            rest,
+            subtree,
             scale_members,
             press_screen: screen,
             press_doc: self.screen_to_doc(screen),
@@ -270,7 +262,7 @@ impl Editor {
                 return;
             }
             r.started = true;
-            r.clamp = self.resize_clamp(&r.snapshot, &r.members, &r.rest);
+            r.clamp = self.resize_clamp(&r.snapshot, &r.subtree);
             // A kind with a second layout enters its fit mode from any handle that changes the
             // height; the left and right middle handles change the width only (free-text, design
             // D3). The flag is part of the gesture: `Entry::between` and `cancel_resize` compare
@@ -291,22 +283,16 @@ impl Editor {
     /// The clamp of the resize, or `None` when the rule that applies is off.
     ///
     /// A member stops at the footprints of the other Bases while the member resize rule is on.
-    /// A Base drags its whole footprint, the outline and its members, and stops at the footprints
+    /// A Base drags its whole footprint, the outline and its subtree, and stops at the footprints
     /// of the other Bases while the Base non-overlap rule is on, whatever the member resize rule
     /// says.
-    fn resize_clamp(
-        &self,
-        snapshot: &Shape,
-        members: &[Shape],
-        rest: &[Shape],
-    ) -> Option<ResizeClamp> {
+    fn resize_clamp(&self, snapshot: &Shape, subtree: &[Shape]) -> Option<ResizeClamp> {
         if is_base(snapshot) {
             if !self.doc.settings.non_overlap {
                 return None;
             }
             let mut own: Vec<Poly> = vec![shape_polygon(snapshot)];
-            own.extend(members.iter().map(shape_polygon));
-            own.extend(rest.iter().map(shape_polygon));
+            own.extend(subtree.iter().map(shape_polygon));
             let mut others: Vec<(usize, Poly)> = Vec::new();
             let mut numbers: BTreeMap<ShapeId, usize> = BTreeMap::new();
             for s in &self.doc.shapes {
@@ -336,17 +322,18 @@ impl Editor {
         let mut own: Vec<Poly> = Vec::new();
         let mut others: Vec<(usize, Poly)> = Vec::new();
         let mut numbers: BTreeMap<ShapeId, usize> = BTreeMap::new();
+        // What the gesture carries is the container with its snapshot subtree: the shapes of the
+        // other Base that stay count at the box they have now.
+        let held: BTreeMap<&ShapeId, &Shape> = std::iter::once(snapshot)
+            .chain(subtree)
+            .map(|s| (&s.id, s))
+            .collect();
         for s in &self.doc.shapes {
             let Some(base) = base_owner(&self.doc, s) else {
                 continue;
             };
             if base == owner {
-                // The shape counts at the size it had when the gesture started.
-                own.push(shape_polygon(if s.id == snapshot.id {
-                    snapshot
-                } else {
-                    s
-                }));
+                own.push(shape_polygon(held.get(&s.id).copied().unwrap_or(s)));
             } else {
                 let next = numbers.len();
                 let number = *numbers.entry(base).or_insert(next);
@@ -380,15 +367,14 @@ impl Editor {
         )
     }
 
-    /// The boxes a resize aligns on: every shape the gesture does not move, taken alone. A Base
-    /// carries its members, so they are excluded with it (design D4).
-    fn resize_refs(&self, snapshot: &Shape) -> Vec<Bounds> {
-        let container = is_base(snapshot);
+    /// The boxes a resize aligns on: every shape the gesture does not move, taken alone. A
+    /// container carries its subtree, so the shapes below it are excluded with it (design D4).
+    fn resize_refs(&self, snapshot: &Shape, subtree: &[Shape]) -> Vec<Bounds> {
+        let held: BTreeSet<&ShapeId> = subtree.iter().map(|s| &s.id).collect();
         self.doc
             .shapes
             .iter()
-            .filter(|s| s.id != snapshot.id)
-            .filter(|s| !(container && s.parent.as_ref() == Some(&snapshot.id)))
+            .filter(|s| s.id != snapshot.id && !held.contains(&s.id))
             .map(|s| guides::bounds(s.x, s.y, s.w, s.h))
             .collect()
     }
@@ -410,7 +396,7 @@ impl Editor {
         let threshold = guides::GUIDE_THRESHOLD / self.camera.zoom;
         let on = self.doc.settings.guides;
         let refs = if on {
-            self.resize_refs(&r.snapshot)
+            self.resize_refs(&r.snapshot, &r.subtree)
         } else {
             Vec::new()
         };
@@ -457,13 +443,8 @@ impl Editor {
             min_h: spec.min_h.max(text_min),
         };
         let (shift, alt, handle) = (r.mods.shift, r.mods.alt, r.handle);
-        let (clamp, members, rest, scale_on, kind) = (
-            &r.clamp,
-            &r.members,
-            &r.rest,
-            r.scale_members,
-            &r.snapshot.kind,
-        );
+        let (clamp, subtree, scale_on, kind) =
+            (&r.clamp, &r.subtree, r.scale_members, &r.snapshot.kind);
         let magnitude = delta;
         let delta =
             match clamp {
@@ -479,16 +460,16 @@ impl Editor {
                         rotation: 0.0,
                     };
                     let mut footprint = vec![kind_polygon(kind, &box_spec(b))];
+                    // The clamp reads the shapes as the scaling will draw them: the scaled boxes
+                    // when the setting was on, the boxes they have now when it was off.
                     if scale_on {
                         let scale = Scale::between(start, b);
-                        footprint.extend(members.iter().map(|m| {
+                        footprint.extend(subtree.iter().map(|m| {
                             kind_polygon(&m.kind, &box_spec(member_box(m, start, b, scale)))
                         }));
                     } else {
-                        footprint.extend(members.iter().map(shape_polygon));
+                        footprint.extend(subtree.iter().map(shape_polygon));
                     }
-                    // The deeper descendants keep their place, but the footprint counts them.
-                    footprint.extend(rest.iter().map(shape_polygon));
                     footprint
                 }),
                 None => delta,
@@ -512,7 +493,7 @@ impl Editor {
             self.dirty.insert(r.snapshot.id.clone());
         }
         if r.scale_members {
-            self.place_members(r, start, next);
+            self.place_subtree(r, start, next);
         }
         // The guides and the markers are those of the final box: the ratio, the minimum and the
         // clamp are applied before them, so a guide the projection pulled away is never drawn.
@@ -547,36 +528,39 @@ impl Editor {
         }
     }
 
-    /// Puts every member of the Base at the box the scaling of `start` to `next` gives, from the
-    /// snapshots: never accumulated, so nothing of an earlier move sticks. Only the box changes,
+    /// Puts everything the container holds at the box the scaling of `start` to `next` gives, from
+    /// the snapshots: never accumulated, so nothing of an earlier move sticks. The factors are
+    /// those of the container for every descendant, at every depth, which is the recursion of the
+    /// rule because the scaling is affine (`nested-copy-resize`, design D4). Only the box changes,
     /// never the name, the face, the role, the parent or the paint order.
-    fn place_members(&mut self, r: &Resizing, start: Rect, next: Rect) {
+    fn place_subtree(&mut self, r: &Resizing, start: Rect, next: Rect) {
         let scale = Scale::between(start, next);
-        for member in &r.members {
-            let b = member_box(member, start, next, scale);
-            if let Some(shape) = self.doc.find_mut(&member.id)
+        for held in &r.subtree {
+            let b = member_box(held, start, next, scale);
+            if let Some(shape) = self.doc.find_mut(&held.id)
                 && (shape.x, shape.y, shape.w, shape.h) != (b.x, b.y, b.w, b.h)
             {
                 (shape.x, shape.y, shape.w, shape.h) = (b.x, b.y, b.w, b.h);
-                self.dirty.insert(member.id.clone());
+                self.dirty.insert(held.id.clone());
             }
         }
     }
 
-    /// The release: one step if the shape or one of its members changed, none otherwise.
+    /// The release: one step if the shape or one of the shapes it holds changed, none otherwise.
     pub(super) fn finish_resize(&mut self, r: &Resizing) {
         if r.started {
-            let mut before = Vec::with_capacity(1 + r.members.len());
+            let mut before = Vec::with_capacity(1 + r.subtree.len());
             before.push(r.snapshot.clone());
-            before.extend(r.members.iter().cloned());
+            before.extend(r.subtree.iter().cloned());
             let entry = Entry::between(&before, &self.doc);
             self.history.record(entry);
         }
     }
 
-    /// Escape: the Base and its members go back to what they were when the press happened.
+    /// Escape: the container and everything it holds go back to what they were when the press
+    /// happened.
     pub(super) fn cancel_resize(&mut self, r: &Resizing) {
-        for snapshot in std::iter::once(&r.snapshot).chain(r.members.iter()) {
+        for snapshot in std::iter::once(&r.snapshot).chain(r.subtree.iter()) {
             if let Some(shape) = self.doc.find_mut(&snapshot.id)
                 && *shape != *snapshot
             {
