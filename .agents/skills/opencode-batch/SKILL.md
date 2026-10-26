@@ -1,6 +1,6 @@
 ---
 name: opencode-batch
-description: Coordinate a batch of OpenSpec changes that OpenCode agents (deepseek/deepseek-flash) implement in a dedicated Orca worktree, tracked by GitHub issues (an epic plus one issue per change), one pull request per change. Use to resume or continue a UI batch (the last one: "UI batch 2026-10-25", epic #55, finished), or any batch tracked the same way. Also use when the user says "relève le batch", "continue le batch OpenCode", "opencode-batch".
+description: Coordinate a batch of OpenSpec changes that OpenCode agents (deepseek/deepseek-flash) implement in a dedicated Orca worktree, tracked by GitHub issues (an epic plus one issue per change), one pull request per change. Use to resume or continue a UI batch (the current one: "UI batch 2026-10-26", epic #90, 25 changes; the previous ones are finished), or any batch tracked the same way. Also use when the user says "relève le batch", "continue le batch OpenCode", "opencode-batch".
 ---
 
 # OpenCode batch coordinator
@@ -16,7 +16,7 @@ Talk to the owner in French; specs, code, docs, commits, issues and PRs are in E
    specs expected to change) and ends with a `## Progress` checklist (propose, apply, archive,
    pull request merged). Labels: `change`, `epic`, `blocked`. Milestone: `$MILESTONE` (`scripts/env.sh`).
 2. **Git**: `main` plus the branches `change/<name>` and open PRs.
-3. **The owner's report**: `$REPORT` (`scripts/env.sh`; `_Marc/20261025_batch2_change_report.md` for the last batch) in the main checkout (git-ignored).
+3. **The owner's report**: `$REPORT` (`scripts/env.sh`; `_Marc/20261026_batch3_change_report.md` for the current batch) in the main checkout (git-ignored).
    Append to it after every step; it is where the owner reads what happened.
 
 Run `scripts/status.sh` to see all of this in one go. Scripts live in this skill's `scripts/`
@@ -194,6 +194,17 @@ workflows are enabled again, **before every squash merge run, in the worktree, o
   #63. CI was green for the first four; Actions were then disabled (above), so #60 to #63 were merged on
   the local gate. The lasso performance test stays `test.fixme` by order of the owner (decision 0016,
   `docs/open-questions.md`, "Deferred") until the lasso is redone.
+
+- **UI batch 2026-10-26** (epic #90, 25 changes, issues #65 to #89 in this order): nested-containment,
+  nested-copy-resize, selection-modifiers, keyboard-edit, palette-reorg, base-placement, text-box-autofit,
+  rotation, sub-palettes, postit-colors, top-bar-split, help-dialog, document-properties, document-language,
+  window-lifecycle, file-association, base-marker, investment-stars, lifecycle-badges, teaming-options,
+  legend, image-import, paste-external, export, unfix-cards. All briefs were written together on
+  2026-10-26 after a design interview with the owner (the decisions are in the issue bodies,
+  `docs/open-questions.md` "Answered by the batch plan" and decision 0027). The riskiest change is the
+  first (`nested-containment` rewrites a rule of the Rust core): review it more closely. At the very end
+  remind the owner of the manual acceptance test (rebuild `unfix/images/modele-complet-base.png` from
+  scratch in about 20 minutes, noting every irritant). Actions are still disabled: use the local gate.
 
 To run another batch, create an epic and one issue per change (body = brief, ending with the
 `## Progress` checklist), set `EPIC`, `MILESTONE`, `WORKTREE` and `REPORT` in `scripts/env.sh`, then follow

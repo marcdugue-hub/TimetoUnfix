@@ -189,3 +189,33 @@ Seeds for `/openspec-explore`. Decisions already taken are in `docs/decisions/`;
 ## Deferred (owner, 2026-10-25)
 
 - The lasso does not feel right yet and will be reworked in a later change. Until then its performance test is disabled: `Lasso at baseline size` in `e2e/fluidity.spec.ts` is a `test.fixme` (the 8 ms budget of a pointer move, measured in `docs/decisions/0016-selection-and-clipboard.md`, is not enforced). It failed in the `groups` pull request (p95 8.2 ms, median 3.4 ms, against 2.4-4.8 ms and 1.3-1.7 ms on `main`) because the group data computed at every delta of a region gesture doubled the cost. The lasso rework should win that time back, then turn the test on again. The other fluidity tests (free drag, obstacle, zoom, resizes) stay enforced.
+
+## Answered by the batch plan (owner, 2026-10-26)
+
+The UI batch 2026-10-26 (epic #90, 25 changes) settles the following. The details are in the issue briefs and, once archived, in the decisions and specs of each change.
+
+- **Containment is nested.** Base, Turf, Crews and Forums are containers; what lies inside follows the topmost container under its center. This replaces the parent rule of the spike ("the Base holding the most avatars, then the most surface") and answers the placement of a copy of an avatar inside a Crew (P3). Post-its stay free; free texts and images are contained. Change `nested-containment`.
+- **Document language.** The language is a property of the document (saved in the file); the interface, the Electron menu, the legend and the cards follow it. Change `document-language`.
+- **Document settings menu.** The switches stay as buttons, in the right group of the top bar (display and behavior); the left group holds the file commands. No settings dialog. Title, author and a free description go in a Properties dialog. Change `top-bar-split`, `document-properties`.
+- **Export**: SVG and PNG of the whole drawing, with scale, background and grid choices saved in the document. PDF, selection and frames come later. Change `export`.
+- **Images** (JPEG, PNG, SVG) are imported by a button, drag and drop and paste; metadata is always stripped (no preference). Change `image-import`, `paste-external`.
+- **Annotations**: Investment Horizon stars, lifecycle badges (numbered without limit) and Teaming Options, one tile each with the type changed in a toolbar; an automatic legend in the document language. Changes `investment-stars`, `lifecycle-badges`, `teaming-options`, `legend`.
+- **Base marker**: a Base smaller than 96 by 96 units is drawn as a ring with a house and its name below, behaves like an avatar (contained, not a Base for the non-overlap rule), no link to a detailed Base. Change `base-marker`.
+- **Turf types**: the four unFIX Turf types, with the same toolbar mechanism as the Bases. Change `palette-reorg`.
+- **Cards**: the official cards are bundled (decision 0027). Change `unfix-cards`.
+- **Rotation** of free texts and post-its only (the norm carries meaning in orientation). Change `rotation`.
+- **Shift is the rectangle** (additive), **Control the lasso**, **Alt-drag duplicates**; select all, arrow-key nudge and offset repeated pastes. Changes `selection-modifiers`, `keyboard-edit`.
+- **Window and files**: one window per file, a modified marker and a close confirmation, recent files, file association, the macOS lifecycle (the app stays alive with no window). The menu follows the language of the document. Changes `window-lifecycle`, `file-association`.
+- **Kept as they are**: contact of Bases without margin; a pair that already overlaps stays free; a member dragged alone stops at contact; a Post-it does not shrink; the extra Forum formats stay reachable by resize; Shift on a corner keeps the ratio of the container only; no snap to the three kit sizes; no keyboard entry for member scaling.
+- **Performance**: the 8 ms budget on the baseline document stays; a 1000-shape measure is reported, not enforced.
+- **Accessibility**: toolbars, dialogs and palettes operable with the keyboard, visible focus, accessible names, WCAG AA contrast of the interface; the board content is not exposed to screen readers.
+- **Acceptance**: the owner rebuilds `unfix/images/modele-complet-base.png` from scratch in about 20 minutes and notes every irritant. Not automated.
+
+## Deferred (owner, 2026-10-26)
+
+- **Avatar photos** are treated later, ideally inside a team management feature (people, teams, roles), not as a shape on their own.
+- **Presentations**: prepare presentations in the tool by chaining views of the board (the export then offers a selection or a frame, and PDF).
+- Role attributes, participation levels, time commitments and role assignment (`unfix/08-roles-et-participation.md`), League and Crowd levels (`unfix/06-mise-a-l-echelle.md`), connectors between post-its (rule V9 of the norm says no arrows), several pages per document: not in this batch.
+- Signing and notarization, auto-update, the CSP `unsafe-inline`, Electron fuses, Dependabot, the public status of the repository, the product name, icon and app id, the placeholder pictograms, numbered and nested lists, and rich text pasted between texts.
+- French names of the avatar faces and the unFIX kinds: reviewed by the owner in use.
+- The lasso is left as it is (performance test still `test.fixme`).

@@ -31,7 +31,7 @@ Project context for all coding agents. Keep it short: domain knowledge lives in 
 
 ## Boundaries
 
-- `unfix/` is read-only for agents (maintained separately), except when the owner explicitly asks for a change (for example fiche 17, implicit practice rules). Official unFIX images are documentation only and are never bundled in the app.
+- `unfix/` is read-only for agents (maintained separately), except when the owner explicitly asks for a change (for example fiche 17, implicit practice rules). Official unFIX images are documentation only and are never bundled in the app, with one exception: the official cards (EN and FR) in `assets/cards/`, decision 0027.
 - App icons come from `assets/pictos/` (open licenses). Never use Microsoft Office icons.
 
 ## Layers
