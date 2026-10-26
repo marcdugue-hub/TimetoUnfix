@@ -149,3 +149,13 @@ No document migration: every existing key stays defined, the four Base rows and 
 ## Open Questions
 
 None. The choices left open by the brief are recorded here: the three faces (D7), the four pictogram sources (D4), the group label ("Base and Turf", D9) and the place of the old Turf (D4, D10). Changing a face or a pictogram later is a change of one row and its asset, with no spec change.
+
+## Implementation notes (apply, 2026-10-26)
+
+Three points that the specs left open, or that could not be read literally, and how they were settled:
+
+- **"A Turf type is one undo step to create"** (`unfix-shapes`). The only gesture that creates a Turf is the one tile, which creates a Team of Teams Turf; reaching the Business Unit type is a second gesture (D6), so the history holds two entries and the scenario as worded ("presses undo once") cannot hold for a type other than the first. The test keeps its name and checks what the requirement is about — one creation is one undo step, and a redo gives the shape back with the same id, position, size and place in the paint order: it presses undo twice (the type change, then the creation) and redo twice. The alternative would have been a second palette tile, which D4 rejects.
+- **"The four Turf pictograms are declared"** (`shape-icons`). The declaration lives in `assets/pictos/README.md`, which a browser cannot read, so the scenario is a Vitest test in `src/app/icons/icons.test.ts` (the suite that already checks every file against the README) instead of a Playwright one. The other scenarios of `shape-icons` stay in `e2e/shape-icons.spec.ts`.
+- **A name for the group of type buttons.** The Turf toolbar needs a label for the fieldset that holds its four type buttons; it takes a new key, `turf.types` ("Turf type" / "Type de Turf"), on the pattern of `base.types`. No button carries a visible word.
+
+The rest of the fine choices: the one Base tile keeps the test id `palette-baseStronglyAligned` and the one Turf tile is `palette-turfTeamOfTeams`; the four avatar tiles are `palette-avatar`, `palette-avatarSlightlySmiling`, `palette-avatarSmiling` and `palette-avatarLead`; the type buttons are `base-kind-<key>` (unchanged) and `turf-kind-<key>`; the two e2e helpers are `makeBase(page, kind, at)` and `makeTurf(page, kind, at)`. The e2e hook gained `definitions()`, so that a browser test can check the 32 kinds without a tile for seven of them.
