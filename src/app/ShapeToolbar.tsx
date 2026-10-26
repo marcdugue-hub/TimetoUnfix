@@ -1,5 +1,7 @@
 import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { ShapeDef } from '../core-pkg/board'
 import type { Key } from '../i18n'
+import { figure, pictogram, svg } from './board/figure'
 import type { ShapeSession } from './board/gateway'
 import { ColorMenu } from './ColorMenu'
 import { WHITE } from './colors'
@@ -9,7 +11,10 @@ import { clearOfZoomCluster } from './zoom'
 
 interface Props {
 	session: ShapeSession
+	/** The defined kinds: the Turf toolbar draws one button per Turf type (palette-reorg D6). */
+	definitions: readonly ShapeDef[]
 	t: (key: Key) => string
+	onKind: (kind: string) => void
 	onIconFill: (fill: string | undefined) => void
 	onFont: (font: string | undefined) => void
 	onTextColor: (color: string | undefined) => void
@@ -22,6 +27,10 @@ const MARGIN = 8
  * center, so 12 keeps the top and bottom handles clear at every zoom (design D8).
  */
 const GAP = 12
+/** Side of a mini band and of its pictogram, in screen pixels. */
+const TYPE_SIZE = 22
+const TYPE_SCALE = 0.55
+const TYPE_ICON = 12
 /** The room the grid of colours needs on the side of the toolbar where it opens. */
 const MIN_GRID_ROOM = 160
 // 160 keeps the font list (about 140 pixels high) inside the side it opens on.
@@ -42,6 +51,61 @@ const BAR: CSSProperties = {
 	userSelect: 'none',
 }
 
+const DIVIDER: CSSProperties = {
+	width: 1,
+	alignSelf: 'stretch',
+	background: '#e0e0e0',
+	margin: '0 4px',
+}
+
+const GROUP: CSSProperties = {
+	display: 'flex',
+	alignItems: 'center',
+	gap: 2,
+	margin: 0,
+	padding: 0,
+	border: 0,
+	minWidth: 0,
+}
+
+/**
+ * A Turf type drawn small for its type button: a grey band with the pictogram of the type, by the
+ * functions that draw the shape and its pictogram (palette-reorg, design D6).
+ */
+function MiniBand({ def }: { def: ShapeDef }) {
+	const ref = useRef<SVGSVGElement>(null)
+	useLayoutEffect(() => {
+		const root = ref.current
+		if (!root) return
+		const height = Math.round((TYPE_SIZE * def.defaultSize.h) / def.defaultSize.w)
+		const top = Math.round((TYPE_SIZE - height) / 2)
+		const group = svg('g', { transform: `translate(0 ${top})` })
+		group.append(...figure(def, TYPE_SIZE, height, false, TYPE_SCALE))
+		const icon = def.icon
+		if (icon) {
+			const node = pictogram(
+				icon.key,
+				{ x: (TYPE_SIZE - TYPE_ICON) / 2, y: (height - TYPE_ICON) / 2 },
+				TYPE_ICON,
+				icon.color,
+			)
+			if (node) group.append(node)
+		}
+		root.replaceChildren(group)
+	}, [def])
+	return (
+		<svg
+			ref={ref}
+			width={TYPE_SIZE}
+			height={TYPE_SIZE}
+			viewBox={`0 0 ${TYPE_SIZE} ${TYPE_SIZE}`}
+			aria-hidden="true"
+			focusable="false"
+			style={{ overflow: 'visible' }}
+		/>
+	)
+}
+
 /**
  * The toolbar of the only selected Crew, Forum or Turf (spec `shape-toolbar`, design D8): above
  * the shape, or below it when there is no room, 12 screen pixels away from its edge, in screen
@@ -51,7 +115,9 @@ const BAR: CSSProperties = {
  */
 export function ShapeToolbar({
 	session,
+	definitions,
 	t,
+	onKind,
 	onIconFill,
 	onFont,
 	onTextColor,
@@ -59,6 +125,11 @@ export function ShapeToolbar({
 }: Props) {
 	const { anchor } = session
 	const ref = useRef<HTMLDivElement>(null)
+	// A Turf of any type, and the old `turf` kind, hold the four type buttons first (palette-reorg,
+	// design D6). The component decides it from the definition of the family, not from a key.
+	const def = definitions.find((d) => d.key === session.kind)
+	const turfTypes =
+		def?.family === 'turf' ? definitions.filter((d) => d.family === 'turf' && !d.legacy) : []
 	// Which side of the shape the bar is on, and the room the grid has there. The grid, when it is
 	// open, needs more room than the row of buttons.
 	const [above, setAbove] = useState(true)
@@ -122,6 +193,25 @@ export function ShapeToolbar({
 			data-shape-ui=""
 			style={{ ...BAR, alignItems: above ? 'flex-end' : 'flex-start' }}
 		>
+			{turfTypes.length > 0 && (
+				<>
+					<fieldset aria-label={t('turf.types')} style={GROUP}>
+						{turfTypes.map((type) => (
+							<IconButton
+								key={type.key}
+								label={t(type.nameKey as Key)}
+								testId={`turf-kind-${type.key}`}
+								pressed={type.key === session.kind}
+								onMouseDown={(e) => e.preventDefault()}
+								onClick={() => onKind(type.key)}
+							>
+								<MiniBand def={type} />
+							</IconButton>
+						))}
+					</fieldset>
+					<span aria-hidden="true" style={DIVIDER} />
+				</>
+			)}
 			<ColorMenu
 				value={session.iconFill}
 				label={t('shape.iconColor')}
