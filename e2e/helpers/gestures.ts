@@ -70,6 +70,11 @@ export async function modifier(page: Page): Promise<'Meta' | 'Control'> {
 	return (await isMac(page)) ? 'Meta' : 'Control'
 }
 
+/** Select all: Cmd+A on macOS, Ctrl+A elsewhere (`board-interaction`). */
+export async function selectAllShortcut(page: Page): Promise<void> {
+	await page.keyboard.press(`${await modifier(page)}+a`)
+}
+
 /** Undo: Cmd+Z on macOS, Ctrl+Z elsewhere. */
 export async function undo(page: Page): Promise<void> {
 	await page.keyboard.press(`${await modifier(page)}+z`)

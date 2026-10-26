@@ -43,6 +43,7 @@ import {
 	redoCtrlY,
 	release,
 	seed,
+	selectAllShortcut,
 	selectedIds,
 	textColorOf,
 	toScreen,
@@ -284,6 +285,42 @@ test.describe('One gesture is one undo step', () => {
 		expect((await readShape(page, 'A')).x).toBe(500)
 	})
 
+	test('An arrow press is one undo step', async ({ page }) => {
+		await click(page, A_OUTLINE)
+		expect(await selectedIds(page)).toEqual(['A'])
+		await page.keyboard.press('ArrowRight')
+		await page.keyboard.press('ArrowRight')
+		expect((await readShape(page, 'A')).x).toBeCloseTo(102, 6)
+		expect(await readHistory(page)).toEqual({ undo: 2, redo: 0 })
+		await undo(page)
+		expect((await readShape(page, 'A')).x).toBeCloseTo(101, 6)
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 1 })
+	})
+
+	test('Each arrow press is its own step', async ({ page }) => {
+		await seed(page, { shapes: [bar('C', undefined, 300, 300, 100, 40)] })
+		await click(page, { x: 350, y: 320 })
+		for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown')
+		expect((await readShape(page, 'C')).y).toBeCloseTo(303, 6)
+		const seen: number[] = []
+		for (let i = 0; i < 3; i++) {
+			await undo(page)
+			seen.push((await readShape(page, 'C')).y)
+		}
+		expect(seen).toEqual([302, 301, 300])
+	})
+
+	test('Redo of an arrow press gives the moved position back', async ({ page }) => {
+		await click(page, A_OUTLINE)
+		await page.keyboard.press('ArrowRight')
+		expect((await readShape(page, 'A')).x).toBeCloseTo(101, 6)
+		await undo(page)
+		expect((await readShape(page, 'A')).x).toBeCloseTo(100, 6)
+		await redo(page)
+		expect((await readShape(page, 'A')).x).toBeCloseTo(101, 6)
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+	})
+
 	test('A snapped drag is one undo step', async ({ page }) => {
 		await seed(page, { shapes: [bar('f', undefined, 103, 103, 100, 40)] })
 		await page.getByTestId('snap-toggle').click()
@@ -419,6 +456,15 @@ test.describe('Redo and its shortcuts', () => {
 })
 
 test.describe('Selection, camera and settings are not undo steps', () => {
+	test('Select all is not an undo step', async ({ page }) => {
+		await drag(page, A_OUTLINE, { x: 130, y: 200 })
+		await selectAllShortcut(page)
+		expect((await selectedIds(page)).length).toBeGreaterThan(1)
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		await undo(page)
+		expect(await xy(page, 'A')).toEqual([100, 100])
+	})
+
 	test('Arming a tool is skipped', async ({ page }) => {
 		await drag(page, A_OUTLINE, { x: 130, y: 200 })
 		await armTool(page, 'crewBar')

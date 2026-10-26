@@ -13,11 +13,15 @@ import {
 	dragRect,
 	drawLasso,
 	drawnBrush,
+	editingId,
+	editorSelection,
+	keyCanceled,
 	leftOf,
 	moveTo,
 	openEditor,
 	outlineDistance,
 	outlineOf,
+	postIt,
 	press,
 	pressEscape,
 	readCamera,
@@ -28,11 +32,13 @@ import {
 	redo,
 	release,
 	seed,
+	selectAllShortcut,
 	selectedIds,
 	setCamera,
 	toScreen,
 	turf,
 	undo,
+	watchClipboard,
 	WORLD,
 	wheel,
 } from './helpers'
@@ -1172,6 +1178,238 @@ test.describe('Camera', () => {
 		expect((await readCamera(page)).zoom).toBe(0.05)
 		for (let i = 0; i < 60; i++) await wheel(page, { x: 200, y: 200 }, { y: -100 }, { ctrl: true })
 		expect((await readCamera(page)).zoom).toBe(8)
+	})
+})
+
+// ------------------------------------------- the keyboard editing commands (keyboard-edit)
+
+/** A Base `A` holding the Crew bar `C`, and the free Turf `T`. */
+const SELECT_ALL_WORLD: Document = {
+	shapes: [base('A', 100, 100, 400, 400), bar('C', 'A', 150, 180, 200, 40), turf('T', 700, 500, 200, 100)],
+	settings: { nonOverlap: true },
+}
+
+/** The group `g` holds the two Crew bars `ga` and `gb`. */
+const GROUPED_BARS: Document = {
+	shapes: [
+		{ ...bar('ga', undefined, 300, 200, 120, 40), group: 'g' },
+		{ ...bar('gb', undefined, 300, 300, 120, 40), group: 'g' },
+	],
+	groups: [{ id: 'g' }],
+}
+
+/** A Crew bar `C` at (100, 100, 100, 40) alone on the board. */
+const ONE_BAR: Document = { shapes: [bar('C', undefined, 100, 100, 100, 40)] }
+
+test.describe('Selecting every shape with the keyboard', () => {
+	test('Select all selects every shape', async ({ page }) => {
+		await seed(page, SELECT_ALL_WORLD)
+		await selectAllShortcut(page)
+		const selected = await selectedIds(page)
+		expect(selected).toHaveLength(3)
+		expect(selected.sort()).toEqual(['A', 'C', 'T'])
+	})
+
+	test('Delete after select all removes every shape in one step', async ({ page }) => {
+		await seed(page, SELECT_ALL_WORLD)
+		await selectAllShortcut(page)
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 0 })
+		await page.keyboard.press('Delete')
+		expect(await readShapes(page)).toHaveLength(0)
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		await undo(page)
+		expect((await readShapes(page)).map((s) => s.id)).toEqual(['A', 'C', 'T'])
+		await redo(page)
+		expect(await readShapes(page)).toHaveLength(0)
+	})
+
+	test('Select all makes every group a selected group', async ({ page }) => {
+		await seed(page, GROUPED_BARS)
+		await selectAllShortcut(page)
+		expect((await selectedIds(page)).sort()).toEqual(['ga', 'gb'])
+		await expect(page.getByTestId('group-outline-g')).toHaveCount(1)
+	})
+
+	test("Select all cancels the browser's own select all", async ({ page }) => {
+		await watchClipboard(page)
+		await selectAllShortcut(page)
+		expect(await keyCanceled(page, 'a')).toBe(true)
+	})
+
+	test('Select all while a text is open selects the text', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100, 200, 200, 'Plan the quarter')] })
+		await click(page, { x: 200, y: 200 })
+		await page.keyboard.press('Enter')
+		expect(await editingId(page)).toBe('P')
+		await selectAllShortcut(page)
+		await expect.poll(async () => (await editorSelection(page))?.text).toBe('Plan the quarter')
+		expect(await selectedIds(page)).toEqual(['P'])
+	})
+
+	test('Select all in a text field leaves the board alone', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100, 200, 200, 'Alpha')] })
+		await click(page, { x: 200, y: 200 })
+		await page.keyboard.press('Enter')
+		// Selects the whole word, which the link button needs.
+		for (let i = 0; i < 5; i++) await page.keyboard.press('Shift+ArrowLeft')
+		await expect.poll(async () => (await editorSelection(page))?.text).toBe('Alpha')
+		await page.getByTestId('toolbar-link').click()
+		const field = page.getByTestId('toolbar-link-input')
+		await expect(field).toBeVisible()
+		await field.fill('https://unfix.com')
+		await selectAllShortcut(page)
+		const read = await field.evaluate((el) => {
+			const input = el as HTMLInputElement
+			return [input.selectionStart, input.selectionEnd, input.value]
+		})
+		expect(read).toEqual([0, 'https://unfix.com'.length, 'https://unfix.com'])
+		expect(await selectedIds(page)).toEqual(['P'])
+		expect((await editorSelection(page))?.text).toBe('Alpha')
+	})
+
+	test('Select all in laser mode changes nothing', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100, 200, 200)] })
+		await click(page, A_OUTLINE)
+		expect(await selectedIds(page)).toEqual(['A'])
+		await page.getByTestId('laser-tile').click()
+		await expect(page.getByTestId('laser-tile')).toHaveAttribute('aria-pressed', 'true')
+		const document = await readDocument(page)
+		await selectAllShortcut(page)
+		expect(await selectedIds(page)).toEqual(['A'])
+		expect(await readDocument(page)).toEqual(document)
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 0 })
+	})
+})
+
+/** A Base `A` (100, 100, 500, 400) holding the wide bar `M` (150, 250, 600, 44), and the Base
+ * `B` (800, 100, 200, 200) beside it. The bar reaches `B` before its centre leaves `A`. */
+const MEMBER_CONTACT: Document = {
+	shapes: [
+		base('A', 100, 100, 500, 400),
+		bar('M', 'A', 150, 250, 600, 44),
+		base('B', 800, 100, 200, 200),
+	],
+	settings: { nonOverlap: true },
+}
+
+test.describe('The arrow keys move the selection', () => {
+	test('An arrow press moves the shape by one document unit', async ({ page }) => {
+		await seed(page, ONE_BAR)
+		await click(page, { x: 150, y: 120 })
+		expect(await selectedIds(page)).toEqual(['C'])
+		await page.keyboard.press('ArrowRight')
+		expect(await readShape(page, 'C')).toMatchObject({ x: 101, y: 100 })
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+	})
+
+	test('Shift and an arrow press move the shape by ten document units', async ({ page }) => {
+		await seed(page, ONE_BAR)
+		await click(page, { x: 150, y: 120 })
+		await page.keyboard.press('Shift+ArrowDown')
+		expect(await readShape(page, 'C')).toMatchObject({ x: 100, y: 110 })
+	})
+
+	test('A container carries its subtree with the arrow keys', async ({ page }) => {
+		await seed(page, BAR_WITH_AVATARS)
+		await click(page, { x: 350, y: 320 })
+		expect(await selectedIds(page)).toEqual(['C'])
+		for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight')
+		expect(await readShape(page, 'C')).toMatchObject({ x: 303, y: 300 })
+		expect(await readShape(page, 'V1')).toMatchObject({ x: 403, y: 302 })
+		expect(await readShape(page, 'V2')).toMatchObject({ x: 503, y: 302 })
+	})
+
+	test('A Base stops at contact with another Base', async ({ page }) => {
+		await seed(page, {
+			shapes: [base('A', 100, 100, 200, 200), base('B', 301, 100, 200, 200)],
+			settings: { nonOverlap: true },
+		})
+		await click(page, A_OUTLINE)
+		expect(await selectedIds(page)).toEqual(['A'])
+		await page.keyboard.press('ArrowRight')
+		await page.keyboard.press('ArrowRight')
+		const [a, b] = await Promise.all([readShape(page, 'A'), readShape(page, 'B')])
+		expect(a.x).toBeCloseTo(101, 6)
+		expect(a.x + a.w).toBeLessThanOrEqual(b.x + 1e-6)
+		expect(b).toMatchObject({ x: 301, y: 100 })
+	})
+
+	test('A member stops at contact with another Base', async ({ page }) => {
+		await seed(page, MEMBER_CONTACT)
+		await click(page, { x: 300, y: 270 })
+		expect(await selectedIds(page)).toEqual(['M'])
+		// Seven steps of ten units: the bar stops at the outline of B.
+		for (let i = 0; i < 7; i++) await page.keyboard.press('Shift+ArrowRight')
+		const [m, b] = await Promise.all([readShape(page, 'M'), readShape(page, 'B')])
+		expect(m.x).toBeGreaterThan(200)
+		expect(m.x).toBeLessThan(220)
+		expect(m.x + m.w).toBeLessThanOrEqual(813.5)
+		expect(b).toMatchObject({ x: 800, y: 100 })
+	})
+
+	test('A shape selected with its container moves once', async ({ page }) => {
+		await seed(page, {
+			shapes: [turf('T', 100, 100, 200, 100), bar('C', 'T', 150, 120, 80, 40)],
+			settings: { nonOverlap: false },
+		})
+		await click(page, { x: 280, y: 110 })
+		await click(page, { x: 200, y: 140 }, { shift: true })
+		expect((await selectedIds(page)).sort()).toEqual(['C', 'T'])
+		await page.keyboard.press('ArrowRight')
+		expect(await readShape(page, 'T')).toMatchObject({ x: 101, y: 100 })
+		expect(await readShape(page, 'C')).toMatchObject({ x: 151, y: 120 })
+	})
+
+	test('An arrow press with nothing selected does nothing', async ({ page }) => {
+		const before = await readDocument(page)
+		await page.keyboard.press('ArrowRight')
+		expect(await readDocument(page)).toEqual(before)
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 0 })
+	})
+
+	test('An arrow press while a text is open moves no shape', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100, 200, 200, 'Plan')] })
+		await click(page, { x: 200, y: 200 })
+		await page.keyboard.press('Enter')
+		expect(await editingId(page)).toBe('P')
+		const caret = (await editorSelection(page))?.from ?? 0
+		await page.keyboard.press('ArrowLeft')
+		// The caret moved in the text, not a shape.
+		await expect.poll(async () => (await editorSelection(page))?.from).toBe(caret - 1)
+		expect(await readShape(page, 'P')).toMatchObject({ x: 100, y: 100 })
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 0 })
+	})
+
+	test('An arrow press in laser mode moves nothing', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100, 200, 200)] })
+		await click(page, A_OUTLINE)
+		expect(await selectedIds(page)).toEqual(['A'])
+		await page.getByTestId('laser-tile').click()
+		await expect(page.getByTestId('laser-tile')).toHaveAttribute('aria-pressed', 'true')
+		await page.keyboard.press('ArrowRight')
+		expect(await readShape(page, 'A')).toMatchObject({ x: 100, y: 100 })
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 0 })
+	})
+
+	test('An arrow press with a menu open leaves the board alone', async ({ page }) => {
+		await seed(page, ONE_BAR)
+		await click(page, { x: 150, y: 120 })
+		expect(await selectedIds(page)).toEqual(['C'])
+		await page.getByTestId('language-button').click()
+		await expect(page.getByTestId('language-menu')).toBeVisible()
+		await expect(page.getByTestId('language-option-en')).toBeFocused()
+		await page.keyboard.press('ArrowDown')
+		await expect(page.getByTestId('language-option-fr')).toBeFocused()
+		expect(await readShape(page, 'C')).toMatchObject({ x: 100, y: 100 })
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 0 })
+	})
+
+	test('An arrow press is canceled by the page', async ({ page }) => {
+		await seed(page, ONE_BAR)
+		await click(page, { x: 150, y: 120 })
+		await watchClipboard(page)
+		await page.keyboard.press('ArrowDown')
+		expect(await keyCanceled(page, 'ArrowDown')).toBe(true)
 	})
 })
 
