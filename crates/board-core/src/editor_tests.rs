@@ -171,10 +171,19 @@ fn poly(s: &Shape) -> Vec<crate::geometry::Pt> {
         _ => rect_polygon(&b),
     }
 }
-/// Footprint of a Base: its outline and its members.
+/// Footprint of a Base: its outline and every shape that belongs to it, at every depth.
 fn footprint(e: &Editor, base: &str) -> Vec<Vec<crate::geometry::Pt>> {
+    let doc = e.document();
     let mut polys = vec![poly(get(e, base))];
-    polys.extend(crate::membership::members_of(e.document(), &id(base)).map(poly));
+    polys.extend(
+        doc.shapes
+            .iter()
+            .filter(|s| {
+                crate::membership::base_owner(doc, s).as_ref() == Some(&id(base))
+                    && s.id != id(base)
+            })
+            .map(poly),
+    );
     polys
 }
 fn footprints_overlap(e: &Editor, a: &str, b: &str) -> bool {

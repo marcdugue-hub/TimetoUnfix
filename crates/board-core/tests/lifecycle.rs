@@ -287,6 +287,25 @@ fn the_base_in_front_wins_when_several_contain_the_center() {
 
 #[test]
 fn a_turf_created_inside_a_base_is_not_a_member() {
+    // The Turf drawn on a Forum of the Base belongs to the Forum: the Forum is below it in the
+    // paint order (nested-containment keeps this scenario, its case is the one that still holds).
+    let mut e = editor(vec![
+        shape("A", "base", None, (100.0, 100.0, 300.0, 300.0)),
+        shape("F", "forumMarket", Some("A"), (150.0, 150.0, 143.0, 226.0)),
+    ]);
+    arm(&mut e, "turf");
+    click(&mut e, 220.0, 200.0);
+    let turf = e
+        .document()
+        .shapes
+        .iter()
+        .find(|s| s.kind.as_str() == "turf")
+        .unwrap();
+    assert_eq!(turf.parent.as_ref().map(|p| p.0.as_str()), Some("F"));
+}
+
+#[test]
+fn a_turf_created_inside_a_base_with_nothing_below_it_is_contained_by_it() {
     let mut e = world();
     arm(&mut e, "turf");
     click(&mut e, 200.0, 200.0);
@@ -296,17 +315,17 @@ fn a_turf_created_inside_a_base_is_not_a_member() {
         .iter()
         .find(|s| s.kind.as_str() == "turf")
         .unwrap();
-    assert_eq!(turf.parent, None);
+    assert_eq!(turf.parent.as_ref().map(|p| p.0.as_str()), Some("A"));
 }
 
 #[test]
-fn a_base_created_inside_a_base_is_not_a_member() {
+fn a_base_created_on_another_base_is_contained_by_it() {
     let mut e = bases_overlapping();
     arm(&mut e, "base");
     click(&mut e, 300.0, 250.0);
     let created = e.document().shapes.last().unwrap();
     assert_eq!(created.kind.as_str(), "base");
-    assert_eq!(created.parent, None);
+    assert_eq!(created.parent.as_ref().map(|p| p.0.as_str()), Some("B"));
 }
 
 #[test]

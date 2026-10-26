@@ -3,14 +3,14 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use board_model::{Fragment, Group, GroupId, Role, Shape, ShapeId, definition};
+use board_model::{Fragment, Group, GroupId, Shape, ShapeId, definition};
 
 use super::{Editor, shape_polygon};
 use crate::geometry::{Poly, Pt, polygon_bounds, pt, translate};
 use crate::groups;
 use crate::history::{Entry, Op};
 use crate::ids::{issue_group_id, issue_id};
-use crate::membership::role_of;
+use crate::membership::{children_of, closure, contained, is_base};
 use crate::placement::place;
 
 /// Where a duplicate lands from its originals, in document units (`clipboard`, Duplicating the
@@ -26,13 +26,32 @@ enum Anchor {
 }
 
 impl Editor {
-    /// What a copy puts on the clipboard: the selected shapes and the members of the selected
-    /// Bases, in paint order. `None` when nothing is selected. It changes nothing.
+    /// What a copy puts on the clipboard: the selected shapes and the direct children of the
+    /// selected Bases, in paint order, as it does today. It changes nothing. A copy of a Turf or a
+    /// Crew copies it alone: the copy of a subtree belongs to `nested-copy-resize` (design D6).
     ///
     /// The ids are local to the fragment (`c0`, `c1`, ... in paint order), so that the clipboard
     /// holds no id that the document issued; a parent outside the fragment is dropped.
     pub fn copy_fragment(&self) -> Option<Fragment> {
-        let copied = self.moving_set();
+        let mut copied: BTreeSet<ShapeId> = self.selection.iter().cloned().collect();
+        for id in &self.selection {
+            if self.doc.find(id).is_some_and(is_base) {
+                copied.extend(children_of(&self.doc, id).map(|c| c.id.clone()));
+            }
+        }
+        self.fragment_of(&copied)
+    }
+
+    /// What a cut puts on the clipboard: every shape it is about to delete, so that a cut loses
+    /// nothing (design D6). A cut deletes the whole subtree, so the fragment holds the closure of
+    /// the selection, at every depth.
+    pub fn cut_fragment(&self) -> Option<Fragment> {
+        let selected: BTreeSet<ShapeId> = self.selection.iter().cloned().collect();
+        self.fragment_of(&closure(&self.doc, &selected))
+    }
+
+    /// The fragment of a set of shapes, under ids local to the fragment.
+    fn fragment_of(&self, copied: &BTreeSet<ShapeId>) -> Option<Fragment> {
         if copied.is_empty() {
             return None;
         }
@@ -171,7 +190,7 @@ impl Editor {
         if self.doc.settings.non_overlap {
             let bases: BTreeSet<&ShapeId> = copies
                 .iter()
-                .filter(|c| role_of(c) == Role::Container)
+                .filter(|c| is_base(c))
                 .map(|c| &c.id)
                 .collect();
             let footprint: Vec<Poly> = copies
@@ -212,16 +231,23 @@ impl Editor {
             });
         }
 
-        // 5. A member with no parent among the copies belongs to the Base that holds its center.
+        // 5. A copy that can be contained and has no parent among the copies takes the parent its
+        // place gives: the topmost container drawn below its center, at any depth.
         for (copy, op) in copies.iter().zip(&mut ops) {
-            let Some(def) = definition(&copy.kind) else {
+            if definition(&copy.kind).is_none() {
                 continue;
-            };
-            if copy.parent.is_some() || def.role != Role::Member {
+            }
+            if copy.parent.is_some() || !contained(copy) {
                 continue;
             }
             let center = center_of(&[shape_polygon(copy)]);
-            let parent = self.parent_for(def, center);
+            let index = self
+                .doc
+                .shapes
+                .iter()
+                .position(|s| s.id == copy.id)
+                .unwrap_or(0);
+            let parent = crate::membership::parent_for(&self.doc, index, center);
             if let Some(slot) = self.doc.find_mut(&copy.id) {
                 slot.parent = parent.clone();
             }

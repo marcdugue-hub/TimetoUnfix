@@ -60,6 +60,13 @@ test.describe('Every kind has a definition', () => {
 	})
 
 	test('A free shape is hit on its whole surface', async ({ page }) => {
+		// The Post-it is the only free kind: hit on its whole surface, like any contained shape.
+		await seed(page, { shapes: [postIt('P', 200, 200, 300, 120)] })
+		await click(page, { x: 350, y: 260 })
+		expect(await selectedIds(page)).toEqual(['P'])
+	})
+
+	test('A Turf is hit on its whole surface', async ({ page }) => {
 		await seed(page, { shapes: [turf('T', 200, 200, 300, 120)] })
 		await click(page, { x: 350, y: 260 })
 		expect(await selectedIds(page)).toEqual(['T'])
@@ -72,13 +79,43 @@ test.describe('Every kind has a definition', () => {
 		expect(await selectedIds(page)).toEqual(['A'])
 	})
 
+	test('A Turf contains the shapes drawn inside it', async ({ page }) => {
+		await seed(page, {
+			shapes: [turf('T', 100, 100, 300, 120), bar('C', 'T', 150, 130, 200, 40)],
+			settings: { nonOverlap: false },
+		})
+		await dragShapeBy(page, 'T', { x: 60, y: 40 }, { x: 400, y: 110 })
+		expect(await readShape(page, 'T')).toMatchObject({ x: 160, y: 140 })
+		expect(await readShape(page, 'C')).toMatchObject({ x: 210, y: 170 })
+	})
+
+	test('A contained shape moves without its container', async ({ page }) => {
+		await seed(page, {
+			shapes: [turf('T', 100, 100, 300, 120), bar('C', 'T', 150, 130, 200, 40)],
+			settings: { nonOverlap: false },
+		})
+		await dragShapeBy(page, 'C', { x: 60, y: 40 })
+		expect(await readShape(page, 'C')).toMatchObject({ x: 210, y: 170 })
+		expect(await readShape(page, 'T')).toMatchObject({ x: 100, y: 100 })
+	})
+
+	test('The Post-it is the only kind that can have no parent', async ({ page }) => {
+		await seed(page, {
+			shapes: [base('A', 100, 100, 400, 400), bar('C', 'A', 150, 200, 200, 40)],
+		})
+		await armTool(page, 'postIt')
+		await click(page, { x: 250, y: 220 })
+		const made = (await readShapes(page)).find((s) => s.kind === 'postIt')
+		expect(made?.parent ?? null).toBeNull()
+	})
+
 	test('A free shape carries no members and has no footprint', async ({ page }) => {
 		await seed(page, {
-			shapes: [base('A', 100, 100), turf('T', 350, 150, 100, 50)],
+			shapes: [base('A', 100, 100), postIt('P', 350, 150, 100, 100)],
 			settings: { nonOverlap: true },
 		})
-		await dragShapeBy(page, 'T', { x: -300, y: 0 })
-		expect(await readShape(page, 'T')).toMatchObject({ x: 50, y: 150 })
+		await dragShapeBy(page, 'P', { x: -300, y: 0 })
+		expect(await readShape(page, 'P')).toMatchObject({ x: 50, y: 150 })
 		expect(await readShape(page, 'A')).toMatchObject({ x: 100, y: 100 })
 	})
 
@@ -87,13 +124,13 @@ test.describe('Every kind has a definition', () => {
 			shapes: [
 				base('A', 100, 100),
 				bar('m1', 'A', 150, 180, 100, 40),
-				turf('T', 140, 120, 120, 150),
+				postIt('P', 140, 120, 120, 150),
 			],
 			// The test is about the free shape moving alone, not about the alignment lines.
 			settings: { nonOverlap: true, guides: false },
 		})
-		await dragShapeBy(page, 'T', { x: 400, y: 0 }, { x: 200, y: 250 })
-		expect(await readShape(page, 'T')).toMatchObject({ x: 540, y: 120 })
+		await dragShapeBy(page, 'P', { x: 400, y: 0 }, { x: 200, y: 250 })
+		expect(await readShape(page, 'P')).toMatchObject({ x: 540, y: 120 })
 		expect(await readShape(page, 'A')).toMatchObject({ x: 100, y: 100 })
 		expect(await readShape(page, 'm1')).toMatchObject({ x: 150, y: 180 })
 	})

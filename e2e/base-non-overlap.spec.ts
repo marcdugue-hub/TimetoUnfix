@@ -24,6 +24,7 @@ import {
 	selectedIds,
 	setCamera,
 	toScreen,
+	turf,
 	undo,
 	WORLD,
 } from './helpers'
@@ -84,6 +85,42 @@ test.describe('Bases do not overlap by default', () => {
 		// m1 (100 wide, y 180..220) spans the middle of B, where its outline is leftmost (x = 500).
 		expect((await readShape(page, 'm1')).x).toBeCloseTo(500 - 100, 3)
 		expect(await readShape(page, 'A')).toMatchObject({ x: 100, y: 100 })
+	})
+
+	test('The footprint counts a grandchild that overhangs', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 200, 200),
+				base('B', 500, 100, 200, 200),
+				{ ...turf('T', 120, 150, 130, 60), parent: 'A' },
+				bar('C', 'T', 240, 185, 100, 30),
+			],
+		})
+		// The top of A's outline, away from its children.
+		await drag(page, { x: 200, y: 100 }, { x: 450, y: 100 })
+		const a = await readShape(page, 'A')
+		const c = await readShape(page, 'C')
+		// The Crew bar reaches B at x = 500, whose left extreme is at y = 200, in the bar's band.
+		expect(c.x + c.w).toBeCloseTo(500, 0)
+		expect(a.x).toBeCloseTo(260, 0)
+		// The two outlines are still apart: the grandchild stopped the Base first.
+		expect(await gap(page, 'A', 'B')).toBeGreaterThan(30)
+	})
+
+	test('A nested shape dragged alone stops at contact', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 200, 200),
+				base('B', 500, 100, 200, 200),
+				{ ...turf('T', 120, 150, 130, 60), parent: 'A' },
+				bar('C', 'T', 240, 185, 100, 30),
+			],
+			settings: { nonOverlap: true, guides: false },
+		})
+		await drag(page, { x: 290, y: 200 }, { x: 600, y: 200 })
+		expect((await readShape(page, 'C')).x).toBeCloseTo(400, 0)
+		expect(await readShape(page, 'A')).toMatchObject({ x: 100, y: 100 })
+		expect(await readShape(page, 'T')).toMatchObject({ x: 120, y: 150 })
 	})
 
 	test('Selection stops as one rigid body', async ({ page }) => {
@@ -260,6 +297,20 @@ test.describe('A created Base is placed beside the Bases it would overlap', () =
 		expect(outlineDistance(await readShape(page, 'B'), b)).toBeGreaterThan(15)
 	})
 
+	test('A nested overhang counts for a created Base', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 416, 400),
+				{ ...turf('T', 130, 150, 300, 80), parent: 'A' },
+				bar('C', 'T', 450, 170, 120, 40),
+			],
+		})
+		await createShape(page, 'base', { x: 560, y: 190 })
+		const b = await created(page)
+		expect(outlineDistance(await readShape(page, 'C'), b)).toBeGreaterThan(15)
+		expect(outlineDistance(await readShape(page, 'A'), b)).toBeGreaterThan(15)
+	})
+
 	test('With the rule off a Base is created where clicked', async ({ page }) => {
 		await seed(page, ONE)
 		await page.getByTestId('non-overlap-switch').click()
@@ -384,6 +435,26 @@ test.describe('Resizing a member respects the footprint', () => {
 		expect(f.y).toBeLessThanOrEqual(contact + 0.2)
 		expect(f.y).toBeGreaterThan(contact - 0.2)
 		expect(f.y + f.h).toBe(250)
+	})
+
+	test('A Turf contained by a Base stops at contact', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 200, 200),
+				{ ...turf('T', 120, 130, 60, 40), parent: 'A' },
+				base('B', 500, 100, 200, 200),
+			],
+		})
+		await click(page, { x: 150, y: 150 })
+		expect(await selectedIds(page)).toEqual(['T'])
+		await drag(page, { x: 180, y: 150 }, { x: 600, y: 150 })
+		const t = await readShape(page, 'T')
+		// The band of the Turf is y 130 to 170: the left of B's ellipse comes closest at y = 170,
+		// where it is 600 - 100 * sqrt(1 - 0.3^2) wide.
+		const contact = 600 - 100 * Math.sqrt(1 - 0.09)
+		expect(t.x + t.w).toBeLessThanOrEqual(contact + 0.2)
+		expect(t.x + t.w).toBeGreaterThan(contact - 0.2)
+		expect(await readShape(page, 'A')).toMatchObject({ x: 100, y: 100 })
 	})
 
 	test('A Turf may be resized over a Base', async ({ page }) => {

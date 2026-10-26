@@ -267,6 +267,59 @@ test.describe('Moving a Base with its members', () => {
 		expect(await readShape(page, 'o1')).toMatchObject({ x: 60, y: 230 })
 	})
 
+	test('A Base moves its whole tree', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 400, 400),
+				{ ...turf('T', 130, 140, 300, 120), parent: 'A' },
+				bar('C', 'T', 180, 170, 200, 40),
+				{ id: 'V', kind: 'avatar', parent: 'C', x: 260, y: 160, w: 20, h: 20 },
+			],
+			settings: { nonOverlap: false },
+		})
+		// The left of the outline of the Base, away from the Turf.
+		await drag(page, { x: 100, y: 300 }, { x: 160, y: 330 })
+		for (const [id, x, y] of [
+			['A', 160, 130],
+			['T', 190, 170],
+			['C', 240, 200],
+			['V', 320, 190],
+		] as const) {
+			expect(await readShape(page, id)).toMatchObject({ x, y })
+		}
+	})
+
+	test('A Turf moves its Crews and their avatars but not its Base', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 500, 400),
+				{ ...turf('T', 130, 140, 300, 120), parent: 'A' },
+				bar('C', 'T', 180, 170, 200, 40),
+				{ id: 'V', kind: 'avatar', parent: 'C', x: 260, y: 160, w: 20, h: 20 },
+			],
+			settings: { nonOverlap: false },
+		})
+		// The right end of the Turf, away from the Crew bar.
+		await drag(page, { x: 420, y: 150 }, { x: 480, y: 180 })
+		expect(await readShape(page, 'T')).toMatchObject({ x: 190, y: 170 })
+		expect(await readShape(page, 'C')).toMatchObject({ x: 240, y: 200 })
+		expect(await readShape(page, 'V')).toMatchObject({ x: 320, y: 190 })
+		expect(await readShape(page, 'A')).toMatchObject({ x: 100, y: 100 })
+	})
+
+	test('A shape selected with its ancestor moves once', async ({ page }) => {
+		await seed(page, {
+			shapes: [base('A', 100, 100, 400, 400), bar('C', 'A', 150, 200, 300, 40)],
+			settings: { nonOverlap: false },
+		})
+		await click(page, { x: 100, y: 300 })
+		await click(page, { x: 300, y: 220 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['A', 'C'])
+		await drag(page, { x: 100, y: 300 }, { x: 140, y: 300 })
+		expect(await readShape(page, 'A')).toMatchObject({ x: 140, y: 100 })
+		expect(await readShape(page, 'C')).toMatchObject({ x: 190, y: 200 })
+	})
+
 	test('A selection moves as a whole', async ({ page }) => {
 		await click(page, A_OUTLINE)
 		await click(page, C_OUTLINE, { shift: true })

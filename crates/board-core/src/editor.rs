@@ -20,9 +20,9 @@ use crate::groups;
 use crate::guides;
 use crate::history::{Entry, History};
 use crate::input::{Input, Mods};
-use crate::membership::{members_of, owner_of, role_of};
+use crate::membership::{base_owner, closure, contained, parent_for as parent_at};
 use crate::resize::Handle;
-use board_model::{AssetRef, Document, KindId, Primitive, Role, Shape, ShapeId, definition};
+use board_model::{AssetRef, Document, HitArea, KindId, Primitive, Shape, ShapeId, definition};
 
 /// Screen pixels the pointer must travel before a press becomes a drag
 /// (`board-interaction`, Pointing before dragging).
@@ -179,7 +179,7 @@ pub struct Editor {
     asked: BTreeMap<ShapeId, String>,
 }
 
-fn shape_polygon(s: &Shape) -> Poly {
+pub(crate) fn shape_polygon(s: &Shape) -> Poly {
     kind_polygon(
         &s.kind,
         &BoxSpec {
@@ -220,6 +220,9 @@ impl Editor {
         // A file whose group data is inconsistent opens with the faulty groups dissolved, without
         // an error: the rule lives here, not in the codec (`groups`, design D10).
         groups::normalize(&mut doc);
+        // The parents are recomputed once, in memory, from bottom to top; the file is written
+        // again only at the next save, with the format unchanged (design D3.4).
+        crate::membership::recompute_parents(&mut doc);
         self.replace_session(doc, assets);
         self.camera = Camera::default();
         self.take_delta()
@@ -567,11 +570,11 @@ impl Editor {
         let margin = HIT_MARGIN / self.camera.zoom;
         self.doc.shapes.iter().rev().find_map(|s| {
             let poly = shape_polygon(s);
-            let hit = match role_of(s) {
-                Role::Container => {
+            let hit = match definition(&s.kind).map_or(HitArea::Surface, |d| d.role.hit) {
+                HitArea::Outline => {
                     point_in_convex(p, &poly) || distance_to_outline(p, &poly) <= margin
                 }
-                Role::Member | Role::Free => {
+                HitArea::Surface => {
                     point_in_convex(p, &poly)
                         || distance_to_outline(p, &poly) <= margin
                         || self.name_hit(s, p, margin)
@@ -751,6 +754,9 @@ impl Editor {
         match std::mem::take(&mut self.gesture) {
             Gesture::Creating(c) => self.create_shape(&c.kind, c.press_doc),
             Gesture::Translating(t) => {
+                // The parents are recomputed before the entry is built, so the change of parent
+                // belongs to the undo step of the move (nested-containment, design D3.2).
+                self.reparent_after_move(&t);
                 let entry = Entry::between(&t.snapshot, &self.doc);
                 self.history.record(entry);
             }
@@ -806,17 +812,12 @@ impl Editor {
         groups::ids_of(&self.doc, &groups::unit_of_outermost(&self.doc, id))
     }
 
-    /// The selected shapes, plus the members of the selected Bases, in paint order.
+    /// The selected shapes, closed under descent: every shape they contain, at every depth, in
+    /// paint order (nested-containment, design D4). A container moved with them carries them all
+    /// by the same offset, and a deletion takes the whole subtree.
     fn moving_set(&self) -> BTreeSet<ShapeId> {
-        let mut moving = BTreeSet::new();
-        for id in &self.selection {
-            let Some(s) = self.doc.find(id) else { continue };
-            moving.insert(s.id.clone());
-            if role_of(s) == Role::Container {
-                moving.extend(members_of(&self.doc, &s.id).map(|m| m.id.clone()));
-            }
-        }
-        moving
+        let selected: BTreeSet<ShapeId> = self.selection.iter().cloned().collect();
+        closure(&self.doc, &selected)
     }
 
     fn start_translating(&self, press_doc: Pt) -> Translating {
@@ -844,7 +845,7 @@ impl Editor {
         let mut owners: BTreeMap<ShapeId, usize> = BTreeMap::new();
         let mut parts = Vec::new();
         for s in &self.doc.shapes {
-            let Some(owner) = owner_of(s) else {
+            let Some(owner) = base_owner(&self.doc, s) else {
                 continue;
             };
             let next = owners.len();
@@ -967,6 +968,38 @@ impl Editor {
                 .find(&s.id)
                 .is_some_and(|d| d.x == s.x + t.accepted.x && d.y == s.y + t.accepted.y)
         })
+    }
+
+    /// After the move, every moved shape whose parent did not move with it takes the parent its
+    /// place gives; a shape whose parent moved with it keeps that parent (nested-containment,
+    /// design D3.2). A kind that cannot be contained (the Post-it) never gets a parent.
+    fn reparent_after_move(&mut self, t: &Translating) {
+        for snapshot in &t.snapshot {
+            if snapshot
+                .parent
+                .as_ref()
+                .is_some_and(|p| t.moving.contains(p))
+            {
+                continue;
+            }
+            let Some(shape) = self.doc.find(&snapshot.id).cloned() else {
+                continue;
+            };
+            if !contained(&shape) {
+                continue;
+            }
+            let Some(index) = self.doc.shapes.iter().position(|s| s.id == shape.id) else {
+                continue;
+            };
+            let center = pt(shape.x + shape.w / 2.0, shape.y + shape.h / 2.0);
+            let parent = parent_at(&self.doc, index, center);
+            if parent != shape.parent
+                && let Some(slot) = self.doc.find_mut(&shape.id)
+            {
+                slot.parent = parent;
+                self.dirty.insert(shape.id.clone());
+            }
+        }
     }
 
     fn apply_offset(&mut self, t: &Translating) {

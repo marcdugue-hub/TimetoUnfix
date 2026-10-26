@@ -1533,3 +1533,66 @@ test.describe('The text box of a shape travels in the file', () => {
 		expect(Buffer.from(second.bytes).equals(Buffer.from(first.bytes))).toBe(true)
 	})
 })
+
+test.describe('The parents of an opened document are recomputed', () => {
+	test.beforeEach(async ({ page }) => {
+		await fresh(page)
+		await seed(page, { shapes: [] })
+	})
+
+	/** A file whose Crew bar C lies inside the Base A and holds the parent given. */
+	const fileWith = (parent?: string): Uint8Array =>
+		buildTtufx({
+			document: {
+				shapes: [base('A', 100, 100, 400, 400), { ...bar('C', parent, 200, 280, 200, 40) }],
+			},
+		})
+
+	test('Opening an older file recomputes the parents', async ({ page }) => {
+		const opened = await openFile(page, fileWith())
+		await expect(alert(opened)).toHaveCount(0)
+		expect((await readShape(opened, 'C')).parent).toBe('A')
+		// Dragging the Base by its outline carries the Crew bar.
+		await drag(opened, { x: 100, y: 300 }, { x: 160, y: 300 })
+		expect((await readShape(opened, 'C')).x).toBe(260)
+	})
+
+	test('A parent that names an unknown shape is replaced', async ({ page }) => {
+		const opened = await openFile(page, fileWith('no-such-shape'))
+		await expect(alert(opened)).toHaveCount(0)
+		expect((await readShape(opened, 'C')).parent).toBe('A')
+	})
+
+	test('A parent that the place does not give is replaced', async ({ page }) => {
+		const file = buildTtufx({
+			document: {
+				shapes: [base('A', 100, 100, 200, 200), { ...bar('C', 'A', 800, 800, 200, 40) }],
+			},
+		})
+		const opened = await openFile(page, file)
+		await expect(alert(opened)).toHaveCount(0)
+		expect((await readShape(opened, 'C')).parent ?? null).toBeNull()
+	})
+
+	test('Saving after an open writes the recomputed parents', async ({ page }) => {
+		const opened = await openFile(page, fileWith())
+		const saved = await saveFile(opened)
+		const written = readTtufx(saved.bytes).document
+		const c = written.shapes.find((s) => s.id === 'C')
+		expect(c?.parent).toBe('A')
+	})
+
+	test('The recomputation is not an undo step', async ({ page }) => {
+		const opened = await openFile(page, fileWith())
+		expect(await readHistory(opened)).toEqual({ undo: 0, redo: 0 })
+		await undo(opened)
+		expect(await readShapes(opened)).toHaveLength(2)
+	})
+
+	test('Two saves of an opened document are identical', async ({ page }) => {
+		const opened = await openFile(page, fileWith())
+		const first = await saveFile(opened)
+		const second = await saveFile(opened)
+		expect(Buffer.from(first.bytes).equals(Buffer.from(second.bytes))).toBe(true)
+	})
+})

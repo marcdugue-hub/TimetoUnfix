@@ -140,6 +140,29 @@ test.describe('An avatar is a member shape with a smiley', () => {
 		expect(after.x).toBeCloseTo(before.x + 60, 0)
 	})
 
+	test('An avatar created on a Crew is contained by the Crew', async ({ page }) => {
+		const baseId = await make(page, 'base', HERE)
+		const crewId = await make(page, 'crewBar', HERE)
+		expect((await readShape(page, crewId)).parent).toBe(baseId)
+		const id = await makeAvatar(page)
+		expect((await readShape(page, id)).parent).toBe(crewId)
+	})
+
+	test('An avatar follows its Crew', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{ id: 'C', kind: 'crewBar', x: 400, y: 300, w: 300, h: 44 },
+				avatar('V1', 450, 312, { parent: 'C' }),
+				avatar('V2', 520, 312, { parent: 'C' }),
+			],
+			settings: SETTINGS,
+		})
+		// A point of the bar away from both avatars.
+		await drag(page, { x: 680, y: 322 }, { x: 740, y: 322 })
+		expect(await readShape(page, 'V1')).toMatchObject({ x: 510 })
+		expect(await readShape(page, 'V2')).toMatchObject({ x: 580 })
+	})
+
 	test('An avatar is drawn in front of a Crew', async ({ page }) => {
 		const crewId = await make(page, 'crewCapability', HERE)
 		const id = await makeAvatar(page)

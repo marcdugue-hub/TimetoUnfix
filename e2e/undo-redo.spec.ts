@@ -142,6 +142,44 @@ test.describe('One gesture is one undo step', () => {
 		expect(b.x - (a.x + a.w)).toBeGreaterThanOrEqual(-1e-6)
 	})
 
+	test('Undo restores a nested tree', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 500, 400),
+				{ ...turf('T', 130, 140, 300, 120), parent: 'A' },
+				bar('C', 'T', 180, 170, 200, 40),
+				{ id: 'V', kind: 'avatar', parent: 'C', x: 260, y: 160, w: 20, h: 20 },
+			],
+			settings: { nonOverlap: false },
+		})
+		const before = await readShapes(page)
+		// The left of the outline of the Base, away from the Turf.
+		await drag(page, { x: 100, y: 300 }, { x: 160, y: 340 })
+		expect(await readShape(page, 'V')).toMatchObject({ x: 320, y: 200 })
+		await undo(page)
+		expect(await readShapes(page)).toEqual(before)
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 1 })
+	})
+
+	test('Undo of a move that reparented a shape gives back the former parent', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 300, 300),
+				base('B', 600, 100, 300, 300),
+				bar('C', 'A', 150, 200, 200, 40),
+			],
+			settings: { nonOverlap: false, guides: false },
+		})
+		await drag(page, { x: 250, y: 220 }, { x: 750, y: 220 })
+		expect((await readShape(page, 'C')).parent).toBe('B')
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		await undo(page)
+		expect(await readShape(page, 'C')).toMatchObject({ parent: 'A', x: 150, y: 200 })
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 1 })
+		await redo(page)
+		expect(await readShape(page, 'C')).toMatchObject({ parent: 'B', x: 650, y: 200 })
+	})
+
 	test('Undo of a moved selection is one step', async ({ page }) => {
 		await click(page, A_OUTLINE)
 		await click(page, C_OUTLINE, { shift: true })
@@ -439,6 +477,27 @@ test.describe('Creating and deleting shapes are undo steps', () => {
 		await undo(page)
 		expect(await ids(page)).toEqual(WORLD.shapes.map((x) => x.id))
 		expect(await readShape(page, 'm1')).toMatchObject({ parent: 'A', x: 150, y: 180 })
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 1 })
+	})
+
+	test('Undo of a Crew deletion restores its avatars', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 400, 400),
+				bar('C', 'A', 150, 200, 300, 40),
+				{ id: 'V1', kind: 'avatar', parent: 'C', x: 200, y: 210, w: 20, h: 20 },
+				{ id: 'V2', kind: 'avatar', parent: 'C', x: 250, y: 210, w: 20, h: 20 },
+			],
+		})
+		await click(page, { x: 320, y: 220 })
+		expect(await selectedIds(page)).toEqual(['C'])
+		await page.keyboard.press('Delete')
+		expect(await ids(page)).toEqual(['A'])
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		await undo(page)
+		expect(await ids(page)).toEqual(['A', 'C', 'V1', 'V2'])
+		expect(await readShape(page, 'V1')).toMatchObject({ parent: 'C', x: 200, y: 210 })
+		expect(await readShape(page, 'V2')).toMatchObject({ parent: 'C', x: 250, y: 210 })
 		expect(await readHistory(page)).toEqual({ undo: 0, redo: 1 })
 	})
 

@@ -2,7 +2,7 @@
 //! design D1). One gesture and one region test serve both; the selection is recomputed at each
 //! move and nothing in the document ever changes, so no step is recorded.
 
-use board_model::{Role, ShapeId};
+use board_model::{HitArea, ShapeId};
 
 use super::{BrushKind, Brushing, DRAG_DISTANCE, Editor, Gesture, Pointing, shape_polygon};
 use crate::brush::{Path, Region};
@@ -83,9 +83,9 @@ impl Editor {
             .iter()
             .filter(|s| {
                 let poly = shape_polygon(s);
-                match role_of(s) {
-                    Role::Container => region.touches_outline(&poly),
-                    Role::Member | Role::Free => region.touches_surface(&poly),
+                match role_of(s).hit {
+                    HitArea::Outline => region.touches_outline(&poly),
+                    HitArea::Surface => region.touches_surface(&poly),
                 }
             })
             .map(|s| s.id.clone())

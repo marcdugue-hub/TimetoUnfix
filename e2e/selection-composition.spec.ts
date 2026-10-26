@@ -744,6 +744,46 @@ test.describe('A Base selected with a member carries that member', () => {
 		expect(await boxOf(page, 'F')).toEqual({ x: 700, y: 200, w: 120, h: 40 })
 	})
 
+	test('A Turf carries the Crew it contains when it is aligned', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 200, 100, 600, 500),
+				{ ...turf('T', 300, 200, 200, 120), parent: 'A' },
+				bar('M', 'T', 350, 250, 100, 40),
+				bar('F', undefined, 700, 500, 120, 40),
+			],
+		})
+		// F is the reference (top edge 500); the Turf takes it and carries the Crew.
+		await click(page, { x: 760, y: 520 })
+		await click(page, { x: 480, y: 210 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['F', 'T'])
+		await compose(page, 'alignTop')
+		expect(await boxOf(page, 'T')).toEqual({ x: 300, y: 500, w: 200, h: 120 })
+		expect(await boxOf(page, 'M')).toEqual({ x: 350, y: 550, w: 100, h: 40 })
+		expect((await readShape(page, 'M')).parent).toBe('T')
+	})
+
+	test('A shape carried through two depths is not aligned on its own', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 200, 100, 600, 500),
+				{ ...turf('T', 300, 200, 200, 120), parent: 'A' },
+				bar('M', 'T', 350, 250, 100, 40),
+				bar('F', undefined, 1000, 500, 120, 40),
+			],
+		})
+		await click(page, { x: 400, y: 260 })
+		await click(page, outlineOf(await readShape(page, 'A')), { shift: true })
+		await click(page, { x: 1060, y: 520 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['M', 'A', 'F'])
+		// The reference is A: F takes its left edge, and M keeps its offset from the Turf.
+		await compose(page, 'alignLeft')
+		expect(await boxOf(page, 'A')).toEqual({ x: 200, y: 100, w: 600, h: 500 })
+		expect(await boxOf(page, 'T')).toEqual({ x: 300, y: 200, w: 200, h: 120 })
+		expect(await boxOf(page, 'M')).toEqual({ x: 350, y: 250, w: 100, h: 40 })
+		expect(await boxOf(page, 'F')).toEqual({ x: 200, y: 500, w: 120, h: 40 })
+	})
+
 	test('A member whose Base is not selected is aligned alone', async ({ page }) => {
 		await seed(page, MEMBER)
 		await click(page, { x: 400, y: 300 })
