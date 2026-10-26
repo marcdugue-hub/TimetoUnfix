@@ -9,11 +9,14 @@ import {
 	drag,
 	openEditor,
 	postIt,
+	readHistory,
 	readShape,
 	readShapes,
+	redo,
 	seed,
 	selectedIds,
 	turf,
+	undo,
 } from './helpers'
 
 /** The parent of a shape, or null when the document gives it none. */
@@ -224,5 +227,24 @@ test.describe('The parent of a shape is recomputed when a move ends', () => {
 		expect(await selectedIds(page)).toEqual(['T', 'C'])
 		await drag(page, { x: 390, y: 110 }, { x: 390, y: 210 })
 		expect(await parentOf(page, 'C')).toBe('T')
+	})
+
+	test('The new parent is undone with the move', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 300, 300),
+				base('B', 600, 100, 300, 300),
+				bar('C', 'A', 150, 200, 200, 40),
+			],
+			settings: { nonOverlap: false, guides: false },
+		})
+		await drag(page, { x: 250, y: 220 }, { x: 750, y: 220 })
+		expect(await readShape(page, 'C')).toMatchObject({ parent: 'B', x: 650, y: 200 })
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		await undo(page)
+		expect(await readShape(page, 'C')).toMatchObject({ parent: 'A', x: 150, y: 200 })
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 1 })
+		await redo(page)
+		expect(await readShape(page, 'C')).toMatchObject({ parent: 'B', x: 650, y: 200 })
 	})
 })

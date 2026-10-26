@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import {
 	armTool,
+	avatar,
 	bar,
 	base,
 	click,
@@ -263,6 +264,53 @@ test.describe('Deleting shapes', () => {
 		await page.keyboard.press('Delete')
 		expect(await ids(page)).toEqual(['B', 'C'])
 		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+	})
+
+	test('Deleting a Crew deletes the avatars it contains', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 416, 400),
+				bar('C', 'A', 150, 200, 300, 44),
+				avatar('V1', 180, 190, { parent: 'C' }),
+				avatar('V2', 220, 190, { parent: 'C' }),
+			],
+		})
+		// The right end of the bar, away from both avatars.
+		await click(page, { x: 420, y: 222 })
+		expect(await selectedIds(page)).toEqual(['C'])
+		await page.keyboard.press('Delete')
+		expect(await ids(page)).toEqual(['A'])
+		await expect(page.getByTestId('shape-C')).toHaveCount(0)
+		await expect(page.getByTestId('shape-V1')).toHaveCount(0)
+		await expect(page.getByTestId('shape-V2')).toHaveCount(0)
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+	})
+
+	test('Deleting a Turf deletes its Crews and their avatars', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 500, 450),
+				{ ...turf('T', 130, 160, 400, 150), parent: 'A' },
+				bar('C', 'T', 150, 200, 300, 44),
+				avatar('V', 200, 190, { parent: 'C' }),
+			],
+		})
+		// The top band of the Turf, above the bar and away from the outline of the Base.
+		await click(page, { x: 160, y: 180 })
+		expect(await selectedIds(page)).toEqual(['T'])
+		await page.keyboard.press('Delete')
+		expect(await ids(page)).toEqual(['A'])
+		await expect(page.getByTestId('shape-T')).toHaveCount(0)
+		await expect(page.getByTestId('shape-C')).toHaveCount(0)
+		await expect(page.getByTestId('shape-V')).toHaveCount(0)
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		await undo(page)
+		expect(await readShapes(page)).toEqual([
+			expect.objectContaining({ id: 'A' }),
+			expect.objectContaining({ id: 'T', parent: 'A' }),
+			expect.objectContaining({ id: 'C', parent: 'T' }),
+			expect.objectContaining({ id: 'V', parent: 'C' }),
+		])
 	})
 
 	test('Deleting a member leaves its Base', async ({ page }) => {
