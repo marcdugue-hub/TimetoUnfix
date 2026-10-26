@@ -25,9 +25,9 @@ Order: failing tests first — Rust where no browser is needed, Vitest for the p
 
 ## 4. Core: select all, the arrow step and the cascade
 
-- [ ] 4.1 In `crates/board-core/src/editor.rs`, add the select-all branch to `key_down` (design D1): `a` with `accel`, no Shift and no Alt, sets the selection to every id in paint order, clears the text box, records nothing. Verify with `npm run test:core` (1.2) and `npx playwright test e2e/board-interaction.spec.ts --project=chromium` (the select-all scenarios of 3.1 that need no page change).
-- [ ] 4.2 Add `nudge` and the four arrow keys to `key_down` (design D2): the step from the magnet, the snapshot of the closure, the non-overlap clamp, no guides and no magnet, the parents recomputed, one `Entry::between` per press. Verify the tests of 1.3 and the arrow scenarios of 3.2.
-- [ ] 4.3 Keep the memory of the last paste in the editor (design D4): `PasteRepeat`, the comparison of the fragment and the centre, the cumulative offset of 24, and the drop when the delta of another input reports a change of the document, the two measurements excluded. Verify the tests of 1.4 and `npx playwright test e2e/clipboard.spec.ts --project=chromium` (3.3).
+- [x] 4.1 In `crates/board-core/src/editor.rs`, add the select-all branch to `key_down` (design D1): `a` with `accel`, no Shift and no Alt, sets the selection to every id in paint order, clears the text box, records nothing. Verify with `npm run test:core` (1.2) and `npx playwright test e2e/board-interaction.spec.ts --project=chromium` (the select-all scenarios of 3.1 that need no page change).
+- [x] 4.2 Add `nudge` and the four arrow keys to `key_down` (design D2): the step from the magnet, the snapshot of the closure, the non-overlap clamp, no guides and no magnet, the parents recomputed, one `Entry::between` per press. Verify the tests of 1.3 and the arrow scenarios of 3.2.
+- [x] 4.3 Keep the memory of the last paste in the editor (design D4): `PasteRepeat`, the comparison of the fragment and the centre, the cumulative offset of 24, and the drop when the delta of another input reports a change of the document, the two measurements excluded. Verify the tests of 1.4 and `npx playwright test e2e/clipboard.spec.ts --project=chromium` (3.3).
 
 ## 5. Page: the keys the board owns
 

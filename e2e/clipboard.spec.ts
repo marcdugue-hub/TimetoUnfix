@@ -741,9 +741,14 @@ test.describe('Pasting shapes', () => {
 	test('Paste creates the copied shape at the pointer', async ({ page }) => {
 		await click(page, ON_F1)
 		await copyShortcut(page)
-		for (const zoom of [1, 2]) {
+		// A different document point at each zoom: two pastes at the same centre cascade since
+		// `keyboard-edit`, and this test is about the conversion of the pointer, not the cascade.
+		for (const [zoom, point] of [
+			[1, { x: 600, y: 450 }],
+			[2, { x: 500, y: 400 }],
+		] as const) {
 			await setCamera(page, { x: 300, y: 300, zoom })
-			await hover(page, { x: 600, y: 450 })
+			await hover(page, point)
 			const before = await readShapes(page)
 			await pasteShortcut(page)
 			const [copy] = await addedSince(page, before)
@@ -1124,8 +1129,8 @@ test.describe('Pasting the same copy again cascades', () => {
 		await pasteShortcut(page)
 		const third = await lastPaste(page)
 		expect(await addedSince(page, before)).toHaveLength(3)
-		expect(third.x).toBeCloseTo(P.x - 50, 3)
-		expect(third.y).toBeCloseTo(P.y - 20, 3)
+		expect(first.x).toBeCloseTo(P.x - 50, 3)
+		expect(first.y).toBeCloseTo(P.y - 20, 3)
 		expect(second.x - first.x).toBeCloseTo(24, 3)
 		expect(second.y - first.y).toBeCloseTo(24, 3)
 		expect(third.x - second.x).toBeCloseTo(24, 3)
