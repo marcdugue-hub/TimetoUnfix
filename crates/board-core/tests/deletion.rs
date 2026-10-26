@@ -58,6 +58,27 @@ fn deleting_a_base_deletes_its_members_in_one_step() {
 }
 
 #[test]
+fn deleting_a_turf_deletes_its_crew_and_its_avatar_in_one_step_and_undo_restores_the_tree() {
+    // Three depths: the Turf T holds the Crew bar C, which holds the avatar V. A is the Base.
+    let mut e = editor_free(vec![
+        shape("A", "base", None, (100.0, 100.0, 500.0, 450.0)),
+        shape("T", "turf", Some("A"), (130.0, 160.0, 400.0, 150.0)),
+        shape("C", "crewBar", Some("T"), (150.0, 200.0, 300.0, 44.0)),
+        shape("V", "avatar", Some("C"), (200.0, 190.0, 40.0, 40.0)),
+    ]);
+    let before = e.document().clone();
+    // The top band of the Turf, above the bar and away from the outline of the Base.
+    click(&mut e, 160.0, 180.0);
+    assert_eq!(sel(&e), ["T"]);
+    delete(&mut e);
+    assert_eq!(ids(&e), ["A"]);
+    assert_eq!(e.undo_count(), 1);
+    key(&mut e, "z", accel());
+    assert_eq!(e.document(), &before);
+    assert!(sel(&e).is_empty());
+}
+
+#[test]
 fn deleting_a_member_leaves_its_base_and_the_other_member() {
     let mut e = world();
     click(&mut e, 200.0, 200.0);
