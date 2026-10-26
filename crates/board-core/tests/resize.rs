@@ -570,3 +570,106 @@ fn a_measure_outside_a_resize_changes_nothing() {
     measured(&mut e, 200.0, 500.0);
     assert_eq!(box_of(&e, "P"), before);
 }
+
+// ------------------------------------ the whole tree of a container (nested-copy-resize)
+
+/// The Turf `T` (100, 100, 200, 100) holds the bar `B`, which holds the avatar `V` and the bar
+/// `C`: the tree a resize of a container scales, at depth two.
+fn turf_tree() -> Editor {
+    editor(vec![
+        shape("T", "turf", None, (100.0, 100.0, 200.0, 100.0)),
+        shape("B", "crewBar", Some("T"), (150.0, 120.0, 80.0, 40.0)),
+        shape("V", "avatar", Some("B"), (170.0, 130.0, 20.0, 20.0)),
+        shape("C", "crewBar", Some("B"), (160.0, 135.0, 60.0, 40.0)),
+    ])
+}
+
+/// Selects the Turf of `turf_tree` away from the shapes it holds, with the guides off so that
+/// nothing but the scaling decides where the tree goes.
+fn selected_turf() -> Editor {
+    let mut e = turf_tree();
+    guides_off(&mut e);
+    click(&mut e, 280.0, 110.0);
+    assert_eq!(sel(&e), ["T"]);
+    e
+}
+
+/// The bottom right corner of the Turf of `turf_tree` doubles both sides: 200 by 100 becomes 300
+/// by 150, so both factors are 1.5.
+fn double_the_turf(e: &mut Editor) {
+    drag(e, (300.0, 200.0), (400.0, 250.0));
+    assert_eq!(box_of(e, "T"), (100.0, 100.0, 300.0, 150.0));
+}
+
+#[test]
+fn a_descendant_two_levels_down_takes_both_factors_of_the_container() {
+    let mut e = selected_turf();
+    double_the_turf(&mut e);
+    // The bar the bar holds follows the Turf, and the bar inside it too.
+    assert_eq!(box_of(&e, "B"), (175.0, 130.0, 120.0, 60.0));
+    assert_eq!(box_of(&e, "C"), (190.0, 152.5, 90.0, 60.0));
+}
+
+#[test]
+fn a_descendant_that_cannot_be_resized_keeps_its_box_and_scales_its_center() {
+    let mut e = selected_turf();
+    double_the_turf(&mut e);
+    // The avatar is still 20 by 20; its center was 80 across and 40 down from the Turf, so it is
+    // at 120 across and 60 down from it.
+    assert_eq!(box_of(&e, "V"), (210.0, 150.0, 20.0, 20.0));
+}
+
+#[test]
+fn a_descendant_at_its_minimum_keeps_the_minimum_with_its_scaled_center() {
+    // The Turf holds a wide bar; shrunk to the minimum of its kind, both factors are far below 1.
+    let mut e = editor(vec![
+        shape("T", "turf", None, (100.0, 100.0, 200.0, 100.0)),
+        shape("M", "crewBar", Some("T"), (150.0, 120.0, 100.0, 40.0)),
+    ]);
+    guides_off(&mut e);
+    click(&mut e, 280.0, 110.0);
+    assert_eq!(sel(&e), ["T"]);
+    drag(&mut e, (300.0, 200.0), (-300.0, -300.0));
+    assert_eq!(box_of(&e, "T"), (100.0, 100.0, 40.0, 40.0));
+    // The factors are 0.2 across and 0.4 down: the bar would be 20 by 16, so it keeps the minimum
+    // of its kind and its center is the scaled one.
+    assert_eq!(box_of(&e, "M"), (100.0, 96.0, 40.0, 40.0));
+}
+
+#[test]
+fn a_container_resize_is_one_step_with_every_shape_it_scales() {
+    let mut e = selected_turf();
+    let before = ["T", "B", "C", "V"].map(|id| box_of(&e, id));
+    double_the_turf(&mut e);
+    assert_eq!(e.undo_count(), 1);
+    key(&mut e, "z", accel());
+    assert_eq!(["T", "B", "C", "V"].map(|id| box_of(&e, id)), before);
+}
+
+#[test]
+fn escape_restores_a_container_and_its_whole_tree() {
+    let mut e = selected_turf();
+    let before = ["T", "B", "C", "V"].map(|id| box_of(&e, id));
+    down(&mut e, 300.0, 200.0);
+    for i in 1..=10 {
+        let t = f64::from(i) / 10.0;
+        mv(&mut e, 300.0 + 100.0 * t, 200.0 + 50.0 * t);
+    }
+    assert_ne!(box_of(&e, "C"), before[2]);
+    key(&mut e, "Escape", mods());
+    up(&mut e, 400.0, 250.0);
+    assert_eq!(["T", "B", "C", "V"].map(|id| box_of(&e, id)), before);
+    assert_eq!(e.undo_count(), 0, "a canceled gesture is no step");
+}
+
+#[test]
+fn with_the_member_scaling_off_a_container_resize_leaves_its_tree_still() {
+    let mut e = selected_turf();
+    e.handle(Input::SetScaleMembers {
+        enabled: false,
+        t: 0.0,
+    });
+    let before = ["B", "C", "V"].map(|id| box_of(&e, id));
+    double_the_turf(&mut e);
+    assert_eq!(["B", "C", "V"].map(|id| box_of(&e, id)), before);
+}

@@ -9,6 +9,7 @@ import {
 	click,
 	createShape,
 	drag,
+	duplicateShortcut,
 	editingId,
 	fontFamilyOf,
 	fontSizeOf,
@@ -237,6 +238,39 @@ test.describe('Opening a document in a new window', () => {
 		const opened = await openFile(page, file.bytes, file.name)
 		await expect(alert(opened)).toHaveCount(0)
 		expect(await readDocument(opened)).toEqual(saved)
+	})
+
+	test('A copied nested tree survives a save and an open', async ({ page }) => {
+		// The tree sits at the top left corner of the Turf: the duplicate is 24 down and right, so
+		// the centres of the originals stay outside it and the parents of an opened document are
+		// recomputed back to the same ones (nested-containment).
+		await seed(page, {
+			shapes: [
+				turf('T', 100, 100, 300, 100),
+				{ id: 'C', kind: 'crewBar', parent: 'T', x: 100, y: 100, w: 40, h: 40 },
+				{ id: 'V', kind: 'avatar', parent: 'C', x: 100, y: 100, w: 20, h: 20 },
+			],
+		})
+		// A point of the Turf, away from the bar it holds.
+		await click(page, { x: 350, y: 150 })
+		expect(await selectedIds(page)).toEqual(['T'])
+		await duplicateShortcut(page)
+		const saved = await readDocument(page)
+		expect(saved.shapes).toHaveLength(6)
+		const file = await saveFile(page)
+		const opened = await openFile(page, file.bytes, file.name)
+		const reopened = await readDocument(opened)
+		// Both trees come back with their ids, sizes, positions and parents: each bar under its
+		// own Turf, each avatar under its own bar.
+		expect(reopened.shapes).toEqual(saved.shapes)
+		const turfs = reopened.shapes.filter((s) => s.kind === 'turf')
+		expect(turfs).toHaveLength(2)
+		for (const t of turfs) {
+			const bar = reopened.shapes.find((s) => s.parent === t.id && s.kind === 'crewBar')
+			expect(bar).toBeDefined()
+			const avatar = reopened.shapes.find((s) => s.parent === bar?.id && s.kind === 'avatar')
+			expect(avatar).toBeDefined()
+		}
 	})
 
 	test('Fractional positions are exact', async ({ page }) => {

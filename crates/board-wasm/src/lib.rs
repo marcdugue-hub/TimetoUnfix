@@ -134,14 +134,9 @@ impl Board {
     }
 
     /// The clipboard text of the selection, or nothing when nothing is selected. Copying changes
-    /// nothing in the session.
+    /// nothing in the session; the page's cut writes this text and then deletes the selection.
     pub fn copy_text(&self) -> Option<String> {
         file::copy_text(&self.editor)
-    }
-
-    /// The clipboard text of a cut: the selection and every shape the deletion will remove.
-    pub fn cut_text(&self) -> Option<String> {
-        file::cut_text(&self.editor)
     }
 
     /// Adds an asset to the session and returns its identity (the SHA-256 of its bytes).

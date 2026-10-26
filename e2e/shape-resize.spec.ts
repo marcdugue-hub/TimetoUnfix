@@ -563,7 +563,7 @@ async function selectBaseA(page: Page): Promise<void> {
 	expect(await selectedIds(page)).toEqual(['A'])
 }
 
-test.describe('The members of a Base are scaled with it', () => {
+test.describe('The shapes a container holds are scaled with it', () => {
 	test('Members grow with the Base', async ({ page }) => {
 		await seed(page, MEMBERS)
 		await selectBaseA(page)
@@ -579,7 +579,7 @@ test.describe('The members of a Base are scaled with it', () => {
 		})
 	})
 
-	test('A grandchild keeps its size and place', async ({ page }) => {
+	test('A grandchild scales with its container', async ({ page }) => {
 		await seed(page, {
 			shapes: [
 				base('A', 100, 100, 200, 200),
@@ -592,8 +592,49 @@ test.describe('The members of a Base are scaled with it', () => {
 		await drag(page, { x: 300, y: 300 }, { x: 500, y: 500 })
 		expect(await readShape(page, 'A')).toMatchObject({ x: 100, y: 100, w: 400, h: 400 })
 		expect(await readShape(page, 'T')).toMatchObject({ x: 140, y: 160, w: 200, h: 100 })
-		// The scaling of a subtree belongs to `nested-copy-resize`: the Crew stays as it is.
-		expect(await readShape(page, 'C')).toMatchObject({ x: 130, y: 140, w: 60, h: 20 })
+		// The bar two levels down takes both factors at the same relative place in the Turf.
+		expect(await readShape(page, 'C')).toMatchObject({ x: 160, y: 180, w: 120, h: 40 })
+	})
+
+	test('Resizing a Turf scales its Crews and moves their avatars', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				turf('T', 100, 100, 200, 100),
+				{ id: 'B', kind: 'crewBar', parent: 'T', x: 150, y: 120, w: 80, h: 40 },
+				{ id: 'V', kind: 'avatar', parent: 'B', x: 170, y: 130, w: 20, h: 20 },
+			],
+		})
+		// A point of the Turf above the bar it holds.
+		await click(page, { x: 280, y: 110 })
+		expect(await selectedIds(page)).toEqual(['T'])
+		// The bottom right corner doubles both sides: the Turf is 400 by 200 at (100, 100).
+		await drag(page, { x: 300, y: 200 }, { x: 500, y: 300 })
+		expect(await readShape(page, 'T')).toMatchObject({ x: 100, y: 100, w: 400, h: 200 })
+		expect(await readShape(page, 'B')).toMatchObject({ x: 200, y: 140, w: 160, h: 80 })
+		const v = await readShape(page, 'V')
+		expect(v).toMatchObject({ w: 20, h: 20 })
+		// Its distance from the center of the Turf, which was 20 across and 10 down, is doubled.
+		expect(v.x + v.w / 2 - 300).toBeCloseTo(-40, 6)
+		expect(v.y + v.h / 2 - 200).toBeCloseTo(-20, 6)
+	})
+
+	test('A Crew resized alone scales its avatars', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{ id: 'C', kind: 'crewBar', x: 300, y: 300, w: 100, h: 40 },
+				{ id: 'V', kind: 'avatar', parent: 'C', x: 320, y: 310, w: 20, h: 20 },
+			],
+		})
+		await click(page, { x: 380, y: 320 })
+		expect(await selectedIds(page)).toEqual(['C'])
+		// The bottom right corner doubles both sides: the bar is 200 by 80 at (300, 300).
+		await drag(page, { x: 400, y: 340 }, { x: 500, y: 380 })
+		expect(await readShape(page, 'C')).toMatchObject({ x: 300, y: 300, w: 200, h: 80 })
+		const v = await readShape(page, 'V')
+		expect(v).toMatchObject({ w: 20, h: 20 })
+		// Its center was 30 across and 20 down from the corner of the bar: both are doubled.
+		expect(v.x + v.w / 2).toBeCloseTo(360, 6)
+		expect(v.y + v.h / 2).toBeCloseTo(340, 6)
 	})
 
 	test('Members keep their position relative to the Base', async ({ page }) => {
@@ -672,6 +713,26 @@ test.describe('The members of a Base are scaled with it', () => {
 		await pressEscape(page)
 		await release(page)
 		expect(await Promise.all(['A', 'L', 'V'].map((id) => readShape(page, id)))).toEqual(before)
+	})
+
+	test('Escape restores a Turf and its tree', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				turf('T', 100, 100, 200, 100),
+				{ id: 'B', kind: 'crewBar', parent: 'T', x: 150, y: 120, w: 80, h: 40 },
+				{ id: 'V', kind: 'avatar', parent: 'B', x: 170, y: 130, w: 20, h: 20 },
+			],
+		})
+		await click(page, { x: 280, y: 110 })
+		expect(await selectedIds(page)).toEqual(['T'])
+		const before = await Promise.all(['T', 'B', 'V'].map((id) => readShape(page, id)))
+		await press(page, { x: 300, y: 200 })
+		await moveTo(page, { x: 420, y: 290 })
+		expect((await readShape(page, 'B')).w).toBeGreaterThan(80)
+		await pressEscape(page)
+		await release(page)
+		expect(await Promise.all(['T', 'B', 'V'].map((id) => readShape(page, id)))).toEqual(before)
+		expect((await readHistory(page)).undo).toBe(0)
 	})
 
 	test('Members of another Base do not move', async ({ page }) => {
@@ -754,6 +815,24 @@ test.describe('The member scaling is a document setting', () => {
 		expect(await readShape(page, 'A')).toMatchObject({ x: 100, y: 100, w: 300, h: 250 })
 		expect(await readShape(page, 'L')).toMatchObject({ x: 150, y: 150, w: 100, h: 40 })
 		expect(await readShape(page, 'V')).toMatchObject({ x: 200, y: 150, w: 20, h: 20 })
+	})
+
+	test('With the setting off a resized Turf leaves its tree still', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				turf('T', 100, 100, 200, 100),
+				{ id: 'B', kind: 'crewBar', parent: 'T', x: 150, y: 120, w: 80, h: 40 },
+				{ id: 'V', kind: 'avatar', parent: 'B', x: 170, y: 130, w: 20, h: 20 },
+			],
+		})
+		await scaleSwitch(page).click()
+		await expect(scaleSwitch(page)).toHaveAttribute('aria-checked', 'false')
+		await click(page, { x: 280, y: 110 })
+		expect(await selectedIds(page)).toEqual(['T'])
+		await drag(page, { x: 300, y: 200 }, { x: 500, y: 300 })
+		expect(await readShape(page, 'T')).toMatchObject({ x: 100, y: 100, w: 400, h: 200 })
+		expect(await readShape(page, 'B')).toMatchObject({ x: 150, y: 120, w: 80, h: 40 })
+		expect(await readShape(page, 'V')).toMatchObject({ x: 170, y: 130, w: 20, h: 20 })
 	})
 
 	test('Turning it on moves nothing', async ({ page }) => {
@@ -1002,6 +1081,38 @@ test.describe('The text box of a shape scales with the shape', () => {
 		expect(avatar.textBox).toEqual({ x: 0, y: 24, w: 40, h: 10.4 })
 		expect(avatar.x).toBeCloseTo(510, 6)
 		expect(avatar.y).toBeCloseTo(510, 6)
+	})
+
+	test('The name box follows an avatar scaled by a Turf', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				turf('T', 100, 100, 200, 100),
+				{ id: 'B', kind: 'crewBar', parent: 'T', x: 150, y: 120, w: 80, h: 40 },
+				{
+					id: 'V',
+					kind: 'avatar',
+					parent: 'B',
+					x: 170,
+					y: 130,
+					w: 20,
+					h: 20,
+					text: 'Alice',
+					textBox: { x: 0, y: 24, w: 40, h: 10.4 },
+				},
+			],
+		})
+		await click(page, { x: 280, y: 110 })
+		expect(await selectedIds(page)).toEqual(['T'])
+		await drag(page, { x: 300, y: 200 }, { x: 500, y: 300 })
+		const avatar = await readShape(page, 'V')
+		// The avatar keeps its size as the Turf scales the bar it holds, and its name box keeps its
+		// offset from the disc, in document units.
+		expect(avatar).toMatchObject({ w: 20, h: 20, textBox: { x: 0, y: 24, w: 40, h: 10.4 } })
+		expect(avatar.x + avatar.w / 2).toBeCloseTo(260, 6)
+		expect(avatar.y + avatar.h / 2).toBeCloseTo(180, 6)
+		const box = resolvedBox(avatar)
+		expect(box.x - avatar.x).toBeCloseTo(0, 6)
+		expect(box.y - avatar.y).toBeCloseTo(24, 6)
 	})
 
 	test('A shape narrowed keeps its box inside', async ({ page }) => {

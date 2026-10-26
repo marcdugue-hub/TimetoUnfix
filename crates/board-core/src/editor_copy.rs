@@ -10,7 +10,7 @@ use crate::geometry::{Poly, Pt, polygon_bounds, pt, translate};
 use crate::groups;
 use crate::history::{Entry, Op};
 use crate::ids::{issue_group_id, issue_id};
-use crate::membership::{children_of, closure, contained, is_base};
+use crate::membership::{closure, contained, is_base};
 use crate::placement::place;
 
 /// Where a duplicate lands from its originals, in document units (`clipboard`, Duplicating the
@@ -26,26 +26,14 @@ enum Anchor {
 }
 
 impl Editor {
-    /// What a copy puts on the clipboard: the selected shapes and the direct children of the
-    /// selected Bases, in paint order, as it does today. It changes nothing. A copy of a Turf or a
-    /// Crew copies it alone: the copy of a subtree belongs to `nested-copy-resize` (design D6).
+    /// The shapes a copy holds: every selected shape with everything it contains, at every depth,
+    /// in paint order (`membership::closure`). A Crew brings its avatars, a Turf its Crews and
+    /// their avatars, and a shape selected together with one of its ancestors is copied once.
     ///
     /// The ids are local to the fragment (`c0`, `c1`, ... in paint order), so that the clipboard
-    /// holds no id that the document issued; a parent outside the fragment is dropped.
+    /// holds no id that the document issued; a parent outside the fragment is dropped. The cut
+    /// carries the same set: the page copies and then deletes what the fragment holds.
     pub fn copy_fragment(&self) -> Option<Fragment> {
-        let mut copied: BTreeSet<ShapeId> = self.selection.iter().cloned().collect();
-        for id in &self.selection {
-            if self.doc.find(id).is_some_and(is_base) {
-                copied.extend(children_of(&self.doc, id).map(|c| c.id.clone()));
-            }
-        }
-        self.fragment_of(&copied)
-    }
-
-    /// What a cut puts on the clipboard: every shape it is about to delete, so that a cut loses
-    /// nothing (design D6). A cut deletes the whole subtree, so the fragment holds the closure of
-    /// the selection, at every depth.
-    pub fn cut_fragment(&self) -> Option<Fragment> {
         let selected: BTreeSet<ShapeId> = self.selection.iter().cloned().collect();
         self.fragment_of(&closure(&self.doc, &selected))
     }
@@ -186,21 +174,16 @@ impl Editor {
         move_all(&mut copies, dx, dy);
 
         // 3. A group that holds a Base keeps its distance from the other Bases when the rule is
-        // on. The place found is the place recorded, so redo does not search again.
+        // on. The footprint is the outline of every copied Base and every copy that belongs to it
+        // at any depth, read from the copies' own parents (`nested-copy-resize`, design D3). The
+        // place found is the place recorded, so redo does not search again.
         if self.doc.settings.non_overlap {
-            let bases: BTreeSet<&ShapeId> = copies
-                .iter()
-                .filter(|c| is_base(c))
-                .map(|c| &c.id)
-                .collect();
             let footprint: Vec<Poly> = copies
                 .iter()
-                .filter(|c| {
-                    bases.contains(&c.id) || c.parent.as_ref().is_some_and(|p| bases.contains(p))
-                })
+                .filter(|c| copy_base_of(&copies, c).is_some())
                 .map(shape_polygon)
                 .collect();
-            if !bases.is_empty() {
+            if copies.iter().any(is_base) {
                 let from = center_of(&footprint);
                 let at = place(
                     from,
@@ -231,23 +214,41 @@ impl Editor {
             });
         }
 
-        // 5. A copy that can be contained and has no parent among the copies takes the parent its
+        // 5. A parent is kept only when the copy can have it: it is another copy, drawn before it
+        // in the paint order, and its definition contains (`nested-copy-resize`, design D2). A
+        // copy that can be contained and has no parent among the copies takes the parent its
         // place gives: the topmost container drawn below its center, at any depth.
+        let at: BTreeMap<ShapeId, usize> = self
+            .doc
+            .shapes
+            .iter()
+            .enumerate()
+            .map(|(i, s)| (s.id.clone(), i))
+            .collect();
         for (copy, op) in copies.iter().zip(&mut ops) {
             if definition(&copy.kind).is_none() {
                 continue;
             }
-            if copy.parent.is_some() || !contained(copy) {
-                continue;
-            }
-            let center = center_of(&[shape_polygon(copy)]);
-            let index = self
-                .doc
-                .shapes
-                .iter()
-                .position(|s| s.id == copy.id)
-                .unwrap_or(0);
-            let parent = crate::membership::parent_for(&self.doc, index, center);
+            let kept = copy.parent.as_ref().is_some_and(|parent| {
+                let (Some(parent_at), Some(mine)) = (at.get(parent), at.get(&copy.id)) else {
+                    return false;
+                };
+                parent_at < mine
+                    && self
+                        .doc
+                        .shapes
+                        .get(*parent_at)
+                        .is_some_and(crate::membership::contains)
+            });
+            let parent = if !contained(copy) {
+                None
+            } else if kept {
+                copy.parent.clone()
+            } else {
+                let center = center_of(&[shape_polygon(copy)]);
+                let index = at.get(&copy.id).copied().unwrap_or(0);
+                crate::membership::parent_for(&self.doc, index, center)
+            };
             if let Some(slot) = self.doc.find_mut(&copy.id) {
                 slot.parent = parent.clone();
             }
@@ -299,6 +300,22 @@ impl Editor {
         }
         self.order_dirty = true;
     }
+}
+
+/// The copy of the Base a copy belongs to: the copy itself when it is a Base, the nearest copied
+/// Base ancestor otherwise, and none when the copy has no copied Base above it. A walk of the
+/// copies' own parents, so that a copy twice removed still counts in the group that the non-overlap
+/// rule moves (`nested-copy-resize`, design D3).
+fn copy_base_of(copies: &[Shape], copy: &Shape) -> Option<ShapeId> {
+    let mut current = copy;
+    for _ in 0..=copies.len() {
+        if is_base(current) {
+            return Some(current.id.clone());
+        }
+        let parent = current.parent.as_ref()?;
+        current = copies.iter().find(|c| &c.id == parent)?;
+    }
+    None
 }
 
 /// The center of the box that holds all the polygons.
