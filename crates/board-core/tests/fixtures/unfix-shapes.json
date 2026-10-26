@@ -27,7 +27,7 @@
     {
       "type": "setTool",
       "kind": "forumRegional",
-      "t": 578.5
+      "t": 396.70000000298023
     },
     {
       "type": "pointerDown",
@@ -41,7 +41,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 592.3999999985099
+      "t": 409.70000000298023
     },
     {
       "type": "pointerUp",
@@ -55,12 +55,12 @@
         "meta": false,
         "accel": false
       },
-      "t": 592.3999999985099
+      "t": 409.70000000298023
     },
     {
       "type": "setTool",
       "kind": "crewPlatform",
-      "t": 662.1000000014901
+      "t": 464.70000000298023
     },
     {
       "type": "pointerDown",
@@ -74,7 +74,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 675.6000000014901
+      "t": 476.80000000447035
     },
     {
       "type": "pointerUp",
@@ -88,12 +88,12 @@
         "meta": false,
         "accel": false
       },
-      "t": 675.6000000014901
+      "t": 476.80000000447035
     },
     {
       "type": "setTool",
       "kind": "turfTeamOfTeams",
-      "t": 727.3999999985099
+      "t": 513
     },
     {
       "type": "pointerDown",
@@ -107,7 +107,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 741.5
+      "t": 525.9000000059605
     },
     {
       "type": "pointerUp",
@@ -121,12 +121,12 @@
         "meta": false,
         "accel": false
       },
-      "t": 741.5
+      "t": 525.9000000059605
     },
     {
       "type": "setTool",
       "kind": "baseStronglyAligned",
-      "t": 792.1000000014901
+      "t": 561.5
     },
     {
       "type": "pointerDown",
@@ -140,7 +140,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 804.8999999985099
+      "t": 573.4000000059605
     },
     {
       "type": "pointerUp",
@@ -154,7 +154,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 804.8999999985099
+      "t": 573.5
     },
     {
       "type": "pointerDown",
@@ -168,7 +168,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 834.1000000014901
+      "t": 593.2000000029802
     },
     {
       "type": "pointerUp",
@@ -182,7 +182,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 834.1000000014901
+      "t": 593.2000000029802
     },
     {
       "type": "keyDown",
@@ -194,13 +194,13 @@
         "meta": false,
         "accel": false
       },
-      "t": 845.6000000014901
+      "t": 603.5
     },
     {
       "type": "commitText",
       "text": "Ops",
       "minHeight": 0,
-      "t": 891.3000000044703
+      "t": 649.9000000059605
     },
     {
       "type": "keyUp",
@@ -212,7 +212,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 899.3999999985099
+      "t": 657.8000000044703
     },
     {
       "type": "pointerDown",
@@ -226,7 +226,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 928.2000000029802
+      "t": 677.7000000029802
     },
     {
       "type": "pointerMove",
@@ -239,7 +239,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 931.2000000029802
+      "t": 680.6000000014901
     },
     {
       "type": "pointerMove",
@@ -252,7 +252,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 941.3999999985099
+      "t": 693.2000000029802
     },
     {
       "type": "pointerMove",
@@ -265,7 +265,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 967.8999999985099
+      "t": 719
     },
     {
       "type": "pointerMove",
@@ -278,7 +278,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 973.1000000014901
+      "t": 729.2000000029802
     },
     {
       "type": "pointerMove",
@@ -291,7 +291,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 990.8999999985099
+      "t": 743.4000000059605
     },
     {
       "type": "pointerMove",
@@ -304,7 +304,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1011
+      "t": 762.5
     },
     {
       "type": "pointerMove",
@@ -317,7 +317,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1024.8999999985099
+      "t": 776.7000000029802
     },
     {
       "type": "pointerMove",
@@ -330,7 +330,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1040.5
+      "t": 795.7000000029802
     },
     {
       "type": "pointerMove",
@@ -343,7 +343,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1060
+      "t": 811.9000000059605
     },
     {
       "type": "pointerMove",
@@ -356,7 +356,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1074.3000000044703
+      "t": 826.6000000014901
     },
     {
       "type": "pointerMove",
@@ -369,7 +369,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1094.2000000029802
+      "t": 845.4000000059605
     },
     {
       "type": "pointerMove",
@@ -382,7 +382,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1107.3000000044703
+      "t": 860
     },
     {
       "type": "pointerUp",
@@ -396,7 +396,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1129.8999999985099
+      "t": 882
     },
     {
       "type": "pointerDown",
@@ -410,7 +410,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1161.1000000014901
+      "t": 912.5
     },
     {
       "type": "pointerMove",
@@ -423,7 +423,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1163.8000000044703
+      "t": 915.1000000014901
     },
     {
       "type": "pointerMove",
@@ -436,7 +436,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1177.6000000014901
+      "t": 932.5
     },
     {
       "type": "pointerMove",
@@ -449,7 +449,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1191.6000000014901
+      "t": 945.5
     },
     {
       "type": "pointerMove",
@@ -462,7 +462,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1206.2000000029802
+      "t": 960.1000000014901
     },
     {
       "type": "pointerMove",
@@ -475,7 +475,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1226.5
+      "t": 979
     },
     {
       "type": "pointerMove",
@@ -488,7 +488,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1241.2000000029802
+      "t": 993.3000000044703
     },
     {
       "type": "pointerMove",
@@ -501,7 +501,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1257.6000000014901
+      "t": 1013.7000000029802
     },
     {
       "type": "pointerMove",
@@ -514,7 +514,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1276.7000000029802
+      "t": 1027.1000000014901
     },
     {
       "type": "pointerMove",
@@ -527,7 +527,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1293.8000000044703
+      "t": 1045.5
     },
     {
       "type": "pointerMove",
@@ -540,7 +540,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1306.8000000044703
+      "t": 1062.1000000014901
     },
     {
       "type": "pointerMove",
@@ -553,7 +553,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1326.6000000014901
+      "t": 1079.7000000029802
     },
     {
       "type": "pointerMove",
@@ -566,7 +566,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1341.6000000014901
+      "t": 1093.4000000059605
     },
     {
       "type": "pointerUp",
@@ -580,12 +580,12 @@
         "meta": false,
         "accel": false
       },
-      "t": 1362.5
+      "t": 1115.3000000044703
     },
     {
       "type": "setMemberNonOverlap",
       "enabled": false,
-      "t": 1411.3999999985099
+      "t": 1161.3000000044703
     },
     {
       "type": "pointerDown",
@@ -599,7 +599,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1442.1000000014901
+      "t": 1195.3000000044703
     },
     {
       "type": "pointerMove",
@@ -612,7 +612,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1445.6000000014901
+      "t": 1198.8000000044703
     },
     {
       "type": "pointerMove",
@@ -625,7 +625,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1462.3999999985099
+      "t": 1217
     },
     {
       "type": "pointerMove",
@@ -638,7 +638,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1477.2000000029802
+      "t": 1226
     },
     {
       "type": "pointerMove",
@@ -651,7 +651,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1487.8000000044703
+      "t": 1244.4000000059605
     },
     {
       "type": "pointerMove",
@@ -664,7 +664,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1510.2000000029802
+      "t": 1263
     },
     {
       "type": "pointerMove",
@@ -677,7 +677,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1522.8000000044703
+      "t": 1279.1000000014901
     },
     {
       "type": "pointerMove",
@@ -690,7 +690,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1545.3000000044703
+      "t": 1295.8000000044703
     },
     {
       "type": "pointerMove",
@@ -703,7 +703,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1559.7000000029802
+      "t": 1312.2000000029802
     },
     {
       "type": "pointerMove",
@@ -716,7 +716,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1576.5
+      "t": 1329.3000000044703
     },
     {
       "type": "pointerMove",
@@ -729,7 +729,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1594.2000000029802
+      "t": 1344.2000000029802
     },
     {
       "type": "pointerMove",
@@ -742,7 +742,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1606.2000000029802
+      "t": 1361.7000000029802
     },
     {
       "type": "pointerMove",
@@ -755,7 +755,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1627.6000000014901
+      "t": 1379.3000000044703
     },
     {
       "type": "pointerUp",
@@ -769,12 +769,12 @@
         "meta": false,
         "accel": false
       },
-      "t": 1643.6000000014901
+      "t": 1396
     },
     {
       "type": "setMemberNonOverlap",
       "enabled": true,
-      "t": 1672.6000000014901
+      "t": 1429.7000000029802
     },
     {
       "type": "keyDown",
@@ -786,7 +786,7 @@
         "meta": true,
         "accel": true
       },
-      "t": 1683.3000000044703
+      "t": 1440.7000000029802
     },
     {
       "type": "keyDown",
@@ -798,7 +798,7 @@
         "meta": true,
         "accel": true
       },
-      "t": 1683.7000000029802
+      "t": 1441
     },
     {
       "type": "keyUp",
@@ -810,55 +810,7 @@
         "meta": true,
         "accel": true
       },
-      "t": 1689.3000000044703
-    },
-    {
-      "type": "keyUp",
-      "key": "Meta",
-      "mods": {
-        "shift": false,
-        "alt": false,
-        "ctrl": false,
-        "meta": false,
-        "accel": false
-      },
-      "t": 1690.3000000044703
-    },
-    {
-      "type": "keyDown",
-      "key": "Meta",
-      "mods": {
-        "shift": false,
-        "alt": false,
-        "ctrl": false,
-        "meta": true,
-        "accel": true
-      },
-      "t": 1695.8000000044703
-    },
-    {
-      "type": "keyDown",
-      "key": "z",
-      "mods": {
-        "shift": false,
-        "alt": false,
-        "ctrl": false,
-        "meta": true,
-        "accel": true
-      },
-      "t": 1696.1000000014901
-    },
-    {
-      "type": "keyUp",
-      "key": "z",
-      "mods": {
-        "shift": false,
-        "alt": false,
-        "ctrl": false,
-        "meta": true,
-        "accel": true
-      },
-      "t": 1701.8000000044703
+      "t": 1447
     },
     {
       "type": "keyUp",
@@ -870,7 +822,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1702.3999999985099
+      "t": 1448
     },
     {
       "type": "keyDown",
@@ -882,7 +834,55 @@
         "meta": true,
         "accel": true
       },
-      "t": 1707.2000000029802
+      "t": 1454
+    },
+    {
+      "type": "keyDown",
+      "key": "z",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1454.3000000044703
+    },
+    {
+      "type": "keyUp",
+      "key": "z",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1460.1000000014901
+    },
+    {
+      "type": "keyUp",
+      "key": "Meta",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1461.3000000044703
+    },
+    {
+      "type": "keyDown",
+      "key": "Meta",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1466.9000000059605
     },
     {
       "type": "keyDown",
@@ -894,7 +894,7 @@
         "meta": true,
         "accel": true
       },
-      "t": 1707.8999999985099
+      "t": 1467.6000000014901
     },
     {
       "type": "keyDown",
@@ -906,7 +906,7 @@
         "meta": true,
         "accel": true
       },
-      "t": 1708.1000000014901
+      "t": 1467.7000000029802
     },
     {
       "type": "keyUp",
@@ -918,7 +918,7 @@
         "meta": true,
         "accel": true
       },
-      "t": 1714
+      "t": 1473.6000000014901
     },
     {
       "type": "keyUp",
@@ -930,7 +930,7 @@
         "meta": true,
         "accel": true
       },
-      "t": 1714.6000000014901
+      "t": 1474.2000000029802
     },
     {
       "type": "keyUp",
@@ -942,7 +942,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1714.7000000029802
+      "t": 1474.4000000059605
     }
   ],
   "expected": {
@@ -969,8 +969,8 @@
         {
           "id": "baseStronglyAligned-3",
           "kind": "baseStronglyAligned",
-          "x": 89.60797395387777,
-          "y": 515.6810418448899,
+          "x": 1132,
+          "y": 100,
           "w": 416,
           "h": 400,
           "rotation": 0
