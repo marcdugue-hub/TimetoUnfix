@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
+import { dictionaries, type Key } from '../src/i18n'
 import {
 	base,
 	buildTtufx,
@@ -28,7 +29,7 @@ const name = (page: Page, testId: string) => page.getByTestId(testId).getAttribu
 const FRENCH = {
 	open: 'Ouvrir',
 	save: 'Enregistrer',
-	base: 'Base intégrée',
+	base: 'Base fortement alignée',
 	crew: 'Crew gouvernance',
 	forum: 'Forum régional',
 	postIt: 'Post-it',
@@ -43,7 +44,7 @@ const FRENCH = {
 const ENGLISH = {
 	open: 'Open',
 	save: 'Save',
-	base: 'Fully Integrated Base',
+	base: 'Strongly Aligned Base',
 	crew: 'Governance Crew',
 	forum: 'Regional Forum',
 	postIt: 'Post-it',
@@ -67,7 +68,7 @@ async function expectLabels(page: Page, labels: typeof FRENCH): Promise<void> {
 	expect(await name(page, 'snap-toggle')).toBe(labels.snap)
 	expect(await name(page, 'guides-toggle')).toBe(labels.guides)
 	expect(await name(page, 'language-button')).toBe(labels.language)
-	expect(await name(page, 'palette-base')).toBe(labels.base)
+	expect(await name(page, 'palette-baseStronglyAligned')).toBe(labels.base)
 	expect(await name(page, 'palette-crewGovernance')).toBe(labels.crew)
 	expect(await name(page, 'palette-forumRegional')).toBe(labels.forum)
 	expect(await name(page, 'palette-postIt')).toBe(labels.postIt)
@@ -157,8 +158,26 @@ test.describe('unFIX terms are not translated', () => {
 
 	test('Base and Turf keep their names', async ({ page }) => {
 		await openEditor(page)
-		expect(await name(page, 'palette-base')).toContain('Base')
-		expect(await name(page, 'palette-turf')).toBe('Turf')
+		expect(await name(page, 'palette-baseStronglyAligned')).toContain('Base')
+		expect(await name(page, 'palette-turfTeamOfTeams')).toContain('Turf')
+		expect(await name(page, 'palette-turfTeamOfTeams')).toBe('Turf Team of Teams')
+	})
+
+	test('The Turf type names keep the term', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, {
+			shapes: [{ id: 'T', kind: 'turfTeamOfTeams', x: 300, y: 200, w: 393, h: 112 }],
+		})
+		await click(page, { x: 400, y: 212 })
+		const names = await page
+			.getByTestId('shape-toolbar')
+			.locator('button[data-testid^="turf-kind-"]')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label') ?? ''))
+		expect(names.map((n) => n.includes('Turf'))).toEqual([true, true, true, true])
+		// The type words of `unfix/05-base-turf-gouvernance.md` stay in English.
+		for (const word of ['Team of Teams', 'House', 'Product Area', 'Business Unit']) {
+			expect(names.some((n) => n.includes(word))).toBe(true)
+		}
 	})
 
 	test('Crew keeps its name inside a translated phrase', async ({ page }) => {
@@ -185,6 +204,13 @@ test.describe('unFIX terms are not translated', () => {
 					.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label')))
 				expect(names).toHaveLength(25)
 				expect(new Set(names).size).toBe(25)
+				// The 32 kinds: the 25 tiles and the seven kinds the toolbars and the files reach.
+				const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
+				expect(kinds).toHaveLength(32)
+				const language = (await page.locator('html').getAttribute('lang')) === 'fr' ? 'fr' : 'en'
+				const all = kinds.map((d) => dictionaries[language][d.nameKey as Key])
+				for (const name of all) expect((name ?? '').trim()).not.toBe('')
+				expect(new Set(all).size).toBe(32)
 			})
 		})
 	}
@@ -198,9 +224,9 @@ test.describe('The document holds no interface text', () => {
 			const page = await context.newPage()
 			await openEditor(page)
 			await seed(page, { shapes: [] })
-			await createShape(page, 'base', { x: 400, y: 350 })
+			await createShape(page, 'baseStronglyAligned', { x: 400, y: 350 })
 			await createShape(page, 'crewBar', { x: 400, y: 350 })
-			await createShape(page, 'turf', { x: 900, y: 600 })
+			await createShape(page, 'turfTeamOfTeams', { x: 900, y: 600 })
 			documents.push(await readDocument(page))
 			await context.close()
 		}
@@ -370,8 +396,15 @@ test.describe('The Base toolbar names are translated', () => {
 			const labels = await typeNames(page)
 			expect(labels).toEqual(names)
 			expect(new Set(labels).size).toBe(4)
-			for (const [i, kind] of BASE_KIND_KEYS.entries()) {
-				expect(await page.getByTestId(`palette-${kind}`).getAttribute('aria-label')).toBe(labels[i])
+			// Only the Strongly Aligned Base has a tile: the three other types are reached from the
+			// toolbar, and their names live in the dictionaries like the fourth (spec `icon-toolbar`).
+			for (const kind of BASE_KIND_KEYS) {
+				const tile = page.getByTestId(`palette-${kind}`)
+				if (kind === 'baseStronglyAligned') {
+					expect(await tile.getAttribute('aria-label')).toBe(labels[1])
+				} else {
+					await expect(tile, kind).toHaveCount(0)
+				}
 			}
 			await chooseLanguage(page, names === BASE_TYPE_NAMES_EN ? 'fr' : 'en')
 		}
@@ -659,5 +692,154 @@ test.describe('The font and the text colour menus are named in both languages', 
 		const shape = await readShape(page, 'P')
 		expect(shape.font).toBe('lora')
 		expect(shape.textColor).toBe('#7a487c')
+	})
+})
+
+// ------------------------------------ the four Turf types (palette-reorg)
+
+const TURF_TYPE_NAMES_EN = [
+	'Team of Teams Turf',
+	'House Turf',
+	'Product Area Turf',
+	'Business Unit Turf',
+]
+const TURF_TYPE_NAMES_FR = [
+	'Turf Team of Teams',
+	'Turf House',
+	'Turf Product Area',
+	'Turf Business Unit',
+]
+
+/** Seeds one Turf of a kind and selects it on its band, so that its toolbar is shown. */
+async function selectTurf(page: Page, kind = 'turfTeamOfTeams'): Promise<void> {
+	await seed(page, { shapes: [{ id: 'T', kind, x: 300, y: 200, w: 393, h: 112 }] })
+	await click(page, { x: 400, y: 212 })
+	expect(await selectedIds(page)).toEqual(['T'])
+}
+
+/** The accessible names of the four type buttons of the Turf toolbar. */
+async function turfTypeNames(page: Page): Promise<(string | null)[]> {
+	return page
+		.getByTestId('shape-toolbar')
+		.locator('button[data-testid^="turf-kind-"]')
+		.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label')))
+}
+
+/** The pressed state of the four type buttons of the Turf toolbar. */
+async function turfTypePressed(page: Page): Promise<(string | null)[]> {
+	return page
+		.getByTestId('shape-toolbar')
+		.locator('button[data-testid^="turf-kind-"]')
+		.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-pressed')))
+}
+
+test.describe('The Turf types, the palette groups and the Turf toolbar are named in both languages', () => {
+	test('The Turf types are named in both languages', async ({ page }) => {
+		await openEditor(page)
+		await selectTurf(page)
+		expect(await turfTypeNames(page)).toEqual(TURF_TYPE_NAMES_EN)
+		await chooseLanguage(page, 'fr')
+		expect(await turfTypeNames(page)).toEqual(TURF_TYPE_NAMES_FR)
+	})
+
+	test('The Turf tile is named after its type', async ({ page }) => {
+		await openEditor(page)
+		const tile = page.getByTestId('palette-turfTeamOfTeams')
+		expect(await tile.getAttribute('aria-label')).toBe('Team of Teams Turf')
+		await tile.hover()
+		await expect(page.getByRole('tooltip')).toHaveText('Team of Teams Turf')
+		await chooseLanguage(page, 'fr')
+		expect(await tile.getAttribute('aria-label')).toBe('Turf Team of Teams')
+		await tile.hover()
+		await expect(page.getByRole('tooltip')).toHaveText('Turf Team of Teams')
+	})
+
+	test('The palette groups are named in both languages', async ({ page }) => {
+		await openEditor(page)
+		const groups = async () =>
+			page
+				.getByTestId('palette')
+				.locator('fieldset')
+				.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label')))
+		expect(await groups()).toEqual([
+			'Base and Turf',
+			'Forums',
+			'Crews',
+			'Notes',
+			'Avatars',
+			'Presentation',
+		])
+		await chooseLanguage(page, 'fr')
+		expect(await groups()).toEqual([
+			'Base et Turf',
+			'Forums',
+			'Crews',
+			'Notes',
+			'Avatars',
+			'Présentation',
+		])
+	})
+
+	test('The Turf toolbar follows the language', async ({ page }) => {
+		await openEditor(page)
+		await selectTurf(page, 'turfHouse')
+		await expect(page.getByTestId('turf-kind-turfHouse')).toHaveAttribute('aria-pressed', 'true')
+		await chooseLanguage(page, 'fr')
+		expect(await turfTypeNames(page)).toEqual(TURF_TYPE_NAMES_FR)
+		expect(await selectedIds(page)).toEqual(['T'])
+		expect((await readShape(page, 'T')).kind).toBe('turfHouse')
+		expect(await turfTypePressed(page)).toEqual(['false', 'true', 'false', 'false'])
+	})
+
+	test('The Turf names never repeat', async ({ page }) => {
+		await openEditor(page)
+		await selectTurf(page)
+		for (const expected of [TURF_TYPE_NAMES_EN, TURF_TYPE_NAMES_FR]) {
+			const names = await turfTypeNames(page)
+			expect(names).toEqual(expected)
+			for (const name of names) expect((name ?? '').trim()).not.toBe('')
+			expect(new Set(names).size).toBe(4)
+			await chooseLanguage(page, expected === TURF_TYPE_NAMES_EN ? 'fr' : 'en')
+		}
+	})
+
+	test('The stored Turf kind does not depend on the language', async ({ browser }) => {
+		const documents: unknown[] = []
+		for (const locale of ['fr-FR', 'en-US']) {
+			const context = await browser.newContext({ locale })
+			const page = await context.newPage()
+			await openEditor(page)
+			await selectTurf(page)
+			await page.getByTestId('turf-kind-turfHouse').click()
+			documents.push(await readDocument(page))
+			await context.close()
+		}
+		expect((documents[0] as { shapes: { kind: string }[] }).shapes[0]?.kind).toBe('turfHouse')
+		expect(documents[0]).toEqual(documents[1])
+	})
+})
+
+test.describe('The four avatar tiles are named in both languages', () => {
+	test('The four avatar tiles are named again after a language switch', async ({ page }) => {
+		await openEditor(page)
+		const names = async () =>
+			page
+				.getByTestId('palette-group-person')
+				.locator('button')
+				.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label')))
+		expect(await names()).toEqual([
+			'Avatar',
+			'Slightly smiling avatar',
+			'Smiling avatar',
+			'Lead avatar',
+		])
+		await chooseLanguage(page, 'fr')
+		expect(await names()).toEqual([
+			'Avatar',
+			'Avatar légèrement souriant',
+			'Avatar souriant',
+			'Avatar Lead',
+		])
+		expect(new Set(await names()).size).toBe(4)
 	})
 })

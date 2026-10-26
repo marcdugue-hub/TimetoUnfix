@@ -12,6 +12,7 @@ import {
 	eventLog,
 	lastPressInDocument,
 	leftOf,
+	makeTurf,
 	moveTo,
 	openEditor,
 	press,
@@ -50,8 +51,8 @@ test.describe('Creating a shape with an armed tool', () => {
 
 	test('Choosing another kind replaces the tool', async ({ page }) => {
 		await armTool(page, 'crewBar')
-		await armTool(page, 'turf')
-		expect(await pressedTools(page)).toEqual(['turf'])
+		await armTool(page, 'turfTeamOfTeams')
+		expect(await pressedTools(page)).toEqual(['turfTeamOfTeams'])
 	})
 
 	test('A click creates a shape centered on the pointer', async ({ page }) => {
@@ -112,6 +113,27 @@ test.describe('Creating a shape with an armed tool', () => {
 		expect(await readShapes(page)).toHaveLength(0)
 	})
 
+	test('Pressing the armed tile disarms the tool', async ({ page }) => {
+		await seed(page, { shapes: [] })
+		await armTool(page, 'crewGovernance')
+		expect(await pressedTools(page)).toEqual(['crewGovernance'])
+		await armTool(page, 'crewGovernance')
+		expect(await pressedTools(page)).toEqual([])
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 0 })
+		await click(page, { x: 500, y: 400 })
+		expect(await readShapes(page)).toHaveLength(0)
+	})
+
+	test('A disarmed tile creates nothing', async ({ page }) => {
+		await seed(page, { shapes: [] })
+		await armTool(page, 'text')
+		await armTool(page, 'text')
+		expect(await pressedTools(page)).toEqual([])
+		await click(page, { x: 500, y: 400 })
+		expect(await readShapes(page)).toHaveLength(0)
+		expect(await selectedIds(page)).toEqual([])
+	})
+
 	test('Creating one shape is one undo step', async ({ page }) => {
 		await seed(page, { shapes: [] })
 		await armTool(page, 'crewBar')
@@ -139,12 +161,12 @@ test.describe('Created shapes take their place in the paint order', () => {
 
 	test('A Turf goes behind existing bars', async ({ page }) => {
 		await seed(page, { shapes: [bar('m', undefined, 100, 100, 200, 40)] })
-		await createShape(page, 'turf', { x: 600, y: 400 })
-		expect(await kindsInOrder(page)).toEqual(['turf', 'crewBar'])
+		await createShape(page, 'turfTeamOfTeams', { x: 600, y: 400 })
+		expect(await kindsInOrder(page)).toEqual(['turfTeamOfTeams', 'crewBar'])
 		const drawn = await page
 			.locator('[data-kind]')
 			.evaluateAll((n) => n.map((x) => x.getAttribute('data-kind')))
-		expect(drawn).toEqual(['turf', 'crewBar'])
+		expect(drawn).toEqual(['turfTeamOfTeams', 'crewBar'])
 	})
 
 	test('A Crew bar goes in front of an existing Turf', async ({ page }) => {
@@ -191,16 +213,16 @@ test.describe('Membership of a created shape', () => {
 				{ id: 'F', kind: 'forumMarket', parent: 'A', x: 150, y: 200, w: 143, h: 226 },
 			],
 		})
-		await createShape(page, 'turf', { x: 220, y: 300 })
-		const made = (await readShapes(page)).find((s) => s.kind === 'turf')
+		await createShape(page, 'turfTeamOfTeams', { x: 220, y: 300 })
+		const made = (await readShapes(page)).find((s) => s.kind === 'turfTeamOfTeams')
 		expect(made?.parent).toBe('F')
 	})
 
 	test('A Turf created inside a Base with nothing drawn below it is contained by it', async ({
 		page,
 	}) => {
-		await createShape(page, 'turf', { x: 308, y: 300 })
-		const made = (await readShapes(page)).find((s) => s.kind === 'turf')
+		await createShape(page, 'turfTeamOfTeams', { x: 308, y: 300 })
+		const made = (await readShapes(page)).find((s) => s.kind === 'turfTeamOfTeams')
 		expect(made?.parent).toBe('A')
 	})
 
@@ -222,9 +244,10 @@ test.describe('Created shapes have the default size of their kind', () => {
 	})
 
 	for (const [name, kind, w, h] of [
-		['A Base', 'base', 416, 400],
+		// The Base tile creates a Strongly Aligned Base, and the Turf tile a Team of Teams Turf.
+		['A Base', 'baseStronglyAligned', 416, 400],
 		['A Crew bar', 'crewBar', 452, 44],
-		['A Turf', 'turf', 393, 112],
+		['A Team of Teams Turf', 'turfTeamOfTeams', 393, 112],
 		['A post-it', 'postIt', 200, 200],
 	] as const) {
 		test(`${name} is created at its default size`, async ({ page }) => {
@@ -232,6 +255,13 @@ test.describe('Created shapes have the default size of their kind', () => {
 			expect((await readShapes(page))[0]).toMatchObject({ kind, w, h })
 		})
 	}
+
+	test('Every Turf type has the same default size', async ({ page }) => {
+		for (const kind of ['turfTeamOfTeams', 'turfHouse', 'turfProductArea', 'turfBusinessUnit']) {
+			const id = await makeTurf(page, kind, { x: 500, y: 400 })
+			expect(await readShape(page, id), kind).toMatchObject({ kind, w: 393, h: 112 })
+		}
+	})
 })
 
 test.describe('Deleting shapes', () => {
@@ -385,7 +415,7 @@ test.describe('Shape ids are issued by the document', () => {
 
 	test('A loaded id never collides', async ({ page }) => {
 		await seed(page, { shapes: [base('base-1', 100, 100)] })
-		await createShape(page, 'base', { x: 900, y: 600 })
+		await createShape(page, 'baseStronglyAligned', { x: 900, y: 600 })
 		const all = (await readShapes(page)).map((s) => s.id)
 		expect(all).toHaveLength(2)
 		expect(all.filter((id) => id === 'base-1')).toHaveLength(1)
@@ -395,7 +425,7 @@ test.describe('Shape ids are issued by the document', () => {
 		const start = { shapes: [base('A', 100, 100)] }
 		await seed(page, start)
 		await createShape(page, 'crewBar', { x: 308, y: 300 })
-		await createShape(page, 'turf', { x: 800, y: 500 })
+		await createShape(page, 'turfTeamOfTeams', { x: 800, y: 500 })
 		await click(page, { x: 308, y: 300 })
 		await page.keyboard.press('Delete')
 		await createShape(page, 'crewBar', { x: 900, y: 650 })

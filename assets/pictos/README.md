@@ -9,7 +9,11 @@ redistributed in this repository.
 | File | unFIX concept | Upstream icon | Set | License |
 |---|---|---|---|---|
 | `base.svg` | Base | `house` | Lucide 1.55.0 | ISC |
-| `turf.svg` | Turf | `fence` | Lucide 1.55.0 | ISC |
+| `turf.svg` | Turf (the old kind, kept for the files written before the four types) | `fence` | Lucide 1.55.0 | ISC |
+| `turf-team-of-teams.svg` | Team of Teams Turf | `original drawing` (three heads and two wave arcs) | unFIX board | MIT |
+| `turf-house.svg` | House Turf | `house`, modified (the door becomes a window) | Lucide 1.55.0 | ISC |
+| `turf-product-area.svg` | Product Area Turf | `original drawing` (a dashed square with two diagonal arrows) | unFIX board | MIT |
+| `turf-business-unit.svg` | Business Unit Turf | `settings` (gear) | Lucide 1.55.0 | ISC |
 | `crew-value-stream.svg` | Value Stream Crew | `chart-no-axes-combined` | Lucide 1.55.0 | ISC |
 | `crew-governance.svg` | Governance Crew | `network` | Lucide 1.55.0 | ISC |
 | `crew-platform.svg` | Platform Crew | `train-track` | Lucide 1.55.0 | ISC |

@@ -202,7 +202,7 @@ test.describe('Saving is repeatable', () => {
 	test('Two saves at the same time are identical', async ({ page }) => {
 		await fresh(page)
 		await seed(page, { shapes: [] })
-		await createShape(page, 'base', { x: 400, y: 300 })
+		await createShape(page, 'baseStronglyAligned', { x: 400, y: 300 })
 		await createShape(page, 'crewBar', { x: 400, y: 300 })
 		const a = await saveFile(page)
 		const b = await saveFile(page)
@@ -214,12 +214,85 @@ test.describe('Saving is repeatable (language)', () => {
 	test('The language does not change the file', async ({ page }) => {
 		await fresh(page)
 		await seed(page, { shapes: [] })
-		await createShape(page, 'base', { x: 400, y: 300 })
+		await createShape(page, 'baseStronglyAligned', { x: 400, y: 300 })
 		await chooseLanguage(page, 'fr')
 		const french = await saveFile(page)
 		await chooseLanguage(page, 'en')
 		const english = await saveFile(page)
 		expect(Buffer.from(french.bytes).equals(Buffer.from(english.bytes))).toBe(true)
+	})
+})
+
+// ------------------------------------ the old Turf kind of the files written before (palette-reorg)
+
+/** A file written before this change: one shape of the old `turf` kind, with the fence. */
+function oldTurfDocument() {
+	return { shapes: [{ id: 'T', kind: 'turf', x: 300, y: 200, w: 393, h: 112, text: 'Field' }] }
+}
+
+test.describe('The old Turf kind still opens', () => {
+	test('A file with the old Turf kind opens', async ({ page }) => {
+		await fresh(page)
+		const opened = await openFile(page, buildTtufx({ document: oldTurfDocument() }))
+		await expect(alert(opened)).toHaveCount(0)
+		expect((await readShapes(opened)).map((s) => s.kind)).toEqual(['turf'])
+		// Drawn as the grey band with the fence of its definition.
+		await expect(part(opened, 'T', 'body')).toHaveAttribute('fill', '#d9d9d9')
+		await expect(part(opened, 'T', 'icon')).toHaveAttribute('data-icon', 'turf')
+	})
+
+	test('The old Turf kind is not an unknown kind', async ({ page }) => {
+		await fresh(page)
+		// Opening it does not leave a window unopened: the file is accepted, the shape is there.
+		const opened = await openFile(page, buildTtufx({ document: oldTurfDocument() }))
+		expect((await readDocument(opened)).shapes.map((s) => s.kind)).toEqual(['turf'])
+		await expect(opened.getByTestId('shape-T')).toHaveCount(1)
+	})
+
+	test('Opening the old Turf converts nothing', async ({ page }) => {
+		await fresh(page)
+		const opened = await openFile(page, buildTtufx({ document: oldTurfDocument() }))
+		expect(await readHistory(opened)).toEqual({ undo: 0, redo: 0 })
+		await undo(opened)
+		expect((await readShapes(opened)).map((s) => s.kind)).toEqual(['turf'])
+		expect(await readHistory(opened)).toEqual({ undo: 0, redo: 0 })
+	})
+
+	test('The old Turf kind is kept on save', async ({ page }) => {
+		await fresh(page)
+		const opened = await openFile(page, buildTtufx({ document: oldTurfDocument() }))
+		const saved = await saveFile(opened)
+		const shapes = readTtufx(saved.bytes).document.shapes as { kind: string }[]
+		expect(shapes.map((s) => s.kind)).toEqual(['turf'])
+		await undo(opened)
+		expect((await readShapes(opened)).map((s) => s.kind)).toEqual(['turf'])
+	})
+
+	test('A converted Turf is written with its type', async ({ page }) => {
+		await fresh(page)
+		const opened = await openFile(page, buildTtufx({ document: oldTurfDocument() }))
+		await click(opened, { x: 400, y: 212 })
+		expect(await selectedIds(opened)).toEqual(['T'])
+		await opened.getByTestId('turf-kind-turfHouse').click()
+		expect((await readShape(opened, 'T')).kind).toBe('turfHouse')
+		const saved = await saveFile(opened)
+		const shapes = readTtufx(saved.bytes).document.shapes as { kind: string }[]
+		expect(shapes.map((s) => s.kind)).toEqual(['turfHouse'])
+		const again = await openFile(opened, saved.bytes, saved.name)
+		expect((await readShape(again, 'T')).kind).toBe('turfHouse')
+	})
+
+	test('Saving the old Turf is repeatable', async ({ page }) => {
+		await fresh(page, NOW)
+		const opened = await openFile(page, buildTtufx({ document: oldTurfDocument() }))
+		await at(opened, NOW)
+		const first = await saveFile(opened)
+		const second = await saveFile(opened)
+		expect(Buffer.from(second.bytes).equals(Buffer.from(first.bytes))).toBe(true)
+		for (const file of [first, second]) {
+			const shapes = readTtufx(file.bytes).document.shapes as { kind: string }[]
+			expect(shapes.map((s) => s.kind)).toEqual(['turf'])
+		}
 	})
 })
 
@@ -230,9 +303,9 @@ test.describe('Opening a document in a new window', () => {
 	})
 
 	test('Open restores the saved document', async ({ page }) => {
-		await createShape(page, 'base', { x: 400, y: 350 })
+		await createShape(page, 'baseStronglyAligned', { x: 400, y: 350 })
 		await createShape(page, 'crewBar', { x: 400, y: 350 })
-		await createShape(page, 'turf', { x: 900, y: 600 })
+		await createShape(page, 'turfTeamOfTeams', { x: 900, y: 600 })
 		const saved = await readDocument(page)
 		const file = await saveFile(page)
 		const opened = await openFile(page, file.bytes, file.name)
@@ -340,10 +413,10 @@ test.describe('Opening a document in a new window', () => {
 		await seed(page, { shapes: [base('A', 100, 100)] })
 		await createShape(page, 'crewBar', { x: 800, y: 600 })
 		await wheel(page, { x: 400, y: 300 }, { x: 50, y: 80 })
-		await page.getByTestId('palette-turf').click()
+		await page.getByTestId('palette-turfTeamOfTeams').click()
 		expect((await readHistory(page)).undo).toBeGreaterThan(0)
 		await click(page, { x: 100, y: 200 })
-		await page.getByTestId('palette-turf').click()
+		await page.getByTestId('palette-turfTeamOfTeams').click()
 		const opened = await openFile(page, buildTtufx({ document: { shapes: [base('Z', 10, 10)] } }))
 		await expect(alert(opened)).toHaveCount(0)
 		expect(await selectedIds(opened)).toEqual([])
@@ -500,7 +573,7 @@ test.describe('Files that are refused', () => {
 
 	test('A refused file leaves the session untouched', async ({ page }) => {
 		await click(page, { x: 100, y: 200 })
-		await createShape(page, 'turf', { x: 900, y: 600 })
+		await createShape(page, 'turfTeamOfTeams', { x: 900, y: 600 })
 		await click(page, { x: 900, y: 600 })
 		const selection = await selectedIds(page)
 		expect(selection).toHaveLength(1)
@@ -1200,9 +1273,9 @@ test.describe('The disc color of a shape travels in the file', () => {
 	test('A shape with no disc color writes no iconFill field', async ({ page }) => {
 		await fresh(page)
 		await seed(page, { shapes: [] })
-		await createShape(page, 'base', { x: 400, y: 300 })
+		await createShape(page, 'baseStronglyAligned', { x: 400, y: 300 })
 		await createShape(page, 'crewBar', { x: 400, y: 300 })
-		await createShape(page, 'turf', { x: 900, y: 500 })
+		await createShape(page, 'turfTeamOfTeams', { x: 900, y: 500 })
 		const text = readTtufx((await saveFile(page)).bytes)
 		expect(text.document.shapes).toHaveLength(3)
 		for (const shape of text.document.shapes as { iconFill?: string }[]) {
@@ -1223,7 +1296,7 @@ test.describe('The disc color of a shape travels in the file', () => {
 	test('A document with no disc color is written as before', async ({ page }) => {
 		await fresh(page)
 		await seed(page, { shapes: [] })
-		await createShape(page, 'base', { x: 400, y: 300 })
+		await createShape(page, 'baseStronglyAligned', { x: 400, y: 300 })
 		await createShape(page, 'crewBar', { x: 400, y: 300 })
 		await createShape(page, 'postIt', { x: 900, y: 500 })
 		const first = await saveFile(page)
@@ -1331,7 +1404,7 @@ test.describe('The font and the text color of a shape travel in the file', () =>
 	test('A shape with no style writes no field', async ({ page }) => {
 		await fresh(page)
 		await seed(page, { shapes: [] })
-		await createShape(page, 'base', { x: 300, y: 300 })
+		await createShape(page, 'baseStronglyAligned', { x: 300, y: 300 })
 		await createShape(page, 'crewBar', { x: 300, y: 300 })
 		await createShape(page, 'postIt', { x: 800, y: 400 })
 		await createShape(page, 'avatar', { x: 1000, y: 500 })

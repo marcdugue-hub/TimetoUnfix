@@ -1,0 +1,177 @@
+# Spec Delta
+
+## MODIFIED Requirements
+
+### Requirement: Selecting one Crew, Forum or Turf shows its toolbar
+
+The system SHALL show the shape toolbar when exactly one shape is selected, the kind of that shape has a pictogram (see `shape-icons`) and is not a Base, no gesture is running (no drag, no resize, no rectangle and no lasso) and the label of the shape is not open for editing. It SHALL be placed above the shape, or below it when there is no room above, at least 12 screen pixels away from the edge it faces — farther than the 6 screen pixels within which a resize handle is hit, so that the eight handles stay reachable (see `shape-resize`) —, kept inside the board, drawn in screen pixels so that its size does not follow the zoom, and following the shape when the camera moves, after a move and after a resize. For a Crew or a Forum it SHALL hold the icon color button of "The color sub-menu shows the current color and opens the palette", then a divider and the font and the text color buttons of "The shape toolbar holds the font and the text color sub-menus". For a Turf of any type, and for the old `turf` kind, it SHALL hold first the four type buttons of "The Turf toolbar holds the four Turf types", then a divider, then the same icon color button, divider, font and text color buttons, in that order. Later changes may add more buttons to it. A press on the toolbar SHALL NOT change the selection and SHALL NOT start a drag, a click or a selection on the board. It SHALL NOT be shown with no selection, with several shapes selected, for a Base (which has its own toolbar, see `base-toolbar`), or for a Post-it, a free text or an avatar (which have their own toolbars, see `post-it`, `free-text` and `avatars`). It SHALL carry `data-testid="shape-toolbar"` and SHALL be reachable and operable with the keyboard (Tab, then Enter or Space).
+
+#### Scenario: The shape toolbar appears on selection
+- **WHEN** the user clicks a Platform Crew
+- **THEN** a toolbar is shown above it, centered on it, holding the icon color, font and text color buttons, and the Crew is the only selected shape
+
+#### Scenario: The toolbar is shown for a Crew, a Forum and a Turf
+- **WHEN** the user selects in turn a Regional Forum, a Capability Crew and a Turf
+- **THEN** the shape toolbar is shown each time
+
+#### Scenario: The Turf toolbar starts with its four type buttons
+- **WHEN** the user selects a Team of Teams Turf
+- **THEN** its toolbar holds four type buttons first, then a divider, then the icon color button, a divider, the font button and the text color button
+
+#### Scenario: The shape toolbar goes under the shape when there is no room
+- **WHEN** a Crew bar lies at the top edge of the board and the user selects it
+- **THEN** the toolbar is shown below it, inside the board, at least 12 screen pixels under its bottom edge
+
+#### Scenario: The toolbar stays inside the board
+- **WHEN** a Turf lies at the right edge of the board and the user selects it
+- **THEN** the whole toolbar is inside the board, next to the Turf
+
+#### Scenario: The toolbar leaves the top handles reachable
+- **WHEN** the toolbar is shown above a selected Capability Crew and the user presses 4 screen pixels above the middle of its top edge
+- **THEN** the bottom edge of the toolbar is at least 12 screen pixels above the top edge of the shape, and the press starts a resize and not a press on the toolbar
+
+#### Scenario: The toolbar has no visible text
+- **WHEN** the shape toolbar is shown
+- **THEN** each of its buttons has an accessible name and no button contains visible text
+
+#### Scenario: The toolbar is not shown for a Base
+- **WHEN** the user selects a Base
+- **THEN** no shape toolbar is shown, and the Base toolbar is shown instead
+
+#### Scenario: The toolbar is not shown for a kind without a pictogram
+- **WHEN** the user selects in turn a Post-it, a free text and an avatar
+- **THEN** no shape toolbar is shown for any of them
+
+#### Scenario: The toolbar is not shown for two shapes
+- **WHEN** the user selects a Crew bar and a Turf together
+- **THEN** no shape toolbar is shown
+
+#### Scenario: The toolbar is not shown with no selection
+- **WHEN** a Crew bar is selected and the user clicks the empty canvas
+- **THEN** no shape toolbar is shown
+
+#### Scenario: The toolbar hides while the shape is dragged and follows it after the drop
+- **WHEN** the user presses a selected Crew bar and drags it
+- **THEN** no shape toolbar is shown during the drag, and it is shown again above the shape at its new place after the release
+
+#### Scenario: The toolbar hides while the shape is resized and follows the new top edge
+- **WHEN** the user selects a Capability Crew and drags its bottom right handle
+- **THEN** no shape toolbar is shown during the resize, and it is shown again above the shape, clear of the top handles, after the release
+
+#### Scenario: The toolbar hides while the label is open
+- **WHEN** the user double clicks the label of a selected Forum so that its text is open for editing
+- **THEN** no shape toolbar is shown, and it is back after the user leaves the edit mode
+
+#### Scenario: The toolbar follows the camera
+- **WHEN** a Turf is selected and the user pans the camera
+- **THEN** the toolbar stays above the Turf
+
+#### Scenario: A press on the toolbar keeps the selection
+- **WHEN** a Crew bar is selected and the user presses a button of its toolbar
+- **THEN** the Crew bar is still the only selected shape and the toolbar is still shown
+
+#### Scenario: The toolbar works with the keyboard
+- **WHEN** a Crew bar is selected and the user presses Tab until the icon color button has the focus, then presses Enter
+- **THEN** the palette of disc colors is open
+
+### Requirement: The shape toolbar holds the font and the text color sub-menus
+
+The system SHALL hold, in the shape toolbar, the Font and the Text color sub-menus of `text-style` beside the icon color sub-menu, in this order: icon color, then the font, then the text color, with a divider before the font, and, for a Turf, after the four type buttons and their divider. Each SHALL open the same list or grid as everywhere, with the same entries, order, current-value marking and closing rules. Choosing a font or a text color SHALL change the label of the selected Crew, Forum or Turf only, as one undo step each (see `undo-redo`), and SHALL NOT change its kind, its fill, its disc color, its position, its size, its parent, its members or its place in the paint order. Automatic SHALL remove the text color, which draws the label in the color of the kind: white for a Facilitation or a Capability Crew, black for the other kinds. The icon color sub-menu SHALL NOT change the font nor the text color, and the text color sub-menu SHALL NOT change the disc color.
+
+#### Scenario: The shape toolbar holds the three sub-menus
+- **WHEN** a Platform Crew is selected
+- **THEN** its toolbar holds the icon color button, then the font button, then the text color button, with the test ids `shape-icon-color`, `text-font` and `text-color`
+
+#### Scenario: Choosing a font changes the label
+- **WHEN** a Governance Crew with the label "Ops" is selected and the user presses the font button then the Lora entry
+- **THEN** the label is drawn in Lora and the Crew is still selected
+
+#### Scenario: Choosing a text color changes the label
+- **WHEN** a Governance Crew with the label "Ops" receives the text color Plum
+- **THEN** the label is drawn `#7a487c`
+
+#### Scenario: Automatic gives the label its kind color
+- **WHEN** a Platform Crew whose label is drawn Plum is selected and the user presses the Automatic swatch
+- **THEN** the label is drawn black again
+
+#### Scenario: The three sub-menus are independent
+- **WHEN** the user gives a Platform Crew the text color Plum, then the font Caveat, then the disc color Black and opens the three menus
+- **THEN** each menu marks its own value and the label is drawn in Caveat and Plum on a black disc
+
+### Requirement: The shape toolbar holds the reset text position button
+
+The system SHALL hold, in the shape toolbar, the reset button of `text-box` as its last button, after the icon color, the font and the text color buttons and after a divider, and, for a Turf, after the four type buttons and their divider, when the Crew, Forum or Turf it belongs to carries a text box, and SHALL NOT show it otherwise. The button SHALL have the accessible name, the tooltip, the test id, the marking and the undo step of `text-box`, SHALL contain no visible word, and SHALL be reachable and operable with the keyboard (Tab, then Enter or Space). A press on it SHALL NOT change the selection and SHALL NOT start a drag or a click on the board. It SHALL NOT change the kind, the fill, the disc color, the font, the text color, the position, the size, the parent, the members or the place in the paint order of the shape.
+
+#### Scenario: The reset button comes after the text color
+- **WHEN** a Platform Crew whose label box was moved is selected
+- **THEN** its toolbar holds the reset button as its last button, with the test id `reset-text-box`, after the icon color, the font and the text color buttons
+
+#### Scenario: The reset button is shown only with a text box
+- **WHEN** the user creates a Turf holding "Field" and selects it, then moves its label box and looks at the toolbar
+- **THEN** the first toolbar holds no reset button, and the second holds one
+
+#### Scenario: The reset button changes no other field
+- **WHEN** a Governance Crew whose disc color is Plum and whose label "Ops" is drawn in Caveat has its label box reset
+- **THEN** it is still the same Governance Crew with its disc, its label, its font and its place in the paint order, and only its text box is gone
+
+## ADDED Requirements
+
+### Requirement: The Turf toolbar holds the four Turf types
+
+The system SHALL offer, at the head of the toolbar of the only selected Turf of any type, and of the old `turf` kind, one button per Turf type in this order: Team of Teams, House, Product Area, Business Unit. Each button SHALL be drawn as a mini grey band with the pictogram of its type, SHALL be named and described by the name of that Turf kind in the language of the interface (see `i18n`), and SHALL expose the state of the selected shape with `aria-pressed`: exactly one button SHALL be pressed, the one of the type the shape has; when the shape is of the old `turf` kind, no button SHALL be pressed. Pressing the button of another type SHALL change the kind of the selected shape in place: the shape SHALL keep its id, its position, its size, its label text, its fill, its disc color, its font, its text color, its text box, its parent and its descendants, and its place in the paint order; only its kind, its drawing and its pictogram SHALL change. The change SHALL be one undo step (see `undo-redo`), the Turf SHALL stay the only selected shape, and the toolbar SHALL show the new type as pressed. Pressing the button of the type the Turf already has SHALL change nothing and SHALL add no undo step. Choosing a type on a shape of the old `turf` kind SHALL convert it to that type, and the same conversions SHALL be undone and redone like any other. A press on the type buttons SHALL NOT change the selection and SHALL NOT start a drag or a click on the board. The buttons SHALL be reachable and operable with the keyboard (Tab, then Enter or Space).
+
+#### Scenario: The four Turf type buttons are in order
+- **WHEN** the Turf toolbar is shown in English
+- **THEN** its first four buttons are named "Team of Teams Turf", "House Turf", "Product Area Turf" and "Business Unit Turf", in that order
+
+#### Scenario: Pressing another Turf type changes the kind in place
+- **WHEN** a Team of Teams Turf at a known place with the label "Sales" is the only selected shape and the user presses the "House Turf" button
+- **THEN** the shape is a House Turf with the same id, position, size and label, and it is still the only selected shape
+
+#### Scenario: The current Turf type is marked
+- **WHEN** a Product Area Turf is selected
+- **THEN** the "Product Area Turf" button is the only one shown as pressed
+
+#### Scenario: Pressing the current Turf type adds no step
+- **WHEN** the user selects a Team of Teams Turf, presses the button of its current type, and presses undo once
+- **THEN** the Turf is gone: the undo reverted its creation, not a second step for the type
+
+#### Scenario: A Turf type change keeps the members and the descendants
+- **WHEN** a House Turf holding a Crew bar, which holds an avatar, is selected and the user presses another type button, then drags the Turf
+- **THEN** the Crew bar and the avatar are still descendants of the Turf and move with it
+
+#### Scenario: A Turf type change keeps the label, the style and the text box
+- **WHEN** a Turf with the label "Field", the disc color Plum, the font Caveat and a moved text box is selected and the user presses another type button
+- **THEN** the Turf still holds "Field", Plum and Caveat and keeps its text box, and it is drawn with them
+
+#### Scenario: A Turf type change keeps the place in the paint order
+- **WHEN** a document holds a Base with a Turf holding a Crew bar, and a Post-it in front of both, and the user changes the type of the Turf
+- **THEN** the Turf is still before the Post-it and after the Base in the paint order
+
+#### Scenario: The Turf toolbar follows the type
+- **WHEN** the user presses the "Business Unit Turf" button on a Team of Teams Turf
+- **THEN** the "Business Unit Turf" button is pressed, the "Team of Teams Turf" button is not, and the Turf shows the Business Unit pictogram
+
+#### Scenario: The old Turf shows no type pressed
+- **WHEN** a shape of the old `turf` kind is selected
+- **THEN** its toolbar holds the four type buttons and none of them is pressed
+
+#### Scenario: Choosing a type converts the old Turf
+- **WHEN** a shape of the old `turf` kind with the label "Field" is selected and the user presses the "Product Area Turf" button
+- **THEN** the shape is a Product Area Turf with the same id, position, size, label and parent, and the Product Area Turf button is pressed
+
+#### Scenario: Undo gives the old Turf kind back
+- **WHEN** the user converts a shape of the old `turf` kind to House and presses undo once
+- **THEN** the shape is of the old `turf` kind again, with the same id and label, and one redo makes it a House Turf again
+
+#### Scenario: A Turf type change is one undo step
+- **WHEN** the user changes a Team of Teams Turf to Business Unit and presses undo once, then redo once
+- **THEN** the first undo gives the Team of Teams Turf back with the same id, position, size, label, descendants and place in the paint order, and the redo gives the Business Unit Turf back
+
+#### Scenario: A press on a type button keeps the selection
+- **WHEN** a Turf is selected and the user presses one of its type buttons
+- **THEN** the Turf is still the only selected shape and the toolbar is still shown
+
+#### Scenario: The turf toolbar works with the keyboard
+- **WHEN** a Team of Teams Turf is selected and the user presses Tab until the "House Turf" button has the focus, then presses Enter
+- **THEN** the kind of the Turf changes to House and the toolbar marks the House type

@@ -7,6 +7,7 @@ import {
 	editingId,
 	fontFamilyOf,
 	make,
+	makeBase,
 	moveTo,
 	openEditor,
 	outlineOf,
@@ -348,9 +349,10 @@ test.describe('The type toggle changes the kind in place', () => {
 
 	test('Pressing the current type adds no step', async ({ page }) => {
 		await seed(page, { shapes: [] })
-		const id = await make(page, 'base', { x: 640, y: 360 })
+		// The Base tile creates a Strongly Aligned Base: its type is the current one.
+		const id = await make(page, 'baseStronglyAligned', { x: 640, y: 360 })
 		expect(await selectedIds(page)).toEqual([id])
-		await page.getByTestId('base-kind-base').click()
+		await page.getByTestId('base-kind-baseStronglyAligned').click()
 		await expect.poll(async () => (await readHistory(page)).undo).toBe(1)
 		await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z')
 		expect(await readShapes(page)).toEqual([])
@@ -422,7 +424,7 @@ test.describe('The type toggle changes the kind in place', () => {
 test.describe('The fill is chosen among seven swatches', () => {
 	test('A new Base has no fill', async ({ page }) => {
 		await seed(page, { shapes: [] })
-		const id = await make(page, 'base', { x: 640, y: 360 })
+		const id = await makeBase(page, 'base', { x: 640, y: 360 })
 		expect((await readShape(page, id)).fill).toBeUndefined()
 		await expect(part(page, id, 'fill')).toHaveCount(0)
 		await expect(page.getByTestId('base-fill-none')).toHaveAttribute('aria-pressed', 'true')

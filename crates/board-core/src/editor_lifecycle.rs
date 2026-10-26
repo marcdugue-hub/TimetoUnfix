@@ -39,10 +39,10 @@ impl Editor {
             h: def.default_size.h,
             rotation: 0.0,
             text: None,
-            // A kind that is an avatar starts as a Member with the default face of its kind.
+            // A kind that is an avatar starts with the face and the role of its kind.
             avatar: def.avatar.map(|a| Avatar {
                 face: a.default_face.to_owned(),
-                lead: false,
+                lead: a.default_lead,
             }),
             // A new shape has no fill: the Base toolbar gives it one (base-toolbar, design D1).
             fill: None,

@@ -10,6 +10,8 @@ import {
 	editingId,
 	fontSizeOf,
 	freeText,
+	make,
+	makeTurf,
 	openEditor,
 	part,
 	postIt,
@@ -26,6 +28,25 @@ test.describe('Every kind has a definition', () => {
 		await openEditor(page)
 	})
 
+	test('The table holds 32 kinds', async ({ page }) => {
+		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
+		expect(kinds).toHaveLength(32)
+		expect(kinds.filter((d) => d.inPalette)).toHaveLength(25)
+		expect(kinds.filter((d) => !d.inPalette)).toHaveLength(7)
+		// The seven hidden kinds: the three Base types the palette does not show, the three other
+		// Turf types and the old `turf` kind that only old files hold.
+		expect(kinds.filter((d) => !d.inPalette).map((d) => d.key)).toEqual([
+			'base',
+			'baseLooselyAligned',
+			'baseFullySegregated',
+			'turf',
+			'turfHouse',
+			'turfProductArea',
+			'turfBusinessUnit',
+		])
+		expect(kinds.filter((d) => d.legacy).map((d) => d.key)).toEqual(['turf'])
+	})
+
 	test('The palette lists the defined kinds', async ({ page }) => {
 		const keys = await page
 			.getByTestId('palette')
@@ -34,29 +55,104 @@ test.describe('Every kind has a definition', () => {
 				nodes.map((n) => n.getAttribute('data-testid')?.replace('palette-', '') ?? ''),
 			)
 		expect(keys).toHaveLength(25)
-		const families = await page
+		const groups = await page
 			.getByTestId('palette')
 			.locator('fieldset')
-			.evaluateAll((groups) =>
-				groups.map((g) => [g.getAttribute('data-testid'), g.querySelectorAll('button').length]),
+			.evaluateAll((nodes) =>
+				nodes.map((g) => [g.getAttribute('data-testid'), g.querySelectorAll('button').length]),
 			)
-		expect(families).toEqual([
-			['palette-group-base', 4],
+		expect(groups).toEqual([
+			['palette-group-base-turf', 2],
 			['palette-group-forum', 10],
-			['palette-group-turf', 1],
 			['palette-group-crew', 7],
-			['palette-group-person', 1],
 			['palette-group-note', 2],
+			['palette-group-person', 4],
 			// The laser pointer tile is not a kind: its own group closes the palette.
 			['palette-group-laser', 1],
 		])
-		expect(keys.slice(0, 4)).toEqual([
-			'base',
-			'baseStronglyAligned',
-			'baseLooselyAligned',
-			'baseFullySegregated',
-		])
-		expect(keys.at(-1)).toBe('text')
+		expect(keys.slice(0, 2)).toEqual(['baseStronglyAligned', 'turfTeamOfTeams'])
+		expect(keys.at(-1)).toBe('avatarLead')
+	})
+
+	test('A hidden kind keeps its definition', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 400, 400, { kind: 'base' }),
+				{ id: 'T', kind: 'turf', x: 700, y: 100, w: 393, h: 112 },
+			],
+		})
+		// Both are drawn from their definitions: the ellipse of the Fully Integrated Base, and the
+		// grey band with the fence of the old Turf.
+		expect(await part(page, 'A', 'body').evaluate((n) => n.tagName.toLowerCase())).toBe('ellipse')
+		await expect(part(page, 'A', 'body')).not.toHaveAttribute('stroke-dasharray', /./)
+		await expect(part(page, 'T', 'body')).toHaveAttribute('fill', '#d9d9d9')
+		await expect(part(page, 'T', 'icon')).toHaveAttribute('data-icon', 'turf')
+		// The palette holds no tile for either kind.
+		for (const kind of ['base', 'turf']) {
+			await expect(page.getByTestId(`palette-${kind}`), kind).toHaveCount(0)
+		}
+	})
+
+	test('A Turf type is a row like the old Turf', async ({ page }) => {
+		const baseId = await make(page, 'baseStronglyAligned', { x: 640, y: 360 })
+		const turfId = await makeTurf(page, 'turfHouse', { x: 640, y: 360 })
+		expect((await readShape(page, turfId)).parent).toBe(baseId)
+		const before = await readShape(page, turfId)
+		// Empty the selection first, so that no handle of the Turf is under the press, then grab a
+		// point of the band away from the top edge.
+		await click(page, { x: 1050, y: 100 })
+		await drag(
+			page,
+			{ x: before.x + before.w / 2 - 100, y: before.y + 12 },
+			{ x: before.x + before.w / 2 - 60, y: before.y + 32 },
+		)
+		expect(await readShape(page, turfId)).toMatchObject({ x: before.x + 40, y: before.y + 20 })
+		// It moves with its Base.
+		const base = await readShape(page, baseId)
+		await drag(
+			page,
+			{ x: base.x, y: base.y + base.h / 2 },
+			{ x: base.x + 60, y: base.y + base.h / 2 },
+		)
+		expect(await readShape(page, turfId)).toMatchObject({ x: before.x + 100 })
+	})
+
+	test('Each avatar kind is a row like the first', async ({ page }) => {
+		const baseId = await make(page, 'baseStronglyAligned', { x: 640, y: 360 })
+		const ids: string[] = []
+		for (const [i, kind] of [
+			'avatar',
+			'avatarSlightlySmiling',
+			'avatarSmiling',
+			'avatarLead',
+		].entries()) {
+			ids.push(await make(page, kind, { x: 500 + i * 60, y: 300 }))
+		}
+		for (const id of ids) {
+			expect((await readShape(page, id)).parent, id).toBe(baseId)
+		}
+		for (const id of ids) {
+			// Empty the selection first, so that the toolbar of one avatar is not under the press
+			// that grabs the next one.
+			await click(page, { x: 1050, y: 100 })
+			const before = await readShape(page, id)
+			await dragShapeBy(page, id, { x: 20, y: 20 })
+			expect(await readShape(page, id), id).toMatchObject({
+				x: before.x + 20,
+				y: before.y + 20,
+			})
+			expect(await selectedIds(page)).toEqual([id])
+		}
+		const before = await Promise.all(ids.map((id) => readShape(page, id)))
+		const base = await readShape(page, baseId)
+		await drag(
+			page,
+			{ x: base.x, y: base.y + base.h / 2 },
+			{ x: base.x + 60, y: base.y + base.h / 2 },
+		)
+		for (const [i, id] of ids.entries()) {
+			expect(await readShape(page, id)).toMatchObject({ x: (before[i]?.x ?? 0) + 60 })
+		}
 	})
 
 	test('A free shape is hit on its whole surface', async ({ page }) => {
@@ -233,6 +329,20 @@ test.describe('Kinds are drawn from their definition', () => {
 		await expect(rect).toHaveAttribute('fill', '#d9d9d9')
 		await expect(rect).toHaveAttribute('stroke', '#bfbfbf')
 		expect(Number((await rect.getAttribute('rx')) ?? 0)).toBe(0)
+	})
+
+	test('Every Turf type is drawn by the same figure', async ({ page }) => {
+		const drawings: string[] = []
+		for (const kind of ['turfTeamOfTeams', 'turfHouse', 'turfProductArea', 'turfBusinessUnit']) {
+			const id = await makeTurf(page, kind, { x: 300, y: 560 })
+			const body = part(page, id, 'body')
+			await expect(body, kind).toHaveAttribute('fill', '#d9d9d9')
+			await expect(body, kind).toHaveAttribute('stroke', '#bfbfbf')
+			drawings.push((await body.getAttribute('data-part')) ?? '')
+			// Only the pictogram differs.
+			await expect(part(page, id, 'icon'), kind).toHaveCount(1)
+		}
+		expect(drawings).toEqual(['body', 'body', 'body', 'body'])
 	})
 
 	test('A post-it is a pale yellow square', async ({ page }) => {

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { centerOf, isMac, type Pt, selectedIds, toScreen } from './editor'
+import { centerOf, isMac, type Pt, readShape, selectedIds, toScreen } from './editor'
 
 /** Presses at a document point, moves to another in steps, and releases (unless asked not to). */
 export async function drag(
@@ -121,6 +121,55 @@ export async function make(page: Page, kind: string, at: Pt): Promise<string> {
 	const id = (await selectedIds(page))[0]
 	if (!id) throw new Error(`no ${kind} was created`)
 	return id
+}
+
+/** The kind each Base tile creates: the palette offers one Base tile (spec `icon-toolbar`). */
+export const BASE_TILE_KIND = 'baseStronglyAligned'
+/** The kind each Turf tile creates: the palette offers one Turf tile (spec `unfix-shapes`). */
+export const TURF_TILE_KIND = 'turfTeamOfTeams'
+
+/**
+ * Creates a Base of `kind` the way the user does now: one Base tile, which creates a Strongly
+ * Aligned Base, then the type button of the Base toolbar when another type is wanted. A hidden
+ * Base kind has no tile any more, so this is the only gesture that reaches it.
+ */
+export async function makeBase(page: Page, kind: string, at: Pt): Promise<string> {
+	const id = await make(page, BASE_TILE_KIND, at)
+	if (kind !== BASE_TILE_KIND) {
+		await page.getByTestId(`base-kind-${kind}`).click()
+	}
+	const made = await readShape(page, id)
+	if (made.kind !== kind) throw new Error(`no ${kind} was created, but a ${made.kind}`)
+	return id
+}
+
+/**
+ * Creates a Turf of `kind` the way the user does now: one Turf tile, which creates a Team of Teams
+ * Turf, then the type button of the Turf toolbar when another type is wanted. The old `turf` kind
+ * has no tile and no type button: a test that needs it seeds the document (spec `document-file`).
+ */
+export async function makeTurf(page: Page, kind: string, at: Pt): Promise<string> {
+	const id = await make(page, TURF_TILE_KIND, at)
+	if (kind !== TURF_TILE_KIND) {
+		await page.getByTestId(`turf-kind-${kind}`).click()
+	}
+	const made = await readShape(page, id)
+	if (made.kind !== kind) throw new Error(`no ${kind} was created, but a ${made.kind}`)
+	return id
+}
+
+/** The four Turf type buttons of the Turf toolbar, in their order. */
+export function turfTypeButtons(page: Page) {
+	return page.getByTestId('shape-toolbar').locator('button[data-testid^="turf-kind-"]')
+}
+
+/** The test ids of the Turf type buttons shown as pressed. */
+export async function pressedTurfTypes(page: Page): Promise<string[]> {
+	return turfTypeButtons(page).evaluateAll((nodes) =>
+		nodes
+			.filter((n) => n.getAttribute('aria-pressed') === 'true')
+			.map((n) => (n.getAttribute('data-testid') ?? '').replace('turf-kind-', '')),
+	)
 }
 
 /** Chooses a language in the menu of the language control, as the user would. */

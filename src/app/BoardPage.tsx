@@ -222,7 +222,9 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					<ShapeToolbar
 						key={shapeToolbar.id}
 						session={shapeToolbar}
+						definitions={definitions}
 						t={t}
+						onKind={(kind) => gateway.current?.setTurfKind(kind)}
 						onIconFill={(fill) => gateway.current?.setIconFill(fill)}
 						onFont={(font) => gateway.current?.setFont(font)}
 						onTextColor={(color) => gateway.current?.setTextColor(color)}

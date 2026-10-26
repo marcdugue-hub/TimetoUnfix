@@ -647,6 +647,15 @@ export class BoardGateway {
 	}
 
 	/**
+	 * The type of the only selected Turf (spec `shape-toolbar`, palette-reorg design D5 and D6): the
+	 * Turf toolbar sends the key of a Turf type, and the core changes the kind in place as one
+	 * history entry. Choosing a type on the old `turf` kind converts it.
+	 */
+	setTurfKind(kind: string): void {
+		this.send({ type: 'setTurfKind', kind, t: performance.now() })
+	}
+
+	/**
 	 * The disc colour of the only selected shape whose kind has a pictogram: the sub-menu of the
 	 * Base toolbar and of the shape toolbar send it. `undefined` is the default white.
 	 */

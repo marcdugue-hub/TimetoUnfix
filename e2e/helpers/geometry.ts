@@ -10,7 +10,8 @@ const SAMPLES = 720
 /** Points along the outline of a shape: an ellipse for a Base, a rectangle for anything else. */
 function outlinePoints(s: Shape): P[] {
 	const pts: P[] = []
-	if (s.kind === 'base') {
+	// Every kind of the Base family is an ellipse (spec `shape-definitions`), whatever its type.
+	if (s.kind.startsWith('base')) {
 		for (let i = 0; i < SAMPLES; i++) {
 			const a = (i / SAMPLES) * 2 * Math.PI
 			pts.push({

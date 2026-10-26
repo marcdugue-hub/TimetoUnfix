@@ -48,7 +48,7 @@ test.describe('A shape with a filled surface casts a soft shadow', () => {
 
 	test('A Turf casts a shadow', async ({ page }) => {
 		await seed(page, { shapes: [] })
-		const id = await make(page, 'turf', HERE)
+		const id = await make(page, 'turfTeamOfTeams', HERE)
 		await expect(surface(page, id)).toHaveAttribute('filter', FILTER)
 	})
 
@@ -225,12 +225,12 @@ test.describe('The shadows switch turns every shadow off', () => {
 		})
 		await click(page, { x: 300, y: 220 })
 		expect(await selectedIds(page)).toEqual(['C'])
-		await armTool(page, 'turf')
+		await armTool(page, 'turfTeamOfTeams')
 		const before = await readDocument(page)
 		await shadowsSwitch(page).click()
 		const after = await readDocument(page)
 		expect(await selectedIds(page)).toEqual(['C'])
-		expect(await pressedTools(page)).toEqual(['turf'])
+		expect(await pressedTools(page)).toEqual(['turfTeamOfTeams'])
 		expect(await readShape(page, 'C')).toEqual(before.shapes[0])
 		expect(after.shapes).toEqual(before.shapes)
 		expect(after.settings).toEqual({ ...before.settings, shadows: false })

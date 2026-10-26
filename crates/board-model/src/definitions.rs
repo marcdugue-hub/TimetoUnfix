@@ -232,6 +232,8 @@ pub struct ResizeSpec {
 pub struct AvatarSpec {
     /// Face given at creation: a file stem of `assets/avatars/smyley/flat/`.
     pub default_face: &'static str,
+    /// Role given at creation: a Lead (`true`) or a Member (palette-reorg, design D7).
+    pub default_lead: bool,
     /// Fill of the disc of a Member (P1) and of a Lead (P2).
     pub member_fill: &'static str,
     pub lead_fill: &'static str,
@@ -252,6 +254,11 @@ pub struct ShapeDef {
     /// Key of the name in the interface dictionaries: the model holds no interface text.
     pub name_key: &'static str,
     pub family: Family,
+    /// The palette draws a tile for this kind (palette-reorg, design D1). A kind reached from the
+    /// toolbar of its shape is not in the palette.
+    pub in_palette: bool,
+    /// The kind exists only so that a file written before it still opens: no tile, no button.
+    pub legacy: bool,
     pub role: Role,
     pub primitive: Primitive,
     /// Rank in the layering of `unfix/02-lire-le-schema.md` (L): the higher, the closer to the front.
@@ -343,6 +350,7 @@ const fn base(
     name_key: &'static str,
     dash: Option<&'static str>,
     linecap: Option<&'static str>,
+    in_palette: bool,
 ) -> ShapeDef {
     let mut style = outline(None, BLACK, dash);
     style.linecap = linecap;
@@ -350,6 +358,8 @@ const fn base(
         key,
         name_key,
         family: Family::Base,
+        in_palette,
+        legacy: false,
         role: BASE,
         primitive: Primitive::Ellipse,
         layer: 20,
@@ -388,6 +398,8 @@ const fn forum(
         key,
         name_key,
         family: Family::Forum,
+        in_palette: true,
+        legacy: false,
         role: CONTAINER,
         primitive: Primitive::RoundedRect { radius: BAR_RADIUS },
         layer: 30,
@@ -425,6 +437,8 @@ const fn bar(
         key,
         name_key,
         family: Family::Crew,
+        in_palette: true,
+        legacy: false,
         role: CONTAINER,
         primitive: Primitive::RoundedRect { radius: BAR_RADIUS },
         layer,
@@ -462,6 +476,8 @@ const fn vertical(
         key,
         name_key,
         family: Family::Crew,
+        in_palette: true,
+        legacy: false,
         role: CONTAINER,
         primitive: Primitive::RoundedRect { radius: BAR_RADIUS },
         layer: 70,
@@ -485,28 +501,130 @@ const fn vertical(
     }
 }
 
+/// A Turf: a grey band with square corners, the label at the top and the pictogram at the bottom
+/// center (V5, L8 in `unfix/02-lire-le-schema.md`). The four types of
+/// `unfix/05-base-turf-gouvernance.md` differ only by their pictogram (palette-reorg, design D4);
+/// the old `turf` kind keeps its fence so that a file written before them still opens.
+const fn turf(
+    key: &'static str,
+    name_key: &'static str,
+    icon: &'static str,
+    in_palette: bool,
+    legacy: bool,
+    icon_color: &'static str,
+) -> ShapeDef {
+    ShapeDef {
+        key,
+        name_key,
+        family: Family::Turf,
+        in_palette,
+        legacy,
+        role: CONTAINER,
+        primitive: Primitive::Rect,
+        layer: 40,
+        default_size: Size { w: 393.0, h: 112.0 },
+        style: outline(Some("#d9d9d9"), "#bfbfbf", None),
+        icon: Some(IconSpec {
+            key: icon,
+            size: 36.0,
+            gap: GAP,
+            anchor: IconAnchor::BottomCenter,
+            color: icon_color,
+        }),
+        text: Some(label(
+            insets(4.0, 4.0, 36.0 + 2.0 * GAP + DISC_PADDING, 4.0),
+            TextAlign::Center,
+            BLACK,
+            4.0,
+        )),
+        resize: Some(MIN_SIZE),
+        avatar: None,
+    }
+}
+
+/// A person: a smiley on a disc, a member of a Base like a Crew, in front of the Crews. The size
+/// and the ring are editor choices (`unfix/` only says "double contour", P2); there is no
+/// `resize` part, so the size is for good. 20 by 20, the name at font 8 (smaller-avatars, issue
+/// #32); the name is plain text on one line under the disc (avatar-smileys, design D1 and D4).
+/// The four kinds differ only by the face and the role they start from (palette-reorg, design D7).
+/// The rank 90 stays free for the stars and badges (L8).
+const fn avatar(
+    key: &'static str,
+    name_key: &'static str,
+    default_face: &'static str,
+    default_lead: bool,
+) -> ShapeDef {
+    ShapeDef {
+        key,
+        name_key,
+        family: Family::Person,
+        in_palette: true,
+        legacy: false,
+        role: CONTAINED,
+        primitive: Primitive::Ellipse,
+        layer: 80,
+        default_size: Size { w: 20.0, h: 20.0 },
+        // The disc has no outline of its own; the stroke width is the one of the selection outline.
+        style: outline(Some(WHITE), "none", None),
+        icon: None,
+        text: Some(TextSpec {
+            min_font: 8.0,
+            max_font: 8.0,
+            padding: 0.0,
+            line_height: 1.3,
+            area: insets(0.0, 0.0, 0.0, 0.0),
+            align: TextAlign::Center,
+            color: BLACK,
+            grow: false,
+            opens_on_create: false,
+            placement: TextPlacement::Below {
+                gap: 4.0,
+                width: 96.0,
+            },
+            plain: true,
+            auto_font: None,
+        }),
+        resize: None,
+        avatar: Some(AvatarSpec {
+            default_face,
+            default_lead,
+            member_fill: "#ffffff",
+            lead_fill: "#d8d8d8",
+            ring_color: BLACK,
+            ring_width: 1.0,
+            ring_inset: 2.0,
+            face_share: 0.7,
+        }),
+    }
+}
+
 /// Every kind the board knows, in layer order, back to front. The palette follows this order.
 pub const DEFINITIONS: &[ShapeDef] = &[
     // The four Bases differ only by the pattern of their outline. `base` is the Fully Integrated
     // Base; the dash patterns are placeholders to look at on screen, only their order matters.
-    base("base", "kind.base", None, None),
+    // One tile only, the Strongly Aligned type: the three others are reached from the Base toolbar
+    // (palette-reorg, design D3).
+    base("base", "kind.base", None, None, false),
     base(
         "baseStronglyAligned",
         "kind.baseStronglyAligned",
         Some("14 8"),
         None,
+        true,
     ),
     base(
         "baseLooselyAligned",
         "kind.baseLooselyAligned",
         Some("6 5"),
         None,
+        false,
     ),
     base(
         "baseFullySegregated",
         "kind.baseFullySegregated",
         Some("0.1 5"),
         Some("round"),
+        false,
     ),
     // The four rims of the kit, then the six that the kit does not draw (a pastel of the color of
     // the card frame, evidence level I: to confirm by the owner).
@@ -580,31 +698,44 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         "#fdbbec",
         "#a63f86",
     ),
-    ShapeDef {
-        key: "turf",
-        name_key: "kind.turf",
-        family: Family::Turf,
-        role: CONTAINER,
-        primitive: Primitive::Rect,
-        layer: 40,
-        default_size: Size { w: 393.0, h: 112.0 },
-        style: outline(Some("#d9d9d9"), "#bfbfbf", None),
-        icon: Some(IconSpec {
-            key: "turf",
-            size: 36.0,
-            gap: GAP,
-            anchor: IconAnchor::BottomCenter,
-            color: "#595959",
-        }),
-        text: Some(label(
-            insets(4.0, 4.0, 36.0 + 2.0 * GAP + DISC_PADDING, 4.0),
-            TextAlign::Center,
-            BLACK,
-            4.0,
-        )),
-        resize: Some(MIN_SIZE),
-        avatar: None,
-    },
+    // The old Turf kind: the grey band with the fence, kept as a row so that a file written before
+    // the four types still opens. It is legacy: no tile and no type button, and choosing a type
+    // converts it (palette-reorg, design D4 and D10).
+    turf("turf", "kind.turf", "turf", false, true, "#595959"),
+    // The four Turf types of `unfix/05-base-turf-gouvernance.md` ("Les 4 types de Turf", cards 209
+    // to 212), in the order of the Turf toolbar. Only the first, the Team of Teams, has a tile.
+    turf(
+        "turfTeamOfTeams",
+        "kind.turfTeamOfTeams",
+        "turf-team-of-teams",
+        true,
+        false,
+        BLACK,
+    ),
+    turf(
+        "turfHouse",
+        "kind.turfHouse",
+        "turf-house",
+        false,
+        false,
+        BLACK,
+    ),
+    turf(
+        "turfProductArea",
+        "kind.turfProductArea",
+        "turf-product-area",
+        false,
+        false,
+        BLACK,
+    ),
+    turf(
+        "turfBusinessUnit",
+        "kind.turfBusinessUnit",
+        "turf-business-unit",
+        false,
+        false,
+        BLACK,
+    ),
     // `crewBar` is the Value Stream Crew: the key is kept to avoid churn (design D2).
     bar(
         "crewBar",
@@ -652,6 +783,8 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         key: "crewCapability",
         name_key: "kind.crewCapability",
         family: Family::Crew,
+        in_palette: true,
+        legacy: false,
         role: CONTAINER,
         primitive: Primitive::RoundedRect {
             radius: BLOCK_RADIUS,
@@ -675,50 +808,23 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         resize: Some(MIN_SIZE),
         avatar: None,
     },
-    // A person: a smiley on a disc, a member of a Base like a Crew, in front of the Crews. The size
-    // and the ring are editor choices (`unfix/` only says "double contour", P2); there is no
-    // `resize` part, so the size is for good. 20 by 20, the name at font 8 (smaller-avatars, issue
-    // #32); the name is plain text on one line under the disc (avatar-smileys, design D1 and D4).
-    // The rank 90 stays free for the stars and badges (L8).
-    ShapeDef {
-        key: "avatar",
-        name_key: "kind.avatar",
-        family: Family::Person,
-        role: CONTAINED,
-        primitive: Primitive::Ellipse,
-        layer: 80,
-        default_size: Size { w: 20.0, h: 20.0 },
-        // The disc has no outline of its own; the stroke width is the one of the selection outline.
-        style: outline(Some(WHITE), "none", None),
-        icon: None,
-        text: Some(TextSpec {
-            min_font: 8.0,
-            max_font: 8.0,
-            padding: 0.0,
-            line_height: 1.3,
-            area: insets(0.0, 0.0, 0.0, 0.0),
-            align: TextAlign::Center,
-            color: BLACK,
-            grow: false,
-            opens_on_create: false,
-            placement: TextPlacement::Below {
-                gap: 4.0,
-                width: 96.0,
-            },
-            plain: true,
-            auto_font: None,
-        }),
-        resize: None,
-        avatar: Some(AvatarSpec {
-            default_face: "grinning-face",
-            member_fill: "#ffffff",
-            lead_fill: "#d8d8d8",
-            ring_color: BLACK,
-            ring_width: 1.0,
-            ring_inset: 2.0,
-            face_share: 0.7,
-        }),
-    },
+    // A person: a smiley on a disc, a member of a Base like a Crew, in front of the Crews. The four
+    // kinds of `palette-reorg` (design D7) differ only by the face and the role they start from;
+    // the first keeps the key `avatar`, so an old file opens as the first Member.
+    avatar("avatar", "kind.avatar", "grinning-face", false),
+    avatar(
+        "avatarSlightlySmiling",
+        "kind.avatarSlightlySmiling",
+        "slightly-smiling-face",
+        false,
+    ),
+    avatar("avatarSmiling", "kind.avatarSmiling", "smiling-face", false),
+    avatar(
+        "avatarLead",
+        "kind.avatarLead",
+        "smiling-face-with-smiling-eyes",
+        true,
+    ),
     // Not an unFIX symbol: `unfix/` defines no post-it, so the colors are a placeholder of the
     // editor (rich-post-it, design D1). It is in front of every unFIX shape, and the ranks 80 and
     // 90 stay free for the layers that the norm puts in front of the Crews (L8).
@@ -726,6 +832,8 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         key: "postIt",
         name_key: "kind.postIt",
         family: Family::Note,
+        in_palette: true,
+        legacy: false,
         role: FREE,
         primitive: Primitive::Rect,
         layer: 100,
@@ -761,6 +869,8 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         key: "text",
         name_key: "kind.text",
         family: Family::Note,
+        in_palette: true,
+        legacy: false,
         role: CONTAINED,
         primitive: Primitive::Rect,
         layer: 110,
@@ -827,7 +937,8 @@ mod tests {
         definition(&KindId::new(key)).expect(key)
     }
 
-    const KEYS: [&str; 25] = [
+    /// The palette groups of the page, in their order, as the kinds the tests name them by.
+    const KEYS: [&str; 32] = [
         "base",
         "baseStronglyAligned",
         "baseLooselyAligned",
@@ -843,6 +954,10 @@ mod tests {
         "forumSeasonal",
         "forumTechnological",
         "turf",
+        "turfTeamOfTeams",
+        "turfHouse",
+        "turfProductArea",
+        "turfBusinessUnit",
         "crewBar",
         "crewGovernance",
         "crewPlatform",
@@ -851,18 +966,136 @@ mod tests {
         "crewPartnership",
         "crewCapability",
         "avatar",
+        "avatarSlightlySmiling",
+        "avatarSmiling",
+        "avatarLead",
         "postIt",
         "text",
     ];
 
+    /// The four Turf types, in the order of the Turf toolbar (`unfix/05-base-turf-gouvernance.md`).
+    const TURF_TYPES: [&str; 4] = [
+        "turfTeamOfTeams",
+        "turfHouse",
+        "turfProductArea",
+        "turfBusinessUnit",
+    ];
+
+    /// The four avatar kinds, in the order of the Avatar group.
+    const AVATARS: [&str; 4] = [
+        "avatar",
+        "avatarSlightlySmiling",
+        "avatarSmiling",
+        "avatarLead",
+    ];
+
     #[test]
-    fn there_are_25_definitions_with_unique_keys() {
-        assert_eq!(DEFINITIONS.len(), 25);
+    fn the_table_holds_32_definitions_with_unique_keys() {
+        assert_eq!(DEFINITIONS.len(), 32);
         for (i, a) in DEFINITIONS.iter().enumerate() {
             for b in &DEFINITIONS[i + 1..] {
                 assert_ne!(a.key, b.key);
                 assert_ne!(a.name_key, b.name_key);
             }
+        }
+    }
+
+    #[test]
+    fn only_25_kinds_are_in_the_palette_and_the_seven_others_are_hidden() {
+        let visible: Vec<&str> = DEFINITIONS
+            .iter()
+            .filter(|d| d.in_palette)
+            .map(|d| d.key)
+            .collect();
+        assert_eq!(visible.len(), 25);
+        for key in [
+            "baseStronglyAligned",
+            "turfTeamOfTeams",
+            "avatar",
+            "avatarSlightlySmiling",
+            "avatarSmiling",
+            "avatarLead",
+            "postIt",
+            "text",
+        ] {
+            assert!(visible.contains(&key), "{key} is in the palette");
+        }
+        for key in [
+            "base",
+            "baseLooselyAligned",
+            "baseFullySegregated",
+            "turf",
+            "turfHouse",
+            "turfProductArea",
+            "turfBusinessUnit",
+        ] {
+            assert!(!visible.contains(&key), "{key} is hidden");
+        }
+    }
+
+    #[test]
+    fn only_the_old_turf_is_a_legacy_kind() {
+        for d in DEFINITIONS {
+            assert_eq!(d.legacy, d.key == "turf", "{}", d.key);
+        }
+        // A legacy kind is never offered by a control, so it is never in the palette either.
+        for d in DEFINITIONS.iter().filter(|d| d.legacy) {
+            assert!(!d.in_palette, "{}", d.key);
+        }
+    }
+
+    #[test]
+    fn the_four_turf_types_follow_the_old_turf_in_the_order_of_the_toolbar() {
+        let keys: Vec<&str> = DEFINITIONS.iter().map(|d| d.key).collect();
+        let old = keys
+            .iter()
+            .position(|k| *k == "turf")
+            .expect("the old turf");
+        assert_eq!(
+            &keys[old + 1..old + 5],
+            TURF_TYPES.as_slice(),
+            "Team of Teams, House, Product Area, Business Unit"
+        );
+        for (index, key) in TURF_TYPES.iter().enumerate() {
+            let d = get(key);
+            assert_eq!(d.family, Family::Turf, "{key}");
+            assert!(!d.legacy, "{key}");
+            // Only the first type of the list has a tile.
+            assert_eq!(d.in_palette, index == 0, "{key}");
+        }
+        assert!(!get("turf").in_palette);
+        assert!(get("turf").legacy);
+    }
+
+    #[test]
+    fn the_four_avatar_kinds_have_their_own_face_and_role() {
+        for (key, face, lead) in [
+            ("avatar", "grinning-face", false),
+            ("avatarSlightlySmiling", "slightly-smiling-face", false),
+            ("avatarSmiling", "smiling-face", false),
+            ("avatarLead", "smiling-face-with-smiling-eyes", true),
+        ] {
+            let d = get(key);
+            assert_eq!(d.family, Family::Person, "{key}");
+            assert!(d.in_palette, "{key}");
+            let spec = d
+                .avatar
+                .unwrap_or_else(|| panic!("{key} has no avatar part"));
+            assert_eq!(spec.default_face, face, "{key}");
+            assert_eq!(spec.default_lead, lead, "{key}");
+        }
+        // The four kinds share every other value: one behaviour, four starting points.
+        let first = get("avatar").avatar.expect("avatar");
+        for key in AVATARS.iter().skip(1) {
+            let spec = get(key).avatar.expect(key);
+            assert_eq!(spec.member_fill, first.member_fill, "{key}");
+            assert_eq!(spec.lead_fill, first.lead_fill, "{key}");
+            assert_eq!(spec.ring_width, first.ring_width, "{key}");
+            assert_eq!(spec.ring_inset, first.ring_inset, "{key}");
+            assert_eq!(spec.face_share, first.face_share, "{key}");
+            assert_eq!(get(key).style, get("avatar").style, "{key}");
+            assert_eq!(get(key).default_size, get("avatar").default_size, "{key}");
+            assert_eq!(get(key).layer, 80, "{key}");
         }
     }
 
@@ -885,14 +1118,19 @@ mod tests {
         assert_eq!(
             layers,
             [
-                20, 20, 20, 20, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 40, 50, 60, 60, 70, 70, 70,
-                70, 80, 100, 110
+                20, 20, 20, 20, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 40, 40, 40, 40, 40, 50, 60,
+                60, 70, 70, 70, 70, 80, 80, 80, 80, 100, 110
             ]
         );
         assert!(layers.windows(2).all(|w| w[0] <= w[1]));
-        // 80 is the avatar's; 90 stays free for the stars and badges the norm puts in front (L8).
+        // 80 is the avatars' rank; 90 stays free for the stars and badges the norm puts in front (L8).
         assert!(layers.iter().all(|l| *l != 90));
-        assert_eq!(get("avatar").layer, 80);
+        for key in AVATARS {
+            assert_eq!(get(key).layer, 80, "{key}");
+        }
+        for key in TURF_TYPES {
+            assert_eq!(get(key).layer, 40, "{key}");
+        }
         assert_eq!(get("postIt").layer, 100);
         assert_eq!(get("text").layer, 110);
     }
@@ -906,7 +1144,15 @@ mod tests {
         for key in KEYS.iter().filter(|k| k.starts_with("forum")) {
             assert_eq!(size(key), (143.0, 226.0), "{key}");
         }
-        assert_eq!(size("turf"), (393.0, 112.0));
+        for key in [
+            "turf",
+            "turfTeamOfTeams",
+            "turfHouse",
+            "turfProductArea",
+            "turfBusinessUnit",
+        ] {
+            assert_eq!(size(key), (393.0, 112.0), "{key}");
+        }
         for key in ["crewBar", "crewGovernance", "crewPlatform"] {
             assert_eq!(size(key), (452.0, 44.0), "{key}");
         }
@@ -914,7 +1160,9 @@ mod tests {
             assert_eq!(size(key), (56.0, 266.0), "{key}");
         }
         assert_eq!(size("crewCapability"), (136.0, 128.0));
-        assert_eq!(size("avatar"), (20.0, 20.0));
+        for key in AVATARS {
+            assert_eq!(size(key), (20.0, 20.0), "{key}");
+        }
         assert_eq!(size("postIt"), (200.0, 200.0));
         assert_eq!(size("text"), (200.0, 20.8));
     }
@@ -925,9 +1173,9 @@ mod tests {
             let expected = match d.key {
                 k if k.starts_with("base") => Family::Base,
                 k if k.starts_with("forum") => Family::Forum,
-                "turf" => Family::Turf,
+                k if k.starts_with("turf") => Family::Turf,
                 k if k.starts_with("crew") => Family::Crew,
-                "avatar" => Family::Person,
+                k if k.starts_with("avatar") => Family::Person,
                 _ => Family::Note,
             };
             assert_eq!(d.family, expected, "{}", d.key);
@@ -1098,14 +1346,10 @@ mod tests {
         let post_it = get("postIt");
         assert_eq!(post_it.style.fill, Some("#fff3a0"));
         assert_eq!(post_it.style.stroke, "#d9c24a");
-        // The avatar draws a smiley and no pictogram; the free text draws its text alone.
+        // The avatars draw a smiley and no pictogram; the free text draws its text alone.
         for d in DEFINITIONS {
-            assert_eq!(
-                d.icon.is_none(),
-                ["postIt", "avatar", "text"].contains(&d.key),
-                "{}",
-                d.key
-            );
+            let without = ["postIt", "text"].contains(&d.key) || d.family == Family::Person;
+            assert_eq!(d.icon.is_none(), without, "{}", d.key);
         }
     }
 
@@ -1124,6 +1368,10 @@ mod tests {
             "crewPartnership",
             "crewCapability",
             "turf",
+            "turfTeamOfTeams",
+            "turfHouse",
+            "turfProductArea",
+            "turfBusinessUnit",
         ] {
             assert_eq!(
                 get(key).icon.unwrap().anchor,
@@ -1163,8 +1411,33 @@ mod tests {
     }
 
     #[test]
+    fn the_four_turf_types_have_four_pictograms_of_their_own() {
+        let mut keys: Vec<&str> = TURF_TYPES
+            .iter()
+            .map(|key| get(key).icon.unwrap_or_else(|| panic!("{key}")).key)
+            .chain(std::iter::once(get("turf").icon.unwrap().key))
+            .collect();
+        // The four types differ from one another, and from the fence of the old kind.
+        let fence = keys.pop().expect("the old turf");
+        assert_eq!(fence, "turf");
+        assert_eq!(keys.len(), 4);
+        let mut unique = keys.clone();
+        unique.sort_unstable();
+        unique.dedup();
+        assert_eq!(unique.len(), 4);
+        assert!(!unique.contains(&fence));
+        // A Turf type is drawn in black like the other unFIX pictograms; only the old kind is grey.
+        for key in TURF_TYPES {
+            let icon = get(key).icon.expect(key);
+            assert_eq!(icon.color, "#000", "{key}");
+            assert_eq!(icon.size, get("turf").icon.unwrap().size, "{key}");
+        }
+        assert_eq!(get("turf").icon.unwrap().color, "#595959");
+    }
+
+    #[test]
     fn every_kind_carries_text_but_only_the_post_it_and_the_free_text_grow_and_open_on_create() {
-        for d in DEFINITIONS.iter().filter(|d| d.key != "avatar") {
+        for d in DEFINITIONS.iter().filter(|d| d.family != Family::Person) {
             let text = d.text.expect(d.key);
             let grows = ["postIt", "text"].contains(&d.key);
             assert_eq!(text.grow, grows, "{}", d.key);
@@ -1350,6 +1623,23 @@ mod tests {
                 ),
             }
         }
+        // Every Turf type resizes like the old Turf (spec `unfix-shapes`).
+        for key in [
+            "turf",
+            "turfTeamOfTeams",
+            "turfHouse",
+            "turfProductArea",
+            "turfBusinessUnit",
+        ] {
+            assert_eq!(
+                get(key).resize,
+                Some(ResizeSpec {
+                    min_w: 40.0,
+                    min_h: 40.0
+                }),
+                "{key}"
+            );
+        }
     }
 
     #[test]
@@ -1368,32 +1658,36 @@ mod tests {
 
     #[test]
     fn the_avatar_is_a_contained_disc_of_20_in_front_of_the_crews() {
-        let d = get("avatar");
-        assert_eq!(d.name_key, "kind.avatar");
-        assert_eq!(d.family, Family::Person);
-        assert_eq!(
-            d.role,
-            Role {
-                contains: false,
-                contained: true,
-                hit: HitArea::Surface
-            }
-        );
-        assert_eq!(d.primitive, Primitive::Ellipse);
-        assert_eq!(d.layer, 80);
-        assert_eq!(d.default_size, Size { w: 20.0, h: 20.0 });
-        assert_eq!(d.icon, None);
-        // No `resize` part: no handle is drawn and no resize gesture exists (the size is for good).
-        assert_eq!(d.resize, None);
+        for key in AVATARS {
+            let d = get(key);
+            assert_eq!(d.name_key, format!("kind.{key}"), "{key}");
+            assert_eq!(d.family, Family::Person, "{key}");
+            assert_eq!(
+                d.role,
+                Role {
+                    contains: false,
+                    contained: true,
+                    hit: HitArea::Surface
+                },
+                "{key}"
+            );
+            assert_eq!(d.primitive, Primitive::Ellipse, "{key}");
+            assert_eq!(d.layer, 80, "{key}");
+            assert_eq!(d.default_size, Size { w: 20.0, h: 20.0 }, "{key}");
+            assert_eq!(d.icon, None, "{key}");
+            // No `resize` part: no handle is drawn and no resize gesture exists (the size is for good).
+            assert_eq!(d.resize, None, "{key}");
+        }
     }
 
     #[test]
-    fn the_avatar_is_the_only_kind_with_an_avatar_part() {
+    fn the_four_avatar_kinds_are_the_only_kinds_with_an_avatar_part() {
         for d in DEFINITIONS {
-            assert_eq!(d.avatar.is_some(), d.key == "avatar", "{}", d.key);
+            assert_eq!(d.avatar.is_some(), d.family == Family::Person, "{}", d.key);
         }
         let spec = get("avatar").avatar.unwrap();
         assert_eq!(spec.default_face, "grinning-face");
+        assert!(!spec.default_lead);
         assert_eq!(spec.member_fill, "#ffffff");
         assert_eq!(spec.lead_fill, "#d8d8d8");
         assert!(spec.face_share > 0.0 && spec.face_share < 1.0);
@@ -1406,25 +1700,28 @@ mod tests {
 
     #[test]
     fn the_avatar_name_is_plain_one_line_below_the_disc_and_never_grows() {
-        let text = get("avatar").text.unwrap();
-        assert_eq!(
-            text.placement,
-            TextPlacement::Below {
-                gap: 4.0,
-                width: 96.0
-            }
-        );
-        assert!(text.plain);
-        assert!(!text.grow);
-        assert!(!text.opens_on_create);
-        assert_eq!((text.min_font, text.max_font), (8.0, 8.0));
-        assert_eq!(text.color, "#000");
-        assert_eq!(text.align, TextAlign::Center);
+        for key in AVATARS {
+            let text = get(key).text.unwrap_or_else(|| panic!("{key}"));
+            assert_eq!(
+                text.placement,
+                TextPlacement::Below {
+                    gap: 4.0,
+                    width: 96.0
+                },
+                "{key}"
+            );
+            assert!(text.plain, "{key}");
+            assert!(!text.grow, "{key}");
+            assert!(!text.opens_on_create, "{key}");
+            assert_eq!((text.min_font, text.max_font), (8.0, 8.0), "{key}");
+            assert_eq!(text.color, "#000", "{key}");
+            assert_eq!(text.align, TextAlign::Center, "{key}");
+        }
     }
 
     #[test]
     fn every_other_kind_keeps_its_text_inside_and_rich() {
-        for d in DEFINITIONS.iter().filter(|d| d.key != "avatar") {
+        for d in DEFINITIONS.iter().filter(|d| d.family != Family::Person) {
             let text = d.text.unwrap();
             assert_eq!(text.placement, TextPlacement::Inside, "{}", d.key);
             assert!(!text.plain, "{}", d.key);

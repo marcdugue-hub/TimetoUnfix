@@ -327,10 +327,10 @@ test.describe('Leaving the edit mode', () => {
 	test('A palette button leaves the edit mode and arms the tool', async ({ page }) => {
 		await open(page)
 		await page.keyboard.type('Plan')
-		await page.getByTestId('palette-turf').click()
+		await page.getByTestId('palette-turfTeamOfTeams').click()
 		expect(await editingId(page)).toBeNull()
 		expect(await textOf(page)).toBe('Plan')
-		expect(await pressedTools(page)).toEqual(['turf'])
+		expect(await pressedTools(page)).toEqual(['turfTeamOfTeams'])
 	})
 })
 

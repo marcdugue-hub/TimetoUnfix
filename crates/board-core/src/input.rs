@@ -168,6 +168,12 @@ pub enum Input {
     /// shapes, for a gesture in progress, or for the kind the Base already has.
     #[serde(rename_all = "camelCase")]
     SetBaseKind { kind: String, t: f64 },
+    /// The type of the only selected Turf (spec `shape-toolbar`, palette-reorg design D5): a key of
+    /// the four Turf types. It changes the kind in place, as one history entry; nothing for another
+    /// kind, for the legacy `turf` kind as a target, for two shapes, for a gesture in progress, or
+    /// for the type the Turf already has. The old `turf` kind is converted by it.
+    #[serde(rename_all = "camelCase")]
+    SetTurfKind { kind: String, t: f64 },
     /// The fill of the only selected Base: a color, or no fill when absent or empty. Same rules as
     /// the kind.
     #[serde(rename_all = "camelCase")]

@@ -8,11 +8,19 @@ Defines the avatar: the round shape that stands for one person in a Crew or a Fo
 
 ### Requirement: An avatar is a member shape with a smiley
 
-The system SHALL offer one kind of shape, the avatar, which stands for one person. It SHALL be created at 20 by 20 document units, with the face "grinning-face", the role Member and no name, when the user arms its tile and clicks the canvas (the same gesture as every other kind: see `shape-lifecycle`). It SHALL be a contained shape: it belongs to the topmost container drawn below it whose outline contains its center at creation — a Base, a Turf, a Crew or a Forum (see "Membership of a created shape" in `shape-lifecycle`) — or to none, and it moves with its parent and changes parent at the drop of a move. It SHALL be drawn in front of the Crews and behind the Post-it (see `unfix-shapes`). The avatar SHALL keep that size for good: the size it was created at, or the size written in the file it was read from. It cannot be resized, no resize handle is shown when it is selected, and no gesture, change of face, role or name, undo, redo, save or open changes its size. A size read from a file SHALL be kept as written: there is no migration and no change of the file format. The size, the face and the role are editor choices where `unfix/` is silent (no size is established, "Not established" in `unfix/02-lire-le-schema.md`).
+The system SHALL offer four kinds of avatar, one per tile of the Avatar group, which all stand for one person and share one behaviour: they are avatars, not four different shapes. Each kind SHALL be created at 20 by 20 document units, with the default face and the default role of its kind and no name, when the user arms its tile and clicks the canvas (the same gesture as every other kind: see `shape-lifecycle`). The first three kinds SHALL be Members with the faces "grinning-face", "slightly-smiling-face" and "smiling-face"; the fourth SHALL be a Lead with the face "smiling-face-with-smiling-eyes". The avatar toolbar SHALL change the face and the role of any of them afterwards (see "The role is Member or Lead"). Every avatar kind SHALL be a contained shape: it belongs to the topmost container drawn below it whose outline contains its center at creation — a Base, a Turf, a Crew or a Forum (see "Membership of a created shape" in `shape-lifecycle`) — or to none, and it moves with its parent and changes parent at the drop of a move. It SHALL be drawn in front of the Crews and behind the Post-it (see `unfix-shapes`). Every avatar SHALL keep the size it was created at, or the size written in the file it was read from, for good. It cannot be resized, no resize handle is shown when it is selected, and no gesture, change of face, role or name, undo, redo, save or open changes its size. A size read from a file SHALL be kept as written: there is no migration and no change of the file format. The size, the face, the role and the choice of four tiles are editor choices where `unfix/` is silent (no size is established, "Not established" in `unfix/02-lire-le-schema.md`; the role is read from the disc, P2 in `unfix/02-lire-le-schema.md`).
 
 #### Scenario: A click creates a default avatar
-- **WHEN** the user presses the avatar tile and clicks the empty canvas
+- **WHEN** the user presses the first avatar tile and clicks the empty canvas
 - **THEN** one avatar is created, 20 by 20, centered on the click, with the face "grinning-face", the role Member and no text, it is the only selected shape, and no tile is pressed
+
+#### Scenario: The four avatar tiles create their face and role
+- **WHEN** the user presses each of the four avatar tiles in turn and clicks the empty canvas
+- **THEN** the four avatars hold the faces "grinning-face", "slightly-smiling-face", "smiling-face" and "smiling-face-with-smiling-eyes", the first three are Members and the fourth is a Lead
+
+#### Scenario: The Lead avatar tile creates a Lead avatar
+- **WHEN** the user presses the Lead avatar tile and clicks the empty canvas
+- **THEN** the avatar is drawn with the light grey disc and the double ring, and its Role button is pressed
 
 #### Scenario: An avatar created on a Base belongs to it
 - **WHEN** the user creates an avatar with its center inside a Base
@@ -53,6 +61,10 @@ The system SHALL offer one kind of shape, the avatar, which stands for one perso
 #### Scenario: An avatar read from a file keeps its size
 - **WHEN** a document written before this change holds a 40 by 40 avatar and the user selects it, drags its edge, changes its face, its role and its name, undoes, redoes, saves and opens the file
 - **THEN** the avatar is still 40 by 40 at every step, and the file still writes 40 by 40
+
+#### Scenario: An avatar of an older file keeps its kind, face and role
+- **WHEN** a document written before this change holds an avatar of the kind `avatar` with the face "alien" and the role Member, and the user opens it
+- **THEN** the avatar is drawn as a Member with the "alien" face and keeps the kind `avatar`, the face and the role in the document
 
 ### Requirement: An avatar is drawn as a smiley on a disc
 

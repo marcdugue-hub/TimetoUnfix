@@ -623,7 +623,7 @@ test.describe('Creating and deleting shapes are undo steps', () => {
 
 	test('A created Base placed beside another is restored as placed', async ({ page }) => {
 		await seed(page, { shapes: [base('A', 100, 100, 416, 400)] })
-		await createShape(page, 'base', { x: 400, y: 300 })
+		await createShape(page, 'baseStronglyAligned', { x: 400, y: 300 })
 		const placed = (await readShapes(page))[1]
 		expect(placed).toBeDefined()
 		expect(placed?.x).toBeGreaterThanOrEqual(516)
@@ -930,10 +930,11 @@ test.describe('Crews, Forums, labels and the member setting', () => {
 
 	test('Creating a shape of each family is one step', async ({ page }) => {
 		await seed(page, { shapes: [] })
+		// The Base tile creates a Strongly Aligned Base and the Turf tile a Team of Teams Turf.
 		for (const [kind, at] of [
-			['baseFullySegregated', { x: 400, y: 300 }],
+			['baseStronglyAligned', { x: 400, y: 300 }],
 			['forumSeasonal', { x: 400, y: 300 }],
-			['turf', { x: 900, y: 500 }],
+			['turfTeamOfTeams', { x: 900, y: 500 }],
 			['crewCapability', { x: 400, y: 300 }],
 		] as const) {
 			const before = (await readShapes(page)).length
@@ -954,7 +955,7 @@ test.describe('Crews, Forums, labels and the member setting', () => {
 		await page.getByTestId('member-resize-switch').click()
 		await page.getByTestId('member-resize-switch').click()
 		expect(await readHistory(page)).toEqual(before)
-		await createShape(page, 'turf', { x: 900, y: 500 })
+		await createShape(page, 'turfTeamOfTeams', { x: 900, y: 500 })
 		await undo(page)
 		const redoable = (await readHistory(page)).redo
 		await page.getByTestId('member-resize-switch').click()
@@ -1182,10 +1183,13 @@ test.describe('Changing the type or the fill of a Base is one undo step', () => 
 		expect(await selectedIds(page)).toEqual([id])
 	}
 
-	/** Creates a Base with its tile, as the user would, and leaves it selected. */
+	/**
+	 * Creates a Base with its tile, as the user would, and leaves it selected. The tile creates a
+	 * Strongly Aligned Base (spec `icon-toolbar`), which is the type every test below starts from.
+	 */
 	async function createBase(page: Page): Promise<string> {
 		await seed(page, { shapes: [] })
-		await createShape(page, 'base', { x: 640, y: 360 })
+		await createShape(page, 'baseStronglyAligned', { x: 640, y: 360 })
 		const [id] = await selectedIds(page)
 		if (!id) throw new Error('no Base was created')
 		return id
@@ -1269,7 +1273,7 @@ test.describe('Changing the type or the fill of a Base is one undo step', () => 
 	test('The current type is no step', async ({ page }) => {
 		const id = await createBase(page)
 		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
-		await page.getByTestId('base-kind-base').click()
+		await page.getByTestId('base-kind-baseStronglyAligned').click()
 		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
 		await undo(page)
 		expect((await readShapes(page)).some((s) => s.id === id)).toBe(false)
@@ -1285,16 +1289,17 @@ test.describe('Changing the type or the fill of a Base is one undo step', () => 
 
 	test('Selecting a Base and its toolbar are not steps', async ({ page }) => {
 		const id = await createBase(page)
+		// The created Base is a Strongly Aligned Base: pressing its own type is no step.
 		await page.getByTestId('base-kind-baseStronglyAligned').click()
 		await page.getByTestId('base-fill-a6a6a6').click()
 		await click(page, { x: 1100, y: 650 })
 		expect(await selectedIds(page)).toEqual([])
-		expect(await readHistory(page)).toEqual({ undo: 3, redo: 0 })
+		expect(await readHistory(page)).toEqual({ undo: 2, redo: 0 })
 		await undo(page)
 		expect((await readShape(page, id)).fill).toBeUndefined()
 		expect((await readShape(page, id)).kind).toBe('baseStronglyAligned')
 		await undo(page)
-		expect((await readShape(page, id)).kind).toBe('base')
+		expect((await readShapes(page)).some((s) => s.id === id)).toBe(false)
 	})
 
 	test('A no-step type press keeps the redo stack', async ({ page }) => {
@@ -1661,7 +1666,7 @@ test.describe('Changing the disc color is one undo step', () => {
 	test('Selecting a shape and the palette are not steps', async ({ page }) => {
 		await openEditor(page)
 		await seed(page, { shapes: [] })
-		await createShape(page, 'turf', { x: 500, y: 400 })
+		await createShape(page, 'turfTeamOfTeams', { x: 500, y: 400 })
 		const id = (await selectedIds(page))[0]
 		await page.getByTestId('shape-icon-color').click()
 		await expect(palette(page)).toBeVisible()
@@ -1816,7 +1821,7 @@ test.describe('Changing the font or the text color is one undo step', () => {
 
 	test('Opening a menu is no step', async ({ page }) => {
 		await seed(page, { shapes: [] })
-		await createShape(page, 'turf', { x: 500, y: 300 })
+		await createShape(page, 'turfTeamOfTeams', { x: 500, y: 300 })
 		const id = (await selectedIds(page))[0] ?? ''
 		await page.getByTestId('text-font').click()
 		await page.keyboard.press('Escape')
@@ -1908,7 +1913,7 @@ test.describe('Changing the font or the text color is one undo step', () => {
 test.describe('Moving, resizing and resetting a text box are undo steps', () => {
 	test('Selecting the text box is not a step', async ({ page }) => {
 		await openEditor(page)
-		const id = await make(page, 'base', { x: 640, y: 360 })
+		const id = await make(page, 'baseStronglyAligned', { x: 640, y: 360 })
 		await page.keyboard.press('Enter')
 		await page.keyboard.type('Payments')
 		await page.keyboard.press('Escape')

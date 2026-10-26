@@ -11,6 +11,8 @@ import {
 	fontSizeOf,
 	isMac,
 	make,
+	makeBase,
+	makeTurf,
 	openEditor,
 	part,
 	pixelAt,
@@ -48,7 +50,10 @@ const KINDS = [
 	'forumRegional',
 	'forumSeasonal',
 	'forumTechnological',
-	'turf',
+	'turfTeamOfTeams',
+	'turfHouse',
+	'turfProductArea',
+	'turfBusinessUnit',
 	'crewBar',
 	'crewGovernance',
 	'crewPlatform',
@@ -57,6 +62,16 @@ const KINDS = [
 	'crewPartnership',
 	'crewCapability',
 ]
+
+/**
+ * Creates a kind with a pictogram the way the user does: a Base type with the Base tile and its
+ * toolbar, a Turf type with the Turf tile and its toolbar, a kind with a tile with that tile.
+ */
+async function makeKind(page: Page, kind: string): Promise<string> {
+	if (kind.startsWith('base')) return makeBase(page, kind, HERE)
+	if (kind.startsWith('turf')) return makeTurf(page, kind, HERE)
+	return make(page, kind, HERE)
+}
 
 /** The box of the pictogram of a shape, in document units, from the shape's own origin. */
 async function iconBox(page: Page, id: string) {
@@ -106,14 +121,48 @@ test.describe('Every unFIX shape shows its pictogram', () => {
 	test('Every kind shows one pictogram', async ({ page }) => {
 		const crews: string[] = []
 		for (const kind of KINDS) {
-			const id = await make(page, kind, HERE)
-			await expect(part(page, id, 'icon')).toHaveCount(1)
+			const id = await makeKind(page, kind)
+			await expect(part(page, id, 'icon'), kind).toHaveCount(1)
 			if (kind.startsWith('crew')) {
 				crews.push((await part(page, id, 'icon').getAttribute('data-icon')) ?? '')
 			}
 		}
 		expect(crews).toHaveLength(7)
 		expect(new Set(crews).size).toBe(7)
+	})
+
+	test('A House Turf shows its house', async ({ page }) => {
+		const id = await makeTurf(page, 'turfHouse', HERE)
+		const icon = part(page, id, 'icon')
+		await expect(icon).toHaveCount(1)
+		await expect(icon).toHaveAttribute('data-icon', 'turf-house')
+		// At the bottom center of the band.
+		const s = await readShape(page, id)
+		const i = await iconBox(page, id)
+		expect(i.x + i.w / 2).toBeCloseTo(s.w / 2, 3)
+		expect(i.y + i.h).toBeGreaterThan(s.h / 2)
+	})
+
+	test('The four Turf types have four pictograms', async ({ page }) => {
+		const keys: string[] = []
+		for (const kind of ['turfTeamOfTeams', 'turfHouse', 'turfProductArea', 'turfBusinessUnit']) {
+			const id = await makeTurf(page, kind, HERE)
+			await expect(part(page, id, 'icon'), kind).toHaveCount(1)
+			const drawn = (await part(page, id, 'icon').getAttribute('data-icon')) ?? ''
+			expect(['base', 'turf'], kind).not.toContain(drawn)
+			keys.push(drawn)
+		}
+		expect(new Set(keys).size).toBe(4)
+	})
+
+	test('The old Turf keeps its fence', async ({ page }) => {
+		await seed(page, { shapes: [turf('T', 400, 250, 393, 112)] })
+		await expect(part(page, 'T', 'icon')).toHaveAttribute('data-icon', 'turf')
+	})
+
+	test('A post-it shows no pictogram', async ({ page }) => {
+		const id = await make(page, 'postIt', HERE)
+		await expect(part(page, id, 'icon')).toHaveCount(0)
 	})
 
 	test('A Forum pictogram is tinted', async ({ page }) => {
@@ -123,9 +172,18 @@ test.describe('Every unFIX shape shows its pictogram', () => {
 		expect(tint).not.toBe('rgb(255, 255, 255)')
 	})
 
-	test('A post-it shows no pictogram', async ({ page }) => {
-		const id = await make(page, 'postIt', HERE)
-		await expect(part(page, id, 'icon')).toHaveCount(0)
+	test('An avatar shows no pictogram', async ({ page }) => {
+		for (const kind of ['avatar', 'avatarLead']) {
+			const id = await make(page, kind, HERE)
+			await expect(part(page, id, 'icon'), kind).toHaveCount(0)
+			await expect(part(page, id, 'disc'), kind).toHaveCount(1)
+			await expect(part(page, id, 'face'), kind).toHaveCount(1)
+		}
+		// The Lead wears the double ring, a Member no ring.
+		const lead = await make(page, 'avatarLead', { x: 900, y: 500 })
+		await expect(part(page, lead, 'ring')).toHaveCount(2)
+		const member = await make(page, 'avatar', { x: 1000, y: 500 })
+		await expect(part(page, member, 'ring')).toHaveCount(0)
 	})
 
 	test('A press on the pictogram selects the shape', async ({ page }) => {
@@ -160,7 +218,7 @@ test.describe('The pictogram has a fixed size and an anchor', () => {
 	})
 
 	test('The pictogram of a Base straddles the outline', async ({ page }) => {
-		const id = await make(page, 'base', HERE)
+		const id = await makeBase(page, 'base', HERE)
 		const s = await readShape(page, id)
 		const i = await iconBox(page, id)
 		expect(i.x + i.w / 2).toBeCloseTo(s.w / 2, 3)
@@ -169,7 +227,7 @@ test.describe('The pictogram has a fixed size and an anchor', () => {
 	})
 
 	test('The outline does not cross the house', async ({ page }) => {
-		const id = await make(page, 'base', HERE)
+		const id = await makeBase(page, 'base', HERE)
 		const backing = part(page, id, 'icon-backing')
 		await expect(backing).toHaveCount(1)
 		// The backing is the colour of the disc now, so that only the disc shows around the house.
@@ -331,7 +389,7 @@ test.describe('The label is anchored at the top and avoids the pictogram', () =>
 	})
 
 	test('The label of a Turf stays above the disc', async ({ page }) => {
-		const id = await make(page, 'turf', HERE)
+		const id = await makeTurf(page, 'turfTeamOfTeams', HERE)
 		await typeLabel(page, id, words(40))
 		const s = await readShape(page, id)
 		const disc = await discBox(page, id)
@@ -365,7 +423,7 @@ test.describe('The label is anchored at the top and avoids the pictogram', () =>
 	})
 
 	test('The label of a Base is centered at the top', async ({ page }) => {
-		const id = await make(page, 'base', HERE)
+		const id = await makeBase(page, 'base', HERE)
 		await typeLabel(page, id, 'Payments')
 		const box = await screenBox(page, id)
 		const text = await textBox(page, id)
@@ -493,7 +551,7 @@ test.describe('Every kind with a pictogram draws a disc behind it', () => {
 	}
 
 	test('A Base has a disc behind its house', async ({ page }) => {
-		const id = await make(page, 'base', HERE)
+		const id = await makeBase(page, 'base', HERE)
 		await expect(part(page, id, 'icon-disc')).toHaveCount(1)
 		expect(await discFill(page, id)).toBe('#ffffff')
 		await expectDiscAround(page, id)
@@ -518,11 +576,18 @@ test.describe('Every kind with a pictogram draws a disc behind it', () => {
 		await expectDiscAround(page, id)
 	})
 
-	test('A Turf has a disc behind its fence', async ({ page }) => {
-		const id = await make(page, 'turf', HERE)
+	test('A Turf type has a disc behind its pictogram', async ({ page }) => {
+		const id = await makeTurf(page, 'turfProductArea', HERE)
 		await expect(part(page, id, 'icon-disc')).toHaveCount(1)
 		expect(await discFill(page, id)).toBe('#ffffff')
 		await expectDiscAround(page, id)
+	})
+
+	test('A Turf has a disc behind its fence', async ({ page }) => {
+		await seed(page, { shapes: [turf('T', 400, 250, 393, 112)] })
+		await expect(part(page, 'T', 'icon-disc')).toHaveCount(1)
+		expect(await discFill(page, 'T')).toBe('#ffffff')
+		await expectDiscAround(page, 'T')
 	})
 
 	test('The disc keeps its size when the shape is resized', async ({ page }) => {

@@ -751,7 +751,7 @@ test.describe('The name of an avatar has a text box under its disc', () => {
 
 test.describe('A shape with a text box offers to reset it', () => {
 	test('The Base toolbar shows the reset button only with a text box', async ({ page }) => {
-		const id = await make(page, 'base', HERE)
+		const id = await make(page, 'baseStronglyAligned', HERE)
 		await page.keyboard.press('Enter')
 		await page.keyboard.type('Payments')
 		await page.keyboard.press('Escape')
