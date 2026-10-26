@@ -10,9 +10,9 @@ WT_SEL="path:$WORKTREE"
 # Logs of the steps and the briefs fetched from the issues. Not in the repo, not in /tmp.
 STATE="${STATE:-$HOME/.cache/ttufx-batch}"
 MODEL="${MODEL:-deepseek/deepseek-flash}"
-EPIC="${EPIC:-55}"
-MILESTONE="${MILESTONE:-UI batch 2026-10-25}"
+EPIC="${EPIC:-90}"
+MILESTONE="${MILESTONE:-UI batch 2026-10-26}"
 # The owner's report file (git-ignored folder _Marc of the main checkout).
-REPORT="${REPORT:-$REPO_ROOT/_Marc/20261025_batch2_change_report.md}"
+REPORT="${REPORT:-$REPO_ROOT/_Marc/20261026_batch3_change_report.md}"
 GUARD_PATH="$SKILL_DIR/scripts/shims"
 mkdir -p "$STATE/runs" "$STATE/briefs"

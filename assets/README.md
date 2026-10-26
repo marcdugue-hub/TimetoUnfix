@@ -12,7 +12,7 @@ Images used or considered by the editor, with the license of each set. Read this
 | `avatars/dicebear/` | Drawn people avatars, 4 styles x 24 samples | CC0 1.0 (no obligation) |
 | [`fonts/`](#fonts) | Licenses of the four bundled text fonts: Inter, Lora, Caveat, JetBrains Mono. **Bundled in the application** (`@fontsource/*`, latin woff2 only; the build ships their notices in `THIRD_PARTY_NOTICES`) | SIL OFL 1.1 |
 
-Rules of the project (see `AGENTS.md`): official unFIX images are documentation only and are never bundled; Microsoft Office icons are never used.
+Rules of the project (see `AGENTS.md`): official unFIX images are documentation only and are never bundled, except the official cards in `assets/cards/` (decision 0027); Microsoft Office icons are never used.
 
 ## What each license requires
 

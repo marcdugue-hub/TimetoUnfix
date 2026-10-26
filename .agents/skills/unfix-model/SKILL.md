@@ -148,6 +148,6 @@ No absolute sizes, no spacing or alignment rule, no limits on avatars per bar, b
 - If the FR library (`11`) disagrees with unfix.com or the cards, unfix.com and the cards win.
 - Example diagrams are illustrations of the four Base types only; their content is not domain guidance. Mappings to other frameworks are out of scope for this skill.
 - Names used in the user's client-workshop deck (`14`) are fictional; reuse neither the example company name nor its people's names.
-- App icons are placeholders in `assets/pictos/`, not the official artwork. Official images are documentation only.
+- App icons are placeholders in `assets/pictos/`, not the official artwork. Official images are documentation only, except the official cards bundled in `assets/cards/` (decision 0027).
 - Avatar images (emoji sets, drawn people) are open-license collections in `assets/avatars/`; licenses and attribution duties are in `assets/README.md`. Do not bundle a set without checking its row there (OpenMoji is share-alike).
 - The product lets the user do anything: do not encode unFIX rules as hard constraints or warnings; visual rules are defaults and style, not validation. The single exception is B1 (Bases do not overlap), a default the user can disable per document.

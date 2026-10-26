@@ -1,6 +1,6 @@
 # 0004 - Licensing and visual assets
 
-**Status**: Accepted (2026-10-11); amended (2026-10-19): code license chosen
+**Status**: Accepted (2026-10-11); amended (2026-10-19): code license chosen; amended (2026-10-26): the official cards may be bundled, see 0027
 
 ## Context
 
@@ -12,7 +12,7 @@ The project is free, open source and non-commercial. The unFIX material is CC BY
 - ~~Dependency on tldraw (hobby key, watermark) is accepted.~~ No longer applies: tldraw is dropped (0010).
 - unFIX-derived content (`unfix/` fiches, any adapted visuals) stays CC BY-NC-SA with attribution.
 - Pictograms: open-license placeholders (Lucide ISC, Tabler MIT) in `assets/pictos/`, replaced by in-house drawings before the first public release. Microsoft Office icons are never used.
-- Official unFIX images are documentation only and are not bundled in the app.
+- Official unFIX images are documentation only and are not bundled in the app. **Amended by 0027 (2026-10-26): the official cards, English and French, are bundled; every other official image stays documentation only.**
 
 ## Consequences
 

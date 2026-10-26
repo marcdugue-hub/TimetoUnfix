@@ -18,3 +18,12 @@ Improvements the owner wants, none urgent. Each is its own small change when the
 
 - **Open.** Opens the document in a new window instead of replacing the current one, so no unsaved-changes warning is needed. **Done for the web build** (change `selection-clipboard`, decision 0016): a new browser tab, with a link in an alert when the browser blocks it. A real window waits for the desktop shell, which will give the same `HostAdapter` method.
 - **New document (Cmd/Ctrl+N).** A blank document in a new window. Waits for the desktop shell: a browser reserves the shortcut and a page cannot take it.
+
+## Handled by the UI batch 2026-10-26 (owner, epic #90)
+
+- **Placement of a created Base** (to the right of the Base it overlapped, top aligned): change `base-placement`. The 16-unit padding stays a constant; it is not made configurable.
+- **Palette button already pressed** disarms the tool: change `palette-reorg`.
+- **Language in the document**: change `document-language`.
+- **Author and title**, plus a free description: change `document-properties`.
+- **New document (Cmd/Ctrl+N)** is done (change `new-document-laser`).
+- **EXIF**: always removed on import, no preference (change `image-import`).
