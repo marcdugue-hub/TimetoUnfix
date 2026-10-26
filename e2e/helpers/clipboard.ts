@@ -59,6 +59,19 @@ export async function copiedFragment(page: Page): Promise<Fragment | null> {
 }
 
 /**
+ * The version-1 text of a copy of this application, for the shapes a test chooses: the shape of
+ * the clipboard the application writes, without a document and without a group unless given.
+ */
+export function copyTextOf(shapes: Fragment['shapes'], groups?: Fragment['groups']): string {
+	return JSON.stringify({
+		ttufx: 'clipboard',
+		version: 1,
+		shapes,
+		...(groups && groups.length > 0 ? { groups } : {}),
+	})
+}
+
+/**
  * Pastes a text that never went through the system clipboard: a paste event that carries it, as
  * the browser raises it for the paste shortcut. For the texts a test must choose.
  */
