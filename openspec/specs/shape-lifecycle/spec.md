@@ -7,7 +7,7 @@ Defines how the user brings shapes into a document and removes them: the palette
 
 ### Requirement: Creating a shape with an armed tool
 
-The system SHALL offer a palette with one button per defined kind (see `shape-definitions`). Choosing a kind SHALL arm the creation tool for that kind and mark its button as pressed; only one tool is armed at a time, and choosing another kind replaces the armed one. While a tool is armed, a click on the canvas SHALL create exactly one shape of that kind, centered on the pointer, with the default size of its kind, and SHALL NOT select or move whatever lies under the pointer, including a shape. A click is a press released before the pointer moved 4 screen pixels. After the creation the tool SHALL be disarmed and the new shape SHALL be the only selected shape. A press that moves 4 screen pixels or more SHALL create nothing and SHALL leave the tool armed. Escape SHALL disarm the tool without creating anything. The creation SHALL be exact at every zoom level and camera position: the center of the shape is the document point under the pointer. While the magnet is on (see `grid-snap`), the top-left corner of the created shape SHALL land on the nearest grid point instead, and the placement rule of `base-non-overlap` SHALL then apply and SHALL win over the magnet. Creating a shape SHALL be one undo step; arming and disarming SHALL NOT.
+The system SHALL offer a palette with one button per kind that the palette shows (see `shape-definitions`). Choosing a kind SHALL arm the creation tool for that kind and mark its button as pressed; only one tool is armed at a time, and choosing another kind replaces the armed one. Choosing the kind that is already armed SHALL disarm the tool and unmark its button, exactly as Escape does: a second press on a pressed tile SHALL leave no tool armed and SHALL create nothing. While a tool is armed, a click on the canvas SHALL create exactly one shape of that kind, centered on the pointer, with the default size of its kind, and SHALL NOT select or move whatever lies under the pointer, including a shape. A click is a press released before the pointer moved 4 screen pixels. After the creation the tool SHALL be disarmed and the new shape SHALL be the only selected shape. A press that moves 4 screen pixels or more SHALL create nothing and SHALL leave the tool armed. Escape SHALL disarm the tool without creating anything. The creation SHALL be exact at every zoom level and camera position: the center of the shape is the document point under the pointer. While the magnet is on (see `grid-snap`), the top-left corner of the created shape SHALL land on the nearest grid point instead, and the placement rule of `base-non-overlap` SHALL then apply and SHALL win over the magnet. Creating a shape SHALL be one undo step; arming, disarming and pressing a pressed tile SHALL NOT.
 
 #### Scenario: Choosing a kind arms the tool
 - **WHEN** the user chooses the Crew bar button in the palette
@@ -40,6 +40,14 @@ The system SHALL offer a palette with one button per defined kind (see `shape-de
 #### Scenario: Escape disarms the tool
 - **WHEN** the user arms a tool, presses Escape, and clicks the canvas
 - **THEN** no palette button is pressed and no shape is created
+
+#### Scenario: Pressing the armed tile disarms the tool
+- **WHEN** the user presses the Governance Crew tile and then presses it again
+- **THEN** no palette button is pressed, the tool is disarmed, no shape is created, and the history holds no new step
+
+#### Scenario: A disarmed tile creates nothing
+- **WHEN** the user presses the Text tile twice and then clicks the empty canvas
+- **THEN** no shape is created and nothing is selected
 
 #### Scenario: Creating one shape is one undo step
 - **WHEN** the user creates a shape

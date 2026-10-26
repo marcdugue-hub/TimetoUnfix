@@ -43,11 +43,19 @@ The system SHALL show every command of the toolbar as an icon button: New, Open,
 
 ### Requirement: The palette is a side panel of tiles grouped by family
 
-The system SHALL show the palette as a panel along the left edge of the board, below the toolbar, with one tile per defined kind (25 shape tiles) and, as the norm says for the kit, no text on it. The shape tiles SHALL be grouped by family in this order, with a visible separation between families: Base (four tiles), Forum (ten), Turf (one), Crew (seven), Avatar (one), Note (two: the Post-it, then the Text). After the six families a group of its own SHALL hold the laser pointer tile, which is not a kind (see "The laser pointer tile has a group of its own"). Within a family the tiles SHALL follow the order of the layer ranks of the definitions, then the order of the table. The shape tiles SHALL be laid out on two columns. The panel SHALL scroll vertically when the window is too short to show it all, and SHALL NOT cover the formatting toolbar of a text. Pressing a shape tile SHALL arm the creation tool of its kind and mark the tile as pressed, with the same rules as before (one tool at a time, a click creates, Escape disarms: see `shape-lifecycle`).
+The system SHALL show the palette as a panel along the left edge of the board, below the toolbar, with one tile per kind that the palette shows (25 shape tiles) and, as the norm says for the kit, no text on it. The shape tiles SHALL be grouped in this order, with a visible separation between the groups: **Base and Turf** (one Base tile, which creates a Strongly Aligned Base, then one Turf tile, which creates a Team of Teams Turf), **Forums** (ten), **Crews** (seven), **Notes** (two: the Post-it, then the Text) and **Avatars** (four). After the five groups a group of its own SHALL hold the laser pointer tile, which is not a kind (see "The laser pointer tile has a group of its own"). Within a group the tiles SHALL follow the order of the layer ranks of the definitions, then the order of the table. The shape tiles SHALL be laid out on two columns. The panel SHALL scroll vertically when the window is too short to show it all, and SHALL NOT cover the formatting toolbar of a text. Pressing a shape tile SHALL arm the creation tool of its kind and mark the tile as pressed, with the same rules as before (one tool at a time, a click creates, Escape disarms, a pressed tile disarms: see `shape-lifecycle`). The three other Base types, the three other Turf types and the old `turf` kind SHALL NOT have a tile: they are reached from the toolbar of their shape (see `base-toolbar` and `shape-toolbar`).
 
 #### Scenario: The palette lists every kind in groups
 - **WHEN** the board is opened
-- **THEN** the palette shows 25 shape tiles, in the order Base (4), Forum (10), Turf (1), Crew (7), Avatar (1), Note (2: the Post-it then the Text), and then the laser pointer tile in its own group
+- **THEN** the palette shows 25 shape tiles, in the order Base and Turf (one Base then one Turf), Forum (10), Crew (7), Note (2: the Post-it then the Text) and Avatar (4), and then the laser pointer tile in its own group
+
+#### Scenario: The palette shows the five groups in order
+- **WHEN** the board is opened
+- **THEN** the panel holds five groups, named Base and Turf, Forums, Crews, Notes and Avatars, in that order, each separated from the next, and the laser pointer group comes after them
+
+#### Scenario: The Base tile creates a Strongly Aligned Base
+- **WHEN** the user presses the Base tile and clicks the empty canvas
+- **THEN** exactly one Strongly Aligned Base is created and no tile is pressed
 
 #### Scenario: The palette sits on the left, below the toolbar
 - **WHEN** the board is opened
@@ -82,16 +90,16 @@ The system SHALL show the palette as a panel along the left edge of the board, b
 - **THEN** the edit mode is closed, the text is kept and the Turf tool is armed
 
 #### Scenario: The avatar tile arms the avatar tool
-- **WHEN** the user presses the avatar tile
+- **WHEN** the user presses the Lead avatar tile
 - **THEN** that tile is pressed and no other tile is pressed
 
 ### Requirement: The laser pointer tile has a group of its own
 
-The system SHALL show the laser pointer tile in the palette in a group of its own, after the six families, below the Note group that holds the Post-it and the Text, in the same panel and with the same visible separation from the Note group as between the families. The group SHALL hold this single tile. The tile SHALL be a toggle: it keeps a pressed state exposed to assistive technology (`aria-pressed`), and pressing it turns the mode on or off (see `laser-pointer`). Its pictogram SHALL be an open-license icon of the pointer recorded in `assets/pictos/README.md` with its set and its license, it SHALL be drawn on a tile like the other tiles and hold no word, and its accessible name and tooltip SHALL be "Laser pointer" in English and "Pointeur laser" in French. The group SHALL be named "Presentation" in English and "Présentation" in French. The tile SHALL NOT be a shape kind: it SHALL NOT come from the definitions, SHALL NOT be one of the 25 shape tiles, SHALL NOT arm a creation tool, and pressing it SHALL add nothing to the table of definitions, the document or the file. The palette SHALL keep its two columns and its scrolling, and the laser tile SHALL be reachable by scrolling in a short window like the other tiles.
+The system SHALL show the laser pointer tile in the palette in a group of its own, after the five groups of shapes, below the Avatar group that holds the four avatar tiles, in the same panel and with the same visible separation from the Avatar group as between the groups. The group SHALL hold this single tile. The tile SHALL be a toggle: it keeps a pressed state exposed to assistive technology (`aria-pressed`), and pressing it turns the mode on or off (see `laser-pointer`). Its pictogram SHALL be an open-license icon of the pointer recorded in `assets/pictos/README.md` with its set and its license, it SHALL be drawn on a tile like the other tiles and hold no word, and its accessible name and tooltip SHALL be "Laser pointer" in English and "Pointeur laser" in French. The group SHALL be named "Presentation" in English and "Présentation" in French. The tile SHALL NOT be a shape kind: it SHALL NOT come from the definitions, SHALL NOT be one of the 25 shape tiles, SHALL NOT arm a creation tool, and pressing it SHALL add nothing to the table of definitions, the document or the file. The palette SHALL keep its two columns and its scrolling, and the laser tile SHALL be reachable by scrolling in a short window like the other tiles.
 
 #### Scenario: The laser tile closes the palette
 - **WHEN** the board is opened
-- **THEN** the laser tile is in the last group of the palette, below the Note group, and that group holds the laser tile alone
+- **THEN** the laser tile is in the last group of the palette, below the Avatar group, and that group holds the laser tile alone
 
 #### Scenario: The laser tile is not a shape tile
 - **WHEN** the board is opened
@@ -108,30 +116,6 @@ The system SHALL show the laser pointer tile in the palette in a group of its ow
 #### Scenario: The laser tile is reachable in a short window
 - **WHEN** the window is 400 pixels high
 - **THEN** the laser tile can be reached by scrolling the palette, and the toolbar stays in place
-
-### Requirement: A tile looks like its shape
-
-The system SHALL draw each tile as a small version of its kind, so that the shape is recognized without text, as the kit does with its tiles (section 2 of `unfix/15-kit-visuel-et-exemples.md`): a Base tile as a circle with the outline pattern of its type and the house; a Crew tile as a rounded square in the fill of its type with a black outline and its pictogram; a Forum tile as a white rounded square with the double outline of its type and its tinted pictogram; a Turf tile as a grey square with the fence; a Post-it tile as a pale yellow square. The four Base tiles SHALL be different from one another, and the ten Forum tiles SHALL be different from one another.
-
-#### Scenario: A Crew tile has the fill of its type
-- **WHEN** the board is opened
-- **THEN** the Capability Crew tile shows the fill `#fa5a5a` and the Facilitation Crew tile shows `#715afa`
-
-#### Scenario: A Base tile shows the outline of its type
-- **WHEN** the board is opened
-- **THEN** the Fully Integrated Base tile has a solid outline and the Fully Segregated Base tile has a dotted one
-
-#### Scenario: The Base tiles differ
-- **WHEN** the board is opened
-- **THEN** the four Base tiles are four different drawings
-
-#### Scenario: A Forum tile shows the rim of its type
-- **WHEN** the board is opened
-- **THEN** the Regional Forum tile is white with a rim `#c3fdbb`
-
-#### Scenario: The Forum tiles differ
-- **WHEN** the board is opened
-- **THEN** the ten Forum tiles are ten different drawings
 
 ### Requirement: The toolbar commands keep their behavior
 
@@ -237,18 +221,6 @@ The system SHALL give the grid and the magnet a switch each in the top toolbar, 
 - **WHEN** the user presses the grid switch
 - **THEN** the snap switch, the guides switch and the four rule switches keep their state
 
-### Requirement: The avatar tile shows the default smiley
-
-The system SHALL draw the avatar tile as a small Member avatar: a white disc with the default smiley ("grinning-face") on it, with no text, like the other tiles that show a small version of their shape. The tile SHALL be named "Avatar" in French and in English, and the family SHALL be named "Avatars" in both.
-
-#### Scenario: The avatar tile shows the default face
-- **WHEN** the board is opened
-- **THEN** the avatar tile shows a white disc with the "grinning-face" smiley
-
-#### Scenario: The avatar tile has a name
-- **WHEN** the board is opened in French and then in English
-- **THEN** the avatar tile is named "Avatar" in both
-
 ### Requirement: The Text tile shows lines on a transparent square
 
 The system SHALL draw the Text tile as the writing it creates: a few plain lines on a transparent square, in the color of the text of the free text, with no fill, no outline and no pictogram, so that it is not mistaken for the Post-it tile, which is a pale yellow square with a note pictogram. The Text tile SHALL be the last tile of the Note group, right after the Post-it tile, and its accessible name and tooltip SHALL be the name of the kind in the language of the interface (see `i18n`).
@@ -271,7 +243,7 @@ The system SHALL draw the Text tile as the writing it creates: a few plain lines
 
 ### Requirement: A palette tile shows the default disc of its kind
 
-The system SHALL draw, in the palette, the default white disc (`#ffffff`) behind the pictogram of every tile whose kind has one: the four Base tiles, the ten Forum tiles, the Turf tile and the seven Crew tiles. The disc of a tile SHALL be centered on the pictogram of the tile, SHALL be larger than it in the proportion that the disc of the shape has around its own pictogram (see `shape-icons`), SHALL have no outline, and SHALL be drawn above the figure of the tile and under its pictogram, so that the tile looks like a small version of its shape. A tile that draws no pictogram — the avatar, the Post-it, the free text and the laser pointer — SHALL draw no disc. The disc of a tile SHALL always be white, since a tile shows the default look of its kind and carries no disc color of a document.
+The system SHALL draw, in the palette, the default white disc (`#ffffff`) behind the pictogram of every tile whose kind has one: the Base tile, the ten Forum tiles, the Turf tile and the seven Crew tiles. The disc of a tile SHALL be centered on the pictogram of the tile, SHALL be larger than it in the proportion that the disc of the shape has around its own pictogram (see `shape-icons`), SHALL have no outline, and SHALL be drawn above the figure of the tile and under its pictogram, so that the tile looks like a small version of its shape. A tile that draws no pictogram — each of the four avatar tiles, the Post-it, the free text and the laser pointer — SHALL draw no disc. The disc of a tile SHALL always be white, since a tile shows the default look of its kind and carries no disc color of a document.
 
 #### Scenario: A Crew tile shows a white disc behind its pictogram
 - **WHEN** the board is opened
@@ -279,7 +251,7 @@ The system SHALL draw, in the palette, the default white disc (`#ffffff`) behind
 
 #### Scenario: A Base tile shows a white disc behind its house
 - **WHEN** the board is opened
-- **THEN** each of the four Base tiles shows a white disc behind its house, where the house crosses the circle of the tile
+- **THEN** the Base tile shows a white disc behind its house, where the house crosses the circle of the tile
 
 #### Scenario: A Forum and a Turf tile show a white disc
 - **WHEN** the board is opened
@@ -287,4 +259,52 @@ The system SHALL draw, in the palette, the default white disc (`#ffffff`) behind
 
 #### Scenario: A tile without a pictogram shows no disc
 - **WHEN** the board is opened
-- **THEN** the avatar tile, the Post-it tile, the Text tile and the laser pointer tile show no disc
+- **THEN** the four avatar tiles, the Post-it tile, the Text tile and the laser pointer tile show no disc
+
+### Requirement: The four avatar tiles show their faces and roles
+
+The system SHALL draw one tile per avatar kind, in the Avatar group, as a small version of the avatar that the tile creates. The first three tiles SHALL show a white Member disc, with no ring, and the face of their kind: "grinning-face", "slightly-smiling-face" and "smiling-face" (see `assets/avatars/smyley/flat/` and `assets/README.md`). The fourth tile SHALL show a Lead avatar: the light grey disc `#d8d8d8` with the double black ring, and the face "smiling-face-with-smiling-eyes" (P2 in `unfix/02-lire-le-schema.md`). The tiles SHALL hold no text, and the four SHALL be drawn differently from one another. Each tile SHALL have an accessible name and a tooltip in the language of the interface, and no two tiles SHALL share a name (see `i18n`).
+
+#### Scenario: The first avatar tile shows the default face
+- **WHEN** the board is opened
+- **THEN** the first avatar tile shows a white disc with no ring and the "grinning-face" smiley
+
+#### Scenario: The other Member avatar tiles show their faces
+- **WHEN** the board is opened
+- **THEN** the second and third avatar tiles show a white disc with no ring and the "slightly-smiling-face" and "smiling-face" smileys
+
+#### Scenario: The Lead avatar tile shows the grey disc
+- **WHEN** the board is opened
+- **THEN** the fourth avatar tile shows a light grey disc with a double black ring and the "smiling-face-with-smiling-eyes" smiley
+
+#### Scenario: The avatar tiles are named in both languages
+- **WHEN** the board is opened in English and then in French
+- **THEN** the four avatar tiles are named "Avatar", "Slightly smiling avatar", "Smiling avatar" and "Lead avatar", then "Avatar", "Avatar légèrement souriant", "Avatar souriant" and "Avatar Lead", and each has a tooltip with its name
+
+### Requirement: A tile looks like the shape it creates
+
+The system SHALL draw each tile as a small version of its kind, so that the shape is recognized without text, as the kit does with its tiles (section 2 of `unfix/15-kit-visuel-et-exemples.md`): a Base tile as a circle with the long dashes of the Strongly Aligned type and the house; a Crew tile as a rounded square in the fill of its type with a black outline and its pictogram; a Forum tile as a white rounded square with the double outline of its type and its tinted pictogram; a Turf tile as a grey square with the pictogram of the Team of Teams type; a Post-it tile as a pale yellow square; an avatar tile as the disc, the ring and the face of its kind. The Base tile SHALL show the outline pattern of the type it creates. The ten Forum tiles SHALL be different from one another, and the four avatar tiles SHALL be different from one another.
+
+#### Scenario: A Crew tile has the fill of its type
+- **WHEN** the board is opened
+- **THEN** the Capability Crew tile shows the fill `#fa5a5a` and the Facilitation Crew tile shows `#715afa`
+
+#### Scenario: The Base tile shows the outline of its type
+- **WHEN** the board is opened
+- **THEN** the Base tile has a dashed outline, with no filled surface, and its house astride the bottom of the circle
+
+#### Scenario: The Turf tile shows the Team of Teams pictogram
+- **WHEN** the board is opened
+- **THEN** the Turf tile is a grey square with the pictogram of the Team of Teams type, and no other Turf type has a tile
+
+#### Scenario: A Forum tile shows the rim of its type
+- **WHEN** the board is opened
+- **THEN** the Regional Forum tile is white with a rim `#c3fdbb`
+
+#### Scenario: The Forum tiles differ
+- **WHEN** the board is opened
+- **THEN** the ten Forum tiles are ten different drawings
+
+#### Scenario: The four avatar tiles differ
+- **WHEN** the board is opened
+- **THEN** the four avatar tiles are four different drawings
