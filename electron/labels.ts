@@ -22,6 +22,7 @@ export interface MenuLabels {
 	cut: string
 	copy: string
 	paste: string
+	selectAll: string
 	duplicate: string
 	group: string
 	ungroup: string
@@ -51,6 +52,7 @@ export const LABELS: Record<'en' | 'fr', MenuLabels> = {
 		cut: 'Cut',
 		copy: 'Copy',
 		paste: 'Paste',
+		selectAll: 'Select All',
 		duplicate: 'Duplicate',
 		group: 'Group',
 		ungroup: 'Ungroup',
@@ -78,6 +80,7 @@ export const LABELS: Record<'en' | 'fr', MenuLabels> = {
 		cut: 'Couper',
 		copy: 'Copier',
 		paste: 'Coller',
+		selectAll: 'Tout sélectionner',
 		duplicate: 'Dupliquer',
 		group: 'Grouper',
 		ungroup: 'Dégrouper',

@@ -3,6 +3,7 @@ export const COMMANDS = [
 	'new',
 	'undo',
 	'redo',
+	'selectAll',
 	'duplicate',
 	'group',
 	'ungroup',
@@ -33,6 +34,8 @@ export function keyFor(command: Command, platform: NodeJS.Platform): KeyPress {
 			return platform === 'darwin'
 				? { keyCode: 'Z', modifiers: ['meta', 'shift'] }
 				: { keyCode: 'Y', modifiers: ['control'] }
+		case 'selectAll':
+			return { keyCode: 'A', modifiers: [accel] }
 		case 'duplicate':
 			return { keyCode: 'D', modifiers: [accel] }
 		case 'group':

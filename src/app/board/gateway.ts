@@ -1317,9 +1317,10 @@ export class BoardGateway {
 			// Select all and the arrows: the board takes them on the board and leaves every control
 			// of the page its own keys (`board-interaction`, design D3). An arrow in a menu moves
 			// between its entries, in a text field it moves the caret.
-			if (isBoardKey(k, mods.accel)) {
+			const accel = mods.accel === true
+			if (isBoardKey(k, accel)) {
 				const target = e.target instanceof Element ? e.target : null
-				if (!boardOwnsKeyEvent(target, k, mods.accel)) return
+				if (!boardOwnsKeyEvent(target, k, accel)) return
 				e.preventDefault()
 			}
 			if (

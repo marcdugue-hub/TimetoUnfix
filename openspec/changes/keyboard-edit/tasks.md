@@ -42,8 +42,8 @@ Order: failing tests first — Rust where no browser is needed, Vitest for the p
 
 ## 7. Shell: Select All in the Edit menu
 
-- [ ] 7.1 Add the `selectAll` command to `electron/keys.ts`, its entry to `electron/menu-template.ts` after Paste, and its two labels to `electron/labels.ts` (design D5); the tests of 2.2 pass with `npm run test:unit`.
-- [ ] 7.2 Build the page and the shell and run the desktop scenario of 3.6: `npm run build && npm run build:electron && npx playwright test --config=playwright.desktop.config.ts e2e-desktop/select-all-menu.spec.ts`; then the whole desktop suite with `npm run test:desktop` to confirm the Edit menu of the other specs is unchanged.
+- [x] 7.1 Add the `selectAll` command to `electron/keys.ts`, its entry to `electron/menu-template.ts` after Paste, and its two labels to `electron/labels.ts` (design D5); the tests of 2.2 pass with `npm run test:unit`.
+- [x] 7.2 Build the page and the shell and run the desktop scenario of 3.6: `npm run build && npm run build:electron && npx playwright test --config=playwright.desktop.config.ts e2e-desktop/select-all-menu.spec.ts`; then the whole desktop suite with `npm run test:desktop` to confirm the Edit menu of the other specs is unchanged.
 
 ## 8. Fixtures, the whole suite and the decision record
 

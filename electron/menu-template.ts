@@ -84,6 +84,7 @@ export function menuTemplate(o: MenuOptions): MenuItem[] {
 				{ id: 'cut', role: 'cut', label: l.cut },
 				{ id: 'copy', role: 'copy', label: l.copy },
 				{ id: 'paste', role: 'paste', label: l.paste },
+				command('selectAll', l.selectAll, o),
 				{ type: 'separator' },
 				command('duplicate', l.duplicate, o),
 				command('group', l.group, o),
