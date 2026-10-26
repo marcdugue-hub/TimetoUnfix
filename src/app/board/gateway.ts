@@ -496,6 +496,14 @@ export class BoardGateway {
 	}
 
 	/**
+	 * The text a cut puts on the clipboard: the selection and everything the deletion will remove
+	 * with it, so that a cut never loses what is nested deeper than a direct child.
+	 */
+	cutText(): string | undefined {
+		return this.board.cut_text()
+	}
+
+	/**
 	 * Pastes the copy that a clipboard text holds where the pointer last was over the board, or at
 	 * the center of the board. A text that is not a copy of this application is ignored.
 	 */
@@ -846,7 +854,7 @@ export class BoardGateway {
 	private lastBase: BaseSession | null = null
 	/**
 	 * The Base whose toolbar is shown (base-toolbar, design D3): exactly one shape is selected, its
-	 * definition has the container role, no gesture runs (a drag, a brush, a resize) and no text is
+	 * definition is of the Base family, no gesture runs (a drag, a brush, a resize) and no text is
 	 * open. The same object while nothing in it moved, so the toolbar does not re-render on every
 	 * frame.
 	 */
@@ -856,7 +864,7 @@ export class BoardGateway {
 		if (
 			!o ||
 			others.length > 0 ||
-			def?.role !== 'container' ||
+			def?.family !== 'base' ||
 			delta.dragging ||
 			delta.resizing ||
 			delta.editing
@@ -914,7 +922,7 @@ export class BoardGateway {
 
 	/**
 	 * The shape toolbar (spec `shape-toolbar`, design D8): exactly one shape is selected, its
-	 * definition has a pictogram and its role is not that of a Base (which has its own toolbar), no
+	 * definition has a pictogram and is not of the Base family (which has its own toolbar), no
 	 * gesture runs (a drag, a brush, a resize) and no text is open. The anchor is the box of the
 	 * shape in screen pixels. The same object while nothing in it moved.
 	 */
@@ -925,7 +933,7 @@ export class BoardGateway {
 			!o ||
 			others.length > 0 ||
 			!def?.icon ||
-			def.role === 'container' ||
+			def.family === 'base' ||
 			delta.dragging ||
 			delta.resizing ||
 			delta.editing
@@ -980,9 +988,9 @@ export class BoardGateway {
 
 	/**
 	 * The text toolbar of a Post-it or a free text (spec `post-it` and `free-text`): exactly one
-	 * shape is selected, its kind is free (the Post-it and the free text, and nothing else), its
-	 * definition carries text, no gesture runs and no text is open. The same object while nothing
-	 * in it moved.
+	 * shape is selected, its kind is of the Note family (the Post-it and the free text, and nothing
+	 * else), its definition carries text, no gesture runs and no text is open. The same object
+	 * while nothing in it moved.
 	 */
 	private textSession(delta: Delta): TextSession | null {
 		const [o, ...others] = delta.selection
@@ -990,7 +998,7 @@ export class BoardGateway {
 		if (
 			!o ||
 			others.length > 0 ||
-			def?.role !== 'free' ||
+			def?.family !== 'note' ||
 			def?.text?.grow !== true ||
 			delta.dragging ||
 			delta.resizing ||
@@ -1268,7 +1276,7 @@ export class BoardGateway {
 		const cut = (e: ClipboardEvent) => {
 			if (!clipboardEvent(e)) return
 			e.preventDefault()
-			const text = this.copyText()
+			const text = this.cutText()
 			if (text === undefined) return
 			e.clipboardData?.setData('text/plain', text)
 			this.deleteSelection()

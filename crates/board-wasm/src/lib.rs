@@ -139,6 +139,11 @@ impl Board {
         file::copy_text(&self.editor)
     }
 
+    /// The clipboard text of a cut: the selection and every shape the deletion will remove.
+    pub fn cut_text(&self) -> Option<String> {
+        file::cut_text(&self.editor)
+    }
+
     /// Adds an asset to the session and returns its identity (the SHA-256 of its bytes).
     pub fn add_asset(&mut self, mime: &str, bytes: &[u8]) -> String {
         file::add_asset_bytes(&mut self.editor, mime, bytes.to_vec())

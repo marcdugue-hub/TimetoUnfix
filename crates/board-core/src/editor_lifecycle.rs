@@ -1,15 +1,16 @@
-//! Creation and deletion of shapes: where a created shape sits in the paint order, which Base it
-//! belongs to, and how a gesture is recorded as one undo step (foundations, design D5 and D7).
+//! Creation and deletion of shapes: where a created shape sits in the paint order, which container
+//! it belongs to, and how a gesture is recorded as one undo step (foundations, design D5 and D7;
+//! nested-containment, design D3 and D4).
 
-use board_model::{Avatar, KindId, Role, Shape, ShapeDef, ShapeId, definition};
+use board_model::{Avatar, KindId, Shape, ShapeDef, definition};
 
 use super::{Editor, shape_polygon};
-use crate::geometry::{Pt, point_in_convex, pt};
+use crate::geometry::{Pt, pt};
 use crate::grid;
 use crate::groups::normalize;
 use crate::history::{Entry, Op};
 use crate::ids::issue_id;
-use crate::membership::{members_of, role_of};
+use crate::membership::{base_owner, is_base, parent_for};
 use crate::placement::{Footprint, place};
 
 impl Editor {
@@ -27,12 +28,11 @@ impl Editor {
             x = grid::snap(x);
             y = grid::snap(y);
         }
-        let center = pt(x + def.default_size.w / 2.0, y + def.default_size.h / 2.0);
-        let parent = self.parent_for(def, center);
+        let mut center = pt(x + def.default_size.w / 2.0, y + def.default_size.h / 2.0);
         let mut shape = Shape {
             id: id.clone(),
             kind: kind.clone(),
-            parent,
+            parent: None,
             x,
             y,
             w: def.default_size.w,
@@ -53,7 +53,7 @@ impl Editor {
             text_fit: false,
             group: None,
         };
-        if def.role == Role::Container && self.doc.settings.non_overlap {
+        if is_base(&shape) && self.doc.settings.non_overlap {
             // Only a Base is subject to the rule. The place found is the place recorded, so redo
             // does not run the search again.
             let at = place(
@@ -63,8 +63,17 @@ impl Editor {
             );
             shape.x = at.x - shape.w / 2.0;
             shape.y = at.y - shape.h / 2.0;
+            center = at;
         }
         let index = self.paint_index(def);
+        // The parent is the topmost container drawn below the shape, at its final place: after the
+        // magnet and after the Base placement (design D3.1). A kind that cannot be contained (the
+        // Post-it) has none.
+        shape.parent = if def.role.contained {
+            parent_for(&self.doc, index, center)
+        } else {
+            None
+        };
         self.doc.shapes.insert(index, shape.clone());
         self.history.record(Entry {
             ops: vec![Op::Create { shape, index }],
@@ -80,9 +89,9 @@ impl Editor {
         self.order_dirty = true;
     }
 
-    /// Deletes the selected shapes and the members of the selected Bases as one undo step. The
-    /// operations go from the highest index to the lowest, so that every recorded index is valid
-    /// when its undo runs (the lowest comes back first).
+    /// Deletes the selected shapes and everything they contain, at every depth, as one undo step.
+    /// The operations go from the highest index to the lowest, so that every recorded index is
+    /// valid when its undo runs (the lowest comes back first).
     pub(super) fn delete_selection(&mut self) {
         let doomed = self.moving_set();
         if doomed.is_empty() {
@@ -123,15 +132,24 @@ impl Editor {
         self.order_dirty = true;
     }
 
-    /// The footprint of every Base, in paint order: its outline and its members.
+    /// The footprint of every Base, in paint order: its outline and every shape that belongs to it,
+    /// at every depth (nested-containment, design D4).
     pub(super) fn footprints(&self) -> Vec<Footprint> {
         self.doc
             .shapes
             .iter()
-            .filter(|s| role_of(s) == Role::Container)
+            .filter(|s| is_base(s))
             .map(|base| {
                 let mut parts = vec![shape_polygon(base)];
-                parts.extend(members_of(&self.doc, &base.id).map(shape_polygon));
+                parts.extend(
+                    self.doc
+                        .shapes
+                        .iter()
+                        .filter(|s| {
+                            s.id != base.id && base_owner(&self.doc, s).as_ref() == Some(&base.id)
+                        })
+                        .map(shape_polygon),
+                );
                 Footprint { parts }
             })
             .collect()
@@ -145,23 +163,6 @@ impl Editor {
             .iter()
             .rposition(|s| definition(&s.kind).is_none_or(|d| d.layer <= def.layer))
             .map_or(0, |i| i + 1)
-    }
-
-    /// The Base a new member belongs to: the last container in paint order whose outline
-    /// contains the center. Other roles have no parent.
-    pub(super) fn parent_for(&self, def: &ShapeDef, center: Pt) -> Option<ShapeId> {
-        if def.role != Role::Member {
-            return None;
-        }
-        self.doc
-            .shapes
-            .iter()
-            .rev()
-            .find(|s| {
-                definition(&s.kind).is_some_and(|d| d.role == Role::Container)
-                    && point_in_convex(center, &shape_polygon(s))
-            })
-            .map(|s| s.id.clone())
     }
 }
 

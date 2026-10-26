@@ -6,11 +6,11 @@
 
 use std::collections::BTreeSet;
 
-use board_model::{Document, Role, Shape, ShapeId, definition};
+use board_model::{Document, Shape, ShapeId, definition};
 
 use crate::groups::{self, Unit};
 use crate::input::{ComposeCommand, TextMin};
-use crate::membership::{members_of, role_of};
+use crate::membership::{contains, descendants_of};
 use crate::resize::Rect;
 
 /// One unit of the composition, with the shapes it holds, its box before the command and the box
@@ -69,16 +69,17 @@ fn box_of_ids(doc: &Document, ids: &[ShapeId]) -> Option<Rect> {
     })
 }
 
-/// The members of every selected container: they are carried by their Base and never aligned or
-/// resized on their own, so they are neither a reference nor a target (design D5).
+/// Everything a selected container contains, at every depth: those shapes are carried by their
+/// container and never aligned or resized on their own, so they are neither a reference nor a
+/// target (design D5; nested-containment, design D4).
 fn carried(doc: &Document, selection: &[ShapeId]) -> BTreeSet<ShapeId> {
     let mut ids = BTreeSet::new();
     for id in selection {
         let Some(s) = doc.find(id) else {
             continue;
         };
-        if role_of(s) == Role::Container {
-            ids.extend(members_of(doc, &s.id).map(|m| m.id.clone()));
+        if contains(s) {
+            ids.extend(descendants_of(doc, &s.id).map(|m| m.id.clone()));
         }
     }
     ids

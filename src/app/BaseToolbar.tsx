@@ -142,7 +142,7 @@ export function BaseToolbar({
 }: Props) {
 	const { anchor } = session
 	const ref = useRef<HTMLDivElement>(null)
-	const types = definitions.filter((d) => d.role === 'container')
+	const types = definitions.filter((d) => d.family === 'base')
 	const fill = session.fill === '' ? undefined : session.fill
 	// Which side of the Base the bar is on, and the room the grid of disc colours has there. The
 	// grid needs more room than the row of buttons when it is open.

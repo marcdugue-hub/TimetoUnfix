@@ -36,6 +36,12 @@ pub fn copy_text(editor: &Editor) -> Option<String> {
     editor.copy_fragment().map(|f| clipboard::write(&f))
 }
 
+/// The clipboard text of a cut: every shape the cut is about to delete, so that a cut loses
+/// nothing of what it removes (nested-containment, design D6).
+pub fn cut_text(editor: &Editor) -> Option<String> {
+    editor.cut_fragment().map(|f| clipboard::write(&f))
+}
+
 /// The fragment a clipboard text holds, or `None` when the text is not a valid copy of this
 /// application: it is then ignored as a whole.
 pub fn read_clipboard(text: &str) -> Option<Fragment> {
@@ -344,6 +350,52 @@ mod tests {
         open_bytes(&mut fresh, &file).expect("opens");
         assert_eq!(fresh.document().groups, e.document().groups);
         assert_eq!(fresh.document().shapes, e.document().shapes);
+    }
+
+    #[test]
+    fn the_parents_are_recomputed_when_a_file_is_opened() {
+        // A file written before nested-containment: the Base A holds the Crew bar C, which has no
+        // parent, and the bar D lies outside every container with the Base as parent. The decoded
+        // document is handed to the editor, which recomputes the tree once, in memory.
+        let mut e = Editor::new();
+        e.seed(Document {
+            shapes: vec![
+                shape("A", "base", 100.0),
+                Shape {
+                    parent: None,
+                    x: 150.0,
+                    y: 120.0,
+                    w: 100.0,
+                    h: 40.0,
+                    ..shape("C", "crewBar", 150.0)
+                },
+                Shape {
+                    parent: Some(ShapeId::new("A")),
+                    x: 900.0,
+                    y: 900.0,
+                    w: 100.0,
+                    h: 40.0,
+                    ..shape("D", "crewBar", 900.0)
+                },
+            ],
+            ..Document::default()
+        });
+        let file = saved(&mut e, T1);
+        let mut fresh = Editor::new();
+        open_bytes(&mut fresh, &file).expect("opens");
+        let doc = fresh.document();
+        let parent = |id: &str| doc.find(&ShapeId::new(id)).and_then(|s| s.parent.clone());
+        assert_eq!(parent("C"), Some(ShapeId::new("A")));
+        assert_eq!(parent("D"), None);
+        // The recomputation is not an undo step.
+        assert_eq!(fresh.undo_count(), 0);
+        // The next save writes the recomputed parents, and the format version does not change.
+        let again = saved(&mut fresh, T1);
+        let text = document_text(&again);
+        assert!(text.contains(r#""formatVersion": 1"#) || !text.contains("formatVersion"));
+        let mut third = Editor::new();
+        open_bytes(&mut third, &again).expect("opens");
+        assert_eq!(third.document(), fresh.document());
     }
 
     #[test]

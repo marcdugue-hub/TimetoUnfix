@@ -239,19 +239,25 @@ fn a_copied_member_joins_the_base_that_holds_its_center() {
 
 #[test]
 fn a_copied_member_that_leaves_its_base_has_no_parent() {
-    let mut e = scene_with(true);
-    select(&mut e, &[ON_M1]);
+    // An avatar is contained by a Base and contains nothing, so a copy of it never lands on one of
+    // its own copies: three copies to the right and down walk out of the Base (nested-containment
+    // renames this test's case, not its intention: a copy whose center is outside every container
+    // has no parent).
+    let mut e = editor(vec![
+        shape("A", "base", None, (100.0, 100.0, 200.0, 200.0)),
+        shape("V", "avatar", Some("A"), (130.0, 130.0, 20.0, 20.0)),
+    ]);
+    click(&mut e, 140.0, 140.0);
     let mut parents = Vec::new();
-    for _ in 0..3 {
+    for _ in 0..8 {
         duplicate(&mut e);
         let id = sel(&e)[0].clone();
         parents.push(get(&e, &id).parent.as_ref().map(|p| p.0.clone()));
     }
     assert_eq!(parents[0].as_deref(), Some("A"));
-    assert_eq!(parents[1].as_deref(), Some("A"));
     assert_eq!(
-        parents[2], None,
-        "the center of the third copy is outside the ellipse"
+        parents[7], None,
+        "the center of the eighth copy is outside the ellipse"
     );
 }
 

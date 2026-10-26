@@ -1,20 +1,21 @@
 //! The Base toolbar, core side (base-toolbar): the kind and the fill of the only selected Base, as
 //! one history entry each. No rule reads the fill and no rule names the key: a shape is a Base
-//! because its definition has `Role::Container`, so the four Base types are covered by
-//! construction (design D2).
+//! because its definition is of the Base family, so the four Base types are covered by
+//! construction (design D2; nested-containment, design D1).
 
-use board_model::{KindId, Role, Shape, definition};
+use board_model::{KindId, Shape, definition};
 
 use super::{Editor, Gesture};
 use crate::history::{Entry, Op};
+use crate::membership::is_base;
 
 impl Editor {
     /// Changes the kind of the only selected Base, in place, when the kind is a Base too. A key
-    /// that the table does not define, or whose role is not `Role::Container`, is refused: a Base
-    /// can never become a Crew, whose members would be parented to a non-container.
+    /// that the table does not define, or that is not of the Base family, is refused: a Base can
+    /// never become a Crew, whose children would keep a parent that carries no footprint.
     pub(super) fn set_base_kind(&mut self, kind: String) {
         let wanted = KindId::new(&kind);
-        if !definition(&wanted).is_some_and(|d| d.role == Role::Container) {
+        if !definition(&wanted).is_some_and(|d| d.family == board_model::Family::Base) {
             return;
         }
         self.change_base(|shape| shape.kind = wanted);
@@ -41,7 +42,7 @@ impl Editor {
         let Some(before) = self.doc.find(id).cloned() else {
             return;
         };
-        if !definition(&before.kind).is_some_and(|d| d.role == Role::Container) {
+        if !is_base(&before) {
             return;
         }
         let mut after = before.clone();

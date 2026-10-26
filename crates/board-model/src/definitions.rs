@@ -12,18 +12,55 @@ use tsify::Tsify;
 
 use crate::KindId;
 
-/// What a shape does in the rules.
+/// How a shape is hit: inside its closed outline (a Base) or on its whole surface.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(Tsify))]
 #[serde(rename_all = "camelCase")]
-pub enum Role {
-    /// A Base: hit by its outline, carries members, owns a footprint.
-    Container,
-    /// Hit on its whole surface, belongs to a Base, adds to that Base's footprint.
-    Member,
-    /// Hit on its whole surface, no parent, no footprint.
-    Free,
+pub enum HitArea {
+    Outline,
+    Surface,
 }
+
+/// What a kind does in the rules (nested-containment, design D1). The three parts are
+/// independent: a Crew both contains the shapes drawn on it and is contained by the Base under it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct Role {
+    /// The shapes drawn inside it, in front of it, are contained by it.
+    pub contains: bool,
+    /// A parent may be given to it (every kind but the Post-it).
+    pub contained: bool,
+    pub hit: HitArea,
+}
+
+/// The role of a container that is itself contained: a Base, the Turf, a Crew or a Forum.
+const CONTAINER: Role = Role {
+    contains: true,
+    contained: true,
+    hit: HitArea::Surface,
+};
+
+/// The role of a contained shape that contains nothing: the avatar and the free text.
+const CONTAINED: Role = Role {
+    contains: false,
+    contained: true,
+    hit: HitArea::Surface,
+};
+
+/// The role of a Base: a container hit by its closed outline (V8, `unfix/02-lire-le-schema.md`).
+const BASE: Role = Role {
+    contains: true,
+    contained: true,
+    hit: HitArea::Outline,
+};
+
+/// The role of the Post-it: the only kind that neither contains nor is contained.
+const FREE: Role = Role {
+    contains: false,
+    contained: false,
+    hit: HitArea::Surface,
+};
 
 /// The group of the palette a kind belongs to. Pure data: no rule reads it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -313,7 +350,7 @@ const fn base(
         key,
         name_key,
         family: Family::Base,
-        role: Role::Container,
+        role: BASE,
         primitive: Primitive::Ellipse,
         layer: 20,
         default_size: Size { w: 416.0, h: 400.0 },
@@ -351,7 +388,7 @@ const fn forum(
         key,
         name_key,
         family: Family::Forum,
-        role: Role::Member,
+        role: CONTAINER,
         primitive: Primitive::RoundedRect { radius: BAR_RADIUS },
         layer: 30,
         default_size: Size { w: 143.0, h: 226.0 },
@@ -388,7 +425,7 @@ const fn bar(
         key,
         name_key,
         family: Family::Crew,
-        role: Role::Member,
+        role: CONTAINER,
         primitive: Primitive::RoundedRect { radius: BAR_RADIUS },
         layer,
         default_size: Size { w: 452.0, h: 44.0 },
@@ -425,7 +462,7 @@ const fn vertical(
         key,
         name_key,
         family: Family::Crew,
-        role: Role::Member,
+        role: CONTAINER,
         primitive: Primitive::RoundedRect { radius: BAR_RADIUS },
         layer: 70,
         default_size: Size { w: 56.0, h: 266.0 },
@@ -547,7 +584,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         key: "turf",
         name_key: "kind.turf",
         family: Family::Turf,
-        role: Role::Free,
+        role: CONTAINER,
         primitive: Primitive::Rect,
         layer: 40,
         default_size: Size { w: 393.0, h: 112.0 },
@@ -615,7 +652,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         key: "crewCapability",
         name_key: "kind.crewCapability",
         family: Family::Crew,
-        role: Role::Member,
+        role: CONTAINER,
         primitive: Primitive::RoundedRect {
             radius: BLOCK_RADIUS,
         },
@@ -647,7 +684,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         key: "avatar",
         name_key: "kind.avatar",
         family: Family::Person,
-        role: Role::Member,
+        role: CONTAINED,
         primitive: Primitive::Ellipse,
         layer: 80,
         default_size: Size { w: 20.0, h: 20.0 },
@@ -689,7 +726,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         key: "postIt",
         name_key: "kind.postIt",
         family: Family::Note,
-        role: Role::Free,
+        role: FREE,
         primitive: Primitive::Rect,
         layer: 100,
         default_size: Size { w: 200.0, h: 200.0 },
@@ -724,7 +761,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         key: "text",
         name_key: "kind.text",
         family: Family::Note,
-        role: Role::Free,
+        role: CONTAINED,
         primitive: Primitive::Rect,
         layer: 110,
         default_size: Size { w: 200.0, h: 20.8 },
@@ -898,15 +935,69 @@ mod tests {
     }
 
     #[test]
+    fn every_kind_states_what_it_contains_what_contains_it_and_how_it_is_hit() {
+        // The three properties are independent, so a kind may contain, be contained, both or
+        // neither (nested-containment, design D1).
+        for d in DEFINITIONS {
+            let role = d.role;
+            // The Post-it is the only kind that is neither, so every other kind states one part.
+            assert_eq!(
+                role.contains || role.contained,
+                d.key != "postIt",
+                "{}",
+                d.key
+            );
+            assert!(
+                matches!(role.hit, HitArea::Outline | HitArea::Surface),
+                "{}",
+                d.key
+            );
+        }
+    }
+
+    #[test]
+    fn the_containers_are_the_four_bases_the_turf_the_crews_and_the_forums() {
+        for d in DEFINITIONS {
+            let expected = matches!(
+                d.family,
+                Family::Base | Family::Forum | Family::Turf | Family::Crew
+            );
+            assert_eq!(d.role.contains, expected, "{}", d.key);
+        }
+        assert!(get("turf").role.contains);
+        assert!(!get("avatar").role.contains);
+        assert!(!get("text").role.contains);
+        assert!(!get("postIt").role.contains);
+    }
+
+    #[test]
+    fn every_kind_but_the_post_it_can_be_contained() {
+        for d in DEFINITIONS {
+            assert_eq!(d.role.contained, d.key != "postIt", "{}", d.key);
+        }
+    }
+
+    #[test]
+    fn only_a_base_is_hit_by_its_outline() {
+        for d in DEFINITIONS {
+            let expected = if d.family == Family::Base {
+                HitArea::Outline
+            } else {
+                HitArea::Surface
+            };
+            assert_eq!(d.role.hit, expected, "{}", d.key);
+        }
+    }
+
+    #[test]
     fn roles_and_primitives() {
         for d in DEFINITIONS {
-            let (role, ellipse) = match d.family {
-                Family::Base => (Role::Container, true),
-                Family::Forum | Family::Crew => (Role::Member, false),
-                Family::Person => (Role::Member, true),
-                Family::Turf | Family::Note => (Role::Free, false),
+            let ellipse = match d.family {
+                Family::Base => true,
+                Family::Forum | Family::Crew => false,
+                Family::Person => true,
+                Family::Turf | Family::Note => false,
             };
-            assert_eq!(d.role, role, "{}", d.key);
             assert_eq!(d.primitive == Primitive::Ellipse, ellipse, "{}", d.key);
         }
         assert_eq!(get("turf").primitive, Primitive::Rect);
@@ -1151,11 +1242,18 @@ mod tests {
     }
 
     #[test]
-    fn the_free_text_is_a_free_row_in_front_of_the_post_it() {
+    fn the_free_text_is_contained_and_in_front_of_the_post_it() {
         let d = get("text");
         assert_eq!(d.name_key, "kind.text");
         assert_eq!(d.family, Family::Note);
-        assert_eq!(d.role, Role::Free);
+        assert_eq!(
+            d.role,
+            Role {
+                contains: false,
+                contained: true,
+                hit: HitArea::Surface
+            }
+        );
         assert_eq!(d.primitive, Primitive::Rect);
         assert_eq!(d.layer, 110);
         assert!(d.layer > get("postIt").layer, "in front of the Post-it");
@@ -1269,11 +1367,18 @@ mod tests {
     }
 
     #[test]
-    fn the_avatar_is_a_member_disc_of_20_in_front_of_the_crews() {
+    fn the_avatar_is_a_contained_disc_of_20_in_front_of_the_crews() {
         let d = get("avatar");
         assert_eq!(d.name_key, "kind.avatar");
         assert_eq!(d.family, Family::Person);
-        assert_eq!(d.role, Role::Member);
+        assert_eq!(
+            d.role,
+            Role {
+                contains: false,
+                contained: true,
+                hit: HitArea::Surface
+            }
+        );
         assert_eq!(d.primitive, Primitive::Ellipse);
         assert_eq!(d.layer, 80);
         assert_eq!(d.default_size, Size { w: 20.0, h: 20.0 });
