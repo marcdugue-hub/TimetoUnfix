@@ -222,12 +222,36 @@ test.describe('The seven Crew types differ by fill, orientation and size', () =>
 		await expectCrew(page, 'crewBar')
 	})
 
+	test('A Crew carries the avatars drawn on it', async ({ page }) => {
+		const crewId = await make(page, 'crewGovernance', HERE)
+		const first = await make(page, 'avatar', { x: HERE.x - 40, y: HERE.y })
+		const second = await make(page, 'avatar', { x: HERE.x + 40, y: HERE.y })
+		expect((await readShape(page, first)).parent).toBe(crewId)
+		expect((await readShape(page, second)).parent).toBe(crewId)
+		// A point of the bar away from both avatars.
+		await drag(page, { x: HERE.x + 180, y: HERE.y }, { x: HERE.x + 240, y: HERE.y })
+		expect(await readShape(page, first)).toMatchObject({ x: HERE.x - 40 - 10 + 60 })
+		expect(await readShape(page, second)).toMatchObject({ x: HERE.x + 40 - 10 + 60 })
+	})
+
 	test('Every Crew type is carried by its Base', async ({ page }) => {
 		const baseId = await make(page, 'base', HERE)
+		// One point of the Base per Crew, chosen so that the center of each Crew is on no earlier
+		// Crew: the topmost container under the center is then always the Base.
+		const spots: Record<keyof typeof CREWS, { x: number; y: number }> = {
+			crewBar: { x: HERE.x, y: HERE.y - 160 },
+			crewGovernance: { x: HERE.x, y: HERE.y - 80 },
+			crewPlatform: { x: HERE.x, y: HERE.y - 10 },
+			crewFacilitation: { x: HERE.x - 140, y: HERE.y + 110 },
+			crewExperience: { x: HERE.x, y: HERE.y + 110 },
+			crewPartnership: { x: HERE.x + 140, y: HERE.y + 110 },
+			crewCapability: { x: HERE.x, y: HERE.y - 110 },
+		}
 		const crews: string[] = []
-		for (const kind of Object.keys(CREWS)) crews.push(await make(page, kind, HERE))
+		for (const [kind, at] of Object.entries(spots)) crews.push(await make(page, kind, at))
 		const before = await Promise.all(crews.map((id) => readShape(page, id)))
 		for (const s of before) expect(s.parent).toBe(baseId)
+		await click(page, { x: 950, y: 650 })
 		await drag(page, { x: HERE.x, y: HERE.y - 200 }, { x: HERE.x + 100, y: HERE.y - 180 })
 		for (const [i, id] of crews.entries()) {
 			const s = await readShape(page, id)
@@ -276,6 +300,19 @@ test.describe('The ten Forum types are white cards with a double outline', () =>
 			rims.push(drawn ?? '')
 		}
 		expect(new Set(rims).size).toBe(10)
+	})
+
+	test('A Forum carries the avatars drawn on it', async ({ page }) => {
+		const baseId = await make(page, 'base', HERE)
+		const forum = await make(page, 'forumMarket', HERE)
+		expect((await readShape(page, forum)).parent).toBe(baseId)
+		const person = await make(page, 'avatar', HERE)
+		expect((await readShape(page, person)).parent).toBe(forum)
+		const before = await readShape(page, person)
+		// A point of the card away from the avatar.
+		await drag(page, { x: HERE.x + 50, y: HERE.y + 90 }, { x: HERE.x + 110, y: HERE.y + 90 })
+		const after = await readShape(page, person)
+		expect([after.x - (before.x ?? 0), after.y - (before.y ?? 0)]).toEqual([60, 0])
 	})
 
 	test('A Forum is carried by its Base', async ({ page }) => {

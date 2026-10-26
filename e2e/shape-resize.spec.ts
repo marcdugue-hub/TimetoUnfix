@@ -579,6 +579,23 @@ test.describe('The members of a Base are scaled with it', () => {
 		})
 	})
 
+	test('A grandchild keeps its size and place', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 200, 200),
+				{ ...turf('T', 120, 130, 100, 50), parent: 'A' },
+				{ id: 'C', kind: 'crewBar', parent: 'T', x: 130, y: 140, w: 60, h: 20 },
+			],
+		})
+		await selectBaseA(page)
+		// The bottom right corner doubles both sides of the Base.
+		await drag(page, { x: 300, y: 300 }, { x: 500, y: 500 })
+		expect(await readShape(page, 'A')).toMatchObject({ x: 100, y: 100, w: 400, h: 400 })
+		expect(await readShape(page, 'T')).toMatchObject({ x: 140, y: 160, w: 200, h: 100 })
+		// The scaling of a subtree belongs to `nested-copy-resize`: the Crew stays as it is.
+		expect(await readShape(page, 'C')).toMatchObject({ x: 130, y: 140, w: 60, h: 20 })
+	})
+
 	test('Members keep their position relative to the Base', async ({ page }) => {
 		await seed(page, {
 			shapes: [

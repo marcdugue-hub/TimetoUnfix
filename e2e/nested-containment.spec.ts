@@ -1,0 +1,228 @@
+import type { Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
+import {
+	avatar,
+	bar,
+	base,
+	click,
+	createShape,
+	drag,
+	openEditor,
+	postIt,
+	readShape,
+	readShapes,
+	seed,
+	selectedIds,
+	turf,
+} from './helpers'
+
+/** The parent of a shape, or null when the document gives it none. */
+async function parentOf(page: Page, id: string): Promise<string | null> {
+	return (await readShape(page, id)).parent ?? null
+}
+
+/** The shapes of a kind, in paint order. */
+async function ofKind(page: Page, kind: string) {
+	return (await readShapes(page)).filter((s) => s.kind === kind)
+}
+
+test.describe('Membership of a created shape', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	test('A Crew bar created inside a Base becomes its member', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100, 416, 400)] })
+		await createShape(page, 'crewBar', { x: 308, y: 300 })
+		const made = (await ofKind(page, 'crewBar'))[0]
+		expect(made?.parent).toBe('A')
+	})
+
+	test('A Crew bar created outside every Base has no parent', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100, 416, 400)] })
+		await createShape(page, 'crewBar', { x: 900, y: 700 })
+		const made = (await ofKind(page, 'crewBar'))[0]
+		expect(made?.parent ?? null).toBeNull()
+	})
+
+	test('A Turf created inside a Base is not a member', async ({ page }) => {
+		// The Turf is drawn on a Forum of the Base: the Forum is below it in the paint order, so
+		// the Turf belongs to the Forum and not to the Base (nested-containment, design D8).
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 416, 400),
+				{ id: 'F', kind: 'forumMarket', parent: 'A', x: 150, y: 200, w: 143, h: 226 },
+			],
+		})
+		await createShape(page, 'turf', { x: 220, y: 300 })
+		const made = (await ofKind(page, 'turf'))[0]
+		expect(made?.parent).toBe('F')
+	})
+
+	test('A Turf created inside a Base with nothing drawn below it is contained by it', async ({
+		page,
+	}) => {
+		await seed(page, { shapes: [base('A', 100, 100, 416, 400)] })
+		await createShape(page, 'turf', { x: 308, y: 300 })
+		const made = (await ofKind(page, 'turf'))[0]
+		expect(made?.parent).toBe('A')
+		const before = { x: made?.x, y: made?.y }
+		await drag(page, { x: 308, y: 100 }, { x: 368, y: 130 })
+		const after = await readShape(page, made?.id ?? '')
+		expect((after.x ?? 0) - (before.x ?? 0)).toBeCloseTo(60, 0)
+		expect((after.y ?? 0) - (before.y ?? 0)).toBeCloseTo(30, 0)
+	})
+
+	test('The new member follows its Base', async ({ page }) => {
+		await seed(page, {
+			shapes: [base('A', 100, 100, 416, 400)],
+			settings: { nonOverlap: false },
+		})
+		await createShape(page, 'crewBar', { x: 308, y: 300 })
+		const made = (await ofKind(page, 'crewBar'))[0]
+		await drag(page, { x: 308, y: 100 }, { x: 368, y: 130 })
+		const after = await readShape(page, made?.id ?? '')
+		expect((after.x ?? 0) - (made?.x ?? 0)).toBeCloseTo(60, 0)
+		expect((after.y ?? 0) - (made?.y ?? 0)).toBeCloseTo(30, 0)
+	})
+
+	test('An avatar created on a Crew takes it for parent', async ({ page }) => {
+		await seed(page, {
+			shapes: [base('A', 100, 100, 416, 400), bar('C', 'A', 150, 200, 300, 44)],
+			settings: { nonOverlap: false },
+		})
+		await createShape(page, 'avatar', { x: 300, y: 222 })
+		const made = (await ofKind(page, 'avatar'))[0]
+		expect(made?.parent).toBe('C')
+		const before = { x: made?.x, y: made?.y }
+		// A point of the bar away from the avatar.
+		await drag(page, { x: 180, y: 222 }, { x: 180, y: 322 })
+		const after = await readShape(page, made?.id ?? '')
+		expect(after.x).toBe(before.x)
+		expect((after.y ?? 0) - (before.y ?? 0)).toBeCloseTo(100, 0)
+	})
+
+	test('The topmost container under the center is the parent', async ({ page }) => {
+		await seed(page, {
+			shapes: [bar('B1', undefined, 200, 200, 452, 44), bar('B2', undefined, 300, 200, 452, 44)],
+			settings: { nonOverlap: false },
+		})
+		await createShape(page, 'avatar', { x: 400, y: 222 })
+		const made = (await ofKind(page, 'avatar'))[0]
+		expect(made?.parent).toBe('B2')
+		const before = { x: made?.x, y: made?.y }
+		// Dragging the other bar does not move the avatar.
+		await drag(page, { x: 250, y: 222 }, { x: 250, y: 122 })
+		const after = await readShape(page, made?.id ?? '')
+		expect(after.x).toBe(before.x)
+		expect(after.y).toBe(before.y)
+	})
+
+	test('A Post-it created on a container has no parent', async ({ page }) => {
+		await seed(page, {
+			shapes: [base('A', 100, 100, 416, 400), bar('C', 'A', 150, 200, 300, 44)],
+			settings: { nonOverlap: false },
+		})
+		await createShape(page, 'postIt', { x: 300, y: 222 })
+		const made = (await ofKind(page, 'postIt'))[0]
+		expect(made?.parent ?? null).toBeNull()
+		const before = { x: made?.x, y: made?.y }
+		await drag(page, { x: 180, y: 222 }, { x: 180, y: 322 })
+		const after = await readShape(page, made?.id ?? '')
+		expect(after.x).toBe(before.x)
+		expect(after.y).toBe(before.y)
+	})
+
+	test('A Forum created on a Turf is not contained by the Turf', async ({ page }) => {
+		// A Forum is drawn behind the Turf, so a Turf can never contain one.
+		await seed(page, { shapes: [turf('T', 100, 100, 393, 200)], settings: { nonOverlap: false } })
+		await createShape(page, 'forumMarket', { x: 300, y: 200 })
+		const made = (await ofKind(page, 'forumMarket'))[0]
+		expect(made?.parent ?? null).toBeNull()
+	})
+
+	test('A Base created on another Base is contained by it', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100, 416, 400)] })
+		await page.getByTestId('non-overlap-switch').click()
+		await createShape(page, 'base', { x: 308, y: 250 })
+		const [first, second] = await ofKind(page, 'base')
+		expect(first?.id).toBe('A')
+		expect(second?.parent).toBe('A')
+		const before = { x: second?.x, y: second?.y }
+		// Empty the selection first, so that the toolbar of the second Base is not under the press.
+		await click(page, { x: 950, y: 650 })
+		// The bottom of the outline of A, below the second Base.
+		await drag(page, { x: 308, y: 500 }, { x: 368, y: 530 })
+		const after = await readShape(page, second?.id ?? '')
+		expect((after.x ?? 0) - (before.x ?? 0)).toBeCloseTo(60, 0)
+		expect((after.y ?? 0) - (before.y ?? 0)).toBeCloseTo(30, 0)
+	})
+})
+
+test.describe('The parent of a shape is recomputed when a move ends', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	test('A shape dropped on another container changes its parent', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 500, 400),
+				turf('T', 150, 150, 300, 100),
+				bar('C', 'T', 200, 180, 200, 40),
+			],
+			settings: { nonOverlap: false },
+		})
+		await drag(page, { x: 300, y: 200 }, { x: 300, y: 380 })
+		expect(await parentOf(page, 'C')).toBe('A')
+	})
+
+	test('A shape dropped outside every container has no parent', async ({ page }) => {
+		await seed(page, {
+			shapes: [base('A', 100, 100, 300, 300), bar('C', 'A', 150, 200, 200, 40)],
+			settings: { nonOverlap: false },
+		})
+		await drag(page, { x: 250, y: 220 }, { x: 900, y: 700 })
+		expect(await parentOf(page, 'C')).toBeNull()
+	})
+
+	test('A Post-it dropped on a container keeps no parent', async ({ page }) => {
+		await seed(page, {
+			shapes: [bar('C', undefined, 100, 100, 452, 44), postIt('P', 700, 700)],
+			settings: { nonOverlap: false },
+		})
+		await drag(page, { x: 800, y: 800 }, { x: 300, y: 122 })
+		expect(await parentOf(page, 'P')).toBeNull()
+		const before = (await readShape(page, 'P')).x
+		await drag(page, { x: 300, y: 122 }, { x: 300, y: 222 })
+		expect((await readShape(page, 'P')).x).toBe(before)
+	})
+
+	test('Moving a container keeps the parent of its descendants', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 300, 300),
+				base('B', 600, 100, 300, 300),
+				bar('C', 'A', 150, 200, 200, 40),
+				avatar('V', 200, 190, { parent: 'C', face: 'grinning-face' }),
+			],
+			settings: { nonOverlap: false },
+		})
+		await drag(page, { x: 160, y: 220 }, { x: 660, y: 220 })
+		expect(await parentOf(page, 'C')).toBe('B')
+		expect(await parentOf(page, 'V')).toBe('C')
+	})
+
+	test('A shape moved with its parent keeps its parent', async ({ page }) => {
+		await seed(page, {
+			shapes: [turf('T', 100, 100, 300, 120), bar('C', 'T', 150, 120, 200, 40)],
+			settings: { nonOverlap: false },
+		})
+		// Shift-click the bar after the Turf: both are selected.
+		await click(page, { x: 390, y: 110 })
+		await click(page, { x: 250, y: 140 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['T', 'C'])
+		await drag(page, { x: 390, y: 110 }, { x: 390, y: 210 })
+		expect(await parentOf(page, 'C')).toBe('T')
+	})
+})

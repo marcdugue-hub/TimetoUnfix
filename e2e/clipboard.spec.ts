@@ -1237,3 +1237,88 @@ test.describe('A copy keeps the text box', () => {
 		expect(Number(await label.getAttribute('y'))).toBeCloseTo(50, 6)
 	})
 })
+
+test.describe('Copy, paste and duplicate keep their reach', () => {
+	/** The left extreme of the Base of `TREE`, at mid height of its 400 by 400 box. */
+	const TREE_OUTLINE = { x: 100, y: 300 }
+	/** Base A holding the Turf T, which holds the Crew C, which holds the avatar V. */
+	const TREE: Document = {
+		shapes: [
+			base('A', 100, 100, 400, 400),
+			{ ...turf('T', 150, 150, 240, 100), parent: 'A' },
+			bar('C', 'T', 180, 170, 200, 40),
+			avatar('V', 220, 160, { parent: 'C' }),
+		],
+	}
+	/** A free Crew bar at the right of the Base, and the same Base. */
+	const FREE: Document = {
+		shapes: [base('A', 100, 100, 400, 400), bar('f', undefined, 700, 500, 100, 40)],
+	}
+
+	test('A copy of a Base copies its direct children and not what those children contain', async ({
+		page,
+	}) => {
+		await seed(page, TREE)
+		await watchClipboard(page)
+		await click(page, TREE_OUTLINE)
+		await copyShortcut(page)
+		const fragment = await copiedFragment(page)
+		expect(fragment?.shapes.map((s) => s.kind)).toEqual(['base', 'turf'])
+	})
+
+	test('A copy of a Turf copies the Turf alone', async ({ page }) => {
+		await seed(page, TREE)
+		await watchClipboard(page)
+		await click(page, { x: 360, y: 160 })
+		expect(await selectedIds(page)).toEqual(['T'])
+		await copyShortcut(page)
+		const fragment = await copiedFragment(page)
+		expect(fragment?.shapes.map((s) => s.kind)).toEqual(['turf'])
+	})
+
+	test('A cut of a Base whose child holds an avatar brings the avatar back when it is pasted', async ({
+		page,
+	}) => {
+		await seed(page, TREE)
+		await watchClipboard(page)
+		await click(page, TREE_OUTLINE)
+		await cutShortcut(page)
+		expect(await count(page)).toBe(0)
+		expect((await copiedFragment(page))?.shapes).toHaveLength(4)
+		const before = await readHistory(page)
+		expect(before).toEqual({ undo: 1, redo: 0 })
+		await hover(page, { x: 900, y: 650 })
+		await pasteShortcut(page)
+		expect(await count(page)).toBe(4)
+		const shapes = await readShapes(page)
+		const pastedCrew = shapes.find((s) => s.kind === 'crewBar')
+		const pastedAvatar = shapes.find((s) => s.kind === 'avatar')
+		expect(pastedAvatar?.parent).toBe(pastedCrew?.id)
+		// The cut and the paste are two steps.
+		expect(await readHistory(page)).toEqual({ undo: 2, redo: 0 })
+	})
+
+	test('A pasted shape with no parent among the copies takes the parent its place gives', async ({
+		page,
+	}) => {
+		await seed(page, FREE)
+		await watchClipboard(page)
+		await click(page, { x: 750, y: 520 })
+		expect(await selectedIds(page)).toEqual(['f'])
+		await copyShortcut(page)
+		// The pointer is over the Base: the pasted bar joins it.
+		await hover(page, { x: 300, y: 300 })
+		await pasteShortcut(page)
+		const pasted = (await readShapes(page)).filter((s) => s.id !== 'f' && s.kind === 'crewBar')
+		expect(pasted).toHaveLength(1)
+		expect(pasted[0]?.parent).toBe('A')
+		// The copy of a Crew bar goes on top of the copied one when it is pasted over it: the
+		// pasted bar then takes it as parent, the topmost container under its center.
+		await hover(page, { x: 750, y: 520 })
+		await pasteShortcut(page)
+		const twice = (await readShapes(page)).filter((s) => s.kind === 'crewBar')
+		expect(twice).toHaveLength(3)
+		const last = twice.find((s) => s.parent === 'f' || s.parent === pasted[0]?.id)
+		expect(last).toBeDefined()
+	})
+})

@@ -182,9 +182,25 @@ test.describe('Membership of a created shape', () => {
 	})
 
 	test('A Turf created inside a Base is not a member', async ({ page }) => {
+		// The Turf is drawn on a Forum of the Base, which is below it in the paint order: it
+		// belongs to the Forum and not to the Base (nested-containment, design D8).
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 416, 400),
+				{ id: 'F', kind: 'forumMarket', parent: 'A', x: 150, y: 200, w: 143, h: 226 },
+			],
+		})
+		await createShape(page, 'turf', { x: 220, y: 300 })
+		const made = (await readShapes(page)).find((s) => s.kind === 'turf')
+		expect(made?.parent).toBe('F')
+	})
+
+	test('A Turf created inside a Base with nothing drawn below it is contained by it', async ({
+		page,
+	}) => {
 		await createShape(page, 'turf', { x: 308, y: 300 })
 		const made = (await readShapes(page)).find((s) => s.kind === 'turf')
-		expect(made?.parent ?? null).toBeNull()
+		expect(made?.parent).toBe('A')
 	})
 
 	test('The new member follows its Base', async ({ page }) => {

@@ -103,7 +103,7 @@ test.beforeEach(async ({ page }) => {
 	await openEditor(page)
 })
 
-test.describe('A free text is a free shape with no fill and no outline', () => {
+test.describe('A free text is a contained shape with no fill and no outline', () => {
 	test('A free text moves alone over a Base', async ({ page }) => {
 		await seed(page, {
 			shapes: [
@@ -125,19 +125,33 @@ test.describe('A free text is a free shape with no fill and no outline', () => {
 		expect(await selectedIds(page)).toEqual(['T'])
 	})
 
-	test('A free text created inside a Base is not a member', async ({ page }) => {
+	test('A free text created inside a Base is contained by it', async ({ page }) => {
 		await seed(page, { shapes: [base('A', 100, 100, 400, 400)] })
 		await armTool(page, 'text')
 		await click(page, { x: 300, y: 300 })
 		await pressEscape(page)
 		const created = (await readShapes(page)).find((s) => s.kind === 'text')
-		expect(created?.parent).toBeUndefined()
+		expect(created?.parent).toBe('A')
 		await dragShapeBy(page, 'A', { x: 100, y: 0 }, outlineOf(await readShape(page, 'A')))
 		expect(await readShape(page, 'A')).toMatchObject({ x: 200, y: 100 })
-		expect(await readShape(page, created?.id ?? '')).toMatchObject({
-			x: created?.x,
-			y: created?.y,
+		expect((await readShape(page, created?.id ?? '')).x).toBeCloseTo((created?.x ?? 0) + 100, 0)
+	})
+
+	test('A free text dropped on a Crew follows the Crew', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 500, 400),
+				bar('C', 'A', 150, 200, 300, 44),
+				freeText('T', 150, 300, { text: 'Plan' }),
+			],
+			settings: { nonOverlap: false },
 		})
+		// The center of the text comes to lie on the Crew bar.
+		await drag(page, { x: 250, y: 310 }, { x: 300, y: 222 })
+		expect((await readShape(page, 'T')).parent).toBe('C')
+		await click(page, { x: 900, y: 620 })
+		await drag(page, { x: 200, y: 222 }, { x: 300, y: 222 })
+		expect((await readShape(page, 'T')).x).toBeCloseTo(300, 0)
 	})
 
 	test('A free text stays in front of a Post-it', async ({ page }) => {
