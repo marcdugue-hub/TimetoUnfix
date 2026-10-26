@@ -1415,6 +1415,218 @@ fn a_kind_outside_the_base_types_is_refused() {
     assert_eq!(e.undo_count(), 0);
 }
 
+// ---------------------------------------------------------------- the Turf toolbar
+
+fn set_turf_kind(e: &mut Editor, kind: &str) {
+    e.handle(Input::SetTurfKind {
+        kind: kind.to_owned(),
+        t: 0.0,
+    });
+}
+
+/// A Team of Teams Turf on a Base, with a label, a disc colour, a font, a text box, a member Crew
+/// holding an avatar, and a Post-it in front of everything.
+fn turf_world() -> Editor {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("A", "base", None, (100.0, 100.0, 700.0, 500.0)),
+            shape(
+                "T",
+                "turfTeamOfTeams",
+                Some("A"),
+                (150.0, 200.0, 393.0, 112.0),
+            ),
+            shape("C", "crewBar", Some("T"), (160.0, 210.0, 200.0, 44.0)),
+            shape("V", "avatar", Some("C"), (170.0, 215.0, 20.0, 20.0)),
+            shape("P", "postIt", None, (900.0, 100.0, 120.0, 120.0)),
+        ],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    if let Some(t) = e.doc.find_mut(&id("T")) {
+        t.text = Some("Field".to_owned());
+        t.icon_fill = Some("#7a487c".to_owned());
+        t.font = Some("caveat".to_owned());
+        t.text_box = Some(board_model::TextBox {
+            x: 0.1,
+            y: 0.2,
+            w: 0.5,
+            h: 0.4,
+        });
+    }
+    e
+}
+
+/// Selects the Turf of `turf_world` by a press on its band, away from its members.
+fn select_the_turf(e: &mut Editor) {
+    click(e, 500.0, 280.0);
+    assert_eq!(sel(e), ["T"]);
+}
+
+#[test]
+fn turf_kind_changes_in_place() {
+    let mut e = turf_world();
+    select_the_turf(&mut e);
+    let before = get(&e, "T").clone();
+    let order = ids_in_paint_order(&e);
+
+    set_turf_kind(&mut e, "turfHouse");
+
+    let after = get(&e, "T");
+    assert_eq!(after.kind.as_str(), "turfHouse");
+    assert_eq!(after.id, before.id);
+    assert_eq!(box4(after), box4(&before));
+    assert_eq!(after.text, before.text);
+    assert_eq!(after.fill, before.fill);
+    assert_eq!(after.icon_fill, before.icon_fill);
+    assert_eq!(after.font, before.font);
+    assert_eq!(after.text_color, before.text_color);
+    assert_eq!(after.text_box, before.text_box);
+    assert_eq!(after.parent, before.parent);
+    assert_eq!(sel(&e), ["T"]);
+    assert_eq!(ids_in_paint_order(&e), order);
+    assert_eq!(get(&e, "C").parent, Some(id("T")));
+    assert_eq!(get(&e, "V").parent, Some(id("C")));
+}
+
+#[test]
+fn a_turf_kind_change_is_one_entry() {
+    let mut e = turf_world();
+    select_the_turf(&mut e);
+    let steps = e.undo_count();
+
+    set_turf_kind(&mut e, "turfBusinessUnit");
+    assert_eq!(e.undo_count(), steps + 1);
+    assert_eq!(get(&e, "T").kind.as_str(), "turfBusinessUnit");
+
+    undo(&mut e);
+    assert_eq!(get(&e, "T").kind.as_str(), "turfTeamOfTeams");
+    e.handle(Input::KeyDown {
+        key: "z".to_owned(),
+        mods: Mods {
+            shift: true,
+            ..accel()
+        },
+        t: 0.0,
+    });
+    assert_eq!(get(&e, "T").kind.as_str(), "turfBusinessUnit");
+}
+
+#[test]
+fn the_current_turf_type_adds_no_entry() {
+    let mut e = turf_world();
+    select_the_turf(&mut e);
+    let before = e.document().clone();
+    let steps = e.undo_count();
+
+    set_turf_kind(&mut e, "turfTeamOfTeams");
+
+    assert_eq!(e.document(), &before);
+    assert_eq!(e.undo_count(), steps);
+}
+
+#[test]
+fn a_type_button_refuses_another_family() {
+    let mut e = turf_world();
+    select_the_turf(&mut e);
+    let before = e.document().clone();
+
+    set_turf_kind(&mut e, "crewBar");
+    set_turf_kind(&mut e, "base");
+    set_turf_kind(&mut e, "nope");
+    // The old `turf` is a legacy kind: no type button offers it.
+    set_turf_kind(&mut e, "turf");
+
+    assert_eq!(e.document(), &before);
+    assert_eq!(e.undo_count(), 0);
+}
+
+#[test]
+fn the_old_turf_converts() {
+    let mut e = turf_world();
+    if let Some(t) = e.doc.find_mut(&id("T")) {
+        t.kind = KindId::new("turf");
+    }
+    select_the_turf(&mut e);
+    let before = get(&e, "T").clone();
+    let steps = e.undo_count();
+
+    set_turf_kind(&mut e, "turfProductArea");
+
+    let after = get(&e, "T");
+    assert_eq!(after.kind.as_str(), "turfProductArea");
+    assert_eq!(after.id, before.id);
+    assert_eq!(box4(after), box4(&before));
+    assert_eq!(after.text, before.text);
+    assert_eq!(after.parent, before.parent);
+    assert_eq!(e.undo_count(), steps + 1);
+    assert_eq!(sel(&e), ["T"]);
+
+    undo(&mut e);
+    assert_eq!(get(&e, "T").kind.as_str(), "turf");
+    assert_eq!(get(&e, "T").text, before.text);
+}
+
+#[test]
+fn an_avatar_takes_the_face_and_role_of_its_kind() {
+    for (kind, face, lead) in [
+        ("avatar", "grinning-face", false),
+        ("avatarSlightlySmiling", "slightly-smiling-face", false),
+        ("avatarSmiling", "smiling-face", false),
+        ("avatarLead", "smiling-face-with-smiling-eyes", true),
+    ] {
+        let mut e = Editor::new();
+        e.seed(Document {
+            shapes: vec![],
+            settings: Settings::default(),
+            ..Document::default()
+        });
+        e.handle(Input::SetTool {
+            kind: Some(kind.to_owned()),
+            t: 0.0,
+        });
+        click(&mut e, 400.0, 300.0);
+        let created = e
+            .document()
+            .shapes
+            .iter()
+            .find(|s| s.kind.as_str() == kind)
+            .unwrap_or_else(|| panic!("no {kind} was created"));
+        let avatar = created.avatar.clone().expect("an avatar part");
+        assert_eq!(avatar.face, face, "{kind}");
+        assert_eq!(avatar.lead, lead, "{kind}");
+        assert_eq!(created.w, 20.0, "{kind}");
+        assert_eq!(created.h, 20.0, "{kind}");
+        assert_eq!(e.undo_count(), 1, "{kind}");
+    }
+}
+
+#[test]
+fn pressing_the_armed_tool_disarms() {
+    let mut e = world();
+    e.handle(Input::SetTool {
+        kind: Some("crewGovernance".to_owned()),
+        t: 0.0,
+    });
+    assert_eq!(e.tool(), Some("crewGovernance"));
+    let before = e.document().clone();
+    let steps = e.undo_count();
+
+    // A second press on the pressed tile leaves no tool armed and records nothing.
+    let d = e.handle(Input::SetTool {
+        kind: Some("crewGovernance".to_owned()),
+        t: 0.0,
+    });
+
+    assert_eq!(e.tool(), None);
+    assert_eq!(d.tool, None);
+    assert_eq!(e.document(), &before);
+    assert_eq!(e.undo_count(), steps);
+    click(&mut e, 700.0, 600.0);
+    assert_eq!(e.document().shapes.len(), before.shapes.len());
+}
+
 // ---------------------------------------------------------------- the free text
 
 /// A free text at (100, 100, 200, 20.8), selected by a click inside its box.

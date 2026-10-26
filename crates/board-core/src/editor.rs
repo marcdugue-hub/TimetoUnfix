@@ -353,6 +353,7 @@ impl Editor {
                     | Input::SetAvatarFace { .. }
                     | Input::SetAvatarLead { .. }
                     | Input::SetBaseKind { .. }
+                    | Input::SetTurfKind { .. }
                     | Input::SetBaseFill { .. }
                     | Input::SetIconFill { .. }
                     | Input::EditSelection { .. }
@@ -413,6 +414,7 @@ impl Editor {
             Input::SetAvatarFace { face, .. } => self.set_avatar_face(face),
             Input::SetAvatarLead { lead, .. } => self.set_avatar_lead(lead),
             Input::SetBaseKind { kind, .. } => self.set_base_kind(kind),
+            Input::SetTurfKind { kind, .. } => self.set_turf_kind(kind),
             Input::SetBaseFill { fill, .. } => self.set_base_fill(fill),
             Input::SetIconFill { fill, .. } => self.set_icon_fill(fill),
             Input::SetFont {
@@ -526,7 +528,13 @@ impl Editor {
 
     /// Arms the tool for a defined kind, or disarms it. An unknown key leaves the tool disarmed.
     fn set_tool(&mut self, kind: Option<String>) {
-        self.tool = kind.map(KindId).filter(|k| definition(k).is_some());
+        let wanted = kind.map(KindId).filter(|k| definition(k).is_some());
+        // Choosing the kind that is already armed disarms the tool, exactly as Escape does
+        // (spec `shape-lifecycle`, palette-reorg design D8).
+        self.tool = match (wanted, &self.tool) {
+            (Some(wanted), Some(armed)) if wanted == *armed => None,
+            (wanted, _) => wanted,
+        };
     }
 
     fn take_delta(&mut self) -> Delta {
