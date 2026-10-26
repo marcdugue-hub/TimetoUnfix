@@ -741,9 +741,14 @@ test.describe('Pasting shapes', () => {
 	test('Paste creates the copied shape at the pointer', async ({ page }) => {
 		await click(page, ON_F1)
 		await copyShortcut(page)
-		for (const zoom of [1, 2]) {
+		// A different document point at each zoom: two pastes at the same centre cascade since
+		// `keyboard-edit`, and this test is about the conversion of the pointer, not the cascade.
+		for (const [zoom, point] of [
+			[1, { x: 600, y: 450 }],
+			[2, { x: 500, y: 400 }],
+		] as const) {
 			await setCamera(page, { x: 300, y: 300, zoom })
-			await hover(page, { x: 600, y: 450 })
+			await hover(page, point)
 			const before = await readShapes(page)
 			await pasteShortcut(page)
 			const [copy] = await addedSince(page, before)
@@ -1097,6 +1102,127 @@ test.describe('Pasting shapes', () => {
 		const moved = bars.find((s) => s.id !== 'f2') as Shape
 		expect(moved.x + moved.w / 2).toBeCloseTo(at.x, 2)
 		expect((await readHistory(page)).undo).toBe(2)
+	})
+})
+
+test.describe('Pasting the same copy again cascades', () => {
+	/** A point of free board, far from every shape of DOC. */
+	const P = { x: 400, y: 450 }
+	const OTHER = { x: 600, y: 300 }
+
+	/** The bar the last paste added, its id and its place. */
+	async function lastPaste(page: import('@playwright/test').Page) {
+		const id = (await selectedIds(page)).at(-1) ?? ''
+		const shape = await readShape(page, id)
+		return { id, x: shape.x, y: shape.y }
+	}
+
+	test('Three pastes at the same place cascade by 24', async ({ page }) => {
+		await click(page, ON_F1)
+		await copyShortcut(page)
+		await hover(page, P)
+		const before = await readShapes(page)
+		await pasteShortcut(page)
+		const first = await lastPaste(page)
+		await pasteShortcut(page)
+		const second = await lastPaste(page)
+		await pasteShortcut(page)
+		const third = await lastPaste(page)
+		expect(await addedSince(page, before)).toHaveLength(3)
+		expect(first.x).toBeCloseTo(P.x - 50, 3)
+		expect(first.y).toBeCloseTo(P.y - 20, 3)
+		expect(second.x - first.x).toBeCloseTo(24, 3)
+		expect(second.y - first.y).toBeCloseTo(24, 3)
+		expect(third.x - second.x).toBeCloseTo(24, 3)
+		expect(third.y - second.y).toBeCloseTo(24, 3)
+		expect(await readHistory(page)).toEqual({ undo: 3, redo: 0 })
+	})
+
+	test('A paste after the pointer moved starts again', async ({ page }) => {
+		await click(page, ON_F1)
+		await copyShortcut(page)
+		await hover(page, P)
+		await pasteShortcut(page)
+		const first = await lastPaste(page)
+		await hover(page, OTHER)
+		await pasteShortcut(page)
+		const second = await lastPaste(page)
+		await hover(page, P)
+		await pasteShortcut(page)
+		const third = await lastPaste(page)
+		expect(first.x).toBeCloseTo(P.x - 50, 3)
+		expect(second.x).toBeCloseTo(OTHER.x - 50, 3)
+		expect(second.y).toBeCloseTo(OTHER.y - 20, 3)
+		expect(third.x).toBeCloseTo(P.x - 50, 3)
+		expect(third.y).toBeCloseTo(P.y - 20, 3)
+	})
+
+	test('Another copy resets the cascade', async ({ page }) => {
+		await click(page, ON_F1)
+		await copyShortcut(page)
+		await hover(page, P)
+		await pasteShortcut(page)
+		await pasteShortcut(page)
+		const running = await lastPaste(page)
+		expect(running.x).toBeCloseTo(P.x - 50 + 24, 3)
+		// The Turf T, copied in the same session, starts the memory again.
+		await click(page, ON_T)
+		expect(await selectedIds(page)).toEqual(['T'])
+		await copyShortcut(page)
+		await hover(page, P)
+		await pasteShortcut(page)
+		const turf = await lastPaste(page)
+		expect(turf.x).toBeCloseTo(P.x - 100, 3)
+		expect(turf.y).toBeCloseTo(P.y - 50, 3)
+		// And the bar, copied again, lands at the point with no offset.
+		await click(page, ON_F1)
+		await copyShortcut(page)
+		await hover(page, P)
+		await pasteShortcut(page)
+		const bar = await lastPaste(page)
+		expect(bar.x).toBeCloseTo(P.x - 50, 3)
+		expect(bar.y).toBeCloseTo(P.y - 20, 3)
+	})
+
+	test('Another command resets the cascade', async ({ page }) => {
+		await click(page, ON_F1)
+		await copyShortcut(page)
+		await hover(page, P)
+		await pasteShortcut(page)
+		const pasted = await lastPaste(page)
+		// A drag of the pasted bar is another command: it changed the document.
+		await drag(
+			page,
+			{ x: pasted.x + 50, y: pasted.y + 20 },
+			{ x: pasted.x + 150, y: pasted.y + 20 },
+		)
+		expect((await readShape(page, pasted.id)).x).toBeCloseTo(pasted.x + 100, 3)
+		await hover(page, P)
+		await pasteShortcut(page)
+		const again = await lastPaste(page)
+		expect(again.id).not.toBe(pasted.id)
+		expect(again.x).toBeCloseTo(P.x - 50, 3)
+		expect(again.y).toBeCloseTo(P.y - 20, 3)
+	})
+
+	test('The cascade moves no shape already on the board', async ({ page }) => {
+		const before = await readShapes(page)
+		await click(page, ON_F1)
+		await copyShortcut(page)
+		await hover(page, P)
+		await pasteShortcut(page)
+		const first = await lastPaste(page)
+		await pasteShortcut(page)
+		const second = await lastPaste(page)
+		await pasteShortcut(page)
+		// The third copy is 48 units from the first, and the two earlier copies have not moved
+		// since their own paste.
+		const third = await lastPaste(page)
+		expect(third.x - first.x).toBeCloseTo(48, 3)
+		expect(third.y - first.y).toBeCloseTo(48, 3)
+		expect(await readShape(page, first.id)).toMatchObject({ x: first.x, y: first.y })
+		expect(await readShape(page, second.id)).toMatchObject({ x: second.x, y: second.y })
+		for (const original of before) expect(await readShape(page, original.id)).toEqual(original)
 	})
 })
 

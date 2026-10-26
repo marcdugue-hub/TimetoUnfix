@@ -132,3 +132,36 @@ describe('The File menu starts a new document', () => {
 		expect(sent).toEqual(['new'])
 	})
 })
+
+describe('Select All reaches the board from the Edit menu', () => {
+	const build = (o: Partial<Parameters<typeof menuTemplate>[0]> = {}) =>
+		menuTemplate({
+			labels: LABELS.en,
+			platform: 'linux',
+			packaged: false,
+			appName: 'unFIX board',
+			send: () => {},
+			...o,
+		})
+
+	it('the Edit menu shows the accelerator of Select All', () => {
+		const items = byId(build())
+		expect(items.get('selectAll')?.accelerator).toBe('CmdOrCtrl+A')
+		expect(items.get('selectAll')?.registerAccelerator).toBe(false)
+		const ids = [...items.keys()]
+		expect(ids.indexOf('selectAll')).toBe(ids.indexOf('paste') + 1)
+	})
+
+	it('sends the Select All command when it is chosen', () => {
+		const sent: string[] = []
+		const items = byId(build({ send: (id) => sent.push(id) }))
+		const click = items.get('selectAll')?.click as (() => void) | undefined
+		click?.()
+		expect(sent).toEqual(['selectAll'])
+	})
+
+	it('writes the entry in the language it is given', () => {
+		expect(byId(build()).get('selectAll')?.label).toBe('Select All')
+		expect(byId(build({ labels: LABELS.fr })).get('selectAll')?.label).toBe('Tout sélectionner')
+	})
+})

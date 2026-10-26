@@ -17,6 +17,12 @@ describe('The key a menu command stands for', () => {
 		})
 	})
 
+	it('gives Select All the accelerator key of the platform', () => {
+		expect(keyFor('selectAll', 'darwin')).toEqual({ keyCode: 'A', modifiers: ['meta'] })
+		for (const platform of ['win32', 'linux'] as const)
+			expect(keyFor('selectAll', platform)).toEqual({ keyCode: 'A', modifiers: ['control'] })
+	})
+
 	it('is Control elsewhere, with Ctrl+Y for redo', () => {
 		for (const platform of ['win32', 'linux'] as const) {
 			expect(keyFor('undo', platform)).toEqual({ keyCode: 'Z', modifiers: ['control'] })

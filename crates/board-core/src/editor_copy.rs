@@ -17,6 +17,20 @@ use crate::placement::place;
 /// selection). Ours to change.
 const DUPLICATE_OFFSET: f64 = 24.0;
 
+/// Where the same copy pasted again at the same centre lands, further right and down each time
+/// (`clipboard`, "Pasting the same copy again cascades"). Ours to change.
+const PASTE_CASCADE: f64 = 24.0;
+
+/// The memory of the last paste (`clipboard`, "Pasting the same copy again cascades"): the content,
+/// the document point of its centre and how many times that content was already pasted there. One
+/// slot, session state, never a record.
+#[derive(Debug, Clone)]
+pub(super) struct PasteRepeat {
+    fragment: Fragment,
+    center: Pt,
+    times: u32,
+}
+
 /// Where a group of copies is put before the non-overlap rule moves it.
 pub(super) enum Anchor {
     /// Moved by this offset from where the originals are.
@@ -103,32 +117,49 @@ impl Editor {
         })
     }
 
-    /// Cmd or Ctrl and D: copies the selection beside the originals. The clipboard is not touched.
+    /// Cmd or Ctrl and D: copies the selection beside the originals. The clipboard is not touched
+    /// and the memory of the paste is neither read nor written (`clipboard`).
     pub(super) fn duplicate_selection(&mut self) {
         if let Some(fragment) = self.copy_fragment() {
-            self.insert_copies(
+            let _ = self.insert_copies(
                 &fragment,
                 &Anchor::Offset(DUPLICATE_OFFSET, DUPLICATE_OFFSET),
             );
         }
     }
 
-    /// Cmd or Ctrl and V: puts the copies of a fragment where the pointer is, a screen point.
+    /// Cmd or Ctrl and V: puts the copies of a fragment where the pointer is, a screen point. The
+    /// same content pasted again at the same centre cascades 24 units further right and down each
+    /// time (`clipboard`, "Pasting the same copy again cascades").
     pub(super) fn paste_fragment(&mut self, fragment: &Fragment, screen: Pt) {
         let at = self.screen_to_doc(screen);
-        self.insert_copies(fragment, &Anchor::Center(at));
+        let times = match &self.paste_repeat {
+            Some(last) if last.fragment == *fragment && last.center == at => last.times + 1,
+            _ => 0,
+        };
+        let offset = PASTE_CASCADE * f64::from(times);
+        let center = pt(at.x + offset, at.y + offset);
+        if !self.insert_copies(fragment, &Anchor::Center(center)) {
+            return;
+        }
+        self.paste_repeat = Some(PasteRepeat {
+            fragment: fragment.clone(),
+            center: at,
+            times,
+        });
     }
 
     /// Inserts copies of the shapes of a fragment as one undo step and selects the copies that have
     /// no parent among the copies. A fragment with no shape, or with a kind that has no
-    /// definition, changes nothing.
-    fn insert_copies(&mut self, fragment: &Fragment, anchor: &Anchor) {
+    /// definition, changes nothing: it answers `false`.
+    fn insert_copies(&mut self, fragment: &Fragment, anchor: &Anchor) -> bool {
         let groups = self.doc.groups.clone();
         let Some(ids) = self.insert_copies_unrecorded(fragment, anchor) else {
-            return;
+            return false;
         };
         // One step: the shapes and the groups together (`groups`, design D8).
         self.history.record(self.creation_entry(&ids, groups));
+        true
     }
 
     /// The duplicate drag of `board-interaction` (design D3): the same copies as a duplicate, at

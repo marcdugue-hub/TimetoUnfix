@@ -317,3 +317,40 @@ test.describe('The magnet snaps to the nearest grid point', () => {
 		expect(mod(target.x, 20)).toBeGreaterThan(1)
 	})
 })
+
+test.describe('The magnet gives the arrow keys their step', () => {
+	test('A press steps by one grid step', async ({ page }) => {
+		await seed(page, { shapes: [bar('f', undefined, 100, 100, 100, 40)] })
+		await snapToggle(page).click()
+		await click(page, { x: 150, y: 120 })
+		expect(await selectedIds(page)).toEqual(['f'])
+		await page.keyboard.press('ArrowRight')
+		expect(await readShape(page, 'f')).toMatchObject({ x: 120, y: 100 })
+	})
+
+	test('Shift and a press step by ten grid steps', async ({ page }) => {
+		await seed(page, { shapes: [bar('f', undefined, 100, 100, 100, 40)] })
+		await snapToggle(page).click()
+		await click(page, { x: 150, y: 120 })
+		await page.keyboard.press('Shift+ArrowDown')
+		expect(await readShape(page, 'f')).toMatchObject({ x: 100, y: 300 })
+	})
+
+	test('A press is not snapped onto a grid point', async ({ page }) => {
+		await seed(page, { shapes: [bar('f', undefined, 103, 103, 100, 40)] })
+		await snapToggle(page).click()
+		await click(page, { x: 153, y: 123 })
+		await page.keyboard.press('ArrowRight')
+		expect(await readShape(page, 'f')).toMatchObject({ x: 123, y: 103 })
+		expect(mod(123, 20)).not.toBe(0)
+	})
+
+	test('The step is the same at every zoom', async ({ page }) => {
+		await seed(page, { shapes: [bar('f', undefined, 100, 100, 100, 40)] })
+		await setCamera(page, { x: 0, y: 0, zoom: 2 })
+		await snapToggle(page).click()
+		await click(page, { x: 150, y: 120 })
+		await page.keyboard.press('ArrowRight')
+		expect(await readShape(page, 'f')).toMatchObject({ x: 120, y: 100 })
+	})
+})

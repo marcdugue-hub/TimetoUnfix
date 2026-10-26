@@ -62,6 +62,13 @@ describe('The File menu starts a new document', () => {
 	})
 })
 
+describe('The Edit menu names Select All', () => {
+	it('writes Select All in both languages', () => {
+		expect(LABELS.en.selectAll).toBe('Select All')
+		expect(LABELS.fr.selectAll).toBe('Tout sélectionner')
+	})
+})
+
 describe('localeTag', () => {
 	it('keeps a language tag', () => {
 		for (const tag of ['fr', 'fr-FR', 'en-US', 'de', 'zh-Hans-CN', 'es-419', 'fil'])

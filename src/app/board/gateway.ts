@@ -25,6 +25,7 @@ import { TextLayout } from '../text/layout'
 import { TextOverlay } from '../text/overlay'
 import { textSpecFor } from '../text/spec'
 import { boardOwnsClipboardEvent } from './clipboard-events'
+import { boardOwnsKeyEvent, isBoardKey } from './keyboard-events'
 import { Scene } from './scene'
 
 const IS_MAC = /Mac/i.test(navigator.platform)
@@ -1312,6 +1313,15 @@ export class BoardGateway {
 					this.endEdit()
 				}
 				return
+			}
+			// Select all and the arrows: the board takes them on the board and leaves every control
+			// of the page its own keys (`board-interaction`, design D3). An arrow in a menu moves
+			// between its entries, in a text field it moves the caret.
+			const accel = mods.accel === true
+			if (isBoardKey(k, accel)) {
+				const target = e.target instanceof Element ? e.target : null
+				if (!boardOwnsKeyEvent(target, k, accel)) return
+				e.preventDefault()
 			}
 			if (
 				(mods.accel && (k === 'z' || k === 'y' || k === 'd' || k === 'g')) ||

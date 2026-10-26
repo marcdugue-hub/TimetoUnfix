@@ -4132,3 +4132,417 @@ fn a_text_box_inside_a_group_is_selected_without_descending() {
     assert_eq!(e.text_box, Some(id("C")));
     assert_eq!(sel(&e), ["C"]);
 }
+
+// ------------------------------------------ the keyboard editing commands (keyboard-edit)
+
+/// Presses the select-all shortcut of the platform, as the page relays it.
+fn select_all(e: &mut Editor) {
+    key(e, "a", accel());
+}
+
+/// One Crew bar `C` at (100, 100, 100, 40) alone on the board.
+fn one_bar() -> Editor {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![shape("C", "crewBar", None, (100.0, 100.0, 100.0, 40.0))],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    e
+}
+
+/// Selects `C` of `one_bar` by a click in its middle, and checks that it is the selection.
+fn select_the_bar(e: &mut Editor) {
+    click(e, 150.0, 120.0);
+    assert_eq!(sel(e), ["C"]);
+}
+
+#[test]
+fn select_all_selects_every_shape() {
+    let mut e = world();
+    let doc = e.document().clone();
+    let camera = e.camera();
+    select_all(&mut e);
+    // Every shape, in paint order, each once.
+    assert_eq!(sel(&e), ["A", "B", "C", "m1", "o1"]);
+    assert_eq!(e.document(), &doc, "select all moves nothing");
+    assert_eq!(e.camera(), camera, "select all moves no camera");
+    assert_eq!(e.tool(), None, "select all arms no tool");
+}
+
+#[test]
+fn select_all_is_idempotent_and_records_nothing() {
+    let mut e = world();
+    select_all(&mut e);
+    let doc = e.document().clone();
+    select_all(&mut e);
+    assert_eq!(sel(&e), ["A", "B", "C", "m1", "o1"]);
+    assert_eq!(e.document(), &doc);
+    assert_eq!(e.undo_count(), 0);
+    assert!(!e.can_redo(), "select all keeps the redo stack");
+}
+
+#[test]
+fn select_all_clears_the_text_box() {
+    let mut e = label_world();
+    select_the_text_box(&mut e);
+    assert_eq!(e.text_box, Some(id("C")));
+    select_all(&mut e);
+    assert_eq!(e.text_box, None);
+    assert_eq!(sel(&e), ["C", "T"]);
+    assert_eq!(e.undo_count(), 0);
+}
+
+#[test]
+fn select_all_during_a_gesture_changes_nothing() {
+    let mut e = world();
+    down(&mut e, A_OUTLINE.0, A_OUTLINE.1, mods());
+    let before: Vec<String> = sel(&e).iter().map(|s| (*s).to_owned()).collect();
+    select_all(&mut e);
+    assert_eq!(sel(&e), before, "the press owns the session");
+    up(&mut e, A_OUTLINE.0, A_OUTLINE.1);
+}
+
+#[test]
+fn an_arrow_press_moves_by_one_and_ten() {
+    let mut e = one_bar();
+    select_the_bar(&mut e);
+    key(&mut e, "ArrowRight", mods());
+    assert_eq!(pos(&e, "C"), (101.0, 100.0));
+    key(&mut e, "ArrowDown", shift());
+    assert_eq!(pos(&e, "C"), (101.0, 110.0));
+    key(&mut e, "ArrowLeft", mods());
+    key(&mut e, "ArrowUp", mods());
+    assert_eq!(pos(&e, "C"), (100.0, 109.0));
+}
+
+#[test]
+fn each_arrow_press_is_one_entry() {
+    let mut e = one_bar();
+    select_the_bar(&mut e);
+    for _ in 0..3 {
+        key(&mut e, "ArrowRight", mods());
+    }
+    assert_eq!(pos(&e, "C"), (103.0, 100.0));
+    assert_eq!(e.undo_count(), 3);
+    key(&mut e, "z", accel());
+    assert_eq!(pos(&e, "C"), (102.0, 100.0));
+    key(&mut e, "z", accel());
+    assert_eq!(pos(&e, "C"), (101.0, 100.0));
+    key(&mut e, "z", accel());
+    assert_eq!(pos(&e, "C"), (100.0, 100.0));
+}
+
+#[test]
+fn the_arrow_keys_carry_the_subtree_once() {
+    // A Crew bar (300, 300, 300, 44) holding the two avatars V1 and V2.
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("C", "crewBar", None, (300.0, 300.0, 300.0, 44.0)),
+            shape("V1", "avatar", Some("C"), (400.0, 302.0, 20.0, 20.0)),
+            shape("V2", "avatar", Some("C"), (500.0, 302.0, 20.0, 20.0)),
+        ],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    click(&mut e, 350.0, 320.0);
+    assert_eq!(sel(&e), ["C"]);
+    for _ in 0..3 {
+        key(&mut e, "ArrowRight", mods());
+    }
+    assert_eq!(pos(&e, "C"), (303.0, 300.0));
+    assert_eq!(pos(&e, "V1"), (403.0, 302.0));
+    assert_eq!(pos(&e, "V2"), (503.0, 302.0));
+    assert_eq!(e.undo_count(), 3);
+
+    // A Turf T (100, 100, 200, 100) holding the bar C: selected together, they move once.
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("T", "turf", None, (100.0, 100.0, 200.0, 100.0)),
+            shape("C", "crewBar", Some("T"), (150.0, 120.0, 80.0, 40.0)),
+        ],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    click(&mut e, 280.0, 110.0);
+    assert_eq!(sel(&e), ["T"]);
+    down(&mut e, 200.0, 140.0, shift());
+    up(&mut e, 200.0, 140.0);
+    assert_eq!(sel(&e), ["T", "C"]);
+    key(&mut e, "ArrowRight", mods());
+    assert_eq!(pos(&e, "T"), (101.0, 100.0));
+    assert_eq!(pos(&e, "C"), (151.0, 120.0));
+    assert_eq!(e.undo_count(), 1);
+}
+
+#[test]
+fn an_arrow_press_stops_at_contact() {
+    // A and B one document unit apart, the non-overlap rule on.
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("A", "base", None, (100.0, 100.0, 200.0, 200.0)),
+            shape("B", "base", None, (301.0, 100.0, 200.0, 200.0)),
+        ],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    click(&mut e, A_OUTLINE.0, A_OUTLINE.1);
+    assert_eq!(sel(&e), ["A"]);
+    key(&mut e, "ArrowRight", mods());
+    assert_eq!(
+        pos(&e, "A"),
+        (101.0, 100.0),
+        "the first press reaches contact"
+    );
+    key(&mut e, "ArrowRight", mods());
+    let a = get(&e, "A");
+    assert!(
+        (a.x - 101.0).abs() < 1e-6,
+        "the second press stops at {}",
+        a.x
+    );
+    assert!(!footprints_overlap(&e, "A", "B"));
+    assert_eq!(e.undo_count(), 1, "the blocked press records nothing");
+}
+
+#[test]
+fn a_blocked_arrow_press_records_nothing() {
+    // A and B touch: no part of the step to the right is free.
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("A", "base", None, (100.0, 100.0, 200.0, 200.0)),
+            shape("B", "base", None, (300.0, 100.0, 200.0, 200.0)),
+        ],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    click(&mut e, A_OUTLINE.0, A_OUTLINE.1);
+    // A move to undo, so that the redo stack has an entry the blocked press must keep.
+    drag(&mut e, A_OUTLINE, (90.0, 200.0));
+    assert_eq!(pos(&e, "A"), (90.0, 100.0));
+    key(&mut e, "z", accel());
+    assert_eq!(pos(&e, "A"), (100.0, 100.0));
+    assert!(e.can_redo());
+    key(&mut e, "ArrowRight", mods());
+    assert_eq!(pos(&e, "A"), (100.0, 100.0));
+    assert_eq!(e.undo_count(), 0);
+    assert_eq!(e.redo_count(), 1, "the blocked press keeps the redo stack");
+}
+
+#[test]
+fn the_magnet_gives_the_arrow_step() {
+    let mut e = one_bar();
+    e.handle(Input::SetSnap {
+        enabled: true,
+        t: 0.0,
+    });
+    select_the_bar(&mut e);
+    key(&mut e, "ArrowRight", mods());
+    assert_eq!(pos(&e, "C"), (120.0, 100.0));
+    key(&mut e, "ArrowDown", shift());
+    assert_eq!(pos(&e, "C"), (120.0, 300.0));
+
+    // Off the grid, a press moves by the step and does not snap the result.
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![shape("C", "crewBar", None, (103.0, 103.0, 100.0, 40.0))],
+        settings: Settings {
+            snap: true,
+            ..Settings::default()
+        },
+        ..Document::default()
+    });
+    click(&mut e, 153.0, 123.0);
+    assert_eq!(sel(&e), ["C"]);
+    key(&mut e, "ArrowRight", mods());
+    assert_eq!(pos(&e, "C"), (123.0, 103.0));
+}
+
+#[test]
+fn an_arrow_press_with_no_selection_changes_nothing() {
+    let mut e = world();
+    let doc = e.document().clone();
+    key(&mut e, "ArrowRight", mods());
+    key(&mut e, "ArrowDown", shift());
+    assert_eq!(e.document(), &doc);
+    assert_eq!(e.undo_count(), 0);
+}
+
+#[test]
+fn the_arrow_keys_recompute_the_parent() {
+    // C has no parent but lies inside the Base A: a press gives it the parent its place gives,
+    // as the drop of a drag does, and the change belongs to the entry of the press.
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("A", "base", None, (100.0, 100.0, 400.0, 400.0)),
+            shape("C", "crewBar", None, (200.0, 200.0, 100.0, 40.0)),
+        ],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    click(&mut e, 250.0, 220.0);
+    assert_eq!(sel(&e), ["C"]);
+    assert_eq!(get(&e, "C").parent, None);
+    key(&mut e, "ArrowRight", mods());
+    assert_eq!(
+        get(&e, "C").parent.as_ref().map(|p| p.0.as_str()),
+        Some("A")
+    );
+    assert_eq!(e.undo_count(), 1);
+    key(&mut e, "z", accel());
+    assert_eq!(get(&e, "C").parent, None);
+    assert_eq!(pos(&e, "C"), (200.0, 200.0));
+}
+
+// ---------------------------------------------------------------- the paste cascade
+
+/// Pastes a fragment at a screen point, as the page relays a paste.
+fn paste_at(e: &mut Editor, fragment: &board_model::Fragment, x: f64, y: f64) {
+    e.handle(Input::Paste {
+        fragment: fragment.clone(),
+        x,
+        y,
+        t: 0.0,
+    });
+}
+
+/// The free Crew bar `F` at (700, 500, 100, 40) and the Turf `T` at (400, 600, 200, 100).
+fn paste_world() -> Editor {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("F", "crewBar", None, (700.0, 500.0, 100.0, 40.0)),
+            shape("T", "turf", None, (400.0, 600.0, 200.0, 100.0)),
+        ],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    e
+}
+
+/// The fragment of the bar `F` of `paste_world`.
+fn bar_fragment(e: &mut Editor) -> board_model::Fragment {
+    click(e, 750.0, 520.0);
+    assert_eq!(sel(e), ["F"]);
+    e.copy_fragment().expect("a copy of F")
+}
+
+/// The fragment of the Turf `T` of `paste_world`.
+fn turf_fragment(e: &mut Editor) -> board_model::Fragment {
+    click(e, 500.0, 650.0);
+    assert_eq!(sel(e), ["T"]);
+    e.copy_fragment().expect("a copy of T")
+}
+
+#[test]
+fn three_pastes_at_the_same_center_cascade() {
+    let mut e = paste_world();
+    let fragment = bar_fragment(&mut e);
+    paste_at(&mut e, &fragment, 1300.0, 900.0);
+    let first = sel(&e)[0].to_owned();
+    paste_at(&mut e, &fragment, 1300.0, 900.0);
+    let second = sel(&e)[0].to_owned();
+    paste_at(&mut e, &fragment, 1300.0, 900.0);
+    let third = sel(&e)[0].to_owned();
+    assert_eq!(pos(&e, &first), (1250.0, 880.0));
+    assert_eq!(pos(&e, &second), (1274.0, 904.0));
+    assert_eq!(pos(&e, &third), (1298.0, 928.0));
+    assert_eq!(sel(&e), [third], "only the last paste is selected");
+    assert_eq!(e.undo_count(), 3);
+}
+
+#[test]
+fn another_center_starts_the_cascade_again() {
+    let mut e = paste_world();
+    let fragment = bar_fragment(&mut e);
+    paste_at(&mut e, &fragment, 1300.0, 900.0);
+    paste_at(&mut e, &fragment, 1300.0, 900.0);
+    paste_at(&mut e, &fragment, 1500.0, 900.0);
+    let at_other = sel(&e)[0].to_owned();
+    paste_at(&mut e, &fragment, 1300.0, 900.0);
+    let back = sel(&e)[0].to_owned();
+    assert_eq!(
+        pos(&e, &at_other),
+        (1450.0, 880.0),
+        "a new centre, no offset"
+    );
+    assert_eq!(
+        pos(&e, &back),
+        (1250.0, 880.0),
+        "the first centre starts again"
+    );
+}
+
+#[test]
+fn another_content_resets_the_cascade() {
+    let mut e = paste_world();
+    let bar = bar_fragment(&mut e);
+    paste_at(&mut e, &bar, 1300.0, 900.0);
+    paste_at(&mut e, &bar, 1300.0, 900.0);
+    let second = sel(&e)[0].to_owned();
+    assert_eq!(pos(&e, &second), (1274.0, 904.0), "the cascade is running");
+    let turf = turf_fragment(&mut e);
+    paste_at(&mut e, &turf, 1300.0, 900.0);
+    let pasted_turf = sel(&e)[0].to_owned();
+    assert_eq!(
+        pos(&e, &pasted_turf),
+        (1200.0, 850.0),
+        "the Turf has no offset"
+    );
+    paste_at(&mut e, &bar, 1300.0, 900.0);
+    let bar_again = sel(&e)[0].to_owned();
+    assert_eq!(pos(&e, &bar_again), (1250.0, 880.0), "the bar starts again");
+}
+
+#[test]
+fn another_command_resets_the_cascade() {
+    let mut e = paste_world();
+    let fragment = bar_fragment(&mut e);
+    paste_at(&mut e, &fragment, 1300.0, 900.0);
+    let pasted = sel(&e)[0].to_owned();
+    assert_eq!(pos(&e, &pasted), (1250.0, 880.0));
+    // A drag of the pasted bar is another command: it changed the document.
+    drag(&mut e, (1300.0, 900.0), (1400.0, 900.0));
+    assert_eq!(pos(&e, &pasted), (1350.0, 880.0));
+    paste_at(&mut e, &fragment, 1300.0, 900.0);
+    assert_eq!(pos(&e, sel(&e)[0]), (1250.0, 880.0));
+}
+
+#[test]
+fn a_measurement_does_not_reset_the_cascade() {
+    let mut e = paste_world();
+    let fragment = bar_fragment(&mut e);
+    paste_at(&mut e, &fragment, 1300.0, 900.0);
+    let pasted = sel(&e)[0].to_owned();
+    // The page measures the text of a pasted shape right after the paste.
+    e.handle(Input::TextExtent {
+        id: pasted.clone(),
+        text: "Ops".to_owned(),
+        width: 40.0,
+        height: 10.4,
+        t: 0.0,
+    });
+    paste_at(&mut e, &fragment, 1300.0, 900.0);
+    assert_eq!(pos(&e, sel(&e)[0]), (1274.0, 904.0));
+}
+
+#[test]
+fn a_duplicate_does_not_touch_the_cascade() {
+    let mut e = paste_world();
+    let fragment = bar_fragment(&mut e);
+    paste_at(&mut e, &fragment, 1300.0, 900.0);
+    let pasted = sel(&e)[0].to_owned();
+    // Cmd/Ctrl+D keeps its own 24-unit offset and reads no cascade.
+    key(&mut e, "d", accel());
+    let copy = sel(&e)[0].to_owned();
+    assert_eq!(pos(&e, &copy), (1274.0, 904.0));
+    assert_eq!(pos(&e, &pasted), (1250.0, 880.0));
+    // It changed the document, so the next paste at the same centre starts again.
+    paste_at(&mut e, &fragment, 1300.0, 900.0);
+    assert_eq!(pos(&e, sel(&e)[0]), (1250.0, 880.0));
+}

@@ -37,6 +37,10 @@ const ZOOM_MIN: f64 = 0.05;
 const ZOOM_MAX: f64 = 8.0;
 /// Zoom per wheel delta unit, with the delta limited to one notch.
 const ZOOM_SPEED: f64 = 0.005;
+/// A press of an arrow key that the non-overlap clamp leaves this close to its start moves
+/// nothing (`board-interaction`, "The arrow keys move the selection"): the clamp stops at contact
+/// by bisection, and what it leaves of a one-unit step is a fraction of a document unit.
+const NUDGE_EPSILON: f64 = 1e-4;
 const WHEEL_NOTCH: f64 = 100.0;
 
 #[derive(Debug)]
@@ -210,6 +214,9 @@ pub struct Editor {
     /// The text each shape was last listed for in `Delta::measure`, so that it is listed once per
     /// change of its text.
     asked: BTreeMap<ShapeId, String>,
+    /// The last paste, for the cascade of a content pasted again at the same centre (`clipboard`,
+    /// "Pasting the same copy again cascades"). Session state: never a record.
+    paste_repeat: Option<copying::PasteRepeat>,
 }
 
 pub(crate) fn shape_polygon(s: &Shape) -> Poly {
@@ -223,6 +230,18 @@ pub(crate) fn shape_polygon(s: &Shape) -> Poly {
             rotation: s.rotation,
         },
     )
+}
+
+/// The unit vector of the four arrow keys, or `None` for another key (`board-interaction`, "The
+/// arrow keys move the selection").
+fn arrow_offset(key: &str) -> Option<Pt> {
+    match key {
+        "arrowleft" => Some(pt(-1.0, 0.0)),
+        "arrowright" => Some(pt(1.0, 0.0)),
+        "arrowup" => Some(pt(0.0, -1.0)),
+        "arrowdown" => Some(pt(0.0, 1.0)),
+        _ => None,
+    }
 }
 
 /// The polygon of a kind placed in a box: the figure its definition names. Used by the hit test
@@ -273,6 +292,7 @@ impl Editor {
         self.last_click = None;
         self.extents.clear();
         self.asked.clear();
+        self.paste_repeat = None;
         self.dirty = self.doc.shapes.iter().map(|s| s.id.clone()).collect();
         self.order_dirty = true;
         self.reset = true;
@@ -345,6 +365,12 @@ impl Editor {
         {
             return self.take_delta();
         }
+        // The memory of the last paste survives a paste and the two measurements the page answers
+        // with; another input that changed the document drops it (design D4).
+        let keeps_repeat = matches!(
+            &input,
+            Input::Paste { .. } | Input::TextMeasured { .. } | Input::TextExtent { .. }
+        );
         match input {
             Input::PointerDown {
                 x,
@@ -426,7 +452,13 @@ impl Editor {
             } => self.commit_text(&text, min_height),
             Input::PointerDown { .. } | Input::PointerUp { .. } | Input::KeyUp { .. } => {}
         }
-        self.take_delta()
+        let delta = self.take_delta();
+        if !keeps_repeat
+            && (!delta.changed.is_empty() || !delta.removed.is_empty() || delta.order.is_some())
+        {
+            self.paste_repeat = None;
+        }
+        delta
     }
 
     /// Places the camera. Fixture setup: it is session state, never an undo step. The zoom is
@@ -971,6 +1003,39 @@ impl Editor {
         }
     }
 
+    /// Selects every shape of the document, in paint order, as one change of the selection: no
+    /// document change and no history entry (`board-interaction`, "Selecting every shape with the
+    /// keyboard"). The text box belongs to a single shape, so it no longer applies.
+    fn select_all(&mut self) {
+        self.text_box = None;
+        self.selection = self.doc.shapes.iter().map(|s| s.id.clone()).collect();
+    }
+
+    /// Moves the selection by `offset` document units, as one press of an arrow key does
+    /// (`board-interaction`, "The arrow keys move the selection"): the closure of a drag, the
+    /// non-overlap clamp of a drag and the parent rule of a drop, without the guides and without
+    /// the magnet. One entry per press; a press that moves nothing records nothing and keeps the
+    /// redo stack.
+    fn nudge(&mut self, offset: Pt) {
+        if self.moving_set().is_empty() {
+            return;
+        }
+        let mut t = self.start_translating(pt(0.0, 0.0));
+        let next = if self.doc.settings.non_overlap {
+            TranslateClamp::new(self.clamp_parts(&t.moving)).clamp(pt(0.0, 0.0), offset)
+        } else {
+            offset
+        };
+        if next.x.abs() <= NUDGE_EPSILON && next.y.abs() <= NUDGE_EPSILON {
+            return;
+        }
+        t.accepted = next;
+        self.apply_offset(&t);
+        self.reparent_after_move(&t);
+        let entry = Entry::between(&t.snapshot, &self.doc);
+        self.history.record(entry);
+    }
+
     /// The parts of every footprint, for the non-overlap clamp. A shape with no Base has no
     /// footprint and never constrains anything.
     fn clamp_parts(&self, moving: &BTreeSet<ShapeId>) -> Vec<Part> {
@@ -1230,6 +1295,24 @@ impl Editor {
         }
         if key == "delete" || key == "backspace" {
             self.delete_selection();
+            return;
+        }
+        // Cmd/Ctrl+A selects every shape of the document, in paint order. Shift and Alt keep the
+        // key free (design D1).
+        if key == "a" && mods.accel && !mods.shift && !mods.alt {
+            self.select_all();
+            return;
+        }
+        // An arrow press moves the selection by one step: one document unit, ten with Shift, or
+        // the step of the magnet when it is on (design D2).
+        if let Some(arrow) = arrow_offset(&key) {
+            let step = if self.doc.settings.snap {
+                grid::GRID_SIZE
+            } else {
+                1.0
+            };
+            let step = if mods.shift { step * 10.0 } else { step };
+            self.nudge(pt(arrow.x * step, arrow.y * step));
             return;
         }
         if key == "d" && mods.accel && !mods.shift && !mods.alt {

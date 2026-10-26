@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest'
+import { boardOwnsKeyEvent, type KeyTarget } from './keyboard-events'
+
+/** The board itself: the SVG, or anything else that is not a control of the page. */
+const board: KeyTarget = { tagName: 'svg' }
+
+/** A target inside one of the page's own controls, as `Element.closest` finds it. */
+function inside(selector: string): KeyTarget {
+	return { tagName: 'DIV', closest: (s) => (s === selector ? {} : null) }
+}
+
+const ARROWS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']
+
+/** The controls of the page that keep their own keys. */
+const CONTROLS = ['button', '[role="menuitemradio"]', '[role="dialog"]', '[data-text-ui]']
+
+describe('The keys the board owns', () => {
+	it('the_board_owns_the_select_all_and_arrow_keys', () => {
+		// Select all, with the accelerator key of the platform, on the board and nowhere in
+		// particular (no target at all is the window).
+		expect(boardOwnsKeyEvent(board, 'a', true)).toBe(true)
+		expect(boardOwnsKeyEvent(null, 'a', true)).toBe(true)
+		for (const key of ARROWS) {
+			expect(boardOwnsKeyEvent(board, key, false), key).toBe(true)
+			expect(boardOwnsKeyEvent(null, key, false), key).toBe(true)
+		}
+
+		// A text field or an editable element outside the board keeps its keys.
+		for (const tagName of ['INPUT', 'TEXTAREA', 'SELECT', 'input', 'textarea'])
+			expect(boardOwnsKeyEvent({ tagName }, 'a', true), tagName).toBe(false)
+		for (const key of [...ARROWS, 'a']) {
+			expect(boardOwnsKeyEvent({ tagName: 'DIV', isContentEditable: true }, key, true), key).toBe(
+				false,
+			)
+		}
+
+		// A control of the page that has its own keys keeps them: a button, a menu entry, a
+		// dialog, the text toolbar and the link field (a `data-text-ui` control).
+		for (const selector of CONTROLS) {
+			for (const key of [...ARROWS, 'a']) {
+				expect(boardOwnsKeyEvent(inside(selector), key, true), `${selector} ${key}`).toBe(false)
+			}
+		}
+
+		// It never owns another key.
+		for (const [key, accel] of [
+			['a', false],
+			['s', true],
+			['z', true],
+			['d', true],
+			['Enter', false],
+			['Escape', false],
+			['Backspace', false],
+		] as const)
+			expect(boardOwnsKeyEvent(board, key, accel), key).toBe(false)
+	})
+})

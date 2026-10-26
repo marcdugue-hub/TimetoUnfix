@@ -8,7 +8,7 @@ Defines when a user action is one undoable step, which actions are not steps at 
 
 ### Requirement: One gesture is one undo step
 
-The system SHALL record one undo step for each completed gesture, whatever the number of shapes it changed, including the shapes carried by a container at every depth of the containment tree, the children scaled by a Base resize, any snap made by the magnet (see `grid-snap`), any shift made by the alignment guides and any size matched to another shape (see `alignment-guides`), any correction made by the non-overlap rule, and any change of parent made by the drop of a move (see `shape-lifecycle`). Undo SHALL restore the exact document state from before the gesture, and redo SHALL restore the exact state from after it, without applying the non-overlap rule again.
+The system SHALL record one undo step for each completed gesture, whatever the number of shapes it changed, including the shapes carried by a container at every depth of the containment tree, the children scaled by a Base resize, any snap made by the magnet (see `grid-snap`), any shift made by the alignment guides and any size matched to another shape (see `alignment-guides`), any correction made by the non-overlap rule, any change of parent made by the drop of a move (see `shape-lifecycle`), and each press of an arrow key, which moves the selection by one step and is a gesture of its own (see "The arrow keys move the selection" in `board-interaction`). Undo SHALL restore the exact document state from before the gesture, and redo SHALL restore the exact state from after it, without applying the non-overlap rule again.
 
 #### Scenario: Undo restores a moved Base and its members
 - **WHEN** the user drags a Base with two members and presses the undo shortcut once
@@ -53,6 +53,18 @@ The system SHALL record one undo step for each completed gesture, whatever the n
 #### Scenario: A move with guides is one undo step
 - **WHEN** the guides are on and the user drags a shape onto an alignment with another shape, releases, and presses undo once
 - **THEN** the shape is back at its position from before the drag, no guide is drawn, and one redo puts it back on the same alignment
+
+#### Scenario: An arrow press is one undo step
+- **WHEN** the user presses ArrowRight twice with a Base selected and presses undo once
+- **THEN** the Base is back at its position after the first press, and the history holds the first press left to undo
+
+#### Scenario: Each arrow press is its own step
+- **WHEN** the user presses ArrowDown three times with a Crew bar selected and presses undo three times
+- **THEN** the bar passes through its position after the second press, then the first, then its place before the presses
+
+#### Scenario: Redo of an arrow press gives the moved position back
+- **WHEN** the user moves a Base with the arrow keys, undoes the presses, and presses the redo shortcut
+- **THEN** the Base is back at the position the last press gave it
 
 ### Requirement: Canceled gestures leave no step
 
@@ -99,7 +111,7 @@ The system SHALL offer undo with Cmd+Z on macOS and Ctrl+Z elsewhere, and redo w
 
 ### Requirement: Selection, camera and settings are not undo steps
 
-Changing the selection, moving the camera, arming or disarming a creation tool, switching the interface language, and changing a document setting SHALL NOT be undo steps. Undo SHALL revert the last change to the shapes, whatever the user selected, viewed or armed since.
+Changing the selection, selecting every shape with the select-all shortcut (see `board-interaction`), moving the camera, arming or disarming a creation tool, switching the interface language, and changing a document setting SHALL NOT be undo steps. Undo SHALL revert the last change to the shapes, whatever the user selected, viewed or armed since.
 
 #### Scenario: Selection changes are skipped
 - **WHEN** the user drags a Base, then clicks another Base, then clicks empty canvas, and presses undo once
@@ -136,6 +148,10 @@ Changing the selection, moving the camera, arming or disarming a creation tool, 
 #### Scenario: Switching the language is skipped
 - **WHEN** the user drags a Base, switches the interface language, and presses undo once
 - **THEN** the Base is back at its position from before the drag and the language is unchanged
+
+#### Scenario: Select all is not an undo step
+- **WHEN** the user drags a Base, presses the select-all shortcut, and presses undo once
+- **THEN** the Base is back at its position from before the drag
 
 ### Requirement: Creating and deleting shapes are undo steps
 
