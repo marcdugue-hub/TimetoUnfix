@@ -31,14 +31,14 @@ Order: failing tests first — Rust where no browser is needed, Vitest for the p
 
 ## 5. Page: the keys the board owns
 
-- [ ] 5.1 Add the pure `boardOwnsKeyEvent` of `src/app/board/keyboard-events.ts` with its Vitest test of 2.1; run `npm run test:unit` and see it pass.
-- [ ] 5.2 Relay the two key families in `src/app/board/gateway.ts` (design D3): ask the guard, cancel the browser default when the board owns the key, and send it as the other keys are; leave the editing early return, the button guard and the clipboard events as they are. Verify `npx playwright test e2e/board-interaction.spec.ts e2e/grid-snap.spec.ts e2e/clipboard.spec.ts --project=chromium` and that the keys already owned by the page and the controls stay green: `npx playwright test e2e/rich-text.spec.ts e2e/icon-toolbar.spec.ts e2e/i18n.spec.ts e2e/laser-pointer.spec.ts e2e/zoom-controls.spec.ts --project=chromium`.
+- [x] 5.1 Add the pure `boardOwnsKeyEvent` of `src/app/board/keyboard-events.ts` with its Vitest test of 2.1; run `npm run test:unit` and see it pass.
+- [x] 5.2 Relay the two key families in `src/app/board/gateway.ts` (design D3): ask the guard, cancel the browser default when the board owns the key, and send it as the other keys are; leave the editing early return, the button guard and the clipboard events as they are. Verify `npx playwright test e2e/board-interaction.spec.ts e2e/grid-snap.spec.ts e2e/clipboard.spec.ts --project=chromium` and that the keys already owned by the page and the controls stay green: `npx playwright test e2e/rich-text.spec.ts e2e/icon-toolbar.spec.ts e2e/i18n.spec.ts e2e/laser-pointer.spec.ts e2e/zoom-controls.spec.ts --project=chromium`.
 
 ## 6. Undo, redo and the presses that change nothing
 
-- [ ] 6.1 Verify the undo side of the arrow keys (specs `undo-redo`, design D2 and D8): `npx playwright test e2e/undo-redo.spec.ts --project=chromium` confirms `An arrow press is one undo step`, `Each arrow press is its own step` and `Redo of an arrow press gives the moved position back`; a red test means the entry covers more or fewer presses than one.
-- [ ] 6.2 Verify that a press which moves nothing adds no step and keeps the redo stack (core test of 1.3 and the blocked scenario of 3.2): `npm run test:core` and `npx playwright test e2e/undo-redo.spec.ts e2e/grid-snap.spec.ts --project=chromium`.
-- [ ] 6.3 Verify that select all is not a step of the history and that Delete after it is one (`Select all is not an undo step`, `Delete after select all removes every shape in one step`): `npx playwright test e2e/undo-redo.spec.ts e2e/board-interaction.spec.ts --project=chromium`.
+- [x] 6.1 Verify the undo side of the arrow keys (specs `undo-redo`, design D2 and D8): `npx playwright test e2e/undo-redo.spec.ts --project=chromium` confirms `An arrow press is one undo step`, `Each arrow press is its own step` and `Redo of an arrow press gives the moved position back`; a red test means the entry covers more or fewer presses than one.
+- [x] 6.2 Verify that a press which moves nothing adds no step and keeps the redo stack (core test of 1.3 and the blocked scenario of 3.2): `npm run test:core` and `npx playwright test e2e/undo-redo.spec.ts e2e/grid-snap.spec.ts --project=chromium`.
+- [x] 6.3 Verify that select all is not a step of the history and that Delete after it is one (`Select all is not an undo step`, `Delete after select all removes every shape in one step`): `npx playwright test e2e/undo-redo.spec.ts e2e/board-interaction.spec.ts --project=chromium`.
 
 ## 7. Shell: Select All in the Edit menu
 
