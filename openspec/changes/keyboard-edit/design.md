@@ -156,3 +156,12 @@ Nobody can answer questions during the run; each of these is the simplest readin
 - **The three guard scenarios are expected to pass before the code** (D9), because they protect the text editor, the link field and the menus from the new keys.
 - **No shortcut table** for a future help dialog, for the reason of decision 0030: the spec sentences are the table until the help dialog introduces its first reader.
 - **The decision record is 0031**, the next free number at apply time.
+
+## Choices made during apply
+
+Nobody could answer questions during the run; each of these is the simplest reading consistent with the brief, written here when the code revealed it.
+
+- **A press the clamp leaves under `NUDGE_EPSILON` (1e-4 document units) over the whole offset moves nothing.** The clamp stops at contact by bisection and returns a few 1e-7 units for a one-unit press on a shape already at contact; without this threshold that remainder becomes a recorded step of 4e-7 units, which the spec calls "moves by nothing". The threshold is on the whole offset, so a press that a future diagonal offset leaves free on one axis still moves on that axis.
+- **The page guard takes the key, the accelerator and a structural target** (`tagName`, `isContentEditable`, `closest(selector)`), never an `Element`: Vitest runs in Node, with no DOM, exactly as `clipboard-events.ts` does. `isBoardKey` compares the key lowercased, because the gateway relays `event.key` in lowercase.
+- **`Paste creates the copied shape at the pointer` legitimately changed.** Its two iterations paste at the same *document* point at two zoom levels (the helper converts a document point, not a screen point), so the cascade offsets the second paste; the design's risk note assumed the opposite. It now pastes at a different document point per zoom and still checks the conversion of the pointer.
+- **A held key is not filtered**: the page does not look at `event.repeat` for the arrows, as D2 says, so each repeat is one step.
