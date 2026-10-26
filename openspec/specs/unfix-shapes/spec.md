@@ -55,7 +55,7 @@ The system SHALL offer four kinds of Base, which differ only by the pattern of t
 
 ### Requirement: The seven Crew types differ by fill, orientation and size
 
-The system SHALL offer seven kinds of Crew, each a rounded rectangle with a solid fill, a black outline and no gradient, and the soft shadow of `shape-shadows` (V2, V3, V6 in `unfix/02-lire-le-schema.md`; V3 draws no shadow, the shadow is a choice of the editor). The fill of each type SHALL be the one of the palette in section 2 of that file. Value Stream, Governance and Platform SHALL be horizontal bars created at 452 by 44; Facilitation, Experience and Partnership SHALL be vertical bars created at 56 by 266; Capability SHALL be a block created at 136 by 128 with a larger corner radius than the bars. The Value Stream Crew is the kind formerly called Crew bar. A Crew SHALL be a member of a Base, like the Crew bar: hit on its whole surface, carried by its Base, adds to the footprint.
+The system SHALL offer seven kinds of Crew, each a rounded rectangle with a solid fill, a black outline and no gradient, and the soft shadow of `shape-shadows` (V2, V3, V6 in `unfix/02-lire-le-schema.md`; V3 draws no shadow, the shadow is a choice of the editor). The fill of each type SHALL be the one of the palette in section 2 of that file. Value Stream, Governance and Platform SHALL be horizontal bars created at 452 by 44; Facilitation, Experience and Partnership SHALL be vertical bars created at 56 by 266; Capability SHALL be a block created at 136 by 128 with a larger corner radius than the bars. The Value Stream Crew is the kind formerly called Crew bar. A Crew SHALL be a container and a contained shape at once, like every Crew kind: it is hit on its whole surface, it contains the shapes drawn inside it — avatars, text, the shapes later changes add — which follow it when it moves, and it is itself contained by the topmost container drawn below it, a Base, a Turf or a Forum (see `shape-lifecycle`), whose footprint it adds to (see `base-non-overlap`).
 
 #### Scenario: A Governance Crew is a blue horizontal bar
 - **WHEN** the user creates a Governance Crew
@@ -89,9 +89,13 @@ The system SHALL offer seven kinds of Crew, each a rounded rectangle with a soli
 - **WHEN** the user creates a Base and one Crew of each type inside it, and drags the Base by its outline
 - **THEN** the seven Crews move with the Base
 
+#### Scenario: A Crew carries the avatars drawn on it
+- **WHEN** the user creates a Governance Crew inside a Base, then two avatars whose centers lie on the Governance Crew, and drags the Governance Crew
+- **THEN** both avatars move with the Governance Crew
+
 ### Requirement: The ten Forum types are white cards with a double outline
 
-The system SHALL offer ten kinds of Forum, one per type in `unfix/04-forums.md`. A Forum SHALL be drawn as a rounded card filled with white and bordered by two lines: a black inner line and an outer rim in the color of its type (V7 in `unfix/02-lire-le-schema.md`), never as a colored fill. The rim of the four types of the kit SHALL be: Regional `#c3fdbb`, Functional `#fdedbb`, Market `#bbe4fd`, Technological `#fdbbec`. The six types that the kit does not draw (Business Model, Channel, Customer Journey, Organizational, Product, Seasonal) SHALL use a pastel of the color of their card frame, which is an editor choice and not an unFIX fact (evidence level I): Business Model `#bbfdf6`, Channel `#fdbbbb`, Customer Journey `#d5c8fd`, Organizational `#e8bbfd`, Product `#fdd5bb`, Seasonal `#e7fdbb`. A Forum SHALL be created at 143 by 226 document units and SHALL be a member of a Base. The ten rims SHALL be pairwise different.
+The system SHALL offer ten kinds of Forum, one per type in `unfix/04-forums.md`. A Forum SHALL be drawn as a rounded card filled with white and bordered by two lines: a black inner line and an outer rim in the color of its type (V7 in `unfix/02-lire-le-schema.md`), never as a colored fill. The rim of the four types of the kit SHALL be: Regional `#c3fdbb`, Functional `#fdedbb`, Market `#bbe4fd`, Technological `#fdbbec`. The six types that the kit does not draw (Business Model, Channel, Customer Journey, Organizational, Product, Seasonal) SHALL use a pastel of the color of their card frame, which is an editor choice and not an unFIX fact (evidence level I): Business Model `#bbfdf6`, Channel `#fdbbbb`, Customer Journey `#d5c8fd`, Organizational `#e8bbfd`, Product `#fdd5bb`, Seasonal `#e7fdbb`. A Forum SHALL be created at 143 by 226 document units, SHALL contain the shapes drawn inside it, which follow it when it moves, and SHALL be contained by the topmost container drawn below it (see `shape-lifecycle`): since a Forum is drawn behind the Turf and the Crews, that is a Base in practice. The ten rims SHALL be pairwise different.
 
 #### Scenario: A Regional Forum is a white card with a green rim
 - **WHEN** the user creates a Regional Forum
@@ -108,6 +112,10 @@ The system SHALL offer ten kinds of Forum, one per type in `unfix/04-forums.md`.
 #### Scenario: A Forum is carried by its Base
 - **WHEN** the user creates a Base and a Market Forum inside it, and drags the Base by its outline
 - **THEN** the Forum moves with the Base
+
+#### Scenario: A Forum carries the avatars drawn on it
+- **WHEN** the user creates a Market Forum inside a Base, then an avatar whose center lies on the Forum, and drags the Forum
+- **THEN** the avatar moves with the Forum
 
 ### Requirement: Layer ranks follow the layering of the norm
 

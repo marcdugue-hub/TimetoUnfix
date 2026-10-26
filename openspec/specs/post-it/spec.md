@@ -7,7 +7,7 @@ Defines the Post-it: a free shape that carries formatted text, opens for editing
 
 ### Requirement: A post-it is a free shape
 
-The system SHALL treat the Post-it as a free shape (see `shape-definitions`): hit on its whole surface, with no parent, no members and no footprint, drawn in front of every other kind. A post-it SHALL move, be selected, be deleted and be created like the other free shapes, and the Base non-overlap rule SHALL NOT apply to it.
+The system SHALL treat the Post-it as the only free shape of the board (see `shape-definitions`): the only kind that is neither a container nor can be contained, hit on its whole surface, with no parent, no members and no footprint, drawn in front of every other kind. A post-it SHALL move, be selected, be deleted and be created like the other shapes, and the Base non-overlap rule SHALL NOT apply to it.
 
 #### Scenario: A post-it moves alone over a Base
 - **WHEN** a post-it lies over a Base with members and the user drags the post-it

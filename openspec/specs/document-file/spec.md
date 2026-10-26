@@ -235,7 +235,7 @@ The system SHALL write the face and the role of an avatar in `document.json`, wi
 
 ### Requirement: Opening a document in a new window
 
-The system SHALL offer an Open command, from a button of the toolbar and from the keyboard with Cmd+O on macOS and Ctrl+O elsewhere, that asks the host for a file and opens the document in it in a new window, without asking for confirmation. The shortcut SHALL do what the button does, and the page SHALL keep the browser from showing its own dialog for opening a file. The window where the user asked SHALL stay as it is, with its document, history, selection, tool and camera. In the web build the new window is a new browser tab; the desktop shell gives a real window (`desktop-shell`). The opened document SHALL equal the saved one exactly: the shapes, their paint order, their parents, the settings, the counter of ids and the assets, with every number identical bit for bit. The new window SHALL start a fresh session: the history is empty, nothing is selected, no tool is armed and the camera is at its default position. Ids issued after opening SHALL continue from the saved counter. When the user cancels the file chooser, no window SHALL be opened. The file SHALL be checked before any window is opened (see "Files that are refused"). The new window SHALL remember the name of the file, for Save; on the desktop host it SHALL remember the file itself, so that Save writes into it. When the browser blocks the new window, the window where the user asked SHALL say so in an alert, in the interface language, with a link that opens the document in a new window with one click; the alert goes away when the link is used. The desktop host never blocks a window.
+The system SHALL offer an Open command, from a button of the toolbar and from the keyboard with Cmd+O on macOS and Ctrl+O elsewhere, that asks the host for a file and opens the document in it in a new window, without asking for confirmation. The shortcut SHALL do what the button does, and the page SHALL keep the browser from showing its own dialog for opening a file. The window where the user asked SHALL stay as it is, with its document, history, selection, tool and camera. In the web build the new window is a new browser tab; the desktop shell gives a real window (`desktop-shell`). The opened document SHALL equal the saved one exactly — the shapes, their paint order, the settings, the counter of ids and the assets, with every number identical bit for bit — except the parents, which are recomputed once in memory as "The parents of an opened document are recomputed" states, and the file SHALL stay as it was until the next save. The new window SHALL start a fresh session: the history is empty, nothing is selected, no tool is armed and the camera is at its default position. Ids issued after opening SHALL continue from the saved counter. When the user cancels the file chooser, no window SHALL be opened. The file SHALL be checked before any window is opened (see "Files that are refused"). The new window SHALL remember the name of the file, for Save; on the desktop host it SHALL remember the file itself, so that Save writes into it. When the browser blocks the new window, the window where the user asked SHALL say so in an alert, in the interface language, with a link that opens the document in a new window with one click; the alert goes away when the link is used. The desktop host never blocks a window.
 
 #### Scenario: Open restores the saved document
 - **WHEN** the user creates a Base, a Crew bar inside it and a Turf, saves, and opens the saved file
@@ -292,6 +292,30 @@ The system SHALL offer an Open command, from a button of the toolbar and from th
 #### Scenario: Desktop: A refused file opens no window
 - **WHEN** in the desktop app the user chooses Open and the dialog answers a file that is not a valid document
 - **THEN** an alert in the window where the user asked says that the file is not a valid document, and no second window exists
+
+### Requirement: The parents of an opened document are recomputed
+
+When a document is opened, the system SHALL recompute once, in memory, the parent of every shape that can be contained, from the bottom of the paint order to the top, by the rule of "Membership of a created shape" in `shape-lifecycle`, so that a file written before this change, or edited by hand, opens with the tree that its drawing shows. The recomputation SHALL NOT change the position, the size, the kind, the text, the fill, the style or the groups of a shape, SHALL NOT change the paint order, SHALL NOT be an undo step and SHALL NOT put anything in the history. The file SHALL be written again only at the next save, with the recomputed parents, and the format version SHALL stay 1: the `parent` field keeps its meaning and a file written before this change already holds it. A `parent` that names a shape the file does not hold, or that does not follow the rule of "Membership of a created shape", SHALL be replaced by the parent the place gives, without an error and without refusing the file.
+
+#### Scenario: Opening an older file recomputes the parents
+- **WHEN** a `.ttufx` file holds a Base and a Crew bar whose center lies inside the Base, and the Crew bar has no parent
+- **THEN** the opened document gives the Crew bar that Base as its parent, and dragging the Base moves the Crew bar
+
+#### Scenario: A parent that names an unknown shape is replaced
+- **WHEN** a `.ttufx` file gives a Crew bar a parent `no-such-shape`
+- **THEN** the document opens without an error and the Crew bar has the parent its place gives
+
+#### Scenario: A parent that the place does not give is replaced
+- **WHEN** a `.ttufx` file gives a Crew bar outside every container a Base as its parent
+- **THEN** the document opens without an error and the Crew bar has no parent
+
+#### Scenario: Saving after an open writes the recomputed parents
+- **WHEN** a `.ttufx` file whose Crew bar has no parent is opened and saved again
+- **THEN** the `document.json` of the new file gives the Crew bar the Base that its place gives
+
+#### Scenario: The recomputation is not an undo step
+- **WHEN** a file whose parents are recomputed at the open is opened and the user presses undo
+- **THEN** nothing changes: the history of the new window is empty
 
 ### Requirement: Starting a new document in a new window
 
