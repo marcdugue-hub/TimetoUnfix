@@ -130,8 +130,53 @@ test.describe('An avatar is a member shape with a smiley', () => {
 		expect((await readHistory(page)).undo).toBe(1)
 	})
 
+	test('The four avatar tiles create their face and role', async ({ page }) => {
+		const expected = [
+			['avatar', 'grinning-face', false],
+			['avatarSlightlySmiling', 'slightly-smiling-face', false],
+			['avatarSmiling', 'smiling-face', false],
+			['avatarLead', 'smiling-face-with-smiling-eyes', true],
+		] as const
+		for (const [kind, face, lead] of expected) {
+			const id = await make(page, kind, { x: HERE.x, y: HERE.y })
+			const shape = await readShape(page, id)
+			expect(shape.kind, kind).toBe(kind)
+			expect(shape.avatar?.face, kind).toBe(face)
+			expect(shape.avatar?.lead === true, kind).toBe(lead)
+			expect(shape.w, kind).toBe(20)
+			expect(shape.h, kind).toBe(20)
+			expect(await drawn(page, id), kind).toEqual({
+				face,
+				role: lead ? 'lead' : 'member',
+			})
+		}
+	})
+
+	test('The Lead avatar tile creates a Lead avatar', async ({ page }) => {
+		const id = await make(page, 'avatarLead', HERE)
+		await expect(part(page, id, 'disc')).toHaveAttribute('fill', '#d8d8d8')
+		await expect(part(page, id, 'ring')).toHaveCount(2)
+		await expect(page.getByTestId('avatar-role')).toHaveAttribute('aria-pressed', 'true')
+	})
+
+	test('An avatar of an older file keeps its kind, face and role', async ({ page }) => {
+		const opened = await openFile(
+			page,
+			buildTtufx({
+				document: {
+					shapes: [avatar('V', 300, 200, { face: 'alien' })],
+					settings: SETTINGS,
+				},
+			}),
+		)
+		const shape = await readShape(opened, 'V')
+		expect(shape.kind).toBe('avatar')
+		expect(shape.avatar).toEqual({ face: 'alien' })
+		expect(await drawn(opened, 'V')).toEqual({ face: 'alien', role: 'member' })
+	})
+
 	test('An avatar created on a Base belongs to it', async ({ page }) => {
-		const baseId = await make(page, 'base', HERE)
+		const baseId = await make(page, 'baseStronglyAligned', HERE)
 		const id = await makeAvatar(page)
 		expect((await readShape(page, id)).parent).toBe(baseId)
 		const before = await readShape(page, id)
@@ -141,7 +186,7 @@ test.describe('An avatar is a member shape with a smiley', () => {
 	})
 
 	test('An avatar created on a Crew is contained by the Crew', async ({ page }) => {
-		const baseId = await make(page, 'base', HERE)
+		const baseId = await make(page, 'baseStronglyAligned', HERE)
 		const crewId = await make(page, 'crewBar', HERE)
 		expect((await readShape(page, crewId)).parent).toBe(baseId)
 		const id = await makeAvatar(page)
@@ -976,7 +1021,7 @@ test.describe('The role is Member or Lead', () => {
 	})
 
 	test('Several Leads are allowed', async ({ page }) => {
-		await make(page, 'base', HERE)
+		await make(page, 'baseStronglyAligned', HERE)
 		const a = await makeAvatar(page, { x: HERE.x - 40, y: HERE.y })
 		await page.getByTestId('avatar-role').click()
 		const b = await makeAvatar(page, { x: HERE.x + 40, y: HERE.y })
@@ -998,7 +1043,7 @@ test.describe('An avatar can be deleted from its toolbar', () => {
 	})
 
 	test('Deleting an avatar leaves its Base alone', async ({ page }) => {
-		const baseId = await make(page, 'base', HERE)
+		const baseId = await make(page, 'baseStronglyAligned', HERE)
 		const crewId = await make(page, 'crewBar', { x: HERE.x, y: HERE.y + 100 })
 		await makeAvatar(page, { x: HERE.x, y: HERE.y - 60 })
 		await page.getByTestId('avatar-delete').click()
@@ -1080,7 +1125,7 @@ test.describe('Avatar gestures are undo steps', () => {
 	})
 
 	test('Undo gives back a deleted avatar', async ({ page }) => {
-		const baseId = await make(page, 'base', HERE)
+		const baseId = await make(page, 'baseStronglyAligned', HERE)
 		const id = await makeAvatar(page, { x: HERE.x, y: HERE.y - 60 })
 		await page.getByTestId('avatar-face').click()
 		await page.getByTestId('avatar-face-alien').click()

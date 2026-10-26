@@ -8,6 +8,7 @@ import {
 	editingId,
 	fontFamilyOf,
 	make,
+	makeTurf,
 	moveTo,
 	openEditor,
 	openFile,
@@ -15,8 +16,11 @@ import {
 	part,
 	press,
 	pressEscape,
+	pressedTurfTypes,
 	readHistory,
 	readShape,
+	readShapes,
+	redo,
 	release,
 	screenBox,
 	seed,
@@ -24,6 +28,7 @@ import {
 	textColorOf,
 	toScreen,
 	turf,
+	turfTypeButtons,
 	undo,
 } from './helpers'
 
@@ -109,13 +114,33 @@ test.describe('Selecting one Crew, Forum or Turf shows its toolbar', () => {
 			shapes: [
 				{ id: 'F', kind: 'forumRegional', x: 200, y: 100, w: 143, h: 226 },
 				{ id: 'C', kind: 'crewCapability', x: 600, y: 100, w: 136, h: 128 },
-				turf('T', 900, 100, 280, 112),
+				{ id: 'T', kind: 'turfTeamOfTeams', x: 900, y: 100, w: 280, h: 112 },
 			],
 		})
 		for (const id of ['F', 'C', 'T']) {
 			await select(page, id)
 			await expect(toolbar(page), id).toBeVisible()
 		}
+	})
+
+	test('The Turf toolbar starts with its four type buttons', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'T', kind: 'turfTeamOfTeams', x: 300, y: 200, w: 393, h: 112 }],
+		})
+		await select(page, 'T')
+		const ids = await toolbar(page)
+			.locator('button')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
+		expect(ids).toEqual([
+			'turf-kind-turfTeamOfTeams',
+			'turf-kind-turfHouse',
+			'turf-kind-turfProductArea',
+			'turf-kind-turfBusinessUnit',
+			'shape-icon-color',
+			'text-font',
+			'text-color',
+		])
+		await expectAbove(page, 'T')
 	})
 
 	test('The shape toolbar goes under the shape when there is no room', async ({ page }) => {
@@ -305,6 +330,242 @@ test.describe('Selecting one Crew, Forum or Turf shows its toolbar', () => {
 	})
 })
 
+// ------------------------------------ the four Turf types (palette-reorg)
+
+/** Seeds a document with one shape of a kind and selects it by a press on its surface. */
+async function selectSeeded(page: Page, kind: string, id = 'T'): Promise<void> {
+	await seed(page, { shapes: [{ id, kind, x: 300, y: 200, w: 393, h: 112 }] })
+	const s = await readShape(page, id)
+	await click(page, { x: s.x + s.w - 43, y: s.y + 8 })
+	expect(await selectedIds(page)).toEqual([id])
+}
+
+test.describe('The Turf toolbar holds the four Turf types', () => {
+	/** Selects the shape `id` by a press on its band, away from its members and its handles. */
+	async function selectBand(page: Page, id: string): Promise<void> {
+		const s = await readShape(page, id)
+		await click(page, { x: s.x + s.w - 43, y: s.y + 8 })
+		expect(await selectedIds(page)).toEqual([id])
+	}
+
+	/** Writes `text` as the label of the only selected shape. */
+	async function label(page: Page, text: string): Promise<void> {
+		await page.keyboard.press('Enter')
+		await expect.poll(() => editingId(page)).not.toBeNull()
+		await page.keyboard.type(text)
+		await page.keyboard.press('Escape')
+		await expect.poll(() => editingId(page)).toBeNull()
+	}
+
+	test('The four Turf type buttons are in order', async ({ page }) => {
+		await selectSeeded(page, 'turfTeamOfTeams')
+		const names = await turfTypeButtons(page).evaluateAll((nodes) =>
+			nodes.map((n) => n.getAttribute('aria-label')),
+		)
+		expect(names).toEqual([
+			'Team of Teams Turf',
+			'House Turf',
+			'Product Area Turf',
+			'Business Unit Turf',
+		])
+	})
+
+	test('Pressing another Turf type changes the kind in place', async ({ page }) => {
+		const id = await makeTurf(page, 'turfTeamOfTeams', HERE)
+		await label(page, 'Sales')
+		const before = await readShape(page, id)
+		await page.getByTestId('turf-kind-turfHouse').click()
+		const after = await readShape(page, id)
+		expect(after.kind).toBe('turfHouse')
+		expect(after.id).toBe(before.id)
+		expect([after.x, after.y, after.w, after.h]).toEqual([before.x, before.y, before.w, before.h])
+		// A centered kind stores its default alignment with the text, as every label does.
+		expect(after.text).toContain('Sales')
+		expect(await selectedIds(page)).toEqual([id])
+	})
+
+	test('The current Turf type is marked', async ({ page }) => {
+		await selectSeeded(page, 'turfProductArea')
+		expect(await pressedTurfTypes(page)).toEqual(['turfProductArea'])
+	})
+
+	test('Pressing the current Turf type adds no step', async ({ page }) => {
+		await seed(page, { shapes: [] })
+		// A Business Unit Turf takes two gestures: the tile, then the type button.
+		const id = await makeTurf(page, 'turfBusinessUnit', HERE)
+		await page.getByTestId('turf-kind-turfBusinessUnit').click()
+		expect(await readHistory(page)).toEqual({ undo: 2, redo: 0 })
+		await undo(page)
+		await undo(page)
+		expect(await readShapes(page)).toEqual([])
+		expect(id).toBeTruthy()
+	})
+
+	test('A Turf type change keeps the members and the descendants', async ({ page }) => {
+		const turfId = await makeTurf(page, 'turfHouse', HERE)
+		const crewId = await make(page, 'crewBar', HERE)
+		const avatarId = await make(page, 'avatar', { x: HERE.x - 40, y: HERE.y })
+		expect((await readShape(page, crewId)).parent).toBe(turfId)
+		expect((await readShape(page, avatarId)).parent).toBe(crewId)
+		await selectBand(page, turfId)
+		await page.getByTestId('turf-kind-turfProductArea').click()
+		expect((await readShape(page, turfId)).kind).toBe('turfProductArea')
+		expect((await readShape(page, crewId)).parent).toBe(turfId)
+		expect((await readShape(page, avatarId)).parent).toBe(crewId)
+		const before = await readShape(page, crewId)
+		const avatarBefore = await readShape(page, avatarId)
+		const turf = await readShape(page, turfId)
+		await drag(
+			page,
+			{ x: turf.x + turf.w / 2, y: turf.y + 12 },
+			{ x: turf.x + turf.w / 2 + 40, y: turf.y + 42 },
+		)
+		expect(await readShape(page, crewId)).toMatchObject({
+			x: before.x + 40,
+			y: before.y + 30,
+		})
+		expect(await readShape(page, avatarId)).toMatchObject({
+			x: avatarBefore.x + 40,
+			y: avatarBefore.y + 30,
+		})
+	})
+
+	test('A Turf type change keeps the label, the style and the text box', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{
+					id: 'T',
+					kind: 'turfTeamOfTeams',
+					x: 300,
+					y: 200,
+					w: 393,
+					h: 112,
+					text: 'Field',
+					iconFill: '#7a487c',
+					font: 'caveat',
+					textBox: { x: 0.1, y: 0.1, w: 0.5, h: 0.4 },
+				},
+			],
+		})
+		await selectBand(page, 'T')
+		await page.getByTestId('turf-kind-turfHouse').click()
+		const after = await readShape(page, 'T')
+		expect(after.kind).toBe('turfHouse')
+		expect(after.text).toBe('Field')
+		expect(after.iconFill).toBe('#7a487c')
+		expect(after.font).toBe('caveat')
+		expect(after.textBox).toEqual({ x: 0.1, y: 0.1, w: 0.5, h: 0.4 })
+		// Drawn with them: the label in Caveat, on the Plum disc, in the House texture.
+		expect(firstFamily(await fontFamilyOf(page, 'T'))).toBe('Caveat')
+		await expect(part(page, 'T', 'icon-disc')).toHaveAttribute('fill', '#7a487c')
+		await expect(part(page, 'T', 'icon')).toHaveAttribute('data-icon', 'turf-house')
+		await expect(page.getByTestId('text-T')).toHaveText('Field')
+	})
+
+	test('A Turf type change keeps the place in the paint order', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{ id: 'A', kind: 'baseStronglyAligned', x: 100, y: 100, w: 500, h: 400 },
+				{ id: 'T', kind: 'turfTeamOfTeams', parent: 'A', x: 150, y: 200, w: 393, h: 112 },
+				{ id: 'C', kind: 'crewBar', parent: 'T', x: 160, y: 210, w: 200, h: 44 },
+				{ id: 'P', kind: 'postIt', x: 800, y: 100, w: 120, h: 120 },
+			],
+		})
+		await selectBand(page, 'T')
+		const order = (await readShapes(page)).map((s) => s.id)
+		await page.getByTestId('turf-kind-turfBusinessUnit').click()
+		expect((await readShapes(page)).map((s) => s.id)).toEqual(order)
+		const drawn = await page
+			.locator('[data-shape-id]')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-shape-id')))
+		expect(drawn).toEqual(order)
+	})
+
+	test('The Turf toolbar follows the type', async ({ page }) => {
+		await selectSeeded(page, 'turfTeamOfTeams')
+		await page.getByTestId('turf-kind-turfBusinessUnit').click()
+		expect(await pressedTurfTypes(page)).toEqual(['turfBusinessUnit'])
+		await expect(part(page, 'T', 'icon')).toHaveAttribute('data-icon', 'turf-business-unit')
+	})
+
+	test('The old Turf shows no type pressed', async ({ page }) => {
+		await selectSeeded(page, 'turf')
+		await expect(turfTypeButtons(page)).toHaveCount(4)
+		expect(await pressedTurfTypes(page)).toEqual([])
+	})
+
+	test('Choosing a type converts the old Turf', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{ id: 'B', kind: 'baseStronglyAligned', x: 100, y: 100, w: 700, h: 500 },
+				{ id: 'T', kind: 'turf', parent: 'B', x: 150, y: 200, w: 393, h: 112, text: 'Field' },
+			],
+		})
+		await selectBand(page, 'T')
+		const before = await readShape(page, 'T')
+		await page.getByTestId('turf-kind-turfProductArea').click()
+		const after = await readShape(page, 'T')
+		expect(after.kind).toBe('turfProductArea')
+		expect(after.id).toBe(before.id)
+		expect([after.x, after.y, after.w, after.h]).toEqual([before.x, before.y, before.w, before.h])
+		expect(after.text).toBe('Field')
+		expect(after.parent).toBe('B')
+		expect(await pressedTurfTypes(page)).toEqual(['turfProductArea'])
+	})
+
+	test('Undo gives the old Turf kind back', async ({ page }) => {
+		await selectSeeded(page, 'turf')
+		await page.getByTestId('turf-kind-turfHouse').click()
+		expect((await readShape(page, 'T')).kind).toBe('turfHouse')
+		await undo(page)
+		expect((await readShape(page, 'T')).kind).toBe('turf')
+		expect((await readShape(page, 'T')).id).toBe('T')
+		await redo(page)
+		expect((await readShape(page, 'T')).kind).toBe('turfHouse')
+	})
+
+	test('A Turf type change is one undo step', async ({ page }) => {
+		const turfId = await makeTurf(page, 'turfTeamOfTeams', HERE)
+		const crewId = await make(page, 'crewBar', HERE)
+		await selectBand(page, turfId)
+		await label(page, 'Field')
+		const before = await readShape(page, turfId)
+		const order = (await readShapes(page)).map((s) => s.id)
+		await page.getByTestId('turf-kind-turfBusinessUnit').click()
+		const changed = await readShape(page, turfId)
+		expect(changed.kind).toBe('turfBusinessUnit')
+		const steps = await readHistory(page)
+		await undo(page)
+		expect(await readHistory(page)).toEqual({ undo: steps.undo - 1, redo: steps.redo + 1 })
+		const back = await readShape(page, turfId)
+		expect(back).toEqual(before)
+		expect((await readShapes(page)).map((s) => s.id)).toEqual(order)
+		expect((await readShape(page, crewId)).parent).toBe(turfId)
+		await redo(page)
+		expect(await readShape(page, turfId)).toEqual(changed)
+	})
+
+	test('A press on a type button keeps the selection', async ({ page }) => {
+		await selectSeeded(page, 'turfTeamOfTeams')
+		await page.getByTestId('turf-kind-turfHouse').click()
+		expect(await selectedIds(page)).toEqual(['T'])
+		await expect(toolbar(page)).toBeVisible()
+	})
+
+	test('The turf toolbar works with the keyboard', async ({ page }) => {
+		await selectSeeded(page, 'turfTeamOfTeams')
+		let focused = ''
+		for (let i = 0; i < 24 && focused !== 'turf-kind-turfHouse'; i++) {
+			await page.keyboard.press('Tab')
+			focused = await page.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? '')
+		}
+		expect(focused).toBe('turf-kind-turfHouse')
+		await page.keyboard.press('Enter')
+		expect((await readShape(page, 'T')).kind).toBe('turfHouse')
+		expect(await pressedTurfTypes(page)).toEqual(['turfHouse'])
+	})
+})
+
 test.describe('The color sub-menu shows the current color and opens the palette', () => {
 	test('The button shows the current color', async ({ page }) => {
 		await seed(page, {
@@ -476,7 +737,7 @@ test.describe('The disc color is chosen among twelve swatches', () => {
 	})
 
 	test('A new shape has the white disc', async ({ page }) => {
-		const id = await make(page, 'turf', HERE)
+		const id = await make(page, 'turfTeamOfTeams', HERE)
 		expect((await readShape(page, id)).iconFill).toBeUndefined()
 		await expect(page.getByTestId(`shape-${id}`)).toHaveAttribute('data-icon-fill', '#ffffff')
 		await openPalette(page)

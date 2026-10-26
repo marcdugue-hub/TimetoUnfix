@@ -41,7 +41,7 @@ describe('Dictionaries', () => {
 	)
 
 	it('holds the name of every defined kind in both languages', () => {
-		expect(kinds).toHaveLength(25)
+		expect(kinds).toHaveLength(32)
 		for (const def of kinds) {
 			expect(dictionaries.en, def.nameKey).toHaveProperty([def.nameKey])
 			expect(dictionaries.fr, def.nameKey).toHaveProperty([def.nameKey])
@@ -54,21 +54,60 @@ describe('Dictionaries', () => {
 		expect(names.filter((k) => !defined.has(k))).toEqual([])
 	})
 
-	it.each(['en', 'fr'] as const)('gives the 25 kinds 25 different names in %s', (language) => {
+	it.each(['en', 'fr'] as const)('gives the 32 kinds 32 different names in %s', (language) => {
 		const names = kinds.map((d) => nameOf(language, d))
-		expect(new Set(names).size).toBe(25)
+		expect(new Set(names).size).toBe(32)
+	})
+
+	it('names the four Turf types in the order of the toolbar', () => {
+		const turf = kinds.filter((d) => d.family === 'turf' && !d.legacy)
+		expect(turf.map((d) => dictionaries.en[d.nameKey as Key])).toEqual([
+			'Team of Teams Turf',
+			'House Turf',
+			'Product Area Turf',
+			'Business Unit Turf',
+		])
+		expect(turf.map((d) => dictionaries.fr[d.nameKey as Key])).toEqual([
+			'Turf Team of Teams',
+			'Turf House',
+			'Turf Product Area',
+			'Turf Business Unit',
+		])
+	})
+
+	it('names the four avatar tiles', () => {
+		const avatars = kinds.filter((d) => d.family === 'person')
+		expect(avatars.map((d) => dictionaries.en[d.nameKey as Key])).toEqual([
+			'Avatar',
+			'Slightly smiling avatar',
+			'Smiling avatar',
+			'Lead avatar',
+		])
+		expect(avatars.map((d) => dictionaries.fr[d.nameKey as Key])).toEqual([
+			'Avatar',
+			'Avatar légèrement souriant',
+			'Avatar souriant',
+			'Avatar Lead',
+		])
+	})
+
+	it('names the group that holds the Base and the Turf tiles', () => {
+		expect(dictionaries.en['palette.family.baseTurf']).toBe('Base and Turf')
+		expect(dictionaries.fr['palette.family.baseTurf']).toBe('Base et Turf')
+		// The two group keys that no component reads are gone.
+		expect(Object.keys(dictionaries.en)).not.toContain('palette.family.base')
+		expect(Object.keys(dictionaries.en)).not.toContain('palette.family.turf')
 	})
 
 	it.each(['en', 'fr'] as const)(
 		'keeps the unFIX term of the family in the name, in %s',
 		(language) => {
-			const term = { base: 'Base', forum: 'Forum', crew: 'Crew' } as const
+			const term = { base: 'Base', forum: 'Forum', crew: 'Crew', turf: 'Turf' } as const
 			for (const def of kinds) {
 				const name = nameOf(language, def)
-				if (def.family === 'turf') expect(name, def.key).toBe('Turf')
-				else if (def.key === 'postIt') expect(name, def.key).toBe('Post-it')
+				if (def.key === 'postIt') expect(name, def.key).toBe('Post-it')
 				else if (def.family === 'note') expect(['Text', 'Texte'], def.key).toContain(name)
-				else if (def.family === 'person') expect(name, def.key).toBe('Avatar')
+				else if (def.family === 'person') expect(name, def.key).toMatch(/avatar/i)
 				else expect(name, def.key).toContain(term[def.family])
 			}
 		},

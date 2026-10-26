@@ -5,10 +5,14 @@ import {
 	drag,
 	drawnOrder,
 	make,
+	makeBase,
+	makeTurf,
 	openEditor,
 	part,
 	postIt,
 	pressEscape,
+	pressedTools,
+	pressedTurfTypes,
 	readShape,
 	readShapes,
 	redo,
@@ -35,7 +39,7 @@ test.beforeEach(async ({ page }) => {
 
 test.describe('The four Base types are four outlines', () => {
 	test('A Fully Integrated Base has a solid outline', async ({ page }) => {
-		const id = await make(page, 'base', HERE)
+		const id = await makeBase(page, 'base', HERE)
 		const body = part(page, id, 'body')
 		expect(await body.evaluate((n) => n.tagName.toLowerCase())).toBe('ellipse')
 		await expect(body).toHaveAttribute('stroke', '#000')
@@ -44,16 +48,16 @@ test.describe('The four Base types are four outlines', () => {
 	})
 
 	test('A Strongly Aligned Base has long dashes', async ({ page }) => {
-		const id = await make(page, 'baseStronglyAligned', HERE)
+		const id = await makeBase(page, 'baseStronglyAligned', HERE)
 		const body = part(page, id, 'body')
 		await expect(body).toHaveAttribute('stroke-dasharray', /./)
 		await expect(body).toHaveAttribute('fill', 'none')
 	})
 
 	test('The three dashed outlines differ', async ({ page }) => {
-		const strong = await make(page, 'baseStronglyAligned', HERE)
-		const loose = await make(page, 'baseLooselyAligned', HERE)
-		const segregated = await make(page, 'baseFullySegregated', HERE)
+		const strong = await makeBase(page, 'baseStronglyAligned', HERE)
+		const loose = await makeBase(page, 'baseLooselyAligned', HERE)
+		const segregated = await makeBase(page, 'baseFullySegregated', HERE)
 		const [a, b, c] = await Promise.all(
 			[strong, loose, segregated].map((id) => firstDash(page, id)),
 		)
@@ -71,13 +75,13 @@ test.describe('The four Base types are four outlines', () => {
 			'baseLooselyAligned',
 			'baseFullySegregated',
 		]) {
-			const id = await make(page, kind, HERE)
+			const id = await makeBase(page, kind, HERE)
 			expect(await readShape(page, id)).toMatchObject({ kind, w: 416, h: 400 })
 		}
 	})
 
 	test('A dashed Base carries members and is hit by its outline', async ({ page }) => {
-		const baseId = await make(page, 'baseLooselyAligned', HERE)
+		const baseId = await makeBase(page, 'baseLooselyAligned', HERE)
 		const crewId = await make(page, 'crewBar', HERE)
 		const before = await readShape(page, crewId)
 		expect((await readShape(page, crewId)).parent).toBe(baseId)
@@ -166,6 +170,145 @@ test.describe('The four Base types are four outlines', () => {
 	})
 })
 
+const TURF_TYPES = ['turfTeamOfTeams', 'turfHouse', 'turfProductArea', 'turfBusinessUnit'] as const
+
+test.describe('The four Turf types are four grey bands', () => {
+	/** The four types are reached from the one Turf tile and its toolbar. */
+	async function makeTurfType(
+		page: import('@playwright/test').Page,
+		kind: (typeof TURF_TYPES)[number],
+	): Promise<string> {
+		return makeTurf(page, kind, HERE)
+	}
+
+	test('A Team of Teams Turf is a grey band', async ({ page }) => {
+		const id = await make(page, 'turfTeamOfTeams', HERE)
+		const body = part(page, id, 'body')
+		await expect(body).toHaveAttribute('fill', '#d9d9d9')
+		await expect(body).toHaveAttribute('stroke', '#bfbfbf')
+		expect(await body.evaluate((n) => n.tagName.toLowerCase())).toBe('rect')
+		expect(Number((await body.getAttribute('rx')) ?? 0)).toBe(0)
+		expect(await readShape(page, id)).toMatchObject({ w: 393, h: 112 })
+	})
+
+	test('Every Turf type is the same grey band', async ({ page }) => {
+		for (const kind of TURF_TYPES) {
+			const id = await makeTurfType(page, kind)
+			const body = part(page, id, 'body')
+			await expect(body, kind).toHaveAttribute('fill', '#d9d9d9')
+			await expect(body, kind).toHaveAttribute('stroke', '#bfbfbf')
+			expect(Number((await body.getAttribute('rx')) ?? 0), kind).toBe(0)
+			expect(await readShape(page, id), kind).toMatchObject({ kind, w: 393, h: 112 })
+		}
+	})
+
+	test('The four Turf types have four pictograms', async ({ page }) => {
+		const keys: string[] = []
+		for (const kind of TURF_TYPES) {
+			const id = await makeTurfType(page, kind)
+			await expect(part(page, id, 'icon'), kind).toHaveCount(1)
+			const icon = await part(page, id, 'icon').evaluate((n) => ({
+				key: n.getAttribute('data-icon') ?? '',
+				x: Number(n.getAttribute('x')),
+				y: Number(n.getAttribute('y')),
+				w: Number(n.getAttribute('width')),
+			}))
+			const s = await readShape(page, id)
+			// One pictogram, at the bottom center of the band.
+			expect(icon.x + icon.w / 2, kind).toBeCloseTo(s.w / 2, 3)
+			expect(icon.y, kind).toBeGreaterThan(s.h / 2)
+			keys.push(icon.key)
+		}
+		expect(new Set(keys).size).toBe(4)
+	})
+
+	test('The Turf tile creates a Team of Teams', async ({ page }) => {
+		await seed(page, { shapes: [] })
+		await page.getByTestId('palette-turfTeamOfTeams').click()
+		await click(page, HERE)
+		const shapes = await readShapes(page)
+		expect(shapes.map((s) => s.kind)).toEqual(['turfTeamOfTeams'])
+		expect(await pressedTools(page)).toEqual([])
+	})
+
+	test('The old Turf kind is not a Turf type', async ({ page }) => {
+		await seed(page, { shapes: [turf('T', 300, 200, 393, 112)] })
+		await click(page, { x: 450, y: 250 })
+		expect(await selectedIds(page)).toEqual(['T'])
+		// The grey band with the fence of its definition.
+		await expect(part(page, 'T', 'body')).toHaveAttribute('fill', '#d9d9d9')
+		await expect(part(page, 'T', 'icon')).toHaveAttribute('data-icon', 'turf')
+		// None of the four type buttons of its toolbar is pressed: it is not one of the types.
+		expect(await pressedTurfTypes(page)).toEqual([])
+	})
+
+	test('A Turf type carries its members', async ({ page }) => {
+		const baseId = await make(page, 'baseStronglyAligned', { x: 640, y: 360 })
+		const turfId = await makeTurfType(page, 'turfHouse')
+		const crewId = await make(page, 'crewBar', { x: 640, y: 360 })
+		expect((await readShape(page, turfId)).parent).toBe(baseId)
+		expect((await readShape(page, crewId)).parent).toBe(turfId)
+		const turfBefore = await readShape(page, turfId)
+		const crewBefore = await readShape(page, crewId)
+		// The top band of the Turf, above the label area of the crew.
+		await click(page, { x: 900, y: 700 })
+		await drag(
+			page,
+			{ x: turfBefore.x + turfBefore.w / 2, y: turfBefore.y + 6 },
+			{ x: turfBefore.x + turfBefore.w / 2 + 40, y: turfBefore.y + 36 },
+		)
+		expect(await readShape(page, turfId)).toMatchObject({
+			x: turfBefore.x + 40,
+			y: turfBefore.y + 30,
+		})
+		expect(await readShape(page, crewId)).toMatchObject({
+			x: crewBefore.x + 40,
+			y: crewBefore.y + 30,
+		})
+		// Dragging the Base moves both.
+		const base = await readShape(page, baseId)
+		await drag(
+			page,
+			{ x: base.x, y: base.y + base.h / 2 },
+			{ x: base.x + 60, y: base.y + base.h / 2 },
+		)
+		expect(await readShape(page, turfId)).toMatchObject({ x: turfBefore.x + 100 })
+		expect(await readShape(page, crewId)).toMatchObject({ x: crewBefore.x + 100 })
+	})
+
+	test('Every Turf type is resizable', async ({ page }) => {
+		const id = await makeTurfType(page, 'turfProductArea')
+		const before = await readShape(page, id)
+		await drag(
+			page,
+			{ x: before.x + before.w, y: before.y + before.h / 2 },
+			{ x: before.x + before.w + 120, y: before.y + before.h / 2 },
+		)
+		const after = await readShape(page, id)
+		expect(after.w).toBeCloseTo(before.w + 120, 0)
+		expect(after.kind).toBe('turfProductArea')
+		await expect(part(page, id, 'body')).toHaveAttribute('fill', '#d9d9d9')
+		await expect(part(page, id, 'icon')).toHaveAttribute('data-icon', 'turf-product-area')
+	})
+
+	test('A Turf type is one undo step to create', async ({ page }) => {
+		await seed(page, { shapes: [] })
+		const id = await makeTurfType(page, 'turfBusinessUnit')
+		const created = await readShape(page, id)
+		const index = (await readShapes(page)).findIndex((s) => s.id === id)
+		// The Business Unit type is reached with two gestures: the type change, then the creation.
+		await undo(page)
+		expect((await readShape(page, id)).kind).toBe('turfTeamOfTeams')
+		await undo(page)
+		expect(await readShapes(page)).toEqual([])
+		await expect(page.getByTestId(`shape-${id}`)).toHaveCount(0)
+		await redo(page)
+		await redo(page)
+		expect(await readShape(page, id)).toEqual(created)
+		expect((await readShapes(page)).findIndex((s) => s.id === id)).toBe(index)
+	})
+})
+
 const CREWS = {
 	crewBar: { fill: '#fad45a', size: [452, 44] },
 	crewGovernance: { fill: '#5abdfa', size: [452, 44] },
@@ -235,7 +378,7 @@ test.describe('The seven Crew types differ by fill, orientation and size', () =>
 	})
 
 	test('Every Crew type is carried by its Base', async ({ page }) => {
-		const baseId = await make(page, 'base', HERE)
+		const baseId = await makeBase(page, 'baseStronglyAligned', HERE)
 		// One point of the Base per Crew, chosen so that the center of each Crew is on no earlier
 		// Crew: the topmost container under the center is then always the Base.
 		const spots: Record<keyof typeof CREWS, { x: number; y: number }> = {
@@ -303,7 +446,7 @@ test.describe('The ten Forum types are white cards with a double outline', () =>
 	})
 
 	test('A Forum carries the avatars drawn on it', async ({ page }) => {
-		const baseId = await make(page, 'base', HERE)
+		const baseId = await makeBase(page, 'baseStronglyAligned', HERE)
 		const forum = await make(page, 'forumMarket', HERE)
 		expect((await readShape(page, forum)).parent).toBe(baseId)
 		const person = await make(page, 'avatar', HERE)
@@ -316,7 +459,7 @@ test.describe('The ten Forum types are white cards with a double outline', () =>
 	})
 
 	test('A Forum is carried by its Base', async ({ page }) => {
-		const baseId = await make(page, 'base', HERE)
+		const baseId = await makeBase(page, 'baseStronglyAligned', HERE)
 		const forum = await make(page, 'forumMarket', HERE)
 		const before = await readShape(page, forum)
 		expect(before.parent).toBe(baseId)

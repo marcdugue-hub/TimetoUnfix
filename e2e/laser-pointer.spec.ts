@@ -177,12 +177,12 @@ test.describe('The pointer is a red dot over the drawing area', () => {
 		])
 		const before = (await laser(page)).trailPoints
 		expect(before).toBeGreaterThan(0)
-		const tile = await page.getByTestId('palette-turf').boundingBox()
+		const tile = await page.getByTestId('palette-turfTeamOfTeams').boundingBox()
 		if (!tile) throw new Error('the palette tile is not drawn')
 		await page.mouse.move(tile.x + tile.width / 2, tile.y + tile.height / 2)
-		expect(await page.getByTestId('palette-turf').evaluate((n) => getComputedStyle(n).cursor)).toBe(
-			'pointer',
-		)
+		expect(
+			await page.getByTestId('palette-turfTeamOfTeams').evaluate((n) => getComputedStyle(n).cursor),
+		).toBe('pointer')
 		expect((await laser(page)).trailPoints).toBe(before)
 	})
 
@@ -272,7 +272,7 @@ test.describe('A press makes a radar ring', () => {
 
 	test('A press on a control makes no ring', async ({ page }) => {
 		await turnOn(page)
-		await page.getByTestId('palette-turf').click()
+		await page.getByTestId('palette-turfTeamOfTeams').click()
 		expect((await laser(page)).on).toBe(false)
 		expect((await laser(page)).rings).toBe(0)
 		// A fresh mode starts with no ring of its own.

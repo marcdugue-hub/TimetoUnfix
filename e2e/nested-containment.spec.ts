@@ -57,8 +57,8 @@ test.describe('Membership of a created shape', () => {
 				{ id: 'F', kind: 'forumMarket', parent: 'A', x: 150, y: 200, w: 143, h: 226 },
 			],
 		})
-		await createShape(page, 'turf', { x: 220, y: 300 })
-		const made = (await ofKind(page, 'turf'))[0]
+		await createShape(page, 'turfTeamOfTeams', { x: 220, y: 300 })
+		const made = (await ofKind(page, 'turfTeamOfTeams'))[0]
 		expect(made?.parent).toBe('F')
 	})
 
@@ -66,8 +66,8 @@ test.describe('Membership of a created shape', () => {
 		page,
 	}) => {
 		await seed(page, { shapes: [base('A', 100, 100, 416, 400)] })
-		await createShape(page, 'turf', { x: 308, y: 300 })
-		const made = (await ofKind(page, 'turf'))[0]
+		await createShape(page, 'turfTeamOfTeams', { x: 308, y: 300 })
+		const made = (await ofKind(page, 'turfTeamOfTeams'))[0]
 		expect(made?.parent).toBe('A')
 		const before = { x: made?.x, y: made?.y }
 		await drag(page, { x: 308, y: 100 }, { x: 368, y: 130 })
@@ -147,8 +147,11 @@ test.describe('Membership of a created shape', () => {
 	test('A Base created on another Base is contained by it', async ({ page }) => {
 		await seed(page, { shapes: [base('A', 100, 100, 416, 400)] })
 		await page.getByTestId('non-overlap-switch').click()
-		await createShape(page, 'base', { x: 308, y: 250 })
-		const [first, second] = await ofKind(page, 'base')
+		await createShape(page, 'baseStronglyAligned', { x: 308, y: 250 })
+		// The seeded Base is a Fully Integrated one and the created Base a Strongly Aligned one: the
+		// two are Bases, and the created one is contained by the seeded one.
+		const bases = (await readShapes(page)).filter((s) => s.kind.startsWith('base'))
+		const [first, second] = bases
 		expect(first?.id).toBe('A')
 		expect(second?.parent).toBe('A')
 		const before = { x: second?.x, y: second?.y }

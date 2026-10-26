@@ -74,8 +74,29 @@ describe('The keys', () => {
 	it('resolves the pictogram of every kind to a file', () => {
 		const { kinds } = new Board().definitions()
 		const keys = kinds.flatMap((d) => (d.icon ? [d.icon.key] : []))
-		expect(keys.length).toBe(22)
+		expect(keys.length).toBe(26)
 		for (const key of keys) expect(existsSync(join(PICTOS, `${key}.svg`)), key).toBe(true)
+	})
+
+	it('declares the four pictograms of the Turf types, with their set and their license', () => {
+		const rows = new Map(readmeRows().map((r) => [r.file, r]))
+		const turf = new Board()
+			.definitions()
+			.kinds.filter((d) => d.family === 'turf' && !d.legacy)
+			.map((d) => d.icon?.key)
+		expect(turf).toEqual([
+			'turf-team-of-teams',
+			'turf-house',
+			'turf-product-area',
+			'turf-business-unit',
+		])
+		for (const key of turf) {
+			const row = rows.get(`${key}.svg`)
+			expect(row, key).toBeDefined()
+			expect(row?.upstream.trim(), key).not.toBe('')
+			expect(row?.set.trim(), key).not.toBe('')
+			expect(row?.license, key).toMatch(/^(ISC|MIT)$/)
+		}
 	})
 
 	it('resolves every pictogram of the interface to a file', () => {

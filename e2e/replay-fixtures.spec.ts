@@ -95,11 +95,11 @@ const CREATION: Session = {
 	document: { shapes: [base('A', 100, 100, 416, 400)], settings: { nonOverlap: true } },
 	async play(page) {
 		// A Base over the first one: placed beside it. A Base in free space.
-		await createShape(page, 'base', { x: 400, y: 300 })
-		await createShape(page, 'base', { x: 1100, y: 650 })
+		await createShape(page, 'baseStronglyAligned', { x: 400, y: 300 })
+		await createShape(page, 'baseStronglyAligned', { x: 1100, y: 650 })
 		// A Crew bar inside the first Base becomes its member; a Turf is free.
 		await createShape(page, 'crewBar', { x: 308, y: 300 })
-		await createShape(page, 'turf', { x: 700, y: 700 })
+		await createShape(page, 'turfTeamOfTeams', { x: 700, y: 700 })
 		// Delete the first Base with its member, then undo and redo it.
 		await click(page, { x: 308, y: 100 })
 		await page.keyboard.press('Delete')
@@ -122,7 +122,7 @@ const UNFIX_SHAPES: Session = {
 	async play(page) {
 		await createShape(page, 'forumRegional', { x: 250, y: 260 })
 		await createShape(page, 'crewPlatform', { x: 308, y: 430 })
-		await createShape(page, 'turf', { x: 900, y: 620 })
+		await createShape(page, 'turfTeamOfTeams', { x: 900, y: 620 })
 		await createShape(page, 'baseStronglyAligned', { x: 300, y: 620 })
 		// A label on the Crew, then a free resize and a resize that stops at contact with Base B.
 		await click(page, { x: 308, y: 430 })
@@ -403,7 +403,12 @@ test.describe('The unFIX shapes replay identically', () => {
 		await verify(page, UNFIX_SHAPES)
 		const doc = await readDocument(page)
 		const kinds = doc.shapes.map((s) => s.kind)
-		for (const kind of ['forumRegional', 'crewPlatform', 'turf', 'baseStronglyAligned']) {
+		for (const kind of [
+			'forumRegional',
+			'crewPlatform',
+			'turfTeamOfTeams',
+			'baseStronglyAligned',
+		]) {
 			expect(kinds).toContain(kind)
 		}
 		expect(doc.shapes.find((s) => s.kind === 'crewPlatform')?.text).toBe('Ops')

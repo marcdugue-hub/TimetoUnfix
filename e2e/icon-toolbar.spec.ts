@@ -29,10 +29,8 @@ import {
 } from './helpers'
 
 const KINDS = [
-	'base',
 	'baseStronglyAligned',
-	'baseLooselyAligned',
-	'baseFullySegregated',
+	'turfTeamOfTeams',
 	'forumBusinessModel',
 	'forumChannel',
 	'forumCustomerJourney',
@@ -43,7 +41,6 @@ const KINDS = [
 	'forumRegional',
 	'forumSeasonal',
 	'forumTechnological',
-	'turf',
 	'crewBar',
 	'crewGovernance',
 	'crewPlatform',
@@ -51,10 +48,28 @@ const KINDS = [
 	'crewExperience',
 	'crewPartnership',
 	'crewCapability',
-	'avatar',
 	'postIt',
 	'text',
+	'avatar',
+	'avatarSlightlySmiling',
+	'avatarSmiling',
+	'avatarLead',
 ]
+
+/** The ten Forum tiles and the four Avatar tiles, by their place in `KINDS`. */
+const FORUMS = KINDS.slice(2, 12)
+const AVATARS = KINDS.slice(21)
+
+/** The groups of the palette, in the order of the spec, with their number of tiles. */
+const GROUPS = [
+	['palette-group-base-turf', 2],
+	['palette-group-forum', 10],
+	['palette-group-crew', 7],
+	['palette-group-note', 2],
+	['palette-group-person', 4],
+	// The laser pointer tile is not a kind: its own group closes the palette.
+	['palette-group-laser', 1],
+] as const
 
 const tile = (page: Page, kind: string) => page.getByTestId(`palette-${kind}`)
 /** The shape tiles: the laser pointer tile shares the panel but is not a kind (`icon-toolbar`). */
@@ -79,6 +94,10 @@ async function chooseLanguage(page: Page, name: string): Promise<void> {
 
 /** What a switch looks like: its drawing, with no word. */
 const drawing = (button: Locator) => button.evaluate((n) => n.innerHTML)
+
+/** The names of the four avatar tiles, in the order of the Avatar group (spec `i18n`). */
+const AVATAR_NAMES_EN = ['Avatar', 'Slightly smiling avatar', 'Smiling avatar', 'Lead avatar']
+const AVATAR_NAMES_FR = ['Avatar', 'Avatar légèrement souriant', 'Avatar souriant', 'Avatar Lead']
 
 test.use({ locale: 'en-US' })
 
@@ -176,9 +195,9 @@ test.describe('The toolbar shows icons, not text', () => {
 	})
 
 	test('A button works with the keyboard', async ({ page }) => {
-		await tile(page, 'turf').focus()
+		await tile(page, 'turfTeamOfTeams').focus()
 		await page.keyboard.press('Enter')
-		expect(await pressedTools(page)).toEqual(['turf'])
+		expect(await pressedTools(page)).toEqual(['turfTeamOfTeams'])
 	})
 
 	test('A refused file still shows its message', async ({ page }) => {
@@ -193,23 +212,48 @@ test.describe('The palette is a side panel of tiles grouped by family', () => {
 			nodes.map((n) => n.getAttribute('data-testid')?.replace('palette-', '')),
 		)
 		expect(keys).toEqual(KINDS)
-		for (const [family, count] of [
-			['base', 4],
-			['forum', 10],
-			['turf', 1],
-			['crew', 7],
-			['person', 1],
-			['note', 2],
-		] as const) {
-			await expect(page.getByTestId(`palette-group-${family}`).locator('button')).toHaveCount(count)
+		for (const [group, count] of GROUPS) {
+			await expect(page.getByTestId(group).locator('button')).toHaveCount(count)
 		}
-		// The laser pointer tile is not a kind: its own group comes after the six families.
-		await expect(page.getByTestId('palette-group-laser').locator('button')).toHaveCount(1)
 		const groups = await page
 			.getByTestId('palette')
 			.locator('fieldset')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
 		expect(groups.at(-1)).toBe('palette-group-laser')
+	})
+
+	test('The palette shows the five groups in order', async ({ page }) => {
+		const groups = await page
+			.getByTestId('palette')
+			.locator('fieldset')
+			.evaluateAll((nodes) =>
+				nodes.map((n) => ({
+					id: n.getAttribute('data-testid'),
+					name: n.getAttribute('aria-label'),
+					top: Math.round(n.getBoundingClientRect().top),
+				})),
+			)
+		expect(groups.map((g) => g.id)).toEqual(GROUPS.map(([id]) => id))
+		expect(groups.map((g) => g.name)).toEqual([
+			'Base and Turf',
+			'Forums',
+			'Crews',
+			'Notes',
+			'Avatars',
+			'Presentation',
+		])
+		// Each group is drawn under the one before it: a visible separation.
+		for (let i = 1; i < groups.length; i++) {
+			expect(groups[i]?.top ?? 0).toBeGreaterThanOrEqual(groups[i - 1]?.top ?? 0)
+		}
+	})
+
+	test('The Base tile creates a Strongly Aligned Base', async ({ page }) => {
+		await tile(page, 'baseStronglyAligned').click()
+		await click(page, { x: 640, y: 360 })
+		const shapes = await readShapes(page)
+		expect(shapes.map((s) => s.kind)).toEqual(['baseStronglyAligned'])
+		expect(await pressedTools(page)).toEqual([])
 	})
 
 	test('The palette sits on the left, below the toolbar', async ({ page }) => {
@@ -256,8 +300,8 @@ test.describe('The palette is a side panel of tiles grouped by family', () => {
 	})
 
 	test('The avatar tile arms the avatar tool', async ({ page }) => {
-		await tile(page, 'avatar').click()
-		expect(await pressedTools(page)).toEqual(['avatar'])
+		await tile(page, 'avatarLead').click()
+		expect(await pressedTools(page)).toEqual(['avatarLead'])
 	})
 
 	test('Pressing another tile replaces the tool', async ({ page }) => {
@@ -267,7 +311,7 @@ test.describe('The palette is a side panel of tiles grouped by family', () => {
 	})
 
 	test('Escape disarms the tile', async ({ page }) => {
-		await tile(page, 'turf').click()
+		await tile(page, 'turfTeamOfTeams').click()
 		await pressEscape(page)
 		expect(await pressedTools(page)).toEqual([])
 		await click(page, { x: 640, y: 360 })
@@ -279,10 +323,10 @@ test.describe('The palette is a side panel of tiles grouped by family', () => {
 		const at = await toScreen(page, { x: 600, y: 300 })
 		await page.mouse.dblclick(at.x, at.y)
 		expect(await editingId(page)).toBe('P')
-		await tile(page, 'turf').click()
+		await tile(page, 'turfTeamOfTeams').click()
 		expect(await editingId(page)).toBeNull()
 		expect((await readShape(page, 'P')).text).toBe('Plan')
-		expect(await pressedTools(page)).toEqual(['turf'])
+		expect(await pressedTools(page)).toEqual(['turfTeamOfTeams'])
 	})
 })
 
@@ -298,11 +342,11 @@ test.describe('The laser pointer tile has a group of its own', () => {
 			'aria-label',
 			'Presentation',
 		)
-		// It sits below the Note group that holds the Post-it and the Text.
-		const note = await page.getByTestId('palette-group-note').boundingBox()
+		// It sits below the Avatar group that holds the four avatar tiles.
+		const avatars = await page.getByTestId('palette-group-person').boundingBox()
 		const laser = await page.getByTestId('palette-group-laser').boundingBox()
-		if (!note || !laser) throw new Error('the palette groups are not drawn')
-		expect(laser.y).toBeGreaterThanOrEqual(note.y + note.height)
+		if (!avatars || !laser) throw new Error('the palette groups are not drawn')
+		expect(laser.y).toBeGreaterThanOrEqual(avatars.y + avatars.height)
 	})
 
 	test('The laser tile is not a shape tile', async ({ page }) => {
@@ -363,7 +407,7 @@ test.describe('The laser pointer tile has a group of its own', () => {
 	})
 })
 
-test.describe('A tile looks like its shape', () => {
+test.describe('A tile looks like the shape it creates', () => {
 	const body = (page: Page, kind: string) => tile(page, kind).locator('[data-part="body"]')
 
 	test('A Crew tile has the fill of its type', async ({ page }) => {
@@ -373,18 +417,31 @@ test.describe('A tile looks like its shape', () => {
 		await expect(tile(page, 'crewCapability').locator('[data-part="icon"]')).toHaveCount(1)
 	})
 
-	test('A Base tile shows the outline of its type', async ({ page }) => {
-		await expect(body(page, 'base')).not.toHaveAttribute('stroke-dasharray', /./)
-		await expect(body(page, 'baseFullySegregated')).toHaveAttribute('stroke-dasharray', /./)
-		expect(await body(page, 'base').evaluate((n) => n.tagName.toLowerCase())).toBe('ellipse')
-		await expect(tile(page, 'base').locator('[data-part="icon"]')).toHaveCount(1)
+	test('The Base tile shows the outline of its type', async ({ page }) => {
+		await expect(body(page, 'baseStronglyAligned')).toHaveAttribute('stroke-dasharray', /./)
+		await expect(body(page, 'baseStronglyAligned')).toHaveAttribute('fill', 'none')
+		expect(await body(page, 'baseStronglyAligned').evaluate((n) => n.tagName.toLowerCase())).toBe(
+			'ellipse',
+		)
+		// The house sits astride the bottom of the circle.
+		const icon = tile(page, 'baseStronglyAligned').locator('[data-part="icon"]')
+		const [iconY, iconH] = await Promise.all([icon.getAttribute('y'), icon.getAttribute('height')])
+		expect(Number(iconY) + Number(iconH) / 2).toBeCloseTo(32 - 1, 3)
+		await expect(icon).toHaveCount(1)
 	})
 
-	test('The Base tiles differ', async ({ page }) => {
-		const drawings = await Promise.all(
-			KINDS.slice(0, 4).map((k) => tile(page, k).evaluate((n) => n.innerHTML)),
+	test('The Turf tile shows the Team of Teams pictogram', async ({ page }) => {
+		const turf = tile(page, 'turfTeamOfTeams')
+		await expect(body(page, 'turfTeamOfTeams')).toHaveAttribute('fill', '#d9d9d9')
+		await expect(turf.locator('[data-part="icon"]')).toHaveAttribute(
+			'data-icon',
+			'turf-team-of-teams',
 		)
-		expect(new Set(drawings).size).toBe(4)
+		// No other Turf type has a tile.
+		await expect(tiles(page)).toHaveCount(25)
+		for (const kind of ['turf', 'turfHouse', 'turfProductArea', 'turfBusinessUnit']) {
+			await expect(tile(page, kind), kind).toHaveCount(0)
+		}
 	})
 
 	test('A Forum tile shows the rim of its type', async ({ page }) => {
@@ -400,9 +457,16 @@ test.describe('A tile looks like its shape', () => {
 
 	test('The Forum tiles differ', async ({ page }) => {
 		const drawings = await Promise.all(
-			KINDS.slice(4, 14).map((k) => tile(page, k).evaluate((n) => n.innerHTML)),
+			FORUMS.map((k) => tile(page, k).evaluate((n) => n.innerHTML)),
 		)
 		expect(new Set(drawings).size).toBe(10)
+	})
+
+	test('The four avatar tiles differ', async ({ page }) => {
+		const drawings = await Promise.all(
+			AVATARS.map((k) => tile(page, k).evaluate((n) => n.innerHTML)),
+		)
+		expect(new Set(drawings).size).toBe(4)
 	})
 })
 
@@ -666,27 +730,65 @@ test.describe('The grid and the magnet are two switches in the toolbar', () => {
 	})
 })
 
-test.describe('The avatar tile shows the default smiley', () => {
-	test('The avatar tile shows the default face', async ({ page }) => {
-		const avatarTile = tile(page, 'avatar')
-		await expect(avatarTile.locator('[data-part="disc"]')).toHaveAttribute('fill', '#ffffff')
-		await expect(avatarTile.locator('[data-part="ring"]')).toHaveCount(0)
-		await expect(avatarTile.locator('[data-part="face"]')).toHaveAttribute(
+test.describe('The four avatar tiles show their faces and roles', () => {
+	test('The first avatar tile shows the default face', async ({ page }) => {
+		await expect(tile(page, 'avatar').locator('[data-part="disc"]')).toHaveAttribute(
+			'fill',
+			'#ffffff',
+		)
+		await expect(tile(page, 'avatar').locator('[data-part="ring"]')).toHaveCount(0)
+		await expect(tile(page, 'avatar').locator('[data-part="face"]')).toHaveAttribute(
 			'data-glyph',
 			'grinning-face',
 		)
-		expect(await avatarTile.evaluate((n) => n.textContent?.trim())).toBe('')
+		expect(await tile(page, 'avatar').evaluate((n) => n.textContent?.trim())).toBe('')
 	})
 
-	test('The avatar tile has a name', async ({ browser }) => {
-		for (const [locale, family] of [
-			['fr-FR', 'Avatars'],
-			['en-US', 'Avatars'],
+	test('The other Member avatar tiles show their faces', async ({ page }) => {
+		for (const [kind, face] of [
+			['avatarSlightlySmiling', 'slightly-smiling-face'],
+			['avatarSmiling', 'smiling-face'],
+		] as const) {
+			await expect(tile(page, kind).locator('[data-part="disc"]'), kind).toHaveAttribute(
+				'fill',
+				'#ffffff',
+			)
+			await expect(tile(page, kind).locator('[data-part="ring"]'), kind).toHaveCount(0)
+			await expect(tile(page, kind).locator('[data-part="face"]'), kind).toHaveAttribute(
+				'data-glyph',
+				face,
+			)
+		}
+	})
+
+	test('The Lead avatar tile shows the grey disc', async ({ page }) => {
+		const lead = tile(page, 'avatarLead')
+		await expect(lead.locator('[data-part="disc"]')).toHaveAttribute('fill', '#d8d8d8')
+		await expect(lead.locator('[data-part="ring"]')).toHaveCount(2)
+		for (const ring of await lead.locator('[data-part="ring"]').all()) {
+			await expect(ring).toHaveAttribute('stroke', '#000')
+		}
+		await expect(lead.locator('[data-part="face"]')).toHaveAttribute(
+			'data-glyph',
+			'smiling-face-with-smiling-eyes',
+		)
+	})
+
+	test('The avatar tiles are named in both languages', async ({ browser }) => {
+		for (const [locale, names, family] of [
+			['fr-FR', AVATAR_NAMES_FR, 'Avatars'],
+			['en-US', AVATAR_NAMES_EN, 'Avatars'],
 		] as const) {
 			const context = await browser.newContext({ locale })
 			const page = await context.newPage()
 			await openEditor(page)
-			await expect(tile(page, 'avatar')).toHaveAttribute('aria-label', 'Avatar')
+			for (const [i, kind] of AVATARS.entries()) {
+				const label = String(names[i] ?? '')
+				await expect(tile(page, kind), kind).toHaveAttribute('aria-label', label)
+				await tile(page, kind).hover()
+				await expect(tooltip(page)).toHaveText(label)
+			}
+			expect(new Set(names).size).toBe(4)
 			await expect(page.getByTestId('palette-group-person')).toHaveAttribute('aria-label', family)
 			await context.close()
 		}
@@ -770,21 +872,14 @@ test.describe('A palette tile shows the default disc of its kind', () => {
 	})
 
 	test('A Base tile shows a white disc behind its house', async ({ page }) => {
-		for (const kind of [
-			'base',
-			'baseStronglyAligned',
-			'baseLooselyAligned',
-			'baseFullySegregated',
-		]) {
-			const { icon, disc, fill } = await tileDisc(page, kind)
-			expect(fill, kind).toBe('#ffffff')
-			expect(disc.cx, kind).toBeCloseTo(icon.x + icon.w / 2, 3)
-			expect(disc.cy, kind).toBeCloseTo(icon.y + icon.h / 2, 3)
-		}
+		const { icon, disc, fill } = await tileDisc(page, 'baseStronglyAligned')
+		expect(fill).toBe('#ffffff')
+		expect(disc.cx).toBeCloseTo(icon.x + icon.w / 2, 3)
+		expect(disc.cy).toBeCloseTo(icon.y + icon.h / 2, 3)
 	})
 
 	test('A Forum and a Turf tile show a white disc', async ({ page }) => {
-		for (const kind of ['forumRegional', 'turf']) {
+		for (const kind of ['forumRegional', 'turfTeamOfTeams']) {
 			const { icon, disc, fill } = await tileDisc(page, kind)
 			expect(fill, kind).toBe('#ffffff')
 			expect(disc.r, kind).toBeGreaterThan(icon.w / 2)
@@ -793,7 +888,14 @@ test.describe('A palette tile shows the default disc of its kind', () => {
 	})
 
 	test('A tile without a pictogram shows no disc', async ({ page }) => {
-		for (const kind of ['avatar', 'postIt', 'text']) {
+		for (const kind of [
+			'avatar',
+			'avatarSlightlySmiling',
+			'avatarSmiling',
+			'avatarLead',
+			'postIt',
+			'text',
+		]) {
 			await expect(tile(page, kind).locator('[data-part="icon-disc"]'), kind).toHaveCount(0)
 		}
 		await expect(laserTile(page).locator('[data-part="icon-disc"]')).toHaveCount(0)

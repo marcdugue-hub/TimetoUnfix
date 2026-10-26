@@ -235,7 +235,7 @@ test.describe('The non-overlap rule is a document setting', () => {
 })
 
 test.describe('A created Base is placed beside the Bases it would overlap', () => {
-	const created = async (page: import('@playwright/test').Page, kind = 'base') => {
+	const created = async (page: import('@playwright/test').Page, kind = 'baseStronglyAligned') => {
 		const all = await readShapes(page)
 		const last = [...all].reverse().find((s) => s.kind === kind)
 		if (!last) throw new Error(`no ${kind} was created`)
@@ -246,7 +246,7 @@ test.describe('A created Base is placed beside the Bases it would overlap', () =
 
 	test('A Base created in free space is centered on the click', async ({ page }) => {
 		await seed(page, ONE)
-		await createShape(page, 'base', { x: 1100, y: 300 })
+		await createShape(page, 'baseStronglyAligned', { x: 1100, y: 300 })
 		const b = await created(page)
 		const at = await lastPressInDocument(page)
 		expect(Math.abs(b.x + b.w / 2 - at.x)).toBeLessThan(0.01)
@@ -255,7 +255,7 @@ test.describe('A created Base is placed beside the Bases it would overlap', () =
 
 	test('A Base created over another is placed beside it', async ({ page }) => {
 		await seed(page, ONE)
-		await createShape(page, 'base', { x: 400, y: 300 })
+		await createShape(page, 'baseStronglyAligned', { x: 400, y: 300 })
 		const b = await created(page)
 		expect(outlineDistance(await readShape(page, 'A'), b)).toBeGreaterThan(15)
 		expect(await readShape(page, 'A')).toMatchObject({ x: 100, y: 100 })
@@ -263,7 +263,7 @@ test.describe('A created Base is placed beside the Bases it would overlap', () =
 
 	test('The gap is the padding', async ({ page }) => {
 		await seed(page, ONE)
-		await createShape(page, 'base', { x: 400, y: 300 })
+		await createShape(page, 'baseStronglyAligned', { x: 400, y: 300 })
 		const b = await created(page)
 		const centerY = b.y + b.h / 2
 		expect(Math.abs(centerY - 300)).toBeLessThan(1)
@@ -275,7 +275,7 @@ test.describe('A created Base is placed beside the Bases it would overlap', () =
 
 	test('The new Base is pushed away from the Base it would overlap', async ({ page }) => {
 		await seed(page, ONE)
-		await createShape(page, 'base', { x: 400, y: 300 })
+		await createShape(page, 'baseStronglyAligned', { x: 400, y: 300 })
 		const b = await created(page)
 		const a = await readShape(page, 'A')
 		expect(b.x).toBeGreaterThanOrEqual(a.x + a.w)
@@ -283,7 +283,7 @@ test.describe('A created Base is placed beside the Bases it would overlap', () =
 
 	test('Overhanging members count', async ({ page }) => {
 		await seed(page, { shapes: [base('A', 100, 100, 416, 400), bar('o', 'A', 20, 280, 580, 40)] })
-		await createShape(page, 'base', { x: 60, y: 300 })
+		await createShape(page, 'baseStronglyAligned', { x: 60, y: 300 })
 		const b = await created(page)
 		expect(outlineDistance(await readShape(page, 'o'), b)).toBeGreaterThan(15)
 		expect(outlineDistance(await readShape(page, 'A'), b)).toBeGreaterThan(15)
@@ -291,7 +291,7 @@ test.describe('A created Base is placed beside the Bases it would overlap', () =
 
 	test('Several Bases in the way', async ({ page }) => {
 		await seed(page, { shapes: [base('A', 100, 100, 416, 400), base('B', 560, 100, 416, 400)] })
-		await createShape(page, 'base', { x: 538, y: 300 })
+		await createShape(page, 'baseStronglyAligned', { x: 538, y: 300 })
 		const b = await created(page)
 		expect(outlineDistance(await readShape(page, 'A'), b)).toBeGreaterThan(15)
 		expect(outlineDistance(await readShape(page, 'B'), b)).toBeGreaterThan(15)
@@ -305,7 +305,7 @@ test.describe('A created Base is placed beside the Bases it would overlap', () =
 				bar('C', 'T', 450, 170, 120, 40),
 			],
 		})
-		await createShape(page, 'base', { x: 560, y: 190 })
+		await createShape(page, 'baseStronglyAligned', { x: 560, y: 190 })
 		const b = await created(page)
 		expect(outlineDistance(await readShape(page, 'C'), b)).toBeGreaterThan(15)
 		expect(outlineDistance(await readShape(page, 'A'), b)).toBeGreaterThan(15)
@@ -314,7 +314,7 @@ test.describe('A created Base is placed beside the Bases it would overlap', () =
 	test('With the rule off a Base is created where clicked', async ({ page }) => {
 		await seed(page, ONE)
 		await page.getByTestId('non-overlap-switch').click()
-		await createShape(page, 'base', { x: 400, y: 300 })
+		await createShape(page, 'baseStronglyAligned', { x: 400, y: 300 })
 		const b = await created(page)
 		const at = await lastPressInDocument(page)
 		expect(Math.abs(b.x + b.w / 2 - at.x)).toBeLessThan(0.01)
@@ -324,8 +324,8 @@ test.describe('A created Base is placed beside the Bases it would overlap', () =
 
 	test('Other shapes may overlap a Base', async ({ page }) => {
 		await seed(page, ONE)
-		for (const kind of ['crewBar', 'turf']) {
-			await createShape(page, kind, { x: 308, y: kind === 'turf' ? 200 : 300 })
+		for (const kind of ['crewBar', 'turfTeamOfTeams']) {
+			await createShape(page, kind, { x: 308, y: kind === 'turfTeamOfTeams' ? 200 : 300 })
 			const s = await created(page, kind)
 			const at = await lastPressInDocument(page)
 			expect(Math.abs(s.x + s.w / 2 - at.x)).toBeLessThan(0.01)
@@ -335,8 +335,8 @@ test.describe('A created Base is placed beside the Bases it would overlap', () =
 
 	test('Dragging still stops at contact', async ({ page }) => {
 		await seed(page, { shapes: [] })
-		await createShape(page, 'base', { x: 300, y: 300 })
-		await createShape(page, 'base', { x: 1000, y: 300 })
+		await createShape(page, 'baseStronglyAligned', { x: 300, y: 300 })
+		await createShape(page, 'baseStronglyAligned', { x: 1000, y: 300 })
 		const [first, second] = await readShapes(page)
 		if (!first || !second) throw new Error('two Bases expected')
 		await drag(
@@ -353,7 +353,7 @@ test.describe('A created Base is placed beside the Bases it would overlap', () =
 	test('The placement wins over the magnet', async ({ page }) => {
 		await seed(page, ONE)
 		await snapSwitch(page).click()
-		await createShape(page, 'base', { x: 400, y: 300 })
+		await createShape(page, 'baseStronglyAligned', { x: 400, y: 300 })
 		const b = await created(page)
 		const a = await readShape(page, 'A')
 		const g = b.x - (a.x + a.w)
