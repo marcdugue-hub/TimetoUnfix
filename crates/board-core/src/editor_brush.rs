@@ -106,12 +106,16 @@ impl Editor {
         Some(match &b.path {
             Some(path) => Brush::Lasso {
                 points: path.region().points().to_vec(),
+                additive: b.shift,
+                tip: b.tip,
             },
             None => Brush::Rect {
                 x: b.origin.x.min(b.tip.x),
                 y: b.origin.y.min(b.tip.y),
                 w: (b.tip.x - b.origin.x).abs(),
                 h: (b.tip.y - b.origin.y).abs(),
+                additive: b.shift,
+                tip: b.tip,
             },
         })
     }

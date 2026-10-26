@@ -22,7 +22,9 @@ use crate::history::{Entry, History};
 use crate::input::{Input, Mods};
 use crate::membership::{base_owner, closure, contained, parent_for as parent_at};
 use crate::resize::Handle;
-use board_model::{AssetRef, Document, HitArea, KindId, Primitive, Shape, ShapeId, definition};
+use board_model::{
+    AssetRef, Document, Group, HitArea, KindId, Primitive, Shape, ShapeId, definition,
+};
 
 /// Screen pixels the pointer must travel before a press becomes a drag
 /// (`board-interaction`, Pointing before dragging).
@@ -45,16 +47,21 @@ struct Pointing {
     press_doc: Pt,
     /// Time of the press, for the double click.
     press_t: f64,
-    /// The press had Shift held: it is a selection command and never part of a double click.
+    /// Shift was held at the press: it is a selection command and never part of a double click.
     shift: bool,
-    /// Shift-press on a selection whose whole unit is already selected: those shapes leave the
-    /// selection on release, unless the press becomes a drag.
-    deselect: Vec<ShapeId>,
+    /// Shift-press on a shape: the unit to toggle when the press is released as a click, and
+    /// whether its shapes leave the selection (design D2). A drag starts the additive rectangle
+    /// instead and drops the toggle.
+    toggle: Option<Toggle>,
+    /// Alt-press on a shape: the set to duplicate, read at the press — the selection when the
+    /// pressed shape belongs to it, the pressed shape alone otherwise (design D3). A drag past
+    /// the threshold inserts the copies and moves them; a release before it is a plain click.
+    duplicate: Option<Vec<ShapeId>>,
     /// Press on an already selected shape: a click without a drag goes down one level, from the
     /// selection itself (`groups::click_selection`), so that a drag still moves the whole unit.
     descend: bool,
-    /// The region the press starts whatever it hits, when Alt or Control forced one (design D2).
-    /// Read at the press only, like Shift.
+    /// The region the press starts whatever it hits: Shift starts a rectangle anywhere, Control a
+    /// lasso (design D1). Read at the press only, like the other modifiers.
     forced: Option<BrushKind>,
     /// The selection before the press, which Escape gives back during a brush and Shift keeps.
     before: Vec<ShapeId>,
@@ -62,6 +69,30 @@ struct Pointing {
     inside_text_box: bool,
     /// A release under the drag distance selects the text box of the pressed shape.
     selects_text_box: bool,
+}
+
+/// The unit a Shift press toggles when it is released as a click (`groups`, design D2).
+#[derive(Debug)]
+struct Toggle {
+    /// Every shape of the outermost group of the pressed shape.
+    shapes: Vec<ShapeId>,
+    /// True when all of them are selected already: the release removes them.
+    remove: bool,
+}
+
+/// A duplicate drag (`board-interaction`, design D3): the copies inserted at the first move, the
+/// existing drag of the selection on them, and what Escape gives back.
+#[derive(Debug)]
+struct Duplicating {
+    translating: Translating,
+    /// The ids of the copies.
+    ids: Vec<ShapeId>,
+    /// The document and the selection as they were before the insertion: Escape restores them,
+    /// ids included.
+    document: Document,
+    selection: Vec<ShapeId>,
+    /// The groups before the insertion, for the one step recorded at the drop.
+    groups: Vec<Group>,
 }
 
 /// A drag inside the selected text box (`editor_text_box.rs`): the box of the shape at the press,
@@ -137,6 +168,8 @@ enum Gesture {
     Creating(Creating),
     Pointing(Pointing),
     Translating(Translating),
+    /// A duplicate drag: the copies inserted and moved (`board-interaction`, design D3).
+    Duplicating(Duplicating),
     Brushing(Brushing),
     /// A press on a handle of the selected shape (see `editor_resize.rs`).
     Resizing(Resizing),
@@ -548,6 +581,7 @@ impl Editor {
             dragging: matches!(
                 self.gesture,
                 Gesture::Translating(_)
+                    | Gesture::Duplicating(_)
                     | Gesture::Brushing(_)
                     | Gesture::MovingTextBox(_)
                     | Gesture::ResizingTextBox(_)
@@ -605,8 +639,9 @@ impl Editor {
         if self.press_on_text_box_handle(screen) {
             return;
         }
-        // A press inside the selected text box starts its drag; a click without Shift keeps it.
-        if !mods.shift && self.press_inside_selected_text_box(press_doc) {
+        // A press inside the selected text box starts its drag; a click without Shift or Alt keeps
+        // it. Alt reaches the shape, as for any other press on it.
+        if !mods.shift && !mods.alt && self.press_inside_selected_text_box(press_doc) {
             let id = self.text_box.clone().expect("the box has a shape");
             self.gesture = Gesture::Pointing(Pointing {
                 target: Some(id),
@@ -614,7 +649,8 @@ impl Editor {
                 press_doc,
                 press_t: t,
                 shift: false,
-                deselect: Vec::new(),
+                toggle: None,
+                duplicate: None,
                 descend: false,
                 forced: None,
                 before: self.selection.clone(),
@@ -628,68 +664,99 @@ impl Editor {
         if self.press_on_handle(screen, mods) {
             return;
         }
-        // Alt and Control force a region selection from anywhere: the press hits no shape, so it
-        // selects, moves and resizes nothing. Control wins when both are held (design D2).
-        let forced = if mods.ctrl {
-            Some(BrushKind::Lasso)
-        } else if mods.alt {
-            Some(BrushKind::Rect)
-        } else {
-            None
-        };
-        if forced.is_some() {
+        // The modifiers are read once, here, in this order (design D1): Control, then Alt on a
+        // shape, then Shift, then the target of a plain press.
+        let target = self.hit(press_doc);
+        let before = self.selection.clone();
+        if mods.ctrl {
+            // Control wins over Alt and Shift: a lasso wherever the press lands, whose shapes are
+            // added to the selection when Shift is also held.
             self.gesture = Gesture::Pointing(Pointing {
                 target: None,
                 press_screen: screen,
                 press_doc,
                 press_t: t,
                 shift: mods.shift,
-                deselect: Vec::new(),
+                toggle: None,
+                duplicate: None,
                 descend: false,
-                forced,
-                before: self.selection.clone(),
+                forced: Some(BrushKind::Lasso),
+                before,
                 inside_text_box: false,
                 selects_text_box: false,
             });
             return;
         }
-        let target = self.hit(press_doc);
-        let before = self.selection.clone();
-        // The box is selected on the release of a click on the text of the shape that is already
-        // the only selected one; a click on a shape that is not selected selects the shape only.
-        let selects_text_box = !mods.shift
-            && target
-                .as_ref()
-                .is_some_and(|id| self.text_box_click(id, press_doc));
-        let mut deselect = Vec::new();
-        let mut descend = false;
-        match &target {
-            Some(id) if mods.shift => {
-                // Shift takes the whole outermost group: it is added at the end of the selection,
-                // or removed when every one of its shapes is already selected.
+        if let (true, Some(id)) = (mods.alt, &target) {
+            // Alt on a shape duplicates: the selection when the pressed shape belongs to it, the
+            // pressed shape alone otherwise. Shift changes nothing to it, and nothing is selected
+            // before the release.
+            let set = if self.selection.contains(id) {
+                self.selection.clone()
+            } else {
+                vec![id.clone()]
+            };
+            self.gesture = Gesture::Pointing(Pointing {
+                target,
+                press_screen: screen,
+                press_doc,
+                press_t: t,
+                shift: false,
+                toggle: None,
+                duplicate: Some(set),
+                descend: false,
+                forced: None,
+                before,
+                inside_text_box: false,
+                selects_text_box: false,
+            });
+            return;
+        }
+        if mods.shift {
+            // Shift starts an additive rectangle wherever the press lands. A release under the
+            // threshold toggles the unit of the pressed shape instead, so nothing changes yet.
+            let toggle = target.as_ref().map(|id| {
                 let shapes = groups::ids_of(&self.doc, &groups::unit_of_outermost(&self.doc, id));
-                if shapes.iter().all(|s| self.selection.contains(s)) {
-                    deselect = shapes;
-                } else {
-                    for shape in shapes {
-                        if !self.selection.contains(&shape) {
-                            self.selection.push(shape);
-                        }
-                    }
-                }
-            }
-            Some(id) if !self.selection.contains(id) => self.selection = self.unit_selection(id),
-            Some(_) => descend = true,
-            None if !mods.shift => self.selection.clear(),
-            None => {}
+                let remove = shapes.iter().all(|s| self.selection.contains(s));
+                Toggle { shapes, remove }
+            });
+            self.gesture = Gesture::Pointing(Pointing {
+                target,
+                press_screen: screen,
+                press_doc,
+                press_t: t,
+                shift: true,
+                toggle,
+                duplicate: None,
+                descend: false,
+                forced: Some(BrushKind::Rect),
+                before,
+                inside_text_box: false,
+                selects_text_box: false,
+            });
+            return;
+        }
+        // A plain press (Alt on the background included) keeps today's behaviour: a click selects,
+        // a drag on a shape moves, a drag on the background draws a replacing rectangle.
+        let selects_text_box = target
+            .as_ref()
+            .is_some_and(|id| self.text_box_click(id, press_doc));
+        let descend = target
+            .as_ref()
+            .is_some_and(|id| self.selection.contains(id));
+        match &target {
+            Some(id) if !descend => self.selection = self.unit_selection(id),
+            Some(_) => {}
+            None => self.selection.clear(),
         }
         self.gesture = Gesture::Pointing(Pointing {
             target,
             press_screen: screen,
             press_doc,
             press_t: t,
-            shift: mods.shift,
-            deselect,
+            shift: false,
+            toggle: None,
+            duplicate: None,
             descend,
             forced: None,
             before,
@@ -707,14 +774,24 @@ impl Editor {
                     let mut m = self.start_moving_text_box(&p);
                     self.move_text_box(&mut m, screen);
                     self.gesture = Gesture::MovingTextBox(m);
-                } else if p.target.is_some() {
-                    let mut t = self.start_translating(p.press_doc);
-                    self.translate(&mut t, screen);
-                    self.gesture = Gesture::Translating(t);
-                } else {
+                } else if p.duplicate.is_some() {
+                    // The copies are inserted at the first move and follow the pointer from the
+                    // press point (design D3).
+                    match self.start_duplicating(&p) {
+                        Some(mut d) => {
+                            self.translate(&mut d.translating, screen);
+                            self.gesture = Gesture::Duplicating(d);
+                        }
+                        None => self.gesture = Gesture::Canceled,
+                    }
+                } else if p.target.is_none() || p.forced.is_some() {
                     let mut b = self.start_brushing(&p);
                     self.brush_move(&mut b, screen);
                     self.gesture = Gesture::Brushing(b);
+                } else {
+                    let mut t = self.start_translating(p.press_doc);
+                    self.translate(&mut t, screen);
+                    self.gesture = Gesture::Translating(t);
                 }
             }
             Gesture::Brushing(mut b) => {
@@ -724,6 +801,10 @@ impl Editor {
             Gesture::Translating(mut t) => {
                 self.translate(&mut t, screen);
                 self.gesture = Gesture::Translating(t);
+            }
+            Gesture::Duplicating(mut d) => {
+                self.translate(&mut d.translating, screen);
+                self.gesture = Gesture::Duplicating(d);
             }
             Gesture::Resizing(mut r) => {
                 self.resize_move(&mut r, screen, mods);
@@ -760,50 +841,101 @@ impl Editor {
                 let entry = Entry::between(&t.snapshot, &self.doc);
                 self.history.record(entry);
             }
+            // The drop of a duplicate drag is one step with its insertion (design D3).
+            Gesture::Duplicating(d) => self.finish_duplicating(d),
             Gesture::Resizing(r) => self.finish_resize(&r),
             Gesture::MovingTextBox(m) => {
                 let entry = Entry::between(&[m.snapshot], &self.doc);
                 self.history.record(entry);
             }
             Gesture::ResizingTextBox(r) => self.finish_text_box_resize(&r),
-            Gesture::Pointing(Pointing {
-                target: Some(id),
-                descend,
-                deselect,
-                press_screen,
-                press_t,
-                shift,
-                selects_text_box,
-                ..
-            }) => {
-                if selects_text_box {
-                    // The box belongs to one shape, not to its group: the click selects it and
-                    // leaves the selection as it is, without descending (`text-box`, design D11).
-                    self.text_box = Some(id.clone());
-                } else if descend {
-                    let selection = self.selection.clone();
-                    self.selection = groups::click_selection(&self.doc, &selection, &id);
-                } else if !deselect.is_empty() {
-                    self.selection.retain(|s| !deselect.contains(s));
-                }
-                if !shift {
-                    self.register_click(id, press_screen, press_t);
-                }
-            }
-            // The selection of the region stays; nothing was recorded. A forced press released
-            // before the threshold is a click on the background: it clears the selection unless
-            // Shift was held at the press (design D2).
-            Gesture::Pointing(Pointing {
-                target: None,
-                shift,
-                ..
-            }) => {
-                if !shift {
-                    self.selection.clear();
-                }
-            }
+            Gesture::Pointing(p) => self.finish_pointing(p),
             Gesture::Brushing(_) | Gesture::Canceled | Gesture::Idle => {}
         }
+    }
+
+    /// A press released under the drag distance: the click it is, and only that.
+    fn finish_pointing(&mut self, p: Pointing) {
+        let Some(id) = p.target else {
+            // A press on the background released on the spot is a click on the background: it
+            // clears the selection unless Shift was held at the press.
+            if !p.shift {
+                self.selection.clear();
+            }
+            return;
+        };
+        if p.duplicate.is_some() {
+            // An Alt press released on the spot is a click without a copy: it selects the pressed
+            // shape as a click does, going down one level when it is part of the selection.
+            if self.selection.contains(&id) {
+                let selection = self.selection.clone();
+                self.selection = groups::click_selection(&self.doc, &selection, &id);
+            } else {
+                self.selection = self.unit_selection(&id);
+            }
+            self.register_click(id, p.press_screen, p.press_t);
+            return;
+        }
+        if p.selects_text_box {
+            // The box belongs to one shape, not to its group: the click selects it and leaves the
+            // selection as it is, without descending (`text-box`, design D11). A double click
+            // still opens the text.
+            self.text_box = Some(id.clone());
+            self.register_click(id, p.press_screen, p.press_t);
+            return;
+        }
+        if let Some(toggle) = p.toggle {
+            // A Shift click toggles the whole unit of the pressed shape, in place (design D2).
+            if toggle.remove {
+                self.selection.retain(|s| !toggle.shapes.contains(s));
+            } else {
+                for shape in toggle.shapes {
+                    if !self.selection.contains(&shape) {
+                        self.selection.push(shape);
+                    }
+                }
+            }
+            return;
+        }
+        if p.descend {
+            let selection = self.selection.clone();
+            self.selection = groups::click_selection(&self.doc, &selection, &id);
+        }
+        self.register_click(id, p.press_screen, p.press_t);
+    }
+
+    /// The first move past the threshold of an Alt press: the copies are inserted where the
+    /// originals are, selected, and the existing drag of the selection takes them from the press
+    /// point (`board-interaction`, design D3).
+    fn start_duplicating(&mut self, p: &Pointing) -> Option<Duplicating> {
+        let copied = p.duplicate.clone()?;
+        let inserted = self.insert_copies_of(&copied, &copying::Anchor::Offset(0.0, 0.0))?;
+        Some(Duplicating {
+            translating: self.start_translating(p.press_doc),
+            ids: inserted.ids,
+            document: inserted.document,
+            selection: p.before.clone(),
+            groups: inserted.groups,
+        })
+    }
+
+    /// The release of a duplicate drag: one step from the insertion to the drop — one `Create`
+    /// per copy at its final place, plus the groups when the insertion changed them (design D3).
+    fn finish_duplicating(&mut self, d: Duplicating) {
+        self.reparent_after_move(&d.translating);
+        let entry = self.creation_entry(&d.ids, d.groups);
+        self.history.record(entry);
+    }
+
+    /// Escape during a duplicate drag: the copies are reported removed and the document and the
+    /// selection come back exactly as they were, ids included (design D3).
+    fn cancel_duplicating(&mut self, d: Duplicating) {
+        for id in &d.ids {
+            self.dirty.insert(id.clone());
+        }
+        self.doc = d.document;
+        self.selection = d.selection;
+        self.order_dirty = true;
     }
 
     /// The shapes a plain click on `id` selects: every shape of its outermost group, or the shape
@@ -1073,6 +1205,10 @@ impl Editor {
                     self.gesture = Gesture::Canceled;
                 }
                 Gesture::Brushing(b) => self.cancel_brushing(b),
+                Gesture::Duplicating(d) => {
+                    self.cancel_duplicating(d);
+                    self.gesture = Gesture::Canceled;
+                }
                 // The press already started is canceled, so its release creates nothing.
                 Gesture::Creating(_) => {
                     self.tool = None;

@@ -76,11 +76,21 @@ pub enum Brush {
         y: f64,
         w: f64,
         h: f64,
+        /// Shift was held at the press: the shapes the region touches are added to the selection
+        /// of before the press, and the page draws its "+" next to the pointer (design D5).
+        additive: bool,
+        /// The pointer, in document coordinates: where the page draws the marker of an additive
+        /// region.
+        tip: Pt,
     },
     /// The path of the pointer from the press; the page closes it with a line back to the first
     /// point.
     Lasso {
         points: Vec<Pt>,
+        /// Shift was held at the press: the shapes the loop touches are added (design D5).
+        additive: bool,
+        /// The pointer, in document coordinates (design D5).
+        tip: Pt,
     },
 }
 

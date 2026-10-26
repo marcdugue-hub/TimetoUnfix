@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use board_model::{Fragment, Group, GroupId, Shape, ShapeId, definition};
+use board_model::{Document, Fragment, Group, GroupId, Shape, ShapeId, definition};
 
 use super::{Editor, shape_polygon};
 use crate::geometry::{Poly, Pt, polygon_bounds, pt, translate};
@@ -18,11 +18,21 @@ use crate::placement::place;
 const DUPLICATE_OFFSET: f64 = 24.0;
 
 /// Where a group of copies is put before the non-overlap rule moves it.
-enum Anchor {
+pub(super) enum Anchor {
     /// Moved by this offset from where the originals are.
     Offset(f64, f64),
     /// Moved so that the center of the box that holds the group is this document point.
     Center(Pt),
+}
+
+/// What an insertion that records no entry gives back to the gesture that made it (design D3).
+pub(super) struct Inserted {
+    /// The ids of the copies, in paint order.
+    pub ids: Vec<ShapeId>,
+    /// The groups of the document before the insertion, for the one step of the gesture.
+    pub groups: Vec<Group>,
+    /// The document as it was before the insertion, ids included: Escape gives it back whole.
+    pub document: Document,
 }
 
 impl Editor {
@@ -113,19 +123,77 @@ impl Editor {
     /// no parent among the copies. A fragment with no shape, or with a kind that has no
     /// definition, changes nothing.
     fn insert_copies(&mut self, fragment: &Fragment, anchor: &Anchor) {
+        let groups = self.doc.groups.clone();
+        let Some(ids) = self.insert_copies_unrecorded(fragment, anchor) else {
+            return;
+        };
+        // One step: the shapes and the groups together (`groups`, design D8).
+        self.history.record(self.creation_entry(&ids, groups));
+    }
+
+    /// The duplicate drag of `board-interaction` (design D3): the same copies as a duplicate, at
+    /// the place of `copied` — the closure of the set read at the press — and without an entry of
+    /// its own, so that the gesture records one step from this insertion to its drop. `None` when
+    /// the set holds no shape the document can copy.
+    pub(super) fn insert_copies_of(
+        &mut self,
+        copied: &[ShapeId],
+        anchor: &Anchor,
+    ) -> Option<Inserted> {
+        let copied: BTreeSet<ShapeId> = copied.iter().cloned().collect();
+        let closed = closure(&self.doc, &copied);
+        let fragment = self.fragment_of(&closed)?;
+        let document = self.doc.clone();
+        let groups = self.doc.groups.clone();
+        let ids = self.insert_copies_unrecorded(&fragment, anchor)?;
+        Some(Inserted {
+            ids,
+            groups,
+            document,
+        })
+    }
+
+    /// The entry that creates `ids` where the document now holds them, in paint order, plus the
+    /// `Groups` operation when the insertion changed the list (`groups`, design D8).
+    pub(super) fn creation_entry(&self, ids: &[ShapeId], groups: Vec<Group>) -> Entry {
+        let created: BTreeSet<&ShapeId> = ids.iter().collect();
+        let mut ops = Vec::with_capacity(ids.len() + 1);
+        for (index, shape) in self.doc.shapes.iter().enumerate() {
+            if created.contains(&shape.id) {
+                ops.push(Op::Create {
+                    shape: shape.clone(),
+                    index,
+                });
+            }
+        }
+        if groups != self.doc.groups {
+            ops.push(Op::Groups {
+                before: groups,
+                after: self.doc.groups.clone(),
+            });
+        }
+        Entry { ops }
+    }
+
+    /// Inserts the copies and selects them, without recording: the caller owns the one entry of
+    /// its gesture. Gives back the ids of the copies, in paint order.
+    fn insert_copies_unrecorded(
+        &mut self,
+        fragment: &Fragment,
+        anchor: &Anchor,
+    ) -> Option<Vec<ShapeId>> {
         if fragment.shapes.is_empty()
             || fragment
                 .shapes
                 .iter()
                 .any(|s| definition(&s.kind).is_none())
         {
-            return;
+            return None;
         }
 
         // 1. New ids, for the groups and for the shapes, and the parents and groups remapped to
         // them; a parent or a group outside the fragment is dropped (`groups`, design D9). The
         // new group ids come from the one counter, like the shape ids.
-        let groups_before = self.doc.groups.clone();
         let mut renamed_groups: BTreeMap<GroupId, GroupId> = BTreeMap::new();
         let mut new_groups: Vec<Group> = Vec::with_capacity(fragment.groups.len());
         for group in &fragment.groups {
@@ -201,17 +269,12 @@ impl Editor {
 
         // 4. Each copy takes its place in the paint order by the layer rank of its kind, in the
         // order of the fragment, which keeps the order of the originals among themselves.
-        let mut ops = Vec::with_capacity(copies.len());
         for copy in &copies {
             let Some(def) = definition(&copy.kind) else {
                 continue;
             };
             let index = self.paint_index(def);
             self.doc.shapes.insert(index, copy.clone());
-            ops.push(Op::Create {
-                shape: copy.clone(),
-                index,
-            });
         }
 
         // 5. A parent is kept only when the copy can have it: it is another copy, drawn before it
@@ -225,7 +288,7 @@ impl Editor {
             .enumerate()
             .map(|(i, s)| (s.id.clone(), i))
             .collect();
-        for (copy, op) in copies.iter().zip(&mut ops) {
+        for copy in copies.iter() {
             if definition(&copy.kind).is_none() {
                 continue;
             }
@@ -250,10 +313,7 @@ impl Editor {
                 crate::membership::parent_for(&self.doc, index, center)
             };
             if let Some(slot) = self.doc.find_mut(&copy.id) {
-                slot.parent = parent.clone();
-            }
-            if let Op::Create { shape, .. } = op {
-                shape.parent = parent;
+                slot.parent = parent;
             }
         }
 
@@ -287,18 +347,11 @@ impl Editor {
             })
             .map(|s| s.id.clone())
             .collect();
-        // One step: the shapes and the groups together (`groups`, design D8).
-        if groups_before != self.doc.groups {
-            ops.push(Op::Groups {
-                before: groups_before,
-                after: self.doc.groups.clone(),
-            });
-        }
-        self.history.record(Entry { ops });
         for copy in &copies {
             self.dirty.insert(copy.id.clone());
         }
         self.order_dirty = true;
+        Some(copies.iter().map(|c| c.id.clone()).collect())
     }
 }
 
