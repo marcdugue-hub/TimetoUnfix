@@ -565,6 +565,25 @@ test.describe('Same width and same height copy one side of the reference', () =>
 		expect(await boxOf(page, 'B')).toEqual({ x: 400, y: 300, w: 120, h: 44 })
 	})
 
+	test('Same width on a Turf scales its Crews', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				bar('R', undefined, 400, 300, 100, 40),
+				turf('T', 600, 400, 200, 100),
+				{ id: 'C', kind: 'crewBar', parent: 'T', x: 620, y: 420, w: 120, h: 40 },
+			],
+		})
+		await click(page, { x: 450, y: 320 })
+		expect(await selectedIds(page)).toEqual(['R'])
+		// A point of the Turf, away from the bar it holds.
+		await click(page, { x: 780, y: 480 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['R', 'T'])
+		await compose(page, 'sameWidth')
+		expect(await boxOf(page, 'T')).toEqual({ x: 600, y: 400, w: 100, h: 100 })
+		// The bar is half as wide at the same place in the Turf, and its height has not changed.
+		expect(await boxOf(page, 'C')).toEqual({ x: 610, y: 420, w: 60, h: 40 })
+	})
+
 	test('An avatar is left as it is by same width', async ({ page }) => {
 		await seed(page, {
 			shapes: [

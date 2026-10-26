@@ -35,8 +35,8 @@
 
 ## 5. Same width and same height
 
-- [ ] 5.1 Write the failing test "Same width on a Turf scales its Crews" of `selection-composition` › `Same width and same height copy one side of the reference` in `e2e/selection-composition.spec.ts`; run it and see it fail
-- [ ] 5.2 Scale the subtree of every container in `apply_target` and `footprint_at` of `crates/board-core/src/editor_compose.rs` (design D5); the test passes and every other scenario of the requirement still passes
+- [x] 5.1 Write the failing test "Same width on a Turf scales its Crews" of `selection-composition` › `Same width and same height copy one side of the reference` in `e2e/selection-composition.spec.ts`; run it and see it fail
+- [x] 5.2 Scale the subtree of every container in `apply_target` and `footprint_at` of `crates/board-core/src/editor_compose.rs` (design D5); the test passes and every other scenario of the requirement still passes
 
 ## 6. Save and open
 

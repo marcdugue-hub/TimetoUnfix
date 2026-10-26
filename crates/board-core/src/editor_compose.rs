@@ -17,7 +17,7 @@ use crate::geometry::{
 use crate::groups::Unit;
 use crate::history::Entry;
 use crate::input::{ComposeCommand, TextMin};
-use crate::membership::{base_owner, children_of, descendants_of, is_base};
+use crate::membership::{base_owner, descendants_of, is_base};
 use crate::resize::{Rect, Scale};
 
 /// One polygon of a footprint, with the bounds that reject most pairs before the full test.
@@ -45,9 +45,10 @@ impl Editor {
         let Some(plan) = plan(&self.doc, &selection, command, text_mins) else {
             return;
         };
-        // Every shape the command may change: the shapes of the selection, the members of every
-        // selected Base, and the members of the Bases held by a selected group, which the group
-        // carries. Deduplicated by id, since a selected member of a selected Base is in both sets.
+        // Every shape the command may change: the shapes of the selection, everything the
+        // selected containers hold, and the same for the containers held by a selected group,
+        // which the group carries. Deduplicated by id, since a selected member of a selected
+        // container is in both sets.
         let mut before: BTreeMap<ShapeId, Shape> = BTreeMap::new();
         let snapshot = |editor: &Editor, ids: &[ShapeId], before: &mut BTreeMap<ShapeId, Shape>| {
             for id in ids {
@@ -55,13 +56,8 @@ impl Editor {
                     continue;
                 };
                 before.insert(shape.id.clone(), shape.clone());
-                if is_base(shape) {
-                    for member in children_of(&editor.doc, &shape.id) {
-                        before.insert(member.id.clone(), member.clone());
-                    }
-                }
-                // A command that moves a container carries everything it contains: every shape
-                // of the subtree is part of the step, even when the resize leaves it in place.
+                // A command that moves a container carries everything it contains; a resize
+                // scales it at every depth (nested-copy-resize, design D5).
                 for held in descendants_of(&editor.doc, &shape.id) {
                     before.insert(held.id.clone(), held.clone());
                 }
@@ -263,22 +259,14 @@ impl Editor {
             let Some(shape) = self.doc.find(&id).cloned() else {
                 continue;
             };
-            let (members, rest) = self.subtree(&id);
+            let held = self.subtree(&id);
             let scale_members = self.doc.settings.scale_members;
             // Every Base still to be placed, this one included, is not an obstacle yet.
             let skip = pending.clone();
             let fixed = self.fixed_parts(&skip, exempt.get(&id));
             let blocked = |v: f64| {
                 let next = axis.at(target.before, v);
-                let polys = footprint_at(
-                    &shape,
-                    &members,
-                    &rest,
-                    target.before,
-                    next,
-                    axis,
-                    scale_members,
-                );
+                let polys = footprint_at(&shape, &held, target.before, next, axis, scale_members);
                 hits(&with_bounds(polys), &fixed, CLAMP_TOLERANCE)
             };
             let accepted = farthest_free_scalar(axis.value(target.before), to, blocked);
@@ -350,12 +338,12 @@ impl Editor {
                 &unit.iter().map(|id| (*id).clone()).collect(),
                 Some(&exempt),
             );
-            let (members, rest) = self.subtree(id);
+            let held = self.subtree(id);
             let start = box_of(base);
             let from = axis.value(start);
             let blocked = |v: f64| {
                 let next = axis.at(start, v);
-                let polys = footprint_at(base, &members, &rest, start, next, axis, false);
+                let polys = footprint_at(base, &held, start, next, axis, false);
                 hits(&with_bounds(polys), &fixed, CLAMP_TOLERANCE)
             };
             let accepted = farthest_free_scalar(from, from + delta, blocked);
@@ -405,16 +393,16 @@ impl Editor {
         parts
     }
 
-    /// Puts one shape at its target box and carries the members of a Base with it: the same offset
-    /// when it moves, the scaling of `shape-resize` when its size changes and the member scaling
-    /// setting is on, nothing when it is off. The reference is never a target, so it never moves.
+    /// Puts one shape at its target box and carries what it holds with it: the same offset when it
+    /// moves, the scaling of `shape-resize` at every depth when its size changes and the member
+    /// scaling setting is on, nothing when it is off. The reference is never a target, so it never
+    /// moves.
     fn apply_target(&mut self, id: &ShapeId, before: Rect, after: Rect) {
         let scale_members = self.doc.settings.scale_members;
         let contains = self
             .doc
             .find(id)
             .is_some_and(|s| definition(&s.kind).is_some_and(|d| d.role.contains));
-        let base = self.doc.find(id).is_some_and(is_base);
         let Some(shape) = self.doc.find_mut(id) else {
             return;
         };
@@ -426,16 +414,13 @@ impl Editor {
         let moved = after.x != before.x || after.y != before.y;
         let resized = after.w != before.w || after.h != before.h;
         let scale = Scale::between(before, after);
-        // A move carries the whole subtree; a resize scales the children of a Base and leaves what
-        // they contain in place (`nested-copy-resize` will scale the subtree).
-        let scaling = resized && base && scale_members;
+        // A move carries the whole subtree; a resize scales every container's subtree, a
+        // factor of 1 on the side the command does not change (design D5).
+        let scaling = resized && scale_members;
         let (dx, dy) = (after.x - before.x, after.y - before.y);
         let held: Vec<Shape> = descendants_of(&self.doc, id).cloned().collect();
         for held in held {
             let b = if scaling {
-                if held.parent.as_ref() != Some(id) {
-                    continue;
-                }
                 member_box(&held, before, after, scale)
             } else if moved {
                 Rect {
@@ -453,15 +438,10 @@ impl Editor {
         }
     }
 
-    /// The children and the deeper descendants of a Base, in paint order: a move carries both, a
-    /// resize scales the children and leaves the rest in place.
-    fn subtree(&self, id: &ShapeId) -> (Vec<Shape>, Vec<Shape>) {
-        let children: Vec<Shape> = children_of(&self.doc, id).cloned().collect();
-        let rest: Vec<Shape> = descendants_of(&self.doc, id)
-            .filter(|s| s.parent.as_ref() != Some(id))
-            .cloned()
-            .collect();
-        (children, rest)
+    /// Everything a container holds, at every depth, in paint order: a move carries all of it and
+    /// a resize scales all of it.
+    fn subtree(&self, id: &ShapeId) -> Vec<Shape> {
+        descendants_of(&self.doc, id).cloned().collect()
     }
 }
 
@@ -530,13 +510,12 @@ fn footprint(doc: &Document, base: &Shape) -> Vec<Poly> {
     polys
 }
 
-/// The footprint of a Base at a candidate box: the members follow by the same offset when the Base
-/// moves, and by the scaling of `shape-resize` when its size changes and the setting is on; with
-/// the setting off they keep the size and the place they have.
+/// The footprint of a Base at a candidate box: everything it holds follows by the same offset when
+/// the Base moves, and by the scaling of `shape-resize` at every depth when its size changes and
+/// the setting is on; with the setting off it keeps the size and the place it has.
 fn footprint_at(
     base: &Shape,
-    members: &[Shape],
-    rest: &[Shape],
+    held: &[Shape],
     before: Rect,
     next: Rect,
     axis: Axis,
@@ -546,7 +525,7 @@ fn footprint_at(
     match axis {
         Axis::X | Axis::Y => {
             let (dx, dy) = (next.x - before.x, next.y - before.y);
-            for member in members.iter().chain(rest) {
+            for member in held {
                 let b = Rect {
                     x: member.x + dx,
                     y: member.y + dy,
@@ -556,19 +535,14 @@ fn footprint_at(
             }
         }
         Axis::W | Axis::H => {
-            if scale_members {
-                let scale = Scale::between(before, next);
-                for member in members {
-                    polys.push(poly_at(member, member_box(member, before, next, scale)));
-                }
-            } else {
-                for member in members {
-                    polys.push(poly_at(member, box_of(member)));
-                }
-            }
-            // The deeper descendants keep their size and their place, but they count.
-            for member in rest {
-                polys.push(poly_at(member, box_of(member)));
+            let scale = Scale::between(before, next);
+            for member in held {
+                let b = if scale_members {
+                    member_box(member, before, next, scale)
+                } else {
+                    box_of(member)
+                };
+                polys.push(poly_at(member, b));
             }
         }
     }
