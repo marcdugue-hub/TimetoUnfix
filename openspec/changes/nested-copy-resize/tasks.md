@@ -51,11 +51,11 @@
 
 ## 8. Whole suite and fixtures
 
-- [ ] 8.1 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core` and `npm run test:unit`; all pass with no warning
-- [ ] 8.2 Run `npx playwright test e2e/replay-fixtures.spec.ts --project=chromium`; regenerate only a recorded scenario whose behavior this change legitimately alters, with `UPDATE_FIXTURES=1` and `-g "<scenario>"`, and commit the diff with the reason
-- [ ] 8.3 Run the whole `npm run test:e2e` (on a port of your own if 5173 serves another checkout) and check that no other test changed
+- [x] 8.1 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core` and `npm run test:unit`; all pass with no warning
+- [x] 8.2 Run `npx playwright test e2e/replay-fixtures.spec.ts --project=chromium`; regenerate only a recorded scenario whose behavior this change legitimately alters, with `UPDATE_FIXTURES=1` and `-g "<scenario>"`, and commit the diff with the reason
+- [x] 8.3 Run the whole `npm run test:e2e` (on a port of your own if 5173 serves another checkout) and check that no other test changed
 
 ## 9. Decision record and review
 
-- [ ] 9.1 Write `docs/decisions/0029-nested-copy-resize.md` (the subtree copy, the sanitized pasted parent, the flat scaling with the gesture's factors and its minimum convention, nothing shell-dependent) and add its row to `docs/decisions/README.md`
-- [ ] 9.2 Re-run `openspec validate nested-copy-resize`, read `git diff main --stat`, and commit the whole change in Conventional Commits
+- [x] 9.1 Write `docs/decisions/0029-nested-copy-resize.md` (the subtree copy, the sanitized pasted parent, the flat scaling with the gesture's factors and its minimum convention, nothing shell-dependent) and add its row to `docs/decisions/README.md`
+- [x] 9.2 Re-run `openspec validate nested-copy-resize`, read `git diff main --stat`, and commit the whole change in Conventional Commits

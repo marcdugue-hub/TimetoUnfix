@@ -105,3 +105,13 @@ Nobody can answer questions during the run; each of these is the simplest readin
 - **An "unknown parent" covers every parent the copy cannot have** (not in the copy, later in the paint order, a kind that cannot contain, a loop), because the invariant matters to every other rule and the visible result is the same: the place rule (D2).
 - **The save-and-open scenario lives in `document-file`'s "Opening a document in a new window"**, the requirement that already states what an opened document equals.
 - **The subtree is snapshotted even when the member scaling is off**, so the clamp and Escape behave the same whatever the setting, and a mid-gesture change of the switch cannot split one gesture into two rules (the setting is read once at the press, as `base-resize` did).
+
+## Choices made during apply
+
+Nobody can answer questions during the run; each of these is the simplest reading consistent with this design.
+
+- **The pure cases of D4 are tested through the editor.** Task 4.1 asked for `resize.rs` "or a new module"; the arithmetic of the flat walk is the three pure functions `resize.rs` already has (`scale_box`, `scale_fixed_center`, `scale_member`), and what is new is that the gesture applies them at every depth. The three cases (a descendant at depth two, a descendant that cannot be resized, a descendant at its minimum) are therefore black-box cases in `crates/board-core/tests/resize.rs`, where they were red before the gesture changed, and no module was added.
+- **The guides ignore the whole subtree.** `resize_refs` excluded the direct children of a Base before; it now excludes every snapshot of the gesture, at every depth (D4 says the gesture carries them). Keeping a descendant as a reference would let a guide snap an edge of the container to a shape it is moving.
+- **The save-and-open scenario puts the tree at the top-left corner of its Turf.** An opened document recomputes its parents in memory (nested-containment, D3), and the copy of a Turf sits 24 units down and right of it: a Crew whose centre falls inside the copy would come back under the copy. The scenario states that a copied tree survives, so it places the tree where the recomputation gives the saved parents back; the rule itself is `nested-containment`'s and is not changed here.
+- **The order of the brief was kept, so the e2e tests of sections 2, 3 and 7 were written after the core they drive.** They passed on their first run; the red state they need was shown by restoring the previous `editor_copy.rs` and `editor_resize.rs` (8 of the 11 new clipboard tests, and all four new resize tests, fail against it). The `cargo test` cases of section 1 and section 4 were written and seen failing before the code, as the tasks asked.
+
