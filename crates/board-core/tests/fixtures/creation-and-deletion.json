@@ -18,8 +18,8 @@
   "log": [
     {
       "type": "setTool",
-      "kind": "base",
-      "t": 284.60000002384186
+      "kind": "baseStronglyAligned",
+      "t": 1240.6999999955297
     },
     {
       "type": "pointerDown",
@@ -33,7 +33,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 298.60000002384186
+      "t": 1256.3999999985099
     },
     {
       "type": "pointerUp",
@@ -47,12 +47,12 @@
         "meta": false,
         "accel": false
       },
-      "t": 298.7000000476837
+      "t": 1256.3999999985099
     },
     {
       "type": "setTool",
-      "kind": "base",
-      "t": 363.10000002384186
+      "kind": "baseStronglyAligned",
+      "t": 1318.8999999985099
     },
     {
       "type": "pointerDown",
@@ -66,7 +66,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 367.2000000476837
+      "t": 1334.5
     },
     {
       "type": "pointerUp",
@@ -80,12 +80,12 @@
         "meta": false,
         "accel": false
       },
-      "t": 367.2000000476837
+      "t": 1334.5
     },
     {
       "type": "setTool",
       "kind": "crewBar",
-      "t": 394.80000001192093
+      "t": 1384.5
     },
     {
       "type": "pointerDown",
@@ -99,7 +99,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 399.10000002384186
+      "t": 1398.5
     },
     {
       "type": "pointerUp",
@@ -113,12 +113,12 @@
         "meta": false,
         "accel": false
       },
-      "t": 399.2000000476837
+      "t": 1398.5
     },
     {
       "type": "setTool",
-      "kind": "turf",
-      "t": 428.4000000357628
+      "kind": "turfTeamOfTeams",
+      "t": 1432
     },
     {
       "type": "pointerDown",
@@ -132,7 +132,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 432.2000000476837
+      "t": 1442.7999999970198
     },
     {
       "type": "pointerUp",
@@ -146,7 +146,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 432.2000000476837
+      "t": 1442.7999999970198
     },
     {
       "type": "pointerDown",
@@ -160,7 +160,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 436.5
+      "t": 1458.8999999985099
     },
     {
       "type": "pointerUp",
@@ -174,7 +174,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 436.5
+      "t": 1458.8999999985099
     },
     {
       "type": "keyDown",
@@ -186,7 +186,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 438.5
+      "t": 1473.6999999955297
     },
     {
       "type": "keyUp",
@@ -198,7 +198,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 440.5
+      "t": 1479.8999999985099
     },
     {
       "type": "keyDown",
@@ -210,7 +210,7 @@
         "meta": true,
         "accel": true
       },
-      "t": 442.9000000357628
+      "t": 1485.6000000014901
     },
     {
       "type": "keyDown",
@@ -222,7 +222,7 @@
         "meta": true,
         "accel": true
       },
-      "t": 443.5
+      "t": 1486
     },
     {
       "type": "keyUp",
@@ -234,79 +234,7 @@
         "meta": true,
         "accel": true
       },
-      "t": 444.10000002384186
-    },
-    {
-      "type": "keyUp",
-      "key": "Meta",
-      "mods": {
-        "shift": false,
-        "alt": false,
-        "ctrl": false,
-        "meta": false,
-        "accel": false
-      },
-      "t": 444.30000001192093
-    },
-    {
-      "type": "keyDown",
-      "key": "Meta",
-      "mods": {
-        "shift": false,
-        "alt": false,
-        "ctrl": false,
-        "meta": true,
-        "accel": true
-      },
-      "t": 447
-    },
-    {
-      "type": "keyDown",
-      "key": "Shift",
-      "mods": {
-        "shift": true,
-        "alt": false,
-        "ctrl": false,
-        "meta": true,
-        "accel": true
-      },
-      "t": 447.30000001192093
-    },
-    {
-      "type": "keyDown",
-      "key": "z",
-      "mods": {
-        "shift": true,
-        "alt": false,
-        "ctrl": false,
-        "meta": true,
-        "accel": true
-      },
-      "t": 447.5
-    },
-    {
-      "type": "keyUp",
-      "key": "z",
-      "mods": {
-        "shift": true,
-        "alt": false,
-        "ctrl": false,
-        "meta": true,
-        "accel": true
-      },
-      "t": 447.80000001192093
-    },
-    {
-      "type": "keyUp",
-      "key": "Shift",
-      "mods": {
-        "shift": false,
-        "alt": false,
-        "ctrl": false,
-        "meta": true,
-        "accel": true
-      },
-      "t": 448.10000002384186
+      "t": 1486.5
     },
     {
       "type": "keyUp",
@@ -318,15 +246,87 @@
         "meta": false,
         "accel": false
       },
-      "t": 448.60000002384186
+      "t": 1486.8999999985099
+    },
+    {
+      "type": "keyDown",
+      "key": "Meta",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1491.8999999985099
+    },
+    {
+      "type": "keyDown",
+      "key": "Shift",
+      "mods": {
+        "shift": true,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1492.1000000014901
+    },
+    {
+      "type": "keyDown",
+      "key": "z",
+      "mods": {
+        "shift": true,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1492.5
+    },
+    {
+      "type": "keyUp",
+      "key": "z",
+      "mods": {
+        "shift": true,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1492.8999999985099
+    },
+    {
+      "type": "keyUp",
+      "key": "Shift",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1493.1000000014901
+    },
+    {
+      "type": "keyUp",
+      "key": "Meta",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1493.2999999970198
     }
   ],
   "expected": {
     "document": {
       "shapes": [
         {
-          "id": "base-0",
-          "kind": "base",
+          "id": "baseStronglyAligned-0",
+          "kind": "baseStronglyAligned",
           "x": 532,
           "y": 100,
           "w": 416,
@@ -334,8 +334,8 @@
           "rotation": 0
         },
         {
-          "id": "base-1",
-          "kind": "base",
+          "id": "baseStronglyAligned-1",
+          "kind": "baseStronglyAligned",
           "x": 892,
           "y": 450,
           "w": 416,
@@ -343,8 +343,8 @@
           "rotation": 0
         },
         {
-          "id": "turf-3",
-          "kind": "turf",
+          "id": "turfTeamOfTeams-3",
+          "kind": "turfTeamOfTeams",
           "x": 503.5,
           "y": 644,
           "w": 393,
@@ -353,7 +353,13 @@
         }
       ],
       "settings": {
-        "nonOverlap": true
+        "nonOverlap": true,
+        "memberNonOverlap": true,
+        "scaleMembers": true,
+        "shadows": true,
+        "grid": false,
+        "snap": false,
+        "guides": true
       },
       "nextId": 4,
       "assets": []

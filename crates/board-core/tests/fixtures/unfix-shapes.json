@@ -27,7 +27,7 @@
     {
       "type": "setTool",
       "kind": "forumRegional",
-      "t": 424.79999999701977
+      "t": 578.5
     },
     {
       "type": "pointerDown",
@@ -41,7 +41,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 440.79999999701977
+      "t": 592.3999999985099
     },
     {
       "type": "pointerUp",
@@ -55,12 +55,12 @@
         "meta": false,
         "accel": false
       },
-      "t": 440.8999999985099
+      "t": 592.3999999985099
     },
     {
       "type": "setTool",
       "kind": "crewPlatform",
-      "t": 490.3999999985099
+      "t": 662.1000000014901
     },
     {
       "type": "pointerDown",
@@ -74,7 +74,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 500.0999999977648
+      "t": 675.6000000014901
     },
     {
       "type": "pointerUp",
@@ -88,12 +88,12 @@
         "meta": false,
         "accel": false
       },
-      "t": 500.19999999925494
+      "t": 675.6000000014901
     },
     {
       "type": "setTool",
-      "kind": "turf",
-      "t": 540
+      "kind": "turfTeamOfTeams",
+      "t": 727.3999999985099
     },
     {
       "type": "pointerDown",
@@ -107,7 +107,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 550
+      "t": 741.5
     },
     {
       "type": "pointerUp",
@@ -121,12 +121,12 @@
         "meta": false,
         "accel": false
       },
-      "t": 550
+      "t": 741.5
     },
     {
       "type": "setTool",
       "kind": "baseStronglyAligned",
-      "t": 590.3999999985099
+      "t": 792.1000000014901
     },
     {
       "type": "pointerDown",
@@ -140,7 +140,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 604.7999999970198
+      "t": 804.8999999985099
     },
     {
       "type": "pointerUp",
@@ -154,7 +154,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 605
+      "t": 804.8999999985099
     },
     {
       "type": "pointerDown",
@@ -168,7 +168,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 625.1999999992549
+      "t": 834.1000000014901
     },
     {
       "type": "pointerUp",
@@ -182,7 +182,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 625.1999999992549
+      "t": 834.1000000014901
     },
     {
       "type": "keyDown",
@@ -194,13 +194,13 @@
         "meta": false,
         "accel": false
       },
-      "t": 629.1999999992549
+      "t": 845.6000000014901
     },
     {
       "type": "commitText",
       "text": "Ops",
       "minHeight": 0,
-      "t": 684
+      "t": 891.3000000044703
     },
     {
       "type": "keyUp",
@@ -212,7 +212,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 688.8999999985099
+      "t": 899.3999999985099
     },
     {
       "type": "pointerDown",
@@ -226,7 +226,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 706.8999999985099
+      "t": 928.2000000029802
     },
     {
       "type": "pointerMove",
@@ -239,7 +239,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 710.0999999977648
+      "t": 931.2000000029802
     },
     {
       "type": "pointerMove",
@@ -252,7 +252,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 722.2999999970198
+      "t": 941.3999999985099
     },
     {
       "type": "pointerMove",
@@ -265,7 +265,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 738.6999999992549
+      "t": 967.8999999985099
     },
     {
       "type": "pointerMove",
@@ -278,7 +278,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 756.8999999985099
+      "t": 973.1000000014901
     },
     {
       "type": "pointerMove",
@@ -291,7 +291,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 772.2999999970198
+      "t": 990.8999999985099
     },
     {
       "type": "pointerMove",
@@ -304,7 +304,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 788
+      "t": 1011
     },
     {
       "type": "pointerMove",
@@ -317,7 +317,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 809.5
+      "t": 1024.8999999985099
     },
     {
       "type": "pointerMove",
@@ -330,7 +330,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 822.6999999992549
+      "t": 1040.5
     },
     {
       "type": "pointerMove",
@@ -343,7 +343,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 839.5
+      "t": 1060
     },
     {
       "type": "pointerMove",
@@ -356,7 +356,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 856.1999999992549
+      "t": 1074.3000000044703
     },
     {
       "type": "pointerMove",
@@ -369,7 +369,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 872.6999999992549
+      "t": 1094.2000000029802
     },
     {
       "type": "pointerMove",
@@ -382,7 +382,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 889.2999999970198
+      "t": 1107.3000000044703
     },
     {
       "type": "pointerUp",
@@ -396,7 +396,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 908.5999999977648
+      "t": 1129.8999999985099
     },
     {
       "type": "pointerDown",
@@ -410,7 +410,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 925.2999999970198
+      "t": 1161.1000000014901
     },
     {
       "type": "pointerMove",
@@ -423,7 +423,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 929.8999999985099
+      "t": 1163.8000000044703
     },
     {
       "type": "pointerMove",
@@ -436,7 +436,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 939.2999999970198
+      "t": 1177.6000000014901
     },
     {
       "type": "pointerMove",
@@ -449,7 +449,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 955.8999999985099
+      "t": 1191.6000000014901
     },
     {
       "type": "pointerMove",
@@ -462,7 +462,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 973.5
+      "t": 1206.2000000029802
     },
     {
       "type": "pointerMove",
@@ -475,7 +475,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 989.2999999970198
+      "t": 1226.5
     },
     {
       "type": "pointerMove",
@@ -488,7 +488,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1006.1999999992549
+      "t": 1241.2000000029802
     },
     {
       "type": "pointerMove",
@@ -501,7 +501,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1023.5999999977648
+      "t": 1257.6000000014901
     },
     {
       "type": "pointerMove",
@@ -514,7 +514,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1045.699999999255
+      "t": 1276.7000000029802
     },
     {
       "type": "pointerMove",
@@ -527,7 +527,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1056
+      "t": 1293.8000000044703
     },
     {
       "type": "pointerMove",
@@ -540,7 +540,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1072.5999999977648
+      "t": 1306.8000000044703
     },
     {
       "type": "pointerMove",
@@ -553,7 +553,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1089.3999999985099
+      "t": 1326.6000000014901
     },
     {
       "type": "pointerMove",
@@ -566,7 +566,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1106.0999999977648
+      "t": 1341.6000000014901
     },
     {
       "type": "pointerUp",
@@ -580,12 +580,12 @@
         "meta": false,
         "accel": false
       },
-      "t": 1124.8999999985099
+      "t": 1362.5
     },
     {
       "type": "setMemberNonOverlap",
       "enabled": false,
-      "t": 1157
+      "t": 1411.3999999985099
     },
     {
       "type": "pointerDown",
@@ -599,7 +599,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1190.3999999985099
+      "t": 1442.1000000014901
     },
     {
       "type": "pointerMove",
@@ -612,7 +612,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1193.8999999985099
+      "t": 1445.6000000014901
     },
     {
       "type": "pointerMove",
@@ -625,7 +625,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1205.7999999970198
+      "t": 1462.3999999985099
     },
     {
       "type": "pointerMove",
@@ -638,7 +638,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1222.699999999255
+      "t": 1477.2000000029802
     },
     {
       "type": "pointerMove",
@@ -651,7 +651,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1239.5999999977648
+      "t": 1487.8000000044703
     },
     {
       "type": "pointerMove",
@@ -664,7 +664,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1256.0999999977648
+      "t": 1510.2000000029802
     },
     {
       "type": "pointerMove",
@@ -677,7 +677,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1272.699999999255
+      "t": 1522.8000000044703
     },
     {
       "type": "pointerMove",
@@ -690,7 +690,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1290.0999999977648
+      "t": 1545.3000000044703
     },
     {
       "type": "pointerMove",
@@ -703,7 +703,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1305.699999999255
+      "t": 1559.7000000029802
     },
     {
       "type": "pointerMove",
@@ -716,7 +716,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1322.5999999977648
+      "t": 1576.5
     },
     {
       "type": "pointerMove",
@@ -729,7 +729,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1340.199999999255
+      "t": 1594.2000000029802
     },
     {
       "type": "pointerMove",
@@ -742,7 +742,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1356.2999999970198
+      "t": 1606.2000000029802
     },
     {
       "type": "pointerMove",
@@ -755,7 +755,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1372.199999999255
+      "t": 1627.6000000014901
     },
     {
       "type": "pointerUp",
@@ -769,12 +769,12 @@
         "meta": false,
         "accel": false
       },
-      "t": 1392.7999999970198
+      "t": 1643.6000000014901
     },
     {
       "type": "setMemberNonOverlap",
       "enabled": true,
-      "t": 1423.699999999255
+      "t": 1672.6000000014901
     },
     {
       "type": "keyDown",
@@ -786,7 +786,7 @@
         "meta": true,
         "accel": true
       },
-      "t": 1432.7999999970198
+      "t": 1683.3000000044703
     },
     {
       "type": "keyDown",
@@ -798,7 +798,7 @@
         "meta": true,
         "accel": true
       },
-      "t": 1433.5
+      "t": 1683.7000000029802
     },
     {
       "type": "keyUp",
@@ -810,55 +810,7 @@
         "meta": true,
         "accel": true
       },
-      "t": 1434
-    },
-    {
-      "type": "keyUp",
-      "key": "Meta",
-      "mods": {
-        "shift": false,
-        "alt": false,
-        "ctrl": false,
-        "meta": false,
-        "accel": false
-      },
-      "t": 1434.5
-    },
-    {
-      "type": "keyDown",
-      "key": "Meta",
-      "mods": {
-        "shift": false,
-        "alt": false,
-        "ctrl": false,
-        "meta": true,
-        "accel": true
-      },
-      "t": 1440
-    },
-    {
-      "type": "keyDown",
-      "key": "z",
-      "mods": {
-        "shift": false,
-        "alt": false,
-        "ctrl": false,
-        "meta": true,
-        "accel": true
-      },
-      "t": 1440.5
-    },
-    {
-      "type": "keyUp",
-      "key": "z",
-      "mods": {
-        "shift": false,
-        "alt": false,
-        "ctrl": false,
-        "meta": true,
-        "accel": true
-      },
-      "t": 1441
+      "t": 1689.3000000044703
     },
     {
       "type": "keyUp",
@@ -870,7 +822,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1441.3999999985099
+      "t": 1690.3000000044703
     },
     {
       "type": "keyDown",
@@ -882,7 +834,55 @@
         "meta": true,
         "accel": true
       },
-      "t": 1446.5999999977648
+      "t": 1695.8000000044703
+    },
+    {
+      "type": "keyDown",
+      "key": "z",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1696.1000000014901
+    },
+    {
+      "type": "keyUp",
+      "key": "z",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1701.8000000044703
+    },
+    {
+      "type": "keyUp",
+      "key": "Meta",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1702.3999999985099
+    },
+    {
+      "type": "keyDown",
+      "key": "Meta",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1707.2000000029802
     },
     {
       "type": "keyDown",
@@ -894,7 +894,7 @@
         "meta": true,
         "accel": true
       },
-      "t": 1447.199999999255
+      "t": 1707.8999999985099
     },
     {
       "type": "keyDown",
@@ -906,7 +906,7 @@
         "meta": true,
         "accel": true
       },
-      "t": 1447.3999999985099
+      "t": 1708.1000000014901
     },
     {
       "type": "keyUp",
@@ -918,7 +918,7 @@
         "meta": true,
         "accel": true
       },
-      "t": 1447.8999999985099
+      "t": 1714
     },
     {
       "type": "keyUp",
@@ -930,7 +930,7 @@
         "meta": true,
         "accel": true
       },
-      "t": 1448.2999999970198
+      "t": 1714.6000000014901
     },
     {
       "type": "keyUp",
@@ -942,7 +942,7 @@
         "meta": false,
         "accel": false
       },
-      "t": 1448.5
+      "t": 1714.7000000029802
     }
   ],
   "expected": {
@@ -986,8 +986,8 @@
           "rotation": 0
         },
         {
-          "id": "turf-2",
-          "kind": "turf",
+          "id": "turfTeamOfTeams-2",
+          "kind": "turfTeamOfTeams",
           "x": 703.5,
           "y": 564,
           "w": 393,
@@ -1008,7 +1008,12 @@
       ],
       "settings": {
         "nonOverlap": true,
-        "memberNonOverlap": true
+        "memberNonOverlap": true,
+        "scaleMembers": true,
+        "shadows": true,
+        "grid": false,
+        "snap": false,
+        "guides": true
       },
       "nextId": 4,
       "assets": []
