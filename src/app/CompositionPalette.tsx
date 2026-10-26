@@ -2,6 +2,7 @@ import { type CSSProperties, useEffect, useLayoutEffect, useRef } from 'react'
 import type { ComposeCommand } from '../core-pkg/board'
 import type { Key } from '../i18n'
 import type { CompositionSession } from './board/gateway'
+import { groupButton } from './composition'
 import { IconButton, UiIcon } from './IconButton'
 import { clearOfZoomCluster } from './zoom'
 
@@ -50,14 +51,16 @@ const BAR: CSSProperties = {
  * The composition palette (selection-composition, design D8; `groups`, design D6): eight icon
  * buttons above the bounding box of the selection, or below it when there is no room, in screen
  * pixels so that its size does not follow the zoom, and kept inside the board. With two or more
- * units it adds Group, then Ungroup when the selection holds a selected group; with one selected
- * group it shows Ungroup only. It decides no rule: every button sends one command to the gateway
- * and the core makes the one history entry. A press on a button keeps the focus on the board, so
- * that the keys of the board still work.
+ * units it adds the one Group/Ungroup button, after the eight commands; with exactly one selected
+ * group it shows that button alone. The button shows Ungroup for one selected group and Group
+ * otherwise (`composition.ts`, design D4). It decides no other rule: every button sends one command
+ * to the gateway and the core makes the one history entry. A press on a button keeps the focus on
+ * the board, so that the keys of the board still work.
  */
 export function CompositionPalette({ session, t, onCommand, onGroup, onUngroup }: Props) {
 	const { anchor } = session
 	const ref = useRef<HTMLDivElement>(null)
+	const state = groupButton(session.units, session.groups)
 
 	// Placed after each render from its measured size: above the selection, below when there is no
 	// room, and inside the board.
@@ -117,26 +120,15 @@ export function CompositionPalette({ session, t, onCommand, onGroup, onUngroup }
 						<UiIcon name={icon} />
 					</IconButton>
 				))}
-			{session.units >= 2 && (
-				<IconButton
-					label={t('compose.group')}
-					testId="compose-group"
-					onMouseDown={keepFocus}
-					onClick={onGroup}
-				>
-					<UiIcon name="ui-compose-group" />
-				</IconButton>
-			)}
-			{session.groups >= 1 && (
-				<IconButton
-					label={t('compose.ungroup')}
-					testId="compose-ungroup"
-					onMouseDown={keepFocus}
-					onClick={onUngroup}
-				>
-					<UiIcon name="ui-compose-ungroup" />
-				</IconButton>
-			)}
+			<IconButton
+				label={t(state === 'ungroup' ? 'compose.ungroup' : 'compose.group')}
+				testId={`compose-${state}`}
+				onMouseDown={keepFocus}
+				onClick={state === 'ungroup' ? onUngroup : onGroup}
+				data-state={state}
+			>
+				<UiIcon name={`ui-compose-${state}`} />
+			</IconButton>
 		</div>
 	)
 }
