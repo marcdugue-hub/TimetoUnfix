@@ -38,8 +38,8 @@ import {
 	toScreen,
 	turf,
 	undo,
-	watchClipboard,
 	WORLD,
+	watchClipboard,
 	wheel,
 } from './helpers'
 
@@ -1185,7 +1185,11 @@ test.describe('Camera', () => {
 
 /** A Base `A` holding the Crew bar `C`, and the free Turf `T`. */
 const SELECT_ALL_WORLD: Document = {
-	shapes: [base('A', 100, 100, 400, 400), bar('C', 'A', 150, 180, 200, 40), turf('T', 700, 500, 200, 100)],
+	shapes: [
+		base('A', 100, 100, 400, 400),
+		bar('C', 'A', 150, 180, 200, 40),
+		turf('T', 700, 500, 200, 100),
+	],
 	settings: { nonOverlap: true },
 }
 

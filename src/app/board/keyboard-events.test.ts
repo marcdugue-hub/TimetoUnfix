@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { type KeyTarget, boardOwnsKeyEvent } from './keyboard-events'
+import { boardOwnsKeyEvent, type KeyTarget } from './keyboard-events'
 
 /** The board itself: the SVG, or anything else that is not a control of the page. */
 const board: KeyTarget = { tagName: 'svg' }
@@ -29,19 +29,16 @@ describe('The keys the board owns', () => {
 		for (const tagName of ['INPUT', 'TEXTAREA', 'SELECT', 'input', 'textarea'])
 			expect(boardOwnsKeyEvent({ tagName }, 'a', true), tagName).toBe(false)
 		for (const key of [...ARROWS, 'a']) {
-			expect(
-				boardOwnsKeyEvent({ tagName: 'DIV', isContentEditable: true }, key, true),
-				key,
-			).toBe(false)
+			expect(boardOwnsKeyEvent({ tagName: 'DIV', isContentEditable: true }, key, true), key).toBe(
+				false,
+			)
 		}
 
 		// A control of the page that has its own keys keeps them: a button, a menu entry, a
 		// dialog, the text toolbar and the link field (a `data-text-ui` control).
 		for (const selector of CONTROLS) {
 			for (const key of [...ARROWS, 'a']) {
-				expect(boardOwnsKeyEvent(inside(selector), key, true), `${selector} ${key}`).toBe(
-					false,
-				)
+				expect(boardOwnsKeyEvent(inside(selector), key, true), `${selector} ${key}`).toBe(false)
 			}
 		}
 

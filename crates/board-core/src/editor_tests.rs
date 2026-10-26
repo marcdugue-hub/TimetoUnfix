@@ -4292,10 +4292,18 @@ fn an_arrow_press_stops_at_contact() {
     click(&mut e, A_OUTLINE.0, A_OUTLINE.1);
     assert_eq!(sel(&e), ["A"]);
     key(&mut e, "ArrowRight", mods());
-    assert_eq!(pos(&e, "A"), (101.0, 100.0), "the first press reaches contact");
+    assert_eq!(
+        pos(&e, "A"),
+        (101.0, 100.0),
+        "the first press reaches contact"
+    );
     key(&mut e, "ArrowRight", mods());
     let a = get(&e, "A");
-    assert!((a.x - 101.0).abs() < 1e-6, "the second press stops at {}", a.x);
+    assert!(
+        (a.x - 101.0).abs() < 1e-6,
+        "the second press stops at {}",
+        a.x
+    );
     assert!(!footprints_overlap(&e, "A", "B"));
     assert_eq!(e.undo_count(), 1, "the blocked press records nothing");
 }
@@ -4458,8 +4466,16 @@ fn another_center_starts_the_cascade_again() {
     let at_other = sel(&e)[0].to_owned();
     paste_at(&mut e, &fragment, 1300.0, 900.0);
     let back = sel(&e)[0].to_owned();
-    assert_eq!(pos(&e, &at_other), (1450.0, 880.0), "a new centre, no offset");
-    assert_eq!(pos(&e, &back), (1250.0, 880.0), "the first centre starts again");
+    assert_eq!(
+        pos(&e, &at_other),
+        (1450.0, 880.0),
+        "a new centre, no offset"
+    );
+    assert_eq!(
+        pos(&e, &back),
+        (1250.0, 880.0),
+        "the first centre starts again"
+    );
 }
 
 #[test]
@@ -4473,7 +4489,11 @@ fn another_content_resets_the_cascade() {
     let turf = turf_fragment(&mut e);
     paste_at(&mut e, &turf, 1300.0, 900.0);
     let pasted_turf = sel(&e)[0].to_owned();
-    assert_eq!(pos(&e, &pasted_turf), (1200.0, 850.0), "the Turf has no offset");
+    assert_eq!(
+        pos(&e, &pasted_turf),
+        (1200.0, 850.0),
+        "the Turf has no offset"
+    );
     paste_at(&mut e, &bar, 1300.0, 900.0);
     let bar_again = sel(&e)[0].to_owned();
     assert_eq!(pos(&e, &bar_again), (1250.0, 880.0), "the bar starts again");

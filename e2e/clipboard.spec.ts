@@ -1191,7 +1191,11 @@ test.describe('Pasting the same copy again cascades', () => {
 		await pasteShortcut(page)
 		const pasted = await lastPaste(page)
 		// A drag of the pasted bar is another command: it changed the document.
-		await drag(page, { x: pasted.x + 50, y: pasted.y + 20 }, { x: pasted.x + 150, y: pasted.y + 20 })
+		await drag(
+			page,
+			{ x: pasted.x + 50, y: pasted.y + 20 },
+			{ x: pasted.x + 150, y: pasted.y + 20 },
+		)
 		expect((await readShape(page, pasted.id)).x).toBeCloseTo(pasted.x + 100, 3)
 		await hover(page, P)
 		await pasteShortcut(page)
