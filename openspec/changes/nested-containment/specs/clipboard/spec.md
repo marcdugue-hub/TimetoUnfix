@@ -1,0 +1,227 @@
+# Spec Delta
+
+## MODIFIED Requirements
+
+### Requirement: Duplicating the selection
+
+The system SHALL duplicate the selected shapes when the user presses Cmd+D on macOS or Ctrl+D elsewhere, with no confirmation. The copies SHALL replace the selection. A copy has the same kind, size, rotation, text, fill and, for an avatar, the same face and role as its original, and the id of a new shape (see "Shape ids are issued by the document" in `shape-lifecycle`). The copies SHALL also carry the groups whose children are all inside the copies (see `groups`), with a new id for each group and the same nesting among them; a shape whose group is not carried SHALL belong to no group in the copy. Duplicating a Base SHALL duplicate its members with it, and the members of the copy belong to the copy. A shape that can be contained and is duplicated without its parent among the copies SHALL take the parent its place gives, as for a created shape — the topmost container whose outline holds the center of the copy (see "Membership of a created shape" in `shape-lifecycle`) — and none when no container does. Duplicating a container SHALL copy what it copies today, its direct children when it is a Base, and not what those children contain (`nested-copy-resize`). The copies SHALL be placed 24 document units to the right and 24 down from their originals, as one group. When the non-overlap rule is on and the group holds a Base, the group SHALL be placed beside the footprints of the Bases it would overlap, exactly as a created Base is (see "A created Base is placed beside the Bases it would overlap" in `base-non-overlap`), the whole group moving together as one rigid body; with the rule off, or with no Base in the group, the copies stay where the offset puts them. Copies take their place in the paint order by the layer rank of their kind, and keep the order their originals had among themselves (see "Created shapes take their place in the paint order" in `shape-lifecycle`). The selection after a duplicate is the copies of the units that were selected: every shape of each copied outermost group, and each copied shape that has no group and no parent among the copies; a copied Base, not the members that came with it. A duplicate SHALL be one undo step. Duplicating with nothing selected, during a drag or while a shape is open for editing SHALL do nothing and SHALL NOT add an undo step. The page SHALL keep the browser from reacting to the shortcut (bookmarking the page).
+
+#### Scenario: Duplicate makes an offset copy
+- **WHEN** the user selects a Crew bar outside every Base and presses the duplicate shortcut
+- **THEN** the document holds one more Crew bar with the size of the first, 24 document units to the right and 24 down
+
+#### Scenario: The copy replaces the selection
+- **WHEN** the user selects a Crew bar and presses the duplicate shortcut
+- **THEN** only the new Crew bar is selected
+
+#### Scenario: Duplicating several shapes keeps their layout
+- **WHEN** the user selects two Crew bars and a Turf and presses the duplicate shortcut
+- **THEN** three new shapes exist, each 24 units right and 24 down from its original, and exactly the three new shapes are selected
+
+#### Scenario: Duplicating a Base duplicates its members
+- **WHEN** the user selects a Base with two members and presses the duplicate shortcut
+- **THEN** the document holds a second Base with two new members, which belong to the second Base, and only the second Base is selected
+
+#### Scenario: A copy of a Base is placed beside the Bases it would overlap
+- **WHEN** the non-overlap rule is on and the user duplicates a Base
+- **THEN** the new Base and its members overlap no Base, the padding of a created Base is left around the footprint of the original, and the new Base keeps the same offset from its members as the original
+
+#### Scenario: The rule off leaves the copy at the offset
+- **WHEN** the non-overlap rule is off and the user duplicates a Base
+- **THEN** the new Base is exactly 24 units right and 24 down from the original and overlaps it
+
+#### Scenario: A copied member stays in its Base
+- **WHEN** a Base has a Crew bar as member and the user selects only that bar and presses the duplicate shortcut at a place where the copy has its center inside the Base
+- **THEN** the new bar is a member of the same Base
+
+#### Scenario: A copied member that leaves its Base has no parent
+- **WHEN** the user selects a member of a Base and presses the duplicate shortcut so many times that a copy has its center outside every Base
+- **THEN** that copy has no parent
+
+#### Scenario: A copy keeps the text and the face
+- **WHEN** the user duplicates a post-it holding a text and an avatar named "Alice" with the face "alien" and the role Lead
+- **THEN** the new post-it shows the same text, and the new avatar shows "Alice", the face "alien" and the Lead look
+
+#### Scenario: A copy keeps the fill
+- **WHEN** the user selects a Base with the fill `#a6a6a6` and presses the duplicate shortcut
+- **THEN** the new Base has the fill `#a6a6a6` and is drawn with it
+
+#### Scenario: A copy has a new id
+- **WHEN** the user duplicates a shape
+- **THEN** the id of the copy differs from the id of every other shape, including one deleted earlier
+
+#### Scenario: A copy goes in front of its original
+- **WHEN** the user duplicates a Crew bar
+- **THEN** the copy is after its original in the paint order and is drawn in front of it
+
+#### Scenario: Duplicate is one undo step
+- **WHEN** the user duplicates a Base with two members and presses undo once
+- **THEN** the Base copy and its members are gone and the history holds no other step
+
+#### Scenario: Redo brings back the same copy
+- **WHEN** the user duplicates a Base, undoes, and redoes
+- **THEN** the copy is back with the same ids and the same positions, without a new search for a place
+
+#### Scenario: Duplicate with nothing selected does nothing
+- **WHEN** nothing is selected and the user presses the duplicate shortcut
+- **THEN** the document is unchanged and the history holds no new step
+
+#### Scenario: Duplicate during a drag does nothing
+- **WHEN** the user drags a Base and presses the duplicate shortcut before releasing
+- **THEN** no shape is added and the drag continues
+
+#### Scenario: Duplicate while a text is open does nothing
+- **WHEN** a post-it is open for editing and the user presses the duplicate shortcut
+- **THEN** no shape is added
+
+#### Scenario: Duplicate does not bookmark the page
+- **WHEN** the user presses the duplicate shortcut
+- **THEN** the key event is canceled by the page so that the browser does not react to it
+
+#### Scenario: A duplicated group gets a new group id
+- **WHEN** the user selects a group of two Crew bars and presses the duplicate shortcut
+- **THEN** a second group holds the two copies, its id differs from the id of the original group, and both copies belong to it
+
+#### Scenario: A duplicated group is selected as a whole
+- **WHEN** the user duplicates a group of two Crew bars and a Turf
+- **THEN** the three copies are selected and the originals are not
+
+### Requirement: Pasting shapes
+
+The system SHALL paste the shapes of the system clipboard when the user presses Cmd+V on macOS or Ctrl+V elsewhere, if the clipboard holds a copy made by this application. The text may come from this window, from another window or from another document. Each pasted shape SHALL get a new id, so ids of the copy are never used (see "Shape ids are issued by the document" in `shape-lifecycle`); a parent is kept only between shapes of the pasted group, and a pasted shape that can be contained and has no parent among the pasted shapes takes the parent its place gives, as for a created shape; a pasted container carries the shapes it was copied with, as it does today, and not what those children contain (`nested-copy-resize`). Each pasted group SHALL get a new id, like the shapes, and the nesting of the copied groups SHALL be kept between pasted groups; a pasted group whose parent is not part of the copy SHALL be a root group. The pasted groups and the pasted shapes SHALL be normalized as `groups` states, inside the step of the paste. Each pasted shape SHALL keep the fill it was copied with. The pasted group SHALL be placed so that the center of its bounding box is the document point under the pointer, the last point where the pointer was over the board, or the center of the visible board if the pointer has not been over it. When the non-overlap rule is on and the group holds a Base, it SHALL then be placed beside the Bases it would overlap, as in "Duplicating the selection". The pasted shapes take their place in the paint order by their layer rank. They replace the selection, and the shapes selected are the copies of the units of the copy: every shape of each pasted outermost group, and each pasted shape that has no group and no parent among the pasted shapes. A paste SHALL be one undo step. A clipboard text that is not a copy of this application, that cannot be read, that holds a shape of a kind that has no definition, or that holds more than 10 000 shapes SHALL be ignored as a whole: no shape is added, the selection is kept and no undo step is added. While a shape is open for editing, a paste belongs to the text being edited.
+
+#### Scenario: Paste creates the copied shape at the pointer
+- **WHEN** the user copies a Crew bar, moves the pointer over the board to a given point and presses the paste shortcut
+- **THEN** the document holds one more Crew bar of the same size, whose center is the document point under the pointer, within one hundredth of a document unit, at any zoom level
+
+#### Scenario: Paste without a pointer on the board uses the center
+- **WHEN** the user copies a Crew bar and presses the paste shortcut in a window where the pointer has not been over the board
+- **THEN** the center of the new Crew bar is the center of the visible board
+
+#### Scenario: The pasted shapes replace the selection
+- **WHEN** a Base is selected, the clipboard holds a copy of a Crew bar, and the user presses the paste shortcut
+- **THEN** only the new Crew bar is selected
+
+#### Scenario: Pasting a Base brings its members and selects the Base
+- **WHEN** the clipboard holds a copy of a Base with two members and the user presses the paste shortcut
+- **THEN** a Base and two members are added, the members belong to the new Base, and only the new Base is selected
+
+#### Scenario: The pasted layout is kept
+- **WHEN** the user copies two Crew bars that are 100 units apart and pastes them
+- **THEN** the two new bars are 100 units apart, and the center of the box that holds both is under the pointer
+
+#### Scenario: A pasted Base keeps its fill
+- **WHEN** the user copies a Base with the fill `#d4d4d4` and presses the paste shortcut elsewhere
+- **THEN** the pasted Base has the fill `#d4d4d4` and is drawn with it
+
+#### Scenario: A pasted Base is placed beside the Bases it would overlap
+- **WHEN** the non-overlap rule is on and the user pastes a Base with the pointer over another Base
+- **THEN** the pasted Base and its members overlap no Base, with the padding of a created Base around the footprint it would have overlapped
+
+#### Scenario: A pasted Crew bar over a Base joins it
+- **WHEN** the clipboard holds a copy of a Crew bar and the user presses the paste shortcut with the pointer inside the ellipse of a Base, away from its outline
+- **THEN** the new Crew bar is a member of that Base
+
+#### Scenario: Paste works from another window
+- **WHEN** the user copies a shape in one window and presses the paste shortcut in another window of the application
+- **THEN** the shape is added to the document of the second window
+
+#### Scenario: Paste works in another document
+- **WHEN** the user copies a Base with members, opens another document in a new window, and pastes there
+- **THEN** the new document holds the Base and its members, with the face, role and text of its shapes
+
+#### Scenario: Ids of the copy are not reused
+- **WHEN** the user copies a shape and pastes it twice in the same document
+- **THEN** the two new shapes have different ids, and both differ from the id of the original
+
+#### Scenario: A text that is not a copy is ignored
+- **WHEN** the clipboard holds the sentence "hello" and a Crew bar is selected and the user presses the paste shortcut
+- **THEN** the document is unchanged, the Crew bar is still selected and the history holds no new step
+
+#### Scenario: A copy with an unknown kind is ignored
+- **WHEN** the clipboard holds a copy of this application in which one shape has a kind that has no definition, and the user pastes
+- **THEN** nothing is added, as a whole, and the history holds no new step
+
+#### Scenario: A copy that is too large is ignored
+- **WHEN** the clipboard holds a copy of this application with more than 10 000 shapes and the user pastes
+- **THEN** nothing is added and the history holds no new step
+
+#### Scenario: Paste is one undo step
+- **WHEN** the user pastes a Base with two members and presses undo once
+- **THEN** the Base and its members are gone and the history holds no other step
+
+#### Scenario: Redo brings back the same pasted shapes
+- **WHEN** the user pastes a Base with members, undoes, and redoes
+- **THEN** the shapes are back with the same ids and the same positions, without a new search for a place
+
+#### Scenario: Paste while a text is open belongs to the text
+- **WHEN** a post-it is open for editing and the user presses the paste shortcut with a copy of a shape on the clipboard
+- **THEN** no shape is added to the document
+
+#### Scenario: Cut and paste moves a shape
+- **WHEN** the user cuts a Crew bar and pastes it with the pointer elsewhere
+- **THEN** the document holds one Crew bar, now at the pointer, and two undo steps were added
+
+#### Scenario: A pasted group gets a new group id
+- **WHEN** the user copies a group of two Crew bars and pastes it
+- **THEN** the new document holds two groups with different ids, the two new bars belong to the new group, and the pasted group is selected as a whole
+
+#### Scenario: A pasted nested group keeps the nesting
+- **WHEN** the user copies a group that holds an inner group of two bars and a Turf, and pastes it
+- **THEN** the pasted group holds a pasted inner group with the two new bars, the new Turf is its direct child, and the nesting matches the original
+
+### Requirement: Copying and cutting shapes
+
+The system SHALL put the selected shapes on the system clipboard, as one text, when the user presses Cmd+C on macOS or Ctrl+C elsewhere. The members of a selected Base are copied with it. The text holds, for each copied shape: its kind, position, size, rotation, text, fill and, for an avatar, its face and role; which copied shape is the parent of which; the groups whose children are all inside the copy, with the group of each copied shape and the parent of each copied group, under ids local to the copy; and the paint order of the copies. It also holds a mark that identifies this application and the version of the format of the clipboard, so that the application recognizes its own copies. The text SHALL NOT hold the ids of the document, its settings or its history. Copying SHALL NOT change the document, its history, its selection or its camera. Copying with nothing selected SHALL leave the clipboard as it is. Copying SHALL take the selected shapes and the direct children of a selected Base, as it does today, and not what those children contain (`nested-copy-resize`). Cutting, with Cmd+X on macOS or Ctrl+X elsewhere, SHALL put on the clipboard every shape that it then deletes, so that a cut loses nothing: the direct children of a selected Base as a copy does, and every shape those children contain, which the Delete key would take with them (see "Deleting shapes" in `shape-lifecycle`). The cut SHALL then delete those shapes as one undo step, which normalizes the groups as `groups` states. While a shape is open for editing, and during a drag, the copy, cut and paste commands belong to the text being edited or SHALL do nothing.
+
+#### Scenario: Copy puts the shapes on the clipboard
+- **WHEN** the user selects a Crew bar and presses the copy shortcut
+- **THEN** the system clipboard holds a text that this application recognizes as a copy of one Crew bar
+
+#### Scenario: Copy changes nothing in the session
+- **WHEN** the user draws a shape, selects it, presses the copy shortcut, and then presses undo
+- **THEN** the selection was kept by the copy and the undo removes the shape, as if no copy had happened
+
+#### Scenario: Copying a Base copies its members
+- **WHEN** the user selects a Base with two members and presses the copy shortcut
+- **THEN** the copy holds three shapes, and the two members have the Base as parent
+
+#### Scenario: The copy holds the fill
+- **WHEN** the user selects a Base with the fill `#bfbfbf` and presses the copy shortcut
+- **THEN** the text on the clipboard holds that fill for the Base
+
+#### Scenario: The copy holds no ids and no settings
+- **WHEN** the user copies a shape and reads the text of the clipboard
+- **THEN** it holds no setting of the document and no id that the document issued
+
+#### Scenario: Copy with nothing selected leaves the clipboard
+- **WHEN** the clipboard holds the copy of a Crew bar, nothing is selected and the user presses the copy shortcut
+- **THEN** the clipboard still holds the copy of the Crew bar
+
+#### Scenario: Cut removes the selection and fills the clipboard
+- **WHEN** the user selects a Crew bar and presses the cut shortcut
+- **THEN** the Crew bar is gone from the document and the clipboard holds a copy of it
+
+#### Scenario: Cut is one undo step
+- **WHEN** the user cuts a Base with two members and presses undo once
+- **THEN** the Base and both members are back, and the history holds no other step
+
+#### Scenario: Cut with nothing selected does nothing
+- **WHEN** nothing is selected and the user presses the cut shortcut
+- **THEN** the document is unchanged and the history holds no new step
+
+#### Scenario: Copy while a text is open belongs to the text
+- **WHEN** a post-it is open for editing with some of its text selected and the user presses the copy shortcut
+- **THEN** the selected text is on the clipboard as text, and no shape is copied
+
+#### Scenario: The copy of a group holds its group
+- **WHEN** the user selects a group of two Crew bars and presses the copy shortcut
+- **THEN** the clipboard text holds one group, and both copied bars point to it
+
+#### Scenario: A copy holds only the groups whose children are all inside it
+- **WHEN** a Base holds a member that belongs to a group whose other shape is outside the Base, the user selects the Base and presses the copy shortcut
+- **THEN** the clipboard text holds no group and the copied member belongs to no group
+
+#### Scenario: A cut shape of a group normalizes the group
+- **WHEN** a group holds two Crew bars, one bar is selected alone with a second click, and the user presses the cut shortcut
+- **THEN** the cut bar is gone, the other bar belongs to no group, and the undo of the cut brings both the bar and the group back
