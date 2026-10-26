@@ -318,6 +318,32 @@ test.describe('Canceled gestures leave no step', () => {
 		await undo(page)
 		expect(await xy(page, 'A')).toEqual([100, 100])
 	})
+
+	test('A canceled Turf resize restores its tree', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				turf('T', 100, 100, 200, 100),
+				{ id: 'B', kind: 'crewBar', parent: 'T', x: 150, y: 120, w: 80, h: 40 },
+				{ id: 'V', kind: 'avatar', parent: 'B', x: 170, y: 130, w: 20, h: 20 },
+			],
+		})
+		// One gesture first, so that undo has something to revert after the canceled resize.
+		await drag(page, { x: 280, y: 110 }, { x: 300, y: 110 })
+		expect((await readShape(page, 'T')).x).toBe(120)
+		await click(page, { x: 300, y: 110 })
+		expect(await selectedIds(page)).toEqual(['T'])
+		const before = await readShapes(page)
+		await press(page, { x: 320, y: 200 })
+		await moveTo(page, { x: 420, y: 260 })
+		expect((await readShape(page, 'B')).w).toBeGreaterThan(80)
+		await pressEscape(page)
+		await release(page)
+		expect(await readShapes(page)).toEqual(before)
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		// Undo reverts the move, not the canceled resize.
+		await undo(page)
+		expect((await readShape(page, 'T')).x).toBe(100)
+	})
 })
 
 test.describe('Redo and its shortcuts', () => {
@@ -689,6 +715,43 @@ test.describe('Editing text and resizing are undo steps', () => {
 		await undo(page)
 		expect(await readShape(page, 'P')).toMatchObject({ w: 200, h: 200, text: 'Plan' })
 	})
+
+	/** The Turf `T` (100, 100, 200, 100) holds the bar `B`, which holds the avatar `V`. */
+	const TURF_TREE: Document = {
+		shapes: [
+			turf('T', 100, 100, 200, 100),
+			{ id: 'B', kind: 'crewBar', parent: 'T', x: 150, y: 120, w: 80, h: 40 },
+			{ id: 'V', kind: 'avatar', parent: 'B', x: 170, y: 130, w: 20, h: 20 },
+		],
+	}
+	/** Seeds the Turf tree and selects the Turf, away from the shapes it holds. */
+	const selectTurf = async (page: Page) => {
+		await seed(page, TURF_TREE)
+		await click(page, { x: 280, y: 110 })
+		expect(await selectedIds(page)).toEqual(['T'])
+	}
+	/** The bottom right corner of the Turf doubles both sides. */
+	const doubleTurf = (page: Page) => drag(page, { x: 300, y: 200 }, { x: 500, y: 300 })
+
+	test('A nested resize is one step', async ({ page }) => {
+		await selectTurf(page)
+		const before = await readShapes(page)
+		await doubleTurf(page)
+		expect(await readShape(page, 'T')).toMatchObject({ x: 100, y: 100, w: 400, h: 200 })
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		await undo(page)
+		expect(await readShapes(page)).toEqual(before)
+	})
+
+	test('Redo restores the scaled tree', async ({ page }) => {
+		await selectTurf(page)
+		await doubleTurf(page)
+		const after = await readShapes(page)
+		await undo(page)
+		await redo(page)
+		expect(await readShapes(page)).toEqual(after)
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+	})
 })
 
 test.describe('Escape cancels a resize', () => {
@@ -826,10 +889,74 @@ test.describe('Duplicating, pasting and cutting are undo steps', () => {
 	}
 	const ON_F1 = { x: 750, y: 520 }
 	const ON_F2 = { x: 950, y: 520 }
+	/** The Turf `T` holds the Crew bar `C`, which holds the avatar `V`. */
+	const TREE: Document = {
+		shapes: [
+			turf('T', 150, 150, 300, 112),
+			{ id: 'C', kind: 'crewBar', parent: 'T', x: 170, y: 176, w: 120, h: 40 },
+			{ id: 'V', kind: 'avatar', parent: 'C', x: 180, y: 176, w: 20, h: 20 },
+		],
+	}
+	/** A point of the Turf away from the bar it holds. */
+	const ON_TURF = { x: 420, y: 160 }
+	/** The tree a duplicate added, in paint order. */
+	const addedTree = async (page: Page, before: Shape[]) => {
+		const known = new Set(before.map((s) => s.id))
+		return (await readShapes(page)).filter((s) => !known.has(s.id))
+	}
 
 	test.beforeEach(async ({ page }) => {
 		await seed(page, WITH_LOOSE_BARS)
 		await watchClipboard(page)
+	})
+
+	test('Undo of a duplicate of a Turf removes its whole tree', async ({ page }) => {
+		await seed(page, TREE)
+		const before = await readShapes(page)
+		await click(page, ON_TURF)
+		expect(await selectedIds(page)).toEqual(['T'])
+		await duplicateShortcut(page)
+		expect(await addedTree(page, before)).toHaveLength(3)
+		await undo(page)
+		expect(await readShapes(page)).toEqual(before)
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 1 })
+	})
+
+	test('Undo of a paste of a Turf removes its whole tree', async ({ page }) => {
+		await seed(page, TREE)
+		await click(page, ON_TURF)
+		await copyShortcut(page)
+		const before = await readShapes(page)
+		await page.mouse.move(1000, 700)
+		await pasteShortcut(page)
+		expect(await addedTree(page, before)).toHaveLength(3)
+		await undo(page)
+		expect(await readShapes(page)).toEqual(before)
+		expect(await drawnOrder(page)).toEqual(before.map((s) => s.id))
+	})
+
+	test('Undo of a cut of a Turf brings its whole tree back with the same ids', async ({ page }) => {
+		await seed(page, TREE)
+		const before = await readShapes(page)
+		await click(page, ON_TURF)
+		await cutShortcut(page)
+		expect(await readShapes(page)).toHaveLength(0)
+		await undo(page)
+		expect(await readShapes(page)).toEqual(before)
+		expect(await drawnOrder(page)).toEqual(before.map((s) => s.id))
+	})
+
+	test('Redo of a paste of a Turf gives the same tree back', async ({ page }) => {
+		await seed(page, TREE)
+		await click(page, ON_TURF)
+		await copyShortcut(page)
+		await page.mouse.move(1000, 700)
+		await pasteShortcut(page)
+		const after = await readShapes(page)
+		await undo(page)
+		await redo(page)
+		expect(await readShapes(page)).toEqual(after)
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
 	})
 
 	test('Undo of a duplicate removes the copies', async ({ page }) => {

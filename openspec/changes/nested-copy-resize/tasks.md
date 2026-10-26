@@ -45,9 +45,9 @@
 
 ## 7. Undo and redo of every command
 
-- [ ] 7.1 Write and pass the tests of `undo-redo` › `Duplicating, pasting and cutting are undo steps`: "Undo of a duplicate of a Turf removes its whole tree", "Undo of a paste of a Turf removes its whole tree", "Undo of a cut of a Turf brings its whole tree back with the same ids", "Redo of a paste of a Turf gives the same tree back"
-- [ ] 7.2 Write and pass the tests of `undo-redo` › `Editing text and resizing are undo steps` ("A nested resize is one step", "Redo restores the scaled tree") and of `undo-redo` › `Canceled gestures leave no step` ("A canceled Turf resize restores its tree")
-- [ ] 7.3 Run `npx playwright test e2e/undo-redo.spec.ts --project=chromium` and check that the four older duplicate, paste, cut and resize scenarios of those requirements still pass unchanged
+- [x] 7.1 Write and pass the tests of `undo-redo` › `Duplicating, pasting and cutting are undo steps`: "Undo of a duplicate of a Turf removes its whole tree", "Undo of a paste of a Turf removes its whole tree", "Undo of a cut of a Turf brings its whole tree back with the same ids", "Redo of a paste of a Turf gives the same tree back"
+- [x] 7.2 Write and pass the tests of `undo-redo` › `Editing text and resizing are undo steps` ("A nested resize is one step", "Redo restores the scaled tree") and of `undo-redo` › `Canceled gestures leave no step` ("A canceled Turf resize restores its tree")
+- [x] 7.3 Run `npx playwright test e2e/undo-redo.spec.ts --project=chromium` and check that the four older duplicate, paste, cut and resize scenarios of those requirements still pass unchanged
 
 ## 8. Whole suite and fixtures
 
