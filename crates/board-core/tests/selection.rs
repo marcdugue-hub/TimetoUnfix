@@ -4,7 +4,7 @@
 
 mod common;
 
-use board_core::{Brush, Camera, Delta, Editor, Input, Mods};
+use board_core::{Brush, Camera, Delta, Editor, Input, Mods, Pt};
 use common::*;
 
 fn scene() -> Editor {
@@ -21,13 +21,6 @@ fn scene() -> Editor {
 fn ctrl() -> Mods {
     Mods {
         ctrl: true,
-        ..Mods::default()
-    }
-}
-
-fn alt() -> Mods {
-    Mods {
-        alt: true,
         ..Mods::default()
     }
 }
@@ -122,7 +115,9 @@ fn past_four_pixels_a_rectangle_is_drawn_between_the_press_and_the_pointer() {
             x: 800.0,
             y: 650.0,
             w: 100.0,
-            h: 60.0
+            h: 60.0,
+            additive: false,
+            tip: Pt { x: 900.0, y: 710.0 },
         })
     );
 }
@@ -138,7 +133,9 @@ fn the_rectangle_is_drawn_whichever_way_it_is_dragged() {
             x: 800.0,
             y: 650.0,
             w: 100.0,
-            h: 60.0
+            h: 60.0,
+            additive: false,
+            tip: Pt { x: 800.0, y: 650.0 },
         })
     );
 }
@@ -161,9 +158,10 @@ fn the_rectangle_selects_the_shapes_it_crosses_and_wraps() {
 #[test]
 fn a_rectangle_inside_a_base_selects_members_and_not_the_base() {
     let mut e = scene();
-    // With Alt held at the press (the inside of a Base belongs to the Base now), from an empty
-    // point inside the ellipse, over both bars, without crossing the outline.
-    press(&mut e, 140.0, 130.0, alt());
+    // With Shift held at the press (the inside of a Base belongs to the Base, and Shift starts a
+    // rectangle anywhere), from an empty point inside the ellipse, over both bars, without
+    // crossing the outline.
+    press(&mut e, 140.0, 130.0, shift());
     move_to(&mut e, 260.0, 245.0, mods());
     release(&mut e, 260.0, 245.0, mods());
     assert_eq!(sorted(&e), ["m1", "o1"]);
@@ -291,7 +289,9 @@ fn a_rectangle_is_drawn_in_document_coordinates_at_any_zoom() {
             x: 110.0,
             y: 60.0,
             w: 50.0,
-            h: 40.0
+            h: 40.0,
+            additive: false,
+            tip: Pt { x: 160.0, y: 100.0 },
         })
     );
 }
@@ -314,7 +314,7 @@ fn control_at_the_press_draws_a_lasso_and_no_rectangle() {
     press(&mut e, 680.0, 480.0, ctrl());
     move_to(&mut e, 680.0, 560.0, ctrl());
     let d = move_to(&mut e, 820.0, 560.0, ctrl());
-    let Some(Brush::Lasso { points }) = d.brush else {
+    let Some(Brush::Lasso { points, .. }) = d.brush else {
         panic!("a lasso is drawn");
     };
     assert_eq!(points.first().map(|p| (p.x, p.y)), Some((680.0, 480.0)));
@@ -481,7 +481,7 @@ fn a_long_slow_lasso_stays_within_the_cap_of_the_path() {
             ctrl(),
         ));
     }
-    let Some(Brush::Lasso { points }) = last.and_then(|d| d.brush) else {
+    let Some(Brush::Lasso { points, .. }) = last.and_then(|d| d.brush) else {
         panic!("a lasso is drawn");
     };
     assert!(

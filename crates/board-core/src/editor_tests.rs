@@ -1657,24 +1657,295 @@ fn the_four_modifiers_of_a_region() {
     let mut e = world();
     assert_eq!(brushed(&mut e, mods()), "rectangle");
     assert_eq!(brushed(&mut e, shift()), "rectangle");
+    // Alt on the background is a plain drag: a rectangle that replaces the selection.
     assert_eq!(brushed(&mut e, alt()), "rectangle");
     assert_eq!(brushed(&mut e, ctrl()), "lasso");
 }
 
+/// A Crew bar `C` at (300, 300, 300, 44) holding two avatars `v1` and `v2`.
+fn bar_with_avatars() -> Editor {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("C", "crewBar", None, (300.0, 300.0, 300.0, 44.0)),
+            shape("v1", "avatar", Some("C"), (400.0, 302.0, 20.0, 20.0)),
+            shape("v2", "avatar", Some("C"), (500.0, 302.0, 20.0, 20.0)),
+        ],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    e
+}
+
+/// Whether the region the page draws now adds to the selection, read from its delta.
+fn brush_adds(e: &Editor) -> bool {
+    serde_json::to_value(e.brush_view())
+        .ok()
+        .is_some_and(|v| v["additive"] == true)
+}
+
+/// The shapes the document gained since `before`, in paint order.
+fn added_since<'a>(e: &'a Editor, before: &[Shape]) -> Vec<&'a Shape> {
+    let known: BTreeSet<&ShapeId> = before.iter().map(|s| &s.id).collect();
+    e.document()
+        .shapes
+        .iter()
+        .filter(|s| !known.contains(&s.id))
+        .collect()
+}
+
 #[test]
-fn alt_press_on_a_shape_starts_a_rectangle() {
+fn shift_press_on_a_shape_starts_an_additive_rectangle() {
+    let mut e = bar_with_avatars();
+    click(&mut e, 320.0, 320.0);
+    assert_eq!(sel(&e), ["C"]);
+    // The Shift press selects nothing by itself and moves nothing, even past the threshold.
+    down(&mut e, 320.0, 320.0, shift());
+    assert_eq!(sel(&e), ["C"]);
+    mv(&mut e, 240.0, 240.0);
+    assert!(
+        brush_adds(&e),
+        "a Shift press on a shape draws an additive rectangle"
+    );
+    assert_eq!(box4(get(&e, "C")), (300.0, 300.0, 300.0, 44.0));
+    assert_eq!(drawn_brush(&e), "rectangle");
+    up(&mut e, 240.0, 240.0);
+    assert_eq!(sel(&e), ["C"], "the pressed shape is not toggled by a drag");
+}
+
+#[test]
+fn shift_click_on_a_shape_toggles_on_release() {
+    let mut e = two_bars();
+    click(&mut e, 150.0, 120.0);
+    assert_eq!(sel(&e), ["a"]);
+    down(&mut e, 450.0, 120.0, shift());
+    assert_eq!(sel(&e), ["a"], "a Shift press waits for the release");
+    up(&mut e, 450.0, 120.0);
+    assert_eq!(sel(&e), ["a", "b"]);
+    down(&mut e, 450.0, 120.0, shift());
+    up(&mut e, 450.0, 120.0);
+    assert_eq!(sel(&e), ["a"], "a second Shift click removes it again");
+}
+
+#[test]
+fn ctrl_wins_over_alt_and_shift() {
+    let mut e = bar_with_avatars();
+    click(&mut e, 320.0, 320.0);
+    assert_eq!(sel(&e), ["C"]);
+    // Control and Shift: a lasso that adds, from the background.
+    down(
+        &mut e,
+        800.0,
+        700.0,
+        Mods {
+            ctrl: true,
+            shift: true,
+            ..Mods::default()
+        },
+    );
+    mv(&mut e, 900.0, 760.0);
+    assert_eq!(drawn_brush(&e), "lasso");
+    assert_eq!(sel(&e), ["C"], "the additive lasso keeps the selection");
+    up(&mut e, 900.0, 760.0);
+    // Control and Alt: a lasso on a shape, never a duplicate.
+    let before = e.document().shapes.clone();
+    down(&mut e, 320.0, 320.0, alt_ctrl());
+    mv(&mut e, 420.0, 420.0);
+    assert_eq!(drawn_brush(&e), "lasso");
+    assert_eq!(e.document().shapes, before, "Control wins over Alt");
+    up(&mut e, 420.0, 420.0);
+}
+
+#[test]
+fn alt_click_adds_no_copy() {
+    let mut e = world();
+    click(&mut e, A_OUTLINE.0, A_OUTLINE.1);
+    assert_eq!(sel(&e), ["A"]);
+    let before = e.document().shapes.clone();
+    down(&mut e, 100.0, 245.0, alt());
+    mv(&mut e, 103.0, 245.0);
+    assert_eq!(drawn_brush(&e), "none");
+    up(&mut e, 103.0, 245.0);
+    assert_eq!(sel(&e), ["o1"], "an Alt click selects the pressed shape");
+    assert_eq!(e.document().shapes, before, "no copy was inserted");
+    assert_eq!(e.undo_count(), 0);
+}
+
+#[test]
+fn alt_drag_duplicates_the_pressed_shape() {
+    let mut e = bar_with_avatars();
+    let before = e.document().shapes.clone();
+    down(&mut e, 320.0, 320.0, alt());
+    moves(&mut e, (320.0, 320.0), (520.0, 320.0));
+    up(&mut e, 520.0, 320.0);
+
+    let added = added_since(&e, &before);
+    assert_eq!(added.len(), 3, "the bar and its two avatars are copied");
+    let copy = added
+        .iter()
+        .find(|s| s.kind.as_str() == "crewBar")
+        .expect("the bar is copied");
+    close(copy.x, 500.0);
+    close(copy.y, 300.0);
+    let avatars: Vec<&Shape> = added
+        .iter()
+        .copied()
+        .filter(|s| s.kind.as_str() == "avatar")
+        .collect();
+    assert_eq!(avatars.len(), 2);
+    for avatar in avatars {
+        assert_eq!(avatar.parent.as_ref(), Some(&copy.id));
+    }
+    for original in &before {
+        assert_eq!(
+            get(&e, &original.id.0),
+            original,
+            "the originals are intact"
+        );
+    }
+    assert_eq!(sel(&e), [copy.id.0.as_str()], "only the copy is selected");
+}
+
+#[test]
+fn alt_drag_duplicates_the_selection_when_the_shape_is_selected() {
+    let mut e = two_bars();
+    click(&mut e, 150.0, 120.0);
+    down(&mut e, 450.0, 120.0, shift());
+    up(&mut e, 450.0, 120.0);
+    assert_eq!(sel(&e), ["a", "b"]);
+    let before = e.document().shapes.clone();
+    down(&mut e, 150.0, 120.0, alt());
+    moves(&mut e, (150.0, 120.0), (250.0, 120.0));
+    up(&mut e, 250.0, 120.0);
+
+    let added = added_since(&e, &before);
+    assert_eq!(added.len(), 2, "the whole selection is duplicated");
+    let mut copies: Vec<(f64, f64)> = added.iter().map(|s| (s.x, s.y)).collect();
+    copies.sort_by(|a, b| a.0.total_cmp(&b.0));
+    assert_eq!(copies, [(200.0, 100.0), (500.0, 100.0)]);
+    let copy_ids: Vec<&str> = added.iter().map(|s| s.id.0.as_str()).collect();
+    assert_eq!(sel(&e), copy_ids, "only the copies are selected");
+    assert_eq!(get(&e, "a"), &before[0], "the originals are intact");
+}
+
+#[test]
+fn alt_drag_on_a_group_shape_copies_it_alone() {
+    let mut e = grouped_doc(
+        vec![
+            shape("a", "crewBar", None, (100.0, 100.0, 100.0, 40.0)),
+            shape("b", "crewBar", None, (400.0, 100.0, 100.0, 40.0)),
+        ],
+        vec![only_group("g", None)],
+    );
+    for id in ["a", "b"] {
+        e.doc.find_mut(&ShapeId::new(id)).unwrap().group = Some(gid("g"));
+    }
+    let before = e.document().shapes.clone();
+    down(&mut e, 150.0, 120.0, alt());
+    moves(&mut e, (150.0, 120.0), (250.0, 120.0));
+    up(&mut e, 250.0, 120.0);
+
+    let added = added_since(&e, &before);
+    assert_eq!(added.len(), 1, "the pressed shape alone is copied");
+    assert!(added[0].group.is_none(), "the copy belongs to no group");
+    assert_eq!(e.document().groups, vec![only_group("g", None)]);
+    assert_eq!(group_of(&e, "a").as_deref(), Some("g"));
+    assert_eq!(group_of(&e, "b").as_deref(), Some("g"));
+    close(added[0].x, 200.0);
+}
+
+#[test]
+fn alt_on_the_background_is_a_plain_drag() {
     let mut e = world();
     let before = e.document().shapes.clone();
-    down(&mut e, 200.0, 200.0, alt());
+    down(&mut e, 800.0, 700.0, alt());
+    mv(&mut e, 900.0, 760.0);
+    assert_eq!(drawn_brush(&e), "rectangle");
+    assert!(!brush_adds(&e), "Alt adds nothing on the background");
+    up(&mut e, 950.0, 800.0);
+    assert_eq!(e.document().shapes, before);
+}
+
+#[test]
+fn escape_during_a_duplicate_drag_restores_everything() {
+    let mut e = bar_with_avatars();
+    let document = e.document().clone();
+    let selection = e.selection().to_vec();
+    down(&mut e, 320.0, 320.0, alt());
+    moves(&mut e, (320.0, 320.0), (520.0, 320.0));
+    assert_eq!(e.document().shapes.len(), document.shapes.len() + 3);
+    key(&mut e, "escape", mods());
+    up(&mut e, 520.0, 320.0);
+    assert_eq!(e.document(), &document, "the document comes back as it was");
+    assert_eq!(e.selection(), selection, "and the selection too");
+    assert_eq!(e.undo_count(), 0);
+}
+
+#[test]
+fn a_duplicate_drag_is_one_entry() {
+    let mut e = bar_with_avatars();
+    let before = e.document().shapes.clone();
+    down(&mut e, 320.0, 320.0, alt());
+    moves(&mut e, (320.0, 320.0), (520.0, 320.0));
+    up(&mut e, 520.0, 320.0);
+    assert_eq!(e.undo_count(), 1, "the insertion and the move are one step");
+
+    key(&mut e, "z", accel());
+    assert_eq!(e.document().shapes, before, "undo removes the copies");
+    assert_eq!(e.undo_count(), 0);
+
+    key(
+        &mut e,
+        "z",
+        Mods {
+            shift: true,
+            ..accel()
+        },
+    );
+    assert_eq!(
+        e.document().shapes.len(),
+        before.len() + 3,
+        "redo gives them back"
+    );
+    let copy = e
+        .document()
+        .shapes
+        .iter()
+        .find(|s| s.kind.as_str() == "crewBar" && s.id.0 != "C")
+        .expect("the copy is back");
+    close(copy.x, 500.0);
+    close(copy.y, 300.0);
+}
+
+#[test]
+fn the_brush_relays_whether_it_adds() {
+    let mut e = world();
+    down(&mut e, 800.0, 700.0, mods());
     let d = e.handle(Input::PointerMove {
-        x: 400.0,
-        y: 300.0,
-        mods: alt(),
+        x: 900.0,
+        y: 760.0,
+        mods: mods(),
         t: 0.0,
     });
-    assert_eq!(drawn_brush(&e), "rectangle");
-    assert!(matches!(d.brush, Some(crate::delta::Brush::Rect { .. })));
-    assert_eq!(e.document().shapes, before, "no shape moved");
+    let brush = serde_json::to_value(d.brush.expect("a rectangle is drawn")).unwrap();
+    assert_eq!(brush["type"], "rect");
+    assert_eq!(brush["additive"], false, "a plain rectangle replaces");
+    assert_eq!(brush["tip"]["x"], 900.0, "the tip is the pointer");
+    assert_eq!(brush["tip"]["y"], 760.0);
+    up(&mut e, 900.0, 760.0);
+
+    down(&mut e, 800.0, 700.0, shift());
+    let d = e.handle(Input::PointerMove {
+        x: 900.0,
+        y: 760.0,
+        mods: shift(),
+        t: 0.0,
+    });
+    let brush = serde_json::to_value(d.brush.expect("a rectangle is drawn")).unwrap();
+    assert_eq!(brush["type"], "rect");
+    assert_eq!(brush["additive"], true, "a Shift rectangle adds");
+    assert_eq!(brush["tip"]["x"], 900.0);
+    up(&mut e, 900.0, 760.0);
 }
 
 #[test]
@@ -1685,40 +1956,6 @@ fn ctrl_press_on_a_shape_starts_a_lasso() {
     assert_eq!(drawn_brush(&e), "lasso");
     assert_eq!(pos(&e, "A"), (100.0, 100.0));
     up(&mut e, 140.0, 200.0);
-}
-
-#[test]
-fn ctrl_wins_over_alt() {
-    let mut e = world();
-    down(&mut e, 200.0, 200.0, alt_ctrl());
-    mv(&mut e, 400.0, 300.0);
-    assert_eq!(drawn_brush(&e), "lasso");
-    up(&mut e, 400.0, 300.0);
-}
-
-#[test]
-fn a_forced_press_released_before_the_threshold_clears_the_selection() {
-    let mut e = world();
-    click(&mut e, A_OUTLINE.0, A_OUTLINE.1);
-    assert_eq!(sel(&e), ["A"]);
-    down(&mut e, 200.0, 200.0, alt());
-    mv(&mut e, 203.0, 200.0);
-    assert_eq!(drawn_brush(&e), "none");
-    up(&mut e, 203.0, 200.0);
-    assert!(sel(&e).is_empty());
-    assert_eq!(pos(&e, "m1"), (150.0, 180.0));
-}
-
-#[test]
-fn a_forced_press_does_not_move_or_resize_the_shape() {
-    let mut e = world();
-    click(&mut e, A_OUTLINE.0, A_OUTLINE.1);
-    down(&mut e, 200.0, 200.0, alt());
-    moves(&mut e, (200.0, 200.0), (500.0, 500.0));
-    up(&mut e, 500.0, 500.0);
-    assert_eq!(box4(get(&e, "A")), (100.0, 100.0, 200.0, 200.0));
-    assert_eq!(box4(get(&e, "m1")), (150.0, 180.0, 100.0, 40.0));
-    assert_eq!(e.undo_count(), 0);
 }
 
 #[test]

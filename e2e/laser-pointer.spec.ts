@@ -362,6 +362,34 @@ test.describe('The board is inert while the mode is on', () => {
 		expect(await readDocument(page)).toEqual(document)
 		expect((await laser(page)).on).toBe(true)
 	})
+
+	test('An Alt drag duplicates nothing', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100), bar('L', 'A', 160, 180, 100, 40)] })
+		const document = await readDocument(page)
+		await turnOn(page)
+		await page.keyboard.down('Alt')
+		await drag(page, { x: 210, y: 200 }, { x: 410, y: 200 })
+		await page.keyboard.up('Alt')
+		expect(await readDocument(page)).toEqual(document)
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 0 })
+		expect(await selectedIds(page)).toEqual([])
+	})
+
+	test('A Shift drag starts no rectangle', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100), bar('L', 'A', 160, 180, 100, 40)] })
+		await click(page, { x: 100, y: 200 })
+		expect(await selectedIds(page)).toEqual(['A'])
+		const document = await readDocument(page)
+		await turnOn(page)
+		await page.keyboard.down('Shift')
+		await drag(page, { x: 300, y: 300 }, { x: 500, y: 400 })
+		await page.keyboard.up('Shift')
+		expect(await page.getByTestId('brush-rectangle').count()).toBe(0)
+		expect(await page.getByTestId('brush-lasso').count()).toBe(0)
+		expect(await page.getByTestId('brush-add').count()).toBe(0)
+		expect(await selectedIds(page)).toEqual(['A'])
+		expect(await readDocument(page)).toEqual(document)
+	})
 })
 
 test.describe('Escape leaves the mode', () => {

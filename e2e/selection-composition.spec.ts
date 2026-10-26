@@ -161,6 +161,16 @@ const NESTED: Document = {
 	groups: [group('o'), group('i', 'o')],
 }
 
+/** `NESTED` and the two free bars `C` and `D`, to the right. */
+const NESTED_AND_TWO_BARS: Document = {
+	shapes: [
+		...NESTED.shapes,
+		bar('C', undefined, 800, 300, 120, 40),
+		bar('D', undefined, 800, 450, 120, 40),
+	],
+	groups: NESTED.groups,
+}
+
 const palette = (page: Page) => page.getByTestId('composition-palette')
 
 async function paletteBox(page: Page) {
@@ -198,7 +208,7 @@ test.beforeEach(async ({ page }) => {
 	await openEditor(page)
 })
 
-test.describe('The composition palette shows for several selected shapes', () => {
+test.describe('The composition palette serves the selection', () => {
 	test('The palette appears for two selected shapes', async ({ page }) => {
 		await seed(page, TWO_BARS)
 		await selectBoth(page)
@@ -272,7 +282,7 @@ test.describe('The composition palette shows for several selected shapes', () =>
 		await expect(palette(page).getByTestId('compose-ungroup')).toHaveCount(0)
 	})
 
-	test('The palette shows Group and Ungroup when a group is selected with another unit', async ({
+	test('The palette shows the Group state for a group selected with another unit', async ({
 		page,
 	}) => {
 		await seed(page, GROUP_AND_BAR)
@@ -282,11 +292,25 @@ test.describe('The composition palette shows for several selected shapes', () =>
 		const ids = await palette(page)
 			.locator('button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
-		expect(ids).toEqual([
-			...COMMANDS.map((c) => `compose-${c}`),
-			'compose-group',
-			'compose-ungroup',
-		])
+		expect(ids).toEqual([...COMMANDS.map((c) => `compose-${c}`), 'compose-group'])
+		await expect(palette(page).getByTestId('compose-ungroup')).toHaveCount(0)
+		await expect(palette(page).getByTestId('compose-group')).toHaveAttribute('data-state', 'group')
+	})
+
+	test('The palette shows the Group state for three units with a nested group', async ({
+		page,
+	}) => {
+		await seed(page, NESTED_AND_TWO_BARS)
+		// A click on a bar of the inner group selects the outer group; two free bars join it.
+		await click(page, aCenter)
+		expect((await selectedIds(page)).sort()).toEqual(['A', 'B', 't'])
+		await click(page, { x: 860, y: 320 }, { shift: true })
+		await click(page, { x: 860, y: 470 }, { shift: true })
+		const ids = await palette(page)
+			.locator('button')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
+		expect(ids).toEqual([...COMMANDS.map((c) => `compose-${c}`), 'compose-group'])
+		await expect(palette(page).getByTestId('compose-ungroup')).toHaveCount(0)
 	})
 
 	test('Group and Ungroup are named in the language', async ({ page }) => {
@@ -294,10 +318,14 @@ test.describe('The composition palette shows for several selected shapes', () =>
 		await click(page, aCenter)
 		await click(page, { x: 760, y: 320 }, { shift: true })
 		await chooseLanguage(page, 'fr')
-		const names = await palette(page)
-			.locator('button')
-			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label')))
-		expect(names.slice(-2)).toEqual(['Grouper', 'Dégrouper'])
+		// A mixed selection groups: the one button reads "Grouper".
+		expect(await page.getByTestId('compose-group').getAttribute('aria-label')).toBe('Grouper')
+		await expect(page.getByTestId('compose-ungroup')).toHaveCount(0)
+		// Exactly one group selected: the same button reads "Dégrouper".
+		await seed(page, TWO_GROUPED)
+		await click(page, aCenter)
+		expect(await page.getByTestId('compose-ungroup').getAttribute('aria-label')).toBe('Dégrouper')
+		await expect(page.getByTestId('compose-group')).toHaveCount(0)
 	})
 
 	test('A button is named by its tooltip too', async ({ page }) => {
@@ -539,6 +567,21 @@ test.describe('The first selected shape is the reference', () => {
 		expect((await readShape(page, 'F')).w).toBe(200)
 		expect((await readShape(page, 'A')).w).toBe(200)
 		expect((await readShape(page, 'M')).w).toBe(100)
+	})
+
+	test('An additive selection keeps the reference of before the press', async ({ page }) => {
+		await seed(page, {
+			shapes: [bar('W', undefined, 400, 300, 100, 40), bar('N', undefined, 400, 450, 200, 40)],
+		})
+		await click(page, { x: 450, y: 320 })
+		expect(await selectedIds(page)).toEqual(['W'])
+		// A Shift rectangle from the background reaches only the second bar: it is appended.
+		await dragRect(page, { x: 380, y: 430 }, { x: 620, y: 510 }, { hold: ['Shift'] })
+		expect(await selectedIds(page)).toEqual(['W', 'N'])
+		await compose(page, 'sameWidth')
+		// The bar of before the press stays the reference: the wide one takes its width.
+		expect((await readShape(page, 'N')).w).toBe(100)
+		expect((await readShape(page, 'W')).w).toBe(100)
 	})
 })
 
