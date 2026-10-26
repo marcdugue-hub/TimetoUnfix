@@ -1,6 +1,8 @@
 //! `base-non-overlap` / A created Base is placed beside the Bases it would overlap. Black-box
-//! tests on the editor: the click point is kept when it is free, and otherwise the new Base is
-//! pushed away from the footprint it would overlap, leaving a gap of at least the padding.
+//! tests on the editor: the click point is kept when it is free; otherwise the new Base stands to
+//! the right of the Bases it would overlap, its top edge on the top edge of the footprint of the
+//! first one in paint order, with the padding as a gap, and goes further right along that same top
+//! line until it is free.
 
 mod common;
 
@@ -54,12 +56,14 @@ fn a_base_created_in_free_space_is_centered_on_the_click() {
 }
 
 #[test]
-fn a_base_created_over_another_does_not_overlap_it_and_nothing_moves() {
+fn a_base_created_over_another_stands_to_its_right_on_its_top_line() {
     let mut e = one_base();
     let before = get(&e, "A").clone();
     let b = create_base_at(&mut e, 400.0, 300.0);
+    // The footprint of A ends at x = 516 and starts at y = 100: the padding, then the same line.
+    assert_eq!((b.x, b.y), (516.0 + PADDING, 100.0));
     assert!(polygon_gap(&poly_of(&before), &poly_of(&b)) >= PADDING);
-    assert_eq!(get(&e, "A"), &before);
+    assert_eq!(get(&e, "A"), &before, "the other Base has not moved");
 }
 
 #[test]
@@ -72,74 +76,63 @@ fn the_gap_is_the_padding() {
 }
 
 #[test]
-fn the_new_base_is_pushed_away_from_the_center_along_the_line_to_the_click() {
+fn a_base_created_left_of_the_center_still_goes_right() {
     let mut e = one_base();
-    // Up and to the left of the center (308, 300).
+    // Up and to the left of the center (308, 300): the old push followed that line.
     let b = create_base_at(&mut e, 250.0, 240.0);
-    let (cx, cy) = center(&e, &b.id.0);
-    let (dx, dy) = (cx - 308.0, cy - 300.0);
-    let (cdx, cdy) = (250.0 - 308.0, 240.0 - 300.0);
-    assert!(
-        (dx * cdy - dy * cdx).abs() < 1e-6 * (dx.abs() + dy.abs()),
-        "off the line"
-    );
-    assert!(dx * cdx + dy * cdy > 0.0, "the wrong way");
-    assert!(cx < 250.0 && cy < 240.0, "moved no further than the click");
+    assert_eq!((b.x, b.y), (516.0 + PADDING, 100.0));
+    assert!(b.x > 250.0, "never to the left of the click");
 }
 
 #[test]
 fn a_click_on_the_center_places_the_base_to_the_right() {
     let mut e = one_base();
     let b = create_base_at(&mut e, 308.0, 300.0);
-    let (cx, cy) = center(&e, &b.id.0);
-    assert_eq!(cy, 300.0);
-    assert!(cx > 308.0 + 416.0);
+    assert_eq!((b.x, b.y), (516.0 + PADDING, 100.0));
 }
 
 #[test]
 fn overhanging_members_count() {
-    // A bar of A reaches x = 20, left of the outline (x = 100).
+    // A bar of A reaches x = 20 on the left and x = 600 on the right.
     let mut e = editor(vec![
         shape("A", "base", None, (100.0, 100.0, 416.0, 400.0)),
         shape("o", "crewBar", Some("A"), (20.0, 280.0, 580.0, 40.0)),
     ]);
     // Outside the outline of A, inside the overhanging bar.
     let b = create_base_at(&mut e, 60.0, 300.0);
+    assert_eq!((b.x, b.y), (600.0 + PADDING, 100.0));
     assert!(polygon_gap(&poly_of(get(&e, "o")), &poly_of(&b)) >= PADDING);
     assert!(polygon_gap(&poly_of(get(&e, "A")), &poly_of(&b)) >= PADDING);
-    let (cx, _) = center(&e, &b.id.0);
-    assert!(
-        cx < 60.0,
-        "pushed to the left, away from the footprint center"
-    );
 }
 
 #[test]
-fn several_bases_in_the_way_leave_the_gap_from_all_of_them() {
+fn the_top_line_counts_an_overhanging_member() {
+    // A bar of A rises above the outline: from y = 40 instead of y = 100.
+    let mut e = editor(vec![
+        shape("A", "base", None, (100.0, 100.0, 416.0, 400.0)),
+        shape("o", "crewBar", Some("A"), (200.0, 40.0, 300.0, 60.0)),
+    ]);
+    let b = create_base_at(&mut e, 400.0, 300.0);
+    assert_eq!((b.x, b.y), (516.0 + PADDING, 40.0));
+    assert!(polygon_gap(&poly_of(get(&e, "A")), &poly_of(&b)) >= PADDING);
+}
+
+#[test]
+fn two_adjacent_bases_send_the_new_base_to_the_right_of_the_second() {
     let mut e = editor(vec![
         shape("A", "base", None, (100.0, 100.0, 416.0, 400.0)),
         shape("B", "base", None, (560.0, 100.0, 416.0, 400.0)),
     ]);
+    // Over the left Base and close to the edge the two share: both footprints are in the way.
     let b = create_base_at(&mut e, 538.0, 300.0);
+    // B ends at x = 976; the top line is the one of A, met first in paint order.
+    assert_eq!((b.x, b.y), (976.0 + PADDING, 100.0));
     for other in ["A", "B"] {
         assert!(
             polygon_gap(&poly_of(get(&e, other)), &poly_of(&b)) >= PADDING,
             "too close to {other}"
         );
     }
-}
-
-#[test]
-fn when_pushing_cannot_settle_the_base_goes_to_the_right_of_everything() {
-    // Between two Bases that are too close for a third: pushing away from one pushes into the
-    // other, so after the rounds the fallback puts the Base to the right of the union.
-    let mut e = editor(vec![
-        shape("A", "base", None, (100.0, 100.0, 416.0, 400.0)),
-        shape("B", "base", None, (560.0, 100.0, 416.0, 400.0)),
-    ]);
-    let b = create_base_at(&mut e, 538.0, 300.0);
-    // Union right extreme 976, plus the padding, plus half the width.
-    assert_eq!(center(&e, &b.id.0), (976.0 + PADDING + 208.0, 300.0));
 }
 
 #[test]
@@ -253,18 +246,20 @@ mod group {
             .collect()
     }
 
+    fn bounds(group: &[Poly]) -> board_core::geometry::Bounds {
+        polygon_bounds(&group.iter().flatten().copied().collect::<Vec<Pt>>())
+    }
+
     #[test]
-    fn a_group_of_one_base_gets_exactly_the_place_the_single_base_got() {
-        // Values recorded from `place` before it took a group, for a Base 200 by 200 beside an
-        // obstacle of the same size at the origin.
+    fn a_group_of_one_base_gets_the_place_of_a_single_base() {
+        // An obstacle of 200 by 200 at the origin, a Base of the same size: the padding right of
+        // it, its top edge on the top edge of the obstacle (y = 0).
         let obstacles = [obstacle(0.0, 0.0, 200.0, 200.0)];
         let one = |click: Pt| place(click, |c| vec![base_at(c)], &obstacles);
         assert_eq!(one(pt(300.0, 100.0)), pt(316.0, 100.0));
         assert_eq!(one(pt(100.0, 100.0)), pt(316.0, 100.0));
-        assert_eq!(
-            one(pt(50.0, 120.0)),
-            pt(-100.5002686131825, 180.200107445273)
-        );
+        // A click low and left of the obstacle keeps the top line, not the height of the click.
+        assert_eq!(one(pt(50.0, 120.0)), pt(316.0, 100.0));
         assert_eq!(one(pt(900.0, 900.0)), pt(900.0, 900.0));
     }
 
@@ -276,7 +271,7 @@ mod group {
     }
 
     #[test]
-    fn a_base_and_its_members_are_pushed_clear_as_one_rigid_body() {
+    fn a_base_and_its_members_are_cleared_as_one_rigid_body() {
         let o = obstacle(0.0, 0.0, 200.0, 200.0);
         let at = place(
             pt(150.0, 100.0),
@@ -284,15 +279,20 @@ mod group {
             std::slice::from_ref(&o),
         );
         let group = base_with_wide_member(at);
+        // The obstacle ends at x = 200: the left edge of the member, 280 wide, is at 216.
+        assert_eq!(at, pt(356.0, 100.0));
+        assert_eq!(bounds(&group).min_x, 216.0);
+        assert_eq!(
+            bounds(&group).min_y,
+            polygon_bounds(&o.parts[0]).min_y,
+            "the top edges are on the same line"
+        );
         let gap = gaps(&group, &o).into_iter().fold(f64::INFINITY, f64::min);
         assert!(
             (PADDING..PADDING + 0.05).contains(&gap),
             "the gap is the padding, got {gap}"
         );
-        // Pushed along the line from the middle of the obstacle to the click: straight right.
-        assert_eq!(at.y, 100.0);
-        assert!(at.x > 150.0);
-        // The member, not the Base, is what stops the push: the Base alone would have come closer.
+        // The member, not the Base, is what stops the move: the Base alone would have come closer.
         let base_gap = polygon_gap(&group[0], &o.parts[0]);
         assert!(
             base_gap > PADDING + 1.0,
@@ -306,6 +306,9 @@ mod group {
         let a = obstacle(0.0, 0.0, 200.0, 200.0);
         let b = obstacle(1000.0, 0.0, 200.0, 200.0);
         let at = place(pt(300.0, 100.0), two, &[a.clone(), b.clone()]);
+        // The left Base of the group starts at x = 0 on the click: the obstacle ends at 200, the
+        // group moves right by the padding, and its right Base stays 184 away from the second.
+        assert_eq!(at, pt(516.0, 100.0));
         let group = two(at);
         for o in [&a, &b] {
             for gap in gaps(&group, o) {
@@ -318,14 +321,25 @@ mod group {
     }
 
     #[test]
-    fn a_group_that_cannot_settle_goes_to_the_right_of_everything() {
-        // Two obstacles too close for the group between them, as in the single Base case.
-        let a = obstacle(100.0, 100.0, 416.0, 400.0);
-        let b = obstacle(560.0, 100.0, 416.0, 400.0);
-        let at = place(pt(538.0, 300.0), base_with_wide_member, &[a, b]);
-        // The union of the obstacles ends at 976, then the padding, then half the width of the box
-        // of the group (the member is 280 wide).
-        assert_eq!(at, pt(976.0 + PADDING + 140.0, 300.0));
+    fn a_group_that_would_meet_another_moves_further_right_on_the_same_top_line() {
+        // The first obstacle is cleared by the padding; the group would then land on the second,
+        // so it goes further right along the top line, which does not move.
+        let first = obstacle(0.0, 0.0, 200.0, 200.0);
+        let second = obstacle(300.0, 0.0, 200.0, 200.0);
+        let at = place(
+            pt(100.0, 100.0),
+            base_with_wide_member,
+            &[first.clone(), second.clone()],
+        );
+        // The second obstacle ends at x = 500: the member, 280 wide, starts at 516.
+        assert_eq!(at, pt(656.0, 100.0));
+        assert_eq!(bounds(&base_with_wide_member(at)).min_y, 0.0);
+        for o in [&first, &second] {
+            let gap = gaps(&base_with_wide_member(at), o)
+                .into_iter()
+                .fold(f64::INFINITY, f64::min);
+            assert!(gap >= PADDING - 1e-9, "the group is {gap} away");
+        }
     }
 
     #[test]

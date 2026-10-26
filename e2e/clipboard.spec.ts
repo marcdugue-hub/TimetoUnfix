@@ -341,12 +341,18 @@ test.describe('Duplicating the selection', () => {
 				expect(outlineDistance(copy, other)).toBeGreaterThan(15.9)
 			}
 		}
+		// The group stands right of the Base it would overlap (its outline ends at 300) and its top
+		// edge is on the top edge of that Base's footprint: the bar C2, at y = 40.
+		const a = await readShape(page, 'A')
+		const c2 = await readShape(page, 'C2')
+		expect(Math.min(...copies.map((s) => s.x))).toBeCloseTo(a.x + a.w + 16, 3)
+		expect(Math.min(...copies.map((s) => s.y))).toBeCloseTo(c2.y, 3)
 		// The whole group moved as one rigid body: the offsets are those of the originals.
-		const [a, t, c] = await Promise.all(['A', 'T2', 'C2'].map((id) => readShape(page, id)))
+		const [t, c] = await Promise.all(['T2', 'C2'].map((id) => readShape(page, id)))
 		const copyBase = copies.find((s) => s.kind === 'base') as Shape
 		const copyTurf = copies.find((s) => s.kind === 'turf') as Shape
 		const copyBar = copies.find((s) => s.kind === 'crewBar') as Shape
-		if (!a || !t || !c) throw new Error('the original tree is not in the document')
+		if (!t || !c) throw new Error('the original tree is not in the document')
 		expect(copyTurf.x - copyBase.x).toBeCloseTo(t.x - a.x, 6)
 		expect(copyTurf.y - copyBase.y).toBeCloseTo(t.y - a.y, 6)
 		expect(copyBar.x - copyTurf.x).toBeCloseTo(c.x - t.x, 6)
@@ -367,6 +373,9 @@ test.describe('Duplicating the selection', () => {
 				expect(outlineDistance(m, other)).toBeGreaterThan(15.9)
 			}
 		}
+		// The copy of A meets A and then B: it goes right of B (700) on A's top line (100).
+		expect(Math.min(...copies.map((s) => s.x))).toBeCloseTo(700 + 16, 3)
+		expect(Math.min(...copies.map((s) => s.y))).toBeCloseTo(100, 3)
 		// The same offset from its members as the original.
 		const a = await readShape(page, 'A')
 		for (const [orig, m] of [
@@ -922,6 +931,26 @@ test.describe('Pasting shapes', () => {
 		for (const other of before.filter((s) => s.kind === 'base')) {
 			expect(outlineDistance(root, other)).toBeGreaterThan(15.9)
 		}
+		// The group stands right of B (its outline ends at 700) and its top edge is on the top edge
+		// of B's footprint.
+		const b = await readShape(page, 'B')
+		expect(Math.min(...added.map((s) => s.x))).toBeCloseTo(b.x + b.w + 16, 3)
+		expect(Math.min(...added.map((s) => s.y))).toBeCloseTo(b.y, 3)
+	})
+
+	test('A pasted Base that meets another goes further right on the top line', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100, 200, 200), base('B', 500, 140, 200, 200)] })
+		await click(page, A_OUTLINE)
+		await copyShortcut(page)
+		const before = await readShapes(page)
+		// Over the left Base, low enough that the copy would not start on the top line by itself.
+		await hover(page, { x: 200, y: 280 })
+		await pasteShortcut(page)
+		const added = await addedSince(page, before)
+		const [a, b] = await Promise.all([readShape(page, 'A'), readShape(page, 'B')])
+		expect(Math.min(...added.map((s) => s.x))).toBeCloseTo(b.x + b.w + 16, 3)
+		// The top line is the one of the left Base, whose footprint was met first.
+		expect(Math.min(...added.map((s) => s.y))).toBeCloseTo(a.y, 3)
 	})
 
 	test('A pasted Crew bar over a Base joins it', async ({ page }) => {
