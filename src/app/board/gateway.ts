@@ -496,14 +496,6 @@ export class BoardGateway {
 	}
 
 	/**
-	 * The text a cut puts on the clipboard: the selection and everything the deletion will remove
-	 * with it, so that a cut never loses what is nested deeper than a direct child.
-	 */
-	cutText(): string | undefined {
-		return this.board.cut_text()
-	}
-
-	/**
 	 * Pastes the copy that a clipboard text holds where the pointer last was over the board, or at
 	 * the center of the board. A text that is not a copy of this application is ignored.
 	 */
@@ -1276,7 +1268,8 @@ export class BoardGateway {
 		const cut = (e: ClipboardEvent) => {
 			if (!clipboardEvent(e)) return
 			e.preventDefault()
-			const text = this.cutText()
+			// A cut carries what a copy carries, then deletes it (nested-copy-resize, design D1).
+			const text = this.copyText()
 			if (text === undefined) return
 			e.clipboardData?.setData('text/plain', text)
 			this.deleteSelection()

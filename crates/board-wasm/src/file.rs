@@ -31,15 +31,10 @@ pub fn open_bytes(editor: &mut Editor, bytes: &[u8]) -> Result<Delta, OpenError>
 }
 
 /// The clipboard text of the selection, or `None` when nothing is selected (the clipboard is then
-/// left as it is). The session is not changed.
+/// left as it is). The session is not changed. The cut puts the same text and then deletes what
+/// the fragment holds.
 pub fn copy_text(editor: &Editor) -> Option<String> {
     editor.copy_fragment().map(|f| clipboard::write(&f))
-}
-
-/// The clipboard text of a cut: every shape the cut is about to delete, so that a cut loses
-/// nothing of what it removes (nested-containment, design D6).
-pub fn cut_text(editor: &Editor) -> Option<String> {
-    editor.cut_fragment().map(|f| clipboard::write(&f))
 }
 
 /// The fragment a clipboard text holds, or `None` when the text is not a valid copy of this

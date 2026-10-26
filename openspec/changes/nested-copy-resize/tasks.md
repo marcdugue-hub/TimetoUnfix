@@ -2,12 +2,12 @@
 
 ## 1. The copy of a subtree in the core
 
-- [ ] 1.1 Add the failing `cargo test` cases of the subtree copy in `crates/board-core/tests/clipboard.rs`: the copy of a Base holding a Turf holding a bar holds the three shapes with their parents, the copy of a Turf holding a bar holding an avatar holds the three, a shape selected with its container is copied once, and a cut of the same selection gives the same fragment; run `npm run test:core` and see them fail against the current narrow `copy_fragment`
-- [ ] 1.2 Make `copy_fragment` the closure of the selection, remove `cut_fragment`, and read the same set in `duplicate_selection` (`crates/board-core/src/editor_copy.rs`, design D1); `npm run test:core` passes 1.1 and the existing clipboard tests
-- [ ] 1.3 Add the failing `cargo test` cases of the pasted parent (a parent that is not in the copy, one that comes after its child, one of a kind that cannot contain, a two-shape loop) in `crates/board-core/tests/clipboard.rs`; run `npm run test:core` and see them fail
-- [ ] 1.4 Sanitize the parents in `insert_copies` as design D2 states and give a dropped parent the parent its place gives; `npm run test:core` passes, and no pasted document holds a parent that is not earlier in the paint order
-- [ ] 1.5 Add the failing `cargo test` case of the placement of a copied Base that holds a Turf that holds a bar: the whole copied tree stays clear of the Bases it would overlap (design D3); implement the footprint of the group of copies from the copies' own parents; `npm run test:core` passes
-- [ ] 1.6 Drop `cut_text` from `crates/board-wasm/src/lib.rs` and `file::cut_text` from `crates/board-wasm/src/file.rs`, and call `copyText()` in the cut handler of `src/app/board/gateway.ts`; `npm run build:core`, `npm run typecheck` and `npm run test:core` pass
+- [x] 1.1 Add the failing `cargo test` cases of the subtree copy in `crates/board-core/tests/clipboard.rs`: the copy of a Base holding a Turf holding a bar holds the three shapes with their parents, the copy of a Turf holding a bar holding an avatar holds the three, a shape selected with its container is copied once, and a cut of the same selection gives the same fragment; run `npm run test:core` and see them fail against the current narrow `copy_fragment`
+- [x] 1.2 Make `copy_fragment` the closure of the selection, remove `cut_fragment`, and read the same set in `duplicate_selection` (`crates/board-core/src/editor_copy.rs`, design D1); `npm run test:core` passes 1.1 and the existing clipboard tests
+- [x] 1.3 Add the failing `cargo test` cases of the pasted parent (a parent that is not in the copy, one that comes after its child, one of a kind that cannot contain, a two-shape loop) in `crates/board-core/tests/clipboard.rs`; run `npm run test:core` and see them fail
+- [x] 1.4 Sanitize the parents in `insert_copies` as design D2 states and give a dropped parent the parent its place gives; `npm run test:core` passes, and no pasted document holds a parent that is not earlier in the paint order
+- [x] 1.5 Add the failing `cargo test` case of the placement of a copied Base that holds a Turf that holds a bar: the whole copied tree stays clear of the Bases it would overlap (design D3); implement the footprint of the group of copies from the copies' own parents; `npm run test:core` passes
+- [x] 1.6 Drop `cut_text` from `crates/board-wasm/src/lib.rs` and `file::cut_text` from `crates/board-wasm/src/file.rs`, and call `copyText()` in the cut handler of `src/app/board/gateway.ts`; `npm run build:core`, `npm run typecheck` and `npm run test:core` pass
 
 ## 2. Duplicate and copy through the UI
 

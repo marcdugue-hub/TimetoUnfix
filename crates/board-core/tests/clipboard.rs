@@ -715,6 +715,280 @@ fn cut_is_the_copy_followed_by_the_deletion_and_a_paste_after_it_moves_the_shape
     assert!((copy.x + copy.w / 2.0 - 300.0).abs() < 0.01);
 }
 
+// ------------------------------------------------------------ the whole subtree (nested-copy-resize)
+
+/// The Base `A` (100, 100, 400, 400) holding the Turf `T` (150, 150, 240, 100), which holds the
+/// Crew bar `C` (180, 170, 200, 40), which holds the avatar `V` (220, 180, 20, 20).
+fn nested_tree() -> Editor {
+    editor(vec![
+        shape("A", "base", None, (100.0, 100.0, 400.0, 400.0)),
+        shape("T", "turf", Some("A"), (150.0, 150.0, 240.0, 100.0)),
+        shape("C", "crewBar", Some("T"), (180.0, 170.0, 200.0, 40.0)),
+        shape("V", "avatar", Some("C"), (220.0, 180.0, 20.0, 20.0)),
+    ])
+}
+
+/// The left extreme of the Base of `nested_tree`, at mid height of its box.
+const ON_TREE_BASE: (f64, f64) = (100.0, 300.0);
+/// A point of the Turf `T`, away from the Crew bar it holds.
+const ON_TREE_TURF: (f64, f64) = (360.0, 160.0);
+/// A point of the Crew bar `C`.
+const ON_TREE_BAR: (f64, f64) = (250.0, 190.0);
+
+/// The kinds and the parents of a fragment, by local id, as the clipboard carries them.
+fn reach(fragment: &Fragment) -> Vec<(String, Option<String>)> {
+    fragment
+        .shapes
+        .iter()
+        .map(|s| {
+            (
+                s.kind.as_str().to_owned(),
+                s.parent.as_ref().map(|p| p.0.clone()),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn the_copy_of_a_base_holding_a_turf_holding_a_bar_holds_the_three() {
+    let mut e = editor(vec![
+        shape("A", "base", None, (100.0, 100.0, 400.0, 400.0)),
+        shape("T", "turf", Some("A"), (150.0, 150.0, 240.0, 100.0)),
+        shape("C", "crewBar", Some("T"), (180.0, 170.0, 200.0, 40.0)),
+    ]);
+    click(&mut e, ON_TREE_BASE.0, ON_TREE_BASE.1);
+    let fragment = e.copy_fragment().expect("a copy");
+    let local = |i: usize| fragment.shapes[i].id.0.clone();
+    assert_eq!(
+        reach(&fragment),
+        [
+            ("base".to_owned(), None),
+            ("turf".to_owned(), Some(local(0))),
+            ("crewBar".to_owned(), Some(local(1))),
+        ]
+    );
+}
+
+#[test]
+fn the_copy_of_a_turf_holding_a_bar_holding_an_avatar_holds_the_three() {
+    let mut e = nested_tree();
+    click(&mut e, ON_TREE_TURF.0, ON_TREE_TURF.1);
+    assert_eq!(sel(&e), ["T"]);
+    let fragment = e.copy_fragment().expect("a copy");
+    let local = |i: usize| fragment.shapes[i].id.0.clone();
+    assert_eq!(
+        reach(&fragment),
+        [
+            ("turf".to_owned(), None),
+            ("crewBar".to_owned(), Some(local(0))),
+            ("avatar".to_owned(), Some(local(1))),
+        ]
+    );
+}
+
+#[test]
+fn a_shape_selected_with_its_container_is_copied_once() {
+    let mut e = nested_tree();
+    select(&mut e, &[ON_TREE_TURF, ON_TREE_BAR]);
+    let fragment = e.copy_fragment().expect("a copy");
+    assert_eq!(
+        fragment
+            .shapes
+            .iter()
+            .filter(|s| s.kind.as_str() == "turf")
+            .count(),
+        1,
+        "{:?}",
+        reach(&fragment)
+    );
+    assert_eq!(
+        fragment
+            .shapes
+            .iter()
+            .filter(|s| s.kind.as_str() == "crewBar")
+            .count(),
+        1,
+        "{:?}",
+        reach(&fragment)
+    );
+    let bar = fragment
+        .shapes
+        .iter()
+        .find(|s| s.kind.as_str() == "crewBar")
+        .expect("the bar");
+    let turf = fragment
+        .shapes
+        .iter()
+        .find(|s| s.kind.as_str() == "turf")
+        .expect("the turf");
+    let avatar = fragment
+        .shapes
+        .iter()
+        .find(|s| s.kind.as_str() == "avatar")
+        .expect("the avatar the bar holds");
+    assert_eq!(bar.parent, Some(turf.id.clone()));
+    assert_eq!(avatar.parent, Some(bar.id.clone()));
+}
+
+#[test]
+fn a_cut_carries_the_same_shapes_as_a_copy_then_deletes_them() {
+    let mut e = nested_tree();
+    click(&mut e, ON_TREE_BASE.0, ON_TREE_BASE.1);
+    let copied = e.copy_fragment().expect("a copy");
+    // The cut is the copy's text, then the deletion (`nested-copy-resize`, design D1).
+    e.handle(Input::DeleteSelection { t: 0.0 });
+    assert!(ids(&e).is_empty(), "the whole subtree is gone");
+    assert_eq!(
+        reach(&copied),
+        [
+            ("base".to_owned(), None),
+            ("turf".to_owned(), Some("c0".to_owned())),
+            ("crewBar".to_owned(), Some("c1".to_owned())),
+            ("avatar".to_owned(), Some("c2".to_owned())),
+        ]
+    );
+}
+
+#[test]
+fn the_copy_of_a_base_holding_a_turf_holding_a_bar_stays_clear_of_the_bases() {
+    // The Base A (100, 100, 200, 200) holds a Turf that holds a Crew bar overhanging it to the
+    // upper left: the copy of that bar is the farthest from where the group stops.
+    let mut e = editor(vec![
+        shape("A", "base", None, (100.0, 100.0, 200.0, 200.0)),
+        shape("B", "base", None, (700.0, 100.0, 200.0, 200.0)),
+        shape("T", "turf", Some("A"), (110.0, 110.0, 100.0, 50.0)),
+        shape("C", "crewBar", Some("T"), (20.0, 40.0, 150.0, 40.0)),
+    ]);
+    select(&mut e, &[(100.0, 200.0)]);
+    let before = ids(&e);
+    duplicate(&mut e);
+    let new: Vec<Shape> = added(&before, &ids(&e))
+        .iter()
+        .map(|id| get(&e, id).clone())
+        .collect();
+    assert_eq!(new.len(), 3);
+    // Every copy is at the padding of a created Base from the footprint of the Bases it would
+    // overlap, the bar two levels down included.
+    let originals: Vec<Shape> = ["A", "B", "T", "C"]
+        .iter()
+        .map(|id| get(&e, id).clone())
+        .collect();
+    for c in &new {
+        for o in &originals {
+            let gap = polygon_gap(&poly_of(c), &poly_of(o));
+            assert!(gap >= PADDING - 1e-6, "{} is {gap} from {}", c.id.0, o.id.0);
+        }
+    }
+    // The tree moved as one rigid body: the offsets are those of the originals.
+    let by_kind = |kind: &str| new.iter().find(|s| s.kind.as_str() == kind).unwrap();
+    let (a, t, c) = (get(&e, "A"), get(&e, "T"), get(&e, "C"));
+    let (ca, ct, cc) = (by_kind("base"), by_kind("turf"), by_kind("crewBar"));
+    assert_eq!(ca.parent, None, "the copied Base is the root");
+    assert!(((ct.x - ca.x) - (t.x - a.x)).abs() < 1e-9);
+    assert!(((ct.y - ca.y) - (t.y - a.y)).abs() < 1e-9);
+    assert!(((cc.x - ct.x) - (c.x - t.x)).abs() < 1e-9);
+    assert!(((cc.y - ct.y) - (c.y - t.y)).abs() < 1e-9);
+}
+
+/// A fragment as a hand-made or edited clipboard text can carry it: no group, parents this
+/// application would not write.
+fn hand_made(shapes: Vec<Shape>) -> Fragment {
+    Fragment {
+        shapes,
+        groups: Vec::new(),
+    }
+}
+
+/// The copy of a fragment the last paste added, in paint order.
+fn pasted(e: &Editor, before: &[String]) -> Vec<Shape> {
+    added(before, &ids(e))
+        .iter()
+        .filter_map(|id| e.document().find(&board_core::ShapeId::new(id)).cloned())
+        .collect()
+}
+
+#[test]
+fn a_pasted_parent_that_is_not_in_the_copy_is_dropped_for_the_place_rule() {
+    let mut e = scene_with(true);
+    // The pointer is inside the Base B: the place gives the bar a parent the copy never named.
+    let bar = shape(
+        "c0",
+        "crewBar",
+        Some("nowhere"),
+        (550.0, 180.0, 100.0, 40.0),
+    );
+    let before = ids(&e);
+    paste(&mut e, &hand_made(vec![bar]), 600.0, 200.0);
+    let new = pasted(&e, &before);
+    assert_eq!(new.len(), 1);
+    assert_eq!(new[0].parent.as_ref().map(|p| p.0.as_str()), Some("B"));
+}
+
+#[test]
+fn a_pasted_parent_that_comes_after_its_child_is_dropped() {
+    let mut e = scene_with(true);
+    // A Turf (a layer before the Crews) whose parent is a Crew bar: the bar is pasted after it.
+    let turf = shape("c0", "turf", Some("c1"), (800.0, 900.0, 200.0, 100.0));
+    let bar = shape("c1", "crewBar", None, (800.0, 900.0, 100.0, 40.0));
+    let before = ids(&e);
+    paste(&mut e, &hand_made(vec![turf, bar]), 800.0, 900.0);
+    let new = pasted(&e, &before);
+    assert_eq!(new.len(), 2);
+    assert_ne!(
+        new[0].parent.as_ref().map(|p| p.0.as_str()),
+        Some(new[1].id.0.as_str()),
+        "the bar is pasted after the turf"
+    );
+    let shapes = e.document().shapes.clone();
+    for (i, s) in shapes.iter().enumerate() {
+        if let Some(parent) = &s.parent {
+            let at = shapes
+                .iter()
+                .position(|t| &t.id == parent)
+                .expect("the parent is in the document");
+            assert!(at < i, "{} has its parent after it", s.id.0);
+        }
+    }
+}
+
+#[test]
+fn a_pasted_parent_of_a_kind_that_cannot_contain_is_dropped() {
+    let mut e = scene_with(true);
+    // An avatar is drawn before a free text and cannot contain it.
+    let avatar = shape("c0", "avatar", None, (800.0, 900.0, 20.0, 20.0));
+    let text = shape("c1", "text", Some("c0"), (800.0, 900.0, 200.0, 20.8));
+    let before = ids(&e);
+    paste(&mut e, &hand_made(vec![avatar, text]), 800.0, 900.0);
+    let new = pasted(&e, &before);
+    assert_eq!(new.len(), 2);
+    let free = new
+        .iter()
+        .find(|s| s.kind.as_str() == "text")
+        .expect("the text");
+    assert_eq!(free.parent, None);
+}
+
+#[test]
+fn a_pasted_loop_of_parents_is_broken_by_the_paint_order() {
+    let mut e = scene_with(true);
+    let bar = shape("c0", "crewBar", Some("c1"), (800.0, 900.0, 100.0, 40.0));
+    let turf = shape("c1", "turf", Some("c0"), (800.0, 900.0, 200.0, 100.0));
+    let before = ids(&e);
+    paste(&mut e, &hand_made(vec![bar, turf]), 800.0, 900.0);
+    let new = pasted(&e, &before);
+    assert_eq!(new.len(), 2);
+    let shapes = e.document().shapes.clone();
+    for (i, s) in shapes.iter().enumerate() {
+        if let Some(parent) = &s.parent {
+            let at = shapes
+                .iter()
+                .position(|t| &t.id == parent)
+                .expect("the parent is in the document");
+            assert!(at < i, "{} has its parent after it", s.id.0);
+        }
+    }
+}
+
 // ------------------------------------------------------------ groups (groups, design D9)
 
 /// `g1` and `g2` are the group `g0`; `f` is free.
