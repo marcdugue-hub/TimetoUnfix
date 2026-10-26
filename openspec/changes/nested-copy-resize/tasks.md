@@ -40,8 +40,8 @@
 
 ## 6. Save and open
 
-- [ ] 6.1 Write the failing test "A copied nested tree survives a save and an open" of `document-file` › `Opening a document in a new window` in `e2e/document-file.spec.ts`, using `e2e/helpers/files.ts`; run it and see it fail
-- [ ] 6.2 Make it pass with the placement of the copies and the parents the file already carries, and check that `npm run test:core` still passes the codec tests without any change to `board-file`
+- [x] 6.1 Write the failing test "A copied nested tree survives a save and an open" of `document-file` › `Opening a document in a new window` in `e2e/document-file.spec.ts`, using `e2e/helpers/files.ts`; run it and see it fail
+- [x] 6.2 Make it pass with the placement of the copies and the parents the file already carries, and check that `npm run test:core` still passes the codec tests without any change to `board-file`
 
 ## 7. Undo and redo of every command
 
