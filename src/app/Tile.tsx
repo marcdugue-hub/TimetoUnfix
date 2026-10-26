@@ -51,10 +51,16 @@ export function Tile({ def }: { def: ShapeDef }) {
 		const inset = def.family === 'base' ? 1 : 3
 		const inner = SIZE - 2 * inset
 		const group = svg('g', { transform: `translate(${inset} ${inset})` })
-		// An avatar tile is a small Member avatar: a white disc with the default smiley, drawn by the
-		// function that draws the shape.
+		// An avatar tile is a small avatar of its kind: the disc, the ring of a Lead and the face it
+		// creates, drawn by the function that draws the shape (palette-reorg, design D7). The role
+		// and the face come from the definition, so the tile cannot disagree with its avatar.
 		const drawn = def.avatar
-			? avatarLayer(def.avatar, undefined, inner, inner)
+			? avatarLayer(
+					def.avatar,
+					{ face: def.avatar.defaultFace, lead: def.avatar.defaultLead },
+					inner,
+					inner,
+				)
 			: figure(def, inner, inner, false, SCALE)
 		group.append(...drawn)
 		// A tile whose figure draws nothing shows the writing it creates, and no pictogram.

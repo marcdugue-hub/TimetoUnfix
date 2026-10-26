@@ -1,9 +1,8 @@
 import type { ShapeDef } from '../core-pkg/board'
 import type { Key } from '../i18n'
 import { IconButton, UiIcon } from './IconButton'
+import { paletteGroups } from './paletteGroups'
 import { Tile } from './Tile'
-
-const FAMILIES = ['base', 'forum', 'turf', 'crew', 'person', 'note'] as const
 
 interface Props {
 	t: (key: Key) => string
@@ -18,25 +17,24 @@ interface Props {
 }
 
 /**
- * The palette: a panel along the left edge with one tile per kind and no text, grouped by family
- * (Base, Forum, Turf, Crew, Avatar, Post-it) with a line between families. The groups come from the
- * `family` of the definitions and the order from the table, never from the key of a kind. The last
- * group holds the laser pointer tile, which the page builds because it is not a kind (design D5).
+ * The palette: a panel along the left edge with one tile per kind the palette shows and no text,
+ * in five groups — Base and Turf, Forums, Crews, Notes, Avatars — and the laser pointer tile in a
+ * group of its own at the end (spec `icon-toolbar`, palette-reorg design D2). The groups come from
+ * `paletteGroups` and their tiles from the table, never from the key of a kind; a kind reached from
+ * the toolbar of its shape, and a legacy kind kept only for old files, have no tile.
  */
 export function Palette({ t, definitions, tool, onTool, laser, onLaser }: Props) {
 	return (
 		<section className="palette" data-testid="palette" aria-label={t('toolbar.palette')}>
-			{FAMILIES.map((family) => {
-				const kinds = definitions.filter((d) => d.family === family)
-				if (kinds.length === 0) return null
-				return (
+			{paletteGroups(definitions).map((group) =>
+				group.tiles.length === 0 ? null : (
 					<fieldset
-						key={family}
+						key={group.key}
 						className="palette-group"
-						aria-label={t(`palette.family.${family}`)}
-						data-testid={`palette-group-${family}`}
+						aria-label={t(group.label as Key)}
+						data-testid={group.testId}
 					>
-						{kinds.map((def) => (
+						{group.tiles.map((def) => (
 							<IconButton
 								key={def.key}
 								className="tile"
@@ -50,8 +48,8 @@ export function Palette({ t, definitions, tool, onTool, laser, onLaser }: Props)
 							</IconButton>
 						))}
 					</fieldset>
-				)
-			})}
+				),
+			)}
 			<fieldset
 				className="palette-group"
 				aria-label={t('palette.family.laser')}

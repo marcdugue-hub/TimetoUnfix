@@ -1,4 +1,4 @@
-import type { Camera, Document, HistoryCounts, Input, Pt } from '../core-pkg/board'
+import type { Camera, Document, HistoryCounts, Input, Pt, ShapeDef } from '../core-pkg/board'
 import type { BoardGateway, PerfStats } from './board/gateway'
 import type { LaserReadout } from './laser/LaserPointer'
 
@@ -17,6 +17,8 @@ export interface E2EHook {
 	readHistory(): HistoryCounts
 	readSelection(): string[]
 	readCamera(): Camera
+	/** The table of shape definitions the board loaded, as the palette and the toolbars see it. */
+	definitions(): readonly ShapeDef[]
 	/** The id of the shape open for editing, or null. */
 	readEditing(): string | null
 	/** What the open text editor has selected, as the editor itself holds it. */
@@ -84,6 +86,7 @@ export function exposeE2E(c: BoardGateway, laser: () => LaserReadout): void {
 		readHistory: () => c.board.history(),
 		readSelection: () => c.board.selection(),
 		readCamera: () => c.board.camera(),
+		definitions: () => c.definitions,
 		readEditing: () => c.editing(),
 		readEditorSelection: () => c.editorSelection(),
 		fit: (kind, text, w, h, font, box) => c.fitFor(kind, text, w, h, font, box) ?? null,
