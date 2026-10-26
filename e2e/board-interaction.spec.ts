@@ -1,7 +1,9 @@
+import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import type { Document } from '../src/core-pkg/board'
+import type { Document, Shape } from '../src/core-pkg/board'
 import {
 	armTool,
+	avatar,
 	BASES_ONLY,
 	bar,
 	base,
@@ -14,18 +16,23 @@ import {
 	leftOf,
 	moveTo,
 	openEditor,
+	outlineDistance,
 	outlineOf,
 	press,
 	pressEscape,
 	readCamera,
+	readDocument,
+	readHistory,
 	readShape,
 	readShapes,
+	redo,
 	release,
 	seed,
 	selectedIds,
 	setCamera,
 	toScreen,
 	turf,
+	undo,
 	WORLD,
 	wheel,
 } from './helpers'
@@ -60,6 +67,36 @@ const AROUND_F1 = [
 	{ x: 820, y: 560 },
 	{ x: 820, y: 480 },
 ]
+
+/** A Crew bar `C` at (300, 300, 300, 44) holding the two avatars `V1` and `V2`. */
+const BAR_WITH_AVATARS: Document = {
+	shapes: [
+		bar('C', undefined, 300, 300, 300, 44),
+		avatar('V1', 400, 302, { parent: 'C' }),
+		avatar('V2', 500, 302, { parent: 'C' }),
+	],
+}
+
+/** The shapes the document gained since `before`, in paint order. */
+async function addedSince(page: Page, before: Shape[]): Promise<Shape[]> {
+	const known = new Set(before.map((s) => s.id))
+	return (await readShapes(page)).filter((s) => !known.has(s.id))
+}
+
+/**
+ * True when the "+" of an additive region is drawn within 30 pixels of the pointer at a document
+ * point (brief #67, the marker of an additive rectangle or lasso).
+ */
+async function plusNear(page: Page, at: { x: number; y: number }): Promise<boolean> {
+	const marker = page.getByTestId('brush-add')
+	if ((await marker.count()) === 0) return false
+	const box = await marker.boundingBox()
+	if (!box) return false
+	const p = await toScreen(page, at)
+	const dx = Math.max(box.x - p.x, 0, p.x - (box.x + box.width))
+	const dy = Math.max(box.y - p.y, 0, p.y - (box.y + box.height))
+	return Math.hypot(dx, dy) <= 30
+}
 
 test.beforeEach(async ({ page }) => {
 	await openEditor(page)
@@ -192,6 +229,28 @@ test.describe('Selecting shapes with a click', () => {
 		await click(page, { x: 650, y: 120 }, { shift: true })
 		await click(page, { x: 850, y: 120 })
 		expect(await selectedIds(page)).toEqual(['D'])
+	})
+
+	test('A Shift drag does not toggle the pressed shape', async ({ page }) => {
+		await seed(page, {
+			shapes: [bar('A', undefined, 200, 100, 100, 40), bar('B', undefined, 400, 100, 100, 40)],
+		})
+		await click(page, { x: 250, y: 120 })
+		await click(page, { x: 450, y: 120 }, { shift: true })
+		expect((await selectedIds(page)).sort()).toEqual(['A', 'B'])
+		const before = await readShapes(page)
+		// Shift on one of the two selected bars, then a drag over no other shape.
+		await dragRect(
+			page,
+			{ x: 250, y: 120 },
+			{ x: 250, y: 300 },
+			{ hold: ['Shift'], release: false },
+		)
+		expect(await drawnBrush(page)).toBe('rectangle')
+		expect((await selectedIds(page)).sort()).toEqual(['A', 'B'])
+		await release(page)
+		await page.keyboard.up('Shift')
+		expect(await readShapes(page)).toEqual(before)
 	})
 })
 
@@ -443,6 +502,41 @@ test.describe('Canceling a gesture', () => {
 		expect(await selectedIds(page)).toEqual([])
 		expect(await drawnBrush(page)).toBeNull()
 	})
+
+	test('Escape cancels a Shift rectangle started on a shape', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 200, 200),
+				bar('C', undefined, 400, 100, 100, 40),
+				turf('T', 400, 200, 200, 100),
+			],
+			settings: { nonOverlap: true },
+		})
+		await click(page, A_OUTLINE)
+		await page.keyboard.down('Shift')
+		await press(page, { x: 450, y: 120 })
+		await moveTo(page, { x: 620, y: 320 })
+		expect(await drawnBrush(page)).toBe('rectangle')
+		await pressEscape(page)
+		await release(page)
+		await page.keyboard.up('Shift')
+		expect(await selectedIds(page)).toEqual(['A'])
+		expect(await drawnBrush(page)).toBeNull()
+	})
+
+	test('Escape cancels a duplicate drag', async ({ page }) => {
+		await seed(page, BAR_WITH_AVATARS)
+		const before = await readShapes(page)
+		await page.keyboard.down('Alt')
+		await press(page, { x: 320, y: 320 })
+		await moveTo(page, { x: 520, y: 320 })
+		expect((await readShapes(page)).length).toBe(before.length + 3)
+		await pressEscape(page)
+		await release(page)
+		await page.keyboard.up('Alt')
+		expect(await readShapes(page)).toEqual(before)
+		expect(await selectedIds(page)).toEqual([])
+	})
 })
 
 test.describe('Selecting with a rectangle', () => {
@@ -492,7 +586,9 @@ test.describe('Selecting with a rectangle', () => {
 	})
 
 	test('A rectangle inside a Base selects its members and not the Base', async ({ page }) => {
-		await dragRect(page, { x: 140, y: 130 }, { x: 260, y: 245 }, { hold: ['Alt'] })
+		// The rectangle from inside a Base is the Shift one: it starts on the Base and adds its
+		// members (brief #67; it was Alt with the removed Alt rectangle).
+		await dragRect(page, { x: 140, y: 130 }, { x: 260, y: 245 }, { hold: ['Shift'] })
 		expect((await selectedIds(page)).sort()).toEqual(['m1', 'o1'])
 	})
 
@@ -550,6 +646,70 @@ test.describe('Selecting with a rectangle', () => {
 		await click(page, A_OUTLINE)
 		await dragRect(page, { x: 680, y: 480 }, { x: 820, y: 560 }, { hold: ['Shift'] })
 		expect((await selectedIds(page)).sort()).toEqual(['A', 'f1'])
+	})
+
+	test('Shift-drag from a shape draws a rectangle and adds', async ({ page }) => {
+		const onShape: Document = {
+			shapes: [
+				base('A', 100, 100, 200, 200),
+				bar('C', undefined, 400, 100, 100, 40),
+				turf('T', 400, 200, 200, 100),
+			],
+			settings: { nonOverlap: true },
+		}
+		await seed(page, onShape)
+		await click(page, A_OUTLINE)
+		expect(await selectedIds(page)).toEqual(['A'])
+		// The press lands on the bar C: a rectangle starts there and adds what it reaches.
+		await dragRect(
+			page,
+			{ x: 450, y: 120 },
+			{ x: 620, y: 320 },
+			{ hold: ['Shift'], release: false },
+		)
+		expect(await drawnBrush(page)).toBe('rectangle')
+		expect((await selectedIds(page)).sort()).toEqual(['A', 'C', 'T'])
+		await release(page)
+	})
+
+	test('Shift-drag inside a Base draws a rectangle and adds', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 200, 200),
+				base('B', 500, 100, 200, 200),
+				bar('m', 'B', 550, 180, 100, 40),
+			],
+			settings: { nonOverlap: true },
+		})
+		await click(page, A_OUTLINE)
+		expect(await selectedIds(page)).toEqual(['A'])
+		// Inside B, covered by no member: the rectangle is drawn and B is not selected by its inside.
+		await dragRect(page, { x: 560, y: 150 }, { x: 650, y: 220 }, { hold: ['Shift'] })
+		expect((await selectedIds(page)).sort()).toEqual(['A', 'm'])
+	})
+
+	test('The pressed shape is selected only if the region reaches it', async ({ page }) => {
+		// The press lands 2 screen pixels to the left of the bar, inside the hit margin, so it
+		// presses the bar; the rectangle grows away from it and touches no shape.
+		await seed(page, { shapes: [bar('C', undefined, 300, 300, 100, 40)] })
+		await dragRect(page, { x: 298, y: 320 }, { x: 200, y: 200 }, { hold: ['Shift'] })
+		expect(await selectedIds(page)).toEqual([])
+		expect(await readShape(page, 'C')).toMatchObject({ x: 300, y: 300 })
+	})
+
+	test('The pressed shape is selected when the region reaches it', async ({ page }) => {
+		await seed(page, { shapes: [bar('C', undefined, 300, 300, 100, 40)] })
+		await dragRect(page, { x: 298, y: 320 }, { x: 420, y: 360 }, { hold: ['Shift'] })
+		expect(await selectedIds(page)).toEqual(['C'])
+		expect(await readShape(page, 'C')).toMatchObject({ x: 300, y: 300 })
+	})
+
+	test('A press with Alt on the background draws a rectangle', async ({ page }) => {
+		await seed(page, WITH_BARS)
+		await click(page, A_OUTLINE)
+		await dragRect(page, { x: 680, y: 480 }, { x: 820, y: 560 }, { hold: ['Alt'] })
+		expect(await selectedIds(page)).toEqual(['f1'])
+		expect((await readShapes(page)).length).toBe(WITH_BARS.shapes.length)
 	})
 
 	test('A rectangle over nothing clears the selection', async ({ page }) => {
@@ -665,6 +825,39 @@ test.describe('Selecting with a lasso from anywhere', () => {
 		expect((await selectedIds(page)).sort()).toEqual(['A', 'f1'])
 	})
 
+	test('A Control press on a shape starts a lasso', async ({ page }) => {
+		await page.keyboard.down('Control')
+		await press(page, A_OUTLINE)
+		await moveTo(page, { x: 140, y: 200 })
+		expect(await drawnBrush(page)).toBe('lasso')
+		await release(page)
+		await page.keyboard.up('Control')
+		expect((await readShape(page, 'A')).x).toBeCloseTo(100, 6)
+	})
+
+	test('A Control press inside a Base starts a lasso', async ({ page }) => {
+		await page.keyboard.down('Control')
+		await press(page, { x: 200, y: 150 })
+		await moveTo(page, { x: 260, y: 180 })
+		await moveTo(page, { x: 220, y: 260 })
+		expect(await drawnBrush(page)).toBe('lasso')
+		await release(page)
+		await page.keyboard.up('Control')
+		expect((await readShape(page, 'A')).x).toBeCloseTo(100, 6)
+	})
+
+	test('Alt and Control together start a lasso', async ({ page }) => {
+		await page.keyboard.down('Alt')
+		await page.keyboard.down('Control')
+		await press(page, { x: 200, y: 200 })
+		await moveTo(page, { x: 300, y: 300 })
+		expect(await drawnBrush(page)).toBe('lasso')
+		await expect(page.getByTestId('brush-rectangle')).toHaveCount(0)
+		await release(page)
+		await page.keyboard.up('Control')
+		await page.keyboard.up('Alt')
+	})
+
 	test('Releasing Control during the gesture changes nothing', async ({ page }) => {
 		await seed(page, WITH_BARS)
 		await page.keyboard.down('Control')
@@ -712,126 +905,141 @@ test.describe('Selecting with a lasso from anywhere', () => {
 	})
 })
 
-test.describe('Modifiers force a region selection', () => {
-	test('An Alt press on a shape starts a rectangle', async ({ page }) => {
+test.describe('Alt and a drag duplicate a shape', () => {
+	test('An Alt drag on a shape duplicates it', async ({ page }) => {
+		await seed(page, BAR_WITH_AVATARS)
 		const before = await readShapes(page)
-		await page.keyboard.down('Alt')
-		await press(page, { x: 200, y: 200 })
-		await moveTo(page, { x: 400, y: 300 })
-		expect(await drawnBrush(page)).toBe('rectangle')
-		await release(page)
-		await page.keyboard.up('Alt')
+		await dragRect(page, { x: 320, y: 320 }, { x: 520, y: 320 }, { hold: ['Alt'] })
+		const added = await addedSince(page, before)
+		expect(added).toHaveLength(3)
+		const copy = added.find((s) => s.kind === 'crewBar')
+		expect(copy).toBeDefined()
+		expect(copy?.x).toBeCloseTo(500, 3)
+		expect(copy?.y).toBeCloseTo(300, 3)
+		const people = added.filter((s) => s.kind === 'avatar')
+		expect(people).toHaveLength(2)
+		for (const person of people) expect(person.parent).toBe(copy?.id)
+		// The original bar and its avatars are where they were and have not changed.
+		for (const original of before) expect(await readShape(page, original.id)).toEqual(original)
+	})
+
+	test('The copies are selected and the original is not', async ({ page }) => {
+		await seed(page, { shapes: [bar('C', undefined, 300, 300, 300, 44)] })
+		const before = await readShapes(page)
+		await dragRect(page, { x: 320, y: 320 }, { x: 520, y: 320 }, { hold: ['Alt'] })
+		const added = await addedSince(page, before)
+		expect(added).toHaveLength(1)
+		expect(await selectedIds(page)).toEqual([added[0]?.id])
+		expect(await readShape(page, 'C')).toEqual(before[0])
+	})
+
+	test('An Alt drag on a selected shape duplicates the selection', async ({ page }) => {
+		await seed(page, {
+			shapes: [bar('A', undefined, 300, 300, 100, 40), bar('B', undefined, 300, 400, 100, 40)],
+		})
+		await click(page, { x: 350, y: 320 })
+		await click(page, { x: 350, y: 420 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['A', 'B'])
+		const before = await readShapes(page)
+		await dragRect(page, { x: 350, y: 320 }, { x: 450, y: 320 }, { hold: ['Alt'] })
+		const added = await addedSince(page, before)
+		expect(added).toHaveLength(2)
+		expect((await selectedIds(page)).sort()).toEqual(added.map((s) => s.id).sort())
+		expect(await readShape(page, 'A')).toEqual(before[0])
+		expect(await readShape(page, 'B')).toEqual(before[1])
+	})
+
+	test('An Alt drag on a shape of a group duplicates the shape alone', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{ ...bar('A', undefined, 300, 300, 120, 40), group: 'g' },
+				{ ...bar('B', undefined, 300, 420, 120, 40), group: 'g' },
+			],
+			groups: [{ id: 'g' }],
+		})
+		const before = await readShapes(page)
+		await dragRect(page, { x: 350, y: 320 }, { x: 450, y: 320 }, { hold: ['Alt'] })
+		const added = await addedSince(page, before)
+		expect(added).toHaveLength(1)
+		expect(added[0]?.group).toBeUndefined()
+		expect((await readDocument(page)).groups).toHaveLength(1)
+		expect(await readShape(page, 'A')).toEqual(before[0])
+		expect(await readShape(page, 'B')).toEqual(before[1])
+	})
+
+	test('An Alt drag inside a Base duplicates the Base', async ({ page }) => {
+		await seed(page, {
+			shapes: [base('A', 100, 100, 200, 200), bar('m', 'A', 150, 180, 100, 40)],
+			settings: { nonOverlap: true },
+		})
+		const before = await readShapes(page)
+		await dragRect(page, { x: 200, y: 150 }, { x: 320, y: 150 }, { hold: ['Alt'] })
+		const added = await addedSince(page, before)
+		expect(added).toHaveLength(2)
+		const copy = added.find((s) => s.kind === 'base')
+		expect(copy).toBeDefined()
+		const member = added.find((s) => s.kind === 'crewBar')
+		expect(member?.parent).toBe(copy?.id)
+		expect(await selectedIds(page)).toEqual([copy?.id])
+		// The non-overlap rule places the copy beside the Base it would overlap.
+		expect(await outlineDistance(copy as Shape, before[0] as Shape)).toBeGreaterThan(0)
+		expect(await readShape(page, 'A')).toEqual(before[0])
+		expect(await readShape(page, 'm')).toEqual(before[1])
+	})
+
+	test('An Alt drag on the background draws a rectangle', async ({ page }) => {
+		await seed(page, WITH_BARS)
+		await click(page, A_OUTLINE)
+		const before = await readShapes(page)
+		await dragRect(page, { x: 680, y: 480 }, { x: 820, y: 560 }, { hold: ['Alt'] })
+		expect(await selectedIds(page)).toEqual(['f1'])
 		expect(await readShapes(page)).toEqual(before)
 	})
 
-	test('A Control press on a shape starts a lasso', async ({ page }) => {
-		await page.keyboard.down('Control')
-		await press(page, A_OUTLINE)
-		await moveTo(page, { x: 140, y: 200 })
-		expect(await drawnBrush(page)).toBe('lasso')
-		await release(page)
-		await page.keyboard.up('Control')
-		expect((await readShape(page, 'A')).x).toBeCloseTo(100, 6)
-	})
-
-	test('An Alt press inside a Base starts a rectangle', async ({ page }) => {
-		await page.keyboard.down('Alt')
-		await press(page, { x: 200, y: 150 })
-		await moveTo(page, { x: 300, y: 250 })
-		expect(await drawnBrush(page)).toBe('rectangle')
-		await release(page)
-		await page.keyboard.up('Alt')
-		expect((await readShape(page, 'A')).x).toBeCloseTo(100, 6)
-	})
-
-	test('A Control press inside a Base starts a lasso', async ({ page }) => {
-		await page.keyboard.down('Control')
-		await press(page, { x: 200, y: 150 })
-		await moveTo(page, { x: 260, y: 180 })
-		await moveTo(page, { x: 220, y: 260 })
-		expect(await drawnBrush(page)).toBe('lasso')
-		await release(page)
-		await page.keyboard.up('Control')
-		expect((await readShape(page, 'A')).x).toBeCloseTo(100, 6)
-	})
-
-	test('The pressed shape is selected only if the region reaches it', async ({ page }) => {
-		// The press lands 2 screen pixels to the left of the bar, inside the hit margin, so it
-		// presses the bar; the rectangle grows away from it and touches no shape.
-		await seed(page, { shapes: [bar('C', undefined, 300, 300, 100, 40)] })
-		await page.keyboard.down('Alt')
-		await dragRect(page, { x: 298, y: 320 }, { x: 200, y: 200 })
-		await page.keyboard.up('Alt')
-		expect(await selectedIds(page)).toEqual([])
-		expect(await readShape(page, 'C')).toMatchObject({ x: 300, y: 300 })
-	})
-
-	test('The pressed shape is selected when the region reaches it', async ({ page }) => {
-		await seed(page, { shapes: [bar('C', undefined, 300, 300, 100, 40)] })
-		await page.keyboard.down('Alt')
-		await dragRect(page, { x: 298, y: 320 }, { x: 420, y: 360 })
-		await page.keyboard.up('Alt')
-		expect(await selectedIds(page)).toEqual(['C'])
-		expect(await readShape(page, 'C')).toMatchObject({ x: 300, y: 300 })
-	})
-
-	test('An Alt press released on the spot clears the selection', async ({ page }) => {
+	test('A copied Base starts beside the Bases it would overlap', async ({ page }) => {
 		await seed(page, {
-			shapes: [...WORLD.shapes, turf('T', 700, 500, 200, 100)],
+			shapes: [base('A', 100, 100, 200, 200), bar('m', 'A', 150, 180, 100, 40)],
 			settings: { nonOverlap: true },
 		})
+		const before = await readShapes(page)
+		// A few pixels: with the rule off the copy would start exactly on its original.
+		await dragRect(page, { x: 100, y: 200 }, { x: 108, y: 200 }, { hold: ['Alt'] })
+		const added = await addedSince(page, before)
+		const copy = added.find((s) => s.kind === 'base') as Shape
+		const member = added.find((s) => s.kind === 'crewBar') as Shape
+		expect(await outlineDistance(copy, before[0] as Shape)).toBeGreaterThan(1)
+		// The copy keeps the same offset from its member as the original.
+		const a = before[0] as Shape
+		const m = before[1] as Shape
+		expect(member.x - copy.x).toBeCloseTo(m.x - a.x, 6)
+		expect(member.y - copy.y).toBeCloseTo(m.y - a.y, 6)
+	})
+
+	test('An Alt click selects the shape and adds no copy', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100, 200, 200), turf('T', 400, 100, 200, 100)] })
 		await click(page, A_OUTLINE)
-		expect(await selectedIds(page)).toEqual(['A'])
-		await dragRect(page, { x: 750, y: 540 }, { x: 753, y: 540 }, { hold: ['Alt'] })
+		const before = await readShapes(page)
+		await dragRect(page, { x: 450, y: 120 }, { x: 453, y: 120 }, { hold: ['Alt'] })
 		expect(await drawnBrush(page)).toBeNull()
-		expect(await selectedIds(page)).toEqual([])
+		expect(await selectedIds(page)).toEqual(['T'])
+		expect(await readShapes(page)).toEqual(before)
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 0 })
 	})
 
-	test('Alt and Control together start a lasso', async ({ page }) => {
-		await page.keyboard.down('Alt')
-		await page.keyboard.down('Control')
-		await press(page, { x: 200, y: 200 })
-		await moveTo(page, { x: 300, y: 300 })
-		expect(await drawnBrush(page)).toBe('lasso')
-		await expect(page.getByTestId('brush-rectangle')).toHaveCount(0)
-		await release(page)
-		await page.keyboard.up('Control')
-		await page.keyboard.up('Alt')
-	})
-
-	test('Shift keeps the previous selection with a modifier', async ({ page }) => {
-		await seed(page, {
-			shapes: [
-				base('A', 100, 100, 200, 200),
-				bar('C', undefined, 400, 100, 100, 40),
-				turf('T', 400, 200, 200, 100),
-			],
-			settings: { nonOverlap: true },
-		})
-		await click(page, A_OUTLINE)
-		await dragRect(page, { x: 398, y: 98 }, { x: 620, y: 320 }, { hold: ['Shift', 'Alt'] })
-		expect((await selectedIds(page)).sort()).toEqual(['A', 'C', 'T'])
-	})
-
-	test('Escape cancels a rectangle started with Alt', async ({ page }) => {
-		await seed(page, {
-			shapes: [
-				base('A', 100, 100, 200, 200),
-				bar('C', undefined, 400, 100, 100, 40),
-				turf('T', 400, 200, 200, 100),
-			],
-			settings: { nonOverlap: true },
-		})
-		await click(page, A_OUTLINE)
-		await page.keyboard.down('Alt')
-		await press(page, { x: 450, y: 120 })
-		await moveTo(page, { x: 620, y: 320 })
-		expect(await drawnBrush(page)).toBe('rectangle')
-		await pressEscape(page)
-		await release(page)
-		await page.keyboard.up('Alt')
-		expect(await selectedIds(page)).toEqual(['A'])
+	test('Alt and Shift together duplicate', async ({ page }) => {
+		await seed(page, BAR_WITH_AVATARS)
+		const before = await readShapes(page)
+		await dragRect(
+			page,
+			{ x: 320, y: 320 },
+			{ x: 420, y: 320 },
+			{ hold: ['Alt', 'Shift'], release: false },
+		)
 		expect(await drawnBrush(page)).toBeNull()
+		await release(page)
+		const added = await addedSince(page, before)
+		expect(added).toHaveLength(3)
+		expect(await selectedIds(page)).toEqual([added.find((s) => s.kind === 'crewBar')?.id])
 	})
 
 	test('An Alt press on a resize handle still resizes', async ({ page }) => {
@@ -856,6 +1064,86 @@ test.describe('Modifiers force a region selection', () => {
 		await page.keyboard.up('Alt')
 		expect(await drawnBrush(page)).toBeNull()
 		expect((await readShapes(page)).map((s) => s.kind)).toEqual(['crewGovernance'])
+	})
+
+	test('An Alt drag is one undo step', async ({ page }) => {
+		await seed(page, BAR_WITH_AVATARS)
+		const before = await readShapes(page)
+		await dragRect(page, { x: 320, y: 320 }, { x: 520, y: 320 }, { hold: ['Alt'] })
+		const added = await addedSince(page, before)
+		expect(added).toHaveLength(3)
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		await undo(page)
+		expect(await readShapes(page)).toEqual(before)
+		await redo(page)
+		const back = await addedSince(page, before)
+		expect(back.map((s) => s.id).sort()).toEqual(added.map((s) => s.id).sort())
+		const copy = back.find((s) => s.kind === 'crewBar')
+		expect(copy?.x).toBeCloseTo(500, 3)
+		expect(copy?.y).toBeCloseTo(300, 3)
+	})
+})
+
+test.describe('An additive region shows a plus next to the pointer', () => {
+	test('The plus shows during an additive rectangle', async ({ page }) => {
+		await seed(page, WITH_BARS)
+		await dragRect(
+			page,
+			{ x: 900, y: 300 },
+			{ x: 1000, y: 400 },
+			{ hold: ['Shift'], release: false },
+		)
+		expect(await drawnBrush(page)).toBe('rectangle')
+		expect(await page.getByTestId('brush-add').count()).toBe(1)
+		expect(await plusNear(page, { x: 1000, y: 400 })).toBe(true)
+		await release(page)
+	})
+
+	test('The plus shows during an additive lasso', async ({ page }) => {
+		await seed(page, WITH_BARS)
+		await drawLasso(page, AROUND_F1, { hold: ['Shift', 'Control'], release: false })
+		expect(await drawnBrush(page)).toBe('lasso')
+		expect(await page.getByTestId('brush-add').count()).toBe(1)
+		const last = AROUND_F1[AROUND_F1.length - 1] ?? { x: 0, y: 0 }
+		expect(await plusNear(page, last)).toBe(true)
+		await release(page)
+	})
+
+	test('The plus does not show for a replacing region', async ({ page }) => {
+		await seed(page, WITH_BARS)
+		await dragRect(page, { x: 900, y: 300 }, { x: 1000, y: 400 }, { release: false })
+		expect(await drawnBrush(page)).toBe('rectangle')
+		expect(await page.getByTestId('brush-add').count()).toBe(0)
+		await release(page)
+		await drawLasso(page, AROUND_F1, { release: false })
+		expect(await drawnBrush(page)).toBe('lasso')
+		expect(await page.getByTestId('brush-add').count()).toBe(0)
+		await release(page)
+	})
+
+	test('The plus is not shown before the press', async ({ page }) => {
+		await seed(page, WITH_BARS)
+		await page.keyboard.down('Shift')
+		const at = await toScreen(page, { x: 900, y: 300 })
+		await page.mouse.move(at.x, at.y)
+		expect(await page.getByTestId('brush-add').count()).toBe(0)
+		await page.keyboard.up('Shift')
+	})
+
+	test('The plus goes away at the end of the region', async ({ page }) => {
+		await seed(page, WITH_BARS)
+		await dragRect(page, { x: 900, y: 300 }, { x: 1000, y: 400 }, { hold: ['Shift'] })
+		expect(await page.getByTestId('brush-add').count()).toBe(0)
+		await dragRect(
+			page,
+			{ x: 900, y: 300 },
+			{ x: 1000, y: 400 },
+			{ hold: ['Shift'], release: false },
+		)
+		expect(await page.getByTestId('brush-add').count()).toBe(1)
+		await pressEscape(page)
+		expect(await page.getByTestId('brush-add').count()).toBe(0)
+		await release(page)
 	})
 })
 

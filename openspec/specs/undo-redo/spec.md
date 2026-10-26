@@ -56,7 +56,7 @@ The system SHALL record one undo step for each completed gesture, whatever the n
 
 ### Requirement: Canceled gestures leave no step
 
-A gesture canceled with Escape SHALL NOT add an undo step and SHALL NOT clear the redo stack.
+A gesture canceled with Escape SHALL NOT add an undo step and SHALL NOT clear the redo stack. A duplicate drag canceled with Escape (see `board-interaction`, "Alt and a drag duplicate a shape") SHALL remove the copies, give the document and the selection back as they were before the press, and add no step.
 
 #### Scenario: Canceled drag adds nothing to the history
 - **WHEN** the user drags a Base, cancels with Escape, and presses undo
@@ -73,6 +73,9 @@ A gesture canceled with Escape SHALL NOT add an undo step and SHALL NOT clear th
 #### Scenario: A canceled Turf resize restores its tree
 - **WHEN** the user resizes a Turf that holds a Crew bar that holds an avatar, cancels with Escape, and presses undo
 - **THEN** the Turf, the bar and the avatar have their former size and position, and the undo reverts the gesture before the canceled one
+#### Scenario: A canceled duplicate drag adds no step and keeps the redo stack
+- **WHEN** the user drags a Base, undoes the drag, then holds Alt, presses on a Crew bar and drags it, cancels with Escape, and presses redo
+- **THEN** no copy exists, the Crew bar is where it was, and the first drag is redone
 
 ### Requirement: Redo and its shortcuts
 
@@ -228,7 +231,7 @@ The system SHALL record one undo step for each edit session of a shape's text th
 
 ### Requirement: Duplicating, pasting and cutting are undo steps
 
-The system SHALL record one undo step for each completed duplicate, paste and cut, whatever the number of shapes it adds or removes, including every shape carried by a copied container at every depth of the containment tree. Undo SHALL remove the shapes that a duplicate or a paste added, or bring back the shapes that a cut removed, as one step, at their former places in the paint order and with their ids; redo SHALL do the opposite, applying the recorded states directly without placing the shapes again. Shapes that an undo removes SHALL leave the selection; undo and redo SHALL select nothing. Copying, changing the clipboard, and selecting with a rectangle or a lasso SHALL NOT be undo steps: undo SHALL revert the last change to the shapes, whatever was copied or selected since. A duplicate, a paste or a cut that does nothing (nothing selected, a clipboard that is not a copy, a drag in progress) SHALL add no step and SHALL NOT clear the redo stack.
+The system SHALL record one undo step for each completed duplicate, paste and cut, whatever the number of shapes it adds or removes, including every shape carried by a copied container at every depth of the containment tree. Undo SHALL remove the shapes that a duplicate or a paste added, or bring back the shapes that a cut removed, as one step, at their former places in the paint order and with their ids; redo SHALL do the opposite, applying the recorded states directly without placing the shapes again. A duplicate made by the Alt drag of `board-interaction` SHALL be one step from the insertion of the copies to the drop, so that undo removes the copies and gives the originals back unchanged, and redo puts the copies back where the drag ended, at their former places in the paint order, without placing them again. Shapes that an undo removes SHALL leave the selection; undo and redo SHALL select nothing. Copying, changing the clipboard, and selecting with a rectangle or a lasso SHALL NOT be undo steps: undo SHALL revert the last change to the shapes, whatever was copied or selected since. A duplicate, a paste or a cut that does nothing (nothing selected, a clipboard that is not a copy, a drag in progress) SHALL add no step and SHALL NOT clear the redo stack.
 
 #### Scenario: Undo of a duplicate removes the copies
 - **WHEN** the user duplicates two Crew bars and presses undo once
@@ -281,6 +284,14 @@ The system SHALL record one undo step for each completed duplicate, paste and cu
 #### Scenario: Duplicating, pasting and moving undo in reverse order
 - **WHEN** the user duplicates a Crew bar, drags the copy, pastes a Crew bar, and presses undo three times
 - **THEN** the pasted bar disappears, then the copy returns to its first place, then the copy disappears
+
+#### Scenario: Undo of a duplicate drag removes the copies
+- **WHEN** the user holds Alt, drags a Crew bar 200 pixels, releases, and presses undo once
+- **THEN** the copy is gone, the original is where it was, the copies have left the selection, and the history holds no other step
+
+#### Scenario: Redo of a duplicate drag gives the copies back at the drop place
+- **WHEN** the user holds Alt, drags a Crew bar 200 pixels, releases, undoes, and redoes
+- **THEN** the copy is back with the same id, where the drag ended, in the same place in the paint order
 
 ### Requirement: Changing the type or the fill of a Base is one undo step
 
@@ -376,7 +387,7 @@ The system SHALL record one undo step for each composition command (see `selecti
 
 ### Requirement: Grouping, ungrouping and the normalization of the groups are undo steps
 
-The system SHALL record one undo step for each Group command and one for each Ungroup command that changed the document (see `groups`), whatever the number of groups and shapes it changed. Undo SHALL restore exactly the groups the document had before the command — their ids, their parents and the group of every shape — and redo SHALL restore exactly those the command made, without applying any rule again. The normalization that keeps a group at two children, when it follows a deletion, a cut, a paste or a duplicate, SHALL belong to the single step of that gesture, so that one undo gives the groups and the shapes back together. A Group or an Ungroup that does nothing SHALL add no step and SHALL NOT clear the redo stack. Undo and redo SHALL NOT change the selection, and a shape that an undo removes SHALL leave the selection as for any other gesture.
+The system SHALL record one undo step for each Group command and one for each Ungroup command that changed the document (see `groups`), whatever the number of groups and shapes it changed. Undo SHALL restore exactly the groups the document had before the command — their ids, their parents and the group of every shape — and redo SHALL restore exactly those the command made, without applying any rule again. The normalization that keeps a group at two children, when it follows a deletion, a cut, a paste or a duplicate, SHALL belong to the single step of that gesture, so that one undo gives the groups and the shapes back together. A Group or an Ungroup that does nothing SHALL add no step and SHALL NOT clear the redo stack. The one Group/Ungroup button of the composition palette (see `selection-composition`) SHALL be one of these commands: a press on it SHALL record the same single step as the shortcut of the same name. Undo and redo SHALL NOT change the selection, and a shape that an undo removes SHALL leave the selection as for any other gesture.
 
 #### Scenario: Undo of a group gives the free shapes back
 - **WHEN** the user groups two Crew bars and presses undo once
@@ -405,6 +416,9 @@ The system SHALL record one undo step for each Group command and one for each Un
 #### Scenario: A group command that does nothing keeps the redo stack
 - **WHEN** the user groups two bars, undoes the group, presses the group shortcut with one shape selected, and then presses redo
 - **THEN** the group is done again
+#### Scenario: Undo and redo of the palette button
+- **WHEN** the user groups two Crew bars with the one button of the composition palette, presses undo once, and then redo once
+- **THEN** the undo gives the two free bars back and the redo gives the same group back with its two bars
 
 ### Requirement: Changing the disc color is one undo step
 

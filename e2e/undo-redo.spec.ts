@@ -45,6 +45,7 @@ import {
 	seed,
 	selectedIds,
 	textColorOf,
+	toScreen,
 	turf,
 	undo,
 	WORLD,
@@ -106,6 +107,27 @@ const C_OUTLINE = { x: 100, y: 500 }
 const xy = async (page: import('@playwright/test').Page, id: string) => {
 	const s = await readShape(page, id)
 	return [s.x, s.y]
+}
+
+/**
+ * Presses on a document point with Alt held, drags to another and releases; with `cancel`, presses
+ * Escape while the button is still down, as the user does to abandon a duplicate drag.
+ */
+async function altDrag(
+	page: Page,
+	from: { x: number; y: number },
+	to: { x: number; y: number },
+	opts: { cancel?: boolean } = {},
+): Promise<void> {
+	const a = await toScreen(page, from)
+	const b = await toScreen(page, to)
+	await page.keyboard.down('Alt')
+	await page.mouse.move(a.x, a.y)
+	await page.mouse.down()
+	await page.mouse.move(b.x, b.y, { steps: 12 })
+	if (opts.cancel) await pressEscape(page)
+	await page.mouse.up()
+	await page.keyboard.up('Alt')
 }
 
 test.beforeEach(async ({ page }) => {
@@ -298,6 +320,23 @@ test.describe('Canceled gestures leave no step', () => {
 		expect(await readHistory(page)).toEqual({ undo: 0, redo: 1 })
 		await redo(page)
 		expect((await readShape(page, 'A')).x).toBeCloseTo(130, 6)
+	})
+
+	test('A canceled duplicate drag adds no step and keeps the redo stack', async ({ page }) => {
+		await seed(page, { shapes: [bar('C', undefined, 300, 300, 300, 44)] })
+		// One gesture first, so that the redo stack holds something the cancel must keep.
+		await drag(page, { x: 350, y: 320 }, { x: 420, y: 320 })
+		expect((await readShape(page, 'C')).x).toBeCloseTo(370, 6)
+		await undo(page)
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 1 })
+		await altDrag(page, { x: 350, y: 320 }, { x: 550, y: 320 }, { cancel: true })
+		expect(await readShapes(page)).toEqual([await readShape(page, 'C')])
+		expect((await readShape(page, 'C')).x).toBeCloseTo(300, 6)
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 1 })
+		await redo(page)
+		// The redo is the move, not the canceled duplicate drag.
+		expect((await readShape(page, 'C')).x).toBeCloseTo(370, 6)
+		expect((await readShapes(page)).length).toBe(1)
 	})
 
 	test('A canceled Base resize restores the members', async ({ page }) => {
@@ -1031,6 +1070,32 @@ test.describe('Duplicating, pasting and cutting are undo steps', () => {
 		expect((await readShape(page, 'A')).x).toBe(100)
 	})
 
+	test('Undo of a duplicate drag removes the copies', async ({ page }) => {
+		await seed(page, {
+			shapes: [bar('C', undefined, 300, 300, 120, 40), bar('D', undefined, 600, 300, 120, 40)],
+		})
+		const before = await readShapes(page)
+		await altDrag(page, { x: 350, y: 320 }, { x: 550, y: 320 })
+		expect((await readShapes(page)).length).toBe(3)
+		await undo(page)
+		expect(await readShapes(page)).toEqual(before)
+		expect(await selectedIds(page)).toEqual([])
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 1 })
+	})
+
+	test('Redo of a duplicate drag gives the copies back at the drop place', async ({ page }) => {
+		await seed(page, { shapes: [bar('C', undefined, 300, 300, 120, 40)] })
+		await altDrag(page, { x: 350, y: 320 }, { x: 550, y: 320 })
+		const copy = (await readShapes(page)).find((s) => s.id !== 'C')
+		expect(copy).toBeDefined()
+		await undo(page)
+		await redo(page)
+		const back = (await readShapes(page)).find((s) => s.id === copy?.id)
+		expect(back).toMatchObject({ x: 500, y: 300 })
+		// The paint order is the one the insertion recorded.
+		expect(await drawnOrder(page)).toContain(copy?.id)
+	})
+
 	test('A paste that does nothing keeps the redo stack', async ({ page }) => {
 		await drag(page, A_OUTLINE, { x: 160, y: 200 })
 		await undo(page)
@@ -1374,6 +1439,20 @@ test.describe('Grouping, ungrouping and the normalization of the groups are undo
 		expect((await readShape(page, 'a')).group).toBe('g')
 		await redo(page)
 		expect(await groupsOf(page)).toHaveLength(0)
+	})
+
+	test('Undo and redo of the palette button', async ({ page }) => {
+		await seed(page, TWO_FREE)
+		await click(page, A)
+		await click(page, { x: 360, y: 320 }, { shift: true })
+		await page.getByTestId('compose-group').click()
+		const id = (await groupsOf(page))[0]?.id
+		expect(id).toBeDefined()
+		await undo(page)
+		expect(await groupsOf(page)).toHaveLength(0)
+		expect((await readShapes(page)).every((s) => s.group === undefined)).toBe(true)
+		await redo(page)
+		expect((await groupsOf(page)).map((g) => g.id)).toEqual([id])
 	})
 
 	test('Undo of an ungroup of a descended inner group restores it', async ({ page }) => {

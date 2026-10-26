@@ -252,6 +252,42 @@ test.describe('Duplicating the selection', () => {
 		expect(await selectedIds(page)).toEqual([copyBar.id])
 	})
 
+	test('A duplicate by drag holds the whole subtree', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				bar('C', undefined, 300, 300, 300, 44),
+				avatar('V1', 400, 302, { parent: 'C' }),
+				avatar('V2', 500, 302, { parent: 'C' }),
+				// A free bar, to give the clipboard a content the drag must leave alone.
+				bar('F', undefined, 900, 600, 100, 40),
+			],
+		})
+		await click(page, { x: 950, y: 620 })
+		await copyShortcut(page)
+		const copied = await copiedText(page)
+		expect(copied).not.toBeNull()
+
+		const before = await readShapes(page)
+		const at = await toScreen(page, { x: 320, y: 320 })
+		await page.keyboard.down('Alt')
+		await page.mouse.move(at.x, at.y)
+		await page.mouse.down()
+		await page.mouse.move(at.x + 200, at.y, { steps: 12 })
+		await page.mouse.up()
+		await page.keyboard.up('Alt')
+
+		const added = await addedSince(page, before)
+		expect(added).toHaveLength(3)
+		const copy = added.find((s) => s.kind === 'crewBar') as Shape
+		const people = added.filter((s) => s.kind === 'avatar')
+		expect(people).toHaveLength(2)
+		for (const person of people) expect(person.parent).toBe(copy.id)
+		// The original bar and its avatars have not moved and have not changed.
+		for (const original of before) expect(await readShape(page, original.id)).toEqual(original)
+		// A duplicate by drag writes nothing on the clipboard.
+		expect(await copiedText(page)).toBe(copied)
+	})
+
 	test('A copy of a Turf brings its Crews and their avatars', async ({ page }) => {
 		await seed(page, TREE)
 		await click(page, ON_TREE_TURF)

@@ -25,6 +25,36 @@ function placement(s: { x: number; y: number; rotation: number }): string {
 	return `translate(${s.x} ${s.y}) rotate(${degrees(s.rotation)})`
 }
 
+/**
+ * The "+" of an additive region, at a screen point: two lines of ten pixels, two pixels wide, on a
+ * white halo, placed twelve pixels right and down from the pointer. A drawing of the page, above
+ * the shapes and taking no pointer event (`board-interaction`, design D5).
+ */
+function plusAt(x: number, y: number): SVGGElement {
+	const cx = x + ADD_OFFSET
+	const cy = y + ADD_OFFSET
+	const group = svg('g')
+	group.setAttribute('data-testid', 'brush-add')
+	group.setAttribute('pointer-events', 'none')
+	const arms = [
+		{ x1: cx - ADD_ARM, y1: cy, x2: cx + ADD_ARM, y2: cy },
+		{ x1: cx, y1: cy - ADD_ARM, x2: cx, y2: cy + ADD_ARM },
+	]
+	for (const halo of [true, false]) {
+		for (const arm of arms) {
+			group.append(
+				svg('line', {
+					...arm,
+					stroke: halo ? ADD_HALO : ADD_COLOR,
+					'stroke-width': halo ? ADD_HALO_WIDTH : ADD_WIDTH,
+					'stroke-linecap': 'round',
+				}),
+			)
+		}
+	}
+	return group
+}
+
 interface Outlined {
 	node: SVGGElement
 	signature: string
@@ -58,6 +88,17 @@ const HANDLE_COLOR = '#2f80ed'
 /** The look of the selection rectangle and lasso: a thin stroke and a light fill, in screen pixels. */
 const BRUSH_STROKE = 1
 const BRUSH_FILL = 'rgba(47, 128, 237, 0.1)'
+/**
+ * The "+" of a region that adds to the selection (`board-interaction`, design D5): the arms of the
+ * cross in screen pixels, its distance right and down from the pointer, and its two strokes — a
+ * white halo under a dark line. The page draws it; the core relays only the flag and the pointer.
+ */
+const ADD_ARM = 5
+const ADD_OFFSET = 12
+const ADD_COLOR = '#1b1b1b'
+const ADD_HALO = '#ffffff'
+const ADD_WIDTH = 2
+const ADD_HALO_WIDTH = 4
 /**
  * The one filter that draws every shadow of the board (`shape-shadows`, design D4): black at 15 %,
  * blurred with a standard deviation of 5 document units and offset 3 document units down. The
@@ -666,13 +707,18 @@ export class Scene {
 	/**
 	 * The rectangle or lasso the core says is being drawn, converted from document to screen
 	 * coordinates so that its stroke keeps its width at every zoom. The lasso is a polygon, which
-	 * the browser closes with a line back to the first point.
+	 * the browser closes with a line back to the first point. A region that adds to the selection
+	 * carries its "+" next to the pointer, in the same screen-space group (`board-interaction`,
+	 * design D5).
 	 */
 	private drawBrush(brush: Brush | undefined, c: Camera): void {
 		const screen = (x: number, y: number) => `${(x - c.x) * c.zoom},${(y - c.y) * c.zoom}`
 		let signature = ''
 		if (brush?.type === 'rect') signature = `r${brush.x},${brush.y},${brush.w},${brush.h}`
 		else if (brush) signature = `l${brush.points.map((p) => `${p.x},${p.y}`).join(' ')}`
+		if (brush) {
+			signature += `|${brush.additive ? 'add' : 'replace'}@${screen(brush.tip.x, brush.tip.y)}`
+		}
 		if (signature) signature += `|${c.x},${c.y},${c.zoom}`
 		if (signature === this.brushSignature) return
 		this.brushSignature = signature
@@ -681,6 +727,7 @@ export class Scene {
 			return
 		}
 		const look = { fill: BRUSH_FILL, stroke: HANDLE_COLOR, 'stroke-width': BRUSH_STROKE }
+		const nodes: SVGElement[] = []
 		if (brush.type === 'rect') {
 			const node = svg('rect', {
 				...look,
@@ -690,7 +737,7 @@ export class Scene {
 				height: brush.h * c.zoom,
 			})
 			node.setAttribute('data-testid', 'brush-rectangle')
-			this.brush.replaceChildren(node)
+			nodes.push(node)
 		} else {
 			const node = svg('polygon', {
 				...look,
@@ -698,8 +745,12 @@ export class Scene {
 				'stroke-linejoin': 'round',
 			})
 			node.setAttribute('data-testid', 'brush-lasso')
-			this.brush.replaceChildren(node)
+			nodes.push(node)
 		}
+		if (brush.additive) {
+			nodes.push(plusAt((brush.tip.x - c.x) * c.zoom, (brush.tip.y - c.y) * c.zoom))
+		}
+		this.brush.replaceChildren(...nodes)
 	}
 
 	/**

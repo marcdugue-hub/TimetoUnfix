@@ -8,7 +8,7 @@ Defines how the user selects and moves shapes on the board with the mouse and ke
 
 ### Requirement: Selecting shapes with a click
 
-The system SHALL select a shape when the user clicks it, and SHALL clear the selection when the user clicks empty canvas. A Base SHALL be hit anywhere inside the closed outline of its type, and within 3 screen pixels outside that outline; the box of a Base SHALL NOT be its hit area, so a point of the box that lies outside the ellipse is not inside the Base. The hit test SHALL follow the paint order from front to back: a shape drawn in front of a Base, including a member of it, SHALL be hit before it, and a shape drawn behind it SHALL be hit only outside its outline. A member SHALL be hit anywhere on its surface, including the part that extends beyond the outline of its Base (L3 in `unfix/02-lire-le-schema.md`). A click without Shift SHALL make the clicked shape the only selected shape, and the first shape of the selection, except that a shape in a group SHALL select the whole unit its group makes, and a further click on a shape of an already selected group SHALL go down one level, as "A group is the unit of the selection" in `groups` states. Holding Shift SHALL add the clicked shape to the selection, after the shapes selected before it, or remove it if already selected, leaving the order of the other shapes as it was, except that a shape in a group SHALL add or remove the whole outermost group, as `groups` states. The selected shapes SHALL be drawn with a visible selection outline. A click inside a Base SHALL behave as a click on its outline: it selects the Base, a double click inside it opens its label (see `shape-icons`), a drag from it moves the Base with its members (see "Moving a Base with its members"), and it starts no region selection (see "Modifiers force a region selection" and "Selecting with a rectangle"). A click without Shift on the text of a shape that is already the only selected Base, Turf, Crew, Forum or avatar SHALL select the text box of that shape instead of doing anything else, and the same click on a shape that is not selected SHALL select the shape and SHALL NOT select its text box (see `text-box`); the text box of a Post-it and of a free text is never selected, since those kinds carry none.
+The system SHALL select a shape when the user clicks it, and SHALL clear the selection when the user clicks empty canvas. A Base SHALL be hit anywhere inside the closed outline of its type, and within 3 screen pixels outside that outline; the box of a Base SHALL NOT be its hit area, so a point of the box that lies outside the ellipse is not inside the Base. The hit test SHALL follow the paint order from front to back: a shape drawn in front of a Base, including a member of it, SHALL be hit before it, and a shape drawn behind it SHALL be hit only outside its outline. A member SHALL be hit anywhere on its surface, including the part that extends beyond the outline of its Base (L3 in `unfix/02-lire-le-schema.md`). A click without Shift SHALL make the clicked shape the only selected shape, and the first shape of the selection, except that a shape in a group SHALL select the whole unit its group makes, and a further click on a shape of an already selected group SHALL go down one level, as "A group is the unit of the selection" in `groups` states. Holding Shift SHALL add the clicked shape to the selection, after the shapes selected before it, or remove it if already selected, leaving the order of the other shapes as it was, except that a shape in a group SHALL add or remove the whole outermost group, as `groups` states. Whether Shift is held SHALL be read at the press, and a press with Shift SHALL change the selection when it is released as a click: a press with Shift that moves 4 screen pixels or more starts an additive rectangle instead, and it SHALL neither toggle nor move the pressed shape (see "Selecting with a rectangle"). The selected shapes SHALL be drawn with a visible selection outline. A click inside a Base SHALL behave as a click on its outline: it selects the Base, a double click inside it opens its label (see `shape-icons`), a drag from it moves the Base with its members (see "Moving a Base with its members"), and it starts no region selection without Shift (see "Selecting with a rectangle"). A click without Shift on the text of a shape that is already the only selected Base, Turf, Crew, Forum or avatar SHALL select the text box of that shape instead of doing anything else, and the same click on a shape that is not selected SHALL select the shape and SHALL NOT select its text box (see `text-box`); the text box of a Post-it and of a free text is never selected, since those kinds carry none.
 
 #### Scenario: Click on a Base outline selects it
 - **WHEN** the user clicks on the outline of a Base
@@ -66,6 +66,10 @@ The system SHALL select a shape when the user clicks it, and SHALL clear the sel
 - **WHEN** three bars are selected and the user clicks a fourth bar without Shift
 - **THEN** that bar is the only selected shape
 
+#### Scenario: A Shift drag does not toggle the pressed shape
+- **WHEN** two bars are selected and the user Shift-presses one of them and drags 100 pixels over no other shape
+- **THEN** both bars are still selected and no shape was removed or added by the press
+
 ### Requirement: Pointing before dragging
 
 The system SHALL treat a press that moves less than 4 screen pixels before release as a click, and SHALL start a drag only once the pointer has moved 4 screen pixels or more from the press point. The threshold is measured in screen pixels at every zoom level. Once a drag has started, the shapes SHALL move by the full displacement of the pointer since the press point, so that no part of the movement is lost to the threshold.
@@ -88,7 +92,7 @@ The system SHALL treat a press that moves less than 4 screen pixels before relea
 
 ### Requirement: Moving a Base with its members
 
-The system SHALL move every shape contained in a moved container by the same offset as the container, at every depth of the containment tree, when the container moves, whether the drag starts on its outline or anywhere inside it. Moving a contained shape alone SHALL NOT move its ancestors, and the shapes it contains SHALL move with it. When several shapes are selected, pressing on any of them and dragging SHALL move the whole selection by the same offset, and a shape selected together with one of its ancestors SHALL move once, carried by the ancestor. The parent of a moved shape SHALL be recomputed at the drop as "The parent of a shape is recomputed when a move ends" in `shape-lifecycle` states. While the magnet is on (see `grid-snap`), the top-left corner of the bounding box of the moved set SHALL land on the nearest grid point, and the whole set SHALL move by the same offset, so that the shapes contained in a container, the shapes of a selection and the shapes of a group SHALL NOT be snapped on their own. While the guides are on (see `alignment-guides`), the moved set SHALL also shift, on each axis independently, onto the alignment lines of the other shapes, by the same offset for every shape of the set, so that a contained shape, a shape of a selection and a shape of a group SHALL NOT be aligned on their own.
+The system SHALL move every shape contained in a moved container by the same offset as the container, at every depth of the containment tree, when the container moves, whether the drag starts on its outline or anywhere inside it. Moving a contained shape alone SHALL NOT move its ancestors, and the shapes it contains SHALL move with it. When several shapes are selected, pressing on any of them and dragging without Shift and without Alt SHALL move the whole selection by the same offset, and a shape selected together with one of its ancestors SHALL move once, carried by the ancestor; a press with Shift starts a rectangle (see "Selecting with a rectangle") and a press with Alt starts a duplicate (see "Alt and a drag duplicate a shape"), and neither moves the pressed shape. The parent of a moved shape SHALL be recomputed at the drop as "The parent of a shape is recomputed when a move ends" in `shape-lifecycle` states. While the magnet is on (see `grid-snap`), the top-left corner of the bounding box of the moved set SHALL land on the nearest grid point, and the whole set SHALL move by the same offset, so that the shapes contained in a container, the shapes of a selection and the shapes of a group SHALL NOT be snapped on their own. While the guides are on (see `alignment-guides`), the moved set SHALL also shift, on each axis independently, onto the alignment lines of the other shapes, by the same offset for every shape of the set, so that a contained shape, a shape of a selection and a shape of a group SHALL NOT be aligned on their own.
 
 #### Scenario: Members follow their Base
 - **WHEN** the user drags a Base that has two members
@@ -136,7 +140,7 @@ The system SHALL move every shape contained in a moved container by the same off
 
 ### Requirement: Canceling a gesture
 
-The system SHALL restore the state from before a drag when the user presses Escape during it, and SHALL ignore the rest of that gesture, including the pointer release. Pressing Escape during a rectangle or a lasso selection SHALL give back the selection of before the press, remove the rectangle or the lasso, and ignore the rest of the gesture.
+The system SHALL restore the state from before a drag when the user presses Escape during it, and SHALL ignore the rest of that gesture, including the pointer release. Pressing Escape during a rectangle or a lasso selection SHALL give back the selection of before the press, remove the rectangle or the lasso, and ignore the rest of the gesture. Pressing Escape during a duplicate drag SHALL remove the copies and give back the document and the selection of before the press, as if the gesture had never started.
 
 #### Scenario: Escape restores positions
 - **WHEN** the user drags a Base with its members, presses Escape while the pointer is still down, then releases
@@ -158,6 +162,14 @@ The system SHALL restore the state from before a drag when the user presses Esca
 - **WHEN** the user presses Escape during a rectangle selection and keeps moving the pointer over a Crew bar before releasing
 - **THEN** the Crew bar is not selected
 
+#### Scenario: Escape cancels a Shift rectangle started on a shape
+- **WHEN** a Base is selected, the user holds Shift, presses on a Crew bar, drags a rectangle over a Turf and presses Escape before releasing
+- **THEN** only the Base is selected and no rectangle is drawn
+
+#### Scenario: Escape cancels a duplicate drag
+- **WHEN** the user holds Alt, presses on a Crew bar, drags the copies 200 pixels away, presses Escape before releasing, then releases
+- **THEN** the document holds the same shapes as before the press, the Crew bar is where it was, the copies are gone, and the selection is the one of before the press
+
 ### Requirement: Camera
 
 The system SHALL pan the camera with the mouse wheel or trackpad scroll, and SHALL zoom with Ctrl plus the wheel or a pinch, around the pointer position so that the point under the pointer stays where it is. Zoom SHALL stay between 5 % and 800 %. The system SHALL also be able to zoom to a level that the user chooses, about the centre of the visible board area (the controls are in `zoom-controls`): the document point under that centre SHALL stay under it, and the level SHALL be kept within the same bounds. A change of the camera SHALL NOT change the document. Shapes keep their document coordinates whatever the camera does.
@@ -176,7 +188,7 @@ The system SHALL pan the camera with the mouse wheel or trackpad scroll, and SHA
 
 ### Requirement: Selecting with a rectangle
 
-The system SHALL start a rectangle selection when the user presses the primary button on the background of the board, or anywhere on the board with Alt held (see "Modifiers force a region selection"), and moves the pointer 4 screen pixels or more. The background is any point where a click would hit no shape (see "Selecting shapes with a click"); the inside of a Base is not background. The rectangle runs from the press point to the pointer and is drawn while the pointer moves, at every zoom level. The shapes it touches SHALL be selected live, while the pointer moves, and the selection SHALL stay when the pointer is released; the rectangle then disappears. A Base is touched when the rectangle crosses its outline or contains it, and is not touched by a rectangle that lies wholly inside its outline, so that a region selection started elsewhere never selects a Base by its inside. A member or any other shape is touched when the rectangle overlaps any part of its surface, including a part beyond the outline of its Base. A shape that belongs to a group SHALL be selected as its whole outermost group, as "A group is the unit of the selection" in `groups` states, and a group SHALL leave the selection as a whole when the rectangle no longer reaches any of its shapes. Selecting a Base does not select its members. The rectangle replaces the selection, unless Shift was held at the press: then the shapes it touches are added to the selection of before the press. Whether Shift is held is read at the press only. A shape that the rectangle no longer touches SHALL leave the selection, unless it was selected before the press and Shift was held. Selecting with a rectangle SHALL NOT move or change any shape.
+The system SHALL start a rectangle selection when the user presses the primary button and moves the pointer 4 screen pixels or more, on the background of the board without a modifier, and anywhere on the board with Shift held at the press — on the background, on a shape, or inside a Base. The background is any point where a click would hit no shape (see "Selecting shapes with a click"); the inside of a Base is not background. The rectangle runs from the press point to the pointer and is drawn while the pointer moves, at every zoom level. The shapes it touches SHALL be selected live, while the pointer moves, and the selection SHALL stay when the pointer is released; the rectangle then disappears. A Base is touched when the rectangle crosses its outline or contains it, and is not touched by a rectangle that lies wholly inside its outline, so that a region selection started elsewhere never selects a Base by its inside. A member or any other shape is touched when the rectangle overlaps any part of its surface, including a part beyond the outline of its Base. A shape that belongs to a group SHALL be selected as its whole outermost group, as "A group is the unit of the selection" in `groups` states, and a group SHALL leave the selection as a whole when the rectangle no longer reaches any of its shapes. Selecting a Base does not select its members. The rectangle replaces the selection, unless Shift was held at the press: then the shapes it touches are added to the selection of before the press, after its shapes and in the order of their units from the top-left-most. Whether Shift is held is read at the press only. A shape that the rectangle no longer touches SHALL leave the selection, unless it was selected before the press and Shift was held. A press with Shift SHALL NOT select, move or resize the pressed shape by itself: that shape is selected only if the rectangle reaches it, or toggled when the press is released as a click (see "Selecting shapes with a click"). A press with Alt on the background SHALL start a rectangle like a press without it, adding its shapes when Shift is also held; a press with Alt on a shape starts a duplicate instead (see "Alt and a drag duplicate a shape"). A press on a resize handle or on a text box handle SHALL keep its own behaviour, and a press with a creation tool armed SHALL still create the armed shape: the modifiers SHALL change only a press that would otherwise hit a shape or the background. Selecting with a rectangle SHALL NOT move or change any shape.
 
 #### Scenario: A drag from the background draws a rectangle
 - **WHEN** the user presses on the background and moves the pointer 100 pixels right and 60 pixels down without releasing
@@ -195,7 +207,7 @@ The system SHALL start a rectangle selection when the user presses the primary b
 - **THEN** no rectangle is drawn and the Base is dragged with its members
 
 #### Scenario: A rectangle inside a Base selects its members and not the Base
-- **WHEN** a Base has two Crew bars as members and the user holds Alt, presses on the empty inside of the Base and drags a rectangle over both bars without crossing the outline
+- **WHEN** a Base has two Crew bars as members and the user holds Shift, presses on the empty inside of the Base and drags a rectangle over both bars without crossing the outline
 - **THEN** the two bars are selected and the Base is not
 
 #### Scenario: A rectangle that touches only the inside of a Base does not select it
@@ -226,6 +238,22 @@ The system SHALL start a rectangle selection when the user presses the primary b
 - **WHEN** a Base is selected and the user, holding Shift, presses on the background and drags a rectangle over a Crew bar
 - **THEN** the Base and the Crew bar are selected
 
+#### Scenario: Shift-drag from a shape draws a rectangle and adds
+- **WHEN** a Base is selected and the user holds Shift, presses on a Crew bar and drags a rectangle over a Turf
+- **THEN** a rectangle is drawn, and the Base, the Crew bar and the Turf are selected
+
+#### Scenario: Shift-drag inside a Base draws a rectangle and adds
+- **WHEN** a Base is selected and the user holds Shift, presses inside a second Base at a point covered by no member and drags a rectangle over a Crew bar inside it
+- **THEN** a rectangle is drawn, the second Base is not selected, and the Crew bar is added to the selection
+
+#### Scenario: The pressed shape is selected only if the region reaches it
+- **WHEN** the user holds Shift, presses on a Governance Crew and drags a rectangle away from it, over no shape
+- **THEN** no shape is selected, and the Governance Crew has not moved
+
+#### Scenario: The pressed shape is selected when the region reaches it
+- **WHEN** the user holds Shift, presses on a Governance Crew and drags a rectangle that comes back over it
+- **THEN** the Governance Crew is selected and has not moved
+
 #### Scenario: A rectangle over nothing clears the selection
 - **WHEN** a Base is selected and the user drags a rectangle that touches no shape
 - **THEN** no shape is selected
@@ -233,6 +261,10 @@ The system SHALL start a rectangle selection when the user presses the primary b
 #### Scenario: A small movement is a click
 - **WHEN** a Base is selected and the user presses on the background, moves the pointer 3 pixels and releases
 - **THEN** no shape is selected and no rectangle was drawn
+
+#### Scenario: A press with Alt on the background draws a rectangle
+- **WHEN** the user holds Alt, presses on the background of the board and moves the pointer 100 pixels
+- **THEN** a rectangle is drawn from the press point and no shape has moved
 
 #### Scenario: The rectangle follows the pointer at any zoom
 - **WHEN** the camera is zoomed to 200 % and the user drags a rectangle that covers a Crew bar on the screen
@@ -244,7 +276,7 @@ The system SHALL start a rectangle selection when the user presses the primary b
 
 ### Requirement: Selecting with a lasso from anywhere
 
-The system SHALL start a lasso selection when the user presses the primary button on the board with the Control key held (see "Modifiers force a region selection"), wherever the press lands: on the background, on a shape or inside a Base, and moves the pointer 4 screen pixels or more. This is the physical Control key on every platform, on macOS as well; Cmd is not Control. The lasso follows the path the pointer takes, is closed by a straight line from the pointer back to the press point, and is drawn while the pointer moves. A shape is selected when its outline (a Base) or its surface (any other shape) lies inside the closed loop or is crossed by it; the loop and not its bounding box decides. A shape that belongs to a group SHALL be selected as its whole outermost group, as "A group is the unit of the selection" in `groups` states. The lasso SHALL follow the same rules as the rectangle for live selection, for the selection after the release, for replacing the selection, for Shift held at the press, for a shape that leaves the loop, and for a movement under 4 screen pixels, which is a click on the background. Whether Control is held is read at the press only: releasing it during the gesture does not change the gesture. A press with Control held SHALL NOT open the context menu of the browser, wherever it lands, so that the gesture works the same on macOS, where Control and a click is a right click.
+The system SHALL start a lasso selection when the user presses the primary button on the board with the Control key held, wherever the press lands: on the background, on a shape or inside a Base, and moves the pointer 4 screen pixels or more. This is the physical Control key on every platform, on macOS as well; Cmd is not Control. The lasso follows the path the pointer takes, is closed by a straight line from the pointer back to the press point, and is drawn while the pointer moves. A shape is selected when its outline (a Base) or its surface (any other shape) lies inside the closed loop or is crossed by it; the loop and not its bounding box decides. A shape that belongs to a group SHALL be selected as its whole outermost group, as "A group is the unit of the selection" in `groups` states. The lasso SHALL follow the same rules as the rectangle for live selection, for the selection after the release, for replacing the selection, for Shift held at the press, for a shape that leaves the loop, and for a movement under 4 screen pixels, which is a click on the background. Whether Control is held is read at the press only: releasing it during the gesture does not change the gesture. Control SHALL win over the other modifiers: with Alt also held the gesture is a lasso and Alt changes nothing to it, with Shift also held the shapes it touches are added to the selection of before the press, and with both held it is a lasso that adds. A press with Control held SHALL NOT select, move or resize the pressed shape by itself, and SHALL NOT open the context menu of the browser, wherever it lands, so that the gesture works the same on macOS, where Control and a click is a right click.
 
 #### Scenario: A Control drag on the background draws a lasso
 - **WHEN** the user holds Control, presses on the background and moves the pointer along a curve without releasing
@@ -286,53 +318,61 @@ The system SHALL start a lasso selection when the user presses the primary butto
 - **WHEN** a Base is selected and the user holds Control, presses on the background, moves the pointer 3 pixels and releases
 - **THEN** no shape is selected and no lasso was drawn
 
-#### Scenario: A Control press does not open the browser menu
-- **WHEN** the user holds Control and presses on the background and then on a shape
-- **THEN** the context menu event of each press is canceled by the page and no menu opens
-
-### Requirement: Modifiers force a region selection
-
-The system SHALL let the user start a region selection with a modifier held at the press: with Alt held (Option on macOS) the board SHALL start a rectangle, and with Control held it SHALL start a lasso. This SHALL hold wherever the press lands on the board surface: on a shape, on the inside of a Base, or on the background. The pressed shape SHALL NOT be selected, moved, resized or opened by that press; it SHALL be selected only if the region reaches it, like any other shape. When both Control and Alt are held, Control SHALL win and the gesture SHALL be a lasso. Whether a modifier is held SHALL be read at the press only, so releasing it during the gesture SHALL change nothing. The gesture SHALL follow every rule of "Selecting with a rectangle" or "Selecting with a lasso from anywhere": the 4 screen pixel threshold, live selection, the selection kept after the release, the selection replaced unless Shift was held at the press, Escape restoring the selection of before the press, and a press released before the threshold behaving as a click on the background, which clears the selection unless Shift was held. A press on a resize handle SHALL still resize, a press on a toolbar or on an open text SHALL keep its own behaviour, and a press with a creation tool armed SHALL still create the armed shape: the modifiers SHALL change only a press that would otherwise hit a shape or the background.
-
-#### Scenario: An Alt press on a shape starts a rectangle
-- **WHEN** the user holds Alt, presses on a Governance Crew and moves the pointer 100 pixels without releasing
-- **THEN** a rectangle is drawn from the press point and no shape has moved
-
 #### Scenario: A Control press on a shape starts a lasso
 - **WHEN** the user holds Control, presses on the outline of a Base and drags 40 pixels to the right
 - **THEN** a lasso is drawn and the Base has not moved
-
-#### Scenario: An Alt press inside a Base starts a rectangle
-- **WHEN** the user holds Alt, presses inside a Base at a point covered by no member and moves the pointer 100 pixels
-- **THEN** a rectangle is drawn and the Base has not moved
 
 #### Scenario: A Control press inside a Base starts a lasso
 - **WHEN** the user holds Control, presses inside a Base at a point covered by no member and moves the pointer along a curve
 - **THEN** a lasso is drawn and the Base has not moved
 
-#### Scenario: The pressed shape is selected only if the region reaches it
-- **WHEN** the user holds Alt, presses on a Governance Crew and drags a rectangle away from it, over no shape
-- **THEN** no shape is selected, and the Governance Crew has not moved
-
-#### Scenario: The pressed shape is selected when the region reaches it
-- **WHEN** the user holds Alt, presses on a Governance Crew and drags a rectangle that comes back over it
-- **THEN** the Governance Crew is selected and has not moved
-
-#### Scenario: An Alt press released on the spot clears the selection
-- **WHEN** a Base is selected and the user holds Alt, presses on a Turf and moves the pointer 3 pixels before releasing
-- **THEN** no shape is selected and no rectangle was drawn
-
 #### Scenario: Alt and Control together start a lasso
 - **WHEN** the user holds Alt and Control, presses on a shape and moves the pointer along a curve
 - **THEN** a lasso is drawn and no rectangle is drawn
 
-#### Scenario: Shift keeps the previous selection with a modifier
-- **WHEN** a Base is selected and the user holds Alt and Shift, presses on a Crew bar and drags a rectangle that covers the Crew bar and a Turf
-- **THEN** the Base, the Crew bar and the Turf are selected
+#### Scenario: A Control press does not open the browser menu
+- **WHEN** the user holds Control and presses on the background and then on a shape
+- **THEN** the context menu event of each press is canceled by the page and no menu opens
 
-#### Scenario: Escape cancels a rectangle started with Alt
-- **WHEN** a Base is selected, the user holds Alt, presses on a Crew bar, drags a rectangle over a Turf and presses Escape before releasing
-- **THEN** only the Base is selected and no rectangle is drawn
+### Requirement: Alt and a drag duplicate a shape
+
+The system SHALL duplicate shapes when the user presses the primary button on a shape with Alt held (Option on macOS) and moves the pointer 4 screen pixels or more. The duplicated shapes SHALL be the selection when the pressed shape is selected at the press, and the pressed shape alone otherwise, whether or not it belongs to a group; each of them SHALL be duplicated with everything it contains, at every depth, as "Duplicating the selection" in `clipboard` states. The originals SHALL stay where they are and change nothing. The copies SHALL be inserted the way a duplicate of `clipboard` inserts them, with new ids and with the same groups, parents and placement of a Base by the non-overlap rule, and SHALL then be selected and moved with the pointer from the press point, by the same rules as a drag of the selection: the magnet, the guides and the clamps of `base-non-overlap` apply, and a copied Base is treated by the rule as a created Base. The press SHALL NOT select, move, resize or open the pressed shape, and Alt SHALL be read at the press only: releasing it during the gesture changes nothing. The gesture SHALL be one undo step, from the insertion to the drop, and the release SHALL end it. Escape during it SHALL remove the copies and leave the document and the selection as they were before the press. A press with Alt released before the threshold SHALL be a click without a copy, selecting the pressed shape as a click does. A press with Alt on the background SHALL behave as a press without Alt (see "Selecting with a rectangle"), a press on a resize handle SHALL still resize, and a press with a creation tool armed SHALL still create the armed shape. Alt SHALL win over Shift on a shape: with both held the press duplicates, and no rectangle is drawn.
+
+#### Scenario: An Alt drag on a shape duplicates it
+- **WHEN** the user holds Alt, presses on a Crew bar that holds two avatars and drags the pointer 200 pixels to the right
+- **THEN** a second Crew bar with two new avatars exists 200 pixels to the right, the two avatars belong to the new bar, and the original bar and its avatars are where they were and have not changed
+
+#### Scenario: The copies are selected and the original is not
+- **WHEN** the user holds Alt, presses on a free Crew bar and drags it 200 pixels to the right
+- **THEN** only the new Crew bar is selected, and the original is still on the board
+
+#### Scenario: An Alt drag on a selected shape duplicates the selection
+- **WHEN** two Crew bars are selected and the user holds Alt, presses on one of them and drags 100 pixels
+- **THEN** two new bars exist 100 pixels to the right and only the two new bars are selected
+
+#### Scenario: An Alt drag on a shape of a group duplicates the shape alone
+- **WHEN** two Crew bars form a group, the group is not selected, and the user holds Alt, presses on one of the bars and drags 100 pixels
+- **THEN** one new bar exists 100 pixels away, it belongs to no group, the group still holds its two bars, and no group was added to the document
+
+#### Scenario: An Alt drag inside a Base duplicates the Base
+- **WHEN** a Base holds a Crew bar as member and the user holds Alt, presses on the empty inside of the Base and drags 120 pixels
+- **THEN** a second Base with a second Crew bar as member exists and is the only selected shape, the copy overlaps no other Base, and the first Base and its member have not moved
+
+#### Scenario: An Alt drag on the background draws a rectangle
+- **WHEN** a Base is selected, the user holds Alt, presses on the background and drags a rectangle over a Crew bar
+- **THEN** a rectangle is drawn, only the Crew bar is selected, and no shape was added
+
+#### Scenario: A copied Base starts beside the Bases it would overlap
+- **WHEN** the non-overlap rule is on and the user holds Alt and drags a Base by a few pixels
+- **THEN** the copy overlaps no other Base when it is inserted, keeps the same offset from its members as the original, and follows the pointer from there
+
+#### Scenario: An Alt click selects the shape and adds no copy
+- **WHEN** a Base is selected and the user holds Alt, presses on a Turf, moves the pointer 3 pixels and releases
+- **THEN** the Turf is the only selected shape, no shape was added, and the document holds no new step
+
+#### Scenario: Alt and Shift together duplicate
+- **WHEN** a Base is selected and the user holds Alt and Shift, presses on a Crew bar and drags 100 pixels
+- **THEN** a new Crew bar exists 100 pixels away, only the new bar is selected, and no rectangle is drawn
 
 #### Scenario: An Alt press on a resize handle still resizes
 - **WHEN** a Base is selected and the user holds Alt and drags its bottom right handle
@@ -341,3 +381,27 @@ The system SHALL let the user start a region selection with a modifier held at t
 #### Scenario: A modifier changes nothing with a creation tool armed
 - **WHEN** the user presses the Governance Crew tile and then holds Alt and clicks the empty canvas
 - **THEN** one Governance Crew is created and no rectangle is drawn
+
+### Requirement: An additive region shows a plus next to the pointer
+
+While a rectangle or a lasso that adds to the selection runs — Shift held at the press — the system SHALL show a small "+" next to the pointer, in screen pixels, above the drawing and taking no pointer events. The core SHALL relay whether the running region adds and the page SHALL draw the marker; the marker SHALL NOT be a shape, SHALL NOT be in the document and SHALL NOT be an undo step. It SHALL appear when the region gesture starts, that is when the press has moved past the drag threshold, and SHALL disappear when the gesture ends, is canceled with Escape, or the mode of the page ends. It SHALL NOT be shown before the press, for a region that replaces the selection, or for a duplicate drag.
+
+#### Scenario: The plus shows during an additive rectangle
+- **WHEN** the user holds Shift, presses on the background and drags a rectangle without releasing
+- **THEN** a "+" is drawn next to the pointer while the rectangle is drawn
+
+#### Scenario: The plus shows during an additive lasso
+- **WHEN** the user holds Shift and Control, presses on a shape and draws a lasso without releasing
+- **THEN** a "+" is drawn next to the pointer while the lasso is drawn
+
+#### Scenario: The plus does not show for a replacing region
+- **WHEN** the user presses on the background without a modifier and drags a rectangle
+- **THEN** no "+" is drawn, and none is drawn for a lasso started without Shift
+
+#### Scenario: The plus is not shown before the press
+- **WHEN** the user holds Shift with the pointer over the board and has not pressed
+- **THEN** no "+" is drawn
+
+#### Scenario: The plus goes away at the end of the region
+- **WHEN** the user holds Shift and drags a rectangle, then releases the pointer or presses Escape
+- **THEN** no "+" is drawn and the region itself is gone
