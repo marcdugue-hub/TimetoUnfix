@@ -197,12 +197,14 @@ fn with_the_rule_on_the_copy_of_a_base_is_placed_beside_the_bases_it_would_overl
         }
     }
     assert!(closest >= PADDING - 1e-6, "closest {closest}");
-    assert!(
-        closest < PADDING + 0.05,
-        "the push is as little as it takes: {closest}"
-    );
-    // The group moved as one rigid body: each member keeps its offset from the Base.
+    // The copy of A meets A, then B: it stands right of B, on the top line of A, which it met
+    // first in paint order. The bar o1 is the leftmost part of the group.
     let base = copy.iter().find(|s| s.kind.as_str() == "base").unwrap();
+    let b = get(&e, "B");
+    let left = copy.iter().map(|s| s.x).fold(f64::INFINITY, f64::min);
+    assert_eq!(left, b.x + b.w + PADDING);
+    assert_eq!(base.y, get(&e, "A").y);
+    // The group moved as one rigid body: each member keeps its offset from the Base.
     let members: Vec<&Shape> = copy
         .iter()
         .filter(|s| s.kind.as_str() == "crewBar")

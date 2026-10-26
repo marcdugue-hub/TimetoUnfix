@@ -257,35 +257,45 @@ test.describe('A created Base is placed beside the Bases it would overlap', () =
 		await seed(page, ONE)
 		await createShape(page, 'baseStronglyAligned', { x: 400, y: 300 })
 		const b = await created(page)
-		expect(outlineDistance(await readShape(page, 'A'), b)).toBeGreaterThan(15)
-		expect(await readShape(page, 'A')).toMatchObject({ x: 100, y: 100 })
+		const a = await readShape(page, 'A')
+		// A ends at x = 516 and starts at y = 100: the padding to the right, on the same top line.
+		expect(b.x).toBeCloseTo(a.x + a.w + 16, 3)
+		expect(b.y).toBeCloseTo(a.y, 3)
+		expect(outlineDistance(a, b)).toBeGreaterThan(15)
+		expect(a).toMatchObject({ x: 100, y: 100 })
 	})
 
 	test('The gap is the padding', async ({ page }) => {
 		await seed(page, ONE)
 		await createShape(page, 'baseStronglyAligned', { x: 400, y: 300 })
 		const b = await created(page)
-		const centerY = b.y + b.h / 2
-		expect(Math.abs(centerY - 300)).toBeLessThan(1)
 		const a = await readShape(page, 'A')
+		expect(b.y).toBeCloseTo(a.y, 3)
 		const g = b.x - (a.x + a.w)
 		expect(g).toBeGreaterThanOrEqual(16)
 		expect(g).toBeLessThan(17)
 	})
 
 	test('The new Base is pushed away from the Base it would overlap', async ({ page }) => {
+		// Left of the centre (308, 300): the old push went up and left along that line.
 		await seed(page, ONE)
-		await createShape(page, 'baseStronglyAligned', { x: 400, y: 300 })
+		await createShape(page, 'baseStronglyAligned', { x: 250, y: 240 })
 		const b = await created(page)
 		const a = await readShape(page, 'A')
-		expect(b.x).toBeGreaterThanOrEqual(a.x + a.w)
+		expect(b.x).toBeCloseTo(a.x + a.w + 16, 3)
+		expect(b.y).toBeCloseTo(a.y, 3)
+		expect(b.x).toBeGreaterThan(250)
 	})
 
 	test('Overhanging members count', async ({ page }) => {
 		await seed(page, { shapes: [base('A', 100, 100, 416, 400), bar('o', 'A', 20, 280, 580, 40)] })
 		await createShape(page, 'baseStronglyAligned', { x: 60, y: 300 })
 		const b = await created(page)
-		expect(outlineDistance(await readShape(page, 'o'), b)).toBeGreaterThan(15)
+		const o = await readShape(page, 'o')
+		// The bar reaches x = 600, past the outline (516): the new Base clears the bar.
+		expect(b.x).toBeCloseTo(o.x + o.w + 16, 3)
+		expect(b.y).toBeCloseTo(100, 3)
+		expect(outlineDistance(o, b)).toBeGreaterThan(15)
 		expect(outlineDistance(await readShape(page, 'A'), b)).toBeGreaterThan(15)
 	})
 
@@ -293,8 +303,12 @@ test.describe('A created Base is placed beside the Bases it would overlap', () =
 		await seed(page, { shapes: [base('A', 100, 100, 416, 400), base('B', 560, 100, 416, 400)] })
 		await createShape(page, 'baseStronglyAligned', { x: 538, y: 300 })
 		const b = await created(page)
-		expect(outlineDistance(await readShape(page, 'A'), b)).toBeGreaterThan(15)
-		expect(outlineDistance(await readShape(page, 'B'), b)).toBeGreaterThan(15)
+		const [a, second] = await Promise.all([readShape(page, 'A'), readShape(page, 'B')])
+		// To the right of the second Base, on the top line of the first one, met in paint order.
+		expect(b.x).toBeCloseTo(second.x + second.w + 16, 3)
+		expect(b.y).toBeCloseTo(a.y, 3)
+		expect(outlineDistance(a, b)).toBeGreaterThan(15)
+		expect(outlineDistance(second, b)).toBeGreaterThan(15)
 	})
 
 	test('A nested overhang counts for a created Base', async ({ page }) => {
@@ -307,8 +321,24 @@ test.describe('A created Base is placed beside the Bases it would overlap', () =
 		})
 		await createShape(page, 'baseStronglyAligned', { x: 560, y: 190 })
 		const b = await created(page)
-		expect(outlineDistance(await readShape(page, 'C'), b)).toBeGreaterThan(15)
+		const c = await readShape(page, 'C')
+		expect(b.x).toBeCloseTo(c.x + c.w + 16, 3)
+		expect(b.y).toBeCloseTo(100, 3)
+		expect(outlineDistance(c, b)).toBeGreaterThan(15)
 		expect(outlineDistance(await readShape(page, 'A'), b)).toBeGreaterThan(15)
+	})
+
+	test('The top line counts an overhanging member', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100, 416, 400), bar('o', 'A', 200, 40, 300, 60)] })
+		await createShape(page, 'baseStronglyAligned', { x: 400, y: 300 })
+		const b = await created(page)
+		const a = await readShape(page, 'A')
+		const o = await readShape(page, 'o')
+		// The bar rises from y = 40, above the outline (y = 100): the new Base starts there too.
+		expect(b.y).toBeCloseTo(o.y, 3)
+		expect(b.y).toBeLessThan(a.y)
+		expect(b.x).toBeCloseTo(a.x + a.w + 16, 3)
+		expect(outlineDistance(a, b)).toBeGreaterThan(15)
 	})
 
 	test('With the rule off a Base is created where clicked', async ({ page }) => {

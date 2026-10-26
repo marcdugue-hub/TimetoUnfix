@@ -152,6 +152,24 @@ test.describe('Creating a shape with an armed tool', () => {
 		expect(created).toMatchObject({ kind: 'crewBar', x: 380, y: 280, w: 452, h: 44 })
 		expect((await readHistory(page)).undo).toBe(1)
 	})
+
+	test('Redo gives back the place of a created Base', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100, 416, 400)] })
+		// Left of the centre of A: the place kept by the step is the one of the top line.
+		await createShape(page, 'baseStronglyAligned', { x: 250, y: 240 })
+		const made = (await readShapes(page)).find((s) => s.kind === 'baseStronglyAligned')
+		if (!made) throw new Error('no Base was created')
+		// Right of A, on its top line: the place the non-overlap rule found.
+		expect(made.x).toBeCloseTo(100 + 416 + 16, 3)
+		expect(made.y).toBeCloseTo(100, 3)
+		expect(await selectedIds(page)).toEqual([made.id])
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		await undo(page)
+		expect(await readShapes(page)).toHaveLength(1)
+		await redo(page)
+		expect(await readShape(page, made.id)).toEqual(made)
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+	})
 })
 
 test.describe('Created shapes take their place in the paint order', () => {
