@@ -25,11 +25,16 @@ import { TextLayout } from '../text/layout'
 import { TextOverlay } from '../text/overlay'
 import { textSpecFor } from '../text/spec'
 import { boardOwnsClipboardEvent } from './clipboard-events'
+import { commandFor, type KeyCommand, platformNow } from './key-bindings'
 import { boardOwnsKeyEvent, isBoardKey } from './keyboard-events'
 import { boundsOf } from './rotation'
 import { Scene } from './scene'
 
-const IS_MAC = /Mac/i.test(navigator.platform)
+const PLATFORM = platformNow()
+const IS_MAC = PLATFORM === 'darwin'
+
+/** The four commands the page runs itself, with no button: the file commands of the toolbar. */
+const FILE_COMMANDS = new Set<KeyCommand>(['new', 'open', 'save', 'saveAs'])
 
 export interface PerfStats {
 	/** Time from the start of a pointer move handler to the end of the drawing, in ms. */
@@ -1294,13 +1299,13 @@ export class BoardGateway {
 				gesture: this.pressed,
 			})
 		const copy = (e: ClipboardEvent) => {
-			if (!clipboardEvent(e)) return
+			if (document.querySelector('dialog[open]') || !clipboardEvent(e)) return
 			e.preventDefault()
 			const text = this.copyText()
 			if (text !== undefined) e.clipboardData?.setData('text/plain', text)
 		}
 		const cut = (e: ClipboardEvent) => {
-			if (!clipboardEvent(e)) return
+			if (document.querySelector('dialog[open]') || !clipboardEvent(e)) return
 			e.preventDefault()
 			// A cut carries what a copy carries, then deletes it (nested-copy-resize, design D1).
 			const text = this.copyText()
@@ -1309,23 +1314,32 @@ export class BoardGateway {
 			this.deleteSelection()
 		}
 		const paste = (e: ClipboardEvent) => {
-			if (!clipboardEvent(e)) return
+			if (document.querySelector('dialog[open]') || !clipboardEvent(e)) return
 			e.preventDefault()
 			this.pasteText(e.clipboardData?.getData('text/plain') ?? '')
 		}
 		const keydown = (e: KeyboardEvent) => {
+			// A modal dialog of the page owns the keyboard while it is open: the board is silent
+			// (change `help-dialog`, design D3). The element on screen is the element that silences
+			// it, so no state has to be passed down or kept in sync.
+			if (document.querySelector('dialog[open]')) return
 			const mods = modsOf(e)
 			const k = e.key.toLowerCase()
-			// New, Save and Open are the commands of the toolbar buttons, from the keyboard: the
-			// browser must not show its own dialog or open a window of its own. With Shift, `s` is
-			// Save As, which has no button. The other Shift and Alt variants are other commands and
-			// stay as they are. They work wherever the focus is, in an open text too (Save ends the
-			// edit first).
-			if (mods.accel && !e.altKey && (k === 's' || ((k === 'o' || k === 'n') && !e.shiftKey))) {
+			// New, Open, Save and Save As are the commands of the toolbar buttons, from the
+			// keyboard: the browser must not show its own dialog or open a window of its own. They
+			// work wherever the focus is, in an open text too (Save ends the edit first). The table
+			// of `key-bindings.ts` is what this handler executes, so it cannot drift from the
+			// shortcuts the Help dialog documents (change `help-dialog`, design D4).
+			const command = commandFor(
+				{ key: k, accel: mods.accel, shift: e.shiftKey, alt: e.altKey, ctrl: e.ctrlKey },
+				PLATFORM,
+			)
+			if (command !== null && FILE_COMMANDS.has(command)) {
 				e.preventDefault()
 				if (!e.repeat) {
-					if (k === 's') void this.save(e.shiftKey ? 'saveAs' : 'save')
-					else if (k === 'o') void this.open()
+					if (command === 'save' || command === 'saveAs')
+						void this.save(command === 'saveAs' ? 'saveAs' : 'save')
+					else if (command === 'open') void this.open()
 					else void this.newDocument()
 				}
 				return
@@ -1356,11 +1370,9 @@ export class BoardGateway {
 				if (!boardOwnsKeyEvent(target, k, accel)) return
 				e.preventDefault()
 			}
-			if (
-				(mods.accel && (k === 'z' || k === 'y' || k === 'd' || k === 'g')) ||
-				(mods.ctrl && k === 'y')
-			)
-				e.preventDefault()
+			// Select all is decided with the controls of the page (`isBoardKey` above); every other
+			// command of the table blocks the browser's own accelerator.
+			if (command !== null && command !== 'selectAll') e.preventDefault()
 			// Safari goes back in the page history on Backspace, which would drop the board.
 			if (k === 'backspace' || k === 'delete') e.preventDefault()
 			this.send({ type: 'keyDown', key: e.key, mods, t: e.timeStamp })
