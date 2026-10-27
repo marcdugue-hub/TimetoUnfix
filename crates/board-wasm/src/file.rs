@@ -560,6 +560,51 @@ mod tests {
         assert_eq!(read_clipboard(""), None);
     }
 
+    // ------------------------------------------------------------ the properties (document-properties)
+
+    #[test]
+    fn the_properties_of_a_document_survive_a_save_and_an_open() {
+        let mut e = Editor::new();
+        e.seed(Document {
+            shapes: vec![shape("A", "base", 100.0)],
+            description: Some("La revue de **mars**".to_owned()),
+            ..Document::default()
+        });
+        e.handle(Input::SetDocumentProperties {
+            title: Some("Plan 2027".to_owned()),
+            author: Some("Alice".to_owned()),
+            description: Some("La revue de **mars**".to_owned()),
+            t: 0.0,
+        });
+        let file = saved(&mut e, T1);
+        // The README of the archive holds the description: the glue hands it to the codec.
+        let mut archive = zip::ZipArchive::new(std::io::Cursor::new(&file)).unwrap();
+        let mut readme = String::new();
+        std::io::Read::read_to_string(&mut archive.by_name("README.md").unwrap(), &mut readme)
+            .unwrap();
+        assert!(readme.contains("La revue de **mars**"), "{readme}");
+        let mut fresh = Editor::new();
+        open_bytes(&mut fresh, &file).expect("opens");
+        assert_eq!(fresh.document().description, e.document().description);
+        assert_eq!(fresh.document().meta.title.as_deref(), Some("Plan 2027"));
+        assert_eq!(fresh.document().meta.author.as_deref(), Some("Alice"));
+        // The properties are not a step of the history of the session that wrote them.
+        assert_eq!(e.undo_count(), 0);
+    }
+
+    #[test]
+    fn a_document_without_properties_keeps_none_through_a_save_and_an_open() {
+        let mut e = busy();
+        let file = saved(&mut e, T1);
+        let mut fresh = Editor::new();
+        open_bytes(&mut fresh, &file).expect("opens");
+        assert_eq!(fresh.document().description, None);
+        assert_eq!(fresh.document().meta.title, None);
+        assert_eq!(fresh.document().meta.author, None);
+        let text = document_text(&saved(&mut fresh, T1));
+        assert!(!text.contains("description"), "{text}");
+    }
+
     // ------------------------------------------------------------ helpers over the archive
 
     fn created_at(file: &[u8]) -> String {

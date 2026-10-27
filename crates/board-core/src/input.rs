@@ -113,6 +113,21 @@ pub enum Input {
     /// by default, independent of the others, and never an undo step.
     #[serde(rename_all = "camelCase")]
     SetGuides { enabled: bool, t: f64 },
+    /// The three properties of the document (spec `document-properties`, design D2): its title and
+    /// its author, written into the manifest of the file, and its free description, written into
+    /// the document JSON. An absent value is a field the user left empty; the page trims and sends
+    /// nothing for it. One input for one Apply, a setting like the switches: it records no history
+    /// entry and leaves the undo and redo stacks as they are.
+    #[serde(rename_all = "camelCase")]
+    SetDocumentProperties {
+        #[serde(default)]
+        title: Option<String>,
+        #[serde(default)]
+        author: Option<String>,
+        #[serde(default)]
+        description: Option<String>,
+        t: f64,
+    },
     /// Arms the creation tool for a kind, or disarms it with `None`. Session state like the
     /// selection: it travels in the log so that replay reproduces it, and is never an undo step.
     #[serde(rename_all = "camelCase")]

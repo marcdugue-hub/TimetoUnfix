@@ -425,6 +425,16 @@ impl Editor {
             Input::SetGrid { enabled, .. } => self.doc.settings.grid = enabled,
             Input::SetSnap { enabled, .. } => self.doc.settings.snap = enabled,
             Input::SetGuides { enabled, .. } => self.doc.settings.guides = enabled,
+            Input::SetDocumentProperties {
+                title,
+                author,
+                description,
+                ..
+            } => {
+                self.doc.meta.title = title;
+                self.doc.meta.author = author;
+                self.doc.description = description;
+            }
             Input::SetTool { kind, .. } => self.set_tool(kind),
             Input::TextMeasured {
                 id,

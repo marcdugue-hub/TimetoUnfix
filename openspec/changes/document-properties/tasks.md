@@ -6,7 +6,7 @@ another checkout: never test against another checkout's server, and never kill i
 
 ## 1. The document field, the input and the README, without a browser
 
-- [ ] 1.1 Write the Rust tests first (they fail): `crates/board-model` writes `description` only
+- [x] 1.1 Write the Rust tests first (they fail): `crates/board-model` writes `description` only
       when the document holds one and reads a document without it; `crates/board-core` answers
       `SetDocumentProperties` by writing the three properties of the document, pushes no history
       entry, leaves the undo and redo stacks as they were and keeps the shapes, the selection and
@@ -14,7 +14,7 @@ another checkout: never test against another checkout's server, and never kill i
       writes the description into `document.json` and into `README.md`, writes no section without a
       description, and keeps two saves at the same time byte for byte identical. Run
       `npm run test:core` and watch them fail
-- [ ] 1.2 Implement them: `Document.description` (D1), `Input::SetDocumentProperties` and its arm in
+- [x] 1.2 Implement them: `Document.description` (D1), `Input::SetDocumentProperties` and its arm in
       the editor (D2), `Board::properties()` in `crates/board-wasm`, and `readme(description)` in
       `crates/board-file` (D7). Make `npm run test:core` pass
 

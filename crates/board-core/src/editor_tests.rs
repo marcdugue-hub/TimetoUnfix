@@ -947,6 +947,84 @@ fn selection_camera_and_settings_are_not_undo_steps() {
     assert!(!e.document().settings.non_overlap);
 }
 
+// ---------------------------------------------------------------- the properties (document-properties)
+
+#[test]
+fn the_properties_are_written_without_a_history_step() {
+    let mut e = world();
+    drag(&mut e, (100.0, 200.0), (130.0, 200.0));
+    assert_eq!(e.undo_count(), 1);
+    let camera = e.camera();
+    let selection: Vec<String> = sel(&e).iter().map(|s| (*s).to_owned()).collect();
+    e.handle(Input::SetDocumentProperties {
+        title: Some("Plan 2027".to_owned()),
+        author: Some("Alice".to_owned()),
+        description: Some("La revue de **mars**".to_owned()),
+        t: 0.0,
+    });
+    assert_eq!(e.document().meta.title.as_deref(), Some("Plan 2027"));
+    assert_eq!(e.document().meta.author.as_deref(), Some("Alice"));
+    assert_eq!(
+        e.document().description.as_deref(),
+        Some("La revue de **mars**")
+    );
+    // No step: the stacks are as they were, and nothing of the session moved.
+    assert_eq!((e.undo_count(), e.redo_count()), (1, 0));
+    assert_eq!(
+        sel(&e),
+        selection.iter().map(String::as_str).collect::<Vec<_>>()
+    );
+    assert_eq!(e.camera(), camera);
+    assert_eq!(e.document().shapes.len(), 5);
+    // Undo still reverts the last change of the shapes, and the properties stay.
+    key(&mut e, "z", accel());
+    assert_eq!(pos(&e, "A"), (100.0, 100.0));
+    assert_eq!(e.document().meta.title.as_deref(), Some("Plan 2027"));
+    assert_eq!((e.undo_count(), e.redo_count()), (0, 1));
+    // Redo brings the shapes back without touching the properties either.
+    key(
+        &mut e,
+        "z",
+        Mods {
+            accel: true,
+            shift: true,
+            ..mods()
+        },
+    );
+    assert_eq!(pos(&e, "A"), (130.0, 100.0));
+    assert_eq!(e.document().meta.author.as_deref(), Some("Alice"));
+}
+
+#[test]
+fn absent_properties_clear_what_the_document_held_and_push_nothing() {
+    let mut e = world();
+    e.handle(Input::SetDocumentProperties {
+        title: Some("Plan".to_owned()),
+        author: Some("Alice".to_owned()),
+        description: Some("Bonjour".to_owned()),
+        t: 0.0,
+    });
+    let undo = e.undo_count();
+    e.handle(Input::SetDocumentProperties {
+        title: None,
+        author: None,
+        description: None,
+        t: 0.0,
+    });
+    assert_eq!(e.document().meta.title, None);
+    assert_eq!(e.document().meta.author, None);
+    assert_eq!(e.document().description, None);
+    assert_eq!(e.undo_count(), undo);
+    // The core keeps what it is given: it neither trims nor invents a value.
+    e.handle(Input::SetDocumentProperties {
+        title: Some("  Plan  ".to_owned()),
+        author: None,
+        description: None,
+        t: 0.0,
+    });
+    assert_eq!(e.document().meta.title.as_deref(), Some("  Plan  "));
+}
+
 // ---------------------------------------------------------------- delta and replay
 
 #[test]

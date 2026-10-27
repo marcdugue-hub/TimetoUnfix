@@ -521,6 +521,68 @@ fn a_file_without_guides_opens_with_them_on() {
     assert!(opened.settings.shadows);
 }
 
+// ---------------------------------------------------------------- the properties (document-properties)
+
+fn with_description() -> Document {
+    let mut doc = sample();
+    doc.description = Some("La revue de **mars**".to_owned());
+    doc.meta = Meta {
+        created_at: Some(T1.to_owned()),
+        author: Some("Alice".to_owned()),
+        title: Some("Plan 2027".to_owned()),
+    };
+    doc
+}
+
+#[test]
+fn the_description_is_written_in_document_json_and_read_back_character_for_character() {
+    let doc = with_description();
+    let file = save(&doc);
+    let json: serde_json::Value = serde_json::from_slice(&entry(&file, "document.json")).unwrap();
+    assert_eq!(json["description"], "La revue de **mars**");
+    assert_eq!(decode(&file).unwrap().document.description, doc.description);
+    // The manifest carries the author and the title of the same document.
+    let m = manifest(&file);
+    assert_eq!(
+        (m["author"].as_str(), m["title"].as_str()),
+        (Some("Alice"), Some("Plan 2027"))
+    );
+    // No shape holds the text of the description.
+    assert!(
+        json["shapes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|s| s.get("text").is_none())
+    );
+}
+
+#[test]
+fn a_document_without_a_description_writes_no_field_and_the_readme_of_before() {
+    let plain = save(&sample());
+    let json: serde_json::Value = serde_json::from_slice(&entry(&plain, "document.json")).unwrap();
+    assert!(json.get("description").is_none(), "{json}");
+    let readme = String::from_utf8(entry(&plain, "README.md")).unwrap();
+    assert!(!readme.contains("Description"), "{readme}");
+    assert!(!readme.contains("## Description"), "{readme}");
+    // Two saves of a document with no description are byte for byte identical.
+    assert_eq!(plain, save(&sample()));
+}
+
+#[test]
+fn the_description_is_copied_into_the_readme_as_the_stored_string() {
+    let file = save(&with_description());
+    let readme = String::from_utf8(entry(&file, "README.md")).unwrap();
+    assert!(readme.contains("## Description"), "{readme}");
+    assert!(readme.contains("La revue de **mars**"), "{readme}");
+}
+
+#[test]
+fn two_saves_of_a_document_with_properties_at_the_same_time_are_identical() {
+    let doc = with_description();
+    assert_eq!(save(&doc), save(&doc.clone()));
+}
+
 // ---------------------------------------------------------------- assets
 
 #[test]
