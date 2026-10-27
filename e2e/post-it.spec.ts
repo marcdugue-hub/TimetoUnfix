@@ -22,6 +22,7 @@ import {
 	readShape,
 	readShapes,
 	release,
+	rotateTo,
 	screenBox,
 	seed,
 	selectedIds,
@@ -30,6 +31,7 @@ import {
 	textColorOf,
 	toScreen,
 	turf,
+	turnedBounds,
 	undo,
 	wheel,
 	words,
@@ -701,6 +703,21 @@ test.describe('Selecting one Post-it shows its text toolbar', () => {
 		await expect(textToolbar(page)).toBeVisible()
 		await click(page, { x: 900, y: 600 })
 		await expect(textToolbar(page)).toHaveCount(0)
+	})
+
+	test('The toolbar of a turned Post-it stays above its turned box', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 300, 300, 200, 200, 'Plan')] })
+		await click(page, { x: 400, y: 400 })
+		await rotateTo(page, 'P', 45)
+		const bounds = await turnedBounds(page, 'P')
+		const top = await toScreen(page, { x: bounds.x, y: bounds.y })
+		const box = await toolbarBox(page)
+		// The bottom edge of the toolbar is 12 screen pixels above the top of the turned box, and
+		// the whole toolbar is inside the board.
+		expect(Math.abs(box.y + box.height - (top.y - 12))).toBeLessThanOrEqual(1)
+		const board = await page.getByTestId('board').boundingBox()
+		expect(box.y).toBeGreaterThanOrEqual((board?.y ?? 0) - 1)
+		expect(box.y + box.height).toBeLessThanOrEqual((board?.y ?? 0) + (board?.height ?? 0))
 	})
 
 	test('The text toolbar follows the camera', async ({ page }) => {

@@ -14,7 +14,7 @@ fn shape(id: &str, kind: &str, parent: Option<&str>, b: (f64, f64, f64, f64)) ->
         y: b.1,
         w: b.2,
         h: b.3,
-        rotation: 0.0,
+        angle: None,
         text: None,
         avatar: None,
         fill: None,
@@ -164,7 +164,7 @@ fn poly(s: &Shape) -> Vec<crate::geometry::Pt> {
         y: s.y,
         w: s.w,
         h: s.h,
-        rotation: s.rotation,
+        rotation: crate::rotation::shape_radians(s),
     };
     match s.kind.as_str() {
         "base" => ellipse_polygon(&b),
@@ -4953,4 +4953,279 @@ fn a_duplicate_does_not_touch_the_cascade() {
     // It changed the document, so the next paste at the same centre starts again.
     paste_at(&mut e, &fragment, 1300.0, 900.0);
     assert_eq!(pos(&e, sel(&e)[0]), (1250.0, 880.0));
+}
+
+// ---------------------------------------------------------------- rotation
+
+/// A press at a document point at a time, for the double click of the handle.
+fn down_at(e: &mut Editor, x: f64, y: f64, m: Mods, t: f64) {
+    e.handle(Input::PointerDown {
+        x,
+        y,
+        button: 0,
+        mods: m,
+        t,
+    });
+}
+
+/// A Post-it of 200 by 200 at (100, 100) alone on the board, selected by a click on its centre.
+fn selected_post_it() -> Editor {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![shape("P", "postIt", None, (100.0, 100.0, 200.0, 200.0))],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    click(&mut e, 200.0, 200.0);
+    assert_eq!(sel(&e), ["P"]);
+    e
+}
+
+/// The centre of the rotation handle of `P`, in document coordinates.
+fn handle_of(e: &Editor) -> (f64, f64) {
+    let p = crate::rotation::handle_point(get(e, "P"), e.camera().zoom);
+    (p.x, p.y)
+}
+
+/// The point `degrees` clockwise around `centre` from `from`, keeping its distance.
+fn around(centre: (f64, f64), from: (f64, f64), degrees: f64) -> (f64, f64) {
+    let start = crate::rotation::angle_of(pt(centre.0, centre.1), pt(from.0, from.1));
+    let t = crate::rotation::radians(start + degrees);
+    let r = ((from.0 - centre.0).powi(2) + (from.1 - centre.1).powi(2)).sqrt();
+    (centre.0 + r * t.cos(), centre.1 + r * t.sin())
+}
+
+fn near(a: f64, b: f64) {
+    assert!((a - b).abs() < 1e-6, "{a} != {b}");
+}
+
+fn centre_of(e: &Editor, id: &str) -> (f64, f64) {
+    let c = crate::rotation::centre(get(e, id));
+    (c.x, c.y)
+}
+
+/// Drags the rotation handle of `P` so that the shape turns by `degrees`.
+fn turn(e: &mut Editor, degrees: f64) {
+    let centre = centre_of(e, "P");
+    let h = handle_of(e);
+    let to = around(centre, h, degrees);
+    down(e, h.0, h.1, mods());
+    moves(e, h, to);
+    up(e, to.0, to.1);
+}
+
+#[test]
+fn a_press_on_the_handle_turns_the_shape_and_keeps_the_centre() {
+    let mut e = selected_post_it();
+    let centre = centre_of(&e, "P");
+    turn(&mut e, 30.0);
+    let s = get(&e, "P");
+    near(s.angle.expect("a turned shape"), 30.0);
+    near(s.w, 200.0);
+    near(s.h, 200.0);
+    let after = centre_of(&e, "P");
+    near(after.0, centre.0);
+    near(after.1, centre.1);
+    assert_eq!(sel(&e), ["P"]);
+    // The drawn outline is the turned one: its bounding box is wider than the box.
+    let b = crate::geometry::polygon_bounds(&shape_polygon(s));
+    assert!(b.max_x - b.min_x > 200.0 + 1.0);
+}
+
+#[test]
+fn the_angle_is_one_history_entry() {
+    let mut e = selected_post_it();
+    turn(&mut e, 30.0);
+    assert_eq!(e.undo_count(), 1);
+    let turned = get(&e, "P").clone();
+    key(&mut e, "z", accel());
+    assert_eq!(get(&e, "P").angle, None);
+    near(get(&e, "P").x, 100.0);
+    near(get(&e, "P").y, 100.0);
+    assert_eq!(sel(&e), ["P"], "undo keeps the selection");
+    key(
+        &mut e,
+        "z",
+        Mods {
+            accel: true,
+            shift: true,
+            ..Mods::default()
+        },
+    );
+    let after = get(&e, "P");
+    near(
+        after.angle.expect("the angle is back"),
+        turned.angle.unwrap(),
+    );
+    near(after.x, turned.x);
+    near(after.y, turned.y);
+}
+
+#[test]
+fn escape_gives_the_angle_back_with_no_entry() {
+    let mut e = selected_post_it();
+    let centre = centre_of(&e, "P");
+    let h = handle_of(&e);
+    let to = around(centre, h, 30.0);
+    down(&mut e, h.0, h.1, mods());
+    moves(&mut e, h, to);
+    assert!(get(&e, "P").angle.is_some(), "the gesture turned it");
+    key(&mut e, "Escape", mods());
+    assert_eq!(get(&e, "P").angle, None);
+    near(get(&e, "P").x, 100.0);
+    near(get(&e, "P").y, 100.0);
+    mv(&mut e, to.0, to.1);
+    up(&mut e, to.0, to.1);
+    assert_eq!(get(&e, "P").angle, None);
+    assert!(!e.can_undo());
+    assert_eq!(sel(&e), ["P"]);
+}
+
+#[test]
+fn a_double_click_on_the_handle_resets_the_angle() {
+    let mut e = Editor::new();
+    let flat = shape("P", "postIt", None, (100.0, 100.0, 200.0, 200.0));
+    let (x, y) = crate::rotation::turned(&flat, 30.0);
+    let mut turned_shape = flat.clone();
+    (turned_shape.x, turned_shape.y, turned_shape.angle) = (x, y, Some(30.0));
+    e.seed(Document {
+        shapes: vec![turned_shape],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    click(&mut e, 200.0, 200.0);
+    assert_eq!(sel(&e), ["P"]);
+    let centre = centre_of(&e, "P");
+    let h = handle_of(&e);
+    // The first press released on the spot is a click, which adds no step.
+    down_at(&mut e, h.0, h.1, mods(), 0.0);
+    up(&mut e, h.0, h.1);
+    assert_eq!(get(&e, "P").angle, Some(30.0));
+    assert!(!e.can_undo());
+    // The second press within 450 ms and 4 pixels resets the angle, as one step.
+    down_at(&mut e, h.0, h.1, mods(), 100.0);
+    up(&mut e, h.0, h.1);
+    assert_eq!(get(&e, "P").angle, None);
+    assert_eq!(e.undo_count(), 1);
+    let after = centre_of(&e, "P");
+    near(after.0, centre.0);
+    near(after.1, centre.1);
+    // A double click on a shape already upright adds no step at all.
+    down_at(&mut e, h.0, h.1, mods(), 200.0);
+    up(&mut e, h.0, h.1);
+    down_at(&mut e, h.0, h.1, mods(), 300.0);
+    up(&mut e, h.0, h.1);
+    assert_eq!(e.undo_count(), 1);
+}
+
+#[test]
+fn no_handle_and_no_gesture_for_a_kind_that_does_not_rotate() {
+    let mut e = Editor::new();
+    let mut bar = shape("C", "crewBar", None, (100.0, 100.0, 200.0, 40.0));
+    bar.angle = Some(30.0);
+    e.seed(Document {
+        shapes: vec![bar],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    click(&mut e, 200.0, 120.0);
+    assert_eq!(sel(&e), ["C"]);
+    let delta = e.full_delta();
+    assert!(delta.rotate.is_none(), "no handle for a Crew");
+    assert_eq!(delta.selection[0].angle, 0.0, "the outline is upright");
+    // The angle stays as written, and the shape is drawn upright: its polygon is the box.
+    let b = crate::geometry::polygon_bounds(&shape_polygon(get(&e, "C")));
+    near(b.min_x, 100.0);
+    near(b.min_y, 100.0);
+    near(b.max_x, 300.0);
+    near(b.max_y, 140.0);
+    // A press where the handle would be starts nothing that turns it.
+    let h = crate::rotation::handle_point(get(&e, "C"), e.camera().zoom);
+    down(&mut e, h.x, h.y, mods());
+    mv(&mut e, h.x + 40.0, h.y);
+    up(&mut e, h.x + 40.0, h.y);
+    assert_eq!(get(&e, "C").angle, Some(30.0));
+}
+
+#[test]
+fn the_handle_is_not_offered_while_the_text_is_open_or_for_two_shapes() {
+    let mut e = selected_post_it();
+    assert!(e.full_delta().rotate.is_some());
+    // Open the text: the editor takes the pointer, and the handle goes.
+    key(&mut e, "enter", mods());
+    assert!(e.full_delta().rotate.is_none());
+    // The page ends the edit session: the core only learns the text and the fact that it closed.
+    e.handle(Input::CommitText {
+        text: String::new(),
+        min_height: 0.0,
+        t: 0.0,
+    });
+    assert!(e.full_delta().rotate.is_some());
+    // Two shapes selected: no handle.
+    if let Some(slot) = e.doc.find_mut(&ShapeId::new("P")) {
+        slot.text = None;
+    }
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("P", "postIt", None, (100.0, 100.0, 200.0, 200.0)),
+            shape("Q", "postIt", None, (400.0, 100.0, 200.0, 200.0)),
+        ],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    click(&mut e, 200.0, 200.0);
+    down(&mut e, 500.0, 200.0, shift());
+    up(&mut e, 500.0, 200.0);
+    assert_eq!(sel(&e), ["P", "Q"]);
+    assert!(e.full_delta().rotate.is_none());
+}
+
+#[test]
+fn a_rotation_changes_no_parent_and_no_paint_order() {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("A", "base", None, (100.0, 100.0, 400.0, 400.0)),
+            shape("P", "postIt", Some("A"), (200.0, 200.0, 200.0, 200.0)),
+            shape("Q", "crewBar", Some("A"), (120.0, 120.0, 100.0, 40.0)),
+        ],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    click(&mut e, 300.0, 300.0);
+    assert_eq!(sel(&e), ["P"]);
+    let order: Vec<ShapeId> = e.doc.shapes.iter().map(|s| s.id.clone()).collect();
+    let parent = get(&e, "P").parent.clone();
+    let a = box4(get(&e, "A"));
+    let q = box4(get(&e, "Q"));
+    turn(&mut e, 40.0);
+    assert_eq!(get(&e, "P").parent, parent, "the parent is untouched");
+    let after: Vec<ShapeId> = e.doc.shapes.iter().map(|s| s.id.clone()).collect();
+    assert_eq!(after, order, "the paint order is untouched");
+    assert_eq!(box4(get(&e, "A")), a, "the Base has not moved");
+    assert_eq!(box4(get(&e, "Q")), q, "the other member has not moved");
+}
+
+#[test]
+fn an_angle_read_outside_one_turn_is_normalized_when_opened() {
+    let mut note = shape("P", "postIt", None, (100.0, 100.0, 200.0, 200.0));
+    note.angle = Some(-30.0);
+    let mut crew = shape("C", "crewBar", None, (500.0, 100.0, 200.0, 40.0));
+    crew.angle = Some(400.0);
+    let mut e = Editor::new();
+    e.open(
+        Document {
+            shapes: vec![note, crew],
+            settings: Settings::default(),
+            ..Document::default()
+        },
+        std::collections::BTreeMap::new(),
+    );
+    assert_eq!(get(&e, "P").angle, Some(330.0), "brought into [0, 360)");
+    assert_eq!(
+        get(&e, "C").angle,
+        Some(400.0),
+        "a kind that does not rotate keeps its value as written"
+    );
 }

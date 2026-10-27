@@ -217,13 +217,14 @@ impl Editor {
             TextAlign::Left => rect.x,
         };
         let top = rect.y + spec.padding;
-        let (sin, cos) = (libm::sin(s.rotation), libm::cos(s.rotation));
+        let t = crate::rotation::shape_radians(s);
+        let (sin, cos) = (libm::sin(t), libm::cos(t));
         Some(rect_polygon(&BoxSpec {
             x: s.x + left * cos - top * sin,
             y: s.y + left * sin + top * cos,
             w,
             h: extent.h,
-            rotation: s.rotation,
+            rotation: t,
         }))
     }
 

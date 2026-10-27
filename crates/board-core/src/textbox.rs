@@ -291,7 +291,7 @@ mod tests {
             y: 0.0,
             w,
             h,
-            rotation: 0.0,
+            angle: None,
             text: None,
             avatar: None,
             fill: None,

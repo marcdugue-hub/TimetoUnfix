@@ -23,7 +23,7 @@ fn shape(id: &str, kind: &str, parent: Option<&str>, x: f64, y: f64) -> Shape {
         y,
         w: 100.0,
         h: 50.0,
-        rotation: 0.0,
+        angle: None,
         text: None,
         avatar: None,
         fill: None,
@@ -312,15 +312,20 @@ fn numbers_reopen_bit_for_bit() {
         .map(|(i, v)| {
             let mut s = shape(&format!("s-{i}"), "base", None, *v, -*v);
             s.w = v.abs() + 1.0;
-            s.rotation = *v;
+            s.angle = Some(*v);
             s
         })
         .collect();
     let opened = decode(&save(&doc)).unwrap();
     for (a, b) in doc.shapes.iter().zip(&opened.document.shapes) {
-        for (x, y) in [(a.x, b.x), (a.y, b.y), (a.w, b.w), (a.rotation, b.rotation)] {
+        for (x, y) in [(a.x, b.x), (a.y, b.y), (a.w, b.w)] {
             assert_eq!(x.to_bits(), y.to_bits(), "{x} != {y}");
         }
+        assert_eq!(
+            a.angle.map(f64::to_bits),
+            b.angle.map(f64::to_bits),
+            "the angle reopens bit for bit"
+        );
     }
 }
 
@@ -383,10 +388,7 @@ fn no_font_size_is_written() {
             .collect();
         for key in keys {
             assert!(
-                [
-                    "id", "kind", "parent", "x", "y", "w", "h", "rotation", "text"
-                ]
-                .contains(&key),
+                ["id", "kind", "parent", "x", "y", "w", "h", "angle", "text"].contains(&key),
                 "unexpected field `{key}`"
             );
         }

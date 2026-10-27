@@ -618,3 +618,104 @@ export async function readGuides(page: Page): Promise<GuidesReadout> {
 		return { lines, sizes }
 	})
 }
+
+/** A box placed at `(x, y)` and turned about that point by `angle` degrees, clockwise. */
+export interface TurnedBox {
+	x: number
+	y: number
+	w: number
+	h: number
+	angle?: number
+}
+
+const DEGREES = 180 / Math.PI
+
+/** The world point of a local point of a turned box, in document units (`src/app/board/rotation.ts`). */
+export function turnedPoint(b: TurnedBox, local: Pt): Pt {
+	const t = (b.angle ?? 0) / DEGREES
+	const cos = Math.cos(t)
+	const sin = Math.sin(t)
+	return {
+		x: b.x + local.x * cos - local.y * sin,
+		y: b.y + local.x * sin + local.y * cos,
+	}
+}
+
+/** The four corners of a turned box, in document units, from the top-left one and clockwise. */
+export function cornersOfBox(b: TurnedBox): Pt[] {
+	return [
+		turnedPoint(b, { x: 0, y: 0 }),
+		turnedPoint(b, { x: b.w, y: 0 }),
+		turnedPoint(b, { x: b.w, y: b.h }),
+		turnedPoint(b, { x: 0, y: b.h }),
+	]
+}
+
+/** The axis-aligned box of the turned outline of a box, in document units. */
+export function turnedBoxBounds(b: TurnedBox): Rect {
+	const points = cornersOfBox(b)
+	const xs = points.map((p) => p.x)
+	const ys = points.map((p) => p.y)
+	const left = Math.min(...xs)
+	const top = Math.min(...ys)
+	return { x: left, y: top, w: Math.max(...xs) - left, h: Math.max(...ys) - top }
+}
+
+/** The four corners of the turned outline of a drawn shape, in document units. */
+export async function turnedCorners(page: Page, id: string): Promise<Pt[]> {
+	return cornersOfBox(await readShape(page, id))
+}
+
+/** The axis-aligned box of the turned outline of a drawn shape, in document units. */
+export async function turnedBounds(page: Page, id: string): Promise<Rect> {
+	return turnedBoxBounds(await readShape(page, id))
+}
+
+/** The box of a turned shape on the screen, from the document and the camera. */
+export async function turnedScreenBounds(page: Page, id: string): Promise<Rect> {
+	const b = await turnedBounds(page, id)
+	const at = await toScreen(page, { x: b.x, y: b.y })
+	const zoom = (await readCamera(page)).zoom
+	return { x: at.x, y: at.y, w: b.w * zoom, h: b.h * zoom }
+}
+
+/** The centre of a turned shape in document units: the point a rotation keeps fixed. */
+export async function turnedCenterOf(page: Page, id: string): Promise<Pt> {
+	const s = await readShape(page, id)
+	const t = (s.angle ?? 0) / DEGREES
+	return {
+		x: s.x + (s.w / 2) * Math.cos(t) - (s.h / 2) * Math.sin(t),
+		y: s.y + (s.w / 2) * Math.sin(t) + (s.h / 2) * Math.cos(t),
+	}
+}
+
+/** The rotation handle of the only selected note, as the page draws it. */
+export interface RotationHandleReadout {
+	/** The centre of the handle, in document units, as the core computed it. */
+	x: number
+	y: number
+	fill: string
+	/** The shape the handle belongs to. */
+	shape: string
+}
+
+export function rotationHandleLocator(page: Page) {
+	return page.getByTestId('rotate-handle')
+}
+
+/** The drawn rotation handle of the only selected note, or null when none is drawn. */
+export async function rotationHandle(page: Page): Promise<RotationHandleReadout | null> {
+	const handle = rotationHandleLocator(page)
+	if ((await handle.count()) === 0) return null
+	return handle.evaluate((el) => ({
+		x: Number(el.getAttribute('data-x')),
+		y: Number(el.getAttribute('data-y')),
+		fill: el.getAttribute('data-fill') ?? '',
+		shape: el.getAttribute('data-shape') ?? '',
+	}))
+}
+
+/** The centre of a drawn handle of the eight resize handles, in client pixels. */
+export async function handleBox(page: Page, name: string) {
+	return page.getByTestId(`handle-${name}`).boundingBox()
+}

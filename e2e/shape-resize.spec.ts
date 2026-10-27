@@ -18,15 +18,19 @@ import {
 	postIt,
 	press,
 	pressEscape,
+	readCamera,
 	readDocument,
 	readHistory,
 	readShape,
 	release,
+	rotateTo,
+	rotationHandle,
 	seed,
 	selectedIds,
 	setCamera,
 	toScreen,
 	turf,
+	turnedPoint,
 	undo,
 	words,
 } from './helpers'
@@ -220,6 +224,39 @@ test.describe('Eight handles on a selected resizable shape', () => {
 		expect(s.w).toBeGreaterThan(60)
 		expect(s.h).toBeGreaterThan(60)
 	})
+
+	test('A turned post-it shows its handles on its turned corners', async ({ page }) => {
+		await selectPostIt(page)
+		await rotateTo(page, 'P', 45)
+		await expect(handles(page)).toHaveCount(8)
+		const s = await readShape(page, 'P')
+		const zoom = (await readCamera(page)).zoom
+		expect(zoom).toBe(1)
+		const cols = { tl: 0, t: 0.5, tr: 1, r: 1, br: 1, b: 0.5, bl: 0, l: 0 } as const
+		const rows = { tl: 0, t: 0, tr: 0, r: 0.5, br: 1, b: 1, bl: 1, l: 0.5 } as const
+		for (const name of NAMES) {
+			const at = await toScreen(
+				page,
+				turnedPoint(
+					{ x: s.x, y: s.y, w: s.w, h: s.h, angle: s.angle },
+					{ x: s.w * cols[name], y: s.h * rows[name] },
+				),
+			)
+			const box = await handle(page, name).boundingBox()
+			expect(box?.width).toBeCloseTo(8, 0)
+			expect(box?.height).toBeCloseTo(8, 0)
+			expect((box?.x ?? 0) + 4).toBeCloseTo(at.x, 0)
+			expect((box?.y ?? 0) + 4).toBeCloseTo(at.y, 0)
+		}
+		// The rotation handle is shown outside the turned bottom-left corner.
+		const rotation = await rotationHandle(page)
+		expect(rotation).not.toBeNull()
+		const corner = turnedPoint({ x: s.x, y: s.y, w: s.w, h: s.h, angle: s.angle }, { x: 0, y: s.h })
+		expect(Math.hypot((rotation?.x ?? 0) - corner.x, (rotation?.y ?? 0) - corner.y)).toBeCloseTo(
+			12,
+			0,
+		)
+	})
 })
 
 test.describe('Dragging a handle resizes the shape', () => {
@@ -334,6 +371,22 @@ test.describe('Dragging a handle resizes the shape', () => {
 		await snapSwitch(page).click()
 		await drag(page, { x: 300, y: 200 }, { x: -300, y: 200 })
 		expect(await SIZE(page)).toEqual({ x: 100, y: 100, w: 60, h: 200 })
+	})
+
+	test('A resize of a turned post-it keeps its opposite corner', async ({ page }) => {
+		await rotateTo(page, 'P', 45)
+		const s = await readShape(page, 'P')
+		const angle = ((s.angle ?? 0) * Math.PI) / 180
+		const tl = turnedPoint({ x: s.x, y: s.y, w: s.w, h: s.h, angle: s.angle }, { x: 0, y: 0 })
+		const br = turnedPoint({ x: s.x, y: s.y, w: s.w, h: s.h, angle: s.angle }, { x: s.w, y: s.h })
+		// 40 document units along the shape's own right side, away from its top left corner.
+		await drag(page, br, { x: br.x + 40 * Math.cos(angle), y: br.y + 40 * Math.sin(angle) })
+		const after = await readShape(page, 'P')
+		expect(after.w).toBeCloseTo(240, 0)
+		expect(after.h).toBeCloseTo(200, 0)
+		expect(after.angle ?? 0).toBeCloseTo(45, 3)
+		const tlAfter = turnedPoint(after, { x: 0, y: 0 })
+		expect(Math.hypot(tlAfter.x - tl.x, tlAfter.y - tl.y)).toBeLessThan(1.5)
 	})
 })
 

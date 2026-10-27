@@ -74,7 +74,7 @@ fn poly_of(s: &Shape) -> Poly {
         y: s.y,
         w: s.w,
         h: s.h,
-        rotation: s.rotation,
+        rotation: board_core::rotation::shape_radians(s),
     };
     if s.kind.as_str() == "base" {
         ellipse_polygon(&b)
@@ -264,10 +264,10 @@ fn a_copied_member_that_leaves_its_base_has_no_parent() {
 }
 
 #[test]
-fn a_copy_keeps_the_text_the_face_the_role_and_the_rotation() {
+fn a_copy_keeps_the_text_the_face_the_role_and_the_angle() {
     let mut note = shape("P", "postIt", None, (1100.0, 100.0, 200.0, 200.0));
     note.text = Some("# Plan\n**gras**".to_owned());
-    note.rotation = 0.5;
+    note.angle = Some(0.5);
     let mut person = shape("V", "avatar", None, (1100.0, 400.0, 40.0, 40.0));
     person.avatar = Some(board_core::Avatar {
         face: "alien".to_owned(),
@@ -291,7 +291,7 @@ fn a_copy_keeps_the_text_the_face_the_role_and_the_rotation() {
         .find(|s| s.kind.as_str() == "avatar")
         .unwrap();
     assert_eq!(copy_note.text, note.text);
-    assert_eq!(copy_note.rotation.to_bits(), 0.5_f64.to_bits());
+    assert_eq!(copy_note.angle, note.angle);
     assert_eq!(copy_person.avatar, person.avatar);
     assert_eq!(copy_person.text, person.text);
     assert_eq!((copy_note.w, copy_note.h), (200.0, 200.0));

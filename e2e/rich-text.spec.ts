@@ -14,6 +14,7 @@ import {
 	openFile,
 	postIt,
 	readShape,
+	rotateTo,
 	saveFile,
 	screenBox,
 	seed,
@@ -22,6 +23,8 @@ import {
 	textBoxOf,
 	textColorOfEditor,
 	textPoint,
+	toScreen,
+	turnedBounds,
 	wheel,
 } from './helpers'
 
@@ -626,6 +629,44 @@ test.describe('Links', () => {
 			underline: true,
 			differs: true,
 		})
+	})
+})
+
+test.describe('A turned text is edited in place', () => {
+	test.beforeEach(async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 300, 300, { text: 'Alpha' })] })
+		await click(page, { x: 400, y: 310 })
+		await rotateTo(page, 'T', 30)
+	})
+
+	test('A turned text is edited in place', async ({ page }) => {
+		// The caret starts at the end of the text: a double click opens it, as for an upright one.
+		const at = await toScreen(page, { x: 400, y: 310 })
+		await page.mouse.dblclick(at.x, at.y)
+		await expect(page.getByTestId('text-editor-input')).toHaveCount(1)
+		expect(await editingId(page)).toBe('T')
+		await page.keyboard.type('Beta')
+		await page.keyboard.press('Escape')
+		expect(await editingId(page)).toBeNull()
+		expect((await readShape(page, 'T')).text).toBe('AlphaBeta')
+		expect((await readShape(page, 'T')).angle ?? 0).toBeCloseTo(30, 2)
+		// The drawn font size is the one the same box gives upright.
+		expect(await page.getByTestId('text-T').getAttribute('data-fontsize')).not.toBeNull()
+		const size = Number(await page.getByTestId('text-T').getAttribute('data-fontsize'))
+		const upright = await fitFor(page, 'AlphaBeta', 200, 20.8, 'text', undefined)
+		expect(size).toBeCloseTo(upright ?? Number.NaN, 0)
+	})
+
+	test('The formatting toolbar follows a turned text', async ({ page }) => {
+		const at = await toScreen(page, { x: 400, y: 310 })
+		await page.mouse.dblclick(at.x, at.y)
+		await expect(page.getByTestId('text-editor-input')).toHaveCount(1)
+		await expect(toolbar(page)).toBeVisible()
+		const bounds = await turnedBounds(page, 'T')
+		const top = await toScreen(page, { x: bounds.x, y: bounds.y })
+		const bar = await toolbar(page).boundingBox()
+		expect((bar?.y ?? 0) + (bar?.height ?? 0)).toBeLessThanOrEqual(top.y - 12 + 1)
+		expect(bar?.y ?? 0).toBeGreaterThanOrEqual(0)
 	})
 })
 

@@ -212,7 +212,7 @@ The system SHALL record one undo step for each completed gesture on a free text:
 
 ### Requirement: Selecting one free text shows its text toolbar
 
-The system SHALL show the text toolbar of `post-it` when exactly one free text is selected, no gesture is running and its text is not open for editing, with the same placement, the same hiding rules, the same keyboard support and the same two sub-menus, and SHALL carry `data-testid="post-it-toolbar"` with the same component. It SHALL NOT be shown with no selection, with several shapes selected, for another kind, or while the text of the free text is open for editing, when the toolbar of the open text takes over (see `rich-text`).
+The system SHALL show the text toolbar of `post-it` when exactly one free text is selected, no gesture is running (no drag, no resize, no rotation, no rectangle and no lasso) and its text is not open for editing, with the same placement, the same hiding rules, the same keyboard support and the same two sub-menus, and SHALL carry `data-testid="post-it-toolbar"` with the same component. For a free text that carries an angle (see `rotation`), the toolbar SHALL be placed above the axis-aligned bounding box of its turned outline, or below it when there is no room, at the same distance, and SHALL follow that box when the shape turns, after a move and after a resize. It SHALL NOT be shown with no selection, with several shapes selected, for another kind, or while the text of the free text is open for editing, when the toolbar of the open text takes over (see `rich-text`).
 
 #### Scenario: The free text toolbar appears on selection
 - **WHEN** the user clicks a free text that is not open for editing
@@ -237,6 +237,10 @@ The system SHALL show the text toolbar of `post-it` when exactly one free text i
 #### Scenario: A press on the free text toolbar keeps the selection
 - **WHEN** a free text is selected and the user presses the font button
 - **THEN** the free text is still the only selected shape and the list of fonts is open
+
+#### Scenario: The toolbar of a turned free text stays above its turned box
+- **WHEN** a free text carries the angle 30 and the user selects it
+- **THEN** the bottom edge of the text toolbar is at least 12 screen pixels above the top edge of the axis-aligned bounding box of its turned outline, and the whole toolbar is inside the board
 
 ### Requirement: The free text follows its font and its text color
 

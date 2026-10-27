@@ -150,18 +150,18 @@ pub fn unit_bounds(doc: &Document, unit: &Unit) -> Option<(f64, f64, f64, f64)> 
     let ids = ids_of(doc, unit);
     let shapes: Vec<&board_model::Shape> =
         doc.shapes.iter().filter(|s| ids.contains(&s.id)).collect();
-    let first = shapes.first()?;
-    let mut left = first.x;
-    let mut top = first.y;
-    let mut right = first.x + first.w;
-    let mut bottom = first.y + first.h;
-    for s in shapes.iter().skip(1) {
-        left = left.min(s.x);
-        top = top.min(s.y);
-        right = right.max(s.x + s.w);
-        bottom = bottom.max(s.y + s.h);
-    }
-    Some((left, top, right - left, bottom - top))
+    // Every shape counts for the axis-aligned box of its turned outline (spec `rotation`, design
+    // D7): the box of a shape that carries no angle.
+    let bounds = shapes
+        .iter()
+        .map(|s| crate::editor::turned_bounds(s))
+        .reduce(crate::guides::union)?;
+    Some((
+        bounds.min_x,
+        bounds.min_y,
+        bounds.max_x - bounds.min_x,
+        bounds.max_y - bounds.min_y,
+    ))
 }
 
 /// The ids of the shapes below a group, in paint order: the selection a click on the group gives.
@@ -306,7 +306,7 @@ mod tests {
             y: 0.0,
             w: 100.0,
             h: 40.0,
-            rotation: 0.0,
+            angle: None,
             text: None,
             avatar: None,
             fill: None,

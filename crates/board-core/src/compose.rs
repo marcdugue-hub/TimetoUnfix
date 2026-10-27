@@ -233,7 +233,7 @@ mod tests {
             y: b.1,
             w: b.2,
             h: b.3,
-            rotation: 0.0,
+            angle: None,
             text: None,
             avatar: None,
             fill: None,

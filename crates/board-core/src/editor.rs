@@ -22,6 +22,7 @@ use crate::history::{Entry, History};
 use crate::input::{Input, Mods};
 use crate::membership::{base_owner, closure, contained, parent_for as parent_at};
 use crate::resize::Handle;
+use crate::rotation;
 use board_model::{
     AssetRef, Document, Group, HitArea, KindId, Primitive, Shape, ShapeId, definition,
 };
@@ -181,6 +182,8 @@ enum Gesture {
     MovingTextBox(MovingTextBox),
     /// A drag of a handle of the selected text box.
     ResizingTextBox(ResizingTextBox),
+    /// A press on the rotation handle of the selected note (see `editor_rotate.rs`).
+    Rotating(rotating::Rotating),
     /// Escape was pressed: ignore everything until the pointer is released.
     Canceled,
 }
@@ -205,6 +208,8 @@ pub struct Editor {
     text_box: Option<ShapeId>,
     /// The last click on a shape, to recognize a double click.
     last_click: Option<Click>,
+    /// The last click on the rotation handle, to recognize the double click that resets the angle.
+    last_handle_click: Option<rotating::HandleClick>,
     dirty: BTreeSet<ShapeId>,
     order_dirty: bool,
     reset: bool,
@@ -227,9 +232,16 @@ pub(crate) fn shape_polygon(s: &Shape) -> Poly {
             y: s.y,
             w: s.w,
             h: s.h,
-            rotation: s.rotation,
+            rotation: rotation::shape_radians(s),
         },
     )
+}
+
+/// The axis-aligned box of the turned outline of a shape: what a guide, a magnet, a group box and
+/// a toolbar read for it (spec `rotation`, design D7). It is the box of the shape when its kind
+/// does not rotate.
+pub(crate) fn turned_bounds(s: &Shape) -> Bounds {
+    polygon_bounds(&shape_polygon(s))
 }
 
 /// The unit vector of the four arrow keys, or `None` for another key (`board-interaction`, "The
@@ -272,6 +284,14 @@ impl Editor {
         // A file whose group data is inconsistent opens with the faulty groups dissolved, without
         // an error: the rule lives here, not in the codec (`groups`, design D10).
         groups::normalize(&mut doc);
+        // An angle read outside [0, 360) is brought into that range once, in memory, for a kind
+        // that rotates; the value of another kind is kept as written and never drawn (`rotation`,
+        // design D1).
+        for shape in &mut doc.shapes {
+            if definition(&shape.kind).is_some_and(|d| d.rotatable) {
+                shape.angle = rotation::normalized(shape.angle.unwrap_or(0.0));
+            }
+        }
         // The parents are recomputed once, in memory, from bottom to top; the file is written
         // again only at the next save, with the format unchanged (design D3.4).
         crate::membership::recompute_parents(&mut doc);
@@ -290,6 +310,7 @@ impl Editor {
         self.editing = None;
         self.text_box = None;
         self.last_click = None;
+        self.last_handle_click = None;
         self.extents.clear();
         self.asked.clear();
         self.paste_repeat = None;
@@ -588,7 +609,7 @@ impl Editor {
                 y: s.y,
                 w: s.w,
                 h: s.h,
-                rotation: s.rotation,
+                angle: rotation::shape_angle(s),
             })
             .collect();
         // The guides are view data of the running gesture: never stored, so undo and redo never
@@ -625,6 +646,7 @@ impl Editor {
                     | Gesture::Brushing(_)
                     | Gesture::MovingTextBox(_)
                     | Gesture::ResizingTextBox(_)
+                    | Gesture::Rotating(_)
             ),
             brush: self.brush_view(),
             measure,
@@ -633,6 +655,7 @@ impl Editor {
             guides,
             size_guides,
             guides_enabled: self.doc.settings.guides,
+            rotate: self.rotate_handle(),
         }
     }
 
@@ -701,6 +724,10 @@ impl Editor {
         }
         // Any other press on the board clears the box selection.
         self.text_box = None;
+        // The rotation handle wins over the eight resize handles where the two overlap.
+        if self.press_on_rotate_handle(screen, mods, t) {
+            return;
+        }
         if self.press_on_handle(screen, mods) {
             return;
         }
@@ -858,6 +885,10 @@ impl Editor {
                 self.resize_text_box(&mut r, screen);
                 self.gesture = Gesture::ResizingTextBox(r);
             }
+            Gesture::Rotating(mut r) => {
+                self.rotate_move(&mut r, screen);
+                self.gesture = Gesture::Rotating(r);
+            }
             Gesture::Creating(c) => {
                 let (dx, dy) = (screen.x - c.press_screen.x, screen.y - c.press_screen.y);
                 // A press that becomes a drag creates nothing and leaves the tool armed.
@@ -889,6 +920,7 @@ impl Editor {
                 self.history.record(entry);
             }
             Gesture::ResizingTextBox(r) => self.finish_text_box_resize(&r),
+            Gesture::Rotating(r) => self.finish_rotating(r),
             Gesture::Pointing(p) => self.finish_pointing(p),
             Gesture::Brushing(_) | Gesture::Canceled | Gesture::Idle => {}
         }
@@ -1121,7 +1153,7 @@ impl Editor {
     fn snapshot_bounds(&self, t: &Translating) -> Bounds {
         t.snapshot
             .iter()
-            .map(|s| guides::bounds(s.x, s.y, s.w, s.h))
+            .map(turned_bounds)
             .reduce(guides::union)
             .unwrap_or(guides::bounds(0.0, 0.0, 0.0, 0.0))
     }
@@ -1134,7 +1166,7 @@ impl Editor {
             .shapes
             .iter()
             .filter(|s| !moving.contains(&s.id))
-            .map(|s| guides::bounds(s.x, s.y, s.w, s.h))
+            .map(turned_bounds)
             .collect()
     }
 
@@ -1277,6 +1309,10 @@ impl Editor {
                     self.cancel_text_box(&r.snapshot);
                     self.gesture = Gesture::Canceled;
                 }
+                Gesture::Rotating(r) => {
+                    self.cancel_rotating(&r);
+                    self.gesture = Gesture::Canceled;
+                }
                 Gesture::Brushing(b) => self.cancel_brushing(b),
                 Gesture::Duplicating(d) => {
                     self.cancel_duplicating(d);
@@ -1394,6 +1430,9 @@ mod composing;
 
 #[path = "editor_groups.rs"]
 mod grouping;
+
+#[path = "editor_rotate.rs"]
+mod rotating;
 
 #[cfg(test)]
 #[path = "editor_tests.rs"]

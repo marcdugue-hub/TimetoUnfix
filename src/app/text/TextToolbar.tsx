@@ -39,7 +39,8 @@ interface Props {
 }
 
 const MARGIN = 8
-const GAP = 8
+/** Screen pixels between the bar and the box it faces (spec `rotation`: at least 12). */
+const GAP = 12
 /**
  * The room a menu of the first group needs on the side of the bar where it opens: the five entries
  * of the font list are about 150 pixels high, plus one row of buttons. Below that the bar goes on

@@ -39,7 +39,19 @@ pub struct Outline {
     pub y: f64,
     pub w: f64,
     pub h: f64,
-    pub rotation: f64,
+    /// The angle of the shape in degrees, clockwise, 0 for a kind that does not rotate.
+    pub angle: f64,
+}
+
+/// The rotation handle of the only selected shape, when its kind rotates (`rotation`, design D3):
+/// the centre of the handle in document coordinates. Session view data: never a record.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct RotateHandle {
+    pub id: ShapeId,
+    pub x: f64,
+    pub y: f64,
 }
 
 /// The box of a selected group, in document coordinates: the union of the boxes of its shapes,
@@ -217,4 +229,7 @@ pub struct Delta {
     pub size_guides: Vec<SizeGuide>,
     /// The alignment guides setting, relayed like the other switches (spec `alignment-guides`).
     pub guides_enabled: bool,
+    /// The rotation handle of the only selected shape when its kind rotates, nothing otherwise
+    /// (spec `rotation`, design D3). Session view data: never in the document.
+    pub rotate: Option<RotateHandle>,
 }

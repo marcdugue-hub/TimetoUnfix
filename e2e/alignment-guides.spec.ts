@@ -14,10 +14,12 @@ import {
 	readHistory,
 	readShape,
 	release,
+	rotateTo,
 	seed,
 	selectedIds,
 	setCamera,
 	toScreen,
+	turnedBounds,
 } from './helpers'
 
 const guidesSwitch = (page: Page) => page.getByTestId('guides-toggle')
@@ -135,6 +137,24 @@ test.describe('A move snaps to the alignment lines of the other shapes', () => {
 		expect(lines).toHaveLength(1)
 		expect(lines[0]).toMatchObject({ axis: 'horizontal', at: 320 })
 		await release(page)
+	})
+
+	test('A turned Post-it aligns on the box of its turned outline', async ({ page }) => {
+		await seed(page, {
+			shapes: [postIt('P', 100, 100, 200, 200), bar('R', undefined, 500, 100, 200, 40)],
+		})
+		await click(page, { x: 200, y: 200 })
+		await rotateTo(page, 'P', 30)
+		const before = await turnedBounds(page, 'P')
+		// The left edge of the turned box would land 4 units to the right of the bar's left edge.
+		const dx = 500 + 4 - before.x
+		await press(page, { x: 200, y: 200 })
+		await moveTo(page, { x: 200 + dx, y: 200 })
+		const { lines } = await readGuides(page)
+		const vertical = lines.filter((l) => l.axis === 'vertical' && Math.abs(l.at - 500) < 0.01)
+		expect(vertical.length).toBeGreaterThanOrEqual(1)
+		await release(page)
+		expect((await turnedBounds(page, 'P')).x).toBeCloseTo(500, 1)
 	})
 
 	test('A dragged shape snaps to its parent Base', async ({ page }) => {

@@ -21,6 +21,7 @@ pub mod membership;
 pub mod placement;
 pub mod resize;
 pub mod richtext;
+pub mod rotation;
 pub mod textbox;
 
 pub use board_model::{

@@ -256,6 +256,12 @@ impl Editor {
         }
         for copy in &mut copies {
             copy.parent = copy.parent.as_ref().and_then(|p| renamed.get(p)).cloned();
+            // A copy carries its angle as the clipboard holds it; a value outside one turn is
+            // brought into [0, 360) once, in memory, for a kind that rotates (`rotation`, design
+            // D1). The clipboard text itself is never rewritten.
+            if board_model::definition(&copy.kind).is_some_and(|d| d.rotatable) {
+                copy.angle = crate::rotation::normalized(copy.angle.unwrap_or(0.0));
+            }
         }
 
         // 2. Where the anchor puts the group.

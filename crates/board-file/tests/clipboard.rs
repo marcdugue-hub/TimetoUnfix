@@ -15,7 +15,7 @@ fn shape(id: &str, kind: &str, parent: Option<&str>, x: f64, y: f64) -> Shape {
         y,
         w: 100.0,
         h: 50.0,
-        rotation: 0.0,
+        angle: None,
         text: None,
         avatar: None,
         fill: None,
@@ -30,7 +30,7 @@ fn shape(id: &str, kind: &str, parent: Option<&str>, x: f64, y: f64) -> Shape {
 
 fn sample() -> Fragment {
     let mut member = shape("crewBar-1", "crewBar", Some("base-0"), 15.5, 25.25);
-    member.rotation = 0.1 + 0.2;
+    member.angle = Some(0.1 + 0.2);
     member.text = Some("# Titre\n::center:: **gras** \u{1F600}".to_owned());
     let mut person = shape("avatar-2", "avatar", None, 300.0, 40.0);
     person.avatar = Some(Avatar {
@@ -61,7 +61,10 @@ fn a_fragment_written_and_read_back_is_equal_bit_for_bit() {
     let fragment = sample();
     let back = clipboard::read(&clipboard::write(&fragment)).expect("a valid copy");
     assert_eq!(back, fragment);
-    assert_eq!(back.shapes[1].rotation.to_bits(), (0.1_f64 + 0.2).to_bits());
+    assert_eq!(
+        back.shapes[1].angle.map(f64::to_bits),
+        Some((0.1_f64 + 0.2).to_bits())
+    );
     assert_eq!(back.shapes[1].x.to_bits(), 15.5_f64.to_bits());
     assert_eq!(back.shapes[1].parent, Some(ShapeId::new("base-0")));
     assert_eq!(back.shapes[2].avatar, fragment.shapes[2].avatar);
@@ -276,4 +279,36 @@ fn a_malformed_group_refuses_the_whole_text() {
     for text in [duplicate, not_an_array, no_parent] {
         assert_eq!(clipboard::read(&text), None, "{text}");
     }
+}
+
+#[test]
+fn a_copy_written_before_the_angle_reads_upright() {
+    // An older build wrote `rotation: 0` in every shape: the field left the model, so a copy of
+    // that build pastes upright without an error (`rotation`, design D10).
+    let text = text_with(json!([{
+        "id": "c0", "kind": "postIt", "x": 10.0, "y": 20.0, "w": 200.0, "h": 200.0,
+        "rotation": 0.0
+    }]));
+    let back = clipboard::read(&text).expect("a valid copy");
+    assert_eq!(back.shapes[0].angle, None);
+    let written = clipboard::write(&back);
+    assert!(!written.contains("rotation"), "{written}");
+    assert!(!written.contains("angle"), "{written}");
+}
+
+#[test]
+fn an_angle_travels_whole_and_a_non_finite_one_is_refused() {
+    let mut note = shape("c0", "postIt", None, 10.0, 20.0);
+    note.angle = Some(30.0);
+    let fragment = Fragment {
+        shapes: vec![note.clone()],
+        groups: Vec::new(),
+    };
+    let back = clipboard::read(&clipboard::write(&fragment)).expect("a valid copy");
+    assert_eq!(back.shapes[0].angle, Some(30.0));
+    // A number that is not finite cannot be drawn: the whole text is refused, as for a box.
+    // `serde_json` reads a number beyond the range of `f64` as an infinity, which the codec
+    // refuses like a box that is not finite.
+    let text = r#"{"ttufx":"clipboard","version":1,"shapes":[{"id":"c0","kind":"postIt","x":10.0,"y":20.0,"w":100.0,"h":50.0,"angle":1e400}]}"#;
+    assert_eq!(clipboard::read(text), None);
 }

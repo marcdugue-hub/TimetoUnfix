@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import type { Document } from '../src/core-pkg/board'
+import type { Document, Shape } from '../src/core-pkg/board'
 import {
 	BASES_ONLY,
 	bar,
@@ -310,7 +310,18 @@ function withDefaults<T extends { document: Document }>(state: T): T {
 		guides: true,
 		...state.document.settings,
 	}
-	return { ...state, document: { nextId: 0, assets: [], ...state.document, settings } }
+	// The mirror of the rule for a field that left the model: every fixture recorded `rotation`,
+	// the radian field that no gesture ever set (`rotation`, design D10). The live document no
+	// longer holds it and the core ignores it when a fixture is seeded, so the comparison drops it
+	// from the recorded state and no fixture is regenerated.
+	const shapes = state.document.shapes.map((shape) => {
+		const { rotation: _gone, ...rest } = shape as Shape & { rotation?: number }
+		return rest as Shape
+	})
+	return {
+		...state,
+		document: { nextId: 0, assets: [], ...state.document, settings, shapes },
+	}
 }
 
 async function endState(page: Page) {

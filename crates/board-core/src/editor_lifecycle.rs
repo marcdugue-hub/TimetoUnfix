@@ -37,7 +37,7 @@ impl Editor {
             y,
             w: def.default_size.w,
             h: def.default_size.h,
-            rotation: 0.0,
+            angle: None,
             text: None,
             // A kind that is an avatar starts with the face and the role of its kind.
             avatar: def.avatar.map(|a| Avatar {

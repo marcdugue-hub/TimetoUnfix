@@ -277,6 +277,10 @@ pub struct ShapeDef {
     /// Present when the kind is an avatar.
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub avatar: Option<AvatarSpec>,
+    /// Whether the kind can be turned (`rotation`, design D1): only the Post-it and the free text.
+    /// Orientation carries the role in the norm of `unfix/02-lire-le-schema.md` (V6), so a Base, a
+    /// Turf, a Crew, a Forum and an avatar never rotate.
+    pub rotatable: bool,
 }
 
 // ---------------------------------------------------------------------- rows
@@ -380,6 +384,7 @@ const fn base(
         )),
         resize: Some(MIN_SIZE),
         avatar: None,
+        rotatable: false,
     }
 }
 
@@ -420,6 +425,7 @@ const fn forum(
         )),
         resize: Some(MIN_SIZE),
         avatar: None,
+        rotatable: false,
     }
 }
 
@@ -459,6 +465,7 @@ const fn bar(
         )),
         resize: Some(MIN_SIZE),
         avatar: None,
+        rotatable: false,
     }
 }
 
@@ -498,6 +505,7 @@ const fn vertical(
         )),
         resize: Some(MIN_SIZE),
         avatar: None,
+        rotatable: false,
     }
 }
 
@@ -539,6 +547,7 @@ const fn turf(
         )),
         resize: Some(MIN_SIZE),
         avatar: None,
+        rotatable: false,
     }
 }
 
@@ -595,6 +604,7 @@ const fn avatar(
             ring_inset: 2.0,
             face_share: 0.7,
         }),
+        rotatable: false,
     }
 }
 
@@ -807,6 +817,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         )),
         resize: Some(MIN_SIZE),
         avatar: None,
+        rotatable: false,
     },
     // A person: a smiley on a disc, a member of a Base like a Crew, in front of the Crews. The four
     // kinds of `palette-reorg` (design D7) differ only by the face and the role they start from;
@@ -859,6 +870,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
             min_h: 60.0,
         }),
         avatar: None,
+        rotatable: true,
     },
     // The free text (free-text, design D1): text alone, with no fill and no outline, in front of
     // the Post-it. It is not an unFIX symbol either, so its colors are a placeholder of the
@@ -906,6 +918,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
             min_h: 20.8,
         }),
         avatar: None,
+        rotatable: true,
     },
 ];
 
@@ -1030,6 +1043,36 @@ mod tests {
             "turfBusinessUnit",
         ] {
             assert!(!visible.contains(&key), "{key} is hidden");
+        }
+    }
+
+    #[test]
+    fn only_the_post_it_and_the_free_text_rotate() {
+        // The norm carries meaning in orientation (V6, `unfix/02-lire-le-schema.md`): a Base, a
+        // Turf, a Crew, a Forum and an avatar never turn. The two note kinds of the editor do.
+        for d in DEFINITIONS {
+            assert_eq!(
+                d.rotatable,
+                matches!(d.key, "postIt" | "text"),
+                "{} rotates or not",
+                d.key
+            );
+        }
+        assert!(get("postIt").rotatable);
+        assert!(get("text").rotatable);
+        // The four other Note and Person rows keep it false too.
+        for key in [
+            "turf",
+            "turfTeamOfTeams",
+            "crewBar",
+            "crewCapability",
+            "forumBusinessModel",
+            "avatar",
+            "avatarSlightlySmiling",
+            "avatarSmiling",
+            "avatarLead",
+        ] {
+            assert!(!get(key).rotatable, "{key}");
         }
     }
 
