@@ -9,7 +9,7 @@ Defines the toolbar made of icons instead of text, and the side palette that hol
 
 The system SHALL split the top bar into two groups that keep the look of the bar they come from — icon-only buttons, an accessible name and a tooltip in the language of the interface, the same `data-testid` on every button, and the keyboard path — and SHALL keep every command they hold unchanged in behaviour.
 
-A **File group** SHALL sit at the top left of the page, 12 screen pixels from its left and top edges, and SHALL hold the commands that act on the document: exactly New, Open and Save, in that order, from left to right, with no other command today. The group SHALL be built from one ordered list of commands rather than a fixed row, so that the commands of later changes join it after Save without changing the group; that list SHALL take them in the order Properties, Import image, Export.
+A **File group** SHALL sit at the top left of the page, 12 screen pixels from its left and top edges, and SHALL hold the commands that act on the document: exactly New, Open, Save and Properties, in that order, from left to right, with no other command today (see `document-properties` for the Properties command). The group SHALL be built from one ordered list of commands rather than a fixed row, so that the commands of later changes join it after Properties without changing the group; that list SHALL take them in the order Import image, Export.
 
 A **Display group** SHALL sit at the top right of the page, 12 screen pixels from its right and top edges, and SHALL hold the language control and the seven document switches, from left to right in this order: the language control (see `i18n`), the Base non-overlap switch, the member resize switch, the member scaling switch (see `base-non-overlap` and `shape-resize`), the shadows switch (see `shape-shadows`), the grid switch and the snap switch (see `grid-snap`) and the guides switch (see `alignment-guides`), with a visible separation between the language control and the seven switches, and SHALL end with the Help command, which closes the group (see `help-dialog`).
 
@@ -17,7 +17,7 @@ The two groups SHALL NOT overlap each other, SHALL NOT be moved by a pan or a zo
 
 #### Scenario: The File group holds New, Open and Save in order
 - **WHEN** the board is opened
-- **THEN** the group at the top left holds exactly three buttons, and they are, from left to right, New, Open and Save, with no other command between them
+- **THEN** the group at the top left holds exactly four buttons, and they are, from left to right, New, Open, Save and Properties, with no other command between them
 
 #### Scenario: The Display group holds the language control and the seven switches in order
 - **WHEN** the board is opened
@@ -32,16 +32,16 @@ The two groups SHALL NOT overlap each other, SHALL NOT be moved by a pan or a zo
 - **THEN** the left and top edges of the File group are 12 screen pixels from the left and top edges of the page, the right and top edges of the Display group are 12 screen pixels from the right and top edges of the page, the two groups do not overlap, and neither covers the palette
 
 #### Scenario: Both groups stay visible in a narrow window
-- **WHEN** the window is 500 by 360 and the board is opened
+- **WHEN** the window is 560 by 360 and the board is opened
 - **THEN** both groups are whole inside the page, side by side on one row, and every button of them is visible
 
 #### Scenario: The Display group wraps under the File group
-- **WHEN** the window is 360 pixels wide and the board is opened
+- **WHEN** the window is 500 by 360 and the board is opened
 - **THEN** the Display group is under the File group, both are whole inside the page with no button cut or hidden, and the palette starts below both groups with no tile covered
 
 #### Scenario: The keyboard path crosses both groups
-- **WHEN** the focus is on the Save button and the user presses Tab, and then Tab again seven times
-- **THEN** the focus reaches the language control first, then each of the seven switches in the order of the Display group, with no other control between the Save button and the language control
+- **WHEN** the focus is on the Save button and the user presses Tab, and then Tab again eight times
+- **THEN** the focus reaches the Properties button first, then the language control, then each of the seven switches in the order of the Display group, with no other control between the Properties button and the language control
 
 #### Scenario: The keyboard path reaches the Help button
 - **WHEN** the focus is on the guides switch of the Display group and the user presses Tab
@@ -53,7 +53,7 @@ The two groups SHALL NOT overlap each other, SHALL NOT be moved by a pan or a zo
 
 ### Requirement: The toolbar shows icons, not text
 
-The system SHALL show every command of the top bar as an icon button — the three commands of the File group and the nine commands of the Display group (see "The top bar holds a File group and a Display group") — every tile of the palette, and the laser pointer toggle of the zoom cluster (see `zoom-controls`): New, Open, Save, the language control, the Base non-overlap switch, the member resize switch and the member scaling switch (see `base-non-overlap` and `shape-resize`), the shadows switch (see `shape-shadows`), the grid switch and the snap switch (see `grid-snap`), the guides switch (see `alignment-guides`) and the Help button (see `help-dialog`), and the laser pointer toggle, which is not a tile. The New button SHALL sit immediately before the Open button. The pictogram of the New button and the pictogram of the Help button SHALL come from the open-license set of `assets/pictos/`, recorded in the table of `assets/pictos/README.md`, like the other pictograms of the interface. No button SHALL show a visible word, except that the menu of the language control lists the names of the languages in their own language. Each button SHALL have an accessible name and a tooltip in the language of the interface, which name the command or the kind, and SHALL be reachable and operable with the keyboard (Tab, then Enter or Space). The tooltip SHALL appear when the pointer rests on the button or when it has the keyboard focus. The alert for a refused file is a message, not a command, and SHALL stay written.
+The system SHALL show every command of the top bar as an icon button — the four commands of the File group and the nine commands of the Display group (see "The top bar holds a File group and a Display group") — every tile of the palette, and the laser pointer toggle of the zoom cluster (see `zoom-controls`): New, Open, Save, Properties, the language control, the Base non-overlap switch, the member resize switch and the member scaling switch (see `base-non-overlap` and `shape-resize`), the shadows switch (see `shape-shadows`), the grid switch and the snap switch (see `grid-snap`), the guides switch (see `alignment-guides`) and the Help button (see `help-dialog`), and the laser pointer toggle, which is not a tile. The New button SHALL sit immediately before the Open button. The pictograms of the New, the Properties and the Help buttons SHALL come from the open-license set of `assets/pictos/`, recorded in the table of `assets/pictos/README.md`, like the other pictograms of the interface. No button SHALL show a visible word, except that the menu of the language control lists the names of the languages in their own language. Each button SHALL have an accessible name and a tooltip in the language of the interface, which name the command or the kind, and SHALL be reachable and operable with the keyboard (Tab, then Enter or Space). The tooltip SHALL appear when the pointer rests on the button or when it has the keyboard focus. The alert for a refused file is a message, not a command, and SHALL stay written.
 
 #### Scenario: No button shows text
 - **WHEN** the board is opened
@@ -61,11 +61,11 @@ The system SHALL show every command of the top bar as an icon button — the thr
 
 #### Scenario: Every button has a name
 - **WHEN** the board is opened in English
-- **THEN** each button of the two groups of the top bar and of the palette has an accessible name, the names of the New, Open and Save buttons are "New", "Open" and "Save", the Help button is named "Help", and the switches have different names
+- **THEN** each button of the two groups of the top bar and of the palette has an accessible name, the names of the New, Open, Save and Properties buttons are "New", "Open", "Save" and "Properties", the Help button is named "Help", and the switches have different names
 
 #### Scenario: The names follow the language
 - **WHEN** the interface is in French and the user switches to English
-- **THEN** the accessible names and the tooltips of the New, Open and Save buttons, the seven switches, the Help button and the language button change to English at once
+- **THEN** the accessible names and the tooltips of the New, Open, Save and Properties buttons, the seven switches, the Help button and the language button change to English at once
 
 #### Scenario: A tooltip shows on rest
 - **WHEN** the pointer rests on the Save button

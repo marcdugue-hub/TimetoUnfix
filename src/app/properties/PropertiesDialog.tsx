@@ -1,0 +1,235 @@
+import { Editor } from '@tiptap/core'
+import {
+	type KeyboardEvent as ReactKeyboardEvent,
+	useEffect,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from 'react'
+import type { DocumentProperties } from '../../core-pkg/board'
+import type { Key } from '../../i18n'
+import { fromDoc, toDoc } from '../text/convert'
+import { textExtensions } from '../text/extensions'
+import { FormattingRow } from '../text/FormattingRow'
+import type { TextCodec } from '../text/layout'
+
+export interface PropertiesDialogProps {
+	/** The dialog is open while the page says so (spec `document-properties`, design D4). */
+	open: boolean
+	/** The properties of the document when the dialog opened: the values of its three fields. */
+	values: DocumentProperties
+	/** The codec of the core that reads and writes the format of the description (design D3). */
+	textCodec: TextCodec
+	t: (key: Key) => string
+	/** Apply: the page writes the three fields as one input and closes the dialog. */
+	onApply: (properties: { title?: string; author?: string; description?: string }) => void
+	/** Called from the dialog's own `close` event, whichever way it was closed. */
+	onClose: () => void
+}
+
+/** The controls of the dialog, in the tab order of the reading order (design D4). */
+const FOCUSABLE = 'input, button, [contenteditable="true"]'
+
+/**
+ * The Properties dialog: a native `<dialog>` opened with `showModal()`, built like the Help
+ * dialog (spec `document-properties`, design D4): the board takes no pointer event and no key
+ * while it is open, the element contains the focus and handles Escape itself. It holds the
+ * title and the author, single-line texts, and the description, a rich text of the format of
+ * `rich-text` with the formatting row of a text and no shape sub-menu (design D5). Nothing here
+ * reaches the board, the history or the file: Apply is the only write.
+ */
+export function PropertiesDialog({
+	open,
+	values,
+	textCodec,
+	t,
+	onApply,
+	onClose,
+}: PropertiesDialogProps) {
+	const dialog = useRef<HTMLDialogElement>(null)
+	const host = useRef<HTMLDivElement>(null)
+	const titleField = useRef<HTMLInputElement>(null)
+	const [title, setTitle] = useState('')
+	const [author, setAuthor] = useState('')
+	const [editor, setEditor] = useState<Editor | null>(null)
+	const initialDescription = values.description ?? ''
+	// The name of the description field, read when the dialog opens: the language cannot change
+	// while the dialog is on screen, and the editor must not be rebuilt on every render.
+	const descriptionLabel = useRef('')
+	descriptionLabel.current = t('properties.description')
+
+	// The page owns the open state; the element follows it. The fields start again from the
+	// properties of the document every time it opens, and the first field takes the focus.
+	useLayoutEffect(() => {
+		const element = dialog.current
+		if (!element) return
+		if (open && !element.open) {
+			setTitle(values.title ?? '')
+			setAuthor(values.author ?? '')
+			element.showModal()
+			titleField.current?.focus()
+		} else if (!open && element.open) {
+			element.close()
+		}
+	}, [open, values])
+
+	// The state is cleared from the element's own event only, so that Escape, Cancel and Apply
+	// cannot disagree.
+	useEffect(() => {
+		const element = dialog.current
+		if (!element) return
+		const closed = () => onClose()
+		element.addEventListener('close', closed)
+		return () => element.removeEventListener('close', closed)
+	}, [onClose])
+
+	// The description is the text editor of the application (design D5): the same extensions, the
+	// same stored format, the same codec as an open text. It is created when the dialog opens and
+	// destroyed when it closes.
+	useEffect(() => {
+		if (!open) return
+		const element = host.current
+		if (!element) return
+		const instance = new Editor({
+			element,
+			extensions: textExtensions('left'),
+			content: toDoc(textCodec.read(initialDescription), 'left'),
+			editorProps: {
+				attributes: {
+					class: 'rich-text',
+					'data-testid': 'properties-description',
+					'aria-label': descriptionLabel.current,
+				},
+			},
+		})
+		setEditor(instance)
+		return () => {
+			setEditor(null)
+			instance.destroy()
+		}
+	}, [open, textCodec, initialDescription])
+
+	const close = () => dialog.current?.close()
+
+	/**
+	 * Wraps the focus at the ends of the dialog (the Help dialog's rule): Chromium leaves the
+	 * element for the body when the last control is the contenteditable panel. Escape closes the
+	 * dialog here too: the editor of the description prevents the default action of Escape (its
+	 * own key handling), which would keep a native dialog open. The close event is still the one
+	 * that clears the state, and the link field keeps Escape for itself (it stops propagation).
+	 */
+	const onDialogKey = (event: ReactKeyboardEvent<HTMLDialogElement>) => {
+		if (event.key === 'Escape') {
+			event.preventDefault()
+			// The dialog closes before the window handlers of the board run: the key must not
+			// reach them, or Escape would also disarm the tool of the board behind the dialog.
+			event.stopPropagation()
+			close()
+			return
+		}
+		if (event.key !== 'Tab') return
+		const element = dialog.current
+		if (!element) return
+		const focusables = [...element.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+			(node) => node.getClientRects().length > 0 && !node.hasAttribute('disabled'),
+		)
+		const first = focusables[0]
+		const last = focusables[focusables.length - 1]
+		const active = document.activeElement
+		if (!event.shiftKey && active === last) {
+			event.preventDefault()
+			first?.focus()
+		} else if (event.shiftKey && active === first) {
+			event.preventDefault()
+			last?.focus()
+		}
+	}
+
+	/**
+	 * Apply: the title and the author lose their surrounding spaces, and a description whose
+	 * stored string is empty is absent (design D5). The description keeps the canonical string
+	 * the core writes, character for character, so a text read from a file travels back unchanged.
+	 */
+	const apply = () => {
+		const description = editor ? textCodec.write(fromDoc(editor.getJSON())) : ''
+		const trimmed = description.trim()
+		onApply({
+			title: title.trim() === '' ? undefined : title.trim(),
+			author: author.trim() === '' ? undefined : author.trim(),
+			description: trimmed === '' ? undefined : description,
+		})
+		close()
+	}
+
+	return (
+		<dialog
+			ref={dialog}
+			className="properties-dialog"
+			data-testid="properties-dialog"
+			aria-label={t('properties.dialog')}
+			onKeyDown={onDialogKey}
+		>
+			<header className="properties-header">
+				<h2 className="properties-heading">{t('properties.dialog')}</h2>
+			</header>
+			<div className="properties-body">
+				<label className="properties-field">
+					<span className="properties-label">{t('properties.title')}</span>
+					<input
+						ref={titleField}
+						className="properties-input"
+						data-testid="properties-title"
+						value={title}
+						onChange={(event) => setTitle(event.target.value)}
+					/>
+				</label>
+				<label className="properties-field">
+					<span className="properties-label">{t('properties.author')}</span>
+					<input
+						className="properties-input"
+						data-testid="properties-author"
+						value={author}
+						onChange={(event) => setAuthor(event.target.value)}
+					/>
+				</label>
+				<div className="properties-field">
+					<span className="properties-label">{t('properties.description')}</span>
+					{editor && (
+						<div
+							role="toolbar"
+							className="properties-toolbar"
+							data-testid="properties-toolbar"
+							aria-label={t('text.toolbar')}
+						>
+							<FormattingRow
+								editor={editor}
+								t={t}
+								idPrefix="properties"
+								linkAddress={textCodec.linkAddress}
+							/>
+						</div>
+					)}
+					<div ref={host} className="properties-description" />
+				</div>
+			</div>
+			<div className="properties-actions">
+				<button
+					type="button"
+					className="properties-action properties-apply"
+					data-testid="properties-apply"
+					onClick={apply}
+				>
+					{t('properties.apply')}
+				</button>
+				<button
+					type="button"
+					className="properties-action"
+					data-testid="properties-cancel"
+					onClick={close}
+				>
+					{t('properties.cancel')}
+				</button>
+			</div>
+		</dialog>
+	)
+}

@@ -47,13 +47,24 @@ describe('cascade', () => {
 })
 
 describe('titleFor', () => {
-	it('is the name of the application for a window with no file', () => {
-		expect(titleFor(undefined)).toBe(APP_TITLE)
+	it('is the name of the application for a window with no file and no title', () => {
+		expect(titleFor(undefined, undefined)).toBe(APP_TITLE)
+		expect(titleFor(null, undefined)).toBe(APP_TITLE)
 		expect(APP_TITLE).toBe('unFIX board')
 	})
 
-	it('names the file first', () => {
-		expect(titleFor('plan.ttufx')).toBe('plan.ttufx - unFIX board')
-		expect(titleFor('other.ttufx')).toBe('other.ttufx - unFIX board')
+	it('names the file when the document has no title', () => {
+		expect(titleFor(undefined, 'plan.ttufx')).toBe('plan.ttufx - unFIX board')
+		expect(titleFor(null, 'other.ttufx')).toBe('other.ttufx - unFIX board')
+	})
+
+	it('puts the document title first, with or without a file', () => {
+		expect(titleFor('Plan 2027', 'plan.ttufx')).toBe('Plan 2027 - unFIX board')
+		expect(titleFor('Plan 2027', undefined)).toBe('Plan 2027 - unFIX board')
+	})
+
+	it('treats an emptied title as no title', () => {
+		expect(titleFor('', 'plan.ttufx')).toBe('plan.ttufx - unFIX board')
+		expect(titleFor('', undefined)).toBe(APP_TITLE)
 	})
 })

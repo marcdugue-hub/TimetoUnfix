@@ -5,10 +5,12 @@ import {
 	CHANNELS,
 	isOwnPage,
 	MAX_FILE_BYTES,
+	MAX_TITLE_LENGTH,
 	MAX_URL_LENGTH,
 	parseFile,
 	parseMode,
 	parseRef,
+	parseTitle,
 	parseUrl,
 } from './ipc'
 
@@ -89,6 +91,21 @@ describe('parseUrl', () => {
 	})
 })
 
+describe('parseTitle', () => {
+	it('accepts nothing and a text of at most 200 characters', () => {
+		expect(parseTitle(null)).toBeNull()
+		expect(parseTitle('Plan 2027')).toBe('Plan 2027')
+		expect(parseTitle('')).toBe('')
+		expect(parseTitle('a'.repeat(MAX_TITLE_LENGTH))).toBe('a'.repeat(MAX_TITLE_LENGTH))
+	})
+
+	it('refuses a longer text and what is not a text or nothing', () => {
+		expect(parseTitle('a'.repeat(MAX_TITLE_LENGTH + 1))).toBeUndefined()
+		for (const v of [undefined, 42, 0, true, {}, [], new String('x'), () => 'x'])
+			expect(parseTitle(v), String(v)).toBeUndefined()
+	})
+})
+
 describe('parseFile', () => {
 	const bytes = new Uint8Array([1, 2, 3])
 
@@ -159,5 +176,9 @@ describe('The channels of the preload and of the shell', () => {
 
 	it('has a channel for the New command', () => {
 		expect(CHANNELS.newWindow).toBe('ttufx:new-window')
+	})
+
+	it('has a channel for the title of the document', () => {
+		expect(CHANNELS.setDocumentTitle).toBe('ttufx:set-document-title')
 	})
 })

@@ -4,8 +4,8 @@
 mod file;
 
 use board_core::{
-    Camera, Definitions, Delta, Document, Editor, Fragment, HistoryCounts, Input, Pt, RichText,
-    richtext,
+    Camera, Definitions, Delta, Document, DocumentProperties, Editor, Fragment, HistoryCounts,
+    Input, Pt, RichText, richtext,
 };
 use board_file::OpenError;
 use serde::Serialize;
@@ -156,6 +156,13 @@ impl Board {
 
     pub fn document(&self) -> Result<Ts<Document>, JsError> {
         Ok(self.editor.document().clone().into_ts()?)
+    }
+
+    /// The three properties of the dialog (spec `document-properties`, design D1): the title and
+    /// the author of the manifest and the description of the document. No new state and no copy
+    /// kept: the page reads them when it opens the dialog.
+    pub fn properties(&self) -> Result<Ts<DocumentProperties>, JsError> {
+        Ok(self.editor.document().properties().into_ts()?)
     }
 
     pub fn history(&self) -> Result<Ts<HistoryCounts>, JsError> {

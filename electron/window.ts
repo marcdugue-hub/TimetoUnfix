@@ -1,8 +1,12 @@
 /** The name of the application: the title of a window that has no file, and the page's own title. */
 export const APP_TITLE = 'unFIX board'
 
-/** The title of a window: the name of its file, then the application. */
-export function titleFor(fileName: string | undefined): string {
+/** The title of a window: the title of its document, else the name of its file, then the application. */
+export function titleFor(
+	documentTitle: string | null | undefined,
+	fileName: string | undefined,
+): string {
+	if (documentTitle) return `${documentTitle} - ${APP_TITLE}`
 	return fileName ? `${fileName} - ${APP_TITLE}` : APP_TITLE
 }
 

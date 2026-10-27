@@ -4,6 +4,7 @@ import type {
 	ComposeCommand,
 	Delta,
 	Document,
+	DocumentProperties,
 	Input,
 	Mods,
 	OpenCode,
@@ -21,7 +22,7 @@ import init, {
 import type { HostAdapter, HostFile, SaveMode } from '../../host'
 import { starterFrame } from '../starter'
 import { loadFonts } from '../text/fonts'
-import { TextLayout } from '../text/layout'
+import { type TextCodec, TextLayout } from '../text/layout'
 import { TextOverlay } from '../text/overlay'
 import { textSpecFor } from '../text/spec'
 import { boardOwnsClipboardEvent } from './clipboard-events'
@@ -253,6 +254,12 @@ export class BoardGateway {
 	/** The last point of the board the pointer was over, in screen pixels relative to the board. */
 	private pointer: { x: number; y: number } | null = null
 	private lastDelta: Delta | undefined
+	/**
+	 * The three properties of the document, read from the core when it is seeded or opened and
+	 * after every properties input (spec `document-properties`, design D3). The document is their
+	 * only home: this cache is never written to the `UiState`.
+	 */
+	private props: DocumentProperties = {}
 
 	private readonly overlay: TextOverlay
 	/** The shape the overlay is open over. */
@@ -373,6 +380,7 @@ export class BoardGateway {
 		this.syncEditor(delta)
 		this.emit(delta)
 		this.measureExtents(delta)
+		this.readProperties()
 	}
 
 	/** Fixture: places the camera. It is not an input, so it is not recorded. */
@@ -654,6 +662,45 @@ export class BoardGateway {
 		this.syncEditor(result.ok)
 		this.emit(result.ok)
 		this.measureExtents(result.ok)
+		this.readProperties()
+	}
+
+	// ---------------------------------------------------------------- the properties of the document
+
+	/** The properties of the dialog, as the core holds them (spec `document-properties`, design D3). */
+	properties(): DocumentProperties {
+		return this.props
+	}
+
+	/**
+	 * Writes the three properties of the document (spec `document-properties`, design D3): one
+	 * input, one Apply, no history entry and no `UiState` field. A field the page left empty is
+	 * absent, so the document never invents a title, an author or a description. The window title
+	 * then follows the title of the document, through the host.
+	 */
+	setProperties(properties: { title?: string; author?: string; description?: string }): void {
+		this.send({
+			type: 'setDocumentProperties',
+			title: properties.title,
+			author: properties.author,
+			description: properties.description,
+			t: performance.now(),
+		})
+		this.readProperties()
+	}
+
+	/**
+	 * The codec of a text: the three functions of the core the editor of a description reads and
+	 * writes with. The page's text modules get them from here and import types only (layering).
+	 */
+	textCodec(): TextCodec {
+		return { read: read_text, write: write_text, linkAddress: link_address }
+	}
+
+	/** Reads the properties from the core and gives the title to the host. */
+	private readProperties(): void {
+		this.props = this.board.properties()
+		this.host.setDocumentTitle(this.props.title ?? null)
 	}
 
 	/** The commands of the avatar toolbar: each is one input, and the core makes the history entry. */

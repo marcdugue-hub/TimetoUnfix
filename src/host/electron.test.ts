@@ -12,6 +12,7 @@ function fakeApi(overrides: Partial<TtufxApi> = {}): TtufxApi {
 		newWindow: vi.fn(async () => 'opened' as const),
 		initialFile: vi.fn(async () => FILE),
 		openExternal: vi.fn(),
+		setDocumentTitle: vi.fn(),
 		...overrides,
 	}
 }
@@ -91,5 +92,14 @@ describe('Electron host', () => {
 		const api = fakeApi()
 		expect(electronHost(api).openExternal('https://unfix.com')).toBeUndefined()
 		expect(api.openExternal).toHaveBeenCalledExactlyOnceWith('https://unfix.com')
+	})
+
+	it('gives the title of the document to the shell, or nothing', () => {
+		const api = fakeApi()
+		const host = electronHost(api)
+		host.setDocumentTitle('Plan 2027')
+		host.setDocumentTitle(null)
+		expect(api.setDocumentTitle).toHaveBeenNthCalledWith(1, 'Plan 2027')
+		expect(api.setDocumentTitle).toHaveBeenNthCalledWith(2, null)
 	})
 })

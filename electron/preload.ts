@@ -9,6 +9,7 @@ const CHANNELS = {
 	newWindow: 'ttufx:new-window',
 	initialFile: 'ttufx:initial-file',
 	openExternal: 'ttufx:open-external',
+	setDocumentTitle: 'ttufx:set-document-title',
 }
 
 // Main passes the locale of the host to each window as a launch argument (validated there).
@@ -36,6 +37,10 @@ contextBridge.exposeInMainWorld(
 		openExternal: (url: unknown): void => {
 			// Nothing comes back: a refused or failed address is the shell's business, not the page's.
 			ipcRenderer.invoke(CHANNELS.openExternal, url).catch(() => undefined)
+		},
+		// The title of the document, or nothing when it has none. A refused value changes nothing.
+		setDocumentTitle: (title: unknown): void => {
+			ipcRenderer.invoke(CHANNELS.setDocumentTitle, title).catch(() => undefined)
 		},
 	}),
 )

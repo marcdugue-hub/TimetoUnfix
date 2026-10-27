@@ -8,13 +8,17 @@ export interface HandedFile {
 
 interface WindowRecord {
 	path?: string
+	/** The name of the file of the window, for the title when the document has none. */
+	fileName?: string
+	/** The title of the document as its page gave it, or `null` when it has none. */
+	title?: string | null
 	pending?: HandedFile
 }
 
 /**
  * What the shell remembers of each window (by its `webContents`): the file it came from or was
- * last saved to, and the document it was opened for until the page has pulled it. The page never
- * sees the path.
+ * last saved to, the title of its document, and the document it was opened for until the page has
+ * pulled it. The page never sees the path.
  */
 export class Windows {
 	private readonly records = new WeakMap<object, WindowRecord>()
@@ -36,11 +40,30 @@ export class Windows {
 		this.record(window).path = path
 	}
 
+	/** The name of the file of the window, for the title it falls back to. */
+	fileNameOf(window: object): string | undefined {
+		return this.records.get(window)?.fileName
+	}
+
+	setFileName(window: object, name: string): void {
+		this.record(window).fileName = name
+	}
+
+	/** The title of the document, or nothing when its page has not said yet. */
+	titleOf(window: object): string | null | undefined {
+		return this.records.get(window)?.title
+	}
+
+	setTitle(window: object, title: string | null): void {
+		this.record(window).title = title
+	}
+
 	/** A window opened for a document: it will pull it once, and Save writes to `path` when there is one. */
 	prepare(window: object, file: HandedFile, path: string | undefined): void {
 		const record = this.record(window)
 		record.pending = file
 		record.path = path
+		record.fileName = file.name
 	}
 
 	/** The document the window was opened for, once; nothing for any later call. */

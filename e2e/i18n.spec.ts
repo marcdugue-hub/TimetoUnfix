@@ -16,13 +16,19 @@ import {
 	openEditor,
 	openFileRefused,
 	openFileUnanswered,
+	openProperties,
 	outlineOf,
 	postIt,
+	pressEscape,
 	pressedTools,
+	propertiesAuthor,
+	propertiesDescription,
+	propertiesTitle,
 	readDocument,
 	readShape,
 	seed,
 	selectedIds,
+	setProperties,
 } from './helpers'
 
 const name = (page: Page, testId: string) => page.getByTestId(testId).getAttribute('aria-label')
@@ -1044,5 +1050,93 @@ test.describe('The Help dialog is translated', () => {
 		expect(english.labels).toEqual(['Source', 'License'])
 		expect(english.version).toContain('Version')
 		expect(english.credits).toEqual(french.credits)
+	})
+})
+
+test.describe('The Properties command and its dialog are translated', () => {
+	const propertiesButton = (page: Page) => page.getByTestId('properties-button')
+	const dialog = (page: Page) => page.getByTestId('properties-dialog')
+	const control = (page: Page, testId: string) => page.getByTestId(testId)
+
+	test.use({ locale: 'fr-FR' })
+
+	test('The Properties dialog follows the language', async ({ page }) => {
+		await openEditor(page)
+		await openProperties(page)
+		await expect(dialog(page)).toHaveAccessibleName('Propriétés')
+		await expect(page.getByLabel('Titre', { exact: true })).toHaveCount(1)
+		await expect(page.getByLabel('Auteur', { exact: true })).toHaveCount(1)
+		await expect(propertiesDescription(page)).toHaveAttribute('aria-label', 'Description')
+		await expect(control(page, 'properties-apply')).toHaveText('Appliquer')
+		await expect(control(page, 'properties-cancel')).toHaveText('Annuler')
+		await pressEscape(page)
+		await chooseLanguage(page, 'en')
+		await openProperties(page)
+		await expect(dialog(page)).toHaveAccessibleName('Properties')
+		await expect(page.getByLabel('Title', { exact: true })).toHaveCount(1)
+		await expect(page.getByLabel('Author', { exact: true })).toHaveCount(1)
+		await expect(control(page, 'properties-apply')).toHaveText('Apply')
+		await expect(control(page, 'properties-cancel')).toHaveText('Cancel')
+	})
+
+	test('The Properties button is named in both languages', async ({ page }) => {
+		await openEditor(page)
+		await expect(propertiesButton(page)).toHaveAttribute('aria-label', 'Propriétés')
+		await propertiesButton(page).hover()
+		await expect(page.getByRole('tooltip')).toHaveText('Propriétés')
+		await chooseLanguage(page, 'en')
+		await expect(propertiesButton(page)).toHaveAttribute('aria-label', 'Properties')
+		await propertiesButton(page).hover()
+		await expect(page.getByRole('tooltip')).toHaveText('Properties')
+	})
+
+	test('The description toolbar follows the language', async ({ page }) => {
+		await openEditor(page)
+		const toolbar = (p: Page) => p.getByTestId('properties-toolbar')
+		const names = (p: Page) =>
+			toolbar(p)
+				.locator('button')
+				.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label') ?? ''))
+		await openProperties(page)
+		expect(await names(page)).toEqual([
+			'Gras',
+			'Italique',
+			'Souligné',
+			'Titre 1',
+			'Titre 2',
+			'Titre 3',
+			'Liste à puces',
+			'Lien',
+			'Aligner à gauche',
+			'Centrer',
+			'Aligner à droite',
+		])
+		await pressEscape(page)
+		await chooseLanguage(page, 'en')
+		await openProperties(page)
+		expect(await names(page)).toEqual([
+			'Bold',
+			'Italic',
+			'Underline',
+			'Heading 1',
+			'Heading 2',
+			'Heading 3',
+			'Bullet list',
+			'Link',
+			'Align left',
+			'Center',
+			'Align right',
+		])
+		expect((await names(page)).every((n) => n.trim() !== '')).toBe(true)
+	})
+
+	test('A property is not translated', async ({ page }) => {
+		await openEditor(page)
+		await setProperties(page, { title: 'Réunion', author: 'Alice', description: 'Bonjour' })
+		await chooseLanguage(page, 'en')
+		await openProperties(page)
+		await expect(propertiesTitle(page)).toHaveValue('Réunion')
+		await expect(propertiesAuthor(page)).toHaveValue('Alice')
+		await expect(propertiesDescription(page)).toHaveText('Bonjour')
 	})
 })

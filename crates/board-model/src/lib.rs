@@ -306,9 +306,34 @@ pub struct Document {
     /// that a document with no group is written exactly as before (design D1).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub groups: Vec<Group>,
+    /// The free description of the document (spec `document-properties`, design D1). Written only
+    /// when the user gave one, so that a document without a description is written exactly as
+    /// before and the format version stays 1. The model keeps the string of the format of
+    /// `board-core/src/richtext.rs` and nothing else about it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub description: Option<String>,
     /// Written to and read from the manifest of the file, never the document JSON.
     #[serde(skip)]
     pub meta: Meta,
+}
+
+/// The properties of a document as the page shows them (spec `document-properties`, design D1):
+/// its title and its author, which live in the manifest of the file, and its description, which
+/// lives in the document JSON. Every one is absent when the user gave none: nothing is invented.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct DocumentProperties {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub title: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub author: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub description: Option<String>,
 }
 
 impl Document {
@@ -318,6 +343,15 @@ impl Document {
 
     pub fn find_mut(&mut self, id: &ShapeId) -> Option<&mut Shape> {
         self.shapes.iter_mut().find(|s| &s.id == id)
+    }
+
+    /// The three properties of the dialog, read from their two homes (design D1).
+    pub fn properties(&self) -> DocumentProperties {
+        DocumentProperties {
+            title: self.meta.title.clone(),
+            author: self.meta.author.clone(),
+            description: self.description.clone(),
+        }
     }
 }
 
@@ -911,6 +945,57 @@ mod tests {
         let doc: Document = serde_json::from_str(text).unwrap();
         assert_eq!(doc.shapes[0].text_box, None);
         assert_eq!(serde_json::to_string(&doc).unwrap(), text);
+    }
+
+    // ---------------------------------------------------- the description and the properties
+
+    #[test]
+    fn a_description_is_written_only_when_the_document_holds_one() {
+        let doc = Document {
+            description: Some("La revue de **mars**".to_owned()),
+            ..Document::default()
+        };
+        let json = serde_json::to_string(&doc).unwrap();
+        assert!(
+            json.contains(r#""description":"La revue de **mars**""#),
+            "{json}"
+        );
+        let back: Document = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.description.as_deref(), Some("La revue de **mars**"));
+    }
+
+    #[test]
+    fn a_document_without_a_description_writes_no_field_and_reads_without_one() {
+        let json = serde_json::to_string(&Document::default()).unwrap();
+        assert!(!json.contains("description"), "{json}");
+        let doc: Document = serde_json::from_str(r#"{"shapes":[]}"#).unwrap();
+        assert_eq!(doc.description, None);
+    }
+
+    #[test]
+    fn the_properties_of_a_document_give_its_title_its_author_and_its_description() {
+        let doc = Document {
+            description: Some("Bonjour".to_owned()),
+            meta: Meta {
+                created_at: Some("2026-01-01T00:00:00Z".to_owned()),
+                author: Some("Alice".to_owned()),
+                title: Some("Plan 2027".to_owned()),
+            },
+            ..Document::default()
+        };
+        assert_eq!(
+            doc.properties(),
+            DocumentProperties {
+                title: Some("Plan 2027".to_owned()),
+                author: Some("Alice".to_owned()),
+                description: Some("Bonjour".to_owned()),
+            }
+        );
+        // Nothing is invented: a document that names nothing gives three absent properties.
+        assert_eq!(
+            DocumentProperties::default(),
+            Document::default().properties()
+        );
     }
 
     // ---------------------------------------------------------------- the angle

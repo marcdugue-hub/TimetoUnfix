@@ -47,6 +47,16 @@ It is a plain ZIP archive; you can open it with any archive tool.
 This file is written for people. The application never reads it back.
 ";
 
+/// The README of the archive (spec `document-properties`, design D7): the text above, and the
+/// description of the document when it has one, written verbatim as the stored string of the
+/// format. No description gives byte for byte the README of before this change.
+pub fn readme(description: Option<&str>) -> String {
+    match description {
+        None => README_TEXT.to_owned(),
+        Some(text) => format!("{README_TEXT}\n## Description\n\n{text}\n"),
+    }
+}
+
 /// Why a file is refused. Nothing partial is ever returned with an error.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OpenError {
@@ -173,7 +183,7 @@ pub fn encode(
         DOCUMENT,
         &serde_json::to_vec_pretty(document).expect("document serializes"),
     );
-    put(README, README_TEXT.as_bytes());
+    put(README, readme(document.description.as_deref()).as_bytes());
     for (id, asset) in &declared {
         if let Some(bytes) = assets.get(*id) {
             put(&asset_entry(asset), bytes);

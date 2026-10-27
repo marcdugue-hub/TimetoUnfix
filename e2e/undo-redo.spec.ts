@@ -28,6 +28,7 @@ import {
 	modifier,
 	moveTo,
 	openEditor,
+	openProperties,
 	outlineOf,
 	part,
 	pasteShortcut,
@@ -36,6 +37,8 @@ import {
 	press,
 	pressEscape,
 	pressedTools,
+	propertiesAuthor,
+	propertiesTitle,
 	readDocument,
 	readGuides,
 	readHistory,
@@ -49,6 +52,7 @@ import {
 	seed,
 	selectAllShortcut,
 	selectedIds,
+	setProperties,
 	textColorOf,
 	textPoint,
 	toScreen,
@@ -594,6 +598,26 @@ test.describe('Selection, camera and settings are not undo steps', () => {
 		await undo(page)
 		expect(await xy(page, 'A')).toEqual([100, 100])
 		await expect(page.getByTestId('shadows-switch')).toHaveAttribute('aria-checked', 'false')
+	})
+
+	test('Editing the properties is not an undo step', async ({ page }) => {
+		await drag(page, A_OUTLINE, { x: 130, y: 200 })
+		expect(await xy(page, 'A')).toEqual([130, 100])
+		await setProperties(page, {
+			title: 'Plan 2027',
+			author: 'Alice',
+			description: 'La revue de mars',
+		})
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		await undo(page)
+		// The step of the shapes is undone; the three properties are still what the dialog wrote,
+		// and the step is left to redo.
+		expect(await xy(page, 'A')).toEqual([100, 100])
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 1 })
+		expect((await readDocument(page)).description).toBe('La revue de mars')
+		await openProperties(page)
+		await expect(propertiesTitle(page)).toHaveValue('Plan 2027')
+		await expect(propertiesAuthor(page)).toHaveValue('Alice')
 	})
 })
 

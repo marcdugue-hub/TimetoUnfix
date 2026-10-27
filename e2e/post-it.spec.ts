@@ -138,7 +138,9 @@ test.describe('The text is fitted to the post-it', () => {
 	test('A larger box gives a larger font', async ({ page }) => {
 		await seed(page, { shapes: [postIt('P', 100, 100, 200, 200, words(20))] })
 		const before = await fontSizeOf(page, 'P')
-		await click(page, { x: 20, y: 20 })
+		// An empty point of the board, well away from the top bar: `document-properties` gives the
+		// File group one button more, and the point (20, 20) now lies under the Properties button.
+		await click(page, { x: 800, y: 650 })
 		await click(page, { x: 200, y: 200 })
 		await drag(page, { x: 300, y: 300 }, { x: 500, y: 500 })
 		expect(await fontSizeOf(page, 'P')).toBeGreaterThan(before ?? 0)

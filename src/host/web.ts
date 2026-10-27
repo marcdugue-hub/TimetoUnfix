@@ -1,6 +1,9 @@
 import { isOpenedForFile, receiveFile, serveFile } from './handover'
 import type { HostAdapter, HostFile, SavedFile } from './index'
 
+/** The name of the application: the title of a page whose document has no title. */
+export const APP_TITLE = 'unFIX board'
+
 /** The `HostAdapter` of a plain web page: a file chooser, a download, `navigator.language`. */
 export function webHost(): HostAdapter {
 	return {
@@ -13,6 +16,10 @@ export function webHost(): HostAdapter {
 		openExternal: (url) => {
 			// `noopener` and `noreferrer`: the page that opens is not given to the one that opens.
 			window.open(url, '_blank', 'noopener,noreferrer')
+		},
+		// A page without a title keeps the title of `index.html` (spec `document-properties`).
+		setDocumentTitle: (title) => {
+			document.title = title ? `${title} - ${APP_TITLE}` : APP_TITLE
 		},
 	}
 }

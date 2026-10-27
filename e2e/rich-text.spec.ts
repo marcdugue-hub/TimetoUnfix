@@ -1,6 +1,8 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import {
+	applyProperties,
+	buildTtufx,
 	click,
 	editingId,
 	editorSelection,
@@ -12,8 +14,15 @@ import {
 	modifier,
 	openEditor,
 	openFile,
+	openProperties,
 	postIt,
+	propertiesDescription,
+	propertiesDialog,
+	propertiesFormat,
+	propertiesLinkInput,
+	readDocument,
 	readShape,
+	readTtufx,
 	rotateTo,
 	saveFile,
 	screenBox,
@@ -25,6 +34,7 @@ import {
 	textPoint,
 	toScreen,
 	turnedBounds,
+	typeDescription,
 	wheel,
 } from './helpers'
 
@@ -843,5 +853,72 @@ test.describe('A formatting toolbar while editing', () => {
 		expect(await editorSelection(page)).toEqual(before)
 		await expect(toolbar(page)).toBeVisible()
 		expect(firstFamily(await fontFamilyOfEditor(page))).toBe('Lora')
+	})
+})
+
+// ------------------------------------ the description of the document (document-properties)
+
+test.describe('The description of the document uses the formatting of a text', () => {
+	test('The description is stored in the format of a text', async ({ page }) => {
+		await openProperties(page)
+		await typeDescription(page, 'Plan')
+		await page.keyboard.press(`${await modifier(page)}+a`)
+		await accel(page, 'b')
+		await applyProperties(page)
+		const saved = readTtufx((await saveFile(page)).bytes)
+		expect(saved.document.description).toBe('**Plan**')
+	})
+
+	test('A marker typed at the start of a description paragraph makes a heading', async ({
+		page,
+	}) => {
+		await openProperties(page)
+		await typeDescription(page, '# Plan')
+		await expect(propertiesDescription(page).locator('h1')).toHaveText('Plan')
+		await applyProperties(page)
+		const saved = readTtufx((await saveFile(page)).bytes)
+		// The `# ` typed is the marker of the format, not part of the letters of the description.
+		expect(saved.document.description).toBe('# Plan')
+	})
+
+	test('A bullet by marker works in the description', async ({ page }) => {
+		await openProperties(page)
+		await typeDescription(page, '- Un')
+		await page.keyboard.press('Enter')
+		await page.keyboard.type('Deux')
+		await page.keyboard.press('Enter')
+		await page.keyboard.press('Enter')
+		await applyProperties(page)
+		const saved = readTtufx((await saveFile(page)).bytes)
+		expect(saved.document.description).toBe('- Un\n- Deux\n')
+	})
+
+	test('An unsafe address is refused in the description', async ({ page }) => {
+		await openProperties(page)
+		await typeDescription(page, 'x')
+		await page.keyboard.press('Shift+ArrowLeft')
+		await propertiesFormat(page, 'link').click()
+		await propertiesLinkInput(page).fill('javascript:alert(1)')
+		await propertiesLinkInput(page).press('Enter')
+		// The field stays open, and the dialog with it: nothing is applied.
+		await expect(propertiesLinkInput(page)).toBeVisible()
+		await expect(propertiesDialog(page)).toBeVisible()
+		await expect(propertiesDescription(page).locator('a')).toHaveCount(0)
+		await propertiesLinkInput(page).press('Escape')
+		await applyProperties(page)
+		expect((await readDocument(page)).description).toBe('x')
+	})
+
+	test('The description of a file is written back unchanged', async ({ page }) => {
+		const description = 'un **deux** ++**trois**++'
+		const opened = await openFile(
+			page,
+			buildTtufx({ document: { shapes: [], description } }),
+			'plan.ttufx',
+		)
+		await openProperties(opened)
+		await applyProperties(opened)
+		const saved = readTtufx((await saveFile(opened)).bytes)
+		expect(saved.document.description).toBe(description)
 	})
 })

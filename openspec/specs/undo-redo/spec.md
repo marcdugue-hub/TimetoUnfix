@@ -111,7 +111,7 @@ The system SHALL offer undo with Cmd+Z on macOS and Ctrl+Z elsewhere, and redo w
 
 ### Requirement: Selection, camera and settings are not undo steps
 
-Changing the selection, selecting every shape with the select-all shortcut (see `board-interaction`), moving the camera, arming or disarming a creation tool, switching the interface language, and changing a document setting SHALL NOT be undo steps. Undo SHALL revert the last change to the shapes, whatever the user selected, viewed or armed since.
+Changing the selection, selecting every shape with the select-all shortcut (see `board-interaction`), moving the camera, arming or disarming a creation tool, switching the interface language, changing a document setting, and writing the title, the author or the description of the document in its Properties dialog (see `document-properties`) SHALL NOT be undo steps. Writing the properties SHALL leave the undo stack and the redo stack as they are, so that undo still reverts the last change to the shapes whatever the dialog wrote. Undo SHALL revert the last change to the shapes, whatever the user selected, viewed or armed since.
 
 #### Scenario: Selection changes are skipped
 - **WHEN** the user drags a Base, then clicks another Base, then clicks empty canvas, and presses undo once
@@ -152,6 +152,10 @@ Changing the selection, selecting every shape with the select-all shortcut (see 
 #### Scenario: Select all is not an undo step
 - **WHEN** the user drags a Base, presses the select-all shortcut, and presses undo once
 - **THEN** the Base is back at its position from before the drag
+
+#### Scenario: Editing the properties is not an undo step
+- **WHEN** the user drags a Base, sets a title, an author and a description in the Properties dialog, presses Apply, and presses undo once
+- **THEN** the Base is back at its position from before the drag, the three properties still hold what the dialog wrote, and one step is left to redo
 
 ### Requirement: Creating and deleting shapes are undo steps
 
