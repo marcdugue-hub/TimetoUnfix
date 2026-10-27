@@ -559,7 +559,7 @@ The system SHALL write the font of a shape in `document.json`, in an optional `f
 
 ### Requirement: The text box of a shape travels in the file
 
-The system SHALL write the text box of a shape (see `text-box`) in `document.json`, in an optional `textBox` field holding the four numbers of the shape: `x`, `y`, `w` and `h`, as the document holds them and with no normalization. The field SHALL be written only when the shape carries a text box, so that a document whose shapes have none is written exactly as before this change and the format version stays 1. The field SHALL be read back number for number, so that the drawn text, the outline and the handles of the box are at the same place after an open as before the save, including a box written by another version or by hand outside the bounds of its shape, which is kept as written and brought back inside by the next gesture on it. The four numbers SHALL be interpreted as the placement of the text of the kind says: fractions of the shape for a Base, a Turf, a Crew and a Forum, document units from the disc for an avatar. The field SHALL NOT change the kind, the position, the size, the text, the font, the text color, the disc color, the fill, the parent, the members or the place in the paint order of a shape, and the saving SHALL stay repeatable: two saves of the same document at the same time SHALL give the same bytes, with or without a text box.
+The system SHALL write the text box of a shape (see `text-box`) in `document.json`, in an optional `textBox` field holding the four numbers of the shape: `x`, `y`, `w` and `h`, as the document holds them and with no normalization. The field SHALL be written only when the shape carries a text box, so that a document whose shapes have none is written exactly as before this change and the format version stays 1. A shape in the auto mode of `text-box` carries no text box: it SHALL be written with no `textBox` field, and opening the file SHALL give it the box that hugs its text again (see "A shape without a text box hugs its text" in `text-box`). The field SHALL be read back number for number, so that the drawn text, the outline and the handles of the box are at the same place after an open as before the save, including a box written by another version or by hand outside the bounds of its shape, which is kept as written and brought back inside by the next gesture on it. The four numbers SHALL be interpreted as the placement of the text of the kind says: fractions of the shape for a Base, a Turf, a Crew and a Forum, document units from the disc for an avatar. The field SHALL NOT change the kind, the position, the size, the text, the font, the text color, the disc color, the fill, the parent, the members or the place in the paint order of a shape, and the saving SHALL stay repeatable: two saves of the same document at the same time SHALL give the same bytes, with or without a text box.
 
 #### Scenario: A text box survives a save and an open
 - **WHEN** the user moves and resizes the label box of a Base, saves, and a fresh page opens the file
@@ -584,6 +584,10 @@ The system SHALL write the text box of a shape (see `text-box`) in `document.jso
 #### Scenario: Saving a text box is repeatable
 - **WHEN** the clock is fixed and the same document with a moved and resized label box is saved twice
 - **THEN** the two files are byte for byte identical
+
+#### Scenario: An auto label opens hugging its text
+- **WHEN** the user types "Ops" in a Governance Crew without touching its label box, saves, and a fresh page opens the file
+- **THEN** the `document.json` of the file holds no `textBox` field for the Crew, and the Crew of the new window draws its label in a box that hugs the text
 
 ### Requirement: The old Turf kind still opens
 
