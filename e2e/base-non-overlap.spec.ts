@@ -6,6 +6,7 @@ import {
 	click,
 	createShape,
 	drag,
+	dragShapeBy,
 	lastPressInDocument,
 	moveTo,
 	openEditor,
@@ -193,6 +194,33 @@ test.describe('Bases do not overlap by default', () => {
 		expect(await gap(page, 'A', 'B')).toBeGreaterThanOrEqual(-1e-6)
 		expect(await gap(page, 'A', 'B')).toBeLessThan(1e-4)
 		expect(onGrid(a.x)).toBe(false)
+	})
+
+	test('A marker may overlap another Base', async ({ page }) => {
+		// The rule is on by default; the marker crosses the outline of the other Base freely.
+		await seed(page, { shapes: [base('M', 100, 100, 64, 64), base('B', 400, 100, 300, 300)] })
+		await click(page, outlineOf(await readShape(page, 'M')))
+		expect(await selectedIds(page)).toEqual(['M'])
+		await dragShapeBy(page, 'M', { x: 340, y: 190 }, outlineOf(await readShape(page, 'M')))
+		const m = await readShape(page, 'M')
+		expect(m.x).toBeCloseTo(440, 3)
+		expect(m.y).toBeCloseTo(290, 3)
+		expect(await readShape(page, 'B')).toMatchObject({ x: 400, y: 100 })
+		await expect(page.getByRole('alert')).toHaveCount(0)
+	})
+
+	test('A marker adds nothing to the footprint of its Base', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 200, 200),
+				{ ...base('M', 250, 150, 64, 64), parent: 'A' },
+				base('B', 500, 100, 200, 200),
+			],
+		})
+		// The marker overhangs the outline of A on the right; A stops when its outline touches B.
+		await drag(page, A_OUTLINE, B_OUTLINE)
+		expect((await readShape(page, 'A')).x).toBeCloseTo(300, 0)
+		await expect(page.getByRole('alert')).toHaveCount(0)
 	})
 })
 

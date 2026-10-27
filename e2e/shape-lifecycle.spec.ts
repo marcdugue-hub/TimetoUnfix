@@ -15,6 +15,7 @@ import {
 	makeTurf,
 	moveTo,
 	openEditor,
+	outlineOf,
 	press,
 	pressEscape,
 	pressedTools,
@@ -455,5 +456,127 @@ test.describe('Shape ids are issued by the document', () => {
 		await seed(page, start)
 		await page.evaluate((events) => window.__e2e?.replay(events), log)
 		expect((await readShapes(page)).map((s) => s.id)).toEqual(first)
+	})
+})
+
+// -------------------------------------------------- the membership of a marker (base-marker)
+
+/** The bottom right handle of `id`, in document units. */
+async function bottomRight(page: Page, id: string) {
+	const s = await readShape(page, id)
+	return { x: s.x + s.w, y: s.y + s.h }
+}
+
+/** Selects a shape by a press on its drawn outline, away from the handles. */
+async function selectShape(page: Page, id: string): Promise<void> {
+	await click(page, outlineOf(await readShape(page, id)))
+	expect(await selectedIds(page)).toEqual([id])
+}
+
+test.describe('The membership of a marker', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	test('A Base shrunk into a marker takes the container under it as parent', async ({ page }) => {
+		await seed(page, {
+			shapes: [turf('T', 100, 100, 400, 400), base('A', 150, 150, 200, 200)],
+		})
+		await selectShape(page, 'A')
+		await drag(page, await bottomRight(page, 'A'), { x: 190, y: 190 })
+		expect(await readShape(page, 'A')).toMatchObject({ w: 40, h: 40, parent: 'T' })
+		// The marker follows the Turf.
+		const before = await readShape(page, 'A')
+		await dragShapeBy(page, 'T', { x: 30, y: 20 }, { x: 480, y: 130 })
+		const after = await readShape(page, 'A')
+		expect(after.x).toBeCloseTo(before.x + 30, 6)
+		expect(after.y).toBeCloseTo(before.y + 20, 6)
+	})
+
+	test('A marker dropped on a Base follows it', async ({ page }) => {
+		await seed(page, { shapes: [base('B', 300, 200, 200, 200), base('M', 100, 100, 64, 64)] })
+		await selectShape(page, 'M')
+		await dragShapeBy(page, 'M', { x: 268, y: 168 }, outlineOf(await readShape(page, 'M')))
+		expect(await readShape(page, 'M')).toMatchObject({ parent: 'B' })
+		const before = await readShape(page, 'M')
+		// The centre of the Base is under the marker: the press is left of it, on the Base alone.
+		await dragShapeBy(page, 'B', { x: 20, y: 10 }, { x: 350, y: 300 })
+		const after = await readShape(page, 'M')
+		expect(after.x).toBeCloseTo(before.x + 20, 6)
+		expect(after.y).toBeCloseTo(before.y + 10, 6)
+	})
+
+	test('A marker dropped on a Turf follows it', async ({ page }) => {
+		await seed(page, { shapes: [turf('T', 300, 200, 300, 300), base('M', 100, 100, 64, 64)] })
+		await selectShape(page, 'M')
+		await dragShapeBy(page, 'M', { x: 318, y: 218 }, outlineOf(await readShape(page, 'M')))
+		expect(await readShape(page, 'M')).toMatchObject({ parent: 'T' })
+		const before = await readShape(page, 'M')
+		await dragShapeBy(page, 'T', { x: 20, y: 10 }, { x: 560, y: 430 })
+		const after = await readShape(page, 'M')
+		expect(after.x).toBeCloseTo(before.x + 20, 6)
+		expect(after.y).toBeCloseTo(before.y + 10, 6)
+	})
+
+	test('A marker dropped on a Crew follows it', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{ id: 'C', kind: 'crewGovernance', x: 300, y: 200, w: 300, h: 100 },
+				base('M', 100, 100, 64, 64),
+			],
+		})
+		await selectShape(page, 'M')
+		await dragShapeBy(page, 'M', { x: 318, y: 118 }, outlineOf(await readShape(page, 'M')))
+		expect(await readShape(page, 'M')).toMatchObject({ parent: 'C' })
+		const before = await readShape(page, 'M')
+		await dragShapeBy(page, 'C', { x: 20, y: 10 }, { x: 560, y: 220 })
+		const after = await readShape(page, 'M')
+		expect(after.x).toBeCloseTo(before.x + 20, 6)
+		expect(after.y).toBeCloseTo(before.y + 10, 6)
+	})
+
+	test('A marker dropped on a Forum follows it', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{ id: 'F', kind: 'forumMarket', x: 300, y: 200, w: 143, h: 226 },
+				base('M', 100, 100, 64, 64),
+			],
+		})
+		await selectShape(page, 'M')
+		// The centre of the marker lands on the card.
+		await dragShapeBy(page, 'M', { x: 239, y: 181 }, outlineOf(await readShape(page, 'M')))
+		expect(await readShape(page, 'M')).toMatchObject({ parent: 'F' })
+		const before = await readShape(page, 'M')
+		await dragShapeBy(page, 'F', { x: 20, y: 10 }, { x: 370, y: 360 })
+		const after = await readShape(page, 'M')
+		expect(after.x).toBeCloseTo(before.x + 20, 6)
+		expect(after.y).toBeCloseTo(before.y + 10, 6)
+	})
+
+	test('A shape created on a marker belongs to the container below', async ({ page }) => {
+		await seed(page, {
+			shapes: [base('A', 100, 100, 400, 400), { ...base('M', 250, 250, 64, 64), parent: 'A' }],
+		})
+		await armTool(page, 'crewBar')
+		await click(page, { x: 282, y: 282 })
+		const made = (await readShapes(page)).find((s) => s.kind === 'crewBar')
+		expect(made?.parent).toBe('A')
+	})
+
+	test('A Base grown back contains again', async ({ page }) => {
+		// The outer shape is a Base, below the marker in the paint order: a grown Base takes the
+		// place of its layer and is the topmost container there again (spec `base-marker`, design
+		// D3; a Turf is drawn in front of a Base, so it would be the container of a shape drawn on
+		// both — see the note of the decision record).
+		await seed(page, {
+			shapes: [base('O', 100, 100, 500, 500), base('M', 200, 200, 64, 64)],
+		})
+		await selectShape(page, 'M')
+		await drag(page, await bottomRight(page, 'M'), { x: 296, y: 296 })
+		expect(await readShape(page, 'M')).toMatchObject({ w: 96, h: 96, parent: 'O' })
+		await armTool(page, 'crewBar')
+		await click(page, { x: 248, y: 248 })
+		const made = (await readShapes(page)).find((s) => s.kind === 'crewBar')
+		expect(made?.parent).toBe('M')
 	})
 })

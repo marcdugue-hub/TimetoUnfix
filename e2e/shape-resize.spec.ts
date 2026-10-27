@@ -11,6 +11,7 @@ import {
 	fontSizeOf,
 	freeText,
 	letterBox,
+	markerOf,
 	moveTo,
 	openEditor,
 	outlineOf,
@@ -599,6 +600,51 @@ test.describe('The definition of a kind says whether it can be resized, and its 
 		await undo(page)
 		expect(await readShape(page, 'F')).toEqual(before)
 	})
+
+	test('A Base that holds a shape has a minimum of 96 by 96', async ({ page }) => {
+		await seed(page, {
+			shapes: [base('A', 100, 100, 400, 400), bar('C', 'A', 150, 180, 100, 40)],
+		})
+		await click(page, outlineOf(await readShape(page, 'A')))
+		expect(await selectedIds(page)).toEqual(['A'])
+		await drag(page, { x: 500, y: 500 }, { x: 0, y: 0 })
+		// The dragged corner stops at the threshold: the Base keeps its top left corner and holds
+		// its member (spec `base-marker`).
+		expect(await readShape(page, 'A')).toMatchObject({ x: 100, y: 100, w: 96, h: 96 })
+		expect((await readShape(page, 'C')).parent).toBe('A')
+		expect(await markerOf(page, 'A')).toBe(false)
+	})
+
+	test('A Base that holds a Turf stops at 96', async ({ page }) => {
+		await seed(page, {
+			shapes: [base('A', 100, 100, 400, 400), { ...turf('T', 150, 150, 200, 100), parent: 'A' }],
+		})
+		// The Turf is drawn on top of the top left of the outline: the bottom right of the outline
+		// is a press on A alone.
+		const diagonal = 200 * Math.SQRT1_2
+		await click(page, { x: 300 + diagonal, y: 300 + diagonal })
+		expect(await selectedIds(page)).toEqual(['A'])
+		await drag(page, { x: 500, y: 300 }, { x: 0, y: 300 })
+		expect(await readShape(page, 'A')).toMatchObject({ x: 100, y: 100, w: 96, h: 400 })
+		expect((await readShape(page, 'T')).parent).toBe('A')
+		expect(await markerOf(page, 'A')).toBe(false)
+	})
+
+	test('A composition command stops a Base that holds a shape at 96', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('R', 600, 100, 80, 200),
+				base('A', 100, 100, 400, 400),
+				bar('C', 'A', 150, 180, 100, 40),
+			],
+		})
+		await click(page, outlineOf(await readShape(page, 'R')))
+		await click(page, { x: 400, y: 400 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['R', 'A'])
+		await page.getByTestId('compose-sameWidth').click()
+		expect((await readShape(page, 'A')).w).toBe(96)
+		expect((await readShape(page, 'C')).parent).toBe('A')
+	})
 })
 
 /** Base A at (100, 100, 200, 200) with a Platform Crew and a 20 by 20 avatar as its members. */
@@ -748,12 +794,14 @@ test.describe('The shapes a container holds are scaled with it', () => {
 		await click(page, { x: 100, y: 300 })
 		expect(await selectedIds(page)).toEqual(['A'])
 		await drag(page, { x: 500, y: 500 }, { x: -300, y: -300 })
-		expect(await readShape(page, 'A')).toMatchObject({ x: 100, y: 100, w: 40, h: 40 })
-		// The Crew keeps the minimum of its kind, and its center is the scaled one.
+		// The Base holds a shape: it stops at the threshold of its marker and never crosses it
+		// (spec `base-marker`).
+		expect(await readShape(page, 'A')).toMatchObject({ x: 100, y: 100, w: 96, h: 96 })
+		// The Crew keeps the minimum of its kind, and its center is the scaled one: 96 / 400.
 		const l = await readShape(page, 'L')
 		expect(l).toMatchObject({ w: 40, h: 40 })
-		expect(l.x + l.w / 2).toBeCloseTo(110, 6)
-		expect(l.y + l.h / 2).toBeCloseTo(110, 6)
+		expect(l.x + l.w / 2).toBeCloseTo(124, 6)
+		expect(l.y + l.h / 2).toBeCloseTo(124, 6)
 	})
 
 	test('Escape restores the Base and its members', async ({ page }) => {
@@ -1170,23 +1218,25 @@ test.describe('The text box of a shape scales with the shape', () => {
 
 	test('A shape narrowed keeps its box inside', async ({ page }) => {
 		const text = words(40)
+		// A Crew, because a Base under 96 is a marker and its text box does not apply then
+		// (spec `base-marker`).
 		await seed(page, {
 			shapes: [
 				{
 					id: 'A',
-					kind: 'base',
+					kind: 'crewGovernance',
 					x: 100,
 					y: 100,
-					w: 416,
-					h: 400,
+					w: 452,
+					h: 44,
 					text,
 					textBox: { x: 0.3, y: 0.2, w: 0.5, h: 0.2 },
 				},
 			],
 		})
-		await click(page, { x: 400, y: 300 })
-		// The bottom right handle to the top left corner: the Base stops at 40 by 40.
-		await drag(page, { x: 516, y: 500 }, { x: 105, y: 105 })
+		await click(page, { x: 150, y: 130 })
+		// The bottom right handle to the top left corner: the Crew stops at 40 by 40.
+		await drag(page, { x: 552, y: 144 }, { x: 105, y: 105 })
 		const shape = await readShape(page, 'A')
 		expect(boxOf(shape)).toEqual({ x: 100, y: 100, w: 40, h: 40 })
 		expect(shape.textBox).toEqual({ x: 0.3, y: 0.2, w: 0.5, h: 0.2 })

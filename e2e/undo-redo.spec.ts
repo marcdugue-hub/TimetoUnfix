@@ -25,6 +25,7 @@ import {
 	editorText,
 	fontFamilyOf,
 	make,
+	markerOf,
 	modifier,
 	moveTo,
 	openEditor,
@@ -2326,5 +2327,101 @@ test.describe('The document knows whether it has changed since it was saved', ()
 		expect(await page.title()).toBe('• Plan 2027 - unFIX board')
 		await setProperties(page, { title: '' })
 		expect(await page.title()).toBe(CLEAR)
+	})
+})
+
+// ------------------------------------------- the mode of a Base across the threshold (base-marker)
+
+/** The bottom right handle of `id`, in document units. */
+async function bottomRight(page: Page, id: string) {
+	const s = await readShape(page, id)
+	return { x: s.x + s.w, y: s.y + s.h }
+}
+
+test.describe('Resizing a Base across the threshold is one undo step', () => {
+	test('Undo of a resize across the threshold gives the Base its place back', async ({ page }) => {
+		// The Crew bar is not a member of A: it is drawn in front of it.
+		await seed(page, {
+			shapes: [base('A', 100, 100, 200, 200), bar('M', undefined, 150, 180, 100, 40)],
+		})
+		await click(page, outlineOf(await readShape(page, 'A')))
+		expect(await selectedIds(page)).toEqual(['A'])
+		await drag(page, await bottomRight(page, 'A'), { x: 140, y: 140 })
+		expect(await drawnOrder(page)).toEqual(['M', 'A'])
+		await undo(page)
+		expect(await readShape(page, 'A')).toMatchObject({ x: 100, y: 100, w: 200, h: 200 })
+		expect(await drawnOrder(page)).toEqual(['A', 'M'])
+		await redo(page)
+		expect(await readShape(page, 'A')).toMatchObject({ w: 40, h: 40 })
+		expect(await drawnOrder(page)).toEqual(['M', 'A'])
+	})
+
+	test('Undo of a shrink gives the former parent back', async ({ page }) => {
+		await seed(page, {
+			shapes: [turf('T', 100, 100, 400, 400), base('A', 150, 150, 200, 200)],
+		})
+		await click(page, outlineOf(await readShape(page, 'A')))
+		expect(await selectedIds(page)).toEqual(['A'])
+		await drag(page, await bottomRight(page, 'A'), { x: 160, y: 160 })
+		expect((await readShape(page, 'A')).parent).toBe('T')
+		await undo(page)
+		expect((await readShape(page, 'A')).parent).toBeUndefined()
+		// A drag recorded here would clear the redo stack, so the redo comes before it.
+		await redo(page)
+		expect((await readShape(page, 'A')).parent).toBe('T')
+		const before = await readShape(page, 'A')
+		await dragShapeBy(page, 'T', { x: 30, y: 20 }, { x: 480, y: 480 })
+		const after = await readShape(page, 'A')
+		expect(after.x).toBeCloseTo(before.x + 30, 6)
+		expect(after.y).toBeCloseTo(before.y + 20, 6)
+	})
+
+	test('A resize across the threshold canceled with Escape adds no step', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100, 200, 200)] })
+		await click(page, outlineOf(await readShape(page, 'A')))
+		// A first resize, undone, leaves a redo entry: the canceled one must not clear it.
+		await drag(page, { x: 300, y: 300 }, { x: 340, y: 340 })
+		await undo(page)
+		const steps = await readHistory(page)
+		expect(steps).toEqual({ undo: 0, redo: 1 })
+		// A shrink that crosses the threshold, canceled with Escape before the release.
+		const at = await toScreen(page, { x: 300, y: 300 })
+		const to = await toScreen(page, { x: 140, y: 140 })
+		await page.mouse.move(at.x, at.y)
+		await page.mouse.down()
+		await page.mouse.move(to.x, to.y, { steps: 8 })
+		await pressEscape(page)
+		await page.mouse.up()
+		expect(await readShape(page, 'A')).toMatchObject({ x: 100, y: 100, w: 200, h: 200 })
+		expect(await drawnOrder(page)).toEqual(['A'])
+		expect(await readHistory(page)).toEqual(steps)
+	})
+})
+
+test.describe('Reducing and enlarging a Base are undo steps', () => {
+	test('Undo of a reduce gives the Base back', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100, 416, 400)] })
+		await click(page, outlineOf(await readShape(page, 'A')))
+		await page.getByTestId('base-marker').click()
+		expect(await markerOf(page, 'A')).toBe(true)
+		await undo(page)
+		expect(await readShape(page, 'A')).toMatchObject({ x: 100, y: 100, w: 416, h: 400 })
+		expect(await markerOf(page, 'A')).toBe(false)
+		await redo(page)
+		expect(await readShape(page, 'A')).toMatchObject({ w: 64, h: 64 })
+		expect(await markerOf(page, 'A')).toBe(true)
+	})
+
+	test('Undo of an enlarge gives the marker back', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 500, 300, 64, 64)] })
+		await click(page, outlineOf(await readShape(page, 'A')))
+		await page.getByTestId('base-marker').click()
+		expect(await markerOf(page, 'A')).toBe(false)
+		await undo(page)
+		expect(await readShape(page, 'A')).toMatchObject({ x: 500, y: 300, w: 64, h: 64 })
+		expect(await markerOf(page, 'A')).toBe(true)
+		await redo(page)
+		expect(await readShape(page, 'A')).toMatchObject({ w: 416, h: 400 })
+		expect(await markerOf(page, 'A')).toBe(false)
 	})
 })

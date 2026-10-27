@@ -12,7 +12,10 @@ import {
 	freeText,
 	make,
 	makeTurf,
+	markerOf,
+	nameBoxOf,
 	openEditor,
+	outlineOf,
 	part,
 	postIt,
 	readShape,
@@ -272,6 +275,25 @@ test.describe('Every kind has a definition', () => {
 		expect(await readShape(page, 'A')).toMatchObject({ x: 200 })
 		expect(await readShape(page, 'K')).toMatchObject({ x: 340, y: 270 })
 	})
+
+	test('Only a kind whose definition says so draws a marker', async ({ page }) => {
+		// Every kind of the table at a box under the threshold: the Base alone becomes a marker.
+		await seed(page, {
+			shapes: [
+				base('B', 100, 100, 40, 40),
+				{ id: 'T', kind: 'turfTeamOfTeams', x: 200, y: 100, w: 40, h: 40 },
+				{ id: 'C', kind: 'crewBar', x: 300, y: 100, w: 40, h: 40 },
+				{ id: 'F', kind: 'forumMarket', x: 400, y: 100, w: 40, h: 40 },
+				{ id: 'V', kind: 'avatar', x: 500, y: 100, w: 40, h: 40 },
+				postIt('P', 600, 100, 40, 40),
+				freeText('X', 700, 100, { w: 40, h: 20.8, text: 'Plan' }),
+			],
+		})
+		expect(await markerOf(page, 'B')).toBe(true)
+		for (const id of ['T', 'C', 'F', 'V', 'P', 'X']) {
+			expect(await markerOf(page, id), id).toBe(false)
+		}
+	})
 })
 
 test.describe('Kinds are drawn from their definition', () => {
@@ -369,6 +391,28 @@ test.describe('Kinds are drawn from their definition', () => {
 		await expect(part(page, 'Q', 'body')).toHaveAttribute('fill', '#fff3a0')
 		await expect(part(page, 'Q', 'body')).toHaveAttribute('stroke', '#d9c24a')
 	})
+
+	test('A Base under the threshold is drawn as its marker', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{
+					...base('A', 100, 100, 40, 40, { kind: 'baseStronglyAligned' }),
+					text: 'Sales',
+				},
+			],
+		})
+		// A ring with long dashes, a house inside it and the name below: not a filled ellipse with
+		// a label at the top (spec `base-marker`, B4 of `unfix/17-regles-implicites.md`).
+		expect(await markerOf(page, 'A')).toBe(true)
+		await expect(part(page, 'A', 'body')).toHaveAttribute('stroke-dasharray', '14 8')
+		await expect(part(page, 'A', 'body')).toHaveAttribute('fill', 'none')
+		await expect(part(page, 'A', 'icon')).toHaveCount(1)
+		await expect(part(page, 'A', 'label')).toHaveCount(1)
+		const name = await nameBoxOf(page, 'A')
+		const ring = await part(page, 'A', 'body').boundingBox()
+		if (!name || !ring) throw new Error('the marker is not drawn')
+		expect(name.y).toBeGreaterThanOrEqual(ring.y + ring.height - 1)
+	})
 })
 
 test.describe('The Base keeps its ellipse in any box', () => {
@@ -440,6 +484,35 @@ test.describe('The Base keeps its ellipse in any box', () => {
 		await drag(page, { x: 500, y: 500 }, { x: 600, y: 600 })
 		expect((await readShape(page, 'A')).w).toBeGreaterThan(400)
 		expect(await drawnOrder(page)).toEqual(['A', 'm1', 'P'])
+	})
+
+	test('Crossing the threshold changes no field of a Base', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{
+					...base('A', 100, 100, 416, 400, { kind: 'baseStronglyAligned', fill: '#bfbfbf' }),
+					iconFill: '#7a487c',
+					font: 'lora',
+					text: 'Payments',
+				},
+			],
+		})
+		const before = await readShape(page, 'A')
+		await click(page, outlineOf(await readShape(page, 'A')))
+		// Down under the threshold, then back to 96 on both sides.
+		await drag(page, { x: 516, y: 500 }, { x: 140, y: 140 })
+		expect(await markerOf(page, 'A')).toBe(true)
+		const shrunk = await readShape(page, 'A')
+		for (const field of ['kind', 'fill', 'iconFill', 'font', 'text'] as const) {
+			expect(shrunk[field], field).toEqual(before[field])
+		}
+		await drag(page, { x: 140, y: 140 }, { x: 196, y: 196 })
+		const grown = await readShape(page, 'A')
+		expect(await markerOf(page, 'A')).toBe(false)
+		expect(grown).toMatchObject({ w: 96, h: 96 })
+		for (const field of ['kind', 'fill', 'iconFill', 'font', 'text'] as const) {
+			expect(grown[field], field).toEqual(before[field])
+		}
 	})
 })
 
