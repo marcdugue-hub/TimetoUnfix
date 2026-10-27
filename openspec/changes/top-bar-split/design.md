@@ -74,6 +74,12 @@ Display group (`div role="toolbar" data-testid="display-group"`) is the second c
   its own accessible name, and every locator that reads "the bar" keeps meaning "the whole top
   bar". The groups get `role="toolbar"` with `aria-label` "File"/"Display" ("Fichier"/"Affichage"),
   two new dictionary keys; the old `toolbar.commands` key goes.
+- The container spans the page from 12 to 12 pixels, over the board, so it takes no pointer events:
+  the groups and the alert take them back, and a press in the empty band between the two groups
+  reaches the board as before. Since it is now the first element of the page (D4), it also carries
+  `z-index: 6`, else the board area, which comes after it, would paint over it.
+- The alert stays in the left column, so its length can neither stand between the two groups nor
+  push the Display group.
 
 Alternatives rejected: a CSS grid with a fixed right column, which keeps the Display group at the
 right edge when it wraps and can be clipped by the narrowest window; media queries keyed on a width
@@ -133,13 +139,20 @@ pictogram and the `toolbar.laser` name it already has).
   and the "press on the toggle only leaves the mode" rule needs no change in the mode.
 - `BoardPage` passes `laser` and `onLaser` to `ZoomControls` instead of `Palette`; the mode state,
   the Escape handling, the overlay, the hint and the inert board are untouched.
-- `CLUSTER_WIDTH` in `src/app/zoom.ts` grows to hold the separator and the 32-pixel button (about
-  175 instead of 130; the exact value is pinned by the clearance scenarios), `CLUSTER_HEIGHT` stays
-  42, and the `max-width` of `.laser-hint` in `ui.css` follows the same footprint so that the hint
-  still wraps clear of the wider cluster.
+- `CLUSTER_WIDTH` in `src/app/zoom.ts` grows to hold the separator and the 32-pixel button: the
+  cluster measures 176.875 pixels wide (the number's text is wider than its 52-pixel minimum), so
+  the constant is **177**, `CLUSTER_HEIGHT` stays 42, and the `max-width` of `.laser-hint` in
+  `ui.css` follows the same footprint (211 = 177 + the 34 pixels of the old formula) so that the
+  hint still wraps clear of the wider cluster.
 - `data-testid="zoom-controls"` moves from the `fieldset` to the container, so that "the cluster" of
   the spec is the whole bottom-right block; the `aria-label` "Zoom" is read on the group inside it,
   as `zoom-controls`' naming scenario asserts.
+- While the mode is on, `LaserPointer` consumes every key except Tab and Escape. The toggle would
+  then be turnable on from the keyboard and never off, so a key on `[data-laser-tile]` is let
+  through — but only Enter and Space, its own activation, exactly like a press on it, which "only
+  leaves the mode". Any other key on the toggle (Delete, undo) stays consumed, which is what the
+  inert board of `laser-pointer` requires: the exception is about the mode's own control, never
+  about the board or the history.
 
 Alternatives rejected: putting the toggle inside the `fieldset` (a group named "Zoom" would then
 hold a control that does not zoom, and `aria-label` would lie); a second cluster at the bottom right
@@ -184,6 +197,22 @@ that read the bar as one row or the laser tile in the palette change with the sa
 
 No desktop test is edited: none locates the bar or the laser pointer by position, and
 `e2e-desktop/toolbar.spec.ts` presses Save by its test id, which does not change.
+
+Three scenarios place a shape or a text on the top edge of the board and reach it with a press;
+they picked a point "far enough right of the commands of the page", which was true of a bar that
+only sat at the top left. The Display group now sits at the top right, so those presses land on it
+and the shape is never selected:
+
+- `e2e/shape-toolbar.spec.ts` ("The shape toolbar goes under the shape when there is no room") and
+  `e2e/selection-composition.spec.ts` ("The palette goes under the selection when there is no room
+  above") seed their shapes at document x 400 and 600 instead of 700 and 900, in the band between
+  the two groups: same shape on the top edge, same missing room above, same assertion.
+- `e2e/rich-text.spec.ts` ("A turned text is edited in place") selected the text with a press at
+  the very point it then double clicks. Two presses at one point within the 450 ms of a double
+  click open the text on the first of them, and the second then lands in the editor and selects
+  the word; the test passed only because the rotation drag used to take longer than 450 ms. The
+  selection press moves to another point of the text, which is what the test means: select, turn,
+  then double click there. No timing wait is added and no assertion is weakened.
 
 Two scenario names of `laser-pointer` keep the word "tile" — "The laser tile turns the mode on and
 off" and "A press on the laser tile only leaves the mode" — although the control is now a toggle in
