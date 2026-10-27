@@ -1,8 +1,15 @@
-import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import {
+	type CSSProperties,
+	useCallback,
+	useEffect,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from 'react'
 import type { Key } from '../i18n'
 import type { TextSession } from './board/gateway'
-import { ColorMenu } from './ColorMenu'
-import { FontMenu } from './FontMenu'
+import { ColorPalette } from './ColorPalette'
+import { FontPalette } from './FontPalette'
 import { clearOfZoomCluster } from './zoom'
 
 interface Props {
@@ -12,15 +19,15 @@ interface Props {
 	onTextColor: (color: string | undefined) => void
 }
 
+/** The sub-menus of the bar: at most one of them is open (`sub-palettes`, design D2). */
+type OpenPalette = 'font' | 'text' | null
+
 const MARGIN = 8
 /**
  * Gap between the toolbar and the shape. A resize handle is hit within 6 screen pixels of its
  * center, so 12 keeps the top and bottom handles clear at every zoom (spec `post-it`).
  */
 const GAP = 12
-/** The room a menu needs on the side of the toolbar where it opens. */
-const MIN_MENU_ROOM = 160
-// 160 keeps the font list (about 140 pixels high) inside the side it opens on.
 /** The padding of the bar and its border, around the row of buttons. */
 const PADDING = 4
 const BORDER = 1
@@ -28,7 +35,7 @@ const BORDER = 1
 const BAR: CSSProperties = {
 	position: 'absolute',
 	display: 'flex',
-	alignItems: 'flex-start',
+	alignItems: 'center',
 	padding: PADDING,
 	background: '#fff',
 	border: `${BORDER}px solid #d0d0d0`,
@@ -42,20 +49,20 @@ const BAR: CSSProperties = {
  * The text toolbar of a selected Post-it or free text (spec `post-it` and `free-text`, design D8):
  * above the shape, or below it when there is no room, 12 screen pixels away from its edge, in
  * screen pixels so that its size does not follow the zoom, and kept inside the board. It holds the
- * Font and the Text color sub-menus and nothing else; the two kinds share it. It decides no rule:
- * a choice sends one command to the gateway and the core makes the one history entry.
+ * Font and the Text color sub-menus and nothing else; the two kinds share it, and each sub-menu
+ * opens in the secondary palette of `sub-palettes`. It decides no rule: a choice sends one command
+ * to the gateway and the core makes the one history entry.
  */
 export function PostItToolbar({ session, t, onFont, onTextColor }: Props) {
 	const { anchor } = session
 	const ref = useRef<HTMLDivElement>(null)
-	const [above, setAbove] = useState(true)
-	const [menuMax, setMenuMax] = useState(0)
-	const [fontOpen, setFontOpen] = useState(false)
-	const [colorOpen, setColorOpen] = useState(false)
-	const open = fontOpen || colorOpen
+	const [palette, setPalette] = useState<OpenPalette>(null)
+	const close = useCallback(() => setPalette(null), [])
+	const toggle = (which: Exclude<OpenPalette, null>) => () =>
+		setPalette((was) => (was === which ? null : which))
 
 	// Placed after each render from its measured size: above the shape, below when there is no
-	// room, and inside the board.
+	// room, and inside the board. A palette is out of the flow and is placed by itself.
 	const place = useRef(() => {})
 	place.current = () => {
 		const bar = ref.current
@@ -66,11 +73,7 @@ export function PostItToolbar({ session, t, onFont, onTextColor }: Props) {
 		const rowHeight = row.getBoundingClientRect().height + 2 * PADDING + 2 * BORDER
 		const roomAbove = anchor.y - GAP - MARGIN
 		const roomBelow = room.height - (anchor.y + anchor.h + GAP) - MARGIN
-		const need = rowHeight + (open ? MIN_MENU_ROOM : 0)
-		const goAbove = roomAbove >= need || (roomBelow < need && roomAbove >= roomBelow)
-		const side = goAbove ? roomAbove : roomBelow
-		setAbove(goAbove)
-		setMenuMax(Math.max(0, side - rowHeight))
+		const goAbove = roomAbove >= rowHeight || (roomBelow < rowHeight && roomAbove >= roomBelow)
 		const { width, height } = bar.getBoundingClientRect()
 		const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(n, max))
 		const top = goAbove ? anchor.y - GAP - height : anchor.y + anchor.h + GAP
@@ -94,9 +97,6 @@ export function PostItToolbar({ session, t, onFont, onTextColor }: Props) {
 		observer.observe(bar)
 		return () => observer.disconnect()
 	}, [])
-	// The bar grows when a menu opens: it is placed again from its new size.
-	// biome-ignore lint/correctness/useExhaustiveDependencies: `open` is the signal, `place` reads it.
-	useEffect(() => place.current(), [open])
 
 	return (
 		<div
@@ -105,28 +105,28 @@ export function PostItToolbar({ session, t, onFont, onTextColor }: Props) {
 			aria-label={t('text.options')}
 			data-testid="post-it-toolbar"
 			data-text-toolbar=""
-			style={{ ...BAR, alignItems: above ? 'flex-end' : 'flex-start' }}
+			style={BAR}
 		>
-			<FontMenu
+			<FontPalette
 				value={session.font}
 				label={t('text.font')}
-				listLabel={t('text.fonts')}
+				paletteLabel={t('text.fonts')}
 				t={t}
-				above={above}
-				maxHeight={menuMax}
-				onOpenChange={setFontOpen}
+				open={palette === 'font'}
+				onToggle={toggle('font')}
+				onClose={close}
 				onChoose={onFont}
 			/>
-			<ColorMenu
+			<ColorPalette
 				value={session.textColor}
 				defaultColor={session.automaticColor}
 				testId="text-color"
 				label={t('text.textColor')}
-				gridLabel={t('text.textColors')}
+				paletteLabel={t('text.textColors')}
 				t={t}
-				above={above}
-				maxHeight={menuMax}
-				onOpenChange={setColorOpen}
+				open={palette === 'text'}
+				onToggle={toggle('text')}
+				onClose={close}
 				onChoose={onTextColor}
 				automatic={{
 					label: t('color.automatic'),

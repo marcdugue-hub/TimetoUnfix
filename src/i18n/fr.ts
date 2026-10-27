@@ -87,6 +87,7 @@ export const fr: Record<Key, string> = {
 	'base.toolbar': 'Options de la Base',
 	'base.types': 'Type',
 	'base.fills': 'Remplissage',
+	'base.fill': 'Remplissage',
 	'turf.types': 'Type de Turf',
 	'base.fill.none': 'Aucun remplissage',
 	'base.fill.white': 'Blanc',
