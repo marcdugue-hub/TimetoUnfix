@@ -635,7 +635,9 @@ test.describe('Links', () => {
 test.describe('A turned text is edited in place', () => {
 	test.beforeEach(async ({ page }) => {
 		await seed(page, { shapes: [freeText('T', 300, 300, { text: 'Alpha' })] })
-		await click(page, { x: 400, y: 310 })
+		// The selection press is taken away from the point the test double clicks: two presses within
+		// the 450 ms of a double click at the same point would open the text on the first of them.
+		await click(page, { x: 340, y: 310 })
 		await rotateTo(page, 'T', 30)
 	})
 
