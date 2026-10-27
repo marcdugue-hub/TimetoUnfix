@@ -86,7 +86,7 @@ another checkout: never test against another checkout's server, and never kill i
 
 ## 5. The description is a text (`rich-text`)
 
-- [ ] 5.1 Write the failing tests of "The description of the document uses the formatting of a
+- [x] 5.1 Write the failing tests of "The description of the document uses the formatting of a
       text" in `e2e/rich-text.spec.ts`, named exactly: "The description is stored in the format of a
       text", "A marker typed at the start of a description paragraph makes a heading", "A bullet by
       marker works in the description", "An unsafe address is refused in the description", "The
