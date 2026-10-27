@@ -583,6 +583,63 @@ fn two_saves_of_a_document_with_properties_at_the_same_time_are_identical() {
     assert_eq!(save(&doc), save(&doc.clone()));
 }
 
+// ---------------------------------------------------------------- the language of the document (i18n)
+
+fn with_language() -> Document {
+    let mut doc = sample();
+    doc.language = Some("fr".to_owned());
+    doc
+}
+
+#[test]
+fn the_language_is_written_in_document_json_and_read_back() {
+    let doc = with_language();
+    let file = save(&doc);
+    let json: serde_json::Value = serde_json::from_slice(&entry(&file, "document.json")).unwrap();
+    assert_eq!(json["language"], "fr");
+    assert_eq!(decode(&file).unwrap().document.language, doc.language);
+    // No shape and no word of the interface travels with it.
+    assert!(
+        json["shapes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|s| s.get("language").is_none() && s.get("text").is_none())
+    );
+}
+
+#[test]
+fn a_document_without_a_language_writes_no_field_and_the_bytes_of_before() {
+    let plain = save(&sample());
+    let json: serde_json::Value = serde_json::from_slice(&entry(&plain, "document.json")).unwrap();
+    assert!(json.get("language").is_none(), "{json}");
+    // The field comes after the description, so a document without one is byte for byte the
+    // document of before this change.
+    assert_eq!(plain, save(&sample()));
+}
+
+#[test]
+fn a_language_the_application_does_not_know_is_not_a_broken_file() {
+    // The codec reads the field as it is written; which codes are languages is a rule of the core,
+    // which drops the value when the file opens (`board-core`).
+    let json = br#"{"shapes":[],"language":"de"}"#;
+    let file = archive(&[
+        ("manifest.json", &manifest_json(1)),
+        ("document.json", json),
+        ("README.md", b"# README"),
+    ]);
+    assert_eq!(
+        decode(&file).unwrap().document.language.as_deref(),
+        Some("de")
+    );
+}
+
+#[test]
+fn two_saves_of_a_document_with_a_language_at_the_same_time_are_identical() {
+    let doc = with_language();
+    assert_eq!(save(&doc), save(&doc.clone()));
+}
+
 // ---------------------------------------------------------------- assets
 
 #[test]

@@ -95,9 +95,34 @@ export const LABELS: Record<'en' | 'fr', MenuLabels> = {
 	},
 }
 
+/** The two languages of the application menu: the same two codes as the page (`src/i18n/`). */
+export type MenuLanguage = 'en' | 'fr'
+
 /** The menu's words for a locale: French for `fr` and `fr-*`, English for anything else. */
 export function labelsFor(locale: string): MenuLabels {
-	return /^fr(-|$)/i.test(locale) ? LABELS.fr : LABELS.en
+	return LABELS[languageFor(locale)]
+}
+
+/**
+ * The rule that picks a language, the page's rule (`detectLanguage`): French for `fr` and
+ * `fr-*`, English otherwise.
+ */
+export function languageFor(locale: string): MenuLanguage {
+	return /^fr(-|$)/i.test(locale) ? 'fr' : 'en'
+}
+
+/**
+ * The language of the application menu (spec `desktop-shell`, "The menu follows the language of
+ * the document of the focused window"): the language that the document of the focused window
+ * records when it records one, and the locale of the host otherwise. A value that is not one of
+ * the two codes is not a language.
+ */
+export function menuLanguage(
+	hostLocale: string,
+	documentLanguage: string | null | undefined,
+): MenuLanguage {
+	if (documentLanguage === 'en' || documentLanguage === 'fr') return documentLanguage
+	return languageFor(hostLocale)
 }
 
 /** A BCP 47 language tag, short and plain; anything else is `en`. */

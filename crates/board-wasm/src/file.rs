@@ -605,8 +605,64 @@ mod tests {
         assert!(!text.contains("description"), "{text}");
     }
 
-    // ------------------------------------------------------------ helpers over the archive
+    // ------------------------------------------------------------ the language (i18n, document-file)
 
+    #[test]
+    fn the_language_of_a_document_survives_a_save_and_an_open() {
+        let mut e = Editor::new();
+        e.seed(Document {
+            shapes: vec![shape("A", "base", 100.0)],
+            language: Some("fr".to_owned()),
+            ..Document::default()
+        });
+        let file = saved(&mut e, T1);
+        assert!(
+            document_text(&file).contains(r#""language": "fr""#),
+            "{}",
+            document_text(&file)
+        );
+        let mut fresh = Editor::new();
+        open_bytes(&mut fresh, &file).expect("opens");
+        assert_eq!(fresh.document().language.as_deref(), Some("fr"));
+    }
+
+    #[test]
+    fn a_document_without_a_language_keeps_none_and_writes_no_field() {
+        let mut e = busy();
+        assert_eq!(e.document().language, None);
+        let file = saved(&mut e, T1);
+        assert!(
+            !document_text(&file).contains("language"),
+            "{:?}",
+            document_text(&file)
+        );
+        let mut fresh = Editor::new();
+        open_bytes(&mut fresh, &file).expect("opens");
+        assert_eq!(fresh.document().language, None);
+    }
+
+    #[test]
+    fn a_language_the_core_does_not_know_is_dropped_when_the_file_opens() {
+        let mut e = busy();
+        let file = saved(&mut e, T1);
+        let file = rewritten(&file, |parts| {
+            let mut document: serde_json::Value =
+                serde_json::from_slice(&parts["document.json"]).unwrap();
+            document["language"] = serde_json::json!("de");
+            parts.insert(
+                "document.json".to_owned(),
+                serde_json::to_vec(&document).unwrap(),
+            );
+        });
+        let mut fresh = Editor::new();
+        open_bytes(&mut fresh, &file).expect("the file is not refused");
+        assert_eq!(fresh.document().language, None);
+        // The next save writes no field.
+        let again = saved(&mut fresh, T1);
+        assert!(!document_text(&again).contains("language"));
+    }
+
+    // ------------------------------------------------------------ helpers over the archive
     fn created_at(file: &[u8]) -> String {
         let mut archive = zip::ZipArchive::new(std::io::Cursor::new(file)).unwrap();
         let mut manifest = String::new();

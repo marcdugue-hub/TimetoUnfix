@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto'
+import type { MenuLanguage } from './labels'
 
 /** A document as the shell hands it to a window: the bytes of a file and its name. */
 export interface HandedFile {
@@ -12,13 +13,18 @@ interface WindowRecord {
 	fileName?: string
 	/** The title of the document as its page gave it, or `null` when it has none. */
 	title?: string | null
+	/**
+	 * The language the document of the window records, or `null` when it records none (spec
+	 * `desktop-shell`). Absent until the page has said.
+	 */
+	language?: MenuLanguage | null
 	pending?: HandedFile
 }
 
 /**
  * What the shell remembers of each window (by its `webContents`): the file it came from or was
- * last saved to, the title of its document, and the document it was opened for until the page has
- * pulled it. The page never sees the path.
+ * last saved to, the title of its document, the language that document records, and the document
+ * it was opened for until the page has pulled it. The page never sees the path.
  */
 export class Windows {
 	private readonly records = new WeakMap<object, WindowRecord>()
@@ -56,6 +62,16 @@ export class Windows {
 
 	setTitle(window: object, title: string | null): void {
 		this.record(window).title = title
+	}
+
+	/** The language the document of the window records, or nothing when its page has not said. */
+	languageOf(window: object): MenuLanguage | null | undefined {
+		return this.records.get(window)?.language
+	}
+
+	/** `null` for a document that records no language, so that the menu falls back to the host. */
+	setLanguage(window: object, language: MenuLanguage | null): void {
+		this.record(window).language = language
 	}
 
 	/** A window opened for a document: it will pull it once, and Save writes to `path` when there is one. */

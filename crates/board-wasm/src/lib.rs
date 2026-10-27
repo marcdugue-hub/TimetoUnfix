@@ -158,6 +158,13 @@ impl Board {
         Ok(self.editor.document().clone().into_ts()?)
     }
 
+    /// The language the document records (`i18n`, `document-file`), or nothing when it records
+    /// none: the page then follows the locale of the host. No new state and no copy kept: the page
+    /// reads it after a seed, after an open and after a change with the language control.
+    pub fn language(&self) -> Option<String> {
+        self.editor.document().language.clone()
+    }
+
     /// The three properties of the dialog (spec `document-properties`, design D1): the title and
     /// the author of the manifest and the description of the document. No new state and no copy
     /// kept: the page reads them when it opens the dialog.
@@ -193,5 +200,25 @@ impl Board {
     pub fn to_screen(&self, x: f64, y: f64) -> Result<Ts<Pt>, JsError> {
         let (x, y) = self.editor.to_screen(x, y);
         Ok(Pt { x, y }.into_ts()?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use board_model::Settings;
+
+    #[test]
+    fn the_page_reads_the_language_of_the_document_or_nothing() {
+        let mut board = Board::new();
+        assert_eq!(board.language(), None);
+        board.editor.seed(Document {
+            settings: Settings::default(),
+            language: Some("fr".to_owned()),
+            ..Document::default()
+        });
+        assert_eq!(board.language().as_deref(), Some("fr"));
+        board.editor.seed(Document::default());
+        assert_eq!(board.language(), None);
     }
 }

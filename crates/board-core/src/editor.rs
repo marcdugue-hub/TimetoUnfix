@@ -256,6 +256,21 @@ fn arrow_offset(key: &str) -> Option<Pt> {
     }
 }
 
+/// The two codes a document may record as the language of its interface (spec `i18n`,
+/// `document-file`). They are read exactly as written, with no trimming and no case folding: the
+/// application writes them itself, and a file edited by hand is read as written. Any other value is
+/// not a language (design D1).
+fn known_language(value: &str) -> Option<String> {
+    matches!(value, "en" | "fr").then(|| value.to_owned())
+}
+
+/// Keeps the language of a document read from a file or a fixture only when it is one of the two
+/// codes, so that the invariant "the document records `fr`, `en` or nothing" holds wherever the
+/// core is read (design D1).
+fn normalize_language(doc: &mut Document) {
+    doc.language = doc.language.as_deref().and_then(known_language);
+}
+
 /// The polygon of a kind placed in a box: the figure its definition names. Used by the hit test
 /// and by the non-overlap clamps, which need a candidate box that no shape holds yet.
 pub(super) fn kind_polygon(kind: &KindId, b: &BoxSpec) -> Poly {
@@ -273,6 +288,10 @@ impl Editor {
     /// Replaces the document. Fixture import: it bypasses every rule and resets the history, the
     /// selection, the tool and the store of assets. The camera is left where it is.
     pub fn seed(&mut self, doc: Document) {
+        let mut doc = doc;
+        // A language the core does not know is dropped at the boundary, exactly as at open
+        // (design D1): the document records `fr`, `en` or nothing wherever it is read.
+        normalize_language(&mut doc);
         self.replace_session(doc, BTreeMap::new());
     }
 
@@ -284,6 +303,10 @@ impl Editor {
         // A file whose group data is inconsistent opens with the faulty groups dissolved, without
         // an error: the rule lives here, not in the codec (`groups`, design D10).
         groups::normalize(&mut doc);
+        // A language the core does not know reads as no language (`i18n`, `document-file`): the
+        // file is not refused, the window follows the locale of the host, and the next save writes
+        // no field.
+        normalize_language(&mut doc);
         // An angle read outside [0, 360) is brought into that range once, in memory, for a kind
         // that rotates; the value of another kind is kept as written and never drawn (`rotation`,
         // design D1).
@@ -434,6 +457,14 @@ impl Editor {
                 self.doc.meta.title = title;
                 self.doc.meta.author = author;
                 self.doc.description = description;
+            }
+            Input::SetDocumentLanguage { language, .. } => {
+                // A setting of the document and never a step of its history (spec `undo-redo`):
+                // the arm only writes the field, so the stacks, the shapes and the session stay as
+                // they are. A code the core does not know changes nothing.
+                if let Some(code) = known_language(&language) {
+                    self.doc.language = Some(code);
+                }
             }
             Input::SetTool { kind, .. } => self.set_tool(kind),
             Input::TextMeasured {

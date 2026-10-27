@@ -230,15 +230,87 @@ test.describe('Saving is repeatable', () => {
 })
 
 test.describe('Saving is repeatable (language)', () => {
-	test('The language does not change the file', async ({ page }) => {
+	test('The language does not change the file', async ({ browser }) => {
+		// The file records the language of the document, not the language of the window that wrote
+		// it: the same document, with no language, saves to the same bytes from two interfaces.
+		const files: Uint8Array[] = []
+		for (const locale of ['fr-FR', 'en-US']) {
+			const context = await browser.newContext({ locale })
+			const page = await context.newPage()
+			await fresh(page)
+			await seed(page, { shapes: [] })
+			await createShape(page, 'baseStronglyAligned', { x: 400, y: 300 })
+			expect((await readDocument(page)).language).toBeUndefined()
+			files.push((await saveFile(page)).bytes)
+			await context.close()
+		}
+		expect(Buffer.from(files[0] as Uint8Array).equals(Buffer.from(files[1] as Uint8Array))).toBe(
+			true,
+		)
+	})
+})
+
+test.describe('The language of the document travels in the file', () => {
+	test('The chosen language is written in the file', async ({ page }) => {
 		await fresh(page)
 		await seed(page, { shapes: [] })
-		await createShape(page, 'baseStronglyAligned', { x: 400, y: 300 })
+		await createShape(page, 'crewBar', { x: 400, y: 300 })
 		await chooseLanguage(page, 'fr')
-		const french = await saveFile(page)
-		await chooseLanguage(page, 'en')
-		const english = await saveFile(page)
-		expect(Buffer.from(french.bytes).equals(Buffer.from(english.bytes))).toBe(true)
+		const document = readTtufx((await saveFile(page)).bytes).document
+		expect(document.language).toBe('fr')
+		// No shape carries a word of the interface.
+		for (const shape of document.shapes) expect(shape.text).toBeUndefined()
+	})
+
+	test('A document that never chose a language writes no field', async ({ browser }) => {
+		const context = await browser.newContext({ locale: 'fr-FR' })
+		const page = await context.newPage()
+		await fresh(page)
+		await seed(page, { shapes: [] })
+		await createShape(page, 'crewBar', { x: 400, y: 300 })
+		const document = readTtufx((await saveFile(page)).bytes).document
+		expect(document).not.toHaveProperty('language')
+		await context.close()
+	})
+
+	test('An older file opens with no language', async ({ page }) => {
+		await fresh(page)
+		const opened = await openFile(page, buildTtufx({ document: { shapes: [] } }))
+		await expect(alert(opened)).toHaveCount(0)
+		expect((await readDocument(opened)).language).toBeUndefined()
+		const document = readTtufx((await saveFile(opened)).bytes).document
+		expect(document).not.toHaveProperty('language')
+	})
+
+	test('A language the application does not know reads as absent', async ({ page }) => {
+		await fresh(page)
+		const opened = await openFile(page, buildTtufx({ document: { shapes: [], language: 'de' } }))
+		await expect(alert(opened)).toHaveCount(0)
+		expect((await readDocument(opened)).language).toBeUndefined()
+		// The next save writes no field.
+		const document = readTtufx((await saveFile(opened)).bytes).document
+		expect(document).not.toHaveProperty('language')
+	})
+
+	test('The language survives a save and an open', async ({ page }) => {
+		await fresh(page)
+		await seed(page, { shapes: [] })
+		await createShape(page, 'crewBar', { x: 400, y: 300 })
+		await chooseLanguage(page, 'fr')
+		const file = await saveFile(page)
+		const opened = await openFile(page, file.bytes)
+		expect((await readDocument(opened)).language).toBe('fr')
+	})
+
+	test('Saving the language is repeatable', async ({ page }) => {
+		await fresh(page)
+		await seed(page, { shapes: [] })
+		await createShape(page, 'crewBar', { x: 400, y: 300 })
+		await chooseLanguage(page, 'fr')
+		const a = await saveFile(page)
+		const b = await saveFile(page)
+		expect(Buffer.from(a.bytes).equals(Buffer.from(b.bytes))).toBe(true)
+		expect(readTtufx(a.bytes).document.language).toBe('fr')
 	})
 })
 

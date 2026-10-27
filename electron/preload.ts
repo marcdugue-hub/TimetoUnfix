@@ -10,6 +10,7 @@ const CHANNELS = {
 	initialFile: 'ttufx:initial-file',
 	openExternal: 'ttufx:open-external',
 	setDocumentTitle: 'ttufx:set-document-title',
+	setDocumentLanguage: 'ttufx:set-document-language',
 }
 
 // Main passes the locale of the host to each window as a launch argument (validated there).
@@ -41,6 +42,11 @@ contextBridge.exposeInMainWorld(
 		// The title of the document, or nothing when it has none. A refused value changes nothing.
 		setDocumentTitle: (title: unknown): void => {
 			ipcRenderer.invoke(CHANNELS.setDocumentTitle, title).catch(() => undefined)
+		},
+		// The language of the document, or nothing when it records none (the shell falls back to
+		// the locale of the host). A refused value changes nothing.
+		setDocumentLanguage: (language: unknown): void => {
+			ipcRenderer.invoke(CHANNELS.setDocumentLanguage, language).catch(() => undefined)
 		},
 	}),
 )

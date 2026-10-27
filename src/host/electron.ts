@@ -1,3 +1,4 @@
+import type { Language } from '../i18n'
 import type { HostAdapter, HostFile, SavedFile, SaveMode } from './index'
 
 /**
@@ -15,6 +16,7 @@ export interface TtufxApi {
 	initialFile(): Promise<HostFile | null>
 	openExternal(url: string): void
 	setDocumentTitle(title: string | null): void
+	setDocumentLanguage(language: Language | null): void
 }
 
 declare global {
@@ -49,6 +51,9 @@ export function electronHost(api: TtufxApi | undefined = window.ttufx): HostAdap
 		},
 		setDocumentTitle: (title) => {
 			api.setDocumentTitle(title)
+		},
+		setDocumentLanguage: (language) => {
+			api.setDocumentLanguage(language)
 		},
 	}
 }

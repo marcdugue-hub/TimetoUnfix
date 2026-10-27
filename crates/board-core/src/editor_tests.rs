@@ -1025,6 +1025,135 @@ fn absent_properties_clear_what_the_document_held_and_push_nothing() {
     assert_eq!(e.document().meta.title.as_deref(), Some("  Plan  "));
 }
 
+// ---------------------------------------------------------------- the language (i18n, document-file)
+
+#[test]
+fn the_language_is_written_without_a_history_step() {
+    let mut e = world();
+    drag(&mut e, (100.0, 200.0), (130.0, 200.0));
+    assert_eq!(e.undo_count(), 1);
+    let camera = e.camera();
+    let selection: Vec<String> = sel(&e).iter().map(|s| (*s).to_owned()).collect();
+    e.handle(Input::SetDocumentLanguage {
+        language: "fr".to_owned(),
+        t: 0.0,
+    });
+    assert_eq!(e.document().language.as_deref(), Some("fr"));
+    // No step: the stacks are as they were, and nothing of the session moved.
+    assert_eq!((e.undo_count(), e.redo_count()), (1, 0));
+    assert_eq!(
+        sel(&e),
+        selection.iter().map(String::as_str).collect::<Vec<_>>()
+    );
+    assert_eq!(e.camera(), camera);
+    assert_eq!(e.document().shapes.len(), 5);
+    // Undo still reverts the last change of the shapes, and the language stays.
+    key(&mut e, "z", accel());
+    assert_eq!(pos(&e, "A"), (100.0, 100.0));
+    assert_eq!(e.document().language.as_deref(), Some("fr"));
+    assert_eq!((e.undo_count(), e.redo_count()), (0, 1));
+    // Redo brings the shapes back without touching the language either.
+    key(
+        &mut e,
+        "z",
+        Mods {
+            accel: true,
+            shift: true,
+            ..mods()
+        },
+    );
+    assert_eq!(pos(&e, "A"), (130.0, 100.0));
+    assert_eq!(e.document().language.as_deref(), Some("fr"));
+}
+
+#[test]
+fn the_language_keeps_the_redo_stack() {
+    let mut e = world();
+    drag(&mut e, (100.0, 200.0), (130.0, 200.0));
+    key(&mut e, "z", accel());
+    assert_eq!((e.undo_count(), e.redo_count()), (0, 1));
+    e.handle(Input::SetDocumentLanguage {
+        language: "en".to_owned(),
+        t: 0.0,
+    });
+    assert_eq!((e.undo_count(), e.redo_count()), (0, 1));
+    key(
+        &mut e,
+        "z",
+        Mods {
+            accel: true,
+            shift: true,
+            ..mods()
+        },
+    );
+    assert_eq!(pos(&e, "A"), (130.0, 100.0));
+    assert_eq!(e.document().language.as_deref(), Some("en"));
+}
+
+#[test]
+fn a_language_the_core_does_not_know_is_ignored() {
+    let mut e = world();
+    for language in ["de", "", "FR", " fr", "fr ", "en-US", "français"] {
+        e.handle(Input::SetDocumentLanguage {
+            language: language.to_owned(),
+            t: 0.0,
+        });
+        assert_eq!(e.document().language, None, "{language}");
+        assert_eq!((e.undo_count(), e.redo_count()), (0, 0), "{language}");
+    }
+    // The two codes are taken as they are, and choosing the same one again changes nothing else.
+    e.handle(Input::SetDocumentLanguage {
+        language: "fr".to_owned(),
+        t: 0.0,
+    });
+    e.handle(Input::SetDocumentLanguage {
+        language: "fr".to_owned(),
+        t: 0.0,
+    });
+    assert_eq!(e.document().language.as_deref(), Some("fr"));
+    e.handle(Input::SetDocumentLanguage {
+        language: "en".to_owned(),
+        t: 0.0,
+    });
+    assert_eq!(e.document().language.as_deref(), Some("en"));
+    assert_eq!((e.undo_count(), e.redo_count()), (0, 0));
+}
+
+#[test]
+fn an_unknown_language_is_dropped_when_a_document_is_seeded_or_opened() {
+    // A seed keeps a code it knows and drops one it does not.
+    let mut e = Editor::new();
+    e.seed(Document {
+        language: Some("fr".to_owned()),
+        ..Document::default()
+    });
+    assert_eq!(e.document().language.as_deref(), Some("fr"));
+    e.seed(Document {
+        language: Some("de".to_owned()),
+        ..Document::default()
+    });
+    assert_eq!(e.document().language, None);
+    // Opening does the same, and nothing else of the session is touched.
+    let mut e = Editor::new();
+    e.open(
+        Document {
+            language: Some("en".to_owned()),
+            ..Document::default()
+        },
+        std::collections::BTreeMap::new(),
+    );
+    assert_eq!(e.document().language.as_deref(), Some("en"));
+    let mut e = Editor::new();
+    e.open(
+        Document {
+            language: Some("de".to_owned()),
+            ..Document::default()
+        },
+        std::collections::BTreeMap::new(),
+    );
+    assert_eq!(e.document().language, None);
+}
+
 // ---------------------------------------------------------------- delta and replay
 
 #[test]

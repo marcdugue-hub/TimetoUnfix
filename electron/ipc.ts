@@ -11,6 +11,7 @@ export const CHANNELS = {
 	initialFile: 'ttufx:initial-file',
 	openExternal: 'ttufx:open-external',
 	setDocumentTitle: 'ttufx:set-document-title',
+	setDocumentLanguage: 'ttufx:set-document-language',
 }
 
 /** The largest file that crosses the bridge, either way. IPC copies it, so the limit is a bound. */
@@ -62,6 +63,16 @@ export function parseUrl(value: unknown): string | null {
 export function parseTitle(value: unknown): string | null | undefined {
 	if (value === null) return null
 	return typeof value === 'string' && value.length <= MAX_TITLE_LENGTH ? value : undefined
+}
+
+/**
+ * The language that the document of a window records (spec `desktop-shell`): `null` for a document
+ * without a language, one of the two codes, or `undefined` for a value the shell must ignore. The
+ * codes are the page's two (`src/i18n/`), repeated here because the shell never imports `src/`.
+ */
+export function parseLanguage(value: unknown): 'en' | 'fr' | null | undefined {
+	if (value === null) return null
+	return value === 'en' || value === 'fr' ? value : undefined
 }
 
 function isBytes(value: unknown): value is Uint8Array {

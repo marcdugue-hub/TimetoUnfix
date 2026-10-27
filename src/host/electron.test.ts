@@ -13,6 +13,7 @@ function fakeApi(overrides: Partial<TtufxApi> = {}): TtufxApi {
 		initialFile: vi.fn(async () => FILE),
 		openExternal: vi.fn(),
 		setDocumentTitle: vi.fn(),
+		setDocumentLanguage: vi.fn(),
 		...overrides,
 	}
 }
@@ -101,5 +102,14 @@ describe('Electron host', () => {
 		host.setDocumentTitle(null)
 		expect(api.setDocumentTitle).toHaveBeenNthCalledWith(1, 'Plan 2027')
 		expect(api.setDocumentTitle).toHaveBeenNthCalledWith(2, null)
+	})
+
+	it('gives the language of its document to the shell, or nothing', () => {
+		const api = fakeApi()
+		const host = electronHost(api)
+		host.setDocumentLanguage('fr')
+		host.setDocumentLanguage(null)
+		expect(api.setDocumentLanguage).toHaveBeenNthCalledWith(1, 'fr')
+		expect(api.setDocumentLanguage).toHaveBeenNthCalledWith(2, null)
 	})
 })

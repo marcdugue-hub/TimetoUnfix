@@ -54,6 +54,33 @@ describe('Windows', () => {
 		expect(windows.pull(b)).toBeNull()
 		expect(windows.pull(a)).toEqual(DOC)
 	})
+
+	it('knows no language of a window it was not told about', () => {
+		const windows = new Windows()
+		expect(windows.languageOf({})).toBeUndefined()
+	})
+
+	it('keeps the language of the document of a window, nothing included', () => {
+		const windows = new Windows()
+		const win = {}
+		windows.setLanguage(win, 'fr')
+		expect(windows.languageOf(win)).toBe('fr')
+		windows.setLanguage(win, 'en')
+		expect(windows.languageOf(win)).toBe('en')
+		// A document that records no language is told as nothing, not as "the host's".
+		windows.setLanguage(win, null)
+		expect(windows.languageOf(win)).toBeNull()
+	})
+
+	it('keeps the languages of two windows apart', () => {
+		const windows = new Windows()
+		const a = {}
+		const b = {}
+		windows.setLanguage(a, 'fr')
+		windows.setLanguage(b, 'en')
+		expect(windows.languageOf(a)).toBe('fr')
+		expect(windows.languageOf(b)).toBe('en')
+	})
 })
 
 describe('Tokens', () => {

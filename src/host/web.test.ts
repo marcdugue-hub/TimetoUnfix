@@ -73,4 +73,11 @@ describe('Web host', () => {
 		host.setDocumentTitle(null)
 		expect(page.title).toBe('unFIX board')
 	})
+
+	it('takes the language of the document and does nothing with it', () => {
+		// A browser has no application menu, and the `lang` attribute is already set by the page.
+		const host = webHost()
+		expect(() => host.setDocumentLanguage('fr')).not.toThrow()
+		expect(() => host.setDocumentLanguage(null)).not.toThrow()
+	})
 })

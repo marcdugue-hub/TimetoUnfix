@@ -83,6 +83,16 @@ export async function readDocument(page: Page): Promise<Document> {
 	})
 }
 
+/**
+ * The document without the language of its window: what a change of language must never touch
+ * (spec `i18n`, "Switching leaves the session as it is"). The language itself is asserted apart,
+ * because choosing one does write it into the document (spec `document-file`).
+ */
+export function withoutLanguage(document: Document): Omit<Document, 'language'> {
+	const { language: _language, ...rest } = document
+	return rest
+}
+
 /** Every shape of the document, in paint order. */
 export async function readShapes(page: Page): Promise<Shape[]> {
 	return (await readDocument(page)).shapes

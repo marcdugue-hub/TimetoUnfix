@@ -18,6 +18,11 @@ export function detectLanguage(locale: string): Language {
 	return /^fr(-|$)/i.test(locale) ? 'fr' : 'en'
 }
 
+/** The two codes a document records; anything else is not a language (spec `document-file`). */
+export function isLanguage(value: unknown): value is Language {
+	return value === 'en' || value === 'fr'
+}
+
 /** The text of a key in a language, falling back to English; never the key itself. */
 export function translate(
 	language: Language,

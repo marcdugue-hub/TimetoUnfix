@@ -20,6 +20,7 @@ import init, {
 	write_text,
 } from '../../core-pkg/board'
 import type { HostAdapter, HostFile, SaveMode } from '../../host'
+import { detectLanguage, isLanguage, type Language } from '../../i18n'
 import { starterFrame } from '../starter'
 import { loadFonts } from '../text/fonts'
 import { type TextCodec, TextLayout } from '../text/layout'
@@ -184,6 +185,11 @@ export interface UiState {
 	snap: boolean
 	/** The alignment guides of a move and a resize (spec `alignment-guides`), on by default. */
 	guides: boolean
+	/**
+	 * The language of the window: the language its document records, else the locale of the host
+	 * (spec `i18n`, design D3). Never `null`; the page writes it into `document.documentElement`.
+	 */
+	language: Language
 	/** The kind of the armed creation tool, if any. */
 	tool: string | null
 	/** The zoom of the camera, for the number of the zoom controls. */
@@ -260,6 +266,13 @@ export class BoardGateway {
 	 * only home: this cache is never written to the `UiState`.
 	 */
 	private props: DocumentProperties = {}
+	/**
+	 * The language the document records, or `null` when it records none (spec `i18n`, design D3).
+	 * The document is its only home; this cache is read after a seed, an open and a change.
+	 */
+	private storedLanguage: Language | null = null
+	/** The language of the window: the document's, else the host locale. Never `null`. */
+	private language: Language
 
 	private readonly overlay: TextOverlay
 	/** The shape the overlay is open over. */
@@ -274,6 +287,9 @@ export class BoardGateway {
 		private readonly host: HostAdapter,
 		layout: TextLayout,
 	) {
+		// The first paint of a page, before the board is loaded, is in the language of the host,
+		// as it is today (design D3).
+		this.language = detectLanguage(host.locale())
 		this.overlay = new TextOverlay(
 			root.parentElement ?? document.body,
 			layout,
@@ -378,6 +394,7 @@ export class BoardGateway {
 		const delta = this.board.seed(doc)
 		this.scene.apply(delta)
 		this.syncEditor(delta)
+		this.readLanguage()
 		this.emit(delta)
 		this.measureExtents(delta)
 		this.readProperties()
@@ -660,6 +677,7 @@ export class BoardGateway {
 		this.fileName = name
 		this.scene.apply(result.ok)
 		this.syncEditor(result.ok)
+		this.readLanguage()
 		this.emit(result.ok)
 		this.measureExtents(result.ok)
 		this.readProperties()
@@ -701,6 +719,31 @@ export class BoardGateway {
 	private readProperties(): void {
 		this.props = this.board.properties()
 		this.host.setDocumentTitle(this.props.title ?? null)
+	}
+
+	// ---------------------------------------------------------------- the language of the document
+
+	/**
+	 * The language control: one input, then a read of what the document holds. A change of
+	 * language is not an undo step (spec `undo-redo`); it leaves the shapes, the settings, the
+	 * selection, the armed tool, the camera and an open text as they are.
+	 */
+	setLanguage(language: Language): void {
+		this.send({ type: 'setDocumentLanguage', language, t: performance.now() })
+		this.readLanguage()
+		this.publish()
+	}
+
+	/**
+	 * Reads the language of the document, resolves the language of the window against the locale
+	 * of the host, and gives the shell the **stored** language: a window whose document records
+	 * none must tell it "none", because the shell's fallback is the host locale too (design D3).
+	 */
+	private readLanguage(): void {
+		const stored = this.board.language()
+		this.storedLanguage = isLanguage(stored) ? stored : null
+		this.language = this.storedLanguage ?? detectLanguage(this.host.locale())
+		this.host.setDocumentLanguage(this.storedLanguage)
 	}
 
 	/** The commands of the avatar toolbar: each is one input, and the core makes the history entry. */
@@ -1184,6 +1227,7 @@ export class BoardGateway {
 			grid: delta.grid,
 			snap: delta.snap,
 			guides: delta.guidesEnabled,
+			language: this.language,
 			tool: delta.tool ?? null,
 			zoom: delta.camera.zoom,
 			alert: this.alert,
