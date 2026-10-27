@@ -8,11 +8,13 @@ import { DISPLAY_COMMANDS, FILE_COMMANDS } from './topBar'
  * the order and the dictionaries the page renders it from.
  */
 describe('The two command lists of the top bar', () => {
-	it('gives the File group exactly New, Open and Save in that order', () => {
+	it('gives the File group exactly New, Open, Save and Properties in that order', () => {
+		// Change `document-properties`, design D8: the Properties command follows Save.
 		expect(FILE_COMMANDS.map((command) => command.id)).toEqual([
 			'new-button',
 			'open-button',
 			'save-button',
+			'properties-button',
 		])
 	})
 
