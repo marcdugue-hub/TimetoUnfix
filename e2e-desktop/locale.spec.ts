@@ -1,6 +1,7 @@
+import { rm } from 'node:fs/promises'
 import type { ElectronApplication, Page } from '@playwright/test'
 import { base, dragShapeBy, readDocument, readHistory, readShapes } from '../e2e/helpers'
-import { menuItems } from './helpers/menu'
+import { chooseMenuItem, focusWindow, menuItems, recentMenu } from './helpers/menu'
 import {
 	applicationEnded,
 	closeWindow,
@@ -9,6 +10,7 @@ import {
 	openThrough,
 	press,
 	quitApp,
+	replaceByFolder,
 	savedShapes,
 	test,
 	titleOf,
@@ -45,25 +47,6 @@ async function expectMenu(
 	expected: Record<string, string>,
 ): Promise<void> {
 	await expect.poll(() => labels(app)).toEqual(expected)
-}
-
-/**
- * Gives a window the focus the way the application sees it. The window server of the machine is
- * asked first (`show`, `focus`), and the `browser-window-focus` event is then reported with that
- * window, as Electron reports it when the focus really moves: a headless or locked session, where
- * the application cannot become active, still exercises the handler the shell runs on a focus
- * change instead of reading the menu of another window.
- */
-async function focusWindow(app: ElectronApplication, page: Page): Promise<void> {
-	const id = await (await app.browserWindow(page)).evaluate((w) => w.id)
-	await app.evaluate(({ app, BrowserWindow }, target) => {
-		const win = BrowserWindow.fromId(target)
-		if (!win) throw new Error(`no window ${target}`)
-		app.focus({ steal: true })
-		win.show()
-		win.focus()
-		app.emit('browser-window-focus', {}, win)
-	}, id)
 }
 
 /** Chooses a language with the language control of a page, as the user does. */
@@ -266,5 +249,122 @@ test.describe('The dialogs of the shell speak the language of the window', () =>
 			{ undo: 1, redo: 0 },
 		])
 		expect(shapes.map((shapes) => shapes.length)).toEqual([1, 1])
+	})
+})
+
+const RECENT_FRENCH = { label: 'Ouvrir un fichier récent', clear: 'Effacer le menu' }
+const RECENT_ENGLISH = { label: 'Open Recent', clear: 'Clear menu' }
+
+/** The words of the Open Recent submenu of the application menu, as the user reads them. */
+async function recentWords(app: ElectronApplication): Promise<{ label: string; clear: string }> {
+	const menu = await recentMenu(app)
+	return { label: menu.label, clear: menu.clear.label }
+}
+
+test.describe('The Open Recent menu speaks the language of the window', () => {
+	test('The recent menu follows the language of the window', async ({ start }) => {
+		const s = await start({ lang: 'fr' })
+		const plan = await writeDoc(s.dialogs.dir, 'plan.ttufx', {
+			document: { shapes: [base('A', 100, 100)] },
+		})
+		const opened = await openThrough(s, s.page, plan)
+		// One window is left, whose document records no language: the menu is the host's.
+		await closeWindow(s.app, opened)
+		await expect.poll(() => s.app.windows()).toHaveLength(1)
+		await expect.poll(() => recentWords(s.app)).toEqual(RECENT_FRENCH)
+		const windows = s.app.windows().length
+		// A mark of this page: a reload would lose it.
+		await s.page.evaluate(() => {
+			;(window as unknown as { __noReload?: boolean }).__noReload = true
+		})
+
+		await chooseLanguageIn(s.page, 'English')
+
+		await expect.poll(() => recentWords(s.app)).toEqual(RECENT_ENGLISH)
+		expect((await readDocument(s.page)).language).toBe('en')
+		expect(s.app.windows()).toHaveLength(windows)
+		expect(
+			await s.page.evaluate(() => (window as unknown as { __noReload?: boolean }).__noReload),
+		).toBe(true)
+	})
+
+	test('A missing file is reported in the language of the window', async ({ start }) => {
+		// An English host, so that the French words can only come from the document of the window.
+		const s = await start({ lang: 'en-US' })
+		// The window that stays records French, and holds no file of its own.
+		await chooseLanguageIn(s.page, 'Français')
+		expect((await readDocument(s.page)).language).toBe('fr')
+		const french = await writeDoc(s.dialogs.dir, 'french.ttufx', {
+			document: { shapes: [base('A', 100, 100)] },
+		})
+		const opened = await openThrough(s, s.page, french)
+		// The window of the file closes, so that the entry, not the window, is what answers.
+		await closeWindow(s.app, opened)
+		await expect.poll(() => s.app.windows()).toHaveLength(1)
+		await rm(french)
+
+		await chooseMenuItem(s.app, 'recent-0')
+
+		await expect.poll(() => s.dialogs.messageCalls()).toHaveLength(1)
+		const [call] = await s.dialogs.messageCalls()
+		expect(call).toMatchObject({
+			message: "Ce fichier n'existe plus.",
+			detail: 'french.ttufx',
+			buttons: ['OK'],
+		})
+		// No window was opened, and the window that answered keeps its document.
+		expect(s.app.windows()).toHaveLength(1)
+		expect((await readDocument(s.page)).language).toBe('fr')
+	})
+
+	test('A file that cannot be opened is reported in the language of the window', async ({
+		start,
+	}) => {
+		// A French host, so that the English words can only come from the document of the window.
+		const s = await start({ lang: 'fr' })
+		await chooseLanguageIn(s.page, 'English')
+		expect((await readDocument(s.page)).language).toBe('en')
+		const english = await writeDoc(s.dialogs.dir, 'english.ttufx', {
+			document: { shapes: [base('A', 100, 100)] },
+		})
+		const opened = await openThrough(s, s.page, english)
+		await closeWindow(s.app, opened)
+		await expect.poll(() => s.app.windows()).toHaveLength(1)
+		// The file is replaced by a folder of the same name: it can be read as nothing.
+		await replaceByFolder(english)
+
+		await chooseMenuItem(s.app, 'recent-0')
+
+		await expect.poll(() => s.dialogs.messageCalls()).toHaveLength(1)
+		const [call] = await s.dialogs.messageCalls()
+		expect(call).toMatchObject({
+			message: 'This file could not be opened.',
+			detail: 'english.ttufx',
+			buttons: ['OK'],
+		})
+		expect(s.app.windows()).toHaveLength(1)
+		expect((await readDocument(s.page)).language).toBe('en')
+	})
+
+	test('Two windows show their own recent words in turn', async ({ start }) => {
+		// A German host gives the English words, so neither set is the host's by accident.
+		const s = await start({ lang: 'de' })
+		const french = await writeDoc(s.dialogs.dir, 'french.ttufx', {
+			document: { shapes: [base('A', 100, 100)], language: 'fr' },
+		})
+		const english = await writeDoc(s.dialogs.dir, 'english.ttufx', {
+			document: { shapes: [base('B', 500, 100)], language: 'en' },
+		})
+		const first = await openThrough(s, s.page, french)
+		const second = await openThrough(s, first, english)
+
+		await focusWindow(s.app, first)
+		await expect.poll(() => recentWords(s.app)).toEqual(RECENT_FRENCH)
+		await focusWindow(s.app, second)
+		await expect.poll(() => recentWords(s.app)).toEqual(RECENT_ENGLISH)
+
+		// Moving the focus changed neither document.
+		expect((await readDocument(first)).language).toBe('fr')
+		expect((await readDocument(second)).language).toBe('en')
 	})
 })

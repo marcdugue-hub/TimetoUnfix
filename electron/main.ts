@@ -1,21 +1,33 @@
-import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { readFile, stat } from 'node:fs/promises'
+import { basename, join, resolve } from 'node:path'
 import { app, BrowserWindow, dialog, protocol, screen, session, type WebContents } from 'electron'
+import { fileFromArgs, PendingOpens } from './arguments'
 import { CSP } from './csp'
 import { registerIpc } from './handlers'
 import { APP_ORIGIN, hookAllowed, startUrl } from './hook'
+import { MAX_FILE_BYTES } from './ipc'
 import { keyFor } from './keys'
 import { LABELS, localeTag, type MenuLabels, menuLanguage } from './labels'
-import { installMenu, refreshMenu } from './menu'
+import { installMenu, type RecentMenu, refreshMenu } from './menu'
 import { fileForPath, mimeOf } from './paths'
+import { pushRecent, readRecent, withoutRecent, writeRecent } from './recent'
 import { type HandedFile, Tokens, Windows } from './registry'
-import { cascade, titleFor } from './window'
+import { bringToFront, cascade, titleFor } from './window'
 
 /** The build of the page (`npm run build`), next to the compiled shell: electron/dist/../../dist. */
 const PAGE_ROOT = join(__dirname, '..', '..', 'dist')
 
 const windows = new Windows()
 const tokens = new Tokens()
+
+/** True once the application is ready; a path handed before that waits in `pending`. */
+let ready = false
+/** The files the system handed before the application was ready, each once (design D6). */
+const pending = new PendingOpens()
+
+// One instance of the application (spec `desktop-shell`, design D6): a second launch hands its
+// files to the running one and ends without a window, so that one document never gets two copies.
+const primaryInstance = app.requestSingleInstanceLock()
 
 // Must run before the app is ready. `standard` and `secure` give the scheme an origin and let the
 // page load the core; `supportFetchAPI` lets it `fetch` its own files. Not `bypassCSP`.
@@ -194,9 +206,13 @@ function openWindow(document?: HandedFile, path?: string): BrowserWindow {
 	// The page's own <title> must not rename a window that is named for its file.
 	win.on('page-title-updated', (event) => event.preventDefault())
 	// A closed window releases its file, so that the file opens again in a new window (spec
-	// `desktop-shell`, "A file is open in at most one window").
+	// `desktop-shell`, "A file is open in at most one window"). With no window left, the menu falls
+	// back to the language of the host (design D7).
 	const contents = win.webContents
-	win.on('closed', () => windows.forget(contents))
+	win.on('closed', () => {
+		windows.forget(contents)
+		refreshMenu()
+	})
 	// A modified document is never thrown away without a question (spec `desktop-shell`, "Closing a
 	// modified window asks"). An unmodified one, and one this process is closing on purpose,
 	// closes at once.
@@ -215,31 +231,183 @@ function openWindow(document?: HandedFile, path?: string): BrowserWindow {
 	return win
 }
 
-lockDown()
+// The recent files of the user (spec `document-file`, design D4): the shell's own list, in the
+// user data folder, never in the document. `recentPath` is set at ready.
+let recentPath = ''
+let recentFiles: string[] = []
+/** The writes of the list, one after the other, so that the file always ends on the latest list. */
+let recentWrite: Promise<void> = Promise.resolve()
 
-app.whenReady().then(() => {
-	denyPermissions()
-	installMenu(windows)
-	// The menu follows the window the user is looking at (spec `desktop-shell`): the focus moving
-	// between two windows of two documents rebuilds it; a language change does too, from its
-	// handler (see `handlers.ts`). The event names the window it is about, which is the window the
-	// menu is for — no second query can disagree with it.
-	app.on('browser-window-focus', (_event, win) => refreshMenu(win))
-	registerIpc({ windows, tokens, openWindow, nameWindow, refreshMenu })
-	serveApp()
-	openWindow()
-})
+/**
+ * Replaces the list, writes it and rebuilds the menu (design D5). A failed write costs one entry,
+ * never an error to the user.
+ */
+function saveRecent(files: string[]): void {
+	recentFiles = files
+	if (recentPath !== '') recentWrite = recentWrite.then(() => writeRecent(recentPath, files))
+	refreshMenu(undefined, { rebuild: true })
+}
 
-// Quitting asks for each modified window first (spec `desktop-shell`, "Quitting with modified
-// windows asks for each"): a quit nobody answered yet is held, and runs again once it is.
-app.on('before-quit', (event) => {
-	if (quitting) return
-	const modified = BrowserWindow.getAllWindows().some(
-		(win) => !win.isDestroyed() && windows.modifiedOf(win.webContents),
-	)
-	if (!modified) return
-	event.preventDefault()
-	void quitAsking()
-})
+/** A file the shell opened or wrote goes to the top of the list (spec `document-file`). */
+function recordRecent(path: string): void {
+	saveRecent(pushRecent(recentFiles, path))
+}
 
-app.on('window-all-closed', () => app.quit())
+/** A file the shell cannot read leaves the list (spec `desktop-shell`, "The File menu opens..."). */
+function forgetRecent(path: string): void {
+	saveRecent(withoutRecent(recentFiles, path))
+}
+
+/** What the menu of the shell reads and does about the recent files (design D5). */
+const recents: RecentMenu = {
+	files: () => recentFiles,
+	open: (path, from) => void openHandedPath(path, from?.webContents),
+	clear: () => saveRecent([]),
+}
+
+/**
+ * A message about a file the application was handed and cannot read (spec `desktop-shell`, "A
+ * path that cannot be read opens no window"; `i18n`): one native message, in the language of the
+ * window it is attached to — the window the entry of the menu was chosen from, else the focused
+ * one —, and no window.
+ */
+function reportUnreadable(path: string, missing: boolean, from?: WebContents): void {
+	const sources = [
+		from ? BrowserWindow.fromWebContents(from) : null,
+		BrowserWindow.getFocusedWindow(),
+		BrowserWindow.getAllWindows().at(0) ?? null,
+	]
+	const win = sources.find((candidate): candidate is BrowserWindow => {
+		return candidate !== null && !candidate.isDestroyed()
+	})
+	const labels = LABELS[menuLanguage(app.getLocale(), win && windows.languageOf(win.webContents))]
+	const options = {
+		type: 'warning' as const,
+		message: missing ? labels.fileMissing : labels.fileUnreadable,
+		detail: basename(path),
+		buttons: [labels.acknowledge],
+		defaultId: 0,
+		cancelId: 0,
+		noLink: true,
+	}
+	if (win) void dialog.showMessageBox(win, options)
+	else void dialog.showMessageBox(options)
+}
+
+/**
+ * Opens a path the shell is handed by the system or by an entry of the recent files (spec
+ * `desktop-shell`, "A file handed to the application opens in a window"; design D1). The rules are
+ * the rules of Open: a window that already holds the file comes to the front, the only blank
+ * untouched window takes the document instead of a second window, and every other file opens its
+ * own window. The file is read here: a path that cannot be read opens nothing and is reported.
+ */
+async function openHandedPath(path: string, from?: WebContents): Promise<void> {
+	const target = resolve(path)
+	const holder = windows.windowForPath(target)
+	const open = holder ? BrowserWindow.fromWebContents(holder as WebContents) : undefined
+	if (open && !open.isDestroyed()) {
+		bringToFront(open)
+		return
+	}
+	let file: HandedFile
+	try {
+		const info = await stat(target)
+		if (!info.isFile()) throw Object.assign(new Error('not a file'), { code: 'EISDIR' })
+		if (info.size > MAX_FILE_BYTES) throw Object.assign(new Error('too large'), { code: 'EFBIG' })
+		file = { name: basename(target), bytes: new Uint8Array(await readFile(target)) }
+	} catch (error) {
+		const missing = (error as NodeJS.ErrnoException).code === 'ENOENT'
+		reportUnreadable(target, missing, from)
+		forgetRecent(target)
+		return
+	}
+	recordRecent(target)
+	const openFiles = BrowserWindow.getAllWindows().filter((win) => !win.isDestroyed())
+	const reusable = openFiles.length === 1 ? openFiles[0] : undefined
+	if (reusable && windows.isBlank(reusable.webContents)) {
+		// The only window was opened for no document and nobody changed it: the document goes to
+		// that same window, whose page pulls it as any window opened for a file does (design D3).
+		windows.prepare(reusable.webContents, file, target)
+		nameWindow(reusable.webContents, file.name, target)
+		reusable.webContents.reload()
+		bringToFront(reusable)
+		return
+	}
+	openWindow(file, target)
+}
+
+/**
+ * A path the system hands the application (spec `desktop-shell`, "The application receives the
+ * files of the system"): it waits for the application to be ready, then opens by the rule above.
+ */
+function receivePath(path: string): void {
+	if (!ready) {
+		pending.add(path)
+		return
+	}
+	void openHandedPath(path)
+}
+
+if (!primaryInstance) {
+	app.quit()
+} else {
+	lockDown()
+	// macOS hands the file of a double click through this event, also before the application is
+	// ready: the path waits, and is opened once (design D6).
+	app.on('open-file', (event, path) => {
+		event.preventDefault()
+		receivePath(path)
+	})
+	// A second launch: the files of its own command line, handed to this instance.
+	app.on('second-instance', (_event, argv) => {
+		const path = fileFromArgs(argv, __filename)
+		if (path !== undefined) void openHandedPath(path)
+	})
+	// A path in the command line (the tests, and Windows and Linux users): read at start, on every
+	// platform, because that is how the application is started with a file there.
+	const fromArgs = fileFromArgs(process.argv, __filename)
+	if (fromArgs !== undefined) pending.add(fromArgs)
+
+	app.whenReady().then(async () => {
+		denyPermissions()
+		recentPath = join(app.getPath('userData'), 'recent-files.json')
+		recentFiles = await readRecent(recentPath)
+		installMenu(windows, recents, () => {
+			openWindow()
+		})
+		// The menu follows the window the user is looking at (spec `desktop-shell`): the focus moving
+		// between two windows of two documents rebuilds it; a language change does too, from its
+		// handler (see `handlers.ts`). The event names the window it is about, which is the window the
+		// menu is for — no second query can disagree with it.
+		app.on('browser-window-focus', (_event, win) => refreshMenu(win))
+		// A click on the Dock icon with no window opens a blank one (macOS, design D7).
+		app.on('activate', () => {
+			if (BrowserWindow.getAllWindows().length === 0) openWindow()
+		})
+		registerIpc({ windows, tokens, openWindow, nameWindow, refreshMenu, recordRecent })
+		serveApp()
+		ready = true
+		const handed = pending.drain()
+		for (const path of handed) await openHandedPath(path)
+		// A launch with no file opens one window, as before this change.
+		if (handed.length === 0) openWindow()
+	})
+
+	// Quitting asks for each modified window first (spec `desktop-shell`, "Quitting with modified
+	// windows asks for each"): a quit nobody answered yet is held, and runs again once it is.
+	app.on('before-quit', (event) => {
+		if (quitting) return
+		const modified = BrowserWindow.getAllWindows().some(
+			(win) => !win.isDestroyed() && windows.modifiedOf(win.webContents),
+		)
+		if (!modified) return
+		event.preventDefault()
+		void quitAsking()
+	})
+
+	// On Windows and Linux the application ends with its last window (spec `desktop-shell`, "The
+	// application outlives its windows on macOS"): on macOS it stays alive, with its menu bar.
+	app.on('window-all-closed', () => {
+		if (process.platform !== 'darwin') app.quit()
+	})
+}

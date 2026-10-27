@@ -703,7 +703,11 @@ export class BoardGateway {
 	private accept(name: string, result: OpenResult): void {
 		if ('error' in result) {
 			this.alert = result.error
-			this.publish()
+			// A window that was opened for a file the core refuses has drawn nothing yet, so
+			// nothing was published: the full state of the untouched session goes out, and the
+			// alert reaches the window that must say why the file is refused (spec
+			// `desktop-shell`, "The window of an invalid file says why").
+			this.emit(this.board.full_delta())
 			return
 		}
 		this.alert = null

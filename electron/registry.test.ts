@@ -169,6 +169,64 @@ describe('The file of a window, looked up by path', () => {
 	})
 })
 
+describe('A window that is blank and untouched', () => {
+	it('is a window opened for no document that nobody changed', () => {
+		const windows = new Windows()
+		const win = { webContents: {} }
+		windows.opened(win.webContents)
+		expect(windows.isBlank(win.webContents)).toBe(true)
+	})
+
+	it('is still blank once its page has reported no modification', () => {
+		const windows = new Windows()
+		const win = { webContents: {} }
+		windows.opened(win.webContents)
+		windows.setModified(win.webContents, false)
+		windows.setTitle(win.webContents, null)
+		windows.setLanguage(win.webContents, null)
+		expect(windows.isBlank(win.webContents)).toBe(true)
+	})
+
+	it('is not a window opened for a document', () => {
+		const windows = new Windows()
+		const win = { webContents: {} }
+		windows.opened(win.webContents)
+		windows.prepare(win.webContents, DOC, '/d/plan.ttufx')
+		expect(windows.isBlank(win.webContents)).toBe(false)
+	})
+
+	it('is not a window that was saved to a file', () => {
+		const windows = new Windows()
+		const win = { webContents: {} }
+		windows.opened(win.webContents)
+		windows.setPath(win.webContents, '/d/plan.ttufx')
+		windows.setFileName(win.webContents, 'plan.ttufx')
+		expect(windows.isBlank(win.webContents)).toBe(false)
+	})
+
+	it('is not a window whose document was changed', () => {
+		const windows = new Windows()
+		const win = { webContents: {} }
+		windows.opened(win.webContents)
+		windows.setModified(win.webContents, true)
+		expect(windows.isBlank(win.webContents)).toBe(false)
+	})
+
+	it('is not a window that was saved and is no longer modified', () => {
+		const windows = new Windows()
+		const win = { webContents: {} }
+		windows.opened(win.webContents)
+		windows.setPath(win.webContents, '/d/plan.ttufx')
+		windows.setModified(win.webContents, false)
+		expect(windows.isBlank(win.webContents)).toBe(false)
+	})
+
+	it('is not a window the shell never opened', () => {
+		const windows = new Windows()
+		expect(windows.isBlank({})).toBe(false)
+	})
+})
+
 describe('Tokens', () => {
 	let n = 0
 	const counter = () => (n++).toString(16).padStart(32, '0')

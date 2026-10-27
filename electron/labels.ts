@@ -13,6 +13,9 @@ export interface MenuLabels {
 	file: string
 	new: string
 	open: string
+	/** The submenu of the recent files (spec `document-file`, `i18n`). */
+	openRecent: string
+	clearRecent: string
 	save: string
 	saveAs: string
 	close: string
@@ -21,6 +24,9 @@ export interface MenuLabels {
 	dontSave: string
 	cancel: string
 	fileInUse: string
+	/** The messages about a file the application is handed and cannot read (spec `desktop-shell`). */
+	fileMissing: string
+	fileUnreadable: string
 	acknowledge: string
 	edit: string
 	undo: string
@@ -50,6 +56,8 @@ export const LABELS: Record<'en' | 'fr', MenuLabels> = {
 		file: 'File',
 		new: 'New',
 		open: 'Open...',
+		openRecent: 'Open Recent',
+		clearRecent: 'Clear menu',
 		save: 'Save',
 		saveAs: 'Save As...',
 		close: 'Close Window',
@@ -57,6 +65,8 @@ export const LABELS: Record<'en' | 'fr', MenuLabels> = {
 		dontSave: "Don't Save",
 		cancel: 'Cancel',
 		fileInUse: 'This file is open in another window.',
+		fileMissing: 'This file no longer exists.',
+		fileUnreadable: 'This file could not be opened.',
 		acknowledge: 'OK',
 		edit: 'Edit',
 		undo: 'Undo',
@@ -84,6 +94,8 @@ export const LABELS: Record<'en' | 'fr', MenuLabels> = {
 		file: 'Fichier',
 		new: 'Nouveau',
 		open: 'Ouvrir…',
+		openRecent: 'Ouvrir un fichier récent',
+		clearRecent: 'Effacer le menu',
 		save: 'Enregistrer',
 		saveAs: 'Enregistrer sous…',
 		close: 'Fermer la fenêtre',
@@ -91,6 +103,8 @@ export const LABELS: Record<'en' | 'fr', MenuLabels> = {
 		dontSave: 'Ne pas enregistrer',
 		cancel: 'Annuler',
 		fileInUse: 'Ce fichier est ouvert dans une autre fenêtre.',
+		fileMissing: "Ce fichier n'existe plus.",
+		fileUnreadable: "Ce fichier n'a pas pu être ouvert.",
 		acknowledge: 'OK',
 		edit: 'Édition',
 		undo: 'Annuler',

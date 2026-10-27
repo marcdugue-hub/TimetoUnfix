@@ -140,6 +140,20 @@ export class Windows {
 		return this.records.get(window)?.modified === true
 	}
 
+	/**
+	 * True when the window was opened for no document, holds no file and its page reports no
+	 * modification (spec `desktop-shell`, "A file handed to the application opens in a window";
+	 * design D3): such a window takes the document of a path the application is handed, instead of
+	 * a second window. A window that has not reported yet counts as unmodified, as it does for the
+	 * question of a close (decision 0042). A window the shell never opened is not blank.
+	 */
+	isBlank(window: object): boolean {
+		if (!this.ranks.has(window)) return false
+		const record = this.records.get(window)
+		if (!record) return true
+		return record.path === undefined && record.fileName === undefined && record.modified !== true
+	}
+
 	setModified(window: object, modified: boolean): void {
 		this.record(window).modified = modified
 	}
