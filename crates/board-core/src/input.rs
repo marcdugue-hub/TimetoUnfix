@@ -128,6 +128,13 @@ pub enum Input {
         description: Option<String>,
         t: f64,
     },
+    /// The language of the interface of the document (spec `i18n`, `document-file` and
+    /// `undo-redo`): one of the two codes `fr` and `en`, sent by the language control of the
+    /// toolbar. A setting of the document like the switches: it records no history entry, clears no
+    /// redo stack and leaves every shape and the session as they are. A code the core does not know
+    /// is ignored, so a page that sent a wrong value could not corrupt a document.
+    #[serde(rename_all = "camelCase")]
+    SetDocumentLanguage { language: String, t: f64 },
     /// Arms the creation tool for a kind, or disarms it with `None`. Session state like the
     /// selection: it travels in the log so that replay reproduces it, and is never an undo step.
     #[serde(rename_all = "camelCase")]

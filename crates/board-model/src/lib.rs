@@ -313,6 +313,12 @@ pub struct Document {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub description: Option<String>,
+    /// The language of the interface of the document (spec `i18n` and `document-file`). One of the
+    /// two codes `fr` and `en`; absent means that the window follows the locale of the host, so a
+    /// document that never chose one is written exactly as before (format version 1).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub language: Option<String>,
     /// Written to and read from the manifest of the file, never the document JSON.
     #[serde(skip)]
     pub meta: Meta,
@@ -578,6 +584,47 @@ mod tests {
         for absent in ["meta", "author", "title", "createdAt", "Ada"] {
             assert!(!json.contains(absent), "{json} holds {absent}");
         }
+    }
+
+    #[test]
+    fn a_language_is_written_only_when_the_document_holds_one() {
+        // A document that never chose a language writes no field and reads back unchanged.
+        let doc: Document = serde_json::from_str(r#"{"shapes":[]}"#).unwrap();
+        assert_eq!(doc.language, None);
+        let json = serde_json::to_string(&doc).unwrap();
+        assert!(!json.contains("language"), "{json}");
+
+        // A document that holds one writes it and reads it back exactly.
+        let doc = Document {
+            language: Some("fr".to_owned()),
+            ..Document::default()
+        };
+        let json = serde_json::to_string(&doc).unwrap();
+        assert!(json.contains(r#""language":"fr""#), "{json}");
+        let back: Document = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.language.as_deref(), Some("fr"));
+    }
+
+    #[test]
+    fn the_language_of_a_document_reads_after_the_description() {
+        let doc = Document {
+            description: Some("La revue".to_owned()),
+            language: Some("en".to_owned()),
+            ..Document::default()
+        };
+        let json = serde_json::to_string(&doc).unwrap();
+        let description = json.find(r#""description""#).unwrap();
+        let language = json.find(r#""language""#).unwrap();
+        assert!(description < language, "{json}");
+        let back: Document = serde_json::from_str(&json).unwrap();
+        assert_eq!(back, doc);
+    }
+
+    #[test]
+    fn a_code_the_model_does_not_interpret_is_kept_as_written() {
+        // Which codes are languages is a rule of `board-core`; the model holds the string.
+        let doc: Document = serde_json::from_str(r#"{"shapes":[],"language":"de"}"#).unwrap();
+        assert_eq!(doc.language.as_deref(), Some("de"));
     }
 
     #[test]
