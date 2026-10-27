@@ -7,6 +7,7 @@ import {
 	BASES_ONLY,
 	bar,
 	base,
+	chooseFill,
 	chooseLanguage,
 	click,
 	copyShortcut,
@@ -1276,7 +1277,7 @@ test.describe('Changing the type or the fill of a Base is one undo step', () => 
 	test('Undo gives back the previous fill', async ({ page }) => {
 		await seed(page, { shapes: [base('A', 100, 100, 200, 200)] })
 		await selectBase(page)
-		await page.getByTestId('base-fill-bfbfbf').click()
+		await chooseFill(page, 'bfbfbf')
 		expect((await readShape(page, 'A')).fill).toBe('#bfbfbf')
 		await undo(page)
 		expect((await readShape(page, 'A')).fill).toBeUndefined()
@@ -1286,7 +1287,7 @@ test.describe('Changing the type or the fill of a Base is one undo step', () => 
 	test('Redo gives back the new fill', async ({ page }) => {
 		await seed(page, { shapes: [base('A', 100, 100, 200, 200)] })
 		await selectBase(page)
-		await page.getByTestId('base-fill-bfbfbf').click()
+		await chooseFill(page, 'bfbfbf')
 		await undo(page)
 		await redo(page)
 		expect((await readShape(page, 'A')).fill).toBe('#bfbfbf')
@@ -1297,7 +1298,7 @@ test.describe('Changing the type or the fill of a Base is one undo step', () => 
 		await seed(page, { shapes: [base('A', 100, 100, 200, 200)] })
 		await selectBase(page)
 		await page.getByTestId('base-kind-baseStronglyAligned').click()
-		await page.getByTestId('base-fill-a6a6a6').click()
+		await chooseFill(page, 'a6a6a6')
 		expect(await readHistory(page)).toEqual({ undo: 2, redo: 0 })
 		await undo(page)
 		expect((await readShape(page, 'A')).fill).toBeUndefined()
@@ -1334,7 +1335,7 @@ test.describe('Changing the type or the fill of a Base is one undo step', () => 
 
 	test('The current fill is no step', async ({ page }) => {
 		const id = await createBase(page)
-		await page.getByTestId('base-fill-none').click()
+		await chooseFill(page, 'none')
 		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
 		await undo(page)
 		expect((await readShapes(page)).some((s) => s.id === id)).toBe(false)
@@ -1344,7 +1345,7 @@ test.describe('Changing the type or the fill of a Base is one undo step', () => 
 		const id = await createBase(page)
 		// The created Base is a Strongly Aligned Base: pressing its own type is no step.
 		await page.getByTestId('base-kind-baseStronglyAligned').click()
-		await page.getByTestId('base-fill-a6a6a6').click()
+		await chooseFill(page, 'a6a6a6')
 		await click(page, { x: 1100, y: 650 })
 		expect(await selectedIds(page)).toEqual([])
 		expect(await readHistory(page)).toEqual({ undo: 2, redo: 0 })
@@ -1707,7 +1708,7 @@ test.describe('Changing the disc color is one undo step', () => {
 		await seed(page, { shapes: [base('A', 100, 100, 200, 200)] })
 		await click(page, outlineOf(await readShape(page, 'A')))
 		await chooseDisc(page, '7a487c')
-		await page.getByTestId('base-fill-bfbfbf').click()
+		await chooseFill(page, 'bfbfbf')
 		expect((await readShape(page, 'A')).fill).toBe('#bfbfbf')
 		await undo(page)
 		expect((await readShape(page, 'A')).fill).toBeUndefined()

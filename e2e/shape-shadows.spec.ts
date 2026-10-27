@@ -4,6 +4,7 @@ import {
 	armTool,
 	base,
 	baselineDocument,
+	chooseFill,
 	click,
 	freeText,
 	make,
@@ -127,7 +128,7 @@ test.describe('A shape with no surface casts no shadow', () => {
 		await seed(page, { shapes: [base('A', 100, 100, 200, 200, { fill: '#bfbfbf' })] })
 		await click(page, { x: 200, y: 200 })
 		expect(await selectedIds(page)).toEqual(['A'])
-		await page.getByTestId('base-fill-none').click()
+		await chooseFill(page, 'none')
 		await expect(surface(page, 'A')).toHaveCount(0)
 	})
 
@@ -135,7 +136,7 @@ test.describe('A shape with no surface casts no shadow', () => {
 		await seed(page, { shapes: [base('A', 100, 100, 200, 200)] })
 		await click(page, { x: 200, y: 200 })
 		expect(await selectedIds(page)).toEqual(['A'])
-		await page.getByTestId('base-fill-ffffff').click()
+		await chooseFill(page, 'ffffff')
 		await expect(part(page, 'A', 'fill')).toHaveAttribute('fill', '#ffffff')
 		await expect(surface(page, 'A')).toHaveAttribute('filter', FILTER)
 	})

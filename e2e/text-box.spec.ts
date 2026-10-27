@@ -638,7 +638,7 @@ test.describe('A click on the text of a single selected shape selects its text b
 			.getByTestId('base-toolbar')
 			.locator('button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
-		expect(ids.length).toBe(14)
+		expect(ids.length).toBe(8)
 		expect(
 			await page.getByTestId('base-toolbar').locator('[data-testid^="text-box-handle"]').count(),
 		).toBe(0)

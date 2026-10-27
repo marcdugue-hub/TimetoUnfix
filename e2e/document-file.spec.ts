@@ -6,6 +6,7 @@ import {
 	base,
 	boxOf,
 	buildTtufx,
+	chooseFill,
 	chooseLanguage,
 	click,
 	createShape,
@@ -26,6 +27,7 @@ import {
 	openFileCanceled,
 	openFileRefused,
 	openFileUnanswered,
+	openFillPalette,
 	outlineOf,
 	part,
 	postIt,
@@ -970,7 +972,7 @@ test.describe('The fill of a Base travels in the file', () => {
 		await fresh(page)
 		await seed(page, { shapes: [base('A', 100, 100)] })
 		await selectBase(page)
-		await page.getByTestId('base-fill-d4d4d4').click()
+		await chooseFill(page, 'd4d4d4')
 		const file = await saveFile(page)
 		expect(readTtufx(file.bytes).document.shapes[0]).toMatchObject({
 			id: 'A',
@@ -986,7 +988,7 @@ test.describe('The fill of a Base travels in the file', () => {
 		await fresh(page)
 		await seed(page, { shapes: [base('A', 100, 100)] })
 		await selectBase(page)
-		await page.getByTestId('base-fill-ffffff').click()
+		await chooseFill(page, 'ffffff')
 		const file = await saveFile(page)
 		expect(readTtufx(file.bytes).document.shapes[0]).toMatchObject({
 			id: 'A',
@@ -998,6 +1000,7 @@ test.describe('The fill of a Base travels in the file', () => {
 		await expect(part(opened, 'A', 'fill')).toHaveAttribute('fill', '#ffffff')
 		// Select the Base in the fresh window: its toolbar shows the fill it holds.
 		await click(opened, { x: 200, y: 200 })
+		await openFillPalette(opened)
 		await expect(opened.getByTestId('base-fill-ffffff')).toHaveAttribute('aria-pressed', 'true')
 	})
 
@@ -1013,7 +1016,7 @@ test.describe('The fill of a Base travels in the file', () => {
 		await fresh(page)
 		await seed(page, { shapes: [base('A', 100, 100, 200, 200, { fill: '#d4d4d4' })] })
 		await selectBase(page)
-		await page.getByTestId('base-fill-none').click()
+		await chooseFill(page, 'none')
 		expect(readTtufx((await saveFile(page)).bytes).document.shapes[0]).not.toHaveProperty('fill')
 	})
 

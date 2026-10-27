@@ -688,6 +688,17 @@ test.describe('Selecting one free text shows its text toolbar', () => {
 		await expectAbove(page, 'T')
 	})
 
+	test('The free text toolbar keeps its size when a palette opens', async ({ page }) => {
+		await click(page, { x: 400, y: 310 })
+		const before = await toolbarBox(page)
+		await page.getByTestId('text-color').click()
+		await expect(page.getByTestId('color-palette')).toBeVisible()
+		expect(await toolbarBox(page)).toEqual(before)
+		const palette = await page.getByTestId('color-palette').boundingBox()
+		if (!palette) throw new Error('the text color palette is not drawn')
+		expect(Math.abs(palette.y + palette.height - (before.y - 8))).toBeLessThanOrEqual(1)
+	})
+
 	test('The free text toolbar hides while the text is open', async ({ page }) => {
 		await click(page, { x: 400, y: 310 })
 		await expect(textToolbar(page)).toBeVisible()
@@ -738,7 +749,7 @@ test.describe('Selecting one free text shows its text toolbar', () => {
 		await click(page, { x: 400, y: 310 })
 		await page.getByTestId('text-font').click()
 		expect(await selectedIds(page)).toEqual(['T'])
-		await expect(page.getByTestId('font-menu')).toBeVisible()
+		await expect(page.getByTestId('font-palette')).toBeVisible()
 		await expect(textToolbar(page)).toBeVisible()
 	})
 })
