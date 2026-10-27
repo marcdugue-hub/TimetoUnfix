@@ -211,7 +211,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						definitions={definitions}
 						t={t}
 						onKind={(kind) => gateway.current?.setBaseKind(kind)}
-						onFill={(fill) => gateway.current?.setBaseFill(fill)}
+						onFill={(fill) => gateway.current?.setFill(fill)}
 						onIconFill={(fill) => gateway.current?.setIconFill(fill)}
 						onFont={(font) => gateway.current?.setFont(font)}
 						onTextColor={(color) => gateway.current?.setTextColor(color)}

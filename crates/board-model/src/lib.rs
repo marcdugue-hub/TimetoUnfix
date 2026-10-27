@@ -11,8 +11,8 @@ use tsify::Tsify;
 pub mod definitions;
 
 pub use definitions::{
-    AvatarSpec, Definitions, Family, HitArea, IconAnchor, IconSpec, Insets, Primitive, ResizeSpec,
-    Role, ShapeDef, Size, Style, TextAlign, TextPlacement, TextSpec, definition,
+    AvatarSpec, Definitions, Family, FillSource, HitArea, IconAnchor, IconSpec, Insets, Primitive,
+    ResizeSpec, Role, ShapeDef, Size, Style, TextAlign, TextPlacement, TextSpec, definition,
 };
 
 /// Stable identifier of a shape. Ids come from the seeded document, never from a random source.

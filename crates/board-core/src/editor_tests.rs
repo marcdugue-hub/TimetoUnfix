@@ -1263,13 +1263,6 @@ fn set_base_kind(e: &mut Editor, kind: &str) {
     });
 }
 
-fn set_base_fill(e: &mut Editor, fill: Option<&str>) {
-    e.handle(Input::SetBaseFill {
-        fill: fill.map(str::to_owned),
-        t: 0.0,
-    });
-}
-
 fn ids_in_paint_order(e: &Editor) -> Vec<String> {
     e.document().shapes.iter().map(|s| s.id.0.clone()).collect()
 }
@@ -1331,11 +1324,11 @@ fn changing_the_base_fill_records_one_entry() {
     select_the_base(&mut e);
     let steps = e.undo_count();
 
-    set_base_fill(&mut e, Some("#d4d4d4"));
+    set_fill(&mut e, Some("#d4d4d4"));
     assert_eq!(get(&e, "A").fill.as_deref(), Some("#d4d4d4"));
     assert_eq!(e.undo_count(), steps + 1);
 
-    set_base_fill(&mut e, None);
+    set_fill(&mut e, None);
     assert_eq!(get(&e, "A").fill, None);
     assert_eq!(e.undo_count(), steps + 2);
 }
@@ -1347,14 +1340,14 @@ fn changing_the_base_fill_to_the_current_one_records_nothing() {
     let steps = e.undo_count();
 
     // No fill is the fill of a new Base, and an empty colour is read as no fill.
-    set_base_fill(&mut e, None);
-    set_base_fill(&mut e, Some(""));
+    set_fill(&mut e, None);
+    set_fill(&mut e, Some(""));
     assert_eq!(get(&e, "A").fill, None);
     assert_eq!(e.undo_count(), steps);
 
-    set_base_fill(&mut e, Some("#a6a6a6"));
+    set_fill(&mut e, Some("#a6a6a6"));
     let before = e.document().clone();
-    set_base_fill(&mut e, Some("#a6a6a6"));
+    set_fill(&mut e, Some("#a6a6a6"));
     assert_eq!(e.document(), &before);
     assert_eq!(e.undo_count(), steps + 1);
 }
@@ -1367,7 +1360,7 @@ fn the_kind_and_fill_inputs_ignore_another_kind_and_two_shapes() {
     assert_eq!(sel(&e), ["m1"]);
     let before = e.document().clone();
     set_base_kind(&mut e, "baseFullySegregated");
-    set_base_fill(&mut e, Some("#bfbfbf"));
+    set_fill(&mut e, Some("#bfbfbf"));
     assert_eq!(e.document(), &before);
     assert!(e.undo_count() == 0);
 
@@ -1377,7 +1370,7 @@ fn the_kind_and_fill_inputs_ignore_another_kind_and_two_shapes() {
     up(&mut e, 100.0, 500.0);
     assert_eq!(sel(&e), ["A", "C"]);
     set_base_kind(&mut e, "baseFullySegregated");
-    set_base_fill(&mut e, Some("#bfbfbf"));
+    set_fill(&mut e, Some("#bfbfbf"));
     assert_eq!(sel(&e), ["A", "C"]);
     assert_eq!(get(&e, "A").kind.as_str(), "base");
     assert_eq!(get(&e, "A").fill, None);
@@ -1394,7 +1387,7 @@ fn the_kind_and_fill_inputs_are_ignored_while_a_text_is_open() {
     let steps = e.undo_count();
 
     set_base_kind(&mut e, "baseFullySegregated");
-    set_base_fill(&mut e, Some("#bfbfbf"));
+    set_fill(&mut e, Some("#bfbfbf"));
 
     assert_eq!(e.document(), &before);
     assert_eq!(e.undo_count(), steps);
@@ -1413,6 +1406,173 @@ fn a_kind_outside_the_base_types_is_refused() {
 
     assert_eq!(e.document(), &before);
     assert_eq!(e.undo_count(), 0);
+}
+
+// ---------------------------------------------------------------- the fill of a Post-it
+
+fn set_fill(e: &mut Editor, fill: Option<&str>) {
+    e.handle(Input::SetFill {
+        fill: fill.map(str::to_owned),
+        t: 0.0,
+    });
+}
+
+/// A Post-it among the kinds that keep their own fill, one of each, apart from one another.
+fn fill_world() -> Editor {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("P", "postIt", None, (700.0, 100.0, 120.0, 120.0)),
+            shape("C", "crewBar", None, (100.0, 600.0, 100.0, 40.0)),
+            shape("T", "turf", None, (100.0, 700.0, 200.0, 100.0)),
+            shape("F", "forumMarket", None, (900.0, 700.0, 143.0, 226.0)),
+            shape("V", "avatar", None, (400.0, 700.0, 20.0, 20.0)),
+            shape("X", "text", None, (600.0, 700.0, 200.0, 20.8)),
+        ],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    e
+}
+
+/// Selects the Post-it of `fill_world` by a press at its centre.
+fn select_the_post_it(e: &mut Editor) {
+    click(e, 760.0, 160.0);
+    assert_eq!(sel(e), ["P"]);
+}
+
+#[test]
+fn the_fill_of_a_post_it_is_one_history_entry() {
+    let mut e = fill_world();
+    select_the_post_it(&mut e);
+    let steps = e.undo_count();
+
+    set_fill(&mut e, Some("#ffd1dc"));
+    assert_eq!(get(&e, "P").fill.as_deref(), Some("#ffd1dc"));
+    assert_eq!(e.undo_count(), steps + 1);
+
+    undo(&mut e);
+    assert_eq!(get(&e, "P").fill, None);
+    assert_eq!(sel(&e), ["P"]);
+
+    key(
+        &mut e,
+        "z",
+        Mods {
+            accel: true,
+            shift: true,
+            ..mods()
+        },
+    );
+    assert_eq!(get(&e, "P").fill.as_deref(), Some("#ffd1dc"));
+
+    // Choosing the default of the kind takes the colour away: one more entry.
+    set_fill(&mut e, None);
+    assert_eq!(get(&e, "P").fill, None);
+    assert_eq!(e.undo_count(), steps + 2);
+}
+
+#[test]
+fn the_fill_refuses_every_kind_that_keeps_its_own() {
+    let mut e = fill_world();
+    // A Crew, a Turf, a Forum, an avatar and a free text keep their own colour: the fill of a
+    // shape is the colour of a Post-it and of nothing else (postit-colors, design D1 and D2).
+    for at in [
+        (150.0, 620.0),
+        (200.0, 750.0),
+        (970.0, 800.0),
+        (410.0, 710.0),
+        (700.0, 710.0),
+    ] {
+        click(&mut e, at.0, at.1);
+        assert_eq!(sel(&e).len(), 1, "one shape at {at:?}");
+        let before = e.document().clone();
+        let steps = e.undo_count();
+        set_fill(&mut e, Some("#ffd1dc"));
+        assert_eq!(e.document(), &before, "the fill is refused at {at:?}");
+        assert_eq!(e.undo_count(), steps, "no step at {at:?}");
+        click(&mut e, 50.0, 50.0);
+    }
+}
+
+#[test]
+fn the_fill_of_a_post_it_to_the_current_one_records_nothing() {
+    let mut e = fill_world();
+    select_the_post_it(&mut e);
+    let steps = e.undo_count();
+
+    // A new Post-it writes no colour, and an empty colour is read as no fill.
+    set_fill(&mut e, None);
+    set_fill(&mut e, Some(""));
+    assert_eq!(get(&e, "P").fill, None);
+    assert_eq!(e.undo_count(), steps);
+
+    // A press on the colour the note already shows adds no step and keeps the redo stack.
+    set_fill(&mut e, Some("#bfdcf5"));
+    undo(&mut e);
+    let before = e.document().clone();
+    set_fill(&mut e, None);
+    assert_eq!(e.document(), &before);
+    assert_eq!(e.redo_count(), 1);
+}
+
+#[test]
+fn the_fill_of_a_post_it_is_ignored_during_a_gesture() {
+    let mut e = fill_world();
+    select_the_post_it(&mut e);
+    let steps = e.undo_count();
+
+    down(&mut e, 760.0, 160.0, mods());
+    mv(&mut e, 800.0, 160.0);
+    set_fill(&mut e, Some("#ffd1dc"));
+    assert_eq!(get(&e, "P").fill, None);
+    up(&mut e, 800.0, 160.0);
+
+    assert_eq!(get(&e, "P").fill, None);
+    // The drag is one entry of its own.
+    assert_eq!(e.undo_count(), steps + 1);
+}
+
+#[test]
+fn the_fill_of_a_post_it_is_ignored_while_its_text_is_open() {
+    let mut e = fill_world();
+    select_the_post_it(&mut e);
+    key(&mut e, "enter", mods());
+    assert_eq!(e.editing, Some(id("P")));
+    let before = e.document().clone();
+    let steps = e.undo_count();
+
+    set_fill(&mut e, Some("#ffd1dc"));
+
+    assert_eq!(e.document(), &before);
+    assert_eq!(e.undo_count(), steps);
+    assert_eq!(get(&e, "P").fill, None);
+}
+
+#[test]
+fn the_fill_of_a_post_it_changes_the_colour_alone() {
+    let mut e = fill_world();
+    if let Some(p) = e.doc.find_mut(&id("P")) {
+        p.text = Some("**Plan**".to_owned());
+        p.angle = Some(30.0);
+    }
+    select_the_post_it(&mut e);
+    let before = get(&e, "P").clone();
+    let order = ids_in_paint_order(&e);
+
+    set_fill(&mut e, Some("#ffd1dc"));
+
+    let after = get(&e, "P");
+    assert_eq!(after.id, before.id);
+    assert_eq!(box4(after), box4(&before));
+    assert_eq!(after.angle, before.angle);
+    assert_eq!(after.text, before.text);
+    assert_eq!(after.parent, before.parent);
+    assert_eq!(after.font, before.font);
+    assert_eq!(after.text_color, before.text_color);
+    assert_eq!(after.fill.as_deref(), Some("#ffd1dc"));
+    assert_eq!(sel(&e), ["P"]);
+    assert_eq!(ids_in_paint_order(&e), order);
 }
 
 // ---------------------------------------------------------------- the Turf toolbar

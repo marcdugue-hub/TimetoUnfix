@@ -94,12 +94,32 @@ pub struct Size {
     pub h: f64,
 }
 
+/// How the fill of a kind and the fill of its shape combine when it is drawn (spec
+/// `shape-definitions`, postit-colors design D2). The drawing and the fill command read it, so no
+/// rule names the kind that takes a fill from its shape.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub enum FillSource {
+    /// The colour of the kind; a fill held by the shape is kept but never drawn (a Crew, a Forum,
+    /// a Turf, an avatar, a free text).
+    Kind,
+    /// The fill of the shape alone, and no fill when it holds none (the four Bases).
+    Shape,
+    /// The fill of the shape, or the colour of the kind while the shape holds none (the Post-it).
+    ShapeOrKind,
+}
+
 /// How a kind is drawn. Colors are CSS colors; `fill` is `None` for an outline.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 #[cfg_attr(feature = "ts", derive(Tsify))]
 #[serde(rename_all = "camelCase")]
 pub struct Style {
     pub fill: Option<&'static str>,
+    /// How the fill of the kind and the fill of its shape combine. `outline()` derives it from
+    /// `fill`: the kinds that give no fill of their own take the one of the shape, the others keep
+    /// their own. The avatar, the free text and the Post-it set it explicitly.
+    pub fill_source: FillSource,
     pub stroke: &'static str,
     pub stroke_width: f64,
     /// SVG dash pattern of the outline, or `None` for a solid line.
@@ -336,6 +356,13 @@ const fn outline(
 ) -> Style {
     Style {
         fill,
+        // A kind that builds its style with this helper and gives no fill of its own is one of the
+        // four Bases, which draw the fill of their shape (postit-colors, design D2).
+        fill_source: if fill.is_none() {
+            FillSource::Shape
+        } else {
+            FillSource::Kind
+        },
         stroke,
         stroke_width: 2.0,
         dash,
@@ -574,7 +601,18 @@ const fn avatar(
         layer: 80,
         default_size: Size { w: 20.0, h: 20.0 },
         // The disc has no outline of its own; the stroke width is the one of the selection outline.
-        style: outline(Some(WHITE), "none", None),
+        // It draws no surface of its own, so a fill given by hand stays kept and undrawn
+        // (postit-colors, design D2).
+        style: Style {
+            fill: Some(WHITE),
+            fill_source: FillSource::Kind,
+            stroke: "none",
+            stroke_width: 2.0,
+            dash: None,
+            linecap: None,
+            rim: None,
+            shadow: true,
+        },
         icon: None,
         text: Some(TextSpec {
             min_font: 8.0,
@@ -849,7 +887,19 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         primitive: Primitive::Rect,
         layer: 100,
         default_size: Size { w: 200.0, h: 200.0 },
-        style: outline(Some("#fff3a0"), "#d9c24a", None),
+        // The kind gives the default colour and the border of that colour; a fill held by the
+        // shape replaces both, so that two Post-its may carry different colours (postit-colors,
+        // design D2).
+        style: Style {
+            fill: Some("#fff3a0"),
+            fill_source: FillSource::ShapeOrKind,
+            stroke: "#d9c24a",
+            stroke_width: 2.0,
+            dash: None,
+            linecap: None,
+            rim: None,
+            shadow: true,
+        },
         icon: None,
         text: Some(TextSpec {
             min_font: 8.0,
@@ -888,9 +938,11 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         layer: 110,
         default_size: Size { w: 200.0, h: 20.8 },
         // No surface: the stroke width is the one of the selection outline. Nothing casts a
-        // shadow either: the text is its letters alone.
+        // shadow either: the text is its letters alone. A fill given by hand is kept and never
+        // drawn (postit-colors, design D2).
         style: Style {
             fill: None,
+            fill_source: FillSource::Kind,
             stroke: "none",
             stroke_width: 2.0,
             dash: None,
@@ -1394,6 +1446,41 @@ mod tests {
             let without = ["postIt", "text"].contains(&d.key) || d.family == Family::Person;
             assert_eq!(d.icon.is_none(), without, "{}", d.key);
         }
+    }
+
+    #[test]
+    fn every_kind_states_how_its_fill_and_the_fill_of_its_shape_combine() {
+        // The drawing and the fill command read the mode, never the name of a kind: exactly the
+        // four Bases take the fill of the shape alone, the Post-it takes it over its default and
+        // every other kind keeps its own colour (postit-colors, design D2).
+        for d in DEFINITIONS {
+            let expected = if d.family == Family::Base {
+                FillSource::Shape
+            } else if d.key == "postIt" {
+                FillSource::ShapeOrKind
+            } else {
+                FillSource::Kind
+            };
+            assert_eq!(d.style.fill_source, expected, "{}", d.key);
+        }
+    }
+
+    #[test]
+    fn the_outline_helper_derives_the_fill_source_from_its_fill() {
+        // A kind with no fill of its own draws the fill of its shape; a kind with one keeps it.
+        assert_eq!(outline(None, BLACK, None).fill_source, FillSource::Shape);
+        assert_eq!(
+            outline(Some("#d9d9d9"), "#bfbfbf", None).fill_source,
+            FillSource::Kind
+        );
+    }
+
+    #[test]
+    fn the_post_it_row_keeps_its_default_colors_and_takes_the_fill_of_its_shape() {
+        let post_it = get("postIt");
+        assert_eq!(post_it.style.fill, Some("#fff3a0"));
+        assert_eq!(post_it.style.stroke, "#d9c24a");
+        assert_eq!(post_it.style.fill_source, FillSource::ShapeOrKind);
     }
 
     #[test]

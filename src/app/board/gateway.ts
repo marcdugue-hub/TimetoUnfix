@@ -658,8 +658,8 @@ export class BoardGateway {
 		this.send({ type: 'setBaseKind', kind, t: performance.now() })
 	}
 
-	setBaseFill(fill: string | undefined): void {
-		this.send({ type: 'setBaseFill', fill, t: performance.now() })
+	setFill(fill: string | undefined): void {
+		this.send({ type: 'setFill', fill, t: performance.now() })
 	}
 
 	/**

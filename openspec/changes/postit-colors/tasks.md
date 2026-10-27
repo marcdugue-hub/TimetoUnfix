@@ -2,26 +2,26 @@
 
 ## 1. The model behind the fill of a Post-it, without a browser
 
-- [ ] 1.1 Write the failing Rust tests of `crates/board-model` first: the fill source of every
+- [x] 1.1 Write the failing Rust tests of `crates/board-model` first: the fill source of every
       kind (the four Bases `Shape`, the Post-it `ShapeOrKind`, every other kind `Kind`), the
       `outline()` helper deriving the source from its fill, and the Post-it row keeping its default
       `#fff3a0` and its border `#d9c24a`; run `npm run test:core` and watch them fail
-- [ ] 1.2 Implement `FillSource` in `Style`, the derivation in `outline()` and the Post-it
+- [x] 1.2 Implement `FillSource` in `Style`, the derivation in `outline()` and the Post-it
       override; make `npm run test:core` pass and `npm run lint:rust` clean
-- [ ] 1.3 Write the failing Rust tests of `crates/board-core` next: `SetFill` gives and clears the
+- [x] 1.3 Write the failing Rust tests of `crates/board-core` next: `SetFill` gives and clears the
       fill of the only selected Post-it as one history entry, refuses a Crew, a Turf, a Forum, an
       avatar and a free text, adds nothing for the fill it already holds, nothing during a gesture,
       and is swallowed while a text is open; run `npm run test:core` and watch them fail
-- [ ] 1.4 Rename `Input::SetBaseFill` to `Input::SetFill` and `Editor::set_base_fill` to
+- [x] 1.4 Rename `Input::SetBaseFill` to `Input::SetFill` and `Editor::set_base_fill` to
       `set_fill`, replace `change_shape_of_family` with one `change_shape` taking a predicate on the
       definition, and read the fill source of the definition in it; make `npm run test:core` and
       `npm run lint:rust` pass
-- [ ] 1.5 Write `src/app/colors.test.ts` first (Vitest, it fails): the six entries of the table in
+- [x] 1.5 Write `src/app/colors.test.ts` first (Vitest, it fails): the six entries of the table in
       order with the default yellow first and no hex of its own, the five other hexes, `darkerTone`
       returning the expected border of each of them, a border darker than its fill, a contrast of at
       least 7:1 with `#1f1f1f`, and no tone for a value that is not `#rrggbb`; run
       `npm run test:unit` and watch it fail
-- [ ] 1.6 Implement `POST_IT_COLORS` and `darkerTone` in `src/app/colors.ts` and make
+- [x] 1.6 Implement `POST_IT_COLORS` and `darkerTone` in `src/app/colors.ts` and make
       `npm run test:unit` pass, `src/layering.test.ts` included
 
 ## 2. The drawing of a colored Post-it (`shape-definitions` and `post-it`)
