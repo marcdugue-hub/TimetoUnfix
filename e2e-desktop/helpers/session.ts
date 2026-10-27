@@ -9,6 +9,9 @@ export interface Session extends Desktop {
 	dialogs: Dialogs
 }
 
+/** The answer "Don't Save" of the close and quit questions (design D7), for the fixture's teardown. */
+const DONT_SAVE = 1
+
 export interface StartOptions {
 	hook?: boolean
 	lang?: string
@@ -32,6 +35,10 @@ export const test = base.extend<{ start: (opts?: StartOptions) => Promise<Sessio
 			return session
 		})
 		for (const s of sessions) {
+			// The test is over. Closing the application closes its windows, and a modified document
+			// asks before it goes: the answers discard it, so that the fixture always removes the
+			// app, whatever the test left open.
+			await s.dialogs.answerMessageBox(...Array<number>(32).fill(DONT_SAVE)).catch(() => undefined)
 			await s.app.close().catch(() => undefined)
 			await s.dialogs.dispose()
 		}
@@ -102,6 +109,28 @@ export async function openThrough(
  */
 export async function closeWindow(app: ElectronApplication, page: Page): Promise<void> {
 	await (await app.browserWindow(page)).evaluate((w) => w.close())
+}
+
+/**
+ * Quits the application from its main process, as the Quit entry of the menu, the File menu of
+ * Linux and Windows, or the system asks: the questions, if any, follow this call.
+ */
+export async function quitApp(app: ElectronApplication): Promise<void> {
+	await app
+		.evaluate(({ app: instance }) => {
+			instance.quit()
+		})
+		.catch(() => undefined)
+}
+
+/** True once the application has ended: an evaluate on a closed application rejects. */
+export async function applicationEnded(app: ElectronApplication): Promise<boolean> {
+	try {
+		await app.evaluate(() => true)
+		return false
+	} catch {
+		return true
+	}
 }
 
 /**

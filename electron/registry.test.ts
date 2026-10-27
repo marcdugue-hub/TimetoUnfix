@@ -83,6 +83,27 @@ describe('Windows', () => {
 	})
 })
 
+describe('The order the windows were opened in', () => {
+	it('answers the windows it was told about in creation order', () => {
+		const windows = new Windows()
+		const first = { webContents: {} }
+		const second = { webContents: {} }
+		const third = { webContents: {} }
+		windows.opened(third.webContents)
+		windows.opened(first.webContents)
+		windows.opened(second.webContents)
+		expect(windows.inOpeningOrder([second, third, first])).toEqual([third, first, second])
+	})
+
+	it('keeps a window the shell never saw, at the end', () => {
+		const windows = new Windows()
+		const known = { webContents: {} }
+		const unknown = { webContents: {} }
+		windows.opened(known.webContents)
+		expect(windows.inOpeningOrder([unknown, known])).toEqual([known, unknown])
+	})
+})
+
 describe('The file of a window, looked up by path', () => {
 	it('answers the window that holds a path', () => {
 		const windows = new Windows()

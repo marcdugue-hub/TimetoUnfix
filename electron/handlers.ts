@@ -200,6 +200,8 @@ export function registerIpc(shellState: Shell): void {
 		const modified = parseModified(rawModified)
 		if (modified === undefined) return
 		windows.setModified(event.sender, modified)
+		// A close or a quit that pressed Save waits for this report (design D7).
+		windows.settleModified(event.sender, modified)
 		shellState.nameWindow(
 			event.sender,
 			windows.fileNameOf(event.sender),

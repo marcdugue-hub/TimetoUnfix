@@ -84,17 +84,17 @@
 
 ## 6. Close and quit ask about unsaved work (`desktop-shell`)
 
-- [ ] 6.1 Write the failing desktop tests of "Closing a modified window asks", named exactly:
+- [x] 6.1 Write the failing desktop tests of "Closing a modified window asks", named exactly:
       "Closing a modified window asks for its changes", "Save in the question writes and closes",
       "Don't Save in the question closes without writing", "Cancel in the question keeps the
       window", "Save in the question of a window without a file asks where", "Canceling the save
       dialog of the question keeps the window", "An unmodified window closes without asking"; add
       the `closeWindow` helper of `e2e-desktop/helpers/session.ts`; run the file and watch them fail
-- [ ] 6.2 Write the failing desktop tests of "Quitting with modified windows asks for each", named
+- [x] 6.2 Write the failing desktop tests of "Quitting with modified windows asks for each", named
       exactly: "Quitting with two modified windows asks for each", "Cancel on a window stops the
       quit", "Quitting without changes asks nothing"; add the `quitApp` helper (quit from the main
       process, as the system asks, and wait for the application to end or to stay); watch them fail
-- [ ] 6.3 Implement design D7 and D10: the `close` handler with the three answers, the Save path that
+- [x] 6.3 Implement design D7 and D10: the `close` handler with the three answers, the Save path that
       presses the window's own save key and waits for its next modified report (a resolver per
       window, dropped with the window), the `before-quit` walk in creation order with its Cancel, and
       the closing and quitting flags; the scenarios of 6.1 and 6.2 pass, and no close or quit opens a

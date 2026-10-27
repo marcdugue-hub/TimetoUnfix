@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { ElectronApplication } from '@playwright/test'
@@ -33,7 +33,10 @@ export interface Dialogs {
 	answerOpen(...paths: (string | null)[]): Promise<void>
 	/** The next Save dialog answers these paths (`null` cancels), one answer per call. */
 	answerSave(...paths: (string | null)[]): Promise<void>
-	/** The next message boxes answer these button indexes, one answer per call (0 by default). */
+	/**
+	 * Answers the message boxes, one button index per call. A message box with no answer yet waits
+	 * for one, so that a test can observe the window while the question is up.
+	 */
 	answerMessageBox(...answers: number[]): Promise<void>
 	/** Every Open dialog the shell showed, in order. */
 	openCalls(): Promise<DialogCall[]>
@@ -53,6 +56,8 @@ interface State {
 	openAnswers: (string | null)[]
 	saveAnswers: (string | null)[]
 	messageAnswers: number[]
+	/** The message boxes still waiting for an answer, in the order they were shown. */
+	messageWaiting: ((answer: number) => void)[]
 }
 
 declare global {
@@ -61,13 +66,30 @@ declare global {
 }
 
 /**
- * Replaces the two native dialogs of the app under test by answers the test queues, through
- * `electronApp.evaluate` (assigning `showOpenDialog` and `showSaveDialog` on the `dialog` module,
- * as decision 0017 measured). A dialog with no answer queued is canceled, and is still counted.
+ * Replaces the three native dialogs of the app under test by answers the test queues, through
+ * `electronApp.evaluate` (assigning `showOpenDialog`, `showSaveDialog` and `showMessageBox` on the
+ * `dialog` module, as decision 0017 measured). A dialog with no answer queued is canceled, and is
+ * still counted; a message box waits for its answer. Every call is also written to a file, which
+ * the test can still read once the application has quit (a test of the Quit command).
  */
 export async function stubDialogs(app: ElectronApplication): Promise<Dialogs> {
-	const dir = await mkdtemp(join(tmpdir(), 'ttufx-desktop-'))
-	await app.evaluate(({ dialog }) => {
+	const root = await mkdtemp(join(tmpdir(), 'ttufx-desktop-'))
+	const dir = join(root, 'files')
+	await mkdir(dir)
+	const record = join(root, 'dialogs.json')
+	const read = async (): Promise<Pick<State, 'open' | 'save' | 'message'>> => {
+		try {
+			return JSON.parse(await readFile(record, 'utf8'))
+		} catch {
+			return { open: [], save: [], message: [] }
+		}
+	}
+	await app.evaluate(({ dialog }, target) => {
+		// The main process keeps its own `require` here; Playwright's evaluate context has none.
+		const main = process as unknown as {
+			mainModule: { require(id: string): typeof import('node:fs') }
+		}
+		const { writeFileSync } = main.mainModule.require('node:fs')
 		const state: State = {
 			open: [],
 			save: [],
@@ -75,8 +97,14 @@ export async function stubDialogs(app: ElectronApplication): Promise<Dialogs> {
 			openAnswers: [],
 			saveAnswers: [],
 			messageAnswers: [],
+			messageWaiting: [],
 		}
 		globalThis.__ttufxDialogs = state
+		const write = () =>
+			writeFileSync(
+				target,
+				JSON.stringify({ open: state.open, save: state.save, message: state.message }),
+			)
 		const describe = (args: unknown[]): DialogCall => {
 			const options = (args.length > 1 ? args[1] : args[0]) as Record<string, unknown> | undefined
 			return {
@@ -90,11 +118,13 @@ export async function stubDialogs(app: ElectronApplication): Promise<Dialogs> {
 		const d = dialog as unknown as Record<string, unknown>
 		d.showOpenDialog = async (...args: unknown[]) => {
 			state.open.push(describe(args))
+			write()
 			const answer = state.openAnswers.shift() ?? null
 			return { canceled: answer === null, filePaths: answer === null ? [] : [answer] }
 		}
 		d.showSaveDialog = async (...args: unknown[]) => {
 			state.save.push(describe(args))
+			write()
 			const answer = state.saveAnswers.shift() ?? null
 			return { canceled: answer === null, filePath: answer ?? undefined }
 		}
@@ -110,10 +140,16 @@ export async function stubDialogs(app: ElectronApplication): Promise<Dialogs> {
 				cancelId: options?.cancelId as number | undefined,
 				noLink: options?.noLink as boolean | undefined,
 			})
-			const answer = state.messageAnswers.shift() ?? 0
-			return { response: answer, checkboxChecked: false }
+			write()
+			const queued = state.messageAnswers.shift()
+			const response =
+				queued ??
+				(await new Promise<number>((resolve) => {
+					state.messageWaiting.push(resolve)
+				}))
+			return { response, checkboxChecked: false }
 		}
-	})
+	}, record)
 	return {
 		dir,
 		answerOpen: (...paths) =>
@@ -124,18 +160,22 @@ export async function stubDialogs(app: ElectronApplication): Promise<Dialogs> {
 			app.evaluate((_electron, p) => {
 				globalThis.__ttufxDialogs?.saveAnswers.push(...p)
 			}, paths),
-		openCalls: () => app.evaluate(() => globalThis.__ttufxDialogs?.open ?? []),
-		saveCalls: () => app.evaluate(() => globalThis.__ttufxDialogs?.save ?? []),
 		answerMessageBox: (...answers) =>
 			app.evaluate((_electron, a) => {
-				globalThis.__ttufxDialogs?.messageAnswers.push(...a)
+				const state = globalThis.__ttufxDialogs
+				if (!state) return
+				state.messageAnswers.push(...a)
+				while (state.messageWaiting.length > 0 && state.messageAnswers.length > 0) {
+					state.messageWaiting.shift()?.(state.messageAnswers.shift() as number)
+				}
 			}, answers),
-		messageCalls: () => app.evaluate(() => globalThis.__ttufxDialogs?.message ?? []),
-		counts: () =>
-			app.evaluate(() => ({
-				open: globalThis.__ttufxDialogs?.open.length ?? 0,
-				save: globalThis.__ttufxDialogs?.save.length ?? 0,
-			})),
-		dispose: () => rm(dir, { recursive: true, force: true }),
+		openCalls: async () => (await read()).open,
+		saveCalls: async () => (await read()).save,
+		messageCalls: async () => (await read()).message,
+		counts: async () => {
+			const { open, save } = await read()
+			return { open: open.length, save: save.length }
+		},
+		dispose: () => rm(root, { recursive: true, force: true }),
 	}
 }

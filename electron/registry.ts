@@ -40,6 +40,14 @@ export class Windows {
 	 * path cannot become two keys.
 	 */
 	private readonly byPath = new Map<string, object>()
+	/**
+	 * The windows waiting for the next report of their modified state (design D7): the shell's close
+	 * and quit questions press Save and wait for the page to say whether the write happened.
+	 */
+	private readonly waits = new WeakMap<object, (modified: boolean) => void>()
+	/** The rank of each window in creation order: the quit asks for the windows in that order. */
+	private readonly ranks = new WeakMap<object, number>()
+	private nextRank = 0
 
 	private record(window: object): WindowRecord {
 		let record = this.records.get(window)
@@ -67,11 +75,25 @@ export class Windows {
 		return this.byPath.get(resolve(path))
 	}
 
+	/** Waits for the next report of the modified state of a window; the one wait replaces the last. */
+	expectModified(window: object, resolve: (modified: boolean) => void): void {
+		this.waits.set(window, resolve)
+	}
+
+	/** Resolves the wait of a window when it has one: every report of its page calls this. */
+	settleModified(window: object, modified: boolean): void {
+		const resolve = this.waits.get(window)
+		if (!resolve) return
+		this.waits.delete(window)
+		resolve(modified)
+	}
+
 	/** Drops what the shell remembered of a window: called when it closes (design D4). */
 	forget(window: object): void {
 		const record = this.records.get(window)
 		if (record?.path !== undefined) this.byPath.delete(resolve(record.path))
 		this.records.delete(window)
+		this.waits.delete(window)
 	}
 
 	/** The name of the file of the window, for the title it falls back to. */
@@ -100,6 +122,17 @@ export class Windows {
 	/** `null` for a document that records no language, so that the menu falls back to the host. */
 	setLanguage(window: object, language: MenuLanguage | null): void {
 		this.record(window).language = language
+	}
+
+	/** Remembers that a window was opened now: the quit asks for the windows in this order. */
+	opened(window: object): void {
+		this.ranks.set(window, this.nextRank++)
+	}
+
+	/** The windows given, in the order they were opened; an unknown one goes last. */
+	inOpeningOrder<T extends { webContents: object }>(windows: T[]): T[] {
+		const rank = (win: T) => this.ranks.get(win.webContents) ?? Number.MAX_SAFE_INTEGER
+		return [...windows].sort((a, b) => rank(a) - rank(b))
 	}
 
 	/** The modified state of the document of the window: a window that has not said is not modified. */
