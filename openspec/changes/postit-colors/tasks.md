@@ -54,53 +54,53 @@
 
 ## 3. One color choice is one undo step (`undo-redo`)
 
-- [ ] 3.1 Write the failing Playwright tests in `e2e/undo-redo.spec.ts`, named exactly: "Undo gives
+- [x] 3.1 Write the failing Playwright tests in `e2e/undo-redo.spec.ts`, named exactly: "Undo gives
       back the previous color", "Redo gives back the new color", "The current color is no step", "A
       color and a text style are separate steps" and "Undo of a color moves nothing"; run
       `npx playwright test e2e/undo-redo.spec.ts --project=chromium` and watch them fail
-- [ ] 3.2 Verify that the generalized command records one history entry per choice, that a press on
+- [x] 3.2 Verify that the generalized command records one history entry per choice, that a press on
       the current color adds none and keeps the redo stack, and that opening, closing or leaving the
       palette adds none; make the five scenarios pass
 
 ## 4. The fill of a Post-it and the text style stay apart (`text-style`)
 
-- [ ] 4.1 Write the failing Playwright tests in `e2e/text-style.spec.ts`, named exactly: "A fill
+- [x] 4.1 Write the failing Playwright tests in `e2e/text-style.spec.ts`, named exactly: "A fill
       choice keeps the font and the text color", "A text color choice keeps the fill" and "The fill
       of a Post-it is not a text color"; run
       `npx playwright test e2e/text-style.spec.ts --project=chromium` and watch them fail
-- [ ] 4.2 Verify that the two sub-menus change only their own choice, that the text color palette
+- [x] 4.2 Verify that the two sub-menus change only their own choice, that the text color palette
       keeps its twelve swatches and Automatic, and make the three scenarios pass
 
 ## 5. The color travels through the clipboard (`clipboard`)
 
-- [ ] 5.1 Write the failing Playwright tests in `e2e/clipboard.spec.ts`, named exactly: "A duplicate
+- [x] 5.1 Write the failing Playwright tests in `e2e/clipboard.spec.ts`, named exactly: "A duplicate
       keeps the color", "The copy holds the color", "A pasted Post-it keeps the color" and "A copy
       does not change the original"; run
       `npx playwright test e2e/clipboard.spec.ts --project=chromium` and watch them fail
-- [ ] 5.2 Verify that the copied record, the paste in the same window and the paste in another
+- [x] 5.2 Verify that the copied record, the paste in the same window and the paste in another
       window keep the field, and make the four scenarios pass
 
 ## 6. The color travels in the file (`document-file`)
 
-- [ ] 6.1 Write the failing Playwright tests in `e2e/document-file.spec.ts`, named exactly: "A
+- [x] 6.1 Write the failing Playwright tests in `e2e/document-file.spec.ts`, named exactly: "A
       Post-it color survives a save and an open", "A Post-it with no color writes no fill field", "A
       file without a Post-it color opens in the default yellow", "A color read from a file is kept
       and drawn" and "Saving a colored Post-it is repeatable"; run
       `npx playwright test e2e/document-file.spec.ts --project=chromium` and watch them fail
-- [ ] 6.2 Verify that the codec writes the `fill` field only when it is set, reads it back exactly,
+- [x] 6.2 Verify that the codec writes the `fill` field only when it is set, reads it back exactly,
       keeps the format version at 1 and stays byte for byte repeatable, and make the five scenarios
       pass
 
 ## 7. Undo, parity and layering
 
-- [ ] 7.1 Task of its own for undo/redo: verify with the shortcut that one color choice is undone
+- [x] 7.1 Task of its own for undo/redo: verify with the shortcut that one color choice is undone
       and redone in one step each, that the color the note already shows adds no step, and that the
       history after a palette opened and closed is the one before it
       (`npx playwright test e2e/undo-redo.spec.ts --project=chromium`)
-- [ ] 7.2 Check that no parity fixture changes: `npm run test:core` replays
+- [x] 7.2 Check that no parity fixture changes: `npm run test:core` replays
       `crates/board-core/tests/fixtures/` unchanged, and `npx playwright test e2e/replay-fixtures.spec.ts
       --project=chromium` passes without a regeneration
-- [ ] 7.3 Check the layers: `src/layering.test.ts` (no page module but the gateway reads a value of
+- [x] 7.3 Check the layers: `src/layering.test.ts` (no page module but the gateway reads a value of
       the WASM package) and `crates/board-core/tests/layering.rs` pass in `npm run test:unit` and
       `npm run test:core`
 

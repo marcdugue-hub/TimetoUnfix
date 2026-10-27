@@ -8,6 +8,7 @@ import {
 	buildTtufx,
 	chooseFill,
 	chooseLanguage,
+	choosePostItColor,
 	click,
 	createShape,
 	drag,
@@ -28,6 +29,7 @@ import {
 	openFileRefused,
 	openFileUnanswered,
 	openFillPalette,
+	openPostItColorPalette,
 	outlineOf,
 	part,
 	postIt,
@@ -1807,5 +1809,102 @@ test.describe('The parents of an opened document are recomputed', () => {
 		const first = await saveFile(opened)
 		const second = await saveFile(opened)
 		expect(Buffer.from(first.bytes).equals(Buffer.from(second.bytes))).toBe(true)
+	})
+})
+
+// ------------------------------------------ the colour of a Post-it in the file (postit-colors)
+
+test.describe('The fill of a Post-it travels in the file', () => {
+	/** The channels of a `#rrggbb`, to compare a fill and its border. */
+	function channels(hex: string): number[] {
+		return [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16))
+	}
+
+	/** Selects the Post-it P by a press at its centre. */
+	async function selectPostIt(page: Page): Promise<void> {
+		const s = await readShape(page, 'P')
+		await click(page, { x: s.x + s.w / 2, y: s.y + s.h / 2 })
+		expect(await selectedIds(page)).toEqual(['P'])
+	}
+
+	/** True when `border` is darker than `fill`, channel by channel. */
+	function isDarker(border: string, fill: string): boolean {
+		return channels(border).every((channel, i) => channel < (channels(fill)[i] ?? 0))
+	}
+
+	test('A Post-it color survives a save and an open', async ({ page }) => {
+		await fresh(page)
+		await seed(page, { shapes: [postIt('P', 300, 300, 200, 200, 'Plan')] })
+		await selectPostIt(page)
+		await choosePostItColor(page, 'blue')
+		const file = await saveFile(page)
+		expect(readTtufx(file.bytes).document.shapes[0]).toMatchObject({
+			id: 'P',
+			fill: '#bfdcf5',
+		})
+		const opened = await openFile(page, file.bytes, file.name)
+		await expect(alert(opened)).toHaveCount(0)
+		expect((await readShape(opened, 'P')).fill).toBe('#bfdcf5')
+		const body = part(opened, 'P', 'body')
+		await expect(body).toHaveAttribute('fill', '#bfdcf5')
+		expect(isDarker((await body.getAttribute('stroke')) ?? '', '#bfdcf5')).toBe(true)
+		// The palette of the new window shows the colour the file carried.
+		await selectPostIt(opened)
+		await openPostItColorPalette(opened)
+		await expect(opened.getByTestId('post-it-color-blue')).toHaveAttribute('aria-pressed', 'true')
+	})
+
+	test('A Post-it with no color writes no fill field', async ({ page }) => {
+		await fresh(page)
+		await seed(page, { shapes: [] })
+		await createShape(page, 'postIt', { x: 700, y: 500 })
+		await page.keyboard.type('Plan')
+		await page.keyboard.press('Escape')
+		const a = await saveFile(page)
+		const b = await saveFile(page)
+		const saved = readTtufx(a.bytes)
+		expect(saved.document.shapes).toHaveLength(1)
+		expect(saved.document.shapes[0]).toMatchObject({ kind: 'postIt', text: 'Plan' })
+		expect(saved.document.shapes[0]).not.toHaveProperty('fill')
+		expect(Buffer.from(a.bytes).equals(Buffer.from(b.bytes))).toBe(true)
+	})
+
+	test('A file without a Post-it color opens in the default yellow', async ({ page }) => {
+		await fresh(page)
+		const bytes = buildTtufx({
+			document: { shapes: [postIt('P', 300, 300, 200, 200, 'Plan')] },
+		})
+		const opened = await openFile(page, bytes)
+		await expect(alert(opened)).toHaveCount(0)
+		await expect(part(opened, 'P', 'body')).toHaveAttribute('fill', '#fff3a0')
+		await expect(part(opened, 'P', 'body')).toHaveAttribute('stroke', '#d9c24a')
+		const saved = await saveFile(opened)
+		expect(readTtufx(saved.bytes).document.shapes[0]).not.toHaveProperty('fill')
+	})
+
+	test('A color read from a file is kept and drawn', async ({ page }) => {
+		await fresh(page)
+		const bytes = buildTtufx({
+			document: {
+				shapes: [{ id: 'P', kind: 'postIt', x: 300, y: 300, w: 200, h: 200, fill: '#123456' }],
+			},
+		})
+		const opened = await openFile(page, bytes)
+		await expect(alert(opened)).toHaveCount(0)
+		expect((await readShape(opened, 'P')).fill).toBe('#123456')
+		const body = part(opened, 'P', 'body')
+		await expect(body).toHaveAttribute('fill', '#123456')
+		expect(isDarker((await body.getAttribute('stroke')) ?? '', '#123456')).toBe(true)
+		const saved = await saveFile(opened)
+		expect(readTtufx(saved.bytes).document.shapes[0]).toMatchObject({ fill: '#123456' })
+	})
+
+	test('Saving a colored Post-it is repeatable', async ({ page }) => {
+		await fresh(page)
+		await seed(page, { shapes: [{ ...postIt('P', 300, 300, 200, 200, 'Plan'), fill: '#bfdcf5' }] })
+		const a = await saveFile(page)
+		const b = await saveFile(page)
+		expect(Buffer.from(a.bytes).equals(Buffer.from(b.bytes))).toBe(true)
+		expect(readTtufx(a.bytes).document.shapes[0]).toMatchObject({ fill: '#bfdcf5' })
 	})
 })

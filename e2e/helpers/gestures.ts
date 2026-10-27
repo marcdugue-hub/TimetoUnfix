@@ -202,6 +202,21 @@ export async function chooseFill(page: Page, key: string): Promise<void> {
 	await page.getByTestId(`base-fill-${key}`).click()
 }
 
+/**
+ * Opens the colour palette of a selected Post-it (spec `post-it`): the Color button of its text
+ * toolbar shows the current colour and opens the six swatches.
+ */
+export async function openPostItColorPalette(page: Page): Promise<void> {
+	await page.getByTestId('post-it-color').click()
+	await page.getByTestId('post-it-color-palette').waitFor({ state: 'visible' })
+}
+
+/** Gives the selected Post-it a colour: `yellow`, `pink`, `green`, `blue`, `orange` or `grey`. */
+export async function choosePostItColor(page: Page, key: string): Promise<void> {
+	await openPostItColorPalette(page)
+	await page.getByTestId(`post-it-color-${key}`).click()
+}
+
 /** Keys held for the whole of a brush gesture, from before the press to after the release. */
 export type HeldKey = 'Shift' | 'Control' | 'Alt'
 

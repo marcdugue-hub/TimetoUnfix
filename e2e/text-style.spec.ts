@@ -6,6 +6,7 @@ import {
 	avatar,
 	base,
 	buildTtufx,
+	choosePostItColor,
 	click,
 	fontFamilyOf,
 	fontFamilyOfEditor,
@@ -656,5 +657,58 @@ test.describe('The measure and the fit follow the font', () => {
 		expect(letters.y).toBeGreaterThanOrEqual(box.y - 1)
 		expect(letters.x + letters.w).toBeLessThanOrEqual(box.x + box.width + 1)
 		expect(letters.y + letters.h).toBeLessThanOrEqual(box.y + box.height + 1)
+	})
+})
+
+test.describe('The fill color of a Post-it is chosen apart from its font and text color', () => {
+	/** The fill the page draws for the figure of a shape. */
+	async function drawnFill(page: Page, id = 'P'): Promise<string> {
+		return (await part(page, id, 'body').getAttribute('fill')) ?? ''
+	}
+
+	test('A fill choice keeps the font and the text color', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ ...postIt('P', 200, 200, 250, 250, 'Plan'), font: 'caveat', textColor: PLUM }],
+		})
+		await select(page, 'P')
+		await choosePostItColor(page, 'green')
+		await expectFamily(page, 'P', 'Caveat')
+		expect(await textColorOf(page, 'P')).toBe(rgb(PLUM))
+		const shape = await readShape(page, 'P')
+		expect(shape.font).toBe('caveat')
+		expect(shape.textColor).toBe(PLUM)
+		expect(shape.fill).toBe('#c7e9b8')
+		expect(await drawnFill(page)).toBe('#c7e9b8')
+	})
+
+	test('A text color choice keeps the fill', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 200, 200, 250, 250, 'Plan')] })
+		await select(page, 'P')
+		await choosePostItColor(page, 'blue')
+		await chooseTextColor(page, '7a487c')
+		expect(await drawnFill(page)).toBe('#bfdcf5')
+		const shape = await readShape(page, 'P')
+		expect(shape.fill).toBe('#bfdcf5')
+		expect(shape.textColor).toBe(PLUM)
+		expect(await textColorOf(page, 'P')).toBe(rgb(PLUM))
+	})
+
+	test('The fill of a Post-it is not a text color', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 200, 200, 250, 250, 'Plan')] })
+		await select(page, 'P')
+		await choosePostItColor(page, 'orange')
+		await openTextColorMenu(page)
+		// The text keeps the colour of its kind, and no text colour is written.
+		expect(await textColorOf(page, 'P')).toBe(rgb('#1f1f1f'))
+		expect((await readShape(page, 'P')).textColor).toBeUndefined()
+		expect(await pressed(page, 'color')).toEqual(['color-automatic'])
+		// Twelve swatches and Automatic, and none of them is one of the six colours of a Post-it.
+		const ids = await colorMenu(page)
+			.locator('button')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid') ?? ''))
+		expect(ids).toHaveLength(13)
+		for (const colour of ['fff3a0', 'ffd1dc', 'c7e9b8', 'bfdcf5', 'ffd8a8', 'dcdcdc']) {
+			expect(ids, colour).not.toContain(`color-${colour}`)
+		}
 	})
 })
