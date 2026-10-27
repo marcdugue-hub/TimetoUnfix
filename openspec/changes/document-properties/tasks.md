@@ -104,7 +104,7 @@ another checkout: never test against another checkout's server, and never kill i
 
 ## 7. The window title of the desktop app (`desktop-shell`)
 
-- [ ] 7.1 Write the failing tests first: `electron/window.test.ts` for `titleFor(documentTitle,
+- [x] 7.1 Write the failing tests first: `electron/window.test.ts` for `titleFor(documentTitle,
       fileName)` and the four combinations of design D6, `electron/ipc.test.ts` for the parser of the
       title (a text of at most 200 characters, or nothing) and the channel of the preload, and the
       scenarios of "The document title reaches the window title" in `e2e-desktop/windows.spec.ts`
@@ -113,7 +113,7 @@ another checkout: never test against another checkout's server, and never kill i
       "Desktop: a save keeps the document title", "Desktop: removing the title restores the file
       name", "Desktop: the shell ignores a title it cannot use"; run `npm run build` and
       `npm run test:desktop` and watch them fail
-- [ ] 7.2 Implement the preload function, the `ttufx:set-document-title` channel and its handler, the
+- [x] 7.2 Implement the preload function, the `ttufx:set-document-title` channel and its handler, the
       title of the window record in `electron/registry.ts` and the composition of
       `electron/window.ts` (design D6), and make 7.1 pass
 

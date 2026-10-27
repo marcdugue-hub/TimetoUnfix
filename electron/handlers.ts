@@ -10,7 +10,15 @@ import {
 } from 'electron'
 import { externalAddress } from './external'
 import { EXTENSION, withExtension, writeAtomic } from './files'
-import { CHANNELS, isOwnPage, MAX_FILE_BYTES, parseFile, parseMode, parseUrl } from './ipc'
+import {
+	CHANNELS,
+	isOwnPage,
+	MAX_FILE_BYTES,
+	parseFile,
+	parseMode,
+	parseTitle,
+	parseUrl,
+} from './ipc'
 import type { Tokens, Windows } from './registry'
 
 /** What the shell needs from the rest of the process: the windows' memory and how to open one. */
@@ -19,8 +27,11 @@ export interface Shell {
 	tokens: Tokens
 	/** Opens a window for a document; the page of that window pulls it. No document: a blank one. */
 	openWindow(document?: { name: string; bytes: Uint8Array }, path?: string): void
-	/** The window names itself after its file (title, and on macOS the proxy icon). */
-	nameWindow(contents: WebContents, fileName: string, path: string): void
+	/**
+	 * Names the window after the title of its document and its file (title, and on macOS the proxy
+	 * icon). A file or a path may be absent: a window without a file.
+	 */
+	nameWindow(contents: WebContents, fileName: string | undefined, path: string | undefined): void
 }
 
 const FILTERS = [{ name: 'unFIX board', extensions: [EXTENSION.slice(1)] }]
@@ -81,6 +92,7 @@ export function registerIpc(shellState: Shell): void {
 		}
 		await writeAtomic(target, file.bytes)
 		windows.setPath(event.sender, target)
+		windows.setFileName(event.sender, basename(target))
 		shellState.nameWindow(event.sender, basename(target), target)
 		return { name: basename(target) }
 	})
@@ -112,5 +124,19 @@ export function registerIpc(shellState: Shell): void {
 		if (url === null) return
 		// The system's own handler answers the user; a failure is not the page's business.
 		await shell.openExternal(url).catch(() => undefined)
+	})
+
+	// The title of the document (spec `document-properties`, design D6): the shell remembers it
+	// for the window that asked and names that window again, with its file as the fallback. A
+	// value that is neither null nor a text of at most 200 characters changes nothing.
+	handle(CHANNELS.setDocumentTitle, (event, rawTitle) => {
+		const title = parseTitle(rawTitle)
+		if (title === undefined) return
+		windows.setTitle(event.sender, title)
+		shellState.nameWindow(
+			event.sender,
+			windows.fileNameOf(event.sender),
+			windows.pathOf(event.sender),
+		)
 	})
 }

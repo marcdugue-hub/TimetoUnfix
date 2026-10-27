@@ -10,12 +10,15 @@ export const CHANNELS = {
 	newWindow: 'ttufx:new-window',
 	initialFile: 'ttufx:initial-file',
 	openExternal: 'ttufx:open-external',
+	setDocumentTitle: 'ttufx:set-document-title',
 }
 
 /** The largest file that crosses the bridge, either way. IPC copies it, so the limit is a bound. */
 export const MAX_FILE_BYTES = 256 * 1024 * 1024
 export const MAX_NAME_LENGTH = 255
 export const MAX_URL_LENGTH = 2048
+/** The longest title of a document the shell accepts (spec `document-properties`). */
+export const MAX_TITLE_LENGTH = 200
 
 const PAGE_PREFIX = 'app://ttufx/'
 
@@ -49,6 +52,16 @@ export function parseUrl(value: unknown): string | null {
 	return typeof value === 'string' && value.length > 0 && value.length <= MAX_URL_LENGTH
 		? value
 		: null
+}
+
+/**
+ * The title of a document as the page gives it (spec `document-properties`, design D6): `null`
+ * for a document without a title, a text of at most 200 characters, or `undefined` for a value
+ * the shell must ignore.
+ */
+export function parseTitle(value: unknown): string | null | undefined {
+	if (value === null) return null
+	return typeof value === 'string' && value.length <= MAX_TITLE_LENGTH ? value : undefined
 }
 
 function isBytes(value: unknown): value is Uint8Array {

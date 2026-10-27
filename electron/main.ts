@@ -64,12 +64,19 @@ function denyPermissions(): void {
 	session.defaultSession.setPermissionCheckHandler(() => false)
 }
 
-/** The title of a window names its file; on macOS the proxy icon in the title bar follows. */
-function nameWindow(contents: WebContents, fileName: string, path: string): void {
+/**
+ * The title of a window: the title of its document, else the name of its file, then the name of
+ * the application; on macOS the proxy icon in the title bar follows the file.
+ */
+function nameWindow(
+	contents: WebContents,
+	fileName: string | undefined,
+	path: string | undefined,
+): void {
 	const win = BrowserWindow.fromWebContents(contents)
 	if (!win || win.isDestroyed()) return
-	win.setTitle(titleFor(fileName))
-	if (process.platform === 'darwin') win.setRepresentedFilename(path)
+	win.setTitle(titleFor(windows.titleOf(contents), fileName))
+	if (path && process.platform === 'darwin') win.setRepresentedFilename(path)
 }
 
 const WINDOW_SIZE = { width: 1280, height: 800 }
@@ -89,7 +96,7 @@ function openWindow(document?: HandedFile, path?: string): BrowserWindow {
 	const win = new BrowserWindow({
 		...WINDOW_SIZE,
 		...cascade(from, WINDOW_SIZE, work),
-		title: titleFor(document?.name),
+		title: titleFor(undefined, document?.name),
 		useContentSize: true,
 		webPreferences: {
 			preload: join(__dirname, 'preload.js'),
@@ -104,7 +111,7 @@ function openWindow(document?: HandedFile, path?: string): BrowserWindow {
 	// The page's own <title> must not rename a window that is named for its file.
 	win.on('page-title-updated', (event) => event.preventDefault())
 	if (document) windows.prepare(win.webContents, document, path)
-	if (document && path) nameWindow(win.webContents, document.name, path)
+	if (document) nameWindow(win.webContents, document.name, path)
 	void win.loadURL(startUrl(hookAllowed(process.env, app.isPackaged)))
 	return win
 }
