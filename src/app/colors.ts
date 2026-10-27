@@ -6,6 +6,53 @@ export interface ColorSwatch {
 	nameKey: Key
 }
 
+/**
+ * One colour of the six a Post-it takes (spec `post-it`, postit-colors design D3): its fill and
+ * the key of its name in the dictionaries. The first one, Yellow, carries no hex: it is the
+ * default of the kind, written once in `crates/board-model/src/definitions.rs`, and the palette
+ * draws its swatch with the colour the definition gives.
+ */
+export interface PostItColor {
+	/** The end of its `data-testid`: `yellow`, `pink`, and so on. */
+	key: string
+	hex?: string
+	nameKey: Key
+}
+
+/**
+ * The six pastel colours of a Post-it, in the order of the palette (spec `post-it`, design D3):
+ * yellow, pink, green, blue, orange and grey. Every one leaves the text of the note, `#1f1f1f`,
+ * at a contrast of at least 11.6:1, well above the 7:1 the requirement asks for. They stay much
+ * lighter and less saturated than the solid fills of the six Crew types, so that a note is never
+ * mistaken for a Crew type, which is how a type is read (V2, `unfix/02-lire-le-schema.md`).
+ */
+export const POST_IT_COLORS: readonly PostItColor[] = [
+	{ key: 'yellow', nameKey: 'postIt.yellow' },
+	{ key: 'pink', hex: '#ffd1dc', nameKey: 'postIt.pink' },
+	{ key: 'green', hex: '#c7e9b8', nameKey: 'postIt.green' },
+	{ key: 'blue', hex: '#bfdcf5', nameKey: 'postIt.blue' },
+	{ key: 'orange', hex: '#ffd8a8', nameKey: 'postIt.orange' },
+	{ key: 'grey', hex: '#dcdcdc', nameKey: 'postIt.grey' },
+]
+
+/** How much of each channel of a fill the border of a Post-it keeps (design D4). */
+const DARKER = 0.8
+const SIX_DIGIT_HEX = /^#[0-9a-f]{6}$/i
+
+/**
+ * The border of a Post-it drawn in `fill` (spec `post-it`, postit-colors design D4): each channel
+ * of a `#rrggbb` multiplied by 0.8 and rounded, the same step as the placeholder pair of the kind
+ * (1.58:1 between the border and its fill). A value the page cannot read as a six-digit hex (a
+ * named CSS colour written by hand) has no tone: the drawing then keeps the border of the kind.
+ */
+export function darkerTone(fill: string): string | undefined {
+	if (!SIX_DIGIT_HEX.test(fill)) return undefined
+	const channels = [1, 3, 5].map((i) =>
+		Math.round(Number.parseInt(fill.slice(i, i + 2), 16) * DARKER),
+	)
+	return `#${channels.map((c) => c.toString(16).padStart(2, '0')).join('')}`
+}
+
 /** The white a disc defaults to, and what a pick of White clears the field to (icon-discs, design D1). */
 export const WHITE = '#ffffff'
 

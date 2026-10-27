@@ -351,6 +351,26 @@ test.describe('Kinds are drawn from their definition', () => {
 		await expect(rect).toHaveAttribute('stroke', '#d9c24a')
 		expect(Number((await rect.getAttribute('rx')) ?? 0)).toBe(0)
 	})
+
+	test('A Post-it is drawn with the fill of its shape', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{ id: 'P', kind: 'postIt', x: 300, y: 300, w: 200, h: 200, fill: '#ffd1dc' },
+				postIt('Q', 600, 300, 200, 200),
+			],
+		})
+		const filled = part(page, 'P', 'body')
+		await expect(filled).toHaveAttribute('fill', '#ffd1dc')
+		// The border of a coloured note is a tone of its fill, darker than it.
+		const stroke = (await filled.getAttribute('stroke')) ?? ''
+		const channels = (hex: string) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16))
+		channels(stroke).forEach((channel, i) => {
+			expect(channel).toBeLessThan(channels('#ffd1dc')[i] ?? 0)
+		})
+		// A note with no colour keeps the pair of its kind.
+		await expect(part(page, 'Q', 'body')).toHaveAttribute('fill', '#fff3a0')
+		await expect(part(page, 'Q', 'body')).toHaveAttribute('stroke', '#d9c24a')
+	})
 })
 
 test.describe('The Base keeps its ellipse in any box', () => {

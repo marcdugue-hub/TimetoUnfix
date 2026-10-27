@@ -174,10 +174,14 @@ pub enum Input {
     /// for the type the Turf already has. The old `turf` kind is converted by it.
     #[serde(rename_all = "camelCase")]
     SetTurfKind { kind: String, t: f64 },
-    /// The fill of the only selected Base: a color, or no fill when absent or empty. Same rules as
-    /// the kind.
+    /// The fill of the only selected shape whose kind takes it from the shape (spec `post-it`,
+    /// base-toolbar design D1, postit-colors design D1): the fill of a Base, and the colour of a
+    /// Post-it. Its value is a color, or no fill when absent or empty; the fill source of the
+    /// definition decides which kinds accept it (postit-colors, design D2). One history entry;
+    /// nothing for another kind, for two shapes, for a gesture in progress, during an open text,
+    /// or for the fill the shape already holds.
     #[serde(rename_all = "camelCase")]
-    SetBaseFill {
+    SetFill {
         #[serde(default)]
         fill: Option<String>,
         t: f64,

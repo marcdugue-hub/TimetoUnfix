@@ -7,6 +7,7 @@ import {
 	bar,
 	base,
 	buildTtufx,
+	choosePostItColor,
 	click,
 	copiedFragment,
 	copiedText,
@@ -1809,5 +1810,72 @@ test.describe('Copy, paste and duplicate carry the whole tree', () => {
 		expect(twice).toHaveLength(3)
 		const last = twice.find((s) => s.parent === 'f' || s.parent === pasted[0]?.id)
 		expect(last).toBeDefined()
+	})
+})
+
+// --------------------------------------------- the color of a Post-it in a copy (postit-colors)
+
+test.describe('A copy keeps the color of a Post-it', () => {
+	/** The centre of a shape, in document units, as the gesture helpers take it. */
+	async function centreOf(page: import('@playwright/test').Page, id: string) {
+		const s = await readShape(page, id)
+		return { x: s.x + s.w / 2, y: s.y + s.h / 2 }
+	}
+
+	test('A duplicate keeps the color', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ ...postIt('P', 300, 200, 200, 200, 'Plan'), fill: '#c7e9b8' }],
+		})
+		await click(page, await centreOf(page, 'P'))
+		expect(await selectedIds(page)).toEqual(['P'])
+		await duplicateShortcut(page)
+		const notes = (await readShapes(page)).filter((s) => s.kind === 'postIt')
+		expect(notes).toHaveLength(2)
+		for (const note of notes) expect(note.fill).toBe('#c7e9b8')
+		const copy = notes.find((s) => s.id !== 'P')
+		expect(copy).toBeDefined()
+		await expect(part(page, copy?.id ?? '', 'body')).toHaveAttribute('fill', '#c7e9b8')
+	})
+
+	test('The copy holds the color', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ ...postIt('P', 300, 200, 200, 200, 'Plan'), fill: '#bfdcf5' }],
+		})
+		await click(page, await centreOf(page, 'P'))
+		expect(await selectedIds(page)).toEqual(['P'])
+		await copyShortcut(page)
+		const fragment = await copiedFragment(page)
+		expect(fragment?.shapes[0]?.fill).toBe('#bfdcf5')
+		expect((await copiedText(page)) ?? '').toContain('"fill":"#bfdcf5"')
+	})
+
+	test('A pasted Post-it keeps the color', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ ...postIt('P', 300, 200, 200, 200, 'Plan'), fill: '#ffd1dc' }],
+		})
+		await click(page, await centreOf(page, 'P'))
+		await copyShortcut(page)
+		await click(page, { x: 900, y: 600 })
+		const before = await readShapes(page)
+		await hover(page, { x: 900, y: 600 })
+		await pasteShortcut(page)
+		const pasted = (await readShapes(page)).find((s) => !before.some((b) => b.id === s.id))
+		expect(pasted?.fill).toBe('#ffd1dc')
+		await expect(part(page, pasted?.id ?? '', 'body')).toHaveAttribute('fill', '#ffd1dc')
+	})
+
+	test('A copy does not change the original', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 300, 200, 200, 200, 'Plan')] })
+		await click(page, await centreOf(page, 'P'))
+		await duplicateShortcut(page)
+		const copy = (await readShapes(page)).find((s) => s.id !== 'P')
+		expect(copy).toBeDefined()
+		await click(page, await centreOf(page, copy?.id ?? ''))
+		expect(await selectedIds(page)).toEqual([copy?.id])
+		await choosePostItColor(page, 'grey')
+		expect((await readShape(page, copy?.id ?? '')).fill).toBe('#dcdcdc')
+		expect((await readShape(page, 'P')).fill).toBeUndefined()
+		await expect(part(page, 'P', 'body')).toHaveAttribute('fill', '#fff3a0')
+		await expect(part(page, 'P', 'body')).toHaveAttribute('stroke', '#d9c24a')
 	})
 })

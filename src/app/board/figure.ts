@@ -1,4 +1,5 @@
 import type { Avatar, AvatarSpec, IconSpec, ShapeDef } from '../../core-pkg/board'
+import { darkerTone } from '../colors'
 import { iconNode } from '../icons'
 import { pictogramColor } from '../icons/contrast'
 import { faceNode, hasFace } from '../icons/faces'
@@ -58,7 +59,10 @@ function scaled(dash: string, k: number): string {
 /**
  * The figure of a kind in a box of `w` by `h`, as the elements to put in a group, back to front.
  * A selected shape is drawn as the blue outline alone. `scale` shrinks the lines and the dashes
- * for a tile, so that a small drawing keeps the look of its pattern.
+ * for a tile, so that a small drawing keeps the look of its pattern. `fill` is the fill the shape
+ * holds, read only by a kind that takes it from the shape (the Post-it): its figure is then filled
+ * with it, and bordered with a tone of it slightly darker (spec `shape-definitions`, postit-colors
+ * design D2 and D4). A tile passes nothing, so it shows the defaults of its kind.
  */
 export function figure(
 	def: ShapeDef | undefined,
@@ -66,6 +70,7 @@ export function figure(
 	h: number,
 	selected: boolean,
 	scale = 1,
+	fill?: string,
 ): SVGElement[] {
 	if (!def) return []
 	const { style } = def
@@ -82,6 +87,10 @@ export function figure(
 	// visible, and the selection outline while it is selected (free-text, design D5). Read from
 	// the style, not from the key, so the palette tile can show it too.
 	if (style.fill === undefined && style.stroke === 'none' && !style.rim) return []
+	// The fill of the shape replaces the pair of the kind, and its border follows the fill. A fill
+	// the tone cannot be computed from keeps the border of the kind (design D4).
+	const held = style.fillSource === 'shapeOrKind' && fill !== undefined && fill !== ''
+	const tone = held ? darkerTone(fill) : undefined
 	if (style.rim) {
 		// The double outline of a Forum (V7): the pastel rim under, then the card that hides the
 		// inside half of it, then the black line on the edge, so that the black is the inner line.
@@ -100,8 +109,8 @@ export function figure(
 	}
 	const body = primitive(def, w, h, {
 		...base,
-		stroke: style.stroke,
-		fill: style.fill ?? 'none',
+		stroke: tone ?? style.stroke,
+		fill: (held ? fill : style.fill) ?? 'none',
 		...(style.dash && { 'stroke-dasharray': scaled(style.dash, scale) }),
 		...(style.linecap && { 'stroke-linecap': style.linecap }),
 	})

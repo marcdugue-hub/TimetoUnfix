@@ -375,7 +375,7 @@ impl Editor {
                     | Input::SetAvatarLead { .. }
                     | Input::SetBaseKind { .. }
                     | Input::SetTurfKind { .. }
-                    | Input::SetBaseFill { .. }
+                    | Input::SetFill { .. }
                     | Input::SetIconFill { .. }
                     | Input::EditSelection { .. }
                     | Input::DeleteSelection { .. }
@@ -436,7 +436,7 @@ impl Editor {
             Input::SetAvatarLead { lead, .. } => self.set_avatar_lead(lead),
             Input::SetBaseKind { kind, .. } => self.set_base_kind(kind),
             Input::SetTurfKind { kind, .. } => self.set_turf_kind(kind),
-            Input::SetBaseFill { fill, .. } => self.set_base_fill(fill),
+            Input::SetFill { fill, .. } => self.set_fill(fill),
             Input::SetIconFill { fill, .. } => self.set_icon_fill(fill),
             Input::SetFont {
                 font, min_height, ..

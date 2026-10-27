@@ -9,6 +9,7 @@ import {
 	base,
 	chooseFill,
 	chooseLanguage,
+	choosePostItColor,
 	click,
 	copyShortcut,
 	createShape,
@@ -2081,5 +2082,99 @@ test.describe('Moving, resizing and resetting a text box are undo steps', () => 
 		expect((await readShape(page, 'C')).textBox).toEqual(box)
 		await undo(page)
 		expect((await readShape(page, 'C')).textBox).toBeUndefined()
+	})
+})
+
+test.describe('Changing the color of a Post-it is one undo step', () => {
+	/** Selects the Post-it P by a press at its centre. */
+	async function selectPostIt(page: Page): Promise<void> {
+		await click(page, { x: 400, y: 400 })
+		expect(await selectedIds(page)).toEqual(['P'])
+	}
+
+	/** The fill and the border the page draws for the figure of the Post-it. */
+	async function drawn(page: Page): Promise<{ fill: string; stroke: string }> {
+		const body = part(page, 'P', 'body')
+		return {
+			fill: (await body.getAttribute('fill')) ?? '',
+			stroke: (await body.getAttribute('stroke')) ?? '',
+		}
+	}
+
+	test.beforeEach(async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 300, 300, 200, 200, 'Plan')] })
+	})
+
+	test('Undo gives back the previous color', async ({ page }) => {
+		await selectPostIt(page)
+		await choosePostItColor(page, 'pink')
+		expect((await readShape(page, 'P')).fill).toBe('#ffd1dc')
+		await undo(page)
+		expect((await readShape(page, 'P')).fill).toBeUndefined()
+		expect(await drawn(page)).toEqual({ fill: '#fff3a0', stroke: '#d9c24a' })
+	})
+
+	test('Redo gives back the new color', async ({ page }) => {
+		await selectPostIt(page)
+		await choosePostItColor(page, 'green')
+		await undo(page)
+		expect((await readShape(page, 'P')).fill).toBeUndefined()
+		await redo(page)
+		expect((await readShape(page, 'P')).fill).toBe('#c7e9b8')
+		expect((await drawn(page)).fill).toBe('#c7e9b8')
+	})
+
+	test('The current color is no step', async ({ page }) => {
+		await seed(page, { shapes: [] })
+		await armTool(page, 'postIt')
+		await click(page, { x: 700, y: 500 })
+		await page.keyboard.press('Escape')
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		await page.getByTestId('post-it-color').click()
+		await page.getByTestId('post-it-color-yellow').click()
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		await undo(page)
+		expect(await readShapes(page)).toEqual([])
+	})
+
+	test('A color and a text style are separate steps', async ({ page }) => {
+		await selectPostIt(page)
+		await choosePostItColor(page, 'green')
+		await page.getByTestId('text-font').click()
+		await page.getByTestId('font-caveat').click()
+		expect((await readShape(page, 'P')).font).toBe('caveat')
+		expect(await readHistory(page)).toEqual({ undo: 2, redo: 0 })
+		await undo(page)
+		// The first undo gives the system font back, and keeps the colour.
+		expect((await readShape(page, 'P')).font).toBeUndefined()
+		expect(await fontFamilyOf(page, 'P')).toBe(SYSTEM_STACK)
+		expect((await readShape(page, 'P')).fill).toBe('#c7e9b8')
+		await undo(page)
+		// The second gives the previous colour back.
+		expect((await readShape(page, 'P')).fill).toBeUndefined()
+		expect((await drawn(page)).fill).toBe('#fff3a0')
+	})
+
+	test('Undo of a color moves nothing', async ({ page }) => {
+		await seed(page, {
+			shapes: [postIt('P', 300, 300, 200, 200, 'Plan'), turf('T', 600, 100, 200, 100)],
+		})
+		await selectPostIt(page)
+		const before = await readShape(page, 'P')
+		const other = await readShape(page, 'T')
+		await choosePostItColor(page, 'blue')
+		expect((await readShape(page, 'P')).fill).toBe('#bfdcf5')
+		await undo(page)
+		const after = await readShape(page, 'P')
+		expect(after).toMatchObject({
+			x: before.x,
+			y: before.y,
+			w: before.w,
+			h: before.h,
+			text: before.text,
+		})
+		expect(after.fill).toBeUndefined()
+		expect(await drawn(page)).toEqual({ fill: '#fff3a0', stroke: '#d9c24a' })
+		expect(await readShape(page, 'T')).toEqual(other)
 	})
 })
