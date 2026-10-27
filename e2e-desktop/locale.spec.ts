@@ -1,7 +1,19 @@
 import type { ElectronApplication, Page } from '@playwright/test'
-import { readDocument } from '../e2e/helpers'
+import { base, dragShapeBy, readDocument, readHistory, readShapes } from '../e2e/helpers'
 import { menuItems } from './helpers/menu'
-import { expect, openThrough, test, writeDoc } from './helpers/session'
+import {
+	applicationEnded,
+	closeWindow,
+	expect,
+	modifyWindow,
+	openThrough,
+	press,
+	quitApp,
+	savedShapes,
+	test,
+	titleOf,
+	writeDoc,
+} from './helpers/session'
 
 const IDS = ['open', 'save', 'saveAs', 'undo', 'redo', 'duplicate']
 
@@ -151,5 +163,107 @@ test.describe('The menu follows the language of the document of the focused wind
 		// Moving the focus changed neither document.
 		expect((await readDocument(first)).language).toBe('fr')
 		expect((await readDocument(second)).language).toBe('en')
+	})
+})
+
+/** A press on the left edge of the Base `A`, away from its members and from its handles. */
+const A_OUTLINE = { x: 100, y: 200 }
+/** A press on the left edge of the Base `B`. */
+const B_OUTLINE = { x: 500, y: 200 }
+
+const FRENCH_QUESTION = 'Voulez-vous enregistrer les modifications ?'
+const FRENCH_ANSWERS = ['Enregistrer', 'Ne pas enregistrer', 'Annuler']
+const ENGLISH_QUESTION = 'Do you want to save the changes?'
+const ENGLISH_ANSWERS = ['Save', "Don't Save", 'Cancel']
+
+test.describe('The dialogs of the shell speak the language of the window', () => {
+	test('A French host asks in French', async ({ start }) => {
+		const s = await start({ lang: 'fr' })
+		await modifyWindow(s.page)
+		const title = await titleOf(s.app, s.page)
+		await closeWindow(s.app, s.page)
+
+		await expect.poll(() => s.dialogs.messageCalls()).toHaveLength(1)
+		const [call] = await s.dialogs.messageCalls()
+		expect(call.message).toBe(FRENCH_QUESTION)
+		expect(call.buttons).toEqual(FRENCH_ANSWERS)
+		// The question names the window with the title the window shows.
+		expect(call.detail).toBe(title)
+		await s.dialogs.answerMessageBox(1)
+		await expect.poll(() => s.app.windows()).toHaveLength(0)
+	})
+
+	test('The question follows the language of the document', async ({ start }) => {
+		const s = await start({ lang: 'fr' })
+		await chooseLanguageIn(s.page, 'English')
+		await modifyWindow(s.page)
+		await closeWindow(s.app, s.page)
+
+		await expect.poll(() => s.dialogs.messageCalls()).toHaveLength(1)
+		const [call] = await s.dialogs.messageCalls()
+		expect(call.message).toBe(ENGLISH_QUESTION)
+		expect(call.buttons).toEqual(ENGLISH_ANSWERS)
+		await s.dialogs.answerMessageBox(1)
+		await expect.poll(() => s.app.windows()).toHaveLength(0)
+	})
+
+	test('The refusal of a file in use follows the language of the window', async ({ start }) => {
+		// An English host, so that the French message can only come from the document of the window.
+		const s = await start({ lang: 'en-US' })
+		const french = await writeDoc(s.dialogs.dir, 'french.ttufx', {
+			document: { shapes: [base('A', 100, 100)], language: 'fr' },
+		})
+		const other = await writeDoc(s.dialogs.dir, 'other.ttufx', {
+			document: { shapes: [base('B', 500, 100)] },
+		})
+		const first = await openThrough(s, s.page, french)
+		await openThrough(s, first, other)
+		await dragShapeBy(first, 'A', { x: 80, y: 0 }, A_OUTLINE)
+
+		await s.dialogs.answerSave(other)
+		await press(first, 'saveAs')
+
+		await expect.poll(() => s.dialogs.messageCalls()).toHaveLength(1)
+		const [call] = await s.dialogs.messageCalls()
+		expect(call).toMatchObject({
+			message: 'Ce fichier est ouvert dans une autre fenêtre.',
+			detail: 'other.ttufx',
+			buttons: ['OK'],
+		})
+	})
+
+	test('Two windows ask in their own language as the quit goes', async ({ start }) => {
+		// A German host gives the English words, so only the first window's document makes it French.
+		const s = await start({ lang: 'de' })
+		const french = await writeDoc(s.dialogs.dir, 'french.ttufx', {
+			document: { shapes: [base('A', 100, 100)], language: 'fr' },
+		})
+		const english = await writeDoc(s.dialogs.dir, 'english.ttufx', {
+			document: { shapes: [base('B', 500, 100)], language: 'en' },
+		})
+		const first = await openThrough(s, s.page, french)
+		const second = await openThrough(s, first, english)
+		await dragShapeBy(first, 'A', { x: 80, y: 0 }, A_OUTLINE)
+		await dragShapeBy(second, 'B', { x: 80, y: 0 }, B_OUTLINE)
+		const shapes = [await readShapes(first), await readShapes(second)]
+		const histories = [await readHistory(first), await readHistory(second)]
+
+		// Both answers discard, so the files show that no dialog touched a document.
+		await s.dialogs.answerMessageBox(1, 1)
+		await quitApp(s.app)
+
+		await expect.poll(() => applicationEnded(s.app)).toBe(true)
+		const calls = await s.dialogs.messageCalls()
+		expect(calls.map((c) => c.message)).toEqual([FRENCH_QUESTION, ENGLISH_QUESTION])
+		expect(calls[0]?.buttons).toEqual(FRENCH_ANSWERS)
+		expect(calls[1]?.buttons).toEqual(ENGLISH_ANSWERS)
+		// The document, the file and the history of neither window changed with its dialog.
+		expect((await savedShapes(french))?.length).toBe(1)
+		expect((await savedShapes(english))?.length).toBe(1)
+		expect(histories).toEqual([
+			{ undo: 1, redo: 0 },
+			{ undo: 1, redo: 0 },
+		])
+		expect(shapes.map((shapes) => shapes.length)).toEqual([1, 1])
 	})
 })

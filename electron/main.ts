@@ -5,7 +5,7 @@ import { CSP } from './csp'
 import { registerIpc } from './handlers'
 import { APP_ORIGIN, hookAllowed, startUrl } from './hook'
 import { keyFor } from './keys'
-import { labelsFor, localeTag } from './labels'
+import { LABELS, localeTag, type MenuLabels, menuLanguage } from './labels'
 import { installMenu, refreshMenu } from './menu'
 import { fileForPath, mimeOf } from './paths'
 import { type HandedFile, Tokens, Windows } from './registry'
@@ -101,11 +101,12 @@ let quitting = false
 let asking = false
 
 /**
- * The words of the dialogs of a window. The shell never imports `src/i18n/`; the language of the
- * document of the window is added with the requirement of `i18n` (design D10).
+ * The words of the dialogs of a window (spec `i18n`, design D10): the language that the document
+ * of the window records, and the locale of the host when it records none. The shell never imports
+ * `src/i18n/`.
  */
-function dialogLabels(contents: WebContents) {
-	return labelsFor(app.getLocale())
+function dialogLabels(contents: WebContents): MenuLabels {
+	return LABELS[menuLanguage(app.getLocale(), windows.languageOf(contents))]
 }
 
 /**

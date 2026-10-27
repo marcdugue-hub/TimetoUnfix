@@ -22,7 +22,7 @@ import {
 	parseTitle,
 	parseUrl,
 } from './ipc'
-import { labelsFor } from './labels'
+import { LABELS, menuLanguage } from './labels'
 import type { Tokens, Windows } from './registry'
 import { bringToFront } from './window'
 
@@ -128,7 +128,9 @@ export function registerIpc(shellState: Shell): void {
 		// "canceled", so the document stays modified and no page alert is raised.
 		const held = liveHolder(windows, target, event.sender)
 		if (held) {
-			const labels = labelsFor(app.getLocale())
+			// The message speaks the language of the document of the window that asked (spec
+			// `i18n`, design D10): the shell remembers that language for the window.
+			const labels = LABELS[menuLanguage(app.getLocale(), windows.languageOf(event.sender))]
 			const options = {
 				type: 'warning' as const,
 				message: labels.fileInUse,

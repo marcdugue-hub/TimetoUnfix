@@ -102,13 +102,13 @@
 
 ## 7. The language of the dialogs (`i18n`)
 
-- [ ] 7.1 Write the failing desktop tests of "The dialogs of the shell speak the language of the
+- [x] 7.1 Write the failing desktop tests of "The dialogs of the shell speak the language of the
       window" in `e2e-desktop/locale.spec.ts`, named exactly: "A French host asks in French", "The
       question follows the language of the document", "The refusal of a file in use follows the
       language of the window", "Two windows ask in their own language as the quit goes"; run
       `npx playwright test -c playwright.desktop.config.ts e2e-desktop/locale.spec.ts` and watch them
       fail
-- [ ] 7.2 Implement the rest of design D10: the dialog language taken from `menuLanguage` with the
+- [x] 7.2 Implement the rest of design D10: the dialog language taken from `menuLanguage` with the
       document's language of the window and the host locale as the fallback, the title of the window
       as the question's detail and the file name as the refusal's detail; the scenarios of 7.1 pass,
       and no key is added to `src/i18n/en.ts` or `fr.ts`
