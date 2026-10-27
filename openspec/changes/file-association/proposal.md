@@ -36,10 +36,9 @@ holding documents behaves on that system.
   decision record.
 - Nothing new is written in the document or in the `.ttufx` file: the recent list belongs to the
   shell, and the format version stays 1.
-- **BREAKING** for the Windows install model, not for any document: the association is registered
-  under the machine's classes, so the one-click NSIS installer becomes per-machine and asks for the
-  administrator once, for every user of the machine, instead of the per-user install of decision
-  0019. The package, the documents and the other systems are unchanged.
+- The Windows install model does not change: the NSIS macro of electron-builder registers the type
+  under the classes of the install context (`SHELL_CONTEXT`), which is the current user for the
+  per-user install of decision 0019. The installer stays per-user and asks for no administrator.
 
 ## Capabilities
 
@@ -71,8 +70,8 @@ menu and of the messages to `i18n`.
   their words in `electron/labels.ts`; the path filter of the launch arguments. No new function of
   the preload, no new page API.
 - **Package** (`electron-builder.yml`): a `fileAssociations` entry with the extension, the mime type,
-  the role and the icon of `build/`, and `nsis.perMachine` (the Windows association needs it); the
-  README's install and association section; decision 0019 amended, a new decision record.
+  the role and the icon of `build/` (`nsis.perMachine` stays `false`); the README's install and
+  association section; decision 0019 amended for the macOS life cycle, a new decision record.
 - **Tests**: new Playwright desktop specs (a path in the launch arguments, a second instance, a
   simulated `open-file`, the recent menu after Open and Save, a missing recent file, the macOS
   lifecycle), new Vitest tests for the recent list, the launch-argument filter, the blank-window rule

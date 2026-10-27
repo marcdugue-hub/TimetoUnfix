@@ -83,14 +83,14 @@ the only field that macOS does not carry into the bundle. The icon is the applic
 missing. No second mechanism (`extendInfo`, `mac.fileAssociations`, a `mime.types` package) is added,
 so the declaration has one source.
 
-**Windows costs the per-user install.** electron-builder's documentation is explicit: file
-associations on the NSIS target work only with `nsis.perMachine: true`, because the entries are
-written under the machine's classes. The brief asks for the association on Windows, so
-`nsis.perMachine` becomes `true` and the one-click installer asks for the administrator once, for all
-users of the machine; `oneClick` stays. This changes the install model that decision 0019 chose
-(per-user, no administrator rights) and the new decision record amends it. The alternative — writing
-`HKCU\Software\Classes` from the application on its first run — would be a second mechanism for the
-same declaration, outside electron-builder, and is rejected.
+**Windows keeps the per-user install.** The `APP_ASSOCIATE` macro of electron-builder
+(`node_modules/app-builder-lib/templates/nsis/include/FileAssociation.nsh`) writes the entries under
+`SHELL_CONTEXT`, which follows the install mode: `HKCU\Software\Classes` for a per-user install, and
+the machine's classes only for a per-machine one (the header of the file documents both layouts).
+`nsis.perMachine` therefore stays `false`, the one-click installer asks for no administrator, and the
+install model of decision 0019 does not change. The coordinator checked this in the installed
+electron-builder; the packaged Windows installer is not run on this machine, so the owner confirms on
+a Windows machine that a double click opens a `.ttufx` after a per-user install.
 
 Known limit on Linux: the deb registers the mime type and its glob; an AppImage carries the type in
 its desktop entry but no mime database entry, so a copied AppImage may still need "Open with…" once.
@@ -240,10 +240,9 @@ must still be closed through `app.close()` (which calls `app.quit()`), which it 
   convenience list, never in the document, never in a `.ttufx`, and the "Clear menu" entry empties it.
 - **A moved or renamed file leaves a stale entry.** Choosing it reports it and removes it.
 - **Windows labels and `&`**: doubling the character keeps a file name intact in the menu.
-- **The Windows installer asks for the administrator** (`nsis.perMachine`, see D2): the association
-  needs it, and a per-user install would not register the type. The README says it, and the decision
-  record amends 0019; the owner may prefer the per-user install without an association on Windows,
-  which would be a one-line revert of the NSIS setting and of the specification.
+- **The Windows association is not run here.** The per-user install writes the type under the
+  current user's classes (D2); no installer is executed on this machine, so the README names it as
+  to be checked on a Windows machine, and a Vitest check pins `nsis.perMachine: false`.
 - **Linux association on a copied AppImage**: the deb registers the mime type; an AppImage may need
   "Open with…" once. The README says how to make the app the default of the type.
 - **A real Dock click is not automated**: the `activate` event is emitted from the main process, which

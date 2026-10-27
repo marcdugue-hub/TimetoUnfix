@@ -30,12 +30,13 @@
       `CFBundleDocumentTypes`, no `mimeTypes`, no per-platform `fileAssociations`), and that no icon
       path points at a missing file; run `npm run test:unit` and watch it fail
 - [ ] 2.2 Implement design D2: the `fileAssociations` entry of `electron-builder.yml`, and
-      `nsis.perMachine: true` (the association cannot be registered by a per-user installer, see the
-      design); `npm run test:unit` passes, and `npm run package -- --dir` on this machine produces a
+      nothing else in the NSIS block (`nsis.perMachine` stays `false`: the macro writes under
+      `SHELL_CONTEXT`, the current user for a per-user install, see the design); a Vitest check pins
+      `perMachine: false`; `npm run test:unit` passes, and `npm run package -- --dir` on this machine produces a
       package whose `Info.plist` names `ttufx` (checked by 8.4)
 - [ ] 2.3 Document the association in the README (install section): the `.ttufx` type, how a double
-      click reaches the application on each system, the administrator the Windows installer now asks
-      for, and how to make the application the default of the type after an unsigned install
+      click reaches the application on each system (the Windows installer stays per-user, no
+      administrator), and how to make the application the default of the type after an unsigned install
 
 ## 3. The application receives the files of the system (`desktop-shell`)
 
