@@ -5,6 +5,7 @@ Defines how the user brings shapes into a document and removes them: the palette
 
 ## Requirements
 
+
 ### Requirement: Creating a shape with an armed tool
 
 The system SHALL offer a palette with one button per kind that the palette shows (see `shape-definitions`). Choosing a kind SHALL arm the creation tool for that kind and mark its button as pressed; only one tool is armed at a time, and choosing another kind replaces the armed one. Choosing the kind that is already armed SHALL disarm the tool and unmark its button, exactly as Escape does: a second press on a pressed tile SHALL leave no tool armed and SHALL create nothing. While a tool is armed, a click on the canvas SHALL create exactly one shape of that kind, centered on the pointer, with the default size of its kind, and SHALL NOT select or move whatever lies under the pointer, including a shape. A click is a press released before the pointer moved 4 screen pixels. After the creation the tool SHALL be disarmed and the new shape SHALL be the only selected shape. A press that moves 4 screen pixels or more SHALL create nothing and SHALL leave the tool armed. Escape SHALL disarm the tool without creating anything. The creation SHALL be exact at every zoom level and camera position: the center of the shape is the document point under the pointer. While the magnet is on (see `grid-snap`), the top-left corner of the created shape SHALL land on the nearest grid point instead, and the placement rule of `base-non-overlap` SHALL then apply and SHALL win over the magnet. Creating a shape SHALL be one undo step; arming, disarming and pressing a pressed tile SHALL NOT. A created Base whose place the placement rule of `base-non-overlap` changes SHALL still be one creation: it SHALL be the only selected shape, the step SHALL hold the place found, and redo SHALL give back that place without running the search again.
@@ -212,3 +213,35 @@ The system SHALL give every created shape an id that no shape of the document ha
 #### Scenario: Ids are repeatable
 - **WHEN** the same sequence of creations and deletions is played on a fresh page from the same starting document
 - **THEN** the shapes of the two documents have the same ids in the same order
+
+### Requirement: The membership of a marker
+
+The system SHALL apply the rule of "Membership of a created shape" and of "The parent of a shape is recomputed when a move ends" to a Base drawn as a marker (see `base-marker`) with the role that the mode gives it: a marker is contained, so it SHALL take the topmost container drawn below it whose outline holds its centre — a Base, a Turf, a Crew or a Forum — and it SHALL follow that container when the container moves. A marker SHALL NOT be a container, so a shape whose centre lies on a marker SHALL take the container below it as its parent. A Base SHALL take the parent its mode gives it when it becomes a marker, and its place in the paint order SHALL be the one of the marker then, in the same undo step as the size change (see `undo-redo`). A Base grown back SHALL be a container again, shall take the parent of a Base, and SHALL contain the shapes drawn on it, without taking back the shapes it had before it became a marker.
+
+#### Scenario: A Base shrunk into a marker takes the container under it as parent
+- **WHEN** an empty Base lies inside a Turf and the user shrinks it under the threshold, then drags the Turf
+- **THEN** the marker has the Turf as its parent and moves with it
+
+#### Scenario: A marker dropped on a Base follows it
+- **WHEN** the user drags a marker whose centre lies on another Base and then drags that Base
+- **THEN** the marker has that Base as its parent and moves with it
+
+#### Scenario: A marker dropped on a Turf follows it
+- **WHEN** the user drags a marker whose centre lies on a Turf and then drags the Turf
+- **THEN** the marker has the Turf as its parent and moves with it
+
+#### Scenario: A marker dropped on a Crew follows it
+- **WHEN** the user drags a marker whose centre lies on a Governance Crew and then drags the Crew
+- **THEN** the marker has the Crew as its parent and moves with it
+
+#### Scenario: A marker dropped on a Forum follows it
+- **WHEN** the user drags a marker whose centre lies on a Forum and then drags the Forum
+- **THEN** the marker has the Forum as its parent and moves with it
+
+#### Scenario: A shape created on a marker belongs to the container below
+- **WHEN** a marker lies inside a Base and the user creates a Crew bar whose centre lies on the marker
+- **THEN** the Crew bar has the Base as its parent and not the marker
+
+#### Scenario: A Base grown back contains again
+- **WHEN** a marker inside a Turf is grown back into a Base and the user creates a Crew bar whose centre lies on it
+- **THEN** the Crew bar has the Base as its parent
