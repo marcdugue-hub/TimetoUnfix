@@ -5,12 +5,18 @@
 
 use board_model::{Shape, ShapeId, TextPlacement, definition};
 
-use super::resizing::HANDLE_HIT;
 use super::{DRAG_DISTANCE, Editor, Gesture, MovingTextBox, Pointing, ResizingTextBox};
+use crate::delta::TextBoxView;
 use crate::geometry::Pt;
 use crate::history::{Entry, Op};
 use crate::resize::Handle;
 use crate::textbox;
+
+/// How near, in screen pixels, a press must be to a handle of a text box to resize it: the side of
+/// the handle drawn for it (`HANDLE_SIZE` of the scene), and the distance at which a press becomes
+/// a drag. A box may be one line high (10.4 document units), and its middle must stay a press on
+/// the box that moves it, not a resize that would do nothing.
+const TEXT_HANDLE_HIT: f64 = 4.0;
 
 /// True when `p` lies in the axis-aligned rectangle of a shape's text box.
 fn inside(shape: &Shape, rect: crate::resize::Rect, p: Pt) -> bool {
@@ -19,6 +25,28 @@ fn inside(shape: &Shape, rect: crate::resize::Rect, p: Pt) -> bool {
 }
 
 impl Editor {
+    /// The box of a shape in document units from its origin (`text-box`, design D5): the stored
+    /// one, or the tight box of an auto label from the extent the page reported. The one place the
+    /// gestures, the hit test of a name and the delta read it.
+    pub(super) fn resolved_box(&self, shape: &Shape) -> crate::resize::Rect {
+        textbox::resolved(shape, self.extent_of(shape))
+    }
+
+    /// The box the page draws the outline and the eight handles of (design D5), when the condition
+    /// of `text_box_visible` holds.
+    pub(super) fn text_box_view(&self) -> Option<TextBoxView> {
+        let id = self.text_box_visible()?;
+        let shape = self.doc.find(id)?;
+        let rect = self.resolved_box(shape);
+        Some(TextBoxView {
+            id: id.clone(),
+            x: rect.x,
+            y: rect.y,
+            w: rect.w,
+            h: rect.h,
+        })
+    }
+
     /// The shape whose text box the editor draws, when the selection holds it alone, its text is
     /// not empty, its kind carries a box and no text is open. Session state, never a record.
     pub(super) fn text_box_visible(&self) -> Option<&ShapeId> {
@@ -49,7 +77,7 @@ impl Editor {
         if shape.text.as_deref().is_none_or(str::is_empty) || !textbox::storable(shape) {
             return false;
         }
-        let rect = textbox::resolve(shape);
+        let rect = self.resolved_box(shape);
         match definition(&shape.kind)
             .and_then(|d| d.text)
             .map(|t| t.placement)
@@ -67,7 +95,7 @@ impl Editor {
         let Some(shape) = self.doc.find(id) else {
             return false;
         };
-        inside(shape, textbox::resolve(shape), p)
+        inside(shape, self.resolved_box(shape), p)
     }
 
     /// A press on one of the eight handles of the selected text box. Corners are tested before
@@ -79,7 +107,7 @@ impl Editor {
         let Some(snapshot) = self.doc.find(&id).cloned() else {
             return false;
         };
-        let rect = textbox::resolve(&snapshot);
+        let rect = self.resolved_box(&snapshot);
         let nearest = |handles: &[Handle]| {
             handles
                 .iter()
@@ -87,7 +115,7 @@ impl Editor {
                     let p = rect.handle_point(h);
                     let (sx, sy) = self.to_screen(snapshot.x + p.x, snapshot.y + p.y);
                     let (dx, dy) = (sx - screen.x, sy - screen.y);
-                    (dx.abs() <= HANDLE_HIT && dy.abs() <= HANDLE_HIT)
+                    (dx.abs() <= TEXT_HANDLE_HIT && dy.abs() <= TEXT_HANDLE_HIT)
                         .then_some((h, dx * dx + dy * dy))
                 })
                 .min_by(|a, b| a.1.total_cmp(&b.1))
@@ -96,9 +124,9 @@ impl Editor {
         let Some(handle) = nearest(&Handle::CORNERS).or_else(|| nearest(&Handle::EDGES)) else {
             return false;
         };
-        let start = snapshot
-            .text_box
-            .unwrap_or_else(|| textbox::default_box(&snapshot));
+        // The first gesture stores the box the user sees: the tight box of an auto label (design
+        // D6), or the stored box as it is.
+        let start = textbox::store(&snapshot, rect);
         self.gesture = Gesture::ResizingTextBox(ResizingTextBox {
             snapshot,
             start,
@@ -118,9 +146,9 @@ impl Editor {
             .find(&id)
             .cloned()
             .expect("the shape of the box is there");
-        let start = snapshot
-            .text_box
-            .unwrap_or_else(|| textbox::default_box(&snapshot));
+        // The drag starts from the box the user sees: the tight box of an auto label (design D6),
+        // or the stored box as it is.
+        let start = textbox::store(&snapshot, self.resolved_box(&snapshot));
         MovingTextBox {
             snapshot,
             start,

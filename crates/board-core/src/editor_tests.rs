@@ -3997,7 +3997,10 @@ fn a_click_on_the_text_of_the_selected_shape_selects_its_text_box() {
         mods: mods(),
         t: 0.0,
     });
-    assert!(!press.text_box, "the box is selected on the release");
+    assert!(
+        press.text_box.is_none(),
+        "the box is selected on the release"
+    );
     let release = e.handle(Input::PointerUp {
         x: C_TEXT.0,
         y: C_TEXT.1,
@@ -4005,7 +4008,7 @@ fn a_click_on_the_text_of_the_selected_shape_selects_its_text_box() {
         mods: mods(),
         t: 0.0,
     });
-    assert!(release.text_box);
+    assert!(release.text_box.is_some());
     assert_eq!(e.text_box, Some(id("C")));
     assert_eq!(sel(&e), ["C"]);
 }
@@ -4043,7 +4046,10 @@ fn the_text_box_selection_is_cleared_by_a_press_on_the_shape() {
         mods: mods(),
         t: 10.0,
     });
-    assert!(!delta.text_box, "the press on the shape clears the box");
+    assert!(
+        delta.text_box.is_none(),
+        "the press on the shape clears the box"
+    );
     up(&mut e, C_OUTSIDE_BOX.0, C_OUTSIDE_BOX.1);
     assert_eq!(e.text_box, None);
     assert_eq!(sel(&e), ["C"]);
@@ -4059,7 +4065,7 @@ fn the_text_box_selection_is_cleared_by_escape_and_by_a_click_on_the_canvas() {
         mods: mods(),
         t: 0.0,
     });
-    assert!(!delta.text_box);
+    assert!(delta.text_box.is_none());
     assert_eq!(e.text_box, None);
     assert_eq!(sel(&e), ["C"], "the shape stays selected");
     assert_eq!(e.undo_count(), steps);
@@ -4215,7 +4221,7 @@ fn a_post_it_and_a_free_text_have_no_text_box() {
             t: 1.0,
         });
         up(&mut e, at.0, at.1);
-        assert!(!delta.text_box, "{name}");
+        assert!(delta.text_box.is_none(), "{name}");
         assert_eq!(e.text_box, None, "{name}");
     }
 }
@@ -4343,6 +4349,196 @@ fn a_text_box_inside_a_group_is_selected_without_descending() {
     click(&mut e, 300.0, 120.0);
     assert_eq!(e.text_box, Some(id("C")));
     assert_eq!(sel(&e), ["C"]);
+}
+
+// ------------------------------------------ the auto box of a label (text-box-autofit)
+
+/// The measured rectangle of "Ops" in the default area of a Governance bar: 30 by 18.2 units.
+const OPS_EXTENT: (f64, f64) = (30.0, 18.2);
+
+/// Selects the Crew alone and answers the measure of its label, so that its box hugs "Ops".
+fn measure_the_crew(e: &mut Editor) {
+    click(e, C_SELECT.0, C_SELECT.1);
+    e.handle(Input::TextExtent {
+        id: "C".to_owned(),
+        text: "Ops".to_owned(),
+        width: OPS_EXTENT.0,
+        height: OPS_EXTENT.1,
+        t: 0.0,
+    });
+}
+
+#[test]
+fn a_label_without_a_text_box_gets_an_extent_and_a_tight_box() {
+    let mut e = label_world();
+    let press = e.handle(Input::PointerDown {
+        x: C_SELECT.0,
+        y: C_SELECT.1,
+        button: 0,
+        mods: mods(),
+        t: 0.0,
+    });
+    assert_eq!(
+        press.measure,
+        [id("C")],
+        "the only selected label is measured"
+    );
+    e.handle(Input::PointerUp {
+        x: C_SELECT.0,
+        y: C_SELECT.1,
+        button: 0,
+        mods: mods(),
+        t: 0.0,
+    });
+    let reply = e.handle(Input::TextExtent {
+        id: "C".to_owned(),
+        text: "Ops".to_owned(),
+        width: OPS_EXTENT.0,
+        height: OPS_EXTENT.1,
+        t: 0.0,
+    });
+    assert!(reply.measure.is_empty(), "the measure is answered once");
+    assert!(reply.text_box.is_none(), "the box is not selected yet");
+    // A click on the letters selects the tight box: the area is (4, 2), the letters 30 by 18.2,
+    // the padding 4, so the box is (4, 2, 38, 26.2) from the origin of the bar.
+    down(&mut e, 110.0, 115.0, mods());
+    let release = e.handle(Input::PointerUp {
+        x: 110.0,
+        y: 115.0,
+        button: 0,
+        mods: mods(),
+        t: 0.0,
+    });
+    let view = release.text_box.expect("the tight box is selected");
+    assert_eq!(view.id, id("C"));
+    close(view.x, 4.0);
+    close(view.y, 2.0);
+    close(view.w, 38.0);
+    close(view.h, 26.2);
+    // The auto box is computed, never stored.
+    assert_eq!(text_box_of(&e, "C"), None);
+}
+
+#[test]
+fn the_extent_of_a_label_is_asked_only_while_it_is_the_only_selected_shape() {
+    let mut e = label_world();
+    let press = e.handle(Input::PointerDown {
+        x: C_SELECT.0,
+        y: C_SELECT.1,
+        button: 0,
+        mods: mods(),
+        t: 0.0,
+    });
+    assert_eq!(press.measure, [id("C")]);
+    e.handle(Input::PointerUp {
+        x: C_SELECT.0,
+        y: C_SELECT.1,
+        button: 0,
+        mods: mods(),
+        t: 0.0,
+    });
+    e.handle(Input::TextExtent {
+        id: "C".to_owned(),
+        text: "Ops".to_owned(),
+        width: OPS_EXTENT.0,
+        height: OPS_EXTENT.1,
+        t: 0.0,
+    });
+    // A deselected label is not measured: no box is drawn for it.
+    down(&mut e, 1200.0, 700.0, mods());
+    let away = e.handle(Input::PointerUp {
+        x: 1200.0,
+        y: 700.0,
+        button: 0,
+        mods: mods(),
+        t: 0.0,
+    });
+    assert!(away.measure.is_empty());
+    // Two selected shapes need no tight box, so no label is measured. The click lands 10 units
+    // away from the first one, so that it is not read as a double click on the label.
+    click(&mut e, C_SELECT.0 + 10.0, C_SELECT.1);
+    let both = e.handle(Input::PointerDown {
+        x: 800.0,
+        y: 150.0,
+        button: 0,
+        mods: shift(),
+        t: 0.0,
+    });
+    assert!(both.measure.is_empty());
+    e.handle(Input::PointerUp {
+        x: 800.0,
+        y: 150.0,
+        button: 0,
+        mods: mods(),
+        t: 0.0,
+    });
+    // The Turf alone, then, is measured once: the press descends on the release, so the measure
+    // is asked by the release.
+    e.handle(Input::PointerDown {
+        x: 820.0,
+        y: 150.0,
+        button: 0,
+        mods: mods(),
+        t: 0.0,
+    });
+    let alone = e.handle(Input::PointerUp {
+        x: 820.0,
+        y: 150.0,
+        button: 0,
+        mods: mods(),
+        t: 0.0,
+    });
+    assert_eq!(sel(&e), ["T"]);
+    assert_eq!(alone.measure, [id("T")]);
+}
+
+#[test]
+fn the_extent_is_asked_again_when_the_shape_is_resized() {
+    let mut e = label_world();
+    measure_the_crew(&mut e);
+    assert!(e.full_delta().measure.is_empty(), "measured once");
+    // The key holds the width and the height: the label of a resized bar is fitted again.
+    let mut last = e.handle(Input::PointerDown {
+        x: 552.0,
+        y: 144.0,
+        button: 0,
+        mods: mods(),
+        t: 0.0,
+    });
+    for i in 1..=10 {
+        last = e.handle(Input::PointerMove {
+            x: 552.0 + 4.0 * f64::from(i),
+            y: 144.0,
+            mods: mods(),
+            t: 0.0,
+        });
+    }
+    assert_eq!(last.measure, [id("C")], "the width changed");
+    e.handle(Input::PointerUp {
+        x: 592.0,
+        y: 144.0,
+        button: 0,
+        mods: mods(),
+        t: 0.0,
+    });
+    assert!((get(&e, "C").w - 492.0).abs() < 1e-6, "the bar is wider");
+}
+
+#[test]
+fn a_move_from_the_tight_box_starts_from_the_tight_box() {
+    let mut e = label_world();
+    measure_the_crew(&mut e);
+    // A click on the letters selects the tight box, then a drag from it starts there: the stored
+    // box is the tight box moved by 40, not the default area moved by 40.
+    // The middle of the tight box, away from the 6-pixel zone of its handles.
+    click(&mut e, 123.0, 115.0);
+    assert_eq!(e.text_box, Some(id("C")));
+    drag(&mut e, (123.0, 115.0), (163.0, 115.0));
+    let stored = text_box_of(&e, "C").expect("a text box");
+    close(stored.x * 452.0, 44.0);
+    close(stored.y * 44.0, 2.0);
+    close(stored.w * 452.0, 38.0);
+    close(stored.h * 44.0, 26.2);
 }
 
 // ------------------------------------------ the keyboard editing commands (keyboard-edit)

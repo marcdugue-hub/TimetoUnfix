@@ -616,7 +616,7 @@ impl Editor {
             tool: self.tool.as_ref().map(|k| k.0.clone()),
             handles: self.handles_visible(),
             editing: self.editing.clone(),
-            text_box: self.text_box_visible().is_some(),
+            text_box: self.text_box_view(),
             resizing: self.resizing_shape(),
             dragging: matches!(
                 self.gesture,

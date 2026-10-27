@@ -140,6 +140,20 @@ pub struct SizeGuide {
     pub boxes: [GuideBox; 2],
 }
 
+/// The box of the selected text box (`text-box`, design D5), in document units from the origin of
+/// the shape: the four numbers the page draws the outline and the eight handles with, the stored
+/// box or the tight box of an auto label.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct TextBoxView {
+    pub id: ShapeId,
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+}
+
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(Tsify))]
 #[serde(rename_all = "camelCase")]
@@ -176,7 +190,7 @@ pub struct Delta {
     pub editing: Option<ShapeId>,
     /// The page draws the outline and the eight handles of the text box of the only selected
     /// shape: its text is not empty, its kind carries a box, and no text is open.
-    pub text_box: bool,
+    pub text_box: Option<TextBoxView>,
     /// The shape under a resize that has started, so that the page can measure its text at the
     /// new width and hand the measure back (`Input::TextMeasured`).
     pub resizing: Option<ShapeId>,

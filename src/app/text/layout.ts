@@ -1,8 +1,22 @@
 import type { RichText } from '../../core-pkg/board'
+import { type StoredBox, textArea } from './area'
+import type { ContentMeasure } from './fit'
 import { FitCache, fitFontSize, neededHeight, type TextSpec } from './fit'
 import { SYSTEM_STACK } from './fonts'
 import { richTextToHtml } from './html'
 import { DomMeasure } from './measure'
+
+/**
+ * What the layout asks of the measuring element: the DOM one, or a fake in a test (the browser
+ * owns the layout, the page only asks).
+ */
+export interface Measure extends ContentMeasure {
+	setFont(stack: string): void
+	setHtml(html: string): void
+	natural(fontSize: number): { width: number; height: number }
+	/** The rectangle the text takes laid out at a size in a content width (`usedOf`). */
+	used(fontSize: number, width: number): { width: number; height: number }
+}
 
 /**
  * What the core gives the page to deal with text: the structure of a string, and the canonical
@@ -22,13 +36,15 @@ export interface TextCodec {
  * come from it, so that all agree (rich-post-it, design D5).
  */
 export class TextLayout {
-	private readonly measure = new DomMeasure()
 	private readonly fits = new FitCache()
 	private readonly htmls = new Map<string, string>()
 	/** The last fitted size of each text: where the search for the next size starts. */
 	private readonly lastSizes = new Map<string, number>()
 
-	constructor(private readonly codec: Pick<TextCodec, 'read'>) {}
+	constructor(
+		private readonly codec: Pick<TextCodec, 'read'>,
+		private readonly measure: Measure = new DomMeasure(),
+	) {}
 
 	/** The HTML of a text string, from the structure the core gives. */
 	htmlOf(text: string): string {
@@ -98,5 +114,46 @@ export class TextLayout {
 		this.measure.setFont(font)
 		this.measure.setHtml(text === '' ? '' : this.htmlOf(text))
 		return neededHeight(this.measure, spec, w)
+	}
+
+	/**
+	 * The rectangle the text takes when laid out in `w` by `h` — the default area of a label —
+	 * as the scene draws it: the text is fitted there, then measured at that size in the content
+	 * width (`text-box-autofit`, design D3). It is what the box of an auto label hugs.
+	 */
+	used(
+		spec: TextSpec,
+		text: string,
+		w: number,
+		h: number,
+		font = SYSTEM_STACK,
+	): { width: number; height: number } {
+		const size = this.fit(spec, text, w, h, font)
+		this.measure.setFont(font)
+		this.measure.setHtml(this.htmlOf(text))
+		return this.measure.used(size, w - 2 * spec.padding)
+	}
+
+	/**
+	 * The rectangle the core is told about the text of a shape (`text-box-autofit`, design D3):
+	 * the used rectangle of a label that carries no text box, the natural extent of a name (the
+	 * hit area of the name of an avatar), and nothing for a shape whose box the user stored or a
+	 * kind whose text grows its shape.
+	 */
+	extentOf(
+		spec: TextSpec,
+		text: string,
+		w: number,
+		h: number,
+		font = SYSTEM_STACK,
+		box?: StoredBox,
+	): { width: number; height: number } | undefined {
+		if (spec.placement.type === 'below') {
+			const area = textArea(spec, w, h, box)
+			return this.extent(spec, text, area.w, area.h, font)
+		}
+		if (box) return undefined
+		const area = textArea(spec, w, h)
+		return this.used(spec, text, area.w, area.h, font)
 	}
 }
