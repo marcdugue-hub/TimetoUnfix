@@ -145,9 +145,9 @@ test.describe('Selecting one Crew, Forum or Turf shows its toolbar', () => {
 	})
 
 	test('The shape toolbar goes under the shape when there is no room', async ({ page }) => {
-		// Far enough right of the commands of the page, which overlay the top left of the board.
+		// On the top edge of the board, clear of the two groups of the bar that overlay it.
 		await seed(page, {
-			shapes: [{ id: 'C', kind: 'crewBar', x: 700, y: 0, w: 300, h: 44 }],
+			shapes: [{ id: 'C', kind: 'crewBar', x: 400, y: 0, w: 300, h: 44 }],
 		})
 		await select(page, 'C')
 		const anchor = await screenBox(page, 'C')

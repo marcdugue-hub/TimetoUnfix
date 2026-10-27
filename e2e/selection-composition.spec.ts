@@ -336,12 +336,12 @@ test.describe('The composition palette serves the selection', () => {
 	})
 
 	test('The palette goes under the selection when there is no room above', async ({ page }) => {
-		// The top edge of the board, far right of the commands of the page.
+		// The top edge of the board, clear of the two groups of the bar that overlay it.
 		await seed(page, {
-			shapes: [bar('A', undefined, 700, 0, 120, 40), bar('B', undefined, 900, 0, 120, 40)],
+			shapes: [bar('A', undefined, 400, 0, 120, 40), bar('B', undefined, 600, 0, 120, 40)],
 		})
-		await click(page, { x: 760, y: 20 })
-		await click(page, { x: 960, y: 20 }, { shift: true })
+		await click(page, { x: 460, y: 20 })
+		await click(page, { x: 660, y: 20 }, { shift: true })
 		const anchor = await unionBox(page, ['A', 'B'])
 		const box = await paletteBox(page)
 		expect(Math.abs(box.y - (anchor.y + anchor.h + GAP))).toBeLessThanOrEqual(1)

@@ -30,6 +30,7 @@ interface LaserState {
 	rings: number
 }
 
+/** The laser pointer toggle of the zoom cluster: the same test id the palette tile had. */
 const laserTile = (page: Page) => page.getByTestId('laser-tile')
 const overlay = (page: Page) => page.getByTestId('laser-overlay')
 const hint = (page: Page) => page.getByRole('status')

@@ -848,23 +848,9 @@ test.describe('The Turf types, the palette groups and the Turf toolbar are named
 				.getByTestId('palette')
 				.locator('fieldset')
 				.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label')))
-		expect(await groups()).toEqual([
-			'Base and Turf',
-			'Forums',
-			'Crews',
-			'Notes',
-			'Avatars',
-			'Presentation',
-		])
+		expect(await groups()).toEqual(['Base and Turf', 'Forums', 'Crews', 'Notes', 'Avatars'])
 		await chooseLanguage(page, 'fr')
-		expect(await groups()).toEqual([
-			'Base et Turf',
-			'Forums',
-			'Crews',
-			'Notes',
-			'Avatars',
-			'Présentation',
-		])
+		expect(await groups()).toEqual(['Base et Turf', 'Forums', 'Crews', 'Notes', 'Avatars'])
 	})
 
 	test('The Turf toolbar follows the language', async ({ page }) => {

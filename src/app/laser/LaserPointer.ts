@@ -274,6 +274,10 @@ export class LaserPointer {
 		}
 		// Tab is a focus move, not an editing key: the controls stay reachable with the keyboard.
 		if (e.key === 'Tab') return
+		// The activation of the laser toggle is left to it, as a press on it is: Enter or Space
+		// there is the only thing a key does, so the mode can be left from the keyboard too. Any
+		// other key on it is an editing key of the board and is consumed like the rest.
+		if (this.onLaserTile(e.target) && (e.key === 'Enter' || e.key === ' ')) return
 		e.preventDefault()
 		e.stopPropagation()
 	}

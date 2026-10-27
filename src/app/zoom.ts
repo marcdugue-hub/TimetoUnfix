@@ -8,8 +8,13 @@
 export const ZOOM_MIN = 0.05
 export const ZOOM_MAX = 8
 
-/** The footprint of the cluster, in screen pixels, used by both its style and the clearance. */
-export const CLUSTER_WIDTH = 130
+/**
+ * The footprint of the cluster, in screen pixels, used by both its style and the clearance. The
+ * cluster measures 176.875 wide with today's buttons — the zoom group (121.875, the number's text
+ * being wider than its 52-pixel minimum), the separator with its margins (9), the 32-pixel laser
+ * toggle, the gaps and the padding — so 177 covers all of it.
+ */
+export const CLUSTER_WIDTH = 177
 export const CLUSTER_HEIGHT = 42
 export const CLUSTER_MARGIN = 12
 

@@ -30,6 +30,9 @@ const minus = (page: Page) => page.getByTestId('zoom-out')
 const plus = (page: Page) => page.getByTestId('zoom-in')
 const menu = (page: Page) => page.getByTestId('zoom-menu')
 const option = (page: Page, percent: number) => page.getByTestId(`zoom-option-${percent}`)
+const laserToggle = (page: Page) => page.getByTestId('laser-tile')
+const separator = (page: Page) => page.getByTestId('zoom-laser-separator')
+const tooltip = (page: Page) => page.getByRole('tooltip')
 
 interface Box {
 	x: number
@@ -130,6 +133,76 @@ test.describe('The zoom controls sit at the bottom right of the board area', () 
 		const { at } = await boxes(page)
 		if (!drawn) throw new Error('the avatar toolbar is not drawn')
 		expect(overlap(drawn, at)).toBe(false)
+	})
+})
+
+test.describe('The cluster holds the laser toggle', () => {
+	test('The laser toggle sits at the end of the cluster', async ({ page }) => {
+		const ids = await cluster(page)
+			.locator('button')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
+		expect(ids).toEqual(['zoom-out', 'zoom-level', 'zoom-in', 'laser-tile'])
+		// A visible vertical separator stands between the plus button and the toggle.
+		await expect(separator(page)).toBeVisible()
+		const plusBox = await plus(page).boundingBox()
+		const button = await laserToggle(page).boundingBox()
+		const bar = await separator(page).boundingBox()
+		if (!plusBox || !button || !bar) throw new Error('the cluster is not drawn')
+		expect(bar.x).toBeGreaterThanOrEqual(plusBox.x + plusBox.width)
+		expect(bar.x + bar.width).toBeLessThanOrEqual(button.x)
+		expect(bar.height).toBeGreaterThan(bar.width)
+		// It is a line, not a command: no button, no text, no pointer.
+		expect(await separator(page).evaluate((n) => n.tagName.toLowerCase())).not.toBe('button')
+		expect(((await separator(page).textContent()) ?? '').trim()).toBe('')
+		expect(await separator(page).evaluate((n) => getComputedStyle(n).pointerEvents)).toBe('none')
+		expect(await separator(page).evaluate((n) => getComputedStyle(n).backgroundColor)).toBe(
+			'rgb(208, 208, 208)',
+		)
+	})
+
+	test('The laser toggle is named in both languages', async ({ browser }) => {
+		for (const [locale, name] of [
+			['fr-FR', 'Pointeur laser'],
+			['en-US', 'Laser pointer'],
+		] as const) {
+			const context = await browser.newContext({ locale })
+			const page = await context.newPage()
+			await openEditor(page)
+			await expect(laserToggle(page)).toHaveAttribute('aria-label', name)
+			await laserToggle(page).hover()
+			await expect(tooltip(page)).toHaveText(name)
+			await context.close()
+		}
+	})
+
+	test('The laser toggle shows its pressed state', async ({ page }) => {
+		await expect(laserToggle(page)).toHaveAttribute('aria-pressed', 'false')
+		await laserToggle(page).click()
+		await expect(laserToggle(page)).toHaveAttribute('aria-pressed', 'true')
+		// No tile of the palette is pressed: it is not a tool.
+		await expect(page.getByTestId('palette').locator('button[aria-pressed="true"]')).toHaveCount(0)
+		await laserToggle(page).click()
+		await expect(laserToggle(page)).toHaveAttribute('aria-pressed', 'false')
+	})
+
+	test('The laser toggle arms no tool', async ({ page }) => {
+		const document = await readDocument(page)
+		expect(document.shapes).toEqual([])
+		await laserToggle(page).click()
+		await expect(laserToggle(page)).toHaveAttribute('aria-pressed', 'true')
+		await page.keyboard.press('Escape')
+		await click(page, { x: 400, y: 300 })
+		expect(await readDocument(page)).toEqual(document)
+		await expect(page.getByTestId('palette').locator('button[aria-pressed="true"]')).toHaveCount(0)
+		await expect(laserToggle(page)).toHaveAttribute('aria-pressed', 'false')
+	})
+
+	test('The laser toggle works from the keyboard', async ({ page }) => {
+		await laserToggle(page).focus()
+		await page.keyboard.press('Enter')
+		await expect(laserToggle(page)).toHaveAttribute('aria-pressed', 'true')
+		await page.keyboard.press('Enter')
+		await expect(laserToggle(page)).toHaveAttribute('aria-pressed', 'false')
 	})
 })
 
@@ -298,7 +371,8 @@ test.describe('The controls are named and translated', () => {
 		await expect(minus(page)).toHaveAttribute('aria-label', 'Réduire le zoom')
 		await expect(plus(page)).toHaveAttribute('aria-label', 'Agrandir le zoom')
 		await expect(level(page)).toHaveAttribute('aria-label', 'Niveau de zoom, 100 %')
-		await expect(cluster(page)).toHaveAttribute('aria-label', 'Zoom')
+		// The cluster is a container; the group inside it carries the name of the zoom.
+		await expect(page.getByRole('group', { name: 'Zoom' })).toHaveAttribute('aria-label', 'Zoom')
 		await level(page).click()
 		await expect(menu(page)).toHaveAttribute('aria-label', 'Niveaux de zoom')
 		await pressEscape(page)
@@ -306,7 +380,7 @@ test.describe('The controls are named and translated', () => {
 		await expect(minus(page)).toHaveAttribute('aria-label', 'Zoom out')
 		await expect(plus(page)).toHaveAttribute('aria-label', 'Zoom in')
 		await expect(level(page)).toHaveAttribute('aria-label', 'Zoom level, 100 %')
-		await expect(cluster(page)).toHaveAttribute('aria-label', 'Zoom')
+		await expect(page.getByRole('group', { name: 'Zoom' })).toHaveAttribute('aria-label', 'Zoom')
 		await expect(level(page)).toHaveText('100 %')
 		await level(page).click()
 		await expect(menu(page)).toHaveAttribute('aria-label', 'Zoom levels')

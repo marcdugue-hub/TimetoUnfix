@@ -59,9 +59,49 @@
 	pointer-events: none;
 }
 
+/*
+ * The top bar of two groups (change top-bar-split, design D1): the File group at the top left, the
+ * Display group at the top right, in one row that wraps the Display group under the File group when
+ * the window is too narrow to hold both. The container takes no pointer events, so that a press in
+ * the empty band between the two groups still reaches the board; the groups and the alert take
+ * them back. The container is what the page measures to place the palette under it.
+ */
+.top-bar {
+	position: absolute;
+	top: 12px;
+	left: 12px;
+	right: 12px;
+	z-index: 6;
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	row-gap: 8px;
+	column-gap: 12px;
+	pointer-events: none;
+}
+
+.top-bar-left {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 8px;
+	pointer-events: auto;
+}
+
+.top-bar-left > [role="toolbar"],
+.top-bar > [role="toolbar"] {
+	pointer-events: auto;
+}
+
+.top-bar-left > [role="alert"] {
+	pointer-events: auto;
+}
+
 .palette {
 	position: absolute;
-	top: 64px;
+	/* The measured bottom of the whole bar, so that a wrapped bar never covers a tile. */
+	top: var(--top-bar-bottom, 64px);
 	bottom: 12px;
 	left: 12px;
 	box-sizing: border-box;
@@ -132,10 +172,12 @@
 }
 
 /*
- * The zoom cluster (change zoom-controls, design D3). Its size is asserted by the geometry of
- * `src/app/zoom.ts`: the padding, the border, the gap and the 32 px buttons make 130 by 42.
+ * The zoom cluster (changes zoom-controls and top-bar-split, design D5). It is one container: the
+ * group named after the zoom, a small vertical separator, then the laser pointer toggle. Its size
+ * is asserted by the geometry of `src/app/zoom.ts`: the padding, the borders, the gaps, the 32 px
+ * buttons and the 1 px separator make 175 by 42.
  */
-.zoom-controls {
+.zoom-cluster {
 	position: absolute;
 	right: 12px;
 	bottom: 12px;
@@ -145,8 +187,6 @@
 	gap: 2px;
 	padding: 4px;
 	box-sizing: border-box;
-	margin: 0;
-	min-width: 0;
 	background: #fff;
 	border: 1px solid #d0d0d0;
 	border-radius: 6px;
@@ -154,8 +194,27 @@
 	user-select: none;
 }
 
-.zoom-controls .icon-button {
+.zoom-controls {
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.zoom-cluster .icon-button {
 	box-sizing: border-box;
+}
+
+/* The line between the zoom commands and the laser toggle: a line, not a command. */
+.zoom-separator {
+	width: 1px;
+	height: 22px;
+	margin: 0 4px;
+	background: #d0d0d0;
+	pointer-events: none;
 }
 
 .zoom-level {
@@ -218,7 +277,8 @@
 	bottom: 12px;
 	z-index: 6;
 	box-sizing: border-box;
-	max-width: calc(100% - 12px - 12px - 12px - 164px);
+	/* The cluster's footprint is 177 wide (see `src/app/zoom.ts`); the hint stops 34 pixels short of it. */
+	max-width: calc(100% - 12px - 12px - 12px - 211px);
 	margin: 0;
 	padding: 6px 12px;
 	border-radius: 999px;

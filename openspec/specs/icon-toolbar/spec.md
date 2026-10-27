@@ -5,17 +5,55 @@ Defines the toolbar made of icons instead of text, and the side palette that hol
 
 ## Requirements
 
+### Requirement: The top bar holds a File group and a Display group
+
+The system SHALL split the top bar into two groups that keep the look of the bar they come from — icon-only buttons, an accessible name and a tooltip in the language of the interface, the same `data-testid` on every button, and the keyboard path — and SHALL keep every command they hold unchanged in behaviour.
+
+A **File group** SHALL sit at the top left of the page, 12 screen pixels from its left and top edges, and SHALL hold the commands that act on the document: exactly New, Open and Save, in that order, from left to right, with no other command today. The group SHALL be built from one ordered list of commands rather than a fixed row, so that the commands of later changes join it after Save without changing the group; that list SHALL take them in the order Properties, Import image, Export.
+
+A **Display group** SHALL sit at the top right of the page, 12 screen pixels from its right and top edges, and SHALL hold the language control and the seven document switches, from left to right in this order: the language control (see `i18n`), the Base non-overlap switch, the member resize switch, the member scaling switch (see `base-non-overlap` and `shape-resize`), the shadows switch (see `shape-shadows`), the grid switch and the snap switch (see `grid-snap`) and the guides switch (see `alignment-guides`), with a visible separation between the language control and the seven switches. The Help command of a later change SHALL join this group.
+
+The two groups SHALL NOT overlap each other, SHALL NOT be moved by a pan or a zoom of the board, and SHALL NOT sit over the palette. Each group SHALL be a toolbar with an accessible name in the language of the interface: "File" and "Display" in English, "Fichier" and "Affichage" in French. A window SHALL show both groups whole at every width: when one row cannot hold them side by side, the Display group SHALL wrap under the File group and the palette SHALL start below the bar, so that no button of either group is cut, hidden, scrolled out of reach or drawn over a tile of the palette. The keyboard path SHALL cross the two groups in the reading order of the page: Tab SHALL go from the last button of the File group to the language control, then through the seven switches of the Display group in their order, and the alert of a refused file, when it is shown, SHALL come between the File group and the Display group in that path.
+
+#### Scenario: The File group holds New, Open and Save in order
+- **WHEN** the board is opened
+- **THEN** the group at the top left holds exactly three buttons, and they are, from left to right, New, Open and Save, with no other command between them
+
+#### Scenario: The Display group holds the language control and the seven switches in order
+- **WHEN** the board is opened
+- **THEN** the group at the top right holds eight buttons, and they are, from left to right, the language control and then the seven switches: Base non-overlap, member resize, member scaling, shadows, grid, snap and guides
+
+#### Scenario: The two groups sit in the top corners
+- **WHEN** the board is opened
+- **THEN** the left and top edges of the File group are 12 screen pixels from the left and top edges of the page, the right and top edges of the Display group are 12 screen pixels from the right and top edges of the page, the two groups do not overlap, and neither covers the palette
+
+#### Scenario: Both groups stay visible in a narrow window
+- **WHEN** the window is 500 by 360 and the board is opened
+- **THEN** both groups are whole inside the page, side by side on one row, and every button of them is visible
+
+#### Scenario: The Display group wraps under the File group
+- **WHEN** the window is 360 pixels wide and the board is opened
+- **THEN** the Display group is under the File group, both are whole inside the page with no button cut or hidden, and the palette starts below both groups with no tile covered
+
+#### Scenario: The keyboard path crosses both groups
+- **WHEN** the focus is on the Save button and the user presses Tab, and then Tab again seven times
+- **THEN** the focus reaches the language control first, then each of the seven switches in the order of the Display group, with no other control between the Save button and the language control
+
+#### Scenario: The two groups are named in the language
+- **WHEN** the board is opened in French and the user switches to English
+- **THEN** the group at the top left is named "Fichier" and then "File", and the group at the top right is named "Affichage" and then "Display"
+
 ### Requirement: The toolbar shows icons, not text
 
-The system SHALL show every command of the toolbar as an icon button: New, Open, Save, the Base non-overlap switch, the member resize switch, the member scaling switch (see `base-non-overlap` and `shape-resize`), the shadows switch (see `shape-shadows`), the grid switch and the snap switch (see `grid-snap`), the guides switch (see `alignment-guides`) and the language control, and every tile of the palette, the laser pointer tile included. The New button SHALL sit immediately before the Open button. The pictogram of the New button SHALL come from the open-license set of `assets/pictos/`, recorded in the table of `assets/pictos/README.md`, like the other pictograms of the interface. No button SHALL show a visible word, except that the menu of the language control lists the names of the languages in their own language. Each button SHALL have an accessible name and a tooltip in the language of the interface, which name the command or the kind, and SHALL be reachable and operable with the keyboard (Tab, then Enter or Space). The tooltip SHALL appear when the pointer rests on the button or when it has the keyboard focus. The alert for a refused file is a message, not a command, and SHALL stay written.
+The system SHALL show every command of the top bar as an icon button — the three commands of the File group and the eight commands of the Display group (see "The top bar holds a File group and a Display group") — every tile of the palette, and the laser pointer toggle of the zoom cluster (see `zoom-controls`): New, Open, Save, the language control, the Base non-overlap switch, the member resize switch and the member scaling switch (see `base-non-overlap` and `shape-resize`), the shadows switch (see `shape-shadows`), the grid switch and the snap switch (see `grid-snap`) and the guides switch (see `alignment-guides`), and the laser pointer toggle, which is not a tile. The New button SHALL sit immediately before the Open button. The pictogram of the New button SHALL come from the open-license set of `assets/pictos/`, recorded in the table of `assets/pictos/README.md`, like the other pictograms of the interface. No button SHALL show a visible word, except that the menu of the language control lists the names of the languages in their own language. Each button SHALL have an accessible name and a tooltip in the language of the interface, which name the command or the kind, and SHALL be reachable and operable with the keyboard (Tab, then Enter or Space). The tooltip SHALL appear when the pointer rests on the button or when it has the keyboard focus. The alert for a refused file is a message, not a command, and SHALL stay written.
 
 #### Scenario: No button shows text
 - **WHEN** the board is opened
-- **THEN** no button of the toolbar or of the palette contains visible text
+- **THEN** no button of the two groups of the top bar, of the palette or of the laser pointer toggle contains visible text
 
 #### Scenario: Every button has a name
 - **WHEN** the board is opened in English
-- **THEN** each button of the toolbar and of the palette has an accessible name, the names of the New, Open and Save buttons are "New", "Open" and "Save", and the switches have different names
+- **THEN** each button of the two groups of the top bar and of the palette has an accessible name, the names of the New, Open and Save buttons are "New", "Open" and "Save", and the switches have different names
 
 #### Scenario: The names follow the language
 - **WHEN** the interface is in French and the user switches to English
@@ -43,15 +81,19 @@ The system SHALL show every command of the toolbar as an icon button: New, Open,
 
 ### Requirement: The palette is a side panel of tiles grouped by family
 
-The system SHALL show the palette as a panel along the left edge of the board, below the toolbar, with one tile per kind that the palette shows (25 shape tiles) and, as the norm says for the kit, no text on it. The shape tiles SHALL be grouped in this order, with a visible separation between the groups: **Base and Turf** (one Base tile, which creates a Strongly Aligned Base, then one Turf tile, which creates a Team of Teams Turf), **Forums** (ten), **Crews** (seven), **Notes** (two: the Post-it, then the Text) and **Avatars** (four). After the five groups a group of its own SHALL hold the laser pointer tile, which is not a kind (see "The laser pointer tile has a group of its own"). Within a group the tiles SHALL follow the order of the layer ranks of the definitions, then the order of the table. The shape tiles SHALL be laid out on two columns. The panel SHALL scroll vertically when the window is too short to show it all, and SHALL NOT cover the formatting toolbar of a text. Pressing a shape tile SHALL arm the creation tool of its kind and mark the tile as pressed, with the same rules as before (one tool at a time, a click creates, Escape disarms, a pressed tile disarms: see `shape-lifecycle`). The three other Base types, the three other Turf types and the old `turf` kind SHALL NOT have a tile: they are reached from the toolbar of their shape (see `base-toolbar` and `shape-toolbar`).
+The system SHALL show the palette as a panel along the left edge of the board, below the top bar, with one tile per kind that the palette shows (25 shape tiles) and, as the norm says for the kit, no text on it. The shape tiles SHALL be grouped in this order, with a visible separation between the groups: **Base and Turf** (one Base tile, which creates a Strongly Aligned Base, then one Turf tile, which creates a Team of Teams Turf), **Forums** (ten), **Crews** (seven), **Notes** (two: the Post-it, then the Text) and **Avatars** (four). The palette SHALL hold these five groups and no other control: the laser pointer is a page mode and has no tile (see "The cluster holds the laser toggle" in `zoom-controls`). Within a group the tiles SHALL follow the order of the layer ranks of the definitions, then the order of the table. The shape tiles SHALL be laid out on two columns. The panel SHALL start below the whole top bar — below the wrapped Display group too — SHALL scroll vertically when the window is too short to show it all, and SHALL NOT cover the formatting toolbar of a text. Pressing a shape tile SHALL arm the creation tool of its kind and mark the tile as pressed, with the same rules as before (one tool at a time, a click creates, Escape disarms, a pressed tile disarms: see `shape-lifecycle`). The three other Base types, the three other Turf types and the old `turf` kind SHALL NOT have a tile: they are reached from the toolbar of their shape (see `base-toolbar` and `shape-toolbar`).
 
 #### Scenario: The palette lists every kind in groups
 - **WHEN** the board is opened
-- **THEN** the palette shows 25 shape tiles, in the order Base and Turf (one Base then one Turf), Forum (10), Crew (7), Note (2: the Post-it then the Text) and Avatar (4), and then the laser pointer tile in its own group
+- **THEN** the palette shows 25 shape tiles, in the order Base and Turf (one Base then one Turf), Forum (10), Crew (7), Note (2: the Post-it then the Text) and Avatar (4), and no other tile
 
 #### Scenario: The palette shows the five groups in order
 - **WHEN** the board is opened
-- **THEN** the panel holds five groups, named Base and Turf, Forums, Crews, Notes and Avatars, in that order, each separated from the next, and the laser pointer group comes after them
+- **THEN** the panel holds five groups, named Base and Turf, Forums, Crews, Notes and Avatars, in that order, each separated from the next, and no group follows them
+
+#### Scenario: The palette holds no laser pointer tile
+- **WHEN** the board is opened
+- **THEN** the palette holds the 25 shape tiles and nothing else, and no control of the palette turns the laser pointer mode on
 
 #### Scenario: The Base tile creates a Strongly Aligned Base
 - **WHEN** the user presses the Base tile and clicks the empty canvas
@@ -59,7 +101,7 @@ The system SHALL show the palette as a panel along the left edge of the board, b
 
 #### Scenario: The palette sits on the left, below the toolbar
 - **WHEN** the board is opened
-- **THEN** the palette lies along the left edge of the board and does not overlap the toolbar
+- **THEN** the palette lies along the left edge of the board, below both groups of the top bar, and overlaps neither of them
 
 #### Scenario: The palette uses two columns
 - **WHEN** the board is opened
@@ -67,7 +109,7 @@ The system SHALL show the palette as a panel along the left edge of the board, b
 
 #### Scenario: The palette scrolls in a short window
 - **WHEN** the window is 400 pixels high
-- **THEN** every tile can be reached by scrolling the palette, and the toolbar stays in place
+- **THEN** every tile can be reached by scrolling the palette, and the top bar stays in place
 
 #### Scenario: Pressing a tile arms its tool
 - **WHEN** the user presses the Governance Crew tile
@@ -93,33 +135,9 @@ The system SHALL show the palette as a panel along the left edge of the board, b
 - **WHEN** the user presses the Lead avatar tile
 - **THEN** that tile is pressed and no other tile is pressed
 
-### Requirement: The laser pointer tile has a group of its own
-
-The system SHALL show the laser pointer tile in the palette in a group of its own, after the five groups of shapes, below the Avatar group that holds the four avatar tiles, in the same panel and with the same visible separation from the Avatar group as between the groups. The group SHALL hold this single tile. The tile SHALL be a toggle: it keeps a pressed state exposed to assistive technology (`aria-pressed`), and pressing it turns the mode on or off (see `laser-pointer`). Its pictogram SHALL be an open-license icon of the pointer recorded in `assets/pictos/README.md` with its set and its license, it SHALL be drawn on a tile like the other tiles and hold no word, and its accessible name and tooltip SHALL be "Laser pointer" in English and "Pointeur laser" in French. The group SHALL be named "Presentation" in English and "Présentation" in French. The tile SHALL NOT be a shape kind: it SHALL NOT come from the definitions, SHALL NOT be one of the 25 shape tiles, SHALL NOT arm a creation tool, and pressing it SHALL add nothing to the table of definitions, the document or the file. The palette SHALL keep its two columns and its scrolling, and the laser tile SHALL be reachable by scrolling in a short window like the other tiles.
-
-#### Scenario: The laser tile closes the palette
-- **WHEN** the board is opened
-- **THEN** the laser tile is in the last group of the palette, below the Avatar group, and that group holds the laser tile alone
-
-#### Scenario: The laser tile is not a shape tile
-- **WHEN** the board is opened
-- **THEN** the palette holds the 25 shape tiles named after their kinds and the laser tile outside them, and pressing the laser tile leaves every shape tile unpressed
-
-#### Scenario: The laser tile is named in both languages
-- **WHEN** the interface is in French and the user switches to English
-- **THEN** the laser tile is named "Pointeur laser" then "Laser pointer", and its group "Présentation" then "Presentation"
-
-#### Scenario: The laser tile shows its pressed state
-- **WHEN** the user presses the laser tile
-- **THEN** the tile is marked `aria-pressed="true"` and no shape tile is pressed
-
-#### Scenario: The laser tile is reachable in a short window
-- **WHEN** the window is 400 pixels high
-- **THEN** the laser tile can be reached by scrolling the palette, and the toolbar stays in place
-
 ### Requirement: The toolbar commands keep their behavior
 
-The system SHALL keep the behavior of Open, Save, the Base non-overlap switch and the language control, and change only how they are shown, and SHALL add a second switch, for the member resize rule (`base-non-overlap`), a third switch, for the member scaling rule (`shape-resize`), a fourth switch, for the shadows (`shape-shadows`), then, after them, the grid switch and the snap switch (`grid-snap`) and then the guides switch (`alignment-guides`), next to the first four. The Save and Open buttons SHALL do what their keyboard shortcuts do (`document-file`) on each host: in the web build Save downloads a file and Open uses the browser's file chooser; in the desktop app they use the native dialogs of the shell and Save writes in place when the window has a file. The toolbar SHALL have no button for Save As. Each switch SHALL expose its state to assistive technology (`aria-checked`) and show it with the icon itself, which differs between on and off, with no word; the four rule switches, the guides switch and the two toggles SHALL have pairwise different icons and pairwise different names. The Base switch is named for the Bases ("Bases do not overlap" in English), the member switch for the resize ("Resizing stops at other Bases" in English), the member scaling switch for its rule ("Scale members with the Base" in English), the shadows switch for its rule ("Shapes cast a shadow" in English) and the guides switch for its own ("Alignment guides" in English). The language control SHALL be an icon button that opens a menu with the languages; choosing a language SHALL take effect at once, close the menu, and keep the document, the selection, the armed tool, the camera and an open text exactly as they were (`i18n`). Escape or a press outside SHALL close the menu without changing the language. The toolbar SHALL stay at the top left of the board.
+The system SHALL keep the behavior of Open, Save, the Base non-overlap switch and the language control, and change only how they are shown, and SHALL give the Display group a switch for the member resize rule (`base-non-overlap`), a switch for the member scaling rule (`shape-resize`), a switch for the shadows (`shape-shadows`), then the grid switch and the snap switch (`grid-snap`) and then the guides switch (`alignment-guides`), in the order that "The top bar holds a File group and a Display group" states. The Save and Open buttons SHALL do what their keyboard shortcuts do (`document-file`) on each host: in the web build Save downloads a file and Open uses the browser's file chooser; in the desktop app they use the native dialogs of the shell and Save writes in place when the window has a file. The File group SHALL have no button for Save As. Each switch SHALL expose its state to assistive technology (`aria-checked`) and show it with the icon itself, which differs between on and off, with no word; the four rule switches, the guides switch and the two toggles SHALL have pairwise different icons and pairwise different names. The Base switch is named for the Bases ("Bases do not overlap" in English), the member switch for the resize ("Resizing stops at other Bases" in English), the member scaling switch for its rule ("Scale members with the Base" in English), the shadows switch for its rule ("Shapes cast a shadow" in English) and the guides switch for its own ("Alignment guides" in English). The language control SHALL be an icon button that opens a menu with the languages; choosing a language SHALL take effect at once, close the menu, and keep the document, the selection, the armed tool, the camera and an open text exactly as they were (`i18n`). Escape or a press outside SHALL close the menu without changing the language. Every command of the two groups SHALL keep its `data-testid`, and the File group SHALL sit at the top left of the board while the Display group sits at the top right (see "The top bar holds a File group and a Display group").
 
 #### Scenario: Save still downloads the document
 - **WHEN** in the web build the user presses the Save button
@@ -167,7 +185,7 @@ The system SHALL keep the behavior of Open, Save, the Base non-overlap switch an
 
 #### Scenario: The four switches are four controls
 - **WHEN** the board is opened
-- **THEN** the toolbar holds four rule switches with pairwise different names and pairwise different icons, all on, and pressing one leaves the other three as they were
+- **THEN** the Display group holds four rule switches with pairwise different names and pairwise different icons, all on, and pressing one leaves the other three as they were
 
 #### Scenario: The guides switch shows its state with the icon
 - **WHEN** the user presses the guides switch
@@ -199,7 +217,7 @@ The system SHALL keep the behavior of Open, Save, the Base non-overlap switch an
 
 ### Requirement: The grid and the magnet are two switches in the toolbar
 
-The system SHALL give the grid and the magnet a switch each in the top toolbar, after the four rule switches and before the guides switch (`alignment-guides`), with the language control after it. Each switch SHALL be an icon button named for its setting in the language of the interface ("Show the grid" and "Snap to the grid" in English), SHALL show its state with its own on and off drawing and with `aria-checked`, SHALL show no word, SHALL have a tooltip, and SHALL be reachable and operable with the keyboard. The two switches SHALL be off at start, SHALL have pairwise different names and pairwise different on and off drawings, and SHALL be pairwise different from the four rule switches and from the guides switch. Pressing one SHALL change its own document setting only (see `grid-snap`), SHALL move no shape, and SHALL leave the other switches as they were.
+The system SHALL give the grid and the magnet a switch each in the Display group, after the four rule switches and before the guides switch (`alignment-guides`), with the language control first in that group, before every switch. Each switch SHALL be an icon button named for its setting in the language of the interface ("Show the grid" and "Snap to the grid" in English), SHALL show its state with its own on and off drawing and with `aria-checked`, SHALL show no word, SHALL have a tooltip, and SHALL be reachable and operable with the keyboard. The two switches SHALL be off at start, SHALL have pairwise different names and pairwise different on and off drawings, and SHALL be pairwise different from the four rule switches and from the guides switch. Pressing one SHALL change its own document setting only (see `grid-snap`), SHALL move no shape, and SHALL leave the other switches as they were.
 
 #### Scenario: The two toggles are off at start
 - **WHEN** the board is opened
@@ -215,7 +233,7 @@ The system SHALL give the grid and the magnet a switch each in the top toolbar, 
 
 #### Scenario: The six switches are six different controls
 - **WHEN** the board is opened
-- **THEN** every switch of the toolbar is pairwise different in name and in icon from the others, the four rule switches and the guides switch are on, and the grid and snap toggles are off
+- **THEN** every switch of the Display group is pairwise different in name and in icon from the others, the four rule switches and the guides switch are on, and the grid and snap toggles are off
 
 #### Scenario: Pressing a toggle leaves the other switches as they were
 - **WHEN** the user presses the grid switch
@@ -243,7 +261,7 @@ The system SHALL draw the Text tile as the writing it creates: a few plain lines
 
 ### Requirement: A palette tile shows the default disc of its kind
 
-The system SHALL draw, in the palette, the default white disc (`#ffffff`) behind the pictogram of every tile whose kind has one: the Base tile, the ten Forum tiles, the Turf tile and the seven Crew tiles. The disc of a tile SHALL be centered on the pictogram of the tile, SHALL be larger than it in the proportion that the disc of the shape has around its own pictogram (see `shape-icons`), SHALL have no outline, and SHALL be drawn above the figure of the tile and under its pictogram, so that the tile looks like a small version of its shape. A tile that draws no pictogram — each of the four avatar tiles, the Post-it, the free text and the laser pointer — SHALL draw no disc. The disc of a tile SHALL always be white, since a tile shows the default look of its kind and carries no disc color of a document.
+The system SHALL draw, in the palette, the default white disc (`#ffffff`) behind the pictogram of every tile whose kind has one: the Base tile, the ten Forum tiles, the Turf tile and the seven Crew tiles. The disc of a tile SHALL be centered on the pictogram of the tile, SHALL be larger than it in the proportion that the disc of the shape has around its own pictogram (see `shape-icons`), SHALL have no outline, and SHALL be drawn above the figure of the tile and under its pictogram, so that the tile looks like a small version of its shape. A tile that draws no pictogram — each of the four avatar tiles, the Post-it and the free text — SHALL draw no disc. The disc of a tile SHALL always be white, since a tile shows the default look of its kind and carries no disc color of a document.
 
 #### Scenario: A Crew tile shows a white disc behind its pictogram
 - **WHEN** the board is opened
@@ -259,7 +277,7 @@ The system SHALL draw, in the palette, the default white disc (`#ffffff`) behind
 
 #### Scenario: A tile without a pictogram shows no disc
 - **WHEN** the board is opened
-- **THEN** the four avatar tiles, the Post-it tile, the Text tile and the laser pointer tile show no disc
+- **THEN** the four avatar tiles, the Post-it tile and the Text tile show no disc
 
 ### Requirement: The four avatar tiles show their faces and roles
 

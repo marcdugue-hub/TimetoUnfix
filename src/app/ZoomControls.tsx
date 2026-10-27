@@ -13,17 +13,23 @@ interface Props {
 	t: (key: Key) => string
 	/** Zooms to a level about the centre of the visible board area. */
 	onZoomTo: (level: number) => void
+	/** The laser pointer mode: a state of the page, not a kind, not a zoom (`laser-pointer`). */
+	laser: boolean
+	onLaser: (on: boolean) => void
 }
 
 /**
- * The zoom cluster fixed at the bottom right of the board area (change `zoom-controls`, design
- * D3 and D5): minus, the current zoom as a whole percentage, plus, and above the number a menu
- * of four levels. It keeps `data-text-ui`, so that a command here neither ends an open text nor
- * becomes an undo step: every command relays a camera input and nothing else.
+ * The cluster fixed at the bottom right of the board area (changes `zoom-controls` and
+ * `top-bar-split`, design D5): a group named after the zoom — minus, the current zoom as a whole
+ * percentage with its menu of four levels, plus — then a small vertical separator and the laser
+ * pointer toggle, which closes the cluster. The container is what the spec calls the cluster; the
+ * zoom commands keep a group of their own, so that a control that does not zoom never sits in it.
+ * The cluster keeps `data-text-ui` around the zoom group, so that a zoom neither ends an open text
+ * nor becomes an undo step: a command here relays a camera input and nothing else.
  */
-export function ZoomControls({ zoom, t, onZoomTo }: Props) {
+export function ZoomControls({ zoom, t, onZoomTo, laser, onLaser }: Props) {
 	const [open, setOpen] = useState(false)
-	const root = useRef<HTMLFieldSetElement>(null)
+	const root = useRef<HTMLDivElement>(null)
 	const button = useRef<HTMLButtonElement>(null)
 	const name = `${t('zoom.level')}, ${wholePercentText(zoom)}`
 	const { handlers, tooltip } = useTooltip(name)
@@ -75,77 +81,83 @@ export function ZoomControls({ zoom, t, onZoomTo }: Props) {
 	}
 
 	return (
-		<fieldset
-			ref={root}
-			aria-label={t('zoom.group')}
-			data-testid="zoom-controls"
-			data-text-ui=""
-			className="zoom-controls"
-		>
-			<IconButton
-				label={t('zoom.out')}
-				testId="zoom-out"
-				aria-disabled={atZoomMin(zoom)}
-				onClick={() => {
-					if (!atZoomMin(zoom)) onZoomTo(stepZoom(zoom, -1))
-				}}
-			>
-				<UiIcon name="ui-zoom-out" />
-			</IconButton>
-			<div style={{ position: 'relative' }}>
-				<button
-					ref={button}
-					type="button"
-					className="zoom-level"
-					data-testid="zoom-level"
-					data-text-ui=""
-					aria-label={name}
-					aria-haspopup="menu"
-					aria-expanded={open}
-					{...handlers}
-					onClick={() => setOpen(!open)}
+		<div ref={root} data-testid="zoom-controls" className="zoom-cluster">
+			<fieldset aria-label={t('zoom.group')} data-text-ui="" className="zoom-controls">
+				<IconButton
+					label={t('zoom.out')}
+					testId="zoom-out"
+					aria-disabled={atZoomMin(zoom)}
+					onClick={() => {
+						if (!atZoomMin(zoom)) onZoomTo(stepZoom(zoom, -1))
+					}}
 				>
-					{wholePercentText(zoom)}
-				</button>
-				{open && (
-					<div
-						role="menu"
-						aria-label={t('zoom.levels')}
-						className="menu menu-above"
-						data-testid="zoom-menu"
+					<UiIcon name="ui-zoom-out" />
+				</IconButton>
+				<div style={{ position: 'relative' }}>
+					<button
+						ref={button}
+						type="button"
+						className="zoom-level"
+						data-testid="zoom-level"
 						data-text-ui=""
+						aria-label={name}
+						aria-haspopup="menu"
+						aria-expanded={open}
+						{...handlers}
+						onClick={() => setOpen(!open)}
 					>
-						{LEVELS.map((level) => (
-							<button
-								key={level}
-								type="button"
-								role="menuitemradio"
-								aria-checked={zoom === level}
-								className="menu-item"
-								data-testid={`zoom-option-${Math.round(level * 100)}`}
-								data-text-ui=""
-								onClick={() => {
-									onZoomTo(level)
-									close()
-								}}
-							>
-								{wholePercentText(level)}
-							</button>
-						))}
-					</div>
-				)}
-			</div>
+						{wholePercentText(zoom)}
+					</button>
+					{open && (
+						<div
+							role="menu"
+							aria-label={t('zoom.levels')}
+							className="menu menu-above"
+							data-testid="zoom-menu"
+							data-text-ui=""
+						>
+							{LEVELS.map((level) => (
+								<button
+									key={level}
+									type="button"
+									role="menuitemradio"
+									aria-checked={zoom === level}
+									className="menu-item"
+									data-testid={`zoom-option-${Math.round(level * 100)}`}
+									data-text-ui=""
+									onClick={() => {
+										onZoomTo(level)
+										close()
+									}}
+								>
+									{wholePercentText(level)}
+								</button>
+							))}
+						</div>
+					)}
+				</div>
+				<IconButton
+					label={t('zoom.in')}
+					testId="zoom-in"
+					aria-disabled={atZoomMax(zoom)}
+					onClick={() => {
+						if (!atZoomMax(zoom)) onZoomTo(stepZoom(zoom, 1))
+					}}
+				>
+					<UiIcon name="ui-zoom-in" />
+				</IconButton>
+				{tooltip}
+			</fieldset>
+			<span className="zoom-separator" data-testid="zoom-laser-separator" aria-hidden="true" />
 			<IconButton
-				label={t('zoom.in')}
-				testId="zoom-in"
-				aria-disabled={atZoomMax(zoom)}
-				onClick={() => {
-					if (!atZoomMax(zoom)) onZoomTo(stepZoom(zoom, 1))
-				}}
+				label={t('toolbar.laser')}
+				testId="laser-tile"
+				pressed={laser}
+				data-laser-tile=""
+				onClick={() => onLaser(!laser)}
 			>
-				<UiIcon name="ui-zoom-in" />
+				<UiIcon name="ui-laser" />
 			</IconButton>
-			{tooltip}
-		</fieldset>
+		</div>
 	)
 }

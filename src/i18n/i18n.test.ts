@@ -99,6 +99,13 @@ describe('Dictionaries', () => {
 		expect(Object.keys(dictionaries.en)).not.toContain('palette.family.turf')
 	})
 
+	it('has no key left for the group of the laser pointer tile', () => {
+		// The tile left the palette for the zoom cluster, and its group went with it.
+		for (const language of ['en', 'fr'] as const) {
+			expect(Object.keys(dictionaries[language]), language).not.toContain('palette.family.laser')
+		}
+	})
+
 	it.each(['en', 'fr'] as const)(
 		'keeps the unFIX term of the family in the name, in %s',
 		(language) => {
@@ -134,6 +141,8 @@ describe('The toolbar commands', () => {
 	const keys = [
 		'toolbar.open',
 		'toolbar.save',
+		'toolbar.fileGroup',
+		'toolbar.displayGroup',
 		'toolbar.palette',
 		'toolbar.nonOverlap',
 		'toolbar.memberNonOverlap',
