@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { base, dragShapeBy, readHistory, readShapes } from '../e2e/helpers'
+import { base, dragShapeBy, readHistory, readShapes, undo } from '../e2e/helpers'
 import type { Session } from './helpers/session'
 import {
 	applicationEnded,
@@ -65,10 +65,16 @@ test.describe('A modified window shows it in its title', () => {
 		const opened = await openThrough(s, s.page, plan)
 		await dragShapeBy(opened, 'A', { x: 80, y: 0 }, A_OUTLINE)
 		await expect.poll(() => titleOf(s.app, opened)).toBe('• plan.ttufx - unFIX board')
+		const history = await readHistory(opened)
 		await press(opened, 'save')
 		await expect.poll(() => titleOf(s.app, opened)).toBe('plan.ttufx - unFIX board')
 		// The window has a file: the save wrote in place, with no dialog.
 		expect((await s.dialogs.counts()).save).toBe(0)
+		// A save is not a step, and the change it saved is still undoable.
+		expect(await readHistory(opened)).toEqual(history)
+		await undo(opened)
+		await expect.poll(async () => (await readShapes(opened))[0]?.x).toBe(100)
+		await expect.poll(() => titleOf(s.app, opened)).toBe('• plan.ttufx - unFIX board')
 	})
 
 	test('Opening a file shows no dot', async ({ start }) => {
