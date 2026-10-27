@@ -54,7 +54,7 @@ another checkout: never test against another checkout's server, and never kill i
       title and the author are single-line fields", "The description is drawn nowhere"; watch them
       fail, then implement Apply, Cancel and Escape with the trimming and absent rules (design D5)
       and make them pass
-- [ ] 3.4 Write the failing tests of "The description is formatted with the text toolbar", named
+- [x] 3.4 Write the failing tests of "The description is formatted with the text toolbar", named
       exactly: "The toolbar of the dialog formats the description", "A heading button makes a
       heading in the description", "A link is created in the description", "The description has no
       font or text colour menu", "A description read from a file shows its formatting"; extract the

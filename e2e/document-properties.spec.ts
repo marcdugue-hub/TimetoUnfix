@@ -22,6 +22,7 @@ import {
 	propertiesDescription,
 	propertiesDialog,
 	propertiesFormat,
+	propertiesLinkInput,
 	propertiesTitle,
 	readCamera,
 	readDocument,
@@ -276,5 +277,82 @@ test.describe('The properties are written when the dialog is applied', () => {
 		const { document } = readTtufx((await saveFile(page)).bytes)
 		expect(document.description).toBe('La revue de mars')
 		for (const shape of document.shapes) expect(shape.text ?? '').not.toContain('La revue')
+	})
+})
+
+test.describe('The description is formatted with the text toolbar', () => {
+	test('The toolbar of the dialog formats the description', async ({ page }) => {
+		await openProperties(page)
+		await typeDescription(page, 'La revue de mars')
+		for (let i = 0; i < 4; i++) await page.keyboard.press('Shift+ArrowLeft')
+		await propertiesFormat(page, 'bold').click()
+		await applyProperties(page)
+		expect((await readDocument(page)).description).toBe('La revue de **mars**')
+		await openProperties(page)
+		await expect(propertiesDescription(page).locator('strong')).toHaveText('mars')
+		// The bold button is pressed when the caret is inside the bold text.
+		await propertiesDescription(page).click()
+		await page.keyboard.press('End')
+		await page.keyboard.press('ArrowLeft')
+		await expect(propertiesFormat(page, 'bold')).toHaveAttribute('aria-pressed', 'true')
+	})
+
+	test('A heading button makes a heading in the description', async ({ page }) => {
+		await openProperties(page)
+		await typeDescription(page, 'Plan')
+		await propertiesFormat(page, 'h2').click()
+		await propertiesFormat(page, 'center').click()
+		await applyProperties(page)
+		expect((await readDocument(page)).description).toBe('::center:: ## Plan')
+	})
+
+	test('A link is created in the description', async ({ page }) => {
+		await openProperties(page)
+		await typeDescription(page, 'site')
+		for (let i = 0; i < 4; i++) await page.keyboard.press('Shift+ArrowLeft')
+		await propertiesFormat(page, 'link').click()
+		await propertiesLinkInput(page).fill('exemple.org')
+		await propertiesLinkInput(page).press('Enter')
+		await applyProperties(page)
+		expect((await readDocument(page)).description).toBe('[site](https://exemple.org)')
+	})
+
+	test('The description has no font or text colour menu', async ({ page }) => {
+		await openProperties(page)
+		const names = await page
+			.getByTestId('properties-toolbar')
+			.locator('button')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label') ?? ''))
+		expect(names).toEqual([
+			'Bold',
+			'Italic',
+			'Underline',
+			'Heading 1',
+			'Heading 2',
+			'Heading 3',
+			'Bullet list',
+			'Link',
+			'Align left',
+			'Center',
+			'Align right',
+		])
+		// No font sub-menu and no text colour sub-menu: they style a shape, and the description
+		// belongs to no shape.
+		await expect(propertiesFormat(page, 'font')).toHaveCount(0)
+		await expect(propertiesFormat(page, 'text-color')).toHaveCount(0)
+		await expect(page.getByTestId('font-palette')).toHaveCount(0)
+		await expect(page.getByTestId('text-color')).toHaveCount(0)
+	})
+
+	test('A description read from a file shows its formatting', async ({ page }) => {
+		const opened = await openFile(
+			page,
+			buildTtufx({ document: { shapes: [], description: '::center:: ## Plan' } }),
+			'plan.ttufx',
+		)
+		await openProperties(opened)
+		const heading = propertiesDescription(opened).locator('h2')
+		await expect(heading).toHaveText('Plan')
+		await expect(heading).toHaveCSS('text-align', 'center')
 	})
 })
