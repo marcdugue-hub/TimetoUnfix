@@ -63,4 +63,14 @@ describe('Web host', () => {
 		vi.stubGlobal('location', { origin: 'http://localhost:5173', pathname: '/', search: '' })
 		expect(await webHost().newWindow()).toBe('blocked')
 	})
+
+	it('names the page after the title of its document, or the application alone', () => {
+		const page = { title: 'unFIX board' }
+		vi.stubGlobal('document', page)
+		const host = webHost()
+		host.setDocumentTitle('Plan 2027')
+		expect(page.title).toBe('Plan 2027 - unFIX board')
+		host.setDocumentTitle(null)
+		expect(page.title).toBe('unFIX board')
+	})
 })

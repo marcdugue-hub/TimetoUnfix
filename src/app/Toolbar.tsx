@@ -11,6 +11,8 @@ export interface ToolbarProps {
 	onSave: () => void
 	/** Opens the Properties dialog of the document (spec `document-properties`). */
 	onProperties: () => void
+	/** The Properties button, which the page focuses again when the dialog closes. */
+	propertiesButtonRef?: React.Ref<HTMLButtonElement>
 	/** The message of a refused file or of a blocked window, if one is to be shown. */
 	alert: string | null
 	/** A link inside the alert (the blocked window), if it has one. */
@@ -179,6 +181,7 @@ export function Toolbar({
 	onOpen,
 	onSave,
 	onProperties,
+	propertiesButtonRef,
 	alert,
 	alertLink,
 	nonOverlap,
@@ -230,6 +233,7 @@ export function Toolbar({
 					{FILE_COMMANDS.map((command) => (
 						<IconButton
 							key={command.id}
+							ref={command.id === 'properties-button' ? propertiesButtonRef : undefined}
 							label={t(command.label)}
 							testId={command.id}
 							onClick={fileActions[command.id]}

@@ -14,6 +14,7 @@ export interface TtufxApi {
 	newWindow(): Promise<'opened' | 'blocked'>
 	initialFile(): Promise<HostFile | null>
 	openExternal(url: string): void
+	setDocumentTitle(title: string | null): void
 }
 
 declare global {
@@ -45,6 +46,9 @@ export function electronHost(api: TtufxApi | undefined = window.ttufx): HostAdap
 		locale: () => api.locale(),
 		openExternal: (url) => {
 			api.openExternal(url)
+		},
+		setDocumentTitle: (title) => {
+			api.setDocumentTitle(title)
 		},
 	}
 }

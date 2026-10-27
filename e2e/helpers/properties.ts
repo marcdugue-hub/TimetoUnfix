@@ -1,0 +1,78 @@
+import type { Page } from '@playwright/test'
+import { expect } from '@playwright/test'
+import { modifier } from './gestures'
+
+/**
+ * The Properties dialog (spec `document-properties`): the button of the File group, the three
+ * fields of the dialog, its formatting toolbar and the two ways of closing it. Every helper acts
+ * as the user does, through the page.
+ */
+
+export const propertiesButton = (page: Page) => page.getByTestId('properties-button')
+export const propertiesDialog = (page: Page) => page.getByTestId('properties-dialog')
+export const propertiesTitle = (page: Page) => page.getByTestId('properties-title')
+export const propertiesAuthor = (page: Page) => page.getByTestId('properties-author')
+export const propertiesDescription = (page: Page) => page.getByTestId('properties-description')
+export const propertiesApply = (page: Page) => page.getByTestId('properties-apply')
+export const propertiesCancel = (page: Page) => page.getByTestId('properties-cancel')
+/** A button of the description's formatting row, by its name: `bold`, `h2`, `center`, … */
+export const propertiesFormat = (page: Page, name: string) => page.getByTestId(`properties-${name}`)
+export const propertiesLinkInput = (page: Page) => page.getByTestId('properties-link-input')
+
+/** Opens the Properties dialog with the button of the File group. */
+export async function openProperties(page: Page): Promise<void> {
+	await propertiesButton(page).click()
+	await expect(propertiesDialog(page)).toBeVisible()
+}
+
+/** What the three fields hold, as the user sees them. */
+export interface PropertiesReadout {
+	title: string
+	author: string
+	/** The text of the description field, as the editor draws it. */
+	description: string
+}
+
+export async function readProperties(page: Page): Promise<PropertiesReadout> {
+	return {
+		title: await propertiesTitle(page).inputValue(),
+		author: await propertiesAuthor(page).inputValue(),
+		description: await propertiesDescription(page).evaluate((el) =>
+			(el as HTMLElement).innerText.replace(/\n$/, ''),
+		),
+	}
+}
+
+/** Replaces the text of the description field, as a user typing it would. */
+export async function typeDescription(page: Page, text: string): Promise<void> {
+	await propertiesDescription(page).click()
+	await page.keyboard.press(`${await modifier(page)}+a`)
+	await page.keyboard.press('Delete')
+	if (text !== '') await page.keyboard.type(text)
+}
+
+/** Fills the fields a test names and leaves the others as they are. */
+export async function fillProperties(
+	page: Page,
+	values: { title?: string; author?: string; description?: string },
+): Promise<void> {
+	if (values.title !== undefined) await propertiesTitle(page).fill(values.title)
+	if (values.author !== undefined) await propertiesAuthor(page).fill(values.author)
+	if (values.description !== undefined) await typeDescription(page, values.description)
+}
+
+/** Presses Apply and waits until the dialog is closed. */
+export async function applyProperties(page: Page): Promise<void> {
+	await propertiesApply(page).click()
+	await expect(propertiesDialog(page)).toBeHidden()
+}
+
+/** Opens the dialog, fills the fields it names and applies: one gesture of the user. */
+export async function setProperties(
+	page: Page,
+	values: { title?: string; author?: string; description?: string },
+): Promise<void> {
+	await openProperties(page)
+	await fillProperties(page, values)
+	await applyProperties(page)
+}

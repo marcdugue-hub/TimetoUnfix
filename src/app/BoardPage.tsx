@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { ShapeDef } from '../core-pkg/board'
+import type { DocumentProperties, ShapeDef } from '../core-pkg/board'
 import type { HostAdapter } from '../host'
 import { detectLanguage, type Key, type Language, translate } from '../i18n'
 import { AvatarToolbar } from './AvatarToolbar'
@@ -21,9 +21,11 @@ import { LaserLayer } from './laser/LaserLayer'
 import type { LaserPointer } from './laser/LaserPointer'
 import { Palette } from './Palette'
 import { PostItToolbar } from './PostItToolbar'
+import { PropertiesDialog } from './properties/PropertiesDialog'
 import { ShapeToolbar } from './ShapeToolbar'
 import { starterDocument } from './starter'
 import { Toolbar } from './Toolbar'
+import type { TextCodec } from './text/layout'
 import { TextToolbar } from './text/TextToolbar'
 import { ZoomControls } from './ZoomControls'
 
@@ -64,6 +66,12 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	// The Help dialog is page state too (change `help-dialog`, design D2 and D9): it never reaches
 	// the gateway, the document or the history.
 	const [helpOpen, setHelpOpen] = useState(false)
+	// The Properties dialog (spec `document-properties`, design D4): page state like the Help
+	// dialog. Its fields start from the properties the gateway holds, read once when it opens.
+	const propertiesButtonRef = useRef<HTMLButtonElement>(null)
+	const [propertiesOpen, setPropertiesOpen] = useState(false)
+	const [properties, setProperties] = useState<DocumentProperties>({})
+	const [textCodec, setTextCodec] = useState<TextCodec | null>(null)
 
 	// The laser pointer is session state of the page too (`laser-pointer`, design D6): its state
 	// lives in a ref as well, so that the test hook reads the value of the click that just ran.
@@ -122,6 +130,26 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 		requestAnimationFrame(() => helpButtonRef.current?.focus())
 	}, [])
 
+	// The Properties command: one dialog at a time, filled with the properties of the document.
+	const openProperties = useCallback(() => {
+		if (document.querySelector('dialog[open]')) return
+		setProperties(gateway.current?.properties() ?? {})
+		setPropertiesOpen(true)
+	}, [])
+
+	// Closing the dialog (Apply, Cancel, Escape) gives the focus back to the Properties button.
+	const closeProperties = useCallback(() => {
+		setPropertiesOpen(false)
+		requestAnimationFrame(() => propertiesButtonRef.current?.focus())
+	}, [])
+
+	const applyProperties = useCallback(
+		(values: { title?: string; author?: string; description?: string }) => {
+			gateway.current?.setProperties(values)
+		},
+		[],
+	)
+
 	// The bar publishes its own bottom on the page, so that the palette starts below it whichever
 	// height it takes: one row, or the Display group wrapped under the File group (design D2).
 	useLayoutEffect(() => {
@@ -150,6 +178,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 			if (cancelled) return
 			gateway.current = c
 			setDefinitions(c.definitions)
+			setTextCodec(c.textCodec())
 			unsubscribe = c.subscribe((s) => {
 				setNonOverlap(s.nonOverlap)
 				setMemberNonOverlap(s.memberNonOverlap)
@@ -205,7 +234,8 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				onNew={() => void gateway.current?.newDocument()}
 				onOpen={() => void gateway.current?.open()}
 				onSave={() => void gateway.current?.save()}
-				onProperties={() => {}}
+				onProperties={openProperties}
+				propertiesButtonRef={propertiesButtonRef}
 				alert={alertCode ? t(`error.${alertCode}`) : null}
 				alertLink={
 					alertCode === 'windowBlocked'
@@ -352,6 +382,16 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				onClose={closeHelp}
 				onOpenLink={(url) => host.openExternal(url)}
 			/>
+			{textCodec && (
+				<PropertiesDialog
+					open={propertiesOpen}
+					values={properties}
+					textCodec={textCodec}
+					t={t}
+					onApply={applyProperties}
+					onClose={closeProperties}
+				/>
+			)}
 		</div>
 	)
 }

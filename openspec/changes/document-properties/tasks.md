@@ -35,7 +35,7 @@ another checkout: never test against another checkout's server, and never kill i
 
 ## 3. The Properties dialog (`document-properties`)
 
-- [ ] 3.1 Create `e2e/document-properties.spec.ts` with the failing tests of "The Properties dialog
+- [x] 3.1 Create `e2e/document-properties.spec.ts` with the failing tests of "The Properties dialog
       opens from the File group", named exactly: "The Properties button opens the dialog", "The
       dialog shows the current values", "A file without properties opens the dialog empty", "A
       second Properties command opens nothing new", "Escape closes the Properties dialog", "The focus
@@ -43,7 +43,7 @@ another checkout: never test against another checkout's server, and never kill i
       Properties dialog is open", "Opening the Properties dialog leaves the session as it is"; seed
       the file of the second scenario with `e2e/helpers/files.ts`; run `npx playwright test e2e/document-properties.spec.ts --project=chromium`
       and watch them fail
-- [ ] 3.2 Implement the dialog shell (design D4): `src/app/properties/PropertiesDialog.tsx` as a
+- [x] 3.2 Implement the dialog shell (design D4): `src/app/properties/PropertiesDialog.tsx` as a
       native `<dialog>` opened with `showModal()`, the Title and Author fields, the Description
       editor (design D5) with the codec from `gateway.textCodec()`, the open state and the focus
       back on the button in `src/app/BoardPage.tsx`, the gateway cache and input (design D3), the

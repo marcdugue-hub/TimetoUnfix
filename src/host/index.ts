@@ -58,4 +58,11 @@ export interface HostAdapter {
 	newWindow(): Promise<'opened' | 'blocked'>
 	/** The document this window was opened for, if any; `null` for a window that starts blank. */
 	initialFile(): Promise<HostFile | null>
+	/**
+	 * Names the window after the title of its document (spec `document-properties`, design D6):
+	 * the title when it has one, or `null` when it has none, so that the window keeps the title it
+	 * had (the web build writes `document.title`, the shell composes the title of the window). The
+	 * page never sends a path.
+	 */
+	setDocumentTitle(title: string | null): void
 }
