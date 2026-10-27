@@ -266,6 +266,24 @@ pub struct AvatarSpec {
     pub face_share: f64,
 }
 
+/// A kind with this part is drawn and behaves as a **marker** while its box is under the threshold
+/// (spec `base-marker`, design D1): a Base that belongs to another Base (`unfix/17-regles-
+/// implicites.md`, B4). The mode is read from the box and never stored; the threshold is data of
+/// the kind, so a future kind that shrinks into a token is a new row and no rule change.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct MarkerSpec {
+    /// A box under this on either side draws the marker, in document units (96).
+    pub threshold: f64,
+    /// The side the toolbar gives a reduced Base, square (64).
+    pub size: f64,
+    /// The share of the smaller side of the box that the house takes inside the ring (0.5).
+    pub icon_share: f64,
+    /// The name below the ring: one plain line, the field and the fit of an avatar name.
+    pub text: TextSpec,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 #[cfg_attr(feature = "ts", derive(Tsify))]
 #[serde(rename_all = "camelCase")]
@@ -297,6 +315,9 @@ pub struct ShapeDef {
     /// Present when the kind is an avatar.
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub avatar: Option<AvatarSpec>,
+    /// Present when the kind is drawn as a marker under a threshold (spec `base-marker`).
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub marker: Option<MarkerSpec>,
     /// Whether the kind can be turned (`rotation`, design D1): only the Post-it and the free text.
     /// Orientation carries the role in the norm of `unfix/02-lire-le-schema.md` (V6), so a Base, a
     /// Turf, a Crew, a Forum and an avatar never rotate.
@@ -411,6 +432,29 @@ const fn base(
         )),
         resize: Some(MIN_SIZE),
         avatar: None,
+        marker: Some(MarkerSpec {
+            threshold: 96.0,
+            size: 64.0,
+            icon_share: 0.5,
+            // The name below the ring is the name of an avatar: one plain line, 96 wide, at font 8.
+            text: TextSpec {
+                min_font: 8.0,
+                max_font: 8.0,
+                padding: 0.0,
+                line_height: 1.3,
+                area: insets(0.0, 0.0, 0.0, 0.0),
+                align: TextAlign::Center,
+                color: BLACK,
+                grow: false,
+                opens_on_create: false,
+                placement: TextPlacement::Below {
+                    gap: 4.0,
+                    width: 96.0,
+                },
+                plain: true,
+                auto_font: None,
+            },
+        }),
         rotatable: false,
     }
 }
@@ -452,6 +496,7 @@ const fn forum(
         )),
         resize: Some(MIN_SIZE),
         avatar: None,
+        marker: None,
         rotatable: false,
     }
 }
@@ -492,6 +537,7 @@ const fn bar(
         )),
         resize: Some(MIN_SIZE),
         avatar: None,
+        marker: None,
         rotatable: false,
     }
 }
@@ -532,6 +578,7 @@ const fn vertical(
         )),
         resize: Some(MIN_SIZE),
         avatar: None,
+        marker: None,
         rotatable: false,
     }
 }
@@ -574,6 +621,7 @@ const fn turf(
         )),
         resize: Some(MIN_SIZE),
         avatar: None,
+        marker: None,
         rotatable: false,
     }
 }
@@ -642,6 +690,7 @@ const fn avatar(
             ring_inset: 2.0,
             face_share: 0.7,
         }),
+        marker: None,
         rotatable: false,
     }
 }
@@ -855,6 +904,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         )),
         resize: Some(MIN_SIZE),
         avatar: None,
+        marker: None,
         rotatable: false,
     },
     // A person: a smiley on a disc, a member of a Base like a Crew, in front of the Crews. The four
@@ -920,6 +970,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
             min_h: 60.0,
         }),
         avatar: None,
+        marker: None,
         rotatable: true,
     },
     // The free text (free-text, design D1): text alone, with no fill and no outline, in front of
@@ -970,6 +1021,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
             min_h: 20.8,
         }),
         avatar: None,
+        marker: None,
         rotatable: true,
     },
 ];
@@ -1717,6 +1769,48 @@ mod tests {
                 min_h: 60.0
             })
         );
+    }
+
+    #[test]
+    fn only_the_four_bases_state_a_marker() {
+        // A kind with a `marker` part is drawn as a marker under the threshold of that part (spec
+        // `base-marker`): exactly the four Base rows, and no other row.
+        for d in DEFINITIONS {
+            assert_eq!(
+                d.marker.is_some(),
+                d.family == Family::Base,
+                "{} states a marker",
+                d.key
+            );
+        }
+        for key in KEYS.iter().filter(|k| k.starts_with("base")) {
+            let m = get(key)
+                .marker
+                .unwrap_or_else(|| panic!("{key} has no marker part"));
+            assert_eq!(m.threshold, 96.0, "{key}");
+            assert_eq!(m.size, 64.0, "{key}");
+            assert_eq!(m.icon_share, 0.5, "{key}");
+            assert!(m.threshold > m.size, "{key}");
+            assert!(m.icon_share > 0.0 && m.icon_share < 1.0, "{key}");
+            // The name is one plain line below the ring, in the field of an avatar name.
+            assert_eq!(
+                m.text.placement,
+                TextPlacement::Below {
+                    gap: 4.0,
+                    width: 96.0
+                },
+                "{key}"
+            );
+            assert!(m.text.plain, "{key}");
+            assert!(!m.text.grow && !m.text.opens_on_create, "{key}");
+            assert_eq!((m.text.min_font, m.text.max_font), (8.0, 8.0), "{key}");
+            assert_eq!(m.text.align, TextAlign::Center, "{key}");
+        }
+        // The four types share the part: one mode, four outlines.
+        let first = get("base").marker.expect("base");
+        for key in KEYS.iter().filter(|k| k.starts_with("base")) {
+            assert_eq!(get(key).marker, Some(first), "{key}");
+        }
     }
 
     #[test]
