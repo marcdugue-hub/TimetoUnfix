@@ -644,6 +644,28 @@ fn the_footprint_includes_overhanging_members() {
 }
 
 #[test]
+fn a_marker_adds_nothing_to_the_footprint_of_its_base() {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("A", "base", None, (100.0, 100.0, 200.0, 200.0)),
+            // A marker overhanging the outline of A on the right, a member of A.
+            shape("M", "base", Some("A"), (250.0, 150.0, 64.0, 64.0)),
+        ],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    // One footprint, the one of A, and one part: its outline (spec `base-non-overlap`,
+    // `base-marker`).
+    let footprints = e.footprints();
+    assert_eq!(footprints.len(), 1);
+    assert_eq!(footprints[0].parts.len(), 1);
+    // The marker still answers the membership question: it belongs to A.
+    let owner = crate::membership::base_owner(e.document(), get(&e, "M")).map(|s| s.0);
+    assert_eq!(owner, Some("A".to_owned()));
+}
+
+#[test]
 fn a_member_dragged_alone_stops_at_contact() {
     let mut e = world();
     drag(&mut e, (200.0, 200.0), (600.0, 200.0));

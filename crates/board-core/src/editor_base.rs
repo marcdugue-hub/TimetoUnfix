@@ -8,7 +8,10 @@
 use board_model::{Family, FillSource, KindId, Shape, ShapeDef, definition};
 
 use super::{Editor, Gesture};
+use crate::delta::BaseMarkerCommand;
+use crate::geometry::{CLAMP_TOLERANCE, polygons_overlap};
 use crate::history::{Entry, Op};
+use crate::membership::{descendants_of, is_marker, settle_mode};
 
 impl Editor {
     /// Changes the kind of the only selected Base, in place, when the kind is a Base too. A key
@@ -85,5 +88,138 @@ impl Editor {
             ops: vec![Op::Modify { before, after }],
         });
         self.dirty.insert(id.clone());
+    }
+
+    /// The marker button of the Base toolbar, first state (spec `base-marker`, design D6): sets the
+    /// size of the only selected Base to 64 by 64 around its centre, where it is a marker. One
+    /// step, with the place in the paint order and the parent the mode gives. Nothing for a Base
+    /// that holds a shape, whose members would be lost, nor for a marker.
+    pub(super) fn reduce_to_marker(&mut self) {
+        self.change_marker_size(false);
+    }
+
+    /// The same button in marker mode: the default size of the kind around the centre, subject to
+    /// the stop at the threshold when the Base it becomes would overlap another Base. Nothing for
+    /// a Base that is not a marker.
+    pub(super) fn enlarge_base(&mut self) {
+        self.change_marker_size(true);
+    }
+
+    /// The command the toolbar offers for the only selected shape: `Enlarge` for a marker,
+    /// `Reduce` for a Base that holds no shape, none otherwise (design D6). The page renders the
+    /// slot from it and counts nothing itself.
+    pub(super) fn base_marker_command(&self) -> Option<BaseMarkerCommand> {
+        let [id] = self.selection.as_slice() else {
+            return None;
+        };
+        let shape = self.doc.find(id)?;
+        if definition(&shape.kind)?.family != Family::Base {
+            return None;
+        }
+        if is_marker(shape) {
+            return Some(BaseMarkerCommand::Enlarge);
+        }
+        descendants_of(&self.doc, id)
+            .next()
+            .is_none()
+            .then_some(BaseMarkerCommand::Reduce)
+    }
+
+    /// One history entry for the one press: the box around the centre, then the place in the paint
+    /// order and the parent the new mode gives (design D3 and D6).
+    fn change_marker_size(&mut self, enlarge: bool) {
+        if !matches!(self.gesture, Gesture::Idle) || self.editing.is_some() {
+            return;
+        }
+        let selection = self.selection.clone();
+        let [id] = selection.as_slice() else {
+            return;
+        };
+        let Some(before) = self.doc.find(id).cloned() else {
+            return;
+        };
+        let Some(def) = definition(&before.kind).filter(|d| d.family == Family::Base) else {
+            return;
+        };
+        let Some(marker) = def.marker else {
+            return;
+        };
+        let marker_mode = is_marker(&before);
+        let holds_a_shape = descendants_of(&self.doc, id).next().is_some();
+        let size = if enlarge {
+            if !marker_mode {
+                return;
+            }
+            (def.default_size.w, def.default_size.h)
+        } else {
+            if marker_mode || holds_a_shape {
+                return;
+            }
+            (marker.size, marker.size)
+        };
+        let (w, h) = self.marker_size(&before, size);
+        if (w, h) == (before.w, before.h) {
+            return;
+        }
+        let mut after = before.clone();
+        after.x = before.x + (before.w - w) / 2.0;
+        after.y = before.y + (before.h - h) / 2.0;
+        (after.w, after.h) = (w, h);
+        if let Some(slot) = self.doc.find_mut(id) {
+            *slot = after.clone();
+        }
+        let reorder = settle_mode(&mut self.doc, id).map(|(from, to)| Op::Reorder {
+            id: id.clone(),
+            from,
+            to,
+        });
+        // The parent may have changed with the mode: the entry is built after the settle.
+        let mut entry = Entry::between(std::slice::from_ref(&before), &self.doc);
+        entry.ops.extend(reorder);
+        // A place that changed is a paint order the page must read again.
+        self.order_dirty = true;
+        self.history.record(entry);
+        self.dirty.insert(id.clone());
+    }
+
+    /// The size an enlarge may reach: the default size of the kind, or the threshold of its marker
+    /// on the axes that cross, when the Base it becomes would overlap another Base while the rule
+    /// is on (spec `base-marker`, "Enlarge stops at the threshold over another Base").
+    fn marker_size(&self, shape: &Shape, size: (f64, f64)) -> (f64, f64) {
+        let (w, h) = size;
+        if !self.doc.settings.non_overlap {
+            return size;
+        }
+        let Some(threshold) = definition(&shape.kind)
+            .and_then(|d| d.marker)
+            .map(|m| m.threshold)
+        else {
+            return size;
+        };
+        let candidate = crate::editor::kind_polygon(
+            &shape.kind,
+            &crate::geometry::BoxSpec {
+                x: shape.x + (shape.w - w) / 2.0,
+                y: shape.y + (shape.h - h) / 2.0,
+                w,
+                h,
+                rotation: 0.0,
+            },
+        );
+        let blocked = self.doc.shapes.iter().any(|s| {
+            s.id != shape.id
+                && !is_marker(s)
+                && crate::membership::base_owner(&self.doc, s).is_some()
+                && polygons_overlap(
+                    &candidate,
+                    &crate::editor::shape_polygon(s),
+                    CLAMP_TOLERANCE,
+                )
+        });
+        if blocked {
+            (w.min(threshold), h.min(threshold))
+        } else {
+            size
+        }
     }
 }

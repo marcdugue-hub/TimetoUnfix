@@ -20,6 +20,11 @@ pub enum Op {
     Delete { shape: Shape, index: usize },
     /// A shape changed from `before` to `after`.
     Modify { before: Shape, after: Shape },
+    /// A shape changed its place in the paint order (`from` and `to` are indexes of the document
+    /// shapes): a Base that crossed the threshold of its marker moves to the layer of the marker,
+    /// and back (spec `base-marker`, design D3). One entry beside the `Modify` of the same shape,
+    /// so one undo gives the place back without running a rule.
+    Reorder { id: ShapeId, from: usize, to: usize },
     /// The list of groups of the document changed from `before` to `after` (design D8). A group
     /// and the shapes that point to it come and go together: this operation is applied last on
     /// redo and, being last in the entry, first on undo.
@@ -34,6 +39,7 @@ impl Op {
         match self {
             Op::Create { shape, .. } | Op::Delete { shape, .. } => Some(&shape.id),
             Op::Modify { after, .. } => Some(&after.id),
+            Op::Reorder { id, .. } => Some(id),
             Op::Groups { .. } => None,
         }
     }
@@ -52,6 +58,15 @@ impl Op {
                 if let Some(slot) = doc.find_mut(&state.id) {
                     *slot = state.clone();
                 }
+            }
+            (Op::Reorder { id, from, to }, forward) => {
+                // Forward: the shape leaves `from` and takes `to`; backward the other way round.
+                let somewhere = if forward { *to } else { *from };
+                let Some(index) = doc.shapes.iter().position(|s| &s.id == id) else {
+                    return;
+                };
+                let shape = doc.shapes.remove(index);
+                doc.shapes.insert(somewhere.min(doc.shapes.len()), shape);
             }
             (Op::Groups { before, after }, forward) => {
                 doc.groups = if forward { after } else { before }.clone();
@@ -467,6 +482,40 @@ mod tests {
         let mut h = History::default();
         h.record(Entry { ops: Vec::new() });
         assert!(!h.can_undo());
+    }
+
+    // ------------------------------------------------------------ the place in the paint order
+
+    #[test]
+    fn a_reorder_gives_the_former_place_back_on_undo_and_the_new_one_on_redo() {
+        // One entry that reorders a shape (`base-marker`, design D3): undo puts it back at its old
+        // index, redo at the new one, and nothing runs a rule.
+        let mut d = doc(vec![
+            bar("a", 0.0, 0.0),
+            bar("b", 1.0, 0.0),
+            bar("c", 2.0, 0.0),
+        ]);
+        // `a` moves from the bottom to the front.
+        let shape = d.shapes.remove(0);
+        d.shapes.push(shape);
+        let mut h = History::default();
+        h.record(Entry {
+            ops: vec![Op::Reorder {
+                id: ShapeId::new("a"),
+                from: 0,
+                to: 2,
+            }],
+        });
+        assert_eq!(ids(&d), ["b", "c", "a"]);
+        assert!(h.undo(&mut d).is_some());
+        assert_eq!(ids(&d), ["a", "b", "c"]);
+        assert!(h.redo(&mut d).is_some());
+        assert_eq!(ids(&d), ["b", "c", "a"]);
+        // The operation names the shape it moved, so undo and redo report it.
+        h.undo(&mut d);
+        let mut touched = h.redo(&mut d).unwrap();
+        touched.sort();
+        assert_eq!(touched, [ShapeId::new("a")]);
     }
 
     // ------------------------------------------------------------ groups

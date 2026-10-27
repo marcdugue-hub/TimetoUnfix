@@ -2,7 +2,7 @@
 //! it belongs to, and how a gesture is recorded as one undo step (foundations, design D5 and D7;
 //! nested-containment, design D3 and D4).
 
-use board_model::{Avatar, KindId, Shape, ShapeDef, definition};
+use board_model::{Avatar, KindId, Shape, definition};
 
 use super::{Editor, shape_polygon};
 use crate::geometry::{Pt, pt};
@@ -10,7 +10,7 @@ use crate::grid;
 use crate::groups::normalize;
 use crate::history::{Entry, Op};
 use crate::ids::issue_id;
-use crate::membership::{base_owner, is_base, parent_for};
+use crate::membership::{base_owner, effective_layer, is_base, is_marker, parent_for};
 use crate::placement::{Footprint, place};
 
 impl Editor {
@@ -65,7 +65,7 @@ impl Editor {
             shape.y = at.y - shape.h / 2.0;
             center = at;
         }
-        let index = self.paint_index(def);
+        let index = self.paint_index(def.layer);
         // The parent is the topmost container drawn below the shape, at its final place: after the
         // magnet and after the Base placement (design D3.1). A kind that cannot be contained (the
         // Post-it) has none.
@@ -133,7 +133,8 @@ impl Editor {
     }
 
     /// The footprint of every Base, in paint order: its outline and every shape that belongs to it,
-    /// at every depth (nested-containment, design D4).
+    /// at every depth (nested-containment, design D4). A marker belongs to the Base above it but
+    /// adds nothing to its footprint: it owns none and may overlap any Base (spec `base-marker`).
     pub(super) fn footprints(&self) -> Vec<Footprint> {
         self.doc
             .shapes
@@ -146,7 +147,9 @@ impl Editor {
                         .shapes
                         .iter()
                         .filter(|s| {
-                            s.id != base.id && base_owner(&self.doc, s).as_ref() == Some(&base.id)
+                            s.id != base.id
+                                && !is_marker(s)
+                                && base_owner(&self.doc, s).as_ref() == Some(&base.id)
                         })
                         .map(shape_polygon),
                 );
@@ -155,13 +158,14 @@ impl Editor {
             .collect()
     }
 
-    /// Where a new shape goes in the paint order: just after the last shape whose layer rank is
-    /// the same or lower, so equal ranks stack in creation order and higher ranks stay in front.
-    pub(super) fn paint_index(&self, def: &ShapeDef) -> usize {
+    /// Where a new shape of `layer` goes in the paint order: just after the last shape whose
+    /// effective layer rank is the same or lower, so equal ranks stack in creation order and higher
+    /// ranks stay in front. The effective layer puts a marker with the avatars (design D2).
+    pub(super) fn paint_index(&self, layer: u8) -> usize {
         self.doc
             .shapes
             .iter()
-            .rposition(|s| definition(&s.kind).is_none_or(|d| d.layer <= def.layer))
+            .rposition(|s| effective_layer(s) <= layer)
             .map_or(0, |i| i + 1)
     }
 }

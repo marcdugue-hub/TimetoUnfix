@@ -3,7 +3,7 @@
 //! stored unit and document units, and the clamp, move and resize. Pure arithmetic in `f64`; the
 //! page draws and relays, and the fit stays in the page.
 
-use board_model::{Shape, TextAlign, TextPlacement, TextSpec, definition};
+use board_model::{Shape, TextAlign, TextPlacement, TextSpec};
 
 use crate::geometry::Pt;
 use crate::resize::{Handle, Limits, Rect, resized as resize_rect};
@@ -14,15 +14,17 @@ pub const MIN_W: f64 = 24.0;
 /// The four numbers of a text box as the document stores them.
 pub type Stored = board_model::TextBox;
 
-/// The text part of a kind, when it carries text.
+/// The text part a shape is drawn with: the label of its kind, or the name below the ring of a
+/// marker (spec `base-marker`, design D5).
 fn spec_of(shape: &Shape) -> Option<TextSpec> {
-    definition(&shape.kind).and_then(|d| d.text)
+    crate::membership::text_spec(shape)
 }
 
-/// True when the kind may carry a text box: it carries text and its text does not grow its shape
-/// (a Post-it and a free text have no box of their own, design D1).
+/// True when the kind may carry a text box: it carries text, its text does not grow its shape
+/// (a Post-it and a free text have no box of their own, design D1) and it is not a marker, whose
+/// name is below its ring and whose four numbers wait for the Base (spec `base-marker`).
 pub fn storable(shape: &Shape) -> bool {
-    spec_of(shape).is_some_and(|spec| !spec.grow)
+    !crate::membership::is_marker(shape) && spec_of(shape).is_some_and(|spec| !spec.grow)
 }
 
 /// True when the text of the kind lies outside its box (the name of an avatar).
@@ -321,7 +323,9 @@ mod tests {
 
     /// The text part of a kind, or a test failure.
     fn test_spec(shape: &Shape) -> TextSpec {
-        definition(&shape.kind).and_then(|d| d.text).expect("text")
+        board_model::definition(&shape.kind)
+            .and_then(|d| d.text)
+            .expect("text")
     }
 
     /// The one line of the smallest font of a kind.

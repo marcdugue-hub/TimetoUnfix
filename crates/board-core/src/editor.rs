@@ -20,7 +20,9 @@ use crate::groups;
 use crate::guides;
 use crate::history::{Entry, History};
 use crate::input::{Input, Mods};
-use crate::membership::{base_owner, closure, contained, parent_for as parent_at};
+use crate::membership::{
+    base_owner, closure, contained, effective_role, is_marker, parent_for as parent_at,
+};
 use crate::resize::Handle;
 use crate::rotation;
 use board_model::{
@@ -329,6 +331,10 @@ impl Editor {
                 shape.angle = rotation::normalized(shape.angle.unwrap_or(0.0));
             }
         }
+        // Every marker takes the place its effective layer gives it first, in memory only, so that
+        // a file written by hand or by another version draws it in front of the Bases like the
+        // others (spec `base-marker`, design D3.3).
+        crate::membership::normalize_marker_places(&mut doc);
         // The parents are recomputed once, in memory, from bottom to top; the file is written
         // again only at the next save, with the format unchanged (design D3.4).
         crate::membership::recompute_parents(&mut doc);
@@ -415,6 +421,8 @@ impl Editor {
                     | Input::SetTurfKind { .. }
                     | Input::SetFill { .. }
                     | Input::SetIconFill { .. }
+                    | Input::ReduceToMarker { .. }
+                    | Input::EnlargeBase { .. }
                     | Input::EditSelection { .. }
                     | Input::DeleteSelection { .. }
                     | Input::Compose { .. }
@@ -508,6 +516,8 @@ impl Editor {
                     self.delete_selection();
                 }
             }
+            Input::ReduceToMarker { .. } => self.reduce_to_marker(),
+            Input::EnlargeBase { .. } => self.enlarge_base(),
             Input::ResetTextBox { .. } => self.reset_text_box(),
             Input::Paste { fragment, x, y, .. } => {
                 if matches!(self.gesture, Gesture::Idle) {
@@ -740,20 +750,25 @@ impl Editor {
             size_guides,
             guides_enabled: self.doc.settings.guides,
             rotate: self.rotate_handle(),
+            base_marker: self.base_marker_command(),
         }
     }
 
     // ------------------------------------------------------------------ hit testing
 
     /// The topmost shape under a document point: a Base anywhere inside its outline or within the
-    /// hit margin around it, a member anywhere on its surface within the margin.
+    /// hit margin around it, a member anywhere on its surface within the margin. The role is the
+    /// effective one, and a marker is also hit on the box of the name drawn below its ring, as an
+    /// avatar is (spec `base-marker`, design D2 and D5).
     fn hit(&self, p: Pt) -> Option<ShapeId> {
         let margin = HIT_MARGIN / self.camera.zoom;
         self.doc.shapes.iter().rev().find_map(|s| {
             let poly = shape_polygon(s);
-            let hit = match definition(&s.kind).map_or(HitArea::Surface, |d| d.role.hit) {
+            let hit = match effective_role(s).hit {
                 HitArea::Outline => {
-                    point_in_convex(p, &poly) || distance_to_outline(p, &poly) <= margin
+                    point_in_convex(p, &poly)
+                        || distance_to_outline(p, &poly) <= margin
+                        || (is_marker(s) && self.name_hit(s, p, margin))
                 }
                 HitArea::Surface => {
                     point_in_convex(p, &poly)
@@ -1161,11 +1176,15 @@ impl Editor {
     }
 
     /// The parts of every footprint, for the non-overlap clamp. A shape with no Base has no
-    /// footprint and never constrains anything.
+    /// footprint and never constrains anything, and a marker adds nothing to the footprint of the
+    /// Base it belongs to (spec `base-non-overlap`, `base-marker`).
     fn clamp_parts(&self, moving: &BTreeSet<ShapeId>) -> Vec<Part> {
         let mut owners: BTreeMap<ShapeId, usize> = BTreeMap::new();
         let mut parts = Vec::new();
         for s in &self.doc.shapes {
+            if is_marker(s) {
+                continue;
+            }
             let Some(owner) = base_owner(&self.doc, s) else {
                 continue;
             };
