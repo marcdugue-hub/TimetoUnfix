@@ -186,6 +186,11 @@ export interface UiState {
 	/** The alignment guides of a move and a resize (spec `alignment-guides`), on by default. */
 	guides: boolean
 	/**
+	 * The document has changed since its last Save or Open (spec `undo-redo`, design D2): the shell
+	 * shows it with a dot in the title of the window.
+	 */
+	modified: boolean
+	/**
 	 * The language of the window: the language its document records, else the locale of the host
 	 * (spec `i18n`, design D3). Never `null`; the page writes it into `document.documentElement`.
 	 */
@@ -273,6 +278,14 @@ export class BoardGateway {
 	private storedLanguage: Language | null = null
 	/** The language of the window: the document's, else the host locale. Never `null`. */
 	private language: Language
+	/**
+	 * The modified state of the document, as the last delta said (spec `undo-redo`, design D2): it
+	 * is what the shell shows as the dot, and it is false again only once the host confirmed a
+	 * write. Session state: never in the document and never an undo step.
+	 */
+	private modified = false
+	/** The last value reported to the host, so that only a change is reported. */
+	private reportedModified = false
 
 	private readonly overlay: TextOverlay
 	/** The shape the overlay is open over. */
@@ -465,19 +478,41 @@ export class BoardGateway {
 		// A text still being typed is part of the document: the edit ends as a click outside would.
 		this.endEdit()
 		const bytes = this.board.save(new Date().toISOString(), __APP_VERSION__)
+		let written = false
 		try {
 			const saved = await this.host.saveFile({ name: this.fileName, bytes }, mode)
-			if (!saved) return
-			this.fileName = saved.name
-			if (this.alert === 'saveFailed' || this.alert === 'readFailed') {
-				this.alert = null
-				this.publish()
+			if (saved) {
+				written = true
+				this.fileName = saved.name
+				if (this.alert === 'saveFailed' || this.alert === 'readFailed') {
+					this.alert = null
+				}
 			}
 		} catch {
 			this.alert = 'saveFailed'
 			this.blocked = null
-			this.publish()
 		}
+		// Only a write the host confirmed makes the revision the saved one: a canceled dialog, a
+		// refused target and a failed write leave the document modified (design D1).
+		if (written) {
+			this.board.mark_saved()
+			this.modified = false
+		}
+		// The shell's "save then close" waits for this report, which must come at the end of every
+		// attempt, a canceled one included (design D7).
+		this.reportModified(true)
+		this.publish()
+	}
+
+	/**
+	 * Tells the host the modified state of the document when it changed, or always when `force`
+	 * is set (the end of a save attempt). The page keeps the last value it reported, so a redraw
+	 * that changes nothing tells the shell nothing.
+	 */
+	private reportModified(force = false): void {
+		if (!force && this.modified === this.reportedModified) return
+		this.reportedModified = this.modified
+		this.host.setDocumentModified(this.modified)
 	}
 
 	/**
@@ -869,6 +904,8 @@ export class BoardGateway {
 
 	private emit(delta: Delta): void {
 		this.lastDelta = delta
+		this.modified = delta.modified
+		this.reportModified()
 		this.publish()
 	}
 
@@ -1228,6 +1265,7 @@ export class BoardGateway {
 			snap: delta.snap,
 			guides: delta.guidesEnabled,
 			language: this.language,
+			modified: this.modified,
 			tool: delta.tool ?? null,
 			zoom: delta.camera.zoom,
 			alert: this.alert,

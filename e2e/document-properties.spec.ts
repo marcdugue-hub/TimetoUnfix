@@ -359,12 +359,14 @@ test.describe('The description is formatted with the text toolbar', () => {
 test.describe('The window title shows the title of the document', () => {
 	test('The window title follows the title', async ({ page }) => {
 		await setProperties(page, { title: 'Plan 2027' })
-		await expect(page).toHaveTitle('Plan 2027 - unFIX board')
+		// Setting a property modifies the document, so the title carries the dot of `undo-redo`.
+		await expect(page).toHaveTitle('• Plan 2027 - unFIX board')
 	})
 
 	test('Removing the title restores the window title', async ({ page }) => {
 		await setProperties(page, { title: 'Plan 2027' })
-		await expect(page).toHaveTitle('Plan 2027 - unFIX board')
+		await expect(page).toHaveTitle('• Plan 2027 - unFIX board')
+		// Erasing the title brings the properties back to their saved value: no dot either.
 		await setProperties(page, { title: '' })
 		await expect(page).toHaveTitle('unFIX board')
 	})

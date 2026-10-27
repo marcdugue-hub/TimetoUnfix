@@ -67,6 +67,12 @@ export interface HostAdapter {
 	 */
 	setDocumentTitle(title: string | null): void
 	/**
+	 * The document has changed since its last Save or Open (spec `undo-redo`, `desktop-shell`):
+	 * the web build writes the dot of `document.title`, the desktop shell keeps the state of the
+	 * window for the dot of its title and, on macOS, for its document-edited state.
+	 */
+	setDocumentModified(modified: boolean): void
+	/**
 	 * The language that the document of this window records, or `null` when it records none (spec
 	 * `desktop-shell`, "The menu follows the language of the document of the focused window"). The
 	 * shell falls back to the locale of the host; the page sends no label and no path.

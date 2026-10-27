@@ -16,6 +16,7 @@ export interface TtufxApi {
 	initialFile(): Promise<HostFile | null>
 	openExternal(url: string): void
 	setDocumentTitle(title: string | null): void
+	setDocumentModified(modified: boolean): void
 	setDocumentLanguage(language: Language | null): void
 }
 
@@ -51,6 +52,9 @@ export function electronHost(api: TtufxApi | undefined = window.ttufx): HostAdap
 		},
 		setDocumentTitle: (title) => {
 			api.setDocumentTitle(title)
+		},
+		setDocumentModified: (modified) => {
+			api.setDocumentModified(modified)
 		},
 		setDocumentLanguage: (language) => {
 			api.setDocumentLanguage(language)
