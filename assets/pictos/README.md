@@ -50,6 +50,7 @@ redistributed in this repository.
 | `ui-snap-off.svg` | Snap switch, off | `magnet with a slash` | unFIX board, after Lucide | MIT |
 | `ui-guides-on.svg` | Alignment guides switch, on | `original drawing` | unFIX board | MIT |
 | `ui-guides-off.svg` | Alignment guides switch, off | `original drawing` | unFIX board | MIT |
+| `ui-help.svg` | Help button of the Display group | `circle-help` | Lucide 1.55.0 | ISC |
 | `note.svg` | Post-it tile | `sticky-note` | Lucide 1.55.0 | ISC |
 | `ui-role-member.svg` | Role button of an avatar, Member | `user` | Lucide 0.517.0 | ISC |
 | `ui-role-lead.svg` | Role button of an avatar, Lead | `crown` | Lucide 0.517.0 | ISC |

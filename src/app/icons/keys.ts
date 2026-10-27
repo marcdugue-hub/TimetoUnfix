@@ -26,6 +26,7 @@ export const UI_ICON_KEYS = [
 	'ui-snap-off',
 	'ui-guides-on',
 	'ui-guides-off',
+	'ui-help',
 	'note',
 	'ui-role-member',
 	'ui-role-lead',

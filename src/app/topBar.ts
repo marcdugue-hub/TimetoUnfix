@@ -34,7 +34,15 @@ export interface DisplaySwitch {
 	iconOff: string
 }
 
-export type DisplayCommand = LanguageCommand | DisplaySwitch
+/** A plain button of the Display group: one drawing, one command, no state. */
+export interface DisplayButton {
+	kind: 'button'
+	id: string
+	label: Key
+	icon: string
+}
+
+export type DisplayCommand = LanguageCommand | DisplaySwitch | DisplayButton
 
 /**
  * The commands that act on the document, at the top left, from left to right. The commands of the
@@ -106,4 +114,6 @@ export const DISPLAY_COMMANDS: readonly DisplayCommand[] = [
 		iconOn: 'ui-guides-on',
 		iconOff: 'ui-guides-off',
 	},
+	// The Help command closes the group (change `help-dialog`, design D7).
+	{ kind: 'button', id: 'help-button', label: 'toolbar.help', icon: 'ui-help' },
 ]
