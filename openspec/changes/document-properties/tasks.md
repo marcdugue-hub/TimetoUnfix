@@ -62,12 +62,12 @@ another checkout: never test against another checkout's server, and never kill i
       `FormattingRow` with an `idPrefix`, render it in the dialog with `properties-` ids (design D5),
       and make them pass — then run `npx playwright test e2e/rich-text.spec.ts e2e/post-it.spec.ts
       e2e/free-text.spec.ts --project=chromium` and check that the board's toolbar is unchanged
-- [ ] 3.5 Write the failing tests of "The window title shows the title of the document", named
+- [x] 3.5 Write the failing tests of "The window title shows the title of the document", named
       exactly: "The window title follows the title", "Removing the title restores the window title",
       "An opened file names the window"; add `setDocumentTitle` to the `HostAdapter` and its web
       implementation (design D6), call it from the gateway after an input and after a seed or an
       open, and make them pass
-- [ ] 3.6 Undo/redo, a task of its own: write the failing test "Selection, camera and settings are
+- [x] 3.6 Undo/redo, a task of its own: write the failing test "Selection, camera and settings are
       not undo steps › Editing the properties is not an undo step" in `e2e/undo-redo.spec.ts`
       (a drag, the three properties applied, undo once: the Base is back, the properties stay, one
       step is left to redo), run it and watch it fail, then make it pass and run the file

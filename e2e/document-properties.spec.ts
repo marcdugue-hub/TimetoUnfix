@@ -356,3 +356,24 @@ test.describe('The description is formatted with the text toolbar', () => {
 		await expect(heading).toHaveCSS('text-align', 'center')
 	})
 })
+
+test.describe('The window title shows the title of the document', () => {
+	test('The window title follows the title', async ({ page }) => {
+		await setProperties(page, { title: 'Plan 2027' })
+		await expect(page).toHaveTitle('Plan 2027 - unFIX board')
+	})
+
+	test('Removing the title restores the window title', async ({ page }) => {
+		await setProperties(page, { title: 'Plan 2027' })
+		await expect(page).toHaveTitle('Plan 2027 - unFIX board')
+		await setProperties(page, { title: '' })
+		await expect(page).toHaveTitle('unFIX board')
+	})
+
+	test('An opened file names the window', async ({ page }) => {
+		const opened = await openFile(page, buildTtufx(NAMED), 'plan.ttufx')
+		await expect(opened).toHaveTitle('Plan 2027 - unFIX board')
+		// The page where the file was opened keeps its own title.
+		await expect(page).toHaveTitle('unFIX board')
+	})
+})
