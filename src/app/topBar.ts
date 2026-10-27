@@ -52,6 +52,9 @@ export const FILE_COMMANDS: readonly FileCommand[] = [
 	{ id: 'new-button', label: 'toolbar.new', icon: 'ui-new' },
 	{ id: 'open-button', label: 'toolbar.open', icon: 'ui-open' },
 	{ id: 'save-button', label: 'toolbar.save', icon: 'ui-save' },
+	// The Properties command (change `document-properties`, design D8) opens the dialog of the
+	// document's title, author and description; the later commands join after it.
+	{ id: 'properties-button', label: 'toolbar.properties', icon: 'ui-properties' },
 ]
 
 /**

@@ -20,7 +20,7 @@ another checkout: never test against another checkout's server, and never kill i
 
 ## 2. The Properties button in the top bar (`icon-toolbar`)
 
-- [ ] 2.1 Write the failing Playwright tests of the modified scenarios in
+- [x] 2.1 Write the failing Playwright tests of the modified scenarios in
       `e2e/icon-toolbar.spec.ts`, with the same intention and the reason in the commit message: "The
       File group holds New, Open and Save in order" (four buttons, Properties after Save), "Both
       groups stay visible in a narrow window" (560 by 360, one row), "The Display group wraps under
@@ -28,7 +28,7 @@ another checkout: never test against another checkout's server, and never kill i
       (Save → Properties → language control), "Every button has a name" and "The names follow the
       language" (Properties); run
       `npx playwright test e2e/icon-toolbar.spec.ts --project=chromium` and watch them fail
-- [ ] 2.2 Implement `properties-button` in `FILE_COMMANDS`, the `onProperties` prop of `Toolbar`, the
+- [x] 2.2 Implement `properties-button` in `FILE_COMMANDS`, the `onProperties` prop of `Toolbar`, the
       pictogram `assets/pictos/ui-properties.svg` (Lucide `settings-2`, ISC) with its row in
       `assets/pictos/README.md`, and the dictionary key `toolbar.properties` in both languages; make
       2.1 pass

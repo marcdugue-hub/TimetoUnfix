@@ -130,13 +130,15 @@ test.describe('The toolbar shows icons, not text', () => {
 		const names = await page
 			.locator('[data-testid="toolbar"] button, [data-testid="palette"] button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label') ?? ''))
-		// New, Open, Save, the language control, the seven switches and the Help button; the 25
-		// shape tiles (change `help-dialog`: the Help command closes the Display group).
-		expect(names).toHaveLength(12 + 25)
+		// New, Open, Save, Properties, the language control, the seven switches and the Help
+		// button; the 25 shape tiles (change `document-properties`: Properties joins the File
+		// group after Save).
+		expect(names).toHaveLength(13 + 25)
 		expect(names.every((n) => n.trim() !== '')).toBe(true)
 		await expect(page.getByRole('button', { name: 'New', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Open', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible()
+		await expect(page.getByRole('button', { name: 'Properties', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Help', exact: true })).toBeVisible()
 		await expect(paletteButtons(page)).toHaveCount(25)
 		expect(await tiles(page).count()).toBe(25)
@@ -154,6 +156,7 @@ test.describe('The toolbar shows icons, not text', () => {
 		await openEditor(page)
 		await expect(page.getByTestId('new-button')).toHaveAttribute('aria-label', 'Nouveau')
 		await expect(page.getByTestId('open-button')).toHaveAttribute('aria-label', 'Ouvrir')
+		await expect(page.getByTestId('properties-button')).toHaveAttribute('aria-label', 'Propriétés')
 		await expect(gridToggle(page)).toHaveAttribute('aria-label', 'Afficher la grille')
 		await expect(snapToggle(page)).toHaveAttribute('aria-label', 'Aligner sur la grille')
 		await expect(guidesSwitch(page)).toHaveAttribute('aria-label', "Repères d'alignement")
@@ -162,6 +165,7 @@ test.describe('The toolbar shows icons, not text', () => {
 		await expect(page.getByTestId('new-button')).toHaveAttribute('aria-label', 'New')
 		await expect(page.getByTestId('open-button')).toHaveAttribute('aria-label', 'Open')
 		await expect(page.getByTestId('save-button')).toHaveAttribute('aria-label', 'Save')
+		await expect(page.getByTestId('properties-button')).toHaveAttribute('aria-label', 'Properties')
 		await expect(baseSwitch(page)).toHaveAttribute('aria-label', 'Bases do not overlap')
 		await expect(memberSwitch(page)).toHaveAttribute('aria-label', 'Resizing stops at other Bases')
 		await expect(scaleSwitch(page)).toHaveAttribute('aria-label', 'Scale members with the Base')
@@ -225,12 +229,19 @@ test.describe('The toolbar shows icons, not text', () => {
 test.describe('The top bar holds a File group and a Display group', () => {
 	test('The File group holds New, Open and Save in order', async ({ page }) => {
 		const buttons = await buttonsOf(fileGroup(page))
-		expect(buttons.map((b) => b.id)).toEqual(['new-button', 'open-button', 'save-button'])
+		// Change `document-properties`: Properties joins the File group after Save; the three
+		// named buttons keep their order and nothing else sits between them.
+		expect(buttons.map((b) => b.id)).toEqual([
+			'new-button',
+			'open-button',
+			'save-button',
+			'properties-button',
+		])
 		// Drawn from left to right, with no other command between them.
 		for (let i = 1; i < buttons.length; i++) {
 			expect(buttons[i]?.x ?? 0).toBeGreaterThan(buttons[i - 1]?.x ?? 0)
 		}
-		for (const id of ['new-button', 'open-button', 'save-button']) {
+		for (const id of ['new-button', 'open-button', 'save-button', 'properties-button']) {
 			await expect(page.getByTestId(id), id).toBeVisible()
 		}
 		await expect(fileGroup(page)).toHaveAccessibleName('File')
@@ -292,7 +303,9 @@ test.describe('The top bar holds a File group and a Display group', () => {
 	})
 
 	test('Both groups stay visible in a narrow window', async ({ page }) => {
-		await page.setViewportSize({ width: 500, height: 360 })
+		// Change `document-properties`: one 32-pixel button wider, the one-row width moves from 500
+		// to 560 (design D8); the behaviour the scenario pins is unchanged.
+		await page.setViewportSize({ width: 560, height: 360 })
 		const file = await fileGroup(page).boundingBox()
 		const display = await displayGroup(page).boundingBox()
 		if (!file || !display) throw new Error('the bar is not drawn')
@@ -301,7 +314,7 @@ test.describe('The top bar holds a File group and a Display group', () => {
 		expect(display.x).toBeGreaterThanOrEqual(file.x + file.width)
 		for (const box of [file, display]) {
 			expect(box.x).toBeGreaterThanOrEqual(0)
-			expect(box.x + box.width).toBeLessThanOrEqual(500)
+			expect(box.x + box.width).toBeLessThanOrEqual(560)
 			expect(box.y).toBeGreaterThanOrEqual(0)
 		}
 		for (const group of [fileGroup(page), displayGroup(page)]) {
@@ -310,13 +323,15 @@ test.describe('The top bar holds a File group and a Display group', () => {
 				const box = await button.boundingBox()
 				if (!box) throw new Error('a button of the bar is not drawn')
 				expect(box.x).toBeGreaterThanOrEqual(0)
-				expect(box.x + box.width).toBeLessThanOrEqual(500)
+				expect(box.x + box.width).toBeLessThanOrEqual(560)
 			}
 		}
 	})
 
 	test('The Display group wraps under the File group', async ({ page }) => {
-		await page.setViewportSize({ width: 360, height: 500 })
+		// Change `document-properties`: 500 by 360, the width where the one row no longer fits
+		// (design D8); the wrap itself is what the scenario pins.
+		await page.setViewportSize({ width: 500, height: 360 })
 		const file = await fileGroup(page).boundingBox()
 		const display = await displayGroup(page).boundingBox()
 		const palette = await page.getByTestId('palette').boundingBox()
@@ -326,7 +341,7 @@ test.describe('The top bar holds a File group and a Display group', () => {
 		expect(display.x).toBeCloseTo(file.x, 0)
 		for (const box of [file, display]) {
 			expect(box.x).toBeGreaterThanOrEqual(0)
-			expect(box.x + box.width).toBeLessThanOrEqual(360)
+			expect(box.x + box.width).toBeLessThanOrEqual(500)
 		}
 		for (const group of [fileGroup(page), displayGroup(page)]) {
 			for (const button of await group.locator('button').all()) {
@@ -334,7 +349,7 @@ test.describe('The top bar holds a File group and a Display group', () => {
 				const box = await button.boundingBox()
 				if (!box) throw new Error('a button of the bar is not drawn')
 				expect(box.x).toBeGreaterThanOrEqual(0)
-				expect(box.x + box.width).toBeLessThanOrEqual(360)
+				expect(box.x + box.width).toBeLessThanOrEqual(500)
 			}
 		}
 		// The palette starts below both groups: no tile is covered.
@@ -346,13 +361,16 @@ test.describe('The top bar holds a File group and a Display group', () => {
 	test('The keyboard path crosses both groups', async ({ page }) => {
 		await page.getByTestId('save-button').focus()
 		const reached: string[] = []
-		for (let i = 0; i < 8; i++) {
+		for (let i = 0; i < 9; i++) {
 			await page.keyboard.press('Tab')
 			reached.push(
 				await page.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? 'nothing'),
 			)
 		}
+		// Change `document-properties`: Properties comes first, then the language control and the
+		// seven switches, with no other control between Properties and the language control.
 		expect(reached).toEqual([
+			'properties-button',
 			'language-button',
 			'non-overlap-switch',
 			'member-resize-switch',

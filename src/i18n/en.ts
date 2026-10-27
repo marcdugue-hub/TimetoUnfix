@@ -8,6 +8,7 @@ export const en = {
 	'toolbar.new': 'New',
 	'toolbar.open': 'Open',
 	'toolbar.save': 'Save',
+	'toolbar.properties': 'Properties',
 	'toolbar.laser': 'Laser pointer',
 	'toolbar.fileGroup': 'File',
 	'toolbar.displayGroup': 'Display',

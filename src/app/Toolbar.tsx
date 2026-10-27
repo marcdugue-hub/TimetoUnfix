@@ -9,6 +9,8 @@ export interface ToolbarProps {
 	onNew: () => void
 	onOpen: () => void
 	onSave: () => void
+	/** Opens the Properties dialog of the document (spec `document-properties`). */
+	onProperties: () => void
 	/** The message of a refused file or of a blocked window, if one is to be shown. */
 	alert: string | null
 	/** A link inside the alert (the blocked window), if it has one. */
@@ -176,6 +178,7 @@ export function Toolbar({
 	onNew,
 	onOpen,
 	onSave,
+	onProperties,
 	alert,
 	alertLink,
 	nonOverlap,
@@ -202,6 +205,7 @@ export function Toolbar({
 		'new-button': onNew,
 		'open-button': onOpen,
 		'save-button': onSave,
+		'properties-button': onProperties,
 	}
 	// The state and the setter of every switch of the Display group, by its test id.
 	const switches: Record<string, { on: boolean; set: (enabled: boolean) => void }> = {

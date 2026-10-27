@@ -35,6 +35,7 @@ redistributed in this repository.
 | `ui-new.svg` | New command | `file-plus` | Lucide 1.55.0 | ISC |
 | `ui-laser.svg` | Laser pointer tile | `mouse-pointer-click` | Lucide 1.55.0 | ISC |
 | `ui-save.svg` | Save command | `save` | Lucide 1.55.0 | ISC |
+| `ui-properties.svg` | Properties command of the File group | `settings-2` | Lucide 1.55.0 | ISC |
 | `ui-language.svg` | Language control | `languages` | Lucide 1.55.0 | ISC |
 | `ui-base-rule-on.svg` | Bases do not overlap switch, on | `ungroup` | Lucide 1.55.0 | ISC |
 | `ui-base-rule-off.svg` | Bases do not overlap switch, off | `combine` | Lucide 1.55.0 | ISC |

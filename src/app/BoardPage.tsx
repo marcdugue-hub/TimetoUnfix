@@ -205,6 +205,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				onNew={() => void gateway.current?.newDocument()}
 				onOpen={() => void gateway.current?.open()}
 				onSave={() => void gateway.current?.save()}
+				onProperties={() => {}}
 				alert={alertCode ? t(`error.${alertCode}`) : null}
 				alertLink={
 					alertCode === 'windowBlocked'
