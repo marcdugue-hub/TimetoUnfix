@@ -231,13 +231,15 @@ is looking at.
   `setLanguage(window, language: 'en' | 'fr' | null)`, in the same record as the title, the file name
   and the pending document.
 - `electron/menu.ts` keeps the registry and the host locale in module state
-  (`installMenu(windows)`), and `refreshMenu()` reads the focused window
-  (`BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]`), computes
-  `menuLanguage(hostLocale, languageOf(thatWindow))` and installs `menuTemplate` with
+  (`installMenu(windows)`), and `refreshMenu(win?)` computes the language of `win` when the caller
+  names it, else of the focused window (`BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]`),
+  from `menuLanguage(hostLocale, languageOf(thatWindow))`, and installs `menuTemplate` with
   `LABELS[language]`. The commands, the accelerators, `send`, the platform, `packaged` and the
   application name do not change.
 - `electron/main.ts` calls `installMenu(windows)` at ready, as today, and
-  `app.on('browser-window-focus', refreshMenu)`. The handler of the language calls
+  `app.on('browser-window-focus', (_event, win) => refreshMenu(win))`: the event names the window it
+  is about, so no second query can disagree with it (and a desktop test can exercise the handler when
+  the window server of the machine gives no focus). The handler of the language calls
   `shellState.refreshMenu()` too, so a change in the focused window is immediate; a change in a
   window that does not have the focus is applied when the focus reaches it, since the record already
   holds it.
@@ -351,8 +353,10 @@ desktop app show the same interface language for the same document.
   scenarios are kept.
 - **Two windows, two languages, one menu.** The menu of a window that does not have the focus is not
   what the user sees, and it is rebuilt when the focus reaches it; a test that reads the menu
-  without focusing would read the menu of another window. The desktop scenarios focus the window
-  they assert on, and say so in their `WHEN`.
+  without focusing would read the menu of another window. The desktop scenarios report the focus the
+  way Electron does, with `browser-window-focus` and the window it names, after asking the window
+  server for the focus: a session where the application cannot become active (a headless or locked
+  machine) still exercises the handler the shell runs when the focus moves, and the scenarios say so.
 - **The restated "The language does not change the file".** It now needs the same document saved from
   two contexts; the fixed clock and the absence of the field make it byte-stable, and the scenario
   name is kept so no test loses its name.
