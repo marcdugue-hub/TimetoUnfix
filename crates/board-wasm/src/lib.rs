@@ -172,6 +172,13 @@ impl Board {
         Ok(self.editor.document().properties().into_ts()?)
     }
 
+    /// The host confirmed the write of the document: the revision is now the saved one (spec
+    /// `undo-redo`, design D1). Not an input, so it enters neither the event log nor the parity
+    /// fixtures; the page calls it after the host confirmed the write, never before.
+    pub fn mark_saved(&mut self) {
+        self.editor.mark_saved();
+    }
+
     pub fn history(&self) -> Result<Ts<HistoryCounts>, JsError> {
         Ok(HistoryCounts {
             undo: self.editor.undo_count(),

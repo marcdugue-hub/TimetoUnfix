@@ -172,6 +172,9 @@ pub struct TextBoxView {
 pub struct Delta {
     /// The page forgets every drawn shape before applying `changed` (a document was seeded).
     pub reset: bool,
+    /// The document has changed since its last Save or Open (spec `undo-redo`, design D1): the
+    /// shell shows it with a dot in the title of the window.
+    pub modified: bool,
     /// Shapes added or modified since the previous delta.
     pub changed: Vec<Shape>,
     /// Ids drawn before that no longer exist.

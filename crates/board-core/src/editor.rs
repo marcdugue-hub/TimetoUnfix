@@ -24,7 +24,8 @@ use crate::membership::{base_owner, closure, contained, parent_for as parent_at}
 use crate::resize::Handle;
 use crate::rotation;
 use board_model::{
-    AssetRef, Document, Group, HitArea, KindId, Primitive, Shape, ShapeId, definition,
+    AssetRef, Document, DocumentProperties, Group, HitArea, KindId, Primitive, Settings, Shape,
+    ShapeId, definition,
 };
 
 /// Screen pixels the pointer must travel before a press becomes a drag
@@ -188,6 +189,16 @@ enum Gesture {
     Canceled,
 }
 
+/// The parts of the document that the history does not hold, as they were at the last Save or
+/// Open (spec `undo-redo`, design D1): the seven settings, the three properties and the language.
+/// Comparing them is what makes a switch turned off and on again leave no marker.
+#[derive(Debug, Clone, PartialEq, Default)]
+struct Saved {
+    settings: Settings,
+    properties: DocumentProperties,
+    language: Option<String>,
+}
+
 /// Session state lives here, outside the document records, so it can never become an undo step.
 #[derive(Debug, Default)]
 pub struct Editor {
@@ -222,6 +233,9 @@ pub struct Editor {
     /// The last paste, for the cascade of a content pasted again at the same centre (`clipboard`,
     /// "Pasting the same copy again cascades"). Session state: never a record.
     paste_repeat: Option<copying::PasteRepeat>,
+    /// The document as the last Save or Open left it, for the parts the history does not hold
+    /// (spec `undo-redo`, design D1). Session state, never written and never an undo step.
+    saved: Saved,
 }
 
 pub(crate) fn shape_polygon(s: &Shape) -> Poly {
@@ -327,6 +341,7 @@ impl Editor {
         self.doc = doc;
         self.assets = assets;
         self.history.clear();
+        self.saved = self.snapshot_saved();
         self.selection.clear();
         self.tool = None;
         self.gesture = Gesture::Idle;
@@ -555,6 +570,33 @@ impl Editor {
         self.history.can_redo()
     }
 
+    /// The parts of the document that the history does not hold, as they are now.
+    fn snapshot_saved(&self) -> Saved {
+        Saved {
+            settings: self.doc.settings.clone(),
+            properties: self.doc.properties(),
+            language: self.doc.language.clone(),
+        }
+    }
+
+    /// Marks the current revision as the one a Save or an Open left (spec `undo-redo`, design D1).
+    /// The page calls it once the host confirmed the write: a canceled or failed write leaves the
+    /// document modified. It is not an input and not an undo step.
+    pub fn mark_saved(&mut self) {
+        self.history.mark_saved();
+        self.saved = self.snapshot_saved();
+    }
+
+    /// True when the document changed since its last Save or Open: a recorded step, a setting, a
+    /// property or the language, and an undo or a redo brought the history back to the saved
+    /// revision (spec `undo-redo`).
+    pub fn modified(&self) -> bool {
+        self.history.undo_count() != self.history.saved_depth()
+            || self.doc.settings != self.saved.settings
+            || self.doc.properties() != self.saved.properties
+            || self.doc.language != self.saved.language
+    }
+
     pub fn undo_count(&self) -> usize {
         self.history.undo_count()
     }
@@ -662,6 +704,7 @@ impl Editor {
         };
         Delta {
             reset,
+            modified: self.modified(),
             changed,
             removed,
             order,

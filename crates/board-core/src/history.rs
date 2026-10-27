@@ -120,6 +120,9 @@ impl Entry {
 pub struct History {
     undos: Vec<Entry>,
     redos: Vec<Entry>,
+    /// The depth of the revision that the last Save or Open left (`undo-redo`, design D1). The
+    /// history is linear, so the depth of the undo stack identifies the state of the shapes.
+    saved: usize,
 }
 
 impl History {
@@ -127,6 +130,11 @@ impl History {
     pub fn record(&mut self, entry: Entry) {
         if entry.is_empty() {
             return;
+        }
+        // A step recorded after the user undid below the saved revision clears the redo stack: the
+        // saved state is then out of reach for good, and no later depth may claim to be it.
+        if self.saved > self.undos.len() {
+            self.saved = usize::MAX;
         }
         self.undos.push(entry);
         self.redos.clear();
@@ -163,9 +171,21 @@ impl History {
         self.redos.len()
     }
 
+    /// Marks the current revision as the one a Save or an Open left (spec `undo-redo`).
+    pub fn mark_saved(&mut self) {
+        self.saved = self.undos.len();
+    }
+
+    /// The depth of the saved revision: undo and redo back to it leave the document unmodified.
+    pub fn saved_depth(&self) -> usize {
+        self.saved
+    }
+
     pub fn clear(&mut self) {
         self.undos.clear();
         self.redos.clear();
+        // A seed and an open start a fresh session, which equals a just-opened file.
+        self.saved = 0;
     }
 }
 
@@ -521,5 +541,60 @@ mod tests {
         let mut h = History::default();
         h.record(Entry::between_with_groups(&[], &[], &after));
         assert_eq!(h.undo_count(), 1);
+    }
+
+    // ------------------------------------------------------------ the saved revision marker
+
+    #[test]
+    fn a_new_history_is_saved_at_its_empty_depth() {
+        let h = History::default();
+        assert_eq!(h.saved_depth(), 0);
+        assert_eq!(h.undo_count(), h.saved_depth());
+    }
+
+    #[test]
+    fn the_saved_depth_survives_a_record_an_undo_and_a_redo() {
+        let mut d = doc(vec![bar("a", 0.0, 0.0)]);
+        let mut h = History::default();
+        h.record(gesture(&mut d, 1.0));
+        h.record(gesture(&mut d, 1.0));
+        h.mark_saved();
+        assert_eq!(h.saved_depth(), 2);
+        h.record(gesture(&mut d, 1.0));
+        assert_eq!(h.saved_depth(), 2, "a new entry does not move the mark");
+        h.undo(&mut d);
+        assert_eq!(h.saved_depth(), 2);
+        h.undo(&mut d);
+        assert_eq!(h.saved_depth(), 2);
+        h.redo(&mut d);
+        assert_eq!(h.saved_depth(), 2);
+    }
+
+    #[test]
+    fn clear_for_a_seed_or_an_open_marks_the_empty_history() {
+        let mut d = doc(vec![bar("a", 0.0, 0.0)]);
+        let mut h = History::default();
+        h.record(gesture(&mut d, 1.0));
+        h.undo(&mut d);
+        h.clear();
+        assert_eq!(h.saved_depth(), 0);
+        assert_eq!(h.undo_count(), h.saved_depth());
+    }
+
+    #[test]
+    fn a_step_recorded_after_undoing_below_the_saved_state_never_matches_it_again() {
+        let mut d = doc(vec![bar("a", 0.0, 0.0)]);
+        let mut h = History::default();
+        h.record(gesture(&mut d, 1.0));
+        h.record(gesture(&mut d, 1.0));
+        h.mark_saved();
+        h.undo(&mut d);
+        h.undo(&mut d);
+        // The saved state left the history with the redo stack: two new entries take the count
+        // back to two, but they are not the saved revision.
+        h.record(gesture(&mut d, 1.0));
+        h.record(gesture(&mut d, 1.0));
+        assert_eq!(h.undo_count(), 2);
+        assert_ne!(h.saved_depth(), h.undo_count());
     }
 }
