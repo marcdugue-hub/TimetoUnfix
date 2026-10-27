@@ -371,16 +371,24 @@ export class Scene {
 		}
 		const h = this.heightOf(s.id, s.h)
 		const hidden = this.editing === s.id
-		// Only a kind whose definition gives no fill draws the fill of its shape: today the four
-		// Bases. The other kinds keep the field and ignore it (base-toolbar, design D5).
-		const fill = def && def.style.fill === undefined ? s.fill : undefined
+		// The fill the shape holds, read only by a kind that takes it from the shape: the four Bases
+		// and the Post-it. Every other kind keeps the field and never draws it (postit-colors,
+		// design D2; base-toolbar, design D5).
+		const fill = def?.style.fillSource === 'kind' ? undefined : s.fill
 		// The disc behind the pictogram: only a kind that has one carries a disc colour, white by
 		// default (icon-discs, design D3).
 		const iconFill = def?.icon ? (s.iconFill ?? DISC_FILL) : undefined
 		// The surface of a shape: the colour its figure is filled with, whether it comes from the
-		// definition or from the shape. A kind that casts a shadow casts it only with a colour, so
-		// a Base with no fill casts none and a filled Base casts one (`shape-shadows`, design D4).
-		const surface = def?.style.fill ?? fill
+		// definition or from the shape. A Post-it takes the fill of its shape over the colour of its
+		// kind; a Base takes the fill of its shape alone. A kind that casts a shadow casts it only
+		// with a colour, so a Base with no fill casts none and a filled Base casts one
+		// (`shape-shadows`, design D4; postit-colors, design D7).
+		const surface =
+			def?.style.fillSource === 'shape'
+				? fill
+				: def?.style.fillSource === 'shapeOrKind'
+					? fill || def.style.fill
+					: def?.style.fill
 		const casts = def?.style.shadow === true && surface !== undefined && surface !== ''
 		const box = s.textBox ? `${s.textBox.x},${s.textBox.y},${s.textBox.w},${s.textBox.h}` : ''
 		const content = `${s.kind},${s.w},${h},${s.h},${s.text ?? ''},${hidden},${s.avatar?.face ?? ''},${s.avatar?.lead ?? false},${fill ?? ''},${s.textFit === true},${this.shadows},${iconFill ?? ''},${s.font ?? ''},${s.textColor ?? ''},${box}`
@@ -410,9 +418,10 @@ export class Scene {
 				skin = nodes.filter((n) => n.getAttribute('data-part') !== 'face')
 				above = nodes.filter((n) => n.getAttribute('data-part') === 'face')
 			} else {
+				const baseFill = def?.style.fillSource === 'shape' ? fill : undefined
 				skin = [
-					...(fill === undefined ? [] : fillLayer(def, s.w, h, fill)),
-					...figure(def, s.w, h, false),
+					...(baseFill === undefined ? [] : fillLayer(def, s.w, h, baseFill)),
+					...figure(def, s.w, h, false, 1, fill),
 				]
 			}
 			const children: SVGElement[] = []
