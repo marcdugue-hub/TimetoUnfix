@@ -9,8 +9,8 @@ of the package, so that macOS, Windows and Linux hand a `.ttufx` file to the app
 extension `ttufx`, a name and a description of the type, the role of an editor, the icon of the
 application, and the mime type `application/x-ttufx` where the system has one — which the package of
 Linux carries. The type SHALL be declared once, by the packaging configuration, and not by a second
-mechanism next to it. Installing the package SHALL be enough to declare it — for the user who
-installed it and, on Windows, for every user of the machine; an unsigned build may still need the
+mechanism next to it. Installing the package SHALL be enough to declare it, for the user who
+installed it, with no administrator rights on Windows (the install stays per-user); an unsigned build may still need the
 confirmation of the system before it becomes the default application of the type. The packaged smoke
 SHALL still pass, and it SHALL check the declaration of the type on the system whose package carries
 it in a file the test can read.
