@@ -54,8 +54,8 @@ export function PostItColorPalette({
 	const trigger = useRef<HTMLButtonElement>(null)
 	const keepFocus = (e: { preventDefault(): void }) => e.preventDefault()
 	const current = value ?? defaultFill
-	// The colours the palette offers: the five pastel fills, then the default of the kind, whose
-	// fill comes from the definition and whose id is the first of the table.
+	// The six swatches in the order of the table: the default of the kind first, whose fill comes
+	// from the definition, then the five pastel fills the page holds.
 	const colours = POST_IT_COLORS.map((colour) => ({
 		...colour,
 		fill: colour.hex ?? defaultFill,
