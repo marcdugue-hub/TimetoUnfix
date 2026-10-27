@@ -97,6 +97,14 @@ export async function openThrough(
 }
 
 /**
+ * Asks the window of a page to close, as its close button does (spec `desktop-shell`, "Closing a
+ * modified window asks"): the shell's question, if any, follows this call.
+ */
+export async function closeWindow(app: ElectronApplication, page: Page): Promise<void> {
+	await (await app.browserWindow(page)).evaluate((w) => w.close())
+}
+
+/**
  * Changes the document of a window with one real gesture: draws a Crew bar on a free point of the
  * board, which records one history step and so marks the document modified.
  */
@@ -113,6 +121,18 @@ export async function editedStateOf(app: ElectronApplication, page: Page): Promi
 	return win.evaluate((w) =>
 		typeof w.isDocumentEdited === 'function' ? w.isDocumentEdited() : null,
 	)
+}
+
+/**
+ * Presses Open in a window and answers the dialog without waiting for a window to open: the
+ * counterpart of `openThrough` for a file the application must not open again (spec
+ * `desktop-shell`, "A file is open in at most one window").
+ */
+export async function askOpen(s: Session, from: Page, path: string): Promise<void> {
+	const answered = await from.evaluate(() => window.__e2e?.openCount() ?? 0)
+	await s.dialogs.answerOpen(path)
+	await press(from, 'open')
+	await from.waitForFunction((n) => (window.__e2e?.openCount() ?? 0) > n, answered)
 }
 
 /** Gives the page a moment to finish a command that must change nothing, before a negative check. */

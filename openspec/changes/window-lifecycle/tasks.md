@@ -65,7 +65,7 @@
 
 ## 5. One window per file (`desktop-shell`, `document-file`)
 
-- [ ] 5.1 Write the failing desktop tests of "A file is open in at most one window", named exactly:
+- [x] 5.1 Write the failing desktop tests of "A file is open in at most one window", named exactly:
       "Opening a file that is already open focuses its window", "A closed window releases its file",
       "Save As onto a file another window holds is refused", "Save As works again once a free path is
       chosen"; add to `e2e-desktop/helpers/session.ts` the `askOpen` helper (answers the dialog
@@ -73,11 +73,11 @@
       `dialog.showMessageBox` stub with its queue of answers and its recorded calls; add the
       `document-file` scenario "Desktop: Save As refuses the file of another window" to
       `e2e-desktop/save.spec.ts`; run the two files and watch them fail
-- [ ] 5.2 Edit the one existing scenario the rules replace, with the same intention and the reason
+- [x] 5.2 Edit the one existing scenario the rules replace, with the same intention and the reason
       in the commit: "A window is never blocked" (`e2e-desktop/windows.spec.ts`) opens ten
       **different** valid files instead of the same one ten times, and still asserts ten windows,
       no alert and each document; watch it pass again after 5.3
-- [ ] 5.3 Implement design D4, D5, D6 and D10: `Windows.forget` called from the `closed` event, the
+- [x] 5.3 Implement design D4, D5, D6 and D10: `Windows.forget` called from the `closed` event, the
       path check of the open handler that restores and focuses the window and answers `null`, the
       Save As check that shows the refusal and answers `null`, and the index kept by `setPath`; the
       scenarios of 5.1 and 5.2 pass

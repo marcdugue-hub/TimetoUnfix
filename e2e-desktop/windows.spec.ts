@@ -11,8 +11,17 @@ import {
 	readShapes,
 	setProperties,
 } from '../e2e/helpers'
-import { launch, windowOpenedBy } from './helpers/app'
-import { expect, openThrough, press, settle, test, titleOf, writeDoc } from './helpers/session'
+import { launch } from './helpers/app'
+import {
+	closeWindow,
+	expect,
+	openThrough,
+	press,
+	settle,
+	test,
+	titleOf,
+	writeDoc,
+} from './helpers/session'
 
 const PLAN = { shapes: [base('A', 100, 100), base('B', 500, 100)] }
 /** A file whose manifest names the title of the document. */
@@ -32,8 +41,11 @@ test.describe('Windows are real windows that know their file', () => {
 	test('A window is never blocked', async ({ start }) => {
 		test.setTimeout(90_000)
 		const s = await start()
-		const plan = await writeDoc(s.dialogs.dir, 'plan.ttufx', { document: PLAN })
+		// Ten different files: a file another window holds is no longer opened again (spec
+		// `desktop-shell`, "A file is open in at most one window"). The point of the scenario is
+		// unchanged — the desktop host never blocks a window, unlike a browser's popup blocker.
 		for (let n = 0; n < 10; n++) {
+			const plan = await writeDoc(s.dialogs.dir, `plan-${n}.ttufx`, { document: PLAN })
 			const opened = await openThrough(s, s.page, plan)
 			expect((await readShapes(opened)).map((x) => x.id)).toEqual(['A', 'B'])
 		}
@@ -118,12 +130,15 @@ test.describe('Opening a document in a new window', () => {
 		// A window opened on a file that is then changed on disk still holds what it read.
 		const plan = await writeDoc(s.dialogs.dir, 'plan.ttufx', { document: PLAN })
 		const first = await openThrough(s, s.page, plan)
-		await writeDoc(s.dialogs.dir, 'plan.ttufx', { document: { shapes: [base('Z', 0, 0)] } })
 		expect((await readShapes(first)).map((x) => x.id)).toEqual(['A', 'B'])
-		const second = await windowOpenedBy(s.app, async () => {
-			await s.dialogs.answerOpen(plan)
-			await press(s.page, 'open')
-		})
+		// The file changes on disk. Its window is closed first, because a file another window holds
+		// is no longer opened again (spec `desktop-shell`, "A file is open in at most one window");
+		// the point of the scenario is unchanged: the new window reads the bytes on disk, never a
+		// copy the shell kept of that path.
+		await closeWindow(s.app, first)
+		await expect.poll(() => s.app.windows()).toHaveLength(1)
+		await writeDoc(s.dialogs.dir, 'plan.ttufx', { document: { shapes: [base('Z', 0, 0)] } })
+		const second = await openThrough(s, s.page, plan)
 		expect((await readShapes(second)).map((x) => x.id)).toEqual(['Z'])
 	})
 })
@@ -134,7 +149,8 @@ test.describe('The document title reaches the window title', () => {
 		const before = await readDocument(s.page)
 		const history = await readHistory(s.page)
 		await setProperties(s.page, { title: 'Plan 2027' })
-		await expect.poll(() => titleOf(s.app, s.page)).toBe('Plan 2027 - unFIX board')
+		// A property change modifies the document, so the title carries the dot of `undo-redo`.
+		await expect.poll(() => titleOf(s.app, s.page)).toBe('• Plan 2027 - unFIX board')
 		expect(s.app.windows()).toHaveLength(1)
 		expect(await readDocument(s.page)).toEqual(before)
 		expect(await readHistory(s.page)).toEqual(history)
@@ -169,13 +185,15 @@ test.describe('The document title reaches the window title', () => {
 		await openProperties(opened)
 		await propertiesTitle(opened).fill('')
 		await applyProperties(opened)
-		await expect.poll(() => titleOf(s.app, opened)).toBe('plan.ttufx - unFIX board')
+		// The file records the title, so erasing it leaves the document modified: the file name
+		// comes back with the dot of `undo-redo`.
+		await expect.poll(() => titleOf(s.app, opened)).toBe('• plan.ttufx - unFIX board')
 	})
 
 	test('Desktop: the shell ignores a title it cannot use', async ({ start }) => {
 		const s = await start()
 		await setProperties(s.page, { title: 'Plan 2027' })
-		await expect.poll(() => titleOf(s.app, s.page)).toBe('Plan 2027 - unFIX board')
+		await expect.poll(() => titleOf(s.app, s.page)).toBe('• Plan 2027 - unFIX board')
 		await s.page.evaluate(() => {
 			const api = (window as unknown as { ttufx: Record<string, unknown> }).ttufx
 			const set = api.setDocumentTitle as (value: unknown) => void
@@ -183,7 +201,7 @@ test.describe('The document title reaches the window title', () => {
 			set('a'.repeat(201))
 		})
 		await settle(s.page)
-		expect(await titleOf(s.app, s.page)).toBe('Plan 2027 - unFIX board')
+		expect(await titleOf(s.app, s.page)).toBe('• Plan 2027 - unFIX board')
 		await expect(s.page.getByRole('alert')).toHaveCount(0)
 	})
 })

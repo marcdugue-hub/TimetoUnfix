@@ -19,6 +19,23 @@ export function titleFor(
 	return modified ? `• ${title}` : title
 }
 
+/** The part of a window that bringing it to the front uses, so that the rule is testable. */
+export interface FocusableWindow {
+	isMinimized(): boolean
+	restore(): void
+	focus(): void
+}
+
+/**
+ * Brings an open window to the front when its file is asked for again (spec `desktop-shell`, "A
+ * file is open in at most one window"): a minimized window is restored, then the window takes the
+ * focus. The shell opens no second window (design D5).
+ */
+export function bringToFront(window: FocusableWindow): void {
+	if (window.isMinimized()) window.restore()
+	window.focus()
+}
+
 export interface Rect {
 	x: number
 	y: number

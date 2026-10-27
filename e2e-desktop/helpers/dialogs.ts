@@ -3,6 +3,19 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { ElectronApplication } from '@playwright/test'
 
+/** What the shell asked a native message box for, as the test can read it (change `window-lifecycle`). */
+export interface MessageCall {
+	/** The message box was attached to a window (the one that asked), not floating. */
+	attached: boolean
+	type?: string
+	message?: string
+	detail?: string
+	buttons?: string[]
+	defaultId?: number
+	cancelId?: number
+	noLink?: boolean
+}
+
 /** What the shell asked a native dialog for, as the test can read it. */
 export interface DialogCall {
 	/** The dialog was attached to a window (the one that asked), not floating. */
@@ -20,10 +33,14 @@ export interface Dialogs {
 	answerOpen(...paths: (string | null)[]): Promise<void>
 	/** The next Save dialog answers these paths (`null` cancels), one answer per call. */
 	answerSave(...paths: (string | null)[]): Promise<void>
+	/** The next message boxes answer these button indexes, one answer per call (0 by default). */
+	answerMessageBox(...answers: number[]): Promise<void>
 	/** Every Open dialog the shell showed, in order. */
 	openCalls(): Promise<DialogCall[]>
 	/** Every Save dialog the shell showed, in order. */
 	saveCalls(): Promise<DialogCall[]>
+	/** Every message box the shell showed, in order. */
+	messageCalls(): Promise<MessageCall[]>
 	/** How many of each were shown. */
 	counts(): Promise<{ open: number; save: number }>
 	dispose(): Promise<void>
@@ -32,8 +49,10 @@ export interface Dialogs {
 interface State {
 	open: DialogCall[]
 	save: DialogCall[]
+	message: MessageCall[]
 	openAnswers: (string | null)[]
 	saveAnswers: (string | null)[]
+	messageAnswers: number[]
 }
 
 declare global {
@@ -49,7 +68,14 @@ declare global {
 export async function stubDialogs(app: ElectronApplication): Promise<Dialogs> {
 	const dir = await mkdtemp(join(tmpdir(), 'ttufx-desktop-'))
 	await app.evaluate(({ dialog }) => {
-		const state: State = { open: [], save: [], openAnswers: [], saveAnswers: [] }
+		const state: State = {
+			open: [],
+			save: [],
+			message: [],
+			openAnswers: [],
+			saveAnswers: [],
+			messageAnswers: [],
+		}
 		globalThis.__ttufxDialogs = state
 		const describe = (args: unknown[]): DialogCall => {
 			const options = (args.length > 1 ? args[1] : args[0]) as Record<string, unknown> | undefined
@@ -72,6 +98,21 @@ export async function stubDialogs(app: ElectronApplication): Promise<Dialogs> {
 			const answer = state.saveAnswers.shift() ?? null
 			return { canceled: answer === null, filePath: answer ?? undefined }
 		}
+		d.showMessageBox = async (...args: unknown[]) => {
+			const options = (args.length > 1 ? args[1] : args[0]) as Record<string, unknown> | undefined
+			state.message.push({
+				attached: args.length > 1 && args[0] != null,
+				type: options?.type as string | undefined,
+				message: options?.message as string | undefined,
+				detail: options?.detail as string | undefined,
+				buttons: options?.buttons as string[] | undefined,
+				defaultId: options?.defaultId as number | undefined,
+				cancelId: options?.cancelId as number | undefined,
+				noLink: options?.noLink as boolean | undefined,
+			})
+			const answer = state.messageAnswers.shift() ?? 0
+			return { response: answer, checkboxChecked: false }
+		}
 	})
 	return {
 		dir,
@@ -85,6 +126,11 @@ export async function stubDialogs(app: ElectronApplication): Promise<Dialogs> {
 			}, paths),
 		openCalls: () => app.evaluate(() => globalThis.__ttufxDialogs?.open ?? []),
 		saveCalls: () => app.evaluate(() => globalThis.__ttufxDialogs?.save ?? []),
+		answerMessageBox: (...answers) =>
+			app.evaluate((_electron, a) => {
+				globalThis.__ttufxDialogs?.messageAnswers.push(...a)
+			}, answers),
+		messageCalls: () => app.evaluate(() => globalThis.__ttufxDialogs?.message ?? []),
 		counts: () =>
 			app.evaluate(() => ({
 				open: globalThis.__ttufxDialogs?.open.length ?? 0,

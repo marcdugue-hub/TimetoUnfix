@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { APP_TITLE, CASCADE_STEP, cascade, titleFor } from './window'
+import { APP_TITLE, bringToFront, CASCADE_STEP, cascade, titleFor } from './window'
 
 const WORK = { x: 0, y: 25, width: 1920, height: 1055 }
 const SIZE = { width: 1280, height: 800 }
@@ -88,5 +88,35 @@ describe('titleFor with a modified document', () => {
 		expect(titleFor('Plan 2027', 'plan.ttufx', false)).toBe('Plan 2027 - unFIX board')
 		expect(titleFor(undefined, 'plan.ttufx', false)).toBe('plan.ttufx - unFIX board')
 		expect(titleFor(undefined, undefined, false)).toBe(APP_TITLE)
+	})
+})
+
+describe('bringToFront', () => {
+	/** A window that records what the shell asked of it, as Electron's `BrowserWindow` would. */
+	function fakeWindow(minimized: boolean) {
+		const calls: string[] = []
+		return {
+			calls,
+			window: {
+				isMinimized: () => minimized,
+				restore: () => {
+					calls.push('restore')
+					minimized = false
+				},
+				focus: () => calls.push('focus'),
+			},
+		}
+	}
+
+	it('restores a minimized window and then focuses it', () => {
+		const { calls, window } = fakeWindow(true)
+		bringToFront(window)
+		expect(calls).toEqual(['restore', 'focus'])
+	})
+
+	it('only focuses a window that is not minimized', () => {
+		const { calls, window } = fakeWindow(false)
+		bringToFront(window)
+		expect(calls).toEqual(['focus'])
 	})
 })

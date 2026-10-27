@@ -116,6 +116,10 @@ function openWindow(document?: HandedFile, path?: string): BrowserWindow {
 	})
 	// The page's own <title> must not rename a window that is named for its file.
 	win.on('page-title-updated', (event) => event.preventDefault())
+	// A closed window releases its file, so that the file opens again in a new window (spec
+	// `desktop-shell`, "A file is open in at most one window").
+	const contents = win.webContents
+	win.on('closed', () => windows.forget(contents))
 	if (document) windows.prepare(win.webContents, document, path)
 	if (document) nameWindow(win.webContents, document.name, path)
 	void win.loadURL(startUrl(hookAllowed(process.env, app.isPackaged)))
