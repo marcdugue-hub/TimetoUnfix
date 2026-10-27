@@ -119,7 +119,7 @@ another checkout: never test against another checkout's server, and never kill i
 
 ## 8. Finish
 
-- [ ] 8.1 Write `docs/decisions/0040-document-properties.md` with the choices of `design.md` and add
+- [x] 8.1 Write `docs/decisions/0040-document-properties.md` with the choices of `design.md` and add
       its row to `docs/decisions/README.md`
 - [ ] 8.2 Run `npm run lint`, `npm run lint:fix` if needed, `npm run lint:rust`, `npm run typecheck`,
       `npm run test:core`, `npm run test:unit`, then the whole `npm run test:e2e` and

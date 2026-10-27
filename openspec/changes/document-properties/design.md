@@ -175,7 +175,11 @@ brief's modal.
   value is empty is sent as absent. The description is trimmed too, and a description whose stored
   string is empty (or only whitespace and empty lines) is sent as absent. The canonical string of an
   empty TipTap document is normalized by the codec; the test of "A document without a description
-  writes no field" pins the rule.
+  writes no field" pins the rule. Reading of the two scenarios together: only the emptiness of the
+  description is tested on its trimmed string; what is sent is the canonical string the codec wrote,
+  untrimmed, so a text read from a file travels back character for character and the trailing empty
+  paragraph of a bullet list is kept ("A bullet by marker works in the description" expects
+  `- Un\n- Deux\n`).
 - The dialog's own text is not the board's text: the board's formatting shortcuts (Cmd/Ctrl+B, I, U,
   the headings, the bullet, the alignments) are handled by TipTap inside the editor, and the gateway
   is silent while the dialog is open (decision 0039), so nothing reaches the core while the dialog
