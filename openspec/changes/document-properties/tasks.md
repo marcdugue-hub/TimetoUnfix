@@ -121,7 +121,7 @@ another checkout: never test against another checkout's server, and never kill i
 
 - [x] 8.1 Write `docs/decisions/0040-document-properties.md` with the choices of `design.md` and add
       its row to `docs/decisions/README.md`
-- [ ] 8.2 Run `npm run lint`, `npm run lint:fix` if needed, `npm run lint:rust`, `npm run typecheck`,
+- [x] 8.2 Run `npm run lint`, `npm run lint:fix` if needed, `npm run lint:rust`, `npm run typecheck`,
       `npm run test:core`, `npm run test:unit`, then the whole `npm run test:e2e` and
       `npm run test:desktop` (after `npm run build`), green
-- [ ] 8.3 Commit with Conventional Commits, on `change/document-properties` only, and report
+- [x] 8.3 Commit with Conventional Commits, on `change/document-properties` only, and report

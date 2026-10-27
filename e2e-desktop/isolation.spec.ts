@@ -15,6 +15,8 @@ const API = [
 	'openFile',
 	'openInNewWindow',
 	'saveFile',
+	// The title of the document (change `document-properties`, design D6).
+	'setDocumentTitle',
 ]
 
 test.describe('The page is isolated from the system', () => {
