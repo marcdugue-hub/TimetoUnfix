@@ -106,13 +106,13 @@
 
 ## 8. Full verification and the decision record
 
-- [ ] 8.1 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core` and
+- [x] 8.1 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core` and
       `npm run test:unit`, and make every one of them pass
-- [ ] 8.2 Run `npm run test:e2e` and make the whole Playwright suite pass; the only tests edited are
+- [x] 8.2 Run `npm run test:e2e` and make the whole Playwright suite pass; the only tests edited are
       the two assertions of 2.6, whose intention does not change (the toolbar now holds a third
       button), and the commit message says so
-- [ ] 8.3 Write `docs/decisions/0037-post-it-colors.md` (the field reused, the fill source of a
+- [x] 8.3 Write `docs/decisions/0037-post-it-colors.md` (the field reused, the fill source of a
       kind, the six colors and their contrast, the computed border, the removal of the default on
       Yellow, nothing shell-dependent) and add its row to `docs/decisions/README.md`
-- [ ] 8.4 Verify the commit: Conventional Commits, on `change/postit-colors`, no push, no file
+- [x] 8.4 Verify the commit: Conventional Commits, on `change/postit-colors`, no push, no file
       larger than 20 MB
