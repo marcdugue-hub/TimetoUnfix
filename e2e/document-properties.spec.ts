@@ -1,11 +1,13 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import {
+	applyProperties,
 	armTool,
 	base,
 	buildTtufx,
 	click,
 	drag,
+	fillProperties,
 	isMac,
 	manifestOf,
 	openEditor,
@@ -16,16 +18,22 @@ import {
 	pressedTools,
 	propertiesAuthor,
 	propertiesButton,
+	propertiesCancel,
 	propertiesDescription,
 	propertiesDialog,
+	propertiesFormat,
 	propertiesTitle,
 	readCamera,
 	readDocument,
 	readHistory,
 	readShape,
 	readShapes,
+	readTtufx,
+	saveFile,
 	seed,
 	selectedIds,
+	setProperties,
+	typeDescription,
 	wheel,
 } from './helpers'
 
@@ -157,5 +165,116 @@ test.describe('The Properties dialog opens from the File group', () => {
 		await page.keyboard.press(`${(await isMac(page)) ? 'Meta' : 'Control'}+z`)
 		expect(await readShapes(page)).toHaveLength(before.shapes.length)
 		expect((await readShape(page, 'P')).x).toBe(500)
+	})
+})
+
+test.describe('The properties are written when the dialog is applied', () => {
+	test('Apply writes the three fields', async ({ page }) => {
+		await openProperties(page)
+		await fillProperties(page, {
+			title: 'Plan 2027',
+			author: 'Alice',
+			description: 'La revue de mars',
+		})
+		await applyProperties(page)
+		await expect(page.locator('dialog[open]')).toHaveCount(0)
+		await openProperties(page)
+		await expect(propertiesTitle(page)).toHaveValue('Plan 2027')
+		await expect(propertiesAuthor(page)).toHaveValue('Alice')
+		await expect(propertiesDescription(page)).toHaveText('La revue de mars')
+		await expect(page.getByRole('dialog')).toHaveCount(1)
+	})
+
+	test('Apply writes the description in the format of a text', async ({ page }) => {
+		await openProperties(page)
+		await typeDescription(page, 'La revue de mars')
+		for (let i = 0; i < 4; i++) await page.keyboard.press('Shift+ArrowLeft')
+		await propertiesFormat(page, 'bold').click()
+		await applyProperties(page)
+		expect((await readDocument(page)).description).toBe('La revue de **mars**')
+		await openProperties(page)
+		await expect(propertiesDescription(page).locator('strong')).toHaveText('mars')
+	})
+
+	test('Cancel changes nothing', async ({ page }) => {
+		const opened = await openFile(page, buildTtufx(NAMED), 'plan.ttufx')
+		await openProperties(opened)
+		await fillProperties(opened, {
+			title: 'Autre plan',
+			author: 'Bob',
+			description: 'Autre texte',
+		})
+		await propertiesCancel(opened).click()
+		await expect(propertiesDialog(opened)).toBeHidden()
+		await openProperties(opened)
+		await expect(propertiesTitle(opened)).toHaveValue('Plan 2027')
+		await expect(propertiesAuthor(opened)).toHaveValue('Alice')
+		await expect(propertiesDescription(opened)).toHaveText('La revue de mars')
+	})
+
+	test('Escape changes nothing', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100)] })
+		const before = await readDocument(page)
+		const history = await readHistory(page)
+		await openProperties(page)
+		await fillProperties(page, {
+			title: 'Plan 2027',
+			author: 'Alice',
+			description: 'La revue de mars',
+		})
+		await pressEscape(page)
+		await expect(propertiesDialog(page)).toBeHidden()
+		expect(await readDocument(page)).toEqual(before)
+		expect(await readHistory(page)).toEqual(history)
+		await openProperties(page)
+		await expect(propertiesTitle(page)).toHaveValue('')
+		await expect(propertiesAuthor(page)).toHaveValue('')
+		await expect(propertiesDescription(page)).toHaveText('')
+		expect(await readHistory(page)).toEqual(history)
+	})
+
+	test('An emptied field is absent', async ({ page }) => {
+		const opened = await openFile(page, buildTtufx(NAMED), 'plan.ttufx')
+		await openProperties(opened)
+		await propertiesTitle(opened).fill('')
+		await applyProperties(opened)
+		const { manifest } = readTtufx((await saveFile(opened)).bytes)
+		expect(manifest).not.toHaveProperty('title')
+		// The other two properties are kept as they were.
+		expect(manifest.author).toBe('Alice')
+	})
+
+	test('The title and the author are single-line fields', async ({ page }) => {
+		await openProperties(page)
+		const title = await propertiesTitle(page).evaluate((el) => ({
+			tag: el.tagName,
+			type: (el as HTMLInputElement).type,
+			name: el.getAttribute('aria-label'),
+		}))
+		const author = await propertiesAuthor(page).evaluate((el) => ({
+			tag: el.tagName,
+			type: (el as HTMLInputElement).type,
+			name: el.getAttribute('aria-label'),
+		}))
+		expect(title).toEqual({ tag: 'INPUT', type: 'text', name: null })
+		expect(author).toEqual({ tag: 'INPUT', type: 'text', name: null })
+		// Each has its own name, from its label.
+		await expect(page.getByLabel('Title', { exact: true })).toHaveCount(1)
+		await expect(page.getByLabel('Author', { exact: true })).toHaveCount(1)
+		// The Description is a rich text editor with its formatting toolbar.
+		const description = propertiesDescription(page)
+		await expect(description).toHaveAttribute('contenteditable', 'true')
+		await expect(description).toHaveAttribute('aria-label', 'Description')
+		await expect(page.getByTestId('properties-toolbar')).toBeVisible()
+	})
+
+	test('The description is drawn nowhere', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100), postIt('P', 500, 100, 120, 120, 'Autre')] })
+		const before = await readShapes(page)
+		await setProperties(page, { description: 'La revue de mars' })
+		expect(await readShapes(page)).toEqual(before)
+		const { document } = readTtufx((await saveFile(page)).bytes)
+		expect(document.description).toBe('La revue de mars')
+		for (const shape of document.shapes) expect(shape.text ?? '').not.toContain('La revue')
 	})
 })

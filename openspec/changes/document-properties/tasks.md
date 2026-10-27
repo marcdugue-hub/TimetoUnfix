@@ -48,7 +48,7 @@ another checkout: never test against another checkout's server, and never kill i
       editor (design D5) with the codec from `gateway.textCodec()`, the open state and the focus
       back on the button in `src/app/BoardPage.tsx`, the gateway cache and input (design D3), the
       dictionary keys of the dialog, and the styles in `src/app/ui.css`; make 3.1 pass
-- [ ] 3.3 Write the failing tests of "The properties are written when the dialog is applied", named
+- [x] 3.3 Write the failing tests of "The properties are written when the dialog is applied", named
       exactly: "Apply writes the three fields", "Apply writes the description in the format of a
       text", "Cancel changes nothing", "Escape changes nothing", "An emptied field is absent", "The
       title and the author are single-line fields", "The description is drawn nowhere"; watch them

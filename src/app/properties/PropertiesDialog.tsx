@@ -113,9 +113,20 @@ export function PropertiesDialog({
 
 	/**
 	 * Wraps the focus at the ends of the dialog (the Help dialog's rule): Chromium leaves the
-	 * element for the body when the last control is the contenteditable panel.
+	 * element for the body when the last control is the contenteditable panel. Escape closes the
+	 * dialog here too: the editor of the description prevents the default action of Escape (its
+	 * own key handling), which would keep a native dialog open. The close event is still the one
+	 * that clears the state, and the link field keeps Escape for itself (it stops propagation).
 	 */
 	const onDialogKey = (event: ReactKeyboardEvent<HTMLDialogElement>) => {
+		if (event.key === 'Escape') {
+			event.preventDefault()
+			// The dialog closes before the window handlers of the board run: the key must not
+			// reach them, or Escape would also disarm the tool of the board behind the dialog.
+			event.stopPropagation()
+			close()
+			return
+		}
 		if (event.key !== 'Tab') return
 		const element = dialog.current
 		if (!element) return
