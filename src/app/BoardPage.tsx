@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ShapeDef } from '../core-pkg/board'
 import type { HostAdapter } from '../host'
 import { detectLanguage, type Key, type Language, translate } from '../i18n'
@@ -34,6 +34,8 @@ const PALETTE_COLUMN = 128
 export function BoardPage({ host }: { host: HostAdapter }) {
 	const svgRef = useRef<SVGSVGElement>(null)
 	const areaRef = useRef<HTMLDivElement>(null)
+	const pageRef = useRef<HTMLDivElement>(null)
+	const barRef = useRef<HTMLDivElement>(null)
 	const gateway = useRef<BoardGateway | null>(null)
 	const [nonOverlap, setNonOverlap] = useState(true)
 	const [memberNonOverlap, setMemberNonOverlap] = useState(true)
@@ -89,6 +91,22 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 		document.documentElement.lang = language
 	}, [language])
 
+	// The bar publishes its own bottom on the page, so that the palette starts below it whichever
+	// height it takes: one row, or the Display group wrapped under the File group (design D2).
+	useLayoutEffect(() => {
+		const bar = barRef.current
+		const page = pageRef.current
+		if (!bar || !page) return
+		const publish = () => {
+			const box = bar.getBoundingClientRect()
+			page.style.setProperty('--top-bar-bottom', `${Math.round(box.bottom + 6)}px`)
+		}
+		publish()
+		const observer = new ResizeObserver(publish)
+		observer.observe(bar)
+		return () => observer.disconnect()
+	}, [])
+
 	useEffect(() => {
 		const root = svgRef.current
 		if (!root) return
@@ -143,9 +161,48 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 
 	return (
 		<div
+			ref={pageRef}
 			data-testid="board-page"
 			style={{ position: 'fixed', inset: 0, background: PAGE_BACKGROUND }}
 		>
+			{/* The bar comes first, so that the keyboard path follows the reading order of the page:
+			    the File group, the Display group, then the board and the palette (design D4). */}
+			<Toolbar
+				ref={barRef}
+				language={language}
+				t={t}
+				onNew={() => void gateway.current?.newDocument()}
+				onOpen={() => void gateway.current?.open()}
+				onSave={() => void gateway.current?.save()}
+				alert={alertCode ? t(`error.${alertCode}`) : null}
+				alertLink={
+					alertCode === 'windowBlocked'
+						? {
+								label: t(
+									blockedWindow === 'blank'
+										? 'error.windowBlockedNewLink'
+										: 'error.windowBlockedLink',
+								),
+								onClick: () => gateway.current?.openBlocked(),
+							}
+						: undefined
+				}
+				nonOverlap={nonOverlap}
+				onNonOverlap={(enabled) => gateway.current?.setNonOverlap(enabled)}
+				memberNonOverlap={memberNonOverlap}
+				onMemberNonOverlap={(enabled) => gateway.current?.setMemberNonOverlap(enabled)}
+				scaleMembers={scaleMembers}
+				onScaleMembers={(enabled) => gateway.current?.setScaleMembers(enabled)}
+				shadows={shadows}
+				onShadows={(enabled) => gateway.current?.setShadows(enabled)}
+				grid={grid}
+				onGrid={(enabled) => gateway.current?.setGrid(enabled)}
+				snap={snap}
+				onSnap={(enabled) => gateway.current?.setSnap(enabled)}
+				guides={guides}
+				onGuides={(enabled) => gateway.current?.setGuides(enabled)}
+				onLanguage={setLanguage}
+			/>
 			{/* The board has its own area, to the right of the palette column: the text editor and its
 			    toolbar are placed in it, so that they follow the board and not the page. */}
 			<div
@@ -243,41 +300,6 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				)}
 				<ZoomControls zoom={zoom} t={t} onZoomTo={(level) => gateway.current?.zoomTo(level)} />
 			</div>
-			<Toolbar
-				language={language}
-				t={t}
-				onNew={() => void gateway.current?.newDocument()}
-				onOpen={() => void gateway.current?.open()}
-				onSave={() => void gateway.current?.save()}
-				alert={alertCode ? t(`error.${alertCode}`) : null}
-				alertLink={
-					alertCode === 'windowBlocked'
-						? {
-								label: t(
-									blockedWindow === 'blank'
-										? 'error.windowBlockedNewLink'
-										: 'error.windowBlockedLink',
-								),
-								onClick: () => gateway.current?.openBlocked(),
-							}
-						: undefined
-				}
-				nonOverlap={nonOverlap}
-				onNonOverlap={(enabled) => gateway.current?.setNonOverlap(enabled)}
-				memberNonOverlap={memberNonOverlap}
-				onMemberNonOverlap={(enabled) => gateway.current?.setMemberNonOverlap(enabled)}
-				scaleMembers={scaleMembers}
-				onScaleMembers={(enabled) => gateway.current?.setScaleMembers(enabled)}
-				shadows={shadows}
-				onShadows={(enabled) => gateway.current?.setShadows(enabled)}
-				grid={grid}
-				onGrid={(enabled) => gateway.current?.setGrid(enabled)}
-				snap={snap}
-				onSnap={(enabled) => gateway.current?.setSnap(enabled)}
-				guides={guides}
-				onGuides={(enabled) => gateway.current?.setGuides(enabled)}
-				onLanguage={setLanguage}
-			/>
 			<Palette
 				t={t}
 				definitions={definitions}

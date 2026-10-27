@@ -1,6 +1,7 @@
-import { type CSSProperties, useEffect, useRef, useState } from 'react'
+import { type CSSProperties, Fragment, useEffect, useRef, useState } from 'react'
 import { type Key, LANGUAGES, type Language } from '../i18n'
 import { IconButton, UiIcon } from './IconButton'
+import { DISPLAY_COMMANDS, FILE_COMMANDS } from './topBar'
 
 export interface ToolbarProps {
 	language: Language
@@ -27,8 +28,11 @@ export interface ToolbarProps {
 	guides: boolean
 	onGuides: (enabled: boolean) => void
 	onLanguage: (language: Language) => void
+	/** The container of the two groups, measured by the page to place the palette under it. */
+	ref?: React.Ref<HTMLDivElement>
 }
 
+/** The look of one group of the bar: icon buttons in a white, rounded, thin-bordered row. */
 const BAR: CSSProperties = {
 	display: 'flex',
 	alignItems: 'center',
@@ -37,19 +41,6 @@ const BAR: CSSProperties = {
 	background: '#fff',
 	border: '1px solid #d0d0d0',
 	borderRadius: 6,
-}
-
-/**
- * The toolbar and the alert of a refused file share one row at the top left: the alert follows the
- * toolbar, so that it stays beside it whatever the number of its buttons.
- */
-const TOP_LEFT: CSSProperties = {
-	position: 'absolute',
-	top: 12,
-	left: 12,
-	display: 'flex',
-	alignItems: 'flex-start',
-	gap: 8,
 }
 
 const ALERT: CSSProperties = {
@@ -169,8 +160,11 @@ function LanguageControl({
 }
 
 /**
- * The toolbar: icon buttons for the file commands, the three switches and the language control. It
- * shows no word; every button has an accessible name and a tooltip. The shapes are in the palette.
+ * The two groups of the top bar, each built from one ordered list of commands (change
+ * `top-bar-split`, spec `icon-toolbar`, design D1 and D3): the File group at the top left, the
+ * Display group at the top right. It shows no word; every button has an accessible name and a
+ * tooltip. The shapes are in the palette. The container wraps the Display group under the File
+ * group when one row cannot hold them, and the page measures it to place the palette below it.
  */
 export function Toolbar({
 	language,
@@ -195,97 +189,93 @@ export function Toolbar({
 	guides,
 	onGuides,
 	onLanguage,
+	ref,
 }: ToolbarProps) {
+	// What a command of the File group does, by its test id: a later command adds its entry here.
+	const fileActions: Record<string, () => void> = {
+		'new-button': onNew,
+		'open-button': onOpen,
+		'save-button': onSave,
+	}
+	// The state and the setter of every switch of the Display group, by its test id.
+	const switches: Record<string, { on: boolean; set: (enabled: boolean) => void }> = {
+		'non-overlap-switch': { on: nonOverlap, set: onNonOverlap },
+		'member-resize-switch': { on: memberNonOverlap, set: onMemberNonOverlap },
+		'scale-members-switch': { on: scaleMembers, set: onScaleMembers },
+		'shadows-switch': { on: shadows, set: onShadows },
+		'grid-toggle': { on: grid, set: onGrid },
+		'snap-toggle': { on: snap, set: onSnap },
+		'guides-toggle': { on: guides, set: onGuides },
+	}
+
 	return (
-		<div style={TOP_LEFT}>
-			<div role="toolbar" aria-label={t('toolbar.commands')} data-testid="toolbar" style={BAR}>
-				<IconButton label={t('toolbar.new')} testId="new-button" onClick={onNew}>
-					<UiIcon name="ui-new" />
-				</IconButton>
-				<IconButton label={t('toolbar.open')} testId="open-button" onClick={onOpen}>
-					<UiIcon name="ui-open" />
-				</IconButton>
-				<IconButton label={t('toolbar.save')} testId="save-button" onClick={onSave}>
-					<UiIcon name="ui-save" />
-				</IconButton>
-				<span style={SEPARATOR} />
-				<IconButton
-					label={t('toolbar.nonOverlap')}
-					testId="non-overlap-switch"
-					checked={nonOverlap}
-					onClick={() => onNonOverlap(!nonOverlap)}
+		<div ref={ref} className="top-bar" data-testid="toolbar">
+			<div className="top-bar-left">
+				<div
+					role="toolbar"
+					aria-label={t('toolbar.fileGroup')}
+					data-testid="file-group"
+					style={BAR}
 				>
-					<UiIcon name={nonOverlap ? 'ui-base-rule-on' : 'ui-base-rule-off'} />
-				</IconButton>
-				<IconButton
-					label={t('toolbar.memberNonOverlap')}
-					testId="member-resize-switch"
-					checked={memberNonOverlap}
-					onClick={() => onMemberNonOverlap(!memberNonOverlap)}
-				>
-					<UiIcon name={memberNonOverlap ? 'ui-member-rule-on' : 'ui-member-rule-off'} />
-				</IconButton>
-				<IconButton
-					label={t('toolbar.scaleMembers')}
-					testId="scale-members-switch"
-					checked={scaleMembers}
-					onClick={() => onScaleMembers(!scaleMembers)}
-				>
-					<UiIcon name={scaleMembers ? 'ui-scale-members-on' : 'ui-scale-members-off'} />
-				</IconButton>
-				<IconButton
-					label={t('toolbar.shadows')}
-					testId="shadows-switch"
-					checked={shadows}
-					onClick={() => onShadows(!shadows)}
-				>
-					<UiIcon name={shadows ? 'ui-shadows-on' : 'ui-shadows-off'} />
-				</IconButton>
-				<IconButton
-					label={t('toolbar.grid')}
-					testId="grid-toggle"
-					checked={grid}
-					onClick={() => onGrid(!grid)}
-				>
-					<UiIcon name={grid ? 'ui-grid-on' : 'ui-grid-off'} />
-				</IconButton>
-				<IconButton
-					label={t('toolbar.snap')}
-					testId="snap-toggle"
-					checked={snap}
-					onClick={() => onSnap(!snap)}
-				>
-					<UiIcon name={snap ? 'ui-snap-on' : 'ui-snap-off'} />
-				</IconButton>
-				<IconButton
-					label={t('toolbar.guides')}
-					testId="guides-toggle"
-					checked={guides}
-					onClick={() => onGuides(!guides)}
-				>
-					<UiIcon name={guides ? 'ui-guides-on' : 'ui-guides-off'} />
-				</IconButton>
-				<span style={SEPARATOR} />
-				<LanguageControl language={language} t={t} onLanguage={onLanguage} />
-			</div>
-			{alert && (
-				<div role="alert" data-testid="file-alert" style={ALERT}>
-					{alert}
-					{alertLink && (
-						<>
-							{' '}
-							<button
-								type="button"
-								data-testid="file-alert-link"
-								style={LINK}
-								onClick={alertLink.onClick}
-							>
-								{alertLink.label}
-							</button>
-						</>
-					)}
+					{FILE_COMMANDS.map((command) => (
+						<IconButton
+							key={command.id}
+							label={t(command.label)}
+							testId={command.id}
+							onClick={fileActions[command.id]}
+						>
+							<UiIcon name={command.icon} />
+						</IconButton>
+					))}
 				</div>
-			)}
+				{alert && (
+					<div role="alert" data-testid="file-alert" style={ALERT}>
+						{alert}
+						{alertLink && (
+							<>
+								{' '}
+								<button
+									type="button"
+									data-testid="file-alert-link"
+									style={LINK}
+									onClick={alertLink.onClick}
+								>
+									{alertLink.label}
+								</button>
+							</>
+						)}
+					</div>
+				)}
+			</div>
+			<div
+				role="toolbar"
+				aria-label={t('toolbar.displayGroup')}
+				data-testid="display-group"
+				style={BAR}
+			>
+				{DISPLAY_COMMANDS.map((command, index) => {
+					const previous = DISPLAY_COMMANDS[index - 1]
+					const state = command.kind === 'switch' ? switches[command.id] : undefined
+					return (
+						<Fragment key={command.id}>
+							{/* A visible separation between the language control and the seven switches. */}
+							{previous?.kind === 'language' && <span style={SEPARATOR} />}
+							{command.kind === 'language' ? (
+								<LanguageControl language={language} t={t} onLanguage={onLanguage} />
+							) : (
+								<IconButton
+									label={t(command.label)}
+									testId={command.id}
+									checked={state?.on ?? false}
+									onClick={() => state?.set(!state.on)}
+								>
+									<UiIcon name={state?.on ? command.iconOn : command.iconOff} />
+								</IconButton>
+							)}
+						</Fragment>
+					)
+				})}
+			</div>
 		</div>
 	)
 }

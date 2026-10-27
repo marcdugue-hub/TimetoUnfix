@@ -59,9 +59,49 @@
 	pointer-events: none;
 }
 
+/*
+ * The top bar of two groups (change top-bar-split, design D1): the File group at the top left, the
+ * Display group at the top right, in one row that wraps the Display group under the File group when
+ * the window is too narrow to hold both. The container takes no pointer events, so that a press in
+ * the empty band between the two groups still reaches the board; the groups and the alert take
+ * them back. The container is what the page measures to place the palette under it.
+ */
+.top-bar {
+	position: absolute;
+	top: 12px;
+	left: 12px;
+	right: 12px;
+	z-index: 6;
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	row-gap: 8px;
+	column-gap: 12px;
+	pointer-events: none;
+}
+
+.top-bar-left {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 8px;
+	pointer-events: auto;
+}
+
+.top-bar-left > [role="toolbar"],
+.top-bar > [role="toolbar"] {
+	pointer-events: auto;
+}
+
+.top-bar-left > [role="alert"] {
+	pointer-events: auto;
+}
+
 .palette {
 	position: absolute;
-	top: 64px;
+	/* The measured bottom of the whole bar, so that a wrapped bar never covers a tile. */
+	top: var(--top-bar-bottom, 64px);
 	bottom: 12px;
 	left: 12px;
 	box-sizing: border-box;

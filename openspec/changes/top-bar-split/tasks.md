@@ -2,33 +2,33 @@
 
 ## 1. The two command lists, without a browser
 
-- [ ] 1.1 Write `src/app/topBar.test.ts` first (Vitest, it fails): `FILE_COMMANDS` holds `new-button`,
+- [x] 1.1 Write `src/app/topBar.test.ts` first (Vitest, it fails): `FILE_COMMANDS` holds `new-button`,
       `open-button`, `save-button` in that order; `DISPLAY_COMMANDS` holds `language-button`,
       `non-overlap-switch`, `member-resize-switch`, `scale-members-switch`, `shadows-switch`,
       `grid-toggle`, `snap-toggle`, `guides-toggle` in that order; every entry carries a key of the
       dictionaries; run `npm run test:unit` and watch it fail
-- [ ] 1.2 Implement `src/app/topBar.ts` (`FILE_COMMANDS`, `DISPLAY_COMMANDS`) and make
+- [x] 1.2 Implement `src/app/topBar.ts` (`FILE_COMMANDS`, `DISPLAY_COMMANDS`) and make
       `npm run test:unit` pass; check that `src/layering.test.ts` still passes (no value imported
       from `src/core-pkg`)
 
 ## 2. The top bar, a File group and a Display group (`icon-toolbar`)
 
-- [ ] 2.1 Write the failing Playwright tests of "The top bar holds a File group and a Display group" in
+- [x] 2.1 Write the failing Playwright tests of "The top bar holds a File group and a Display group" in
       `e2e/icon-toolbar.spec.ts`, named exactly: "The File group holds New, Open and Save in order",
       "The Display group holds the language control and the seven switches in order", "The two groups
       sit in the top corners", "Both groups stay visible in a narrow window", "The Display group wraps
       under the File group", "The keyboard path crosses both groups", "The two groups are named in the
       language"; run `npx playwright test e2e/icon-toolbar.spec.ts --project=chromium` and watch them
       fail
-- [ ] 2.2 Rebuild `src/app/Toolbar.tsx` as the container of the two groups (design D1, D4): the File
+- [x] 2.2 Rebuild `src/app/Toolbar.tsx` as the container of the two groups (design D1, D4): the File
       group from `FILE_COMMANDS`, the Display group from `DISPLAY_COMMANDS` with the language control
       first, a separator between the language control and the seven switches, the alert under the
       File group, every button keeping its `data-testid`, its name, its pictogram and its tooltip;
       render the bar first in `src/app/BoardPage.tsx`
-- [ ] 2.3 Add the group names to `src/i18n/en.ts` and `fr.ts` (`toolbar.fileGroup` "File"/"Fichier",
+- [x] 2.3 Add the group names to `src/i18n/en.ts` and `fr.ts` (`toolbar.fileGroup` "File"/"Fichier",
       `toolbar.displayGroup` "Display"/"Affichage"), drop `toolbar.commands`, and make the scenarios
       of 2.1 pass
-- [ ] 2.4 Make the bar wrap and the palette follow it (design D1, D2): the flex row and its wrap in
+- [x] 2.4 Make the bar wrap and the palette follow it (design D1, D2): the flex row and its wrap in
       `src/app/ui.css`, the measured `--top-bar-bottom` written by `BoardPage`, `.palette` reading it;
       verify "Both groups stay visible in a narrow window", "The Display group wraps under the File
       group", "The palette sits on the left, below the toolbar" and "The palette scrolls in a short

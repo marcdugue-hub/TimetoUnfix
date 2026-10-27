@@ -86,6 +86,18 @@ const gridToggle = (page: Page) => page.getByTestId('grid-toggle')
 const snapToggle = (page: Page) => page.getByTestId('snap-toggle')
 const guidesSwitch = (page: Page) => page.getByTestId('guides-toggle')
 const tooltip = (page: Page) => page.getByRole('tooltip')
+const fileGroup = (page: Page) => page.getByTestId('file-group')
+const displayGroup = (page: Page) => page.getByTestId('display-group')
+
+/** The buttons of a group, with the test id and the left edge of each, in the order they are drawn. */
+async function buttonsOf(group: Locator) {
+	return group.locator('button').evaluateAll((nodes) =>
+		nodes.map((n) => ({
+			id: n.getAttribute('data-testid') ?? '',
+			x: Math.round(n.getBoundingClientRect().x),
+		})),
+	)
+}
 
 async function chooseLanguage(page: Page, name: string): Promise<void> {
 	await languageButton(page).click()
@@ -203,6 +215,148 @@ test.describe('The toolbar shows icons, not text', () => {
 	test('A refused file still shows its message', async ({ page }) => {
 		await openFileRefused(page, buildTtufx({ omit: ['document.json'] }))
 		await expect(page.getByRole('alert')).toHaveText(/not a valid document/)
+	})
+})
+
+test.describe('The top bar holds a File group and a Display group', () => {
+	test('The File group holds New, Open and Save in order', async ({ page }) => {
+		const buttons = await buttonsOf(fileGroup(page))
+		expect(buttons.map((b) => b.id)).toEqual(['new-button', 'open-button', 'save-button'])
+		// Drawn from left to right, with no other command between them.
+		for (let i = 1; i < buttons.length; i++) {
+			expect(buttons[i]?.x ?? 0).toBeGreaterThan(buttons[i - 1]?.x ?? 0)
+		}
+		for (const id of ['new-button', 'open-button', 'save-button']) {
+			await expect(page.getByTestId(id), id).toBeVisible()
+		}
+		await expect(fileGroup(page)).toHaveAccessibleName('File')
+	})
+
+	test('The Display group holds the language control and the seven switches in order', async ({
+		page,
+	}) => {
+		const buttons = await buttonsOf(displayGroup(page))
+		expect(buttons.map((b) => b.id)).toEqual([
+			'language-button',
+			'non-overlap-switch',
+			'member-resize-switch',
+			'scale-members-switch',
+			'shadows-switch',
+			'grid-toggle',
+			'snap-toggle',
+			'guides-toggle',
+		])
+		for (let i = 1; i < buttons.length; i++) {
+			expect(buttons[i]?.x ?? 0).toBeGreaterThan(buttons[i - 1]?.x ?? 0)
+		}
+		// A visible separation between the language control and the seven switches.
+		const language = await languageButton(page).boundingBox()
+		const first = await baseSwitch(page).boundingBox()
+		if (!language || !first) throw new Error('the Display group is not drawn')
+		expect(first.x - (language.x + language.width)).toBeGreaterThan(4)
+		await expect(displayGroup(page)).toHaveAccessibleName('Display')
+	})
+
+	test('The two groups sit in the top corners', async ({ page }) => {
+		const view = await page.getByTestId('board-page').boundingBox()
+		const file = await fileGroup(page).boundingBox()
+		const display = await displayGroup(page).boundingBox()
+		const palette = await page.getByTestId('palette').boundingBox()
+		if (!view || !file || !display || !palette) throw new Error('the bar is not drawn')
+		expect(file.x).toBeCloseTo(view.x + 12, 0)
+		expect(file.y).toBeCloseTo(view.y + 12, 0)
+		expect(display.x + display.width).toBeCloseTo(view.x + view.width - 12, 0)
+		expect(display.y).toBeCloseTo(view.y + 12, 0)
+		// The two groups do not overlap, and neither covers the palette.
+		expect(file.x + file.width).toBeLessThanOrEqual(display.x)
+		expect(palette.y).toBeGreaterThanOrEqual(
+			Math.max(file.y + file.height, display.y + display.height),
+		)
+	})
+
+	test('Both groups stay visible in a narrow window', async ({ page }) => {
+		await page.setViewportSize({ width: 500, height: 360 })
+		const file = await fileGroup(page).boundingBox()
+		const display = await displayGroup(page).boundingBox()
+		if (!file || !display) throw new Error('the bar is not drawn')
+		// Side by side on one row, both whole inside the page.
+		expect(display.y).toBeCloseTo(file.y, 0)
+		expect(display.x).toBeGreaterThanOrEqual(file.x + file.width)
+		for (const box of [file, display]) {
+			expect(box.x).toBeGreaterThanOrEqual(0)
+			expect(box.x + box.width).toBeLessThanOrEqual(500)
+			expect(box.y).toBeGreaterThanOrEqual(0)
+		}
+		for (const group of [fileGroup(page), displayGroup(page)]) {
+			for (const button of await group.locator('button').all()) {
+				await expect(button).toBeVisible()
+				const box = await button.boundingBox()
+				if (!box) throw new Error('a button of the bar is not drawn')
+				expect(box.x).toBeGreaterThanOrEqual(0)
+				expect(box.x + box.width).toBeLessThanOrEqual(500)
+			}
+		}
+	})
+
+	test('The Display group wraps under the File group', async ({ page }) => {
+		await page.setViewportSize({ width: 360, height: 500 })
+		const file = await fileGroup(page).boundingBox()
+		const display = await displayGroup(page).boundingBox()
+		const palette = await page.getByTestId('palette').boundingBox()
+		if (!file || !display || !palette) throw new Error('the bar is not drawn')
+		// Under the File group, both whole inside the page.
+		expect(display.y).toBeGreaterThanOrEqual(file.y + file.height)
+		expect(display.x).toBeCloseTo(file.x, 0)
+		for (const box of [file, display]) {
+			expect(box.x).toBeGreaterThanOrEqual(0)
+			expect(box.x + box.width).toBeLessThanOrEqual(360)
+		}
+		for (const group of [fileGroup(page), displayGroup(page)]) {
+			for (const button of await group.locator('button').all()) {
+				await expect(button).toBeVisible()
+				const box = await button.boundingBox()
+				if (!box) throw new Error('a button of the bar is not drawn')
+				expect(box.x).toBeGreaterThanOrEqual(0)
+				expect(box.x + box.width).toBeLessThanOrEqual(360)
+			}
+		}
+		// The palette starts below both groups: no tile is covered.
+		expect(palette.y).toBeGreaterThanOrEqual(
+			Math.max(file.y + file.height, display.y + display.height),
+		)
+	})
+
+	test('The keyboard path crosses both groups', async ({ page }) => {
+		await page.getByTestId('save-button').focus()
+		const reached: string[] = []
+		for (let i = 0; i < 8; i++) {
+			await page.keyboard.press('Tab')
+			reached.push(
+				await page.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? 'nothing'),
+			)
+		}
+		expect(reached).toEqual([
+			'language-button',
+			'non-overlap-switch',
+			'member-resize-switch',
+			'scale-members-switch',
+			'shadows-switch',
+			'grid-toggle',
+			'snap-toggle',
+			'guides-toggle',
+		])
+	})
+
+	test('The two groups are named in the language', async ({ browser }) => {
+		const context = await browser.newContext({ locale: 'fr-FR' })
+		const page = await context.newPage()
+		await openEditor(page)
+		await expect(fileGroup(page)).toHaveAccessibleName('Fichier')
+		await expect(displayGroup(page)).toHaveAccessibleName('Affichage')
+		await chooseLanguage(page, 'English')
+		await expect(fileGroup(page)).toHaveAccessibleName('File')
+		await expect(displayGroup(page)).toHaveAccessibleName('Display')
+		await context.close()
 	})
 })
 

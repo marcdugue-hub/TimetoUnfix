@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest'
+import { dictionaries } from '../i18n'
+import { DISPLAY_COMMANDS, FILE_COMMANDS } from './topBar'
+
+/**
+ * The two command lists of the top bar (change `top-bar-split`, spec `icon-toolbar`, design D3).
+ * They are pinned without a browser: the e2e scenarios check what the page renders, these check
+ * the order and the dictionaries the page renders it from.
+ */
+describe('The two command lists of the top bar', () => {
+	it('gives the File group exactly New, Open and Save in that order', () => {
+		expect(FILE_COMMANDS.map((command) => command.id)).toEqual([
+			'new-button',
+			'open-button',
+			'save-button',
+		])
+	})
+
+	it('gives the Display group the language control and the seven switches in that order', () => {
+		expect(DISPLAY_COMMANDS.map((command) => command.id)).toEqual([
+			'language-button',
+			'non-overlap-switch',
+			'member-resize-switch',
+			'scale-members-switch',
+			'shadows-switch',
+			'grid-toggle',
+			'snap-toggle',
+			'guides-toggle',
+		])
+	})
+
+	it('gives every command a name in both languages', () => {
+		for (const command of [...FILE_COMMANDS, ...DISPLAY_COMMANDS]) {
+			expect(command.label, command.id).toBeTruthy()
+			expect(dictionaries.en[command.label] ?? '', command.id).not.toBe('')
+			expect(dictionaries.fr[command.label] ?? '', command.id).not.toBe('')
+		}
+	})
+
+	it('gives every command a name of its own', () => {
+		const labels = [...FILE_COMMANDS, ...DISPLAY_COMMANDS].map((command) => command.label)
+		expect(new Set(labels).size).toBe(labels.length)
+	})
+
+	it('gives every command a pictogram, and every switch one per state', () => {
+		for (const command of FILE_COMMANDS) expect(command.icon, command.id).toBeTruthy()
+		for (const command of DISPLAY_COMMANDS) {
+			if (command.kind === 'language') {
+				expect(command.icon, command.id).toBeTruthy()
+			} else {
+				expect(command.iconOn, command.id).toBeTruthy()
+				expect(command.iconOff, command.id).toBeTruthy()
+				expect(command.iconOff, command.id).not.toBe(command.iconOn)
+			}
+		}
+	})
+})
