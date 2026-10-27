@@ -18,7 +18,7 @@ fn poly_of(s: &Shape) -> Poly {
         y: s.y,
         w: s.w,
         h: s.h,
-        rotation: s.rotation,
+        rotation: board_core::rotation::shape_radians(s),
     };
     if s.kind.as_str() == "base" {
         ellipse_polygon(&b)

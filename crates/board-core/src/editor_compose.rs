@@ -492,7 +492,7 @@ fn poly_at(shape: &Shape, b: Rect) -> Poly {
             y: b.y,
             w: b.w,
             h: b.h,
-            rotation: shape.rotation,
+            rotation: crate::rotation::shape_radians(shape),
         },
     )
 }

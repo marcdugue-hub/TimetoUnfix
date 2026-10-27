@@ -18,6 +18,8 @@ export interface EditBox {
 	h: number
 	/** The text box the user gave the shape, or nothing for the default area of its kind. */
 	textBox?: StoredBox
+	/** The angle of the shape in degrees, clockwise: the editor is turned with it (spec `rotation`). */
+	angle?: number
 }
 
 export interface Committed {
@@ -142,11 +144,21 @@ export class TextOverlay {
 		const area = this.spec ? textArea(this.spec, box.w, this.drawnHeight, box.textBox) : null
 		const left = area?.x ?? 0
 		const top = area?.y ?? 0
-		element.style.left = `${(box.x + left - camera.x) * camera.zoom}px`
-		element.style.top = `${(box.y + top - camera.y) * camera.zoom}px`
+		// The area is placed and turned exactly as the drawing does it: the scene translates the
+		// group to the origin and rotates it by the angle, so the element starts at the turned
+		// position of the top-left corner of the area and is scaled then turned about it. At 0
+		// degrees this is the placement of an upright text, unchanged (design D8).
+		const t = ((box.angle ?? 0) * Math.PI) / 180
+		const cos = Math.cos(t)
+		const sin = Math.sin(t)
+		const x = box.x + left * cos - top * sin
+		const y = box.y + left * sin + top * cos
+		element.style.transformOrigin = '0 0'
+		element.style.left = `${(x - camera.x) * camera.zoom}px`
+		element.style.top = `${(y - camera.y) * camera.zoom}px`
 		element.style.width = `${area?.w ?? box.w}px`
 		element.style.height = `${area?.h ?? this.drawnHeight}px`
-		element.style.transform = `scale(${camera.zoom})`
+		element.style.transform = `scale(${camera.zoom}) rotate(${box.angle ?? 0}deg)`
 	}
 
 	/**

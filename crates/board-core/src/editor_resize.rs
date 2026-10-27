@@ -5,7 +5,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use board_model::{Shape, ShapeId, definition};
+use board_model::{KindId, Shape, ShapeId, definition};
 
 use super::text_edit::{exact_text, has_auto_text, one_line, text_grows};
 use super::{DRAG_DISTANCE, Editor, Gesture, kind_polygon, shape_polygon};
@@ -17,6 +17,7 @@ use crate::history::Entry;
 use crate::input::Mods;
 use crate::membership::{base_owner, contains, descendants_of, is_base};
 use crate::resize::{Handle, Limits, Rect, Scale, resized, scale_fixed_center, scale_member};
+use crate::rotation;
 
 /// Screen pixels around the center of a handle that still hit it (the handle itself is drawn 8
 /// pixels wide).
@@ -180,9 +181,7 @@ impl Editor {
             return None;
         };
         let shape = self.doc.find(id)?;
-        let resizable = definition(&shape.kind)?.resize.is_some();
-        // Handles are offered for upright shapes only; no kind rotates yet.
-        (resizable && shape.rotation == 0.0).then_some(shape)
+        definition(&shape.kind)?.resize.is_some().then_some(shape)
     }
 
     /// The shape whose resize has started.
@@ -210,11 +209,21 @@ impl Editor {
             w: snapshot.w,
             h: snapshot.h,
         };
+        // The handles sit on the corners and the edge middles of the shape in its own frame: a
+        // turned shape shows them on its turned outline (spec `shape-resize`).
+        let t = rotation::shape_radians(&snapshot);
+        let (sin, cos) = (libm::sin(t), libm::cos(t));
         let nearest = |handles: &[Handle]| {
             handles
                 .iter()
                 .filter_map(|&h| {
-                    let p = rect.handle_point(h);
+                    // The handle in the frame of the shape, then turned about its origin.
+                    let local = rect.handle_point(h);
+                    let local = pt(local.x - rect.x, local.y - rect.y);
+                    let p = pt(
+                        snapshot.x + local.x * cos - local.y * sin,
+                        snapshot.y + local.x * sin + local.y * cos,
+                    );
                     let (sx, sy) = self.to_screen(p.x, p.y);
                     let (dx, dy) = (sx - screen.x, sy - screen.y);
                     (dx.abs() <= HANDLE_HIT && dy.abs() <= HANDLE_HIT)
@@ -375,14 +384,82 @@ impl Editor {
             .shapes
             .iter()
             .filter(|s| s.id != snapshot.id && !held.contains(&s.id))
-            .map(|s| guides::bounds(s.x, s.y, s.w, s.h))
+            .map(super::turned_bounds)
             .collect()
+    }
+
+    /// The resize of a shape that carries an angle (design D6): the pointer movement is read in
+    /// the frame of the shape, the arithmetic of `resize::resized` runs on the local box, and the
+    /// origin is put back so that the opposite corner stays where it is in the drawing. The
+    /// magnet and the guides do not apply: the edges of a turned shape are not the axes of the
+    /// board (design D7). The minimum, the limits and the non-overlap clamps still apply.
+    fn apply_turned_resize(&mut self, r: &mut Resizing, theta: f64) {
+        let Some(spec) = definition(&r.snapshot.kind).and_then(|d| d.resize) else {
+            return;
+        };
+        let (sin, cos) = (libm::sin(theta), libm::cos(theta));
+        let local_start = Rect {
+            x: 0.0,
+            y: 0.0,
+            w: r.snapshot.w,
+            h: r.snapshot.h,
+        };
+        let cur = self.screen_to_doc(r.last);
+        let raw = pt(cur.x - r.press_doc.x, cur.y - r.press_doc.y);
+        // R(-theta) brings the movement of the pointer into the frame of the shape.
+        let delta_local = pt(raw.x * cos + raw.y * sin, -raw.x * sin + raw.y * cos);
+        let text_min = if text_grows(&r.snapshot.kind) {
+            r.text_min
+        } else {
+            0.0
+        };
+        let limits = Limits {
+            min_w: spec.min_w,
+            min_h: spec.min_h.max(text_min),
+        };
+        let (shift, alt, handle) = (r.mods.shift, r.mods.alt, r.handle);
+        let kind = &r.snapshot.kind;
+        let frame = Turned {
+            origin: pt(r.snapshot.x, r.snapshot.y),
+            sin,
+            cos,
+        };
+        let delta = match &r.clamp {
+            Some(clamp) => clamp.clamp(r.accepted, delta_local, |d| {
+                let b = resized(local_start, handle, d, shift, alt, limits);
+                let origin = frame.anchor(local_start, b, handle, alt);
+                vec![kind_polygon_at(kind, b, origin, theta)]
+            }),
+            None => delta_local,
+        };
+        r.accepted = delta;
+        let mut next = resized(local_start, handle, delta, shift, alt, limits);
+        // An auto free text takes the exact height of its wrapped text, as when it is upright.
+        let fitted = self.doc.find(&r.snapshot.id).is_some_and(|s| s.text_fit);
+        if exact_text(&r.snapshot.kind, fitted) && r.text_min > 0.0 {
+            next.h = r.text_min.max(one_line(&r.snapshot.kind));
+        }
+        let origin = frame.anchor(local_start, next, handle, alt);
+        if let Some(shape) = self.doc.find_mut(&r.snapshot.id)
+            && (shape.x, shape.y, shape.w, shape.h) != (origin.x, origin.y, next.w, next.h)
+        {
+            (shape.x, shape.y, shape.w, shape.h) = (origin.x, origin.y, next.w, next.h);
+            self.dirty.insert(r.snapshot.id.clone());
+        }
+        // A note contains nothing, so no subtree is scaled, and no guide nor marker is drawn on a
+        // turned shape.
+        r.guides.clear();
+        r.size_guides.clear();
     }
 
     /// Puts the shape where the pointer, the modifiers and the limits say, from the snapshot, so
     /// that nothing of an earlier move sticks. A Base also scales its members from their own
     /// snapshots when the member scaling setting was on at the press.
     fn apply_resize(&mut self, r: &mut Resizing) {
+        let theta = rotation::shape_radians(&r.snapshot);
+        if theta != 0.0 {
+            return self.apply_turned_resize(r, theta);
+        }
         let Some(spec) = definition(&r.snapshot.kind).and_then(|d| d.resize) else {
             return;
         };
@@ -590,4 +667,61 @@ impl Editor {
             other => other,
         };
     }
+}
+
+/// The frame of a shape turned by an angle: its world origin and the sine and cosine of the angle.
+/// A local point of its box is `point(local)`, and a resize puts the origin back through it.
+#[derive(Debug, Clone, Copy)]
+struct Turned {
+    origin: Pt,
+    sin: f64,
+    cos: f64,
+}
+
+impl Turned {
+    /// A local point of the box, measured from its origin, in the world.
+    fn point(self, local: Pt) -> Pt {
+        pt(
+            self.origin.x + local.x * self.cos - local.y * self.sin,
+            self.origin.y + local.x * self.sin + local.y * self.cos,
+        )
+    }
+
+    /// The origin a box turned by the angle takes when its local box goes from `start` to `b` with
+    /// `handle` dragged: the anchor the resize keeps (the opposite corner, the opposite edge, or
+    /// the centre with Alt) stays at the same world point.
+    fn anchor(self, start: Rect, b: Rect, handle: Handle, alt: bool) -> Pt {
+        let (sx, sy) = handle.sides();
+        // The point of the local box the handle leaves where it is, before and after the resize.
+        let along = |size: f64, side: f64| {
+            if alt {
+                size / 2.0
+            } else if side < 0.0 {
+                size
+            } else {
+                0.0
+            }
+        };
+        let before = pt(along(start.w, sx), along(start.h, sy));
+        let after = pt(along(b.w, sx), along(b.h, sy));
+        let anchor = self.point(before);
+        pt(
+            anchor.x - (after.x * self.cos - after.y * self.sin),
+            anchor.y - (after.x * self.sin + after.y * self.cos),
+        )
+    }
+}
+
+/// The polygon of a kind placed in a box turned by `theta` about its origin.
+fn kind_polygon_at(kind: &KindId, b: Rect, origin: Pt, theta: f64) -> Poly {
+    kind_polygon(
+        kind,
+        &BoxSpec {
+            x: origin.x,
+            y: origin.y,
+            w: b.w,
+            h: b.h,
+            rotation: theta,
+        },
+    )
 }

@@ -183,7 +183,7 @@ mod tests {
             y,
             w: 10.0,
             h: 10.0,
-            rotation: 0.0,
+            angle: None,
             text: None,
             avatar: None,
             fill: None,

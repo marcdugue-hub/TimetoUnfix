@@ -26,6 +26,7 @@ import { TextOverlay } from '../text/overlay'
 import { textSpecFor } from '../text/spec'
 import { boardOwnsClipboardEvent } from './clipboard-events'
 import { boardOwnsKeyEvent, isBoardKey } from './keyboard-events'
+import { boundsOf } from './rotation'
 import { Scene } from './scene'
 
 const IS_MAC = /Mac/i.test(navigator.platform)
@@ -181,6 +182,19 @@ export interface UiState {
 	alert: Alert | null
 	/** The kind of window the browser blocked, which the link of the alert opens. */
 	blockedWindow: 'document' | 'blank' | null
+}
+
+/**
+ * The anchor of a toolbar or of the composition palette: the axis-aligned bounding box of the
+ * turned outline of a selected shape, in screen pixels (spec `rotation`, design D7). For a shape
+ * that carries no angle it is the box of the shape, as before.
+ */
+function screenAnchor(
+	o: { x: number; y: number; w: number; h: number; angle?: number },
+	c: Camera,
+): { x: number; y: number; w: number; h: number } {
+	const b = boundsOf(o)
+	return { x: (b.x - c.x) * c.zoom, y: (b.y - c.y) * c.zoom, w: b.w * c.zoom, h: b.h * c.zoom }
 }
 
 function modsOf(e: {
@@ -566,6 +580,7 @@ export class BoardGateway {
 					w: outline.w,
 					h: outline.h,
 					textBox: data?.textBox,
+					angle: outline.angle,
 				},
 				text,
 				spec,
@@ -591,6 +606,7 @@ export class BoardGateway {
 					w: outline.w,
 					h: outline.h,
 					textBox: data?.textBox,
+					angle: outline.angle,
 				},
 				delta.camera,
 			)
@@ -760,12 +776,9 @@ export class BoardGateway {
 			return null
 		}
 		const c = delta.camera
-		const anchor = {
-			x: (o.x - c.x) * c.zoom,
-			y: (o.y - c.y) * c.zoom,
-			w: o.w * c.zoom,
-			h: this.overlay.drawnHeight * c.zoom,
-		}
+		// The formatting toolbar is anchored above the axis-aligned bounding box of the turned
+		// outline, as every other toolbar is (spec `rotation`, design D7).
+		const anchor = screenAnchor({ ...o, h: this.overlay.drawnHeight }, c)
 		const data = this.scene.dataOf(o.id)
 		const def = this.definitions.find((d) => d.key === o.kind)
 		const font = data?.font
@@ -818,12 +831,7 @@ export class BoardGateway {
 		const textColor = data?.textColor
 		const textBox = data?.textBox !== undefined
 		const automaticColor = this.definitions.find((d) => d.key === o.kind)?.text?.color ?? '#000000'
-		const anchor = {
-			x: (o.x - c.x) * c.zoom,
-			y: (o.y - c.y) * c.zoom,
-			w: o.w * c.zoom,
-			h: o.h * c.zoom,
-		}
+		const anchor = screenAnchor(o, c)
 		const last = this.lastAvatar
 		if (
 			last &&
@@ -883,12 +891,7 @@ export class BoardGateway {
 		const textColor = data?.textColor
 		const textBox = data?.textBox !== undefined
 		const automaticColor = def?.text?.color ?? '#000000'
-		const anchor = {
-			x: (o.x - c.x) * c.zoom,
-			y: (o.y - c.y) * c.zoom,
-			w: o.w * c.zoom,
-			h: o.h * c.zoom,
-		}
+		const anchor = screenAnchor(o, c)
 		const last = this.lastBase
 		if (
 			last &&
@@ -951,12 +954,7 @@ export class BoardGateway {
 		const textColor = data?.textColor
 		const textBox = data?.textBox !== undefined
 		const automaticColor = def?.text?.color ?? '#000000'
-		const anchor = {
-			x: (o.x - c.x) * c.zoom,
-			y: (o.y - c.y) * c.zoom,
-			w: o.w * c.zoom,
-			h: o.h * c.zoom,
-		}
+		const anchor = screenAnchor(o, c)
 		const last = this.lastShape
 		if (
 			last &&
@@ -1014,12 +1012,7 @@ export class BoardGateway {
 		const font = data?.font
 		const textColor = data?.textColor
 		const automaticColor = def.text?.color ?? '#1f1f1f'
-		const anchor = {
-			x: (o.x - c.x) * c.zoom,
-			y: (o.y - c.y) * c.zoom,
-			w: o.w * c.zoom,
-			h: o.h * c.zoom,
-		}
+		const anchor = screenAnchor(o, c)
 		const last = this.lastText
 		if (
 			last &&
@@ -1065,10 +1058,11 @@ export class BoardGateway {
 		let right = Number.NEGATIVE_INFINITY
 		let bottom = Number.NEGATIVE_INFINITY
 		for (const o of selection) {
-			left = Math.min(left, o.x)
-			top = Math.min(top, o.y)
-			right = Math.max(right, o.x + o.w)
-			bottom = Math.max(bottom, o.y + o.h)
+			const b = boundsOf(o)
+			left = Math.min(left, b.x)
+			top = Math.min(top, b.y)
+			right = Math.max(right, b.x + b.w)
+			bottom = Math.max(bottom, b.y + b.h)
 		}
 		const anchor = {
 			x: (left - c.x) * c.zoom,

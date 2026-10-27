@@ -14,15 +14,19 @@ import { fontFamily, fontStack } from '../text/fonts'
 import type { TextLayout } from '../text/layout'
 import { exactText, textSpecFor, textSpecOf } from '../text/spec'
 import { avatarLayer, DISC_FILL, figure, fillLayer, iconLayer, svg } from './figure'
+import { turnedPoint } from './rotation'
 
 const XHTML_NS = 'http://www.w3.org/1999/xhtml'
 
-function degrees(radians: number): number {
-	return (radians * 180) / Math.PI
+/** Where a shape is drawn: its origin and its angle in degrees, clockwise on the screen. */
+function placement(s: { x: number; y: number; angle?: number }): string {
+	return `translate(${s.x} ${s.y}) rotate(${s.angle ?? 0})`
 }
 
-function placement(s: { x: number; y: number; rotation: number }): string {
-	return `translate(${s.x} ${s.y}) rotate(${degrees(s.rotation)})`
+/** The angle a shape is drawn with: its own for a kind that rotates, 0 for every other kind
+ * (spec `rotation`, design D1: an angle read for a Crew is kept and never drawn). */
+function angleOf(s: Shape, def: ShapeDef | undefined): number {
+	return def?.rotatable ? (s.angle ?? 0) : 0
 }
 
 /**
@@ -88,6 +92,19 @@ const HANDLE_ZONE = 12
  * one line high and the middle of it must stay a press on the box (`text-box-autofit`, D6). */
 const TEXT_HANDLE_ZONE = 8
 const HANDLE_COLOR = '#2f80ed'
+/**
+ * The rotation handle (spec `rotation`, design D4): a disc of `ROTATE_RADIUS` screen pixels in the
+ * light green of the Platform Crew of the unFIX palette (V2, `unfix/02-lire-le-schema.md`), a
+ * white ring of `ROTATE_RING` and a circular arrow of the dark grey of a Post-it text. It is drawn
+ * in screen pixels, so its size does not follow the zoom.
+ */
+const ROTATE_COLOR = '#5afa84'
+const ROTATE_RING_COLOR = '#ffffff'
+const ROTATE_ARROW_COLOR = '#1f1f1f'
+const ROTATE_RADIUS = 7
+const ROTATE_RING = 2
+const ROTATE_ARROW_RADIUS = 4
+const ROTATE_ARROW_HEAD = 2.6
 /** The look of the selection rectangle and lasso: a thin stroke and a light fill, in screen pixels. */
 const BRUSH_STROKE = 1
 const BRUSH_FILL = 'rgba(47, 128, 237, 0.1)'
@@ -337,7 +354,8 @@ export class Scene {
 
 	private drawShape(s: Shape): void {
 		this.data.set(s.id, s)
-		const rotation = s.rotation ?? 0
+		const def = this.definitions.get(s.kind)
+		const angle = angleOf(s, def)
 		let entry = this.drawn.get(s.id)
 		if (!entry) {
 			const node = svg('g', { 'data-shape-id': s.id, 'data-kind': s.kind })
@@ -346,14 +364,13 @@ export class Scene {
 			entry = { node, place: '', content: '' }
 			this.drawn.set(s.id, entry)
 		}
-		const place = `${s.x},${s.y},${rotation}`
+		const place = `${s.x},${s.y},${angle}`
 		if (entry.place !== place) {
 			entry.place = place
-			entry.node.setAttribute('transform', placement({ ...s, rotation }))
+			entry.node.setAttribute('transform', placement({ ...s, angle }))
 		}
 		const h = this.heightOf(s.id, s.h)
 		const hidden = this.editing === s.id
-		const def = this.definitions.get(s.kind)
 		// Only a kind whose definition gives no fill draws the fill of its shape: today the four
 		// Bases. The other kinds keep the field and ignore it (base-toolbar, design D5).
 		const fill = def && def.style.fill === undefined ? s.fill : undefined
@@ -534,7 +551,7 @@ export class Scene {
 		}
 		for (const outline of selection) {
 			const o = { ...outline, h: this.heightOf(outline.id, outline.h) }
-			const signature = `${o.kind},${o.x},${o.y},${o.w},${o.h},${o.rotation}`
+			const signature = `${o.kind},${o.x},${o.y},${o.w},${o.h},${o.angle}`
 			let entry = this.outlines.get(o.id)
 			if (!entry) {
 				const node = svg('g', { 'data-outline-for': o.id })
@@ -587,16 +604,22 @@ export class Scene {
 	private drawHandles(delta: Delta): void {
 		const o = delta.handles ? delta.selection[0] : undefined
 		const c = delta.camera
-		const signature = o ? `${o.id},${o.x},${o.y},${o.w},${o.h},${c.x},${c.y},${c.zoom}` : ''
+		const rotate = delta.rotate
+		const signature = o
+			? `${o.id},${o.x},${o.y},${o.w},${o.h},${o.angle},${c.x},${c.y},${c.zoom},${rotate ? `${rotate.x},${rotate.y}` : ''}`
+			: ''
 		if (signature === this.handlesSignature) return
 		this.handlesSignature = signature
 		if (!o) {
 			this.handles.replaceChildren()
 			return
 		}
-		const nodes = HANDLES.map(({ name, col, row, cursor }) => {
-			const x = (o.x + o.w * col - c.x) * c.zoom
-			const y = (o.y + o.h * row - c.y) * c.zoom
+		const nodes: SVGGElement[] = HANDLES.map(({ name, col, row, cursor }) => {
+			// The handles sit on the corners and the edge middles of the shape in its own frame, so
+			// that they follow a turned outline (spec `shape-resize`).
+			const at = turnedPoint(o, { x: o.w * col, y: o.h * row })
+			const x = (at.x - c.x) * c.zoom
+			const y = (at.y - c.y) * c.zoom
 			const node = svg('g', { transform: `translate(${x} ${y})`, style: `cursor: ${cursor}` })
 			const zone = svg('rect', {
 				x: -HANDLE_ZONE / 2,
@@ -627,7 +650,51 @@ export class Scene {
 			node.append(zone, square, center)
 			return node
 		})
+		if (rotate) nodes.push(this.rotationHandle(o, rotate, c))
 		this.handles.replaceChildren(...nodes)
+	}
+
+	/**
+	 * The rotation handle of the only selected note (spec `rotation`, design D4): a light green disc
+	 * with a white ring and a circular arrow, at the centre the core computed, in screen pixels. It
+	 * carries its document coordinates and its colour as data, so a test reads the drawing and
+	 * never a pixel. A drawing, not a control: it is hidden from a screen reader and has no label.
+	 */
+	private rotationHandle(o: Outline, at: { x: number; y: number }, c: Camera): SVGGElement {
+		const x = (at.x - c.x) * c.zoom
+		const y = (at.y - c.y) * c.zoom
+		const node = svg('g', { transform: `translate(${x} ${y})`, style: 'cursor: grab' })
+		node.setAttribute('data-testid', 'rotate-handle')
+		node.setAttribute('data-x', String(at.x))
+		node.setAttribute('data-y', String(at.y))
+		node.setAttribute('data-fill', ROTATE_COLOR)
+		node.setAttribute('data-shape', o.id)
+		node.setAttribute('aria-hidden', 'true')
+		node.append(
+			svg('circle', {
+				r: ROTATE_RADIUS,
+				fill: ROTATE_COLOR,
+				stroke: ROTATE_RING_COLOR,
+				'stroke-width': ROTATE_RING,
+			}),
+		)
+		// A circular arrow: an arc of three quarters of the circle and a head at its end.
+		const r = ROTATE_ARROW_RADIUS
+		const arrow = svg('path', {
+			d: `M ${r} 0 A ${r} ${r} 0 1 1 0 ${-r}`,
+			fill: 'none',
+			stroke: ROTATE_ARROW_COLOR,
+			'stroke-width': 1.2,
+			'stroke-linecap': 'round',
+		})
+		arrow.setAttribute('data-part', 'rotate-arrow')
+		const head = svg('path', {
+			d: `M 0 ${-r} l ${-ROTATE_ARROW_HEAD} ${-ROTATE_ARROW_HEAD} l ${ROTATE_ARROW_HEAD * 1.6} 0 z`,
+			fill: ROTATE_ARROW_COLOR,
+		})
+		head.setAttribute('data-part', 'rotate-head')
+		node.append(arrow, head)
+		return node
 	}
 
 	/**

@@ -58,7 +58,9 @@ impl Editor {
             return None;
         }
         let shape = self.doc.find(id)?;
-        if shape.rotation != 0.0 || shape.text.as_deref().is_none_or(str::is_empty) {
+        if crate::rotation::shape_radians(shape) != 0.0
+            || shape.text.as_deref().is_none_or(str::is_empty)
+        {
             return None;
         }
         textbox::storable(shape).then_some(id)

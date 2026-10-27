@@ -116,7 +116,7 @@ pub struct TextBox {
 }
 
 /// A shape. Positions are absolute document coordinates; `parent` only records membership.
-/// The box is placed at `(x, y)` and rotated about that point.
+/// The box is placed at `(x, y)` and turned about that point by `angle`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(Tsify))]
 #[serde(rename_all = "camelCase")]
@@ -129,8 +129,13 @@ pub struct Shape {
     pub y: f64,
     pub w: f64,
     pub h: f64,
-    #[serde(default)]
-    pub rotation: f64,
+    /// The angle of the shape in degrees, clockwise on the screen, in `[0, 360)`: absent means 0.
+    /// Only a kind whose definition says that it rotates carries one (`rotation`, design D1); the
+    /// core normalizes it at every write and writes no field at 0. An angle read for any other
+    /// kind is kept as written and never drawn.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub angle: Option<f64>,
     /// The text of the shape, in the format of `board-core/src/richtext.rs`. The model holds
     /// the string and nothing else about it. A shape without text writes no field, so that
     /// documents written before text existed read and write back unchanged.
@@ -329,7 +334,7 @@ mod tests {
             y: 0.0,
             w: 10.0,
             h: 10.0,
-            rotation: 0.0,
+            angle: None,
             text: None,
             avatar: None,
             fill: None,
@@ -363,7 +368,7 @@ mod tests {
         )
         .unwrap();
         assert!(doc.settings.non_overlap);
-        assert_eq!(doc.shapes[0].rotation, 0.0);
+        assert_eq!(doc.shapes[0].angle, None);
         assert_eq!(doc.shapes[0].parent, None);
     }
 
@@ -544,7 +549,7 @@ mod tests {
     #[test]
     fn a_shape_has_no_text_by_default_and_an_old_document_reads() {
         let doc: Document = serde_json::from_str(
-            r#"{"shapes":[{"id":"a","kind":"base","x":0,"y":0,"w":10,"h":10,"rotation":0}]}"#,
+            r#"{"shapes":[{"id":"a","kind":"base","x":0,"y":0,"w":10,"h":10}]}"#,
         )
         .unwrap();
         assert_eq!(doc.shapes[0].text, None);
@@ -625,7 +630,7 @@ mod tests {
 
     #[test]
     fn a_document_with_no_avatar_reads_and_writes_unchanged() {
-        let text = r#"{"shapes":[{"id":"a","kind":"base","parent":null,"x":0.0,"y":0.0,"w":10.0,"h":10.0,"rotation":0.0}],"settings":{"nonOverlap":true,"memberNonOverlap":true,"scaleMembers":true,"shadows":true,"grid":false,"snap":false,"guides":true},"nextId":0,"assets":[]}"#;
+        let text = r#"{"shapes":[{"id":"a","kind":"base","parent":null,"x":0.0,"y":0.0,"w":10.0,"h":10.0}],"settings":{"nonOverlap":true,"memberNonOverlap":true,"scaleMembers":true,"shadows":true,"grid":false,"snap":false,"guides":true},"nextId":0,"assets":[]}"#;
         let doc: Document = serde_json::from_str(text).unwrap();
         assert_eq!(doc.shapes[0].avatar, None);
         assert_eq!(serde_json::to_string(&doc).unwrap(), text);
@@ -663,7 +668,7 @@ mod tests {
 
     #[test]
     fn a_document_without_fill_reads_and_writes_unchanged() {
-        let text = r#"{"shapes":[{"id":"a","kind":"base","parent":null,"x":0.0,"y":0.0,"w":10.0,"h":10.0,"rotation":0.0}],"settings":{"nonOverlap":true,"memberNonOverlap":true,"scaleMembers":true,"shadows":true,"grid":false,"snap":false,"guides":true},"nextId":0,"assets":[]}"#;
+        let text = r#"{"shapes":[{"id":"a","kind":"base","parent":null,"x":0.0,"y":0.0,"w":10.0,"h":10.0}],"settings":{"nonOverlap":true,"memberNonOverlap":true,"scaleMembers":true,"shadows":true,"grid":false,"snap":false,"guides":true},"nextId":0,"assets":[]}"#;
         let doc: Document = serde_json::from_str(text).unwrap();
         assert_eq!(doc.shapes[0].fill, None);
         assert_eq!(serde_json::to_string(&doc).unwrap(), text);
@@ -688,7 +693,7 @@ mod tests {
 
     #[test]
     fn a_document_without_text_fit_reads_auto() {
-        let text = r#"{"shapes":[{"id":"a","kind":"text","parent":null,"x":0.0,"y":0.0,"w":200.0,"h":20.8,"rotation":0.0}],"settings":{"nonOverlap":true,"memberNonOverlap":true,"scaleMembers":true,"shadows":true,"grid":false,"snap":false,"guides":true},"nextId":0,"assets":[]}"#;
+        let text = r#"{"shapes":[{"id":"a","kind":"text","parent":null,"x":0.0,"y":0.0,"w":200.0,"h":20.8}],"settings":{"nonOverlap":true,"memberNonOverlap":true,"scaleMembers":true,"shadows":true,"grid":false,"snap":false,"guides":true},"nextId":0,"assets":[]}"#;
         let doc: Document = serde_json::from_str(text).unwrap();
         assert!(!doc.shapes[0].text_fit);
         assert_eq!(serde_json::to_string(&doc).unwrap(), text);
@@ -812,7 +817,7 @@ mod tests {
 
     #[test]
     fn a_document_without_icon_fill_reads_and_writes_unchanged() {
-        let text = r#"{"shapes":[{"id":"a","kind":"turf","parent":null,"x":0.0,"y":0.0,"w":10.0,"h":10.0,"rotation":0.0}],"settings":{"nonOverlap":true,"memberNonOverlap":true,"scaleMembers":true,"shadows":true,"grid":false,"snap":false,"guides":true},"nextId":0,"assets":[]}"#;
+        let text = r#"{"shapes":[{"id":"a","kind":"turf","parent":null,"x":0.0,"y":0.0,"w":10.0,"h":10.0}],"settings":{"nonOverlap":true,"memberNonOverlap":true,"scaleMembers":true,"shadows":true,"grid":false,"snap":false,"guides":true},"nextId":0,"assets":[]}"#;
         let doc: Document = serde_json::from_str(text).unwrap();
         assert_eq!(doc.shapes[0].icon_fill, None);
         assert_eq!(serde_json::to_string(&doc).unwrap(), text);
@@ -859,7 +864,7 @@ mod tests {
 
     #[test]
     fn a_document_without_style_reads_and_writes_unchanged() {
-        let text = r#"{"shapes":[{"id":"a","kind":"postIt","parent":null,"x":0.0,"y":0.0,"w":10.0,"h":10.0,"rotation":0.0}],"settings":{"nonOverlap":true,"memberNonOverlap":true,"scaleMembers":true,"shadows":true,"grid":false,"snap":false,"guides":true},"nextId":0,"assets":[]}"#;
+        let text = r#"{"shapes":[{"id":"a","kind":"postIt","parent":null,"x":0.0,"y":0.0,"w":10.0,"h":10.0}],"settings":{"nonOverlap":true,"memberNonOverlap":true,"scaleMembers":true,"shadows":true,"grid":false,"snap":false,"guides":true},"nextId":0,"assets":[]}"#;
         let doc: Document = serde_json::from_str(text).unwrap();
         assert_eq!(doc.shapes[0].font, None);
         assert_eq!(doc.shapes[0].text_color, None);
@@ -902,9 +907,45 @@ mod tests {
 
     #[test]
     fn a_shape_without_a_text_box_writes_no_field() {
-        let text = r#"{"shapes":[{"id":"a","kind":"crewBar","parent":null,"x":0.0,"y":0.0,"w":10.0,"h":10.0,"rotation":0.0}],"settings":{"nonOverlap":true,"memberNonOverlap":true,"scaleMembers":true,"shadows":true,"grid":false,"snap":false,"guides":true},"nextId":0,"assets":[]}"#;
+        let text = r#"{"shapes":[{"id":"a","kind":"crewBar","parent":null,"x":0.0,"y":0.0,"w":10.0,"h":10.0}],"settings":{"nonOverlap":true,"memberNonOverlap":true,"scaleMembers":true,"shadows":true,"grid":false,"snap":false,"guides":true},"nextId":0,"assets":[]}"#;
         let doc: Document = serde_json::from_str(text).unwrap();
         assert_eq!(doc.shapes[0].text_box, None);
         assert_eq!(serde_json::to_string(&doc).unwrap(), text);
+    }
+
+    // ---------------------------------------------------------------- the angle
+
+    #[test]
+    fn an_angle_is_written_only_when_set() {
+        let mut turned = shape("a", "postIt", None);
+        turned.angle = Some(30.0);
+        let json = serde_json::to_string(&turned).unwrap();
+        assert!(json.contains(r#""angle":30.0"#), "{json}");
+        let back: Shape = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.angle, Some(30.0));
+        // Upright is no field at all: a document with no turned shape writes none.
+        let json = serde_json::to_string(&shape("b", "postIt", None)).unwrap();
+        assert!(!json.contains("angle"), "{json}");
+        // The model keeps the number as written; the core brings it into [0, 360) once.
+        let back: Shape = serde_json::from_str(
+            r#"{"id":"a","kind":"postIt","x":0,"y":0,"w":10,"h":10,"angle":-30.0}"#,
+        )
+        .unwrap();
+        assert_eq!(back.angle, Some(-30.0));
+    }
+
+    #[test]
+    fn a_shape_reads_a_legacy_rotation_key_as_upright_and_writes_none() {
+        // Every file written before the `angle` field held `"rotation": 0` in every shape. No
+        // version of the editor ever set it to anything else, so it opens upright and is dropped
+        // at the next save (`document-file`, design D10).
+        let text = r#"{"shapes":[{"id":"a","kind":"postIt","parent":null,"x":0.0,"y":0.0,"w":200.0,"h":200.0,"rotation":0.0}],"settings":{"nonOverlap":true,"memberNonOverlap":true,"scaleMembers":true,"shadows":true,"grid":false,"snap":false,"guides":true},"nextId":0,"assets":[]}"#;
+        let doc: Document = serde_json::from_str(text).unwrap();
+        assert_eq!(doc.shapes[0].angle, None);
+        let json = serde_json::to_string(&doc).unwrap();
+        assert!(!json.contains("rotation"), "{json}");
+        assert!(!json.contains("angle"), "{json}");
+        // Two saves of the opened document are byte for byte identical.
+        assert_eq!(serde_json::to_string(&doc).unwrap(), json);
     }
 }

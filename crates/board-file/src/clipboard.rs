@@ -59,8 +59,10 @@ pub fn read(text: &str) -> Option<Fragment> {
     let mut shapes = Vec::with_capacity(listed.len());
     for item in listed {
         let shape: Shape = serde_json::from_value(item.clone()).ok()?;
-        let numbers = [shape.x, shape.y, shape.w, shape.h, shape.rotation];
-        if definition(&shape.kind).is_none() || !numbers.iter().all(|n| n.is_finite()) {
+        let numbers = [shape.x, shape.y, shape.w, shape.h];
+        let angle_ok = shape.angle.is_none_or(f64::is_finite);
+        if definition(&shape.kind).is_none() || !numbers.iter().all(|n| n.is_finite()) || !angle_ok
+        {
             return None;
         }
         shapes.push(shape);
