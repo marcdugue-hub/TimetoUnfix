@@ -56,10 +56,19 @@ No callback (decision 0013 stays), no layout in the core, and a recorded session
 |---|---|
 | width | `clamp(mw + 2 * padding, MIN_W, area.w)` |
 | height | `clamp(mh + 2 * padding, min_h, area.h)` |
-| x | `area.x` for `TextAlign::Left`, `area.x + (area.w - w) / 2` for `TextAlign::Center` |
+| x | `area.x` for a text anchored left, `area.x + (area.w - w) / 2` for one anchored centre |
 | y | `area.y` |
 
 `MIN_W` is 24 and `min_h` is `min_font * line_height` (10.4), as "The text box stays inside the shape and keeps a minimum size" already says; `area` is the default area of the kind (D1). For an avatar the padding is 0 and the placement is `Below`, so the box is the letters, one line high, centred under the disc. The box is never larger than the default area, and it lies inside the shape because the area does.
+
+**The anchor is the alignment of the text, not the default alignment of the kind** (D11, recorded at
+apply): a paragraph carries its own alignment (`::center::`, written by the editor when the user types
+or presses the toolbar) and a line with no marker is left, so the box is anchored left as soon as one
+paragraph starts at the content left and centred when every paragraph is centred. A plain text (the
+name of an avatar) carries no marker and takes the alignment of its kind. Anchoring on the kind alone
+leaves the letters outside the box in two reachable states: a label the user centres in a horizontal
+bar, and one returned to the left in a centred kind (`shape-icons`, "A return to left is kept in a
+centred kind").
 
 The layout is unchanged when the box replaces the area, which is what makes the mode change invisible:
 
@@ -71,7 +80,7 @@ The consequences for the tests: the tight width depends on the machine's fonts (
 
 ### D3: The page measures the used rectangle, not the natural one
 
-`DomMeasure` gains the measure of the **used** rectangle of the text laid out at a font size in a width: the union of the line rects of the text (a `Range` over the element's content, whose `getClientRects` gives one rect per line box), in width from the element's content left, in height from the first line's top. That differs from the existing `natural` (the whole text on one line, used for a name) and from `height` (the block height at a width): the first is too wide, the second says nothing about the widest line.
+`DomMeasure` gains the measure of the **used** rectangle of the text laid out at a font size in a width: the union of the line rects of the text — a `Range` over each text node, whose `getClientRects` gives one rect per line box (the rect of a paragraph is as wide as the box, so it would give the box instead of the letters) — with the width of the union (a centred line does not start at the content left) and the height of the block from the first line's top, which is the height the fit compares at the same width. That differs from the existing `natural` (the whole text on one line, used for a name) and from `height` (the block height at a width alone): the first is too wide, the second says nothing about the widest line.
 
 ```ts
 // src/app/text/measure.ts
@@ -111,6 +120,8 @@ A measure that arrives for a shape that now carries a text box, or whose text ch
 
 `start_moving_text_box` and `press_on_text_box_handle` seed their start from `shape.text_box.unwrap_or_else(|| textbox::default_box(&shape))`; they seed it from `textbox::store(&shape, resolved_box(&shape))` instead, which is the tight box when the shape is auto and the stored box otherwise. The rest of the two gestures does not change: every pointer move recomputes from the state at the press, the release records one `Op::Modify`, Escape restores the snapshot, and the fit is the fit of the box, which by D2 is the fit the text had. A press under the 4-pixel threshold stores nothing, so a click that selects the box does not make it manual.
 
+The handles of a text box are hit within **4** screen pixels (`TEXT_HANDLE_HIT`), the side of the square drawn for them and the distance at which a press becomes a drag, instead of the 6 of the shape handles: a box may be one line high (10.4 units, 5.2 from its middle to an edge), and a 6-pixel zone around the top and bottom handles covered the whole middle, so the name of an avatar could not be moved by pressing it (the spec drags the tight box of every kind). The shape handles keep their 6 pixels (D11).
+
 The selection state itself does not change: it is session state, never a record, and no step is added.
 
 ### D7: The reset gives the auto box back, and only a stored box shows the button
@@ -138,6 +149,29 @@ Nothing of this change goes through the `HostAdapter`: the box is computed by th
 - **The avatar name keeps its one-line field as the bound of the auto box.** The tight box is the letters, centred under the disc, and it never exceeds the 96-unit field: a name longer than the field is cut as today, and its auto box is the field.
 - **An empty text has no box.** The core keeps no box for it (the tight box of nothing is nothing) and the click on the shape selects the shape, as `text-box` already says.
 - **A label whose text box was moved keeps the old behavior**, including a box written by hand outside the bounds of its shape: the tight box is only for a shape with no field.
+
+### D11: What apply recorded beyond the plan
+
+- **The anchor reads the text alignment** (D2): the brief names the horizontal bars as left and the
+  centred kinds and vertical bars as centre, which is the text the editor writes; a paragraph
+  alignment chosen with the toolbar is a normal user action (`shape-icons`), and anchoring on the
+  kind alone would then leave the letters outside the box. The core reads the paragraphs of the
+  stored string (`richtext::read`), so no new field crosses the boundary; a text mixing both
+  alignments is anchored left, which keeps the lines that start at the content left in place.
+- **The used width is the union's** (D3): a centred line does not start at the content left, so the
+  width is the union's right minus its left; the height is the block height the fit compares. An
+  e2e scenario asserts the letters inside the box for a centred label.
+- **The text box handles are hit within 4 screen pixels** (D6) and the drawn cursor zone of the text
+  box is 8 (`TEXT_HANDLE_ZONE`), so that the middle of a one-line box is a press on the box.
+- **The e2e helpers** gained `lettersOf` (the letters of a shape in document units) and
+  `textPoint` (a press point on the letters in the units the gesture helpers take). The scenarios
+  that assumed the box fills the area now press the letters; the two that narrowed the full-area
+  box by 40 units seed a manual box with room, since a tight box stops at its minimum.
+- **Two shapes seeded in one scenario must be far enough apart to be clicked** (the board is the
+  window): the new scenarios place them inside the visible area.
+- **A text of only an alignment marker** (`::center::`) is not empty for the core, so it keeps a box;
+  that is today's emptiness rule (`shape.text.is_empty`), unchanged by this change, and the scenario
+  "An empty text has no box to select" seeds a shape with no text at all.
 
 ### Risks and trade-offs
 
