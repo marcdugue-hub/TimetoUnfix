@@ -67,8 +67,6 @@ test.describe('Every kind has a definition', () => {
 			['palette-group-crew', 7],
 			['palette-group-note', 2],
 			['palette-group-person', 4],
-			// The laser pointer tile is not a kind: its own group closes the palette.
-			['palette-group-laser', 1],
 		])
 		expect(keys.slice(0, 2)).toEqual(['baseStronglyAligned', 'turfTeamOfTeams'])
 		expect(keys.at(-1)).toBe('avatarLead')

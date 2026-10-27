@@ -298,15 +298,19 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						onUngroup={() => gateway.current?.ungroupSelection()}
 					/>
 				)}
-				<ZoomControls zoom={zoom} t={t} onZoomTo={(level) => gateway.current?.zoomTo(level)} />
+				<ZoomControls
+					zoom={zoom}
+					t={t}
+					onZoomTo={(level) => gateway.current?.zoomTo(level)}
+					laser={laser}
+					onLaser={setLaserMode}
+				/>
 			</div>
 			<Palette
 				t={t}
 				definitions={definitions}
 				tool={tool}
 				onTool={(kind) => gateway.current?.setTool(kind)}
-				laser={laser}
-				onLaser={setLaserMode}
 			/>
 		</div>
 	)

@@ -25,7 +25,6 @@ export const en = {
 	'palette.family.crew': 'Crews',
 	'palette.family.person': 'Avatars',
 	'palette.family.note': 'Notes',
-	'palette.family.laser': 'Presentation',
 	'laser.hint': 'Press Esc to exit the laser pointer',
 	'kind.base': 'Fully Integrated Base',
 	'kind.baseStronglyAligned': 'Strongly Aligned Base',

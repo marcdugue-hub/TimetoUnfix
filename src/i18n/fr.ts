@@ -27,7 +27,6 @@ export const fr: Record<Key, string> = {
 	'palette.family.crew': 'Crews',
 	'palette.family.person': 'Avatars',
 	'palette.family.note': 'Notes',
-	'palette.family.laser': 'Présentation',
 	'laser.hint': 'Appuyez sur Échap pour quitter le pointeur laser',
 	'kind.base': 'Base intégrée',
 	'kind.baseStronglyAligned': 'Base fortement alignée',

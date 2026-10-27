@@ -67,14 +67,13 @@ const GROUPS = [
 	['palette-group-crew', 7],
 	['palette-group-note', 2],
 	['palette-group-person', 4],
-	// The laser pointer tile is not a kind: its own group closes the palette.
-	['palette-group-laser', 1],
 ] as const
 
 const tile = (page: Page, kind: string) => page.getByTestId(`palette-${kind}`)
-/** The shape tiles: the laser pointer tile shares the panel but is not a kind (`icon-toolbar`). */
+/** The shape tiles of the palette: the laser pointer toggle is in the zoom cluster, not a kind. */
 const tiles = (page: Page) => page.getByTestId('palette').locator('button[data-testid^="palette-"]')
 const paletteButtons = (page: Page) => page.getByTestId('palette').locator('button')
+/** The laser pointer toggle of the zoom cluster, which is not a palette tile (`zoom-controls`). */
 const laserTile = (page: Page) => page.getByTestId('laser-tile')
 const toolbarButtons = (page: Page) => page.getByTestId('toolbar').locator('button')
 const languageButton = (page: Page) => page.getByTestId('language-button')
@@ -130,13 +129,13 @@ test.describe('The toolbar shows icons, not text', () => {
 		const names = await page
 			.locator('[data-testid="toolbar"] button, [data-testid="palette"] button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label') ?? ''))
-		// New, Open, Save, seven switches and the language control; 25 shape tiles and the laser tile.
-		expect(names).toHaveLength(11 + 26)
+		// New, Open, Save, the language control and the seven switches; the 25 shape tiles.
+		expect(names).toHaveLength(11 + 25)
 		expect(names.every((n) => n.trim() !== '')).toBe(true)
 		await expect(page.getByRole('button', { name: 'New', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Open', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible()
-		await expect(paletteButtons(page)).toHaveCount(26)
+		await expect(paletteButtons(page)).toHaveCount(25)
 		expect(await tiles(page).count()).toBe(25)
 		const switches = page.getByRole('switch')
 		await expect(switches).toHaveCount(7)
@@ -373,7 +372,8 @@ test.describe('The palette is a side panel of tiles grouped by family', () => {
 			.getByTestId('palette')
 			.locator('fieldset')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
-		expect(groups.at(-1)).toBe('palette-group-laser')
+		// The five groups of shapes, and no group after them.
+		expect(groups).toEqual(GROUPS.map(([id]) => id))
 	})
 
 	test('The palette shows the five groups in order', async ({ page }) => {
@@ -394,12 +394,27 @@ test.describe('The palette is a side panel of tiles grouped by family', () => {
 			'Crews',
 			'Notes',
 			'Avatars',
-			'Presentation',
 		])
 		// Each group is drawn under the one before it: a visible separation.
 		for (let i = 1; i < groups.length; i++) {
 			expect(groups[i]?.top ?? 0).toBeGreaterThanOrEqual(groups[i - 1]?.top ?? 0)
 		}
+	})
+
+	test('The palette holds no laser pointer tile', async ({ page }) => {
+		// The 25 shape tiles and nothing else: the laser pointer is a page mode, not a kind.
+		await expect(tiles(page)).toHaveCount(25)
+		await expect(paletteButtons(page)).toHaveCount(25)
+		await expect(page.getByTestId('palette').locator('[data-laser-tile]')).toHaveCount(0)
+		await expect(page.getByTestId('palette-group-laser')).toHaveCount(0)
+		const names = await paletteButtons(page).evaluateAll((nodes) =>
+			nodes.map((n) => n.getAttribute('aria-label') ?? ''),
+		)
+		expect(names).not.toContain('Laser pointer')
+		// Nothing in the palette turns the mode on: arming a tile leaves it off.
+		await tile(page, 'crewGovernance').click()
+		const laser = await page.evaluate(() => window.__e2e?.laser())
+		expect(laser?.on).toBe(false)
 	})
 
 	test('The Base tile creates a Strongly Aligned Base', async ({ page }) => {
@@ -481,83 +496,6 @@ test.describe('The palette is a side panel of tiles grouped by family', () => {
 		expect(await editingId(page)).toBeNull()
 		expect((await readShape(page, 'P')).text).toBe('Plan')
 		expect(await pressedTools(page)).toEqual(['turfTeamOfTeams'])
-	})
-})
-
-test.describe('The laser pointer tile has a group of its own', () => {
-	test('The laser tile closes the palette', async ({ page }) => {
-		const groups = await page
-			.getByTestId('palette')
-			.locator('fieldset')
-			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
-		expect(groups.at(-1)).toBe('palette-group-laser')
-		await expect(page.getByTestId('palette-group-laser').locator('button')).toHaveCount(1)
-		await expect(page.getByTestId('palette-group-laser')).toHaveAttribute(
-			'aria-label',
-			'Presentation',
-		)
-		// It sits below the Avatar group that holds the four avatar tiles.
-		const avatars = await page.getByTestId('palette-group-person').boundingBox()
-		const laser = await page.getByTestId('palette-group-laser').boundingBox()
-		if (!avatars || !laser) throw new Error('the palette groups are not drawn')
-		expect(laser.y).toBeGreaterThanOrEqual(avatars.y + avatars.height)
-	})
-
-	test('The laser tile is not a shape tile', async ({ page }) => {
-		const shapes = await tiles(page).evaluateAll((nodes) =>
-			nodes.map((n) => ({
-				id: n.getAttribute('data-testid'),
-				name: n.getAttribute('aria-label') ?? '',
-			})),
-		)
-		expect(shapes).toHaveLength(25)
-		expect(shapes.every((s) => s.id?.startsWith('palette-') && s.name.trim() !== '')).toBe(true)
-		expect(shapes.map((s) => s.name)).not.toContain('Laser pointer')
-		await laserTile(page).click()
-		await expect(laserTile(page)).toHaveAttribute('aria-pressed', 'true')
-		// Every shape tile stays unpressed: the laser tile arms no creation tool.
-		await expect(
-			page.getByTestId('palette').locator('button[data-testid^="palette-"][aria-pressed="true"]'),
-		).toHaveCount(0)
-		expect(await pressedTools(page)).toEqual(['laser-tile'])
-	})
-
-	test('The laser tile is named in both languages', async ({ browser }) => {
-		for (const [locale, name, group] of [
-			['fr-FR', 'Pointeur laser', 'Présentation'],
-			['en-US', 'Laser pointer', 'Presentation'],
-		] as const) {
-			const context = await browser.newContext({ locale })
-			const page = await context.newPage()
-			await openEditor(page)
-			await expect(laserTile(page)).toHaveAttribute('aria-label', name)
-			await expect(page.getByTestId('palette-group-laser')).toHaveAttribute('aria-label', group)
-			await laserTile(page).hover()
-			await expect(tooltip(page)).toHaveText(name)
-			await context.close()
-		}
-	})
-
-	test('The laser tile shows its pressed state', async ({ page }) => {
-		await expect(laserTile(page)).toHaveAttribute('aria-pressed', 'false')
-		await laserTile(page).click()
-		await expect(laserTile(page)).toHaveAttribute('aria-pressed', 'true')
-		expect(await pressedTools(page)).toEqual(['laser-tile'])
-		await laserTile(page).click()
-		await expect(laserTile(page)).toHaveAttribute('aria-pressed', 'false')
-	})
-
-	test('The laser tile is reachable in a short window', async ({ page }) => {
-		await page.setViewportSize({ width: 1280, height: 400 })
-		const toolbarBefore = await page.getByTestId('toolbar').boundingBox()
-		const palette = page.getByTestId('palette')
-		expect(await palette.evaluate((n) => n.scrollHeight > n.clientHeight)).toBe(true)
-		await laserTile(page).scrollIntoViewIfNeeded()
-		const box = await laserTile(page).boundingBox()
-		expect(box && box.y + box.height <= 400).toBe(true)
-		await laserTile(page).click()
-		await expect(laserTile(page)).toHaveAttribute('aria-pressed', 'true')
-		expect(await page.getByTestId('toolbar').boundingBox()).toEqual(toolbarBefore)
 	})
 })
 
