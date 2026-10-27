@@ -17,6 +17,7 @@ import {
 	parseFile,
 	parseLanguage,
 	parseMode,
+	parseModified,
 	parseTitle,
 	parseUrl,
 } from './ipc'
@@ -139,6 +140,20 @@ export function registerIpc(shellState: Shell): void {
 		const title = parseTitle(rawTitle)
 		if (title === undefined) return
 		windows.setTitle(event.sender, title)
+		shellState.nameWindow(
+			event.sender,
+			windows.fileNameOf(event.sender),
+			windows.pathOf(event.sender),
+		)
+	})
+
+	// The modified state of the document (spec `desktop-shell`, "A modified window shows it in its
+	// title"): the shell remembers it for the window that asked and names that window again, with
+	// the dot. A value that is not a boolean changes nothing.
+	handle(CHANNELS.setDocumentModified, (event, rawModified) => {
+		const modified = parseModified(rawModified)
+		if (modified === undefined) return
+		windows.setModified(event.sender, modified)
 		shellState.nameWindow(
 			event.sender,
 			windows.fileNameOf(event.sender),

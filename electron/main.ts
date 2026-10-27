@@ -66,7 +66,9 @@ function denyPermissions(): void {
 
 /**
  * The title of a window: the title of its document, else the name of its file, then the name of
- * the application; on macOS the proxy icon in the title bar follows the file.
+ * the application, with the dot of a modified document (spec `desktop-shell`); on macOS the proxy
+ * icon in the title bar follows the file, and the document-edited state of the window follows the
+ * dot.
  */
 function nameWindow(
 	contents: WebContents,
@@ -75,8 +77,12 @@ function nameWindow(
 ): void {
 	const win = BrowserWindow.fromWebContents(contents)
 	if (!win || win.isDestroyed()) return
-	win.setTitle(titleFor(windows.titleOf(contents), fileName))
-	if (path && process.platform === 'darwin') win.setRepresentedFilename(path)
+	const modified = windows.modifiedOf(contents)
+	win.setTitle(titleFor(windows.titleOf(contents), fileName, modified))
+	if (process.platform === 'darwin') {
+		win.setDocumentEdited(modified)
+		if (path) win.setRepresentedFilename(path)
+	}
 }
 
 const WINDOW_SIZE = { width: 1280, height: 800 }

@@ -50,14 +50,14 @@
 
 ## 4. The desktop title and the macOS edited state (`desktop-shell`)
 
-- [ ] 4.1 Write the failing desktop tests of "A modified window shows it in its title" in a new
+- [x] 4.1 Write the failing desktop tests of "A modified window shows it in its title" in a new
       `e2e-desktop/window-lifecycle.spec.ts`, named exactly: "Editing marks the title of the
       window", "Saving clears the dot", "Opening a file shows no dot", "A failed save keeps the
       dot", "The edited state of the window follows the dot"; add the `modifyWindow` and
       `editedStateOf` helpers of `e2e-desktop/helpers/session.ts`; run `npm run build`, then
       `npx playwright test -c playwright.desktop.config.ts e2e-desktop/window-lifecycle.spec.ts`
       and watch them fail
-- [ ] 4.2 Implement the rest of design D2 and D3 in the shell: the `set-document-modified` handler
+- [x] 4.2 Implement the rest of design D2 and D3 in the shell: the `set-document-modified` handler
       (validated, ignored when it is not from the page), the flag in `Windows`, `nameWindow`
       composing the dot and calling `setDocumentEdited` on macOS, and the page's `electronHost`
       wrapper; the scenarios of 4.1 pass, and "The edited state of the window follows the dot"

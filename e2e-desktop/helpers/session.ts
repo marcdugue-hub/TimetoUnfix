@@ -1,7 +1,7 @@
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test as base, type ElectronApplication, type Page } from '@playwright/test'
-import { buildTtufx, modifier, readTtufx, type TtufxParts } from '../../e2e/helpers'
+import { buildTtufx, createShape, modifier, readTtufx, type TtufxParts } from '../../e2e/helpers'
 import { type Desktop, launch, windowOpenedBy } from './app'
 import { type Dialogs, stubDialogs } from './dialogs'
 
@@ -94,6 +94,25 @@ export async function openThrough(
 		if (via === 'button') await from.getByTestId('open-button').click()
 		else await press(from, 'open')
 	})
+}
+
+/**
+ * Changes the document of a window with one real gesture: draws a Crew bar on a free point of the
+ * board, which records one history step and so marks the document modified.
+ */
+export async function modifyWindow(page: Page): Promise<void> {
+	await createShape(page, 'crewBar', { x: 900, y: 600 })
+}
+
+/**
+ * The document-edited state of the window of a page, or `null` on a platform that has no such
+ * state (spec `desktop-shell`, "A modified window shows it in its title"). macOS is the only one.
+ */
+export async function editedStateOf(app: ElectronApplication, page: Page): Promise<boolean | null> {
+	const win = await app.browserWindow(page)
+	return win.evaluate((w) =>
+		typeof w.isDocumentEdited === 'function' ? w.isDocumentEdited() : null,
+	)
 }
 
 /** Gives the page a moment to finish a command that must change nothing, before a negative check. */

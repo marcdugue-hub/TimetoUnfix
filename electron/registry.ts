@@ -19,6 +19,11 @@ interface WindowRecord {
 	 * `desktop-shell`). Absent until the page has said.
 	 */
 	language?: MenuLanguage | null
+	/**
+	 * The document is modified since its last Save or Open (spec `desktop-shell`, "A modified window
+	 * shows it in its title"). Absent until the page has said: absent is not modified.
+	 */
+	modified?: boolean
 	pending?: HandedFile
 }
 
@@ -95,6 +100,15 @@ export class Windows {
 	/** `null` for a document that records no language, so that the menu falls back to the host. */
 	setLanguage(window: object, language: MenuLanguage | null): void {
 		this.record(window).language = language
+	}
+
+	/** The modified state of the document of the window: a window that has not said is not modified. */
+	modifiedOf(window: object): boolean {
+		return this.records.get(window)?.modified === true
+	}
+
+	setModified(window: object, modified: boolean): void {
+		this.record(window).modified = modified
 	}
 
 	/** A window opened for a document: it will pull it once, and Save writes to `path` when there is one. */
