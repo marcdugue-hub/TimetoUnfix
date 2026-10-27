@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import { dictionaries, type Key } from '../src/i18n'
 import {
+	avatar,
 	base,
 	buildTtufx,
 	chooseLanguage,
@@ -355,9 +356,18 @@ async function typeNames(page: Page): Promise<(string | null)[]> {
 		.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label')))
 }
 
+/** Opens the fill palette of the Base toolbar when it is not already open. */
+async function openFillPalette(page: Page): Promise<void> {
+	if ((await page.getByTestId('base-fill-palette').count()) > 0) return
+	await page.getByTestId('base-fill').click()
+	await expect(page.getByTestId('base-fill-palette')).toBeVisible()
+}
+
 async function fillNames(page: Page): Promise<(string | null)[]> {
-	return baseToolbar(page)
-		.locator('button[data-testid^="base-fill-"]')
+	await openFillPalette(page)
+	return page
+		.getByTestId('base-fill-palette')
+		.locator('button')
 		.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label')))
 }
 
@@ -425,6 +435,7 @@ test.describe('The Base toolbar names are translated', () => {
 	test('White is named in both languages', async ({ page }) => {
 		await openEditor(page)
 		await selectStrongBase(page)
+		await openFillPalette(page)
 		await expect(page.getByTestId('base-fill-ffffff')).toHaveAttribute('aria-label', 'White')
 		await chooseLanguage(page, 'fr')
 		await expect(page.getByTestId('base-fill-ffffff')).toHaveAttribute('aria-label', 'Blanc')
@@ -437,12 +448,88 @@ test.describe('The Base toolbar names are translated', () => {
 			const page = await context.newPage()
 			await openEditor(page)
 			await selectStrongBase(page)
+			await openFillPalette(page)
 			await page.getByTestId('base-fill-bfbfbf').click()
 			documents.push(await readDocument(page))
 			await context.close()
 		}
 		expect((documents[0] as { shapes: { fill?: string }[] }).shapes[0]?.fill).toBe('#bfbfbf')
 		expect(documents[0]).toEqual(documents[1])
+	})
+})
+
+test.describe('The fill button and the secondary palettes are named in both languages', () => {
+	const PALETTE_NAMES = {
+		en: ['Icon colors', 'Fonts', 'Text colors', 'Fill', 'Faces'],
+		fr: ["Couleurs de l'icône", 'Polices', 'Couleurs du texte', 'Remplissage', 'Visages'],
+	} as const
+
+	/** Opens a palette of the toolbar of the selected shape, reads its name and closes it. */
+	async function paletteName(page: Page, trigger: string, palette: string): Promise<string> {
+		await page.getByTestId(trigger).click()
+		const panel = page.getByTestId(palette)
+		await expect(panel).toBeVisible()
+		const name = (await panel.getAttribute('aria-label')) ?? ''
+		await page.keyboard.press('Escape')
+		await expect(panel).toHaveCount(0)
+		return name
+	}
+
+	test('The fill button is named in both languages', async ({ page }) => {
+		await openEditor(page)
+		await selectStrongBase(page)
+		await expect(page.getByTestId('base-fill')).toHaveAttribute('aria-label', 'Fill')
+		await page.getByTestId('base-fill').hover()
+		await expect(page.getByRole('tooltip')).toHaveText('Fill')
+		await chooseLanguage(page, 'fr')
+		await expect(page.getByTestId('base-fill')).toHaveAttribute('aria-label', 'Remplissage')
+		await page.getByTestId('base-fill').hover()
+		await expect(page.getByRole('tooltip')).toHaveText('Remplissage')
+		expect(await selectedIds(page)).toEqual(['A'])
+	})
+
+	test('The palettes are named in both languages', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 200, 200, { kind: 'baseStronglyAligned' }),
+				avatar('V', 700, 300),
+			],
+		})
+		for (const language of ['en', 'fr'] as const) {
+			if (language === 'fr') await chooseLanguage(page, 'fr')
+			await click(page, outlineOf(await readShape(page, 'A')))
+			expect(await selectedIds(page)).toEqual(['A'])
+			const names = [
+				await paletteName(page, 'shape-icon-color', 'color-palette'),
+				await paletteName(page, 'text-font', 'font-palette'),
+				await paletteName(page, 'text-color', 'color-palette'),
+				await paletteName(page, 'base-fill', 'base-fill-palette'),
+			]
+			await click(page, { x: 720, y: 320 })
+			expect(await selectedIds(page)).toEqual(['V'])
+			names.push(await paletteName(page, 'avatar-face', 'avatar-face-palette'))
+			expect(names).toEqual([...PALETTE_NAMES[language]])
+		}
+	})
+
+	test('Switching the language keeps a palette open', async ({ page }) => {
+		await openEditor(page)
+		await selectStrongBase(page)
+		await openFillPalette(page)
+		await page.getByTestId('base-fill-bfbfbf').click()
+		await openFillPalette(page)
+		const before = await readDocument(page)
+		await chooseLanguage(page, 'fr')
+		const panel = page.getByTestId('base-fill-palette')
+		await expect(panel).toBeVisible()
+		expect(await panel.getAttribute('aria-label')).toBe('Remplissage')
+		expect(await selectedIds(page)).toEqual(['A'])
+		expect((await readShape(page, 'A')).fill).toBe('#bfbfbf')
+		await chooseLanguage(page, 'en')
+		await expect(panel).toBeVisible()
+		expect(await panel.getAttribute('aria-label')).toBe('Fill')
+		expect(await readDocument(page)).toEqual(before)
 	})
 })
 
@@ -632,7 +719,7 @@ test.describe('The Base toolbar icon color button is named in both languages', (
 /** The accessible names of the entries of the font menu, in order. */
 async function fontNames(page: Page): Promise<(string | null)[]> {
 	return page
-		.getByTestId('font-menu')
+		.getByTestId('font-palette')
 		.locator('button')
 		.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label')))
 }
@@ -647,7 +734,7 @@ test.describe('The font and the text colour menus are named in both languages', 
 		await page.getByTestId('text-font').click()
 		expect(await fontNames(page)).toEqual(['System', 'Inter', 'Lora', 'Caveat', 'JetBrains Mono'])
 		await chooseLanguage(page, 'fr')
-		await expect(page.getByTestId('font-menu')).toBeVisible()
+		await expect(page.getByTestId('font-palette')).toBeVisible()
 		expect(await fontNames(page)).toEqual(['Système', 'Inter', 'Lora', 'Caveat', 'JetBrains Mono'])
 		await expect(page.getByTestId('text-font')).toHaveAttribute('aria-label', 'Police')
 		await expect(page.getByTestId('text-color')).toHaveAttribute('aria-label', 'Couleur du texte')
@@ -682,7 +769,7 @@ test.describe('The font and the text colour menus are named in both languages', 
 		await page.getByTestId('text-font').click()
 		expect(await fontNames(page)).toEqual(['System', 'Inter', 'Lora', 'Caveat', 'JetBrains Mono'])
 		await chooseLanguage(page, 'fr')
-		await expect(page.getByTestId('font-menu')).toBeVisible()
+		await expect(page.getByTestId('font-palette')).toBeVisible()
 		expect(await fontNames(page)).toEqual(['Système', 'Inter', 'Lora', 'Caveat', 'JetBrains Mono'])
 		await expect(page.getByTestId('font-lora')).toHaveAttribute('aria-pressed', 'true')
 		await page.keyboard.press('Escape')

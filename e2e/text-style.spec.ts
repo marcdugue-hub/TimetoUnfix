@@ -42,7 +42,7 @@ const PLUM = '#7a487c'
 const BRICK = '#8d4540'
 
 const fontTrigger = (page: Page) => page.getByTestId('text-font')
-const fontMenu = (page: Page) => page.getByTestId('font-menu')
+const fontMenu = (page: Page) => page.getByTestId('font-palette')
 const fontEntry = (page: Page, key?: string) =>
 	page.getByTestId(key === undefined ? 'font-system' : `font-${key}`)
 const colorTrigger = (page: Page) => page.getByTestId('text-color')

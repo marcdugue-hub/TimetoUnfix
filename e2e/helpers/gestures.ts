@@ -187,6 +187,21 @@ export async function chooseLanguage(page: Page, code: 'en' | 'fr'): Promise<voi
 	await page.getByTestId(`language-option-${code}`).click()
 }
 
+/**
+ * Opens the fill palette of the Base toolbar (change `sub-palettes`, design D4): the toolbar holds
+ * one fill button that shows the current fill, and the seven swatches moved into this palette.
+ */
+export async function openFillPalette(page: Page): Promise<void> {
+	await page.getByTestId('base-fill').click()
+	await page.getByTestId('base-fill-palette').waitFor({ state: 'visible' })
+}
+
+/** Gives the selected Base a fill through its palette: `key` is `none` or a hex without `#`. */
+export async function chooseFill(page: Page, key: string): Promise<void> {
+	await openFillPalette(page)
+	await page.getByTestId(`base-fill-${key}`).click()
+}
+
 /** Keys held for the whole of a brush gesture, from before the press to after the release. */
 export type HeldKey = 'Shift' | 'Control' | 'Alt'
 

@@ -813,12 +813,27 @@ test.describe('Selecting one avatar shows its toolbar', () => {
 		expect(Math.abs(bar.x + bar.width / 2 - (disc.x + disc.w / 2))).toBeLessThan(3)
 	})
 
+	test('The face grid opens in a palette', async ({ page }) => {
+		// Low enough that the 125 faces have room above the toolbar, as the scenario says.
+		const id = await makeAvatar(page, { x: 640, y: 560 })
+		const before = await toolbar(page).boundingBox()
+		await page.getByTestId('avatar-face').click()
+		const palette = page.getByTestId('avatar-face-palette')
+		await expect(palette).toBeVisible()
+		const bar = await toolbar(page).boundingBox()
+		expect(bar).toEqual(before)
+		const box = await palette.boundingBox()
+		if (!box || !bar) throw new Error('the toolbar or the face palette is not drawn')
+		expect(Math.abs(box.y + box.height - (bar.y - 8))).toBeLessThanOrEqual(1)
+		expect(await selectedIds(page)).toEqual([id])
+	})
+
 	test('The toolbar holds the font and the text color', async ({ page }) => {
 		await makeAvatar(page)
 		await page.getByTestId('text-font').click()
-		await expect(page.getByTestId('font-menu')).toBeVisible()
+		await expect(page.getByTestId('font-palette')).toBeVisible()
 		await page.getByTestId('text-font').click()
-		await expect(page.getByTestId('font-menu')).toHaveCount(0)
+		await expect(page.getByTestId('font-palette')).toHaveCount(0)
 		await page.getByTestId('text-color').click()
 		await expect(page.getByTestId('color-palette')).toBeVisible()
 	})
@@ -911,8 +926,8 @@ test.describe('Selecting one avatar shows its toolbar', () => {
 })
 
 test.describe('The face is chosen in a grid of every smiley', () => {
-	const grid = (page: Page) => page.getByTestId('avatar-grid')
-	const faceButtons = (page: Page) => page.locator('[data-testid^="avatar-face-"]')
+	const grid = (page: Page) => page.getByTestId('avatar-face-palette')
+	const faceButtons = (page: Page) => page.locator('button[data-testid^="avatar-face-"]')
 
 	test('The grid lists every smiley', async ({ page }) => {
 		await makeAvatar(page)
@@ -1006,7 +1021,7 @@ test.describe('The face is chosen in a grid of every smiley', () => {
 		await page.getByTestId('avatar-face').click()
 		const scroller = grid(page)
 		expect(await scroller.evaluate((n) => n.scrollHeight > n.clientHeight)).toBe(true)
-		const last = page.locator('[data-testid^="avatar-face-"]').last()
+		const last = page.locator('button[data-testid^="avatar-face-"]').last()
 		await last.scrollIntoViewIfNeeded()
 		const box = await last.boundingBox()
 		const board = await page.getByTestId('board').boundingBox()
@@ -1230,7 +1245,7 @@ test.describe('The avatar controls and the face names are translated', () => {
 			'Grinning face',
 		)
 		await chooseLanguage(page, 'fr')
-		await expect(page.getByTestId('avatar-grid')).toBeVisible()
+		await expect(page.getByTestId('avatar-face-palette')).toBeVisible()
 		await expect(alien).toHaveAttribute('aria-label', 'Extraterrestre')
 		await expect(page.getByTestId('avatar-face-grinning-face')).toHaveAttribute(
 			'aria-label',
@@ -1246,7 +1261,7 @@ test.describe('The avatar controls and the face names are translated', () => {
 			await makeAvatar(page)
 			await page.getByTestId('avatar-face').click()
 			const names = await page
-				.locator('[data-testid^="avatar-face-"]')
+				.locator('button[data-testid^="avatar-face-"]')
 				.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label') ?? ''))
 			expect(names).toHaveLength(125)
 			expect(names.every((n) => n.trim() !== '')).toBe(true)

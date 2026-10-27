@@ -85,9 +85,26 @@ async function toolbarBox(page: Page) {
 }
 
 /** The test ids of the buttons of the toolbar whose `aria-pressed` is true. */
-async function pressed(page: Page, prefix: 'base-kind-' | 'base-fill-'): Promise<string[]> {
+async function pressed(page: Page, prefix: 'base-kind-'): Promise<string[]> {
 	return toolbar(page)
 		.locator(`button[data-testid^="${prefix}"][aria-pressed="true"]`)
+		.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid') ?? ''))
+}
+
+/** The button that shows the fill of the Base and opens its palette. */
+const fillTrigger = (page: Page) => page.getByTestId('base-fill')
+const fillPalette = (page: Page) => page.getByTestId('base-fill-palette')
+
+/** Opens the fill palette of the Base toolbar. */
+async function openFillPalette(page: Page): Promise<void> {
+	await fillTrigger(page).click()
+	await expect(fillPalette(page)).toBeVisible()
+}
+
+/** The test ids of the fill swatches shown as pressed, in the open palette. */
+async function pressedFill(page: Page): Promise<string[]> {
+	return fillPalette(page)
+		.locator('button[aria-pressed="true"]')
 		.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid') ?? ''))
 }
 
@@ -119,7 +136,7 @@ test.describe('Selecting one Base shows its toolbar', () => {
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
 		expect(ids).toEqual([
 			...KIND_KEYS.map((k) => `base-kind-${k}`),
-			...FILL_KEYS.map((f) => `base-fill-${f}`),
+			'base-fill',
 			'shape-icon-color',
 			'text-font',
 			'text-color',
@@ -186,8 +203,8 @@ test.describe('Selecting one Base shows its toolbar', () => {
 		await seed(page, { shapes: [shaped('A', 100, 100, 416, 400)] })
 		await selectBase(page)
 		const buttons = toolbar(page).locator('button')
-		await expect(buttons).toHaveCount(14)
-		for (let i = 0; i < 14; i++) {
+		await expect(buttons).toHaveCount(8)
+		for (let i = 0; i < 8; i++) {
 			const button = buttons.nth(i)
 			const label = (await button.getAttribute('aria-label'))?.trim()
 			expect(label).not.toBe('')
@@ -198,18 +215,18 @@ test.describe('Selecting one Base shows its toolbar', () => {
 		}
 	})
 
-	test('A Base whose label hugs its text shows fourteen buttons', async ({ page }) => {
-		// The box in the auto mode is not a text box: no reset button, so fourteen buttons, even
-		// while the tight box of the label is selected.
+	test('A Base whose label hugs its text shows eight buttons', async ({ page }) => {
+		// The box in the auto mode is not a text box: no reset button, so eight buttons, even while
+		// the tight box of the label is selected.
 		await seed(page, {
 			shapes: [{ id: 'A', kind: 'base', x: 100, y: 100, w: 416, h: 400, text: 'Payments' }],
 		})
 		await selectBase(page)
-		await expect(toolbar(page).locator('button')).toHaveCount(14)
+		await expect(toolbar(page).locator('button')).toHaveCount(8)
 		await expect(page.getByTestId('reset-text-box')).toHaveCount(0)
 		await click(page, await textPoint(page, 'A'))
 		await expect(page.getByTestId('board').locator('[data-text-box]')).toHaveCount(1)
-		await expect(toolbar(page).locator('button')).toHaveCount(14)
+		await expect(toolbar(page).locator('button')).toHaveCount(8)
 		await expect(page.getByTestId('reset-text-box')).toHaveCount(0)
 	})
 
@@ -295,6 +312,7 @@ test.describe('Selecting one Base shows its toolbar', () => {
 	test('A press on the toolbar keeps the selection', async ({ page }) => {
 		await seed(page, { shapes: [shaped('A', 100, 100, 416, 400)] })
 		await selectBase(page)
+		await openFillPalette(page)
 		await page.getByTestId('base-fill-bfbfbf').click()
 		expect(await selectedIds(page)).toEqual(['A'])
 		await expect(toolbar(page)).toBeVisible()
@@ -438,23 +456,43 @@ test.describe('The type toggle changes the kind in place', () => {
 })
 
 test.describe('The fill is chosen among seven swatches', () => {
+	test('The toolbar holds one fill button', async ({ page }) => {
+		await seed(page, { shapes: [shaped('A', 100, 100, 200, 200, { fill: '#bfbfbf' })] })
+		await selectBase(page)
+		await expect(toolbar(page).locator('button[data-testid="base-fill"]')).toHaveCount(1)
+		await expect(toolbar(page).locator('button[data-testid^="base-fill-"]')).toHaveCount(0)
+		await expect(fillTrigger(page)).toHaveAttribute('data-fill', '#bfbfbf')
+	})
+
+	test('The Base toolbar keeps its width when the fill palette opens', async ({ page }) => {
+		await seed(page, { shapes: [shaped('A', 100, 100, 416, 400)] })
+		await selectBase(page)
+		const before = await toolbarBox(page)
+		await openFillPalette(page)
+		expect(await toolbarBox(page)).toEqual(before)
+		expect(await selectedIds(page)).toEqual(['A'])
+	})
+
 	test('A new Base has no fill', async ({ page }) => {
 		await seed(page, { shapes: [] })
 		const id = await makeBase(page, 'base', { x: 640, y: 360 })
 		expect((await readShape(page, id)).fill).toBeUndefined()
 		await expect(part(page, id, 'fill')).toHaveCount(0)
-		await expect(page.getByTestId('base-fill-none')).toHaveAttribute('aria-pressed', 'true')
+		await openFillPalette(page)
+		expect(await pressedFill(page)).toEqual(['base-fill-none'])
+		await expect(fillTrigger(page).locator('[data-part="fill-none-bar"]')).toHaveCount(1)
 	})
 
 	test('The seven swatches are in order', async ({ page }) => {
 		await seed(page, { shapes: [shaped('A', 100, 100, 416, 400)] })
 		await selectBase(page)
-		const names = await toolbar(page)
-			.locator('button[data-testid^="base-fill-"]')
+		await openFillPalette(page)
+		const names = await fillPalette(page)
+			.locator('button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label')))
 		expect(names).toEqual(FILL_NAMES_EN)
-		const ids = await toolbar(page)
-			.locator('button[data-testid^="base-fill-"]')
+		const ids = await fillPalette(page)
+			.locator('button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
 		expect(ids).toEqual(FILL_KEYS.map((f) => `base-fill-${f}`))
 	})
@@ -462,25 +500,31 @@ test.describe('The fill is chosen among seven swatches', () => {
 	test('Choosing a grey sets the fill', async ({ page }) => {
 		await seed(page, { shapes: [shaped('A', 100, 100, 200, 200)] })
 		await selectBase(page)
+		await openFillPalette(page)
 		await page.getByTestId('base-fill-bfbfbf').click()
 		expect((await readShape(page, 'A')).fill).toBe('#bfbfbf')
 		await expect(part(page, 'A', 'fill')).toHaveAttribute('fill', '#bfbfbf')
-		expect(await pressed(page, 'base-fill-')).toEqual(['base-fill-bfbfbf'])
+		await expect(fillPalette(page)).toHaveCount(0)
+		await expect(fillTrigger(page)).toHaveAttribute('data-fill', '#bfbfbf')
 	})
 
 	test('Choosing White sets a white fill', async ({ page }) => {
 		await seed(page, { shapes: [shaped('A', 100, 100, 200, 200)] })
 		await selectBase(page)
+		await openFillPalette(page)
 		await page.getByTestId('base-fill-ffffff').click()
 		expect((await readShape(page, 'A')).fill).toBe('#ffffff')
 		await expect(part(page, 'A', 'fill')).toHaveAttribute('fill', '#ffffff')
-		expect(await pressed(page, 'base-fill-')).toEqual(['base-fill-ffffff'])
+		await expect(fillTrigger(page)).toHaveAttribute('data-fill', '#ffffff')
+		await openFillPalette(page)
+		expect(await pressedFill(page)).toEqual(['base-fill-ffffff'])
 	})
 
 	test('Choosing White is one undo step', async ({ page }) => {
 		await seed(page, { shapes: [shaped('A', 100, 100, 200, 200)] })
 		await selectBase(page)
 		const steps = (await readHistory(page)).undo
+		await openFillPalette(page)
 		await page.getByTestId('base-fill-ffffff').click()
 		expect((await readHistory(page)).undo).toBe(steps + 1)
 		await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z')
@@ -492,8 +536,10 @@ test.describe('The fill is chosen among seven swatches', () => {
 	test('Pressing White again adds no step', async ({ page }) => {
 		await seed(page, { shapes: [shaped('A', 100, 100, 200, 200)] })
 		await selectBase(page)
+		await openFillPalette(page)
 		await page.getByTestId('base-fill-ffffff').click()
 		const steps = (await readHistory(page)).undo
+		await openFillPalette(page)
 		await page.getByTestId('base-fill-ffffff').click()
 		expect((await readHistory(page)).undo).toBe(steps)
 		await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z')
@@ -503,15 +549,31 @@ test.describe('The fill is chosen among seven swatches', () => {
 	test('The current fill is marked', async ({ page }) => {
 		await seed(page, { shapes: [shaped('A', 100, 100, 200, 200, { fill: '#a6a6a6' })] })
 		await selectBase(page)
-		expect(await pressed(page, 'base-fill-')).toEqual(['base-fill-a6a6a6'])
+		await openFillPalette(page)
+		expect(await pressedFill(page)).toEqual(['base-fill-a6a6a6'])
+	})
+
+	test('The no-fill swatch carries the diagonal mark', async ({ page }) => {
+		await seed(page, { shapes: [shaped('A', 100, 100, 200, 200)] })
+		await selectBase(page)
+		await openFillPalette(page)
+		const none = page.getByTestId('base-fill-none')
+		await expect(none.locator('[data-part="fill-none-bar"]')).toHaveCount(1)
+		// A filled swatch has no such bar.
+		await expect(
+			page.getByTestId('base-fill-bfbfbf').locator('[data-part="fill-none-bar"]'),
+		).toHaveCount(0)
+		await expect(fillTrigger(page).locator('[data-part="fill-none-bar"]')).toHaveCount(1)
 	})
 
 	test('Choosing the current fill adds no step', async ({ page }) => {
 		await seed(page, { shapes: [shaped('A', 100, 100, 200, 200, { fill: '#d4d4d4' })] })
 		await selectBase(page)
 		const steps = (await readHistory(page)).undo
+		await openFillPalette(page)
 		await page.getByTestId('base-fill-d4d4d4').click()
 		expect((await readHistory(page)).undo).toBe(steps)
+		await openFillPalette(page)
 		await page.getByTestId('base-fill-none').click()
 		expect((await readHistory(page)).undo).toBe(steps + 1)
 		await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z')
@@ -521,24 +583,30 @@ test.describe('The fill is chosen among seven swatches', () => {
 	test('A fill the toolbar does not offer keeps no swatch pressed', async ({ page }) => {
 		await seed(page, { shapes: [shaped('A', 100, 100, 200, 200, { fill: '#123456' })] })
 		await selectBase(page)
-		expect(await pressed(page, 'base-fill-')).toEqual([])
+		await openFillPalette(page)
+		expect(await pressedFill(page)).toEqual([])
 		await expect(part(page, 'A', 'fill')).toHaveAttribute('fill', '#123456')
+		await expect(fillTrigger(page)).toHaveAttribute('data-fill', '#123456')
 	})
 
 	test('No fill removes the fill', async ({ page }) => {
 		await seed(page, { shapes: [shaped('A', 100, 100, 200, 200, { fill: '#8c8c8c' })] })
 		await selectBase(page)
 		await expect(part(page, 'A', 'fill')).toHaveCount(1)
+		await openFillPalette(page)
 		await page.getByTestId('base-fill-none').click()
 		expect((await readShape(page, 'A')).fill).toBeUndefined()
 		await expect(part(page, 'A', 'fill')).toHaveCount(0)
-		expect(await pressed(page, 'base-fill-')).toEqual(['base-fill-none'])
+		await openFillPalette(page)
+		expect(await pressedFill(page)).toEqual(['base-fill-none'])
+		await expect(fillTrigger(page).locator('[data-part="fill-none-bar"]')).toHaveCount(1)
 	})
 
 	test('No fill removes a white fill', async ({ page }) => {
 		await seed(page, { shapes: [shaped('A', 100, 100, 200, 200, { fill: '#ffffff' })] })
 		await selectBase(page)
 		await expect(part(page, 'A', 'fill')).toHaveAttribute('fill', '#ffffff')
+		await openFillPalette(page)
 		await page.getByTestId('base-fill-none').click()
 		expect((await readShape(page, 'A')).fill).toBeUndefined()
 		await expect(part(page, 'A', 'fill')).toHaveCount(0)
@@ -576,12 +644,10 @@ test.describe('The Base toolbar holds the icon color sub-menu', () => {
 		const ids = await toolbar(page)
 			.locator('button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
-		expect(ids).toHaveLength(14)
+		expect(ids).toHaveLength(8)
 		// The two text sub-menus come after the icon colour (`text-style`).
 		expect(ids.slice(-3)).toEqual(['shape-icon-color', 'text-font', 'text-color'])
-		expect(ids.indexOf('shape-icon-color')).toBeGreaterThan(
-			ids.indexOf(`base-fill-${FILL_KEYS.at(-1)}`),
-		)
+		expect(ids.indexOf('shape-icon-color')).toBeGreaterThan(ids.indexOf('base-fill'))
 	})
 
 	test('The button opens the same palette as the shape toolbar', async ({ page }) => {
@@ -659,7 +725,8 @@ test.describe('The Base toolbar holds the icon color sub-menu', () => {
 		await openPalette(page)
 		await swatch(page, '7a487c').click()
 		expect((await readShape(page, 'A')).fill).toBeUndefined()
-		expect(await pressed(page, 'base-fill-')).toEqual(['base-fill-none'])
+		await openFillPalette(page)
+		expect(await pressedFill(page)).toEqual(['base-fill-none'])
 		await expect(page.getByTestId('base-fill-none')).toHaveAttribute('aria-pressed', 'true')
 	})
 })

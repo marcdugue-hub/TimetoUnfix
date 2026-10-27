@@ -783,6 +783,35 @@ test.describe('A formatting toolbar while editing', () => {
 		expect(ids[2]).toBe('toolbar-bold')
 	})
 
+	test('The formatting toolbar keeps its size when a palette opens', async ({ page }) => {
+		// Enough room above the toolbar for the palette, as the scenario says it is shown above.
+		await seed(page, { shapes: [postIt('P', 400, 300, 200, 200)] })
+		await click(page, { x: 500, y: 400 })
+		await page.keyboard.press('Enter')
+		expect(await editingId(page)).toBe('P')
+		await page.keyboard.type('Plan')
+		const before = await toolbar(page).boundingBox()
+		await page.getByTestId('text-font').click()
+		await expect(page.getByTestId('font-palette')).toBeVisible()
+		const bar = await toolbar(page).boundingBox()
+		expect(bar).toEqual(before)
+		const palette = await page.getByTestId('font-palette').boundingBox()
+		if (!palette || !bar) throw new Error('the toolbar or the font palette is not drawn')
+		expect(Math.abs(palette.y + palette.height - (bar.y - 8))).toBeLessThanOrEqual(1)
+		expect(await editingId(page)).toBe('P')
+	})
+
+	test('Escape closes the palette and keeps the text open', async ({ page }) => {
+		await open(page)
+		await page.keyboard.type('Plan')
+		await page.getByTestId('text-color').click()
+		await expect(page.getByTestId('color-palette')).toBeVisible()
+		await page.keyboard.press('Escape')
+		await expect(page.getByTestId('color-palette')).toHaveCount(0)
+		expect(await editingId(page)).toBe('P')
+		expect(await editorText(page)).toBe('Plan')
+	})
+
 	test('A font chosen while editing shows at once', async ({ page }) => {
 		await open(page)
 		await page.keyboard.type('Plan')

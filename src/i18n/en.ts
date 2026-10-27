@@ -85,6 +85,7 @@ export const en = {
 	'base.toolbar': 'Base options',
 	'base.types': 'Type',
 	'base.fills': 'Fill',
+	'base.fill': 'Fill',
 	'turf.types': 'Turf type',
 	'base.fill.none': 'No fill',
 	'base.fill.white': 'White',

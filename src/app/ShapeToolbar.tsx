@@ -1,11 +1,18 @@
-import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import {
+	type CSSProperties,
+	useCallback,
+	useEffect,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from 'react'
 import type { ShapeDef } from '../core-pkg/board'
 import type { Key } from '../i18n'
 import { figure, pictogram, svg } from './board/figure'
 import type { ShapeSession } from './board/gateway'
-import { ColorMenu } from './ColorMenu'
+import { ColorPalette } from './ColorPalette'
 import { WHITE } from './colors'
-import { FontMenu } from './FontMenu'
+import { FontPalette } from './FontPalette'
 import { IconButton, UiIcon } from './IconButton'
 import { clearOfZoomCluster } from './zoom'
 
@@ -21,6 +28,9 @@ interface Props {
 	onResetTextBox: () => void
 }
 
+/** The sub-menus of the bar, in their order: at most one of them is open (`sub-palettes`, D2). */
+type OpenPalette = 'icon' | 'font' | 'text' | null
+
 const MARGIN = 8
 /**
  * Gap between the toolbar and the shape. A resize handle is hit within 6 screen pixels of its
@@ -31,9 +41,6 @@ const GAP = 12
 const TYPE_SIZE = 22
 const TYPE_SCALE = 0.55
 const TYPE_ICON = 12
-/** The room the grid of colours needs on the side of the toolbar where it opens. */
-const MIN_GRID_ROOM = 160
-// 160 keeps the font list (about 140 pixels high) inside the side it opens on.
 /** The padding of the bar and its border, around the row of buttons. */
 const PADDING = 4
 const BORDER = 1
@@ -41,7 +48,7 @@ const BORDER = 1
 const BAR: CSSProperties = {
 	position: 'absolute',
 	display: 'flex',
-	alignItems: 'flex-start',
+	alignItems: 'center',
 	padding: PADDING,
 	background: '#fff',
 	border: `${BORDER}px solid #d0d0d0`,
@@ -110,8 +117,9 @@ function MiniBand({ def }: { def: ShapeDef }) {
  * The toolbar of the only selected Crew, Forum or Turf (spec `shape-toolbar`, design D8): above
  * the shape, or below it when there is no room, 12 screen pixels away from its edge, in screen
  * pixels so that its size does not follow the zoom, and kept inside the board. It holds the icon
- * colour sub-menu alone for now; a later change adds the text style beside it. It decides no rule:
- * the button sends one command to the gateway and the core makes the one history entry.
+ * colour, the font and the text colour sub-menus, each in the secondary palette of `sub-palettes`,
+ * so that opening one never changes its size. It decides no rule: the button sends one command to
+ * the gateway and the core makes the one history entry.
  */
 export function ShapeToolbar({
 	session,
@@ -130,18 +138,14 @@ export function ShapeToolbar({
 	const def = definitions.find((d) => d.key === session.kind)
 	const turfTypes =
 		def?.family === 'turf' ? definitions.filter((d) => d.family === 'turf' && !d.legacy) : []
-	// Which side of the shape the bar is on, and the room the grid has there. The grid, when it is
-	// open, needs more room than the row of buttons.
-	const [above, setAbove] = useState(true)
-	const [gridMax, setGridMax] = useState(0)
-	const [iconOpen, setIconOpen] = useState(false)
-	const [fontOpen, setFontOpen] = useState(false)
-	const [colorOpen, setColorOpen] = useState(false)
-	// Any open menu reserves the room it needs on its side of the bar.
-	const open = iconOpen || fontOpen || colorOpen
+	// One open sub-menu at a time: opening one closes the other without an undo step D2).
+	const [palette, setPalette] = useState<OpenPalette>(null)
+	const close = useCallback(() => setPalette(null), [])
+	const toggle = (which: Exclude<OpenPalette, null>) => () =>
+		setPalette((was) => (was === which ? null : which))
 
 	// Placed after each render from its measured size: above the shape, below when there is no
-	// room, and inside the board.
+	// room, and inside the board. A palette is out of the flow and is placed by itself.
 	const place = useRef(() => {})
 	place.current = () => {
 		const bar = ref.current
@@ -152,11 +156,7 @@ export function ShapeToolbar({
 		const rowHeight = row.getBoundingClientRect().height + 2 * PADDING + 2 * BORDER
 		const roomAbove = anchor.y - GAP - MARGIN
 		const roomBelow = room.height - (anchor.y + anchor.h + GAP) - MARGIN
-		const need = rowHeight + (open ? MIN_GRID_ROOM : 0)
-		const goAbove = roomAbove >= need || (roomBelow < need && roomAbove >= roomBelow)
-		const side = goAbove ? roomAbove : roomBelow
-		setAbove(goAbove)
-		setGridMax(Math.max(0, side - rowHeight))
+		const goAbove = roomAbove >= rowHeight || roomAbove >= roomBelow
 		const { width, height } = bar.getBoundingClientRect()
 		const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(n, max))
 		const top = goAbove ? anchor.y - GAP - height : anchor.y + anchor.h + GAP
@@ -180,9 +180,6 @@ export function ShapeToolbar({
 		observer.observe(bar)
 		return () => observer.disconnect()
 	}, [])
-	// The bar grows when the grid opens: it is placed again from its new size.
-	// biome-ignore lint/correctness/useExhaustiveDependencies: `open` is the signal, `place` reads it.
-	useEffect(() => place.current(), [open])
 
 	return (
 		<div
@@ -191,7 +188,7 @@ export function ShapeToolbar({
 			aria-label={t('shape.toolbar')}
 			data-testid="shape-toolbar"
 			data-shape-ui=""
-			style={{ ...BAR, alignItems: above ? 'flex-end' : 'flex-start' }}
+			style={BAR}
 		>
 			{turfTypes.length > 0 && (
 				<>
@@ -212,40 +209,37 @@ export function ShapeToolbar({
 					<span aria-hidden="true" style={DIVIDER} />
 				</>
 			)}
-			<ColorMenu
+			<ColorPalette
 				value={session.iconFill}
 				label={t('shape.iconColor')}
-				gridLabel={t('shape.iconColors')}
+				paletteLabel={t('shape.iconColors')}
 				t={t}
-				above={above}
-				maxHeight={gridMax}
-				onOpenChange={setIconOpen}
+				open={palette === 'icon'}
+				onToggle={toggle('icon')}
+				onClose={close}
 				onChoose={(hex) => onIconFill(hex === WHITE ? undefined : hex)}
 			/>
-			<span
-				aria-hidden="true"
-				style={{ width: 1, alignSelf: 'stretch', background: '#e0e0e0', margin: '0 4px' }}
-			/>
-			<FontMenu
+			<span aria-hidden="true" style={DIVIDER} />
+			<FontPalette
 				value={session.font}
 				label={t('text.font')}
-				listLabel={t('text.fonts')}
+				paletteLabel={t('text.fonts')}
 				t={t}
-				above={above}
-				maxHeight={gridMax}
-				onOpenChange={setFontOpen}
+				open={palette === 'font'}
+				onToggle={toggle('font')}
+				onClose={close}
 				onChoose={onFont}
 			/>
-			<ColorMenu
+			<ColorPalette
 				value={session.textColor}
 				defaultColor={session.automaticColor}
 				testId="text-color"
 				label={t('text.textColor')}
-				gridLabel={t('text.textColors')}
+				paletteLabel={t('text.textColors')}
 				t={t}
-				above={above}
-				maxHeight={gridMax}
-				onOpenChange={setColorOpen}
+				open={palette === 'text'}
+				onToggle={toggle('text')}
+				onClose={close}
 				onChoose={onTextColor}
 				automatic={{
 					label: t('color.automatic'),
@@ -256,10 +250,7 @@ export function ShapeToolbar({
 			/>
 			{session.textBox && (
 				<>
-					<span
-						aria-hidden="true"
-						style={{ width: 1, alignSelf: 'stretch', background: '#e0e0e0', margin: '0 4px' }}
-					/>
+					<span aria-hidden="true" style={DIVIDER} />
 					<IconButton
 						label={t('textBox.reset')}
 						testId="reset-text-box"

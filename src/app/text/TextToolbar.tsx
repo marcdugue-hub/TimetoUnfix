@@ -2,6 +2,7 @@ import type { Editor } from '@tiptap/core'
 import {
 	type CSSProperties,
 	type ReactNode,
+	useCallback,
 	useEffect,
 	useLayoutEffect,
 	useReducer,
@@ -10,8 +11,8 @@ import {
 } from 'react'
 import type { Block } from '../../core-pkg/board'
 import type { Key } from '../../i18n'
-import { ColorMenu } from '../ColorMenu'
-import { FontMenu } from '../FontMenu'
+import { ColorPalette } from '../ColorPalette'
+import { FontPalette } from '../FontPalette'
 import { clearOfZoomCluster } from '../zoom'
 import { commonAlign, commonBlock } from './blocks'
 
@@ -41,12 +42,9 @@ interface Props {
 const MARGIN = 8
 /** Screen pixels between the bar and the box it faces (spec `rotation`: at least 12). */
 const GAP = 12
-/**
- * The room a menu of the first group needs on the side of the bar where it opens: the five entries
- * of the font list are about 150 pixels high, plus one row of buttons. Below that the bar goes on
- * the other side of the shape, so that a list never runs over the commands of the page.
- */
-const MIN_MENU_ROOM = 160
+
+/** The sub-menus of the bar: at most one of them is open (`sub-palettes`, design D2). */
+type OpenPalette = 'font' | 'text' | null
 
 const BAR: CSSProperties = {
 	position: 'absolute',
@@ -113,17 +111,11 @@ export function TextToolbar({ session, t, onFont, onTextColor }: Props) {
 	// The address being typed in the link field, or `null` when the field is closed.
 	const [field, setField] = useState<string | null>(null)
 	const [refused, setRefused] = useState(false)
-	// Which side of the bar its two menus open on, and the room they have there.
-	const [above, setAbove] = useState(true)
-	const [menuMax, setMenuMax] = useState(0)
-	const [menuOpen, setMenuOpen] = useState(false)
-	const fontOpen = useRef(false)
-	const colorOpen = useRef(false)
-	const setOpen = (which: 'font' | 'color') => (open: boolean) => {
-		if (which === 'font') fontOpen.current = open
-		else colorOpen.current = open
-		setMenuOpen(fontOpen.current || colorOpen.current)
-	}
+	// One open sub-menu at a time: opening one closes the other without an undo step (D2).
+	const [palette, setPalette] = useState<OpenPalette>(null)
+	const close = useCallback(() => setPalette(null), [])
+	const toggle = (which: Exclude<OpenPalette, null>) => () =>
+		setPalette((was) => (was === which ? null : which))
 
 	const closeField = () => {
 		setField(null)
@@ -172,10 +164,9 @@ export function TextToolbar({ session, t, onFont, onTextColor }: Props) {
 		const left = clamp(anchor.x + anchor.w / 2 - width / 2, MARGIN, room.width - width - MARGIN)
 		const roomAbove = anchor.y - GAP - MARGIN
 		const roomBelow = room.height - (anchor.y + anchor.h + GAP) - MARGIN
-		// The side is decided from one row of buttons, not from the whole bar: an open menu must
-		// not make the bar change side and grow again for ever.
-		const need = rowHeight + (menuOpen ? MIN_MENU_ROOM : 0)
-		const goAbove = roomAbove >= need || (roomBelow < need && roomAbove >= roomBelow)
+		// The side is decided from one row of buttons: a palette is out of the flow and never
+		// changes the size of the bar (`sub-palettes`, design D6).
+		const goAbove = roomAbove >= rowHeight || (roomBelow < rowHeight && roomAbove >= roomBelow)
 		const top = goAbove ? anchor.y - GAP - height : anchor.y + anchor.h + GAP
 		const placed = clearOfZoomCluster(
 			{
@@ -188,12 +179,6 @@ export function TextToolbar({ session, t, onFont, onTextColor }: Props) {
 		)
 		bar.style.left = `${placed.x}px`
 		bar.style.top = `${placed.y}px`
-		// Set only on a real change, with whole pixels: a state set on every measure would render
-		// again for ever, and a fraction of a pixel enough to keep it going.
-		const isAbove = goAbove
-		const max = Math.round(Math.max(0, (isAbove ? roomAbove : roomBelow) - rowHeight))
-		setAbove((was) => (was === isAbove ? was : isAbove))
-		setMenuMax((was) => (was === max ? was : max))
 	}
 	useLayoutEffect(() => place.current())
 	useEffect(() => {
@@ -203,13 +188,21 @@ export function TextToolbar({ session, t, onFont, onTextColor }: Props) {
 		observer.observe(bar)
 		return () => observer.disconnect()
 	}, [])
-	// The bar grows when a menu of the first group opens: it is placed again from its new size.
-	// biome-ignore lint/correctness/useExhaustiveDependencies: `menuOpen` is the signal, `place` reads it.
-	useEffect(() => place.current(), [menuOpen])
 
 	const block: Block | null = commonBlock(editor.state)
 	const align = commonAlign(editor.state)
 	const selected = !editor.state.selection.empty
+
+	// The palette took the focus when it opened, and its entries are gone once a choice is made: the
+	// editor takes it back, so that the caret, the selection and the next keys are still the text's.
+	const chooseFont = (font: string | undefined) => {
+		onFont(font)
+		editor.view.focus()
+	}
+	const chooseTextColor = (color: string | undefined) => {
+		onTextColor(color)
+		editor.view.focus()
+	}
 
 	const keepSelection = (e: { preventDefault(): void }) => e.preventDefault()
 	const item = (
@@ -251,32 +244,32 @@ export function TextToolbar({ session, t, onFont, onTextColor }: Props) {
 			style={BAR}
 		>
 			<div style={ROW}>
-				<FontMenu
+				<FontPalette
 					value={session.font}
 					label={t('text.font')}
-					listLabel={t('text.fonts')}
+					paletteLabel={t('text.fonts')}
 					t={t}
-					above={above}
-					maxHeight={menuMax}
-					onOpenChange={setOpen('font')}
-					onChoose={onFont}
+					open={palette === 'font'}
+					onToggle={toggle('font')}
+					onClose={close}
+					onChoose={chooseFont}
 				/>
-				<ColorMenu
+				<ColorPalette
 					value={session.textColor}
 					defaultColor={session.automaticColor}
 					testId="text-color"
 					label={t('text.textColor')}
-					gridLabel={t('text.textColors')}
+					paletteLabel={t('text.textColors')}
 					t={t}
-					above={above}
-					maxHeight={menuMax}
-					onOpenChange={setOpen('color')}
-					onChoose={onTextColor}
+					open={palette === 'text'}
+					onToggle={toggle('text')}
+					onClose={close}
+					onChoose={chooseTextColor}
 					automatic={{
 						label: t('color.automatic'),
 						current: session.textColor === undefined,
 						color: session.automaticColor,
-						onChoose: () => onTextColor(undefined),
+						onChoose: () => chooseTextColor(undefined),
 					}}
 				/>
 				{!session.plain && <span style={SEPARATOR} />}

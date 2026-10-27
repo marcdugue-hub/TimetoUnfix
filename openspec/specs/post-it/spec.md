@@ -203,11 +203,15 @@ The system SHALL open a shape that carries text for editing when the user double
 
 ### Requirement: Selecting one Post-it shows its text toolbar
 
-The system SHALL show a text toolbar when exactly one Post-it is selected, no gesture is running (no drag, no resize, no rotation, no rectangle and no lasso) and its text is not open for editing. It SHALL be placed above the Post-it, or below it when there is no room above, at least 12 screen pixels away from the edge it faces — farther than the 6 screen pixels within which a resize handle is hit, so that the eight handles stay reachable (see `shape-resize`) —, kept inside the board, drawn in screen pixels so that its size does not follow the zoom, and following the Post-it when the camera moves, after a move and after a resize. For a Post-it that carries an angle (see `rotation`), the box it is placed above, or below, SHALL be the axis-aligned bounding box of its turned outline, at the same distance, and it SHALL follow that box when the shape turns, after a move and after a resize. It SHALL hold the Font and the Text color sub-menus of `text-style`, in this order, each with an accessible name and a tooltip in the language of the interface, and nothing else; later changes may add more buttons. It SHALL carry `data-testid="post-it-toolbar"`. A press on the toolbar SHALL NOT change the selection and SHALL NOT start a drag, a click or a selection on the board. It SHALL NOT be shown with no selection, with several shapes selected, for another kind (see `shape-toolbar`, `base-toolbar` and `avatars`), or while the text of the Post-it is open for editing, when the toolbar of the open text takes over (see `rich-text`). It SHALL be reachable and operable with the keyboard (Tab, then Enter or Space). Choosing a font or a text color SHALL give it to the Post-it at once, whether its text is open or not, and the drawn text SHALL keep it after the edit mode closes.
+The system SHALL show a text toolbar when exactly one Post-it is selected, no gesture is running (no drag, no resize, no rotation, no rectangle and no lasso) and its text is not open for editing. It SHALL be placed above the Post-it, or below it when there is no room above, at least 12 screen pixels away from the edge it faces — farther than the 6 screen pixels within which a resize handle is hit, so that the eight handles stay reachable (see `shape-resize`) —, kept inside the board, drawn in screen pixels so that its size does not follow the zoom, and following the Post-it when the camera moves, after a move and after a resize. For a Post-it that carries an angle (see `rotation`), the box it is placed above, or below, SHALL be the axis-aligned bounding box of its turned outline, at the same distance, and it SHALL follow that box when the shape turns, after a move and after a resize. It SHALL hold the Font and the Text color sub-menus of `text-style`, in this order, each with an accessible name and a tooltip in the language of the interface, and nothing else; later changes may add more buttons. Each of the two sub-menus SHALL open in the secondary palette of "Every sub-menu of a toolbar opens in a secondary palette" in `shape-toolbar`, so that opening one SHALL NOT change the size or the place of the toolbar. It SHALL carry `data-testid="post-it-toolbar"`. A press on the toolbar SHALL NOT change the selection and SHALL NOT start a drag, a click or a selection on the board. It SHALL NOT be shown with no selection, with several shapes selected, for another kind (see `shape-toolbar`, `base-toolbar` and `avatars`), or while the text of the Post-it is open for editing, when the toolbar of the open text takes over (see `rich-text`). It SHALL be reachable and operable with the keyboard (Tab, then Enter or Space). Choosing a font or a text color SHALL give it to the Post-it at once, whether its text is open or not, and the drawn text SHALL keep it after the edit mode closes.
 
 #### Scenario: The text toolbar appears on selection
 - **WHEN** the user clicks a Post-it that is not open for editing
 - **THEN** a toolbar is shown above it, holding the font button then the text color button, and the Post-it is the only selected shape
+
+#### Scenario: The sub-menus of the text toolbar open in a palette
+- **WHEN** a Post-it is selected, the user notes the box of its text toolbar, and presses the font button
+- **THEN** the font palette is shown above the text toolbar, and the toolbar has the same box as before
 
 #### Scenario: The text toolbar goes under the post-it when there is no room
 - **WHEN** a Post-it lies at the top edge of the board and the user selects it
@@ -247,7 +251,7 @@ The system SHALL show a text toolbar when exactly one Post-it is selected, no ge
 
 #### Scenario: The text toolbar works with the keyboard
 - **WHEN** a Post-it is selected and the user presses Tab until the font button has the focus, then presses Enter
-- **THEN** the list of fonts is open
+- **THEN** the font palette is open
 
 #### Scenario: The style of an edited post-it is kept
 - **WHEN** the user types "Plan" in an open Post-it, chooses Caveat and the text color Plum, and presses Escape

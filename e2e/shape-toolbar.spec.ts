@@ -56,7 +56,7 @@ const palette = (page: Page) => page.getByTestId('color-palette')
 const trigger = (page: Page) => page.getByTestId('shape-icon-color')
 const button = (page: Page, hex: string) => page.getByTestId(`color-${hex}`)
 
-const fontMenu = (page: Page) => page.getByTestId('font-menu')
+const fontMenu = (page: Page) => page.getByTestId('font-palette')
 
 /** The box of the shape toolbar in client pixels. */
 async function toolbarBox(page: Page) {
@@ -674,10 +674,12 @@ test.describe('The color sub-menu shows the current color and opens the palette'
 	})
 
 	test('The palette scrolls in a short window', async ({ page }) => {
-		await page.setViewportSize({ width: 1280, height: 400 })
-		// A tall shape in the middle leaves less room on each side than the grid needs.
+		// The palette opens on the side that has room for it, so a short window is not enough: it
+		// must be too short for the grid on either side of the toolbar. At 240 pixels the room above
+		// and below a bar in the middle is under the 112 pixels of the three rows of swatches.
+		await page.setViewportSize({ width: 1280, height: 240 })
 		await seed(page, {
-			shapes: [{ id: 'C', kind: 'crewExperience', x: 400, y: 114, w: 56, h: 200 }],
+			shapes: [{ id: 'C', kind: 'crewBar', x: 400, y: 140, w: 300, h: 40 }],
 		})
 		await select(page, 'C')
 		await openPalette(page)
@@ -1011,5 +1013,239 @@ test.describe('The shape toolbar holds the reset text position button', () => {
 			await page.evaluate(() => window.__e2e?.readDocument().shapes.map((s) => s.id) ?? []),
 		).toEqual(order)
 		expect(await selectedIds(page)).toEqual(['C'])
+	})
+})
+
+// ------------------------------------ every sub-menu opens in a secondary palette (sub-palettes)
+
+test.describe('Every sub-menu of a toolbar opens in a secondary palette', () => {
+	const fontPalette = (page: Page) => page.getByTestId('font-palette')
+	const fontTrigger = (page: Page) => page.getByTestId('text-font')
+	const colorTrigger = (page: Page) => page.getByTestId('text-color')
+
+	/** The box of the palette that has the test id, in client pixels. */
+	async function paletteBox(page: Page, testId: string) {
+		const box = await page.getByTestId(testId).boundingBox()
+		if (!box) throw new Error(`the ${testId} is not drawn`)
+		return box
+	}
+
+	async function boardBox(page: Page) {
+		const box = await page.getByTestId('board-area').boundingBox()
+		if (!box) throw new Error('the board is not drawn')
+		return box
+	}
+
+	/** The ids of the palettes drawn on the page. */
+	async function openPalettes(page: Page): Promise<string[]> {
+		return page
+			.locator(
+				'[data-testid="color-palette"], [data-testid="font-palette"], [data-testid="base-fill-palette"], [data-testid="avatar-face-palette"]',
+			)
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid') ?? ''))
+	}
+
+	test('A sub-menu palette opens above its toolbar', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewPlatform', x: 300, y: 300, w: 452, h: 44 }],
+		})
+		await select(page, 'C', { x: 400, y: 320 })
+		await openPalette(page)
+		const bar = await toolbarBox(page)
+		const box = await paletteBox(page, 'color-palette')
+		expect(Math.abs(box.y + box.height - (bar.y - 8))).toBeLessThanOrEqual(1)
+		const board = await boardBox(page)
+		expect(box.y).toBeGreaterThanOrEqual(board.y + 8 - 1)
+		expect(box.x).toBeGreaterThanOrEqual(board.x + 8 - 1)
+		expect(box.x + box.width).toBeLessThanOrEqual(board.x + board.width - 8 + 1)
+	})
+
+	test('A sub-menu palette goes below the toolbar when there is no room above', async ({
+		page,
+	}) => {
+		// The bar lies 40 screen pixels under the top edge of the board: its toolbar goes below it,
+		// and the room above the toolbar is smaller than the font palette.
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewBar', x: 700, y: 40, w: 300, h: 44 }],
+		})
+		await select(page, 'C')
+		await fontTrigger(page).click()
+		await expect(fontPalette(page)).toBeVisible()
+		const bar = await toolbarBox(page)
+		const box = await paletteBox(page, 'font-palette')
+		expect(Math.abs(box.y - (bar.y + bar.height + 8))).toBeLessThanOrEqual(1)
+		const board = await boardBox(page)
+		expect(box.y).toBeGreaterThanOrEqual(board.y + 8 - 1)
+		expect(box.y + box.height).toBeLessThanOrEqual(board.y + board.height - 8 + 1)
+	})
+
+	test('A sub-menu palette stays inside the board', async ({ page }) => {
+		await seed(page, { shapes: [turf('T', 1000, 300, 300, 112)] })
+		await select(page, 'T', { x: 1100, y: 350 })
+		await openPalette(page)
+		const box = await paletteBox(page, 'color-palette')
+		const board = await boardBox(page)
+		expect(box.x).toBeGreaterThanOrEqual(board.x + 8 - 1)
+		expect(box.x + box.width).toBeLessThanOrEqual(board.x + board.width - 8 + 1)
+		expect(box.y).toBeGreaterThanOrEqual(board.y + 8 - 1)
+		expect(box.y + box.height).toBeLessThanOrEqual(board.y + board.height - 8 + 1)
+		await expect(toolbar(page)).toBeVisible()
+	})
+
+	test('The toolbar keeps its size when a sub-menu palette opens', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewPlatform', x: 300, y: 300, w: 452, h: 44 }],
+		})
+		await select(page, 'C', { x: 400, y: 320 })
+		const before = await toolbarBox(page)
+		await trigger(page).click()
+		await expect(palette(page)).toBeVisible()
+		expect(await toolbarBox(page)).toEqual(before)
+	})
+
+	test('The button that opened a sub-menu palette stays marked', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewBar', x: 300, y: 200, w: 300, h: 44 }],
+		})
+		await select(page, 'C')
+		await colorTrigger(page).click()
+		await expect(palette(page)).toBeVisible()
+		await expect(colorTrigger(page)).toHaveAttribute('aria-expanded', 'true')
+		await pressEscape(page)
+		await expect(palette(page)).toHaveCount(0)
+		await expect(colorTrigger(page)).toHaveAttribute('aria-expanded', 'false')
+	})
+
+	test('A choice closes the sub-menu palette and is one undo step', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewBar', x: 300, y: 200, w: 300, h: 44 }],
+		})
+		await select(page, 'C')
+		await openPalette(page)
+		await button(page, '7a487c').click()
+		await expect(palette(page)).toHaveCount(0)
+		await expect(page.getByTestId('shape-C')).toHaveAttribute('data-icon-fill', '#7a487c')
+		await undo(page)
+		await expect(page.getByTestId('shape-C')).toHaveAttribute('data-icon-fill', '#ffffff')
+		await redo(page)
+		await expect(page.getByTestId('shape-C')).toHaveAttribute('data-icon-fill', '#7a487c')
+	})
+
+	test('Escape closes the sub-menu palette and returns the focus', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewBar', x: 300, y: 200, w: 300, h: 44 }],
+		})
+		await select(page, 'C')
+		const steps = (await readHistory(page)).undo
+		await openPalette(page)
+		await pressEscape(page)
+		await expect(palette(page)).toHaveCount(0)
+		expect(await selectedIds(page)).toEqual(['C'])
+		expect((await readHistory(page)).undo).toBe(steps)
+		await expect(page.getByTestId('shape-C')).toHaveAttribute('data-icon-fill', '#ffffff')
+		await expect(trigger(page)).toBeFocused()
+	})
+
+	test('A press outside the sub-menu palette closes it', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewBar', x: 300, y: 200, w: 300, h: 44 }],
+		})
+		await select(page, 'C')
+		await openPalette(page)
+		await click(page, { x: 900, y: 600 })
+		await expect(palette(page)).toHaveCount(0)
+		expect(await selectedIds(page)).toEqual([])
+		await expect(page.getByTestId('shape-C')).toHaveAttribute('data-icon-fill', '#ffffff')
+	})
+
+	test('A press on the sub-menu palette keeps the selection', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewBar', x: 300, y: 200, w: 300, h: 44 }],
+		})
+		await select(page, 'C')
+		const before = await readShape(page, 'C')
+		await openPalette(page)
+		const box = await paletteBox(page, 'color-palette')
+		// The padding of the palette, away from its swatches.
+		await page.mouse.move(box.x + 2, box.y + 2)
+		await page.mouse.down()
+		await page.mouse.move(box.x + 42, box.y + 42, { steps: 8 })
+		await page.mouse.up()
+		expect(await selectedIds(page)).toEqual(['C'])
+		await expect(palette(page)).toBeVisible()
+		expect(await readShape(page, 'C')).toEqual(before)
+	})
+
+	test('Opening a second sub-menu palette closes the first', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewBar', x: 300, y: 200, w: 300, h: 44 }],
+		})
+		await select(page, 'C')
+		await colorTrigger(page).click()
+		await expect(palette(page)).toBeVisible()
+		await fontTrigger(page).click()
+		await expect(palette(page)).toHaveCount(0)
+		await expect(fontPalette(page)).toBeVisible()
+		expect(await openPalettes(page)).toEqual(['font-palette'])
+	})
+
+	test('A sub-menu entry is chosen with the keyboard', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewBar', x: 300, y: 200, w: 300, h: 44 }],
+		})
+		await select(page, 'C')
+		await openPalette(page)
+		for (let i = 0; i < 20; i++) {
+			const focused = await page.evaluate(
+				() => document.activeElement?.getAttribute('data-testid') ?? '',
+			)
+			if (focused === 'color-7a487c') break
+			await page.keyboard.press('Tab')
+		}
+		await expect(button(page, '7a487c')).toBeFocused()
+		await page.keyboard.press('Enter')
+		await expect(page.getByTestId('shape-C')).toHaveAttribute('data-icon-fill', '#7a487c')
+		await expect(palette(page)).toHaveCount(0)
+		expect(await selectedIds(page)).toEqual(['C'])
+	})
+
+	test('A change of the selection closes the sub-menu palette', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{ id: 'P', kind: 'crewBar', x: 300, y: 200, w: 300, h: 44 },
+				{ id: 'W', kind: 'crewBar', x: 300, y: 400, w: 300, h: 44 },
+			],
+		})
+		await select(page, 'P')
+		await openPalette(page)
+		await select(page, 'W')
+		expect(await openPalettes(page)).toEqual([])
+	})
+
+	test('A gesture closes the sub-menu palette', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewBar', x: 300, y: 200, w: 300, h: 44 }],
+		})
+		await select(page, 'C')
+		await openPalette(page)
+		await press(page, { x: 450, y: 220 })
+		await moveTo(page, { x: 500, y: 320 })
+		await expect(palette(page)).toHaveCount(0)
+		await release(page)
+		await expect(palette(page)).toHaveCount(0)
+	})
+
+	test('The sub-menu palette follows the toolbar when the camera pans', async ({ page }) => {
+		await seed(page, { shapes: [turf('T', 300, 200, 300, 112)] })
+		await select(page, 'T')
+		await openPalette(page)
+		const bar = await toolbarBox(page)
+		await page.mouse.move(bar.x + 4, bar.y + 4)
+		await page.mouse.wheel(120, 60)
+		await expectAbove(page, 'T')
+		const moved = await paletteBox(page, 'color-palette')
+		const after = await toolbarBox(page)
+		expect(Math.abs(moved.y + moved.height - (after.y - 8))).toBeLessThanOrEqual(1)
+		await expect(palette(page)).toBeVisible()
 	})
 })

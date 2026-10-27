@@ -626,6 +626,17 @@ test.describe('Selecting one Post-it shows its text toolbar', () => {
 		await expectAbove(page, 'P')
 	})
 
+	test('The sub-menus of the text toolbar open in a palette', async ({ page }) => {
+		await click(page, { x: 400, y: 400 })
+		const before = await toolbarBox(page)
+		await page.getByTestId('text-font').click()
+		await expect(page.getByTestId('font-palette')).toBeVisible()
+		expect(await toolbarBox(page)).toEqual(before)
+		const palette = await page.getByTestId('font-palette').boundingBox()
+		if (!palette) throw new Error('the font palette is not drawn')
+		expect(Math.abs(palette.y + palette.height - (before.y - 8))).toBeLessThanOrEqual(1)
+	})
+
 	test('The text toolbar goes under the post-it when there is no room', async ({ page }) => {
 		await seed(page, { shapes: [postIt('T', 300, 10, 200, 150, 'Plan')] })
 		await click(page, { x: 400, y: 80 })
@@ -747,7 +758,7 @@ test.describe('Selecting one Post-it shows its text toolbar', () => {
 			'text-font',
 		)
 		await page.keyboard.press('Enter')
-		await expect(page.getByTestId('font-menu')).toBeVisible()
+		await expect(page.getByTestId('font-palette')).toBeVisible()
 	})
 
 	test('The style of an edited post-it is kept', async ({ page }) => {
