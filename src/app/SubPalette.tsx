@@ -56,7 +56,7 @@ interface Props {
  * command of their caller, which is one history entry in the core.
  */
 export function SubPalette({ open, label, testId, trigger, onClose, children }: Props) {
-	const ref = useRef<HTMLDivElement>(null)
+	const ref = useRef<HTMLFieldSetElement>(null)
 
 	// Placed after each open, from the box of the toolbar, of the trigger and of the panel itself.
 	// The styles are written directly, so that a measure never sets a state and never loops.
