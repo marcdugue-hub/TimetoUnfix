@@ -270,6 +270,12 @@ New tests:
   `askOpen` that answers the dialog without waiting for a window (the counterpart of `openThrough`
   for a file that must not open one).
 
+The suite must not wait on a question it does not check. `launch()` therefore installs a message box
+that answers "Don't Save", and the session fixture queues the same answer before it closes the app,
+on the stub the test actually holds (`stubDialogs` keeps the installed state and one record file, so
+a test reads its calls after the application has quit). A test that checks the question replaces the
+answer and answers it itself; no test ends with a dialog open, and no timeout was raised.
+
 ## Risks / Trade-offs
 
 - **The path comparison is textual.** Two spellings of one file (a symlink, a different case on a

@@ -184,11 +184,13 @@ test.describe('The dialogs of the shell speak the language of the window', () =>
 		await closeWindow(s.app, s.page)
 
 		await expect.poll(() => s.dialogs.messageCalls()).toHaveLength(1)
-		const [call] = await s.dialogs.messageCalls()
-		expect(call.message).toBe(FRENCH_QUESTION)
-		expect(call.buttons).toEqual(FRENCH_ANSWERS)
-		// The question names the window with the title the window shows.
-		expect(call.detail).toBe(title)
+		const calls = await s.dialogs.messageCalls()
+		expect(calls[0]).toMatchObject({
+			message: FRENCH_QUESTION,
+			buttons: FRENCH_ANSWERS,
+			// The question names the window with the title the window shows.
+			detail: title,
+		})
 		await s.dialogs.answerMessageBox(1)
 		await expect.poll(() => s.app.windows()).toHaveLength(0)
 	})
@@ -200,9 +202,8 @@ test.describe('The dialogs of the shell speak the language of the window', () =>
 		await closeWindow(s.app, s.page)
 
 		await expect.poll(() => s.dialogs.messageCalls()).toHaveLength(1)
-		const [call] = await s.dialogs.messageCalls()
-		expect(call.message).toBe(ENGLISH_QUESTION)
-		expect(call.buttons).toEqual(ENGLISH_ANSWERS)
+		const calls = await s.dialogs.messageCalls()
+		expect(calls[0]).toMatchObject({ message: ENGLISH_QUESTION, buttons: ENGLISH_ANSWERS })
 		await s.dialogs.answerMessageBox(1)
 		await expect.poll(() => s.app.windows()).toHaveLength(0)
 	})
@@ -224,8 +225,8 @@ test.describe('The dialogs of the shell speak the language of the window', () =>
 		await press(first, 'saveAs')
 
 		await expect.poll(() => s.dialogs.messageCalls()).toHaveLength(1)
-		const [call] = await s.dialogs.messageCalls()
-		expect(call).toMatchObject({
+		const calls = await s.dialogs.messageCalls()
+		expect(calls[0]).toMatchObject({
 			message: 'Ce fichier est ouvert dans une autre fenêtre.',
 			detail: 'other.ttufx',
 			buttons: ['OK'],

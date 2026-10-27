@@ -115,22 +115,22 @@
 
 ## 8. Undo and redo, the checks and the record
 
-- [ ] 8.1 Task of its own for undo and redo: verify that the new life cycle adds no gesture and no
+- [x] 8.1 Task of its own for undo and redo: verify that the new life cycle adds no gesture and no
       step — saving, Save As, closing and quitting leave the counts of `readHistory` as they were,
       and pressing undo after a change that was saved still undoes it — with the scenarios of 2.1,
       4.1, 6.1 and the existing `e2e/undo-redo.spec.ts`; report any scenario that cannot pass without
       weakening a test instead of weakening it
-- [ ] 8.2 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`,
+- [x] 8.2 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`,
       `npm run test:unit`, then the full `npm run test:e2e`, and fix what fails without weakening,
       skipping or deleting a test
-- [ ] 8.3 Run the desktop smoke whole: `npm run build`, `npm run build:electron`, then
+- [x] 8.3 Run the desktop smoke whole: `npm run build`, `npm run build:electron`, then
       `npm run test:desktop` (under `xvfb-run -a` on Linux), and check that every desktop test of
       this change and of the windows, save and locale files passes
-- [ ] 8.4 Write the decision record `docs/decisions/0042-window-lifecycle.md` (the saved revision
+- [x] 8.4 Write the decision record `docs/decisions/0042-window-lifecycle.md` (the saved revision
       marker and the modified state it feeds, the path index and the one-window-per-file rule, the
       dot of the title and the macOS edited state, the close and quit questions that press the page's
       own Save, the dialog words kept in the shell, no reuse of the blank window, no file
       association) and add its row to `docs/decisions/README.md`
-- [ ] 8.5 Commit on `change/window-lifecycle` with Conventional Commits, the message naming the one
+- [x] 8.5 Commit on `change/window-lifecycle` with Conventional Commits, the message naming the one
       scenario that changed and why ("A window is never blocked" now opens ten different files,
       because a file another window holds is no longer opened again)
