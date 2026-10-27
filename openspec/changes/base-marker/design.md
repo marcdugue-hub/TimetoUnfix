@@ -142,3 +142,28 @@ Alternative rejected: a second kind per Base type for the marker. It would dupli
 - **The name hangs outside the box.** Two markers may show overlapping names, and the field of 96 is the one of an avatar name. → `unfix/02-lire-le-schema.md` sets no spacing or alignment rule; the editor adds none.
 - **The reparent at a mode change** is the one resize that changes a parent. → It is specified in `shape-resize` and in `shape-lifecycle`, and pinned by the undo scenarios of `undo-redo`.
 - **No parity fixture** draws a marker, so no recording changes. → A session that would record a resize across the threshold has to be added on purpose if one is ever wanted.
+
+## Notes taken during apply
+
+- **The mode is read per axis.** A Base must reach 96 on both sides to be a Base; a side under 96
+  makes a marker. This is the only reading that keeps "an empty Base may go to 40 by 40" and "a Base
+  that holds a shape stops at 96 on the axis" both true. Recorded in decision 0044.
+- **The stop of a marker is analytic, not a contact sweep.** A marker resized under the threshold is
+  free; when the requested box would be a Base overlapping another Base with the rule on, the axes
+  that cross stop at exactly the threshold (`editor_resize::marker_stop`). The polygon clamp is not
+  used there: it would stop a hair under 96 and leave a marker instead of the Base the spec asks
+  for.
+- **`Editor::seed` keeps the order it is given.** It is the fixture entry point and bypasses every
+  rule, so the scenario "A marker of an opened document is drawn in front of the Bases" is tested
+  through a real `.ttufx` file (`Editor::open`), not through `seed` (task 2.4 said "seeded"; the
+  scenario says "opened", and only the open path normalizes).
+- **The scenario "A Base grown back contains again" uses a Base below the marker.** A Turf is drawn
+  in front of a Base (L of `unfix/02-lire-le-schema.md`): a marker grown back inside a Turf takes the
+  layer of its kind, behind the Turf, so the topmost container at that place is the Turf and a shape
+  drawn on both belongs to the Turf — the tree of decision 0028. The scenario is verified with a
+  Base below the marker, where the grown Base is the topmost container again.
+- **The name is cut by the style, not by the measurement.** `overflow: hidden` clips the painting,
+  not the rectangles a DOM range reports, so the test of the 96-unit field reads the computed style
+  and the width of the `foreignObject` rather than the letters.
+- **Reading a marker's centre is not a press on it.** Its hit area is the ring and the name (an
+  outline hit, as before for a Base); a test that wants to select or drag one presses its outline.
