@@ -8,18 +8,18 @@ Turns the board into something to point at during a presentation: the pointer be
 
 ### Requirement: The laser pointer is a page mode
 
-The system SHALL offer a laser pointer mode, turned on and off only from its palette tile (`icon-toolbar`, "The laser pointer tile has a group of its own"), as a state of the page and of the session: it SHALL NOT be a shape kind, SHALL NOT be an input of the Rust core, SHALL NOT be written in the document or in the `.ttufx` file, and SHALL NOT add, remove or change an undo step of its own. Turning it on SHALL close a text that is open for editing exactly as Escape does, committing what was typed and keeping the undo step that leaving an edit gives, and SHALL keep the selection and the armed tool. While it is on, the page SHALL show the pointer (see "The pointer is a red dot over the drawing area"), the trail (see "The trail follows the pointer"), the rings of presses (see "A press makes a radar ring"), the inert board (see "The board is inert while the mode is on") and the hint (see "The hint says how to leave"). A window SHALL start with the mode off, and a page SHALL leave nothing running when the mode ends or when its window is closed: the drawing stops, its listeners are removed, and no timer keeps the mode alive.
+The system SHALL offer a laser pointer mode, turned on and off only from its toggle in the zoom cluster (`zoom-controls`, "The cluster holds the laser toggle"), as a state of the page and of the session: it SHALL NOT be a shape kind, SHALL NOT be an input of the Rust core, SHALL NOT be written in the document or in the `.ttufx` file, and SHALL NOT add, remove or change an undo step of its own. Turning it on SHALL close a text that is open for editing exactly as Escape does, committing what was typed and keeping the undo step that leaving an edit gives, and SHALL keep the selection and the armed tool. While it is on, the page SHALL show the pointer (see "The pointer is a red dot over the drawing area"), the trail (see "The trail follows the pointer"), the rings of presses (see "A press makes a radar ring"), the inert board (see "The board is inert while the mode is on") and the hint (see "The hint says how to leave"). A window SHALL start with the mode off, and a page SHALL leave nothing running when the mode ends or when its window is closed: the drawing stops, its listeners are removed, and no timer keeps the mode alive.
 
 #### Scenario: The laser tile turns the mode on and off
-- **WHEN** the user presses the laser tile and then presses it again
-- **THEN** the mode is on after the first press and off after the second, and the tile is pressed only while the mode is on
+- **WHEN** the user presses the laser toggle of the zoom cluster and then presses it again
+- **THEN** the mode is on after the first press and off after the second, and the toggle is pressed only while the mode is on
 
 #### Scenario: The mode leaves the document and the history untouched
 - **WHEN** the document holds a Base and the user turns the mode on, moves the pointer, presses three times on the board and turns the mode off
 - **THEN** the document is unchanged and the history holds no step
 
 #### Scenario: Entering the mode closes an open text
-- **WHEN** the user types "Plan" in a post-it that is open for editing and presses the laser tile
+- **WHEN** the user types "Plan" in a post-it that is open for editing and presses the laser toggle
 - **THEN** the edit mode is closed, the post-it holds the text "Plan", and no shape is open for editing
 
 #### Scenario: Entering the mode keeps the selection
@@ -131,7 +131,7 @@ The system SHALL leave the mode when the user presses Escape, with no other effe
 
 ### Requirement: A press on a control leaves the mode and still acts
 
-The system SHALL leave the mode at a press of the primary button on any control outside the drawing area — the palette, the top toolbar, the zoom controls and their menu, a selection toolbar, and the toolbars of a Base, an avatar or a text — and SHALL let the press reach that control, so that it does its normal action: the leaving SHALL be observed before the control acts, without consuming the event. A press on the laser tile itself SHALL only leave the mode and do nothing else. A press on the page outside the board area and outside every control SHALL leave the mode too.
+The system SHALL leave the mode at a press of the primary button on any control outside the drawing area — the palette, either group of the top bar, the zoom cluster with its menu and the laser toggle, a selection toolbar, and the toolbars of a Base, an avatar or a text — and SHALL let the press reach that control, so that it does its normal action: the leaving SHALL be observed before the control acts, without consuming the event. A press on the laser toggle itself SHALL only leave the mode and do nothing else. A press on the page outside the board area and outside every control SHALL leave the mode too.
 
 #### Scenario: A press on the palette leaves the mode and arms its tool
 - **WHEN** the mode is on and the user presses the Governance Crew tile
@@ -146,7 +146,7 @@ The system SHALL leave the mode at a press of the primary button on any control 
 - **THEN** the mode is off and the camera is at 110 %
 
 #### Scenario: A press on the laser tile only leaves the mode
-- **WHEN** the mode is on and the user presses the laser tile
+- **WHEN** the mode is on and the user presses the laser toggle of the zoom cluster
 - **THEN** the mode is off, no shape tile is pressed, and the document is unchanged
 
 ### Requirement: The hint says how to leave
