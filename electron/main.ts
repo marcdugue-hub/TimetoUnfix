@@ -1,10 +1,11 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { app, BrowserWindow, protocol, screen, session, type WebContents } from 'electron'
+import { app, BrowserWindow, dialog, protocol, screen, session, type WebContents } from 'electron'
 import { CSP } from './csp'
 import { registerIpc } from './handlers'
 import { APP_ORIGIN, hookAllowed, startUrl } from './hook'
-import { localeTag } from './labels'
+import { keyFor } from './keys'
+import { LABELS, localeTag, type MenuLabels, menuLanguage } from './labels'
 import { installMenu, refreshMenu } from './menu'
 import { fileForPath, mimeOf } from './paths'
 import { type HandedFile, Tokens, Windows } from './registry'
@@ -66,7 +67,9 @@ function denyPermissions(): void {
 
 /**
  * The title of a window: the title of its document, else the name of its file, then the name of
- * the application; on macOS the proxy icon in the title bar follows the file.
+ * the application, with the dot of a modified document (spec `desktop-shell`); on macOS the proxy
+ * icon in the title bar follows the file, and the document-edited state of the window follows the
+ * dot.
  */
 function nameWindow(
 	contents: WebContents,
@@ -75,8 +78,86 @@ function nameWindow(
 ): void {
 	const win = BrowserWindow.fromWebContents(contents)
 	if (!win || win.isDestroyed()) return
-	win.setTitle(titleFor(windows.titleOf(contents), fileName))
-	if (path && process.platform === 'darwin') win.setRepresentedFilename(path)
+	const modified = windows.modifiedOf(contents)
+	win.setTitle(titleFor(windows.titleOf(contents), fileName, modified))
+	if (process.platform === 'darwin') {
+		win.setDocumentEdited(modified)
+		if (path) win.setRepresentedFilename(path)
+	}
+}
+
+/**
+ * The windows this process is closing on purpose: one that answered "Don't Save", or whose save was
+ * written by the question, closes without being asked again (design D7).
+ */
+const closing = new WeakSet<object>()
+
+/**
+ * True once the quit was answered for every window: the close handler and `before-quit` let it go
+ * without a second question (design D7).
+ */
+let quitting = false
+/** True while the questions of a quit run, so that a second quit cannot start a second walk. */
+let asking = false
+
+/**
+ * The words of the dialogs of a window (spec `i18n`, design D10): the language that the document
+ * of the window records, and the locale of the host when it records none. The shell never imports
+ * `src/i18n/`.
+ */
+function dialogLabels(contents: WebContents): MenuLabels {
+	return LABELS[menuLanguage(app.getLocale(), windows.languageOf(contents))]
+}
+
+/**
+ * Asks whether to save the changes of a modified window before it closes (spec `desktop-shell`,
+ * "Closing a modified window asks"), and answers whether the window may close. Save presses the
+ * key of the Save command in that window and waits for the report that follows it (design D7).
+ */
+async function askAboutChanges(win: BrowserWindow): Promise<boolean> {
+	const contents = win.webContents
+	const labels = dialogLabels(contents)
+	const answer = await dialog.showMessageBox(win, {
+		type: 'question',
+		message: labels.saveQuestion,
+		detail: win.getTitle(),
+		buttons: [labels.save, labels.dontSave, labels.cancel],
+		defaultId: 0,
+		cancelId: 2,
+		noLink: true,
+	})
+	// Dismissing the dialog is the Cancel answer.
+	if (answer.response === 1) return true
+	if (answer.response !== 0) return false
+	const reported = new Promise<boolean>((resolve) => windows.expectModified(contents, resolve))
+	const { keyCode, modifiers } = keyFor('save', process.platform)
+	contents.sendInputEvent({ type: 'keyDown', keyCode, modifiers })
+	contents.sendInputEvent({ type: 'keyUp', keyCode, modifiers })
+	// Written: the document is no longer modified. A canceled save, a refused target or a failed
+	// write reports that it is still modified, and each already has its own message.
+	return !(await reported)
+}
+
+/**
+ * Quits once every modified window has been answered, in the order the windows were opened
+ * (spec `desktop-shell`, "Quitting with modified windows asks for each"). A Cancel ends the walk:
+ * the windows still open stay as they are and the application keeps running.
+ */
+async function quitAsking(): Promise<void> {
+	if (asking) return
+	asking = true
+	try {
+		for (const win of windows.inOpeningOrder(BrowserWindow.getAllWindows())) {
+			if (win.isDestroyed() || !windows.modifiedOf(win.webContents)) continue
+			if (!(await askAboutChanges(win))) return
+			closing.add(win.webContents)
+			win.close()
+		}
+		quitting = true
+		app.quit()
+	} finally {
+		asking = false
+	}
 }
 
 const WINDOW_SIZE = { width: 1280, height: 800 }
@@ -108,8 +189,26 @@ function openWindow(document?: HandedFile, path?: string): BrowserWindow {
 			additionalArguments: [`--ttufx-locale=${localeTag(app.getLocale())}`],
 		},
 	})
+	// The creation order of the windows, which the quit walks (design D7).
+	windows.opened(win.webContents)
 	// The page's own <title> must not rename a window that is named for its file.
 	win.on('page-title-updated', (event) => event.preventDefault())
+	// A closed window releases its file, so that the file opens again in a new window (spec
+	// `desktop-shell`, "A file is open in at most one window").
+	const contents = win.webContents
+	win.on('closed', () => windows.forget(contents))
+	// A modified document is never thrown away without a question (spec `desktop-shell`, "Closing a
+	// modified window asks"). An unmodified one, and one this process is closing on purpose,
+	// closes at once.
+	win.on('close', (event) => {
+		if (quitting || closing.has(contents) || !windows.modifiedOf(contents)) return
+		event.preventDefault()
+		void askAboutChanges(win).then((close) => {
+			if (!close || win.isDestroyed()) return
+			closing.add(contents)
+			win.close()
+		})
+	})
 	if (document) windows.prepare(win.webContents, document, path)
 	if (document) nameWindow(win.webContents, document.name, path)
 	void win.loadURL(startUrl(hookAllowed(process.env, app.isPackaged)))
@@ -129,6 +228,18 @@ app.whenReady().then(() => {
 	registerIpc({ windows, tokens, openWindow, nameWindow, refreshMenu })
 	serveApp()
 	openWindow()
+})
+
+// Quitting asks for each modified window first (spec `desktop-shell`, "Quitting with modified
+// windows asks for each"): a quit nobody answered yet is held, and runs again once it is.
+app.on('before-quit', (event) => {
+	if (quitting) return
+	const modified = BrowserWindow.getAllWindows().some(
+		(win) => !win.isDestroyed() && windows.modifiedOf(win.webContents),
+	)
+	if (!modified) return
+	event.preventDefault()
+	void quitAsking()
 })
 
 app.on('window-all-closed', () => app.quit())

@@ -6,6 +6,15 @@ export const APP_TITLE = 'unFIX board'
 
 /** The `HostAdapter` of a plain web page: a file chooser, a download, `navigator.language`. */
 export function webHost(): HostAdapter {
+	// What the page title is composed from (spec `undo-redo`, design D11): the title the document
+	// gave and the modified state the gateway reports. One `applyTitle` writes it, so the dot and
+	// the title never overwrite each other.
+	let title: string | null = null
+	let modified = false
+	const applyTitle = () => {
+		const base = title ? `${title} - ${APP_TITLE}` : APP_TITLE
+		document.title = modified ? `• ${base}` : base
+	}
 	return {
 		openFile,
 		saveFile,
@@ -18,8 +27,13 @@ export function webHost(): HostAdapter {
 			window.open(url, '_blank', 'noopener,noreferrer')
 		},
 		// A page without a title keeps the title of `index.html` (spec `document-properties`).
-		setDocumentTitle: (title) => {
-			document.title = title ? `${title} - ${APP_TITLE}` : APP_TITLE
+		setDocumentTitle: (next) => {
+			title = next
+			applyTitle()
+		},
+		setDocumentModified: (next) => {
+			modified = next
+			applyTitle()
 		},
 		// A browser has no application menu, and `BoardPage` already sets the `lang` attribute of
 		// the page: there is nothing for this host to do (design D4).

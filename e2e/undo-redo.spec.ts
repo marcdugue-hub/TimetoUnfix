@@ -28,6 +28,7 @@ import {
 	modifier,
 	moveTo,
 	openEditor,
+	openFile,
 	openProperties,
 	outlineOf,
 	part,
@@ -49,6 +50,7 @@ import {
 	release,
 	rotateTo,
 	rotationHandle,
+	saveFile,
 	seed,
 	selectAllShortcut,
 	selectedIds,
@@ -2215,5 +2217,114 @@ test.describe('Changing the color of a Post-it is one undo step', () => {
 		expect(after.fill).toBeUndefined()
 		expect(await drawn(page)).toEqual({ fill: '#fff3a0', stroke: '#d9c24a' })
 		expect(await readShape(page, 'T')).toEqual(other)
+	})
+})
+
+test.describe('The document knows whether it has changed since it was saved', () => {
+	/** The page title of the web build, which is where the modified state shows (spec `undo-redo`). */
+	const MODIFIED = '• unFIX board'
+	const CLEAR = 'unFIX board'
+
+	test('A change marks the document as modified', async ({ page }) => {
+		expect(await page.title()).toBe(CLEAR)
+		await drag(page, A_OUTLINE, { x: 130, y: 200 })
+		expect(await page.title()).toBe(MODIFIED)
+	})
+
+	test('Saving clears the modified state', async ({ page }) => {
+		await drag(page, A_OUTLINE, { x: 130, y: 200 })
+		expect(await page.title()).toBe(MODIFIED)
+		const history = await readHistory(page)
+		await saveFile(page)
+		expect(await page.title()).toBe(CLEAR)
+		// A save is not a step: it changes neither the history nor what undo can take back.
+		expect(await readHistory(page)).toEqual(history)
+		await undo(page)
+		expect(await page.title()).toBe(MODIFIED)
+		expect((await readShape(page, 'A')).x).toBe(100)
+	})
+
+	test('Save As clears the modified state', async ({ page }) => {
+		await saveFile(page)
+		await drag(page, A_OUTLINE, { x: 130, y: 200 })
+		expect(await page.title()).toBe(MODIFIED)
+		const history = await readHistory(page)
+		await saveFile(page, 'saveAs')
+		expect(await page.title()).toBe(CLEAR)
+		// Save As is the Save command with another path: no step either, and undo still undoes.
+		expect(await readHistory(page)).toEqual(history)
+		await undo(page)
+		expect(await page.title()).toBe(MODIFIED)
+		expect((await readShape(page, 'A')).x).toBe(100)
+	})
+
+	test('Opening a file starts unmodified', async ({ page }) => {
+		const saved = await saveFile(page)
+		await drag(page, A_OUTLINE, { x: 130, y: 200 })
+		expect(await page.title()).toBe(MODIFIED)
+		const opened = await openFile(page, saved.bytes, saved.name)
+		expect(await opened.title()).toBe(CLEAR)
+		expect(await page.title()).toBe(MODIFIED)
+	})
+
+	test('Undoing back to the saved state clears the marker', async ({ page }) => {
+		await saveFile(page)
+		await drag(page, A_OUTLINE, { x: 130, y: 200 })
+		expect(await page.title()).toBe(MODIFIED)
+		await undo(page)
+		expect(await page.title()).toBe(CLEAR)
+	})
+
+	test('Undoing past the saved state marks the document again', async ({ page }) => {
+		// A press well inside the Base, away from its members and from the handles of a selection.
+		await drag(page, { x: 200, y: 140 }, { x: 230, y: 140 })
+		await saveFile(page)
+		await drag(page, { x: 230, y: 140 }, { x: 260, y: 140 })
+		expect(await page.title()).toBe(MODIFIED)
+		await undo(page)
+		expect(await page.title()).toBe(CLEAR)
+		await undo(page)
+		expect(await page.title()).toBe(MODIFIED)
+	})
+
+	test('Redo marks the document again', async ({ page }) => {
+		await saveFile(page)
+		await drag(page, A_OUTLINE, { x: 130, y: 200 })
+		await undo(page)
+		expect(await page.title()).toBe(CLEAR)
+		await redo(page)
+		expect(await page.title()).toBe(MODIFIED)
+	})
+
+	test('A change of a setting marks the document', async ({ page }) => {
+		await page.getByTestId('grid-toggle').click()
+		await expect(page.getByTestId('grid-toggle')).toHaveAttribute('aria-checked', 'true')
+		expect(await page.title()).toBe(MODIFIED)
+		await undo(page)
+		expect(await page.title()).toBe(MODIFIED)
+	})
+
+	test('A setting brought back to its saved value leaves no marker', async ({ page }) => {
+		await page.getByTestId('grid-toggle').click()
+		expect(await page.title()).toBe(MODIFIED)
+		await page.getByTestId('grid-toggle').click()
+		await expect(page.getByTestId('grid-toggle')).toHaveAttribute('aria-checked', 'false')
+		expect(await page.title()).toBe(CLEAR)
+	})
+
+	test('A change of the language marks the document', async ({ page }) => {
+		await seed(page, { ...WORLD, language: 'fr' })
+		await expect(page.getByTestId('language-button')).toHaveAttribute('aria-label', 'Langue')
+		await chooseLanguage(page, 'en')
+		expect(await page.title()).toBe(MODIFIED)
+		await chooseLanguage(page, 'fr')
+		expect(await page.title()).toBe(CLEAR)
+	})
+
+	test('A change of the properties marks the document', async ({ page }) => {
+		await setProperties(page, { title: 'Plan 2027' })
+		expect(await page.title()).toBe('• Plan 2027 - unFIX board')
+		await setProperties(page, { title: '' })
+		expect(await page.title()).toBe(CLEAR)
 	})
 })

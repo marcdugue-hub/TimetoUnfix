@@ -52,6 +52,29 @@ describe('labelsFor', () => {
 	})
 })
 
+describe('The words of the dialogs about unsaved work', () => {
+	it('asks the question in both languages', () => {
+		expect(LABELS.en.saveQuestion).toBe('Do you want to save the changes?')
+		expect(LABELS.fr.saveQuestion).toBe('Voulez-vous enregistrer les modifications ?')
+	})
+
+	it('offers the three answers in both languages', () => {
+		expect(LABELS.en.save).toBe('Save')
+		expect(LABELS.fr.save).toBe('Enregistrer')
+		expect(LABELS.en.dontSave).toBe("Don't Save")
+		expect(LABELS.fr.dontSave).toBe('Ne pas enregistrer')
+		expect(LABELS.en.cancel).toBe('Cancel')
+		expect(LABELS.fr.cancel).toBe('Annuler')
+	})
+
+	it('refuses a file another window holds, acknowledged with OK in both languages', () => {
+		expect(LABELS.en.fileInUse).toBe('This file is open in another window.')
+		expect(LABELS.fr.fileInUse).toBe('Ce fichier est ouvert dans une autre fenêtre.')
+		expect(LABELS.en.acknowledge).toBe('OK')
+		expect(LABELS.fr.acknowledge).toBe('OK')
+	})
+})
+
 describe('The File menu starts a new document', () => {
 	it('The French File menu names New', () => {
 		expect(LABELS.fr.new).toBe('Nouveau')

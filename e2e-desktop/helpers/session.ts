@@ -1,13 +1,16 @@
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test as base, type ElectronApplication, type Page } from '@playwright/test'
-import { buildTtufx, modifier, readTtufx, type TtufxParts } from '../../e2e/helpers'
+import { buildTtufx, createShape, modifier, readTtufx, type TtufxParts } from '../../e2e/helpers'
 import { type Desktop, launch, windowOpenedBy } from './app'
 import { type Dialogs, stubDialogs } from './dialogs'
 
 export interface Session extends Desktop {
 	dialogs: Dialogs
 }
+
+/** The answer "Don't Save" of the close and quit questions (design D7), for the fixture's teardown. */
+const DONT_SAVE = 1
 
 export interface StartOptions {
 	hook?: boolean
@@ -32,6 +35,12 @@ export const test = base.extend<{ start: (opts?: StartOptions) => Promise<Sessio
 			return session
 		})
 		for (const s of sessions) {
+			// The test is over. Closing the application closes its windows, and a modified document
+			// asks before it goes: the answers discard it, so that the fixture always removes the
+			// app, whatever the test left open (spec `desktop-shell`, "Closing a modified window
+			// asks"). The stub of `launch` is replaced whenever a test reads the dialogs, so the
+			// answers are queued here, on the stub the session actually holds.
+			await s.dialogs.answerMessageBox(...Array<number>(32).fill(DONT_SAVE)).catch(() => undefined)
 			await s.app.close().catch(() => undefined)
 			await s.dialogs.dispose()
 		}
@@ -94,6 +103,67 @@ export async function openThrough(
 		if (via === 'button') await from.getByTestId('open-button').click()
 		else await press(from, 'open')
 	})
+}
+
+/**
+ * Asks the window of a page to close, as its close button does (spec `desktop-shell`, "Closing a
+ * modified window asks"): the shell's question, if any, follows this call.
+ */
+export async function closeWindow(app: ElectronApplication, page: Page): Promise<void> {
+	await (await app.browserWindow(page)).evaluate((w) => w.close())
+}
+
+/**
+ * Quits the application from its main process, as the Quit entry of the menu, the File menu of
+ * Linux and Windows, or the system asks: the questions, if any, follow this call.
+ */
+export async function quitApp(app: ElectronApplication): Promise<void> {
+	await app
+		.evaluate(({ app: instance }) => {
+			instance.quit()
+		})
+		.catch(() => undefined)
+}
+
+/** True once the application has ended: an evaluate on a closed application rejects. */
+export async function applicationEnded(app: ElectronApplication): Promise<boolean> {
+	try {
+		await app.evaluate(() => true)
+		return false
+	} catch {
+		return true
+	}
+}
+
+/**
+ * Changes the document of a window with one real gesture: draws a Crew bar on a free point of the
+ * board, which records one history step and so marks the document modified.
+ */
+export async function modifyWindow(page: Page): Promise<void> {
+	await createShape(page, 'crewBar', { x: 900, y: 600 })
+}
+
+/**
+ * The document-edited state of the window of a page, or `null` on a platform that has no such
+ * state (spec `desktop-shell`, "A modified window shows it in its title"). macOS is the only one.
+ */
+export async function editedStateOf(app: ElectronApplication, page: Page): Promise<boolean | null> {
+	const win = await app.browserWindow(page)
+	return win.evaluate((w) =>
+		typeof w.isDocumentEdited === 'function' ? w.isDocumentEdited() : null,
+	)
+}
+
+/**
+ * Presses Open in a window and answers the dialog without waiting for a window to open: the
+ * counterpart of `openThrough` for a file the application must not open again (spec
+ * `desktop-shell`, "A file is open in at most one window").
+ */
+export async function askOpen(s: Session, from: Page, path: string): Promise<void> {
+	const answered = await from.evaluate(() => window.__e2e?.openCount() ?? 0)
+	await s.dialogs.answerOpen(path)
+	await press(from, 'open')
+	await from.waitForFunction((n) => (window.__e2e?.openCount() ?? 0) > n, answered)
 }
 
 /** Gives the page a moment to finish a command that must change nothing, before a negative check. */

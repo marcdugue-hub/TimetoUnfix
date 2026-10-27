@@ -26,8 +26,9 @@ test.describe('A file that cannot be written or read is reported', () => {
 		await expect(s.page.getByRole('alert')).toHaveText(SAVE_FAILED)
 		expect(await readDocument(s.page)).toEqual(before.doc)
 		expect(await readHistory(s.page)).toEqual(before.history)
-		// The window has no file: the title is the application's and a Save asks where.
-		expect(await titleOf(s.app, s.page)).toBe('unFIX board')
+		// The window has no file: the title is the application's, with the dot of the shape the test
+		// drew, and a Save asks where.
+		expect(await titleOf(s.app, s.page)).toBe('• unFIX board')
 		await s.dialogs.answerSave(null)
 		await press(s.page, 'save')
 		await expect.poll(() => s.dialogs.counts()).toEqual({ open: 0, save: 2 })

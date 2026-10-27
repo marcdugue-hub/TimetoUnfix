@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto'
+import { resolve } from 'node:path'
 import type { MenuLanguage } from './labels'
 
 /** A document as the shell hands it to a window: the bytes of a file and its name. */
@@ -18,6 +19,11 @@ interface WindowRecord {
 	 * `desktop-shell`). Absent until the page has said.
 	 */
 	language?: MenuLanguage | null
+	/**
+	 * The document is modified since its last Save or Open (spec `desktop-shell`, "A modified window
+	 * shows it in its title"). Absent until the page has said: absent is not modified.
+	 */
+	modified?: boolean
 	pending?: HandedFile
 }
 
@@ -28,6 +34,20 @@ interface WindowRecord {
  */
 export class Windows {
 	private readonly records = new WeakMap<object, WindowRecord>()
+	/**
+	 * The path of a file to the open window that holds it (spec `desktop-shell`, "A file is open in
+	 * at most one window"; design D4). Keys are normalized with `resolve`, so two spellings of one
+	 * path cannot become two keys.
+	 */
+	private readonly byPath = new Map<string, object>()
+	/**
+	 * The windows waiting for the next report of their modified state (design D7): the shell's close
+	 * and quit questions press Save and wait for the page to say whether the write happened.
+	 */
+	private readonly waits = new WeakMap<object, (modified: boolean) => void>()
+	/** The rank of each window in creation order: the quit asks for the windows in that order. */
+	private readonly ranks = new WeakMap<object, number>()
+	private nextRank = 0
 
 	private record(window: object): WindowRecord {
 		let record = this.records.get(window)
@@ -43,7 +63,37 @@ export class Windows {
 	}
 
 	setPath(window: object, path: string): void {
-		this.record(window).path = path
+		const record = this.record(window)
+		const next = resolve(path)
+		if (record.path !== undefined) this.byPath.delete(resolve(record.path))
+		record.path = next
+		this.byPath.set(next, window)
+	}
+
+	/** The window that holds a path, or nothing when no window does (or it has closed). */
+	windowForPath(path: string): object | undefined {
+		return this.byPath.get(resolve(path))
+	}
+
+	/** Waits for the next report of the modified state of a window; the one wait replaces the last. */
+	expectModified(window: object, resolve: (modified: boolean) => void): void {
+		this.waits.set(window, resolve)
+	}
+
+	/** Resolves the wait of a window when it has one: every report of its page calls this. */
+	settleModified(window: object, modified: boolean): void {
+		const resolve = this.waits.get(window)
+		if (!resolve) return
+		this.waits.delete(window)
+		resolve(modified)
+	}
+
+	/** Drops what the shell remembered of a window: called when it closes (design D4). */
+	forget(window: object): void {
+		const record = this.records.get(window)
+		if (record?.path !== undefined) this.byPath.delete(resolve(record.path))
+		this.records.delete(window)
+		this.waits.delete(window)
 	}
 
 	/** The name of the file of the window, for the title it falls back to. */
@@ -74,12 +124,32 @@ export class Windows {
 		this.record(window).language = language
 	}
 
+	/** Remembers that a window was opened now: the quit asks for the windows in this order. */
+	opened(window: object): void {
+		this.ranks.set(window, this.nextRank++)
+	}
+
+	/** The windows given, in the order they were opened; an unknown one goes last. */
+	inOpeningOrder<T extends { webContents: object }>(windows: T[]): T[] {
+		const rank = (win: T) => this.ranks.get(win.webContents) ?? Number.MAX_SAFE_INTEGER
+		return [...windows].sort((a, b) => rank(a) - rank(b))
+	}
+
+	/** The modified state of the document of the window: a window that has not said is not modified. */
+	modifiedOf(window: object): boolean {
+		return this.records.get(window)?.modified === true
+	}
+
+	setModified(window: object, modified: boolean): void {
+		this.record(window).modified = modified
+	}
+
 	/** A window opened for a document: it will pull it once, and Save writes to `path` when there is one. */
 	prepare(window: object, file: HandedFile, path: string | undefined): void {
 		const record = this.record(window)
 		record.pending = file
-		record.path = path
 		record.fileName = file.name
+		if (path !== undefined) this.setPath(window, path)
 	}
 
 	/** The document the window was opened for, once; nothing for any later call. */

@@ -10,6 +10,7 @@ const CHANNELS = {
 	initialFile: 'ttufx:initial-file',
 	openExternal: 'ttufx:open-external',
 	setDocumentTitle: 'ttufx:set-document-title',
+	setDocumentModified: 'ttufx:set-document-modified',
 	setDocumentLanguage: 'ttufx:set-document-language',
 }
 
@@ -42,6 +43,11 @@ contextBridge.exposeInMainWorld(
 		// The title of the document, or nothing when it has none. A refused value changes nothing.
 		setDocumentTitle: (title: unknown): void => {
 			ipcRenderer.invoke(CHANNELS.setDocumentTitle, title).catch(() => undefined)
+		},
+		// The document is modified since its last Save or Open (the shell shows the dot and, on
+		// macOS, the edited state of the window). A refused value changes nothing.
+		setDocumentModified: (modified: unknown): void => {
+			ipcRenderer.invoke(CHANNELS.setDocumentModified, modified).catch(() => undefined)
 		},
 		// The language of the document, or nothing when it records none (the shell falls back to
 		// the locale of the host). A refused value changes nothing.

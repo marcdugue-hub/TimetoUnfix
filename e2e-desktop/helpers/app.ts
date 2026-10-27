@@ -25,6 +25,16 @@ export async function launch(opts: { hook?: boolean; lang?: string } = {}): Prom
 	// English unless a test asks otherwise, so that the tests do not depend on the machine's language.
 	const args = [MAIN, `--lang=${opts.lang ?? 'en-US'}`]
 	const app = await electron.launch({ args, env })
+	// Closing or quitting a modified window asks Save, Don't Save or Cancel (spec `desktop-shell`).
+	// A test that does not look at that question must not leave a real native dialog open until
+	// the timeout: by default the question is answered "Don't Save" (button 1). `stubDialogs`
+	// replaces this answer for a test that checks the question.
+	await app.evaluate(({ dialog }) => {
+		;(dialog as unknown as Record<string, unknown>).showMessageBox = async () => ({
+			response: 1,
+			checkboxChecked: false,
+		})
+	})
 	const page = await app.firstWindow()
 	const problems: string[] = []
 	const requests: string[] = []

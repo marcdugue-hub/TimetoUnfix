@@ -83,6 +83,92 @@ describe('Windows', () => {
 	})
 })
 
+describe('The order the windows were opened in', () => {
+	it('answers the windows it was told about in creation order', () => {
+		const windows = new Windows()
+		const first = { webContents: {} }
+		const second = { webContents: {} }
+		const third = { webContents: {} }
+		windows.opened(third.webContents)
+		windows.opened(first.webContents)
+		windows.opened(second.webContents)
+		expect(windows.inOpeningOrder([second, third, first])).toEqual([third, first, second])
+	})
+
+	it('keeps a window the shell never saw, at the end', () => {
+		const windows = new Windows()
+		const known = { webContents: {} }
+		const unknown = { webContents: {} }
+		windows.opened(known.webContents)
+		expect(windows.inOpeningOrder([unknown, known])).toEqual([known, unknown])
+	})
+})
+
+describe('The file of a window, looked up by path', () => {
+	it('answers the window that holds a path', () => {
+		const windows = new Windows()
+		const win = {}
+		windows.setPath(win, '/d/plan.ttufx')
+		expect(windows.windowForPath('/d/plan.ttufx')).toBe(win)
+	})
+
+	it('answers nothing for a path no window holds', () => {
+		const windows = new Windows()
+		windows.setPath({}, '/d/plan.ttufx')
+		expect(windows.windowForPath('/d/other.ttufx')).toBeUndefined()
+	})
+
+	it('moves the window from its former path to the new one', () => {
+		const windows = new Windows()
+		const win = {}
+		windows.setPath(win, '/d/plan.ttufx')
+		windows.setPath(win, '/d/other.ttufx')
+		expect(windows.windowForPath('/d/plan.ttufx')).toBeUndefined()
+		expect(windows.windowForPath('/d/other.ttufx')).toBe(win)
+	})
+
+	it('forgets the window and its path when it closes', () => {
+		const windows = new Windows()
+		const win = {}
+		windows.setPath(win, '/d/plan.ttufx')
+		windows.forget(win)
+		expect(windows.pathOf(win)).toBeUndefined()
+		expect(windows.windowForPath('/d/plan.ttufx')).toBeUndefined()
+	})
+
+	it('keeps two windows on two paths apart', () => {
+		const windows = new Windows()
+		const a = {}
+		const b = {}
+		windows.setPath(a, '/d/a.ttufx')
+		windows.setPath(b, '/d/b.ttufx')
+		expect(windows.windowForPath('/d/a.ttufx')).toBe(a)
+		expect(windows.windowForPath('/d/b.ttufx')).toBe(b)
+	})
+
+	it('never gives one path to two windows', () => {
+		const windows = new Windows()
+		const a = {}
+		const b = {}
+		windows.setPath(a, '/d/plan.ttufx')
+		windows.setPath(b, '/d/plan.ttufx')
+		// The index holds one entry per path: the latest window that took it.
+		expect(windows.windowForPath('/d/plan.ttufx')).toBe(b)
+	})
+
+	it('normalizes a path, so that two spellings of one file are one key', () => {
+		const windows = new Windows()
+		const win = {}
+		windows.setPath(win, '/d/plan.ttufx')
+		expect(windows.windowForPath('/d/sub/../plan.ttufx')).toBe(win)
+		expect(windows.windowForPath('/d/./plan.ttufx')).toBe(win)
+		const relative = {}
+		windows.setPath(relative, 'plan.ttufx')
+		expect(windows.windowForPath(`${process.cwd()}/plan.ttufx`)).toBe(relative)
+		expect(windows.pathOf(relative)).toBe(`${process.cwd()}/plan.ttufx`)
+	})
+})
+
 describe('Tokens', () => {
 	let n = 0
 	const counter = () => (n++).toString(16).padStart(32, '0')

@@ -1,13 +1,39 @@
 /** The name of the application: the title of a window that has no file, and the page's own title. */
 export const APP_TITLE = 'unFIX board'
 
-/** The title of a window: the title of its document, else the name of its file, then the application. */
+/**
+ * The title of a window: the title of its document, else the name of its file, then the
+ * application; and, for a document modified since its last Save or Open, the dot `• ` before all
+ * of it (spec `desktop-shell`, "A modified window shows it in its title").
+ */
 export function titleFor(
 	documentTitle: string | null | undefined,
 	fileName: string | undefined,
+	modified = false,
 ): string {
-	if (documentTitle) return `${documentTitle} - ${APP_TITLE}`
-	return fileName ? `${fileName} - ${APP_TITLE}` : APP_TITLE
+	const title = documentTitle
+		? `${documentTitle} - ${APP_TITLE}`
+		: fileName
+			? `${fileName} - ${APP_TITLE}`
+			: APP_TITLE
+	return modified ? `• ${title}` : title
+}
+
+/** The part of a window that bringing it to the front uses, so that the rule is testable. */
+export interface FocusableWindow {
+	isMinimized(): boolean
+	restore(): void
+	focus(): void
+}
+
+/**
+ * Brings an open window to the front when its file is asked for again (spec `desktop-shell`, "A
+ * file is open in at most one window"): a minimized window is restored, then the window takes the
+ * focus. The shell opens no second window (design D5).
+ */
+export function bringToFront(window: FocusableWindow): void {
+	if (window.isMinimized()) window.restore()
+	window.focus()
 }
 
 export interface Rect {

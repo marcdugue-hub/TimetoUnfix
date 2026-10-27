@@ -5596,3 +5596,165 @@ fn an_angle_read_outside_one_turn_is_normalized_when_opened() {
         "a kind that does not rotate keeps its value as written"
     );
 }
+
+// ---------------------------------------------------------------- modified since the last save
+
+fn set_grid(e: &mut Editor, enabled: bool) {
+    e.handle(Input::SetGrid { enabled, t: 0.0 });
+}
+
+fn set_title(e: &mut Editor, title: Option<&str>) {
+    e.handle(Input::SetDocumentProperties {
+        title: title.map(str::to_owned),
+        author: None,
+        description: None,
+        t: 0.0,
+    });
+}
+
+fn set_language(e: &mut Editor, language: &str) {
+    e.handle(Input::SetDocumentLanguage {
+        language: language.to_owned(),
+        t: 0.0,
+    });
+}
+
+#[test]
+fn a_seed_and_an_open_leave_the_document_unmodified() {
+    let e = world();
+    assert!(!e.modified(), "a seeded document equals a just-opened file");
+    let mut opened = Editor::new();
+    opened.open(
+        Document {
+            shapes: vec![shape("A", "base", None, (100.0, 100.0, 200.0, 200.0))],
+            settings: Settings::default(),
+            ..Document::default()
+        },
+        std::collections::BTreeMap::new(),
+    );
+    assert!(!opened.modified());
+}
+
+#[test]
+fn a_step_modifies_the_document_and_mark_saved_clears_it() {
+    let mut e = world();
+    drag(&mut e, (100.0, 200.0), (130.0, 200.0));
+    assert!(e.modified());
+    e.mark_saved();
+    assert!(!e.modified());
+}
+
+#[test]
+fn a_setting_a_property_and_the_language_modify_the_document() {
+    let mut e = world();
+    set_grid(&mut e, true);
+    assert!(e.modified(), "a setting is not a step but it is a change");
+    e.mark_saved();
+    set_title(&mut e, Some("Plan 2027"));
+    assert!(e.modified(), "a property is a change");
+    e.mark_saved();
+    set_language(&mut e, "fr");
+    assert!(e.modified(), "the language is a change");
+}
+
+#[test]
+fn a_setting_brought_back_to_its_saved_value_leaves_no_marker() {
+    let mut e = world();
+    set_grid(&mut e, true);
+    set_grid(&mut e, false);
+    assert!(!e.modified());
+}
+
+#[test]
+fn a_property_brought_back_to_its_saved_value_leaves_no_marker() {
+    let mut e = world();
+    set_title(&mut e, Some("Plan 2027"));
+    set_title(&mut e, None);
+    assert!(!e.modified());
+}
+
+#[test]
+fn the_language_brought_back_to_its_saved_value_leaves_no_marker() {
+    let mut e = world();
+    set_language(&mut e, "fr");
+    set_language(&mut e, "en");
+    // The saved document records no language: `en` is a change against nothing.
+    assert!(e.modified());
+    e.mark_saved();
+    set_language(&mut e, "fr");
+    assert!(e.modified());
+    set_language(&mut e, "en");
+    assert!(!e.modified(), "back to the language the last save left");
+}
+
+#[test]
+fn an_undo_back_to_the_saved_state_leaves_the_document_unmodified() {
+    let mut e = world();
+    drag(&mut e, (100.0, 200.0), (130.0, 200.0));
+    e.mark_saved();
+    drag(&mut e, (130.0, 200.0), (160.0, 200.0));
+    assert!(e.modified());
+    key(&mut e, "z", accel());
+    assert!(!e.modified(), "the undo went back to the saved depth");
+}
+
+#[test]
+fn an_undo_past_the_saved_state_modifies_again_and_a_redo_clears_it() {
+    let mut e = world();
+    drag(&mut e, (100.0, 200.0), (130.0, 200.0));
+    e.mark_saved();
+    drag(&mut e, (130.0, 200.0), (160.0, 200.0));
+    key(&mut e, "z", accel());
+    assert!(!e.modified());
+    key(&mut e, "z", accel());
+    assert!(
+        e.modified(),
+        "one step before the save is not the saved state"
+    );
+    key(
+        &mut e,
+        "z",
+        Mods {
+            accel: true,
+            shift: true,
+            ..mods()
+        },
+    );
+    assert!(!e.modified(), "the redo goes back to the saved state");
+}
+
+#[test]
+fn a_step_recorded_after_undoing_below_the_saved_state_keeps_the_document_modified() {
+    let mut e = world();
+    drag(&mut e, (100.0, 200.0), (130.0, 200.0));
+    drag(&mut e, (130.0, 200.0), (160.0, 200.0));
+    e.mark_saved();
+    key(&mut e, "z", accel());
+    key(&mut e, "z", accel());
+    assert!(e.modified());
+    drag(&mut e, (100.0, 200.0), (120.0, 200.0));
+    drag(&mut e, (120.0, 200.0), (140.0, 200.0));
+    assert!(
+        e.modified(),
+        "the saved state left the history when the redo stack was cleared"
+    );
+}
+
+#[test]
+fn every_delta_reports_the_modified_state() {
+    let mut e = world();
+    let d = e.full_delta();
+    assert!(!d.modified);
+    let d = drag_delta(&mut e, (100.0, 200.0), (130.0, 200.0));
+    assert!(d.modified);
+    e.mark_saved();
+    let d = e.take_delta();
+    assert!(!d.modified);
+}
+
+fn drag_delta(e: &mut Editor, from: (f64, f64), to: (f64, f64)) -> Delta {
+    down(e, from.0, from.1, mods());
+    moves(e, from, to);
+    up(e, to.0, to.1);
+    e.take_delta()
+}

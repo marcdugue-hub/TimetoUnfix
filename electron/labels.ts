@@ -16,6 +16,12 @@ export interface MenuLabels {
 	save: string
 	saveAs: string
 	close: string
+	/** The words of the dialogs about unsaved work (spec `i18n`, design D10). */
+	saveQuestion: string
+	dontSave: string
+	cancel: string
+	fileInUse: string
+	acknowledge: string
 	edit: string
 	undo: string
 	redo: string
@@ -47,6 +53,11 @@ export const LABELS: Record<'en' | 'fr', MenuLabels> = {
 		save: 'Save',
 		saveAs: 'Save As...',
 		close: 'Close Window',
+		saveQuestion: 'Do you want to save the changes?',
+		dontSave: "Don't Save",
+		cancel: 'Cancel',
+		fileInUse: 'This file is open in another window.',
+		acknowledge: 'OK',
 		edit: 'Edit',
 		undo: 'Undo',
 		redo: 'Redo',
@@ -76,6 +87,11 @@ export const LABELS: Record<'en' | 'fr', MenuLabels> = {
 		save: 'Enregistrer',
 		saveAs: 'Enregistrer sous…',
 		close: 'Fermer la fenêtre',
+		saveQuestion: 'Voulez-vous enregistrer les modifications ?',
+		dontSave: 'Ne pas enregistrer',
+		cancel: 'Annuler',
+		fileInUse: 'Ce fichier est ouvert dans une autre fenêtre.',
+		acknowledge: 'OK',
 		edit: 'Édition',
 		undo: 'Annuler',
 		redo: 'Rétablir',

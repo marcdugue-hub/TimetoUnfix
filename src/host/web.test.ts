@@ -74,6 +74,30 @@ describe('Web host', () => {
 		expect(page.title).toBe('unFIX board')
 	})
 
+	it('shows the modified state with a dot before the title', () => {
+		const page = { title: 'unFIX board' }
+		vi.stubGlobal('document', page)
+		const host = webHost()
+		host.setDocumentModified(true)
+		expect(page.title).toBe('• unFIX board')
+		// The dot comes first, before a title the page gave after the state was reported.
+		host.setDocumentTitle('Plan 2027')
+		expect(page.title).toBe('• Plan 2027 - unFIX board')
+		host.setDocumentModified(false)
+		expect(page.title).toBe('Plan 2027 - unFIX board')
+	})
+
+	it('keeps the dot of a state reported before the title of the document', () => {
+		const page = { title: 'unFIX board' }
+		vi.stubGlobal('document', page)
+		const host = webHost()
+		host.setDocumentTitle('Plan 2027')
+		host.setDocumentModified(true)
+		expect(page.title).toBe('• Plan 2027 - unFIX board')
+		host.setDocumentTitle(null)
+		expect(page.title).toBe('• unFIX board')
+	})
+
 	it('takes the language of the document and does nothing with it', () => {
 		// A browser has no application menu, and the `lang` attribute is already set by the page.
 		const host = webHost()

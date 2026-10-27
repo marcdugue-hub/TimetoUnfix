@@ -78,6 +78,9 @@ test.describe('Real macOS keys and menu (opt-in)', () => {
 			expect(await dialogs.counts()).toEqual({ save: 1, open: 1 })
 			expect((await readShapes(page)).length).toBe(after)
 		} finally {
+			// The duplicate left the document modified: closing the window asks, and the test is
+			// over, so the answer discards the work.
+			await dialogs.answerMessageBox(1)
 			await app.close()
 			await dialogs.dispose()
 		}

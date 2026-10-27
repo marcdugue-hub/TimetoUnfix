@@ -10,7 +10,16 @@ import {
 	selectedIds,
 	undo,
 } from '../e2e/helpers'
-import { expect, openThrough, press, savedShapes, test, writeDoc } from './helpers/session'
+import {
+	expect,
+	openThrough,
+	press,
+	readDoc,
+	savedShapes,
+	test,
+	titleOf,
+	writeDoc,
+} from './helpers/session'
 
 const A_OUTLINE = { x: 100, y: 200 }
 
@@ -119,6 +128,32 @@ test.describe('Saving under another name', () => {
 		// The first file is as it was, and the last Save asked nothing.
 		expect(new Uint8Array(await readFile(plan))).toEqual(before)
 		expect((await s.dialogs.counts()).save).toBe(1)
+	})
+
+	test('Desktop: Save As refuses the file of another window', async ({ start }) => {
+		const s = await start()
+		const plan = await writeDoc(s.dialogs.dir, 'plan.ttufx', {
+			document: { shapes: [base('A', 100, 100)] },
+		})
+		const other = await writeDoc(s.dialogs.dir, 'other.ttufx', {
+			document: { shapes: [base('B', 500, 100)] },
+		})
+		const first = await openThrough(s, s.page, plan)
+		await openThrough(s, first, other)
+		const before = await readDoc(plan)
+
+		await s.dialogs.answerSave(other)
+		await press(first, 'saveAs')
+
+		// The shell shows one message and writes nothing: neither file has moved.
+		await expect.poll(() => s.dialogs.messageCalls()).toHaveLength(1)
+		const [call] = await s.dialogs.messageCalls()
+		expect(call?.message).toBe('This file is open in another window.')
+		expect((await readDoc(other)).document.shapes[0]).toMatchObject({ id: 'B', x: 500 })
+		expect((await readDoc(plan)).document).toEqual(before.document)
+		// The window still goes by plan.ttufx, and the page raised no alert of its own.
+		await expect.poll(() => titleOf(s.app, first)).toBe('plan.ttufx - unFIX board')
+		await expect(first.getByRole('alert')).toHaveCount(0)
 	})
 
 	test('Desktop: Canceling Save As keeps the file of the window', async ({ start }) => {

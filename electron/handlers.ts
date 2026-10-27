@@ -1,6 +1,7 @@
 import { readFile, stat } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import {
+	app,
 	BrowserWindow,
 	dialog,
 	type IpcMainInvokeEvent,
@@ -17,10 +18,13 @@ import {
 	parseFile,
 	parseLanguage,
 	parseMode,
+	parseModified,
 	parseTitle,
 	parseUrl,
 } from './ipc'
+import { LABELS, menuLanguage } from './labels'
 import type { Tokens, Windows } from './registry'
+import { bringToFront } from './window'
 
 /** What the shell needs from the rest of the process: the windows' memory and how to open one. */
 export interface Shell {
@@ -47,6 +51,21 @@ function refuse(): never {
 	throw new Error('The call was refused')
 }
 
+/**
+ * The window this process holds for a path, when it is alive and is not `except` (the caller): a
+ * window the shell could focus, or nothing. A dead entry of the index is never used (design D4).
+ */
+function liveHolder(
+	windows: Windows,
+	path: string,
+	except: WebContents,
+): BrowserWindow | undefined {
+	const holder = windows.windowForPath(path)
+	if (!holder || holder === except) return undefined
+	const win = BrowserWindow.fromWebContents(holder as WebContents)
+	return win && !win.isDestroyed() ? win : undefined
+}
+
 function handle(
 	channel: string,
 	run: (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown,
@@ -70,6 +89,14 @@ export function registerIpc(shellState: Shell): void {
 			: await dialog.showOpenDialog(options)
 		const path = answer.filePaths[0]
 		if (answer.canceled || !path) return null
+		// A file that an open window already holds opens no second window (spec `desktop-shell`, "A
+		// file is open in at most one window"): that window comes to the front, and the page that
+		// asked gets nothing, exactly as a canceled dialog gives it (design D5).
+		const holder = liveHolder(windows, path, event.sender)
+		if (holder) {
+			bringToFront(holder)
+			return null
+		}
 		if ((await stat(path)).size > MAX_FILE_BYTES) throw new Error('The file is too large')
 		const bytes = new Uint8Array(await readFile(path))
 		return { name: basename(path), bytes, ref: tokens.issue(path) }
@@ -95,6 +122,28 @@ export function registerIpc(shellState: Shell): void {
 				: await dialog.showSaveDialog(options)
 			if (answer.canceled || !answer.filePath) return null
 			target = withExtension(answer.filePath)
+		}
+		// Save As never takes over the file of another window (spec `document-file`, design D6): the
+		// shell says so, attached to the window that asked, writes nothing, and answers the page's
+		// "canceled", so the document stays modified and no page alert is raised.
+		const held = liveHolder(windows, target, event.sender)
+		if (held) {
+			// The message speaks the language of the document of the window that asked (spec
+			// `i18n`, design D10): the shell remembers that language for the window.
+			const labels = LABELS[menuLanguage(app.getLocale(), windows.languageOf(event.sender))]
+			const options = {
+				type: 'warning' as const,
+				message: labels.fileInUse,
+				detail: basename(target),
+				buttons: [labels.acknowledge],
+				defaultId: 0,
+				cancelId: 0,
+				noLink: true,
+			}
+			const win = BrowserWindow.fromWebContents(event.sender)
+			if (win) await dialog.showMessageBox(win, options)
+			else await dialog.showMessageBox(options)
+			return null
 		}
 		await writeAtomic(target, file.bytes)
 		windows.setPath(event.sender, target)
@@ -139,6 +188,22 @@ export function registerIpc(shellState: Shell): void {
 		const title = parseTitle(rawTitle)
 		if (title === undefined) return
 		windows.setTitle(event.sender, title)
+		shellState.nameWindow(
+			event.sender,
+			windows.fileNameOf(event.sender),
+			windows.pathOf(event.sender),
+		)
+	})
+
+	// The modified state of the document (spec `desktop-shell`, "A modified window shows it in its
+	// title"): the shell remembers it for the window that asked and names that window again, with
+	// the dot. A value that is not a boolean changes nothing.
+	handle(CHANNELS.setDocumentModified, (event, rawModified) => {
+		const modified = parseModified(rawModified)
+		if (modified === undefined) return
+		windows.setModified(event.sender, modified)
+		// A close or a quit that pressed Save waits for this report (design D7).
+		windows.settleModified(event.sender, modified)
 		shellState.nameWindow(
 			event.sender,
 			windows.fileNameOf(event.sender),

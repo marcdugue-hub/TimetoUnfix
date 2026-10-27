@@ -17,6 +17,8 @@ const API = [
 	'saveFile',
 	// The language of the document (change `document-language`, design D4).
 	'setDocumentLanguage',
+	// The modified state of the document (change `window-lifecycle`, design D2).
+	'setDocumentModified',
 	// The title of the document (change `document-properties`, design D6).
 	'setDocumentTitle',
 ]
