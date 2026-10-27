@@ -95,7 +95,7 @@ another checkout: never test against another checkout's server, and never kill i
 
 ## 6. The words (`i18n`)
 
-- [ ] 6.1 Write the failing tests of "The Properties command and its dialog are translated" in
+- [x] 6.1 Write the failing tests of "The Properties command and its dialog are translated" in
       `e2e/i18n.spec.ts`, named exactly: "The Properties dialog follows the language", "The
       Properties button is named in both languages", "The description toolbar follows the language",
       "A property is not translated"; run the file and watch them fail, then complete the two
