@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto'
+import { resolve } from 'node:path'
 import type { MenuLanguage } from './labels'
 
 /** A document as the shell hands it to a window: the bytes of a file and its name. */
@@ -28,6 +29,12 @@ interface WindowRecord {
  */
 export class Windows {
 	private readonly records = new WeakMap<object, WindowRecord>()
+	/**
+	 * The path of a file to the open window that holds it (spec `desktop-shell`, "A file is open in
+	 * at most one window"; design D4). Keys are normalized with `resolve`, so two spellings of one
+	 * path cannot become two keys.
+	 */
+	private readonly byPath = new Map<string, object>()
 
 	private record(window: object): WindowRecord {
 		let record = this.records.get(window)
@@ -43,7 +50,23 @@ export class Windows {
 	}
 
 	setPath(window: object, path: string): void {
-		this.record(window).path = path
+		const record = this.record(window)
+		const next = resolve(path)
+		if (record.path !== undefined) this.byPath.delete(resolve(record.path))
+		record.path = next
+		this.byPath.set(next, window)
+	}
+
+	/** The window that holds a path, or nothing when no window does (or it has closed). */
+	windowForPath(path: string): object | undefined {
+		return this.byPath.get(resolve(path))
+	}
+
+	/** Drops what the shell remembered of a window: called when it closes (design D4). */
+	forget(window: object): void {
+		const record = this.records.get(window)
+		if (record?.path !== undefined) this.byPath.delete(resolve(record.path))
+		this.records.delete(window)
 	}
 
 	/** The name of the file of the window, for the title it falls back to. */
@@ -78,8 +101,8 @@ export class Windows {
 	prepare(window: object, file: HandedFile, path: string | undefined): void {
 		const record = this.record(window)
 		record.pending = file
-		record.path = path
 		record.fileName = file.name
+		if (path !== undefined) this.setPath(window, path)
 	}
 
 	/** The document the window was opened for, once; nothing for any later call. */

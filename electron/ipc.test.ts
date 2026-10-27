@@ -10,6 +10,7 @@ import {
 	parseFile,
 	parseLanguage,
 	parseMode,
+	parseModified,
 	parseRef,
 	parseTitle,
 	parseUrl,
@@ -198,5 +199,21 @@ describe('The channels of the preload and of the shell', () => {
 
 	it('has a channel for the language of the document', () => {
 		expect(CHANNELS.setDocumentLanguage).toBe('ttufx:set-document-language')
+	})
+
+	it('has a channel for the modified state of the document', () => {
+		expect(CHANNELS.setDocumentModified).toBe('ttufx:set-document-modified')
+	})
+})
+
+describe('parseModified', () => {
+	it('accepts the two states only', () => {
+		expect(parseModified(true)).toBe(true)
+		expect(parseModified(false)).toBe(false)
+	})
+
+	it('refuses anything else, which the caller ignores', () => {
+		for (const v of [undefined, null, 0, 1, 'true', 'false', '', {}, [], ['true']])
+			expect(parseModified(v), String(v)).toBeUndefined()
 	})
 })

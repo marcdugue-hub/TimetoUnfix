@@ -2,20 +2,20 @@
 
 ## 1. The saved revision marker in the core (`undo-redo`)
 
-- [ ] 1.1 Write the failing core tests first: in `crates/board-core/src/history.rs` the saved depth
+- [x] 1.1 Write the failing core tests first: in `crates/board-core/src/history.rs` the saved depth
       survives a record, an undo and a redo and is moved by `mark_saved`; in
       `crates/board-core/src/editor_tests.rs` the document is modified after a step, after a change of
       a setting, of a property and of the language, unmodified at a seed and at an open, unmodified
       after an undo back to the saved depth and modified again after an undo past it or a redo; run
       `npm run test:core` and watch them fail
-- [ ] 1.2 Implement design D1: the saved revision marker in `History`, the snapshot of the settings,
+- [x] 1.2 Implement design D1: the saved revision marker in `History`, the snapshot of the settings,
       the properties and the language in `Editor`, `Editor::modified()`, `Delta.modified` in every
       delta and in `full_delta()`, and `Board.mark_saved()` on the wasm binding; `npm run test:core`
       passes, and `crates/board-core/tests/layering.rs` still passes
 
 ## 2. The modified state in the page and the dot in the web title (`undo-redo`)
 
-- [ ] 2.1 Write the failing Playwright tests of "The document knows whether it has changed since it
+- [x] 2.1 Write the failing Playwright tests of "The document knows whether it has changed since it
       was saved" in `e2e/undo-redo.spec.ts`, named exactly: "A change marks the document as
       modified", "Saving clears the modified state", "Save As clears the modified state", "Opening a
       file starts unmodified", "Undoing back to the saved state clears the marker", "Undoing past the
@@ -23,27 +23,27 @@
       marks the document", "A setting brought back to its saved value leaves no marker", "A change of
       the language marks the document", "A change of the properties marks the document"; run
       `npx playwright test e2e/undo-redo.spec.ts --project=chromium` and watch them fail
-- [ ] 2.2 Write the failing Vitest tests of the two hosts: `src/host/web.test.ts` (the page title
+- [x] 2.2 Write the failing Vitest tests of the two hosts: `src/host/web.test.ts` (the page title
       with the dot, `setDocumentModified` before and after `setDocumentTitle`, and the dot cleared
       again) and a TypeScript assertion that the gateway publishes `state.modified`; run
       `npm run test:unit` and watch them fail
-- [ ] 2.3 Implement design D2 and D11: `HostAdapter.setDocumentModified(boolean)`, the web
+- [x] 2.3 Implement design D2 and D11: `HostAdapter.setDocumentModified(boolean)`, the web
       `applyTitle`, `UiState.modified` read from the delta, the gateway's report on change and at the
       end of every save attempt, and `board.mark_saved()` called only after the host confirms a
       write; the scenarios of 2.1 and the tests of 2.2 pass
-- [ ] 2.4 Run `npx playwright test e2e/undo-redo.spec.ts e2e/document-file.spec.ts
+- [x] 2.4 Run `npx playwright test e2e/undo-redo.spec.ts e2e/document-file.spec.ts
       e2e/document-properties.spec.ts e2e/i18n.spec.ts --project=chromium` and check that the marker
       changes no existing assertion (an unmodified document shows no dot)
 
 ## 3. The shell's words, its title rule and its path index, without a browser
 
-- [ ] 3.1 Write the failing Vitest tests: `electron/window.test.ts` (`titleFor` with the dot, with a
+- [x] 3.1 Write the failing Vitest tests: `electron/window.test.ts` (`titleFor` with the dot, with a
       document title, with a file, with neither), `electron/registry.test.ts` (the path index: set,
       move a window to another path, forget a closed window, two windows on two paths, one path
       never given twice), `electron/labels.test.ts` (the five new words in both tables) and
       `electron/ipc.test.ts` (the new channel in `CHANNELS` and in the preload's copy,
       `parseModified`); run `npm run test:unit` and watch them fail
-- [ ] 3.2 Implement design D3, D4 and D10: `titleFor(..., modified)`, the path index and `forget` in
+- [x] 3.2 Implement design D3, D4 and D10: `titleFor(..., modified)`, the path index and `forget` in
       `Windows`, the words `dontSave`, `cancel`, `saveQuestion`, `fileInUse`, `acknowledge` in both
       tables of `electron/labels.ts`, `CHANNELS.setDocumentModified` with `parseModified`, and the
       same list in `electron/preload.ts`; `npm run test:unit` passes

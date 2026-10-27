@@ -68,3 +68,25 @@ describe('titleFor', () => {
 		expect(titleFor('', undefined)).toBe(APP_TITLE)
 	})
 })
+
+describe('titleFor with a modified document', () => {
+	it('puts the dot before the title of the document', () => {
+		expect(titleFor('Plan 2027', 'plan.ttufx', true)).toBe('• Plan 2027 - unFIX board')
+	})
+
+	it('puts the dot before the name of the file when the document has no title', () => {
+		expect(titleFor(undefined, 'plan.ttufx', true)).toBe('• plan.ttufx - unFIX board')
+		expect(titleFor(null, 'other.ttufx', true)).toBe('• other.ttufx - unFIX board')
+	})
+
+	it('puts the dot before the name of the application alone', () => {
+		expect(titleFor(undefined, undefined, true)).toBe(`• ${APP_TITLE}`)
+		expect(titleFor(null, undefined, true)).toBe('• unFIX board')
+	})
+
+	it('composes exactly the same title without the dot', () => {
+		expect(titleFor('Plan 2027', 'plan.ttufx', false)).toBe('Plan 2027 - unFIX board')
+		expect(titleFor(undefined, 'plan.ttufx', false)).toBe('plan.ttufx - unFIX board')
+		expect(titleFor(undefined, undefined, false)).toBe(APP_TITLE)
+	})
+})

@@ -11,6 +11,7 @@ export const CHANNELS = {
 	initialFile: 'ttufx:initial-file',
 	openExternal: 'ttufx:open-external',
 	setDocumentTitle: 'ttufx:set-document-title',
+	setDocumentModified: 'ttufx:set-document-modified',
 	setDocumentLanguage: 'ttufx:set-document-language',
 }
 
@@ -63,6 +64,14 @@ export function parseUrl(value: unknown): string | null {
 export function parseTitle(value: unknown): string | null | undefined {
 	if (value === null) return null
 	return typeof value === 'string' && value.length <= MAX_TITLE_LENGTH ? value : undefined
+}
+
+/**
+ * The modified state of the document of a window (spec `desktop-shell`, "A modified window shows it
+ * in its title"): one of the two booleans, or `undefined` for a value the shell must ignore.
+ */
+export function parseModified(value: unknown): boolean | undefined {
+	return typeof value === 'boolean' ? value : undefined
 }
 
 /**

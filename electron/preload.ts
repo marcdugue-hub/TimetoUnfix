@@ -10,6 +10,7 @@ const CHANNELS = {
 	initialFile: 'ttufx:initial-file',
 	openExternal: 'ttufx:open-external',
 	setDocumentTitle: 'ttufx:set-document-title',
+	setDocumentModified: 'ttufx:set-document-modified',
 	setDocumentLanguage: 'ttufx:set-document-language',
 }
 
