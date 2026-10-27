@@ -44,7 +44,7 @@ The system SHALL draw the text of every shape that carries text — the label of
 
 ### Requirement: The font is chosen in a font sub-menu
 
-The system SHALL offer the font of a shape through one icon-only button, named in the language of the interface (see `i18n`), carrying `data-testid="text-font"` and exposing whether its list is open with `aria-expanded`. Pressing it SHALL open a popover list of five entries, in this order: System, Inter, Lora, Caveat and JetBrains Mono. Each entry SHALL be drawn in its own font with its name, SHALL carry `data-testid="font-system"` for System and `data-testid="font-<key>"` for the four others, SHALL have an accessible name and a tooltip in the language of the interface, and SHALL expose the current font with `aria-pressed`. The list SHALL carry `data-testid="font-menu"`, SHALL open on the side of the button that has room, as the grid of disc colors of `shape-toolbar` does, SHALL stay inside the board, and SHALL scroll vertically when the window is too short to show it. Pressing the button again, choosing an entry, or a press outside the list and the toolbar SHALL close it; a press outside SHALL then act as it would without the list. Escape SHALL close the list and nothing else: the shape SHALL stay selected, no tool SHALL be armed or disarmed and no undo step SHALL be added. Every entry SHALL be reachable and operable with the keyboard (Tab, then Enter or Space). Choosing an entry SHALL give the font to the whole shape at once and SHALL close the list; choosing the font the shape already has SHALL change nothing and SHALL add no undo step (see `undo-redo`).
+The system SHALL offer the font of a shape through one icon-only button, named in the language of the interface (see `i18n`), carrying `data-testid="text-font"` and exposing whether its list is open with `aria-expanded`. Pressing it SHALL open the font palette of "Every sub-menu of a toolbar opens in a secondary palette" in `shape-toolbar`, a list of five entries, in this order: System, Inter, Lora, Caveat and JetBrains Mono. Each entry SHALL be drawn in its own font with its name, SHALL carry `data-testid="font-system"` for System and `data-testid="font-<key>"` for the four others, SHALL have an accessible name and a tooltip in the language of the interface, and SHALL expose the current font with `aria-pressed`. The list SHALL carry `data-testid="font-palette"`, SHALL open above the toolbar that holds the button, below it when there is no room above, SHALL stay inside the board, and SHALL scroll vertically when the window is too short to show it. Pressing the button again, choosing an entry, or a press outside the palette and the toolbar SHALL close it; a press outside SHALL then act as it would without the palette. Escape SHALL close the palette and nothing else: the shape SHALL stay selected, no tool SHALL be armed or disarmed and no undo step SHALL be added, and the focus SHALL come back to the font button. Every entry SHALL be reachable and operable with the keyboard (Tab, then Enter or Space). Choosing an entry SHALL give the font to the whole shape at once and SHALL close the palette; choosing the font the shape already has SHALL change nothing and SHALL add no undo step (see `undo-redo`).
 
 #### Scenario: The font menu lists the five choices
 - **WHEN** a Post-it is selected and the user presses the font button
@@ -56,7 +56,7 @@ The system SHALL offer the font of a shape through one icon-only button, named i
 
 #### Scenario: Choosing an entry changes the whole shape
 - **WHEN** a Post-it holding "Plan" is selected and the user presses the font button then the Caveat entry
-- **THEN** the whole text is drawn in Caveat, the list is closed and the Post-it is still the only selected shape
+- **THEN** the whole text is drawn in Caveat, the palette is closed and the Post-it is still the only selected shape
 
 #### Scenario: The current font is marked
 - **WHEN** a Post-it whose font is Lora is selected and the user opens the font list
@@ -88,14 +88,14 @@ The system SHALL offer the font of a shape through one icon-only button, named i
 
 ### Requirement: The text color is chosen among the twelve swatches and Automatic
 
-The system SHALL offer the text color of a shape through one icon-only button, named in the language of the interface, carrying `data-testid="text-color"`, showing the current text color and exposing whether its palette is open with `aria-expanded`. Pressing it SHALL open a popover grid of an **Automatic** swatch followed by the twelve swatches of "The disc color is chosen among twelve swatches" in `shape-toolbar`, in four columns and in that order, with the same table, the same test ids (`color-automatic` for Automatic and `color-<hex without #>` for the twelve) and the same closing rules; the Automatic swatch SHALL be named "Automatic" in English and "Automatique" in French. A shape that holds no text color SHALL be drawn in the color of its kind: the white label of a Facilitation Crew and of a Capability Crew, the black label of every other Base, Turf, Crew and Forum, `#1f1f1f` for a Post-it and a free text (see `shape-icons` and `free-text`), and black for the name of an avatar. The text color SHALL apply to the whole text of the shape and to every paragraph, and SHALL be the color of the drawn text outside the edit mode as inside it; a link SHALL keep the color and the underline that `rich-text` gives it, whatever the text color. Choosing a swatch SHALL set the color of the selected shape and SHALL be one undo step (see `undo-redo`); choosing Automatic SHALL remove the color, which draws the color of the kind again, and SHALL also be one undo step when the shape held a color. Choosing the value the shape already holds SHALL change nothing and SHALL add no undo step. When the shape holds a color the palette does not offer (a file written by another version or by hand), no swatch SHALL be pressed, Automatic included, and the color SHALL be kept and drawn.
+The system SHALL offer the text color of a shape through one icon-only button, named in the language of the interface, carrying `data-testid="text-color"`, showing the current text color and exposing whether its palette is open with `aria-expanded`. Pressing it SHALL open the text color palette of "Every sub-menu of a toolbar opens in a secondary palette" in `shape-toolbar`: a grid of an **Automatic** swatch followed by the twelve swatches of "The disc color is chosen among twelve swatches" in `shape-toolbar`, in four columns and in that order, with the same table, the same test ids (`color-automatic` for Automatic and `color-<hex without #>` for the twelve), the same palette test id `color-palette`, and the same closing rules; the Automatic swatch SHALL be named "Automatic" in English and "Automatique" in French. A shape that holds no text color SHALL be drawn in the color of its kind: the white label of a Facilitation Crew and of a Capability Crew, the black label of every other Base, Turf, Crew and Forum, `#1f1f1f` for a Post-it and a free text (see `shape-icons` and `free-text`), and black for the name of an avatar. The text color SHALL apply to the whole text of the shape and to every paragraph, and SHALL be the color of the drawn text outside the edit mode as inside it; a link SHALL keep the color and the underline that `rich-text` gives it, whatever the text color. Choosing a swatch SHALL set the color of the selected shape, SHALL close the palette and SHALL be one undo step (see `undo-redo`); choosing Automatic SHALL remove the color, which draws the color of the kind again, SHALL close the palette, and SHALL also be one undo step when the shape held a color. Choosing the value the shape already holds SHALL change nothing and SHALL add no undo step. When the shape holds a color the palette does not offer (a file written by another version or by hand), no swatch SHALL be pressed, Automatic included, and the color SHALL be kept and drawn.
 
 #### Scenario: Automatic uses the color of the kind
 - **WHEN** the user types "A" in a Facilitation Crew and in a Platform Crew with no text color chosen
 - **THEN** the first label is drawn white and the second black
 
 #### Scenario: A swatch colors the whole text
-- **WHEN** a Post-it holding three paragraphs is selected and the user presses the Plum swatch of the text color menu
+- **WHEN** a Post-it holding three paragraphs is selected and the user presses the Plum swatch of the text color palette
 - **THEN** every paragraph is drawn `#7a487c`
 
 #### Scenario: Automatic restores the color of the kind
@@ -103,11 +103,11 @@ The system SHALL offer the text color of a shape through one icon-only button, n
 - **THEN** its label is drawn black again and the document holds no text color for the Crew
 
 #### Scenario: The current text color is marked
-- **WHEN** a shape whose text color is Plum is selected and the user opens the text color menu
+- **WHEN** a shape whose text color is Plum is selected and the user opens the text color palette
 - **THEN** the Plum swatch is the only one shown as pressed
 
 #### Scenario: Automatic is marked when there is no color
-- **WHEN** a shape with no text color is selected and the user opens the text color menu
+- **WHEN** a shape with no text color is selected and the user opens the text color palette
 - **THEN** the Automatic swatch is the only one shown as pressed
 
 #### Scenario: A link keeps its own color
@@ -116,15 +116,15 @@ The system SHALL offer the text color of a shape through one icon-only button, n
 
 #### Scenario: A color outside the palette keeps no swatch pressed
 - **WHEN** a `.ttufx` file whose Turf label holds the text color `#123456` is opened and the Turf is selected
-- **THEN** its label is drawn `#123456` and no swatch of the text color menu is pressed, Automatic included
+- **THEN** its label is drawn `#123456` and no swatch of the text color palette is pressed, Automatic included
 
 #### Scenario: The text color menu stays inside the board
-- **WHEN** the shape lies at the bottom edge of the board and the user opens the text color menu
+- **WHEN** the shape lies at the bottom edge of the board and the user opens the text color palette
 - **THEN** the whole grid is inside the board
 
 #### Scenario: The text color menu follows the language
-- **WHEN** the interface is in French and the user opens the text color menu, then switches to English
-- **THEN** the Automatic swatch is named "Automatique" then "Automatic", and the menu stays open
+- **WHEN** the interface is in French and the user opens the text color palette, then switches to English
+- **THEN** the Automatic swatch is named "Automatique" then "Automatic", and the palette stays open
 
 ### Requirement: The font and the color belong to the shape and not to its text
 
