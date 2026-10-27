@@ -2248,8 +2248,14 @@ test.describe('The document knows whether it has changed since it was saved', ()
 		await saveFile(page)
 		await drag(page, A_OUTLINE, { x: 130, y: 200 })
 		expect(await page.title()).toBe(MODIFIED)
+		const history = await readHistory(page)
 		await saveFile(page, 'saveAs')
 		expect(await page.title()).toBe(CLEAR)
+		// Save As is the Save command with another path: no step either, and undo still undoes.
+		expect(await readHistory(page)).toEqual(history)
+		await undo(page)
+		expect(await page.title()).toBe(MODIFIED)
+		expect((await readShape(page, 'A')).x).toBe(100)
 	})
 
 	test('Opening a file starts unmodified', async ({ page }) => {
