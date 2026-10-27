@@ -111,7 +111,16 @@ The system SHALL offer undo with Cmd+Z on macOS and Ctrl+Z elsewhere, and redo w
 
 ### Requirement: Selection, camera and settings are not undo steps
 
-Changing the selection, selecting every shape with the select-all shortcut (see `board-interaction`), moving the camera, arming or disarming a creation tool, switching the interface language, changing a document setting, and writing the title, the author or the description of the document in its Properties dialog (see `document-properties`) SHALL NOT be undo steps. Writing the properties SHALL leave the undo stack and the redo stack as they are, so that undo still reverts the last change to the shapes whatever the dialog wrote. Undo SHALL revert the last change to the shapes, whatever the user selected, viewed or armed since.
+Changing the selection, selecting every shape with the select-all shortcut (see `board-interaction`),
+moving the camera, arming or disarming a creation tool, switching the interface language, changing a
+document setting, and writing the title, the author or the description of the document in its
+Properties dialog (see `document-properties`) SHALL NOT be undo steps. Switching the language writes
+the language of the document (see `i18n` and `document-file`), which is a setting of the document and
+not a change to its shapes: it SHALL leave the undo stack and the redo stack as they are, and undo
+SHALL still revert the last change to the shapes whatever language the document now records. Writing
+the properties SHALL leave the undo stack and the redo stack as they are, so that undo still reverts
+the last change to the shapes whatever the dialog wrote. Undo SHALL revert the last change to the
+shapes, whatever the user selected, viewed or armed since.
 
 #### Scenario: Selection changes are skipped
 - **WHEN** the user drags a Base, then clicks another Base, then clicks empty canvas, and presses undo once
@@ -147,7 +156,11 @@ Changing the selection, selecting every shape with the select-all shortcut (see 
 
 #### Scenario: Switching the language is skipped
 - **WHEN** the user drags a Base, switches the interface language, and presses undo once
-- **THEN** the Base is back at its position from before the drag and the language is unchanged
+- **THEN** the Base is back at its position from before the drag and the document still records the language that was chosen
+
+#### Scenario: Switching the language keeps the redo stack
+- **WHEN** the user drags a Base, undoes the drag, switches the interface language, and presses redo once
+- **THEN** the Base is back where the drag left it and the document records the language that was chosen
 
 #### Scenario: Select all is not an undo step
 - **WHEN** the user drags a Base, presses the select-all shortcut, and presses undo once
