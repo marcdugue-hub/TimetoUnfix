@@ -185,7 +185,8 @@ test.describe('The interface speaks French or English', () => {
 	})
 })
 
-test.describe('A document brings its language to its window', () => {
+// The scenarios of the same requirement that open a file: a second block, for its own locales.
+test.describe('The interface speaks French or English', () => {
 	test.describe('with a French locale', () => {
 		test.use({ locale: 'fr-FR' })
 
