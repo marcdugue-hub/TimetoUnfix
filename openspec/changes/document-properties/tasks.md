@@ -74,14 +74,14 @@ another checkout: never test against another checkout's server, and never kill i
 
 ## 4. The properties in the file (`document-file`)
 
-- [ ] 4.1 Write the failing tests of "The properties of the document travel in the file" in
+- [x] 4.1 Write the failing tests of "The properties of the document travel in the file" in
       `e2e/document-file.spec.ts`, named exactly: "The title and the author reach the manifest",
       "The description travels in document.json", "A document without a description writes no
       field", "The description is copied into the README", "The properties survive a save and an
       open", "A file without properties opens without them", "Saving the properties is repeatable";
       read the archives with `e2e/helpers/files.ts` (`readTtufx`, `buildTtufx`, `manifestOf`);
       run the file and watch them fail
-- [ ] 4.2 Make them pass (the codec of 1.2, the dialog of 3.2 and the save path as they are), then
+- [x] 4.2 Make them pass (the codec of 1.2, the dialog of 3.2 and the save path as they are), then
       run `npx playwright test e2e/document-file.spec.ts --project=chromium` green
 
 ## 5. The description is a text (`rich-text`)

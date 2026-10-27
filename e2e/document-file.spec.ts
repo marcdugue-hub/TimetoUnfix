@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import type { Document } from '../src/core-pkg/board'
 import {
+	applyProperties,
 	bar,
 	base,
 	boxOf,
@@ -30,10 +31,16 @@ import {
 	openFileUnanswered,
 	openFillPalette,
 	openPostItColorPalette,
+	openProperties,
 	outlineOf,
 	part,
 	postIt,
 	press,
+	pressEscape,
+	propertiesAuthor,
+	propertiesDescription,
+	propertiesFormat,
+	propertiesTitle,
 	readAssets,
 	readCamera,
 	readDocument,
@@ -51,6 +58,7 @@ import {
 	seedAsset,
 	selectedIds,
 	setCamera,
+	setProperties,
 	sha256,
 	textBox,
 	textBoxOf,
@@ -58,6 +66,7 @@ import {
 	textPoint,
 	turf,
 	turnedCenterOf,
+	typeDescription,
 	undo,
 	watchClipboard,
 	wheel,
@@ -1906,5 +1915,91 @@ test.describe('The fill of a Post-it travels in the file', () => {
 		const b = await saveFile(page)
 		expect(Buffer.from(a.bytes).equals(Buffer.from(b.bytes))).toBe(true)
 		expect(readTtufx(a.bytes).document.shapes[0]).toMatchObject({ fill: '#bfdcf5' })
+	})
+})
+
+// ------------------------------------ the properties of the document (document-properties)
+
+test.describe('The properties of the document travel in the file', () => {
+	test.beforeEach(async ({ page }) => {
+		await fresh(page)
+	})
+
+	test('The title and the author reach the manifest', async ({ page }) => {
+		await setProperties(page, { title: 'Plan 2027', author: 'Alice' })
+		const { manifest } = readTtufx((await saveFile(page)).bytes)
+		expect(manifest.title).toBe('Plan 2027')
+		expect(manifest.author).toBe('Alice')
+	})
+
+	test('The description travels in document.json', async ({ page }) => {
+		await setProperties(page, { description: 'La revue de mars' })
+		const { document } = readTtufx((await saveFile(page)).bytes)
+		expect(document.description).toBe('La revue de mars')
+		// No shape of the document holds that text.
+		expect(document.shapes.every((s) => !(s.text ?? '').includes('La revue'))).toBe(true)
+		// In the format of a text: the bold marker of "mars", written by the toolbar of the dialog.
+		await openProperties(page)
+		await typeDescription(page, 'La revue de mars')
+		for (let i = 0; i < 4; i++) await page.keyboard.press('Shift+ArrowLeft')
+		await propertiesFormat(page, 'bold').click()
+		await applyProperties(page)
+		const second = readTtufx((await saveFile(page)).bytes)
+		expect(second.document.description).toBe('La revue de **mars**')
+	})
+
+	test('A document without a description writes no field', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100)] })
+		// Apply without typing a word: nothing is invented.
+		await openProperties(page)
+		await applyProperties(page)
+		const file = readTtufx((await saveFile(page)).bytes)
+		expect(file.document).not.toHaveProperty('description')
+		expect(file.manifest).not.toHaveProperty('author')
+		expect(file.manifest).not.toHaveProperty('title')
+	})
+
+	test('The description is copied into the README', async ({ page }) => {
+		await setProperties(page, { description: 'La revue de mars' })
+		const { readme } = readTtufx((await saveFile(page)).bytes)
+		expect(readme).toContain('## Description')
+		expect(readme).toContain('La revue de mars')
+	})
+
+	test('The properties survive a save and an open', async ({ page }) => {
+		await setProperties(page, { title: 'Plan 2027', author: 'Alice' })
+		await openProperties(page)
+		await typeDescription(page, 'La revue de mars')
+		for (let i = 0; i < 4; i++) await page.keyboard.press('Shift+ArrowLeft')
+		await propertiesFormat(page, 'bold').click()
+		await applyProperties(page)
+		const saved = await saveFile(page)
+		const opened = await openFile(page, saved.bytes, saved.name)
+		await expect(alert(opened)).toHaveCount(0)
+		await openProperties(opened)
+		await expect(propertiesTitle(opened)).toHaveValue('Plan 2027')
+		await expect(propertiesAuthor(opened)).toHaveValue('Alice')
+		await expect(propertiesDescription(opened).locator('strong')).toHaveText('mars')
+	})
+
+	test('A file without properties opens without them', async ({ page }) => {
+		const opened = await openFile(page, buildTtufx({ document: { shapes: [] } }), 'plain.ttufx')
+		await expect(alert(opened)).toHaveCount(0)
+		await openProperties(opened)
+		await expect(propertiesTitle(opened)).toHaveValue('')
+		await expect(propertiesAuthor(opened)).toHaveValue('')
+		await expect(propertiesDescription(opened)).toHaveText('')
+		await pressEscape(opened)
+		const saved = readTtufx((await saveFile(opened)).bytes)
+		expect(saved.manifest).not.toHaveProperty('author')
+		expect(saved.manifest).not.toHaveProperty('title')
+		expect(saved.document).not.toHaveProperty('description')
+	})
+
+	test('Saving the properties is repeatable', async ({ page }) => {
+		await setProperties(page, { title: 'Plan 2027', author: 'Alice', description: 'Bonjour' })
+		const a = await saveFile(page)
+		const b = await saveFile(page)
+		expect(Buffer.from(a.bytes).equals(Buffer.from(b.bytes))).toBe(true)
 	})
 })
