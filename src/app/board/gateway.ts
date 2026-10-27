@@ -108,14 +108,21 @@ export interface ShapeSession {
 
 /**
  * The only selected Post-it or free text, while its text toolbar is shown (spec `post-it` and
- * `free-text`): its id, its font and text colour (or none), the colour of its kind and where it is
- * on the board in screen pixels.
+ * `free-text`): its id, its font and text colour (or none), the colour of its kind, the fill of a
+ * Post-it (or none) with the colour its kind gives when it holds none, whether its kind takes a
+ * fill from the shape, and where it is on the board in screen pixels.
  */
 export interface TextSession {
 	id: string
 	font: string | undefined
 	textColor: string | undefined
 	automaticColor: string
+	/** The fill the shape holds, or `undefined` for the default colour of its kind. */
+	fill: string | undefined
+	/** The colour the palette draws its first swatch with: the fill of the definition. */
+	defaultFill: string | undefined
+	/** True when the kind takes a fill from its shape: only a Post-it shows the Color sub-menu. */
+	fillable: boolean
 	anchor: { x: number; y: number; w: number; h: number }
 }
 
@@ -658,6 +665,11 @@ export class BoardGateway {
 		this.send({ type: 'setBaseKind', kind, t: performance.now() })
 	}
 
+	/**
+	 * The fill of the only selected shape whose kind takes one from the shape (spec `post-it`,
+	 * base-toolbar): the fill of a Base and the colour of a Post-it. `undefined` gives the shape
+	 * back its default (no fill for a Base, the yellow of its kind for a Post-it).
+	 */
 	setFill(fill: string | undefined): void {
 		this.send({ type: 'setFill', fill, t: performance.now() })
 	}
@@ -1012,6 +1024,12 @@ export class BoardGateway {
 		const font = data?.font
 		const textColor = data?.textColor
 		const automaticColor = def.text?.color ?? '#1f1f1f'
+		// The fill of a Post-it is a choice of the shape over the colour of its kind; a free text
+		// has no fill at all, so it shows no Color button (postit-colors, design D6).
+		const fillable = def.style.fillSource !== 'kind'
+		const fill = fillable ? data?.fill : undefined
+		const defaultFill =
+			def.style.fillSource === 'shapeOrKind' ? (def.style.fill ?? undefined) : undefined
 		const anchor = screenAnchor(o, c)
 		const last = this.lastText
 		if (
@@ -1020,13 +1038,25 @@ export class BoardGateway {
 			last.font === font &&
 			last.textColor === textColor &&
 			last.automaticColor === automaticColor &&
+			last.fill === fill &&
+			last.defaultFill === defaultFill &&
+			last.fillable === fillable &&
 			last.anchor.x === anchor.x &&
 			last.anchor.y === anchor.y &&
 			last.anchor.w === anchor.w &&
 			last.anchor.h === anchor.h
 		)
 			return last
-		this.lastText = { id: o.id, font, textColor, automaticColor, anchor }
+		this.lastText = {
+			id: o.id,
+			font,
+			textColor,
+			automaticColor,
+			fill,
+			defaultFill,
+			fillable,
+			anchor,
+		}
 		return this.lastText
 	}
 

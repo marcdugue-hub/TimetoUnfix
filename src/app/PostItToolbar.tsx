@@ -10,17 +10,19 @@ import type { Key } from '../i18n'
 import type { TextSession } from './board/gateway'
 import { ColorPalette } from './ColorPalette'
 import { FontPalette } from './FontPalette'
+import { PostItColorPalette } from './PostItColorPalette'
 import { clearOfZoomCluster } from './zoom'
 
 interface Props {
 	session: TextSession
 	t: (key: Key) => string
+	onFill: (fill: string | undefined) => void
 	onFont: (font: string | undefined) => void
 	onTextColor: (color: string | undefined) => void
 }
 
 /** The sub-menus of the bar: at most one of them is open (`sub-palettes`, design D2). */
-type OpenPalette = 'font' | 'text' | null
+type OpenPalette = 'color' | 'font' | 'text' | null
 
 const MARGIN = 8
 /**
@@ -48,12 +50,14 @@ const BAR: CSSProperties = {
 /**
  * The text toolbar of a selected Post-it or free text (spec `post-it` and `free-text`, design D8):
  * above the shape, or below it when there is no room, 12 screen pixels away from its edge, in
- * screen pixels so that its size does not follow the zoom, and kept inside the board. It holds the
- * Font and the Text color sub-menus and nothing else; the two kinds share it, and each sub-menu
- * opens in the secondary palette of `sub-palettes`. It decides no rule: a choice sends one command
- * to the gateway and the core makes the one history entry.
+ * screen pixels so that its size does not follow the zoom, and kept inside the board. It holds, for
+ * a Post-it, the Color sub-menu of its six colours, then the Font and the Text color sub-menus, and
+ * nothing else; a free text keeps the two sub-menus of its text, because only a Post-it takes a
+ * fill from its shape (postit-colors, design D6). Each sub-menu opens in the secondary palette of
+ * `sub-palettes`. It decides no rule: a choice sends one command to the gateway and the core makes
+ * the one history entry.
  */
-export function PostItToolbar({ session, t, onFont, onTextColor }: Props) {
+export function PostItToolbar({ session, t, onFill, onFont, onTextColor }: Props) {
 	const { anchor } = session
 	const ref = useRef<HTMLDivElement>(null)
 	const [palette, setPalette] = useState<OpenPalette>(null)
@@ -107,6 +111,19 @@ export function PostItToolbar({ session, t, onFont, onTextColor }: Props) {
 			data-text-toolbar=""
 			style={BAR}
 		>
+			{session.fillable && (
+				<PostItColorPalette
+					value={session.fill}
+					defaultFill={session.defaultFill}
+					label={t('postIt.color')}
+					paletteLabel={t('postIt.colors')}
+					t={t}
+					open={palette === 'color'}
+					onToggle={toggle('color')}
+					onClose={close}
+					onChoose={onFill}
+				/>
+			)}
 			<FontPalette
 				value={session.font}
 				label={t('text.font')}
