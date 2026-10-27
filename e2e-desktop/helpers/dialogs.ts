@@ -58,6 +58,8 @@ interface State {
 	messageAnswers: number[]
 	/** The message boxes still waiting for an answer, in the order they were shown. */
 	messageWaiting: ((answer: number) => void)[]
+	/** The file every call is written to, so that a later query reads the same calls. */
+	record: string
 }
 
 declare global {
@@ -71,12 +73,87 @@ declare global {
  * `dialog` module, as decision 0017 measured). A dialog with no answer queued is canceled, and is
  * still counted; a message box waits for its answer. Every call is also written to a file, which
  * the test can still read once the application has quit (a test of the Quit command).
+ *
+ * `launch` installs the stub for every test, so that closing the app always finds an answer; a
+ * later call keeps the installed stub and its answers, and only gives another reader.
  */
 export async function stubDialogs(app: ElectronApplication): Promise<Dialogs> {
 	const root = await mkdtemp(join(tmpdir(), 'ttufx-desktop-'))
 	const dir = join(root, 'files')
 	await mkdir(dir)
-	const record = join(root, 'dialogs.json')
+	const record = await app.evaluate(
+		({ dialog }, target) => {
+			// The main process keeps its own `require` here; Playwright's evaluate context has none.
+			const main = process as unknown as {
+				mainModule: { require(id: string): typeof import('node:fs') }
+			}
+			const { writeFileSync } = main.mainModule.require('node:fs')
+			const installed = globalThis.__ttufxDialogs
+			if (installed) return installed.record
+			const state: State = {
+				open: [],
+				save: [],
+				message: [],
+				openAnswers: [],
+				saveAnswers: [],
+				messageAnswers: [],
+				messageWaiting: [],
+				record: target,
+			}
+			globalThis.__ttufxDialogs = state
+			const write = () =>
+				writeFileSync(
+					state.record,
+					JSON.stringify({ open: state.open, save: state.save, message: state.message }),
+				)
+			const describe = (args: unknown[]): DialogCall => {
+				const options = (args.length > 1 ? args[1] : args[0]) as Record<string, unknown> | undefined
+				return {
+					attached: args.length > 1 && args[0] != null,
+					title: options?.title as string | undefined,
+					defaultPath: options?.defaultPath as string | undefined,
+					filters: options?.filters as DialogCall['filters'],
+					properties: options?.properties as string[] | undefined,
+				}
+			}
+			const d = dialog as unknown as Record<string, unknown>
+			d.showOpenDialog = async (...args: unknown[]) => {
+				state.open.push(describe(args))
+				write()
+				const answer = state.openAnswers.shift() ?? null
+				return { canceled: answer === null, filePaths: answer === null ? [] : [answer] }
+			}
+			d.showSaveDialog = async (...args: unknown[]) => {
+				state.save.push(describe(args))
+				write()
+				const answer = state.saveAnswers.shift() ?? null
+				return { canceled: answer === null, filePath: answer ?? undefined }
+			}
+			d.showMessageBox = async (...args: unknown[]) => {
+				const options = (args.length > 1 ? args[1] : args[0]) as Record<string, unknown> | undefined
+				state.message.push({
+					attached: args.length > 1 && args[0] != null,
+					type: options?.type as string | undefined,
+					message: options?.message as string | undefined,
+					detail: options?.detail as string | undefined,
+					buttons: options?.buttons as string[] | undefined,
+					defaultId: options?.defaultId as number | undefined,
+					cancelId: options?.cancelId as number | undefined,
+					noLink: options?.noLink as boolean | undefined,
+				})
+				write()
+				const queued = state.messageAnswers.shift()
+				const response =
+					queued ??
+					(await new Promise<number>((resolve) => {
+						state.messageWaiting.push(resolve)
+					}))
+				return { response, checkboxChecked: false }
+			}
+			return target
+		},
+		join(root, 'dialogs.json'),
+	)
 	const read = async (): Promise<Pick<State, 'open' | 'save' | 'message'>> => {
 		try {
 			return JSON.parse(await readFile(record, 'utf8'))
@@ -84,72 +161,6 @@ export async function stubDialogs(app: ElectronApplication): Promise<Dialogs> {
 			return { open: [], save: [], message: [] }
 		}
 	}
-	await app.evaluate(({ dialog }, target) => {
-		// The main process keeps its own `require` here; Playwright's evaluate context has none.
-		const main = process as unknown as {
-			mainModule: { require(id: string): typeof import('node:fs') }
-		}
-		const { writeFileSync } = main.mainModule.require('node:fs')
-		const state: State = {
-			open: [],
-			save: [],
-			message: [],
-			openAnswers: [],
-			saveAnswers: [],
-			messageAnswers: [],
-			messageWaiting: [],
-		}
-		globalThis.__ttufxDialogs = state
-		const write = () =>
-			writeFileSync(
-				target,
-				JSON.stringify({ open: state.open, save: state.save, message: state.message }),
-			)
-		const describe = (args: unknown[]): DialogCall => {
-			const options = (args.length > 1 ? args[1] : args[0]) as Record<string, unknown> | undefined
-			return {
-				attached: args.length > 1 && args[0] != null,
-				title: options?.title as string | undefined,
-				defaultPath: options?.defaultPath as string | undefined,
-				filters: options?.filters as DialogCall['filters'],
-				properties: options?.properties as string[] | undefined,
-			}
-		}
-		const d = dialog as unknown as Record<string, unknown>
-		d.showOpenDialog = async (...args: unknown[]) => {
-			state.open.push(describe(args))
-			write()
-			const answer = state.openAnswers.shift() ?? null
-			return { canceled: answer === null, filePaths: answer === null ? [] : [answer] }
-		}
-		d.showSaveDialog = async (...args: unknown[]) => {
-			state.save.push(describe(args))
-			write()
-			const answer = state.saveAnswers.shift() ?? null
-			return { canceled: answer === null, filePath: answer ?? undefined }
-		}
-		d.showMessageBox = async (...args: unknown[]) => {
-			const options = (args.length > 1 ? args[1] : args[0]) as Record<string, unknown> | undefined
-			state.message.push({
-				attached: args.length > 1 && args[0] != null,
-				type: options?.type as string | undefined,
-				message: options?.message as string | undefined,
-				detail: options?.detail as string | undefined,
-				buttons: options?.buttons as string[] | undefined,
-				defaultId: options?.defaultId as number | undefined,
-				cancelId: options?.cancelId as number | undefined,
-				noLink: options?.noLink as boolean | undefined,
-			})
-			write()
-			const queued = state.messageAnswers.shift()
-			const response =
-				queued ??
-				(await new Promise<number>((resolve) => {
-					state.messageWaiting.push(resolve)
-				}))
-			return { response, checkboxChecked: false }
-		}
-	}, record)
 	return {
 		dir,
 		answerOpen: (...paths) =>

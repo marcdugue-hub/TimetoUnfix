@@ -1,14 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import {
-	app,
-	BrowserWindow,
-	dialog,
-	protocol,
-	screen,
-	session,
-	type WebContents,
-} from 'electron'
+import { app, BrowserWindow, dialog, protocol, screen, session, type WebContents } from 'electron'
 import { CSP } from './csp'
 import { registerIpc } from './handlers'
 import { APP_ORIGIN, hookAllowed, startUrl } from './hook'

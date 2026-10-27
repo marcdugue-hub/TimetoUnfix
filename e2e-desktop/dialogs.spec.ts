@@ -49,7 +49,9 @@ test.describe('Save and Open use the native dialogs of the shell', () => {
 		expect(s.app.windows()).toHaveLength(1)
 		expect(await readDocument(s.page)).toEqual(before.doc)
 		expect(await readHistory(s.page)).toEqual(before.history)
-		expect(await titleOf(s.app, s.page)).toBe('unFIX board')
+		// The shape created before the canceled dialogs still modifies the document, so the title
+		// carries the dot of `undo-redo`.
+		expect(await titleOf(s.app, s.page)).toBe('• unFIX board')
 		// The window still has no file: a Save asks where again.
 		await press(s.page, 'save')
 		await expect.poll(() => s.dialogs.counts()).toEqual({ open: 1, save: 2 })

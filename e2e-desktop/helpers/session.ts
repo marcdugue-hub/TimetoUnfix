@@ -37,7 +37,9 @@ export const test = base.extend<{ start: (opts?: StartOptions) => Promise<Sessio
 		for (const s of sessions) {
 			// The test is over. Closing the application closes its windows, and a modified document
 			// asks before it goes: the answers discard it, so that the fixture always removes the
-			// app, whatever the test left open.
+			// app, whatever the test left open (spec `desktop-shell`, "Closing a modified window
+			// asks"). The stub of `launch` is replaced whenever a test reads the dialogs, so the
+			// answers are queued here, on the stub the session actually holds.
 			await s.dialogs.answerMessageBox(...Array<number>(32).fill(DONT_SAVE)).catch(() => undefined)
 			await s.app.close().catch(() => undefined)
 			await s.dialogs.dispose()

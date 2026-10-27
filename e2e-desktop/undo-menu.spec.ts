@@ -152,6 +152,9 @@ test.describe('Undo and redo work from the menu and the keyboard', () => {
 			expect(await readHistory(page)).toEqual(history)
 			expect(await readShapes(page)).toEqual(shapes)
 		} finally {
+			// The drag left the document modified: closing the window asks (spec `desktop-shell`),
+			// and the test is over, so the answer discards the work.
+			await dialogs.answerMessageBox(1)
 			await app.close()
 			await dialogs.dispose()
 		}
