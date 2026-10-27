@@ -44,7 +44,9 @@ import {
 	seed,
 	selectedIds,
 	setCamera,
+	textBoxOf,
 	textColorOf,
+	textPoint,
 	toScreen,
 	turf,
 	undo,
@@ -1640,12 +1642,26 @@ test.describe('A copy keeps the text box', () => {
 		const copyId = (await selectedIds(page))[0]
 		if (!copyId) throw new Error('the duplicate is not selected')
 		expect(copyId).not.toBe('C')
-		const copy = await readShape(page, copyId)
-		const textAt = { x: copy.x + 200, y: copy.y + 20 }
+		const textAt = await textPoint(page, copyId)
 		await click(page, textAt)
 		await drag(page, textAt, { x: textAt.x + 40, y: textAt.y })
 		expect((await readShape(page, copyId)).textBox).toBeDefined()
 		expect((await readShape(page, 'C')).textBox).toBeUndefined()
+		// The original still hugs its own text: its box is the tight box, not the one of the copy.
+		// The copy lies on the original, so it is moved away first (its box selection cleared).
+		await page.keyboard.press('Escape')
+		const copy = await readShape(page, copyId)
+		const grab = { x: copy.x + 10, y: copy.y + 40 }
+		await drag(page, grab, { x: grab.x, y: grab.y + 120 })
+		await click(page, { x: 150, y: 130 })
+		expect(await selectedIds(page)).toEqual(['C'])
+		await click(page, await textPoint(page, 'C'))
+		const box = (await textBoxOf(page)).document
+		if (!box) throw new Error('the original has no box')
+		const copyBox = await readShape(page, copyId)
+		expect(copyBox.textBox).toBeDefined()
+		expect(box.w).toBeLessThan(400)
+		expect(box.x).toBeCloseTo(104, 3)
 	})
 
 	test('A shape with no text box copies as none', async ({ page }) => {
@@ -1665,6 +1681,14 @@ test.describe('A copy keeps the text box', () => {
 		const label = part(page, pasted?.id ?? '', 'label')
 		expect(Number(await label.getAttribute('x'))).toBeCloseTo(100, 6)
 		expect(Number(await label.getAttribute('y'))).toBeCloseTo(50, 6)
+		// It hugs its own text where it is pasted: no box was copied, and the tight box is drawn.
+		if (!pasted) throw new Error('no copy was pasted')
+		await click(page, { x: pasted.x + pasted.w / 2, y: pasted.y + pasted.h / 2 })
+		expect(await selectedIds(page)).toEqual([pasted.id])
+		await click(page, await textPoint(page, pasted.id))
+		const box = (await textBoxOf(page)).document
+		if (!box) throw new Error('the pasted Base has no box')
+		expect(box.w).toBeLessThan(216)
 	})
 })
 

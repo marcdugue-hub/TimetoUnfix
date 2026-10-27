@@ -3,7 +3,9 @@
 //! reads. No rule names the avatar: a kind is an avatar because its definition has the part, and
 //! its name is hit because its text is placed below the shape.
 
-use board_model::{Avatar, KindId, Shape, ShapeId, TextAlign, TextBox, TextPlacement, definition};
+use std::collections::BTreeSet;
+
+use board_model::{Avatar, Shape, ShapeId, TextAlign, TextBox, TextPlacement, definition};
 
 use super::{Editor, Gesture};
 use crate::geometry::{BoxSpec, Poly, Pt, distance_to_outline, point_in_convex, rect_polygon};
@@ -18,22 +20,51 @@ fn box_key(text_box: Option<TextBox>) -> String {
     }
 }
 
-/// The size the page reported for the drawn text of a shape, the text it measured and the font it
-/// measured it in. It is used only while the shape still has that text and that font.
+/// The size the page reported for the drawn text of a shape, the text it measured, the font it
+/// measured it in and the size of the shape at the measure. It is used only while the shape still
+/// has that text, that font and that size.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct Extent {
     text: String,
     /// The font key of the shape at the measure, or `None` for the system font.
     font: Option<String>,
+    /// The width and the height of the shape at the measure: a resize fits its text again, so the
+    /// tight box of a label hugs another layout.
+    shape: (f64, f64),
     w: f64,
     h: f64,
 }
 
-/// True when the text of the kind is drawn outside its box, so that the page measures it.
-fn asks_extent(kind: &KindId) -> bool {
-    definition(kind)
-        .and_then(|d| d.text)
-        .is_some_and(|t| matches!(t.placement, TextPlacement::Below { .. }))
+impl Editor {
+    /// True when the editor needs the measure of the drawn text of a shape (design D4): the name of
+    /// an avatar, always, because it is the hit area of the name; the label of the **only selected**
+    /// shape, because its tight box is the outline, the handles, the hit test and the seed of the
+    /// first gesture. A label whose box the user stored needs no measure.
+    fn wants_extent(&self, s: &Shape) -> bool {
+        let Some(spec) = definition(&s.kind).and_then(|d| d.text) else {
+            return false;
+        };
+        if s.text.as_deref().is_none_or(str::is_empty) {
+            return false;
+        }
+        match spec.placement {
+            TextPlacement::Below { .. } => true,
+            TextPlacement::Inside => {
+                textbox::storable(s)
+                    && s.text_box.is_none()
+                    && self.selection.len() == 1
+                    && self.selection[0] == s.id
+            }
+        }
+    }
+
+    /// The measured rectangle of the drawn text of a shape, when the page reported it for the shape
+    /// as it is now. Session state, never a record.
+    pub(super) fn extent_of(&self, s: &Shape) -> Option<(f64, f64)> {
+        let x = self.extents.get(&s.id)?;
+        (x.text == s.text.clone().unwrap_or_default() && x.font == s.font && x.shape == (s.w, s.h))
+            .then_some((x.w, x.h))
+    }
 }
 
 impl Editor {
@@ -87,8 +118,8 @@ impl Editor {
     }
 
     /// Keeps the reply of the page about the drawn text of a shape. It is ignored for a shape that
-    /// is not there, for a kind that does not ask, for a text that is not the current one, and for
-    /// a size that is not a size.
+    /// is not there, for a shape the editor does not ask about, for a text that is not the current
+    /// one, and for a size that is not a size.
     pub(super) fn text_extent(&mut self, id: &str, text: &str, w: f64, h: f64) {
         if !(w.is_finite() && h.is_finite() && w > 0.0 && h > 0.0) {
             return;
@@ -97,7 +128,7 @@ impl Editor {
         let Some(shape) = self.doc.find(&id) else {
             return;
         };
-        if !asks_extent(&shape.kind) || shape.text.as_deref() != Some(text) {
+        if !self.wants_extent(shape) || shape.text.as_deref() != Some(text) {
             return;
         }
         self.extents.insert(
@@ -105,15 +136,18 @@ impl Editor {
             Extent {
                 text: text.to_owned(),
                 font: shape.font.clone(),
+                shape: (shape.w, shape.h),
                 w,
                 h,
             },
         );
     }
 
-    /// Settles the extents after a step and returns the shapes the page must measure. An extent
-    /// is dropped with its shape and when the text it was measured for, or the font, is gone; a
-    /// shape is listed once for each text and font it has (a font change gives a new width).
+    /// Settles the extents after a step and returns the shapes the page must measure. An extent is
+    /// dropped with its shape, when the text, the font or the size of the shape it was measured for
+    /// is gone, and when the shape gains a text box. A shape is listed once for each text, font and
+    /// size it has (a resize fits its label again). The only selected shape is looked at even when
+    /// it did not change, since a label is measured only while it is the only selected one.
     pub(super) fn settle_extents(
         &mut self,
         changed: &[Shape],
@@ -124,29 +158,40 @@ impl Editor {
             self.asked.remove(id);
         }
         let mut measure = Vec::new();
-        for s in changed {
-            let text = s.text.as_deref().filter(|t| !t.is_empty());
-            let font = s.font.as_deref();
-            if self
-                .extents
-                .get(&s.id)
-                .is_some_and(|x| Some(x.text.as_str()) != text || x.font.as_deref() != font)
-            {
+        let mut seen = BTreeSet::new();
+        let only = match self.selection.as_slice() {
+            [id] => self.doc.find(id).cloned(),
+            _ => None,
+        };
+        for s in changed.iter().cloned().chain(only) {
+            if !seen.insert(s.id.clone()) {
+                continue;
+            }
+            let text = s.text.clone().unwrap_or_default();
+            let wanted = self.wants_extent(&s);
+            let stale = self.extents.get(&s.id).is_some_and(|x| {
+                !wanted || x.text != text || x.font != s.font || x.shape != (s.w, s.h)
+            });
+            if stale {
                 self.extents.remove(&s.id);
             }
-            match text {
-                Some(t) if asks_extent(&s.kind) => {
-                    // The key is the font, the text box and the text: a change of any of them
-                    // asks for a measure (the name is cut at the width of its new box).
-                    let key = format!("{}|{}|{t}", font.unwrap_or(""), box_key(s.text_box));
-                    if self.asked.get(&s.id) != Some(&key) {
-                        self.asked.insert(s.id.clone(), key);
-                        measure.push(s.id.clone());
-                    }
-                }
-                _ => {
-                    self.asked.remove(&s.id);
-                }
+            if !wanted {
+                self.asked.remove(&s.id);
+                continue;
+            }
+            // The key is the font, the text box, the size of the shape and the text: a change of
+            // any of them asks for a measure (the name is cut at the width of its new box, a
+            // resized label is fitted again).
+            let key = format!(
+                "{}|{}|{}x{}|{text}",
+                s.font.as_deref().unwrap_or(""),
+                box_key(s.text_box),
+                s.w,
+                s.h
+            );
+            if self.asked.get(&s.id) != Some(&key) {
+                self.asked.insert(s.id.clone(), key);
+                measure.push(s.id.clone());
             }
         }
         measure
@@ -165,13 +210,13 @@ impl Editor {
         if s.text.as_deref() != Some(extent.text.as_str()) {
             return None;
         }
-        let area = textbox::resolve(s);
-        let w = extent.w.min(area.w);
+        let rect = self.resolved_box(s);
+        let w = extent.w.min(rect.w);
         let left = match spec.align {
-            TextAlign::Center => area.x + (area.w - w) / 2.0,
-            TextAlign::Left => area.x,
+            TextAlign::Center => rect.x + (rect.w - w) / 2.0,
+            TextAlign::Left => rect.x,
         };
-        let top = area.y + spec.padding;
+        let top = rect.y + spec.padding;
         let (sin, cos) = (libm::sin(s.rotation), libm::cos(s.rotation));
         Some(rect_polygon(&BoxSpec {
             x: s.x + left * cos - top * sin,

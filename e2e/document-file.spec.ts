@@ -16,6 +16,7 @@ import {
 	freeText,
 	isMac,
 	keyCanceled,
+	lettersOf,
 	manifestOf,
 	moveTo,
 	NOW,
@@ -46,7 +47,9 @@ import {
 	setCamera,
 	sha256,
 	textBox,
+	textBoxOf,
 	textColorOf,
+	textPoint,
 	turf,
 	undo,
 	watchClipboard,
@@ -1596,6 +1599,30 @@ test.describe('The text box of a shape travels in the file', () => {
 		await page.getByTestId('reset-text-box').click()
 		const saved = readTtufx((await saveFile(page)).bytes)
 		expect(saved.document.shapes[0]).not.toHaveProperty('textBox')
+	})
+
+	test('An auto label opens hugging its text', async ({ page }) => {
+		await fresh(page)
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewGovernance', x: 100, y: 100, w: 452, h: 44, text: 'Ops' }],
+		})
+		const file = await saveFile(page)
+		// A shape in the auto mode writes no field, and an opened shape recomputes its box.
+		expect(readTtufx(file.bytes).document.shapes[0]).not.toHaveProperty('textBox')
+		const opened = await openFile(page, file.bytes, file.name)
+		await expect(alert(opened)).toHaveCount(0)
+		expect((await readShape(opened, 'C')).textBox).toBeUndefined()
+		await click(opened, { x: 150, y: 130 })
+		await click(opened, await textPoint(opened, 'C'))
+		const read = await textBoxOf(opened)
+		if (!read.document) throw new Error('no text box is drawn')
+		const letters = await lettersOf(opened, 'C')
+		if (!letters) throw new Error('no label is drawn')
+		// It hugs the text: narrower than the default area of the bar (4, 2, 400, 40), and the
+		// letters lie inside it.
+		expect(read.document.w).toBeLessThan(400)
+		expect(read.document.x).toBeLessThanOrEqual(letters.x + 1)
+		expect(read.document.x + read.document.w).toBeGreaterThanOrEqual(letters.x + letters.w - 1)
 	})
 
 	test('A document with no text box is written as before', async ({ page }) => {

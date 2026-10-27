@@ -22,6 +22,7 @@ import {
 	seed,
 	selectedIds,
 	textColorOf,
+	textPoint,
 	toScreen,
 } from './helpers'
 
@@ -195,6 +196,21 @@ test.describe('Selecting one Base shows its toolbar', () => {
 			await expect(page.getByRole('tooltip')).toHaveText(label ?? '')
 			await page.mouse.move(0, 0)
 		}
+	})
+
+	test('A Base whose label hugs its text shows fourteen buttons', async ({ page }) => {
+		// The box in the auto mode is not a text box: no reset button, so fourteen buttons, even
+		// while the tight box of the label is selected.
+		await seed(page, {
+			shapes: [{ id: 'A', kind: 'base', x: 100, y: 100, w: 416, h: 400, text: 'Payments' }],
+		})
+		await selectBase(page)
+		await expect(toolbar(page).locator('button')).toHaveCount(14)
+		await expect(page.getByTestId('reset-text-box')).toHaveCount(0)
+		await click(page, await textPoint(page, 'A'))
+		await expect(page.getByTestId('board').locator('[data-text-box]')).toHaveCount(1)
+		await expect(toolbar(page).locator('button')).toHaveCount(14)
+		await expect(page.getByTestId('reset-text-box')).toHaveCount(0)
 	})
 
 	test('The toolbar is not shown for another kind', async ({ page }) => {

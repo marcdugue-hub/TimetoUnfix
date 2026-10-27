@@ -84,6 +84,9 @@ const mod = (value: number, tile: number) => ((value % tile) + tile) % tile
 /** Side of a drawn handle and of the zone around it that shows the resize cursor, in screen pixels. */
 const HANDLE_SIZE = 8
 const HANDLE_ZONE = 12
+/** The zone of a handle of a text box: the side of the handle drawn for it, since its box may be
+ * one line high and the middle of it must stay a press on the box (`text-box-autofit`, D6). */
+const TEXT_HANDLE_ZONE = 8
 const HANDLE_COLOR = '#2f80ed'
 /** The look of the selection rectangle and lasso: a thin stroke and a light fill, in screen pixels. */
 const BRUSH_STROKE = 1
@@ -501,19 +504,24 @@ export class Scene {
 	}
 
 	/**
-	 * The space the name of a drawn shape takes, for a kind that draws its text below its shape, or
-	 * `undefined` for anything else. The page hands it to the core as data (`TextExtent`), because
-	 * the core has no layout.
+	 * The rectangle the core is told about the drawn text of a shape (`text-box-autofit`, design
+	 * D3): the used rectangle of a label that carries no text box, the natural extent of a name,
+	 * nothing else. The page hands it to the core as data (`TextExtent`), because the core has no
+	 * layout.
 	 */
 	extentOf(id: string): { text: string; width: number; height: number } | undefined {
 		const shape = this.data.get(id)
 		const spec = shape && this.definitions.get(shape.kind)?.text
-		if (!shape?.text || !spec || spec.placement.type !== 'below') return undefined
-		const area = textArea(spec, shape.w, shape.h, shape.textBox)
-		return {
-			text: shape.text,
-			...this.layout.extent(spec, shape.text, area.w, area.h, fontStack(shape.font)),
-		}
+		if (!shape?.text || !spec) return undefined
+		const extent = this.layout.extentOf(
+			spec,
+			shape.text,
+			shape.w,
+			this.heightOf(id, shape.h),
+			fontStack(shape.font),
+			shape.textBox,
+		)
+		return extent && { text: shape.text, ...extent }
 	}
 
 	private drawOutlines(selection: Outline[]): void {
@@ -623,28 +631,27 @@ export class Scene {
 	}
 
 	/**
-	 * The outline of the selected text box and its eight handles (`text-box`, design D4): a
+	 * The outline of the selected text box and its eight handles (`text-box`, design D4 and D5): a
 	 * rectangle in the accent colour, in screen pixels so that its stroke and handles keep their
 	 * size at every zoom, with the four numbers of the document on the group so that a test reads
-	 * them without a pixel. The handles are hidden while a drag of the box runs, so that its
-	 * outline follows the pointer alone.
+	 * them without a pixel. The core gives the box — the stored one, or the tight box of an auto
+	 * label — so a box that follows its text is redrawn. The handles are hidden while a drag of the
+	 * box runs, so that its outline follows the pointer alone.
 	 */
 	private drawTextBox(delta: Delta): void {
-		const o = delta.textBox ? delta.selection[0] : undefined
-		const shape = o ? this.data.get(o.id) : undefined
-		const spec = shape ? this.specOf(shape.id) : undefined
-		if (!o || !shape || !spec) {
+		const view = delta.textBox
+		const shape = view ? this.data.get(view.id) : undefined
+		if (!view || !shape) {
 			if (this.textBoxSignature !== '') {
 				this.textBoxSignature = ''
 				this.textBoxLayer.replaceChildren()
 			}
 			return
 		}
-		const area = textArea(spec, shape.w, shape.h, shape.textBox)
-		const x = shape.x + area.x
-		const y = shape.y + area.y
+		const x = shape.x + view.x
+		const y = shape.y + view.y
 		const c = delta.camera
-		const signature = `${o.id},${x},${y},${area.w},${area.h},${c.x},${c.y},${c.zoom},${delta.dragging}`
+		const signature = `${view.id},${x},${y},${view.w},${view.h},${c.x},${c.y},${c.zoom},${delta.dragging}`
 		if (signature === this.textBoxSignature) return
 		this.textBoxSignature = signature
 		const left = (x - c.x) * c.zoom
@@ -654,13 +661,13 @@ export class Scene {
 		group.setAttribute('data-testid', 'text-box')
 		group.setAttribute('data-x', String(x))
 		group.setAttribute('data-y', String(y))
-		group.setAttribute('data-w', String(area.w))
-		group.setAttribute('data-h', String(area.h))
+		group.setAttribute('data-w', String(view.w))
+		group.setAttribute('data-h', String(view.h))
 		const outline = svg('rect', {
 			x: left,
 			y: top,
-			width: area.w * c.zoom,
-			height: area.h * c.zoom,
+			width: view.w * c.zoom,
+			height: view.h * c.zoom,
 			fill: 'none',
 			stroke: HANDLE_COLOR,
 			'stroke-width': 1,
@@ -669,14 +676,14 @@ export class Scene {
 		group.append(outline)
 		if (!delta.dragging) {
 			for (const { name, col, row, cursor } of HANDLES) {
-				const hx = left + area.w * c.zoom * col
-				const hy = top + area.h * c.zoom * row
+				const hx = left + view.w * c.zoom * col
+				const hy = top + view.h * c.zoom * row
 				const node = svg('g', { transform: `translate(${hx} ${hy})`, style: `cursor: ${cursor}` })
 				const zone = svg('rect', {
-					x: -HANDLE_ZONE / 2,
-					y: -HANDLE_ZONE / 2,
-					width: HANDLE_ZONE,
-					height: HANDLE_ZONE,
+					x: -TEXT_HANDLE_ZONE / 2,
+					y: -TEXT_HANDLE_ZONE / 2,
+					width: TEXT_HANDLE_ZONE,
+					height: TEXT_HANDLE_ZONE,
 					fill: 'transparent',
 				})
 				zone.setAttribute('data-testid', `text-box-handle-hit-${name}`)

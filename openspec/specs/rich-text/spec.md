@@ -19,7 +19,7 @@ The system SHALL store the text of a shape as one string in `document.json`, wri
 | link | `[text](url)` |
 | alignment | `::left::`, `::center::` or `::right::` at the very start of the line, then a space |
 
-The alignment marker comes first on a line, then the heading or bullet marker, then the text. A line with no alignment marker is aligned left, and the system SHALL NOT write `::left::`. Marks SHALL be written in a fixed order, from the outside to the inside: link, underline, bold, italic. A character that would otherwise be read as format SHALL be written after a backslash. Every string SHALL be a valid text: a delimiter that has no match, an unknown marker or a stray backslash is read as the characters it is, and reading a text SHALL never fail. A text SHALL be read and written back without loss: what the editor shows after the text is written and read again SHALL be what it showed before.
+The alignment marker comes first on a line, then the heading or bullet marker, then the text. A line with no alignment marker is aligned left, and the system SHALL NOT write `::left::`. Marks SHALL be written in a fixed order, from the outside to the inside: link, underline, bold, italic. A character that would otherwise be read as format SHALL be written after a backslash. Every string SHALL be a valid text: a delimiter that has no match, an unknown marker or a stray backslash is read as the characters it is, and reading a text SHALL never fail. A text SHALL be read and written back without loss: what the editor shows after the text is written and read again SHALL be what it showed before. The text stored when the edit session ends SHALL be the text the shape draws and the text the box of `text-box` is fitted to, so that a box that hugs its text is refreshed at the end of the session at the latest (see "A shape without a text box hugs its text" in `text-box`). The canonical form changes the markers and never the letters of the text.
 
 #### Scenario: Bold, italic and underline are written
 - **WHEN** the user types "un deux trois", selects "deux", presses the bold shortcut, selects "trois", presses the italic shortcut and the underline shortcut, and leaves the edit mode
@@ -56,6 +56,10 @@ The alignment marker comes first on a line, then the heading or bullet marker, t
 #### Scenario: Markup other than the format is shown as text
 - **WHEN** a document is opened whose post-it text is `<b>gras</b> <script>x</script> ![i](a.png)`
 - **THEN** the post-it shows those characters as they are, with no bold, no image and nothing run
+
+#### Scenario: Leaving the edit mode fits the box to the stored text
+- **WHEN** the user types "Management Team" in the label of a Governance Crew and leaves the edit mode
+- **THEN** the document holds that text, the label is drawn with the font size and at the place it had in the editor, and the box of the label hugs the letters of the stored text
 
 ### Requirement: Formatting commands and their shortcuts
 

@@ -5,8 +5,10 @@ import {
 	editingId,
 	editorSelection,
 	editorText,
+	fitFor,
 	fontFamilyOfEditor,
 	freeText,
+	lettersOf,
 	modifier,
 	openEditor,
 	openFile,
@@ -17,7 +19,9 @@ import {
 	seed,
 	selectedIds,
 	setCamera,
+	textBoxOf,
 	textColorOfEditor,
+	textPoint,
 	wheel,
 } from './helpers'
 
@@ -201,6 +205,38 @@ test.describe('Text is stored as one string in a Markdown-inspired format', () =
 		expect(await editorText(page)).toBe(markup)
 		await expect(editor(page).locator('b, script, img, strong')).toHaveCount(0)
 		expect(requests.some((u) => u.includes('a.png'))).toBe(false)
+	})
+
+	test('Leaving the edit mode fits the box to the stored text', async ({ page }) => {
+		// A Governance Crew with an empty label: the user types there and leaves the edit mode.
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewGovernance', x: 100, y: 100, w: 452, h: 44 }],
+		})
+		await click(page, { x: 150, y: 130 })
+		await page.keyboard.press('Enter')
+		expect(await editingId(page)).toBe('C')
+		await page.keyboard.type('Management Team')
+		await page.keyboard.press('Escape')
+		expect(await editingId(page)).toBeNull()
+		// The document holds the text, the label is drawn in the default area at the size the
+		// editor fitted it to, and the box of the label hugs the letters of the stored text.
+		const shape = await readShape(page, 'C')
+		expect(shape.text).toBe('Management Team')
+		const label = page.getByTestId('text-C')
+		expect(Number(await label.getAttribute('data-fontsize'))).toBe(
+			await fitFor(page, shape.text ?? '', shape.w, shape.h, 'crewGovernance'),
+		)
+		// The Crew is still the only selected shape: a click on the letters selects its box.
+		await click(page, await textPoint(page, 'C'))
+		const box = (await textBoxOf(page)).document
+		if (!box) throw new Error('no text box is drawn')
+		const letters = await lettersOf(page, 'C')
+		if (!letters) throw new Error('no label is drawn')
+		expect(box.w).toBeLessThan(400)
+		expect(box.x).toBeLessThanOrEqual(letters.x + 1)
+		expect(box.x + box.w).toBeGreaterThanOrEqual(letters.x + letters.w - 1)
+		expect(box.y + box.h).toBeGreaterThanOrEqual(letters.y + letters.h - 1)
+		expect((await readShape(page, 'C')).textBox).toBeUndefined()
 	})
 })
 

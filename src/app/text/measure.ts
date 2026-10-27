@@ -1,5 +1,40 @@
 import type { ContentMeasure } from './fit'
 
+/** A rectangle of the coordinates of the client: the box of a line, or the block of an element. */
+export interface LineRect {
+	left: number
+	top: number
+	right: number
+	bottom: number
+}
+
+/**
+ * The rectangle a laid-out text takes inside its content box (`text-box-autofit`, design D3): the
+ * union of its lines — the widest line, not the box around it — and the height of its block from
+ * the first line's top. The lines are the rects of the text nodes only: the rect of a paragraph is
+ * as wide as the box.
+ */
+export function usedOf(
+	lines: readonly LineRect[],
+	block: LineRect,
+): { width: number; height: number } {
+	let left = Number.POSITIVE_INFINITY
+	let right = Number.NEGATIVE_INFINITY
+	let top = Number.POSITIVE_INFINITY
+	for (const line of lines) {
+		left = Math.min(left, line.left)
+		right = Math.max(right, line.right)
+		top = Math.min(top, line.top)
+	}
+	return {
+		// A centred line does not start at the content left: the width is the one of the letters.
+		width: Number.isFinite(left) ? Math.max(0, right - left) : 0,
+		// The block height is the height the fit reads at the same width, so the tight box finds the
+		// same font size again; the first line's top is the top of the block.
+		height: Number.isFinite(top) ? block.bottom - top : 0,
+	}
+}
+
 /**
  * Measures text with the layout engine of the page: a hidden element with the class of the
  * drawn text, filled with the HTML of the shape. It is the one place that touches the DOM for the
@@ -79,5 +114,27 @@ export class DomMeasure implements ContentMeasure {
 		const width = this.words.getBoundingClientRect().width
 		this.wordWidths.set(fontSize, width)
 		return width
+	}
+
+	/**
+	 * The rectangle the text takes when laid out at `fontSize` in a content `width`, as the scene
+	 * draws it: the widest line and the height of the block (`text-box-autofit`, design D3). The
+	 * width of the element is its content width: its padding is zero.
+	 */
+	used(fontSize: number, width: number): { width: number; height: number } {
+		this.element.style.fontSize = `${fontSize}px`
+		this.element.style.width = `${width}px`
+		const lines: LineRect[] = []
+		// The rect of a paragraph is as wide as the box: only the text nodes give its lines.
+		const walker = document.createTreeWalker(this.element, NodeFilter.SHOW_TEXT)
+		for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+			if (!(node.textContent ?? '').trim()) continue
+			const range = document.createRange()
+			range.selectNodeContents(node)
+			for (const r of range.getClientRects()) {
+				lines.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom })
+			}
+		}
+		return usedOf(lines, this.element.getBoundingClientRect())
 	}
 }

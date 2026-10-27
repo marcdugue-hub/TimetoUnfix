@@ -13,6 +13,7 @@ import {
 	fontFamilyOf,
 	fontSizeOf,
 	letterBox,
+	lettersOf,
 	make,
 	moveTo,
 	openEditor,
@@ -33,6 +34,7 @@ import {
 	seed,
 	selectedIds,
 	setCamera,
+	textBoxOf,
 	textColorOf,
 	toScreen,
 	undo,
@@ -747,6 +749,26 @@ test.describe('An avatar has an optional name under its disc', () => {
 		await click(page, { x: 100, y: 100 })
 		await clickClient(page, where)
 		expect(await selectedIds(page)).toEqual([])
+	})
+
+	test('The name box hugs the name', async ({ page }) => {
+		// Since `text-box-autofit` the default name box is the tight box of the name: the letters,
+		// one line high, centred under the disc and narrower than the 96-unit field.
+		await seedAvatars(page, avatar('V', 600, 300, { text: 'Alice' }))
+		await waitForExtent(page, 'V')
+		await selectByClick(page, 'V')
+		await clickClient(page, await nameCenter(page, 'V'))
+		const read = await textBoxOf(page)
+		if (!read.document) throw new Error('no name box is drawn')
+		const letters = await lettersOf(page, 'V')
+		if (!letters) throw new Error('no name is drawn')
+		const shape = await readShape(page, 'V')
+		expect(read.document.h).toBeCloseTo(10.4, 6)
+		expect(read.document.w).toBeLessThan(96)
+		expect(read.document.x + read.document.w / 2).toBeCloseTo(shape.x + shape.w / 2, 3)
+		expect(read.document.x).toBeLessThanOrEqual(letters.x + 1)
+		expect(read.document.x + read.document.w).toBeGreaterThanOrEqual(letters.x + letters.w - 1)
+		expect(shape.textBox).toBeUndefined()
 	})
 
 	test('Leaving with the same name adds no step', async ({ page }) => {
