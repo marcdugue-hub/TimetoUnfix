@@ -26,7 +26,7 @@
 
 ## 2. The drawing of a colored Post-it (`shape-definitions` and `post-it`)
 
-- [ ] 2.1 Write the failing Playwright tests of the two capabilities in `e2e/post-it.spec.ts` and
+- [x] 2.1 Write the failing Playwright tests of the two capabilities in `e2e/post-it.spec.ts` and
       `e2e/shape-definitions.spec.ts`, named exactly: "The six colors are offered in order", "A new
       Post-it is yellow and marks the default", "The current color is marked", "Choosing a color
       changes the fill and the border and closes the palette", "The border is a darker tone of the
@@ -36,18 +36,18 @@
       shape"; run
       `npx playwright test e2e/post-it.spec.ts e2e/shape-definitions.spec.ts --project=chromium` and
       watch them fail
-- [ ] 2.2 Draw the fill of the shape in `src/app/board/scene.ts` and the computed border in
+- [x] 2.2 Draw the fill of the shape in `src/app/board/scene.ts` and the computed border in
       `figure.ts` (the fill source, the surface the shadow reads, `data-fill` on the group, the fill
       and the stroke of `data-part="body"`), and make the drawing scenarios pass
-- [ ] 2.3 Carry the current fill, the default fill of the kind and the fillable flag in the
+- [x] 2.3 Carry the current fill, the default fill of the kind and the fillable flag in the
       `TextSession` of `src/app/board/gateway.ts` (with its memoization) and wire `setFill` for the
       new toolbar button
-- [ ] 2.4 Add the i18n keys of the button, the palette and the six names to `src/i18n/en.ts` and
+- [x] 2.4 Add the i18n keys of the button, the palette and the six names to `src/i18n/en.ts` and
       `fr.ts`, and verify `npm run typecheck` and `npm run test:unit` pass
-- [ ] 2.5 Draw `src/app/PostItColorPalette.tsx` on `SubPalette`, `IconButton` and `FillSwatch`, and
+- [x] 2.5 Draw `src/app/PostItColorPalette.tsx` on `SubPalette`, `IconButton` and `FillSwatch`, and
       put its Color button first in `PostItToolbar.tsx`, shown for a Post-it only; make every
       scenario of 2.1 pass
-- [ ] 2.6 Update the two existing assertions of the Post-it toolbar that follow the third button
+- [x] 2.6 Update the two existing assertions of the Post-it toolbar that follow the third button
       ("The text toolbar appears on selection" and "The text toolbar has no visible text"), with the
       same intention and the same names, and verify the free text keeps its two buttons with
       `npx playwright test e2e/post-it.spec.ts e2e/free-text.spec.ts --project=chromium`

@@ -137,9 +137,10 @@ describe('The palette of the colours of a Post-it', () => {
 			fr: ['Jaune', 'Rose', 'Vert', 'Bleu', 'Orange', 'Gris'],
 		}
 		for (const language of ['en', 'fr'] as const) {
-			expect(POST_IT_COLORS.map((c) => dictionaries[language][c.nameKey]), language).toEqual(
-				names[language],
-			)
+			expect(
+				POST_IT_COLORS.map((c) => dictionaries[language][c.nameKey]),
+				language,
+			).toEqual(names[language])
 		}
 	})
 })

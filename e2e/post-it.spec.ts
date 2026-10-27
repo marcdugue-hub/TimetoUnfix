@@ -15,10 +15,12 @@ import {
 	lineStarts,
 	moveTo,
 	openEditor,
+	part,
 	postIt,
 	press,
 	pressedTools,
 	readDocument,
+	readHistory,
 	readShape,
 	readShapes,
 	release,
@@ -621,7 +623,7 @@ test.describe('Selecting one Post-it shows its text toolbar', () => {
 		const ids = await textToolbar(page)
 			.locator('button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
-		expect(ids).toEqual(['text-font', 'text-color'])
+		expect(ids).toEqual(['post-it-color', 'text-font', 'text-color'])
 		expect(await selectedIds(page)).toEqual(['P'])
 		await expectAbove(page, 'P')
 	})
@@ -663,8 +665,8 @@ test.describe('Selecting one Post-it shows its text toolbar', () => {
 		await click(page, { x: 400, y: 400 })
 		await expect(textToolbar(page)).toBeVisible()
 		const buttons = textToolbar(page).locator('button')
-		await expect(buttons).toHaveCount(2)
-		for (let i = 0; i < 2; i++) {
+		await expect(buttons).toHaveCount(3)
+		for (let i = 0; i < 3; i++) {
 			const button = buttons.nth(i)
 			expect(((await button.getAttribute('aria-label')) ?? '').trim()).not.toBe('')
 			expect(((await button.innerText()) ?? '').trim()).toBe('')
@@ -775,5 +777,226 @@ test.describe('Selecting one Post-it shows its text toolbar', () => {
 		expect(firstFamily(await fontFamilyOf(page, 'P'))).toBe('Caveat')
 		expect(await textColorOf(page, 'P')).toBe(rgb('7a487c'))
 		expect((await readShape(page, 'P')).text).toBe('Plan')
+	})
+})
+
+// ------------------------------------------------------------- the six colors of a Post-it
+
+/** The three channels of a `#rrggbb`. */
+function channels(hex: string): number[] {
+	return [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16))
+}
+
+/** The border the page draws for a fill: each channel at 0.8, rounded (`src/app/colors.ts`). */
+function darkerTone(hex: string): string {
+	const tone = channels(hex).map((c) =>
+		Math.round(c * 0.8)
+			.toString(16)
+			.padStart(2, '0'),
+	)
+	return `#${tone.join('')}`
+}
+
+/** The relative luminance of a `#rrggbb`, as WCAG computes it. */
+function luminance(hex: string): number {
+	const linear = (c: number) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
+	const [r = 0, g = 0, b = 0] = channels(hex).map((c) => linear(c / 255))
+	return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+/** The contrast ratio of a fill and the text drawn on it. */
+function contrast(fill: string, text: string): number {
+	const [high = 0, low = 0] = [luminance(fill), luminance(text)].sort((a, b) => b - a)
+	return (high + 0.05) / (low + 0.05)
+}
+
+/** The colour of the text of the kind of a Post-it. */
+const POST_IT_TEXT = '#1f1f1f'
+
+/** The `data-testid` of the six swatches, in the order of the palette. */
+const SWATCHES = ['yellow', 'pink', 'green', 'blue', 'orange', 'grey']
+
+/** The fill the palette gives each swatch, in the same order: yellow is the default of the kind. */
+const FILLS: Record<string, string> = {
+	yellow: '#fff3a0',
+	pink: '#ffd1dc',
+	green: '#c7e9b8',
+	blue: '#bfdcf5',
+	orange: '#ffd8a8',
+	grey: '#dcdcdc',
+}
+
+/** Opens the colour palette of the selected Post-it and presses one of its six swatches. */
+async function giveColor(page: Page, key: string): Promise<void> {
+	await page.getByTestId('post-it-color').click()
+	await expect(page.getByTestId('post-it-color-palette')).toBeVisible()
+	await page.getByTestId(`post-it-color-${key}`).click()
+}
+
+/** The fields of a shape but its colour. */
+function withoutFill(shape: object): Record<string, unknown> {
+	return Object.fromEntries(Object.entries(shape).filter(([key]) => key !== 'fill'))
+}
+
+/** The fill and the border drawn for the figure of a Post-it. */
+async function drawnColors(page: Page, id = 'P'): Promise<{ fill: string; stroke: string }> {
+	const body = part(page, id, 'body')
+	return {
+		fill: (await body.getAttribute('fill')) ?? '',
+		stroke: (await body.getAttribute('stroke')) ?? '',
+	}
+}
+
+test.describe('A Post-it takes one of six colors', () => {
+	test.beforeEach(async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 300, 300, 200, 200, 'Plan')] })
+		await click(page, { x: 400, y: 400 })
+	})
+
+	test('The six colors are offered in order', async ({ page }) => {
+		await page.getByTestId('post-it-color').click()
+		const palette = page.getByTestId('post-it-color-palette')
+		await expect(palette).toBeVisible()
+		const swatches = palette.locator('button')
+		expect(
+			await swatches.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid') ?? '')),
+		).toEqual(SWATCHES.map((key) => `post-it-color-${key}`))
+		expect(
+			await swatches.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label') ?? '')),
+		).toEqual(['Yellow', 'Pink', 'Green', 'Blue', 'Orange', 'Grey'])
+		expect(await selectedIds(page)).toEqual(['P'])
+	})
+
+	test('A new Post-it is yellow and marks the default', async ({ page }) => {
+		await armTool(page, 'postIt')
+		await click(page, { x: 700, y: 500 })
+		await page.keyboard.press('Escape')
+		const created = (await readShapes(page)).find((s) => s.id !== 'P')
+		const id = created?.id ?? ''
+		expect(await readShape(page, id)).not.toHaveProperty('fill')
+		expect(await drawnColors(page, id)).toEqual({ fill: '#fff3a0', stroke: '#d9c24a' })
+		await page.getByTestId('post-it-color').click()
+		await expect(page.getByTestId('post-it-color-yellow')).toHaveAttribute('aria-pressed', 'true')
+		for (const key of SWATCHES.slice(1)) {
+			await expect(page.getByTestId(`post-it-color-${key}`)).toHaveAttribute(
+				'aria-pressed',
+				'false',
+			)
+		}
+	})
+
+	test('The current color is marked', async ({ page }) => {
+		await giveColor(page, 'green')
+		await page.getByTestId('post-it-color').click()
+		await expect(page.getByTestId('post-it-color-green')).toHaveAttribute('aria-pressed', 'true')
+		for (const key of SWATCHES.filter((k) => k !== 'green')) {
+			await expect(page.getByTestId(`post-it-color-${key}`)).toHaveAttribute(
+				'aria-pressed',
+				'false',
+			)
+		}
+	})
+
+	test('Choosing a color changes the fill and the border and closes the palette', async ({
+		page,
+	}) => {
+		await giveColor(page, 'pink')
+		await expect(page.getByTestId('post-it-color-palette')).toHaveCount(0)
+		expect(await drawnColors(page)).toEqual({ fill: '#ffd1dc', stroke: '#cca7b0' })
+		expect((await readShape(page, 'P')).fill).toBe('#ffd1dc')
+	})
+
+	test('The border is a darker tone of the fill', async ({ page }) => {
+		const read: { fill: string; stroke: string }[] = []
+		for (const key of ['blue', 'orange']) {
+			await giveColor(page, key)
+			read.push(await drawnColors(page))
+		}
+		for (const { fill, stroke } of read) {
+			expect(stroke).toBe(darkerTone(fill))
+			const [fillChannels, strokeChannels] = [channels(fill), channels(stroke)]
+			for (let i = 0; i < 3; i++) {
+				expect(strokeChannels[i]).toBeLessThan(fillChannels[i] ?? 0)
+			}
+		}
+		expect(read[0]?.fill).not.toBe(read[1]?.fill)
+		expect(read[0]?.stroke).not.toBe(read[1]?.stroke)
+	})
+
+	test('Choosing the default removes the color', async ({ page }) => {
+		await giveColor(page, 'pink')
+		expect((await readShape(page, 'P')).fill).toBe('#ffd1dc')
+		await giveColor(page, 'yellow')
+		expect(await drawnColors(page)).toEqual({ fill: '#fff3a0', stroke: '#d9c24a' })
+		expect(await readShape(page, 'P')).not.toHaveProperty('fill')
+	})
+
+	test('The text stays readable on every color', async ({ page }) => {
+		for (const key of SWATCHES) {
+			await giveColor(page, key)
+			const { fill } = await drawnColors(page)
+			expect(fill, key).toBe(FILLS[key])
+			expect(await textColorOf(page, 'P'), key).toBe(rgb(POST_IT_TEXT.slice(1)))
+			expect(contrast(fill, POST_IT_TEXT), key).toBeGreaterThanOrEqual(7)
+		}
+	})
+
+	test('Escape closes the color palette and keeps the color', async ({ page }) => {
+		await giveColor(page, 'green')
+		const before = await readShape(page, 'P')
+		const history = await readHistory(page)
+		await page.getByTestId('post-it-color').click()
+		await expect(page.getByTestId('post-it-color-palette')).toBeVisible()
+		await page.keyboard.press('Escape')
+		await expect(page.getByTestId('post-it-color-palette')).toHaveCount(0)
+		expect(await readShape(page, 'P')).toEqual(before)
+		expect(await selectedIds(page)).toEqual(['P'])
+		expect(await readHistory(page)).toEqual(history)
+	})
+})
+
+test.describe('The color of a Post-it belongs to the shape', () => {
+	test.beforeEach(async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 300, 300, 200, 200, '**Plan**')] })
+		await click(page, { x: 400, y: 400 })
+	})
+
+	test('The color is not in the text', async ({ page }) => {
+		await giveColor(page, 'orange')
+		expect((await readShape(page, 'P')).text).toBe('**Plan**')
+		expect((await readShape(page, 'P')).fill).toBe('#ffd8a8')
+		expect(await drawnColors(page)).toEqual({ fill: '#ffd8a8', stroke: darkerTone('#ffd8a8') })
+	})
+
+	test('A color keeps the other fields of the Post-it', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{
+					id: 'P',
+					kind: 'postIt',
+					x: 300,
+					y: 300,
+					w: 220,
+					h: 400,
+					angle: 30,
+					text: words(300),
+				},
+			],
+		})
+		await click(page, { x: 400, y: 450 })
+		const before = await readShape(page, 'P')
+		await giveColor(page, 'green')
+		const after = await readShape(page, 'P')
+		expect(withoutFill(after)).toEqual(withoutFill(before))
+		expect(after.id).toBe(before.id)
+		expect(after.w).toBe(before.w)
+		expect(after.h).toBe(before.h)
+		expect(after.angle).toBe(30)
+		expect(after.text).toBe(before.text)
+		expect(after.fill).toBe('#c7e9b8')
+		expect(await drawnColors(page)).toEqual({ fill: '#c7e9b8', stroke: darkerTone('#c7e9b8') })
+		// The note is still turned: only its colour changed.
+		const transform = await page.getByTestId('shape-P').getAttribute('transform')
+		expect(transform).toContain('rotate(30)')
 	})
 })
