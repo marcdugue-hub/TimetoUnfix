@@ -5621,7 +5621,7 @@ fn set_language(e: &mut Editor, language: &str) {
 
 #[test]
 fn a_seed_and_an_open_leave_the_document_unmodified() {
-    let mut e = world();
+    let e = world();
     assert!(!e.modified(), "a seeded document equals a just-opened file");
     let mut opened = Editor::new();
     opened.open(
@@ -5707,7 +5707,10 @@ fn an_undo_past_the_saved_state_modifies_again_and_a_redo_clears_it() {
     key(&mut e, "z", accel());
     assert!(!e.modified());
     key(&mut e, "z", accel());
-    assert!(e.modified(), "one step before the save is not the saved state");
+    assert!(
+        e.modified(),
+        "one step before the save is not the saved state"
+    );
     key(
         &mut e,
         "z",
