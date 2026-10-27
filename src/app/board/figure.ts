@@ -289,3 +289,27 @@ export function iconLayer(
 	nodes.push(node)
 	return nodes
 }
+
+/**
+ * The house of a marker inside its ring (spec `base-marker`, design D5): centred in the box, at the
+ * share of the smaller side that its kind gives, on the disc that carries the colour of the shape,
+ * so that the icon colour button keeps acting on it. The house no longer sits astride an outline,
+ * so it has no backing.
+ */
+export function markerLayer(
+	def: ShapeDef | undefined,
+	w: number,
+	h: number,
+	discColor: string = DISC_FILL,
+): SVGElement[] {
+	const icon = def?.icon
+	const share = def?.marker?.iconShare
+	if (!icon || share === undefined) return []
+	const size = Math.min(w, h) * share
+	const at = { x: (w - size) / 2, y: (h - size) / 2 }
+	const color = pictogramColor(icon.color, discColor)
+	const node = pictogram(icon.key, at, size, color)
+	if (!node) return []
+	node.setAttribute('data-icon-color', color)
+	return [discNode(at, size, discColor), node]
+}

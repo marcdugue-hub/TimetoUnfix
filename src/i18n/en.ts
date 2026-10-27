@@ -96,6 +96,8 @@ export const en = {
 	'base.types': 'Type',
 	'base.fills': 'Fill',
 	'base.fill': 'Fill',
+	'base.reduceToMarker': 'Reduce to marker',
+	'base.enlarge': 'Enlarge',
 	'turf.types': 'Turf type',
 	'base.fill.none': 'No fill',
 	'base.fill.white': 'White',

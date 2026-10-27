@@ -26,6 +26,7 @@ interface Props {
 	onIconFill: (fill: string | undefined) => void
 	onFont: (font: string | undefined) => void
 	onTextColor: (color: string | undefined) => void
+	onMarker: () => void
 	onResetTextBox: () => void
 }
 
@@ -103,9 +104,11 @@ function MiniOutline({ def }: { def: ShapeDef }) {
  * The toolbar of the only selected Base (spec `base-toolbar`, design D4): above the Base, or below
  * it when there is no room, 12 screen pixels away from its edge, in screen pixels so that its size
  * does not follow the zoom, and kept inside the board. Four icon buttons change the kind in place;
- * one fill button shows the fill the Base holds and opens its palette of seven swatches. It decides
- * no rule: every button sends one command to the gateway and the core makes the one history entry.
- * A press on a button keeps the focus on the board, so that the keys of the board still work.
+ * one fill button shows the fill the Base holds and opens its palette of seven swatches. The marker
+ * button after the text colour closes the row, and is shown only when the core offers a command for
+ * the selection (spec `base-marker`). It decides no rule: every button sends one command to the
+ * gateway and the core makes the one history entry. A press on a button keeps the focus on the
+ * board, so that the keys of the board still work.
  */
 export function BaseToolbar({
 	session,
@@ -116,6 +119,7 @@ export function BaseToolbar({
 	onIconFill,
 	onFont,
 	onTextColor,
+	onMarker,
 	onResetTextBox,
 }: Props) {
 	const { anchor } = session
@@ -241,6 +245,21 @@ export function BaseToolbar({
 					onChoose: () => onTextColor(undefined),
 				}}
 			/>
+			{session.markerCommand !== undefined && (
+				<>
+					<span aria-hidden="true" style={DIVIDER} />
+					<IconButton
+						label={t(session.markerCommand === 'enlarge' ? 'base.enlarge' : 'base.reduceToMarker')}
+						testId="base-marker"
+						onMouseDown={keepFocus}
+						onClick={onMarker}
+					>
+						<UiIcon
+							name={session.markerCommand === 'enlarge' ? 'ui-marker-enlarge' : 'ui-marker-reduce'}
+						/>
+					</IconButton>
+				</>
+			)}
 			{session.textBox && (
 				<>
 					<span aria-hidden="true" style={DIVIDER} />

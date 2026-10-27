@@ -1,5 +1,6 @@
 import type { Editor } from '@tiptap/core'
 import type {
+	BaseMarkerCommand,
 	Camera,
 	ComposeCommand,
 	Delta,
@@ -9,6 +10,7 @@ import type {
 	Mods,
 	OpenCode,
 	OpenResult,
+	Shape,
 	ShapeDef,
 	Size,
 } from '../../core-pkg/board'
@@ -29,6 +31,7 @@ import { textSpecFor } from '../text/spec'
 import { boardOwnsClipboardEvent } from './clipboard-events'
 import { commandFor, type KeyCommand, platformNow } from './key-bindings'
 import { boardOwnsKeyEvent, isBoardKey } from './keyboard-events'
+import { isMarker } from './marker'
 import { boundsOf } from './rotation'
 import { Scene } from './scene'
 
@@ -81,7 +84,8 @@ export interface AvatarSession {
 /**
  * The only selected Base, while its toolbar is shown: its id, its kind, its fill (or none), the
  * colour of the disc behind its house (or none, white by default), the font and the text colour of
- * its label (or none) and where it is on the board in screen pixels.
+ * its label (or none) and where it is on the board in screen pixels. A Base under the threshold of
+ * its kind is a marker: the toolbar offers the marker slot the core names (spec `base-marker`).
  */
 export interface BaseSession {
 	id: string
@@ -93,6 +97,10 @@ export interface BaseSession {
 	automaticColor: string
 	/** The Base carries a text box: its toolbar offers the reset button (spec `text-box`). */
 	textBox: boolean
+	/** The shape is drawn as a marker: a ring, a house inside and its name below. */
+	marker: boolean
+	/** The command the marker button offers, or nothing when it is not shown (design D6). */
+	markerCommand: BaseMarkerCommand | undefined
 	anchor: { x: number; y: number; w: number; h: number }
 }
 
@@ -651,7 +659,7 @@ export class BoardGateway {
 					y: outline.y,
 					w: outline.w,
 					h: outline.h,
-					textBox: data?.textBox,
+					textBox: this.textBoxOf(data, def),
 					angle: outline.angle,
 				},
 				text,
@@ -669,6 +677,7 @@ export class BoardGateway {
 		} else if (outline) {
 			// A font or a colour chosen in the text toolbar shows in the open editor at once.
 			const data = this.scene.dataOf(outline.id)
+			const shapeDef = this.definitions.find((d) => d.key === outline.kind)
 			this.overlay.restyle(data?.font, data?.textColor)
 			this.overlay.place(
 				{
@@ -677,7 +686,7 @@ export class BoardGateway {
 					y: outline.y,
 					w: outline.w,
 					h: outline.h,
-					textBox: data?.textBox,
+					textBox: this.textBoxOf(data, shapeDef),
 					angle: outline.angle,
 				},
 				delta.camera,
@@ -693,6 +702,18 @@ export class BoardGateway {
 		if (this.editing() === null) return
 		const { text, minHeight } = this.overlay.commit()
 		this.send({ type: 'commitText', text, minHeight, t: performance.now() })
+	}
+
+	/**
+	 * The text box the page lays the text of a shape out in: a marker ignores the one it carries,
+	 * since its name is below its ring (spec `base-marker`, `text-box`).
+	 */
+	private textBoxOf(
+		data: Shape | undefined,
+		def: ShapeDef | undefined,
+	): { x: number; y: number; w: number; h: number } | undefined {
+		if (!data || isMarker(def, data.w, data.h)) return undefined
+		return data.textBox
 	}
 
 	/** How many Open commands have ended (answered, refused or canceled), for the test hook. */
@@ -797,6 +818,16 @@ export class BoardGateway {
 	/** The commands of the Base toolbar: each is one input, and the core makes the history entry. */
 	setBaseKind(kind: string): void {
 		this.send({ type: 'setBaseKind', kind, t: performance.now() })
+	}
+
+	/** The marker button, first state: the selected Base becomes a 64 by 64 marker (design D6). */
+	reduceToMarker(): void {
+		this.send({ type: 'reduceToMarker', t: performance.now() })
+	}
+
+	/** The marker button, second state: the marker takes the default size of its kind back. */
+	enlargeBase(): void {
+		this.send({ type: 'enlargeBase', t: performance.now() })
 	}
 
 	/**
@@ -1037,7 +1068,10 @@ export class BoardGateway {
 		const iconFill = data?.iconFill
 		const font = data?.font
 		const textColor = data?.textColor
-		const textBox = data?.textBox !== undefined
+		const marker = data !== undefined && isMarker(def, data.w, data.h)
+		// A marker does not draw its text box: it offers no reset button (spec `text-box`).
+		const textBox = data?.textBox !== undefined && !marker
+		const markerCommand = delta.baseMarker
 		const automaticColor = def?.text?.color ?? '#000000'
 		const anchor = screenAnchor(o, c)
 		const last = this.lastBase
@@ -1050,6 +1084,8 @@ export class BoardGateway {
 			last.font === font &&
 			last.textColor === textColor &&
 			last.textBox === textBox &&
+			last.marker === marker &&
+			last.markerCommand === markerCommand &&
 			last.automaticColor === automaticColor &&
 			last.anchor.x === anchor.x &&
 			last.anchor.y === anchor.y &&
@@ -1065,6 +1101,8 @@ export class BoardGateway {
 			font,
 			textColor,
 			textBox,
+			marker,
+			markerCommand,
 			automaticColor,
 			anchor,
 		}

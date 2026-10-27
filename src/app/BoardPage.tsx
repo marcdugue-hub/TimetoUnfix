@@ -340,6 +340,11 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						onIconFill={(fill) => gateway.current?.setIconFill(fill)}
 						onFont={(font) => gateway.current?.setFont(font)}
 						onTextColor={(color) => gateway.current?.setTextColor(color)}
+						onMarker={() =>
+							base.markerCommand === 'enlarge'
+								? gateway.current?.enlargeBase()
+								: gateway.current?.reduceToMarker()
+						}
 						onResetTextBox={() => gateway.current?.resetTextBox()}
 					/>
 				)}

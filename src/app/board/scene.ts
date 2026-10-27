@@ -13,7 +13,8 @@ import { type StoredBox, textArea } from '../text/area'
 import { fontFamily, fontStack } from '../text/fonts'
 import type { TextLayout } from '../text/layout'
 import { exactText, textSpecFor, textSpecOf } from '../text/spec'
-import { avatarLayer, DISC_FILL, figure, fillLayer, iconLayer, svg } from './figure'
+import { avatarLayer, DISC_FILL, figure, fillLayer, iconLayer, markerLayer, svg } from './figure'
+import { isMarker } from './marker'
 import { turnedPoint } from './rotation'
 
 const XHTML_NS = 'http://www.w3.org/1999/xhtml'
@@ -371,6 +372,9 @@ export class Scene {
 		}
 		const h = this.heightOf(s.id, s.h)
 		const hidden = this.editing === s.id
+		// A Base under the threshold of its kind is a marker: a ring, a house inside and the name
+		// below (spec `base-marker`, design D5).
+		const marker = isMarker(def, s.w, h)
 		// The fill the shape holds, read only by a kind that takes it from the shape: the four Bases
 		// and the Post-it. Every other kind keeps the field and never draws it (postit-colors,
 		// design D2; base-toolbar, design D5).
@@ -391,7 +395,7 @@ export class Scene {
 					: def?.style.fill
 		const casts = def?.style.shadow === true && surface !== undefined && surface !== ''
 		const box = s.textBox ? `${s.textBox.x},${s.textBox.y},${s.textBox.w},${s.textBox.h}` : ''
-		const content = `${s.kind},${s.w},${h},${s.h},${s.text ?? ''},${hidden},${s.avatar?.face ?? ''},${s.avatar?.lead ?? false},${fill ?? ''},${s.textFit === true},${this.shadows},${iconFill ?? ''},${s.font ?? ''},${s.textColor ?? ''},${box}`
+		const content = `${s.kind},${s.w},${h},${s.h},${s.text ?? ''},${hidden},${s.avatar?.face ?? ''},${s.avatar?.lead ?? false},${fill ?? ''},${s.textFit === true},${this.shadows},${iconFill ?? ''},${s.font ?? ''},${s.textColor ?? ''},${box},${marker}`
 		if (entry.content !== content) {
 			entry.content = content
 			entry.node.setAttribute('data-kind', s.kind)
@@ -401,6 +405,9 @@ export class Scene {
 			// without sampling pixels and a colour change redraws the shape.
 			if (iconFill === undefined) entry.node.removeAttribute('data-icon-fill')
 			else entry.node.setAttribute('data-icon-fill', iconFill)
+			// The mode is written on the group, so that a test reads the drawing and not a pixel.
+			if (marker) entry.node.setAttribute('data-marker', 'true')
+			else entry.node.removeAttribute('data-marker')
 			// An avatar is a disc with a face; its group says which face and which role it draws, so
 			// that a test reads what is drawn and not the pixels.
 			const person = def?.avatar
@@ -437,7 +444,7 @@ export class Scene {
 			entry.node.replaceChildren(
 				...children,
 				...above,
-				...iconLayer(def, s.w, h, iconFill),
+				...(marker ? markerLayer(def, s.w, h, iconFill) : iconLayer(def, s.w, h, iconFill)),
 				...this.textNodes(s, h, hidden),
 			)
 		}
@@ -455,7 +462,7 @@ export class Scene {
 		if (!spec) return []
 		const text = s.text ?? ''
 		if (text === '' && !spec.grow) return []
-		const area = textArea(spec, s.w, h, s.textBox)
+		const area = textArea(spec, s.w, h, this.storedBox(s))
 		const stack = fontStack(s.font)
 		const size = this.layout.fit(spec, text, area.w, area.h, stack)
 		const object = svg('foreignObject', {
@@ -486,6 +493,15 @@ export class Scene {
 		div.innerHTML = text === '' ? '<p><br></p>' : this.layout.htmlOf(text)
 		object.append(div)
 		return [object]
+	}
+
+	/**
+	 * The text box a drawn shape carries, which the page draws its text in: a marker ignores the
+	 * one it holds, so that its name stays below the ring and the four numbers wait for the Base
+	 * (spec `base-marker`, `text-box`).
+	 */
+	private storedBox(s: Shape): StoredBox | undefined {
+		return isMarker(this.definitions.get(s.kind), s.w, s.h) ? undefined : s.textBox
 	}
 
 	/** The last data of a drawn shape. */
@@ -537,7 +553,7 @@ export class Scene {
 	 */
 	extentOf(id: string): { text: string; width: number; height: number } | undefined {
 		const shape = this.data.get(id)
-		const spec = shape && this.definitions.get(shape.kind)?.text
+		const spec = this.specOf(id)
 		if (!shape?.text || !spec) return undefined
 		const extent = this.layout.extentOf(
 			spec,
@@ -545,7 +561,7 @@ export class Scene {
 			shape.w,
 			this.heightOf(id, shape.h),
 			fontStack(shape.font),
-			shape.textBox,
+			this.storedBox(shape),
 		)
 		return extent && { text: shape.text, ...extent }
 	}
