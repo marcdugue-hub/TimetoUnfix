@@ -478,6 +478,28 @@ export function part(page: Page, id: string, name: string) {
 }
 
 /**
+ * True when the shape is drawn as a marker (spec `base-marker`): a ring, a house inside and its
+ * name below, instead of the outline and the label of a Base. The scene writes the mode on the
+ * group of the shape, so the test reads the drawing and never a pixel.
+ */
+export async function markerOf(page: Page, id: string): Promise<boolean> {
+	const group = page.getByTestId(`shape-${id}`)
+	if ((await group.count()) === 0) return false
+	return (await group.getAttribute('data-marker')) === 'true'
+}
+
+/**
+ * The box of the name drawn below the ring of a marker, in client pixels, or null when no name is
+ * drawn. It is the `label` part of the drawing, in the field of an avatar name.
+ */
+export async function nameBoxOf(page: Page, id: string): Promise<Rect | null> {
+	const label = part(page, id, 'label')
+	if ((await label.count()) === 0) return null
+	const box = await label.first().boundingBox()
+	return box && { x: box.x, y: box.y, w: box.width, h: box.height }
+}
+
+/**
  * The grid layer and its one pattern, as the page draws them (`grid-snap`). A hidden layer keeps
  * `display="none"`; the tile is `width` by `height` screen pixels and the dot its centre. The
  * page has no node per dot, so the readout counts the patterns and the circles of the pattern.

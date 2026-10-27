@@ -13,6 +13,7 @@ import {
 	make,
 	makeBase,
 	makeTurf,
+	markerOf,
 	openEditor,
 	part,
 	pixelAt,
@@ -269,6 +270,23 @@ test.describe('The pictogram has a fixed size and an anchor', () => {
 		const i = await iconBox(page, id)
 		expect(i.x + i.w).toBeCloseTo(after.w - 8, 3)
 		expect(i.y + i.h / 2).toBeCloseTo(after.h / 2, 3)
+	})
+
+	test('A marker draws its house inside the ring', async ({ page }) => {
+		await seed(page, { shapes: [{ id: 'M', kind: 'base', x: 100, y: 100, w: 64, h: 64 }] })
+		expect(await markerOf(page, 'M')).toBe(true)
+		const i = await iconBox(page, 'M')
+		// Centred in the box and entirely inside the outline, on the disc of the shape.
+		expect(i.x).toBeGreaterThan(0)
+		expect(i.y).toBeGreaterThan(0)
+		expect(i.x + i.w).toBeLessThan(64)
+		expect(i.y + i.h).toBeLessThan(64)
+		expect(i.x + i.w / 2).toBeCloseTo(32, 6)
+		expect(i.y + i.h / 2).toBeCloseTo(32, 6)
+		expect(i.w).toBeCloseTo(32, 6)
+		await expect(part(page, 'M', 'icon-disc')).toHaveCount(1)
+		// No backing: the house does not sit on the outline of a full Base.
+		await expect(part(page, 'M', 'icon-backing')).toHaveCount(0)
 	})
 })
 

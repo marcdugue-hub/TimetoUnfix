@@ -13,6 +13,7 @@ import {
 	make,
 	moveTo,
 	openEditor,
+	outlineOf,
 	part,
 	press,
 	pressEscape,
@@ -239,6 +240,24 @@ test.describe('The text box of a shape is an optional field', () => {
 		const label = part(page, 'A', 'label')
 		expect(Number(await label.getAttribute('y'))).toBeCloseTo(250, 6)
 		expect(Number(await label.getAttribute('y'))).toBeGreaterThan(50)
+	})
+
+	test('A marker keeps the text box of its Base', async ({ page }) => {
+		const textBox = { x: 0.25, y: 0.5, w: 0.5, h: 0.175 }
+		await seed(page, { shapes: [{ ...labelledBase(), textBox }] })
+		await click(page, BASE_SHAPE)
+		// The bottom right handle shrinks the Base to the minimum, where it is a marker.
+		await drag(page, { x: 516, y: 500 }, { x: 105, y: 105 })
+		expect(await readShape(page, 'A')).toMatchObject({ w: 40, h: 40, textBox })
+		// The name is drawn below the ring, not in the stored box.
+		const label = part(page, 'A', 'label')
+		expect(Number(await label.getAttribute('y'))).toBeCloseTo(44, 6)
+		expect(Number(await label.getAttribute('width'))).toBeCloseTo(96, 6)
+		// Grown back, the Base draws its label in the stored box again.
+		await drag(page, { x: 140, y: 140 }, { x: 196, y: 196 })
+		expect(await readShape(page, 'A')).toMatchObject({ w: 96, h: 96, textBox })
+		expect(Number(await label.getAttribute('x'))).toBeCloseTo(24, 6)
+		expect(Number(await label.getAttribute('y'))).toBeCloseTo(48, 6)
 	})
 })
 
@@ -638,7 +657,8 @@ test.describe('A click on the text of a single selected shape selects its text b
 			.getByTestId('base-toolbar')
 			.locator('button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
-		expect(ids.length).toBe(8)
+		// The nine buttons of an empty Base (spec `base-toolbar`, `base-marker`).
+		expect(ids.length).toBe(9)
 		expect(
 			await page.getByTestId('base-toolbar').locator('[data-testid^="text-box-handle"]').count(),
 		).toBe(0)
@@ -736,9 +756,20 @@ test.describe('A click on the text of a single selected shape selects its text b
 		expect((await textBoxOf(page)).handles.length).toBe(8)
 		expect(await selectedIds(page)).toEqual(['V'])
 	})
-})
 
-// ------------------------------------ Dragging inside the text box moves it
+	test('A click on the name of a marker selects no text box', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'A', kind: 'base', x: 100, y: 100, w: 64, h: 64, text: 'Sales' }],
+		})
+		await click(page, outlineOf(await readShape(page, 'A')))
+		expect(await selectedIds(page)).toEqual(['A'])
+		const at = await textPoint(page, 'A')
+		await click(page, at)
+		expect(await selectedIds(page)).toEqual(['A'])
+		expect((await textBoxOf(page)).box).toBeNull()
+		expect((await textBoxOf(page)).handles).toEqual([])
+	})
+})
 
 test.describe('Dragging inside the text box moves it', () => {
 	test('The text box follows the pointer during the drag', async ({ page }) => {
@@ -1166,6 +1197,26 @@ test.describe('A shape with a text box offers to reset it', () => {
 			'aria-label',
 			'Reset text position',
 		)
+	})
+
+	test('A marker offers no reset button', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{
+					...labelledBase('A', { x: 100, y: 100 }),
+					textBox: { x: 0.25, y: 0.125, w: 0.5, h: 0.175 },
+				},
+			],
+		})
+		await click(page, BASE_SHAPE)
+		await expect(page.getByTestId('reset-text-box')).toBeVisible()
+		// Shrunk under the threshold, the Base is a marker: its text box does not apply.
+		await drag(page, { x: 516, y: 500 }, { x: 105, y: 105 })
+		await expect(page.getByTestId('base-toolbar')).toBeVisible()
+		await expect(page.getByTestId('reset-text-box')).toHaveCount(0)
+		// Grown back, the button is there again: the four numbers were kept.
+		await drag(page, { x: 140, y: 140 }, { x: 196, y: 196 })
+		await expect(page.getByTestId('reset-text-box')).toBeVisible()
 	})
 
 	test('The Base toolbar resets the text box', async ({ page }) => {

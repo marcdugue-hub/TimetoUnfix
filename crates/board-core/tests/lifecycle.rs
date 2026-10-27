@@ -242,7 +242,9 @@ fn a_shape_is_inserted_after_the_last_shape_of_the_same_or_a_lower_rank() {
 fn a_document_whose_order_breaks_the_ranks_keeps_its_order() {
     let mut e = editor(vec![
         shape("M", "crewBar", None, (0.0, 0.0, 50.0, 20.0)),
-        shape("A", "base", None, (0.0, 200.0, 50.0, 50.0)),
+        // A Base must reach the threshold of its kind: a 50 by 50 one is a marker, drawn in front
+        // of the Crew bar (spec `base-marker`).
+        shape("A", "base", None, (0.0, 200.0, 200.0, 200.0)),
     ]);
     arm(&mut e, "turf");
     click(&mut e, 600.0, 600.0);

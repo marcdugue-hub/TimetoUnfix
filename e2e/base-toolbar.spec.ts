@@ -140,6 +140,7 @@ test.describe('Selecting one Base shows its toolbar', () => {
 			'shape-icon-color',
 			'text-font',
 			'text-color',
+			'base-marker',
 		])
 		await expectAbove(page, 'A')
 	})
@@ -203,8 +204,8 @@ test.describe('Selecting one Base shows its toolbar', () => {
 		await seed(page, { shapes: [shaped('A', 100, 100, 416, 400)] })
 		await selectBase(page)
 		const buttons = toolbar(page).locator('button')
-		await expect(buttons).toHaveCount(8)
-		for (let i = 0; i < 8; i++) {
+		await expect(buttons).toHaveCount(9)
+		for (let i = 0; i < 9; i++) {
 			const button = buttons.nth(i)
 			const label = (await button.getAttribute('aria-label'))?.trim()
 			expect(label).not.toBe('')
@@ -215,18 +216,18 @@ test.describe('Selecting one Base shows its toolbar', () => {
 		}
 	})
 
-	test('A Base whose label hugs its text shows eight buttons', async ({ page }) => {
-		// The box in the auto mode is not a text box: no reset button, so eight buttons, even while
+	test('A Base whose label hugs its text shows nine buttons', async ({ page }) => {
+		// The box in the auto mode is not a text box: no reset button, so nine buttons, even while
 		// the tight box of the label is selected.
 		await seed(page, {
 			shapes: [{ id: 'A', kind: 'base', x: 100, y: 100, w: 416, h: 400, text: 'Payments' }],
 		})
 		await selectBase(page)
-		await expect(toolbar(page).locator('button')).toHaveCount(8)
+		await expect(toolbar(page).locator('button')).toHaveCount(9)
 		await expect(page.getByTestId('reset-text-box')).toHaveCount(0)
 		await click(page, await textPoint(page, 'A'))
 		await expect(page.getByTestId('board').locator('[data-text-box]')).toHaveCount(1)
-		await expect(toolbar(page).locator('button')).toHaveCount(8)
+		await expect(toolbar(page).locator('button')).toHaveCount(9)
 		await expect(page.getByTestId('reset-text-box')).toHaveCount(0)
 	})
 
@@ -334,6 +335,59 @@ test.describe('Selecting one Base shows its toolbar', () => {
 		).toBe('base-kind-baseFullySegregated')
 		await page.keyboard.press('Enter')
 		expect((await readShape(page, 'A')).kind).toBe('baseFullySegregated')
+	})
+
+	test('The toolbar holds the marker button after the text color button', async ({ page }) => {
+		await seed(page, { shapes: [shaped('A', 100, 100, 416, 400)] })
+		await selectBase(page)
+		const ids = await toolbar(page)
+			.locator('button')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
+		expect(ids).toHaveLength(9)
+		expect(ids.at(-1)).toBe('base-marker')
+		expect(ids.at(-2)).toBe('text-color')
+		expect(ids.at(-3)).toBe('text-font')
+		await expect(page.getByTestId('base-marker')).toHaveAccessibleName('Reduce to marker')
+	})
+
+	test('A Base that holds a shape shows no marker button', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				shaped('A', 100, 100, 416, 400),
+				{ id: 'C', kind: 'crewBar', parent: 'A', x: 150, y: 180, w: 100, h: 40 },
+			],
+		})
+		await selectBase(page)
+		await expect(toolbar(page)).toBeVisible()
+		await expect(toolbar(page).locator('button')).toHaveCount(8)
+		await expect(page.getByTestId('base-marker')).toHaveCount(0)
+	})
+
+	test('A marker offers Enlarge in the same slot', async ({ page }) => {
+		await seed(page, { shapes: [shaped('A', 100, 100, 64, 64)] })
+		await selectBase(page)
+		await expect(page.getByTestId('base-marker')).toHaveAccessibleName('Enlarge')
+		await page.getByTestId('language-button').click()
+		await page.getByTestId('language-option-fr').click()
+		await expect(page.getByTestId('base-marker')).toHaveAccessibleName('Agrandir')
+	})
+
+	test('The marker button works with the keyboard', async ({ page }) => {
+		await seed(page, { shapes: [shaped('A', 100, 100, 416, 400)] })
+		await selectBase(page)
+		await page.keyboard.press('Tab')
+		for (let i = 0; i < 20; i++) {
+			const focused = await page.evaluate(
+				() => document.activeElement?.getAttribute('data-testid') ?? '',
+			)
+			if (focused === 'base-marker') break
+			await page.keyboard.press('Tab')
+		}
+		expect(
+			await page.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? ''),
+		).toBe('base-marker')
+		await page.keyboard.press('Enter')
+		expect(await readShape(page, 'A')).toMatchObject({ w: 64, h: 64 })
 	})
 })
 
@@ -644,9 +698,10 @@ test.describe('The Base toolbar holds the icon color sub-menu', () => {
 		const ids = await toolbar(page)
 			.locator('button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
-		expect(ids).toHaveLength(8)
-		// The two text sub-menus come after the icon colour (`text-style`).
-		expect(ids.slice(-3)).toEqual(['shape-icon-color', 'text-font', 'text-color'])
+		expect(ids).toHaveLength(9)
+		// The two text sub-menus come after the icon colour (`text-style`), and the marker button
+		// last (spec `base-marker`).
+		expect(ids.slice(-4)).toEqual(['shape-icon-color', 'text-font', 'text-color', 'base-marker'])
 		expect(ids.indexOf('shape-icon-color')).toBeGreaterThan(ids.indexOf('base-fill'))
 	})
 
@@ -753,8 +808,8 @@ test.describe('The Base toolbar holds the font and the text color sub-menus', ()
 		const ids = await toolbar(page)
 			.locator('button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
-		expect(ids.slice(-2)).toEqual(['text-font', 'text-color'])
-		expect(ids.at(-3)).toBe('shape-icon-color')
+		expect(ids.slice(-3)).toEqual(['text-font', 'text-color', 'base-marker'])
+		expect(ids.at(-4)).toBe('shape-icon-color')
 	})
 
 	test('Choosing a font changes the label of the Base', async ({ page }) => {

@@ -6,9 +6,10 @@ Defines the default rule that two Bases never overlap, and the per-document swit
 
 ## Requirements
 
+
 ### Requirement: Bases do not overlap by default
 
-The system SHALL stop a Base at exact contact with another Base when a move would make them overlap. The footprint of a Base is its outline plus all the shapes it contains, at every depth, including parts that overhang the outline (B2); a shape that is not a Base and has no Base ancestor owns no footprint. When several shapes are selected, the whole selection SHALL stop together as one rigid body, with the same offset applied to all of it, and the shapes SHALL NOT slide along the edge of the obstacle. The shapes SHALL follow the pointer again as soon as the pointer moves back so that the move no longer causes an overlap. A move that causes no overlap SHALL NOT be constrained. Contact SHALL be exact in document coordinates at every zoom level. The magnet of `grid-snap` SHALL NOT override this rule: a Base stopped at contact SHALL stay at contact, even when the contact position is not a grid point. The alignment guides of `alignment-guides` SHALL NOT override it either: a stopped Base SHALL stay at contact, and the guides drawn SHALL be those of the final position, so no guide SHALL be drawn for an alignment the contact took away.
+The system SHALL stop a Base at exact contact with another Base when a move would make them overlap. The footprint of a Base is its outline plus all the shapes it contains, at every depth, including parts that overhang the outline (B2); a shape that is not a Base and has no Base ancestor owns no footprint, and a marker SHALL add nothing to the footprint of the Base it belongs to, whatever its place. A Base drawn as a marker SHALL NOT be a Base for this rule (see `base-marker`): it owns no footprint, no Base SHALL be stopped by it, and it SHALL NOT be stopped by any Base. When several shapes are selected, the whole selection SHALL stop together as one rigid body, with the same offset applied to all of it, and the shapes SHALL NOT slide along the edge of the obstacle. The shapes SHALL follow the pointer again as soon as the pointer moves back so that the move no longer causes an overlap. A move that causes no overlap SHALL NOT be constrained. Contact SHALL be exact in document coordinates at every zoom level. The magnet of `grid-snap` SHALL NOT override this rule: a Base stopped at contact SHALL stay at contact, even when the contact position is not a grid point. The alignment guides of `alignment-guides` SHALL NOT override it either: a stopped Base SHALL stay at contact, and the guides drawn SHALL be those of the final position, so no guide SHALL be drawn for an alignment the contact took away.
 
 #### Scenario: Move stops at contact
 - **WHEN** the user drags a Base toward another Base and keeps moving the pointer past the point of contact
@@ -61,6 +62,14 @@ The system SHALL stop a Base at exact contact with another Base when a move woul
 #### Scenario: The contact wins over a guide
 - **WHEN** the guides are on and the user drags a Base toward another Base so that the pointer would both overlap it and put one of the Base's edges within the threshold of one of its edges
 - **THEN** the Base stops at exact contact with the other Base, no overlap, and no guide is drawn
+
+#### Scenario: A marker may overlap another Base
+- **WHEN** the rule is on and the user drags a marker across the outline of another Base and releases
+- **THEN** the marker follows the pointer without stopping, the other Base has not moved, and no message is shown
+
+#### Scenario: A marker adds nothing to the footprint of its Base
+- **WHEN** a marker overhangs the outline of its Base and the user drags that Base toward another Base
+- **THEN** the Base stops when its outline touches the other Base, as if the marker were not there
 
 ### Requirement: The non-overlap rule is a document setting
 

@@ -5,6 +5,7 @@ Defines how the user resizes a shape with eight handles: which shapes can be res
 
 ## Requirements
 
+
 ### Requirement: Eight handles on a selected resizable shape
 
 The system SHALL show eight handles around a shape when it is the only selected shape and its definition says it can be resized (see `shape-definitions`): one at each corner and one in the middle of each edge. The handles SHALL sit on the corners and on the middle of the edges of the shape in its own frame: a shape that carries an angle (see `rotation`) SHALL show them on the corners and the edges of its turned outline, at the same screen size, and a press SHALL hit them there; a shape of a kind that does not rotate SHALL show them on its box, as before. A handle SHALL be a square of 8 screen pixels whatever the zoom and SHALL be hit within 6 screen pixels of its center; a corner SHALL win over an edge when both are hit. The pointer over a handle SHALL show the resize cursor of its direction. No handle SHALL be shown for a shape that cannot be resized, for several selected shapes, for a shape that is open for editing, or during a drag. The rotation handle of a Post-it or a free text SHALL be shown next to them when its kind rotates (see "The rotation handle of a selected note" in `rotation`), and a press on it SHALL start a rotation and not a resize.
@@ -155,7 +156,7 @@ The system SHALL cancel a resize in progress when the user presses Escape: the s
 
 ### Requirement: The definition of a kind says whether it can be resized, and its minimum size
 
-The system SHALL decide whether a shape can be resized from the definition of its kind and not from its name. The Post-it SHALL be resizable with a minimum size of 60 by 60 document units; every Crew, every Forum, the Turf and the Base of every type SHALL be resizable with a minimum size of 40 by 40 document units, enough to hold the pictogram. The minimum size of a kind whose text is allowed to grow its shape (the Post-it) SHALL be raised to the box that holds its text at the smallest font size (see `post-it`); the minimum size of the other kinds SHALL NOT depend on their label (see `shape-icons`). A Crew, a Forum or a Turf SHALL keep its orientation-independent identity when resized: a bar made taller than wide is still a bar of its kind. A Base SHALL NOT be locked to a circle: its width and its height SHALL change independently, and it SHALL stay an ellipse in whatever box it takes, with its house keeping its size and its anchor on the bottom of the outline (`shape-icons`, V5 in `unfix/02-lire-le-schema.md`).
+The system SHALL decide whether a shape can be resized from the definition of its kind and not from its name. The Post-it SHALL be resizable with a minimum size of 60 by 60 document units; every Crew, every Forum, the Turf and the Base of every type SHALL be resizable with a minimum size of 40 by 40 document units, enough to hold the pictogram. A Base that holds at least one shape — a member, a Turf, a Crew or any shape it contains, at every depth — SHALL have a minimum size of 96 by 96 document units while it holds it, so that a Base that carries a shape never becomes the marker of `base-marker`, whose ring contains nothing and which its shapes would leave; a Base that holds no shape SHALL keep the minimum of 40 by 40 and MAY be resized under the threshold, where it is a marker. The same minimum SHALL apply to a Base whose width or height a composition command changes (see `selection-composition`). The minimum size of a kind whose text is allowed to grow its shape (the Post-it) SHALL be raised to the box that holds its text at the smallest font size (see `post-it`); the minimum size of the other kinds SHALL NOT depend on their label (see `shape-icons`). A Crew, a Forum or a Turf SHALL keep its orientation-independent identity when resized: a bar made taller than wide is still a bar of its kind. A Base SHALL NOT be locked to a circle: its width and its height SHALL change independently, and it SHALL stay an ellipse in whatever box it takes, with its house keeping its size and its anchor on the bottom of the outline (`shape-icons`, V5 in `unfix/02-lire-le-schema.md`); a Base drawn as a marker keeps the ring of the ellipse in its box, the house inside it and its name below (see `base-marker`).
 
 #### Scenario: Which kinds are resizable
 - **WHEN** the user selects in turn a Base, a Turf, a Value Stream Crew, a Capability Crew, a Forum and a post-it
@@ -192,6 +193,18 @@ The system SHALL decide whether a shape can be resized from the definition of it
 #### Scenario: Resizing a Forum is one undo step
 - **WHEN** the user resizes a Business Model Forum with a handle and presses undo once
 - **THEN** the Forum is back at its size before the resize
+
+#### Scenario: A Base that holds a shape has a minimum of 96 by 96
+- **WHEN** the user drags the bottom right handle of a Base that holds a Crew bar far towards its top left corner
+- **THEN** the Base is 96 by 96, its top left corner has not moved, and the Crew bar is still its member
+
+#### Scenario: A Base that holds a Turf stops at 96
+- **WHEN** the user drags the right handle of a Base that holds a Turf far to the left
+- **THEN** the Base is 96 wide, the Turf is still inside it, and the Base is not drawn as a marker
+
+#### Scenario: A composition command stops a Base that holds a shape at 96
+- **WHEN** the user presses "Same width" on a Base that holds a Crew bar, with a reference Base that is 80 wide
+- **THEN** the Base is 96 wide and the Crew bar is still its member
 
 ### Requirement: The shapes a container holds are scaled with it
 

@@ -3,7 +3,7 @@
 //! Escape, the reset command and the one history entry each. The geometry is in `textbox.rs`; this
 //! module only routes it.
 
-use board_model::{Shape, ShapeId, TextPlacement, definition};
+use board_model::{Shape, ShapeId, TextPlacement};
 
 use super::{DRAG_DISTANCE, Editor, Gesture, MovingTextBox, Pointing, ResizingTextBox};
 use crate::delta::TextBoxView;
@@ -80,10 +80,7 @@ impl Editor {
             return false;
         }
         let rect = self.resolved_box(shape);
-        match definition(&shape.kind)
-            .and_then(|d| d.text)
-            .map(|t| t.placement)
-        {
+        match crate::membership::text_spec(shape).map(|t| t.placement) {
             Some(TextPlacement::Below { .. }) => self.name_hit(shape, p, 0.0),
             _ => inside(shape, rect, p),
         }

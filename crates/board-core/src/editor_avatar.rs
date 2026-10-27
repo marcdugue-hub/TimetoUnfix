@@ -41,7 +41,7 @@ impl Editor {
     /// shape, because its tight box is the outline, the handles, the hit test and the seed of the
     /// first gesture. A label whose box the user stored needs no measure.
     fn wants_extent(&self, s: &Shape) -> bool {
-        let Some(spec) = definition(&s.kind).and_then(|d| d.text) else {
+        let Some(spec) = crate::membership::text_spec(s) else {
             return false;
         };
         if s.text.as_deref().is_none_or(str::is_empty) {
@@ -202,7 +202,7 @@ impl Editor {
     /// shape (the default field under the disc, or the one the user moved), centered when the kind
     /// centers its name, and is as large as the extent, cut at the box.
     fn name_polygon(&self, s: &Shape) -> Option<Poly> {
-        let spec = definition(&s.kind)?.text?;
+        let spec = crate::membership::text_spec(s)?;
         let TextPlacement::Below { .. } = spec.placement else {
             return None;
         };

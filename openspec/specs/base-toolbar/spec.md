@@ -6,13 +6,14 @@ Defines the small toolbar of a selected Base: when and where it appears, the fou
 
 ## Requirements
 
+
 ### Requirement: Selecting one Base shows its toolbar
 
-The system SHALL show the Base toolbar when exactly one Base, of any of the four types, is selected, no gesture is running (no drag, no resize, no rectangle and no lasso) and the label of the Base is not open for editing. It SHALL be placed above the Base, or below it when there is no room above, kept inside the board, drawn in screen pixels so that its size does not follow the zoom, and following the Base when the camera moves, after a move and after a resize. It SHALL leave a gap of at least 12 screen pixels between itself and the edge of the Base it faces, farther than the 6 screen pixels within which a resize handle is hit, so that the eight handles stay reachable (see `shape-resize`). A press on the toolbar SHALL NOT change the selection and SHALL NOT start a drag, a click or a selection on the board. It SHALL hold eight buttons, in this order: the four buttons of the type toggle, with a divider after them, then the fill button of "The fill is chosen among seven swatches", with a divider after it, then the icon color button of "The Base toolbar holds the icon color sub-menu", then a divider and the font and the text color buttons of "The Base toolbar holds the font and the text color sub-menus"; each SHALL have an accessible name and a tooltip in the language of the interface and SHALL contain no visible word. Opening a sub-menu SHALL NOT change the size of the toolbar (see "Every sub-menu of a toolbar opens in a secondary palette" in `shape-toolbar`). When the Base carries a text box (see `text-box`), the toolbar SHALL hold a ninth button after them and after a divider: the reset button of `text-box`, with the same name, test id, marking and undo step as there. A box in the auto mode of `text-box`, which hugs the text and is not stored, SHALL NOT be a text box for that button: a Base whose label hugs its text SHALL show eight buttons. It SHALL NOT be shown with no selection, with several shapes selected, or when the only selected shape is not a Base. It SHALL be reachable and operable with the keyboard (Tab, then Enter or Space).
+The system SHALL show the Base toolbar when exactly one Base, of any of the four types, is selected, no gesture is running (no drag, no resize, no rectangle and no lasso) and the label of the Base is not open for editing. It SHALL be placed above the Base, or below it when there is no room above, kept inside the board, drawn in screen pixels so that its size does not follow the zoom, and following the Base when the camera moves, after a move and after a resize. It SHALL leave a gap of at least 12 screen pixels between itself and the edge of the Base it faces, farther than the 6 screen pixels within which a resize handle is hit, so that the eight handles stay reachable (see `shape-resize`). A press on the toolbar SHALL NOT change the selection and SHALL NOT start a drag, a click or a selection on the board. It SHALL hold nine buttons, in this order: the four buttons of the type toggle, with a divider after them, then the fill button of "The fill is chosen among seven swatches", with a divider after it, then the icon color button of "The Base toolbar holds the icon color sub-menu", then a divider and the font and the text color buttons of "The Base toolbar holds the font and the text color sub-menus", then a divider and the marker button of "The Base toolbar reduces a Base to a marker and enlarges it back" in `base-marker`; each SHALL have an accessible name and a tooltip in the language of the interface and SHALL contain no visible word. The marker button SHALL carry `data-testid="base-marker"`, SHALL be drawn with one pictogram of the interface, and SHALL carry the command of the slot it offers: "Reduce to marker" in English and "Réduire en marqueur" in French in a Base that holds no shape and is not a marker, "Enlarge" in English and "Agrandir" in French in a marker. It SHALL be shown only when the slot offers a command, so a Base that holds at least one shape SHALL hold eight buttons and no marker button. Opening a sub-menu SHALL NOT change the size of the toolbar (see "Every sub-menu of a toolbar opens in a secondary palette" in `shape-toolbar`). When the Base carries a text box (see `text-box`), the toolbar SHALL hold a tenth button after the marker button and after a divider: the reset button of `text-box`, with the same name, test id, marking and undo step as there; a marker SHALL show no reset button, since the text box of a Base does not apply to a marker. A box in the auto mode of `text-box`, which hugs the text and is not stored, SHALL NOT be a text box for that button: a Base whose label hugs its text SHALL show nine buttons. It SHALL NOT be shown with no selection, with several shapes selected, or when the only selected shape is not a Base. It SHALL be reachable and operable with the keyboard (Tab, then Enter or Space).
 
 #### Scenario: The toolbar appears on selection
 - **WHEN** the user clicks the outline of a Base
-- **THEN** a toolbar is shown above it, centered on it, holding the four type buttons, then the fill button, then the icon color button, then the font and the text color buttons, and the Base is the only selected shape
+- **THEN** a toolbar is shown above it, centered on it, holding the four type buttons, then the fill button, then the icon color button, then the font and the text color buttons, then the marker button, and the Base is the only selected shape
 
 #### Scenario: The toolbar appears when the Base is clicked inside
 - **WHEN** the user clicks inside a Base, away from its outline and from its members
@@ -81,6 +82,22 @@ The system SHALL show the Base toolbar when exactly one Base, of any of the four
 #### Scenario: The toolbar works with the keyboard
 - **WHEN** a Base is selected and the user presses Tab until a type button has the focus, then presses Enter
 - **THEN** the type of the Base changes
+
+#### Scenario: The toolbar holds the marker button after the text color button
+- **WHEN** an empty Base is selected in English
+- **THEN** the button with the test id `base-marker` is the last of the nine, after the font button and the text color button, and it is named "Reduce to marker"
+
+#### Scenario: A Base that holds a shape shows no marker button
+- **WHEN** a Base that holds a Crew bar is selected
+- **THEN** its toolbar holds no button with the test id `base-marker`
+
+#### Scenario: A marker offers Enlarge in the same slot
+- **WHEN** a marker is selected in English, then in French
+- **THEN** the button with the test id `base-marker` is named "Enlarge", then "Agrandir"
+
+#### Scenario: The marker button works with the keyboard
+- **WHEN** an empty Base is selected and the user presses Tab until the marker button has the focus, then presses Enter
+- **THEN** the Base is 64 by 64 and is drawn as a marker
 
 ### Requirement: The type toggle changes the kind in place
 

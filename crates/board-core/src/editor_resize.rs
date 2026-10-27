@@ -10,12 +10,16 @@ use board_model::{KindId, Shape, ShapeId, definition};
 use super::text_edit::{exact_text, has_auto_text, one_line, text_grows};
 use super::{DRAG_DISTANCE, Editor, Gesture, kind_polygon, shape_polygon};
 use crate::delta::{Guide, GuideAxis, SizeGuide};
-use crate::geometry::{Bounds, BoxSpec, Poly, Pt, ResizeClamp, pt};
+use crate::geometry::{
+    Bounds, BoxSpec, CLAMP_TOLERANCE, Poly, Pt, ResizeClamp, polygons_overlap, pt,
+};
 use crate::grid;
 use crate::guides;
-use crate::history::Entry;
+use crate::history::{Entry, Op};
 use crate::input::Mods;
-use crate::membership::{base_owner, contains, descendants_of, is_base};
+use crate::membership::{
+    base_owner, contains, descendants_of, is_base, is_marker, minimum_size, settle_mode,
+};
 use crate::resize::{Handle, Limits, Rect, Scale, resized, scale_fixed_center, scale_member};
 use crate::rotation;
 
@@ -294,8 +298,12 @@ impl Editor {
     /// A member stops at the footprints of the other Bases while the member resize rule is on.
     /// A Base drags its whole footprint, the outline and its subtree, and stops at the footprints
     /// of the other Bases while the Base non-overlap rule is on, whatever the member resize rule
-    /// says.
+    /// says. A marker owns no footprint and may overlap any Base, so nothing clamps it while it
+    /// stays a marker: the stop at the threshold is `marker_stop` (spec `base-marker`, design D4).
     fn resize_clamp(&self, snapshot: &Shape, subtree: &[Shape]) -> Option<ResizeClamp> {
+        if is_marker(snapshot) {
+            return None;
+        }
         if is_base(snapshot) {
             if !self.doc.settings.non_overlap {
                 return None;
@@ -394,9 +402,12 @@ impl Editor {
     /// magnet and the guides do not apply: the edges of a turned shape are not the axes of the
     /// board (design D7). The minimum, the limits and the non-overlap clamps still apply.
     fn apply_turned_resize(&mut self, r: &mut Resizing, theta: f64) {
-        let Some(spec) = definition(&r.snapshot.kind).and_then(|d| d.resize) else {
+        if definition(&r.snapshot.kind)
+            .and_then(|d| d.resize)
+            .is_none()
+        {
             return;
-        };
+        }
         let (sin, cos) = (libm::sin(theta), libm::cos(theta));
         let local_start = Rect {
             x: 0.0,
@@ -413,9 +424,10 @@ impl Editor {
         } else {
             0.0
         };
+        let (min_w, min_h) = minimum_size(&self.doc, &r.snapshot);
         let limits = Limits {
-            min_w: spec.min_w,
-            min_h: spec.min_h.max(text_min),
+            min_w,
+            min_h: min_h.max(text_min),
         };
         let (shift, alt, handle) = (r.mods.shift, r.mods.alt, r.handle);
         let kind = &r.snapshot.kind;
@@ -460,9 +472,12 @@ impl Editor {
         if theta != 0.0 {
             return self.apply_turned_resize(r, theta);
         }
-        let Some(spec) = definition(&r.snapshot.kind).and_then(|d| d.resize) else {
+        if definition(&r.snapshot.kind)
+            .and_then(|d| d.resize)
+            .is_none()
+        {
             return;
-        };
+        }
         let cur = self.screen_to_doc(r.last);
         let start = rect_of(&r.snapshot);
         let raw = pt(cur.x - r.press_doc.x, cur.y - r.press_doc.y);
@@ -515,9 +530,10 @@ impl Editor {
         } else {
             0.0
         };
+        let (min_w, min_h) = minimum_size(&self.doc, &r.snapshot);
         let limits = Limits {
-            min_w: spec.min_w,
-            min_h: spec.min_h.max(text_min),
+            min_w,
+            min_h: min_h.max(text_min),
         };
         let (shift, alt, handle) = (r.mods.shift, r.mods.alt, r.handle);
         let (clamp, subtree, scale_on, kind) =
@@ -556,6 +572,12 @@ impl Editor {
         let clamped = delta != magnitude;
         r.accepted = delta;
         let mut next = resized(start, handle, delta, shift, alt, limits);
+        // A marker that grows back into a Base stops at the threshold when that Base would overlap
+        // another Base (spec `base-marker`, design D4).
+        if let Some(limited) = self.marker_stop(&r.snapshot, start, next, delta, handle, alt) {
+            r.accepted = limited;
+            next = resized(start, handle, limited, false, alt, limits);
+        }
         // An auto free text takes the exact height of its wrapped text, down or up, once the page
         // has measured it at this width (free-text, design D2). A fitted text and the post-it
         // only raise their minimum, which `limits` already did.
@@ -623,15 +645,100 @@ impl Editor {
         }
     }
 
-    /// The release: one step if the shape or one of the shapes it holds changed, none otherwise.
-    pub(super) fn finish_resize(&mut self, r: &Resizing) {
-        if r.started {
-            let mut before = Vec::with_capacity(1 + r.subtree.len());
-            before.push(r.snapshot.clone());
-            before.extend(r.subtree.iter().cloned());
-            let entry = Entry::between(&before, &self.doc);
-            self.history.record(entry);
+    /// The pointer movement that stops a marker at the threshold of its kind, when the Base it
+    /// would become overlaps the footprint of another Base and the non-overlap rule is on; `None`
+    /// when the resize is free. The shape stops at the threshold itself, as it stops at a contact,
+    /// and the axes that cross are those set to the threshold (spec `base-marker`, design D4).
+    fn marker_stop(
+        &self,
+        snapshot: &Shape,
+        start: Rect,
+        next: Rect,
+        delta: Pt,
+        handle: Handle,
+        alt: bool,
+    ) -> Option<Pt> {
+        if !is_marker(snapshot) || !self.doc.settings.non_overlap {
+            return None;
         }
+        let threshold = definition(&snapshot.kind)
+            .and_then(|d| d.marker)
+            .map(|m| m.threshold)?;
+        // Still a marker on one side: it owns no footprint and may stay where it is.
+        if next.w < threshold || next.h < threshold {
+            return None;
+        }
+        if !self.base_would_overlap(snapshot, next) {
+            return None;
+        }
+        let (sx, sy) = handle.sides();
+        let factor = if alt { 2.0 } else { 1.0 };
+        Some(pt(
+            if sx != 0.0 {
+                (next.w.min(threshold) - start.w) / (sx * factor)
+            } else {
+                delta.x
+            },
+            if sy != 0.0 {
+                (next.h.min(threshold) - start.h) / (sy * factor)
+            } else {
+                delta.y
+            },
+        ))
+    }
+
+    /// True when the box a marker would take as a Base overlaps the footprint of another Base: the
+    /// outline of that Base and every shape it holds, a marker excluded (spec `base-non-overlap`).
+    fn base_would_overlap(&self, snapshot: &Shape, next: Rect) -> bool {
+        let candidate = kind_polygon(
+            &snapshot.kind,
+            &BoxSpec {
+                x: next.x,
+                y: next.y,
+                w: next.w,
+                h: next.h,
+                rotation: 0.0,
+            },
+        );
+        self.doc.shapes.iter().any(|s| {
+            s.id != snapshot.id
+                && !is_marker(s)
+                && base_owner(&self.doc, s).is_some()
+                && polygons_overlap(&candidate, &shape_polygon(s), CLAMP_TOLERANCE)
+        })
+    }
+
+    /// The release: one step if the shape or one of the shapes it holds changed, none otherwise.
+    /// A resize that crossed the threshold takes the place and the parent its mode gives in that
+    /// same step, so that one undo gives the box, the place and the parent back (spec `undo-redo`,
+    /// `base-marker` design D3).
+    pub(super) fn finish_resize(&mut self, r: &Resizing) {
+        if !r.started {
+            return;
+        }
+        let mode_changed = self
+            .doc
+            .find(&r.snapshot.id)
+            .is_some_and(|s| is_marker(s) != is_marker(&r.snapshot));
+        let reordered = if mode_changed {
+            settle_mode(&mut self.doc, &r.snapshot.id).map(|(from, to)| Op::Reorder {
+                id: r.snapshot.id.clone(),
+                from,
+                to,
+            })
+        } else {
+            None
+        };
+        let mut before = Vec::with_capacity(1 + r.subtree.len());
+        before.push(r.snapshot.clone());
+        before.extend(r.subtree.iter().cloned());
+        let mut entry = Entry::between(&before, &self.doc);
+        entry.ops.extend(reordered);
+        // A place that changed is a paint order the page must read again.
+        if !entry.ops.is_empty() && mode_changed {
+            self.order_dirty = true;
+        }
+        self.history.record(entry);
     }
 
     /// Escape: the container and everything it holds go back to what they were when the press

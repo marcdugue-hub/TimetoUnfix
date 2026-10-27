@@ -98,6 +98,8 @@ export const fr: Record<Key, string> = {
 	'base.types': 'Type',
 	'base.fills': 'Remplissage',
 	'base.fill': 'Remplissage',
+	'base.reduceToMarker': 'Réduire en marqueur',
+	'base.enlarge': 'Agrandir',
 	'turf.types': 'Type de Turf',
 	'base.fill.none': 'Aucun remplissage',
 	'base.fill.white': 'Blanc',

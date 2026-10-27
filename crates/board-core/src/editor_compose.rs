@@ -5,7 +5,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use board_model::{Document, Shape, ShapeId, definition};
+use board_model::{Document, Shape, ShapeId};
 
 use super::resizing::member_box;
 use super::{Editor, Gesture, kind_polygon};
@@ -15,9 +15,9 @@ use crate::geometry::{
     polygon_gap, polygons_overlap,
 };
 use crate::groups::Unit;
-use crate::history::Entry;
+use crate::history::{Entry, Op};
 use crate::input::{ComposeCommand, TextMin};
-use crate::membership::{base_owner, descendants_of, is_base};
+use crate::membership::{base_owner, contains, descendants_of, is_base, is_marker, settle_mode};
 use crate::resize::{Rect, Scale};
 
 /// One polygon of a footprint, with the bounds that reject most pairs before the full test.
@@ -114,8 +114,32 @@ impl Editor {
         for target in &grouped {
             self.place_group(target);
         }
+        // A size command that took a Base under the threshold, or a marker back over it, changes
+        // the mode of the shape: its place in the paint order and its parent follow in the same
+        // step (spec `base-marker`, design D3).
+        let changed: Vec<ShapeId> = before
+            .values()
+            .filter(|snapshot| {
+                self.doc
+                    .find(&snapshot.id)
+                    .is_some_and(|now| is_marker(now) != is_marker(snapshot))
+            })
+            .map(|snapshot| snapshot.id.clone())
+            .collect();
+        let mut reorders = Vec::new();
+        for id in changed {
+            if let Some((from, to)) = settle_mode(&mut self.doc, &id) {
+                reorders.push(Op::Reorder { id, from, to });
+            }
+        }
         let before: Vec<Shape> = before.into_values().collect();
-        self.history.record(Entry::between(&before, &self.doc));
+        // A place that changed is a paint order the page must read again.
+        if !reorders.is_empty() {
+            self.order_dirty = true;
+        }
+        let mut entry = Entry::between(&before, &self.doc);
+        entry.ops.extend(reorders);
+        self.history.record(entry);
     }
 
     /// True when the shape is a Base, the container the composition sweeps at contact.
@@ -124,7 +148,8 @@ impl Editor {
     }
 
     /// A shape that is not a Base: exact, unless a member's size changes while the member resize
-    /// rule is on, in which case it stops at the footprint of another Base, as a handle would.
+    /// rule is on, in which case it stops at the footprint of another Base, as a handle would. A
+    /// marker owns no footprint, so it is exact (spec `base-marker`, design D4).
     fn place_free(&mut self, target: &TargetUnit) {
         let Some(id) = target.ids.first().cloned() else {
             return;
@@ -134,10 +159,9 @@ impl Editor {
         };
         // Every shape that has a Base ancestor is a member for the member resize rule, whatever
         // its kind (nested-containment, design D5).
-        let member = self
-            .doc
-            .find(&id)
-            .is_some_and(|s| base_owner(&self.doc, s).is_some_and(|owner| owner != s.id));
+        let member = self.doc.find(&id).is_some_and(|s| {
+            !is_marker(s) && base_owner(&self.doc, s).is_some_and(|owner| owner != s.id)
+        });
         let sizes = matches!(axis, Axis::W | Axis::H);
         if member && sizes && self.doc.settings.member_non_overlap {
             let from = axis.value(target.before);
@@ -171,7 +195,7 @@ impl Editor {
             .doc
             .shapes
             .iter()
-            .filter(|s| base_owner(&self.doc, s).as_ref() == Some(&owner))
+            .filter(|s| !is_marker(s) && base_owner(&self.doc, s).as_ref() == Some(&owner))
             .flat_map(|s| with_bounds(vec![poly_at(s, box_of(s))]))
             .collect();
         let mut fixed = Vec::new();
@@ -399,10 +423,7 @@ impl Editor {
     /// moves.
     fn apply_target(&mut self, id: &ShapeId, before: Rect, after: Rect) {
         let scale_members = self.doc.settings.scale_members;
-        let contains = self
-            .doc
-            .find(id)
-            .is_some_and(|s| definition(&s.kind).is_some_and(|d| d.role.contains));
+        let contains = self.doc.find(id).is_some_and(contains);
         let Some(shape) = self.doc.find_mut(id) else {
             return;
         };
@@ -504,7 +525,7 @@ fn footprint(doc: &Document, base: &Shape) -> Vec<Poly> {
     polys.extend(
         doc.shapes
             .iter()
-            .filter(|s| base_owner(doc, s).as_ref() == Some(&base.id))
+            .filter(|s| !is_marker(s) && base_owner(doc, s).as_ref() == Some(&base.id))
             .map(|m| poly_at(m, box_of(m))),
     );
     polys

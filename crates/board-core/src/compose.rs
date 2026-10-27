@@ -10,7 +10,7 @@ use board_model::{Document, Shape, ShapeId, definition};
 
 use crate::groups::{self, Unit};
 use crate::input::{ComposeCommand, TextMin};
-use crate::membership::{contains, descendants_of};
+use crate::membership::{contains, descendants_of, minimum_size};
 use crate::resize::Rect;
 
 /// One unit of the composition, with the shapes it holds, its box before the command and the box
@@ -187,15 +187,18 @@ fn target_box(
         return None;
     };
     let shape = doc.find(id)?;
-    let spec = definition(&shape.kind).and_then(|d| d.resize)?;
+    definition(&shape.kind).and_then(|d| d.resize)?;
+    // A Base that holds a shape stops at the threshold of its marker, as a handle does (spec
+    // `base-marker`, design D4).
+    let (min_w, min_h) = minimum_size(doc, shape);
     debug_assert_eq!(ids, std::slice::from_ref(id));
     Some(match command {
         ComposeCommand::SameWidth => Rect {
-            w: reference.w.max(spec.min_w),
+            w: reference.w.max(min_w),
             ..b
         },
         ComposeCommand::SameHeight => Rect {
-            h: reference.h.max(spec.min_h).max(text_min(shape, text_mins)),
+            h: reference.h.max(min_h).max(text_min(shape, text_mins)),
             ..b
         },
         _ => b,

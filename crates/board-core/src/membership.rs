@@ -8,10 +8,14 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use board_model::{Document, Family, HitArea, Role, Shape, ShapeId, definition};
+use board_model::{Document, Family, HitArea, Role, Shape, ShapeId, TextSpec, definition};
 
 use crate::editor::shape_polygon;
 use crate::geometry::{Pt, point_in_convex};
+
+/// The layer rank of the avatars (`unfix/02-lire-le-schema.md`, L8): where a marker is drawn, in
+/// front of the Bases, because it plays the role of a member (spec `base-marker`).
+const AVATAR_LAYER: u8 = 80;
 
 /// The role of a shape, from its definition. A kind with no definition is a data error that the
 /// entry points refuse; it is treated as free here so that the rules never panic.
@@ -26,20 +30,69 @@ pub fn role_of(shape: &Shape) -> Role {
     )
 }
 
+/// The marker part of the definition of the shape, when the kind has one.
+fn marker_spec(shape: &Shape) -> Option<board_model::MarkerSpec> {
+    definition(&shape.kind).and_then(|d| d.marker)
+}
+
+/// True when a shape of a kind with a marker part has its box under the threshold of its kind: a
+/// Base that belongs to another Base (spec `base-marker`, design D1). The mode is read from the
+/// box and never stored.
+pub fn is_marker(shape: &Shape) -> bool {
+    marker_spec(shape).is_some_and(|m| shape.w < m.threshold || shape.h < m.threshold)
+}
+
+/// The role a shape plays: the one of its definition, or a member's for a marker, which contains
+/// nothing and is contained like an avatar (design D2). Every rule reads this one, never the key of
+/// a kind.
+pub fn effective_role(shape: &Shape) -> Role {
+    if is_marker(shape) {
+        Role {
+            contains: false,
+            contained: true,
+            hit: HitArea::Outline,
+        }
+    } else {
+        role_of(shape)
+    }
+}
+
+/// The rank a shape takes in the paint order: the one of its definition, or the avatars' for a
+/// marker, so that a marker is drawn in front of the Bases (design D2).
+pub fn effective_layer(shape: &Shape) -> u8 {
+    if is_marker(shape) {
+        AVATAR_LAYER
+    } else {
+        definition(&shape.kind).map_or(0, |d| d.layer)
+    }
+}
+
+/// The text part a shape is drawn and measured with: the label of its kind, or the name below the
+/// ring of a marker (spec `base-marker`, design D5).
+pub fn text_spec(shape: &Shape) -> Option<TextSpec> {
+    if let Some(marker) = marker_spec(shape)
+        && is_marker(shape)
+    {
+        return Some(marker.text);
+    }
+    definition(&shape.kind).and_then(|d| d.text)
+}
+
 /// True when the shapes drawn inside the shape, in front of it, are contained by it.
 pub fn contains(shape: &Shape) -> bool {
-    role_of(shape).contains
+    effective_role(shape).contains
 }
 
 /// True when the shape may be given a parent. The Post-it cannot: it follows nobody.
 pub fn contained(shape: &Shape) -> bool {
-    role_of(shape).contained
+    effective_role(shape).contained
 }
 
 /// True when the shape is a Base: the only kind hit by its closed outline, with a footprint of its
-/// own. The family, not `contains`, says it: a Turf contains too and is no Base.
+/// own. The family, not `contains`, says it: a Turf contains too and is no Base. A marker is not a
+/// Base for any rule: it owns no footprint and may overlap any Base (spec `base-non-overlap`).
 pub fn is_base(shape: &Shape) -> bool {
-    definition(&shape.kind).is_some_and(|d| d.family == Family::Base)
+    definition(&shape.kind).is_some_and(|d| d.family == Family::Base) && !is_marker(shape)
 }
 
 /// The parent a shape at `center` takes: the last shape of the paint order that lies before
@@ -118,7 +171,8 @@ pub fn recompute_parents(doc: &mut Document) {
 }
 
 /// The Base a shape belongs to: the shape itself when it is a Base, the nearest Base ancestor
-/// otherwise, none when it has no Base ancestor.
+/// otherwise, none when it has no Base ancestor. A marker is no Base: it belongs to the Base above
+/// it like a member, and a marker with no Base above it owns nothing.
 pub fn base_owner(doc: &Document, shape: &Shape) -> Option<ShapeId> {
     let mut current = shape;
     let mut steps = 0;
@@ -132,6 +186,86 @@ pub fn base_owner(doc: &Document, shape: &Shape) -> Option<ShapeId> {
         steps += 1;
         if steps > doc.shapes.len() {
             return None;
+        }
+    }
+}
+
+/// The minimum size of a shape in document units: the minimum of its kind, raised to the threshold
+/// of its marker when it is a Base that holds at least one shape — a member, a Turf, a Crew or any
+/// shape it contains, at any depth — so that a Base that carries a shape never becomes a marker
+/// and no shape ever leaves it that way (spec `base-marker`, design D4).
+pub fn minimum_size(doc: &Document, shape: &Shape) -> (f64, f64) {
+    let Some(spec) = definition(&shape.kind).and_then(|d| d.resize) else {
+        return (0.0, 0.0);
+    };
+    let threshold = definition(&shape.kind)
+        .filter(|d| d.family == Family::Base)
+        .and_then(|d| d.marker)
+        .filter(|_| descendants_of(doc, &shape.id).next().is_some())
+        .map_or(0.0, |m| m.threshold);
+    (spec.min_w.max(threshold), spec.min_h.max(threshold))
+}
+
+/// The index a shape of `layer` takes in the paint order, among the shapes of `doc` other than
+/// `skip`: in front of every shape whose effective layer is the same or lower, behind every higher
+/// — the rule of the creation of a shape, read on the effective layer (design D3).
+pub fn layer_index(doc: &Document, skip: Option<&ShapeId>, layer: u8) -> usize {
+    let mut index = 0;
+    let mut found = 0;
+    for shape in &doc.shapes {
+        if skip == Some(&shape.id) {
+            continue;
+        }
+        if effective_layer(shape) <= layer {
+            found = index + 1;
+        }
+        index += 1;
+    }
+    found
+}
+
+/// Moves a shape to the place its effective layer gives it, and returns the move in the paint order
+/// as the indexes of the array before and after, or `None` when it is already there.
+pub fn place_by_effective_layer(doc: &mut Document, id: &ShapeId) -> Option<(usize, usize)> {
+    let from = doc.shapes.iter().position(|s| &s.id == id)?;
+    let layer = effective_layer(&doc.shapes[from]);
+    let to = layer_index(doc, Some(id), layer);
+    if to == from {
+        return None;
+    }
+    let shape = doc.shapes.remove(from);
+    doc.shapes.insert(to.min(doc.shapes.len()), shape);
+    Some((from, to))
+}
+
+/// The place in the paint order and the parent a shape takes when its mode changed (design D3): the
+/// index of its effective layer and the topmost container below its centre. Returns the move in the
+/// paint order, when it changed.
+pub fn settle_mode(doc: &mut Document, id: &ShapeId) -> Option<(usize, usize)> {
+    let moved = place_by_effective_layer(doc, id);
+    let index = doc.shapes.iter().position(|s| &s.id == id)?;
+    let shape = &doc.shapes[index];
+    let center = Pt {
+        x: shape.x + shape.w / 2.0,
+        y: shape.y + shape.h / 2.0,
+    };
+    let parent = if contained(shape) {
+        parent_for(doc, index, center)
+    } else {
+        None
+    };
+    doc.shapes[index].parent = parent;
+    moved
+}
+
+/// Puts every marker at the place of its effective layer, in memory only, before the parents are
+/// recomputed (design D3.3): a document written by hand or by another version draws its markers in
+/// front of the Bases like any other. A document without a marker keeps its paint order exactly.
+pub fn normalize_marker_places(doc: &mut Document) {
+    let ids: Vec<ShapeId> = doc.shapes.iter().map(|s| s.id.clone()).collect();
+    for id in ids {
+        if doc.find(&id).is_some_and(is_marker) {
+            place_by_effective_layer(doc, &id);
         }
     }
 }
@@ -279,11 +413,13 @@ mod tests {
         assert_eq!(owner("C"), Some("A".to_owned()));
         assert_eq!(owner("V"), Some("A".to_owned()));
         assert_eq!(owner("P"), None);
-        // A Base inside a Base is its own owner: it owns a footprint of its own.
+        // A Base inside a Base is its own owner: it owns a footprint of its own. It must reach the
+        // threshold of its kind: an 80 by 80 Base would be a marker, which belongs to the Base
+        // above it (spec `base-marker`).
         let mut nested = tree();
         nested
             .shapes
-            .push(shape("B", "base", Some("A"), (300.0, 300.0, 80.0, 80.0)));
+            .push(shape("B", "base", Some("A"), (300.0, 300.0, 200.0, 200.0)));
         let b = base_owner(&nested, nested.find(&id("B")).unwrap()).map(|s| s.0);
         assert_eq!(b, Some("B".to_owned()));
     }
@@ -297,5 +433,101 @@ mod tests {
         assert!(!contains(avatar) && contained(avatar));
         let post_it = doc.find(&id("P")).unwrap();
         assert!(!contains(post_it) && !contained(post_it));
+    }
+
+    // ------------------------------------------------------------ the marker (base-marker)
+
+    #[test]
+    fn a_marker_is_a_box_under_the_threshold() {
+        // A Base under 96 on either side is a marker; 96 on both sides is a Base (spec `base-marker`).
+        let marker = |w: f64, h: f64| is_marker(&shape("M", "base", None, (0.0, 0.0, w, h)));
+        assert!(marker(95.9, 200.0), "one side under the threshold");
+        assert!(marker(200.0, 95.9));
+        assert!(!marker(96.0, 96.0), "96 on both sides is a Base");
+        assert!(!marker(416.0, 400.0));
+        assert!(marker(40.0, 40.0), "the minimum size of a Base is a marker");
+        assert!(marker(200.0, 90.0));
+        // Only a kind whose definition states a marker part has one.
+        assert!(!is_marker(&shape(
+            "C",
+            "crewBar",
+            None,
+            (0.0, 0.0, 20.0, 20.0)
+        )));
+        assert!(!is_marker(&shape(
+            "T",
+            "turf",
+            None,
+            (0.0, 0.0, 20.0, 20.0)
+        )));
+    }
+
+    #[test]
+    fn the_effective_role_of_a_marker_contains_nothing_and_is_contained() {
+        let small = shape("M", "base", None, (0.0, 0.0, 64.0, 64.0));
+        let role = effective_role(&small);
+        assert!(!role.contains, "a marker is not a container");
+        assert!(role.contained, "a marker is contained like a member");
+        assert_eq!(role.hit, HitArea::Outline);
+        assert!(!contains(&small) && contained(&small));
+        // A Base of the full size keeps the role of its definition.
+        let big = shape("A", "base", None, (0.0, 0.0, 416.0, 400.0));
+        assert!(contains(&big) && contained(&big));
+        assert_eq!(effective_role(&big), role_of(&big));
+    }
+
+    #[test]
+    fn the_effective_layer_of_a_marker_is_the_one_of_the_avatars() {
+        let marker = shape("M", "base", None, (0.0, 0.0, 64.0, 64.0));
+        let avatar = shape("V", "avatar", None, (0.0, 0.0, 20.0, 20.0));
+        assert_eq!(effective_layer(&marker), effective_layer(&avatar));
+        assert_eq!(effective_layer(&marker), 80);
+        let base = shape("A", "base", None, (0.0, 0.0, 416.0, 400.0));
+        assert_eq!(effective_layer(&base), 20);
+    }
+
+    #[test]
+    fn parent_for_never_takes_a_marker_as_parent() {
+        // A marker drawn before a Crew bar: the bar's centre lies on the marker, and the marker
+        // contains nothing, so the Crew takes the Base under both of them.
+        let doc = Document {
+            shapes: vec![
+                shape("A", "base", None, (0.0, 0.0, 400.0, 400.0)),
+                shape("M", "base", None, (100.0, 100.0, 64.0, 64.0)),
+                shape("C", "crewBar", Some("A"), (110.0, 110.0, 40.0, 40.0)),
+            ],
+            settings: Settings::default(),
+            ..Document::default()
+        };
+        // The index of C is 2, and the marker (index 1) holds its centre.
+        assert_eq!(
+            parent_for(&doc, 2, Pt { x: 130.0, y: 130.0 }),
+            Some(id("A"))
+        );
+    }
+
+    #[test]
+    fn is_base_is_false_for_a_marker() {
+        assert!(!is_base(&shape("M", "base", None, (0.0, 0.0, 64.0, 64.0))));
+        assert!(is_base(&shape("A", "base", None, (0.0, 0.0, 416.0, 400.0))));
+        assert!(!is_base(&shape("T", "turf", None, (0.0, 0.0, 40.0, 40.0))));
+    }
+
+    #[test]
+    fn base_owner_still_finds_the_base_of_a_marker() {
+        // A marker inside the Base A belongs to A, as any member does; a marker alone owns nothing,
+        // which is what keeps it out of every footprint (spec `base-non-overlap`).
+        let doc = Document {
+            shapes: vec![
+                shape("A", "base", None, (0.0, 0.0, 400.0, 400.0)),
+                shape("M", "base", Some("A"), (100.0, 100.0, 64.0, 64.0)),
+                shape("L", "base", None, (500.0, 0.0, 64.0, 64.0)),
+            ],
+            settings: Settings::default(),
+            ..Document::default()
+        };
+        let owner = |name: &str| base_owner(&doc, doc.find(&id(name)).unwrap()).map(|s| s.0);
+        assert_eq!(owner("M"), Some("A".to_owned()));
+        assert_eq!(owner("L"), None);
     }
 }

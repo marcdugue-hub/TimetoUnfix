@@ -10,7 +10,7 @@ use crate::geometry::{Poly, Pt, polygon_bounds, pt, translate};
 use crate::groups;
 use crate::history::{Entry, Op};
 use crate::ids::{issue_group_id, issue_id};
-use crate::membership::{closure, contained, is_base};
+use crate::membership::{closure, contained, effective_layer, is_base};
 use crate::placement::place;
 
 /// Where a duplicate lands from its originals, in document units (`clipboard`, Duplicating the
@@ -304,13 +304,14 @@ impl Editor {
             }
         }
 
-        // 4. Each copy takes its place in the paint order by the layer rank of its kind, in the
-        // order of the fragment, which keeps the order of the originals among themselves.
+        // 4. Each copy takes its place in the paint order by the layer rank its mode gives it, in
+        // the order of the fragment, which keeps the order of the originals among themselves: a
+        // copied marker goes in front of the Bases with the avatars (spec `base-marker`).
         for copy in &copies {
-            let Some(def) = definition(&copy.kind) else {
+            if definition(&copy.kind).is_none() {
                 continue;
-            };
-            let index = self.paint_index(def);
+            }
+            let index = self.paint_index(effective_layer(copy));
             self.doc.shapes.insert(index, copy.clone());
         }
 

@@ -241,6 +241,17 @@ pub enum Input {
         color: Option<String>,
         t: f64,
     },
+    /// The marker button of the Base toolbar, first state (spec `base-marker`, design D6): sets the
+    /// size of the only selected Base to 64 by 64 around its centre, where it is a marker. One
+    /// history entry, with the place in the paint order and the parent it takes then; nothing for a
+    /// Base that holds a shape, for a marker, for two shapes or for a gesture in progress.
+    #[serde(rename_all = "camelCase")]
+    ReduceToMarker { t: f64 },
+    /// The marker button of the Base toolbar, second state (design D6): gives a marker the default
+    /// size of its kind around its centre, where it is a Base again, subject to the stop at the
+    /// threshold when the rule is on. One history entry; nothing for a Base that is not a marker.
+    #[serde(rename_all = "camelCase")]
+    EnlargeBase { t: f64 },
     /// What Enter does: opens the text of the only selected shape. The Name button of a toolbar
     /// sends it, so that the log does not say a key was pressed that was not.
     #[serde(rename_all = "camelCase")]

@@ -46,6 +46,8 @@ export const UI_ICON_KEYS = [
 	'ui-compose-group',
 	'ui-compose-ungroup',
 	'ui-text-box-reset',
+	'ui-marker-reduce',
+	'ui-marker-enlarge',
 ] as const
 
 export type UiIconKey = (typeof UI_ICON_KEYS)[number]

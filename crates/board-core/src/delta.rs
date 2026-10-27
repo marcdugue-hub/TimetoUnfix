@@ -43,6 +43,18 @@ pub struct Outline {
     pub angle: f64,
 }
 
+/// The command the marker button of the Base toolbar offers for the only selected shape (spec
+/// `base-marker`, design D6): the core counts the descendants, the page only renders the slot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub enum BaseMarkerCommand {
+    /// The Base holds no shape and is not a marker: the button reduces it to 64 by 64.
+    Reduce,
+    /// The shape is a marker: the button gives it the default size of its kind again.
+    Enlarge,
+}
+
 /// The rotation handle of the only selected shape, when its kind rotates (`rotation`, design D3):
 /// the centre of the handle in document coordinates. Session view data: never a record.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -235,4 +247,8 @@ pub struct Delta {
     /// The rotation handle of the only selected shape when its kind rotates, nothing otherwise
     /// (spec `rotation`, design D3). Session view data: never in the document.
     pub rotate: Option<RotateHandle>,
+    /// The command of the marker button of the Base toolbar for the only selected shape (spec
+    /// `base-marker`, design D6), nothing when the selection is not one Base or when a Base that
+    /// holds a shape offers none.
+    pub base_marker: Option<BaseMarkerCommand>,
 }
