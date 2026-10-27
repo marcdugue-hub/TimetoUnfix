@@ -916,3 +916,133 @@ test.describe('The four avatar tiles are named in both languages', () => {
 		expect(new Set(await names()).size).toBe(4)
 	})
 })
+
+test.describe('The Help dialog is translated', () => {
+	const helpButton = (page: Page) => page.getByTestId('help-button')
+	const dialog = (page: Page) => page.getByTestId('help-dialog')
+	const shortcutsTab = (page: Page) => page.getByTestId('help-tab-shortcuts')
+	const licensesTab = (page: Page) => page.getByTestId('help-tab-licenses')
+
+	async function openHelp(page: Page): Promise<void> {
+		await helpButton(page).click()
+		await expect(dialog(page)).toBeVisible()
+	}
+
+	async function closeHelp(page: Page): Promise<void> {
+		await page.keyboard.press('Escape')
+		await expect(dialog(page)).toBeHidden()
+	}
+
+	test.use({ locale: 'fr-FR' })
+
+	test('The dialog follows the language', async ({ page }) => {
+		await openEditor(page)
+		await openHelp(page)
+		await expect(dialog(page)).toHaveAccessibleName('Aide')
+		await expect(shortcutsTab(page)).toHaveText('Raccourcis')
+		await expect(licensesTab(page)).toHaveText('Licences et crédits')
+		await expect(page.getByTestId('help-close')).toHaveAttribute('aria-label', 'Fermer')
+		await closeHelp(page)
+		await chooseLanguage(page, 'en')
+		await openHelp(page)
+		await expect(dialog(page)).toHaveAccessibleName('Help')
+		await expect(shortcutsTab(page)).toHaveText('Shortcuts')
+		await expect(licensesTab(page)).toHaveText('Licenses and credits')
+		await expect(page.getByTestId('help-close')).toHaveAttribute('aria-label', 'Close')
+	})
+
+	test('The group headings follow the language', async ({ page }) => {
+		await openEditor(page)
+		await openHelp(page)
+		const headings = page.getByTestId('help-panel-shortcuts').locator('section h3')
+		await expect(headings).toHaveText([
+			'Sélection',
+			'Caméra',
+			'Historique',
+			'Presse-papiers',
+			'Déplacement',
+			'Texte',
+			'Fichiers',
+		])
+		await closeHelp(page)
+		await chooseLanguage(page, 'en')
+		await openHelp(page)
+		await expect(headings).toHaveText([
+			'Selection',
+			'Camera',
+			'History',
+			'Clipboard',
+			'Move',
+			'Text',
+			'Files',
+		])
+	})
+
+	test('The Help button is named in both languages', async ({ page }) => {
+		await openEditor(page)
+		await expect(helpButton(page)).toHaveAttribute('aria-label', 'Aide')
+		await helpButton(page).hover()
+		await expect(page.getByRole('tooltip')).toHaveText('Aide')
+		await chooseLanguage(page, 'en')
+		await expect(helpButton(page)).toHaveAttribute('aria-label', 'Help')
+		await helpButton(page).hover()
+		await expect(page.getByRole('tooltip')).toHaveText('Help')
+	})
+
+	test('Every shortcut has a label in both languages', async ({ page }) => {
+		const read = async () => {
+			const rows = await page
+				.getByTestId('help-panel-shortcuts')
+				.locator('[data-testid^="help-shortcut-"]')
+				.evaluateAll((nodes) =>
+					nodes.map((node) => node.querySelector('dt')?.textContent?.trim() ?? ''),
+				)
+			expect(rows.every((label) => label !== '')).toBe(true)
+			expect(new Set(rows).size).toBe(rows.length)
+			return rows
+		}
+		await openEditor(page)
+		await openHelp(page)
+		const french = await read()
+		await closeHelp(page)
+		await chooseLanguage(page, 'en')
+		await openHelp(page)
+		const english = await read()
+		expect(english).not.toEqual(french)
+	})
+
+	test('The words around the credits follow the language', async ({ page }) => {
+		const read = async () => {
+			await licensesTab(page).click()
+			const labels = await page
+				.getByTestId('help-credit-application')
+				.locator('.help-credit-label')
+				.evaluateAll((nodes) => nodes.map((node) => node.textContent?.trim() ?? ''))
+			const credits = await page
+				.getByTestId('help-credits')
+				.locator('li')
+				.evaluateAll((nodes) =>
+					nodes.map((node) => ({
+						name: node.querySelector('strong')?.textContent ?? '',
+						source: node.querySelector('[data-testid^="help-credit-source-"]')?.textContent ?? '',
+						license: node.querySelector('[data-testid^="help-credit-license-"]')?.textContent ?? '',
+						link: node.querySelector('a')?.getAttribute('href') ?? '',
+					})),
+				)
+			const version = (await page.getByTestId('help-version').textContent()) ?? ''
+			return { labels, credits, version }
+		}
+		await openEditor(page)
+		await openHelp(page)
+		const french = await read()
+		expect(french.labels).toEqual(['Source', 'Licence'])
+		expect(french.version).toContain('Version')
+		await closeHelp(page)
+		await chooseLanguage(page, 'en')
+		await openHelp(page)
+		const english = await read()
+		expect(english.labels).toEqual(['Source', 'License'])
+		expect(english.version).toContain('Version')
+		expect(english.credits).toEqual(french.credits)
+	})
+})

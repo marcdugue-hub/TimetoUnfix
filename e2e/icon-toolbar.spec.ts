@@ -84,6 +84,7 @@ const shadowsSwitch = (page: Page) => page.getByTestId('shadows-switch')
 const gridToggle = (page: Page) => page.getByTestId('grid-toggle')
 const snapToggle = (page: Page) => page.getByTestId('snap-toggle')
 const guidesSwitch = (page: Page) => page.getByTestId('guides-toggle')
+const helpButton = (page: Page) => page.getByTestId('help-button')
 const tooltip = (page: Page) => page.getByRole('tooltip')
 const fileGroup = (page: Page) => page.getByTestId('file-group')
 const displayGroup = (page: Page) => page.getByTestId('display-group')
@@ -129,12 +130,14 @@ test.describe('The toolbar shows icons, not text', () => {
 		const names = await page
 			.locator('[data-testid="toolbar"] button, [data-testid="palette"] button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label') ?? ''))
-		// New, Open, Save, the language control and the seven switches; the 25 shape tiles.
-		expect(names).toHaveLength(11 + 25)
+		// New, Open, Save, the language control, the seven switches and the Help button; the 25
+		// shape tiles (change `help-dialog`: the Help command closes the Display group).
+		expect(names).toHaveLength(12 + 25)
 		expect(names.every((n) => n.trim() !== '')).toBe(true)
 		await expect(page.getByRole('button', { name: 'New', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Open', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible()
+		await expect(page.getByRole('button', { name: 'Help', exact: true })).toBeVisible()
 		await expect(paletteButtons(page)).toHaveCount(25)
 		expect(await tiles(page).count()).toBe(25)
 		const switches = page.getByRole('switch')
@@ -154,6 +157,7 @@ test.describe('The toolbar shows icons, not text', () => {
 		await expect(gridToggle(page)).toHaveAttribute('aria-label', 'Afficher la grille')
 		await expect(snapToggle(page)).toHaveAttribute('aria-label', 'Aligner sur la grille')
 		await expect(guidesSwitch(page)).toHaveAttribute('aria-label', "Repères d'alignement")
+		await expect(helpButton(page)).toHaveAttribute('aria-label', 'Aide')
 		await chooseLanguage(page, 'English')
 		await expect(page.getByTestId('new-button')).toHaveAttribute('aria-label', 'New')
 		await expect(page.getByTestId('open-button')).toHaveAttribute('aria-label', 'Open')
@@ -166,6 +170,7 @@ test.describe('The toolbar shows icons, not text', () => {
 		await expect(snapToggle(page)).toHaveAttribute('aria-label', 'Snap to the grid')
 		await expect(guidesSwitch(page)).toHaveAttribute('aria-label', 'Alignment guides')
 		await expect(languageButton(page)).toHaveAttribute('aria-label', 'Language')
+		await expect(helpButton(page)).toHaveAttribute('aria-label', 'Help')
 		await page.getByTestId('save-button').hover()
 		await expect(tooltip(page)).toHaveText('Save')
 		await context.close()
@@ -244,6 +249,8 @@ test.describe('The top bar holds a File group and a Display group', () => {
 			'grid-toggle',
 			'snap-toggle',
 			'guides-toggle',
+			// The Help command closes the group (change `help-dialog`).
+			'help-button',
 		])
 		for (let i = 1; i < buttons.length; i++) {
 			expect(buttons[i]?.x ?? 0).toBeGreaterThan(buttons[i - 1]?.x ?? 0)
@@ -254,6 +261,17 @@ test.describe('The top bar holds a File group and a Display group', () => {
 		if (!language || !first) throw new Error('the Display group is not drawn')
 		expect(first.x - (language.x + language.width)).toBeGreaterThan(4)
 		await expect(displayGroup(page)).toHaveAccessibleName('Display')
+	})
+
+	test('The Help button closes the Display group', async ({ page }) => {
+		const buttons = await buttonsOf(displayGroup(page))
+		expect(buttons[buttons.length - 1]?.id).toBe('help-button')
+		const guides = await guidesSwitch(page).boundingBox()
+		const help = await helpButton(page).boundingBox()
+		if (!guides || !help) throw new Error('the Display group is not drawn')
+		// Right of the guides switch, and nothing of the group after it.
+		expect(help.x).toBeGreaterThan(guides.x + guides.width)
+		await expect(displayGroup(page).locator('button')).toHaveCount(9)
 	})
 
 	test('The two groups sit in the top corners', async ({ page }) => {
@@ -344,6 +362,14 @@ test.describe('The top bar holds a File group and a Display group', () => {
 			'snap-toggle',
 			'guides-toggle',
 		])
+	})
+
+	test('The keyboard path reaches the Help button', async ({ page }) => {
+		await guidesSwitch(page).focus()
+		await page.keyboard.press('Tab')
+		expect(
+			await page.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? 'nothing'),
+		).toBe('help-button')
 	})
 
 	test('The two groups are named in the language', async ({ browser }) => {
