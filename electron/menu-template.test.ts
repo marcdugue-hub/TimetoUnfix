@@ -28,8 +28,8 @@ describe('The application menu', () => {
 			...o,
 		})
 
-	it('has File, Edit, View and Window on Linux and Windows', () => {
-		expect(topLabels(build())).toEqual(['File', 'Edit', 'View', 'Window'])
+	it('has File, Edit, View, Window and Help on Linux and Windows', () => {
+		expect(topLabels(build())).toEqual(['File', 'Edit', 'View', 'Window', 'Help'])
 	})
 
 	it('adds the application menu first on macOS', () => {
@@ -39,6 +39,7 @@ describe('The application menu', () => {
 			'Edit',
 			'View',
 			'Window',
+			'Help',
 		])
 	})
 
@@ -97,6 +98,7 @@ describe('The application menu', () => {
 			'Édition',
 			'Affichage',
 			'Fenêtre',
+			'Aide',
 		])
 	})
 
@@ -163,5 +165,60 @@ describe('Select All reaches the board from the Edit menu', () => {
 	it('writes the entry in the language it is given', () => {
 		expect(byId(build()).get('selectAll')?.label).toBe('Select All')
 		expect(byId(build({ labels: LABELS.fr })).get('selectAll')?.label).toBe('Tout sélectionner')
+	})
+})
+
+describe('The Help menu opens the Help dialog', () => {
+	const build = (o: Partial<Parameters<typeof menuTemplate>[0]> = {}) =>
+		menuTemplate({
+			labels: LABELS.en,
+			platform: 'linux',
+			packaged: false,
+			appName: 'unFIX board',
+			send: () => {},
+			...o,
+		})
+
+	/** The one item of the last menu of the bar. */
+	const helpItem = (items: readonly MenuItem[]): MenuItem | undefined => {
+		const last = items[items.length - 1]
+		const submenu = Array.isArray(last?.submenu) ? last.submenu : []
+		return submenu[0]
+	}
+
+	it('is the last menu of the bar on every platform', () => {
+		for (const platform of ['darwin', 'win32', 'linux'] as const) {
+			const top = build({ platform })
+			expect(top[top.length - 1]?.label, platform).toBe('Help')
+		}
+	})
+
+	it('holds one entry named Help, with the id help and no accelerator', () => {
+		const top = build()
+		const last = top[top.length - 1]
+		const submenu = Array.isArray(last?.submenu) ? last.submenu : []
+		expect(submenu).toHaveLength(1)
+		const item = submenu[0]
+		expect(item?.id).toBe('help')
+		expect(item?.label).toBe('Help')
+		// The `?` key is a character, not a combination: the menu shows and registers no accelerator.
+		expect(item?.accelerator).toBeUndefined()
+		expect(item?.registerAccelerator).toBe(false)
+	})
+
+	it('sends the help command when it is chosen', () => {
+		const sent: string[] = []
+		const click = helpItem(build({ send: (id) => sent.push(id) }))?.click as
+			| (() => void)
+			| undefined
+		click?.()
+		expect(sent).toEqual(['help'])
+	})
+
+	it('writes the menu and its entry in the language it is given', () => {
+		const french = build({ labels: LABELS.fr })
+		const last = french[french.length - 1]
+		expect(last?.label).toBe('Aide')
+		expect(helpItem(french)?.label).toBe('Aide')
 	})
 })

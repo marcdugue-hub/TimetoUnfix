@@ -39,6 +39,21 @@ function command(id: Command, label: string, o: MenuOptions): MenuItem {
 }
 
 /**
+ * A menu item that stands for a character of the page, not for a combination: it shows no
+ * accelerator and registers none, because the `?` key of Help is not a shortcut (change
+ * `help-dialog`, design D8). Its click still presses that character in the focused window, so the
+ * entry and the key have one path.
+ */
+function character(id: Command, label: string, o: MenuOptions): MenuItem {
+	return {
+		id,
+		label,
+		registerAccelerator: false,
+		click: () => o.send(id),
+	}
+}
+
+/**
  * The application menu as data: the words come from `labels` (the host's language), the commands
  * from the keys of the page. Pure, so that its shape is tested without Electron.
  */
@@ -108,6 +123,12 @@ export function menuTemplate(o: MenuOptions): MenuItem[] {
 				...(isMac ? [{ type: 'separator' } as const, { role: 'front' } as const] : []),
 				{ role: 'close', label: l.close },
 			],
+		},
+		// The Help menu is the last one of the bar on every platform, and holds one entry today
+		// (change `help-dialog`, spec `desktop-shell`).
+		{
+			label: l.help,
+			submenu: [character('help', l.help, o)],
 		},
 	]
 }

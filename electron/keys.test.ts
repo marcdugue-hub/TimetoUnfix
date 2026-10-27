@@ -37,4 +37,11 @@ describe('The key a menu command stands for', () => {
 			})
 		}
 	})
+
+	it('presses the question mark with no modifier for Help', () => {
+		// The `?` key is the character of the page's own listener, not a combination: no modifier,
+		// and no accelerator in the menu (change `help-dialog`, design D8).
+		for (const platform of ['darwin', 'win32', 'linux'] as const)
+			expect(keyFor('help', platform)).toEqual({ keyCode: '?', modifiers: [] })
+	})
 })
