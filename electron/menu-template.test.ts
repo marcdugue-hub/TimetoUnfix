@@ -25,6 +25,9 @@ describe('The application menu', () => {
 			packaged: false,
 			appName: 'unFIX board',
 			send: () => {},
+			recent: [],
+			openRecent: () => {},
+			clearRecent: () => {},
 			...o,
 		})
 
@@ -117,6 +120,9 @@ describe('The File menu starts a new document', () => {
 			packaged: false,
 			appName: 'unFIX board',
 			send: () => {},
+			recent: [],
+			openRecent: () => {},
+			clearRecent: () => {},
 			...o,
 		})
 
@@ -143,6 +149,9 @@ describe('Select All reaches the board from the Edit menu', () => {
 			packaged: false,
 			appName: 'unFIX board',
 			send: () => {},
+			recent: [],
+			openRecent: () => {},
+			clearRecent: () => {},
 			...o,
 		})
 
@@ -168,6 +177,96 @@ describe('Select All reaches the board from the Edit menu', () => {
 	})
 })
 
+describe('The File menu opens the recent files', () => {
+	const plan = '/docs/plan.ttufx'
+	const other = '/docs/other.ttufx'
+
+	const build = (o: Partial<Parameters<typeof menuTemplate>[0]> = {}) =>
+		menuTemplate({
+			labels: LABELS.en,
+			platform: 'linux',
+			packaged: false,
+			appName: 'unFIX board',
+			send: () => {},
+			recent: [plan, other],
+			openRecent: () => {},
+			clearRecent: () => {},
+			...o,
+		})
+
+	/** The File menu and the submenu of its recent entry. */
+	const fileMenu = (items: readonly MenuItem[]): MenuItem[] => {
+		// The first menu of the bar that holds the Open command, whatever its language.
+		const file = items.find(
+			(item) => Array.isArray(item.submenu) && item.submenu.some((e) => e.id === 'open'),
+		)
+		return Array.isArray(file?.submenu) ? file.submenu : []
+	}
+	const recentMenu = (items: readonly MenuItem[]): MenuItem[] => {
+		const item = fileMenu(items).find((entry) => entry.id === 'recent')
+		return Array.isArray(item?.submenu) ? item.submenu : []
+	}
+
+	it('sits after Open and before Save', () => {
+		const ids = fileMenu(build()).map((i) => i.id ?? i.type)
+		expect(ids).toContain('recent')
+		expect(ids.indexOf('recent')).toBe(ids.indexOf('open') + 1)
+		expect(ids.indexOf('recent')).toBeLessThan(ids.indexOf('save'))
+	})
+
+	it('names its entries in the language it is given', () => {
+		const english = fileMenu(build()).find((i) => i.id === 'recent')
+		expect(english?.label).toBe('Open Recent')
+		const french = fileMenu(build({ labels: LABELS.fr })).find((i) => i.id === 'recent')
+		expect(french?.label).toBe('Ouvrir un fichier récent')
+	})
+
+	it('lists one entry per file, most recent first, with its name and its id', () => {
+		const submenu = recentMenu(build())
+		expect(submenu.map((i) => i.id)).toEqual(['recent-0', 'recent-1', undefined, 'clearRecent'])
+		expect(submenu[0]?.label).toBe('plan.ttufx')
+		expect(submenu[1]?.label).toBe('other.ttufx')
+		// A separator stands between the files and the entry that clears them.
+		expect(submenu[2]?.type).toBe('separator')
+	})
+
+	it('holds no entry and no separator, and a disabled clear entry, when the list is empty', () => {
+		const submenu = recentMenu(build({ recent: [] }))
+		expect(submenu.map((i) => i.id)).toEqual(['clearRecent'])
+		expect(submenu[0]?.enabled).toBe(false)
+		expect(submenu[0]?.label).toBe('Clear menu')
+	})
+
+	it('names the clear entry in the language it is given', () => {
+		const submenu = recentMenu(build({ labels: LABELS.fr }))
+		expect(submenu.at(-1)?.label).toBe('Effacer le menu')
+	})
+
+	it('doubles the & of a file name, so that Windows reads no accelerator', () => {
+		const submenu = recentMenu(build({ recent: ['/docs/rock&roll.ttufx'] }))
+		expect(submenu[0]?.label).toBe('rock&&roll.ttufx')
+	})
+
+	it('opens the file of an entry, with the window it was chosen from', () => {
+		const opened: { path: string; win: unknown }[] = []
+		const win = { tag: 'window' }
+		const submenu = recentMenu(
+			build({ openRecent: (path, clicked) => opened.push({ path, win: clicked }) }),
+		)
+		const click = submenu[1]?.click as ((item: unknown, win: unknown) => void) | undefined
+		click?.(undefined, win)
+		expect(opened).toEqual([{ path: other, win }])
+	})
+
+	it('clears the list when its clear entry is chosen', () => {
+		let cleared = 0
+		const submenu = recentMenu(build({ clearRecent: () => (cleared += 1) }))
+		const click = submenu.at(-1)?.click as (() => void) | undefined
+		click?.()
+		expect(cleared).toBe(1)
+	})
+})
+
 describe('The Help menu opens the Help dialog', () => {
 	const build = (o: Partial<Parameters<typeof menuTemplate>[0]> = {}) =>
 		menuTemplate({
@@ -176,6 +275,9 @@ describe('The Help menu opens the Help dialog', () => {
 			packaged: false,
 			appName: 'unFIX board',
 			send: () => {},
+			recent: [],
+			openRecent: () => {},
+			clearRecent: () => {},
 			...o,
 		})
 

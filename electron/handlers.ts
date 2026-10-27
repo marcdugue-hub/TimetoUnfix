@@ -42,6 +42,11 @@ export interface Shell {
 	 * `desktop-shell`), after a change of that language.
 	 */
 	refreshMenu(): void
+	/**
+	 * Puts the path of a file the application opened or wrote at the top of the recent files (spec
+	 * `document-file`, "The host remembers the recent files").
+	 */
+	recordRecent(path: string): void
 }
 
 const FILTERS = [{ name: 'unFIX board', extensions: [EXTENSION.slice(1)] }]
@@ -149,6 +154,9 @@ export function registerIpc(shellState: Shell): void {
 		windows.setPath(event.sender, target)
 		windows.setFileName(event.sender, basename(target))
 		shellState.nameWindow(event.sender, basename(target), target)
+		// The file was written: it goes to the top of the recent files. A canceled or failed write
+		// returned before this line (spec `document-file`).
+		shellState.recordRecent(target)
 		return { name: basename(target) }
 	})
 
@@ -158,6 +166,9 @@ export function registerIpc(shellState: Shell): void {
 		const file = parseFile(rawFile)
 		if (!file) refuse()
 		const path = file.ref ? tokens.take(file.ref) : undefined
+		// The page accepted the file: it goes to the top of the recent files. A refused file asks
+		// for no window and so leaves no entry (spec `document-file`).
+		if (path !== undefined) shellState.recordRecent(path)
 		shellState.openWindow({ name: file.name, bytes: file.bytes }, path)
 		return 'opened'
 	})

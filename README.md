@@ -18,6 +18,16 @@ Download the file for your system from the Releases page of the repository.
 
 The repository is private for now (the status of the unFIX material and of the placeholder pictograms is not settled, see decision 0004). A release of a private repository can be downloaded only by people who have access to it; to share a build with workshop participants before that, send them the files by hand, together with `SHA256SUMS.txt`.
 
+### File association
+
+The package declares `.ttufx` as a document type of the application (decision 0043), so a double click on a document opens it, and a `.ttufx` can be opened from the file manager.
+
+- **macOS**: the app's `Info.plist` declares the type as an editor of `.ttufx`. Install the app in Applications, then open a `.ttufx` once; macOS remembers the application for the type. If another app took it, select the document, Get Info, Open with, then Change All.
+- **Windows**: the installer registers the type for your user only (no administrator rights), which is why a `.ttufx` opens when you double click it right after the installation. An unsigned build may still show SmartScreen on the first start (see below), not on the document.
+- **Linux, deb**: the package registers the mime type `application/x-ttufx` and its glob. Use the file manager's "Open with" once if another application claimed the type. **AppImage**: the type is in the desktop entry of the AppImage, but a copied AppImage carries no mime database entry; a right click, "Open with", then "unFIX board" once is enough.
+
+Opening a document that is already open brings its window to the front instead of opening a second one. The File menu's **Open Recent** submenu lists the last ten files; the list is kept in the application's user data folder, never in the document, and **Clear menu** empties it.
+
 ## Unsigned builds
 
 These builds are **not signed**: there is no code-signing certificate yet (and so no automatic update). The operating system warns before the first start. This is expected; it does not mean the file is damaged.

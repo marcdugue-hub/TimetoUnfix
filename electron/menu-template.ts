@@ -1,9 +1,18 @@
-import type { MenuItemConstructorOptions } from 'electron'
+import { basename } from 'node:path'
+import type { MenuItemConstructorOptions, WebContents } from 'electron'
 import { devToolsAllowed } from './hook'
 import { type Command, keyFor } from './keys'
 import type { MenuLabels } from './labels'
 
 export type MenuItem = MenuItemConstructorOptions
+
+/**
+ * The window a menu entry was chosen in, as far as the shell needs it: enough to ask the language
+ * of its document and to attach a message to it. Electron hands a `BrowserWindow` there.
+ */
+export interface ClickedWindow {
+	webContents: WebContents
+}
 
 export interface MenuOptions {
 	labels: MenuLabels
@@ -13,6 +22,15 @@ export interface MenuOptions {
 	appName: string
 	/** Does what the command's key does, in the focused window. */
 	send: (command: Command) => void
+	/**
+	 * The recent files of the user, most recent first (spec `document-file`): data, so that the
+	 * template stays pure and its shape is tested without Electron.
+	 */
+	recent: readonly string[]
+	/** Opens the file of a recent entry, from the window the entry was chosen in. */
+	openRecent: (path: string, from?: ClickedWindow) => void
+	/** Empties the recent files. */
+	clearRecent: () => void
 }
 
 /** The accelerator a command shows, in Electron's notation. */
@@ -54,6 +72,37 @@ function character(id: Command, label: string, o: MenuOptions): MenuItem {
 }
 
 /**
+ * The **Open Recent** submenu (spec `desktop-shell`, "The File menu opens the recent files"): one
+ * entry per file, most recent first, written as the name of its file (`&` doubled, so that Windows
+ * reads no accelerator), then a separator and the entry that empties the list — disabled while the
+ * list is empty, and the only entry when there is no file, with no separator before it.
+ */
+function recentMenu(o: MenuOptions): MenuItem {
+	const { labels: l } = o
+	const files: MenuItem[] = o.recent.map((path, index) => ({
+		id: `recent-${index}`,
+		label: basename(path).replaceAll('&', '&&'),
+		// The click names the window it was chosen from, which is the focused one: the message of a
+		// file that cannot be read speaks that window's language (design D5, D8).
+		click: (_item, win) => o.openRecent(path, (win ?? undefined) as ClickedWindow | undefined),
+	}))
+	return {
+		id: 'recent',
+		label: l.openRecent,
+		submenu: [
+			...files,
+			...(files.length > 0 ? [{ type: 'separator' as const }] : []),
+			{
+				id: 'clearRecent',
+				label: l.clearRecent,
+				enabled: files.length > 0,
+				click: () => o.clearRecent(),
+			},
+		],
+	}
+}
+
+/**
  * The application menu as data: the words come from `labels` (the host's language), the commands
  * from the keys of the page. Pure, so that its shape is tested without Electron.
  */
@@ -82,6 +131,7 @@ export function menuTemplate(o: MenuOptions): MenuItem[] {
 			submenu: [
 				command('new', l.new, o),
 				command('open', l.open, o),
+				recentMenu(o),
 				{ type: 'separator' },
 				command('save', l.save, o),
 				command('saveAs', l.saveAs, o),

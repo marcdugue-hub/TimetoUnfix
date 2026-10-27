@@ -2,7 +2,7 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test as base, type ElectronApplication, type Page } from '@playwright/test'
 import { buildTtufx, createShape, modifier, readTtufx, type TtufxParts } from '../../e2e/helpers'
-import { type Desktop, launch, windowOpenedBy } from './app'
+import { type Desktop, type LaunchOptions, launch, windowOpenedBy } from './app'
 import { type Dialogs, stubDialogs } from './dialogs'
 
 export interface Session extends Desktop {
@@ -12,10 +12,7 @@ export interface Session extends Desktop {
 /** The answer "Don't Save" of the close and quit questions (design D7), for the fixture's teardown. */
 const DONT_SAVE = 1
 
-export interface StartOptions {
-	hook?: boolean
-	lang?: string
-}
+export type StartOptions = LaunchOptions
 
 /**
  * `test` with a `start` fixture: it launches the unpackaged app with the native dialogs stubbed,
@@ -43,6 +40,7 @@ export const test = base.extend<{ start: (opts?: StartOptions) => Promise<Sessio
 			await s.dialogs.answerMessageBox(...Array<number>(32).fill(DONT_SAVE)).catch(() => undefined)
 			await s.app.close().catch(() => undefined)
 			await s.dialogs.dispose()
+			await rm(s.userData, { recursive: true, force: true }).catch(() => undefined)
 		}
 	},
 })
@@ -169,4 +167,13 @@ export async function askOpen(s: Session, from: Page, path: string): Promise<voi
 /** Gives the page a moment to finish a command that must change nothing, before a negative check. */
 export async function settle(page: Page): Promise<void> {
 	await page.waitForTimeout(300)
+}
+
+/**
+ * Waits until the page of a window has finished loading and its board is ready. A window that is
+ * handed a document reloads its page (design D3): the test hook of the new page is not ready yet
+ * when the reload starts.
+ */
+export async function awaitReady(page: Page): Promise<void> {
+	await page.waitForFunction(() => window.__e2e?.ready === true)
 }

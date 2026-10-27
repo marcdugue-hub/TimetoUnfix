@@ -92,6 +92,27 @@ describe('The Edit menu names Select All', () => {
 	})
 })
 
+describe('The words of the recent menu', () => {
+	it('names the submenu and its clear entry in both languages', () => {
+		expect(LABELS.en.openRecent).toBe('Open Recent')
+		expect(LABELS.fr.openRecent).toBe('Ouvrir un fichier récent')
+		expect(LABELS.en.clearRecent).toBe('Clear menu')
+		expect(LABELS.fr.clearRecent).toBe('Effacer le menu')
+	})
+
+	it('says why a file cannot be read in both languages', () => {
+		expect(LABELS.en.fileMissing).toBe('This file no longer exists.')
+		expect(LABELS.fr.fileMissing).toBe("Ce fichier n'existe plus.")
+		expect(LABELS.en.fileUnreadable).toBe('This file could not be opened.')
+		expect(LABELS.fr.fileUnreadable).toBe("Ce fichier n'a pas pu être ouvert.")
+	})
+
+	it('acknowledges both messages with OK in both languages', () => {
+		expect(LABELS.en.acknowledge).toBe('OK')
+		expect(LABELS.fr.acknowledge).toBe('OK')
+	})
+})
+
 describe('menuLanguage', () => {
 	it('follows the language the document of the focused window records', () => {
 		expect(menuLanguage('fr-FR', 'en')).toBe('en')

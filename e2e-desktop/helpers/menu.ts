@@ -1,4 +1,23 @@
-import type { ElectronApplication } from '@playwright/test'
+import type { ElectronApplication, Page } from '@playwright/test'
+
+/**
+ * Gives a window the focus the way the application sees it. The window server of the machine is
+ * asked first (`show`, `focus`), and the `browser-window-focus` event is then reported with that
+ * window, as Electron reports it when the focus really moves: a headless or locked session, where
+ * the application cannot become active, still exercises the handler the shell runs on a focus
+ * change instead of reading the menu of another window.
+ */
+export async function focusWindow(app: ElectronApplication, page: Page): Promise<void> {
+	const id = await (await app.browserWindow(page)).evaluate((w) => w.id)
+	await app.evaluate(({ app, BrowserWindow }, target) => {
+		const win = BrowserWindow.fromId(target)
+		if (!win) throw new Error(`no window ${target}`)
+		app.focus({ steal: true })
+		win.show()
+		win.focus()
+		app.emit('browser-window-focus', {}, win)
+	}, id)
+}
 
 /**
  * Chooses an item of the application menu as the user does with the mouse: its `click` runs with
@@ -23,15 +42,22 @@ export async function chooseMenuItem(app: ElectronApplication, id: string): Prom
 }
 
 /** The ids and accelerators of every item of the application menu, depth first. */
-export async function menuItems(
-	app: ElectronApplication,
-): Promise<{ id: string; label: string; accelerator?: string; registerAccelerator?: boolean }[]> {
+export async function menuItems(app: ElectronApplication): Promise<
+	{
+		id: string
+		label: string
+		accelerator?: string
+		registerAccelerator?: boolean
+		enabled: boolean
+	}[]
+> {
 	return app.evaluate(({ Menu }) => {
 		type Item = {
 			id?: string
 			label: string
 			accelerator?: string
 			registerAccelerator?: boolean
+			enabled: boolean
 			submenu?: { items: Item[] }
 		}
 		const out: {
@@ -39,6 +65,7 @@ export async function menuItems(
 			label: string
 			accelerator?: string
 			registerAccelerator?: boolean
+			enabled: boolean
 		}[] = []
 		const walk = (items: Item[]) => {
 			for (const i of items) {
@@ -48,6 +75,7 @@ export async function menuItems(
 						label: i.label,
 						accelerator: i.accelerator,
 						registerAccelerator: i.registerAccelerator,
+						enabled: i.enabled,
 					})
 				if (i.submenu) walk(i.submenu.items)
 			}
@@ -55,4 +83,34 @@ export async function menuItems(
 		walk((Menu.getApplicationMenu()?.items ?? []) as unknown as Item[])
 		return out
 	})
+}
+
+/** The Open Recent submenu as the user sees it now (spec `desktop-shell`, "The File menu opens..."). */
+export interface RecentMenu {
+	/** The label of the submenu itself, in the language of the focused window. */
+	label: string
+	/** The names of its file entries, most recent first. */
+	files: string[]
+	/** The entry that empties it, and whether it can be chosen. */
+	clear: { label: string; enabled: boolean }
+	/** Where the submenu sits among the items of the menu bar, depth first. */
+	rank: { afterOpen: boolean; beforeSave: boolean }
+}
+
+/** Reads the Open Recent submenu of the application menu, as the user sees it. */
+export async function recentMenu(app: ElectronApplication): Promise<RecentMenu> {
+	const items = await menuItems(app)
+	const at = items.findIndex((i) => i.id === 'recent')
+	const ids = items.map((i) => i.id)
+	const files = items.filter((i) => /^recent-\d+$/.test(i.id)).map((i) => i.label)
+	const clear = items.find((i) => i.id === 'clearRecent')
+	return {
+		label: items[at]?.label ?? '',
+		files,
+		clear: { label: clear?.label ?? '', enabled: clear?.enabled ?? true },
+		rank: {
+			afterOpen: at > ids.indexOf('open'),
+			beforeSave: at !== -1 && at < ids.indexOf('save'),
+		},
+	}
 }

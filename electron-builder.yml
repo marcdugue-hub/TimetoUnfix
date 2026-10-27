@@ -10,6 +10,18 @@ directories:
 # No native module: nothing to rebuild.
 npmRebuild: false
 asar: true
+# The document type of the application (spec `desktop-packaging`, "The package declares the
+# document type of its files"; decision 0043). One declaration for the three systems: electron-builder
+# writes the document types into the bundle's Info.plist on macOS, the association entries of the
+# NSIS installer on Windows (under SHELL_CONTEXT, so the current user of the per-user install), and
+# the shared-mime-info file of the deb plus MimeType= in the desktop entry on Linux. No icon is
+# named: the association uses the icon of the application, so nothing can point at a missing file.
+fileAssociations:
+  - ext: ttufx
+    name: unFIX board document
+    description: unFIX board document
+    role: Editor
+    mimeType: application/x-ttufx
 # Only the built shell and the built page. `electron/package.json` makes the compiled shell
 # CommonJS (the root package is a module). The libraries the page bundles are devDependencies, so
 # no node_modules travels.

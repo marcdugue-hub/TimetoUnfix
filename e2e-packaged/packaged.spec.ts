@@ -1,10 +1,10 @@
 import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { expect, type Page, test } from '@playwright/test'
 import { readTtufx } from '../e2e/helpers/files'
 import { stubDialogs } from '../e2e-desktop/helpers/dialogs'
 import pkg from '../package.json' with { type: 'json' }
-import { editorReady, launchPackaged } from './helpers/app'
+import { editorReady, launchPackaged, packagedExecutable } from './helpers/app'
 
 /**
  * Places a Fully Integrated Base on the board the way a user does (choose the tile, click the
@@ -13,7 +13,7 @@ import { editorReady, launchPackaged } from './helpers/app'
 async function placeShape(page: Page): Promise<number> {
 	const shapes = page.locator('[data-shape-id]')
 	const before = await shapes.count()
-	await page.getByTestId('palette-base').click()
+	await page.getByTestId('palette-baseStronglyAligned').click()
 	await page.getByTestId('board').click({ position: { x: 700, y: 450 } })
 	await expect(shapes).toHaveCount(before + 1)
 	return before + 1
@@ -87,6 +87,24 @@ test.describe('The packaged app is the editor', () => {
 		} finally {
 			await app.close()
 		}
+	})
+})
+
+test.describe('The packaged app declares its document type', () => {
+	test('The macOS app declares its document type', async () => {
+		test.skip(
+			process.platform !== 'darwin',
+			'only the macOS bundle carries the declaration in a file',
+		)
+		// `Contents/Info.plist` next to the executable: `<app>/Contents/MacOS/<app>`.
+		const plist = join(dirname(packagedExecutable()), '..', 'Info.plist')
+		// The property list is binary: its strings are ASCII bytes inside it, so the declaration is
+		// read as text, with no property-list parser (spec `desktop-packaging`).
+		const text = await readFile(plist, 'latin1')
+		expect(text).toContain('ttufx')
+		expect(text).toContain('unFIX board document')
+		// The role of the type is that of an editor of the document.
+		expect(text).toContain('Editor')
 	})
 })
 
