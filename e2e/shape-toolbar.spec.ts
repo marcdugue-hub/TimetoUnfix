@@ -26,6 +26,7 @@ import {
 	seed,
 	selectedIds,
 	textColorOf,
+	textPoint,
 	toScreen,
 	turf,
 	turfTypeButtons,
@@ -950,11 +951,26 @@ test.describe('The shape toolbar holds the reset text position button', () => {
 		})
 		await select(page, 'T')
 		await expect(resetButton(page)).toHaveCount(0)
-		// Move the label box: the default area of the Turf at (200, 200) is (204, 204, 385, 52).
-		await click(page, { x: 400, y: 220 })
-		await drag(page, { x: 400, y: 220 }, { x: 440, y: 220 })
+		// Move the label box: it hugs its text, so the press lands on the letters of its label.
+		const at = await textPoint(page, 'T')
+		await click(page, at)
+		await drag(page, at, { x: at.x + 40, y: at.y })
 		await expect(resetButton(page)).toBeVisible()
 		expect((await readShape(page, 'T')).textBox).toBeDefined()
+	})
+
+	test('The auto box shows no reset button', async ({ page }) => {
+		// A box that hugs its text is not a text box for the button: the label is not stored, so the
+		// toolbar shows no reset button even while the box is selected.
+		await seed(page, {
+			shapes: [{ id: 'P', kind: 'crewPlatform', x: 200, y: 300, w: 452, h: 44, text: 'Ops' }],
+		})
+		await select(page, 'P')
+		await expect(resetButton(page)).toHaveCount(0)
+		await click(page, await textPoint(page, 'P'))
+		await expect(page.getByTestId('board').locator('[data-text-box]')).toHaveCount(1)
+		await expect(resetButton(page)).toHaveCount(0)
+		expect((await readShape(page, 'P')).textBox).toBeUndefined()
 	})
 
 	test('The reset button changes no other field', async ({ page }) => {

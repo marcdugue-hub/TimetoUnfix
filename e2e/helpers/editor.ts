@@ -204,6 +204,36 @@ export async function letterBox(page: Page, id: string): Promise<Rect | null> {
 	}, id)
 }
 
+/**
+ * The box of the letters drawn for a shape, in the document units the core is told about
+ * (`TextExtent`), or null when no text is drawn. It is what the tight box of a shape with no
+ * text box hugs (`text-box-autofit`).
+ */
+export async function lettersOf(page: Page, id: string): Promise<Rect | null> {
+	const box = await letterBox(page, id)
+	if (!box) return null
+	const camera = await readCamera(page)
+	const board = await page.getByTestId('board').boundingBox()
+	if (!board) return null
+	return {
+		x: (box.x - board.x) / camera.zoom + camera.x,
+		y: (box.y - board.y) / camera.zoom + camera.y,
+		w: box.w / camera.zoom,
+		h: box.h / camera.zoom,
+	}
+}
+
+/**
+ * A point on the letters of a shape, in document units, as the gesture helpers take it: a press
+ * there lands inside its text box, which hugs the text (`text-box-autofit`) instead of filling the
+ * default area of its kind.
+ */
+export async function textPoint(page: Page, id: string): Promise<Pt> {
+	const box = await lettersOf(page, id)
+	if (!box) throw new Error(`no text is drawn for ${id}`)
+	return { x: box.x + box.w / 2, y: box.y + box.h / 2 }
+}
+
 /** The box of a shape on the screen, from the document and the camera. */
 export async function screenBox(page: Page, id: string): Promise<Rect> {
 	const s = await readShape(page, id)

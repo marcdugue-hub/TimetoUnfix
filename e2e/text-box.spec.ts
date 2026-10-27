@@ -6,8 +6,10 @@ import {
 	click,
 	drag,
 	editingId,
+	fitFor,
 	fontSizeOf,
 	letterBox,
+	lettersOf,
 	make,
 	moveTo,
 	openEditor,
@@ -22,6 +24,7 @@ import {
 	selectedIds,
 	textBoxHandle,
 	textBoxOf,
+	textPoint,
 	toScreen,
 	undo,
 	words,
@@ -30,6 +33,8 @@ import {
 /**
  * `text-box`: the optional box of the label of a Base, a Turf, a Crew and a Forum and of the name
  * of an avatar, the click that selects it, the eight handles, the two drags and the reset button.
+ * Since `text-box-autofit` the box of a shape that carries no text box hugs its text, so a press
+ * that must land in the box is taken on the letters (`textPoint`), not in the default area.
  *
  * Geometry used throughout: a Governance Crew at (100, 100) is 452 by 44, so the default label
  * area of its kind is (4, 2, 400, 40) from its origin, that is (104, 102, 400, 40) on the board. A
@@ -61,23 +66,28 @@ const labelledBase = (id = 'A', at = { x: 100, y: 100 }) => ({
 })
 
 const CREW_SHAPE = { x: 150, y: 130 }
-const CREW_TEXT = { x: 300, y: 120 }
 const BASE_SHAPE = { x: 400, y: 300 }
-const BASE_TEXT = { x: 250, y: 180 }
 
-/** Selects the Crew alone, then its text box with a click on the label. */
+/** The client point on the letters of the Crew label: a press there lands in its text box, which
+ * hugs the text since `text-box-autofit`. */
+const crewText = (page: Page) => textPoint(page, 'C')
+
+/** The client point on the letters of the Base label. */
+const baseText = (page: Page) => textPoint(page, 'A')
+
+/** Selects the Crew alone, then its text box with a click on the letters of its label. */
 async function selectCrewTextBox(page: Page): Promise<void> {
 	await click(page, CREW_SHAPE)
 	expect(await selectedIds(page)).toEqual(['C'])
-	await click(page, CREW_TEXT)
+	await click(page, await crewText(page))
 	await expect(page.getByTestId('board').locator('[data-text-box]')).toHaveCount(1)
 }
 
-/** Selects the Base alone, then its text box with a click on the label. */
+/** Selects the Base alone, then its text box with a click on the letters of its label. */
 async function selectBaseTextBox(page: Page): Promise<void> {
 	await click(page, BASE_SHAPE)
 	expect(await selectedIds(page)).toEqual(['A'])
-	await click(page, BASE_TEXT)
+	await click(page, await baseText(page))
 	await expect(page.getByTestId('board').locator('[data-text-box]')).toHaveCount(1)
 }
 
@@ -86,6 +96,36 @@ async function boxDoc(page: Page) {
 	const read = await textBoxOf(page)
 	if (!read.document) throw new Error('no text box is drawn')
 	return read.document
+}
+
+/**
+ * The default text area of a kind, in document units from the origin of the shape: the box the
+ * scene draws the label in, which is also the wrapping width limit of the tight box.
+ */
+async function areaOf(page: Page, id: string) {
+	const label = part(page, id, 'label')
+	return {
+		x: Number(await label.getAttribute('x')),
+		y: Number(await label.getAttribute('y')),
+		w: Number(await label.getAttribute('width')),
+		h: Number(await label.getAttribute('height')),
+	}
+}
+
+/** True when every letter of a shape lies inside `box`, within a unit. */
+async function lettersInBox(
+	page: Page,
+	id: string,
+	box: { x: number; y: number; w: number; h: number },
+): Promise<boolean> {
+	const letters = await lettersOf(page, id)
+	if (!letters) throw new Error(`no text is drawn for ${id}`)
+	return (
+		letters.x >= box.x - 1 &&
+		letters.y >= box.y - 1 &&
+		letters.x + letters.w <= box.x + box.w + 1 &&
+		letters.y + letters.h <= box.y + box.h + 1
+	)
 }
 
 /** Drags `handle` of the drawn text box by a document offset. */
@@ -174,7 +214,9 @@ test.describe('The text box of a shape is an optional field', () => {
 		await selectCrewTextBox(page)
 		const before = (await readShape(page, 'C')).textBox
 		expect(before).toBeUndefined()
-		await drag(page, CREW_TEXT, { x: CREW_TEXT.x + 40, y: CREW_TEXT.y })
+		// The box hugs the text: its `x` is the one of the tight box, and the drag starts there.
+		const at = await crewText(page)
+		await drag(page, at, { x: at.x + 40, y: at.y })
 		const box = (await readShape(page, 'C')).textBox
 		expect(box).toBeDefined()
 		if (!box) throw new Error('no box')
@@ -190,12 +232,317 @@ test.describe('The text box of a shape is an optional field', () => {
 		await seed(page, { shapes: [labelledBase()] })
 		await selectBaseTextBox(page)
 		// Drag the label box from the upper part of the Base to the bottom.
-		await drag(page, BASE_TEXT, { x: BASE_TEXT.x, y: BASE_TEXT.y + 200 })
+		const at = await baseText(page)
+		await drag(page, at, { x: at.x, y: at.y + 200 })
 		const box = await boxDoc(page)
 		expect(box.y).toBeCloseTo(350, 6)
 		const label = part(page, 'A', 'label')
 		expect(Number(await label.getAttribute('y'))).toBeCloseTo(250, 6)
 		expect(Number(await label.getAttribute('y'))).toBeGreaterThan(50)
+	})
+})
+
+// ------------------------------------ A shape without a text box hugs its text
+
+test.describe('A shape without a text box hugs its text', () => {
+	/** Selects a shape alone by a click inside it, then its label by a click on the letters. */
+	async function selectLabel(page: Page, id: string, at: { x: number; y: number }) {
+		await click(page, at)
+		expect(await selectedIds(page)).toEqual([id])
+		await click(page, await textPoint(page, id))
+		await expect(page.getByTestId('board').locator('[data-text-box]')).toHaveCount(1)
+	}
+
+	test('The box hugs the text after the first edit', async ({ page }) => {
+		const id = await make(page, 'crewGovernance', HERE)
+		await page.keyboard.press('Enter')
+		await page.keyboard.type('Ops')
+		await page.keyboard.press('Escape')
+		const shape = await readShape(page, id)
+		const area = await areaOf(page, id)
+		await selectLabel(page, id, { x: HERE.x, y: HERE.y })
+		const box = await boxDoc(page)
+		// The drawn font size is the one the default area gives the label, the left edge of the box
+		// is the left edge of that area, and the letters lie in the box.
+		expect(await fontSizeOf(page, id)).toBe(
+			await fitFor(page, 'Ops', shape.w, shape.h, 'crewGovernance'),
+		)
+		expect(box.x).toBeCloseTo(shape.x + area.x, 3)
+		expect(box.y).toBeCloseTo(shape.y + area.y, 3)
+		expect(await lettersInBox(page, id, box)).toBe(true)
+		// It hugs the text: it is smaller than the default area on both sides.
+		expect(box.w).toBeLessThan(area.w)
+		expect(box.h).toBeLessThan(area.h)
+		// The auto box is computed, never stored.
+		expect(shape.textBox).toBeUndefined()
+	})
+
+	test('The box hugs a centred label', async ({ page }) => {
+		const cases = [
+			// The text of a centred kind carries the centre marker, as the app writes it.
+			{
+				id: 'A',
+				at: { x: 400, y: 300 },
+				shape: { ...labelledBase('A', { x: 100, y: 100 }), text: '::center:: Payments' },
+			},
+			{
+				id: 'T',
+				at: { x: 700, y: 140 },
+				shape: {
+					id: 'T',
+					kind: 'turf',
+					x: 600,
+					y: 60,
+					w: 393,
+					h: 112,
+					text: '::center:: Field',
+				},
+			},
+			{
+				id: 'F',
+				at: { x: 670, y: 400 },
+				shape: {
+					id: 'F',
+					kind: 'forumRegional',
+					x: 600,
+					y: 300,
+					w: 143,
+					h: 226,
+					text: '::center:: Chapter',
+				},
+			},
+		] as const
+		await seed(page, { shapes: cases.map((c) => c.shape) })
+		for (const c of cases) {
+			await selectLabel(page, c.id, c.at)
+			const box = await boxDoc(page)
+			const shape = await readShape(page, c.id)
+			const area = await areaOf(page, c.id)
+			// Centred on the vertical axis of the shape, at the top of the default area, and
+			// narrower and lower than it.
+			expect(box.x + box.w / 2).toBeCloseTo(shape.x + area.x + area.w / 2, 3)
+			expect(box.y).toBeCloseTo(shape.y + area.y, 3)
+			expect(box.w).toBeLessThan(area.w)
+			expect(box.h).toBeLessThan(area.h)
+			expect(await lettersInBox(page, c.id, box)).toBe(true)
+			expect(shape.textBox).toBeUndefined()
+		}
+	})
+
+	test('The box of a vertical bar hugs its text', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{
+					id: 'E',
+					kind: 'crewExperience',
+					x: 200,
+					y: 100,
+					w: 56,
+					h: 266,
+					text: '::center:: Design',
+				},
+			],
+		})
+		await selectLabel(page, 'E', { x: 228, y: 200 })
+		const box = await boxDoc(page)
+		const shape = await readShape(page, 'E')
+		const area = await areaOf(page, 'E')
+		expect(box.x + box.w / 2).toBeCloseTo(shape.x + area.x + area.w / 2, 3)
+		expect(box.y).toBeCloseTo(shape.y + area.y, 3)
+		// Above the disc of the pictogram.
+		const icon = part(page, 'E', 'icon')
+		const iconTop = shape.y + Number(await icon.getAttribute('y'))
+		expect(box.y + box.h).toBeLessThanOrEqual(iconTop)
+		expect(await lettersInBox(page, 'E', box)).toBe(true)
+	})
+
+	test('The name of an avatar hugs its name', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'V', kind: 'avatar', x: 400, y: 300, w: 20, h: 20, text: 'Alice' }],
+		})
+		await selectLabel(page, 'V', { x: 410, y: 310 })
+		const box = await boxDoc(page)
+		const shape = await readShape(page, 'V')
+		const letters = await lettersOf(page, 'V')
+		if (!letters) throw new Error('no name is drawn')
+		// One line high, centred under the disc, narrower than the 96-unit field of its kind.
+		expect(box.h).toBeCloseTo(10.4, 6)
+		expect(box.x + box.w / 2).toBeCloseTo(shape.x + shape.w / 2, 3)
+		expect(box.w).toBeLessThan(96)
+		expect(box.w).toBeLessThanOrEqual(96)
+		expect(await lettersInBox(page, 'V', box)).toBe(true)
+		expect(shape.textBox).toBeUndefined()
+	})
+
+	test('The tight box of every kind can be moved at once', async ({ page }) => {
+		const shapes = [
+			labelledBase('A', { x: 100, y: 100 }),
+			{
+				id: 'T',
+				kind: 'turf',
+				x: 600,
+				y: 60,
+				w: 393,
+				h: 112,
+				text: '::center:: Field',
+			},
+			{
+				id: 'F',
+				kind: 'forumRegional',
+				x: 100,
+				y: 500,
+				w: 143,
+				h: 226,
+				text: '::center:: Chapter',
+			},
+			// A vertical bar widened by the user: a 56-wide bar leaves its 24-wide box only 16 units
+			// to move, and the scenario drags it 20.
+			{
+				id: 'E',
+				kind: 'crewExperience',
+				x: 300,
+				y: 480,
+				w: 200,
+				h: 200,
+				text: '::center:: L',
+			},
+			{ id: 'V', kind: 'avatar', x: 600, y: 500, w: 20, h: 20, text: 'Alice' },
+		]
+		const at: Record<string, { x: number; y: number }> = {
+			A: { x: 308, y: 300 },
+			T: { x: 700, y: 140 },
+			F: { x: 170, y: 600 },
+			E: { x: 328, y: 560 },
+			V: { x: 610, y: 510 },
+		}
+		await seed(page, { shapes })
+		for (const shape of shapes) {
+			const selectAt = at[shape.id]
+			if (!selectAt) throw new Error(`no press point for ${shape.id}`)
+			await selectLabel(page, shape.id, selectAt)
+			const before = await boxDoc(page)
+			const font = await fontSizeOf(page, shape.id)
+			const from = await textPoint(page, shape.id)
+			await drag(page, from, { x: from.x + 20, y: from.y })
+			const after = await boxDoc(page)
+			// The box is further right, keeps its size, and its text keeps its size and its place.
+			expect(after.x).toBeCloseTo(before.x + 20, 3)
+			expect(after.y).toBeCloseTo(before.y, 6)
+			expect(after.w).toBeCloseTo(before.w, 6)
+			expect(after.h).toBeCloseTo(before.h, 6)
+			expect(await fontSizeOf(page, shape.id)).toBe(font)
+			expect((await readShape(page, shape.id)).textBox).toBeDefined()
+		}
+	})
+
+	test('The box follows a later text change', async ({ page }) => {
+		const id = await make(page, 'crewGovernance', HERE)
+		await page.keyboard.press('Enter')
+		await page.keyboard.type('Ops')
+		await page.keyboard.press('Escape')
+		await selectLabel(page, id, { x: HERE.x, y: HERE.y })
+		const first = (await boxDoc(page)).w
+		// Open the label again and append a word.
+		const at = await toScreen(page, await textPoint(page, id))
+		await page.mouse.dblclick(at.x, at.y)
+		await page.keyboard.press('End')
+		await page.keyboard.type(' and Platform')
+		await page.keyboard.press('Escape')
+		await click(page, await textPoint(page, id))
+		const shape = await readShape(page, id)
+		const box = await boxDoc(page)
+		expect(shape.text).toBe('Ops and Platform')
+		expect(box.w).toBeGreaterThan(first)
+		expect(await lettersInBox(page, id, box)).toBe(true)
+		expect(shape.textBox).toBeUndefined()
+	})
+
+	test('A manual box stops following the text', async ({ page }) => {
+		await seed(page, { shapes: [crew()] })
+		await selectCrewTextBox(page)
+		const at = await crewText(page)
+		await drag(page, at, { x: at.x + 40, y: at.y })
+		const moved = (await readShape(page, 'C')).textBox
+		expect(moved).toBeDefined()
+		// Open the label, type a longer text, and leave: the box keeps the numbers it was given.
+		const from = await toScreen(page, await textPoint(page, 'C'))
+		await page.mouse.dblclick(from.x, from.y)
+		await page.keyboard.press('End')
+		await page.keyboard.type(' and Platform')
+		await page.keyboard.press('Escape')
+		const shape = await readShape(page, 'C')
+		expect(shape.text).toBe('Ops and Platform')
+		expect(shape.textBox).toEqual(moved)
+		// The box stopped following the text: it kept the numbers it was given.
+		await click(page, await textPoint(page, 'C'))
+		const box = await boxDoc(page)
+		expect(box.x).toBeCloseTo(100 + (moved?.x ?? 0) * 452, 6)
+	})
+
+	test('The reset gives the auto box back', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{
+					...crew(),
+					text: 'Ops and Platform',
+					textBox: { x: 0.2, y: 0.1, w: 0.5, h: 0.5 },
+				},
+			],
+		})
+		await click(page, CREW_SHAPE)
+		expect((await readShape(page, 'C')).textBox).toBeDefined()
+		await page.getByTestId('reset-text-box').click()
+		expect((await readShape(page, 'C')).textBox).toBeUndefined()
+		await expect(page.getByTestId('reset-text-box')).toHaveCount(0)
+		// The box hugs the text again.
+		await click(page, await crewText(page))
+		const box = await boxDoc(page)
+		const area = await areaOf(page, 'C')
+		expect(box.x).toBeCloseTo(100 + area.x, 3)
+		expect(box.w).toBeLessThan(area.w)
+		expect(await lettersInBox(page, 'C', box)).toBe(true)
+	})
+
+	test('The box never exceeds the default area', async ({ page }) => {
+		await seed(page, { shapes: [{ ...crew(), text: words(30) }] })
+		await selectLabel(page, 'C', CREW_SHAPE)
+		const box = await boxDoc(page)
+		const shape = await readShape(page, 'C')
+		const area = await areaOf(page, 'C')
+		expect(box.x).toBeGreaterThanOrEqual(shape.x + area.x - 1)
+		expect(box.y).toBeGreaterThanOrEqual(shape.y + area.y - 1)
+		// No wider and no higher than the area, which ends before the disc of the pictogram.
+		expect(box.w).toBeLessThanOrEqual(area.w + 1)
+		expect(box.h).toBeLessThanOrEqual(area.h + 1)
+		expect(box.x + box.w).toBeLessThanOrEqual(shape.x + area.x + area.w + 1)
+	})
+
+	test('The box follows a resized shape', async ({ page }) => {
+		await seed(page, { shapes: [{ ...crew(), text: words(20) }] })
+		await selectLabel(page, 'C', CREW_SHAPE)
+		const first = (await boxDoc(page)).w
+		// The shape is the only selected one: its handles resize it to twice its width.
+		await drag(page, { x: 552, y: 144 }, { x: 752, y: 144 })
+		expect((await readShape(page, 'C')).w).toBeCloseTo(652, 6)
+		await click(page, await textPoint(page, 'C'))
+		const box = await boxDoc(page)
+		expect(box.w).toBeGreaterThan(first)
+		expect(await lettersInBox(page, 'C', box)).toBe(true)
+	})
+
+	test('The auto box is not an undo step', async ({ page }) => {
+		const id = await make(page, 'crewGovernance', HERE)
+		await page.keyboard.press('Enter')
+		await page.keyboard.type('Ops')
+		await page.keyboard.press('Escape')
+		await selectLabel(page, id, { x: HERE.x, y: HERE.y })
+		// The box that hugged the text added no step: the first undo empties the label, the second
+		// removes the Crew.
+		await undo(page)
+		expect((await readShape(page, id)).text ?? '').toBe('')
+		await undo(page)
+		const shapes = await page.evaluate(() => window.__e2e?.readDocument().shapes ?? [])
+		expect(shapes.find((s) => s.id === id)).toBeUndefined()
 	})
 })
 
@@ -206,7 +553,7 @@ test.describe('The text box stays inside the shape and keeps a minimum size', ()
 		await seed(page, { shapes: [crew()] })
 		await selectCrewTextBox(page)
 		const before = await boxDoc(page)
-		await drag(page, CREW_TEXT, { x: 3000, y: 3000 })
+		await drag(page, await crewText(page), { x: 3000, y: 3000 })
 		const after = await boxDoc(page)
 		expect(after.x + after.w).toBeCloseTo(552, 6)
 		expect(after.y + after.h).toBeCloseTo(144, 6)
@@ -230,7 +577,7 @@ test.describe('The text box stays inside the shape and keeps a minimum size', ()
 			shapes: [{ id: 'P', kind: 'crewPlatform', x: 100, y: 100, w: 452, h: 44, text: 'Ops' }],
 		})
 		await click(page, { x: 150, y: 130 })
-		await click(page, { x: 300, y: 120 })
+		await click(page, await textPoint(page, 'P'))
 		await dragBoxHandle(page, 'br', 1000, 1000)
 		const box = await boxDoc(page)
 		expect(box.x).toBeCloseTo(104, 6)
@@ -245,7 +592,7 @@ test.describe('The text box stays inside the shape and keeps a minimum size', ()
 test.describe('A click on the text of a single selected shape selects its text box', () => {
 	test('A click on the text of an unselected shape selects the shape', async ({ page }) => {
 		await seed(page, { shapes: [crew()] })
-		await click(page, CREW_TEXT)
+		await click(page, await crewText(page))
 		expect(await selectedIds(page)).toEqual(['C'])
 		expect((await textBoxOf(page)).box).toBeNull()
 	})
@@ -259,6 +606,28 @@ test.describe('A click on the text of a single selected shape selects its text b
 		const outline = page.getByTestId('board').locator('[data-text-box] [data-part="outline"]')
 		expect(await outline.getAttribute('stroke')).toBe('#2f80ed')
 		expect(await selectedIds(page)).toEqual(['C'])
+		// The box hugs the letters of the label: it is no larger than them plus the padding of the
+		// kind, and it is smaller than the default area of the bar (4, 2, 400, 40).
+		const box = await boxDoc(page)
+		const letters = await lettersOf(page, 'C')
+		if (!letters) throw new Error('no text is drawn')
+		expect(box.x).toBeLessThanOrEqual(letters.x + 1)
+		expect(box.x + box.w).toBeGreaterThanOrEqual(letters.x + letters.w - 1)
+		expect(box.y).toBeLessThanOrEqual(letters.y + 1)
+		expect(box.y + box.h).toBeGreaterThanOrEqual(letters.y + letters.h - 1)
+		expect(box.w).toBeLessThan(400)
+		expect(box.h).toBeLessThan(40)
+	})
+
+	test('A click beside the text selects the shape only', async ({ page }) => {
+		await seed(page, { shapes: [crew()] })
+		await click(page, CREW_SHAPE)
+		expect(await selectedIds(page)).toEqual(['C'])
+		// The empty part of the label area, to the right of the text: the box hugs the text, so it
+		// is not there, and the click selects the shape only.
+		await click(page, { x: 400, y: 120 })
+		expect(await selectedIds(page)).toEqual(['C'])
+		expect((await textBoxOf(page)).box).toBeNull()
 	})
 
 	test('The toolbar of the shape stays while the text box is selected', async ({ page }) => {
@@ -281,8 +650,7 @@ test.describe('A click on the text of a single selected shape selects its text b
 		await page.keyboard.press('Enter')
 		await page.keyboard.type('Ops')
 		await page.keyboard.press('Escape')
-		const shape = await readShape(page, id)
-		const textAt = { x: shape.x + 200, y: shape.y + 20 }
+		const textAt = await textPoint(page, id)
 		await click(page, textAt)
 		expect((await textBoxOf(page)).box).not.toBeNull()
 		await undo(page)
@@ -299,7 +667,7 @@ test.describe('A click on the text of a single selected shape selects its text b
 		await click(page, CREW_SHAPE)
 		await click(page, { x: 800, y: 150 }, { shift: true })
 		expect(await selectedIds(page)).toEqual(['C', 'T'])
-		await click(page, CREW_TEXT, { shift: true })
+		await click(page, await crewText(page), { shift: true })
 		expect(await selectedIds(page)).toEqual(['T'])
 		expect((await textBoxOf(page)).box).toBeNull()
 	})
@@ -319,7 +687,7 @@ test.describe('A click on the text of a single selected shape selects its text b
 			shapes: [{ id: 'T', kind: 'turf', x: 100, y: 100, w: 393, h: 112, text: 'Field' }],
 		})
 		await click(page, { x: 200, y: 180 })
-		await click(page, { x: 300, y: 120 })
+		await click(page, await textPoint(page, 'T'))
 		expect((await textBoxOf(page)).box).not.toBeNull()
 		await click(page, { x: 1100, y: 650 })
 		expect(await selectedIds(page)).toEqual([])
@@ -332,7 +700,7 @@ test.describe('A click on the text of a single selected shape selects its text b
 		})
 		await click(page, { x: 170, y: 220 })
 		expect(await selectedIds(page)).toEqual(['F'])
-		await click(page, { x: 170, y: 120 })
+		await click(page, await textPoint(page, 'F'))
 		expect((await textBoxOf(page)).box).not.toBeNull()
 		const steps = (await readHistory(page)).undo
 		await pressEscape(page)
@@ -344,7 +712,7 @@ test.describe('A click on the text of a single selected shape selects its text b
 	test('A double click on the text still edits it', async ({ page }) => {
 		await seed(page, { shapes: [crew()] })
 		await selectCrewTextBox(page)
-		const at = await toScreen(page, CREW_TEXT)
+		const at = await toScreen(page, await crewText(page))
 		await page.mouse.dblclick(at.x, at.y)
 		expect(await editingId(page)).toBe('C')
 		await expect(page.getByTestId('text-editor-input')).toContainText('Ops')
@@ -376,8 +744,9 @@ test.describe('Dragging inside the text box moves it', () => {
 	test('The text box follows the pointer during the drag', async ({ page }) => {
 		await seed(page, { shapes: [crew()] })
 		await selectCrewTextBox(page)
-		await press(page, CREW_TEXT)
-		await moveTo(page, { x: CREW_TEXT.x + 40, y: CREW_TEXT.y }, 6)
+		const at = await crewText(page)
+		await press(page, at)
+		await moveTo(page, { x: at.x + 40, y: at.y }, 6)
 		const box = await boxDoc(page)
 		expect(box.x).toBeCloseTo(144, 6)
 		const label = part(page, 'C', 'label')
@@ -402,8 +771,9 @@ test.describe('Dragging inside the text box moves it', () => {
 		await seed(page, { shapes: [labelledBase()] })
 		await selectBaseTextBox(page)
 		await expect(page.getByTestId('base-toolbar')).toBeVisible()
-		await press(page, BASE_TEXT)
-		await moveTo(page, { x: BASE_TEXT.x + 60, y: BASE_TEXT.y }, 6)
+		const at = await baseText(page)
+		await press(page, at)
+		await moveTo(page, { x: at.x + 60, y: at.y }, 6)
 		await expect(page.getByTestId('base-toolbar')).toHaveCount(0)
 		await release(page)
 		await expect(page.getByTestId('base-toolbar')).toBeVisible()
@@ -414,11 +784,12 @@ test.describe('Dragging inside the text box moves it', () => {
 			shapes: [{ id: 'T', kind: 'turf', x: 100, y: 100, w: 393, h: 112, text: 'Field' }],
 		})
 		await click(page, { x: 200, y: 180 })
-		await click(page, { x: 300, y: 120 })
+		const at = await textPoint(page, 'T')
+		await click(page, at)
 		const before = await boxDoc(page)
 		const steps = (await readHistory(page)).undo
-		await press(page, { x: 300, y: 120 })
-		await moveTo(page, { x: 350, y: 120 }, 6)
+		await press(page, at)
+		await moveTo(page, { x: at.x + 50, y: at.y }, 6)
 		await pressEscape(page)
 		await release(page)
 		const after = await boxDoc(page)
@@ -430,7 +801,8 @@ test.describe('Dragging inside the text box moves it', () => {
 	test('A move of the text box is one undo step', async ({ page }) => {
 		await seed(page, { shapes: [crew()] })
 		await selectCrewTextBox(page)
-		await drag(page, CREW_TEXT, { x: CREW_TEXT.x + 100, y: CREW_TEXT.y })
+		const at = await crewText(page)
+		await drag(page, at, { x: at.x + 100, y: at.y })
 		const moved = (await readShape(page, 'C')).textBox
 		expect(moved).toBeDefined()
 		await undo(page)
@@ -458,13 +830,17 @@ test.describe('The eight handles resize the text box', () => {
 	})
 
 	test('An edge handle changes one side', async ({ page }) => {
-		await seed(page, { shapes: [crew()] })
+		// A box the user placed: since `text-box-autofit` the box of a shape with none hugs its text,
+		// so the 40-unit narrowing of the scenario needs a box with room to give.
+		await seed(page, {
+			shapes: [{ ...crew(), textBox: { x: 0.2, y: 0.1, w: 0.4, h: 0.4 } }],
+		})
 		await selectCrewTextBox(page)
 		await dragBoxHandle(page, 'r', -40, 0)
 		const box = await boxDoc(page)
-		expect(box.w).toBeCloseTo(360, 6)
-		expect(box.x).toBeCloseTo(104, 6)
-		expect(box.h).toBeCloseTo(40, 6)
+		expect(box.w).toBeCloseTo(140.8, 6)
+		expect(box.x).toBeCloseTo(190.4, 6)
+		expect(box.h).toBeCloseTo(17.6, 6)
 	})
 
 	test('The fit follows the resize', async ({ page }) => {
@@ -501,7 +877,7 @@ test.describe('The eight handles resize the text box', () => {
 			shapes: [{ id: 'T', kind: 'turf', x: 100, y: 100, w: 393, h: 112, text: 'Field' }],
 		})
 		await click(page, { x: 200, y: 180 })
-		await click(page, { x: 300, y: 120 })
+		await click(page, await textPoint(page, 'T'))
 		const handle = await textBoxHandle(page, 'br').boundingBox()
 		const board = await page.getByTestId('board').boundingBox()
 		if (!handle || !board) throw new Error('no handle')
@@ -597,8 +973,11 @@ test.describe('The text is fitted to the text box and never grows the shape', ()
 	})
 
 	test('A label larger than the box is cut at the smallest size', async ({ page }) => {
+		// A text larger than the default area: the tight box is the area itself, so the box is
+		// selected by a click in the area (the letters lie far below it).
 		await seed(page, { shapes: [{ ...crew(), text: words(300) }] })
-		await selectCrewTextBox(page)
+		await click(page, CREW_SHAPE)
+		await click(page, { x: 300, y: 120 })
 		await dragBoxHandle(page, 'r', -1000, 0)
 		expect(await fontSizeOf(page, 'C')).toBe(8)
 		const box = await textBoxOf(page)
@@ -617,11 +996,14 @@ test.describe('The text is fitted to the text box and never grows the shape', ()
 			shapes: [{ id: 'P', kind: 'crewPlatform', x: 100, y: 100, w: 452, h: 44, text: 'Ops' }],
 		})
 		await click(page, { x: 150, y: 130 })
-		await click(page, { x: 300, y: 120 })
-		await drag(page, { x: 300, y: 120 }, { x: 3000, y: 120 })
+		// The box hugs "Ops": it is widened first, so that it can cover the 28-unit pictogram, then
+		// dragged to the right end of the bar.
+		await click(page, await textPoint(page, 'P'))
+		await dragBoxHandle(page, 'r', 100, 0)
+		const at = await textPoint(page, 'P')
+		await drag(page, at, { x: at.x + 400, y: at.y })
 		const box = await textBoxOf(page)
-		// The document rectangle is absolute: the bar starts at x = 100.
-		expect(box.document?.x).toBeCloseTo(152, 6)
+		// The document rectangle is absolute: the bar starts at x = 100, so its right edge is 552.
 		expect((box.document?.x ?? 0) + (box.document?.w ?? 0)).toBeCloseTo(552, 6)
 		// The pictogram sits between x = 416 and 444 from the bar: the box covers it.
 		const icon = part(page, 'P', 'icon')
@@ -646,6 +1028,22 @@ test.describe('The text is fitted to the text box and never grows the shape', ()
 		expect(written === '' || written === '::center::').toBe(true)
 		expect(await letterBox(page, 'A')).toBeNull()
 		await expect(page.getByTestId('text-A')).not.toContainText(/[^\s]/)
+	})
+
+	test('An empty text has no box to select', async ({ page }) => {
+		// A Base with no text at all, even with a stored box (a file written by hand): nothing is
+		// drawn and a click in its label area selects the Base only.
+		await seed(page, {
+			shapes: [
+				{ ...labelledBase(), text: undefined, textBox: { x: 0.25, y: 0.125, w: 0.5, h: 0.2 } },
+			],
+		})
+		await click(page, BASE_SHAPE)
+		expect(await selectedIds(page)).toEqual(['A'])
+		expect((await textBoxOf(page)).box).toBeNull()
+		await click(page, { x: 300, y: 160 })
+		expect(await selectedIds(page)).toEqual(['A'])
+		expect((await textBoxOf(page)).box).toBeNull()
 	})
 })
 
@@ -759,7 +1157,8 @@ test.describe('A shape with a text box offers to reset it', () => {
 		await expect(page.getByTestId('base-toolbar')).toBeVisible()
 		await expect(page.getByTestId('reset-text-box')).toHaveCount(0)
 		const shape = await readShape(page, id)
-		const textAt = { x: shape.x + 150, y: shape.y + 80 }
+		const textAt = await textPoint(page, id)
+		expect(shape.textBox).toBeUndefined()
 		await click(page, textAt)
 		await drag(page, textAt, { x: textAt.x + 40, y: textAt.y })
 		await expect(page.getByTestId('reset-text-box')).toBeVisible()

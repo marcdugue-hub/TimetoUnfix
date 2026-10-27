@@ -46,6 +46,7 @@ import {
 	selectAllShortcut,
 	selectedIds,
 	textColorOf,
+	textPoint,
 	toScreen,
 	turf,
 	undo,
@@ -1918,8 +1919,8 @@ test.describe('Moving, resizing and resetting a text box are undo steps', () => 
 		await page.keyboard.type('Payments')
 		await page.keyboard.press('Escape')
 		await click(page, { x: 640, y: 360 })
-		const shape = await readShape(page, id)
-		const textAt = { x: shape.x + 150, y: shape.y + 80 }
+		// The box hugs the text of the label: the click lands on its letters.
+		const textAt = await textPoint(page, id)
 		await click(page, textAt)
 		await expect(page.getByTestId('board').locator('[data-text-box]')).toHaveCount(1)
 		await click(page, { x: 1200, y: 700 })
@@ -1936,14 +1937,17 @@ test.describe('Moving, resizing and resetting a text box are undo steps', () => 
 			shapes: [{ id: 'C', kind: 'crewGovernance', x: 100, y: 100, w: 452, h: 44, text: 'Ops' }],
 		})
 		await click(page, { x: 150, y: 130 })
-		await click(page, { x: 300, y: 120 })
-		await drag(page, { x: 300, y: 120 }, { x: 400, y: 120 })
+		const at = await textPoint(page, 'C')
+		await click(page, at)
+		await drag(page, at, { x: at.x + 100, y: at.y })
 		const moved = (await readShape(page, 'C')).textBox
 		expect(moved).toBeDefined()
 		await undo(page)
 		expect((await readShape(page, 'C')).textBox).toBeUndefined()
 		// Another drag of the box, canceled with Escape, must not clear the redo stack.
-		await drag(page, { x: 300, y: 120 }, { x: 360, y: 120 }, { release: false })
+		const again = await textPoint(page, 'C')
+		await click(page, again)
+		await drag(page, again, { x: again.x + 60, y: again.y }, { release: false })
 		await pressEscape(page)
 		await release(page)
 		expect((await readShape(page, 'C')).textBox).toBeUndefined()
@@ -1957,8 +1961,9 @@ test.describe('Moving, resizing and resetting a text box are undo steps', () => 
 			shapes: [{ id: 'A', kind: 'base', x: 100, y: 100, w: 416, h: 400, text: 'Payments' }],
 		})
 		await click(page, { x: 400, y: 300 })
-		await click(page, { x: 250, y: 180 })
-		await drag(page, { x: 250, y: 180 }, { x: 250, y: 220 })
+		const textAt = await textPoint(page, 'A')
+		await click(page, textAt)
+		await drag(page, textAt, { x: textAt.x, y: textAt.y + 40 })
 		expect((await readShape(page, 'A')).textBox).toBeDefined()
 		await page.getByTestId('reset-text-box').click()
 		expect((await readShape(page, 'A')).textBox).toBeUndefined()
@@ -1988,9 +1993,10 @@ test.describe('Moving, resizing and resetting a text box are undo steps', () => 
 			],
 		})
 		await click(page, { x: 400, y: 300 })
-		// The label area of the Base is (200, 150, 216, 70); (380, 170) is not over the member.
-		await click(page, { x: 380, y: 170 })
-		await drag(page, { x: 380, y: 170 }, { x: 430, y: 250 })
+		// The box hugs the label, which the member does not cover.
+		const textAt = await textPoint(page, 'A')
+		await click(page, textAt)
+		await drag(page, textAt, { x: textAt.x + 50, y: textAt.y + 80 })
 		const memberBefore = await readShape(page, 'M')
 		await undo(page)
 		const base = await readShape(page, 'A')
@@ -2009,8 +2015,9 @@ test.describe('Moving, resizing and resetting a text box are undo steps', () => 
 			shapes: [{ id: 'C', kind: 'crewGovernance', x: 100, y: 100, w: 452, h: 44, text: 'Ops' }],
 		})
 		await click(page, { x: 150, y: 130 })
-		await click(page, { x: 300, y: 120 })
-		await drag(page, { x: 300, y: 120 }, { x: 350, y: 120 })
+		const at = await textPoint(page, 'C')
+		await click(page, at)
+		await drag(page, at, { x: at.x + 50, y: at.y })
 		const box = (await readShape(page, 'C')).textBox
 		expect(box).toBeDefined()
 		// A press on the bar outside the box moves the Crew and clears the box selection.
