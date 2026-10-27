@@ -42,6 +42,8 @@ import {
 	redo,
 	redoCtrlY,
 	release,
+	rotateTo,
+	rotationHandle,
 	seed,
 	selectAllShortcut,
 	selectedIds,
@@ -49,6 +51,7 @@ import {
 	textPoint,
 	toScreen,
 	turf,
+	turnedCenterOf,
 	undo,
 	WORLD,
 	watchClipboard,
@@ -420,6 +423,55 @@ test.describe('Canceled gestures leave no step', () => {
 		// Undo reverts the move, not the canceled resize.
 		await undo(page)
 		expect((await readShape(page, 'T')).x).toBe(100)
+	})
+})
+
+test.describe('Rotating a shape is one undo step', () => {
+	test.beforeEach(async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 300, 300, 200, 200, 'Plan')] })
+		await click(page, { x: 400, y: 400 })
+	})
+
+	test('Undo gives the former angle back', async ({ page }) => {
+		const centre = await turnedCenterOf(page, 'P')
+		const before = await readShape(page, 'P')
+		await rotateTo(page, 'P', 30)
+		expect((await readShape(page, 'P')).angle ?? 0).toBeCloseTo(30, 2)
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		// Whatever the number of pointer moves, one gesture is one step.
+		await undo(page)
+		expect(await readShape(page, 'P')).toEqual(before)
+		const upright = await turnedCenterOf(page, 'P')
+		expect(upright.x).toBeCloseTo(centre.x, 6)
+		expect(upright.y).toBeCloseTo(centre.y, 6)
+		await redo(page)
+		expect((await readShape(page, 'P')).angle ?? 0).toBeCloseTo(30, 2)
+		const after = await turnedCenterOf(page, 'P')
+		expect(after.x).toBeCloseTo(centre.x, 6)
+		expect(after.y).toBeCloseTo(centre.y, 6)
+		expect(await selectedIds(page)).toEqual(['P'])
+	})
+
+	test('A canceled rotation adds no step and keeps the redo stack', async ({ page }) => {
+		await rotateTo(page, 'P', 30)
+		const turned = await readShape(page, 'P')
+		await undo(page)
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 1 })
+		// A second rotation, canceled with Escape: nothing is added and the redo stack stays.
+		const handle = await rotationHandle(page)
+		expect(handle).not.toBeNull()
+		const centre = await turnedCenterOf(page, 'P')
+		await press(page, { x: handle?.x ?? 0, y: handle?.y ?? 0 })
+		await moveTo(page, { x: centre.x + 40, y: centre.y - 120 })
+		await pressEscape(page)
+		await release(page)
+		expect((await readShape(page, 'P')).angle).toBeUndefined()
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 1 })
+		await redo(page)
+		const again = await readShape(page, 'P')
+		expect(again.angle ?? 0).toBeCloseTo(turned.angle ?? 0, 2)
+		expect(again.x).toBeCloseTo(turned.x, 6)
+		expect(again.y).toBeCloseTo(turned.y, 6)
 	})
 })
 

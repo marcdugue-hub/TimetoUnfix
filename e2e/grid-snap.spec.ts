@@ -22,11 +22,13 @@ import {
 	readShape,
 	readShapes,
 	release,
+	rotateTo,
 	seed,
 	selectedIds,
 	setCamera,
 	toScreen,
 	turf,
+	turnedBounds,
 	wheel,
 } from './helpers'
 
@@ -268,6 +270,23 @@ test.describe('The magnet snaps to the nearest grid point', () => {
 		expect(copy).toMatchObject({ x: 453, y: 383 })
 		expect(Math.abs((copy?.x ?? 0) + (copy?.w ?? 0) / 2 - 503)).toBeLessThan(0.01)
 		expect(Math.abs((copy?.y ?? 0) + (copy?.h ?? 0) / 2 - 403)).toBeLessThan(0.01)
+	})
+
+	test('The magnet lands the box of a turned shape on the grid', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 300, 300, 200, 200)] })
+		await snapToggle(page).click()
+		await click(page, { x: 400, y: 400 })
+		await rotateTo(page, 'P', 30)
+		const before = await turnedBounds(page, 'P')
+		const shape = await readShape(page, 'P')
+		await drag(page, { x: 400, y: 400 }, { x: 413, y: 407 })
+		const after = await turnedBounds(page, 'P')
+		expect(mod(after.x, 20)).toBeCloseTo(0, 6)
+		expect(mod(after.y, 20)).toBeCloseTo(0, 6)
+		// The Post-it moved by the same offset as its bounding box.
+		const moved = await readShape(page, 'P')
+		expect(moved.x - shape.x).toBeCloseTo(after.x - before.x, 6)
+		expect(moved.y - shape.y).toBeCloseTo(after.y - before.y, 6)
 	})
 
 	test('A guide wins over the magnet on its axis', async ({ page }) => {

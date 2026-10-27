@@ -41,6 +41,7 @@ import {
 	readShapes,
 	redo,
 	release,
+	rotateTo,
 	seed,
 	selectedIds,
 	setCamera,
@@ -49,6 +50,7 @@ import {
 	textPoint,
 	toScreen,
 	turf,
+	turnedCenterOf,
 	undo,
 	WORLD,
 	watchClipboard,
@@ -545,6 +547,49 @@ test.describe('Duplicating the selection', () => {
 		const newGroup = (await groupsOf(page)).find((g) => g.id !== 'g')?.id
 		expect(newGroup).toBeDefined()
 		for (const id of selected) expect(await groupOf(page, id)).toBe(newGroup)
+	})
+})
+
+test.describe('A copy keeps the angle', () => {
+	test('A duplicate keeps the angle', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 300, 300, 200, 200, 'Plan')] })
+		await click(page, { x: 400, y: 400 })
+		await rotateTo(page, 'P', 30)
+		const original = await readShape(page, 'P')
+		const before = await readShapes(page)
+		await duplicateShortcut(page)
+		const [copy] = await addedSince(page, before)
+		if (!copy) throw new Error('no copy was added')
+		expect(copy.angle ?? 0).toBeCloseTo(30, 2)
+		// Drawn turned by the same angle, 24 document units right and down from its original.
+		const transform = (await page.getByTestId(`shape-${copy.id}`).getAttribute('transform')) ?? ''
+		expect(Number(/rotate\((-?[\d.]+)\)/.exec(transform)?.[1] ?? 0)).toBeCloseTo(30, 1)
+		expect(copy.x).toBeCloseTo(original.x + 24, 1)
+		expect(copy.y).toBeCloseTo(original.y + 24, 1)
+		expect((await readShape(page, 'P')).angle ?? 0).toBeCloseTo(30, 2)
+	})
+
+	test('A pasted shape keeps the angle', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 300, 300, 200, 200, 'Plan')] })
+		await click(page, { x: 400, y: 400 })
+		await rotateTo(page, 'P', 30)
+		const original = await readShape(page, 'P')
+		const before = await readShapes(page)
+		await copyShortcut(page)
+		await hover(page, { x: 900, y: 500 })
+		await pasteShortcut(page)
+		const [copy] = await addedSince(page, before)
+		if (!copy) throw new Error('no copy was pasted')
+		expect(copy.angle ?? 0).toBeCloseTo(30, 2)
+		const at = await lastPasteInDocument(page)
+		const centre = await turnedCenterOf(page, copy.id)
+		expect(centre.x).toBeCloseTo(at.x, 1)
+		expect(centre.y).toBeCloseTo(at.y, 1)
+		// The original keeps its angle and its place.
+		const kept = await readShape(page, 'P')
+		expect(kept.angle ?? 0).toBeCloseTo(30, 2)
+		expect(kept.x).toBe(original.x)
+		expect(kept.y).toBe(original.y)
 	})
 })
 

@@ -1,5 +1,14 @@
 import type { Page } from '@playwright/test'
-import { centerOf, isMac, type Pt, readShape, selectedIds, toScreen } from './editor'
+import {
+	centerOf,
+	isMac,
+	type Pt,
+	readShape,
+	rotationHandle,
+	selectedIds,
+	toScreen,
+	turnedCenterOf,
+} from './editor'
 
 /** Presses at a document point, moves to another in steps, and releases (unless asked not to). */
 export async function drag(
@@ -238,4 +247,45 @@ export async function drawnBrush(page: Page): Promise<'rectangle' | 'lasso' | nu
 export async function brushRectBox(page: Page) {
 	const el = page.getByTestId('brush-rectangle')
 	return (await el.count()) === 0 ? null : el.boundingBox()
+}
+
+/**
+ * Presses the rotation handle of a shape and drags the pointer to a point `degrees` clockwise
+ * around its centre, at the distance of the handle, then releases (spec `rotation`). The press is
+ * the drawn handle, so a handle off its corner fails here. With `shift` the key is held from the
+ * press to the release.
+ */
+export async function rotateBy(
+	page: Page,
+	id: string,
+	degrees: number,
+	opts: { shift?: boolean } = {},
+): Promise<void> {
+	const handle = await rotationHandle(page)
+	if (!handle) throw new Error(`no rotation handle for ${id}`)
+	const centre = await turnedCenterOf(page, id)
+	const radius = Math.hypot(handle.x - centre.x, handle.y - centre.y)
+	const start = Math.atan2(handle.y - centre.y, handle.x - centre.x)
+	const end = start + degrees / (180 / Math.PI)
+	const to = {
+		x: centre.x + radius * Math.cos(end),
+		y: centre.y + radius * Math.sin(end),
+	}
+	if (opts.shift) await page.keyboard.down('Shift')
+	try {
+		await drag(page, { x: handle.x, y: handle.y }, to)
+	} finally {
+		if (opts.shift) await page.keyboard.up('Shift')
+	}
+}
+
+/** Turns a shape from its current angle to `degrees` with the rotation handle. */
+export async function rotateTo(
+	page: Page,
+	id: string,
+	degrees: number,
+	opts: { shift?: boolean } = {},
+): Promise<void> {
+	const s = await readShape(page, id)
+	await rotateBy(page, id, degrees - (s.angle ?? 0), opts)
 }

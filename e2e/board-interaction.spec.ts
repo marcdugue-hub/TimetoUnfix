@@ -31,12 +31,14 @@ import {
 	readShapes,
 	redo,
 	release,
+	rotateTo,
 	seed,
 	selectAllShortcut,
 	selectedIds,
 	setCamera,
 	toScreen,
 	turf,
+	turnedCenterOf,
 	undo,
 	WORLD,
 	watchClipboard,
@@ -219,6 +221,31 @@ test.describe('Selecting shapes with a click', () => {
 		await click(page, { x: 650, y: 120 }, { shift: true })
 		await click(page, { x: 450, y: 120 }, { shift: true })
 		expect(await selectedIds(page)).toEqual(['A', 'C'])
+	})
+
+	test('A click on the corner area of a turned Post-it hits it', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100, 200, 200)] })
+		await click(page, { x: 200, y: 200 })
+		await rotateTo(page, 'P', 45)
+		// A point of the turned box that lies outside the box of the Post-it upright: the turned
+		// square is a diamond, so its bottom point is below the box.
+		const s = await readShape(page, 'P')
+		const centre = await turnedCenterOf(page, 'P')
+		const at = { x: centre.x, y: centre.y + 90 }
+		expect(at.y).toBeGreaterThan(s.y + s.h)
+		await click(page, { x: 20, y: 650 })
+		expect(await selectedIds(page)).toEqual([])
+		await click(page, at)
+		expect(await selectedIds(page)).toEqual(['P'])
+	})
+
+	test('A click on the empty corner of the bounding box takes nothing', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100, 200, 200)] })
+		await click(page, { x: 200, y: 200 })
+		await rotateTo(page, 'P', 45)
+		// The top left corner of the bounding box of the turned outline is empty.
+		await click(page, { x: 70, y: 70 })
+		expect(await selectedIds(page)).toEqual([])
 	})
 
 	test('A click without Shift starts a new selection', async ({ page }) => {

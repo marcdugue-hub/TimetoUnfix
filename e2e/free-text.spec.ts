@@ -29,12 +29,14 @@ import {
 	readShapes,
 	redo,
 	release,
+	rotateTo,
 	screenBox,
 	seed,
 	selectedIds,
 	textBox,
 	textColorOf,
 	toScreen,
+	turnedBounds,
 	undo,
 	wheel,
 	words,
@@ -711,6 +713,18 @@ test.describe('Selecting one free text shows its text toolbar', () => {
 		await seed(page, { shapes: [bar('C', undefined, 100, 100, 452, 44)] })
 		await click(page, { x: 300, y: 120 })
 		await expect(textToolbar(page)).toHaveCount(0)
+	})
+
+	test('The toolbar of a turned free text stays above its turned box', async ({ page }) => {
+		await click(page, { x: 400, y: 310 })
+		await rotateTo(page, 'T', 30)
+		const bounds = await turnedBounds(page, 'T')
+		const top = await toScreen(page, { x: bounds.x, y: bounds.y })
+		const box = await toolbarBox(page)
+		expect(Math.abs(box.y + box.height - (top.y - 12))).toBeLessThanOrEqual(1)
+		const board = await page.getByTestId('board').boundingBox()
+		expect(box.y).toBeGreaterThanOrEqual((board?.y ?? 0) - 1)
+		expect(box.y + box.height).toBeLessThanOrEqual((board?.y ?? 0) + (board?.height ?? 0))
 	})
 
 	test('The free text toolbar follows the camera', async ({ page }) => {

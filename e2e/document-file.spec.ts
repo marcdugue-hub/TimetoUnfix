@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
+import type { Document } from '../src/core-pkg/board'
 import {
 	bar,
 	base,
@@ -39,6 +40,7 @@ import {
 	readShapes,
 	readTtufx,
 	release,
+	rotateTo,
 	saveFile,
 	screenBox,
 	seed,
@@ -51,6 +53,7 @@ import {
 	textColorOf,
 	textPoint,
 	turf,
+	turnedCenterOf,
 	undo,
 	watchClipboard,
 	wheel,
@@ -728,7 +731,9 @@ test.describe('The text of a shape travels in the file', () => {
 		const read = readTtufx((await saveFile(page)).bytes)
 		expect(read.document.shapes[0]).toHaveProperty('text', 'un **mot**')
 		expect(JSON.stringify(read.document)).not.toMatch(/font/i)
-		const allowed = ['id', 'kind', 'parent', 'x', 'y', 'w', 'h', 'rotation', 'text']
+		// The field that carries the angle replaced the old radian one (`rotation`, design D10); a
+		// shape with no angle writes no such field at all, so the list is the same whitelist.
+		const allowed = ['id', 'kind', 'parent', 'x', 'y', 'w', 'h', 'angle', 'text']
 		for (const key of Object.keys(read.document.shapes[0] ?? {})) expect(allowed).toContain(key)
 		expect(read.readme).not.toContain('un **mot**')
 	})
@@ -743,6 +748,77 @@ test.describe('The text of a shape travels in the file', () => {
 		const first = await saveFile(page)
 		const second = await saveFile(page)
 		expect(Buffer.from(second.bytes).equals(Buffer.from(first.bytes))).toBe(true)
+	})
+})
+
+test.describe('The angle of a shape travels in the file', () => {
+	test.beforeEach(async ({ page }) => {
+		await fresh(page)
+	})
+
+	test('An angle survives a save and an open', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 300, 300, 200, 200, 'Plan')] })
+		await click(page, { x: 400, y: 400 })
+		await rotateTo(page, 'P', 30)
+		const centre = await turnedCenterOf(page, 'P')
+		const file = await saveFile(page)
+		const saved = readTtufx(file.bytes)
+		expect(saved.document.shapes[0]?.angle ?? 0).toBeCloseTo(30, 2)
+		const opened = await openFile(page, file.bytes, 'turned.ttufx')
+		const shape = await readShape(opened, 'P')
+		expect(shape.angle ?? 0).toBeCloseTo(30, 2)
+		// Drawn turned by the same angle, with its centre where it was.
+		const transform = (await opened.getByTestId('shape-P').getAttribute('transform')) ?? ''
+		const drawn = Number(/rotate\((-?[\d.]+)\)/.exec(transform)?.[1] ?? 0)
+		expect(drawn).toBeCloseTo(30, 1)
+		const after = await turnedCenterOf(opened, 'P')
+		expect(after.x).toBeCloseTo(centre.x, 2)
+		expect(after.y).toBeCloseTo(centre.y, 2)
+	})
+
+	test('A shape with no angle writes no field', async ({ page }) => {
+		await seed(page, {
+			shapes: [postIt('P', 100, 100), freeText('T', 400, 100, { text: 'Plan' })],
+		})
+		const first = await saveFile(page)
+		const second = await saveFile(page)
+		const document = readTtufx(first.bytes).document
+		expect(document.shapes).toHaveLength(2)
+		for (const shape of document.shapes) expect(shape).not.toHaveProperty('angle')
+		expect(JSON.stringify(document)).not.toContain('angle')
+		expect(Buffer.from(second.bytes).equals(Buffer.from(first.bytes))).toBe(true)
+	})
+
+	test('A file of the previous version opens upright', async ({ page }) => {
+		// A file written before this change: every shape holds the old `rotation` of 0 and no
+		// `angle`. It opens upright, and its first save drops the old key.
+		const legacy = {
+			shapes: [
+				{ id: 'P', kind: 'postIt', x: 300, y: 300, w: 200, h: 200, text: 'Plan', rotation: 0 },
+				{
+					id: 'C',
+					kind: 'crewGovernance',
+					x: 100,
+					y: 100,
+					w: 452,
+					h: 44,
+					rotation: 0,
+				},
+			],
+			settings: { nonOverlap: true },
+		}
+		const legacyDocument: Document = legacy as unknown as Document
+		const bytes = buildTtufx({ document: legacyDocument })
+		const opened = await openFile(page, bytes, 'legacy.ttufx')
+		for (const shape of await readShapes(opened)) expect(shape).not.toHaveProperty('angle')
+		const transform = (await opened.getByTestId('shape-P').getAttribute('transform')) ?? ''
+		expect(transform).toContain('rotate(0)')
+		await expect(opened.getByRole('alert')).toHaveCount(0)
+		const first = readTtufx((await saveFile(opened)).bytes)
+		expect(JSON.stringify(first.document)).not.toContain('rotation')
+		expect(JSON.stringify(first.document)).not.toContain('angle')
+		const again = await saveFile(opened)
+		expect(Buffer.from(again.bytes).equals(Buffer.from((await saveFile(opened)).bytes))).toBe(true)
 	})
 })
 
