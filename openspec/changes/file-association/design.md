@@ -255,3 +255,26 @@ empty on the first start of this version; a user who downgrades keeps an unused
 `recent-files.json` in the user data folder, which is ignored. Rollback is a revert of the shell and
 of `electron-builder.yml`; the declaration lives in the installers, so an older build installed again
 drops it.
+
+## Decisions taken during apply
+
+- **Windows registers the type for the installing user, not for the whole machine.** The requirement
+  of `desktop-packaging` says the type is declared "for the user who installed it and, on Windows,
+  for every user of the machine"; D2 and the brief keep the per-user install, whose `SHELL_CONTEXT`
+  is `HKCU`. The brief of the owner wins ("the NSIS macro registers the type under the classes of the
+  install context, which is the current user for the per-user install"): the implementation, the
+  README and decision 0043 say one user, and a Vitest check pins `nsis.perMachine: false`. The
+  sentence of the requirement is left as it is for the coordinator to reconcile.
+- **One line in `src/app/board/gateway.ts`.** The design states that the page "already shows the
+  refusal of `document-file` in the alert of its window". It did not for a window opened for an
+  invalid file: `publish()` returns while no delta has been drawn, so the alert of `accept()` never
+  reached the page. `accept()` now emits `board.full_delta()` on a refusal — the untouched session's
+  first delta — which shows the alert. Without it the scenario "The window of an invalid file says
+  why" could not pass, and showing the refusal as a native message would take the sentence away from
+  the page that owns it. Nothing else in `src/` changed.
+- **The packaged smoke was already broken on `main`.** `editorReady` and `placeShape` waited for
+  `palette-base`, renamed `palette-baseStronglyAligned` by the palette reorganisation (decision
+  0032). The two references are updated with the same intention. The packaged helper now gives each
+  launch its own `--user-data-dir` (the recent list and the single-instance lock live there) and
+  answers the close question "Don't Save" by default, as the unpackaged `launch` already does — a
+  packaged test that places a shape otherwise leaves a real native dialog open at close and hangs.
