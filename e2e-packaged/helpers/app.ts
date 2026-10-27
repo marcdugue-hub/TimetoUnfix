@@ -1,4 +1,7 @@
 import { existsSync } from 'node:fs'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { type ElectronApplication, _electron as electron, type Page } from '@playwright/test'
 
 export interface Packaged {
@@ -27,7 +30,9 @@ export function packagedExecutable(): string {
 /**
  * Starts the packaged app as a user would. `testSetting` puts the test launch setting
  * (TTUFX_E2E=1) in its environment, which a release must ignore. `--lang=en-US` sets the locale
- * the host reports, so that the tests do not depend on the language of the machine.
+ * the host reports, so that the tests do not depend on the language of the machine. Every launch
+ * gets a user data folder of its own (the recent files and the single-instance lock live there),
+ * removed when the application closes: the tests never touch the folder of the real application.
  */
 export async function launchPackaged(opts: { testSetting?: boolean } = {}): Promise<Packaged> {
 	const executablePath = packagedExecutable()
@@ -37,7 +42,25 @@ export async function launchPackaged(opts: { testSetting?: boolean } = {}): Prom
 	if (opts.testSetting) env.TTUFX_E2E = '1'
 	// An AppImage mounts itself with FUSE, which a CI runner does not have: it extracts and runs.
 	if (executablePath.endsWith('.AppImage')) env.APPIMAGE_EXTRACT_AND_RUN = '1'
-	const app = await electron.launch({ executablePath, args: ['--lang=en-US'], env })
+	const userData = await mkdtemp(join(tmpdir(), 'ttufx-packaged-'))
+	const app = await electron.launch({
+		executablePath,
+		args: ['--lang=en-US', `--user-data-dir=${userData}`],
+		env,
+	})
+	app.on('close', () => {
+		void rm(userData, { recursive: true, force: true }).catch(() => undefined)
+	})
+	// Closing or quitting a modified document asks Save, Don't Save or Cancel (spec `desktop-shell`).
+	// A test that does not look at that question must not leave a real native dialog open until
+	// the timeout: by default the question is answered "Don't Save" (button 1). `stubDialogs`
+	// replaces this answer for a test that checks the question.
+	await app.evaluate(({ dialog }) => {
+		;(dialog as unknown as Record<string, unknown>).showMessageBox = async () => ({
+			response: 1,
+			checkboxChecked: false,
+		})
+	})
 	const page = await app.firstWindow()
 	const problems: string[] = []
 	const requests: string[] = []
@@ -52,5 +75,5 @@ export async function launchPackaged(opts: { testSetting?: boolean } = {}): Prom
 
 /** Waits until the editor is drawn and its core has answered: the palette is built from the core. */
 export async function editorReady(page: Page): Promise<void> {
-	await page.getByTestId('palette-base').waitFor({ state: 'visible' })
+	await page.getByTestId('palette-baseStronglyAligned').waitFor({ state: 'visible' })
 }
