@@ -14,6 +14,7 @@ import {
 	freeText,
 	isMac,
 	openEditor,
+	openFile,
 	openFileRefused,
 	openFileUnanswered,
 	openProperties,
@@ -26,9 +27,12 @@ import {
 	propertiesTitle,
 	readDocument,
 	readShape,
+	readTtufx,
+	saveFile,
 	seed,
 	selectedIds,
 	setProperties,
+	withoutLanguage,
 } from './helpers'
 
 const name = (page: Page, testId: string) => page.getByTestId(testId).getAttribute('aria-label')
@@ -89,6 +93,7 @@ test.describe('The interface speaks French or English', () => {
 			await openEditor(page)
 			await expectLabels(page, FRENCH)
 			await expect(page.locator('html')).toHaveAttribute('lang', 'fr')
+			expect((await readDocument(page)).language).toBeUndefined()
 		})
 
 		test('Messages follow the language', async ({ page }) => {
@@ -123,6 +128,7 @@ test.describe('The interface speaks French or English', () => {
 			await openEditor(page)
 			await expectLabels(page, ENGLISH)
 			await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+			expect((await readDocument(page)).language).toBeUndefined()
 		})
 	})
 
@@ -155,7 +161,62 @@ test.describe('The interface speaks French or English', () => {
 			await chooseLanguage(page, 'fr')
 			expect(await selectedIds(page)).toEqual(['A'])
 			expect(await pressedTools(page)).toEqual(['crewBar'])
-			expect(await readDocument(page)).toEqual(document)
+			const after = await readDocument(page)
+			// The shapes and the settings are unchanged, and the document records the choice.
+			expect(after.shapes).toEqual(document.shapes)
+			expect(after.settings).toEqual(document.settings)
+			expect(after.language).toBe('fr')
+		})
+
+		test('The language of a document is remembered by its file', async ({ page }) => {
+			await openEditor(page)
+			await seed(page, { shapes: [base('A', 300, 100)] })
+			await chooseLanguage(page, 'fr')
+			const file = await saveFile(page)
+			expect(readTtufx(file.bytes).document.language).toBe('fr')
+			// A fresh window, on the same English host, opens the file and follows it.
+			const opened = await openFile(page, file.bytes)
+			await expect(opened.locator('html')).toHaveAttribute('lang', 'fr')
+			expect(await name(opened, 'open-button')).toBe('Ouvrir')
+			await opened.getByTestId('language-button').click()
+			await expect(opened.getByTestId('language-option-fr')).toHaveAttribute('aria-checked', 'true')
+			expect((await readDocument(opened)).language).toBe('fr')
+		})
+	})
+})
+
+test.describe('A document brings its language to its window', () => {
+	test.describe('with a French locale', () => {
+		test.use({ locale: 'fr-FR' })
+
+		test('A file without a language follows the host locale', async ({ page }) => {
+			await openEditor(page)
+			await seed(page, { shapes: [] })
+			const opened = await openFile(page, buildTtufx({ document: { shapes: [] } }))
+			await expect(opened.locator('html')).toHaveAttribute('lang', 'fr')
+			expect(await name(opened, 'open-button')).toBe('Ouvrir')
+			// The document still records nothing: it follows the host wherever it opens.
+			expect((await readDocument(opened)).language).toBeUndefined()
+		})
+	})
+
+	test.describe('with an English locale', () => {
+		test.use({ locale: 'en-US' })
+
+		test('A file brings its language to its window', async ({ page }) => {
+			await openEditor(page)
+			await seed(page, { shapes: [] })
+			const opened = await openFile(page, buildTtufx({ document: { shapes: [], language: 'fr' } }))
+			// The new window follows the language of its document.
+			await expect(opened.locator('html')).toHaveAttribute('lang', 'fr')
+			expect(await name(opened, 'open-button')).toBe('Ouvrir')
+			await opened.getByTestId('language-button').click()
+			await expect(opened.getByTestId('language-option-fr')).toHaveAttribute('aria-checked', 'true')
+			expect((await readDocument(opened)).language).toBe('fr')
+			// The window where the user asked is left as it is.
+			await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+			expect(await name(page, 'open-button')).toBe('Open')
+			expect((await readDocument(page)).language).toBeUndefined()
 		})
 	})
 })
@@ -282,7 +343,10 @@ test.describe('The text controls are translated', () => {
 		expect(await editorText(page)).toBe('Plan')
 		expect((await editorSelection(page))?.text).toBe('Plan')
 		await expect(page.getByTestId('text-toolbar')).toHaveAccessibleName('Text formatting')
-		expect(await readDocument(page)).toEqual(before)
+		const after = await readDocument(page)
+		// The edit and the document survive; only the language it records is new.
+		expect(withoutLanguage(after)).toEqual(before)
+		expect(after.language).toBe('en')
 	})
 
 	test('The post-it keeps its name', async ({ page }) => {
@@ -535,7 +599,9 @@ test.describe('The fill button and the secondary palettes are named in both lang
 		await chooseLanguage(page, 'en')
 		await expect(panel).toBeVisible()
 		expect(await panel.getAttribute('aria-label')).toBe('Fill')
-		expect(await readDocument(page)).toEqual(before)
+		const after = await readDocument(page)
+		expect(withoutLanguage(after)).toEqual(before)
+		expect(after.language).toBe('en')
 	})
 })
 
@@ -681,7 +747,9 @@ test.describe('The shape toolbar and the disc colors are named in both languages
 		expect(await selectedIds(page)).toEqual(['T'])
 		await expect(page.getByTestId('color-palette')).toBeVisible()
 		expect(await swatchNames(page)).toEqual(SWATCH_NAMES_FR)
-		expect(await readDocument(page)).toEqual(before)
+		const after = await readDocument(page)
+		expect(withoutLanguage(after)).toEqual(before)
+		expect(after.language).toBe('fr')
 		expect((await readShape(page, 'T')).iconFill).toBe('#7a487c')
 	})
 

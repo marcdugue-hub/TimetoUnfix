@@ -479,9 +479,11 @@ test.describe('The text color is chosen among the twelve swatches and Automatic'
 	})
 
 	test('The text color menu follows the language', async ({ page }) => {
+		// The fixture first: a seed replaces the document, and a document that records no language
+		// follows the host locale, so the language is chosen on the document the menu is shown on.
+		await seed(page, { shapes: [postIt('P', 200, 200, 300, 200, 'Plan')] })
 		await page.getByTestId('language-button').click()
 		await page.getByTestId('language-option-fr').click()
-		await seed(page, { shapes: [postIt('P', 200, 200, 300, 200, 'Plan')] })
 		await select(page, 'P')
 		await openTextColorMenu(page)
 		await expect(swatch(page, 'automatic')).toHaveAccessibleName('Automatique')

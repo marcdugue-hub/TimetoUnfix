@@ -780,7 +780,11 @@ test.describe('The toolbar commands keep their behavior', () => {
 		await chooseLanguage(page, 'Français')
 		expect(await selectedIds(page)).toEqual(['A'])
 		expect(await pressedTools(page)).toEqual(['crewBar'])
-		expect(await readDocument(page)).toEqual(document)
+		const after = await readDocument(page)
+		// The shapes and the settings are unchanged, and the document records the choice.
+		expect(after.shapes).toEqual(document.shapes)
+		expect(after.settings).toEqual(document.settings)
+		expect(after.language).toBe('fr')
 	})
 
 	test('Switching the language keeps an open text open', async ({ page }) => {

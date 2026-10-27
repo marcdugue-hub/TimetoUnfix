@@ -539,6 +539,21 @@ test.describe('Selection, camera and settings are not undo steps', () => {
 		await undo(page)
 		expect(await xy(page, 'A')).toEqual([100, 100])
 		await expect(page.getByTestId('language-button')).toHaveAttribute('aria-label', 'Langue')
+		// The language the user chose is recorded, and the undo left it alone.
+		expect((await readDocument(page)).language).toBe('fr')
+	})
+
+	test('Switching the language keeps the redo stack', async ({ page }) => {
+		await drag(page, A_OUTLINE, { x: 130, y: 200 })
+		await undo(page)
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 1 })
+		await chooseLanguage(page, 'fr')
+		expect((await readDocument(page)).language).toBe('fr')
+		// The change of language cleared nothing: one redo gives the drag back.
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 1 })
+		await redo(page)
+		expect(await xy(page, 'A')).toEqual([130, 100])
+		expect((await readDocument(page)).language).toBe('fr')
 	})
 
 	test('Selection changes are skipped', async ({ page }) => {

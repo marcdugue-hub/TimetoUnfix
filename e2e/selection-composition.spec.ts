@@ -321,8 +321,11 @@ test.describe('The composition palette serves the selection', () => {
 		// A mixed selection groups: the one button reads "Grouper".
 		expect(await page.getByTestId('compose-group').getAttribute('aria-label')).toBe('Grouper')
 		await expect(page.getByTestId('compose-ungroup')).toHaveCount(0)
-		// Exactly one group selected: the same button reads "Dégrouper".
+		// Exactly one group selected: the same button reads "Dégrouper". A seed replaces the
+		// document, and a document that records no language follows the host locale again, so the
+		// language is chosen once more on the new document.
 		await seed(page, TWO_GROUPED)
+		await chooseLanguage(page, 'fr')
 		await click(page, aCenter)
 		expect(await page.getByTestId('compose-ungroup').getAttribute('aria-label')).toBe('Dégrouper')
 		await expect(page.getByTestId('compose-group')).toHaveCount(0)
