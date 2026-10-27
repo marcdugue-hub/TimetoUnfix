@@ -31,6 +31,7 @@ export interface MenuLabels {
 	window: string
 	minimize: string
 	zoom: string
+	help: string
 }
 
 export const LABELS: Record<'en' | 'fr', MenuLabels> = {
@@ -61,6 +62,7 @@ export const LABELS: Record<'en' | 'fr', MenuLabels> = {
 		window: 'Window',
 		minimize: 'Minimize',
 		zoom: 'Zoom',
+		help: 'Help',
 	},
 	fr: {
 		about: 'À propos de',
@@ -89,6 +91,7 @@ export const LABELS: Record<'en' | 'fr', MenuLabels> = {
 		window: 'Fenêtre',
 		minimize: 'Réduire',
 		zoom: 'Agrandir',
+		help: 'Aide',
 	},
 }
 

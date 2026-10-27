@@ -1,0 +1,158 @@
+import { describe, expect, it } from 'vitest'
+import { dictionaries, type Key } from '../../i18n'
+import { commandFor, KEY_BINDINGS, type KeyBinding, type Platform } from '../board/key-bindings'
+import { alternativesFor, renderKeys, SHORTCUT_GROUPS, type Token } from './shortcuts'
+
+/**
+ * The one table of the Shortcuts tab (change `help-dialog`, design D4). The browser and the
+ * dictionaries cannot prove what this test proves: every row is labelled in both languages, and
+ * the keys it shows are the bindings the gateway really applies.
+ */
+
+const GROUPS = ['selection', 'camera', 'history', 'clipboard', 'move', 'text', 'files']
+const PLATFORMS: Platform[] = ['darwin', 'other']
+
+const rows = () => SHORTCUT_GROUPS.flatMap((group) => group.shortcuts)
+
+/** The tokens of a binding, in the order the dialog writes them. */
+function tokensOf(binding: KeyBinding): Token[] {
+	const tokens: Token[] = []
+	if (binding.shift) tokens.push('shift')
+	if (binding.alt) tokens.push('alt')
+	if (binding.accel) tokens.push('mod')
+	if (binding.ctrl && !binding.accel) tokens.push('control')
+	tokens.push(binding.key)
+	return tokens
+}
+
+/** The key press that types a list of tokens on a platform. */
+function pressOfTokens(tokens: readonly Token[], platform: Platform) {
+	const key = tokens[tokens.length - 1] ?? ''
+	return {
+		key,
+		accel: tokens.includes('mod'),
+		shift: tokens.includes('shift'),
+		alt: tokens.includes('alt'),
+		ctrl: tokens.includes('control') || (platform === 'other' && tokens.includes('mod')),
+	}
+}
+
+describe('The shortcut table', () => {
+	it('has the seven groups in the order of the spec', () => {
+		expect(SHORTCUT_GROUPS.map((group) => group.id)).toEqual(GROUPS)
+	})
+
+	it('has 36 rows, with no repeated id', () => {
+		const ids = rows().map((row) => row.id)
+		expect(ids).toHaveLength(36)
+		expect(new Set(ids).size).toBe(36)
+	})
+
+	it('gives every group and every row a label in both languages, with no fallback', () => {
+		for (const group of SHORTCUT_GROUPS) {
+			expect(dictionaries.en[group.label], group.id).toBeTruthy()
+			expect(dictionaries.fr[group.label], group.id).toBeTruthy()
+			for (const row of group.shortcuts) {
+				expect(dictionaries.en[row.label], row.id).toBeTruthy()
+				expect(dictionaries.fr[row.label], row.id).toBeTruthy()
+			}
+		}
+	})
+
+	it('gives every row keys, and no alternative empty', () => {
+		for (const row of rows()) {
+			expect(row.keys.length, row.id).toBeGreaterThan(0)
+			for (const platform of PLATFORMS) {
+				const alternatives = alternativesFor(row.keys, platform)
+				expect(alternatives.length, row.id).toBeGreaterThan(0)
+				for (const tokens of alternatives) expect(tokens.length, row.id).toBeGreaterThan(0)
+			}
+		}
+	})
+
+	it('gives no two rows of a language the same label', () => {
+		for (const language of ['en', 'fr'] as const) {
+			const labels = rows().map((row) => dictionaries[language][row.label] as string)
+			expect(new Set(labels).size, language).toBe(labels.length)
+		}
+	})
+})
+
+describe('The rendered keys', () => {
+	it('writes Cmd on macOS and Ctrl elsewhere', () => {
+		expect(renderKeys([['mod', 's']], 'darwin')).toBe('Cmd+S')
+		expect(renderKeys([['mod', 's']], 'other')).toBe('Ctrl+S')
+		expect(renderKeys([['shift', 'mod', 'z']], 'darwin')).toBe('Shift+Cmd+Z')
+		expect(renderKeys([['shift', 'mod', 'z']], 'other')).toBe('Shift+Ctrl+Z')
+	})
+
+	it('keeps Control for the lasso on every platform', () => {
+		expect(renderKeys([['control', 'drag']], 'darwin')).toBe('Control+Drag')
+		expect(renderKeys([['control', 'drag']], 'other')).toBe('Control+Drag')
+	})
+
+	it('joins the alternatives with a comma and keeps the names of the keys', () => {
+		expect(renderKeys([['delete'], ['backspace']], 'darwin')).toBe('Delete, Backspace')
+		expect(renderKeys([['escape']], 'darwin')).toBe('Escape')
+		expect(renderKeys([['click']], 'darwin')).toBe('Click')
+	})
+
+	it('shows the combinations of redo of its platform', () => {
+		const redo = rows().find((row) => row.id === 'redo')
+		if (!redo) throw new Error('no redo row')
+		expect(renderKeys(redo.keys, 'darwin')).toBe('Shift+Cmd+Z')
+		expect(renderKeys(redo.keys, 'other')).toBe('Shift+Ctrl+Z, Ctrl+Y')
+	})
+})
+
+describe('The rows and the bindings of the key handler', () => {
+	it('gives every command of the handler exactly one row, with the same keys', () => {
+		const commands = rows().filter((row) => row.command !== undefined)
+		for (const { command, keys } of KEY_BINDINGS) {
+			const matching = commands.filter((row) => row.command === command)
+			expect(matching, command).toHaveLength(1)
+			const row = matching[0]
+			if (!row) continue
+			for (const platform of PLATFORMS) {
+				const documented = alternativesFor(row.keys, platform).map((tokens) => [...tokens])
+				const bound = keys
+					.filter((binding) => !binding.platform || binding.platform === platform)
+					.map(tokensOf)
+				expect(documented, `${command} on ${platform}`).toEqual(bound)
+			}
+		}
+	})
+
+	it('answers its own command when fed the keys a row lists', () => {
+		for (const row of rows()) {
+			if (!row.command) continue
+			for (const platform of PLATFORMS) {
+				for (const tokens of alternativesFor(row.keys, platform)) {
+					expect(
+						commandFor(pressOfTokens(tokens, platform), platform),
+						`${row.id} on ${platform}`,
+					).toBe(row.command)
+				}
+			}
+		}
+	})
+
+	it('documents no command that the key handler does not bind', () => {
+		const bound = new Set<string>(KEY_BINDINGS.map((binding) => binding.command))
+		for (const row of rows()) {
+			if (row.command) expect(bound.has(row.command), row.id).toBe(true)
+		}
+	})
+})
+
+/** The dictionary keys the table names, so that a typo fails here and not in a browser. */
+describe('The labels of the shortcut table', () => {
+	it('names every row and every group with a key of the dictionaries', () => {
+		for (const key of [
+			...SHORTCUT_GROUPS.map((group) => group.label),
+			...rows().map((row) => row.label),
+		]) {
+			expect(dictionaries.en[key as Key], key).toBeDefined()
+		}
+	})
+})

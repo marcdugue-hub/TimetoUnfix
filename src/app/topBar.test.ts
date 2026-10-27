@@ -26,6 +26,8 @@ describe('The two command lists of the top bar', () => {
 			'grid-toggle',
 			'snap-toggle',
 			'guides-toggle',
+			// The Help command closes the group (change `help-dialog`, design D7).
+			'help-button',
 		])
 	})
 
@@ -45,7 +47,7 @@ describe('The two command lists of the top bar', () => {
 	it('gives every command a pictogram, and every switch one per state', () => {
 		for (const command of FILE_COMMANDS) expect(command.icon, command.id).toBeTruthy()
 		for (const command of DISPLAY_COMMANDS) {
-			if (command.kind === 'language') {
+			if (command.kind === 'language' || command.kind === 'button') {
 				expect(command.icon, command.id).toBeTruthy()
 			} else {
 				expect(command.iconOn, command.id).toBeTruthy()

@@ -1,0 +1,104 @@
+/**
+ * The keys the page acts on itself, or blocks the browser default of (change `help-dialog`,
+ * design D4). One table, executed by the gateway on every key press, so that the keys the Help
+ * dialog documents and the keys the handler really applies cannot drift apart. The core stays the
+ * authority for every other key: it keeps receiving `keyDown`.
+ */
+
+/** The commands the page handles itself; the rest of the board's keys belong to the core. */
+export type KeyCommand =
+	| 'new'
+	| 'open'
+	| 'save'
+	| 'saveAs'
+	| 'undo'
+	| 'redo'
+	| 'duplicate'
+	| 'group'
+	| 'ungroup'
+	| 'selectAll'
+
+/** The two families of keyboards the interface names: macOS and the others. */
+export type Platform = 'darwin' | 'other'
+
+/** One way of pressing a command. A flag that is absent is false. */
+export interface KeyBinding {
+	/** The key, lowercased, as `KeyboardEvent.key` gives it. */
+	key: string
+	/** The accelerator key of the platform (Cmd on macOS, Ctrl elsewhere). */
+	accel?: boolean
+	shift?: boolean
+	alt?: boolean
+	/** The physical Control key, whatever the platform. */
+	ctrl?: boolean
+	/** The platforms the binding applies to; every platform when absent. */
+	platform?: Platform
+}
+
+export interface CommandBinding {
+	command: KeyCommand
+	keys: readonly KeyBinding[]
+}
+
+/** A key press, as the gateway reads it from the event. */
+export interface KeyPress {
+	key: string
+	accel?: boolean
+	shift?: boolean
+	alt?: boolean
+	ctrl?: boolean
+}
+
+/**
+ * Every command the page decides itself, with the combinations that reach it. Redo takes
+ * Shift and the accelerator with Z everywhere, and Control and Y elsewhere as well (the core also
+ * accepts Control and Y on macOS, but the dialog does not document it there, design D10).
+ */
+export const KEY_BINDINGS: readonly CommandBinding[] = [
+	{ command: 'new', keys: [{ key: 'n', accel: true }] },
+	{ command: 'open', keys: [{ key: 'o', accel: true }] },
+	{ command: 'save', keys: [{ key: 's', accel: true }] },
+	{ command: 'saveAs', keys: [{ key: 's', accel: true, shift: true }] },
+	{ command: 'undo', keys: [{ key: 'z', accel: true }] },
+	{
+		command: 'redo',
+		keys: [
+			{ key: 'z', accel: true, shift: true },
+			{ key: 'y', accel: true, ctrl: true, platform: 'other' },
+		],
+	},
+	{ command: 'duplicate', keys: [{ key: 'd', accel: true }] },
+	{ command: 'group', keys: [{ key: 'g', accel: true }] },
+	{ command: 'ungroup', keys: [{ key: 'g', accel: true, shift: true }] },
+	{ command: 'selectAll', keys: [{ key: 'a', accel: true }] },
+]
+
+/**
+ * True when a binding describes a key press. Shift and Alt must be as the binding says (absent is
+ * false); the accelerator and the physical Control key are only checked when the binding names
+ * them, because on Windows and Linux they are the same physical key.
+ */
+function matches(binding: KeyBinding, press: KeyPress): boolean {
+	if (binding.key !== press.key.toLowerCase()) return false
+	if ((binding.shift ?? false) !== (press.shift ?? false)) return false
+	if ((binding.alt ?? false) !== (press.alt ?? false)) return false
+	if (binding.accel !== undefined && binding.accel !== (press.accel ?? false)) return false
+	if (binding.ctrl !== undefined && binding.ctrl !== (press.ctrl ?? false)) return false
+	return true
+}
+
+/** The command of a key press on a platform, or `null` when the page has none. */
+export function commandFor(press: KeyPress, platform: Platform): KeyCommand | null {
+	for (const { command, keys } of KEY_BINDINGS) {
+		for (const binding of keys) {
+			if (binding.platform && binding.platform !== platform) continue
+			if (matches(binding, press)) return command
+		}
+	}
+	return null
+}
+
+/** The platform of the session, the one the interface names: macOS by its user agent. */
+export function platformNow(): Platform {
+	return /Mac/i.test(navigator.platform) ? 'darwin' : 'other'
+}

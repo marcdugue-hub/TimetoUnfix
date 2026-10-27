@@ -28,6 +28,10 @@ export interface ToolbarProps {
 	guides: boolean
 	onGuides: (enabled: boolean) => void
 	onLanguage: (language: Language) => void
+	/** Opens the Help dialog (change `help-dialog`). */
+	onHelp: () => void
+	/** The Help button, which the page focuses again when the dialog closes. */
+	helpButtonRef?: React.Ref<HTMLButtonElement>
 	/** The container of the two groups, measured by the page to place the palette under it. */
 	ref?: React.Ref<HTMLDivElement>
 }
@@ -189,6 +193,8 @@ export function Toolbar({
 	guides,
 	onGuides,
 	onLanguage,
+	onHelp,
+	helpButtonRef,
 	ref,
 }: ToolbarProps) {
 	// What a command of the File group does, by its test id: a later command adds its entry here.
@@ -262,6 +268,15 @@ export function Toolbar({
 							{previous?.kind === 'language' && <span style={SEPARATOR} />}
 							{command.kind === 'language' ? (
 								<LanguageControl language={language} t={t} onLanguage={onLanguage} />
+							) : command.kind === 'button' ? (
+								<IconButton
+									ref={command.id === 'help-button' ? helpButtonRef : undefined}
+									label={t(command.label)}
+									testId={command.id}
+									onClick={onHelp}
+								>
+									<UiIcon name={command.icon} />
+								</IconButton>
 							) : (
 								<IconButton
 									label={t(command.label)}

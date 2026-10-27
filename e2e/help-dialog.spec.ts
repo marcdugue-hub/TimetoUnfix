@@ -1,0 +1,520 @@
+import { readFileSync } from 'node:fs'
+import type { Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
+import {
+	armTool,
+	base,
+	click,
+	editingId,
+	editorText,
+	isMac,
+	openEditor,
+	postIt,
+	pressEscape,
+	pressedTools,
+	readDocument,
+	readHistory,
+	readShapes,
+	seed,
+	selectedIds,
+	toScreen,
+	undo,
+} from './helpers'
+
+/**
+ * The Help dialog (change `help-dialog`). The browser checks what the unit tests cannot: the three
+ * ways in, the modal behaviour, the two tabs, the tables as rendered, the links and the version.
+ */
+
+const helpButton = (page: Page) => page.getByTestId('help-button')
+const dialog = (page: Page) => page.getByTestId('help-dialog')
+const closeButton = (page: Page) => page.getByTestId('help-close')
+const shortcutsTab = (page: Page) => page.getByTestId('help-tab-shortcuts')
+const licensesTab = (page: Page) => page.getByTestId('help-tab-licenses')
+const shortcutsPanel = (page: Page) => page.getByTestId('help-panel-shortcuts')
+const licensesPanel = (page: Page) => page.getByTestId('help-panel-licenses')
+
+/** Opens the dialog with its Help button. */
+async function openHelp(page: Page): Promise<void> {
+	await helpButton(page).click()
+	await expect(dialog(page)).toBeVisible()
+}
+
+test.beforeEach(async ({ page }) => {
+	await openEditor(page)
+})
+
+test.describe('The Help dialog opens from the top bar and from the question mark key', () => {
+	test('The Help button opens the dialog', async ({ page }) => {
+		await openHelp(page)
+		await expect(dialog(page)).toHaveAccessibleName('Help')
+		await expect(shortcutsTab(page)).toBeVisible()
+		await expect(licensesTab(page)).toBeVisible()
+	})
+
+	test('The question mark key opens the dialog', async ({ page }) => {
+		await page.keyboard.press('?')
+		await expect(dialog(page)).toBeVisible()
+		await expect(shortcutsTab(page)).toHaveAttribute('aria-selected', 'true')
+	})
+
+	test('A question mark typed in a text stays in the text', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100, 200, 200, 'Alpha')] })
+		const at = await toScreen(page, { x: 200, y: 200 })
+		await page.mouse.dblclick(at.x, at.y)
+		expect(await editingId(page)).toBe('P')
+		await page.keyboard.type('?')
+		expect(await editorText(page)).toBe('Alpha?')
+		await expect(dialog(page)).toBeHidden()
+		await pressEscape(page)
+		expect((await readShapes(page))[0]?.text).toContain('?')
+	})
+
+	test('A question mark does not open a second dialog', async ({ page }) => {
+		await openHelp(page)
+		await licensesTab(page).click()
+		await expect(licensesPanel(page)).toBeVisible()
+		await page.keyboard.press('?')
+		await expect(page.getByRole('dialog')).toHaveCount(1)
+		await expect(licensesTab(page)).toHaveAttribute('aria-selected', 'true')
+	})
+
+	test('Opening the dialog leaves the session as it is', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100), postIt('P', 500, 100, 120, 120)] })
+		await click(page, { x: 560, y: 160 })
+		expect(await selectedIds(page)).toEqual(['P'])
+		await armTool(page, 'crewBar')
+		expect(await pressedTools(page)).toEqual(['crewBar'])
+		const before = await readDocument(page)
+		const history = await readHistory(page)
+		await openHelp(page)
+		expect(await selectedIds(page)).toEqual(['P'])
+		expect(await pressedTools(page)).toEqual(['crewBar'])
+		expect(await readDocument(page)).toEqual(before)
+		expect(await readHistory(page)).toEqual(history)
+	})
+})
+
+test.describe('The Help dialog is modal and leaves the board and its history untouched', () => {
+	test.beforeEach(async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100), postIt('P', 500, 100, 120, 120, 'Alpha')] })
+	})
+
+	test('Escape closes the dialog', async ({ page }) => {
+		const before = await readDocument(page)
+		const history = await readHistory(page)
+		await openHelp(page)
+		await pressEscape(page)
+		await expect(dialog(page)).toBeHidden()
+		await expect(helpButton(page)).toBeFocused()
+		expect(await readDocument(page)).toEqual(before)
+		expect(await readHistory(page)).toEqual(history)
+	})
+
+	test('The close button closes the dialog', async ({ page }) => {
+		await openHelp(page)
+		await closeButton(page).click()
+		await expect(dialog(page)).toBeHidden()
+		await expect(helpButton(page)).toBeFocused()
+	})
+
+	test('The focus stays inside the dialog', async ({ page }) => {
+		await openHelp(page)
+		const focusables = await dialog(page).evaluate((element) =>
+			[...element.querySelectorAll<HTMLElement>('button, a[href], [role="tabpanel"]')]
+				.filter((node) => node.getClientRects().length > 0)
+				.map((node) => node.getAttribute('data-testid') ?? ''),
+		)
+		expect(focusables.length).toBeGreaterThan(1)
+		const first = focusables[0] ?? ''
+		const last = focusables[focusables.length - 1] ?? ''
+		await page.getByTestId(last).focus()
+		await page.keyboard.press('Tab')
+		expect(
+			await page.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? ''),
+		).toBe(first)
+		await page.getByTestId(first).focus()
+		await page.keyboard.press('Shift+Tab')
+		expect(
+			await page.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? ''),
+		).toBe(last)
+	})
+
+	test('The keyboard of the board does nothing while the dialog is open', async ({ page }) => {
+		await click(page, { x: 560, y: 160 })
+		expect(await selectedIds(page)).toEqual(['P'])
+		const before = await readDocument(page)
+		const history = await readHistory(page)
+		await openHelp(page)
+		await page.keyboard.press('Delete')
+		await page.keyboard.press(`${(await isMac(page)) ? 'Meta' : 'Control'}+a`)
+		await expect(dialog(page)).toBeVisible()
+		expect(await selectedIds(page)).toEqual(['P'])
+		expect(await readDocument(page)).toEqual(before)
+		expect(await readHistory(page)).toEqual(history)
+	})
+
+	test('A press on the board does not reach it while the dialog is open', async ({ page }) => {
+		await click(page, { x: 560, y: 160 })
+		expect(await selectedIds(page)).toEqual(['P'])
+		await openHelp(page)
+		await click(page, { x: 900, y: 500 })
+		await expect(dialog(page)).toBeVisible()
+		expect(await selectedIds(page)).toEqual(['P'])
+		expect((await readShapes(page)).map((shape) => shape.id)).toEqual(['A', 'P'])
+	})
+
+	test('The dialog adds no undo step', async ({ page }) => {
+		const before = await readDocument(page)
+		const history = await readHistory(page)
+		await openHelp(page)
+		await licensesTab(page).click()
+		await shortcutsTab(page).click()
+		await pressEscape(page)
+		await undo(page)
+		expect(await readDocument(page)).toEqual(before)
+		expect(await readHistory(page)).toEqual(history)
+	})
+})
+
+test.describe('The Help dialog holds two tabs', () => {
+	test('The dialog opens on the Shortcuts tab', async ({ page }) => {
+		await openHelp(page)
+		await expect(shortcutsTab(page)).toHaveText('Shortcuts')
+		await expect(shortcutsTab(page)).toHaveAttribute('aria-selected', 'true')
+		await expect(page.getByTestId('help-group-selection')).toBeVisible()
+		await pressEscape(page)
+		await expect(licensesTab(page)).toHaveAttribute('aria-selected', 'false')
+		await openHelp(page)
+		await expect(shortcutsTab(page)).toHaveAttribute('aria-selected', 'true')
+		await expect(page.getByTestId('help-group-selection')).toBeVisible()
+	})
+
+	test('A press switches the tab', async ({ page }) => {
+		await openHelp(page)
+		await licensesTab(page).click()
+		await expect(licensesPanel(page)).toBeVisible()
+		await expect(page.getByTestId('help-group-selection')).toHaveCount(0)
+		await expect(page.getByTestId('help-credit-application')).toBeVisible()
+		await shortcutsTab(page).click()
+		await expect(page.getByTestId('help-group-selection')).toBeVisible()
+		await expect(page.getByTestId('help-credit-application')).toHaveCount(0)
+	})
+
+	test('The tabs work with the keyboard', async ({ page }) => {
+		await openHelp(page)
+		await shortcutsTab(page).focus()
+		await page.keyboard.press('ArrowRight')
+		await expect(licensesTab(page)).toHaveAttribute('aria-selected', 'true')
+		await expect(licensesPanel(page)).toBeVisible()
+		await page.keyboard.press('ArrowLeft')
+		await expect(shortcutsTab(page)).toHaveAttribute('aria-selected', 'true')
+		await expect(shortcutsPanel(page)).toBeVisible()
+	})
+
+	test('The dialog scrolls in a short window', async ({ page }) => {
+		await page.setViewportSize({ width: 900, height: 400 })
+		await openHelp(page)
+		await page
+			.getByTestId('help-panel-shortcuts')
+			.evaluate((panel) => panel.scrollTo({ top: panel.scrollHeight }))
+		const last = page.getByTestId('help-shortcut-save-as')
+		await expect(last).toBeVisible()
+		await expect(shortcutsTab(page)).toBeVisible()
+		await expect(closeButton(page)).toBeVisible()
+	})
+})
+
+test.describe('The Shortcuts tab lists the commands in groups', () => {
+	test('The seven groups follow one another in order', async ({ page }) => {
+		await openHelp(page)
+		const groups = await shortcutsPanel(page)
+			.locator('section')
+			.evaluateAll((nodes) =>
+				nodes.map((node) => ({
+					id: node.getAttribute('data-testid') ?? '',
+					title: node.querySelector('h3')?.textContent ?? '',
+					rows: node.querySelectorAll('[data-testid^="help-shortcut-"]').length,
+				})),
+			)
+		expect(groups.map((group) => group.id)).toEqual([
+			'help-group-selection',
+			'help-group-camera',
+			'help-group-history',
+			'help-group-clipboard',
+			'help-group-move',
+			'help-group-text',
+			'help-group-files',
+		])
+		expect(groups.map((group) => group.title)).toEqual([
+			'Selection',
+			'Camera',
+			'History',
+			'Clipboard',
+			'Move',
+			'Text',
+			'Files',
+		])
+		expect(groups.map((group) => group.rows)).toEqual([10, 2, 2, 4, 2, 12, 4])
+	})
+
+	test('Every command of the main groups has an entry', async ({ page }) => {
+		await openHelp(page)
+		const expected: Record<string, string[]> = {
+			'help-group-selection': [
+				'select',
+				'add-to-selection',
+				'rectangle-selection',
+				'lasso-selection',
+				'duplicate-by-drag',
+				'select-all',
+				'group',
+				'ungroup',
+				'delete',
+				'cancel-drag',
+			],
+			'help-group-camera': ['pan', 'zoom'],
+			'help-group-history': ['undo', 'redo'],
+			'help-group-clipboard': ['cut', 'copy', 'paste', 'duplicate'],
+			'help-group-move': ['move-one-step', 'move-ten-steps'],
+			'help-group-text': [
+				'edit-text',
+				'bold',
+				'italic',
+				'underline',
+				'heading-1',
+				'heading-2',
+				'heading-3',
+				'bullet-list',
+				'align-left',
+				'align-center',
+				'align-right',
+				'finish-editing',
+			],
+			'help-group-files': ['new', 'open', 'save', 'save-as'],
+		}
+		for (const [group, rows] of Object.entries(expected)) {
+			const ids = await page
+				.getByTestId(group)
+				.locator('[data-testid^="help-shortcut-"]')
+				.evaluateAll((nodes) =>
+					nodes.map((node) =>
+						(node.getAttribute('data-testid') ?? '').replace('help-shortcut-', ''),
+					),
+				)
+			expect(ids, group).toEqual(rows)
+		}
+		expect(await shortcutsPanel(page).locator('[data-testid^="help-shortcut-"]').count()).toBe(36)
+	})
+
+	test('Every row shows a label and its keys', async ({ page }) => {
+		await openHelp(page)
+		const rows = await shortcutsPanel(page)
+			.locator('[data-testid^="help-shortcut-"]')
+			.evaluateAll((nodes) =>
+				nodes.map((node) => ({
+					id: node.getAttribute('data-testid') ?? '',
+					label: node.querySelector('dt')?.textContent?.trim() ?? '',
+					keys: node.querySelector('dd')?.textContent?.trim() ?? '',
+				})),
+			)
+		for (const row of rows) {
+			expect(row.label, row.id).not.toBe('')
+			expect(row.keys, row.id).not.toBe('')
+		}
+		const labels = rows.map((row) => row.label)
+		expect(new Set(labels).size).toBe(labels.length)
+	})
+})
+
+test.describe('The shortcut keys are the ones of the platform', () => {
+	test('The accelerator reads Cmd on macOS and Ctrl elsewhere', async ({ page }) => {
+		await openHelp(page)
+		const mac = await isMac(page)
+		const accelerator = mac ? 'Cmd' : 'Ctrl'
+		const other = mac ? 'Ctrl' : 'Cmd'
+		await expect(page.getByTestId('help-shortcut-select-all').locator('dd')).toHaveText(
+			`${accelerator}+A`,
+		)
+		await expect(page.getByTestId('help-shortcut-save-as').locator('dd')).toHaveText(
+			`Shift+${accelerator}+S`,
+		)
+		const all = await shortcutsPanel(page)
+			.locator('[data-testid^="help-shortcut-"] dd')
+			.evaluateAll((nodes) => nodes.map((node) => node.textContent ?? ''))
+		expect(all.filter((keys) => keys.includes(`${other}+`))).toEqual([])
+	})
+
+	test('The Control key of the lasso stays Control', async ({ page }) => {
+		await openHelp(page)
+		const mac = await isMac(page)
+		const lasso = page.getByTestId('help-shortcut-lasso-selection').locator('dd')
+		await expect(lasso).toHaveText('Control+Drag')
+		if (mac) await expect(lasso).not.toContainText('Cmd')
+	})
+
+	test('Redo shows the combinations of its platform', async ({ page }) => {
+		await openHelp(page)
+		const mac = await isMac(page)
+		await expect(page.getByTestId('help-shortcut-redo').locator('dd')).toHaveText(
+			mac ? 'Shift+Cmd+Z' : 'Shift+Ctrl+Z, Ctrl+Y',
+		)
+	})
+})
+
+test.describe('The Licenses tab credits every part of the application', () => {
+	test.beforeEach(async ({ page }) => {
+		await openHelp(page)
+		await licensesTab(page).click()
+		await expect(licensesPanel(page)).toBeVisible()
+	})
+
+	test('The Licenses tab lists every credit', async ({ page }) => {
+		const names = await page
+			.getByTestId('help-credits')
+			.locator('li')
+			.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-testid') ?? ''))
+		expect(names).toEqual([
+			'help-credit-application',
+			'help-credit-unfix',
+			'help-credit-fonts',
+			'help-credit-avatars',
+			'help-credit-lucide',
+			'help-credit-tabler',
+			'help-credit-drawings',
+		])
+	})
+
+	test('Each credit names its license and its source', async ({ page }) => {
+		for (const id of ['application', 'unfix', 'fonts', 'avatars', 'lucide', 'tabler', 'drawings']) {
+			await expect(page.getByTestId(`help-credit-name-${id}`), id).not.toBeEmpty()
+			await expect(page.getByTestId(`help-credit-source-${id}`), id).not.toBeEmpty()
+			await expect(page.getByTestId(`help-credit-license-${id}`), id).not.toBeEmpty()
+		}
+	})
+
+	test('The application credit names its author and its license', async ({ page }) => {
+		await expect(page.getByTestId('help-credit-name-application')).toHaveText('unFIX board')
+		await expect(page.getByTestId('help-credit-source-application')).toHaveText(
+			"Marc Dugué, Le sens de l'IA",
+		)
+		await expect(page.getByTestId('help-credit-license-application')).toHaveText(
+			'MIT OR Apache-2.0',
+		)
+	})
+
+	test('The unFIX credit names unFIX and its license', async ({ page }) => {
+		await expect(page.getByTestId('help-credit-source-unfix')).toHaveText('unFIX / M3K')
+		await expect(page.getByTestId('help-credit-license-unfix')).toHaveText('CC BY-NC-SA')
+	})
+
+	test('The fonts credit names the four fonts', async ({ page }) => {
+		const name = page.getByTestId('help-credit-name-fonts')
+		for (const font of ['Inter', 'Lora', 'Caveat', 'JetBrains Mono'])
+			await expect(name).toContainText(font)
+		await expect(page.getByTestId('help-credit-license-fonts')).toHaveText('SIL OFL 1.1')
+	})
+
+	test('The avatars credit names Fluent Emoji', async ({ page }) => {
+		await expect(page.getByTestId('help-credit-name-avatars')).toHaveText('Fluent Emoji')
+		await expect(page.getByTestId('help-credit-license-avatars')).toHaveText('MIT')
+	})
+
+	test('The pictograms credit names Lucide, Tabler and the drawings of the project', async ({
+		page,
+	}) => {
+		await expect(page.getByTestId('help-credit-name-lucide')).toHaveText('Lucide')
+		await expect(page.getByTestId('help-credit-license-lucide')).toHaveText('ISC')
+		await expect(page.getByTestId('help-credit-name-tabler')).toHaveText('Tabler Icons')
+		await expect(page.getByTestId('help-credit-license-tabler')).toHaveText('MIT')
+		await expect(page.getByTestId('help-credit-name-drawings')).toContainText('Drawings')
+		await expect(page.getByTestId('help-credit-license-drawings')).toHaveText('MIT')
+	})
+
+	test('The credits do not change with the language', async ({ browser }) => {
+		const read = async (locale: string) => {
+			const context = await browser.newContext({ locale })
+			const page = await context.newPage()
+			await openEditor(page)
+			await openHelp(page)
+			await licensesTab(page).click()
+			const credits = await page
+				.getByTestId('help-credits')
+				.locator('li')
+				.evaluateAll((nodes) =>
+					nodes.map((node) => ({
+						name: node.querySelector('strong')?.textContent ?? '',
+						fields: [
+							...node.querySelectorAll(
+								'[data-testid^="help-credit-source-"], [data-testid^="help-credit-license-"]',
+							),
+						].map((field) => field.textContent ?? ''),
+						link: node.querySelector('a')?.getAttribute('href') ?? '',
+					})),
+				)
+			await context.close()
+			return credits
+		}
+		expect(await read('fr-FR')).toEqual(await read('en-US'))
+	})
+})
+
+test.describe('The credits open their links outside the application', () => {
+	const UNFIX = 'https://unfix.com/'
+
+	test.beforeEach(async ({ page }) => {
+		await openHelp(page)
+		await licensesTab(page).click()
+	})
+
+	test('A link opens outside the page', async ({ page }) => {
+		await page.evaluate(() => {
+			const w = window as unknown as { __opened: string[]; open: (url: string) => null }
+			w.__opened = []
+			w.open = (url: string) => {
+				w.__opened.push(url)
+				return null
+			}
+		})
+		await page.getByTestId('help-credit-link-unfix').click()
+		expect(
+			await page.evaluate(() => (window as unknown as { __opened: string[] }).__opened),
+		).toEqual([UNFIX])
+		expect(page.context().pages()).toHaveLength(1)
+		await expect(licensesPanel(page)).toBeVisible()
+		await expect(page.getByTestId('board')).toBeVisible()
+	})
+
+	test('Every credit has its own link', async ({ page }) => {
+		const links = await page
+			.getByTestId('help-credits')
+			.locator('a')
+			.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href') ?? ''))
+		expect(links).toEqual([
+			'https://github.com/marcdugue-hub/TimetoUnfix',
+			'https://unfix.com/',
+			'https://fontsource.org/',
+			'https://github.com/microsoft/fluentui-emoji',
+			'https://lucide.dev/',
+			'https://tabler.io/icons',
+			'https://github.com/marcdugue-hub/TimetoUnfix',
+		])
+	})
+})
+
+test.describe('The dialog shows the version of the application', () => {
+	const version = (
+		JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
+			version: string
+		}
+	).version
+
+	test('The version is the one of the application', async ({ page }) => {
+		await openHelp(page)
+		const shortcuts = await page.getByTestId('help-version').textContent()
+		expect(shortcuts).toContain(version)
+		expect(shortcuts?.split(version)).toHaveLength(2)
+		await licensesTab(page).click()
+		await expect(page.getByTestId('help-version')).toHaveText(shortcuts ?? '')
+	})
+})

@@ -10,6 +10,7 @@ export const COMMANDS = [
 	'save',
 	'saveAs',
 	'open',
+	'help',
 ] as const
 export type Command = (typeof COMMANDS)[number]
 
@@ -48,5 +49,8 @@ export function keyFor(command: Command, platform: NodeJS.Platform): KeyPress {
 			return { keyCode: 'S', modifiers: [accel, 'shift'] }
 		case 'open':
 			return { keyCode: 'O', modifiers: [accel] }
+		case 'help':
+			// The character of the page's own listener: no modifier, and no accelerator shown.
+			return { keyCode: '?', modifiers: [] }
 	}
 }

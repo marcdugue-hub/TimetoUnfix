@@ -1,0 +1,268 @@
+# Spec Delta
+
+## Purpose
+
+Gives the user, inside the application, the two things that were only in the repository: how the
+editor is driven (every keyboard combination and every gesture, grouped by task, named for the
+platform) and what the application owes to others (the licenses and credits of its code, its
+content, its fonts, its faces and its pictograms), with the version of the application.
+
+## ADDED Requirements
+
+### Requirement: The Help dialog opens from the top bar and from the question mark key
+
+The system SHALL show a modal Help dialog that can be opened three ways and always shows the same
+content: with the Help button of the Display group of the top bar (see `icon-toolbar`), with the
+Help entry of the application menu of the desktop app (see `desktop-shell`), and with the `?` key.
+The `?` key SHALL open the dialog only when no shape is open for editing and no dialog is open; a
+`?` typed while a shape is open SHALL stay in the text of that shape and SHALL open nothing. The
+dialog SHALL be named "Help" in English and "Aide" in French (see `i18n`), and its Help button SHALL
+carry the same name in the language of the interface. Opening the dialog SHALL NOT change the
+document, the selection, the armed tool, the camera or the history. The Help button is a control of
+the page, so a press on it ends a shape that is open for editing exactly as a press on any other
+control of the page does (see `rich-text`). Only one dialog SHALL exist at a time: a second help
+command while it is open SHALL change nothing.
+
+#### Scenario: The Help button opens the dialog
+
+- **WHEN** the board is opened and the user presses the Help button of the Display group
+- **THEN** the Help dialog is shown, it is named "Help", and it holds the Shortcuts tab and the Licenses and credits tab
+
+#### Scenario: The question mark key opens the dialog
+
+- **WHEN** the board is opened, no shape is open for editing and no dialog is open, and the user presses the `?` key
+- **THEN** the Help dialog is shown on the Shortcuts tab
+
+#### Scenario: A question mark typed in a text stays in the text
+
+- **WHEN** a post-it is open for editing and the user types `?`
+- **THEN** no dialog is shown and the post-it holds the character `?`
+
+#### Scenario: A question mark does not open a second dialog
+
+- **WHEN** the Help dialog is open and the user presses the `?` key
+- **THEN** exactly one dialog is shown and it stays on the tab it was showing
+
+#### Scenario: Opening the dialog leaves the session as it is
+
+- **WHEN** a shape is selected, a creation tool is armed and the user presses the Help button
+- **THEN** the shape is still selected, the tool is still armed, the document and the history are unchanged, and the dialog is shown
+
+### Requirement: The Help dialog is modal and leaves the board and its history untouched
+
+The system SHALL make the Help dialog modal: while it is open, a press on the board SHALL NOT reach
+it and SHALL change neither the selection nor the document, and the keys and the clipboard events of
+the board SHALL NOT act on the board or on its history. The dialog SHALL be closed by Escape and by
+its close button, named "Close" in English and "Fermer" in French, and by nothing else. The focus
+SHALL stay inside the dialog while it is open — Tab from its last control SHALL reach its first one
+and Shift and Tab from its first SHALL reach its last — and closing the dialog SHALL put the focus
+back on the Help button of the Display group, whatever opened it. Opening and closing the dialog
+SHALL add no undo step and SHALL change nothing in the document, the selection or the history.
+
+#### Scenario: Escape closes the dialog
+
+- **WHEN** the Help dialog is open and the user presses Escape
+- **THEN** the dialog is closed, the focus is on the Help button, and the document and the history are unchanged
+
+#### Scenario: The close button closes the dialog
+
+- **WHEN** the Help dialog is open and the user presses its close button
+- **THEN** the dialog is closed and the focus is on the Help button
+
+#### Scenario: The focus stays inside the dialog
+
+- **WHEN** the Help dialog is open and the user presses Tab until the last control of the dialog has the focus and then Tab again
+- **THEN** the focus is on the first control of the dialog, and Shift and Tab from it reaches the last one
+
+#### Scenario: The keyboard of the board does nothing while the dialog is open
+
+- **WHEN** a shape is selected, the Help dialog is open and the user presses Delete and then the select-all shortcut
+- **THEN** the shape is still selected, the document and the history are unchanged, and the dialog is still open
+
+#### Scenario: A press on the board does not reach it while the dialog is open
+
+- **WHEN** the Help dialog is open and the user presses the empty board
+- **THEN** the selection is unchanged, the dialog is still open and no shape was created
+
+#### Scenario: The dialog adds no undo step
+
+- **WHEN** the user opens the Help dialog, presses its two tabs and closes it, and then presses the undo shortcut
+- **THEN** the document and the history are as they were before the dialog was opened, with no step for the dialog
+
+### Requirement: The Help dialog holds two tabs
+
+The system SHALL show the content of the dialog in two tabs, named "Shortcuts" and "Licenses and
+credits" in English and "Raccourcis" and "Licences et crédits" in French, in that order: the
+Shortcuts tab first and selected when the dialog opens, and the Licenses and credits tab after it.
+Each tab SHALL show one list and nothing of the other: the Shortcuts tab SHALL show the shortcut
+groups and no credit, and the Licenses and credits tab SHALL show the credits and no shortcut group.
+The tabs SHALL be operable with the keyboard: Tab SHALL reach the tab list, the left and right
+arrows SHALL move the selection from one tab to the other, and the selected tab SHALL be exposed to
+assistive technology. The dialog SHALL scroll the list of the selected tab when the window is too
+short to show it all, and its tab list and its close button SHALL stay visible while it scrolls.
+
+#### Scenario: The dialog opens on the Shortcuts tab
+
+- **WHEN** the Help dialog is opened and then closed and opened again
+- **THEN** the Shortcuts tab is selected and its groups are shown each time
+
+#### Scenario: A press switches the tab
+
+- **WHEN** the Help dialog is open and the user presses the Licenses and credits tab
+- **THEN** the credits are shown, no shortcut group is shown, and pressing the Shortcuts tab shows the groups again
+
+#### Scenario: The tabs work with the keyboard
+
+- **WHEN** the Help dialog is open, the focus is on the Shortcuts tab and the user presses the right arrow key
+- **THEN** the Licenses and credits tab is selected and the credits are shown
+
+#### Scenario: The dialog scrolls in a short window
+
+- **WHEN** the window is 400 pixels high, the Help dialog is open on the Shortcuts tab and the user scrolls to its end
+- **THEN** the last command of the Files group is visible, and the tab list and the close button are still visible
+
+### Requirement: The Shortcuts tab lists the commands in groups
+
+The system SHALL show the commands of the editor on the Shortcuts tab as seven groups, in this
+order, each with a heading and a list of rows made of a label and its keys: **Selection**: select
+(click), add to the selection (Shift and a click), rectangle selection (a drag on the board), lasso
+selection (Control and a drag), duplicate by drag (Alt and a drag), select all, group, ungroup,
+delete and cancel the drag (Escape); **Camera**: pan and zoom; **History**: undo and redo;
+**Clipboard**: cut, copy, paste and duplicate; **Move**: move by one step and move by ten steps;
+**Text**: edit the text, bold, italic, underline, heading 1, heading 2, heading 3, bullet list,
+align left, center, align right and finish editing; **Files**: new, open, save and save as. The tab
+SHALL show these seven groups and no other of its own, and every one of those commands SHALL have
+one row in its group, with no row without a label and no row without keys. The rows, their labels
+and their keys SHALL come from one table of data of the page, which the dialog SHALL map over, so
+that a command is documented once. The keys listed for a command SHALL be the keys that the
+interface really applies to it.
+
+#### Scenario: The seven groups follow one another in order
+
+- **WHEN** the Help dialog is open on the Shortcuts tab
+- **THEN** the tab shows the groups Selection, Camera, History, Clipboard, Move, Text and Files, in that order, each with a heading and a list of rows
+
+#### Scenario: Every command of the main groups has an entry
+
+- **WHEN** the Help dialog is open on the Shortcuts tab
+- **THEN** every command named in the groups of this requirement has one row, in the group of its task, and no group holds a row for a command that is not named there
+
+#### Scenario: Every row shows a label and its keys
+
+- **WHEN** the Help dialog is open on the Shortcuts tab
+- **THEN** no row is empty, every row of the tab shows a label and a key or a gesture, and no two rows of the tab share the same label
+
+### Requirement: The shortcut keys are the ones of the platform
+
+The system SHALL name the accelerator key of the platform in the rows of the Shortcuts tab: "Cmd"
+on macOS and "Ctrl" on every other system, in the combination of the row. The physical Control key
+that starts a lasso SHALL be written "Control" on every platform, since it is not the accelerator
+key and Cmd does not draw a lasso on macOS. The other keys SHALL keep the name written on them:
+Shift, Alt, Escape, Delete, Backspace, Enter, the four arrows, and the names of the mouse gestures
+(click and drag). Save As SHALL show the accelerator key with Shift, and redo SHALL show the
+combinations that its platform really applies. The keys shown SHALL be those of the table of the
+requirement above, rendered for the platform of the session, and the table SHALL be checked against
+the bindings of the key handler of the page and of the core.
+
+#### Scenario: The accelerator reads Cmd on macOS and Ctrl elsewhere
+
+- **WHEN** the Help dialog is open on the Shortcuts tab
+- **THEN** the row of select all shows "Cmd+A" on macOS and "Ctrl+A" on another system, and no row of the tab shows the other spelling of the accelerator
+
+#### Scenario: The Control key of the lasso stays Control
+
+- **WHEN** the Help dialog is open on the Shortcuts tab of a macOS session
+- **THEN** the row of the lasso shows "Control" and its keys hold no "Cmd"
+
+#### Scenario: Redo shows the combinations of its platform
+
+- **WHEN** the Help dialog is open on the Shortcuts tab
+- **THEN** the redo row shows Shift and the accelerator key with Z on macOS, and the same combination with Z and the accelerator key with Y on another system
+
+### Requirement: The Licenses tab credits every part of the application
+
+The system SHALL show, on the Licenses and credits tab, one credit per part of the application, in
+this order, each with its name, its author or source, its license and a link: the application,
+"unFIX board", by "Marc Dugué, Le sens de l'IA", under "MIT OR Apache-2.0", linking to
+`https://github.com/marcdugue-hub/TimetoUnfix`; the unFIX content and diagram conventions, by
+"unFIX / M3K", under "CC BY-NC-SA", linking to `https://unfix.com/`; the fonts Inter, Lora, Caveat
+and JetBrains Mono, from `@fontsource`, under "SIL OFL 1.1", linking to `https://fontsource.org/`;
+the avatars, "Fluent Emoji", from Microsoft, under "MIT", linking to
+`https://github.com/microsoft/fluentui-emoji`; the pictograms of Lucide, under "ISC", linking to
+`https://lucide.dev/`; the pictograms of Tabler Icons, under "MIT", linking to
+`https://tabler.io/icons`; and the drawings of the project, from "unFIX board", under "MIT", linking
+to `https://github.com/marcdugue-hub/TimetoUnfix`. These seven SHALL be the credits of the tab
+today, and no credit SHALL name a license that the repository does not hold (see `assets/README.md`,
+`assets/pictos/README.md`, `package.json` and `unfix/10-sources-et-limites.md`). The credits SHALL
+come from one table of data of the page, so that a later part of the application adds one entry.
+The names of the licenses, the authors, the sources and the links SHALL NOT change with the
+language of the interface; the words around them SHALL follow it.
+
+#### Scenario: The Licenses tab lists every credit
+
+- **WHEN** the Help dialog is open on the Licenses and credits tab
+- **THEN** the tab shows exactly seven credits, in this order: the application, the unFIX content and diagram conventions, the fonts, the avatars, Lucide, Tabler Icons and the drawings of the project
+
+#### Scenario: Each credit names its license and its source
+
+- **WHEN** the Help dialog is open on the Licenses and credits tab
+- **THEN** each of the seven credits shows its name, its author or source and its license, and no field of a credit is empty
+
+#### Scenario: The application credit names its author and its license
+
+- **WHEN** the Help dialog is open on the Licenses and credits tab
+- **THEN** the first credit is named "unFIX board", its author is "Marc Dugué, Le sens de l'IA" and its license is "MIT OR Apache-2.0"
+
+#### Scenario: The unFIX credit names unFIX and its license
+
+- **WHEN** the Help dialog is open on the Licenses and credits tab
+- **THEN** the credit of the content and diagram conventions names "unFIX / M3K" and the license "CC BY-NC-SA"
+
+#### Scenario: The fonts credit names the four fonts
+
+- **WHEN** the Help dialog is open on the Licenses and credits tab
+- **THEN** the credit of the fonts names Inter, Lora, Caveat and JetBrains Mono, and the license "SIL OFL 1.1"
+
+#### Scenario: The avatars credit names Fluent Emoji
+
+- **WHEN** the Help dialog is open on the Licenses and credits tab
+- **THEN** the credit of the avatars names "Fluent Emoji" and the license "MIT"
+
+#### Scenario: The pictograms credit names Lucide, Tabler and the drawings of the project
+
+- **WHEN** the Help dialog is open on the Licenses and credits tab
+- **THEN** one credit names Lucide under the license "ISC", one names Tabler Icons under the license "MIT", and one names the drawings of the project under the license "MIT"
+
+#### Scenario: The credits do not change with the language
+
+- **WHEN** the Help dialog is open on the Licenses and credits tab in French and then in English
+- **THEN** the seven names, authors or sources, licenses and links are written the same way in both languages
+
+### Requirement: The credits open their links outside the application
+
+The system SHALL give every credit of the Licenses and credits tab one link to the address of its
+source, and pressing it SHALL open that address outside the application through the host adapter,
+SHALL leave the page on the editor with the dialog open, and SHALL NOT open an application window.
+The address opened SHALL be the one of the credit, over `https`, and the shell SHALL open nothing
+else (`desktop-shell`).
+
+#### Scenario: A link opens outside the page
+
+- **WHEN** the Help dialog is open on the Licenses and credits tab and the user presses the link of the unFIX credit
+- **THEN** the address `https://unfix.com/` is opened outside the application, the page still shows the editor with the dialog open, and no application window was opened
+
+#### Scenario: Every credit has its own link
+
+- **WHEN** the Help dialog is open on the Licenses and credits tab
+- **THEN** each of the seven credits holds one link, and the links are the seven addresses this requirement names
+
+### Requirement: The dialog shows the version of the application
+
+The system SHALL show the version of the application in the Help dialog, on both tabs, as the
+version written in `package.json`, with no version of the document and no other number. The dialog
+SHALL name the version in the language of the interface.
+
+#### Scenario: The version is the one of the application
+
+- **WHEN** the Help dialog is open on the Shortcuts tab
+- **THEN** it shows the version of `package.json` once, and the Licenses and credits tab shows the same version

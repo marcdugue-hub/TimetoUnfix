@@ -16,6 +16,7 @@ import {
 } from './board/gateway'
 import { CompositionPalette } from './CompositionPalette'
 import { exposeE2E, isE2E, isStarterRequested } from './e2e-hook'
+import { HelpDialog } from './help/HelpDialog'
 import { LaserLayer } from './laser/LaserLayer'
 import type { LaserPointer } from './laser/LaserPointer'
 import { Palette } from './Palette'
@@ -36,6 +37,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	const areaRef = useRef<HTMLDivElement>(null)
 	const pageRef = useRef<HTMLDivElement>(null)
 	const barRef = useRef<HTMLDivElement>(null)
+	const helpButtonRef = useRef<HTMLButtonElement>(null)
 	const gateway = useRef<BoardGateway | null>(null)
 	const [nonOverlap, setNonOverlap] = useState(true)
 	const [memberNonOverlap, setMemberNonOverlap] = useState(true)
@@ -59,6 +61,9 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	// The language is session state of the page: outside the document, the core and the history.
 	const [language, setLanguage] = useState<Language>(() => detectLanguage(host.locale()))
 	const t = (key: Key) => translate(language, key)
+	// The Help dialog is page state too (change `help-dialog`, design D2 and D9): it never reaches
+	// the gateway, the document or the history.
+	const [helpOpen, setHelpOpen] = useState(false)
 
 	// The laser pointer is session state of the page too (`laser-pointer`, design D6): its state
 	// lives in a ref as well, so that the test hook reads the value of the click that just ran.
@@ -90,6 +95,32 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	useEffect(() => {
 		document.documentElement.lang = language
 	}, [language])
+
+	// The `?` key opens the dialog when nothing else owns the keyboard (change `help-dialog`,
+	// design D2): not in a text being edited, not in a field, not while the laser pointer is on and
+	// not with a dialog already open. It reads `event.key`, so an AZERTY keyboard works as well.
+	useEffect(() => {
+		const onKey = (event: KeyboardEvent) => {
+			if (event.key !== '?') return
+			if (helpOpen || laser || session !== null) return
+			if (document.querySelector('dialog[open]')) return
+			const target = event.target
+			if (target instanceof Element) {
+				if (target instanceof HTMLElement && target.isContentEditable) return
+				if (target.closest('input, textarea, select, [contenteditable="true"]')) return
+			}
+			setHelpOpen(true)
+		}
+		window.addEventListener('keydown', onKey)
+		return () => window.removeEventListener('keydown', onKey)
+	}, [helpOpen, laser, session])
+
+	// Closing the dialog gives the focus back to the Help button, whatever opened it: the native
+	// focus restoration goes to the body for the `?` key and for the menu (design D1).
+	const closeHelp = useCallback(() => {
+		setHelpOpen(false)
+		requestAnimationFrame(() => helpButtonRef.current?.focus())
+	}, [])
 
 	// The bar publishes its own bottom on the page, so that the palette starts below it whichever
 	// height it takes: one row, or the Display group wrapped under the File group (design D2).
@@ -202,6 +233,8 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				guides={guides}
 				onGuides={(enabled) => gateway.current?.setGuides(enabled)}
 				onLanguage={setLanguage}
+				onHelp={() => setHelpOpen(true)}
+				helpButtonRef={helpButtonRef}
 			/>
 			{/* The board has its own area, to the right of the palette column: the text editor and its
 			    toolbar are placed in it, so that they follow the board and not the page. */}
@@ -311,6 +344,12 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				definitions={definitions}
 				tool={tool}
 				onTool={(kind) => gateway.current?.setTool(kind)}
+			/>
+			<HelpDialog
+				open={helpOpen}
+				t={t}
+				onClose={closeHelp}
+				onOpenLink={(url) => host.openExternal(url)}
 			/>
 		</div>
 	)
