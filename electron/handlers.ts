@@ -15,6 +15,7 @@ import {
 	isOwnPage,
 	MAX_FILE_BYTES,
 	parseFile,
+	parseLanguage,
 	parseMode,
 	parseTitle,
 	parseUrl,
@@ -32,6 +33,11 @@ export interface Shell {
 	 * icon). A file or a path may be absent: a window without a file.
 	 */
 	nameWindow(contents: WebContents, fileName: string | undefined, path: string | undefined): void
+	/**
+	 * Rebuilds the application menu in the language of the document of the focused window (spec
+	 * `desktop-shell`), after a change of that language.
+	 */
+	refreshMenu(): void
 }
 
 const FILTERS = [{ name: 'unFIX board', extensions: [EXTENSION.slice(1)] }]
@@ -138,5 +144,16 @@ export function registerIpc(shellState: Shell): void {
 			windows.fileNameOf(event.sender),
 			windows.pathOf(event.sender),
 		)
+	})
+
+	// The language that the document of the window records (spec `desktop-shell`, "The menu
+	// follows the language of the document of the focused window"): the shell remembers it for
+	// the window that asked and rebuilds the menu, which follows the focused window's document.
+	// A value that is neither null nor one of the two codes changes nothing.
+	handle(CHANNELS.setDocumentLanguage, (event, rawLanguage) => {
+		const language = parseLanguage(rawLanguage)
+		if (language === undefined) return
+		windows.setLanguage(event.sender, language)
+		shellState.refreshMenu()
 	})
 }

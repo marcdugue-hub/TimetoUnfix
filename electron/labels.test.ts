@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { LABELS, labelsFor, localeTag } from './labels'
+import { LABELS, labelsFor, languageFor, localeTag, menuLanguage } from './labels'
 
 describe('labelsFor', () => {
 	it('is French for fr, whatever the region or the case', () => {
@@ -66,6 +66,42 @@ describe('The Edit menu names Select All', () => {
 	it('writes Select All in both languages', () => {
 		expect(LABELS.en.selectAll).toBe('Select All')
 		expect(LABELS.fr.selectAll).toBe('Tout sélectionner')
+	})
+})
+
+describe('menuLanguage', () => {
+	it('follows the language the document of the focused window records', () => {
+		expect(menuLanguage('fr-FR', 'en')).toBe('en')
+		expect(menuLanguage('fr-FR', 'fr')).toBe('fr')
+		expect(menuLanguage('de-DE', 'fr')).toBe('fr')
+		expect(menuLanguage('en-US', 'en')).toBe('en')
+	})
+
+	it('falls back to the host when the document records no language', () => {
+		for (const none of [null, undefined]) {
+			expect(menuLanguage('fr-FR', none), String(none)).toBe('fr')
+			expect(menuLanguage('fr-CA', none), String(none)).toBe('fr')
+			expect(menuLanguage('de-DE', none), String(none)).toBe('en')
+			expect(menuLanguage('en-US', none), String(none)).toBe('en')
+		}
+	})
+
+	it('ignores a value that is not one of the two codes', () => {
+		for (const bad of ['de', '', 'FR', 'en-US', ' fr', 'fr ', 'français', 'EN']) {
+			expect(menuLanguage('fr-FR', bad), bad).toBe('fr')
+			expect(menuLanguage('de-DE', bad), bad).toBe('en')
+		}
+	})
+})
+
+describe('languageFor', () => {
+	it('is the rule of the page, whatever the region', () => {
+		expect(languageFor('fr')).toBe('fr')
+		expect(languageFor('fr-CA')).toBe('fr')
+		expect(languageFor('FR-be')).toBe('fr')
+		for (const locale of ['en-US', 'de-DE', 'es-FR', 'frr', '']) {
+			expect(languageFor(locale), locale).toBe('en')
+		}
 	})
 })
 

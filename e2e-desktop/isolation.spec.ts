@@ -15,6 +15,8 @@ const API = [
 	'openFile',
 	'openInNewWindow',
 	'saveFile',
+	// The language of the document (change `document-language`, design D4).
+	'setDocumentLanguage',
 	// The title of the document (change `document-properties`, design D6).
 	'setDocumentTitle',
 ]

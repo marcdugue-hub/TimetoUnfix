@@ -3,7 +3,14 @@ import { join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
 import init, { Board, type ShapeDef } from '../core-pkg/board'
 import { FACE_NAMES, faceName } from './faces'
-import { detectLanguage, dictionaries, type Key, type Language, translate } from './index'
+import {
+	detectLanguage,
+	dictionaries,
+	isLanguage,
+	type Key,
+	type Language,
+	translate,
+} from './index'
 
 /** The kinds of the table the core compiles: the names are checked against what is really defined. */
 let kinds: ShapeDef[] = []
@@ -275,6 +282,19 @@ describe('Locale detection', () => {
 
 	it.each(['de-DE', 'en-US', 'en', 'frr', 'es-FR', ''])('gives English for "%s"', (locale) => {
 		expect(detectLanguage(locale)).toBe('en')
+	})
+})
+
+describe('The language of a document', () => {
+	it('accepts the two codes of a document and nothing else', () => {
+		expect(isLanguage('en')).toBe(true)
+		expect(isLanguage('fr')).toBe(true)
+	})
+
+	it('refuses anything that is not one of the two codes', () => {
+		for (const value of ['de', '', 'FR', 'en-US', 'fr ', undefined, null, 1, true, {}, ['fr']]) {
+			expect(isLanguage(value), String(value)).toBe(false)
+		}
 	})
 })
 

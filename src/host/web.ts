@@ -21,6 +21,9 @@ export function webHost(): HostAdapter {
 		setDocumentTitle: (title) => {
 			document.title = title ? `${title} - ${APP_TITLE}` : APP_TITLE
 		},
+		// A browser has no application menu, and `BoardPage` already sets the `lang` attribute of
+		// the page: there is nothing for this host to do (design D4).
+		setDocumentLanguage: () => {},
 	}
 }
 

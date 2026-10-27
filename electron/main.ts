@@ -5,7 +5,7 @@ import { CSP } from './csp'
 import { registerIpc } from './handlers'
 import { APP_ORIGIN, hookAllowed, startUrl } from './hook'
 import { localeTag } from './labels'
-import { installMenu } from './menu'
+import { installMenu, refreshMenu } from './menu'
 import { fileForPath, mimeOf } from './paths'
 import { type HandedFile, Tokens, Windows } from './registry'
 import { cascade, titleFor } from './window'
@@ -120,8 +120,13 @@ lockDown()
 
 app.whenReady().then(() => {
 	denyPermissions()
-	installMenu(app.getLocale())
-	registerIpc({ windows, tokens, openWindow, nameWindow })
+	installMenu(windows)
+	// The menu follows the window the user is looking at (spec `desktop-shell`): the focus moving
+	// between two windows of two documents rebuilds it; a language change does too, from its
+	// handler (see `handlers.ts`). The event names the window it is about, which is the window the
+	// menu is for — no second query can disagree with it.
+	app.on('browser-window-focus', (_event, win) => refreshMenu(win))
+	registerIpc({ windows, tokens, openWindow, nameWindow, refreshMenu })
 	serveApp()
 	openWindow()
 })

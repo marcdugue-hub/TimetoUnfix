@@ -1,3 +1,5 @@
+import type { Language } from '../i18n'
+
 /**
  * A file as the host moves it: a name and bytes. The host never knows the format. `ref` is an
  * opaque token that only the host which read the file understands (the desktop shell uses it to
@@ -27,8 +29,7 @@ export interface SavedFile {
  * the desktop shell uses native dialogs behind the same interface.
  */
 export interface HostAdapter {
-	/** Asks the user for a file; `null` when they cancel. */
-	openFile(): Promise<HostFile | null>
+	/** Asks the user for a file; `null` when they cancel. */ openFile(): Promise<HostFile | null>
 	/**
 	 * Saves a file. Answers the name that was written, or `null` when the user canceled a dialog;
 	 * rejects when the file cannot be written.
@@ -65,4 +66,10 @@ export interface HostAdapter {
 	 * page never sends a path.
 	 */
 	setDocumentTitle(title: string | null): void
+	/**
+	 * The language that the document of this window records, or `null` when it records none (spec
+	 * `desktop-shell`, "The menu follows the language of the document of the focused window"). The
+	 * shell falls back to the locale of the host; the page sends no label and no path.
+	 */
+	setDocumentLanguage(language: Language | null): void
 }

@@ -8,6 +8,7 @@ import {
 	MAX_TITLE_LENGTH,
 	MAX_URL_LENGTH,
 	parseFile,
+	parseLanguage,
 	parseMode,
 	parseRef,
 	parseTitle,
@@ -106,6 +107,19 @@ describe('parseTitle', () => {
 	})
 })
 
+describe('parseLanguage', () => {
+	it('accepts nothing and the two codes of a document', () => {
+		expect(parseLanguage(null)).toBeNull()
+		expect(parseLanguage('fr')).toBe('fr')
+		expect(parseLanguage('en')).toBe('en')
+	})
+
+	it('refuses a value that is not a language, which the caller ignores', () => {
+		for (const v of ['de', '', 'FR', 'en-US', ' fr', 'fr ', undefined, 42, true, {}, ['fr']])
+			expect(parseLanguage(v), String(v)).toBeUndefined()
+	})
+})
+
 describe('parseFile', () => {
 	const bytes = new Uint8Array([1, 2, 3])
 
@@ -180,5 +194,9 @@ describe('The channels of the preload and of the shell', () => {
 
 	it('has a channel for the title of the document', () => {
 		expect(CHANNELS.setDocumentTitle).toBe('ttufx:set-document-title')
+	})
+
+	it('has a channel for the language of the document', () => {
+		expect(CHANNELS.setDocumentLanguage).toBe('ttufx:set-document-language')
 	})
 })

@@ -60,7 +60,9 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	const [composition, setComposition] = useState<CompositionSession | null>(null)
 	// The zoom of the camera, published by the gateway: the controls keep no copy of the camera.
 	const [zoom, setZoom] = useState(1)
-	// The language is session state of the page: outside the document, the core and the history.
+	// The language of the window is published by the gateway (spec `i18n`, design D3): it follows
+	// the document, and the host locale for a document that records none. The initial value is the
+	// host's, because the page renders before the board is loaded.
 	const [language, setLanguage] = useState<Language>(() => detectLanguage(host.locale()))
 	const t = (key: Key) => translate(language, key)
 	// The Help dialog is page state too (change `help-dialog`, design D2 and D9): it never reaches
@@ -197,6 +199,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				setTextToolbar(s.text)
 				setComposition(s.composition)
 				setZoom(s.zoom)
+				setLanguage(s.language)
 			})
 			detach = c.attach()
 			// A window opened for a document starts on it; a window without a file starts on the
@@ -263,7 +266,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				onSnap={(enabled) => gateway.current?.setSnap(enabled)}
 				guides={guides}
 				onGuides={(enabled) => gateway.current?.setGuides(enabled)}
-				onLanguage={setLanguage}
+				onLanguage={(code) => gateway.current?.setLanguage(code)}
 				onHelp={() => setHelpOpen(true)}
 				helpButtonRef={helpButtonRef}
 			/>
