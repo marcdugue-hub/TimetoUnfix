@@ -5780,3 +5780,171 @@ fn drag_delta(e: &mut Editor, from: (f64, f64), to: (f64, f64)) -> Delta {
     up(e, to.0, to.1);
     e.take_delta()
 }
+
+// ---------------------------------------------------------------- the snap of a marker (marker-round)
+
+/// An empty Base `E` at (100, 100, 416, 400) and a marker-sized reference `R` far to its right.
+fn empty_base() -> Editor {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![shape("E", "base", None, (100.0, 100.0, 416.0, 400.0))],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    // The left extreme of the outline.
+    click(&mut e, 100.0, 300.0);
+    assert_eq!(sel(&e), ["E"]);
+    e
+}
+
+#[test]
+fn a_resize_to_a_marker_is_one_step_with_the_snap() {
+    let mut e = empty_base();
+    // The bottom right handle goes to (150, 150): the box shown is 50 by 50 at (100, 100).
+    drag(&mut e, (516.0, 500.0), (150.0, 150.0));
+    // The snap puts 64 by 64 around the center (125, 125).
+    assert_eq!(box4(get(&e, "E")), (93.0, 93.0, 64.0, 64.0));
+    assert_eq!(e.undo_count(), 1);
+    key(&mut e, "z", accel());
+    assert_eq!(box4(get(&e, "E")), (100.0, 100.0, 416.0, 400.0));
+    key(
+        &mut e,
+        "z",
+        Mods {
+            accel: true,
+            shift: true,
+            ..mods()
+        },
+    );
+    assert_eq!(box4(get(&e, "E")), (93.0, 93.0, 64.0, 64.0));
+}
+
+#[test]
+fn the_box_during_the_drag_is_the_live_box_and_not_the_snapped_one() {
+    let mut e = empty_base();
+    down(&mut e, 516.0, 500.0, mods());
+    moves(&mut e, (516.0, 500.0), (150.0, 150.0));
+    assert_eq!(box4(get(&e, "E")), (100.0, 100.0, 50.0, 50.0));
+    up(&mut e, 150.0, 150.0);
+    assert_eq!(box4(get(&e, "E")), (93.0, 93.0, 64.0, 64.0));
+}
+
+#[test]
+fn an_escape_snaps_nothing() {
+    let mut e = empty_base();
+    down(&mut e, 516.0, 500.0, mods());
+    moves(&mut e, (516.0, 500.0), (150.0, 150.0));
+    key(&mut e, "Escape", mods());
+    up(&mut e, 150.0, 150.0);
+    assert_eq!(box4(get(&e, "E")), (100.0, 100.0, 416.0, 400.0));
+    assert_eq!(e.undo_count(), 0);
+}
+
+#[test]
+fn a_marker_resized_again_to_the_same_box_adds_no_step() {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![shape("M", "base", None, (100.0, 100.0, 64.0, 64.0))],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    click(&mut e, 100.0, 132.0);
+    assert_eq!(sel(&e), ["M"]);
+    down(&mut e, 164.0, 164.0, mods());
+    moves(&mut e, (164.0, 164.0), (200.0, 200.0));
+    moves(&mut e, (200.0, 200.0), (164.0, 164.0));
+    up(&mut e, 164.0, 164.0);
+    assert_eq!(box4(get(&e, "M")), (100.0, 100.0, 64.0, 64.0));
+    assert_eq!(e.undo_count(), 0);
+}
+
+#[test]
+fn a_marker_resized_again_ends_64_by_64_around_the_center_of_the_live_box() {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![shape("M", "base", None, (100.0, 100.0, 64.0, 64.0))],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    click(&mut e, 100.0, 132.0);
+    // To 90 by 80: the center is (145, 140).
+    drag(&mut e, (164.0, 164.0), (190.0, 180.0));
+    assert_eq!(box4(get(&e, "M")), (113.0, 108.0, 64.0, 64.0));
+    key(&mut e, "z", accel());
+    assert_eq!(box4(get(&e, "M")), (100.0, 100.0, 64.0, 64.0));
+}
+
+#[test]
+fn a_marker_grown_past_the_threshold_on_both_sides_becomes_a_base() {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![shape("M", "base", None, (100.0, 100.0, 64.0, 64.0))],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    click(&mut e, 100.0, 132.0);
+    drag(&mut e, (164.0, 164.0), (220.0, 210.0));
+    assert_eq!(box4(get(&e, "M")), (100.0, 100.0, 120.0, 110.0));
+}
+
+#[test]
+fn a_composition_command_that_makes_a_marker_snaps_in_its_step() {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("R", "base", None, (700.0, 100.0, 80.0, 400.0)),
+            shape("E", "base", None, (100.0, 100.0, 416.0, 400.0)),
+        ],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    click(&mut e, 700.0, 300.0);
+    down(&mut e, 100.0, 300.0, shift());
+    up(&mut e, 100.0, 300.0);
+    assert_eq!(sel(&e), ["R", "E"]);
+    compose(&mut e, ComposeCommand::SameWidth);
+    // The command gave the Base the 80 by 400 box at the same left edge: center (140, 300).
+    assert_eq!(box4(get(&e, "E")), (108.0, 268.0, 64.0, 64.0));
+    assert_eq!(e.undo_count(), 1);
+    key(&mut e, "z", accel());
+    assert_eq!(box4(get(&e, "E")), (100.0, 100.0, 416.0, 400.0));
+}
+
+#[test]
+fn the_delta_of_the_release_carries_the_snapped_box() {
+    let mut e = empty_base();
+    down(&mut e, 516.0, 500.0, mods());
+    moves(&mut e, (516.0, 500.0), (150.0, 150.0));
+    let d = e.handle(Input::PointerUp {
+        x: 150.0,
+        y: 150.0,
+        button: 0,
+        mods: mods(),
+        t: 0.0,
+    });
+    let shown = d.changed.iter().find(|s| s.id == id("E")).unwrap();
+    assert_eq!(box4(shown), (93.0, 93.0, 64.0, 64.0));
+}
+
+#[test]
+fn the_delta_of_a_composition_carries_the_snapped_box() {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("R", "base", None, (700.0, 100.0, 80.0, 400.0)),
+            shape("E", "base", None, (100.0, 100.0, 416.0, 400.0)),
+        ],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    click(&mut e, 700.0, 300.0);
+    down(&mut e, 100.0, 300.0, shift());
+    up(&mut e, 100.0, 300.0);
+    let d = e.handle(Input::Compose {
+        command: ComposeCommand::SameWidth,
+        text_mins: Vec::new(),
+        t: 0.0,
+    });
+    let shown = d.changed.iter().find(|s| s.id == id("E")).unwrap();
+    assert_eq!(box4(shown), (108.0, 268.0, 64.0, 64.0));
+}

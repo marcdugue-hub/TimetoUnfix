@@ -17,7 +17,9 @@ use crate::geometry::{
 use crate::groups::Unit;
 use crate::history::{Entry, Op};
 use crate::input::{ComposeCommand, TextMin};
-use crate::membership::{base_owner, contains, descendants_of, is_base, is_marker, settle_mode};
+use crate::membership::{
+    base_owner, contains, descendants_of, is_base, is_marker, settle_mode, snap_marker,
+};
 use crate::resize::{Rect, Scale};
 
 /// One polygon of a footprint, with the bounds that reject most pairs before the full test.
@@ -113,6 +115,23 @@ impl Editor {
             .collect();
         for target in &grouped {
             self.place_group(target);
+        }
+        // A Base the command left in marker mode takes the size of its marker around the center of
+        // the box the command gave it, in the same step (spec `selection-composition`, marker-round
+        // design D2). Only the shapes the command changed are snapped.
+        let touched: Vec<ShapeId> = before
+            .values()
+            .filter(|snapshot| {
+                self.doc
+                    .find(&snapshot.id)
+                    .is_some_and(|now| now != *snapshot)
+            })
+            .map(|snapshot| snapshot.id.clone())
+            .collect();
+        for id in touched {
+            if snap_marker(&mut self.doc, &id) {
+                self.dirty.insert(id);
+            }
         }
         // A size command that took a Base under the threshold, or a marker back over it, changes
         // the mode of the shape: its place in the paint order and its parent follow in the same

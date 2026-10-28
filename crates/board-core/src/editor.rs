@@ -331,6 +331,9 @@ impl Editor {
                 shape.angle = rotation::normalized(shape.angle.unwrap_or(0.0));
             }
         }
+        // Every marker is a circle of the size of its definition, around the center it had, in
+        // memory only (spec `document-file`, marker-round design D4).
+        crate::membership::normalize_markers(&mut doc);
         // Every marker takes the place its effective layer gives it first, in memory only, so that
         // a file written by hand or by another version draws it in front of the Bases like the
         // others (spec `base-marker`, design D3.3).

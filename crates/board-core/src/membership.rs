@@ -258,6 +258,39 @@ pub fn settle_mode(doc: &mut Document, id: &ShapeId) -> Option<(usize, usize)> {
     moved
 }
 
+/// Sets a marker to the size of its definition around the center of its box, and returns true
+/// when the box changed. A marker at rest is always a circle of `MarkerSpec.size`; the live box of
+/// a gesture may be an oval, and this is called when the gesture ends and when a file is opened
+/// (spec `base-marker`, "A marker is always a circle of 64 by 64"; design D1). A shape that is not
+/// a marker, or that has no marker part, is left alone.
+pub fn snap_marker(doc: &mut Document, id: &ShapeId) -> bool {
+    let Some(shape) = doc.find_mut(id) else {
+        return false;
+    };
+    let Some(spec) = marker_spec(shape) else {
+        return false;
+    };
+    if !is_marker(shape) || (shape.w == spec.size && shape.h == spec.size) {
+        return false;
+    }
+    let cx = shape.x + shape.w / 2.0;
+    let cy = shape.y + shape.h / 2.0;
+    shape.w = spec.size;
+    shape.h = spec.size;
+    shape.x = cx - spec.size / 2.0;
+    shape.y = cy - spec.size / 2.0;
+    true
+}
+
+/// Snaps every marker of the document to its size, in memory only: the normalization of a file
+/// written before the rule, or by hand (spec `document-file`, design D4).
+pub fn normalize_markers(doc: &mut Document) {
+    let ids: Vec<ShapeId> = doc.shapes.iter().map(|s| s.id.clone()).collect();
+    for id in ids {
+        snap_marker(doc, &id);
+    }
+}
+
 /// Puts every marker at the place of its effective layer, in memory only, before the parents are
 /// recomputed (design D3.3): a document written by hand or by another version draws its markers in
 /// front of the Bases like any other. A document without a marker keeps its paint order exactly.
@@ -529,5 +562,86 @@ mod tests {
         let owner = |name: &str| base_owner(&doc, doc.find(&id(name)).unwrap()).map(|s| s.0);
         assert_eq!(owner("M"), Some("A".to_owned()));
         assert_eq!(owner("L"), None);
+    }
+
+    // ------------------------------------------------------------ the snap (marker-round)
+
+    fn box_of(doc: &Document, name: &str) -> (f64, f64, f64, f64) {
+        let s = doc.find(&id(name)).unwrap();
+        (s.x, s.y, s.w, s.h)
+    }
+
+    #[test]
+    fn snap_marker_sets_the_size_of_the_definition_around_the_center() {
+        let mut doc = Document {
+            shapes: vec![
+                shape("M", "base", None, (100.0, 100.0, 80.0, 60.0)),
+                shape("N", "base", None, (500.0, 500.0, 60.0, 50.0)),
+            ],
+            settings: Settings::default(),
+            ..Document::default()
+        };
+        // Center (140, 130): the 64 by 64 box has its top left corner at (108, 98).
+        assert!(snap_marker(&mut doc, &id("M")));
+        assert_eq!(box_of(&doc, "M"), (108.0, 98.0, 64.0, 64.0));
+        // Center (530, 525): corner at (498, 493).
+        assert!(snap_marker(&mut doc, &id("N")));
+        assert_eq!(box_of(&doc, "N"), (498.0, 493.0, 64.0, 64.0));
+    }
+
+    #[test]
+    fn snap_marker_leaves_a_64_by_64_marker_and_a_base_alone() {
+        let mut doc = Document {
+            shapes: vec![
+                shape("M", "base", None, (100.0, 100.0, 64.0, 64.0)),
+                shape("A", "base", None, (300.0, 300.0, 96.0, 96.0)),
+                shape("T", "turf", None, (0.0, 0.0, 40.0, 40.0)),
+            ],
+            settings: Settings::default(),
+            ..Document::default()
+        };
+        assert!(!snap_marker(&mut doc, &id("M")));
+        assert_eq!(box_of(&doc, "M"), (100.0, 100.0, 64.0, 64.0));
+        assert!(!snap_marker(&mut doc, &id("A")));
+        assert_eq!(box_of(&doc, "A"), (300.0, 300.0, 96.0, 96.0));
+        // A kind with no marker part has no size to snap to.
+        assert!(!snap_marker(&mut doc, &id("T")));
+        assert_eq!(box_of(&doc, "T"), (0.0, 0.0, 40.0, 40.0));
+        assert!(!snap_marker(&mut doc, &id("nope")));
+    }
+
+    #[test]
+    fn snap_marker_reads_the_size_from_the_definition() {
+        let size = definition(&KindId::new("base"))
+            .and_then(|d| d.marker)
+            .unwrap()
+            .size;
+        let mut doc = Document {
+            shapes: vec![shape("M", "base", None, (0.0, 0.0, 50.0, 70.0))],
+            settings: Settings::default(),
+            ..Document::default()
+        };
+        snap_marker(&mut doc, &id("M"));
+        let m = doc.find(&id("M")).unwrap();
+        assert_eq!((m.w, m.h), (size, size));
+    }
+
+    #[test]
+    fn normalize_markers_snaps_every_marker_of_a_document_and_nothing_else() {
+        let mut doc = Document {
+            shapes: vec![
+                shape("S", "base", None, (100.0, 100.0, 40.0, 40.0)),
+                shape("O", "base", None, (300.0, 100.0, 80.0, 60.0)),
+                shape("B", "base", None, (500.0, 100.0, 96.0, 96.0)),
+                shape("C", "crewBar", None, (700.0, 100.0, 30.0, 30.0)),
+            ],
+            settings: Settings::default(),
+            ..Document::default()
+        };
+        normalize_markers(&mut doc);
+        assert_eq!(box_of(&doc, "S"), (88.0, 88.0, 64.0, 64.0));
+        assert_eq!(box_of(&doc, "O"), (308.0, 98.0, 64.0, 64.0));
+        assert_eq!(box_of(&doc, "B"), (500.0, 100.0, 96.0, 96.0));
+        assert_eq!(box_of(&doc, "C"), (700.0, 100.0, 30.0, 30.0));
     }
 }
