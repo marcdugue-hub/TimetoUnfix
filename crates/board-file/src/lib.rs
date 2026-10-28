@@ -209,6 +209,17 @@ fn read_entry<R: Read + std::io::Seek>(
     Ok(bytes)
 }
 
+/// A number only means something on a kind whose definition is `numbered`: on any other shape it
+/// is ignored on reading, so that a hand-written file never changes the drawing of a Crew
+/// (lifecycle-badges, design D9).
+pub(crate) fn drop_foreign_numbers(shapes: &mut [board_model::Shape]) {
+    for shape in shapes {
+        if shape.number.is_some() && !definition(&shape.kind).is_some_and(|d| d.numbered) {
+            shape.number = None;
+        }
+    }
+}
+
 /// Reads a file, or says why it is refused.
 pub fn decode(bytes: &[u8]) -> Result<Opened, OpenError> {
     let mut archive = ZipArchive::new(Cursor::new(bytes)).map_err(|_| OpenError::InvalidFile)?;
@@ -238,6 +249,8 @@ pub fn decode(bytes: &[u8]) -> Result<Opened, OpenError> {
     {
         return Err(OpenError::InvalidFile);
     }
+
+    drop_foreign_numbers(&mut document.shapes);
 
     let mut assets = BTreeMap::new();
     for asset in &document.assets {

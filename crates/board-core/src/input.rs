@@ -2,7 +2,7 @@
 //!
 //! Timestamps are data: the core never reads a clock, so a recorded log replays identically.
 
-use board_model::Fragment;
+use board_model::{Fragment, ShapeId};
 use serde::{Deserialize, Serialize};
 #[cfg(feature = "ts")]
 use tsify::Tsify;
@@ -202,6 +202,12 @@ pub enum Input {
     /// already has.
     #[serde(rename_all = "camelCase")]
     SetStarKind { kind: String, t: f64 },
+    /// The number of a lifecycle badge (spec `lifecycle-badges`, design D3): the shape keeps its id,
+    /// its place, its size and its parent, and only its number changes, as one history entry.
+    /// Nothing for a shape that is not a badge, for 0, for a gesture in progress, or for the number
+    /// the badge already has.
+    #[serde(rename_all = "camelCase")]
+    SetBadgeNumber { id: ShapeId, number: u32, t: f64 },
     /// The fill of the only selected shape whose kind takes it from the shape (spec `post-it`,
     /// base-toolbar design D1, postit-colors design D1): the fill of a Base, and the colour of a
     /// Post-it. Its value is a color, or no fill when absent or empty; the fill source of the

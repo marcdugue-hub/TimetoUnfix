@@ -297,10 +297,12 @@ fn normalize_language(doc: &mut Document) {
 pub(super) fn kind_polygon(kind: &KindId, b: &BoxSpec) -> Poly {
     match definition(kind).map(|d| d.primitive) {
         Some(Primitive::Ellipse) => ellipse_polygon(b),
-        // A star is hit on its whole box and not on its points (investment-stars, design D8).
-        Some(Primitive::RoundedRect { .. } | Primitive::Rect | Primitive::Star8) | None => {
-            rect_polygon(b)
-        }
+        // A star and a lifecycle badge are hit on their whole box and not on their points or their
+        // disc (investment-stars, design D8; lifecycle-badges, design D9).
+        Some(
+            Primitive::RoundedRect { .. } | Primitive::Rect | Primitive::Star8 | Primitive::Badge,
+        )
+        | None => rect_polygon(b),
     }
 }
 
@@ -431,6 +433,7 @@ impl Editor {
                     | Input::SetBaseKind { .. }
                     | Input::SetTurfKind { .. }
                     | Input::SetStarKind { .. }
+                    | Input::SetBadgeNumber { .. }
                     | Input::SetFill { .. }
                     | Input::SetIconFill { .. }
                     | Input::ReduceToMarker { .. }
@@ -513,6 +516,7 @@ impl Editor {
             Input::SetBaseKind { kind, .. } => self.set_base_kind(kind),
             Input::SetTurfKind { kind, .. } => self.set_turf_kind(kind),
             Input::SetStarKind { kind, .. } => self.set_star_kind(kind),
+            Input::SetBadgeNumber { id, number, .. } => self.set_badge_number(&id, number),
             Input::SetFill { fill, .. } => self.set_fill(fill),
             Input::SetIconFill { fill, .. } => self.set_icon_fill(fill),
             Input::SetFont {
