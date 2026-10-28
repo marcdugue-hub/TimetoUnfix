@@ -67,6 +67,15 @@ The tile and the four buttons show a star pictogram tinted with the colour of th
 - Escape, Shift and Alt behave on a star as they do on any resize; a star has no maximum size.
 - The scenario names "The table holds 32 kinds" (`shape-definitions`) and "The palette shows the five groups in order" (`icon-toolbar`) keep their historic names, because the delta of a requirement may not drop a scenario name; their bodies now say 36 kinds and six groups. The tests carry the same names and the body of the test follows the spec.
 
+### D9: choices made while applying
+
+- The pictogram is an original drawing (`assets/pictos/star.svg`, MIT), recorded in `assets/pictos/README.md`: Lucide and Tabler hold only 5-point stars, so no open-license 8-point glyph was available offline. The board shape is the 8-point polygon of D2 in every case.
+- A shape keeps its size when its Base is scaled when its resize part says `keep_square` (the same flag as the square); no second flag was added for "fixed size". If another kind ever needs one without the other, the part gets a field then.
+- The clamp of a resize reads `role_of(shape).footprint` (the definition) for the other shapes, so that only the stars leave it there; a marker keeps exactly the behaviour it had in a resize. Moves, compositions, copies and the marker stop read `in_footprint` (marker and stars).
+- The field `letter` is optional on the row (`ShapeDef.letter`), and `Role.footprint` is part of the role, as decided in D4.
+- The toolbar session (`StarSession`) is built by the gateway from the `Delta` selection and the table, with no new field in the `Delta`.
+- The tile is the pictogram alone (no figure, no disc): the figure of a star on the board has a letter, which a 32 pixel tile cannot hold.
+
 ## Risks / Trade-offs
 
 - A new `keep_square` and `footprint` on the definitions touch every row of the table: the model tests that list the rows change in the same commit.
