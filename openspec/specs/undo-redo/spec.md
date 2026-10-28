@@ -6,7 +6,6 @@ Defines when a user action is one undoable step, which actions are not steps at 
 
 ## Requirements
 
-
 ### Requirement: One gesture is one undo step
 
 The system SHALL record one undo step for each completed gesture, whatever the number of shapes it changed, including the shapes carried by a container at every depth of the containment tree, the children scaled by a Base resize, any snap made by the magnet (see `grid-snap`), any shift made by the alignment guides and any size matched to another shape (see `alignment-guides`), any correction made by the non-overlap rule, any change of parent made by the drop of a move (see `shape-lifecycle`), and each press of an arrow key, which moves the selection by one step and is a gesture of its own (see "The arrow keys move the selection" in `board-interaction`). Undo SHALL restore the exact document state from before the gesture, and redo SHALL restore the exact state from after it, without applying the non-overlap rule again.
@@ -703,6 +702,7 @@ The system SHALL record one undo step for a press on the marker button of the Ba
 #### Scenario: Undo of an enlarge gives the marker back
 - **WHEN** a marker is enlarged with its toolbar and the user presses undo once, then redo once
 - **THEN** the undo gives the 64 by 64 marker back, and the redo gives the 416 by 400 Base back
+
 ### Requirement: The snap of a marker to 64 by 64 is part of the step of its gesture
 
 The system SHALL record the snap of a Base to 64 by 64 (see "A Base that ends a resize as a marker takes 64 by 64" in `shape-resize` and "A composition command that takes a Base under the threshold ends it as a marker of 64 by 64" in `selection-composition`) in the single step of the gesture or of the command that caused it, with the size, the place in the paint order and the parent. Undo SHALL give the Base the size, the place and the parent it had before the gesture, and never the box shown at the release; redo SHALL give back the 64 by 64 marker, without applying the snap again. A gesture that ends on the box the shape already had SHALL add no step.
@@ -718,3 +718,23 @@ The system SHALL record the snap of a Base to 64 by 64 (see "A Base that ends a 
 #### Scenario: Undo of a composition command that made a marker gives the Base back
 - **WHEN** the user presses "Same width" on an empty 416 by 400 Base with a reference Base that is 80 wide, and presses undo once
 - **THEN** the Base is 416 by 400 and is drawn as a Base, and one redo gives the 64 by 64 marker back
+
+### Requirement: Leaving a Crew or a Forum in place is part of the step of the move
+
+The system SHALL record, in the same undo step as the move, the new parent of every Crew and Forum that a moved Crew or a moved Forum leaves in place (see "A Crew or a Forum leaves the Crews and Forums it holds in place" in `board-interaction`), whether the move is a drag, a drag of a group, one press of an arrow key or an alignment command. Undo SHALL give those shapes their former parent back, with the moved shapes at their former positions, and redo SHALL give the new parents back without moving the shapes that stayed. A move that changes nothing SHALL record no step and detach nothing.
+
+#### Scenario: Undo of a drag gives the inner Crew its parent back
+- **WHEN** the user drags a Crew bar away from the inner Crew bar it holds and presses undo once
+- **THEN** the Crew bar is back at its position, the inner Crew bar has the Crew bar as its parent again, nothing has moved, and the history holds no other step
+
+#### Scenario: Redo of a drag detaches the inner Crew again
+- **WHEN** the user drags a Crew bar away from the inner Crew bar it holds, presses undo once and redo once
+- **THEN** the Crew bar is at its new position, the inner Crew bar has not moved and has the parent it got at the drop
+
+#### Scenario: Undo of an arrow key press gives the parent back
+- **WHEN** a Crew bar that holds an inner Crew bar is moved by an arrow key press of ten document units, then the user presses undo once
+- **THEN** the Crew bar is back at its position and the inner Crew bar has the Crew bar as its parent again
+
+#### Scenario: A drag that detaches nothing is one step
+- **WHEN** the user drags a Crew bar that holds an avatar and presses undo once
+- **THEN** the Crew bar and the avatar are back at their positions and the history holds no other step

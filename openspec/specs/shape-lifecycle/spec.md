@@ -5,7 +5,6 @@ Defines how the user brings shapes into a document and removes them: the palette
 
 ## Requirements
 
-
 ### Requirement: Creating a shape with an armed tool
 
 The system SHALL offer a palette with one button per kind that the palette shows (see `shape-definitions`). Choosing a kind SHALL arm the creation tool for that kind and mark its button as pressed; only one tool is armed at a time, and choosing another kind replaces the armed one. Choosing the kind that is already armed SHALL disarm the tool and unmark its button, exactly as Escape does: a second press on a pressed tile SHALL leave no tool armed and SHALL create nothing. While a tool is armed, a click on the canvas SHALL create exactly one shape of that kind, centered on the pointer, with the default size of its kind, and SHALL NOT select or move whatever lies under the pointer, including a shape. A click is a press released before the pointer moved 4 screen pixels. After the creation the tool SHALL be disarmed and the new shape SHALL be the only selected shape. A press that moves 4 screen pixels or more SHALL create nothing and SHALL leave the tool armed. Escape SHALL disarm the tool without creating anything. The creation SHALL be exact at every zoom level and camera position: the center of the shape is the document point under the pointer. While the magnet is on (see `grid-snap`), the top-left corner of the created shape SHALL land on the nearest grid point instead, and the placement rule of `base-non-overlap` SHALL then apply and SHALL win over the magnet. Creating a shape SHALL be one undo step; arming, disarming and pressing a pressed tile SHALL NOT. A created Base whose place the placement rule of `base-non-overlap` changes SHALL still be one creation: it SHALL be the only selected shape, the step SHALL hold the place found, and redo SHALL give back that place without running the search again.
@@ -124,7 +123,7 @@ The system SHALL give a created shape the parent its place calls for when its ki
 
 ### Requirement: The parent of a shape is recomputed when a move ends
 
-The system SHALL recompute the parent of every moved shape whose own parent did not move with it, by the rule of "Membership of a created shape", when a gesture that moves shapes ends. A moved shape whose parent moved with it SHALL keep that parent, so that a container moving with its descendants reparents none of them. A shape that is not moved SHALL keep its parent, and a resize SHALL NOT recompute a parent (see `shape-resize`). The new parent SHALL belong to the undo step of the move, so that undo gives the former parent back and redo gives the new one (see `undo-redo`).
+The system SHALL recompute the parent of every moved shape whose own parent did not move with it, by the rule of "Membership of a created shape", when a gesture that moves shapes ends. A moved shape whose parent moved with it SHALL keep that parent, so that a container moving with its descendants reparents none of them. A Crew or a Forum that a moved Crew or a moved Forum leaves in place (see "A Crew or a Forum leaves the Crews and Forums it holds in place" in `board-interaction`) SHALL have its parent recomputed by the same rule at the same moment, without moving: its parent was the shape that moved away, so it becomes the topmost container drawn below it that holds its center, which can be the moved shape again when it still lies there, or none; what it contains SHALL keep it as parent. Any other shape that is not moved SHALL keep its parent, and a resize SHALL NOT recompute a parent (see `shape-resize`). The new parent SHALL belong to the undo step of the move, so that undo gives the former parent back, for the moved shapes and for the shapes left in place, and redo gives the new one (see `undo-redo`).
 
 #### Scenario: A shape dropped on another container changes its parent
 - **WHEN** a Base holds a Turf and a Crew bar inside the Turf, and the user drags the Crew bar out of the Turf onto the Base, away from the Turf
@@ -149,6 +148,30 @@ The system SHALL recompute the parent of every moved shape whose own parent did 
 #### Scenario: The new parent is undone with the move
 - **WHEN** the user drags a Crew bar from its Base onto another Base and presses undo once, then redo once
 - **THEN** the undo gives the first Base back as the parent, and the redo gives the second Base back
+
+#### Scenario: A Crew left in place takes the container below it
+- **WHEN** a Base holds a Crew bar that holds a smaller Crew bar, and the user drags the outer Crew bar so that the inner Crew bar stays inside the Base, away from the outer one
+- **THEN** the inner Crew bar has not moved and has the Base as its parent
+
+#### Scenario: A Crew left in place with nothing below it has no parent
+- **WHEN** a Crew bar outside every Base holds a smaller Crew bar, and the user drags the outer Crew bar away from it
+- **THEN** the inner Crew bar has not moved and has no parent
+
+#### Scenario: A Crew left in place keeps the moved Crew when it still covers it
+- **WHEN** a Crew bar holds a smaller Crew bar and the user drags the outer Crew bar by 10 pixels, so that the outer one still covers the center of the inner one
+- **THEN** the inner Crew bar has not moved and still has the outer Crew bar as its parent
+
+#### Scenario: An avatar of a Crew left in place keeps its parent
+- **WHEN** a Crew bar holds an inner Crew bar that holds an avatar, and the user drags the outer Crew bar away
+- **THEN** the avatar has not moved and still has the inner Crew bar as its parent
+
+#### Scenario: A Forum left in place takes the container below it
+- **WHEN** a Base holds a Forum that holds an inner Forum, and the user drags the outer Forum so that the inner Forum stays in the Base, away from the outer one
+- **THEN** the inner Forum has the Base as its parent
+
+#### Scenario: The detached parent is undone with the move
+- **WHEN** the user drags a Crew bar away from the inner Crew bar it holds, then presses undo once and redo once
+- **THEN** the undo gives the inner Crew bar its former parent, the Crew bar, and the redo gives the new parent back
 
 ### Requirement: Deleting shapes
 

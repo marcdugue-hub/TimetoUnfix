@@ -100,7 +100,7 @@ The system SHALL treat a press that moves less than 4 screen pixels before relea
 
 ### Requirement: Moving a Base with its members
 
-The system SHALL move every shape contained in a moved container by the same offset as the container, at every depth of the containment tree, when the container moves, whether the drag starts on its outline or anywhere inside it. Moving a contained shape alone SHALL NOT move its ancestors, and the shapes it contains SHALL move with it. When several shapes are selected, pressing on any of them and dragging without Shift and without Alt SHALL move the whole selection by the same offset, and a shape selected together with one of its ancestors SHALL move once, carried by the ancestor; a press with Shift starts a rectangle (see "Selecting with a rectangle") and a press with Alt starts a duplicate (see "Alt and a drag duplicate a shape"), and neither moves the pressed shape. The parent of a moved shape SHALL be recomputed at the drop as "The parent of a shape is recomputed when a move ends" in `shape-lifecycle` states. While the magnet is on (see `grid-snap`), the top-left corner of the bounding box of the moved set SHALL land on the nearest grid point, and the whole set SHALL move by the same offset, so that the shapes contained in a container, the shapes of a selection and the shapes of a group SHALL NOT be snapped on their own. While the guides are on (see `alignment-guides`), the moved set SHALL also shift, on each axis independently, onto the alignment lines of the other shapes, by the same offset for every shape of the set, so that a contained shape, a shape of a selection and a shape of a group SHALL NOT be aligned on their own.
+The system SHALL move every shape contained in a moved container by the same offset as the container, at every depth of the containment tree, when the container moves, except the Crews and Forums that a moved Crew or a moved Forum leaves in place (see "A Crew or a Forum leaves the Crews and Forums it holds in place"), whether the drag starts on its outline or anywhere inside it. Moving a contained shape alone SHALL NOT move its ancestors, and the shapes it contains SHALL move with it. When several shapes are selected, pressing on any of them and dragging without Shift and without Alt SHALL move the whole selection by the same offset, and a shape selected together with one of its ancestors SHALL move once, carried by the ancestor when the ancestor carries it, and by the same offset as a selected shape when it does not; a press with Shift starts a rectangle (see "Selecting with a rectangle") and a press with Alt starts a duplicate (see "Alt and a drag duplicate a shape"), and neither moves the pressed shape. The parent of a moved shape SHALL be recomputed at the drop as "The parent of a shape is recomputed when a move ends" in `shape-lifecycle` states. While the magnet is on (see `grid-snap`), the top-left corner of the bounding box of the moved set SHALL land on the nearest grid point, and the whole set SHALL move by the same offset, so that the shapes contained in a container, the shapes of a selection and the shapes of a group SHALL NOT be snapped on their own. While the guides are on (see `alignment-guides`), the moved set SHALL also shift, on each axis independently, onto the alignment lines of the other shapes, by the same offset for every shape of the set, so that a contained shape, a shape of a selection and a shape of a group SHALL NOT be aligned on their own.
 
 #### Scenario: Members follow their Base
 - **WHEN** the user drags a Base that has two members
@@ -455,7 +455,7 @@ The system SHALL select every shape of the document when the user presses Cmd+A 
 
 ### Requirement: The arrow keys move the selection
 
-The system SHALL move the selected shapes with the arrow keys: one press of ArrowLeft, ArrowRight, ArrowUp or ArrowDown SHALL move the selection by one document unit along its axis, and by ten document units with Shift. The distance SHALL be in document units, whatever the zoom. While the magnet of `grid-snap` is on, the step SHALL be the one the magnet gives the arrow keys (see `grid-snap`), and the position the press produces SHALL NOT be snapped onto a grid point. The move SHALL be the same as a drag: the system SHALL move every shape contained in a moved container by the same offset at every depth of the containment tree, SHALL move a shape selected together with one of its ancestors once, SHALL let the non-overlap rule clamp the whole moved set as one rigid body so that a press that would make two Bases overlap stops at exact contact and moves by nothing when no part of the step is free, SHALL recompute the parent of a moved shape as the drop of a drag does (see "The parent of a shape is recomputed when a move ends" in `shape-lifecycle`), and SHALL NOT apply the alignment guides of `alignment-guides`. Each press SHALL be one undo step of its own (see `undo-redo`), and the page SHALL cancel the key so that the window does not scroll. The commands SHALL do nothing with an empty selection, while a gesture runs, while a shape is open for editing, in laser mode, or with the focus in a text field, in a menu or in another control of the page; a key the user holds down SHALL be a press at each repeat.
+The system SHALL move the selected shapes with the arrow keys: one press of ArrowLeft, ArrowRight, ArrowUp or ArrowDown SHALL move the selection by one document unit along its axis, and by ten document units with Shift. The distance SHALL be in document units, whatever the zoom. While the magnet of `grid-snap` is on, the step SHALL be the one the magnet gives the arrow keys (see `grid-snap`), and the position the press produces SHALL NOT be snapped onto a grid point. The move SHALL be the same as a drag: the system SHALL move every shape contained in a moved container by the same offset at every depth of the containment tree, except the Crews and Forums that a moved Crew or a moved Forum leaves in place (see "A Crew or a Forum leaves the Crews and Forums it holds in place"), SHALL move a shape selected together with one of its ancestors once, SHALL let the non-overlap rule clamp the whole moved set as one rigid body so that a press that would make two Bases overlap stops at exact contact and moves by nothing when no part of the step is free, SHALL recompute the parent of a moved shape as the drop of a drag does (see "The parent of a shape is recomputed when a move ends" in `shape-lifecycle`), and SHALL NOT apply the alignment guides of `alignment-guides`. Each press SHALL be one undo step of its own (see `undo-redo`), and the page SHALL cancel the key so that the window does not scroll. The commands SHALL do nothing with an empty selection, while a gesture runs, while a shape is open for editing, in laser mode, or with the focus in a text field, in a menu or in another control of the page; a key the user holds down SHALL be a press at each repeat.
 
 #### Scenario: An arrow press moves the shape by one document unit
 
@@ -511,3 +511,67 @@ The system SHALL move the selected shapes with the arrow keys: one press of Arro
 
 - **WHEN** a Crew bar is selected and the user presses ArrowDown
 - **THEN** the key event is canceled by the page
+
+#### Scenario: A Crew with the arrow keys leaves its inner Crew
+- **WHEN** a Crew bar that holds an avatar and an inner Crew bar is selected and the user presses ArrowRight three times
+- **THEN** the Crew bar and the avatar have moved three document units to the right, the inner Crew bar has not moved, and the history holds three steps
+
+#### Scenario: Two selected Crews move together with the arrow keys
+- **WHEN** a Crew bar and the inner Crew bar it holds are selected and the user presses ArrowDown
+- **THEN** both Crew bars have moved one document unit down
+
+### Requirement: A Crew or a Forum leaves the Crews and Forums it holds in place
+
+The system SHALL, when the shape that is moved is a Crew of any of the seven types or a Forum of any of the ten types, leave in place every shape it contains, at any depth, that is itself a Crew or a Forum, and everything those shapes contain; every other shape it contains, at every depth (avatars, free texts, a Turf), SHALL move with it by the same offset. The rule SHALL read the role of the moved shape and of each shape it contains, from the definition table (see `shape-definitions`), and never the name of a kind: a Crew or a Forum does not carry Crews or Forums. A Turf or a Base that is moved SHALL keep carrying its whole subtree, Crews and Forums included, and every Crew and Forum it holds SHALL move with it, with everything they hold, even when one of them holds another Crew. A shape that is selected SHALL always move, carried or not: when a Crew and a Crew it contains are selected together, both move by the same offset, and the inner Crew carries what it contains, except its own inner Crews and Forums. The rule SHALL hold for every way of moving a container: a drag with the mouse, a drag of a group, and the arrow keys; the alignment commands follow it too (see `selection-composition`). The Crews and Forums left in place SHALL lose their link to the moved shape at the end of the move (see "The parent of a shape is recomputed when a move ends" in `shape-lifecycle`). Duplicating by Alt and drag, copying, cutting and pasting SHALL NOT follow this rule: a copy carries its whole subtree (see `clipboard`), and a resize SHALL NOT follow it either (see `shape-resize`).
+
+#### Scenario: A Crew bar carries its avatar and its free text but leaves its inner Crew
+- **WHEN** a Crew bar holds an avatar, a free text and a smaller Crew bar, and the user drags the Crew bar 60 pixels to the right
+- **THEN** the Crew bar, the avatar and the free text have moved by the same offset, and the inner Crew bar has not moved
+
+#### Scenario: A Forum leaves its inner Forum and its inner Crew
+- **WHEN** a Forum holds an avatar, another Forum and a Crew bar, and the user drags the outer Forum
+- **THEN** the outer Forum and its avatar have moved by the same offset, and the inner Forum and the Crew bar have not moved
+
+#### Scenario: What is inside a Crew that stays is not carried
+- **WHEN** a Crew bar holds an inner Crew bar that holds an avatar, and the user drags the outer Crew bar
+- **THEN** the outer Crew bar has moved, and neither the inner Crew bar nor its avatar has moved
+
+#### Scenario: A Crew under a Turf held by a Forum stays
+- **WHEN** a Forum holds a Turf that holds a Crew bar, and the user drags the Forum
+- **THEN** the Forum and the Turf have moved by the same offset, and the Crew bar has not moved
+
+#### Scenario: A Turf still carries its Crews
+- **WHEN** a Turf holds a Crew bar that holds an inner Crew bar and an avatar, and the user drags the Turf
+- **THEN** the Turf, the Crew bar, the inner Crew bar and the avatar have moved by the same offset
+
+#### Scenario: A Base still carries its Turf, Crews and Forums
+- **WHEN** a Base holds a Turf, a Crew bar and a Forum, the Crew bar holds an inner Crew bar, and the user drags the Base
+- **THEN** every one of them has moved by the same offset
+
+#### Scenario: A Crew selected with its inner Crew moves it too
+- **WHEN** a Crew bar holds an inner Crew bar that holds an avatar, the user selects both Crew bars and drags one of them
+- **THEN** both Crew bars and the avatar have moved by the same offset, and the inner Crew bar is still contained by the outer one
+
+#### Scenario: A Crew selected with its Base carries the inner Crew with the Base
+- **WHEN** a Base holds a Crew bar that holds an inner Crew bar, the user selects the Base and the outer Crew bar and drags the Base
+- **THEN** the Base, the outer Crew bar and the inner Crew bar have moved by the same offset
+
+#### Scenario: A group of Crews moves its shapes and leaves the inner Crew
+- **WHEN** a group holds two Crew bars, the first holds an inner Crew bar that is not in the group, and the user drags the group
+- **THEN** the two Crew bars have moved by the same offset and the inner Crew bar has not moved
+
+#### Scenario: Escape during the drag leaves every link as it was
+- **WHEN** the user drags a Crew bar that holds an inner Crew bar, presses Escape while the pointer is still down, and releases
+- **THEN** both Crew bars are where they were and the inner Crew bar is still contained by the Crew bar
+
+#### Scenario: A Post-it on a Crew bar stays where it is
+- **WHEN** a Post-it lies over a Crew bar and the user drags the Crew bar
+- **THEN** the Post-it has not moved
+
+#### Scenario: An Alt drag duplicates the whole subtree
+- **WHEN** a Crew bar holds an inner Crew bar and an avatar, and the user presses Alt on the Crew bar and drags
+- **THEN** the copy of the Crew bar holds a copy of the inner Crew bar and a copy of the avatar, and the original shapes have not moved
+
+#### Scenario: A pasted Crew bar keeps its inner Crew
+- **WHEN** a Crew bar holds an inner Crew bar, and the user copies the Crew bar and pastes
+- **THEN** the pasted Crew bar holds a pasted copy of the inner Crew bar
