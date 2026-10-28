@@ -12,6 +12,7 @@ import {
 	type CompositionSession,
 	type EditSession,
 	type ShapeSession,
+	type StarSession,
 	type TextSession,
 } from './board/gateway'
 import { CompositionPalette } from './CompositionPalette'
@@ -23,6 +24,7 @@ import { Palette } from './Palette'
 import { PostItToolbar } from './PostItToolbar'
 import { PropertiesDialog } from './properties/PropertiesDialog'
 import { ShapeToolbar } from './ShapeToolbar'
+import { StarToolbar } from './StarToolbar'
 import { starterDocument } from './starter'
 import { Toolbar } from './Toolbar'
 import type { TextCodec } from './text/layout'
@@ -55,6 +57,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	const [session, setSession] = useState<EditSession | null>(null)
 	const [avatar, setAvatar] = useState<AvatarSession | null>(null)
 	const [base, setBase] = useState<BaseSession | null>(null)
+	const [starToolbar, setStarToolbar] = useState<StarSession | null>(null)
 	const [shapeToolbar, setShapeToolbar] = useState<ShapeSession | null>(null)
 	const [textToolbar, setTextToolbar] = useState<TextSession | null>(null)
 	const [composition, setComposition] = useState<CompositionSession | null>(null)
@@ -195,6 +198,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				setSession(s.editing)
 				setAvatar(s.avatar)
 				setBase(s.base)
+				setStarToolbar(s.star)
 				setShapeToolbar(s.shape)
 				setTextToolbar(s.text)
 				setComposition(s.composition)
@@ -346,6 +350,15 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 								: gateway.current?.reduceToMarker()
 						}
 						onResetTextBox={() => gateway.current?.resetTextBox()}
+					/>
+				)}
+				{starToolbar && (
+					<StarToolbar
+						key={starToolbar.id}
+						session={starToolbar}
+						definitions={definitions}
+						t={t}
+						onKind={(kind) => gateway.current?.setStarKind(kind)}
 					/>
 				)}
 				{shapeToolbar && (

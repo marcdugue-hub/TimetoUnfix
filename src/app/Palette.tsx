@@ -15,8 +15,8 @@ interface Props {
 
 /**
  * The palette: a panel along the left edge with one tile per kind the palette shows and no text,
- * in five groups — Base and Turf, Forums, Crews, Notes, Avatars (spec `icon-toolbar`, palette-reorg
- * design D2). The groups come from `paletteGroups` and their tiles from the table, never from the
+ * in six groups — Base and Turf, Forums, Crews, Notes, Avatars, Annotations (spec `icon-toolbar`,
+ * palette-reorg design D2, investment-stars design D6). The groups come from `paletteGroups` and their tiles from the table, never from the
  * key of a kind; a kind reached from the toolbar of its shape, and a legacy kind kept only for old
  * files, have no tile. The laser pointer is a page mode and has no tile here: its toggle is in the
  * zoom cluster (change `top-bar-split`, design D5).

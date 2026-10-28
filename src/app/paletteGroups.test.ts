@@ -15,17 +15,35 @@ beforeAll(async () => {
 describe('The palette groups', () => {
 	it('the_groups_are_in_the_order_of_the_spec', () => {
 		const groups = paletteGroups(kinds)
-		expect(groups.map((g) => g.key)).toEqual(['baseTurf', 'forum', 'crew', 'note', 'person'])
-		// The Base and Turf group comes first, the Avatars last (spec `icon-toolbar`).
+		expect(groups.map((g) => g.key)).toEqual([
+			'baseTurf',
+			'forum',
+			'crew',
+			'note',
+			'person',
+			'annotation',
+		])
+		// The Base and Turf group comes first, the Annotations last (spec `icon-toolbar`).
 		expect(groups[0]?.label).toBe('palette.family.baseTurf')
-		expect(groups.at(-1)?.testId).toBe('palette-group-person')
+		expect(groups.at(-1)?.testId).toBe('palette-group-annotation')
 		expect(groups.map((g) => g.testId)).toEqual([
 			'palette-group-base-turf',
 			'palette-group-forum',
 			'palette-group-crew',
 			'palette-group-note',
 			'palette-group-person',
+			'palette-group-annotation',
 		])
+	})
+
+	it('the_sixth_group_holds_the_annotations_tile', () => {
+		const groups = paletteGroups(kinds)
+		expect(groups).toHaveLength(6)
+		const last = groups.at(-1)
+		expect(last?.label).toBe('palette.family.annotation')
+		// Only the Maintenance star has a tile: the three others are reached from the toolbar.
+		expect(last?.tiles.map((t) => t.key)).toEqual(['starMaintenance'])
+		expect(groups.flatMap((g) => g.tiles)).toHaveLength(26)
 	})
 
 	it('the_groups_hold_their_tiles', () => {
@@ -41,9 +59,11 @@ describe('The palette groups', () => {
 			'avatarSmiling',
 			'avatarLead',
 		])
-		// 25 shape tiles in all, and no hidden or legacy kind among them.
+		expect(keys('annotation')).toEqual(['starMaintenance'])
+		// 26 shape tiles in all, and no hidden or legacy kind among them.
 		const tiles = groups.flatMap((g) => g.tiles)
-		expect(tiles).toHaveLength(25)
+		expect(tiles).toHaveLength(26)
+		expect(tiles.map((t) => t.key)).not.toContain('starExtension')
 		expect(tiles.map((t) => t.key)).not.toContain('base')
 		expect(tiles.map((t) => t.key)).not.toContain('turf')
 		expect(tiles.map((t) => t.key)).not.toContain('turfHouse')

@@ -31,6 +31,7 @@ redistributed in this repository.
 | `forum-regional.svg` | Regional Forum | `globe` | Lucide 1.55.0 | ISC |
 | `forum-seasonal.svg` | Seasonal Forum | `rainbow` | Lucide 1.55.0 | ISC |
 | `forum-technological.svg` | Technological Forum | `usb` | Lucide 1.55.0 | ISC |
+| `star.svg` | Annotations tile and star toolbar buttons (Investment Horizon stars, tinted with the colour of the kind) | `original drawing` (a filled 8-point star; Lucide and Tabler hold only 5-point stars) | unFIX board | MIT |
 | `ui-open.svg` | Open command | `folder-open` | Lucide 1.55.0 | ISC |
 | `ui-new.svg` | New command | `file-plus` | Lucide 1.55.0 | ISC |
 | `ui-laser.svg` | Laser pointer tile | `mouse-pointer-click` | Lucide 1.55.0 | ISC |

@@ -4,6 +4,7 @@ import { iconNode } from '../icons'
 import { pictogramColor } from '../icons/contrast'
 import { faceNode, hasFace } from '../icons/faces'
 import { iconPlacement } from '../icons/placement'
+import { LETTER_SHARE, starAttribute } from './star'
 
 /**
  * How a kind looks, drawn from its definition. The scene draws every shape with it and the
@@ -43,6 +44,8 @@ function primitive(
 			return svg('rect', { ...attrs, width: w, height: h, rx: p.radius })
 		case 'rect':
 			return svg('rect', { ...attrs, width: w, height: h })
+		case 'star8':
+			return svg('polygon', { ...attrs, points: starAttribute(w, h) })
 	}
 }
 
@@ -81,7 +84,19 @@ export function figure(
 	if (selected) {
 		const dashed: Record<string, string> =
 			def.primitive.type === 'ellipse' ? {} : { 'stroke-dasharray': SELECTED_DASH }
-		return [primitive(def, w, h, { ...base, ...dashed, stroke: SELECTION_COLOR, fill: 'none' })]
+		// A star is selected and hit by its box, not by its points: the outline is the box.
+		const outline =
+			def.primitive.type === 'star8'
+				? svg('rect', {
+						...base,
+						...dashed,
+						stroke: SELECTION_COLOR,
+						fill: 'none',
+						width: w,
+						height: h,
+					})
+				: primitive(def, w, h, { ...base, ...dashed, stroke: SELECTION_COLOR, fill: 'none' })
+		return [outline]
 	}
 	// A kind with no surface (no fill, no outline, no rim) draws no figure: only its text is
 	// visible, and the selection outline while it is selected (free-text, design D5). Read from
@@ -115,7 +130,27 @@ export function figure(
 		...(style.linecap && { 'stroke-linecap': style.linecap }),
 	})
 	body.setAttribute('data-part', 'body')
+	// The letter of a kind that has one (the star): white, centered, fixed whatever the language.
+	if (def.letter) return [body, letterNode(def.letter, w, h)]
 	return [body]
+}
+
+/** The white letter of a star, centered in its box, at the share of the box height of design D2. */
+function letterNode(letter: string, w: number, h: number): SVGElement {
+	const node = svg('text', {
+		x: w / 2,
+		y: h / 2,
+		'text-anchor': 'middle',
+		'dominant-baseline': 'central',
+		'font-size': Math.min(w, h) * LETTER_SHARE,
+		'font-weight': 700,
+		'font-family': 'system-ui, -apple-system, "Segoe UI", sans-serif',
+		fill: '#ffffff',
+		'pointer-events': 'none',
+	})
+	node.setAttribute('data-part', 'letter')
+	node.textContent = letter
+	return node
 }
 
 /**

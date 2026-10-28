@@ -1,12 +1,12 @@
 import type { ShapeDef } from '../core-pkg/board'
 
 /**
- * The five groups of the palette, in their order (spec `icon-toolbar`, palette-reorg design D2).
- * The grouping is a view of the page: the definitions keep their `family` and their layer order,
- * and a group lists the families it draws, in that order. The laser pointer tile is not a kind and
- * has its own group in `Palette.tsx`, after these five.
+ * The six groups of the palette, in their order (spec `icon-toolbar`, palette-reorg design D2,
+ * investment-stars design D6). The grouping is a view of the page: the definitions keep their `family` and their layer order,
+ * and a group lists the families it draws, in that order. The laser pointer is a page mode and has
+ * no tile.
  */
-export type PaletteGroupKey = 'baseTurf' | 'forum' | 'crew' | 'note' | 'person'
+export type PaletteGroupKey = 'baseTurf' | 'forum' | 'crew' | 'note' | 'person' | 'annotation'
 
 export interface PaletteGroup {
 	key: PaletteGroupKey
@@ -41,10 +41,16 @@ const GROUPS: readonly Omit<PaletteGroup, 'tiles'>[] = [
 		testId: 'palette-group-person',
 		label: 'palette.family.person',
 	},
+	{
+		key: 'annotation',
+		families: ['annotation'],
+		testId: 'palette-group-annotation',
+		label: 'palette.family.annotation',
+	},
 ]
 
 /**
- * The five groups of the palette and the kinds each one draws: every kind the palette shows
+ * The six groups of the palette and the kinds each one draws: every kind the palette shows
  * (`inPalette`) that is not a legacy kind (a kind kept only for the files written before it). A
  * pure function, so that a unit test checks the composition without a browser.
  */

@@ -9,6 +9,7 @@ import {
 	pictogram,
 	svg,
 } from './board/figure'
+import { ANNOTATION_ICON } from './board/star'
 
 /** Side of a tile drawing, in pixels. */
 const SIZE = 32
@@ -54,6 +55,19 @@ export function Tile({ def }: { def: ShapeDef }) {
 		// An avatar tile is a small avatar of its kind: the disc, the ring of a Lead and the face it
 		// creates, drawn by the function that draws the shape (palette-reorg, design D7). The role
 		// and the face come from the definition, so the tile cannot disagree with its avatar.
+		// An annotation tile is its pictogram alone, tinted with the colour of its kind: no figure,
+		// no disc, no text (investment-stars, design D7).
+		if (def.family === 'annotation') {
+			const star = pictogram(
+				ANNOTATION_ICON,
+				{ x: 0, y: 0 },
+				SIZE - 2 * inset,
+				def.style.fill ?? '#000',
+			)
+			if (star) group.append(star)
+			root.replaceChildren(group)
+			return
+		}
 		const drawn = def.avatar
 			? avatarLayer(
 					def.avatar,

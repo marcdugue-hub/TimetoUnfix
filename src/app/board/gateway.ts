@@ -105,6 +105,16 @@ export interface BaseSession {
 }
 
 /**
+ * The only selected Investment Horizon star, while its toolbar is shown: its id, its kind and where
+ * it is on the board in screen pixels (spec `investment-stars`).
+ */
+export interface StarSession {
+	id: string
+	kind: string
+	anchor: { x: number; y: number; w: number; h: number }
+}
+
+/**
  * The only selected Crew, Forum or Turf, while its toolbar is shown: its id, its kind, the colour
  * of the disc behind its pictogram (or none, white by default), the font and the text colour of its
  * label (or none) and where it is on the board in screen pixels (spec `shape-toolbar`, design D8).
@@ -164,6 +174,8 @@ export interface UiState {
 	avatar: AvatarSession | null
 	/** The Base whose toolbar is shown: one Base selected, no gesture, no text open. */
 	base: BaseSession | null
+	/** The star toolbar: one Investment Horizon star selected, no gesture running, no text open. */
+	star: StarSession | null
 	/**
 	 * The shape toolbar: one Crew, Forum or Turf selected, no gesture running, no text open.
 	 */
@@ -849,6 +861,14 @@ export class BoardGateway {
 	}
 
 	/**
+	 * The type of the only selected star (spec `investment-stars`, design D5): the star toolbar
+	 * sends the key of a star kind, and the core changes the kind in place as one history entry.
+	 */
+	setStarKind(kind: string): void {
+		this.send({ type: 'setStarKind', kind, t: performance.now() })
+	}
+
+	/**
 	 * The disc colour of the only selected shape whose kind has a pictogram: the sub-menu of the
 	 * Base toolbar and of the shape toolbar send it. `undefined` is the default white.
 	 */
@@ -1109,6 +1129,43 @@ export class BoardGateway {
 		return this.lastBase
 	}
 
+	private lastStar: StarSession | null = null
+
+	/**
+	 * The star toolbar (spec `investment-stars`, design D5): exactly one shape is selected, its
+	 * definition is of the annotation family, no gesture runs (a drag, a brush, a resize) and no
+	 * text is open. The same object while nothing in it moved.
+	 */
+	private starSession(delta: Delta): StarSession | null {
+		const [o, ...others] = delta.selection
+		const def = o && this.definitions.find((d) => d.key === o.kind)
+		if (
+			!o ||
+			others.length > 0 ||
+			def?.family !== 'annotation' ||
+			delta.dragging ||
+			delta.resizing ||
+			delta.editing
+		) {
+			this.lastStar = null
+			return null
+		}
+		const anchor = screenAnchor(o, delta.camera)
+		const last = this.lastStar
+		if (
+			last &&
+			last.id === o.id &&
+			last.kind === o.kind &&
+			last.anchor.x === anchor.x &&
+			last.anchor.y === anchor.y &&
+			last.anchor.w === anchor.w &&
+			last.anchor.h === anchor.h
+		)
+			return last
+		this.lastStar = { id: o.id, kind: o.kind, anchor }
+		return this.lastStar
+	}
+
 	private lastShape: ShapeSession | null = null
 
 	/**
@@ -1295,6 +1352,7 @@ export class BoardGateway {
 		const state: UiState = {
 			avatar: this.avatarSession(delta),
 			base: this.baseSession(delta),
+			star: this.starSession(delta),
 			shape: this.shapeSession(delta),
 			text: this.textSession(delta),
 			composition: this.compositionSession(delta),
