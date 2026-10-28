@@ -4,12 +4,13 @@ SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 # The checkout that holds the skill (the owner's main checkout, or any other).
 # The main checkout, even when this skill is run from a worktree: the parent of the shared .git dir.
 REPO_ROOT="${REPO_ROOT:-$(cd "$(git -C "$SKILL_DIR" rev-parse --path-format=absolute --git-common-dir)/.." && pwd -P)}"
-# The dedicated Orca worktree where the OpenCode agents work (outside iCloud Drive).
+# The dedicated Orca worktree where the subagents work (outside iCloud Drive).
 WORKTREE="${WORKTREE:-$HOME/orca/workspaces/TimetoUnfix/ui-batch-2}"
 WT_SEL="path:$WORKTREE"
 # Logs of the steps and the briefs fetched from the issues. Not in the repo, not in /tmp.
 STATE="${STATE:-$HOME/.cache/ttufx-batch}"
-MODEL="${MODEL:-deepseek/deepseek-flash}"
+# The agents are Claude subagents (Agent tool, model "sonnet" = Sonnet 5.5) since 2026-10-28.
+MODEL="${MODEL:-sonnet}"
 EPIC="${EPIC:-90}"
 MILESTONE="${MILESTONE:-UI batch 2026-10-26}"
 # The owner's report file (git-ignored folder _Marc of the main checkout).

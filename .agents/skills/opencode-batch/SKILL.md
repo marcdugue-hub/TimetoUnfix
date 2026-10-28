@@ -1,12 +1,12 @@
 ---
 name: opencode-batch
-description: Coordinate a batch of OpenSpec changes that OpenCode agents (deepseek/deepseek-flash) implement in a dedicated Orca worktree, tracked by GitHub issues (an epic plus one issue per change), one pull request per change. Use to resume or continue a UI batch (the current one: "UI batch 2026-10-26", epic #90, 25 changes; the previous ones are finished), or any batch tracked the same way. Also use when the user says "relève le batch", "continue le batch OpenCode", "opencode-batch".
+description: Coordinate a batch of OpenSpec changes that Claude subagents (Sonnet 5.5, launched with the Agent tool from the coordinator session) implement in a dedicated Orca worktree, tracked by GitHub issues (an epic plus one issue per change), one pull request per change. Use to resume or continue a UI batch (the current one: "UI batch 2026-10-26", epic #90, 25 changes; the previous ones are finished), or any batch tracked the same way. Also use when the user says "relève le batch", "continue le batch", "opencode-batch" (the skill keeps its historical name: the agents were OpenCode agents until 2026-10-27, they are Claude subagents since).
 ---
 
-# OpenCode batch coordinator
+# Batch coordinator
 
-You are the **coordinator** (Claude). You do not write the code of the changes: OpenCode agents do,
-one OpenSpec step at a time. You prepare, launch, review, and you alone touch GitHub and `git push`.
+You are the **coordinator** (Claude). You do not write the code of the changes: **Claude subagents (Sonnet 5.5)** do,
+one OpenSpec step at a time, started from this session with the Agent tool. You prepare, launch, review, and you alone touch GitHub and `git push`.
 Talk to the owner in French; specs, code, docs, commits, issues and PRs are in English (`AGENTS.md`).
 
 ## Where the truth is
@@ -24,8 +24,13 @@ folder; they read `scripts/env.sh` (paths and defaults, overridable by environme
 
 ## Decisions of the owner (do not reopen)
 
-- Agents: **`deepseek/deepseek-flash`** through `opencode run --auto`, never another model, **no
-  escalation** to a stronger one ("pro is worse than flash right now").
+- Agents (decision of 2026-10-28, replaces OpenCode): **Claude subagents**, `Agent` tool with
+  `model: "sonnet"` (Sonnet 5.5) and `run_in_background: true`, one step at a time, never a stronger
+  model. No OpenCode, no Orca terminal, no telemetry launcher for the agents.
+- **Desktop tests only when touchy** (decision of 2026-10-28): `npm run test:desktop` is run (by the
+  agent or by the gate) only if the change touches `electron/`, `src/host/`, the menu, windows or file
+  handling, shortcuts, `package.json` or packaging, or a gesture shared by every shape (drag, move,
+  resize, snap: see the `smart-guides` lesson). Say in the report that it was skipped and why.
 - One **dedicated Orca worktree**, reused, strictly **sequential**: a change starts only when the
   previous one is merged and `main` is up to date. The worktree is outside iCloud Drive.
 - Per change: **propose, apply, archive** as three separate agent runs, then **one PR** (the three
@@ -42,10 +47,10 @@ folder; they read `scripts/env.sh` (paths and defaults, overridable by environme
 
 ## Start of a session
 
-1. You should have been launched with `ops/telemetry/launch.sh claude` (telemetry). If not, say so.
+1. Telemetry (`ops/telemetry/launch.sh claude`) is optional; the subagents run inside this session.
 2. `scripts/preflight.sh` : must end without FAIL. Typical fixes: `orca open --json`; the worktree
    (below); `npm ci` and `npm run build:core` in the worktree (`export PATH="$(brew --prefix rustup)/bin:$PATH"`);
-   `ops/telemetry/ensure.sh`; `find <main checkout> -flags +dataless -type f -print0 | xargs -0 -n 50 -P 4 brctl download`.
+   `find <main checkout> -flags +dataless -type f -print0 | xargs -0 -n 50 -P 4 brctl download`.
 3. `scripts/status.sh`, then decide where to resume (table below).
 
 ### Setup of the worktree (only if missing)
@@ -75,16 +80,18 @@ All commands from the skill folder (`$S` = `.agents/skills/opencode-batch/script
 
 1. Branch: in the worktree `git fetch origin && git checkout -B change/<name> origin/main`. Tell the owner.
    Comment on the issue ("Started: ... step propose").
-2. **Propose**: `$S/go-step.sh <name> propose <n>` with `run_in_background: true` (about 10 min).
-   When it returns `exit=0`: read `$STATE/runs/<name>-propose.log` (tail) and **review the artifacts**
+2. **Propose**: `P=$($S/step-prompt.sh <name> propose <n>)` writes the brief and the prompt of the step, then
+   `Agent(subagent_type: "general-purpose", model: "sonnet", run_in_background: true, prompt: "Read $P and do exactly what it says.")`
+   (about 10 min; you are notified when it ends). Save its final report to `$STATE/runs/<name>-propose.log`
+   (for `log-report.sh`) and **review the artifacts**
    (proposal, design, specs, tasks) against the brief. Then
    `$S/log-report.sh <name> propose <n> "<verdict>"`, `$S/tick.sh <n> propose`, comment on the issue.
-3. **Apply**: `$S/go-step.sh <name> apply <n>` (background, 15 to 60 min). Then run the **review gate**.
+3. **Apply**: same with `step-prompt.sh <name> apply <n>` (background, 15 to 60 min). Then run the **review gate**.
    Log, tick, comment.
-4. **Archive**: `$S/go-step.sh <name> archive <n>` (background, about 10 min). Check that
+4. **Archive**: same with `step-prompt.sh <name> archive <n>` (background, about 10 min). Check that
    `openspec/changes/` has no `<name>` left and `openspec/specs/` has the new requirements.
 5. Push and PR (you, from the worktree): `git push -u origin change/<name>` then
-   `gh pr create --base main --milestone "$MILESTONE" --title "<conventional title>" --body "Closes #<n>. Part of the batch (epic #$EPIC). ... Written by an OpenCode agent (deepseek/deepseek-flash), reviewed by the coordinator.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"`.
+   `gh pr create --base main --milestone "$MILESTONE" --title "<conventional title>" --body "Closes #<n>. Part of the batch (epic #$EPIC). ... Written by a Claude subagent (Sonnet 5.5), reviewed by the coordinator.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"`.
 6. `$S/wait-ci.sh change/<name>` (background): waits, retries the failed jobs once. `CI GREEN` or stop.
    **If GitHub Actions are disabled** (`gh workflow list --all`), run the local gate instead (next section).
 7. `$S/finish.sh <pr> <n> <name> <next-change|none> "<note>"`: merges, updates `main`, branches the next
@@ -175,7 +182,9 @@ workflows are enabled again, **before every squash merge run, in the worktree, o
    run it on `main` at the end of the batch.
 3. `npx playwright test e2e/fluidity.spec.ts --project=chromium-fluidity --no-deps` (limit 8 ms p95; read
    the numbers, and discount them if `sysctl -n vm.loadavg` is high).
-4. **`npm run test:desktop`** (the whole Electron suite, about a minute). It was never part of the
+4. **`npm run test:desktop`** (the whole Electron suite, about a minute), **only for a touchy change**
+   (see the decision above); otherwise write "desktop skipped: not touchy" in the note of `finish.sh`.
+   It was never part of the
    gate in batch 2 until the last change, and it caught a regression of an earlier change that had been
    merged without it (the alignment guides snapped a drag in `e2e-desktop/undo-menu.spec.ts`).
 5. If the change touches packaging, fonts, the CSP or the notices: `npm run build`,
@@ -205,6 +214,19 @@ workflows are enabled again, **before every squash merge run, in the worktree, o
   first (`nested-containment` rewrites a rule of the Rust core): review it more closely. At the very end
   remind the owner of the manual acceptance test (rebuild `unfix/images/modele-complet-base.png` from
   scratch in about 20 minutes, noting every irritant). Actions are still disabled: use the local gate.
+
+  **Update 2026-10-28** (batch resumed after 17 merged changes, #65 to #81): the agents are now Claude subagents
+  (above), the desktop suite runs only for touchy changes, and two changes were added to the epic and
+  run **before** the rest: `marker-round` (#109: a marker is always 64 by 64, a circle, never an oval)
+  and `crews-stay-on-move` (#110: moving a Crew or a Forum leaves the inner Crews and Forums, which are
+  detached; the other contents still move). The owner dropped the planned "a resize does not resize the
+  content" change: the member scaling switch already does that. Remaining after them: investment-stars #82,
+  lifecycle-badges #83, teaming-options #84, legend #85, image-import #86, paste-external #87, export #88,
+  unfix-cards #89. image-import, export and unfix-cards may touch `package.json` or packaging: their gate
+  then includes the packaging step (`~/.cache/ttufx-batch/gate-pkg.sh`). To validate by the owner:
+  base-marker (mode from the width OR the height under 96), file-association (double click on Windows,
+  untestable here), window-lifecycle (opening a file does not reuse the blank window), document-language
+  (the menu follows the language of the front window).
 
 To run another batch, create an epic and one issue per change (body = brief, ending with the
 `## Progress` checklist), set `EPIC`, `MILESTONE`, `WORKTREE` and `REPORT` in `scripts/env.sh`, then follow
