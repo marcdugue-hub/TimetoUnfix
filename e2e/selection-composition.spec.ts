@@ -9,6 +9,7 @@ import {
 	dragRect,
 	drawLasso,
 	editingId,
+	markerOf,
 	moveTo,
 	openEditor,
 	outlineOf,
@@ -858,5 +859,33 @@ test.describe('A Base selected with a member carries that member', () => {
 		expect(await boxOf(page, 'F')).toEqual({ x: 350, y: 500, w: 120, h: 40 })
 		expect(await boxOf(page, 'M')).toEqual({ x: 350, y: 280, w: 100, h: 40 })
 		expect(await boxOf(page, 'A')).toEqual({ x: 300, y: 200, w: 200, h: 200 })
+	})
+})
+
+test.describe('A composition command that takes a Base under the threshold ends it as a marker of 64 by 64', () => {
+	/** The reference Base R far to the right, and the empty Base A, 416 by 400, to be changed. */
+	async function seedBases(page: Page, reference: { w: number; h: number }) {
+		await seed(page, {
+			shapes: [base('R', 700, 100, reference.w, reference.h), base('A', 100, 100, 416, 400)],
+		})
+		await click(page, outlineOf(await readShape(page, 'R')))
+		await click(page, outlineOf(await readShape(page, 'A')), { shift: true })
+		expect(await selectedIds(page)).toEqual(['R', 'A'])
+	}
+
+	test('Same width with a narrow reference ends 64 by 64', async ({ page }) => {
+		await seedBases(page, { w: 80, h: 400 })
+		await compose(page, 'sameWidth')
+		// The command gave A the 80 by 400 box at its left edge: its center is (140, 300).
+		expect(await boxOf(page, 'A')).toEqual({ x: 108, y: 268, w: 64, h: 64 })
+		expect(await markerOf(page, 'A')).toBe(true)
+	})
+
+	test('Same height with a short reference ends 64 by 64', async ({ page }) => {
+		await seedBases(page, { w: 416, h: 70 })
+		await compose(page, 'sameHeight')
+		// The command gave A the 416 by 70 box at its top edge: its center is (308, 135).
+		expect(await boxOf(page, 'A')).toEqual({ x: 276, y: 103, w: 64, h: 64 })
+		expect(await markerOf(page, 'A')).toBe(true)
 	})
 })

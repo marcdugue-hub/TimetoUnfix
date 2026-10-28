@@ -502,9 +502,14 @@ test.describe('The definition of a kind says whether it can be resized, and its 
 		await seed(page, { shapes: [base('A', 100, 100, 416, 400)] })
 		await click(page, outlineOf(await readShape(page, 'A')))
 		expect(await selectedIds(page)).toEqual(['A'])
-		await drag(page, { x: 516, y: 500 }, { x: -300, y: -300 })
+		await press(page, { x: 516, y: 500 })
+		await moveTo(page, { x: -300, y: -300 })
 		// The dragged corner stops at the minimum: the opposite corner does not move, nothing flips.
+		// This is the box shown while the handle is held; at the release a Base under the threshold
+		// becomes 64 by 64 around its center (spec "A Base that ends a resize as a marker").
 		expect(await readShape(page, 'A')).toMatchObject({ x: 100, y: 100, w: 40, h: 40 })
+		await release(page)
+		expect(await readShape(page, 'A')).toMatchObject({ x: 88, y: 88, w: 64, h: 64 })
 	})
 
 	test('A Base is not locked to a circle', async ({ page }) => {
@@ -1269,5 +1274,89 @@ test.describe('The text box of a shape scales with the shape', () => {
 		if (!letters || !box) throw new Error('nothing drawn')
 		expect(letters.x).toBeGreaterThanOrEqual(box.x - 1)
 		expect(letters.x + letters.w).toBeLessThanOrEqual(box.x + box.width + 1)
+	})
+})
+
+test.describe('A Base that ends a resize as a marker takes 64 by 64', () => {
+	/** Selects the Base or the marker `id` by a press on its outline. */
+	async function selectBase(page: Page, id: string) {
+		await click(page, outlineOf(await readShape(page, id)))
+		expect(await selectedIds(page)).toEqual([id])
+	}
+
+	/** The two radii of the ring drawn for `id`. */
+	async function radii(page: Page, id: string) {
+		const ring = part(page, id, 'body')
+		return {
+			rx: Number(await ring.getAttribute('rx')),
+			ry: Number(await ring.getAttribute('ry')),
+		}
+	}
+
+	test('Shrinking an empty Base on one side only ends as a 64 by 64 circle', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100, 416, 400)] })
+		await selectBase(page, 'A')
+		// The right handle, far to the left: the box at the release is 40 wide and 400 high.
+		await drag(page, { x: 516, y: 300 }, { x: -300, y: 300 })
+		expect(await readShape(page, 'A')).toMatchObject({ x: 88, y: 268, w: 64, h: 64 })
+		expect(await markerOf(page, 'A')).toBe(true)
+		expect(await radii(page, 'A')).toEqual({ rx: 32, ry: 32 })
+	})
+
+	test('Shrinking on both sides ends 64 by 64 around the center', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100, 416, 400)] })
+		await selectBase(page, 'A')
+		// The box shown is 50 by 70 at (100, 100): its center is (125, 135).
+		await drag(page, { x: 516, y: 500 }, { x: 150, y: 170 })
+		expect(await readShape(page, 'A')).toMatchObject({ x: 93, y: 103, w: 64, h: 64 })
+		expect(await markerOf(page, 'A')).toBe(true)
+	})
+
+	test('The box shown during the drag may be an oval', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100, 416, 400)] })
+		await selectBase(page, 'A')
+		await press(page, { x: 516, y: 300 })
+		await moveTo(page, { x: 160, y: 300 })
+		expect(await readShape(page, 'A')).toMatchObject({ x: 100, y: 100, w: 60, h: 400 })
+		expect(await radii(page, 'A')).toEqual({ rx: 30, ry: 200 })
+		await release(page)
+		expect(await readShape(page, 'A')).toMatchObject({ w: 64, h: 64 })
+	})
+
+	test('A marker resized again ends 64 by 64', async ({ page }) => {
+		await seed(page, { shapes: [base('M', 100, 100, 64, 64)] })
+		await selectBase(page, 'M')
+		// The box shown is 90 by 80 at (100, 100): its center is (145, 140).
+		await drag(page, { x: 164, y: 164 }, { x: 190, y: 180 })
+		expect(await readShape(page, 'M')).toMatchObject({ x: 113, y: 108, w: 64, h: 64 })
+		expect(await markerOf(page, 'M')).toBe(true)
+	})
+
+	test('Growing a marker past 96 on both sides makes a Base', async ({ page }) => {
+		await seed(page, { shapes: [base('M', 100, 100, 64, 64)] })
+		await selectBase(page, 'M')
+		await drag(page, { x: 164, y: 164 }, { x: 220, y: 210 })
+		expect(await readShape(page, 'M')).toMatchObject({ x: 100, y: 100, w: 120, h: 110 })
+		expect(await markerOf(page, 'M')).toBe(false)
+	})
+
+	test('A marker kept on one side under the threshold ends 64 by 64', async ({ page }) => {
+		await seed(page, { shapes: [base('M', 100, 100, 64, 64)] })
+		await selectBase(page, 'M')
+		// The box shown is 200 by 90 at (100, 100): its center is (200, 145).
+		await drag(page, { x: 164, y: 164 }, { x: 300, y: 190 })
+		expect(await readShape(page, 'M')).toMatchObject({ x: 168, y: 113, w: 64, h: 64 })
+		expect(await markerOf(page, 'M')).toBe(true)
+	})
+
+	test('Escape snaps nothing', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100, 416, 400)] })
+		await selectBase(page, 'A')
+		await press(page, { x: 516, y: 500 })
+		await moveTo(page, { x: 150, y: 150 })
+		await pressEscape(page)
+		await release(page)
+		expect(await readShape(page, 'A')).toMatchObject({ x: 100, y: 100, w: 416, h: 400 })
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 0 })
 	})
 })

@@ -22,6 +22,7 @@ import {
 	keyCanceled,
 	lettersOf,
 	manifestOf,
+	markerOf,
 	moveTo,
 	NOW,
 	openEditor,
@@ -2073,5 +2074,54 @@ test.describe('The properties of the document travel in the file', () => {
 		const a = await saveFile(page)
 		const b = await saveFile(page)
 		expect(Buffer.from(a.bytes).equals(Buffer.from(b.bytes))).toBe(true)
+	})
+})
+
+/** A file written before the marker was a circle: one empty Base under the threshold. */
+function smallBaseDocument(w: number, h: number): Document {
+	return { shapes: [{ id: 'M', kind: 'base', x: 100, y: 100, w, h }] }
+}
+
+test.describe('A marker of an opened document is 64 by 64', () => {
+	test('An older file with a small Base opens as a 64 by 64 marker', async ({ page }) => {
+		await fresh(page)
+		const opened = await openFile(page, buildTtufx({ document: smallBaseDocument(40, 40) }))
+		await expect(alert(opened)).toHaveCount(0)
+		expect(await readShape(opened, 'M')).toMatchObject({ x: 88, y: 88, w: 64, h: 64 })
+		expect(await markerOf(opened, 'M')).toBe(true)
+	})
+
+	test('An older file with an oval Base opens as a circle', async ({ page }) => {
+		await fresh(page)
+		const opened = await openFile(page, buildTtufx({ document: smallBaseDocument(80, 60) }))
+		expect(await readShape(opened, 'M')).toMatchObject({ x: 108, y: 98, w: 64, h: 64 })
+		const ring = part(opened, 'M', 'body')
+		expect(Number(await ring.getAttribute('rx'))).toBe(32)
+		expect(Number(await ring.getAttribute('ry'))).toBe(32)
+	})
+
+	test('The normalization is not an undo step and not a modification', async ({ page }) => {
+		await fresh(page)
+		const opened = await openFile(page, buildTtufx({ document: smallBaseDocument(40, 40) }))
+		expect(await opened.title()).toBe('unFIX board')
+		await undo(opened)
+		expect(await readShape(opened, 'M')).toMatchObject({ x: 88, y: 88, w: 64, h: 64 })
+		expect(await readHistory(opened)).toEqual({ undo: 0, redo: 0 })
+		expect(await opened.title()).toBe('unFIX board')
+	})
+
+	test('Saving after an open writes the normalized size', async ({ page }) => {
+		await fresh(page)
+		const opened = await openFile(page, buildTtufx({ document: smallBaseDocument(40, 40) }))
+		const saved = readTtufx((await saveFile(opened)).bytes)
+		expect(saved.document.shapes[0]).toMatchObject({ id: 'M', x: 88, y: 88, w: 64, h: 64 })
+		expect(saved.manifest.formatVersion).toBe(1)
+	})
+
+	test('A Base of 96 by 96 opens unchanged', async ({ page }) => {
+		await fresh(page)
+		const opened = await openFile(page, buildTtufx({ document: smallBaseDocument(96, 96) }))
+		expect(await readShape(opened, 'M')).toMatchObject({ x: 100, y: 100, w: 96, h: 96 })
+		expect(await markerOf(opened, 'M')).toBe(false)
 	})
 })
