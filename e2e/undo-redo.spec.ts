@@ -2352,7 +2352,7 @@ test.describe('Resizing a Base across the threshold is one undo step', () => {
 		expect(await readShape(page, 'A')).toMatchObject({ x: 100, y: 100, w: 200, h: 200 })
 		expect(await drawnOrder(page)).toEqual(['A', 'M'])
 		await redo(page)
-		expect(await readShape(page, 'A')).toMatchObject({ w: 40, h: 40 })
+		expect(await readShape(page, 'A')).toMatchObject({ w: 64, h: 64 })
 		expect(await drawnOrder(page)).toEqual(['M', 'A'])
 	})
 
@@ -2423,5 +2423,50 @@ test.describe('Reducing and enlarging a Base are undo steps', () => {
 		await redo(page)
 		expect(await readShape(page, 'A')).toMatchObject({ w: 416, h: 400 })
 		expect(await markerOf(page, 'A')).toBe(false)
+	})
+})
+
+test.describe('The snap of a marker to 64 by 64 is part of the step of its gesture', () => {
+	test('Undo of a shrink gives the Base the size from before the gesture', async ({ page }) => {
+		await seed(page, { shapes: [base('E', 100, 100, 416, 400)] })
+		await click(page, outlineOf(await readShape(page, 'E')))
+		expect(await selectedIds(page)).toEqual(['E'])
+		await drag(page, { x: 516, y: 300 }, { x: -300, y: 300 })
+		expect(await readShape(page, 'E')).toMatchObject({ x: 88, y: 268, w: 64, h: 64 })
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		await undo(page)
+		expect(await readShape(page, 'E')).toMatchObject({ x: 100, y: 100, w: 416, h: 400 })
+		expect(await markerOf(page, 'E')).toBe(false)
+		await redo(page)
+		expect(await readShape(page, 'E')).toMatchObject({ x: 88, y: 268, w: 64, h: 64 })
+		expect(await markerOf(page, 'E')).toBe(true)
+	})
+
+	test('Undo of a marker resized again gives the 64 by 64 marker back', async ({ page }) => {
+		await seed(page, { shapes: [base('M', 100, 100, 64, 64)] })
+		await click(page, outlineOf(await readShape(page, 'M')))
+		expect(await selectedIds(page)).toEqual(['M'])
+		await drag(page, { x: 164, y: 164 }, { x: 190, y: 180 })
+		expect(await readShape(page, 'M')).toMatchObject({ x: 113, y: 108, w: 64, h: 64 })
+		await undo(page)
+		expect(await readShape(page, 'M')).toMatchObject({ x: 100, y: 100, w: 64, h: 64 })
+		await redo(page)
+		expect(await readShape(page, 'M')).toMatchObject({ x: 113, y: 108, w: 64, h: 64 })
+	})
+
+	test('Undo of a composition command that made a marker gives the Base back', async ({ page }) => {
+		await seed(page, {
+			shapes: [base('R', 700, 100, 80, 400), base('E', 100, 100, 416, 400)],
+		})
+		await click(page, outlineOf(await readShape(page, 'R')))
+		await click(page, outlineOf(await readShape(page, 'E')), { shift: true })
+		expect(await selectedIds(page)).toEqual(['R', 'E'])
+		await page.getByTestId('compose-sameWidth').click()
+		expect(await readShape(page, 'E')).toMatchObject({ x: 108, y: 268, w: 64, h: 64 })
+		await undo(page)
+		expect(await readShape(page, 'E')).toMatchObject({ x: 100, y: 100, w: 416, h: 400 })
+		expect(await markerOf(page, 'E')).toBe(false)
+		await redo(page)
+		expect(await readShape(page, 'E')).toMatchObject({ x: 108, y: 268, w: 64, h: 64 })
 	})
 })

@@ -484,7 +484,7 @@ test.describe('The membership of a marker', () => {
 		})
 		await selectShape(page, 'A')
 		await drag(page, await bottomRight(page, 'A'), { x: 190, y: 190 })
-		expect(await readShape(page, 'A')).toMatchObject({ w: 40, h: 40, parent: 'T' })
+		expect(await readShape(page, 'A')).toMatchObject({ w: 64, h: 64, parent: 'T' })
 		// The marker follows the Turf.
 		const before = await readShape(page, 'A')
 		await dragShapeBy(page, 'T', { x: 30, y: 20 }, { x: 480, y: 130 })

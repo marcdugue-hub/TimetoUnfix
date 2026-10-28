@@ -506,7 +506,8 @@ test.describe('The Base keeps its ellipse in any box', () => {
 		for (const field of ['kind', 'fill', 'iconFill', 'font', 'text'] as const) {
 			expect(shrunk[field], field).toEqual(before[field])
 		}
-		await drag(page, { x: 140, y: 140 }, { x: 196, y: 196 })
+		// The marker is 64 by 64 at (88, 88) since the release: its bottom right handle is at (152, 152).
+		await drag(page, { x: 152, y: 152 }, { x: 184, y: 184 })
 		const grown = await readShape(page, 'A')
 		expect(await markerOf(page, 'A')).toBe(false)
 		expect(grown).toMatchObject({ w: 96, h: 96 })

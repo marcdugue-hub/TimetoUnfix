@@ -156,7 +156,7 @@ The system SHALL cancel a resize in progress when the user presses Escape: the s
 
 ### Requirement: The definition of a kind says whether it can be resized, and its minimum size
 
-The system SHALL decide whether a shape can be resized from the definition of its kind and not from its name. The Post-it SHALL be resizable with a minimum size of 60 by 60 document units; every Crew, every Forum, the Turf and the Base of every type SHALL be resizable with a minimum size of 40 by 40 document units, enough to hold the pictogram. A Base that holds at least one shape — a member, a Turf, a Crew or any shape it contains, at every depth — SHALL have a minimum size of 96 by 96 document units while it holds it, so that a Base that carries a shape never becomes the marker of `base-marker`, whose ring contains nothing and which its shapes would leave; a Base that holds no shape SHALL keep the minimum of 40 by 40 and MAY be resized under the threshold, where it is a marker. The same minimum SHALL apply to a Base whose width or height a composition command changes (see `selection-composition`). The minimum size of a kind whose text is allowed to grow its shape (the Post-it) SHALL be raised to the box that holds its text at the smallest font size (see `post-it`); the minimum size of the other kinds SHALL NOT depend on their label (see `shape-icons`). A Crew, a Forum or a Turf SHALL keep its orientation-independent identity when resized: a bar made taller than wide is still a bar of its kind. A Base SHALL NOT be locked to a circle: its width and its height SHALL change independently, and it SHALL stay an ellipse in whatever box it takes, with its house keeping its size and its anchor on the bottom of the outline (`shape-icons`, V5 in `unfix/02-lire-le-schema.md`); a Base drawn as a marker keeps the ring of the ellipse in its box, the house inside it and its name below (see `base-marker`).
+The system SHALL decide whether a shape can be resized from the definition of its kind and not from its name. The Post-it SHALL be resizable with a minimum size of 60 by 60 document units; every Crew, every Forum, the Turf and the Base of every type SHALL be resizable with a minimum size of 40 by 40 document units, enough to hold the pictogram. A Base that holds at least one shape — a member, a Turf, a Crew or any shape it contains, at every depth — SHALL have a minimum size of 96 by 96 document units while it holds it, so that a Base that carries a shape never becomes the marker of `base-marker`, whose ring contains nothing and which its shapes would leave; a Base that holds no shape SHALL keep the minimum of 40 by 40 and MAY be resized under the threshold, where it is a marker. The 40 by 40 SHALL be the minimum of the box shown while a handle is dragged; when the gesture ends a Base in marker mode SHALL take 64 by 64 around its center (see "A Base that ends a resize as a marker takes 64 by 64"). The same minimum SHALL apply to a Base whose width or height a composition command changes (see `selection-composition`). The minimum size of a kind whose text is allowed to grow its shape (the Post-it) SHALL be raised to the box that holds its text at the smallest font size (see `post-it`); the minimum size of the other kinds SHALL NOT depend on their label (see `shape-icons`). A Crew, a Forum or a Turf SHALL keep its orientation-independent identity when resized: a bar made taller than wide is still a bar of its kind. A Base SHALL NOT be locked to a circle: its width and its height SHALL change independently, and it SHALL stay an ellipse in whatever box it takes, with its house keeping its size and its anchor on the bottom of the outline (`shape-icons`, V5 in `unfix/02-lire-le-schema.md`); a Base drawn as a marker keeps the ring of the ellipse in its box (a circle once the gesture has ended), the house inside it and its name below (see `base-marker`).
 
 #### Scenario: Which kinds are resizable
 - **WHEN** the user selects in turn a Base, a Turf, a Value Stream Crew, a Capability Crew, a Forum and a post-it
@@ -171,8 +171,8 @@ The system SHALL decide whether a shape can be resized from the definition of it
 - **THEN** the Crew is 40 by 40
 
 #### Scenario: The minimum size of a Base is 40 by 40
-- **WHEN** the user drags the bottom right handle of a Base far towards its top left corner
-- **THEN** the Base is 40 by 40, its top left corner has not moved, and it is not flipped
+- **WHEN** the user presses the bottom right handle of a Base and moves the pointer far towards its top left corner, without releasing
+- **THEN** the box shown is 40 by 40, its top left corner has not moved, and it is not flipped
 
 #### Scenario: The label does not raise the minimum of a Crew
 - **WHEN** a Governance Crew holds a label of 30 words and the user drags its bottom right handle far towards its top left corner
@@ -344,8 +344,40 @@ A text box held in fractions of its shape (see `text-box`) SHALL follow the shap
 
 #### Scenario: A shape narrowed keeps its box inside
 - **WHEN** the user drags the bottom right handle of a Base that holds a long label far towards its top left corner
-- **THEN** the Base is 40 by 40, the four fractions of its text box are unchanged, the box lies inside the Base and the label does not draw outside the box
+- **THEN** the Base is 64 by 64, the four fractions of its text box are unchanged, the box lies inside the Base and the label does not draw outside the box
 
 #### Scenario: The fit follows the scaled box
 - **WHEN** the user doubles the width of a Governance Crew whose label box holds a sentence of 10 words
 - **THEN** the drawn font size of the label is larger than before the resize, and the whole text lies inside the box
+
+### Requirement: A Base that ends a resize as a marker takes 64 by 64
+
+The system SHALL set, when a resize gesture ends (the release of a handle drag), the box of every Base that is in marker mode (see `base-marker`) and whose box the gesture changed to 64 by 64 document units around the center of the box it had at the release: the resized Base, and a Base scaled with a container that was resized (see "The shapes a container holds are scaled with it"). The box shown while the handle is dragged SHALL follow the pointer as before, down to the minimum of the kind, and MAY be an oval; only the final box SHALL reach the history, the clipboard and the file. A marker resized again SHALL end 64 by 64 around its center for as long as the box at the release is under 96 on either side; a Base whose box at the release reaches 96 on both sides SHALL be a Base at the size reached, and nothing is snapped. The snap SHALL be part of the step, the place and the parent of the gesture (see `undo-redo`); Escape SHALL cancel the gesture and SHALL snap nothing; a gesture that ends on the box the shape already had SHALL add no step. The snap SHALL apply after the magnet, the guides and the clamps of the gesture, and SHALL NOT be constrained by the non-overlap rule, since a marker owns no footprint (see `base-non-overlap`).
+
+#### Scenario: Shrinking an empty Base on one side only ends as a 64 by 64 circle
+- **WHEN** the user drags the right handle of an empty 416 by 400 Base far to the left and releases
+- **THEN** the Base is 64 by 64, it is drawn as a marker, and the center of the box it had at the release has not moved
+
+#### Scenario: Shrinking on both sides ends 64 by 64 around the center
+- **WHEN** the user drags the bottom right handle of an empty Base until the box shown is 50 by 70 and releases
+- **THEN** the Base is 64 by 64 and its center is the center of the 50 by 70 box
+
+#### Scenario: The box shown during the drag may be an oval
+- **WHEN** the user drags the right handle of an empty Base until its width is 60 and holds the pointer
+- **THEN** the box shown is 60 wide and as high as the Base was, and the ring is drawn in that box
+
+#### Scenario: A marker resized again ends 64 by 64
+- **WHEN** the user drags the bottom right handle of a 64 by 64 marker out until the box shown is 90 by 80 and releases
+- **THEN** the shape is 64 by 64 around the center of the 90 by 80 box and it is still a marker
+
+#### Scenario: Growing a marker past 96 on both sides makes a Base
+- **WHEN** the user drags the bottom right handle of a 64 by 64 marker out until the box shown is 120 by 110 and releases
+- **THEN** the shape is 120 by 110 and it is drawn as a Base
+
+#### Scenario: A marker kept on one side under the threshold ends 64 by 64
+- **WHEN** the user drags the bottom right handle of a 64 by 64 marker out until the box shown is 200 by 90 and releases
+- **THEN** the shape is 64 by 64 around the center of the 200 by 90 box and it is still a marker
+
+#### Scenario: Escape snaps nothing
+- **WHEN** the user shrinks an empty Base under the threshold, presses Escape and releases
+- **THEN** the Base has the size it had before the gesture and no step was added

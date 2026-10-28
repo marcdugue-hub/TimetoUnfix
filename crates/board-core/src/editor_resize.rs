@@ -19,6 +19,7 @@ use crate::history::{Entry, Op};
 use crate::input::Mods;
 use crate::membership::{
     base_owner, contains, descendants_of, is_base, is_marker, minimum_size, settle_mode,
+    snap_marker,
 };
 use crate::resize::{Handle, Limits, Rect, Scale, resized, scale_fixed_center, scale_member};
 use crate::rotation;
@@ -715,6 +716,23 @@ impl Editor {
     pub(super) fn finish_resize(&mut self, r: &Resizing) {
         if !r.started {
             return;
+        }
+        // A Base the gesture left in marker mode takes the size of its marker around the center of
+        // the box it has at the release: the resized shape, and a member Base its container scaled.
+        // It lands in the same entry as the size (spec `shape-resize`, "A Base that ends a resize as
+        // a marker takes 64 by 64"; marker-round design D2 and D3).
+        let mut snapped = vec![r.snapshot.id.clone()];
+        snapped.extend(
+            r.subtree
+                .iter()
+                .filter(|held| self.doc.find(&held.id).is_some_and(|now| *now != **held))
+                .map(|held| held.id.clone()),
+        );
+        for id in snapped {
+            // The page draws what the delta carries: a snapped box is a shape to draw again.
+            if snap_marker(&mut self.doc, &id) {
+                self.dirty.insert(id);
+            }
         }
         let mode_changed = self
             .doc

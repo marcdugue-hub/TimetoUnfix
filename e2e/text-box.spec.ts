@@ -248,13 +248,14 @@ test.describe('The text box of a shape is an optional field', () => {
 		await click(page, BASE_SHAPE)
 		// The bottom right handle shrinks the Base to the minimum, where it is a marker.
 		await drag(page, { x: 516, y: 500 }, { x: 105, y: 105 })
-		expect(await readShape(page, 'A')).toMatchObject({ w: 40, h: 40, textBox })
+		expect(await readShape(page, 'A')).toMatchObject({ w: 64, h: 64, textBox })
 		// The name is drawn below the ring, not in the stored box.
 		const label = part(page, 'A', 'label')
-		expect(Number(await label.getAttribute('y'))).toBeCloseTo(44, 6)
+		expect(Number(await label.getAttribute('y'))).toBeCloseTo(68, 6)
 		expect(Number(await label.getAttribute('width'))).toBeCloseTo(96, 6)
-		// Grown back, the Base draws its label in the stored box again.
-		await drag(page, { x: 140, y: 140 }, { x: 196, y: 196 })
+		// Grown back, the Base draws its label in the stored box again. The marker is 64 by 64 at
+		// (88, 88) since the snap, so its bottom right handle is at (152, 152).
+		await drag(page, { x: 152, y: 152 }, { x: 184, y: 184 })
 		expect(await readShape(page, 'A')).toMatchObject({ w: 96, h: 96, textBox })
 		expect(Number(await label.getAttribute('x'))).toBeCloseTo(24, 6)
 		expect(Number(await label.getAttribute('y'))).toBeCloseTo(48, 6)
@@ -1215,7 +1216,7 @@ test.describe('A shape with a text box offers to reset it', () => {
 		await expect(page.getByTestId('base-toolbar')).toBeVisible()
 		await expect(page.getByTestId('reset-text-box')).toHaveCount(0)
 		// Grown back, the button is there again: the four numbers were kept.
-		await drag(page, { x: 140, y: 140 }, { x: 196, y: 196 })
+		await drag(page, { x: 152, y: 152 }, { x: 184, y: 184 })
 		await expect(page.getByTestId('reset-text-box')).toBeVisible()
 	})
 

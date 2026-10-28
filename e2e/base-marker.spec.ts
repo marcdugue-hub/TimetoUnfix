@@ -22,8 +22,10 @@ import {
 	outlineOf,
 	part,
 	pasteShortcut,
+	press,
 	readShape,
 	readTtufx,
+	release,
 	saveFile,
 	seed,
 	selectedIds,
@@ -95,7 +97,8 @@ test.describe('A Base under the threshold is drawn as a marker', () => {
 		await seed(page, { shapes: [baseOf('A', 100, 100, 416, 400, { text: 'Sales' })] })
 		await select(page, 'A')
 		await shrink(page, 'A')
-		expect(await readShape(page, 'A')).toMatchObject({ x: 100, y: 100, w: 40, h: 40 })
+		// The marker is a circle of 64 by 64 around the center of the box shown at the release.
+		expect(await readShape(page, 'A')).toMatchObject({ x: 88, y: 88, w: 64, h: 64 })
 		expect(await markerOf(page, 'A')).toBe(true)
 		// A ring with a house inside and the name below.
 		expect(await part(page, 'A', 'body').evaluate((n) => n.tagName.toLowerCase())).toBe('ellipse')
@@ -154,7 +157,7 @@ test.describe('A Base under the threshold is drawn as a marker', () => {
 		if (!label || !name) throw new Error('the name is not drawn')
 		expect(label.width).toBeCloseTo(96, 0)
 		expect(name.w).toBeLessThanOrEqual(96 + 1)
-		expect((await readShape(page, 'A')).w).toBe(40)
+		expect((await readShape(page, 'A')).w).toBe(64)
 		// The name is cut at the edge of its field: one line, no wrap and no overflow visible.
 		const style = await page.getByTestId('text-A').evaluate((el) => {
 			const s = getComputedStyle(el)
@@ -210,7 +213,7 @@ test.describe('The mode is a function of the box and nothing is stored', () => {
 		await select(page, 'A')
 		await shrink(page, 'A')
 		const after = await readShape(page, 'A')
-		expect(after).toMatchObject({ x: 100, y: 100, w: 40, h: 40 })
+		expect(after).toMatchObject({ x: 88, y: 88, w: 64, h: 64 })
 		expect(after.text).toBe('Sales')
 		// The same fields as before, with the new size, and no field of a mode.
 		expect(Object.keys(after).sort()).toEqual(Object.keys(before).sort())
@@ -231,11 +234,11 @@ test.describe('The mode is a function of the box and nothing is stored', () => {
 	})
 
 	test('A saved marker opens as a marker', async ({ page }) => {
-		await seed(page, { shapes: [baseOf('A', 100, 100, 40, 40, { text: 'Sales' })] })
+		await seed(page, { shapes: [baseOf('A', 100, 100, 64, 64, { text: 'Sales' })] })
 		const saved = await saveFile(page)
 		const shape = readTtufx(saved.bytes).document.shapes[0]
 		if (!shape) throw new Error('the file holds no shape')
-		expect(shape).toMatchObject({ id: 'A', kind: 'base', w: 40, h: 40 })
+		expect(shape).toMatchObject({ id: 'A', kind: 'base', w: 64, h: 64 })
 		expect(Object.keys(shape).filter((k) => /marker/i.test(k))).toEqual([])
 		const opened = await openFile(page, saved.bytes, 'marker.ttufx')
 		expect(await markerOf(opened, 'A')).toBe(true)
@@ -256,7 +259,8 @@ test.describe('The mode is a function of the box and nothing is stored', () => {
 		await click(page, { x: 308, y: 300 }, { shift: true })
 		expect(await selectedIds(page)).toEqual(['R', 'A'])
 		await page.getByTestId('compose-sameWidth').click()
-		expect((await readShape(page, 'A')).w).toBe(80)
+		// 80 by 400 at the same left edge, then 64 by 64 around the center (140, 300).
+		expect(await readShape(page, 'A')).toMatchObject({ x: 108, y: 268, w: 64, h: 64 })
 		expect(await markerOf(page, 'A')).toBe(true)
 	})
 })
@@ -315,8 +319,14 @@ test.describe('Resizing a Base across the threshold', () => {
 	test('An empty Base goes down to 40 by 40 as a marker', async ({ page }) => {
 		await seed(page, { shapes: [baseOf('A', 100, 100, 416, 400)] })
 		await select(page, 'A')
-		await resizeTo(page, 'A', { x: 0, y: 0 })
+		// The box shown while the handle is held is the minimum, and the shape is drawn as a marker
+		// in it; at the release it becomes 64 by 64 around the same center.
+		await press(page, await bottomRight(page, 'A'))
+		await moveTo(page, { x: 0, y: 0 })
 		expect(await readShape(page, 'A')).toMatchObject({ x: 100, y: 100, w: 40, h: 40 })
+		expect(await markerOf(page, 'A')).toBe(true)
+		await release(page)
+		expect(await readShape(page, 'A')).toMatchObject({ x: 88, y: 88, w: 64, h: 64 })
 		expect(await markerOf(page, 'A')).toBe(true)
 	})
 
@@ -393,5 +403,21 @@ test.describe('The Base toolbar reduces a Base to a marker and enlarges it back'
 		expect((await readShape(page, 'A')).fill).toBe('#bfbfbf')
 		expect(await markerOf(page, 'A')).toBe(true)
 		await expect(part(page, 'A', 'fill')).toHaveAttribute('fill', '#bfbfbf')
+	})
+})
+
+test.describe('A marker is always a circle of 64 by 64', () => {
+	test('The ring of a marker is a circle', async ({ page }) => {
+		await seed(page, { shapes: [baseOf('A', 100, 100, 416, 400)] })
+		await select(page, 'A')
+		// Only the width goes under the threshold: the right handle, far to the left.
+		await drag(page, { x: 516, y: 300 }, { x: -300, y: 300 })
+		expect(await readShape(page, 'A')).toMatchObject({ w: 64, h: 64 })
+		expect(await markerOf(page, 'A')).toBe(true)
+		const ring = part(page, 'A', 'body')
+		const rx = Number(await ring.getAttribute('rx'))
+		const ry = Number(await ring.getAttribute('ry'))
+		expect(rx).toBe(32)
+		expect(ry).toBe(rx)
 	})
 })
