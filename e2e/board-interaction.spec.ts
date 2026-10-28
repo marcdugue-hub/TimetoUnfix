@@ -9,18 +9,21 @@ import {
 	base,
 	brushRectBox,
 	click,
+	copyShortcut,
 	drag,
 	dragRect,
 	drawLasso,
 	drawnBrush,
 	editingId,
 	editorSelection,
+	freeText,
 	keyCanceled,
 	leftOf,
 	moveTo,
 	openEditor,
 	outlineDistance,
 	outlineOf,
+	pasteShortcut,
 	postIt,
 	press,
 	pressEscape,
@@ -1323,6 +1326,240 @@ const MEMBER_CONTACT: Document = {
 	settings: { nonOverlap: true },
 }
 
+const NO_RULES = { nonOverlap: false, guides: false }
+
+test.describe('A Crew or a Forum leaves the Crews and Forums it holds in place', () => {
+	test('A Crew bar carries its avatar and its free text but leaves its inner Crew', async ({
+		page,
+	}) => {
+		await seed(page, {
+			shapes: [
+				bar('X', undefined, 100, 100, 600, 200),
+				avatar('V', 120, 110, { parent: 'X' }),
+				{ ...freeText('F', 200, 120), parent: 'X' },
+				bar('C', 'X', 400, 200, 200, 40),
+			],
+			settings: NO_RULES,
+		})
+		await drag(page, { x: 150, y: 280 }, { x: 210, y: 280 })
+		expect(await readShape(page, 'X')).toMatchObject({ x: 160, y: 100 })
+		expect(await readShape(page, 'V')).toMatchObject({ x: 180, y: 110 })
+		expect(await readShape(page, 'F')).toMatchObject({ x: 260, y: 120 })
+		expect(await readShape(page, 'C')).toMatchObject({ x: 400, y: 200 })
+	})
+
+	test('A Forum leaves its inner Forum and its inner Crew', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{ id: 'O', kind: 'forumMarket', x: 100, y: 100, w: 600, h: 400 },
+				avatar('V', 120, 110, { parent: 'O' }),
+				{ id: 'I', kind: 'forumRegional', parent: 'O', x: 150, y: 200, w: 200, h: 200 },
+				bar('C', 'O', 400, 200, 200, 40),
+			],
+			settings: NO_RULES,
+		})
+		await drag(page, { x: 650, y: 450 }, { x: 710, y: 450 })
+		expect(await readShape(page, 'O')).toMatchObject({ x: 160, y: 100 })
+		expect(await readShape(page, 'V')).toMatchObject({ x: 180, y: 110 })
+		expect(await readShape(page, 'I')).toMatchObject({ x: 150, y: 200 })
+		expect(await readShape(page, 'C')).toMatchObject({ x: 400, y: 200 })
+	})
+
+	test('What is inside a Crew that stays is not carried', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				bar('X', undefined, 100, 100, 600, 300),
+				bar('C', 'X', 200, 200, 300, 100),
+				avatar('V', 220, 210, { parent: 'C' }),
+			],
+			settings: NO_RULES,
+		})
+		await drag(page, { x: 150, y: 350 }, { x: 210, y: 350 })
+		expect(await readShape(page, 'X')).toMatchObject({ x: 160, y: 100 })
+		expect(await readShape(page, 'C')).toMatchObject({ x: 200, y: 200 })
+		expect(await readShape(page, 'V')).toMatchObject({ x: 220, y: 210 })
+	})
+
+	test('A Crew under a Turf held by a Forum stays', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{ id: 'O', kind: 'forumMarket', x: 100, y: 100, w: 600, h: 400 },
+				{ ...turf('T', 120, 120, 500, 300), parent: 'O' },
+				bar('C', 'T', 200, 200, 200, 40),
+			],
+			settings: NO_RULES,
+		})
+		await drag(page, { x: 660, y: 460 }, { x: 720, y: 460 })
+		expect(await readShape(page, 'O')).toMatchObject({ x: 160, y: 100 })
+		expect(await readShape(page, 'T')).toMatchObject({ x: 180, y: 120 })
+		expect(await readShape(page, 'C')).toMatchObject({ x: 200, y: 200 })
+	})
+
+	test('A Turf still carries its Crews', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				turf('T', 100, 100, 600, 300),
+				bar('C', 'T', 150, 150, 400, 100),
+				bar('D', 'C', 200, 180, 100, 40),
+				avatar('V', 350, 170, { parent: 'C' }),
+			],
+			settings: NO_RULES,
+		})
+		await drag(page, { x: 650, y: 350 }, { x: 710, y: 380 })
+		for (const [id, x, y] of [
+			['T', 160, 130],
+			['C', 210, 180],
+			['D', 260, 210],
+			['V', 410, 200],
+		] as const) {
+			expect(await readShape(page, id)).toMatchObject({ x, y })
+		}
+	})
+
+	test('A Base still carries its Turf, Crews and Forums', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 600, 500),
+				{ id: 'O', kind: 'forumMarket', parent: 'A', x: 550, y: 250, w: 100, h: 200 },
+				{ ...turf('T', 200, 200, 300, 120), parent: 'A' },
+				bar('C', 'A', 200, 380, 300, 100),
+				bar('D', 'C', 250, 400, 100, 40),
+			],
+			settings: NO_RULES,
+		})
+		await drag(page, { x: 100, y: 350 }, { x: 160, y: 380 })
+		for (const [id, x, y] of [
+			['A', 160, 130],
+			['O', 610, 280],
+			['T', 260, 230],
+			['C', 260, 410],
+			['D', 310, 430],
+		] as const) {
+			expect(await readShape(page, id)).toMatchObject({ x, y })
+		}
+	})
+
+	test('A Crew selected with its inner Crew moves it too', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				bar('X', undefined, 100, 100, 600, 300),
+				bar('C', 'X', 200, 200, 300, 100),
+				avatar('V', 220, 210, { parent: 'C' }),
+			],
+			settings: NO_RULES,
+		})
+		await click(page, { x: 150, y: 350 })
+		await click(page, { x: 450, y: 280 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['X', 'C'])
+		await drag(page, { x: 150, y: 350 }, { x: 210, y: 350 })
+		expect(await readShape(page, 'X')).toMatchObject({ x: 160, y: 100 })
+		expect(await readShape(page, 'C')).toMatchObject({ x: 260, y: 200, parent: 'X' })
+		expect(await readShape(page, 'V')).toMatchObject({ x: 280, y: 210, parent: 'C' })
+	})
+
+	test('A Crew selected with its Base carries the inner Crew with the Base', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 600, 500),
+				bar('X', 'A', 200, 300, 300, 100),
+				bar('C', 'X', 250, 320, 100, 40),
+			],
+			settings: NO_RULES,
+		})
+		await click(page, { x: 100, y: 350 })
+		await click(page, { x: 450, y: 380 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['A', 'X'])
+		await drag(page, { x: 100, y: 350 }, { x: 160, y: 350 })
+		expect(await readShape(page, 'A')).toMatchObject({ x: 160, y: 100 })
+		expect(await readShape(page, 'X')).toMatchObject({ x: 260, y: 300 })
+		expect(await readShape(page, 'C')).toMatchObject({ x: 310, y: 320 })
+	})
+
+	test('A group of Crews moves its shapes and leaves the inner Crew', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{ ...bar('X1', undefined, 100, 100, 300, 200), group: 'g' },
+				{ ...bar('X2', undefined, 100, 350, 300, 100), group: 'g' },
+				bar('C', 'X1', 150, 150, 100, 40),
+			],
+			groups: [{ id: 'g' }],
+			settings: NO_RULES,
+		})
+		await drag(page, { x: 350, y: 250 }, { x: 410, y: 250 })
+		expect(await readShape(page, 'X1')).toMatchObject({ x: 160, y: 100 })
+		expect(await readShape(page, 'X2')).toMatchObject({ x: 160, y: 350 })
+		expect(await readShape(page, 'C')).toMatchObject({ x: 150, y: 150 })
+	})
+
+	test('Escape during the drag leaves every link as it was', async ({ page }) => {
+		await seed(page, {
+			shapes: [bar('X', undefined, 100, 100, 600, 300), bar('C', 'X', 200, 200, 300, 100)],
+			settings: NO_RULES,
+		})
+		await press(page, { x: 150, y: 350 })
+		await moveTo(page, { x: 210, y: 350 })
+		await pressEscape(page)
+		await release(page)
+		expect(await readShape(page, 'X')).toMatchObject({ x: 100, y: 100 })
+		expect(await readShape(page, 'C')).toMatchObject({ x: 200, y: 200, parent: 'X' })
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 0 })
+	})
+
+	test('A Post-it on a Crew bar stays where it is', async ({ page }) => {
+		await seed(page, {
+			shapes: [bar('X', undefined, 100, 100, 600, 300), postIt('P', 400, 150, 100, 100)],
+			settings: NO_RULES,
+		})
+		await drag(page, { x: 150, y: 350 }, { x: 210, y: 350 })
+		expect(await readShape(page, 'X')).toMatchObject({ x: 160, y: 100 })
+		expect(await readShape(page, 'P')).toMatchObject({ x: 400, y: 150 })
+	})
+
+	// A regression of a behavior that does not change: it may already pass.
+	test('An Alt drag duplicates the whole subtree', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				bar('X', undefined, 100, 100, 600, 300),
+				bar('C', 'X', 200, 200, 300, 100),
+				avatar('V', 120, 110, { parent: 'X' }),
+			],
+			settings: NO_RULES,
+		})
+		const before = await readShapes(page)
+		await dragRect(page, { x: 150, y: 350 }, { x: 150, y: 750 }, { hold: ['Alt'] })
+		const known = new Set(before.map((s) => s.id))
+		const added = (await readShapes(page)).filter((s) => !known.has(s.id))
+		expect(added).toHaveLength(3)
+		const outer = added.find((s) => s.kind === 'crewBar' && s.w === 600)
+		const inner = added.find((s) => s.kind === 'crewBar' && s.w === 300)
+		const person = added.find((s) => s.kind === 'avatar')
+		expect(inner?.parent).toBe(outer?.id)
+		expect(person?.parent).toBe(outer?.id)
+		for (const original of before) expect(await readShape(page, original.id)).toEqual(original)
+	})
+
+	// A regression of a behavior that does not change: it may already pass.
+	test('A pasted Crew bar keeps its inner Crew', async ({ page }) => {
+		await seed(page, {
+			shapes: [bar('X', undefined, 100, 100, 600, 300), bar('C', 'X', 200, 200, 300, 100)],
+			settings: NO_RULES,
+		})
+		await watchClipboard(page)
+		await click(page, { x: 150, y: 350 })
+		await copyShortcut(page)
+		const at = await toScreen(page, { x: 400, y: 700 })
+		await page.mouse.move(at.x, at.y)
+		const before = await readShapes(page)
+		await pasteShortcut(page)
+		const known = new Set(before.map((s) => s.id))
+		const added = (await readShapes(page)).filter((s) => !known.has(s.id))
+		expect(added).toHaveLength(2)
+		const outer = added.find((s) => s.w === 600)
+		const inner = added.find((s) => s.w === 300)
+		expect(inner?.parent).toBe(outer?.id)
+	})
+})
+
 test.describe('The arrow keys move the selection', () => {
 	test('An arrow press moves the shape by one document unit', async ({ page }) => {
 		await seed(page, ONE_BAR)
@@ -1441,6 +1678,38 @@ test.describe('The arrow keys move the selection', () => {
 		await watchClipboard(page)
 		await page.keyboard.press('ArrowDown')
 		expect(await keyCanceled(page, 'ArrowDown')).toBe(true)
+	})
+
+	test('A Crew with the arrow keys leaves its inner Crew', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				bar('X', undefined, 100, 100, 600, 300),
+				avatar('V', 120, 110, { parent: 'X' }),
+				bar('C', 'X', 300, 200, 200, 40),
+			],
+			settings: { nonOverlap: false, guides: false },
+		})
+		await click(page, { x: 150, y: 350 })
+		expect(await selectedIds(page)).toEqual(['X'])
+		for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight')
+		expect(await readShape(page, 'X')).toMatchObject({ x: 103, y: 100 })
+		expect(await readShape(page, 'V')).toMatchObject({ x: 123, y: 110 })
+		expect(await readShape(page, 'C')).toMatchObject({ x: 300, y: 200 })
+		expect(await readHistory(page)).toEqual({ undo: 3, redo: 0 })
+	})
+
+	test('Two selected Crews move together with the arrow keys', async ({ page }) => {
+		await seed(page, {
+			shapes: [bar('X', undefined, 100, 100, 600, 300), bar('C', 'X', 300, 200, 200, 40)],
+			settings: { nonOverlap: false, guides: false },
+		})
+		await click(page, { x: 150, y: 350 })
+		await click(page, { x: 400, y: 220 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['X', 'C'])
+		await page.keyboard.press('ArrowDown')
+		expect(await readShape(page, 'X')).toMatchObject({ x: 100, y: 101 })
+		expect(await readShape(page, 'C')).toMatchObject({ x: 300, y: 201 })
+		expect(await readShape(page, 'C')).toMatchObject({ parent: 'X' })
 	})
 })
 

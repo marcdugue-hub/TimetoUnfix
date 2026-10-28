@@ -5,7 +5,6 @@ Defines the kinds of shape the board knows, each by a definition rather than by 
 
 ## Requirements
 
-
 ### Requirement: Every kind has a definition
 
 The system SHALL describe each kind of shape by one definition holding whether it is a container, whether it can be contained and how it is hit, its geometric primitive, its layer rank, its default size, its style, the key of its name, whether the palette shows it, whether it carries text (and then how the text is fitted, where it sits relative to the shape, inside it or under it, whether it is rich or plain, and whether it has a second layout: an auto mode with a fixed font whose height follows the wrapped text, and the range of fitted font sizes that a shape of the kind may enter instead), whether it has a pictogram (and then which one, how large and where it is anchored), whether it is an avatar (and then its default face, its default role and the look of its discs), whether it casts a shadow (and then whether only when the shape carries a fill, see `shape-shadows`), whether it can be resized (and then its minimum size), and whether its kind is drawn as a marker under a threshold (and then that threshold, the size the toolbar gives it and the text of its name below, see `base-marker`). A kind SHALL be a container when the shapes drawn inside it, in front of it, are contained by it: the four Bases, the four Turf types and the old Turf kind, the seven Crews and the ten Forums are, and every other kind is not. A kind SHALL be able to be contained when a parent may be given to it: every kind can, except the Post-it, which stays an annotation layer that follows nobody. A kind SHALL be hit inside its closed outline when it is a Base, and on its whole surface otherwise. Containing and being contained SHALL be independent: a Crew contains the avatars and the text drawn on it and is itself contained by the Base or the Turf drawn under it. The system SHALL hit-test, draw, layer, edit and constrain shapes from their definition and from their mode (see `base-marker`) and not from the name of the kind, so that adding a kind requires a new definition and no change to the rules of interaction, whether the new kind contains, is contained, both or neither. The table SHALL hold 32 kinds: the four Base types, the ten Forums, the four Turf types and the old Turf kind, the seven Crews, the four avatar kinds, the Post-it and the free text. A definition SHALL say whether the palette shows its kind; 25 kinds SHALL be shown, and the three other Base types, the three other Turf types and the old Turf kind SHALL be defined but hidden, so that every kind that a file or a toolbar names has a definition and a drawing. The palette SHALL list the kinds it shows in the order of the groups of `icon-toolbar`. Only the four Base types SHALL state a marker, so that no other kind changes its drawing or its size when it is made small.
@@ -173,3 +172,19 @@ Every Base type SHALL keep the geometric primitive of its definition, an ellipse
 #### Scenario: Crossing the threshold changes no field of a Base
 - **WHEN** a Strongly Aligned Base with the fill `#bfbfbf`, the disc colour Plum, the font Lora and the label "Payments" is shrunk under the threshold and then grown back
 - **THEN** the shape is a Strongly Aligned Base with the same fill, disc colour, font, label and size as before the shrink
+
+### Requirement: A definition says whether a kind is a Crew or a Forum for the carrying rule
+
+The system SHALL hold, in the role of the definition of every kind, whether the kind is a Crew or a Forum for the carrying rule, that is a kind that neither carries a Crew or a Forum nor is carried by one: the seven Crews and the ten Forums SHALL say so, and the four Bases, the four Turf types, the old Turf kind, the four avatars, the Post-it and the free text SHALL not. The rule "A Crew or a Forum leaves the Crews and Forums it holds in place" of `board-interaction` SHALL read this property of the role and SHALL NOT read the key or the name of a kind, so that a new kind of that class is a new row of the table and no change to a rule. The property is data of the table: it SHALL NOT be written in a document or in a file.
+
+#### Scenario: Every Crew and every Forum says it
+- **WHEN** the board is opened
+- **THEN** the definitions of the seven Crews and of the ten Forums carry the property, and no other of the 32 definitions does
+
+#### Scenario: A kind of the class leaves its inner Crews in place
+- **WHEN** a Forum of the table is dragged over a Crew bar it holds
+- **THEN** the Crew bar has not moved, whichever of the ten Forums it is
+
+#### Scenario: The property is not in the file
+- **WHEN** a document that holds a Crew bar and a Forum is saved and opened
+- **THEN** the document of the new window holds the same shapes and the same fields as before, and no field says that a kind is a Crew or a Forum

@@ -18,7 +18,8 @@ use crate::groups::Unit;
 use crate::history::{Entry, Op};
 use crate::input::{ComposeCommand, TextMin};
 use crate::membership::{
-    base_owner, contains, descendants_of, is_base, is_marker, settle_mode, snap_marker,
+    base_owner, carried_descendants, contains, descendants_of, is_base, is_marker, left_behind,
+    settle_mode, snap_marker,
 };
 use crate::resize::{Rect, Scale};
 
@@ -150,6 +151,23 @@ impl Editor {
             if let Some((from, to)) = settle_mode(&mut self.doc, &id) {
                 reorders.push(Op::Reorder { id, from, to });
             }
+        }
+        // The Crews and Forums that a moved Crew or Forum left in place lose the parent that moved
+        // away, in the same step (crews-stay-on-move, design D6). They are in the snapshot above,
+        // as shapes held by a selected container.
+        let moved_roots: BTreeSet<ShapeId> = selection
+            .iter()
+            .filter(|id| {
+                before.get(*id).is_some_and(|b| {
+                    self.doc
+                        .find(id)
+                        .is_some_and(|now| now.x != b.x || now.y != b.y)
+                })
+            })
+            .cloned()
+            .collect();
+        for id in left_behind(&self.doc, &moved_roots) {
+            self.reparent(&id);
         }
         let before: Vec<Shape> = before.into_values().collect();
         // A place that changed is a paint order the page must read again.
@@ -402,7 +420,7 @@ impl Editor {
     /// outside the unit, once (design D5).
     fn translate_unit(&mut self, ids: &[ShapeId], axis: Axis, delta: f64) {
         let selected: BTreeSet<ShapeId> = ids.iter().cloned().collect();
-        let moved = crate::membership::closure(&self.doc, &selected);
+        let moved = crate::membership::carried_by(&self.doc, &selected);
         for id in moved {
             let Some(shape) = self.doc.find_mut(&id) else {
                 continue;
@@ -458,7 +476,17 @@ impl Editor {
         // factor of 1 on the side the command does not change (design D5).
         let scaling = resized && scale_members;
         let (dx, dy) = (after.x - before.x, after.y - before.y);
-        let held: Vec<Shape> = descendants_of(&self.doc, id).cloned().collect();
+        // A move leaves the Crews and Forums of a Crew or a Forum in place; a resize scales them
+        // all (crews-stay-on-move, design D6).
+        let held: Vec<Shape> = if scaling {
+            descendants_of(&self.doc, id).cloned().collect()
+        } else {
+            let carried = carried_descendants(&self.doc, id);
+            descendants_of(&self.doc, id)
+                .filter(|s| carried.contains(&s.id))
+                .cloned()
+                .collect()
+        };
         for held in held {
             let b = if scaling {
                 member_box(&held, before, after, scale)

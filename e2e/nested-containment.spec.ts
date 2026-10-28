@@ -250,4 +250,86 @@ test.describe('The parent of a shape is recomputed when a move ends', () => {
 		await redo(page)
 		expect(await readShape(page, 'C')).toMatchObject({ parent: 'B', x: 650, y: 200 })
 	})
+
+	test('A Crew left in place takes the container below it', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 600, 500),
+				bar('X', 'A', 150, 150, 300, 200),
+				bar('C', 'X', 300, 200, 100, 40),
+			],
+			settings: { nonOverlap: false, guides: false },
+		})
+		// The outer bar moves to the right and no longer covers the center of the inner one.
+		await drag(page, { x: 200, y: 330 }, { x: 450, y: 330 })
+		expect(await readShape(page, 'X')).toMatchObject({ x: 400, y: 150 })
+		expect(await readShape(page, 'C')).toMatchObject({ x: 300, y: 200, parent: 'A' })
+	})
+
+	test('A Crew left in place with nothing below it has no parent', async ({ page }) => {
+		await seed(page, {
+			shapes: [bar('X', undefined, 100, 100, 300, 200), bar('C', 'X', 150, 150, 100, 40)],
+			settings: { nonOverlap: false, guides: false },
+		})
+		await drag(page, { x: 350, y: 250 }, { x: 850, y: 250 })
+		expect(await readShape(page, 'X')).toMatchObject({ x: 600, y: 100 })
+		const kept = await readShape(page, 'C')
+		expect(kept).toMatchObject({ x: 150, y: 150 })
+		expect(kept.parent ?? null).toBeNull()
+	})
+
+	test('A Crew left in place keeps the moved Crew when it still covers it', async ({ page }) => {
+		await seed(page, {
+			shapes: [bar('X', undefined, 100, 100, 300, 200), bar('C', 'X', 150, 150, 100, 40)],
+			settings: { nonOverlap: false, guides: false },
+		})
+		await drag(page, { x: 350, y: 250 }, { x: 360, y: 250 })
+		expect(await readShape(page, 'X')).toMatchObject({ x: 110, y: 100 })
+		expect(await readShape(page, 'C')).toMatchObject({ x: 150, y: 150, parent: 'X' })
+	})
+
+	test('An avatar of a Crew left in place keeps its parent', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				bar('X', undefined, 100, 100, 300, 200),
+				bar('C', 'X', 150, 150, 200, 100),
+				avatar('V', 160, 160, { parent: 'C' }),
+			],
+			settings: { nonOverlap: false, guides: false },
+		})
+		await drag(page, { x: 380, y: 280 }, { x: 880, y: 280 })
+		expect(await readShape(page, 'X')).toMatchObject({ x: 600, y: 100 })
+		expect(await readShape(page, 'V')).toMatchObject({ x: 160, y: 160, parent: 'C' })
+		expect((await readShape(page, 'C')).parent ?? null).toBeNull()
+	})
+
+	test('A Forum left in place takes the container below it', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 600, 500),
+				{ id: 'O', kind: 'forumMarket', parent: 'A', x: 150, y: 150, w: 300, h: 300 },
+				{ id: 'I', kind: 'forumRegional', parent: 'O', x: 300, y: 250, w: 100, h: 100 },
+			],
+			settings: { nonOverlap: false, guides: false },
+		})
+		await drag(page, { x: 200, y: 420 }, { x: 450, y: 420 })
+		expect(await readShape(page, 'O')).toMatchObject({ x: 400, y: 150 })
+		expect(await readShape(page, 'I')).toMatchObject({ x: 300, y: 250, parent: 'A' })
+	})
+
+	test('The detached parent is undone with the move', async ({ page }) => {
+		await seed(page, {
+			shapes: [bar('X', undefined, 100, 100, 300, 200), bar('C', 'X', 150, 150, 100, 40)],
+			settings: { nonOverlap: false, guides: false },
+		})
+		await drag(page, { x: 350, y: 250 }, { x: 850, y: 250 })
+		expect((await readShape(page, 'C')).parent ?? null).toBeNull()
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		await undo(page)
+		expect(await readShape(page, 'X')).toMatchObject({ x: 100, y: 100 })
+		expect(await readShape(page, 'C')).toMatchObject({ x: 150, y: 150, parent: 'X' })
+		await redo(page)
+		expect(await readShape(page, 'X')).toMatchObject({ x: 600, y: 100 })
+		expect((await readShape(page, 'C')).parent ?? null).toBeNull()
+	})
 })

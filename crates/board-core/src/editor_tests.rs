@@ -5196,6 +5196,199 @@ fn the_arrow_keys_recompute_the_parent() {
     assert_eq!(pos(&e, "C"), (200.0, 200.0));
 }
 
+// ---------------------------------------------------------------- crews stay on move
+
+/// A Crew bar `X` (100, 100, 600, 200) holding the avatar `V` and the inner Crew bar `C` at
+/// (300, 150, 200, 40), and a free bar `F` at (100, 700, 100, 40) far below. The press point
+/// (150, 250) lies on `X` alone.
+fn crew_over_crew() -> Editor {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("X", "crewBar", None, (100.0, 100.0, 600.0, 200.0)),
+            shape("V", "avatar", Some("X"), (120.0, 110.0, 20.0, 20.0)),
+            shape("C", "crewBar", Some("X"), (300.0, 150.0, 200.0, 40.0)),
+            shape("F", "crewBar", None, (100.0, 700.0, 100.0, 40.0)),
+        ],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    e
+}
+
+fn parent_of<'a>(e: &'a Editor, s: &str) -> Option<&'a str> {
+    get(e, s).parent.as_ref().map(|p| p.0.as_str())
+}
+
+#[test]
+fn a_drag_of_a_crew_detaches_the_inner_crew_in_the_same_step() {
+    let mut e = crew_over_crew();
+    down(&mut e, 150.0, 250.0, mods());
+    mv(&mut e, 1150.0, 250.0);
+    up(&mut e, 1150.0, 250.0);
+    assert_eq!(pos(&e, "X"), (1100.0, 100.0));
+    assert_eq!(pos(&e, "V"), (1120.0, 110.0));
+    assert_eq!(pos(&e, "C"), (300.0, 150.0));
+    assert_eq!(parent_of(&e, "C"), None);
+    assert_eq!(e.undo_count(), 1);
+
+    key(&mut e, "z", accel());
+    assert_eq!(pos(&e, "X"), (100.0, 100.0));
+    assert_eq!(pos(&e, "C"), (300.0, 150.0));
+    assert_eq!(parent_of(&e, "C"), Some("X"));
+
+    key(&mut e, "z", accel());
+    assert_eq!(e.undo_count(), 0);
+}
+
+#[test]
+fn redo_of_a_drag_of_a_crew_detaches_the_inner_crew_again() {
+    let mut e = crew_over_crew();
+    down(&mut e, 150.0, 250.0, mods());
+    mv(&mut e, 1150.0, 250.0);
+    up(&mut e, 1150.0, 250.0);
+    key(&mut e, "z", accel());
+    key(
+        &mut e,
+        "z",
+        Mods {
+            accel: true,
+            shift: true,
+            ..Mods::default()
+        },
+    );
+    assert_eq!(pos(&e, "X"), (1100.0, 100.0));
+    assert_eq!(pos(&e, "C"), (300.0, 150.0));
+    assert_eq!(parent_of(&e, "C"), None);
+}
+
+#[test]
+fn a_nudge_of_a_crew_leaves_the_inner_crew() {
+    let mut e = crew_over_crew();
+    click(&mut e, 150.0, 250.0);
+    assert_eq!(sel(&e), ["X"]);
+    for _ in 0..3 {
+        key(&mut e, "ArrowRight", mods());
+    }
+    assert_eq!(pos(&e, "X"), (103.0, 100.0));
+    assert_eq!(pos(&e, "V"), (123.0, 110.0));
+    assert_eq!(pos(&e, "C"), (300.0, 150.0));
+    assert_eq!(e.undo_count(), 3);
+    // X still covers the center of C: C keeps it as parent.
+    assert_eq!(parent_of(&e, "C"), Some("X"));
+}
+
+#[test]
+fn a_big_nudge_of_a_crew_detaches_the_inner_crew_in_the_step_of_the_press() {
+    // The center of C is (355, 170): after five presses X (50 to 350) no longer covers it.
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("X", "crewBar", None, (100.0, 100.0, 300.0, 200.0)),
+            shape("C", "crewBar", Some("X"), (330.0, 150.0, 50.0, 40.0)),
+        ],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    click(&mut e, 150.0, 250.0);
+    for _ in 0..4 {
+        key(&mut e, "ArrowLeft", shift());
+    }
+    assert_eq!(pos(&e, "X"), (60.0, 100.0));
+    assert_eq!(parent_of(&e, "C"), Some("X"));
+    key(&mut e, "ArrowLeft", shift());
+    assert_eq!(pos(&e, "X"), (50.0, 100.0));
+    assert_eq!(pos(&e, "C"), (330.0, 150.0));
+    assert_eq!(parent_of(&e, "C"), None);
+    assert_eq!(e.undo_count(), 5);
+    key(&mut e, "z", accel());
+    assert_eq!(pos(&e, "X"), (60.0, 100.0));
+    assert_eq!(parent_of(&e, "C"), Some("X"));
+    key(
+        &mut e,
+        "z",
+        Mods {
+            accel: true,
+            shift: true,
+            ..Mods::default()
+        },
+    );
+    assert_eq!(parent_of(&e, "C"), None);
+}
+
+#[test]
+fn a_zero_move_detaches_nothing_and_records_nothing() {
+    let mut e = crew_over_crew();
+    down(&mut e, 150.0, 250.0, mods());
+    mv(&mut e, 1150.0, 250.0);
+    mv(&mut e, 150.0, 250.0);
+    up(&mut e, 150.0, 250.0);
+    assert_eq!(pos(&e, "X"), (100.0, 100.0));
+    assert_eq!(parent_of(&e, "C"), Some("X"));
+    assert_eq!(e.undo_count(), 0);
+}
+
+#[test]
+fn escape_detaches_nothing() {
+    let mut e = crew_over_crew();
+    down(&mut e, 150.0, 250.0, mods());
+    mv(&mut e, 1150.0, 250.0);
+    key(&mut e, "Escape", mods());
+    up(&mut e, 1150.0, 250.0);
+    assert_eq!(pos(&e, "X"), (100.0, 100.0));
+    assert_eq!(pos(&e, "V"), (120.0, 110.0));
+    assert_eq!(pos(&e, "C"), (300.0, 150.0));
+    assert_eq!(parent_of(&e, "C"), Some("X"));
+    assert_eq!(e.undo_count(), 0);
+}
+
+#[test]
+fn an_alignment_of_a_crew_leaves_the_inner_crew_and_detaches_it_in_one_step() {
+    let mut e = crew_over_crew();
+    click(&mut e, 150.0, 720.0);
+    down(&mut e, 150.0, 250.0, shift());
+    up(&mut e, 150.0, 250.0);
+    assert_eq!(sel(&e), ["F", "X"]);
+    compose(&mut e, ComposeCommand::AlignTop);
+    assert_eq!(pos(&e, "X"), (100.0, 700.0));
+    assert_eq!(pos(&e, "V"), (120.0, 710.0));
+    assert_eq!(pos(&e, "C"), (300.0, 150.0));
+    assert_eq!(parent_of(&e, "C"), None);
+    assert_eq!(e.undo_count(), 1);
+
+    key(&mut e, "z", accel());
+    assert_eq!(pos(&e, "X"), (100.0, 100.0));
+    assert_eq!(parent_of(&e, "C"), Some("X"));
+    key(
+        &mut e,
+        "z",
+        Mods {
+            accel: true,
+            shift: true,
+            ..Mods::default()
+        },
+    );
+    assert_eq!(parent_of(&e, "C"), None);
+    assert_eq!(pos(&e, "C"), (300.0, 150.0));
+}
+
+#[test]
+fn a_crew_and_its_inner_crew_both_selected_are_aligned_on_their_own() {
+    let mut e = crew_over_crew();
+    click(&mut e, 150.0, 720.0);
+    down(&mut e, 150.0, 250.0, shift());
+    up(&mut e, 150.0, 250.0);
+    down(&mut e, 350.0, 170.0, shift());
+    up(&mut e, 350.0, 170.0);
+    assert_eq!(sel(&e), ["F", "X", "C"]);
+    compose(&mut e, ComposeCommand::AlignLeft);
+    assert_eq!(pos(&e, "X"), (100.0, 100.0));
+    assert_eq!(pos(&e, "C"), (100.0, 150.0));
+    assert_eq!(pos(&e, "V"), (120.0, 110.0));
+    // Neither is carried by the other: C keeps X as parent (X did not move).
+    assert_eq!(parent_of(&e, "C"), Some("X"));
+}
+
 // ---------------------------------------------------------------- the paste cascade
 
 /// Pastes a fragment at a screen point, as the page relays a paste.

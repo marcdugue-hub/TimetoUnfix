@@ -4,6 +4,7 @@ import { SYSTEM_STACK } from '../src/app/text/fonts'
 import type { Document, Group, Shape } from '../src/core-pkg/board'
 import {
 	armTool,
+	avatar,
 	BASES_ONLY,
 	bar,
 	base,
@@ -2468,5 +2469,62 @@ test.describe('The snap of a marker to 64 by 64 is part of the step of its gestu
 		expect(await markerOf(page, 'E')).toBe(false)
 		await redo(page)
 		expect(await readShape(page, 'E')).toMatchObject({ x: 108, y: 268, w: 64, h: 64 })
+	})
+})
+
+test.describe('Leaving a Crew or a Forum in place is part of the step of the move', () => {
+	const SETTINGS = { nonOverlap: false, guides: false }
+	const PAIR: Document = {
+		shapes: [bar('X', undefined, 100, 100, 300, 200), bar('C', 'X', 150, 150, 100, 40)],
+		settings: SETTINGS,
+	}
+
+	test('Undo of a drag gives the inner Crew its parent back', async ({ page }) => {
+		await seed(page, PAIR)
+		await drag(page, { x: 350, y: 250 }, { x: 850, y: 250 })
+		expect((await readShape(page, 'C')).parent ?? null).toBeNull()
+		await undo(page)
+		expect(await readShape(page, 'X')).toMatchObject({ x: 100, y: 100 })
+		expect(await readShape(page, 'C')).toMatchObject({ x: 150, y: 150, parent: 'X' })
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 1 })
+	})
+
+	test('Redo of a drag detaches the inner Crew again', async ({ page }) => {
+		await seed(page, PAIR)
+		await drag(page, { x: 350, y: 250 }, { x: 850, y: 250 })
+		await undo(page)
+		await redo(page)
+		expect(await readShape(page, 'X')).toMatchObject({ x: 600, y: 100 })
+		const kept = await readShape(page, 'C')
+		expect(kept).toMatchObject({ x: 150, y: 150 })
+		expect(kept.parent ?? null).toBeNull()
+	})
+
+	test('Undo of an arrow key press gives the parent back', async ({ page }) => {
+		await seed(page, {
+			shapes: [bar('X', undefined, 100, 100, 300, 200), bar('C', 'X', 385, 150, 20, 40)],
+			settings: SETTINGS,
+		})
+		await click(page, { x: 150, y: 250 })
+		await page.keyboard.press('Shift+ArrowLeft')
+		expect(await readShape(page, 'X')).toMatchObject({ x: 90, y: 100 })
+		expect((await readShape(page, 'C')).parent ?? null).toBeNull()
+		await undo(page)
+		expect(await readShape(page, 'X')).toMatchObject({ x: 100, y: 100 })
+		expect(await readShape(page, 'C')).toMatchObject({ x: 385, y: 150, parent: 'X' })
+	})
+
+	test('A drag that detaches nothing is one step', async ({ page }) => {
+		await seed(page, {
+			shapes: [bar('X', undefined, 100, 100, 300, 200), avatar('V', 120, 120, { parent: 'X' })],
+			settings: SETTINGS,
+		})
+		await drag(page, { x: 350, y: 250 }, { x: 410, y: 250 })
+		expect(await readShape(page, 'V')).toMatchObject({ x: 180, y: 120 })
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		await undo(page)
+		expect(await readShape(page, 'X')).toMatchObject({ x: 100, y: 100 })
+		expect(await readShape(page, 'V')).toMatchObject({ x: 120, y: 120, parent: 'X' })
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 1 })
 	})
 })
