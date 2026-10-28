@@ -15,11 +15,15 @@ import {
 	markerOf,
 	nameBoxOf,
 	openEditor,
+	openFile,
 	outlineOf,
 	part,
 	postIt,
+	readDocument,
 	readShape,
 	readShapes,
+	readTtufx,
+	saveFile,
 	seed,
 	selectedIds,
 	toScreen,
@@ -565,5 +569,74 @@ test.describe('Kinds are drawn from their definition', () => {
 		expect(created?.kind).toBe('text')
 		expect(created?.w).toBe(200)
 		expect(created?.h).toBeCloseTo(20.8, 1)
+	})
+})
+
+test.describe('A definition says whether a kind is a Crew or a Forum for the carrying rule', () => {
+	const CREWS = [
+		'crewBar',
+		'crewCapability',
+		'crewExperience',
+		'crewFacilitation',
+		'crewGovernance',
+		'crewPartnership',
+		'crewPlatform',
+	]
+	const FORUMS = [
+		'forumBusinessModel',
+		'forumChannel',
+		'forumCustomerJourney',
+		'forumFunctional',
+		'forumMarket',
+		'forumOrganizational',
+		'forumProduct',
+		'forumRegional',
+		'forumSeasonal',
+		'forumTechnological',
+	]
+
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	test('Every Crew and every Forum says it', async ({ page }) => {
+		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
+		expect(kinds).toHaveLength(32)
+		const peers = kinds
+			.filter((d) => d.role.peer)
+			.map((d) => d.key)
+			.sort()
+		expect(peers).toEqual([...CREWS, ...FORUMS].sort())
+		expect(kinds.filter((d) => !d.role.peer)).toHaveLength(15)
+	})
+
+	test('A kind of the class leaves its inner Crews in place', async ({ page }) => {
+		for (const kind of FORUMS) {
+			await seed(page, {
+				shapes: [
+					{ id: 'O', kind, x: 100, y: 100, w: 600, h: 400 },
+					bar('C', 'O', 300, 200, 200, 40),
+				],
+				settings: { nonOverlap: false, guides: false },
+			})
+			await drag(page, { x: 150, y: 450 }, { x: 210, y: 450 })
+			expect(await readShape(page, 'O'), kind).toMatchObject({ x: 160, y: 100 })
+			expect(await readShape(page, 'C'), kind).toMatchObject({ x: 300, y: 200 })
+		}
+	})
+
+	test('The property is not in the file', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{ id: 'O', kind: 'forumMarket', x: 100, y: 100, w: 600, h: 400 },
+				bar('C', 'O', 300, 200, 200, 40),
+			],
+		})
+		const saved = await saveFile(page)
+		const file = readTtufx(saved.bytes)
+		expect(JSON.stringify(file.document)).not.toContain('peer')
+		const opened = await openFile(page, saved.bytes, saved.name)
+		expect((await readDocument(opened)).shapes).toEqual((await readDocument(page)).shapes)
+		expect(JSON.stringify(await readDocument(opened))).not.toContain('peer')
 	})
 })

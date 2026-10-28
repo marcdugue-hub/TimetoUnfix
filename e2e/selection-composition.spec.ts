@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import type { Document, Group, Shape } from '../src/core-pkg/board'
 import {
+	avatar,
 	bar,
 	base,
 	chooseLanguage,
@@ -17,7 +18,9 @@ import {
 	press,
 	pressEscape,
 	readCamera,
+	readHistory,
 	readShape,
+	redo,
 	release,
 	screenBox,
 	seed,
@@ -25,6 +28,7 @@ import {
 	textBox,
 	toScreen,
 	turf,
+	undo,
 	wheel,
 	words,
 } from './helpers'
@@ -859,6 +863,73 @@ test.describe('A Base selected with a member carries that member', () => {
 		expect(await boxOf(page, 'F')).toEqual({ x: 350, y: 500, w: 120, h: 40 })
 		expect(await boxOf(page, 'M')).toEqual({ x: 350, y: 280, w: 100, h: 40 })
 		expect(await boxOf(page, 'A')).toEqual({ x: 300, y: 200, w: 200, h: 200 })
+	})
+
+	/** The free bar F (reference), a Crew bar X with an avatar V and an inner Crew bar C. */
+	const CREW_WITH_INNER = {
+		shapes: [
+			bar('F', undefined, 800, 100, 100, 40),
+			bar('X', undefined, 100, 300, 400, 200),
+			avatar('V', 120, 320, { parent: 'X' }),
+			bar('C', 'X', 250, 400, 100, 40),
+		],
+	}
+
+	test('Aligning a Crew leaves its inner Crew in place', async ({ page }) => {
+		await seed(page, CREW_WITH_INNER)
+		await click(page, { x: 850, y: 120 })
+		await click(page, { x: 450, y: 480 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['F', 'X'])
+		await compose(page, 'alignTop')
+		expect(await boxOf(page, 'X')).toEqual({ x: 100, y: 100, w: 400, h: 200 })
+		expect(await readShape(page, 'V')).toMatchObject({ x: 120, y: 120 })
+		expect(await boxOf(page, 'C')).toEqual({ x: 250, y: 400, w: 100, h: 40 })
+	})
+
+	test('A Crew and its inner Crew both selected are aligned on their own', async ({ page }) => {
+		await seed(page, CREW_WITH_INNER)
+		await click(page, { x: 850, y: 120 })
+		await click(page, { x: 450, y: 480 }, { shift: true })
+		await click(page, { x: 300, y: 420 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['F', 'X', 'C'])
+		await compose(page, 'alignLeft')
+		expect(await boxOf(page, 'X')).toEqual({ x: 800, y: 300, w: 400, h: 200 })
+		expect(await boxOf(page, 'C')).toEqual({ x: 800, y: 400, w: 100, h: 40 })
+		// X carries its avatar, not the inner Crew: the avatar followed X alone.
+		expect(await readShape(page, 'V')).toMatchObject({ x: 820, y: 320 })
+	})
+
+	test('Aligning a Turf still carries its Crew and the inner Crew', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				bar('F', undefined, 800, 100, 100, 40),
+				turf('T', 100, 300, 500, 300),
+				bar('X', 'T', 150, 350, 300, 100),
+				bar('C', 'X', 200, 380, 100, 40),
+			],
+		})
+		await click(page, { x: 850, y: 120 })
+		await click(page, { x: 550, y: 550 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['F', 'T'])
+		await compose(page, 'alignTop')
+		expect(await boxOf(page, 'T')).toEqual({ x: 100, y: 100, w: 500, h: 300 })
+		expect(await boxOf(page, 'X')).toEqual({ x: 150, y: 150, w: 300, h: 100 })
+		expect(await boxOf(page, 'C')).toEqual({ x: 200, y: 180, w: 100, h: 40 })
+	})
+
+	test('A Crew left in place by an alignment is detached in the same step', async ({ page }) => {
+		await seed(page, CREW_WITH_INNER)
+		await click(page, { x: 850, y: 120 })
+		await click(page, { x: 450, y: 480 }, { shift: true })
+		await compose(page, 'alignTop')
+		expect((await readShape(page, 'C')).parent ?? null).toBeNull()
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		await undo(page)
+		expect(await boxOf(page, 'X')).toEqual({ x: 100, y: 300, w: 400, h: 200 })
+		expect(await readShape(page, 'C')).toMatchObject({ y: 400, parent: 'X' })
+		await redo(page)
+		expect((await readShape(page, 'C')).parent ?? null).toBeNull()
+		expect(await boxOf(page, 'X')).toEqual({ x: 100, y: 100, w: 400, h: 200 })
 	})
 })
 
