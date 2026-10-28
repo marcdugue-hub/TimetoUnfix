@@ -12,6 +12,7 @@ import {
 	eventLog,
 	lastPressInDocument,
 	leftOf,
+	makeStar,
 	makeTurf,
 	moveTo,
 	openEditor,
@@ -194,6 +195,25 @@ test.describe('Created shapes take their place in the paint order', () => {
 		expect(await kindsInOrder(page)).toEqual(['turf', 'crewBar'])
 	})
 
+	test('A star goes in front of existing Crews', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				bar('v', undefined, 100, 100, 200, 40),
+				{ id: 'k', kind: 'crewCapability', x: 400, y: 100, w: 136, h: 128 },
+			],
+		})
+		await createShape(page, 'starMaintenance', { x: 800, y: 500 })
+		expect(await kindsInOrder(page)).toEqual(['crewBar', 'crewCapability', 'starMaintenance'])
+	})
+
+	test('A Crew created later stays behind a star', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 's', kind: 'starMaintenance', x: 100, y: 100, w: 28, h: 28 }],
+		})
+		await createShape(page, 'crewCapability', { x: 800, y: 500 })
+		expect(await kindsInOrder(page)).toEqual(['crewCapability', 'starMaintenance'])
+	})
+
 	test('Shapes of the same kind stack in creation order', async ({ page }) => {
 		await seed(page, { shapes: [] })
 		await createShape(page, 'crewBar', { x: 300, y: 300 })
@@ -274,6 +294,18 @@ test.describe('Created shapes have the default size of their kind', () => {
 			expect((await readShapes(page))[0]).toMatchObject({ kind, w, h })
 		})
 	}
+
+	test('A star is created at its default size', async ({ page }) => {
+		for (const [i, kind] of [
+			'starMaintenance',
+			'starImprovement',
+			'starExtension',
+			'starDisruption',
+		].entries()) {
+			const id = await makeStar(page, kind, { x: 500 + i * 80, y: 400 })
+			expect(await readShape(page, id), kind).toMatchObject({ kind, w: 28, h: 28 })
+		}
+	})
 
 	test('Every Turf type has the same default size', async ({ page }) => {
 		for (const kind of ['turfTeamOfTeams', 'turfHouse', 'turfProductArea', 'turfBusinessUnit']) {

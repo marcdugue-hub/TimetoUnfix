@@ -222,6 +222,21 @@ test.describe('Bases do not overlap by default', () => {
 		expect((await readShape(page, 'A')).x).toBeCloseTo(300, 0)
 		await expect(page.getByRole('alert')).toHaveCount(0)
 	})
+
+	test('A star adds nothing to the footprint of its Base', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 200, 200),
+				{ id: 'S', kind: 'starMaintenance', parent: 'A', x: 280, y: 190, w: 28, h: 28 },
+				base('B', 500, 100, 200, 200),
+			],
+		})
+		// The star overhangs the outline of A on the right; A stops when its outline touches B.
+		await drag(page, A_OUTLINE, B_OUTLINE)
+		expect((await readShape(page, 'A')).x).toBeCloseTo(300, 0)
+		expect((await readShape(page, 'S')).x).toBeCloseTo(280 + 200, 0)
+		await expect(page.getByRole('alert')).toHaveCount(0)
+	})
 })
 
 test.describe('The non-overlap rule is a document setting', () => {

@@ -144,6 +144,33 @@ test.describe('Membership of a created shape', () => {
 		expect(made?.parent ?? null).toBeNull()
 	})
 
+	test('A star created on a Crew takes it for parent', async ({ page }) => {
+		await seed(page, {
+			shapes: [base('A', 100, 100, 600, 400), bar('C', 'A', 150, 200, 452, 44)],
+			settings: { nonOverlap: true, guides: false },
+		})
+		await createShape(page, 'starMaintenance', { x: 400, y: 222 })
+		const made = (await ofKind(page, 'starMaintenance'))[0]
+		expect(made?.parent).toBe('C')
+		const before = made?.x ?? 0
+		await drag(page, { x: 200, y: 222 }, { x: 260, y: 222 })
+		expect((await ofKind(page, 'starMaintenance'))[0]?.x).toBe(before + 60)
+	})
+
+	test('A shape created over a star belongs to the container below', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 600, 400),
+				bar('C', 'A', 150, 200, 452, 44),
+				{ id: 'S', kind: 'starMaintenance', parent: 'C', x: 386, y: 208, w: 28, h: 28 },
+			],
+			settings: { nonOverlap: true, guides: false },
+		})
+		await createShape(page, 'avatar', { x: 400, y: 222 })
+		const made = (await ofKind(page, 'avatar'))[0]
+		expect(made?.parent).toBe('C')
+	})
+
 	test('A Base created on another Base is contained by it', async ({ page }) => {
 		await seed(page, { shapes: [base('A', 100, 100, 416, 400)] })
 		await page.getByTestId('non-overlap-switch').click()
@@ -190,6 +217,38 @@ test.describe('The parent of a shape is recomputed when a move ends', () => {
 		})
 		await drag(page, { x: 250, y: 220 }, { x: 900, y: 700 })
 		expect(await parentOf(page, 'C')).toBeNull()
+	})
+
+	test('A star dropped on a Crew bar changes its parent', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 600, 400),
+				bar('C', 'A', 150, 300, 200, 40),
+				{ id: 'S', kind: 'starMaintenance', parent: 'A', x: 500, y: 150, w: 28, h: 28 },
+			],
+			settings: { nonOverlap: false, guides: false },
+		})
+		expect(await parentOf(page, 'S')).toBe('A')
+		await drag(page, { x: 514, y: 164 }, { x: 250, y: 320 })
+		expect(await parentOf(page, 'S')).toBe('C')
+		const before = await readShape(page, 'S')
+		await drag(page, { x: 170, y: 320 }, { x: 230, y: 320 })
+		expect((await readShape(page, 'S')).x).toBe(before.x + 60)
+	})
+
+	test('A star dragged off a Crew bar leaves it', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				bar('C', undefined, 100, 100, 300, 44),
+				{ id: 'S', kind: 'starMaintenance', parent: 'C', x: 200, y: 108, w: 28, h: 28 },
+			],
+			settings: { nonOverlap: false, guides: false },
+		})
+		await drag(page, { x: 214, y: 122 }, { x: 800, y: 500 })
+		expect(await parentOf(page, 'S')).toBeNull()
+		const moved = await readShape(page, 'S')
+		await drag(page, { x: 120, y: 122 }, { x: 180, y: 122 })
+		expect(await readShape(page, 'S')).toMatchObject({ x: moved.x, y: moved.y })
 	})
 
 	test('A Post-it dropped on a container keeps no parent', async ({ page }) => {
