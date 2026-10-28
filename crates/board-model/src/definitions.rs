@@ -32,13 +32,27 @@ pub struct Role {
     /// A parent may be given to it (every kind but the Post-it).
     pub contained: bool,
     pub hit: HitArea,
+    /// A Crew or a Forum: a kind that neither carries a Crew or a Forum nor is carried by one
+    /// when it is moved (crews-stay-on-move, design D1). Data of the table, never written in a
+    /// document.
+    pub peer: bool,
 }
 
-/// The role of a container that is itself contained: a Base, the Turf, a Crew or a Forum.
+/// The role of a container that is itself contained: the Turf.
 const CONTAINER: Role = Role {
     contains: true,
     contained: true,
     hit: HitArea::Surface,
+    peer: false,
+};
+
+/// The role of a Crew or a Forum: a container like the Turf, and a peer for the carrying rule
+/// ("a Crew or a Forum does not carry Crews or Forums", crews-stay-on-move).
+const PEER: Role = Role {
+    contains: true,
+    contained: true,
+    hit: HitArea::Surface,
+    peer: true,
 };
 
 /// The role of a contained shape that contains nothing: the avatar and the free text.
@@ -46,6 +60,7 @@ const CONTAINED: Role = Role {
     contains: false,
     contained: true,
     hit: HitArea::Surface,
+    peer: false,
 };
 
 /// The role of a Base: a container hit by its closed outline (V8, `unfix/02-lire-le-schema.md`).
@@ -53,6 +68,7 @@ const BASE: Role = Role {
     contains: true,
     contained: true,
     hit: HitArea::Outline,
+    peer: false,
 };
 
 /// The role of the Post-it: the only kind that neither contains nor is contained.
@@ -60,6 +76,7 @@ const FREE: Role = Role {
     contains: false,
     contained: false,
     hit: HitArea::Surface,
+    peer: false,
 };
 
 /// The group of the palette a kind belongs to. Pure data: no rule reads it.
@@ -476,7 +493,7 @@ const fn forum(
         family: Family::Forum,
         in_palette: true,
         legacy: false,
-        role: CONTAINER,
+        role: PEER,
         primitive: Primitive::RoundedRect { radius: BAR_RADIUS },
         layer: 30,
         default_size: Size { w: 143.0, h: 226.0 },
@@ -517,7 +534,7 @@ const fn bar(
         family: Family::Crew,
         in_palette: true,
         legacy: false,
-        role: CONTAINER,
+        role: PEER,
         primitive: Primitive::RoundedRect { radius: BAR_RADIUS },
         layer,
         default_size: Size { w: 452.0, h: 44.0 },
@@ -558,7 +575,7 @@ const fn vertical(
         family: Family::Crew,
         in_palette: true,
         legacy: false,
-        role: CONTAINER,
+        role: PEER,
         primitive: Primitive::RoundedRect { radius: BAR_RADIUS },
         layer: 70,
         default_size: Size { w: 56.0, h: 266.0 },
@@ -882,7 +899,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         family: Family::Crew,
         in_palette: true,
         legacy: false,
-        role: CONTAINER,
+        role: PEER,
         primitive: Primitive::RoundedRect {
             radius: BLOCK_RADIUS,
         },
@@ -1366,6 +1383,23 @@ mod tests {
     }
 
     #[test]
+    fn only_crews_and_forums_are_peers() {
+        // The seven Crews and the ten Forums say it (crews-stay-on-move, design D1); the four
+        // Bases, the five Turfs, the four avatars, the Post-it and the free text do not.
+        let peers: Vec<&str> = DEFINITIONS
+            .iter()
+            .filter(|d| d.role.peer)
+            .map(|d| d.key)
+            .collect();
+        assert_eq!(peers.len(), 17);
+        for d in DEFINITIONS {
+            let expected = matches!(d.family, Family::Forum | Family::Crew);
+            assert_eq!(d.role.peer, expected, "{}", d.key);
+        }
+        assert_eq!(DEFINITIONS.iter().filter(|d| !d.role.peer).count(), 15);
+    }
+
+    #[test]
     fn every_kind_but_the_post_it_can_be_contained() {
         for d in DEFINITIONS {
             assert_eq!(d.role.contained, d.key != "postIt", "{}", d.key);
@@ -1706,7 +1740,8 @@ mod tests {
             Role {
                 contains: false,
                 contained: true,
-                hit: HitArea::Surface
+                hit: HitArea::Surface,
+                peer: false
             }
         );
         assert_eq!(d.primitive, Primitive::Rect);
@@ -1891,7 +1926,8 @@ mod tests {
                 Role {
                     contains: false,
                     contained: true,
-                    hit: HitArea::Surface
+                    hit: HitArea::Surface,
+                    peer: false
                 },
                 "{key}"
             );

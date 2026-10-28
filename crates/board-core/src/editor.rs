@@ -21,7 +21,8 @@ use crate::guides;
 use crate::history::{Entry, History};
 use crate::input::{Input, Mods};
 use crate::membership::{
-    base_owner, closure, contained, effective_role, is_marker, parent_for as parent_at,
+    base_owner, carried_by, closure, contained, effective_role, is_marker, left_behind,
+    parent_for as parent_at,
 };
 use crate::resize::Handle;
 use crate::rotation;
@@ -149,6 +150,10 @@ struct Translating {
     /// The moved shapes as they were when the drag started.
     snapshot: Vec<Shape>,
     moving: BTreeSet<ShapeId>,
+    /// The Crews and Forums a moved Crew or Forum leaves in place, as they were at the press: they
+    /// do not move, but their parent is recomputed when the move ends and the change belongs to
+    /// its undo step (crews-stay-on-move, design D3).
+    stay: Vec<Shape>,
     /// Built on the first move that needs the non-overlap rule.
     clamp: Option<TranslateClamp>,
     /// Offset currently applied to the moving shapes.
@@ -1011,7 +1016,7 @@ impl Editor {
                 // The parents are recomputed before the entry is built, so the change of parent
                 // belongs to the undo step of the move (nested-containment, design D3.2).
                 self.reparent_after_move(&t);
-                let entry = Entry::between(&t.snapshot, &self.doc);
+                let entry = self.move_entry(&t);
                 self.history.record(entry);
             }
             // The drop of a duplicate drag is one step with its insertion (design D3).
@@ -1085,7 +1090,7 @@ impl Editor {
         let copied = p.duplicate.clone()?;
         let inserted = self.insert_copies_of(&copied, &copying::Anchor::Offset(0.0, 0.0))?;
         Some(Duplicating {
-            translating: self.start_translating(p.press_doc),
+            translating: self.start_translating_copies(p.press_doc),
             ids: inserted.ids,
             document: inserted.document,
             selection: p.before.clone(),
@@ -1121,13 +1126,36 @@ impl Editor {
     /// The selected shapes, closed under descent: every shape they contain, at every depth, in
     /// paint order (nested-containment, design D4). A container moved with them carries them all
     /// by the same offset, and a deletion takes the whole subtree.
-    fn moving_set(&self) -> BTreeSet<ShapeId> {
+    fn doomed_set(&self) -> BTreeSet<ShapeId> {
         let selected: BTreeSet<ShapeId> = self.selection.iter().cloned().collect();
         closure(&self.doc, &selected)
     }
 
+    /// The shapes a move of the selection moves: the selected shapes, always, and what each
+    /// carries. A Crew or a Forum leaves the Crews and Forums it holds in place (crews-stay-on-move,
+    /// design D2); a Turf and a Base carry their whole subtree.
+    fn moving_set(&self) -> BTreeSet<ShapeId> {
+        let selected: BTreeSet<ShapeId> = self.selection.iter().cloned().collect();
+        carried_by(&self.doc, &selected)
+    }
+
     fn start_translating(&self, press_doc: Pt) -> Translating {
-        let moving = self.moving_set();
+        self.translating_of(press_doc, false)
+    }
+
+    /// The drag of a duplicate: a copy carries its whole subtree, whatever the kind of the shape
+    /// (crews-stay-on-move: duplicate, copy and paste are not concerned by the rule).
+    fn start_translating_copies(&self, press_doc: Pt) -> Translating {
+        self.translating_of(press_doc, true)
+    }
+
+    fn translating_of(&self, press_doc: Pt, whole: bool) -> Translating {
+        let selected: BTreeSet<ShapeId> = self.selection.iter().cloned().collect();
+        let (moving, left) = if whole {
+            (closure(&self.doc, &selected), BTreeSet::new())
+        } else {
+            (self.moving_set(), left_behind(&self.doc, &selected))
+        };
         let snapshot = self
             .doc
             .shapes
@@ -1135,10 +1163,18 @@ impl Editor {
             .filter(|s| moving.contains(&s.id))
             .cloned()
             .collect();
+        let stay = self
+            .doc
+            .shapes
+            .iter()
+            .filter(|s| left.contains(&s.id))
+            .cloned()
+            .collect();
         Translating {
             press_doc,
             snapshot,
             moving,
+            stay,
             clamp: None,
             accepted: pt(0.0, 0.0),
             guides: Vec::new(),
@@ -1174,7 +1210,7 @@ impl Editor {
         t.accepted = next;
         self.apply_offset(&t);
         self.reparent_after_move(&t);
-        let entry = Entry::between(&t.snapshot, &self.doc);
+        let entry = self.move_entry(&t);
         self.history.record(entry);
     }
 
@@ -1315,7 +1351,9 @@ impl Editor {
 
     /// After the move, every moved shape whose parent did not move with it takes the parent its
     /// place gives; a shape whose parent moved with it keeps that parent (nested-containment,
-    /// design D3.2). A kind that cannot be contained (the Post-it) never gets a parent.
+    /// design D3.2). A kind that cannot be contained (the Post-it) never gets a parent. The Crews
+    /// and Forums the move left in place lose the parent that moved away the same way, unless
+    /// the move changed nothing (crews-stay-on-move, design D3).
     fn reparent_after_move(&mut self, t: &Translating) {
         for snapshot in &t.snapshot {
             if snapshot
@@ -1325,24 +1363,41 @@ impl Editor {
             {
                 continue;
             }
-            let Some(shape) = self.doc.find(&snapshot.id).cloned() else {
-                continue;
-            };
-            if !contained(&shape) {
-                continue;
-            }
-            let Some(index) = self.doc.shapes.iter().position(|s| s.id == shape.id) else {
-                continue;
-            };
-            let center = pt(shape.x + shape.w / 2.0, shape.y + shape.h / 2.0);
-            let parent = parent_at(&self.doc, index, center);
-            if parent != shape.parent
-                && let Some(slot) = self.doc.find_mut(&shape.id)
-            {
-                slot.parent = parent;
-                self.dirty.insert(shape.id.clone());
+            self.reparent(&snapshot.id);
+        }
+        if t.accepted != pt(0.0, 0.0) {
+            for stay in &t.stay {
+                self.reparent(&stay.id);
             }
         }
+    }
+
+    /// Gives a shape the parent its place gives, by the rule of "Membership of a created shape".
+    pub(super) fn reparent(&mut self, id: &ShapeId) {
+        let Some(shape) = self.doc.find(id).cloned() else {
+            return;
+        };
+        if !contained(&shape) {
+            return;
+        }
+        let Some(index) = self.doc.shapes.iter().position(|s| s.id == shape.id) else {
+            return;
+        };
+        let center = pt(shape.x + shape.w / 2.0, shape.y + shape.h / 2.0);
+        let parent = parent_at(&self.doc, index, center);
+        if parent != shape.parent
+            && let Some(slot) = self.doc.find_mut(&shape.id)
+        {
+            slot.parent = parent;
+            self.dirty.insert(shape.id.clone());
+        }
+    }
+
+    /// The history entry of a move: the moved shapes and the ones it left in place, so that the
+    /// new parents are part of the same step.
+    fn move_entry(&self, t: &Translating) -> Entry {
+        let before: Vec<Shape> = t.snapshot.iter().chain(&t.stay).cloned().collect();
+        Entry::between(&before, &self.doc)
     }
 
     fn apply_offset(&mut self, t: &Translating) {

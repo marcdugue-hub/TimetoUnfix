@@ -93,7 +93,7 @@ impl Editor {
     /// The operations go from the highest index to the lowest, so that every recorded index is
     /// valid when its undo runs (the lowest comes back first).
     pub(super) fn delete_selection(&mut self) {
-        let doomed = self.moving_set();
+        let doomed = self.doomed_set();
         if doomed.is_empty() {
             return;
         }

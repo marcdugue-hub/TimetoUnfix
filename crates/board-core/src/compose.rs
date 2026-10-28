@@ -10,7 +10,7 @@ use board_model::{Document, Shape, ShapeId, definition};
 
 use crate::groups::{self, Unit};
 use crate::input::{ComposeCommand, TextMin};
-use crate::membership::{contains, descendants_of, minimum_size};
+use crate::membership::{carried_descendants, contains, minimum_size};
 use crate::resize::Rect;
 
 /// One unit of the composition, with the shapes it holds, its box before the command and the box
@@ -69,9 +69,11 @@ fn box_of_ids(doc: &Document, ids: &[ShapeId]) -> Option<Rect> {
     })
 }
 
-/// Everything a selected container contains, at every depth: those shapes are carried by their
-/// container and never aligned or resized on their own, so they are neither a reference nor a
-/// target (design D5; nested-containment, design D4).
+/// Everything a selected shape carries when it moves, below it: those shapes are carried by
+/// their container and never aligned or resized on their own, so they are neither a reference
+/// nor a target (design D5; nested-containment, design D4). A Crew or a Forum does not carry the
+/// Crews and Forums it holds: one of them that is selected is a unit of its own, like any selected
+/// shape that is not carried through a Base or a Turf (crews-stay-on-move, design D6).
 fn carried(doc: &Document, selection: &[ShapeId]) -> BTreeSet<ShapeId> {
     let mut ids = BTreeSet::new();
     for id in selection {
@@ -79,7 +81,7 @@ fn carried(doc: &Document, selection: &[ShapeId]) -> BTreeSet<ShapeId> {
             continue;
         };
         if contains(s) {
-            ids.extend(descendants_of(doc, &s.id).map(|m| m.id.clone()));
+            ids.extend(carried_descendants(doc, &s.id));
         }
     }
     ids

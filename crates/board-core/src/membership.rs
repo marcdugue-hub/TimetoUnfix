@@ -25,6 +25,7 @@ pub fn role_of(shape: &Shape) -> Role {
             contains: false,
             contained: false,
             hit: HitArea::Surface,
+            peer: false,
         },
         |d| d.role,
     )
@@ -51,6 +52,7 @@ pub fn effective_role(shape: &Shape) -> Role {
             contains: false,
             contained: true,
             hit: HitArea::Outline,
+            peer: false,
         }
     } else {
         role_of(shape)
@@ -148,6 +150,80 @@ pub fn closure(doc: &Document, ids: &BTreeSet<ShapeId>) -> BTreeSet<ShapeId> {
         out.extend(descendants_of(doc, id).map(|s| s.id.clone()));
     }
     out
+}
+
+/// What a moved shape carries and what it leaves in place (crews-stay-on-move, design D2): its
+/// descendants from the top, where a Crew or a Forum cuts every Crew and Forum below it, with the
+/// whole subtree of each. A Turf, a Base and the others cut nothing. The cut is by the root, at any
+/// depth: below a Turf that a Forum holds, a Crew still stays.
+struct Walk {
+    /// Every descendant the root carries.
+    carried: BTreeSet<ShapeId>,
+    /// The tops of the cut subtrees: the Crews and Forums left in place, whose parent is carried.
+    cut: BTreeSet<ShapeId>,
+}
+
+fn walk(doc: &Document, root: &ShapeId) -> Walk {
+    let mut out = Walk {
+        carried: BTreeSet::new(),
+        cut: BTreeSet::new(),
+    };
+    let index = index_of(doc);
+    let Some(&start) = index.get(root) else {
+        return out;
+    };
+    let children = children_index(doc, &index);
+    let root_is_peer = effective_role(&doc.shapes[start]).peer;
+    let mut seen: BTreeSet<usize> = BTreeSet::from([start]);
+    let mut stack = vec![start];
+    while let Some(at) = stack.pop() {
+        for &child in children.get(&at).map(Vec::as_slice).unwrap_or_default() {
+            // The visited set keeps the walk finite on a hand-edited file with a cycle.
+            if !seen.insert(child) {
+                continue;
+            }
+            let shape = &doc.shapes[child];
+            if root_is_peer && effective_role(shape).peer {
+                out.cut.insert(shape.id.clone());
+            } else {
+                out.carried.insert(shape.id.clone());
+                stack.push(child);
+            }
+        }
+    }
+    out
+}
+
+/// The shapes a moved shape carries, below it: its descendants, except the Crews and Forums that
+/// a Crew or a Forum leaves in place and everything those hold.
+pub fn carried_descendants(doc: &Document, root: &ShapeId) -> BTreeSet<ShapeId> {
+    walk(doc, root).carried
+}
+
+/// The shapes that move when `roots` move: the roots that exist (a selected shape always moves)
+/// and what each carries, the union over every root (crews-stay-on-move, design D2). A Base or a
+/// Turf root carries its whole subtree, so a Crew selected with its Base is carried by the Base.
+pub fn carried_by(doc: &Document, roots: &BTreeSet<ShapeId>) -> BTreeSet<ShapeId> {
+    let mut out: BTreeSet<ShapeId> = BTreeSet::new();
+    for root in roots {
+        if doc.find(root).is_some() {
+            out.insert(root.clone());
+            out.extend(walk(doc, root).carried);
+        }
+    }
+    out
+}
+
+/// The Crews and Forums that a move of `roots` leaves in place: the tops of the subtrees the roots
+/// cut, that no root carries and that are not moved themselves (design D3). Their parent is a
+/// shape that moved, so it is the only stale parent of the move.
+pub fn left_behind(doc: &Document, roots: &BTreeSet<ShapeId>) -> BTreeSet<ShapeId> {
+    let moved = carried_by(doc, roots);
+    roots
+        .iter()
+        .flat_map(|root| walk(doc, root).cut)
+        .filter(|id| !moved.contains(id))
+        .collect()
 }
 
 /// Recomputes the parent of every shape that can be contained from the place it holds, from the
@@ -466,6 +542,165 @@ mod tests {
         assert!(!contains(avatar) && contained(avatar));
         let post_it = doc.find(&id("P")).unwrap();
         assert!(!contains(post_it) && !contained(post_it));
+    }
+
+    // ------------------------------------------------- the carried set (crews-stay-on-move)
+
+    fn set(ids: &[&str]) -> BTreeSet<ShapeId> {
+        ids.iter().map(|s| id(s)).collect()
+    }
+
+    fn names(set: &BTreeSet<ShapeId>) -> Vec<String> {
+        set.iter().map(|s| s.0.clone()).collect()
+    }
+
+    /// The Crew bar X holds the free text F, the avatar V and the inner Crew bar C; C holds the
+    /// avatar W and the inner Crew bar D, which holds the avatar U.
+    fn crews() -> Document {
+        Document {
+            shapes: vec![
+                shape("X", "crewBar", None, (0.0, 0.0, 600.0, 200.0)),
+                shape("F", "text", Some("X"), (10.0, 10.0, 40.0, 20.0)),
+                shape("V", "avatar", Some("X"), (60.0, 10.0, 20.0, 20.0)),
+                shape("C", "crewBar", Some("X"), (100.0, 50.0, 400.0, 120.0)),
+                shape("W", "avatar", Some("C"), (110.0, 60.0, 20.0, 20.0)),
+                shape("D", "crewBar", Some("C"), (200.0, 90.0, 200.0, 60.0)),
+                shape("U", "avatar", Some("D"), (210.0, 100.0, 20.0, 20.0)),
+            ],
+            settings: Settings::default(),
+            ..Document::default()
+        }
+    }
+
+    #[test]
+    fn a_crew_does_not_carry_its_inner_crew() {
+        let doc = crews();
+        let moved = carried_by(&doc, &set(&["X"]));
+        assert_eq!(names(&moved), ["F", "V", "X"]);
+        // What the inner Crew holds stays with it.
+        assert!(!moved.contains(&id("W")) && !moved.contains(&id("U")));
+    }
+
+    #[test]
+    fn a_forum_does_not_carry_its_inner_forum_nor_its_inner_crew() {
+        let doc = Document {
+            shapes: vec![
+                shape("O", "forumMarket", None, (0.0, 0.0, 600.0, 400.0)),
+                shape("V", "avatar", Some("O"), (10.0, 10.0, 20.0, 20.0)),
+                shape("I", "forumRegional", Some("O"), (50.0, 50.0, 200.0, 200.0)),
+                shape("C", "crewBar", Some("O"), (300.0, 50.0, 200.0, 40.0)),
+            ],
+            settings: Settings::default(),
+            ..Document::default()
+        };
+        assert_eq!(names(&carried_by(&doc, &set(&["O"]))), ["O", "V"]);
+        // And a Crew does not carry a Forum.
+        let doc = Document {
+            shapes: vec![
+                shape("C", "crewBar", None, (0.0, 0.0, 600.0, 400.0)),
+                shape("I", "forumRegional", Some("C"), (50.0, 50.0, 200.0, 200.0)),
+            ],
+            settings: Settings::default(),
+            ..Document::default()
+        };
+        assert_eq!(names(&carried_by(&doc, &set(&["C"]))), ["C"]);
+    }
+
+    #[test]
+    fn what_an_inner_crew_holds_is_not_carried() {
+        let doc = crews();
+        let moved = carried_by(&doc, &set(&["X"]));
+        for held in ["W", "D", "U"] {
+            assert!(!moved.contains(&id(held)), "{held}");
+        }
+    }
+
+    #[test]
+    fn a_forum_carries_its_turf_but_not_the_crew_below_the_turf() {
+        let doc = Document {
+            shapes: vec![
+                shape("O", "forumMarket", None, (0.0, 0.0, 600.0, 400.0)),
+                shape("T", "turf", Some("O"), (20.0, 20.0, 400.0, 200.0)),
+                shape("V", "avatar", Some("T"), (30.0, 30.0, 20.0, 20.0)),
+                shape("C", "crewBar", Some("T"), (60.0, 60.0, 200.0, 40.0)),
+                shape("W", "avatar", Some("C"), (70.0, 65.0, 20.0, 20.0)),
+            ],
+            settings: Settings::default(),
+            ..Document::default()
+        };
+        assert_eq!(names(&carried_by(&doc, &set(&["O"]))), ["O", "T", "V"]);
+    }
+
+    #[test]
+    fn a_turf_carries_its_crews_and_their_inner_crews() {
+        let mut doc = crews();
+        doc.shapes
+            .insert(0, shape("T", "turf", None, (0.0, 0.0, 700.0, 300.0)));
+        doc.shapes[1].parent = Some(id("T"));
+        let moved = carried_by(&doc, &set(&["T"]));
+        assert_eq!(
+            names(&moved),
+            ["C", "D", "F", "T", "U", "V", "W", "X"],
+            "the Turf carries the whole subtree"
+        );
+    }
+
+    #[test]
+    fn a_base_carries_its_whole_subtree() {
+        let mut doc = crews();
+        doc.shapes
+            .insert(0, shape("A", "base", None, (0.0, 0.0, 700.0, 300.0)));
+        doc.shapes[1].parent = Some(id("A"));
+        doc.shapes
+            .push(shape("O", "forumMarket", Some("A"), (0.0, 0.0, 50.0, 50.0)));
+        doc.shapes.push(shape(
+            "I",
+            "forumRegional",
+            Some("O"),
+            (0.0, 0.0, 20.0, 20.0),
+        ));
+        let moved = carried_by(&doc, &set(&["A"]));
+        assert_eq!(moved, closure(&doc, &set(&["A"])));
+        assert_eq!(moved.len(), 10);
+    }
+
+    #[test]
+    fn a_selected_inner_crew_is_a_root_and_carries_its_own_avatars() {
+        let doc = crews();
+        let moved = carried_by(&doc, &set(&["X", "C"]));
+        // C is moved explicitly and carries W, but cuts D: D and U stay.
+        assert_eq!(names(&moved), ["C", "F", "V", "W", "X"]);
+    }
+
+    #[test]
+    fn a_base_and_its_crew_selected_carry_the_inner_crew() {
+        let mut doc = crews();
+        doc.shapes
+            .insert(0, shape("A", "base", None, (0.0, 0.0, 700.0, 300.0)));
+        doc.shapes[1].parent = Some(id("A"));
+        let moved = carried_by(&doc, &set(&["A", "X"]));
+        assert_eq!(moved, closure(&doc, &set(&["A"])));
+    }
+
+    #[test]
+    fn the_left_behind_shapes_are_the_cut_crews_and_forums_that_are_not_moved() {
+        let doc = crews();
+        // Only the top of a cut subtree is left behind: D keeps C as its parent.
+        assert_eq!(names(&left_behind(&doc, &set(&["X"]))), ["C"]);
+        // C selected too: it moves, and D is left behind by it.
+        assert_eq!(names(&left_behind(&doc, &set(&["X", "C"]))), ["D"]);
+        // A Base carries the Crews: nothing is left behind.
+        let mut under = crews();
+        under
+            .shapes
+            .insert(0, shape("A", "base", None, (0.0, 0.0, 700.0, 300.0)));
+        under.shapes[1].parent = Some(id("A"));
+        assert!(left_behind(&under, &set(&["A"])).is_empty());
+        assert!(left_behind(&under, &set(&["A", "X"])).is_empty());
+        // Moving the avatar V alone leaves nothing behind.
+        assert!(left_behind(&doc, &set(&["V"])).is_empty());
+        // The strict descendants a root carries.
+        assert_eq!(names(&carried_descendants(&doc, &id("X"))), ["F", "V"]);
     }
 
     // ------------------------------------------------------------ the marker (base-marker)
