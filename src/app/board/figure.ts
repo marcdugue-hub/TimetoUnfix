@@ -1,9 +1,17 @@
-import type { Avatar, AvatarSpec, IconSpec, ShapeDef } from '../../core-pkg/board'
+import type { Avatar, AvatarSpec, IconSpec, ShapeDef, Stage } from '../../core-pkg/board'
 import { darkerTone } from '../colors'
 import { iconNode } from '../icons'
 import { pictogramColor } from '../icons/contrast'
 import { faceNode, hasFace } from '../icons/faces'
 import { iconPlacement } from '../icons/placement'
+import {
+	badgeColor,
+	badgeGeometry,
+	ICON_GLYPH_SHARE,
+	NUMBER_COLOR,
+	numberFontSize,
+	stageOf,
+} from './badge'
 import { LETTER_SHARE, starAttribute } from './star'
 
 /**
@@ -46,6 +54,15 @@ function primitive(
 			return svg('rect', { ...attrs, width: w, height: h })
 		case 'star8':
 			return svg('polygon', { ...attrs, points: starAttribute(w, h) })
+		case 'badge':
+			// The dark disc of a badge; the number and the icon are added by `badgeLayer`.
+			return svg('ellipse', {
+				...attrs,
+				cx: w / 2,
+				cy: h / 2,
+				rx: Math.min(w, h) / 2,
+				ry: Math.min(w, h) / 2,
+			})
 	}
 }
 
@@ -65,7 +82,9 @@ function scaled(dash: string, k: number): string {
  * for a tile, so that a small drawing keeps the look of its pattern. `fill` is the fill the shape
  * holds, read only by a kind that takes it from the shape (the Post-it): its figure is then filled
  * with it, and bordered with a tone of it slightly darker (spec `shape-definitions`, postit-colors
- * design D2 and D4). A tile passes nothing, so it shows the defaults of its kind.
+ * design D2 and D4). A tile passes nothing, so it shows the defaults of its kind. `badge` is the
+ * number and the stage table of a lifecycle badge, read only by the kind whose primitive is the
+ * badge (the tile passes the first stage).
  */
 export function figure(
 	def: ShapeDef | undefined,
@@ -74,6 +93,7 @@ export function figure(
 	selected: boolean,
 	scale = 1,
 	fill?: string,
+	badge?: BadgeInput,
 ): SVGElement[] {
 	if (!def) return []
 	const { style } = def
@@ -84,9 +104,10 @@ export function figure(
 	if (selected) {
 		const dashed: Record<string, string> =
 			def.primitive.type === 'ellipse' ? {} : { 'stroke-dasharray': SELECTED_DASH }
-		// A star is selected and hit by its box, not by its points: the outline is the box.
+		// A star and a badge are selected and hit by their box, not by their points or their disc:
+		// the outline is the box.
 		const outline =
-			def.primitive.type === 'star8'
+			def.primitive.type === 'star8' || def.primitive.type === 'badge'
 				? svg('rect', {
 						...base,
 						...dashed,
@@ -98,6 +119,7 @@ export function figure(
 				: primitive(def, w, h, { ...base, ...dashed, stroke: SELECTION_COLOR, fill: 'none' })
 		return [outline]
 	}
+	if (def.primitive.type === 'badge') return badgeLayer(w, h, badge ?? { number: 1, stages: [] })
 	// A kind with no surface (no fill, no outline, no rim) draws no figure: only its text is
 	// visible, and the selection outline while it is selected (free-text, design D5). Read from
 	// the style, not from the key, so the palette tile can show it too.
@@ -133,6 +155,105 @@ export function figure(
 	// The letter of a kind that has one (the star): white, centered, fixed whatever the language.
 	if (def.letter) return [body, letterNode(def.letter, w, h)]
 	return [body]
+}
+
+/** The number of a lifecycle badge and the stage table it is drawn from. */
+export interface BadgeInput {
+	number: number
+	stages: readonly Stage[]
+	/**
+	 * Draw the numeral 1 as a vector stroke instead of text: a palette tile shows no text at all,
+	 * not even a figure (spec `icon-toolbar`, "The toolbar shows icons, not text").
+	 */
+	vector?: boolean
+}
+
+/**
+ * A lifecycle badge in a box of `w` by `h` (A3 to A5, `unfix/02-lire-le-schema.md`; spec
+ * `lifecycle-badges`, design D4): a dark disc, the number in white centred on it and, for the
+ * numbers of the stage table, a small round icon touching its edge at the bottom left. Above the
+ * last stage the disc is neutral and no icon is drawn. Each part carries a `data-part` and the icon
+ * its `data-icon`, so that a test reads the drawing and never a pixel.
+ */
+export function badgeLayer(
+	w: number,
+	h: number,
+	{ number, stages, vector }: BadgeInput,
+): SVGElement[] {
+	const { disc, icon } = badgeGeometry(w, h)
+	const stage = stageOf(number, stages)
+	const color = badgeColor(number, stages)
+	const body = svg('circle', { cx: disc.cx, cy: disc.cy, r: disc.r, fill: color, stroke: 'none' })
+	body.setAttribute('data-part', 'badge-disc')
+	const text = String(number)
+	const size = numberFontSize(disc.r, text.length)
+	const digits =
+		vector && text === '1'
+			? numeralOne(disc.cx, disc.cy, size)
+			: svg('text', {
+					x: disc.cx,
+					y: disc.cy,
+					'text-anchor': 'middle',
+					'dominant-baseline': 'central',
+					'font-size': size,
+					'font-weight': 700,
+					'font-family': 'system-ui, -apple-system, "Segoe UI", sans-serif',
+					fill: NUMBER_COLOR,
+					'pointer-events': 'none',
+				})
+	digits.setAttribute('data-part', 'badge-number')
+	if (digits.tagName.toLowerCase() === 'text') digits.textContent = text
+	else digits.setAttribute('data-numeral', text)
+	const nodes: SVGElement[] = [body, digits]
+	if (stage) {
+		const group = svg('g', { 'pointer-events': 'none' })
+		group.setAttribute('data-part', 'badge-icon')
+		group.setAttribute('data-icon', stage.icon)
+		group.append(
+			svg('circle', {
+				cx: icon.cx,
+				cy: icon.cy,
+				r: icon.r,
+				fill: '#ffffff',
+				stroke: stage.color,
+				'stroke-width': icon.r * 0.12,
+			}),
+		)
+		const size = icon.r * 2 * ICON_GLYPH_SHARE
+		const glyph = pictogram(
+			stage.icon,
+			{ x: icon.cx - size / 2, y: icon.cy - size / 2 },
+			size,
+			stage.color,
+		)
+		if (glyph) {
+			// The group carries the part and the key: the nested drawing is not another part.
+			glyph.removeAttribute('data-part')
+			glyph.removeAttribute('data-icon')
+			group.append(glyph)
+		}
+		nodes.push(group)
+	}
+	return nodes
+}
+
+/**
+ * The numeral 1 drawn as a stroke, centred on (`cx`, `cy`) at a font size of `size`: a flag and a
+ * stem. It is what a palette tile shows, since a tile holds no text (spec `icon-toolbar`).
+ */
+function numeralOne(cx: number, cy: number, size: number): SVGElement {
+	const x = (n: number) => cx + n * size
+	const y = (n: number) => cy + n * size
+	const node = svg('path', {
+		d: `M ${x(-0.22)} ${y(-0.22)} L ${x(0.08)} ${y(-0.46)} L ${x(0.08)} ${y(0.46)}`,
+		fill: 'none',
+		stroke: NUMBER_COLOR,
+		'stroke-width': size * 0.16,
+		'stroke-linecap': 'round',
+		'stroke-linejoin': 'round',
+		'pointer-events': 'none',
+	})
+	return node
 }
 
 /** The white letter of a star, centered in its box, at the share of the box height of design D2. */

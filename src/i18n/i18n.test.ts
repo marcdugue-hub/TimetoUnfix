@@ -48,7 +48,7 @@ describe('Dictionaries', () => {
 	)
 
 	it('holds the name of every defined kind in both languages', () => {
-		expect(kinds).toHaveLength(36)
+		expect(kinds).toHaveLength(37)
 		for (const def of kinds) {
 			expect(dictionaries.en, def.nameKey).toHaveProperty([def.nameKey])
 			expect(dictionaries.fr, def.nameKey).toHaveProperty([def.nameKey])
@@ -61,13 +61,13 @@ describe('Dictionaries', () => {
 		expect(names.filter((k) => !defined.has(k))).toEqual([])
 	})
 
-	it.each(['en', 'fr'] as const)('gives the 36 kinds 36 different names in %s', (language) => {
+	it.each(['en', 'fr'] as const)('gives the 37 kinds 37 different names in %s', (language) => {
 		const names = kinds.map((d) => nameOf(language, d))
-		expect(new Set(names).size).toBe(36)
+		expect(new Set(names).size).toBe(37)
 	})
 
 	it('names the four Investment Horizon stars after their horizon, in both languages', () => {
-		const stars = kinds.filter((d) => d.family === 'annotation')
+		const stars = kinds.filter((d) => d.family === 'annotation' && d.key.startsWith('star'))
 		expect(stars.map((d) => dictionaries.en[d.nameKey as Key])).toEqual([
 			'Maintenance star',
 			'Improvement star',
@@ -86,6 +86,48 @@ describe('Dictionaries', () => {
 		}
 		expect(dictionaries.en['star.toolbar']).toBe('Star type')
 		expect(dictionaries.fr['star.toolbar']).toBe("Type d'étoile")
+	})
+
+	it('names the lifecycle badge and its ten stages, in both languages', () => {
+		expect(dictionaries.en['kind.lifecycleBadge']).toBe('Lifecycle badge')
+		expect(dictionaries.fr['kind.lifecycleBadge']).toBe('Badge de cycle de vie')
+		const stage = (language: Language) =>
+			Array.from({ length: 10 }, (_, i) => dictionaries[language][`stage.${i + 1}` as Key])
+		expect(stage('en')).toEqual([
+			'Initiation',
+			'Expedition',
+			'Formation',
+			'Validation',
+			'Stabilization',
+			'Acceleration',
+			'Crystallization',
+			'Expansion',
+			'Conservation',
+			'Termination',
+		])
+		expect(stage('fr')).toEqual([
+			'Initiation',
+			'Exploration',
+			'Constitution',
+			'Validation',
+			'Stabilisation',
+			'Accélération',
+			'Cristallisation',
+			'Expansion',
+			'Conservation',
+			'Fin de vie',
+		])
+		for (const language of ['en', 'fr'] as const) {
+			expect(new Set(stage(language)).size, language).toBe(10)
+		}
+		expect(dictionaries.en['badge.toolbar']).toBe('Lifecycle stage')
+		expect(dictionaries.fr['badge.toolbar']).toBe('Étape du cycle de vie')
+		expect(dictionaries.en['badge.previous']).toBe('Previous stage')
+		expect(dictionaries.en['badge.next']).toBe('Next stage')
+		expect(dictionaries.en['badge.number']).toBe('Stage number')
+		expect(dictionaries.fr['badge.previous']).toBe('Étape précédente')
+		expect(dictionaries.fr['badge.next']).toBe('Étape suivante')
+		expect(dictionaries.fr['badge.number']).toBe("Numéro d'étape")
 	})
 
 	it('names the four Turf types in the order of the toolbar', () => {
@@ -144,7 +186,7 @@ describe('Dictionaries', () => {
 				if (def.key === 'postIt') expect(name, def.key).toBe('Post-it')
 				else if (def.family === 'note') expect(['Text', 'Texte'], def.key).toContain(name)
 				else if (def.family === 'person') expect(name, def.key).toMatch(/avatar/i)
-				else if (def.family === 'annotation') expect(name, def.key).toMatch(/star|toile/i)
+				else if (def.family === 'annotation') expect(name, def.key).toMatch(/star|toile|badge/i)
 				else expect(name, def.key).toContain(term[def.family])
 			}
 		},

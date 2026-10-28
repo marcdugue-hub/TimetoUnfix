@@ -32,6 +32,18 @@ redistributed in this repository.
 | `forum-seasonal.svg` | Seasonal Forum | `rainbow` | Lucide 1.55.0 | ISC |
 | `forum-technological.svg` | Technological Forum | `usb` | Lucide 1.55.0 | ISC |
 | `star.svg` | Annotations tile and star toolbar buttons (Investment Horizon stars, tinted with the colour of the kind) | `original drawing` (a filled 8-point star; Lucide and Tabler hold only 5-point stars) | unFIX board | MIT |
+| `badge-initiation.svg` | Lifecycle badge, stage 1 Initiation (a light bulb) | `lightbulb` | Lucide 0.517.0 | ISC |
+| `badge-expedition.svg` | Lifecycle badge, stage 2 Expedition (a magnifier) | `search` | Lucide 0.517.0 | ISC |
+| `badge-formation.svg` | Lifecycle badge, stage 3 Formation (a video call) | `video` | Lucide 0.517.0 | ISC |
+| `badge-validation.svg` | Lifecycle badge, stage 4 Validation (a flask) | `flask-conical` | Lucide 0.517.0 | ISC |
+| `badge-stabilization.svg` | Lifecycle badge, stage 5 Stabilization (a scale) | `scale` | Lucide 0.517.0 | ISC |
+| `badge-acceleration.svg` | Lifecycle badge, stage 6 Acceleration (a rising curve) | `trending-up` | Lucide 0.517.0 | ISC |
+| `badge-crystallization.svg` | Lifecycle badge, stage 7 Crystallization (banknotes) | `banknote` | Lucide 0.517.0 | ISC |
+| `badge-expansion.svg` | Lifecycle badge, stage 8 Expansion (a globe) | `globe` | Lucide 0.517.0 | ISC |
+| `badge-conservation.svg` | Lifecycle badge, stage 9 Conservation (a heartbeat) | `activity` | Lucide 0.517.0 | ISC |
+| `badge-termination.svg` | Lifecycle badge, stage 10 Termination (a checkered flag) | `original drawing` (a flag on a pole with a 4 by 3 checkerboard; Lucide and Tabler hold no checkered flag) | unFIX board | MIT |
+| `ui-badge-minus.svg` | Minus button of the lifecycle badge toolbar | `minus` | Lucide 0.517.0 | ISC |
+| `ui-badge-plus.svg` | Plus button of the lifecycle badge toolbar | `plus` | Lucide 0.517.0 | ISC |
 | `ui-open.svg` | Open command | `folder-open` | Lucide 1.55.0 | ISC |
 | `ui-new.svg` | New command | `file-plus` | Lucide 1.55.0 | ISC |
 | `ui-laser.svg` | Laser pointer tile | `mouse-pointer-click` | Lucide 1.55.0 | ISC |

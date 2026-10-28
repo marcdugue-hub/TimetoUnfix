@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { DocumentProperties, ShapeDef } from '../core-pkg/board'
+import type { DocumentProperties, ShapeDef, Stage } from '../core-pkg/board'
 import type { HostAdapter } from '../host'
 import { detectLanguage, type Key, type Language, translate } from '../i18n'
 import { AvatarToolbar } from './AvatarToolbar'
+import { BadgeToolbar } from './BadgeToolbar'
 import { BaseToolbar } from './BaseToolbar'
 import {
 	type Alert,
 	type AvatarSession,
+	type BadgeSession,
 	type BaseSession,
 	BoardGateway,
 	type CompositionSession,
@@ -58,6 +60,8 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	const [avatar, setAvatar] = useState<AvatarSession | null>(null)
 	const [base, setBase] = useState<BaseSession | null>(null)
 	const [starToolbar, setStarToolbar] = useState<StarSession | null>(null)
+	const [badgeToolbar, setBadgeToolbar] = useState<BadgeSession | null>(null)
+	const [stages, setStages] = useState<readonly Stage[]>([])
 	const [shapeToolbar, setShapeToolbar] = useState<ShapeSession | null>(null)
 	const [textToolbar, setTextToolbar] = useState<TextSession | null>(null)
 	const [composition, setComposition] = useState<CompositionSession | null>(null)
@@ -183,6 +187,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 			if (cancelled) return
 			gateway.current = c
 			setDefinitions(c.definitions)
+			setStages(c.stages)
 			setTextCodec(c.textCodec())
 			unsubscribe = c.subscribe((s) => {
 				setNonOverlap(s.nonOverlap)
@@ -199,6 +204,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				setAvatar(s.avatar)
 				setBase(s.base)
 				setStarToolbar(s.star)
+				setBadgeToolbar(s.badge)
 				setShapeToolbar(s.shape)
 				setTextToolbar(s.text)
 				setComposition(s.composition)
@@ -361,6 +367,14 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						onKind={(kind) => gateway.current?.setStarKind(kind)}
 					/>
 				)}
+				{badgeToolbar && (
+					<BadgeToolbar
+						key={badgeToolbar.id}
+						session={badgeToolbar}
+						t={t}
+						onNumber={(id, number) => gateway.current?.setBadgeNumber(id, number)}
+					/>
+				)}
 				{shapeToolbar && (
 					<ShapeToolbar
 						key={shapeToolbar.id}
@@ -394,6 +408,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 			<Palette
 				t={t}
 				definitions={definitions}
+				stages={stages}
 				tool={tool}
 				onTool={(kind) => gateway.current?.setTool(kind)}
 			/>

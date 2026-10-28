@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import type { ShapeDef } from '../core-pkg/board'
+import type { ShapeDef, Stage } from '../core-pkg/board'
 import {
 	avatarLayer,
 	DISC_FILL,
@@ -41,9 +41,11 @@ function writingLines(color: string): SVGElement[] {
  * A kind drawn small, as the kit does with its tiles: the figure of the definition (a Base as a
  * circle, a Crew as a rounded square, a Forum as a white card with its rim), drawn by the same
  * function as the shape, plus its pictogram. A tile cannot disagree with its shape. A kind whose
- * figure draws nothing (the free text) shows its writing instead, in the color of its text.
+ * figure draws nothing (the free text) shows its writing instead, in the color of its text. The
+ * tile of a numbered kind (the lifecycle badge) shows the badge of the first stage, drawn by the
+ * same function as the badge of the board (lifecycle-badges, design D6).
  */
-export function Tile({ def }: { def: ShapeDef }) {
+export function Tile({ def, stages = [] }: { def: ShapeDef; stages?: readonly Stage[] }) {
 	const ref = useRef<SVGSVGElement>(null)
 
 	useEffect(() => {
@@ -57,6 +59,13 @@ export function Tile({ def }: { def: ShapeDef }) {
 		// and the face come from the definition, so the tile cannot disagree with its avatar.
 		// An annotation tile is its pictogram alone, tinted with the colour of its kind: no figure,
 		// no disc, no text (investment-stars, design D7).
+		if (def.numbered) {
+			group.append(
+				...figure(def, inner, inner, false, 1, undefined, { number: 1, stages, vector: true }),
+			)
+			root.replaceChildren(group)
+			return
+		}
 		if (def.family === 'annotation') {
 			const star = pictogram(
 				ANNOTATION_ICON,
@@ -100,7 +109,7 @@ export function Tile({ def }: { def: ShapeDef }) {
 			if (icon) group.append(icon)
 		}
 		root.replaceChildren(group)
-	}, [def])
+	}, [def, stages])
 
 	return (
 		<svg

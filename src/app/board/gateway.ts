@@ -13,6 +13,7 @@ import type {
 	Shape,
 	ShapeDef,
 	Size,
+	Stage,
 } from '../../core-pkg/board'
 import init, {
 	Board,
@@ -28,6 +29,7 @@ import { loadFonts } from '../text/fonts'
 import { type TextCodec, TextLayout } from '../text/layout'
 import { TextOverlay } from '../text/overlay'
 import { textSpecFor } from '../text/spec'
+import { badgeNumber } from './badge'
 import { boardOwnsClipboardEvent } from './clipboard-events'
 import { commandFor, type KeyCommand, platformNow } from './key-bindings'
 import { boardOwnsKeyEvent, isBoardKey } from './keyboard-events'
@@ -115,6 +117,16 @@ export interface StarSession {
 }
 
 /**
+ * The only selected lifecycle badge, while its toolbar is shown: its id, its number and where it
+ * is on the board in screen pixels (spec `lifecycle-badges`).
+ */
+export interface BadgeSession {
+	id: string
+	number: number
+	anchor: { x: number; y: number; w: number; h: number }
+}
+
+/**
  * The only selected Crew, Forum or Turf, while its toolbar is shown: its id, its kind, the colour
  * of the disc behind its pictogram (or none, white by default), the font and the text colour of its
  * label (or none) and where it is on the board in screen pixels (spec `shape-toolbar`, design D8).
@@ -176,6 +188,8 @@ export interface UiState {
 	base: BaseSession | null
 	/** The star toolbar: one Investment Horizon star selected, no gesture running, no text open. */
 	star: StarSession | null
+	/** The badge toolbar: one lifecycle badge selected, no gesture running, no text open. */
+	badge: BadgeSession | null
 	/**
 	 * The shape toolbar: one Crew, Forum or Turf selected, no gesture running, no text open.
 	 */
@@ -315,6 +329,8 @@ export class BoardGateway {
 		readonly board: Board,
 		/** The kinds the palette offers, in layer order, back to front. */
 		readonly definitions: readonly ShapeDef[],
+		/** The ten lifecycle stages: the colour and the icon of a badge by number. */
+		readonly stages: readonly Stage[],
 		private readonly root: SVGSVGElement,
 		private readonly scene: Scene,
 		private readonly host: HostAdapter,
@@ -323,6 +339,7 @@ export class BoardGateway {
 		// The first paint of a page, before the board is loaded, is in the language of the host,
 		// as it is today (design D3).
 		this.language = detectLanguage(host.locale())
+		this.scene.setLanguage(this.language)
 		this.overlay = new TextOverlay(
 			root.parentElement ?? document.body,
 			layout,
@@ -340,13 +357,14 @@ export class BoardGateway {
 		// names one sees the real faces and not a fallback (spec `text-style`, design D3).
 		await Promise.all([coreReady, loadFonts()])
 		const board = new Board()
-		const { kinds } = board.definitions()
+		const { kinds, stages } = board.definitions()
 		const layout = new TextLayout({ read: read_text })
 		const gateway = new BoardGateway(
 			board,
 			kinds,
+			stages,
 			root,
-			new Scene(root, kinds, layout),
+			new Scene(root, kinds, layout, stages),
 			host,
 			layout,
 		)
@@ -815,6 +833,7 @@ export class BoardGateway {
 		const stored = this.board.language()
 		this.storedLanguage = isLanguage(stored) ? stored : null
 		this.language = this.storedLanguage ?? detectLanguage(this.host.locale())
+		this.scene.setLanguage(this.language)
 		this.host.setDocumentLanguage(this.storedLanguage)
 	}
 
@@ -866,6 +885,15 @@ export class BoardGateway {
 	 */
 	setStarKind(kind: string): void {
 		this.send({ type: 'setStarKind', kind, t: performance.now() })
+	}
+
+	/**
+	 * The number of a lifecycle badge (spec `lifecycle-badges`, design D3): the badge toolbar sends
+	 * the id and a number of 1 or more, and the core changes the number in place as one history
+	 * entry (none for the number the badge already has).
+	 */
+	setBadgeNumber(id: string, number: number): void {
+		this.send({ type: 'setBadgeNumber', id, number, t: performance.now() })
 	}
 
 	/**
@@ -1143,6 +1171,7 @@ export class BoardGateway {
 			!o ||
 			others.length > 0 ||
 			def?.family !== 'annotation' ||
+			def.numbered ||
 			delta.dragging ||
 			delta.resizing ||
 			delta.editing
@@ -1164,6 +1193,44 @@ export class BoardGateway {
 			return last
 		this.lastStar = { id: o.id, kind: o.kind, anchor }
 		return this.lastStar
+	}
+
+	private lastBadge: BadgeSession | null = null
+
+	/**
+	 * The badge toolbar (spec `lifecycle-badges`, design D5): exactly one shape is selected, its
+	 * definition is numbered, no gesture runs (a drag, a brush, a resize) and no text is open. The
+	 * number is the one the scene holds for the shape. The same object while nothing in it moved.
+	 */
+	private badgeSession(delta: Delta): BadgeSession | null {
+		const [o, ...others] = delta.selection
+		const def = o && this.definitions.find((d) => d.key === o.kind)
+		if (
+			!o ||
+			others.length > 0 ||
+			def?.numbered !== true ||
+			delta.dragging ||
+			delta.resizing ||
+			delta.editing
+		) {
+			this.lastBadge = null
+			return null
+		}
+		const number = badgeNumber(this.scene.dataOf(o.id)?.number)
+		const anchor = screenAnchor(o, delta.camera)
+		const last = this.lastBadge
+		if (
+			last &&
+			last.id === o.id &&
+			last.number === number &&
+			last.anchor.x === anchor.x &&
+			last.anchor.y === anchor.y &&
+			last.anchor.w === anchor.w &&
+			last.anchor.h === anchor.h
+		)
+			return last
+		this.lastBadge = { id: o.id, number, anchor }
+		return this.lastBadge
 	}
 
 	private lastShape: ShapeSession | null = null
@@ -1353,6 +1420,7 @@ export class BoardGateway {
 			avatar: this.avatarSession(delta),
 			base: this.baseSession(delta),
 			star: this.starSession(delta),
+			badge: this.badgeSession(delta),
 			shape: this.shapeSession(delta),
 			text: this.textSession(delta),
 			composition: this.compositionSession(delta),
@@ -1573,6 +1641,9 @@ export class BoardGateway {
 				}
 				return
 			}
+			// The keys of the number field of the badge toolbar are the field's: Delete and Backspace
+			// edit the number, the arrows move the caret, and the board does not see them.
+			if (e.target instanceof Element && e.target.closest('[data-badge-field]')) return
 			// Enter and Space on a button or a menu entry press it: the board does not take them.
 			if (
 				(k === 'enter' || k === ' ') &&
@@ -1610,6 +1681,7 @@ export class BoardGateway {
 		}
 		const keyup = (e: KeyboardEvent) => {
 			if (this.editing() !== null) return
+			if (e.target instanceof Element && e.target.closest('[data-badge-field]')) return
 			this.send({ type: 'keyUp', key: e.key, mods: modsOf(e), t: e.timeStamp })
 		}
 		root.addEventListener('pointerdown', down)
