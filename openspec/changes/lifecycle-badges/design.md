@@ -84,3 +84,26 @@ Ten files `assets/pictos/badge-<stage>.svg` (`initiation`, `expedition`, `format
 - A badge that does not follow a resize of its Base can drift out of its Turf if the Turf is scaled; this is the avatar and star behavior and the user can drag it back.
 - The next number scans the shapes at every creation: linear in the number of shapes, on a gesture that happens once per click, with no cost that matters at the size of a diagram.
 - A typed field inside the canvas page is the first numeric input of a toolbar: focus and the board shortcuts need the care of D5, and a test covers Backspace, Escape and Enter.
+
+## Choices made while applying
+
+- **The stage table travels with the definitions.** `Definitions` gained `stages` (the ten `Stage` rows of
+  `board-model/src/stages.rs`), so the page reads the colours and the icon keys from the model and
+  writes none of them. `Stage.icon` is the file stem of the pictogram (`badge-initiation` ...).
+- **A lenient reader for `number`.** `Shape.number` is read by a tolerant function: an integer of 1 or
+  more is kept, anything else (0, negative, fraction, string, too large for 32 bits) reads as no
+  number. `board-file` also drops a `number` found on a kind that is not `numbered`, on open and on
+  paste (`drop_foreign_numbers`).
+- **`SetBadgeNumber` carries the id.** The toolbar can commit a draft while the selection is already
+  changing (a press on the canvas), so the command names the badge and does not read the selection.
+- **The star toolbar and type command exclude `numbered` kinds**: both annotation families share
+  `Family::Annotation`, so the star session, its buttons and `change_kind` filter on `!numbered`.
+- **The commit of a typed number** also listens to a capture-phase `pointerdown` outside the toolbar,
+  because the toolbar unmounts with the selection and a blur is not reliable then.
+- **Keys of the field.** The window handler of the gateway returns for a key whose target is inside
+  `[data-badge-field]` (after the file commands, which still work), so the board never sees
+  Delete, Backspace, Escape or the arrows typed in the field.
+- **The tile and the board share the figure.** `figure()` takes an optional `{ number, stages }` that
+  only the `badge` primitive reads; the tile passes the first stage.
+- **Accessible name.** The group of the badge carries `aria-label` and a `<title>` with the same name,
+  redrawn when the language changes (the signature of the drawing includes the language).
