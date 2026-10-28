@@ -6141,3 +6141,196 @@ fn the_delta_of_a_composition_carries_the_snapped_box() {
     let shown = d.changed.iter().find(|s| s.id == id("E")).unwrap();
     assert_eq!(box4(shown), (108.0, 268.0, 64.0, 64.0));
 }
+
+// ---------------------------------------------------------------- the Investment Horizon stars
+
+fn set_star_kind(e: &mut Editor, kind: &str) {
+    e.handle(Input::SetStarKind {
+        kind: kind.to_owned(),
+        t: 0.0,
+    });
+}
+
+/// A Crew bar `C` (100, 100, 452, 44) holding a Maintenance star `S` (200, 108, 28, 28).
+fn star_world() -> Editor {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("C", "crewBar", None, (100.0, 100.0, 452.0, 44.0)),
+            shape(
+                "S",
+                "starMaintenance",
+                Some("C"),
+                (200.0, 108.0, 28.0, 28.0),
+            ),
+        ],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    e
+}
+
+#[test]
+fn a_star_adds_nothing_to_the_footprint_of_its_base() {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("A", "base", None, (100.0, 100.0, 200.0, 200.0)),
+            shape("B", "base", None, (500.0, 100.0, 200.0, 200.0)),
+            // A star overhanging the outline of A on the right, a member of A.
+            shape(
+                "S",
+                "starMaintenance",
+                Some("A"),
+                (280.0, 190.0, 28.0, 28.0),
+            ),
+        ],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    let footprints = e.footprints();
+    assert_eq!(footprints.len(), 2);
+    assert_eq!(footprints[0].parts.len(), 1, "the star adds no part");
+    // The star still belongs to A, so it follows it.
+    let owner = crate::membership::base_owner(e.document(), get(&e, "S")).map(|s| s.0);
+    assert_eq!(owner, Some("A".to_owned()));
+    // The Base stops when its outline touches B, as if the star were not there.
+    drag(&mut e, (100.0, 200.0), (500.0, 200.0));
+    let a = get(&e, "A").x;
+    assert!((a - 300.0).abs() < 1e-6, "A stopped at {a}");
+    assert_eq!(get(&e, "S").x, 280.0 + (a - 100.0));
+}
+
+#[test]
+fn a_star_moved_alone_over_another_base_is_never_stopped() {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("A", "base", None, (100.0, 100.0, 200.0, 200.0)),
+            shape("B", "base", None, (500.0, 100.0, 200.0, 200.0)),
+            shape(
+                "S",
+                "starMaintenance",
+                Some("A"),
+                (190.0, 190.0, 28.0, 28.0),
+            ),
+        ],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    drag(&mut e, (204.0, 204.0), (600.0, 204.0));
+    // The guides may nudge the other axis; the move itself is never stopped by B.
+    assert_eq!(get(&e, "S").x, 190.0 + 396.0);
+    assert_eq!(get(&e, "S").parent.as_ref(), Some(&id("B")));
+}
+
+#[test]
+fn the_star_kind_command_changes_the_kind_in_place_as_one_step() {
+    let mut e = star_world();
+    click(&mut e, 214.0, 122.0);
+    assert_eq!(sel(&e), ["S"]);
+    let before = get(&e, "S").clone();
+    set_star_kind(&mut e, "starDisruption");
+    let after = get(&e, "S");
+    assert_eq!(after.kind.as_str(), "starDisruption");
+    assert_eq!(after.id, before.id);
+    assert_eq!(box4(after), box4(&before));
+    assert_eq!(after.parent, before.parent);
+    assert_eq!(e.undo_count(), 1);
+    // The current kind adds no step.
+    set_star_kind(&mut e, "starDisruption");
+    assert_eq!(e.undo_count(), 1);
+    // Another family, an unknown key and a legacy request are refused.
+    set_star_kind(&mut e, "crewBar");
+    set_star_kind(&mut e, "avatar");
+    set_star_kind(&mut e, "nope");
+    assert_eq!(get(&e, "S").kind.as_str(), "starDisruption");
+    assert_eq!(e.undo_count(), 1);
+    // Undo and redo give the kinds back, with the same id.
+    key(&mut e, "z", accel());
+    assert_eq!(get(&e, "S").kind.as_str(), "starMaintenance");
+    key(
+        &mut e,
+        "z",
+        Mods {
+            accel: true,
+            shift: true,
+            ..mods()
+        },
+    );
+    assert_eq!(get(&e, "S").kind.as_str(), "starDisruption");
+    // The four kinds are reachable.
+    for kind in ["starImprovement", "starExtension", "starMaintenance"] {
+        set_star_kind(&mut e, kind);
+        assert_eq!(get(&e, "S").kind.as_str(), kind);
+    }
+}
+
+#[test]
+fn the_star_kind_command_does_nothing_for_another_selection() {
+    let mut e = star_world();
+    // A Crew bar is selected: it never becomes a star.
+    click(&mut e, 400.0, 122.0);
+    assert_eq!(sel(&e), ["C"]);
+    set_star_kind(&mut e, "starExtension");
+    assert_eq!(get(&e, "C").kind.as_str(), "crewBar");
+    assert_eq!(e.undo_count(), 0);
+}
+
+#[test]
+fn a_star_resizes_as_a_square_and_a_base_leaves_its_size() {
+    let mut e = star_world();
+    click(&mut e, 214.0, 122.0);
+    // The bottom right handle, 40 to the right and 10 down: the side follows the diagonal (the
+    // guides may nudge the pointer, so the side is only compared to the square it must be).
+    drag(&mut e, (228.0, 136.0), (268.0, 146.0));
+    let s = get(&e, "S");
+    assert!(s.w > 40.0 && (s.w - s.h).abs() < 1e-9, "{s:?}");
+    assert_eq!((s.x, s.y), (200.0, 108.0));
+    assert_eq!(e.undo_count(), 1);
+    key(&mut e, "z", accel());
+    assert_eq!(box4(get(&e, "S")), (200.0, 108.0, 28.0, 28.0));
+}
+
+#[test]
+fn a_star_keeps_its_size_when_its_base_is_resized() {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("A", "base", None, (100.0, 100.0, 200.0, 200.0)),
+            shape(
+                "S",
+                "starMaintenance",
+                Some("A"),
+                (140.0, 140.0, 28.0, 28.0),
+            ),
+        ],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    click(&mut e, 100.0, 200.0);
+    drag(&mut e, (300.0, 300.0), (400.0, 350.0));
+    assert_eq!(box4(get(&e, "A")), (100.0, 100.0, 300.0, 250.0));
+    let s = get(&e, "S");
+    assert_eq!((s.w, s.h), (28.0, 28.0));
+    assert_eq!(s.parent.as_ref(), Some(&id("A")));
+    // Its centre follows the scale: (154, 154) from the origin of the Base, by 1.5 and 1.25.
+    assert!((s.x + 14.0 - (100.0 + 54.0 * 1.5)).abs() < 1e-9, "{s:?}");
+    assert!((s.y + 14.0 - (100.0 + 54.0 * 1.25)).abs() < 1e-9, "{s:?}");
+}
+
+#[test]
+fn the_size_commands_leave_a_star_as_they_leave_an_avatar() {
+    let mut e = star_world();
+    // The bar is the reference, the star is Shift-clicked after it.
+    click(&mut e, 400.0, 122.0);
+    down(&mut e, 214.0, 122.0, shift());
+    up(&mut e, 214.0, 122.0);
+    assert_eq!(sel(&e), ["C", "S"]);
+    for command in [ComposeCommand::SameWidth, ComposeCommand::SameHeight] {
+        compose(&mut e, command);
+        assert_eq!(box4(get(&e, "S")), (200.0, 108.0, 28.0, 28.0));
+        assert_eq!(box4(get(&e, "C")), (100.0, 100.0, 452.0, 44.0));
+    }
+    assert_eq!(e.undo_count(), 0);
+}

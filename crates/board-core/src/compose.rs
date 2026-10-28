@@ -189,7 +189,11 @@ fn target_box(
         return None;
     };
     let shape = doc.find(id)?;
-    definition(&shape.kind).and_then(|d| d.resize)?;
+    // A kind whose box stays a square (the star) is left as an avatar is: no size command makes it
+    // a rectangle (investment-stars, design D3).
+    definition(&shape.kind)
+        .and_then(|d| d.resize)
+        .filter(|spec| !spec.keep_square)?;
     // A Base that holds a shape stops at the threshold of its marker, as a handle does (spec
     // `base-marker`, design D4).
     let (min_w, min_h) = minimum_size(doc, shape);

@@ -18,8 +18,8 @@ use crate::guides;
 use crate::history::{Entry, Op};
 use crate::input::Mods;
 use crate::membership::{
-    base_owner, contains, descendants_of, is_base, is_marker, minimum_size, settle_mode,
-    snap_marker,
+    base_owner, contains, descendants_of, in_footprint, is_base, is_marker, minimum_size, role_of,
+    settle_mode, snap_marker,
 };
 use crate::resize::{Handle, Limits, Rect, Scale, resized, scale_fixed_center, scale_member};
 use crate::rotation;
@@ -54,13 +54,26 @@ fn rect_of(s: &Shape) -> Rect {
 /// The box a shape a container holds takes when the container goes from `start` to `next`: the
 /// same arithmetic as the footprint clamp, so that what stops the gesture is what is drawn.
 ///
-/// A kind with no `resize` part (the avatar) keeps its size and only its center follows; the
-/// others are scaled and floored at the minimum of their kind (`nested-copy-resize`, design D4).
+/// A kind with no `resize` part (the avatar) or whose box stays a square (the star) keeps its size
+/// and only its center follows; the others are scaled and floored at the minimum of their kind
+/// (`nested-copy-resize`, design D4).
 pub(super) fn member_box(member: &Shape, start: Rect, next: Rect, scale: Scale) -> Rect {
     match definition(&member.kind).and_then(|d| d.resize) {
-        Some(spec) => scale_member(rect_of(member), start, next, scale, spec.min_w, spec.min_h),
-        None => scale_fixed_center(rect_of(member), start, next, scale),
+        // A star keeps its size as an avatar does: only its center follows the scale
+        // (investment-stars, design D4).
+        Some(spec) if !spec.keep_square => {
+            scale_member(rect_of(member), start, next, scale, spec.min_w, spec.min_h)
+        }
+        _ => scale_fixed_center(rect_of(member), start, next, scale),
     }
+}
+
+/// True when the box of the kind stays a square when it is resized: the flag of its definition
+/// (investment-stars, design D3), never its key.
+fn keeps_square(kind: &KindId) -> bool {
+    definition(kind)
+        .and_then(|d| d.resize)
+        .is_some_and(|spec| spec.keep_square)
 }
 
 /// A press on a handle. Nothing changes until the pointer has travelled `DRAG_DISTANCE`.
@@ -302,7 +315,7 @@ impl Editor {
     /// says. A marker owns no footprint and may overlap any Base, so nothing clamps it while it
     /// stays a marker: the stop at the threshold is `marker_stop` (spec `base-marker`, design D4).
     fn resize_clamp(&self, snapshot: &Shape, subtree: &[Shape]) -> Option<ResizeClamp> {
-        if is_marker(snapshot) {
+        if !in_footprint(snapshot) {
             return None;
         }
         if is_base(snapshot) {
@@ -316,6 +329,10 @@ impl Editor {
             for s in &self.doc.shapes {
                 // The Base and its whole subtree are the gesture's own footprint, not obstacles.
                 if s.id == snapshot.id || base_owner(&self.doc, s).as_ref() == Some(&snapshot.id) {
+                    continue;
+                }
+                // A star adds nothing to the footprint of its Base (investment-stars, design D4).
+                if !role_of(s).footprint {
                     continue;
                 }
                 let Some(base) = base_owner(&self.doc, s) else {
@@ -347,6 +364,9 @@ impl Editor {
             .map(|s| (&s.id, s))
             .collect();
         for s in &self.doc.shapes {
+            if !role_of(s).footprint {
+                continue;
+            }
             let Some(base) = base_owner(&self.doc, s) else {
                 continue;
             };
@@ -429,6 +449,7 @@ impl Editor {
         let limits = Limits {
             min_w,
             min_h: min_h.max(text_min),
+            square: keeps_square(&r.snapshot.kind),
         };
         let (shift, alt, handle) = (r.mods.shift, r.mods.alt, r.handle);
         let kind = &r.snapshot.kind;
@@ -535,6 +556,7 @@ impl Editor {
         let limits = Limits {
             min_w,
             min_h: min_h.max(text_min),
+            square: keeps_square(&r.snapshot.kind),
         };
         let (shift, alt, handle) = (r.mods.shift, r.mods.alt, r.handle);
         let (clamp, subtree, scale_on, kind) =
@@ -703,7 +725,7 @@ impl Editor {
         );
         self.doc.shapes.iter().any(|s| {
             s.id != snapshot.id
-                && !is_marker(s)
+                && in_footprint(s)
                 && base_owner(&self.doc, s).is_some()
                 && polygons_overlap(&candidate, &shape_polygon(s), CLAMP_TOLERANCE)
         })

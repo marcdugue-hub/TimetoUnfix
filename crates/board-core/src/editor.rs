@@ -21,8 +21,8 @@ use crate::guides;
 use crate::history::{Entry, History};
 use crate::input::{Input, Mods};
 use crate::membership::{
-    base_owner, carried_by, closure, contained, effective_role, is_marker, left_behind,
-    parent_for as parent_at,
+    base_owner, carried_by, closure, contained, effective_role, in_footprint, is_marker,
+    left_behind, parent_for as parent_at,
 };
 use crate::resize::Handle;
 use crate::rotation;
@@ -297,7 +297,10 @@ fn normalize_language(doc: &mut Document) {
 pub(super) fn kind_polygon(kind: &KindId, b: &BoxSpec) -> Poly {
     match definition(kind).map(|d| d.primitive) {
         Some(Primitive::Ellipse) => ellipse_polygon(b),
-        Some(Primitive::RoundedRect { .. } | Primitive::Rect) | None => rect_polygon(b),
+        // A star is hit on its whole box and not on its points (investment-stars, design D8).
+        Some(Primitive::RoundedRect { .. } | Primitive::Rect | Primitive::Star8) | None => {
+            rect_polygon(b)
+        }
     }
 }
 
@@ -427,6 +430,7 @@ impl Editor {
                     | Input::SetAvatarLead { .. }
                     | Input::SetBaseKind { .. }
                     | Input::SetTurfKind { .. }
+                    | Input::SetStarKind { .. }
                     | Input::SetFill { .. }
                     | Input::SetIconFill { .. }
                     | Input::ReduceToMarker { .. }
@@ -508,6 +512,7 @@ impl Editor {
             Input::SetAvatarLead { lead, .. } => self.set_avatar_lead(lead),
             Input::SetBaseKind { kind, .. } => self.set_base_kind(kind),
             Input::SetTurfKind { kind, .. } => self.set_turf_kind(kind),
+            Input::SetStarKind { kind, .. } => self.set_star_kind(kind),
             Input::SetFill { fill, .. } => self.set_fill(fill),
             Input::SetIconFill { fill, .. } => self.set_icon_fill(fill),
             Input::SetFont {
@@ -1215,13 +1220,13 @@ impl Editor {
     }
 
     /// The parts of every footprint, for the non-overlap clamp. A shape with no Base has no
-    /// footprint and never constrains anything, and a marker adds nothing to the footprint of the
-    /// Base it belongs to (spec `base-non-overlap`, `base-marker`).
+    /// footprint and never constrains anything, and a marker or a star adds nothing to the
+    /// footprint of the Base it belongs to (spec `base-non-overlap`, `base-marker`).
     fn clamp_parts(&self, moving: &BTreeSet<ShapeId>) -> Vec<Part> {
         let mut owners: BTreeMap<ShapeId, usize> = BTreeMap::new();
         let mut parts = Vec::new();
         for s in &self.doc.shapes {
-            if is_marker(s) {
+            if !in_footprint(s) {
                 continue;
             }
             let Some(owner) = base_owner(&self.doc, s) else {

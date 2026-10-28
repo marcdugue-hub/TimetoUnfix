@@ -36,6 +36,10 @@ pub struct Role {
     /// when it is moved (crews-stay-on-move, design D1). Data of the table, never written in a
     /// document.
     pub peer: bool,
+    /// The shape adds its box to the footprint of the Base it belongs to (B2, `unfix/17-regles-
+    /// implicites.md`). True on every kind but the Investment Horizon stars (investment-stars,
+    /// design D4); a marker, which is a mode and not a kind, leaves it out by `effective_role`.
+    pub footprint: bool,
 }
 
 /// The role of a container that is itself contained: the Turf.
@@ -44,6 +48,7 @@ const CONTAINER: Role = Role {
     contained: true,
     hit: HitArea::Surface,
     peer: false,
+    footprint: true,
 };
 
 /// The role of a Crew or a Forum: a container like the Turf, and a peer for the carrying rule
@@ -53,6 +58,7 @@ const PEER: Role = Role {
     contained: true,
     hit: HitArea::Surface,
     peer: true,
+    footprint: true,
 };
 
 /// The role of a contained shape that contains nothing: the avatar and the free text.
@@ -61,6 +67,7 @@ const CONTAINED: Role = Role {
     contained: true,
     hit: HitArea::Surface,
     peer: false,
+    footprint: true,
 };
 
 /// The role of a Base: a container hit by its closed outline (V8, `unfix/02-lire-le-schema.md`).
@@ -69,6 +76,17 @@ const BASE: Role = Role {
     contained: true,
     hit: HitArea::Outline,
     peer: false,
+    footprint: true,
+};
+
+/// The role of an annotation drawn on the diagram, the Investment Horizon star: contained, contains
+/// nothing, hit on its box, and left out of the footprint of its Base (investment-stars, D4).
+const ANNOTATION: Role = Role {
+    contains: false,
+    contained: true,
+    hit: HitArea::Surface,
+    peer: false,
+    footprint: false,
 };
 
 /// The role of the Post-it: the only kind that neither contains nor is contained.
@@ -77,6 +95,7 @@ const FREE: Role = Role {
     contained: false,
     hit: HitArea::Surface,
     peer: false,
+    footprint: true,
 };
 
 /// The group of the palette a kind belongs to. Pure data: no rule reads it.
@@ -91,6 +110,8 @@ pub enum Family {
     /// The people: the avatar.
     Person,
     Note,
+    /// The annotations of the diagram: the Investment Horizon stars (investment-stars, design D1).
+    Annotation,
 }
 
 /// The geometric figure inscribed in the box of a shape.
@@ -99,8 +120,13 @@ pub enum Family {
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum Primitive {
     Ellipse,
-    RoundedRect { radius: f64 },
+    RoundedRect {
+        radius: f64,
+    },
     Rect,
+    /// An 8-point star inscribed in the box (A1, `unfix/02-lire-le-schema.md`). The page draws the
+    /// polygon; the core hits it on its whole box (investment-stars, design D2).
+    Star8,
 }
 
 /// A width and a height, in document units.
@@ -259,6 +285,9 @@ pub struct IconSpec {
 pub struct ResizeSpec {
     pub min_w: f64,
     pub min_h: f64,
+    /// The box stays a square whatever handle is dragged, and the shape keeps its size when the
+    /// Base that holds it is scaled, as an avatar does (investment-stars, design D3 and D4).
+    pub keep_square: bool,
 }
 
 /// A kind with this part is an avatar: a smiley on a disc whose look carries the role. The model
@@ -339,6 +368,10 @@ pub struct ShapeDef {
     /// Orientation carries the role in the norm of `unfix/02-lire-le-schema.md` (V6), so a Base, a
     /// Turf, a Crew, a Forum and an avatar never rotate.
     pub rotatable: bool,
+    /// The letter drawn on the kind, white and centred: M, I, E or D on a star. Data of the kind,
+    /// fixed whatever the language (investment-stars, design D1).
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub letter: Option<&'static str>,
 }
 
 // ---------------------------------------------------------------------- rows
@@ -357,6 +390,7 @@ const BLOCK_RADIUS: f64 = 14.0;
 const MIN_SIZE: ResizeSpec = ResizeSpec {
     min_w: 40.0,
     min_h: 40.0,
+    keep_square: false,
 };
 
 const fn insets(top: f64, right: f64, bottom: f64, left: f64) -> Insets {
@@ -473,6 +507,7 @@ const fn base(
             },
         }),
         rotatable: false,
+        letter: None,
     }
 }
 
@@ -515,6 +550,7 @@ const fn forum(
         avatar: None,
         marker: None,
         rotatable: false,
+        letter: None,
     }
 }
 
@@ -556,6 +592,7 @@ const fn bar(
         avatar: None,
         marker: None,
         rotatable: false,
+        letter: None,
     }
 }
 
@@ -597,6 +634,7 @@ const fn vertical(
         avatar: None,
         marker: None,
         rotatable: false,
+        letter: None,
     }
 }
 
@@ -640,6 +678,7 @@ const fn turf(
         avatar: None,
         marker: None,
         rotatable: false,
+        letter: None,
     }
 }
 
@@ -709,6 +748,53 @@ const fn avatar(
         }),
         marker: None,
         rotatable: false,
+        letter: None,
+    }
+}
+
+/// An Investment Horizon star: an 8-point star filled with the colour of its horizon, outlined in
+/// black, with its letter in white (A1, `unfix/02-lire-le-schema.md`). The size, the minimum and
+/// the rank are editor choices where the norm is silent (investment-stars, design D1 and D8). The
+/// four kinds differ by the name, the letter and the fill alone; only the first has a tile.
+const fn star(
+    key: &'static str,
+    name_key: &'static str,
+    letter: &'static str,
+    fill: &'static str,
+    in_palette: bool,
+) -> ShapeDef {
+    ShapeDef {
+        key,
+        name_key,
+        family: Family::Annotation,
+        in_palette,
+        legacy: false,
+        role: ANNOTATION,
+        primitive: Primitive::Star8,
+        layer: 80,
+        default_size: Size { w: 28.0, h: 28.0 },
+        // It draws its own fill and outline; no shadow (the star is a small mark, not a surface).
+        style: Style {
+            fill: Some(fill),
+            fill_source: FillSource::Kind,
+            stroke: BLACK,
+            stroke_width: 2.0,
+            dash: None,
+            linecap: None,
+            rim: None,
+            shadow: false,
+        },
+        icon: None,
+        text: None,
+        resize: Some(ResizeSpec {
+            min_w: 16.0,
+            min_h: 16.0,
+            keep_square: true,
+        }),
+        avatar: None,
+        marker: None,
+        rotatable: false,
+        letter: Some(letter),
     }
 }
 
@@ -923,6 +1009,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         avatar: None,
         marker: None,
         rotatable: false,
+        letter: None,
     },
     // A person: a smiley on a disc, a member of a Base like a Crew, in front of the Crews. The four
     // kinds of `palette-reorg` (design D7) differ only by the face and the role they start from;
@@ -940,6 +1027,30 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         "kind.avatarLead",
         "smiling-face-with-smiling-eyes",
         true,
+    ),
+    // The four Investment Horizon stars, from horizon 0 to horizon 3 (A1): the letters are those of
+    // the current cards, fixed whatever the language. They share the rank of the avatars (L8).
+    star(
+        "starMaintenance",
+        "kind.starMaintenance",
+        "M",
+        "#c20606",
+        true,
+    ),
+    star(
+        "starImprovement",
+        "kind.starImprovement",
+        "I",
+        "#c29506",
+        false,
+    ),
+    star("starExtension", "kind.starExtension", "E", "#1cc206", false),
+    star(
+        "starDisruption",
+        "kind.starDisruption",
+        "D",
+        "#0633c2",
+        false,
     ),
     // Not an unFIX symbol: `unfix/` defines no post-it, so the colors are a placeholder of the
     // editor (rich-post-it, design D1). It is in front of every unFIX shape, and the ranks 80 and
@@ -985,10 +1096,12 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         resize: Some(ResizeSpec {
             min_w: 60.0,
             min_h: 60.0,
+            keep_square: false,
         }),
         avatar: None,
         marker: None,
         rotatable: true,
+        letter: None,
     },
     // The free text (free-text, design D1): text alone, with no fill and no outline, in front of
     // the Post-it. It is not an unFIX symbol either, so its colors are a placeholder of the
@@ -1036,10 +1149,12 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         resize: Some(ResizeSpec {
             min_w: 40.0,
             min_h: 20.8,
+            keep_square: false,
         }),
         avatar: None,
         marker: None,
         rotatable: true,
+        letter: None,
     },
 ];
 
@@ -1072,7 +1187,7 @@ mod tests {
     }
 
     /// The palette groups of the page, in their order, as the kinds the tests name them by.
-    const KEYS: [&str; 32] = [
+    const KEYS: [&str; 36] = [
         "base",
         "baseStronglyAligned",
         "baseLooselyAligned",
@@ -1103,6 +1218,10 @@ mod tests {
         "avatarSlightlySmiling",
         "avatarSmiling",
         "avatarLead",
+        "starMaintenance",
+        "starImprovement",
+        "starExtension",
+        "starDisruption",
         "postIt",
         "text",
     ];
@@ -1115,6 +1234,14 @@ mod tests {
         "turfBusinessUnit",
     ];
 
+    /// The four Investment Horizon stars, from horizon 0 to horizon 3.
+    const STARS: [&str; 4] = [
+        "starMaintenance",
+        "starImprovement",
+        "starExtension",
+        "starDisruption",
+    ];
+
     /// The four avatar kinds, in the order of the Avatar group.
     const AVATARS: [&str; 4] = [
         "avatar",
@@ -1124,24 +1251,20 @@ mod tests {
     ];
 
     #[test]
-    fn the_table_holds_32_definitions_with_unique_keys() {
-        assert_eq!(DEFINITIONS.len(), 32);
+    fn the_table_holds_36_kinds_and_26_in_the_palette() {
+        assert_eq!(DEFINITIONS.len(), 36);
         for (i, a) in DEFINITIONS.iter().enumerate() {
             for b in &DEFINITIONS[i + 1..] {
                 assert_ne!(a.key, b.key);
                 assert_ne!(a.name_key, b.name_key);
             }
         }
-    }
-
-    #[test]
-    fn only_25_kinds_are_in_the_palette_and_the_seven_others_are_hidden() {
         let visible: Vec<&str> = DEFINITIONS
             .iter()
             .filter(|d| d.in_palette)
             .map(|d| d.key)
             .collect();
-        assert_eq!(visible.len(), 25);
+        assert_eq!(visible.len(), 26);
         for key in [
             "baseStronglyAligned",
             "turfTeamOfTeams",
@@ -1149,6 +1272,7 @@ mod tests {
             "avatarSlightlySmiling",
             "avatarSmiling",
             "avatarLead",
+            "starMaintenance",
             "postIt",
             "text",
         ] {
@@ -1162,8 +1286,92 @@ mod tests {
             "turfHouse",
             "turfProductArea",
             "turfBusinessUnit",
+            "starImprovement",
+            "starExtension",
+            "starDisruption",
         ] {
             assert!(!visible.contains(&key), "{key} is hidden");
+        }
+    }
+
+    #[test]
+    fn only_the_maintenance_star_is_in_the_palette() {
+        for key in STARS {
+            assert_eq!(get(key).in_palette, key == "starMaintenance", "{key}");
+        }
+    }
+
+    #[test]
+    fn the_four_stars_are_rows_of_one_family() {
+        // Fill, letter and rank of the four horizons (A1, `unfix/02-lire-le-schema.md`).
+        for (key, letter, fill) in [
+            ("starMaintenance", "M", "#c20606"),
+            ("starImprovement", "I", "#c29506"),
+            ("starExtension", "E", "#1cc206"),
+            ("starDisruption", "D", "#0633c2"),
+        ] {
+            let d = get(key);
+            assert_eq!(d.name_key, format!("kind.{key}"), "{key}");
+            assert_eq!(d.family, Family::Annotation, "{key}");
+            assert_eq!(d.letter, Some(letter), "{key}");
+            assert_eq!(d.style.fill, Some(fill), "{key}");
+            assert_eq!(d.style.fill_source, FillSource::Kind, "{key}");
+            assert_eq!(d.style.stroke, "#000", "{key}");
+            assert!(!d.style.shadow, "{key} casts no shadow");
+            assert_eq!(d.primitive, Primitive::Star8, "{key}");
+            assert_eq!(d.layer, 80, "{key}");
+            assert_eq!(d.default_size, Size { w: 28.0, h: 28.0 }, "{key}");
+            assert_eq!(
+                d.role,
+                Role {
+                    contains: false,
+                    contained: true,
+                    hit: HitArea::Surface,
+                    peer: false,
+                    footprint: false,
+                },
+                "{key}"
+            );
+            assert_eq!(
+                d.resize,
+                Some(ResizeSpec {
+                    min_w: 16.0,
+                    min_h: 16.0,
+                    keep_square: true
+                }),
+                "{key}"
+            );
+            assert_eq!(d.text, None, "{key} carries no text");
+            assert_eq!(d.icon, None, "{key}");
+            assert_eq!(d.avatar, None, "{key}");
+            assert_eq!(d.marker, None, "{key}");
+            assert!(!d.rotatable, "{key}");
+            assert!(!d.legacy, "{key}");
+        }
+        // One behaviour: the four rows differ by the name, the letter and the fill alone.
+        let first = get("starMaintenance");
+        for key in STARS.iter().skip(1) {
+            let d = get(key);
+            assert_eq!(d.role, first.role, "{key}");
+            assert_eq!(d.resize, first.resize, "{key}");
+            assert_eq!(d.layer, first.layer, "{key}");
+            assert_eq!(d.default_size, first.default_size, "{key}");
+        }
+        // The letters are four different ones, whatever the language.
+        let mut letters: Vec<&str> = STARS.iter().filter_map(|k| get(k).letter).collect();
+        letters.sort_unstable();
+        letters.dedup();
+        assert_eq!(letters.len(), 4);
+    }
+
+    #[test]
+    fn only_the_stars_keep_a_square_and_leave_the_footprint() {
+        for d in DEFINITIONS {
+            let star = d.family == Family::Annotation;
+            assert_eq!(d.resize.is_some_and(|r| r.keep_square), star, "{}", d.key);
+            assert_eq!(d.role.footprint, !star, "{}", d.key);
+            assert_eq!(d.letter.is_some(), star, "{}", d.key);
+            assert_eq!(d.primitive == Primitive::Star8, star, "{}", d.key);
         }
     }
 
@@ -1283,13 +1491,14 @@ mod tests {
             layers,
             [
                 20, 20, 20, 20, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 40, 40, 40, 40, 40, 50, 60,
-                60, 70, 70, 70, 70, 80, 80, 80, 80, 100, 110
+                60, 70, 70, 70, 70, 80, 80, 80, 80, 80, 80, 80, 80, 100, 110
             ]
         );
         assert!(layers.windows(2).all(|w| w[0] <= w[1]));
-        // 80 is the avatars' rank; 90 stays free for the stars and badges the norm puts in front (L8).
+        // 80 is the rank of the avatars and of the stars; 90 stays free for the badges the norm
+        // puts in front (L8).
         assert!(layers.iter().all(|l| *l != 90));
-        for key in AVATARS {
+        for key in AVATARS.iter().chain(STARS.iter()) {
             assert_eq!(get(key).layer, 80, "{key}");
         }
         for key in TURF_TYPES {
@@ -1340,6 +1549,7 @@ mod tests {
                 k if k.starts_with("turf") => Family::Turf,
                 k if k.starts_with("crew") => Family::Crew,
                 k if k.starts_with("avatar") => Family::Person,
+                k if k.starts_with("star") => Family::Annotation,
                 _ => Family::Note,
             };
             assert_eq!(d.family, expected, "{}", d.key);
@@ -1396,7 +1606,7 @@ mod tests {
             let expected = matches!(d.family, Family::Forum | Family::Crew);
             assert_eq!(d.role.peer, expected, "{}", d.key);
         }
-        assert_eq!(DEFINITIONS.iter().filter(|d| !d.role.peer).count(), 15);
+        assert_eq!(DEFINITIONS.iter().filter(|d| !d.role.peer).count(), 19);
     }
 
     #[test]
@@ -1425,7 +1635,7 @@ mod tests {
                 Family::Base => true,
                 Family::Forum | Family::Crew => false,
                 Family::Person => true,
-                Family::Turf | Family::Note => false,
+                Family::Turf | Family::Note | Family::Annotation => false,
             };
             assert_eq!(d.primitive == Primitive::Ellipse, ellipse, "{}", d.key);
         }
@@ -1529,7 +1739,8 @@ mod tests {
         assert_eq!(post_it.style.stroke, "#d9c24a");
         // The avatars draw a smiley and no pictogram; the free text draws its text alone.
         for d in DEFINITIONS {
-            let without = ["postIt", "text"].contains(&d.key) || d.family == Family::Person;
+            let without = ["postIt", "text"].contains(&d.key)
+                || matches!(d.family, Family::Person | Family::Annotation);
             assert_eq!(d.icon.is_none(), without, "{}", d.key);
         }
     }
@@ -1653,7 +1864,11 @@ mod tests {
 
     #[test]
     fn every_kind_carries_text_but_only_the_post_it_and_the_free_text_grow_and_open_on_create() {
-        for d in DEFINITIONS.iter().filter(|d| d.family != Family::Person) {
+        // The four stars are the one family that carries no text (investment-stars, design D1).
+        for d in DEFINITIONS
+            .iter()
+            .filter(|d| !matches!(d.family, Family::Person | Family::Annotation))
+        {
             let text = d.text.expect(d.key);
             let grows = ["postIt", "text"].contains(&d.key);
             assert_eq!(text.grow, grows, "{}", d.key);
@@ -1692,7 +1907,7 @@ mod tests {
             assert!(area.bottom >= icon.size, "{}", d.key);
             assert!(area.top + area.bottom < d.default_size.h, "{}", d.key);
         }
-        for d in DEFINITIONS {
+        for d in DEFINITIONS.iter().filter(|d| d.text.is_some()) {
             let area = d.text.unwrap().area;
             assert!(area.left + area.right < d.default_size.w, "{}", d.key);
             assert!(area.top + area.bottom < d.default_size.h, "{}", d.key);
@@ -1703,7 +1918,7 @@ mod tests {
     fn labels_are_left_on_the_horizontal_bars_and_the_free_text_and_centered_elsewhere() {
         for d in DEFINITIONS
             .iter()
-            .filter(|d| d.key != "postIt" && d.key != "text")
+            .filter(|d| d.key != "postIt" && d.key != "text" && d.family != Family::Annotation)
         {
             let expected = if ["crewBar", "crewGovernance", "crewPlatform"].contains(&d.key) {
                 TextAlign::Left
@@ -1720,7 +1935,7 @@ mod tests {
     fn two_labels_are_white_the_post_its_are_black_and_the_free_text_is_dark_grey() {
         for d in DEFINITIONS
             .iter()
-            .filter(|d| d.key != "postIt" && d.key != "text")
+            .filter(|d| d.key != "postIt" && d.key != "text" && d.family != Family::Annotation)
         {
             let white = ["crewFacilitation", "crewCapability"].contains(&d.key);
             let expected = if white { "#fff" } else { "#000" };
@@ -1741,7 +1956,8 @@ mod tests {
                 contains: false,
                 contained: true,
                 hit: HitArea::Surface,
-                peer: false
+                peer: false,
+                footprint: true
             }
         );
         assert_eq!(d.primitive, Primitive::Rect);
@@ -1757,7 +1973,8 @@ mod tests {
             d.resize,
             Some(ResizeSpec {
                 min_w: 40.0,
-                min_h: 20.8
+                min_h: 20.8,
+                keep_square: false
             })
         );
     }
@@ -1777,7 +1994,10 @@ mod tests {
         // One line at the auto font is the height the kind is created with.
         assert_eq!(get("text").default_size.h, 16.0 * text.line_height);
         // No other kind has a second layout.
-        for d in DEFINITIONS.iter().filter(|d| d.key != "text") {
+        for d in DEFINITIONS
+            .iter()
+            .filter(|d| d.key != "text" && d.text.is_some())
+        {
             assert_eq!(d.text.unwrap().auto_font, None, "{}", d.key);
         }
     }
@@ -1801,7 +2021,8 @@ mod tests {
             post_it.resize,
             Some(ResizeSpec {
                 min_w: 60.0,
-                min_h: 60.0
+                min_h: 60.0,
+                keep_square: false
             })
         );
     }
@@ -1855,7 +2076,8 @@ mod tests {
                 d.resize,
                 Some(ResizeSpec {
                     min_w: 40.0,
-                    min_h: 40.0
+                    min_h: 40.0,
+                    keep_square: false
                 }),
                 "{}",
                 d.key
@@ -1871,11 +2093,23 @@ mod tests {
             match d.family {
                 Family::Person => assert_eq!(d.resize, None, "{}", d.key),
                 Family::Note => {}
+                // A star keeps a square and stops at 16 by 16 (investment-stars, design D3).
+                Family::Annotation => assert_eq!(
+                    d.resize,
+                    Some(ResizeSpec {
+                        min_w: 16.0,
+                        min_h: 16.0,
+                        keep_square: true
+                    }),
+                    "{}",
+                    d.key
+                ),
                 _ => assert_eq!(
                     d.resize,
                     Some(ResizeSpec {
                         min_w: 40.0,
-                        min_h: 40.0
+                        min_h: 40.0,
+                        keep_square: false
                     }),
                     "{}",
                     d.key
@@ -1894,7 +2128,8 @@ mod tests {
                 get(key).resize,
                 Some(ResizeSpec {
                     min_w: 40.0,
-                    min_h: 40.0
+                    min_h: 40.0,
+                    keep_square: false
                 }),
                 "{key}"
             );
@@ -1927,7 +2162,8 @@ mod tests {
                     contains: false,
                     contained: true,
                     hit: HitArea::Surface,
-                    peer: false
+                    peer: false,
+                    footprint: true
                 },
                 "{key}"
             );
@@ -1981,7 +2217,10 @@ mod tests {
 
     #[test]
     fn every_other_kind_keeps_its_text_inside_and_rich() {
-        for d in DEFINITIONS.iter().filter(|d| d.family != Family::Person) {
+        for d in DEFINITIONS
+            .iter()
+            .filter(|d| !matches!(d.family, Family::Person | Family::Annotation))
+        {
             let text = d.text.unwrap();
             assert_eq!(text.placement, TextPlacement::Inside, "{}", d.key);
             assert!(!text.plain, "{}", d.key);
@@ -1995,7 +2234,8 @@ mod tests {
         // draw one too, but only when the shape carries a fill: the surface colour decides, and a
         // Base has no fill of its own (V1). The free text has no surface and never casts one.
         for d in DEFINITIONS {
-            let expected = d.key != "text";
+            // The free text has no surface, and a star is a small mark that casts none.
+            let expected = d.key != "text" && d.family != Family::Annotation;
             assert_eq!(d.style.shadow, expected, "{}", d.key);
         }
         for key in ["crewGovernance", "forumMarket", "turf", "postIt", "avatar"] {

@@ -23,7 +23,8 @@ fn the_turf_is_a_container_and_a_contained_kind() {
             contains: true,
             contained: true,
             hit: HitArea::Surface,
-            peer: false
+            peer: false,
+            footprint: true
         }
     );
 }
@@ -37,7 +38,8 @@ fn the_post_it_is_the_only_kind_that_neither_contains_nor_is_contained() {
             contains: false,
             contained: false,
             hit: HitArea::Surface,
-            peer: false
+            peer: false,
+            footprint: true
         }
     );
 }

@@ -1,6 +1,7 @@
-//! The Base and the Turf toolbars, core side (base-toolbar, spec `shape-toolbar`): the kind and the
-//! fill of the only selected Base, the type of the only selected Turf, the colour of the only
-//! selected Post-it, as one history entry each. No rule reads the fill and no rule names the key: a
+//! The Base, the Turf and the star toolbars, core side (base-toolbar, spec `shape-toolbar`,
+//! `investment-stars`): the kind and the fill of the only selected Base, the type of the only
+//! selected Turf, the type of the only selected star, the colour of the only selected Post-it, as
+//! one history entry each. No rule reads the fill and no rule names the key: a
 //! shape is a Base or a Turf because its definition is of that family, and it takes a fill from its
 //! shape because its definition says so, so every type is covered by construction (design D2;
 //! palette-reorg, design D5; nested-containment, design D1; postit-colors, design D1 and D2).
@@ -11,7 +12,7 @@ use super::{Editor, Gesture};
 use crate::delta::BaseMarkerCommand;
 use crate::geometry::{CLAMP_TOLERANCE, polygons_overlap};
 use crate::history::{Entry, Op};
-use crate::membership::{descendants_of, is_marker, settle_mode};
+use crate::membership::{descendants_of, in_footprint, is_marker, settle_mode};
 
 impl Editor {
     /// Changes the kind of the only selected Base, in place, when the kind is a Base too. A key
@@ -26,6 +27,13 @@ impl Editor {
     /// old shape is converted by choosing a type (palette-reorg, design D5 and D10).
     pub(super) fn set_turf_kind(&mut self, kind: String) {
         self.change_kind(Family::Turf, true, KindId::new(&kind));
+    }
+
+    /// Changes the kind of the only selected Investment Horizon star, in place, when the wanted kind
+    /// is one of the four star kinds (investment-stars, design D5): the id, the place, the size and
+    /// the parent stay, and only the kind changes.
+    pub(super) fn set_star_kind(&mut self, kind: String) {
+        self.change_kind(Family::Annotation, false, KindId::new(&kind));
     }
 
     /// Gives the only selected shape that takes a fill from the shape a fill, or takes it away with
@@ -208,7 +216,7 @@ impl Editor {
         );
         let blocked = self.doc.shapes.iter().any(|s| {
             s.id != shape.id
-                && !is_marker(s)
+                && in_footprint(s)
                 && crate::membership::base_owner(&self.doc, s).is_some()
                 && polygons_overlap(
                     &candidate,
