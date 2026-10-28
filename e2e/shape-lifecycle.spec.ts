@@ -12,6 +12,7 @@ import {
 	eventLog,
 	lastPressInDocument,
 	leftOf,
+	make,
 	makeStar,
 	makeTurf,
 	moveTo,
@@ -206,6 +207,87 @@ test.describe('Created shapes take their place in the paint order', () => {
 		expect(await kindsInOrder(page)).toEqual(['crewBar', 'crewCapability', 'starMaintenance'])
 	})
 
+	test('A lifecycle badge goes in front of existing Crews', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				bar('v', undefined, 100, 100, 200, 40),
+				{ id: 'k', kind: 'crewCapability', x: 400, y: 100, w: 136, h: 128 },
+			],
+		})
+		await createShape(page, 'lifecycleBadge', { x: 800, y: 500 })
+		expect(await kindsInOrder(page)).toEqual(['crewBar', 'crewCapability', 'lifecycleBadge'])
+	})
+
+	test('A Crew created later stays behind a lifecycle badge', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'b', kind: 'lifecycleBadge', x: 100, y: 100, w: 28, h: 28, number: 1 }],
+		})
+		await createShape(page, 'crewCapability', { x: 800, y: 500 })
+		expect(await kindsInOrder(page)).toEqual(['crewCapability', 'lifecycleBadge'])
+	})
+
+	test('A lifecycle badge created on a Turf takes it for parent', async ({ page }) => {
+		await seed(page, {
+			shapes: [base('A', 100, 100, 600, 400), turf('T', 150, 300, 393, 112)],
+			settings: { nonOverlap: true, guides: false },
+		})
+		await createShape(page, 'lifecycleBadge', { x: 300, y: 356 })
+		const made = (await readShapes(page)).find((s) => s.kind === 'lifecycleBadge')
+		expect(made?.parent).toBe('T')
+		const before = made?.x ?? 0
+		await drag(page, { x: 200, y: 356 }, { x: 260, y: 356 })
+		const moved = (await readShapes(page)).find((s) => s.kind === 'lifecycleBadge')
+		expect(moved?.x).toBe(before + 60)
+	})
+
+	test('A shape created over a lifecycle badge belongs to the container below', async ({
+		page,
+	}) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 600, 400),
+				bar('C', 'A', 150, 200, 452, 44),
+				{ id: 'S', kind: 'lifecycleBadge', parent: 'C', x: 386, y: 208, w: 28, h: 28, number: 1 },
+			],
+			settings: { nonOverlap: true, guides: false },
+		})
+		await createShape(page, 'avatar', { x: 400, y: 222 })
+		const made = (await readShapes(page)).find((s) => s.kind === 'avatar')
+		expect(made?.parent).toBe('C')
+	})
+
+	test('A lifecycle badge dropped on a Turf changes its parent', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 600, 400),
+				turf('T', 150, 300, 393, 112),
+				{ id: 'S', kind: 'lifecycleBadge', parent: 'A', x: 500, y: 150, w: 28, h: 28, number: 1 },
+			],
+			settings: { nonOverlap: false, guides: false },
+		})
+		expect((await readShape(page, 'S')).parent).toBe('A')
+		await drag(page, { x: 514, y: 164 }, { x: 250, y: 330 })
+		expect((await readShape(page, 'S')).parent).toBe('T')
+		const before = await readShape(page, 'S')
+		await drag(page, { x: 170, y: 390 }, { x: 230, y: 390 })
+		expect((await readShape(page, 'S')).x).toBe(before.x + 60)
+	})
+
+	test('A lifecycle badge dragged off a Turf leaves it', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				turf('T', 100, 100, 393, 112),
+				{ id: 'S', kind: 'lifecycleBadge', parent: 'T', x: 200, y: 108, w: 28, h: 28, number: 1 },
+			],
+			settings: { nonOverlap: false, guides: false },
+		})
+		await drag(page, { x: 214, y: 122 }, { x: 800, y: 500 })
+		expect((await readShape(page, 'S')).parent ?? null).toBeNull()
+		const moved = await readShape(page, 'S')
+		await drag(page, { x: 120, y: 190 }, { x: 180, y: 190 })
+		expect(await readShape(page, 'S')).toMatchObject({ x: moved.x, y: moved.y })
+	})
+
 	test('A Crew created later stays behind a star', async ({ page }) => {
 		await seed(page, {
 			shapes: [{ id: 's', kind: 'starMaintenance', x: 100, y: 100, w: 28, h: 28 }],
@@ -305,6 +387,11 @@ test.describe('Created shapes have the default size of their kind', () => {
 			const id = await makeStar(page, kind, { x: 500 + i * 80, y: 400 })
 			expect(await readShape(page, id), kind).toMatchObject({ kind, w: 28, h: 28 })
 		}
+	})
+
+	test('A lifecycle badge is created at its default size', async ({ page }) => {
+		const id = await make(page, 'lifecycleBadge', { x: 500, y: 400 })
+		expect(await readShape(page, id)).toMatchObject({ kind: 'lifecycleBadge', w: 28, h: 28 })
 	})
 
 	test('Every Turf type has the same default size', async ({ page }) => {

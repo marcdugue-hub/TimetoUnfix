@@ -87,6 +87,30 @@ export function star(
 	return { id, kind, parent: opts.parent, x, y, w: size, h: size }
 }
 
+/**
+ * A lifecycle badge (spec `lifecycle-badges`): a kind of the Annotations family, 28 by 28 unless the
+ * test gives a size, a member of `parent` when it names one. The `number` is written only when the
+ * test gives one (a badge with no number reads as the first stage).
+ */
+export function badge(
+	id: string,
+	x: number,
+	y: number,
+	opts: { number?: number; parent?: string; size?: number } = {},
+): Shape {
+	const size = opts.size ?? 28
+	return {
+		id,
+		kind: 'lifecycleBadge',
+		parent: opts.parent,
+		x,
+		y,
+		w: size,
+		h: size,
+		...(opts.number !== undefined && { number: opts.number }),
+	}
+}
+
 /** A Base of the default kind, or of the kind and with the fill a test gives it. */
 export function base(
 	id: string,

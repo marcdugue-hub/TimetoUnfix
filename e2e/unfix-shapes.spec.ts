@@ -552,6 +552,36 @@ test.describe('Layer ranks follow the layering of the norm', () => {
 		expect(order.indexOf(note)).toBeGreaterThan(order.indexOf(star))
 	})
 
+	test('A lifecycle badge is in front of every Crew', async ({ page }) => {
+		const capability = await make(page, 'crewCapability', HERE)
+		const stream = await make(page, 'crewBar', HERE)
+		const badge = await make(page, 'lifecycleBadge', HERE)
+		const order = (await readShapes(page)).map((s) => s.id)
+		expect(order.indexOf(badge)).toBeGreaterThan(order.indexOf(capability))
+		expect(order.indexOf(badge)).toBeGreaterThan(order.indexOf(stream))
+		const drawn = await drawnOrder(page)
+		expect(drawn.indexOf(badge)).toBeGreaterThan(drawn.indexOf(capability))
+	})
+
+	test('A lifecycle badge, a star and an avatar share a layer', async ({ page }) => {
+		const first = await make(page, 'avatar', HERE)
+		const badge = await make(page, 'lifecycleBadge', HERE)
+		const star = await make(page, 'starMaintenance', HERE)
+		const second = await make(page, 'avatar', HERE)
+		// Shapes of the same rank keep the order of creation.
+		const order = (await readShapes(page)).map((s) => s.id)
+		expect(order.indexOf(badge)).toBeGreaterThan(order.indexOf(first))
+		expect(order.indexOf(badge)).toBeLessThan(order.indexOf(star))
+		expect(order.indexOf(star)).toBeLessThan(order.indexOf(second))
+	})
+
+	test('A Post-it is in front of a lifecycle badge', async ({ page }) => {
+		const badge = await make(page, 'lifecycleBadge', HERE)
+		const note = await make(page, 'postIt', HERE)
+		const order = (await readShapes(page)).map((s) => s.id)
+		expect(order.indexOf(note)).toBeGreaterThan(order.indexOf(badge))
+	})
+
 	test('A Crew created later stays behind an avatar', async ({ page }) => {
 		const person = await make(page, 'avatar', HERE)
 		const capability = await make(page, 'crewCapability', HERE)

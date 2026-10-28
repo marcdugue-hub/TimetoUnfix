@@ -55,6 +55,7 @@ const KINDS = [
 	'avatarSmiling',
 	'avatarLead',
 	'starMaintenance',
+	'lifecycleBadge',
 ]
 
 /** The ten Forum tiles and the four Avatar tiles, by their place in `KINDS`. */
@@ -68,7 +69,7 @@ const GROUPS = [
 	['palette-group-crew', 7],
 	['palette-group-note', 2],
 	['palette-group-person', 4],
-	['palette-group-annotation', 1],
+	['palette-group-annotation', 2],
 ] as const
 
 const tile = (page: Page, kind: string) => page.getByTestId(`palette-${kind}`)
@@ -133,17 +134,17 @@ test.describe('The toolbar shows icons, not text', () => {
 			.locator('[data-testid="toolbar"] button, [data-testid="palette"] button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label') ?? ''))
 		// New, Open, Save, Properties, the language control, the seven switches and the Help
-		// button; the 26 shape tiles (change `document-properties`: Properties joins the File
+		// button; the 27 shape tiles (change `document-properties`: Properties joins the File
 		// group after Save).
-		expect(names).toHaveLength(13 + 26)
+		expect(names).toHaveLength(13 + 27)
 		expect(names.every((n) => n.trim() !== '')).toBe(true)
 		await expect(page.getByRole('button', { name: 'New', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Open', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Properties', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Help', exact: true })).toBeVisible()
-		await expect(paletteButtons(page)).toHaveCount(26)
-		expect(await tiles(page).count()).toBe(26)
+		await expect(paletteButtons(page)).toHaveCount(27)
+		expect(await tiles(page).count()).toBe(27)
 		const switches = page.getByRole('switch')
 		await expect(switches).toHaveCount(7)
 		const labels = await switches.evaluateAll((nodes) =>
@@ -450,9 +451,9 @@ test.describe('The palette is a side panel of tiles grouped by family', () => {
 	})
 
 	test('The palette holds no laser pointer tile', async ({ page }) => {
-		// The 26 shape tiles and nothing else: the laser pointer is a page mode, not a kind.
-		await expect(tiles(page)).toHaveCount(26)
-		await expect(paletteButtons(page)).toHaveCount(26)
+		// The 27 shape tiles and nothing else: the laser pointer is a page mode, not a kind.
+		await expect(tiles(page)).toHaveCount(27)
+		await expect(paletteButtons(page)).toHaveCount(27)
 		await expect(page.getByTestId('palette').locator('[data-laser-tile]')).toHaveCount(0)
 		await expect(page.getByTestId('palette-group-laser')).toHaveCount(0)
 		const names = await paletteButtons(page).evaluateAll((nodes) =>
@@ -524,14 +525,21 @@ test.describe('The palette is a side panel of tiles grouped by family', () => {
 		expect(groups.at(-1)).toBe('palette-group-annotation')
 		expect(groups.at(-2)).toBe('palette-group-person')
 		const buttons = page.getByTestId('palette-group-annotation').locator('button')
-		await expect(buttons).toHaveCount(1)
+		await expect(buttons).toHaveCount(2)
 		await expect(buttons.first()).toHaveAttribute('data-testid', 'palette-starMaintenance')
 		await expect(buttons.first()).toHaveAttribute('aria-label', 'Maintenance star')
+		await expect(buttons.nth(1)).toHaveAttribute('data-testid', 'palette-lifecycleBadge')
+		await expect(buttons.nth(1)).toHaveAttribute('aria-label', 'Lifecycle badge')
 	})
 
 	test('The Annotations tile arms the star tool', async ({ page }) => {
 		await tile(page, 'starMaintenance').click()
 		expect(await pressedTools(page)).toEqual(['starMaintenance'])
+	})
+
+	test('The lifecycle badge tile arms the badge tool', async ({ page }) => {
+		await page.getByTestId('palette-group-annotation').locator('button').nth(1).click()
+		expect(await pressedTools(page)).toEqual(['lifecycleBadge'])
 	})
 
 	test('The avatar tile arms the avatar tool', async ({ page }) => {
@@ -596,7 +604,7 @@ test.describe('A tile looks like the shape it creates', () => {
 			'turf-team-of-teams',
 		)
 		// No other Turf type has a tile.
-		await expect(tiles(page)).toHaveCount(26)
+		await expect(tiles(page)).toHaveCount(27)
 		for (const kind of ['turf', 'turfHouse', 'turfProductArea', 'turfBusinessUnit']) {
 			await expect(tile(page, kind), kind).toHaveCount(0)
 		}
@@ -628,6 +636,21 @@ test.describe('A tile looks like the shape it creates', () => {
 		expect(((await tile(page, 'starMaintenance').innerText()) ?? '').trim()).toBe('')
 		await expect(tile(page, 'starMaintenance').locator('[data-part="icon-disc"]')).toHaveCount(0)
 		await expect(tile(page, 'starMaintenance').locator('[data-part="body"]')).toHaveCount(0)
+	})
+
+	test('The lifecycle badge tile shows the first stage', async ({ page }) => {
+		const badge = tile(page, 'lifecycleBadge')
+		await expect(badge.locator('[data-part="badge-disc"]')).toHaveAttribute('fill', '#610348')
+		// The numeral is a vector stroke: a tile holds no text at all.
+		const numeral = badge.locator('[data-part="badge-number"]')
+		await expect(numeral).toHaveAttribute('data-numeral', '1')
+		await expect(numeral).toHaveAttribute('stroke', '#ffffff')
+		await expect(badge.locator('[data-part="badge-icon"]')).toHaveAttribute(
+			'data-icon',
+			'badge-initiation',
+		)
+		// No other visible text.
+		expect(((await badge.innerText()) ?? '').trim()).toBe('')
 	})
 
 	test('The four avatar tiles differ', async ({ page }) => {
@@ -985,7 +1008,7 @@ test.describe('The Text tile shows lines on a transparent square', () => {
 		const keys = await tiles(page).evaluateAll((nodes) =>
 			nodes.map((n) => n.getAttribute('data-testid')?.replace('palette-', '') ?? ''),
 		)
-		expect(keys).toHaveLength(26)
+		expect(keys).toHaveLength(27)
 		expect(keys.indexOf('text')).toBe(keys.indexOf('postIt') + 1)
 		await expect(page.getByTestId('palette-group-note').locator('button')).toHaveCount(2)
 	})
@@ -1068,6 +1091,7 @@ test.describe('A palette tile shows the default disc of its kind', () => {
 			'postIt',
 			'text',
 			'starMaintenance',
+			'lifecycleBadge',
 		]) {
 			await expect(tile(page, kind).locator('[data-part="icon-disc"]'), kind).toHaveCount(0)
 		}
