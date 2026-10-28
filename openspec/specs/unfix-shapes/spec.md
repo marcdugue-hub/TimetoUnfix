@@ -5,7 +5,6 @@ Defines the unFIX shapes of the Base level that the palette creates: the four Ba
 
 ## Requirements
 
-
 ### Requirement: The four Base types are four outlines
 
 The system SHALL offer four kinds of Base, which differ only by the pattern of their outline (V8, section 3.1 of `unfix/02-lire-le-schema.md`): Fully Integrated, solid; Strongly Aligned, long dashes; Loosely Aligned, short dashes; Fully Segregated, dotted. The existing Base is the Fully Integrated Base. The palette SHALL offer one Base tile only, which creates a Strongly Aligned Base, and the four types SHALL be reached with the four type buttons of the Base toolbar (see `base-toolbar`); the four kinds SHALL stay four rows of the table so that every file opens unchanged. Every Base kind SHALL be an ellipse with no fill of its own and a black outline, SHALL be created at 416 by 400 document units, and SHALL behave as a Base in every rule while its box reaches 96 on both sides: hit anywhere inside its outline, carries members, owns a footprint, never overlaps another Base by default. A Base whose box is under 96 on either side SHALL stay a Base of its kind in the document and SHALL be drawn and behave as the marker of `base-marker`, its ring keeping the pattern of its type. A Base MAY carry a fill given by the user (see `base-toolbar`): the fill SHALL be drawn inside the ellipse, under the outline so that the pattern of the type stays visible, and under the members, which are drawn in front of their Base in the paint order; the fill of a marker SHALL be drawn inside its ring, the same way. A fill is a choice of the user and not an unFIX fact: `unfix/` states only that a Base has no fill of its own (V1 in `unfix/02-lire-le-schema.md`). The fill SHALL NOT change the hit area of a Base, which is its whole inside whether it carries a fill or not, nor the hit area of a marker, which is its ring and its name below. The long dashes SHALL be longer than the short dashes, and the short dashes longer than the dots. The Base type is not written on the shape.
@@ -120,7 +119,7 @@ The system SHALL offer ten kinds of Forum, one per type in `unfix/04-forums.md`.
 
 ### Requirement: Layer ranks follow the layering of the norm
 
-The system SHALL give each kind a layer rank that follows the layering L of `unfix/02-lire-le-schema.md`, back to front, in steps of 10 so that future layers can be placed between them: Base 20, Forum 30, every Turf type and the old Turf kind 40, Value Stream Crew 50, Governance Crew and Platform Crew 60, Capability Crew and the vertical Crews 70, every avatar kind 80, Post-it 100, free text 110. The rank 90 is reserved for the layers that the norm puts in front of the avatars (stars and badges, L8) and no kind uses it yet. A shape SHALL be created in front of the shapes of the same or a lower rank and behind the shapes of a higher rank, as it already is for the Turf and the Crew bar. The rank is a property of the kind and SHALL NOT be written in the document. The user SHALL still be able to change the order by hand where the editor allows it. The free text and the Post-it are kinds of the editor and not unFIX symbols: their ranks are editor choices, and the free text sits in front so that a sentence drawn over a note stays readable.
+The system SHALL give each kind a layer rank that follows the layering L of `unfix/02-lire-le-schema.md`, back to front, in steps of 10 so that future layers can be placed between them: Base 20, Forum 30, every Turf type and the old Turf kind 40, Value Stream Crew 50, Governance Crew and Platform Crew 60, Capability Crew and the vertical Crews 70, every avatar kind and every Investment Horizon star 80, Post-it 100, free text 110. The stars take the rank of the avatars, so that the layer of the people and the annotations (L8) is one layer in which the newest shape is in front. The rank 90 stays reserved for the layers that the norm puts in front of the avatars (the lifecycle badges, A3, and any layer the norm adds) and no kind uses it yet. A shape SHALL be created in front of the shapes of the same or a lower rank and behind the shapes of a higher rank, as it already is for the Turf and the Crew bar. The rank is a property of the kind and SHALL NOT be written in the document. The user SHALL still be able to change the order by hand where the editor allows it. The free text and the Post-it are kinds of the editor and not unFIX symbols: their ranks are editor choices, and the free text sits in front so that a sentence drawn over a note stays readable.
 
 #### Scenario: A Forum is drawn behind a Turf
 - **WHEN** a document holds a Turf and the user creates a Forum
@@ -153,6 +152,18 @@ The system SHALL give each kind a layer rank that follows the layering L of `unf
 #### Scenario: A Post-it created later stays behind a free text
 - **WHEN** a document holds a free text and the user creates a Post-it
 - **THEN** the Post-it is before the free text in the paint order
+
+#### Scenario: A star is in front of every Crew
+- **WHEN** a document holds a Capability Crew and a Value Stream Crew and the user creates a star
+- **THEN** the star is after both Crews in the paint order
+
+#### Scenario: A star and an avatar share a layer
+- **WHEN** a document holds an avatar and the user creates a star, then the user creates a second avatar
+- **THEN** the star is after the first avatar and before the second avatar in the paint order, since shapes of the same rank keep the order of creation
+
+#### Scenario: A Post-it is in front of a star
+- **WHEN** a document holds a star and the user creates a Post-it
+- **THEN** the Post-it is after the star in the paint order
 
 ### Requirement: Creating each new kind is one undo step
 

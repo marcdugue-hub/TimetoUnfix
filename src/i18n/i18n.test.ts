@@ -48,7 +48,7 @@ describe('Dictionaries', () => {
 	)
 
 	it('holds the name of every defined kind in both languages', () => {
-		expect(kinds).toHaveLength(32)
+		expect(kinds).toHaveLength(36)
 		for (const def of kinds) {
 			expect(dictionaries.en, def.nameKey).toHaveProperty([def.nameKey])
 			expect(dictionaries.fr, def.nameKey).toHaveProperty([def.nameKey])
@@ -61,9 +61,31 @@ describe('Dictionaries', () => {
 		expect(names.filter((k) => !defined.has(k))).toEqual([])
 	})
 
-	it.each(['en', 'fr'] as const)('gives the 32 kinds 32 different names in %s', (language) => {
+	it.each(['en', 'fr'] as const)('gives the 36 kinds 36 different names in %s', (language) => {
 		const names = kinds.map((d) => nameOf(language, d))
-		expect(new Set(names).size).toBe(32)
+		expect(new Set(names).size).toBe(36)
+	})
+
+	it('names the four Investment Horizon stars after their horizon, in both languages', () => {
+		const stars = kinds.filter((d) => d.family === 'annotation')
+		expect(stars.map((d) => dictionaries.en[d.nameKey as Key])).toEqual([
+			'Maintenance star',
+			'Improvement star',
+			'Extension star',
+			'Disruption star',
+		])
+		expect(stars.map((d) => dictionaries.fr[d.nameKey as Key])).toEqual([
+			'Étoile Maintenance',
+			'Étoile Amélioration',
+			'Étoile Extension',
+			'Étoile Disruption',
+		])
+		for (const language of ['en', 'fr'] as const) {
+			expect(dictionaries[language]['palette.family.annotation']).toBe('Annotations')
+			expect(dictionaries[language]['star.toolbar'].trim()).not.toBe('')
+		}
+		expect(dictionaries.en['star.toolbar']).toBe('Star type')
+		expect(dictionaries.fr['star.toolbar']).toBe("Type d'étoile")
 	})
 
 	it('names the four Turf types in the order of the toolbar', () => {
@@ -122,6 +144,7 @@ describe('Dictionaries', () => {
 				if (def.key === 'postIt') expect(name, def.key).toBe('Post-it')
 				else if (def.family === 'note') expect(['Text', 'Texte'], def.key).toContain(name)
 				else if (def.family === 'person') expect(name, def.key).toMatch(/avatar/i)
+				else if (def.family === 'annotation') expect(name, def.key).toMatch(/star|toile/i)
 				else expect(name, def.key).toContain(term[def.family])
 			}
 		},

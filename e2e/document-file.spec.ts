@@ -21,6 +21,7 @@ import {
 	isMac,
 	keyCanceled,
 	lettersOf,
+	makeStar,
 	manifestOf,
 	markerOf,
 	moveTo,
@@ -61,6 +62,7 @@ import {
 	setCamera,
 	setProperties,
 	sha256,
+	star,
 	textBox,
 	textBoxOf,
 	textColorOf,
@@ -1511,6 +1513,101 @@ test.describe('The disc color of a shape travels in the file', () => {
 		const first = await saveFile(page)
 		const second = await saveFile(page)
 		expect(Buffer.from(second.bytes).equals(Buffer.from(first.bytes))).toBe(true)
+	})
+})
+
+// ------------------------------------------ the Investment Horizon stars travel (investment-stars)
+
+test.describe('The Investment Horizon stars travel in the file', () => {
+	test('Stars survive a save and an open', async ({ page }) => {
+		await fresh(page)
+		await seed(page, {
+			shapes: [bar('C', undefined, 400, 300, 452, 44)],
+			settings: { nonOverlap: true, guides: false },
+		})
+		await makeStar(page, 'starMaintenance', { x: 500, y: 322 })
+		const extension = await makeStar(page, 'starExtension', { x: 600, y: 322 })
+		// 28 by 28 at (586, 308): the right edge to 40 by 40.
+		await drag(page, { x: 614, y: 322 }, { x: 626, y: 322 })
+		expect(await readShape(page, extension)).toMatchObject({ w: 40, h: 40 })
+		const written = await readShapes(page)
+		const file = await saveFile(page)
+		const opened = await openFile(page, file.bytes, file.name)
+		await expect(alert(opened)).toHaveCount(0)
+		const read = await readShapes(opened)
+		expect(read.map((s) => [s.kind, s.x, s.y, s.w, s.h])).toEqual(
+			written.map((s) => [s.kind, s.x, s.y, s.w, s.h]),
+		)
+		expect(read.map((s) => s.kind)).toEqual(['crewBar', 'starMaintenance', 'starExtension'])
+		expect(read[1]).toMatchObject({ w: 28, h: 28 })
+		expect(read[2]).toMatchObject({ w: 40, h: 40 })
+	})
+
+	test('A star keeps its parent through a save', async ({ page }) => {
+		await fresh(page)
+		await seed(page, {
+			shapes: [
+				bar('C', undefined, 400, 300, 452, 44),
+				star('S', 'starImprovement', 500, 308, { parent: 'C' }),
+			],
+			settings: { nonOverlap: true, guides: false },
+		})
+		const file = await saveFile(page)
+		const opened = await openFile(page, file.bytes, file.name)
+		expect((await readShape(opened, 'S')).parent).toBe('C')
+		await drag(opened, { x: 420, y: 322 }, { x: 520, y: 322 })
+		expect(await readShape(opened, 'S')).toMatchObject({ parent: 'C', x: 600 })
+	})
+
+	test('A star writes only its kind', async ({ page }) => {
+		await fresh(page)
+		await seed(page, { shapes: [star('S', 'starDisruption', 500, 300)] })
+		const saved = readTtufx((await saveFile(page)).bytes)
+		const written = saved.document.shapes[0] as unknown as Record<string, unknown>
+		expect(written).toMatchObject({ kind: 'starDisruption', x: 500, y: 300, w: 28, h: 28 })
+		for (const field of ['text', 'fill', 'letter', 'color', 'avatar', 'iconFill', 'font']) {
+			expect(Object.keys(written), field).not.toContain(field)
+		}
+		expect(saved.manifest.formatVersion).toBe(1)
+	})
+
+	test('A document without stars is unchanged', async ({ page }) => {
+		await fresh(page)
+		await seed(page, {
+			shapes: [base('A', 100, 100, 416, 400), bar('C', 'A', 150, 200, 300, 44)],
+		})
+		const saved = readTtufx((await saveFile(page)).bytes)
+		expect(saved.document.shapes.some((s) => s.kind.startsWith('star'))).toBe(false)
+		for (const shape of saved.document.shapes) {
+			for (const field of Object.keys(shape)) {
+				expect(['id', 'kind', 'parent', 'x', 'y', 'w', 'h'], field).toContain(field)
+			}
+		}
+		expect(saved.manifest.formatVersion).toBe(1)
+	})
+
+	test('Saving a star is repeatable', async ({ page }) => {
+		await fresh(page)
+		await seed(page, {
+			shapes: [
+				bar('C', undefined, 400, 300, 452, 44),
+				star('S', 'starExtension', 500, 308, { parent: 'C' }),
+				star('T', 'starMaintenance', 560, 308, { parent: 'C', size: 40 }),
+			],
+		})
+		const first = await saveFile(page)
+		const second = await saveFile(page)
+		expect(Buffer.from(second.bytes).equals(Buffer.from(first.bytes))).toBe(true)
+	})
+
+	test('A file written by hand with a star opens', async ({ page }) => {
+		await fresh(page)
+		const document = { shapes: [star('S', 'starImprovement', 400, 300)] }
+		const opened = await openFile(page, buildTtufx({ document }))
+		await expect(alert(opened)).toHaveCount(0)
+		expect(await readShape(opened, 'S')).toMatchObject({ kind: 'starImprovement', w: 28, h: 28 })
+		await expect(part(opened, 'S', 'body')).toHaveAttribute('fill', '#c29506')
+		await expect(part(opened, 'S', 'letter')).toHaveText('I')
 	})
 })
 

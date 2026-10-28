@@ -70,11 +70,13 @@ impl Rect {
     }
 }
 
-/// The limits of a resize: the smallest width and height the box may have.
+/// The limits of a resize: the smallest width and height the box may have, and whether the box
+/// stays a square (a star, investment-stars design D3).
 #[derive(Debug, Clone, Copy)]
 pub struct Limits {
     pub min_w: f64,
     pub min_h: f64,
+    pub square: bool,
 }
 
 /// The box after dragging `handle` of `start` by `delta` (document units), with the modifiers.
@@ -82,6 +84,9 @@ pub struct Limits {
 /// - The opposite corner or edge stays where it is; with `alt` the center does.
 /// - With `shift` on a corner the ratio of `start` is kept and the dragged corner follows the
 ///   pointer projected on the diagonal. Shift does nothing on an edge.
+/// - With `limits.square` the box stays a square, with or without Shift: a corner follows the
+///   diagonal, an edge gives the side on its axis and the other axis grows equally on both sides
+///   of its centre.
 /// - The size never goes below the limits and the box never flips: the dragged side stops.
 pub fn resized(
     start: Rect,
@@ -93,7 +98,10 @@ pub fn resized(
 ) -> Rect {
     let (sx, sy) = handle.sides();
     let factor = if alt { 2.0 } else { 1.0 };
-    let (w, h) = if shift && handle.is_corner() && start.w > 0.0 && start.h > 0.0 {
+    let (w, h) = if limits.square {
+        let side = squared(start, handle, delta, alt, limits);
+        (side, side)
+    } else if shift && handle.is_corner() && start.w > 0.0 && start.h > 0.0 {
         // The diagonal from the anchor (the opposite corner, or the center) to the dragged corner.
         let half = if alt { 0.5 } else { 1.0 };
         let (dx, dy) = (sx * start.w * half, sy * start.h * half);
@@ -109,7 +117,8 @@ pub fn resized(
         )
     };
     let place = |origin: f64, size_before: f64, size: f64, side: f64| {
-        if alt {
+        if alt || (limits.square && side == 0.0) {
+            // About the centre: Alt, or the axis an edge handle does not drag on a square.
             origin + size_before / 2.0 - size / 2.0
         } else if side < 0.0 {
             origin + size_before - size
@@ -122,6 +131,33 @@ pub fn resized(
         y: place(start.y, start.h, h, sy),
         w,
         h,
+    }
+}
+
+/// The side a square takes: along the diagonal for a corner, on the axis of the handle for an
+/// edge (with Alt the movement counts twice, about the centre), never under the larger minimum.
+fn squared(start: Rect, handle: Handle, delta: Pt, alt: bool, limits: Limits) -> f64 {
+    let (sx, sy) = handle.sides();
+    let floor = limits.min_w.max(limits.min_h);
+    // A box that is not a square (a file written by hand) starts from the mean of its sides.
+    let base = (start.w + start.h) / 2.0;
+    if handle.is_corner() {
+        if base <= 0.0 {
+            return floor;
+        }
+        let half = if alt { 0.5 } else { 1.0 };
+        let (dx, dy) = (sx * base * half, sy * base * half);
+        let (ux, uy) = (dx + delta.x, dy + delta.y);
+        let along = (ux * dx + uy * dy) / (dx * dx + dy * dy);
+        (base * along).max(floor)
+    } else {
+        let factor = if alt { 2.0 } else { 1.0 };
+        let asked = if sx != 0.0 {
+            start.w + sx * delta.x * factor
+        } else {
+            start.h + sy * delta.y * factor
+        };
+        asked.max(floor)
     }
 }
 
@@ -201,6 +237,19 @@ mod tests {
     const FREE: Limits = Limits {
         min_w: 60.0,
         min_h: 60.0,
+        square: false,
+    };
+    /// The limits of a star: a square that stops at 16 by 16 (investment-stars, design D3).
+    const SQUARE: Limits = Limits {
+        min_w: 16.0,
+        min_h: 16.0,
+        square: true,
+    };
+    const STAR: Rect = Rect {
+        x: 100.0,
+        y: 100.0,
+        w: 28.0,
+        h: 28.0,
     };
 
     #[test]
@@ -266,6 +315,71 @@ mod tests {
         assert!((r.w / r.h - 2.0).abs() < 1e-12);
         assert!(r.w >= 60.0 && r.h >= 60.0);
         assert_eq!((r.x, r.y), (100.0, 100.0));
+    }
+
+    // ------------------------------------------------------------ the square (investment-stars)
+
+    #[test]
+    fn a_square_corner_follows_the_diagonal() {
+        // 40 right and 10 down: the projection on the diagonal of a square is (40 + 10) / 2 = 25.
+        let r = resized(STAR, Handle::Br, pt(40.0, 10.0), false, false, SQUARE);
+        assert!((r.w - 53.0).abs() < 1e-9, "{r:?}");
+        assert!((r.w - r.h).abs() < 1e-12, "{r:?}");
+        assert_eq!((r.x, r.y), (100.0, 100.0), "the opposite corner stays");
+        // A top left corner keeps the bottom right corner in place.
+        let r = resized(STAR, Handle::Tl, pt(-20.0, -4.0), false, false, SQUARE);
+        assert!((r.w - r.h).abs() < 1e-12, "{r:?}");
+        assert!((r.x + r.w - 128.0).abs() < 1e-9 && (r.y + r.h - 128.0).abs() < 1e-9);
+        // With Alt the centre stays.
+        let r = resized(STAR, Handle::Br, pt(10.0, 10.0), false, true, SQUARE);
+        assert!(
+            (r.w - r.h).abs() < 1e-12 && (r.x + r.w / 2.0 - 114.0).abs() < 1e-9,
+            "{r:?}"
+        );
+    }
+
+    #[test]
+    fn a_square_edge_grows_the_other_axis_on_both_sides() {
+        // The right edge 20 to the right: 48 by 48, the left edge and the vertical centre stay.
+        let r = resized(STAR, Handle::R, pt(20.0, 7.0), false, false, SQUARE);
+        assert_eq!((r.w, r.h), (48.0, 48.0));
+        assert_eq!(r.x, 100.0);
+        assert!((r.y + r.h / 2.0 - 114.0).abs() < 1e-12, "{r:?}");
+        // The bottom edge: the top edge and the horizontal centre stay.
+        let r = resized(STAR, Handle::B, pt(5.0, 12.0), false, false, SQUARE);
+        assert_eq!((r.w, r.h), (40.0, 40.0));
+        assert_eq!(r.y, 100.0);
+        assert!((r.x + r.w / 2.0 - 114.0).abs() < 1e-12, "{r:?}");
+        // The left edge keeps the right edge; the top edge keeps the bottom one.
+        let r = resized(STAR, Handle::L, pt(-12.0, 0.0), false, false, SQUARE);
+        assert_eq!((r.w, r.h), (40.0, 40.0));
+        assert!((r.x + r.w - 128.0).abs() < 1e-12);
+        let r = resized(STAR, Handle::T, pt(0.0, -12.0), false, false, SQUARE);
+        assert_eq!((r.w, r.h), (40.0, 40.0));
+        assert!((r.y + r.h - 128.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_square_stops_at_its_minimum() {
+        let r = resized(STAR, Handle::Br, pt(-900.0, -900.0), false, false, SQUARE);
+        assert_eq!((r.w, r.h), (16.0, 16.0));
+        assert_eq!((r.x, r.y), (100.0, 100.0), "the top left corner stays");
+        let r = resized(STAR, Handle::R, pt(-900.0, 0.0), false, false, SQUARE);
+        assert_eq!((r.w, r.h), (16.0, 16.0));
+        assert_eq!(r.x, 100.0);
+        assert!((r.y + r.h / 2.0 - 114.0).abs() < 1e-12, "{r:?}");
+    }
+
+    #[test]
+    fn a_square_ignores_shift() {
+        for handle in [Handle::Br, Handle::Tl, Handle::R, Handle::T] {
+            let delta = pt(33.0, -17.0);
+            assert_eq!(
+                resized(STAR, handle, delta, true, false, SQUARE),
+                resized(STAR, handle, delta, false, false, SQUARE),
+                "{handle:?}"
+            );
+        }
     }
 
     // ------------------------------------------------------------ the members of a Base

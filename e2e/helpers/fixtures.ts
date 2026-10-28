@@ -72,6 +72,21 @@ export function avatar(
 	}
 }
 
+/**
+ * An Investment Horizon star (spec `investment-stars`): a kind of the Annotations family, 28 by 28
+ * unless the test gives a size, a member of `parent` when it names one.
+ */
+export function star(
+	id: string,
+	kind: 'starMaintenance' | 'starImprovement' | 'starExtension' | 'starDisruption',
+	x: number,
+	y: number,
+	opts: { parent?: string; size?: number } = {},
+): Shape {
+	const size = opts.size ?? 28
+	return { id, kind, parent: opts.parent, x, y, w: size, h: size }
+}
+
 /** A Base of the default kind, or of the kind and with the fill a test gives it. */
 export function base(
 	id: string,

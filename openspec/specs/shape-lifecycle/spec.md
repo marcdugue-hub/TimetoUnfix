@@ -77,9 +77,17 @@ The system SHALL insert a created shape in the paint order according to the laye
 - **WHEN** the user creates two Crew bars one after the other
 - **THEN** the second is after the first in the paint order
 
+#### Scenario: A star goes in front of existing Crews
+- **WHEN** a document holds a Value Stream Crew and a Capability Crew and the user creates a star
+- **THEN** the star is after both Crews in the paint order
+
+#### Scenario: A Crew created later stays behind a star
+- **WHEN** a document holds a star and the user creates a Capability Crew
+- **THEN** the Capability Crew is before the star in the paint order
+
 ### Requirement: Membership of a created shape
 
-The system SHALL give a created shape the parent its place calls for when its kind can be contained (see `shape-definitions`): the **topmost container drawn below it** — a Base, a Turf, a Crew or a Forum that comes earlier in the paint order, so with a lower layer rank or an earlier place at the same rank — whose outline contains the **center** of the shape, never the shape itself nor one of its own descendants. When several containers below it contain the center, the one drawn last wins. A shape that can be contained SHALL then move with its parent as `board-interaction` states, and a container SHALL itself be contained by a lower container, so that a Crew, a Turf or a Forum may belong to a Turf or a Base. A kind that cannot be contained — the Post-it — SHALL never have a parent. A shape whose parent is recomputed later follows this same rule (see "The parent of a shape is recomputed when a move ends").
+The system SHALL give a created shape the parent its place calls for when its kind can be contained (see `shape-definitions`): the **topmost container drawn below it** — a Base, a Turf, a Crew or a Forum that comes earlier in the paint order, so with a lower layer rank or an earlier place at the same rank — whose outline contains the **center** of the shape, never the shape itself nor one of its own descendants. When several containers below it contain the center, the one drawn last wins. A shape that can be contained SHALL then move with its parent as `board-interaction` states, and a container SHALL itself be contained by a lower container, so that a Crew, a Turf or a Forum may belong to a Turf or a Base. A kind that cannot be contained — the Post-it — SHALL never have a parent. A star is a contained kind that contains nothing: it takes the parent its centre calls for, like an avatar, and the shapes created over it belong to the container below it (see `investment-stars`). A shape whose parent is recomputed later follows this same rule (see "The parent of a shape is recomputed when a move ends").
 
 #### Scenario: A Crew bar created inside a Base becomes its member
 - **WHEN** the user arms the Crew bar tool and clicks inside the ellipse of a Base, away from its outline
@@ -120,6 +128,14 @@ The system SHALL give a created shape the parent its place calls for when its ki
 #### Scenario: A Base created on another Base is contained by it
 - **WHEN** the user turns the Base non-overlap switch off, creates a Base, then creates a second Base whose center lies on the first
 - **THEN** the second Base has the first as its parent, and dragging the first moves the second
+
+#### Scenario: A star created on a Crew takes it for parent
+- **WHEN** the user creates a Base, a Crew bar inside it, and a star whose centre lies on the Crew bar
+- **THEN** the star has the Crew bar as its parent, and dragging the Crew bar moves the star
+
+#### Scenario: A shape created over a star belongs to the container below
+- **WHEN** a star lies on a Crew bar and the user creates an avatar whose centre lies on the star
+- **THEN** the avatar has the Crew bar as its parent, and not the star
 
 ### Requirement: The parent of a shape is recomputed when a move ends
 
@@ -172,6 +188,14 @@ The system SHALL recompute the parent of every moved shape whose own parent did 
 #### Scenario: The detached parent is undone with the move
 - **WHEN** the user drags a Crew bar away from the inner Crew bar it holds, then presses undo once and redo once
 - **THEN** the undo gives the inner Crew bar its former parent, the Crew bar, and the redo gives the new parent back
+
+#### Scenario: A star dropped on a Crew bar changes its parent
+- **WHEN** a Base holds a Crew bar and a star on the Base away from the Crew bar, and the user drags the star onto the Crew bar
+- **THEN** the star has the Crew bar as its parent, and dragging the Crew bar moves the star
+
+#### Scenario: A star dragged off a Crew bar leaves it
+- **WHEN** a Crew bar holds a star and the user drags the star outside every container
+- **THEN** the star has no parent, and dragging the Crew bar no longer moves it
 
 ### Requirement: Deleting shapes
 

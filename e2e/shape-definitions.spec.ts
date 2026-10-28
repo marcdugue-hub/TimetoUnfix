@@ -36,12 +36,14 @@ test.describe('Every kind has a definition', () => {
 	})
 
 	test('The table holds 32 kinds', async ({ page }) => {
+		// The name of the scenario is historic: the table holds 36 kinds since the stars.
 		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
-		expect(kinds).toHaveLength(32)
-		expect(kinds.filter((d) => d.inPalette)).toHaveLength(25)
-		expect(kinds.filter((d) => !d.inPalette)).toHaveLength(7)
-		// The seven hidden kinds: the three Base types the palette does not show, the three other
-		// Turf types and the old `turf` kind that only old files hold.
+		expect(kinds).toHaveLength(36)
+		expect(kinds.filter((d) => d.inPalette)).toHaveLength(26)
+		expect(kinds.filter((d) => !d.inPalette)).toHaveLength(10)
+		// The ten hidden kinds: the three Base types the palette does not show, the three other
+		// Turf types, the old `turf` kind that only old files hold, and the three stars that the
+		// toolbar of a star reaches.
 		expect(kinds.filter((d) => !d.inPalette).map((d) => d.key)).toEqual([
 			'base',
 			'baseLooselyAligned',
@@ -50,6 +52,9 @@ test.describe('Every kind has a definition', () => {
 			'turfHouse',
 			'turfProductArea',
 			'turfBusinessUnit',
+			'starImprovement',
+			'starExtension',
+			'starDisruption',
 		])
 		expect(kinds.filter((d) => d.legacy).map((d) => d.key)).toEqual(['turf'])
 	})
@@ -61,7 +66,7 @@ test.describe('Every kind has a definition', () => {
 			.evaluateAll((nodes) =>
 				nodes.map((n) => n.getAttribute('data-testid')?.replace('palette-', '') ?? ''),
 			)
-		expect(keys).toHaveLength(25)
+		expect(keys).toHaveLength(26)
 		const groups = await page
 			.getByTestId('palette')
 			.locator('fieldset')
@@ -74,9 +79,10 @@ test.describe('Every kind has a definition', () => {
 			['palette-group-crew', 7],
 			['palette-group-note', 2],
 			['palette-group-person', 4],
+			['palette-group-annotation', 1],
 		])
 		expect(keys.slice(0, 2)).toEqual(['baseStronglyAligned', 'turfTeamOfTeams'])
-		expect(keys.at(-1)).toBe('avatarLead')
+		expect(keys.at(-1)).toBe('starMaintenance')
 	})
 
 	test('A hidden kind keeps its definition', async ({ page }) => {
@@ -158,6 +164,29 @@ test.describe('Every kind has a definition', () => {
 		for (const [i, id] of ids.entries()) {
 			expect(await readShape(page, id)).toMatchObject({ x: (before[i]?.x ?? 0) + 60 })
 		}
+	})
+
+	test('A star is a contained shape that contains nothing and is hit on its whole surface', async ({
+		page,
+	}) => {
+		await seed(page, {
+			shapes: [base('A', 100, 100, 600, 400), bar('C', 'A', 150, 200, 452, 44)],
+			settings: { nonOverlap: true, guides: false },
+		})
+		const star = await make(page, 'starMaintenance', { x: 300, y: 222 })
+		expect((await readShape(page, star)).parent).toBe('C')
+		// Dragged, the star moves alone.
+		const start = await readShape(page, star)
+		await dragShapeBy(page, star, { x: 60, y: 0 })
+		expect(await readShape(page, star)).toMatchObject({ x: start.x + 60, y: start.y })
+		expect(await readShape(page, 'C')).toMatchObject({ x: 150, y: 200 })
+		// The Crew bar, dragged, takes it along.
+		await drag(page, { x: 200, y: 222 }, { x: 200, y: 282 })
+		expect(await readShape(page, star)).toMatchObject({ x: start.x + 60, y: start.y + 60 })
+		// Nothing dropped on it becomes its member: it contains nothing.
+		const moved = await readShape(page, star)
+		const person = await make(page, 'avatar', { x: moved.x + 14, y: moved.y + 14 })
+		expect((await readShape(page, person)).parent).toBe('C')
 	})
 
 	test('A free shape is hit on its whole surface', async ({ page }) => {
@@ -280,6 +309,32 @@ test.describe('Every kind has a definition', () => {
 		expect(await readShape(page, 'K')).toMatchObject({ x: 340, y: 270 })
 	})
 
+	test('A star is the only kind whose box stays square', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				bar('C', undefined, 300, 100, 200, 60),
+				postIt('P', 300, 300, 200, 200),
+				{ id: 'S', kind: 'starMaintenance', x: 700, y: 300, w: 28, h: 28 },
+			],
+			settings: { nonOverlap: true, guides: false },
+		})
+		// The same drag of the bottom right handle for each.
+		for (const [id, at, corner] of [
+			['C', { x: 400, y: 130 }, { x: 500, y: 160 }],
+			['P', { x: 400, y: 400 }, { x: 500, y: 500 }],
+			['S', { x: 714, y: 314 }, { x: 728, y: 328 }],
+		] as const) {
+			await click(page, at)
+			expect(await selectedIds(page)).toEqual([id])
+			await drag(page, corner, { x: corner.x + 40, y: corner.y + 10 })
+		}
+		expect(await readShape(page, 'C')).toMatchObject({ w: 240, h: 70 })
+		expect(await readShape(page, 'P')).toMatchObject({ w: 240, h: 210 })
+		const star = await readShape(page, 'S')
+		expect(star.w).toBeCloseTo(star.h, 9)
+		expect(star.w).toBeGreaterThan(28)
+	})
+
 	test('Only a kind whose definition says so draws a marker', async ({ page }) => {
 		// Every kind of the table at a box under the threshold: the Base alone becomes a marker.
 		await seed(page, {
@@ -291,10 +346,11 @@ test.describe('Every kind has a definition', () => {
 				{ id: 'V', kind: 'avatar', x: 500, y: 100, w: 40, h: 40 },
 				postIt('P', 600, 100, 40, 40),
 				freeText('X', 700, 100, { w: 40, h: 20.8, text: 'Plan' }),
+				{ id: 'S', kind: 'starMaintenance', x: 800, y: 100, w: 40, h: 40 },
 			],
 		})
 		expect(await markerOf(page, 'B')).toBe(true)
-		for (const id of ['T', 'C', 'F', 'V', 'P', 'X']) {
+		for (const id of ['T', 'C', 'F', 'V', 'P', 'X', 'S']) {
 			expect(await markerOf(page, id), id).toBe(false)
 		}
 	})
@@ -394,6 +450,20 @@ test.describe('Kinds are drawn from their definition', () => {
 		// A note with no colour keeps the pair of its kind.
 		await expect(part(page, 'Q', 'body')).toHaveAttribute('fill', '#fff3a0')
 		await expect(part(page, 'Q', 'body')).toHaveAttribute('stroke', '#d9c24a')
+	})
+
+	test('A star is an 8-point star with a white letter', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'S', kind: 'starImprovement', x: 400, y: 300, w: 28, h: 28 }],
+		})
+		const body = part(page, 'S', 'body')
+		expect(await body.evaluate((n) => n.tagName.toLowerCase())).toBe('polygon')
+		await expect(body).toHaveAttribute('fill', '#c29506')
+		await expect(body).toHaveAttribute('stroke', '#000')
+		expect(((await body.getAttribute('points')) ?? '').trim().split(/\s+/)).toHaveLength(16)
+		await expect(part(page, 'S', 'letter')).toHaveText('I')
+		await expect(part(page, 'S', 'letter')).toHaveAttribute('fill', '#ffffff')
+		await expect(page.getByTestId('shape-S').locator('rect, ellipse')).toHaveCount(0)
 	})
 
 	test('A Base under the threshold is drawn as its marker', async ({ page }) => {
@@ -601,13 +671,13 @@ test.describe('A definition says whether a kind is a Crew or a Forum for the car
 
 	test('Every Crew and every Forum says it', async ({ page }) => {
 		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
-		expect(kinds).toHaveLength(32)
+		expect(kinds).toHaveLength(36)
 		const peers = kinds
 			.filter((d) => d.role.peer)
 			.map((d) => d.key)
 			.sort()
 		expect(peers).toEqual([...CREWS, ...FORUMS].sort())
-		expect(kinds.filter((d) => !d.role.peer)).toHaveLength(15)
+		expect(kinds.filter((d) => !d.role.peer)).toHaveLength(19)
 	})
 
 	test('A kind of the class leaves its inner Crews in place', async ({ page }) => {

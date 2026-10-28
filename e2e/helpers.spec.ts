@@ -5,6 +5,7 @@ import {
 	buildTtufx,
 	drag,
 	eventLog,
+	makeStar,
 	openEditor,
 	openFile,
 	readAssets,
@@ -23,6 +24,13 @@ test.describe('Helpers', () => {
 	test.beforeEach(async ({ page }) => {
 		await openEditor(page)
 		await seed(page, BASES_ONLY)
+	})
+
+	test('makeStar creates the kind it is asked for', async ({ page }) => {
+		for (const kind of ['starMaintenance', 'starDisruption'] as const) {
+			const id = await makeStar(page, kind, { x: 700, y: 500 })
+			expect(await readShape(page, id)).toMatchObject({ kind, w: 28, h: 28 })
+		}
 	})
 
 	test('Seed and read round trip', async ({ page }) => {

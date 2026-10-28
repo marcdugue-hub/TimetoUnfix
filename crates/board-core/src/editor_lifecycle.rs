@@ -10,7 +10,7 @@ use crate::grid;
 use crate::groups::normalize;
 use crate::history::{Entry, Op};
 use crate::ids::issue_id;
-use crate::membership::{base_owner, effective_layer, is_base, is_marker, parent_for};
+use crate::membership::{base_owner, effective_layer, in_footprint, is_base, parent_for};
 use crate::placement::{Footprint, place};
 
 impl Editor {
@@ -148,7 +148,7 @@ impl Editor {
                         .iter()
                         .filter(|s| {
                             s.id != base.id
-                                && !is_marker(s)
+                                && in_footprint(s)
                                 && base_owner(&self.doc, s).as_ref() == Some(&base.id)
                         })
                         .map(shape_polygon),

@@ -196,6 +196,12 @@ pub enum Input {
     /// for the type the Turf already has. The old `turf` kind is converted by it.
     #[serde(rename_all = "camelCase")]
     SetTurfKind { kind: String, t: f64 },
+    /// The type of the only selected Investment Horizon star (spec `investment-stars`, design D5):
+    /// a key of the four star kinds. It changes the kind in place, as one history entry; nothing
+    /// for another kind, for two shapes, for a gesture in progress, or for the type the star
+    /// already has.
+    #[serde(rename_all = "camelCase")]
+    SetStarKind { kind: String, t: f64 },
     /// The fill of the only selected shape whose kind takes it from the shape (spec `post-it`,
     /// base-toolbar design D1, postit-colors design D1): the fill of a Base, and the colour of a
     /// Post-it. Its value is a color, or no fill when absent or empty; the fill source of the

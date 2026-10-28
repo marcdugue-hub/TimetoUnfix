@@ -54,11 +54,12 @@ const KINDS = [
 	'avatarSlightlySmiling',
 	'avatarSmiling',
 	'avatarLead',
+	'starMaintenance',
 ]
 
 /** The ten Forum tiles and the four Avatar tiles, by their place in `KINDS`. */
 const FORUMS = KINDS.slice(2, 12)
-const AVATARS = KINDS.slice(21)
+const AVATARS = KINDS.slice(21, 25)
 
 /** The groups of the palette, in the order of the spec, with their number of tiles. */
 const GROUPS = [
@@ -67,6 +68,7 @@ const GROUPS = [
 	['palette-group-crew', 7],
 	['palette-group-note', 2],
 	['palette-group-person', 4],
+	['palette-group-annotation', 1],
 ] as const
 
 const tile = (page: Page, kind: string) => page.getByTestId(`palette-${kind}`)
@@ -131,17 +133,17 @@ test.describe('The toolbar shows icons, not text', () => {
 			.locator('[data-testid="toolbar"] button, [data-testid="palette"] button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label') ?? ''))
 		// New, Open, Save, Properties, the language control, the seven switches and the Help
-		// button; the 25 shape tiles (change `document-properties`: Properties joins the File
+		// button; the 26 shape tiles (change `document-properties`: Properties joins the File
 		// group after Save).
-		expect(names).toHaveLength(13 + 25)
+		expect(names).toHaveLength(13 + 26)
 		expect(names.every((n) => n.trim() !== '')).toBe(true)
 		await expect(page.getByRole('button', { name: 'New', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Open', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Properties', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Help', exact: true })).toBeVisible()
-		await expect(paletteButtons(page)).toHaveCount(25)
-		expect(await tiles(page).count()).toBe(25)
+		await expect(paletteButtons(page)).toHaveCount(26)
+		expect(await tiles(page).count()).toBe(26)
 		const switches = page.getByRole('switch')
 		await expect(switches).toHaveCount(7)
 		const labels = await switches.evaluateAll((nodes) =>
@@ -416,11 +418,12 @@ test.describe('The palette is a side panel of tiles grouped by family', () => {
 			.getByTestId('palette')
 			.locator('fieldset')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
-		// The five groups of shapes, and no group after them.
+		// The six groups of shapes, and no group after them.
 		expect(groups).toEqual(GROUPS.map(([id]) => id))
 	})
 
 	test('The palette shows the five groups in order', async ({ page }) => {
+		// The name of the scenario is historic: the palette shows six groups since the stars.
 		const groups = await page
 			.getByTestId('palette')
 			.locator('fieldset')
@@ -438,6 +441,7 @@ test.describe('The palette is a side panel of tiles grouped by family', () => {
 			'Crews',
 			'Notes',
 			'Avatars',
+			'Annotations',
 		])
 		// Each group is drawn under the one before it: a visible separation.
 		for (let i = 1; i < groups.length; i++) {
@@ -446,9 +450,9 @@ test.describe('The palette is a side panel of tiles grouped by family', () => {
 	})
 
 	test('The palette holds no laser pointer tile', async ({ page }) => {
-		// The 25 shape tiles and nothing else: the laser pointer is a page mode, not a kind.
-		await expect(tiles(page)).toHaveCount(25)
-		await expect(paletteButtons(page)).toHaveCount(25)
+		// The 26 shape tiles and nothing else: the laser pointer is a page mode, not a kind.
+		await expect(tiles(page)).toHaveCount(26)
+		await expect(paletteButtons(page)).toHaveCount(26)
 		await expect(page.getByTestId('palette').locator('[data-laser-tile]')).toHaveCount(0)
 		await expect(page.getByTestId('palette-group-laser')).toHaveCount(0)
 		const names = await paletteButtons(page).evaluateAll((nodes) =>
@@ -510,6 +514,24 @@ test.describe('The palette is a side panel of tiles grouped by family', () => {
 		const shapes = await readShapes(page)
 		expect(shapes.map((s) => s.kind)).toEqual(['baseStronglyAligned'])
 		expect(await pressedTools(page)).toEqual([])
+	})
+
+	test('The Annotations group closes the palette', async ({ page }) => {
+		const groups = await page
+			.getByTestId('palette')
+			.locator('fieldset')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
+		expect(groups.at(-1)).toBe('palette-group-annotation')
+		expect(groups.at(-2)).toBe('palette-group-person')
+		const buttons = page.getByTestId('palette-group-annotation').locator('button')
+		await expect(buttons).toHaveCount(1)
+		await expect(buttons.first()).toHaveAttribute('data-testid', 'palette-starMaintenance')
+		await expect(buttons.first()).toHaveAttribute('aria-label', 'Maintenance star')
+	})
+
+	test('The Annotations tile arms the star tool', async ({ page }) => {
+		await tile(page, 'starMaintenance').click()
+		expect(await pressedTools(page)).toEqual(['starMaintenance'])
 	})
 
 	test('The avatar tile arms the avatar tool', async ({ page }) => {
@@ -574,7 +596,7 @@ test.describe('A tile looks like the shape it creates', () => {
 			'turf-team-of-teams',
 		)
 		// No other Turf type has a tile.
-		await expect(tiles(page)).toHaveCount(25)
+		await expect(tiles(page)).toHaveCount(26)
 		for (const kind of ['turf', 'turfHouse', 'turfProductArea', 'turfBusinessUnit']) {
 			await expect(tile(page, kind), kind).toHaveCount(0)
 		}
@@ -596,6 +618,16 @@ test.describe('A tile looks like the shape it creates', () => {
 			FORUMS.map((k) => tile(page, k).evaluate((n) => n.innerHTML)),
 		)
 		expect(new Set(drawings).size).toBe(10)
+	})
+
+	test('The Annotations tile shows a red star', async ({ page }) => {
+		const icon = tile(page, 'starMaintenance').locator('[data-part="icon"]')
+		await expect(icon).toHaveCount(1)
+		await expect(icon).toHaveAttribute('data-icon', 'star')
+		await expect(icon).toHaveAttribute('style', /color:\s*#c20606/)
+		expect(((await tile(page, 'starMaintenance').innerText()) ?? '').trim()).toBe('')
+		await expect(tile(page, 'starMaintenance').locator('[data-part="icon-disc"]')).toHaveCount(0)
+		await expect(tile(page, 'starMaintenance').locator('[data-part="body"]')).toHaveCount(0)
 	})
 
 	test('The four avatar tiles differ', async ({ page }) => {
@@ -953,7 +985,7 @@ test.describe('The Text tile shows lines on a transparent square', () => {
 		const keys = await tiles(page).evaluateAll((nodes) =>
 			nodes.map((n) => n.getAttribute('data-testid')?.replace('palette-', '') ?? ''),
 		)
-		expect(keys).toHaveLength(25)
+		expect(keys).toHaveLength(26)
 		expect(keys.indexOf('text')).toBe(keys.indexOf('postIt') + 1)
 		await expect(page.getByTestId('palette-group-note').locator('button')).toHaveCount(2)
 	})
@@ -1035,6 +1067,7 @@ test.describe('A palette tile shows the default disc of its kind', () => {
 			'avatarLead',
 			'postIt',
 			'text',
+			'starMaintenance',
 		]) {
 			await expect(tile(page, kind).locator('[data-part="icon-disc"]'), kind).toHaveCount(0)
 		}

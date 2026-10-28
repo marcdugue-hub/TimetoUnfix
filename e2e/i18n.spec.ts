@@ -271,15 +271,15 @@ test.describe('unFIX terms are not translated', () => {
 					.getByTestId('palette')
 					.locator('button[data-testid^="palette-"]')
 					.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label')))
-				expect(names).toHaveLength(25)
-				expect(new Set(names).size).toBe(25)
-				// The 32 kinds: the 25 tiles and the seven kinds the toolbars and the files reach.
+				expect(names).toHaveLength(26)
+				expect(new Set(names).size).toBe(26)
+				// The 36 kinds: the 26 tiles and the ten kinds the toolbars and the files reach.
 				const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
-				expect(kinds).toHaveLength(32)
+				expect(kinds).toHaveLength(36)
 				const language = (await page.locator('html').getAttribute('lang')) === 'fr' ? 'fr' : 'en'
 				const all = kinds.map((d) => dictionaries[language][d.nameKey as Key])
 				for (const name of all) expect((name ?? '').trim()).not.toBe('')
-				expect(new Set(all).size).toBe(32)
+				expect(new Set(all).size).toBe(36)
 			})
 		})
 	}
@@ -923,9 +923,23 @@ test.describe('The Turf types, the palette groups and the Turf toolbar are named
 				.getByTestId('palette')
 				.locator('fieldset')
 				.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label')))
-		expect(await groups()).toEqual(['Base and Turf', 'Forums', 'Crews', 'Notes', 'Avatars'])
+		expect(await groups()).toEqual([
+			'Base and Turf',
+			'Forums',
+			'Crews',
+			'Notes',
+			'Avatars',
+			'Annotations',
+		])
 		await chooseLanguage(page, 'fr')
-		expect(await groups()).toEqual(['Base et Turf', 'Forums', 'Crews', 'Notes', 'Avatars'])
+		expect(await groups()).toEqual([
+			'Base et Turf',
+			'Forums',
+			'Crews',
+			'Notes',
+			'Avatars',
+			'Annotations',
+		])
 	})
 
 	test('The Turf toolbar follows the language', async ({ page }) => {
@@ -963,6 +977,104 @@ test.describe('The Turf types, the palette groups and the Turf toolbar are named
 			await context.close()
 		}
 		expect((documents[0] as { shapes: { kind: string }[] }).shapes[0]?.kind).toBe('turfHouse')
+		expect(documents[0]).toEqual(documents[1])
+	})
+})
+
+// ------------------------------------ the Investment Horizon stars (investment-stars)
+
+const STAR_NAMES_EN = ['Maintenance star', 'Improvement star', 'Extension star', 'Disruption star']
+const STAR_NAMES_FR = [
+	'Étoile Maintenance',
+	'Étoile Amélioration',
+	'Étoile Extension',
+	'Étoile Disruption',
+]
+
+/** Seeds one star of a kind and selects it, so that its toolbar is shown. */
+async function selectStar(page: Page, kind = 'starMaintenance'): Promise<void> {
+	await seed(page, { shapes: [{ id: 'S', kind, x: 600, y: 400, w: 28, h: 28 }] })
+	await click(page, { x: 614, y: 414 })
+	expect(await selectedIds(page)).toEqual(['S'])
+}
+
+/** The accessible names of the four type buttons of the star toolbar. */
+async function starTypeNames(page: Page): Promise<(string | null)[]> {
+	return page
+		.getByTestId('star-toolbar')
+		.locator('button[data-testid^="star-type-"]')
+		.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label')))
+}
+
+test.describe('The Investment Horizon stars and the Annotations group are named in both languages', () => {
+	test('The Annotations group and tile are named in both languages', async ({ page }) => {
+		await openEditor(page)
+		const group = page.getByTestId('palette-group-annotation')
+		const tile = page.getByTestId('palette-starMaintenance')
+		expect(await group.getAttribute('aria-label')).toBe('Annotations')
+		expect(await tile.getAttribute('aria-label')).toBe('Maintenance star')
+		await tile.hover()
+		await expect(page.getByRole('tooltip')).toHaveText('Maintenance star')
+		await chooseLanguage(page, 'fr')
+		expect(await group.getAttribute('aria-label')).toBe('Annotations')
+		expect(await tile.getAttribute('aria-label')).toBe('Étoile Maintenance')
+		await tile.hover()
+		await expect(page.getByRole('tooltip')).toHaveText('Étoile Maintenance')
+	})
+
+	test('The four star kinds are named in both languages', async ({ page }) => {
+		await openEditor(page)
+		await selectStar(page)
+		expect(await starTypeNames(page)).toEqual(STAR_NAMES_EN)
+		await chooseLanguage(page, 'fr')
+		expect(await starTypeNames(page)).toEqual(STAR_NAMES_FR)
+	})
+
+	test('The star toolbar follows the language', async ({ page }) => {
+		await openEditor(page)
+		await selectStar(page, 'starDisruption')
+		await chooseLanguage(page, 'fr')
+		const toolbar = page.getByTestId('star-toolbar')
+		expect(await toolbar.getAttribute('aria-label')).toBe("Type d'étoile")
+		expect(await starTypeNames(page)).toEqual(STAR_NAMES_FR)
+		const before = await readDocument(page)
+		await chooseLanguage(page, 'en')
+		expect(await toolbar.getAttribute('aria-label')).toBe('Star type')
+		expect(await starTypeNames(page)).toEqual(STAR_NAMES_EN)
+		expect(await selectedIds(page)).toEqual(['S'])
+		expect((await readShape(page, 'S')).kind).toBe('starDisruption')
+		await expect(page.getByTestId('star-type-starDisruption')).toHaveAttribute(
+			'aria-pressed',
+			'true',
+		)
+		const after = await readDocument(page)
+		expect(after.shapes).toEqual(before.shapes)
+	})
+
+	test('The star names never repeat', async ({ page }) => {
+		await openEditor(page)
+		await selectStar(page)
+		for (const expected of [STAR_NAMES_EN, STAR_NAMES_FR]) {
+			const names = await starTypeNames(page)
+			expect(names).toEqual(expected)
+			for (const name of names) expect((name ?? '').trim()).not.toBe('')
+			expect(new Set(names).size).toBe(4)
+			await chooseLanguage(page, expected === STAR_NAMES_EN ? 'fr' : 'en')
+		}
+	})
+
+	test('The stored star kind does not depend on the language', async ({ browser }) => {
+		const documents: unknown[] = []
+		for (const locale of ['fr-FR', 'en-US']) {
+			const context = await browser.newContext({ locale })
+			const page = await context.newPage()
+			await openEditor(page)
+			await selectStar(page)
+			await page.getByTestId('star-type-starExtension').click()
+			documents.push(await readDocument(page))
+			await context.close()
+		}
+		expect((documents[0] as { shapes: { kind: string }[] }).shapes[0]?.kind).toBe('starExtension')
 		expect(documents[0]).toEqual(documents[1])
 	})
 })

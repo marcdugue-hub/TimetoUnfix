@@ -26,6 +26,7 @@ pub fn role_of(shape: &Shape) -> Role {
             contained: false,
             hit: HitArea::Surface,
             peer: false,
+            footprint: true,
         },
         |d| d.role,
     )
@@ -44,8 +45,8 @@ pub fn is_marker(shape: &Shape) -> bool {
 }
 
 /// The role a shape plays: the one of its definition, or a member's for a marker, which contains
-/// nothing and is contained like an avatar (design D2). Every rule reads this one, never the key of
-/// a kind.
+/// nothing, is contained like an avatar and leaves the footprint (design D2). Every rule reads this
+/// one, never the key of a kind.
 pub fn effective_role(shape: &Shape) -> Role {
     if is_marker(shape) {
         Role {
@@ -53,6 +54,8 @@ pub fn effective_role(shape: &Shape) -> Role {
             contained: true,
             hit: HitArea::Outline,
             peer: false,
+            // A marker adds nothing to the footprint of the Base it belongs to (base-marker).
+            footprint: false,
         }
     } else {
         role_of(shape)
@@ -95,6 +98,13 @@ pub fn contained(shape: &Shape) -> bool {
 /// Base for any rule: it owns no footprint and may overlap any Base (spec `base-non-overlap`).
 pub fn is_base(shape: &Shape) -> bool {
     definition(&shape.kind).is_some_and(|d| d.family == Family::Base) && !is_marker(shape)
+}
+
+/// True when the shape adds its box to the footprint of the Base it belongs to (B2): every shape
+/// but a marker and a kind whose definition says it leaves the footprint, the Investment Horizon
+/// stars (spec `base-non-overlap`; investment-stars, design D4). One test for both cases.
+pub fn in_footprint(shape: &Shape) -> bool {
+    effective_role(shape).footprint
 }
 
 /// The parent a shape at `center` takes: the last shape of the paint order that lies before
@@ -772,6 +782,64 @@ mod tests {
             parent_for(&doc, 2, Pt { x: 130.0, y: 130.0 }),
             Some(id("A"))
         );
+    }
+
+    // ------------------------------------------------------------ the stars (investment-stars)
+
+    #[test]
+    fn a_star_adds_nothing_to_the_footprint_of_its_base() {
+        // The footprint flag is read from the definition: a star leaves it, a Crew and an avatar do
+        // not, and a marker leaves it by its mode. A star still belongs to its Base.
+        let star = shape(
+            "S",
+            "starMaintenance",
+            Some("A"),
+            (390.0, 150.0, 28.0, 28.0),
+        );
+        assert!(!effective_role(&star).footprint);
+        assert!(effective_role(&shape("C", "crewBar", None, (0.0, 0.0, 452.0, 44.0))).footprint);
+        assert!(effective_role(&shape("V", "avatar", None, (0.0, 0.0, 20.0, 20.0))).footprint);
+        assert!(!effective_role(&shape("M", "base", None, (0.0, 0.0, 64.0, 64.0))).footprint);
+        assert!(effective_role(&shape("A", "base", None, (0.0, 0.0, 416.0, 400.0))).footprint);
+        let doc = Document {
+            shapes: vec![shape("A", "base", None, (0.0, 0.0, 400.0, 400.0)), star],
+            settings: Settings::default(),
+            ..Document::default()
+        };
+        let owner = base_owner(&doc, doc.find(&id("S")).unwrap()).map(|s| s.0);
+        assert_eq!(owner, Some("A".to_owned()));
+    }
+
+    #[test]
+    fn a_star_is_contained_and_contains_nothing() {
+        for kind in [
+            "starMaintenance",
+            "starImprovement",
+            "starExtension",
+            "starDisruption",
+        ] {
+            let star = shape("S", kind, None, (0.0, 0.0, 28.0, 28.0));
+            assert!(!contains(&star), "{kind}");
+            assert!(contained(&star), "{kind}");
+            assert_eq!(effective_role(&star).hit, HitArea::Surface, "{kind}");
+            assert_eq!(effective_layer(&star), 80, "{kind}");
+        }
+    }
+
+    #[test]
+    fn parent_for_never_takes_a_star_as_parent() {
+        // A star drawn before an avatar whose centre lies on the star: the avatar takes the Crew
+        // under both of them, never the star.
+        let doc = Document {
+            shapes: vec![
+                shape("C", "crewBar", None, (0.0, 0.0, 452.0, 44.0)),
+                shape("S", "starMaintenance", Some("C"), (100.0, 8.0, 28.0, 28.0)),
+                shape("V", "avatar", Some("C"), (104.0, 12.0, 20.0, 20.0)),
+            ],
+            settings: Settings::default(),
+            ..Document::default()
+        };
+        assert_eq!(parent_for(&doc, 2, Pt { x: 114.0, y: 22.0 }), Some(id("C")));
     }
 
     #[test]

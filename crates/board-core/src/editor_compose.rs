@@ -18,8 +18,8 @@ use crate::groups::Unit;
 use crate::history::{Entry, Op};
 use crate::input::{ComposeCommand, TextMin};
 use crate::membership::{
-    base_owner, carried_descendants, contains, descendants_of, is_base, is_marker, left_behind,
-    settle_mode, snap_marker,
+    base_owner, carried_descendants, contains, descendants_of, in_footprint, is_base, is_marker,
+    left_behind, settle_mode, snap_marker,
 };
 use crate::resize::{Rect, Scale};
 
@@ -197,7 +197,7 @@ impl Editor {
         // Every shape that has a Base ancestor is a member for the member resize rule, whatever
         // its kind (nested-containment, design D5).
         let member = self.doc.find(&id).is_some_and(|s| {
-            !is_marker(s) && base_owner(&self.doc, s).is_some_and(|owner| owner != s.id)
+            in_footprint(s) && base_owner(&self.doc, s).is_some_and(|owner| owner != s.id)
         });
         let sizes = matches!(axis, Axis::W | Axis::H);
         if member && sizes && self.doc.settings.member_non_overlap {
@@ -232,7 +232,7 @@ impl Editor {
             .doc
             .shapes
             .iter()
-            .filter(|s| !is_marker(s) && base_owner(&self.doc, s).as_ref() == Some(&owner))
+            .filter(|s| in_footprint(s) && base_owner(&self.doc, s).as_ref() == Some(&owner))
             .flat_map(|s| with_bounds(vec![poly_at(s, box_of(s))]))
             .collect();
         let mut fixed = Vec::new();
@@ -572,7 +572,7 @@ fn footprint(doc: &Document, base: &Shape) -> Vec<Poly> {
     polys.extend(
         doc.shapes
             .iter()
-            .filter(|s| !is_marker(s) && base_owner(doc, s).as_ref() == Some(&base.id))
+            .filter(|s| in_footprint(s) && base_owner(doc, s).as_ref() == Some(&base.id))
             .map(|m| poly_at(m, box_of(m))),
     );
     polys

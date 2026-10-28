@@ -267,7 +267,11 @@ pub fn resized_with(
 ) -> Stored {
     let rect = resolve_stored(shape, start);
     let (min_w, min_h) = minimum(shape);
-    let limits = Limits { min_w, min_h };
+    let limits = Limits {
+        min_w,
+        min_h,
+        square: false,
+    };
     let mut next = resize_rect(rect, handle, delta, false, false, limits);
     if below(shape) {
         // The name of an avatar stays one line: only its width follows the handle.

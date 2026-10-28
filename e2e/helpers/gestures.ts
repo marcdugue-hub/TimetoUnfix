@@ -167,6 +167,29 @@ export async function makeTurf(page: Page, kind: string, at: Pt): Promise<string
 	return id
 }
 
+/** The kind the Annotations tile creates: only the Maintenance star has a tile (spec `investment-stars`). */
+export const STAR_TILE_KIND = 'starMaintenance'
+
+/**
+ * Creates a star of `kind` the way the user does: the Annotations tile, which creates a
+ * Maintenance star centred on the click, then the type button of the star toolbar when another
+ * kind is wanted. The three other kinds have no tile, so this is the only gesture that reaches them.
+ */
+export async function makeStar(page: Page, kind: string, at: Pt): Promise<string> {
+	const id = await make(page, STAR_TILE_KIND, at)
+	if (kind !== STAR_TILE_KIND) {
+		await page.getByTestId(`star-type-${kind}`).click()
+	}
+	const made = await readShape(page, id)
+	if (made.kind !== kind) throw new Error(`no ${kind} was created, but a ${made.kind}`)
+	return id
+}
+
+/** The star toolbar, shown above the only selected star. */
+export function starToolbar(page: Page) {
+	return page.getByTestId('star-toolbar')
+}
+
 /** The four Turf type buttons of the Turf toolbar, in their order. */
 export function turfTypeButtons(page: Page) {
 	return page.getByTestId('shape-toolbar').locator('button[data-testid^="turf-kind-"]')
