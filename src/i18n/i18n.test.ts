@@ -234,6 +234,12 @@ describe('The toolbar commands', () => {
 		}
 	})
 
+	it('names the Save As button in both languages', () => {
+		// Change `save-as-button`, spec `i18n`: the words of the File menu entry, without its ellipsis.
+		expect(dictionaries.en['toolbar.saveAs']).toBe('Save As')
+		expect(dictionaries.fr['toolbar.saveAs']).toBe('Enregistrer sous')
+	})
+
 	it('gives the seven switches different names', () => {
 		for (const language of ['en', 'fr'] as const) {
 			const names = [

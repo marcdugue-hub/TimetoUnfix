@@ -9,6 +9,7 @@ export interface ToolbarProps {
 	onNew: () => void
 	onOpen: () => void
 	onSave: () => void
+	onSaveAs: () => void
 	/** Opens the Properties dialog of the document (spec `document-properties`). */
 	onProperties: () => void
 	/** The Properties button, which the page focuses again when the dialog closes. */
@@ -180,6 +181,7 @@ export function Toolbar({
 	onNew,
 	onOpen,
 	onSave,
+	onSaveAs,
 	onProperties,
 	propertiesButtonRef,
 	alert,
@@ -208,6 +210,7 @@ export function Toolbar({
 		'new-button': onNew,
 		'open-button': onOpen,
 		'save-button': onSave,
+		'save-as-button': onSaveAs,
 		'properties-button': onProperties,
 	}
 	// The state and the setter of every switch of the Display group, by its test id.

@@ -10,6 +10,7 @@ export const fr: Record<Key, string> = {
 	'toolbar.new': 'Nouveau',
 	'toolbar.open': 'Ouvrir',
 	'toolbar.save': 'Enregistrer',
+	'toolbar.saveAs': 'Enregistrer sous',
 	'toolbar.properties': 'Propriétés',
 	'toolbar.laser': 'Pointeur laser',
 	'toolbar.fileGroup': 'Fichier',

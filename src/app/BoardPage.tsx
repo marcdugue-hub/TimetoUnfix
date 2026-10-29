@@ -247,6 +247,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				onNew={() => void gateway.current?.newDocument()}
 				onOpen={() => void gateway.current?.open()}
 				onSave={() => void gateway.current?.save()}
+				onSaveAs={() => void gateway.current?.save('saveAs')}
 				onProperties={openProperties}
 				propertiesButtonRef={propertiesButtonRef}
 				alert={alertCode ? t(`error.${alertCode}`) : null}

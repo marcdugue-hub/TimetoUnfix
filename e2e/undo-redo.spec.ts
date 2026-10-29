@@ -2260,6 +2260,24 @@ test.describe('The document knows whether it has changed since it was saved', ()
 		expect((await readShape(page, 'A')).x).toBe(100)
 	})
 
+	test('The Save As button adds no step and undo then redo give the same steps', async ({
+		page,
+	}) => {
+		// Change `save-as-button`, design D8: pressing the button is Save As, which is not a gesture
+		// of the document.
+		await drag(page, A_OUTLINE, { x: 130, y: 200 })
+		const history = await readHistory(page)
+		await saveFile(page, 'saveAsButton')
+		expect(await page.title()).toBe(CLEAR)
+		expect(await readHistory(page)).toEqual(history)
+		await undo(page)
+		expect((await readShape(page, 'A')).x).toBe(100)
+		expect(await page.title()).toBe(MODIFIED)
+		await redo(page)
+		expect((await readShape(page, 'A')).x).not.toBe(100)
+		expect(await readHistory(page)).toEqual(history)
+	})
+
 	test('Opening a file starts unmodified', async ({ page }) => {
 		const saved = await saveFile(page)
 		await drag(page, A_OUTLINE, { x: 130, y: 200 })
