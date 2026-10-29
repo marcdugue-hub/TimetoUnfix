@@ -4,6 +4,7 @@ import type {
 	Delta,
 	GroupOutline,
 	Guide,
+	LegendRow,
 	Outline,
 	Shape,
 	ShapeDef,
@@ -17,6 +18,8 @@ import type { TextLayout } from '../text/layout'
 import { exactText, textSpecFor, textSpecOf } from '../text/spec'
 import { badgeNumber } from './badge'
 import { avatarLayer, DISC_FILL, figure, fillLayer, iconLayer, markerLayer, svg } from './figure'
+import type { LegendLayout } from './legend'
+import { legendLayer } from './legend-layer'
 import { isMarker } from './marker'
 import { turnedPoint } from './rotation'
 
@@ -214,6 +217,15 @@ export class Scene {
 	private readonly stages: readonly Stage[]
 	/** The language of the names a badge carries as its tooltip (spec `i18n`). */
 	private language: Language = 'en'
+	/**
+	 * Where the rows of the legend come from (spec `legend`, design D7): the gateway reads them
+	 * from the core, the only module that may. The scene asks when a delta touches the shapes while
+	 * it holds a legend, and draws what it is given: the rows are never kept anywhere else.
+	 */
+	private legendSource: (() => readonly LegendRow[]) | undefined
+	private legendRows: readonly LegendRow[] = []
+	/** The legends drawn now, so that a delta that touches no legend costs nothing. */
+	private readonly legendIds = new Set<string>()
 
 	constructor(
 		root: SVGSVGElement,
@@ -282,6 +294,11 @@ export class Scene {
 		return defs
 	}
 
+	/** Gives the scene the way to read the rows of the legend. */
+	setLegendSource(source: () => readonly LegendRow[]): void {
+		this.legendSource = source
+	}
+
 	apply(delta: Delta): void {
 		const toggled = delta.shadows !== this.shadows
 		this.shadows = delta.shadows
@@ -289,13 +306,26 @@ export class Scene {
 			this.shapes.replaceChildren()
 			this.drawn.clear()
 			this.data.clear()
+			this.legendIds.clear()
 		}
 		for (const id of delta.removed) {
 			this.drawn.get(id)?.node.remove()
 			this.drawn.delete(id)
 			this.data.delete(id)
+			this.legendIds.delete(id)
 		}
+		// A change to any shape may change a row of the legend, with the legend itself untouched:
+		// the rows are read again and the legends drawn again (only the one whose rows changed
+		// rebuilds, by its signature).
+		const touched = delta.reset || delta.changed.length > 0 || delta.removed.length > 0
+		const holdsLegend =
+			this.legendIds.size > 0 || delta.changed.some((s) => this.definitions.get(s.kind)?.layout)
+		if (touched && holdsLegend) this.legendRows = this.legendSource?.() ?? []
 		for (const shape of delta.changed) this.drawShape(shape)
+		if (touched && holdsLegend) {
+			const drawnNow = new Set(delta.changed.map((s) => s.id))
+			for (const id of this.legendIds) if (!drawnNow.has(id)) this.redraw(id)
+		}
 		if (delta.order)
 			for (const id of delta.order) {
 				const node = this.drawn.get(id)?.node
@@ -334,7 +364,7 @@ export class Scene {
 		this.language = language
 		for (const [id, shape] of this.data) {
 			const def = this.definitions.get(shape.kind)
-			if (def?.numbered || def?.primitive.type === 'team') this.redraw(id)
+			if (def?.numbered || def?.primitive.type === 'team' || def?.layout) this.redraw(id)
 		}
 	}
 
@@ -429,7 +459,10 @@ export class Scene {
 					: def?.style.fill
 		const casts = def?.style.shadow === true && surface !== undefined && surface !== ''
 		const box = s.textBox ? `${s.textBox.x},${s.textBox.y},${s.textBox.w},${s.textBox.h}` : ''
-		const content = `${s.kind},${s.w},${h},${s.h},${s.text ?? ''},${hidden},${s.avatar?.face ?? ''},${s.avatar?.lead ?? false},${fill ?? ''},${s.textFit === true},${this.shadows},${iconFill ?? ''},${s.font ?? ''},${s.textColor ?? ''},${box},${marker},${s.number ?? ''},${this.language}`
+		// A legend is drawn from the rows the core derives: they are part of what it looks like.
+		const legend = def?.layout ? JSON.stringify(this.legendRows) : ''
+		if (def?.layout) this.legendIds.add(s.id)
+		const content = `${legend},${s.kind},${s.w},${h},${s.h},${s.text ?? ''},${hidden},${s.avatar?.face ?? ''},${s.avatar?.lead ?? false},${fill ?? ''},${s.textFit === true},${this.shadows},${iconFill ?? ''},${s.font ?? ''},${s.textColor ?? ''},${box},${marker},${s.number ?? ''},${this.language}`
 		if (entry.content !== content) {
 			entry.content = content
 			entry.node.setAttribute('data-kind', s.kind)
@@ -466,6 +499,16 @@ export class Scene {
 				const tip = svg('title')
 				tip.textContent = name
 				title.push(tip)
+			} else if (def?.layout) {
+				// The legend holds no text of its own: the name of its kind is its tooltip and its
+				// accessible name, and the number of its rows is written for a test to read.
+				const name = translate(this.language, def.nameKey as Key)
+				entry.node.removeAttribute('data-number')
+				entry.node.setAttribute('aria-label', name)
+				entry.node.setAttribute('data-rows', String(this.legendRows.length))
+				const tip = svg('title')
+				tip.textContent = name
+				title.push(tip)
 			} else if (def?.primitive.type === 'team') {
 				// A team stamp has no text: the name of its kind is its tooltip and its accessible name.
 				const name = translate(this.language, def.nameKey as Key)
@@ -478,7 +521,21 @@ export class Scene {
 				entry.node.removeAttribute('data-number')
 				entry.node.removeAttribute('aria-label')
 			}
-			if (person) {
+			if (!def?.layout) entry.node.removeAttribute('data-rows')
+			if (def?.layout) {
+				const layout: LegendLayout = def.layout
+				skin = legendLayer({
+					id: s.id,
+					def,
+					layout,
+					definitions: this.definitions,
+					stages: this.stages,
+					rows: this.legendRows,
+					w: s.w,
+					h,
+					tr: (key) => translate(this.language, key),
+				})
+			} else if (person) {
 				const nodes = avatarLayer(person, s.avatar, s.w, h)
 				skin = nodes.filter((n) => n.getAttribute('data-part') !== 'face')
 				above = nodes.filter((n) => n.getAttribute('data-part') === 'face')

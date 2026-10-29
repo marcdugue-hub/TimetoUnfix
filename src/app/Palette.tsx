@@ -1,6 +1,6 @@
 import type { ShapeDef, Stage } from '../core-pkg/board'
 import type { Key } from '../i18n'
-import { IconButton } from './IconButton'
+import { IconButton, UiIcon } from './IconButton'
 import { paletteGroups } from './paletteGroups'
 import { Tile } from './Tile'
 
@@ -13,6 +13,8 @@ interface Props {
 	/** The armed tool, if any. */
 	tool: string | null
 	onTool: (kind: string) => void
+	/** The Legend button: inserts the legend or finds it. A command, never a pressed tile. */
+	onLegend: () => void
 }
 
 /**
@@ -23,7 +25,7 @@ interface Props {
  * files, have no tile. The laser pointer is a page mode and has no tile here: its toggle is in the
  * zoom cluster (change `top-bar-split`, design D5).
  */
-export function Palette({ t, definitions, stages, tool, onTool }: Props) {
+export function Palette({ t, definitions, stages, tool, onTool, onLegend }: Props) {
 	return (
 		<section className="palette" data-testid="palette" aria-label={t('toolbar.palette')}>
 			{paletteGroups(definitions).map((group) =>
@@ -47,6 +49,19 @@ export function Palette({ t, definitions, stages, tool, onTool }: Props) {
 								<Tile def={def} stages={stages} />
 							</IconButton>
 						))}
+						{group.key === 'note' && (
+							// A command and not a tile: it arms no tool and is never pressed. Its name is
+							// the name of the legend kind (spec `legend`, design D6).
+							<IconButton
+								className="tile"
+								label={t('kind.legend')}
+								testId="palette-legend"
+								placement="right"
+								onClick={onLegend}
+							>
+								<UiIcon name="ui-legend" size={24} />
+							</IconButton>
+						)}
 					</fieldset>
 				),
 			)}

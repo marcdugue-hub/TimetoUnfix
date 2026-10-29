@@ -48,7 +48,7 @@ describe('Dictionaries', () => {
 	)
 
 	it('holds the name of every defined kind in both languages', () => {
-		expect(kinds).toHaveLength(41)
+		expect(kinds).toHaveLength(42)
 		for (const def of kinds) {
 			expect(dictionaries.en, def.nameKey).toHaveProperty([def.nameKey])
 			expect(dictionaries.fr, def.nameKey).toHaveProperty([def.nameKey])
@@ -61,9 +61,9 @@ describe('Dictionaries', () => {
 		expect(names.filter((k) => !defined.has(k))).toEqual([])
 	})
 
-	it.each(['en', 'fr'] as const)('gives the 41 kinds 41 different names in %s', (language) => {
+	it.each(['en', 'fr'] as const)('gives the 42 kinds 42 different names in %s', (language) => {
 		const names = kinds.map((d) => nameOf(language, d))
-		expect(new Set(names).size).toBe(41)
+		expect(new Set(names).size).toBe(42)
 	})
 
 	it('names the four Investment Horizon stars after their horizon, in both languages', () => {
@@ -110,6 +110,29 @@ describe('Dictionaries', () => {
 		])
 		expect(dictionaries.en['team.toolbar']).toBe('Teaming option')
 		expect(dictionaries.fr['team.toolbar']).toBe("Composition d'équipe")
+	})
+
+	it('names the legend and its rows in both languages', () => {
+		expect(dictionaries.en['kind.legend']).toBe('Legend')
+		expect(dictionaries.fr['kind.legend']).toBe('Légende')
+		expect(dictionaries.en['legend.empty']).toBe('No symbol yet')
+		expect(dictionaries.fr['legend.empty']).toBe('Aucun symbole')
+		expect(dictionaries.en['legend.baseMarker']).toBe('Base marker')
+		expect(dictionaries.fr['legend.baseMarker']).toBe('Marqueur de Base')
+		expect(dictionaries.en['legend.lead']).toBe('Lead')
+		expect(dictionaries.fr['legend.lead']).toBe('Lead')
+		expect(dictionaries.en['legend.stage']).toBe('Stage {n}: {name}')
+		expect(dictionaries.fr['legend.stage']).toBe('Étape {n} : {name}')
+		for (const language of ['en', 'fr'] as const) {
+			const text = dictionaries[language]['legend.stage']
+			expect(text, language).toContain('{n}')
+			expect(text, language).toContain('{name}')
+		}
+		// The name of the legend differs from the name of every other kind.
+		for (const language of ['en', 'fr'] as const) {
+			const others = kinds.filter((d) => d.key !== 'legend').map((d) => nameOf(language, d))
+			expect(others).not.toContain(dictionaries[language]['kind.legend'])
+		}
 	})
 
 	it('names the lifecycle badge and its ten stages, in both languages', () => {
@@ -208,6 +231,7 @@ describe('Dictionaries', () => {
 			for (const def of kinds) {
 				const name = nameOf(language, def)
 				if (def.key === 'postIt') expect(name, def.key).toBe('Post-it')
+				else if (def.key === 'legend') expect(['Legend', 'Légende'], def.key).toContain(name)
 				else if (def.family === 'note') expect(['Text', 'Texte'], def.key).toContain(name)
 				else if (def.family === 'person') expect(name, def.key).toMatch(/avatar/i)
 				else if (def.family === 'annotation') expect(name, def.key).toMatch(/star|toile|badge/i)
