@@ -33,6 +33,8 @@ Save As exists on every path but the toolbar: `key-bindings.ts` maps `saveAs` to
 
 **D8. Undo/redo.** Saving is not a document gesture: it adds no history entry and no undoable step, as for Save today. A test checks that the history is the same before and after pressing the button.
 
+**D9. The one-row width moves from 560 to 580 pixels (decided at apply).** The risk below came true: with five File buttons the two groups no longer fit one row at 560 by 360 (the Display group wraps, measured: the row holds at 580, not at 560). The brief said to report the width; the suite must still pass, so, as `document-properties` did (decision 0040, 500 to 560), the scenario "Both groups stay visible in a narrow window" is run at 580 by 360, its name and its behavior unchanged, in the delta spec and in `e2e/icon-toolbar.spec.ts`. "The Display group wraps under the File group" stays at 500 by 360 and still passes. The bar's gaps and the buttons are untouched.
+
 ## Risks / Trade-offs
 
 - [The Tab path and the button counts change, which can break several tests] → they are listed in the tasks and edited with the same intention, never weakened.

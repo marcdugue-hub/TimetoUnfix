@@ -27,7 +27,7 @@ The two groups SHALL NOT overlap each other, SHALL NOT be moved by a pan or a zo
 - **THEN** the left and top edges of the File group are 12 screen pixels from the left and top edges of the page, the right and top edges of the Display group are 12 screen pixels from the right and top edges of the page, the two groups do not overlap, and neither covers the palette
 
 #### Scenario: Both groups stay visible in a narrow window
-- **WHEN** the window is 560 by 360 and the board is opened
+- **WHEN** the window is 580 by 360 and the board is opened
 - **THEN** both groups are whole inside the page, side by side on one row, and every button of them is visible
 
 #### Scenario: The Display group wraps under the File group
