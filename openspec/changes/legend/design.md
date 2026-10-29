@@ -81,6 +81,8 @@ New keys in `fr.ts` and `en.ts` (`Key` is generated from `en`, so a missing Fren
 - A badge above 10 shows `Stage 12`, as `badge.nameAbove` does for the badge itself.
 - The scenario "The Post-it is the only kind that can have no parent" of `shape-definitions` keeps its name, which the validator requires; a second scenario covers the legend. Its name is stale but its test stays valid.
 
+- Recorded during apply: the empty legend and a legend of one row are both 84 high (56 + 28), so the scenario "A new row grows the legend downward" is tested from a document that already holds one row. `ShowLegend` leaves an armed tool alone (a press on a command is not a tile). The Alt drag of a set made only of unique shapes falls back to a plain drag instead of being canceled. In a hand-made fragment the first unique shape wins. The Lead row and the Base marker row have the ids `lead` and `baseMarker`, which the page reads to draw them (`legend.ts`). `board-wasm` returns the rows in a `LegendRows` wrapper because the binding types a struct, not a bare array.
+
 ## Risks / Trade-offs
 
 - [The unrecorded settle hides a stale legend size in a recorded op] → the settle runs after every handle, undo, redo and open, and a Rust replay test checks the size after every step.

@@ -10,6 +10,7 @@ import {
 	click,
 	drag,
 	drawnOrder,
+	editingId,
 	freeText,
 	legendButton,
 	legendNode,
@@ -118,6 +119,16 @@ test.describe('The Legend button inserts the legend or finds it', () => {
 		expect(Math.abs(middle(first).y - view.y)).toBeLessThan(0.01)
 		expect((await readCamera(page)).zoom).toBe(1.5)
 		expect((await readHistory(page)).undo).toBe(1)
+	})
+
+	test('The button closes a text open for editing', async ({ page }) => {
+		const id = await make(page, 'postIt', { x: 500, y: 300 })
+		expect(await editingId(page)).toBe(id)
+		await page.keyboard.type('Plan')
+		await pressLegend(page)
+		expect(await editingId(page)).toBeNull()
+		expect((await readShape(page, id)).text).toContain('Plan')
+		expect(await legends(page)).toHaveLength(1)
 	})
 
 	test('The button is not a pressed tile', async ({ page }) => {

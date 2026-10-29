@@ -1879,3 +1879,139 @@ test.describe('A copy keeps the color of a Post-it', () => {
 		await expect(part(page, 'P', 'body')).toHaveAttribute('stroke', '#d9c24a')
 	})
 })
+
+// ------------------------------------------ one legend per document (legend)
+
+test.describe('A document holds one legend, so a legend is not pasted or duplicated beside it', () => {
+	/** A Crew bar `C`, a Governance Crew bar `G` and a legend `L` (300 by 112, two rows). */
+	const LEGEND_DOC: Document = {
+		shapes: [
+			bar('C', undefined, 100, 300, 200, 44),
+			{ id: 'G', kind: 'crewGovernance', x: 100, y: 400, w: 200, h: 44 },
+			{ id: 'L', kind: 'legend', x: 700, y: 200, w: 300, h: 112 },
+		],
+		settings: { nonOverlap: true, guides: false },
+	}
+	const ON_C = { x: 200, y: 322 }
+	const ON_LEGEND = { x: 850, y: 256 }
+	const legendsIn = async (page: import('@playwright/test').Page) =>
+		(await readShapes(page)).filter((s) => s.kind === 'legend')
+
+	test.beforeEach(async ({ page }) => {
+		await seed(page, LEGEND_DOC)
+		await watchClipboard(page)
+	})
+
+	test('Copy holds the legend and no rows', async ({ page }) => {
+		await click(page, ON_LEGEND)
+		expect(await selectedIds(page)).toEqual(['L'])
+		await copyShortcut(page)
+		const text = (await copiedText(page)) ?? ''
+		const fragment = await copiedFragment(page)
+		expect(fragment?.shapes.map((s) => s.kind)).toEqual(['legend'])
+		expect(text).not.toContain('Value Stream')
+		expect(text).not.toContain('Governance')
+		expect(text).not.toContain('crewBar')
+	})
+
+	test('A legend is not pasted beside the existing one', async ({ page }) => {
+		await click(page, ON_LEGEND)
+		await copyShortcut(page)
+		const steps = (await readHistory(page)).undo
+		await hover(page, { x: 400, y: 600 })
+		await pasteShortcut(page)
+		expect(await legendsIn(page)).toHaveLength(1)
+		expect(await count(page)).toBe(3)
+		expect(await selectedIds(page)).toEqual(['L'])
+		expect((await readHistory(page)).undo).toBe(steps)
+		await expect(page.getByRole('alert')).toHaveCount(0)
+	})
+
+	test('A legend is not duplicated beside the existing one', async ({ page }) => {
+		await click(page, ON_LEGEND)
+		const steps = (await readHistory(page)).undo
+		await duplicateShortcut(page)
+		expect(await legendsIn(page)).toHaveLength(1)
+		expect(await count(page)).toBe(3)
+		expect(await selectedIds(page)).toEqual(['L'])
+		expect((await readHistory(page)).undo).toBe(steps)
+	})
+
+	test('Duplicating the legend with Alt held adds nothing', async ({ page }) => {
+		const from = await toScreen(page, ON_LEGEND)
+		await page.keyboard.down('Alt')
+		await page.mouse.move(from.x, from.y)
+		await page.mouse.down()
+		await page.mouse.move(from.x - 120, from.y + 40, { steps: 10 })
+		await page.mouse.up()
+		await page.keyboard.up('Alt')
+		const found = await legendsIn(page)
+		expect(found).toHaveLength(1)
+		expect(found[0]).toMatchObject({ id: 'L', x: 580, y: 240 })
+		expect(await count(page)).toBe(3)
+	})
+
+	test('The other shapes of a copy are pasted', async ({ page }) => {
+		await click(page, ON_C)
+		await click(page, ON_LEGEND, { shift: true })
+		expect((await selectedIds(page)).sort()).toEqual(['C', 'L'])
+		await copyShortcut(page)
+		const before = await readShapes(page)
+		await hover(page, { x: 500, y: 600 })
+		await pasteShortcut(page)
+		const added = await addedSince(page, before)
+		expect(added.map((s) => s.kind)).toEqual(['crewBar'])
+		expect(await legendsIn(page)).toHaveLength(1)
+		expect(await selectedIds(page)).toEqual([added[0]?.id])
+	})
+
+	test('The other shapes of a selection are duplicated', async ({ page }) => {
+		await click(page, ON_C)
+		await click(page, ON_LEGEND, { shift: true })
+		const before = await readShapes(page)
+		await duplicateShortcut(page)
+		const added = await addedSince(page, before)
+		expect(added).toHaveLength(1)
+		expect(added[0]).toMatchObject({ kind: 'crewBar', x: 124, y: 324 })
+		expect(await legendsIn(page)).toHaveLength(1)
+	})
+
+	test('Cut and paste moves the legend', async ({ page }) => {
+		await click(page, ON_LEGEND)
+		await cutShortcut(page)
+		expect(await legendsIn(page)).toHaveLength(0)
+		await hover(page, { x: 500, y: 550 })
+		await pasteShortcut(page)
+		const found = await legendsIn(page)
+		expect(found).toHaveLength(1)
+		const at = await lastPasteInDocument(page)
+		const legend = found[0] as Shape
+		expect(Math.abs(legend.x + legend.w / 2 - at.x)).toBeLessThan(0.01)
+		expect(Math.abs(legend.y + legend.h / 2 - at.y)).toBeLessThan(0.01)
+		expect(await selectedIds(page)).toEqual([legend.id])
+		const rows = await page
+			.getByTestId(`shape-${legend.id}`)
+			.locator('[data-part="legend-row"]')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-row')))
+		expect(rows).toEqual(['crewBar', 'crewGovernance'])
+	})
+
+	test('A legend pasted into another document lists that document', async ({ page }) => {
+		await click(page, ON_LEGEND)
+		await copyShortcut(page)
+		const text = (await copiedText(page)) ?? ''
+		await seed(page, {
+			shapes: [{ id: 'F', kind: 'forumMarket', x: 100, y: 200, w: 143, h: 226 }],
+			settings: { nonOverlap: true, guides: false },
+		})
+		await hover(page, { x: 700, y: 400 })
+		await pasteText(page, text)
+		const found = await legendsIn(page)
+		expect(found).toHaveLength(1)
+		const rows = await page
+			.getByTestId(`shape-${found[0]?.id}`)
+			.locator('[data-part="legend-row"]')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-row')))
+		expect(rows).toEqual(['forumMarket'])
+	})
+})
