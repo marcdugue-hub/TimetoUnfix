@@ -184,6 +184,40 @@ impl Editor {
         })
     }
 
+    /// True when every shape of the set is of a unique kind that the document holds, so that a
+    /// duplicate of the set would add nothing.
+    pub(super) fn holds_only_unique(&self, set: Option<&[ShapeId]>) -> bool {
+        let Some(set) = set else { return false };
+        !set.is_empty()
+            && set.iter().all(|id| {
+                self.doc
+                    .find(id)
+                    .and_then(|s| definition(&s.kind))
+                    .is_some_and(|d| d.unique)
+            })
+    }
+
+    /// The fragment without the shapes of a unique kind that the document already holds. The
+    /// shapes of a unique kind in the fragment itself are kept once, so that a hand-made fragment
+    /// with two legends adds at most one.
+    fn without_second_unique(&self, fragment: &Fragment) -> Fragment {
+        let mut seen: BTreeSet<&str> = BTreeSet::new();
+        let held = |kind: &str| self.doc.shapes.iter().any(|s| s.kind.as_str() == kind);
+        let shapes = fragment
+            .shapes
+            .iter()
+            .filter(|s| {
+                let unique = definition(&s.kind).is_some_and(|d| d.unique);
+                !unique || (!held(s.kind.as_str()) && seen.insert(s.kind.as_str()))
+            })
+            .cloned()
+            .collect();
+        Fragment {
+            shapes,
+            groups: fragment.groups.clone(),
+        }
+    }
+
     /// The entry that creates `ids` where the document now holds them, in paint order, plus the
     /// `Groups` operation when the insertion changed the list (`groups`, design D8).
     pub(super) fn creation_entry(&self, ids: &[ShapeId], groups: Vec<Group>) -> Entry {
@@ -219,6 +253,15 @@ impl Editor {
                 .iter()
                 .any(|s| definition(&s.kind).is_none())
         {
+            return None;
+        }
+        // A document holds at most one shape of a unique kind (the legend): a copy of one is
+        // dropped, silently, while the document holds one, and the other shapes of the fragment
+        // are inserted as they are. A fragment left with nothing changes nothing, and no id is
+        // issued for it (spec `clipboard`, legend design D9). The unique kinds contain nothing,
+        // so no other shape of the fragment has one as its parent.
+        let fragment = &self.without_second_unique(fragment);
+        if fragment.shapes.is_empty() {
             return None;
         }
 

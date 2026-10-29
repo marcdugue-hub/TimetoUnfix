@@ -1222,3 +1222,155 @@ fn a_pasted_shape_of_a_group_the_copy_does_not_hold_belongs_to_no_group() {
     assert_eq!(group_field(&e, &new[0]), None);
     assert_eq!(groups_of(&e).len(), 1, "no group was added");
 }
+
+// ---------------------------------------------------------------- One legend per document
+
+fn legend_count(e: &Editor) -> usize {
+    kinds(e).iter().filter(|k| *k == "legend").count()
+}
+
+/// A Crew bar at the origin, a Platform Crew bar further down and a legend, nothing selected.
+fn legend_scene() -> Editor {
+    let mut e = editor_free(vec![
+        shape("C", "crewBar", None, (0.0, 0.0, 200.0, 44.0)),
+        shape("L", "legend", None, (500.0, 500.0, 300.0, 84.0)),
+    ]);
+    click(&mut e, 4000.0, 4000.0);
+    e
+}
+
+const ON_C: (f64, f64) = (100.0, 22.0);
+// The legend is 300 wide and, with one row, 84 high.
+const ON_L: (f64, f64) = (650.0, 540.0);
+
+#[test]
+fn a_legend_is_copied_with_its_kind_and_no_row() {
+    let mut e = legend_scene();
+    click(&mut e, ON_L.0, ON_L.1);
+    assert_eq!(sel(&e), ["L"]);
+    let fragment = e.copy_fragment().expect("a fragment");
+    assert_eq!(fragment.shapes.len(), 1);
+    assert_eq!(fragment.shapes[0].kind.as_str(), "legend");
+    assert!(fragment.shapes[0].text.is_none());
+}
+
+#[test]
+fn a_legend_is_not_pasted_beside_the_existing_one() {
+    let mut e = legend_scene();
+    click(&mut e, ON_L.0, ON_L.1);
+    let fragment = e.copy_fragment().unwrap();
+    let steps = e.undo_count();
+    let ids_before = ids(&e);
+    paste(&mut e, &fragment, 300.0, 300.0);
+    assert_eq!(legend_count(&e), 1);
+    assert_eq!(ids(&e), ids_before);
+    assert_eq!(sel(&e), ["L"], "the selection is kept");
+    assert_eq!(e.undo_count(), steps, "no step");
+}
+
+#[test]
+fn a_legend_is_not_duplicated_beside_the_existing_one() {
+    let mut e = legend_scene();
+    click(&mut e, ON_L.0, ON_L.1);
+    let steps = e.undo_count();
+    duplicate(&mut e);
+    assert_eq!(legend_count(&e), 1);
+    assert_eq!(sel(&e), ["L"]);
+    assert_eq!(e.undo_count(), steps);
+}
+
+#[test]
+fn an_alt_drag_of_the_legend_moves_it_and_adds_no_copy() {
+    let mut e = legend_scene();
+    let alt = board_core::Mods {
+        alt: true,
+        ..board_core::Mods::default()
+    };
+    e.handle(Input::PointerDown {
+        x: ON_L.0,
+        y: ON_L.1,
+        button: 0,
+        mods: alt,
+        t: 0.0,
+    });
+    for i in 1..=10 {
+        e.handle(Input::PointerMove {
+            x: ON_L.0 + 10.0 * f64::from(i),
+            y: ON_L.1,
+            mods: alt,
+            t: 0.0,
+        });
+    }
+    e.handle(Input::PointerUp {
+        x: ON_L.0 + 100.0,
+        y: ON_L.1,
+        button: 0,
+        mods: alt,
+        t: 0.0,
+    });
+    assert_eq!(legend_count(&e), 1);
+    assert_eq!(pos(&e, "L"), (600.0, 500.0));
+}
+
+#[test]
+fn the_other_shapes_of_a_copy_are_pasted() {
+    let mut e = legend_scene();
+    select(&mut e, &[ON_C, ON_L]);
+    assert_eq!(sel(&e).len(), 2);
+    let fragment = e.copy_fragment().unwrap();
+    let before = ids(&e);
+    paste(&mut e, &fragment, 900.0, 900.0);
+    let new = added(&before, &ids(&e));
+    assert_eq!(new.len(), 1);
+    assert_eq!(get(&e, &new[0]).kind.as_str(), "crewBar");
+    assert_eq!(legend_count(&e), 1);
+    assert_eq!(sel(&e), new);
+}
+
+#[test]
+fn the_other_shapes_of_a_selection_are_duplicated() {
+    let mut e = legend_scene();
+    select(&mut e, &[ON_C, ON_L]);
+    let before = ids(&e);
+    duplicate(&mut e);
+    let new = added(&before, &ids(&e));
+    assert_eq!(new.len(), 1);
+    assert_eq!(pos(&e, &new[0]), (24.0, 24.0));
+    assert_eq!(legend_count(&e), 1);
+}
+
+#[test]
+fn a_paste_after_a_cut_of_the_legend_adds_one_that_lists_the_document() {
+    let mut e = legend_scene();
+    click(&mut e, ON_L.0, ON_L.1);
+    let fragment = e.copy_fragment().unwrap();
+    key(&mut e, "delete", mods());
+    assert_eq!(legend_count(&e), 0);
+    paste(&mut e, &fragment, 700.0, 700.0);
+    assert_eq!(legend_count(&e), 1);
+    let id = sel(&e).pop().unwrap();
+    assert_eq!(get(&e, &id).kind.as_str(), "legend");
+    // The size is the size of the rows of this document, one Crew: 84.
+    assert_eq!((get(&e, &id).w, get(&e, &id).h), (300.0, 84.0));
+    // Undo takes the pasted legend away in one step.
+    key(&mut e, "z", accel());
+    assert_eq!(legend_count(&e), 0);
+}
+
+#[test]
+fn a_legend_pasted_into_another_document_lists_that_document() {
+    let mut e = legend_scene();
+    click(&mut e, ON_L.0, ON_L.1);
+    let fragment = e.copy_fragment().unwrap();
+    let mut other = editor_free(vec![
+        shape("F", "forumMarket", None, (0.0, 0.0, 143.0, 226.0)),
+        shape("G", "crewGovernance", None, (500.0, 0.0, 200.0, 44.0)),
+        shape("H", "crewPlatform", None, (500.0, 100.0, 200.0, 44.0)),
+    ]);
+    paste(&mut other, &fragment, 600.0, 600.0);
+    let id = sel(&other).pop().unwrap();
+    assert_eq!(get(&other, &id).kind.as_str(), "legend");
+    let rows = board_core::legend::rows(other.document());
+    assert_eq!(rows.len(), 3);
+    assert_eq!((get(&other, &id).w, get(&other, &id).h), (300.0, 140.0));
+}

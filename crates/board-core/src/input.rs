@@ -85,6 +85,13 @@ pub enum Input {
     KeyDown { key: String, mods: Mods, t: f64 },
     #[serde(rename_all = "camelCase")]
     KeyUp { key: String, mods: Mods, t: f64 },
+    /// The Legend button (spec `legend`, design D5): inserts the legend at the center of the
+    /// `width` by `height` viewport (screen pixels, as `SetCamera` carries it, since the core knows
+    /// the camera and not the viewport) as one undo step, or, when the document holds one, selects
+    /// it and centers the camera on it at the same zoom, recording nothing. It travels in the log
+    /// so that a replay reproduces it.
+    #[serde(rename_all = "camelCase")]
+    ShowLegend { width: f64, height: f64, t: f64 },
     /// The in-page switch of the Base non-overlap rule. It travels in the log so that replay
     /// reproduces it; it is a document setting, never an undo step.
     #[serde(rename_all = "camelCase")]
