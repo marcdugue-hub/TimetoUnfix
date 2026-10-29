@@ -1494,3 +1494,48 @@ test.describe('The Properties command and its dialog are translated', () => {
 		await expect(propertiesDescription(page)).toHaveText('Bonjour')
 	})
 })
+
+test.describe('The Save As button is named in both languages', () => {
+	test.describe('with a French locale', () => {
+		test.use({ locale: 'fr-FR' })
+
+		test('The Save As button is named in French', async ({ page }) => {
+			await openEditor(page)
+			await expect(page.getByTestId('save-as-button')).toHaveAttribute(
+				'aria-label',
+				'Enregistrer sous',
+			)
+			await expect(
+				page.getByRole('button', { name: 'Enregistrer sous', exact: true }),
+			).toBeVisible()
+		})
+	})
+
+	test.describe('with an English locale', () => {
+		test.use({ locale: 'en-US' })
+
+		test('The Save As button is named in English', async ({ page }) => {
+			await openEditor(page)
+			await expect(page.getByTestId('save-as-button')).toHaveAttribute('aria-label', 'Save As')
+			await expect(page.getByRole('button', { name: 'Save As', exact: true })).toBeVisible()
+		})
+
+		test('Switching changes the name of the Save As button at once', async ({ page }) => {
+			await openEditor(page)
+			// A marker that a reload would erase.
+			await page.evaluate(() => {
+				;(window as unknown as { __marker: number }).__marker = 1
+			})
+			await chooseLanguage(page, 'fr')
+			await expect(page.getByTestId('save-as-button')).toHaveAttribute(
+				'aria-label',
+				'Enregistrer sous',
+			)
+			await page.getByTestId('save-as-button').hover()
+			await expect(page.getByRole('tooltip')).toHaveText('Enregistrer sous')
+			expect(await page.evaluate(() => (window as unknown as { __marker?: number }).__marker)).toBe(
+				1,
+			)
+		})
+	})
+})

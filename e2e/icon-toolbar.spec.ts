@@ -133,14 +133,15 @@ test.describe('The toolbar shows icons, not text', () => {
 		const names = await page
 			.locator('[data-testid="toolbar"] button, [data-testid="palette"] button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label') ?? ''))
-		// New, Open, Save, Properties, the language control, the seven switches and the Help
-		// button; the 27 shape tiles (change `document-properties`: Properties joins the File
-		// group after Save).
-		expect(names).toHaveLength(13 + 27)
+		// New, Open, Save, Save As, Properties, the language control, the seven switches and the
+		// Help button; the 27 shape tiles (change `document-properties`: Properties joins the File
+		// group after Save; change `save-as-button`: Save As sits between them).
+		expect(names).toHaveLength(14 + 27)
 		expect(names.every((n) => n.trim() !== '')).toBe(true)
 		await expect(page.getByRole('button', { name: 'New', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Open', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible()
+		await expect(page.getByRole('button', { name: 'Save As', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Properties', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Help', exact: true })).toBeVisible()
 		await expect(paletteButtons(page)).toHaveCount(27)
@@ -159,6 +160,10 @@ test.describe('The toolbar shows icons, not text', () => {
 		await openEditor(page)
 		await expect(page.getByTestId('new-button')).toHaveAttribute('aria-label', 'Nouveau')
 		await expect(page.getByTestId('open-button')).toHaveAttribute('aria-label', 'Ouvrir')
+		await expect(page.getByTestId('save-as-button')).toHaveAttribute(
+			'aria-label',
+			'Enregistrer sous',
+		)
 		await expect(page.getByTestId('properties-button')).toHaveAttribute('aria-label', 'Propriétés')
 		await expect(gridToggle(page)).toHaveAttribute('aria-label', 'Afficher la grille')
 		await expect(snapToggle(page)).toHaveAttribute('aria-label', 'Aligner sur la grille')
@@ -168,6 +173,7 @@ test.describe('The toolbar shows icons, not text', () => {
 		await expect(page.getByTestId('new-button')).toHaveAttribute('aria-label', 'New')
 		await expect(page.getByTestId('open-button')).toHaveAttribute('aria-label', 'Open')
 		await expect(page.getByTestId('save-button')).toHaveAttribute('aria-label', 'Save')
+		await expect(page.getByTestId('save-as-button')).toHaveAttribute('aria-label', 'Save As')
 		await expect(page.getByTestId('properties-button')).toHaveAttribute('aria-label', 'Properties')
 		await expect(baseSwitch(page)).toHaveAttribute('aria-label', 'Bases do not overlap')
 		await expect(memberSwitch(page)).toHaveAttribute('aria-label', 'Resizing stops at other Bases')
@@ -194,6 +200,38 @@ test.describe('The toolbar shows icons, not text', () => {
 		await chooseLanguage(page, 'Français')
 		await expect(page.getByTestId('new-button')).toHaveAttribute('aria-label', 'Nouveau')
 		await expect(page.getByTestId('open-button')).toHaveAttribute('aria-label', 'Ouvrir')
+	})
+
+	test('The Save As button comes just after Save', async ({ page }) => {
+		const ids = await toolbarButtons(page).evaluateAll((nodes) =>
+			nodes.map((n) => n.getAttribute('data-testid')),
+		)
+		const save = ids.indexOf('save-button')
+		expect(save).toBeGreaterThan(0)
+		expect(ids[save + 1]).toBe('save-as-button')
+		expect(ids[save + 2]).toBe('properties-button')
+		await expect(page.getByTestId('save-as-button')).toHaveAttribute('aria-label', 'Save As')
+		expect(((await page.getByTestId('save-as-button').textContent()) ?? '').trim()).toBe('')
+		await chooseLanguage(page, 'Français')
+		await expect(page.getByTestId('save-as-button')).toHaveAttribute(
+			'aria-label',
+			'Enregistrer sous',
+		)
+	})
+
+	test('A tooltip shows on the Save As button', async ({ page }) => {
+		await expect(tooltip(page)).toHaveCount(0)
+		await page.getByTestId('save-as-button').hover()
+		await expect(tooltip(page)).toBeVisible()
+		await expect(tooltip(page)).toHaveText('Save As')
+		await page.mouse.move(700, 500)
+		await expect(tooltip(page)).toHaveCount(0)
+		// The keyboard focus shows it too.
+		await page.getByTestId('save-button').focus()
+		await page.keyboard.press('Tab')
+		await expect(page.getByTestId('save-as-button')).toBeFocused()
+		await expect(tooltip(page)).toBeVisible()
+		await expect(tooltip(page)).toHaveText('Save As')
 	})
 
 	test('A tooltip shows on rest', async ({ page }) => {
@@ -232,19 +270,27 @@ test.describe('The toolbar shows icons, not text', () => {
 test.describe('The top bar holds a File group and a Display group', () => {
 	test('The File group holds New, Open and Save in order', async ({ page }) => {
 		const buttons = await buttonsOf(fileGroup(page))
-		// Change `document-properties`: Properties joins the File group after Save; the three
-		// named buttons keep their order and nothing else sits between them.
+		// Change `document-properties`: Properties joins the File group after Save; change
+		// `save-as-button`: Save As sits between them. The named buttons keep their order and
+		// nothing else sits between them.
 		expect(buttons.map((b) => b.id)).toEqual([
 			'new-button',
 			'open-button',
 			'save-button',
+			'save-as-button',
 			'properties-button',
 		])
 		// Drawn from left to right, with no other command between them.
 		for (let i = 1; i < buttons.length; i++) {
 			expect(buttons[i]?.x ?? 0).toBeGreaterThan(buttons[i - 1]?.x ?? 0)
 		}
-		for (const id of ['new-button', 'open-button', 'save-button', 'properties-button']) {
+		for (const id of [
+			'new-button',
+			'open-button',
+			'save-button',
+			'save-as-button',
+			'properties-button',
+		]) {
 			await expect(page.getByTestId(id), id).toBeVisible()
 		}
 		await expect(fileGroup(page)).toHaveAccessibleName('File')
@@ -306,9 +352,10 @@ test.describe('The top bar holds a File group and a Display group', () => {
 	})
 
 	test('Both groups stay visible in a narrow window', async ({ page }) => {
-		// Change `document-properties`: one 32-pixel button wider, the one-row width moves from 500
-		// to 560 (design D8); the behaviour the scenario pins is unchanged.
-		await page.setViewportSize({ width: 560, height: 360 })
+		// Change `document-properties`: one 32-pixel button wider, the one-row width moved from 500
+		// to 560 (design D8). Change `save-as-button`: one more button, it moves from 560 to 580
+		// (design D9); the behaviour the scenario pins is unchanged.
+		await page.setViewportSize({ width: 580, height: 360 })
 		const file = await fileGroup(page).boundingBox()
 		const display = await displayGroup(page).boundingBox()
 		if (!file || !display) throw new Error('the bar is not drawn')
@@ -317,7 +364,7 @@ test.describe('The top bar holds a File group and a Display group', () => {
 		expect(display.x).toBeGreaterThanOrEqual(file.x + file.width)
 		for (const box of [file, display]) {
 			expect(box.x).toBeGreaterThanOrEqual(0)
-			expect(box.x + box.width).toBeLessThanOrEqual(560)
+			expect(box.x + box.width).toBeLessThanOrEqual(580)
 			expect(box.y).toBeGreaterThanOrEqual(0)
 		}
 		for (const group of [fileGroup(page), displayGroup(page)]) {
@@ -326,7 +373,7 @@ test.describe('The top bar holds a File group and a Display group', () => {
 				const box = await button.boundingBox()
 				if (!box) throw new Error('a button of the bar is not drawn')
 				expect(box.x).toBeGreaterThanOrEqual(0)
-				expect(box.x + box.width).toBeLessThanOrEqual(560)
+				expect(box.x + box.width).toBeLessThanOrEqual(580)
 			}
 		}
 	})
@@ -364,15 +411,17 @@ test.describe('The top bar holds a File group and a Display group', () => {
 	test('The keyboard path crosses both groups', async ({ page }) => {
 		await page.getByTestId('save-button').focus()
 		const reached: string[] = []
-		for (let i = 0; i < 9; i++) {
+		for (let i = 0; i < 10; i++) {
 			await page.keyboard.press('Tab')
 			reached.push(
 				await page.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? 'nothing'),
 			)
 		}
-		// Change `document-properties`: Properties comes first, then the language control and the
-		// seven switches, with no other control between Properties and the language control.
+		// Change `save-as-button`: Save As comes first, then Properties (change
+		// `document-properties`), the language control and the seven switches, with no other
+		// control between them.
 		expect(reached).toEqual([
+			'save-as-button',
 			'properties-button',
 			'language-button',
 			'non-overlap-switch',
@@ -669,6 +718,18 @@ test.describe('The toolbar commands keep their behavior', () => {
 		expect(readTtufx(saved.bytes).document.shapes).toEqual([
 			expect.objectContaining({ id: 'A', kind: 'base' }),
 		])
+	})
+
+	test('The Save As button downloads the document in the web build', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100)] })
+		const saved = await saveFile(page)
+		const savedAs = await saveFile(page, 'saveAsButton')
+		expect(savedAs.name).toMatch(/\.ttufx$/)
+		expect(savedAs.name).toBe(saved.name)
+		expect(readTtufx(savedAs.bytes).document.shapes).toEqual([
+			expect.objectContaining({ id: 'A', kind: 'base' }),
+		])
+		expect(readTtufx(savedAs.bytes).document).toEqual(readTtufx(saved.bytes).document)
 	})
 
 	test('Open still loads a file', async ({ page }) => {

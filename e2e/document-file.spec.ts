@@ -162,6 +162,39 @@ test.describe('Saving under another name', () => {
 		expect(Buffer.from(bySaveAs.bytes).equals(Buffer.from(bySave.bytes))).toBe(true)
 		expect(await keyCanceled(page, 's')).toBe(true)
 	})
+
+	test('Save As from the button gives the same file in the browser', async ({ page }) => {
+		await page.clock.setFixedTime(new Date(NOW))
+		await createShape(page, 'crewBar', { x: 500, y: 400 })
+		const bySave = await saveFile(page)
+		const bySaveAs = await saveFile(page, 'saveAsButton')
+		expect(bySaveAs.name).toBe(bySave.name)
+		expect(Buffer.from(bySaveAs.bytes).equals(Buffer.from(bySave.bytes))).toBe(true)
+	})
+
+	test('Pressing Save and Save As from the keyboard each do their command', async ({ page }) => {
+		await page.clock.setFixedTime(new Date(NOW))
+		await watchClipboard(page)
+		await createShape(page, 'crewBar', { x: 500, y: 400 })
+		const bySave = await saveFile(page, 'keyboard')
+		expect(bySave.name).toBe('untitled.ttufx')
+		expect(readTtufx(bySave.bytes).document.shapes).toHaveLength(1)
+		expect(await keyCanceled(page, 's')).toBe(true)
+		const bySaveAs = await saveFile(page, 'saveAs')
+		expect(bySaveAs.name).toBe('untitled.ttufx')
+		expect(readTtufx(bySaveAs.bytes).document.shapes).toHaveLength(1)
+		expect(await keyCanceled(page, 's')).toBe(true)
+	})
+
+	test('Save As from the button ends an open edit session', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100, 300, 300)] })
+		await click(page, { x: 200, y: 200 })
+		await page.keyboard.press('Enter')
+		expect(await editingId(page)).toBe('P')
+		await page.keyboard.type('Plan')
+		const saved = await saveFile(page, 'saveAsButton')
+		expect(readTtufx(saved.bytes).document.shapes[0]?.text).toContain('Plan')
+	})
 })
 
 test.describe('Content of the file', () => {
