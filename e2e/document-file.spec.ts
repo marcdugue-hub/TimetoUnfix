@@ -2513,3 +2513,146 @@ test.describe('A marker of an opened document is 64 by 64', () => {
 		expect(await markerOf(opened, 'M')).toBe(false)
 	})
 })
+
+// ------------------------------------------ the legend travels in the file (legend)
+
+test.describe('The legend travels in the file', () => {
+	const rowsOf = (page: Page, id: string) =>
+		page
+			.getByTestId(`shape-${id}`)
+			.locator('[data-part="legend-row"] [data-part="legend-name"]')
+			.evaluateAll((nodes) => nodes.map((n) => n.textContent))
+	const legendIn = async (page: Page) => (await readShapes(page)).filter((s) => s.kind === 'legend')
+	const GOVERNANCE = { id: 'G', kind: 'crewGovernance', x: 100, y: 560, w: 452, h: 44 }
+	const MARKET = { id: 'F', kind: 'forumMarket', x: 700, y: 300, w: 143, h: 226 }
+
+	test('A legend survives a save and an open', async ({ page }) => {
+		await fresh(page)
+		await seed(page, {
+			shapes: [GOVERNANCE, MARKET],
+			settings: { nonOverlap: true, guides: false },
+		})
+		await page.getByTestId('palette-legend').click()
+		const legend = (await legendIn(page))[0]
+		if (!legend) throw new Error('no legend')
+		await drag(
+			page,
+			{ x: legend.x + 150, y: legend.y + 20 },
+			{ x: legend.x + 270, y: legend.y + 20 },
+		)
+		const written = (await legendIn(page))[0]
+		expect(written?.x).toBeCloseTo(legend.x + 120, 0)
+		const file = await saveFile(page)
+		const opened = await openFile(page, file.bytes, file.name)
+		const read = await legendIn(opened)
+		expect(read).toHaveLength(1)
+		expect(read[0]).toEqual(written)
+		expect(await rowsOf(opened, written?.id ?? '')).toEqual(['Governance Crew', 'Market Forum'])
+	})
+
+	test('A legend writes only its kind', async ({ page }) => {
+		await fresh(page)
+		await seed(page, { shapes: [GOVERNANCE], settings: { nonOverlap: true, guides: false } })
+		await page.getByTestId('palette-legend').click()
+		const saved = readTtufx((await saveFile(page)).bytes)
+		const written = saved.document.shapes.find((s) => s.kind === 'legend') as unknown as Record<
+			string,
+			unknown
+		>
+		// Every shape writes its `parent` key, null for a shape that has none, as the Post-it does.
+		expect(Object.keys(written).sort()).toEqual(['h', 'id', 'kind', 'parent', 'w', 'x', 'y'])
+		expect(written.parent ?? null).toBeNull()
+		for (const field of ['text', 'number', 'avatar', 'fill', 'rows', 'name']) {
+			expect(Object.keys(written), field).not.toContain(field)
+		}
+		const everything = JSON.stringify(saved.document)
+		expect(everything).not.toContain('Governance Crew')
+		expect(everything).not.toContain('Legend')
+		expect(everything).not.toContain('No symbol yet')
+		expect(saved.manifest.formatVersion).toBe(1)
+	})
+
+	test('A document without a legend is unchanged', async ({ page }) => {
+		await fresh(page)
+		await seed(page, {
+			shapes: [base('A', 100, 100, 416, 400), bar('C', 'A', 150, 200, 300, 44)],
+		})
+		const saved = readTtufx((await saveFile(page)).bytes)
+		expect(saved.document.shapes.map((s) => s.kind)).toEqual(['base', 'crewBar'])
+		for (const shape of saved.document.shapes) {
+			expect(Object.keys(shape)).not.toContain('legend')
+		}
+	})
+
+	test('The size comes from the rows when the file is opened', async ({ page }) => {
+		await fresh(page)
+		const bytes = buildTtufx({
+			document: {
+				shapes: [GOVERNANCE, { id: 'L', kind: 'legend', x: 50, y: 60, w: 500, h: 900 }],
+			},
+		})
+		const opened = await openFile(page, bytes)
+		expect(await readShape(opened, 'L')).toMatchObject({ x: 50, y: 60, w: 300, h: 84 })
+		expect(await rowsOf(opened, 'L')).toEqual(['Governance Crew'])
+	})
+
+	test('The rows are drawn in the language of the file', async ({ page }) => {
+		await fresh(page)
+		await seed(page, { shapes: [GOVERNANCE], settings: { nonOverlap: true, guides: false } })
+		await chooseLanguage(page, 'fr')
+		await page.getByTestId('palette-legend').click()
+		const file = await saveFile(page)
+		const opened = await openFile(page, file.bytes, file.name)
+		const id = (await legendIn(opened))[0]?.id ?? ''
+		await expect(
+			opened.getByTestId(`shape-${id}`).locator('[data-part="legend-header"]'),
+		).toHaveText('Légende')
+		expect(await rowsOf(opened, id)).toEqual(['Crew gouvernance'])
+	})
+
+	test('Saving a legend is repeatable', async ({ page }) => {
+		await fresh(page)
+		await seed(page, {
+			shapes: [GOVERNANCE, MARKET],
+			settings: { nonOverlap: true, guides: false },
+		})
+		await page.getByTestId('palette-legend').click()
+		const first = await saveFile(page)
+		const second = await saveFile(page)
+		expect(Array.from(second.bytes)).toEqual(Array.from(first.bytes))
+	})
+
+	test('The same file gives the same document in both languages', async ({ page }) => {
+		await fresh(page)
+		await seed(page, {
+			shapes: [GOVERNANCE, MARKET],
+			settings: { nonOverlap: true, guides: false },
+		})
+		await page.getByTestId('palette-legend').click()
+		await chooseLanguage(page, 'en')
+		const english = readTtufx((await saveFile(page)).bytes)
+		await chooseLanguage(page, 'fr')
+		const french = readTtufx((await saveFile(page)).bytes)
+		const { language: _en, ...en } = english.document
+		const { language: _fr, ...fr } = french.document
+		expect(fr).toEqual(en)
+	})
+
+	test('A file with two legends opens', async ({ page }) => {
+		await fresh(page)
+		const bytes = buildTtufx({
+			document: {
+				shapes: [
+					GOVERNANCE,
+					{ id: 'L1', kind: 'legend', x: 50, y: 60, w: 300, h: 84 },
+					{ id: 'L2', kind: 'legend', x: 650, y: 60, w: 300, h: 84 },
+				],
+			},
+		})
+		const opened = await openFile(page, bytes)
+		await expect(alert(opened)).toHaveCount(0)
+		expect(await legendIn(opened)).toHaveLength(2)
+		expect(await rowsOf(opened, 'L1')).toEqual(['Governance Crew'])
+		expect(await rowsOf(opened, 'L2')).toEqual(['Governance Crew'])
+	})
+})

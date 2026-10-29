@@ -17,6 +17,7 @@ pub mod guides;
 pub mod history;
 pub mod ids;
 pub mod input;
+pub mod legend;
 pub mod membership;
 pub mod placement;
 pub mod resize;
@@ -32,6 +33,7 @@ pub use delta::{Brush, Camera, Composition, Delta, GroupOutline, Outline};
 pub use editor::Editor;
 pub use geometry::Pt;
 pub use input::{ComposeCommand, Input, Mods, TextMin};
+pub use legend::LegendRow;
 pub use richtext::RichText;
 
 /// Undo and redo availability for the test hook: the counts of recorded steps.

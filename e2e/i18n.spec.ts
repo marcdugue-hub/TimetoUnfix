@@ -271,17 +271,17 @@ test.describe('unFIX terms are not translated', () => {
 				await openEditor(page)
 				const names = await page
 					.getByTestId('palette')
-					.locator('button[data-testid^="palette-"]')
+					.locator('button[data-testid^="palette-"]:not([data-testid="palette-legend"])')
 					.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label')))
 				expect(names).toHaveLength(28)
 				expect(new Set(names).size).toBe(28)
-				// The 41 kinds: the 28 tiles and the thirteen kinds the toolbars and the files reach.
+				// The 42 kinds: the 28 tiles and the fourteen kinds the toolbars, the files and the Legend button reach.
 				const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
-				expect(kinds).toHaveLength(41)
+				expect(kinds).toHaveLength(42)
 				const language = (await page.locator('html').getAttribute('lang')) === 'fr' ? 'fr' : 'en'
 				const all = kinds.map((d) => dictionaries[language][d.nameKey as Key])
 				for (const name of all) expect((name ?? '').trim()).not.toBe('')
-				expect(new Set(all).size).toBe(41)
+				expect(new Set(all).size).toBe(42)
 			})
 		})
 	}
@@ -1635,5 +1635,123 @@ test.describe('The Save As button is named in both languages', () => {
 				1,
 			)
 		})
+	})
+})
+
+// ------------------------------------ the legend (legend)
+
+test.describe('The legend is named in both languages', () => {
+	const legendOf = async (page: Page) => {
+		const found = (await readDocument(page)).shapes.find((s) => s.kind === 'legend')
+		if (!found) throw new Error('no legend')
+		return found
+	}
+	const read = (page: Page, id: string) =>
+		page.getByTestId(`shape-${id}`).evaluate((node) => ({
+			header: node.querySelector('[data-part="legend-header"]')?.textContent ?? null,
+			empty: node.querySelector('[data-part="legend-empty"]')?.textContent ?? null,
+			names: [...node.querySelectorAll('[data-part="legend-name"]')].map((n) => n.textContent),
+		}))
+
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	test('The Legend button is named in both languages', async ({ page }) => {
+		const button = page.getByTestId('palette-legend')
+		expect(await button.getAttribute('aria-label')).toBe('Legend')
+		await button.hover()
+		await expect(page.getByRole('tooltip')).toHaveText('Legend')
+		await chooseLanguage(page, 'fr')
+		expect(await button.getAttribute('aria-label')).toBe('Légende')
+		await button.hover()
+		await expect(page.getByRole('tooltip')).toHaveText('Légende')
+		const others = await page
+			.getByTestId('palette')
+			.locator('button[data-testid^="palette-"]:not([data-testid="palette-legend"])')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label')))
+		expect(others).not.toContain('Légende')
+	})
+
+	test('The header and the empty line are named in both languages', async ({ page }) => {
+		await page.getByTestId('palette-legend').click()
+		const { id } = await legendOf(page)
+		expect(await read(page, id)).toMatchObject({ header: 'Legend', empty: 'No symbol yet' })
+		await chooseLanguage(page, 'fr')
+		expect(await read(page, id)).toMatchObject({ header: 'Légende', empty: 'Aucun symbole' })
+	})
+
+	test('The rows are named like the tiles', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{ id: 'G', kind: 'crewGovernance', x: 100, y: 560, w: 452, h: 44 },
+				{ id: 'F', kind: 'forumMarket', x: 700, y: 300, w: 143, h: 226 },
+			],
+			settings: { nonOverlap: true, guides: false },
+		})
+		await page.getByTestId('palette-legend').click()
+		const { id } = await legendOf(page)
+		for (const language of ['en', 'fr'] as const) {
+			if (language === 'fr') await chooseLanguage(page, 'fr')
+			const tiles = await Promise.all(
+				['palette-crewGovernance', 'palette-forumMarket'].map((t) => name(page, t)),
+			)
+			expect((await read(page, id)).names).toEqual(tiles)
+		}
+		expect((await read(page, id)).names).toEqual(['Crew gouvernance', 'Forum marché'])
+	})
+
+	test('The marker rows are named in both languages', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('M', 100, 100, 64, 64, { kind: 'baseStronglyAligned' }),
+				avatar('A', 400, 300, { lead: true }),
+			],
+			settings: { nonOverlap: true, guides: false },
+		})
+		await page.getByTestId('palette-legend').click()
+		const { id } = await legendOf(page)
+		expect((await read(page, id)).names).toEqual(['Lead', 'Base marker'])
+		await chooseLanguage(page, 'fr')
+		expect((await read(page, id)).names).toEqual(['Lead', 'Marqueur de Base'])
+	})
+
+	test('A stage row carries its number and its name', async ({ page }) => {
+		await seed(page, {
+			shapes: [badge('A', 100, 100, { number: 3 }), badge('B', 200, 100, { number: 12 })],
+			settings: { nonOverlap: true, guides: false },
+		})
+		await page.getByTestId('palette-legend').click()
+		const { id } = await legendOf(page)
+		expect((await read(page, id)).names).toEqual(['Stage 3: Formation', 'Stage 12'])
+		await chooseLanguage(page, 'fr')
+		expect((await read(page, id)).names).toEqual(['Étape 3 : Constitution', 'Étape 12'])
+	})
+
+	test('Switching the language relabels the legend', async ({ page }) => {
+		await seed(page, {
+			shapes: [base('B', 100, 100, 416, 400, { kind: 'baseStronglyAligned' })],
+			settings: { nonOverlap: true, guides: false },
+		})
+		await page.getByTestId('palette-legend').click()
+		const before = await legendOf(page)
+		await chooseLanguage(page, 'fr')
+		const after = await legendOf(page)
+		expect(after).toEqual(before)
+		expect((await read(page, before.id)).names).toEqual(['Base fortement alignée'])
+		const document = JSON.stringify(withoutLanguage(await readDocument(page)))
+		expect(document).not.toContain('Base fortement')
+		expect(document).not.toContain('Légende')
+	})
+
+	test('The legend is named on the board', async ({ page }) => {
+		await page.getByTestId('palette-legend').click()
+		const { id } = await legendOf(page)
+		const node = page.getByTestId(`shape-${id}`)
+		await expect(node).toHaveAttribute('aria-label', 'Legend')
+		await expect(node.locator('title')).toHaveText('Legend')
+		await chooseLanguage(page, 'fr')
+		await expect(node).toHaveAttribute('aria-label', 'Légende')
+		await expect(node.locator('title')).toHaveText('Légende')
 	})
 })

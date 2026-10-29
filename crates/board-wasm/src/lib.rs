@@ -5,7 +5,7 @@ mod file;
 
 use board_core::{
     Camera, Definitions, Delta, Document, DocumentProperties, Editor, Fragment, HistoryCounts,
-    Input, Pt, RichText, richtext,
+    Input, LegendRow, Pt, RichText, richtext,
 };
 use board_file::OpenError;
 use serde::Serialize;
@@ -35,6 +35,14 @@ impl From<OpenError> for OpenCode {
 pub enum OpenResult {
     Ok(Box<Delta>),
     Error(OpenCode),
+}
+
+/// The rows of the legend (spec `legend`, design D3): a key and numbers each, never a text. The page
+/// names them in the language of the document.
+#[derive(Debug, Clone, PartialEq, Serialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct LegendRows {
+    pub rows: Vec<LegendRow>,
 }
 
 /// The structure of a text string (rich-post-it, design D2). Reading never fails: every string is
@@ -92,6 +100,15 @@ impl Board {
     /// every shape from it.
     pub fn definitions(&self) -> Result<Ts<Definitions>, JsError> {
         Ok(Definitions::all().into_ts()?)
+    }
+
+    /// The rows of the legend for the document as it is now: one pure function of the shapes, never
+    /// recorded. The page reads it when a delta touches the shapes while it draws a legend.
+    pub fn legend_rows(&self) -> Result<Ts<LegendRows>, JsError> {
+        Ok(LegendRows {
+            rows: self.editor.legend_rows(),
+        }
+        .into_ts()?)
     }
 
     /// Replaces the document (fixtures, first paint) and returns the full delta.

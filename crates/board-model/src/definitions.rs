@@ -351,6 +351,45 @@ pub struct MarkerSpec {
     pub text: TextSpec,
 }
 
+/// The headings of the legend, in the order in which the legend lists them: Base types, Turf
+/// types, Crew types, Forum types, Investment Horizon stars, lifecycle stages and Teaming Options.
+/// The Lead avatar marker and the Base marker come after them and are roles, not kinds (legend,
+/// design D2 and D3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub enum LegendHeading {
+    Base,
+    Turf,
+    Crew,
+    Forum,
+    Star,
+    Stage,
+    Team,
+}
+
+/// The numbers of a legend, in document units: its width, the space around it, the height of its
+/// header and of one row, and the side of the cell of a miniature (legend, design D2 and D12).
+/// Its presence on a definition means that the size of the shape is derived from its rows.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct LegendLayout {
+    pub width: f64,
+    pub padding: f64,
+    pub header: f64,
+    pub row: f64,
+    pub cell: f64,
+}
+
+impl LegendLayout {
+    /// The height of a legend of `rows` rows: the header, the rows, or one line for the empty
+    /// legend, and the padding under them. 56 plus 28 a row with the numbers of the table.
+    pub fn height(&self, rows: usize) -> f64 {
+        self.padding * 2.0 + self.header + self.row * rows.max(1) as f64
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 #[cfg_attr(feature = "ts", derive(Tsify))]
 #[serde(rename_all = "camelCase")]
@@ -396,6 +435,19 @@ pub struct ShapeDef {
     /// The shapes of the kind carry a number that the shape stores (`number`): the lifecycle badge
     /// (lifecycle-badges, design D1). The core reads the flag and never the key.
     pub numbered: bool,
+    /// The heading of the legend under which the shapes of the kind are listed, or `None` for a
+    /// kind that stands for no symbol of the diagram (legend, design D2). The headings come in the
+    /// order of `LegendHeading`.
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub legend_heading: Option<LegendHeading>,
+    /// Present when the size of the shapes of the kind is automatic: derived by the editor from
+    /// the document and never set by hand (the legend, design D2). The numbers are data of the
+    /// kind; the presence of the part is what says the size is automatic.
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub layout: Option<LegendLayout>,
+    /// A document holds at most one shape of the kind: a paste, a duplicate and an Alt drag add no
+    /// second one (legend, design D2 and D9).
+    pub unique: bool,
 }
 
 // ---------------------------------------------------------------------- rows
@@ -533,6 +585,9 @@ const fn base(
         rotatable: false,
         letter: None,
         numbered: false,
+        legend_heading: Some(LegendHeading::Base),
+        layout: None,
+        unique: false,
     }
 }
 
@@ -577,6 +632,9 @@ const fn forum(
         rotatable: false,
         letter: None,
         numbered: false,
+        legend_heading: Some(LegendHeading::Forum),
+        layout: None,
+        unique: false,
     }
 }
 
@@ -620,6 +678,9 @@ const fn bar(
         rotatable: false,
         letter: None,
         numbered: false,
+        legend_heading: Some(LegendHeading::Crew),
+        layout: None,
+        unique: false,
     }
 }
 
@@ -663,6 +724,9 @@ const fn vertical(
         rotatable: false,
         letter: None,
         numbered: false,
+        legend_heading: Some(LegendHeading::Crew),
+        layout: None,
+        unique: false,
     }
 }
 
@@ -708,6 +772,9 @@ const fn turf(
         rotatable: false,
         letter: None,
         numbered: false,
+        legend_heading: Some(LegendHeading::Turf),
+        layout: None,
+        unique: false,
     }
 }
 
@@ -779,6 +846,9 @@ const fn avatar(
         rotatable: false,
         letter: None,
         numbered: false,
+        legend_heading: None,
+        layout: None,
+        unique: false,
     }
 }
 
@@ -826,6 +896,9 @@ const fn star(
         rotatable: false,
         letter: Some(letter),
         numbered: false,
+        legend_heading: Some(LegendHeading::Star),
+        layout: None,
+        unique: false,
     }
 }
 
@@ -878,6 +951,9 @@ const fn team(
         rotatable: false,
         letter: None,
         numbered: false,
+        legend_heading: Some(LegendHeading::Team),
+        layout: None,
+        unique: false,
     }
 }
 
@@ -918,6 +994,9 @@ const LIFECYCLE_BADGE: ShapeDef = ShapeDef {
     rotatable: false,
     letter: None,
     numbered: true,
+    legend_heading: Some(LegendHeading::Stage),
+    layout: None,
+    unique: false,
 };
 
 /// Every kind the board knows, in layer order, back to front. The palette follows this order.
@@ -1133,6 +1212,9 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         rotatable: false,
         letter: None,
         numbered: false,
+        legend_heading: Some(LegendHeading::Crew),
+        layout: None,
+        unique: false,
     },
     // A person: a smiley on a disc, a member of a Base like a Crew, in front of the Crews. The four
     // kinds of `palette-reorg` (design D7) differ only by the face and the role they start from;
@@ -1234,6 +1316,52 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         rotatable: true,
         letter: None,
         numbered: false,
+        legend_heading: None,
+        layout: None,
+        unique: false,
+    },
+    // The legend (legend, design D1): a free shape of automatic size that lists the symbols of the
+    // document. Not an unFIX symbol: the norm gives no legend, so its look and its numbers are
+    // editor choices (design D12). Same rank as the Post-it, in the Note family, hidden from the
+    // palette (a button of the Notes group inserts it), with no text, no pictogram, no shadow, no
+    // resize and no rotation.
+    ShapeDef {
+        key: "legend",
+        name_key: "kind.legend",
+        family: Family::Note,
+        in_palette: false,
+        legacy: false,
+        role: FREE,
+        primitive: Primitive::Rect,
+        layer: 100,
+        default_size: Size { w: 300.0, h: 84.0 },
+        style: Style {
+            fill: Some(WHITE),
+            fill_source: FillSource::Kind,
+            stroke: "#bfbfbf",
+            stroke_width: 1.0,
+            dash: None,
+            linecap: None,
+            rim: None,
+            shadow: false,
+        },
+        icon: None,
+        text: None,
+        resize: None,
+        avatar: None,
+        marker: None,
+        rotatable: false,
+        letter: None,
+        numbered: false,
+        legend_heading: None,
+        layout: Some(LegendLayout {
+            width: 300.0,
+            padding: 12.0,
+            header: 32.0,
+            row: 28.0,
+            cell: 24.0,
+        }),
+        unique: true,
     },
     // The free text (free-text, design D1): text alone, with no fill and no outline, in front of
     // the Post-it. It is not an unFIX symbol either, so its colors are a placeholder of the
@@ -1288,6 +1416,9 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         rotatable: true,
         letter: None,
         numbered: false,
+        legend_heading: None,
+        layout: None,
+        unique: false,
     },
 ];
 
@@ -1323,7 +1454,7 @@ mod tests {
     }
 
     /// The palette groups of the page, in their order, as the kinds the tests name them by.
-    const KEYS: [&str; 41] = [
+    const KEYS: [&str; 42] = [
         "base",
         "baseStronglyAligned",
         "baseLooselyAligned",
@@ -1364,6 +1495,7 @@ mod tests {
         "teamMission",
         "teamLiquid",
         "postIt",
+        "legend",
         "text",
     ];
 
@@ -1395,8 +1527,8 @@ mod tests {
     ];
 
     #[test]
-    fn the_table_holds_41_kinds_and_28_in_the_palette() {
-        assert_eq!(DEFINITIONS.len(), 41);
+    fn the_table_holds_42_kinds_and_28_in_the_palette() {
+        assert_eq!(DEFINITIONS.len(), 42);
         for (i, a) in DEFINITIONS.iter().enumerate() {
             for b in &DEFINITIONS[i + 1..] {
                 assert_ne!(a.key, b.key);
@@ -1798,7 +1930,8 @@ mod tests {
             layers,
             [
                 20, 20, 20, 20, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 40, 40, 40, 40, 40, 50, 60,
-                60, 70, 70, 70, 70, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 100, 110
+                60, 70, 70, 70, 70, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 100, 100,
+                110
             ]
         );
         assert!(layers.windows(2).all(|w| w[0] <= w[1]));
@@ -1877,10 +2010,11 @@ mod tests {
         // neither (nested-containment, design D1).
         for d in DEFINITIONS {
             let role = d.role;
-            // The Post-it is the only kind that is neither, so every other kind states one part.
+            // The Post-it and the legend are the only kinds that are neither, so every other kind
+            // states one part.
             assert_eq!(
                 role.contains || role.contained,
-                d.key != "postIt",
+                !["postIt", "legend"].contains(&d.key),
                 "{}",
                 d.key
             );
@@ -1921,13 +2055,18 @@ mod tests {
             let expected = matches!(d.family, Family::Forum | Family::Crew);
             assert_eq!(d.role.peer, expected, "{}", d.key);
         }
-        assert_eq!(DEFINITIONS.iter().filter(|d| !d.role.peer).count(), 24);
+        assert_eq!(DEFINITIONS.iter().filter(|d| !d.role.peer).count(), 25);
     }
 
     #[test]
-    fn every_kind_but_the_post_it_can_be_contained() {
+    fn every_kind_but_the_post_it_and_the_legend_can_be_contained() {
         for d in DEFINITIONS {
-            assert_eq!(d.role.contained, d.key != "postIt", "{}", d.key);
+            assert_eq!(
+                d.role.contained,
+                !["postIt", "legend"].contains(&d.key),
+                "{}",
+                d.key
+            );
         }
     }
 
@@ -2054,7 +2193,7 @@ mod tests {
         assert_eq!(post_it.style.stroke, "#d9c24a");
         // The avatars draw a smiley and no pictogram; the free text draws its text alone.
         for d in DEFINITIONS {
-            let without = ["postIt", "text"].contains(&d.key)
+            let without = ["postIt", "text", "legend"].contains(&d.key)
                 || matches!(
                     d.family,
                     Family::Person | Family::Annotation | Family::Teaming
@@ -2184,10 +2323,11 @@ mod tests {
     fn every_kind_carries_text_but_only_the_post_it_and_the_free_text_grow_and_open_on_create() {
         // The four stars are the one family that carries no text (investment-stars, design D1).
         for d in DEFINITIONS.iter().filter(|d| {
-            !matches!(
-                d.family,
-                Family::Person | Family::Annotation | Family::Teaming
-            )
+            d.layout.is_none()
+                && !matches!(
+                    d.family,
+                    Family::Person | Family::Annotation | Family::Teaming
+                )
         }) {
             let text = d.text.expect(d.key);
             let grows = ["postIt", "text"].contains(&d.key);
@@ -2239,6 +2379,7 @@ mod tests {
         for d in DEFINITIONS.iter().filter(|d| {
             d.key != "postIt"
                 && d.key != "text"
+                && d.layout.is_none()
                 && !matches!(d.family, Family::Annotation | Family::Teaming)
         }) {
             let expected = if ["crewBar", "crewGovernance", "crewPlatform"].contains(&d.key) {
@@ -2257,6 +2398,7 @@ mod tests {
         for d in DEFINITIONS.iter().filter(|d| {
             d.key != "postIt"
                 && d.key != "text"
+                && d.layout.is_none()
                 && !matches!(d.family, Family::Annotation | Family::Teaming)
         }) {
             let white = ["crewFacilitation", "crewCapability"].contains(&d.key);
@@ -2551,10 +2693,11 @@ mod tests {
     #[test]
     fn every_other_kind_keeps_its_text_inside_and_rich() {
         for d in DEFINITIONS.iter().filter(|d| {
-            !matches!(
-                d.family,
-                Family::Person | Family::Annotation | Family::Teaming
-            )
+            d.layout.is_none()
+                && !matches!(
+                    d.family,
+                    Family::Person | Family::Annotation | Family::Teaming
+                )
         }) {
             let text = d.text.unwrap();
             assert_eq!(text.placement, TextPlacement::Inside, "{}", d.key);
@@ -2569,9 +2712,11 @@ mod tests {
         // draw one too, but only when the shape carries a fill: the surface colour decides, and a
         // Base has no fill of its own (V1). The free text has no surface and never casts one.
         for d in DEFINITIONS {
-            // The free text has no surface, and a star is a small mark that casts none.
-            let expected =
-                d.key != "text" && !matches!(d.family, Family::Annotation | Family::Teaming);
+            // The free text has no surface, a star is a small mark that casts none, and the legend
+            // is chrome and not a symbol of the diagram (legend, design D12).
+            let expected = d.key != "text"
+                && d.layout.is_none()
+                && !matches!(d.family, Family::Annotation | Family::Teaming);
             assert_eq!(d.style.shadow, expected, "{}", d.key);
         }
         for key in ["crewGovernance", "forumMarket", "turf", "postIt", "avatar"] {
@@ -2625,6 +2770,83 @@ mod tests {
                 ((size.w - icon.size) / 2.0, size.h - icon.size / 2.0)
             }
         }
+    }
+
+    #[test]
+    fn the_legend_has_the_role_of_the_post_it_and_an_automatic_size() {
+        let legend = get("legend");
+        let post_it = get("postIt");
+        assert_eq!(legend.role, post_it.role);
+        assert!(!legend.role.contained && !legend.role.contains);
+        assert_eq!(legend.role.hit, HitArea::Surface);
+        assert!(!legend.role.peer);
+        assert_eq!(legend.layer, 100);
+        assert_eq!(legend.family, Family::Note);
+        assert!(!legend.in_palette && !legend.legacy);
+        assert!(legend.text.is_none() && legend.resize.is_none() && legend.icon.is_none());
+        assert!(!legend.rotatable);
+        assert!(!legend.style.shadow);
+        assert_eq!(legend.default_size, Size { w: 300.0, h: 84.0 });
+    }
+
+    #[test]
+    fn only_the_legend_has_a_layout_and_is_unique() {
+        for d in DEFINITIONS {
+            assert_eq!(d.layout.is_some(), d.key == "legend", "{}", d.key);
+            assert_eq!(d.unique, d.key == "legend", "{}", d.key);
+        }
+        let layout = get("legend").layout.unwrap();
+        assert_eq!(
+            (
+                layout.width,
+                layout.padding,
+                layout.header,
+                layout.row,
+                layout.cell
+            ),
+            (300.0, 12.0, 32.0, 28.0, 24.0)
+        );
+        // 56 plus 28 a row, and one line for the empty legend.
+        assert_eq!(layout.height(0), 84.0);
+        assert_eq!(layout.height(1), 84.0);
+        assert_eq!(layout.height(3), 140.0);
+        assert_eq!(get("legend").default_size.h, layout.height(0));
+    }
+
+    #[test]
+    fn the_kinds_that_stand_for_a_symbol_state_a_heading_of_the_legend() {
+        let heading = |key: &str| get(key).legend_heading;
+        for d in DEFINITIONS {
+            let expected = match d.family {
+                Family::Base => Some(LegendHeading::Base),
+                Family::Turf => Some(LegendHeading::Turf),
+                Family::Crew => Some(LegendHeading::Crew),
+                Family::Forum => Some(LegendHeading::Forum),
+                Family::Teaming => Some(LegendHeading::Team),
+                Family::Annotation if d.key == "lifecycleBadge" => Some(LegendHeading::Stage),
+                Family::Annotation => Some(LegendHeading::Star),
+                Family::Person | Family::Note => None,
+            };
+            assert_eq!(d.legend_heading, expected, "{}", d.key);
+        }
+        assert_eq!(heading("turf"), Some(LegendHeading::Turf));
+        assert_eq!(heading("avatarLead"), None);
+        assert_eq!(heading("postIt"), None);
+        assert_eq!(heading("text"), None);
+        assert_eq!(heading("legend"), None);
+        // The order of the headings is the order of the legend.
+        assert!(LegendHeading::Base < LegendHeading::Turf);
+        assert!(LegendHeading::Turf < LegendHeading::Crew);
+        assert!(LegendHeading::Crew < LegendHeading::Forum);
+        assert!(LegendHeading::Forum < LegendHeading::Star);
+        assert!(LegendHeading::Star < LegendHeading::Stage);
+        assert!(LegendHeading::Stage < LegendHeading::Team);
+    }
+
+    #[test]
+    fn fourteen_kinds_are_hidden_from_the_palette() {
+        assert_eq!(DEFINITIONS.iter().filter(|d| !d.in_palette).count(), 14);
+        assert!(!get("legend").in_palette);
     }
 
     #[test]

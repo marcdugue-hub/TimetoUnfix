@@ -2546,3 +2546,109 @@ test.describe('Leaving a Crew or a Forum in place is part of the step of the mov
 		expect(await readHistory(page)).toEqual({ undo: 0, redo: 1 })
 	})
 })
+
+// ------------------------------------------ the legend (legend)
+
+test.describe('Inserting, moving and deleting the legend are undo steps', () => {
+	const pressLegendButton = (page: Page) => page.getByTestId('palette-legend').click()
+	const legendsOf = async (page: Page) =>
+		(await readShapes(page)).filter((s) => s.kind === 'legend')
+	/** The row keys the legend draws now. */
+	const rowsOf = (page: Page, id: string) =>
+		page
+			.getByTestId(`shape-${id}`)
+			.locator('[data-part="legend-row"]')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-row')))
+
+	test.beforeEach(async ({ page }) => {
+		await seed(page, { shapes: [], settings: { nonOverlap: true, guides: false } })
+	})
+
+	test('Undo removes the inserted legend', async ({ page }) => {
+		await pressLegendButton(page)
+		expect(await legendsOf(page)).toHaveLength(1)
+		await undo(page)
+		expect(await legendsOf(page)).toHaveLength(0)
+		expect(await selectedIds(page)).toEqual([])
+	})
+
+	test('Redo brings back the same legend', async ({ page }) => {
+		await pressLegendButton(page)
+		const before = (await legendsOf(page))[0]
+		await undo(page)
+		await redo(page)
+		expect((await legendsOf(page))[0]).toEqual(before)
+	})
+
+	test('A second press adds no step', async ({ page }) => {
+		await pressLegendButton(page)
+		await pressLegendButton(page)
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		await undo(page)
+		expect(await legendsOf(page)).toHaveLength(0)
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 1 })
+	})
+
+	test('A second press keeps the redo stack', async ({ page }) => {
+		await pressLegendButton(page)
+		await make(page, 'crewBar', { x: 700, y: 600 })
+		await undo(page)
+		expect((await readHistory(page)).redo).toBe(1)
+		await pressLegendButton(page)
+		expect((await readHistory(page)).redo).toBe(1)
+		await redo(page)
+		expect((await readShapes(page)).map((s) => s.kind)).toEqual(['crewBar', 'legend'])
+	})
+
+	test('A change of rows is part of its gesture', async ({ page }) => {
+		await pressLegendButton(page)
+		const id = (await legendsOf(page))[0]?.id ?? ''
+		await make(page, 'forumMarket', { x: 700, y: 400 })
+		expect(await rowsOf(page, id)).toEqual(['forumMarket'])
+		await undo(page)
+		expect(await rowsOf(page, id)).toEqual([])
+		expect(await legendsOf(page)).toHaveLength(1)
+		await redo(page)
+		expect(await rowsOf(page, id)).toEqual(['forumMarket'])
+		await undo(page)
+		await undo(page)
+		expect(await legendsOf(page)).toHaveLength(0)
+		expect(await readShapes(page)).toEqual([])
+	})
+
+	test('Undo of a type change restores the row', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('B', 100, 100, 416, 400, { kind: 'baseStronglyAligned' }),
+				{ id: 'L', kind: 'legend', x: 900, y: 100, w: 300, h: 84 },
+				bar('C', undefined, 700, 600, 452, 44),
+			],
+			settings: { nonOverlap: true, guides: false },
+		})
+		const size = await readShape(page, 'L')
+		await click(page, { x: 300, y: 300 })
+		await page.getByTestId('base-kind-baseFullySegregated').click()
+		expect(await rowsOf(page, 'L')).toEqual(['baseFullySegregated', 'crewBar'])
+		await undo(page)
+		expect(await rowsOf(page, 'L')).toEqual(['baseStronglyAligned', 'crewBar'])
+		expect(await readShape(page, 'L')).toMatchObject({ w: size.w, h: 112 })
+	})
+
+	test('Undo of a deletion brings the legend back', async ({ page }) => {
+		await pressLegendButton(page)
+		const before = (await legendsOf(page))[0]
+		await page.keyboard.press('Delete')
+		expect(await legendsOf(page)).toHaveLength(0)
+		await undo(page)
+		expect((await legendsOf(page))[0]).toEqual(before)
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 1 })
+	})
+
+	test('The second press leaves the document unchanged', async ({ page }) => {
+		await pressLegendButton(page)
+		await saveFile(page)
+		expect(await page.title()).toBe('unFIX board')
+		await pressLegendButton(page)
+		expect(await page.title()).toBe('unFIX board')
+	})
+})

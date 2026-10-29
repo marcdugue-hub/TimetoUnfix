@@ -425,6 +425,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				stages={stages}
 				tool={tool}
 				onTool={(kind) => gateway.current?.setTool(kind)}
+				onLegend={() => gateway.current?.showLegend()}
 			/>
 			<HelpDialog
 				open={helpOpen}

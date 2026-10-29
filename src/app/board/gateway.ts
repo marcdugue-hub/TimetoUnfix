@@ -371,15 +371,11 @@ export class BoardGateway {
 		const board = new Board()
 		const { kinds, stages } = board.definitions()
 		const layout = new TextLayout({ read: read_text })
-		const gateway = new BoardGateway(
-			board,
-			kinds,
-			stages,
-			root,
-			new Scene(root, kinds, layout, stages),
-			host,
-			layout,
-		)
+		const scene = new Scene(root, kinds, layout, stages)
+		// The rows of the legend are derived by the core and drawn by the scene; this is the one
+		// place that reads them (spec `legend`, design D7).
+		scene.setLegendSource(() => board.legend_rows().rows)
+		const gateway = new BoardGateway(board, kinds, stages, root, scene, host, layout)
 		// A face that arrives late invalidates every fit that used a fallback: the cache is
 		// cleared and the last state drawn again.
 		if (typeof document !== 'undefined' && document.fonts) {
@@ -985,6 +981,18 @@ export class BoardGateway {
 	/** The Ungroup command: Cmd+Shift+G / Ctrl+Shift+G and the Ungroup button. */
 	ungroupSelection(): void {
 		this.send({ type: 'ungroupUnits', t: performance.now() })
+	}
+
+	/**
+	 * The Legend button (spec `legend`): inserts the legend at the center of the visible board, or
+	 * selects the one the document holds and centers the view on it. A text still being typed is
+	 * closed first, as a press on any other control of the palette does. The core owns the rule;
+	 * the page knows the size of the board area and hands it over, as `setCamera` does.
+	 */
+	showLegend(): void {
+		this.endEdit()
+		const r = this.root.getBoundingClientRect()
+		this.send({ type: 'showLegend', width: r.width, height: r.height, t: performance.now() })
 	}
 
 	/** Arms the creation tool for a kind, or disarms it. The core owns the tool; this relays. */

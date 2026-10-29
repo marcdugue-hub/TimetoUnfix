@@ -1,0 +1,693 @@
+import type { Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
+import type { Document, Shape } from '../src/core-pkg/board'
+import {
+	avatar,
+	badge,
+	bar,
+	base,
+	chooseLanguage,
+	click,
+	drag,
+	drawnOrder,
+	editingId,
+	freeText,
+	legendButton,
+	legendNode,
+	legends,
+	make,
+	makeBase,
+	miniature,
+	openEditor,
+	openFile,
+	postIt,
+	pressedTools,
+	pressLegend,
+	readCamera,
+	readHistory,
+	readLegend,
+	readShape,
+	readShapes,
+	redo,
+	saveFile,
+	seed,
+	selectedIds,
+	setCamera,
+	star,
+	team,
+	theLegend,
+	undo,
+	viewCenter,
+} from './helpers'
+
+/** Guides and the magnet are off: a drag lands where the pointer says. */
+const FREE: Document['settings'] = { nonOverlap: true, guides: false }
+
+/** A legend as a hand-written file holds it: the size is the one of its rows, settled on load. */
+const LEGEND: Shape = { id: 'L', kind: 'legend', x: 900, y: 100, w: 300, h: 84 }
+
+async function seedShapes(page: Page, shapes: Shape[]): Promise<void> {
+	await seed(page, { shapes, settings: FREE })
+}
+
+/** The center of a shape in document units. */
+function middle(s: Shape) {
+	return { x: s.x + s.w / 2, y: s.y + s.h / 2 }
+}
+
+test.beforeEach(async ({ page }) => {
+	await openEditor(page)
+})
+
+// ------------------------------------------------------------- the button
+
+test.describe('The Legend button inserts the legend or finds it', () => {
+	test('The Legend button follows the Text tile', async ({ page }) => {
+		const buttons = page.getByTestId('palette-group-note').locator('button')
+		await expect(buttons).toHaveCount(3)
+		await expect(buttons.nth(1)).toHaveAttribute('data-testid', 'palette-text')
+		await expect(buttons.nth(2)).toHaveAttribute('data-testid', 'palette-legend')
+		await expect(legendButton(page)).toHaveAccessibleName('Legend')
+		expect((await legendButton(page).innerText()).trim()).toBe('')
+		const tiles = page
+			.getByTestId('palette')
+			.locator('button[data-testid^="palette-"]:not([data-testid="palette-legend"])')
+		await expect(tiles).toHaveCount(28)
+	})
+
+	test('The button inserts a legend on an empty board', async ({ page }) => {
+		await pressLegend(page)
+		const found = await legends(page)
+		expect(found).toHaveLength(1)
+		const legend = found[0] as Shape
+		expect(await selectedIds(page)).toEqual([legend.id])
+		const read = await readLegend(page, legend.id)
+		expect(read.header).toBe('Legend')
+		expect(read.empty).toBe('No symbol yet')
+		expect(read.rows).toEqual([])
+		expect(await pressedTools(page)).toEqual([])
+	})
+
+	test('The legend is inserted at the center of the view', async ({ page }) => {
+		for (const [zoom, x, y] of [
+			[0.5, 1200, 800],
+			[1, -300, 40],
+			[2.5, 777.5, -333.25],
+		] as const) {
+			await seedShapes(page, [])
+			await setCamera(page, { x, y, zoom })
+			await pressLegend(page)
+			const legend = await theLegend(page)
+			const view = await viewCenter(page)
+			expect(Math.abs(middle(legend).x - view.x)).toBeLessThan(0.01)
+			expect(Math.abs(middle(legend).y - view.y)).toBeLessThan(0.01)
+		}
+	})
+
+	test('A second press selects the existing legend', async ({ page }) => {
+		await pressLegend(page)
+		const first = await theLegend(page)
+		// The empty canvas, away from the legend, deselects it.
+		await click(page, { x: first.x - 200, y: first.y - 200 })
+		expect(await selectedIds(page)).toEqual([])
+		await setCamera(page, { x: 9000, y: 7000, zoom: 1.5 })
+		await pressLegend(page)
+		expect(await legends(page)).toHaveLength(1)
+		expect(await selectedIds(page)).toEqual([first.id])
+		const view = await viewCenter(page)
+		expect(Math.abs(middle(first).x - view.x)).toBeLessThan(0.01)
+		expect(Math.abs(middle(first).y - view.y)).toBeLessThan(0.01)
+		expect((await readCamera(page)).zoom).toBe(1.5)
+		expect((await readHistory(page)).undo).toBe(1)
+	})
+
+	test('The button closes a text open for editing', async ({ page }) => {
+		const id = await make(page, 'postIt', { x: 500, y: 300 })
+		expect(await editingId(page)).toBe(id)
+		await page.keyboard.type('Plan')
+		await pressLegend(page)
+		expect(await editingId(page)).toBeNull()
+		expect((await readShape(page, id)).text).toContain('Plan')
+		expect(await legends(page)).toHaveLength(1)
+	})
+
+	test('The button is not a pressed tile', async ({ page }) => {
+		await pressLegend(page)
+		await expect(legendButton(page)).not.toHaveAttribute('aria-pressed', /.*/)
+		const before = (await readShapes(page)).length
+		await click(page, { x: 100, y: 600 })
+		expect((await readShapes(page)).length).toBe(before)
+	})
+})
+
+// ------------------------------------------------------------- the rows
+
+test.describe('The legend lists the symbols actually used', () => {
+	test('A Base, a Crew and a star give three rows in order', async ({ page }) => {
+		await make(page, 'crewBar', { x: 700, y: 600 })
+		await makeBase(page, 'baseStronglyAligned', { x: 300, y: 350 })
+		await make(page, 'starMaintenance', { x: 900, y: 150 })
+		await pressLegend(page)
+		const legend = await theLegend(page)
+		const read = await readLegend(page, legend.id)
+		expect(read.rows).toEqual([
+			{ row: 'baseStronglyAligned', name: 'Strongly Aligned Base' },
+			{ row: 'crewBar', name: 'Value Stream Crew' },
+			{ row: 'starMaintenance', name: 'Maintenance star' },
+		])
+	})
+
+	test('The rows are named in French', async ({ page }) => {
+		await make(page, 'crewBar', { x: 700, y: 600 })
+		await makeBase(page, 'baseStronglyAligned', { x: 300, y: 350 })
+		await make(page, 'starMaintenance', { x: 900, y: 150 })
+		await pressLegend(page)
+		await chooseLanguage(page, 'fr')
+		const legend = await theLegend(page)
+		const read = await readLegend(page, legend.id)
+		expect(read.rows.map((r) => r.name)).toEqual([
+			'Base fortement alignée',
+			'Crew chaîne de valeur',
+			'Étoile Maintenance',
+		])
+	})
+
+	test('The headings come in a fixed order', async ({ page }) => {
+		await seedShapes(page, [
+			team('T', 'teamSteady', 100, 500),
+			badge('B', 100, 540),
+			star('S', 'starMaintenance', 100, 580),
+			{ id: 'F', kind: 'forumMarket', x: 100, y: 100, w: 143, h: 226 },
+			{ id: 'P', kind: 'crewPlatform', x: 300, y: 100, w: 452, h: 44 },
+			{ id: 'U', kind: 'turfHouse', x: 300, y: 200, w: 220, h: 162 },
+			base('X', 800, 100, 416, 400, { kind: 'baseFullySegregated' }),
+			avatar('A', 300, 600, { lead: true }),
+			base('M', 800, 600, 64, 64, { kind: 'baseLooselyAligned' }),
+		])
+		await pressLegend(page)
+		const read = await readLegend(page, (await theLegend(page)).id)
+		expect(read.rows.map((r) => r.row)).toEqual([
+			'baseFullySegregated',
+			'turfHouse',
+			'crewPlatform',
+			'forumMarket',
+			'starMaintenance',
+			'lifecycleBadge:1',
+			'teamSteady',
+			'lead',
+			'baseMarker',
+		])
+	})
+
+	test('Two shapes of one kind give one row', async ({ page }) => {
+		await seedShapes(page, [
+			{ id: 'G1', kind: 'crewGovernance', x: 100, y: 100, w: 452, h: 44 },
+			{ id: 'G2', kind: 'crewGovernance', x: 100, y: 300, w: 452, h: 44 },
+		])
+		await pressLegend(page)
+		const read = await readLegend(page, (await theLegend(page)).id)
+		expect(read.rows).toEqual([{ row: 'crewGovernance', name: 'Governance Crew' }])
+	})
+
+	test('One row per lifecycle number used', async ({ page }) => {
+		await seedShapes(page, [
+			badge('A', 100, 100, { number: 3 }),
+			badge('B', 200, 100, { number: 3 }),
+			badge('C', 300, 100, { number: 1 }),
+			badge('D', 400, 100, { number: 12 }),
+		])
+		await pressLegend(page)
+		const read = await readLegend(page, (await theLegend(page)).id)
+		expect(read.rows).toEqual([
+			{ row: 'lifecycleBadge:1', name: 'Stage 1: Initiation' },
+			{ row: 'lifecycleBadge:3', name: 'Stage 3: Formation' },
+			{ row: 'lifecycleBadge:12', name: 'Stage 12' },
+		])
+	})
+
+	test('A Base drawn as a marker is listed as a marker only', async ({ page }) => {
+		await seedShapes(page, [base('M', 100, 100, 64, 64, { kind: 'baseStronglyAligned' })])
+		await pressLegend(page)
+		const read = await readLegend(page, (await theLegend(page)).id)
+		expect(read.rows).toEqual([{ row: 'baseMarker', name: 'Base marker' }])
+	})
+
+	test('A marker and a Base both appear', async ({ page }) => {
+		await seedShapes(page, [
+			base('B', 100, 100, 416, 400, { kind: 'baseStronglyAligned' }),
+			base('M', 700, 100, 64, 64, { kind: 'baseLooselyAligned' }),
+		])
+		await pressLegend(page)
+		const read = await readLegend(page, (await theLegend(page)).id)
+		expect(read.rows).toEqual([
+			{ row: 'baseStronglyAligned', name: 'Strongly Aligned Base' },
+			{ row: 'baseMarker', name: 'Base marker' },
+		])
+	})
+
+	test('The Lead row appears for a Lead avatar only', async ({ page }) => {
+		await seedShapes(page, [avatar('A', 300, 300, { lead: false })])
+		await pressLegend(page)
+		const legend = await theLegend(page)
+		expect((await readLegend(page, legend.id)).rows).toEqual([])
+		await click(page, { x: 320, y: 320 })
+		expect(await selectedIds(page)).toEqual(['A'])
+		await page.getByTestId('avatar-role').click()
+		expect((await readLegend(page, legend.id)).rows).toEqual([{ row: 'lead', name: 'Lead' }])
+	})
+
+	test('Notes, texts and ordinary avatars are not listed', async ({ page }) => {
+		await seedShapes(page, [postIt('N', 100, 100), freeText('T', 400, 100), avatar('A', 700, 100)])
+		await pressLegend(page)
+		const read = await readLegend(page, (await theLegend(page)).id)
+		expect(read.header).toBe('Legend')
+		expect(read.empty).toBe('No symbol yet')
+		expect(read.rows).toEqual([])
+	})
+
+	test('An empty legend shows its header and one line', async ({ page }) => {
+		await pressLegend(page)
+		const legend = await theLegend(page)
+		const read = await readLegend(page, legend.id)
+		expect(read).toEqual({ header: 'Legend', empty: 'No symbol yet', rows: [] })
+	})
+
+	test('A hidden shape is counted', async ({ page }) => {
+		await seedShapes(page, [
+			{ id: 'C', kind: 'crewCapability', x: 500, y: 300, w: 136, h: 128 },
+			postIt('N', 480, 280, 300, 300),
+		])
+		await pressLegend(page)
+		const read = await readLegend(page, (await theLegend(page)).id)
+		expect(read.rows.map((r) => r.row)).toEqual(['crewCapability'])
+	})
+})
+
+// ------------------------------------------------------------- live
+
+test.describe('The legend follows the document as it changes', () => {
+	/** A Value Stream Crew, a Strongly Aligned Base and a legend. */
+	const SCENE: Shape[] = [
+		bar('C', undefined, 100, 560, 452, 44),
+		base('B', 100, 100, 416, 400, { kind: 'baseStronglyAligned' }),
+		{ ...LEGEND, id: 'L' },
+	]
+
+	test('Deleting the last Crew removes its row', async ({ page }) => {
+		await seedShapes(page, SCENE)
+		await click(page, { x: 300, y: 582 })
+		expect(await selectedIds(page)).toEqual(['C'])
+		await page.keyboard.press('Delete')
+		const read = await readLegend(page, 'L')
+		expect(read.rows.map((r) => r.row)).toEqual(['baseStronglyAligned'])
+	})
+
+	test('Deleting one of two Crews keeps the row', async ({ page }) => {
+		await seedShapes(page, [
+			bar('C', undefined, 100, 560, 452, 44),
+			bar('D', undefined, 100, 640, 452, 44),
+			{ ...LEGEND, id: 'L' },
+		])
+		await click(page, { x: 300, y: 582 })
+		await page.keyboard.press('Delete')
+		const read = await readLegend(page, 'L')
+		expect(read.rows.map((r) => r.row)).toEqual(['crewBar'])
+	})
+
+	test('Changing the type of the only Base updates the row', async ({ page }) => {
+		await seedShapes(page, [base('B', 100, 100, 416, 400, { kind: 'baseStronglyAligned' }), LEGEND])
+		await click(page, { x: 300, y: 300 })
+		await page.getByTestId('base-kind-baseFullySegregated').click()
+		const read = await readLegend(page, 'L')
+		expect(read.rows).toEqual([{ row: 'baseFullySegregated', name: 'Fully Segregated Base' }])
+	})
+
+	test('Creating a symbol adds its row', async ({ page }) => {
+		await seedShapes(page, [bar('C', undefined, 100, 560, 452, 44)])
+		await pressLegend(page)
+		const id = (await theLegend(page)).id
+		await make(page, 'crewPlatform', { x: 600, y: 420 })
+		const read = await readLegend(page, id)
+		expect(read.rows.map((r) => r.row)).toEqual(['crewBar', 'crewPlatform'])
+	})
+
+	test('Changing the number of a badge changes the row', async ({ page }) => {
+		await seedShapes(page, [badge('G', 300, 300, { number: 1 }), LEGEND])
+		await click(page, { x: 314, y: 314 })
+		expect(await selectedIds(page)).toEqual(['G'])
+		await page.getByTestId('badge-number-plus').click()
+		const read = await readLegend(page, 'L')
+		expect(read.rows.map((r) => r.row)).toEqual(['lifecycleBadge:2'])
+	})
+
+	test('Undo and redo bring the rows back', async ({ page }) => {
+		await pressLegend(page)
+		const id = (await theLegend(page)).id
+		await make(page, 'forumMarket', { x: 600, y: 420 })
+		expect((await readLegend(page, id)).rows.map((r) => r.row)).toEqual(['forumMarket'])
+		await undo(page)
+		expect((await readLegend(page, id)).rows).toEqual([])
+		expect(await legends(page)).toHaveLength(1)
+		await redo(page)
+		expect((await readLegend(page, id)).rows.map((r) => r.row)).toEqual(['forumMarket'])
+	})
+
+	test('Opening a file draws the legend of the file', async ({ page }) => {
+		await seedShapes(page, [
+			{ id: 'G', kind: 'crewGovernance', x: 100, y: 560, w: 452, h: 44 },
+			{ id: 'F', kind: 'forumMarket', x: 700, y: 300, w: 143, h: 226 },
+		])
+		await pressLegend(page)
+		const file = await saveFile(page)
+		const opened = await openFile(page, file.bytes, file.name)
+		const id = (await theLegend(opened)).id
+		const read = await readLegend(opened, id)
+		expect(read.rows.map((r) => r.name)).toEqual(['Governance Crew', 'Market Forum'])
+	})
+})
+
+// ------------------------------------------------------------- the language
+
+test.describe('The legend is named in the language of the document', () => {
+	test.describe('with a French locale', () => {
+		test.use({ locale: 'fr-FR' })
+
+		test('A French locale gives a French legend', async ({ page }) => {
+			await openEditor(page)
+			await seedShapes(page, [{ id: 'G', kind: 'crewGovernance', x: 300, y: 300, w: 452, h: 44 }])
+			await pressLegend(page)
+			const read = await readLegend(page, (await theLegend(page)).id)
+			expect(read.header).toBe('Légende')
+			expect(read.rows).toEqual([{ row: 'crewGovernance', name: 'Crew gouvernance' }])
+		})
+	})
+
+	test('Switching the document language relabels the legend', async ({ page }) => {
+		await seedShapes(page, [base('B', 100, 100, 416, 400, { kind: 'baseStronglyAligned' })])
+		await pressLegend(page)
+		const before = await theLegend(page)
+		expect((await readLegend(page, before.id)).header).toBe('Legend')
+		await chooseLanguage(page, 'fr')
+		const read = await readLegend(page, before.id)
+		expect(read.header).toBe('Légende')
+		expect(read.rows[0]?.name).toBe('Base fortement alignée')
+		expect(await theLegend(page)).toEqual(before)
+		expect(await selectedIds(page)).toEqual([before.id])
+	})
+
+	test('A document that records French opens a French legend', async ({ page }) => {
+		await seedShapes(page, [{ id: 'G', kind: 'crewGovernance', x: 300, y: 300, w: 452, h: 44 }])
+		await chooseLanguage(page, 'fr')
+		await pressLegend(page)
+		const file = await saveFile(page)
+		const opened = await openFile(page, file.bytes, file.name)
+		const read = await readLegend(opened, (await theLegend(opened)).id)
+		expect(read.header).toBe('Légende')
+	})
+
+	test('The legend cannot be opened for editing', async ({ page }) => {
+		await pressLegend(page)
+		const legend = await theLegend(page)
+		const at = await page.evaluate(
+			(s) => window.__e2e?.toScreen({ x: s.x + 150, y: s.y + 40 }),
+			legend,
+		)
+		if (!at) throw new Error('no hook')
+		await page.mouse.dblclick(at.x, at.y)
+		await page.keyboard.press('Enter')
+		expect(await page.evaluate(() => window.__e2e?.readEditing())).toBeNull()
+		expect((await readShape(page, legend.id)).text).toBeUndefined()
+	})
+})
+
+// ------------------------------------------------------------- the drawing
+
+test.describe('The legend is drawn from its rows with the figures of the shapes', () => {
+	test('A Crew miniature is the Crew drawing', async ({ page }) => {
+		await seedShapes(page, [{ id: 'G', kind: 'crewGovernance', x: 300, y: 300, w: 452, h: 44 }])
+		await pressLegend(page)
+		const id = (await theLegend(page)).id
+		const body = miniature(page, id, 'crewGovernance').locator('[data-part="body"]')
+		await expect(body).toHaveAttribute('fill', '#5abdfa')
+		await expect(body).toHaveAttribute('stroke', '#000')
+		expect(await body.evaluate((n) => n.tagName.toLowerCase())).toBe('rect')
+		await expect(body).toHaveAttribute('rx', /\d+/)
+	})
+
+	test('A Base miniature carries the pattern of its type', async ({ page }) => {
+		await seedShapes(page, [
+			base('A', 100, 100, 416, 400, { kind: 'baseStronglyAligned' }),
+			base('B', 700, 100, 416, 400, { kind: 'baseFullySegregated' }),
+		])
+		await pressLegend(page)
+		const id = (await theLegend(page)).id
+		const long = miniature(page, id, 'baseStronglyAligned').locator('[data-part="body"]')
+		const dots = miniature(page, id, 'baseFullySegregated').locator('[data-part="body"]')
+		await expect(long).toHaveAttribute('stroke-dasharray', /.+/)
+		await expect(dots).toHaveAttribute('stroke-linecap', 'round')
+		const lengths = async (n: typeof long) =>
+			((await n.getAttribute('stroke-dasharray')) ?? '').split(/\s+/).map(Number)
+		expect(Math.max(...(await lengths(long)))).toBeGreaterThan(Math.max(...(await lengths(dots))))
+	})
+
+	test('A stage miniature is the badge', async ({ page }) => {
+		await seedShapes(page, [badge('G', 300, 300, { number: 4 })])
+		await pressLegend(page)
+		const id = (await theLegend(page)).id
+		const mini = miniature(page, id, 'lifecycleBadge:4')
+		await expect(mini.locator('[data-part="badge-disc"]')).toHaveAttribute('fill', '#033d61')
+		await expect(mini.locator('[data-part="badge-number"]')).toHaveText('4')
+		await expect(mini.locator('[data-part="badge-icon"]')).toHaveCount(1)
+	})
+
+	test('A star miniature is the star', async ({ page }) => {
+		await seedShapes(page, [star('S', 'starImprovement', 300, 300)])
+		await pressLegend(page)
+		const id = (await theLegend(page)).id
+		const mini = miniature(page, id, 'starImprovement')
+		const body = mini.locator('[data-part="body"]')
+		expect(await body.evaluate((n) => n.tagName.toLowerCase())).toBe('polygon')
+		await expect(body).toHaveAttribute('fill', '#c29506')
+		await expect(body).toHaveAttribute('stroke', '#000')
+		await expect(mini.locator('[data-part="letter"]')).toHaveText('I')
+	})
+
+	test('A Teaming Option miniature is the stamp', async ({ page }) => {
+		await seedShapes(page, [team('T', 'teamDynamic', 300, 300)])
+		await pressLegend(page)
+		const id = (await theLegend(page)).id
+		const mini = miniature(page, id, 'teamDynamic')
+		await expect(mini.locator('[data-part="team-circle"]')).toHaveAttribute('data-dashed', 'true')
+		await expect(mini.locator('[data-part="team-dot"]')).toHaveCount(4)
+		const arrows = mini.locator('[data-part="team-arrow"]')
+		await expect(arrows).toHaveCount(2)
+		await expect(arrows.first()).toHaveAttribute('data-length', /\d/)
+	})
+
+	test('The Lead miniature is a grey disc with a double ring', async ({ page }) => {
+		await seedShapes(page, [avatar('A', 300, 300, { lead: true })])
+		await pressLegend(page)
+		const id = (await theLegend(page)).id
+		const mini = miniature(page, id, 'lead')
+		await expect(mini.locator('[data-part="disc"]')).toHaveAttribute('fill', '#d8d8d8')
+		await expect(mini.locator('[data-part="ring"]')).toHaveCount(2)
+		await expect(mini.locator('[data-part="face"]')).toHaveCount(0)
+	})
+
+	test('The Base marker miniature is a marker', async ({ page }) => {
+		await seedShapes(page, [base('M', 300, 300, 64, 64, { kind: 'baseStronglyAligned' })])
+		await pressLegend(page)
+		const id = (await theLegend(page)).id
+		const mini = miniature(page, id, 'baseMarker')
+		expect(await mini.locator('[data-part="body"]').evaluate((n) => n.tagName.toLowerCase())).toBe(
+			'ellipse',
+		)
+		await expect(mini.locator('[data-part="icon"]')).toHaveAttribute('data-icon', 'base')
+		await expect(mini.locator('[data-part="label"]')).toHaveCount(0)
+		expect((await mini.textContent())?.trim()).toBe('')
+	})
+
+	test('A long name is cut', async ({ page }) => {
+		await chooseLanguage(page, 'fr')
+		await seedShapes(page, [{ id: 'U', kind: 'turfBusinessUnit', x: 300, y: 300, w: 220, h: 162 }])
+		await chooseLanguage(page, 'fr')
+		await pressLegend(page)
+		const legend = await theLegend(page)
+		const name = legendNode(page, legend.id).locator('[data-part="legend-name"]')
+		await expect(name).toHaveCount(1)
+		await expect(name).toHaveAttribute('clip-path', /url\(#legend-clip-/)
+		const clip = legendNode(page, legend.id).locator('[data-part="legend-clip"] rect')
+		const x = Number(await clip.getAttribute('x'))
+		const w = Number(await clip.getAttribute('width'))
+		expect(x + w).toBeLessThanOrEqual(legend.w)
+		expect(legend.w).toBe(300)
+	})
+
+	test('The legend casts no shadow', async ({ page }) => {
+		await seed(page, {
+			shapes: [bar('C', undefined, 300, 300, 452, 44)],
+			settings: { ...FREE, shadows: true },
+		})
+		await pressLegend(page)
+		const legend = await theLegend(page)
+		await expect(legendNode(page, legend.id).locator('[filter]')).toHaveCount(0)
+		await expect(legendNode(page, legend.id).locator('[data-part="surface"]')).toHaveCount(0)
+	})
+})
+
+// ------------------------------------------------------------- the free shape
+
+test.describe('The legend is a free shape of automatic size', () => {
+	test('The legend is created at its automatic size', async ({ page }) => {
+		await pressLegend(page)
+		const legend = await theLegend(page)
+		expect([legend.w, legend.h]).toEqual([300, 84])
+	})
+
+	test('The height follows the rows', async ({ page }) => {
+		await seedShapes(page, [
+			bar('C', undefined, 700, 600, 452, 44),
+			base('B', 100, 100, 416, 400, { kind: 'baseStronglyAligned' }),
+			star('S', 'starMaintenance', 900, 150),
+		])
+		await pressLegend(page)
+		const legend = await theLegend(page)
+		expect([legend.w, legend.h]).toEqual([300, 140])
+	})
+
+	test('A new row grows the legend downward', async ({ page }) => {
+		// One row already: the empty legend and a legend of one row are both 84 high.
+		await seedShapes(page, [bar('C', undefined, 100, 560, 452, 44)])
+		await pressLegend(page)
+		const before = await theLegend(page)
+		await make(page, 'crewPlatform', { x: before.x - 400, y: before.y + 400 })
+		const after = await theLegend(page)
+		expect(after.h).toBe(before.h + 28)
+		expect([after.x, after.y, after.w]).toEqual([before.x, before.y, before.w])
+	})
+
+	test('Moving the legend is one undo step', async ({ page }) => {
+		await pressLegend(page)
+		const start = await theLegend(page)
+		const steps = (await readHistory(page)).undo
+		await drag(
+			page,
+			{ x: start.x + 150, y: start.y + 20 },
+			{ x: start.x + 150 + 100, y: start.y + 20 },
+		)
+		const moved = await theLegend(page)
+		expect(moved.x).toBeCloseTo(start.x + 100, 0)
+		expect((await readHistory(page)).undo).toBe(steps + 1)
+		await undo(page)
+		expect(await theLegend(page)).toEqual(start)
+		await redo(page)
+		expect(await theLegend(page)).toEqual(moved)
+		expect([moved.w, moved.h]).toEqual([start.w, start.h])
+	})
+
+	test('The legend shows no resize handle', async ({ page }) => {
+		await pressLegend(page)
+		expect(await selectedIds(page)).toHaveLength(1)
+		await expect(page.locator('[data-testid^="handle-"]')).toHaveCount(0)
+		await expect(page.getByTestId('rotate-handle')).toHaveCount(0)
+	})
+
+	test('A size command leaves the legend as it is', async ({ page }) => {
+		await seedShapes(page, [bar('C', undefined, 100, 300, 200, 44), LEGEND])
+		await click(page, { x: 200, y: 322 })
+		await click(page, { x: 1050, y: 140 }, { shift: true })
+		expect((await selectedIds(page)).sort()).toEqual(['C', 'L'])
+		await page.getByTestId('compose-sameWidth').click()
+		expect((await readShape(page, 'L')).w).toBe(300)
+		expect((await readShape(page, 'C')).w).toBe(200)
+	})
+
+	test('The legend has no parent', async ({ page }) => {
+		await seedShapes(page, [
+			base('B', 150, 150, 700, 400, { kind: 'baseStronglyAligned' }),
+			bar('C', 'B', 200, 300, 452, 44),
+		])
+		await setCamera(page, { x: 200 + 226 - 640, y: 322 - 360, zoom: 1 })
+		await pressLegend(page)
+		const legend = await theLegend(page)
+		expect(legend.parent).toBeUndefined()
+		await drag(page, { x: 170, y: 350 }, { x: 170, y: 450 })
+		const after = await readShape(page, legend.id)
+		expect(after.parent).toBeUndefined()
+		expect([after.x, after.y]).toEqual([legend.x, legend.y])
+	})
+
+	test('A Base is not stopped by the legend', async ({ page }) => {
+		await seedShapes(page, [base('B', 100, 100, 200, 200), { ...LEGEND, x: 500, y: 100 }])
+		await drag(page, { x: 100, y: 200 }, { x: 700, y: 200 })
+		const moved = await readShape(page, 'B')
+		expect(moved.x).toBeCloseTo(700, 0)
+		expect(await readShape(page, 'L')).toMatchObject({ x: 500, y: 100 })
+	})
+
+	test('The legend is drawn in front of the Crews', async ({ page }) => {
+		await seedShapes(page, [{ id: 'K', kind: 'crewCapability', x: 500, y: 300, w: 136, h: 128 }])
+		await setCamera(page, { x: 568 - 640, y: 364 - 360, zoom: 1 })
+		await pressLegend(page)
+		const legend = await theLegend(page)
+		const order = await drawnOrder(page)
+		expect(order.indexOf(legend.id)).toBeGreaterThan(order.indexOf('K'))
+		await click(page, middle(legend))
+		expect(await selectedIds(page)).toEqual([legend.id])
+	})
+
+	test('The legend is hit on its whole surface', async ({ page }) => {
+		await seedShapes(page, [
+			bar('C', undefined, 100, 560, 452, 44),
+			{ id: 'D', kind: 'crewPlatform', x: 100, y: 640, w: 452, h: 44 },
+		])
+		await pressLegend(page)
+		const legend = await theLegend(page)
+		await click(page, { x: legend.x + legend.w - 20, y: legend.y + 44 + 28 })
+		expect(await selectedIds(page)).toEqual([legend.id])
+		await click(page, { x: legend.x - 100, y: legend.y - 100 })
+		expect(await selectedIds(page)).toEqual([])
+		await click(page, middle(legend))
+		expect(await selectedIds(page)).toEqual([legend.id])
+	})
+})
+
+// ------------------------------------------------------------- deletion
+
+test.describe('Deleting the legend is a deletion like any other', () => {
+	test('Delete removes the legend', async ({ page }) => {
+		await pressLegend(page)
+		await page.keyboard.press('Delete')
+		expect(await legends(page)).toHaveLength(0)
+		await pressLegend(page)
+		expect(await legends(page)).toHaveLength(1)
+	})
+
+	test('Undo of a deletion gives the legend back with the current rows', async ({ page }) => {
+		await pressLegend(page)
+		const first = await theLegend(page)
+		await page.keyboard.press('Delete')
+		await make(page, 'crewPlatform', { x: first.x - 400, y: first.y + 400 })
+		await undo(page)
+		await undo(page)
+		const back = await theLegend(page)
+		expect(back.id).toBe(first.id)
+		expect((await readShapes(page)).map((s) => s.kind)).toEqual(['legend'])
+		const read = await readLegend(page, back.id)
+		expect(read.empty).toBe('No symbol yet')
+		expect(read.rows).toEqual([])
+		expect(back.h).toBe(84)
+	})
+
+	test('Deleting a listed shape keeps the legend', async ({ page }) => {
+		await seedShapes(page, [
+			{ id: 'P', kind: 'crewPlatform', x: 100, y: 560, w: 452, h: 44 },
+			LEGEND,
+		])
+		await click(page, { x: 300, y: 582 })
+		await page.keyboard.press('Delete')
+		expect(await legends(page)).toHaveLength(1)
+		const read = await readLegend(page, 'L')
+		expect(read.empty).toBe('No symbol yet')
+	})
+})

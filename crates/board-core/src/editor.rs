@@ -363,6 +363,9 @@ impl Editor {
 
     fn replace_session(&mut self, doc: Document, assets: BTreeMap<String, Vec<u8>>) {
         self.doc = doc;
+        // The size of a legend is the size of its rows, whatever size the file or the fixture wrote
+        // (spec `legend`, design D4 and D10).
+        self.settle_legend();
         self.assets = assets;
         self.history.clear();
         self.saved = self.snapshot_saved();
@@ -448,6 +451,7 @@ impl Editor {
                     | Input::DeleteSelection { .. }
                     | Input::Compose { .. }
                     | Input::Paste { .. }
+                    | Input::ShowLegend { .. }
                     | Input::GroupUnits { .. }
                     | Input::UngroupUnits { .. }
             )
@@ -511,6 +515,11 @@ impl Editor {
                 }
             }
             Input::SetTool { kind, .. } => self.set_tool(kind),
+            Input::ShowLegend { width, height, .. } => {
+                if matches!(self.gesture, Gesture::Idle) {
+                    self.show_legend(width, height);
+                }
+            }
             Input::TextMeasured {
                 id,
                 width,
@@ -676,6 +685,9 @@ impl Editor {
     }
 
     fn take_delta(&mut self) -> Delta {
+        // The legend is settled after every call that may have changed the shapes: a gesture, an
+        // undo, a redo, an open, a seed (design D4). Derived data, never a history operation.
+        self.settle_legend();
         let reset = std::mem::take(&mut self.reset);
         let dirty = std::mem::take(&mut self.dirty);
         // Computed here, not at the deletion, so that a shape deleted and restored within one
@@ -972,7 +984,18 @@ impl Editor {
                             self.translate(&mut d.translating, screen);
                             self.gesture = Gesture::Duplicating(d);
                         }
-                        None => self.gesture = Gesture::Canceled,
+                        None => match p.target.clone() {
+                            // A set that holds nothing the document may copy (the legend while
+                            // it holds one) is dragged as a plain drag moves it (spec `clipboard`,
+                            // "Duplicating the legend with Alt held adds nothing").
+                            Some(target) if self.holds_only_unique(p.duplicate.as_deref()) => {
+                                self.selection = self.unit_selection(&target);
+                                let mut t = self.start_translating(p.press_doc);
+                                self.translate(&mut t, screen);
+                                self.gesture = Gesture::Translating(t);
+                            }
+                            _ => self.gesture = Gesture::Canceled,
+                        },
                     }
                 } else if p.target.is_none() || p.forced.is_some() {
                     let mut b = self.start_brushing(&p);
@@ -1574,6 +1597,9 @@ impl Editor {
 
 #[path = "editor_lifecycle.rs"]
 mod lifecycle;
+
+#[path = "editor_legend.rs"]
+mod legend_edit;
 
 #[path = "editor_brush.rs"]
 mod brushing;
