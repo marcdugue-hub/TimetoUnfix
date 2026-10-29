@@ -3,6 +3,8 @@
 # Writes the brief of the issue and the prompt of ONE step to $STATE, and prints the path of the prompt.
 # The coordinator then launches a Claude subagent (Agent tool, model sonnet, run_in_background) whose
 # prompt is "Read <path> and do exactly what it says". The worktree must already be on change/<name>.
+# Why the background rule below exists (2026-10-29): a monitor left running by the legend apply agent kept waking it after its
+# final report, and the harness then forced it to send the same report again, six times, each one reaching the coordinator.
 set -u
 . "$(dirname "$0")/env.sh"
 change="$1"; step="$2"; issue="$3"
@@ -13,7 +15,7 @@ rust="$(brew --prefix rustup)/bin"
 
 common="You are an autonomous coding agent (a subagent of the coordinator). Nobody can answer questions: never ask one, decide with the simplest reading of the brief and record choices in design.md. Read AGENTS.md first, then the brief at $brief (decisions of the owner, follow them exactly; it is the GitHub issue #$issue). You work in $WORKTREE on branch change/$change (already checked out; do not change branch). Load the unfix-model skill before writing any spec, design or test that depends on unFIX semantics.
 
-Shell rules (every Bash call): start with 'cd $WORKTREE && export PATH=\"$GUARD_PATH:$rust:\$PATH\" && ...' (the shell does not keep state between calls; the shims in front refuse git push, git remote, git clean, switching to main, git reset --hard and all of gh). You cannot push, merge or use gh: the coordinator does that. Never kill, stop or restart a process you did not start yourself (a dev server on port 5173 may belong to the owner: if Playwright reuses a server that serves another checkout, run your tests on another port with TTUFX_PORT, or report it). Commit locally with Conventional Commits, ending the message with the line 'Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>'. Never weaken, skip or delete a test. Run long commands (the e2e suite) with a generous timeout or in the background and poll their output. If truly blocked, stop and end your final message with a line starting with BLOCKED:.
+Shell rules (every Bash call): start with 'cd $WORKTREE && export PATH=\"$GUARD_PATH:$rust:\$PATH\" && ...' (the shell does not keep state between calls; the shims in front refuse git push, git remote, git clean, switching to main, git reset --hard and all of gh). You cannot push, merge or use gh: the coordinator does that. Never kill, stop or restart a process you did not start yourself (a dev server on port 5173 may belong to the owner: if Playwright reuses a server that serves another checkout, run your tests on another port with TTUFX_PORT, or report it). Commit locally with Conventional Commits, ending the message with the line 'Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>'. Never weaken, skip or delete a test. Run long commands (the e2e suite) with a generous timeout or in the background and poll their output. Background rule: before your final report, stop every command, wait and monitor you started in the background, and never kill by a pattern that is not unique to your own process (use the PID of what you started, never pkill -f on a command line). If truly blocked, stop and end your final message with a line starting with BLOCKED:.
 
 End your final message with a short report: what you did, commands run with results, files changed, whether the failing tests were written first, doubts."
 

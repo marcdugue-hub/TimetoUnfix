@@ -45,6 +45,17 @@ folder; they read `scripts/env.sh` (paths and defaults, overridable by environme
 - Never weaken, skip or delete a test to get to green. Never regenerate parity fixtures to make a
   failing test pass (only the scenarios a spec change legitimately alters, explained in the commit).
 
+## Resuming in a fresh session (read this first)
+
+The state lives in GitHub, git and `$STATE` (`~/.cache/ttufx-batch`), never in a conversation. In a new session:
+
+1. `scripts/preflight.sh` (must end without FAIL), then `scripts/status.sh` (epic, issues, PRs, worktree, last lines of the report).
+2. Read the "State of the batches" section below (the last `Update` paragraph says what is merged and what is next) and the owner's report (`$REPORT`).
+3. The worktree `$WORKTREE` must be on `change/<next>` with a clean `git status` (an untracked `openspec/changes/<next>/` left by a stopped agent is scratch: delete it and start the step again).
+4. Per change: `scripts/step-prompt.sh <name> <step> <n>` writes the prompt; start one `Agent` (`general-purpose`, `model: "sonnet"`, `run_in_background: true`, prompt = "Read <prompt file> and do exactly what it says. Work only in <worktree>."); wait for its notification; read its report; `scripts/review-gate.sh <name>` after apply; log with `log-report.sh`, `tick.sh`; later `scripts/gate.sh` then PR then `finish.sh`.
+5. An agent cut by an API error is resumed with `SendMessage` to its agent id (it keeps its context); that does not count as one of the two attempts. To stop an agent use `TaskStop`; `ListAgents` shows who is running.
+6. Duplicate "finished" reports from one agent mean a background monitor of that agent is still running (see Lessons, batch 3): ignore them, check `ListAgents` and `ps`, stop the agent if it keeps waking.
+
 ## Start of a session
 
 1. Telemetry (`ops/telemetry/launch.sh claude`) is optional; the subagents run inside this session.
@@ -98,6 +109,8 @@ All commands from the skill folder (`$S` = `.agents/skills/opencode-batch/script
    change, ticks, logs, updates the epic.
 
 ### Review gate (after apply, before archive; never skip it)
+
+`scripts/review-gate.sh <name>` prints everything below in one go (commits, stat, added skip/only/fixme, removed test lines, package/electron/fixture changes, scenarios without a test of the same title). Read its output yourself; the manual commands follow for reference.
 
 Run in the worktree and read the output yourself, do not trust the agent's report:
 
@@ -191,6 +204,9 @@ workflows are enabled again, **before every squash merge run, in the worktree, o
    `npm run build:electron`, `npm run package -- --dir`, then
    `TTUFX_APP="$PWD/release/mac-arm64/unFIX board.app/Contents/MacOS/unFIX board" npm run test:packaged`.
 
+All of the above is `scripts/gate.sh [--desktop] [--pkg] "<spec files>"` (run it with `run_in_background`; it writes
+`$STATE/gate-result.txt` and ends with `GATE-DONE`): `--desktop` adds step 4, `--pkg` adds steps 4 and 5.
+
 `finish.sh` does not check anything: it merges what you give it. Write the gate you ran in its note.
 
 ## State of the batches
@@ -233,10 +249,26 @@ workflows are enabled again, **before every squash merge run, in the worktree, o
   menu entries already exist (`document-file`, "Saving under another name"), so the change only adds the
   button to the File group of the top bar, right after Save, and reverses the sentence of that requirement
   that forbade a toolbar button. It is touchy (top bar, desktop file handling): run `npm run test:desktop`.
-  Merged so far in this resumed batch, in order: `marker-round` #109 (PR #112), `crews-stay-on-move` #110
-  (PR #113), `investment-stars` #82 (PR #114). `lifecycle-badges` #83: archived and gate green, waiting to
-  be pushed and merged. Order of the rest: save-as-button #115, teaming-options #84, legend #85,
-  image-import #86, paste-external #87, export #88, unfix-cards #89.
+  **Update 2026-10-29 (evening)**: merged since the batch resumed on 2026-10-28, in order: `marker-round` #109
+  (PR #112), `crews-stay-on-move` #110 (#113), `investment-stars` #82 (#114), `lifecycle-badges` #83 (#117),
+  `save-as-button` #115 (#118), `teaming-options` #84 (#119), `legend` #85 (#120). **Remaining, in this order**:
+  `image-import` #86, `paste-external` #87, `export` #88, `unfix-cards` #89. Decision numbers used: 0044 to 0051;
+  the next free one is 0052 (check `docs/decisions/README.md`).
+  - **`image-import`** is next: its proposal was started and stopped (an incident, below); nothing of it is kept, start
+    the propose step again. It adds a `HostAdapter` method (file chooser), so it is touchy (`gate.sh --desktop`), and
+    `--pkg` if it adds a dependency to `package.json`. Its brief (issue #86) asks for small reusable functions because
+    `unfix-cards` must reuse as much of it as possible (owner's instruction); the brief of #89 says the same from the
+    other side. The brief of `export` (#88) carries the legend and the images into the export.
+  - **Open owner decisions** (listed in the report and in the PRs): the narrow window moved from 560 to 580 px
+    (PR #118); the stars are 28 by 28 while the avatars are 20 by 20; the Teaming Options depart from rule A6 of
+    `unfix/02-lire-le-schema.md` (cards, not shapes), carry "Équipe" in French, a white circle and 4 dots each; the
+    French name of the fourth star is "Disruption" (card) not "Perturbation"; `base-marker` threshold on width OR height,
+    `file-association` on Windows, `window-lifecycle` and `document-language` as listed above.
+  - **Test-first**: the owner knows that the Playwright specs were mostly written after the code in this batch and
+    accepted it ("poursuis tel quel"); the prompts still ask for test first. Do not add enforcement unasked.
+  - At the very end of the batch remind the owner of the manual acceptance test (rebuild
+    `unfix/images/modele-complet-base.png` from scratch in about 20 minutes, noting every irritant) and run the full
+    `npm run test:e2e` on `main`.
 
 To run another batch, create an epic and one issue per change (body = brief, ending with the
 `## Progress` checklist), set `EPIC`, `MILESTONE`, `WORKTREE` and `REPORT` in `scripts/env.sh`, then follow
@@ -279,3 +311,20 @@ From batch 2:
   (expect `200 font/woff2`). Use `npm install`, not `npm ci`, under a running dev server.
 - **Orphan dev servers**: an agent's `vite` can outlive its step on 5173 or 5273. It serves the worktree,
   so Playwright's reuse is harmless; never kill it, and tell the owner.
+
+From batch 3 (Claude subagents, 2026-10-28 and 2026-10-29):
+
+- **Duplicate reports are a leftover background monitor.** The `legend` apply agent started a full e2e run in the
+  background, killed it with `pkill -f`, and left its wait monitor registered; each expiry woke the agent, the harness
+  forced it to resend its report (`handback-send-enforce`), and six identical reports reached the coordinator. The step
+  prompt now tells agents to stop their background commands before the final report and never to `pkill -f` a command
+  line. If it happens again: `ListAgents`, read the tail of the agent's transcript in the task output file with a short
+  script (never print the whole file), `TaskStop` the agent if it keeps waking.
+- **A killed agent leaves scratch.** `TaskStop` on a propose agent left an untracked `openspec/changes/<name>/`; delete it.
+- **Resume, do not restart, after an API error**: `SendMessage` to the agent id continues from its transcript.
+- **Check the idle agent's claims cheaply**: a mutation check (break one pure function, run its `cargo test` filter, restore
+  the file) shows within a minute whether tests the agent never saw fail are vacuous.
+- **Tool-heavy apply steps take 30 to 90 minutes**; plan the session end before launching one, and never merge a gate that
+  is not green to meet a deadline.
+- **The scenario check lists a few old titles** (`The avatar is a new kind with no new rule`, the "created at its default
+  size" ones): they have no test of the same title on `main` either; it is not the change's fault.
