@@ -6,7 +6,7 @@
 //! shape because its definition says so, so every type is covered by construction (design D2;
 //! palette-reorg, design D5; nested-containment, design D1; postit-colors, design D1 and D2).
 
-use board_model::{Family, FillSource, KindId, Shape, ShapeDef, definition};
+use board_model::{Family, FillSource, KindId, Shape, ShapeDef, ShapeId, definition};
 
 use super::{Editor, Gesture};
 use crate::delta::BaseMarkerCommand;
@@ -36,6 +36,33 @@ impl Editor {
         self.change_kind(Family::Annotation, false, KindId::new(&kind));
     }
 
+    /// Changes the number of a lifecycle badge, in place (lifecycle-badges, design D3): the id, the
+    /// place in the paint order, the box and the parent stay, and only the number changes, as one
+    /// history entry. Nothing for a shape whose kind is not `numbered`, for 0, for a gesture in
+    /// progress, and for the number the badge already has (an absent number is the first stage).
+    pub(super) fn set_badge_number(&mut self, id: &ShapeId, number: u32) {
+        if number == 0 || !matches!(self.gesture, Gesture::Idle) {
+            return;
+        }
+        let Some(before) = self.doc.find(id).cloned() else {
+            return;
+        };
+        if !definition(&before.kind).is_some_and(|d| d.numbered)
+            || before.number_or_first() == number
+        {
+            return;
+        }
+        let mut after = before.clone();
+        after.number = Some(number);
+        if let Some(slot) = self.doc.find_mut(id) {
+            *slot = after.clone();
+        }
+        self.history.record(Entry {
+            ops: vec![Op::Modify { before, after }],
+        });
+        self.dirty.insert(id.clone());
+    }
+
     /// Gives the only selected shape that takes a fill from the shape a fill, or takes it away with
     /// `None`. An empty color is read as no fill. The value is kept as written: the core holds a
     /// string and no color rule. The kinds that keep their own fill (a Crew, a Forum, a Turf, an
@@ -56,10 +83,14 @@ impl Editor {
         let Some(target) = definition(&wanted) else {
             return;
         };
-        if target.family != family || (legacy_forbidden && target.legacy) {
+        // A numbered kind (the lifecycle badge) changes by its number and never by its type.
+        if target.family != family || target.numbered || (legacy_forbidden && target.legacy) {
             return;
         }
-        self.change_shape(|def| def.family == family, |shape| shape.kind = wanted);
+        self.change_shape(
+            |def| def.family == family && !def.numbered,
+            |shape| shape.kind = wanted,
+        );
     }
 
     /// One history entry for a change of the only selected shape whose definition `accepts`, or

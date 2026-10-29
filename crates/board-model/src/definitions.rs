@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use tsify::Tsify;
 
 use crate::KindId;
+use crate::stages::{STAGES, Stage};
 
 /// How a shape is hit: inside its closed outline (a Base) or on its whole surface.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -127,6 +128,10 @@ pub enum Primitive {
     /// An 8-point star inscribed in the box (A1, `unfix/02-lire-le-schema.md`). The page draws the
     /// polygon; the core hits it on its whole box (investment-stars, design D2).
     Star8,
+    /// A disc with a number and, for the first ten stages, a small round icon (A3,
+    /// `unfix/02-lire-le-schema.md`). The page draws it from the number and the stage table; the
+    /// core hits it on its whole box (lifecycle-badges, design D4).
+    Badge,
 }
 
 /// A width and a height, in document units.
@@ -372,6 +377,9 @@ pub struct ShapeDef {
     /// fixed whatever the language (investment-stars, design D1).
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub letter: Option<&'static str>,
+    /// The shapes of the kind carry a number that the shape stores (`number`): the lifecycle badge
+    /// (lifecycle-badges, design D1). The core reads the flag and never the key.
+    pub numbered: bool,
 }
 
 // ---------------------------------------------------------------------- rows
@@ -508,6 +516,7 @@ const fn base(
         }),
         rotatable: false,
         letter: None,
+        numbered: false,
     }
 }
 
@@ -551,6 +560,7 @@ const fn forum(
         marker: None,
         rotatable: false,
         letter: None,
+        numbered: false,
     }
 }
 
@@ -593,6 +603,7 @@ const fn bar(
         marker: None,
         rotatable: false,
         letter: None,
+        numbered: false,
     }
 }
 
@@ -635,6 +646,7 @@ const fn vertical(
         marker: None,
         rotatable: false,
         letter: None,
+        numbered: false,
     }
 }
 
@@ -679,6 +691,7 @@ const fn turf(
         marker: None,
         rotatable: false,
         letter: None,
+        numbered: false,
     }
 }
 
@@ -749,6 +762,7 @@ const fn avatar(
         marker: None,
         rotatable: false,
         letter: None,
+        numbered: false,
     }
 }
 
@@ -795,8 +809,48 @@ const fn star(
         marker: None,
         rotatable: false,
         letter: Some(letter),
+        numbered: false,
     }
 }
+
+/// The lifecycle badge: a dark disc with a number and, for the first ten stages, a small round
+/// icon (A3 to A5, `unfix/02-lire-le-schema.md`). Contained, contains nothing, hit on its box, left
+/// out of the footprint, square like a star, with no text, no shadow and no rotation. The colour
+/// and the icon come from the stage table and the number of the shape, so the row has no fill.
+/// The size and the minimum are the star's (lifecycle-badges, design D1 and D9).
+const LIFECYCLE_BADGE: ShapeDef = ShapeDef {
+    key: "lifecycleBadge",
+    name_key: "kind.lifecycleBadge",
+    family: Family::Annotation,
+    in_palette: true,
+    legacy: false,
+    role: ANNOTATION,
+    primitive: Primitive::Badge,
+    layer: 80,
+    default_size: Size { w: 28.0, h: 28.0 },
+    style: Style {
+        fill: None,
+        fill_source: FillSource::Kind,
+        stroke: BLACK,
+        stroke_width: 0.0,
+        dash: None,
+        linecap: None,
+        rim: None,
+        shadow: false,
+    },
+    icon: None,
+    text: None,
+    resize: Some(ResizeSpec {
+        min_w: 16.0,
+        min_h: 16.0,
+        keep_square: true,
+    }),
+    avatar: None,
+    marker: None,
+    rotatable: false,
+    letter: None,
+    numbered: true,
+};
 
 /// Every kind the board knows, in layer order, back to front. The palette follows this order.
 pub const DEFINITIONS: &[ShapeDef] = &[
@@ -1010,6 +1064,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         marker: None,
         rotatable: false,
         letter: None,
+        numbered: false,
     },
     // A person: a smiley on a disc, a member of a Base like a Crew, in front of the Crews. The four
     // kinds of `palette-reorg` (design D7) differ only by the face and the role they start from;
@@ -1052,6 +1107,8 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         "#0633c2",
         false,
     ),
+    // The lifecycle badge, after the stars in the Annotations group (A3 to A5).
+    LIFECYCLE_BADGE,
     // Not an unFIX symbol: `unfix/` defines no post-it, so the colors are a placeholder of the
     // editor (rich-post-it, design D1). It is in front of every unFIX shape, and the ranks 80 and
     // 90 stay free for the layers that the norm puts in front of the Crews (L8).
@@ -1102,6 +1159,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         marker: None,
         rotatable: true,
         letter: None,
+        numbered: false,
     },
     // The free text (free-text, design D1): text alone, with no fill and no outline, in front of
     // the Post-it. It is not an unFIX symbol either, so its colors are a placeholder of the
@@ -1155,6 +1213,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         marker: None,
         rotatable: true,
         letter: None,
+        numbered: false,
     },
 ];
 
@@ -1163,12 +1222,15 @@ pub const DEFINITIONS: &[ShapeDef] = &[
 #[cfg_attr(feature = "ts", derive(Tsify))]
 pub struct Definitions {
     pub kinds: Vec<ShapeDef>,
+    /// The ten lifecycle stages of the badges (colour and icon by number).
+    pub stages: Vec<Stage>,
 }
 
 impl Definitions {
     pub fn all() -> Self {
         Self {
             kinds: DEFINITIONS.to_vec(),
+            stages: STAGES.to_vec(),
         }
     }
 }
@@ -1187,7 +1249,7 @@ mod tests {
     }
 
     /// The palette groups of the page, in their order, as the kinds the tests name them by.
-    const KEYS: [&str; 36] = [
+    const KEYS: [&str; 37] = [
         "base",
         "baseStronglyAligned",
         "baseLooselyAligned",
@@ -1222,6 +1284,7 @@ mod tests {
         "starImprovement",
         "starExtension",
         "starDisruption",
+        "lifecycleBadge",
         "postIt",
         "text",
     ];
@@ -1251,8 +1314,8 @@ mod tests {
     ];
 
     #[test]
-    fn the_table_holds_36_kinds_and_26_in_the_palette() {
-        assert_eq!(DEFINITIONS.len(), 36);
+    fn the_table_holds_37_kinds_and_27_in_the_palette() {
+        assert_eq!(DEFINITIONS.len(), 37);
         for (i, a) in DEFINITIONS.iter().enumerate() {
             for b in &DEFINITIONS[i + 1..] {
                 assert_ne!(a.key, b.key);
@@ -1264,7 +1327,7 @@ mod tests {
             .filter(|d| d.in_palette)
             .map(|d| d.key)
             .collect();
-        assert_eq!(visible.len(), 26);
+        assert_eq!(visible.len(), 27);
         for key in [
             "baseStronglyAligned",
             "turfTeamOfTeams",
@@ -1273,6 +1336,7 @@ mod tests {
             "avatarSmiling",
             "avatarLead",
             "starMaintenance",
+            "lifecycleBadge",
             "postIt",
             "text",
         ] {
@@ -1365,13 +1429,81 @@ mod tests {
     }
 
     #[test]
-    fn only_the_stars_keep_a_square_and_leave_the_footprint() {
+    fn only_the_annotations_keep_a_square_and_leave_the_footprint() {
+        // The four stars and the lifecycle badge are the annotations of the diagram (investment-
+        // stars, lifecycle-badges): a square box, no part in the footprint of a Base.
         for d in DEFINITIONS {
-            let star = d.family == Family::Annotation;
-            assert_eq!(d.resize.is_some_and(|r| r.keep_square), star, "{}", d.key);
-            assert_eq!(d.role.footprint, !star, "{}", d.key);
-            assert_eq!(d.letter.is_some(), star, "{}", d.key);
-            assert_eq!(d.primitive == Primitive::Star8, star, "{}", d.key);
+            let annotation = d.family == Family::Annotation;
+            assert_eq!(
+                d.resize.is_some_and(|r| r.keep_square),
+                annotation,
+                "{}",
+                d.key
+            );
+            assert_eq!(d.role.footprint, !annotation, "{}", d.key);
+            assert_eq!(
+                d.letter.is_some(),
+                d.key.starts_with("star"),
+                "{} (the letter is the star's)",
+                d.key
+            );
+            assert_eq!(
+                d.primitive == Primitive::Star8,
+                d.key.starts_with("star"),
+                "{}",
+                d.key
+            );
+            assert_eq!(
+                d.primitive == Primitive::Badge,
+                d.key == "lifecycleBadge",
+                "{}",
+                d.key
+            );
+        }
+    }
+
+    #[test]
+    fn the_lifecycle_badge_is_a_row_of_the_annotation_family() {
+        let d = get("lifecycleBadge");
+        assert_eq!(d.name_key, "kind.lifecycleBadge");
+        assert_eq!(d.family, Family::Annotation);
+        assert!(d.in_palette);
+        assert!(!d.legacy);
+        assert_eq!(d.layer, 80);
+        assert_eq!(d.default_size, Size { w: 28.0, h: 28.0 });
+        assert_eq!(d.primitive, Primitive::Badge);
+        assert_eq!(
+            d.role,
+            Role {
+                contains: false,
+                contained: true,
+                hit: HitArea::Surface,
+                peer: false,
+                footprint: false,
+            }
+        );
+        assert_eq!(
+            d.resize,
+            Some(ResizeSpec {
+                min_w: 16.0,
+                min_h: 16.0,
+                keep_square: true
+            })
+        );
+        assert_eq!(d.text, None, "a badge carries no text");
+        assert_eq!(d.icon, None);
+        assert_eq!(d.avatar, None);
+        assert_eq!(d.marker, None);
+        assert_eq!(d.letter, None);
+        assert!(!d.style.shadow, "a badge casts no shadow");
+        assert!(!d.rotatable);
+        assert!(d.numbered);
+    }
+
+    #[test]
+    fn only_the_badge_is_numbered() {
+        for d in DEFINITIONS {
+            assert_eq!(d.numbered, d.key == "lifecycleBadge", "{}", d.key);
         }
     }
 
@@ -1491,7 +1623,7 @@ mod tests {
             layers,
             [
                 20, 20, 20, 20, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 40, 40, 40, 40, 40, 50, 60,
-                60, 70, 70, 70, 70, 80, 80, 80, 80, 80, 80, 80, 80, 100, 110
+                60, 70, 70, 70, 70, 80, 80, 80, 80, 80, 80, 80, 80, 80, 100, 110
             ]
         );
         assert!(layers.windows(2).all(|w| w[0] <= w[1]));
@@ -1501,6 +1633,7 @@ mod tests {
         for key in AVATARS.iter().chain(STARS.iter()) {
             assert_eq!(get(key).layer, 80, "{key}");
         }
+        assert_eq!(get("lifecycleBadge").layer, 80);
         for key in TURF_TYPES {
             assert_eq!(get(key).layer, 40, "{key}");
         }
@@ -1549,7 +1682,7 @@ mod tests {
                 k if k.starts_with("turf") => Family::Turf,
                 k if k.starts_with("crew") => Family::Crew,
                 k if k.starts_with("avatar") => Family::Person,
-                k if k.starts_with("star") => Family::Annotation,
+                k if k.starts_with("star") || k == "lifecycleBadge" => Family::Annotation,
                 _ => Family::Note,
             };
             assert_eq!(d.family, expected, "{}", d.key);
@@ -1606,7 +1739,7 @@ mod tests {
             let expected = matches!(d.family, Family::Forum | Family::Crew);
             assert_eq!(d.role.peer, expected, "{}", d.key);
         }
-        assert_eq!(DEFINITIONS.iter().filter(|d| !d.role.peer).count(), 19);
+        assert_eq!(DEFINITIONS.iter().filter(|d| !d.role.peer).count(), 20);
     }
 
     #[test]

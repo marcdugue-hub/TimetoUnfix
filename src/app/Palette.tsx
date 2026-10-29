@@ -1,4 +1,4 @@
-import type { ShapeDef } from '../core-pkg/board'
+import type { ShapeDef, Stage } from '../core-pkg/board'
 import type { Key } from '../i18n'
 import { IconButton } from './IconButton'
 import { paletteGroups } from './paletteGroups'
@@ -8,6 +8,8 @@ interface Props {
 	t: (key: Key) => string
 	/** The defined kinds, in layer order: the palette follows the table. */
 	definitions: readonly ShapeDef[]
+	/** The lifecycle stages: the badge tile shows the first one. */
+	stages: readonly Stage[]
 	/** The armed tool, if any. */
 	tool: string | null
 	onTool: (kind: string) => void
@@ -21,7 +23,7 @@ interface Props {
  * files, have no tile. The laser pointer is a page mode and has no tile here: its toggle is in the
  * zoom cluster (change `top-bar-split`, design D5).
  */
-export function Palette({ t, definitions, tool, onTool }: Props) {
+export function Palette({ t, definitions, stages, tool, onTool }: Props) {
 	return (
 		<section className="palette" data-testid="palette" aria-label={t('toolbar.palette')}>
 			{paletteGroups(definitions).map((group) =>
@@ -42,7 +44,7 @@ export function Palette({ t, definitions, tool, onTool }: Props) {
 								placement="right"
 								onClick={() => onTool(def.key)}
 							>
-								<Tile def={def} />
+								<Tile def={def} stages={stages} />
 							</IconButton>
 						))}
 					</fieldset>

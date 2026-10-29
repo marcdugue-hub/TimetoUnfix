@@ -1,10 +1,13 @@
 import { expect, test } from '@playwright/test'
 import {
 	BASES_ONLY,
+	badgeControls,
+	badgeToolbar,
 	base,
 	buildTtufx,
 	drag,
 	eventLog,
+	makeBadge,
 	makeStar,
 	openEditor,
 	openFile,
@@ -16,6 +19,7 @@ import {
 	saveFile,
 	seed,
 	seedAsset,
+	setBadgeNumber,
 	sha256,
 	toScreen,
 } from './helpers'
@@ -31,6 +35,20 @@ test.describe('Helpers', () => {
 			const id = await makeStar(page, kind, { x: 700, y: 500 })
 			expect(await readShape(page, id)).toMatchObject({ kind, w: 28, h: 28 })
 		}
+	})
+
+	test('makeBadge creates a badge and setBadgeNumber types its number', async ({ page }) => {
+		const id = await makeBadge(page, { x: 700, y: 500 })
+		expect(await readShape(page, id)).toMatchObject({
+			kind: 'lifecycleBadge',
+			number: 1,
+			w: 28,
+			h: 28,
+		})
+		await expect(badgeToolbar(page)).toBeVisible()
+		await setBadgeNumber(page, 6)
+		expect((await readShape(page, id)).number).toBe(6)
+		await expect(badgeControls(page).input).toHaveValue('6')
 	})
 
 	test('Seed and read round trip', async ({ page }) => {

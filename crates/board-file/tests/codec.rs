@@ -31,6 +31,7 @@ fn shape(id: &str, kind: &str, parent: Option<&str>, x: f64, y: f64) -> Shape {
         font: None,
         text_color: None,
         text_box: None,
+        number: None,
         text_fit: false,
         group: None,
     }
@@ -1018,4 +1019,77 @@ fn a_document_without_a_text_box_is_written_as_before() {
     }
     // Two encodes of the same document with no box are byte for byte identical.
     assert_eq!(save(&sample()), bytes);
+}
+
+// ---------------------------------------------------------------- the number of a badge
+
+fn badge_document(number: Option<u32>) -> Document {
+    let mut doc = sample();
+    let mut badge = shape(
+        "lifecycleBadge-2",
+        "lifecycleBadge",
+        Some("base-0"),
+        30.0,
+        40.0,
+    );
+    badge.w = 28.0;
+    badge.h = 28.0;
+    badge.number = number;
+    doc.shapes.push(badge);
+    doc.next_id = 3;
+    doc
+}
+
+#[test]
+fn the_number_of_a_badge_travels_and_a_shape_without_one_writes_no_field() {
+    let bytes = save(&badge_document(Some(7)));
+    let json: serde_json::Value = serde_json::from_slice(&entry(&bytes, "document.json")).unwrap();
+    let shapes = json["shapes"].as_array().unwrap();
+    assert_eq!(shapes[2]["kind"], "lifecycleBadge");
+    assert_eq!(shapes[2]["number"], 7);
+    for other in &shapes[..2] {
+        assert!(other.get("number").is_none(), "{other}");
+    }
+    assert_eq!(manifest(&bytes)["formatVersion"], 1);
+    // The number reads back, and a document with no badge writes no field.
+    let opened = decode(&bytes).expect("opens").document;
+    assert_eq!(opened.shapes[2].number, Some(7));
+    let plain = save(&sample());
+    let plain: serde_json::Value = serde_json::from_slice(&entry(&plain, "document.json")).unwrap();
+    assert!(!plain.to_string().contains("number"));
+}
+
+#[test]
+fn a_missing_or_invalid_number_is_read_as_none_and_never_refuses_the_file() {
+    let mut value: serde_json::Value =
+        serde_json::from_slice(&document_json(&badge_document(None))).unwrap();
+    // Absent: the page reads it as the first stage; the model keeps none.
+    let file = |value: &serde_json::Value| {
+        archive(&[
+            ("manifest.json", &manifest_json(1)),
+            ("document.json", &serde_json::to_vec(value).unwrap()),
+        ])
+    };
+    assert_eq!(
+        decode(&file(&value)).unwrap().document.shapes[2].number,
+        None
+    );
+    for bad in [
+        serde_json::json!(0),
+        serde_json::json!(-2),
+        serde_json::json!(1.5),
+        serde_json::json!("3"),
+    ] {
+        value["shapes"][2]["number"] = bad.clone();
+        let opened = decode(&file(&value))
+            .unwrap_or_else(|_| panic!("{bad} opens"))
+            .document;
+        assert_eq!(opened.shapes[2].number, None, "{bad}");
+    }
+    // A number on a shape that is not a badge is dropped.
+    value["shapes"][2]["number"] = serde_json::json!(4);
+    value["shapes"][1]["number"] = serde_json::json!(9);
+    let opened = decode(&file(&value)).unwrap().document;
+    assert_eq!(opened.shapes[2].number, Some(4));
+    assert_eq!(opened.shapes[1].number, None);
 }

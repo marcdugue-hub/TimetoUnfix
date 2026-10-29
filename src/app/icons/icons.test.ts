@@ -99,6 +99,19 @@ describe('The keys', () => {
 		}
 	})
 
+	it('resolves the pictogram of every lifecycle stage to a file, with its set and its license', () => {
+		const rows = new Map(readmeRows().map((r) => [r.file, r]))
+		const { stages } = new Board().definitions()
+		expect(stages).toHaveLength(10)
+		expect(new Set(stages.map((st) => st.icon)).size).toBe(10)
+		for (const { icon } of stages) {
+			expect(existsSync(join(PICTOS, `${icon}.svg`)), icon).toBe(true)
+			const row = rows.get(`${icon}.svg`)
+			expect(row, icon).toBeDefined()
+			expect(row?.license, icon).toMatch(/^(ISC|MIT)$/)
+		}
+	})
+
 	it('resolves every pictogram of the interface to a file', () => {
 		for (const key of UI_ICON_KEYS) expect(existsSync(join(PICTOS, `${key}.svg`)), key).toBe(true)
 	})

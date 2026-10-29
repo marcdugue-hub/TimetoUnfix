@@ -8,11 +8,14 @@ import type {
 	Shape,
 	ShapeDef,
 	SizeGuide,
+	Stage,
 } from '../../core-pkg/board'
+import { type Key, type Language, translate } from '../../i18n'
 import { type StoredBox, textArea } from '../text/area'
 import { fontFamily, fontStack } from '../text/fonts'
 import type { TextLayout } from '../text/layout'
 import { exactText, textSpecFor, textSpecOf } from '../text/spec'
+import { badgeNumber } from './badge'
 import { avatarLayer, DISC_FILL, figure, fillLayer, iconLayer, markerLayer, svg } from './figure'
 import { isMarker } from './marker'
 import { turnedPoint } from './rotation'
@@ -207,11 +210,18 @@ export class Scene {
 	/** The height a shape open for editing needs, when it is more than the document says. */
 	private growth: { id: string; h: number } | null = null
 
+	/** The lifecycle stages a badge is drawn from (colour and icon by number). */
+	private readonly stages: readonly Stage[]
+	/** The language of the names a badge carries as its tooltip (spec `i18n`). */
+	private language: Language = 'en'
+
 	constructor(
 		root: SVGSVGElement,
 		definitions: readonly ShapeDef[],
 		private readonly layout: TextLayout,
+		stages: readonly Stage[] = [],
 	) {
+		this.stages = stages
 		for (const def of definitions) this.definitions.set(def.key, def)
 		this.gridLayer = svg('rect', {
 			x: 0,
@@ -315,6 +325,29 @@ export class Scene {
 		}
 	}
 
+	/**
+	 * The language of the tooltip and the accessible name of a badge: the badges are drawn again
+	 * with the new names, and nothing else changes (spec `i18n`).
+	 */
+	setLanguage(language: Language): void {
+		if (this.language === language) return
+		this.language = language
+		for (const [id, shape] of this.data) {
+			if (this.definitions.get(shape.kind)?.numbered) this.redraw(id)
+		}
+	}
+
+	/** The name of a badge: its tooltip and its accessible name. */
+	private badgeName(number: number): string {
+		const stage = this.stages.find((s) => s.number === number)
+		const values = {
+			n: String(number),
+			name: stage ? translate(this.language, stage.nameKey as Key) : '',
+		}
+		const template = translate(this.language, stage ? 'badge.name' : 'badge.nameAbove')
+		return template.replace(/\{(n|name)\}/g, (_, key: 'n' | 'name') => values[key])
+	}
+
 	/** The shape open for editing, or none. Its drawn text is hidden while the editor shows it. */
 	setEditing(id: string | null): void {
 		const before = this.editing
@@ -395,7 +428,7 @@ export class Scene {
 					: def?.style.fill
 		const casts = def?.style.shadow === true && surface !== undefined && surface !== ''
 		const box = s.textBox ? `${s.textBox.x},${s.textBox.y},${s.textBox.w},${s.textBox.h}` : ''
-		const content = `${s.kind},${s.w},${h},${s.h},${s.text ?? ''},${hidden},${s.avatar?.face ?? ''},${s.avatar?.lead ?? false},${fill ?? ''},${s.textFit === true},${this.shadows},${iconFill ?? ''},${s.font ?? ''},${s.textColor ?? ''},${box},${marker}`
+		const content = `${s.kind},${s.w},${h},${s.h},${s.text ?? ''},${hidden},${s.avatar?.face ?? ''},${s.avatar?.lead ?? false},${fill ?? ''},${s.textFit === true},${this.shadows},${iconFill ?? ''},${s.font ?? ''},${s.textColor ?? ''},${box},${marker},${s.number ?? ''},${this.language}`
 		if (entry.content !== content) {
 			entry.content = content
 			entry.node.setAttribute('data-kind', s.kind)
@@ -420,6 +453,22 @@ export class Scene {
 			// they never cast a shadow of their own.
 			let skin: SVGElement[] = []
 			let above: SVGElement[] = []
+			// A lifecycle badge: its number and its name are written on the group (a test reads the
+			// drawing, not a pixel), and its name is also its tooltip and its accessible name.
+			const numbered = def?.numbered === true
+			const number = badgeNumber(s.number)
+			const title: SVGElement[] = []
+			if (numbered) {
+				const name = this.badgeName(number)
+				entry.node.setAttribute('data-number', String(number))
+				entry.node.setAttribute('aria-label', name)
+				const tip = svg('title')
+				tip.textContent = name
+				title.push(tip)
+			} else {
+				entry.node.removeAttribute('data-number')
+				entry.node.removeAttribute('aria-label')
+			}
 			if (person) {
 				const nodes = avatarLayer(person, s.avatar, s.w, h)
 				skin = nodes.filter((n) => n.getAttribute('data-part') !== 'face')
@@ -428,7 +477,15 @@ export class Scene {
 				const baseFill = def?.style.fillSource === 'shape' ? fill : undefined
 				skin = [
 					...(baseFill === undefined ? [] : fillLayer(def, s.w, h, baseFill)),
-					...figure(def, s.w, h, false, 1, fill),
+					...figure(
+						def,
+						s.w,
+						h,
+						false,
+						1,
+						fill,
+						numbered ? { number, stages: this.stages } : undefined,
+					),
 				]
 			}
 			const children: SVGElement[] = []
@@ -442,6 +499,7 @@ export class Scene {
 				children.push(...skin)
 			}
 			entry.node.replaceChildren(
+				...title,
 				...children,
 				...above,
 				...(marker ? markerLayer(def, s.w, h, iconFill) : iconLayer(def, s.w, h, iconFill)),

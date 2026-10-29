@@ -52,6 +52,7 @@ impl Editor {
             text_box: None,
             text_fit: false,
             group: None,
+            number: def.numbered.then(|| self.next_number(kind)),
         };
         if is_base(&shape) && self.doc.settings.non_overlap {
             // Only a Base is subject to the rule. The place found is the place recorded, so redo
@@ -87,6 +88,21 @@ impl Editor {
         }
         self.dirty.insert(id);
         self.order_dirty = true;
+    }
+
+    /// The number a new shape of a `numbered` kind takes: one more than the largest number carried
+    /// by a shape of that kind, and 1 when the document holds none (lifecycle-badges, design D2).
+    /// Nothing is stored: the document is scanned at the moment of the creation, so a deletion, an
+    /// undo and an open all give the right next number with no extra state. A shape of the kind
+    /// without a stored number counts as 1.
+    fn next_number(&self, kind: &KindId) -> u32 {
+        self.doc
+            .shapes
+            .iter()
+            .filter(|s| &s.kind == kind)
+            .map(Shape::number_or_first)
+            .max()
+            .map_or(1, |largest| largest.saturating_add(1))
     }
 
     /// Deletes the selected shapes and everything they contain, at every depth, as one undo step.

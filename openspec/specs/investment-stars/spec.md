@@ -1,7 +1,7 @@
 # investment-stars Specification
 
 ## Purpose
-TBD - created by archiving change investment-stars. Update Purpose after archive.
+Defines the four Investment Horizon stars (Maintenance, Improvement, Extension, Disruption) that annotate a Crew (`unfix/07-annotations-du-schema.md`, rules A1 and A2): the kinds and their colours and letters, the Annotations tile, the toolbar that changes the kind in place, the square resize, the containment like an avatar, the copy, the file and the undo.
 
 ## Requirements
 

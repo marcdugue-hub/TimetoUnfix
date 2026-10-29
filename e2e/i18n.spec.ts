@@ -3,6 +3,8 @@ import { expect, test } from '@playwright/test'
 import { dictionaries, type Key } from '../src/i18n'
 import {
 	avatar,
+	badge,
+	badgeControls,
 	base,
 	buildTtufx,
 	chooseLanguage,
@@ -271,15 +273,15 @@ test.describe('unFIX terms are not translated', () => {
 					.getByTestId('palette')
 					.locator('button[data-testid^="palette-"]')
 					.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label')))
-				expect(names).toHaveLength(26)
-				expect(new Set(names).size).toBe(26)
-				// The 36 kinds: the 26 tiles and the ten kinds the toolbars and the files reach.
+				expect(names).toHaveLength(27)
+				expect(new Set(names).size).toBe(27)
+				// The 37 kinds: the 27 tiles and the ten kinds the toolbars and the files reach.
 				const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
-				expect(kinds).toHaveLength(36)
+				expect(kinds).toHaveLength(37)
 				const language = (await page.locator('html').getAttribute('lang')) === 'fr' ? 'fr' : 'en'
 				const all = kinds.map((d) => dictionaries[language][d.nameKey as Key])
 				for (const name of all) expect((name ?? '').trim()).not.toBe('')
-				expect(new Set(all).size).toBe(36)
+				expect(new Set(all).size).toBe(37)
 			})
 		})
 	}
@@ -1075,6 +1077,177 @@ test.describe('The Investment Horizon stars and the Annotations group are named 
 			await context.close()
 		}
 		expect((documents[0] as { shapes: { kind: string }[] }).shapes[0]?.kind).toBe('starExtension')
+		expect(documents[0]).toEqual(documents[1])
+	})
+})
+
+// ------------------------------------ the lifecycle badge and its stages (lifecycle-badges)
+
+const STAGES_EN = [
+	'Initiation',
+	'Expedition',
+	'Formation',
+	'Validation',
+	'Stabilization',
+	'Acceleration',
+	'Crystallization',
+	'Expansion',
+	'Conservation',
+	'Termination',
+]
+const STAGES_FR = [
+	'Initiation',
+	'Exploration',
+	'Constitution',
+	'Validation',
+	'Stabilisation',
+	'Accélération',
+	'Cristallisation',
+	'Expansion',
+	'Conservation',
+	'Fin de vie',
+]
+
+/** Seeds one badge `S` of a number and selects it, so that its toolbar is shown. */
+async function selectBadge(page: Page, number: number): Promise<void> {
+	await seed(page, { shapes: [badge('S', 600, 400, { number })] })
+	await click(page, { x: 614, y: 414 })
+	expect(await selectedIds(page)).toEqual(['S'])
+}
+
+/** Seeds one badge of each of the ten stages (a seed gives the window back its own language). */
+async function seedStages(page: Page): Promise<void> {
+	await seed(page, {
+		shapes: Array.from({ length: 10 }, (_, i) =>
+			badge(`B${i + 1}`, 60 + i * 50, 300, { number: i + 1 }),
+		),
+	})
+}
+
+/** The accessible names of the ten badges seeded by `seedStages`, in their language. */
+async function stageNames(page: Page): Promise<(string | null)[]> {
+	const names: (string | null)[] = []
+	for (let i = 1; i <= 10; i++) {
+		names.push(await page.getByTestId(`shape-B${i}`).getAttribute('aria-label'))
+	}
+	return names
+}
+
+test.describe('The lifecycle badge and its stages are named in both languages', () => {
+	test('The badge tile is named in both languages', async ({ page }) => {
+		await openEditor(page)
+		const tile = page.getByTestId('palette-group-annotation').locator('button').nth(1)
+		await chooseLanguage(page, 'en')
+		expect(await tile.getAttribute('aria-label')).toBe('Lifecycle badge')
+		await tile.hover()
+		await expect(page.getByRole('tooltip')).toHaveText('Lifecycle badge')
+		await page.mouse.move(0, 0)
+		await chooseLanguage(page, 'fr')
+		expect(await tile.getAttribute('aria-label')).toBe('Badge de cycle de vie')
+		await tile.hover()
+		await expect(page.getByRole('tooltip')).toHaveText('Badge de cycle de vie')
+	})
+
+	test('The ten stages are named in both languages', async ({ page }) => {
+		await openEditor(page)
+		await seedStages(page)
+		await chooseLanguage(page, 'en')
+		expect(await stageNames(page)).toEqual(
+			STAGES_EN.map((n, i) => `Lifecycle stage ${i + 1}: ${n}`),
+		)
+		await chooseLanguage(page, 'fr')
+		expect(await stageNames(page)).toEqual(
+			STAGES_FR.map((n, i) => `Étape du cycle de vie ${i + 1} : ${n}`),
+		)
+	})
+
+	test('A number above 10 is named by its number', async ({ page }) => {
+		await openEditor(page)
+		await selectBadge(page, 12)
+		await chooseLanguage(page, 'en')
+		await expect(page.getByTestId('shape-S')).toHaveAttribute('aria-label', 'Stage 12')
+		await expect(page.getByTestId('shape-S').locator('title')).toHaveText('Stage 12')
+		await chooseLanguage(page, 'fr')
+		await expect(page.getByTestId('shape-S')).toHaveAttribute('aria-label', 'Étape 12')
+		await expect(page.getByTestId('shape-S').locator('title')).toHaveText('Étape 12')
+	})
+
+	test('The badge toolbar is named in both languages', async ({ page }) => {
+		await openEditor(page)
+		await selectBadge(page, 3)
+		const names = async () => {
+			const { minus, input, plus } = badgeControls(page)
+			return [
+				await page.getByTestId('badge-toolbar').getAttribute('aria-label'),
+				await minus.getAttribute('aria-label'),
+				await plus.getAttribute('aria-label'),
+				await input.getAttribute('aria-label'),
+			]
+		}
+		await chooseLanguage(page, 'en')
+		expect(await names()).toEqual([
+			'Lifecycle stage',
+			'Previous stage',
+			'Next stage',
+			'Stage number',
+		])
+		await chooseLanguage(page, 'fr')
+		expect(await names()).toEqual([
+			'Étape du cycle de vie',
+			'Étape précédente',
+			'Étape suivante',
+			"Numéro d'étape",
+		])
+	})
+
+	test('The stage names never repeat', async ({ page }) => {
+		await openEditor(page)
+		await seedStages(page)
+		for (const language of ['en', 'fr'] as const) {
+			await chooseLanguage(page, language)
+			const names = await stageNames(page)
+			for (const name of names) expect((name ?? '').trim()).not.toBe('')
+			expect(new Set(names).size).toBe(10)
+			const stages = Array.from(
+				{ length: 10 },
+				(_, i) => dictionaries[language][`stage.${i + 1}` as Key],
+			)
+			expect(new Set(stages).size).toBe(10)
+		}
+	})
+
+	test('The badge follows the language', async ({ page }) => {
+		await openEditor(page)
+		await selectBadge(page, 3)
+		await chooseLanguage(page, 'fr')
+		await expect(page.getByTestId('shape-S')).toHaveAttribute(
+			'aria-label',
+			'Étape du cycle de vie 3 : Constitution',
+		)
+		await chooseLanguage(page, 'en')
+		await expect(page.getByTestId('shape-S')).toHaveAttribute(
+			'aria-label',
+			'Lifecycle stage 3: Formation',
+		)
+		expect(await selectedIds(page)).toEqual(['S'])
+		expect((await readShape(page, 'S')).number).toBe(3)
+		await expect(badgeControls(page).input).toHaveValue('3')
+	})
+
+	test('The stored number does not depend on the language', async ({ browser }) => {
+		const documents: unknown[] = []
+		for (const locale of ['fr-FR', 'en-US']) {
+			const context = await browser.newContext({ locale })
+			const page = await context.newPage()
+			await openEditor(page)
+			await selectBadge(page, 1)
+			await badgeControls(page).input.click()
+			await badgeControls(page).input.fill('5')
+			await page.keyboard.press('Enter')
+			documents.push(await readDocument(page))
+			await context.close()
+		}
+		expect((documents[0] as { shapes: { number: number }[] }).shapes[0]?.number).toBe(5)
 		expect(documents[0]).toEqual(documents[1])
 	})
 })

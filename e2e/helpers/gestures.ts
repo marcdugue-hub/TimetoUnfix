@@ -190,6 +190,39 @@ export function starToolbar(page: Page) {
 	return page.getByTestId('star-toolbar')
 }
 
+/** The kind the badge tile creates: one tile, whatever the number (spec `lifecycle-badges`). */
+export const BADGE_TILE_KIND = 'lifecycleBadge'
+
+/**
+ * Creates a lifecycle badge the way the user does: the badge tile, then a click. The new badge
+ * takes the next number; a test that wants another number types it in the toolbar.
+ */
+export async function makeBadge(page: Page, at: Pt): Promise<string> {
+	return make(page, BADGE_TILE_KIND, at)
+}
+
+/** The badge toolbar, shown above the only selected lifecycle badge. */
+export function badgeToolbar(page: Page) {
+	return page.getByTestId('badge-toolbar')
+}
+
+/** The three controls of the badge toolbar. */
+export function badgeControls(page: Page) {
+	return {
+		minus: page.getByTestId('badge-number-minus'),
+		input: page.getByTestId('badge-number-input'),
+		plus: page.getByTestId('badge-number-plus'),
+	}
+}
+
+/** Types a number in the field of the badge toolbar and commits it with Enter. */
+export async function setBadgeNumber(page: Page, n: number | string): Promise<void> {
+	const { input } = badgeControls(page)
+	await input.click()
+	await input.fill(String(n))
+	await page.keyboard.press('Enter')
+}
+
 /** The four Turf type buttons of the Turf toolbar, in their order. */
 export function turfTypeButtons(page: Page) {
 	return page.getByTestId('shape-toolbar').locator('button[data-testid^="turf-kind-"]')

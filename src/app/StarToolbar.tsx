@@ -59,7 +59,7 @@ export function StarToolbar({ session, definitions, t, onKind }: Props) {
 	const { anchor } = session
 	const ref = useRef<HTMLDivElement>(null)
 	// The four kinds of the annotation family, in the order of the table (the horizons).
-	const types = definitions.filter((d) => d.family === 'annotation')
+	const types = definitions.filter((d) => d.family === 'annotation' && !d.numbered)
 
 	// Placed after each render from its measured size: above the star, below when there is no
 	// room, and inside the board.

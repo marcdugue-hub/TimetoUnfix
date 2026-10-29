@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 import type { Document } from '../src/core-pkg/board'
 import {
 	applyProperties,
+	badge,
 	bar,
 	base,
 	boxOf,
@@ -21,6 +22,7 @@ import {
 	isMac,
 	keyCanceled,
 	lettersOf,
+	makeBadge,
 	makeStar,
 	manifestOf,
 	markerOf,
@@ -59,6 +61,7 @@ import {
 	seed,
 	seedAsset,
 	selectedIds,
+	setBadgeNumber,
 	setCamera,
 	setProperties,
 	sha256,
@@ -1608,6 +1611,159 @@ test.describe('The Investment Horizon stars travel in the file', () => {
 		expect(await readShape(opened, 'S')).toMatchObject({ kind: 'starImprovement', w: 28, h: 28 })
 		await expect(part(opened, 'S', 'body')).toHaveAttribute('fill', '#c29506')
 		await expect(part(opened, 'S', 'letter')).toHaveText('I')
+	})
+})
+
+// ------------------------------------------ the number of a lifecycle badge travels (lifecycle-badges)
+
+test.describe('The number of a lifecycle badge travels in the file', () => {
+	test('Badges survive a save and an open', async ({ page }) => {
+		await fresh(page)
+		await seed(page, {
+			shapes: [turf('T', 300, 200, 393, 112)],
+			settings: { nonOverlap: true, guides: false },
+		})
+		const first = await makeBadge(page, { x: 400, y: 250 })
+		const second = await makeBadge(page, { x: 500, y: 250 })
+		await setBadgeNumber(page, 12)
+		await click(page, { x: 400, y: 250 })
+		// 28 by 28 at (386, 236): the right edge to 40 by 40.
+		await drag(page, { x: 414, y: 250 }, { x: 426, y: 250 })
+		expect(await readShape(page, first)).toMatchObject({ w: 40, h: 40, number: 1 })
+		expect(await readShape(page, second)).toMatchObject({ w: 28, h: 28, number: 12 })
+		const written = await readShapes(page)
+		const file = await saveFile(page)
+		const opened = await openFile(page, file.bytes, file.name)
+		await expect(alert(opened)).toHaveCount(0)
+		const read = await readShapes(opened)
+		expect(read.map((s) => [s.kind, s.x, s.y, s.w, s.h, s.number])).toEqual(
+			written.map((s) => [s.kind, s.x, s.y, s.w, s.h, s.number]),
+		)
+		await expect(part(opened, first, 'badge-disc')).toHaveAttribute('fill', '#610348')
+		await expect(part(opened, second, 'badge-disc')).toHaveAttribute('fill', '#333333')
+		await expect(part(opened, second, 'badge-icon')).toHaveCount(0)
+		await expect(part(opened, first, 'badge-icon')).toHaveCount(1)
+	})
+
+	test('A badge keeps its parent through a save', async ({ page }) => {
+		await fresh(page)
+		await seed(page, {
+			shapes: [turf('T', 300, 200, 393, 112), badge('S', 400, 240, { number: 2, parent: 'T' })],
+			settings: { nonOverlap: true, guides: false },
+		})
+		const file = await saveFile(page)
+		const opened = await openFile(page, file.bytes, file.name)
+		expect((await readShape(opened, 'S')).parent).toBe('T')
+		await drag(opened, { x: 320, y: 290 }, { x: 420, y: 290 })
+		expect(await readShape(opened, 'S')).toMatchObject({ parent: 'T', x: 500 })
+	})
+
+	test('A badge writes its number and nothing else', async ({ page }) => {
+		await fresh(page)
+		await seed(page, { shapes: [badge('S', 500, 300, { number: 7 })] })
+		const saved = readTtufx((await saveFile(page)).bytes)
+		const written = saved.document.shapes[0] as unknown as Record<string, unknown>
+		expect(written).toMatchObject({
+			kind: 'lifecycleBadge',
+			x: 500,
+			y: 300,
+			w: 28,
+			h: 28,
+			number: 7,
+		})
+		for (const field of [
+			'text',
+			'fill',
+			'color',
+			'icon',
+			'avatar',
+			'iconFill',
+			'font',
+			'counter',
+		]) {
+			expect(Object.keys(written), field).not.toContain(field)
+		}
+		expect(Object.keys(saved.document)).not.toContain('nextBadge')
+		expect(saved.manifest.formatVersion).toBe(1)
+	})
+
+	test('A document without badges is unchanged', async ({ page }) => {
+		await fresh(page)
+		await seed(page, {
+			shapes: [base('A', 100, 100, 416, 400), bar('C', 'A', 150, 200, 300, 44)],
+		})
+		const saved = readTtufx((await saveFile(page)).bytes)
+		expect(saved.document.shapes.some((s) => s.kind === 'lifecycleBadge')).toBe(false)
+		for (const shape of saved.document.shapes) {
+			for (const field of Object.keys(shape)) {
+				expect(['id', 'kind', 'parent', 'x', 'y', 'w', 'h'], field).toContain(field)
+			}
+		}
+		expect(saved.manifest.formatVersion).toBe(1)
+	})
+
+	test('Saving a badge is repeatable', async ({ page }) => {
+		await fresh(page)
+		await page.clock.setFixedTime(new Date('2026-03-01T10:00:00Z'))
+		await seed(page, {
+			shapes: [
+				turf('T', 300, 200, 393, 112),
+				badge('S', 400, 240, { number: 3, parent: 'T' }),
+				badge('U', 460, 240, { number: 12, parent: 'T', size: 40 }),
+			],
+		})
+		const first = await saveFile(page)
+		const second = await saveFile(page)
+		expect(Buffer.from(second.bytes).equals(Buffer.from(first.bytes))).toBe(true)
+	})
+
+	test('The next number is computed after an open', async ({ page }) => {
+		await fresh(page)
+		await makeBadge(page, { x: 400, y: 300 })
+		await makeBadge(page, { x: 500, y: 300 })
+		await makeBadge(page, { x: 600, y: 300 })
+		await click(page, { x: 500, y: 300 })
+		await page.keyboard.press('Delete')
+		const file = await saveFile(page)
+		const opened = await openFile(page, file.bytes, file.name)
+		await makeBadge(opened, { x: 700, y: 300 })
+		const read = (await readShapes(opened)).filter((s) => s.kind === 'lifecycleBadge')
+		expect(read.map((s) => s.number)).toEqual([1, 3, 4])
+	})
+
+	test('A file written by hand with a badge opens', async ({ page }) => {
+		await fresh(page)
+		const document = { shapes: [badge('S', 400, 300, { number: 5 })] }
+		const opened = await openFile(page, buildTtufx({ document }))
+		await expect(alert(opened)).toHaveCount(0)
+		expect(await readShape(opened, 'S')).toMatchObject({ kind: 'lifecycleBadge', number: 5 })
+		await expect(part(opened, 'S', 'badge-disc')).toHaveAttribute('fill', '#036153')
+		await expect(part(opened, 'S', 'badge-number')).toHaveText('5')
+	})
+
+	test('A badge without a number opens as the first stage', async ({ page }) => {
+		await fresh(page)
+		const document = { shapes: [badge('S', 400, 300)] }
+		const opened = await openFile(page, buildTtufx({ document }))
+		await expect(alert(opened)).toHaveCount(0)
+		await expect(part(opened, 'S', 'badge-disc')).toHaveAttribute('fill', '#610348')
+		await expect(part(opened, 'S', 'badge-number')).toHaveText('1')
+	})
+
+	test('A number that is not valid is ignored', async ({ page }) => {
+		await fresh(page)
+		const document = {
+			shapes: [
+				{ ...badge('S', 400, 300), number: 0 },
+				{ ...bar('C', undefined, 300, 100, 200, 44), number: 5 },
+			],
+		}
+		const opened = await openFile(page, buildTtufx({ document }))
+		await expect(alert(opened)).toHaveCount(0)
+		await expect(part(opened, 'S', 'badge-disc')).toHaveAttribute('fill', '#610348')
+		await expect(part(opened, 'S', 'badge-number')).toHaveText('1')
+		await expect(part(opened, 'C', 'body')).toHaveAttribute('fill', '#fad45a')
+		expect((await readShape(opened, 'C')).number).toBeUndefined()
 	})
 })
 

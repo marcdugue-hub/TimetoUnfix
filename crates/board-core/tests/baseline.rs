@@ -30,6 +30,7 @@ fn baseline() -> Document {
             font: None,
             text_color: None,
             text_box: None,
+            number: None,
             text_fit: false,
             group: None,
         });
@@ -50,6 +51,7 @@ fn baseline() -> Document {
                 font: None,
                 text_color: None,
                 text_box: None,
+                number: None,
                 text_fit: false,
                 group: None,
             });

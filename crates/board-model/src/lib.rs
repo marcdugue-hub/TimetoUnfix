@@ -9,12 +9,14 @@ use serde::{Deserialize, Serialize};
 use tsify::Tsify;
 
 pub mod definitions;
+pub mod stages;
 
 pub use definitions::{
     AvatarSpec, Definitions, Family, FillSource, HitArea, IconAnchor, IconSpec, Insets, MarkerSpec,
     Primitive, ResizeSpec, Role, ShapeDef, Size, Style, TextAlign, TextPlacement, TextSpec,
     definition,
 };
+pub use stages::{NEUTRAL, STAGES, Stage, stage};
 
 /// Stable identifier of a shape. Ids come from the seeded document, never from a random source.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -100,6 +102,25 @@ where
     D: serde::Deserializer<'de>,
 {
     Ok(Option::<String>::deserialize(deserializer)?.filter(|colour| colour != WHITE))
+}
+
+/// Reads the optional number of a shape: an integer of 1 or more is kept, anything else (zero, a
+/// negative number, a fraction, a string, a number too large) is ignored so that a hand-written
+/// file never fails for it (lifecycle-badges, design D9).
+fn number<'de, D>(deserializer: D) -> Result<Option<u32>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Lenient {
+        Number(u32),
+        Other(serde::de::IgnoredAny),
+    }
+    Ok(match Option::<Lenient>::deserialize(deserializer)? {
+        Some(Lenient::Number(n)) if n >= 1 => Some(n),
+        _ => None,
+    })
 }
 
 /// The text box of a shape (spec `text-box`, design D1): four numbers whose unit the placement of
@@ -198,6 +219,25 @@ pub struct Shape {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub text_box: Option<TextBox>,
+    /// The number of a shape of a `numbered` kind, the lifecycle badge (lifecycle-badges, design
+    /// D1): an integer of 1 or more, written only when set, so that a document with no badge is
+    /// written exactly as before. Absent reads as 1 for a badge; a value that is not an integer of 1
+    /// or more is ignored on reading (`number`).
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "number"
+    )]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub number: Option<u32>,
+}
+
+impl Shape {
+    /// The number of a shape of a `numbered` kind: the one it stores, or 1 when it stores none
+    /// (lifecycle-badges, design D2 and D9).
+    pub fn number_or_first(&self) -> u32 {
+        self.number.unwrap_or(1)
+    }
 }
 
 /// The shapes of a copy, in paint order. Ids and parents only mean something inside the fragment:
@@ -383,6 +423,7 @@ mod tests {
             font: None,
             text_color: None,
             text_box: None,
+            number: None,
             text_fit: false,
             group: None,
         }
@@ -993,6 +1034,50 @@ mod tests {
         let doc: Document = serde_json::from_str(text).unwrap();
         assert_eq!(doc.shapes[0].text_box, None);
         assert_eq!(serde_json::to_string(&doc).unwrap(), text);
+    }
+
+    // ---------------------------------------------------- the number of a lifecycle badge
+
+    fn one_shape(extra: &str) -> Shape {
+        let text = format!(
+            r#"{{"id":"a","kind":"lifecycleBadge","parent":null,"x":0.0,"y":0.0,"w":28.0,"h":28.0{extra}}}"#
+        );
+        serde_json::from_str(&text).unwrap()
+    }
+
+    #[test]
+    fn a_number_is_written_only_when_set_and_reads_back() {
+        let mut s = shape("a", "lifecycleBadge", None);
+        assert!(!serde_json::to_string(&s).unwrap().contains("number"));
+        s.number = Some(7);
+        let json = serde_json::to_string(&s).unwrap();
+        assert!(json.contains(r#""number":7"#), "{json}");
+        let back: Shape = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.number, Some(7));
+    }
+
+    #[test]
+    fn a_number_that_is_not_an_integer_of_one_or_more_is_ignored() {
+        assert_eq!(one_shape("").number, None);
+        assert_eq!(one_shape(r#","number":5"#).number, Some(5));
+        assert_eq!(one_shape(r#","number":12345"#).number, Some(12345));
+        for bad in [
+            "0",
+            "-3",
+            "2.5",
+            "5.0",
+            "\"4\"",
+            "null",
+            "true",
+            "[1]",
+            "99999999999",
+        ] {
+            assert_eq!(
+                one_shape(&format!(r#","number":{bad}"#)).number,
+                None,
+                "{bad}"
+            );
+        }
     }
 
     // ---------------------------------------------------- the description and the properties

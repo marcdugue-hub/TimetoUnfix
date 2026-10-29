@@ -22,6 +22,7 @@ fn shape(id: &str, kind: &str, parent: Option<&str>, b: (f64, f64, f64, f64)) ->
         font: None,
         text_color: None,
         text_box: None,
+        number: None,
         text_fit: false,
         group: None,
     }
@@ -6333,4 +6334,252 @@ fn the_size_commands_leave_a_star_as_they_leave_an_avatar() {
         assert_eq!(box4(get(&e, "C")), (100.0, 100.0, 452.0, 44.0));
     }
     assert_eq!(e.undo_count(), 0);
+}
+
+// ---------------------------------------------------------------- the lifecycle badges
+
+/// Creates a badge with the tile, as the page does: arm the tool, click the canvas. Returns its id.
+fn make_badge(e: &mut Editor, x: f64, y: f64) -> ShapeId {
+    e.handle(Input::SetTool {
+        kind: Some("lifecycleBadge".to_owned()),
+        t: 0.0,
+    });
+    click(e, x, y);
+    e.selection()[0].clone()
+}
+
+fn set_number(e: &mut Editor, shape: &ShapeId, number: u32) {
+    e.handle(Input::SetBadgeNumber {
+        id: shape.clone(),
+        number,
+        t: 0.0,
+    });
+}
+
+fn number_of(e: &Editor, shape: &ShapeId) -> Option<u32> {
+    e.document().find(shape).and_then(|s| s.number)
+}
+
+#[test]
+fn a_new_badge_is_one_when_there_is_none() {
+    let mut e = Editor::new();
+    let first = make_badge(&mut e, 400.0, 300.0);
+    assert_eq!(number_of(&e, &first), Some(1));
+    let shape = e.document().find(&first).unwrap();
+    assert_eq!((shape.w, shape.h), (28.0, 28.0));
+    assert_eq!(e.undo_count(), 1);
+}
+
+#[test]
+fn a_new_badge_is_the_largest_number_plus_one() {
+    let mut e = Editor::new();
+    let first = make_badge(&mut e, 400.0, 300.0);
+    set_number(&mut e, &first, 7);
+    let second = make_badge(&mut e, 500.0, 300.0);
+    assert_eq!(number_of(&e, &second), Some(8));
+    // The largest number counts wherever it is, and a smaller one added later changes nothing.
+    set_number(&mut e, &second, 2);
+    let third = make_badge(&mut e, 600.0, 300.0);
+    assert_eq!(number_of(&e, &third), Some(8));
+}
+
+#[test]
+fn a_badge_without_a_number_counts_as_the_first_stage() {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![shape("B", "lifecycleBadge", None, (0.0, 0.0, 28.0, 28.0))],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    let next = make_badge(&mut e, 400.0, 300.0);
+    assert_eq!(number_of(&e, &next), Some(2));
+}
+
+#[test]
+fn deleting_the_last_badge_frees_its_number() {
+    let mut e = Editor::new();
+    make_badge(&mut e, 400.0, 300.0);
+    let second = make_badge(&mut e, 500.0, 300.0);
+    assert_eq!(number_of(&e, &second), Some(2));
+    key(&mut e, "Delete", mods());
+    assert!(e.document().find(&second).is_none());
+    let again = make_badge(&mut e, 500.0, 300.0);
+    assert_eq!(number_of(&e, &again), Some(2));
+}
+
+#[test]
+fn deleting_in_the_middle_renumbers_nothing() {
+    let mut e = Editor::new();
+    let one = make_badge(&mut e, 400.0, 300.0);
+    let two = make_badge(&mut e, 500.0, 300.0);
+    let three = make_badge(&mut e, 600.0, 300.0);
+    click(&mut e, 400.0, 300.0);
+    assert_eq!(sel(&e), [one.0.as_str()]);
+    key(&mut e, "Delete", mods());
+    assert_eq!(number_of(&e, &two), Some(2));
+    assert_eq!(number_of(&e, &three), Some(3));
+    let next = make_badge(&mut e, 700.0, 300.0);
+    assert_eq!(number_of(&e, &next), Some(4));
+}
+
+#[test]
+fn undoing_the_creation_frees_the_number() {
+    let mut e = Editor::new();
+    make_badge(&mut e, 400.0, 300.0);
+    make_badge(&mut e, 500.0, 300.0);
+    key(&mut e, "z", accel());
+    let next = make_badge(&mut e, 500.0, 300.0);
+    assert_eq!(number_of(&e, &next), Some(2));
+}
+
+#[test]
+fn set_number_keeps_id_position_size_and_parent() {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("T", "turf", None, (100.0, 100.0, 393.0, 112.0)),
+            shape("B", "lifecycleBadge", Some("T"), (200.0, 120.0, 40.0, 40.0)),
+        ],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    let b = id("B");
+    let before = e.document().clone();
+    set_number(&mut e, &b, 5);
+    let after = get(&e, "B");
+    assert_eq!(after.number, Some(5));
+    assert_eq!(box4(after), (200.0, 120.0, 40.0, 40.0));
+    assert_eq!(after.parent, Some(id("T")));
+    // Same place in the paint order, nothing else changed.
+    let order: Vec<&str> = e
+        .document()
+        .shapes
+        .iter()
+        .map(|s| s.id.0.as_str())
+        .collect();
+    assert_eq!(order, ["T", "B"]);
+    assert_eq!(e.document().shapes[0], before.shapes[0]);
+}
+
+#[test]
+fn set_number_is_one_history_entry_and_none_for_the_same_number() {
+    let mut e = Editor::new();
+    let b = make_badge(&mut e, 400.0, 300.0);
+    let steps = e.undo_count();
+    set_number(&mut e, &b, 4);
+    assert_eq!(e.undo_count(), steps + 1);
+    set_number(&mut e, &b, 4);
+    assert_eq!(e.undo_count(), steps + 1, "the same number adds no step");
+    key(&mut e, "z", accel());
+    assert_eq!(number_of(&e, &b), Some(1));
+    key(&mut e, "z", accel());
+    assert!(e.document().find(&b).is_none());
+    key(
+        &mut e,
+        "z",
+        Mods {
+            accel: true,
+            shift: true,
+            ..Mods::default()
+        },
+    );
+    key(
+        &mut e,
+        "z",
+        Mods {
+            accel: true,
+            shift: true,
+            ..Mods::default()
+        },
+    );
+    assert_eq!(number_of(&e, &b), Some(4));
+}
+
+#[test]
+fn set_number_refuses_zero_and_other_kinds() {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("C", "crewBar", None, (100.0, 100.0, 452.0, 44.0)),
+            shape("S", "starMaintenance", None, (100.0, 300.0, 28.0, 28.0)),
+        ],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    let b = make_badge(&mut e, 400.0, 500.0);
+    let before = e.document().clone();
+    let steps = e.undo_count();
+    set_number(&mut e, &b, 0);
+    set_number(&mut e, &id("C"), 3);
+    set_number(&mut e, &id("S"), 3);
+    set_number(&mut e, &id("nobody"), 3);
+    assert_eq!(e.document(), &before);
+    assert_eq!(e.undo_count(), steps);
+    assert_eq!(number_of(&e, &b), Some(1));
+}
+
+#[test]
+fn a_number_is_not_limited_to_ten() {
+    let mut e = Editor::new();
+    let b = make_badge(&mut e, 400.0, 300.0);
+    set_number(&mut e, &b, 1234);
+    assert_eq!(number_of(&e, &b), Some(1234));
+    let next = make_badge(&mut e, 500.0, 300.0);
+    assert_eq!(number_of(&e, &next), Some(1235));
+}
+
+#[test]
+fn a_copy_keeps_the_number() {
+    let mut e = Editor::new();
+    let b = make_badge(&mut e, 400.0, 300.0);
+    set_number(&mut e, &b, 6);
+    let fragment = e.copy_fragment().expect("a copy");
+    assert_eq!(fragment.shapes[0].number, Some(6));
+    key(&mut e, "d", accel());
+    let copy = e.selection()[0].clone();
+    assert_ne!(copy, b);
+    assert_eq!(
+        number_of(&e, &copy),
+        Some(6),
+        "a duplicate keeps the number"
+    );
+    assert_eq!(number_of(&e, &b), Some(6));
+}
+
+#[test]
+fn a_pasted_badge_is_not_renumbered() {
+    let mut e = Editor::new();
+    let one = make_badge(&mut e, 400.0, 300.0);
+    let two = make_badge(&mut e, 500.0, 300.0);
+    click(&mut e, 400.0, 300.0);
+    assert_eq!(sel(&e), [one.0.as_str()]);
+    let fragment = e.copy_fragment().expect("a copy");
+    paste_at(&mut e, &fragment, 700.0, 400.0);
+    let pasted = e.selection()[0].clone();
+    assert_eq!(number_of(&e, &pasted), Some(1));
+    assert_eq!(number_of(&e, &one), Some(1));
+    assert_eq!(number_of(&e, &two), Some(2));
+    // The next number counts every badge, the pasted one included.
+    set_number(&mut e, &pasted, 9);
+    let next = make_badge(&mut e, 800.0, 300.0);
+    assert_eq!(number_of(&e, &next), Some(10));
+}
+
+#[test]
+fn the_star_type_command_never_turns_a_star_into_a_badge_or_back() {
+    let mut e = star_world();
+    click(&mut e, 214.0, 122.0);
+    assert_eq!(sel(&e), ["S"]);
+    set_star_kind(&mut e, "lifecycleBadge");
+    assert_eq!(get(&e, "S").kind.as_str(), "starMaintenance");
+    assert_eq!(e.undo_count(), 0);
+    // A selected badge keeps its kind when a star type is asked for.
+    let badge = make_badge(&mut e, 700.0, 400.0);
+    let steps = e.undo_count();
+    set_star_kind(&mut e, "starExtension");
+    assert_eq!(
+        e.document().find(&badge).unwrap().kind.as_str(),
+        "lifecycleBadge"
+    );
+    assert_eq!(e.undo_count(), steps);
 }

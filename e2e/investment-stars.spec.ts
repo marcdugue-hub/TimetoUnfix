@@ -93,7 +93,7 @@ test.beforeEach(async ({ page }) => {
 test.describe('The four Investment Horizon stars are four kinds of one table', () => {
 	test('The table holds the four star kinds', async ({ page }) => {
 		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
-		const stars = kinds.filter((d) => d.family === 'annotation')
+		const stars = kinds.filter((d) => d.family === 'annotation' && !d.numbered)
 		expect(stars.map((d) => d.key)).toEqual([...KINDS])
 		expect(stars.map((d) => d.letter)).toEqual(LETTERS)
 		expect(stars.map((d) => d.style.fill)).toEqual(FILLS)
