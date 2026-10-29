@@ -62,4 +62,4 @@ Test names are `<Requirement> › <Scenario>` exactly as in the specs of this ch
 ## 10. Close the step
 
 - [x] 10.1 Write `docs/decisions/0051-legend.md` (context, the decisions D1 to D12 in short, consequences) and add its row to `docs/decisions/README.md`; check `AGENTS.md` and `README.md` need no change
-- [ ] 10.2 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, then the full `npm run test:e2e`, and verify all pass with no test skipped, weakened or deleted and no fixture regenerated (`git diff --stat crates/board-core/tests/fixtures` is empty)
+- [x] 10.2 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, then the full `npm run test:e2e`, and verify all pass with no test skipped, weakened or deleted and no fixture regenerated (`git diff --stat crates/board-core/tests/fixtures` is empty)
