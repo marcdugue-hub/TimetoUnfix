@@ -10,7 +10,7 @@ says what it is and who made it without a shape on the board.
 ### Requirement: The Properties dialog opens from the File group
 
 The system SHALL add a **Properties** button to the File group of the top bar, immediately after
-Save and before any later command (see `icon-toolbar`), with a pictogram from the open-license set of
+Save As and before any later command (see `icon-toolbar`), with a pictogram from the open-license set of
 `assets/pictos/`, no visible word, and an accessible name and a tooltip in the language of the
 interface ("Properties" in English, "Propriétés" in French, see `i18n`). Pressing the button SHALL
 open a modal dialog named after the command, holding three fields filled with the current properties
