@@ -843,6 +843,45 @@ mod tests {
         assert_eq!(parent_for(&doc, 2, Pt { x: 114.0, y: 22.0 }), Some(id("C")));
     }
 
+    // ------------------------------------------------------------ the teams (teaming-options)
+
+    #[test]
+    fn a_team_adds_nothing_to_the_footprint_of_its_base() {
+        // The footprint flag is read from the definition: a team stamp leaves it as a star does,
+        // and it still belongs to its Base.
+        let team = shape("T", "teamSteady", Some("A"), (390.0, 150.0, 56.0, 28.0));
+        assert!(!effective_role(&team).footprint);
+        let doc = Document {
+            shapes: vec![shape("A", "base", None, (0.0, 0.0, 400.0, 400.0)), team],
+            settings: Settings::default(),
+            ..Document::default()
+        };
+        let owner = base_owner(&doc, doc.find(&id("T")).unwrap()).map(|s| s.0);
+        assert_eq!(owner, Some("A".to_owned()));
+    }
+
+    #[test]
+    fn a_team_is_contained_and_contains_nothing() {
+        for kind in ["teamSteady", "teamDynamic", "teamMission", "teamLiquid"] {
+            let team = shape("T", kind, None, (0.0, 0.0, 56.0, 28.0));
+            assert!(!contains(&team), "{kind}");
+            assert!(contained(&team), "{kind}");
+            assert_eq!(effective_role(&team).hit, HitArea::Surface, "{kind}");
+            assert_eq!(effective_layer(&team), 80, "{kind}");
+        }
+        // A shape drawn after a team whose centre lies on it takes the Crew under both.
+        let doc = Document {
+            shapes: vec![
+                shape("C", "crewBar", None, (0.0, 0.0, 452.0, 44.0)),
+                shape("T", "teamSteady", Some("C"), (100.0, 8.0, 56.0, 28.0)),
+                shape("V", "avatar", Some("C"), (120.0, 12.0, 20.0, 20.0)),
+            ],
+            settings: Settings::default(),
+            ..Document::default()
+        };
+        assert_eq!(parent_for(&doc, 2, Pt { x: 130.0, y: 22.0 }), Some(id("C")));
+    }
+
     #[test]
     fn is_base_is_false_for_a_marker() {
         assert!(!is_base(&shape("M", "base", None, (0.0, 0.0, 64.0, 64.0))));

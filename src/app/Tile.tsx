@@ -66,6 +66,15 @@ export function Tile({ def, stages = [] }: { def: ShapeDef; stages?: readonly St
 			root.replaceChildren(group)
 			return
 		}
+		// A team tile is the figure of the Steady Team, the same as the board draws, at two to one in
+		// the width of the tile: no pictogram, no disc, no text (teaming-options, design D6).
+		if (def.primitive.type === 'team') {
+			const side = SIZE - 2
+			const wrap = svg('g', { transform: `translate(1 ${(SIZE - side / 2) / 2})` })
+			wrap.append(...figure(def, side, side / 2, false))
+			root.replaceChildren(wrap)
+			return
+		}
 		if (def.family === 'annotation') {
 			const star = pictogram(
 				ANNOTATION_ICON,

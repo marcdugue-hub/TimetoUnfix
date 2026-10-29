@@ -2,7 +2,8 @@ import type { ShapeDef } from '../core-pkg/board'
 
 /**
  * The six groups of the palette, in their order (spec `icon-toolbar`, palette-reorg design D2,
- * investment-stars design D6). The grouping is a view of the page: the definitions keep their `family` and their layer order,
+ * investment-stars design D6; teaming-options design D6, the Teaming Options join the Annotations
+ * group). The grouping is a view of the page: the definitions keep their `family` and their layer order,
  * and a group lists the families it draws, in that order. The laser pointer is a page mode and has
  * no tile.
  */
@@ -43,7 +44,7 @@ const GROUPS: readonly Omit<PaletteGroup, 'tiles'>[] = [
 	},
 	{
 		key: 'annotation',
-		families: ['annotation'],
+		families: ['annotation', 'teaming'],
 		testId: 'palette-group-annotation',
 		label: 'palette.family.annotation',
 	},

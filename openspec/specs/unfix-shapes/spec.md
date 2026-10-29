@@ -119,7 +119,7 @@ The system SHALL offer ten kinds of Forum, one per type in `unfix/04-forums.md`.
 
 ### Requirement: Layer ranks follow the layering of the norm
 
-The system SHALL give each kind a layer rank that follows the layering L of `unfix/02-lire-le-schema.md`, back to front, in steps of 10 so that future layers can be placed between them: Base 20, Forum 30, every Turf type and the old Turf kind 40, Value Stream Crew 50, Governance Crew and Platform Crew 60, Capability Crew and the vertical Crews 70, every avatar kind, every Investment Horizon star and the lifecycle badge 80, Post-it 100, free text 110. The stars and the lifecycle badge take the rank of the avatars, so that the layer of the people and the annotations (L8) is one layer in which the newest shape is in front. The rank 90 stays reserved for any layer that the norm puts in front of the avatars and no kind uses it yet: the lifecycle badges (A3) share the rank 80 with the avatars and the stars. A shape SHALL be created in front of the shapes of the same or a lower rank and behind the shapes of a higher rank, as it already is for the Turf and the Crew bar. The rank is a property of the kind and SHALL NOT be written in the document. The user SHALL still be able to change the order by hand where the editor allows it. The free text and the Post-it are kinds of the editor and not unFIX symbols: their ranks are editor choices, and the free text sits in front so that a sentence drawn over a note stays readable.
+The system SHALL give each kind a layer rank that follows the layering L of `unfix/02-lire-le-schema.md`, back to front, in steps of 10 so that future layers can be placed between them: Base 20, Forum 30, every Turf type and the old Turf kind 40, Value Stream Crew 50, Governance Crew and Platform Crew 60, Capability Crew and the vertical Crews 70, every avatar kind, every Investment Horizon star, the lifecycle badge and every teaming option 80, Post-it 100, free text 110. The stars, the lifecycle badge and the teaming options take the rank of the avatars, so that the layer of the people and the annotations (L8) is one layer in which the newest shape is in front. The rank 90 stays reserved for any layer that the norm puts in front of the avatars and no kind uses it yet: the lifecycle badges (A3) and the teaming options share the rank 80 with the avatars and the stars. A shape SHALL be created in front of the shapes of the same or a lower rank and behind the shapes of a higher rank, as it already is for the Turf and the Crew bar. The rank is a property of the kind and SHALL NOT be written in the document. The user SHALL still be able to change the order by hand where the editor allows it. The free text and the Post-it are kinds of the editor and not unFIX symbols: their ranks are editor choices, and the free text sits in front so that a sentence drawn over a note stays readable.
 
 #### Scenario: A Forum is drawn behind a Turf
 - **WHEN** a document holds a Turf and the user creates a Forum
@@ -176,6 +176,18 @@ The system SHALL give each kind a layer rank that follows the layering L of `unf
 #### Scenario: A Post-it is in front of a lifecycle badge
 - **WHEN** a document holds a lifecycle badge and the user creates a Post-it
 - **THEN** the Post-it is after the badge in the paint order
+
+#### Scenario: A teaming option is in front of every Crew
+- **WHEN** a document holds a Capability Crew and a Value Stream Crew and the user creates a teaming option
+- **THEN** the stamp is after both Crews in the paint order
+
+#### Scenario: A teaming option, a lifecycle badge and an avatar share a layer
+- **WHEN** a document holds an avatar and the user creates a teaming option, then a lifecycle badge, then a second avatar
+- **THEN** the stamp is after the first avatar and before the badge, and the badge is before the second avatar in the paint order, since shapes of the same rank keep the order of creation
+
+#### Scenario: A Post-it is in front of a teaming option
+- **WHEN** a document holds a teaming option and the user creates a Post-it
+- **THEN** the Post-it is after the stamp in the paint order
 
 ### Requirement: Creating each new kind is one undo step
 

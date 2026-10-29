@@ -189,11 +189,11 @@ fn target_box(
         return None;
     };
     let shape = doc.find(id)?;
-    // A kind whose box stays a square (the star) is left as an avatar is: no size command makes it
-    // a rectangle (investment-stars, design D3).
+    // A kind whose box keeps a ratio (the star, the team stamp) is left as an avatar is: no size
+    // command changes the ratio (investment-stars, design D3; teaming-options, design D3).
     definition(&shape.kind)
         .and_then(|d| d.resize)
-        .filter(|spec| !spec.keep_square)?;
+        .filter(|spec| spec.keep_ratio.is_none())?;
     // A Base that holds a shape stops at the threshold of its marker, as a handle does (spec
     // `base-marker`, design D4).
     let (min_w, min_h) = minimum_size(doc, shape);

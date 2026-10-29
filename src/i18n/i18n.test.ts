@@ -48,7 +48,7 @@ describe('Dictionaries', () => {
 	)
 
 	it('holds the name of every defined kind in both languages', () => {
-		expect(kinds).toHaveLength(37)
+		expect(kinds).toHaveLength(41)
 		for (const def of kinds) {
 			expect(dictionaries.en, def.nameKey).toHaveProperty([def.nameKey])
 			expect(dictionaries.fr, def.nameKey).toHaveProperty([def.nameKey])
@@ -61,9 +61,9 @@ describe('Dictionaries', () => {
 		expect(names.filter((k) => !defined.has(k))).toEqual([])
 	})
 
-	it.each(['en', 'fr'] as const)('gives the 37 kinds 37 different names in %s', (language) => {
+	it.each(['en', 'fr'] as const)('gives the 41 kinds 41 different names in %s', (language) => {
 		const names = kinds.map((d) => nameOf(language, d))
-		expect(new Set(names).size).toBe(37)
+		expect(new Set(names).size).toBe(41)
 	})
 
 	it('names the four Investment Horizon stars after their horizon, in both languages', () => {
@@ -86,6 +86,30 @@ describe('Dictionaries', () => {
 		}
 		expect(dictionaries.en['star.toolbar']).toBe('Star type')
 		expect(dictionaries.fr['star.toolbar']).toBe("Type d'étoile")
+	})
+
+	it('names the four Teaming Options after the cards, in both languages', () => {
+		const teams = kinds.filter((d) => d.family === 'teaming')
+		expect(teams.map((d) => d.key)).toEqual([
+			'teamSteady',
+			'teamDynamic',
+			'teamMission',
+			'teamLiquid',
+		])
+		expect(teams.map((d) => dictionaries.en[d.nameKey as Key])).toEqual([
+			'Steady Team',
+			'Dynamic Team',
+			'Mission Team',
+			'Liquid Team',
+		])
+		expect(teams.map((d) => dictionaries.fr[d.nameKey as Key])).toEqual([
+			'Équipe stable',
+			'Équipe dynamique',
+			'Équipe à mission',
+			'Équipe fluide',
+		])
+		expect(dictionaries.en['team.toolbar']).toBe('Teaming option')
+		expect(dictionaries.fr['team.toolbar']).toBe("Composition d'équipe")
 	})
 
 	it('names the lifecycle badge and its ten stages, in both languages', () => {
@@ -187,6 +211,7 @@ describe('Dictionaries', () => {
 				else if (def.family === 'note') expect(['Text', 'Texte'], def.key).toContain(name)
 				else if (def.family === 'person') expect(name, def.key).toMatch(/avatar/i)
 				else if (def.family === 'annotation') expect(name, def.key).toMatch(/star|toile|badge/i)
+				else if (def.family === 'teaming') expect(name, def.key).toMatch(/team|quipe/i)
 				else expect(name, def.key).toContain(term[def.family])
 			}
 		},

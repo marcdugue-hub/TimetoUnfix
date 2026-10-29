@@ -1,0 +1,219 @@
+# Spec Delta
+
+## MODIFIED Requirements
+
+### Requirement: Every kind has a definition
+
+The system SHALL describe each kind of shape by one definition holding whether it is a container, whether it can be contained and how it is hit, its geometric primitive, its layer rank, its default size, its style, the key of its name, whether the palette shows it, whether it carries text (and then how the text is fitted, where it sits relative to the shape, inside it or under it, whether it is rich or plain, and whether it has a second layout: an auto mode with a fixed font whose height follows the wrapped text, and the range of fitted font sizes that a shape of the kind may enter instead), whether it has a pictogram (and then which one, how large and where it is anchored), whether it is an avatar (and then its default face, its default role and the look of its discs), whether it casts a shadow (and then whether only when the shape carries a fill, see `shape-shadows`), whether it can be resized (and then its minimum size), whether its kind is drawn as a marker under a threshold (and then that threshold, the size the toolbar gives it and the text of its name below, see `base-marker`), whether its box keeps a ratio when it is resized (a square for the stars and the lifecycle badge, two to one for the teaming options, and then its minimum size, see `investment-stars`, `lifecycle-badges` and `teaming-options`), whether the shapes of its kind carry a number that the shape stores (see `lifecycle-badges`), and whether it takes part in the footprint of a Base. A kind SHALL be a container when the shapes drawn inside it, in front of it, are contained by it: the four Bases, the four Turf types and the old Turf kind, the seven Crews and the ten Forums are, and every other kind is not, the four Investment Horizon stars, the lifecycle badge and the four teaming options included. A kind SHALL be able to be contained when a parent may be given to it: every kind can, except the Post-it, which stays an annotation layer that follows nobody. A kind SHALL be hit inside its closed outline when it is a Base, and on its whole surface otherwise. Containing and being contained SHALL be independent: a Crew contains the avatars and the text drawn on it and is itself contained by the Base or the Turf drawn under it. The system SHALL hit-test, draw, layer, edit and constrain shapes from their definition and from their mode (see `base-marker`) and not from the name of the kind, so that adding a kind requires a new definition and no change to the rules of interaction, whether the new kind contains, is contained, both or neither. The table SHALL hold 41 kinds: the four Base types, the ten Forums, the four Turf types and the old Turf kind, the seven Crews, the four avatar kinds, the Post-it, the free text, the four Investment Horizon stars (see `investment-stars`), the lifecycle badge (see `lifecycle-badges`) and the four teaming options (see `teaming-options`). A definition SHALL say whether the palette shows its kind; 28 kinds SHALL be shown, and the three other Base types, the three other Turf types and the old Turf kind SHALL be defined but hidden, so that every kind that a file or a toolbar names has a definition and a drawing. The palette SHALL list the kinds it shows in the order of the groups of `icon-toolbar`; of the four stars it SHALL show only the Maintenance star, the three others being reached from the toolbar of a selected star, and it SHALL show the lifecycle badge once, whatever its number, since the number is changed from the toolbar of a selected badge, and of the four teaming options only the Steady Team, the three others being reached from the toolbar of a selected team stamp. Only the four Base types SHALL state a marker, so that no other kind changes its drawing or its size when it is made small.
+
+#### Scenario: The table holds 32 kinds
+- **WHEN** the board is opened
+- **THEN** the definitions hold 41 kinds, 28 of them shown in the palette and 13 hidden
+
+#### Scenario: The palette lists the defined kinds
+- **WHEN** the board is opened
+- **THEN** the palette shows one tile for the Strongly Aligned Base, one Team of Teams Turf, ten Forums, the seven Crews, the Post-it, the free text, the four avatar kinds, the Maintenance star, the lifecycle badge and the Steady Team, in the order of the groups of `icon-toolbar`, 28 in all
+
+#### Scenario: A hidden kind keeps its definition
+- **WHEN** a document holds a Fully Integrated Base and a shape of the old `turf` kind
+- **THEN** both shapes are drawn from their definitions, and the palette holds no tile for either kind
+
+#### Scenario: A free shape is hit on its whole surface
+- **WHEN** the user clicks the middle of a Post-it, which is the only free kind, away from its edge
+- **THEN** the Post-it becomes the only selected shape
+
+#### Scenario: A Turf is hit on its whole surface
+- **WHEN** the user clicks the middle of a Turf, away from its edge
+- **THEN** the Turf becomes the only selected shape
+
+#### Scenario: A container is hit inside its outline
+- **WHEN** the user clicks the middle of the ellipse of a Base, away from its members
+- **THEN** the Base becomes the only selected shape
+
+#### Scenario: A Turf contains the shapes drawn inside it
+- **WHEN** a Turf holds a Crew bar and the user drags the Turf
+- **THEN** the Crew bar moves with the Turf
+
+#### Scenario: A free shape carries no members and has no footprint
+- **WHEN** the user drags a Post-it, which contains nothing, across a Base
+- **THEN** the Post-it follows the pointer without stopping, and the Base does not move
+
+#### Scenario: A free shape moves alone
+- **WHEN** a Post-it lies over a Base that has members and the user drags the Post-it
+- **THEN** only the Post-it moves
+
+#### Scenario: A contained shape moves without its container
+- **WHEN** a Turf holds a Crew bar and the user drags the Crew bar
+- **THEN** only the Crew bar moves, and the Turf stays in place
+
+#### Scenario: The Post-it is the only kind that can have no parent
+- **WHEN** the user creates a Post-it with its center inside a Crew that lies inside a Base
+- **THEN** the Post-it has no parent
+
+#### Scenario: Only the kinds that carry text open for editing
+- **WHEN** the user double clicks, in turn, the outline of a Base, a Turf, a Crew, a Forum, an avatar, a post-it and a free text
+- **THEN** each of them opens for editing, since every kind of the table now carries text
+
+#### Scenario: A new kind needs no new rule
+- **WHEN** the user creates a Capability Crew inside a Base, selects it, and drags it
+- **THEN** it is selected and moved like a Value Stream Crew, and it moves with the Base
+
+#### Scenario: A Turf type is a row like the old Turf
+- **WHEN** the user creates a House Turf inside a Base, selects it, and drags it
+- **THEN** it is selected and moved like the old Turf, and it moves with the Base
+
+#### Scenario: The avatar is a new kind with no new rule
+- **WHEN** the user creates an avatar inside a Base, selects it, and drags it
+- **THEN** it is selected and moved like a Crew, and it moves with the Base
+
+#### Scenario: Each avatar kind is a row like the first
+- **WHEN** the user creates the avatar of each of the four avatar kinds inside a Base, selects each in turn and drags it
+- **THEN** each is selected and moved like the first, and each moves with the Base
+
+#### Scenario: The free text follows the two layout modes of its definition
+- **WHEN** the user creates a free text and types a word, then drags its bottom handle
+- **THEN** the first drawing uses the fixed font size of 16 with the height of the wrapped text, and the second uses a fitted font size between 8 and 72, as the definition of the kind says
+
+#### Scenario: Only a kind whose definition says so draws a marker
+- **WHEN** the user shrinks a Base, a Turf, a Crew, a Forum, an avatar, a Post-it, a free text and a star under 96 on both sides
+- **THEN** the Base alone is drawn as a marker, and the seven other shapes keep the drawing of their kind
+
+#### Scenario: A star is a contained shape that contains nothing and is hit on its whole surface
+- **WHEN** the user creates a Base, a Crew bar inside it and a star on the Crew bar, drags the star and then drags the Crew bar
+- **THEN** the star moves alone when it is dragged and with the Crew bar when the Crew bar is dragged, and nothing dropped on the star becomes its member
+
+#### Scenario: A star is the only kind whose box stays square
+- **WHEN** the user resizes, in turn, a Crew bar, a Post-it and a star with the same corner handle drag
+- **THEN** the Crew bar and the Post-it take the box asked and the star stays a square
+
+#### Scenario: A lifecycle badge is a contained shape that contains nothing and is hit on its whole surface
+- **WHEN** the user creates a Base, a Crew bar inside it and a lifecycle badge on the Crew bar, drags the badge and then drags the Crew bar
+- **THEN** the badge moves alone when it is dragged and with the Crew bar when the Crew bar is dragged, and nothing dropped on the badge becomes its member
+
+#### Scenario: A lifecycle badge keeps its box square like a star
+- **WHEN** the user resizes a lifecycle badge with a corner handle drag
+- **THEN** the badge stays a square, as a star does
+
+#### Scenario: Only the lifecycle badge carries a number
+- **WHEN** the user creates a lifecycle badge and a Maintenance star, saves the document and reads `document.json`
+- **THEN** the badge holds a number and the star holds none
+
+#### Scenario: A teaming option is a contained shape that contains nothing and is hit on its whole surface
+- **WHEN** the user creates a Base, a Crew bar inside it and a Steady Team on the Crew bar, drags the stamp and then drags the Crew bar
+- **THEN** the stamp moves alone when it is dragged and with the Crew bar when the Crew bar is dragged, and nothing dropped on the stamp becomes its member
+
+#### Scenario: A teaming option keeps its box at two to one
+- **WHEN** the user resizes a Steady Team with a corner handle drag
+- **THEN** the stamp stays twice as wide as high, and it is not made a square as a star is
+
+### Requirement: Kinds are drawn from their definition
+
+The system SHALL draw a Base as an ellipse outline, in the color of the fill that its shape carries when it has one and with no fill when it has none, whose outline pattern is the one of its type (see `unfix-shapes`); a Crew as a rounded rectangle with the solid fill of its type and a black outline (V2, V3 in `unfix/02-lire-le-schema.md`); a Forum as a white rounded card with a black inner line and an outer rim in the color of its type (V7); a Turf as a rectangle with square corners, the fill `#d9d9d9` and the border `#bfbfbf`, whatever its type and its pictogram; a Post-it as a rectangle with square corners, drawn in the fill of its shape when it holds one (see `post-it`) and otherwise in the fill `#fff3a0` of its kind with the border `#d9c24a`, its border being a tone of the fill it draws that is slightly darker than it; a star as an 8-point star filled with the colour of its kind, outlined in black, with its letter in white centred on it (A1 in `unfix/02-lire-le-schema.md`; see `investment-stars`), a lifecycle badge as a dark disc with its number in white and, for the numbers 1 to 10, a small round icon touching its edge (A3 to A5 in `unfix/02-lire-le-schema.md`; see `lifecycle-badges`), a teaming option as a circle outline, plain or dashed, with four black dots inside and two arrows, long or short, one on each side (cards 111 to 114, section 3 of `unfix/07-annotations-du-schema.md`; see `teaming-options`), and a free text as its text alone, with no filled surface and no outline, so that only the text and the selection outline are visible. A Base whose box is under the threshold of its definition SHALL be drawn as the marker of `base-marker` instead of as this ellipse, and SHALL be drawn as the ellipse again as soon as its box reaches the threshold on both sides. The fill of a Base is not part of its definition: it belongs to the shape, so that two Bases of one type may carry different fills, and a kind whose definition gives no fill stays an outline. The fill of a Post-it brings the two together: its kind gives the default color and the border of that color, and a fill held by the shape replaces both, so that two Post-its of the board may carry different colors. The pictogram and the label of a shape are drawn on it (see `shape-icons`). The Post-it and the free text are not unFIX symbols: their colors are a placeholder of the editor and `unfix/` does not define them. Shapes SHALL be drawn in paint order, which the document holds, except a marker, which SHALL be drawn at the place its effective layer gives it (see `base-marker`).
+
+#### Scenario: A Base is an outline
+- **WHEN** a Base is shown
+- **THEN** it is drawn as an ellipse with a black outline and no fill
+
+#### Scenario: A Base is drawn with the fill of its shape
+- **WHEN** two Strongly Aligned Bases are shown, one with the fill `#a6a6a6` and one with no fill
+- **THEN** the first is drawn with its inside filled and the second with no fill, and both keep the long dashes of their type
+
+#### Scenario: A Crew bar is a filled rounded rectangle
+- **WHEN** a Crew bar, which is the Value Stream Crew, is shown
+- **THEN** it is drawn as a rounded rectangle filled with `#fad45a` and outlined in black
+
+#### Scenario: A Forum is a white card with a double outline
+- **WHEN** a Market Forum is shown
+- **THEN** it is drawn white, with a black inner line and an outer rim `#bbe4fd`
+
+#### Scenario: A Turf is a grey band
+- **WHEN** a Turf is shown
+- **THEN** it is drawn as a rectangle with square corners filled with `#d9d9d9` and bordered with `#bfbfbf`
+
+#### Scenario: Every Turf type is drawn by the same figure
+- **WHEN** one Turf of each of the four types is shown
+- **THEN** each is a rectangle with square corners filled with `#d9d9d9` and bordered with `#bfbfbf`, and only their pictograms differ
+
+#### Scenario: A post-it is a pale yellow square
+- **WHEN** a post-it is shown
+- **THEN** it is drawn as a rectangle with square corners filled with `#fff3a0` and bordered with `#d9c24a`
+
+#### Scenario: A Post-it is drawn with the fill of its shape
+- **WHEN** two Post-its are shown, one with the fill `#ffd1dc` and one with no fill
+- **THEN** the first is drawn `#ffd1dc` with a border darker than it, and the second is drawn `#fff3a0` with the border `#d9c24a` of its kind
+
+#### Scenario: A free text is its text alone
+- **WHEN** a free text holding "Plan" is shown, selected and then deselected
+- **THEN** only the text is drawn around the box when it is not selected, and only the text and the selection outline when it is
+
+#### Scenario: A Base under the threshold is drawn as its marker
+- **WHEN** a 40 by 40 Strongly Aligned Base is shown
+- **THEN** it is drawn as a ring with long dashes, a house inside and its name below, and not as a filled ellipse with a label at the top
+
+#### Scenario: A star is an 8-point star with a white letter
+- **WHEN** an Improvement star is shown
+- **THEN** it is drawn as an 8-point star filled with `#c29506` and outlined in black, with a white letter I centred on it, and not as a rectangle or an ellipse
+
+#### Scenario: A lifecycle badge is a disc with a white number
+- **WHEN** a lifecycle badge of the number 4 is shown
+- **THEN** it is drawn as a disc filled with `#033d61` with a white 4 centred on it and a small round icon touching its edge, and not as a rectangle or a star
+
+#### Scenario: A teaming option is a circle with dots and two arrows
+- **WHEN** a Dynamic Team is shown
+- **THEN** it is drawn as a circle with a dashed outline, four black dots inside and two long arrows, one on each side, and not as a rectangle, a star or a disc with a number
+
+### Requirement: Created shapes have the default size of their kind
+
+The system SHALL create each kind at the default size of its definition, taken from the proportions of the kit (`unfix/02-lire-le-schema.md`) where the kit defines them: a Base 416 by 400 document units (about 1.04 to 1), a Crew bar 452 by 44, and a Turf of any type 393 by 112. A star and a lifecycle badge, which the kit does not define either, SHALL be created at 28 by 28, and a teaming option at 56 by 28. A Post-it, which the kit does not define, SHALL be created at 200 by 200. A free text, which the kit does not define either, SHALL be created 200 wide and one line high: 20.8 document units, the font size of 16 with a line height of 1.3.
+
+#### Scenario: A Base is created at its default size
+- **WHEN** the user creates a Base
+- **THEN** its width is 416 and its height is 400
+
+#### Scenario: A Crew bar is created at its default size
+- **WHEN** the user creates a Crew bar
+- **THEN** its width is 452 and its height is 44
+
+#### Scenario: A Turf is created at its default size
+- **WHEN** the user creates a Turf
+- **THEN** its width is 393 and its height is 112
+
+#### Scenario: Every Turf type has the same default size
+- **WHEN** the user creates a Turf of each of the four types
+- **THEN** each is 393 wide and 112 high
+
+#### Scenario: A post-it is created at its default size
+- **WHEN** the user creates a post-it
+- **THEN** its width is 200 and its height is 200
+
+#### Scenario: A free text is created one line high
+- **WHEN** the user creates a free text
+- **THEN** its width is 200 and its height is 20.8
+
+#### Scenario: A star is created at its default size
+- **WHEN** the user creates a star of any of the four kinds
+- **THEN** its width is 28 and its height is 28
+
+#### Scenario: A lifecycle badge is created at its default size
+- **WHEN** the user creates a lifecycle badge
+- **THEN** its width is 28 and its height is 28
+
+#### Scenario: A teaming option is created at its default size
+- **WHEN** the user creates a teaming option of any of the four kinds
+- **THEN** its width is 56 and its height is 28
+
+### Requirement: A definition says whether a kind is a Crew or a Forum for the carrying rule
+
+The system SHALL hold, in the role of the definition of every kind, whether the kind is a Crew or a Forum for the carrying rule, that is a kind that neither carries a Crew or a Forum nor is carried by one: the seven Crews and the ten Forums SHALL say so, and the four Bases, the four Turf types, the old Turf kind, the four avatars, the four stars, the lifecycle badge, the four teaming options, the Post-it and the free text SHALL not. The rule "A Crew or a Forum leaves the Crews and Forums it holds in place" of `board-interaction` SHALL read this property of the role and SHALL NOT read the key or the name of a kind, so that a new kind of that class is a new row of the table and no change to a rule. The property is data of the table: it SHALL NOT be written in a document or in a file.
+
+#### Scenario: Every Crew and every Forum says it
+- **WHEN** the board is opened
+- **THEN** the definitions of the seven Crews and of the ten Forums carry the property, and no other of the 41 definitions does
+
+#### Scenario: A kind of the class leaves its inner Crews in place
+- **WHEN** a Forum of the table is dragged over a Crew bar it holds
+- **THEN** the Crew bar has not moved, whichever of the ten Forums it is
+
+#### Scenario: The property is not in the file
+- **WHEN** a document that holds a Crew bar and a Forum is saved and opened
+- **THEN** the document of the new window holds the same shapes and the same fields as before, and no field says that a kind is a Crew or a Forum

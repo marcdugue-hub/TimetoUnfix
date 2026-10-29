@@ -36,6 +36,13 @@ impl Editor {
         self.change_kind(Family::Annotation, false, KindId::new(&kind));
     }
 
+    /// Changes the kind of the only selected Teaming Option stamp, in place, when the wanted kind is
+    /// one of the four team kinds (teaming-options, design D5): the id, the place, the size and the
+    /// parent stay, and only the kind changes.
+    pub(super) fn set_team_kind(&mut self, kind: String) {
+        self.change_kind(Family::Teaming, false, KindId::new(&kind));
+    }
+
     /// Changes the number of a lifecycle badge, in place (lifecycle-badges, design D3): the id, the
     /// place in the paint order, the box and the parent stay, and only the number changes, as one
     /// history entry. Nothing for a shape whose kind is not `numbered`, for 0, for a gesture in

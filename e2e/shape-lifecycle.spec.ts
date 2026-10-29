@@ -14,6 +14,7 @@ import {
 	leftOf,
 	make,
 	makeStar,
+	makeTeam,
 	makeTurf,
 	moveTo,
 	openEditor,
@@ -288,6 +289,85 @@ test.describe('Created shapes take their place in the paint order', () => {
 		expect(await readShape(page, 'S')).toMatchObject({ x: moved.x, y: moved.y })
 	})
 
+	test('A team stamp goes in front of existing Crews', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				bar('v', undefined, 100, 100, 200, 40),
+				{ id: 'k', kind: 'crewCapability', x: 400, y: 100, w: 136, h: 128 },
+			],
+		})
+		await createShape(page, 'teamSteady', { x: 800, y: 500 })
+		expect(await kindsInOrder(page)).toEqual(['crewBar', 'crewCapability', 'teamSteady'])
+	})
+
+	test('A Crew created later stays behind a team stamp', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 't', kind: 'teamSteady', x: 100, y: 100, w: 56, h: 28 }],
+		})
+		await createShape(page, 'crewCapability', { x: 800, y: 500 })
+		expect(await kindsInOrder(page)).toEqual(['crewCapability', 'teamSteady'])
+	})
+
+	test('A team stamp created on a Crew takes it for parent', async ({ page }) => {
+		await seed(page, {
+			shapes: [base('A', 100, 100, 600, 400), bar('C', 'A', 150, 200, 452, 44)],
+			settings: { nonOverlap: true, guides: false },
+		})
+		await createShape(page, 'teamSteady', { x: 400, y: 222 })
+		const made = (await readShapes(page)).find((s) => s.kind === 'teamSteady')
+		expect(made?.parent).toBe('C')
+		const before = made?.x ?? 0
+		await drag(page, { x: 200, y: 222 }, { x: 260, y: 222 })
+		const moved = (await readShapes(page)).find((s) => s.kind === 'teamSteady')
+		expect(moved?.x).toBe(before + 60)
+	})
+
+	test('A shape created over a team stamp belongs to the container below', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 600, 400),
+				bar('C', 'A', 150, 200, 452, 44),
+				{ id: 'S', kind: 'teamSteady', parent: 'C', x: 372, y: 208, w: 56, h: 28 },
+			],
+			settings: { nonOverlap: true, guides: false },
+		})
+		await createShape(page, 'avatar', { x: 400, y: 222 })
+		const made = (await readShapes(page)).find((s) => s.kind === 'avatar')
+		expect(made?.parent).toBe('C')
+	})
+
+	test('A team stamp dropped on a Crew bar changes its parent', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 600, 400),
+				bar('C', 'A', 150, 200, 452, 44),
+				{ id: 'S', kind: 'teamSteady', parent: 'A', x: 500, y: 350, w: 56, h: 28 },
+			],
+			settings: { nonOverlap: false, guides: false },
+		})
+		expect((await readShape(page, 'S')).parent).toBe('A')
+		await drag(page, { x: 528, y: 364 }, { x: 400, y: 222 })
+		expect((await readShape(page, 'S')).parent).toBe('C')
+		const before = await readShape(page, 'S')
+		await drag(page, { x: 170, y: 222 }, { x: 230, y: 222 })
+		expect((await readShape(page, 'S')).x).toBe(before.x + 60)
+	})
+
+	test('A team stamp dragged off a Crew bar leaves it', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				bar('C', undefined, 100, 100, 452, 44),
+				{ id: 'S', kind: 'teamSteady', parent: 'C', x: 300, y: 108, w: 56, h: 28 },
+			],
+			settings: { nonOverlap: false, guides: false },
+		})
+		await drag(page, { x: 328, y: 122 }, { x: 800, y: 500 })
+		expect((await readShape(page, 'S')).parent ?? null).toBeNull()
+		const moved = await readShape(page, 'S')
+		await drag(page, { x: 120, y: 122 }, { x: 180, y: 122 })
+		expect(await readShape(page, 'S')).toMatchObject({ x: moved.x, y: moved.y })
+	})
+
 	test('A Crew created later stays behind a star', async ({ page }) => {
 		await seed(page, {
 			shapes: [{ id: 's', kind: 'starMaintenance', x: 100, y: 100, w: 28, h: 28 }],
@@ -392,6 +472,13 @@ test.describe('Created shapes have the default size of their kind', () => {
 	test('A lifecycle badge is created at its default size', async ({ page }) => {
 		const id = await make(page, 'lifecycleBadge', { x: 500, y: 400 })
 		expect(await readShape(page, id)).toMatchObject({ kind: 'lifecycleBadge', w: 28, h: 28 })
+	})
+
+	test('A teaming option is created at its default size', async ({ page }) => {
+		for (const [i, kind] of ['teamSteady', 'teamDynamic', 'teamMission', 'teamLiquid'].entries()) {
+			const id = await makeTeam(page, kind, { x: 500 + i * 100, y: 400 })
+			expect(await readShape(page, id), kind).toMatchObject({ kind, w: 56, h: 28 })
+		}
 	})
 
 	test('Every Turf type has the same default size', async ({ page }) => {

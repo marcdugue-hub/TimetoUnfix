@@ -9,6 +9,7 @@ import {
 	eventLog,
 	makeBadge,
 	makeStar,
+	makeTeam,
 	openEditor,
 	openFile,
 	readAssets,
@@ -21,6 +22,7 @@ import {
 	seedAsset,
 	setBadgeNumber,
 	sha256,
+	teamFigure,
 	toScreen,
 } from './helpers'
 
@@ -34,6 +36,17 @@ test.describe('Helpers', () => {
 		for (const kind of ['starMaintenance', 'starDisruption'] as const) {
 			const id = await makeStar(page, kind, { x: 700, y: 500 })
 			expect(await readShape(page, id)).toMatchObject({ kind, w: 28, h: 28 })
+		}
+	})
+
+	test('makeTeam creates the kind it is asked for', async ({ page }) => {
+		for (const [kind, dashed, arrows] of [
+			['teamSteady', false, [17.5, 17.5]],
+			['teamLiquid', true, [7, 7]],
+		] as const) {
+			const id = await makeTeam(page, kind, { x: 700, y: 500 })
+			expect(await readShape(page, id)).toMatchObject({ kind, w: 56, h: 28 })
+			expect(await teamFigure(page, id)).toMatchObject({ dashed, arrows: [...arrows], dots: 4 })
 		}
 	})
 

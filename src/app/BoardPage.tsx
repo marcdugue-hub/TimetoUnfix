@@ -15,6 +15,7 @@ import {
 	type EditSession,
 	type ShapeSession,
 	type StarSession,
+	type TeamSession,
 	type TextSession,
 } from './board/gateway'
 import { CompositionPalette } from './CompositionPalette'
@@ -28,6 +29,7 @@ import { PropertiesDialog } from './properties/PropertiesDialog'
 import { ShapeToolbar } from './ShapeToolbar'
 import { StarToolbar } from './StarToolbar'
 import { starterDocument } from './starter'
+import { TeamToolbar } from './TeamToolbar'
 import { Toolbar } from './Toolbar'
 import type { TextCodec } from './text/layout'
 import { TextToolbar } from './text/TextToolbar'
@@ -61,6 +63,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	const [base, setBase] = useState<BaseSession | null>(null)
 	const [starToolbar, setStarToolbar] = useState<StarSession | null>(null)
 	const [badgeToolbar, setBadgeToolbar] = useState<BadgeSession | null>(null)
+	const [teamToolbar, setTeamToolbar] = useState<TeamSession | null>(null)
 	const [stages, setStages] = useState<readonly Stage[]>([])
 	const [shapeToolbar, setShapeToolbar] = useState<ShapeSession | null>(null)
 	const [textToolbar, setTextToolbar] = useState<TextSession | null>(null)
@@ -205,6 +208,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				setBase(s.base)
 				setStarToolbar(s.star)
 				setBadgeToolbar(s.badge)
+				setTeamToolbar(s.team)
 				setShapeToolbar(s.shape)
 				setTextToolbar(s.text)
 				setComposition(s.composition)
@@ -366,6 +370,15 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						definitions={definitions}
 						t={t}
 						onKind={(kind) => gateway.current?.setStarKind(kind)}
+					/>
+				)}
+				{teamToolbar && (
+					<TeamToolbar
+						key={teamToolbar.id}
+						session={teamToolbar}
+						definitions={definitions}
+						t={t}
+						onKind={(kind) => gateway.current?.setTeamKind(kind)}
 					/>
 				)}
 				{badgeToolbar && (

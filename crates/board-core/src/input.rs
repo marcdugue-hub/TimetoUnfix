@@ -202,6 +202,12 @@ pub enum Input {
     /// already has.
     #[serde(rename_all = "camelCase")]
     SetStarKind { kind: String, t: f64 },
+    /// The type of the only selected Teaming Option stamp (spec `teaming-options`, design D5): a key
+    /// of the four team kinds. It changes the kind in place, as one history entry; nothing for
+    /// another kind, for two shapes, for a gesture in progress, or for the type the stamp already
+    /// has.
+    #[serde(rename_all = "camelCase")]
+    SetTeamKind { kind: String, t: f64 },
     /// The number of a lifecycle badge (spec `lifecycle-badges`, design D3): the shape keeps its id,
     /// its place, its size and its parent, and only its number changes, as one history entry.
     /// Nothing for a shape that is not a badge, for 0, for a gesture in progress, or for the number

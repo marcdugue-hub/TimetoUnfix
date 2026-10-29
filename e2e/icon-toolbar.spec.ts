@@ -56,6 +56,7 @@ const KINDS = [
 	'avatarLead',
 	'starMaintenance',
 	'lifecycleBadge',
+	'teamSteady',
 ]
 
 /** The ten Forum tiles and the four Avatar tiles, by their place in `KINDS`. */
@@ -69,7 +70,7 @@ const GROUPS = [
 	['palette-group-crew', 7],
 	['palette-group-note', 2],
 	['palette-group-person', 4],
-	['palette-group-annotation', 2],
+	['palette-group-annotation', 3],
 ] as const
 
 const tile = (page: Page, kind: string) => page.getByTestId(`palette-${kind}`)
@@ -134,9 +135,9 @@ test.describe('The toolbar shows icons, not text', () => {
 			.locator('[data-testid="toolbar"] button, [data-testid="palette"] button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label') ?? ''))
 		// New, Open, Save, Save As, Properties, the language control, the seven switches and the
-		// Help button; the 27 shape tiles (change `document-properties`: Properties joins the File
+		// Help button; the 28 shape tiles (change `document-properties`: Properties joins the File
 		// group after Save; change `save-as-button`: Save As sits between them).
-		expect(names).toHaveLength(14 + 27)
+		expect(names).toHaveLength(14 + 28)
 		expect(names.every((n) => n.trim() !== '')).toBe(true)
 		await expect(page.getByRole('button', { name: 'New', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Open', exact: true })).toBeVisible()
@@ -144,8 +145,8 @@ test.describe('The toolbar shows icons, not text', () => {
 		await expect(page.getByRole('button', { name: 'Save As', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Properties', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Help', exact: true })).toBeVisible()
-		await expect(paletteButtons(page)).toHaveCount(27)
-		expect(await tiles(page).count()).toBe(27)
+		await expect(paletteButtons(page)).toHaveCount(28)
+		expect(await tiles(page).count()).toBe(28)
 		const switches = page.getByRole('switch')
 		await expect(switches).toHaveCount(7)
 		const labels = await switches.evaluateAll((nodes) =>
@@ -500,9 +501,9 @@ test.describe('The palette is a side panel of tiles grouped by family', () => {
 	})
 
 	test('The palette holds no laser pointer tile', async ({ page }) => {
-		// The 27 shape tiles and nothing else: the laser pointer is a page mode, not a kind.
-		await expect(tiles(page)).toHaveCount(27)
-		await expect(paletteButtons(page)).toHaveCount(27)
+		// The 28 shape tiles and nothing else: the laser pointer is a page mode, not a kind.
+		await expect(tiles(page)).toHaveCount(28)
+		await expect(paletteButtons(page)).toHaveCount(28)
 		await expect(page.getByTestId('palette').locator('[data-laser-tile]')).toHaveCount(0)
 		await expect(page.getByTestId('palette-group-laser')).toHaveCount(0)
 		const names = await paletteButtons(page).evaluateAll((nodes) =>
@@ -574,11 +575,13 @@ test.describe('The palette is a side panel of tiles grouped by family', () => {
 		expect(groups.at(-1)).toBe('palette-group-annotation')
 		expect(groups.at(-2)).toBe('palette-group-person')
 		const buttons = page.getByTestId('palette-group-annotation').locator('button')
-		await expect(buttons).toHaveCount(2)
+		await expect(buttons).toHaveCount(3)
 		await expect(buttons.first()).toHaveAttribute('data-testid', 'palette-starMaintenance')
 		await expect(buttons.first()).toHaveAttribute('aria-label', 'Maintenance star')
 		await expect(buttons.nth(1)).toHaveAttribute('data-testid', 'palette-lifecycleBadge')
 		await expect(buttons.nth(1)).toHaveAttribute('aria-label', 'Lifecycle badge')
+		await expect(buttons.nth(2)).toHaveAttribute('data-testid', 'palette-teamSteady')
+		await expect(buttons.nth(2)).toHaveAttribute('aria-label', 'Steady Team')
 	})
 
 	test('The Annotations tile arms the star tool', async ({ page }) => {
@@ -589,6 +592,11 @@ test.describe('The palette is a side panel of tiles grouped by family', () => {
 	test('The lifecycle badge tile arms the badge tool', async ({ page }) => {
 		await page.getByTestId('palette-group-annotation').locator('button').nth(1).click()
 		expect(await pressedTools(page)).toEqual(['lifecycleBadge'])
+	})
+
+	test('The Steady Team tile arms the team tool', async ({ page }) => {
+		await page.getByTestId('palette-group-annotation').locator('button').nth(2).click()
+		expect(await pressedTools(page)).toEqual(['teamSteady'])
 	})
 
 	test('The avatar tile arms the avatar tool', async ({ page }) => {
@@ -653,7 +661,7 @@ test.describe('A tile looks like the shape it creates', () => {
 			'turf-team-of-teams',
 		)
 		// No other Turf type has a tile.
-		await expect(tiles(page)).toHaveCount(27)
+		await expect(tiles(page)).toHaveCount(28)
 		for (const kind of ['turf', 'turfHouse', 'turfProductArea', 'turfBusinessUnit']) {
 			await expect(tile(page, kind), kind).toHaveCount(0)
 		}
@@ -685,6 +693,24 @@ test.describe('A tile looks like the shape it creates', () => {
 		expect(((await tile(page, 'starMaintenance').innerText()) ?? '').trim()).toBe('')
 		await expect(tile(page, 'starMaintenance').locator('[data-part="icon-disc"]')).toHaveCount(0)
 		await expect(tile(page, 'starMaintenance').locator('[data-part="body"]')).toHaveCount(0)
+	})
+
+	test('The Steady Team tile shows its circle and arrows', async ({ page }) => {
+		const team = tile(page, 'teamSteady')
+		const circle = team.locator('[data-part="team-circle"]')
+		await expect(circle).toHaveAttribute('data-dashed', 'false')
+		await expect(team.locator('[data-part="team-dot"]')).toHaveCount(4)
+		const arrows = team.locator('[data-part="team-arrow"]')
+		await expect(arrows).toHaveCount(2)
+		const lengths = await arrows.evaluateAll((nodes) =>
+			nodes.map((n) => Number(n.getAttribute('data-length'))),
+		)
+		// Long arrows: from the circle to the edge of the drawing, the same on both sides.
+		expect(lengths[0]).toBeCloseTo(lengths[1] ?? Number.NaN, 9)
+		expect(lengths[0]).toBeGreaterThan(0.5 * Number(await circle.getAttribute('r')))
+		// No text, no pictogram and no disc.
+		expect(((await team.innerText()) ?? '').trim()).toBe('')
+		await expect(team.locator('[data-part="icon"], [data-part="icon-disc"]')).toHaveCount(0)
 	})
 
 	test('The lifecycle badge tile shows the first stage', async ({ page }) => {
@@ -1069,7 +1095,7 @@ test.describe('The Text tile shows lines on a transparent square', () => {
 		const keys = await tiles(page).evaluateAll((nodes) =>
 			nodes.map((n) => n.getAttribute('data-testid')?.replace('palette-', '') ?? ''),
 		)
-		expect(keys).toHaveLength(27)
+		expect(keys).toHaveLength(28)
 		expect(keys.indexOf('text')).toBe(keys.indexOf('postIt') + 1)
 		await expect(page.getByTestId('palette-group-note').locator('button')).toHaveCount(2)
 	})
@@ -1153,6 +1179,7 @@ test.describe('A palette tile shows the default disc of its kind', () => {
 			'text',
 			'starMaintenance',
 			'lifecycleBadge',
+			'teamSteady',
 		]) {
 			await expect(tile(page, kind).locator('[data-part="icon-disc"]'), kind).toHaveCount(0)
 		}
