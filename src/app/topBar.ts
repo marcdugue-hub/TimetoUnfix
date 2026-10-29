@@ -52,6 +52,8 @@ export const FILE_COMMANDS: readonly FileCommand[] = [
 	{ id: 'new-button', label: 'toolbar.new', icon: 'ui-new' },
 	{ id: 'open-button', label: 'toolbar.open', icon: 'ui-open' },
 	{ id: 'save-button', label: 'toolbar.save', icon: 'ui-save' },
+	// The Save As command (change `save-as-button`, design D1) runs the command of Cmd/Ctrl+Shift+S.
+	{ id: 'save-as-button', label: 'toolbar.saveAs', icon: 'ui-save-as' },
 	// The Properties command (change `document-properties`, design D8) opens the dialog of the
 	// document's title, author and description; the later commands join after it.
 	{ id: 'properties-button', label: 'toolbar.properties', icon: 'ui-properties' },

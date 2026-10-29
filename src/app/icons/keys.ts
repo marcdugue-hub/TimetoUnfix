@@ -11,6 +11,7 @@ export const UI_ICON_KEYS = [
 	'ui-laser',
 	'ui-open',
 	'ui-save',
+	'ui-save-as',
 	'ui-language',
 	'ui-base-rule-on',
 	'ui-base-rule-off',
