@@ -270,7 +270,7 @@ pub fn resized_with(
     let limits = Limits {
         min_w,
         min_h,
-        square: false,
+        ratio: None,
     };
     let mut next = resize_rect(rect, handle, delta, false, false, limits);
     if below(shape) {

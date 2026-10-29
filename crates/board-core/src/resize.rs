@@ -70,13 +70,14 @@ impl Rect {
     }
 }
 
-/// The limits of a resize: the smallest width and height the box may have, and whether the box
-/// stays a square (a star, investment-stars design D3).
+/// The limits of a resize: the smallest width and height the box may have, and the ratio, width
+/// over height, that the box keeps (1 for a star, investment-stars design D3; 2 for a team stamp,
+/// teaming-options design D3), or `None` for a free box.
 #[derive(Debug, Clone, Copy)]
 pub struct Limits {
     pub min_w: f64,
     pub min_h: f64,
-    pub square: bool,
+    pub ratio: Option<f64>,
 }
 
 /// The box after dragging `handle` of `start` by `delta` (document units), with the modifiers.
@@ -84,8 +85,8 @@ pub struct Limits {
 /// - The opposite corner or edge stays where it is; with `alt` the center does.
 /// - With `shift` on a corner the ratio of `start` is kept and the dragged corner follows the
 ///   pointer projected on the diagonal. Shift does nothing on an edge.
-/// - With `limits.square` the box stays a square, with or without Shift: a corner follows the
-///   diagonal, an edge gives the side on its axis and the other axis grows equally on both sides
+/// - With `limits.ratio` the box keeps that ratio, with or without Shift: a corner follows the
+///   diagonal, an edge gives the size on its axis and the other axis grows equally on both sides
 ///   of its centre.
 /// - The size never goes below the limits and the box never flips: the dragged side stops.
 pub fn resized(
@@ -98,9 +99,9 @@ pub fn resized(
 ) -> Rect {
     let (sx, sy) = handle.sides();
     let factor = if alt { 2.0 } else { 1.0 };
-    let (w, h) = if limits.square {
-        let side = squared(start, handle, delta, alt, limits);
-        (side, side)
+    let (w, h) = if let Some(ratio) = limits.ratio {
+        let w = ratio_width(start, handle, delta, alt, limits, ratio);
+        (w, w / ratio)
     } else if shift && handle.is_corner() && start.w > 0.0 && start.h > 0.0 {
         // The diagonal from the anchor (the opposite corner, or the center) to the dragged corner.
         let half = if alt { 0.5 } else { 1.0 };
@@ -117,8 +118,8 @@ pub fn resized(
         )
     };
     let place = |origin: f64, size_before: f64, size: f64, side: f64| {
-        if alt || (limits.square && side == 0.0) {
-            // About the centre: Alt, or the axis an edge handle does not drag on a square.
+        if alt || (limits.ratio.is_some() && side == 0.0) {
+            // About the centre: Alt, or the axis an edge handle does not drag on a kept ratio.
             origin + size_before / 2.0 - size / 2.0
         } else if side < 0.0 {
             origin + size_before - size
@@ -134,30 +135,40 @@ pub fn resized(
     }
 }
 
-/// The side a square takes: along the diagonal for a corner, on the axis of the handle for an
-/// edge (with Alt the movement counts twice, about the centre), never under the larger minimum.
-fn squared(start: Rect, handle: Handle, delta: Pt, alt: bool, limits: Limits) -> f64 {
+/// The width a box of the ratio takes: along the diagonal for a corner, on the axis of the handle
+/// for an edge (with Alt the movement counts twice, about the centre), never under the larger
+/// minimum once both are read in the ratio. The height is the width over the ratio.
+fn ratio_width(
+    start: Rect,
+    handle: Handle,
+    delta: Pt,
+    alt: bool,
+    limits: Limits,
+    ratio: f64,
+) -> f64 {
     let (sx, sy) = handle.sides();
-    let floor = limits.min_w.max(limits.min_h);
-    // A box that is not a square (a file written by hand) starts from the mean of its sides.
-    let base = (start.w + start.h) / 2.0;
+    let floor_w = limits.min_w.max(limits.min_h * ratio);
     if handle.is_corner() {
-        if base <= 0.0 {
-            return floor;
+        // A box that is not at the ratio (a file written by hand) starts from the mean of its
+        // sides read in the ratio.
+        let base_h = (start.w / ratio + start.h) / 2.0;
+        let base_w = base_h * ratio;
+        if base_h <= 0.0 {
+            return floor_w;
         }
         let half = if alt { 0.5 } else { 1.0 };
-        let (dx, dy) = (sx * base * half, sy * base * half);
+        let (dx, dy) = (sx * base_w * half, sy * base_h * half);
         let (ux, uy) = (dx + delta.x, dy + delta.y);
         let along = (ux * dx + uy * dy) / (dx * dx + dy * dy);
-        (base * along).max(floor)
+        (base_w * along).max(floor_w)
     } else {
         let factor = if alt { 2.0 } else { 1.0 };
         let asked = if sx != 0.0 {
             start.w + sx * delta.x * factor
         } else {
-            start.h + sy * delta.y * factor
+            (start.h + sy * delta.y * factor) * ratio
         };
-        asked.max(floor)
+        asked.max(floor_w)
     }
 }
 
@@ -237,13 +248,25 @@ mod tests {
     const FREE: Limits = Limits {
         min_w: 60.0,
         min_h: 60.0,
-        square: false,
+        ratio: None,
     };
     /// The limits of a star: a square that stops at 16 by 16 (investment-stars, design D3).
     const SQUARE: Limits = Limits {
         min_w: 16.0,
         min_h: 16.0,
-        square: true,
+        ratio: Some(1.0),
+    };
+    /// The limits of a team stamp: two to one, stopping at 32 by 16 (teaming-options, design D3).
+    const TWO_TO_ONE: Limits = Limits {
+        min_w: 32.0,
+        min_h: 16.0,
+        ratio: Some(2.0),
+    };
+    const TEAM: Rect = Rect {
+        x: 100.0,
+        y: 100.0,
+        w: 56.0,
+        h: 28.0,
     };
     const STAR: Rect = Rect {
         x: 100.0,
@@ -377,6 +400,80 @@ mod tests {
             assert_eq!(
                 resized(STAR, handle, delta, true, false, SQUARE),
                 resized(STAR, handle, delta, false, false, SQUARE),
+                "{handle:?}"
+            );
+        }
+    }
+
+    // ------------------------------------------------------ two to one (teaming-options)
+
+    #[test]
+    fn a_two_to_one_corner_follows_the_diagonal() {
+        // 40 right and 10 down: the projection on the diagonal (56, 28) is 6440 / 3920 = 1.643.
+        let r = resized(TEAM, Handle::Br, pt(40.0, 10.0), false, false, TWO_TO_ONE);
+        assert!((r.w - 56.0 * 6440.0 / 3920.0).abs() < 1e-9, "{r:?}");
+        assert!((r.w / r.h - 2.0).abs() < 1e-12, "{r:?}");
+        assert_eq!((r.x, r.y), (100.0, 100.0), "the opposite corner stays");
+        // A top left corner keeps the bottom right corner in place.
+        let r = resized(TEAM, Handle::Tl, pt(-20.0, -4.0), false, false, TWO_TO_ONE);
+        assert!((r.w / r.h - 2.0).abs() < 1e-12, "{r:?}");
+        assert!((r.x + r.w - 156.0).abs() < 1e-9 && (r.y + r.h - 128.0).abs() < 1e-9);
+        // With Alt the centre stays.
+        let r = resized(TEAM, Handle::Br, pt(10.0, 5.0), false, true, TWO_TO_ONE);
+        assert!((r.w / r.h - 2.0).abs() < 1e-12, "{r:?}");
+        assert!((r.x + r.w / 2.0 - 128.0).abs() < 1e-9, "{r:?}");
+        assert!((r.y + r.h / 2.0 - 114.0).abs() < 1e-9, "{r:?}");
+    }
+
+    #[test]
+    fn a_two_to_one_side_grows_the_other_axis_on_both_sides() {
+        // The right edge 20 to the right: 76 by 38, the left edge and the vertical centre stay.
+        let r = resized(TEAM, Handle::R, pt(20.0, 7.0), false, false, TWO_TO_ONE);
+        assert_eq!((r.w, r.h), (76.0, 38.0));
+        assert_eq!(r.x, 100.0);
+        assert!((r.y + r.h / 2.0 - 114.0).abs() < 1e-12, "{r:?}");
+        // The bottom edge 10 down: 76 by 38, the top edge and the horizontal centre stay.
+        let r = resized(TEAM, Handle::B, pt(5.0, 10.0), false, false, TWO_TO_ONE);
+        assert_eq!((r.w, r.h), (76.0, 38.0));
+        assert_eq!(r.y, 100.0);
+        assert!((r.x + r.w / 2.0 - 128.0).abs() < 1e-12, "{r:?}");
+        // The left edge keeps the right edge; the top edge keeps the bottom one.
+        let r = resized(TEAM, Handle::L, pt(-20.0, 0.0), false, false, TWO_TO_ONE);
+        assert_eq!((r.w, r.h), (76.0, 38.0));
+        assert!((r.x + r.w - 156.0).abs() < 1e-12);
+        let r = resized(TEAM, Handle::T, pt(0.0, -10.0), false, false, TWO_TO_ONE);
+        assert_eq!((r.w, r.h), (76.0, 38.0));
+        assert!((r.y + r.h - 128.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_two_to_one_stops_at_its_minimum() {
+        let r = resized(
+            TEAM,
+            Handle::Br,
+            pt(-900.0, -900.0),
+            false,
+            false,
+            TWO_TO_ONE,
+        );
+        assert_eq!((r.w, r.h), (32.0, 16.0));
+        assert_eq!((r.x, r.y), (100.0, 100.0), "the top left corner stays");
+        let r = resized(TEAM, Handle::R, pt(-900.0, 0.0), false, false, TWO_TO_ONE);
+        assert_eq!((r.w, r.h), (32.0, 16.0));
+        assert_eq!(r.x, 100.0);
+        let r = resized(TEAM, Handle::B, pt(0.0, -900.0), false, false, TWO_TO_ONE);
+        assert_eq!((r.w, r.h), (32.0, 16.0));
+        assert_eq!(r.y, 100.0);
+        assert!((r.x + r.w / 2.0 - 128.0).abs() < 1e-12, "{r:?}");
+    }
+
+    #[test]
+    fn a_two_to_one_ignores_shift() {
+        for handle in [Handle::Br, Handle::Tl, Handle::R, Handle::T] {
+            let delta = pt(33.0, -17.0);
+            assert_eq!(
+                resized(TEAM, handle, delta, true, false, TWO_TO_ONE),
+                resized(TEAM, handle, delta, false, false, TWO_TO_ONE),
                 "{handle:?}"
             );
         }

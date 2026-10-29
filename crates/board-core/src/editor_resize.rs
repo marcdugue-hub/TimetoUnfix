@@ -54,26 +54,26 @@ fn rect_of(s: &Shape) -> Rect {
 /// The box a shape a container holds takes when the container goes from `start` to `next`: the
 /// same arithmetic as the footprint clamp, so that what stops the gesture is what is drawn.
 ///
-/// A kind with no `resize` part (the avatar) or whose box stays a square (the star) keeps its size
+/// A kind with no `resize` part (the avatar) or whose box keeps a ratio (the star) keeps its size
 /// and only its center follows; the others are scaled and floored at the minimum of their kind
 /// (`nested-copy-resize`, design D4).
 pub(super) fn member_box(member: &Shape, start: Rect, next: Rect, scale: Scale) -> Rect {
     match definition(&member.kind).and_then(|d| d.resize) {
         // A star keeps its size as an avatar does: only its center follows the scale
         // (investment-stars, design D4).
-        Some(spec) if !spec.keep_square => {
+        Some(spec) if spec.keep_ratio.is_none() => {
             scale_member(rect_of(member), start, next, scale, spec.min_w, spec.min_h)
         }
         _ => scale_fixed_center(rect_of(member), start, next, scale),
     }
 }
 
-/// True when the box of the kind stays a square when it is resized: the flag of its definition
-/// (investment-stars, design D3), never its key.
-fn keeps_square(kind: &KindId) -> bool {
+/// The ratio, width over height, that the box of the kind keeps when it is resized: the field of
+/// its definition (investment-stars, design D3; teaming-options, design D3), never its key.
+fn kept_ratio(kind: &KindId) -> Option<f64> {
     definition(kind)
         .and_then(|d| d.resize)
-        .is_some_and(|spec| spec.keep_square)
+        .and_then(|spec| spec.keep_ratio)
 }
 
 /// A press on a handle. Nothing changes until the pointer has travelled `DRAG_DISTANCE`.
@@ -449,7 +449,7 @@ impl Editor {
         let limits = Limits {
             min_w,
             min_h: min_h.max(text_min),
-            square: keeps_square(&r.snapshot.kind),
+            ratio: kept_ratio(&r.snapshot.kind),
         };
         let (shift, alt, handle) = (r.mods.shift, r.mods.alt, r.handle);
         let kind = &r.snapshot.kind;
@@ -556,7 +556,7 @@ impl Editor {
         let limits = Limits {
             min_w,
             min_h: min_h.max(text_min),
-            square: keeps_square(&r.snapshot.kind),
+            ratio: kept_ratio(&r.snapshot.kind),
         };
         let (shift, alt, handle) = (r.mods.shift, r.mods.alt, r.handle);
         let (clamp, subtree, scale_on, kind) =

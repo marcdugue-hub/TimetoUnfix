@@ -6336,6 +6336,150 @@ fn the_size_commands_leave_a_star_as_they_leave_an_avatar() {
     assert_eq!(e.undo_count(), 0);
 }
 
+// ---------------------------------------------------------------- the Teaming Options
+
+fn set_team_kind(e: &mut Editor, kind: &str) {
+    e.handle(Input::SetTeamKind {
+        kind: kind.to_owned(),
+        t: 0.0,
+    });
+}
+
+/// A Crew bar `C` (100, 100, 452, 44) holding a Steady Team `T` (200, 108, 56, 28).
+fn team_world() -> Editor {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("C", "crewBar", None, (100.0, 100.0, 452.0, 44.0)),
+            shape("T", "teamSteady", Some("C"), (200.0, 108.0, 56.0, 28.0)),
+        ],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    e
+}
+
+#[test]
+fn a_team_keeps_its_size_when_its_base_is_scaled() {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            shape("A", "base", None, (100.0, 100.0, 200.0, 200.0)),
+            shape("T", "teamSteady", Some("A"), (140.0, 140.0, 56.0, 28.0)),
+        ],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    click(&mut e, 100.0, 200.0);
+    drag(&mut e, (300.0, 300.0), (400.0, 350.0));
+    assert_eq!(box4(get(&e, "A")), (100.0, 100.0, 300.0, 250.0));
+    let t = get(&e, "T");
+    assert_eq!((t.w, t.h), (56.0, 28.0));
+    assert_eq!(t.parent.as_ref(), Some(&id("A")));
+    // Its centre follows the scale: (68, 54) from the origin of the Base, by 1.5 and 1.25.
+    assert!((t.x + 28.0 - (100.0 + 68.0 * 1.5)).abs() < 1e-9, "{t:?}");
+    assert!((t.y + 14.0 - (100.0 + 54.0 * 1.25)).abs() < 1e-9, "{t:?}");
+}
+
+#[test]
+fn the_team_kind_command_changes_the_kind_in_place_as_one_step() {
+    let mut e = team_world();
+    click(&mut e, 228.0, 122.0);
+    assert_eq!(sel(&e), ["T"]);
+    let before = get(&e, "T").clone();
+    set_team_kind(&mut e, "teamLiquid");
+    let after = get(&e, "T");
+    assert_eq!(after.kind.as_str(), "teamLiquid");
+    assert_eq!(after.id, before.id);
+    assert_eq!(box4(after), box4(&before));
+    assert_eq!(after.parent, before.parent);
+    assert_eq!(e.undo_count(), 1);
+    // The current kind adds no step.
+    set_team_kind(&mut e, "teamLiquid");
+    assert_eq!(e.undo_count(), 1);
+    // Another family, an unknown key and a star are refused.
+    set_team_kind(&mut e, "crewBar");
+    set_team_kind(&mut e, "starMaintenance");
+    set_team_kind(&mut e, "lifecycleBadge");
+    set_team_kind(&mut e, "nope");
+    assert_eq!(get(&e, "T").kind.as_str(), "teamLiquid");
+    assert_eq!(e.undo_count(), 1);
+    // Undo and redo give the kinds back, with the same id.
+    key(&mut e, "z", accel());
+    assert_eq!(get(&e, "T").kind.as_str(), "teamSteady");
+    key(
+        &mut e,
+        "z",
+        Mods {
+            accel: true,
+            shift: true,
+            ..mods()
+        },
+    );
+    assert_eq!(get(&e, "T").kind.as_str(), "teamLiquid");
+    // The four kinds are reachable from each other.
+    for kind in ["teamDynamic", "teamMission", "teamSteady", "teamLiquid"] {
+        set_team_kind(&mut e, kind);
+        assert_eq!(get(&e, "T").kind.as_str(), kind);
+    }
+}
+
+#[test]
+fn the_team_kind_command_does_nothing_for_another_selection() {
+    let mut e = team_world();
+    // A Crew bar is selected: it never becomes a team.
+    click(&mut e, 400.0, 122.0);
+    assert_eq!(sel(&e), ["C"]);
+    set_team_kind(&mut e, "teamMission");
+    assert_eq!(get(&e, "C").kind.as_str(), "crewBar");
+    assert_eq!(e.undo_count(), 0);
+}
+
+#[test]
+fn the_team_command_refuses_a_star_and_the_star_command_a_team() {
+    let mut e = star_world();
+    click(&mut e, 214.0, 122.0);
+    assert_eq!(sel(&e), ["S"]);
+    set_team_kind(&mut e, "teamMission");
+    assert_eq!(get(&e, "S").kind.as_str(), "starMaintenance");
+    assert_eq!(e.undo_count(), 0);
+    let mut e = team_world();
+    click(&mut e, 228.0, 122.0);
+    set_star_kind(&mut e, "starExtension");
+    assert_eq!(get(&e, "T").kind.as_str(), "teamSteady");
+    assert_eq!(e.undo_count(), 0);
+}
+
+#[test]
+fn a_team_resizes_at_two_to_one() {
+    let mut e = team_world();
+    click(&mut e, 228.0, 122.0);
+    // The bottom right handle, 40 to the right and 10 down: the width follows the diagonal (the
+    // guides may nudge the pointer, so the ratio is the only thing compared).
+    drag(&mut e, (256.0, 136.0), (296.0, 146.0));
+    let t = get(&e, "T");
+    assert!(t.w > 56.0 && (t.w - 2.0 * t.h).abs() < 1e-9, "{t:?}");
+    assert_eq!((t.x, t.y), (200.0, 108.0));
+    assert_eq!(e.undo_count(), 1);
+    key(&mut e, "z", accel());
+    assert_eq!(box4(get(&e, "T")), (200.0, 108.0, 56.0, 28.0));
+}
+
+#[test]
+fn the_size_commands_leave_a_team_as_they_leave_a_star() {
+    let mut e = team_world();
+    click(&mut e, 400.0, 122.0);
+    down(&mut e, 228.0, 122.0, shift());
+    up(&mut e, 228.0, 122.0);
+    assert_eq!(sel(&e), ["C", "T"]);
+    for command in [ComposeCommand::SameWidth, ComposeCommand::SameHeight] {
+        compose(&mut e, command);
+        assert_eq!(box4(get(&e, "T")), (200.0, 108.0, 56.0, 28.0));
+        assert_eq!(box4(get(&e, "C")), (100.0, 100.0, 452.0, 44.0));
+    }
+    assert_eq!(e.undo_count(), 0);
+}
+
 // ---------------------------------------------------------------- the lifecycle badges
 
 /// Creates a badge with the tile, as the page does: arm the tool, click the canvas. Returns its id.

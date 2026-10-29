@@ -113,6 +113,9 @@ pub enum Family {
     Note,
     /// The annotations of the diagram: the Investment Horizon stars (investment-stars, design D1).
     Annotation,
+    /// The Teaming Options, the four stamps of a team (teaming-options, design D1). A family of
+    /// their own so that the star and badge code, which filter on `Annotation`, never sees them.
+    Teaming,
 }
 
 /// The geometric figure inscribed in the box of a shape.
@@ -132,6 +135,15 @@ pub enum Primitive {
     /// `unfix/02-lire-le-schema.md`). The page draws it from the number and the stage table; the
     /// core hits it on its whole box (lifecycle-badges, design D4).
     Badge,
+    /// A Teaming Option: a circle, plain or dashed, with dots inside and an arrow on each side,
+    /// long or short (cards 111 to 114, `unfix/07-annotations-du-schema.md`). The page draws it
+    /// from the two axes; the core hits it on its whole box (teaming-options, design D1 and D2).
+    Team {
+        /// The circle outline is dashed: the members change frequently.
+        dashed: bool,
+        /// The arrows are long: the team is long-lived.
+        long_arrows: bool,
+    },
 }
 
 /// A width and a height, in document units.
@@ -290,9 +302,12 @@ pub struct IconSpec {
 pub struct ResizeSpec {
     pub min_w: f64,
     pub min_h: f64,
-    /// The box stays a square whatever handle is dragged, and the shape keeps its size when the
-    /// Base that holds it is scaled, as an avatar does (investment-stars, design D3 and D4).
-    pub keep_square: bool,
+    /// The box keeps this ratio, width over height, whatever handle is dragged (1 for a square,
+    /// 2 for a team stamp), and the shape keeps its size when the Base that holds it is scaled, as
+    /// an avatar does (investment-stars, design D3 and D4; teaming-options, design D3).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub keep_ratio: Option<f64>,
 }
 
 /// A kind with this part is an avatar: a smiley on a disc whose look carries the role. The model
@@ -398,7 +413,7 @@ const BLOCK_RADIUS: f64 = 14.0;
 const MIN_SIZE: ResizeSpec = ResizeSpec {
     min_w: 40.0,
     min_h: 40.0,
-    keep_square: false,
+    keep_ratio: None,
 };
 
 const fn insets(top: f64, right: f64, bottom: f64, left: f64) -> Insets {
@@ -803,12 +818,64 @@ const fn star(
         resize: Some(ResizeSpec {
             min_w: 16.0,
             min_h: 16.0,
-            keep_square: true,
+            keep_ratio: Some(1.0),
         }),
         avatar: None,
         marker: None,
         rotatable: false,
         letter: Some(letter),
+        numbered: false,
+    }
+}
+
+/// A Teaming Option stamp: a white circle with black dots and an arrow on each side, drawn from the
+/// two axes of the cards 111 to 114 (teaming-options, design D1 and D2). It has the role of a star:
+/// contained, contains nothing, hit on its box, left out of the footprint, with no text, no shadow
+/// and no rotation. The box keeps two to one and stops at 32 by 16 (design D3). Only the Steady
+/// Team has a tile.
+const fn team(
+    key: &'static str,
+    name_key: &'static str,
+    dashed: bool,
+    long_arrows: bool,
+    in_palette: bool,
+) -> ShapeDef {
+    ShapeDef {
+        key,
+        name_key,
+        family: Family::Teaming,
+        in_palette,
+        legacy: false,
+        role: ANNOTATION,
+        primitive: Primitive::Team {
+            dashed,
+            long_arrows,
+        },
+        layer: 80,
+        default_size: Size { w: 56.0, h: 28.0 },
+        // The circle is white so that the dots stay readable on any Crew (design D2); the dash of
+        // a dashed circle is drawn by the page from the box, so the row has none.
+        style: Style {
+            fill: Some(WHITE),
+            fill_source: FillSource::Kind,
+            stroke: BLACK,
+            stroke_width: 1.0,
+            dash: None,
+            linecap: None,
+            rim: None,
+            shadow: false,
+        },
+        icon: None,
+        text: None,
+        resize: Some(ResizeSpec {
+            min_w: 32.0,
+            min_h: 16.0,
+            keep_ratio: Some(2.0),
+        }),
+        avatar: None,
+        marker: None,
+        rotatable: false,
+        letter: None,
         numbered: false,
     }
 }
@@ -843,7 +910,7 @@ const LIFECYCLE_BADGE: ShapeDef = ShapeDef {
     resize: Some(ResizeSpec {
         min_w: 16.0,
         min_h: 16.0,
-        keep_square: true,
+        keep_ratio: Some(1.0),
     }),
     avatar: None,
     marker: None,
@@ -1109,6 +1176,12 @@ pub const DEFINITIONS: &[ShapeDef] = &[
     ),
     // The lifecycle badge, after the stars in the Annotations group (A3 to A5).
     LIFECYCLE_BADGE,
+    // The four Teaming Options (cards 111 to 114), after the badge: Steady (plain, long), Dynamic
+    // (dashed, long), Mission (plain, short), Liquid (dashed, short).
+    team("teamSteady", "kind.teamSteady", false, true, true),
+    team("teamDynamic", "kind.teamDynamic", true, true, false),
+    team("teamMission", "kind.teamMission", false, false, false),
+    team("teamLiquid", "kind.teamLiquid", true, false, false),
     // Not an unFIX symbol: `unfix/` defines no post-it, so the colors are a placeholder of the
     // editor (rich-post-it, design D1). It is in front of every unFIX shape, and the ranks 80 and
     // 90 stay free for the layers that the norm puts in front of the Crews (L8).
@@ -1153,7 +1226,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         resize: Some(ResizeSpec {
             min_w: 60.0,
             min_h: 60.0,
-            keep_square: false,
+            keep_ratio: None,
         }),
         avatar: None,
         marker: None,
@@ -1207,7 +1280,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         resize: Some(ResizeSpec {
             min_w: 40.0,
             min_h: 20.8,
-            keep_square: false,
+            keep_ratio: None,
         }),
         avatar: None,
         marker: None,
@@ -1249,7 +1322,7 @@ mod tests {
     }
 
     /// The palette groups of the page, in their order, as the kinds the tests name them by.
-    const KEYS: [&str; 37] = [
+    const KEYS: [&str; 41] = [
         "base",
         "baseStronglyAligned",
         "baseLooselyAligned",
@@ -1285,6 +1358,10 @@ mod tests {
         "starExtension",
         "starDisruption",
         "lifecycleBadge",
+        "teamSteady",
+        "teamDynamic",
+        "teamMission",
+        "teamLiquid",
         "postIt",
         "text",
     ];
@@ -1305,6 +1382,9 @@ mod tests {
         "starDisruption",
     ];
 
+    /// The four Teaming Options, in the order of the cards 111 to 114.
+    const TEAMS: [&str; 4] = ["teamSteady", "teamDynamic", "teamMission", "teamLiquid"];
+
     /// The four avatar kinds, in the order of the Avatar group.
     const AVATARS: [&str; 4] = [
         "avatar",
@@ -1314,8 +1394,8 @@ mod tests {
     ];
 
     #[test]
-    fn the_table_holds_37_kinds_and_27_in_the_palette() {
-        assert_eq!(DEFINITIONS.len(), 37);
+    fn the_table_holds_41_kinds_and_28_in_the_palette() {
+        assert_eq!(DEFINITIONS.len(), 41);
         for (i, a) in DEFINITIONS.iter().enumerate() {
             for b in &DEFINITIONS[i + 1..] {
                 assert_ne!(a.key, b.key);
@@ -1327,7 +1407,7 @@ mod tests {
             .filter(|d| d.in_palette)
             .map(|d| d.key)
             .collect();
-        assert_eq!(visible.len(), 27);
+        assert_eq!(visible.len(), 28);
         for key in [
             "baseStronglyAligned",
             "turfTeamOfTeams",
@@ -1337,6 +1417,7 @@ mod tests {
             "avatarLead",
             "starMaintenance",
             "lifecycleBadge",
+            "teamSteady",
             "postIt",
             "text",
         ] {
@@ -1353,6 +1434,9 @@ mod tests {
             "starImprovement",
             "starExtension",
             "starDisruption",
+            "teamDynamic",
+            "teamMission",
+            "teamLiquid",
         ] {
             assert!(!visible.contains(&key), "{key} is hidden");
         }
@@ -1401,7 +1485,7 @@ mod tests {
                 Some(ResizeSpec {
                     min_w: 16.0,
                     min_h: 16.0,
-                    keep_square: true
+                    keep_ratio: Some(1.0)
                 }),
                 "{key}"
             );
@@ -1429,17 +1513,20 @@ mod tests {
     }
 
     #[test]
-    fn only_the_annotations_keep_a_square_and_leave_the_footprint() {
-        // The four stars and the lifecycle badge are the annotations of the diagram (investment-
-        // stars, lifecycle-badges): a square box, no part in the footprint of a Base.
+    fn only_the_annotations_keep_a_ratio_and_leave_the_footprint() {
+        // The four stars and the lifecycle badge keep a square box, the four teaming options a
+        // two to one box (investment-stars, lifecycle-badges, teaming-options): no part in the
+        // footprint of a Base for any of them.
         for d in DEFINITIONS {
-            let annotation = d.family == Family::Annotation;
-            assert_eq!(
-                d.resize.is_some_and(|r| r.keep_square),
-                annotation,
-                "{}",
-                d.key
-            );
+            let annotation = matches!(d.family, Family::Annotation | Family::Teaming);
+            let ratio = if d.family == Family::Teaming {
+                Some(2.0)
+            } else if annotation {
+                Some(1.0)
+            } else {
+                None
+            };
+            assert_eq!(d.resize.and_then(|r| r.keep_ratio), ratio, "{}", d.key);
             assert_eq!(d.role.footprint, !annotation, "{}", d.key);
             assert_eq!(
                 d.letter.is_some(),
@@ -1459,7 +1546,94 @@ mod tests {
                 "{}",
                 d.key
             );
+            assert_eq!(
+                matches!(d.primitive, Primitive::Team { .. }),
+                d.key.starts_with("team"),
+                "{}",
+                d.key
+            );
         }
+    }
+
+    #[test]
+    fn only_the_steady_team_is_in_the_palette() {
+        for key in TEAMS {
+            assert_eq!(get(key).in_palette, key == "teamSteady", "{key}");
+        }
+    }
+
+    #[test]
+    fn the_four_teams_are_rows_of_one_family() {
+        // The two axes of the cards 111 to 114: the boundary and the length of the arrows.
+        for (key, dashed, long_arrows) in [
+            ("teamSteady", false, true),
+            ("teamDynamic", true, true),
+            ("teamMission", false, false),
+            ("teamLiquid", true, false),
+        ] {
+            let d = get(key);
+            assert_eq!(d.name_key, format!("kind.{key}"), "{key}");
+            assert_eq!(d.family, Family::Teaming, "{key}");
+            assert_eq!(
+                d.primitive,
+                Primitive::Team {
+                    dashed,
+                    long_arrows
+                },
+                "{key}"
+            );
+            assert_eq!(d.layer, 80, "{key}");
+            assert_eq!(d.default_size, Size { w: 56.0, h: 28.0 }, "{key}");
+            assert_eq!(
+                d.role,
+                Role {
+                    contains: false,
+                    contained: true,
+                    hit: HitArea::Surface,
+                    peer: false,
+                    footprint: false,
+                },
+                "{key}"
+            );
+            assert_eq!(
+                d.resize,
+                Some(ResizeSpec {
+                    min_w: 32.0,
+                    min_h: 16.0,
+                    keep_ratio: Some(2.0)
+                }),
+                "{key}"
+            );
+            assert_eq!(d.style.fill, Some("#fff"), "{key}");
+            assert_eq!(d.style.stroke, "#000", "{key}");
+            assert!(!d.style.shadow, "{key} casts no shadow");
+            assert_eq!(d.text, None, "{key} carries no text");
+            assert_eq!(d.icon, None, "{key}");
+            assert_eq!(d.avatar, None, "{key}");
+            assert_eq!(d.marker, None, "{key}");
+            assert_eq!(d.letter, None, "{key}");
+            assert!(!d.numbered, "{key}");
+            assert!(!d.rotatable, "{key}");
+            assert!(!d.legacy, "{key}");
+        }
+        // One behaviour: the four rows differ by the name and the two axes alone.
+        let first = get("teamSteady");
+        for key in TEAMS.iter().skip(1) {
+            let d = get(key);
+            assert_eq!(d.role, first.role, "{key}");
+            assert_eq!(d.resize, first.resize, "{key}");
+            assert_eq!(d.layer, first.layer, "{key}");
+            assert_eq!(d.default_size, first.default_size, "{key}");
+            assert_eq!(d.style, first.style, "{key}");
+        }
+        // The four combinations of the two axes are four different primitives.
+        let mut axes: Vec<String> = TEAMS
+            .iter()
+            .map(|k| format!("{:?}", get(k).primitive))
+            .collect();
+        axes.sort();
+        axes.dedup();
+        assert_eq!(axes.len(), 4);
     }
 
     #[test]
@@ -1487,7 +1661,7 @@ mod tests {
             Some(ResizeSpec {
                 min_w: 16.0,
                 min_h: 16.0,
-                keep_square: true
+                keep_ratio: Some(1.0)
             })
         );
         assert_eq!(d.text, None, "a badge carries no text");
@@ -1623,7 +1797,7 @@ mod tests {
             layers,
             [
                 20, 20, 20, 20, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 40, 40, 40, 40, 40, 50, 60,
-                60, 70, 70, 70, 70, 80, 80, 80, 80, 80, 80, 80, 80, 80, 100, 110
+                60, 70, 70, 70, 70, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 100, 110
             ]
         );
         assert!(layers.windows(2).all(|w| w[0] <= w[1]));
@@ -1634,6 +1808,9 @@ mod tests {
             assert_eq!(get(key).layer, 80, "{key}");
         }
         assert_eq!(get("lifecycleBadge").layer, 80);
+        for key in TEAMS {
+            assert_eq!(get(key).layer, 80, "{key}");
+        }
         for key in TURF_TYPES {
             assert_eq!(get(key).layer, 40, "{key}");
         }
@@ -1669,6 +1846,9 @@ mod tests {
         for key in AVATARS {
             assert_eq!(size(key), (20.0, 20.0), "{key}");
         }
+        for key in TEAMS {
+            assert_eq!(size(key), (56.0, 28.0), "{key}");
+        }
         assert_eq!(size("postIt"), (200.0, 200.0));
         assert_eq!(size("text"), (200.0, 20.8));
     }
@@ -1683,6 +1863,7 @@ mod tests {
                 k if k.starts_with("crew") => Family::Crew,
                 k if k.starts_with("avatar") => Family::Person,
                 k if k.starts_with("star") || k == "lifecycleBadge" => Family::Annotation,
+                k if k.starts_with("team") => Family::Teaming,
                 _ => Family::Note,
             };
             assert_eq!(d.family, expected, "{}", d.key);
@@ -1739,7 +1920,7 @@ mod tests {
             let expected = matches!(d.family, Family::Forum | Family::Crew);
             assert_eq!(d.role.peer, expected, "{}", d.key);
         }
-        assert_eq!(DEFINITIONS.iter().filter(|d| !d.role.peer).count(), 20);
+        assert_eq!(DEFINITIONS.iter().filter(|d| !d.role.peer).count(), 24);
     }
 
     #[test]
@@ -1768,7 +1949,7 @@ mod tests {
                 Family::Base => true,
                 Family::Forum | Family::Crew => false,
                 Family::Person => true,
-                Family::Turf | Family::Note | Family::Annotation => false,
+                Family::Turf | Family::Note | Family::Annotation | Family::Teaming => false,
             };
             assert_eq!(d.primitive == Primitive::Ellipse, ellipse, "{}", d.key);
         }
@@ -1873,7 +2054,10 @@ mod tests {
         // The avatars draw a smiley and no pictogram; the free text draws its text alone.
         for d in DEFINITIONS {
             let without = ["postIt", "text"].contains(&d.key)
-                || matches!(d.family, Family::Person | Family::Annotation);
+                || matches!(
+                    d.family,
+                    Family::Person | Family::Annotation | Family::Teaming
+                );
             assert_eq!(d.icon.is_none(), without, "{}", d.key);
         }
     }
@@ -1998,10 +2182,12 @@ mod tests {
     #[test]
     fn every_kind_carries_text_but_only_the_post_it_and_the_free_text_grow_and_open_on_create() {
         // The four stars are the one family that carries no text (investment-stars, design D1).
-        for d in DEFINITIONS
-            .iter()
-            .filter(|d| !matches!(d.family, Family::Person | Family::Annotation))
-        {
+        for d in DEFINITIONS.iter().filter(|d| {
+            !matches!(
+                d.family,
+                Family::Person | Family::Annotation | Family::Teaming
+            )
+        }) {
             let text = d.text.expect(d.key);
             let grows = ["postIt", "text"].contains(&d.key);
             assert_eq!(text.grow, grows, "{}", d.key);
@@ -2049,10 +2235,11 @@ mod tests {
 
     #[test]
     fn labels_are_left_on_the_horizontal_bars_and_the_free_text_and_centered_elsewhere() {
-        for d in DEFINITIONS
-            .iter()
-            .filter(|d| d.key != "postIt" && d.key != "text" && d.family != Family::Annotation)
-        {
+        for d in DEFINITIONS.iter().filter(|d| {
+            d.key != "postIt"
+                && d.key != "text"
+                && !matches!(d.family, Family::Annotation | Family::Teaming)
+        }) {
             let expected = if ["crewBar", "crewGovernance", "crewPlatform"].contains(&d.key) {
                 TextAlign::Left
             } else {
@@ -2066,10 +2253,11 @@ mod tests {
 
     #[test]
     fn two_labels_are_white_the_post_its_are_black_and_the_free_text_is_dark_grey() {
-        for d in DEFINITIONS
-            .iter()
-            .filter(|d| d.key != "postIt" && d.key != "text" && d.family != Family::Annotation)
-        {
+        for d in DEFINITIONS.iter().filter(|d| {
+            d.key != "postIt"
+                && d.key != "text"
+                && !matches!(d.family, Family::Annotation | Family::Teaming)
+        }) {
             let white = ["crewFacilitation", "crewCapability"].contains(&d.key);
             let expected = if white { "#fff" } else { "#000" };
             assert_eq!(d.text.unwrap().color, expected, "{}", d.key);
@@ -2107,7 +2295,7 @@ mod tests {
             Some(ResizeSpec {
                 min_w: 40.0,
                 min_h: 20.8,
-                keep_square: false
+                keep_ratio: None
             })
         );
     }
@@ -2155,7 +2343,7 @@ mod tests {
             Some(ResizeSpec {
                 min_w: 60.0,
                 min_h: 60.0,
-                keep_square: false
+                keep_ratio: None
             })
         );
     }
@@ -2210,7 +2398,7 @@ mod tests {
                 Some(ResizeSpec {
                     min_w: 40.0,
                     min_h: 40.0,
-                    keep_square: false
+                    keep_ratio: None
                 }),
                 "{}",
                 d.key
@@ -2232,7 +2420,18 @@ mod tests {
                     Some(ResizeSpec {
                         min_w: 16.0,
                         min_h: 16.0,
-                        keep_square: true
+                        keep_ratio: Some(1.0)
+                    }),
+                    "{}",
+                    d.key
+                ),
+                // A team stamp keeps two to one and stops at 32 by 16 (teaming-options, design D3).
+                Family::Teaming => assert_eq!(
+                    d.resize,
+                    Some(ResizeSpec {
+                        min_w: 32.0,
+                        min_h: 16.0,
+                        keep_ratio: Some(2.0)
                     }),
                     "{}",
                     d.key
@@ -2242,7 +2441,7 @@ mod tests {
                     Some(ResizeSpec {
                         min_w: 40.0,
                         min_h: 40.0,
-                        keep_square: false
+                        keep_ratio: None
                     }),
                     "{}",
                     d.key
@@ -2262,7 +2461,7 @@ mod tests {
                 Some(ResizeSpec {
                     min_w: 40.0,
                     min_h: 40.0,
-                    keep_square: false
+                    keep_ratio: None
                 }),
                 "{key}"
             );
@@ -2350,10 +2549,12 @@ mod tests {
 
     #[test]
     fn every_other_kind_keeps_its_text_inside_and_rich() {
-        for d in DEFINITIONS
-            .iter()
-            .filter(|d| !matches!(d.family, Family::Person | Family::Annotation))
-        {
+        for d in DEFINITIONS.iter().filter(|d| {
+            !matches!(
+                d.family,
+                Family::Person | Family::Annotation | Family::Teaming
+            )
+        }) {
             let text = d.text.unwrap();
             assert_eq!(text.placement, TextPlacement::Inside, "{}", d.key);
             assert!(!text.plain, "{}", d.key);
@@ -2368,7 +2569,8 @@ mod tests {
         // Base has no fill of its own (V1). The free text has no surface and never casts one.
         for d in DEFINITIONS {
             // The free text has no surface, and a star is a small mark that casts none.
-            let expected = d.key != "text" && d.family != Family::Annotation;
+            let expected =
+                d.key != "text" && !matches!(d.family, Family::Annotation | Family::Teaming);
             assert_eq!(d.style.shadow, expected, "{}", d.key);
         }
         for key in ["crewGovernance", "forumMarket", "turf", "postIt", "avatar"] {

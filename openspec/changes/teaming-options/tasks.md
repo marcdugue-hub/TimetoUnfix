@@ -4,10 +4,10 @@ Order: failing tests first (`cargo test` where no browser is needed, Vitest for 
 
 ## 1. The branch and the tests without a browser
 
-- [ ] 1.1 Verify the branch with `git branch --show-current` (expected `change/teaming-options`); do not switch it.
-- [ ] 1.2 Add the definition tests first in `crates/board-model/src/definitions.rs`: `the_table_holds_41_kinds_and_28_in_the_palette`, `the_four_teams_are_rows_of_one_family` (kinds, `Family::Teaming`, the `Team` primitive with the two axes of D1, layer 80, size 56 by 28, no text, not a container, contained, surface hit, ratio 2, minimum 32 by 16, `footprint` false), `only_the_steady_team_is_in_the_palette` and `only_the_annotations_keep_a_ratio` (stars and badge at 1, teams at 2, no other row); update the existing table tests that count the kinds and the ones that name `keep_square`. Run `npm run test:core` and see them fail because the rows do not exist.
-- [ ] 1.3 Add the geometry tests first in `crates/board-core/src/resize.rs`: `a_two_to_one_corner_follows_the_diagonal`, `a_two_to_one_side_grows_the_other_axis_on_both_sides` (left, right, top and bottom), `a_two_to_one_stops_at_its_minimum` and `a_two_to_one_ignores_shift`; keep the square tests of the stars, edited to the new field. Run `npm run test:core` and see them fail.
-- [ ] 1.4 Add the membership tests first in `crates/board-core/src/membership.rs`: `a_team_adds_nothing_to_the_footprint_of_its_base` and `a_team_is_contained_and_contains_nothing`; and in `crates/board-core/src/editor_tests.rs` `a_team_keeps_its_size_when_its_base_is_scaled`. Run `npm run test:core` and see them fail.
+- [x] 1.1 Verify the branch with `git branch --show-current` (expected `change/teaming-options`); do not switch it.
+- [x] 1.2 Add the definition tests first in `crates/board-model/src/definitions.rs`: `the_table_holds_41_kinds_and_28_in_the_palette`, `the_four_teams_are_rows_of_one_family` (kinds, `Family::Teaming`, the `Team` primitive with the two axes of D1, layer 80, size 56 by 28, no text, not a container, contained, surface hit, ratio 2, minimum 32 by 16, `footprint` false), `only_the_steady_team_is_in_the_palette` and `only_the_annotations_keep_a_ratio` (stars and badge at 1, teams at 2, no other row); update the existing table tests that count the kinds and the ones that name `keep_square`. Run `npm run test:core` and see them fail because the rows do not exist.
+- [x] 1.3 Add the geometry tests first in `crates/board-core/src/resize.rs`: `a_two_to_one_corner_follows_the_diagonal`, `a_two_to_one_side_grows_the_other_axis_on_both_sides` (left, right, top and bottom), `a_two_to_one_stops_at_its_minimum` and `a_two_to_one_ignores_shift`; keep the square tests of the stars, edited to the new field. Run `npm run test:core` and see them fail.
+- [x] 1.4 Add the membership tests first in `crates/board-core/src/membership.rs`: `a_team_adds_nothing_to_the_footprint_of_its_base` and `a_team_is_contained_and_contains_nothing`; and in `crates/board-core/src/editor_tests.rs` `a_team_keeps_its_size_when_its_base_is_scaled`. Run `npm run test:core` and see them fail.
 - [ ] 1.5 Add the Vitest tests first: in `src/app/paletteGroups.test.ts` `the_annotations_group_holds_the_star_the_badge_and_the_steady_team` (six groups in order, 28 tiles, the last group holds `starMaintenance`, `lifecycleBadge`, `teamSteady` in that order), and in a new `src/app/board/team.test.ts` `the_team_figure_has_a_circle_four_dots_and_two_arrows` (the arrow lengths of the four kinds at 56 by 28 and at 84 by 42, the 0.4 ratio, the plain or dashed circle, the dots inside the circle). Run `npm run test:unit` and see them fail.
 
 ## 2. Failing Playwright tests for every scenario
@@ -26,14 +26,14 @@ Order: failing tests first (`cargo test` where no browser is needed, Vitest for 
 
 ## 3. Model and definitions
 
-- [ ] 3.1 Add `Family::Teaming`, `Primitive::Team { dashed, long_arrows }`, replace `ResizeSpec.keep_square` by `keep_ratio: Option<f64>` (1.0 on the stars and the badge) and the four team rows with their name keys in `crates/board-model/src/definitions.rs` (design D1 to D4), and verify the tests of 1.2 with `npm run test:core`.
+- [x] 3.1 Add `Family::Teaming`, `Primitive::Team { dashed, long_arrows }`, replace `ResizeSpec.keep_square` by `keep_ratio: Option<f64>` (1.0 on the stars and the badge) and the four team rows with their name keys in `crates/board-model/src/definitions.rs` (design D1 to D4), and verify the tests of 1.2 with `npm run test:core`.
 - [ ] 3.2 Build the binding and fix every call site the new fields and the new family touch: `npm run build:core`, `npm run typecheck` and `npm run lint:rust`.
 
 ## 4. Core
 
-- [ ] 4.1 Implement the ratio clamp in `crates/board-core/src/resize.rs` and `editor_resize.rs` (design D3), before the minimum, the magnet and the guides, and make `compose.rs` and the member scaling read `keep_ratio.is_some()`; verify the tests of 1.3 and 1.4 and the star and badge tests, unchanged in intent.
-- [ ] 4.2 Add the command `SetTeamKind` to the input and `Editor::set_team_kind` in `editor_base.rs` through `change_kind(Family::Teaming, false, wanted)`, and a core test that it keeps the id, position, size and parent and adds one history entry (none for the current kind), and that the star command refuses a team kind and the team command a star kind.
-- [ ] 4.3 Verify the layering test (`crates/board-core/tests/layering.rs`), `npm run test:core` and `npm run lint:rust`.
+- [x] 4.1 Implement the ratio clamp in `crates/board-core/src/resize.rs` and `editor_resize.rs` (design D3), before the minimum, the magnet and the guides, and make `compose.rs` and the member scaling read `keep_ratio.is_some()`; verify the tests of 1.3 and 1.4 and the star and badge tests, unchanged in intent.
+- [x] 4.2 Add the command `SetTeamKind` to the input and `Editor::set_team_kind` in `editor_base.rs` through `change_kind(Family::Teaming, false, wanted)`, and a core test that it keeps the id, position, size and parent and adds one history entry (none for the current kind), and that the star command refuses a team kind and the team command a star kind.
+- [x] 4.3 Verify the layering test (`crates/board-core/tests/layering.rs`), `npm run test:core` and `npm run lint:rust`.
 
 ## 5. The page
 
