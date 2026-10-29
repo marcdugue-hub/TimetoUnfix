@@ -51,5 +51,5 @@ Order: failing tests first (`cargo test` where no browser is needed, Vitest for 
 ## 7. Decision record and checks
 
 - [x] 7.1 Write the decision record `docs/decisions/NNNN-teaming-options.md` (next free number) with the choices of `design.md` (D1 to D7, including the departure from A6 of the norm) and add its row to `docs/decisions/README.md`.
-- [ ] 7.2 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, every `npx playwright test e2e/<file>.spec.ts --project=chromium` of this change, and then the full `npm run test:e2e`. Regenerate no parity fixture unless a recorded session legitimately changes, and explain the diff in the commit.
-- [ ] 7.3 Commit with Conventional Commits (`feat(teams): ...`), the edited tests of 2.7 to 2.10 explained in the message, ending with the Co-Authored-By line.
+- [x] 7.2 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, every `npx playwright test e2e/<file>.spec.ts --project=chromium` of this change, and then the full `npm run test:e2e`. Regenerate no parity fixture unless a recorded session legitimately changes, and explain the diff in the commit.
+- [x] 7.3 Commit with Conventional Commits (`feat(teams): ...`), the edited tests of 2.7 to 2.10 explained in the message, ending with the Co-Authored-By line.
