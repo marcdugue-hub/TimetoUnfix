@@ -47,7 +47,7 @@ Test names are `<Requirement> › <Scenario>` exactly as in the specs of this ch
 
 - [x] 7.1 Write failing Rust tests in `crates/board-core/tests/clipboard.rs` for the refusal (D9): the legend of a fragment is dropped while one exists, the other shapes are added, a fragment of only the legend adds no entry and keeps the selection, a duplicate and an Alt drag add no second legend, a paste after a cut adds one, a legend pasted into a document lists that document. Verify they fail
 - [x] 7.2 Write the failing Playwright tests of the `clipboard` delta in `e2e/clipboard.spec.ts` with the real shortcuts ("A document holds one legend, so a legend is not pasted or duplicated beside it" › every scenario). Verify they fail
-- [ ] 7.3 Implement the filter on `unique` in the paste, the duplicate and the Alt drag, and make 7.1 and 7.2 pass; check that the clipboard text holds the kind and no row. Verify `npm run test:core` and the clipboard spec
+- [x] 7.3 Implement the filter on `unique` in the paste, the duplicate and the Alt drag, and make 7.1 and 7.2 pass; check that the clipboard text holds the kind and no row. Verify `npm run test:core` and the clipboard spec
 
 ## 8. Undo and redo (own task)
 
