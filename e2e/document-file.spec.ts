@@ -24,6 +24,7 @@ import {
 	lettersOf,
 	makeBadge,
 	makeStar,
+	makeTeam,
 	manifestOf,
 	markerOf,
 	moveTo,
@@ -66,6 +67,8 @@ import {
 	setProperties,
 	sha256,
 	star,
+	team,
+	teamFigure,
 	textBox,
 	textBoxOf,
 	textColorOf,
@@ -1644,6 +1647,105 @@ test.describe('The Investment Horizon stars travel in the file', () => {
 		expect(await readShape(opened, 'S')).toMatchObject({ kind: 'starImprovement', w: 28, h: 28 })
 		await expect(part(opened, 'S', 'body')).toHaveAttribute('fill', '#c29506')
 		await expect(part(opened, 'S', 'letter')).toHaveText('I')
+	})
+})
+
+// ------------------------------------------ the Teaming Options travel (teaming-options)
+
+test.describe('The teaming options travel in the file', () => {
+	test('Team stamps survive a save and an open', async ({ page }) => {
+		await fresh(page)
+		await seed(page, {
+			shapes: [bar('C', undefined, 400, 300, 452, 44)],
+			settings: { nonOverlap: true, guides: false },
+		})
+		await makeTeam(page, 'teamSteady', { x: 500, y: 322 })
+		const liquid = await makeTeam(page, 'teamLiquid', { x: 640, y: 322 })
+		// 56 by 28 at (612, 308): the right edge to 84 by 42.
+		await drag(page, { x: 668, y: 322 }, { x: 696, y: 322 })
+		expect(await readShape(page, liquid)).toMatchObject({ w: 84, h: 42 })
+		const written = await readShapes(page)
+		const file = await saveFile(page)
+		const opened = await openFile(page, file.bytes, file.name)
+		await expect(alert(opened)).toHaveCount(0)
+		const read = await readShapes(opened)
+		expect(read.map((s) => [s.kind, s.x, s.y, s.w, s.h])).toEqual(
+			written.map((s) => [s.kind, s.x, s.y, s.w, s.h]),
+		)
+		expect(read.map((s) => s.kind)).toEqual(['crewBar', 'teamSteady', 'teamLiquid'])
+		expect(read[1]).toMatchObject({ w: 56, h: 28 })
+		expect(read[2]).toMatchObject({ w: 84, h: 42 })
+		expect((await teamFigure(opened, read[1]?.id ?? '')).dashed).toBe(false)
+		expect((await teamFigure(opened, liquid)).dashed).toBe(true)
+		expect((await teamFigure(opened, liquid)).arrows[0]).toBeCloseTo(10.5, 9)
+	})
+
+	test('A team stamp keeps its parent through a save', async ({ page }) => {
+		await fresh(page)
+		await seed(page, {
+			shapes: [
+				bar('C', undefined, 400, 300, 452, 44),
+				team('S', 'teamDynamic', 500, 308, { parent: 'C' }),
+			],
+			settings: { nonOverlap: true, guides: false },
+		})
+		const file = await saveFile(page)
+		const opened = await openFile(page, file.bytes, file.name)
+		expect((await readShape(opened, 'S')).parent).toBe('C')
+		await drag(opened, { x: 420, y: 322 }, { x: 520, y: 322 })
+		expect(await readShape(opened, 'S')).toMatchObject({ parent: 'C', x: 600 })
+	})
+
+	test('A team stamp writes only its kind', async ({ page }) => {
+		await fresh(page)
+		await seed(page, { shapes: [team('S', 'teamMission', 500, 300)] })
+		const saved = readTtufx((await saveFile(page)).bytes)
+		const written = saved.document.shapes[0] as unknown as Record<string, unknown>
+		expect(written).toMatchObject({ kind: 'teamMission', x: 500, y: 300, w: 56, h: 28 })
+		for (const field of ['text', 'fill', 'color', 'dash', 'arrow', 'avatar', 'number', 'font']) {
+			expect(Object.keys(written), field).not.toContain(field)
+		}
+		expect(saved.manifest.formatVersion).toBe(1)
+	})
+
+	test('A document without team stamps is unchanged', async ({ page }) => {
+		await fresh(page)
+		await seed(page, {
+			shapes: [base('A', 100, 100, 416, 400), bar('C', 'A', 150, 200, 300, 44)],
+		})
+		const saved = readTtufx((await saveFile(page)).bytes)
+		expect(saved.document.shapes.some((s) => s.kind.startsWith('team'))).toBe(false)
+		for (const shape of saved.document.shapes) {
+			for (const field of Object.keys(shape)) {
+				expect(['id', 'kind', 'parent', 'x', 'y', 'w', 'h'], field).toContain(field)
+			}
+		}
+		expect(saved.manifest.formatVersion).toBe(1)
+	})
+
+	test('Saving a team stamp is repeatable', async ({ page }) => {
+		await fresh(page)
+		await seed(page, {
+			shapes: [
+				bar('C', undefined, 400, 300, 452, 44),
+				team('S', 'teamLiquid', 500, 308, { parent: 'C' }),
+				team('T', 'teamSteady', 600, 308, { parent: 'C', width: 84 }),
+			],
+		})
+		const first = await saveFile(page)
+		const second = await saveFile(page)
+		expect(Buffer.from(second.bytes).equals(Buffer.from(first.bytes))).toBe(true)
+	})
+
+	test('A file written by hand with a team stamp opens', async ({ page }) => {
+		await fresh(page)
+		const document = { shapes: [team('S', 'teamDynamic', 400, 300)] }
+		const opened = await openFile(page, buildTtufx({ document }))
+		await expect(alert(opened)).toHaveCount(0)
+		expect(await readShape(opened, 'S')).toMatchObject({ kind: 'teamDynamic', w: 56, h: 28 })
+		const figure = await teamFigure(opened, 'S')
+		expect(figure.dashed).toBe(true)
+		expect(figure.arrows[0]).toBeCloseTo(17.5, 9)
 	})
 })
 

@@ -273,15 +273,15 @@ test.describe('unFIX terms are not translated', () => {
 					.getByTestId('palette')
 					.locator('button[data-testid^="palette-"]')
 					.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label')))
-				expect(names).toHaveLength(27)
-				expect(new Set(names).size).toBe(27)
-				// The 37 kinds: the 27 tiles and the ten kinds the toolbars and the files reach.
+				expect(names).toHaveLength(28)
+				expect(new Set(names).size).toBe(28)
+				// The 41 kinds: the 28 tiles and the thirteen kinds the toolbars and the files reach.
 				const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
-				expect(kinds).toHaveLength(37)
+				expect(kinds).toHaveLength(41)
 				const language = (await page.locator('html').getAttribute('lang')) === 'fr' ? 'fr' : 'en'
 				const all = kinds.map((d) => dictionaries[language][d.nameKey as Key])
 				for (const name of all) expect((name ?? '').trim()).not.toBe('')
-				expect(new Set(all).size).toBe(37)
+				expect(new Set(all).size).toBe(41)
 			})
 		})
 	}
@@ -1077,6 +1077,104 @@ test.describe('The Investment Horizon stars and the Annotations group are named 
 			await context.close()
 		}
 		expect((documents[0] as { shapes: { kind: string }[] }).shapes[0]?.kind).toBe('starExtension')
+		expect(documents[0]).toEqual(documents[1])
+	})
+})
+
+// ------------------------------------ the Teaming Options (teaming-options)
+
+const TEAM_NAMES_EN = ['Steady Team', 'Dynamic Team', 'Mission Team', 'Liquid Team']
+const TEAM_NAMES_FR = ['Équipe stable', 'Équipe dynamique', 'Équipe à mission', 'Équipe fluide']
+
+/** Seeds one team stamp of a kind and selects it, so that its toolbar is shown. */
+async function selectTeam(page: Page, kind = 'teamSteady'): Promise<void> {
+	await seed(page, { shapes: [{ id: 'S', kind, x: 600, y: 400, w: 56, h: 28 }] })
+	await click(page, { x: 628, y: 414 })
+	expect(await selectedIds(page)).toEqual(['S'])
+}
+
+/** The accessible names of the four type buttons of the team toolbar. */
+async function teamTypeNames(page: Page): Promise<(string | null)[]> {
+	return page
+		.getByTestId('team-toolbar')
+		.locator('button[data-testid^="team-type-"]')
+		.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label')))
+}
+
+test.describe('The teaming options are named in both languages', () => {
+	test('The Steady Team tile is named in both languages', async ({ page }) => {
+		await openEditor(page)
+		const tile = page.getByTestId('palette-teamSteady')
+		expect(await tile.getAttribute('aria-label')).toBe('Steady Team')
+		await tile.hover()
+		await expect(page.getByRole('tooltip')).toHaveText('Steady Team')
+		await chooseLanguage(page, 'fr')
+		expect(await tile.getAttribute('aria-label')).toBe('Équipe stable')
+		await tile.hover()
+		await expect(page.getByRole('tooltip')).toHaveText('Équipe stable')
+	})
+
+	test('The four team kinds are named in both languages', async ({ page }) => {
+		await openEditor(page)
+		await selectTeam(page)
+		expect(await teamTypeNames(page)).toEqual(TEAM_NAMES_EN)
+		await chooseLanguage(page, 'fr')
+		expect(await teamTypeNames(page)).toEqual(TEAM_NAMES_FR)
+	})
+
+	test('The team toolbar follows the language', async ({ page }) => {
+		await openEditor(page)
+		await selectTeam(page, 'teamLiquid')
+		await chooseLanguage(page, 'fr')
+		const toolbar = page.getByTestId('team-toolbar')
+		expect(await toolbar.getAttribute('aria-label')).toBe("Composition d'équipe")
+		expect(await teamTypeNames(page)).toEqual(TEAM_NAMES_FR)
+		const before = await readDocument(page)
+		await chooseLanguage(page, 'en')
+		expect(await toolbar.getAttribute('aria-label')).toBe('Teaming option')
+		expect(await teamTypeNames(page)).toEqual(TEAM_NAMES_EN)
+		expect(await selectedIds(page)).toEqual(['S'])
+		expect((await readShape(page, 'S')).kind).toBe('teamLiquid')
+		await expect(page.getByTestId('team-type-teamLiquid')).toHaveAttribute('aria-pressed', 'true')
+		const after = await readDocument(page)
+		expect(after.shapes).toEqual(before.shapes)
+	})
+
+	test('The team names never repeat', async ({ page }) => {
+		await openEditor(page)
+		await selectTeam(page)
+		for (const expected of [TEAM_NAMES_EN, TEAM_NAMES_FR]) {
+			const names = await teamTypeNames(page)
+			expect(names).toEqual(expected)
+			for (const name of names) expect((name ?? '').trim()).not.toBe('')
+			expect(new Set(names).size).toBe(4)
+			await chooseLanguage(page, expected === TEAM_NAMES_EN ? 'fr' : 'en')
+		}
+	})
+
+	test('A team stamp is named on the board', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, { shapes: [{ id: 'S', kind: 'teamMission', x: 600, y: 400, w: 56, h: 28 }] })
+		const stamp = page.getByTestId('shape-S')
+		expect(await stamp.getAttribute('aria-label')).toBe('Mission Team')
+		await expect(stamp.locator('title')).toHaveText('Mission Team')
+		await chooseLanguage(page, 'fr')
+		expect(await stamp.getAttribute('aria-label')).toBe('Équipe à mission')
+		await expect(stamp.locator('title')).toHaveText('Équipe à mission')
+	})
+
+	test('The stored team kind does not depend on the language', async ({ browser }) => {
+		const documents: unknown[] = []
+		for (const locale of ['fr-FR', 'en-US']) {
+			const context = await browser.newContext({ locale })
+			const page = await context.newPage()
+			await openEditor(page)
+			await selectTeam(page)
+			await page.getByTestId('team-type-teamDynamic').click()
+			documents.push(await readDocument(page))
+			await context.close()
+		}
+		expect((documents[0] as { shapes: { kind: string }[] }).shapes[0]?.kind).toBe('teamDynamic')
 		expect(documents[0]).toEqual(documents[1])
 	})
 })
