@@ -142,6 +142,7 @@ pub enum Primitive {
         /// The circle outline is dashed: the members change frequently.
         dashed: bool,
         /// The arrows are long: the team is long-lived.
+        #[serde(rename = "longArrows")]
         long_arrows: bool,
     },
 }
@@ -859,7 +860,7 @@ const fn team(
             fill: Some(WHITE),
             fill_source: FillSource::Kind,
             stroke: BLACK,
-            stroke_width: 1.0,
+            stroke_width: 2.0,
             dash: None,
             linecap: None,
             rim: None,

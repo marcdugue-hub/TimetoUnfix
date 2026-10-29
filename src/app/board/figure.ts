@@ -13,6 +13,7 @@ import {
 	stageOf,
 } from './badge'
 import { LETTER_SHARE, starAttribute } from './star'
+import { teamGeometry } from './team'
 
 /**
  * How a kind looks, drawn from its definition. The scene draws every shape with it and the
@@ -54,6 +55,9 @@ function primitive(
 			return svg('rect', { ...attrs, width: w, height: h })
 		case 'star8':
 			return svg('polygon', { ...attrs, points: starAttribute(w, h) })
+		case 'team':
+			// A stamp is drawn by `teamLayer`; its box is what the outline and the fill follow.
+			return svg('rect', { ...attrs, width: w, height: h })
 		case 'badge':
 			// The dark disc of a badge; the number and the icon are added by `badgeLayer`.
 			return svg('ellipse', {
@@ -104,10 +108,12 @@ export function figure(
 	if (selected) {
 		const dashed: Record<string, string> =
 			def.primitive.type === 'ellipse' ? {} : { 'stroke-dasharray': SELECTED_DASH }
-		// A star and a badge are selected and hit by their box, not by their points or their disc:
-		// the outline is the box.
+		// A star, a badge and a team stamp are selected and hit by their box, not by their points,
+		// their disc or their circle: the outline is the box.
 		const outline =
-			def.primitive.type === 'star8' || def.primitive.type === 'badge'
+			def.primitive.type === 'star8' ||
+			def.primitive.type === 'badge' ||
+			def.primitive.type === 'team'
 				? svg('rect', {
 						...base,
 						...dashed,
@@ -120,6 +126,10 @@ export function figure(
 		return [outline]
 	}
 	if (def.primitive.type === 'badge') return badgeLayer(w, h, badge ?? { number: 1, stages: [] })
+	if (def.primitive.type === 'team') {
+		const { dashed, longArrows } = def.primitive
+		return teamLayer(w, h, dashed, longArrows, def.style.fill ?? '#ffffff', def.style.stroke)
+	}
 	// A kind with no surface (no fill, no outline, no rim) draws no figure: only its text is
 	// visible, and the selection outline while it is selected (free-text, design D5). Read from
 	// the style, not from the key, so the palette tile can show it too.
@@ -155,6 +165,66 @@ export function figure(
 	// The letter of a kind that has one (the star): white, centered, fixed whatever the language.
 	if (def.letter) return [body, letterNode(def.letter, w, h)]
 	return [body]
+}
+
+/**
+ * A Teaming Option stamp in a box of `w` by `h` (cards 111 to 114; spec `teaming-options`, design
+ * D2): the circle, plain or dashed, four black dots inside it and an arrow on each side. Each part
+ * carries a `data-part` and its data (`data-dashed`, `data-length`, `data-side`), so that a test
+ * reads the drawing and never a pixel. The lines are in document units, so the dashes follow the
+ * box.
+ */
+export function teamLayer(
+	w: number,
+	h: number,
+	dashed: boolean,
+	longArrows: boolean,
+	fill: string,
+	ink: string,
+): SVGElement[] {
+	const g = teamGeometry(w, h, dashed, longArrows)
+	const circle = svg('circle', {
+		cx: g.circle.cx,
+		cy: g.circle.cy,
+		r: g.circle.r,
+		fill,
+		stroke: ink,
+		'stroke-width': g.circle.width,
+		...(g.circle.dash !== undefined && { 'stroke-dasharray': `${g.circle.dash} ${g.circle.dash}` }),
+	})
+	circle.setAttribute('data-part', 'team-circle')
+	circle.setAttribute('data-dashed', String(dashed))
+	const nodes: SVGElement[] = [circle]
+	for (const dot of g.dots) {
+		const node = svg('circle', { cx: dot.cx, cy: dot.cy, r: dot.r, fill: ink, stroke: 'none' })
+		node.setAttribute('data-part', 'team-dot')
+		nodes.push(node)
+	}
+	for (const a of g.arrows) {
+		const sign = a.side === 'left' ? -1 : 1
+		const neck = a.tip.x - sign * a.head
+		const group = svg('g', { 'pointer-events': 'none' })
+		group.setAttribute('data-part', 'team-arrow')
+		group.setAttribute('data-side', a.side)
+		group.setAttribute('data-length', String(a.length))
+		group.append(
+			svg('line', {
+				x1: a.tail.x,
+				y1: a.tail.y,
+				x2: neck,
+				y2: a.tip.y,
+				stroke: ink,
+				'stroke-width': a.shaft,
+			}),
+			svg('polygon', {
+				points: `${a.tip.x},${a.tip.y} ${neck},${a.tip.y - a.headBase / 2} ${neck},${a.tip.y + a.headBase / 2}`,
+				fill: ink,
+				stroke: 'none',
+			}),
+		)
+		nodes.push(group)
+	}
+	return nodes
 }
 
 /** The number of a lifecycle badge and the stage table it is drawn from. */

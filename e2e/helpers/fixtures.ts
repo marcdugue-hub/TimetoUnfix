@@ -88,6 +88,21 @@ export function star(
 }
 
 /**
+ * A Teaming Option stamp (spec `teaming-options`): a kind of the teaming family, 56 by 28 unless the
+ * test gives a width (the height follows at two to one), a member of `parent` when it names one.
+ */
+export function team(
+	id: string,
+	kind: 'teamSteady' | 'teamDynamic' | 'teamMission' | 'teamLiquid',
+	x: number,
+	y: number,
+	opts: { parent?: string; width?: number } = {},
+): Shape {
+	const w = opts.width ?? 56
+	return { id, kind, parent: opts.parent, x, y, w, h: w / 2 }
+}
+
+/**
  * A lifecycle badge (spec `lifecycle-badges`): a kind of the Annotations family, 28 by 28 unless the
  * test gives a size, a member of `parent` when it names one. The `number` is written only when the
  * test gives one (a badge with no number reads as the first stage).

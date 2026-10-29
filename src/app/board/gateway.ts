@@ -117,6 +117,16 @@ export interface StarSession {
 }
 
 /**
+ * The only selected Teaming Option stamp, while its toolbar is shown: its id, its kind and where it
+ * is on the board in screen pixels (spec `teaming-options`).
+ */
+export interface TeamSession {
+	id: string
+	kind: string
+	anchor: { x: number; y: number; w: number; h: number }
+}
+
+/**
  * The only selected lifecycle badge, while its toolbar is shown: its id, its number and where it
  * is on the board in screen pixels (spec `lifecycle-badges`).
  */
@@ -190,6 +200,8 @@ export interface UiState {
 	star: StarSession | null
 	/** The badge toolbar: one lifecycle badge selected, no gesture running, no text open. */
 	badge: BadgeSession | null
+	/** The team toolbar: one Teaming Option stamp selected, no gesture running, no text open. */
+	team: TeamSession | null
 	/**
 	 * The shape toolbar: one Crew, Forum or Turf selected, no gesture running, no text open.
 	 */
@@ -888,6 +900,15 @@ export class BoardGateway {
 	}
 
 	/**
+	 * The type of the only selected Teaming Option stamp (spec `teaming-options`, design D5): the
+	 * team toolbar sends the key of a team kind, and the core changes the kind in place as one
+	 * history entry (none for the kind the stamp already has).
+	 */
+	setTeamKind(kind: string): void {
+		this.send({ type: 'setTeamKind', kind, t: performance.now() })
+	}
+
+	/**
 	 * The number of a lifecycle badge (spec `lifecycle-badges`, design D3): the badge toolbar sends
 	 * the id and a number of 1 or more, and the core changes the number in place as one history
 	 * entry (none for the number the badge already has).
@@ -1195,6 +1216,43 @@ export class BoardGateway {
 		return this.lastStar
 	}
 
+	private lastTeam: TeamSession | null = null
+
+	/**
+	 * The team toolbar (spec `teaming-options`, design D5): exactly one shape is selected, its
+	 * definition is of the teaming family, no gesture runs (a drag, a brush, a resize) and no text
+	 * is open. The same object while nothing in it moved.
+	 */
+	private teamSession(delta: Delta): TeamSession | null {
+		const [o, ...others] = delta.selection
+		const def = o && this.definitions.find((d) => d.key === o.kind)
+		if (
+			!o ||
+			others.length > 0 ||
+			def?.family !== 'teaming' ||
+			delta.dragging ||
+			delta.resizing ||
+			delta.editing
+		) {
+			this.lastTeam = null
+			return null
+		}
+		const anchor = screenAnchor(o, delta.camera)
+		const last = this.lastTeam
+		if (
+			last &&
+			last.id === o.id &&
+			last.kind === o.kind &&
+			last.anchor.x === anchor.x &&
+			last.anchor.y === anchor.y &&
+			last.anchor.w === anchor.w &&
+			last.anchor.h === anchor.h
+		)
+			return last
+		this.lastTeam = { id: o.id, kind: o.kind, anchor }
+		return this.lastTeam
+	}
+
 	private lastBadge: BadgeSession | null = null
 
 	/**
@@ -1421,6 +1479,7 @@ export class BoardGateway {
 			base: this.baseSession(delta),
 			star: this.starSession(delta),
 			badge: this.badgeSession(delta),
+			team: this.teamSession(delta),
 			shape: this.shapeSession(delta),
 			text: this.textSession(delta),
 			composition: this.compositionSession(delta),

@@ -42,15 +42,23 @@ describe('The palette groups', () => {
 		const last = groups.at(-1)
 		expect(last?.label).toBe('palette.family.annotation')
 		// Only the Maintenance star has a tile: the three others are reached from the toolbar.
-		expect(last?.tiles.map((t) => t.key)).toEqual(['starMaintenance', 'lifecycleBadge'])
-		expect(groups.flatMap((g) => g.tiles)).toHaveLength(27)
+		expect(last?.tiles.map((t) => t.key)).toEqual([
+			'starMaintenance',
+			'lifecycleBadge',
+			'teamSteady',
+		])
+		expect(groups.flatMap((g) => g.tiles)).toHaveLength(28)
 	})
 
-	it('the_annotations_group_holds_the_star_then_the_badge', () => {
+	it('the_annotations_group_holds_the_star_the_badge_and_the_steady_team', () => {
 		const groups = paletteGroups(kinds)
 		expect(groups).toHaveLength(6)
-		expect(groups.at(-1)?.tiles.map((t) => t.key)).toEqual(['starMaintenance', 'lifecycleBadge'])
-		expect(groups.flatMap((g) => g.tiles)).toHaveLength(27)
+		expect(groups.at(-1)?.tiles.map((t) => t.key)).toEqual([
+			'starMaintenance',
+			'lifecycleBadge',
+			'teamSteady',
+		])
+		expect(groups.flatMap((g) => g.tiles)).toHaveLength(28)
 	})
 
 	it('the_groups_hold_their_tiles', () => {
@@ -66,11 +74,12 @@ describe('The palette groups', () => {
 			'avatarSmiling',
 			'avatarLead',
 		])
-		expect(keys('annotation')).toEqual(['starMaintenance', 'lifecycleBadge'])
-		// 27 shape tiles in all, and no hidden or legacy kind among them.
+		expect(keys('annotation')).toEqual(['starMaintenance', 'lifecycleBadge', 'teamSteady'])
+		// 28 shape tiles in all, and no hidden or legacy kind among them.
 		const tiles = groups.flatMap((g) => g.tiles)
-		expect(tiles).toHaveLength(27)
+		expect(tiles).toHaveLength(28)
 		expect(tiles.map((t) => t.key)).not.toContain('starExtension')
+		expect(tiles.map((t) => t.key)).not.toContain('teamDynamic')
 		expect(tiles.map((t) => t.key)).not.toContain('base')
 		expect(tiles.map((t) => t.key)).not.toContain('turf')
 		expect(tiles.map((t) => t.key)).not.toContain('turfHouse')

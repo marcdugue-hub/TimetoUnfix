@@ -333,7 +333,8 @@ export class Scene {
 		if (this.language === language) return
 		this.language = language
 		for (const [id, shape] of this.data) {
-			if (this.definitions.get(shape.kind)?.numbered) this.redraw(id)
+			const def = this.definitions.get(shape.kind)
+			if (def?.numbered || def?.primitive.type === 'team') this.redraw(id)
 		}
 	}
 
@@ -461,6 +462,14 @@ export class Scene {
 			if (numbered) {
 				const name = this.badgeName(number)
 				entry.node.setAttribute('data-number', String(number))
+				entry.node.setAttribute('aria-label', name)
+				const tip = svg('title')
+				tip.textContent = name
+				title.push(tip)
+			} else if (def?.primitive.type === 'team') {
+				// A team stamp has no text: the name of its kind is its tooltip and its accessible name.
+				const name = translate(this.language, def.nameKey as Key)
+				entry.node.removeAttribute('data-number')
 				entry.node.setAttribute('aria-label', name)
 				const tip = svg('title')
 				tip.textContent = name

@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import {
 	centerOf,
 	isMac,
@@ -188,6 +188,58 @@ export async function makeStar(page: Page, kind: string, at: Pt): Promise<string
 /** The star toolbar, shown above the only selected star. */
 export function starToolbar(page: Page) {
 	return page.getByTestId('star-toolbar')
+}
+
+/** The kind the Steady Team tile creates: only the Steady Team has a tile (spec `teaming-options`). */
+export const TEAM_TILE_KIND = 'teamSteady'
+
+/**
+ * Creates a Teaming Option stamp of `kind` the way the user does: the Steady Team tile, which
+ * creates a Steady Team centred on the click, then the type button of the team toolbar when
+ * another kind is wanted. The three other kinds have no tile, so this is the only gesture that
+ * reaches them.
+ */
+export async function makeTeam(page: Page, kind: string, at: Pt): Promise<string> {
+	const id = await make(page, TEAM_TILE_KIND, at)
+	if (kind !== TEAM_TILE_KIND) {
+		await page.getByTestId(`team-type-${kind}`).click()
+	}
+	const made = await readShape(page, id)
+	if (made.kind !== kind) throw new Error(`no ${kind} was created, but a ${made.kind}`)
+	return id
+}
+
+/** The team toolbar, shown above the only selected Teaming Option stamp. */
+export function teamToolbar(page: Page) {
+	return page.getByTestId('team-toolbar')
+}
+
+/** What the figure of a stamp says, read from its `data-part` nodes and never from a pixel. */
+export interface TeamFigure {
+	/** The circle is dashed (`data-dashed`). */
+	dashed: boolean
+	/** The length of each arrow in document units, left then right. */
+	arrows: number[]
+	/** The sides of the arrows, in the order of `arrows`. */
+	sides: string[]
+	/** The number of dots. */
+	dots: number
+}
+
+/** Reads the drawing of the stamp `id`: the boundary, the arrow lengths and the dots. */
+export async function teamFigure(page: Page, id: string): Promise<TeamFigure> {
+	const node = page.getByTestId(`shape-${id}`)
+	const circle = node.locator('[data-part="team-circle"]')
+	await expect(circle).toHaveCount(1)
+	const arrows = node.locator('[data-part="team-arrow"]')
+	return {
+		dashed: (await circle.getAttribute('data-dashed')) === 'true',
+		arrows: await arrows.evaluateAll((nodes) =>
+			nodes.map((n) => Number(n.getAttribute('data-length'))),
+		),
+		sides: await arrows.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-side') ?? '')),
+		dots: await node.locator('[data-part="team-dot"]').count(),
+	}
 }
 
 /** The kind the badge tile creates: one tile, whatever the number (spec `lifecycle-badges`). */
