@@ -228,6 +228,16 @@ workflows are enabled again, **before every squash merge run, in the worktree, o
   untestable here), window-lifecycle (opening a file does not reuse the blank window), document-language
   (the menu follows the language of the front window).
 
+  **Update 2026-10-29**: `save-as-button` (#115) is added to the epic, to run right after `lifecycle-badges`.
+  The owner asked for a Save As button and for Cmd/Ctrl+S and Cmd/Ctrl+Shift+S; the shortcuts and the File
+  menu entries already exist (`document-file`, "Saving under another name"), so the change only adds the
+  button to the File group of the top bar, right after Save, and reverses the sentence of that requirement
+  that forbade a toolbar button. It is touchy (top bar, desktop file handling): run `npm run test:desktop`.
+  Merged so far in this resumed batch, in order: `marker-round` #109 (PR #112), `crews-stay-on-move` #110
+  (PR #113), `investment-stars` #82 (PR #114). `lifecycle-badges` #83: archived and gate green, waiting to
+  be pushed and merged. Order of the rest: save-as-button #115, teaming-options #84, legend #85,
+  image-import #86, paste-external #87, export #88, unfix-cards #89.
+
 To run another batch, create an epic and one issue per change (body = brief, ending with the
 `## Progress` checklist), set `EPIC`, `MILESTONE`, `WORKTREE` and `REPORT` in `scripts/env.sh`, then follow
 the loop above. Trust GitHub over any list written here.
