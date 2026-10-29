@@ -97,11 +97,11 @@ The system SHALL show every command of the top bar as an icon button — the fiv
 
 ### Requirement: The palette is a side panel of tiles grouped by family
 
-The system SHALL show the palette as a panel along the left edge of the board, below the top bar, with one tile per kind that the palette shows (27 shape tiles) and, as the norm says for the kit, no text on it. The shape tiles SHALL be grouped in this order, with a visible separation between the groups: **Base and Turf** (one Base tile, which creates a Strongly Aligned Base, then one Turf tile, which creates a Team of Teams Turf), **Forums** (ten), **Crews** (seven), **Notes** (two: the Post-it, then the Text), **Avatars** (four) and **Annotations** (two: the Maintenance star, see `investment-stars`, then the lifecycle badge, see `lifecycle-badges`). The palette SHALL hold these six groups and no other control: the laser pointer is a page mode and has no tile (see "The cluster holds the laser toggle" in `zoom-controls`). Within a group the tiles SHALL follow the order of the layer ranks of the definitions, then the order of the table. The shape tiles SHALL be laid out on two columns. The panel SHALL start below the whole top bar — below the wrapped Display group too — SHALL scroll vertically when the window is too short to show it all, and SHALL NOT cover the formatting toolbar of a text. Pressing a shape tile SHALL arm the creation tool of its kind and mark the tile as pressed, with the same rules as before (one tool at a time, a click creates, Escape disarms, a pressed tile disarms: see `shape-lifecycle`). The three other Base types, the three other Turf types and the old `turf` kind SHALL NOT have a tile: they are reached from the toolbar of their shape (see `base-toolbar` and `shape-toolbar`).
+The system SHALL show the palette as a panel along the left edge of the board, below the top bar, with one tile per kind that the palette shows (28 shape tiles) and, as the norm says for the kit, no text on it. The shape tiles SHALL be grouped in this order, with a visible separation between the groups: **Base and Turf** (one Base tile, which creates a Strongly Aligned Base, then one Turf tile, which creates a Team of Teams Turf), **Forums** (ten), **Crews** (seven), **Notes** (two: the Post-it, then the Text), **Avatars** (four) and **Annotations** (three: the Maintenance star, see `investment-stars`, then the lifecycle badge, see `lifecycle-badges`, then the Steady Team, see `teaming-options`). The palette SHALL hold these six groups and no other control: the laser pointer is a page mode and has no tile (see "The cluster holds the laser toggle" in `zoom-controls`). Within a group the tiles SHALL follow the order of the layer ranks of the definitions, then the order of the table. The shape tiles SHALL be laid out on two columns. The panel SHALL start below the whole top bar — below the wrapped Display group too — SHALL scroll vertically when the window is too short to show it all, and SHALL NOT cover the formatting toolbar of a text. Pressing a shape tile SHALL arm the creation tool of its kind and mark the tile as pressed, with the same rules as before (one tool at a time, a click creates, Escape disarms, a pressed tile disarms: see `shape-lifecycle`). The three other Base types, the three other Turf types and the old `turf` kind SHALL NOT have a tile: they are reached from the toolbar of their shape (see `base-toolbar` and `shape-toolbar`).
 
 #### Scenario: The palette lists every kind in groups
 - **WHEN** the board is opened
-- **THEN** the palette shows 27 shape tiles, in the order Base and Turf (one Base then one Turf), Forum (10), Crew (7), Note (2: the Post-it then the Text), Avatar (4) and Annotation (2: the Maintenance star then the lifecycle badge), and no other tile
+- **THEN** the palette shows 28 shape tiles, in the order Base and Turf (one Base then one Turf), Forum (10), Crew (7), Note (2: the Post-it then the Text), Avatar (4) and Annotation (3: the Maintenance star, then the lifecycle badge, then the Steady Team), and no other tile
 
 #### Scenario: The palette shows the five groups in order
 - **WHEN** the board is opened
@@ -109,7 +109,7 @@ The system SHALL show the palette as a panel along the left edge of the board, b
 
 #### Scenario: The palette holds no laser pointer tile
 - **WHEN** the board is opened
-- **THEN** the palette holds the 27 shape tiles and nothing else, and no control of the palette turns the laser pointer mode on
+- **THEN** the palette holds the 28 shape tiles and nothing else, and no control of the palette turns the laser pointer mode on
 
 #### Scenario: The Base tile creates a Strongly Aligned Base
 - **WHEN** the user presses the Base tile and clicks the empty canvas
@@ -153,7 +153,7 @@ The system SHALL show the palette as a panel along the left edge of the board, b
 
 #### Scenario: The Annotations group closes the palette
 - **WHEN** the board is opened
-- **THEN** the Annotations group is the last group of the palette, after the Avatars group, it holds two tiles, the first named after the Maintenance star and the second named after the lifecycle badge
+- **THEN** the Annotations group is the last group of the palette, after the Avatars group, it holds three tiles, the first named after the Maintenance star, the second after the lifecycle badge and the third after the Steady Team
 
 #### Scenario: The Annotations tile arms the star tool
 - **WHEN** the user presses the Annotations tile
@@ -161,6 +161,10 @@ The system SHALL show the palette as a panel along the left edge of the board, b
 
 #### Scenario: The lifecycle badge tile arms the badge tool
 - **WHEN** the user presses the second tile of the Annotations group
+- **THEN** that tile is pressed and no other tile is pressed
+
+#### Scenario: The Steady Team tile arms the team tool
+- **WHEN** the user presses the third tile of the Annotations group
 - **THEN** that tile is pressed and no other tile is pressed
 
 ### Requirement: The toolbar commands keep their behavior
@@ -285,7 +289,7 @@ The system SHALL draw the Text tile as the writing it creates: a few plain lines
 
 #### Scenario: The Text tile follows the Post-it tile
 - **WHEN** the board is opened
-- **THEN** the Text tile is the tile right after the Post-it tile, in the same group, and the board shows 27 tiles
+- **THEN** the Text tile is the tile right after the Post-it tile, in the same group, and the board shows 28 tiles
 
 #### Scenario: The Text tile arms the creation of a free text
 - **WHEN** the user presses the Text tile and clicks the empty canvas
@@ -337,7 +341,7 @@ The system SHALL draw one tile per avatar kind, in the Avatar group, as a small 
 
 ### Requirement: A tile looks like the shape it creates
 
-The system SHALL draw each tile as a small version of its kind, so that the shape is recognized without text, as the kit does with its tiles (section 2 of `unfix/15-kit-visuel-et-exemples.md`): a Base tile as a circle with the long dashes of the Strongly Aligned type and the house; a Crew tile as a rounded square in the fill of its type with a black outline and its pictogram; a Forum tile as a white rounded square with the double outline of its type and its tinted pictogram; a Turf tile as a grey square with the pictogram of the Team of Teams type; a Post-it tile as a pale yellow square; an avatar tile as the disc, the ring and the face of its kind; the Annotations tile as an open-license star pictogram (`assets/pictos/README.md`) in the colour `#c20606` of the Maintenance star, with no text and no disc; the lifecycle badge tile as a badge of the number 1, a disc of the colour `#610348` of the first stage with a white 1 and the bulb touching its edge (see `lifecycle-badges`), with no other text. The Base tile SHALL show the outline pattern of the type it creates. The ten Forum tiles SHALL be different from one another, and the four avatar tiles SHALL be different from one another.
+The system SHALL draw each tile as a small version of its kind, so that the shape is recognized without text, as the kit does with its tiles (section 2 of `unfix/15-kit-visuel-et-exemples.md`): a Base tile as a circle with the long dashes of the Strongly Aligned type and the house; a Crew tile as a rounded square in the fill of its type with a black outline and its pictogram; a Forum tile as a white rounded square with the double outline of its type and its tinted pictogram; a Turf tile as a grey square with the pictogram of the Team of Teams type; a Post-it tile as a pale yellow square; an avatar tile as the disc, the ring and the face of its kind; the Annotations tile as an open-license star pictogram (`assets/pictos/README.md`) in the colour `#c20606` of the Maintenance star, with no text and no disc; the lifecycle badge tile as a badge of the number 1, a disc of the colour `#610348` of the first stage with a white 1 and the bulb touching its edge (see `lifecycle-badges`), with no other text; the Steady Team tile as the drawing of a Steady Team, a plain circle with its dots and two long arrows, the figure the board draws (see `teaming-options`), with no text, no pictogram and no disc. The Base tile SHALL show the outline pattern of the type it creates. The ten Forum tiles SHALL be different from one another, and the four avatar tiles SHALL be different from one another.
 
 #### Scenario: A Crew tile has the fill of its type
 - **WHEN** the board is opened
@@ -370,3 +374,7 @@ The system SHALL draw each tile as a small version of its kind, so that the shap
 #### Scenario: The lifecycle badge tile shows the first stage
 - **WHEN** the board is opened
 - **THEN** the lifecycle badge tile shows a disc filled with `#610348` with a white 1 and a small round icon touching its edge, with no other visible text
+
+#### Scenario: The Steady Team tile shows its circle and arrows
+- **WHEN** the board is opened
+- **THEN** the Steady Team tile shows a plain circle with four black dots and two long arrows, one on each side, with no visible text and no disc
