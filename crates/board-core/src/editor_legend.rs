@@ -80,6 +80,7 @@ impl Editor {
             text_fit: false,
             group: None,
             number: None,
+            asset: None,
         };
         let index = self.paint_index(def.layer);
         self.doc.shapes.insert(index, shape.clone());

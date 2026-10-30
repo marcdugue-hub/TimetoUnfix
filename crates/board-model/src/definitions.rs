@@ -309,6 +309,12 @@ pub struct ResizeSpec {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub keep_ratio: Option<f64>,
+    /// The box keeps the ratio it has when a resize begins, whatever it is: the ratio of the
+    /// picture of an image, which the table cannot know (image-import, design D1 and D9). Like
+    /// `keep_ratio`, it also makes the shape keep its size when its Base is scaled.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub keep_own_ratio: bool,
 }
 
 /// A kind with this part is an avatar: a smiley on a disc whose look carries the role. The model
@@ -349,6 +355,18 @@ pub struct MarkerSpec {
     pub icon_share: f64,
     /// The name below the ring: one plain line, the field and the fit of an avatar name.
     pub text: TextSpec,
+}
+
+/// A kind with this part shows a picture stored as an asset of the document (image-import, design
+/// D1). The numbers are data of the kind, not constants of the rules.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct ImageSpec {
+    /// A picture whose longer side is over this is reduced to it at import, in document units.
+    pub max_side: f64,
+    /// Offset right and down between two images imported together, in document units.
+    pub cascade: f64,
 }
 
 /// The headings of the legend, in the order in which the legend lists them: Base types, Turf
@@ -448,6 +466,10 @@ pub struct ShapeDef {
     /// A document holds at most one shape of the kind: a paste, a duplicate and an Alt drag add no
     /// second one (legend, design D2 and D9).
     pub unique: bool,
+    /// Present when the shapes of the kind show a picture stored as an asset of the document: the
+    /// image (image-import, design D1). The core reads the part and never the key.
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub image: Option<ImageSpec>,
 }
 
 // ---------------------------------------------------------------------- rows
@@ -467,6 +489,7 @@ const MIN_SIZE: ResizeSpec = ResizeSpec {
     min_w: 40.0,
     min_h: 40.0,
     keep_ratio: None,
+    keep_own_ratio: false,
 };
 
 const fn insets(top: f64, right: f64, bottom: f64, left: f64) -> Insets {
@@ -588,6 +611,7 @@ const fn base(
         legend_heading: Some(LegendHeading::Base),
         layout: None,
         unique: false,
+        image: None,
     }
 }
 
@@ -635,6 +659,7 @@ const fn forum(
         legend_heading: Some(LegendHeading::Forum),
         layout: None,
         unique: false,
+        image: None,
     }
 }
 
@@ -681,6 +706,7 @@ const fn bar(
         legend_heading: Some(LegendHeading::Crew),
         layout: None,
         unique: false,
+        image: None,
     }
 }
 
@@ -727,6 +753,7 @@ const fn vertical(
         legend_heading: Some(LegendHeading::Crew),
         layout: None,
         unique: false,
+        image: None,
     }
 }
 
@@ -775,6 +802,7 @@ const fn turf(
         legend_heading: Some(LegendHeading::Turf),
         layout: None,
         unique: false,
+        image: None,
     }
 }
 
@@ -849,6 +877,7 @@ const fn avatar(
         legend_heading: None,
         layout: None,
         unique: false,
+        image: None,
     }
 }
 
@@ -890,6 +919,7 @@ const fn star(
             min_w: 16.0,
             min_h: 16.0,
             keep_ratio: Some(1.0),
+            keep_own_ratio: false,
         }),
         avatar: None,
         marker: None,
@@ -899,6 +929,7 @@ const fn star(
         legend_heading: Some(LegendHeading::Star),
         layout: None,
         unique: false,
+        image: None,
     }
 }
 
@@ -945,6 +976,7 @@ const fn team(
             min_w: 32.0,
             min_h: 16.0,
             keep_ratio: Some(2.0),
+            keep_own_ratio: false,
         }),
         avatar: None,
         marker: None,
@@ -954,6 +986,7 @@ const fn team(
         legend_heading: Some(LegendHeading::Team),
         layout: None,
         unique: false,
+        image: None,
     }
 }
 
@@ -988,6 +1021,7 @@ const LIFECYCLE_BADGE: ShapeDef = ShapeDef {
         min_w: 16.0,
         min_h: 16.0,
         keep_ratio: Some(1.0),
+        keep_own_ratio: false,
     }),
     avatar: None,
     marker: None,
@@ -997,6 +1031,7 @@ const LIFECYCLE_BADGE: ShapeDef = ShapeDef {
     legend_heading: Some(LegendHeading::Stage),
     layout: None,
     unique: false,
+    image: None,
 };
 
 /// Every kind the board knows, in layer order, back to front. The palette follows this order.
@@ -1215,6 +1250,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         legend_heading: Some(LegendHeading::Crew),
         layout: None,
         unique: false,
+        image: None,
     },
     // A person: a smiley on a disc, a member of a Base like a Crew, in front of the Crews. The four
     // kinds of `palette-reorg` (design D7) differ only by the face and the role they start from;
@@ -1265,6 +1301,53 @@ pub const DEFINITIONS: &[ShapeDef] = &[
     team("teamDynamic", "kind.teamDynamic", true, true, false),
     team("teamMission", "kind.teamMission", false, false, false),
     team("teamLiquid", "kind.teamLiquid", true, false, false),
+    // The image (image-import, design D1): a picture of the user stored as an asset. Not an unFIX
+    // symbol, so its numbers are editor choices. Contained, contains nothing, hit on its box, left
+    // out of the footprint of a Base, with no text, no pictogram, no shadow and no rotation. Layer
+    // 90 puts it above the avatars and annotations (80) and below the Post-it (100). Hidden from the
+    // palette: the Import image button and a drop create it. Its box keeps the ratio of its picture
+    // and stops at 24 on the shorter side.
+    ShapeDef {
+        key: "image",
+        name_key: "kind.image",
+        family: Family::Note,
+        in_palette: false,
+        legacy: false,
+        role: ANNOTATION,
+        primitive: Primitive::Rect,
+        layer: 90,
+        default_size: Size { w: 200.0, h: 200.0 },
+        style: Style {
+            fill: None,
+            fill_source: FillSource::Kind,
+            stroke: "none",
+            stroke_width: 2.0,
+            dash: None,
+            linecap: None,
+            rim: None,
+            shadow: false,
+        },
+        icon: None,
+        text: None,
+        resize: Some(ResizeSpec {
+            min_w: 24.0,
+            min_h: 24.0,
+            keep_ratio: None,
+            keep_own_ratio: true,
+        }),
+        avatar: None,
+        marker: None,
+        rotatable: false,
+        letter: None,
+        numbered: false,
+        legend_heading: None,
+        layout: None,
+        unique: false,
+        image: Some(ImageSpec {
+            max_side: 400.0,
+            cascade: 24.0,
+        }),
+    },
     // Not an unFIX symbol: `unfix/` defines no post-it, so the colors are a placeholder of the
     // editor (rich-post-it, design D1). It is in front of every unFIX shape, and the ranks 80 and
     // 90 stay free for the layers that the norm puts in front of the Crews (L8).
@@ -1310,6 +1393,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
             min_w: 60.0,
             min_h: 60.0,
             keep_ratio: None,
+            keep_own_ratio: false,
         }),
         avatar: None,
         marker: None,
@@ -1319,6 +1403,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         legend_heading: None,
         layout: None,
         unique: false,
+        image: None,
     },
     // The legend (legend, design D1): a free shape of automatic size that lists the symbols of the
     // document. Not an unFIX symbol: the norm gives no legend, so its look and its numbers are
@@ -1362,6 +1447,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
             cell: 24.0,
         }),
         unique: true,
+        image: None,
     },
     // The free text (free-text, design D1): text alone, with no fill and no outline, in front of
     // the Post-it. It is not an unFIX symbol either, so its colors are a placeholder of the
@@ -1410,6 +1496,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
             min_w: 40.0,
             min_h: 20.8,
             keep_ratio: None,
+            keep_own_ratio: false,
         }),
         avatar: None,
         marker: None,
@@ -1419,6 +1506,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         legend_heading: None,
         layout: None,
         unique: false,
+        image: None,
     },
 ];
 
@@ -1454,7 +1542,7 @@ mod tests {
     }
 
     /// The palette groups of the page, in their order, as the kinds the tests name them by.
-    const KEYS: [&str; 42] = [
+    const KEYS: [&str; 43] = [
         "base",
         "baseStronglyAligned",
         "baseLooselyAligned",
@@ -1494,6 +1582,7 @@ mod tests {
         "teamDynamic",
         "teamMission",
         "teamLiquid",
+        "image",
         "postIt",
         "legend",
         "text",
@@ -1527,8 +1616,8 @@ mod tests {
     ];
 
     #[test]
-    fn the_table_holds_42_kinds_and_28_in_the_palette() {
-        assert_eq!(DEFINITIONS.len(), 42);
+    fn the_table_holds_43_kinds_and_28_in_the_palette() {
+        assert_eq!(DEFINITIONS.len(), 43);
         for (i, a) in DEFINITIONS.iter().enumerate() {
             for b in &DEFINITIONS[i + 1..] {
                 assert_ne!(a.key, b.key);
@@ -1618,7 +1707,8 @@ mod tests {
                 Some(ResizeSpec {
                     min_w: 16.0,
                     min_h: 16.0,
-                    keep_ratio: Some(1.0)
+                    keep_ratio: Some(1.0),
+                    keep_own_ratio: false
                 }),
                 "{key}"
             );
@@ -1660,7 +1750,13 @@ mod tests {
                 None
             };
             assert_eq!(d.resize.and_then(|r| r.keep_ratio), ratio, "{}", d.key);
-            assert_eq!(d.role.footprint, !annotation, "{}", d.key);
+            // The image is left out of the footprint too (image-import, design D1).
+            assert_eq!(
+                d.role.footprint,
+                !(annotation || d.key == "image"),
+                "{}",
+                d.key
+            );
             assert_eq!(
                 d.letter.is_some(),
                 d.key.starts_with("star"),
@@ -1733,7 +1829,8 @@ mod tests {
                 Some(ResizeSpec {
                     min_w: 32.0,
                     min_h: 16.0,
-                    keep_ratio: Some(2.0)
+                    keep_ratio: Some(2.0),
+                    keep_own_ratio: false
                 }),
                 "{key}"
             );
@@ -1794,7 +1891,8 @@ mod tests {
             Some(ResizeSpec {
                 min_w: 16.0,
                 min_h: 16.0,
-                keep_ratio: Some(1.0)
+                keep_ratio: Some(1.0),
+                keep_own_ratio: false
             })
         );
         assert_eq!(d.text, None, "a badge carries no text");
@@ -1930,14 +2028,15 @@ mod tests {
             layers,
             [
                 20, 20, 20, 20, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 40, 40, 40, 40, 40, 50, 60,
-                60, 70, 70, 70, 70, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 100, 100,
-                110
+                60, 70, 70, 70, 70, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 90, 100,
+                100, 110
             ]
         );
         assert!(layers.windows(2).all(|w| w[0] <= w[1]));
-        // 80 is the rank of the avatars and of the stars; 90 stays free for the badges the norm
-        // puts in front (L8).
-        assert!(layers.iter().all(|l| *l != 90));
+        // 80 is the rank of the avatars and of the stars; 90 is the image alone, in front of them
+        // and behind the Post-it (image-import, design D1).
+        assert_eq!(layers.iter().filter(|l| **l == 90).count(), 1);
+        assert_eq!(get("image").layer, 90);
         for key in AVATARS.iter().chain(STARS.iter()) {
             assert_eq!(get(key).layer, 80, "{key}");
         }
@@ -2055,7 +2154,7 @@ mod tests {
             let expected = matches!(d.family, Family::Forum | Family::Crew);
             assert_eq!(d.role.peer, expected, "{}", d.key);
         }
-        assert_eq!(DEFINITIONS.iter().filter(|d| !d.role.peer).count(), 25);
+        assert_eq!(DEFINITIONS.iter().filter(|d| !d.role.peer).count(), 26);
     }
 
     #[test]
@@ -2193,7 +2292,7 @@ mod tests {
         assert_eq!(post_it.style.stroke, "#d9c24a");
         // The avatars draw a smiley and no pictogram; the free text draws its text alone.
         for d in DEFINITIONS {
-            let without = ["postIt", "text", "legend"].contains(&d.key)
+            let without = ["postIt", "text", "legend", "image"].contains(&d.key)
                 || matches!(
                     d.family,
                     Family::Person | Family::Annotation | Family::Teaming
@@ -2324,6 +2423,7 @@ mod tests {
         // The four stars are the one family that carries no text (investment-stars, design D1).
         for d in DEFINITIONS.iter().filter(|d| {
             d.layout.is_none()
+                && d.image.is_none()
                 && !matches!(
                     d.family,
                     Family::Person | Family::Annotation | Family::Teaming
@@ -2380,6 +2480,7 @@ mod tests {
             d.key != "postIt"
                 && d.key != "text"
                 && d.layout.is_none()
+                && d.image.is_none()
                 && !matches!(d.family, Family::Annotation | Family::Teaming)
         }) {
             let expected = if ["crewBar", "crewGovernance", "crewPlatform"].contains(&d.key) {
@@ -2399,6 +2500,7 @@ mod tests {
             d.key != "postIt"
                 && d.key != "text"
                 && d.layout.is_none()
+                && d.image.is_none()
                 && !matches!(d.family, Family::Annotation | Family::Teaming)
         }) {
             let white = ["crewFacilitation", "crewCapability"].contains(&d.key);
@@ -2438,7 +2540,8 @@ mod tests {
             Some(ResizeSpec {
                 min_w: 40.0,
                 min_h: 20.8,
-                keep_ratio: None
+                keep_ratio: None,
+                keep_own_ratio: false
             })
         );
     }
@@ -2486,7 +2589,8 @@ mod tests {
             Some(ResizeSpec {
                 min_w: 60.0,
                 min_h: 60.0,
-                keep_ratio: None
+                keep_ratio: None,
+                keep_own_ratio: false
             })
         );
     }
@@ -2541,7 +2645,8 @@ mod tests {
                 Some(ResizeSpec {
                     min_w: 40.0,
                     min_h: 40.0,
-                    keep_ratio: None
+                    keep_ratio: None,
+                    keep_own_ratio: false
                 }),
                 "{}",
                 d.key
@@ -2563,7 +2668,8 @@ mod tests {
                     Some(ResizeSpec {
                         min_w: 16.0,
                         min_h: 16.0,
-                        keep_ratio: Some(1.0)
+                        keep_ratio: Some(1.0),
+                        keep_own_ratio: false
                     }),
                     "{}",
                     d.key
@@ -2574,7 +2680,8 @@ mod tests {
                     Some(ResizeSpec {
                         min_w: 32.0,
                         min_h: 16.0,
-                        keep_ratio: Some(2.0)
+                        keep_ratio: Some(2.0),
+                        keep_own_ratio: false
                     }),
                     "{}",
                     d.key
@@ -2584,7 +2691,8 @@ mod tests {
                     Some(ResizeSpec {
                         min_w: 40.0,
                         min_h: 40.0,
-                        keep_ratio: None
+                        keep_ratio: None,
+                        keep_own_ratio: false
                     }),
                     "{}",
                     d.key
@@ -2604,7 +2712,8 @@ mod tests {
                 Some(ResizeSpec {
                     min_w: 40.0,
                     min_h: 40.0,
-                    keep_ratio: None
+                    keep_ratio: None,
+                    keep_own_ratio: false
                 }),
                 "{key}"
             );
@@ -2694,6 +2803,7 @@ mod tests {
     fn every_other_kind_keeps_its_text_inside_and_rich() {
         for d in DEFINITIONS.iter().filter(|d| {
             d.layout.is_none()
+                && d.image.is_none()
                 && !matches!(
                     d.family,
                     Family::Person | Family::Annotation | Family::Teaming
@@ -2712,10 +2822,12 @@ mod tests {
         // draw one too, but only when the shape carries a fill: the surface colour decides, and a
         // Base has no fill of its own (V1). The free text has no surface and never casts one.
         for d in DEFINITIONS {
-            // The free text has no surface, a star is a small mark that casts none, and the legend
-            // is chrome and not a symbol of the diagram (legend, design D12).
+            // The free text has no surface, a star is a small mark that casts none, the legend
+            // is chrome and not a symbol of the diagram (legend, design D12), and an image is a
+            // picture that casts none (image-import, design D1).
             let expected = d.key != "text"
                 && d.layout.is_none()
+                && d.image.is_none()
                 && !matches!(d.family, Family::Annotation | Family::Teaming);
             assert_eq!(d.style.shadow, expected, "{}", d.key);
         }
@@ -2844,9 +2956,53 @@ mod tests {
     }
 
     #[test]
-    fn fourteen_kinds_are_hidden_from_the_palette() {
-        assert_eq!(DEFINITIONS.iter().filter(|d| !d.in_palette).count(), 14);
+    fn fifteen_kinds_are_hidden_from_the_palette() {
+        assert_eq!(DEFINITIONS.iter().filter(|d| !d.in_palette).count(), 15);
         assert!(!get("legend").in_palette);
+        assert!(!get("image").in_palette);
+    }
+
+    #[test]
+    fn the_image_is_the_only_kind_that_shows_an_asset() {
+        // image-import, design D1: the numbers of the brief are data of the row.
+        for d in DEFINITIONS {
+            assert_eq!(d.image.is_some(), d.key == "image", "{}", d.key);
+            assert_eq!(
+                d.resize.is_some_and(|r| r.keep_own_ratio),
+                d.key == "image",
+                "{}",
+                d.key
+            );
+        }
+        let image = get("image");
+        let spec = image.image.unwrap();
+        assert_eq!((spec.max_side, spec.cascade), (400.0, 24.0));
+        let resize = image.resize.unwrap();
+        assert_eq!((resize.min_w, resize.min_h), (24.0, 24.0));
+        assert_eq!(resize.keep_ratio, None);
+    }
+
+    #[test]
+    fn the_image_is_a_contained_shape_that_contains_nothing() {
+        let image = get("image");
+        assert_eq!(image.layer, 90);
+        assert!(image.role.contained && !image.role.contains);
+        assert_eq!(image.role.hit, HitArea::Surface);
+        assert!(!image.role.footprint && !image.role.peer);
+        assert!(image.text.is_none() && image.icon.is_none() && image.avatar.is_none());
+        assert!(!image.style.shadow && !image.rotatable);
+        assert!(!image.in_palette && !image.legacy);
+        assert!(image.legend_heading.is_none() && image.layout.is_none() && !image.unique);
+        assert_eq!(image.family, Family::Note);
+        assert_eq!(image.name_key, "kind.image");
+    }
+
+    #[test]
+    fn the_image_is_painted_below_the_post_it_and_above_the_avatars() {
+        assert!(get("avatar").layer < get("image").layer);
+        assert!(get("image").layer < get("postIt").layer);
+        let at = |key: &str| DEFINITIONS.iter().position(|d| d.key == key).unwrap();
+        assert!(at("teamLiquid") < at("image") && at("image") < at("postIt"));
     }
 
     #[test]
