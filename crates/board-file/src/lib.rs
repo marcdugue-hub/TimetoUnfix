@@ -145,6 +145,7 @@ pub fn encode(
     let used: BTreeSet<&str> = document
         .shapes
         .iter()
+        .filter(|s| definition(&s.kind).is_some_and(|d| d.image.is_some()))
         .filter_map(|s| s.asset.as_deref())
         .collect();
     let declared: BTreeMap<&str, &AssetRef> = document

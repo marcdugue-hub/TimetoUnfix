@@ -13,6 +13,8 @@ const API = [
 	'newWindow',
 	'openExternal',
 	'openFile',
+	// The Import image command (change `image-import`, design D6).
+	'openImages',
 	'openInNewWindow',
 	'saveFile',
 	// The language of the document (change `document-language`, design D4).

@@ -138,17 +138,18 @@ test.describe('The toolbar shows icons, not text', () => {
 		const names = await page
 			.locator('[data-testid="toolbar"] button, [data-testid="palette"] button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label') ?? ''))
-		// New, Open, Save, Save As, Properties, the language control, the seven switches and the
+		// New, Open, Save, Save As, Properties, Import image (change `image-import`), the language control, the seven switches and the
 		// Help button; the 28 shape tiles and the Legend button (change `document-properties`:
 		// Properties joins the File group after Save; change `save-as-button`: Save As sits between
 		// them; change `legend`: the Legend button joins the Notes group).
-		expect(names).toHaveLength(14 + 28 + 1)
+		expect(names).toHaveLength(15 + 28 + 1)
 		expect(names.every((n) => n.trim() !== '')).toBe(true)
 		await expect(page.getByRole('button', { name: 'New', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Open', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Save As', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Properties', exact: true })).toBeVisible()
+		await expect(page.getByRole('button', { name: 'Import image', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Help', exact: true })).toBeVisible()
 		await expect(paletteButtons(page)).toHaveCount(28 + 1)
 		expect(await tiles(page).count()).toBe(28)
@@ -171,6 +172,10 @@ test.describe('The toolbar shows icons, not text', () => {
 			'Enregistrer sous',
 		)
 		await expect(page.getByTestId('properties-button')).toHaveAttribute('aria-label', 'Propriétés')
+		await expect(page.getByTestId('import-image-button')).toHaveAttribute(
+			'aria-label',
+			'Importer une image',
+		)
 		await expect(gridToggle(page)).toHaveAttribute('aria-label', 'Afficher la grille')
 		await expect(snapToggle(page)).toHaveAttribute('aria-label', 'Aligner sur la grille')
 		await expect(guidesSwitch(page)).toHaveAttribute('aria-label', "Repères d'alignement")
@@ -181,6 +186,10 @@ test.describe('The toolbar shows icons, not text', () => {
 		await expect(page.getByTestId('save-button')).toHaveAttribute('aria-label', 'Save')
 		await expect(page.getByTestId('save-as-button')).toHaveAttribute('aria-label', 'Save As')
 		await expect(page.getByTestId('properties-button')).toHaveAttribute('aria-label', 'Properties')
+		await expect(page.getByTestId('import-image-button')).toHaveAttribute(
+			'aria-label',
+			'Import image',
+		)
 		await expect(baseSwitch(page)).toHaveAttribute('aria-label', 'Bases do not overlap')
 		await expect(memberSwitch(page)).toHaveAttribute('aria-label', 'Resizing stops at other Bases')
 		await expect(scaleSwitch(page)).toHaveAttribute('aria-label', 'Scale members with the Base')
@@ -222,6 +231,27 @@ test.describe('The toolbar shows icons, not text', () => {
 		await expect(page.getByTestId('save-as-button')).toHaveAttribute(
 			'aria-label',
 			'Enregistrer sous',
+		)
+	})
+
+	test('The Import image button comes just after Properties', async ({ page }) => {
+		const ids = await toolbarButtons(page).evaluateAll((nodes) =>
+			nodes.map((n) => n.getAttribute('data-testid')),
+		)
+		const properties = ids.indexOf('properties-button')
+		expect(properties).toBeGreaterThan(0)
+		expect(ids[properties + 1]).toBe('import-image-button')
+		// The last button of the File group.
+		expect(ids[properties + 2]).toBe('language-button')
+		expect(((await page.getByTestId('import-image-button').textContent()) ?? '').trim()).toBe('')
+		await expect(page.getByTestId('import-image-button')).toHaveAttribute(
+			'aria-label',
+			'Import image',
+		)
+		await chooseLanguage(page, 'Français')
+		await expect(page.getByTestId('import-image-button')).toHaveAttribute(
+			'aria-label',
+			'Importer une image',
 		)
 	})
 
@@ -285,6 +315,7 @@ test.describe('The top bar holds a File group and a Display group', () => {
 			'save-button',
 			'save-as-button',
 			'properties-button',
+			'import-image-button',
 		])
 		// Drawn from left to right, with no other command between them.
 		for (let i = 1; i < buttons.length; i++) {
@@ -296,6 +327,7 @@ test.describe('The top bar holds a File group and a Display group', () => {
 			'save-button',
 			'save-as-button',
 			'properties-button',
+			'import-image-button',
 		]) {
 			await expect(page.getByTestId(id), id).toBeVisible()
 		}
@@ -360,8 +392,9 @@ test.describe('The top bar holds a File group and a Display group', () => {
 	test('Both groups stay visible in a narrow window', async ({ page }) => {
 		// Change `document-properties`: one 32-pixel button wider, the one-row width moved from 500
 		// to 560 (design D8). Change `save-as-button`: one more button, it moves from 560 to 580
-		// (design D9); the behaviour the scenario pins is unchanged.
-		await page.setViewportSize({ width: 580, height: 360 })
+		// (design D9). Change `image-import`: one more button, it moves from 580 to 620 (design D11);
+		// the behaviour the scenario pins is unchanged.
+		await page.setViewportSize({ width: 620, height: 360 })
 		const file = await fileGroup(page).boundingBox()
 		const display = await displayGroup(page).boundingBox()
 		if (!file || !display) throw new Error('the bar is not drawn')
@@ -370,7 +403,7 @@ test.describe('The top bar holds a File group and a Display group', () => {
 		expect(display.x).toBeGreaterThanOrEqual(file.x + file.width)
 		for (const box of [file, display]) {
 			expect(box.x).toBeGreaterThanOrEqual(0)
-			expect(box.x + box.width).toBeLessThanOrEqual(580)
+			expect(box.x + box.width).toBeLessThanOrEqual(620)
 			expect(box.y).toBeGreaterThanOrEqual(0)
 		}
 		for (const group of [fileGroup(page), displayGroup(page)]) {
@@ -379,7 +412,7 @@ test.describe('The top bar holds a File group and a Display group', () => {
 				const box = await button.boundingBox()
 				if (!box) throw new Error('a button of the bar is not drawn')
 				expect(box.x).toBeGreaterThanOrEqual(0)
-				expect(box.x + box.width).toBeLessThanOrEqual(580)
+				expect(box.x + box.width).toBeLessThanOrEqual(620)
 			}
 		}
 	})
@@ -417,18 +450,19 @@ test.describe('The top bar holds a File group and a Display group', () => {
 	test('The keyboard path crosses both groups', async ({ page }) => {
 		await page.getByTestId('save-button').focus()
 		const reached: string[] = []
-		for (let i = 0; i < 10; i++) {
+		for (let i = 0; i < 11; i++) {
 			await page.keyboard.press('Tab')
 			reached.push(
 				await page.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? 'nothing'),
 			)
 		}
 		// Change `save-as-button`: Save As comes first, then Properties (change
-		// `document-properties`), the language control and the seven switches, with no other
-		// control between them.
+		// `document-properties`), Import image (change `image-import`), the language control and
+		// the seven switches, with no other control between them.
 		expect(reached).toEqual([
 			'save-as-button',
 			'properties-button',
+			'import-image-button',
 			'language-button',
 			'non-overlap-switch',
 			'member-resize-switch',

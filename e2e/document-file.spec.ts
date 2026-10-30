@@ -733,7 +733,21 @@ test.describe('Assets travel inside the file', () => {
 		await seed(page, { shapes: [] })
 	})
 
+	// An asset is written when a shape names it (change `image-import`, design D7): each scenario
+	// gives the asset an image, with the same intention as before. The shape is seeded first, since
+	// seeding replaces the assets of the session.
+	const imageOf = (asset: string, id = 'I'): Document['shapes'][number] => ({
+		id,
+		kind: 'image',
+		asset,
+		x: 100,
+		y: 100,
+		w: 50,
+		h: 50,
+	})
+
 	test('An asset survives a save and an open', async ({ page }) => {
+		await seed(page, { shapes: [imageOf(sha256(PNG))] })
 		const id = await seedAsset(page, 'image/png', PNG)
 		const file = await saveFile(page)
 		const opened = await openFile(page, file.bytes, file.name)
@@ -745,6 +759,7 @@ test.describe('Assets travel inside the file', () => {
 	})
 
 	test('Identical content is stored once', async ({ page }) => {
+		await seed(page, { shapes: [imageOf(sha256(PNG)), imageOf(sha256(PNG), 'J')] })
 		await seedAsset(page, 'image/png', PNG)
 		await seedAsset(page, 'image/png', PNG)
 		const read = readTtufx((await saveFile(page)).bytes)
@@ -753,6 +768,7 @@ test.describe('Assets travel inside the file', () => {
 	})
 
 	test('A saved file with assets lists them in the archive', async ({ page }) => {
+		await seed(page, { shapes: [imageOf(sha256(PNG))] })
 		const id = await seedAsset(page, 'image/png', PNG)
 		const read = readTtufx((await saveFile(page)).bytes)
 		expect(read.names).toContain(`assets/${id}.png`)

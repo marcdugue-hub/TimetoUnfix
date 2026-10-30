@@ -134,3 +134,38 @@ The `image` row can carry more than a picture: a later kind (a card) is a new ro
 ## Choices made without the owner (the run is autonomous), to review
 
 1. 20 MiB for "20 MB". 2. A drop places the first image on the pointer. 3. Layer 90. 4. The image is left out of the footprint of a Base and keeps its size when its Base is scaled. 5. SVG without a size is 300 by 150; units converted at 96 per inch. 6. The ICC profile and the Adobe segment of a JPEG are kept (D2). 7. `quick-xml` as the XML dependency (D3). 8. The page decodes the picture before placing it (D5). 9. A refused file does not stop the other files of an import. 10. The one-row width of the top bar moves from 580 to 620 (D11). 11. The Exif orientation is lost with the Exif.
+
+## Decisions taken during apply (all small, to review)
+
+1. **`drawImage` lives in `src/app/board/image-layer.ts`, not in `figure.ts`.** `figure.ts` imports the
+   pictogram set, which parses SVG with `DOMParser` when the module loads, so a Vitest test in Node cannot
+   import it. `image-layer.ts` has no such import; `scene.ts` calls it. It is still the one function that
+   draws an image (the board, the cards, the export).
+2. **The decode check uses a bitmap for a PNG or a JPEG.** An `Image.decode()` on a blob URL resolved for
+   a PNG whose compressed pixels are not a zlib stream; `createImageBitmap(blob)` rejects it. An SVG is
+   decoded with an image element, since a bitmap cannot be made from an SVG in every browser.
+3. **`prepare_image` answers `fresh`, and `discard_asset` exists.** The core adds the asset before the page
+   decodes the picture, so a file refused afterwards must not leave an asset: `Board.discard_asset(id)`
+   forgets an asset that no shape names, and the page calls it only when `fresh` says the session did not
+   hold the asset before.
+4. **JPEG segments, refined.** An `APP0` is kept only when it is JFIF (a `JFXX` thumbnail goes), an `APP2`
+   only when it is `ICC_PROFILE` (a Flashpix or MPF segment goes), an `APP14` only when it is `Adobe`;
+   the extension segments `JPG0` to `JPG13` go with the comments. The bytes after the end marker of a
+   JPEG and after `IEND` of a PNG are dropped (they can carry a hidden payload). A reserved marker code is
+   `Unsupported`.
+5. **SVG, refined.** The prefixes are rewritten on output: every kept element is in the default SVG
+   namespace, `xlink:href` keeps its prefix, `xml:space` and `xml:lang` are the only `xml:` attributes,
+   and a document with no namespace at all is read as SVG. An attribute (not a `style` one) whose value
+   has an outside `url(` is dropped rather than refusing the file; only `style` makes a file `Unsafe`. A
+   `use`, `image` or `feImage` with no surviving reference is removed. The text of a `style` element is
+   checked as a whole when the element ends, so an entity or a CDATA cannot split a keyword.
+6. **Undo and redo select nothing.** The spec says that a redo brings the image back "selected as an
+   inserted shape is"; in the editor undo and redo never select anything (`editor.rs`), so after a redo
+   the image is drawn and not selected, as every inserted shape is. No spec text changes.
+7. **The shell refuses any argument.** The preload forwards the arguments it gets to the handler, which
+   refuses a call that has any before it shows a dialog ("A malformed call is ignored").
+8. **`readImageFiles` (`src/host/read-images.ts`)** is shared by the web file input and the drop, so the
+   limit and the two reasons are written once.
+9. **The drop is handled on `document`**, with the point inside the board as the condition, so that a file
+   dropped on a floating toolbar of the board does not make the window navigate; a drop with no file is
+   not touched (a text may be dropped in the text editor).

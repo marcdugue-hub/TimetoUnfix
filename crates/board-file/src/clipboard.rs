@@ -85,6 +85,7 @@ pub fn read(text: &str) -> Option<Fragment> {
         return None;
     }
     crate::drop_foreign_numbers(&mut shapes);
+    crate::drop_foreign_assets(&mut shapes);
     for shape in &mut shapes {
         if shape.parent.as_ref().is_some_and(|p| !ids.contains(p)) {
             shape.parent = None;
