@@ -178,8 +178,12 @@ test.describe('The page may show images from its own blobs and from nowhere else
 				}),
 		)
 		expect(result.outcomes).toEqual({ web: 'error', data: 'error', file: 'error' })
-		expect(result.violations.length).toBe(3)
-		for (const v of result.violations) expect(v.startsWith('img-src')).toBe(true)
+		// The policy reports the web and the data address. A file address from a page of the
+		// application protocol is refused by Chromium before the policy is consulted, so it fails
+		// to load without a report.
+		expect(result.violations.map((v) => v.split(' ')[0])).toEqual(['img-src', 'img-src'])
+		expect(result.violations.join(' ')).toContain('example.com')
+		expect(result.violations.join(' ')).toContain('data')
 	})
 
 	test('The policy is widened for images only', async ({ start }) => {

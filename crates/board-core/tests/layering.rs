@@ -5,7 +5,7 @@
 //! | Crate         | May depend on                                                      |
 //! |---------------|--------------------------------------------------------------------|
 //! | `board-model` | `serde`; `tsify`, `wasm-bindgen` (generated types only)            |
-//! | `board-file`  | `board-model`, `zip`, `flate2`, `sha2`, `serde`, `serde_json`      |
+//! | `board-file`  | `board-model`, `zip`, `flate2`, `sha2`, `quick-xml`, `serde`, `serde_json` |
 //! | `board-core`  | `board-model`, `serde`, `libm`; `tsify`, `wasm-bindgen` (types)    |
 //! | `board-wasm`  | the other `board-*` crates and the binding tools                   |
 
@@ -30,6 +30,8 @@ const REQUIRED: &[(&str, &[&str])] = &[
             // The pure Rust backend of the compressor, named for the wasm32 build.
             "flate2",
             "sha2",
+            // The reader of the SVG sanitizer (image-import, design D3).
+            "quick-xml",
             "serde",
             "serde_json",
         ],
