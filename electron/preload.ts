@@ -4,6 +4,7 @@ import { contextBridge, ipcRenderer } from 'electron'
 // ipc.ts on purpose; ipc.test.ts checks that the two lists are equal.
 const CHANNELS = {
 	openFile: 'ttufx:open-file',
+	openImages: 'ttufx:open-images',
 	saveFile: 'ttufx:save-file',
 	openInNewWindow: 'ttufx:open-in-new-window',
 	newWindow: 'ttufx:new-window',
@@ -30,6 +31,9 @@ contextBridge.exposeInMainWorld(
 	Object.freeze({
 		locale: (): string => locale,
 		openFile: (): Promise<unknown> => ipcRenderer.invoke(CHANNELS.openFile),
+		// The arguments are forwarded as they come, so that the shell can refuse a call that has any.
+		openImages: (...args: unknown[]): Promise<unknown> =>
+			ipcRenderer.invoke(CHANNELS.openImages, ...args),
 		saveFile: (file: unknown, mode: unknown): Promise<unknown> =>
 			ipcRenderer.invoke(CHANNELS.saveFile, file, mode),
 		openInNewWindow: (file: unknown): Promise<unknown> =>

@@ -402,6 +402,22 @@ impl Editor {
         }
     }
 
+    /// Forgets an asset that no shape of the document uses: the page calls it for an asset it just
+    /// added and could not decode, so that a refused file leaves no asset behind (image-import,
+    /// design D5). An asset a shape names is kept. Not an undo step.
+    pub fn discard_asset(&mut self, id: &str) {
+        if self
+            .doc
+            .shapes
+            .iter()
+            .any(|s| s.asset.as_deref() == Some(id))
+        {
+            return;
+        }
+        self.assets.remove(id);
+        self.doc.assets.retain(|a| a.id != id);
+    }
+
     pub fn asset(&self, id: &str) -> Option<&[u8]> {
         self.assets.get(id).map(Vec::as_slice)
     }

@@ -18,6 +18,8 @@ pub fn add_asset_bytes(editor: &mut Editor, mime: &str, bytes: Vec<u8>) -> Strin
 #[derive(Debug, Clone, PartialEq)]
 pub struct PreparedImage {
     pub asset_id: String,
+    /// The session did not hold the asset before: a refusal after this call may discard it.
+    pub fresh: bool,
     pub mime: &'static str,
     pub width: f64,
     pub height: f64,
@@ -28,9 +30,11 @@ pub struct PreparedImage {
 /// asset is not an undo step: the shape that uses it is placed by `Input::PlaceImages`.
 pub fn prepare_image(editor: &mut Editor, bytes: &[u8]) -> Result<PreparedImage, ImageError> {
     let prepared = image::prepare(bytes)?;
+    let fresh = editor.asset(&asset_id(&prepared.bytes)).is_none();
     let asset_id = add_asset_bytes(editor, prepared.mime, prepared.bytes);
     Ok(PreparedImage {
         asset_id,
+        fresh,
         mime: prepared.mime,
         width: prepared.width,
         height: prepared.height,
@@ -375,6 +379,22 @@ mod tests {
         assert_eq!(e.document().assets.len(), 1);
         assert_eq!(e.asset(&a.asset_id), Some(plain.as_slice()));
         assert_eq!((a.mime, a.width, a.height), ("image/png", 4.0, 2.0));
+    }
+
+    #[test]
+    fn an_asset_added_by_a_prepared_image_can_be_discarded_unless_a_shape_uses_it() {
+        let mut e = Editor::new();
+        let a = prepare_image(&mut e, &png_file(&[])).expect("prepared");
+        assert!(a.fresh);
+        // The same bytes again are not new.
+        assert!(!prepare_image(&mut e, &png_file(&[])).unwrap().fresh);
+        e.discard_asset(&a.asset_id);
+        assert!(e.document().assets.is_empty() && e.assets().is_empty());
+        // A shape that names an asset keeps it.
+        let (mut used, id) = with_images(b"\x89PNGdata", 1);
+        used.discard_asset(&id);
+        assert_eq!(used.assets().len(), 1);
+        assert_eq!(used.document().assets.len(), 1);
     }
 
     #[test]

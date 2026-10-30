@@ -11,6 +11,7 @@ import {
 } from 'electron'
 import { externalAddress } from './external'
 import { EXTENSION, withExtension, writeAtomic } from './files'
+import { IMAGE_EXTENSIONS, readImages } from './images'
 import {
 	CHANNELS,
 	isOwnPage,
@@ -105,6 +106,26 @@ export function registerIpc(shellState: Shell): void {
 		if ((await stat(path)).size > MAX_FILE_BYTES) throw new Error('The file is too large')
 		const bytes = new Uint8Array(await readFile(path))
 		return { name: basename(path), bytes, ref: tokens.issue(path) }
+	})
+
+	// Import image: the native dialog, attached to the window that asked, with several files and
+	// the extensions of the three types. The files are read here: the page gets each one's name
+	// and bytes (or the reason there are none) and never a path (spec `desktop-shell`). The call
+	// takes no argument, and one that has some is refused before any dialog.
+	handle(CHANNELS.openImages, async (event, ...args) => {
+		if (args.length > 0) refuse()
+		const win = BrowserWindow.fromWebContents(event.sender)
+		const labels = LABELS[menuLanguage(app.getLocale(), windows.languageOf(event.sender))]
+		const options = {
+			title: labels.importImage,
+			filters: [{ name: labels.images, extensions: IMAGE_EXTENSIONS }],
+			properties: ['openFile' as const, 'multiSelections' as const],
+		}
+		const answer = win
+			? await dialog.showOpenDialog(win, options)
+			: await dialog.showOpenDialog(options)
+		if (answer.canceled || answer.filePaths.length === 0) return null
+		return readImages(answer.filePaths)
 	})
 
 	// Save writes in place when the window has a file and the mode says so; Save As, and a window

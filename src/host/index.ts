@@ -12,6 +12,24 @@ export interface HostFile {
 }
 
 /**
+ * An image file as the host moves it (spec `image-import`): a file name alone and its bytes, or no
+ * bytes and the reason: the file is over the limit and was not read, or it could not be read. The
+ * page never learns a path.
+ */
+export interface HostImage {
+	name: string
+	bytes: Uint8Array | null
+	reason?: 'tooLarge' | 'unreadable'
+}
+
+/**
+ * The largest image file taken in, 20 MiB. The core refuses a larger one too; the host checks
+ * first so that a huge file is never read into the page. The core and the shell hold the same
+ * number, and `src/limits.test.ts` pins the three.
+ */
+export const MAX_IMAGE_BYTES = 20 * 1024 * 1024
+
+/**
  * Save writes into the file of the window when the host has one (the desktop shell) and asks where
  * otherwise; Save As always asks. The web host cannot write in place and downloads in both modes.
  */
@@ -30,6 +48,12 @@ export interface SavedFile {
  */
 export interface HostAdapter {
 	/** Asks the user for a file; `null` when they cancel. */ openFile(): Promise<HostFile | null>
+	/**
+	 * Asks the user for one or several image files (JPEG, PNG, SVG) and answers each with its name
+	 * and bytes; `null` when they cancel. A file over `MAX_IMAGE_BYTES` is answered without bytes
+	 * and with `tooLarge`, and is never read.
+	 */
+	openImages(): Promise<HostImage[] | null>
 	/**
 	 * Saves a file. Answers the name that was written, or `null` when the user canceled a dialog;
 	 * rejects when the file cannot be written.

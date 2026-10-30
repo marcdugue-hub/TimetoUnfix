@@ -48,7 +48,7 @@ describe('Dictionaries', () => {
 	)
 
 	it('holds the name of every defined kind in both languages', () => {
-		expect(kinds).toHaveLength(42)
+		expect(kinds).toHaveLength(43)
 		for (const def of kinds) {
 			expect(dictionaries.en, def.nameKey).toHaveProperty([def.nameKey])
 			expect(dictionaries.fr, def.nameKey).toHaveProperty([def.nameKey])
@@ -61,9 +61,9 @@ describe('Dictionaries', () => {
 		expect(names.filter((k) => !defined.has(k))).toEqual([])
 	})
 
-	it.each(['en', 'fr'] as const)('gives the 42 kinds 42 different names in %s', (language) => {
+	it.each(['en', 'fr'] as const)('gives the 43 kinds 43 different names in %s', (language) => {
 		const names = kinds.map((d) => nameOf(language, d))
-		expect(new Set(names).size).toBe(42)
+		expect(new Set(names).size).toBe(43)
 	})
 
 	it('names the four Investment Horizon stars after their horizon, in both languages', () => {
@@ -110,6 +110,23 @@ describe('Dictionaries', () => {
 		])
 		expect(dictionaries.en['team.toolbar']).toBe('Teaming option')
 		expect(dictionaries.fr['team.toolbar']).toBe("Composition d'équipe")
+	})
+
+	it('names the Import image button, the image kind and the three refusals in both languages', () => {
+		expect(dictionaries.en['toolbar.importImage']).toBe('Import image')
+		expect(dictionaries.fr['toolbar.importImage']).toBe('Importer une image')
+		expect(dictionaries.en['kind.image']).toBe('Image')
+		expect(dictionaries.fr['kind.image']).toBe('Image')
+		expect(dictionaries.en['error.imageTooLarge']).toBe('The file is too large (over 20 MB).')
+		expect(dictionaries.fr['error.imageTooLarge']).toBe(
+			'Le fichier est trop volumineux (plus de 20 Mo).',
+		)
+		expect(dictionaries.en['error.imageUnsupported']).toBe('This file is not a supported image.')
+		expect(dictionaries.fr['error.imageUnsupported']).toBe(
+			"Ce fichier n'est pas une image prise en charge.",
+		)
+		expect(dictionaries.en['error.imageUnsafe']).toBe('This SVG cannot be made safe.')
+		expect(dictionaries.fr['error.imageUnsafe']).toBe('Ce SVG ne peut pas être rendu sûr.')
 	})
 
 	it('names the legend and its rows in both languages', () => {
@@ -232,6 +249,7 @@ describe('Dictionaries', () => {
 				const name = nameOf(language, def)
 				if (def.key === 'postIt') expect(name, def.key).toBe('Post-it')
 				else if (def.key === 'legend') expect(['Legend', 'Légende'], def.key).toContain(name)
+				else if (def.key === 'image') expect(name, def.key).toBe('Image')
 				else if (def.family === 'note') expect(['Text', 'Texte'], def.key).toContain(name)
 				else if (def.family === 'person') expect(name, def.key).toMatch(/avatar/i)
 				else if (def.family === 'annotation') expect(name, def.key).toMatch(/star|toile|badge/i)

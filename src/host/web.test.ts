@@ -33,6 +33,113 @@ describe('Web host', () => {
 		expect(clicks).toEqual(['plan.ttufx', 'plan.ttufx'])
 	})
 
+	describe('Import images', () => {
+		interface FakeInput {
+			type: string
+			accept: string
+			multiple: boolean
+			hidden: boolean
+			files: unknown[] | null
+			listeners: Record<string, () => void>
+			addEventListener(name: string, fn: () => void): void
+			click(): void
+			remove(): void
+		}
+
+		/** A file input that answers what the test hands it when it is clicked. */
+		function stubInput(answer: (input: FakeInput) => void): FakeInput {
+			const input: FakeInput = {
+				type: '',
+				accept: '',
+				multiple: false,
+				hidden: false,
+				files: null,
+				listeners: {},
+				addEventListener(name, fn) {
+					input.listeners[name] = fn
+				},
+				click() {
+					answer(input)
+				},
+				remove: () => {},
+			}
+			vi.stubGlobal('document', { createElement: () => input, body: { append: () => {} } })
+			return input
+		}
+
+		function file(name: string, size: number, bytes: number[] = [1, 2]) {
+			const arrayBuffer = vi.fn(async () => new Uint8Array(bytes).buffer)
+			return { name, size, arrayBuffer }
+		}
+
+		it('offers JPEG, PNG and SVG and allows several files', async () => {
+			const input = stubInput((i) => i.listeners.cancel?.())
+			await webHost().openImages()
+			expect(input.type).toBe('file')
+			expect(input.multiple).toBe(true)
+			for (const wanted of [
+				'image/jpeg',
+				'image/png',
+				'image/svg+xml',
+				'.jpg',
+				'.jpeg',
+				'.png',
+				'.svg',
+			])
+				expect(input.accept.split(',')).toContain(wanted)
+		})
+
+		it('answers the name and the bytes of every file chosen', async () => {
+			stubInput((i) => {
+				i.files = [file('a.png', 2, [9, 8]), file('b.svg', 2, [7, 6])]
+				i.listeners.change?.()
+			})
+			const files = await webHost().openImages()
+			expect(files).toEqual([
+				{ name: 'a.png', bytes: new Uint8Array([9, 8]) },
+				{ name: 'b.svg', bytes: new Uint8Array([7, 6]) },
+			])
+		})
+
+		it('answers a file over the limit without reading it', async () => {
+			const big = file('big.png', 20 * 1024 * 1024 + 1)
+			const edge = file('edge.png', 20 * 1024 * 1024)
+			stubInput((i) => {
+				i.files = [big, edge]
+				i.listeners.change?.()
+			})
+			const files = await webHost().openImages()
+			expect(files?.[0]).toEqual({ name: 'big.png', bytes: null, reason: 'tooLarge' })
+			expect(big.arrayBuffer).not.toHaveBeenCalled()
+			expect(edge.arrayBuffer).toHaveBeenCalledOnce()
+		})
+
+		it('answers a file that cannot be read as unreadable and goes on', async () => {
+			const broken = {
+				name: 'x.png',
+				size: 3,
+				arrayBuffer: vi.fn().mockRejectedValue(new Error('x')),
+			}
+			stubInput((i) => {
+				i.files = [broken, file('ok.png', 2)]
+				i.listeners.change?.()
+			})
+			const files = await webHost().openImages()
+			expect(files?.[0]).toEqual({ name: 'x.png', bytes: null, reason: 'unreadable' })
+			expect(files?.[1]?.bytes).toEqual(new Uint8Array([1, 2]))
+		})
+
+		it('answers null when the chooser is canceled or answers nothing', async () => {
+			stubInput((i) => i.listeners.cancel?.())
+			expect(await webHost().openImages()).toBeNull()
+			stubInput((i) => {
+				i.files = []
+				i.listeners.change?.()
+			})
+			expect(await webHost().openImages()).toBeNull()
+		})
+	})
+
 	it('opens a blank tab on the starting board, with no hand-over', async () => {
 		const calls: unknown[][] = []
 		const open = vi.fn((...args: unknown[]) => {

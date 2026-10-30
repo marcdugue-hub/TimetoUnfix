@@ -43,6 +43,8 @@ export interface E2EHook {
 	readAssets(): { id: string; mime: string; bytes: number[] }[]
 	/** How many opened files the core has answered, so that a test can wait for an Open. */
 	openCount(): number
+	/** How many imports of images have ended (placed, refused or canceled). */
+	importCount(): number
 	/** The laser pointer mode: its state, the live trail points and the live rings, never a pixel. */
 	laser(): LaserReadout
 	eventLog(): Input[]
@@ -99,6 +101,7 @@ export function exposeE2E(c: BoardGateway, laser: () => LaserReadout): void {
 				bytes: Array.from(c.board.asset(a.id) ?? []),
 			})),
 		openCount: () => c.openCount(),
+		importCount: () => c.importCount(),
 		laser,
 		eventLog: () => c.eventLog(),
 		clearLog: () => c.clearLog(),

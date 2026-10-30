@@ -1,5 +1,6 @@
 import { isOpenedForFile, receiveFile, serveFile } from './handover'
-import type { HostAdapter, HostFile, SavedFile } from './index'
+import type { HostAdapter, HostFile, HostImage, SavedFile } from './index'
+import { readImageFiles } from './read-images'
 
 /** The name of the application: the title of a page whose document has no title. */
 export const APP_TITLE = 'unFIX board'
@@ -17,6 +18,7 @@ export function webHost(): HostAdapter {
 	}
 	return {
 		openFile,
+		openImages,
 		saveFile,
 		openInNewWindow,
 		newWindow,
@@ -99,6 +101,35 @@ function openFile(): Promise<HostFile | null> {
 		input.addEventListener('change', async () => {
 			const file = input.files?.[0]
 			done(file ? { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) } : null)
+		})
+		input.addEventListener('cancel', () => done(null))
+		input.click()
+	})
+}
+
+/** What the chooser of Import image offers: JPEG, PNG and SVG, by media type and by extension. */
+const IMAGE_ACCEPT = 'image/jpeg,image/png,image/svg+xml,.jpg,.jpeg,.png,.svg'
+
+/**
+ * A file chooser for one or several images. A file over the limit is answered without being read;
+ * a file that cannot be read is answered as unreadable and does not stop the others.
+ */
+function openImages(): Promise<HostImage[] | null> {
+	return new Promise((resolve) => {
+		const input = document.createElement('input')
+		input.type = 'file'
+		input.accept = IMAGE_ACCEPT
+		input.multiple = true
+		input.hidden = true
+		// Attached while the chooser is open: a detached input may be collected before it answers.
+		document.body.append(input)
+		const done = (files: HostImage[] | null) => {
+			input.remove()
+			resolve(files)
+		}
+		input.addEventListener('change', async () => {
+			const chosen = Array.from(input.files ?? [])
+			done(chosen.length === 0 ? null : await readImageFiles(chosen))
 		})
 		input.addEventListener('cancel', () => done(null))
 		input.click()

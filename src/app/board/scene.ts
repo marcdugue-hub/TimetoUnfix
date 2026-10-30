@@ -18,6 +18,7 @@ import type { TextLayout } from '../text/layout'
 import { exactText, textSpecFor, textSpecOf } from '../text/spec'
 import { badgeNumber } from './badge'
 import { avatarLayer, DISC_FILL, figure, fillLayer, iconLayer, markerLayer, svg } from './figure'
+import { drawImage } from './image-layer'
 import type { LegendLayout } from './legend'
 import { legendLayer } from './legend-layer'
 import { isMarker } from './marker'
@@ -226,6 +227,11 @@ export class Scene {
 	private legendRows: readonly LegendRow[] = []
 	/** The legends drawn now, so that a delta that touches no legend costs nothing. */
 	private readonly legendIds = new Set<string>()
+	/**
+	 * Where the blob URL of an asset comes from (spec `image-import`, design D5): the gateway makes
+	 * one per asset and the scene draws the picture from it; the scene never holds bytes.
+	 */
+	private imageSource: ((assetId: string) => string | undefined) | undefined
 
 	constructor(
 		root: SVGSVGElement,
@@ -292,6 +298,11 @@ export class Scene {
 		filter.append(svg('feDropShadow', SHADOW))
 		defs.append(filter)
 		return defs
+	}
+
+	/** Gives the scene the way to get the blob URL of the asset an image shows. */
+	setImageSource(source: (assetId: string) => string | undefined): void {
+		this.imageSource = source
 	}
 
 	/** Gives the scene the way to read the rows of the legend. */
@@ -462,7 +473,10 @@ export class Scene {
 		// A legend is drawn from the rows the core derives: they are part of what it looks like.
 		const legend = def?.layout ? JSON.stringify(this.legendRows) : ''
 		if (def?.layout) this.legendIds.add(s.id)
-		const content = `${legend},${s.kind},${s.w},${h},${s.h},${s.text ?? ''},${hidden},${s.avatar?.face ?? ''},${s.avatar?.lead ?? false},${fill ?? ''},${s.textFit === true},${this.shadows},${iconFill ?? ''},${s.font ?? ''},${s.textColor ?? ''},${box},${marker},${s.number ?? ''},${this.language}`
+		// An image is drawn from the blob URL of its asset: the URL is part of what it looks like.
+		const picture =
+			def?.image && s.asset !== undefined ? (this.imageSource?.(s.asset) ?? '') : undefined
+		const content = `${picture ?? ''},${s.asset ?? ''},${legend},${s.kind},${s.w},${h},${s.h},${s.text ?? ''},${hidden},${s.avatar?.face ?? ''},${s.avatar?.lead ?? false},${fill ?? ''},${s.textFit === true},${this.shadows},${iconFill ?? ''},${s.font ?? ''},${s.textColor ?? ''},${box},${marker},${s.number ?? ''},${this.language}`
 		if (entry.content !== content) {
 			entry.content = content
 			entry.node.setAttribute('data-kind', s.kind)
@@ -509,8 +523,8 @@ export class Scene {
 				const tip = svg('title')
 				tip.textContent = name
 				title.push(tip)
-			} else if (def?.primitive.type === 'team') {
-				// A team stamp has no text: the name of its kind is its tooltip and its accessible name.
+			} else if (def?.primitive.type === 'team' || def?.image) {
+				// A team stamp and an image have no text: the name of its kind is its tooltip and its accessible name.
 				const name = translate(this.language, def.nameKey as Key)
 				entry.node.removeAttribute('data-number')
 				entry.node.setAttribute('aria-label', name)
@@ -522,6 +536,9 @@ export class Scene {
 				entry.node.removeAttribute('aria-label')
 			}
 			if (!def?.layout) entry.node.removeAttribute('data-rows')
+			// The asset an image shows is written on its group, so that a test reads what is drawn.
+			if (def?.image && s.asset !== undefined) entry.node.setAttribute('data-asset', s.asset)
+			else entry.node.removeAttribute('data-asset')
 			if (def?.layout) {
 				const layout: LegendLayout = def.layout
 				skin = legendLayer({
@@ -535,6 +552,8 @@ export class Scene {
 					h,
 					tr: (key) => translate(this.language, key),
 				})
+			} else if (def?.image) {
+				skin = drawImage({ w: s.w, h }, picture || undefined)
 			} else if (person) {
 				const nodes = avatarLayer(person, s.avatar, s.w, h)
 				skin = nodes.filter((n) => n.getAttribute('data-part') !== 'face')

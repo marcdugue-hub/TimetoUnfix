@@ -64,6 +64,8 @@ impl From<ImageError> for ImageCode {
 #[serde(rename_all = "camelCase")]
 pub struct ImageInfo {
     pub asset_id: String,
+    /// The asset is new to the session: the page may discard it if it cannot decode the picture.
+    pub fresh: bool,
     pub mime: String,
     pub width: f64,
     pub height: f64,
@@ -216,6 +218,7 @@ impl Board {
         let result = match file::prepare_image(&mut self.editor, bytes) {
             Ok(p) => ImageResult::Ok(ImageInfo {
                 asset_id: p.asset_id,
+                fresh: p.fresh,
                 mime: p.mime.to_owned(),
                 width: p.width,
                 height: p.height,
@@ -223,6 +226,12 @@ impl Board {
             Err(e) => ImageResult::Error(e.into()),
         };
         Ok(result.into_ts()?)
+    }
+
+    /// Forgets an asset that no shape uses (a refused image, see `prepare_image`). An asset a shape
+    /// names is kept.
+    pub fn discard_asset(&mut self, id: &str) {
+        self.editor.discard_asset(id);
     }
 
     /// The bytes of an asset, if the session holds it.

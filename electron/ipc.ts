@@ -5,6 +5,7 @@
  */
 export const CHANNELS = {
 	openFile: 'ttufx:open-file',
+	openImages: 'ttufx:open-images',
 	saveFile: 'ttufx:save-file',
 	openInNewWindow: 'ttufx:open-in-new-window',
 	newWindow: 'ttufx:new-window',
