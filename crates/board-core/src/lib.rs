@@ -32,7 +32,7 @@ pub use board_model::{
 pub use delta::{Brush, Camera, Composition, Delta, GroupOutline, Outline};
 pub use editor::Editor;
 pub use geometry::Pt;
-pub use input::{ComposeCommand, Input, Mods, TextMin};
+pub use input::{ComposeCommand, ImageItem, Input, Mods, TextMin};
 pub use legend::LegendRow;
 pub use richtext::RichText;
 

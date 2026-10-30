@@ -86,3 +86,27 @@ fn right_of(blockers: &[&Footprint]) -> f64 {
         .map(|o| o.bounds().max_x)
         .fold(f64::NEG_INFINITY, f64::max)
 }
+
+/// How the images of one placement are laid out around the anchor (image-import, design D4). The
+/// button and the drop use the cascade; the grid has no caller yet and is covered by `cargo test`
+/// for the cards of a later change.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Layout {
+    /// Image `i` is centered `i * step` to the right of and below the anchor.
+    Cascade { step: f64 },
+    /// The images fill rows of `columns` cells, a cell being the largest image, with `gap`
+    /// between the cells. The grid is centered on the anchor, and each image on its cell.
+    Grid { columns: usize, gap: f64 },
+}
+
+/// The size an image of a picture of `w` by `h` takes: reduced when its longer side is over `max`
+/// so that the longer side is `max` and the ratio is kept, never enlarged, and never under 1 on a
+/// side (image-import, design D4).
+pub fn fit_longer_side(w: f64, h: f64, max: f64) -> (f64, f64) {
+    let longer = w.max(h);
+    if longer <= max {
+        return (w, h);
+    }
+    let scale = max / longer;
+    ((w * scale).max(1.0), (h * scale).max(1.0))
+}

@@ -3,6 +3,7 @@
 //! rules are testable natively, with no browser.
 
 use board_core::{Delta, Editor, Fragment};
+use board_file::image::{self, ImageError};
 use board_file::{EncodeError, OpenError, asset_id, clipboard, decode, encode};
 
 /// Adds an asset to the session and returns its identity (the SHA-256 of its bytes).
@@ -10,6 +11,30 @@ pub fn add_asset_bytes(editor: &mut Editor, mime: &str, bytes: Vec<u8>) -> Strin
     let id = asset_id(&bytes);
     editor.add_asset(&id, mime, bytes);
     id
+}
+
+/// An image taken in: the identity of its asset (the SHA-256 of the stored bytes), its media type
+/// and its natural size in document units.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PreparedImage {
+    pub asset_id: String,
+    pub mime: &'static str,
+    pub width: f64,
+    pub height: f64,
+}
+
+/// Takes in the bytes of an image file (image-import, design D2): validates, strips or sanitizes,
+/// hashes what is stored, and adds the asset to the session. A refusal adds nothing. Adding the
+/// asset is not an undo step: the shape that uses it is placed by `Input::PlaceImages`.
+pub fn prepare_image(editor: &mut Editor, bytes: &[u8]) -> Result<PreparedImage, ImageError> {
+    let prepared = image::prepare(bytes)?;
+    let asset_id = add_asset_bytes(editor, prepared.mime, prepared.bytes);
+    Ok(PreparedImage {
+        asset_id,
+        mime: prepared.mime,
+        width: prepared.width,
+        height: prepared.height,
+    })
 }
 
 /// The `.ttufx` bytes of the session. `now` comes from the host; the creation time is recorded
@@ -205,10 +230,68 @@ mod tests {
         assert_eq!(tool, None);
     }
 
+    /// An editor whose document holds `n` images of the asset of `bytes`, and that asset.
+    fn with_images(bytes: &[u8], n: usize) -> (Editor, String) {
+        let id = asset_id(bytes);
+        let mut e = Editor::new();
+        let shapes = (0..n)
+            .map(|i| {
+                let mut image = shape(&format!("I{i}"), "image", 100.0 * i as f64);
+                image.asset = Some(id.clone());
+                image
+            })
+            .collect();
+        e.seed(Document {
+            shapes,
+            next_id: n as u64,
+            ..Document::default()
+        });
+        add_asset_bytes(&mut e, "image/png", bytes.to_vec());
+        (e, id)
+    }
+
+    fn archive_names(file: &[u8]) -> Vec<String> {
+        let mut zip = zip::ZipArchive::new(std::io::Cursor::new(file)).expect("an archive");
+        (0..zip.len())
+            .map(|i| zip.by_index(i).unwrap().name().unwrap().into_owned())
+            .collect()
+    }
+
+    #[test]
+    fn an_asset_that_no_image_uses_is_not_saved() {
+        let mut e = busy();
+        add_asset_bytes(&mut e, "image/png", b"\x89PNGdata".to_vec());
+        let file = saved(&mut e, T1);
+        assert!(
+            archive_names(&file)
+                .iter()
+                .all(|n| !n.starts_with("assets/"))
+        );
+        let mut fresh = Editor::new();
+        open_bytes(&mut fresh, &file).expect("opens");
+        assert!(fresh.document().assets.is_empty() && fresh.assets().is_empty());
+        // The session still holds it, for an undo or a paste.
+        assert_eq!(e.assets().len(), 1);
+    }
+
+    #[test]
+    fn two_images_of_one_asset_are_one_entry_in_the_file() {
+        let (mut e, id) = with_images(b"\x89PNGdata", 2);
+        let file = saved(&mut e, T1);
+        let listed: Vec<String> = archive_names(&file)
+            .into_iter()
+            .filter(|n| n.starts_with("assets/"))
+            .collect();
+        assert_eq!(listed, [format!("assets/{id}.png")]);
+        let mut fresh = Editor::new();
+        open_bytes(&mut fresh, &file).expect("opens");
+        assert_eq!(fresh.document().assets.len(), 1);
+        assert_eq!(fresh.document().shapes.len(), 2);
+    }
+
     #[test]
     fn a_saved_document_reopens_equal_with_its_assets() {
-        let mut e = busy();
-        let id = add_asset_bytes(&mut e, "image/png", b"\x89PNGdata".to_vec());
+        let (mut e, id) = with_images(b"\x89PNGdata", 1);
         let file = saved(&mut e, T1);
         let mut fresh = Editor::new();
         open_bytes(&mut fresh, &file).expect("opens");
@@ -277,6 +360,50 @@ mod tests {
     fn two_saves_at_the_same_time_are_identical() {
         let mut e = busy();
         assert_eq!(saved(&mut e, T1), saved(&mut e, T1));
+    }
+
+    #[test]
+    fn a_prepared_image_is_stored_stripped_under_the_hash_of_what_is_stored() {
+        let mut e = Editor::new();
+        let plain = png_file(&[]);
+        let tagged = png_file(&[(b"tEXt", b"Author\0Ada".as_slice())]);
+        let a = prepare_image(&mut e, &plain).expect("prepared");
+        let b = prepare_image(&mut e, &tagged).expect("prepared");
+        // The same picture with and without a text chunk is one asset.
+        assert_eq!(a.asset_id, b.asset_id);
+        assert_eq!(a.asset_id, asset_id(&plain));
+        assert_eq!(e.document().assets.len(), 1);
+        assert_eq!(e.asset(&a.asset_id), Some(plain.as_slice()));
+        assert_eq!((a.mime, a.width, a.height), ("image/png", 4.0, 2.0));
+    }
+
+    #[test]
+    fn a_refused_file_adds_no_asset() {
+        let mut e = Editor::new();
+        assert_eq!(
+            prepare_image(&mut e, b"just some notes").unwrap_err(),
+            ImageError::Unsupported
+        );
+        assert!(e.document().assets.is_empty() && e.assets().is_empty());
+    }
+
+    /// A PNG of 4 by 2 with the given extra chunks after the header.
+    fn png_file(extra: &[(&[u8; 4], &[u8])]) -> Vec<u8> {
+        fn chunk(kind: &[u8; 4], data: &[u8]) -> Vec<u8> {
+            let mut out = (data.len() as u32).to_be_bytes().to_vec();
+            out.extend_from_slice(kind);
+            out.extend_from_slice(data);
+            out.extend_from_slice(&[0, 0, 0, 0]);
+            out
+        }
+        let mut out = vec![0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
+        out.extend(chunk(b"IHDR", &[0, 0, 0, 4, 0, 0, 0, 2, 8, 2, 0, 0, 0]));
+        for (kind, data) in extra {
+            out.extend(chunk(kind, data));
+        }
+        out.extend(chunk(b"IDAT", &[1, 2, 3]));
+        out.extend(chunk(b"IEND", &[]));
+        out
     }
 
     #[test]

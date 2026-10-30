@@ -8,6 +8,7 @@ use board_core::{
     Input, LegendRow, Pt, RichText, richtext,
 };
 use board_file::OpenError;
+use board_file::image::{self, ImageError};
 use serde::Serialize;
 use tsify::{Ts, Tsify};
 use wasm_bindgen::prelude::*;
@@ -35,6 +36,52 @@ impl From<OpenError> for OpenCode {
 pub enum OpenResult {
     Ok(Box<Delta>),
     Error(OpenCode),
+}
+
+/// Why an image file was refused, for the page to name the file and the reason in the language of
+/// the interface (image-import).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub enum ImageCode {
+    TooLarge,
+    Unsupported,
+    Unsafe,
+}
+
+impl From<ImageError> for ImageCode {
+    fn from(e: ImageError) -> Self {
+        match e {
+            ImageError::TooLarge => ImageCode::TooLarge,
+            ImageError::Unsupported => ImageCode::Unsupported,
+            ImageError::Unsafe => ImageCode::Unsafe,
+        }
+    }
+}
+
+/// An image file that was taken in: the identity of its asset, its media type and the natural size
+/// of its picture.
+#[derive(Debug, Clone, PartialEq, Serialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub struct ImageInfo {
+    pub asset_id: String,
+    pub mime: String,
+    pub width: f64,
+    pub height: f64,
+}
+
+/// The outcome of taking in an image file: the asset, or why it was refused.
+#[derive(Debug, Clone, PartialEq, Serialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub enum ImageResult {
+    Ok(ImageInfo),
+    Error(ImageCode),
+}
+
+/// The largest image file taken in, in bytes. The page and the desktop shell hold a copy of this
+/// number to refuse a file before they read it, and a test pins the three to the same literal.
+#[wasm_bindgen]
+pub fn max_image_bytes() -> u32 {
+    image::MAX_BYTES as u32
 }
 
 /// The rows of the legend (spec `legend`, design D3): a key and numbers each, never a text. The page
@@ -159,6 +206,23 @@ impl Board {
     /// Adds an asset to the session and returns its identity (the SHA-256 of its bytes).
     pub fn add_asset(&mut self, mime: &str, bytes: &[u8]) -> String {
         file::add_asset_bytes(&mut self.editor, mime, bytes.to_vec())
+    }
+
+    /// Takes in the bytes of an image file: validates it, strips the metadata of a JPEG and a PNG,
+    /// sanitizes an SVG, hashes what is stored and adds the asset to the session (image-import,
+    /// design D2). Not an undo step. The name and the media type the host gives are not inputs:
+    /// the content decides. A refusal adds nothing.
+    pub fn prepare_image(&mut self, bytes: &[u8]) -> Result<Ts<ImageResult>, JsError> {
+        let result = match file::prepare_image(&mut self.editor, bytes) {
+            Ok(p) => ImageResult::Ok(ImageInfo {
+                asset_id: p.asset_id,
+                mime: p.mime.to_owned(),
+                width: p.width,
+                height: p.height,
+            }),
+            Err(e) => ImageResult::Error(e.into()),
+        };
+        Ok(result.into_ts()?)
     }
 
     /// The bytes of an asset, if the session holds it.

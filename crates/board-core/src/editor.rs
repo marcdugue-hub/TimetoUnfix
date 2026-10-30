@@ -452,6 +452,7 @@ impl Editor {
                     | Input::Compose { .. }
                     | Input::Paste { .. }
                     | Input::ShowLegend { .. }
+                    | Input::PlaceImages { .. }
                     | Input::GroupUnits { .. }
                     | Input::UngroupUnits { .. }
             )
@@ -518,6 +519,17 @@ impl Editor {
             Input::ShowLegend { width, height, .. } => {
                 if matches!(self.gesture, Gesture::Idle) {
                     self.show_legend(width, height);
+                }
+            }
+            Input::PlaceImages {
+                width,
+                height,
+                at,
+                images,
+                ..
+            } => {
+                if matches!(self.gesture, Gesture::Idle) {
+                    self.place_images_at_view(width, height, at, &images);
                 }
             }
             Input::TextMeasured {
@@ -1600,6 +1612,9 @@ mod lifecycle;
 
 #[path = "editor_legend.rs"]
 mod legend_edit;
+
+#[path = "editor_image.rs"]
+mod image_edit;
 
 #[path = "editor_brush.rs"]
 mod brushing;

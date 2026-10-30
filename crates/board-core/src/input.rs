@@ -3,6 +3,8 @@
 //! Timestamps are data: the core never reads a clock, so a recorded log replays identically.
 
 use board_model::{Fragment, ShapeId};
+
+use crate::geometry::Pt;
 use serde::{Deserialize, Serialize};
 #[cfg(feature = "ts")]
 use tsify::Tsify;
@@ -49,6 +51,18 @@ pub struct TextMin {
     pub min_height: f64,
 }
 
+/// One picture to place (image-import, design D4): the asset it shows, already in the session, and
+/// the natural size of the picture in document units. The core reduces it to the longer side the
+/// definition of the image says.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct ImageItem {
+    pub asset: String,
+    pub w: f64,
+    pub h: f64,
+}
+
 /// One input event. Pointer coordinates are in screen pixels relative to the board.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(Tsify))]
@@ -92,6 +106,22 @@ pub enum Input {
     /// so that a replay reproduces it.
     #[serde(rename_all = "camelCase")]
     ShowLegend { width: f64, height: f64, t: f64 },
+    /// The Import image button and the drop of files (image-import, design D4): places one image
+    /// for each item whose asset the session holds, as one undo step, and selects them. The first
+    /// is centered on the screen point `at` (a drop) or, with none, on the center of the `width` by
+    /// `height` viewport; the others follow 24 units right and down. The assets enter the session
+    /// before, through the binding, and no input carries their bytes; an item whose asset the
+    /// session lacks is ignored, so a replay of a log that does not hold the bytes places nothing.
+    #[serde(rename_all = "camelCase")]
+    PlaceImages {
+        width: f64,
+        height: f64,
+        #[serde(default)]
+        #[cfg_attr(feature = "ts", tsify(optional))]
+        at: Option<Pt>,
+        images: Vec<ImageItem>,
+        t: f64,
+    },
     /// The in-page switch of the Base non-overlap rule. It travels in the log so that replay
     /// reproduces it; it is a document setting, never an undo step.
     #[serde(rename_all = "camelCase")]

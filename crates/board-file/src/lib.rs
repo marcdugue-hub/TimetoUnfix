@@ -7,7 +7,7 @@
 pub mod clipboard;
 pub mod image;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Cursor, Read, Write};
 
 use board_model::{AssetRef, Document, Meta, definition};
@@ -140,9 +140,22 @@ pub fn encode(
     now: &str,
     app_version: &str,
 ) -> Result<Vec<u8>, EncodeError> {
-    // Each declared asset once, in ascending id order.
-    let declared: BTreeMap<&str, &AssetRef> =
-        document.assets.iter().map(|a| (a.id.as_str(), a)).collect();
+    // The assets a shape names, and no other: an image deleted or undone leaves no asset in the
+    // file (image-import, design D7). Each once, in ascending id order.
+    let used: BTreeSet<&str> = document
+        .shapes
+        .iter()
+        .filter_map(|s| s.asset.as_deref())
+        .collect();
+    let declared: BTreeMap<&str, &AssetRef> = document
+        .assets
+        .iter()
+        .filter(|a| used.contains(a.id.as_str()))
+        .map(|a| (a.id.as_str(), a))
+        .collect();
+    if let Some(missing) = used.iter().find(|id| !declared.contains_key(**id)) {
+        return Err(EncodeError::MissingAsset((*missing).to_owned()));
+    }
     for (id, asset) in &declared {
         let bytes = assets
             .get(*id)
@@ -151,6 +164,16 @@ pub fn encode(
             return Err(EncodeError::CorruptAsset((*id).to_owned()));
         }
     }
+    let written: Document;
+    let document = if declared.len() == document.assets.len() {
+        document
+    } else {
+        written = Document {
+            assets: declared.values().map(|a| (*a).clone()).collect(),
+            ..document.clone()
+        };
+        &written
+    };
 
     let meta = &document.meta;
     let manifest = Manifest {
@@ -221,6 +244,17 @@ pub(crate) fn drop_foreign_numbers(shapes: &mut [board_model::Shape]) {
     }
 }
 
+/// An asset only means something on a kind that shows one: on any other shape it is ignored on
+/// reading, so that a hand-written file never makes the editor write an asset for a Crew
+/// (image-import, design D7).
+pub(crate) fn drop_foreign_assets(shapes: &mut [board_model::Shape]) {
+    for shape in shapes {
+        if shape.asset.is_some() && !definition(&shape.kind).is_some_and(|d| d.image.is_some()) {
+            shape.asset = None;
+        }
+    }
+}
+
 /// Reads a file, or says why it is refused.
 pub fn decode(bytes: &[u8]) -> Result<Opened, OpenError> {
     let mut archive = ZipArchive::new(Cursor::new(bytes)).map_err(|_| OpenError::InvalidFile)?;
@@ -252,6 +286,15 @@ pub fn decode(bytes: &[u8]) -> Result<Opened, OpenError> {
     }
 
     drop_foreign_numbers(&mut document.shapes);
+    drop_foreign_assets(&mut document.shapes);
+    // A shape that names an asset the document does not declare cannot show its picture.
+    if document.shapes.iter().any(|s| {
+        s.asset
+            .as_deref()
+            .is_some_and(|id| !document.assets.iter().any(|a| a.id == id))
+    }) {
+        return Err(OpenError::InvalidFile);
+    }
 
     let mut assets = BTreeMap::new();
     for asset in &document.assets {
