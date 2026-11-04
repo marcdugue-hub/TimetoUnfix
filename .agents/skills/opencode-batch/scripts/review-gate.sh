@@ -6,6 +6,8 @@
 . "$(dirname "$0")/env.sh"
 change="$1"; cd "$WORKTREE" || exit 1
 git status --short | head -3
+echo "--- strict TDD history check (tdd-check.sh; a VIOLATION fails the gate):"
+"$(dirname "$0")/tdd-check.sh"; tdd=$?
 git log --oneline origin/main..HEAD
 git diff --stat origin/main..HEAD | grep -v openspec/changes | tail -45
 echo "--- skip/only/fixme added (a Rust .skip(1) iterator is harmless):"
@@ -28,3 +30,6 @@ for f in glob.glob(f"openspec/changes/{change}/specs/*/spec.md"):
 print("scenarios",tot,"missing",len(missing))
 for x in missing: print(x)
 PY
+echo
+if [ "${tdd:-0}" -ne 0 ]; then echo "REVIEW GATE: TDD VIOLATION -> failed attempt: reset the branch to the propose commit and rerun apply (SKILL.md, strict TDD)"; fi
+echo "Next: red-check.sh on sampled test commits (first, middle, last; all of them for a risky change)."
