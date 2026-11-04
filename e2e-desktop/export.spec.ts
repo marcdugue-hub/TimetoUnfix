@@ -231,7 +231,7 @@ async function exportPngUnderThePolicy(s: Session): Promise<void> {
 	const picture = join(s.dialogs.dir, 'red.png')
 	await writeFile(picture, fixture('red-200x100.png'))
 	await s.dialogs.answerOpen([picture])
-	await s.page.getByTestId('import-image-button').click()
+	await s.page.getByTestId('palette-import-image').click()
 	await expect.poll(async () => (await images(s.page)).length).toBe(1)
 	const shapes = (await readDocument(s.page)).shapes
 	const image = shapes.find((shape) => shape.kind === 'image')

@@ -19,11 +19,31 @@ async function writeFixtures(dir: string) {
 	return paths
 }
 
+test.describe('The Import image button opens a chooser for images', () => {
+	test('Desktop: The button opens the native dialog', async ({ start }) => {
+		const s = await start()
+		const paths = await writeFixtures(s.dialogs.dir)
+		await s.dialogs.answerOpen([paths.png])
+		// The button lives in the Facilitation tools group of the palette, not in the File group.
+		await expect(s.page.getByTestId('file-group').getByTestId('palette-import-image')).toHaveCount(
+			0,
+		)
+		await s.page
+			.getByTestId('palette-group-facilitation')
+			.getByTestId('palette-import-image')
+			.click()
+		await expect.poll(() => s.dialogs.counts()).toEqual({ open: 1, save: 0 })
+		const [call] = await s.dialogs.openCalls()
+		expect(call?.attached).toBe(true)
+		await expect.poll(async () => (await images(s.page)).length).toBe(1)
+	})
+})
+
 test.describe('Import image uses the native open dialog of the shell', () => {
 	test('The dialog offers images and several files', async ({ start }) => {
 		const s = await start()
 		await s.dialogs.answerOpen(null)
-		await s.page.getByTestId('import-image-button').click()
+		await s.page.getByTestId('palette-import-image').click()
 		await expect.poll(() => s.dialogs.counts()).toEqual({ open: 1, save: 0 })
 		const [call] = await s.dialogs.openCalls()
 		expect(call?.attached).toBe(true)
@@ -37,7 +57,7 @@ test.describe('Import image uses the native open dialog of the shell', () => {
 		const other = await windowOpenedBy(s.app, () => s.page.getByTestId('new-button').click())
 		const paths = await writeFixtures(s.dialogs.dir)
 		await s.dialogs.answerOpen([paths.png, paths.jpeg])
-		await s.page.getByTestId('import-image-button').click()
+		await s.page.getByTestId('palette-import-image').click()
 		await expect.poll(async () => (await images(s.page)).length).toBe(2)
 		const found = await images(s.page)
 		expect(found.map((i) => [i.w, i.h])).toEqual([
@@ -54,7 +74,7 @@ test.describe('Import image uses the native open dialog of the shell', () => {
 		const s = await start()
 		await s.dialogs.answerOpen(null)
 		const before = { doc: await readDocument(s.page), history: await readHistory(s.page) }
-		await s.page.getByTestId('import-image-button').click()
+		await s.page.getByTestId('palette-import-image').click()
 		await expect.poll(() => s.dialogs.counts()).toEqual({ open: 1, save: 0 })
 		expect(await readDocument(s.page)).toEqual(before.doc)
 		expect(await readHistory(s.page)).toEqual(before.history)
@@ -84,7 +104,7 @@ test.describe('Import image uses the native open dialog of the shell', () => {
 		await writeFile(big, '')
 		await truncate(big, 20 * 1024 * 1024 + 1)
 		await s.dialogs.answerOpen([big])
-		await s.page.getByTestId('import-image-button').click()
+		await s.page.getByTestId('palette-import-image').click()
 		await expect(s.page.getByTestId('file-alert')).toHaveText(
 			'big.png: The file is too large (over 20 MB).',
 		)
@@ -101,7 +121,7 @@ test.describe('Import image uses the native open dialog of the shell', () => {
 		const s = await start()
 		const paths = await writeFixtures(s.dialogs.dir)
 		await s.dialogs.answerOpen([join(s.dialogs.dir, 'gone.png'), paths.png])
-		await s.page.getByTestId('import-image-button').click()
+		await s.page.getByTestId('palette-import-image').click()
 		await expect.poll(async () => (await images(s.page)).length).toBe(1)
 		await expect(s.page.getByTestId('file-alert')).toHaveText(
 			'gone.png: This file is not a supported image.',
@@ -138,7 +158,7 @@ test.describe('The page may show images from its own blobs and from nowhere else
 			)
 		})
 		await s.dialogs.answerOpen([paths.png, paths.svg])
-		await s.page.getByTestId('import-image-button').click()
+		await s.page.getByTestId('palette-import-image').click()
 		await expect.poll(async () => (await images(s.page)).length).toBe(2)
 		for (const image of await images(s.page))
 			await expect(pictureOf(s.page, image.id)).toHaveAttribute('data-state', 'loaded')
