@@ -11,9 +11,9 @@ WT_SEL="path:$WORKTREE"
 STATE="${STATE:-$HOME/.cache/ttufx-batch}"
 # The agents are Claude subagents (Agent tool, model "sonnet" = Sonnet 5.5) since 2026-10-28.
 MODEL="${MODEL:-sonnet}"
-EPIC="${EPIC:-90}"
-MILESTONE="${MILESTONE:-UI batch 2026-10-26}"
+EPIC="${EPIC:-153}"
+MILESTONE="${MILESTONE:-UI batch 2026-11-05}"
 # The owner's report file (git-ignored folder _Marc of the main checkout).
-REPORT="${REPORT:-$REPO_ROOT/_Marc/20261026_batch3_change_report.md}"
+REPORT="${REPORT:-$REPO_ROOT/_Marc/20261105_batch4_change_report.md}"
 GUARD_PATH="$SKILL_DIR/scripts/shims"
 mkdir -p "$STATE/runs" "$STATE/briefs"

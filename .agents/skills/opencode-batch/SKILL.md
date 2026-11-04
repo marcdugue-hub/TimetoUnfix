@@ -1,6 +1,6 @@
 ---
 name: opencode-batch
-description: Coordinate a batch of OpenSpec changes that Claude subagents (Sonnet 5.5, launched with the Agent tool from the coordinator session) implement in a dedicated Orca worktree, tracked by GitHub issues (an epic plus one issue per change), one pull request per change. Use to resume or continue a UI batch (the current one: "UI batch 2026-10-26", epic #90, 25 changes; the previous ones are finished), or any batch tracked the same way. Also use when the user says "relève le batch", "continue le batch", "opencode-batch" (the skill keeps its historical name: the agents were OpenCode agents until 2026-10-27, they are Claude subagents since).
+description: Coordinate a batch of OpenSpec changes that Claude subagents (Sonnet 5.5, launched with the Agent tool from the coordinator session) implement in a dedicated Orca worktree, tracked by GitHub issues (an epic plus one issue per change), one pull request per change. Use to resume or continue a UI batch (the current one: "UI batch 2026-11-05", epic #153, 27 changes; the previous ones are finished), or any batch tracked the same way. Also use when the user says "relève le batch", "continue le batch", "opencode-batch" (the skill keeps its historical name: the agents were OpenCode agents until 2026-10-27, they are Claude subagents since).
 ---
 
 # Batch coordinator
@@ -16,7 +16,7 @@ Talk to the owner in French; specs, code, docs, commits, issues and PRs are in E
    specs expected to change) and ends with a `## Progress` checklist (propose, apply, archive,
    pull request merged). Labels: `change`, `epic`, `blocked`. Milestone: `$MILESTONE` (`scripts/env.sh`).
 2. **Git**: `main` plus the branches `change/<name>` and open PRs.
-3. **The owner's report**: `$REPORT` (`scripts/env.sh`; `_Marc/20261026_batch3_change_report.md` for the current batch) in the main checkout (git-ignored).
+3. **The owner's report**: `$REPORT` (`scripts/env.sh`; `_Marc/20261105_batch4_change_report.md` for the current batch) in the main checkout (git-ignored).
    Append to it after every step; it is where the owner reads what happened.
 
 Run `scripts/status.sh` to see all of this in one go. Scripts live in this skill's `scripts/`
@@ -269,6 +269,32 @@ All of the above is `scripts/gate.sh [--desktop] [--pkg] "<spec files>"` (run it
   - At the very end of the batch remind the owner of the manual acceptance test (rebuild
     `unfix/images/modele-complet-base.png` from scratch in about 20 minutes, noting every irritant) and run the full
     `npm run test:e2e` on `main`.
+
+- **UI batch 2026-11-05** (epic #153, 27 changes, issues #126 to #152 in this order, six blocks): app-name #126,
+  palette-order #127, language-menu #128, top-bar-tidy #129, new-document-defaults #130, legend-laser-polish #131,
+  cards-export-polish #132, app-icon #133, text-vertical-align #134 | pages-model #135, pages-ui #136, pages-export #137 |
+  colors-palette #138, stacking-order #139, image-shadow-rotation #140, shapes-core #141, shape-style #142 |
+  connectors-model #143, connectors-draw #144, connector-style #145, connector-label #146 | text-marks #147,
+  paste-markdown #148 | frames #149, presentation-sequence #150, presentation-mode #151, presentation-pdf #152.
+  All briefs were written together on 2026-11-04 after a design interview with the owner (decisions in the issue
+  bodies; the owner's validated palette and the icon SVG are in #138 and #133). The owner validated the previous batch
+  on 2026-11-04 (`docs/open-questions.md`, "Closed by the owner after the UI batch"). Actions are still disabled: use
+  the local gate. Decision numbers: the next free one is 0056 (check `docs/decisions/README.md`).
+  - **Riskiest changes** (review them more closely, two attempts then stop): `pages-model` (#135, rewrites the document
+    shape and the history in the Rust core), `stacking-order` (#139), `image-shadow-rotation` (#140, drag-time
+    performance), `connectors-model` (#143, every move gesture recomputes connectors), `presentation-pdf` (#152).
+  - **Touchy** (run `gate.sh --desktop`): almost all of them, the brief of each says so. `--pkg` for #126 `app-name`,
+    #133 `app-icon` and #152 `presentation-pdf`. Not touchy: #131, #138, #142, #145, #146, #147, #134.
+  - **Run window** (decision of the owner, 2026-11-04): run overnight and **stop launching new steps at 08:00 local
+    time on 2026-11-05**, or earlier if the weekly usage of the owner reaches about 80 % (the coordinator cannot read the
+    quota: treat the first rate-limit or overloaded error that persists after a retry as the signal, finish the step in
+    flight if the agent still runs, leave the worktree clean, write the report and the state paragraph below). Never
+    merge a gate that is not green to meet the deadline. Never start an apply step that cannot end before 08:00.
+  - **Agents** are Claude subagents (Sonnet 5.5, `Agent` tool, `run_in_background: true`), as decided on 2026-10-28.
+  - **Reports**: append to `$REPORT` after every step. End the session with a French summary for the owner (what is
+    merged, what is next, every "doubt" of the agents that needs the owner) and update this paragraph.
+  - At the very end of the batch remind the owner of the manual checks (a Mac, the new gestures, each irritant noted)
+    and run the full `npm run test:e2e` on `main`.
 
 To run another batch, create an epic and one issue per change (body = brief, ending with the
 `## Progress` checklist), set `EPIC`, `MILESTONE`, `WORKTREE` and `REPORT` in `scripts/env.sh`, then follow
