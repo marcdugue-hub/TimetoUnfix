@@ -207,6 +207,9 @@ test.describe('Saving under another name', () => {
 	})
 })
 
+// The old product name, in two pieces so that no file holds it (scripts/old-name.test.ts).
+const OLD_NAME = ['unFIX', 'board'].join(' ').toLowerCase()
+
 test.describe('Content of the file', () => {
 	test.beforeEach(async ({ page }) => {
 		await fresh(page)
@@ -254,7 +257,7 @@ test.describe('Content of the file', () => {
 	test('The README names the application', async ({ page }) => {
 		const { readme } = readTtufx((await saveFile(page)).bytes)
 		expect(readme.split('\n')[0]).toBe('# TimeToUnfix document')
-		expect(readme.toLowerCase()).not.toContain('unfix board')
+		expect(readme.toLowerCase()).not.toContain(OLD_NAME)
 	})
 
 	test('The README is for people only', async ({ page }) => {

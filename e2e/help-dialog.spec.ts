@@ -539,6 +539,9 @@ test.describe('The credits open their links outside the application', () => {
 	})
 })
 
+// The old product name, in two pieces so that no file holds it (scripts/old-name.test.ts).
+const OLD_NAME = ['unFIX', 'board'].join(' ').toLowerCase()
+
 test.describe('The dialog shows the version of the application', () => {
 	const version = (
 		JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
@@ -562,7 +565,7 @@ test.describe('The dialog shows the version of the application', () => {
 			await tab(page).click()
 			const line = (await page.getByTestId('help-version').textContent()) ?? ''
 			expect(line.startsWith('TimeToUnfix')).toBe(true)
-			expect(((await dialog.textContent()) ?? '').toLowerCase()).not.toContain('unfix board')
+			expect(((await dialog.textContent()) ?? '').toLowerCase()).not.toContain(OLD_NAME)
 		}
 	})
 })

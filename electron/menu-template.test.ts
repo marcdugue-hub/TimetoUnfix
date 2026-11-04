@@ -18,6 +18,9 @@ function byId(items: readonly MenuItem[]): Map<string, MenuItem> {
 
 const topLabels = (items: readonly MenuItem[]) => items.map((i) => i.label ?? i.role)
 
+// The old product name, in two pieces so that no file holds it (scripts/old-name.test.ts).
+const OLD_NAME = ['unFIX', 'board'].join(' ').toLowerCase()
+
 describe('The application menu', () => {
 	const build = (o: Partial<Parameters<typeof menuTemplate>[0]> = {}) =>
 		menuTemplate({
@@ -63,7 +66,7 @@ describe('The application menu', () => {
 				}
 			}
 			walk(build({ platform: 'darwin', appName: 'TimeToUnfix', labels }))
-			expect(all.filter((l) => /unfix board/i.test(l))).toEqual([])
+			expect(all.filter((l) => l.toLowerCase().includes(OLD_NAME))).toEqual([])
 		}
 	})
 

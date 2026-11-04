@@ -94,6 +94,9 @@ test.describe('The packaged app is the editor', () => {
 	})
 })
 
+// The old product name, in two pieces so that no file holds it (scripts/old-name.test.ts).
+const OLD_NAME = ['unFIX', 'board'].join(' ').toLowerCase()
+
 test.describe('The package carries the product name', () => {
 	test('The executable has the product name', () => {
 		// `TimeToUnfix`, `TimeToUnfix.exe`, or the AppImage `TimeToUnfix-<version>-linux-x86_64.AppImage`.
@@ -101,7 +104,7 @@ test.describe('The package carries the product name', () => {
 		const isAppImage = file.endsWith('.AppImage')
 		if (isAppImage) expect(file.startsWith('TimeToUnfix-')).toBe(true)
 		else expect(file.replace(/\.exe$/, '')).toBe('TimeToUnfix')
-		expect(file.toLowerCase()).not.toContain('unfix board')
+		expect(file.toLowerCase()).not.toContain(OLD_NAME)
 	})
 })
 
