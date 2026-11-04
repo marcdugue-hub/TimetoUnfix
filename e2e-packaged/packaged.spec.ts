@@ -1,7 +1,8 @@
+import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, type Page, test } from '@playwright/test'
 import { readTtufx } from '../e2e/helpers/files'
@@ -86,10 +87,21 @@ test.describe('The packaged app is the editor', () => {
 				version: a.getVersion(),
 				packaged: a.isPackaged,
 			}))
-			expect(identity).toEqual({ name: 'unFIX board', version: pkg.version, packaged: true })
+			expect(identity).toEqual({ name: 'TimeToUnfix', version: pkg.version, packaged: true })
 		} finally {
 			await app.close()
 		}
+	})
+})
+
+test.describe('The package carries the product name', () => {
+	test('The executable has the product name', () => {
+		// `TimeToUnfix`, `TimeToUnfix.exe`, or the AppImage `TimeToUnfix-<version>-linux-x86_64.AppImage`.
+		const file = basename(packagedExecutable())
+		const isAppImage = file.endsWith('.AppImage')
+		if (isAppImage) expect(file.startsWith('TimeToUnfix-')).toBe(true)
+		else expect(file.replace(/\.exe$/, '')).toBe('TimeToUnfix')
+		expect(file.toLowerCase()).not.toContain('unfix board')
 	})
 })
 
@@ -105,7 +117,10 @@ test.describe('The packaged app declares its document type', () => {
 		// read as text, with no property-list parser (spec `desktop-packaging`).
 		const text = await readFile(plist, 'latin1')
 		expect(text).toContain('ttufx')
-		expect(text).toContain('unFIX board document')
+		expect(text).toContain('TimeToUnfix document')
+		// The bundle itself is named after the product (`plutil -p` reads the binary list).
+		const listed = execFileSync('plutil', ['-p', plist], { encoding: 'utf8' })
+		expect(listed).toMatch(/"CFBundleName" => "TimeToUnfix"/)
 		// The role of the type is that of an editor of the document.
 		expect(text).toContain('Editor')
 	})
