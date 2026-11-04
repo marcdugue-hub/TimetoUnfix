@@ -34,6 +34,13 @@ export const CREDITS: readonly Credit[] = [
 		url: 'https://unfix.com/',
 	},
 	{
+		id: 'cards',
+		name: 'Official unFIX cards',
+		source: 'unFIX / M3K (© M3K)',
+		license: 'CC BY-NC-SA',
+		url: 'https://unfix.com/',
+	},
+	{
 		id: 'fonts',
 		name: 'Inter, Lora, Caveat, JetBrains Mono',
 		source: '@fontsource',

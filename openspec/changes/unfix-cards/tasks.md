@@ -36,8 +36,8 @@ Order: the files and the catalog first (Vitest), then the table and the core (`c
 
 ## 4. Strings and credits
 
-- [ ] 4.1 Write the failing tests of "The cards are named in both languages" (8 scenarios) in `e2e/i18n.spec.ts` and the Vitest dictionary test (same keys in `en.ts` and `fr.ts`); add the keys (`toolbar.cards`, `cards.title`, `cards.close`, `cards.addDeck`, `cards.tabs`, `card.banner`, `kind.card`, `error.cardUnavailable`) in `src/i18n/en.ts` and `src/i18n/fr.ts`; edit the existing counting scenario (43 to 44 kinds) with the same intention. Verify they pass.
-- [ ] 4.2 Write the failing Vitest test in `src/app/help/credits.test.ts` (eight credits in the order of the spec, the cards entry reads `assets/README.md`), and the failing scenarios of `help-dialog` and `i18n` that count credits (seven to eight, the cards credit, links); add the entry in `src/app/help/credits.ts`. Verify they pass.
+- [x] 4.1 Write the failing tests of "The cards are named in both languages" (8 scenarios) in `e2e/i18n.spec.ts` and the Vitest dictionary test (same keys in `en.ts` and `fr.ts`); add the keys (`toolbar.cards`, `cards.title`, `cards.close`, `cards.addDeck`, `cards.tabs`, `card.banner`, `kind.card`, `error.cardUnavailable`) in `src/i18n/en.ts` and `src/i18n/fr.ts`; edit the existing counting scenario (43 to 44 kinds) with the same intention. Verify they pass.
+- [x] 4.2 Write the failing Vitest test in `src/app/help/credits.test.ts` (eight credits in the order of the spec, the cards entry reads `assets/README.md`), and the failing scenarios of `help-dialog` and `i18n` that count credits (seven to eight, the cards credit, links); add the entry in `src/app/help/credits.ts`. Verify they pass.
 
 ## 5. Packaging
 
@@ -51,7 +51,7 @@ Order: the files and the catalog first (Vitest), then the table and the core (`c
 
 ## 7. Existing tests edited with the same intention
 
-- [ ] 7.1 Edit the counting tests that move with this change, each with the reason in the commit message: `shape-definitions` (44 kinds, 16 hidden, the scenario "The image is the only kind that shows an asset" keeps its name and now also reads the card), `icon-toolbar` (the palette holds the Cards button after the Legend button), `help-dialog` and `credits` (eight credits, the cards credit; the scenario "Every credit has its own link" keeps its name and now counts eight links, two of them to the same address), `i18n` (44 kinds). Never weaken a test: only the numbers and names change.
+- [x] 7.1 Edit the counting tests that move with this change, each with the reason in the commit message: `shape-definitions` (44 kinds, 16 hidden, the scenario "The image is the only kind that shows an asset" keeps its name and now also reads the card), `icon-toolbar` (the palette holds the Cards button after the Legend button), `help-dialog` and `credits` (eight credits, the cards credit; the scenario "Every credit has its own link" keeps its name and now counts eight links, two of them to the same address), `i18n` (44 kinds). Never weaken a test: only the numbers and names change.
 
 ## 8. Gate
 

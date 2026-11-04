@@ -393,6 +393,7 @@ test.describe('The Licenses tab credits every part of the application', () => {
 		expect(names).toEqual([
 			'help-credit-application',
 			'help-credit-unfix',
+			'help-credit-cards',
 			'help-credit-fonts',
 			'help-credit-avatars',
 			'help-credit-lucide',
@@ -402,7 +403,16 @@ test.describe('The Licenses tab credits every part of the application', () => {
 	})
 
 	test('Each credit names its license and its source', async ({ page }) => {
-		for (const id of ['application', 'unfix', 'fonts', 'avatars', 'lucide', 'tabler', 'drawings']) {
+		for (const id of [
+			'application',
+			'unfix',
+			'cards',
+			'fonts',
+			'avatars',
+			'lucide',
+			'tabler',
+			'drawings',
+		]) {
 			await expect(page.getByTestId(`help-credit-name-${id}`), id).not.toBeEmpty()
 			await expect(page.getByTestId(`help-credit-source-${id}`), id).not.toBeEmpty()
 			await expect(page.getByTestId(`help-credit-license-${id}`), id).not.toBeEmpty()
@@ -422,6 +432,16 @@ test.describe('The Licenses tab credits every part of the application', () => {
 	test('The unFIX credit names unFIX and its license', async ({ page }) => {
 		await expect(page.getByTestId('help-credit-source-unfix')).toHaveText('unFIX / M3K')
 		await expect(page.getByTestId('help-credit-license-unfix')).toHaveText('CC BY-NC-SA')
+	})
+
+	test('The cards credit names the cards and their license', async ({ page }) => {
+		await expect(page.getByTestId('help-credits').locator('li').nth(2)).toHaveAttribute(
+			'data-testid',
+			'help-credit-cards',
+		)
+		await expect(page.getByTestId('help-credit-name-cards')).toHaveText('Official unFIX cards')
+		await expect(page.getByTestId('help-credit-source-cards')).toHaveText('unFIX / M3K (© M3K)')
+		await expect(page.getByTestId('help-credit-license-cards')).toHaveText('CC BY-NC-SA')
 	})
 
 	test('The fonts credit names the four fonts', async ({ page }) => {
@@ -508,6 +528,7 @@ test.describe('The credits open their links outside the application', () => {
 			.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href') ?? ''))
 		expect(links).toEqual([
 			'https://github.com/marcdugue-hub/TimetoUnfix',
+			'https://unfix.com/',
 			'https://unfix.com/',
 			'https://fontsource.org/',
 			'https://github.com/microsoft/fluentui-emoji',
