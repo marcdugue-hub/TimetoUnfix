@@ -51,7 +51,7 @@ Order: the strings the user reads first (titles, Vitest then Playwright), then t
 
 ## 9. Close
 
-- [ ] 9.1 Write `docs/decisions/NNNN-app-name.md` (next free number): the name, the constants (D1), `app.setName` first (D2), the development naming mechanism with its alternatives and its known limit (D3, with what Activity Monitor showed), the packaged names (D4), the reading of "stays as it is" (D5), the user data move (D8). Add its row to `docs/decisions/README.md`. Verify the guard test still passes (the record is excluded) and the index row links to the file.
+- [x] 9.1 Write `docs/decisions/NNNN-app-name.md` (next free number): the name, the constants (D1), `app.setName` first (D2), the development naming mechanism with its alternatives and its known limit (D3, with what Activity Monitor showed), the packaged names (D4), the reading of "stays as it is" (D5), the user data move (D8). Add its row to `docs/decisions/README.md`. Verify the guard test still passes (the record is excluded) and the index row links to the file.
 - [ ] 9.2 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, then the full `npm run test:e2e`, `npm run test:desktop` and `TTUFX_APP=... npm run test:packaged`; verify all pass and no parity fixture changed.
 - [x] 9.3 Update `AGENTS.md` and the README so that the commands they list include the naming step and the new paths (checked by the guard test and by reading the diff).
 - [ ] 9.4 Undo and redo impact: the change adds no user gesture, so no history entry is created or changed. Verify by running `npx playwright test e2e/undo-redo.spec.ts --project=chromium` and by reading that no file of `crates/board-core/src/` is in the diff of this change.
