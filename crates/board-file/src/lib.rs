@@ -31,9 +31,9 @@ const DEFLATE_LEVEL: i64 = 6;
 const MAX_JSON_BYTES: u64 = 256 * 1024 * 1024;
 
 const README_TEXT: &str = "\
-# unFIX board document
+# TimeToUnfix document
 
-This archive is a `.ttufx` file, the document format of the unFIX board editor.
+This archive is a `.ttufx` file, the document format of the TimeToUnfix editor.
 It is a plain ZIP archive; you can open it with any archive tool.
 
 - `manifest.json`: the format (`ttufx`), its version, the version of the application that

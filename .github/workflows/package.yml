@@ -73,7 +73,7 @@ jobs:
 
       - name: Packaged smoke (unpacked arm64 app)
         env:
-          TTUFX_APP: release/mac-arm64/unFIX board.app/Contents/MacOS/unFIX board
+          TTUFX_APP: release/mac-arm64/TimeToUnfix.app/Contents/MacOS/TimeToUnfix
         run: npm run test:packaged
 
       - name: Upload the macOS packages
@@ -118,7 +118,7 @@ jobs:
 
       - name: Packaged smoke (unpacked app)
         env:
-          TTUFX_APP: release\win-unpacked\timetounfix.exe
+          TTUFX_APP: release\win-unpacked\TimeToUnfix.exe
         run: npm run test:packaged
 
       - name: Upload the Windows packages
@@ -155,7 +155,7 @@ jobs:
         working-directory: release-files
         run: |
           ls -l
-          sha256sum -- timetounfix-* > SHA256SUMS.txt
+          sha256sum -- TimeToUnfix-* > SHA256SUMS.txt
           cat SHA256SUMS.txt
           sha256sum --check SHA256SUMS.txt
 

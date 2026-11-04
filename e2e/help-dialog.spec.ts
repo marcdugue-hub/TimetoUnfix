@@ -420,7 +420,7 @@ test.describe('The Licenses tab credits every part of the application', () => {
 	})
 
 	test('The application credit names its author and its license', async ({ page }) => {
-		await expect(page.getByTestId('help-credit-name-application')).toHaveText('unFIX board')
+		await expect(page.getByTestId('help-credit-name-application')).toHaveText('TimeToUnfix')
 		await expect(page.getByTestId('help-credit-source-application')).toHaveText(
 			"Marc Dugué, Le sens de l'IA",
 		)
@@ -539,6 +539,9 @@ test.describe('The credits open their links outside the application', () => {
 	})
 })
 
+// The old product name, in two pieces so that no file holds it (scripts/old-name.test.ts).
+const OLD_NAME = ['unFIX', 'board'].join(' ').toLowerCase()
+
 test.describe('The dialog shows the version of the application', () => {
 	const version = (
 		JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
@@ -553,5 +556,16 @@ test.describe('The dialog shows the version of the application', () => {
 		expect(shortcuts?.split(version)).toHaveLength(2)
 		await licensesTab(page).click()
 		await expect(page.getByTestId('help-version')).toHaveText(shortcuts ?? '')
+	})
+
+	test('The version is shown with the product name', async ({ page }) => {
+		await openHelp(page)
+		const dialog = page.getByRole('dialog')
+		for (const tab of [shortcutsTab, licensesTab]) {
+			await tab(page).click()
+			const line = (await page.getByTestId('help-version').textContent()) ?? ''
+			expect(line.startsWith('TimeToUnfix')).toBe(true)
+			expect(((await dialog.textContent()) ?? '').toLowerCase()).not.toContain(OLD_NAME)
+		}
 	})
 })

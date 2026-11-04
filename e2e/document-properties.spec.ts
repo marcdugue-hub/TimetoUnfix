@@ -357,24 +357,35 @@ test.describe('The description is formatted with the text toolbar', () => {
 })
 
 test.describe('The window title shows the title of the document', () => {
+	test('The page is named after the product before any document title', async ({ page }) => {
+		await expect(page).toHaveTitle('TimeToUnfix')
+		expect(await page.evaluate(() => document.title)).toBe('TimeToUnfix')
+	})
+
+	test('The page served before the host speaks is named after the product', async ({ page }) => {
+		// The `<title>` of the HTML the server sends, before any script runs.
+		const html = await (await page.request.get('/')).text()
+		expect(html).toContain('<title>TimeToUnfix</title>')
+	})
+
 	test('The window title follows the title', async ({ page }) => {
 		await setProperties(page, { title: 'Plan 2027' })
 		// Setting a property modifies the document, so the title carries the dot of `undo-redo`.
-		await expect(page).toHaveTitle('• Plan 2027 - unFIX board')
+		await expect(page).toHaveTitle('• Plan 2027 - TimeToUnfix')
 	})
 
 	test('Removing the title restores the window title', async ({ page }) => {
 		await setProperties(page, { title: 'Plan 2027' })
-		await expect(page).toHaveTitle('• Plan 2027 - unFIX board')
+		await expect(page).toHaveTitle('• Plan 2027 - TimeToUnfix')
 		// Erasing the title brings the properties back to their saved value: no dot either.
 		await setProperties(page, { title: '' })
-		await expect(page).toHaveTitle('unFIX board')
+		await expect(page).toHaveTitle('TimeToUnfix')
 	})
 
 	test('An opened file names the window', async ({ page }) => {
 		const opened = await openFile(page, buildTtufx(NAMED), 'plan.ttufx')
-		await expect(opened).toHaveTitle('Plan 2027 - unFIX board')
+		await expect(opened).toHaveTitle('Plan 2027 - TimeToUnfix')
 		// The page where the file was opened keeps its own title.
-		await expect(page).toHaveTitle('unFIX board')
+		await expect(page).toHaveTitle('TimeToUnfix')
 	})
 })

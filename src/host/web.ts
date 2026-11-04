@@ -3,7 +3,7 @@ import type { HostAdapter, HostFile, HostImage, SavedFile } from './index'
 import { readImageFiles } from './read-images'
 
 /** The name of the application: the title of a page whose document has no title. */
-export const APP_TITLE = 'unFIX board'
+export const APP_TITLE = 'TimeToUnfix'
 
 /** The `HostAdapter` of a plain web page: a file chooser, a download, `navigator.language`. */
 export function webHost(): HostAdapter {

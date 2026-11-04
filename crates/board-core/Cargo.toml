@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "Headless core of the unFIX board: document, geometry, gestures, history. No web dependency."
+description = "Headless core of TimeToUnfix: document, geometry, gestures, history. No web dependency."
 
 [lints]
 workspace = true

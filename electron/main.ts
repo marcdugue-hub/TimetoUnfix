@@ -12,13 +12,18 @@ import { installMenu, type RecentMenu, refreshMenu } from './menu'
 import { fileForPath, mimeOf } from './paths'
 import { pushRecent, readRecent, withoutRecent, writeRecent } from './recent'
 import { type HandedFile, Tokens, Windows } from './registry'
-import { bringToFront, cascade, titleFor } from './window'
+import { APP_TITLE, bringToFront, cascade, titleFor } from './window'
 
 /** The build of the page (`npm run build`), next to the compiled shell: electron/dist/../../dist. */
 const PAGE_ROOT = join(__dirname, '..', '..', 'dist')
 
 const windows = new Windows()
 const tokens = new Tokens()
+
+// The product name, before anything reads the name of the application or its user data folder
+// (spec `desktop-shell`, "The application is called TimeToUnfix", design D2). It must stay above
+// the lock of the single instance, the registration of the scheme and the ready event.
+app.setName(APP_TITLE)
 
 /** True once the application is ready; a path handed before that waits in `pending`. */
 let ready = false

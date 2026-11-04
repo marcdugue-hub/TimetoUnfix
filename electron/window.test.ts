@@ -50,43 +50,43 @@ describe('titleFor', () => {
 	it('is the name of the application for a window with no file and no title', () => {
 		expect(titleFor(undefined, undefined)).toBe(APP_TITLE)
 		expect(titleFor(null, undefined)).toBe(APP_TITLE)
-		expect(APP_TITLE).toBe('unFIX board')
+		expect(APP_TITLE).toBe('TimeToUnfix')
 	})
 
 	it('names the file when the document has no title', () => {
-		expect(titleFor(undefined, 'plan.ttufx')).toBe('plan.ttufx - unFIX board')
-		expect(titleFor(null, 'other.ttufx')).toBe('other.ttufx - unFIX board')
+		expect(titleFor(undefined, 'plan.ttufx')).toBe('plan.ttufx - TimeToUnfix')
+		expect(titleFor(null, 'other.ttufx')).toBe('other.ttufx - TimeToUnfix')
 	})
 
 	it('puts the document title first, with or without a file', () => {
-		expect(titleFor('Plan 2027', 'plan.ttufx')).toBe('Plan 2027 - unFIX board')
-		expect(titleFor('Plan 2027', undefined)).toBe('Plan 2027 - unFIX board')
+		expect(titleFor('Plan 2027', 'plan.ttufx')).toBe('Plan 2027 - TimeToUnfix')
+		expect(titleFor('Plan 2027', undefined)).toBe('Plan 2027 - TimeToUnfix')
 	})
 
 	it('treats an emptied title as no title', () => {
-		expect(titleFor('', 'plan.ttufx')).toBe('plan.ttufx - unFIX board')
+		expect(titleFor('', 'plan.ttufx')).toBe('plan.ttufx - TimeToUnfix')
 		expect(titleFor('', undefined)).toBe(APP_TITLE)
 	})
 })
 
 describe('titleFor with a modified document', () => {
 	it('puts the dot before the title of the document', () => {
-		expect(titleFor('Plan 2027', 'plan.ttufx', true)).toBe('• Plan 2027 - unFIX board')
+		expect(titleFor('Plan 2027', 'plan.ttufx', true)).toBe('• Plan 2027 - TimeToUnfix')
 	})
 
 	it('puts the dot before the name of the file when the document has no title', () => {
-		expect(titleFor(undefined, 'plan.ttufx', true)).toBe('• plan.ttufx - unFIX board')
-		expect(titleFor(null, 'other.ttufx', true)).toBe('• other.ttufx - unFIX board')
+		expect(titleFor(undefined, 'plan.ttufx', true)).toBe('• plan.ttufx - TimeToUnfix')
+		expect(titleFor(null, 'other.ttufx', true)).toBe('• other.ttufx - TimeToUnfix')
 	})
 
 	it('puts the dot before the name of the application alone', () => {
 		expect(titleFor(undefined, undefined, true)).toBe(`• ${APP_TITLE}`)
-		expect(titleFor(null, undefined, true)).toBe('• unFIX board')
+		expect(titleFor(null, undefined, true)).toBe('• TimeToUnfix')
 	})
 
 	it('composes exactly the same title without the dot', () => {
-		expect(titleFor('Plan 2027', 'plan.ttufx', false)).toBe('Plan 2027 - unFIX board')
-		expect(titleFor(undefined, 'plan.ttufx', false)).toBe('plan.ttufx - unFIX board')
+		expect(titleFor('Plan 2027', 'plan.ttufx', false)).toBe('Plan 2027 - TimeToUnfix')
+		expect(titleFor(undefined, 'plan.ttufx', false)).toBe('plan.ttufx - TimeToUnfix')
 		expect(titleFor(undefined, undefined, false)).toBe(APP_TITLE)
 	})
 })

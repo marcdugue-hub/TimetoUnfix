@@ -56,7 +56,7 @@ test.describe('The application outlives its windows on macOS', () => {
 			}),
 		)
 
-		expect(await titleOf(s.app, opened)).toBe('unFIX board')
+		expect(await titleOf(s.app, opened)).toBe('TimeToUnfix')
 		expect(s.app.windows()).toHaveLength(1)
 		expect(await s.dialogs.counts()).toEqual({ open: 0, save: 0 })
 	})
@@ -102,7 +102,7 @@ test.describe('The application outlives its windows on macOS', () => {
 		const again = await windowOpenedBy(s.app, () => chooseMenuItem(s.app, 'recent-0'))
 
 		expect(s.app.windows()).toHaveLength(1)
-		expect(await titleOf(s.app, again)).toBe('plan.ttufx - unFIX board')
+		expect(await titleOf(s.app, again)).toBe('plan.ttufx - TimeToUnfix')
 		expect(await idsOf(again)).toEqual(['A'])
 	})
 

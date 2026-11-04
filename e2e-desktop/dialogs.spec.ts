@@ -3,7 +3,7 @@ import { basename, join } from 'node:path'
 import { createShape, readDocument, readHistory } from '../e2e/helpers'
 import { expect, press, readDoc, settle, test, titleOf } from './helpers/session'
 
-const TTUFX_FILTER = [{ name: 'unFIX board', extensions: ['ttufx'] }]
+const TTUFX_FILTER = [{ name: 'TimeToUnfix', extensions: ['ttufx'] }]
 
 test.describe('Save and Open use the native dialogs of the shell', () => {
 	test('The dialogs offer .ttufx files', async ({ start }) => {
@@ -32,7 +32,7 @@ test.describe('Save and Open use the native dialogs of the shell', () => {
 		await expect.poll(() => readdir(s.dialogs.dir)).toEqual(['plan.ttufx'])
 		const file = await readDoc(join(s.dialogs.dir, 'plan.ttufx'))
 		expect(file.document.shapes).toHaveLength(1)
-		await expect.poll(() => titleOf(s.app, s.page)).toBe('plan.ttufx - unFIX board')
+		await expect.poll(() => titleOf(s.app, s.page)).toBe('plan.ttufx - TimeToUnfix')
 	})
 
 	test('A canceled dialog changes nothing', async ({ start }) => {
@@ -51,7 +51,7 @@ test.describe('Save and Open use the native dialogs of the shell', () => {
 		expect(await readHistory(s.page)).toEqual(before.history)
 		// The shape created before the canceled dialogs still modifies the document, so the title
 		// carries the dot of `undo-redo`.
-		expect(await titleOf(s.app, s.page)).toBe('• unFIX board')
+		expect(await titleOf(s.app, s.page)).toBe('• TimeToUnfix')
 		// The window still has no file: a Save asks where again.
 		await press(s.page, 'save')
 		await expect.poll(() => s.dialogs.counts()).toEqual({ open: 1, save: 2 })

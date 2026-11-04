@@ -154,7 +154,7 @@ test.describe('Saving under another name', () => {
 		expect((await readDoc(other)).document.shapes[0]).toMatchObject({ id: 'B', x: 500 })
 		expect((await readDoc(plan)).document).toEqual(before.document)
 		// The window still goes by plan.ttufx, and the page raised no alert of its own.
-		await expect.poll(() => titleOf(s.app, first)).toBe('plan.ttufx - unFIX board')
+		await expect.poll(() => titleOf(s.app, first)).toBe('plan.ttufx - TimeToUnfix')
 		await expect(first.getByRole('alert')).toHaveCount(0)
 	})
 
@@ -200,7 +200,7 @@ test.describe('Saving under another name', () => {
 		await s.dialogs.answerSave(other)
 		await opened.getByTestId('save-as-button').click()
 		await expect.poll(async () => (await savedShapes(other))?.[0]?.x).toBe(180)
-		await expect.poll(() => titleOf(s.app, opened)).toBe('other.ttufx - unFIX board')
+		await expect.poll(() => titleOf(s.app, opened)).toBe('other.ttufx - TimeToUnfix')
 		// The first file is as it was.
 		expect(new Uint8Array(await readFile(plan))).toEqual(before)
 	})
@@ -240,7 +240,7 @@ test.describe('Saving under another name', () => {
 		expect(call?.message).toBe('This file is open in another window.')
 		expect((await readDoc(other)).document.shapes[0]).toMatchObject({ id: 'B', x: 500 })
 		expect((await readDoc(plan)).document).toEqual(before.document)
-		await expect.poll(() => titleOf(s.app, first)).toBe('plan.ttufx - unFIX board')
+		await expect.poll(() => titleOf(s.app, first)).toBe('plan.ttufx - TimeToUnfix')
 		await expect(first.getByRole('alert')).toHaveCount(0)
 	})
 
@@ -249,18 +249,18 @@ test.describe('Saving under another name', () => {
 		const plan = await writeDoc(s.dialogs.dir, 'plan.ttufx')
 		const opened = await openThrough(s, s.page, plan)
 		await modifyWindow(opened)
-		await expect.poll(() => titleOf(s.app, opened)).toBe('• plan.ttufx - unFIX board')
+		await expect.poll(() => titleOf(s.app, opened)).toBe('• plan.ttufx - TimeToUnfix')
 		// A canceled dialog keeps the marker.
 		await s.dialogs.answerSave(null)
 		await opened.getByTestId('save-as-button').click()
 		await expect.poll(() => s.dialogs.counts()).toEqual({ open: 1, save: 1 })
 		await settle(opened)
-		expect(await titleOf(s.app, opened)).toBe('• plan.ttufx - unFIX board')
+		expect(await titleOf(s.app, opened)).toBe('• plan.ttufx - TimeToUnfix')
 		// A free path clears it, and the window goes by the new name.
 		const free = join(s.dialogs.dir, 'free.ttufx')
 		await s.dialogs.answerSave(free)
 		await opened.getByTestId('save-as-button').click()
 		await expect.poll(async () => (await savedShapes(free))?.length).toBe(1)
-		await expect.poll(() => titleOf(s.app, opened)).toBe('free.ttufx - unFIX board')
+		await expect.poll(() => titleOf(s.app, opened)).toBe('free.ttufx - TimeToUnfix')
 	})
 })

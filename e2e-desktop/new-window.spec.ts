@@ -24,12 +24,12 @@ test.describe('The File menu starts a new document', () => {
 				.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-kind')))
 			expect(kinds).toEqual(['base'])
 			expect(desktop.app.windows()).toHaveLength(2)
-			expect(await titleOf(desktop.app, page)).toBe('unFIX board')
+			expect(await titleOf(desktop.app, page)).toBe('TimeToUnfix')
 			// No native dialog is shown: the shell hands no file to the new window.
 			expect(await dialogs.counts()).toEqual({ open: 0, save: 0 })
 			// The window where New was asked keeps its own document.
 			await expect(first.locator('[data-shape-id]')).toHaveCount(1)
-			expect(await titleOf(desktop.app, first)).toBe('unFIX board')
+			expect(await titleOf(desktop.app, first)).toBe('TimeToUnfix')
 		} finally {
 			await desktop.app.close().catch(() => undefined)
 			await dialogs.dispose()

@@ -107,7 +107,7 @@ export function HelpDialog({ open, t, onClose, onOpenLink }: HelpDialogProps) {
 			<header className="help-header">
 				<h2 className="help-title">{t('help.dialog')}</h2>
 				<span className="help-version" data-testid="help-version">
-					unFIX board {t('help.version')} {__APP_VERSION__}
+					TimeToUnfix {t('help.version')} {__APP_VERSION__}
 				</span>
 				<button
 					type="button"

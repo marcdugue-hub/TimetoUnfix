@@ -1,9 +1,9 @@
 # Packaging of the desktop app (decision 0019). Nothing here rebuilds the page or the shell:
 # `npm run build` and `npm run build:electron` come first (or the `app-build` artifact of CI).
 appId: io.github.marcdugue-hub.timetounfix
-productName: unFIX board
+productName: TimeToUnfix
 copyright: Copyright (c) 2026 Marc Dugué, Le sens de l'IA
-artifactName: timetounfix-${version}-${os}-${arch}.${ext}
+artifactName: ${productName}-${version}-${os}-${arch}.${ext}
 directories:
   output: release
   buildResources: build
@@ -18,8 +18,8 @@ asar: true
 # named: the association uses the icon of the application, so nothing can point at a missing file.
 fileAssociations:
   - ext: ttufx
-    name: unFIX board document
-    description: unFIX board document
+    name: TimeToUnfix document
+    description: TimeToUnfix document
     role: Editor
     mimeType: application/x-ttufx
 # Only the built shell and the built page. `electron/package.json` makes the compiled shell
@@ -58,7 +58,7 @@ dmg:
   sign: false
   writeUpdateInfo: false
 win:
-  executableName: timetounfix
+  executableName: TimeToUnfix
   target:
     - target: nsis
       arch: [x64]
@@ -67,7 +67,7 @@ nsis:
   perMachine: false
   differentialPackage: false
 linux:
-  executableName: timetounfix
+  executableName: TimeToUnfix
   target:
     - target: AppImage
       arch: [x64]

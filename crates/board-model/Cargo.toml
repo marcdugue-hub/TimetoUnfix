@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "Data model of the unFIX board: document, shapes, kinds. Data only, no behavior, no web dependency."
+description = "Data model of TimeToUnfix: document, shapes, kinds. Data only, no behavior, no web dependency."
 
 [lints]
 workspace = true

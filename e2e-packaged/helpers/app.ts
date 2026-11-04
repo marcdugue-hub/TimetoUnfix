@@ -19,8 +19,8 @@ export function packagedExecutable(): string {
 	if (!path) {
 		throw new Error(
 			'TTUFX_APP is not set. Point it at the executable of a package: the AppImage on Linux, ' +
-				'release/mac-arm64/unFIX board.app/Contents/MacOS/unFIX board on macOS, ' +
-				'release/win-unpacked/timetounfix.exe on Windows (see AGENTS.md, test:packaged).',
+				'release/mac-arm64/TimeToUnfix.app/Contents/MacOS/TimeToUnfix on macOS, ' +
+				'release/win-unpacked/TimeToUnfix.exe on Windows (see AGENTS.md, test:packaged).',
 		)
 	}
 	if (!existsSync(path)) throw new Error(`TTUFX_APP does not exist: ${path}`)

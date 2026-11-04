@@ -49,8 +49,14 @@ describe('The credits of the Help dialog', () => {
 		const application = CREDITS.find((credit) => credit.id === 'application')
 		expect(application?.license).toBe(packageJson.license)
 		expect(application?.url).toBe(packageJson.homepage)
-		expect(application?.name).toBe('unFIX board')
+		expect(application?.name).toBe('TimeToUnfix')
 		expect(application?.source).toBe("Marc Dugué, Le sens de l'IA")
+	})
+
+	it('names the drawings of the project after the product', () => {
+		const drawings = CREDITS.find((credit) => credit.id === 'drawings')
+		expect(drawings?.name).toBe('Drawings of TimeToUnfix')
+		expect(drawings?.source).toBe('TimeToUnfix')
 	})
 
 	it('credits the official cards after the unFIX content, from the row of assets/README.md', () => {
@@ -85,7 +91,7 @@ describe('The credits of the Help dialog', () => {
 			rows.find((cells) => (cells[4] ?? '').startsWith(set))?.[5] ?? 'no row'
 		expect(licenseOf('Lucide')).toBe(CREDITS.find((credit) => credit.id === 'lucide')?.license)
 		expect(licenseOf('Tabler')).toBe(CREDITS.find((credit) => credit.id === 'tabler')?.license)
-		expect(licenseOf('unFIX board')).toBe(
+		expect(licenseOf('TimeToUnfix')).toBe(
 			CREDITS.find((credit) => credit.id === 'drawings')?.license,
 		)
 	})

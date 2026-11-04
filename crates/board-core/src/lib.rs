@@ -1,4 +1,4 @@
-//! Headless core of the unFIX board (decision 0010, option B).
+//! Headless core of TimeToUnfix (decision 0010, option B).
 //!
 //! Pure Rust with no web dependency, so that every behavior is testable with `cargo test`.
 

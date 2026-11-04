@@ -21,7 +21,7 @@ export interface Credit {
 export const CREDITS: readonly Credit[] = [
 	{
 		id: 'application',
-		name: 'unFIX board',
+		name: 'TimeToUnfix',
 		source: "Marc Dugué, Le sens de l'IA",
 		license: 'MIT OR Apache-2.0',
 		url: 'https://github.com/marcdugue-hub/TimetoUnfix',
@@ -70,8 +70,8 @@ export const CREDITS: readonly Credit[] = [
 	},
 	{
 		id: 'drawings',
-		name: 'Drawings of unFIX board',
-		source: 'unFIX board',
+		name: 'Drawings of TimeToUnfix',
+		source: 'TimeToUnfix',
 		license: 'MIT',
 		url: 'https://github.com/marcdugue-hub/TimetoUnfix',
 	},

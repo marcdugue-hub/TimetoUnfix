@@ -28,7 +28,7 @@ test.describe('A file that cannot be written or read is reported', () => {
 		expect(await readHistory(s.page)).toEqual(before.history)
 		// The window has no file: the title is the application's, with the dot of the shape the test
 		// drew, and a Save asks where.
-		expect(await titleOf(s.app, s.page)).toBe('• unFIX board')
+		expect(await titleOf(s.app, s.page)).toBe('• TimeToUnfix')
 		await s.dialogs.answerSave(null)
 		await press(s.page, 'save')
 		await expect.poll(() => s.dialogs.counts()).toEqual({ open: 0, save: 2 })
@@ -50,7 +50,7 @@ test.describe('A file that cannot be written or read is reported', () => {
 		await expect.poll(async () => (await savedShapes(plan))?.length).toBe(1)
 		await expect(opened.getByRole('alert')).toHaveCount(0)
 		expect(await s.dialogs.counts()).toEqual({ open: 1, save: 0 })
-		expect(await titleOf(s.app, opened)).toBe('plan.ttufx - unFIX board')
+		expect(await titleOf(s.app, opened)).toBe('plan.ttufx - TimeToUnfix')
 	})
 
 	test('Desktop: A file that cannot be read is reported', async ({ start }) => {

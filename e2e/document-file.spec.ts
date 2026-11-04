@@ -207,6 +207,9 @@ test.describe('Saving under another name', () => {
 	})
 })
 
+// The old product name, in two pieces so that no file holds it (scripts/old-name.test.ts).
+const OLD_NAME = ['unFIX', 'board'].join(' ').toLowerCase()
+
 test.describe('Content of the file', () => {
 	test.beforeEach(async ({ page }) => {
 		await fresh(page)
@@ -249,6 +252,12 @@ test.describe('Content of the file', () => {
 		const { manifest } = readTtufx((await saveFile(page)).bytes)
 		expect(manifest).not.toHaveProperty('author')
 		expect(manifest).not.toHaveProperty('title')
+	})
+
+	test('The README names the application', async ({ page }) => {
+		const { readme } = readTtufx((await saveFile(page)).bytes)
+		expect(readme.split('\n')[0]).toBe('# TimeToUnfix document')
+		expect(readme.toLowerCase()).not.toContain(OLD_NAME)
 	})
 
 	test('The README is for people only', async ({ page }) => {
@@ -2600,11 +2609,11 @@ test.describe('A marker of an opened document is 64 by 64', () => {
 	test('The normalization is not an undo step and not a modification', async ({ page }) => {
 		await fresh(page)
 		const opened = await openFile(page, buildTtufx({ document: smallBaseDocument(40, 40) }))
-		expect(await opened.title()).toBe('unFIX board')
+		expect(await opened.title()).toBe('TimeToUnfix')
 		await undo(opened)
 		expect(await readShape(opened, 'M')).toMatchObject({ x: 88, y: 88, w: 64, h: 64 })
 		expect(await readHistory(opened)).toEqual({ undo: 0, redo: 0 })
-		expect(await opened.title()).toBe('unFIX board')
+		expect(await opened.title()).toBe('TimeToUnfix')
 	})
 
 	test('Saving after an open writes the normalized size', async ({ page }) => {
