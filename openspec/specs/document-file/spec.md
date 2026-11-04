@@ -51,7 +51,7 @@ The system SHALL offer a Save command, from a button of the toolbar and from the
 
 ### Requirement: Content of the file
 
-The file SHALL be a single ZIP archive containing, at its root: `manifest.json`, `document.json` and `README.md`, and an `assets/` folder when the document carries assets. The manifest SHALL record the format version (an integer, 1 for this change), the version of the application that wrote the file, the creation time and the last modification time (ISO 8601, UTC), and the author and the title when they are known. The creation time SHALL be set the first time the document is saved and kept by every later save, including after the file is opened again. The author and the title SHALL be kept as read when a file is opened and written back as they were; the application never invents them. `README.md` SHALL describe the format for a person who opens the archive; the application SHALL never read it back. The document SHALL hold no text meant for the interface.
+The file SHALL be a single ZIP archive containing, at its root: `manifest.json`, `document.json` and `README.md`, and an `assets/` folder when the document carries assets. The manifest SHALL record the format version (an integer, 1 for this change), the version of the application that wrote the file, the creation time and the last modification time (ISO 8601, UTC), and the author and the title when they are known. The creation time SHALL be set the first time the document is saved and kept by every later save, including after the file is opened again. The author and the title SHALL be kept as read when a file is opened and written back as they were; the application never invents them. `README.md` SHALL describe the format for a person who opens the archive, and SHALL name the application that wrote it, TimeToUnfix, in its first line; the application SHALL never read it back. The document SHALL hold no text meant for the interface.
 
 #### Scenario: The file is a ZIP with the expected entries
 - **WHEN** the user saves a document with one shape and the downloaded file is read as a ZIP archive
@@ -76,6 +76,10 @@ The file SHALL be a single ZIP archive containing, at its root: `manifest.json`,
 #### Scenario: The README is for people only
 - **WHEN** the text of `README.md` is changed inside a saved file and that file is opened
 - **THEN** the document opens and equals the one that was saved
+
+#### Scenario: The README names the application
+- **WHEN** a document is saved and the `README.md` of the file is read
+- **THEN** its first line is `# TimeToUnfix document`, and no line of it says `unFIX board`
 
 ### Requirement: The document settings are written in the file
 

@@ -164,14 +164,14 @@ history, its selection or its camera.
 #### Scenario: The window title follows the title
 
 - **WHEN** in the web build the user sets the Title to "Plan 2027" and presses Apply
-- **THEN** the title of the page is "Plan 2027 - unFIX board"
+- **THEN** the title of the page is "Plan 2027 - TimeToUnfix"
 
 #### Scenario: Removing the title restores the window title
 
-- **WHEN** the page shows the title "Plan 2027 - unFIX board", the user erases the Title and presses Apply
-- **THEN** the title of the page is "unFIX board"
+- **WHEN** the page shows the title "Plan 2027 - TimeToUnfix", the user erases the Title and presses Apply
+- **THEN** the title of the page is "TimeToUnfix"
 
 #### Scenario: An opened file names the window
 
 - **WHEN** a file whose manifest names the title "Plan 2027" is opened in the web build
-- **THEN** the title of the new page is "Plan 2027 - unFIX board", and the page where the file was opened keeps its own title
+- **THEN** the title of the new page is "Plan 2027 - TimeToUnfix", and the page where the file was opened keeps its own title

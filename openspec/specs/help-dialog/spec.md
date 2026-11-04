@@ -187,7 +187,7 @@ the bindings of the key handler of the page and of the core.
 
 The system SHALL show, on the Licenses and credits tab, one credit per part of the application, in
 this order, each with its name, its author or source, its license and a link: the application,
-"unFIX board", by "Marc Dugué, Le sens de l'IA", under "MIT OR Apache-2.0", linking to
+"TimeToUnfix", by "Marc Dugué, Le sens de l'IA", under "MIT OR Apache-2.0", linking to
 `https://github.com/marcdugue-hub/TimetoUnfix`; the unFIX content and diagram conventions, by
 "unFIX / M3K", under "CC BY-NC-SA", linking to `https://unfix.com/`; the official unFIX cards bundled for the cards dialog
 (see `unfix-cards`), named "Official unFIX cards", by "unFIX / M3K (© M3K)", under "CC BY-NC-SA", linking to
@@ -196,7 +196,7 @@ and JetBrains Mono, from `@fontsource`, under "SIL OFL 1.1", linking to `https:/
 the avatars, "Fluent Emoji", from Microsoft, under "MIT", linking to
 `https://github.com/microsoft/fluentui-emoji`; the pictograms of Lucide, under "ISC", linking to
 `https://lucide.dev/`; the pictograms of Tabler Icons, under "MIT", linking to
-`https://tabler.io/icons`; and the drawings of the project, from "unFIX board", under "MIT", linking
+`https://tabler.io/icons`; and the drawings of the project, from "TimeToUnfix", under "MIT", linking
 to `https://github.com/marcdugue-hub/TimetoUnfix`. These eight SHALL be the credits of the tab
 today, and no credit SHALL name a license that the repository does not hold (see `assets/README.md`,
 `assets/pictos/README.md`, `package.json` and `unfix/10-sources-et-limites.md`). The credits SHALL
@@ -217,7 +217,7 @@ language of the interface; the words around them SHALL follow it.
 #### Scenario: The application credit names its author and its license
 
 - **WHEN** the Help dialog is open on the Licenses and credits tab
-- **THEN** the first credit is named "unFIX board", its author is "Marc Dugué, Le sens de l'IA" and its license is "MIT OR Apache-2.0"
+- **THEN** the first credit is named "TimeToUnfix", its author is "Marc Dugué, Le sens de l'IA" and its license is "MIT OR Apache-2.0"
 
 #### Scenario: The unFIX credit names unFIX and its license
 
@@ -269,11 +269,17 @@ else (`desktop-shell`).
 
 ### Requirement: The dialog shows the version of the application
 
-The system SHALL show the version of the application in the Help dialog, on both tabs, as the
-version written in `package.json`, with no version of the document and no other number. The dialog
+The system SHALL show the version of the application in the Help dialog, on both tabs, next to the
+name of the product, **TimeToUnfix**, as the version written in `package.json`, with no version of the
+document and no other number. The dialog
 SHALL name the version in the language of the interface.
 
 #### Scenario: The version is the one of the application
 
 - **WHEN** the Help dialog is open on the Shortcuts tab
 - **THEN** it shows the version of `package.json` once, and the Licenses and credits tab shows the same version
+
+#### Scenario: The version is shown with the product name
+
+- **WHEN** the Help dialog is open on the Shortcuts tab and then on the Licenses and credits tab
+- **THEN** the line of the version starts with `TimeToUnfix` on both tabs, and no text of the dialog says `unFIX board`
