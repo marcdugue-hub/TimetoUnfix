@@ -20,6 +20,7 @@ import {
 } from './board/gateway'
 import { type ImageRefusal, refusalKey, refusalLine } from './board/image'
 import { CompositionPalette } from './CompositionPalette'
+import { CardsDialog } from './cards/CardsDialog'
 import { exposeE2E, isE2E, isStarterRequested } from './e2e-hook'
 import type { Choices } from './export/choices'
 import { ExportDialog } from './export/ExportDialog'
@@ -82,6 +83,9 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	// The Help dialog is page state too (change `help-dialog`, design D2 and D9): it never reaches
 	// the gateway, the document or the history.
 	const [helpOpen, setHelpOpen] = useState(false)
+	// The cards dialog (spec `unfix-cards`): page state like the Help dialog.
+	const cardsButtonRef = useRef<HTMLButtonElement>(null)
+	const [cardsOpen, setCardsOpen] = useState(false)
 	// The Properties dialog (spec `document-properties`, design D4): page state like the Help
 	// dialog. Its fields start from the properties the gateway holds, read once when it opens.
 	const propertiesButtonRef = useRef<HTMLButtonElement>(null)
@@ -154,6 +158,18 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	const closeHelp = useCallback(() => {
 		setHelpOpen(false)
 		requestAnimationFrame(() => helpButtonRef.current?.focus())
+	}, [])
+
+	// The Cards command: one dialog at a time; a text still being typed ends as it does for any
+	// other press on the palette. Closing gives the focus back to the Cards button.
+	const openCards = useCallback(() => {
+		if (document.querySelector('dialog[open]')) return
+		gateway.current?.endEdit()
+		setCardsOpen(true)
+	}, [])
+	const closeCards = useCallback(() => {
+		setCardsOpen(false)
+		requestAnimationFrame(() => cardsButtonRef.current?.focus())
 	}, [])
 
 	// The Properties command: one dialog at a time, filled with the properties of the document.
@@ -472,6 +488,16 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				tool={tool}
 				onTool={(kind) => gateway.current?.setTool(kind)}
 				onLegend={() => gateway.current?.showLegend()}
+				onCards={openCards}
+				cardsButtonRef={cardsButtonRef}
+			/>
+			<CardsDialog
+				open={cardsOpen}
+				t={t}
+				language={language}
+				onClose={closeCards}
+				onAddCard={(deck, card) => gateway.current?.addCard(deck, card) ?? Promise.resolve(false)}
+				onAddDeck={(deck) => gateway.current?.addDeck(deck) ?? Promise.resolve(false)}
 			/>
 			<HelpDialog
 				open={helpOpen}
