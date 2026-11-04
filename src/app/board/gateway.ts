@@ -1056,6 +1056,7 @@ export class BoardGateway {
 						const bytes = this.board.asset(id)
 						return bytes ? { bytes, mime: sniffMime(bytes) } : undefined
 					},
+					pictureUrl: (id) => this.imageUrls.url(id),
 				},
 				choices,
 			)

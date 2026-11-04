@@ -42,10 +42,10 @@ describe('The shortcut table', () => {
 		expect(SHORTCUT_GROUPS.map((group) => group.id)).toEqual(GROUPS)
 	})
 
-	it('has 36 rows, with no repeated id', () => {
+	it('has 37 rows, with no repeated id', () => {
 		const ids = rows().map((row) => row.id)
-		expect(ids).toHaveLength(36)
-		expect(new Set(ids).size).toBe(36)
+		expect(ids).toHaveLength(37)
+		expect(new Set(ids).size).toBe(37)
 	})
 
 	it('gives every group and every row a label in both languages, with no fallback', () => {
