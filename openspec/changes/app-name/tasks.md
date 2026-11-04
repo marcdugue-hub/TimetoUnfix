@@ -34,8 +34,8 @@ Order: the strings the user reads first (titles, Vitest then Playwright), then t
 
 ## 6. The README of the archive (cargo test, then Playwright)
 
-- [ ] 6.1 Write the failing `cargo test` in `crates/board-file/tests/codec.rs` and the e2e case "Content of the file › The README names the application" in `e2e/document-file.spec.ts` (first line `# TimeToUnfix document`, no line holds the old name). Run `bash scripts/cargo.sh test -p board-file readme` and `npx playwright test e2e/document-file.spec.ts --project=chromium -g "README names"` and see them fail.
-- [ ] 6.2 Change `README_TEXT` in `crates/board-file/src/lib.rs` (and the doc comments and crate descriptions that carry the name: `crates/board-core`, `crates/board-model`). Run `npm run build:core`, verify 6.1 passes and `npm run test:core` shows no parity fixture changed (do not regenerate any).
+- [x] 6.1 Write the failing `cargo test` in `crates/board-file/tests/codec.rs` and the e2e case "Content of the file › The README names the application" in `e2e/document-file.spec.ts` (first line `# TimeToUnfix document`, no line holds the old name). Run `bash scripts/cargo.sh test -p board-file readme` and `npx playwright test e2e/document-file.spec.ts --project=chromium -g "README names"` and see them fail.
+- [x] 6.2 Change `README_TEXT` in `crates/board-file/src/lib.rs` (and the doc comments and crate descriptions that carry the name: `crates/board-core`, `crates/board-model`). Run `npm run build:core`, verify 6.1 passes and `npm run test:core` shows no parity fixture changed (do not regenerate any).
 
 ## 7. Packaging (Vitest on the configuration, then a real package)
 

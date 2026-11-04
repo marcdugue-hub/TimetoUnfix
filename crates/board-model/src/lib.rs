@@ -1,4 +1,4 @@
-//! Data model of the unFIX board: shapes in paint order and the document settings.
+//! Data model of TimeToUnfix: shapes in paint order and the document settings.
 //!
 //! This crate is data and nothing else (foundations, design D1): `serde` for reading and
 //! writing, no behavior that interprets a role, no math library. Rules live in `board-core`,
