@@ -1,5 +1,5 @@
 /** The name of the application: the title of a window that has no file, and the page's own title. */
-export const APP_TITLE = 'unFIX board'
+export const APP_TITLE = 'TimeToUnfix'
 
 /**
  * The title of a window: the title of its document, else the name of its file, then the
