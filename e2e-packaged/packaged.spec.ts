@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { expect, type Page, test } from '@playwright/test'
 import { readTtufx } from '../e2e/helpers/files'
 import { stubDialogs } from '../e2e-desktop/helpers/dialogs'
@@ -219,7 +220,12 @@ test.describe('The package carries the official cards', () => {
 				createHash('sha256')
 					.update(
 						readFileSync(
-							join(__dirname, `../assets/cards/${language}/crew-types/001-value-stream-crew.png`),
+							fileURLToPath(
+								new URL(
+									`../assets/cards/${language}/crew-types/001-value-stream-crew.png`,
+									import.meta.url,
+								),
+							),
 						),
 					)
 					.digest('hex')

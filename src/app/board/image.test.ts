@@ -141,7 +141,7 @@ describe('The drawing of an image', () => {
 		expect(withStrip[0]?.getAttribute('height')).toBe('70')
 		expect(withStrip[1]?.getAttribute('y')).toBe('70')
 		expect(withStrip[1]?.getAttribute('height')).toBe('30')
-		expect(withStrip[3]?.textContent).toBe('Card')
+		expect((withStrip[3] as unknown as { textContent?: string }).textContent).toBe('Card')
 	})
 
 	it('draws a dashed placeholder when the session has no bytes for the asset', () => {

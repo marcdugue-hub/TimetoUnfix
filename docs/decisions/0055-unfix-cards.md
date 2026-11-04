@@ -69,13 +69,17 @@ banner, nothing more.
    corrected by the owner). The `THIRD_PARTY_NOTICES` plugin writes the notice of the cards.
 9. **Size.** The 161 files weigh 40,649,539 bytes (38.8 MiB), copied unchanged (no optimizer
    installed, none run). The unpacked macOS app grew from 266,284 KB (the package of `main` built
-   on the same machine, `release/`) to the figure written under "Measured" below. The Git history
-   keeps the files forever.
+   on the same machine, `release/`) to 306,800 KB, see "Measured". The Git history keeps the files
+   forever.
 
 ## Measured
 
 - Unpacked macOS app before the cards: 266,284 KB (`du -sk`).
-- Unpacked macOS app with the cards: see the end of this file (filled in at the gate).
+- Unpacked macOS app with the cards: 306,800 KB, that is 40,516 KB more (+15 %). `app.asar` goes
+  from 3,469,724 to 44,200,111 bytes (the PNG are stored as they are, the asar does not compress).
+  The dmg, the NSIS installer, the AppImage and the deb compress a little, PNG almost not at all, so
+  each installer grows by about the same 40 MB.
+- The repository grows by 40,649,539 bytes (161 files).
 
 ## Choices made without the owner
 

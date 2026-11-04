@@ -15,7 +15,7 @@ Order: the files and the catalog first (Vitest), then the table and the core (`c
 - [x] 2.2 Add the fields `strip`, `stack` and `grid` to `ImageSpec` (serde defaults, `tsify(optional)` as the others), set them on the `image` row, add the `card` row and the key `kind.card`; update the counting tests of the table (43 to 44, 15 to 16 hidden) with the same intention. Verify 2.1 passes and `npm run build:core` regenerates the types.
 - [x] 2.3 Write failing tests in `crates/board-core/tests/images.rs` (or a new `cards.rs`): `PlaceImages` with `kind: "card"` creates 200 by 214 boxes from a 740 by 740 asset; `layout: "stack"` puts three calls at `c`, `c + 24`, `c + 48`, skips only the places taken by a card, lets a moved card free its place, and is not applied to the images; `layout: "grid"` with 5 and 8 cards gives 4 columns, a 24 gap, a left-aligned last row and a box centered on the anchor; the call is one history entry and undo/redo restore it; an unknown kind or a missing asset places nothing; a log without `kind` and `layout` replays as before. See them fail.
 - [x] 2.4 Extend `Input::PlaceImages` (`kind`, `layout`: `cascade` default, `stack`, `grid`) and `Editor::place_images` / `place_images_at_view` / `centers()`: the kind from the input, the box height `h * (1 + strip)`, the stack shift, the grid numbers from the definition (no parallel function). Verify 2.3 and the existing image tests pass, and `crates/board-core/tests/layering.rs` still passes.
-- [ ] 2.5 Re-run the parity fixtures replay (`cargo test`, and `npx playwright test e2e/replay-fixtures.spec.ts --project=chromium`) and verify no fixture changed; do not regenerate any.
+- [x] 2.5 Re-run the parity fixtures replay (`cargo test`, and `npx playwright test e2e/replay-fixtures.spec.ts --project=chromium`) and verify no fixture changed; do not regenerate any.
 
 ## 3. The page: gateway, drawing, dialog (Playwright, scenario by scenario)
 
@@ -42,7 +42,7 @@ Order: the files and the catalog first (Vitest), then the table and the core (`c
 ## 5. Packaging
 
 - [x] 5.1 Add the cards block to the `thirdPartyNotices` plugin of `vite.config.ts` and write the failing/passing scenario "The cards notice is in the package" (Vitest on the plugin output or the packaged smoke).
-- [ ] 5.2 Write the packaged smoke scenarios of "The package carries the official cards" in `e2e-packaged/packaged.spec.ts` (add a card, requests only on the application protocol, French card, no card at start, CSP string unchanged), then run `npm run build`, `npm run build:electron`, `npm run package -- --dir -c.directories.output=<folder outside iCloud>` and `TTUFX_APP=<unpacked app executable> npm run test:packaged` as in the local gate of the skill. Verify they pass, and write the size of the package before and after in the decision record.
+- [x] 5.2 Write the packaged smoke scenarios of "The package carries the official cards" in `e2e-packaged/packaged.spec.ts` (add a card, requests only on the application protocol, French card, no card at start, CSP string unchanged), then run `npm run build`, `npm run build:electron`, `npm run package -- --dir -c.directories.output=<folder outside iCloud>` and `TTUFX_APP=<unpacked app executable> npm run test:packaged` as in the local gate of the skill. Verify they pass, and write the size of the package before and after in the decision record.
 
 ## 6. Documents and records
 
