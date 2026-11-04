@@ -1,4 +1,4 @@
-# unFIX board
+# TimeToUnfix
 
 A desktop editor (macOS, Windows, Linux) to draw unFIX organization diagrams on an infinite canvas, with a library of unFIX symbols. Free, open source, non-commercial.
 
@@ -10,11 +10,11 @@ Download the file for your system from the Releases page of the repository.
 
 | System | File | Install |
 |---|---|---|
-| macOS (Apple silicon) | `timetounfix-<version>-mac-arm64.dmg` | Open the dmg, drag the app to Applications |
-| macOS (Intel) | `timetounfix-<version>-mac-x64.dmg` | Same |
-| Windows (64 bits) | `timetounfix-<version>-win-x64.exe` | Run it; it installs for your user only, no administrator rights |
-| Linux, any distribution | `timetounfix-<version>-linux-x86_64.AppImage` | `chmod +x` the file, then run it |
-| Linux, Debian and Ubuntu | `timetounfix-<version>-linux-amd64.deb` | `sudo apt install ./timetounfix-<version>-linux-amd64.deb` |
+| macOS (Apple silicon) | `TimeToUnfix-<version>-mac-arm64.dmg` | Open the dmg, drag the app to Applications |
+| macOS (Intel) | `TimeToUnfix-<version>-mac-x64.dmg` | Same |
+| Windows (64 bits) | `TimeToUnfix-<version>-win-x64.exe` | Run it; it installs for your user only, no administrator rights |
+| Linux, any distribution | `TimeToUnfix-<version>-linux-x86_64.AppImage` | `chmod +x` the file, then run it |
+| Linux, Debian and Ubuntu | `TimeToUnfix-<version>-linux-amd64.deb` | `sudo apt install ./TimeToUnfix-<version>-linux-amd64.deb` |
 
 The repository is private for now (the status of the unFIX material and of the placeholder pictograms is not settled, see decision 0004). A release of a private repository can be downloaded only by people who have access to it; to share a build with workshop participants before that, send them the files by hand, together with `SHA256SUMS.txt`.
 
@@ -24,7 +24,7 @@ The package declares `.ttufx` as a document type of the application (decision 00
 
 - **macOS**: the app's `Info.plist` declares the type as an editor of `.ttufx`. Install the app in Applications, then open a `.ttufx` once; macOS remembers the application for the type. If another app took it, select the document, Get Info, Open with, then Change All.
 - **Windows**: the installer registers the type for your user only (no administrator rights), which is why a `.ttufx` opens when you double click it right after the installation. An unsigned build may still show SmartScreen on the first start (see below), not on the document.
-- **Linux, deb**: the package registers the mime type `application/x-ttufx` and its glob. Use the file manager's "Open with" once if another application claimed the type. **AppImage**: the type is in the desktop entry of the AppImage, but a copied AppImage carries no mime database entry; a right click, "Open with", then "unFIX board" once is enough.
+- **Linux, deb**: the package registers the mime type `application/x-ttufx` and its glob. Use the file manager's "Open with" once if another application claimed the type. **AppImage**: the type is in the desktop entry of the AppImage, but a copied AppImage carries no mime database entry; a right click, "Open with", then "TimeToUnfix" once is enough.
 
 Opening a document that is already open brings its window to the front instead of opening a second one. The File menu's **Open Recent** submenu lists the last ten files; the list is kept in the application's user data folder, never in the document, and **Clear menu** empties it.
 
@@ -55,9 +55,9 @@ Check what you downloaded first. Put `SHA256SUMS.txt` next to the file and run `
 
 The app is ad-hoc signed (so that it can run on Apple silicon) but not by a developer Apple knows. Gatekeeper says that it cannot verify the app.
 
-- On macOS 15 (Sequoia) and later: try to open the app once, then System Settings, Privacy and Security, scroll to the message about "unFIX board", and choose Open Anyway.
+- On macOS 15 (Sequoia) and later: try to open the app once, then System Settings, Privacy and Security, scroll to the message about "TimeToUnfix", and choose Open Anyway.
 - On older macOS: right-click (or Control-click) the app and choose Open, then Open again.
-- Or, in a terminal, remove the quarantine mark that the download added: `xattr -dr com.apple.quarantine "/Applications/unFIX board.app"`.
+- Or, in a terminal, remove the quarantine mark that the download added: `xattr -dr com.apple.quarantine "/Applications/TimeToUnfix.app"`.
 
 ### Windows
 
@@ -65,8 +65,8 @@ SmartScreen shows "Windows protected your PC". Choose More info, then Run anyway
 
 ### Linux
 
-- AppImage: `chmod +x timetounfix-<version>-linux-x86_64.AppImage`, then run it. On Ubuntu 24.04 an AppImage needs FUSE 2: `sudo apt install libfuse2t64`. Without FUSE, run it with `APPIMAGE_EXTRACT_AND_RUN=1 ./timetounfix-<version>-linux-x86_64.AppImage`.
-- deb: `sudo apt install ./timetounfix-<version>-linux-amd64.deb` installs the app in `/opt/unFIX board` and adds it to the application menu.
+- AppImage: `chmod +x TimeToUnfix-<version>-linux-x86_64.AppImage`, then run it. On Ubuntu 24.04 an AppImage needs FUSE 2: `sudo apt install libfuse2t64`. Without FUSE, run it with `APPIMAGE_EXTRACT_AND_RUN=1 ./TimeToUnfix-<version>-linux-x86_64.AppImage`.
+- deb: `sudo apt install ./TimeToUnfix-<version>-linux-amd64.deb` installs the app in `/opt/TimeToUnfix` and adds it to the application menu.
 
 ## Develop
 
@@ -75,7 +75,7 @@ Needs Node.js (see `.nvmrc`) and Rust (see `AGENTS.md` for the setup).
 ```
 npm ci
 npm run dev            # the web page on http://localhost:5173 (test and dev bench)
-npm run dev:desktop    # the Electron app, unpackaged
+npm run dev:desktop    # the Electron app, unpackaged (on a Mac it first names the Electron bundle of node_modules TimeToUnfix, see AGENTS.md)
 npm run package -- --dir   # a package for this system, without installer (needs npm run build and build:electron first)
 ```
 

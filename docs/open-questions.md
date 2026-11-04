@@ -169,7 +169,7 @@ Seeds for `/openspec-explore`. Decisions already taken are in `docs/decisions/`;
 - Auto-update: needs signed builds first; electron-builder can write the update metadata (`latest-*.yml`), which is switched off for now.
 - File association and double click on a `.ttufx`, and the macOS lifecycle with it (stay alive with no window, "New", open with no window): need main-process file opening.
 - Electron fuses hardening (needs a way to keep testing the package), Dependabot or Renovate for Electron, electron-builder and the actions.
-- Before a public release: the app icon, the product name `unFIX board` (a third party's mark) and the app id are placeholders; the repository is private, so a Release is visible to collaborators only (0004).
+- Before a public release: the app icon, the product name `TimeToUnfix` (a third party's mark) and the app id are placeholders; the repository is private, so a Release is visible to collaborators only (0004).
 - A macOS Intel package is built but never launched in CI; Windows ARM and Linux ARM are not built.
 
 ## Answered by base-resize (`docs/decisions/0022-base-resize.md`)
