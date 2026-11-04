@@ -146,3 +146,17 @@ test.describe('The card files are loaded on demand and shipped with the applicat
 		})
 	}
 })
+
+test.describe('The package carries the license notices (cards)', () => {
+	test('The cards notice is in the package', async () => {
+		const notices = readFileSync(join(outDir, 'THIRD_PARTY_NOTICES'), 'utf8')
+		expect(notices).toContain('Official unFIX cards')
+		expect(notices).toContain('M3K')
+		expect(notices).toContain('CC BY-NC-SA')
+		expect(notices).toMatch(/https:\/\/unfix\.com\//)
+		expect(notices).toMatch(/unchanged/)
+		// The notices of the faces and of the fonts are still there.
+		expect(notices).toContain('Fluent Emoji')
+		expect(notices).toContain('Inter')
+	})
+})

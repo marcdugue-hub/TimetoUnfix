@@ -311,6 +311,7 @@ describe('Dictionaries', () => {
 				if (def.key === 'postIt') expect(name, def.key).toBe('Post-it')
 				else if (def.key === 'legend') expect(['Legend', 'Légende'], def.key).toContain(name)
 				else if (def.key === 'image') expect(name, def.key).toBe('Image')
+				else if (def.key === 'card') expect(['Card', 'Carte'], def.key).toContain(name)
 				else if (def.family === 'note') expect(['Text', 'Texte'], def.key).toContain(name)
 				else if (def.family === 'person') expect(name, def.key).toMatch(/avatar/i)
 				else if (def.family === 'annotation') expect(name, def.key).toMatch(/star|toile|badge/i)

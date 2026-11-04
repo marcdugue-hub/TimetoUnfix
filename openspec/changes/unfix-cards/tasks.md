@@ -41,13 +41,13 @@ Order: the files and the catalog first (Vitest), then the table and the core (`c
 
 ## 5. Packaging
 
-- [ ] 5.1 Add the cards block to the `thirdPartyNotices` plugin of `vite.config.ts` and write the failing/passing scenario "The cards notice is in the package" (Vitest on the plugin output or the packaged smoke).
+- [x] 5.1 Add the cards block to the `thirdPartyNotices` plugin of `vite.config.ts` and write the failing/passing scenario "The cards notice is in the package" (Vitest on the plugin output or the packaged smoke).
 - [ ] 5.2 Write the packaged smoke scenarios of "The package carries the official cards" in `e2e-packaged/packaged.spec.ts` (add a card, requests only on the application protocol, French card, no card at start, CSP string unchanged), then run `npm run build`, `npm run build:electron`, `npm run package -- --dir -c.directories.output=<folder outside iCloud>` and `TTUFX_APP=<unpacked app executable> npm run test:packaged` as in the local gate of the skill. Verify they pass, and write the size of the package before and after in the decision record.
 
 ## 6. Documents and records
 
-- [ ] 6.1 Write `docs/decisions/NNNN-unfix-cards.md` (next free number) with the reuse map, the box of 200 by 214, the stack rule, the loading, the size growth and the choices made without the owner, and add its row to `docs/decisions/README.md`; verify the index lists it.
-- [ ] 6.2 Update `docs/open-questions.md` if the apply step leaves a question (the link of the cards credit, the box reading); verify the file or write "none" in the report.
+- [x] 6.1 Write `docs/decisions/NNNN-unfix-cards.md` (next free number) with the reuse map, the box of 200 by 214, the stack rule, the loading, the size growth and the choices made without the owner, and add its row to `docs/decisions/README.md`; verify the index lists it.
+- [x] 6.2 Update `docs/open-questions.md` if the apply step leaves a question (the link of the cards credit, the box reading); verify the file or write "none" in the report.
 
 ## 7. Existing tests edited with the same intention
 

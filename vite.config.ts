@@ -7,7 +7,9 @@ const { version } = JSON.parse(readFileSync(new URL('./package.json', import.met
 /**
  * The faces of the avatars and the four text fonts are bundled in the page, so the build ships the
  * license notices that travel with them (Fluent Emoji, MIT: avatar-smileys, design D8; Inter,
- * Lora, Caveat and JetBrains Mono, SIL OFL 1.1: spec `text-style`, design D10).
+ * Lora, Caveat and JetBrains Mono, SIL OFL 1.1: spec `text-style`, design D10). The official
+ * unFIX cards are bundled too, so their notice (origin, copyright, license) is written here
+ * (spec `unfix-cards`, decision 0027).
  */
 function thirdPartyNotices(): Plugin {
 	const emoji = new URL('./assets/avatars/smyley/LICENSE-fluentui-emoji.txt', import.meta.url)
@@ -28,6 +30,17 @@ function thirdPartyNotices(): Plugin {
 				const license = readFileSync(new URL(`./assets/fonts/${file}`, import.meta.url), 'utf8')
 				blocks.push(`${name} (text font)\n${url}\n\n${license}`)
 			}
+			blocks.push(
+				[
+					'Official unFIX cards (pictures of the cards dialog)',
+					'https://unfix.com/',
+					'',
+					'The pictures under assets/cards/ (82 English and 79 French cards of unFIX) are bundled unchanged.',
+					'Copyright (c) M3K (unFIX). License: CC BY-NC-SA (attribution, non-commercial, share-alike).',
+					'The terms apply to the cards, not to the code of the application. Every card shown on a',
+					'board carries a banner with this attribution. See assets/README.md.',
+				].join('\n'),
+			)
 			this.emitFile({
 				type: 'asset',
 				fileName: 'THIRD_PARTY_NOTICES',

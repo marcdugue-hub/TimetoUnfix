@@ -149,3 +149,35 @@ During apply: `docs/decisions/NNNN-unfix-cards.md` (next free number; the next o
 ## Open Questions
 
 - The exact pictogram of the Cards button (any ISC or MIT glyph of Lucide or Tabler that reads as a card or a deck; the apply step picks one and writes its row).
+
+## Choices made during apply
+
+The run was autonomous; these choices were made when the code met the design and are recorded in
+`docs/decisions/0055-unfix-cards.md`.
+
+- **Reuse map as built.** `Editor::place_images` takes the kind (its public signature gained one
+  argument, `tests/images.rs` only names `image`), `Layout` gained `Stack`, `Input::PlaceImages`
+  gained the optional `kind` and `layout` (a new `PlaceLayout`), `ImageSpec` gained `strip`, `stack`
+  and `grid` (`GridSpec`). Called unchanged: `addImageAsset`, `ImageUrls`, the copy, paste, codec and
+  SVG export rules. Extended: `drawImage` (the strip), the PNG export (the picture in the top of the
+  box and the banner as SVG after it: without it a card was stretched over the whole box), the
+  scene (it passes the strip and redraws the cards when the language changes). New: `banner.ts`, the
+  catalog, `urls.ts`, the dialog, `addCard` and `addDeck` of the gateway.
+- **Banner font and floor.** The strip uses the system font stack of the legend and not Inter, so
+  that the export needs no embedded font; the font size has no floor of 4 units, because the spec
+  says the text stays inside the strip at every size, and a card of 24 units cannot hold 41
+  characters at 4 units. The padding is 2 % of the width so that the fit scales with the card.
+- **Corner drags.** A corner handle of a fixed-ratio box follows the diagonal (rule of the core for
+  every kind with a ratio). The two scenarios that said "100 pixels to the right" and "doubles the
+  width" now drag along the diagonal (100 right and 107 down, 200 right and 214 down), which gives
+  the sizes the scenarios always announced (300 by 321 and 400 by 428).
+- **Paint order of the export.** The card has the layer 90, below the Post-it at 100, so the scenario
+  "a Post-it and a card over it" could not hold; it now says the card comes after the Crew bar and
+  before the Post-it in the file, as on the board.
+- **Dev server and the `?url` modules.** `vite dev` serves each `import.meta.glob(..., { query:
+  '?url' })` entry as a module request whose path is the PNG path. The dev tests that count
+  requests ignore the `?url` modules (the real pictures are images and `fetch`), and the build test
+  (`e2e/unfix-cards-build.spec.ts`, a production build served by `vite preview`) checks the real
+  output: 161 files, none named in the first chunk.
+- **Thumbnails.** The buttons are drawn at once and their pictures after the table of addresses
+  has loaded, so a test never sees an empty tab.
