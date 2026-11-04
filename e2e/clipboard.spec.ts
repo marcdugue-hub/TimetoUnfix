@@ -20,6 +20,7 @@ import {
 	editingId,
 	editorText,
 	eventLog,
+	fileAlert,
 	fontFamilyOf,
 	fontSizeOf,
 	freeText,
@@ -31,8 +32,10 @@ import {
 	outlineDistance,
 	outlineOf,
 	part,
+	pasteData,
 	pasteShortcut,
 	pasteText,
+	png200x100,
 	postIt,
 	press,
 	readCamera,
@@ -1064,7 +1067,11 @@ test.describe('Pasting shapes', () => {
 	test('A text that is not a copy is ignored', async ({ page }) => {
 		await click(page, ON_F1)
 		const before = await readDocument(page)
-		await pasteText(page, 'hello')
+		// A text that claims to be a copy of this application and is cut in the middle: it is not
+		// pasted, and it is not pasted as a text either (`paste-external`: the sentence "hello" is
+		// no longer ignored, it becomes a free Text).
+		const whole = copyTextOf([{ id: 'c0', kind: 'crewBar', x: 0, y: 0, w: 100, h: 40 }])
+		await pasteText(page, whole.slice(0, Math.floor(whole.length / 2)))
 		expect(await readDocument(page)).toEqual(before)
 		expect(await selectedIds(page)).toEqual(['f1'])
 		expect(await readHistory(page)).toEqual({ undo: 0, redo: 0 })
@@ -2013,5 +2020,262 @@ test.describe('A document holds one legend, so a legend is not pasted or duplica
 			.locator('[data-part="legend-row"]')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-row')))
 		expect(rows).toEqual(['forumMarket'])
+	})
+})
+
+// ---------------------------------------------------------------- pasting what the application did not copy
+
+/** The document point under the pointer at the last paste of a text, from what the page sent. */
+async function lastTextPasteInDocument(page: import('@playwright/test').Page) {
+	const log: Input[] = await eventLog(page)
+	const paste = [...log].reverse().find((e) => e.type === 'pasteText')
+	if (paste?.type !== 'pasteText') throw new Error('no paste of a text was recorded')
+	const cam = await readCamera(page)
+	return { x: paste.x / cam.zoom + cam.x, y: paste.y / cam.zoom + cam.y }
+}
+
+/** The free Texts the last paste added. */
+async function texts(page: import('@playwright/test').Page, before: Shape[]) {
+	return (await addedSince(page, before)).filter((s) => s.kind === 'text')
+}
+
+test.describe('Pasting what this application did not copy', () => {
+	/** A point of free board, far from every shape of DOC. */
+	const P = { x: 400, y: 450 }
+
+	test('A plain text becomes a free Text under the pointer', async ({ page }) => {
+		for (const [zoom, point] of [
+			[1, { x: 600, y: 450 }],
+			[2, { x: 500, y: 400 }],
+		] as const) {
+			await setCamera(page, { x: 300, y: 300, zoom })
+			await hover(page, point)
+			const before = await readShapes(page)
+			await pasteData(page, { text: 'Plan de la semaine' })
+			const added = await addedSince(page, before)
+			expect(added).toHaveLength(1)
+			const [pasted] = added as [Shape]
+			expect(pasted).toMatchObject({ kind: 'text', text: 'Plan de la semaine' })
+			const at = await lastTextPasteInDocument(page)
+			expect(pasted.x + pasted.w / 2).toBeCloseTo(at.x, 2)
+			expect(pasted.y + pasted.h / 2).toBeCloseTo(at.y, 2)
+			expect(await selectedIds(page)).toEqual([pasted.id])
+		}
+	})
+
+	test('A pasted text without a pointer on the board uses the center', async ({ context }) => {
+		const second = await context.newPage()
+		await openEditor(second)
+		await pasteData(second, { text: 'Plan' })
+		const [pasted] = await readShapes(second)
+		const box = await second.getByTestId('board').boundingBox()
+		const cam = await readCamera(second)
+		expect(pasted).toMatchObject({ kind: 'text', text: 'Plan' })
+		expect((pasted?.x ?? 0) + (pasted?.w ?? 0) / 2).toBeCloseTo(
+			(box?.width ?? 0) / 2 / cam.zoom + cam.x,
+			2,
+		)
+		expect((pasted?.y ?? 0) + (pasted?.h ?? 0) / 2).toBeCloseTo(
+			(box?.height ?? 0) / 2 / cam.zoom + cam.y,
+			2,
+		)
+	})
+
+	test('Line breaks make paragraphs', async ({ page }) => {
+		await hover(page, P)
+		const before = await readShapes(page)
+		await pasteData(page, { text: 'Un\r\nDeux\nTrois' })
+		const [pasted] = await texts(page, before)
+		expect(pasted?.text).toBe('Un\nDeux\nTrois')
+		expect(
+			await page
+				.getByTestId(`text-${pasted?.id}`)
+				.locator('p')
+				.evaluateAll((ps) => ps.map((p) => p.textContent)),
+		).toEqual(['Un', 'Deux', 'Trois'])
+	})
+
+	test('A blank line between paragraphs is kept', async ({ page }) => {
+		await hover(page, P)
+		const before = await readShapes(page)
+		await pasteData(page, { text: 'Un\n\nDeux\n' })
+		const [pasted] = await texts(page, before)
+		expect(pasted?.text).toBe('Un\n\nDeux')
+		expect(
+			await page
+				.getByTestId(`text-${pasted?.id}`)
+				.locator('p')
+				.evaluateAll((ps) => ps.map((p) => p.textContent)),
+		).toEqual(['Un', '', 'Deux'])
+	})
+
+	test('Format characters are pasted as typed', async ({ page }) => {
+		await hover(page, P)
+		const before = await readShapes(page)
+		await pasteData(page, { text: '# Titre\n- point\n**gras**' })
+		const [pasted] = await texts(page, before)
+		// Written after a backslash in the document, drawn as the characters they are.
+		expect(pasted?.text).toBe('\\# Titre\n\\- point\n\\*\\*gras\\*\\*')
+		const drawn = page.getByTestId(`text-${pasted?.id}`)
+		expect(await drawn.locator('p').evaluateAll((ps) => ps.map((p) => p.textContent))).toEqual([
+			'# Titre',
+			'- point',
+			'**gras**',
+		])
+		expect(await drawn.locator('h1, h2, h3, li, strong, em, u, a').count()).toBe(0)
+	})
+
+	test('A pasted text replaces the selection', async ({ page }) => {
+		await click(page, ON_F1)
+		expect(await selectedIds(page)).toEqual(['f1'])
+		await hover(page, P)
+		const before = await readShapes(page)
+		await pasteData(page, { text: 'Plan' })
+		const [pasted] = await texts(page, before)
+		expect(await selectedIds(page)).toEqual([pasted?.id])
+	})
+
+	test('A pasted text belongs to the container under its center', async ({ page }) => {
+		await hover(page, { x: 600, y: 200 })
+		const before = await readShapes(page)
+		await pasteData(page, { text: 'Plan' })
+		const [pasted] = await texts(page, before)
+		expect(pasted?.parent).toBe('B')
+	})
+
+	/** A text of `n` characters made of short words, so that it wraps like prose. */
+	const prose = (n: number) => 'mot '.repeat(Math.ceil(n / 4)).slice(0, n)
+
+	test('A text of 10 000 characters is pasted whole', async ({ page }) => {
+		await hover(page, P)
+		const before = await readShapes(page)
+		await pasteData(page, { text: prose(10_000) })
+		const [pasted] = await texts(page, before)
+		expect(pasted?.text).toHaveLength(10_000)
+		expect(pasted?.text).toBe(prose(10_000))
+		expect(await fileAlert(page)).toBeNull()
+	})
+
+	test('A longer text is cut with a message', async ({ page }) => {
+		await hover(page, P)
+		const before = await readShapes(page)
+		await pasteData(page, { text: prose(12_000) })
+		const [pasted] = await texts(page, before)
+		expect(pasted?.text).toBe(prose(10_000))
+		expect(await fileAlert(page)).toBe('The text was cut to 10 000 characters.')
+	})
+
+	test('The cut message goes away', async ({ page }) => {
+		await hover(page, P)
+		await pasteData(page, { text: prose(12_000) })
+		expect(await fileAlert(page)).not.toBeNull()
+		await pasteData(page, { text: 'Plan' })
+		expect(await fileAlert(page)).toBeNull()
+	})
+
+	test('The cut message is written in the interface language', async ({ browser }) => {
+		const context = await browser.newContext({ locale: 'fr-FR' })
+		try {
+			const french = await context.newPage()
+			await openEditor(french)
+			await pasteData(french, { text: prose(12_000) })
+			expect(await fileAlert(french)).toBe('Le texte a été coupé à 10 000 caractères.')
+		} finally {
+			await context.close()
+		}
+	})
+
+	test('HTML is read as its plain text', async ({ page }) => {
+		await hover(page, P)
+		const before = await readShapes(page)
+		await pasteData(page, {
+			text: 'Bonjour le lien',
+			html: '<b>Bonjour</b> <a href="https://example.com">le lien</a>',
+		})
+		const [pasted] = await texts(page, before)
+		expect(pasted?.text).toBe('Bonjour le lien')
+		const drawn = page.getByTestId(`text-${pasted?.id}`)
+		expect(await drawn.locator('strong, a').count()).toBe(0)
+	})
+
+	test('HTML without plain text pastes nothing', async ({ page }) => {
+		await click(page, ON_F1)
+		const before = await readDocument(page)
+		await pasteData(page, { html: '<b>Bonjour</b>' })
+		expect(await readDocument(page)).toEqual(before)
+		expect(await selectedIds(page)).toEqual(['f1'])
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 0 })
+	})
+
+	test('A blank text pastes nothing', async ({ page }) => {
+		await click(page, ON_F1)
+		const before = await readDocument(page)
+		await pasteData(page, { text: '   \n\n' })
+		expect(await readDocument(page)).toEqual(before)
+		expect(await selectedIds(page)).toEqual(['f1'])
+		expect(await fileAlert(page)).toBeNull()
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 0 })
+	})
+
+	test("The application's own copy keeps priority over a picture and a text", async ({ page }) => {
+		await click(page, ON_F1)
+		await copyShortcut(page)
+		const text = (await copiedText(page)) ?? ''
+		const before = await readShapes(page)
+		await hover(page, P)
+		await pasteData(page, { text, files: [png200x100()] })
+		const added = await addedSince(page, before)
+		expect(added.map((s) => s.kind)).toEqual(['crewBar'])
+	})
+
+	test('Pasting the same text twice cascades', async ({ page }) => {
+		await hover(page, P)
+		const before = await readShapes(page)
+		await pasteData(page, { text: 'Plan' })
+		await pasteData(page, { text: 'Plan' })
+		const [first, second] = await texts(page, before)
+		expect((second?.x ?? 0) - (first?.x ?? 0)).toBeCloseTo(24, 3)
+		expect((second?.y ?? 0) - (first?.y ?? 0)).toBeCloseTo(24, 3)
+	})
+
+	test('A paste of a text resets the cascade of shapes', async ({ page }) => {
+		await click(page, ON_F1)
+		await copyShortcut(page)
+		await hover(page, P)
+		await pasteShortcut(page)
+		await pasteShortcut(page)
+		const cascaded = await readShape(page, (await selectedIds(page)).at(-1) ?? '')
+		await pasteData(page, { text: 'Plan' })
+		await pasteShortcut(page)
+		const again = await readShape(page, (await selectedIds(page)).at(-1) ?? '')
+		expect(cascaded.x).toBeCloseTo(P.x - 50 + 24, 3)
+		expect(again.x).toBeCloseTo(P.x - 50, 3)
+		expect(again.y).toBeCloseTo(P.y - 20, 3)
+	})
+
+	test('A paste of a text while a text is open belongs to the open text', async ({
+		context,
+		page,
+	}) => {
+		await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+		await seed(page, { shapes: [postIt('P', 100, 100)], settings: { nonOverlap: true } })
+		await click(page, { x: 200, y: 200 })
+		await page.keyboard.press('Enter')
+		await page.evaluate(() => navigator.clipboard.writeText('Plan'))
+		await pasteShortcut(page)
+		expect(await count(page)).toBe(1)
+		expect(await editorText(page)).toContain('Plan')
+	})
+
+	test('Nothing is pasted in the laser mode', async ({ page }) => {
+		await page.getByTestId('laser-tile').click()
+		await expect(page.getByTestId('laser-tile')).toHaveAttribute('aria-pressed', 'true')
+		const before = await readDocument(page)
+		await pasteData(page, { text: 'Plan' })
+		await pasteData(page, { files: [png200x100()] }, { imports: false })
+		await page.waitForTimeout(200)
+		expect(await readDocument(page)).toEqual(before)
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 0 })
+		expect(await fileAlert(page)).toBeNull()
 	})
 })

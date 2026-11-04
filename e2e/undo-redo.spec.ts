@@ -1245,7 +1245,9 @@ test.describe('Duplicating, pasting and cutting are undo steps', () => {
 		await drag(page, A_OUTLINE, { x: 160, y: 200 })
 		await undo(page)
 		expect((await readHistory(page)).redo).toBe(1)
-		await pasteText(page, 'a sentence that is not a copy')
+		// A text that carries the mark of a copy and is cut in the middle does nothing (a plain
+		// sentence became a free Text with `paste-external`).
+		await pasteText(page, '{"ttufx":"clipboard","version":1,"shapes":[{"id":"c0","kind":"crew')
 		expect((await readHistory(page)).redo).toBe(1)
 		await redo(page)
 		expect((await readShape(page, 'A')).x).toBe(160)

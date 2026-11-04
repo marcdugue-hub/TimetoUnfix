@@ -232,6 +232,7 @@ export const fr: Record<Key, string> = {
 	'error.imageTooLarge': 'Le fichier est trop volumineux (plus de 20 Mo).',
 	'error.imageUnsupported': "Ce fichier n'est pas une image prise en charge.",
 	'error.imageUnsafe': 'Ce SVG ne peut pas être rendu sûr.',
+	'error.textCut': 'Le texte a été coupé à 10 000 caractères.',
 	'error.windowBlocked': 'Votre navigateur a bloqué la nouvelle fenêtre.',
 	'error.windowBlockedLink': 'Ouvrir le document',
 	'error.windowBlockedNewLink': 'Ouvrir la fenêtre',

@@ -689,6 +689,18 @@ export class Scene {
 	}
 
 	/**
+	 * The height that a text needs in a shape of this kind that does not exist yet, at the fixed
+	 * font of its auto mode: the measure of a pasted text, which the core stores as the height of
+	 * the new free text (spec `clipboard`, "Pasting what this application did not copy"). The
+	 * width is the one of the kind. `undefined` for a kind whose text does not grow its shape.
+	 */
+	neededHeightFor(kind: string, text: string): number | undefined {
+		const def = this.definitions.get(kind)
+		const spec = textSpecOf(def, false)
+		return def && spec?.grow ? this.layout.needed(spec, text, def.defaultSize.w) : undefined
+	}
+
+	/**
 	 * The rectangle the core is told about the drawn text of a shape (`text-box-autofit`, design
 	 * D3): the used rectangle of a label that carries no text box, the natural extent of a name,
 	 * nothing else. The page hands it to the core as data (`TextExtent`), because the core has no

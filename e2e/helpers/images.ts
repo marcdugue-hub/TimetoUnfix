@@ -132,11 +132,11 @@ export function contains(haystack: Uint8Array, needle: string | Uint8Array): boo
 
 // ------------------------------------------------------------------------ driving the page
 
-async function importsSoFar(page: Page): Promise<number> {
+export async function importsSoFar(page: Page): Promise<number> {
 	return page.evaluate(() => window.__e2e?.importCount() ?? 0)
 }
 
-async function importDone(page: Page, before: number): Promise<void> {
+export async function importDone(page: Page, before: number): Promise<void> {
 	await page.waitForFunction((n) => (window.__e2e?.importCount() ?? 0) > n, before)
 }
 
