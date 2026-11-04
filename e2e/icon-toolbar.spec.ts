@@ -1283,7 +1283,7 @@ test.describe('The Text tile shows lines on a transparent square', () => {
 		)
 		expect(keys).toHaveLength(28)
 		expect(keys.indexOf('text')).toBe(keys.indexOf('postIt') + 1)
-		await expect(page.getByTestId('palette-group-facilitation').locator('button')).toHaveCount(4)
+		await expect(page.getByTestId('palette-group-facilitation').locator('button')).toHaveCount(5)
 	})
 
 	test('The Text tile arms the creation of a free text', async ({ page }) => {
