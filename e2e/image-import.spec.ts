@@ -151,6 +151,9 @@ test.describe('The Import image button opens a chooser for images', () => {
 		expect(ids.at(-2)).toBe('palette-cards')
 		expect(ids.at(-1)).toBe('palette-import-image')
 		await expect(page.getByTestId('toolbar').getByTestId('palette-import-image')).toHaveCount(0)
+		// The File group of the top bar holds no Import image button.
+		await expect(page.getByTestId('file-group').getByLabel('Import image')).toHaveCount(0)
+		await expect(page.getByTestId('import-image-button')).toHaveCount(0)
 		expect(((await page.getByTestId('palette-import-image').textContent()) ?? '').trim()).toBe('')
 	})
 
