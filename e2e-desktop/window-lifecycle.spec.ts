@@ -52,11 +52,11 @@ test.describe('A modified window shows it in its title', () => {
 		const s = await start()
 		const plan = await writeDoc(s.dialogs.dir, 'plan.ttufx', { document: PLAN })
 		const opened = await openThrough(s, s.page, plan)
-		expect(await titleOf(s.app, opened)).toBe('plan.ttufx - unFIX board')
+		expect(await titleOf(s.app, opened)).toBe('plan.ttufx - TimeToUnfix')
 		await dragShapeBy(opened, 'A', { x: 80, y: 0 }, A_OUTLINE)
-		await expect.poll(() => titleOf(s.app, opened)).toBe('• plan.ttufx - unFIX board')
+		await expect.poll(() => titleOf(s.app, opened)).toBe('• plan.ttufx - TimeToUnfix')
 		// The window where the user asked still shows no dot.
-		expect(await titleOf(s.app, s.page)).toBe('unFIX board')
+		expect(await titleOf(s.app, s.page)).toBe('TimeToUnfix')
 	})
 
 	test('Saving clears the dot', async ({ start }) => {
@@ -64,26 +64,26 @@ test.describe('A modified window shows it in its title', () => {
 		const plan = await writeDoc(s.dialogs.dir, 'plan.ttufx', { document: PLAN })
 		const opened = await openThrough(s, s.page, plan)
 		await dragShapeBy(opened, 'A', { x: 80, y: 0 }, A_OUTLINE)
-		await expect.poll(() => titleOf(s.app, opened)).toBe('• plan.ttufx - unFIX board')
+		await expect.poll(() => titleOf(s.app, opened)).toBe('• plan.ttufx - TimeToUnfix')
 		const history = await readHistory(opened)
 		await press(opened, 'save')
-		await expect.poll(() => titleOf(s.app, opened)).toBe('plan.ttufx - unFIX board')
+		await expect.poll(() => titleOf(s.app, opened)).toBe('plan.ttufx - TimeToUnfix')
 		// The window has a file: the save wrote in place, with no dialog.
 		expect((await s.dialogs.counts()).save).toBe(0)
 		// A save is not a step, and the change it saved is still undoable.
 		expect(await readHistory(opened)).toEqual(history)
 		await undo(opened)
 		await expect.poll(async () => (await readShapes(opened))[0]?.x).toBe(100)
-		await expect.poll(() => titleOf(s.app, opened)).toBe('• plan.ttufx - unFIX board')
+		await expect.poll(() => titleOf(s.app, opened)).toBe('• plan.ttufx - TimeToUnfix')
 	})
 
 	test('Opening a file shows no dot', async ({ start }) => {
 		const s = await start()
 		const plan = await writeDoc(s.dialogs.dir, 'plan.ttufx', { document: PLAN })
 		const opened = await openThrough(s, s.page, plan)
-		await expect.poll(() => titleOf(s.app, opened)).toBe('plan.ttufx - unFIX board')
+		await expect.poll(() => titleOf(s.app, opened)).toBe('plan.ttufx - TimeToUnfix')
 		// The window where the user asked shows no dot either.
-		expect(await titleOf(s.app, s.page)).toBe('unFIX board')
+		expect(await titleOf(s.app, s.page)).toBe('TimeToUnfix')
 	})
 
 	test('A failed save keeps the dot', async ({ start }) => {
@@ -91,13 +91,13 @@ test.describe('A modified window shows it in its title', () => {
 		const plan = await writeDoc(s.dialogs.dir, 'plan.ttufx', { document: PLAN })
 		const opened = await openThrough(s, s.page, plan)
 		await dragShapeBy(opened, 'A', { x: 80, y: 0 }, A_OUTLINE)
-		await expect.poll(() => titleOf(s.app, opened)).toBe('• plan.ttufx - unFIX board')
+		await expect.poll(() => titleOf(s.app, opened)).toBe('• plan.ttufx - TimeToUnfix')
 		// The file is replaced by a folder of the same name: nothing can be written over it.
 		await replaceByFolder(plan)
 		await press(opened, 'save')
 		await expect(opened.getByRole('alert')).toHaveText(SAVE_FAILED)
 		await settle(opened)
-		expect(await titleOf(s.app, opened)).toBe('• plan.ttufx - unFIX board')
+		expect(await titleOf(s.app, opened)).toBe('• plan.ttufx - TimeToUnfix')
 	})
 
 	test('The edited state of the window follows the dot', async ({ start }) => {
@@ -105,13 +105,13 @@ test.describe('A modified window shows it in its title', () => {
 		const plan = await writeDoc(s.dialogs.dir, 'plan.ttufx', { document: PLAN })
 		const opened = await openThrough(s, s.page, plan)
 		await dragShapeBy(opened, 'A', { x: 80, y: 0 }, A_OUTLINE)
-		await expect.poll(() => titleOf(s.app, opened)).toBe('• plan.ttufx - unFIX board')
+		await expect.poll(() => titleOf(s.app, opened)).toBe('• plan.ttufx - TimeToUnfix')
 		// The document-edited state exists on macOS only: elsewhere the title's dot is the only sign.
 		if ((await editedStateOf(s.app, opened)) !== null) {
 			await expect.poll(() => editedStateOf(s.app, opened)).toBe(true)
 		}
 		await press(opened, 'save')
-		await expect.poll(() => titleOf(s.app, opened)).toBe('plan.ttufx - unFIX board')
+		await expect.poll(() => titleOf(s.app, opened)).toBe('plan.ttufx - TimeToUnfix')
 		if ((await editedStateOf(s.app, opened)) !== null) {
 			await expect.poll(() => editedStateOf(s.app, opened)).toBe(false)
 		}
@@ -150,7 +150,7 @@ test.describe('A file is open in at most one window', () => {
 		const again = await openThrough(s, s.page, plan)
 		expect(s.app.windows()).toHaveLength(2)
 		expect((await readShapes(again)).map((x) => x.id)).toEqual(['A'])
-		expect(await titleOf(s.app, again)).toBe('plan.ttufx - unFIX board')
+		expect(await titleOf(s.app, again)).toBe('plan.ttufx - TimeToUnfix')
 		// The window has its file: Save writes in place, with no dialog.
 		await press(again, 'save')
 		await expect.poll(async () => (await savedShapes(plan))?.length).toBe(1)
@@ -164,7 +164,7 @@ test.describe('A file is open in at most one window', () => {
 		const first = await openThrough(s, s.page, plan)
 		const second = await openThrough(s, first, other)
 		await dragShapeBy(first, 'A', { x: 80, y: 0 }, A_OUTLINE)
-		await expect.poll(() => titleOf(s.app, first)).toBe('• plan.ttufx - unFIX board')
+		await expect.poll(() => titleOf(s.app, first)).toBe('• plan.ttufx - TimeToUnfix')
 
 		await s.dialogs.answerSave(other)
 		await press(first, 'saveAs')
@@ -185,7 +185,7 @@ test.describe('A file is open in at most one window', () => {
 		expect((await readDoc(plan)).document.shapes[0]).toMatchObject({ id: 'A', x: 100 })
 		await expect(first.getByRole('alert')).toHaveCount(0)
 		// The first window keeps its file and a document that is still modified.
-		expect(await titleOf(s.app, first)).toBe('• plan.ttufx - unFIX board')
+		expect(await titleOf(s.app, first)).toBe('• plan.ttufx - TimeToUnfix')
 		// The second window still shows its own document.
 		expect((await readShapes(second)).map((x) => x.id)).toEqual(['B'])
 	})
@@ -208,7 +208,7 @@ test.describe('A file is open in at most one window', () => {
 		await expect.poll(async () => (await savedShapes(free))?.length).toBe(1)
 		// No second message was shown, and the window goes by its new file.
 		expect(await s.dialogs.messageCalls()).toHaveLength(1)
-		await expect.poll(() => titleOf(s.app, first)).toBe('free.ttufx - unFIX board')
+		await expect.poll(() => titleOf(s.app, first)).toBe('free.ttufx - TimeToUnfix')
 	})
 })
 
@@ -218,7 +218,7 @@ test.describe('Closing a modified window asks', () => {
 		const plan = await writeDoc(s.dialogs.dir, 'plan.ttufx', { document: PLAN })
 		const opened = await openThrough(s, s.page, plan)
 		await dragShapeBy(opened, 'A', { x: 80, y: 0 }, A_OUTLINE)
-		await expect.poll(() => titleOf(s.app, opened)).toBe('• plan.ttufx - unFIX board')
+		await expect.poll(() => titleOf(s.app, opened)).toBe('• plan.ttufx - TimeToUnfix')
 
 		await closeWindow(s.app, opened)
 
@@ -227,7 +227,7 @@ test.describe('Closing a modified window asks', () => {
 		expect(call).toMatchObject({
 			attached: true,
 			message: 'Do you want to save the changes?',
-			detail: '• plan.ttufx - unFIX board',
+			detail: '• plan.ttufx - TimeToUnfix',
 			buttons: ['Save', "Don't Save", 'Cancel'],
 			defaultId: 0,
 			cancelId: 2,
@@ -288,7 +288,7 @@ test.describe('Closing a modified window asks', () => {
 		expect(await readShapes(opened)).toEqual(changed)
 		expect(await readHistory(opened)).toEqual(history)
 		expect((await savedShapes(plan))?.[0]?.x).toBe(100)
-		expect(await titleOf(s.app, opened)).toBe('• plan.ttufx - unFIX board')
+		expect(await titleOf(s.app, opened)).toBe('• plan.ttufx - TimeToUnfix')
 	})
 
 	test('Save in the question of a window without a file asks where', async ({ start }) => {
@@ -317,7 +317,7 @@ test.describe('Closing a modified window asks', () => {
 		await settle(s.page)
 		expect(s.app.windows()).toHaveLength(1)
 		// No file was written, and the document is still modified.
-		expect(await titleOf(s.app, s.page)).toBe('• unFIX board')
+		expect(await titleOf(s.app, s.page)).toBe('• TimeToUnfix')
 	})
 
 	test('An unmodified window closes without asking', async ({ start }) => {
@@ -341,7 +341,7 @@ test.describe('Quitting with modified windows asks for each', () => {
 		const second = await openThrough(s, first, other)
 		await dragShapeBy(first, 'A', { x: 80, y: 0 }, A_OUTLINE)
 		await dragShapeBy(second, 'B', { x: 80, y: 0 }, { x: 500, y: 200 })
-		await expect.poll(() => titleOf(s.app, second)).toBe('• other.ttufx - unFIX board')
+		await expect.poll(() => titleOf(s.app, second)).toBe('• other.ttufx - TimeToUnfix')
 		return { plan, other, first, second }
 	}
 
@@ -355,8 +355,8 @@ test.describe('Quitting with modified windows asks for each', () => {
 		await expect.poll(() => applicationEnded(s.app)).toBe(true)
 		const calls = await s.dialogs.messageCalls()
 		expect(calls.map((c) => c.detail)).toEqual([
-			'• plan.ttufx - unFIX board',
-			'• other.ttufx - unFIX board',
+			'• plan.ttufx - TimeToUnfix',
+			'• other.ttufx - TimeToUnfix',
 		])
 		// The first file holds its changed document; the second still holds its own from before.
 		expect((await savedShapes(plan))?.[0]?.x).toBe(180)
@@ -377,7 +377,7 @@ test.describe('Quitting with modified windows asks for each', () => {
 		expect((await savedShapes(plan))?.[0]?.x).toBe(180)
 		expect(await applicationEnded(s.app)).toBe(false)
 		expect(s.app.windows()).toHaveLength(2)
-		expect(await titleOf(s.app, second)).toBe('• other.ttufx - unFIX board')
+		expect(await titleOf(s.app, second)).toBe('• other.ttufx - TimeToUnfix')
 		expect((await readShapes(second))[0]?.id).toBe('B')
 	})
 

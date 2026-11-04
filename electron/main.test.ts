@@ -12,11 +12,7 @@ describe('The application is called TimeToUnfix', () => {
 		const setName = source.indexOf('app.setName(APP_TITLE)')
 		expect(setName, 'main.ts calls app.setName(APP_TITLE)').toBeGreaterThan(-1)
 		expect(source).toMatch(/import \{[^}]*\bAPP_TITLE\b[^}]*\} from '\.\/window'/)
-		for (const later of [
-			'requestSingleInstanceLock',
-			'registerSchemesAsPrivileged',
-			'whenReady',
-		]) {
+		for (const later of ['requestSingleInstanceLock', 'registerSchemesAsPrivileged', 'whenReady']) {
 			const at = source.indexOf(later)
 			expect(at, `main.ts uses ${later}`).toBeGreaterThan(-1)
 			expect(setName, `app.setName comes before ${later}`).toBeLessThan(at)

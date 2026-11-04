@@ -56,7 +56,7 @@ test.describe('Windows are real windows that know their file', () => {
 	test('A window opened without a document starts blank', async ({ start }) => {
 		const s = await start()
 		expect(await readShapes(s.page)).toEqual([])
-		expect(await titleOf(s.app, s.page)).toBe('unFIX board')
+		expect(await titleOf(s.app, s.page)).toBe('TimeToUnfix')
 		expect(s.app.windows()).toHaveLength(1)
 	})
 
@@ -71,7 +71,7 @@ test.describe('Windows are real windows that know their file', () => {
 				.locator('[data-shape-id]')
 				.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-kind')))
 			expect(kinds).toEqual(['base'])
-			expect(await titleOf(desktop.app, desktop.page)).toBe('unFIX board')
+			expect(await titleOf(desktop.app, desktop.page)).toBe('TimeToUnfix')
 			expect(desktop.app.windows()).toHaveLength(1)
 		} finally {
 			await desktop.app.close().catch(() => undefined)
@@ -82,12 +82,12 @@ test.describe('Windows are real windows that know their file', () => {
 		const s = await start()
 		const plan = await writeDoc(s.dialogs.dir, 'plan.ttufx', { document: PLAN })
 		const opened = await openThrough(s, s.page, plan)
-		expect(await titleOf(s.app, opened)).toBe('plan.ttufx - unFIX board')
+		expect(await titleOf(s.app, opened)).toBe('plan.ttufx - TimeToUnfix')
 		// The window that asked keeps the name of the application.
-		expect(await titleOf(s.app, s.page)).toBe('unFIX board')
+		expect(await titleOf(s.app, s.page)).toBe('TimeToUnfix')
 		await s.dialogs.answerSave(join(s.dialogs.dir, 'other.ttufx'))
 		await press(opened, 'saveAs')
-		await expect.poll(() => titleOf(s.app, opened)).toBe('other.ttufx - unFIX board')
+		await expect.poll(() => titleOf(s.app, opened)).toBe('other.ttufx - TimeToUnfix')
 	})
 })
 
@@ -150,7 +150,7 @@ test.describe('The document title reaches the window title', () => {
 		const history = await readHistory(s.page)
 		await setProperties(s.page, { title: 'Plan 2027' })
 		// A property change modifies the document, so the title carries the dot of `undo-redo`.
-		await expect.poll(() => titleOf(s.app, s.page)).toBe('• Plan 2027 - unFIX board')
+		await expect.poll(() => titleOf(s.app, s.page)).toBe('• Plan 2027 - TimeToUnfix')
 		expect(s.app.windows()).toHaveLength(1)
 		expect(await readDocument(s.page)).toEqual(before)
 		expect(await readHistory(s.page)).toEqual(history)
@@ -160,19 +160,19 @@ test.describe('The document title reaches the window title', () => {
 		const s = await start()
 		const plan = await writeDoc(s.dialogs.dir, 'plan.ttufx', NAMED)
 		const opened = await openThrough(s, s.page, plan)
-		await expect.poll(() => titleOf(s.app, opened)).toBe('Plan 2027 - unFIX board')
+		await expect.poll(() => titleOf(s.app, opened)).toBe('Plan 2027 - TimeToUnfix')
 		// The window that asked keeps the name of the application.
-		expect(await titleOf(s.app, s.page)).toBe('unFIX board')
+		expect(await titleOf(s.app, s.page)).toBe('TimeToUnfix')
 	})
 
 	test('Desktop: a save keeps the document title', async ({ start }) => {
 		const s = await start()
 		const plan = await writeDoc(s.dialogs.dir, 'plan.ttufx', NAMED)
 		const opened = await openThrough(s, s.page, plan)
-		await expect.poll(() => titleOf(s.app, opened)).toBe('Plan 2027 - unFIX board')
+		await expect.poll(() => titleOf(s.app, opened)).toBe('Plan 2027 - TimeToUnfix')
 		await press(opened, 'save')
 		await settle(opened)
-		expect(await titleOf(s.app, opened)).toBe('Plan 2027 - unFIX board')
+		expect(await titleOf(s.app, opened)).toBe('Plan 2027 - TimeToUnfix')
 		// The file of the window, written in place: no dialog.
 		expect((await s.dialogs.counts()).save).toBe(0)
 	})
@@ -181,19 +181,19 @@ test.describe('The document title reaches the window title', () => {
 		const s = await start()
 		const plan = await writeDoc(s.dialogs.dir, 'plan.ttufx', NAMED)
 		const opened = await openThrough(s, s.page, plan)
-		await expect.poll(() => titleOf(s.app, opened)).toBe('Plan 2027 - unFIX board')
+		await expect.poll(() => titleOf(s.app, opened)).toBe('Plan 2027 - TimeToUnfix')
 		await openProperties(opened)
 		await propertiesTitle(opened).fill('')
 		await applyProperties(opened)
 		// The file records the title, so erasing it leaves the document modified: the file name
 		// comes back with the dot of `undo-redo`.
-		await expect.poll(() => titleOf(s.app, opened)).toBe('• plan.ttufx - unFIX board')
+		await expect.poll(() => titleOf(s.app, opened)).toBe('• plan.ttufx - TimeToUnfix')
 	})
 
 	test('Desktop: the shell ignores a title it cannot use', async ({ start }) => {
 		const s = await start()
 		await setProperties(s.page, { title: 'Plan 2027' })
-		await expect.poll(() => titleOf(s.app, s.page)).toBe('• Plan 2027 - unFIX board')
+		await expect.poll(() => titleOf(s.app, s.page)).toBe('• Plan 2027 - TimeToUnfix')
 		await s.page.evaluate(() => {
 			const api = (window as unknown as { ttufx: Record<string, unknown> }).ttufx
 			const set = api.setDocumentTitle as (value: unknown) => void
@@ -201,7 +201,7 @@ test.describe('The document title reaches the window title', () => {
 			set('a'.repeat(201))
 		})
 		await settle(s.page)
-		expect(await titleOf(s.app, s.page)).toBe('• Plan 2027 - unFIX board')
+		expect(await titleOf(s.app, s.page)).toBe('• Plan 2027 - TimeToUnfix')
 		await expect(s.page.getByRole('alert')).toHaveCount(0)
 	})
 })

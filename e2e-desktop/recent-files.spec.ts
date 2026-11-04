@@ -82,7 +82,7 @@ test.describe('The File menu opens the recent files', () => {
 
 		await chooseMenuItem(s.app, 'recent-0')
 
-		await expect.poll(() => titleOf(s.app, s.page)).toBe('plan.ttufx - unFIX board')
+		await expect.poll(() => titleOf(s.app, s.page)).toBe('plan.ttufx - TimeToUnfix')
 		// The only window was blank: the document replaced it, and its page started again, with the
 		// empty history of an opened file.
 		await awaitReady(s.page)

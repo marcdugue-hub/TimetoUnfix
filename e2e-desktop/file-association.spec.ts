@@ -37,7 +37,7 @@ test.describe('The application receives the files of the system', () => {
 			const plan = await writeDoc(dir, 'plan.ttufx', { document: PLAN })
 			const s = await start({ args: [plan] })
 
-			await expect.poll(() => titleOf(s.app, s.page)).toBe('plan.ttufx - unFIX board')
+			await expect.poll(() => titleOf(s.app, s.page)).toBe('plan.ttufx - TimeToUnfix')
 			expect(await idsOf(s.page)).toEqual(['A'])
 			expect(s.app.windows()).toHaveLength(1)
 			// The shell read the file itself: no native dialog is shown.
@@ -58,7 +58,7 @@ test.describe('The application receives the files of the system', () => {
 		const opened = await windowOpenedBy(s.app, () => handOver(s.app, plan))
 
 		expect(await idsOf(opened)).toEqual(['A'])
-		expect(await titleOf(s.app, opened)).toBe('plan.ttufx - unFIX board')
+		expect(await titleOf(s.app, opened)).toBe('plan.ttufx - TimeToUnfix')
 		// No other window changed its document or its history.
 		expect(await idsOf(held)).toEqual(['B'])
 		expect(await idsOf(s.page)).toEqual([])
@@ -95,7 +95,7 @@ test.describe('The application receives the files of the system', () => {
 		// The second launch ends by itself, and its file reaches the instance that runs.
 		await secondInstance(plan, s.userData)
 
-		await expect.poll(() => titleOf(s.app, s.page)).toBe('plan.ttufx - unFIX board')
+		await expect.poll(() => titleOf(s.app, s.page)).toBe('plan.ttufx - TimeToUnfix')
 		await awaitReady(s.page)
 		expect(await idsOf(s.page)).toEqual(['A'])
 		expect(s.app.windows()).toHaveLength(1)
@@ -108,7 +108,7 @@ test.describe('The application receives the files of the system', () => {
 		expect(s.app.windows()).toHaveLength(1)
 		await settle(s.page)
 		expect(s.app.windows()).toHaveLength(1)
-		expect(await titleOf(s.app, s.page)).toBe('unFIX board')
+		expect(await titleOf(s.app, s.page)).toBe('TimeToUnfix')
 	})
 })
 
@@ -120,7 +120,7 @@ test.describe('A file handed to the application opens in a window', () => {
 		await handOver(s.app, plan)
 
 		// The same window, on the document of the file, which goes by its name.
-		await expect.poll(() => titleOf(s.app, s.page)).toBe('plan.ttufx - unFIX board')
+		await expect.poll(() => titleOf(s.app, s.page)).toBe('plan.ttufx - TimeToUnfix')
 		await awaitReady(s.page)
 		expect(s.app.windows()).toHaveLength(1)
 		expect(await idsOf(s.page)).toEqual(['A'])
@@ -140,7 +140,7 @@ test.describe('A file handed to the application opens in a window', () => {
 
 		expect(await idsOf(opened)).toEqual(['A'])
 		expect(await idsOf(held)).toEqual(['B'])
-		expect(await titleOf(s.app, held)).toBe('other.ttufx - unFIX board')
+		expect(await titleOf(s.app, held)).toBe('other.ttufx - TimeToUnfix')
 		expect(s.app.windows()).toHaveLength(3)
 		// No step was added to the windows that were open, and a file handed to the application
 		// adds no step to the window it opens in.
@@ -161,7 +161,7 @@ test.describe('A file handed to the application opens in a window', () => {
 		// The window the user changed keeps its document, its history and its dot.
 		expect(await idsOf(s.page)).toEqual(changed)
 		expect(await readHistory(s.page)).toEqual(history)
-		expect(await titleOf(s.app, s.page)).toBe('• unFIX board')
+		expect(await titleOf(s.app, s.page)).toBe('• TimeToUnfix')
 		expect(s.app.windows()).toHaveLength(2)
 	})
 
@@ -212,7 +212,7 @@ test.describe('A file handed to the application opens in a window', () => {
 		})
 		// No window was opened by it, and the window that was there is unchanged.
 		expect(s.app.windows()).toHaveLength(1)
-		await expect.poll(() => titleOf(s.app, s.page)).toBe('unFIX board')
+		await expect.poll(() => titleOf(s.app, s.page)).toBe('TimeToUnfix')
 		expect(await idsOf(s.page)).toEqual([])
 	})
 
