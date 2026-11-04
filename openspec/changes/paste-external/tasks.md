@@ -1,0 +1,47 @@
+# Tasks
+
+Each scenario name below is the name of its test, `<Requirement> › <Scenario>`, exactly as in the specs of this change. Every Playwright test is written first and seen failing (run it alone) before the code that makes it pass. Branch: `change/paste-external` (already checked out).
+
+## 1. Plain text to canonical paragraphs (Rust, no browser)
+
+- [ ] 1.1 Write failing `cargo test` tests in `crates/board-core/src/richtext.rs` for `from_plain` (D5): CRLF, CR and LF give paragraphs, trailing line breaks dropped, blank lines inside kept, a blank or empty text gives `None`, exactly 10 000 characters not cut, 10 001 cut with `cut = true`, a character outside the BMP never split at the cut, and every format character (`# `, `- `, `*`, `++`, `[x](y)`, `::center::`, a backslash) reads back as typed. Run `npm run test:core` and see them fail
+- [ ] 1.2 Implement `richtext::from_plain` through the canonical writer and make the tests pass; verify `npm run test:core` and `npm run lint:rust`
+- [ ] 1.3 Write failing `cargo test` tests for `Input::PasteText` in `crates/board-core/src/editor_tests.rs`: a free Text 200 wide and `max(20.8, minHeight)` high is centered on the screen point, takes the parent its place gives, replaces the selection, is one history entry, is ignored while a text is open or a gesture runs, cascades by 24 when the same text is pasted again at the same point, resets the memory of a paste of shapes, and a replay of the logged input gives the same document. Implement `PasteText` on top of `paste_fragment` and make them pass; verify `npm run test:core`
+- [ ] 1.4 Write failing tests in `crates/board-wasm/src/file.rs` for `is_marked_copy` (a marked copy, a marked text cut in the middle, the sentence "hello", an empty string, a JSON object without the marker, a number) and for the `plain_text` binding; implement both and expose them in `lib.rs`; verify `npm run test:core` and `npm run build:core`
+
+## 2. The decision of what a paste holds (Vitest)
+
+- [ ] 2.1 Write failing Vitest tests in `src/app/board/paste-plan.test.ts` for `planPaste`: a marked text wins over a picture and a text; a marked text that cannot be read is `copy`, never `text`; a picture wins over a text; a non-image file is ignored and the text is used; HTML with plain text gives the plain text; HTML alone gives `none`; a blank text gives `none`; several pictures are all kept in order. Run `npm run test:unit` and see them fail
+- [ ] 2.2 Implement `src/app/board/paste-plan.ts` (types only, no import of `src/core-pkg`) and make the tests pass; verify `npm run test:unit` and that `src/layering.test.ts` stays green
+
+## 3. Pasting a text as a free Text
+
+- [ ] 3.1 Write failing Playwright tests in `e2e/clipboard.spec.ts` for "Pasting what this application did not copy" › "A plain text becomes a free Text under the pointer", "A pasted text without a pointer on the board uses the center", "Line breaks make paragraphs", "A blank line between paragraphs is kept", "Format characters are pasted as typed", "A pasted text replaces the selection", "A pasted text belongs to the container under its center". Extend `e2e/helpers/clipboard.ts` with a helper that raises a `paste` event carrying a chosen set of formats and files (`text/plain`, `text/html`, `File` objects). Run each and see it fail
+- [ ] 3.2 Wire the `paste` handler of `BoardGateway`: call `planPaste`, keep the `copy` path unchanged, send `PasteText` for `text` after `plain_text` and the scene measure (`neededHeightFor`, next to `fitFor`), call `preventDefault` for a handled paste; make the 3.1 tests pass
+- [ ] 3.3 Write failing Playwright tests in `e2e/clipboard.spec.ts` for "A text of 10 000 characters is pasted whole", "A longer text is cut with a message", "The cut message is written in the interface language" (Playwright `locale` option), "The cut message goes away"; add the `textCut` alert and its fr and en lines in `src/i18n/` (the dictionary test in `src/i18n/i18n.test.ts` fails first); make them pass
+- [ ] 3.4 Write failing Playwright tests for "HTML is read as its plain text", "HTML without plain text pastes nothing", "A blank text pastes nothing" and make them pass
+- [ ] 3.5 Write failing Playwright tests for "The application's own copy keeps priority over a picture and a text" and the edited "A text that is not a copy is ignored" (now a marked text cut in the middle; edit `e2e/clipboard.spec.ts` with the same intention and say why in the commit message), then make them pass; search `e2e/` and `e2e-desktop/` for any other test that pastes a plain sentence and expects nothing and edit it the same way
+- [ ] 3.6 Write failing Playwright tests for "Pasting the same text twice cascades", "A paste of a text resets the cascade of shapes", "A paste of a text while a text is open belongs to the open text", "Nothing is pasted in the laser mode" (both a text and a PNG) and make them pass
+- [ ] 3.7 Write failing Playwright tests in `e2e/free-text.spec.ts` for "A free text can be created by pasting a text" › every scenario (height, wrap at 200, left aligned and `#1f1f1f`, not open for editing, opens on double click, in front of a Post-it, follows its Turf, no parent outside a container) and make them pass
+
+## 4. Pasting a picture
+
+- [ ] 4.1 Extend `e2e/helpers/clipboard.ts` (and `e2e/helpers/files.ts` if needed) so that a test can paste a PNG, a JPEG with Exif, a GIF, a damaged PNG, a text file declared `image/png` and a file over 20 MiB built in memory, with a name, a declared type and optionally a text and HTML next to the file
+- [ ] 4.2 Write failing Playwright tests in `e2e/image-import.spec.ts` for "A picture on the system clipboard is pasted as an image" › "A pasted PNG is placed under the pointer", "A pasted picture without a pointer on the board is centered on the view", "A pasted JPEG is imported", "A pasted large picture is reduced like an imported one", "Several pasted pictures are placed one after another", "A pasted picture belongs to the Turf under its center", "Pasting the same picture twice stacks two images over one asset"
+- [ ] 4.3 Make 4.2 pass: in the `paste` handler, for `pictures` read the files with `readImageFiles`, name a file without a name `image`, and call `importImageFiles(files, pointer)`; verify `npx playwright test e2e/image-import.spec.ts --project=chromium`
+- [ ] 4.4 Write failing Playwright tests for "The Exif of a pasted JPEG is stripped" (the saved asset read from the archive), "A pasted picture is decided by its content", "A pasted picture over 20 MiB shows a message", "A pasted GIF is refused", "A refused pasted picture leaves the session untouched", "The alert of a refused pasted picture goes away", and make them pass
+- [ ] 4.5 Write failing Playwright tests for "A picture comes before a text", "A file that is not a picture is not pasted as one", "A pasted picture while a text is open belongs to the text" and make them pass
+
+## 5. Undo and redo (its own group: new user gestures)
+
+- [ ] 5.1 Write failing Playwright tests in `e2e/undo-redo.spec.ts` for "Pasting a picture or a text is one undo step" › every scenario ("Undo of a pasted picture removes the image", "Redo of a pasted picture brings back the same image", "Several pasted pictures are one step", "Undo of a pasted text removes the free Text", "Redo of a pasted text brings back the same free Text", "A cut text is one step", "A refused pasted picture adds no step", "A paste that adds nothing keeps the redo stack", "A paste after an undo clears the redo stack", "Undo of a paste restores the saved state"); fix whatever they show so they pass (the steps are expected to come from `PlaceImages` and `PasteText`)
+
+## 6. Desktop
+
+- [ ] 6.1 Write failing Playwright `_electron` tests in `e2e-desktop/edit-menu.spec.ts` for "The Edit menu pastes what the application did not copy" › every scenario, writing the clipboard with Electron's `clipboard.writeImage` and `clipboard.writeText` in the main process (not a stub of the page) and choosing Paste with the menu helper in `e2e-desktop/helpers/menu.ts`; run `npm run build` then `npm run test:desktop` and see them fail or, if the data already arrives, pass
+- [ ] 6.2 If 6.1 shows that the paste event from the menu holds no picture file, add the contingency of design D7 (`HostAdapter.readClipboardImage()`, the web answer `null`, the preload entry, the IPC handler that refuses a call with arguments or from another sender and an image over 20 MiB, no path) with Vitest tests for the argument checks first, and make 6.1 pass; otherwise record in the decision record that the event is enough and add nothing. Verify `npm run build:electron` and `npm run test:desktop`
+
+## 7. Finish
+
+- [ ] 7.1 Write the decision record `docs/decisions/NNNN-paste-external.md` (next free number; context, the order of priority, the plain-text-only reading of HTML, the 10 000 character cut counted in Unicode characters, `PasteText` over the code path of `Paste`, the picture-before-text consequence for spreadsheets, the fallback outcome of 6.2) and its row in `docs/decisions/README.md`; update the "Out of this change" line of decision 0016 by a pointer, not by editing history; verify the index lists it
+- [ ] 7.2 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, then the full `npm run test:e2e` and `npm run test:desktop`; verify all are green and that no parity fixture changed (`git status` shows nothing under `crates/board-core/tests/fixtures/`)
