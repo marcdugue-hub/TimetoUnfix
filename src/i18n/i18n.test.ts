@@ -129,6 +129,11 @@ describe('Dictionaries', () => {
 		expect(dictionaries.fr['error.imageUnsafe']).toBe('Ce SVG ne peut pas être rendu sûr.')
 	})
 
+	it('says in both languages that a pasted text was cut', () => {
+		expect(dictionaries.en['error.textCut']).toBe('The text was cut to 10 000 characters.')
+		expect(dictionaries.fr['error.textCut']).toBe('Le texte a été coupé à 10 000 caractères.')
+	})
+
 	it('names the legend and its rows in both languages', () => {
 		expect(dictionaries.en['kind.legend']).toBe('Legend')
 		expect(dictionaries.fr['kind.legend']).toBe('Légende')

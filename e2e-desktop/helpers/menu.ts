@@ -12,6 +12,9 @@ export async function focusWindow(app: ElectronApplication, page: Page): Promise
 	await app.evaluate(({ app, BrowserWindow }, target) => {
 		const win = BrowserWindow.fromId(target)
 		if (!win) throw new Error(`no window ${target}`)
+		// Remembered for `chooseMenuItem`: a locked session never reports a focused window.
+		const shared = globalThis as { __focusedByTest?: number }
+		shared.__focusedByTest = target
 		app.focus({ steal: true })
 		win.show()
 		win.focus()
@@ -28,7 +31,11 @@ export async function chooseMenuItem(app: ElectronApplication, id: string): Prom
 	await app.evaluate(({ BrowserWindow, Menu }, itemId) => {
 		const item = Menu.getApplicationMenu()?.getMenuItemById(itemId)
 		if (!item) throw new Error(`no menu item ${itemId}`)
-		const win = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
+		const last = (globalThis as { __focusedByTest?: number }).__focusedByTest
+		const win =
+			BrowserWindow.getFocusedWindow() ??
+			(last === undefined ? null : BrowserWindow.fromId(last)) ??
+			BrowserWindow.getAllWindows()[0]
 		// On macOS the Cut, Copy and Paste roles are native selectors: a programmatic `click` does
 		// nothing there. The role runs the page's editing command, so run that (what Electron does
 		// itself on Windows and Linux). The native route is checked by native-keys.spec.ts.

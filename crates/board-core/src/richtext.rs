@@ -669,3 +669,46 @@ pub fn write(text: &RichText) -> String {
 pub fn canonical(text: &str) -> String {
     write(&read(text))
 }
+
+/// The most characters a pasted plain text keeps (`clipboard`, "Pasting what this application did
+/// not copy").
+pub const PASTED_TEXT_LIMIT: usize = 10_000;
+
+/// The canonical text of a plain text that the user pasted, and whether it was cut: every line is
+/// a plain paragraph, so a character of the format is written after a backslash and reads back as
+/// typed. The line breaks (CRLF, CR, LF) are normalized to one line feed, the ones at the end are
+/// dropped, the empty lines between two others are kept, and the text is cut after its
+/// [`PASTED_TEXT_LIMIT`]th Unicode character (counted after the normalization, so a character
+/// outside the basic plane is never split). `None` when nothing but spaces and line breaks is
+/// left.
+pub fn from_plain(input: &str) -> Option<(String, bool)> {
+    let normalized = input.replace("\r\n", "\n").replace('\r', "\n");
+    let body = normalized.trim_end_matches('\n');
+    if body.trim().is_empty() {
+        return None;
+    }
+    let cut = body.chars().count() > PASTED_TEXT_LIMIT;
+    let kept = if cut {
+        let end = body
+            .char_indices()
+            .nth(PASTED_TEXT_LIMIT)
+            .map_or(body.len(), |(i, _)| i);
+        body[..end].trim_end_matches('\n')
+    } else {
+        body
+    };
+    if kept.trim().is_empty() {
+        return None;
+    }
+    let paragraphs = kept
+        .split('\n')
+        .map(|line| Paragraph {
+            runs: vec![Run {
+                text: line.to_owned(),
+                ..Run::default()
+            }],
+            ..Paragraph::default()
+        })
+        .collect();
+    Some((write(&RichText { paragraphs }), cut))
+}

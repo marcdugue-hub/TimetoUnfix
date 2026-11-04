@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
+import type { Shape } from '../src/core-pkg/board'
 import {
 	armTool,
 	bar,
@@ -11,15 +12,18 @@ import {
 	drawnOrder,
 	editingId,
 	editorSelection,
+	editorText,
 	fontFamilyOf,
 	fontSizeOf,
 	freeText,
+	letterBox,
 	lineStarts,
 	modifier,
 	moveTo,
 	openEditor,
 	outlineOf,
 	part,
+	pasteData,
 	postIt,
 	press,
 	pressEscape,
@@ -36,6 +40,7 @@ import {
 	textBox,
 	textColorOf,
 	toScreen,
+	turf,
 	turnedBounds,
 	undo,
 	wheel,
@@ -798,5 +803,101 @@ test.describe('The free text follows its font and its text color', () => {
 		await page.getByTestId('text-color').click()
 		await page.getByTestId('color-automatic').click()
 		expect(await textColorOf(page, 'T')).toBe(rgb('1f1f1f'))
+	})
+})
+
+test.describe('A free text can be created by pasting a text', () => {
+	const AT = { x: 600, y: 300 }
+
+	/** Pastes a text with the pointer over a document point; gives the free Text it made. */
+	async function pasteAt(page: Page, text: string, at = AT) {
+		const screen = await toScreen(page, at)
+		await page.mouse.move(screen.x, screen.y)
+		const before = new Set((await readShapes(page)).map((s) => s.id))
+		await pasteData(page, { text })
+		const added = (await readShapes(page)).filter((s) => !before.has(s.id))
+		expect(added).toHaveLength(1)
+		return added[0] as Shape
+	}
+
+	test('A pasted free Text is 200 wide and as high as its text', async ({ page }) => {
+		const pasted = await pasteAt(page, 'Un\nDeux\nTrois')
+		expect(pasted.w).toBe(200)
+		expectHeight(pasted.h, 3 * ONE_LINE)
+		const box = await screenBox(page, pasted.id)
+		const drawn = await textBox(page, pasted.id)
+		expect(drawn?.y ?? 0).toBeGreaterThanOrEqual(box.y - 1)
+		expect((drawn?.y ?? 0) + (drawn?.h ?? 0)).toBeLessThanOrEqual(box.y + box.h + 1)
+	})
+
+	test('A pasted long paragraph wraps at 200', async ({ page }) => {
+		const pasted = await pasteAt(page, words(40))
+		expect(pasted.w).toBe(200)
+		const selector = `[data-testid="text-${pasted.id}"]`
+		expect(await brokenWords(page, selector)).toEqual([])
+		expect((await lineStarts(page, selector)).length).toBeGreaterThan(2)
+		expect(pasted.h).toBeGreaterThan(2 * ONE_LINE)
+		const box = await screenBox(page, pasted.id)
+		const drawn = await textBox(page, pasted.id)
+		expect((drawn?.y ?? 0) + (drawn?.h ?? 0)).toBeLessThanOrEqual(box.y + box.h + 1)
+	})
+
+	test('A pasted text is left aligned and dark grey', async ({ page }) => {
+		const pasted = await pasteAt(page, 'Plan')
+		const box = await screenBox(page, pasted.id)
+		const letters = await letterBox(page, pasted.id)
+		expect(Math.abs((letters?.x ?? 0) - box.x)).toBeLessThan(2)
+		expect(await textColorOf(page, pasted.id)).toBe(rgb('1f1f1f'))
+		expect(pasted.fill).toBeUndefined()
+		expect(pasted.textColor).toBeUndefined()
+		expect(pasted.font).toBeUndefined()
+		expect(await fontSizeOf(page, pasted.id)).toBe(16)
+	})
+
+	test('A pasted free Text is not open for editing', async ({ page }) => {
+		const pasted = await pasteAt(page, 'Plan')
+		expect(await selectedIds(page)).toEqual([pasted.id])
+		expect(await editingId(page)).toBeNull()
+		expect(
+			await page.evaluate(
+				() => document.activeElement?.closest('[contenteditable="true"]') ?? null,
+			),
+		).toBeNull()
+	})
+
+	test('A pasted free Text opens for editing on a double click', async ({ page }) => {
+		const pasted = await pasteAt(page, 'Plan')
+		const at = await toScreen(page, { x: pasted.x + pasted.w / 2, y: pasted.y + pasted.h / 2 })
+		await page.mouse.dblclick(at.x, at.y)
+		expect(await editingId(page)).toBe(pasted.id)
+		expect(await editorText(page)).toBe('Plan')
+	})
+
+	test('A pasted free Text is in front of the other kinds', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 500, 200)], settings: { nonOverlap: true } })
+		const pasted = await pasteAt(page, 'Plan', { x: 600, y: 300 })
+		const order = await drawnOrder(page)
+		expect(order.indexOf(pasted.id)).toBeGreaterThan(order.indexOf('P'))
+		await page.mouse.move(0, 0)
+		await click(page, { x: 600, y: 300 })
+		expect(await selectedIds(page)).toEqual([pasted.id])
+	})
+
+	test('A pasted free Text follows the Turf under its center', async ({ page }) => {
+		await seed(page, {
+			shapes: [turf('U', 200, 200, 500, 300)],
+			settings: { nonOverlap: true, guides: false },
+		})
+		const pasted = await pasteAt(page, 'Plan', { x: 450, y: 350 })
+		expect(pasted.parent).toBe('U')
+		await drag(page, { x: 250, y: 450 }, { x: 350, y: 450 })
+		const moved = await readShape(page, pasted.id)
+		expect(moved.x - pasted.x).toBeCloseTo(100, 3)
+		expect(moved.y - pasted.y).toBeCloseTo(0, 3)
+	})
+
+	test('A pasted free Text outside every container has no parent', async ({ page }) => {
+		const pasted = await pasteAt(page, 'Plan')
+		expect(pasted.parent).toBeUndefined()
 	})
 })

@@ -2,7 +2,7 @@
 //! (`board-file`). The `Board` binding calls these and converts the results for the page, so the
 //! rules are testable natively, with no browser.
 
-use board_core::{Delta, Editor, Fragment};
+use board_core::{Delta, Editor, Fragment, richtext};
 use board_file::image::{self, ImageError};
 use board_file::{EncodeError, OpenError, asset_id, clipboard, decode, encode};
 
@@ -70,6 +70,19 @@ pub fn copy_text(editor: &Editor) -> Option<String> {
 /// application: it is then ignored as a whole.
 pub fn read_clipboard(text: &str) -> Option<Fragment> {
     clipboard::read(text)
+}
+
+/// True when a clipboard text claims to be a copy of this application, whether or not it can be
+/// read: the page then never pastes it as a text (`clipboard`, "Pasting what this application did
+/// not copy").
+pub fn is_marked_copy(text: &str) -> bool {
+    clipboard::is_marked(text)
+}
+
+/// The canonical text of a plain text the user pasted and whether it was cut at the limit, or
+/// `None` when it holds nothing but spaces and line breaks.
+pub fn plain_text(text: &str) -> Option<(String, bool)> {
+    richtext::from_plain(text)
 }
 
 /// Checks a file without opening it: the answer `open_bytes` would give, with no session
@@ -707,6 +720,55 @@ mod tests {
         assert_eq!(snapshot(&e), before);
         assert_eq!(read_clipboard("hello"), None);
         assert_eq!(read_clipboard(""), None);
+    }
+
+    #[test]
+    fn a_marked_copy_is_known_by_its_mark_alone() {
+        let e = busy();
+        let text = copy_text(&e).expect("a copy");
+        assert!(is_marked_copy(&text));
+        // Cut in the middle of its content: not readable, but still marked.
+        let cut = &text[..text.len() / 2];
+        assert!(read_clipboard(cut).is_none());
+        assert!(is_marked_copy(cut));
+        assert!(is_marked_copy("  \n{ \"ttufx\" : \"clipboard\" , \"vers"));
+        // A well-formed object that carries the mark, whatever else it holds.
+        assert!(is_marked_copy(r#"{"version":1,"ttufx":"clipboard"}"#));
+        assert!(is_marked_copy(r#"{"ttufx":"clipboard","version":9}"#));
+    }
+
+    #[test]
+    fn a_text_without_the_mark_is_not_a_marked_copy() {
+        for text in [
+            "hello",
+            "",
+            "   ",
+            "{}",
+            r#"{"shapes":[]}"#,
+            r#"{"ttufx":"other"}"#,
+            r#"{"ttufx":1}"#,
+            "42",
+            "[1,2]",
+            r#""ttufx":"clipboard""#,
+            r#"say {"ttufx":"clipboard"}"#,
+            r#"{"x":{"ttufx":"clipboard"}}"#,
+        ] {
+            assert!(!is_marked_copy(text), "{text:?}");
+        }
+    }
+
+    #[test]
+    fn a_pasted_text_becomes_canonical_paragraphs() {
+        assert_eq!(
+            plain_text("Un\r\n# Deux\n"),
+            Some(("Un\n\\# Deux".to_owned(), false))
+        );
+        assert_eq!(plain_text("  \n "), None);
+        assert_eq!(plain_text(""), None);
+        let long = "a".repeat(10_001);
+        let (text, cut) = plain_text(&long).expect("a text");
+        assert!(cut);
+        assert_eq!(text.chars().count(), 10_000);
     }
 
     // ------------------------------------------------------------ the properties (document-properties)

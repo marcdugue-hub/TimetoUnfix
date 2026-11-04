@@ -40,6 +40,31 @@ pub fn write(fragment: &Fragment) -> String {
     .expect("a fragment serializes")
 }
 
+/// True when the text claims to be a copy of this application: a JSON object whose `ttufx` is the
+/// mark, whatever else it holds, or, for a text that is not JSON (a copy cut in the middle), a
+/// text that opens as a copy does, `{"ttufx":"clipboard"`. Cheap and total: it builds nothing and
+/// never fails. Whether the copy can be read is `read`'s question.
+pub fn is_marked(text: &str) -> bool {
+    if let Ok(value) = serde_json::from_str::<Value>(text) {
+        return value.get("ttufx").and_then(Value::as_str) == Some(MARK);
+    }
+    opens_as_a_copy(text)
+}
+
+fn opens_as_a_copy(text: &str) -> bool {
+    let rest = text.trim_start();
+    let Some(rest) = rest.strip_prefix('{') else {
+        return false;
+    };
+    let Some(rest) = rest.trim_start().strip_prefix("\"ttufx\"") else {
+        return false;
+    };
+    let Some(rest) = rest.trim_start().strip_prefix(':') else {
+        return false;
+    };
+    rest.trim_start().starts_with(&format!("\"{MARK}\""))
+}
+
 /// The fragment a clipboard text holds, or `None` when the text is not a valid copy of this
 /// application: a wrong or missing mark, another version, a kind with no definition, a number
 /// that is not finite, two shapes with one id, too many shapes, or text that is not JSON. A

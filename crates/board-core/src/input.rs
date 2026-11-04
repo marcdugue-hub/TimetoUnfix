@@ -340,6 +340,22 @@ pub enum Input {
         y: f64,
         t: f64,
     },
+    /// What the paste command does with a text that this application did not copy
+    /// (`clipboard`, "Pasting what this application did not copy"): a free text of this `text`,
+    /// which the page got in its canonical form from the core, centered on the screen point
+    /// `(x, y)`, as high as `min_height`, the height the page measured for it at the width of the
+    /// kind. It goes through the code path of `Paste`, so the place, the parent, the selection, the
+    /// one undo step and the cascade are those of a paste of shapes. The text travels in the log as
+    /// data, so that a recorded session replays with no clipboard. Ignored while a text is open or
+    /// a gesture runs.
+    #[serde(rename_all = "camelCase")]
+    PasteText {
+        text: String,
+        min_height: f64,
+        x: f64,
+        y: f64,
+        t: f64,
+    },
     /// Group the selected units into one new group (`groups`, design D3): Cmd+G on macOS, Ctrl+G
     /// elsewhere, and the Group button of the composition palette. One history entry; nothing with
     /// fewer than two units, during a gesture or with a text open.

@@ -467,6 +467,7 @@ impl Editor {
                     | Input::DeleteSelection { .. }
                     | Input::Compose { .. }
                     | Input::Paste { .. }
+                    | Input::PasteText { .. }
                     | Input::ShowLegend { .. }
                     | Input::PlaceImages { .. }
                     | Input::GroupUnits { .. }
@@ -479,7 +480,10 @@ impl Editor {
         // with; another input that changed the document drops it (design D4).
         let keeps_repeat = matches!(
             &input,
-            Input::Paste { .. } | Input::TextMeasured { .. } | Input::TextExtent { .. }
+            Input::Paste { .. }
+                | Input::PasteText { .. }
+                | Input::TextMeasured { .. }
+                | Input::TextExtent { .. }
         );
         match input {
             Input::PointerDown {
@@ -583,6 +587,17 @@ impl Editor {
             Input::Paste { fragment, x, y, .. } => {
                 if matches!(self.gesture, Gesture::Idle) {
                     self.paste_fragment(&fragment, pt(x, y));
+                }
+            }
+            Input::PasteText {
+                text,
+                min_height,
+                x,
+                y,
+                ..
+            } => {
+                if matches!(self.gesture, Gesture::Idle) {
+                    self.paste_text(&text, min_height, pt(x, y));
                 }
             }
             Input::TextExtent {

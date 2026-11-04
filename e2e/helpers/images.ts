@@ -50,6 +50,15 @@ export function textFile(name = 'notes.png'): PickedFile {
 	return { name, mimeType: 'image/png', buffer: Buffer.from('just some notes') }
 }
 
+/** A GIF, a picture format the import refuses. */
+export function gifFile(name = 'anim.gif'): PickedFile {
+	return {
+		name,
+		mimeType: 'image/gif',
+		buffer: Buffer.from('GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00;', 'latin1'),
+	}
+}
+
 // ---------------------------------------------------------------- PNG and JPEG builders
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
@@ -132,11 +141,11 @@ export function contains(haystack: Uint8Array, needle: string | Uint8Array): boo
 
 // ------------------------------------------------------------------------ driving the page
 
-async function importsSoFar(page: Page): Promise<number> {
+export async function importsSoFar(page: Page): Promise<number> {
 	return page.evaluate(() => window.__e2e?.importCount() ?? 0)
 }
 
-async function importDone(page: Page, before: number): Promise<void> {
+export async function importDone(page: Page, before: number): Promise<void> {
 	await page.waitForFunction((n) => (window.__e2e?.importCount() ?? 0) > n, before)
 }
 

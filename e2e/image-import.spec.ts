@@ -13,12 +13,14 @@ import {
 	copyShortcut,
 	cutShortcut,
 	damagedPng,
+	drag,
 	dropFiles,
 	dropText,
 	duplicateShortcut,
 	EXIF_SEGMENT,
 	fileAlert,
 	fixture,
+	gifFile,
 	ICC_SEGMENT,
 	images,
 	importImages,
@@ -26,12 +28,14 @@ import {
 	jpegWith,
 	openEditor,
 	PNG_METADATA,
+	pasteData,
 	pasteShortcut,
 	pasteText,
 	pictureOf,
 	pictureState,
 	png200x100,
 	pngOf,
+	postIt,
 	readAssets,
 	readCamera,
 	readHistory,
@@ -860,3 +864,181 @@ async function dragBy(page: Page, from: { x: number; y: number }, by: { x: numbe
 // The undo helper is exercised in the undo-redo spec; keep the import used.
 void undo
 void BLUE_JPEG
+
+test.describe('A picture on the system clipboard is pasted as an image', () => {
+	const AT = { x: 520, y: 380 }
+
+	/** Moves the pointer over the board at a client point, as the user does before a paste. */
+	async function pointerAt(page: Page, client = AT) {
+		await page.mouse.move(client.x, client.y)
+	}
+
+	test('A pasted PNG is placed under the pointer', async ({ page }) => {
+		for (const [zoom, client] of [
+			[1, { x: 520, y: 380 }],
+			[2, { x: 600, y: 300 }],
+		] as const) {
+			await setCamera(page, { x: 300, y: 200, zoom })
+			await pointerAt(page, client)
+			const before = (await images(page)).length
+			await pasteData(page, { files: [png200x100()] })
+			const found = await images(page)
+			expect(found).toHaveLength(before + 1)
+			const image = found.at(-1) as Shape
+			expect(image).toMatchObject({ w: 200, h: 100 })
+			const point = await docPoint(page, client)
+			expect(middle(image).x).toBeCloseTo(point.x, 2)
+			expect(middle(image).y).toBeCloseTo(point.y, 2)
+			expect(await selectedIds(page)).toEqual([image.id])
+		}
+	})
+
+	test('A pasted picture without a pointer on the board is centered on the view', async ({
+		page,
+	}) => {
+		await setCamera(page, { x: 700, y: -300, zoom: 0.5 })
+		await pasteData(page, { files: [png200x100()] })
+		const [image] = await images(page)
+		const c = await viewCenter(page)
+		expect(middle(image as Shape).x).toBeCloseTo(c.x, 2)
+		expect(middle(image as Shape).y).toBeCloseTo(c.y, 2)
+	})
+
+	test('A pasted JPEG is imported', async ({ page }) => {
+		await pasteData(page, { files: [jpeg300x200()] })
+		const [image] = await images(page)
+		expect(image).toMatchObject({ w: 300, h: 200 })
+		const asset = await theSavedAsset(page)
+		expect(asset.name.endsWith('.jpg')).toBe(true)
+	})
+
+	test('A pasted large picture is reduced like an imported one', async ({ page }) => {
+		await pasteData(page, { files: [pngFile('wide.png', 800, 400)] })
+		expect((await images(page))[0]).toMatchObject({ w: 400, h: 200 })
+	})
+
+	test('Several pasted pictures are placed one after another', async ({ page }) => {
+		await pointerAt(page)
+		await pasteData(page, { files: [png200x100(), jpeg300x200()] })
+		const found = await images(page)
+		expect(found).toHaveLength(2)
+		const [a, b] = found.map(middle) as { x: number; y: number }[]
+		const point = await docPoint(page, AT)
+		expect(a?.x).toBeCloseTo(point.x, 2)
+		expect(a?.y).toBeCloseTo(point.y, 2)
+		expect(b?.x).toBeCloseTo((a?.x ?? 0) + 24, 2)
+		expect(b?.y).toBeCloseTo((a?.y ?? 0) + 24, 2)
+		expect(await selectedIds(page)).toEqual(found.map((s) => s.id))
+	})
+
+	test('A pasted picture belongs to the Turf under its center', async ({ page }) => {
+		await seed(page, { shapes: [turf('U', 200, 200, 500, 300)], settings: FREE })
+		await pointerAt(page, { x: 450, y: 350 })
+		await pasteData(page, { files: [png200x100()] })
+		const [image] = await images(page)
+		expect(image?.parent).toBe('U')
+	})
+
+	test('Pasting the same picture twice stacks two images over one asset', async ({ page }) => {
+		await pointerAt(page)
+		await pasteData(page, { files: [png200x100()] })
+		await pasteData(page, { files: [png200x100()] })
+		const found = await images(page)
+		expect(found).toHaveLength(2)
+		const [a, b] = found.map(middle) as { x: number; y: number }[]
+		const point = await docPoint(page, AT)
+		for (const c of [a, b]) {
+			expect(c?.x).toBeCloseTo(point.x, 2)
+			expect(c?.y).toBeCloseTo(point.y, 2)
+		}
+		expect(await readAssets(page)).toHaveLength(1)
+	})
+
+	test('The Exif of a pasted JPEG is stripped', async ({ page }) => {
+		const original = jpegWith([EXIF_SEGMENT(), COMMENT_SEGMENT()])
+		await pasteData(page, {
+			files: [{ name: 'photo.jpg', mimeType: 'image/jpeg', buffer: original }],
+		})
+		const asset = await theSavedAsset(page)
+		for (const gone of ['Exif', 'GPS', 'LATITUDE', 'Paris', 'Ada'])
+			expect(contains(asset.bytes, gone), gone).toBe(false)
+		expect(Buffer.from(asset.bytes).equals(fixture(BLUE_JPEG))).toBe(true)
+	})
+
+	test('A pasted picture is decided by its content', async ({ page }) => {
+		await pasteData(page, { files: [textFile('notes.png')] })
+		expect(await images(page)).toEqual([])
+		expect(await fileAlert(page)).toBe('notes.png: This file is not a supported image.')
+	})
+
+	test('A pasted picture over 20 MiB shows a message', async ({ page }) => {
+		const before = await readHistory(page)
+		await pasteData(page, {
+			files: [{ name: 'big.png', mimeType: 'image/png', size: 20 * 1024 * 1024 + 1 }],
+		})
+		expect(await images(page)).toEqual([])
+		expect(await fileAlert(page)).toBe('big.png: The file is too large (over 20 MB).')
+		expect(await readHistory(page)).toEqual(before)
+	})
+
+	test('A pasted GIF is refused', async ({ page }) => {
+		await pasteData(page, { files: [gifFile()] })
+		expect(await images(page)).toEqual([])
+		expect(await fileAlert(page)).toBe('anim.gif: This file is not a supported image.')
+	})
+
+	test('A refused pasted picture leaves the session untouched', async ({ page }) => {
+		await seed(page, { shapes: [bar('C', undefined, 100, 100, 300, 44)], settings: FREE })
+		await click(page, { x: 150, y: 120 })
+		await drag(page, { x: 150, y: 120 }, { x: 150, y: 220 })
+		expect(await selectedIds(page)).toEqual(['C'])
+		const moved = await readShape(page, 'C')
+		const history = await readHistory(page)
+		await pasteData(page, {
+			files: [{ name: 'broken.png', mimeType: 'image/png', buffer: damagedPng() }],
+		})
+		expect(await images(page)).toEqual([])
+		expect(await selectedIds(page)).toEqual(['C'])
+		expect(await readHistory(page)).toEqual(history)
+		expect(await fileAlert(page)).toContain('broken.png')
+		await undo(page)
+		expect((await readShape(page, 'C')).y).toBe(moved.y - 100)
+	})
+
+	test('A picture comes before a text', async ({ page }) => {
+		await pasteData(page, { text: "Capture d'écran", files: [png200x100()] })
+		expect(await images(page)).toHaveLength(1)
+		expect((await readShapes(page)).filter((s) => s.kind === 'text')).toEqual([])
+	})
+
+	test('A file that is not a picture is not pasted as one', async ({ page }) => {
+		await pasteData(page, {
+			text: 'rapport.pdf',
+			files: [
+				{ name: 'rapport.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') },
+			],
+		})
+		expect(await images(page)).toEqual([])
+		const texts = (await readShapes(page)).filter((s) => s.kind === 'text')
+		expect(texts).toHaveLength(1)
+		expect(texts[0]?.text).toBe('rapport.pdf')
+	})
+
+	test('The alert of a refused pasted picture goes away', async ({ page }) => {
+		await pasteData(page, { files: [textFile('notes.png')] })
+		expect(await fileAlert(page)).not.toBeNull()
+		await pasteData(page, { files: [png200x100()] })
+		expect(await fileAlert(page)).toBeNull()
+	})
+
+	test('A pasted picture while a text is open belongs to the text', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100)], settings: FREE })
+		await click(page, { x: 200, y: 200 })
+		await page.keyboard.press('Enter')
+		const history = await readHistory(page)
+		await pasteData(page, { files: [png200x100()] }, { imports: false })
+		await page.waitForTimeout(200)
+		expect(await images(page)).toEqual([])
+		expect(await readHistory(page)).toEqual(history)
+	})
+})

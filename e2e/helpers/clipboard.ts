@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import type { Fragment } from '../../src/core-pkg/board'
 import { modifier } from './gestures'
+import { importDone, importsSoFar, type PickedFile } from './images'
 
 /** The clipboard shortcuts, as the user presses them: Cmd on macOS, Ctrl elsewhere. */
 async function accel(page: Page, key: string): Promise<void> {
@@ -83,6 +84,72 @@ export async function pasteText(page: Page, text: string): Promise<void> {
 			new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
 		)
 	}, text)
+}
+
+/**
+ * A file of the clipboard that a test builds from its size alone, for a limit: the bytes are
+ * zeros, which is enough for a file that is refused before it is read.
+ */
+export interface SizedFile {
+	name: string
+	mimeType: string
+	size: number
+}
+
+/** What a paste event carries: the formats and the files of a clipboard a test chooses. */
+export interface PasteSpec {
+	text?: string
+	html?: string
+	files?: (PickedFile | SizedFile)[]
+}
+
+/**
+ * Raises a `paste` event that carries the formats and the files a test chooses (a screenshot, a
+ * text next to a picture, HTML), as the browser raises it for the paste shortcut and the desktop
+ * app for the Paste item of the Edit menu. When the paste imports pictures, waits for the import to
+ * end, as a drop does (`imports: false` for a paste that must import nothing). Returns whether the page canceled the event, so that the browser did not
+ * also act.
+ */
+export async function pasteData(
+	page: Page,
+	spec: PasteSpec,
+	options: { imports?: boolean } = {},
+): Promise<boolean> {
+	const files = spec.files ?? []
+	const imports =
+		(options.imports ?? true) &&
+		files.some((f) => f.mimeType.toLowerCase().startsWith('image/')) &&
+		!(spec.text ?? '').includes('"ttufx":"clipboard"')
+	const before = await importsSoFar(page)
+	const canceled = await page.evaluate(
+		({ text, html, list }) => {
+			const data = new DataTransfer()
+			if (text !== undefined) data.setData('text/plain', text)
+			if (html !== undefined) data.setData('text/html', html)
+			for (const f of list) {
+				const bytes = f.bytes ? new Uint8Array(f.bytes) : new Uint8Array(f.size ?? 0)
+				data.items.add(new File([bytes], f.name, { type: f.mimeType }))
+			}
+			const event = new ClipboardEvent('paste', {
+				clipboardData: data,
+				bubbles: true,
+				cancelable: true,
+			})
+			document.dispatchEvent(event)
+			return event.defaultPrevented
+		},
+		{
+			text: spec.text,
+			html: spec.html,
+			list: files.map((f): { name: string; mimeType: string; bytes?: number[]; size?: number } =>
+				'buffer' in f
+					? { name: f.name, mimeType: f.mimeType, bytes: Array.from(f.buffer) }
+					: { name: f.name, mimeType: f.mimeType, size: f.size },
+			),
+		},
+	)
+	if (imports) await importDone(page, before)
+	return canceled
 }
 
 /**

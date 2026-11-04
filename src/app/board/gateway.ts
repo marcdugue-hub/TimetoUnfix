@@ -20,7 +20,9 @@ import type {
 } from '../../core-pkg/board'
 import init, {
 	Board,
+	is_marked_copy,
 	link_address,
+	plain_text,
 	read_clipboard,
 	read_text,
 	write_text,
@@ -39,6 +41,7 @@ import { type ImageReason, type ImageRefusal, ImageUrls, sniffMime } from './ima
 import { commandFor, type KeyCommand, platformNow } from './key-bindings'
 import { boardOwnsKeyEvent, isBoardKey } from './keyboard-events'
 import { isMarker } from './marker'
+import { type PasteFile, planPaste } from './paste-plan'
 import { boundsOf } from './rotation'
 import { Scene } from './scene'
 
@@ -194,7 +197,7 @@ export interface CompositionSession {
  * What the alert says: a refused file, a new window the browser blocked, or a file the host could
  * not write or read.
  */
-export type Alert = OpenCode | 'windowBlocked' | 'saveFailed' | 'readFailed'
+export type Alert = OpenCode | 'windowBlocked' | 'saveFailed' | 'readFailed' | 'textCut'
 
 export interface UiState {
 	/** The avatar whose toolbar is shown: one avatar selected, no drag, no text open. */
@@ -797,9 +800,55 @@ export class BoardGateway {
 	pasteText(text: string): void {
 		const fragment = read_clipboard(text)
 		if (!fragment) return
+		this.send({ type: 'paste', fragment, ...this.pasteAt(), t: performance.now() })
+	}
+
+	/** Where a paste goes: the last point of the board the pointer was over, or the center. */
+	private pasteAt(): { x: number; y: number } {
 		const r = this.root.getBoundingClientRect()
-		const at = this.pointer ?? { x: r.width / 2, y: r.height / 2 }
-		this.send({ type: 'paste', fragment, ...at, t: performance.now() })
+		return this.pointer ?? { x: r.width / 2, y: r.height / 2 }
+	}
+
+	/**
+	 * Pastes a plain text that this application did not copy as one free Text where the pointer
+	 * last was over the board (spec `clipboard`, "Pasting what this application did not copy"): the
+	 * core gives the canonical paragraphs, cut at its limit, and the page measures the height they
+	 * need at the width of the kind. A blank text pastes nothing. A text that was cut says so in
+	 * the alert, which any other successful paste or import takes away.
+	 */
+	pasteForeignText(text: string): void {
+		const pasted = plain_text(text)
+		if (!pasted) return
+		const minHeight = this.scene.neededHeightFor('text', pasted.text) ?? 0
+		this.refusals = []
+		this.blocked = null
+		this.alert = pasted.cut ? 'textCut' : null
+		this.send({
+			type: 'pasteText',
+			text: pasted.text,
+			minHeight,
+			...this.pasteAt(),
+			t: performance.now(),
+		})
+		this.publish()
+	}
+
+	/**
+	 * Pastes the pictures a clipboard holds through the pipeline of the Import image button and of
+	 * the drop (spec `image-import`, "A picture on the system clipboard is pasted as an image"),
+	 * the first one centered under the pointer, or on the center of the view when the pointer was
+	 * never over the board. A picture with no name is called `image` in the alert.
+	 */
+	async pastePictures(files: readonly File[]): Promise<void> {
+		try {
+			const images = (await readImageFiles(files)).map((f) => ({
+				...f,
+				name: f.name === '' ? 'image' : f.name,
+			}))
+			await this.importImageFiles(images, this.pointer ?? undefined)
+		} finally {
+			this.imports++
+		}
 	}
 
 	/** The font size the text would get in a box of this size, computed afresh (for the test hook). */
@@ -1847,7 +1896,36 @@ export class BoardGateway {
 		const paste = (e: ClipboardEvent) => {
 			if (document.querySelector('dialog[open]') || !clipboardEvent(e)) return
 			e.preventDefault()
-			this.pasteText(e.clipboardData?.getData('text/plain') ?? '')
+			const data = e.clipboardData
+			// The files of the clipboard: `files` where the browser fills it, else the file items.
+			const files: File[] = Array.from(data?.files ?? [])
+			if (files.length === 0)
+				for (const item of Array.from(data?.items ?? []))
+					if (item.kind === 'file') {
+						const file = item.getAsFile()
+						if (file) files.push(file)
+					}
+			const plan = planPaste<File & PasteFile>(
+				{
+					text: data?.getData('text/plain') ?? '',
+					html: data?.types.includes('text/html') ?? false,
+					files,
+				},
+				is_marked_copy,
+			)
+			switch (plan.kind) {
+				case 'copy':
+					this.pasteText(plan.text)
+					break
+				case 'pictures':
+					void this.pastePictures(plan.files)
+					break
+				case 'text':
+					this.pasteForeignText(plan.text)
+					break
+				case 'none':
+					break
+			}
 		}
 		const keydown = (e: KeyboardEvent) => {
 			// A modal dialog of the page owns the keyboard while it is open: the board is silent

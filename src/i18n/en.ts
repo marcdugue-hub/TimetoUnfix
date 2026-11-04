@@ -230,6 +230,7 @@ export const en = {
 	'error.imageTooLarge': 'The file is too large (over 20 MB).',
 	'error.imageUnsupported': 'This file is not a supported image.',
 	'error.imageUnsafe': 'This SVG cannot be made safe.',
+	'error.textCut': 'The text was cut to 10 000 characters.',
 	'error.windowBlocked': 'Your browser blocked the new window.',
 	'error.windowBlockedLink': 'Open the document',
 	'error.windowBlockedNewLink': 'Open the window',

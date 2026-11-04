@@ -25,6 +25,7 @@ import {
 	editorSelection,
 	editorText,
 	fontFamilyOf,
+	jpeg300x200,
 	make,
 	markerOf,
 	modifier,
@@ -34,8 +35,10 @@ import {
 	openProperties,
 	outlineOf,
 	part,
+	pasteData,
 	pasteShortcut,
 	pasteText,
+	png200x100,
 	postIt,
 	press,
 	pressEscape,
@@ -58,6 +61,7 @@ import {
 	selectedIds,
 	setProperties,
 	textColorOf,
+	textFile,
 	textPoint,
 	toScreen,
 	turf,
@@ -1245,7 +1249,9 @@ test.describe('Duplicating, pasting and cutting are undo steps', () => {
 		await drag(page, A_OUTLINE, { x: 160, y: 200 })
 		await undo(page)
 		expect((await readHistory(page)).redo).toBe(1)
-		await pasteText(page, 'a sentence that is not a copy')
+		// A text that carries the mark of a copy and is cut in the middle does nothing (a plain
+		// sentence became a free Text with `paste-external`).
+		await pasteText(page, '{"ttufx":"clipboard","version":1,"shapes":[{"id":"c0","kind":"crew')
 		expect((await readHistory(page)).redo).toBe(1)
 		await redo(page)
 		expect((await readShape(page, 'A')).x).toBe(160)
@@ -2650,5 +2656,121 @@ test.describe('Inserting, moving and deleting the legend are undo steps', () => 
 		expect(await page.title()).toBe('unFIX board')
 		await pressLegendButton(page)
 		expect(await page.title()).toBe('unFIX board')
+	})
+})
+
+test.describe('Pasting a picture or a text is one undo step', () => {
+	const MODIFIED = '• unFIX board'
+	const CLEAR = 'unFIX board'
+	/** A point of free board, away from the Bases of WORLD. */
+	const P = { x: 800, y: 600 }
+
+	const imagesIn = async (page: Page) => (await readShapes(page)).filter((s) => s.kind === 'image')
+	const textsIn = async (page: Page) => (await readShapes(page)).filter((s) => s.kind === 'text')
+	const hoverAt = async (page: Page, at = P) => {
+		const screen = await toScreen(page, at)
+		await page.mouse.move(screen.x, screen.y)
+	}
+
+	test('Undo of a pasted picture removes the image', async ({ page }) => {
+		await hoverAt(page)
+		await pasteData(page, { files: [png200x100()] })
+		expect(await imagesIn(page)).toHaveLength(1)
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		await undo(page)
+		expect(await imagesIn(page)).toEqual([])
+		expect(await selectedIds(page)).toEqual([])
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 1 })
+	})
+
+	test('Redo of a pasted picture brings back the same image', async ({ page }) => {
+		await hoverAt(page)
+		await pasteData(page, { files: [png200x100()] })
+		const [image] = await imagesIn(page)
+		await undo(page)
+		await redo(page)
+		expect(await imagesIn(page)).toEqual([image])
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		const picture = page.locator(`[data-shape-id="${image?.id}"] [data-part="picture"]`)
+		await expect(picture).toHaveAttribute('data-state', 'loaded')
+	})
+
+	test('Several pasted pictures are one step', async ({ page }) => {
+		await hoverAt(page)
+		await pasteData(page, { files: [png200x100(), jpeg300x200()] })
+		expect(await imagesIn(page)).toHaveLength(2)
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		await undo(page)
+		expect(await imagesIn(page)).toEqual([])
+	})
+
+	test('Undo of a pasted text removes the free Text', async ({ page }) => {
+		await hoverAt(page)
+		await pasteData(page, { text: 'Plan' })
+		expect(await textsIn(page)).toHaveLength(1)
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		await undo(page)
+		expect(await textsIn(page)).toEqual([])
+		expect(await selectedIds(page)).toEqual([])
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 1 })
+	})
+
+	test('Redo of a pasted text brings back the same free Text', async ({ page }) => {
+		await hoverAt(page)
+		await pasteData(page, { text: 'Plan' })
+		const [pasted] = await textsIn(page)
+		await undo(page)
+		await redo(page)
+		expect(await textsIn(page)).toEqual([pasted])
+		expect((await textsIn(page))[0]?.text).toBe('Plan')
+	})
+
+	test('A cut text is one step', async ({ page }) => {
+		await hoverAt(page)
+		await pasteData(page, { text: 'mot '.repeat(3000) })
+		expect(await textsIn(page)).toHaveLength(1)
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		await undo(page)
+		expect(await textsIn(page)).toEqual([])
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 1 })
+	})
+
+	test('A refused pasted picture adds no step', async ({ page }) => {
+		const id = await make(page, 'crewBar', P)
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		await pasteData(page, { files: [textFile('notes.png')] })
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		await undo(page)
+		expect((await readShapes(page)).some((s) => s.id === id)).toBe(false)
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 1 })
+	})
+
+	test('A paste that adds nothing keeps the redo stack', async ({ page }) => {
+		const id = await make(page, 'crewBar', P)
+		await undo(page)
+		await pasteData(page, { text: '  \n ' })
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 1 })
+		await redo(page)
+		expect((await readShapes(page)).some((s) => s.id === id)).toBe(true)
+	})
+
+	test('A paste after an undo clears the redo stack', async ({ page }) => {
+		const id = await make(page, 'crewBar', P)
+		await undo(page)
+		await hoverAt(page)
+		await pasteData(page, { text: 'Plan' })
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		await redo(page)
+		expect((await readShapes(page)).some((s) => s.id === id)).toBe(false)
+	})
+
+	test('Undo of a paste restores the saved state', async ({ page }) => {
+		await saveFile(page)
+		expect(await page.title()).toBe(CLEAR)
+		await hoverAt(page)
+		await pasteData(page, { files: [png200x100()] })
+		expect(await page.title()).toBe(MODIFIED)
+		await undo(page)
+		expect(await page.title()).toBe(CLEAR)
 	})
 })

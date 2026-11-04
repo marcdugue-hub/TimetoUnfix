@@ -149,6 +149,45 @@ impl Editor {
         });
     }
 
+    /// A pasted text (`clipboard`, "Pasting what this application did not copy"): one free text
+    /// of this canonical `text`, as high as the page measured (one line at least), pasted as a
+    /// fragment of one shape, so that the place, the parent, the selection, the cascade and the
+    /// one undo step are those of a paste of shapes.
+    pub(super) fn paste_text(&mut self, text: &str, min_height: f64, screen: Pt) {
+        let kind = board_model::KindId::new("text");
+        let Some(def) = definition(&kind) else { return };
+        let height = if min_height.is_finite() {
+            min_height.max(def.default_size.h)
+        } else {
+            def.default_size.h
+        };
+        let fragment = Fragment {
+            shapes: vec![Shape {
+                id: ShapeId::new("c0"),
+                kind,
+                parent: None,
+                x: 0.0,
+                y: 0.0,
+                w: def.default_size.w,
+                h: height,
+                angle: None,
+                text: Some(text.to_owned()),
+                avatar: None,
+                fill: None,
+                icon_fill: None,
+                font: None,
+                text_color: None,
+                text_box: None,
+                text_fit: false,
+                group: None,
+                number: None,
+                asset: None,
+            }],
+            groups: Vec::new(),
+        };
+        self.paste_fragment(&fragment, screen);
+    }
+
     /// Inserts copies of the shapes of a fragment as one undo step and selects the copies that have
     /// no parent among the copies. A fragment with no shape, or with a kind that has no
     /// definition, changes nothing: it answers `false`.
