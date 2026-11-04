@@ -23,9 +23,9 @@ Seeds for `/openspec-explore`. Decisions already taken are in `docs/decisions/`;
 
 ## To decide in exploration
 
-- Export: PDF, selection or frame. SVG and PNG of the whole canvas are built (change `export`, decision 0054).
-- Multi-page documents: in or out of v1.
-- Connectors: only between post-its, or between any shapes.
+- Export: PDF, selection and frame are in the batch 2026-11-05 (`frames`, `presentation-pdf`). SVG and PNG of the whole canvas are built (change `export`, decision 0054).
+- Multi-page documents: in, batch 2026-11-05 (`pages-model`, `pages-ui`, `pages-export`).
+- Connectors: in, between every element but the small markers, batch 2026-11-05 (`connectors-model` to `connector-label`).
 - How Captain and Chair markers are represented and attached to Crews and Forums.
 - People avatars (rule H1, `unfix/17-regles-implicites.md`), what is **answered** (change `avatar-smileys`, decision 0015): the default set is Fluent Emoji Flat (bundled, 125 faces, confirmed by the owner on 2026-10-21); the lead marker is a grey disc with a double ring, with no limit on the number of Leads; the name is plain text under the disc. What **stays open**: photos and any image (round crop, how the lead marker surrounds a photo, whether photos in a file are embedded, stripped on export or referenced: they are personal data), a colored disc, the French face names to review, and copy and paste of an avatar (P4).
 - Document settings: in-app menu or native shell menu (the latter goes through the `HostAdapter`)? (Undo history: answered, a setting is not an undo step, see below.)
@@ -215,7 +215,7 @@ The UI batch 2026-10-26 (epic #90, 25 changes) settles the following. The detail
 
 - **Avatar photos** are treated later, ideally inside a team management feature (people, teams, roles), not as a shape on their own.
 - **Presentations**: prepare presentations in the tool by chaining views of the board (the export then offers a selection or a frame, and PDF).
-- Role attributes, participation levels, time commitments and role assignment (`unfix/08-roles-et-participation.md`), League and Crowd levels (`unfix/06-mise-a-l-echelle.md`), connectors between post-its (rule V9 of the norm says no arrows), several pages per document: not in this batch.
+- Role attributes, participation levels, time commitments and role assignment (`unfix/08-roles-et-participation.md`), League and Crowd levels (`unfix/06-mise-a-l-echelle.md`): not in that batch. Connectors and several pages per document came into the batch 2026-11-05 (see the section at the end).
 - Signing and notarization, auto-update, the CSP `unsafe-inline`, Electron fuses, Dependabot, the public status of the repository, the product name, icon and app id, the placeholder pictograms, numbered and nested lists, and rich text pasted between texts.
 - French names of the avatar faces and the unFIX kinds: reviewed by the owner in use.
 - The lasso is left as it is (performance test still `test.fixme`).
@@ -228,3 +228,16 @@ The UI batch 2026-10-26 (epic #90) is finished and the owner accepted every deci
 - **Acceptance test done**: the owner rebuilt the reference diagram from scratch; it went well (2026-11-04).
 - **Not testable by the owner**: Windows (shortcuts, `Ctrl+Y`, paths, double click after a per-user install). A known limit, covered by the packaged smoke on the Windows runner only.
 - **Brought into the next batch**: connectors and shapes, several pages per document, presentation mode (its own epic), and the list of the owner's requests of 2026-11-04.
+
+## Answered by the batch plan 2026-11-05 (owner, 2026-11-04)
+
+The UI batch 2026-11-05 (epic #153, 27 changes in six blocks) settles the following; the details are in the issue briefs (#126 to #152) and, once archived, in the decisions and specs of each change.
+
+- **Product name**: TimeToUnfix everywhere; on macOS the application stays alive with no window but is always named TimeToUnfix (`app-name`). **Icon**: the bars over the Base (option C of the owner's review), original artwork (`app-icon`).
+- **Palette**: one shared palette of twelve hues in a strong and a light tone, plus black, grey and white, validated on 2026-11-04 (`colors-palette`).
+- **Stacking**: one free stack of every non-unFIX element above all unFIX elements, reorderable with Bring to front, Bring forward, Send backward, Send to back; **shadows** fixed and identical on every element; images and cards rotate (`stacking-order`, `image-shadow-rotation`).
+- **Free shapes** (oval, rectangle, diamond, triangle) with a style bar, and **connectors** between every element but the small markers: round connection handles outside the sides, snapping, live following, right angle by default, curve and straight, arrowheads, a text captive to the line. The norm's "no arrows" (V9) is assumed as an outside annotation layer (`shapes-core`, `shape-style`, `connectors-*`).
+- **Pages**: tldraw-like selector, one history for the document, v1 files migrated to one page (`pages-*`). **Presentation**: frames (16:9 or 4:3) in one sequence across pages, full screen, animated or cut transition, laser, a highlighter that lasts until the end of the presentation, PDF through Chromium's printing (`frames`, `presentation-*`).
+- **Text**: vertical alignment, strikethrough and links, paste of HTML and Markdown keeps what Markdown can express, tables flattened (`text-vertical-align`, `text-marks`, `paste-markdown`).
+- **Interface**: palette order (Bases and Turfs, Crews, Forums, Avatars, Annotations, facilitation tools, Shapes), Help in the file bar, behavior settings in one unfolding button, the language in the View menu and the Properties dialog, English by default, a Strongly Aligned Base in a blank window (`palette-order`, `top-bar-tidy`, `language-menu`, `new-document-defaults`).
+- **Still deferred**: avatar photos and team management, role attributes and participation levels, League and Crowd, numbered and nested lists, signing and auto-update, the lasso rework.
