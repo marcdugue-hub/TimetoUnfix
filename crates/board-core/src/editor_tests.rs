@@ -5539,6 +5539,190 @@ fn a_duplicate_does_not_touch_the_cascade() {
     assert_eq!(pos(&e, sel(&e)[0]), (1250.0, 880.0));
 }
 
+// ---------------------------------------------------------------- pasting a text
+
+/// What the page relays for a pasted text: the canonical text, the height it measured and the
+/// screen point.
+fn paste_text_at(e: &mut Editor, text: &str, min_height: f64, x: f64, y: f64) {
+    e.handle(Input::PasteText {
+        text: text.to_owned(),
+        min_height,
+        x,
+        y,
+        t: 0.0,
+    });
+}
+
+fn size(e: &Editor, s: &str) -> (f64, f64) {
+    (get(e, s).w, get(e, s).h)
+}
+
+#[test]
+fn a_pasted_text_is_a_free_text_centered_on_the_point() {
+    let mut e = paste_world();
+    paste_text_at(&mut e, "Plan", 20.8, 1300.0, 900.0);
+    let pasted = sel(&e)[0].to_owned();
+    assert_eq!(get(&e, &pasted).kind.as_str(), "text");
+    assert_eq!(get(&e, &pasted).text.as_deref(), Some("Plan"));
+    assert_eq!(size(&e, &pasted), (200.0, 20.8));
+    let (x, y) = pos(&e, &pasted);
+    close(x + 100.0, 1300.0);
+    close(y + 10.4, 900.0);
+    assert!(!get(&e, &pasted).text_fit, "the auto mode");
+    assert!(e.editing.is_none(), "it is not open for editing");
+}
+
+#[test]
+fn a_pasted_text_is_as_high_as_the_page_measured() {
+    let mut e = paste_world();
+    paste_text_at(&mut e, "a\nb\nc", 62.4, 1300.0, 900.0);
+    assert_eq!(size(&e, sel(&e)[0]), (200.0, 62.4));
+    paste_text_at(&mut e, "b", 5.0, 600.0, 300.0);
+    assert_eq!(size(&e, sel(&e)[0]), (200.0, 20.8), "one line at least");
+    paste_text_at(&mut e, "c", f64::NAN, 100.0, 100.0);
+    assert_eq!(size(&e, sel(&e)[0]), (200.0, 20.8), "an unusable measure");
+}
+
+#[test]
+fn a_pasted_text_takes_the_parent_its_place_gives() {
+    let mut e = world();
+    // Inside the ellipse of A, away from its outline and from its members.
+    paste_text_at(&mut e, "Plan", 20.8, 200.0, 140.0);
+    let pasted = sel(&e)[0].to_owned();
+    assert_eq!(parent_of(&e, &pasted), Some("A"));
+    paste_text_at(&mut e, "Hors", 20.8, 1500.0, 1500.0);
+    assert_eq!(parent_of(&e, sel(&e)[0]), None);
+}
+
+#[test]
+fn a_pasted_text_replaces_the_selection_and_is_one_step() {
+    let mut e = paste_world();
+    click(&mut e, 500.0, 650.0);
+    assert_eq!(sel(&e), ["T"]);
+    paste_text_at(&mut e, "Plan", 20.8, 1300.0, 900.0);
+    assert_eq!(sel(&e).len(), 1);
+    assert_ne!(sel(&e), ["T"]);
+    assert_eq!(e.undo_count(), 1);
+    let pasted = sel(&e)[0].to_owned();
+    undo(&mut e);
+    assert!(e.document().find(&id(&pasted)).is_none());
+    assert_eq!(e.undo_count(), 0);
+    assert!(sel(&e).is_empty());
+    key(
+        &mut e,
+        "z",
+        Mods {
+            accel: true,
+            shift: true,
+            ..Mods::default()
+        },
+    );
+    let back = get(&e, &pasted);
+    assert_eq!(back.text.as_deref(), Some("Plan"));
+    assert_eq!((back.x, back.y), (1200.0, 889.6));
+}
+
+#[test]
+fn a_pasted_text_is_in_front_of_a_post_it() {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![shape("P", "postIt", None, (100.0, 100.0, 200.0, 200.0))],
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    paste_text_at(&mut e, "Plan", 20.8, 200.0, 200.0);
+    let order: Vec<&str> = e
+        .document()
+        .shapes
+        .iter()
+        .map(|s| s.kind.as_str())
+        .collect();
+    assert_eq!(order, ["postIt", "text"]);
+}
+
+#[test]
+fn a_pasted_text_is_ignored_while_a_text_is_open() {
+    let mut e = free_text();
+    e.open_for_editing(&id("X"));
+    assert!(e.editing.is_some());
+    paste_text_at(&mut e, "Plan", 20.8, 600.0, 600.0);
+    assert_eq!(e.document().shapes.len(), 1);
+    assert_eq!(e.undo_count(), 0);
+}
+
+#[test]
+fn a_pasted_text_is_ignored_while_a_gesture_runs() {
+    let mut e = paste_world();
+    down(&mut e, 750.0, 520.0, mods());
+    mv(&mut e, 760.0, 530.0);
+    paste_text_at(&mut e, "Plan", 20.8, 1300.0, 900.0);
+    assert_eq!(e.document().shapes.len(), 2);
+    up(&mut e, 760.0, 530.0);
+    assert_eq!(e.undo_count(), 1, "only the drag");
+}
+
+#[test]
+fn pasting_the_same_text_again_cascades() {
+    let mut e = paste_world();
+    paste_text_at(&mut e, "Plan", 20.8, 1300.0, 900.0);
+    let first = sel(&e)[0].to_owned();
+    paste_text_at(&mut e, "Plan", 20.8, 1300.0, 900.0);
+    let second = sel(&e)[0].to_owned();
+    paste_text_at(&mut e, "Autre", 20.8, 1300.0, 900.0);
+    let other = sel(&e)[0].to_owned();
+    let (fx, fy) = pos(&e, &first);
+    assert_eq!(pos(&e, &second), (fx + 24.0, fy + 24.0));
+    assert_eq!(pos(&e, &other), (fx, fy), "another text starts again");
+}
+
+#[test]
+fn a_pasted_text_resets_the_cascade_of_shapes() {
+    let mut e = paste_world();
+    let bar = bar_fragment(&mut e);
+    paste_at(&mut e, &bar, 1300.0, 900.0);
+    paste_at(&mut e, &bar, 1300.0, 900.0);
+    assert_eq!(
+        pos(&e, sel(&e)[0]),
+        (1274.0, 904.0),
+        "the cascade is running"
+    );
+    paste_text_at(&mut e, "Plan", 20.8, 1300.0, 900.0);
+    paste_at(&mut e, &bar, 1300.0, 900.0);
+    assert_eq!(pos(&e, sel(&e)[0]), (1250.0, 880.0), "no offset");
+}
+
+#[test]
+fn a_replay_of_the_logged_text_pastes_gives_the_same_document() {
+    let inputs = vec![
+        Input::PasteText {
+            text: "Un\nDeux".to_owned(),
+            min_height: 41.6,
+            x: 1300.0,
+            y: 900.0,
+            t: 0.0,
+        },
+        Input::PasteText {
+            text: "Un\nDeux".to_owned(),
+            min_height: 41.6,
+            x: 1300.0,
+            y: 900.0,
+            t: 1.0,
+        },
+    ];
+    let mut live = paste_world();
+    for input in &inputs {
+        live.handle(input.clone());
+    }
+    let logged: Vec<Input> =
+        serde_json::from_str(&serde_json::to_string(&inputs).unwrap()).unwrap();
+    let mut replayed = paste_world();
+    for input in logged {
+        replayed.handle(input);
+    }
+    assert_eq!(live.document(), replayed.document());
+    assert_eq!(live.document().shapes.len(), 4);
+}
+
 // ---------------------------------------------------------------- rotation
 
 /// A press at a document point at a time, for the double click of the handle.

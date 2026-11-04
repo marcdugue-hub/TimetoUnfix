@@ -5,7 +5,8 @@
 //! source, and a failure must be reproducible.
 
 use board_core::richtext::{
-    Align, Block, Paragraph, RichText, Run, canonical, link_address, normalize, read, write,
+    Align, Block, Paragraph, RichText, Run, canonical, from_plain, link_address, normalize, read,
+    write,
 };
 
 // ---------------------------------------------------------------- builders
@@ -728,4 +729,140 @@ fn an_address_with_another_scheme_is_refused() {
     ] {
         assert_eq!(link_address(url), None, "{url}");
     }
+}
+
+// ---------------------------------------------------------------- a pasted plain text
+
+/// The lines a canonical text reads back as, each one plain text with no mark.
+fn plain_lines(canonical: &str) -> Vec<String> {
+    read(canonical)
+        .paragraphs
+        .iter()
+        .map(|p| {
+            assert_eq!(p.align, Align::Left, "{canonical:?}");
+            assert_eq!(p.block, Block::Plain, "{canonical:?}");
+            p.runs
+                .iter()
+                .map(|r| {
+                    assert!(
+                        !r.bold && !r.italic && !r.underline && r.link.is_none(),
+                        "{canonical:?}"
+                    );
+                    r.text.as_str()
+                })
+                .collect::<String>()
+        })
+        .collect()
+}
+
+fn pasted(input: &str) -> (Vec<String>, bool) {
+    let (text, cut) = from_plain(input).expect("a text");
+    (plain_lines(&text), cut)
+}
+
+#[test]
+fn all_three_line_breaks_separate_paragraphs() {
+    assert_eq!(pasted("Un\r\nDeux\nTrois").0, ["Un", "Deux", "Trois"]);
+    assert_eq!(pasted("Un\rDeux\rTrois").0, ["Un", "Deux", "Trois"]);
+    assert_eq!(pasted("Un\nDeux\r\nTrois").0, ["Un", "Deux", "Trois"]);
+}
+
+#[test]
+fn line_breaks_at_the_end_are_dropped_and_blank_lines_inside_are_kept() {
+    assert_eq!(pasted("Un\n\nDeux\n").0, ["Un", "", "Deux"]);
+    assert_eq!(pasted("Un\r\n\r\n\r\n").0, ["Un"]);
+    assert_eq!(pasted("Un\n\n\nDeux\n\n").0, ["Un", "", "", "Deux"]);
+}
+
+#[test]
+fn a_blank_or_empty_text_is_nothing() {
+    for input in ["", "   ", "\n", "  \r\n \n\t ", "\n\n\n"] {
+        assert_eq!(from_plain(input), None, "{input:?}");
+    }
+}
+
+#[test]
+fn a_text_of_exactly_ten_thousand_characters_is_not_cut() {
+    let input = "a".repeat(10_000);
+    let (lines, cut) = pasted(&input);
+    assert!(!cut);
+    assert_eq!(lines, [input]);
+}
+
+#[test]
+fn a_text_of_ten_thousand_and_one_characters_is_cut() {
+    let input = "a".repeat(10_001);
+    let (lines, cut) = pasted(&input);
+    assert!(cut);
+    assert_eq!(lines, ["a".repeat(10_000)]);
+}
+
+#[test]
+fn a_line_break_counts_one_character_in_the_limit() {
+    // 4 999 lines of one letter and a CRLF each, then a last line: 9 999 + 1 characters.
+    let crlf = "a\r\n".repeat(5_000);
+    let (lines, cut) = pasted(&crlf);
+    assert!(!cut, "5 000 letters and 4 999 breaks are 9 999 characters");
+    assert_eq!(lines.len(), 5_000);
+    // One letter more: 10 001 characters once the breaks count one each; the cut falls after the
+    // last break, which is dropped as a break at the end.
+    let more = format!("{crlf}b");
+    let (lines, cut) = pasted(&more);
+    assert!(cut);
+    assert_eq!(lines.len(), 5_000);
+    assert_eq!(lines.last().map(String::as_str), Some("a"));
+}
+
+#[test]
+fn a_character_outside_the_basic_plane_is_never_split_at_the_cut() {
+    let input = format!("{}{}", "a".repeat(9_999), "\u{1F600}\u{1F600}");
+    let (lines, cut) = pasted(&input);
+    assert!(cut);
+    assert_eq!(lines, [format!("{}\u{1F600}", "a".repeat(9_999))]);
+}
+
+#[test]
+fn a_cut_that_leaves_trailing_breaks_drops_them() {
+    let input = format!("{}\n\n\nzz", "a".repeat(9_998));
+    let (lines, cut) = pasted(&input);
+    assert!(cut);
+    assert_eq!(lines, ["a".repeat(9_998)]);
+}
+
+#[test]
+fn trailing_breaks_do_not_count_in_the_limit() {
+    let input = format!("{}\n\n", "a".repeat(10_000));
+    let (lines, cut) = pasted(&input);
+    assert!(!cut);
+    assert_eq!(lines, ["a".repeat(10_000)]);
+}
+
+#[test]
+fn every_format_character_reads_back_as_typed() {
+    let lines = [
+        "# Titre",
+        "## Titre",
+        "### Titre",
+        "- point",
+        "-",
+        "**gras**",
+        "*italique*",
+        "++souligne++",
+        "[x](y)",
+        "[x](https://example.com)",
+        "![x](y)",
+        "::center:: centre",
+        "::right:: droite",
+        "::left:: gauche",
+        ":: deux points",
+        "a\\b",
+        "\\*",
+        "\\",
+        "fin \\",
+        "  # indent",
+    ];
+    let input = lines.join("\n");
+    let (read_back, cut) = pasted(&input);
+    assert!(!cut);
+    assert_eq!(read_back, lines);
 }
