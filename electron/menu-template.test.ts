@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { LABELS } from './labels'
 import { type MenuItem, menuTemplate } from './menu-template'
+import { APP_TITLE } from './window'
 
 /** Every item of the template with an id, depth first. */
 function byId(items: readonly MenuItem[]): Map<string, MenuItem> {
@@ -23,7 +24,7 @@ describe('The application menu', () => {
 			labels: LABELS.en,
 			platform: 'linux',
 			packaged: false,
-			appName: 'unFIX board',
+			appName: APP_TITLE,
 			send: () => {},
 			recent: [],
 			openRecent: () => {},
@@ -36,7 +37,7 @@ describe('The application menu', () => {
 	})
 
 	it('adds the application menu first on macOS', () => {
-		expect(topLabels(build({ platform: 'darwin' }))[0]).toBe('unFIX board')
+		expect(topLabels(build({ platform: 'darwin' }))[0]).toBe('TimeToUnfix')
 		expect(topLabels(build({ platform: 'darwin' })).slice(1)).toEqual([
 			'File',
 			'Edit',
@@ -44,6 +45,26 @@ describe('The application menu', () => {
 			'Window',
 			'Help',
 		])
+	})
+
+	it('carries the name the application reports on macOS', () => {
+		const darwin = build({ platform: 'darwin', appName: 'TimeToUnfix' })
+		const first = darwin[0]
+		expect(first?.label).toBe('TimeToUnfix')
+		const submenu = Array.isArray(first?.submenu) ? first.submenu : []
+		expect(submenu.find((i) => i.role === 'about')?.label).toBe('About TimeToUnfix')
+		// No label of the whole menu names another product, in either language.
+		for (const labels of [LABELS.en, LABELS.fr]) {
+			const all: string[] = []
+			const walk = (items: readonly MenuItem[]) => {
+				for (const item of items) {
+					if (item.label) all.push(item.label)
+					if (Array.isArray(item.submenu)) walk(item.submenu)
+				}
+			}
+			walk(build({ platform: 'darwin', appName: 'TimeToUnfix', labels }))
+			expect(all.filter((l) => /unfix board/i.test(l))).toEqual([])
+		}
 	})
 
 	it('has the commands of the page, with their shown accelerators not registered', () => {
@@ -136,7 +157,7 @@ describe('The File menu starts a new document', () => {
 			labels: LABELS.en,
 			platform: 'linux',
 			packaged: false,
-			appName: 'unFIX board',
+			appName: APP_TITLE,
 			send: () => {},
 			recent: [],
 			openRecent: () => {},
@@ -165,7 +186,7 @@ describe('Select All reaches the board from the Edit menu', () => {
 			labels: LABELS.en,
 			platform: 'linux',
 			packaged: false,
-			appName: 'unFIX board',
+			appName: APP_TITLE,
 			send: () => {},
 			recent: [],
 			openRecent: () => {},
@@ -204,7 +225,7 @@ describe('The File menu opens the recent files', () => {
 			labels: LABELS.en,
 			platform: 'linux',
 			packaged: false,
-			appName: 'unFIX board',
+			appName: APP_TITLE,
 			send: () => {},
 			recent: [plan, other],
 			openRecent: () => {},
@@ -291,7 +312,7 @@ describe('The Help menu opens the Help dialog', () => {
 			labels: LABELS.en,
 			platform: 'linux',
 			packaged: false,
-			appName: 'unFIX board',
+			appName: APP_TITLE,
 			send: () => {},
 			recent: [],
 			openRecent: () => {},
