@@ -5,6 +5,7 @@ Images used or considered by the editor, with the license of each set. Read this
 | Folder | Content | License |
 |---|---|---|
 | [`pictos/`](pictos/README.md) | Placeholder pictograms for Base, Turf, Crews and Forums, and the glyphs of the toolbar and the Post-it tile | ISC (Lucide), MIT (Tabler) |
+| [`cards/`](#official-unfix-cards) | The official unFIX cards, English (82) and French (79), eight decks, 740 by 740 PNG, copied unchanged from `unfix/cartes/`. **Bundled in the application** (loaded on demand; the build ships their notice in `THIRD_PARTY_NOTICES`) | CC BY-NC-SA (unFIX / M3K) |
 | `avatars/smyley/` | Fluent Emoji faces, `flat/` and `color/` styles, 125 faces. **Bundled in the application** (`flat/` only; the build ships the notice as `THIRD_PARTY_NOTICES`) | MIT |
 | `avatars/twemoji/` | Twemoji faces, same 125 faces | CC BY 4.0 (attribution required) |
 | `avatars/openmoji/` | OpenMoji faces, same 125 faces | **CC BY-SA 4.0** (attribution and share-alike) |
@@ -24,6 +25,7 @@ Rules of the project (see `AGENTS.md`): official unFIX images are documentation 
 | OpenMoji | yes | **yes** | **yes** | CC BY-SA 4.0. Adapted artwork must be released under the same license |
 | Noto Emoji | yes | no | no | Apache-2.0. Keep the license; state any change you make to a file |
 | DiceBear styles | no | no (courtesy only) | no | CC0 1.0 |
+| Official unFIX cards (`cards/`) | yes | **yes** | **yes**, and non-commercial | CC BY-NC-SA. The attribution travels with every card on the board (a banner drawn under it) and in the exports; see [Official unFIX cards](#official-unfix-cards) |
 | Inter, Lora, Caveat, JetBrains Mono (`fonts/`) | yes, with the copyright line | no | no | SIL OFL 1.1. A copy of the license ships with the files and in `THIRD_PARTY_NOTICES`; the fonts are never modified and never sold on their own |
 
 ### Attribution text, ready to paste
@@ -114,3 +116,11 @@ they are not committed here, and the npm packages are devDependencies that never
 
 Total shipped: 14 faces, about 375 KiB of woff2 plus a small stylesheet (sizes in the `text-style`
 design, D3).
+
+## Official unFIX cards
+
+- **What**: `cards/en/<deck>/` (82 PNG) and `cards/fr/<deck>/` (79 PNG), eight decks (Crew Types, Forum Types, Base Types, Dependency Breakers, Role Attributes, Participation Levels, Teaming Options, Time Commitments), 740 by 740 pixels, the file names of `unfix/cartes/`. The Dutch Base Types (`nl/`) and the card backs (`dos/`) are **not** bundled. The three blank Role Attributes cards have no French file.
+- **Origin**: the unFIX training material (Miro export) and the French pattern library (unFIX x BeTomorrow), as described in `unfix/cartes/README.md`. Author and copyright holder: unFIX / M3K. License: **CC BY-NC-SA** (attribution, non-commercial, share-alike); the terms apply to the cards, not to the application code (decision 0004, 0027).
+- **Bundled** (owner's decision 0027, which amends 0004): copied byte for byte with `cp -p` (no optimizer was installed: `oxipng`, `optipng` and `zopflipng` were not found; a lossy pass is never allowed). 161 files, 40,649,539 bytes (38.8 MiB), the largest 659 KB. They are loaded on demand, never with the page, and travel in `dist/` and so in every package (the growth of the package is written in decision 0055).
+- **Attribution text, ready to paste**: "Official unFIX cards, (c) M3K, CC BY-NC-SA 4.0 (https://unfix.com/)". The application prints "Official unFIX card · © M3K · CC BY-NC-SA" ("Carte officielle unFIX · © M3K · CC BY-NC-SA") on a banner under every card on the board and in the exports; it cannot be hidden. The Help dialog credits the cards, and `THIRD_PARTY_NOTICES` carries their notice.
+- **Warning**: the pictograms printed on the cards appear to come from the Microsoft Office icon library. The cards are shipped as images only and the application never reuses those pictograms (decision 0004, 0027). The rights are to be reviewed before the repository goes public.
