@@ -24,6 +24,7 @@ fn shape(id: &str, kind: &str, parent: Option<&str>, x: f64, y: f64) -> Shape {
         text_color: None,
         text_box: None,
         number: None,
+        asset: None,
         text_fit: false,
         group: None,
     }
@@ -312,4 +313,19 @@ fn an_angle_travels_whole_and_a_non_finite_one_is_refused() {
     // refuses like a box that is not finite.
     let text = r#"{"ttufx":"clipboard","version":1,"shapes":[{"id":"c0","kind":"postIt","x":10.0,"y":20.0,"w":100.0,"h":50.0,"angle":1e400}]}"#;
     assert_eq!(clipboard::read(text), None);
+}
+
+#[test]
+fn an_asset_named_by_a_shape_that_is_not_an_image_is_ignored() {
+    let mut crew = shape("c0", "crewBar", None, 0.0, 0.0);
+    crew.asset = Some("ab12".to_owned());
+    let mut image = shape("c1", "image", None, 0.0, 0.0);
+    image.asset = Some("cd34".to_owned());
+    let text = clipboard::write(&Fragment {
+        shapes: vec![crew, image],
+        groups: vec![],
+    });
+    let read = clipboard::read(&text).expect("a fragment");
+    assert_eq!(read.shapes[0].asset, None);
+    assert_eq!(read.shapes[1].asset.as_deref(), Some("cd34"));
 }

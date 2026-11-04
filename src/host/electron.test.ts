@@ -7,6 +7,7 @@ function fakeApi(overrides: Partial<TtufxApi> = {}): TtufxApi {
 	return {
 		locale: vi.fn(() => 'fr-FR'),
 		openFile: vi.fn(async () => ({ ...FILE, ref: 'token' })),
+		openImages: vi.fn(async () => [{ name: 'a.png', bytes: new Uint8Array([1]) }]),
 		saveFile: vi.fn(async (file) => ({ name: file.name })),
 		openInNewWindow: vi.fn(async () => 'opened' as const),
 		newWindow: vi.fn(async () => 'opened' as const),
@@ -42,6 +43,16 @@ describe('Electron host', () => {
 		expect(api.openFile).toHaveBeenCalledOnce()
 		const canceled = fakeApi({ openFile: vi.fn(async () => null) })
 		expect(await electronHost(canceled).openFile()).toBeNull()
+	})
+
+	it('imports images through the shell: names and bytes, or nothing when canceled', async () => {
+		const api = fakeApi()
+		expect(await electronHost(api).openImages()).toEqual([
+			{ name: 'a.png', bytes: new Uint8Array([1]) },
+		])
+		expect(api.openImages).toHaveBeenCalledOnce()
+		const canceled = fakeApi({ openImages: vi.fn(async () => null) })
+		expect(await electronHost(canceled).openImages()).toBeNull()
 	})
 
 	it('saves with the mode it is given and returns the name written', async () => {

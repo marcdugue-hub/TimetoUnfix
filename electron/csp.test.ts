@@ -24,4 +24,12 @@ describe('The Content Security Policy', () => {
 		expect(directives.get('font-src')).toEqual(["'self'"])
 		expect(directives.get('default-src')).toEqual(["'none'"])
 	})
+
+	it('lets the page draw its own blobs as images and no other image source', () => {
+		expect(directives.get('img-src')).toEqual(["'self'", 'blob:'])
+		expect(CSP).not.toMatch(/data:|file:/)
+		// Nothing else takes blob: or any other new source.
+		for (const [name, values] of directives)
+			if (name !== 'img-src') expect(values, name).not.toContain('blob:')
+	})
 })

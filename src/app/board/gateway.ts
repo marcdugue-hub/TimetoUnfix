@@ -6,6 +6,9 @@ import type {
 	Delta,
 	Document,
 	DocumentProperties,
+	ImageCode,
+	ImageItem,
+	ImageResult,
 	Input,
 	Mods,
 	OpenCode,
@@ -22,7 +25,8 @@ import init, {
 	read_text,
 	write_text,
 } from '../../core-pkg/board'
-import type { HostAdapter, HostFile, SaveMode } from '../../host'
+import type { HostAdapter, HostFile, HostImage, SaveMode } from '../../host'
+import { readImageFiles } from '../../host/read-images'
 import { detectLanguage, isLanguage, type Language } from '../../i18n'
 import { starterFrame } from '../starter'
 import { loadFonts } from '../text/fonts'
@@ -31,6 +35,7 @@ import { TextOverlay } from '../text/overlay'
 import { textSpecFor } from '../text/spec'
 import { badgeNumber } from './badge'
 import { boardOwnsClipboardEvent } from './clipboard-events'
+import { type ImageReason, type ImageRefusal, ImageUrls, sniffMime } from './image'
 import { commandFor, type KeyCommand, platformNow } from './key-bindings'
 import { boardOwnsKeyEvent, isBoardKey } from './keyboard-events'
 import { isMarker } from './marker'
@@ -252,6 +257,12 @@ export interface UiState {
 	alert: Alert | null
 	/** The kind of window the browser blocked, which the link of the alert opens. */
 	blockedWindow: 'document' | 'blank' | null
+	/**
+	 * The files the last import refused (spec `image-import`), one line each in the alert, until a
+	 * later import or open succeeds. Names and reasons: the text is written in the language of the
+	 * window when it is shown, so that a change of language rewrites it.
+	 */
+	imageRefusals: readonly ImageRefusal[]
 }
 
 /**
@@ -265,6 +276,10 @@ function screenAnchor(
 ): { x: number; y: number; w: number; h: number } {
 	const b = boundsOf(o)
 	return { x: (b.x - c.x) * c.zoom, y: (b.y - c.y) * c.zoom, w: b.w * c.zoom, h: b.h * c.zoom }
+}
+
+function reasonOf(code: ImageCode): ImageReason {
+	return code
 }
 
 function modsOf(e: {
@@ -305,9 +320,14 @@ export class BoardGateway {
 	/** The name of the file the document came from, or the name a first save suggests. */
 	private fileName = 'untitled.ttufx'
 	private alert: Alert | null = null
+	/** The files the last import refused, shown as the lines of the alert. */
+	private refusals: ImageRefusal[] = []
+	/** The blob URL of each asset an image shows, revoked when the document is replaced. */
+	private readonly imageUrls: ImageUrls
 	/** The valid file whose window the browser blocked, or the blank window New asked for. */
 	private blocked: { document: HostFile } | { blank: true } | null = null
 	private opens = 0
+	private imports = 0
 	/** The last point of the board the pointer was over, in screen pixels relative to the board. */
 	private pointer: { x: number; y: number } | null = null
 	private lastDelta: Delta | undefined
@@ -352,6 +372,15 @@ export class BoardGateway {
 		// as it is today (design D3).
 		this.language = detectLanguage(host.locale())
 		this.scene.setLanguage(this.language)
+		this.imageUrls = new ImageUrls(
+			(id) => {
+				const bytes = this.board.asset(id)
+				return bytes ? { bytes, mime: sniffMime(bytes) } : undefined
+			},
+			(bytes, mime) => URL.createObjectURL(new Blob([bytes as BlobPart], { type: mime })),
+			(url) => URL.revokeObjectURL(url),
+		)
+		this.scene.setImageSource((id) => this.imageUrls.url(id))
 		this.overlay = new TextOverlay(
 			root.parentElement ?? document.body,
 			layout,
@@ -450,6 +479,7 @@ export class BoardGateway {
 	seed(doc: Document): void {
 		this.log.length = 0
 		this.pressed = false
+		this.imageUrls.clear()
 		const delta = this.board.seed(doc)
 		this.scene.apply(delta)
 		this.syncEditor(delta)
@@ -573,6 +603,7 @@ export class BoardGateway {
 				file = await this.host.openFile()
 			} catch {
 				this.alert = 'readFailed'
+				this.refusals = []
 				this.blocked = null
 				this.publish()
 				return
@@ -581,6 +612,7 @@ export class BoardGateway {
 			const refusal = this.board.check_file(file.bytes)
 			if (refusal) {
 				this.alert = refusal
+				this.refusals = []
 				this.blocked = null
 				this.publish()
 				return
@@ -594,6 +626,7 @@ export class BoardGateway {
 	/** Asks the host for a window on a file; a window the browser blocks is offered as a link. */
 	private async launch(file: HostFile): Promise<void> {
 		const answer = await this.host.openInNewWindow(file)
+		this.refusals = []
 		this.alert = answer === 'blocked' ? 'windowBlocked' : null
 		this.blocked = answer === 'blocked' ? { document: file } : null
 		this.publish()
@@ -606,9 +639,138 @@ export class BoardGateway {
 	 */
 	async newDocument(): Promise<void> {
 		const answer = await this.host.newWindow()
+		this.refusals = []
 		this.alert = answer === 'blocked' ? 'windowBlocked' : null
 		this.blocked = answer === 'blocked' ? { blank: true } : null
 		this.publish()
+	}
+
+	// ---------------------------------------------------------------- images
+
+	/**
+	 * Takes in the bytes of one image file: the core validates, strips or sanitizes, hashes and
+	 * stores them, and answers the asset (spec `image-import`, design D12, piece 1). It adds no
+	 * shape and no undo step. The bundled cards of a later change use the same call.
+	 */
+	addImageAsset(
+		bytes: Uint8Array,
+	):
+		| { assetId: string; fresh: boolean; mime: string; width: number; height: number }
+		| { error: ImageReason } {
+		const result: ImageResult = this.board.prepare_image(bytes)
+		if ('error' in result) return { error: reasonOf(result.error) }
+		return result.ok
+	}
+
+	/**
+	 * Places images that are already assets at the center of the view, or with the first one on
+	 * `at`, a point of the board in screen pixels, 24 units apart, selected, as one undo step (spec
+	 * `image-import`, design D12, pieces 2 and 3).
+	 */
+	placeImages(items: ImageItem[], at?: { x: number; y: number }): void {
+		if (items.length === 0) return
+		const r = this.root.getBoundingClientRect()
+		this.send({
+			type: 'placeImages',
+			width: r.width,
+			height: r.height,
+			at,
+			images: items,
+			t: performance.now(),
+		})
+	}
+
+	/** The Import image button: asks the host for the files and imports them. */
+	async importImages(): Promise<void> {
+		try {
+			// A text still being typed is part of the document: the edit ends as a click outside would.
+			this.endEdit()
+			let files: HostImage[] | null
+			try {
+				files = await this.host.openImages()
+			} catch {
+				this.alert = 'readFailed'
+				this.refusals = []
+				this.blocked = null
+				this.publish()
+				return
+			}
+			if (!files) return
+			await this.importImageFiles(files)
+		} finally {
+			this.imports++
+		}
+	}
+
+	/** How many imports have ended (placed, refused or canceled), for the test hook. */
+	importCount(): number {
+		return this.imports
+	}
+
+	/**
+	 * Imports the files the host gave, from the button or from a drop (`at`, a point of the board
+	 * in screen pixels): each is taken in by the core, the picture is decoded once so that a file
+	 * whose structure is right and whose pixels are damaged is refused, and the good ones are placed
+	 * in one input. A refused file is named in the alert and stops no other. An import in which
+	 * every file is refused changes nothing else (spec `image-import`).
+	 */
+	async importImageFiles(files: HostImage[], at?: { x: number; y: number }): Promise<void> {
+		if (files.length === 0) return
+		this.endEdit()
+		const refusals: ImageRefusal[] = []
+		const items: ImageItem[] = []
+		for (const file of files) {
+			if (!file.bytes) {
+				refusals.push({
+					name: file.name,
+					reason: file.reason === 'tooLarge' ? 'tooLarge' : 'unsupported',
+				})
+				continue
+			}
+			const taken = this.addImageAsset(file.bytes)
+			if ('error' in taken) {
+				refusals.push({ name: file.name, reason: taken.error })
+				continue
+			}
+			if (!(await this.decodes(taken.assetId))) {
+				if (taken.fresh) this.board.discard_asset(taken.assetId)
+				refusals.push({ name: file.name, reason: 'unsupported' })
+				continue
+			}
+			items.push({ asset: taken.assetId, w: taken.width, h: taken.height })
+		}
+		this.placeImages(items, at)
+		this.refusals = refusals
+		this.alert = null
+		this.blocked = null
+		this.publish()
+	}
+
+	/**
+	 * Whether the browser decodes the picture of an asset, pixels included (spec `image-import`,
+	 * design D5). A PNG or a JPEG whose structure is right and whose pixels are damaged passes the
+	 * core and fails here: an image element would report it loaded, so a bitmap is decoded instead.
+	 * An SVG is decoded as a picture, since a bitmap cannot be made from it in every browser.
+	 */
+	private async decodes(assetId: string): Promise<boolean> {
+		const bytes = this.board.asset(assetId)
+		if (!bytes) return false
+		const mime = sniffMime(bytes)
+		try {
+			if (mime !== 'image/svg+xml') {
+				const bitmap = await createImageBitmap(new Blob([bytes as BlobPart], { type: mime }))
+				bitmap.close()
+				return true
+			}
+			const url = this.imageUrls.url(assetId)
+			if (!url) return false
+			const picture = new Image()
+			picture.src = url
+			await picture.decode()
+			return true
+		} catch {
+			return false
+		}
 	}
 
 	/** The link of the alert of a blocked window: tries again, from the click that follows it. */
@@ -762,6 +924,7 @@ export class BoardGateway {
 	private accept(name: string, result: OpenResult): void {
 		if ('error' in result) {
 			this.alert = result.error
+			this.refusals = []
 			// A window that was opened for a file the core refuses has drawn nothing yet, so
 			// nothing was published: the full state of the untouched session goes out, and the
 			// alert reaches the window that must say why the file is refused (spec
@@ -770,9 +933,12 @@ export class BoardGateway {
 			return
 		}
 		this.alert = null
+		this.refusals = []
 		this.log.length = 0
 		this.pressed = false
 		this.fileName = name
+		// The document is replaced: the blob URLs of the old assets are revoked and made again.
+		this.imageUrls.clear()
 		this.scene.apply(result.ok)
 		this.syncEditor(result.ok)
 		this.readLanguage()
@@ -1505,6 +1671,7 @@ export class BoardGateway {
 			zoom: delta.camera.zoom,
 			alert: this.alert,
 			blockedWindow: this.blocked ? ('document' in this.blocked ? 'document' : 'blank') : null,
+			imageRefusals: this.refusals,
 		}
 		for (const l of this.listeners) l(state)
 	}
@@ -1751,12 +1918,40 @@ export class BoardGateway {
 			if (e.target instanceof Element && e.target.closest('[data-badge-field]')) return
 			this.send({ type: 'keyUp', key: e.key, mods: modsOf(e), t: e.timeStamp })
 		}
+		// Files dropped on the board are imported as the button does; the window never navigates to
+		// a dropped file, wherever it lands. A drop that carries no file is left alone (a text may
+		// be dropped in the text editor).
+		const carriesFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes('Files')
+		const dragover = (e: DragEvent) => {
+			if (!carriesFiles(e)) return
+			e.preventDefault()
+			if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'
+		}
+		const drop = (e: DragEvent) => {
+			if (!carriesFiles(e)) return
+			e.preventDefault()
+			const files = Array.from(e.dataTransfer?.files ?? [])
+			const r = root.getBoundingClientRect()
+			const inside =
+				e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom
+			if (files.length === 0 || !inside) return
+			const at = this.local(e)
+			void (async () => {
+				try {
+					await this.importImageFiles(await readImageFiles(files), at)
+				} finally {
+					this.imports++
+				}
+			})()
+		}
 		root.addEventListener('pointerdown', down)
 		root.addEventListener('pointermove', move)
 		root.addEventListener('pointerup', up)
 		root.addEventListener('pointercancel', cancel)
 		root.addEventListener('contextmenu', menu)
 		root.addEventListener('wheel', wheel, { passive: false })
+		document.addEventListener('dragover', dragover)
+		document.addEventListener('drop', drop)
 		document.addEventListener('pointerdown', outside, true)
 		document.addEventListener('copy', copy)
 		document.addEventListener('cut', cut)
@@ -1770,6 +1965,8 @@ export class BoardGateway {
 			root.removeEventListener('pointercancel', cancel)
 			root.removeEventListener('contextmenu', menu)
 			root.removeEventListener('wheel', wheel)
+			document.removeEventListener('dragover', dragover)
+			document.removeEventListener('drop', drop)
 			document.removeEventListener('pointerdown', outside, true)
 			document.removeEventListener('copy', copy)
 			document.removeEventListener('cut', cut)

@@ -16,6 +16,9 @@ export interface MenuLabels {
 	/** The submenu of the recent files (spec `document-file`, `i18n`). */
 	openRecent: string
 	clearRecent: string
+	/** The title and the filter of the Import image dialog (spec `i18n`, `desktop-shell`). */
+	importImage: string
+	images: string
 	save: string
 	saveAs: string
 	close: string
@@ -58,6 +61,8 @@ export const LABELS: Record<'en' | 'fr', MenuLabels> = {
 		open: 'Open...',
 		openRecent: 'Open Recent',
 		clearRecent: 'Clear menu',
+		importImage: 'Import image',
+		images: 'Images',
 		save: 'Save',
 		saveAs: 'Save As...',
 		close: 'Close Window',
@@ -96,6 +101,8 @@ export const LABELS: Record<'en' | 'fr', MenuLabels> = {
 		open: 'Ouvrir…',
 		openRecent: 'Ouvrir un fichier récent',
 		clearRecent: 'Effacer le menu',
+		importImage: 'Importer une image',
+		images: 'Images',
 		save: 'Enregistrer',
 		saveAs: 'Enregistrer sous…',
 		close: 'Fermer la fenêtre',

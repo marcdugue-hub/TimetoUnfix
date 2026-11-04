@@ -402,6 +402,22 @@ impl Editor {
         }
     }
 
+    /// Forgets an asset that no shape of the document uses: the page calls it for an asset it just
+    /// added and could not decode, so that a refused file leaves no asset behind (image-import,
+    /// design D5). An asset a shape names is kept. Not an undo step.
+    pub fn discard_asset(&mut self, id: &str) {
+        if self
+            .doc
+            .shapes
+            .iter()
+            .any(|s| s.asset.as_deref() == Some(id))
+        {
+            return;
+        }
+        self.assets.remove(id);
+        self.doc.assets.retain(|a| a.id != id);
+    }
+
     pub fn asset(&self, id: &str) -> Option<&[u8]> {
         self.assets.get(id).map(Vec::as_slice)
     }
@@ -452,6 +468,7 @@ impl Editor {
                     | Input::Compose { .. }
                     | Input::Paste { .. }
                     | Input::ShowLegend { .. }
+                    | Input::PlaceImages { .. }
                     | Input::GroupUnits { .. }
                     | Input::UngroupUnits { .. }
             )
@@ -518,6 +535,17 @@ impl Editor {
             Input::ShowLegend { width, height, .. } => {
                 if matches!(self.gesture, Gesture::Idle) {
                     self.show_legend(width, height);
+                }
+            }
+            Input::PlaceImages {
+                width,
+                height,
+                at,
+                images,
+                ..
+            } => {
+                if matches!(self.gesture, Gesture::Idle) {
+                    self.place_images_at_view(width, height, at, &images);
                 }
             }
             Input::TextMeasured {
@@ -1600,6 +1628,9 @@ mod lifecycle;
 
 #[path = "editor_legend.rs"]
 mod legend_edit;
+
+#[path = "editor_image.rs"]
+mod image_edit;
 
 #[path = "editor_brush.rs"]
 mod brushing;

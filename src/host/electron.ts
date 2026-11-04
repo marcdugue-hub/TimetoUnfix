@@ -1,5 +1,5 @@
 import type { Language } from '../i18n'
-import type { HostAdapter, HostFile, SavedFile, SaveMode } from './index'
+import type { HostAdapter, HostFile, HostImage, SavedFile, SaveMode } from './index'
 
 /**
  * What the desktop shell's preload hands the page as `window.ttufx` (electron/preload.ts): exactly
@@ -10,6 +10,7 @@ import type { HostAdapter, HostFile, SavedFile, SaveMode } from './index'
 export interface TtufxApi {
 	locale(): string
 	openFile(): Promise<HostFile | null>
+	openImages(): Promise<HostImage[] | null>
 	saveFile(file: Pick<HostFile, 'name' | 'bytes'>, mode: SaveMode): Promise<SavedFile | null>
 	openInNewWindow(file: HostFile): Promise<'opened' | 'blocked'>
 	newWindow(): Promise<'opened' | 'blocked'>
@@ -39,6 +40,7 @@ export function electronHost(api: TtufxApi | undefined = window.ttufx): HostAdap
 	let initial: Promise<HostFile | null> | undefined
 	return {
 		openFile: () => api.openFile(),
+		openImages: () => api.openImages(),
 		saveFile: (file, mode) => api.saveFile(file, mode),
 		openInNewWindow: (file) => api.openInNewWindow(file),
 		newWindow: () => api.newWindow(),

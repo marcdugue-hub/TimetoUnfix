@@ -61,19 +61,23 @@ pub(super) fn member_box(member: &Shape, start: Rect, next: Rect, scale: Scale) 
     match definition(&member.kind).and_then(|d| d.resize) {
         // A star keeps its size as an avatar does: only its center follows the scale
         // (investment-stars, design D4).
-        Some(spec) if spec.keep_ratio.is_none() => {
+        Some(spec) if spec.keep_ratio.is_none() && !spec.keep_own_ratio => {
             scale_member(rect_of(member), start, next, scale, spec.min_w, spec.min_h)
         }
         _ => scale_fixed_center(rect_of(member), start, next, scale),
     }
 }
 
-/// The ratio, width over height, that the box of the kind keeps when it is resized: the field of
-/// its definition (investment-stars, design D3; teaming-options, design D3), never its key.
-fn kept_ratio(kind: &KindId) -> Option<f64> {
-    definition(kind)
-        .and_then(|d| d.resize)
-        .and_then(|spec| spec.keep_ratio)
+/// The ratio, width over height, that the box of the shape keeps when it is resized: the field of
+/// its definition (investment-stars, design D3; teaming-options, design D3), never its key, or,
+/// for a kind that keeps its own ratio, the one the box has when the gesture begins, which is the
+/// ratio of its picture (image-import, design D9).
+fn kept_ratio(snapshot: &Shape) -> Option<f64> {
+    let spec = definition(&snapshot.kind).and_then(|d| d.resize)?;
+    if spec.keep_own_ratio && snapshot.w > 0.0 && snapshot.h > 0.0 {
+        return Some(snapshot.w / snapshot.h);
+    }
+    spec.keep_ratio
 }
 
 /// A press on a handle. Nothing changes until the pointer has travelled `DRAG_DISTANCE`.
@@ -449,7 +453,7 @@ impl Editor {
         let limits = Limits {
             min_w,
             min_h: min_h.max(text_min),
-            ratio: kept_ratio(&r.snapshot.kind),
+            ratio: kept_ratio(&r.snapshot),
         };
         let (shift, alt, handle) = (r.mods.shift, r.mods.alt, r.handle);
         let kind = &r.snapshot.kind;
@@ -556,7 +560,7 @@ impl Editor {
         let limits = Limits {
             min_w,
             min_h: min_h.max(text_min),
-            ratio: kept_ratio(&r.snapshot.kind),
+            ratio: kept_ratio(&r.snapshot),
         };
         let (shift, alt, handle) = (r.mods.shift, r.mods.alt, r.handle);
         let (clamp, subtree, scale_on, kind) =

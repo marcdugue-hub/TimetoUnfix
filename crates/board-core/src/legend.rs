@@ -161,6 +161,7 @@ mod tests {
             text_fit: false,
             group: None,
             number: None,
+            asset: None,
         }
     }
 

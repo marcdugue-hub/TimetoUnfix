@@ -18,6 +18,7 @@ import {
 	type TeamSession,
 	type TextSession,
 } from './board/gateway'
+import { type ImageRefusal, refusalKey, refusalLine } from './board/image'
 import { CompositionPalette } from './CompositionPalette'
 import { exposeE2E, isE2E, isStarterRequested } from './e2e-hook'
 import { HelpDialog } from './help/HelpDialog'
@@ -57,6 +58,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	const [definitions, setDefinitions] = useState<readonly ShapeDef[]>([])
 	const [tool, setTool] = useState<string | null>(null)
 	const [alertCode, setAlertCode] = useState<Alert | null>(null)
+	const [imageRefusals, setImageRefusals] = useState<readonly ImageRefusal[]>([])
 	const [blockedWindow, setBlockedWindow] = useState<'document' | 'blank' | null>(null)
 	const [session, setSession] = useState<EditSession | null>(null)
 	const [avatar, setAvatar] = useState<AvatarSession | null>(null)
@@ -202,6 +204,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				setGuides(s.guides)
 				setTool(s.tool)
 				setAlertCode(s.alert)
+				setImageRefusals(s.imageRefusals)
 				setBlockedWindow(s.blockedWindow)
 				setSession(s.editing)
 				setAvatar(s.avatar)
@@ -253,8 +256,15 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				onSave={() => void gateway.current?.save()}
 				onSaveAs={() => void gateway.current?.save('saveAs')}
 				onProperties={openProperties}
+				onImportImage={() => void gateway.current?.importImages()}
 				propertiesButtonRef={propertiesButtonRef}
-				alert={alertCode ? t(`error.${alertCode}`) : null}
+				alert={
+					imageRefusals.length > 0
+						? imageRefusals.map((r) => refusalLine(r.name, t(refusalKey(r.reason)))).join('\n')
+						: alertCode
+							? t(`error.${alertCode}`)
+							: null
+				}
 				alertLink={
 					alertCode === 'windowBlocked'
 						? {

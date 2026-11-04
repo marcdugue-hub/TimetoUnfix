@@ -230,6 +230,13 @@ pub struct Shape {
     )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub number: Option<u32>,
+    /// The asset an image shows (image-import, design D1): the lowercase SHA-256 of the stored
+    /// bytes, written only when set, so that a document without an image is written exactly as
+    /// before and the format version stays 1. The model holds the string and no rule: the codec
+    /// writes the asset and the page draws it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub asset: Option<String>,
 }
 
 impl Shape {
@@ -424,6 +431,7 @@ mod tests {
             text_color: None,
             text_box: None,
             number: None,
+            asset: None,
             text_fit: false,
             group: None,
         }
@@ -1054,6 +1062,21 @@ mod tests {
         assert!(json.contains(r#""number":7"#), "{json}");
         let back: Shape = serde_json::from_str(&json).unwrap();
         assert_eq!(back.number, Some(7));
+    }
+
+    #[test]
+    fn an_asset_is_written_only_when_set_and_an_older_shape_reads_unchanged() {
+        let mut s = shape("a", "image", None);
+        assert!(!serde_json::to_string(&s).unwrap().contains("asset"));
+        s.asset = Some("ab12".to_owned());
+        let json = serde_json::to_string(&s).unwrap();
+        assert!(json.contains(r#""asset":"ab12""#), "{json}");
+        let back: Shape = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.asset.as_deref(), Some("ab12"));
+        let older: Shape =
+            serde_json::from_str(r#"{"id":"a","kind":"crewBar","x":0,"y":0,"w":10,"h":10}"#)
+                .unwrap();
+        assert_eq!(older.asset, None);
     }
 
     #[test]

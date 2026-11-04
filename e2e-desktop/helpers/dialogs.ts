@@ -29,8 +29,11 @@ export interface DialogCall {
 export interface Dialogs {
 	/** A temporary folder for the files of this test, removed with `dispose`. */
 	dir: string
-	/** The next Open dialog answers these paths (`null` cancels), one answer per call. */
-	answerOpen(...paths: (string | null)[]): Promise<void>
+	/**
+	 * The next Open dialog answers these paths (`null` cancels), one answer per call. An answer that
+	 * is a list chooses several files, as the Import image dialog allows.
+	 */
+	answerOpen(...paths: (string | string[] | null)[]): Promise<void>
 	/** The next Save dialog answers these paths (`null` cancels), one answer per call. */
 	answerSave(...paths: (string | null)[]): Promise<void>
 	/**
@@ -53,7 +56,7 @@ interface State {
 	open: DialogCall[]
 	save: DialogCall[]
 	message: MessageCall[]
-	openAnswers: (string | null)[]
+	openAnswers: (string | string[] | null)[]
 	saveAnswers: (string | null)[]
 	messageAnswers: number[]
 	/** The message boxes still waiting for an answer, in the order they were shown. */
@@ -121,7 +124,8 @@ export async function stubDialogs(app: ElectronApplication): Promise<Dialogs> {
 				state.open.push(describe(args))
 				write()
 				const answer = state.openAnswers.shift() ?? null
-				return { canceled: answer === null, filePaths: answer === null ? [] : [answer] }
+				const chosen = answer === null ? [] : Array.isArray(answer) ? answer : [answer]
+				return { canceled: answer === null, filePaths: chosen }
 			}
 			d.showSaveDialog = async (...args: unknown[]) => {
 				state.save.push(describe(args))

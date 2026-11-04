@@ -12,6 +12,8 @@ export interface ToolbarProps {
 	onSaveAs: () => void
 	/** Opens the Properties dialog of the document (spec `document-properties`). */
 	onProperties: () => void
+	/** Opens the chooser of the Import image command (spec `image-import`). */
+	onImportImage: () => void
 	/** The Properties button, which the page focuses again when the dialog closes. */
 	propertiesButtonRef?: React.Ref<HTMLButtonElement>
 	/** The message of a refused file or of a blocked window, if one is to be shown. */
@@ -53,6 +55,8 @@ const BAR: CSSProperties = {
 }
 
 const ALERT: CSSProperties = {
+	// One line for each file a refused import names.
+	whiteSpace: 'pre-line',
 	padding: '8px 12px',
 	background: '#fdecea',
 	color: '#611a15',
@@ -183,6 +187,7 @@ export function Toolbar({
 	onSave,
 	onSaveAs,
 	onProperties,
+	onImportImage,
 	propertiesButtonRef,
 	alert,
 	alertLink,
@@ -212,6 +217,7 @@ export function Toolbar({
 		'save-button': onSave,
 		'save-as-button': onSaveAs,
 		'properties-button': onProperties,
+		'import-image-button': onImportImage,
 	}
 	// The state and the setter of every switch of the Display group, by its test id.
 	const switches: Record<string, { on: boolean; set: (enabled: boolean) => void }> = {

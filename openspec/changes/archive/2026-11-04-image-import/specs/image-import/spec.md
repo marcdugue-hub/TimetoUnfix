@@ -1,0 +1,291 @@
+# Spec Delta
+
+## Purpose
+
+Lets the user put images of their own on the board: the Import image button and the drop of files bring JPEG, PNG and SVG pictures in as shapes that reference an asset of the document, with a size limit, the removal of metadata and the sanitizing of SVG so that a file from anywhere is safe to display.
+
+## ADDED Requirements
+
+### Requirement: The Import image button opens a chooser for images
+
+The system SHALL offer an Import image command as the last button of the File group (see `icon-toolbar`), icon only, with an accessible name and a tooltip in the language of the interface (see `i18n`). Pressing it SHALL ask the host for one or several image files and SHALL import those the host returns (see "An imported image is placed at the center of the view"). The chooser SHALL offer JPEG, PNG and SVG files (`.jpg`, `.jpeg`, `.png`, `.svg`) and SHALL allow the selection of several files at once. In the web build the host is a file input; in the desktop app it is the native open dialog of the shell (see `desktop-shell`), attached to the window that asked. A chooser that is canceled SHALL change nothing: no shape, no step, no alert, the selection and the camera as they were. The button SHALL end an open text edit session before it acts, as the other commands of the File group do, and SHALL be reachable and operable with the keyboard.
+
+#### Scenario: The button opens a chooser that offers images
+- **WHEN** the user presses the Import image button in the web build
+- **THEN** a file chooser opens that accepts several files and offers JPEG, PNG and SVG images
+
+#### Scenario: A canceled chooser changes nothing
+- **WHEN** the user selects a Crew bar, presses the Import image button and cancels the chooser
+- **THEN** the document holds the same shapes, the Crew bar is still selected, the history holds no new step and no alert is shown
+
+#### Scenario: The button works with the keyboard
+- **WHEN** the focus is on the Import image button and the user presses Enter
+- **THEN** the chooser opens
+
+### Requirement: Dropping image files on the board imports them
+
+The system SHALL import the files that the user drops on the board, by the same rules as the button: the same types, the same limits, the same refusals, the same size and cascade, and one undo step for the drop. The first image of a drop SHALL be centered on the point of the board under the pointer, and the others SHALL follow it as for the button. A drop that carries no file SHALL change nothing. A dropped file that is not a supported image SHALL be refused with the message of "Files that cannot be imported are refused", whatever its name, and a dropped `.ttufx` file SHALL NOT be opened. The drop SHALL work in the web build and in the desktop app, and the page SHALL NOT navigate to a dropped file.
+
+#### Scenario: Dropping a PNG places it under the pointer
+- **WHEN** the user drops one PNG file on the board at a given point
+- **THEN** one image is added, its center is the document point under the pointer within one hundredth of a document unit, and it is the only selected shape
+
+#### Scenario: Dropping several files cascades them
+- **WHEN** the user drops a PNG and a JPEG together on the board
+- **THEN** two images are added, the second 24 document units right and 24 below the first, and both are selected
+
+#### Scenario: Dropping a text file renamed png is refused
+- **WHEN** the user drops a text file named `notes.png` on the board
+- **THEN** no shape is added, an alert says that the file is not a supported image, and the history holds no new step
+
+#### Scenario: Dropping a document file does not open it
+- **WHEN** the user drops a `.ttufx` file on the board
+- **THEN** no window is opened, no shape is added, and an alert says that the file is not a supported image
+
+#### Scenario: A drop without a file changes nothing
+- **WHEN** the user drops a piece of text on the board
+- **THEN** no shape is added, no alert is shown and the history holds no new step
+
+### Requirement: An imported image is placed at the center of the view
+
+The system SHALL add, for each file imported by the button, one shape of the kind `image` showing the picture of the file. The first image SHALL be centered on the center of the visible board, at every camera position and zoom level, and the next ones SHALL follow it one after the other, each 24 document units to the right and 24 below the one before. The size of an image SHALL be the natural size of its picture in document units (one pixel is one unit; for an SVG, the size its `width` and `height` give, or its `viewBox`, or 300 by 150 when it gives none), reduced when its longer side is over 400 document units so that the longer side is 400 and the ratio of the picture is kept. A picture whose longer side is 400 or less SHALL NOT be enlarged. The imported images SHALL be selected after the import and nothing else, and the import SHALL be one undo step (see `undo-redo`).
+
+#### Scenario: The button imports a PNG
+- **WHEN** the user presses the Import image button and chooses a PNG of 200 by 100 pixels
+- **THEN** one image is added, 200 by 100, centered on the center of the view, and it is the only selected shape
+
+#### Scenario: The button imports a JPEG
+- **WHEN** the user presses the Import image button and chooses a JPEG of 300 by 200 pixels
+- **THEN** one image is added, 300 by 200, centered on the center of the view, and it is the only selected shape
+
+#### Scenario: The button imports an SVG
+- **WHEN** the user presses the Import image button and chooses an SVG whose `width` and `height` are 120 and 80
+- **THEN** one image is added, 120 by 80, centered on the center of the view, and it is the only selected shape
+
+#### Scenario: A large picture is reduced to a longer side of 400
+- **WHEN** the user imports a PNG of 800 by 400 pixels and then a PNG of 300 by 1200 pixels
+- **THEN** the first image is 400 by 200 and the second is 100 by 400, each with the ratio of its picture
+
+#### Scenario: A small picture is not enlarged
+- **WHEN** the user imports a PNG of 40 by 20 pixels
+- **THEN** the image is 40 by 20
+
+#### Scenario: An SVG without a size gets 300 by 150
+- **WHEN** the user imports an SVG that gives neither `width`, `height` nor `viewBox`
+- **THEN** the image is 300 by 150
+
+#### Scenario: The image is placed at the center of the view at any camera
+- **WHEN** the user pans the board, zooms to 50 percent, and imports a PNG
+- **THEN** the center of the image is the center of the visible board, within one hundredth of a document unit
+
+#### Scenario: Several files are placed one after another
+- **WHEN** the user chooses a PNG, a JPEG and an SVG in one import
+- **THEN** three images are added, the second 24 units right and 24 below the first and the third 24 right and 24 below the second, all three are selected, and the first is centered on the center of the view
+
+#### Scenario: An import clears the former selection
+- **WHEN** a Crew bar is selected and the user imports a PNG
+- **THEN** the image is the only selected shape
+
+### Requirement: An image is a shape that references an asset
+
+The system SHALL represent an imported picture as a shape of the kind `image` that holds the identity of one asset of the document (the SHA-256 of the stored bytes) and no picture of its own, and SHALL draw on its box the picture of that asset, whole, with the ratio of the box. The image SHALL carry no text: it does not open for text editing, and it has no label. It SHALL be hit on its whole surface and moved, selected, deleted, grouped, copied and aligned like any other shape. It SHALL be contained by the topmost container under its center, as a shape created there is (see `shape-lifecycle`), so that it follows the Turf, the Crew or the Base that holds it, and SHALL contain nothing.
+
+#### Scenario: The image shows its picture
+- **WHEN** the user imports a PNG
+- **THEN** the board draws the picture of the file in the box of the image, and the picture is loaded without an error
+
+#### Scenario: An image has no text
+- **WHEN** the user imports a PNG and double clicks the image
+- **THEN** no text edit session opens and the image still has no text
+
+#### Scenario: An image over a Turf follows it
+- **WHEN** a Turf lies at the center of the view, the user imports a PNG, and then drags the Turf 100 pixels to the right
+- **THEN** the image has the Turf as its parent and has moved 100 document units with it
+
+#### Scenario: An image outside every container has no parent
+- **WHEN** the user imports a PNG on an empty board
+- **THEN** the image has no parent
+
+#### Scenario: An image dragged off its Turf leaves it
+- **WHEN** an image belongs to a Turf and the user drags the image outside every container
+- **THEN** the image has no parent, and dragging the Turf no longer moves it
+
+#### Scenario: An image can be deleted
+- **WHEN** the user selects an imported image and presses Delete
+- **THEN** the image is gone from the document and from the drawing, and nothing is selected
+
+### Requirement: Files that cannot be imported are refused
+
+The system SHALL refuse a file that is larger than 20 MiB (20 971 520 bytes), a file that is not a JPEG, a PNG or an SVG image whatever its name or the media type the host gives it (the content decides), a file that is one of those types but cannot be read (a truncated or damaged image, a document that is not well-formed XML), and an SVG that the sanitizer cannot make safe (see "An SVG is sanitized and drawn through an image"). The system SHALL tell the user, in an alert in the window where they asked, in the interface language, one line per refused file, naming the file and the reason: too large, not a supported image that can be read, or a SVG that cannot be made safe. A refused file SHALL add no shape and no asset to the document. The other files of the same import SHALL be imported. An import in which every file is refused SHALL change nothing else: the document, its history, its selection and its camera. The alert SHALL go away when the user imports or opens a file with success.
+
+#### Scenario: A file over 20 MiB is refused
+- **WHEN** the user chooses a PNG of 20 MiB plus one byte
+- **THEN** no shape is added, an alert says that the file is too large, and the history holds no new step
+
+#### Scenario: A text file renamed png is refused
+- **WHEN** the user chooses a text file named `notes.png`
+- **THEN** no shape is added, an alert says that the file is not a supported image, and the history holds no new step
+
+#### Scenario: A GIF is refused
+- **WHEN** the user chooses a GIF file named `anim.gif`
+- **THEN** no shape is added and an alert says that the file is not a supported image
+
+#### Scenario: A truncated PNG is refused
+- **WHEN** the user chooses a PNG file cut after its first 20 bytes
+- **THEN** no shape is added and an alert says that the file is not a supported image
+
+#### Scenario: A PNG with a valid header and damaged pixels is refused
+- **WHEN** the user chooses a PNG whose header and chunks are well formed but whose compressed pixel data are damaged so that no browser can decode it
+- **THEN** no shape is added, an alert says that the file is not a supported image, and the history holds no new step
+
+#### Scenario: A JPEG saved with a PNG name is imported by its content
+- **WHEN** the user chooses a JPEG file named `photo.png`
+- **THEN** one image is added and its asset has the media type `image/jpeg`
+
+#### Scenario: A refused file does not stop the others
+- **WHEN** the user chooses a PNG and a text file named `notes.png` in one import
+- **THEN** one image is added, an alert names `notes.png`, and the import is one undo step
+
+#### Scenario: A refused import leaves the session untouched
+- **WHEN** a Crew bar is selected, the history holds a step, and the user chooses a text file named `notes.png`
+- **THEN** the Crew bar is still selected and undo still reverts the step
+
+#### Scenario: The alert goes away
+- **WHEN** the alert of a refused image is shown and the user imports a valid PNG
+- **THEN** the alert is no longer shown
+
+#### Scenario: A refusal is written in the language of the interface
+- **WHEN** the interface is in French and the user chooses a text file named `notes.png`
+- **THEN** the alert is written in French and names `notes.png`
+
+### Requirement: Metadata is stripped from every imported image
+
+The system SHALL remove the metadata of a JPEG and of a PNG when it imports them, always, with no setting to keep it. For a JPEG it SHALL remove the segments that carry metadata (the Exif and XMP segment, the comments and the other application segments) without decoding or re-encoding the picture, so that the pixels are exactly those of the file and the segments that the picture needs to be decoded and shown with its colors (the JFIF header, the color profile, the Adobe color transform) are kept. For a PNG it SHALL drop the ancillary chunks that carry text, Exif and a date (`tEXt`, `zTXt`, `iTXt`, `eXIf`, `tIME`) and keep every other chunk, so that the pixels are exactly those of the file. The stored asset SHALL be the stripped bytes, and the identity of the asset SHALL be computed from them. A file that holds no metadata SHALL be stored byte for byte. For an SVG the comments and the `metadata` element are removed by the sanitizer (see "An SVG is sanitized and drawn through an image"). The original file SHALL NOT be kept anywhere in the document or the session.
+
+#### Scenario: The Exif of a JPEG is gone from the saved asset
+- **WHEN** the user imports a JPEG that carries an Exif segment with a GPS position and a comment segment, saves, and reads the asset in the archive
+- **THEN** the asset holds no Exif or XMP segment and no comment, the GPS bytes of the file appear nowhere in it, and the compressed picture data are identical to those of the file
+
+#### Scenario: The text chunks of a PNG are gone from the saved asset
+- **WHEN** the user imports a PNG that carries a `tEXt`, an `eXIf` and a `tIME` chunk, saves, and reads the asset in the archive
+- **THEN** the asset holds none of these chunks, and its `IHDR`, `IDAT` and `IEND` chunks are identical to those of the file
+
+#### Scenario: The color profile of a JPEG is kept
+- **WHEN** the user imports a JPEG that carries a color profile segment and an Exif segment
+- **THEN** the stored asset keeps the color profile segment and drops the Exif segment
+
+#### Scenario: A file without metadata is stored as it is
+- **WHEN** the user imports a PNG that carries only its `IHDR`, `IDAT` and `IEND` chunks
+- **THEN** the stored asset is identical to the file, byte for byte
+
+#### Scenario: The same picture with and without metadata is one asset
+- **WHEN** the user imports a JPEG with an Exif segment and then the same JPEG without it
+- **THEN** the document holds two images and one asset
+
+#### Scenario: The picture is the same after the strip
+- **WHEN** the user imports a JPEG with an Exif segment
+- **THEN** the image is drawn, loaded without an error, with the size of the picture
+
+### Requirement: An SVG is sanitized and drawn through an image
+
+The system SHALL sanitize an SVG when it imports it, before it stores it, and the stored asset SHALL be the sanitized bytes. The sanitizer SHALL keep only elements and attributes of a list of drawing elements (shapes, paths, text, groups, gradients, patterns, clip paths, masks, filters, `defs`, `symbol`, `use`, `title`, `desc` and `style`), and SHALL remove: every `script` element; every attribute that starts with `on` (an event handler); every `foreignObject`, `iframe`, `object`, `embed`, `audio`, `video`, `canvas` and `a` element and every element it does not know; the `metadata` element and the comments; every `href` or `xlink:href` that points to anything but an element of the same document (`#id`) or to a `data:` URL of a PNG, JPEG, GIF or WebP picture; and every use of `javascript:` anywhere. An element whose reference is removed SHALL be removed. A `style` element or a `style` attribute that holds an `@import`, an `expression`, a `javascript:` or a `url(` that does not point to an element of the same document SHALL make the file refused, as SHALL a document type declaration with entities or any file that is not well-formed XML. A file that the sanitizer cannot make safe SHALL be refused (see "Files that cannot be imported are refused"). The system SHALL draw an SVG image as the picture of an `img`, from a blob URL, and SHALL NOT insert the markup of an SVG in the page, so that the SVG is drawn as a picture in which no script runs and no resource loads.
+
+#### Scenario: A script is removed
+- **WHEN** the user imports an SVG that holds a `script` element and a rectangle, saves, and reads the asset in the archive
+- **THEN** the image is added, the asset holds the rectangle and no `script`, and the text `script` appears nowhere in the asset
+
+#### Scenario: An event handler is removed
+- **WHEN** the user imports an SVG whose rectangle has `onload` and `onclick` attributes
+- **THEN** the image is added and the stored asset holds the rectangle and no attribute that starts with `on`
+
+#### Scenario: A foreignObject is removed
+- **WHEN** the user imports an SVG that holds a `foreignObject` with HTML inside it and a circle
+- **THEN** the image is added and the stored asset holds the circle and no `foreignObject`
+
+#### Scenario: An external reference is removed
+- **WHEN** the user imports an SVG that holds an `image` element whose `href` is a web address, a `use` element whose `xlink:href` is a web address, and a rectangle
+- **THEN** the image is added and the stored asset holds the rectangle, no web address, and neither of the two elements
+
+#### Scenario: A reference inside the document is kept
+- **WHEN** the user imports an SVG whose rectangle is filled with `url(#gradient)` and that defines that gradient
+- **THEN** the image is added and the stored asset still holds the gradient and the fill that names it
+
+#### Scenario: A javascript address is removed
+- **WHEN** the user imports an SVG whose `a` element has `href="javascript:alert(1)"`
+- **THEN** the stored asset holds no `javascript:` text
+
+#### Scenario: A style that loads an outside resource is refused
+- **WHEN** the user imports an SVG whose `style` element holds `@import url(https://example.com/a.css)`
+- **THEN** no shape is added and an alert says that the file cannot be made safe
+
+#### Scenario: A style attribute with an outside url is refused
+- **WHEN** the user imports an SVG with `style="fill:url(https://example.com/p.svg#a)"`
+- **THEN** no shape is added and an alert says that the file cannot be made safe
+
+#### Scenario: A document type with entities is refused
+- **WHEN** the user imports an SVG that declares an entity in a document type
+- **THEN** no shape is added and an alert says that the file cannot be made safe
+
+#### Scenario: The comments and the metadata are removed
+- **WHEN** the user imports an SVG with a comment and a `metadata` element that names an author
+- **THEN** the stored asset holds neither the comment nor the author
+
+#### Scenario: An SVG is drawn as a picture
+- **WHEN** the user imports an SVG with a rectangle
+- **THEN** the board draws it as the picture of an image element, the page holds no `svg` element of the file and no `script` element, and the picture is loaded without an error
+
+#### Scenario: A script of the original file never runs
+- **WHEN** the user imports an SVG whose script would set a flag on the page
+- **THEN** the flag is not set at any time
+
+### Requirement: The same bytes are one asset
+
+The system SHALL store identical bytes once: importing a file whose stored bytes (after the strip or the sanitizing) are those of an asset the document already holds SHALL add an image that names that asset and SHALL NOT add a second asset. Two images of one asset SHALL be two shapes that move, resize and delete independently.
+
+#### Scenario: The same file twice is one asset
+- **WHEN** the user imports the same PNG file twice
+- **THEN** the document holds two images and one asset, and they name the same identity
+
+#### Scenario: Two different files are two assets
+- **WHEN** the user imports two different PNG files
+- **THEN** the document holds two images and two assets
+
+#### Scenario: Two images of one asset are independent
+- **WHEN** the user imports the same PNG twice and deletes one of the images
+- **THEN** the other image is still there and still shows its picture
+
+### Requirement: Copy, paste and duplicate keep the image
+
+The system SHALL keep the asset of an image when the image is copied, cut, pasted or duplicated (see `clipboard`): the new image names the same asset, has the size and the ratio of the copied one, and is a shape of its own that adds no second asset to the document. A pasted image SHALL take its parent by the rules of "Pasting shapes" in `clipboard`. A fragment pasted into a window whose document does not hold the asset of an image SHALL drop that image silently: the clipboard text names the asset and does not carry its bytes, so a document that lacks the asset cannot show the image. The other shapes of the same fragment SHALL be pasted as usual, and a fragment that holds nothing but images whose asset is missing SHALL change nothing: no shape added, the selection kept, no undo step and no alert. The refusal SHALL NOT clear the clipboard.
+
+#### Scenario: Pasting an image in the same document
+- **WHEN** the user imports a PNG, copies the image and pastes it
+- **THEN** the document holds two images and one asset, and the new image has the size of the first and shows the same picture
+
+#### Scenario: Duplicating an image
+- **WHEN** the user imports a PNG and presses the duplicate shortcut
+- **THEN** the document holds two images and one asset, and the duplicate is the only selected shape
+
+#### Scenario: Cutting and pasting an image
+- **WHEN** the user imports a PNG, cuts it and pastes it
+- **THEN** the document holds one image, it shows the picture, and the document holds one asset
+
+#### Scenario: Pasting an image after deleting it
+- **WHEN** the user imports a PNG, copies it, deletes it and pastes
+- **THEN** the document holds one image that shows the picture
+
+#### Scenario: An image is pasted into another window without its asset
+- **WHEN** the user imports a PNG, copies the image, and pastes it into another window whose document has no such asset
+- **THEN** no shape is added in the other window, its selection and history are unchanged, and no alert is shown
+
+#### Scenario: The other shapes of a fragment are still pasted
+- **WHEN** the user copies a Crew bar and an image together and pastes them into another window whose document has no such asset
+- **THEN** the Crew bar is added, the image is not, and the paste is one undo step
+
+#### Scenario: An image is pasted into a window that holds the same asset
+- **WHEN** the user imports the same PNG in two windows, copies the image in the first and pastes it in the second
+- **THEN** the second window holds two images and one asset
+
+#### Scenario: A pasted image belongs to the Turf under its center
+- **WHEN** the user copies an image and pastes it with the pointer over a Turf
+- **THEN** the new image has that Turf as its parent

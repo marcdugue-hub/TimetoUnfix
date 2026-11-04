@@ -32,6 +32,7 @@ fn shape(id: &str, kind: &str, parent: Option<&str>, x: f64, y: f64) -> Shape {
         text_color: None,
         text_box: None,
         number: None,
+        asset: None,
         text_fit: false,
         group: None,
     }
@@ -66,10 +67,20 @@ fn sha256_hex(bytes: &[u8]) -> String {
 
 const PNG: &[u8] = b"\x89PNG\r\n\x1a\nnot really an image";
 
-/// A document that declares one PNG asset, and its bytes.
+/// An image of the given asset.
+fn image(id: &str, asset: &str, x: f64) -> Shape {
+    let mut s = shape(id, "image", None, x, 5.0);
+    s.asset = Some(asset.to_owned());
+    s
+}
+
+/// A document that declares one PNG asset that an image uses, and its bytes. The codec writes the
+/// assets that a shape names and no other (image-import, design D7).
 fn with_asset() -> (Document, BTreeMap<String, Vec<u8>>, String) {
     let id = sha256_hex(PNG);
     let mut doc = sample();
+    doc.shapes.push(image("image-2", &id, 300.0));
+    doc.next_id = 3;
     doc.assets.push(AssetRef {
         id: id.clone(),
         mime: "image/png".to_owned(),
@@ -146,6 +157,7 @@ fn assets_come_after_the_readme_in_ascending_id_order() {
     let (mut doc, mut bytes, first) = with_asset();
     let other = b"<svg xmlns='http://www.w3.org/2000/svg'/>".to_vec();
     let other_id = sha256_hex(&other);
+    doc.shapes.push(image("image-3", &other_id, 400.0));
     doc.assets.push(AssetRef {
         id: other_id.clone(),
         mime: "image/svg+xml".to_owned(),
@@ -666,6 +678,84 @@ fn a_document_with_no_asset_has_no_assets_folder() {
 }
 
 #[test]
+fn an_asset_that_no_shape_names_is_not_written_or_declared() {
+    // The document declares the asset and holds its bytes, but no shape uses it: an image that
+    // was deleted, or whose import was undone.
+    let (mut doc, bytes, _) = with_asset();
+    doc.shapes.retain(|s| s.kind.as_str() != "image");
+    let file = encode(&doc, &bytes, T1, APP).unwrap();
+    assert!(names(&file).iter().all(|n| !n.starts_with("assets/")));
+    let json: serde_json::Value = serde_json::from_slice(&entry(&file, "document.json")).unwrap();
+    assert_eq!(json["assets"], serde_json::json!([]));
+    let opened = decode(&file).unwrap();
+    assert!(opened.assets.is_empty() && opened.document.assets.is_empty());
+}
+
+#[test]
+fn an_unused_asset_needs_no_bytes_to_save() {
+    let (mut doc, _, _) = with_asset();
+    doc.shapes.retain(|s| s.kind.as_str() != "image");
+    assert!(encode(&doc, &BTreeMap::new(), T1, APP).is_ok());
+}
+
+#[test]
+fn two_images_of_one_asset_are_one_entry_and_one_declaration() {
+    let (mut doc, bytes, id) = with_asset();
+    doc.shapes.push(image("image-3", &id, 500.0));
+    let file = encode(&doc, &bytes, T1, APP).unwrap();
+    let listed: Vec<String> = names(&file)
+        .into_iter()
+        .filter(|n| n.starts_with("assets/"))
+        .collect();
+    assert_eq!(listed, [format!("assets/{id}.png")]);
+    let json: serde_json::Value = serde_json::from_slice(&entry(&file, "document.json")).unwrap();
+    assert_eq!(json["assets"].as_array().unwrap().len(), 1);
+    let named: Vec<&str> = json["shapes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|s| s["asset"].as_str())
+        .collect();
+    assert_eq!(named, [id.as_str(), id.as_str()]);
+    let opened = decode(&file).unwrap();
+    assert_eq!(opened.document.shapes.len(), doc.shapes.len());
+}
+
+#[test]
+fn the_asset_field_is_written_for_an_image_only_and_a_save_is_repeatable() {
+    let (doc, bytes, id) = with_asset();
+    let file = encode(&doc, &bytes, T1, APP).unwrap();
+    let json: serde_json::Value = serde_json::from_slice(&entry(&file, "document.json")).unwrap();
+    for s in json["shapes"].as_array().unwrap() {
+        assert_eq!(s.get("asset").is_some(), s["kind"] == "image", "{s}");
+    }
+    let shapes = json["shapes"].as_array().unwrap();
+    let image = shapes.iter().find(|s| s["kind"] == "image").unwrap();
+    assert_eq!(image["asset"], id.as_str());
+    for absent in ["text", "fill", "avatar", "number"] {
+        assert!(image.get(absent).is_none(), "{absent}");
+    }
+    assert_eq!(file, encode(&doc, &bytes, T1, APP).unwrap());
+    assert_eq!(manifest(&file)["formatVersion"], 1);
+}
+
+#[test]
+fn a_document_without_an_image_writes_no_asset_field() {
+    let text = String::from_utf8(entry(&save(&sample()), "document.json")).unwrap();
+    assert!(!text.contains("asset\""), "{text}");
+}
+
+#[test]
+fn encoding_an_image_whose_asset_is_not_declared_fails() {
+    let mut doc = sample();
+    doc.shapes.push(image("image-2", "ab12", 0.0));
+    assert_eq!(
+        encode(&doc, &BTreeMap::new(), T1, APP),
+        Err(EncodeError::MissingAsset("ab12".to_owned()))
+    );
+}
+
+#[test]
 fn encoding_a_declared_asset_without_bytes_fails() {
     let (doc, _, id) = with_asset();
     assert_eq!(
@@ -765,6 +855,29 @@ fn a_declared_asset_that_is_missing_is_invalid() {
         ("document.json", &document_json(&doc)),
     ]);
     assert_eq!(decode(&file), Err(OpenError::InvalidFile));
+}
+
+#[test]
+fn an_image_that_names_an_undeclared_asset_is_invalid() {
+    let mut doc = sample();
+    doc.shapes.push(image("image-2", &sha256_hex(PNG), 0.0));
+    let file = archive(&[
+        ("manifest.json", &manifest_json(1)),
+        ("document.json", &document_json(&doc)),
+    ]);
+    assert_eq!(decode(&file), Err(OpenError::InvalidFile));
+}
+
+#[test]
+fn an_asset_named_by_a_shape_that_is_not_an_image_is_ignored() {
+    let mut doc = sample();
+    doc.shapes[1].asset = Some("ab12".to_owned());
+    let opened = decode(&archive(&[
+        ("manifest.json", &manifest_json(1)),
+        ("document.json", &document_json(&doc)),
+    ]))
+    .unwrap();
+    assert_eq!(opened.document.shapes[1].asset, None);
 }
 
 #[test]

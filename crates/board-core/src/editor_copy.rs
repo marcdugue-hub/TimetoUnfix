@@ -197,6 +197,28 @@ impl Editor {
             })
     }
 
+    /// The fragment without the images whose asset the session does not hold (image-import,
+    /// design D8): the clipboard text names the asset and carries no bytes, so a document that
+    /// lacks it cannot show the picture. The image contains nothing, so no other shape has it as a
+    /// parent; a group left with one child is dissolved with the paste.
+    fn without_missing_assets(&self, fragment: &Fragment) -> Fragment {
+        let shapes = fragment
+            .shapes
+            .iter()
+            .filter(|s| {
+                !definition(&s.kind).is_some_and(|d| d.image.is_some())
+                    || s.asset
+                        .as_ref()
+                        .is_some_and(|a| self.assets.contains_key(a))
+            })
+            .cloned()
+            .collect();
+        Fragment {
+            shapes,
+            groups: fragment.groups.clone(),
+        }
+    }
+
     /// The fragment without the shapes of a unique kind that the document already holds. The
     /// shapes of a unique kind in the fragment itself are kept once, so that a hand-made fragment
     /// with two legends adds at most one.
@@ -261,6 +283,9 @@ impl Editor {
         // issued for it (spec `clipboard`, legend design D9). The unique kinds contain nothing,
         // so no other shape of the fragment has one as its parent.
         let fragment = &self.without_second_unique(fragment);
+        // An image whose asset the session lacks is dropped in the same way and silently
+        // (image-import, design D8).
+        let fragment = &self.without_missing_assets(fragment);
         if fragment.shapes.is_empty() {
             return None;
         }

@@ -53,6 +53,7 @@ impl Editor {
             text_fit: false,
             group: None,
             number: def.numbered.then(|| self.next_number(kind)),
+            asset: None,
         };
         if is_base(&shape) && self.doc.settings.non_overlap {
             // Only a Base is subject to the rule. The place found is the place recorded, so redo

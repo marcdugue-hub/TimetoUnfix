@@ -227,6 +227,7 @@ mod tests {
             text_color: None,
             text_box: None,
             number: None,
+            asset: None,
             text_fit: false,
             group: None,
         }
