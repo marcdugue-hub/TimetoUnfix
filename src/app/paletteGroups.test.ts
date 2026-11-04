@@ -66,7 +66,7 @@ describe('The palette groups', () => {
 		const groups = paletteGroups(kinds)
 		const facilitation = groups.find((g) => g.key === 'facilitation')
 		expect(facilitation?.tiles.map((t) => t.key)).toEqual(['postIt', 'text'])
-		expect(facilitation?.commands).toEqual(['legend', 'cards'])
+		expect(facilitation?.commands).toEqual(['legend', 'cards', 'importImage'])
 		// No other group holds a command.
 		for (const group of groups.filter((g) => g.key !== 'facilitation')) {
 			expect(group.commands, group.key).toEqual([])
