@@ -38,10 +38,10 @@ describe('The key a menu command stands for', () => {
 		}
 	})
 
-	it('presses Shift and the accelerator key with E for Export', () => {
-		expect(keyFor('export', 'darwin')).toEqual({ keyCode: 'E', modifiers: ['meta', 'shift'] })
+	it('presses Shift and the accelerator key with X for Export', () => {
+		expect(keyFor('export', 'darwin')).toEqual({ keyCode: 'X', modifiers: ['meta', 'shift'] })
 		for (const platform of ['win32', 'linux'] as const)
-			expect(keyFor('export', platform)).toEqual({ keyCode: 'E', modifiers: ['control', 'shift'] })
+			expect(keyFor('export', platform)).toEqual({ keyCode: 'X', modifiers: ['control', 'shift'] })
 	})
 
 	it('presses the question mark with no modifier for Help', () => {

@@ -2029,11 +2029,10 @@ export class BoardGateway {
 				{ key: k, accel: mods.accel, shift: e.shiftKey, alt: e.altKey, ctrl: e.ctrlKey },
 				PLATFORM,
 			)
-			// Export is the command of its button, from the keyboard. A text that is open owns the key
-			// when it acts on it (Cmd/Ctrl+Shift+E also centers a text): the button and the menu are the
-			// way to export while a text is open. The browser never acts on the key (design D8).
+			// Export is the command of its button, from the keyboard. Cmd/Ctrl+Shift+X is no shortcut of
+			// the text editor, so it works in an open text too (the gateway ends the edit first, as Save
+			// does). The browser never acts on the key (design D8).
 			if (command === 'export') {
-				if (this.editing() !== null && e.defaultPrevented) return
 				e.preventDefault()
 				if (!e.repeat) this.exportOpener?.()
 				return

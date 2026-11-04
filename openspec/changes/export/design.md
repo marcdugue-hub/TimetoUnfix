@@ -76,9 +76,9 @@ The system font is not embedded. A text with no `font` keeps the stack `system-u
 
 `saveExport(file: { name: string; bytes: Uint8Array }, format: 'svg' | 'png'): Promise<SavedFile | null>` follows `saveFile` and `openImages` (decision 0018): the page gives a name and bytes; the answer is the name written or `null` on cancel; it rejects when the file cannot be written. Web: a download of a `Blob` of the right type, under the name given. Desktop: a new preload entry `saveExport` and a handler in `electron/handlers.ts` / `ipc.ts` that checks the sender, the format (`svg` or `png`), the name (a file name alone, no separator), the bytes (a `Uint8Array` of at most 512 MiB), then `dialog.showSaveDialog` on the window that asked, with one filter, the extension added if missing, and an atomic write like `saveFile`. It touches none of the window's file, the recent files or the title. `src/host/electron.ts` wraps it; the web test bench keeps working. The page never sees a path.
 
-### D8. The menu entry presses a key; the key is Cmd/Ctrl+Shift+E
+### D8. The menu entry presses a key; the key is Cmd/Ctrl+Shift+X 
 
-Every menu entry that stands for a page command sends its key to the focused window, so the command has one path (`desktop-shell`, "The File menu starts a new document"). The Export entry does the same: `export` joins the table of `electron/keys.ts` (Cmd/Ctrl+Shift+E), `electron/menu-template.ts` adds the entry after Save As with the accelerator shown and not registered, `electron/labels.ts` gets the two labels. The page binds the same key in `src/app/board/key-bindings.ts`, handled by the gateway like Save As. The key is therefore also a shortcut in the web build, and a row of the Shortcuts tab of the Help dialog (`help-dialog`, one extra row in the Files group; the table is checked against the bindings by a test). The alternative, a new message from the shell to the page, would need a subscription in the preload and the adapter for one command; the key already works.
+Every menu entry that stands for a page command sends its key to the focused window, so the command has one path (`desktop-shell`, "The File menu starts a new document"). The Export entry does the same: `export` joins the table of `electron/keys.ts` (Cmd/Ctrl+Shift+X), `electron/menu-template.ts` adds the entry after Save As with the accelerator shown and not registered, `electron/labels.ts` gets the two labels. The page binds the same key in `src/app/board/key-bindings.ts`, handled by the gateway like Save As. The key is therefore also a shortcut in the web build, and a row of the Shortcuts tab of the Help dialog (`help-dialog`, one extra row in the Files group; the table is checked against the bindings by a test). The alternative, a new message from the shell to the page, would need a subscription in the preload and the adapter for one command; the key already works.
 
 The shell does not know whether the document is empty, so the menu entry is always enabled, and the page ignores the key on an empty document. Recorded in the spec.
 
@@ -123,7 +123,7 @@ No migration: the `export` field is optional and absent in every existing file; 
 
 ## Decisions taken in this proposal (to review)
 
-1. Format starts at SVG. 2. Rotated outline, text areas and shadows counted; the stroke is covered by the margin. 3. Refuse (not reduce) an oversize PNG, in the dialog. 4. The system font is not embedded. 5. The menu entry is always enabled and its key, Cmd/Ctrl+Shift+E, is a documented shortcut. 6. Choices do not mark the document modified. 7. The PNG goes through an image of the SVG, with a layered fallback only if the spike shows the CSP blocks the pictures. 8. `icon-toolbar` and `help-dialog` change too (the brief's list did not name them, but the button and the shortcut row need them).
+1. Format starts at SVG. 2. Rotated outline, text areas and shadows counted; the stroke is covered by the margin. 3. Refuse (not reduce) an oversize PNG, in the dialog. 4. The system font is not embedded. 5. The menu entry is always enabled and its key, Cmd/Ctrl+Shift+X, is a documented shortcut. 6. Choices do not mark the document modified. 7. The PNG goes through an image of the SVG, with a layered fallback only if the spike shows the CSP blocks the pictures. 8. `icon-toolbar` and `help-dialog` change too (the brief's list did not name them, but the button and the shortcut row need them).
 
 ## Decisions at apply
 
@@ -145,10 +145,7 @@ What the build showed, and the choices made without the owner (nobody could answ
    the `foreignObject` is replaced. A font embedded in the SVG layer is read by the canvas on the desktop too (checked
    with Lora under the policy). The first draw can meet a face still being decoded: each PNG is drawn twice, with a frame
    between, on a clean canvas.
-4. **The export key and an open text.** Cmd/Ctrl+Shift+E is also the center alignment of an open text (`text-style`,
-   rich-text tests). While a text is open the text takes the key and the dialog does not open; the button always works.
-   The menu entry presses the same key, so with a text open it would center the text: end the edit first (Escape) or use
-   the button. A different key, or a menu path that does not go through the keyboard, would fix it; the owner decides.
+4. **The export key is Cmd/Ctrl+Shift+X, not Shift+E.** The proposal chose Cmd/Ctrl+Shift+E, which is the center alignment of an open text (`text-style`, `rich-text` tests): the menu entry, which presses the key, would have centered the text instead of exporting. X was chosen because no shortcut of the editor (`src/app/text/*`: Mod+B, I, U, Mod+Shift+L, E, R, J, Mod+Shift+8, Mod+Alt+1 to 3, the undo keys and the ProseMirror base keymap), no shortcut of the page (`key-bindings.ts`: N, O, S, Shift+S, Z, Y, Shift+Z, D, G, Shift+G, A) and no menu accelerator of `electron/keys.ts` uses it, on macOS and on Windows and Linux; it is the X of eXport, and it needs no Alt (dead keys on macOS). The key works while a text is open: the gateway ends the edit first, as Save does. The proposal, D8 and the specs were rewritten with X.
 5. **Records the choices only once the host wrote the file.** A canceled native dialog and a failed write leave the
    document as it was. The record is a setting (no history, no modified mark): the Export button is the only place that
    writes it.

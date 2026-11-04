@@ -269,7 +269,7 @@ test.describe('The Shortcuts tab lists the commands in groups', () => {
 		expect(ids).toEqual(['new', 'open', 'save', 'save-as', 'export'])
 		const accelerator = (await isMac(page)) ? 'Cmd' : 'Ctrl'
 		await expect(page.getByTestId('help-shortcut-export').locator('dd')).toHaveText(
-			`Shift+${accelerator}+E`,
+			`Shift+${accelerator}+X`,
 		)
 		await expect(page.getByTestId('help-shortcut-export').locator('dt')).toHaveText('Export')
 	})

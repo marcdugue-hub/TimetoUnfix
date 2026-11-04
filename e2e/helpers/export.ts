@@ -44,9 +44,9 @@ export async function openExport(page: Page): Promise<void> {
 	await exportDialog(page).waitFor()
 }
 
-/** The shortcut that exports: Cmd+Shift+E on macOS, Ctrl+Shift+E elsewhere. */
+/** The shortcut that exports: Cmd+Shift+X on macOS, Ctrl+Shift+X elsewhere. */
 export async function exportShortcut(page: Page): Promise<void> {
-	await page.keyboard.press(`${(await isMac(page)) ? 'Meta' : 'Control'}+Shift+e`)
+	await page.keyboard.press(`${(await isMac(page)) ? 'Meta' : 'Control'}+Shift+x`)
 }
 
 /** Sets the controls of the open dialog to the given choices (only what the given choices name). */

@@ -30,7 +30,7 @@ Opening a document that is already open brings its window to the front instead o
 
 ## Export
 
-The Export button of the top bar (or Cmd/Ctrl+Shift+E, or File, Export in the desktop app) takes the
+The Export button of the top bar (or Cmd/Ctrl+Shift+X, or File, Export in the desktop app) takes the
 whole drawing out as a picture for a slide, a document or a chat. The dialog offers:
 
 - **SVG**: a self-contained file. The bundled fonts the texts use are embedded, the images are embedded, the
@@ -43,7 +43,7 @@ whole drawing out as a picture for a slide, a document or a chat. The dialog off
   document, with no undo step and no modified mark: they reach the file the next time you save.
 
 The file holds the shapes only (no selection, handle, guide or toolbar), with a margin of 32 units. Exporting a
-selection, a frame or a PDF is not offered. While a text is open the key belongs to the text (it centers it): use the button.
+selection, a frame or a PDF is not offered.
 
 ## Unsigned builds
 

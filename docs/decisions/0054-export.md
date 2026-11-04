@@ -17,7 +17,7 @@ application reads. The product intent lists the export, with SVG and PNG first.
    (`Scene.exportParts`, in paint order) and rewrites the copy: it draws no kind of its own, so a kind added to the
    table (the cards) is exported with no change. The box is measured on the drawn groups (`getBBox` and the turn of the
    shape), plus the shadow extent of the shared filter (18 units, constants in `board/shadow.ts`) and a margin of 32.
-2. **The dialog and the choices.** An Export button after Import image, Cmd/Ctrl+Shift+E and a File menu entry open a
+2. **The dialog and the choices.** An Export button after Import image, Cmd/Ctrl+Shift+X and a File menu entry open a
    modal dialog: format (SVG, PNG), scale (x1, x2, x4, PNG only, x2), Background (on) and Grid (the grid setting of the
    moment). The choices are the optional `export` field of `document.json` (four members, the version stays 1), read
    leniently (anything but four members of the right value reads as no choice), written only when a confirmed export
@@ -35,9 +35,7 @@ application reads. The product intent lists the export, with SVG and PNG first.
    downloads, the shell shows the native save dialog of the window (one filter, the extension added, an atomic write,
    at most 512 MiB, the sender and the arguments checked) and touches neither the file of the window, the recent files nor
    the title. The page never sees a path.
-6. **The key.** Cmd/Ctrl+Shift+E is the same combination as the center alignment of an open text: while a text is open
-   the text keeps it and only the button exports (and the menu entry, which presses the key, would center the text). To
-   be settled by the owner.
+6. **The key is Cmd/Ctrl+Shift+X.** It is no shortcut of the text editor (the editor holds Mod+B, I, U, Z, Y, A, Mod+Shift+Z, L, E, R, J and 8 and Mod+Alt+1 to 3), of the board (N, O, S, Shift+S, Z, Y, D, G, Shift+G, A) or of the shell menu, so the key and the File menu entry, which presses it, open the dialog also while a text is open. Cmd/Ctrl+Shift+E was the first choice and is the center alignment of a text. No Alt+letter (dead keys on macOS).
 7. **No new dependency, no widening of the policy.** The button's pictogram is Lucide `image-down` (ISC). The one-row
    width of the top bar moves from 620 to 660 pixels (measured 646).
 

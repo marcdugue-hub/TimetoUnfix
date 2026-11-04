@@ -90,7 +90,7 @@ describe('The application menu', () => {
 		expect(ids[ids.indexOf('saveAs') + 1]).toBe('export')
 		const entry = byId(build()).get('export')
 		expect(entry?.label).toBe('Export')
-		expect(entry?.accelerator).toBe('Shift+CmdOrCtrl+E')
+		expect(entry?.accelerator).toBe('Shift+CmdOrCtrl+X')
 		expect(entry?.registerAccelerator).toBe(false)
 	})
 

@@ -35,4 +35,4 @@ interface really applies to it.
 
 #### Scenario: The Files group has a row for export
 - **WHEN** the Help dialog is open on the Shortcuts tab
-- **THEN** the Files group holds the rows new, open, save, save as and export, in that order, and the export row shows Cmd+Shift+E on macOS and Ctrl+Shift+E on another system
+- **THEN** the Files group holds the rows new, open, save, save as and export, in that order, and the export row shows Cmd+Shift+X on macOS and Ctrl+Shift+X on another system

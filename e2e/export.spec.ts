@@ -62,7 +62,7 @@ test.describe('The Export button opens the Export dialog', () => {
 		// A listener added after the page's own sees whether the page kept the browser from acting.
 		await page.evaluate(() => {
 			window.addEventListener('keydown', (e) => {
-				if (e.shiftKey && e.key.toLowerCase() === 'e') {
+				if (e.shiftKey && e.key.toLowerCase() === 'x') {
 					;(window as unknown as { __prevented: boolean }).__prevented = e.defaultPrevented
 				}
 			})
@@ -172,17 +172,18 @@ test.describe('The Export button opens the Export dialog', () => {
 		await expect(exportDialog(page)).toBeVisible()
 	})
 
-	test('The key belongs to an open text, which it centers', async ({ page }) => {
-		// Cmd/Ctrl+Shift+E is also the shortcut of the center alignment of a text (`text-style`): while
-		// a text is open the text takes it, and the button and the menu are the way to export.
+	test('The key works while a text is open', async ({ page }) => {
+		// The key is no shortcut of the text editor (Cmd/Ctrl+Shift+X): it ends the edit and opens
+		// the dialog, and the text is kept.
 		await seed(page, { shapes: [postIt('P', 100, 100, 200, 200)] })
 		const at = await toScreen(page, { x: 200, y: 200 })
 		await page.mouse.dblclick(at.x, at.y)
 		expect(await editingId(page)).toBe('P')
 		await page.keyboard.type('Alpha')
 		await exportShortcut(page)
-		await expect(exportDialog(page)).toHaveCount(0)
-		expect(await editingId(page)).toBe('P')
+		await expect(exportDialog(page)).toBeVisible()
+		expect(await editingId(page)).toBeNull()
+		expect((await readShapes(page))[0]?.text).toContain('Alpha')
 	})
 
 	test('Opening the dialog leaves the selection and the camera as they are', async ({ page }) => {

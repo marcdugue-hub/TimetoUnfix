@@ -49,7 +49,7 @@ export function keyFor(command: Command, platform: NodeJS.Platform): KeyPress {
 		case 'saveAs':
 			return { keyCode: 'S', modifiers: [accel, 'shift'] }
 		case 'export':
-			return { keyCode: 'E', modifiers: [accel, 'shift'] }
+			return { keyCode: 'X', modifiers: [accel, 'shift'] }
 		case 'open':
 			return { keyCode: 'O', modifiers: [accel] }
 		case 'help':

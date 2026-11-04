@@ -40,7 +40,7 @@ The system SHALL show, for an export (see `export`), the native save dialog of t
 
 ### Requirement: The File menu opens the Export dialog
 
-The system SHALL put an **Export** command in the File menu of the desktop app, immediately after Save As, with the accelerator `CmdOrCtrl+Shift+E` shown and not registered, in the pattern of the other commands (`electron/menu-template.ts`, with its test): the key goes to the page of the focused window, whose own handler opens the dialog, so the command has one path and never opens two dialogs. Choosing the entry with the mouse SHALL press its key in the focused window. The entry SHALL be written "Export" in English and "Exporter" in French, with the same rule of language as the rest of the menu. The shell has no knowledge of the content of the document, so the entry stays enabled whatever the document holds; on an empty document the page SHALL ignore the key (see `export`). Choosing it SHALL open no application window, SHALL change nothing in the document, the selection or the history, and SHALL add no undo step.
+The system SHALL put an **Export** command in the File menu of the desktop app, immediately after Save As, with the accelerator `CmdOrCtrl+Shift+X` shown and not registered, in the pattern of the other commands (`electron/menu-template.ts`, with its test): the key goes to the page of the focused window, whose own handler opens the dialog, so the command has one path and never opens two dialogs. Choosing the entry with the mouse SHALL press its key in the focused window. The entry SHALL be written "Export" in English and "Exporter" in French, with the same rule of language as the rest of the menu. The shell has no knowledge of the content of the document, so the entry stays enabled whatever the document holds; on an empty document the page SHALL ignore the key (see `export`). Choosing it SHALL open no application window, SHALL change nothing in the document, the selection or the history, and SHALL add no undo step.
 
 #### Scenario: Export from the File menu opens the dialog
 - **WHEN** in the desktop app a window holds a Crew bar and the user chooses Export in the File menu
@@ -48,7 +48,7 @@ The system SHALL put an **Export** command in the File menu of the desktop app, 
 
 #### Scenario: The File menu shows Export after Save As
 - **WHEN** the application menu is read
-- **THEN** the item that follows Save As in the File menu is Export, it shows `CmdOrCtrl+Shift+E`, and it does not register its accelerator
+- **THEN** the item that follows Save As in the File menu is Export, it shows `CmdOrCtrl+Shift+X`, and it does not register its accelerator
 
 #### Scenario: The French File menu names Export
 - **WHEN** the application starts on a host whose locale is French

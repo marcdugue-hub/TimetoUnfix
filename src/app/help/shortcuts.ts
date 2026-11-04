@@ -221,7 +221,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
 				id: 'export',
 				command: 'export',
 				label: 'help.shortcut.export',
-				keys: [['shift', 'mod', 'e']],
+				keys: [['shift', 'mod', 'x']],
 			},
 		],
 	},

@@ -2790,7 +2790,7 @@ test.describe('Exporting is no undo step', () => {
 		await expect(page.getByTestId('export-dialog')).toBeVisible()
 		expect(await readHistory(page)).toEqual(history)
 		await pressEscape(page)
-		await page.keyboard.press(`${(await modifier(page)) === 'Meta' ? 'Meta' : 'Control'}+Shift+e`)
+		await page.keyboard.press(`${(await modifier(page)) === 'Meta' ? 'Meta' : 'Control'}+Shift+x`)
 		await expect(page.getByTestId('export-dialog')).toBeVisible()
 		expect(await readHistory(page)).toEqual(history)
 		const download = page.waitForEvent('download')
