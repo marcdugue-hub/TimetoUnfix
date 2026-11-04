@@ -2040,3 +2040,47 @@ test.describe('The cards are named in both languages', () => {
 		}
 	})
 })
+
+test.describe('The product name is not translated', () => {
+	const dialog = (page: Page) => page.getByTestId('help-dialog')
+
+	async function helpLines(page: Page): Promise<{ credit: string; version: string }> {
+		await page.getByTestId('help-button').click()
+		await expect(dialog(page)).toBeVisible()
+		await page.getByTestId('help-tab-licenses').click()
+		const credit = (await page.getByTestId('help-credit-name-application').textContent()) ?? ''
+		const version = (await page.getByTestId('help-version').textContent()) ?? ''
+		await page.keyboard.press('Escape')
+		await expect(dialog(page)).toBeHidden()
+		return { credit, version }
+	}
+
+	test.describe('with a French locale', () => {
+		test.use({ locale: 'fr-FR' })
+
+		test('The name is the same in both languages', async ({ page }) => {
+			await openEditor(page)
+			await expect(page).toHaveTitle(/^(• )?TimeToUnfix$/)
+			const french = await helpLines(page)
+			expect(french.credit).toBe('TimeToUnfix')
+			expect(french.version.startsWith('TimeToUnfix')).toBe(true)
+
+			await chooseLanguage(page, 'en')
+			await expect(page).toHaveTitle(/^(• )?TimeToUnfix$/)
+			const english = await helpLines(page)
+			expect(english.credit).toBe('TimeToUnfix')
+			expect(english.version.startsWith('TimeToUnfix')).toBe(true)
+		})
+	})
+
+	test.describe('with an English locale', () => {
+		test.use({ locale: 'en-US' })
+
+		test('The board is named without the old product name', async ({ page }) => {
+			await openEditor(page)
+			await expect(page.getByTestId('board')).toHaveAttribute('aria-label', 'unFIX diagram')
+			await chooseLanguage(page, 'fr')
+			await expect(page.getByTestId('board')).toHaveAttribute('aria-label', 'Tableau unFIX')
+		})
+	})
+})
