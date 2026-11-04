@@ -303,7 +303,7 @@ the language of that window.
 #### Scenario: The words around the credits follow the language
 
 - **WHEN** the Help dialog is open on the Licenses and credits tab in French and then in English
-- **THEN** the labels of the source, of the license and of the version are in French, then in English, and the seven credits are written the same way in both languages
+- **THEN** the labels of the source, of the license and of the version are in French, then in English, and the eight credits are written the same way in both languages
 
 ### Requirement: The Properties command and its dialog are translated
 
@@ -544,7 +544,7 @@ The system SHALL show, in French or in English following the language of the int
 
 ### Requirement: The image import is named in both languages
 
-The system SHALL write the accessible name and the tooltip of the Import image button of the File group (see `icon-toolbar`) in the language of the interface: "Import image" in English and "Importer une image" in French. It SHALL name the kind `image` with a text of its own, "Image" in English and "Image" in French, from a key of its own, so that no two kinds share a key (the table holds 43 kinds, with 43 different keys). It SHALL write the three messages of the alert of a refused image in both languages, each preceded by the name of the file, which is content and SHALL NOT be translated: the file is larger than 20 MiB ("The file is too large (over 20 MB)." and "Le fichier est trop volumineux (plus de 20 Mo)."), the file is not a JPEG, PNG or SVG image that can be read ("This file is not a supported image." and "Ce fichier n'est pas une image prise en charge."), and the SVG cannot be made safe ("This SVG cannot be made safe." and "Ce SVG ne peut pas être rendu sûr."). The names and the messages SHALL follow a change of language at once, without a reload, and the two dictionaries SHALL hold the same keys, so that no key is left without a French or an English text. The dialog of the shell takes its title from the language of the window (see `desktop-shell`): "Import image" and "Importer une image".
+The system SHALL write the accessible name and the tooltip of the Import image button of the File group (see `icon-toolbar`) in the language of the interface: "Import image" in English and "Importer une image" in French. It SHALL name the kind `image` with a text of its own, "Image" in English and "Image" in French, from a key of its own, so that no two kinds share a key (the table holds 44 kinds, with 44 different keys, the card included, see "The cards are named in both languages"). It SHALL write the three messages of the alert of a refused image in both languages, each preceded by the name of the file, which is content and SHALL NOT be translated: the file is larger than 20 MiB ("The file is too large (over 20 MB)." and "Le fichier est trop volumineux (plus de 20 Mo)."), the file is not a JPEG, PNG or SVG image that can be read ("This file is not a supported image." and "Ce fichier n'est pas une image prise en charge."), and the SVG cannot be made safe ("This SVG cannot be made safe." and "Ce SVG ne peut pas être rendu sûr."). The names and the messages SHALL follow a change of language at once, without a reload, and the two dictionaries SHALL hold the same keys, so that no key is left without a French or an English text. The dialog of the shell takes its title from the language of the window (see `desktop-shell`): "Import image" and "Importer une image".
 
 #### Scenario: The button is named in French
 - **WHEN** the board is opened on a new document with a French locale
@@ -575,8 +575,8 @@ The system SHALL write the accessible name and the tooltip of the Import image b
 - **THEN** the alert is written in French and still names the file
 
 #### Scenario: Every kind still has a different name
-- **WHEN** the names of the 43 kinds are read in English and in French
-- **THEN** no two kinds share a name within a language, and the image is named "Image"
+- **WHEN** the names of the 44 kinds are read in English and in French
+- **THEN** no two kinds share a name within a language, the image is named "Image" and the card is named "Card" and "Carte"
 
 #### Scenario: The two dictionaries hold the same keys
 - **WHEN** the keys of the English and the French dictionaries are compared
@@ -621,3 +621,39 @@ The system SHALL write, in the language of the interface (see "The interface spe
 #### Scenario: The export keys exist in both dictionaries
 - **WHEN** the keys of the English and the French dictionaries are compared
 - **THEN** they are the same, and every key of the export has a text in both
+
+### Requirement: The cards are named in both languages
+
+The system SHALL write in French or in English, following the language of the interface, which is the language of the document, and with the same rules as the rest of the interface (no visible word on a button, a name that never falls back to a key, a switch of language that needs no reload): the accessible name and the tooltip of the Cards button ("Cards" in English and "Cartes" in French), the name of the cards dialog ("unFIX cards" and "Cartes unFIX"), its close button ("Close" and "Fermer"), the "Add the whole deck" button ("Add the whole deck" and "Ajouter tout le jeu"), the accessible name of its list of tabs, the message of a card that could not be loaded ("This card could not be loaded." and "Cette carte n'a pas pu être chargée."), the name of the kind `card` ("Card" and "Carte") and the banner text of every card ("Official unFIX card · © M3K · CC BY-NC-SA" and "Carte officielle unFIX · © M3K · CC BY-NC-SA"). The name of each of the eight decks and the title of each card SHALL be the ones the cards print in that language, taken from the catalog (see "The catalog lists the decks and the cards" in `unfix-cards`), and the unFIX terms of those names stay as the cards write them (see "unFIX terms are not translated"). The dialog is modal, so the language is switched with the dialog closed and the dialog then opens in the new language; a card already on the board has its banner rewritten at once. The two dictionaries SHALL hold the same keys. The name of the card kind, the banner and the interface texts are interface text: the document and the file SHALL hold none of them (see "The document holds no interface text").
+
+#### Scenario: The Cards button is named in both languages
+- **WHEN** the board is opened in English and then in French
+- **THEN** the Cards button is named "Cards" then "Cartes", with a tooltip of the same name, and its name differs from the name of every other button of the palette
+
+#### Scenario: The dialog is named in both languages
+- **WHEN** the user opens the cards dialog in English, closes it, switches to French and opens it again
+- **THEN** the dialog is named "unFIX cards" and then "Cartes unFIX", its close button is named "Close" and then "Fermer", and its deck button is named "Add the whole deck" and then "Ajouter tout le jeu"
+
+#### Scenario: The deck names follow the language
+- **WHEN** the cards dialog is open in French
+- **THEN** the eight tabs are named "Types d'équipes", "Types de Forums", "Types de Base", "Brises-dépendances", "Attributs de rôle", "Niveaux de participation", "Compositions d'équipe" and "Engagements temporels", in that order
+
+#### Scenario: A card title follows the language
+- **WHEN** the cards dialog is open on the Crew Types tab in English and then in French
+- **THEN** the second thumbnail is named "Value Stream Crew" and then "Chaîne de valeur"
+
+#### Scenario: The unavailable message is written in both languages
+- **WHEN** the request for a card fails in English and then in French
+- **THEN** the dialog says "This card could not be loaded." and then "Cette carte n'a pas pu être chargée."
+
+#### Scenario: The card kind is named on the board
+- **WHEN** the board holds a card and the interface is in English and then in French
+- **THEN** the tooltip and the accessible name of the card shape are "Card" and then "Carte"
+
+#### Scenario: The document holds no card text
+- **WHEN** the user adds a card in English, saves, and reads `document.json`
+- **THEN** the document holds no banner text, no deck name and no card title
+
+#### Scenario: The two dictionaries hold the same keys
+- **WHEN** the keys of the English and the French dictionaries are compared
+- **THEN** they are the same, and each new key has a text in both

@@ -126,11 +126,22 @@ describe('The drawing of an image', () => {
 		expect(picture?.getAttribute('data-state')).toBe('error')
 	})
 
-	it('accepts a strip under the picture and ignores it here', () => {
+	it('draws a strip under the picture and shortens the picture by its height', () => {
+		// The box is 200 by 100: the strip of 30 takes the bottom and the picture the 70 above it
+		// (change `unfix-cards`, design D5). Without a strip nothing else is drawn.
 		const plain = draw('blob:x')
 		const withStrip = draw('blob:x', { strip: { height: 30, text: 'Card' } })
-		expect(withStrip).toHaveLength(plain.length)
-		expect(withStrip[0]?.getAttribute('height')).toBe('100')
+		expect(plain).toHaveLength(1)
+		expect(withStrip.map((node) => node.getAttribute('data-part'))).toEqual([
+			'picture',
+			'card-banner',
+			'card-banner-line',
+			'card-banner-text',
+		])
+		expect(withStrip[0]?.getAttribute('height')).toBe('70')
+		expect(withStrip[1]?.getAttribute('y')).toBe('70')
+		expect(withStrip[1]?.getAttribute('height')).toBe('30')
+		expect((withStrip[3] as unknown as { textContent?: string }).textContent).toBe('Card')
 	})
 
 	it('draws a dashed placeholder when the session has no bytes for the asset', () => {

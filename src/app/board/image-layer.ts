@@ -1,14 +1,25 @@
+import { bannerFontSize } from './banner'
+
 const SVG_NS = 'http://www.w3.org/2000/svg'
 
-function node(tag: 'rect' | 'image', attrs: Record<string, string | number>): SVGElement {
+/** The strip under a card: a neutral light grey, a thin line above it and a dark grey text. */
+const STRIP_FILL = '#e6e6e6'
+const STRIP_LINE = '#bfbfbf'
+const STRIP_INK = '#404040'
+const STRIP_FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif'
+
+function node(
+	tag: 'rect' | 'image' | 'line' | 'text',
+	attrs: Record<string, string | number>,
+): SVGElement {
 	const element = document.createElementNS(SVG_NS, tag)
 	for (const [name, value] of Object.entries(attrs)) element.setAttribute(name, String(value))
 	return element
 }
 
 /**
- * A band drawn under the picture of an image: the hook of the cards of a later change (image-
- * import, design D12). Accepted and ignored here.
+ * A band drawn under the picture of a shape that has one (the card of `unfix-cards`): its height
+ * in document units, which the box holds under the picture, and its text.
  */
 export interface ImageStrip {
 	height: number
@@ -31,31 +42,78 @@ export interface ImageOptions {
 export function drawImage(
 	box: { w: number; h: number },
 	url: string | undefined,
-	// The strip is the hook of the cards: nothing is drawn for it yet.
-	_options: ImageOptions = {},
+	options: ImageOptions = {},
 ): SVGElement[] {
+	// The strip takes the bottom of the box; the picture the rest, whole, at the ratio of the box.
+	const strip = options.strip
+	const stripHeight = strip ? Math.min(strip.height, box.h) : 0
+	const picture = { w: box.w, h: box.h - stripHeight }
+	const banner = strip ? bannerNodes(box.w, box.h, stripHeight, strip.text ?? '') : []
 	if (url === undefined) {
 		return [
 			node('rect', {
 				'data-part': 'picture-missing',
-				width: box.w,
-				height: box.h,
+				width: picture.w,
+				height: picture.h,
 				fill: 'none',
 				stroke: '#bfbfbf',
 				'stroke-width': 1,
 				'stroke-dasharray': '6 4',
 			}),
+			...banner,
 		]
 	}
-	const picture = node('image', {
+	const image = node('image', {
 		'data-part': 'picture',
 		'data-state': 'loading',
 		href: url,
-		width: box.w,
-		height: box.h,
+		width: picture.w,
+		height: picture.h,
 		preserveAspectRatio: 'none',
 	})
-	picture.addEventListener('load', () => picture.setAttribute('data-state', 'loaded'))
-	picture.addEventListener('error', () => picture.setAttribute('data-state', 'error'))
-	return [picture]
+	image.addEventListener('load', () => image.setAttribute('data-state', 'loaded'))
+	image.addEventListener('error', () => image.setAttribute('data-state', 'error'))
+	return [image, ...banner]
+}
+
+/**
+ * The banner of a card: a strip, a thin line on its top edge and one centered line of text fitted
+ * to the strip (`banner.ts`). Drawn here, by the one function that draws an image, so the board
+ * and the export show the same thing.
+ */
+function bannerNodes(width: number, boxHeight: number, height: number, text: string): SVGElement[] {
+	const top = boxHeight - height
+	const size = bannerFontSize(text, width, height)
+	const label = node('text', {
+		'data-part': 'card-banner-text',
+		x: width / 2,
+		y: top + height / 2,
+		'text-anchor': 'middle',
+		'dominant-baseline': 'central',
+		'font-size': size,
+		'font-family': STRIP_FONT,
+		fill: STRIP_INK,
+		'pointer-events': 'none',
+	})
+	label.textContent = text
+	return [
+		node('rect', {
+			'data-part': 'card-banner',
+			x: 0,
+			y: top,
+			width,
+			height,
+			fill: STRIP_FILL,
+		}),
+		node('line', {
+			'data-part': 'card-banner-line',
+			x1: 0,
+			y1: top,
+			x2: width,
+			y2: top,
+			stroke: STRIP_LINE,
+			'stroke-width': 0.5,
+		}),
+		label,
+	]
 }

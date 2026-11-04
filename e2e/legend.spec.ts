@@ -64,14 +64,16 @@ test.beforeEach(async ({ page }) => {
 test.describe('The Legend button inserts the legend or finds it', () => {
 	test('The Legend button follows the Text tile', async ({ page }) => {
 		const buttons = page.getByTestId('palette-group-note').locator('button')
-		await expect(buttons).toHaveCount(3)
+		await expect(buttons).toHaveCount(4)
 		await expect(buttons.nth(1)).toHaveAttribute('data-testid', 'palette-text')
 		await expect(buttons.nth(2)).toHaveAttribute('data-testid', 'palette-legend')
 		await expect(legendButton(page)).toHaveAccessibleName('Legend')
 		expect((await legendButton(page).innerText()).trim()).toBe('')
 		const tiles = page
 			.getByTestId('palette')
-			.locator('button[data-testid^="palette-"]:not([data-testid="palette-legend"])')
+			.locator(
+				'button[data-testid^="palette-"]:not([data-testid="palette-legend"]):not([data-testid="palette-cards"])',
+			)
 		await expect(tiles).toHaveCount(28)
 	})
 

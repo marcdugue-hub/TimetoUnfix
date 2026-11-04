@@ -1,5 +1,8 @@
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { expect, type Page, test } from '@playwright/test'
 import { readTtufx } from '../e2e/helpers/files'
 import { stubDialogs } from '../e2e-desktop/helpers/dialogs'
@@ -139,6 +142,125 @@ test.describe('A packaged build has no test hook and no developer tools', () => 
 			expect(items.length).toBeGreaterThan(0)
 			expect(items.filter((i) => i.id === 'devtools' || /devtools/i.test(i.role))).toEqual([])
 			expect(items.filter((i) => i.label === 'View')).toEqual([])
+		} finally {
+			await app.close()
+		}
+	})
+})
+
+/** The policy of the packaged app as it was before the cards: no source was added for them. */
+const POLICY_BEFORE_THE_CARDS = [
+	"default-src 'none'",
+	"script-src 'self' 'wasm-unsafe-eval'",
+	"style-src 'self' 'unsafe-inline'",
+	"img-src 'self' blob:",
+	"font-src 'self'",
+	"connect-src 'self'",
+	"object-src 'none'",
+	"base-uri 'none'",
+	"form-action 'none'",
+	"frame-ancestors 'none'",
+].join('; ')
+
+/** The addresses of the pictures the page asked for (`.png` files of the build). */
+const pictureRequests = (requests: string[]) =>
+	requests.filter((u) => u.includes('/assets/') && u.endsWith('.png'))
+
+test.describe('The package carries the official cards', () => {
+	test('A card is added in the packaged app', async () => {
+		const { app, page } = await launchPackaged()
+		try {
+			await editorReady(page)
+			await page.getByTestId('palette-cards').click()
+			await expect(page.getByTestId('cards-dialog')).toBeVisible()
+			await page.getByTestId('card-crew-types-001').click()
+			const banner = page.locator('[data-part="card-banner-text"]')
+			await expect(banner).toHaveCount(1)
+			await expect(banner).toHaveText('Official unFIX card · © M3K · CC BY-NC-SA')
+			await expect(page.locator('[data-part="picture"]')).toHaveAttribute('data-state', 'loaded')
+			await expect(page.getByTestId('cards-dialog')).toBeVisible()
+		} finally {
+			await app.close()
+		}
+	})
+
+	test('The card files come from the application protocol', async () => {
+		const { app, page, problems, requests } = await launchPackaged()
+		try {
+			await editorReady(page)
+			await page.getByTestId('palette-cards').click()
+			await page.getByTestId('card-crew-types-001').click()
+			await expect(page.locator('[data-part="card-banner-text"]')).toHaveCount(1)
+			const pictures = pictureRequests(requests)
+			expect(pictures.length).toBeGreaterThan(0)
+			expect(pictures.filter((u) => !u.startsWith('app://ttufx/'))).toEqual([])
+			expect(
+				requests.filter((u) => !u.startsWith('app://ttufx/') && !u.startsWith('blob:')),
+			).toEqual([])
+			expect(problems).toEqual([])
+		} finally {
+			await app.close()
+		}
+	})
+
+	test('A French document adds a French card in the packaged app', async () => {
+		const { app, page } = await launchPackaged({ lang: 'fr-FR' })
+		try {
+			await editorReady(page)
+			await page.getByTestId('palette-cards').click()
+			const thumb = page.getByTestId('card-crew-types-001')
+			await expect(thumb.locator('img')).toHaveAttribute('src', /.+/)
+			const digestOf = (address: string) =>
+				page.evaluate(async (src) => {
+					const bytes = await (await fetch(src)).arrayBuffer()
+					const hash = await crypto.subtle.digest('SHA-256', bytes)
+					return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('')
+				}, address)
+			const sha = (language: 'en' | 'fr') =>
+				createHash('sha256')
+					.update(
+						readFileSync(
+							fileURLToPath(
+								new URL(
+									`../assets/cards/${language}/crew-types/001-value-stream-crew.png`,
+									import.meta.url,
+								),
+							),
+						),
+					)
+					.digest('hex')
+			expect(sha('fr')).not.toBe(sha('en'))
+			// The picture the thumbnail shows, and so the card added, is the French file.
+			expect(await digestOf((await thumb.locator('img').getAttribute('src')) ?? '')).toBe(sha('fr'))
+			await thumb.click()
+			await expect(page.locator('[data-part="card-banner-text"]')).toHaveText(
+				'Carte officielle unFIX · © M3K · CC BY-NC-SA',
+			)
+		} finally {
+			await app.close()
+		}
+	})
+
+	test('The cards are not loaded at start', async () => {
+		const { app, page, requests } = await launchPackaged()
+		try {
+			await editorReady(page)
+			await placeShape(page)
+			expect(pictureRequests(requests)).toEqual([])
+			expect(requests.some((u) => u.includes('/cards/'))).toBe(false)
+		} finally {
+			await app.close()
+		}
+	})
+
+	test('The policy is unchanged', async () => {
+		const { app, page } = await launchPackaged()
+		try {
+			await editorReady(page)
+			const policy = await page.evaluate(async () =>
+				(await fetch('/')).headers.get('content-security-policy'),
+			)
+			expect(policy).toBe(POLICY_BEFORE_THE_CARDS)
 		} finally {
 			await app.close()
 		}

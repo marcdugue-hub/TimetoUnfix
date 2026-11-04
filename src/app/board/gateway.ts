@@ -13,6 +13,7 @@ import type {
 	Mods,
 	OpenCode,
 	OpenResult,
+	PlaceLayout,
 	Shape,
 	ShapeDef,
 	Size,
@@ -30,6 +31,7 @@ import init, {
 import type { HostAdapter, HostFile, HostImage, SaveMode } from '../../host'
 import { readImageFiles } from '../../host/read-images'
 import { detectLanguage, isLanguage, type Language } from '../../i18n'
+import type { Card, Deck } from '../cards/catalog'
 import { boxOfParts, buildExport, TooLargeError } from '../export/build'
 import { type Choices, initialChoices, shouldRecord } from '../export/choices'
 import { exportFileName } from '../export/name'
@@ -687,7 +689,11 @@ export class BoardGateway {
 	 * `at`, a point of the board in screen pixels, 24 units apart, selected, as one undo step (spec
 	 * `image-import`, design D12, pieces 2 and 3).
 	 */
-	placeImages(items: ImageItem[], at?: { x: number; y: number }): void {
+	placeImages(
+		items: ImageItem[],
+		at?: { x: number; y: number },
+		options: { kind?: string; layout?: PlaceLayout } = {},
+	): void {
 		if (items.length === 0) return
 		const r = this.root.getBoundingClientRect()
 		this.send({
@@ -696,8 +702,67 @@ export class BoardGateway {
 			height: r.height,
 			at,
 			images: items,
+			kind: options.kind,
+			layout: options.layout,
 			t: performance.now(),
 		})
+	}
+
+	// ----------------------------------------------------------------- the official cards
+
+	/**
+	 * The cards dialog: puts one card on the board, in the language of the document, at the center
+	 * of the view and stacked after the cards already there (spec `unfix-cards`). Answers false,
+	 * with nothing changed, when the file of the card cannot be read or is refused.
+	 */
+	addCard(deck: Deck, card: Card): Promise<boolean> {
+		return this.placeCards(deck, [card], 'stack')
+	}
+
+	/** The cards dialog: puts every card of a deck on the board in one grid and one undo step. */
+	addDeck(deck: Deck): Promise<boolean> {
+		return this.placeCards(deck, deck.cards, 'grid')
+	}
+
+	/**
+	 * Reads the files of the cards, takes each in as an ordinary asset (the same pipeline as an
+	 * imported image) and places them in one `placeImages` input of the kind `card`. A file that
+	 * cannot be read stops the whole gesture before any placement, and the assets it took in are
+	 * dropped again, so that nothing is left behind.
+	 */
+	private async placeCards(
+		deck: Deck,
+		list: readonly Card[],
+		layout: PlaceLayout,
+	): Promise<boolean> {
+		this.endEdit()
+		const { cardUrl } = await import('../cards/urls')
+		const items: ImageItem[] = []
+		const fresh: string[] = []
+		let failed = false
+		for (const card of list) {
+			const address = cardUrl(deck.id, card, this.language)
+			let bytes: Uint8Array | null = null
+			try {
+				const answer = address === undefined ? null : await fetch(address)
+				if (answer?.ok) bytes = new Uint8Array(await answer.arrayBuffer())
+			} catch {
+				bytes = null
+			}
+			const taken = bytes ? this.addImageAsset(bytes) : null
+			if (!taken || 'error' in taken) {
+				failed = true
+				break
+			}
+			if (taken.fresh) fresh.push(taken.assetId)
+			items.push({ asset: taken.assetId, w: taken.width, h: taken.height })
+		}
+		if (failed) {
+			for (const id of fresh) this.board.discard_asset(id)
+			return false
+		}
+		this.placeImages(items, undefined, { kind: 'card', layout })
+		return true
 	}
 
 	/** The Import image button: asks the host for the files and imports them. */

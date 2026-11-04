@@ -2,15 +2,24 @@ import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import { dictionaries, type Key } from '../src/i18n'
 import {
+	addCard,
 	avatar,
 	badge,
 	badgeControls,
 	bar,
 	base,
 	buildTtufx,
+	cardsButton,
+	cardsClose,
+	cardsDialog,
+	cardsMessage,
+	cardsPanel,
+	cardsTabs,
 	chooseLanguage,
 	click,
+	closeCards,
 	createShape,
+	deckButton,
 	editingId,
 	editorSelection,
 	editorText,
@@ -21,11 +30,13 @@ import {
 	exportDialog,
 	exportMessage,
 	exportSize,
+	fileOf,
 	formatOption,
 	freeText,
 	gridToggleOfExport,
 	isMac,
 	NO_SHADOWS,
+	openCards,
 	openEditor,
 	openExport,
 	openFile,
@@ -48,6 +59,7 @@ import {
 	selectedIds,
 	setExportChoices,
 	setProperties,
+	thumb,
 	withoutLanguage,
 } from './helpers'
 
@@ -285,17 +297,19 @@ test.describe('unFIX terms are not translated', () => {
 				await openEditor(page)
 				const names = await page
 					.getByTestId('palette')
-					.locator('button[data-testid^="palette-"]:not([data-testid="palette-legend"])')
+					.locator(
+						'button[data-testid^="palette-"]:not([data-testid="palette-legend"]):not([data-testid="palette-cards"])',
+					)
 					.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label')))
 				expect(names).toHaveLength(28)
 				expect(new Set(names).size).toBe(28)
-				// The 43 kinds: the 28 tiles and the fifteen kinds the toolbars, the files, the Legend button and the Import image button reach.
+				// The 44 kinds: the 28 tiles and the sixteen kinds the toolbars, the files, the Legend button, the Import image button and the cards dialog reach.
 				const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
-				expect(kinds).toHaveLength(43)
+				expect(kinds).toHaveLength(44)
 				const language = (await page.locator('html').getAttribute('lang')) === 'fr' ? 'fr' : 'en'
 				const all = kinds.map((d) => dictionaries[language][d.nameKey as Key])
 				for (const name of all) expect((name ?? '').trim()).not.toBe('')
-				expect(new Set(all).size).toBe(43)
+				expect(new Set(all).size).toBe(44)
 			})
 		})
 	}
@@ -1682,7 +1696,9 @@ test.describe('The legend is named in both languages', () => {
 		await expect(page.getByRole('tooltip')).toHaveText('Légende')
 		const others = await page
 			.getByTestId('palette')
-			.locator('button[data-testid^="palette-"]:not([data-testid="palette-legend"])')
+			.locator(
+				'button[data-testid^="palette-"]:not([data-testid="palette-legend"]):not([data-testid="palette-cards"])',
+			)
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label')))
 		expect(others).not.toContain('Légende')
 	})
@@ -1911,5 +1927,116 @@ test.describe('The export is named in both languages', () => {
 				expect(dictionaries.en[key as Key], key).not.toBe('')
 			}
 		})
+	})
+})
+
+test.describe('The cards are named in both languages', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	test('The Cards button is named in both languages', async ({ page }) => {
+		for (const [code, name] of [
+			['en', 'Cards'],
+			['fr', 'Cartes'],
+		] as const) {
+			if (code === 'fr') await chooseLanguage(page, 'fr')
+			await expect(cardsButton(page)).toHaveAttribute('aria-label', name)
+			await cardsButton(page).hover()
+			await expect(page.getByRole('tooltip')).toHaveText(name)
+			const others = await page
+				.getByTestId('palette')
+				.locator('button:not([data-testid="palette-cards"])')
+				.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label')))
+			expect(others).not.toContain(name)
+		}
+	})
+
+	test('The dialog is named in both languages', async ({ page }) => {
+		await openCards(page)
+		await expect(cardsDialog(page)).toHaveAttribute('aria-label', 'unFIX cards')
+		await expect(cardsClose(page)).toHaveAttribute('aria-label', 'Close')
+		await expect(deckButton(page)).toHaveText('Add the whole deck')
+		await closeCards(page)
+		await chooseLanguage(page, 'fr')
+		await openCards(page)
+		await expect(cardsDialog(page)).toHaveAttribute('aria-label', 'Cartes unFIX')
+		await expect(cardsClose(page)).toHaveAttribute('aria-label', 'Fermer')
+		await expect(deckButton(page)).toHaveText('Ajouter tout le jeu')
+	})
+
+	test('The deck names follow the language', async ({ page }) => {
+		await chooseLanguage(page, 'fr')
+		await openCards(page)
+		const names = await cardsTabs(page).evaluateAll((nodes) =>
+			nodes.map((n) => n.textContent?.trim()),
+		)
+		expect(names).toEqual([
+			"Types d'équipes",
+			'Types de Forums',
+			'Types de Base',
+			'Brises-dépendances',
+			'Attributs de rôle',
+			'Niveaux de participation',
+			"Compositions d'équipe",
+			'Engagements temporels',
+		])
+	})
+
+	test('A card title follows the language', async ({ page }) => {
+		const second = () => cardsPanel(page).locator('[data-testid^="card-"]').nth(1)
+		await openCards(page)
+		await expect(second()).toHaveAttribute('aria-label', 'Value Stream Crew')
+		await closeCards(page)
+		await chooseLanguage(page, 'fr')
+		await openCards(page)
+		await expect(second()).toHaveAttribute('aria-label', 'Chaîne de valeur')
+	})
+
+	test('The unavailable message is written in both languages', async ({ page }) => {
+		await page.route('**/assets/cards/en/crew-types/001-*.png', (route) => route.abort())
+		await openCards(page)
+		await thumb(page, 'crew-types', fileOf('crew-types', 1)).click()
+		await expect(cardsMessage(page)).toHaveText('This card could not be loaded.')
+		await closeCards(page)
+		await chooseLanguage(page, 'fr')
+		await page.route('**/assets/cards/fr/crew-types/001-*.png', (route) => route.abort())
+		await openCards(page)
+		await thumb(page, 'crew-types', fileOf('crew-types', 1)).click()
+		await expect(cardsMessage(page)).toHaveText("Cette carte n'a pas pu être chargée.")
+	})
+
+	test('The card kind is named on the board', async ({ page }) => {
+		const card = await addCard(page)
+		const node = page.locator(`[data-shape-id="${card.id}"]`)
+		await expect(node).toHaveAttribute('aria-label', 'Card')
+		await expect(node.locator('title')).toHaveText('Card')
+		await chooseLanguage(page, 'fr')
+		await expect(node).toHaveAttribute('aria-label', 'Carte')
+		await expect(node.locator('title')).toHaveText('Carte')
+	})
+
+	test('The document holds no card text', async ({ page }) => {
+		await addCard(page)
+		const text = JSON.stringify(readTtufx((await saveFile(page)).bytes).document)
+		for (const word of ['Official', 'Carte', 'M3K', 'Crew Types', 'Value Stream', 'banner'])
+			expect(text, word).not.toContain(word)
+	})
+
+	test('The two dictionaries hold the same keys', async () => {
+		expect(Object.keys(dictionaries.en).sort()).toEqual(Object.keys(dictionaries.fr).sort())
+		for (const key of [
+			'toolbar.cards',
+			'cards.title',
+			'cards.close',
+			'cards.addDeck',
+			'cards.tabs',
+			'card.banner',
+			'kind.card',
+			'error.cardUnavailable',
+		] as const) {
+			expect(dictionaries.en[key].trim(), key).not.toBe('')
+			expect(dictionaries.fr[key].trim(), key).not.toBe('')
+		}
 	})
 })

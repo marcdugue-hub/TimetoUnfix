@@ -3,20 +3,26 @@ import { expect, test } from '@playwright/test'
 import type { Shape } from '../src/core-pkg/board'
 import { dictionaries, type Key } from '../src/i18n'
 import {
+	addCard,
+	addDeck,
 	bar,
 	base,
 	buildTtufx,
 	cancelImportChooser,
+	cards,
 	chooseLanguage,
 	click,
+	closeCards,
 	drag,
 	dropFiles,
 	fileAlert,
+	handlePoint,
 	images,
 	importImages,
 	jpeg300x200,
 	manifestOf,
 	NOW,
+	openCards,
 	openEditor,
 	openFile,
 	openFileRefused,
@@ -24,6 +30,7 @@ import {
 	png200x100,
 	pngOf,
 	postIt,
+	pressCard,
 	pressEscape,
 	readAssets,
 	readDocument,
@@ -48,15 +55,6 @@ import {
 async function viewBox(page: Page, w: number, h: number) {
 	const c = await viewCenter(page)
 	return { x: c.x - w / 2, y: c.y - h / 2, w, h }
-}
-
-function handlePoint(
-	name: 'tl' | 't' | 'tr' | 'r' | 'br' | 'b' | 'bl' | 'l',
-	b: { x: number; y: number; w: number; h: number },
-) {
-	const col = { tl: 0, t: 0.5, tr: 1, r: 1, br: 1, b: 0.5, bl: 0, l: 0 }[name]
-	const row = { tl: 0, t: 0, tr: 0, r: 0.5, br: 1, b: 1, bl: 1, l: 0.5 }[name]
-	return { x: b.x + b.w * col, y: b.y + b.h * row }
 }
 
 async function theImage(page: Page): Promise<Shape> {
@@ -568,9 +566,15 @@ test.describe('An image keeps the ratio of its picture when it is resized', () =
 test.describe('Every kind has a definition (images)', () => {
 	test('The image is the only kind that shows an asset', async ({ page }) => {
 		const defs = await page.evaluate(() => window.__e2e?.definitions() ?? [])
-		expect(defs).toHaveLength(43)
-		expect(defs.filter((d) => d.image).map((d) => d.key)).toEqual(['image'])
+		expect(defs).toHaveLength(44)
+		// The card is the only other kind that shows an asset (spec `unfix-cards`): it keeps the
+		// fixed ratio of 200 to 214 and a banner strip, the image keeps the ratio of its picture.
+		expect(defs.filter((d) => d.image).map((d) => d.key)).toEqual(['image', 'card'])
 		expect(defs.filter((d) => d.resize?.keepOwnRatio).map((d) => d.key)).toEqual(['image'])
+		const card = defs.find((d) => d.key === 'card')
+		expect(card?.resize?.keepRatio).toBeCloseTo(200 / 214, 9)
+		expect(card?.image?.strip).toBe(0.07)
+		expect(defs.filter((d) => (d.image?.strip ?? 0) > 0).map((d) => d.key)).toEqual(['card'])
 	})
 
 	test('The image is a contained shape that contains nothing and is hit on its whole surface', async ({
@@ -699,11 +703,12 @@ test.describe('The image import is named in both languages', () => {
 
 	test('Every kind still has a different name', async ({ page }) => {
 		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
-		expect(kinds).toHaveLength(43)
+		expect(kinds).toHaveLength(44)
 		for (const language of ['en', 'fr'] as const) {
 			const names = kinds.map((d) => dictionaries[language][d.nameKey as Key])
-			expect(new Set(names).size).toBe(43)
+			expect(new Set(names).size).toBe(44)
 			expect(dictionaries[language]['kind.image']).toBe('Image')
+			expect(dictionaries[language]['kind.card']).toBe(language === 'en' ? 'Card' : 'Carte')
 		}
 	})
 
@@ -731,3 +736,64 @@ async function xy(page: Page, p: { x: number; y: number }): Promise<[number, num
 void fileAlert
 void manifestOf
 void readDocument
+
+// ------------------------------------------- placement shared with the cards (unfix-cards)
+
+test.describe('The placement of images serves other image kinds without changing the images', () => {
+	const centerOfShape = (s: Shape) => ({ x: s.x + s.w / 2, y: s.y + s.h / 2 })
+
+	test('Importing the same picture twice still stacks at the center', async ({ page }) => {
+		await importImages(page, [png200x100()])
+		await importImages(page, [png200x100()])
+		const found = await images(page)
+		expect(found).toHaveLength(2)
+		const c = await viewCenter(page)
+		for (const image of found) {
+			expect(centerOfShape(image).x).toBeCloseTo(c.x, 2)
+			expect(centerOfShape(image).y).toBeCloseTo(c.y, 2)
+		}
+		expect(await readAssets(page)).toHaveLength(1)
+	})
+
+	test('Importing two files still cascades them', async ({ page }) => {
+		await addCard(page)
+		await importImages(page, [png200x100(), jpeg300x200()])
+		const [png, jpeg] = await images(page)
+		const c = await viewCenter(page)
+		expect(centerOfShape(png as Shape).x).toBeCloseTo(c.x, 2)
+		expect(centerOfShape(png as Shape).y).toBeCloseTo(c.y, 2)
+		expect(centerOfShape(jpeg as Shape).x).toBeCloseTo(c.x + 24, 2)
+		expect(centerOfShape(jpeg as Shape).y).toBeCloseTo(c.y + 24, 2)
+	})
+
+	test('An image is not stacked by a card', async ({ page }) => {
+		await openCards(page)
+		for (let i = 0; i < 3; i++) await pressCard(page, 'crew-types', 1)
+		await closeCards(page)
+		await importImages(page, [png200x100()])
+		const [image] = await images(page)
+		const c = await viewCenter(page)
+		expect(centerOfShape(image as Shape).x).toBeCloseTo(c.x, 2)
+		expect(centerOfShape(image as Shape).y).toBeCloseTo(c.y, 2)
+		expect(image).toMatchObject({ w: 200, h: 100 })
+	})
+
+	test('A card and an image are two kinds of one pipeline', async ({ page }) => {
+		await importImages(page, [png200x100()])
+		await addCard(page)
+		const read = readTtufx((await saveFile(page)).bytes)
+		const shapes = read.document.shapes as Shape[]
+		expect(shapes.map((s) => s.kind).sort()).toEqual(['card', 'image'])
+		expect(shapes.every((s) => typeof s.asset === 'string')).toBe(true)
+		expect(Object.keys(read.assets)).toHaveLength(2)
+		expect(read.manifest.formatVersion).toBe(1)
+	})
+
+	test('A deck is one undo step like an import', async ({ page }) => {
+		await addDeck(page)
+		await importImages(page, [png200x100()])
+		await undo(page)
+		expect(await images(page)).toEqual([])
+		expect(await cards(page)).toHaveLength(8)
+	})
+})

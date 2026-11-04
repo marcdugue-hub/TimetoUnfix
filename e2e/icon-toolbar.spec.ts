@@ -68,8 +68,9 @@ const GROUPS = [
 	['palette-group-base-turf', 2],
 	['palette-group-forum', 10],
 	['palette-group-crew', 7],
-	// The Post-it and the Text tiles, then the Legend button, which is a command (spec `legend`).
-	['palette-group-note', 3],
+	// The Post-it and the Text tiles, then the Legend button and the Cards button, which are
+	// commands (spec `legend`, spec `unfix-cards`).
+	['palette-group-note', 4],
 	['palette-group-person', 4],
 	['palette-group-annotation', 3],
 ] as const
@@ -79,7 +80,9 @@ const tile = (page: Page, kind: string) => page.getByTestId(`palette-${kind}`)
 const tiles = (page: Page) =>
 	page
 		.getByTestId('palette')
-		.locator('button[data-testid^="palette-"]:not([data-testid="palette-legend"])')
+		.locator(
+			'button[data-testid^="palette-"]:not([data-testid="palette-legend"]):not([data-testid="palette-cards"])',
+		)
 const paletteButtons = (page: Page) => page.getByTestId('palette').locator('button')
 /** The laser pointer toggle of the zoom cluster, which is not a palette tile (`zoom-controls`). */
 const laserTile = (page: Page) => page.getByTestId('laser-tile')
@@ -139,10 +142,10 @@ test.describe('The toolbar shows icons, not text', () => {
 			.locator('[data-testid="toolbar"] button, [data-testid="palette"] button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label') ?? ''))
 		// New, Open, Save, Save As, Properties, Import image (change `image-import`), Export (change
-		// `export`), the language control, the seven switches and the Help button; the 28 shape tiles and the Legend button (change `document-properties`:
+		// `export`), the language control, the seven switches and the Help button; the 28 shape tiles, the Legend button and the Cards button (change `document-properties`:
 		// Properties joins the File group after Save; change `save-as-button`: Save As sits between
 		// them; change `legend`: the Legend button joins the Notes group).
-		expect(names).toHaveLength(16 + 28 + 1)
+		expect(names).toHaveLength(16 + 28 + 2)
 		expect(names.every((n) => n.trim() !== '')).toBe(true)
 		await expect(page.getByRole('button', { name: 'New', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Open', exact: true })).toBeVisible()
@@ -152,7 +155,7 @@ test.describe('The toolbar shows icons, not text', () => {
 		await expect(page.getByRole('button', { name: 'Import image', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Help', exact: true })).toBeVisible()
-		await expect(paletteButtons(page)).toHaveCount(28 + 1)
+		await expect(paletteButtons(page)).toHaveCount(28 + 2)
 		expect(await tiles(page).count()).toBe(28)
 		const switches = page.getByRole('switch')
 		await expect(switches).toHaveCount(7)
@@ -564,10 +567,10 @@ test.describe('The palette is a side panel of tiles grouped by family', () => {
 	})
 
 	test('The palette holds no laser pointer tile', async ({ page }) => {
-		// The 28 shape tiles and the Legend button, nothing else: the laser pointer is a page mode,
+		// The 28 shape tiles, the Legend button and the Cards button, nothing else: the laser pointer is a page mode,
 		// not a kind.
 		await expect(tiles(page)).toHaveCount(28)
-		await expect(paletteButtons(page)).toHaveCount(28 + 1)
+		await expect(paletteButtons(page)).toHaveCount(28 + 2)
 		await expect(page.getByTestId('palette').locator('[data-laser-tile]')).toHaveCount(0)
 		await expect(page.getByTestId('palette-group-laser')).toHaveCount(0)
 		const names = await paletteButtons(page).evaluateAll((nodes) =>
@@ -1161,7 +1164,7 @@ test.describe('The Text tile shows lines on a transparent square', () => {
 		)
 		expect(keys).toHaveLength(28)
 		expect(keys.indexOf('text')).toBe(keys.indexOf('postIt') + 1)
-		await expect(page.getByTestId('palette-group-note').locator('button')).toHaveCount(3)
+		await expect(page.getByTestId('palette-group-note').locator('button')).toHaveCount(4)
 	})
 
 	test('The Text tile arms the creation of a free text', async ({ page }) => {

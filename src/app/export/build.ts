@@ -100,7 +100,23 @@ export async function buildExport(source: ExportSource, choices: Choices): Promi
 			continue
 		}
 		await flush()
-		layers.push({ type: 'picture', url, rect: part.rect })
+		// A card holds a banner under its picture (`unfix-cards`): the picture is drawn from its
+		// blob URL in the top of the box, and the rest of the group, the banner, is drawn as SVG
+		// in the run that follows, so the PNG shows the strip as the SVG file does.
+		const rest = part.node.cloneNode(true) as SVGGElement
+		rest.querySelector('image[data-part="picture"]')?.remove()
+		const banner = rest.querySelector('[data-part="card-banner"]')
+		if (banner) {
+			const pictureHeight = Number(
+				part.node.querySelector('image[data-part="picture"]')?.getAttribute('height'),
+			)
+			const stripHeight = Number(banner.getAttribute('height'))
+			const share = pictureHeight / (pictureHeight + stripHeight)
+			layers.push({ type: 'picture', url, rect: { ...part.rect, h: part.rect.h * share } })
+			run.push({ ...part, node: rest })
+		} else {
+			layers.push({ type: 'picture', url, rect: part.rect })
+		}
 	}
 	await flush()
 	return rasterize(layers, box, size)

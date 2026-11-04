@@ -189,13 +189,15 @@ The system SHALL show, on the Licenses and credits tab, one credit per part of t
 this order, each with its name, its author or source, its license and a link: the application,
 "unFIX board", by "Marc Dugué, Le sens de l'IA", under "MIT OR Apache-2.0", linking to
 `https://github.com/marcdugue-hub/TimetoUnfix`; the unFIX content and diagram conventions, by
-"unFIX / M3K", under "CC BY-NC-SA", linking to `https://unfix.com/`; the fonts Inter, Lora, Caveat
+"unFIX / M3K", under "CC BY-NC-SA", linking to `https://unfix.com/`; the official unFIX cards bundled for the cards dialog
+(see `unfix-cards`), named "Official unFIX cards", by "unFIX / M3K (© M3K)", under "CC BY-NC-SA", linking to
+`https://unfix.com/`; the fonts Inter, Lora, Caveat
 and JetBrains Mono, from `@fontsource`, under "SIL OFL 1.1", linking to `https://fontsource.org/`;
 the avatars, "Fluent Emoji", from Microsoft, under "MIT", linking to
 `https://github.com/microsoft/fluentui-emoji`; the pictograms of Lucide, under "ISC", linking to
 `https://lucide.dev/`; the pictograms of Tabler Icons, under "MIT", linking to
 `https://tabler.io/icons`; and the drawings of the project, from "unFIX board", under "MIT", linking
-to `https://github.com/marcdugue-hub/TimetoUnfix`. These seven SHALL be the credits of the tab
+to `https://github.com/marcdugue-hub/TimetoUnfix`. These eight SHALL be the credits of the tab
 today, and no credit SHALL name a license that the repository does not hold (see `assets/README.md`,
 `assets/pictos/README.md`, `package.json` and `unfix/10-sources-et-limites.md`). The credits SHALL
 come from one table of data of the page, so that a later part of the application adds one entry.
@@ -205,12 +207,12 @@ language of the interface; the words around them SHALL follow it.
 #### Scenario: The Licenses tab lists every credit
 
 - **WHEN** the Help dialog is open on the Licenses and credits tab
-- **THEN** the tab shows exactly seven credits, in this order: the application, the unFIX content and diagram conventions, the fonts, the avatars, Lucide, Tabler Icons and the drawings of the project
+- **THEN** the tab shows exactly eight credits, in this order: the application, the unFIX content and diagram conventions, the official unFIX cards, the fonts, the avatars, Lucide, Tabler Icons and the drawings of the project
 
 #### Scenario: Each credit names its license and its source
 
 - **WHEN** the Help dialog is open on the Licenses and credits tab
-- **THEN** each of the seven credits shows its name, its author or source and its license, and no field of a credit is empty
+- **THEN** each of the eight credits shows its name, its author or source and its license, and no field of a credit is empty
 
 #### Scenario: The application credit names its author and its license
 
@@ -240,7 +242,12 @@ language of the interface; the words around them SHALL follow it.
 #### Scenario: The credits do not change with the language
 
 - **WHEN** the Help dialog is open on the Licenses and credits tab in French and then in English
-- **THEN** the seven names, authors or sources, licenses and links are written the same way in both languages
+- **THEN** the eight names, authors or sources, licenses and links are written the same way in both languages
+
+#### Scenario: The cards credit names the cards and their license
+
+- **WHEN** the Help dialog is open on the Licenses and credits tab
+- **THEN** the third credit is named "Official unFIX cards", its source is "unFIX / M3K (© M3K)" and its license is "CC BY-NC-SA"
 
 ### Requirement: The credits open their links outside the application
 
@@ -258,7 +265,7 @@ else (`desktop-shell`).
 #### Scenario: Every credit has its own link
 
 - **WHEN** the Help dialog is open on the Licenses and credits tab
-- **THEN** each of the seven credits holds one link, and the links are the seven addresses this requirement names
+- **THEN** each of the eight credits holds one link, and the links are the eight addresses of the credits (the unFIX content and the official cards share the address of the publisher)
 
 ### Requirement: The dialog shows the version of the application
 

@@ -60,4 +60,22 @@ test.describe('The package carries the license notices', () => {
 			await app.close()
 		}
 	})
+
+	test('The cards notice is in the package', async () => {
+		const { app, page } = await launchPackaged()
+		try {
+			await editorReady(page)
+			const text = await page.evaluate(async () => {
+				const r = await fetch('/THIRD_PARTY_NOTICES')
+				return r.text()
+			})
+			expect(text).toContain('Official unFIX cards')
+			expect(text).toContain('M3K')
+			expect(text).toContain('CC BY-NC-SA')
+			expect(text).toMatch(/https:\/\/unfix\.com\//)
+			expect(text).toMatch(/unchanged/)
+		} finally {
+			await app.close()
+		}
+	})
 })

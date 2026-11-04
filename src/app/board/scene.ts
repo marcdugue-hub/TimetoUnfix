@@ -373,7 +373,9 @@ export class Scene {
 		this.language = language
 		for (const [id, shape] of this.data) {
 			const def = this.definitions.get(shape.kind)
-			if (def?.numbered || def?.primitive.type === 'team' || def?.layout) this.redraw(id)
+			// A card draws its banner in the language of the window (`unfix-cards`, design D5).
+			if (def?.numbered || def?.primitive.type === 'team' || def?.layout || def?.image)
+				this.redraw(id)
 		}
 	}
 
@@ -551,7 +553,17 @@ export class Scene {
 					tr: (key) => translate(this.language, key),
 				})
 			} else if (def?.image) {
-				skin = drawImage({ w: s.w, h }, picture || undefined)
+				// A kind with a banner (the card) holds a strip under its picture, in the language of
+				// the window; the box is the picture plus the strip (`unfix-cards`, design D3 and D5).
+				const ratio = def.image.strip
+				const strip =
+					ratio > 0
+						? {
+								height: (h * ratio) / (1 + ratio),
+								text: translate(this.language, 'card.banner'),
+							}
+						: undefined
+				skin = drawImage({ w: s.w, h }, picture || undefined, { strip })
 			} else if (person) {
 				const nodes = avatarLayer(person, s.avatar, s.w, h)
 				skin = nodes.filter((n) => n.getAttribute('data-part') !== 'face')

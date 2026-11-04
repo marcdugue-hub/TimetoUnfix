@@ -1,3 +1,4 @@
+import type { Ref } from 'react'
 import type { ShapeDef, Stage } from '../core-pkg/board'
 import type { Key } from '../i18n'
 import { IconButton, UiIcon } from './IconButton'
@@ -15,6 +16,9 @@ interface Props {
 	onTool: (kind: string) => void
 	/** The Legend button: inserts the legend or finds it. A command, never a pressed tile. */
 	onLegend: () => void
+	/** The Cards button: opens the cards dialog. A command too, never a pressed tile. */
+	onCards: () => void
+	cardsButtonRef?: Ref<HTMLButtonElement>
 }
 
 /**
@@ -25,7 +29,16 @@ interface Props {
  * files, have no tile. The laser pointer is a page mode and has no tile here: its toggle is in the
  * zoom cluster (change `top-bar-split`, design D5).
  */
-export function Palette({ t, definitions, stages, tool, onTool, onLegend }: Props) {
+export function Palette({
+	t,
+	definitions,
+	stages,
+	tool,
+	onTool,
+	onLegend,
+	onCards,
+	cardsButtonRef,
+}: Props) {
 	return (
 		<section className="palette" data-testid="palette" aria-label={t('toolbar.palette')}>
 			{paletteGroups(definitions).map((group) =>
@@ -60,6 +73,19 @@ export function Palette({ t, definitions, stages, tool, onTool, onLegend }: Prop
 								onClick={onLegend}
 							>
 								<UiIcon name="ui-legend" size={24} />
+							</IconButton>
+						)}
+						{group.key === 'note' && (
+							// The other command of the group: it opens the cards dialog (spec `unfix-cards`).
+							<IconButton
+								ref={cardsButtonRef}
+								className="tile"
+								label={t('toolbar.cards')}
+								testId="palette-cards"
+								placement="right"
+								onClick={onCards}
+							>
+								<UiIcon name="ui-cards" size={24} />
 							</IconButton>
 						)}
 					</fieldset>

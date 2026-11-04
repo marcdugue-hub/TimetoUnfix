@@ -4,7 +4,7 @@
 mod common;
 
 use board_core::placement::{Layout, fit_longer_side};
-use board_core::{Document, Editor, ImageItem, Input, Mods, Pt, Shape};
+use board_core::{Document, Editor, ImageItem, Input, KindId, Mods, Pt, Shape};
 use common::*;
 
 const VIEW: (f64, f64) = (1000.0, 600.0);
@@ -32,6 +32,8 @@ fn place(e: &mut Editor, images: Vec<ImageItem>, at: Option<Pt>) {
         height: VIEW.1,
         at,
         images,
+        kind: None,
+        layout: None,
         t: 0.0,
     });
 }
@@ -196,6 +198,7 @@ fn a_grid_is_centered_on_the_anchor() {
         item("a", 100.0, 50.0),
     ];
     let placed = e.place_images(
+        &KindId::new("image"),
         &items,
         Pt { x: 500.0, y: 500.0 },
         Layout::Grid {

@@ -427,3 +427,13 @@ export async function rotateTo(
 	const s = await readShape(page, id)
 	await rotateBy(page, id, degrees - (s.angle ?? 0), opts)
 }
+
+/** The document point of one of the eight resize handles of a box. */
+export function handlePoint(
+	name: 'tl' | 't' | 'tr' | 'r' | 'br' | 'b' | 'bl' | 'l',
+	b: { x: number; y: number; w: number; h: number },
+) {
+	const col = { tl: 0, t: 0.5, tr: 1, r: 1, br: 1, b: 0.5, bl: 0, l: 0 }[name]
+	const row = { tl: 0, t: 0, tr: 0, r: 0.5, br: 1, b: 1, bl: 1, l: 0.5 }[name]
+	return { x: b.x + b.w * col, y: b.y + b.h * row }
+}

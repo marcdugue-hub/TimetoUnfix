@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import {
+	addCard,
 	armTool,
 	bar,
 	base,
@@ -29,6 +30,7 @@ import {
 	setCamera,
 	toScreen,
 	turf,
+	viewCenter,
 } from './helpers'
 
 test.describe('Every kind has a definition', () => {
@@ -37,12 +39,12 @@ test.describe('Every kind has a definition', () => {
 	})
 
 	test('The table holds 32 kinds', async ({ page }) => {
-		// The name of the scenario is historic: the table holds 43 kinds since the image.
+		// The name of the scenario is historic: the table holds 44 kinds since the card.
 		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
-		expect(kinds).toHaveLength(43)
+		expect(kinds).toHaveLength(44)
 		expect(kinds.filter((d) => d.inPalette)).toHaveLength(28)
-		expect(kinds.filter((d) => !d.inPalette)).toHaveLength(15)
-		// The fifteen hidden kinds: the three Base types the palette does not show, the three other
+		expect(kinds.filter((d) => !d.inPalette)).toHaveLength(16)
+		// The sixteen hidden kinds: the three Base types the palette does not show, the three other
 		// Turf types, the old `turf` kind that only old files hold, the three stars that the
 		// toolbar of a star reaches, the three teaming options that the toolbar of a team reaches and the
 		// legend, which a button of the Notes group inserts.
@@ -61,6 +63,7 @@ test.describe('Every kind has a definition', () => {
 			'teamMission',
 			'teamLiquid',
 			'image',
+			'card',
 			'legend',
 		])
 		expect(kinds.filter((d) => d.legacy).map((d) => d.key)).toEqual(['turf'])
@@ -69,7 +72,9 @@ test.describe('Every kind has a definition', () => {
 	test('The palette lists the defined kinds', async ({ page }) => {
 		const keys = await page
 			.getByTestId('palette')
-			.locator('button[data-testid^="palette-"]:not([data-testid="palette-legend"])')
+			.locator(
+				'button[data-testid^="palette-"]:not([data-testid="palette-legend"]):not([data-testid="palette-cards"])',
+			)
 			.evaluateAll((nodes) =>
 				nodes.map((n) => n.getAttribute('data-testid')?.replace('palette-', '') ?? ''),
 			)
@@ -84,8 +89,9 @@ test.describe('Every kind has a definition', () => {
 			['palette-group-base-turf', 2],
 			['palette-group-forum', 10],
 			['palette-group-crew', 7],
-			// The two tiles of the Notes group and the Legend button after them (spec `legend`).
-			['palette-group-note', 3],
+			// The two tiles of the Notes group, the Legend button and the Cards button after them
+			// (spec `legend`, spec `unfix-cards`).
+			['palette-group-note', 4],
 			['palette-group-person', 4],
 			['palette-group-annotation', 3],
 		])
@@ -307,7 +313,7 @@ test.describe('Every kind has a definition', () => {
 
 	test('Only the legend has an automatic size', async ({ page }) => {
 		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
-		expect(kinds).toHaveLength(43)
+		expect(kinds).toHaveLength(44)
 		expect(kinds.filter((d) => d.layout).map((d) => d.key)).toEqual(['legend'])
 		expect(kinds.filter((d) => d.unique).map((d) => d.key)).toEqual(['legend'])
 	})
@@ -321,10 +327,10 @@ test.describe('Every kind has a definition', () => {
 		const stated = (key: string) => kinds.find((d) => d.key === key)?.legendHeading
 		expect(stated('lifecycleBadge')).toBe('stage')
 		expect(stated('starDisruption')).toBe('star')
-		for (const key of ['avatar', 'avatarLead', 'postIt', 'text', 'legend', 'image']) {
+		for (const key of ['avatar', 'avatarLead', 'postIt', 'text', 'legend', 'image', 'card']) {
 			expect(stated(key), key).toBeUndefined()
 		}
-		expect(kinds.filter((d) => d.legendHeading)).toHaveLength(43 - 4 - 4)
+		expect(kinds.filter((d) => d.legendHeading)).toHaveLength(44 - 5 - 4)
 	})
 
 	test('A free shape carries no members and has no footprint', async ({ page }) => {
@@ -837,13 +843,13 @@ test.describe('A definition says whether a kind is a Crew or a Forum for the car
 
 	test('Every Crew and every Forum says it', async ({ page }) => {
 		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
-		expect(kinds).toHaveLength(43)
+		expect(kinds).toHaveLength(44)
 		const peers = kinds
 			.filter((d) => d.role.peer)
 			.map((d) => d.key)
 			.sort()
 		expect(peers).toEqual([...CREWS, ...FORUMS].sort())
-		expect(kinds.filter((d) => !d.role.peer)).toHaveLength(26)
+		expect(kinds.filter((d) => !d.role.peer)).toHaveLength(27)
 	})
 
 	test('A kind of the class leaves its inner Crews in place', async ({ page }) => {
@@ -874,5 +880,48 @@ test.describe('A definition says whether a kind is a Crew or a Forum for the car
 		const opened = await openFile(page, saved.bytes, saved.name)
 		expect((await readDocument(opened)).shapes).toEqual((await readDocument(page)).shapes)
 		expect(JSON.stringify(await readDocument(opened))).not.toContain('peer')
+	})
+})
+
+test.describe('Every kind has a definition (cards)', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	test('The card is a contained shape that contains nothing and is hit on its whole surface', async ({
+		page,
+	}) => {
+		const c = await viewCenter(page)
+		await seed(page, {
+			shapes: [
+				base('B', c.x - 500, c.y - 400, 1000, 800),
+				bar('C', 'B', c.x - 150, c.y - 22, 300, 44),
+			],
+		})
+		const card = await addCard(page)
+		expect(card.parent).toBe('C')
+		const barBefore = await readShape(page, 'C')
+		await drag(page, { x: card.x + 100, y: card.y + 100 }, { x: card.x + 150, y: card.y + 100 })
+		expect((await readShape(page, 'C')).x).toBe(barBefore.x)
+		expect((await readShape(page, card.id)).x).toBeCloseTo(card.x + 50, 1)
+		const movedBar = await readShape(page, 'C')
+		await drag(
+			page,
+			{ x: movedBar.x + 5, y: movedBar.y + 22 },
+			{ x: movedBar.x + 45, y: movedBar.y + 22 },
+		)
+		expect((await readShape(page, card.id)).x).toBeCloseTo(card.x + 90, 1)
+		// Nothing dropped on the card became its member.
+		expect((await readShapes(page)).filter((s) => s.parent === card.id)).toEqual([])
+	})
+
+	test('The card has no text, no shadow and no rotation', async ({ page }) => {
+		const card = await addCard(page)
+		const at = await toScreen(page, { x: card.x + 100, y: card.y + 100 })
+		await page.mouse.dblclick(at.x, at.y)
+		expect(await editingId(page)).toBeNull()
+		await expect(page.locator(`[data-shape-id="${card.id}"] [data-part="surface"]`)).toHaveCount(0)
+		await expect(page.locator(`[data-shape-id="${card.id}"] [filter]`)).toHaveCount(0)
+		await expect(page.getByTestId('rotate-handle')).toHaveCount(0)
 	})
 })

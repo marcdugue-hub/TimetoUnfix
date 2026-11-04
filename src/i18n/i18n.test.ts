@@ -104,7 +104,7 @@ describe('Dictionaries', () => {
 	)
 
 	it('holds the name of every defined kind in both languages', () => {
-		expect(kinds).toHaveLength(43)
+		expect(kinds).toHaveLength(44)
 		for (const def of kinds) {
 			expect(dictionaries.en, def.nameKey).toHaveProperty([def.nameKey])
 			expect(dictionaries.fr, def.nameKey).toHaveProperty([def.nameKey])
@@ -117,9 +117,9 @@ describe('Dictionaries', () => {
 		expect(names.filter((k) => !defined.has(k))).toEqual([])
 	})
 
-	it.each(['en', 'fr'] as const)('gives the 43 kinds 43 different names in %s', (language) => {
+	it.each(['en', 'fr'] as const)('gives the 44 kinds 44 different names in %s', (language) => {
 		const names = kinds.map((d) => nameOf(language, d))
-		expect(new Set(names).size).toBe(43)
+		expect(new Set(names).size).toBe(44)
 	})
 
 	it('names the four Investment Horizon stars after their horizon, in both languages', () => {
@@ -311,6 +311,7 @@ describe('Dictionaries', () => {
 				if (def.key === 'postIt') expect(name, def.key).toBe('Post-it')
 				else if (def.key === 'legend') expect(['Legend', 'Légende'], def.key).toContain(name)
 				else if (def.key === 'image') expect(name, def.key).toBe('Image')
+				else if (def.key === 'card') expect(['Card', 'Carte'], def.key).toContain(name)
 				else if (def.family === 'note') expect(['Text', 'Texte'], def.key).toContain(name)
 				else if (def.family === 'person') expect(name, def.key).toMatch(/avatar/i)
 				else if (def.family === 'annotation') expect(name, def.key).toMatch(/star|toile|badge/i)

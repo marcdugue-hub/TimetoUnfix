@@ -19,10 +19,11 @@ const packageJson = JSON.parse(read('package.json')) as {
 }
 
 describe('The credits of the Help dialog', () => {
-	it('lists the seven credits in the order of the spec', () => {
+	it('lists the eight credits in the order of the spec', () => {
 		expect(CREDITS.map((credit) => credit.id)).toEqual([
 			'application',
 			'unfix',
+			'cards',
 			'fonts',
 			'avatars',
 			'lucide',
@@ -50,6 +51,18 @@ describe('The credits of the Help dialog', () => {
 		expect(application?.url).toBe(packageJson.homepage)
 		expect(application?.name).toBe('unFIX board')
 		expect(application?.source).toBe("Marc Dugué, Le sens de l'IA")
+	})
+
+	it('credits the official cards after the unFIX content, from the row of assets/README.md', () => {
+		const cards = CREDITS.find((credit) => credit.id === 'cards')
+		expect(cards?.name).toBe('Official unFIX cards')
+		expect(cards?.source).toBe('unFIX / M3K (© M3K)')
+		expect(cards?.license).toBe('CC BY-NC-SA')
+		expect(cards?.url).toBe('https://unfix.com/')
+		const row = assets.split('\n').find((line) => line.includes('`cards/`'))
+		expect(row, 'the row of the cards in assets/README.md').toBeDefined()
+		expect(row).toContain(cards?.license ?? 'no license')
+		expect(row).toContain('Bundled')
 	})
 
 	it('names the licenses the assets hold', () => {

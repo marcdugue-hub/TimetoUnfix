@@ -29,12 +29,14 @@ export function packagedExecutable(): string {
 
 /**
  * Starts the packaged app as a user would. `testSetting` puts the test launch setting
- * (TTUFX_E2E=1) in its environment, which a release must ignore. `--lang=en-US` sets the locale
- * the host reports, so that the tests do not depend on the language of the machine. Every launch
+ * (TTUFX_E2E=1) in its environment, which a release must ignore. `--lang=en-US` (or the `lang` asked for)
+ * sets the locale the host reports, so that the tests do not depend on the language of the machine. Every launch
  * gets a user data folder of its own (the recent files and the single-instance lock live there),
  * removed when the application closes: the tests never touch the folder of the real application.
  */
-export async function launchPackaged(opts: { testSetting?: boolean } = {}): Promise<Packaged> {
+export async function launchPackaged(
+	opts: { testSetting?: boolean; lang?: string } = {},
+): Promise<Packaged> {
 	const executablePath = packagedExecutable()
 	const env: Record<string, string> = {}
 	for (const [k, v] of Object.entries(process.env)) if (v !== undefined) env[k] = v
@@ -45,7 +47,7 @@ export async function launchPackaged(opts: { testSetting?: boolean } = {}): Prom
 	const userData = await mkdtemp(join(tmpdir(), 'ttufx-packaged-'))
 	const app = await electron.launch({
 		executablePath,
-		args: ['--lang=en-US', `--user-data-dir=${userData}`],
+		args: [`--lang=${opts.lang ?? 'en-US'}`, `--user-data-dir=${userData}`],
 		env,
 	})
 	app.on('close', () => {
