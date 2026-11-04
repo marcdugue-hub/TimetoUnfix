@@ -27,8 +27,8 @@
 		"pretypecheck": "npm run build:core",
 		"build:electron": "tsc -p electron/tsconfig.json",
 		"name:electron": "node scripts/name-electron.ts",
-		"dev:desktop": "npm run build && npm run build:electron && electron .",
-		"test:desktop": "npm run build:electron && playwright test -c playwright.desktop.config.ts",
+		"dev:desktop": "npm run build && npm run build:electron && npm run name:electron && electron .",
+		"test:desktop": "npm run build:electron && npm run name:electron && playwright test -c playwright.desktop.config.ts",
 		"prepackage": "node node_modules/electron/install.js",
 		"package": "electron-builder --publish never",
 		"test:packaged": "playwright test -c playwright.packaged.config.ts"
