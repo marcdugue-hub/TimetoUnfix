@@ -55,6 +55,6 @@ Order: the files and the catalog first (Vitest), then the table and the core (`c
 
 ## 8. Gate
 
-- [ ] 8.1 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, then `npx playwright test e2e/unfix-cards.spec.ts --project=chromium` and the specs edited in 7.1, then the whole `npm run test:e2e` and `npm run build`; verify all pass, and that no parity fixture changed (`git status crates/board-core/tests/fixtures/` is clean).
-- [ ] 8.2 Check the layering tests (`crates/board-core/tests/layering.rs`, `src/layering.test.ts`): `src/app/cards/` imports types only from the core package, and the gateway is the only importer of values. Verify they pass.
-- [ ] 8.3 Final report of the apply step: what was done, commands and results, files changed, whether every test was seen failing first, and the doubts (the 200 by 214 box, the credit link, the size of the package).
+- [x] 8.1 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, then `npx playwright test e2e/unfix-cards.spec.ts --project=chromium` and the specs edited in 7.1, then the whole `npm run test:e2e` and `npm run build`; verify all pass, and that no parity fixture changed (`git status crates/board-core/tests/fixtures/` is clean).
+- [x] 8.2 Check the layering tests (`crates/board-core/tests/layering.rs`, `src/layering.test.ts`): `src/app/cards/` imports types only from the core package, and the gateway is the only importer of values. Verify they pass.
+- [x] 8.3 Final report of the apply step: what was done, commands and results, files changed, whether every test was seen failing first, and the doubts (the 200 by 214 box, the credit link, the size of the package).
