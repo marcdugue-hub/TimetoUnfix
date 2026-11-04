@@ -12,6 +12,7 @@ import {
 	drag,
 	dropFiles,
 	fileAlert,
+	handlePoint,
 	images,
 	importImages,
 	jpeg300x200,
@@ -48,15 +49,6 @@ import {
 async function viewBox(page: Page, w: number, h: number) {
 	const c = await viewCenter(page)
 	return { x: c.x - w / 2, y: c.y - h / 2, w, h }
-}
-
-function handlePoint(
-	name: 'tl' | 't' | 'tr' | 'r' | 'br' | 'b' | 'bl' | 'l',
-	b: { x: number; y: number; w: number; h: number },
-) {
-	const col = { tl: 0, t: 0.5, tr: 1, r: 1, br: 1, b: 0.5, bl: 0, l: 0 }[name]
-	const row = { tl: 0, t: 0, tr: 0, r: 0.5, br: 1, b: 1, bl: 1, l: 0.5 }[name]
-	return { x: b.x + b.w * col, y: b.y + b.h * row }
 }
 
 async function theImage(page: Page): Promise<Shape> {

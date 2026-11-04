@@ -1,4 +1,5 @@
-import { readdirSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import type { Page } from '@playwright/test'
 import { DECKS } from '../../src/app/cards/catalog'
@@ -98,4 +99,74 @@ export const BANNER_FR = 'Carte officielle unFIX · © M3K · CC BY-NC-SA'
 /** The names of the PNG files under `assets/cards/<language>/<deck>/`, sorted. */
 export function filesOnDisk(language: 'en' | 'fr', deck: string): string[] {
 	return readdirSync(`${CARDS_DIR}${language}/${deck}`).sort()
+}
+
+/** The SHA-256 (hex) of the `IDAT` chunks of a PNG, which are its pixels, whatever the metadata. */
+export function idatDigest(bytes: Uint8Array): string {
+	const buffer = Buffer.from(bytes)
+	const parts: Buffer[] = []
+	let at = 8
+	while (at + 8 <= buffer.length) {
+		const length = buffer.readUInt32BE(at)
+		const type = buffer.toString('latin1', at + 4, at + 8)
+		if (type === 'IDAT') parts.push(buffer.subarray(at + 8, at + 8 + length))
+		at += 12 + length
+	}
+	return createHash('sha256').update(Buffer.concat(parts)).digest('hex')
+}
+
+/** The pixels (as a digest) of an official card file of `assets/cards/`, by language, deck and file. */
+export function officialPixels(language: 'en' | 'fr', deck: string, file: string): string {
+	return idatDigest(readFileSync(`${CARDS_DIR}${language}/${deck}/${file}`))
+}
+
+/**
+ * The pixels (as a digest) of the asset each shape of a list names. The digest is computed in the
+ * page, so that the bytes of twenty pictures do not cross the wire.
+ */
+export async function pixelsOfShapes(page: Page, list: readonly Shape[]): Promise<string[]> {
+	const digests = await page.evaluate(async () => {
+		const hook = window.__e2e
+		const out: Record<string, string> = {}
+		for (const asset of hook?.readAssets() ?? []) {
+			const bytes = Uint8Array.from(asset.bytes)
+			const view = new DataView(bytes.buffer)
+			const parts: Uint8Array[] = []
+			let at = 8
+			while (at + 8 <= bytes.length) {
+				const length = view.getUint32(at)
+				const type = String.fromCharCode(...bytes.subarray(at + 4, at + 8))
+				if (type === 'IDAT') parts.push(bytes.subarray(at + 8, at + 8 + length))
+				at += 12 + length
+			}
+			const joined = new Uint8Array(parts.reduce((n, p) => n + p.length, 0))
+			let offset = 0
+			for (const part of parts) {
+				joined.set(part, offset)
+				offset += part.length
+			}
+			const hash = await crypto.subtle.digest('SHA-256', joined)
+			out[asset.id] = [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('')
+		}
+		return out
+	})
+	return list.map((shape) => {
+		const digest = digests[shape.asset ?? '']
+		if (!digest) throw new Error(`no asset for ${shape.id}`)
+		return digest
+	})
+}
+
+/** The pixels (as a digest) of the asset a shape of the document names. */
+export async function pixelsOfShape(page: Page, shape: Shape): Promise<string> {
+	return (await pixelsOfShapes(page, [shape]))[0] as string
+}
+
+/** The box of the cards of a list, as one rectangle. */
+export function boxOfShapes(list: readonly Shape[]) {
+	const left = Math.min(...list.map((s) => s.x))
+	const top = Math.min(...list.map((s) => s.y))
+	const right = Math.max(...list.map((s) => s.x + s.w))
+	const bottom = Math.max(...list.map((s) => s.y + s.h))
+	return { x: left, y: top, w: right - left, h: bottom - top }
 }

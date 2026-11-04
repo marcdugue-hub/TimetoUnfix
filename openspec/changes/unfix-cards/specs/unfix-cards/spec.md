@@ -239,7 +239,7 @@ The system SHALL represent a card as a shape of the kind `card` that holds the i
 - **THEN** the card has no parent, and dragging the Turf no longer moves it
 
 #### Scenario: A card keeps its ratio when it is resized
-- **WHEN** the user drags the bottom right corner handle of a default card 100 pixels to the right at zoom 100 percent
+- **WHEN** the user drags the bottom right corner handle of a default card along its diagonal, 100 pixels to the right and 107 pixels down, at zoom 100 percent
 - **THEN** the card is 300 wide and 321 high, within one hundredth of a document unit
 
 #### Scenario: A card has a minimum size
@@ -283,7 +283,7 @@ The system SHALL draw under the picture of every card a banner strip, drawn by t
 - **THEN** the text of the banner lies inside the strip, within its width and its height
 
 #### Scenario: The banner follows a resize
-- **WHEN** the user doubles the width of a card with its corner handle
+- **WHEN** the user drags the corner handle of a card along its diagonal, 200 pixels to the right and 214 down, at zoom 100 percent
 - **THEN** the card is 400 wide and 428 high, the strip is 28 high and is still under the picture, and the text still lies inside the strip
 
 #### Scenario: A small card still shows its banner
