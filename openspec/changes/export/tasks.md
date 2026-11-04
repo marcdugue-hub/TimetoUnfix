@@ -61,8 +61,8 @@ Test names are `<Requirement> › <Scenario>` exactly as in the specs of this ch
 
 ## 11. Full gate
 
-- [ ] 11.1 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `npm run test:e2e` (the full suite, parity fixtures unchanged), `npm run build` and `npm run test:desktop`; fix what the change broke without weakening a test
-- [ ] 11.2 Verify by hand on the desktop build (`npm run dev:desktop`): export an SVG and a PNG of a board with text in two fonts, an image, the legend and a turned Post-it, open the SVG in a browser and the PNG in a viewer, and compare them with the board
+- [x] 11.1 Run `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `npm run test:e2e` (the full suite, parity fixtures unchanged), `npm run build` and `npm run test:desktop`; fix what the change broke without weakening a test
+- [x] 11.2 Verify by hand on the desktop build (`npm run dev:desktop`): export an SVG and a PNG of a board with text in two fonts, an image, the legend and a turned Post-it, open the SVG in a browser and the PNG in a viewer, and compare them with the board
 
 ## 12. Decision record
 
