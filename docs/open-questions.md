@@ -219,3 +219,12 @@ The UI batch 2026-10-26 (epic #90, 25 changes) settles the following. The detail
 - Signing and notarization, auto-update, the CSP `unsafe-inline`, Electron fuses, Dependabot, the public status of the repository, the product name, icon and app id, the placeholder pictograms, numbered and nested lists, and rich text pasted between texts.
 - French names of the avatar faces and the unFIX kinds: reviewed by the owner in use.
 - The lasso is left as it is (performance test still `test.fixme`).
+
+## Closed by the owner after the UI batch (owner, 2026-11-04)
+
+The UI batch 2026-10-26 (epic #90) is finished and the owner accepted every decision the agents took on their reading of the briefs, listed in the batch report. Small adjustments come in the next batch.
+
+- **Accepted as built**: `base-marker` (a marker when the width OR the height is under 96); `window-lifecycle` (opening a file never reuses the blank window); `document-language` (the menu follows the front window); the narrow window widths (580, then 620 px for the one-row top bar); `investment-stars` (28 by 28, "Disruption"); `teaming-options` (cards drawn as shapes, "Équipe", white circle, 4 dots); `image-import` (a drop lands at the pointer, `quick-xml`, Exif orientation lost); `paste-external` (picture before text, HTML without plain text pastes nothing, plain space in "10 000"); `export` (Cmd/Ctrl+Shift+X, menu entry always enabled, SVG by default, oversize PNG refused, system font not embedded, text as `foreignObject`); `unfix-cards` (box 200 by 214, docked dialog, system font in the banner, blank role cards without a French picture, credit link on the home page, +40.5 MB).
+- **Acceptance test done**: the owner rebuilt the reference diagram from scratch; it went well (2026-11-04).
+- **Not testable by the owner**: Windows (shortcuts, `Ctrl+Y`, paths, double click after a per-user install). A known limit, covered by the packaged smoke on the Windows runner only.
+- **Brought into the next batch**: connectors and shapes, several pages per document, presentation mode (its own epic), and the list of the owner's requests of 2026-11-04.
