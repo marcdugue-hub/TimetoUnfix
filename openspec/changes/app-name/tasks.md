@@ -24,8 +24,8 @@ Order: the strings the user reads first (titles, Vitest then Playwright), then t
 
 ## 4. The Help dialog and the credits (Vitest, then Playwright)
 
-- [ ] 4.1 Edit `src/app/help/credits.test.ts` (the application credit and the drawings credit are named `TimeToUnfix`, "The application credit names its author and its license") and `e2e/help-dialog.spec.ts`, and add "The dialog shows the version of the application › The version is shown with the product name" (the line of the version starts with `TimeToUnfix` on both tabs and no text of the dialog holds the old name). Run `npx vitest run src/app/help/credits.test.ts` and `npx playwright test e2e/help-dialog.spec.ts --project=chromium` and see them fail.
-- [ ] 4.2 Change `src/app/help/credits.ts` (name of the application, name and source of the drawings) and `src/app/help/HelpDialog.tsx` (the line of the version). Verify both commands of 4.1 pass.
+- [x] 4.1 Edit `src/app/help/credits.test.ts` (the application credit and the drawings credit are named `TimeToUnfix`, "The application credit names its author and its license") and `e2e/help-dialog.spec.ts`, and add "The dialog shows the version of the application › The version is shown with the product name" (the line of the version starts with `TimeToUnfix` on both tabs and no text of the dialog holds the old name). Run `npx vitest run src/app/help/credits.test.ts` and `npx playwright test e2e/help-dialog.spec.ts --project=chromium` and see them fail.
+- [x] 4.2 Change `src/app/help/credits.ts` (name of the application, name and source of the drawings) and `src/app/help/HelpDialog.tsx` (the line of the version). Verify both commands of 4.1 pass.
 
 ## 5. i18n (Playwright)
 
