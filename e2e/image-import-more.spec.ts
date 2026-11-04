@@ -279,9 +279,9 @@ test.describe('Importing images is one undo step', () => {
 	test('Undo of an import restores the saved state', async ({ page }) => {
 		await saveFile(page)
 		await importImages(page, [png200x100()])
-		expect(await page.title()).toBe('• unFIX board')
+		expect(await page.title()).toBe('• TimeToUnfix')
 		await undo(page)
-		expect(await page.title()).toBe('unFIX board')
+		expect(await page.title()).toBe('TimeToUnfix')
 	})
 
 	test('Undo of the deletion of an image brings the image back', async ({ page }) => {

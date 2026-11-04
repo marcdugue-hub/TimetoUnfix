@@ -2600,11 +2600,11 @@ test.describe('A marker of an opened document is 64 by 64', () => {
 	test('The normalization is not an undo step and not a modification', async ({ page }) => {
 		await fresh(page)
 		const opened = await openFile(page, buildTtufx({ document: smallBaseDocument(40, 40) }))
-		expect(await opened.title()).toBe('unFIX board')
+		expect(await opened.title()).toBe('TimeToUnfix')
 		await undo(opened)
 		expect(await readShape(opened, 'M')).toMatchObject({ x: 88, y: 88, w: 64, h: 64 })
 		expect(await readHistory(opened)).toEqual({ undo: 0, redo: 0 })
-		expect(await opened.title()).toBe('unFIX board')
+		expect(await opened.title()).toBe('TimeToUnfix')
 	})
 
 	test('Saving after an open writes the normalized size', async ({ page }) => {

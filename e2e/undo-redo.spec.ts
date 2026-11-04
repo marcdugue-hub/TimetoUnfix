@@ -2230,8 +2230,8 @@ test.describe('Changing the color of a Post-it is one undo step', () => {
 
 test.describe('The document knows whether it has changed since it was saved', () => {
 	/** The page title of the web build, which is where the modified state shows (spec `undo-redo`). */
-	const MODIFIED = '• unFIX board'
-	const CLEAR = 'unFIX board'
+	const MODIFIED = '• TimeToUnfix'
+	const CLEAR = 'TimeToUnfix'
 
 	test('A change marks the document as modified', async ({ page }) => {
 		expect(await page.title()).toBe(CLEAR)
@@ -2349,7 +2349,7 @@ test.describe('The document knows whether it has changed since it was saved', ()
 
 	test('A change of the properties marks the document', async ({ page }) => {
 		await setProperties(page, { title: 'Plan 2027' })
-		expect(await page.title()).toBe('• Plan 2027 - unFIX board')
+		expect(await page.title()).toBe('• Plan 2027 - TimeToUnfix')
 		await setProperties(page, { title: '' })
 		expect(await page.title()).toBe(CLEAR)
 	})
@@ -2653,15 +2653,15 @@ test.describe('Inserting, moving and deleting the legend are undo steps', () => 
 	test('The second press leaves the document unchanged', async ({ page }) => {
 		await pressLegendButton(page)
 		await saveFile(page)
-		expect(await page.title()).toBe('unFIX board')
+		expect(await page.title()).toBe('TimeToUnfix')
 		await pressLegendButton(page)
-		expect(await page.title()).toBe('unFIX board')
+		expect(await page.title()).toBe('TimeToUnfix')
 	})
 })
 
 test.describe('Pasting a picture or a text is one undo step', () => {
-	const MODIFIED = '• unFIX board'
-	const CLEAR = 'unFIX board'
+	const MODIFIED = '• TimeToUnfix'
+	const CLEAR = 'TimeToUnfix'
 	/** A point of free board, away from the Bases of WORLD. */
 	const P = { x: 800, y: 600 }
 
