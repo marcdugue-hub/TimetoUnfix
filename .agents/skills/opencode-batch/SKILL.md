@@ -285,11 +285,19 @@ All of the above is `scripts/gate.sh [--desktop] [--pkg] "<spec files>"` (run it
     performance), `connectors-model` (#143, every move gesture recomputes connectors), `presentation-pdf` (#152).
   - **Touchy** (run `gate.sh --desktop`): almost all of them, the brief of each says so. `--pkg` for #126 `app-name`,
     #133 `app-icon` and #152 `presentation-pdf`. Not touchy: #131, #138, #142, #145, #146, #147, #134.
-  - **Run window** (decision of the owner, 2026-11-04): run overnight and **stop launching new steps at 08:00 local
-    time on 2026-11-05**, or earlier if the weekly usage of the owner reaches about 80 % (the coordinator cannot read the
-    quota: treat the first rate-limit or overloaded error that persists after a retry as the signal, finish the step in
-    flight if the agent still runs, leave the worktree clean, write the report and the state paragraph below). Never
-    merge a gate that is not green to meet the deadline. Never start an apply step that cannot end before 08:00.
+  - **Run window** (decision of the owner, 2026-11-04, revised the same evening): run overnight until **08:00 local
+    time on 2026-11-05**. The 5-hour usage limit will be hit during the night: **that is not a reason to stop.** When a
+    rate-limit or overloaded error ends a turn or cuts an agent, read the reset time in the message (about 02:00 if it
+    says nothing), **wait for it** and resume (an agent cut by the API is resumed with `SendMessage` and does not count
+    as one of its two attempts). Reaching 100 % of the weekly usage is accepted by the owner: no 80 % stop. Waiting
+    mechanism: at the start of the session create a recurring `CronCreate` job (about every 20 minutes) whose prompt says
+    "resume the batch if no step is running, it is before 08:00 and no item is `blocked`", so that the session wakes by
+    itself after the reset (load it with `ToolSearch select:CronCreate,CronDelete`), and delete it (`CronDelete`) at 08:00
+    or when you stop for another reason; as a complement a `run_in_background` Bash `sleep` loop up to the reset time
+    also re-invokes you. After a reset, retry once; if it fails again, wait 30 minutes and retry. Do not start an apply
+    step that cannot end before 08:00. Never merge a gate that is not green to meet the deadline. **Update the state
+    paragraph of this skill and the report after every merged change**, not only at the end, so that a hard stop (weekly
+    limit, closed session) loses nothing.
   - **Agents** are Claude subagents (Sonnet 5.5, `Agent` tool, `run_in_background: true`), as decided on 2026-10-28.
   - **Reports**: append to `$REPORT` after every step. End the session with a French summary for the owner (what is
     merged, what is next, every "doubt" of the agents that needs the owner) and update this paragraph.
