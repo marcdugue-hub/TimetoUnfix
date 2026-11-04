@@ -4,6 +4,7 @@ import {
 	badge,
 	bar,
 	base,
+	buildTtufx,
 	chooseLanguage,
 	click,
 	confirmExport,
@@ -15,13 +16,16 @@ import {
 	exportMessage,
 	exportShortcut,
 	exportSize,
+	fixture,
 	formatOption,
 	freeText,
 	importImages,
+	jpeg300x200,
 	legendButton,
 	NO_SHADOWS,
 	openEditor,
 	openExport,
+	openFile,
 	PNG_SIGNATURE,
 	pixelsOf,
 	png200x100,
@@ -36,6 +40,7 @@ import {
 	setCamera,
 	setExportChoices,
 	setProperties,
+	sha256,
 	star,
 	svgFacts,
 	svgFile,
@@ -454,6 +459,69 @@ test.describe('An image is exported with its picture embedded', () => {
 		const bytes = Buffer.from(href.split(',')[1] ?? '', 'base64')
 		expect([...bytes]).toEqual(assets[0]?.bytes)
 		expect(text).not.toContain('blob:')
+	})
+})
+
+test.describe('An image is exported with its picture embedded (more)', () => {
+	test('A JPEG image is embedded as a data address', async ({ page }) => {
+		await importImages(page, [jpeg300x200()])
+		const text = svgText(await exportAs(page, { format: 'svg' }))
+		const pictures = await svgQuery(page, text, 'image')
+		expect(pictures).toHaveLength(1)
+		expect(pictures[0]?.attrs.href?.startsWith('data:image/jpeg;base64,')).toBe(true)
+	})
+
+	test('An SVG image is embedded and stays sanitized', async ({ page }) => {
+		await importImages(page, [
+			svgFile(
+				'script.svg',
+				'<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><script>alert(1)</script><rect width="40" height="40" fill="green"/></svg>',
+			),
+		])
+		const text = svgText(await exportAs(page, { format: 'svg' }))
+		const pictures = await svgQuery(page, text, 'image')
+		expect(pictures).toHaveLength(1)
+		const href = pictures[0]?.attrs.href ?? ''
+		expect(href.startsWith('data:image/svg+xml;base64,')).toBe(true)
+		const decoded = Buffer.from(href.split(',')[1] ?? '', 'base64').toString('utf8')
+		expect(decoded).not.toContain('script')
+		expect(decoded).toContain('rect')
+	})
+
+	test('Two images of one asset are two pictures', async ({ page }) => {
+		await importImages(page, [png200x100(), png200x100()])
+		const shapes = (await readShapes(page)).filter((s) => s.kind === 'image')
+		expect(shapes).toHaveLength(2)
+		const text = svgText(await exportAs(page, { format: 'svg' }))
+		const pictures = await svgQuery(page, text, 'svg > g[data-kind="image"]')
+		expect(pictures).toHaveLength(2)
+		expect(await svgQuery(page, text, 'image')).toHaveLength(2)
+		expect(pictures.map((g) => g.attrs['data-shape-id'])).toEqual(shapes.map((s) => s.id))
+		expect(pictures[0]?.attrs.transform).not.toBe(pictures[1]?.attrs.transform)
+	})
+
+	test('An image is exported in the paint order of the board', async ({ page }) => {
+		// A file whose image lies over the Post-it (the import places an image under a Post-it: the
+		// kinds have their own rank).
+		const png = new Uint8Array(fixture('red-200x100.png'))
+		const id = sha256(png)
+		const opened = await openFile(
+			page,
+			buildTtufx({
+				document: {
+					shapes: [
+						postIt('P', 100, 100, 200, 200, 'Alpha'),
+						{ id: 'I', kind: 'image', x: 150, y: 150, w: 200, h: 100, asset: id },
+					],
+					assets: [{ id, mime: 'image/png', size: png.length }],
+				},
+				assets: { [`${id}.png`]: png },
+			}),
+		)
+		const text = svgText(await exportAs(opened, { format: 'svg' }))
+		const groups = await svgQuery(opened, text, 'svg > g')
+		expect(groups.map((g) => g.attrs['data-shape-id'])).toEqual(['P', 'I'])
+		expect(await svgQuery(opened, text, 'svg > g[data-shape-id="I"] image')).toHaveLength(1)
 	})
 })
 

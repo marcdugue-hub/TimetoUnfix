@@ -32,8 +32,17 @@ describe('The Content Security Policy', () => {
 		for (const [name, values] of directives)
 			if (name !== 'img-src') expect(values, name).not.toContain('blob:')
 	})
+})
 
-	it('is the policy it was before the export (Exporting widens no policy of the page)', () => {
+describe('Exporting widens no policy of the page', () => {
+	const directives = new Map(
+		CSP.split(';').map((d) => {
+			const [name = '', ...values] = d.trim().split(/\s+/)
+			return [name, values] as const
+		}),
+	)
+
+	it('The policy is as it was', () => {
 		expect([...directives.entries()]).toEqual([
 			['default-src', ["'none'"]],
 			['script-src', ["'self'", "'wasm-unsafe-eval'"]],

@@ -19,9 +19,10 @@ import {
 	seed,
 	setExportChoices,
 	svgFacts,
+	toScreen,
 } from '../e2e/helpers'
 import { chooseMenuItem, focusWindow, menuItems } from './helpers/menu'
-import { expect, test } from './helpers/session'
+import { expect, type Session, test } from './helpers/session'
 
 const FILTER = (name: string, extension: string) => [{ name, extensions: [extension] }]
 
@@ -37,6 +38,20 @@ async function exportThrough(
 	await s.page.getByTestId(`export-format-${format}`).check()
 	await s.page.getByTestId('export-confirm').click()
 	await s.page.getByTestId('export-dialog').waitFor({ state: 'hidden' })
+}
+
+/** Confirms the dialog, cancels the native one, and checks that nothing was written or changed. */
+async function expectCanceledWritesNothing(s: Session): Promise<void> {
+	await seed(s.page, { shapes: [bar('A', undefined, 100, 200, 300, 44)] })
+	const before = { doc: await readDocument(s.page), history: await readHistory(s.page) }
+	const title = await (await s.app.browserWindow(s.page)).evaluate((w) => w.getTitle())
+	await exportThrough(s, 'svg', null)
+	expect(await readdir(s.dialogs.dir)).toEqual([])
+	expect(s.app.windows()).toHaveLength(1)
+	expect(await readDocument(s.page)).toEqual(before.doc)
+	expect(await readHistory(s.page)).toEqual(before.history)
+	expect(await (await s.app.browserWindow(s.page)).evaluate((w) => w.getTitle())).toBe(title)
+	await expect(exportDialog(s.page)).toBeHidden()
 }
 
 test.describe('Export uses the native save dialog of the shell', () => {
@@ -93,15 +108,7 @@ test.describe('Export uses the native save dialog of the shell', () => {
 	})
 
 	test('A canceled dialog writes nothing', async ({ start }) => {
-		const s = await start()
-		await seed(s.page, { shapes: [bar('A', undefined, 100, 200, 300, 44)] })
-		const before = { doc: await readDocument(s.page), history: await readHistory(s.page) }
-		await exportThrough(s, 'svg', null)
-		expect(await readdir(s.dialogs.dir)).toEqual([])
-		expect(s.app.windows()).toHaveLength(1)
-		expect(await readDocument(s.page)).toEqual(before.doc)
-		expect(await readHistory(s.page)).toEqual(before.history)
-		await expect(exportDialog(s.page)).toBeHidden()
+		await expectCanceledWritesNothing(await start())
 	})
 
 	test('A write that fails leaves the previous file', async ({ start }) => {
@@ -156,6 +163,42 @@ test.describe('Export uses the native save dialog of the shell', () => {
 		expect(await readdir(s.dialogs.dir)).toEqual([])
 	})
 
+	test('The sender is checked', async ({ start }) => {
+		const s = await start()
+		await seed(s.page, { shapes: [bar('A', undefined, 100, 200, 300, 44)] })
+		await s.dialogs.answerSave(join(s.dialogs.dir, 'foreign.svg'))
+		// The handler of the channel, called as Electron calls it, from a frame that is not the page of
+		// the application: it must refuse before any dialog and write nothing.
+		const answers = await s.app.evaluate(async ({ ipcMain }) => {
+			const handlers = (
+				ipcMain as unknown as {
+					_invokeHandlers: Map<string, (event: unknown, ...args: unknown[]) => Promise<unknown>>
+				}
+			)._invokeHandlers
+			const handler = handlers.get('ttufx:save-export')
+			if (!handler) throw new Error('no handler')
+			const file = { name: 'a.svg', bytes: new Uint8Array([60, 115, 118, 103, 62]) }
+			const frames = [
+				{ parent: null, url: 'https://evil.example/' },
+				{ parent: {}, url: 'app://ttufx/index.html' },
+				null,
+			]
+			const out: string[] = []
+			for (const senderFrame of frames) {
+				try {
+					await handler({ senderFrame, sender: {} }, file, 'svg')
+					out.push('answered')
+				} catch {
+					out.push('rejected')
+				}
+			}
+			return out
+		})
+		expect(answers).toEqual(['rejected', 'rejected', 'rejected'])
+		expect(await s.dialogs.counts()).toEqual({ open: 0, save: 0 })
+		expect(await readdir(s.dialogs.dir)).toEqual([])
+	})
+
 	test('An export is not a save', async ({ start }) => {
 		const s = await start()
 		await seed(s.page, { shapes: [bar('A', undefined, 100, 200, 300, 44)] })
@@ -175,55 +218,71 @@ test.describe('Export uses the native save dialog of the shell', () => {
 	})
 })
 
+/** Exports a PNG of a Post-it in Lora with a text, a free text and an imported image, under the policy. */
+async function exportPngUnderThePolicy(s: Session): Promise<void> {
+	await seed(s.page, {
+		shapes: [
+			{ ...postIt('P', 100, 100, 220, 120, 'Alpha'), font: 'lora', textColor: '#000000' },
+			freeText('T', 100, 300, { text: 'Beta', w: 200 }),
+		],
+		settings: NO_SHADOWS,
+	})
+	// The picture is imported through the native dialog, as the user does.
+	const picture = join(s.dialogs.dir, 'red.png')
+	await writeFile(picture, fixture('red-200x100.png'))
+	await s.dialogs.answerOpen([picture])
+	await s.page.getByTestId('import-image-button').click()
+	await expect.poll(async () => (await images(s.page)).length).toBe(1)
+	const shapes = (await readDocument(s.page)).shapes
+	const image = shapes.find((shape) => shape.kind === 'image')
+	if (!image) throw new Error('no image')
+	s.problems.length = 0
+	const path = join(s.dialogs.dir, 'under-policy.png')
+	await s.dialogs.answerSave(path)
+	await s.page.getByTestId('export-button').click()
+	await formatOption(s.page, 'png').check()
+	await setExportChoices(s.page, { scale: 1 })
+	await exportConfirm(s.page).click()
+	await expect
+		.poll(async () => (await readdir(s.dialogs.dir)).includes('under-policy.png'))
+		.toBe(true)
+	const bytes = new Uint8Array(await readFile(path))
+	expect(pngSize(bytes).w).toBeGreaterThan(300)
+	// The box starts 32 units before the leftmost and the highest shape.
+	const left = Math.min(...shapes.map((shape) => shape.x)) - 32
+	const top = Math.min(...shapes.map((shape) => shape.y)) - 32
+	const [middle, lora] = await pixelsOf(s.page, bytes, [
+		{ x: Math.round(image.x + image.w / 2 - left), y: Math.round(image.y + image.h / 2 - top) },
+		{ x: 0, y: 0 },
+	])
+	// The picture is drawn (the fixture is entirely red) and the PNG is opaque.
+	expect(middle?.r).toBeGreaterThan(180)
+	expect(middle?.g).toBeLessThan(80)
+	expect(lora?.a).toBe(255)
+	// The text is drawn in Lora: the Post-it holds dark pixels, and the face is not the system one.
+	const dark = await decodePng(s.page, bytes)
+	let darkPixels = 0
+	for (let i = 0; i < dark.data.length; i += 4) if ((dark.data[i] ?? 255) < 60) darkPixels++
+	expect(darkPixels).toBeGreaterThan(200)
+	// No policy violation, no refused request.
+	expect(s.problems.filter((p) => /Content Security Policy|Refused|violat/i.test(p))).toEqual([])
+}
+
+test.describe('A PNG is rasterized from the same SVG at the chosen scale', () => {
+	test('The PNG reads back from the canvas on the desktop', async ({ start }) => {
+		await exportPngUnderThePolicy(await start())
+	})
+})
+
+test.describe('The file is given to the host with a suggested name', () => {
+	test('A canceled native dialog writes nothing', async ({ start }) => {
+		await expectCanceledWritesNothing(await start())
+	})
+})
+
 test.describe('Exporting widens no policy of the page', () => {
 	test('A PNG is exported under the policy', async ({ start }) => {
-		const s = await start()
-		await seed(s.page, {
-			shapes: [
-				{ ...postIt('P', 100, 100, 220, 120, 'Alpha'), font: 'lora', textColor: '#000000' },
-				freeText('T', 100, 300, { text: 'Beta', w: 200 }),
-			],
-			settings: NO_SHADOWS,
-		})
-		// The picture is imported through the native dialog, as the user does.
-		const picture = join(s.dialogs.dir, 'red.png')
-		await writeFile(picture, fixture('red-200x100.png'))
-		await s.dialogs.answerOpen([picture])
-		await s.page.getByTestId('import-image-button').click()
-		await expect.poll(async () => (await images(s.page)).length).toBe(1)
-		const shapes = (await readDocument(s.page)).shapes
-		const image = shapes.find((shape) => shape.kind === 'image')
-		if (!image) throw new Error('no image')
-		s.problems.length = 0
-		const path = join(s.dialogs.dir, 'under-policy.png')
-		await s.dialogs.answerSave(path)
-		await s.page.getByTestId('export-button').click()
-		await formatOption(s.page, 'png').check()
-		await setExportChoices(s.page, { scale: 1 })
-		await exportConfirm(s.page).click()
-		await expect
-			.poll(async () => (await readdir(s.dialogs.dir)).includes('under-policy.png'))
-			.toBe(true)
-		const bytes = new Uint8Array(await readFile(path))
-		expect(pngSize(bytes).w).toBeGreaterThan(300)
-		// The box starts 32 units before the leftmost and the highest shape.
-		const left = Math.min(...shapes.map((shape) => shape.x)) - 32
-		const top = Math.min(...shapes.map((shape) => shape.y)) - 32
-		const [middle, lora] = await pixelsOf(s.page, bytes, [
-			{ x: Math.round(image.x + image.w / 2 - left), y: Math.round(image.y + image.h / 2 - top) },
-			{ x: 0, y: 0 },
-		])
-		// The picture is drawn (the fixture is entirely red) and the PNG is opaque.
-		expect(middle?.r).toBeGreaterThan(180)
-		expect(middle?.g).toBeLessThan(80)
-		expect(lora?.a).toBe(255)
-		// The text is drawn in Lora: the Post-it holds dark pixels, and the face is not the system one.
-		const dark = await decodePng(s.page, bytes)
-		let darkPixels = 0
-		for (let i = 0; i < dark.data.length; i += 4) if ((dark.data[i] ?? 255) < 60) darkPixels++
-		expect(darkPixels).toBeGreaterThan(200)
-		// No policy violation, no refused request.
-		expect(s.problems.filter((p) => /Content Security Policy|Refused|violat/i.test(p))).toEqual([])
+		await exportPngUnderThePolicy(await start())
 	})
 })
 
@@ -266,7 +325,7 @@ test.describe('The File menu opens the Export dialog', () => {
 		expect(ids[ids.indexOf('saveAs') + 1]).toBe('export')
 		const entry = items.find((item) => item.id === 'export')
 		expect(entry?.label).toBe('Export')
-		expect(entry?.accelerator).toBe('Shift+CmdOrCtrl+E')
+		expect(entry?.accelerator).toBe('Shift+CmdOrCtrl+X')
 		expect(entry?.registerAccelerator).toBe(false)
 	})
 
@@ -274,6 +333,21 @@ test.describe('The File menu opens the Export dialog', () => {
 		const s = await start({ lang: 'fr' })
 		const entry = (await menuItems(s.app)).find((item) => item.id === 'export')
 		expect(entry?.label).toBe('Exporter')
+	})
+
+	test('The menu entry works while a text is open', async ({ start }) => {
+		const s = await start()
+		await seed(s.page, { shapes: [postIt('P', 100, 100, 200, 200)] })
+		await focusWindow(s.app, s.page)
+		const at = await toScreen(s.page, { x: 200, y: 200 })
+		await s.page.mouse.dblclick(at.x, at.y)
+		await s.page.keyboard.type('Alpha')
+		await chooseMenuItem(s.app, 'export')
+		await expect(exportDialog(s.page)).toBeVisible()
+		const [shape] = (await readDocument(s.page)).shapes
+		expect(shape?.text).toContain('Alpha')
+		// The key of the menu is no alignment of the text: nothing was centered.
+		expect(shape?.text).not.toContain('center')
 	})
 
 	test('The menu entry opens one dialog', async ({ start }) => {
