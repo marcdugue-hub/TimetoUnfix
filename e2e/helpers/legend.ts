@@ -3,7 +3,7 @@ import type { Shape } from '../../src/core-pkg/board'
 import type { Pt } from './editor'
 import { readCamera, readShapes } from './editor'
 
-/** The Legend button of the Notes group of the palette (spec `legend`). */
+/** The Legend button of the Facilitation tools group of the palette (spec `legend`). */
 export function legendButton(page: Page) {
 	return page.getByTestId('palette-legend')
 }

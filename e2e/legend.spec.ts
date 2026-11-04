@@ -63,7 +63,7 @@ test.beforeEach(async ({ page }) => {
 
 test.describe('The Legend button inserts the legend or finds it', () => {
 	test('The Legend button follows the Text tile', async ({ page }) => {
-		const buttons = page.getByTestId('palette-group-note').locator('button')
+		const buttons = page.getByTestId('palette-group-facilitation').locator('button')
 		await expect(buttons).toHaveCount(4)
 		await expect(buttons.nth(1)).toHaveAttribute('data-testid', 'palette-text')
 		await expect(buttons.nth(2)).toHaveAttribute('data-testid', 'palette-legend')

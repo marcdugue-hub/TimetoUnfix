@@ -92,7 +92,7 @@ const palette = (page: import('@playwright/test').Page) => page.getByTestId('pal
 test.describe('The Cards button opens the cards dialog', () => {
 	test('The Cards button follows the Legend button', async ({ page }) => {
 		const ids = await page
-			.getByTestId('palette-group-note')
+			.getByTestId('palette-group-facilitation')
 			.locator('button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
 		expect(ids).toEqual(['palette-postIt', 'palette-text', 'palette-legend', 'palette-cards'])

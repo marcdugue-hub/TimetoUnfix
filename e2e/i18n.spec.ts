@@ -654,9 +654,10 @@ test.describe('The free text is named in both languages', () => {
 
 	test('The family of the free text is named Notes', async ({ page }) => {
 		await openEditor(page)
-		expect(await name(page, 'palette-group-note')).toBe('Notes')
+		// The group is called Facilitation tools since the order of the palette changed (issue #127).
+		expect(await name(page, 'palette-group-facilitation')).toBe('Outils de facilitation')
 		await chooseLanguage(page, 'en')
-		expect(await name(page, 'palette-group-note')).toBe('Notes')
+		expect(await name(page, 'palette-group-facilitation')).toBe('Facilitation tools')
 	})
 
 	test('Switching the language keeps a free text open', async ({ page }) => {
@@ -955,20 +956,20 @@ test.describe('The Turf types, the palette groups and the Turf toolbar are named
 				.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label')))
 		expect(await groups()).toEqual([
 			'Base and Turf',
-			'Forums',
 			'Crews',
-			'Notes',
+			'Forums',
 			'Avatars',
 			'Annotations',
+			'Facilitation tools',
 		])
 		await chooseLanguage(page, 'fr')
 		expect(await groups()).toEqual([
 			'Base et Turf',
-			'Forums',
 			'Crews',
-			'Notes',
+			'Forums',
 			'Avatars',
 			'Annotations',
+			'Outils de facilitation',
 		])
 	})
 

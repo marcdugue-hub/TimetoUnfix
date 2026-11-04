@@ -31,6 +31,13 @@ import {
 const KINDS = [
 	'baseStronglyAligned',
 	'turfTeamOfTeams',
+	'crewBar',
+	'crewGovernance',
+	'crewPlatform',
+	'crewFacilitation',
+	'crewExperience',
+	'crewPartnership',
+	'crewCapability',
 	'forumBusinessModel',
 	'forumChannel',
 	'forumCustomerJourney',
@@ -41,15 +48,6 @@ const KINDS = [
 	'forumRegional',
 	'forumSeasonal',
 	'forumTechnological',
-	'crewBar',
-	'crewGovernance',
-	'crewPlatform',
-	'crewFacilitation',
-	'crewExperience',
-	'crewPartnership',
-	'crewCapability',
-	'postIt',
-	'text',
 	'avatar',
 	'avatarSlightlySmiling',
 	'avatarSmiling',
@@ -57,22 +55,27 @@ const KINDS = [
 	'starMaintenance',
 	'lifecycleBadge',
 	'teamSteady',
+	'postIt',
+	'text',
 ]
 
 /** The ten Forum tiles and the four Avatar tiles, by their place in `KINDS`. */
-const FORUMS = KINDS.slice(2, 12)
-const AVATARS = KINDS.slice(21, 25)
+const FORUMS = KINDS.slice(9, 19)
+const AVATARS = KINDS.slice(19, 23)
 
-/** The groups of the palette, in the order of the spec, with their number of tiles. */
+/**
+ * The groups of the palette, in the order of the spec (issue #127: the order the owner builds a
+ * diagram in), with their number of tiles.
+ */
 const GROUPS = [
 	['palette-group-base-turf', 2],
-	['palette-group-forum', 10],
 	['palette-group-crew', 7],
-	// The Post-it and the Text tiles, then the Legend button and the Cards button, which are
-	// commands (spec `legend`, spec `unfix-cards`).
-	['palette-group-note', 4],
+	['palette-group-forum', 10],
 	['palette-group-person', 4],
 	['palette-group-annotation', 3],
+	// The Post-it and the Text tiles, then the Legend button and the Cards button, which are
+	// commands (spec `legend`, spec `unfix-cards`).
+	['palette-group-facilitation', 4],
 ] as const
 
 const tile = (page: Page, kind: string) => page.getByTestId(`palette-${kind}`)
@@ -144,7 +147,7 @@ test.describe('The toolbar shows icons, not text', () => {
 		// New, Open, Save, Save As, Properties, Import image (change `image-import`), Export (change
 		// `export`), the language control, the seven switches and the Help button; the 28 shape tiles, the Legend button and the Cards button (change `document-properties`:
 		// Properties joins the File group after Save; change `save-as-button`: Save As sits between
-		// them; change `legend`: the Legend button joins the Notes group).
+		// them; change `legend`: the Legend button joins the Facilitation tools group).
 		expect(names).toHaveLength(16 + 28 + 2)
 		expect(names.every((n) => n.trim() !== '')).toBe(true)
 		await expect(page.getByRole('button', { name: 'New', exact: true })).toBeVisible()
@@ -554,11 +557,11 @@ test.describe('The palette is a side panel of tiles grouped by family', () => {
 		expect(groups.map((g) => g.id)).toEqual(GROUPS.map(([id]) => id))
 		expect(groups.map((g) => g.name)).toEqual([
 			'Base and Turf',
-			'Forums',
 			'Crews',
-			'Notes',
+			'Forums',
 			'Avatars',
 			'Annotations',
+			'Facilitation tools',
 		])
 		// Each group is drawn under the one before it: a visible separation.
 		for (let i = 1; i < groups.length; i++) {
@@ -635,12 +638,14 @@ test.describe('The palette is a side panel of tiles grouped by family', () => {
 	})
 
 	test('The Annotations group closes the palette', async ({ page }) => {
+		// The name is historic: the group follows the Avatars and precedes the Facilitation tools.
 		const groups = await page
 			.getByTestId('palette')
 			.locator('fieldset')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
-		expect(groups.at(-1)).toBe('palette-group-annotation')
-		expect(groups.at(-2)).toBe('palette-group-person')
+		expect(groups.at(-1)).toBe('palette-group-facilitation')
+		expect(groups.at(-2)).toBe('palette-group-annotation')
+		expect(groups.at(-3)).toBe('palette-group-person')
 		const buttons = page.getByTestId('palette-group-annotation').locator('button')
 		await expect(buttons).toHaveCount(3)
 		await expect(buttons.first()).toHaveAttribute('data-testid', 'palette-starMaintenance')
@@ -1164,7 +1169,7 @@ test.describe('The Text tile shows lines on a transparent square', () => {
 		)
 		expect(keys).toHaveLength(28)
 		expect(keys.indexOf('text')).toBe(keys.indexOf('postIt') + 1)
-		await expect(page.getByTestId('palette-group-note').locator('button')).toHaveCount(4)
+		await expect(page.getByTestId('palette-group-facilitation').locator('button')).toHaveCount(4)
 	})
 
 	test('The Text tile arms the creation of a free text', async ({ page }) => {
