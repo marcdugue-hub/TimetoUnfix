@@ -244,6 +244,17 @@ fn the_document_json_holds_no_metadata() {
 }
 
 #[test]
+fn the_readme_names_the_application() {
+    let file = save(&sample());
+    let readme = String::from_utf8(entry(&file, "README.md")).unwrap();
+    assert_eq!(readme.lines().next(), Some("# TimeToUnfix document"));
+    assert!(
+        !readme.to_lowercase().contains("unfix board"),
+        "the README still holds the old product name"
+    );
+}
+
+#[test]
 fn the_readme_is_generated_and_never_read_back() {
     let file = save(&sample());
     let readme = String::from_utf8(entry(&file, "README.md")).unwrap();
