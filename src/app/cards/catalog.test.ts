@@ -32,8 +32,8 @@ const claimed = (lang: 'en' | 'fr') =>
 		deck.cards.filter((card) => card[lang]).map((card) => `${lang}/${deck.id}/${card.file}`),
 	)
 
-describe('The catalog of the official cards', () => {
-	it('holds the eight decks in the order of the cards README', () => {
+describe('The catalog lists the decks and the cards', () => {
+	it('The catalog holds the eight decks', () => {
 		expect(DECKS.map((deck) => deck.id)).toEqual([
 			'crew-types',
 			'forum-types',
@@ -57,7 +57,7 @@ describe('The catalog of the official cards', () => {
 		for (const deck of DECKS) expect(deck.names.fr.trim(), deck.id).not.toBe('')
 	})
 
-	it('holds 82 English and 79 French cards, the eight introductions included', () => {
+	it('The catalog holds 82 English and 79 French cards', () => {
 		const all = DECKS.flatMap((deck) => deck.cards)
 		expect(all.filter((card) => card.en)).toHaveLength(82)
 		expect(all.filter((card) => card.fr)).toHaveLength(79)
@@ -80,19 +80,19 @@ describe('The catalog of the official cards', () => {
 		}
 	})
 
-	it('has a file on disk for every file a card claims', () => {
+	it('Every claimed file exists', () => {
 		for (const path of [...claimed('en'), ...claimed('fr')])
 			expect(existsSync(join(CARDS, path)), path).toBe(true)
 	})
 
-	it('claims every PNG of assets/cards, and holds no Dutch card and no card back', () => {
+	it('Every file is in the catalog', () => {
 		const found = pngs(CARDS)
 		expect(found.filter((path) => !/^(en|fr)\//.test(path))).toEqual([])
 		expect(found).toEqual([...claimed('en'), ...claimed('fr')].sort())
 		expect(readdirSync(CARDS).sort()).toEqual(['en', 'fr'])
 	})
 
-	it('keeps every file identical to the official one', () => {
+	it('The files are the official ones', () => {
 		for (const path of pngs(CARDS)) {
 			const mine = readFileSync(join(CARDS, path))
 			const official = readFileSync(join(SOURCE, path))
@@ -105,7 +105,7 @@ describe('The catalog of the official cards', () => {
 			expect(statSync(join(CARDS, path)).size, path).toBeLessThan(20e6)
 	})
 
-	it('gives every card a title in both languages and a unique number', () => {
+	it('Every card has titles and a number', () => {
 		const numbers: number[] = []
 		for (const deck of DECKS) {
 			for (const card of deck.cards) {
