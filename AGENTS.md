@@ -18,7 +18,7 @@ Project context for all coding agents. Keep it short: domain knowledge lives in 
 ## Workflow (SDD + TDD)
 
 - Specs drive code: no implementation without an OpenSpec change in `openspec/changes/`. Start with `/openspec-explore`, then `/openspec-propose`.
-- Test first: for every spec scenario, write the failing Playwright test, watch it fail, then implement.
+- Strict TDD, no exception: for every spec scenario, write the test, run it and watch it fail for the right reason (an assertion or a missing element, not a syntax or compile error), commit the test alone with its `Red:` line, then write the minimum implementation, commit it alone with its `Green:` line. No implementation line is written before its failing test exists and is committed; a commit never mixes tests and implementation; extra behavior gets its own failing test first. Batch agents follow `.agents/skills/opencode-batch/scripts/tdd-protocol.md`; the coordinator checks the history (`tdd-check.sh`) and replays the Red commands (`red-check.sh`).
 - Name each test `<Requirement> › <Scenario>`, exactly as in the spec.
 - Undo/redo (Cmd/Ctrl+Z) is a first-class requirement: one user gesture is one undoable step, and each is covered by an e2e test.
 - Never copy unFIX knowledge into specs: cite `unfix/` paths and load the `unfix-model` skill.

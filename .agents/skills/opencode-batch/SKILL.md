@@ -52,7 +52,7 @@ The state lives in GitHub, git and `$STATE` (`~/.cache/ttufx-batch`), never in a
 1. `scripts/preflight.sh` (must end without FAIL), then `scripts/status.sh` (epic, issues, PRs, worktree, last lines of the report).
 2. Read the "State of the batches" section below (the last `Update` paragraph says what is merged and what is next) and the owner's report (`$REPORT`).
 3. The worktree `$WORKTREE` must be on `change/<next>` with a clean `git status` (an untracked `openspec/changes/<next>/` left by a stopped agent is scratch: delete it and start the step again).
-4. Per change: `scripts/step-prompt.sh <name> <step> <n>` writes the prompt; start one `Agent` (`general-purpose`, `model: "sonnet"`, `run_in_background: true`, prompt = "Read <prompt file> and do exactly what it says. Work only in <worktree>."); wait for its notification; read its report; `scripts/review-gate.sh <name>` after apply; log with `log-report.sh`, `tick.sh`; later `scripts/gate.sh` then PR then `finish.sh`.
+4. Per change: `scripts/step-prompt.sh <name> <step> <n>` writes the prompt; start one `Agent` (`general-purpose`, `model: "sonnet"`, `run_in_background: true`, prompt = "Read <prompt file> and do exactly what it says. Work only in <worktree>."); wait for its notification; read its report; `scripts/review-gate.sh <name>` after apply; log with `log-report.sh`, `tick.sh`; `scripts/red-check.sh` on sampled test commits; later `scripts/gate.sh` then PR then `finish.sh`.
 5. An agent cut by an API error is resumed with `SendMessage` to its agent id (it keeps its context); that does not count as one of the two attempts. To stop an agent use `TaskStop`; `ListAgents` shows who is running.
 6. Duplicate "finished" reports from one agent mean a background monitor of that agent is still running (see Lessons, batch 3): ignore them, check `ListAgents` and `ps`, stop the agent if it keeps waking.
 
@@ -110,7 +110,7 @@ All commands from the skill folder (`$S` = `.agents/skills/opencode-batch/script
 
 ### Review gate (after apply, before archive; never skip it)
 
-`scripts/review-gate.sh <name>` prints everything below in one go (commits, stat, added skip/only/fixme, removed test lines, package/electron/fixture changes, scenarios without a test of the same title). Read its output yourself; the manual commands follow for reference.
+`scripts/review-gate.sh <name>` prints everything below in one go (the strict TDD check of the commit history, commits, stat, added skip/only/fixme, removed test lines, package/electron/fixture changes, scenarios without a test of the same title). Read its output yourself; the manual commands follow for reference.
 
 Run in the worktree and read the output yourself, do not trust the agent's report:
 
@@ -264,8 +264,14 @@ All of the above is `scripts/gate.sh [--desktop] [--pkg] "<spec files>"` (run it
     `unfix/02-lire-le-schema.md` (cards, not shapes), carry "Équipe" in French, a white circle and 4 dots each; the
     French name of the fourth star is "Disruption" (card) not "Perturbation"; `base-marker` threshold on width OR height,
     `file-association` on Windows, `window-lifecycle` and `document-language` as listed above.
-  - **Test-first**: the owner knows that the Playwright specs were mostly written after the code in this batch and
-    accepted it ("poursuis tel quel"); the prompts still ask for test first. Do not add enforcement unasked.
+  - **Test-first is strict** (decision of the owner, 2026-11-04, replaces the tolerance of batch 3): a test written after its
+    code is a failed attempt. The apply prompt carries `scripts/tdd-protocol.md`; `review-gate.sh` runs `tdd-check.sh`
+    (commit-history rules: test commit first, `Red:` and `Green:` lines, no mixed commits, no implementation without a
+    test commit before it); then `red-check.sh <test commits>` replays the Red commands on the old commits (sample the
+    first, a middle and the last test commit of each change, all of them for a risky change; a `NOT RED` means the test
+    was written after the code or is vacuous). A violation counts as one of the two attempts: reset the branch to the
+    propose commit (`git reset --hard <propose commit>` in the worktree, you may), write the violation in the issue
+    comment and rerun apply once; a second violation stops the batch (label `blocked`).
   - At the very end of the batch remind the owner of the manual acceptance test (rebuild
     `unfix/images/modele-complet-base.png` from scratch in about 20 minutes, noting every irritant) and run the full
     `npm run test:e2e` on `main`.
