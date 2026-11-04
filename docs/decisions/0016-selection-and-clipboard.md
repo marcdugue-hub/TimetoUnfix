@@ -51,7 +51,7 @@ Lasso of 400 points on the baseline document (10 Bases, 200 shapes, zoom 0.6, `f
 
 - The parity fixture `selection-clipboard` records a rectangle, a Shift rectangle, a lasso, an Escape, a duplicate of a Base beside another Base, a copy and a paste, a cut, undo and redo; it replays bit for bit natively, in Chromium and in WebKit, and the six older fixtures are unchanged.
 - About 40 call sites of the `openFile` helper changed: it returns the page of the new window, and `openFileRefused` is for the files that must open nothing.
-- Out of this change: Select all, the wrap mode of the rectangle, Alt-drag clone, Save As, Cmd/Ctrl+N (it comes with the desktop shell), pasting images or foreign text, a context menu, an unsaved-changes warning (no longer needed), the placement of a copy of an avatar inside a Crew (P3).
+- Out of this change: Select all, the wrap mode of the rectangle, Alt-drag clone, Save As, Cmd/Ctrl+N (it comes with the desktop shell), pasting images or foreign text (taken up later by decision 0053), a context menu, an unsaved-changes warning (no longer needed), the placement of a copy of an avatar inside a Crew (P3).
 
 ## To check by the owner on a Mac
 

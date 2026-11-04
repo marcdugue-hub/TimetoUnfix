@@ -80,3 +80,11 @@ The scenario "A text that is not a copy is ignored" (`clipboard`) pastes the sen
 ## Migration Plan
 
 No file format change: the free Text pasted is a shape the format already holds, and an image is the shape of `image-import`. Nothing to migrate and nothing to roll back beyond reverting the change. The format version stays 1.
+
+## Choices made during apply
+
+- `is_marked_copy` also answers true for a text that is not JSON and opens as a copy does (`{"ttufx":"clipboard"` after optional spaces), because the scenario "A text that is not a copy is ignored" pastes a marked text cut in the middle: the mark is the only thing left to read. The check lives in `board-file` (`clipboard::is_marked`, which owns the format and `serde_json`); `board-wasm/src/file.rs` only delegates.
+- `from_plain` drops the line breaks at the end before counting the limit, and again after a cut (a cut that falls in a run of line breaks does not leave empty paragraphs); a text whose kept part is blank answers `None`.
+- The unit tests of `from_plain` are in `crates/board-core/tests/richtext.rs` (the integration tests of the module, where the other tests of `richtext` live) instead of a `mod tests` in `src/richtext.rs`.
+- The picture path reads the files of the clipboard from `clipboardData.files`, and from the file items when that list is empty. A file with no name is named `image` after `readImageFiles` has run.
+- The desktop test showed that the `paste` event of the Edit menu carries the picture file: the contingency of D7 (`HostAdapter.readClipboardImage`) was not built.
