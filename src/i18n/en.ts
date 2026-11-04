@@ -4,7 +4,7 @@
  * document and the file hold none.
  */
 export const en = {
-	'board.label': 'unFIX board',
+	'board.label': 'unFIX diagram',
 	'toolbar.new': 'New',
 	'toolbar.open': 'Open',
 	'toolbar.save': 'Save',

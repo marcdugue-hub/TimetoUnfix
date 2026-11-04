@@ -29,8 +29,8 @@ Order: the strings the user reads first (titles, Vitest then Playwright), then t
 
 ## 5. i18n (Playwright)
 
-- [ ] 5.1 Write the failing tests of "The product name is not translated" in `e2e/i18n.spec.ts`: "The name is the same in both languages" (credit, line of the version and page title in French, then in English) and "The board is named without the old product name" (`unFIX diagram`, then `Tableau unFIX`). Run `npx playwright test e2e/i18n.spec.ts --project=chromium -g "product name"` and see them fail on the English board name.
-- [ ] 5.2 Set `board.label` of `src/i18n/en.ts` to `unFIX diagram` (French is unchanged). Verify 5.1 passes and the Vitest dictionary test (same keys in both dictionaries) still passes.
+- [x] 5.1 Write the failing tests of "The product name is not translated" in `e2e/i18n.spec.ts`: "The name is the same in both languages" (credit, line of the version and page title in French, then in English) and "The board is named without the old product name" (`unFIX diagram`, then `Tableau unFIX`). Run `npx playwright test e2e/i18n.spec.ts --project=chromium -g "product name"` and see them fail on the English board name.
+- [x] 5.2 Set `board.label` of `src/i18n/en.ts` to `unFIX diagram` (French is unchanged). Verify 5.1 passes and the Vitest dictionary test (same keys in both dictionaries) still passes.
 
 ## 6. The README of the archive (cargo test, then Playwright)
 
