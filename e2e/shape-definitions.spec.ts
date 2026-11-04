@@ -73,7 +73,7 @@ test.describe('Every kind has a definition', () => {
 		const keys = await page
 			.getByTestId('palette')
 			.locator(
-				'button[data-testid^="palette-"]:not([data-testid="palette-legend"]):not([data-testid="palette-cards"])',
+				'button[data-testid^="palette-"]:not([data-testid="palette-legend"]):not([data-testid="palette-cards"]):not([data-testid="palette-import-image"])',
 			)
 			.evaluateAll((nodes) =>
 				nodes.map((n) => n.getAttribute('data-testid')?.replace('palette-', '') ?? ''),
@@ -91,9 +91,9 @@ test.describe('Every kind has a definition', () => {
 			['palette-group-forum', 10],
 			['palette-group-person', 4],
 			['palette-group-annotation', 3],
-			// The two tiles of the Facilitation tools group, the Legend button and the Cards button
-			// after them (spec `legend`, spec `unfix-cards`).
-			['palette-group-facilitation', 4],
+			// The two tiles of the Facilitation tools group, the Legend, Cards and Import image
+			// buttons after them (spec `legend`, spec `unfix-cards`, spec `image-import`).
+			['palette-group-facilitation', 5],
 		])
 		expect(keys.slice(0, 2)).toEqual(['baseStronglyAligned', 'turfTeamOfTeams'])
 		expect(keys.slice(-2)).toEqual(['postIt', 'text'])

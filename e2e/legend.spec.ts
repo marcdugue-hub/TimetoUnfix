@@ -64,7 +64,7 @@ test.beforeEach(async ({ page }) => {
 test.describe('The Legend button inserts the legend or finds it', () => {
 	test('The Legend button follows the Text tile', async ({ page }) => {
 		const buttons = page.getByTestId('palette-group-facilitation').locator('button')
-		await expect(buttons).toHaveCount(4)
+		await expect(buttons).toHaveCount(5)
 		await expect(buttons.nth(1)).toHaveAttribute('data-testid', 'palette-text')
 		await expect(buttons.nth(2)).toHaveAttribute('data-testid', 'palette-legend')
 		await expect(legendButton(page)).toHaveAccessibleName('Legend')
@@ -72,7 +72,7 @@ test.describe('The Legend button inserts the legend or finds it', () => {
 		const tiles = page
 			.getByTestId('palette')
 			.locator(
-				'button[data-testid^="palette-"]:not([data-testid="palette-legend"]):not([data-testid="palette-cards"])',
+				'button[data-testid^="palette-"]:not([data-testid="palette-legend"]):not([data-testid="palette-cards"]):not([data-testid="palette-import-image"])',
 			)
 		await expect(tiles).toHaveCount(28)
 	})

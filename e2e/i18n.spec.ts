@@ -298,7 +298,7 @@ test.describe('unFIX terms are not translated', () => {
 				const names = await page
 					.getByTestId('palette')
 					.locator(
-						'button[data-testid^="palette-"]:not([data-testid="palette-legend"]):not([data-testid="palette-cards"])',
+						'button[data-testid^="palette-"]:not([data-testid="palette-legend"]):not([data-testid="palette-cards"]):not([data-testid="palette-import-image"])',
 					)
 					.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label')))
 				expect(names).toHaveLength(28)
@@ -1698,7 +1698,7 @@ test.describe('The legend is named in both languages', () => {
 		const others = await page
 			.getByTestId('palette')
 			.locator(
-				'button[data-testid^="palette-"]:not([data-testid="palette-legend"]):not([data-testid="palette-cards"])',
+				'button[data-testid^="palette-"]:not([data-testid="palette-legend"]):not([data-testid="palette-cards"]):not([data-testid="palette-import-image"])',
 			)
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label')))
 		expect(others).not.toContain('Légende')
