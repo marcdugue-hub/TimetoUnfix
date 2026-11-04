@@ -170,3 +170,27 @@ export function boxOfShapes(list: readonly Shape[]) {
 	const bottom = Math.max(...list.map((s) => s.y + s.h))
 	return { x: left, y: top, w: right - left, h: bottom - top }
 }
+
+/** Adds one card from a deck of the dialog and closes the dialog, so that the board answers. */
+export async function addCard(
+	page: Page,
+	deck = 'crew-types',
+	number: number | null = 1,
+): Promise<Shape> {
+	await openCards(page)
+	if (deck !== 'crew-types') await openDeck(page, deck)
+	await pressCard(page, deck, number)
+	await closeCards(page)
+	const found = await cards(page)
+	return found[found.length - 1] as Shape
+}
+
+/** Adds the whole deck of a tab from the dialog and closes the dialog. */
+export async function addDeck(page: Page, deck = 'crew-types'): Promise<Shape[]> {
+	const count = DECKS.find((d) => d.id === deck)?.cards.length ?? 0
+	await openCards(page)
+	if (deck !== 'crew-types') await openDeck(page, deck)
+	await pressDeck(page, count)
+	await closeCards(page)
+	return (await cards(page)).slice(-count)
+}

@@ -3,12 +3,16 @@ import { expect, test } from '@playwright/test'
 import type { Shape } from '../src/core-pkg/board'
 import { dictionaries, type Key } from '../src/i18n'
 import {
+	addCard,
+	addDeck,
 	bar,
 	base,
 	buildTtufx,
 	cancelImportChooser,
+	cards,
 	chooseLanguage,
 	click,
+	closeCards,
 	drag,
 	dropFiles,
 	fileAlert,
@@ -18,6 +22,7 @@ import {
 	jpeg300x200,
 	manifestOf,
 	NOW,
+	openCards,
 	openEditor,
 	openFile,
 	openFileRefused,
@@ -25,6 +30,7 @@ import {
 	png200x100,
 	pngOf,
 	postIt,
+	pressCard,
 	pressEscape,
 	readAssets,
 	readDocument,
@@ -723,3 +729,64 @@ async function xy(page: Page, p: { x: number; y: number }): Promise<[number, num
 void fileAlert
 void manifestOf
 void readDocument
+
+// ------------------------------------------- placement shared with the cards (unfix-cards)
+
+test.describe('The placement of images serves other image kinds without changing the images', () => {
+	const centerOfShape = (s: Shape) => ({ x: s.x + s.w / 2, y: s.y + s.h / 2 })
+
+	test('Importing the same picture twice still stacks at the center', async ({ page }) => {
+		await importImages(page, [png200x100()])
+		await importImages(page, [png200x100()])
+		const found = await images(page)
+		expect(found).toHaveLength(2)
+		const c = await viewCenter(page)
+		for (const image of found) {
+			expect(centerOfShape(image).x).toBeCloseTo(c.x, 2)
+			expect(centerOfShape(image).y).toBeCloseTo(c.y, 2)
+		}
+		expect(await readAssets(page)).toHaveLength(1)
+	})
+
+	test('Importing two files still cascades them', async ({ page }) => {
+		await addCard(page)
+		await importImages(page, [png200x100(), jpeg300x200()])
+		const [png, jpeg] = await images(page)
+		const c = await viewCenter(page)
+		expect(centerOfShape(png as Shape).x).toBeCloseTo(c.x, 2)
+		expect(centerOfShape(png as Shape).y).toBeCloseTo(c.y, 2)
+		expect(centerOfShape(jpeg as Shape).x).toBeCloseTo(c.x + 24, 2)
+		expect(centerOfShape(jpeg as Shape).y).toBeCloseTo(c.y + 24, 2)
+	})
+
+	test('An image is not stacked by a card', async ({ page }) => {
+		await openCards(page)
+		for (let i = 0; i < 3; i++) await pressCard(page, 'crew-types', 1)
+		await closeCards(page)
+		await importImages(page, [png200x100()])
+		const [image] = await images(page)
+		const c = await viewCenter(page)
+		expect(centerOfShape(image as Shape).x).toBeCloseTo(c.x, 2)
+		expect(centerOfShape(image as Shape).y).toBeCloseTo(c.y, 2)
+		expect(image).toMatchObject({ w: 200, h: 100 })
+	})
+
+	test('A card and an image are two kinds of one pipeline', async ({ page }) => {
+		await importImages(page, [png200x100()])
+		await addCard(page)
+		const read = readTtufx((await saveFile(page)).bytes)
+		const shapes = read.document.shapes as Shape[]
+		expect(shapes.map((s) => s.kind).sort()).toEqual(['card', 'image'])
+		expect(shapes.every((s) => typeof s.asset === 'string')).toBe(true)
+		expect(Object.keys(read.assets)).toHaveLength(2)
+		expect(read.manifest.formatVersion).toBe(1)
+	})
+
+	test('A deck is one undo step like an import', async ({ page }) => {
+		await addDeck(page)
+		await importImages(page, [png200x100()])
+		await undo(page)
+		expect(await images(page)).toEqual([])
+		expect(await cards(page)).toHaveLength(8)
+	})
+})

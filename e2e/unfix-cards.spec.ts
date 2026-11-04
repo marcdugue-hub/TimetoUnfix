@@ -3,12 +3,15 @@ import { expect, test } from '@playwright/test'
 import { DECKS } from '../src/app/cards/catalog'
 import type { Document, Shape } from '../src/core-pkg/board'
 import {
+	addCard,
+	addDeck,
 	armTool,
 	BANNER_EN,
 	BANNER_FR,
 	bar,
 	base,
 	boxOfShapes,
+	buildTtufx,
 	cardBanner,
 	cardBannerText,
 	cardPicture,
@@ -24,16 +27,27 @@ import {
 	chooseLanguage,
 	click,
 	closeCards,
+	copiedText,
+	copyShortcut,
 	deckButton,
 	drag,
+	duplicateShortcut,
 	editingId,
+	exportAs,
 	fileOf,
 	handlePoint,
+	idatDigest,
 	make,
+	NOW,
 	officialPixels,
 	openCards,
 	openDeck,
 	openEditor,
+	openFile,
+	openFileRefused,
+	pasteShortcut,
+	pasteText,
+	pixelsOf,
 	pixelsOfShape,
 	pixelsOfShapes,
 	postIt,
@@ -54,6 +68,8 @@ import {
 	seed,
 	selectedIds,
 	setCamera,
+	svgQuery,
+	svgText,
 	theLegend,
 	thumb,
 	thumbId,
@@ -61,6 +77,7 @@ import {
 	turf,
 	undo,
 	viewCenter,
+	watchClipboard,
 } from './helpers'
 
 /** Guides and the magnet are off: a drag lands where the pointer says. */
@@ -384,16 +401,6 @@ test.describe('The thumbnails show the cards in the language of the document', (
 })
 
 // ------------------------------------------------------------------ stage B: the card shape
-
-/** Adds one card from a deck of the dialog and closes the dialog, so that the board answers. */
-async function addCard(page: Page, deck = 'crew-types', number: number | null = 1): Promise<Shape> {
-	await openCards(page)
-	if (deck !== 'crew-types') await openDeck(page, deck)
-	await pressCard(page, deck, number)
-	await closeCards(page)
-	const found = await cards(page)
-	return found[found.length - 1] as Shape
-}
 
 /** The document center of a shape. */
 const middle = (s: Pick<Shape, 'x' | 'y' | 'w' | 'h'>) => ({ x: s.x + s.w / 2, y: s.y + s.h / 2 })
@@ -987,3 +994,241 @@ test.describe('Adding cards is undoable', () => {
 async function readAssetsCount(page: Page): Promise<number> {
 	return (await readAssets(page)).length
 }
+
+// ------------------------------------------------- copy, save, open and export of a card
+
+test.describe('A card is copied, saved and opened like an image', () => {
+	test.beforeEach(async ({ page }) => {
+		await watchClipboard(page)
+	})
+
+	test('Pasting a card in the same document', async ({ page }) => {
+		const card = await addCard(page)
+		await copyShortcut(page)
+		const at = await toScreen(page, { x: card.x + 600, y: card.y + 300 })
+		await page.mouse.move(at.x, at.y)
+		await pasteShortcut(page)
+		const found = await cards(page)
+		expect(found).toHaveLength(2)
+		expect(found[1]).toMatchObject({ kind: 'card', w: 200, h: 214, asset: card.asset })
+		expect(await readAssets(page)).toHaveLength(1)
+		expect((await bannerFacts(page, (found[1] as Shape).id)).text).toBe(BANNER_EN)
+	})
+
+	test('Duplicating a card', async ({ page }) => {
+		await addCard(page)
+		await duplicateShortcut(page)
+		const found = await cards(page)
+		expect(found).toHaveLength(2)
+		expect(await readAssets(page)).toHaveLength(1)
+		expect(await selectedIds(page)).toEqual([(found[1] as Shape).id])
+	})
+
+	test('A card is pasted into another window without its asset', async ({ page }) => {
+		await addCard(page)
+		await copyShortcut(page)
+		const text = await copiedText(page)
+		expect(text).not.toBeNull()
+		const other = await page.context().newPage()
+		await openEditor(other)
+		const history = await readHistory(other)
+		await pasteText(other, text as string)
+		expect(await cards(other)).toEqual([])
+		expect(await readShapes(other)).toEqual([])
+		expect(await readHistory(other)).toEqual(history)
+		await other.close()
+	})
+
+	test('A card survives a save and an open', async ({ page }) => {
+		const card = await addCard(page)
+		const c = middle(card)
+		await drag(page, c, { x: c.x + 150, y: c.y + 60 })
+		const moved = await readShape(page, card.id)
+		const file = await saveFile(page)
+		const read = readTtufx(file.bytes)
+		expect(Object.keys(read.assets)).toHaveLength(1)
+		const opened = await openFile(page, file.bytes)
+		const found = await cards(opened)
+		expect(found).toHaveLength(1)
+		expect(found[0]).toMatchObject({ x: moved.x, y: moved.y, w: 200, h: 214 })
+		await expect(cardPicture(opened, (found[0] as Shape).id)).toHaveAttribute(
+			'data-state',
+			'loaded',
+		)
+		expect((await bannerFacts(opened, (found[0] as Shape).id)).text).toBe(BANNER_EN)
+		await opened.close()
+	})
+
+	test('A deck survives a save and an open', async ({ page }) => {
+		const deck = await addDeck(page)
+		const file = await saveFile(page)
+		const read = readTtufx(file.bytes)
+		const distinct = new Set(deck.map((s) => s.asset)).size
+		expect(Object.keys(read.assets)).toHaveLength(distinct)
+		const opened = await openFile(page, file.bytes)
+		const found = await cards(opened)
+		expect(found.map((s) => [s.x, s.y, s.w, s.h])).toEqual(deck.map((s) => [s.x, s.y, s.w, s.h]))
+		for (const s of found)
+			await expect(cardPicture(opened, s.id)).toHaveAttribute('data-state', 'loaded')
+		expect((await bannerFacts(opened, (found[0] as Shape).id)).text).toBe(BANNER_EN)
+		await opened.close()
+	})
+
+	test('A card opened in the other language keeps its picture and speaks the language of the window', async ({
+		page,
+	}) => {
+		const card = await addCard(page)
+		const english = await pixelsOfShape(page, card)
+		await chooseLanguage(page, 'fr')
+		const file = await saveFile(page)
+		const opened = await openFile(page, file.bytes)
+		const [found] = await cards(opened)
+		expect(await pixelsOfShape(opened, found as Shape)).toBe(english)
+		expect((await bannerFacts(opened, (found as Shape).id)).text).toBe(BANNER_FR)
+		await opened.close()
+	})
+})
+
+test.describe('A card travels in the file', () => {
+	test('A card writes its kind and the identity of its asset', async ({ page }) => {
+		await addCard(page)
+		const read = readTtufx((await saveFile(page)).bytes)
+		const [card] = read.document.shapes as unknown as Record<string, unknown>[]
+		expect(card).toMatchObject({ kind: 'card', w: 200, h: 214 })
+		expect(typeof card?.asset).toBe('string')
+		for (const field of ['text', 'fill', 'avatar', 'number', 'language', 'banner'])
+			expect(card).not.toHaveProperty(field)
+		expect(read.manifest.formatVersion).toBe(1)
+	})
+
+	test('The picture of a card is an asset of the archive', async ({ page }) => {
+		const card = await addCard(page)
+		const read = readTtufx((await saveFile(page)).bytes)
+		const entries = Object.entries(read.assets)
+		expect(entries).toHaveLength(1)
+		const [name, bytes] = entries[0] as [string, Uint8Array]
+		expect(name.endsWith('.png')).toBe(true)
+		const declared = (read.document as { assets?: { id: string; mime: string }[] }).assets ?? []
+		expect(declared.map((a) => a.mime)).toEqual(['image/png'])
+		expect(idatDigest(bytes)).toBe(officialPixels('en', 'crew-types', fileOf('crew-types', 1)))
+		expect(card.asset).toBe(declared[0]?.id)
+	})
+
+	test('A document without a card is unchanged', async ({ page }) => {
+		await seed(page, { shapes: [bar('C', undefined, 100, 100, 300, 44)], settings: FREE })
+		const read = readTtufx((await saveFile(page)).bytes)
+		const shapes = (read.document as { shapes: { kind: string }[] }).shapes
+		expect(shapes.some((s) => s.kind === 'card')).toBe(false)
+		expect(Object.keys(read.assets)).toEqual([])
+	})
+
+	test('Two cards of one picture are one asset', async ({ page }) => {
+		await openCards(page)
+		await pressCard(page, 'crew-types', 1)
+		await pressCard(page, 'crew-types', 1)
+		await closeCards(page)
+		const read = readTtufx((await saveFile(page)).bytes)
+		const declared = (read.document as { assets?: unknown[] }).assets ?? []
+		expect(declared).toHaveLength(1)
+		expect(Object.keys(read.assets)).toHaveLength(1)
+		const shapes = (read.document as { shapes: { asset?: string }[] }).shapes
+		expect(shapes).toHaveLength(2)
+		expect(shapes[0]?.asset).toBe(shapes[1]?.asset)
+	})
+
+	test('A file whose card names an undeclared asset is refused', async ({ page }) => {
+		const bytes = buildTtufx({
+			document: {
+				shapes: [{ id: 'K', kind: 'card', x: 0, y: 0, w: 200, h: 214, asset: 'a'.repeat(64) }],
+			},
+		})
+		await openFileRefused(page, bytes)
+		expect(await readShapes(page)).toEqual([])
+	})
+
+	test('A deleted card leaves no asset in the file', async ({ page }) => {
+		await addCard(page)
+		await page.keyboard.press('Delete')
+		const read = readTtufx((await saveFile(page)).bytes)
+		expect(Object.keys(read.assets)).toEqual([])
+		expect((read.document as { assets?: unknown[] }).assets ?? []).toEqual([])
+	})
+
+	test('Saving a document with a card is repeatable', async ({ page }) => {
+		await page.clock.setFixedTime(new Date(NOW))
+		await addCard(page)
+		const first = await saveFile(page)
+		const second = await saveFile(page)
+		expect(Buffer.from(second.bytes).equals(Buffer.from(first.bytes))).toBe(true)
+	})
+})
+
+test.describe('A card is exported with its banner', () => {
+	test('The SVG holds the card and its banner', async ({ page }) => {
+		const card = await addCard(page)
+		const text = svgText(await exportAs(page, { format: 'svg' }))
+		const pictures = await svgQuery(page, text, 'image')
+		expect(pictures).toHaveLength(1)
+		expect(pictures[0]?.attrs.href?.startsWith('data:image/png;base64,')).toBe(true)
+		expect([pictures[0]?.attrs.width, pictures[0]?.attrs.height]).toEqual(['200', '200'])
+		const strips = await svgQuery(page, text, 'rect[fill="#e6e6e6"]')
+		expect(strips).toHaveLength(1)
+		expect(Number(strips[0]?.attrs.y)).toBeCloseTo(200, 2)
+		expect(Number(strips[0]?.attrs.height)).toBeCloseTo(14, 2)
+		const texts = await svgQuery(page, text, 'text')
+		expect(texts.map((t) => t.text)).toContain(BANNER_EN)
+		expect(card.w).toBe(200)
+	})
+
+	test('The banner is exported in French in a French document', async ({ page }) => {
+		await chooseLanguage(page, 'fr')
+		await addCard(page)
+		const text = svgText(await exportAs(page, { format: 'svg' }))
+		const texts = await svgQuery(page, text, 'text')
+		expect(texts.map((t) => t.text)).toContain(BANNER_FR)
+		expect(texts.map((t) => t.text)).not.toContain(BANNER_EN)
+	})
+
+	test('The banner follows the size in the export', async ({ page }) => {
+		const card = await addCard(page)
+		const from = handlePoint('br', card)
+		await drag(page, from, { x: from.x + 200, y: from.y + 214 })
+		const text = svgText(await exportAs(page, { format: 'svg' }))
+		const strips = await svgQuery(page, text, 'rect[fill="#e6e6e6"]')
+		expect(Number(strips[0]?.attrs.height)).toBeCloseTo(28, 2)
+		const pictures = await svgQuery(page, text, 'image')
+		expect([pictures[0]?.attrs.width, pictures[0]?.attrs.height]).toEqual(['400', '400'])
+	})
+
+	test('The PNG shows the banner', async ({ page }) => {
+		await addCard(page)
+		const file = await exportAs(page, { format: 'png', scale: 1 })
+		// The box is drawn 32 units inside the file: the strip lies below the 200 of the picture.
+		const [strip, background] = await pixelsOf(page, file.bytes, [
+			{ x: 32 + 2, y: 32 + 207 },
+			{ x: 4, y: 4 },
+		])
+		expect(strip).toMatchObject({ r: 230, g: 230, b: 230 })
+		expect(background).not.toMatchObject({ r: 230, g: 230, b: 230 })
+	})
+
+	test('The export of a card is in the paint order', async ({ page }) => {
+		const c = await viewCenter(page)
+		await seed(page, {
+			shapes: [
+				bar('C', undefined, c.x - 300, c.y - 22, 600, 44),
+				postIt('P', c.x + 300, c.y + 200, 200, 200, 'Plan'),
+			],
+			settings: FREE,
+		})
+		await addCard(page)
+		const text = svgText(await exportAs(page, { format: 'svg' }))
+		// The file draws the shapes in the order of the board: the picture of the card comes
+		// after the Crew bar, which has no picture, and the Post-it text after the card.
+		expect(text.indexOf('data:image/png')).toBeGreaterThan(text.indexOf('rect'))
+		expect(text.indexOf('data:image/png')).toBeLessThan(text.indexOf('Plan'))
+		// Whatever the file marks, the order of the board is the order of the file.
+		const board = (await readShapes(page)).map((s) => s.kind)
+		expect(board).toEqual(['crewBar', 'card', 'postIt'])
+	})
+})

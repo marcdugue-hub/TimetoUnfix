@@ -379,8 +379,8 @@ The system SHALL export a card (see `export`) as a shape of the document: drawn 
 - **THEN** the pixels under the picture, at the place of the strip, are the color of the strip and not the color of the background
 
 #### Scenario: The export of a card is in the paint order
-- **WHEN** the board holds a Post-it and a card over it in the paint order and the user exports an SVG
-- **THEN** the card appears in the file after the Post-it
+- **WHEN** the board holds a Crew bar and a Post-it, the user adds a card (which is painted after the Crew bar and before the Post-it) and exports an SVG
+- **THEN** the card appears in the file after the Crew bar and before the Post-it
 
 ### Requirement: The catalog lists the decks and the cards
 
