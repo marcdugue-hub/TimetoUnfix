@@ -18,6 +18,8 @@ interface Props {
 	onLegend: () => void
 	/** The Cards button: opens the cards dialog. A command too, never a pressed tile. */
 	onCards: () => void
+	/** The Import image button: asks the host for image files. A command too, never a pressed tile. */
+	onImportImage: () => void
 	cardsButtonRef?: Ref<HTMLButtonElement>
 }
 
@@ -46,11 +48,12 @@ export function Palette({
 	onTool,
 	onLegend,
 	onCards,
+	onImportImage,
 	cardsButtonRef,
 }: Props) {
 	// The commands of the groups: the Legend button inserts the legend or finds it (its name is the
 	// name of the legend kind, spec `legend` design D6); the Cards button opens the cards dialog
-	// (spec `unfix-cards`).
+	// (spec `unfix-cards`); the Import image button opens the chooser of the host (spec `image-import`).
 	const commands: Record<PaletteCommandId, Command> = {
 		legend: {
 			testId: 'palette-legend',
@@ -64,6 +67,12 @@ export function Palette({
 			icon: 'ui-cards',
 			onClick: onCards,
 			ref: cardsButtonRef,
+		},
+		importImage: {
+			testId: 'palette-import-image',
+			label: 'toolbar.importImage',
+			icon: 'ui-import-image',
+			onClick: onImportImage,
 		},
 	}
 	return (

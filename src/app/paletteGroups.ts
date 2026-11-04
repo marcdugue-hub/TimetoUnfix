@@ -15,8 +15,8 @@ export type PaletteGroupKey =
 	| 'annotation'
 	| 'facilitation'
 
-/** A button of the palette that arms no tool: it runs a command (spec `legend`, `unfix-cards`). */
-export type PaletteCommandId = 'legend' | 'cards'
+/** A button of the palette that arms no tool: it runs a command (spec `legend`, `unfix-cards`, `image-import`). */
+export type PaletteCommandId = 'legend' | 'cards' | 'importImage'
 
 export interface PaletteGroup {
 	key: PaletteGroupKey
@@ -73,7 +73,7 @@ const GROUPS: readonly Omit<PaletteGroup, 'tiles'>[] = [
 		families: ['note'],
 		testId: 'palette-group-facilitation',
 		label: 'palette.family.facilitation',
-		commands: ['legend', 'cards'],
+		commands: ['legend', 'cards', 'importImage'],
 	},
 ]
 

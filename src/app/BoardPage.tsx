@@ -489,6 +489,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				onTool={(kind) => gateway.current?.setTool(kind)}
 				onLegend={() => gateway.current?.showLegend()}
 				onCards={openCards}
+				onImportImage={() => void gateway.current?.importImages()}
 				cardsButtonRef={cardsButtonRef}
 			/>
 			<CardsDialog
