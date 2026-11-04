@@ -303,7 +303,6 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				onSave={() => void gateway.current?.save()}
 				onSaveAs={() => void gateway.current?.save('saveAs')}
 				onProperties={openProperties}
-				onImportImage={() => void gateway.current?.importImages()}
 				onExport={openExport}
 				canExport={shapeCount > 0}
 				exportButtonRef={exportButtonRef}

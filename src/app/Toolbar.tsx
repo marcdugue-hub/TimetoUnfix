@@ -12,8 +12,6 @@ export interface ToolbarProps {
 	onSaveAs: () => void
 	/** Opens the Properties dialog of the document (spec `document-properties`). */
 	onProperties: () => void
-	/** Opens the chooser of the Import image command (spec `image-import`). */
-	onImportImage: () => void
 	/** Opens the Export dialog (spec `export`). */
 	onExport: () => void
 	/** The document holds a shape: the Export command is disabled without one. */
@@ -193,7 +191,6 @@ export function Toolbar({
 	onSave,
 	onSaveAs,
 	onProperties,
-	onImportImage,
 	onExport,
 	canExport,
 	exportButtonRef,
@@ -226,7 +223,6 @@ export function Toolbar({
 		'save-button': onSave,
 		'save-as-button': onSaveAs,
 		'properties-button': onProperties,
-		'import-image-button': onImportImage,
 		'export-button': onExport,
 	}
 	// The state and the setter of every switch of the Display group, by its test id.
