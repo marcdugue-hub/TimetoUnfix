@@ -42,22 +42,22 @@ Test names are `<Requirement> › <Scenario>` exactly as in the specs of this ch
 ## 7. Giving the file to the host
 
 - [x] 7.1 Write failing Playwright tests for "The file is given to the host with a suggested name" (the title, `diagram`, the cleaned title, a cancel, a write failure with its alert, an export that is not a save) with a host stub that records the name and the bytes, and make them pass
-- [ ] 7.2 Write failing desktop tests in `e2e-desktop/export.spec.ts` (dialogs stubbed with `e2e-desktop/helpers/dialogs.ts`) for "Export uses the native save dialog of the shell" (every scenario) and for "Exporting widens no policy of the page" (the CSP string, and a PNG with a Lora text and an image exported under it with no violation). Make them pass; if the pictures are blocked inside the SVG image, apply the layered fallback of D4 and say so in the commit. Verify `npm run build` then `npm run test:desktop`
-- [ ] 7.3 Write failing desktop tests for "The File menu opens the Export dialog" (the menu entry opens one dialog, shows the accelerator after Save As, is "Exporter" in French, does nothing on an empty document) and make them pass; add the same under `TTUFX_OS_KEYS=1` if the menu specs of the other commands do
+- [x] 7.2 Write failing desktop tests in `e2e-desktop/export.spec.ts` (dialogs stubbed with `e2e-desktop/helpers/dialogs.ts`) for "Export uses the native save dialog of the shell" (every scenario) and for "Exporting widens no policy of the page" (the CSP string, and a PNG with a Lora text and an image exported under it with no violation). Make them pass; if the pictures are blocked inside the SVG image, apply the layered fallback of D4 and say so in the commit. Verify `npm run build` then `npm run test:desktop`
+- [x] 7.3 Write failing desktop tests for "The File menu opens the Export dialog" (the menu entry opens one dialog, shows the accelerator after Save As, is "Exporter" in French, does nothing on an empty document) and make them pass; add the same under `TTUFX_OS_KEYS=1` if the menu specs of the other commands do
 
 ## 8. No change to the document, and undo
 
 - [x] 8.1 Write failing Playwright tests for "An export is not an undo step" and for the scenario "An export changes nothing in the document" of "The file holds the whole drawing and nothing else" (the document, selection, camera, history and modified state are as they were; an undo after an export undoes the previous gesture; redo is kept), and make them pass. Every new gesture (the button, the key, the confirm) is covered by an undo and redo check in `e2e/undo-redo.spec.ts`
-- [ ] 8.2 Check "The command ends an open text edit" and the interaction with the laser mode and the text editor (the key and the button do nothing harmful while a text is open in the Properties dialog or the Help dialog)
+- [x] 8.2 Check "The command ends an open text edit" and the interaction with the laser mode and the text editor (the key and the button do nothing harmful while a text is open in the Properties dialog or the Help dialog)
 
 ## 9. Interface text
 
-- [ ] 9.1 Write failing Vitest tests in `src/i18n/i18n.test.ts` (the two dictionaries hold the same keys, every export key has a French and an English text, no export text in the document) and failing Playwright tests in `e2e/i18n.spec.ts` for "The export is named in both languages" (every scenario, including the switch with the dialog open and the desktop menu and native dialog names)
-- [ ] 9.2 Add the keys (button, empty tooltip, dialog title, labels, formats, scales, buttons, size line, the two messages, the Help row) to `src/i18n/` in `fr` and `en`, and the labels of the shell in `electron/labels.ts`; make the tests pass. Verify `npm run test:unit` and `npx playwright test e2e/i18n.spec.ts --project=chromium`
+- [x] 9.1 Write failing Vitest tests in `src/i18n/i18n.test.ts` (the two dictionaries hold the same keys, every export key has a French and an English text, no export text in the document) and failing Playwright tests in `e2e/i18n.spec.ts` for "The export is named in both languages" (every scenario, including the switch with the dialog open and the desktop menu and native dialog names)
+- [x] 9.2 Add the keys (button, empty tooltip, dialog title, labels, formats, scales, buttons, size line, the two messages, the Help row) to `src/i18n/` in `fr` and `en`, and the labels of the shell in `electron/labels.ts`; make the tests pass. Verify `npm run test:unit` and `npx playwright test e2e/i18n.spec.ts --project=chromium`
 
 ## 10. Documentation of the feature
 
-- [ ] 10.1 Add the export to `README.md` (what it gives, the PNG limits, the limit of the system font and of `foreignObject` in other SVG viewers), the pictogram row to `assets/pictos/README.md`, and the Export entry of `docs/prd.md` (the export is no longer TBD for SVG and PNG; selection, frame and PDF stay open in `docs/open-questions.md`)
+- [x] 10.1 Add the export to `README.md` (what it gives, the PNG limits, the limit of the system font and of `foreignObject` in other SVG viewers), the pictogram row to `assets/pictos/README.md`, and the Export entry of `docs/prd.md` (the export is no longer TBD for SVG and PNG; selection, frame and PDF stay open in `docs/open-questions.md`)
 
 ## 11. Full gate
 
@@ -66,4 +66,4 @@ Test names are `<Requirement> › <Scenario>` exactly as in the specs of this ch
 
 ## 12. Decision record
 
-- [ ] 12.1 Write `docs/decisions/NNNN-export.md` (the next free number) with the decisions of `design.md` as they stand after apply (the PNG path and whether the fallback was needed, the system font, the refusal of an oversize PNG, the key, the modified state) and add its row to `docs/decisions/README.md`
+- [x] 12.1 Write `docs/decisions/NNNN-export.md` (the next free number) with the decisions of `design.md` as they stand after apply (the PNG path and whether the fallback was needed, the system font, the refusal of an oversize PNG, the key, the modified state) and add its row to `docs/decisions/README.md`

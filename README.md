@@ -28,6 +28,23 @@ The package declares `.ttufx` as a document type of the application (decision 00
 
 Opening a document that is already open brings its window to the front instead of opening a second one. The File menu's **Open Recent** submenu lists the last ten files; the list is kept in the application's user data folder, never in the document, and **Clear menu** empties it.
 
+## Export
+
+The Export button of the top bar (or Cmd/Ctrl+Shift+E, or File, Export in the desktop app) takes the
+whole drawing out as a picture for a slide, a document or a chat. The dialog offers:
+
+- **SVG**: a self-contained file. The bundled fonts the texts use are embedded, the images are embedded, the
+  text stays text, and it holds no script and no address of the outside. A text with no font of its own keeps the system
+  stack, so another machine may draw it with another face. The text of a shape is a `foreignObject`: browsers and recent
+  Inkscape draw it, some slide software does not; use the PNG there.
+- **PNG** at x1, x2 or x4 (x2 by default), rasterized from the same drawing. The size is shown in the dialog; a size over
+  16 384 pixels on a side or 100 megapixels is refused with a message, choose a smaller scale or the SVG.
+- **Background** (the board color, or transparent) and **Grid** (the dot grid). The choices you change are kept in the
+  document, with no undo step and no modified mark: they reach the file the next time you save.
+
+The file holds the shapes only (no selection, handle, guide or toolbar), with a margin of 32 units. Exporting a
+selection, a frame or a PDF is not offered. While a text is open the key belongs to the text (it centers it): use the button.
+
 ## Unsigned builds
 
 These builds are **not signed**: there is no code-signing certificate yet (and so no automatic update). The operating system warns before the first start. This is expected; it does not mean the file is damaged.

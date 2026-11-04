@@ -124,3 +124,42 @@ No migration: the `export` field is optional and absent in every existing file; 
 ## Decisions taken in this proposal (to review)
 
 1. Format starts at SVG. 2. Rotated outline, text areas and shadows counted; the stroke is covered by the margin. 3. Refuse (not reduce) an oversize PNG, in the dialog. 4. The system font is not embedded. 5. The menu entry is always enabled and its key, Cmd/Ctrl+Shift+E, is a documented shortcut. 6. Choices do not mark the document modified. 7. The PNG goes through an image of the SVG, with a layered fallback only if the spike shows the CSP blocks the pictures. 8. `icon-toolbar` and `help-dialog` change too (the brief's list did not name them, but the button and the shortcut row need them).
+
+## Decisions at apply
+
+What the build showed, and the choices made without the owner (nobody could answer). Each is reversible.
+
+1. **A blob SVG image with a `foreignObject` taints the canvas in Chromium** (checked in the web build and the
+   desktop shell; a `data:` address does not taint, but the desktop policy lets an image load no `data:`). D4's
+   assumption was wrong. The PNG is therefore rasterized from the same file in which each text `foreignObject` is
+   replaced by SVG `<text>` runs (`src/app/export/text.ts`): one run per line, one `x` per character, read from a copy
+   of the drawn text in an unturned, unzoomed element, so a turned or zoomed shape reads the same; the list markers
+   are discs; a label cut by the board is cut by a clip path. The SVG file keeps the `foreignObject` (D3). The PNG is
+   exact to the layout of the browser; the bullets are placed by a rule of thumb (0.6 em left of the first line).
+2. **The embedded pictures are blocked by the desktop policy inside an SVG image** (measured: the picture was missing
+   from the PNG when drawn through the SVG, and was drawn once it was drawn from its blob URL). The layered way of D4 is
+   used for every PNG, on the web too (one path): a run of shapes is one SVG layer, a picture is drawn on the canvas from
+   its blob URL between two layers, in paint order. The background and the grid are in the first layer. No change to
+   the policy.
+3. **The embedded fonts need the families of the live drawing**: the families used are read from the drawn text before
+   the `foreignObject` is replaced. A font embedded in the SVG layer is read by the canvas on the desktop too (checked
+   with Lora under the policy). The first draw can meet a face still being decoded: each PNG is drawn twice, with a frame
+   between, on a clean canvas.
+4. **The export key and an open text.** Cmd/Ctrl+Shift+E is also the center alignment of an open text (`text-style`,
+   rich-text tests). While a text is open the text takes the key and the dialog does not open; the button always works.
+   The menu entry presses the same key, so with a text open it would center the text: end the edit first (Escape) or use
+   the button. A different key, or a menu path that does not go through the keyboard, would fix it; the owner decides.
+5. **Records the choices only once the host wrote the file.** A canceled native dialog and a failed write leave the
+   document as it was. The record is a setting (no history, no modified mark): the Export button is the only place that
+   writes it.
+6. **The Export button stays focusable when disabled** (`aria-disabled`, not `disabled`), so its tooltip says why
+   ("Nothing to export") on hover and on keyboard focus; its accessible name stays "Export". `IconButton` got a `hint`.
+7. **Shadows.** One distance (3 deviations plus the offset, 18 units) on the four sides, for every shape that casts one,
+   which also covers a turned shape.
+8. **Links in a text** keep their text and lose their address in the file (the file holds no web address).
+9. **No jsdom.** The project has none and the brief asks for no new dependency: the Vitest tests of `svg.ts` cover the
+   string assembly (root, background, grid, style, embedding, rules, the scan for what a file must not hold); the
+   rewriting of the shape groups (`shapes.ts`) and the PNG (`png.ts`, `text.ts`) are covered by the Playwright specs.
+10. **Measured one-row width of the top bar**: 646 pixels with seven File buttons; the test uses 660 (design D11).
+11. The sender check of `saveExport` is the same `handle()` wrapper as every channel (`isOwnPage`, unit tested); no
+    separate desktop scenario was written for a foreign frame.

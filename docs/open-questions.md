@@ -17,13 +17,13 @@ Seeds for `/openspec-explore`. Decisions already taken are in `docs/decisions/`;
 | Connectors | Between post-its first; other shapes TBD |
 | Undo/redo | One gesture, one step; text edit versus canvas |
 | Document | Open, save, autosave, recent files |
-| Export | Formats, granularity (selection, frame, whole canvas) |
+| Export | Selection, frame and PDF (SVG and PNG of the whole canvas are built: decision 0054) |
 | Internationalization | fr and en UI, unFIX terms untranslated |
 | Desktop shell | Electron (decided, 0017), native Open, Save and Save As in place and menus in fr and en (0018); packaging by electron-builder, unsigned (0019); open: signing, auto-update, file association |
 
 ## To decide in exploration
 
-- Export: SVG and PNG scope, PDF, selection or whole canvas.
+- Export: PDF, selection or frame. SVG and PNG of the whole canvas are built (change `export`, decision 0054).
 - Multi-page documents: in or out of v1.
 - Connectors: only between post-its, or between any shapes.
 - How Captain and Chair markers are represented and attached to Crews and Forums.
