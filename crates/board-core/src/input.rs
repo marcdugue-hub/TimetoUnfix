@@ -63,6 +63,21 @@ pub struct ImageItem {
     pub h: f64,
 }
 
+/// How the shapes of one `PlaceImages` call are laid out (unfix-cards, design D4). Absent, the
+/// layout is the cascade of the images.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub enum PlaceLayout {
+    /// Each shape 24 units right of and below the one before (the images of an import).
+    Cascade,
+    /// The whole call shifted by the cascade step for as long as a shape of the same kind has its
+    /// center on the place of the call (a card at a time).
+    Stack,
+    /// Rows and columns centered on the place of the call (a deck of cards).
+    Grid,
+}
+
 /// One input event. Pointer coordinates are in screen pixels relative to the board.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(Tsify))]
@@ -112,6 +127,9 @@ pub enum Input {
     /// `height` viewport; the others follow 24 units right and down. The assets enter the session
     /// before, through the binding, and no input carries their bytes; an item whose asset the
     /// session lacks is ignored, so a replay of a log that does not hold the bytes places nothing.
+    /// `kind` names the kind to create (default `image`; a kind whose definition has no picture
+    /// places nothing) and `layout` how the call is laid out (default the cascade), for the cards
+    /// of `unfix-cards`; an old log names neither and replays as before.
     #[serde(rename_all = "camelCase")]
     PlaceImages {
         width: f64,
@@ -120,6 +138,12 @@ pub enum Input {
         #[cfg_attr(feature = "ts", tsify(optional))]
         at: Option<Pt>,
         images: Vec<ImageItem>,
+        #[serde(default)]
+        #[cfg_attr(feature = "ts", tsify(optional))]
+        kind: Option<String>,
+        #[serde(default)]
+        #[cfg_attr(feature = "ts", tsify(optional))]
+        layout: Option<PlaceLayout>,
         t: f64,
     },
     /// The in-page switch of the Base non-overlap rule. It travels in the log so that replay

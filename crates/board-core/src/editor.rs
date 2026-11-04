@@ -551,10 +551,13 @@ impl Editor {
                 height,
                 at,
                 images,
+                kind,
+                layout,
                 ..
             } => {
                 if matches!(self.gesture, Gesture::Idle) {
-                    self.place_images_at_view(width, height, at, &images);
+                    let kind = KindId::new(kind.as_deref().unwrap_or("image"));
+                    self.place_images_at_view(width, height, at, &images, &kind, layout);
                 }
             }
             Input::TextMeasured {

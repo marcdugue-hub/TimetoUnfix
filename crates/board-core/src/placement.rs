@@ -87,15 +87,19 @@ fn right_of(blockers: &[&Footprint]) -> f64 {
         .fold(f64::NEG_INFINITY, f64::max)
 }
 
-/// How the images of one placement are laid out around the anchor (image-import, design D4). The
-/// button and the drop use the cascade; the grid has no caller yet and is covered by `cargo test`
-/// for the cards of a later change.
+/// How the shapes of one placement are laid out around the anchor (image-import, design D4;
+/// unfix-cards, design D4). The button and the drop use the cascade, a card at a time the stack,
+/// a deck of cards the grid.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Layout {
-    /// Image `i` is centered `i * step` to the right of and below the anchor.
+    /// Shape `i` is centered `i * step` to the right of and below the anchor.
     Cascade { step: f64 },
-    /// The images fill rows of `columns` cells, a cell being the largest image, with `gap`
-    /// between the cells. The grid is centered on the anchor, and each image on its cell.
+    /// A cascade whose anchor is first shifted by `step` for as long as a shape of the same kind
+    /// has its center on it: the next card of a series of clicks, a moved card leaving its place
+    /// free.
+    Stack { step: f64 },
+    /// The shapes fill rows of `columns` cells, a cell being the largest shape, with `gap`
+    /// between the cells. The grid is centered on the anchor, and each shape on its cell.
     Grid { columns: usize, gap: f64 },
 }
 

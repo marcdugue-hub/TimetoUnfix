@@ -12,9 +12,9 @@ pub mod definitions;
 pub mod stages;
 
 pub use definitions::{
-    AvatarSpec, Definitions, Family, FillSource, HitArea, IconAnchor, IconSpec, Insets,
-    LegendHeading, LegendLayout, MarkerSpec, Primitive, ResizeSpec, Role, ShapeDef, Size, Style,
-    TextAlign, TextPlacement, TextSpec, definition,
+    AvatarSpec, Definitions, Family, FillSource, GridSpec, HitArea, IconAnchor, IconSpec,
+    ImageSpec, Insets, LegendHeading, LegendLayout, MarkerSpec, Primitive, ResizeSpec, Role,
+    ShapeDef, Size, Style, TextAlign, TextPlacement, TextSpec, definition,
 };
 pub use stages::{NEUTRAL, STAGES, Stage, stage};
 

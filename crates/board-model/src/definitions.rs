@@ -367,6 +367,27 @@ pub struct ImageSpec {
     pub max_side: f64,
     /// Offset right and down between two images imported together, in document units.
     pub cascade: f64,
+    /// The height of a banner strip drawn under the picture, as a fraction of the height of the
+    /// picture (0 for none): the box of the shape is the picture plus the strip (unfix-cards,
+    /// design D3).
+    pub strip: f64,
+    /// A placement of one shape at a time shifts the whole call by `cascade` for as long as a
+    /// shape of the same kind has its center on the place (unfix-cards, design D4).
+    pub stack: bool,
+    /// The columns and the gap of a placement of several shapes in a grid, or none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub grid: Option<GridSpec>,
+}
+
+/// A grid placement of the shapes of one call: rows of `columns` cells, `gap` document units
+/// apart (unfix-cards, design D4).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct GridSpec {
+    pub columns: usize,
+    pub gap: f64,
 }
 
 /// The headings of the legend, in the order in which the legend lists them: Base types, Turf
@@ -1346,6 +1367,62 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         image: Some(ImageSpec {
             max_side: 400.0,
             cascade: 24.0,
+            strip: 0.0,
+            stack: false,
+            grid: None,
+        }),
+    },
+    // The card (unfix-cards, design D2): a copy of the image row that shows one of the official
+    // cards. Its picture is 200 by 200 and a banner strip of 7 % of the picture is drawn under it
+    // by the application, so its box is 200 by 214 and keeps that ratio (a fixed ratio, which the
+    // cards, all square, allow). Placed one at a time with a stack that skips the places taken and
+    // a deck at a time in a grid of four columns. Same layer, role, text, shadow and rotation as
+    // the image; hidden from the palette (the Cards button opens the dialog that creates it).
+    ShapeDef {
+        key: "card",
+        name_key: "kind.card",
+        family: Family::Note,
+        in_palette: false,
+        legacy: false,
+        role: ANNOTATION,
+        primitive: Primitive::Rect,
+        layer: 90,
+        default_size: Size { w: 200.0, h: 214.0 },
+        style: Style {
+            fill: None,
+            fill_source: FillSource::Kind,
+            stroke: "none",
+            stroke_width: 2.0,
+            dash: None,
+            linecap: None,
+            rim: None,
+            shadow: false,
+        },
+        icon: None,
+        text: None,
+        resize: Some(ResizeSpec {
+            min_w: 24.0,
+            min_h: 25.68,
+            keep_ratio: Some(200.0 / 214.0),
+            keep_own_ratio: false,
+        }),
+        avatar: None,
+        marker: None,
+        rotatable: false,
+        letter: None,
+        numbered: false,
+        legend_heading: None,
+        layout: None,
+        unique: false,
+        image: Some(ImageSpec {
+            max_side: 200.0,
+            cascade: 24.0,
+            strip: 0.07,
+            stack: true,
+            grid: Some(GridSpec {
+                columns: 4,
+                gap: 24.0,
+            }),
         }),
     },
     // Not an unFIX symbol: `unfix/` defines no post-it, so the colors are a placeholder of the
@@ -1542,7 +1619,7 @@ mod tests {
     }
 
     /// The palette groups of the page, in their order, as the kinds the tests name them by.
-    const KEYS: [&str; 43] = [
+    const KEYS: [&str; 44] = [
         "base",
         "baseStronglyAligned",
         "baseLooselyAligned",
@@ -1583,6 +1660,7 @@ mod tests {
         "teamMission",
         "teamLiquid",
         "image",
+        "card",
         "postIt",
         "legend",
         "text",
@@ -1616,8 +1694,8 @@ mod tests {
     ];
 
     #[test]
-    fn the_table_holds_43_kinds_and_28_in_the_palette() {
-        assert_eq!(DEFINITIONS.len(), 43);
+    fn the_table_holds_44_kinds_and_28_in_the_palette() {
+        assert_eq!(DEFINITIONS.len(), 44);
         for (i, a) in DEFINITIONS.iter().enumerate() {
             for b in &DEFINITIONS[i + 1..] {
                 assert_ne!(a.key, b.key);
@@ -1749,11 +1827,17 @@ mod tests {
             } else {
                 None
             };
+            // The card keeps the fixed ratio of its picture and its strip (unfix-cards, design D3).
+            let ratio = if d.key == "card" {
+                Some(1.0 / 1.07)
+            } else {
+                ratio
+            };
             assert_eq!(d.resize.and_then(|r| r.keep_ratio), ratio, "{}", d.key);
-            // The image is left out of the footprint too (image-import, design D1).
+            // The image and the card are left out of the footprint too (image-import, design D1).
             assert_eq!(
                 d.role.footprint,
-                !(annotation || d.key == "image"),
+                !(annotation || d.key == "image" || d.key == "card"),
                 "{}",
                 d.key
             );
@@ -2028,15 +2112,16 @@ mod tests {
             layers,
             [
                 20, 20, 20, 20, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 40, 40, 40, 40, 40, 50, 60,
-                60, 70, 70, 70, 70, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 90, 100,
-                100, 110
+                60, 70, 70, 70, 70, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 90, 90,
+                100, 100, 110
             ]
         );
         assert!(layers.windows(2).all(|w| w[0] <= w[1]));
-        // 80 is the rank of the avatars and of the stars; 90 is the image alone, in front of them
-        // and behind the Post-it (image-import, design D1).
-        assert_eq!(layers.iter().filter(|l| **l == 90).count(), 1);
+        // 80 is the rank of the avatars and of the stars; 90 is the image and the card, in front
+        // of them and behind the Post-it (image-import, design D1; unfix-cards, design D2).
+        assert_eq!(layers.iter().filter(|l| **l == 90).count(), 2);
         assert_eq!(get("image").layer, 90);
+        assert_eq!(get("card").layer, 90);
         for key in AVATARS.iter().chain(STARS.iter()) {
             assert_eq!(get(key).layer, 80, "{key}");
         }
@@ -2154,7 +2239,7 @@ mod tests {
             let expected = matches!(d.family, Family::Forum | Family::Crew);
             assert_eq!(d.role.peer, expected, "{}", d.key);
         }
-        assert_eq!(DEFINITIONS.iter().filter(|d| !d.role.peer).count(), 26);
+        assert_eq!(DEFINITIONS.iter().filter(|d| !d.role.peer).count(), 27);
     }
 
     #[test]
@@ -2292,7 +2377,7 @@ mod tests {
         assert_eq!(post_it.style.stroke, "#d9c24a");
         // The avatars draw a smiley and no pictogram; the free text draws its text alone.
         for d in DEFINITIONS {
-            let without = ["postIt", "text", "legend", "image"].contains(&d.key)
+            let without = ["postIt", "text", "legend", "image", "card"].contains(&d.key)
                 || matches!(
                     d.family,
                     Family::Person | Family::Annotation | Family::Teaming
@@ -2956,17 +3041,23 @@ mod tests {
     }
 
     #[test]
-    fn fifteen_kinds_are_hidden_from_the_palette() {
-        assert_eq!(DEFINITIONS.iter().filter(|d| !d.in_palette).count(), 15);
+    fn sixteen_kinds_are_hidden_from_the_palette() {
+        assert_eq!(DEFINITIONS.iter().filter(|d| !d.in_palette).count(), 16);
         assert!(!get("legend").in_palette);
         assert!(!get("image").in_palette);
+        assert!(!get("card").in_palette);
     }
 
     #[test]
-    fn the_image_is_the_only_kind_that_shows_an_asset() {
+    fn the_image_and_the_card_are_the_only_kinds_that_show_an_asset() {
         // image-import, design D1: the numbers of the brief are data of the row.
         for d in DEFINITIONS {
-            assert_eq!(d.image.is_some(), d.key == "image", "{}", d.key);
+            assert_eq!(
+                d.image.is_some(),
+                d.key == "image" || d.key == "card",
+                "{}",
+                d.key
+            );
             assert_eq!(
                 d.resize.is_some_and(|r| r.keep_own_ratio),
                 d.key == "image",
@@ -2977,9 +3068,41 @@ mod tests {
         let image = get("image");
         let spec = image.image.unwrap();
         assert_eq!((spec.max_side, spec.cascade), (400.0, 24.0));
+        // The image has no banner, no stack and no grid (unfix-cards, design D2).
+        assert_eq!(spec.strip, 0.0);
+        assert!(!spec.stack && spec.grid.is_none());
         let resize = image.resize.unwrap();
         assert_eq!((resize.min_w, resize.min_h), (24.0, 24.0));
         assert_eq!(resize.keep_ratio, None);
+    }
+
+    #[test]
+    fn the_card_is_a_row_built_on_the_image() {
+        let card = get("card");
+        let spec = card.image.unwrap();
+        assert_eq!((spec.max_side, spec.cascade), (200.0, 24.0));
+        assert_eq!(spec.strip, 0.07);
+        assert!(spec.stack);
+        let grid = spec.grid.unwrap();
+        assert_eq!((grid.columns, grid.gap), (4, 24.0));
+        let resize = card.resize.unwrap();
+        assert!(!resize.keep_own_ratio);
+        let ratio = resize.keep_ratio.unwrap();
+        assert!((ratio - 200.0 / 214.0).abs() < 1e-12);
+        assert!((resize.min_w - 24.0).abs() < 1e-12);
+        assert!((resize.min_h - 24.0 * 1.07).abs() < 1e-9);
+        assert_eq!(card.layer, 90);
+        assert!(card.role.contained && !card.role.contains);
+        assert_eq!(card.role.hit, HitArea::Surface);
+        assert!(!card.role.footprint && !card.role.peer);
+        assert!(card.text.is_none() && card.icon.is_none() && card.avatar.is_none());
+        assert!(!card.style.shadow && !card.rotatable);
+        assert!(!card.in_palette && !card.legacy);
+        assert!(card.legend_heading.is_none() && card.layout.is_none() && !card.unique);
+        assert_eq!(card.family, Family::Note);
+        assert_eq!(card.name_key, "kind.card");
+        assert_eq!(card.default_size.w, 200.0);
+        assert!((card.default_size.h - 214.0).abs() < 1e-12);
     }
 
     #[test]
@@ -3003,6 +3126,8 @@ mod tests {
         assert!(get("image").layer < get("postIt").layer);
         let at = |key: &str| DEFINITIONS.iter().position(|d| d.key == key).unwrap();
         assert!(at("teamLiquid") < at("image") && at("image") < at("postIt"));
+        assert!(at("image") < at("card") && at("card") < at("postIt"));
+        assert_eq!(get("card").layer, get("image").layer);
     }
 
     #[test]
