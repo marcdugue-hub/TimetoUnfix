@@ -218,7 +218,7 @@ test.describe('The Help dialog holds two tabs', () => {
 		await page
 			.getByTestId('help-panel-shortcuts')
 			.evaluate((panel) => panel.scrollTo({ top: panel.scrollHeight }))
-		const last = page.getByTestId('help-shortcut-save-as')
+		const last = page.getByTestId('help-shortcut-export')
 		await expect(last).toBeVisible()
 		await expect(shortcutsTab(page)).toBeVisible()
 		await expect(closeButton(page)).toBeVisible()
@@ -255,7 +255,23 @@ test.describe('The Shortcuts tab lists the commands in groups', () => {
 			'Text',
 			'Files',
 		])
-		expect(groups.map((group) => group.rows)).toEqual([10, 2, 2, 4, 2, 12, 4])
+		expect(groups.map((group) => group.rows)).toEqual([10, 2, 2, 4, 2, 12, 5])
+	})
+
+	test('The Files group has a row for export', async ({ page }) => {
+		await openHelp(page)
+		const ids = await page
+			.getByTestId('help-group-files')
+			.locator('[data-testid^="help-shortcut-"]')
+			.evaluateAll((nodes) =>
+				nodes.map((node) => (node.getAttribute('data-testid') ?? '').replace('help-shortcut-', '')),
+			)
+		expect(ids).toEqual(['new', 'open', 'save', 'save-as', 'export'])
+		const accelerator = (await isMac(page)) ? 'Cmd' : 'Ctrl'
+		await expect(page.getByTestId('help-shortcut-export').locator('dd')).toHaveText(
+			`Shift+${accelerator}+E`,
+		)
+		await expect(page.getByTestId('help-shortcut-export').locator('dt')).toHaveText('Export')
 	})
 
 	test('Every command of the main groups has an entry', async ({ page }) => {
@@ -291,7 +307,7 @@ test.describe('The Shortcuts tab lists the commands in groups', () => {
 				'align-right',
 				'finish-editing',
 			],
-			'help-group-files': ['new', 'open', 'save', 'save-as'],
+			'help-group-files': ['new', 'open', 'save', 'save-as', 'export'],
 		}
 		for (const [group, rows] of Object.entries(expected)) {
 			const ids = await page
@@ -304,7 +320,7 @@ test.describe('The Shortcuts tab lists the commands in groups', () => {
 				)
 			expect(ids, group).toEqual(rows)
 		}
-		expect(await shortcutsPanel(page).locator('[data-testid^="help-shortcut-"]').count()).toBe(36)
+		expect(await shortcutsPanel(page).locator('[data-testid^="help-shortcut-"]').count()).toBe(37)
 	})
 
 	test('Every row shows a label and its keys', async ({ page }) => {

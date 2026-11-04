@@ -11,6 +11,7 @@ export type KeyCommand =
 	| 'open'
 	| 'save'
 	| 'saveAs'
+	| 'export'
 	| 'undo'
 	| 'redo'
 	| 'duplicate'
@@ -59,6 +60,7 @@ export const KEY_BINDINGS: readonly CommandBinding[] = [
 	{ command: 'open', keys: [{ key: 'o', accel: true }] },
 	{ command: 'save', keys: [{ key: 's', accel: true }] },
 	{ command: 'saveAs', keys: [{ key: 's', accel: true, shift: true }] },
+	{ command: 'export', keys: [{ key: 'e', accel: true, shift: true }] },
 	{ command: 'undo', keys: [{ key: 'z', accel: true }] },
 	{
 		command: 'redo',

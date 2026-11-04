@@ -14,6 +14,12 @@ export interface ToolbarProps {
 	onProperties: () => void
 	/** Opens the chooser of the Import image command (spec `image-import`). */
 	onImportImage: () => void
+	/** Opens the Export dialog (spec `export`). */
+	onExport: () => void
+	/** The document holds a shape: the Export command is disabled without one. */
+	canExport: boolean
+	/** The Export button, which the page focuses again when the dialog closes. */
+	exportButtonRef?: React.Ref<HTMLButtonElement>
 	/** The Properties button, which the page focuses again when the dialog closes. */
 	propertiesButtonRef?: React.Ref<HTMLButtonElement>
 	/** The message of a refused file or of a blocked window, if one is to be shown. */
@@ -188,6 +194,9 @@ export function Toolbar({
 	onSaveAs,
 	onProperties,
 	onImportImage,
+	onExport,
+	canExport,
+	exportButtonRef,
 	propertiesButtonRef,
 	alert,
 	alertLink,
@@ -218,6 +227,7 @@ export function Toolbar({
 		'save-as-button': onSaveAs,
 		'properties-button': onProperties,
 		'import-image-button': onImportImage,
+		'export-button': onExport,
 	}
 	// The state and the setter of every switch of the Display group, by its test id.
 	const switches: Record<string, { on: boolean; set: (enabled: boolean) => void }> = {
@@ -242,10 +252,24 @@ export function Toolbar({
 					{FILE_COMMANDS.map((command) => (
 						<IconButton
 							key={command.id}
-							ref={command.id === 'properties-button' ? propertiesButtonRef : undefined}
+							ref={
+								command.id === 'properties-button'
+									? propertiesButtonRef
+									: command.id === 'export-button'
+										? exportButtonRef
+										: undefined
+							}
 							label={t(command.label)}
+							// An empty document has nothing to export: the button stays in its place and in
+							// the keyboard path (aria-disabled), and its tooltip says why (spec `export`).
+							hint={
+								command.id === 'export-button' && !canExport ? t('toolbar.exportEmpty') : undefined
+							}
+							aria-disabled={command.id === 'export-button' && !canExport ? true : undefined}
 							testId={command.id}
-							onClick={fileActions[command.id]}
+							onClick={
+								command.id === 'export-button' && !canExport ? undefined : fileActions[command.id]
+							}
 						>
 							<UiIcon name={command.icon} />
 						</IconButton>

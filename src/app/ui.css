@@ -604,3 +604,175 @@
 .properties-apply:hover {
 	background: #1a6fd4;
 }
+
+/*
+ * The Export dialog (change export, design D10): a native `<dialog>` opened with `showModal()`,
+ * built like the Help and Properties dialogs. Four choices, a size line for a PNG, a message when
+ * the size is too large, and the two buttons.
+ */
+.export-dialog {
+	box-sizing: border-box;
+	width: min(380px, calc(100vw - 32px));
+	max-width: none;
+	max-height: calc(100vh - 32px);
+	padding: 0;
+	border: 1px solid #d0d0d0;
+	border-radius: 8px;
+	background: #fff;
+	color: #1f1f1f;
+	font:
+		14px / 1.4 system-ui,
+		-apple-system,
+		"Segoe UI",
+		Roboto,
+		sans-serif;
+}
+
+.export-dialog::backdrop {
+	background: rgba(0, 0, 0, 0.28);
+}
+
+.export-header {
+	padding: 12px 16px;
+	border-bottom: 1px solid #e0e0e0;
+}
+
+.export-heading {
+	margin: 0;
+	font-size: 16px;
+}
+
+.export-body {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	padding: 16px;
+	overflow: auto;
+	max-height: calc(100vh - 160px);
+}
+
+.export-field {
+	margin: 0;
+	padding: 0;
+	border: 0;
+	min-width: 0;
+}
+
+.export-label {
+	padding: 0;
+	font-weight: 600;
+}
+
+.export-options {
+	display: flex;
+	gap: 16px;
+	margin-top: 4px;
+}
+
+.export-option {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	cursor: pointer;
+}
+
+.export-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.export-switch {
+	position: relative;
+	width: 36px;
+	height: 20px;
+	padding: 0;
+	border: 1px solid #b0b0b0;
+	border-radius: 10px;
+	background: #d8d8d8;
+	cursor: pointer;
+}
+
+.export-switch::after {
+	content: "";
+	position: absolute;
+	top: 1px;
+	left: 1px;
+	width: 16px;
+	height: 16px;
+	border-radius: 50%;
+	background: #fff;
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+
+.export-switch[aria-checked="true"] {
+	border-color: #2f80ed;
+	background: #2f80ed;
+}
+
+.export-switch[aria-checked="true"]::after {
+	left: 17px;
+}
+
+.export-switch:focus-visible,
+.export-option input:focus-visible {
+	outline: 2px solid #2f80ed;
+	outline-offset: 2px;
+}
+
+.export-size {
+	margin: 0;
+	color: #444;
+}
+
+.export-message {
+	margin: 0;
+	padding: 8px 12px;
+	background: #fdecea;
+	color: #611a15;
+	border: 1px solid #f5c6c2;
+	border-radius: 6px;
+}
+
+.export-actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+	padding: 12px 16px;
+	border-top: 1px solid #e0e0e0;
+}
+
+.export-action {
+	height: 30px;
+	padding: 0 14px;
+	border: 1px solid #b0b0b0;
+	border-radius: 4px;
+	background: #fff;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+
+.export-action:hover:not(:disabled) {
+	background: #f2f2f2;
+}
+
+.export-action:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+
+.export-action:focus-visible {
+	outline: 2px solid #2f80ed;
+	outline-offset: 1px;
+}
+
+.export-confirm {
+	border-color: #2f80ed;
+	background: #2f80ed;
+	color: #fff;
+}
+
+.export-confirm:hover:not(:disabled) {
+	background: #1a6fd4;
+}
