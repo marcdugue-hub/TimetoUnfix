@@ -172,6 +172,19 @@ test.describe('The Export button opens the Export dialog', () => {
 		await expect(exportDialog(page)).toBeVisible()
 	})
 
+	test('The key belongs to an open text, which it centers', async ({ page }) => {
+		// Cmd/Ctrl+Shift+E is also the shortcut of the center alignment of a text (`text-style`): while
+		// a text is open the text takes it, and the button and the menu are the way to export.
+		await seed(page, { shapes: [postIt('P', 100, 100, 200, 200)] })
+		const at = await toScreen(page, { x: 200, y: 200 })
+		await page.mouse.dblclick(at.x, at.y)
+		expect(await editingId(page)).toBe('P')
+		await page.keyboard.type('Alpha')
+		await exportShortcut(page)
+		await expect(exportDialog(page)).toHaveCount(0)
+		expect(await editingId(page)).toBe('P')
+	})
+
 	test('Opening the dialog leaves the selection and the camera as they are', async ({ page }) => {
 		await seed(page, { shapes: [bar('A', undefined, 100, 200, 300, 44)] })
 		await click(page, { x: 400, y: 320 })
@@ -285,5 +298,46 @@ test.describe('The choices of the dialog are kept in the document', () => {
 		expect(await readShapes(page)).toEqual([])
 		expect((await readHistory(page)).undo).toBe(0)
 		expect((await readDocument(page)).export?.format).toBe('png')
+	})
+})
+
+test.describe('The Export command meets the other dialogs and modes', () => {
+	test.beforeEach(async ({ page }) => {
+		await seed(page, { shapes: [bar('A', undefined, 100, 200, 300, 44)] })
+	})
+
+	test('The key does nothing while the Help dialog is open', async ({ page }) => {
+		await page.getByTestId('help-button').click()
+		await expect(page.getByTestId('help-dialog')).toBeVisible()
+		await exportShortcut(page)
+		await expect(exportDialog(page)).toHaveCount(0)
+		await expect(page.getByRole('dialog')).toHaveCount(1)
+	})
+
+	test('The key does nothing while the Properties dialog is open', async ({ page }) => {
+		await page.getByTestId('properties-button').click()
+		await expect(page.getByTestId('properties-dialog')).toBeVisible()
+		await exportShortcut(page)
+		await expect(exportDialog(page)).toHaveCount(0)
+		await expect(page.getByRole('dialog')).toHaveCount(1)
+	})
+
+	test('The laser pointer mode is left as it is by an export', async ({ page }) => {
+		await page.getByTestId('laser-tile').click()
+		const laser = () => page.evaluate(() => window.__e2e?.laser().on)
+		expect(await laser()).toBe(true)
+		// The mode owns the keyboard: the key does nothing, and the mode stays on.
+		await exportShortcut(page)
+		await expect(exportDialog(page)).toHaveCount(0)
+		expect(await laser()).toBe(true)
+		// A press on the top toolbar leaves the mode and acts (`laser-pointer`): the button leaves it
+		// and opens the dialog, and nothing else of the page is changed.
+		const before = await readDocument(page)
+		await exportButton(page).click()
+		await expect(exportDialog(page)).toBeVisible()
+		expect(await laser()).toBe(false)
+		await pressEscape(page)
+		await expect(exportDialog(page)).toBeHidden()
+		expect(await readDocument(page)).toEqual(before)
 	})
 })

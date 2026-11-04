@@ -2774,3 +2774,60 @@ test.describe('Pasting a picture or a text is one undo step', () => {
 		expect(await page.title()).toBe(CLEAR)
 	})
 })
+
+test.describe('Exporting is no undo step', () => {
+	/** Draws one Crew bar and leaves the page at a known title, so that the next steps are readable. */
+	async function oneBar(page: Page): Promise<void> {
+		await seed(page, { shapes: [] })
+		await createShape(page, 'crewBar', { x: 400, y: 300 })
+	}
+
+	test('The button, the key and the confirm leave the history as it is', async ({ page }) => {
+		await oneBar(page)
+		const history = await readHistory(page)
+		const title = await page.title()
+		await page.getByTestId('export-button').click()
+		await expect(page.getByTestId('export-dialog')).toBeVisible()
+		expect(await readHistory(page)).toEqual(history)
+		await pressEscape(page)
+		await page.keyboard.press(`${(await modifier(page)) === 'Meta' ? 'Meta' : 'Control'}+Shift+e`)
+		await expect(page.getByTestId('export-dialog')).toBeVisible()
+		expect(await readHistory(page)).toEqual(history)
+		const download = page.waitForEvent('download')
+		await page.getByTestId('export-confirm').click()
+		await download
+		expect(await readHistory(page)).toEqual(history)
+		// The window is not shown as modified because of the export.
+		expect(await page.title()).toBe(title)
+	})
+
+	test('Undo and redo go through an export of each format', async ({ page }) => {
+		await oneBar(page)
+		for (const format of ['svg', 'png'] as const) {
+			await page.getByTestId('export-button').click()
+			await page.getByTestId(`export-format-${format}`).check()
+			const download = page.waitForEvent('download')
+			await page.getByTestId('export-confirm').click()
+			await download
+			await expect(page.getByTestId('export-dialog')).toBeHidden()
+			await undo(page)
+			expect(await readShapes(page)).toEqual([])
+			await redo(page)
+			expect(await readShapes(page)).toHaveLength(1)
+		}
+		expect((await readHistory(page)).undo).toBe(1)
+	})
+
+	test('The recorded choice stays through an undo and a redo', async ({ page }) => {
+		await oneBar(page)
+		await page.getByTestId('export-button').click()
+		await page.getByTestId('export-format-png').check()
+		const download = page.waitForEvent('download')
+		await page.getByTestId('export-confirm').click()
+		await download
+		await undo(page)
+		expect((await readDocument(page)).export?.format).toBe('png')
+		await redo(page)
+		expect((await readDocument(page)).export?.format).toBe('png')
+	})
+})

@@ -32,4 +32,19 @@ describe('The Content Security Policy', () => {
 		for (const [name, values] of directives)
 			if (name !== 'img-src') expect(values, name).not.toContain('blob:')
 	})
+
+	it('is the policy it was before the export (Exporting widens no policy of the page)', () => {
+		expect([...directives.entries()]).toEqual([
+			['default-src', ["'none'"]],
+			['script-src', ["'self'", "'wasm-unsafe-eval'"]],
+			['style-src', ["'self'", "'unsafe-inline'"]],
+			['img-src', ["'self'", 'blob:']],
+			['font-src', ["'self'"]],
+			['connect-src', ["'self'"]],
+			['object-src', ["'none'"]],
+			['base-uri', ["'none'"]],
+			['form-action', ["'none'"]],
+			['frame-ancestors', ["'none'"]],
+		])
+	})
 })

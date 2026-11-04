@@ -33,7 +33,6 @@ import {
 	redo,
 	scaleOption,
 	seed,
-	seedAsset,
 	setCamera,
 	setExportChoices,
 	setProperties,
@@ -179,10 +178,10 @@ test.describe('The file holds the whole drawing and nothing else', () => {
 	})
 
 	test('A new kind needs no change to the export', async ({ page }) => {
-		const png = png200x100()
-		const asset = await seedAsset(page, 'image/png', new Uint8Array(png.buffer))
 		const kinds = (
-			await page.evaluate(() => window.__e2e?.definitions().filter((d) => !d.legacy) ?? [])
+			await page.evaluate(() =>
+				(window.__e2e?.definitions() ?? []).filter((d) => !d.legacy && d.key !== 'image'),
+			)
 		).map((d) => ({ key: d.key, w: d.defaultSize.w, h: d.defaultSize.h }))
 		expect(kinds.length).toBeGreaterThan(20)
 		const shapes = kinds.map((k, i) => ({
@@ -192,10 +191,10 @@ test.describe('The file holds the whole drawing and nothing else', () => {
 			y: Math.floor(i / 6) * 500,
 			w: k.w,
 			h: k.h,
-			...(k.key === 'image' && { asset }),
 		}))
 		await seed(page, { shapes })
-		await page.waitForTimeout(200)
+		// The image kind comes through the real import, which stores its picture.
+		await importImages(page, [png200x100()])
 		// The board's own groups, reduced to their structure, in paint order.
 		const board = await page.evaluate(() =>
 			[...document.querySelectorAll('[data-testid="board"] [data-shape-id]')].map((g) => ({
@@ -204,16 +203,17 @@ test.describe('The file holds the whole drawing and nothing else', () => {
 				elements: g.querySelectorAll('*').length,
 			})),
 		)
+		expect(board.map((b) => b.kind)).toContain('image')
 		const text = svgText(await exportAs(page, { format: 'svg' }))
 		const groups = await svgQuery(page, text, 'svg > g')
 		expect(groups.map((g) => g.attrs['data-shape-id'])).toEqual(board.map((b) => b.id))
+		expect(groups.map((g) => g.attrs['data-kind'])).toEqual(board.map((b) => b.kind))
 		const counts = await page.evaluate((source) => {
 			const doc = new DOMParser().parseFromString(source, 'image/svg+xml')
 			return [...doc.querySelectorAll('svg > g')].map((g) => g.querySelectorAll('*').length)
 		}, text)
-		// The picture of an image is a data address in the file, and nothing else differs.
+		// Each group is the copy of the one the board draws: the same number of parts.
 		expect(counts).toEqual(board.map((b) => b.elements))
-		expect(await readDocument(page)).toBeTruthy()
 	})
 
 	test('An export changes nothing in the document', async ({ page }) => {
