@@ -51,7 +51,7 @@ export interface Shell {
 	recordRecent(path: string): void
 }
 
-const FILTERS = [{ name: 'unFIX board', extensions: [EXTENSION.slice(1)] }]
+const FILTERS = [{ name: 'TimeToUnfix', extensions: [EXTENSION.slice(1)] }]
 
 /** A call that is not from the application's own page, or whose arguments are wrong, is refused. */
 function refuse(): never {
