@@ -251,6 +251,12 @@ test.describe('Content of the file', () => {
 		expect(manifest).not.toHaveProperty('title')
 	})
 
+	test('The README names the application', async ({ page }) => {
+		const { readme } = readTtufx((await saveFile(page)).bytes)
+		expect(readme.split('\n')[0]).toBe('# TimeToUnfix document')
+		expect(readme.toLowerCase()).not.toContain('unfix board')
+	})
+
 	test('The README is for people only', async ({ page }) => {
 		const before = await readDocument(page)
 		const saved = await saveFile(page)
