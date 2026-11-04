@@ -10,12 +10,13 @@ import {
 	type WebContents,
 } from 'electron'
 import { externalAddress } from './external'
-import { EXTENSION, withExtension, writeAtomic } from './files'
+import { EXTENSION, withExportExtension, withExtension, writeAtomic } from './files'
 import { IMAGE_EXTENSIONS, readImages } from './images'
 import {
 	CHANNELS,
 	isOwnPage,
 	MAX_FILE_BYTES,
+	parseExport,
 	parseFile,
 	parseLanguage,
 	parseMode,
@@ -178,6 +179,37 @@ export function registerIpc(shellState: Shell): void {
 		// The file was written: it goes to the top of the recent files. A canceled or failed write
 		// returned before this line (spec `document-file`).
 		shellState.recordRecent(target)
+		return { name: basename(target) }
+	})
+
+	// Export: the page built the bytes of a picture of the drawing; the shell asks where to write
+	// them, in the native dialog of the window that asked, and writes them as they are (spec
+	// `desktop-shell`, "Export uses the native save dialog of the shell"). It is not a save: the
+	// file, the path, the recent files and the title of the window are left as they are, and the
+	// page gets the file name alone, never a path.
+	handle(CHANNELS.saveExport, async (event, rawFile, rawFormat) => {
+		const file = parseExport(rawFile, rawFormat)
+		if (!file) refuse()
+		const win = BrowserWindow.fromWebContents(event.sender)
+		const labels = LABELS[menuLanguage(app.getLocale(), windows.languageOf(event.sender))]
+		const current = windows.pathOf(event.sender)
+		const options = {
+			title: labels.export,
+			// Beside the file of the window when there is one, as Save As does.
+			defaultPath: current ? join(dirname(current), file.name) : file.name,
+			filters: [
+				{
+					name: file.format === 'svg' ? labels.svgImage : labels.pngImage,
+					extensions: [file.format],
+				},
+			],
+		}
+		const answer = win
+			? await dialog.showSaveDialog(win, options)
+			: await dialog.showSaveDialog(options)
+		if (answer.canceled || !answer.filePath) return null
+		const target = withExportExtension(answer.filePath, file.format)
+		await writeAtomic(target, file.bytes)
 		return { name: basename(target) }
 	})
 

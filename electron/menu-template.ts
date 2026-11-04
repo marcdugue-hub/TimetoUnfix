@@ -135,6 +135,7 @@ export function menuTemplate(o: MenuOptions): MenuItem[] {
 				{ type: 'separator' },
 				command('save', l.save, o),
 				command('saveAs', l.saveAs, o),
+				command('export', l.export, o),
 				{ type: 'separator' },
 				isMac ? { role: 'close', label: l.close } : { role: 'quit', label: l.quit },
 			],

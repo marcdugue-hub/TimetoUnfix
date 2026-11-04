@@ -1,5 +1,6 @@
 export * from './clipboard'
 export * from './editor'
+export * from './export'
 export * from './files'
 export * from './fixtures'
 export * from './geometry'

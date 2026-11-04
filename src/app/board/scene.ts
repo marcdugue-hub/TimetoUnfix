@@ -23,6 +23,7 @@ import type { LegendLayout } from './legend'
 import { legendLayer } from './legend-layer'
 import { isMarker } from './marker'
 import { turnedPoint } from './rotation'
+import { SHADOW, SHADOW_FILTER, SHADOW_ID } from './shadow'
 
 const XHTML_NS = 'http://www.w3.org/1999/xhtml'
 
@@ -70,6 +71,16 @@ function plusAt(x: number, y: number): SVGGElement {
 interface Outlined {
 	node: SVGGElement
 	signature: string
+}
+
+/** A shape as the export reads it: the live group of the board, where it lies, and its shadow. */
+export interface ExportPart {
+	id: string
+	/** The group the board draws for the shape. The export copies it and never draws a kind itself. */
+	node: SVGGElement
+	/** The box of what the group draws, in document coordinates. */
+	rect: { x: number; y: number; w: number; h: number }
+	shadow: boolean
 }
 
 interface Drawn {
@@ -128,22 +139,6 @@ const ADD_HALO = '#ffffff'
 const ADD_WIDTH = 2
 const ADD_HALO_WIDTH = 4
 /**
- * The one filter that draws every shadow of the board (`shape-shadows`, design D4): black at 15 %,
- * blurred with a standard deviation of 5 document units and offset 3 document units down. The
- * primitives are in the user space of the shape, so the shadow follows the zoom; the region is
- * generous enough that a thin bar does not clip its own blur.
- */
-const SHADOW_ID = 'shape-shadow'
-const SHADOW_FILTER = `url(#${SHADOW_ID})`
-const SHADOW = {
-	dx: 0,
-	dy: 3,
-	stdDeviation: 5,
-	'flood-color': '#000',
-	'flood-opacity': 0.15,
-}
-
-/**
  * The alignment guides of a move and a resize (`alignment-guides`, design D6): one-pixel magenta
  * lines in the camera group, above the shapes and below the selection outline. The core gives
  * their document coordinates and the margin, so the page decides no alignment.
@@ -172,6 +167,8 @@ const HANDLES = [
 export class Scene {
 	/** The grid: a screen-space rectangle filled by one pattern, under every shape (design D2). */
 	private readonly gridLayer: SVGRectElement
+	/** The shared shadow filter of the board, copied into an export that needs it. */
+	private shadowFilter: SVGElement | undefined
 	private readonly gridPattern: SVGPatternElement
 	private readonly gridDot: SVGCircleElement
 	private gridSignature = ''
@@ -297,6 +294,7 @@ export class Scene {
 		filter.setAttribute('data-testid', SHADOW_ID)
 		filter.append(svg('feDropShadow', SHADOW))
 		defs.append(filter)
+		this.shadowFilter = filter
 		return defs
 	}
 
@@ -645,6 +643,53 @@ export class Scene {
 	 */
 	private storedBox(s: Shape): StoredBox | undefined {
 		return isMarker(this.definitions.get(s.kind), s.w, s.h) ? undefined : s.textBox
+	}
+
+	/** How many shapes are drawn: the document has no other (the export is disabled at none). */
+	shapeCount(): number {
+		return this.drawn.size
+	}
+
+	/**
+	 * The shapes as the export reads them (spec `export`, design D1 and D2): in paint order, the
+	 * box of what each group draws in document coordinates (a turned shape by its turned outline,
+	 * the pictogram that overhangs and the text area included), and whether it casts the shadow.
+	 * Nothing is drawn here and nothing of the interface (selection, handles, guides, editor) is
+	 * in the shapes layer: the export reads the board's own drawing and has none of its own.
+	 */
+	exportParts(): ExportPart[] {
+		const parts: ExportPart[] = []
+		for (const node of this.shapes.children) {
+			if (!(node instanceof SVGGElement)) continue
+			const id = node.getAttribute('data-shape-id')
+			const shape = id === null ? undefined : this.data.get(id)
+			if (id === null || !shape) continue
+			const angle = angleOf(shape, this.definitions.get(shape.kind))
+			const local = node.getBBox()
+			const origin = { x: shape.x, y: shape.y, w: 0, h: 0, angle }
+			const corners = [
+				[local.x, local.y],
+				[local.x + local.width, local.y],
+				[local.x + local.width, local.y + local.height],
+				[local.x, local.y + local.height],
+			].map(([u, v]) => turnedPoint(origin, { x: u ?? 0, y: v ?? 0 }))
+			const xs = corners.map((c) => c.x)
+			const ys = corners.map((c) => c.y)
+			const left = Math.min(...xs)
+			const top = Math.min(...ys)
+			parts.push({
+				id,
+				node,
+				rect: { x: left, y: top, w: Math.max(...xs) - left, h: Math.max(...ys) - top },
+				shadow: node.querySelector('[data-part="surface"][filter]') !== null,
+			})
+		}
+		return parts
+	}
+
+	/** A copy of the shadow filter the groups of an export refer to. */
+	exportShadowFilter(): SVGElement | undefined {
+		return this.shadowFilter?.cloneNode(true) as SVGElement | undefined
 	}
 
 	/** The last data of a drawn shape. */

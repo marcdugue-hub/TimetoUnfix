@@ -30,6 +30,9 @@ import init, {
 import type { HostAdapter, HostFile, HostImage, SaveMode } from '../../host'
 import { readImageFiles } from '../../host/read-images'
 import { detectLanguage, isLanguage, type Language } from '../../i18n'
+import { boxOfParts, buildExport, TooLargeError } from '../export/build'
+import { type Choices, initialChoices, shouldRecord } from '../export/choices'
+import { exportFileName } from '../export/name'
 import { starterFrame } from '../starter'
 import { loadFonts } from '../text/fonts'
 import { type TextCodec, TextLayout } from '../text/layout'
@@ -197,7 +200,13 @@ export interface CompositionSession {
  * What the alert says: a refused file, a new window the browser blocked, or a file the host could
  * not write or read.
  */
-export type Alert = OpenCode | 'windowBlocked' | 'saveFailed' | 'readFailed' | 'textCut'
+export type Alert =
+	| OpenCode
+	| 'windowBlocked'
+	| 'saveFailed'
+	| 'readFailed'
+	| 'textCut'
+	| 'exportFailed'
 
 export interface UiState {
 	/** The avatar whose toolbar is shown: one avatar selected, no drag, no text open. */
@@ -258,6 +267,10 @@ export interface UiState {
 	 * successful open.
 	 */
 	alert: Alert | null
+	/** The name of the file an export could not write: content, written before the message of the alert. */
+	alertName: string | null
+	/** How many shapes the document holds: the Export command is disabled at none (spec `export`). */
+	shapeCount: number
 	/** The kind of window the browser blocked, which the link of the alert opens. */
 	blockedWindow: 'document' | 'blank' | null
 	/**
@@ -323,6 +336,10 @@ export class BoardGateway {
 	/** The name of the file the document came from, or the name a first save suggests. */
 	private fileName = 'untitled.ttufx'
 	private alert: Alert | null = null
+	/** The name of the file the last export could not write (the alert names it). */
+	private failedExport: string | null = null
+	/** Opens the Export dialog: the page gives it, the key of the command calls it. */
+	private exportOpener: (() => void) | null = null
 	/** The files the last import refused, shown as the lines of the alert. */
 	private refusals: ImageRefusal[] = []
 	/** The blob URL of each asset an image shows, revoked when the document is replaced. */
@@ -994,6 +1011,73 @@ export class BoardGateway {
 		this.emit(result.ok)
 		this.measureExtents(result.ok)
 		this.readProperties()
+	}
+
+	// ---------------------------------------------------------------- the export
+
+	/** The page tells the gateway what the Export key does: open the dialog. */
+	setExportOpener(open: (() => void) | null): void {
+		this.exportOpener = open
+	}
+
+	/**
+	 * What the Export dialog needs when it opens (spec `export`): the box of the drawing, the
+	 * choices it starts from, and nothing when the document holds no shape. The text edit has
+	 * ended before, as for Save. The box is measured on the drawn groups, the choices come from
+	 * the document and, for a document with none, from the grid setting of the moment (design D9).
+	 */
+	exportInfo(): { box: { w: number; h: number }; initial: Choices } | null {
+		this.endEdit()
+		const box = boxOfParts(this.scene.exportParts())
+		if (!box) return null
+		const recorded = this.board.export_settings()
+		return { box, initial: initialChoices(recorded, this.lastDelta?.grid ?? false) }
+	}
+
+	/**
+	 * Builds the file of the chosen format from the drawing of the board and gives it to the host
+	 * under the suggested name (spec `export`). The page builds the bytes and the host only writes
+	 * them. The choices are recorded in the document (no undo step) only when the host wrote the
+	 * file and one of the four values differs from the one the dialog started with; a canceled
+	 * dialog or a failed write leaves the document as it was. Answers what happened.
+	 */
+	async exportFile(
+		choices: Choices,
+		started: Choices,
+	): Promise<'written' | 'canceled' | 'failed' | 'tooLarge'> {
+		const name = exportFileName(this.props.title, choices.format)
+		let saved: { name: string } | null
+		try {
+			const bytes = await buildExport(
+				{
+					parts: this.scene.exportParts(),
+					shadowFilter: this.scene.exportShadowFilter(),
+					assets: (id) => {
+						const bytes = this.board.asset(id)
+						return bytes ? { bytes, mime: sniffMime(bytes) } : undefined
+					},
+					pictureUrl: (id) => this.imageUrls.url(id),
+				},
+				choices,
+			)
+			saved = await this.host.saveExport({ name, bytes }, choices.format)
+		} catch (error) {
+			if (error instanceof TooLargeError) return 'tooLarge'
+			this.alert = 'exportFailed'
+			this.failedExport = name
+			this.refusals = []
+			this.blocked = null
+			this.publish()
+			return 'failed'
+		}
+		if (!saved) return 'canceled'
+		if (this.alert === 'exportFailed') this.alert = null
+		// Recording the choices is a setting of the document: no history entry, no modified mark.
+		if (shouldRecord(started, choices)) {
+			this.send({ type: 'setExport', settings: choices, t: performance.now() })
+		}
+		this.publish()
+		return 'written'
 	}
 
 	// ---------------------------------------------------------------- the properties of the document
@@ -1719,6 +1803,8 @@ export class BoardGateway {
 			tool: delta.tool ?? null,
 			zoom: delta.camera.zoom,
 			alert: this.alert,
+			alertName: this.alert === 'exportFailed' ? this.failedExport : null,
+			shapeCount: this.scene.shapeCount(),
 			blockedWindow: this.blocked ? ('document' in this.blocked ? 'document' : 'blank') : null,
 			imageRefusals: this.refusals,
 		}
@@ -1943,6 +2029,14 @@ export class BoardGateway {
 				{ key: k, accel: mods.accel, shift: e.shiftKey, alt: e.altKey, ctrl: e.ctrlKey },
 				PLATFORM,
 			)
+			// Export is the command of its button, from the keyboard. Cmd/Ctrl+Shift+X is no shortcut of
+			// the text editor, so it works in an open text too (the gateway ends the edit first, as Save
+			// does). The browser never acts on the key (design D8).
+			if (command === 'export') {
+				e.preventDefault()
+				if (!e.repeat) this.exportOpener?.()
+				return
+			}
 			if (command !== null && FILE_COMMANDS.has(command)) {
 				e.preventDefault()
 				if (!e.repeat) {

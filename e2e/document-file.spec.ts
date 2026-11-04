@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 import type { Document } from '../src/core-pkg/board'
 import {
 	applyProperties,
+	backgroundToggle,
 	badge,
 	bar,
 	base,
@@ -15,10 +16,14 @@ import {
 	createShape,
 	drag,
 	duplicateShortcut,
+	type ExportChoices,
 	editingId,
+	exportAs,
 	fontFamilyOf,
 	fontSizeOf,
+	formatOption,
 	freeText,
+	gridToggleOfExport,
 	isMac,
 	keyCanceled,
 	lettersOf,
@@ -30,6 +35,7 @@ import {
 	moveTo,
 	NOW,
 	openEditor,
+	openExport,
 	openFile,
 	openFileCanceled,
 	openFileRefused,
@@ -58,6 +64,7 @@ import {
 	release,
 	rotateTo,
 	saveFile,
+	scaleOption,
 	screenBox,
 	seed,
 	seedAsset,
@@ -353,6 +360,92 @@ test.describe('The language of the document travels in the file', () => {
 		const b = await saveFile(page)
 		expect(Buffer.from(a.bytes).equals(Buffer.from(b.bytes))).toBe(true)
 		expect(readTtufx(a.bytes).document.language).toBe('fr')
+	})
+})
+
+test.describe('The export choices travel in the file', () => {
+	/** Opens the dialog, sets the choices, confirms, and gives the page back. */
+	async function exported(page: Page, choices: Partial<ExportChoices>) {
+		await exportAs(page, choices)
+	}
+
+	test('The export choices survive a save and an open', async ({ page }) => {
+		await fresh(page)
+		await seed(page, { shapes: [bar('A', undefined, 100, 200, 300, 44)] })
+		await exported(page, { format: 'png', scale: 4, background: false, grid: true })
+		const file = await saveFile(page)
+		const opened = await openFile(page, file.bytes)
+		await openExport(opened)
+		await expect(formatOption(opened, 'png')).toBeChecked()
+		await expect(scaleOption(opened, 4)).toBeChecked()
+		await expect(backgroundToggle(opened)).toHaveAttribute('aria-checked', 'false')
+		await expect(gridToggleOfExport(opened)).toHaveAttribute('aria-checked', 'true')
+	})
+
+	test('The choices are written with their four members', async ({ page }) => {
+		await fresh(page)
+		await seed(page, { shapes: [bar('A', undefined, 100, 200, 300, 44)] })
+		await exported(page, { format: 'svg', background: false })
+		const document = readTtufx((await saveFile(page)).bytes).document
+		expect(document.export).toEqual({ format: 'svg', scale: 2, background: false, grid: false })
+		for (const shape of document.shapes) expect(shape).not.toHaveProperty('export')
+	})
+
+	test('A document without a choice writes no field', async ({ page }) => {
+		await fresh(page)
+		await seed(page, { shapes: [bar('A', undefined, 100, 200, 300, 44)] })
+		await exported(page, {})
+		const saved = await saveFile(page)
+		const content = readTtufx(saved.bytes)
+		expect(content.document).not.toHaveProperty('export')
+		expect(content.manifest.formatVersion).toBe(1)
+	})
+
+	test('An older file opens with the defaults', async ({ page }) => {
+		await fresh(page)
+		const opened = await openFile(
+			page,
+			buildTtufx({ document: { shapes: [bar('A', undefined, 100, 200, 300, 44)] } }),
+		)
+		await openExport(opened)
+		await expect(formatOption(opened, 'svg')).toBeChecked()
+		await expect(backgroundToggle(opened)).toHaveAttribute('aria-checked', 'true')
+		await pressEscape(opened)
+		expect(readTtufx((await saveFile(opened)).bytes).document).not.toHaveProperty('export')
+	})
+
+	test('A value the application does not know reads as no choice', async ({ page }) => {
+		await fresh(page)
+		const document = {
+			shapes: [bar('A', undefined, 100, 200, 300, 44)],
+			export: { format: 'pdf', scale: 3, background: true, grid: false },
+		}
+		const opened = await openFile(page, buildTtufx({ document: document as unknown as Document }))
+		await expect(alert(opened)).toHaveCount(0)
+		await openExport(opened)
+		await expect(formatOption(opened, 'svg')).toBeChecked()
+		await expect(backgroundToggle(opened)).toHaveAttribute('aria-checked', 'true')
+		await pressEscape(opened)
+		expect(readTtufx((await saveFile(opened)).bytes).document).not.toHaveProperty('export')
+	})
+
+	test('A field that is not an object reads as no choice', async ({ page }) => {
+		await fresh(page)
+		const document = { shapes: [bar('A', undefined, 100, 200, 300, 44)], export: 5 }
+		const opened = await openFile(page, buildTtufx({ document: document as unknown as Document }))
+		await expect(alert(opened)).toHaveCount(0)
+		expect(readTtufx((await saveFile(opened)).bytes).document).not.toHaveProperty('export')
+	})
+
+	test('Saving the export choices is repeatable', async ({ page }) => {
+		await fresh(page)
+		await page.clock.setFixedTime(new Date('2026-03-01T10:00:00Z'))
+		await seed(page, { shapes: [bar('A', undefined, 100, 200, 300, 44)] })
+		await exported(page, { format: 'png', scale: 1 })
+		const a = await saveFile(page)
+		const b = await saveFile(page)
+		expect(Buffer.from(a.bytes).equals(Buffer.from(b.bytes))).toBe(true)
+		expect(readTtufx(a.bytes).document.export?.format).toBe('png')
 	})
 })
 

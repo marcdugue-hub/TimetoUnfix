@@ -7,6 +7,7 @@ export const CHANNELS = {
 	openFile: 'ttufx:open-file',
 	openImages: 'ttufx:open-images',
 	saveFile: 'ttufx:save-file',
+	saveExport: 'ttufx:save-export',
 	openInNewWindow: 'ttufx:open-in-new-window',
 	newWindow: 'ttufx:new-window',
 	initialFile: 'ttufx:initial-file',
@@ -18,6 +19,8 @@ export const CHANNELS = {
 
 /** The largest file that crosses the bridge, either way. IPC copies it, so the limit is a bound. */
 export const MAX_FILE_BYTES = 256 * 1024 * 1024
+/** The largest export file the shell writes (spec `desktop-shell`): 512 MiB. */
+export const MAX_EXPORT_BYTES = 512 * 1024 * 1024
 export const MAX_NAME_LENGTH = 255
 export const MAX_URL_LENGTH = 2048
 /** The longest title of a document the shell accepts (spec `document-properties`). */
@@ -111,4 +114,29 @@ export function parseFile(value: unknown, maxBytes: number = MAX_FILE_BYTES): Pa
 	const token = parseRef(ref)
 	if (token === null) return null
 	return token === undefined ? { name, bytes } : { name, bytes, ref: token }
+}
+
+export interface ParsedExport {
+	name: string
+	bytes: Uint8Array
+	format: 'svg' | 'png'
+}
+
+/**
+ * An export as the page gives it, checked (spec `desktop-shell`, "Export uses the native save
+ * dialog of the shell"): a suggested name that is a file name and not a path, bytes within 512 MiB,
+ * and one of the two formats. Anything else about the object is dropped.
+ */
+export function parseExport(
+	value: unknown,
+	rawFormat: unknown,
+	maxBytes: number = MAX_EXPORT_BYTES,
+): ParsedExport | null {
+	if (rawFormat !== 'svg' && rawFormat !== 'png') return null
+	if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
+	const { name, bytes } = value as Record<string, unknown>
+	if (typeof name !== 'string' || name.length === 0 || name.length > MAX_NAME_LENGTH) return null
+	if (/[\\/\0]/.test(name)) return null
+	if (!isBytes(bytes) || bytes.byteLength > maxBytes) return null
+	return { name, bytes, format: rawFormat }
 }

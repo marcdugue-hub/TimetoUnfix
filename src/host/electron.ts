@@ -12,6 +12,10 @@ export interface TtufxApi {
 	openFile(): Promise<HostFile | null>
 	openImages(): Promise<HostImage[] | null>
 	saveFile(file: Pick<HostFile, 'name' | 'bytes'>, mode: SaveMode): Promise<SavedFile | null>
+	saveExport(
+		file: Pick<HostFile, 'name' | 'bytes'>,
+		format: 'svg' | 'png',
+	): Promise<SavedFile | null>
 	openInNewWindow(file: HostFile): Promise<'opened' | 'blocked'>
 	newWindow(): Promise<'opened' | 'blocked'>
 	initialFile(): Promise<HostFile | null>
@@ -42,6 +46,7 @@ export function electronHost(api: TtufxApi | undefined = window.ttufx): HostAdap
 		openFile: () => api.openFile(),
 		openImages: () => api.openImages(),
 		saveFile: (file, mode) => api.saveFile(file, mode),
+		saveExport: (file, format) => api.saveExport(file, format),
 		openInNewWindow: (file) => api.openInNewWindow(file),
 		newWindow: () => api.newWindow(),
 		initialFile: () => {

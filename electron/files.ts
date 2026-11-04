@@ -11,6 +11,19 @@ export function withExtension(path: string): string {
 	return `${path.endsWith('.') ? path.slice(0, -1) : path}${EXTENSION}`
 }
 
+/** The two formats an export is written in (spec `export`). */
+export type ExportFormat = 'svg' | 'png'
+
+/**
+ * A path chosen in the export dialog, with the extension of the format added when the name does not
+ * end with it (any case) (spec `desktop-shell`, "Export uses the native save dialog of the shell").
+ */
+export function withExportExtension(path: string, format: ExportFormat): string {
+	const extension = `.${format}`
+	if (path.toLowerCase().endsWith(extension)) return path
+	return `${path.endsWith('.') ? path.slice(0, -1) : path}${extension}`
+}
+
 /** The few calls of the file system that a write needs, so that a test can make one of them fail. */
 export interface FsLike {
 	stat(path: string): Promise<{ mode: number }>

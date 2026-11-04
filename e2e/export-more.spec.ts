@@ -1,0 +1,815 @@
+import { expect, test } from '@playwright/test'
+import {
+	avatar,
+	badge,
+	bar,
+	base,
+	buildTtufx,
+	chooseLanguage,
+	click,
+	confirmExport,
+	createShape,
+	decodePng,
+	exportAs,
+	exportConfirm,
+	exportDialog,
+	exportMessage,
+	exportShortcut,
+	exportSize,
+	fixture,
+	formatOption,
+	freeText,
+	importImages,
+	jpeg300x200,
+	legendButton,
+	NO_SHADOWS,
+	openEditor,
+	openExport,
+	openFile,
+	PNG_SIGNATURE,
+	pixelsOf,
+	png200x100,
+	pngSize,
+	postIt,
+	readDocument,
+	readHistory,
+	readShapes,
+	redo,
+	scaleOption,
+	seed,
+	setCamera,
+	setExportChoices,
+	setProperties,
+	sha256,
+	star,
+	svgFacts,
+	svgFile,
+	svgQuery,
+	svgText,
+	team,
+	toScreen,
+	turnedBounds,
+	undo,
+	wheel,
+} from './helpers'
+
+test.use({ locale: 'en-US' })
+
+test.beforeEach(async ({ page }) => {
+	await openEditor(page)
+})
+
+/** The view box of the file, as four numbers. */
+async function viewBoxOf(
+	page: import('@playwright/test').Page,
+	file: { name: string; bytes: Uint8Array },
+) {
+	const facts = await svgFacts(page, svgText(file))
+	return (facts.viewBox ?? '').split(' ').map(Number)
+}
+
+test.describe('The file holds the whole drawing and nothing else', () => {
+	test('The view box is the bounding box plus 32 units', async ({ page }) => {
+		await seed(page, { shapes: [bar('A', undefined, 100, 200, 300, 44)], settings: NO_SHADOWS })
+		const file = await exportAs(page, { format: 'svg' })
+		const facts = await svgFacts(page, svgText(file))
+		expect(facts.viewBox).toBe('68 168 364 108')
+		expect(facts.width).toBe('364')
+		expect(facts.height).toBe('108')
+		expect(file.name).toBe('diagram.svg')
+	})
+
+	test('The shadows widen the box', async ({ page }) => {
+		await seed(page, { shapes: [bar('A', undefined, 100, 200, 300, 44)], settings: NO_SHADOWS })
+		const plain = await viewBoxOf(page, await exportAs(page, { format: 'svg' }))
+		await seed(page, { shapes: [bar('A', undefined, 100, 200, 300, 44)] })
+		const shadowed = await viewBoxOf(page, await exportAs(page, { format: 'svg' }))
+		const [x, y, w, h] = plain as [number, number, number, number]
+		const [sx, sy, sw, sh] = shadowed as [number, number, number, number]
+		// Larger on each side, by the extent of the shadow, and the bar keeps its 32 units.
+		expect(sx).toBeLessThan(x)
+		expect(sy).toBeLessThan(y)
+		expect(sx + sw).toBeGreaterThan(x + w)
+		expect(sy + sh).toBeGreaterThan(y + h)
+		expect(100 - sx).toBeGreaterThanOrEqual(32)
+		expect(sx + sw - 400).toBeGreaterThanOrEqual(32)
+		expect(200 - sy).toBeGreaterThanOrEqual(32)
+		expect(sy + sh - 244).toBeGreaterThanOrEqual(32)
+	})
+
+	test('The name of an avatar counts in the box', async ({ page }) => {
+		await seed(page, {
+			shapes: [avatar('V', 300, 300, { text: 'Alice Martin' })],
+			settings: NO_SHADOWS,
+		})
+		// The lowest point of the drawn name on the board, in document coordinates.
+		const lowest = await page.evaluate(() => {
+			const group = document.querySelector('[data-shape-id="V"]') as SVGGElement
+			const label = group.querySelector('foreignObject[data-part="label"]') as SVGGraphicsElement
+			const bottom = label.getBBox()
+			return 300 + bottom.y + bottom.height
+		})
+		const [, y, , h] = await viewBoxOf(page, await exportAs(page, { format: 'svg' }))
+		expect((y as number) + (h as number)).toBeCloseTo(lowest + 32, 0)
+	})
+
+	test('The camera does not change the file', async ({ page }) => {
+		await seed(page, { shapes: [bar('A', undefined, 100, 200, 300, 44)] })
+		const first = svgText(await exportAs(page, { format: 'svg' }))
+		await setCamera(page, { x: 50, y: 30, zoom: 1 })
+		await wheel(page, { x: 250, y: 220 }, { y: -300 }, { ctrl: true })
+		const second = svgText(await exportAs(page, { format: 'svg' }))
+		expect(second).toBe(first)
+	})
+
+	test('Nothing of the interface is drawn', async ({ page }) => {
+		await seed(page, {
+			shapes: [bar('A', undefined, 100, 400, 300, 44), postIt('P', 100, 100, 200, 200)],
+		})
+		const point = await toScreen(page, { x: 250, y: 420 })
+		await click(page, point)
+		const edit = await toScreen(page, { x: 200, y: 200 })
+		await page.mouse.dblclick(edit.x, edit.y)
+		await page.keyboard.type('Alpha')
+		await page.keyboard.press('Escape')
+		const file = await exportAs(page, { format: 'svg' })
+		const text = svgText(file)
+		const groups = await svgQuery(page, text, 'svg > g')
+		expect(groups.map((g) => g.attrs['data-shape-id'])).toEqual(['A', 'P'])
+		expect(await svgQuery(page, text, '[data-testid]')).toEqual([])
+		expect(await svgQuery(page, text, '[data-outline-for], [data-text-box], .ProseMirror')).toEqual(
+			[],
+		)
+		expect(text).not.toContain('#2f80ed')
+		expect(text).not.toContain('#ff2d95')
+	})
+
+	test('Shapes are drawn in the paint order of the board', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('B', 50, 50),
+				bar('C', 'B', 100, 120, 300, 44),
+				postIt('P', 150, 130, 120, 120),
+			],
+		})
+		const text = svgText(await exportAs(page, { format: 'svg' }))
+		const groups = await svgQuery(page, text, 'svg > g')
+		expect(groups.map((g) => g.attrs['data-shape-id'])).toEqual(
+			(await readShapes(page)).map((s) => s.id),
+		)
+		expect(groups.map((g) => g.attrs['data-kind'])).toEqual(['base', 'crewBar', 'postIt'])
+	})
+
+	test('Stars, badges and Teaming Options are exported', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				star('S', 'starImprovement', 100, 100),
+				badge('G', 200, 100, { number: 4 }),
+				team('T', 'teamDynamic', 300, 100),
+			],
+		})
+		const text = svgText(await exportAs(page, { format: 'svg' }))
+		expect(
+			(await svgQuery(page, text, '[data-shape-id="S"] [fill="#c29506"]')).length,
+		).toBeGreaterThan(0)
+		expect(
+			(await svgQuery(page, text, '[data-shape-id="G"] [fill="#033d61"]')).length,
+		).toBeGreaterThan(0)
+		const four = await svgQuery(page, text, '[data-shape-id="G"] text')
+		expect(four.map((t) => t.text)).toContain('4')
+		expect(
+			(await svgQuery(page, text, '[data-shape-id="T"] [stroke-dasharray]')).length,
+		).toBeGreaterThan(0)
+	})
+
+	test('A new kind needs no change to the export', async ({ page }) => {
+		const kinds = (
+			await page.evaluate(() =>
+				(window.__e2e?.definitions() ?? []).filter((d) => !d.legacy && d.key !== 'image'),
+			)
+		).map((d) => ({ key: d.key, w: d.defaultSize.w, h: d.defaultSize.h }))
+		expect(kinds.length).toBeGreaterThan(20)
+		const shapes = kinds.map((k, i) => ({
+			id: `K${i}`,
+			kind: k.key,
+			x: (i % 6) * 700,
+			y: Math.floor(i / 6) * 500,
+			w: k.w,
+			h: k.h,
+		}))
+		await seed(page, { shapes })
+		// The image kind comes through the real import, which stores its picture.
+		await importImages(page, [png200x100()])
+		// The board's own groups, reduced to their structure, in paint order.
+		const board = await page.evaluate(() =>
+			[...document.querySelectorAll('[data-testid="board"] [data-shape-id]')].map((g) => ({
+				id: g.getAttribute('data-shape-id'),
+				kind: g.getAttribute('data-kind'),
+				elements: g.querySelectorAll('*').length,
+			})),
+		)
+		expect(board.map((b) => b.kind)).toContain('image')
+		const text = svgText(await exportAs(page, { format: 'svg' }))
+		const groups = await svgQuery(page, text, 'svg > g')
+		expect(groups.map((g) => g.attrs['data-shape-id'])).toEqual(board.map((b) => b.id))
+		expect(groups.map((g) => g.attrs['data-kind'])).toEqual(board.map((b) => b.kind))
+		const counts = await page.evaluate((source) => {
+			const doc = new DOMParser().parseFromString(source, 'image/svg+xml')
+			return [...doc.querySelectorAll('svg > g')].map((g) => g.querySelectorAll('*').length)
+		}, text)
+		// Each group is the copy of the one the board draws: the same number of parts.
+		expect(counts).toEqual(board.map((b) => b.elements))
+	})
+
+	test('An export changes nothing in the document', async ({ page }) => {
+		await seed(page, { shapes: [bar('A', undefined, 100, 400, 300, 44)] })
+		const at = await toScreen(page, { x: 250, y: 420 })
+		await click(page, at)
+		const before = {
+			document: await readDocument(page),
+			selection: await page.evaluate(() => window.__e2e?.readSelection()),
+			camera: await page.evaluate(() => window.__e2e?.readCamera()),
+			history: await page.evaluate(() => window.__e2e?.readHistory()),
+		}
+		await exportAs(page, { format: 'svg' })
+		expect(await readDocument(page)).toEqual(before.document)
+		expect(await page.evaluate(() => window.__e2e?.readSelection())).toEqual(before.selection)
+		expect(await page.evaluate(() => window.__e2e?.readCamera())).toEqual(before.camera)
+		expect(await page.evaluate(() => window.__e2e?.readHistory())).toEqual(before.history)
+		expect(before.selection).toEqual(['A'])
+		expect(await page.title()).not.toContain('•')
+	})
+})
+
+test.describe('The SVG file is self-contained', () => {
+	test('The SVG parses as XML and has the expected view box', async ({ page }) => {
+		await seed(page, { shapes: [bar('A', undefined, 100, 200, 300, 44)], settings: NO_SHADOWS })
+		const facts = await svgFacts(page, svgText(await exportAs(page, { format: 'svg' })))
+		expect(facts.parsed).toBe(true)
+		expect(facts.root).toBe('svg')
+		expect(facts.viewBox).toBe('68 168 364 108')
+	})
+
+	test('The SVG holds no script and no external reference', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100, 200, 200, 'Alpha'), avatar('V', 400, 100)] })
+		await importImages(page, [
+			svgFile(
+				'dot.svg',
+				'<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="red"/></svg>',
+			),
+		])
+		const text = svgText(await exportAs(page, { format: 'svg' }))
+		expect(await svgQuery(page, text, 'script')).toEqual([])
+		expect(text).not.toMatch(/\son[a-z]+\s*=/)
+		expect(text.replace(/xmlns(:\w+)?="[^"]*"/g, '')).not.toMatch(/https?:\/\/|file:/)
+		const hrefs = await svgQuery(page, text, '[href]')
+		for (const node of hrefs) {
+			const href = node.attrs.href ?? ''
+			expect(href.startsWith('#') || href.startsWith('data:'), href).toBe(true)
+		}
+	})
+
+	test('The fonts actually used are embedded', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{ ...postIt('P', 100, 100, 200, 200, 'Alpha'), font: 'lora' },
+				{ ...freeText('T', 400, 100, { text: 'Beta' }), font: 'jetbrains-mono' },
+			],
+		})
+		const text = svgText(await exportAs(page, { format: 'svg' }))
+		const families = [...text.matchAll(/@font-face \{ font-family: "([^"]+)"/g)].map((m) => m[1])
+		expect(new Set(families)).toEqual(new Set(['Lora', 'JetBrains Mono']))
+		expect(text).toMatch(/src: url\(data:font\/woff2;base64,[A-Za-z0-9+/=]+\)/)
+		expect(text).not.toContain('"Inter"')
+		expect(text).not.toContain('"Caveat"')
+	})
+
+	test('A document that uses no bundled font embeds none', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100, 200, 200, 'Alpha')] })
+		const text = svgText(await exportAs(page, { format: 'svg' }))
+		expect(text).not.toContain('@font-face')
+	})
+
+	test('The text stays text', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100, 200, 200, 'Alpha')] })
+		const text = svgText(await exportAs(page, { format: 'svg' }))
+		const node = await svgQuery(page, text, '[data-shape-id="P"] .rich-text')
+		expect(node).toHaveLength(1)
+		expect(node[0]?.text).toBe('Alpha')
+		const board = await page.evaluate(() => {
+			const el = document.querySelector('[data-testid="text-P"]') as HTMLElement
+			return { size: el.getAttribute('data-fontsize'), style: el.getAttribute('style') }
+		})
+		expect(node[0]?.attrs['data-fontsize']).toBe(board.size)
+		expect(node[0]?.attrs.style).toMatch(new RegExp(`font-size:\\s*${board.size}px`))
+		// The rules of the text travel with the file.
+		expect(text).toMatch(/<style>[\s\S]*\.rich-text/)
+	})
+
+	test('The background is one rectangle of the color of the board', async ({ page }) => {
+		await seed(page, { shapes: [bar('A', undefined, 100, 200, 300, 44)], settings: NO_SHADOWS })
+		const text = svgText(await exportAs(page, { format: 'svg', background: true }))
+		const drawn = await svgQuery(page, text, 'svg > :not(defs):not(style)')
+		expect(drawn[0]?.tag).toBe('rect')
+		expect(drawn[0]?.attrs.fill).toBe('#f2f2f2')
+		expect([drawn[0]?.attrs.x, drawn[0]?.attrs.y]).toEqual(['68', '168'])
+		expect([drawn[0]?.attrs.width, drawn[0]?.attrs.height]).toEqual(['364', '108'])
+	})
+
+	test('A transparent SVG has no background', async ({ page }) => {
+		await seed(page, { shapes: [bar('A', undefined, 100, 200, 300, 44)], settings: NO_SHADOWS })
+		const text = svgText(await exportAs(page, { format: 'svg', background: false }))
+		expect(text).not.toContain('#f2f2f2')
+		const drawn = await svgQuery(page, text, 'svg > :not(defs):not(style)')
+		expect(drawn.map((n) => n.attrs['data-shape-id'])).toEqual(['A'])
+	})
+
+	test('The grid adds the dot pattern', async ({ page }) => {
+		await seed(page, { shapes: [bar('A', undefined, 100, 200, 300, 44)], settings: NO_SHADOWS })
+		const on = svgText(await exportAs(page, { format: 'svg', grid: true }))
+		const pattern = await svgQuery(page, on, 'pattern')
+		expect(pattern).toHaveLength(1)
+		expect([pattern[0]?.attrs.width, pattern[0]?.attrs.height]).toEqual(['20', '20'])
+		const user = await svgQuery(page, on, `rect[fill="url(#${pattern[0]?.attrs.id})"]`)
+		expect(user).toHaveLength(1)
+		expect([user[0]?.attrs.width, user[0]?.attrs.height]).toEqual(['364', '108'])
+		const off = svgText(await exportAs(page, { format: 'svg', grid: false }))
+		expect(await svgQuery(page, off, 'pattern')).toEqual([])
+		expect(off).not.toContain('url(#export-grid)')
+	})
+
+	test('The grid and the background are under the shapes', async ({ page }) => {
+		await seed(page, { shapes: [bar('A', undefined, 100, 200, 300, 44)], settings: NO_SHADOWS })
+		const text = svgText(await exportAs(page, { format: 'svg', background: true, grid: true }))
+		const drawn = await svgQuery(page, text, 'svg > :not(defs):not(style)')
+		expect(drawn.map((n) => n.attrs['data-part'] ?? n.attrs['data-shape-id'])).toEqual([
+			'export-background',
+			'export-grid',
+			'A',
+		])
+	})
+})
+
+test.describe('The bundled fonts used are embedded', () => {
+	test('Only the used families are embedded', async ({ page }) => {
+		await seed(page, { shapes: [{ ...postIt('P', 100, 100, 200, 200, 'Alpha'), font: 'caveat' }] })
+		const text = svgText(await exportAs(page, { format: 'svg' }))
+		const families = [...text.matchAll(/@font-face \{ font-family: "([^"]+)"/g)].map((m) => m[1])
+		expect(families.length).toBeGreaterThan(0)
+		expect(new Set(families)).toEqual(new Set(['Caveat']))
+		// Every face of the family: the regular and the bold, which is all Caveat bundles.
+		expect(families).toHaveLength(2)
+	})
+
+	test('A deleted shape embeds nothing', async ({ page }) => {
+		await seed(page, { shapes: [{ ...postIt('P', 100, 100, 200, 200, 'Alpha'), font: 'lora' }] })
+		await click(page, await toScreen(page, { x: 200, y: 200 }))
+		await page.keyboard.press('Delete')
+		await seed(page, { shapes: [postIt('Q', 100, 100, 200, 200, 'Beta')] })
+		const text = svgText(await exportAs(page, { format: 'svg' }))
+		expect(text).not.toContain('Lora')
+	})
+})
+
+test.describe('The legend is part of the export', () => {
+	test('The exported legend lists the symbols used', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{ id: 'G', kind: 'crewGovernance', x: 200, y: 100, w: 303, h: 44 },
+				{ id: 'B', kind: 'baseStronglyAligned', x: 100, y: 300, w: 300, h: 290 },
+			],
+		})
+		await legendButton(page).click()
+		const text = svgText(await exportAs(page, { format: 'svg' }))
+		const legend = (await readShapes(page)).find((s) => s.kind === 'legend')
+		expect(legend).toBeTruthy()
+		const header = await svgQuery(page, text, '[data-part="legend-header"]')
+		expect(header[0]?.text).toBe('Legend')
+		const names = (await svgQuery(page, text, '[data-part="legend-name"]')).map((n) => n.text)
+		expect(names).toContain('Governance Crew')
+		expect(names).toContain('Strongly Aligned Base')
+		const row = await svgQuery(
+			page,
+			text,
+			`[data-shape-id="${legend?.id}"] [data-part="legend-row"] [fill="#5abdfa"]`,
+		)
+		expect(row.length).toBeGreaterThan(0)
+	})
+
+	test('The exported legend is in the language of the document', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'G', kind: 'crewGovernance', x: 200, y: 100, w: 303, h: 44 }],
+		})
+		await chooseLanguage(page, 'fr')
+		await legendButton(page).click()
+		const text = svgText(await exportAs(page, { format: 'svg' }))
+		const header = await svgQuery(page, text, '[data-part="legend-header"]')
+		expect(header[0]?.text).toBe('Légende')
+		const names = (await svgQuery(page, text, '[data-part="legend-name"]')).map((n) => n.text)
+		expect(names).toContain('Crew gouvernance')
+		expect(text).not.toContain('>Legend<')
+	})
+
+	test('The exported legend has no shadow', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'G', kind: 'crewGovernance', x: 200, y: 100, w: 303, h: 44 }],
+		})
+		await legendButton(page).click()
+		const text = svgText(await exportAs(page, { format: 'svg' }))
+		const legend = (await readShapes(page)).find((s) => s.kind === 'legend')
+		expect(await svgQuery(page, text, `[data-shape-id="${legend?.id}"] [filter]`)).toEqual([])
+		expect(await svgQuery(page, text, `[data-shape-id="${legend?.id}"][filter]`)).toEqual([])
+	})
+
+	test('The legend counts in the box of the export', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'L', kind: 'legend', x: 0, y: 0, w: 300, h: 84 }],
+			settings: NO_SHADOWS,
+		})
+		const facts = await svgFacts(page, svgText(await exportAs(page, { format: 'svg' })))
+		expect(facts.viewBox).toBe('-32 -32 364 148')
+	})
+
+	test('A selected legend is exported without its outline', async ({ page }) => {
+		await seed(page, { shapes: [{ id: 'L', kind: 'legend', x: 100, y: 100, w: 300, h: 84 }] })
+		await click(page, await toScreen(page, { x: 250, y: 140 }))
+		expect(await page.evaluate(() => window.__e2e?.readSelection())).toEqual(['L'])
+		const text = svgText(await exportAs(page, { format: 'svg' }))
+		expect(await svgQuery(page, text, 'svg > g[data-shape-id="L"]')).toHaveLength(1)
+		expect(await svgQuery(page, text, '[data-outline-for]')).toEqual([])
+		expect(text).not.toContain('#2f80ed')
+	})
+})
+
+test.describe('An image is exported with its picture embedded', () => {
+	test('A PNG image is embedded as a data address', async ({ page }) => {
+		await importImages(page, [png200x100()])
+		const id = (await readShapes(page))[0]?.id as string
+		const assets = await page.evaluate(() => window.__e2e?.readAssets() ?? [])
+		const text = svgText(await exportAs(page, { format: 'svg' }))
+		const pictures = await svgQuery(page, text, 'image')
+		expect(pictures).toHaveLength(1)
+		const href = pictures[0]?.attrs.href ?? ''
+		expect(href.startsWith('data:image/png;base64,')).toBe(true)
+		const shape = (await readShapes(page)).find((s) => s.id === id)
+		expect([pictures[0]?.attrs.width, pictures[0]?.attrs.height]).toEqual([
+			String(shape?.w),
+			String(shape?.h),
+		])
+		const bytes = Buffer.from(href.split(',')[1] ?? '', 'base64')
+		expect([...bytes]).toEqual(assets[0]?.bytes)
+		expect(text).not.toContain('blob:')
+	})
+})
+
+test.describe('An image is exported with its picture embedded (more)', () => {
+	test('A JPEG image is embedded as a data address', async ({ page }) => {
+		await importImages(page, [jpeg300x200()])
+		const text = svgText(await exportAs(page, { format: 'svg' }))
+		const pictures = await svgQuery(page, text, 'image')
+		expect(pictures).toHaveLength(1)
+		expect(pictures[0]?.attrs.href?.startsWith('data:image/jpeg;base64,')).toBe(true)
+	})
+
+	test('An SVG image is embedded and stays sanitized', async ({ page }) => {
+		await importImages(page, [
+			svgFile(
+				'script.svg',
+				'<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><script>alert(1)</script><rect width="40" height="40" fill="green"/></svg>',
+			),
+		])
+		const text = svgText(await exportAs(page, { format: 'svg' }))
+		const pictures = await svgQuery(page, text, 'image')
+		expect(pictures).toHaveLength(1)
+		const href = pictures[0]?.attrs.href ?? ''
+		expect(href.startsWith('data:image/svg+xml;base64,')).toBe(true)
+		const decoded = Buffer.from(href.split(',')[1] ?? '', 'base64').toString('utf8')
+		expect(decoded).not.toContain('script')
+		expect(decoded).toContain('rect')
+	})
+
+	test('Two images of one asset are two pictures', async ({ page }) => {
+		await importImages(page, [png200x100(), png200x100()])
+		const shapes = (await readShapes(page)).filter((s) => s.kind === 'image')
+		expect(shapes).toHaveLength(2)
+		const text = svgText(await exportAs(page, { format: 'svg' }))
+		const pictures = await svgQuery(page, text, 'svg > g[data-kind="image"]')
+		expect(pictures).toHaveLength(2)
+		expect(await svgQuery(page, text, 'image')).toHaveLength(2)
+		expect(pictures.map((g) => g.attrs['data-shape-id'])).toEqual(shapes.map((s) => s.id))
+		expect(pictures[0]?.attrs.transform).not.toBe(pictures[1]?.attrs.transform)
+	})
+
+	test('An image is exported in the paint order of the board', async ({ page }) => {
+		// A file whose image lies over the Post-it (the import places an image under a Post-it: the
+		// kinds have their own rank).
+		const png = new Uint8Array(fixture('red-200x100.png'))
+		const id = sha256(png)
+		const opened = await openFile(
+			page,
+			buildTtufx({
+				document: {
+					shapes: [
+						postIt('P', 100, 100, 200, 200, 'Alpha'),
+						{ id: 'I', kind: 'image', x: 150, y: 150, w: 200, h: 100, asset: id },
+					],
+					assets: [{ id, mime: 'image/png', size: png.length }],
+				},
+				assets: { [`${id}.png`]: png },
+			}),
+		)
+		const text = svgText(await exportAs(opened, { format: 'svg' }))
+		const groups = await svgQuery(opened, text, 'svg > g')
+		expect(groups.map((g) => g.attrs['data-shape-id'])).toEqual(['P', 'I'])
+		expect(await svgQuery(opened, text, 'svg > g[data-shape-id="I"] image')).toHaveLength(1)
+	})
+})
+
+test.describe('The box of the export follows the turned outline', () => {
+	test('A turned Post-it widens the box', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100, 200, 200)], settings: NO_SHADOWS })
+		const [x0, y0, w0, h0] = (await viewBoxOf(
+			page,
+			await exportAs(page, { format: 'svg' }),
+		)) as number[]
+		// Turned to 45 degrees about its centre (200, 200), as the rotation handle does: the origin of
+		// the box moves so that the centre stays.
+		const half = 100 * Math.SQRT1_2
+		await seed(page, {
+			shapes: [{ ...postIt('P', 200, 200 - 2 * half, 200, 200), angle: 45 }],
+			settings: NO_SHADOWS,
+		})
+		const [x1, y1, w1, h1] = (await viewBoxOf(
+			page,
+			await exportAs(page, { format: 'svg' }),
+		)) as number[]
+		const grown = (Math.SQRT2 - 1) * 200
+		expect((w1 as number) - (w0 as number)).toBeCloseTo(grown, 0)
+		expect((h1 as number) - (h0 as number)).toBeCloseTo(grown, 0)
+		// The same centre.
+		expect((x1 as number) + (w1 as number) / 2).toBeCloseTo((x0 as number) + (w0 as number) / 2, 0)
+		expect((y1 as number) + (h1 as number) / 2).toBeCloseTo((y0 as number) + (h0 as number) / 2, 0)
+	})
+
+	test('A turned Post-it is not cut by the box', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ ...postIt('P', 300, 300, 200, 120), angle: 30 }],
+			settings: NO_SHADOWS,
+		})
+		const [x, y, w, h] = (await viewBoxOf(
+			page,
+			await exportAs(page, { format: 'svg' }),
+		)) as number[]
+		const turned = await turnedBounds(page, 'P')
+		expect(turned.x - (x as number)).toBeGreaterThanOrEqual(32 - 0.01)
+		expect(turned.y - (y as number)).toBeGreaterThanOrEqual(32 - 0.01)
+		expect((x as number) + (w as number) - (turned.x + turned.w)).toBeGreaterThanOrEqual(32 - 0.01)
+		expect((y as number) + (h as number) - (turned.y + turned.h)).toBeGreaterThanOrEqual(32 - 0.01)
+	})
+
+	test('An angle on a Crew does not change the box', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ ...bar('A', undefined, 100, 200, 300, 44), kind: 'crewGovernance', angle: 30 }],
+			settings: NO_SHADOWS,
+		})
+		const facts = await svgFacts(page, svgText(await exportAs(page, { format: 'svg' })))
+		expect(facts.viewBox).toBe('68 168 364 108')
+	})
+})
+
+// ------------------------------------------------------------------------------------ the PNG
+
+/** Whether the first eight bytes of a file are the PNG signature. */
+const hasPngSignature = (bytes: Uint8Array) => PNG_SIGNATURE.every((b, i) => bytes[i] === b)
+
+const GOVERNANCE = { ...bar('A', undefined, 100, 200, 300, 44), kind: 'crewGovernance' }
+
+test.describe('A PNG is rasterized from the same SVG at the chosen scale', () => {
+	test('The PNG has the signature and the size at x1', async ({ page }) => {
+		await seed(page, { shapes: [bar('A', undefined, 100, 200, 300, 44)], settings: NO_SHADOWS })
+		const file = await exportAs(page, { format: 'png', scale: 1 })
+		expect(file.name).toBe('diagram.png')
+		expect(hasPngSignature(file.bytes)).toBe(true)
+		expect(pngSize(file.bytes)).toEqual({ w: 364, h: 108 })
+	})
+
+	test('The PNG has twice the size at x2', async ({ page }) => {
+		await seed(page, { shapes: [bar('A', undefined, 100, 200, 300, 44)], settings: NO_SHADOWS })
+		const file = await exportAs(page, { format: 'png', scale: 2 })
+		expect(pngSize(file.bytes)).toEqual({ w: 728, h: 216 })
+	})
+
+	test('A transparent PNG has alpha zero at a corner', async ({ page }) => {
+		await seed(page, { shapes: [bar('A', undefined, 100, 200, 300, 44)], settings: NO_SHADOWS })
+		const file = await exportAs(page, { format: 'png', scale: 1, background: false })
+		const [corner] = await pixelsOf(page, file.bytes, [{ x: 0, y: 0 }])
+		expect(corner?.a).toBe(0)
+	})
+
+	test('An opaque PNG has the board color at a corner', async ({ page }) => {
+		await seed(page, { shapes: [bar('A', undefined, 100, 200, 300, 44)], settings: NO_SHADOWS })
+		const file = await exportAs(page, { format: 'png', scale: 1, background: true })
+		const [corner] = await pixelsOf(page, file.bytes, [{ x: 0, y: 0 }])
+		expect(corner).toEqual({ r: 0xf2, g: 0xf2, b: 0xf2, a: 255 })
+	})
+
+	test('The PNG draws the shapes and their text', async ({ page }) => {
+		await seed(page, {
+			shapes: [GOVERNANCE, { ...postIt('P', 100, 300, 200, 200, 'Alpha'), textColor: '#000000' }],
+			settings: NO_SHADOWS,
+		})
+		const file = await exportAs(page, { format: 'png', scale: 2 })
+		// The box is 364 by 364 units from (68, 168): the bar is read in its blank left part.
+		const [bar] = await pixelsOf(page, file.bytes, [{ x: (130 - 68) * 2, y: (222 - 168) * 2 }])
+		expect(bar).toEqual({ r: 0x5a, g: 0xbd, b: 0xfa, a: 255 })
+		// The Post-it holds dark pixels where the text is, darker than its fill.
+		const image = await decodePng(page, file.bytes)
+		const x0 = (100 - 68) * 2
+		const y0 = (300 - 168) * 2
+		let darkest = 255
+		for (let y = y0; y < y0 + 400; y++) {
+			for (let x = x0; x < x0 + 400; x++) {
+				const at = (y * image.w + x) * 4
+				darkest = Math.min(darkest, image.data[at] ?? 255, image.data[at + 1] ?? 255)
+			}
+		}
+		expect(darkest).toBeLessThan(80)
+	})
+
+	test('The PNG draws the text in the typeface of the shape', async ({ page }) => {
+		// The same Post-it in the system font and in Caveat: the text pixels differ, so the font of the
+		// shape is the one drawn and not a fallback.
+		const note = (font?: string) => ({
+			...postIt('P', 100, 100, 200, 200, 'Alpha'),
+			textColor: '#000000',
+			...(font && { font }),
+		})
+		const dark = async (font?: string) => {
+			await seed(page, { shapes: [note(font)], settings: NO_SHADOWS })
+			const file = await exportAs(page, { format: 'png', scale: 1 })
+			const image = await decodePng(page, file.bytes)
+			const rows: number[] = []
+			for (let y = 0; y < image.h; y++) {
+				let count = 0
+				for (let x = 0; x < image.w; x++)
+					if ((image.data[(y * image.w + x) * 4] ?? 255) < 90) count++
+				rows.push(count)
+			}
+			return rows.join(',')
+		}
+		const system = await dark()
+		const caveat = await dark('caveat')
+		expect(system).toContain('1')
+		expect(caveat).not.toBe(system)
+	})
+
+	test('The PNG draws an imported picture', async ({ page }) => {
+		await importImages(page, [png200x100()])
+		const picture = (await readShapes(page))[0]
+		if (!picture) throw new Error('no image')
+		const file = await exportAs(page, { format: 'png', scale: 1, background: false })
+		const [middle] = await pixelsOf(page, file.bytes, [
+			{ x: 32 + picture.w / 2, y: 32 + picture.h / 2 },
+		])
+		// The fixture is entirely red.
+		expect(middle?.r).toBeGreaterThan(180)
+		expect(middle?.g).toBeLessThan(80)
+		expect(middle?.b).toBeLessThan(80)
+	})
+})
+
+test.describe('A PNG that would be too large is refused', () => {
+	/** A bar whose export box is exactly w by h units (the shadows off, the margin of 32). */
+	const barOfBox = async (page: import('@playwright/test').Page, w: number, h: number) =>
+		seed(page, { shapes: [bar('A', undefined, 0, 0, w - 64, h - 64)], settings: NO_SHADOWS })
+
+	test('A scale that is too large is refused with a message', async ({ page }) => {
+		await barOfBox(page, 5000, 3000)
+		await openExport(page)
+		await setExportChoices(page, { format: 'png', scale: 4 })
+		await expect(exportSize(page)).toContainText('20000 × 12000 px')
+		await expect(exportMessage(page)).toContainText('This size is too large for a PNG')
+		await expect(exportConfirm(page)).toBeDisabled()
+	})
+
+	test('A smaller scale clears the message', async ({ page }) => {
+		await barOfBox(page, 5000, 3000)
+		await openExport(page)
+		await setExportChoices(page, { format: 'png', scale: 4 })
+		await expect(exportMessage(page)).toBeVisible()
+		await scaleOption(page, 2).check()
+		await expect(exportMessage(page)).toHaveCount(0)
+		await expect(exportSize(page)).toContainText('10000 × 6000 px')
+		await expect(exportConfirm(page)).toBeEnabled()
+	})
+
+	test('The megapixel limit is checked too', async ({ page }) => {
+		await barOfBox(page, 12000, 9000)
+		await openExport(page)
+		await setExportChoices(page, { format: 'png', scale: 1 })
+		await expect(exportSize(page)).toContainText('12000 × 9000 px')
+		await expect(exportMessage(page)).toBeVisible()
+		await expect(exportConfirm(page)).toBeDisabled()
+	})
+
+	test('The SVG has no limit', async ({ page }) => {
+		await barOfBox(page, 12000, 9000)
+		await openExport(page)
+		await setExportChoices(page, { format: 'png', scale: 1 })
+		await expect(exportMessage(page)).toBeVisible()
+		await formatOption(page, 'svg').check()
+		await expect(exportMessage(page)).toHaveCount(0)
+		await expect(exportConfirm(page)).toBeEnabled()
+		const file = await confirmExport(page)
+		expect(file.name).toBe('diagram.svg')
+	})
+})
+
+// ------------------------------------------------------------------- giving the file to the host
+
+test.describe('The file is given to the host with a suggested name', () => {
+	test.beforeEach(async ({ page }) => {
+		await seed(page, { shapes: [bar('A', undefined, 100, 200, 300, 44)] })
+	})
+
+	test('The name is the title and the extension', async ({ page }) => {
+		await setProperties(page, { title: 'Plan 2027' })
+		expect((await exportAs(page, { format: 'svg' })).name).toBe('Plan 2027.svg')
+		expect((await exportAs(page, { format: 'png' })).name).toBe('Plan 2027.png')
+	})
+
+	test('A document without a title is named diagram', async ({ page }) => {
+		expect((await exportAs(page, { format: 'svg' })).name).toBe('diagram.svg')
+	})
+
+	test('A title with forbidden characters is cleaned', async ({ page }) => {
+		await setProperties(page, { title: 'Q1/Q2: plan?' })
+		expect((await exportAs(page, { format: 'png' })).name).toBe('Q1-Q2- plan-.png')
+	})
+
+	test('A file that cannot be written is reported', async ({ page }) => {
+		await setProperties(page, { title: 'Plan 2027' })
+		// The web host downloads through a blob address: make it fail for the SVG file only.
+		await page.evaluate(() => {
+			const original = URL.createObjectURL.bind(URL)
+			URL.createObjectURL = (object: Blob | MediaSource) => {
+				if (object instanceof Blob && object.type === 'image/svg+xml') throw new Error('no space')
+				return original(object)
+			}
+		})
+		const before = await readDocument(page)
+		await openExport(page)
+		await setExportChoices(page, { format: 'svg' })
+		await exportConfirm(page).click()
+		await expect(exportDialog(page)).toBeHidden()
+		await expect(page.getByRole('alert')).toHaveText(
+			'Plan 2027.svg: The export could not be written.',
+		)
+		expect(await readDocument(page)).toEqual(before)
+	})
+})
+
+// ---------------------------------------------------------------------- no change, and undo
+
+test.describe('An export is not an undo step', () => {
+	test('An export adds no undo step', async ({ page }) => {
+		await seed(page, { shapes: [] })
+		await createShape(page, 'crewBar', { x: 400, y: 300 })
+		await exportAs(page, { format: 'svg' })
+		await undo(page)
+		expect(await readShapes(page)).toEqual([])
+		expect((await readHistory(page)).undo).toBe(0)
+		await undo(page)
+		expect(await readShapes(page)).toEqual([])
+	})
+
+	test('An export keeps the redo steps', async ({ page }) => {
+		await seed(page, { shapes: [] })
+		await createShape(page, 'crewBar', { x: 300, y: 300 })
+		await createShape(page, 'crewBar', { x: 500, y: 500 })
+		expect(await readShapes(page)).toHaveLength(2)
+		await undo(page)
+		expect(await readShapes(page)).toHaveLength(1)
+		expect((await readHistory(page)).redo).toBe(1)
+		await exportAs(page, { format: 'svg' })
+		expect((await readHistory(page)).redo).toBe(1)
+		await redo(page)
+		expect(await readShapes(page)).toHaveLength(2)
+	})
+
+	test('The shortcut and the confirm are undoable-neutral steps of one gesture', async ({
+		page,
+	}) => {
+		await seed(page, { shapes: [] })
+		await createShape(page, 'crewBar', { x: 400, y: 300 })
+		const history = await readHistory(page)
+		await exportShortcut(page)
+		await setExportChoices(page, { format: 'png', scale: 1 })
+		await confirmExport(page)
+		expect(await readHistory(page)).toEqual(history)
+		await undo(page)
+		expect(await readShapes(page)).toEqual([])
+		await redo(page)
+		expect(await readShapes(page)).toHaveLength(1)
+	})
+})

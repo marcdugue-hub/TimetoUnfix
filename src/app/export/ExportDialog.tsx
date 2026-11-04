@@ -1,0 +1,239 @@
+import {
+	type KeyboardEvent as ReactKeyboardEvent,
+	useEffect,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from 'react'
+import type { ExportFormat } from '../../core-pkg/board'
+import type { Key } from '../../i18n'
+import type { Choices } from './choices'
+import { checkSize, pixelSize, SCALES } from './size'
+
+export interface ExportDialogProps {
+	/** The dialog is open while the page says so (spec `export`). */
+	open: boolean
+	t: (key: Key) => string
+	/** The choices it starts from, read when it opens: the document's, or the defaults. */
+	initial: Choices
+	/** The size of the box of the export in document units; the dialog shows the PNG size from it. */
+	box: { w: number; h: number }
+	/**
+	 * Confirm: the page builds the file and gives it to the host. Resolves when the host has
+	 * written it or the user canceled its dialog; the dialog then closes. Rejects never.
+	 */
+	onConfirm: (
+		choices: Choices,
+		started: Choices,
+	) => Promise<'written' | 'canceled' | 'failed' | 'tooLarge'>
+	/** Called from the dialog's own `close` event, whichever way it was closed. */
+	onClose: () => void
+}
+
+/** The controls of the dialog, in the tab order. */
+const FOCUSABLE = 'input, button'
+
+const FORMATS: readonly { format: ExportFormat; label: Key }[] = [
+	{ format: 'svg', label: 'export.formatSvg' },
+	{ format: 'png', label: 'export.formatPng' },
+]
+
+const SCALE_LABELS = { 1: 'export.scale1', 2: 'export.scale2', 4: 'export.scale4' } as const
+
+/** `Size: {w} × {h} px` with its numbers in. */
+const sizeText = (template: string, w: number, h: number) =>
+	template.replace('{w}', String(w)).replace('{h}', String(h))
+
+/**
+ * The Export dialog (spec `export`, "The Export dialog offers the format, the scale, the
+ * background and the grid"): a native `<dialog>` opened with `showModal()`, built like the Help
+ * and the Properties dialogs, so the board takes no pointer event and no key while it is open. It
+ * holds four choices and the two buttons. Changing a choice changes nothing but the dialog; Export
+ * is the only write.
+ */
+export function ExportDialog({ open, t, initial, box, onConfirm, onClose }: ExportDialogProps) {
+	const dialog = useRef<HTMLDialogElement>(null)
+	const [choices, setChoices] = useState<Choices>(initial)
+	const [busy, setBusy] = useState(false)
+	const started = useRef<Choices>(initial)
+	const busyRef = useRef(false)
+	busyRef.current = busy
+
+	// The page owns the open state; the element follows it. The choices start again from the ones
+	// the page read every time the dialog opens.
+	useLayoutEffect(() => {
+		const element = dialog.current
+		if (!element) return
+		if (open && !element.open) {
+			started.current = initial
+			setChoices(initial)
+			setBusy(false)
+			element.showModal()
+		} else if (!open && element.open) {
+			element.close()
+		}
+	}, [open, initial])
+
+	useEffect(() => {
+		const element = dialog.current
+		if (!element) return
+		const closed = () => onClose()
+		// Escape does not close the dialog while the file is being built and written.
+		const canceled = (event: Event) => {
+			if (busyRef.current) event.preventDefault()
+		}
+		element.addEventListener('close', closed)
+		element.addEventListener('cancel', canceled)
+		return () => {
+			element.removeEventListener('close', closed)
+			element.removeEventListener('cancel', canceled)
+		}
+	}, [onClose])
+
+	const size = pixelSize(box, choices.scale)
+	const tooLarge = choices.format === 'png' && checkSize(size) === 'tooLarge'
+
+	const change = (patch: Partial<Choices>) => setChoices((c) => ({ ...c, ...patch }))
+	const close = () => dialog.current?.close()
+
+	const confirm = async () => {
+		if (busy || tooLarge) return
+		setBusy(true)
+		const answer = await onConfirm(choices, started.current)
+		busyRef.current = false
+		setBusy(false)
+		if (answer !== 'tooLarge') close()
+	}
+
+	// Wraps the focus at the ends of the dialog (the Help dialog's rule).
+	const onDialogKey = (event: ReactKeyboardEvent<HTMLDialogElement>) => {
+		if (event.key === 'Escape') {
+			if (busy) return
+			event.preventDefault()
+			// The dialog closes before the window handlers of the board run.
+			event.stopPropagation()
+			close()
+			return
+		}
+		if (event.key !== 'Tab') return
+		const element = dialog.current
+		if (!element) return
+		const focusables = [...element.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+			(node) => node.getClientRects().length > 0 && !node.hasAttribute('disabled'),
+		)
+		const first = focusables[0]
+		const last = focusables[focusables.length - 1]
+		const active = document.activeElement
+		if (!event.shiftKey && active === last) {
+			event.preventDefault()
+			first?.focus()
+		} else if (event.shiftKey && active === first) {
+			event.preventDefault()
+			last?.focus()
+		}
+	}
+
+	const toggle = (id: 'background' | 'grid', label: Key) => (
+		<div className="export-row">
+			<span className="export-label" id={`export-${id}-label`}>
+				{t(label)}
+			</span>
+			<button
+				type="button"
+				role="switch"
+				aria-checked={choices[id]}
+				aria-labelledby={`export-${id}-label`}
+				className="export-switch"
+				data-testid={`export-${id}`}
+				disabled={busy}
+				onClick={() => change({ [id]: !choices[id] })}
+			/>
+		</div>
+	)
+
+	return (
+		<dialog
+			ref={dialog}
+			className="export-dialog"
+			data-testid="export-dialog"
+			aria-label={t('export.title')}
+			onKeyDown={onDialogKey}
+		>
+			<header className="export-header">
+				<h2 className="export-heading">{t('export.title')}</h2>
+			</header>
+			<div className="export-body">
+				<fieldset className="export-field" disabled={busy} data-testid="export-format">
+					<legend className="export-label">{t('export.format')}</legend>
+					<div className="export-options" role="radiogroup" aria-label={t('export.format')}>
+						{FORMATS.map(({ format, label }) => (
+							<label key={format} className="export-option">
+								<input
+									type="radio"
+									name="export-format"
+									value={format}
+									checked={choices.format === format}
+									data-testid={`export-format-${format}`}
+									onChange={() => change({ format })}
+								/>
+								{t(label)}
+							</label>
+						))}
+					</div>
+				</fieldset>
+				{choices.format === 'png' && (
+					<fieldset className="export-field" disabled={busy} data-testid="export-scale">
+						<legend className="export-label">{t('export.scale')}</legend>
+						<div className="export-options" role="radiogroup" aria-label={t('export.scale')}>
+							{SCALES.map((scale) => (
+								<label key={scale} className="export-option">
+									<input
+										type="radio"
+										name="export-scale"
+										value={scale}
+										checked={choices.scale === scale}
+										data-testid={`export-scale-${scale}`}
+										onChange={() => change({ scale })}
+									/>
+									{t(SCALE_LABELS[scale])}
+								</label>
+							))}
+						</div>
+					</fieldset>
+				)}
+				{toggle('background', 'export.background')}
+				{toggle('grid', 'export.grid')}
+				{choices.format === 'png' && (
+					<p className="export-size" data-testid="export-size">
+						{sizeText(t('export.size'), size.w, size.h)}
+					</p>
+				)}
+				{tooLarge && (
+					<p className="export-message" role="alert" data-testid="export-message">
+						{t('export.tooLarge')}
+					</p>
+				)}
+			</div>
+			<div className="export-actions">
+				<button
+					type="button"
+					className="export-action"
+					data-testid="export-cancel"
+					disabled={busy}
+					onClick={close}
+				>
+					{t('export.cancel')}
+				</button>
+				<button
+					type="button"
+					className="export-action export-confirm"
+					data-testid="export-confirm"
+					disabled={busy || tooLarge}
+					onClick={() => void confirm()}
+				>
+					{t('export.confirm')}
+				</button>
+			</div>
+		</dialog>
+	)
+}

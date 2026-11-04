@@ -22,6 +22,62 @@ beforeAll(async () => {
 
 const nameOf = (language: Language, def: ShapeDef) => dictionaries[language][def.nameKey as Key]
 
+describe('The export texts', () => {
+	const keys = [
+		'toolbar.export',
+		'toolbar.exportEmpty',
+		'export.title',
+		'export.format',
+		'export.formatSvg',
+		'export.formatPng',
+		'export.scale',
+		'export.scale1',
+		'export.scale2',
+		'export.scale4',
+		'export.background',
+		'export.grid',
+		'export.confirm',
+		'export.cancel',
+		'export.size',
+		'export.tooLarge',
+		'error.exportFailed',
+		'help.shortcut.export',
+	] as const
+
+	it.each(['en', 'fr'] as const)('holds every key of the export in %s', (language) => {
+		for (const key of keys) {
+			expect(dictionaries[language], key).toHaveProperty([key])
+			expect(dictionaries[language][key].trim(), key).not.toBe('')
+		}
+	})
+
+	it('writes the names the spec gives', () => {
+		const en = dictionaries.en
+		const fr = dictionaries.fr
+		expect([en['toolbar.export'], fr['toolbar.export']]).toEqual(['Export', 'Exporter'])
+		expect([en['toolbar.exportEmpty'], fr['toolbar.exportEmpty']]).toEqual([
+			'Nothing to export',
+			'Rien à exporter',
+		])
+		expect([en['export.background'], fr['export.background']]).toEqual(['Background', 'Fond'])
+		expect([en['export.grid'], fr['export.grid']]).toEqual(['Grid', 'Grille'])
+		expect([en['export.scale'], fr['export.scale']]).toEqual(['Scale', 'Échelle'])
+		expect([en['export.cancel'], fr['export.cancel']]).toEqual(['Cancel', 'Annuler'])
+		expect(en['export.size'].replace('{w}', '800').replace('{h}', '400')).toBe('Size: 800 × 400 px')
+		expect(fr['export.size'].replace('{w}', '800').replace('{h}', '400')).toBe(
+			'Taille : 800 × 400 px',
+		)
+		expect(en['export.tooLarge']).toBe(
+			'This size is too large for a PNG (over 16,384 pixels on a side or 100 megapixels). Choose a smaller scale or SVG.',
+		)
+		expect(fr['export.tooLarge']).toBe(
+			'Cette taille est trop grande pour un PNG (plus de 16 384 pixels de côté ou 100 mégapixels). Choisissez une échelle plus petite ou le SVG.',
+		)
+		expect(en['error.exportFailed']).toBe('The export could not be written.')
+		expect(fr['error.exportFailed']).toBe("L'export n'a pas pu être écrit.")
+	})
+})
+
 describe('Dictionaries', () => {
 	it('gives French exactly the keys of English', () => {
 		expect(Object.keys(dictionaries.fr).sort()).toEqual(Object.keys(dictionaries.en).sort())

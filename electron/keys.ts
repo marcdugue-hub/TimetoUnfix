@@ -9,6 +9,7 @@ export const COMMANDS = [
 	'ungroup',
 	'save',
 	'saveAs',
+	'export',
 	'open',
 	'help',
 ] as const
@@ -47,6 +48,8 @@ export function keyFor(command: Command, platform: NodeJS.Platform): KeyPress {
 			return { keyCode: 'S', modifiers: [accel] }
 		case 'saveAs':
 			return { keyCode: 'S', modifiers: [accel, 'shift'] }
+		case 'export':
+			return { keyCode: 'X', modifiers: [accel, 'shift'] }
 		case 'open':
 			return { keyCode: 'O', modifiers: [accel] }
 		case 'help':

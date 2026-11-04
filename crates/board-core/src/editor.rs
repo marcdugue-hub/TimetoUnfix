@@ -27,8 +27,8 @@ use crate::membership::{
 use crate::resize::Handle;
 use crate::rotation;
 use board_model::{
-    AssetRef, Document, DocumentProperties, Group, HitArea, KindId, Primitive, Settings, Shape,
-    ShapeId, definition,
+    AssetRef, Document, DocumentProperties, ExportSettings, Group, HitArea, KindId, Primitive,
+    Settings, Shape, ShapeId, definition,
 };
 
 /// Screen pixels the pointer must travel before a press becomes a drag
@@ -535,6 +535,11 @@ impl Editor {
                     self.doc.language = Some(code);
                 }
             }
+            Input::SetExport { settings, .. } => {
+                // A setting of the document and never a step (spec `export`, design D9): the arm
+                // only writes the field. A scale other than 1, 2 and 4 is not a choice.
+                self.doc.export = settings.filter(|s| ExportSettings::SCALES.contains(&s.scale));
+            }
             Input::SetTool { kind, .. } => self.set_tool(kind),
             Input::ShowLegend { width, height, .. } => {
                 if matches!(self.gesture, Gesture::Idle) {
@@ -638,6 +643,11 @@ impl Editor {
 
     pub fn document(&self) -> &Document {
         &self.doc
+    }
+
+    /// The choices of the Export dialog the document records, or none (spec `export`).
+    pub fn export_settings(&self) -> Option<ExportSettings> {
+        self.doc.export
     }
 
     pub fn selection(&self) -> &[ShapeId] {

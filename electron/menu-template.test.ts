@@ -84,6 +84,24 @@ describe('The application menu', () => {
 		])
 	})
 
+	it('puts Export just after Save As, with its accelerator shown and not registered', () => {
+		const file = build().find((i) => i.label === 'File')?.submenu as MenuItem[]
+		const ids = file.map((i) => i.id)
+		expect(ids[ids.indexOf('saveAs') + 1]).toBe('export')
+		const entry = byId(build()).get('export')
+		expect(entry?.label).toBe('Export')
+		expect(entry?.accelerator).toBe('Shift+CmdOrCtrl+X')
+		expect(entry?.registerAccelerator).toBe(false)
+	})
+
+	it('sends the export command when Export is chosen, and writes it in French', () => {
+		const sent: string[] = []
+		const items = byId(build({ send: (id) => sent.push(id) }))
+		;(items.get('export')?.click as (() => void) | undefined)?.()
+		expect(sent).toEqual(['export'])
+		expect(byId(build({ labels: LABELS.fr })).get('export')?.label).toBe('Exporter')
+	})
+
 	it('keeps Cut, Copy and Paste as native roles', () => {
 		const items = byId(build())
 		for (const id of ['cut', 'copy', 'paste']) expect(items.get(id)?.role, id).toBe(id)

@@ -33,3 +33,27 @@ describe('The Content Security Policy', () => {
 			if (name !== 'img-src') expect(values, name).not.toContain('blob:')
 	})
 })
+
+describe('Exporting widens no policy of the page', () => {
+	const directives = new Map(
+		CSP.split(';').map((d) => {
+			const [name = '', ...values] = d.trim().split(/\s+/)
+			return [name, values] as const
+		}),
+	)
+
+	it('The policy is as it was', () => {
+		expect([...directives.entries()]).toEqual([
+			['default-src', ["'none'"]],
+			['script-src', ["'self'", "'wasm-unsafe-eval'"]],
+			['style-src', ["'self'", "'unsafe-inline'"]],
+			['img-src', ["'self'", 'blob:']],
+			['font-src', ["'self'"]],
+			['connect-src', ["'self'"]],
+			['object-src', ["'none'"]],
+			['base-uri', ["'none'"]],
+			['form-action', ["'none'"]],
+			['frame-ancestors', ["'none'"]],
+		])
+	})
+})

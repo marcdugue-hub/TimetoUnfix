@@ -34,7 +34,7 @@ In:
 - Connectors between post-its (extension to other shapes **TBD**).
 - Reliable undo/redo (Cmd+Z on Mac, Ctrl+Z elsewhere).
 - Local document files (format **TBD**); document settings are saved in the file.
-- Export of diagrams (formats and granularity **TBD**; SVG and PNG are the priority).
+- Export of the whole drawing as SVG or PNG (change `export`, decision 0054). Export of a selection or a frame, and PDF, stay open (`docs/open-questions.md`).
 - UI in French and English, French by default.
 
 Out of v1:

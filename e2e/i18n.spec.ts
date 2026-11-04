@@ -5,6 +5,7 @@ import {
 	avatar,
 	badge,
 	badgeControls,
+	bar,
 	base,
 	buildTtufx,
 	chooseLanguage,
@@ -13,9 +14,20 @@ import {
 	editingId,
 	editorSelection,
 	editorText,
+	exportAs,
+	exportButton,
+	exportCancel,
+	exportConfirm,
+	exportDialog,
+	exportMessage,
+	exportSize,
+	formatOption,
 	freeText,
+	gridToggleOfExport,
 	isMac,
+	NO_SHADOWS,
 	openEditor,
+	openExport,
 	openFile,
 	openFileRefused,
 	openFileUnanswered,
@@ -31,8 +43,10 @@ import {
 	readShape,
 	readTtufx,
 	saveFile,
+	scaleOption,
 	seed,
 	selectedIds,
+	setExportChoices,
 	setProperties,
 	withoutLanguage,
 } from './helpers'
@@ -1753,5 +1767,149 @@ test.describe('The legend is named in both languages', () => {
 		await chooseLanguage(page, 'fr')
 		await expect(node).toHaveAttribute('aria-label', 'Légende')
 		await expect(node.locator('title')).toHaveText('Légende')
+	})
+})
+
+// ------------------------------------ the export (export)
+
+test.describe('The export is named in both languages', () => {
+	const shape = bar('A', undefined, 100, 200, 300, 44)
+
+	/** Presses the language control of the page behind the open dialog, as a script would: a modal
+	 * dialog makes the rest of the page inert for a pointer, but the page still follows the language. */
+	const switchBehindDialog = async (page: Page, code: 'en' | 'fr') => {
+		await page.evaluate(() =>
+			(document.querySelector('[data-testid="language-button"]') as HTMLElement).click(),
+		)
+		await page.waitForSelector(`[data-testid="language-option-${code}"]`, { state: 'attached' })
+		await page.evaluate(
+			(c) =>
+				(document.querySelector(`[data-testid="language-option-${c}"]`) as HTMLElement).click(),
+			code,
+		)
+	}
+
+	test.describe('with a French locale', () => {
+		test.use({ locale: 'fr-FR' })
+
+		test('The Export button is named in French', async ({ page }) => {
+			await openEditor(page)
+			await expect(exportButton(page)).toHaveAttribute('aria-label', 'Exporter')
+		})
+	})
+
+	test.describe('with an English locale', () => {
+		test.use({ locale: 'en-US' })
+
+		test('The Export button is named in English', async ({ page }) => {
+			await openEditor(page)
+			await expect(exportButton(page)).toHaveAttribute('aria-label', 'Export')
+		})
+
+		test('The empty tooltip is written in both languages', async ({ page }) => {
+			await openEditor(page)
+			await exportButton(page).hover()
+			await expect(page.getByRole('tooltip')).toHaveText('Nothing to export')
+			await chooseLanguage(page, 'fr')
+			await page.getByTestId('save-button').hover()
+			await exportButton(page).hover()
+			await expect(page.getByRole('tooltip')).toHaveText('Rien à exporter')
+		})
+
+		test('The dialog is written in both languages', async ({ page }) => {
+			await openEditor(page)
+			await seed(page, { shapes: [shape] })
+			await openExport(page)
+			await setExportChoices(page, { format: 'png', scale: 4, grid: true })
+			await expect(exportDialog(page)).toHaveAccessibleName('Export')
+			await expect(exportDialog(page).locator('h2')).toHaveText('Export')
+			await expect(exportDialog(page)).toContainText('Background')
+			await expect(exportDialog(page)).toContainText('Grid')
+			await expect(exportDialog(page)).toContainText('Scale')
+			await expect(exportCancel(page)).toHaveText('Cancel')
+			await expect(exportConfirm(page)).toHaveText('Export')
+			await expect(exportSize(page)).toContainText('Size:')
+			await switchBehindDialog(page, 'fr')
+			await expect(exportDialog(page)).toHaveAccessibleName('Exporter')
+			await expect(exportDialog(page).locator('h2')).toHaveText('Exporter')
+			await expect(exportDialog(page)).toContainText('Fond')
+			await expect(exportDialog(page)).toContainText('Grille')
+			await expect(exportDialog(page)).toContainText('Échelle')
+			await expect(exportCancel(page)).toHaveText('Annuler')
+			await expect(exportConfirm(page)).toHaveText('Exporter')
+			await expect(exportSize(page)).toContainText('Taille :')
+			// Still open, with the same choices.
+			await expect(page.getByRole('dialog')).toHaveCount(1)
+			await expect(formatOption(page, 'png')).toBeChecked()
+			await expect(scaleOption(page, 4)).toBeChecked()
+			await expect(gridToggleOfExport(page)).toHaveAttribute('aria-checked', 'true')
+		})
+
+		test('The too large message is written in both languages', async ({ page }) => {
+			await openEditor(page)
+			await seed(page, { shapes: [bar('A', undefined, 0, 0, 4936, 2936)], settings: NO_SHADOWS })
+			await openExport(page)
+			await setExportChoices(page, { format: 'png', scale: 4 })
+			await expect(exportMessage(page)).toHaveText(
+				'This size is too large for a PNG (over 16,384 pixels on a side or 100 megapixels). Choose a smaller scale or SVG.',
+			)
+			await switchBehindDialog(page, 'fr')
+			await expect(exportMessage(page)).toHaveText(
+				'Cette taille est trop grande pour un PNG (plus de 16 384 pixels de côté ou 100 mégapixels). Choisissez une échelle plus petite ou le SVG.',
+			)
+		})
+
+		test('The write failure message is written in both languages', async ({ page }) => {
+			await openEditor(page)
+			await seed(page, { shapes: [shape] })
+			await setProperties(page, { title: 'Plan 2027' })
+			await page.evaluate(() => {
+				const original = URL.createObjectURL.bind(URL)
+				URL.createObjectURL = (object: Blob | MediaSource) => {
+					if (object instanceof Blob && object.type === 'image/png') throw new Error('no space')
+					return original(object)
+				}
+			})
+			await openExport(page)
+			await setExportChoices(page, { format: 'png', scale: 1 })
+			await exportConfirm(page).click()
+			await expect(page.getByRole('alert')).toHaveText(
+				'Plan 2027.png: The export could not be written.',
+			)
+			await chooseLanguage(page, 'fr')
+			await expect(page.getByRole('alert')).toHaveText(
+				"Plan 2027.png: L'export n'a pas pu être écrit.",
+			)
+		})
+
+		test('The document holds no export text', async ({ page }) => {
+			await openEditor(page)
+			const choices = { format: 'png', scale: 4, background: false, grid: true } as const
+			const recorded: unknown[] = []
+			for (const code of ['fr', 'en'] as const) {
+				await seed(page, { shapes: [shape] })
+				await chooseLanguage(page, code)
+				await exportAs(page, choices)
+				recorded.push((await readDocument(page)).export)
+			}
+			expect(recorded[0]).toEqual(recorded[1])
+			expect(Object.keys(recorded[0] as object).sort()).toEqual([
+				'background',
+				'format',
+				'grid',
+				'scale',
+			])
+		})
+
+		test('The export keys exist in both dictionaries', () => {
+			const keys = Object.keys(dictionaries.en).filter(
+				(key) => key.startsWith('export.') || key.startsWith('toolbar.export'),
+			)
+			expect(keys.length).toBeGreaterThan(10)
+			for (const key of keys) {
+				expect(dictionaries.fr, key).toHaveProperty([key])
+				expect(dictionaries.en[key as Key], key).not.toBe('')
+			}
+		})
 	})
 })

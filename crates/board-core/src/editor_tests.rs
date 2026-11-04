@@ -1143,6 +1143,106 @@ fn a_language_the_core_does_not_know_is_ignored() {
     assert_eq!((e.undo_count(), e.redo_count()), (0, 0));
 }
 
+// ---------------------------------------------------------------- the export choices (export, document-file)
+
+fn a_choice() -> crate::ExportSettings {
+    crate::ExportSettings {
+        format: crate::ExportFormat::Png,
+        scale: 4,
+        background: false,
+        grid: true,
+    }
+}
+
+#[test]
+fn the_export_choices_are_set_and_cleared_without_a_history_step() {
+    let mut e = world();
+    drag(&mut e, (100.0, 200.0), (130.0, 200.0));
+    assert_eq!(e.export_settings(), None);
+    let camera = e.camera();
+    let selection: Vec<String> = sel(&e).iter().map(|s| (*s).to_owned()).collect();
+    let shapes = e.document().shapes.clone();
+    e.handle(Input::SetExport {
+        settings: Some(a_choice()),
+        t: 0.0,
+    });
+    assert_eq!(e.export_settings(), Some(a_choice()));
+    assert_eq!(e.document().export, Some(a_choice()));
+    // No step, no shape, no selection and no camera moved.
+    assert_eq!((e.undo_count(), e.redo_count()), (1, 0));
+    assert_eq!(e.document().shapes, shapes);
+    assert_eq!(
+        sel(&e),
+        selection.iter().map(String::as_str).collect::<Vec<_>>()
+    );
+    assert_eq!(e.camera(), camera);
+    // Undo reverts the drag and the choice stays.
+    key(&mut e, "z", accel());
+    assert_eq!(pos(&e, "A"), (100.0, 100.0));
+    assert_eq!(e.export_settings(), Some(a_choice()));
+    // Clearing it is no step either.
+    e.handle(Input::SetExport {
+        settings: None,
+        t: 0.0,
+    });
+    assert_eq!(e.export_settings(), None);
+    assert_eq!((e.undo_count(), e.redo_count()), (0, 1));
+}
+
+#[test]
+fn the_export_choices_keep_the_redo_stack_and_the_modified_state() {
+    let mut e = world();
+    drag(&mut e, (100.0, 200.0), (130.0, 200.0));
+    e.mark_saved();
+    key(&mut e, "z", accel());
+    key(
+        &mut e,
+        "z",
+        Mods {
+            accel: true,
+            shift: true,
+            ..mods()
+        },
+    );
+    assert!(!e.modified());
+    e.handle(Input::SetExport {
+        settings: Some(a_choice()),
+        t: 0.0,
+    });
+    // Recording the choices does not mark the document as modified by itself (design D9).
+    assert!(!e.modified());
+    key(&mut e, "z", accel());
+    assert_eq!((e.undo_count(), e.redo_count()), (0, 1));
+    e.handle(Input::SetExport {
+        settings: Some(a_choice()),
+        t: 0.0,
+    });
+    assert_eq!((e.undo_count(), e.redo_count()), (0, 1));
+}
+
+#[test]
+fn the_export_choices_are_deterministic() {
+    let run = || {
+        let mut e = world();
+        e.handle(Input::SetExport {
+            settings: Some(a_choice()),
+            t: 1.0,
+        });
+        serde_json::to_string(e.document()).unwrap()
+    };
+    assert_eq!(run(), run());
+}
+
+#[test]
+fn the_export_choices_come_back_with_a_seed() {
+    let mut e = Editor::new();
+    e.seed(Document {
+        export: Some(a_choice()),
+        ..Document::default()
+    });
+    assert_eq!(e.export_settings(), Some(a_choice()));
+}
+
 #[test]
 fn an_unknown_language_is_dropped_when_a_document_is_seeded_or_opened() {
     // A seed keeps a code it knows and drops one it does not.

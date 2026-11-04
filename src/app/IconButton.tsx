@@ -20,6 +20,8 @@ interface Props
 	extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'aria-label' | 'children' | 'className'> {
 	/** The name of the command: its accessible name and its tooltip. No visible text. */
 	label: string
+	/** What the tooltip says when it is not the name (a disabled command says why). */
+	hint?: string
 	testId: string
 	/** Set on a button that keeps a state: a tool that is armed. */
 	pressed?: boolean
@@ -37,6 +39,7 @@ interface Props
  */
 export function IconButton({
 	label,
+	hint,
 	testId,
 	pressed,
 	checked,
@@ -45,7 +48,7 @@ export function IconButton({
 	children,
 	...rest
 }: Props) {
-	const { handlers, tooltip } = useTooltip(label, placement)
+	const { handlers, tooltip } = useTooltip(hint ?? label, placement)
 	const state =
 		checked !== undefined
 			? { role: 'switch', 'aria-checked': checked }

@@ -21,6 +21,11 @@ export interface MenuLabels {
 	images: string
 	save: string
 	saveAs: string
+	/** The entry of the Export command, also the title of its native save dialog (spec `i18n`). */
+	export: string
+	/** The names of the two filters of the export dialog. */
+	svgImage: string
+	pngImage: string
 	close: string
 	/** The words of the dialogs about unsaved work (spec `i18n`, design D10). */
 	saveQuestion: string
@@ -65,6 +70,9 @@ export const LABELS: Record<'en' | 'fr', MenuLabels> = {
 		images: 'Images',
 		save: 'Save',
 		saveAs: 'Save As...',
+		export: 'Export',
+		svgImage: 'SVG image',
+		pngImage: 'PNG image',
 		close: 'Close Window',
 		saveQuestion: 'Do you want to save the changes?',
 		dontSave: "Don't Save",
@@ -105,6 +113,9 @@ export const LABELS: Record<'en' | 'fr', MenuLabels> = {
 		images: 'Images',
 		save: 'Enregistrer',
 		saveAs: 'Enregistrer sous…',
+		export: 'Exporter',
+		svgImage: 'Image SVG',
+		pngImage: 'Image PNG',
 		close: 'Fermer la fenêtre',
 		saveQuestion: 'Voulez-vous enregistrer les modifications ?',
 		dontSave: 'Ne pas enregistrer',

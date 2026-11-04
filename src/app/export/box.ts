@@ -1,0 +1,55 @@
+import { SHADOW } from '../board/shadow'
+
+/** A rectangle in document units. */
+export interface Rect {
+	x: number
+	y: number
+	w: number
+	h: number
+}
+
+/**
+ * One shape as the export measures it: the box of what its group draws, in document coordinates
+ * (turned shapes by their turned outline), and whether it casts the shadow.
+ */
+export interface Part {
+	rect: Rect
+	shadow: boolean
+}
+
+/** The margin around the drawing, in document units (spec `export`, "The file holds the whole drawing"). */
+export const MARGIN = 32
+
+/**
+ * How far the shadow of a shape reaches beyond it (design D2): three standard deviations of the
+ * blur plus the offset, from the constants of the filter the board draws. One distance on the four
+ * sides, which also covers a turned shape (its filter turns with it).
+ */
+export function shadowExtent(): number {
+	return 3 * SHADOW.stdDeviation + Math.abs(SHADOW.dy)
+}
+
+/**
+ * The box of the export: the union of the boxes of all the shapes, each widened by the extent of
+ * its shadow, plus the margin. `null` for a document with no shape (nothing to export).
+ */
+export function exportBox(parts: readonly Part[]): Rect | null {
+	if (parts.length === 0) return null
+	let left = Number.POSITIVE_INFINITY
+	let top = Number.POSITIVE_INFINITY
+	let right = Number.NEGATIVE_INFINITY
+	let bottom = Number.NEGATIVE_INFINITY
+	for (const { rect, shadow } of parts) {
+		const reach = shadow ? shadowExtent() : 0
+		left = Math.min(left, rect.x - reach)
+		top = Math.min(top, rect.y - reach)
+		right = Math.max(right, rect.x + rect.w + reach)
+		bottom = Math.max(bottom, rect.y + rect.h + reach)
+	}
+	return {
+		x: left - MARGIN,
+		y: top - MARGIN,
+		w: right - left + 2 * MARGIN,
+		h: bottom - top + 2 * MARGIN,
+	}
+}

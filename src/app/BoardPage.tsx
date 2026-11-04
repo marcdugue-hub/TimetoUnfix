@@ -21,6 +21,8 @@ import {
 import { type ImageRefusal, refusalKey, refusalLine } from './board/image'
 import { CompositionPalette } from './CompositionPalette'
 import { exposeE2E, isE2E, isStarterRequested } from './e2e-hook'
+import type { Choices } from './export/choices'
+import { ExportDialog } from './export/ExportDialog'
 import { HelpDialog } from './help/HelpDialog'
 import { LaserLayer } from './laser/LaserLayer'
 import type { LaserPointer } from './laser/LaserPointer'
@@ -86,6 +88,16 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	const [propertiesOpen, setPropertiesOpen] = useState(false)
 	const [properties, setProperties] = useState<DocumentProperties>({})
 	const [textCodec, setTextCodec] = useState<TextCodec | null>(null)
+	// The Export dialog (spec `export`): page state like the Help dialog. It starts from what the
+	// gateway reads when it opens (the box and the choices), and the Export key opens it too.
+	const exportButtonRef = useRef<HTMLButtonElement>(null)
+	const [exportOpen, setExportOpen] = useState(false)
+	const [exportInfo, setExportInfo] = useState<{
+		box: { w: number; h: number }
+		initial: Choices
+	} | null>(null)
+	const [shapeCount, setShapeCount] = useState(0)
+	const [alertName, setAlertName] = useState<string | null>(null)
 
 	// The laser pointer is session state of the page too (`laser-pointer`, design D6): its state
 	// lives in a ref as well, so that the test hook reads the value of the click that just ran.
@@ -151,6 +163,22 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 		setPropertiesOpen(true)
 	}, [])
 
+	// The Export command: one dialog at a time, only when there is something to export. The gateway
+	// ends an open text edit and reads the box and the choices (spec `export`).
+	const openExport = useCallback(() => {
+		if (document.querySelector('dialog[open]')) return
+		const info = gateway.current?.exportInfo()
+		if (!info) return
+		setExportInfo(info)
+		setExportOpen(true)
+	}, [])
+
+	// Closing the dialog gives the focus back to the Export button.
+	const closeExport = useCallback(() => {
+		setExportOpen(false)
+		requestAnimationFrame(() => exportButtonRef.current?.focus())
+	}, [])
+
 	// Closing the dialog (Apply, Cancel, Escape) gives the focus back to the Properties button.
 	const closeProperties = useCallback(() => {
 		setPropertiesOpen(false)
@@ -204,6 +232,8 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				setGuides(s.guides)
 				setTool(s.tool)
 				setAlertCode(s.alert)
+				setAlertName(s.alertName)
+				setShapeCount(s.shapeCount)
 				setImageRefusals(s.imageRefusals)
 				setBlockedWindow(s.blockedWindow)
 				setSession(s.editing)
@@ -219,6 +249,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				setLanguage(s.language)
 			})
 			detach = c.attach()
+			c.setExportOpener(openExport)
 			// A window opened for a document starts on it; a window without a file starts on the
 			// starting board (one Base, framed once), except the test hook alone, which stays empty.
 			if (file) c.openInitial(file)
@@ -237,7 +268,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 			detach?.()
 			unsubscribe?.()
 		}
-	}, [host, readLaser])
+	}, [host, readLaser, openExport])
 
 	return (
 		<div
@@ -257,13 +288,18 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				onSaveAs={() => void gateway.current?.save('saveAs')}
 				onProperties={openProperties}
 				onImportImage={() => void gateway.current?.importImages()}
+				onExport={openExport}
+				canExport={shapeCount > 0}
+				exportButtonRef={exportButtonRef}
 				propertiesButtonRef={propertiesButtonRef}
 				alert={
 					imageRefusals.length > 0
 						? imageRefusals.map((r) => refusalLine(r.name, t(refusalKey(r.reason)))).join('\n')
-						: alertCode
-							? t(`error.${alertCode}`)
-							: null
+						: alertCode === 'exportFailed' && alertName !== null
+							? refusalLine(alertName, t('error.exportFailed'))
+							: alertCode
+								? t(`error.${alertCode}`)
+								: null
 				}
 				alertLink={
 					alertCode === 'windowBlocked'
@@ -443,6 +479,18 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				onClose={closeHelp}
 				onOpenLink={(url) => host.openExternal(url)}
 			/>
+			{exportInfo && (
+				<ExportDialog
+					open={exportOpen}
+					t={t}
+					initial={exportInfo.initial}
+					box={exportInfo.box}
+					onConfirm={(choices, started) =>
+						gateway.current?.exportFile(choices, started) ?? Promise.resolve('failed')
+					}
+					onClose={closeExport}
+				/>
+			)}
 			{textCodec && (
 				<PropertiesDialog
 					open={propertiesOpen}

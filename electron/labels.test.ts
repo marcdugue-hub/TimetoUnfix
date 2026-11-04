@@ -52,6 +52,21 @@ describe('labelsFor', () => {
 	})
 })
 
+describe('The words of the export', () => {
+	it('names the menu entry and the native dialog in both languages', () => {
+		expect(LABELS.en).toMatchObject({
+			export: 'Export',
+			svgImage: 'SVG image',
+			pngImage: 'PNG image',
+		})
+		expect(LABELS.fr).toMatchObject({
+			export: 'Exporter',
+			svgImage: 'Image SVG',
+			pngImage: 'Image PNG',
+		})
+	})
+})
+
 describe('The words of the dialogs about unsaved work', () => {
 	it('asks the question in both languages', () => {
 		expect(LABELS.en.saveQuestion).toBe('Do you want to save the changes?')

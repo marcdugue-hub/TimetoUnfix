@@ -33,6 +33,61 @@ describe('Web host', () => {
 		expect(clicks).toEqual(['plan.ttufx', 'plan.ttufx'])
 	})
 
+	describe('Export', () => {
+		function stubDownload() {
+			const made: { blob?: Blob; download: string }[] = []
+			const link = {
+				href: '',
+				download: '',
+				click: () => made.push({ download: link.download, blob: lastBlob }),
+				remove: () => {},
+			}
+			let lastBlob: Blob | undefined
+			vi.stubGlobal('URL', {
+				createObjectURL: (blob: Blob) => {
+					lastBlob = blob
+					return 'blob:x'
+				},
+				revokeObjectURL: () => {},
+			})
+			vi.stubGlobal('document', { createElement: () => link, body: { append: () => {} } })
+			return made
+		}
+
+		it('downloads the bytes under the name given, with the media type of the format', async () => {
+			const made = stubDownload()
+			const host = webHost()
+			const svg = { name: 'Plan 2027.svg', bytes: new Uint8Array([60, 115]) }
+			const png = { name: 'Plan 2027.png', bytes: new Uint8Array([137, 80]) }
+			expect(await host.saveExport(svg, 'svg')).toEqual({ name: 'Plan 2027.svg' })
+			expect(await host.saveExport(png, 'png')).toEqual({ name: 'Plan 2027.png' })
+			expect(made.map((m) => m.download)).toEqual(['Plan 2027.svg', 'Plan 2027.png'])
+			expect(made.map((m) => m.blob?.type)).toEqual(['image/svg+xml', 'image/png'])
+		})
+
+		it('never answers null: a download cannot be canceled from the page', async () => {
+			stubDownload()
+			const answer = await webHost().saveExport(
+				{ name: 'diagram.png', bytes: new Uint8Array([1]) },
+				'png',
+			)
+			expect(answer).not.toBeNull()
+		})
+
+		it('rejects when the download cannot start', async () => {
+			vi.stubGlobal('URL', {
+				createObjectURL: () => {
+					throw new Error('no blob')
+				},
+				revokeObjectURL: () => {},
+			})
+			vi.stubGlobal('document', { createElement: () => ({}), body: { append: () => {} } })
+			await expect(
+				webHost().saveExport({ name: 'a.svg', bytes: new Uint8Array([1]) }, 'svg'),
+			).rejects.toThrow()
+		})
+	})
+
 	describe('Import images', () => {
 		interface FakeInput {
 			type: string
