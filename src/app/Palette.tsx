@@ -1,8 +1,8 @@
-import type { Ref } from 'react'
+import type { ComponentProps, Ref } from 'react'
 import type { ShapeDef, Stage } from '../core-pkg/board'
 import type { Key } from '../i18n'
 import { IconButton, UiIcon } from './IconButton'
-import { paletteGroups } from './paletteGroups'
+import { type PaletteCommandId, paletteGroups } from './paletteGroups'
 import { Tile } from './Tile'
 
 interface Props {
@@ -21,12 +21,21 @@ interface Props {
 	cardsButtonRef?: Ref<HTMLButtonElement>
 }
 
+/** What the palette needs to draw one command button. */
+interface Command {
+	testId: string
+	label: Key
+	icon: ComponentProps<typeof UiIcon>['name']
+	onClick: () => void
+	ref?: Ref<HTMLButtonElement>
+}
+
 /**
  * The palette: a panel along the left edge with one tile per kind the palette shows and no text,
- * in six groups — Base and Turf, Forums, Crews, Notes, Avatars, Annotations (spec `icon-toolbar`,
- * palette-reorg design D2, investment-stars design D6). The groups come from `paletteGroups` and their tiles from the table, never from the
- * key of a kind; a kind reached from the toolbar of its shape, and a legacy kind kept only for old
- * files, have no tile. The laser pointer is a page mode and has no tile here: its toggle is in the
+ * in groups — Base and Turf, Crews, Forums, Avatars, Annotations, Facilitation tools (spec
+ * `icon-toolbar`, change `palette-order`). The groups come from `paletteGroups` (their tiles from
+ * the table, never from the key of a kind, then their commands); a kind reached from the toolbar
+ * of its shape, and a legacy kind kept only for old files, have no tile. The laser pointer is a page mode and has no tile here: its toggle is in the
  * zoom cluster (change `top-bar-split`, design D5).
  */
 export function Palette({
@@ -39,6 +48,24 @@ export function Palette({
 	onCards,
 	cardsButtonRef,
 }: Props) {
+	// The commands of the groups: the Legend button inserts the legend or finds it (its name is the
+	// name of the legend kind, spec `legend` design D6); the Cards button opens the cards dialog
+	// (spec `unfix-cards`).
+	const commands: Record<PaletteCommandId, Command> = {
+		legend: {
+			testId: 'palette-legend',
+			label: 'kind.legend',
+			icon: 'ui-legend',
+			onClick: onLegend,
+		},
+		cards: {
+			testId: 'palette-cards',
+			label: 'toolbar.cards',
+			icon: 'ui-cards',
+			onClick: onCards,
+			ref: cardsButtonRef,
+		},
+	}
 	return (
 		<section className="palette" data-testid="palette" aria-label={t('toolbar.palette')}>
 			{paletteGroups(definitions).map((group) =>
@@ -62,32 +89,23 @@ export function Palette({
 								<Tile def={def} stages={stages} />
 							</IconButton>
 						))}
-						{group.key === 'note' && (
-							// A command and not a tile: it arms no tool and is never pressed. Its name is
-							// the name of the legend kind (spec `legend`, design D6).
-							<IconButton
-								className="tile"
-								label={t('kind.legend')}
-								testId="palette-legend"
-								placement="right"
-								onClick={onLegend}
-							>
-								<UiIcon name="ui-legend" size={24} />
-							</IconButton>
-						)}
-						{group.key === 'note' && (
-							// The other command of the group: it opens the cards dialog (spec `unfix-cards`).
-							<IconButton
-								ref={cardsButtonRef}
-								className="tile"
-								label={t('toolbar.cards')}
-								testId="palette-cards"
-								placement="right"
-								onClick={onCards}
-							>
-								<UiIcon name="ui-cards" size={24} />
-							</IconButton>
-						)}
+						{group.commands.map((id) => {
+							// A command and not a tile: it arms no tool and is never pressed.
+							const command = commands[id]
+							return (
+								<IconButton
+									key={id}
+									ref={command.ref}
+									className="tile"
+									label={t(command.label)}
+									testId={command.testId}
+									placement="right"
+									onClick={command.onClick}
+								>
+									<UiIcon name={command.icon} size={24} />
+								</IconButton>
+							)
+						})}
 					</fieldset>
 				),
 			)}

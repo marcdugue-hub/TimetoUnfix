@@ -1,13 +1,22 @@
 import type { ShapeDef } from '../core-pkg/board'
 
 /**
- * The six groups of the palette, in their order (spec `icon-toolbar`, palette-reorg design D2,
- * investment-stars design D6; teaming-options design D6, the Teaming Options join the Annotations
- * group). The grouping is a view of the page: the definitions keep their `family` and their layer order,
- * and a group lists the families it draws, in that order. The laser pointer is a page mode and has
- * no tile.
+ * The groups of the palette, in their order: Bases and Turfs, Crews, Forums, Avatars, Annotations,
+ * Facilitation tools (spec `icon-toolbar`, change `palette-order`, issue #127). The grouping is a
+ * view of the page: the definitions keep their `family` and their layer order, and a group lists
+ * the families it draws, in that order, then the commands (buttons) it holds. The laser pointer is
+ * a page mode and has no tile. A new group is one more row of `GROUPS`.
  */
-export type PaletteGroupKey = 'baseTurf' | 'forum' | 'crew' | 'note' | 'person' | 'annotation'
+export type PaletteGroupKey =
+	| 'baseTurf'
+	| 'crew'
+	| 'forum'
+	| 'person'
+	| 'annotation'
+	| 'facilitation'
+
+/** A button of the palette that arms no tool: it runs a command (spec `legend`, `unfix-cards`). */
+export type PaletteCommandId = 'legend' | 'cards'
 
 export interface PaletteGroup {
 	key: PaletteGroupKey
@@ -17,6 +26,8 @@ export interface PaletteGroup {
 	testId: string
 	/** The key of the name of the group in the dictionaries. */
 	label: string
+	/** The commands of the group, drawn after its tiles, in order. */
+	commands: readonly PaletteCommandId[]
 	/** The visible kinds of the group, in the order of the table. */
 	tiles: ShapeDef[]
 }
@@ -27,31 +38,47 @@ const GROUPS: readonly Omit<PaletteGroup, 'tiles'>[] = [
 		families: ['base', 'turf'],
 		testId: 'palette-group-base-turf',
 		label: 'palette.family.baseTurf',
+		commands: [],
+	},
+	{
+		key: 'crew',
+		families: ['crew'],
+		testId: 'palette-group-crew',
+		label: 'palette.family.crew',
+		commands: [],
 	},
 	{
 		key: 'forum',
 		families: ['forum'],
 		testId: 'palette-group-forum',
 		label: 'palette.family.forum',
+		commands: [],
 	},
-	{ key: 'crew', families: ['crew'], testId: 'palette-group-crew', label: 'palette.family.crew' },
-	{ key: 'note', families: ['note'], testId: 'palette-group-note', label: 'palette.family.note' },
 	{
 		key: 'person',
 		families: ['person'],
 		testId: 'palette-group-person',
 		label: 'palette.family.person',
+		commands: [],
 	},
 	{
 		key: 'annotation',
 		families: ['annotation', 'teaming'],
 		testId: 'palette-group-annotation',
 		label: 'palette.family.annotation',
+		commands: [],
+	},
+	{
+		key: 'facilitation',
+		families: ['note'],
+		testId: 'palette-group-facilitation',
+		label: 'palette.family.facilitation',
+		commands: ['legend', 'cards'],
 	},
 ]
 
 /**
- * The six groups of the palette and the kinds each one draws: every kind the palette shows
+ * The groups of the palette and the kinds each one draws: every kind the palette shows
  * (`inPalette`) that is not a legacy kind (a kind kept only for the files written before it). A
  * pure function, so that a unit test checks the composition without a browser.
  */
