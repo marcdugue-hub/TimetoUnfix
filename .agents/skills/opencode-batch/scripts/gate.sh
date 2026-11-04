@@ -29,7 +29,7 @@ fi
 if [ "$pkg" = 1 ]; then
   echo "== packaged"; npm run build:electron >/dev/null 2>&1 || echo "BUILD ELECTRON FAILED"
   npm run package -- --dir 2>&1 | tail -3
-  TTUFX_APP="$PWD/release/mac-arm64/unFIX board.app/Contents/MacOS/unFIX board" npm run test:packaged 2>&1 | grep -E "^\s+[0-9]+ (passed|failed|flaky|skipped)|✘|error"
+  TTUFX_APP="$PWD/release/mac-arm64/TimeToUnfix.app/Contents/MacOS/TimeToUnfix" npm run test:packaged 2>&1 | grep -E "^\s+[0-9]+ (passed|failed|flaky|skipped)|✘|error"
 fi
 echo GATE-DONE
 } >> "$out" 2>&1

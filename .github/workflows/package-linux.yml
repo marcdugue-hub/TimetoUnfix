@@ -82,7 +82,7 @@ jobs:
           dpkg-deb -I "$deb"
           dpkg-deb -c "$deb" > deb-files.txt
           cat deb-files.txt
-          grep -E '/opt/unFIX board/timetounfix$' deb-files.txt
+          grep -E '/opt/TimeToUnfix/TimeToUnfix$' deb-files.txt
           grep -E '/LICENSE\.electron\.txt$' deb-files.txt
           grep -E '/LICENSES\.chromium\.html$' deb-files.txt
           grep -E '/resources/LICENSE-MIT$' deb-files.txt

@@ -202,7 +202,7 @@ workflows are enabled again, **before every squash merge run, in the worktree, o
    merged without it (the alignment guides snapped a drag in `e2e-desktop/undo-menu.spec.ts`).
 5. If the change touches packaging, fonts, the CSP or the notices: `npm run build`,
    `npm run build:electron`, `npm run package -- --dir`, then
-   `TTUFX_APP="$PWD/release/mac-arm64/unFIX board.app/Contents/MacOS/unFIX board" npm run test:packaged`.
+   `TTUFX_APP="$PWD/release/mac-arm64/TimeToUnfix.app/Contents/MacOS/TimeToUnfix" npm run test:packaged`.
 
 All of the above is `scripts/gate.sh [--desktop] [--pkg] "<spec files>"` (run it with `run_in_background`; it writes
 `$STATE/gate-result.txt` and ends with `GATE-DONE`): `--desktop` adds step 4, `--pkg` adds steps 4 and 5.
