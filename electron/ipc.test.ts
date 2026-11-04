@@ -4,9 +4,11 @@ import { describe, expect, it } from 'vitest'
 import {
 	CHANNELS,
 	isOwnPage,
+	MAX_EXPORT_BYTES,
 	MAX_FILE_BYTES,
 	MAX_TITLE_LENGTH,
 	MAX_URL_LENGTH,
+	parseExport,
 	parseFile,
 	parseLanguage,
 	parseMode,
@@ -168,6 +170,58 @@ describe('parseFile', () => {
 	})
 })
 
+describe('parseExport', () => {
+	const bytes = new Uint8Array([1, 2, 3])
+
+	it('accepts a file name alone, bytes and one of the two formats, and drops the rest', () => {
+		expect(parseExport({ name: 'plan.svg', bytes, path: '/etc', ref: 'x' }, 'svg')).toEqual({
+			name: 'plan.svg',
+			bytes,
+			format: 'svg',
+		})
+		expect(parseExport({ name: 'plan.png', bytes }, 'png')?.format).toBe('png')
+	})
+
+	it('refuses a format other than svg and png', () => {
+		for (const format of ['pdf', 'SVG', '', 'svg ', null, undefined, 3, {}]) {
+			expect(parseExport({ name: 'a.svg', bytes }, format), String(format)).toBeNull()
+		}
+	})
+
+	it('refuses a name that is a path, empty, too long or not a text', () => {
+		for (const name of [
+			'',
+			'a/b.svg',
+			'a\\b.svg',
+			'a\0b.svg',
+			'a'.repeat(256),
+			5,
+			null,
+			undefined,
+		]) {
+			expect(parseExport({ name, bytes }, 'svg'), String(name)).toBeNull()
+		}
+	})
+
+	it('refuses bytes of the wrong kind', () => {
+		for (const b of ['abc', [1, 2], 5, null, undefined, new ArrayBuffer(4), { length: 3 }]) {
+			expect(parseExport({ name: 'a.png', bytes: b }, 'png'), String(b)).toBeNull()
+		}
+	})
+
+	it('refuses bytes over 512 MiB, and accepts exactly 512 MiB', () => {
+		expect(MAX_EXPORT_BYTES).toBe(536_870_912)
+		expect(parseExport({ name: 'a.png', bytes: new Uint8Array(8) }, 'png', 8)).not.toBeNull()
+		expect(parseExport({ name: 'a.png', bytes: new Uint8Array(9) }, 'png', 8)).toBeNull()
+	})
+
+	it('refuses a value that is not an object', () => {
+		for (const v of [null, undefined, 'a.svg', 5, [], true]) {
+			expect(parseExport(v, 'svg'), String(v)).toBeNull()
+		}
+	})
+})
+
 describe('The channels of the preload and of the shell', () => {
 	const channels = (file: string): Record<string, string> => {
 		const source = readFileSync(join(__dirname, file), 'utf8')
@@ -191,6 +245,10 @@ describe('The channels of the preload and of the shell', () => {
 
 	it('has a channel for the Import image command', () => {
 		expect(CHANNELS.openImages).toBe('ttufx:open-images')
+	})
+
+	it('has a channel for the Export command', () => {
+		expect(CHANNELS.saveExport).toBe('ttufx:save-export')
 	})
 
 	it('has a channel for the New command', () => {

@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileS
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { type FsLike, realFs, withExtension, writeAtomic } from './files'
+import { type FsLike, realFs, withExportExtension, withExtension, writeAtomic } from './files'
 
 describe('withExtension', () => {
 	it('adds .ttufx to a name that has none', () => {
@@ -23,6 +23,23 @@ describe('withExtension', () => {
 
 	it('does not double the dot', () => {
 		expect(withExtension('/home/me/plan.')).toBe('/home/me/plan.ttufx')
+	})
+})
+
+describe('withExportExtension', () => {
+	it('adds the extension of the format to a name that has none', () => {
+		expect(withExportExtension('/home/me/slide', 'png')).toBe('/home/me/slide.png')
+		expect(withExportExtension('slide', 'svg')).toBe('slide.svg')
+	})
+
+	it('keeps a name that has it, in any case', () => {
+		expect(withExportExtension('/home/me/slide.png', 'png')).toBe('/home/me/slide.png')
+		expect(withExportExtension('/home/me/slide.SVG', 'svg')).toBe('/home/me/slide.SVG')
+	})
+
+	it('adds it after another extension, and does not double the dot', () => {
+		expect(withExportExtension('/home/me/slide.svg', 'png')).toBe('/home/me/slide.svg.png')
+		expect(withExportExtension('/home/me/slide.', 'svg')).toBe('/home/me/slide.svg')
 	})
 })
 

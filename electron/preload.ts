@@ -6,6 +6,7 @@ const CHANNELS = {
 	openFile: 'ttufx:open-file',
 	openImages: 'ttufx:open-images',
 	saveFile: 'ttufx:save-file',
+	saveExport: 'ttufx:save-export',
 	openInNewWindow: 'ttufx:open-in-new-window',
 	newWindow: 'ttufx:new-window',
 	initialFile: 'ttufx:initial-file',
@@ -36,6 +37,8 @@ contextBridge.exposeInMainWorld(
 			ipcRenderer.invoke(CHANNELS.openImages, ...args),
 		saveFile: (file: unknown, mode: unknown): Promise<unknown> =>
 			ipcRenderer.invoke(CHANNELS.saveFile, file, mode),
+		saveExport: (file: unknown, format: unknown): Promise<unknown> =>
+			ipcRenderer.invoke(CHANNELS.saveExport, file, format),
 		openInNewWindow: (file: unknown): Promise<unknown> =>
 			ipcRenderer.invoke(CHANNELS.openInNewWindow, file),
 		newWindow: (): Promise<unknown> => ipcRenderer.invoke(CHANNELS.newWindow),

@@ -23,6 +23,7 @@ import type { LegendLayout } from './legend'
 import { legendLayer } from './legend-layer'
 import { isMarker } from './marker'
 import { turnedPoint } from './rotation'
+import { SHADOW, SHADOW_FILTER, SHADOW_ID } from './shadow'
 
 const XHTML_NS = 'http://www.w3.org/1999/xhtml'
 
@@ -127,22 +128,6 @@ const ADD_COLOR = '#1b1b1b'
 const ADD_HALO = '#ffffff'
 const ADD_WIDTH = 2
 const ADD_HALO_WIDTH = 4
-/**
- * The one filter that draws every shadow of the board (`shape-shadows`, design D4): black at 15 %,
- * blurred with a standard deviation of 5 document units and offset 3 document units down. The
- * primitives are in the user space of the shape, so the shadow follows the zoom; the region is
- * generous enough that a thin bar does not clip its own blur.
- */
-const SHADOW_ID = 'shape-shadow'
-const SHADOW_FILTER = `url(#${SHADOW_ID})`
-const SHADOW = {
-	dx: 0,
-	dy: 3,
-	stdDeviation: 5,
-	'flood-color': '#000',
-	'flood-opacity': 0.15,
-}
-
 /**
  * The alignment guides of a move and a resize (`alignment-guides`, design D6): one-pixel magenta
  * lines in the camera group, above the shapes and below the selection outline. The core gives

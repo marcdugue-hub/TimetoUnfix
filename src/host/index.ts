@@ -59,6 +59,17 @@ export interface HostAdapter {
 	 * rejects when the file cannot be written.
 	 */
 	saveFile(file: Pick<HostFile, 'name' | 'bytes'>, mode: SaveMode): Promise<SavedFile | null>
+	/**
+	 * Gives the host a picture of the drawing to write (spec `export`, `desktop-shell`): a suggested
+	 * file name, the bytes the page built and the format (`svg` or `png`). The host only writes
+	 * them. Answers the name that was written, or `null` when the user canceled a dialog; rejects
+	 * when the file cannot be written. It is not a save: it changes no file of the window. The
+	 * page never learns a path.
+	 */
+	saveExport(
+		file: Pick<HostFile, 'name' | 'bytes'>,
+		format: 'svg' | 'png',
+	): Promise<SavedFile | null>
 	/** The locale of the host, as a BCP 47 tag. */
 	locale(): string
 	/**

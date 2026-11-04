@@ -20,6 +20,7 @@ export function webHost(): HostAdapter {
 		openFile,
 		openImages,
 		saveFile,
+		saveExport,
 		openInNewWindow,
 		newWindow,
 		initialFile,
@@ -136,9 +137,9 @@ function openImages(): Promise<HostImage[] | null> {
 	})
 }
 
-/** The web cannot write in place: every save, whatever the mode, downloads a file. */
-async function saveFile(file: Pick<HostFile, 'name' | 'bytes'>): Promise<SavedFile> {
-	const url = URL.createObjectURL(new Blob([file.bytes as BlobPart], { type: 'application/zip' }))
+/** Downloads bytes under a name: the one way the web writes a file. */
+function download(file: Pick<HostFile, 'name' | 'bytes'>, type: string): SavedFile {
+	const url = URL.createObjectURL(new Blob([file.bytes as BlobPart], { type }))
 	const link = document.createElement('a')
 	link.href = url
 	link.download = file.name
@@ -147,4 +148,24 @@ async function saveFile(file: Pick<HostFile, 'name' | 'bytes'>): Promise<SavedFi
 	link.remove()
 	setTimeout(() => URL.revokeObjectURL(url), 10_000)
 	return { name: file.name }
+}
+
+/** The web cannot write in place: every save, whatever the mode, downloads a file. */
+async function saveFile(file: Pick<HostFile, 'name' | 'bytes'>): Promise<SavedFile> {
+	return download(file, 'application/zip')
+}
+
+/** The media type of each export format. */
+const EXPORT_TYPES = { svg: 'image/svg+xml', png: 'image/png' } as const
+
+/**
+ * An export is a download under the suggested name, with the media type of its format. The page
+ * cannot tell a canceled download from a finished one, so the answer is never `null`; a download
+ * that cannot start rejects (spec `export`).
+ */
+async function saveExport(
+	file: Pick<HostFile, 'name' | 'bytes'>,
+	format: 'svg' | 'png',
+): Promise<SavedFile> {
+	return download(file, EXPORT_TYPES[format])
 }
