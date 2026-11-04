@@ -1,9 +1,25 @@
+import { execFileSync } from 'node:child_process'
 import type { ElectronApplication } from '@playwright/test'
 import { closeWindow, expect, test, titleOf } from './helpers/session'
 
 /** The label of the first menu of the application menu. */
 function firstMenuLabel(app: ElectronApplication): Promise<string | undefined> {
 	return app.evaluate(({ Menu }) => Menu.getApplicationMenu()?.items[0]?.label)
+}
+
+/**
+ * The name LaunchServices knows the running application by: the one the Dock, the application
+ * switcher and Activity Monitor show. Empty while the application is not registered yet.
+ */
+function systemName(pid: number): string {
+	try {
+		const asn = execFileSync('lsappinfo', ['find', `pid=${pid}`], { encoding: 'utf8' }).trim()
+		if (!asn) return ''
+		const info = execFileSync('lsappinfo', ['info', '-only', 'name', asn], { encoding: 'utf8' })
+		return /"LSDisplayName"="([^"]*)"/.exec(info)?.[1] ?? ''
+	} catch {
+		return ''
+	}
 }
 
 test.describe('The application is called TimeToUnfix', () => {
@@ -27,5 +43,12 @@ test.describe('The application is called TimeToUnfix', () => {
 		await closeWindow(s.app, s.page)
 		await expect.poll(() => s.app.windows()).toHaveLength(0)
 		expect(await firstMenuLabel(s.app)).toBe('TimeToUnfix')
+	})
+
+	test('macOS: the system names the development launch TimeToUnfix', async ({ start }) => {
+		test.skip(process.platform !== 'darwin', 'the system names a bundle on macOS only')
+		const s = await start()
+		const pid = s.app.process().pid as number
+		await expect.poll(() => systemName(pid), { timeout: 10_000 }).toBe('TimeToUnfix')
 	})
 })
