@@ -367,9 +367,76 @@ pub struct Document {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub language: Option<String>,
+    /// The choices of the Export dialog (spec `export` and `document-file`, design D9). Written
+    /// only once the user confirmed the dialog with a value that differs from the one it started
+    /// with, so that a document that never recorded a choice is written exactly as before and the
+    /// format version stays 1. Anything that is not four members of the right kind and value reads
+    /// as no choice, with no error: the file is not refused.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "lenient_export"
+    )]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub export: Option<ExportSettings>,
     /// Written to and read from the manifest of the file, never the document JSON.
     #[serde(skip)]
     pub meta: Meta,
+}
+
+/// The file format of an export (spec `export`): an SVG file or a PNG file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "lowercase")]
+pub enum ExportFormat {
+    Svg,
+    Png,
+}
+
+/// The four choices of the Export dialog, as the document records them (spec `export` and
+/// `document-file`, design D9). All four are always written, whatever the format: the scale of an
+/// SVG is kept. The scale is one of 1, 2 and 4; any other number is not a choice. The model holds
+/// data and no label.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct ExportSettings {
+    pub format: ExportFormat,
+    #[serde(deserialize_with = "export_scale")]
+    pub scale: u8,
+    pub background: bool,
+    pub grid: bool,
+}
+
+impl ExportSettings {
+    /// The scales a PNG can be made at.
+    pub const SCALES: [u8; 3] = [1, 2, 4];
+}
+
+fn export_scale<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u8, D::Error> {
+    let scale = u8::deserialize(d)?;
+    if ExportSettings::SCALES.contains(&scale) {
+        Ok(scale)
+    } else {
+        Err(serde::de::Error::custom("a scale is 1, 2 or 4"))
+    }
+}
+
+/// Reads the `export` field leniently (spec `document-file`): a value that is not four members of
+/// the right kind and value is no choice, and the file is not refused.
+fn lenient_export<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<Option<ExportSettings>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Read {
+        Choice(ExportSettings),
+        Other(serde::de::IgnoredAny),
+    }
+    Ok(match Option::<Read>::deserialize(d)? {
+        Some(Read::Choice(choice)) => Some(choice),
+        _ => None,
+    })
 }
 
 /// The properties of a document as the page shows them (spec `document-properties`, design D1):
@@ -675,6 +742,106 @@ mod tests {
         // Which codes are languages is a rule of `board-core`; the model holds the string.
         let doc: Document = serde_json::from_str(r#"{"shapes":[],"language":"de"}"#).unwrap();
         assert_eq!(doc.language.as_deref(), Some("de"));
+    }
+
+    // ---------------------------------------------------- the export choices (export, document-file)
+
+    fn choice() -> ExportSettings {
+        ExportSettings {
+            format: ExportFormat::Png,
+            scale: 4,
+            background: false,
+            grid: true,
+        }
+    }
+
+    #[test]
+    fn a_document_records_no_export_choice_by_default_and_writes_no_field() {
+        let doc: Document = serde_json::from_str(r#"{"shapes":[]}"#).unwrap();
+        assert_eq!(doc.export, None);
+        assert_eq!(Document::default().export, None);
+        let json = serde_json::to_string(&doc).unwrap();
+        assert!(!json.contains("export"), "{json}");
+    }
+
+    #[test]
+    fn an_export_choice_writes_four_members_and_reads_back_equal() {
+        let doc = Document {
+            export: Some(choice()),
+            ..Document::default()
+        };
+        let json = serde_json::to_string(&doc).unwrap();
+        assert!(
+            json.contains(r#""export":{"format":"png","scale":4,"background":false,"grid":true}"#),
+            "{json}"
+        );
+        let back: Document = serde_json::from_str(&json).unwrap();
+        assert_eq!(back, doc);
+        // The scale of an SVG is kept as well.
+        let svg = ExportSettings {
+            format: ExportFormat::Svg,
+            scale: 2,
+            background: true,
+            grid: false,
+        };
+        let doc = Document {
+            export: Some(svg),
+            ..Document::default()
+        };
+        let json = serde_json::to_string(&doc).unwrap();
+        assert!(json.contains(r#""format":"svg","scale":2"#), "{json}");
+    }
+
+    #[test]
+    fn the_export_choice_reads_after_the_language() {
+        let doc = Document {
+            language: Some("en".to_owned()),
+            export: Some(choice()),
+            ..Document::default()
+        };
+        let json = serde_json::to_string(&doc).unwrap();
+        assert!(
+            json.find("\"language\"") < json.find("\"export\""),
+            "{json}"
+        );
+    }
+
+    #[test]
+    fn an_export_choice_the_application_does_not_know_reads_as_none() {
+        for field in [
+            r#"{"format":"pdf","scale":2,"background":true,"grid":false}"#,
+            r#"{"format":"png","scale":3,"background":true,"grid":false}"#,
+            r#"{"format":"png","scale":2.5,"background":true,"grid":false}"#,
+            r#"{"format":"png","scale":2,"background":true}"#,
+            r#"{"scale":2,"background":true,"grid":false}"#,
+            r#"{"format":"png","scale":"2","background":true,"grid":false}"#,
+            r#"{"format":"png","scale":2,"background":"yes","grid":false}"#,
+            r#"{"format":"png","scale":2,"background":true,"grid":0}"#,
+            r#"{"format":7,"scale":2,"background":true,"grid":false}"#,
+            r#"5"#,
+            r#""png""#,
+            r#"[1,2]"#,
+            r#"null"#,
+            r#"true"#,
+            r#"{}"#,
+        ] {
+            let text = format!(r#"{{"shapes":[],"export":{field}}}"#);
+            let doc: Document = serde_json::from_str(&text)
+                .unwrap_or_else(|e| panic!("{field} must not be refused: {e}"));
+            assert_eq!(doc.export, None, "{field}");
+            let json = serde_json::to_string(&doc).unwrap();
+            assert!(!json.contains("export"), "{field}: {json}");
+        }
+    }
+
+    #[test]
+    fn an_older_document_reads_unchanged_with_the_export_field_added() {
+        let doc: Document = serde_json::from_str(
+            r#"{"shapes":[],"settings":{"nonOverlap":true},"nextId":3,"assets":[]}"#,
+        )
+        .unwrap();
+        assert_eq!(doc.export, None);
+        assert_eq!(doc.next_id, 3);
     }
 
     #[test]

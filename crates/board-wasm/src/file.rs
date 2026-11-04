@@ -873,6 +873,77 @@ mod tests {
         assert!(!document_text(&again).contains("language"));
     }
 
+    // ------------------------------------------------------------ the export choices (export, document-file)
+
+    fn with_export_choice(e: &mut Editor) {
+        e.handle(board_core::Input::SetExport {
+            settings: Some(board_core::ExportSettings {
+                format: board_core::ExportFormat::Png,
+                scale: 4,
+                background: false,
+                grid: true,
+            }),
+            t: 0.0,
+        });
+    }
+
+    #[test]
+    fn the_export_choices_survive_a_save_and_an_open() {
+        let mut e = busy();
+        with_export_choice(&mut e);
+        let file = saved(&mut e, T1);
+        let text = document_text(&file);
+        assert!(text.contains(r#""export""#), "{text}");
+        let mut fresh = Editor::new();
+        open_bytes(&mut fresh, &file).expect("opens");
+        assert_eq!(fresh.document().export, e.document().export);
+        assert!(fresh.document().export.is_some());
+    }
+
+    #[test]
+    fn a_document_without_a_choice_writes_no_export_field() {
+        let mut e = busy();
+        let file = saved(&mut e, T1);
+        assert!(!document_text(&file).contains("export"));
+        let mut fresh = Editor::new();
+        open_bytes(&mut fresh, &file).expect("opens");
+        assert_eq!(fresh.document().export, None);
+    }
+
+    #[test]
+    fn a_choice_the_application_does_not_know_opens_as_no_choice() {
+        for bad in [
+            serde_json::json!({ "format": "pdf", "scale": 3, "background": true, "grid": false }),
+            serde_json::json!(5),
+        ] {
+            let mut e = busy();
+            let file = saved(&mut e, T1);
+            let file = rewritten(&file, |parts| {
+                let mut document: serde_json::Value =
+                    serde_json::from_slice(&parts["document.json"]).unwrap();
+                document["export"] = bad.clone();
+                parts.insert(
+                    "document.json".to_owned(),
+                    serde_json::to_vec(&document).unwrap(),
+                );
+            });
+            let mut fresh = Editor::new();
+            open_bytes(&mut fresh, &file).expect("the file is not refused");
+            assert_eq!(fresh.document().export, None);
+            let again = saved(&mut fresh, T1);
+            assert!(!document_text(&again).contains("export"));
+        }
+    }
+
+    #[test]
+    fn two_saves_of_a_document_with_a_choice_are_identical() {
+        let mut e = busy();
+        let before = e.undo_count();
+        with_export_choice(&mut e);
+        assert_eq!(e.undo_count(), before, "the choice is no undo step");
+        assert_eq!(saved(&mut e, T1), saved(&mut e, T1));
+    }
+
     // ------------------------------------------------------------ helpers over the archive
     fn created_at(file: &[u8]) -> String {
         let mut archive = zip::ZipArchive::new(std::io::Cursor::new(file)).unwrap();

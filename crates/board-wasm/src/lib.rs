@@ -4,8 +4,8 @@
 mod file;
 
 use board_core::{
-    Camera, Definitions, Delta, Document, DocumentProperties, Editor, Fragment, HistoryCounts,
-    Input, LegendRow, Pt, RichText, richtext,
+    Camera, Definitions, Delta, Document, DocumentProperties, Editor, ExportSettings, Fragment,
+    HistoryCounts, Input, LegendRow, Pt, RichText, richtext,
 };
 use board_file::OpenError;
 use board_file::image::{self, ImageError};
@@ -281,6 +281,17 @@ impl Board {
         self.editor.document().language.clone()
     }
 
+    /// The choices of the Export dialog the document records (`export`, `document-file`), or
+    /// nothing when it records none: the dialog then starts from its defaults. No new state and no
+    /// copy kept: the page reads it when it opens the dialog.
+    pub fn export_settings(&self) -> Result<Option<Ts<ExportSettings>>, JsError> {
+        self.editor
+            .export_settings()
+            .map(|s| s.into_ts())
+            .transpose()
+            .map_err(JsError::from)
+    }
+
     /// The three properties of the dialog (spec `document-properties`, design D1): the title and
     /// the author of the manifest and the description of the document. No new state and no copy
     /// kept: the page reads them when it opens the dialog.
@@ -330,6 +341,23 @@ impl Board {
 mod tests {
     use super::*;
     use board_model::Settings;
+
+    #[test]
+    fn the_page_reads_the_export_choices_of_the_document_or_nothing() {
+        let mut board = Board::new();
+        assert_eq!(board.editor.export_settings(), None);
+        let choice = ExportSettings {
+            format: board_model::ExportFormat::Svg,
+            scale: 2,
+            background: true,
+            grid: false,
+        };
+        board.editor.seed(Document {
+            export: Some(choice),
+            ..Document::default()
+        });
+        assert_eq!(board.editor.export_settings(), Some(choice));
+    }
 
     #[test]
     fn the_page_reads_the_language_of_the_document_or_nothing() {

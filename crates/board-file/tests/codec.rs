@@ -5,7 +5,9 @@ use std::collections::BTreeMap;
 use std::io::{Cursor, Read, Write};
 
 use board_file::{EncodeError, FORMAT_VERSION, OpenError, decode, encode};
-use board_model::{AssetRef, Document, KindId, Meta, Settings, Shape, ShapeId};
+use board_model::{
+    AssetRef, Document, ExportFormat, ExportSettings, KindId, Meta, Settings, Shape, ShapeId,
+};
 use sha2::{Digest, Sha256};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, DateTime, ZipArchive, ZipWriter};
@@ -650,6 +652,98 @@ fn a_language_the_application_does_not_know_is_not_a_broken_file() {
 #[test]
 fn two_saves_of_a_document_with_a_language_at_the_same_time_are_identical() {
     let doc = with_language();
+    assert_eq!(save(&doc), save(&doc.clone()));
+}
+
+// ---------------------------------------------------------------- the export choices (export)
+
+fn with_export() -> Document {
+    let mut doc = sample();
+    doc.export = Some(ExportSettings {
+        format: ExportFormat::Png,
+        scale: 4,
+        background: false,
+        grid: true,
+    });
+    doc
+}
+
+#[test]
+fn the_export_choices_are_written_with_four_members_and_read_back() {
+    let doc = with_export();
+    let file = save(&doc);
+    let json: serde_json::Value = serde_json::from_slice(&entry(&file, "document.json")).unwrap();
+    assert_eq!(
+        json["export"],
+        serde_json::json!({ "format": "png", "scale": 4, "background": false, "grid": true })
+    );
+    assert_eq!(decode(&file).unwrap().document.export, doc.export);
+    // No shape holds a word of it, and the version stays 1.
+    assert!(
+        json["shapes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|s| s.get("export").is_none())
+    );
+    assert_eq!(manifest(&file)["formatVersion"], 1);
+}
+
+#[test]
+fn the_scale_of_an_svg_is_kept() {
+    let mut doc = sample();
+    doc.export = Some(ExportSettings {
+        format: ExportFormat::Svg,
+        scale: 2,
+        background: false,
+        grid: false,
+    });
+    let json: serde_json::Value =
+        serde_json::from_slice(&entry(&save(&doc), "document.json")).unwrap();
+    assert_eq!(json["export"]["format"], "svg");
+    assert_eq!(json["export"]["scale"], 2);
+    assert_eq!(json["export"]["background"], false);
+    assert!(json["export"].get("grid").is_some());
+}
+
+#[test]
+fn a_document_without_a_choice_writes_no_export_field_and_the_bytes_of_before() {
+    let plain = save(&sample());
+    let json: serde_json::Value = serde_json::from_slice(&entry(&plain, "document.json")).unwrap();
+    assert!(json.get("export").is_none(), "{json}");
+    assert_eq!(plain, save(&sample()));
+    assert_eq!(manifest(&plain)["formatVersion"], 1);
+}
+
+#[test]
+fn a_value_the_application_does_not_know_reads_as_no_choice_and_is_not_written_again() {
+    for field in [
+        r#"{"format":"pdf","scale":3,"background":true,"grid":false}"#,
+        r#"{"format":"png","scale":3,"background":true,"grid":false}"#,
+        r#"{"format":"png","scale":2,"background":true}"#,
+        r#"{"format":"png","scale":2,"background":"yes","grid":false}"#,
+        r#"5"#,
+        r#"[]"#,
+        r#"null"#,
+    ] {
+        let json = format!(r#"{{"shapes":[],"export":{field}}}"#);
+        let file = archive(&[
+            ("manifest.json", &manifest_json(1)),
+            ("document.json", json.as_bytes()),
+            ("README.md", b"# README"),
+        ]);
+        let opened = decode(&file).unwrap_or_else(|e| panic!("{field}: {e:?}"));
+        assert_eq!(opened.document.export, None, "{field}");
+        let again = save(&opened.document);
+        let written: serde_json::Value =
+            serde_json::from_slice(&entry(&again, "document.json")).unwrap();
+        assert!(written.get("export").is_none(), "{field}: {written}");
+    }
+}
+
+#[test]
+fn two_saves_of_a_document_with_export_choices_at_the_same_time_are_identical() {
+    let doc = with_export();
     assert_eq!(save(&doc), save(&doc.clone()));
 }
 

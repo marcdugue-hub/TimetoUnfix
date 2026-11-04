@@ -2,7 +2,7 @@
 //!
 //! Timestamps are data: the core never reads a clock, so a recorded log replays identically.
 
-use board_model::{Fragment, ShapeId};
+use board_model::{ExportSettings, Fragment, ShapeId};
 
 use crate::geometry::Pt;
 use serde::{Deserialize, Serialize};
@@ -172,6 +172,16 @@ pub enum Input {
     /// is ignored, so a page that sent a wrong value could not corrupt a document.
     #[serde(rename_all = "camelCase")]
     SetDocumentLanguage { language: String, t: f64 },
+    /// The choices of the Export dialog (spec `export` and `document-file`, design D9): the four
+    /// values the document records, or `None` to record none. A setting of the document like the
+    /// language: it records no history entry, clears no redo stack, changes no shape, selection or
+    /// camera, and does not mark the document as modified by itself.
+    #[serde(rename_all = "camelCase")]
+    SetExport {
+        #[serde(default)]
+        settings: Option<ExportSettings>,
+        t: f64,
+    },
     /// Arms the creation tool for a kind, or disarms it with `None`. Session state like the
     /// selection: it travels in the log so that replay reproduces it, and is never an undo step.
     #[serde(rename_all = "camelCase")]

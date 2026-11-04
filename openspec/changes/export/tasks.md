@@ -4,11 +4,11 @@ Test names are `<Requirement> › <Scenario>` exactly as in the specs of this ch
 
 ## 1. The setting in the model and the file (Rust, `cargo test` first)
 
-- [ ] 1.1 Write failing Rust tests in `crates/board-model/src/lib.rs`: `Document.export` is `None` by default and writes no field; a document with `ExportSettings { format, scale, background, grid }` writes `"export"` with four members and reads back equal; an older document reads unchanged. Run them and see them fail
-- [ ] 1.2 Add `ExportFormat`, `ExportSettings` and `Document.export` (optional, skipped when `None`, `tsify(optional)`) and make the tests pass. Verify `npm run test:core` and that `npm run build:core` regenerates the types
-- [ ] 1.3 Write failing Rust tests in `crates/board-file/tests/codec.rs` and `crates/board-wasm/src/file.rs` for "The export choices travel in the file": the four members are written; a document without a choice writes no field; a format `pdf`, a scale 3, a missing member, a member of the wrong type and a field that is not an object read as no choice, with no error and no field at the next save; two saves are byte for byte identical; the manifest version stays 1. Run them and see them fail
-- [ ] 1.4 Make `encode` and `decode` handle the field (lenient read) and make the tests pass. Verify `npm run test:core` and `npm run lint:rust`
-- [ ] 1.5 Write failing Rust tests in `crates/board-core` for `Input::SetExport` (sets and clears the choice, adds no history entry, changes no shape, selection or camera, is deterministic) and for the query of the choice; implement them with the binding in `crates/board-wasm`; keep `tests/layering.rs` and `tests/determinism.rs` green. Verify `npm run test:core`
+- [x] 1.1 Write failing Rust tests in `crates/board-model/src/lib.rs`: `Document.export` is `None` by default and writes no field; a document with `ExportSettings { format, scale, background, grid }` writes `"export"` with four members and reads back equal; an older document reads unchanged. Run them and see them fail
+- [x] 1.2 Add `ExportFormat`, `ExportSettings` and `Document.export` (optional, skipped when `None`, `tsify(optional)`) and make the tests pass. Verify `npm run test:core` and that `npm run build:core` regenerates the types
+- [x] 1.3 Write failing Rust tests in `crates/board-file/tests/codec.rs` and `crates/board-wasm/src/file.rs` for "The export choices travel in the file": the four members are written; a document without a choice writes no field; a format `pdf`, a scale 3, a missing member, a member of the wrong type and a field that is not an object read as no choice, with no error and no field at the next save; two saves are byte for byte identical; the manifest version stays 1. Run them and see them fail
+- [x] 1.4 Make `encode` and `decode` handle the field (lenient read) and make the tests pass. Verify `npm run test:core` and `npm run lint:rust`
+- [x] 1.5 Write failing Rust tests in `crates/board-core` for `Input::SetExport` (sets and clears the choice, adds no history entry, changes no shape, selection or camera, is deterministic) and for the query of the choice; implement them with the binding in `crates/board-wasm`; keep `tests/layering.rs` and `tests/determinism.rs` green. Verify `npm run test:core`
 
 ## 2. Pure pieces of the page (Vitest first)
 
