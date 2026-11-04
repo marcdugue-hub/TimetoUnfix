@@ -36,8 +36,8 @@ describe('The package declares the .ttufx type', () => {
 	it('declares the extension with a name and a description', () => {
 		const associations = block(CONFIG, 'fileAssociations')
 		expect(value(associations, 'ext')).toBe('ttufx')
-		expect(value(associations, 'name')).toBe('unFIX board document')
-		expect(value(associations, 'description')).toBe('unFIX board document')
+		expect(value(associations, 'name')).toBe('TimeToUnfix document')
+		expect(value(associations, 'description')).toBe('TimeToUnfix document')
 	})
 
 	it('declares the role of an editor and the mime type of Linux', () => {
