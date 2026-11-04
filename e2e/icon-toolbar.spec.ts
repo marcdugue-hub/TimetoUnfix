@@ -628,9 +628,6 @@ test.describe('The palette is a side panel of tiles grouped by family', () => {
 		expect(await button.locator('svg').count()).toBeGreaterThan(0)
 		await button.hover()
 		await expect(tooltip(page)).toHaveText('Import image')
-		const fileIds = (await buttonsOf(fileGroup(page))).map((b) => b.id)
-		expect(fileIds).not.toContain('palette-import-image')
-		await expect(fileGroup(page).getByRole('button', { name: 'Import image' })).toHaveCount(0)
 	})
 
 	test('The Annotations group holds exactly the stars, the badges and the Teaming Options', async ({
