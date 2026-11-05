@@ -1006,19 +1006,101 @@ test.describe('Selecting one avatar shows its toolbar', () => {
 	})
 })
 
-test.describe('The face is chosen in a grid of every smiley', () => {
+test.describe('The face is chosen in a grid with a People tab and an AI tab', () => {
 	const grid = (page: Page) => page.getByTestId('avatar-face-palette')
 	const faceButtons = (page: Page) => page.locator('button[data-testid^="avatar-face-"]')
+	const peopleTab = (page: Page) => page.getByTestId('avatar-tab-people')
+	const aiTab = (page: Page) => page.getByTestId('avatar-tab-ai')
+	const ROBOTS = Array.from({ length: 12 }, (_, i) => `robot-${String(i + 1).padStart(2, '0')}`)
+	const faceIds = (page: Page) =>
+		faceButtons(page).evaluateAll((nodes) =>
+			nodes.map((n) => (n.getAttribute('data-testid') ?? '').replace('avatar-face-', '')),
+		)
 
 	test('The grid lists every smiley', async ({ page }) => {
 		await makeAvatar(page)
 		await page.getByTestId('avatar-face').click()
 		await expect(grid(page)).toBeVisible()
-		await expect(faceButtons(page)).toHaveCount(125)
+		await expect(peopleTab(page)).toHaveAttribute('aria-selected', 'true')
+		await expect(aiTab(page)).toHaveAttribute('aria-selected', 'false')
+		await expect(faceButtons(page)).toHaveCount(124)
+		expect(await faceIds(page)).not.toContain('robot')
 		const labels = await faceButtons(page).evaluateAll((nodes) =>
 			nodes.map((n) => n.getAttribute('aria-label')),
 		)
 		expect(labels.every((l) => (l ?? '').trim() !== '')).toBe(true)
+	})
+
+	test('The AI tab lists the robots', async ({ page }) => {
+		await makeAvatar(page)
+		await page.getByTestId('avatar-face').click()
+		await aiTab(page).click()
+		await expect(aiTab(page)).toHaveAttribute('aria-selected', 'true')
+		await expect(peopleTab(page)).toHaveAttribute('aria-selected', 'false')
+		await expect(faceButtons(page)).toHaveCount(13)
+		expect((await faceIds(page)).sort()).toEqual([...ROBOTS, 'robot'].sort())
+		const labels = await faceButtons(page).evaluateAll((nodes) =>
+			nodes.map((n) => n.getAttribute('aria-label')),
+		)
+		expect(labels.every((l) => (l ?? '').trim() !== '')).toBe(true)
+	})
+
+	test('The grid opens on the tab of the current face', async ({ page }) => {
+		await seedAvatars(page, avatar('V', 600, 300, { face: 'robot-05' }))
+		await selectByClick(page, 'V')
+		await page.getByTestId('avatar-face').click()
+		await expect(aiTab(page)).toHaveAttribute('aria-selected', 'true')
+		const pressed = await grid(page)
+			.locator('button[aria-pressed="true"]')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
+		expect(pressed).toEqual(['avatar-face-robot-05'])
+	})
+
+	test('A robot is chosen on a smiley avatar', async ({ page }) => {
+		const id = await makeAvatar(page)
+		await page.getByTestId('avatar-role').click()
+		await page.getByTestId('avatar-face').click()
+		await aiTab(page).click()
+		await page.getByTestId('avatar-face-robot-07').click()
+		await expect(page.getByTestId(`shape-${id}`)).toHaveAttribute('data-face', 'robot-07')
+		expect((await readShape(page, id)).avatar).toEqual({ face: 'robot-07', lead: true })
+		await expect(grid(page)).toHaveCount(0)
+		expect(await selectedIds(page)).toEqual([id])
+	})
+
+	test('A smiley is chosen on a robot avatar', async ({ page }) => {
+		const id = await make(page, 'avatarRobot', HERE)
+		await page.getByTestId('avatar-role').click()
+		await page.getByTestId('avatar-face').click()
+		await peopleTab(page).click()
+		await page.getByTestId('avatar-face-alien').click()
+		await expect(page.getByTestId(`shape-${id}`)).toHaveAttribute('data-face', 'alien')
+		expect((await readShape(page, id)).avatar).toEqual({ face: 'alien', lead: true })
+		await expect(grid(page)).toHaveCount(0)
+	})
+
+	test('Changing the tab changes nothing', async ({ page }) => {
+		const id = await makeAvatar(page)
+		const steps = (await readHistory(page)).undo
+		await page.getByTestId('avatar-face').click()
+		await aiTab(page).click()
+		await peopleTab(page).click()
+		expect((await readShape(page, id)).avatar?.face).toBe('grinning-face')
+		expect((await readHistory(page)).undo).toBe(steps)
+		await pressEscape(page)
+		await expect(grid(page)).toHaveCount(0)
+		expect((await readShape(page, id)).avatar?.face).toBe('grinning-face')
+		await undo(page)
+		expect((await readShapes(page)).find((s) => s.id === id)).toBeUndefined()
+	})
+
+	test('The palette keeps its width on both tabs', async ({ page }) => {
+		await makeAvatar(page)
+		await page.getByTestId('avatar-face').click()
+		const width = async () => (await grid(page).boundingBox())?.width
+		const people = await width()
+		await aiTab(page).click()
+		expect(await width()).toBe(people)
 	})
 
 	test('Choosing a face changes the avatar', async ({ page }) => {
@@ -1048,6 +1130,10 @@ test.describe('The face is chosen in a grid of every smiley', () => {
 		await button.click()
 		await page.getByTestId('avatar-face-alien').click()
 		await expect(button.locator('[data-glyph="alien"]')).toHaveCount(1)
+		await button.click()
+		await aiTab(page).click()
+		await page.getByTestId('avatar-face-robot-03').click()
+		await expect(button.locator('[data-glyph="robot-03"]')).toHaveCount(1)
 	})
 
 	test('Choosing the same face adds no step', async ({ page }) => {
@@ -1093,6 +1179,29 @@ test.describe('The face is chosen in a grid of every smiley', () => {
 		await expect(page.getByTestId('avatar-face-alien')).toBeFocused()
 		await page.keyboard.press('Enter')
 		expect((await readShape(page, id)).avatar?.face).toBe('alien')
+		await expect(grid(page)).toHaveCount(0)
+	})
+
+	test('A robot is chosen with the keyboard', async ({ page }) => {
+		const id = await makeAvatar(page)
+		await page.getByTestId('avatar-face').click()
+		const tabUntil = async (testId: string) => {
+			for (let i = 0; i < 140; i++) {
+				const focused = await page.evaluate(() =>
+					document.activeElement?.getAttribute('data-testid'),
+				)
+				if (focused === testId) return
+				await page.keyboard.press('Tab')
+			}
+		}
+		await tabUntil('avatar-tab-ai')
+		await expect(aiTab(page)).toBeFocused()
+		await page.keyboard.press('Enter')
+		await expect(aiTab(page)).toHaveAttribute('aria-selected', 'true')
+		await tabUntil('avatar-face-robot-02')
+		await expect(page.getByTestId('avatar-face-robot-02')).toBeFocused()
+		await page.keyboard.press('Enter')
+		expect((await readShape(page, id)).avatar?.face).toBe('robot-02')
 		await expect(grid(page)).toHaveCount(0)
 	})
 
@@ -1341,14 +1450,54 @@ test.describe('The avatar controls and the face names are translated', () => {
 			const page = await openIn(browser, locale)
 			await makeAvatar(page)
 			await page.getByTestId('avatar-face').click()
-			const names = await page
-				.locator('button[data-testid^="avatar-face-"]')
-				.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label') ?? ''))
-			expect(names).toHaveLength(125)
+			const read = () =>
+				page
+					.locator('button[data-testid^="avatar-face-"]')
+					.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label') ?? ''))
+			const people = await read()
+			await page.getByTestId('avatar-tab-ai').click()
+			const ai = await read()
+			expect(people).toHaveLength(124)
+			expect(ai).toHaveLength(13)
+			const names = [...people, ...ai]
 			expect(names.every((n) => n.trim() !== '')).toBe(true)
-			expect(new Set(names).size).toBe(125)
+			expect(new Set(names).size).toBe(137)
 			await page.context().close()
 		}
+	})
+
+	test('The tabs follow the language', async ({ browser }) => {
+		const page = await openIn(browser, 'en-US')
+		await makeAvatar(page)
+		await page.getByTestId('avatar-face').click()
+		await expect(page.getByTestId('avatar-tab-people')).toHaveText('People')
+		await expect(page.getByTestId('avatar-tab-ai')).toHaveText('AI')
+		await page.getByTestId('avatar-tab-ai').click()
+		await chooseLanguage(page, 'fr')
+		await expect(page.getByTestId('avatar-face-palette')).toBeVisible()
+		await expect(page.getByTestId('avatar-tab-people')).toHaveText('Humain')
+		await expect(page.getByTestId('avatar-tab-ai')).toHaveText('IA')
+		await expect(page.getByTestId('avatar-tab-ai')).toHaveAttribute('aria-selected', 'true')
+		await page.context().close()
+	})
+
+	test('The robot faces follow the language', async ({ browser }) => {
+		const page = await openIn(browser, 'en-US')
+		await makeAvatar(page)
+		await page.getByTestId('avatar-face').click()
+		await page.getByTestId('avatar-tab-ai').click()
+		await expect(page.getByTestId('avatar-face-robot-01')).toHaveAttribute(
+			'aria-label',
+			'Antenna robot',
+		)
+		await chooseLanguage(page, 'fr')
+		await expect(page.getByTestId('avatar-face-palette')).toBeVisible()
+		await expect(page.getByTestId('avatar-face-robot-01')).toHaveAttribute(
+			'aria-label',
+			'Robot à antenne',
+		)
+		await expect(page.locator('button[data-testid^="avatar-face-"]')).toHaveCount(13)
+		await page.context().close()
 	})
 
 	test('The stored face does not depend on the language', async ({ browser }) => {
