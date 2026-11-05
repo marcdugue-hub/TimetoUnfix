@@ -20,6 +20,7 @@ import {
 	pressedTools,
 	readDocument,
 	readGuides,
+	readHistory,
 	readShape,
 	readShapes,
 	readTtufx,
@@ -619,6 +620,72 @@ test.describe('The Display group is one button that unfolds a panel of the behav
 		// The next Tab reaches the first switch of the panel.
 		await page.keyboard.press('Tab')
 		await expect(baseSwitch(page)).toBeFocused()
+	})
+
+	test('The panel folds when the pointer leaves', async ({ page }) => {
+		await behaviorButton(page).hover()
+		await expect(behaviorButton(page)).toHaveAttribute('aria-expanded', 'true')
+		const left = Date.now()
+		await page.mouse.move(700, 500)
+		// Still shown at once: the delay is about 300 ms, so that the pointer can travel.
+		if (Date.now() - left < 200) {
+			await expect(behaviorButton(page)).toHaveAttribute('aria-expanded', 'true')
+		}
+		await expect(behaviorButton(page)).toHaveAttribute('aria-expanded', 'false')
+		expect(Date.now() - left).toBeGreaterThanOrEqual(250)
+		await expect(behaviorPanel(page)).toBeHidden()
+	})
+
+	test('The pointer can travel from the button to the panel', async ({ page }) => {
+		await behaviorButton(page).hover()
+		await expect(behaviorPanel(page)).toBeVisible()
+		const from = await behaviorButton(page).boundingBox()
+		const to = await gridToggle(page).boundingBox()
+		if (!from || !to) throw new Error('the button or the panel is not drawn')
+		// In small steps, across the gap between the button and the switch.
+		await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+		await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 25 })
+		await expect(gridToggle(page)).toBeVisible()
+		// Rest on the switch for longer than the delay: the panel is still unfolded.
+		await page.waitForTimeout(500)
+		await expect(behaviorButton(page)).toHaveAttribute('aria-expanded', 'true')
+		await expect(behaviorPanel(page)).toBeVisible()
+	})
+
+	test('Escape folds the panel', async ({ page }) => {
+		await openBehaviorPanel(page)
+		await gridToggle(page).focus()
+		const document = await readDocument(page)
+		const history = await readHistory(page)
+		await page.keyboard.press('Escape')
+		await expect(behaviorPanel(page)).toBeHidden()
+		await expect(behaviorButton(page)).toBeFocused()
+		// The focus on the button does not unfold it again.
+		await page.waitForTimeout(300)
+		await expect(behaviorButton(page)).toHaveAttribute('aria-expanded', 'false')
+		expect(await readDocument(page)).toEqual(document)
+		expect(await readHistory(page)).toEqual(history)
+	})
+
+	test('Moving the focus away folds the panel', async ({ page }) => {
+		await openBehaviorPanel(page)
+		await guidesSwitch(page).focus()
+		await page.keyboard.press('Tab')
+		await expect(behaviorButton(page)).toHaveAttribute('aria-expanded', 'false')
+		await expect(behaviorPanel(page)).toBeHidden()
+		// The focus left the settings button and the panel: it is on the control that follows.
+		const inside = await page.evaluate(
+			() => document.activeElement?.closest('.behavior-menu') !== null,
+		)
+		expect(inside).toBe(false)
+	})
+
+	test('A press outside folds the panel', async ({ page }) => {
+		await openBehaviorPanel(page)
+		await expect(behaviorPanel(page)).toBeVisible()
+		await page.mouse.click(700, 500)
+		await expect(behaviorButton(page)).toHaveAttribute('aria-expanded', 'false')
+		await expect(behaviorPanel(page)).toBeHidden()
 	})
 })
 
