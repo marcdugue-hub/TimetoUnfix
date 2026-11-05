@@ -80,12 +80,7 @@ describe('The palette groups', () => {
 		expect(keys('forum')).toHaveLength(10)
 		expect(keys('crew')).toHaveLength(7)
 		expect(keys('facilitation')).toEqual(['postIt', 'text'])
-		expect(keys('person')).toEqual([
-			'avatar',
-			'avatarSlightlySmiling',
-			'avatarSmiling',
-			'avatarLead',
-		])
+		expect(keys('person')).toEqual(['avatar', 'avatarSlightlySmiling', 'avatarRobot', 'avatarLead'])
 		expect(keys('annotation')).toEqual(['starMaintenance', 'lifecycleBadge', 'teamSteady'])
 		// 28 shape tiles in all, and no hidden or legacy kind among them.
 		const tiles = groups.flatMap((g) => g.tiles)

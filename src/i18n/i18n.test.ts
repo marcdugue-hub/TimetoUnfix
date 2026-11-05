@@ -276,13 +276,13 @@ describe('Dictionaries', () => {
 		expect(avatars.map((d) => dictionaries.en[d.nameKey as Key])).toEqual([
 			'Avatar',
 			'Slightly smiling avatar',
-			'Smiling avatar',
+			'Robot avatar',
 			'Lead avatar',
 		])
 		expect(avatars.map((d) => dictionaries.fr[d.nameKey as Key])).toEqual([
 			'Avatar',
 			'Avatar légèrement souriant',
-			'Avatar souriant',
+			'Avatar robot',
 			'Avatar Lead',
 		])
 	})
