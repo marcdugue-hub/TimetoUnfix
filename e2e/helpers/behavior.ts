@@ -13,6 +13,8 @@ export async function openBehaviorPanel(page: Page): Promise<void> {
 	const button = page.getByTestId('behavior-button')
 	if ((await button.count()) === 0) return
 	if ((await button.getAttribute('aria-expanded')) === 'true') return
+	// A button that already has the focus (after Escape) takes no focus event: blur it first.
+	await button.blur()
 	await button.focus()
 	await expect(button).toHaveAttribute('aria-expanded', 'true')
 }
