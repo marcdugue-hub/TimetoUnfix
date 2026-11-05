@@ -21,6 +21,7 @@ import {
 	propertiesDescription,
 	propertiesDialog,
 	propertiesFormat,
+	propertiesLanguage,
 	propertiesLinkInput,
 	propertiesTitle,
 	readCamera,
@@ -387,5 +388,37 @@ test.describe('The window title shows the title of the document', () => {
 		await expect(opened).toHaveTitle('Plan 2027 - TimeToUnfix')
 		// The page where the file was opened keeps its own title.
 		await expect(page).toHaveTitle('TimeToUnfix')
+	})
+})
+
+test.describe('The Properties dialog sets the language of the document', () => {
+	test('The selector offers the two languages', async ({ page }) => {
+		await openProperties(page)
+		const selector = propertiesLanguage(page)
+		await expect(selector).toBeVisible()
+		await expect(selector.locator('option')).toHaveText(['English', 'Français'])
+	})
+
+	test('The selector shows the language of the window', async ({ page }) => {
+		// A file that records French, opened on a host whose locale is English.
+		const opened = await openFile(
+			page,
+			buildTtufx({ document: { shapes: [], language: 'fr' } }),
+			'plan.ttufx',
+		)
+		await openProperties(opened)
+		await expect(propertiesLanguage(opened)).toHaveValue('fr')
+		await expect(propertiesLanguage(opened).locator('option:checked')).toHaveText('Français')
+	})
+
+	test.describe('with a French locale', () => {
+		test.use({ locale: 'fr-FR' })
+
+		test('A window without a language shows the host language', async ({ page }) => {
+			await openProperties(page)
+			await expect(propertiesLanguage(page)).toHaveValue('fr')
+			await expect(propertiesLanguage(page).locator('option:checked')).toHaveText('Français')
+			expect((await readDocument(page)).language).toBeUndefined()
+		})
 	})
 })

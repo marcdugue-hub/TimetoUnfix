@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 import { dictionaries, type Key } from '../src/i18n'
 import {
 	addCard,
+	applyLanguage,
 	avatar,
 	badge,
 	badgeControls,
@@ -49,6 +50,7 @@ import {
 	pressedTools,
 	propertiesAuthor,
 	propertiesDescription,
+	propertiesLanguage,
 	propertiesTitle,
 	readDocument,
 	readShape,
@@ -2082,6 +2084,38 @@ test.describe('The product name is not translated', () => {
 			await expect(page.getByTestId('board')).toHaveAttribute('aria-label', 'unFIX diagram')
 			await chooseLanguage(page, 'fr')
 			await expect(page.getByTestId('board')).toHaveAttribute('aria-label', 'Tableau unFIX')
+		})
+	})
+})
+
+test.describe('The language entries are named in both languages', () => {
+	test.describe('with a French locale', () => {
+		test.use({ locale: 'fr-FR' })
+
+		test('The selector is named in both languages', async ({ page }) => {
+			await openEditor(page)
+			await openProperties(page)
+			await expect(propertiesLanguage(page)).toHaveAccessibleName('Langue')
+			await expect(page.getByTestId('properties-dialog')).toHaveAccessibleName('Propriétés')
+			await pressEscape(page)
+			await applyLanguage(page, 'en')
+			await openProperties(page)
+			await expect(propertiesLanguage(page)).toHaveAccessibleName('Language')
+			await expect(page.getByTestId('properties-dialog')).toHaveAccessibleName('Properties')
+		})
+	})
+
+	test.describe('with an English locale', () => {
+		test.use({ locale: 'en-US' })
+
+		test("The selector's label is visible", async ({ page }) => {
+			await openEditor(page)
+			await openProperties(page)
+			// A visible label tied to the selector, like the labels "Title" and "Author" of their fields.
+			const label = page.locator('label.properties-field', { has: propertiesLanguage(page) })
+			await expect(label.locator('.properties-label')).toBeVisible()
+			await expect(label.locator('.properties-label')).toHaveText('Language')
+			await expect(page.getByLabel('Language', { exact: true })).toHaveCount(1)
 		})
 	})
 })
