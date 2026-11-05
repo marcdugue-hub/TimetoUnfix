@@ -297,6 +297,8 @@ test.describe('Saving is repeatable (language)', () => {
 			const context = await browser.newContext({ locale })
 			const page = await context.newPage()
 			await fresh(page)
+			// Whatever the host, the window of a document that chose nothing speaks English.
+			await expect(page.locator('html')).toHaveAttribute('lang', 'en')
 			await seed(page, { shapes: [] })
 			await createShape(page, 'baseStronglyAligned', { x: 400, y: 300 })
 			expect((await readDocument(page)).language).toBeUndefined()
@@ -325,6 +327,8 @@ test.describe('The language of the document travels in the file', () => {
 		const context = await browser.newContext({ locale: 'fr-FR' })
 		const page = await context.newPage()
 		await fresh(page)
+		// The interface was in English, on a French host.
+		await expect(page.locator('html')).toHaveAttribute('lang', 'en')
 		await seed(page, { shapes: [] })
 		await createShape(page, 'crewBar', { x: 400, y: 300 })
 		const document = readTtufx((await saveFile(page)).bytes).document
@@ -332,23 +336,32 @@ test.describe('The language of the document travels in the file', () => {
 		await context.close()
 	})
 
-	test('An older file opens with no language', async ({ page }) => {
+	test('An older file opens with no language', async ({ browser }) => {
+		const context = await browser.newContext({ locale: 'fr-FR' })
+		const page = await context.newPage()
 		await fresh(page)
 		const opened = await openFile(page, buildTtufx({ document: { shapes: [] } }))
 		await expect(alert(opened)).toHaveCount(0)
 		expect((await readDocument(opened)).language).toBeUndefined()
+		// It reads as English, even on a French host.
+		await expect(opened.locator('html')).toHaveAttribute('lang', 'en')
 		const document = readTtufx((await saveFile(opened)).bytes).document
 		expect(document).not.toHaveProperty('language')
+		await context.close()
 	})
 
-	test('A language the application does not know reads as absent', async ({ page }) => {
+	test('A language the application does not know reads as absent', async ({ browser }) => {
+		const context = await browser.newContext({ locale: 'fr-FR' })
+		const page = await context.newPage()
 		await fresh(page)
 		const opened = await openFile(page, buildTtufx({ document: { shapes: [], language: 'de' } }))
 		await expect(alert(opened)).toHaveCount(0)
 		expect((await readDocument(opened)).language).toBeUndefined()
+		await expect(opened.locator('html')).toHaveAttribute('lang', 'en')
 		// The next save writes no field.
 		const document = readTtufx((await saveFile(opened)).bytes).document
 		expect(document).not.toHaveProperty('language')
+		await context.close()
 	})
 
 	test('The language survives a save and an open', async ({ page }) => {
