@@ -102,6 +102,8 @@ const helpButton = (page: Page) => page.getByTestId('help-button')
 const tooltip = (page: Page) => page.getByRole('tooltip')
 const fileGroup = (page: Page) => page.getByTestId('file-group')
 const displayGroup = (page: Page) => page.getByTestId('display-group')
+const behaviorButton = (page: Page) => page.getByTestId('behavior-button')
+const behaviorPanel = (page: Page) => page.getByTestId('behavior-panel')
 
 /** The buttons of a group, with the test id and the left edge of each, in the order they are drawn. */
 async function buttonsOf(group: Locator) {
@@ -149,8 +151,11 @@ test.describe('The toolbar shows icons, not text', () => {
 		// palette) (change `document-properties`:
 		// Properties joins the File group after Save; change `save-as-button`: Save As sits between
 		// them; change `legend`: the Legend button joins the Facilitation tools group).
-		expect(names).toHaveLength(14 + 28 + 3)
+		// Change `top-bar-tidy`: the seven switches are in the panel of the settings button, which
+		// adds one button (7 + 1 + 7 in the top bar).
+		expect(names).toHaveLength(15 + 28 + 3)
 		expect(names.every((n) => n.trim() !== '')).toBe(true)
+		await expect(behaviorButton(page)).toHaveAttribute('aria-label', 'Behavior settings')
 		await expect(page.getByRole('button', { name: 'New', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Open', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible()
@@ -163,6 +168,8 @@ test.describe('The toolbar shows icons, not text', () => {
 		await expect(page.getByRole('button', { name: 'Help', exact: true })).toBeVisible()
 		await expect(paletteButtons(page)).toHaveCount(28 + 3)
 		expect(await tiles(page).count()).toBe(28)
+		// The seven switches are named once the panel is unfolded.
+		await openBehaviorPanel(page)
 		const switches = page.getByRole('switch')
 		await expect(switches).toHaveCount(7)
 		const labels = await switches.evaluateAll((nodes) =>
@@ -395,11 +402,13 @@ test.describe('The top bar holds a File group and a Display group', () => {
 		await expect(fileGroup(page).getByTestId('help-button')).toBeFocused()
 	})
 
-	test('The Display group holds the seven switches and no Help', async ({ page }) => {
-		// Interim form (change `top-bar-tidy`, step 5): Help has left for the File group; the
-		// switches fold behind one button in the next step.
-		const buttons = await buttonsOf(displayGroup(page))
-		expect(buttons.map((b) => b.id)).toEqual([
+	test('The Display group is one button', async ({ page }) => {
+		// Only the controls that are shown count: the folded panel is hidden.
+		const buttons = displayGroup(page).getByRole('button')
+		await expect(buttons).toHaveCount(1)
+		await expect(buttons).toHaveAttribute('data-testid', 'behavior-button')
+		await expect(page.getByRole('switch')).toHaveCount(0)
+		for (const id of [
 			'non-overlap-switch',
 			'member-resize-switch',
 			'scale-members-switch',
@@ -407,11 +416,10 @@ test.describe('The top bar holds a File group and a Display group', () => {
 			'grid-toggle',
 			'snap-toggle',
 			'guides-toggle',
-		])
-		for (let i = 1; i < buttons.length; i++) {
-			expect(buttons[i]?.x ?? 0).toBeGreaterThan(buttons[i - 1]?.x ?? 0)
+		]) {
+			await expect(page.getByTestId(id), id).toBeHidden()
 		}
-		await expect(displayGroup(page).locator('button')).toHaveCount(7)
+		await expect(displayGroup(page).getByTestId('help-button')).toHaveCount(0)
 		await expect(displayGroup(page)).toHaveAccessibleName('Display')
 	})
 
@@ -461,7 +469,8 @@ test.describe('The top bar holds a File group and a Display group', () => {
 			expect(box.y).toBeGreaterThanOrEqual(0)
 		}
 		for (const group of [fileGroup(page), displayGroup(page)]) {
-			for (const button of await group.locator('button').all()) {
+			// The shown buttons; the folded panel is hidden (change `top-bar-tidy`).
+			for (const button of await group.getByRole('button').all()) {
 				await expect(button).toBeVisible()
 				const box = await button.boundingBox()
 				if (!box) throw new Error('a button of the bar is not drawn')
@@ -487,7 +496,8 @@ test.describe('The top bar holds a File group and a Display group', () => {
 			expect(box.x + box.width).toBeLessThanOrEqual(500)
 		}
 		for (const group of [fileGroup(page), displayGroup(page)]) {
-			for (const button of await group.locator('button').all()) {
+			// The shown buttons; the folded panel is hidden (change `top-bar-tidy`).
+			for (const button of await group.getByRole('button').all()) {
 				await expect(button).toBeVisible()
 				const box = await button.boundingBox()
 				if (!box) throw new Error('a button of the bar is not drawn')
@@ -504,27 +514,21 @@ test.describe('The top bar holds a File group and a Display group', () => {
 	test('The keyboard path crosses both groups', async ({ page }) => {
 		await page.getByTestId('save-button').focus()
 		const reached: string[] = []
-		for (let i = 0; i < 10; i++) {
+		for (let i = 0; i < 5; i++) {
 			await page.keyboard.press('Tab')
 			reached.push(
 				await page.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? 'nothing'),
 			)
 		}
 		// Change `save-as-button`: Save As comes first, then Properties (change
-		// `document-properties`), Export, then Help, the last of the File group (change
-		// `top-bar-tidy`), with no other control between them. Interim form: the Display group
-		// still holds its row of switches until the settings button replaces it.
+		// `document-properties`), Export, Help, the last of the File group, and the settings button
+		// of the Display group (change `top-bar-tidy`), with no other control between them.
 		expect(reached).toEqual([
 			'save-as-button',
 			'properties-button',
 			'export-button',
 			'help-button',
-			'non-overlap-switch',
-			'member-resize-switch',
-			'scale-members-switch',
-			'shadows-switch',
-			'grid-toggle',
-			'snap-toggle',
+			'behavior-button',
 		])
 	})
 
@@ -538,6 +542,33 @@ test.describe('The top bar holds a File group and a Display group', () => {
 		await expect(fileGroup(page)).toHaveAccessibleName('File')
 		await expect(displayGroup(page)).toHaveAccessibleName('Display')
 		await context.close()
+	})
+})
+
+test.describe('The Display group is one button that unfolds a panel of the behavior settings', () => {
+	test('The settings button shows a magnet and a wrench', async ({ page }) => {
+		await expect(behaviorButton(page)).toHaveCount(1)
+		// One pictogram made of a magnet and a wrench, no visible text.
+		await expect(behaviorButton(page).locator('svg')).toHaveCount(1)
+		await expect(behaviorButton(page).locator('svg')).toHaveAttribute(
+			'data-icon',
+			'ui-behavior-settings',
+		)
+		expect(((await behaviorButton(page).textContent()) ?? '').trim()).toBe('')
+		await expect(behaviorButton(page)).toHaveAccessibleName('Behavior settings')
+		await expect(behaviorButton(page)).toHaveAttribute('aria-expanded', 'false')
+		// `aria-controls` names the settings panel, which exists in the page.
+		const controls = await behaviorButton(page).getAttribute('aria-controls')
+		expect(controls).toBeTruthy()
+		await expect(page.locator(`[id="${controls}"]`)).toHaveAttribute(
+			'data-testid',
+			'behavior-panel',
+		)
+		await expect(behaviorPanel(page)).toHaveAttribute('role', 'group')
+		await expect(behaviorPanel(page)).toHaveAccessibleName('Behavior settings')
+		// The tooltip names the button when the pointer rests on it.
+		await behaviorButton(page).hover()
+		await expect(tooltip(page).first()).toHaveText('Behavior settings')
 	})
 })
 
