@@ -8,8 +8,6 @@ import {
 	click,
 	drag,
 	editingId,
-	editorText,
-	installHostCommands,
 	moveTo,
 	openEditor,
 	openFile,
@@ -27,7 +25,6 @@ import {
 	saveFile,
 	seed,
 	selectedIds,
-	sendLanguageCommand,
 	toScreen,
 } from './helpers'
 
@@ -93,7 +90,6 @@ const paletteButtons = (page: Page) => page.getByTestId('palette').locator('butt
 /** The laser pointer toggle of the zoom cluster, which is not a palette tile (`zoom-controls`). */
 const laserTile = (page: Page) => page.getByTestId('laser-tile')
 const toolbarButtons = (page: Page) => page.getByTestId('toolbar').locator('button')
-const languageButton = (page: Page) => page.getByTestId('language-button')
 const baseSwitch = (page: Page) => page.getByTestId('non-overlap-switch')
 const memberSwitch = (page: Page) => page.getByTestId('member-resize-switch')
 const scaleSwitch = (page: Page) => page.getByTestId('scale-members-switch')
@@ -147,13 +143,12 @@ test.describe('The toolbar shows icons, not text', () => {
 		const names = await page
 			.locator('[data-testid="toolbar"] button, [data-testid="palette"] button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label') ?? ''))
-		// New, Open, Save, Save As, Properties, Export (change `export`), the language control, the
-		// seven switches and the Help button; the 28 shape tiles, the Legend, Cards and Import image
+		// New, Open, Save, Save As, Properties, Export (change `export`), the seven switches and the Help button; the 28 shape tiles, the Legend, Cards and Import image
 		// buttons (change `palette-order`: the Import image button left the File group for the
 		// palette) (change `document-properties`:
 		// Properties joins the File group after Save; change `save-as-button`: Save As sits between
 		// them; change `legend`: the Legend button joins the Facilitation tools group).
-		expect(names).toHaveLength(15 + 28 + 3)
+		expect(names).toHaveLength(14 + 28 + 3)
 		expect(names.every((n) => n.trim() !== '')).toBe(true)
 		await expect(page.getByRole('button', { name: 'New', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Open', exact: true })).toBeVisible()
@@ -213,7 +208,6 @@ test.describe('The toolbar shows icons, not text', () => {
 		await expect(gridToggle(page)).toHaveAttribute('aria-label', 'Show the grid')
 		await expect(snapToggle(page)).toHaveAttribute('aria-label', 'Snap to the grid')
 		await expect(guidesSwitch(page)).toHaveAttribute('aria-label', 'Alignment guides')
-		await expect(languageButton(page)).toHaveAttribute('aria-label', 'Language')
 		await expect(helpButton(page)).toHaveAttribute('aria-label', 'Help')
 		await page.getByTestId('save-button').hover()
 		await expect(tooltip(page)).toHaveText('Save')
@@ -280,8 +274,8 @@ test.describe('The toolbar shows icons, not text', () => {
 		const properties = ids.indexOf('properties-button')
 		expect(properties).toBeGreaterThan(0)
 		expect(ids[properties + 1]).toBe('export-button')
-		// The last button of the File group.
-		expect(ids[properties + 2]).toBe('language-button')
+		// The last button of the File group, then the first switch of the Display group.
+		expect(ids[properties + 2]).toBe('non-overlap-switch')
 		expect(((await page.getByTestId('export-button').textContent()) ?? '').trim()).toBe('')
 		await expect(page.getByTestId('export-button')).toHaveAttribute('aria-label', 'Export')
 		await expect(page.getByTestId('export-button').locator('svg')).toHaveCount(1)
@@ -337,7 +331,7 @@ test.describe('The toolbar shows icons, not text', () => {
 	})
 })
 
-test.describe('The top bar holds a File group and a Display group', () => {
+test.describe('The top bar holds a File group and a Display group of switches', () => {
 	test('The File group holds New, Open and Save in order', async ({ page }) => {
 		// Change `export`: Export joins the File group after Import image.
 		const buttons = await buttonsOf(fileGroup(page))
@@ -369,12 +363,9 @@ test.describe('The top bar holds a File group and a Display group', () => {
 		await expect(fileGroup(page)).toHaveAccessibleName('File')
 	})
 
-	test('The Display group holds the language control and the seven switches in order', async ({
-		page,
-	}) => {
+	test('The Display group holds the seven switches and Help in order', async ({ page }) => {
 		const buttons = await buttonsOf(displayGroup(page))
 		expect(buttons.map((b) => b.id)).toEqual([
-			'language-button',
 			'non-overlap-switch',
 			'member-resize-switch',
 			'scale-members-switch',
@@ -388,12 +379,18 @@ test.describe('The top bar holds a File group and a Display group', () => {
 		for (let i = 1; i < buttons.length; i++) {
 			expect(buttons[i]?.x ?? 0).toBeGreaterThan(buttons[i - 1]?.x ?? 0)
 		}
-		// A visible separation between the language control and the seven switches.
-		const language = await languageButton(page).boundingBox()
-		const first = await baseSwitch(page).boundingBox()
-		if (!language || !first) throw new Error('the Display group is not drawn')
-		expect(first.x - (language.x + language.width)).toBeGreaterThan(4)
+		await expect(displayGroup(page).locator('button')).toHaveCount(8)
 		await expect(displayGroup(page)).toHaveAccessibleName('Display')
+	})
+
+	test('The top bar has no language control', async ({ page }) => {
+		await expect(page.getByTestId('language-button')).toHaveCount(0)
+		await expect(page.getByTestId('language-menu')).toHaveCount(0)
+		for (const group of [fileGroup(page), displayGroup(page)]) {
+			await expect(group.getByRole('menuitemradio')).toHaveCount(0)
+			await expect(group.locator('[data-testid^="language"]')).toHaveCount(0)
+			await expect(group.getByRole('button', { name: /^(Language|Langue)$/ })).toHaveCount(0)
+		}
 	})
 
 	test('The Help button closes the Display group', async ({ page }) => {
@@ -404,7 +401,7 @@ test.describe('The top bar holds a File group and a Display group', () => {
 		if (!guides || !help) throw new Error('the Display group is not drawn')
 		// Right of the guides switch, and nothing of the group after it.
 		expect(help.x).toBeGreaterThan(guides.x + guides.width)
-		await expect(displayGroup(page).locator('button')).toHaveCount(9)
+		await expect(displayGroup(page).locator('button')).toHaveCount(8)
 	})
 
 	test('The two groups sit in the top corners', async ({ page }) => {
@@ -486,20 +483,19 @@ test.describe('The top bar holds a File group and a Display group', () => {
 	test('The keyboard path crosses both groups', async ({ page }) => {
 		await page.getByTestId('save-button').focus()
 		const reached: string[] = []
-		for (let i = 0; i < 11; i++) {
+		for (let i = 0; i < 10; i++) {
 			await page.keyboard.press('Tab')
 			reached.push(
 				await page.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? 'nothing'),
 			)
 		}
 		// Change `save-as-button`: Save As comes first, then Properties (change
-		// `document-properties`), Export, the language control and the seven switches, with no
+		// `document-properties`), Export and the seven switches, with no
 		// other control between them (change `palette-order`: Import image is in the palette).
 		expect(reached).toEqual([
 			'save-as-button',
 			'properties-button',
 			'export-button',
-			'language-button',
 			'non-overlap-switch',
 			'member-resize-switch',
 			'scale-members-switch',
@@ -925,7 +921,7 @@ test.describe('A tile looks like the shape it creates', () => {
 	})
 })
 
-test.describe('The toolbar commands keep their behavior', () => {
+test.describe('The remaining toolbar commands keep their behavior', () => {
 	test('Save still downloads the document', async ({ page }) => {
 		await seed(page, { shapes: [base('A', 100, 100)] })
 		const saved = await saveFile(page)
@@ -1076,73 +1072,6 @@ test.describe('The toolbar commands keep their behavior', () => {
 		await expect(memberSwitch(page)).toHaveAttribute('aria-checked', 'true')
 		await expect(scaleSwitch(page)).toHaveAttribute('aria-checked', 'true')
 		await expect(shadowsSwitch(page)).toHaveAttribute('aria-checked', 'false')
-	})
-
-	test('Choosing a language', async ({ page }) => {
-		await languageButton(page).click()
-		await expect(page.getByRole('menu')).toBeVisible()
-		await page.getByRole('menuitemradio', { name: 'Français' }).click()
-		await expect(page.getByRole('menu')).toHaveCount(0)
-		await expect(languageButton(page)).toHaveAttribute('aria-label', 'Langue')
-		await expect(page.locator('html')).toHaveAttribute('lang', 'fr')
-	})
-
-	test('The menu names the languages', async ({ page }) => {
-		await languageButton(page).click()
-		const items = page.getByRole('menuitemradio')
-		await expect(items).toHaveText(['English', 'Français'])
-		await expect(items.nth(0)).toHaveAttribute('aria-checked', 'true')
-		await expect(items.nth(1)).toHaveAttribute('aria-checked', 'false')
-	})
-
-	test('Escape closes the menu', async ({ page }) => {
-		await languageButton(page).click()
-		await expect(page.getByRole('menu')).toBeVisible()
-		await pressEscape(page)
-		await expect(page.getByRole('menu')).toHaveCount(0)
-		await expect(page.locator('html')).toHaveAttribute('lang', 'en')
-	})
-
-	test('Switching the language leaves the session as it is', async ({ page }) => {
-		await seed(page, { shapes: [base('A', 100, 100)] })
-		await click(page, { x: 100, y: 200 })
-		await tile(page, 'crewBar').click()
-		const document = await readDocument(page)
-		await chooseLanguage(page, 'Français')
-		expect(await selectedIds(page)).toEqual(['A'])
-		expect(await pressedTools(page)).toEqual(['crewBar'])
-		const after = await readDocument(page)
-		// The shapes and the settings are unchanged, and the document records the choice.
-		expect(after.shapes).toEqual(document.shapes)
-		expect(after.settings).toEqual(document.settings)
-		expect(after.language).toBe('fr')
-	})
-
-	test('Switching the language keeps an open text open', async ({ page }) => {
-		// The command of the View menu: a modal Properties dialog would close the open text.
-		await installHostCommands(page)
-		await openEditor(page)
-		await seed(page, {
-			shapes: [
-				base('A', 100, 100),
-				{
-					id: 'C',
-					kind: 'crewGovernance',
-					parent: 'A',
-					x: 80,
-					y: 180,
-					w: 240,
-					h: 44,
-					text: 'Team',
-				},
-			],
-		})
-		const at = await toScreen(page, { x: 200, y: 200 })
-		await page.mouse.dblclick(at.x, at.y)
-		expect(await editingId(page)).toBe('C')
-		await sendLanguageCommand(page, 'fr')
-		expect(await editingId(page)).toBe('C')
-		expect(await editorText(page)).toBe('Team')
 	})
 })
 

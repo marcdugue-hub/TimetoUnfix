@@ -2,7 +2,7 @@ import { join } from 'node:path'
 import { base, createShape, readShapes } from '../e2e/helpers'
 import { expect, openThrough, savedShapes, test, writeDoc } from './helpers/session'
 
-test.describe('The toolbar commands keep their behavior', () => {
+test.describe('The remaining toolbar commands keep their behavior', () => {
 	test('Desktop: The buttons use the native dialogs', async ({ start }) => {
 		const s = await start()
 		await createShape(s.page, 'crewBar', { x: 500, y: 400 })
