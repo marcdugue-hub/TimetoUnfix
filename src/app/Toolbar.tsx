@@ -1,7 +1,7 @@
-import { type CSSProperties, Fragment } from 'react'
+import type { CSSProperties } from 'react'
 import type { Key } from '../i18n'
 import { IconButton, UiIcon } from './IconButton'
-import { DISPLAY_COMMANDS, FILE_COMMANDS } from './topBar'
+import { BEHAVIOR_SWITCHES, FILE_COMMANDS } from './topBar'
 
 export interface ToolbarProps {
 	t: (key: Key) => string
@@ -143,7 +143,7 @@ export function Toolbar({
 					data-testid="file-group"
 					style={BAR}
 				>
-					{FILE_COMMANDS.map((command) => (
+					{FILE_COMMANDS.filter((command) => command.id !== 'help-button').map((command) => (
 						<IconButton
 							key={command.id}
 							ref={
@@ -194,32 +194,29 @@ export function Toolbar({
 				data-testid="display-group"
 				style={BAR}
 			>
-				{DISPLAY_COMMANDS.map((command) => {
-					const state = command.kind === 'switch' ? switches[command.id] : undefined
+				{BEHAVIOR_SWITCHES.map((command) => {
+					const state = switches[command.id]
 					return (
-						<Fragment key={command.id}>
-							{command.kind === 'button' ? (
-								<IconButton
-									ref={command.id === 'help-button' ? helpButtonRef : undefined}
-									label={t(command.label)}
-									testId={command.id}
-									onClick={onHelp}
-								>
-									<UiIcon name={command.icon} />
-								</IconButton>
-							) : (
-								<IconButton
-									label={t(command.label)}
-									testId={command.id}
-									checked={state?.on ?? false}
-									onClick={() => state?.set(!state.on)}
-								>
-									<UiIcon name={state?.on ? command.iconOn : command.iconOff} />
-								</IconButton>
-							)}
-						</Fragment>
+						<IconButton
+							key={command.id}
+							label={t(command.label)}
+							testId={command.id}
+							checked={state?.on ?? false}
+							onClick={() => state?.set(!state.on)}
+						>
+							<UiIcon name={state?.on ? command.iconOn : command.iconOff} />
+						</IconButton>
 					)
 				})}
+				{/* Until the File group renders Help (task 5.2), it keeps its old place. */}
+				<IconButton
+					ref={helpButtonRef}
+					label={t('toolbar.help')}
+					testId="help-button"
+					onClick={onHelp}
+				>
+					<UiIcon name="ui-help" />
+				</IconButton>
 			</div>
 		</div>
 	)
