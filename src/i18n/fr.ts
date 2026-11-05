@@ -110,6 +110,8 @@ export const fr: Record<Key, string> = {
 	'avatar.toolbar': 'Avatar',
 	'avatar.face': 'Visage',
 	'avatar.faces': 'Visages',
+	'avatar.tabPeople': 'Humain',
+	'avatar.tabAi': 'IA',
 	'avatar.role': 'Lead',
 	'avatar.name': 'Nom',
 	'avatar.delete': 'Supprimer',

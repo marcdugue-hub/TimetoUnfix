@@ -108,6 +108,8 @@ export const en = {
 	'avatar.toolbar': 'Avatar',
 	'avatar.face': 'Face',
 	'avatar.faces': 'Faces',
+	'avatar.tabPeople': 'People',
+	'avatar.tabAi': 'AI',
 	'avatar.role': 'Lead',
 	'avatar.name': 'Name',
 	'avatar.delete': 'Delete',
