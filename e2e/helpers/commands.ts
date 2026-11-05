@@ -16,7 +16,6 @@ export async function installHostCommands(page: Page): Promise<void> {
 			__deliverCommand?: (payload: unknown) => void
 		}
 		w.ttufx = Object.freeze({
-			locale: () => navigator.language,
 			openFile: async () => null,
 			openImages: async () => null,
 			saveFile: async () => null,
