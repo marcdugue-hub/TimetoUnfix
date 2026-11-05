@@ -574,6 +574,22 @@ test.describe('The top bar holds a File group and a Display group', () => {
 		expect(await boxes()).toEqual(folded)
 	})
 
+	test('The panel is drawn under the button and aligned with its right edge', async ({ page }) => {
+		await openBehaviorPanel(page)
+		const button = await behaviorButton(page).boundingBox()
+		const row = await behaviorPanel(page).getByRole('switch').first().boundingBox()
+		const last = await behaviorPanel(page).getByRole('switch').last().boundingBox()
+		if (!button || !row || !last) throw new Error('the button or the panel is not drawn')
+		// Under the button, and the row of switches ends where the button ends (the 6 px padding and
+		// the 1 px frame of the row, like the bar of the button, stay outside the switches).
+		expect(row.y).toBeGreaterThan(button.y + button.height)
+		expect(last.x + last.width).toBeCloseTo(button.x + button.width, 0)
+		// The panel takes the width of its row and no more: 7 switches, 6 gaps, padding and frame.
+		const panel = await behaviorPanel(page).boundingBox()
+		if (!panel) throw new Error('the panel is not drawn')
+		expect(panel.width).toBeCloseTo(7 * 32 + 6 * 4 + 2 * 6 + 2, 0)
+	})
+
 	test('The keyboard path crosses both groups', async ({ page }) => {
 		await page.getByTestId('save-button').focus()
 		const reached: string[] = []
