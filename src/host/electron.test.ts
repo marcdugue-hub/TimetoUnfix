@@ -5,7 +5,6 @@ const FILE = { name: 'plan.ttufx', bytes: new Uint8Array([1, 2, 3]) }
 
 function fakeApi(overrides: Partial<TtufxApi> = {}): TtufxApi {
 	return {
-		locale: vi.fn(() => 'fr-FR'),
 		openFile: vi.fn(async () => ({ ...FILE, ref: 'token' })),
 		openImages: vi.fn(async () => [{ name: 'a.png', bytes: new Uint8Array([1]) }]),
 		saveFile: vi.fn(async (file) => ({ name: file.name })),
@@ -30,8 +29,10 @@ describe('Electron host', () => {
 	it('reads the preload API from the window', () => {
 		const api = fakeApi()
 		vi.stubGlobal('window', { ttufx: api })
-		expect(electronHost().locale()).toBe('fr-FR')
-		expect(api.locale).toHaveBeenCalledOnce()
+		const host = electronHost()
+		expect(host.openFile).toBeTypeOf('function')
+		// The locale of the host chooses nothing (spec `i18n`): the adapter does not carry it.
+		expect(host).not.toHaveProperty('locale')
 	})
 
 	it('refuses to start without the preload API', () => {

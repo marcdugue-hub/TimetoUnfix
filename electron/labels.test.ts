@@ -1,17 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { LABELS, labelsFor, languageFor, localeTag, menuLanguage } from './labels'
+import { LABELS, menuLanguage } from './labels'
 
-describe('labelsFor', () => {
-	it('is French for fr, whatever the region or the case', () => {
-		for (const locale of ['fr', 'fr-FR', 'fr-CA', 'FR', 'fr-be'])
-			expect(labelsFor(locale), locale).toBe(LABELS.fr)
-	})
-
-	it('is English for anything else', () => {
-		for (const locale of ['en', 'en-US', 'de', 'de-DE', 'es', 'fra', 'frx', 'f', '', 'zh-Hans'])
-			expect(labelsFor(locale), locale).toBe(LABELS.en)
-	})
-
+describe('LABELS', () => {
 	it('writes the entries the spec names in French', () => {
 		expect(LABELS.fr).toMatchObject({
 			file: 'Fichier',
@@ -155,42 +145,5 @@ describe('menuLanguage', () => {
 		for (const bad of ['de', '', 'FR', 'fr-FR', 'fr-CA', 'en-US', ' fr', 'fr ', 'français', 'EN']) {
 			expect(menuLanguage(bad), bad).toBe('en')
 		}
-	})
-})
-
-describe('languageFor', () => {
-	it('is the rule of the page, whatever the region', () => {
-		expect(languageFor('fr')).toBe('fr')
-		expect(languageFor('fr-CA')).toBe('fr')
-		expect(languageFor('FR-be')).toBe('fr')
-		for (const locale of ['en-US', 'de-DE', 'es-FR', 'frr', '']) {
-			expect(languageFor(locale), locale).toBe('en')
-		}
-	})
-})
-
-describe('localeTag', () => {
-	it('keeps a language tag', () => {
-		for (const tag of ['fr', 'fr-FR', 'en-US', 'de', 'zh-Hans-CN', 'es-419', 'fil'])
-			expect(localeTag(tag), tag).toBe(tag)
-	})
-
-	it('turns anything else into en', () => {
-		for (const bad of [
-			'',
-			'f',
-			'fr FR',
-			'fr;--evil',
-			'--ttufx-locale=fr',
-			'fr-',
-			'-fr',
-			'a'.repeat(40),
-			'fr-FR-extra-long-subtag-chain-that-goes-on',
-			'français',
-			undefined,
-			null,
-			5,
-		])
-			expect(localeTag(bad), String(bad)).toBe('en')
 	})
 })

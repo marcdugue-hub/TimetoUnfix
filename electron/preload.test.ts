@@ -40,7 +40,6 @@ describe('A menu command with no key reaches the page through a typed command ch
 		expect(typeof fake.exposed.onCommand).toBe('function')
 		expect(Object.keys(fake.exposed).sort()).toEqual([
 			'initialFile',
-			'locale',
 			'newWindow',
 			'onCommand',
 			'openExternal',
