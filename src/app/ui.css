@@ -904,3 +904,58 @@
 .export-confirm:hover:not(:disabled) {
 	background: #1a6fd4;
 }
+
+/*
+ * The settings button of the Display group and its panel (change top-bar-tidy, design D6). The
+ * panel is a popover under the button, aligned with its right edge; it takes no room in the flow,
+ * so the bar and the palette never move. Its padding-top keeps the pointer inside the area between
+ * the button and the row of switches.
+ */
+.behavior-menu {
+	position: relative;
+}
+
+.behavior-panel {
+	/* A fieldset is the group element; its default frame is removed. */
+	margin: 0;
+	border: 0;
+	min-inline-size: 0;
+	position: absolute;
+	top: 100%;
+	/* The button sits 7 px (6 px padding, 1 px frame) inside the Display bar: the panel bar lines up
+	   with the Display bar, so its last switch ends where the button ends. */
+	right: -7px;
+	z-index: 8;
+	padding: 7px 0 0;
+	/* One row of the seven switches, wrapping inside only in a window narrower than the row. */
+	box-sizing: border-box;
+	width: max-content;
+	max-width: calc(100vw - 24px);
+}
+
+.behavior-panel[hidden] {
+	display: none;
+}
+
+/*
+ * The panel fades in over a short transition; the user who asks for reduced motion gets it with no
+ * animation at all (change top-bar-tidy, spec icon-toolbar). The starting style gives the entry
+ * from `display: none` something to fade from.
+ */
+.behavior-panel {
+	opacity: 1;
+	transition: opacity 120ms ease;
+}
+
+@starting-style {
+	.behavior-panel {
+		opacity: 0;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.behavior-panel {
+		transition: none;
+		animation: none;
+	}
+}

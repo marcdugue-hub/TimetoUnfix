@@ -20,6 +20,7 @@ import {
 	openEditor,
 	outlineOf,
 	press,
+	pressBehaviorSwitch,
 	pressEscape,
 	pressedTools,
 	readCamera,
@@ -149,7 +150,7 @@ test.describe('Creating a shape with an armed tool', () => {
 
 	test('A created shape lands its top-left corner on the grid', async ({ page }) => {
 		await seed(page, { shapes: [] })
-		await page.getByTestId('snap-toggle').click()
+		await pressBehaviorSwitch(page, 'snap-toggle')
 		await armTool(page, 'crewBar')
 		await click(page, { x: 600, y: 300 })
 		const created = (await readShapes(page))[0]

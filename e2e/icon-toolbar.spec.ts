@@ -9,23 +9,28 @@ import {
 	drag,
 	editingId,
 	moveTo,
+	openBehaviorPanel,
 	openEditor,
 	openFile,
 	openFileRefused,
 	postIt,
 	press,
+	pressBehaviorSwitch,
 	pressEscape,
 	pressedTools,
 	readDocument,
 	readGuides,
+	readHistory,
 	readShape,
 	readShapes,
 	readTtufx,
+	redo,
 	release,
 	saveFile,
 	seed,
 	selectedIds,
 	toScreen,
+	undo,
 } from './helpers'
 
 const KINDS = [
@@ -101,6 +106,8 @@ const helpButton = (page: Page) => page.getByTestId('help-button')
 const tooltip = (page: Page) => page.getByRole('tooltip')
 const fileGroup = (page: Page) => page.getByTestId('file-group')
 const displayGroup = (page: Page) => page.getByTestId('display-group')
+const behaviorButton = (page: Page) => page.getByTestId('behavior-button')
+const behaviorPanel = (page: Page) => page.getByTestId('behavior-panel')
 
 /** The buttons of a group, with the test id and the left edge of each, in the order they are drawn. */
 async function buttonsOf(group: Locator) {
@@ -148,8 +155,11 @@ test.describe('The toolbar shows icons, not text', () => {
 		// palette) (change `document-properties`:
 		// Properties joins the File group after Save; change `save-as-button`: Save As sits between
 		// them; change `legend`: the Legend button joins the Facilitation tools group).
-		expect(names).toHaveLength(14 + 28 + 3)
+		// Change `top-bar-tidy`: the seven switches are in the panel of the settings button, which
+		// adds one button (7 + 1 + 7 in the top bar).
+		expect(names).toHaveLength(15 + 28 + 3)
 		expect(names.every((n) => n.trim() !== '')).toBe(true)
+		await expect(behaviorButton(page)).toHaveAttribute('aria-label', 'Behavior settings')
 		await expect(page.getByRole('button', { name: 'New', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Open', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible()
@@ -162,6 +172,8 @@ test.describe('The toolbar shows icons, not text', () => {
 		await expect(page.getByRole('button', { name: 'Help', exact: true })).toBeVisible()
 		await expect(paletteButtons(page)).toHaveCount(28 + 3)
 		expect(await tiles(page).count()).toBe(28)
+		// The seven switches are named once the panel is unfolded.
+		await openBehaviorPanel(page)
 		const switches = page.getByRole('switch')
 		await expect(switches).toHaveCount(7)
 		const labels = await switches.evaluateAll((nodes) =>
@@ -267,20 +279,36 @@ test.describe('The toolbar shows icons, not text', () => {
 	})
 
 	test('The Export button comes just after Import image', async ({ page }) => {
-		// The name of the scenario is historic: Export now follows Properties (change `palette-order`).
+		// The name of the scenario is historic: Export now follows Properties (change `palette-order`)
+		// and is immediately left of Help (change `top-bar-tidy`).
 		const ids = await toolbarButtons(page).evaluateAll((nodes) =>
 			nodes.map((n) => n.getAttribute('data-testid')),
 		)
 		const properties = ids.indexOf('properties-button')
 		expect(properties).toBeGreaterThan(0)
 		expect(ids[properties + 1]).toBe('export-button')
-		// The last button of the File group, then the first switch of the Display group.
-		expect(ids[properties + 2]).toBe('non-overlap-switch')
+		// Help follows it, the last button of the File group (change `top-bar-tidy`).
+		expect(ids[properties + 2]).toBe('help-button')
 		expect(((await page.getByTestId('export-button').textContent()) ?? '').trim()).toBe('')
 		await expect(page.getByTestId('export-button')).toHaveAttribute('aria-label', 'Export')
 		await expect(page.getByTestId('export-button').locator('svg')).toHaveCount(1)
 		await chooseLanguage(page, 'Français')
 		await expect(page.getByTestId('export-button')).toHaveAttribute('aria-label', 'Exporter')
+	})
+
+	test('The Help button comes just after Export', async ({ page }) => {
+		const ids = await fileGroup(page)
+			.locator('button')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
+		const exportAt = ids.indexOf('export-button')
+		expect(exportAt).toBeGreaterThan(0)
+		expect(ids[exportAt + 1]).toBe('help-button')
+		expect(ids).toHaveLength(exportAt + 2)
+		const help = fileGroup(page).getByTestId('help-button')
+		expect(((await help.textContent()) ?? '').trim()).toBe('')
+		await expect(help).toHaveAttribute('aria-label', 'Help')
+		await chooseLanguage(page, 'Français')
+		await expect(help).toHaveAttribute('aria-label', 'Aide')
 	})
 
 	test('A tooltip shows on the Save As button', async ({ page }) => {
@@ -331,41 +359,60 @@ test.describe('The toolbar shows icons, not text', () => {
 	})
 })
 
-test.describe('The top bar holds a File group and a Display group of switches', () => {
-	test('The File group holds New, Open and Save in order', async ({ page }) => {
-		// Change `export`: Export joins the File group after Import image.
+test.describe('The top bar holds a File group and a Display group', () => {
+	test('The File group holds its seven commands in order', async ({ page }) => {
+		// Change `export`: Export joins the File group after Import image. Change `top-bar-tidy`: Help
+		// closes the group, so it holds seven buttons.
 		const buttons = await buttonsOf(fileGroup(page))
 		// Change `document-properties`: Properties joins the File group after Save; change
 		// `save-as-button`: Save As sits between them. The named buttons keep their order and
 		// nothing else sits between them.
-		expect(buttons.map((b) => b.id)).toEqual([
+		const ids = [
 			'new-button',
 			'open-button',
 			'save-button',
 			'save-as-button',
 			'properties-button',
 			'export-button',
-		])
+			'help-button',
+		]
+		expect(buttons.map((b) => b.id)).toEqual(ids)
+		await expect(fileGroup(page).locator('button')).toHaveCount(7)
 		// Drawn from left to right, with no other command between them.
 		for (let i = 1; i < buttons.length; i++) {
 			expect(buttons[i]?.x ?? 0).toBeGreaterThan(buttons[i - 1]?.x ?? 0)
 		}
-		for (const id of [
-			'new-button',
-			'open-button',
-			'save-button',
-			'save-as-button',
-			'properties-button',
-			'export-button',
-		]) {
+		for (const id of ids) {
 			await expect(page.getByTestId(id), id).toBeVisible()
 		}
+		await expect(page.getByTestId('import-image-button')).toHaveCount(0)
 		await expect(fileGroup(page)).toHaveAccessibleName('File')
 	})
 
-	test('The Display group holds the seven switches and Help in order', async ({ page }) => {
-		const buttons = await buttonsOf(displayGroup(page))
-		expect(buttons.map((b) => b.id)).toEqual([
+	test('Help is the last button of the File group', async ({ page }) => {
+		const buttons = await buttonsOf(fileGroup(page))
+		expect(buttons[buttons.length - 1]?.id).toBe('help-button')
+		const exportBox = await page.getByTestId('export-button').boundingBox()
+		const help = await fileGroup(page).getByTestId('help-button').boundingBox()
+		if (!exportBox || !help) throw new Error('the File group is not drawn')
+		// Immediately right of Export, and nothing of the group after it.
+		expect(help.x).toBeGreaterThan(exportBox.x + exportBox.width)
+		await expect(displayGroup(page).getByTestId('help-button')).toHaveCount(0)
+		// It still opens the dialog and gets the focus back on Escape.
+		await fileGroup(page).getByTestId('help-button').click()
+		await expect(page.getByTestId('help-dialog')).toBeVisible()
+		await page.keyboard.press('Escape')
+		await expect(page.getByTestId('help-dialog')).toBeHidden()
+		await expect(fileGroup(page).getByTestId('help-button')).toBeFocused()
+	})
+
+	test('The Display group is one button', async ({ page }) => {
+		// Only the controls that are shown count: the folded panel is hidden.
+		const buttons = displayGroup(page).getByRole('button')
+		await expect(buttons).toHaveCount(1)
+		await expect(buttons).toHaveAttribute('data-testid', 'behavior-button')
+		await expect(page.getByRole('switch')).toHaveCount(0)
+		for (const id of [
 			'non-overlap-switch',
 			'member-resize-switch',
 			'scale-members-switch',
@@ -373,13 +420,10 @@ test.describe('The top bar holds a File group and a Display group of switches', 
 			'grid-toggle',
 			'snap-toggle',
 			'guides-toggle',
-			// The Help command closes the group (change `help-dialog`).
-			'help-button',
-		])
-		for (let i = 1; i < buttons.length; i++) {
-			expect(buttons[i]?.x ?? 0).toBeGreaterThan(buttons[i - 1]?.x ?? 0)
+		]) {
+			await expect(page.getByTestId(id), id).toBeHidden()
 		}
-		await expect(displayGroup(page).locator('button')).toHaveCount(8)
+		await expect(displayGroup(page).getByTestId('help-button')).toHaveCount(0)
 		await expect(displayGroup(page)).toHaveAccessibleName('Display')
 	})
 
@@ -391,17 +435,6 @@ test.describe('The top bar holds a File group and a Display group of switches', 
 			await expect(group.locator('[data-testid^="language"]')).toHaveCount(0)
 			await expect(group.getByRole('button', { name: /^(Language|Langue)$/ })).toHaveCount(0)
 		}
-	})
-
-	test('The Help button closes the Display group', async ({ page }) => {
-		const buttons = await buttonsOf(displayGroup(page))
-		expect(buttons[buttons.length - 1]?.id).toBe('help-button')
-		const guides = await guidesSwitch(page).boundingBox()
-		const help = await helpButton(page).boundingBox()
-		if (!guides || !help) throw new Error('the Display group is not drawn')
-		// Right of the guides switch, and nothing of the group after it.
-		expect(help.x).toBeGreaterThan(guides.x + guides.width)
-		await expect(displayGroup(page).locator('button')).toHaveCount(8)
 	})
 
 	test('The two groups sit in the top corners', async ({ page }) => {
@@ -427,7 +460,10 @@ test.describe('The top bar holds a File group and a Display group of switches', 
 		// (design D9). Change `image-import`: one more button, it moves from 580 to 620 (design D11).
 		// Change `palette-order`: the File group has six buttons, so the bar fits on one row from 605
 		// pixels (12 + 226 + 8 + 347 + 12, measured) and the window is 620 pixels wide (it was 660).
-		await page.setViewportSize({ width: 620, height: 360 })
+		// Change `top-bar-tidy`: Help joins the File group (262 pixels) and the Display group is one
+		// 46-pixel button, so the bar fits on one row from 340 pixels (12 + 262 + 8 + 46 + 12,
+		// measured) and the window is 360 pixels wide (design D7).
+		await page.setViewportSize({ width: 360, height: 360 })
 		const file = await fileGroup(page).boundingBox()
 		const display = await displayGroup(page).boundingBox()
 		if (!file || !display) throw new Error('the bar is not drawn')
@@ -436,24 +472,26 @@ test.describe('The top bar holds a File group and a Display group of switches', 
 		expect(display.x).toBeGreaterThanOrEqual(file.x + file.width)
 		for (const box of [file, display]) {
 			expect(box.x).toBeGreaterThanOrEqual(0)
-			expect(box.x + box.width).toBeLessThanOrEqual(620)
+			expect(box.x + box.width).toBeLessThanOrEqual(360)
 			expect(box.y).toBeGreaterThanOrEqual(0)
 		}
 		for (const group of [fileGroup(page), displayGroup(page)]) {
-			for (const button of await group.locator('button').all()) {
+			// The shown buttons; the folded panel is hidden (change `top-bar-tidy`).
+			for (const button of await group.getByRole('button').all()) {
 				await expect(button).toBeVisible()
 				const box = await button.boundingBox()
 				if (!box) throw new Error('a button of the bar is not drawn')
 				expect(box.x).toBeGreaterThanOrEqual(0)
-				expect(box.x + box.width).toBeLessThanOrEqual(620)
+				expect(box.x + box.width).toBeLessThanOrEqual(360)
 			}
 		}
 	})
 
 	test('The Display group wraps under the File group', async ({ page }) => {
 		// Change `document-properties`: 500 by 360, the width where the one row no longer fits
-		// (design D8); the wrap itself is what the scenario pins.
-		await page.setViewportSize({ width: 500, height: 360 })
+		// (design D8); the wrap itself is what the scenario pins. Change `top-bar-tidy`: the one row
+		// needs 340 pixels, so the wrap is pinned at 320 by 360 (design D7).
+		await page.setViewportSize({ width: 320, height: 360 })
 		const file = await fileGroup(page).boundingBox()
 		const display = await displayGroup(page).boundingBox()
 		const palette = await page.getByTestId('palette').boundingBox()
@@ -463,15 +501,16 @@ test.describe('The top bar holds a File group and a Display group of switches', 
 		expect(display.x).toBeCloseTo(file.x, 0)
 		for (const box of [file, display]) {
 			expect(box.x).toBeGreaterThanOrEqual(0)
-			expect(box.x + box.width).toBeLessThanOrEqual(500)
+			expect(box.x + box.width).toBeLessThanOrEqual(320)
 		}
 		for (const group of [fileGroup(page), displayGroup(page)]) {
-			for (const button of await group.locator('button').all()) {
+			// The shown buttons; the folded panel is hidden (change `top-bar-tidy`).
+			for (const button of await group.getByRole('button').all()) {
 				await expect(button).toBeVisible()
 				const box = await button.boundingBox()
 				if (!box) throw new Error('a button of the bar is not drawn')
 				expect(box.x).toBeGreaterThanOrEqual(0)
-				expect(box.x + box.width).toBeLessThanOrEqual(500)
+				expect(box.x + box.width).toBeLessThanOrEqual(320)
 			}
 		}
 		// The palette starts below both groups: no tile is covered.
@@ -480,38 +519,96 @@ test.describe('The top bar holds a File group and a Display group of switches', 
 		)
 	})
 
+	test('The unfolded panel stays whole in a narrow window', async ({ page }) => {
+		await page.setViewportSize({ width: 320, height: 360 })
+		const boxes = async () => ({
+			file: await fileGroup(page).boundingBox(),
+			display: await displayGroup(page).boundingBox(),
+			palette: await page.getByTestId('palette').boundingBox(),
+		})
+		const before = await boxes()
+		await openBehaviorPanel(page)
+		await expect(behaviorPanel(page)).toBeVisible()
+		const panel = await behaviorPanel(page).boundingBox()
+		if (!panel) throw new Error('the panel is not drawn')
+		expect(panel.x).toBeGreaterThanOrEqual(0)
+		expect(panel.x + panel.width).toBeLessThanOrEqual(320)
+		expect(panel.y + panel.height).toBeLessThanOrEqual(360)
+		// None of the seven switches is cut or hidden.
+		const switches = await behaviorPanel(page).getByRole('switch').all()
+		expect(switches).toHaveLength(7)
+		for (const s of switches) {
+			await expect(s).toBeVisible()
+			const box = await s.boundingBox()
+			if (!box) throw new Error('a switch is not drawn')
+			expect(box.x).toBeGreaterThanOrEqual(0)
+			expect(box.x + box.width).toBeLessThanOrEqual(320)
+		}
+		// The bar and the palette are where they were with the panel folded.
+		expect(await boxes()).toEqual(before)
+	})
+
+	test('The panel moves nothing', async ({ page }) => {
+		const boxes = async () => ({
+			file: await fileGroup(page).boundingBox(),
+			display: await displayGroup(page).boundingBox(),
+			palette: await page.getByTestId('palette').boundingBox(),
+		})
+		const folded = await boxes()
+		await openBehaviorPanel(page)
+		await expect(behaviorPanel(page)).toBeVisible()
+		// During: the panel is one row of seven switches, drawn inside the page.
+		expect(await boxes()).toEqual(folded)
+		const panel = await behaviorPanel(page).boundingBox()
+		const view = page.viewportSize()
+		if (!panel || !view) throw new Error('the panel is not drawn')
+		expect(panel.x).toBeGreaterThanOrEqual(0)
+		expect(panel.x + panel.width).toBeLessThanOrEqual(view.width)
+		expect(panel.y + panel.height).toBeLessThanOrEqual(view.height)
+		const ys = await behaviorPanel(page)
+			.getByRole('switch')
+			.evaluateAll((nodes) => nodes.map((n) => Math.round(n.getBoundingClientRect().y)))
+		expect(new Set(ys).size).toBe(1)
+		await page.keyboard.press('Escape')
+		await expect(behaviorPanel(page)).toBeHidden()
+		expect(await boxes()).toEqual(folded)
+	})
+
+	test('The panel is drawn under the button and aligned with its right edge', async ({ page }) => {
+		await openBehaviorPanel(page)
+		const button = await behaviorButton(page).boundingBox()
+		const row = await behaviorPanel(page).getByRole('switch').first().boundingBox()
+		const last = await behaviorPanel(page).getByRole('switch').last().boundingBox()
+		if (!button || !row || !last) throw new Error('the button or the panel is not drawn')
+		// Under the button, and the row of switches ends where the button ends (the 6 px padding and
+		// the 1 px frame of the row, like the bar of the button, stay outside the switches).
+		expect(row.y).toBeGreaterThan(button.y + button.height)
+		expect(last.x + last.width).toBeCloseTo(button.x + button.width, 0)
+		// The panel takes the width of its row and no more: 7 switches, 6 gaps, padding and frame.
+		const panel = await behaviorPanel(page).boundingBox()
+		if (!panel) throw new Error('the panel is not drawn')
+		expect(panel.width).toBeCloseTo(7 * 32 + 6 * 4 + 2 * 6 + 2, 0)
+	})
+
 	test('The keyboard path crosses both groups', async ({ page }) => {
 		await page.getByTestId('save-button').focus()
 		const reached: string[] = []
-		for (let i = 0; i < 10; i++) {
+		for (let i = 0; i < 5; i++) {
 			await page.keyboard.press('Tab')
 			reached.push(
 				await page.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? 'nothing'),
 			)
 		}
 		// Change `save-as-button`: Save As comes first, then Properties (change
-		// `document-properties`), Export and the seven switches, with no
-		// other control between them (change `palette-order`: Import image is in the palette).
+		// `document-properties`), Export, Help, the last of the File group, and the settings button
+		// of the Display group (change `top-bar-tidy`), with no other control between them.
 		expect(reached).toEqual([
 			'save-as-button',
 			'properties-button',
 			'export-button',
-			'non-overlap-switch',
-			'member-resize-switch',
-			'scale-members-switch',
-			'shadows-switch',
-			'grid-toggle',
-			'snap-toggle',
-			'guides-toggle',
+			'help-button',
+			'behavior-button',
 		])
-	})
-
-	test('The keyboard path reaches the Help button', async ({ page }) => {
-		await guidesSwitch(page).focus()
-		await page.keyboard.press('Tab')
-		expect(
-			await page.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? 'nothing'),
-		).toBe('help-button')
 	})
 
 	test('The two groups are named in the language', async ({ browser }) => {
@@ -524,6 +621,255 @@ test.describe('The top bar holds a File group and a Display group of switches', 
 		await expect(fileGroup(page)).toHaveAccessibleName('File')
 		await expect(displayGroup(page)).toHaveAccessibleName('Display')
 		await context.close()
+	})
+})
+
+test.describe('The Display group is one button that unfolds a panel of the behavior settings', () => {
+	test('The settings button shows a magnet and a wrench', async ({ page }) => {
+		await expect(behaviorButton(page)).toHaveCount(1)
+		// One pictogram made of a magnet and a wrench, no visible text.
+		await expect(behaviorButton(page).locator('svg')).toHaveCount(1)
+		await expect(behaviorButton(page).locator('svg')).toHaveAttribute(
+			'data-icon',
+			'ui-behavior-settings',
+		)
+		expect(((await behaviorButton(page).textContent()) ?? '').trim()).toBe('')
+		await expect(behaviorButton(page)).toHaveAccessibleName('Behavior settings')
+		await expect(behaviorButton(page)).toHaveAttribute('aria-expanded', 'false')
+		// `aria-controls` names the settings panel, which exists in the page.
+		const controls = await behaviorButton(page).getAttribute('aria-controls')
+		expect(controls).toBeTruthy()
+		await expect(page.locator(`[id="${controls}"]`)).toHaveAttribute(
+			'data-testid',
+			'behavior-panel',
+		)
+		// The panel is named like the button (a hidden element has no accessible name to read).
+		await expect(behaviorPanel(page)).toHaveAttribute('aria-label', 'Behavior settings')
+		// The tooltip names the button when the pointer rests on it.
+		await behaviorButton(page).hover()
+		await expect(tooltip(page).first()).toHaveText('Behavior settings')
+	})
+
+	test('Hover unfolds the panel', async ({ page }) => {
+		await expect(behaviorPanel(page)).toBeHidden()
+		await behaviorButton(page).hover()
+		await expect(behaviorButton(page)).toHaveAttribute('aria-expanded', 'true')
+		await expect(behaviorPanel(page)).toBeVisible()
+		await expect(page.getByRole('switch')).toHaveCount(7)
+		for (const s of await page.getByRole('switch').all()) await expect(s).toBeVisible()
+	})
+
+	test('Click unfolds the panel', async ({ browser }) => {
+		// A touch screen: no hover and no focus-by-Tab comes first, the tap alone unfolds the panel.
+		const touch = await browser.newContext({ locale: 'en-US', hasTouch: true })
+		const tapped = await touch.newPage()
+		await openEditor(tapped)
+		await expect(behaviorButton(tapped)).toHaveAttribute('aria-expanded', 'false')
+		await behaviorButton(tapped).tap()
+		await expect(behaviorButton(tapped)).toHaveAttribute('aria-expanded', 'true')
+		await expect(behaviorPanel(tapped)).toBeVisible()
+		await touch.close()
+		// A press with the mouse unfolds it as well.
+		const mouse = await browser.newContext({ locale: 'en-US' })
+		const pressed = await mouse.newPage()
+		await openEditor(pressed)
+		await behaviorButton(pressed).click()
+		await expect(behaviorButton(pressed)).toHaveAttribute('aria-expanded', 'true')
+		await expect(behaviorPanel(pressed)).toBeVisible()
+		await mouse.close()
+	})
+
+	test('A click on an unfolded panel does not fold it', async ({ page }) => {
+		await behaviorButton(page).hover()
+		await expect(behaviorButton(page)).toHaveAttribute('aria-expanded', 'true')
+		await behaviorButton(page).click()
+		await expect(behaviorButton(page)).toHaveAttribute('aria-expanded', 'true')
+		await expect(behaviorPanel(page)).toBeVisible()
+	})
+
+	test('Keyboard focus unfolds the panel', async ({ page }) => {
+		await page.getByTestId('help-button').focus()
+		await expect(behaviorPanel(page)).toBeHidden()
+		await page.keyboard.press('Tab')
+		await expect(behaviorButton(page)).toBeFocused()
+		await expect(behaviorButton(page)).toHaveAttribute('aria-expanded', 'true')
+		await expect(behaviorPanel(page)).toBeVisible()
+		// The next Tab reaches the first switch of the panel.
+		await page.keyboard.press('Tab')
+		await expect(baseSwitch(page)).toBeFocused()
+	})
+
+	test('The panel folds when the pointer leaves', async ({ page }) => {
+		await behaviorButton(page).hover()
+		await expect(behaviorButton(page)).toHaveAttribute('aria-expanded', 'true')
+		const left = Date.now()
+		await page.mouse.move(700, 500)
+		// Still shown at once: the delay is about 300 ms, so that the pointer can travel.
+		if (Date.now() - left < 200) {
+			await expect(behaviorButton(page)).toHaveAttribute('aria-expanded', 'true')
+		}
+		await expect(behaviorButton(page)).toHaveAttribute('aria-expanded', 'false')
+		expect(Date.now() - left).toBeGreaterThanOrEqual(250)
+		await expect(behaviorPanel(page)).toBeHidden()
+	})
+
+	test('The pointer can travel from the button to the panel', async ({ page }) => {
+		await behaviorButton(page).hover()
+		await expect(behaviorPanel(page)).toBeVisible()
+		const from = await behaviorButton(page).boundingBox()
+		const to = await gridToggle(page).boundingBox()
+		if (!from || !to) throw new Error('the button or the panel is not drawn')
+		// In small steps, across the gap between the button and the switch.
+		await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+		await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 25 })
+		await expect(gridToggle(page)).toBeVisible()
+		// Rest on the switch for longer than the delay: the panel is still unfolded.
+		await page.waitForTimeout(500)
+		await expect(behaviorButton(page)).toHaveAttribute('aria-expanded', 'true')
+		await expect(behaviorPanel(page)).toBeVisible()
+	})
+
+	test('Escape folds the panel', async ({ page }) => {
+		await openBehaviorPanel(page)
+		await gridToggle(page).focus()
+		const document = await readDocument(page)
+		const history = await readHistory(page)
+		await page.keyboard.press('Escape')
+		await expect(behaviorPanel(page)).toBeHidden()
+		await expect(behaviorButton(page)).toBeFocused()
+		// The focus on the button does not unfold it again.
+		await page.waitForTimeout(300)
+		await expect(behaviorButton(page)).toHaveAttribute('aria-expanded', 'false')
+		expect(await readDocument(page)).toEqual(document)
+		expect(await readHistory(page)).toEqual(history)
+	})
+
+	test('Moving the focus away folds the panel', async ({ page }) => {
+		await openBehaviorPanel(page)
+		await guidesSwitch(page).focus()
+		await page.keyboard.press('Tab')
+		await expect(behaviorButton(page)).toHaveAttribute('aria-expanded', 'false')
+		await expect(behaviorPanel(page)).toBeHidden()
+		// The focus left the settings button and the panel: it is on the control that follows.
+		const inside = await page.evaluate(
+			() => document.activeElement?.closest('.behavior-menu') !== null,
+		)
+		expect(inside).toBe(false)
+	})
+
+	test('A press outside folds the panel', async ({ page }) => {
+		await openBehaviorPanel(page)
+		await expect(behaviorPanel(page)).toBeVisible()
+		await page.mouse.click(700, 500)
+		await expect(behaviorButton(page)).toHaveAttribute('aria-expanded', 'false')
+		await expect(behaviorPanel(page)).toBeHidden()
+	})
+
+	test('Every former switch is in the panel with its state', async ({ page }) => {
+		await openBehaviorPanel(page)
+		const switches = behaviorPanel(page).getByRole('switch')
+		await expect(switches).toHaveCount(7)
+		const read = await switches.evaluateAll((nodes) =>
+			nodes.map((n) => ({
+				id: n.getAttribute('data-testid'),
+				name: n.getAttribute('aria-label'),
+				checked: n.getAttribute('aria-checked'),
+			})),
+		)
+		expect(read).toEqual([
+			{ id: 'non-overlap-switch', name: 'Bases do not overlap', checked: 'true' },
+			{ id: 'member-resize-switch', name: 'Resizing stops at other Bases', checked: 'true' },
+			{ id: 'scale-members-switch', name: 'Scale members with the Base', checked: 'true' },
+			{ id: 'shadows-switch', name: 'Shapes cast a shadow', checked: 'true' },
+			{ id: 'grid-toggle', name: 'Show the grid', checked: 'false' },
+			{ id: 'snap-toggle', name: 'Snap to the grid', checked: 'false' },
+			{ id: 'guides-toggle', name: 'Alignment guides', checked: 'true' },
+		])
+		await expect(behaviorPanel(page).locator('button')).toHaveCount(7)
+		await expect(behaviorPanel(page).getByTestId('help-button')).toHaveCount(0)
+	})
+
+	test('A switch keeps its state when the panel folds and unfolds', async ({ page }) => {
+		await pressBehaviorSwitch(page, 'grid-toggle')
+		await pressBehaviorSwitch(page, 'shadows-switch')
+		await page.keyboard.press('Escape')
+		await expect(behaviorPanel(page)).toBeHidden()
+		await page.keyboard.press('Enter')
+		await expect(behaviorPanel(page)).toBeVisible()
+		const states = await behaviorPanel(page)
+			.getByRole('switch')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-checked')))
+		expect(states).toEqual(['true', 'true', 'true', 'false', 'true', 'false', 'true'])
+		expect((await readDocument(page)).settings).toMatchObject({
+			nonOverlap: true,
+			grid: true,
+			snap: false,
+			guides: true,
+			shadows: false,
+		})
+	})
+
+	test('A switch is operable with the keyboard', async ({ page }) => {
+		await openBehaviorPanel(page)
+		await gridToggle(page).focus()
+		const off = await drawing(gridToggle(page))
+		await page.keyboard.press('Space')
+		await expect(gridToggle(page)).toHaveAttribute('aria-checked', 'true')
+		expect(await drawing(gridToggle(page))).not.toBe(off)
+		await expect(behaviorPanel(page)).toBeVisible()
+		await page.keyboard.press('Space')
+		await expect(gridToggle(page)).toHaveAttribute('aria-checked', 'false')
+		expect(await drawing(gridToggle(page))).toBe(off)
+	})
+
+	test('Enter on the settings button unfolds the panel', async ({ page }) => {
+		await openBehaviorPanel(page)
+		await baseSwitch(page).focus()
+		await page.keyboard.press('Escape')
+		await expect(behaviorPanel(page)).toBeHidden()
+		await expect(behaviorButton(page)).toBeFocused()
+		await page.keyboard.press('Enter')
+		await expect(behaviorButton(page)).toHaveAttribute('aria-expanded', 'true')
+		await expect(behaviorPanel(page)).toBeVisible()
+	})
+
+	test('Reduced motion shows the panel with no animation', async ({ page }) => {
+		const motion = () =>
+			behaviorPanel(page).evaluate((n) => {
+				const style = getComputedStyle(n)
+				return { duration: style.transitionDuration, animation: style.animationName }
+			})
+		// Without the preference the panel has a short transition (so the next check is not vacuous).
+		await openBehaviorPanel(page)
+		await expect(behaviorPanel(page)).toBeVisible()
+		const normal = await motion()
+		expect(normal.duration).not.toBe('0s')
+		await page.keyboard.press('Escape')
+		await expect(behaviorPanel(page)).toBeHidden()
+		// With the preference it appears and disappears with no transition or animation.
+		await page.emulateMedia({ reducedMotion: 'reduce' })
+		await openBehaviorPanel(page)
+		await expect(behaviorPanel(page)).toBeVisible()
+		expect(await motion()).toEqual({ duration: '0s', animation: 'none' })
+		expect(await behaviorPanel(page).evaluate((n) => getComputedStyle(n).opacity)).toBe('1')
+	})
+
+	test('Unfolding and a switch are no undo step', async ({ page }) => {
+		await tile(page, 'baseStronglyAligned').click()
+		await click(page, { x: 640, y: 360 })
+		expect((await readShapes(page)).map((s) => s.kind)).toEqual(['baseStronglyAligned'])
+		const before = await readHistory(page)
+		await pressBehaviorSwitch(page, 'guides-toggle')
+		await expect(guidesSwitch(page)).toHaveAttribute('aria-checked', 'false')
+		await page.keyboard.press('Escape')
+		await expect(behaviorPanel(page)).toBeHidden()
+		expect(await readHistory(page)).toEqual(before)
+		await undo(page)
+		expect(await readShapes(page)).toEqual([])
+		await expect(guidesSwitch(page)).toHaveAttribute('aria-checked', 'false')
+		await redo(page)
+		expect((await readShapes(page)).map((s) => s.kind)).toEqual(['baseStronglyAligned'])
+		await expect(guidesSwitch(page)).toHaveAttribute('aria-checked', 'false')
 	})
 })
 
@@ -952,7 +1298,7 @@ test.describe('The remaining toolbar commands keep their behavior', () => {
 	test('The switch shows its state with the icon', async ({ page }) => {
 		const before = await drawing(baseSwitch(page))
 		await expect(baseSwitch(page)).toHaveAttribute('aria-checked', 'true')
-		await baseSwitch(page).click()
+		await pressBehaviorSwitch(page, 'non-overlap-switch')
 		await expect(baseSwitch(page)).toHaveAttribute('aria-checked', 'false')
 		expect(await drawing(baseSwitch(page))).not.toBe(before)
 		expect(((await baseSwitch(page).textContent()) ?? '').trim()).toBe('')
@@ -960,7 +1306,7 @@ test.describe('The remaining toolbar commands keep their behavior', () => {
 
 	test('The switch still turns the rule off', async ({ page }) => {
 		await seed(page, { shapes: [base('A', 100, 100), base('B', 500, 100)] })
-		await baseSwitch(page).click()
+		await pressBehaviorSwitch(page, 'non-overlap-switch')
 		await drag(page, { x: 100, y: 200 }, { x: 600, y: 200 })
 		expect((await readShape(page, 'A')).x).toBe(600)
 		expect((await readDocument(page)).settings?.nonOverlap).toBe(false)
@@ -969,7 +1315,7 @@ test.describe('The remaining toolbar commands keep their behavior', () => {
 	test('The member resize switch shows its state with the icon', async ({ page }) => {
 		const before = await drawing(memberSwitch(page))
 		await expect(memberSwitch(page)).toHaveAttribute('aria-checked', 'true')
-		await memberSwitch(page).click()
+		await pressBehaviorSwitch(page, 'member-resize-switch')
 		await expect(memberSwitch(page)).toHaveAttribute('aria-checked', 'false')
 		expect(await drawing(memberSwitch(page))).not.toBe(before)
 		expect(((await memberSwitch(page).textContent()) ?? '').trim()).toBe('')
@@ -978,7 +1324,7 @@ test.describe('The remaining toolbar commands keep their behavior', () => {
 	test('The member scaling switch shows its state with the icon', async ({ page }) => {
 		const before = await drawing(scaleSwitch(page))
 		await expect(scaleSwitch(page)).toHaveAttribute('aria-checked', 'true')
-		await scaleSwitch(page).click()
+		await pressBehaviorSwitch(page, 'scale-members-switch')
 		await expect(scaleSwitch(page)).toHaveAttribute('aria-checked', 'false')
 		expect(await drawing(scaleSwitch(page))).not.toBe(before)
 		expect(((await scaleSwitch(page).textContent()) ?? '').trim()).toBe('')
@@ -987,7 +1333,7 @@ test.describe('The remaining toolbar commands keep their behavior', () => {
 	test('The shadows switch shows its state with the icon', async ({ page }) => {
 		const before = await drawing(shadowsSwitch(page))
 		await expect(shadowsSwitch(page)).toHaveAttribute('aria-checked', 'true')
-		await shadowsSwitch(page).click()
+		await pressBehaviorSwitch(page, 'shadows-switch')
 		await expect(shadowsSwitch(page)).toHaveAttribute('aria-checked', 'false')
 		expect(await drawing(shadowsSwitch(page))).not.toBe(before)
 		expect(((await shadowsSwitch(page).textContent()) ?? '').trim()).toBe('')
@@ -996,7 +1342,7 @@ test.describe('The remaining toolbar commands keep their behavior', () => {
 	test('The guides switch shows its state with the icon', async ({ page }) => {
 		const before = await drawing(guidesSwitch(page))
 		await expect(guidesSwitch(page)).toHaveAttribute('aria-checked', 'true')
-		await guidesSwitch(page).click()
+		await pressBehaviorSwitch(page, 'guides-toggle')
 		await expect(guidesSwitch(page)).toHaveAttribute('aria-checked', 'false')
 		expect(await drawing(guidesSwitch(page))).not.toBe(before)
 		expect(((await guidesSwitch(page).textContent()) ?? '').trim()).toBe('')
@@ -1006,7 +1352,7 @@ test.describe('The remaining toolbar commands keep their behavior', () => {
 		await seed(page, {
 			shapes: [bar('A', undefined, 100, 100, 100, 40), bar('B', undefined, 500, 300, 60, 40)],
 		})
-		await guidesSwitch(page).click()
+		await pressBehaviorSwitch(page, 'guides-toggle')
 		await expect(guidesSwitch(page)).toHaveAttribute('aria-checked', 'false')
 		await press(page, { x: 150, y: 120 })
 		await moveTo(page, { x: 554, y: 120 })
@@ -1023,7 +1369,7 @@ test.describe('The remaining toolbar commands keep their behavior', () => {
 				{ id: 'L', kind: 'crewPlatform', parent: 'A', x: 150, y: 150, w: 100, h: 40 },
 			],
 		})
-		await scaleSwitch(page).click()
+		await pressBehaviorSwitch(page, 'scale-members-switch')
 		await expect(scaleSwitch(page)).toHaveAttribute('aria-checked', 'false')
 		// Select the Base, then resize it: the Crew stays where it is.
 		await click(page, { x: 100, y: 200 })
@@ -1035,6 +1381,7 @@ test.describe('The remaining toolbar commands keep their behavior', () => {
 	})
 
 	test('The two switches are two controls', async ({ page }) => {
+		await openBehaviorPanel(page)
 		await expect(baseSwitch(page)).toHaveAttribute('aria-checked', 'true')
 		await expect(memberSwitch(page)).toHaveAttribute('aria-checked', 'true')
 		const names = await Promise.all(
@@ -1042,32 +1389,34 @@ test.describe('The remaining toolbar commands keep their behavior', () => {
 		)
 		expect(names[0]).not.toBe(names[1])
 		expect(await drawing(baseSwitch(page))).not.toBe(await drawing(memberSwitch(page)))
-		await memberSwitch(page).click()
+		await pressBehaviorSwitch(page, 'member-resize-switch')
 		await expect(baseSwitch(page)).toHaveAttribute('aria-checked', 'true')
 		await expect(memberSwitch(page)).toHaveAttribute('aria-checked', 'false')
 	})
 
 	test('The three switches are three controls', async ({ page }) => {
+		await openBehaviorPanel(page)
 		const switches = [baseSwitch(page), memberSwitch(page), scaleSwitch(page)]
 		for (const s of switches) await expect(s).toHaveAttribute('aria-checked', 'true')
 		const names = await Promise.all(switches.map((s) => s.getAttribute('aria-label')))
 		const drawings = await Promise.all(switches.map((s) => drawing(s)))
 		expect(new Set(names).size).toBe(3)
 		expect(new Set(drawings).size).toBe(3)
-		await scaleSwitch(page).click()
+		await pressBehaviorSwitch(page, 'scale-members-switch')
 		await expect(baseSwitch(page)).toHaveAttribute('aria-checked', 'true')
 		await expect(memberSwitch(page)).toHaveAttribute('aria-checked', 'true')
 		await expect(scaleSwitch(page)).toHaveAttribute('aria-checked', 'false')
 	})
 
 	test('The four switches are four controls', async ({ page }) => {
+		await openBehaviorPanel(page)
 		const switches = [baseSwitch(page), memberSwitch(page), scaleSwitch(page), shadowsSwitch(page)]
 		for (const s of switches) await expect(s).toHaveAttribute('aria-checked', 'true')
 		const names = await Promise.all(switches.map((s) => s.getAttribute('aria-label')))
 		const drawings = await Promise.all(switches.map((s) => drawing(s)))
 		expect(new Set(names).size).toBe(4)
 		expect(new Set(drawings).size).toBe(4)
-		await shadowsSwitch(page).click()
+		await pressBehaviorSwitch(page, 'shadows-switch')
 		await expect(baseSwitch(page)).toHaveAttribute('aria-checked', 'true')
 		await expect(memberSwitch(page)).toHaveAttribute('aria-checked', 'true')
 		await expect(scaleSwitch(page)).toHaveAttribute('aria-checked', 'true')
@@ -1075,21 +1424,26 @@ test.describe('The remaining toolbar commands keep their behavior', () => {
 	})
 })
 
-test.describe('The grid and the magnet are two switches in the toolbar', () => {
+test.describe('The grid and the magnet are two switches in the settings panel', () => {
+	// The switches are in the settings panel, which the user unfolds first (change `top-bar-tidy`).
+	test.beforeEach(async ({ page }) => {
+		await openBehaviorPanel(page)
+	})
+
 	test('The two toggles are off at start', async ({ page }) => {
 		await expect(gridToggle(page)).toHaveAttribute('aria-checked', 'false')
 		await expect(snapToggle(page)).toHaveAttribute('aria-checked', 'false')
 		const off = [await drawing(gridToggle(page)), await drawing(snapToggle(page))]
-		await gridToggle(page).click()
+		await pressBehaviorSwitch(page, 'grid-toggle')
 		expect(await drawing(gridToggle(page))).not.toBe(off[0])
-		await gridToggle(page).click()
+		await pressBehaviorSwitch(page, 'grid-toggle')
 		expect(await drawing(gridToggle(page))).toBe(off[0])
 	})
 
 	test('The grid switch shows its state with the icon', async ({ page }) => {
 		const before = await drawing(gridToggle(page))
 		await expect(gridToggle(page)).toHaveAttribute('aria-checked', 'false')
-		await gridToggle(page).click()
+		await pressBehaviorSwitch(page, 'grid-toggle')
 		await expect(gridToggle(page)).toHaveAttribute('aria-checked', 'true')
 		expect(await drawing(gridToggle(page))).not.toBe(before)
 		expect(((await gridToggle(page).textContent()) ?? '').trim()).toBe('')
@@ -1098,7 +1452,7 @@ test.describe('The grid and the magnet are two switches in the toolbar', () => {
 	test('The snap switch shows its state with the icon', async ({ page }) => {
 		const before = await drawing(snapToggle(page))
 		await expect(snapToggle(page)).toHaveAttribute('aria-checked', 'false')
-		await snapToggle(page).click()
+		await pressBehaviorSwitch(page, 'snap-toggle')
 		await expect(snapToggle(page)).toHaveAttribute('aria-checked', 'true')
 		expect(await drawing(snapToggle(page))).not.toBe(before)
 		expect(((await snapToggle(page).textContent()) ?? '').trim()).toBe('')
@@ -1125,7 +1479,7 @@ test.describe('The grid and the magnet are two switches in the toolbar', () => {
 	})
 
 	test('Pressing a toggle leaves the other switches as they were', async ({ page }) => {
-		await gridToggle(page).click()
+		await pressBehaviorSwitch(page, 'grid-toggle')
 		await expect(gridToggle(page)).toHaveAttribute('aria-checked', 'true')
 		await expect(snapToggle(page)).toHaveAttribute('aria-checked', 'false')
 		for (const s of [baseSwitch(page), memberSwitch(page), scaleSwitch(page), shadowsSwitch(page)])

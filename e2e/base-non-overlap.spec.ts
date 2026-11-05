@@ -14,6 +14,7 @@ import {
 	outlineDistance,
 	outlineOf,
 	press,
+	pressBehaviorSwitch,
 	pressEscape,
 	readDocument,
 	readGuides,
@@ -35,7 +36,6 @@ const B_OUTLINE = { x: 500, y: 200 }
 const C_OUTLINE = { x: 100, y: 500 }
 
 const onGrid = (value: number) => Math.abs(value - Math.round(value / 20) * 20) < 1e-6
-const snapSwitch = (page: import('@playwright/test').Page) => page.getByTestId('snap-toggle')
 
 /** Horizontal gap between two equal-height Bases side by side, a left of b. */
 async function gap(page: import('@playwright/test').Page, a: string, b: string): Promise<number> {
@@ -187,7 +187,7 @@ test.describe('Bases do not overlap by default', () => {
 	test('The magnet does not move a stopped Base off the contact', async ({ page }) => {
 		// B is off the grid, so the contact is too.
 		await seed(page, { shapes: [base('A', 100, 100), base('B', 505, 100)] })
-		await snapSwitch(page).click()
+		await pressBehaviorSwitch(page, 'snap-toggle')
 		await drag(page, A_OUTLINE, { x: 400, y: 200 })
 		const a = await readShape(page, 'A')
 		expect(a.x).toBeCloseTo(305, 3)
@@ -251,7 +251,7 @@ test.describe('The non-overlap rule is a document setting', () => {
 
 	test('Disabling lets Bases overlap', async ({ page }) => {
 		await seed(page, BASES_ONLY)
-		await toggle(page).click()
+		await pressBehaviorSwitch(page, 'non-overlap-switch')
 		await expect(toggle(page)).toHaveAttribute('aria-checked', 'false')
 		await drag(page, A_OUTLINE, B_OUTLINE)
 		expect((await readShape(page, 'A')).x).toBeCloseTo(500, 6)
@@ -260,10 +260,10 @@ test.describe('The non-overlap rule is a document setting', () => {
 
 	test('Enabling again moves nothing', async ({ page }) => {
 		await seed(page, BASES_ONLY)
-		await toggle(page).click()
+		await pressBehaviorSwitch(page, 'non-overlap-switch')
 		await drag(page, A_OUTLINE, B_OUTLINE)
 		const before = await readDocument(page)
-		await toggle(page).click()
+		await pressBehaviorSwitch(page, 'non-overlap-switch')
 		await expect(toggle(page)).toHaveAttribute('aria-checked', 'true')
 		const after = await readDocument(page)
 		expect(after.shapes).toEqual(before.shapes)
@@ -272,7 +272,7 @@ test.describe('The non-overlap rule is a document setting', () => {
 	test('Setting is stored in the document', async ({ page }) => {
 		await seed(page, BASES_ONLY)
 		expect((await readDocument(page)).settings?.nonOverlap).toBe(true)
-		await toggle(page).click()
+		await pressBehaviorSwitch(page, 'non-overlap-switch')
 		expect((await readDocument(page)).settings?.nonOverlap).toBe(false)
 	})
 })
@@ -386,7 +386,7 @@ test.describe('A created Base is placed beside the Bases it would overlap', () =
 
 	test('With the rule off a Base is created where clicked', async ({ page }) => {
 		await seed(page, ONE)
-		await page.getByTestId('non-overlap-switch').click()
+		await pressBehaviorSwitch(page, 'non-overlap-switch')
 		await createShape(page, 'baseStronglyAligned', { x: 400, y: 300 })
 		const b = await created(page)
 		const at = await lastPressInDocument(page)
@@ -425,7 +425,7 @@ test.describe('A created Base is placed beside the Bases it would overlap', () =
 
 	test('The placement wins over the magnet', async ({ page }) => {
 		await seed(page, ONE)
-		await snapSwitch(page).click()
+		await pressBehaviorSwitch(page, 'snap-toggle')
 		await createShape(page, 'baseStronglyAligned', { x: 400, y: 300 })
 		const b = await created(page)
 		const a = await readShape(page, 'A')
@@ -561,20 +561,20 @@ test.describe('The member resize rule is a document setting of its own', () => {
 	})
 
 	test('Turning it off lets a member overlap another Base', async ({ page }) => {
-		await memberSwitch(page).click()
+		await pressBehaviorSwitch(page, 'member-resize-switch')
 		await growMember(page, 400)
 		expect(await readShape(page, 'M')).toMatchObject({ x: 130, w: 500 })
 	})
 
 	test('The two settings do not affect each other', async ({ page }) => {
-		await memberSwitch(page).click()
+		await pressBehaviorSwitch(page, 'member-resize-switch')
 		await expect(page.getByTestId('non-overlap-switch')).toHaveAttribute('aria-checked', 'true')
 		await drag(page, { x: 100, y: 200 }, { x: 600, y: 200 })
 		expect((await readShape(page, 'A')).x).toBeCloseTo(300, 3)
 	})
 
 	test('The member resize rule works with the Base rule off', async ({ page }) => {
-		await page.getByTestId('non-overlap-switch').click()
+		await pressBehaviorSwitch(page, 'non-overlap-switch')
 		await growMember(page, 400)
 		const m = await readShape(page, 'M')
 		expect(m.x + m.w).toBeLessThan(500.2)
@@ -582,14 +582,14 @@ test.describe('The member resize rule is a document setting of its own', () => {
 
 	test('The setting is not an undo step', async ({ page }) => {
 		await growMember(page, 100)
-		await memberSwitch(page).click()
+		await pressBehaviorSwitch(page, 'member-resize-switch')
 		await undo(page)
 		await expect(memberSwitch(page)).toHaveAttribute('aria-checked', 'false')
 		expect(await readShape(page, 'M')).toMatchObject({ w: 100 })
 	})
 
 	test('The setting travels with the file', async ({ page }) => {
-		await memberSwitch(page).click()
+		await pressBehaviorSwitch(page, 'member-resize-switch')
 		const saved = await saveFile(page)
 		await page.reload()
 		await page.waitForFunction(() => window.__e2e?.ready === true)
@@ -704,7 +704,7 @@ test.describe('Resizing a Base respects the footprint', () => {
 		await seed(page, {
 			shapes: [base('A', 100, 100), base('B', 500, 100), bar('M', 'A', 60, 190, 280, 20)],
 		})
-		await scaleSwitch(page).click()
+		await pressBehaviorSwitch(page, 'scale-members-switch')
 		await expect(scaleSwitch(page)).toHaveAttribute('aria-checked', 'false')
 		await click(page, { x: 200, y: 100 })
 		expect(await selectedIds(page)).toEqual(['A'])
@@ -716,7 +716,7 @@ test.describe('Resizing a Base respects the footprint', () => {
 
 	test('With the rule off a Base is resized freely', async ({ page }) => {
 		await seed(page, TWO)
-		await page.getByTestId('non-overlap-switch').click()
+		await pressBehaviorSwitch(page, 'non-overlap-switch')
 		await growRight(page, { x: 600, y: 200 })
 		expect(await readShape(page, 'A')).toMatchObject({ x: 100, w: 500 })
 		expect(await gap(page, 'A', 'B')).toBeLessThan(0)
@@ -761,7 +761,7 @@ test.describe('Resizing a Base respects the footprint', () => {
 	test('The magnet does not pull a stopped resize off the contact', async ({ page }) => {
 		// B is off the grid, so the contact edge is too.
 		await seed(page, { shapes: [base('A', 100, 100), base('B', 505, 100)] })
-		await snapSwitch(page).click()
+		await pressBehaviorSwitch(page, 'snap-toggle')
 		await click(page, A_LEFT)
 		expect(await selectedIds(page)).toEqual(['A'])
 		await drag(page, A_RIGHT_HANDLE, { x: 900, y: 200 })
@@ -859,7 +859,7 @@ test.describe('A composition command stops Bases at contact', () => {
 
 	test('With the rule off an alignment is exact', async ({ page }) => {
 		await seed(page, STOP)
-		await page.getByTestId('non-overlap-switch').click()
+		await pressBehaviorSwitch(page, 'non-overlap-switch')
 		await expect(page.getByTestId('non-overlap-switch')).toHaveAttribute('aria-checked', 'false')
 		await selectShape(page, 'R')
 		await selectShape(page, 'A', true)
@@ -897,7 +897,7 @@ test.describe('A composition command stops Bases at contact', () => {
 				base('B', 660, 300, 200, 200),
 			],
 		})
-		await page.getByTestId('scale-members-switch').click()
+		await pressBehaviorSwitch(page, 'scale-members-switch')
 		await selectShape(page, 'R')
 		await selectShape(page, 'A', true)
 		await compose(page, 'sameWidth')
@@ -953,7 +953,7 @@ test.describe('A member resized by a composition command respects the member res
 
 	test('With the member resize setting off it takes the size', async ({ page }) => {
 		await seed(page, MEMBER)
-		await page.getByTestId('member-resize-switch').click()
+		await pressBehaviorSwitch(page, 'member-resize-switch')
 		await expect(page.getByTestId('member-resize-switch')).toHaveAttribute('aria-checked', 'false')
 		await selectMember(page)
 		await compose(page, 'sameWidth')

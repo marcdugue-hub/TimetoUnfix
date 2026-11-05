@@ -26,6 +26,7 @@ import {
 	pasteShortcut,
 	postIt,
 	press,
+	pressBehaviorSwitch,
 	pressEscape,
 	readCamera,
 	readDocument,
@@ -429,7 +430,7 @@ test.describe('Moving a Base with its members', () => {
 
 	test('The magnet lands a moved shape on the grid', async ({ page }) => {
 		await seed(page, { shapes: [bar('f', undefined, 100, 100, 100, 40)] })
-		await page.getByTestId('snap-toggle').click()
+		await pressBehaviorSwitch(page, 'snap-toggle')
 		await drag(page, { x: 150, y: 120 }, { x: 163, y: 127 })
 		const f = await readShape(page, 'f')
 		expect(f).toMatchObject({ x: 120, y: 100 })
@@ -444,7 +445,7 @@ test.describe('Moving a Base with its members', () => {
 				bar('o', 'A', 67, 97, 100, 40),
 			],
 		})
-		await page.getByTestId('snap-toggle').click()
+		await pressBehaviorSwitch(page, 'snap-toggle')
 		await drag(page, { x: 207, y: 207 }, { x: 220, y: 214 })
 		const [a, o] = await Promise.all([readShape(page, 'A'), readShape(page, 'o')])
 		expect(onGrid(Math.min(a.x, o.x)) && onGrid(Math.min(a.y, o.y))).toBe(true)
@@ -460,7 +461,7 @@ test.describe('Moving a Base with its members', () => {
 		await click(page, { x: 353, y: 323 })
 		await click(page, { x: 453, y: 423 }, { shift: true })
 		expect(await selectedIds(page)).toEqual(['a', 'b'])
-		await page.getByTestId('snap-toggle').click()
+		await pressBehaviorSwitch(page, 'snap-toggle')
 		await drag(page, { x: 353, y: 323 }, { x: 366, y: 330 })
 		expect(await readShape(page, 'a')).toMatchObject({ x: 320, y: 320 })
 		expect(await readShape(page, 'b')).toMatchObject({ x: 420, y: 420 })
@@ -477,7 +478,7 @@ test.describe('Moving a Base with its members', () => {
 		await seed(page, grouped)
 		await click(page, { x: 353, y: 323 })
 		expect(await selectedIds(page)).toEqual(['a', 'b'])
-		await page.getByTestId('snap-toggle').click()
+		await pressBehaviorSwitch(page, 'snap-toggle')
 		await drag(page, { x: 353, y: 323 }, { x: 366, y: 330 })
 		expect(await readShape(page, 'a')).toMatchObject({ x: 320, y: 320 })
 		expect(await readShape(page, 'b')).toMatchObject({ x: 420, y: 420 })

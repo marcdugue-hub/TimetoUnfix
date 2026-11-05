@@ -9,6 +9,7 @@ import {
 	drag,
 	openEditor,
 	postIt,
+	pressBehaviorSwitch,
 	readHistory,
 	readShape,
 	readShapes,
@@ -173,7 +174,7 @@ test.describe('Membership of a created shape', () => {
 
 	test('A Base created on another Base is contained by it', async ({ page }) => {
 		await seed(page, { shapes: [base('A', 100, 100, 416, 400)] })
-		await page.getByTestId('non-overlap-switch').click()
+		await pressBehaviorSwitch(page, 'non-overlap-switch')
 		await createShape(page, 'baseStronglyAligned', { x: 308, y: 250 })
 		// The seeded Base is a Fully Integrated one and the created Base a Strongly Aligned one: the
 		// two are Bases, and the created one is contained by the seeded one.

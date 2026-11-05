@@ -116,6 +116,20 @@ describe('The keys', () => {
 		for (const key of UI_ICON_KEYS) expect(existsSync(join(PICTOS, `${key}.svg`)), key).toBe(true)
 	})
 
+	it('declares the magnet and wrench pictogram of the behavior settings button, with its file and its license row', () => {
+		// Change `top-bar-tidy`, design D8: one pictogram composed of the Lucide magnet and wrench.
+		expect(UI_ICON_KEYS).toContain('ui-behavior-settings')
+		const file = join(PICTOS, 'ui-behavior-settings.svg')
+		expect(existsSync(file), 'ui-behavior-settings.svg').toBe(true)
+		const row = readmeRows().find((r) => r.file === 'ui-behavior-settings.svg')
+		expect(row, 'a row in assets/pictos/README.md').toBeDefined()
+		expect(row?.upstream).toContain('magnet')
+		expect(row?.upstream).toContain('wrench')
+		expect(row?.license).toMatch(/^(ISC|MIT)$/)
+		const drawing = readFileSync(file, 'utf8')
+		expect(drawing).not.toBe(readFileSync(join(PICTOS, 'ui-snap-on.svg'), 'utf8'))
+	})
+
 	it('draws no pictogram for a language control: the language is chosen in the menu and in Properties', () => {
 		expect(UI_ICON_KEYS).not.toContain('ui-language')
 		expect(existsSync(join(PICTOS, 'ui-language.svg'))).toBe(false)

@@ -18,6 +18,7 @@ import {
 	openEditor,
 	openExport,
 	postIt,
+	pressBehaviorSwitch,
 	pressEscape,
 	readCamera,
 	readDocument,
@@ -48,7 +49,8 @@ test.describe('The Export button opens the Export dialog', () => {
 		const ids = await fileGroup(page)
 			.locator('button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
-		expect(ids.slice(-2)).toEqual(['properties-button', 'export-button'])
+		// Change `top-bar-tidy`: Export is still right of Properties, and Help closes the group.
+		expect(ids.slice(-3)).toEqual(['properties-button', 'export-button', 'help-button'])
 		await exportButton(page).click()
 		await expect(exportDialog(page)).toBeVisible()
 		await expect(page.getByRole('dialog')).toHaveCount(1)
@@ -235,11 +237,11 @@ test.describe('The Export dialog offers the format, the scale, the background an
 	})
 
 	test('The grid starts from the grid setting of the document', async ({ page }) => {
-		await page.getByTestId('grid-toggle').click()
+		await pressBehaviorSwitch(page, 'grid-toggle')
 		await openExport(page)
 		await expect(gridToggleOfExport(page)).toHaveAttribute('aria-checked', 'true')
 		await pressEscape(page)
-		await page.getByTestId('grid-toggle').click()
+		await pressBehaviorSwitch(page, 'grid-toggle')
 		await openExport(page)
 		await expect(gridToggleOfExport(page)).toHaveAttribute('aria-checked', 'false')
 	})

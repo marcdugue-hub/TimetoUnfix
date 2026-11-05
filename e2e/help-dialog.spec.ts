@@ -26,7 +26,8 @@ import {
  * ways in, the modal behaviour, the two tabs, the tables as rendered, the links and the version.
  */
 
-const helpButton = (page: Page) => page.getByTestId('help-button')
+// Change `top-bar-tidy`: the Help button is the last button of the File group.
+const helpButton = (page: Page) => page.getByTestId('file-group').getByTestId('help-button')
 const dialog = (page: Page) => page.getByTestId('help-dialog')
 const closeButton = (page: Page) => page.getByTestId('help-close')
 const shortcutsTab = (page: Page) => page.getByTestId('help-tab-shortcuts')

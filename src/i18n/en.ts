@@ -26,6 +26,7 @@ export const en = {
 	'toolbar.snap': 'Snap to the grid',
 	'toolbar.guides': 'Alignment guides',
 	'toolbar.help': 'Help',
+	'toolbar.behavior': 'Behavior settings',
 	'palette.family.baseTurf': 'Base and Turf',
 	'palette.family.forum': 'Forums',
 	'palette.family.crew': 'Crews',

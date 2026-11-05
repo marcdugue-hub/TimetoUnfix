@@ -18,6 +18,7 @@ import {
 	part,
 	postIt,
 	press,
+	pressBehaviorSwitch,
 	pressEscape,
 	readCamera,
 	readDocument,
@@ -317,18 +318,17 @@ test.describe('Dragging a handle resizes the shape', () => {
 		expect(await readShape(page, 'M')).toMatchObject({ x: 550, y: 180 })
 	})
 
-	const snapSwitch = (page: Page) => page.getByTestId('snap-toggle')
 	const onGrid = (value: number) => Math.abs(value - Math.round(value / 20) * 20) < 1e-6
 
 	test('The dragged edge lands on the grid', async ({ page }) => {
-		await snapSwitch(page).click()
+		await pressBehaviorSwitch(page, 'snap-toggle')
 		await drag(page, { x: 300, y: 200 }, { x: 313, y: 200 })
 		expect(await SIZE(page)).toEqual({ x: 100, y: 100, w: 220, h: 200 })
 		expect((await readHistory(page)).undo).toBe(1)
 	})
 
 	test('A corner lands both dragged edges on the grid', async ({ page }) => {
-		await snapSwitch(page).click()
+		await pressBehaviorSwitch(page, 'snap-toggle')
 		await drag(page, { x: 300, y: 300 }, { x: 313, y: 327 })
 		const s = await SIZE(page)
 		expect(s).toMatchObject({ x: 100, y: 100, w: 220, h: 220 })
@@ -336,7 +336,7 @@ test.describe('Dragging a handle resizes the shape', () => {
 	})
 
 	test('The opposite edge stays with the magnet', async ({ page }) => {
-		await snapSwitch(page).click()
+		await pressBehaviorSwitch(page, 'snap-toggle')
 		await drag(page, { x: 100, y: 200 }, { x: 87, y: 200 })
 		const s = await SIZE(page)
 		expect(s).toMatchObject({ x: 80, w: 220 })
@@ -344,7 +344,7 @@ test.describe('Dragging a handle resizes the shape', () => {
 	})
 
 	test('Alt resizes without snapping', async ({ page }) => {
-		await snapSwitch(page).click()
+		await pressBehaviorSwitch(page, 'snap-toggle')
 		await page.keyboard.down('Alt')
 		await drag(page, { x: 300, y: 200 }, { x: 313, y: 200 })
 		await page.keyboard.up('Alt')
@@ -357,7 +357,7 @@ test.describe('Dragging a handle resizes the shape', () => {
 	test('Shift on a corner resizes without snapping', async ({ page }) => {
 		await seed(page, { shapes: [postIt('P', 100, 100, 200, 100)] })
 		await selectPostIt(page, { x: 200, y: 150 })
-		await snapSwitch(page).click()
+		await pressBehaviorSwitch(page, 'snap-toggle')
 		await page.keyboard.down('Shift')
 		await drag(page, { x: 300, y: 200 }, { x: 313, y: 207 })
 		await page.keyboard.up('Shift')
@@ -369,7 +369,7 @@ test.describe('Dragging a handle resizes the shape', () => {
 	})
 
 	test('The minimum size wins over the magnet', async ({ page }) => {
-		await snapSwitch(page).click()
+		await pressBehaviorSwitch(page, 'snap-toggle')
 		await drag(page, { x: 300, y: 200 }, { x: -300, y: 200 })
 		expect(await SIZE(page)).toEqual({ x: 100, y: 100, w: 60, h: 200 })
 	})
@@ -874,7 +874,7 @@ test.describe('The shapes a container holds are scaled with it', () => {
 	test('The members scale with the snapped box', async ({ page }) => {
 		await seed(page, MEMBERS)
 		await selectBaseA(page)
-		await page.getByTestId('snap-toggle').click()
+		await pressBehaviorSwitch(page, 'snap-toggle')
 		await drag(page, { x: 300, y: 300 }, { x: 313, y: 327 })
 		expect(await readShape(page, 'A')).toMatchObject({ x: 100, y: 100, w: 220, h: 220 })
 		// The factors of the snapped box are 1.1 on both sides.
@@ -892,7 +892,7 @@ test.describe('The shapes a container holds are scaled with it', () => {
 		await seed(page, {
 			shapes: [...MEMBERS.shapes, bar('R', undefined, 500, 600, 100, 40)],
 		})
-		await scaleSwitch(page).click()
+		await pressBehaviorSwitch(page, 'scale-members-switch')
 		await click(page, { x: 550, y: 620 })
 		await click(page, outlineOf(await readShape(page, 'A')), { shift: true })
 		await page.getByTestId('compose-sameWidth').click()
@@ -914,7 +914,7 @@ test.describe('The member scaling is a document setting', () => {
 
 	test('Turning it off keeps the members still', async ({ page }) => {
 		await seed(page, MEMBERS)
-		await scaleSwitch(page).click()
+		await pressBehaviorSwitch(page, 'scale-members-switch')
 		await expect(scaleSwitch(page)).toHaveAttribute('aria-checked', 'false')
 		await selectBaseA(page)
 		await drag(page, { x: 300, y: 300 }, { x: 400, y: 350 })
@@ -931,7 +931,7 @@ test.describe('The member scaling is a document setting', () => {
 				{ id: 'V', kind: 'avatar', parent: 'B', x: 170, y: 130, w: 20, h: 20 },
 			],
 		})
-		await scaleSwitch(page).click()
+		await pressBehaviorSwitch(page, 'scale-members-switch')
 		await expect(scaleSwitch(page)).toHaveAttribute('aria-checked', 'false')
 		await click(page, { x: 280, y: 110 })
 		expect(await selectedIds(page)).toEqual(['T'])
@@ -943,11 +943,11 @@ test.describe('The member scaling is a document setting', () => {
 
 	test('Turning it on moves nothing', async ({ page }) => {
 		await seed(page, MEMBERS)
-		await scaleSwitch(page).click()
+		await pressBehaviorSwitch(page, 'scale-members-switch')
 		await selectBaseA(page)
 		await drag(page, { x: 300, y: 300 }, { x: 400, y: 350 })
 		const before = await Promise.all(['A', 'L', 'V'].map((id) => readShape(page, id)))
-		await scaleSwitch(page).click()
+		await pressBehaviorSwitch(page, 'scale-members-switch')
 		expect(await Promise.all(['A', 'L', 'V'].map((id) => readShape(page, id)))).toEqual(before)
 		// The next resize scales the members again.
 		await drag(page, { x: 400, y: 350 }, { x: 460, y: 400 })
@@ -956,7 +956,7 @@ test.describe('The member scaling is a document setting', () => {
 
 	test('The setting does not change the non-overlap switches', async ({ page }) => {
 		await seed(page, MEMBERS)
-		await scaleSwitch(page).click()
+		await pressBehaviorSwitch(page, 'scale-members-switch')
 		await expect(page.getByTestId('non-overlap-switch')).toHaveAttribute('aria-checked', 'true')
 		await expect(page.getByTestId('member-resize-switch')).toHaveAttribute('aria-checked', 'true')
 	})

@@ -15,6 +15,7 @@ import {
 	pixelAt,
 	postIt,
 	press,
+	pressBehaviorSwitch,
 	readCamera,
 	readDocument,
 	readGrid,
@@ -61,7 +62,7 @@ test.describe('The board draws a dot grid', () => {
 	})
 
 	test('The grid draws a dot at every grid point', async ({ page }) => {
-		await gridToggle(page).click()
+		await pressBehaviorSwitch(page, 'grid-toggle')
 		const grid = await readGrid(page)
 		expect(grid.display).not.toBe('none')
 		expect(grid.width).toBeCloseTo(20, 6)
@@ -75,7 +76,7 @@ test.describe('The board draws a dot grid', () => {
 	})
 
 	test('The dots keep their size at every zoom', async ({ page }) => {
-		await gridToggle(page).click()
+		await pressBehaviorSwitch(page, 'grid-toggle')
 		await setCamera(page, { x: 0, y: 0, zoom: 4 })
 		const grid = await readGrid(page)
 		expect(grid.r).toBeCloseTo(1.2, 6)
@@ -85,7 +86,7 @@ test.describe('The board draws a dot grid', () => {
 	})
 
 	test('The dots follow a pan', async ({ page }) => {
-		await gridToggle(page).click()
+		await pressBehaviorSwitch(page, 'grid-toggle')
 		await wheel(page, { x: 400, y: 300 }, { x: 37, y: 37 })
 		const camera = await readCamera(page)
 		expect(camera.x).toBeCloseTo(37, 6)
@@ -96,7 +97,7 @@ test.describe('The board draws a dot grid', () => {
 	})
 
 	test('The dots follow a zoom', async ({ page }) => {
-		await gridToggle(page).click()
+		await pressBehaviorSwitch(page, 'grid-toggle')
 		await setCamera(page, { x: 0, y: 0, zoom: 2 })
 		const grid = await readGrid(page)
 		expect(grid.width).toBeCloseTo(40, 6)
@@ -105,7 +106,7 @@ test.describe('The board draws a dot grid', () => {
 	})
 
 	test('The dots are hidden when their spacing is under 8 pixels', async ({ page }) => {
-		await gridToggle(page).click()
+		await pressBehaviorSwitch(page, 'grid-toggle')
 		await setCamera(page, { x: 0, y: 0, zoom: 0.35 })
 		expect((await readGrid(page)).display).toBe('none')
 		await setCamera(page, { x: 0, y: 0, zoom: 0.4 })
@@ -123,7 +124,7 @@ test.describe('The board draws a dot grid', () => {
 				postIt('P', 300, 600),
 			],
 		})
-		await gridToggle(page).click()
+		await pressBehaviorSwitch(page, 'grid-toggle')
 		const children = await boardChildren(page)
 		expect(children[0]).toBe('defs')
 		expect(children[1]).toBe('grid-layer')
@@ -134,7 +135,7 @@ test.describe('The board draws a dot grid', () => {
 		await seed(page, { shapes: [base('A', 400, 400)] })
 		const dot = await toScreen(page, { x: 500, y: 500 })
 		const off = await pixelAt(page, dot)
-		await gridToggle(page).click()
+		await pressBehaviorSwitch(page, 'grid-toggle')
 		const on = await pixelAt(page, dot)
 		expect(on.r).toBeLessThan(off.r - 10)
 		expect(on.g).toBeLessThan(off.g - 10)
@@ -142,7 +143,7 @@ test.describe('The board draws a dot grid', () => {
 	})
 
 	test('The grid adds one pattern and no node per dot', async ({ page }) => {
-		await gridToggle(page).click()
+		await pressBehaviorSwitch(page, 'grid-toggle')
 		for (const zoom of [0.5, 1, 4]) {
 			await setCamera(page, { x: 0, y: 0, zoom })
 			const grid = await readGrid(page)
@@ -164,7 +165,7 @@ test.describe('The grid and the magnet are two independent document settings', (
 
 	test('The magnet works with the grid hidden', async ({ page }) => {
 		await seed(page, { shapes: [bar('f', undefined, 103, 103, 100, 40)] })
-		await snapToggle(page).click()
+		await pressBehaviorSwitch(page, 'snap-toggle')
 		await expect(gridToggle(page)).toHaveAttribute('aria-checked', 'false')
 		await drag(page, { x: 153, y: 123 }, { x: 166, y: 116 })
 		expect(await readShape(page, 'f')).toMatchObject({ x: 120, y: 100 })
@@ -173,7 +174,7 @@ test.describe('The grid and the magnet are two independent document settings', (
 
 	test('The grid is drawn with the magnet off', async ({ page }) => {
 		await seed(page, { shapes: [bar('f', undefined, 103, 103, 100, 40)] })
-		await gridToggle(page).click()
+		await pressBehaviorSwitch(page, 'grid-toggle')
 		await drag(page, { x: 153, y: 123 }, { x: 166, y: 116 })
 		expect(await readShape(page, 'f')).toMatchObject({ x: 116, y: 96 })
 		expect((await readGrid(page)).display).not.toBe('none')
@@ -184,18 +185,18 @@ test.describe('The grid and the magnet are two independent document settings', (
 		await click(page, { x: 100, y: 200 })
 		expect(await selectedIds(page)).toEqual(['A'])
 		const before = await readShapes(page)
-		await gridToggle(page).click()
-		await snapToggle(page).click()
+		await pressBehaviorSwitch(page, 'grid-toggle')
+		await pressBehaviorSwitch(page, 'snap-toggle')
 		expect(await readShapes(page)).toEqual(before)
 		expect(await selectedIds(page)).toEqual(['A'])
 	})
 
 	test('Turning the grid off hides the dots', async ({ page }) => {
 		await seed(page, { shapes: [bar('f', undefined, 103, 103, 100, 40)] })
-		await gridToggle(page).click()
+		await pressBehaviorSwitch(page, 'grid-toggle')
 		expect((await readGrid(page)).display).not.toBe('none')
 		const before = await readShapes(page)
-		await gridToggle(page).click()
+		await pressBehaviorSwitch(page, 'grid-toggle')
 		expect((await readGrid(page)).display).toBe('none')
 		expect(await readShapes(page)).toEqual(before)
 		await expect(snapToggle(page)).toHaveAttribute('aria-checked', 'false')
@@ -208,12 +209,12 @@ test.describe('The grid and the magnet are two independent document settings', (
 	})
 
 	test('The two settings do not change each other', async ({ page }) => {
-		await gridToggle(page).click()
-		await snapToggle(page).click()
-		await gridToggle(page).click()
+		await pressBehaviorSwitch(page, 'grid-toggle')
+		await pressBehaviorSwitch(page, 'snap-toggle')
+		await pressBehaviorSwitch(page, 'grid-toggle')
 		await expect(gridToggle(page)).toHaveAttribute('aria-checked', 'false')
 		await expect(snapToggle(page)).toHaveAttribute('aria-checked', 'true')
-		await snapToggle(page).click()
+		await pressBehaviorSwitch(page, 'snap-toggle')
 		await expect(gridToggle(page)).toHaveAttribute('aria-checked', 'false')
 		await expect(snapToggle(page)).toHaveAttribute('aria-checked', 'false')
 	})
@@ -222,14 +223,14 @@ test.describe('The grid and the magnet are two independent document settings', (
 test.describe('The magnet snaps to the nearest grid point', () => {
 	test('A drag lands on the nearest grid point', async ({ page }) => {
 		await seed(page, { shapes: [bar('f', undefined, 100, 100, 100, 40)] })
-		await snapToggle(page).click()
+		await pressBehaviorSwitch(page, 'snap-toggle')
 		await drag(page, { x: 150, y: 120 }, { x: 163, y: 127 })
 		expect(await readShape(page, 'f')).toMatchObject({ x: 120, y: 100 })
 	})
 
 	test('The nearest point is chosen with no threshold', async ({ page }) => {
 		await seed(page, { shapes: [bar('f', undefined, 103, 103, 100, 40)] })
-		await snapToggle(page).click()
+		await pressBehaviorSwitch(page, 'snap-toggle')
 		await press(page, { x: 153, y: 123 })
 		// Past the drag threshold, then back to one pixel from the press.
 		await moveTo(page, { x: 158, y: 128 })
@@ -240,7 +241,7 @@ test.describe('The magnet snaps to the nearest grid point', () => {
 
 	test('The snap is computed from the pointer and not accumulated', async ({ page }) => {
 		await seed(page, { shapes: [bar('f', undefined, 100, 100, 100, 40)] })
-		await snapToggle(page).click()
+		await pressBehaviorSwitch(page, 'snap-toggle')
 		await press(page, { x: 150, y: 120 })
 		await moveTo(page, { x: 156, y: 126 })
 		await moveTo(page, { x: 168, y: 138 })
@@ -252,7 +253,7 @@ test.describe('The magnet snaps to the nearest grid point', () => {
 	test('A duplicate is not snapped', async ({ page }) => {
 		await seed(page, { shapes: [bar('f', undefined, 100, 100, 100, 40)] })
 		await click(page, { x: 150, y: 120 })
-		await snapToggle(page).click()
+		await pressBehaviorSwitch(page, 'snap-toggle')
 		const before = await readShapes(page)
 		await duplicateShortcut(page)
 		const copy = (await readShapes(page)).find((s) => !before.some((b) => b.id === s.id))
@@ -263,7 +264,7 @@ test.describe('The magnet snaps to the nearest grid point', () => {
 		await seed(page, { shapes: [bar('f', undefined, 100, 100, 100, 40)] })
 		await click(page, { x: 150, y: 120 })
 		await copyShortcut(page)
-		await snapToggle(page).click()
+		await pressBehaviorSwitch(page, 'snap-toggle')
 		await hover(page, { x: 503, y: 403 })
 		await pasteShortcut(page)
 		const copy = (await readShapes(page)).at(-1)
@@ -274,7 +275,7 @@ test.describe('The magnet snaps to the nearest grid point', () => {
 
 	test('The magnet lands the box of a turned shape on the grid', async ({ page }) => {
 		await seed(page, { shapes: [postIt('P', 300, 300, 200, 200)] })
-		await snapToggle(page).click()
+		await pressBehaviorSwitch(page, 'snap-toggle')
 		await click(page, { x: 400, y: 400 })
 		await rotateTo(page, 'P', 30)
 		const before = await turnedBounds(page, 'P')
@@ -294,7 +295,7 @@ test.describe('The magnet snaps to the nearest grid point', () => {
 		await seed(page, {
 			shapes: [bar('A', undefined, 100, 100, 100, 40), bar('B', undefined, 503, 300, 60, 40)],
 		})
-		await snapToggle(page).click()
+		await pressBehaviorSwitch(page, 'snap-toggle')
 		await press(page, { x: 150, y: 120 })
 		await moveTo(page, { x: 557, y: 120 })
 		// The guide wins over the magnet, which would have put A at 500.
@@ -309,7 +310,7 @@ test.describe('The magnet snaps to the nearest grid point', () => {
 		await seed(page, {
 			shapes: [bar('A', undefined, 100, 100, 100, 40), bar('B', undefined, 503, 300, 60, 40)],
 		})
-		await snapToggle(page).click()
+		await pressBehaviorSwitch(page, 'snap-toggle')
 		await press(page, { x: 150, y: 120 })
 		await moveTo(page, { x: 557, y: 143 })
 		const a = await readShape(page, 'A')
@@ -329,7 +330,7 @@ test.describe('The magnet snaps to the nearest grid point', () => {
 		await click(page, { x: 153, y: 120 })
 		await click(page, { x: 350, y: 320 }, { shift: true })
 		expect(await selectedIds(page)).toEqual(['R', 'T'])
-		await snapToggle(page).click()
+		await pressBehaviorSwitch(page, 'snap-toggle')
 		await page.getByTestId('compose-alignLeft').click()
 		const target = await readShape(page, 'T')
 		expect(target.x).toBeCloseTo(103, 6)
@@ -340,7 +341,7 @@ test.describe('The magnet snaps to the nearest grid point', () => {
 test.describe('The magnet gives the arrow keys their step', () => {
 	test('A press steps by one grid step', async ({ page }) => {
 		await seed(page, { shapes: [bar('f', undefined, 100, 100, 100, 40)] })
-		await snapToggle(page).click()
+		await pressBehaviorSwitch(page, 'snap-toggle')
 		await click(page, { x: 150, y: 120 })
 		expect(await selectedIds(page)).toEqual(['f'])
 		await page.keyboard.press('ArrowRight')
@@ -349,7 +350,7 @@ test.describe('The magnet gives the arrow keys their step', () => {
 
 	test('Shift and a press step by ten grid steps', async ({ page }) => {
 		await seed(page, { shapes: [bar('f', undefined, 100, 100, 100, 40)] })
-		await snapToggle(page).click()
+		await pressBehaviorSwitch(page, 'snap-toggle')
 		await click(page, { x: 150, y: 120 })
 		await page.keyboard.press('Shift+ArrowDown')
 		expect(await readShape(page, 'f')).toMatchObject({ x: 100, y: 300 })
@@ -357,7 +358,7 @@ test.describe('The magnet gives the arrow keys their step', () => {
 
 	test('A press is not snapped onto a grid point', async ({ page }) => {
 		await seed(page, { shapes: [bar('f', undefined, 103, 103, 100, 40)] })
-		await snapToggle(page).click()
+		await pressBehaviorSwitch(page, 'snap-toggle')
 		await click(page, { x: 153, y: 123 })
 		await page.keyboard.press('ArrowRight')
 		expect(await readShape(page, 'f')).toMatchObject({ x: 123, y: 103 })
@@ -367,7 +368,7 @@ test.describe('The magnet gives the arrow keys their step', () => {
 	test('The step is the same at every zoom', async ({ page }) => {
 		await seed(page, { shapes: [bar('f', undefined, 100, 100, 100, 40)] })
 		await setCamera(page, { x: 0, y: 0, zoom: 2 })
-		await snapToggle(page).click()
+		await pressBehaviorSwitch(page, 'snap-toggle')
 		await click(page, { x: 150, y: 120 })
 		await page.keyboard.press('ArrowRight')
 		expect(await readShape(page, 'f')).toMatchObject({ x: 120, y: 100 })

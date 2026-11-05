@@ -1,7 +1,8 @@
-import { type CSSProperties, Fragment } from 'react'
+import type { CSSProperties } from 'react'
 import type { Key } from '../i18n'
+import { BehaviorMenu } from './BehaviorMenu'
 import { IconButton, UiIcon } from './IconButton'
-import { DISPLAY_COMMANDS, FILE_COMMANDS } from './topBar'
+import { FILE_COMMANDS } from './topBar'
 
 export interface ToolbarProps {
 	t: (key: Key) => string
@@ -122,8 +123,9 @@ export function Toolbar({
 		'save-as-button': onSaveAs,
 		'properties-button': onProperties,
 		'export-button': onExport,
+		'help-button': onHelp,
 	}
-	// The state and the setter of every switch of the Display group, by its test id.
+	// The state and the setter of every switch of the settings panel, by its test id.
 	const switches: Record<string, { on: boolean; set: (enabled: boolean) => void }> = {
 		'non-overlap-switch': { on: nonOverlap, set: onNonOverlap },
 		'member-resize-switch': { on: memberNonOverlap, set: onMemberNonOverlap },
@@ -151,7 +153,9 @@ export function Toolbar({
 									? propertiesButtonRef
 									: command.id === 'export-button'
 										? exportButtonRef
-										: undefined
+										: command.id === 'help-button'
+											? helpButtonRef
+											: undefined
 							}
 							label={t(command.label)}
 							// An empty document has nothing to export: the button stays in its place and in
@@ -194,32 +198,7 @@ export function Toolbar({
 				data-testid="display-group"
 				style={BAR}
 			>
-				{DISPLAY_COMMANDS.map((command) => {
-					const state = command.kind === 'switch' ? switches[command.id] : undefined
-					return (
-						<Fragment key={command.id}>
-							{command.kind === 'button' ? (
-								<IconButton
-									ref={command.id === 'help-button' ? helpButtonRef : undefined}
-									label={t(command.label)}
-									testId={command.id}
-									onClick={onHelp}
-								>
-									<UiIcon name={command.icon} />
-								</IconButton>
-							) : (
-								<IconButton
-									label={t(command.label)}
-									testId={command.id}
-									checked={state?.on ?? false}
-									onClick={() => state?.set(!state.on)}
-								>
-									<UiIcon name={state?.on ? command.iconOn : command.iconOff} />
-								</IconButton>
-							)}
-						</Fragment>
-					)
-				})}
+				<BehaviorMenu t={t} switches={switches} />
 			</div>
 		</div>
 	)

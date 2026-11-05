@@ -8,6 +8,7 @@ import {
 	openEditor,
 	postIt,
 	press,
+	pressBehaviorSwitch,
 	pressEscape,
 	readDocument,
 	readGuides,
@@ -47,7 +48,7 @@ test.describe('The guides are a document setting that is on by default', () => {
 
 	test('The guides switch off stops the snapping and the guides', async ({ page }) => {
 		await seed(page, TWO_BARS())
-		await guidesSwitch(page).click()
+		await pressBehaviorSwitch(page, 'guides-toggle')
 		await expect(guidesSwitch(page)).toHaveAttribute('aria-checked', 'false')
 		await press(page, { x: 150, y: 120 })
 		await moveTo(page, { x: 554, y: 120 })
@@ -63,8 +64,8 @@ test.describe('The guides are a document setting that is on by default', () => {
 		expect(await selectedIds(page)).toEqual(['A'])
 		const shapes = (await readDocument(page)).shapes
 		const history = await readHistory(page)
-		await guidesSwitch(page).click()
-		await guidesSwitch(page).click()
+		await pressBehaviorSwitch(page, 'guides-toggle')
+		await pressBehaviorSwitch(page, 'guides-toggle')
 		expect((await readDocument(page)).shapes).toEqual(shapes)
 		expect(await selectedIds(page)).toEqual(['A'])
 		expect(await readHistory(page)).toEqual(history)
@@ -83,7 +84,7 @@ test.describe('The guides are a document setting that is on by default', () => {
 		const before = await Promise.all(
 			switches.map((id) => page.getByTestId(id).getAttribute('aria-checked')),
 		)
-		await guidesSwitch(page).click()
+		await pressBehaviorSwitch(page, 'guides-toggle')
 		await expect(guidesSwitch(page)).toHaveAttribute('aria-checked', 'false')
 		const after = await Promise.all(
 			switches.map((id) => page.getByTestId(id).getAttribute('aria-checked')),

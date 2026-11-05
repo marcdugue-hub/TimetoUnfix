@@ -1,3 +1,4 @@
+export * from './behavior'
 export * from './cards'
 export * from './clipboard'
 export * from './commands'
