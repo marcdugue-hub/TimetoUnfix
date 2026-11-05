@@ -895,8 +895,9 @@ test.describe('Selecting one avatar shows its toolbar', () => {
 	})
 
 	test('The face grid opens in a palette', async ({ page }) => {
-		// Low enough that the 125 faces have room above the toolbar, as the scenario says.
-		const id = await makeAvatar(page, { x: 640, y: 560 })
+		// Low enough that the grid (the tabs and the 13 rows of the People tab) has room above the
+		// toolbar, as the scenario says.
+		const id = await makeAvatar(page, { x: 640, y: 600 })
 		const before = await toolbar(page).boundingBox()
 		await page.getByTestId('avatar-face').click()
 		const palette = page.getByTestId('avatar-face-palette')
