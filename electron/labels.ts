@@ -150,19 +150,6 @@ export const LABELS: Record<'en' | 'fr', MenuLabels> = {
 /** The two languages of the application menu: the same two codes as the page (`src/i18n/`). */
 export type MenuLanguage = 'en' | 'fr'
 
-/** The menu's words for a locale: French for `fr` and `fr-*`, English for anything else. */
-export function labelsFor(locale: string): MenuLabels {
-	return LABELS[languageFor(locale)]
-}
-
-/**
- * The rule that picks a language for a locale tag: French for `fr` and `fr-*`, English otherwise.
- * Kept for `labelsFor` only: no locale chooses the language of a window any more (spec `i18n`).
- */
-export function languageFor(locale: string): MenuLanguage {
-	return /^fr(-|$)/i.test(locale) ? 'fr' : 'en'
-}
-
 /**
  * The language of the application menu and of the dialogs of the shell (spec `desktop-shell`,
  * "The menu follows the language of the document of the focused window, English by default"): the
@@ -172,13 +159,4 @@ export function languageFor(locale: string): MenuLanguage {
  */
 export function menuLanguage(documentLanguage: string | null | undefined): MenuLanguage {
 	return documentLanguage === 'fr' ? 'fr' : 'en'
-}
-
-/** A BCP 47 language tag, short and plain; anything else is `en`. */
-export function localeTag(value: unknown): string {
-	return typeof value === 'string' &&
-		value.length <= 35 &&
-		/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,4}$/.test(value)
-		? value
-		: 'en'
 }

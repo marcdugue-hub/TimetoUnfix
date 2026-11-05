@@ -63,7 +63,7 @@ export function parseHostCommand(value: unknown): HostCommand | undefined {
 }
 
 /**
- * What depends on the shell around the page: files, windows and the locale (foundations, design D10).
+ * What depends on the shell around the page: files and windows (foundations, design D10).
  * Pointer and keyboard input, the clock and text measurement are not here: they are the same in
  * every shell. The web implementation (the test and dev bench) uses a file input and a download;
  * the desktop shell uses native dialogs behind the same interface.
@@ -92,8 +92,6 @@ export interface HostAdapter {
 		file: Pick<HostFile, 'name' | 'bytes'>,
 		format: 'svg' | 'png',
 	): Promise<SavedFile | null>
-	/** The locale of the host, as a BCP 47 tag. */
-	locale(): string
 	/**
 	 * Opens an address outside the page: a link of a text. The caller has checked the scheme (the
 	 * core owns that rule); the host only opens what it is given, in its own way.
@@ -132,7 +130,7 @@ export interface HostAdapter {
 	/**
 	 * The language that the document of this window records, or `null` when it records none (spec
 	 * `desktop-shell`, "The menu follows the language of the document of the focused window"). The
-	 * shell falls back to the locale of the host; the page sends no label and no path.
+	 * shell falls back to English; the page sends no label and no path.
 	 */
 	setDocumentLanguage(language: Language | null): void
 	/**

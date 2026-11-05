@@ -7,7 +7,7 @@ import { registerIpc } from './handlers'
 import { APP_ORIGIN, hookAllowed, startUrl } from './hook'
 import { MAX_FILE_BYTES } from './ipc'
 import { keyFor } from './keys'
-import { LABELS, localeTag, type MenuLabels, menuLanguage } from './labels'
+import { LABELS, type MenuLabels, menuLanguage } from './labels'
 import { installMenu, type RecentMenu, refreshMenu } from './menu'
 import { fileForPath, mimeOf } from './paths'
 import { pushRecent, readRecent, withoutRecent, writeRecent } from './recent'
@@ -202,8 +202,6 @@ function openWindow(document?: HandedFile, path?: string): BrowserWindow {
 			sandbox: true,
 			nodeIntegration: false,
 			webSecurity: true,
-			// The host's locale for the page (`locale()` in the preload); validated here, read there.
-			additionalArguments: [`--ttufx-locale=${localeTag(app.getLocale())}`],
 		},
 	})
 	// The creation order of the windows, which the quit walks (design D7).
