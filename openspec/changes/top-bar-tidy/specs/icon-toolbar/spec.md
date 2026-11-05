@@ -184,15 +184,15 @@ The two groups SHALL NOT overlap each other, SHALL NOT be moved by a pan or a zo
 - **THEN** the left and top edges of the File group are 12 screen pixels from the left and top edges of the page, the right and top edges of the Display group are 12 screen pixels from the right and top edges of the page, the two groups do not overlap, and neither covers the palette
 
 #### Scenario: Both groups stay visible in a narrow window
-- **WHEN** the window is 360 by 360 and the board is opened (width to be re-measured at apply, see design D7)
+- **WHEN** the window is 360 by 360 and the board is opened (the bar fits on one row from 340 pixels, measured, see design D7)
 - **THEN** both groups are whole inside the page, side by side on one row, and every button of them is visible
 
 #### Scenario: The Display group wraps under the File group
-- **WHEN** the window is 320 by 360 and the board is opened (width to be re-measured at apply, see design D7)
+- **WHEN** the window is 320 by 360 and the board is opened (20 pixels under the one-row width of 340, see design D7)
 - **THEN** the Display group is under the File group, both are whole inside the page with no button cut or hidden, and the palette starts below both groups with no tile covered
 
 #### Scenario: The unfolded panel stays whole in a narrow window
-- **WHEN** the window is 320 by 360 and the user unfolds the settings panel (width to be re-measured at apply, see design D7)
+- **WHEN** the window is 320 by 360 and the user unfolds the settings panel (the panel is 262 pixels wide, see design D7)
 - **THEN** the panel is whole inside the page, none of its seven switches is cut or hidden, and the layout of the bar and the position of the palette are as they were with the panel folded
 
 #### Scenario: The keyboard path crosses both groups

@@ -78,13 +78,17 @@ window down to the smallest width under test; it is aligned to the right edge of
 `max-width: calc(100vw - 24px)` with wrapping inside, so it never leaves the page (scenario "The
 unfolded panel stays whole in a narrow window").
 
-**D7. Narrow thresholds are measured at apply, not guessed.** Computed from the current
-measurements (File group of six buttons = 226 px, so about 36 px per button; Display group of one
-button about 46 px): one row needs about 12 + 262 + 8 + 46 + 12 = 340 px, so the one-row scenario
-moves from 620 to **360** and the wrap scenario from 500 to **320**. These two numbers are the
-estimate written in the spec; the apply step measures the one-row width (as decision 0057 did for
-605 px), picks a window width with a few pixels of margin, and edits both the spec scenarios and the
-tests with the measured values, writing the measure in the decision record.
+**D7. Narrow thresholds are measured at apply, not guessed.** Computed from the first measurements
+(File group of six buttons = 226 px, so about 36 px per button; Display group of one button about
+46 px): one row needs about 12 + 262 + 8 + 46 + 12 = 340 px. The apply step measured it (a throwaway
+Playwright loop that narrows the window one pixel at a time until the Display group drops under the
+File group, as decision 0057 did for 605 px): the File group is 262 px wide, the Display group 46 px,
+and the bar stays on one row down to **340 px** exactly. The estimate is confirmed, so the one-row
+scenario is pinned at **360** (20 px of margin) and the wrap scenario at **320** (20 px under the
+limit); both numbers are in the spec and in the tests. The unfolded panel is 262 px wide (seven
+32 px switches, six 4 px gaps, 6 px padding and a 1 px frame on each side), drawn 7 px below the
+button and lined up with the Display bar; it fits in a 320 px window (`BehaviorMenu` shifts it to
+12 px from the left when the wrapped bar puts the button at the left).
 
 **D8. The pictogram is composed, not invented.** `ui-behavior-settings.svg` combines the Lucide
 `magnet` already in `ui-snap-on.svg` and the Lucide `wrench` at reduced size in one 24 x 24 box
