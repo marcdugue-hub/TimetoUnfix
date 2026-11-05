@@ -571,6 +571,55 @@ test.describe('The Display group is one button that unfolds a panel of the behav
 		await behaviorButton(page).hover()
 		await expect(tooltip(page).first()).toHaveText('Behavior settings')
 	})
+
+	test('Hover unfolds the panel', async ({ page }) => {
+		await expect(behaviorPanel(page)).toBeHidden()
+		await behaviorButton(page).hover()
+		await expect(behaviorButton(page)).toHaveAttribute('aria-expanded', 'true')
+		await expect(behaviorPanel(page)).toBeVisible()
+		await expect(page.getByRole('switch')).toHaveCount(7)
+		for (const s of await page.getByRole('switch').all()) await expect(s).toBeVisible()
+	})
+
+	test('Click unfolds the panel', async ({ browser }) => {
+		// A touch screen: no hover and no focus-by-Tab comes first, the tap alone unfolds the panel.
+		const touch = await browser.newContext({ locale: 'en-US', hasTouch: true })
+		const tapped = await touch.newPage()
+		await openEditor(tapped)
+		await expect(behaviorButton(tapped)).toHaveAttribute('aria-expanded', 'false')
+		await behaviorButton(tapped).tap()
+		await expect(behaviorButton(tapped)).toHaveAttribute('aria-expanded', 'true')
+		await expect(behaviorPanel(tapped)).toBeVisible()
+		await touch.close()
+		// A press with the mouse unfolds it as well.
+		const mouse = await browser.newContext({ locale: 'en-US' })
+		const pressed = await mouse.newPage()
+		await openEditor(pressed)
+		await behaviorButton(pressed).click()
+		await expect(behaviorButton(pressed)).toHaveAttribute('aria-expanded', 'true')
+		await expect(behaviorPanel(pressed)).toBeVisible()
+		await mouse.close()
+	})
+
+	test('A click on an unfolded panel does not fold it', async ({ page }) => {
+		await behaviorButton(page).hover()
+		await expect(behaviorButton(page)).toHaveAttribute('aria-expanded', 'true')
+		await behaviorButton(page).click()
+		await expect(behaviorButton(page)).toHaveAttribute('aria-expanded', 'true')
+		await expect(behaviorPanel(page)).toBeVisible()
+	})
+
+	test('Keyboard focus unfolds the panel', async ({ page }) => {
+		await page.getByTestId('help-button').focus()
+		await expect(behaviorPanel(page)).toBeHidden()
+		await page.keyboard.press('Tab')
+		await expect(behaviorButton(page)).toBeFocused()
+		await expect(behaviorButton(page)).toHaveAttribute('aria-expanded', 'true')
+		await expect(behaviorPanel(page)).toBeVisible()
+		// The next Tab reaches the first switch of the panel.
+		await page.keyboard.press('Tab')
+		await expect(baseSwitch(page)).toBeFocused()
+	})
 })
 
 test.describe('The palette is a side panel of tiles grouped by family', () => {
