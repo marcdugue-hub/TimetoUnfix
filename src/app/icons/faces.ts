@@ -1,28 +1,46 @@
 /**
- * The faces of the avatars (`assets/avatars/smyley/flat/`, Fluent Emoji Flat), indexed by file stem
- * (avatar-smileys, design D3). The model holds the name of a face and no image: the page owns the
+ * The faces of the avatars, indexed by file stem (avatar-smileys, design D3; robot-avatars, design
+ * D4): the Fluent Emoji Flat set (`assets/avatars/smyley/flat/`) and the robot set
+ * (`assets/avatars/robots/`). The model holds the name of a face and no image: the page owns the
  * images. Each file is read once as text, parsed the first time a face is drawn, and handed out as
  * a copy.
  */
-const FILES = import.meta.glob('../../../assets/avatars/smyley/flat/*.svg', {
+const SMILEY_FILES = import.meta.glob('../../../assets/avatars/smyley/flat/*.svg', {
 	query: '?raw',
 	import: 'default',
 	eager: true,
 }) as Record<string, string>
 
-const sources = new Map<string, string>()
-for (const [path, source] of Object.entries(FILES)) {
-	const stem = path
-		.split('/')
-		.pop()
-		?.replace(/\.svg$/, '')
-	if (stem) sources.set(stem, source)
+const ROBOT_FILES = import.meta.glob('../../../assets/avatars/robots/*.svg', {
+	query: '?raw',
+	import: 'default',
+	eager: true,
+}) as Record<string, string>
+
+function byStem(files: Record<string, string>): Map<string, string> {
+	const found = new Map<string, string>()
+	for (const [path, source] of Object.entries(files)) {
+		const stem = path
+			.split('/')
+			.pop()
+			?.replace(/\.svg$/, '')
+		if (stem) found.set(stem, source)
+	}
+	return found
 }
+
+const smileys = byStem(SMILEY_FILES)
+const robots = byStem(ROBOT_FILES)
+const sources = new Map<string, string>([...smileys, ...robots])
 
 const parsed = new Map<string, SVGSVGElement>()
 
-/** Every face of the set, by file stem, in alphabetical order. */
-export const FACE_KEYS: readonly string[] = [...sources.keys()].sort()
+/**
+ * Every smiley of the Fluent set, by file stem, in alphabetical order. The single grid of the
+ * avatar toolbar still reads it; the tabs of `robot-avatars` (task 6.4) replace it by
+ * `PEOPLE_FACES` and `AI_FACES`.
+ */
+export const FACE_KEYS: readonly string[] = [...smileys.keys()].sort()
 
 /** True when the set holds the face. */
 export function hasFace(face: string): boolean {
@@ -48,13 +66,15 @@ export function faceNode(face: string): SVGSVGElement | undefined {
 	return copy
 }
 
-/** Stub (robot-avatars, task 3.1): the faces of the AI tab. */
-export const AI_FACES: readonly string[] = []
+/** The faces of the AI tab: the twelve robots in order, then the Fluent robot. */
+export const AI_FACES: readonly string[] = [...[...robots.keys()].sort(), 'robot']
 
-/** Stub (robot-avatars, task 3.1): the faces of the People tab. */
-export const PEOPLE_FACES: readonly string[] = []
+/** The faces of the People tab: every smiley but the robot, alphabetically. */
+export const PEOPLE_FACES: readonly string[] = [...smileys.keys()]
+	.filter((stem) => stem !== 'robot')
+	.sort()
 
-/** Stub (robot-avatars, task 3.1): the tab that holds a face. */
-export function faceGroup(_face: string): 'ai' | 'people' {
-	throw new Error('not implemented')
+/** The tab that holds a face: AI for a robot, People for any other face, known or not. */
+export function faceGroup(face: string): 'ai' | 'people' {
+	return AI_FACES.includes(face) ? 'ai' : 'people'
 }
