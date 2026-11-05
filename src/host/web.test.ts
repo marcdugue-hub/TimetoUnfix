@@ -266,4 +266,13 @@ describe('Web host', () => {
 		expect(() => host.setDocumentLanguage('fr')).not.toThrow()
 		expect(() => host.setDocumentLanguage(null)).not.toThrow()
 	})
+
+	it('A menu command with no key reaches the page through a typed command channel › The web build receives no command', () => {
+		const host = webHost()
+		const listener = vi.fn()
+		const stop = host.onCommand(listener)
+		expect(typeof stop).toBe('function')
+		expect(() => stop()).not.toThrow()
+		expect(listener).not.toHaveBeenCalled()
+	})
 })
