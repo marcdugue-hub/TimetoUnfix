@@ -288,6 +288,11 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 		}
 	}, [host, readLaser, openExport])
 
+	// The menu commands that have no key (spec `desktop-shell`, "A menu command with no key reaches
+	// the page through a typed command channel"): the host delivers them already checked, and the
+	// gateway acts on them. The web host never delivers one.
+	useEffect(() => host.onCommand((command) => gateway.current?.command(command)), [host])
+
 	return (
 		<div
 			ref={pageRef}

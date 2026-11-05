@@ -28,7 +28,7 @@ import init, {
 	read_text,
 	write_text,
 } from '../../core-pkg/board'
-import type { HostAdapter, HostFile, HostImage, SaveMode } from '../../host'
+import type { HostAdapter, HostCommand, HostFile, HostImage, SaveMode } from '../../host'
 import { readImageFiles } from '../../host/read-images'
 import { detectLanguage, isLanguage, type Language } from '../../i18n'
 import type { Card, Deck } from '../cards/catalog'
@@ -1186,7 +1186,23 @@ export class BoardGateway {
 	// ---------------------------------------------------------------- the language of the document
 
 	/**
-	 * The language control: one input, then a read of what the document holds. A change of
+	 * A menu command that has no key (spec `desktop-shell`, "A menu command with no key reaches the
+	 * page through a typed command channel"). The switch is exhaustive on the union, so a new
+	 * command is a compile error until it is handled here. A modal dialog owns the window, as for
+	 * the keyboard: a command that arrives while one is open changes nothing.
+	 */
+	command(command: HostCommand): void {
+		if (document.querySelector('dialog[open]')) return
+		switch (command.name) {
+			case 'setLanguage':
+				this.setLanguage(command.language)
+				return
+		}
+	}
+
+	/**
+	 * A change of the language of the document (the Properties dialog and the View menu end here):
+	 * one input, then a read of what the document holds. A change of
 	 * language is not an undo step (spec `undo-redo`); it leaves the shapes, the settings, the
 	 * selection, the armed tool, the camera and an open text as they are.
 	 */
