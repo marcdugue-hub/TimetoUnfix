@@ -6,12 +6,12 @@ import { expect, type Locator, type Page } from '@playwright/test'
  * first, through these helpers. Keyboard focus opens the panel, not the hover: it does not depend on
  * where the pointer is.
  *
- * While the page still has no `behavior-button`, they do nothing, so that the specs that use them
- * pass on the old bar as well.
+ * They are strict: a page without a `behavior-button`, or a panel that does not unfold, fails the
+ * test that uses them.
  */
 export async function openBehaviorPanel(page: Page): Promise<void> {
 	const button = page.getByTestId('behavior-button')
-	if ((await button.count()) === 0) return
+	await expect(button).toHaveCount(1)
 	if ((await button.getAttribute('aria-expanded')) === 'true') return
 	// A button that already has the focus (after Escape) takes no focus event: blur it first.
 	await button.blur()
