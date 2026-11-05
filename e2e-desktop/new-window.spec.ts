@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { launch } from './helpers/app'
 import { stubDialogs } from './helpers/dialogs'
-import { chooseMenuItem, chooseMenuLanguage, menuItems } from './helpers/menu'
+import { chooseMenuItem, chooseMenuLanguage, focusWindow, menuItems } from './helpers/menu'
 import { titleOf } from './helpers/session'
 
 test.describe('The File menu starts a new document', () => {
@@ -40,6 +40,8 @@ test.describe('The File menu starts a new document', () => {
 		// A French host: the menu is English until the user chooses Français in the View menu.
 		const desktop = await launch({ lang: 'fr' })
 		try {
+			await desktop.page.waitForFunction(() => window.__e2e?.ready === true)
+			await focusWindow(desktop.app, desktop.page)
 			expect((await menuItems(desktop.app)).find((i) => i.id === 'new')?.label).toBe('New')
 			await chooseMenuLanguage(desktop.app, 'fr')
 			expect((await menuItems(desktop.app)).find((i) => i.id === 'new')?.label).toBe('Nouveau')

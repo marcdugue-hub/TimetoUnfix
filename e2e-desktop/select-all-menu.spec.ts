@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { base, readHistory, seed, selectedIds } from '../e2e/helpers'
 import type { Document } from '../src/core-pkg/board'
 import { launch } from './helpers/app'
-import { chooseMenuItem, chooseMenuLanguage, menuItems } from './helpers/menu'
+import { chooseMenuItem, chooseMenuLanguage, focusWindow, menuItems } from './helpers/menu'
 
 /** Two Bases, far apart, so that the selection is easy to read. */
 const DOC: Document = {
@@ -41,9 +41,11 @@ test.describe('Select All reaches the board from the Edit menu', () => {
 	})
 
 	test('The French Edit menu names Select All', async () => {
-		const { app } = await launch({ lang: 'fr' })
+		const { app, page } = await launch({ lang: 'fr' })
 		try {
 			// A French host gives English; the user chooses Français in the View menu.
+			await page.waitForFunction(() => window.__e2e?.ready === true)
+			await focusWindow(app, page)
 			await chooseMenuLanguage(app, 'fr')
 			const items = await menuItems(app)
 			expect(items.find((i) => i.id === 'selectAll')?.label).toBe('Tout sélectionner')
