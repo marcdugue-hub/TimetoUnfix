@@ -393,12 +393,14 @@ test.describe('An avatar is drawn as a smiley on a disc', () => {
 		await expect(part(page, robot, 'disc')).toHaveAttribute('fill', '#ffffff')
 		await expect(part(page, robot, 'ring')).toHaveCount(0)
 		await expect(part(page, robot, 'face')).toHaveAttribute('data-glyph', 'robot-01')
-		const box = async (id: string) => {
-			const face = await part(page, id, 'face').boundingBox()
-			if (!face) throw new Error(`no face is drawn for ${id}`)
-			return [Math.round(face.width * 10) / 10, Math.round(face.height * 10) / 10]
-		}
-		expect(await box(robot)).toEqual(await box(smiley))
+		// The frame of the face (its size and its place on the disc), not the painted content: a robot
+		// does not fill its 32 by 32 box the way a smiley does.
+		const frame = async (id: string) =>
+			part(page, id, 'face').evaluate((n) =>
+				['x', 'y', 'width', 'height'].map((name) => Number(n.getAttribute(name))),
+			)
+		expect(await frame(robot)).toEqual(await frame(smiley))
+		expect((await frame(robot))[2]).toBeCloseTo(14, 5)
 	})
 
 	test('A robot on a Lead disc', async ({ page }) => {

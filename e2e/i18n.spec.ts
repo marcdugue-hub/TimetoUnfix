@@ -303,13 +303,13 @@ test.describe('unFIX terms are not translated', () => {
 					.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label')))
 				expect(names).toHaveLength(28)
 				expect(new Set(names).size).toBe(28)
-				// The 44 kinds: the 28 tiles and the sixteen kinds the toolbars, the files, the Legend button, the Import image button and the cards dialog reach.
+				// The 45 kinds: the 28 tiles and the seventeen kinds the toolbars, the files, the Legend button, the Import image button and the cards dialog reach.
 				const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
-				expect(kinds).toHaveLength(44)
+				expect(kinds).toHaveLength(45)
 				const language = (await page.locator('html').getAttribute('lang')) === 'fr' ? 'fr' : 'en'
 				const all = kinds.map((d) => dictionaries[language][d.nameKey as Key])
 				for (const name of all) expect((name ?? '').trim()).not.toBe('')
-				expect(new Set(all).size).toBe(44)
+				expect(new Set(all).size).toBe(45)
 			})
 		})
 	}
