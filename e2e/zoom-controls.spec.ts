@@ -9,6 +9,8 @@ import {
 	editorText,
 	modifier,
 	openEditor,
+	openEditorFor,
+	openEditorInFrench,
 	postIt,
 	pressEscape,
 	readCamera,
@@ -167,7 +169,7 @@ test.describe('The cluster holds the laser toggle', () => {
 		] as const) {
 			const context = await browser.newContext({ locale })
 			const page = await context.newPage()
-			await openEditor(page)
+			await openEditorFor(page, locale)
 			await expect(laserToggle(page)).toHaveAttribute('aria-label', name)
 			await laserToggle(page).hover()
 			await expect(tooltip(page)).toHaveText(name)
@@ -367,7 +369,7 @@ test.describe('The controls are named and translated', () => {
 	test('The controls are named in the language', async ({ browser }) => {
 		const context = await browser.newContext({ locale: 'fr-FR' })
 		const page = await context.newPage()
-		await openEditor(page)
+		await openEditorInFrench(page)
 		await expect(minus(page)).toHaveAttribute('aria-label', 'Réduire le zoom')
 		await expect(plus(page)).toHaveAttribute('aria-label', 'Agrandir le zoom')
 		await expect(level(page)).toHaveAttribute('aria-label', 'Niveau de zoom, 100 %')

@@ -11,6 +11,8 @@ import {
 	moveTo,
 	openBehaviorPanel,
 	openEditor,
+	openEditorFor,
+	openEditorInFrench,
 	openFile,
 	openFileRefused,
 	postIt,
@@ -185,7 +187,7 @@ test.describe('The toolbar shows icons, not text', () => {
 	test('The names follow the language', async ({ browser }) => {
 		const context = await browser.newContext({ locale: 'fr-FR' })
 		const page = await context.newPage()
-		await openEditor(page)
+		await openEditorInFrench(page)
 		await expect(page.getByTestId('new-button')).toHaveAttribute('aria-label', 'Nouveau')
 		await expect(page.getByTestId('open-button')).toHaveAttribute('aria-label', 'Ouvrir')
 		await expect(page.getByTestId('save-as-button')).toHaveAttribute(
@@ -614,7 +616,7 @@ test.describe('The top bar holds a File group and a Display group', () => {
 	test('The two groups are named in the language', async ({ browser }) => {
 		const context = await browser.newContext({ locale: 'fr-FR' })
 		const page = await context.newPage()
-		await openEditor(page)
+		await openEditorInFrench(page)
 		await expect(fileGroup(page)).toHaveAccessibleName('Fichier')
 		await expect(displayGroup(page)).toHaveAccessibleName('Affichage')
 		await chooseLanguage(page, 'English')
@@ -1538,7 +1540,7 @@ test.describe('The four avatar tiles show their faces and roles', () => {
 		] as const) {
 			const context = await browser.newContext({ locale })
 			const page = await context.newPage()
-			await openEditor(page)
+			await openEditorFor(page, locale)
 			for (const [i, kind] of AVATARS.entries()) {
 				const label = String(names[i] ?? '')
 				await expect(tile(page, kind), kind).toHaveAttribute('aria-label', label)

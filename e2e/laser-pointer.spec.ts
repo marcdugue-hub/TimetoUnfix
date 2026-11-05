@@ -504,6 +504,7 @@ test.describe('The hint says how to leave', () => {
 		test.use({ locale: 'fr-FR' })
 
 		test('The hint is written in the language of the interface', async ({ page }) => {
+			await chooseLanguage(page, 'fr')
 			await turnOn(page)
 			await expect(hint(page)).toHaveText('Appuyez sur Échap pour quitter le pointeur laser')
 			await chooseLanguage(page, 'en')

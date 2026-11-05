@@ -17,6 +17,7 @@ import {
 	make,
 	moveTo,
 	openEditor,
+	openEditorFor,
 	openFile,
 	part,
 	press,
@@ -1423,7 +1424,7 @@ test.describe('The avatar controls and the face names are translated', () => {
 	async function openIn(browser: Browser, locale: 'fr-FR' | 'en-US'): Promise<Page> {
 		const context = await browser.newContext({ locale })
 		const page = await context.newPage()
-		await openEditor(page)
+		await openEditorFor(page, locale)
 		return page
 	}
 

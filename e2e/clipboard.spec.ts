@@ -28,6 +28,7 @@ import {
 	moveCaret,
 	moveTo,
 	openEditor,
+	openEditorInFrench,
 	openFile,
 	outlineDistance,
 	outlineOf,
@@ -2177,7 +2178,7 @@ test.describe('Pasting what this application did not copy', () => {
 		const context = await browser.newContext({ locale: 'fr-FR' })
 		try {
 			const french = await context.newPage()
-			await openEditor(french)
+			await openEditorInFrench(french)
 			await pasteData(french, { text: prose(12_000) })
 			expect(await fileAlert(french)).toBe('Le texte a été coupé à 10 000 caractères.')
 		} finally {

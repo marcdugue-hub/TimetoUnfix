@@ -650,6 +650,7 @@ test.describe('The image import is named in both languages', () => {
 		test.use({ locale: 'fr-FR' })
 
 		test('The button is named in French', async ({ page }) => {
+			await chooseLanguage(page, 'fr')
 			expect(await name(page)).toBe('Importer une image')
 		})
 	})
