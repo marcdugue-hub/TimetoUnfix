@@ -10,7 +10,7 @@ Strict TDD (AGENTS.md): for each group, write the test, run it and watch it fail
 
 - [x] 2.1 Write the failing Vitest `src/app/icons/faces.test.ts` for "An avatar is drawn as a smiley on a disc › Every robot of the set is drawn": `assets/avatars/robots/` holds `robot-01.svg` to `robot-12.svg`, each parses as SVG with `viewBox="0 0 32 32"`, has no `<script>`, no `<text>` and no gradient, and the 12 sources differ. Run `npx vitest run src/app/icons/faces.test.ts`; expected failure: an assertion that the folder holds 12 files and finds 0. Commit alone with its `Red:` line
 - [x] 2.2 Draw the 12 robots (`assets/avatars/robots/robot-01.svg` to `robot-12.svg`) following the rules of design D2 (flat fills, no stroke under 1.5 units, at least 4 distinguishing features, `robot-01` the most neutral). Verify with the same command: the test passes. Commit alone with its `Green:` line
-- [ ] 2.3 Render the contact sheet in the scratchpad (the 12 robots and 6 smileys at 14 and 20 px, on the white `#ffffff` and on the grey `#d8d8d8` disc) and verify each robot reads and none is lost on the grey disc; show it to the owner and fix the drawings they reject (each fix is a new commit on the SVG files, the test of 2.1 still passes)
+- [x] 2.3 Render the contact sheet in the scratchpad (the 12 robots and 6 smileys at 14 and 20 px, on the white `#ffffff` and on the grey `#d8d8d8` disc) and verify each robot reads and none is lost on the grey disc; show it to the owner and fix the drawings they reject (each fix is a new commit on the SVG files, the test of 2.1 still passes)
 
 ## 3. One lookup of faces, two lists for the grid
 
