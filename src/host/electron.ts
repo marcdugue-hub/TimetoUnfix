@@ -1,5 +1,12 @@
 import type { Language } from '../i18n'
-import type { HostAdapter, HostFile, HostImage, SavedFile, SaveMode } from './index'
+import {
+	type HostAdapter,
+	type HostFile,
+	type HostImage,
+	parseHostCommand,
+	type SavedFile,
+	type SaveMode,
+} from './index'
 
 /**
  * What the desktop shell's preload hands the page as `window.ttufx` (electron/preload.ts): exactly
@@ -23,6 +30,7 @@ export interface TtufxApi {
 	setDocumentTitle(title: string | null): void
 	setDocumentModified(modified: boolean): void
 	setDocumentLanguage(language: Language | null): void
+	onCommand(listener: (payload: unknown) => void): () => void
 }
 
 declare global {
@@ -66,5 +74,12 @@ export function electronHost(api: TtufxApi | undefined = window.ttufx): HostAdap
 		setDocumentLanguage: (language) => {
 			api.setDocumentLanguage(language)
 		},
+		// The shell sends only checked commands, and the page checks again: a payload that does not
+		// parse is dropped, silently.
+		onCommand: (listener) =>
+			api.onCommand((payload) => {
+				const command = parseHostCommand(payload)
+				if (command) listener(command)
+			}),
 	}
 }

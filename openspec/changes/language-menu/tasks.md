@@ -11,8 +11,8 @@ Strict TDD (AGENTS.md, Workflow): each "Write the failing tests" task ends with 
 
 ## 2. The command in the page (Vitest)
 
-- [ ] 2.1 Write the failing tests in `src/host/electron.test.ts` and `src/host/web.test.ts`: `A menu command with no key reaches the page through a typed command channel › An unknown command is ignored` (page half: the listener of `electronHost().onCommand` is not called for an unknown name, a bad or missing language, an extra field, a non-object), `› A valid command is applied` (called once with `{ name: 'setLanguage', language: 'fr' }`; the remover stops delivery) and `› The web build receives no command` (`webHost().onCommand(listener)` never calls it and returns a function). Run `npx vitest run src/host`; expected failure: `onCommand is not a function`.
-- [ ] 2.2 Implement `HostCommand`, `parseHostCommand` and `HostAdapter.onCommand` in `src/host/index.ts`, the wrapper in `src/host/electron.ts` (the `TtufxApi` gains `onCommand`) and the empty one in `src/host/web.ts`; verify `npx vitest run src/host` and `npm run typecheck` pass.
+- [x] 2.1 Write the failing tests in `src/host/electron.test.ts` and `src/host/web.test.ts`: `A menu command with no key reaches the page through a typed command channel › An unknown command is ignored` (page half: the listener of `electronHost().onCommand` is not called for an unknown name, a bad or missing language, an extra field, a non-object), `› A valid command is applied` (called once with `{ name: 'setLanguage', language: 'fr' }`; the remover stops delivery) and `› The web build receives no command` (`webHost().onCommand(listener)` never calls it and returns a function). Run `npx vitest run src/host`; expected failure: `onCommand is not a function`.
+- [x] 2.2 Implement `HostCommand`, `parseHostCommand` and `HostAdapter.onCommand` in `src/host/index.ts`, the wrapper in `src/host/electron.ts` (the `TtufxApi` gains `onCommand`) and the empty one in `src/host/web.ts`; verify `npx vitest run src/host` and `npm run typecheck` pass.
 
 ## 3. The Properties dialog sets the language (Playwright, web build)
 

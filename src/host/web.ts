@@ -41,6 +41,8 @@ export function webHost(): HostAdapter {
 		// A browser has no application menu, and `BoardPage` already sets the `lang` attribute of
 		// the page: there is nothing for this host to do (design D4).
 		setDocumentLanguage: () => {},
+		// A browser has no application menu: no command ever comes.
+		onCommand: () => () => {},
 	}
 }
 
