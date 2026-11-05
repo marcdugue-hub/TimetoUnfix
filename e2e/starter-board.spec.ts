@@ -6,13 +6,17 @@ import {
 	buildTtufx,
 	click,
 	eventLog,
+	make,
 	openEditor,
 	openFile,
+	part,
 	readCamera,
 	readDocument,
 	readHistory,
+	readShape,
 	readShapes,
 	readTtufx,
+	redo,
 	saveFile,
 	screenBox,
 	selectedIds,
@@ -20,8 +24,18 @@ import {
 	undo,
 } from './helpers'
 
-/** The starting Base: the `base` row of the table of definitions, at the document origin. */
-const STARTING = { id: 'base-0', kind: 'base', x: 0, y: 0, w: 416, h: 400 }
+/**
+ * The starting Base: the `baseStronglyAligned` row of the table of definitions (change
+ * `new-document-defaults`), at the document origin.
+ */
+const STARTING = {
+	id: 'baseStronglyAligned-0',
+	kind: 'baseStronglyAligned',
+	x: 0,
+	y: 0,
+	w: 416,
+	h: 400,
+}
 
 const boardArea = (page: Page) => page.getByTestId('board-area')
 
@@ -40,10 +54,12 @@ async function drawnAt(page: Page) {
 	return { area, box: await screenBox(page, STARTING.id) }
 }
 
-test.describe('A window opened without a file starts on one Base', () => {
-	test('A fresh window holds one Fully Integrated Base', async ({ page }) => {
+test.describe('A window opened without a file starts on one Strongly Aligned Base', () => {
+	test('A fresh window holds one Strongly Aligned Base', async ({ page }) => {
 		await openEditor(page, '&starter=1')
 		expectOnlyStartingBase(await readShapes(page))
+		// The long-dash outline of the Strongly Aligned type, not the solid one (V8 of the visual norm).
+		await expect(part(page, STARTING.id, 'body')).toHaveAttribute('stroke-dasharray', '14 8')
 		expect(await readHistory(page)).toEqual({ undo: 0, redo: 0 })
 		expect(await page.getByTestId(`text-${STARTING.id}`).count()).toBe(0)
 	})
@@ -54,7 +70,10 @@ test.describe('A window opened without a file starts on one Base', () => {
 		expectOnlyStartingBase(await readShapes(page))
 		const file = buildTtufx({ document: { shapes: [base('A', 100, 100), base('B', 500, 100)] } })
 		const opened = await openFile(page, file, 'plan.ttufx')
-		expect((await readShapes(opened)).map((s) => s.id)).toEqual(['A', 'B'])
+		const shapes = await readShapes(opened)
+		expect(shapes.map((s) => s.id)).toEqual(['A', 'B'])
+		// No starting Base of any type, whatever its identity.
+		expect(shapes.some((s) => s.id.endsWith('-0'))).toBe(false)
 		expect(await readHistory(opened)).toEqual({ undo: 0, redo: 0 })
 	})
 
@@ -141,6 +160,21 @@ test.describe('The starting Base is initial state, never an undo step', () => {
 		expect((await readHistory(page)).undo).toBe(1)
 		await undo(page)
 		expectOnlyStartingBase(await readShapes(page))
+		// One step each way: redo deletes it again, undo brings it back once more.
+		await redo(page)
+		expect(await readShapes(page)).toEqual([])
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		await undo(page)
+		expectOnlyStartingBase(await readShapes(page))
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 1 })
+	})
+
+	test('The next shape is numbered as after any first shape', async ({ page }) => {
+		await openEditor(page, '&starter=1')
+		const id = await make(page, 'baseStronglyAligned', { x: 700, y: 200 })
+		expect(id).toBe('baseStronglyAligned-1')
+		expect(await readShape(page, STARTING.id)).toMatchObject(STARTING)
+		expect(await readShapes(page)).toHaveLength(2)
 	})
 
 	test('The starting Base is saved like any other shape', async ({ page }) => {
