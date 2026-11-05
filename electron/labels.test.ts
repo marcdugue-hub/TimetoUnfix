@@ -143,25 +143,17 @@ describe('The words of the recent menu', () => {
 
 describe('menuLanguage', () => {
 	it('follows the language the document of the focused window records', () => {
-		expect(menuLanguage('fr-FR', 'en')).toBe('en')
-		expect(menuLanguage('fr-FR', 'fr')).toBe('fr')
-		expect(menuLanguage('de-DE', 'fr')).toBe('fr')
-		expect(menuLanguage('en-US', 'en')).toBe('en')
+		expect(menuLanguage('en')).toBe('en')
+		expect(menuLanguage('fr')).toBe('fr')
 	})
 
-	it('falls back to the host when the document records no language', () => {
-		for (const none of [null, undefined]) {
-			expect(menuLanguage('fr-FR', none), String(none)).toBe('fr')
-			expect(menuLanguage('fr-CA', none), String(none)).toBe('fr')
-			expect(menuLanguage('de-DE', none), String(none)).toBe('en')
-			expect(menuLanguage('en-US', none), String(none)).toBe('en')
-		}
+	it('is English when the document records no language, and with no window at all', () => {
+		for (const none of [null, undefined]) expect(menuLanguage(none), String(none)).toBe('en')
 	})
 
-	it('ignores a value that is not one of the two codes', () => {
-		for (const bad of ['de', '', 'FR', 'en-US', ' fr', 'fr ', 'français', 'EN']) {
-			expect(menuLanguage('fr-FR', bad), bad).toBe('fr')
-			expect(menuLanguage('de-DE', bad), bad).toBe('en')
+	it('ignores a value that is not one of the two codes, whatever the host locale', () => {
+		for (const bad of ['de', '', 'FR', 'fr-FR', 'fr-CA', 'en-US', ' fr', 'fr ', 'français', 'EN']) {
+			expect(menuLanguage(bad), bad).toBe('en')
 		}
 	})
 })
