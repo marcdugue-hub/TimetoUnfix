@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
 	CHANNELS,
 	isOwnPage,
@@ -17,6 +17,7 @@ import {
 	parseRef,
 	parseTitle,
 	parseUrl,
+	sendCommand,
 } from './ipc'
 
 const MAIN_FRAME = { parent: null, url: 'app://ttufx/index.html' }
@@ -315,5 +316,40 @@ describe('A menu command with no key reaches the page through a typed command ch
 			{ name: 'setLanguage', language: 'fr', path: '/etc/passwd' },
 		])
 			expect(parseHostCommand(v), JSON.stringify(v)).toBeUndefined()
+	})
+})
+
+describe('sendCommand', () => {
+	const windowFake = (destroyed = false) => {
+		const send = vi.fn()
+		return { send, window: { isDestroyed: () => destroyed, webContents: { send } } }
+	}
+
+	it('A valid command is applied: posts the command on the channel of the window, once', () => {
+		const { send, window } = windowFake()
+		sendCommand(window, { name: 'setLanguage', language: 'fr' })
+		expect(send).toHaveBeenCalledTimes(1)
+		expect(send).toHaveBeenCalledWith('ttufx:command', { name: 'setLanguage', language: 'fr' })
+	})
+
+	it('An unknown command is ignored: posts only what the grammar accepts', () => {
+		const { send, window } = windowFake()
+		for (const bad of [
+			{ name: 'reload' },
+			{ name: 'setLanguage', language: 'de' },
+			{ name: 'setLanguage', language: 'fr', path: '/etc/passwd' },
+			null,
+			'setLanguage',
+		])
+			sendCommand(window, bad as never)
+		expect(send).not.toHaveBeenCalled()
+	})
+
+	it('The channel reaches the focused window only: does nothing for a missing or destroyed window', () => {
+		const { send, window } = windowFake(true)
+		sendCommand(window, { name: 'setLanguage', language: 'en' })
+		expect(() => sendCommand(null, { name: 'setLanguage', language: 'en' })).not.toThrow()
+		expect(() => sendCommand(undefined, { name: 'setLanguage', language: 'en' })).not.toThrow()
+		expect(send).not.toHaveBeenCalled()
 	})
 })

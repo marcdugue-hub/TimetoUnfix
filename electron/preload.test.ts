@@ -1,0 +1,92 @@
+import { beforeAll, describe, expect, it, vi } from 'vitest'
+
+// The preload talks to Electron only through `contextBridge` and `ipcRenderer`; both are faked so
+// that the object it exposes to the page can be read and driven here.
+const fake = vi.hoisted(() => {
+	type Handler = (event: unknown, ...args: unknown[]) => void
+	return {
+		exposed: {} as Record<string, unknown>,
+		on: [] as { channel: string; handler: Handler }[],
+		removed: [] as { channel: string; handler: Handler }[],
+	}
+})
+
+vi.mock('electron', () => ({
+	contextBridge: {
+		exposeInMainWorld: (_name: string, api: Record<string, unknown>) => {
+			fake.exposed = api
+		},
+	},
+	ipcRenderer: {
+		invoke: vi.fn(async () => undefined),
+		on: (channel: string, handler: (event: unknown, ...args: unknown[]) => void) => {
+			fake.on.push({ channel, handler })
+		},
+		removeListener: (channel: string, handler: (event: unknown, ...args: unknown[]) => void) => {
+			fake.removed.push({ channel, handler })
+		},
+	},
+}))
+
+type OnCommand = (listener: unknown) => () => void
+
+describe('A menu command with no key reaches the page through a typed command channel', () => {
+	beforeAll(async () => {
+		await import('./preload')
+	})
+
+	it('› The preload still exposes only the host adapter: onCommand joins the frozen object', () => {
+		expect(Object.isFrozen(fake.exposed)).toBe(true)
+		expect(typeof fake.exposed.onCommand).toBe('function')
+		expect(Object.keys(fake.exposed).sort()).toEqual([
+			'initialFile',
+			'locale',
+			'newWindow',
+			'onCommand',
+			'openExternal',
+			'openFile',
+			'openImages',
+			'openInNewWindow',
+			'saveExport',
+			'saveFile',
+			'setDocumentLanguage',
+			'setDocumentModified',
+			'setDocumentTitle',
+		])
+	})
+
+	it('› A valid command is applied: the listener gets the payload and never the IPC event', () => {
+		const onCommand = fake.exposed.onCommand as OnCommand
+		const listener = vi.fn()
+		onCommand(listener)
+		const registered = fake.on.find((r) => r.channel === 'ttufx:command')
+		expect(registered).toBeDefined()
+		const event = { sender: { id: 1 } }
+		registered?.handler(event, { name: 'setLanguage', language: 'fr' })
+		expect(listener).toHaveBeenCalledTimes(1)
+		expect(listener.mock.calls[0]).toEqual([{ name: 'setLanguage', language: 'fr' }])
+	})
+
+	it('› A valid command is applied: the remover takes the handler off', () => {
+		const onCommand = fake.exposed.onCommand as OnCommand
+		const before = fake.on.length
+		const remove = onCommand(vi.fn())
+		const handler = fake.on[before]?.handler
+		expect(typeof remove).toBe('function')
+		remove()
+		expect(fake.removed.some((r) => r.channel === 'ttufx:command' && r.handler === handler)).toBe(
+			true,
+		)
+	})
+
+	it('› An unknown command is ignored: a listener that is not a function registers nothing', () => {
+		const onCommand = fake.exposed.onCommand as OnCommand
+		const before = fake.on.length
+		for (const bad of [undefined, null, 'fr', 42, {}]) {
+			const remove = onCommand(bad)
+			expect(typeof remove).toBe('function')
+			expect(() => remove()).not.toThrow()
+		}
+		expect(fake.on.length).toBe(before)
+	})
+})
