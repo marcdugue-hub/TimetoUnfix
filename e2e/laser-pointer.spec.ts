@@ -443,6 +443,13 @@ test.describe('A press on a control leaves the mode and still acts', () => {
 		await expect(part(page, 'C', 'surface')).not.toHaveAttribute('filter', 'url(#shape-shadow)')
 	})
 
+	test('A press on the Help button leaves the mode and opens the dialog', async ({ page }) => {
+		await turnOn(page)
+		await page.getByTestId('file-group').getByTestId('help-button').click()
+		expect((await laser(page)).on).toBe(false)
+		await expect(page.getByTestId('help-dialog')).toBeVisible()
+	})
+
 	test('A press on the zoom controls leaves the mode and zooms', async ({ page }) => {
 		await turnOn(page)
 		expect((await readCamera(page)).zoom).toBe(1)
