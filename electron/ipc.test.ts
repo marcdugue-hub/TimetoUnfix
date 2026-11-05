@@ -10,6 +10,7 @@ import {
 	MAX_URL_LENGTH,
 	parseExport,
 	parseFile,
+	parseHostCommand,
 	parseLanguage,
 	parseMode,
 	parseModified,
@@ -277,5 +278,42 @@ describe('parseModified', () => {
 	it('refuses anything else, which the caller ignores', () => {
 		for (const v of [undefined, null, 0, 1, 'true', 'false', '', {}, [], ['true']])
 			expect(parseModified(v), String(v)).toBeUndefined()
+	})
+})
+
+describe('A menu command with no key reaches the page through a typed command channel', () => {
+	it('› A valid command is applied: the grammar accepts the set-language command', () => {
+		expect(CHANNELS.command).toBe('ttufx:command')
+		expect(parseHostCommand({ name: 'setLanguage', language: 'fr' })).toEqual({
+			name: 'setLanguage',
+			language: 'fr',
+		})
+		expect(parseHostCommand({ name: 'setLanguage', language: 'en' })).toEqual({
+			name: 'setLanguage',
+			language: 'en',
+		})
+	})
+
+	it('› An unknown command is ignored: the shell half of the grammar refuses the rest', () => {
+		for (const v of [
+			null,
+			undefined,
+			'setLanguage',
+			42,
+			true,
+			[],
+			[{ name: 'setLanguage', language: 'fr' }],
+			{},
+			{ name: 'reload' },
+			{ name: 'reload', language: 'fr' },
+			{ name: 'setLanguage', language: 'de' },
+			{ name: 'setLanguage', language: 'FR' },
+			{ name: 'setLanguage', language: 42 },
+			{ name: 'setLanguage', language: null },
+			{ name: 'setLanguage' },
+			{ language: 'fr' },
+			{ name: 'setLanguage', language: 'fr', path: '/etc/passwd' },
+		])
+			expect(parseHostCommand(v), JSON.stringify(v)).toBeUndefined()
 	})
 })
