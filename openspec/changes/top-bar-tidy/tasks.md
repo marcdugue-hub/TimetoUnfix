@@ -33,8 +33,8 @@ Strict TDD (AGENTS.md, Workflow): each "Write the failing test" task ends with a
 
 ## 7. Unfolding (requirement: The Display group is one button that unfolds a panel of the behavior settings)
 
-- [ ] 7.1 Write the failing e2e tests: `Hover unfolds the panel` (`page.getByTestId('behavior-button').hover()`), `Click unfolds the panel` (a `hasTouch` context and `tap()`), `A click on an unfolded panel does not fold it` (hover, then click, expect still unfolded), `Keyboard focus unfolds the panel` (Tab until the button has focus; the next Tab reaches `non-overlap-switch`). Command: `-g "Hover unfolds|Click unfolds|does not fold it|Keyboard focus unfolds"`; expected failure: `aria-expanded` stays `false` and the panel stays hidden.
-- [ ] 7.2 Implement D4's `open` state and its three unfold sources (`pointerenter` ignoring touch, `click` that only sets true, `focus` of the button). Run the tests of 7.1 (expected: green).
+- [x] 7.1 Write the failing e2e tests: `Hover unfolds the panel` (`page.getByTestId('behavior-button').hover()`), `Click unfolds the panel` (a `hasTouch` context and `tap()`), `A click on an unfolded panel does not fold it` (hover, then click, expect still unfolded), `Keyboard focus unfolds the panel` (Tab until the button has focus; the next Tab reaches `non-overlap-switch`). Command: `-g "Hover unfolds|Click unfolds|does not fold it|Keyboard focus unfolds"`; expected failure: `aria-expanded` stays `false` and the panel stays hidden.
+- [x] 7.2 Implement D4's `open` state and its three unfold sources (`pointerenter` ignoring touch, `click` that only sets true, `focus` of the button). Run the tests of 7.1 (expected: green).
 
 ## 8. Folding (requirement: The Display group is one button that unfolds a panel of the behavior settings)
 
