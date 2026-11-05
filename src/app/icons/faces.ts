@@ -47,3 +47,14 @@ export function faceNode(face: string): SVGSVGElement | undefined {
 	for (const name of ['class', 'width', 'height']) copy.removeAttribute(name)
 	return copy
 }
+
+/** Stub (robot-avatars, task 3.1): the faces of the AI tab. */
+export const AI_FACES: readonly string[] = []
+
+/** Stub (robot-avatars, task 3.1): the faces of the People tab. */
+export const PEOPLE_FACES: readonly string[] = []
+
+/** Stub (robot-avatars, task 3.1): the tab that holds a face. */
+export function faceGroup(_face: string): 'ai' | 'people' {
+	throw new Error('not implemented')
+}
