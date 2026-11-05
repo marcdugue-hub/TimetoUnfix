@@ -303,7 +303,6 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 			    the File group, the Display group, then the board and the palette (design D4). */}
 			<Toolbar
 				ref={barRef}
-				language={language}
 				t={t}
 				onNew={() => void gateway.current?.newDocument()}
 				onOpen={() => void gateway.current?.open()}
@@ -349,7 +348,6 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				onSnap={(enabled) => gateway.current?.setSnap(enabled)}
 				guides={guides}
 				onGuides={(enabled) => gateway.current?.setGuides(enabled)}
-				onLanguage={(code) => gateway.current?.setLanguage(code)}
 				onHelp={() => setHelpOpen(true)}
 				helpButtonRef={helpButtonRef}
 			/>

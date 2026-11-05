@@ -25,7 +25,6 @@ export const en = {
 	'toolbar.grid': 'Show the grid',
 	'toolbar.snap': 'Snap to the grid',
 	'toolbar.guides': 'Alignment guides',
-	'toolbar.language': 'Language',
 	'toolbar.help': 'Help',
 	'palette.family.baseTurf': 'Base and Turf',
 	'palette.family.forum': 'Forums',

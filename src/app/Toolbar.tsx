@@ -1,10 +1,9 @@
-import { type CSSProperties, Fragment, useEffect, useRef, useState } from 'react'
-import { type Key, LANGUAGES, type Language } from '../i18n'
+import { type CSSProperties, Fragment } from 'react'
+import type { Key } from '../i18n'
 import { IconButton, UiIcon } from './IconButton'
 import { DISPLAY_COMMANDS, FILE_COMMANDS } from './topBar'
 
 export interface ToolbarProps {
-	language: Language
 	t: (key: Key) => string
 	onNew: () => void
 	onOpen: () => void
@@ -38,7 +37,6 @@ export interface ToolbarProps {
 	onSnap: (enabled: boolean) => void
 	guides: boolean
 	onGuides: (enabled: boolean) => void
-	onLanguage: (language: Language) => void
 	/** Opens the Help dialog (change `help-dialog`). */
 	onHelp: () => void
 	/** The Help button, which the page focuses again when the dialog closes. */
@@ -78,104 +76,6 @@ const LINK: CSSProperties = {
 	cursor: 'pointer',
 }
 
-const SEPARATOR: CSSProperties = { width: 1, height: 22, background: '#d0d0d0', margin: '0 4px' }
-
-/**
- * The language control: an icon button that opens a menu of the languages, each named in its own
- * language. Choosing one takes effect at once and closes the menu; Escape or a press outside
- * closes it without a change. Its parts keep `data-text-ui`, so that using it does not leave an
- * open text (spec `i18n`).
- */
-function LanguageControl({
-	language,
-	t,
-	onLanguage,
-}: Pick<ToolbarProps, 'language' | 't' | 'onLanguage'>) {
-	const [open, setOpen] = useState(false)
-	const root = useRef<HTMLDivElement>(null)
-	const button = useRef<HTMLButtonElement>(null)
-
-	// Moves the focus into the menu when it opens, so that the keyboard works in it.
-	useEffect(() => {
-		if (open) root.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus()
-	}, [open])
-
-	// A press outside closes the menu.
-	useEffect(() => {
-		if (!open) return
-		const outside = (e: PointerEvent) => {
-			if (e.target instanceof Node && !root.current?.contains(e.target)) setOpen(false)
-		}
-		document.addEventListener('pointerdown', outside, true)
-		return () => document.removeEventListener('pointerdown', outside, true)
-	}, [open])
-
-	const close = () => {
-		setOpen(false)
-		button.current?.focus()
-	}
-
-	// The keys of the open menu: Escape closes it and nothing else (it does not reach the board),
-	// and the arrows move between the languages.
-	useEffect(() => {
-		const element = root.current
-		if (!open || !element) return
-		const onKey = (e: KeyboardEvent) => {
-			if (e.key === 'Escape') {
-				e.preventDefault()
-				e.stopPropagation()
-				setOpen(false)
-				button.current?.focus()
-			} else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-				e.preventDefault()
-				const items = [...element.querySelectorAll<HTMLElement>('[role="menuitemradio"]')]
-				const at = items.indexOf(document.activeElement as HTMLElement)
-				const step = e.key === 'ArrowDown' ? 1 : -1
-				items[(at + step + items.length) % items.length]?.focus()
-			}
-		}
-		element.addEventListener('keydown', onKey)
-		return () => element.removeEventListener('keydown', onKey)
-	}, [open])
-
-	return (
-		<div ref={root} style={{ position: 'relative' }} data-text-ui="">
-			<IconButton
-				ref={button}
-				label={t('toolbar.language')}
-				testId="language-button"
-				aria-haspopup="menu"
-				aria-expanded={open}
-				data-text-ui=""
-				onClick={() => setOpen(!open)}
-			>
-				<UiIcon name="ui-language" />
-			</IconButton>
-			{open && (
-				<div role="menu" className="menu" data-testid="language-menu" data-text-ui="">
-					{LANGUAGES.map((l) => (
-						<button
-							key={l.code}
-							type="button"
-							role="menuitemradio"
-							aria-checked={l.code === language}
-							className="menu-item"
-							data-testid={`language-option-${l.code}`}
-							data-text-ui=""
-							onClick={() => {
-								onLanguage(l.code)
-								close()
-							}}
-						>
-							{l.name}
-						</button>
-					))}
-				</div>
-			)}
-		</div>
-	)
-}
-
 /**
  * The two groups of the top bar, each built from one ordered list of commands (change
  * `top-bar-split`, spec `icon-toolbar`, design D1 and D3): the File group at the top left, the
@@ -184,7 +84,6 @@ function LanguageControl({
  * group when one row cannot hold them, and the page measures it to place the palette below it.
  */
 export function Toolbar({
-	language,
 	t,
 	onNew,
 	onOpen,
@@ -211,7 +110,6 @@ export function Toolbar({
 	onSnap,
 	guides,
 	onGuides,
-	onLanguage,
 	onHelp,
 	helpButtonRef,
 	ref,
@@ -296,16 +194,11 @@ export function Toolbar({
 				data-testid="display-group"
 				style={BAR}
 			>
-				{DISPLAY_COMMANDS.map((command, index) => {
-					const previous = DISPLAY_COMMANDS[index - 1]
+				{DISPLAY_COMMANDS.map((command) => {
 					const state = command.kind === 'switch' ? switches[command.id] : undefined
 					return (
 						<Fragment key={command.id}>
-							{/* A visible separation between the language control and the seven switches. */}
-							{previous?.kind === 'language' && <span style={SEPARATOR} />}
-							{command.kind === 'language' ? (
-								<LanguageControl language={language} t={t} onLanguage={onLanguage} />
-							) : command.kind === 'button' ? (
+							{command.kind === 'button' ? (
 								<IconButton
 									ref={command.id === 'help-button' ? helpButtonRef : undefined}
 									label={t(command.label)}
