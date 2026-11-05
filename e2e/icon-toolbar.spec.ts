@@ -833,6 +833,27 @@ test.describe('The Display group is one button that unfolds a panel of the behav
 		await expect(behaviorPanel(page)).toBeVisible()
 	})
 
+	test('Reduced motion shows the panel with no animation', async ({ page }) => {
+		const motion = () =>
+			behaviorPanel(page).evaluate((n) => {
+				const style = getComputedStyle(n)
+				return { duration: style.transitionDuration, animation: style.animationName }
+			})
+		// Without the preference the panel has a short transition (so the next check is not vacuous).
+		await openBehaviorPanel(page)
+		await expect(behaviorPanel(page)).toBeVisible()
+		const normal = await motion()
+		expect(normal.duration).not.toBe('0s')
+		await page.keyboard.press('Escape')
+		await expect(behaviorPanel(page)).toBeHidden()
+		// With the preference it appears and disappears with no transition or animation.
+		await page.emulateMedia({ reducedMotion: 'reduce' })
+		await openBehaviorPanel(page)
+		await expect(behaviorPanel(page)).toBeVisible()
+		expect(await motion()).toEqual({ duration: '0s', animation: 'none' })
+		expect(await behaviorPanel(page).evaluate((n) => getComputedStyle(n).opacity)).toBe('1')
+	})
+
 	test('Unfolding and a switch are no undo step', async ({ page }) => {
 		await tile(page, 'baseStronglyAligned').click()
 		await click(page, { x: 640, y: 360 })
