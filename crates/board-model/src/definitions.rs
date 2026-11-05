@@ -902,6 +902,21 @@ const fn avatar(
     }
 }
 
+/// An avatar kind kept for the files written before it was replaced in the palette: the same row
+/// as a live avatar, with no tile (`robot-avatars`, design D3).
+const fn legacy_avatar(
+    key: &'static str,
+    name_key: &'static str,
+    default_face: &'static str,
+) -> ShapeDef {
+    let live = avatar(key, name_key, default_face, false);
+    ShapeDef {
+        in_palette: false,
+        legacy: true,
+        ..live
+    }
+}
+
 /// An Investment Horizon star: an 8-point star filled with the colour of its horizon, outlined in
 /// black, with its letter in white (A1, `unfix/02-lire-le-schema.md`). The size, the minimum and
 /// the rank are editor choices where the norm is silent (investment-stars, design D1 and D8). The
@@ -1273,9 +1288,10 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         unique: false,
         image: None,
     },
-    // A person: a smiley on a disc, a member of a Base like a Crew, in front of the Crews. The four
+    // A person: a face on a disc, a member of a Base like a Crew, in front of the Crews. The four
     // kinds of `palette-reorg` (design D7) differ only by the face and the role they start from;
-    // the first keeps the key `avatar`, so an old file opens as the first Member.
+    // the first keeps the key `avatar`, so an old file opens as the first Member. The third is the
+    // Robot avatar (`robot-avatars`, design D3).
     avatar("avatar", "kind.avatar", "grinning-face", false),
     avatar(
         "avatarSlightlySmiling",
@@ -1283,13 +1299,17 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         "slightly-smiling-face",
         false,
     ),
-    avatar("avatarSmiling", "kind.avatarSmiling", "smiling-face", false),
+    avatar("avatarRobot", "kind.avatarRobot", "robot-01", false),
     avatar(
         "avatarLead",
         "kind.avatarLead",
         "smiling-face-with-smiling-eyes",
         true,
     ),
+    // The old third avatar tile, the Smiling avatar: kept as a row so that a file written before
+    // the Robot avatar still opens, as the old `turf` row is. It is legacy: no tile
+    // (`robot-avatars`, design D3).
+    legacy_avatar("avatarSmiling", "kind.avatarSmiling", "smiling-face"),
     // The four Investment Horizon stars, from horizon 0 to horizon 3 (A1): the letters are those of
     // the current cards, fixed whatever the language. They share the rank of the avatars (L8).
     star(
@@ -1619,7 +1639,7 @@ mod tests {
     }
 
     /// The palette groups of the page, in their order, as the kinds the tests name them by.
-    const KEYS: [&str; 44] = [
+    const KEYS: [&str; 45] = [
         "base",
         "baseStronglyAligned",
         "baseLooselyAligned",
@@ -1648,8 +1668,9 @@ mod tests {
         "crewCapability",
         "avatar",
         "avatarSlightlySmiling",
-        "avatarSmiling",
+        "avatarRobot",
         "avatarLead",
+        "avatarSmiling",
         "starMaintenance",
         "starImprovement",
         "starExtension",
@@ -1689,13 +1710,13 @@ mod tests {
     const AVATARS: [&str; 4] = [
         "avatar",
         "avatarSlightlySmiling",
-        "avatarSmiling",
+        "avatarRobot",
         "avatarLead",
     ];
 
     #[test]
-    fn the_table_holds_44_kinds_and_28_in_the_palette() {
-        assert_eq!(DEFINITIONS.len(), 44);
+    fn the_table_holds_45_kinds_and_28_in_the_palette() {
+        assert_eq!(DEFINITIONS.len(), 45);
         for (i, a) in DEFINITIONS.iter().enumerate() {
             for b in &DEFINITIONS[i + 1..] {
                 assert_ne!(a.key, b.key);
@@ -1713,7 +1734,7 @@ mod tests {
             "turfTeamOfTeams",
             "avatar",
             "avatarSlightlySmiling",
-            "avatarSmiling",
+            "avatarRobot",
             "avatarLead",
             "starMaintenance",
             "lifecycleBadge",
@@ -1724,6 +1745,7 @@ mod tests {
             assert!(visible.contains(&key), "{key} is in the palette");
         }
         for key in [
+            "avatarSmiling",
             "base",
             "baseLooselyAligned",
             "baseFullySegregated",
@@ -2027,9 +2049,14 @@ mod tests {
     }
 
     #[test]
-    fn only_the_old_turf_is_a_legacy_kind() {
+    fn only_the_old_turf_and_the_old_smiling_avatar_are_legacy_kinds() {
         for d in DEFINITIONS {
-            assert_eq!(d.legacy, d.key == "turf", "{}", d.key);
+            assert_eq!(
+                d.legacy,
+                d.key == "turf" || d.key == "avatarSmiling",
+                "{}",
+                d.key
+            );
         }
         // A legacy kind is never offered by a control, so it is never in the palette either.
         for d in DEFINITIONS.iter().filter(|d| d.legacy) {
@@ -2061,11 +2088,25 @@ mod tests {
     }
 
     #[test]
+    fn the_smiling_avatar_is_kept_as_a_legacy_kind() {
+        // The old third avatar of the palette: no tile, but a file written before still opens.
+        let d = get("avatarSmiling");
+        assert_eq!(d.family, Family::Person);
+        assert!(d.legacy);
+        assert!(!d.in_palette);
+        let spec = d.avatar.expect("an avatar part");
+        assert_eq!(spec.default_face, "smiling-face");
+        assert!(!spec.default_lead);
+        assert_eq!(d.default_size, get("avatar").default_size);
+        assert_eq!(d.style, get("avatar").style);
+    }
+
+    #[test]
     fn the_four_avatar_kinds_have_their_own_face_and_role() {
         for (key, face, lead) in [
             ("avatar", "grinning-face", false),
             ("avatarSlightlySmiling", "slightly-smiling-face", false),
-            ("avatarSmiling", "smiling-face", false),
+            ("avatarRobot", "robot-01", false),
             ("avatarLead", "smiling-face-with-smiling-eyes", true),
         ] {
             let d = get(key);
@@ -2112,7 +2153,7 @@ mod tests {
             layers,
             [
                 20, 20, 20, 20, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 40, 40, 40, 40, 40, 50, 60,
-                60, 70, 70, 70, 70, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 90, 90,
+                60, 70, 70, 70, 70, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 90, 90,
                 100, 100, 110
             ]
         );
@@ -2239,7 +2280,7 @@ mod tests {
             let expected = matches!(d.family, Family::Forum | Family::Crew);
             assert_eq!(d.role.peer, expected, "{}", d.key);
         }
-        assert_eq!(DEFINITIONS.iter().filter(|d| !d.role.peer).count(), 27);
+        assert_eq!(DEFINITIONS.iter().filter(|d| !d.role.peer).count(), 28);
     }
 
     #[test]
@@ -3041,8 +3082,8 @@ mod tests {
     }
 
     #[test]
-    fn sixteen_kinds_are_hidden_from_the_palette() {
-        assert_eq!(DEFINITIONS.iter().filter(|d| !d.in_palette).count(), 16);
+    fn seventeen_kinds_are_hidden_from_the_palette() {
+        assert_eq!(DEFINITIONS.iter().filter(|d| !d.in_palette).count(), 17);
         assert!(!get("legend").in_palette);
         assert!(!get("image").in_palette);
         assert!(!get("card").in_palette);

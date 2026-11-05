@@ -39,13 +39,13 @@ test.describe('Every kind has a definition', () => {
 	})
 
 	test('The table holds 32 kinds', async ({ page }) => {
-		// The name of the scenario is historic: the table holds 44 kinds since the card.
+		// The name of the scenario is historic: the table holds 45 kinds since the robot avatar.
 		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
-		expect(kinds).toHaveLength(44)
+		expect(kinds).toHaveLength(45)
 		expect(kinds.filter((d) => d.inPalette)).toHaveLength(28)
-		expect(kinds.filter((d) => !d.inPalette)).toHaveLength(16)
-		// The sixteen hidden kinds: the three Base types the palette does not show, the three other
-		// Turf types, the old `turf` kind that only old files hold, the three stars that the
+		expect(kinds.filter((d) => !d.inPalette)).toHaveLength(17)
+		// The seventeen hidden kinds: the three Base types the palette does not show, the three other
+		// Turf types, the old `turf` kind and the old Smiling avatar that only old files hold, the three stars that the
 		// toolbar of a star reaches, the three teaming options that the toolbar of a team reaches and the
 		// legend, which a button of the Facilitation tools group inserts.
 		expect(kinds.filter((d) => !d.inPalette).map((d) => d.key)).toEqual([
@@ -56,6 +56,7 @@ test.describe('Every kind has a definition', () => {
 			'turfHouse',
 			'turfProductArea',
 			'turfBusinessUnit',
+			'avatarSmiling',
 			'starImprovement',
 			'starExtension',
 			'starDisruption',
@@ -66,7 +67,7 @@ test.describe('Every kind has a definition', () => {
 			'card',
 			'legend',
 		])
-		expect(kinds.filter((d) => d.legacy).map((d) => d.key)).toEqual(['turf'])
+		expect(kinds.filter((d) => d.legacy).map((d) => d.key)).toEqual(['turf', 'avatarSmiling'])
 	})
 
 	test('The palette lists the defined kinds', async ({ page }) => {
@@ -148,7 +149,7 @@ test.describe('Every kind has a definition', () => {
 		for (const [i, kind] of [
 			'avatar',
 			'avatarSlightlySmiling',
-			'avatarSmiling',
+			'avatarRobot',
 			'avatarLead',
 		].entries()) {
 			ids.push(await make(page, kind, { x: 500 + i * 60, y: 300 }))
@@ -313,7 +314,7 @@ test.describe('Every kind has a definition', () => {
 
 	test('Only the legend has an automatic size', async ({ page }) => {
 		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
-		expect(kinds).toHaveLength(44)
+		expect(kinds).toHaveLength(45)
 		expect(kinds.filter((d) => d.layout).map((d) => d.key)).toEqual(['legend'])
 		expect(kinds.filter((d) => d.unique).map((d) => d.key)).toEqual(['legend'])
 	})
@@ -843,13 +844,13 @@ test.describe('A definition says whether a kind is a Crew or a Forum for the car
 
 	test('Every Crew and every Forum says it', async ({ page }) => {
 		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
-		expect(kinds).toHaveLength(44)
+		expect(kinds).toHaveLength(45)
 		const peers = kinds
 			.filter((d) => d.role.peer)
 			.map((d) => d.key)
 			.sort()
 		expect(peers).toEqual([...CREWS, ...FORUMS].sort())
-		expect(kinds.filter((d) => !d.role.peer)).toHaveLength(27)
+		expect(kinds.filter((d) => !d.role.peer)).toHaveLength(28)
 	})
 
 	test('A kind of the class leaves its inner Crews in place', async ({ page }) => {

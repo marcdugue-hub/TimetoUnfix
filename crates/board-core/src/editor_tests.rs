@@ -2064,7 +2064,7 @@ fn an_avatar_takes_the_face_and_role_of_its_kind() {
     for (kind, face, lead) in [
         ("avatar", "grinning-face", false),
         ("avatarSlightlySmiling", "slightly-smiling-face", false),
-        ("avatarSmiling", "smiling-face", false),
+        ("avatarRobot", "robot-01", false),
         ("avatarLead", "smiling-face-with-smiling-eyes", true),
     ] {
         let mut e = Editor::new();

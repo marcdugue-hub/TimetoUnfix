@@ -104,7 +104,7 @@ describe('Dictionaries', () => {
 	)
 
 	it('holds the name of every defined kind in both languages', () => {
-		expect(kinds).toHaveLength(44)
+		expect(kinds).toHaveLength(45)
 		for (const def of kinds) {
 			expect(dictionaries.en, def.nameKey).toHaveProperty([def.nameKey])
 			expect(dictionaries.fr, def.nameKey).toHaveProperty([def.nameKey])
@@ -117,9 +117,9 @@ describe('Dictionaries', () => {
 		expect(names.filter((k) => !defined.has(k))).toEqual([])
 	})
 
-	it.each(['en', 'fr'] as const)('gives the 44 kinds 44 different names in %s', (language) => {
+	it.each(['en', 'fr'] as const)('gives the 45 kinds 45 different names in %s', (language) => {
 		const names = kinds.map((d) => nameOf(language, d))
-		expect(new Set(names).size).toBe(44)
+		expect(new Set(names).size).toBe(45)
 	})
 
 	it('names the four Investment Horizon stars after their horizon, in both languages', () => {
@@ -272,17 +272,17 @@ describe('Dictionaries', () => {
 	})
 
 	it('names the four avatar tiles', () => {
-		const avatars = kinds.filter((d) => d.family === 'person')
+		const avatars = kinds.filter((d) => d.family === 'person' && d.inPalette)
 		expect(avatars.map((d) => dictionaries.en[d.nameKey as Key])).toEqual([
 			'Avatar',
 			'Slightly smiling avatar',
-			'Smiling avatar',
+			'Robot avatar',
 			'Lead avatar',
 		])
 		expect(avatars.map((d) => dictionaries.fr[d.nameKey as Key])).toEqual([
 			'Avatar',
 			'Avatar légèrement souriant',
-			'Avatar souriant',
+			'Avatar robot',
 			'Avatar Lead',
 		])
 	})
@@ -538,6 +538,18 @@ describe('The avatar controls', () => {
 	})
 })
 
+describe('The robot avatar and the face tabs', () => {
+	const read = (language: 'en' | 'fr', key: string) =>
+		(dictionaries[language] as Record<string, string>)[key]
+
+	it('name the two tabs of the face grid in both languages', () => {
+		expect(read('en', 'avatar.tabPeople')).toBe('People')
+		expect(read('fr', 'avatar.tabPeople')).toBe('Humain')
+		expect(read('en', 'avatar.tabAi')).toBe('AI')
+		expect(read('fr', 'avatar.tabAi')).toBe('IA')
+	})
+})
+
 describe('The composition palette', () => {
 	const keys = [
 		'compose.toolbar',
@@ -622,13 +634,21 @@ describe('The composition palette', () => {
 
 describe('The names of the faces', () => {
 	const FACES = join(__dirname, '../../assets/avatars/smyley/flat')
-	const stems = readdirSync(FACES)
-		.filter((f) => f.endsWith('.svg'))
-		.map((f) => f.replace(/\.svg$/, ''))
-		.sort()
+	const ROBOTS = join(__dirname, '../../assets/avatars/robots')
+	const stemsOf = (folder: string) =>
+		readdirSync(folder)
+			.filter((f) => f.endsWith('.svg'))
+			.map((f) => f.replace(/\.svg$/, ''))
+			.sort()
+	const smileys = stemsOf(FACES)
+	const robots = stemsOf(ROBOTS)
+	// The faces of the grid: the Fluent smileys and the robots (robot-avatars, design D6).
+	const stems = [...smileys, ...robots].sort()
 
-	it('are 125 files, the set of the grid', () => {
-		expect(stems).toHaveLength(125)
+	it('are 125 smileys and 12 robots, the faces of the grid', () => {
+		expect(smileys).toHaveLength(125)
+		expect(robots).toHaveLength(12)
+		expect(stems).toHaveLength(137)
 	})
 
 	it.each(['en', 'fr'] as const)('give every file a name in %s', (language) => {

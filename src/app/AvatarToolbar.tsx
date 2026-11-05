@@ -12,7 +12,7 @@ import type { AvatarSession } from './board/gateway'
 import { ColorPalette } from './ColorPalette'
 import { FontPalette } from './FontPalette'
 import { IconButton, UiIcon } from './IconButton'
-import { FACE_KEYS, faceNode } from './icons/faces'
+import { AI_FACES, faceGroup, faceNode, PEOPLE_FACES } from './icons/faces'
 import { SubPalette } from './SubPalette'
 import { clearOfZoomCluster } from './zoom'
 
@@ -57,6 +57,26 @@ const FACES: CSSProperties = {
 	gap: 2,
 }
 
+/** The two tabs of the face grid, side by side above it (robot-avatars, design D5). */
+const TABS: CSSProperties = { display: 'flex', gap: 2, marginBottom: 6 }
+
+const TAB: CSSProperties = {
+	flex: 1,
+	padding: '4px 8px',
+	font: 'inherit',
+	fontSize: 13,
+	color: '#333',
+	background: '#fff',
+	border: '1px solid #d0d0d0',
+	borderRadius: 4,
+	cursor: 'pointer',
+}
+
+const TAB_SELECTED: CSSProperties = { ...TAB, background: '#e8f0fe', borderColor: '#4a7bd0' }
+
+/** The tabs of the face grid: People (the smileys) and AI (the robots). */
+type FaceTab = 'people' | 'ai'
+
 /** A face of the set drawn in a button, 24 pixels wide. */
 function FaceIcon({ face }: { face: string }) {
 	const ref = useRef<HTMLSpanElement>(null)
@@ -96,9 +116,13 @@ export function AvatarToolbar({
 	const ref = useRef<HTMLDivElement>(null)
 	const faceTrigger = useRef<HTMLButtonElement>(null)
 	const [palette, setPalette] = useState<OpenPalette>(null)
+	// The tab that shows: the one that holds the face of the avatar each time the grid opens.
+	const [tab, setTab] = useState<FaceTab>('people')
 	const close = useCallback(() => setPalette(null), [])
-	const toggle = (which: Exclude<OpenPalette, null>) => () =>
+	const toggle = (which: Exclude<OpenPalette, null>) => () => {
+		if (which === 'face' && palette !== 'face') setTab(faceGroup(session.face))
 		setPalette((was) => (was === which ? null : which))
+	}
 
 	// Placed after each render from its measured size: above the avatar, below when there is no
 	// room, and inside the board. A palette is out of the flow and is placed by itself.
@@ -168,8 +192,24 @@ export function AvatarToolbar({
 					trigger={faceTrigger}
 					onClose={close}
 				>
-					<div style={FACES}>
-						{FACE_KEYS.map((face) => (
+					<div role="tablist" aria-label={t('avatar.faces')} style={TABS}>
+						{(['people', 'ai'] as const).map((which) => (
+							<button
+								key={which}
+								type="button"
+								role="tab"
+								aria-selected={tab === which}
+								data-testid={`avatar-tab-${which}`}
+								style={tab === which ? TAB_SELECTED : TAB}
+								onMouseDown={keepFocus}
+								onClick={() => setTab(which)}
+							>
+								{t(which === 'people' ? 'avatar.tabPeople' : 'avatar.tabAi')}
+							</button>
+						))}
+					</div>
+					<div role="tabpanel" style={FACES}>
+						{(tab === 'people' ? PEOPLE_FACES : AI_FACES).map((face) => (
 							<IconButton
 								key={face}
 								label={faceName(language, face)}

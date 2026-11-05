@@ -1,0 +1,7 @@
+Robot faces (robot-01.svg to robot-12.svg)
+
+Original drawings made for the TimeToUnfix project. They are covered by the license of the
+project code, "MIT OR Apache-2.0": see LICENSE-MIT and LICENSE-APACHE at the root of the
+repository (decision 0004, Copyright (c) 2026 Marc Dugue, Le sens de l'IA).
+
+They contain no third-party work: no attribution and no notice of a third party is required.

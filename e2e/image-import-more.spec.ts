@@ -566,7 +566,7 @@ test.describe('An image keeps the ratio of its picture when it is resized', () =
 test.describe('Every kind has a definition (images)', () => {
 	test('The image is the only kind that shows an asset', async ({ page }) => {
 		const defs = await page.evaluate(() => window.__e2e?.definitions() ?? [])
-		expect(defs).toHaveLength(44)
+		expect(defs).toHaveLength(45)
 		// The card is the only other kind that shows an asset (spec `unfix-cards`): it keeps the
 		// fixed ratio of 200 to 214 and a banner strip, the image keeps the ratio of its picture.
 		expect(defs.filter((d) => d.image).map((d) => d.key)).toEqual(['image', 'card'])
@@ -703,10 +703,10 @@ test.describe('The image import is named in both languages', () => {
 
 	test('Every kind still has a different name', async ({ page }) => {
 		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
-		expect(kinds).toHaveLength(44)
+		expect(kinds).toHaveLength(45)
 		for (const language of ['en', 'fr'] as const) {
 			const names = kinds.map((d) => dictionaries[language][d.nameKey as Key])
-			expect(new Set(names).size).toBe(44)
+			expect(new Set(names).size).toBe(45)
 			expect(dictionaries[language]['kind.image']).toBe('Image')
 			expect(dictionaries[language]['kind.card']).toBe(language === 'en' ? 'Card' : 'Carte')
 		}

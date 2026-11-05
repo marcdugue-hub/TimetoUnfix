@@ -11,6 +11,7 @@ Images used or considered by the editor, with the license of each set. Read this
 | `avatars/openmoji/` | OpenMoji faces, same 125 faces | **CC BY-SA 4.0** (attribution and share-alike) |
 | `avatars/noto-emoji/` | Noto Emoji faces, same 125 faces | Apache-2.0 |
 | `avatars/dicebear/` | Drawn people avatars, 4 styles x 24 samples | CC0 1.0 (no obligation) |
+| `avatars/robots/` | Twelve robot faces drawn for the project, `robot-01` to `robot-12`. **Bundled in the application** (the AI tab of the face grid) | MIT OR Apache-2.0 (the license of the project code) |
 | [`fonts/`](#fonts) | Licenses of the four bundled text fonts: Inter, Lora, Caveat, JetBrains Mono. **Bundled in the application** (`@fontsource/*`, latin woff2 only; the build ships their notices in `THIRD_PARTY_NOTICES`) | SIL OFL 1.1 |
 
 Rules of the project (see `AGENTS.md`): official unFIX images are documentation only and are never bundled, except the official cards in `assets/cards/` (decision 0027); Microsoft Office icons are never used.
@@ -25,6 +26,7 @@ Rules of the project (see `AGENTS.md`): official unFIX images are documentation 
 | OpenMoji | yes | **yes** | **yes** | CC BY-SA 4.0. Adapted artwork must be released under the same license |
 | Noto Emoji | yes | no | no | Apache-2.0. Keep the license; state any change you make to a file |
 | DiceBear styles | no | no (courtesy only) | no | CC0 1.0 |
+| Robot faces (`robots/`) | the project license applies | no | no | Original work, no third-party obligation |
 | Official unFIX cards (`cards/`) | yes | **yes** | **yes**, and non-commercial | CC BY-NC-SA. The attribution travels with every card on the board (a banner drawn under it) and in the exports; see [Official unFIX cards](#official-unfix-cards) |
 | Inter, Lora, Caveat, JetBrains Mono (`fonts/`) | yes, with the copyright line | no | no | SIL OFL 1.1. A copy of the license ships with the files and in `THIRD_PARTY_NOTICES`; the fonts are never modified and never sold on their own |
 
@@ -68,6 +70,12 @@ The avatar content is free in practice (smileys, photos, illustrations): see rul
 Files are unmodified copies of upstream, only renamed. Each folder holds its license (`smyley/LICENSE-fluentui-emoji.txt`, `twemoji/LICENSE-GRAPHICS.txt`, `openmoji/LICENSE.txt`, `noto-emoji/LICENSE.txt`).
 
 Rough sizes (SVG text): Fluent flat 0.3 MB, Fluent color 1.7 MB, Twemoji 0.2 MB, OpenMoji 0.3 MB, Noto 0.7 MB.
+
+### Robot faces (`robots/`)
+
+Twelve robots for the AI agents of a diagram, drawn for the project (change `robot-avatars`, decision 0058) in the 32 by 32 box of the Fluent faces, so that the page draws them the same way (the face takes about 70 % of the disc). Flat fills, bold shapes, nothing thinner than 1.5 units of the box: each one reads in a face 14 units wide, the size of a face in a 20-unit avatar. They differ by head shape, eyes, mouth, ears or antenna and color, so that two robots side by side are told apart, on the white Member disc as on the grey Lead disc. `robot-01` is the most neutral one: it is the face of the Robot avatar tile. File names are the stems the document stores (`robot-05`); the page lists them in the AI tab with the Fluent `robot` face. They carry the license of the project code (`robots/LICENSE.txt`), chosen by the owner on 2026-11-05 over CC0.
+
+No existing collection met both "open license" and "readable at that size": DiceBear Bottts (Pablo Stanley) is "free for personal and commercial use", which is not an open license; Robohash is CC BY with the attribution to carry, and its robots are too detailed for 14 units.
 
 ### Drawn people (`dicebear/`)
 
