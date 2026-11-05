@@ -1698,16 +1698,16 @@ test.describe('The Save As button is named in both languages', () => {
 				page.getByRole('button', { name: 'Enregistrer sous', exact: true }),
 			).toBeVisible()
 		})
-	})
-
-	test.describe('with an English locale', () => {
-		test.use({ locale: 'en-US' })
 
 		test('The Save As button is named in English', async ({ page }) => {
 			await openEditor(page)
 			await expect(page.getByTestId('save-as-button')).toHaveAttribute('aria-label', 'Save As')
 			await expect(page.getByRole('button', { name: 'Save As', exact: true })).toBeVisible()
 		})
+	})
+
+	test.describe('with an English locale', () => {
+		test.use({ locale: 'en-US' })
 
 		test('Switching changes the name of the Save As button at once', async ({ page }) => {
 			await openEditor(page)
@@ -1877,15 +1877,15 @@ test.describe('The export is named in both languages', () => {
 			await openEditorInFrench(page)
 			await expect(exportButton(page)).toHaveAttribute('aria-label', 'Exporter')
 		})
-	})
-
-	test.describe('with an English locale', () => {
-		test.use({ locale: 'en-US' })
 
 		test('The Export button is named in English', async ({ page }) => {
 			await openEditor(page)
 			await expect(exportButton(page)).toHaveAttribute('aria-label', 'Export')
 		})
+	})
+
+	test.describe('with an English locale', () => {
+		test.use({ locale: 'en-US' })
 
 		test('The empty tooltip is written in both languages', async ({ page }) => {
 			await openEditor(page)
