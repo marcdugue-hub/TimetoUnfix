@@ -269,6 +269,16 @@ test.describe('The SVG file is self-contained', () => {
 		}
 	})
 
+	test('A robot avatar is drawn in the export', async ({ page }) => {
+		await seed(page, {
+			shapes: [avatar('V', 300, 300, { face: 'robot-04' }), avatar('W', 400, 300)],
+			settings: NO_SHADOWS,
+		})
+		const text = svgText(await exportAs(page, { format: 'svg' }))
+		const glyphs = (await svgQuery(page, text, '[data-glyph]')).map((n) => n.attrs['data-glyph'])
+		expect(glyphs.sort()).toEqual(['grinning-face', 'robot-04'])
+	})
+
 	test('The fonts actually used are embedded', async ({ page }) => {
 		await seed(page, {
 			shapes: [

@@ -1315,6 +1315,31 @@ test.describe('Avatar gestures are undo steps', () => {
 		await expect(page.getByTestId(`shape-${id}`)).toHaveAttribute('data-face', 'alien')
 	})
 
+	test('Choosing a robot is one undo step and one redo step', async ({ page }) => {
+		const id = await makeAvatar(page)
+		const steps = (await readHistory(page)).undo
+		await page.getByTestId('avatar-face').click()
+		await page.getByTestId('avatar-tab-ai').click()
+		await page.getByTestId('avatar-face-robot-07').click()
+		expect((await readHistory(page)).undo).toBe(steps + 1)
+		expect((await readShape(page, id)).avatar?.face).toBe('robot-07')
+		await undo(page)
+		expect((await readShape(page, id)).avatar?.face).toBe('grinning-face')
+		await expect(page.getByTestId(`shape-${id}`)).toHaveAttribute('data-face', 'grinning-face')
+		await redo(page)
+		expect((await readShape(page, id)).avatar?.face).toBe('robot-07')
+		await expect(page.getByTestId(`shape-${id}`)).toHaveAttribute('data-face', 'robot-07')
+	})
+
+	test('Creating a robot avatar is one undo step', async ({ page }) => {
+		const id = await make(page, 'avatarRobot', HERE)
+		expect((await readHistory(page)).undo).toBe(1)
+		await undo(page)
+		expect((await readShapes(page)).find((s) => s.id === id)).toBeUndefined()
+		await redo(page)
+		expect((await readShape(page, id)).avatar?.face).toBe('robot-01')
+	})
+
 	test('Undo gives back the previous role', async ({ page }) => {
 		const id = await makeAvatar(page)
 		await page.getByTestId('avatar-role').click()
@@ -1536,6 +1561,23 @@ test.describe('The face and the role of an avatar travel in the file', () => {
 		expect((await readShape(opened, id)).avatar).toEqual({ face: 'alien', lead: true })
 		expect(await drawn(opened, id)).toEqual({ face: 'alien', role: 'lead' })
 		await expect(opened.getByTestId(`text-${id}`)).toHaveText('Alice')
+	})
+
+	test('A robot face survives a save and an open', async ({ page }) => {
+		const id = await makeAvatar(page)
+		await page.getByTestId('avatar-face').click()
+		await page.getByTestId('avatar-tab-ai').click()
+		await page.getByTestId('avatar-face-robot-09').click()
+		const saved = await saveFile(page)
+		expect(readTtufx(saved.bytes).document.shapes.find((s) => s.id === id)?.avatar).toEqual({
+			face: 'robot-09',
+		})
+		const opened = await openFile(page, saved.bytes)
+		expect((await readShape(opened, id)).avatar).toEqual({ face: 'robot-09' })
+		expect(await drawn(opened, id)).toEqual({ face: 'robot-09', role: 'member' })
+		await selectByClick(opened, id)
+		await opened.getByTestId('avatar-face').click()
+		await expect(opened.getByTestId('avatar-tab-ai')).toHaveAttribute('aria-selected', 'true')
 	})
 
 	test('A Member writes no role', async ({ page }) => {
