@@ -17,14 +17,6 @@ export interface FileCommand {
 	icon: string
 }
 
-/** The language control, first in the Display group: it opens a menu, it is not a switch. */
-export interface LanguageCommand {
-	kind: 'language'
-	id: string
-	label: Key
-	icon: string
-}
-
 /** A switch of the Display group: one drawing per state, exposed as `aria-checked`. */
 export interface DisplaySwitch {
 	kind: 'switch'
@@ -42,7 +34,7 @@ export interface DisplayButton {
 	icon: string
 }
 
-export type DisplayCommand = LanguageCommand | DisplaySwitch | DisplayButton
+export type DisplayCommand = DisplaySwitch | DisplayButton
 
 /**
  * The commands that act on the document, at the top left, from left to right. The commands of the
@@ -63,16 +55,11 @@ export const FILE_COMMANDS: readonly FileCommand[] = [
 ]
 
 /**
- * The language control and the seven document switches, at the top right, from left to right. The
- * language control comes first, then the four rule switches, the grid, the snap and the guides.
+ * The seven document switches and Help, at the top right, from left to right: the four rule
+ * switches, the grid, the snap and the guides, then Help. The language is not here: it is chosen in
+ * the View menu and in the Properties dialog (change `language-menu`).
  */
 export const DISPLAY_COMMANDS: readonly DisplayCommand[] = [
-	{
-		kind: 'language',
-		id: 'language-button',
-		label: 'toolbar.language',
-		icon: 'ui-language',
-	},
 	{
 		kind: 'switch',
 		id: 'non-overlap-switch',

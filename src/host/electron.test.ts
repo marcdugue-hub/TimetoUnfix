@@ -17,6 +17,7 @@ function fakeApi(overrides: Partial<TtufxApi> = {}): TtufxApi {
 		setDocumentTitle: vi.fn(),
 		setDocumentModified: vi.fn(),
 		setDocumentLanguage: vi.fn(),
+		onCommand: vi.fn(() => () => undefined),
 		...overrides,
 	}
 }
@@ -153,5 +154,51 @@ describe('Electron host', () => {
 		host.setDocumentLanguage(null)
 		expect(api.setDocumentLanguage).toHaveBeenNthCalledWith(1, 'fr')
 		expect(api.setDocumentLanguage).toHaveBeenNthCalledWith(2, null)
+	})
+
+	describe('A menu command with no key reaches the page through a typed command channel', () => {
+		/** An API whose `onCommand` keeps the page's listener so that a test can deliver payloads. */
+		function commandApi() {
+			const remove = vi.fn()
+			let deliver: (payload: unknown) => void = () => undefined
+			const api = fakeApi({
+				onCommand: vi.fn((listener: (payload: unknown) => void) => {
+					deliver = listener
+					return remove
+				}) as unknown as TtufxApi['onCommand'],
+			})
+			return { api, remove, send: (payload: unknown) => deliver(payload) }
+		}
+
+		it('› An unknown command is ignored: the listener never hears a payload that does not parse', () => {
+			const { api, send } = commandApi()
+			const listener = vi.fn()
+			electronHost(api).onCommand(listener)
+			for (const payload of [
+				{ name: 'reload' },
+				{ name: 'setLanguage', language: 'de' },
+				{ name: 'setLanguage', language: 42 },
+				{ name: 'setLanguage' },
+				{ name: 'setLanguage', language: 'fr', path: '/etc/passwd' },
+				null,
+				undefined,
+				'setLanguage',
+				42,
+				[],
+			])
+				send(payload)
+			expect(listener).not.toHaveBeenCalled()
+		})
+
+		it('› A valid command is applied: the listener hears it once and the remover stops delivery', () => {
+			const { api, remove, send } = commandApi()
+			const listener = vi.fn()
+			const stop = electronHost(api).onCommand(listener)
+			send({ name: 'setLanguage', language: 'fr' })
+			expect(listener).toHaveBeenCalledExactlyOnceWith({ name: 'setLanguage', language: 'fr' })
+			expect(remove).not.toHaveBeenCalled()
+			stop()
+			expect(remove).toHaveBeenCalledOnce()
+		})
 	})
 })

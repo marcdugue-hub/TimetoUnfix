@@ -121,3 +121,49 @@ export async function recentMenu(app: ElectronApplication): Promise<RecentMenu> 
 		},
 	}
 }
+
+/** The View menu and its Language submenu as the user sees them now (spec `desktop-shell`). */
+export interface LanguageMenu {
+	/** The labels of the menu bar, in order. */
+	bar: string[]
+	/** The label of the View menu, or `''` when the bar has none. */
+	view: string
+	/** The label of the Language submenu, or `''`. */
+	language: string
+	/** The items of the submenu, in order. */
+	items: { id: string; label: string; type: string; checked: boolean; enabled: boolean }[]
+}
+
+/** Reads the View menu of the application menu with its Language submenu. */
+export async function languageMenu(app: ElectronApplication): Promise<LanguageMenu> {
+	return app.evaluate(({ Menu }) => {
+		type Item = {
+			id?: string
+			label: string
+			type: string
+			checked: boolean
+			enabled: boolean
+			submenu?: { items: Item[] }
+		}
+		const bar = (Menu.getApplicationMenu()?.items ?? []) as unknown as Item[]
+		const view = bar.find((i) => i.id === 'view')
+		const language = view?.submenu?.items.find((i) => i.id === 'language')
+		return {
+			bar: bar.map((i) => i.label),
+			view: view?.label ?? '',
+			language: language?.label ?? '',
+			items: (language?.submenu?.items ?? []).map((i) => ({
+				id: i.id ?? '',
+				label: i.label,
+				type: i.type,
+				checked: i.checked,
+				enabled: i.enabled,
+			})),
+		}
+	})
+}
+
+/** The id of the checked item of the Language submenu, or `null` when none is. */
+export async function checkedLanguage(app: ElectronApplication): Promise<string | null> {
+	return (await languageMenu(app)).items.find((i) => i.checked)?.id ?? null
+}

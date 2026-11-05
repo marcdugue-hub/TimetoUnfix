@@ -116,6 +116,11 @@ describe('The keys', () => {
 		for (const key of UI_ICON_KEYS) expect(existsSync(join(PICTOS, `${key}.svg`)), key).toBe(true)
 	})
 
+	it('draws no pictogram for a language control: the language is chosen in the menu and in Properties', () => {
+		expect(UI_ICON_KEYS).not.toContain('ui-language')
+		expect(existsSync(join(PICTOS, 'ui-language.svg'))).toBe(false)
+	})
+
 	it('gives the two states of the role of an avatar two different drawings', () => {
 		const [member, lead] = ['ui-role-member', 'ui-role-lead'].map((k) =>
 			readFileSync(join(PICTOS, `${k}.svg`), 'utf8'),

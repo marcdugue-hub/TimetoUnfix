@@ -352,8 +352,12 @@ describe('The toolbar commands', () => {
 		'toolbar.grid',
 		'toolbar.snap',
 		'toolbar.guides',
-		'toolbar.language',
 	] as const
+
+	it('names no language control: the key left with the control', () => {
+		for (const language of ['en', 'fr'] as const)
+			expect(dictionaries[language], language).not.toHaveProperty(['toolbar.language'])
+	})
 
 	it('has a name in both languages, and French differs', () => {
 		for (const key of keys) {

@@ -24,9 +24,8 @@ describe('The two command lists of the top bar', () => {
 		expect(FILE_COMMANDS.map((command) => command.id)).not.toContain('import-image-button')
 	})
 
-	it('gives the Display group the language control and the seven switches in that order', () => {
+	it('gives the Display group the seven switches and Help in that order', () => {
 		expect(DISPLAY_COMMANDS.map((command) => command.id)).toEqual([
-			'language-button',
 			'non-overlap-switch',
 			'member-resize-switch',
 			'scale-members-switch',
@@ -52,10 +51,15 @@ describe('The two command lists of the top bar', () => {
 		expect(new Set(labels).size).toBe(labels.length)
 	})
 
+	it('gives the Display group no language control', () => {
+		expect(DISPLAY_COMMANDS.map((command) => command.kind)).not.toContain('language')
+		expect(DISPLAY_COMMANDS.map((command) => command.id)).not.toContain('language-button')
+	})
+
 	it('gives every command a pictogram, and every switch one per state', () => {
 		for (const command of FILE_COMMANDS) expect(command.icon, command.id).toBeTruthy()
 		for (const command of DISPLAY_COMMANDS) {
-			if (command.kind === 'language' || command.kind === 'button') {
+			if (command.kind === 'button') {
 				expect(command.icon, command.id).toBeTruthy()
 			} else {
 				expect(command.iconOn, command.id).toBeTruthy()

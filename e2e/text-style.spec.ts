@@ -6,6 +6,7 @@ import {
 	avatar,
 	base,
 	buildTtufx,
+	chooseLanguage,
 	choosePostItColor,
 	click,
 	fontFamilyOf,
@@ -357,12 +358,11 @@ test.describe('The font is chosen in a font sub-menu', () => {
 	})
 
 	test('The font menu follows the language', async ({ page }) => {
-		await page.getByTestId('language-button').click()
-		await page.getByTestId('language-option-fr').click()
+		await chooseLanguage(page, 'fr')
 		await openFontMenu(page)
 		await expect(fontEntry(page)).toHaveAccessibleName('Système')
-		await page.getByTestId('language-button').click()
-		await page.getByTestId('language-option-en').click()
+		await chooseLanguage(page, 'en')
+		await openFontMenu(page)
 		await expect(fontMenu(page)).toBeVisible()
 		await expect(fontEntry(page)).toHaveAccessibleName('System')
 		await expect(fontEntry(page, 'inter')).toHaveAccessibleName('Inter')
@@ -482,13 +482,13 @@ test.describe('The text color is chosen among the twelve swatches and Automatic'
 		// The fixture first: a seed replaces the document, and a document that records no language
 		// follows the host locale, so the language is chosen on the document the menu is shown on.
 		await seed(page, { shapes: [postIt('P', 200, 200, 300, 200, 'Plan')] })
-		await page.getByTestId('language-button').click()
-		await page.getByTestId('language-option-fr').click()
+		await chooseLanguage(page, 'fr')
 		await select(page, 'P')
 		await openTextColorMenu(page)
 		await expect(swatch(page, 'automatic')).toHaveAccessibleName('Automatique')
-		await page.getByTestId('language-button').click()
-		await page.getByTestId('language-option-en').click()
+		await chooseLanguage(page, 'en')
+		await select(page, 'P')
+		await openTextColorMenu(page)
 		await expect(colorMenu(page)).toBeVisible()
 		await expect(swatch(page, 'automatic')).toHaveAccessibleName('Automatic')
 	})

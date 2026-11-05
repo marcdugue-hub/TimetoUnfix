@@ -2,7 +2,7 @@ import { basename } from 'node:path'
 import type { MenuItemConstructorOptions, WebContents } from 'electron'
 import { devToolsAllowed } from './hook'
 import { type Command, keyFor } from './keys'
-import type { MenuLabels } from './labels'
+import type { MenuLabels, MenuLanguage } from './labels'
 
 export type MenuItem = MenuItemConstructorOptions
 
@@ -31,6 +31,15 @@ export interface MenuOptions {
 	openRecent: (path: string, from?: ClickedWindow) => void
 	/** Empties the recent files. */
 	clearRecent: () => void
+	/** The language of the window that has the focus: the radio item that is checked. */
+	language: MenuLanguage
+	/**
+	 * Changes the language of the document of a window (spec `desktop-shell`, "The View menu holds a
+	 * Language submenu"): the window the item was chosen in, else the focused one.
+	 */
+	chooseLanguage: (language: MenuLanguage, from?: ClickedWindow) => void
+	/** Does the application have a window? Without one the language items are disabled. */
+	hasWindow: boolean
 }
 
 /** The accelerator a command shows, in Electron's notation. */
@@ -103,6 +112,31 @@ function recentMenu(o: MenuOptions): MenuItem {
 }
 
 /**
+ * The two radio items of the **Language** submenu. A language is always written in its own words,
+ * whatever the language of the menu, so the names are constants and not entries of the label tables.
+ */
+const LANGUAGE_NAMES: readonly { code: MenuLanguage; name: string }[] = [
+	{ code: 'en', name: 'English' },
+	{ code: 'fr', name: 'Français' },
+]
+
+function languageMenu(o: MenuOptions): MenuItem {
+	return {
+		id: 'language',
+		label: o.labels.language,
+		submenu: LANGUAGE_NAMES.map(({ code, name }) => ({
+			id: `language-${code}`,
+			type: 'radio' as const,
+			label: name,
+			checked: o.language === code,
+			enabled: o.hasWindow,
+			click: (_item, win) =>
+				o.chooseLanguage(code, (win ?? undefined) as ClickedWindow | undefined),
+		})),
+	}
+}
+
+/**
  * The application menu as data: the words come from `labels` (the host's language), the commands
  * from the keys of the page. Pure, so that its shape is tested without Electron.
  */
@@ -157,14 +191,19 @@ export function menuTemplate(o: MenuOptions): MenuItem[] {
 				command('ungroup', l.ungroup, o),
 			],
 		},
-		...(devToolsAllowed(o.packaged)
-			? [
-					{
-						label: l.view,
-						submenu: [{ id: 'devtools', role: 'toggleDevTools', label: l.toggleDevTools }],
-					} satisfies MenuItem,
-				]
-			: []),
+		{
+			id: 'view',
+			label: l.view,
+			submenu: [
+				languageMenu(o),
+				...(devToolsAllowed(o.packaged)
+					? [
+							{ type: 'separator' } as const,
+							{ id: 'devtools', role: 'toggleDevTools', label: l.toggleDevTools } as const,
+						]
+					: []),
+			],
+		},
 		{
 			label: l.window,
 			role: 'window',

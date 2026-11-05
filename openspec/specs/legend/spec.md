@@ -131,7 +131,7 @@ The system SHALL write the header, the line of an empty legend and the names of 
 - **THEN** the header reads "Légende" and the row reads "Crew gouvernance"
 
 #### Scenario: Switching the document language relabels the legend
-- **WHEN** a legend with a Strongly Aligned Base is shown in English and the user switches to French with the language control
+- **WHEN** a legend with a Strongly Aligned Base is shown in English and the user switches to French in the Properties dialog or in the View menu
 - **THEN** the header reads "Légende" and the row reads "Base fortement alignée", and the legend has not moved and is still selected if it was
 
 #### Scenario: A document that records French opens a French legend

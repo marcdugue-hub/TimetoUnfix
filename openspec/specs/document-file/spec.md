@@ -798,7 +798,8 @@ properties.
 
 The document SHALL record the language of its interface in an optional `language` field of
 `document.json`, holding one of the two codes `fr` and `en` and nothing else, written only when the
-user chose a language with the language control of the toolbar (see `i18n`), so that a document
+user chose a language, with the Language submenu of the View menu or the Language selector of the
+Properties dialog (see `i18n`), so that a document
 whose language was never chosen is written exactly as before this change and the format version
 stays 1. The field SHALL be read back as it was written, so that opening a file gives its document,
 and therefore its window, the language it records. A file without the field SHALL open with no
@@ -809,11 +810,11 @@ assets, the groups or the history of the document, and saving SHALL stay repeata
 the same document at the same time SHALL give the same bytes, with or without a language.
 
 #### Scenario: The chosen language is written in the file
-- **WHEN** the interface is in English, the user switches to French with the language control, saves, and reads `document.json` of the file
+- **WHEN** the interface is in English, the user chooses French in the Properties dialog, saves, and reads `document.json` of the file
 - **THEN** the document holds `"language": "fr"`, and no shape of the document holds a word of the interface
 
 #### Scenario: A document that never chose a language writes no field
-- **WHEN** the board is opened with a French locale, the user draws a shape, never uses the language control, saves, and reads `document.json` of the file
+- **WHEN** the board is opened with a French locale, the user draws a shape, never chooses a language, saves, and reads `document.json` of the file
 - **THEN** the document has no `language` field
 
 #### Scenario: An older file opens with no language

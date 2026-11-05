@@ -52,6 +52,19 @@ describe('labelsFor', () => {
 	})
 })
 
+describe('The words of the Language submenu', () => {
+	it('names the submenu in both languages', () => {
+		expect(LABELS.en).toMatchObject({ view: 'View', language: 'Language' })
+		expect(LABELS.fr).toMatchObject({ view: 'Affichage', language: 'Langue' })
+	})
+
+	it('does not translate the names of the two languages: they are not in the tables', () => {
+		for (const table of Object.values(LABELS))
+			expect(Object.values(table)).not.toContain('Français')
+		for (const table of Object.values(LABELS)) expect(Object.values(table)).not.toContain('English')
+	})
+})
+
 describe('The words of the export', () => {
 	it('names the menu entry and the native dialog in both languages', () => {
 		expect(LABELS.en).toMatchObject({

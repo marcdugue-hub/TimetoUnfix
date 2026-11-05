@@ -15,6 +15,7 @@ export const CHANNELS = {
 	setDocumentTitle: 'ttufx:set-document-title',
 	setDocumentModified: 'ttufx:set-document-modified',
 	setDocumentLanguage: 'ttufx:set-document-language',
+	command: 'ttufx:command',
 }
 
 /** The largest file that crosses the bridge, either way. IPC copies it, so the limit is a bound. */
@@ -86,6 +87,45 @@ export function parseModified(value: unknown): boolean | undefined {
 export function parseLanguage(value: unknown): 'en' | 'fr' | null | undefined {
 	if (value === null) return null
 	return value === 'en' || value === 'fr' ? value : undefined
+}
+
+/**
+ * A menu command that has no key, as the shell sends it to the page (spec `desktop-shell`, "A menu
+ * command with no key reaches the page through a typed command channel"). A closed union: one
+ * member today, and a new command is one more member. The page repeats the type
+ * (`src/host/index.ts`) because the page and the shell share nothing.
+ */
+export type HostCommand = { name: 'setLanguage'; language: 'en' | 'fr' }
+
+/**
+ * A command checked: a name of the closed list with exactly its keys and an argument of the
+ * expected kind, or `undefined` for anything else, which the caller ignores.
+ */
+export function parseHostCommand(value: unknown): HostCommand | undefined {
+	if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined
+	const keys = Object.keys(value)
+	const { name, language } = value as Record<string, unknown>
+	if (name === 'setLanguage' && keys.length === 2 && keys.includes('language')) {
+		const code = parseLanguage(language)
+		return code === 'en' || code === 'fr' ? { name, language: code } : undefined
+	}
+	return undefined
+}
+
+/** What `sendCommand` needs of a window: a test double is enough. */
+export interface CommandTarget {
+	isDestroyed(): boolean
+	webContents: { send(channel: string, ...args: unknown[]): void }
+}
+
+/**
+ * Sends a command to one window, and only what `parseHostCommand` accepts, rebuilt from its
+ * checked fields. A missing or destroyed window gets nothing.
+ */
+export function sendCommand(window: CommandTarget | null | undefined, command: HostCommand): void {
+	if (!window || window.isDestroyed()) return
+	const checked = parseHostCommand(command)
+	if (checked) window.webContents.send(CHANNELS.command, checked)
 }
 
 function isBytes(value: unknown): value is Uint8Array {

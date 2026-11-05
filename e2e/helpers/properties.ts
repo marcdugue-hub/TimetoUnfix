@@ -13,6 +13,7 @@ export const propertiesDialog = (page: Page) => page.getByTestId('properties-dia
 export const propertiesTitle = (page: Page) => page.getByTestId('properties-title')
 export const propertiesAuthor = (page: Page) => page.getByTestId('properties-author')
 export const propertiesDescription = (page: Page) => page.getByTestId('properties-description')
+export const propertiesLanguage = (page: Page) => page.getByTestId('properties-language')
 export const propertiesApply = (page: Page) => page.getByTestId('properties-apply')
 export const propertiesCancel = (page: Page) => page.getByTestId('properties-cancel')
 /** A button of the description's formatting row, by its name: `bold`, `h2`, `center`, … */
@@ -74,5 +75,17 @@ export async function setProperties(
 ): Promise<void> {
 	await openProperties(page)
 	await fillProperties(page, values)
+	await applyProperties(page)
+}
+
+/**
+ * Changes the language of the document the way every build offers it (change `language-menu`): opens
+ * the Properties dialog, chooses the language in its selector, presses Apply and waits until the
+ * dialog is closed. One gesture of the user. The desktop app also has the View menu
+ * (`chooseMenuItem(app, 'language-fr')`).
+ */
+export async function chooseLanguage(page: Page, code: 'en' | 'fr'): Promise<void> {
+	await openProperties(page)
+	await propertiesLanguage(page).selectOption(code)
 	await applyProperties(page)
 }

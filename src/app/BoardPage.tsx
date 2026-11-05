@@ -202,8 +202,10 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	}, [])
 
 	const applyProperties = useCallback(
-		(values: { title?: string; author?: string; description?: string }) => {
-			gateway.current?.setProperties(values)
+		(values: { title?: string; author?: string; description?: string; language?: Language }) => {
+			const { language: chosen, ...properties } = values
+			gateway.current?.setProperties(properties)
+			if (chosen) gateway.current?.setLanguage(chosen)
 		},
 		[],
 	)
@@ -286,6 +288,11 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 		}
 	}, [host, readLaser, openExport])
 
+	// The menu commands that have no key (spec `desktop-shell`, "A menu command with no key reaches
+	// the page through a typed command channel"): the host delivers them already checked, and the
+	// gateway acts on them. The web host never delivers one.
+	useEffect(() => host.onCommand((command) => gateway.current?.command(command)), [host])
+
 	return (
 		<div
 			ref={pageRef}
@@ -296,7 +303,6 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 			    the File group, the Display group, then the board and the palette (design D4). */}
 			<Toolbar
 				ref={barRef}
-				language={language}
 				t={t}
 				onNew={() => void gateway.current?.newDocument()}
 				onOpen={() => void gateway.current?.open()}
@@ -342,7 +348,6 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				onSnap={(enabled) => gateway.current?.setSnap(enabled)}
 				guides={guides}
 				onGuides={(enabled) => gateway.current?.setGuides(enabled)}
-				onLanguage={(code) => gateway.current?.setLanguage(code)}
 				onHelp={() => setHelpOpen(true)}
 				helpButtonRef={helpButtonRef}
 			/>
@@ -522,6 +527,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					open={propertiesOpen}
 					values={properties}
 					textCodec={textCodec}
+					language={language}
 					t={t}
 					onApply={applyProperties}
 					onClose={closeProperties}

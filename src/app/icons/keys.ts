@@ -12,7 +12,6 @@ export const UI_ICON_KEYS = [
 	'ui-open',
 	'ui-save',
 	'ui-save-as',
-	'ui-language',
 	'ui-base-rule-on',
 	'ui-base-rule-off',
 	'ui-member-rule-on',

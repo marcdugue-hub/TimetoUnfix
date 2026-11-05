@@ -41,6 +41,28 @@ export interface SavedFile {
 }
 
 /**
+ * A menu command that has no key, as the shell sends it (spec `desktop-shell`, "A menu command with
+ * no key reaches the page through a typed command channel"). A closed union: a new command is one
+ * more member, and the compiler lists the places to handle it. The shell repeats the type
+ * (`electron/ipc.ts`) because the page and the shell share nothing.
+ */
+export type HostCommand = { name: 'setLanguage'; language: Language }
+
+/**
+ * A command checked: a name of the closed list with exactly its keys and an argument of the
+ * expected kind, or `undefined` for anything else, which the caller drops without a message.
+ */
+export function parseHostCommand(value: unknown): HostCommand | undefined {
+	if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined
+	const keys = Object.keys(value)
+	const { name, language } = value as Record<string, unknown>
+	if (name === 'setLanguage' && keys.length === 2 && keys.includes('language')) {
+		return language === 'en' || language === 'fr' ? { name, language } : undefined
+	}
+	return undefined
+}
+
+/**
  * What depends on the shell around the page: files, windows and the locale (foundations, design D10).
  * Pointer and keyboard input, the clock and text measurement are not here: they are the same in
  * every shell. The web implementation (the test and dev bench) uses a file input and a download;
@@ -113,4 +135,10 @@ export interface HostAdapter {
 	 * shell falls back to the locale of the host; the page sends no label and no path.
 	 */
 	setDocumentLanguage(language: Language | null): void
+	/**
+	 * Receives the menu commands that have no key (`desktop-shell`): the listener is called with a
+	 * command already checked, never with anything else, and the returned function stops the
+	 * delivery. The web build has no menu and never calls it.
+	 */
+	onCommand(listener: (command: HostCommand) => void): () => void
 }

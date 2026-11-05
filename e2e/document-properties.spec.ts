@@ -4,6 +4,7 @@ import {
 	armTool,
 	base,
 	buildTtufx,
+	chooseLanguage,
 	click,
 	drag,
 	fillProperties,
@@ -15,12 +16,15 @@ import {
 	postIt,
 	pressEscape,
 	pressedTools,
+	pressLegend,
+	propertiesApply,
 	propertiesAuthor,
 	propertiesButton,
 	propertiesCancel,
 	propertiesDescription,
 	propertiesDialog,
 	propertiesFormat,
+	propertiesLanguage,
 	propertiesLinkInput,
 	propertiesTitle,
 	readCamera,
@@ -34,7 +38,10 @@ import {
 	selectedIds,
 	setProperties,
 	typeDescription,
+	undo,
+	WORLD,
 	wheel,
+	withoutLanguage,
 } from './helpers'
 
 /** A file that carries the three properties: title and author in the manifest, description in the document. */
@@ -56,6 +63,26 @@ test.describe('The Properties dialog opens from the File group', () => {
 		await expect(propertiesTitle(page)).toBeVisible()
 		await expect(propertiesAuthor(page)).toBeVisible()
 		await expect(propertiesDescription(page)).toBeVisible()
+		// Four controls: the Language selector sits between Author and Description.
+		await expect(propertiesLanguage(page)).toBeVisible()
+		const order = await propertiesDialog(page).evaluate((element) =>
+			[...element.querySelectorAll<HTMLElement>('[data-testid^="properties-"]')]
+				.map((node) => node.getAttribute('data-testid') ?? '')
+				.filter((id) =>
+					[
+						'properties-title',
+						'properties-author',
+						'properties-language',
+						'properties-description',
+					].includes(id),
+				),
+		)
+		expect(order).toEqual([
+			'properties-title',
+			'properties-author',
+			'properties-language',
+			'properties-description',
+		])
 		// It is the only dialog of the page.
 		await expect(page.getByRole('dialog')).toHaveCount(1)
 		await expect(page.locator('dialog[open]')).toHaveCount(1)
@@ -387,5 +414,154 @@ test.describe('The window title shows the title of the document', () => {
 		await expect(opened).toHaveTitle('Plan 2027 - TimeToUnfix')
 		// The page where the file was opened keeps its own title.
 		await expect(page).toHaveTitle('TimeToUnfix')
+	})
+})
+
+test.describe('The Properties dialog sets the language of the document', () => {
+	test('The selector offers the two languages', async ({ page }) => {
+		await openProperties(page)
+		const selector = propertiesLanguage(page)
+		await expect(selector).toBeVisible()
+		await expect(selector.locator('option')).toHaveText(['English', 'Français'])
+	})
+
+	test('The selector shows the language of the window', async ({ page }) => {
+		// A file that records French, opened on a host whose locale is English.
+		const opened = await openFile(
+			page,
+			buildTtufx({ document: { shapes: [], language: 'fr' } }),
+			'plan.ttufx',
+		)
+		await openProperties(opened)
+		await expect(propertiesLanguage(opened)).toHaveValue('fr')
+		await expect(propertiesLanguage(opened).locator('option:checked')).toHaveText('Français')
+	})
+
+	test('Apply with another language changes the language of the document', async ({ page }) => {
+		await pressLegend(page)
+		await expect(page.getByTestId('palette-legend')).toBeVisible()
+		await openProperties(page)
+		await propertiesLanguage(page).selectOption('fr')
+		await applyProperties(page)
+		await expect(propertiesDialog(page)).toBeHidden()
+		expect((await readDocument(page)).language).toBe('fr')
+		await expect(page.locator('html')).toHaveAttribute('lang', 'fr')
+		await expect(propertiesButton(page)).toHaveAccessibleName('Propriétés')
+		const legend = (await readShapes(page)).find((shape) => shape.kind === 'legend')
+		await expect(page.getByTestId(`shape-${legend?.id}`)).toHaveAttribute('aria-label', 'Légende')
+	})
+
+	test('The web build changes language through Properties', async ({ page }) => {
+		await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+		await openProperties(page)
+		await propertiesLanguage(page).selectOption('fr')
+		await applyProperties(page)
+		await expect(page.locator('html')).toHaveAttribute('lang', 'fr')
+		await expect(propertiesButton(page)).toHaveAccessibleName('Propriétés')
+		await chooseLanguage(page, 'en')
+		await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+		await expect(propertiesButton(page)).toHaveAccessibleName('Properties')
+	})
+
+	test('The dialog opens again in the new language', async ({ page }) => {
+		await chooseLanguage(page, 'fr')
+		await openProperties(page)
+		await expect(propertiesDialog(page)).toHaveAccessibleName('Propriétés')
+		await expect(propertiesLanguage(page)).toHaveValue('fr')
+		await expect(propertiesLanguage(page).locator('option:checked')).toHaveText('Français')
+	})
+
+	test('The selector works with the keyboard', async ({ page }) => {
+		await openProperties(page)
+		await propertiesLanguage(page).focus()
+		// Typing the first letter of a choice picks it, whether or not the platform opens the list.
+		await page.keyboard.press('f')
+		await expect(propertiesLanguage(page)).toHaveValue('fr')
+		await propertiesApply(page).click()
+		await expect(propertiesDialog(page)).toBeHidden()
+		expect((await readDocument(page)).language).toBe('fr')
+	})
+
+	test('A selector left alone records no language', async ({ page }) => {
+		// Green from the start, on purpose: it guards the rule that Apply writes a language only
+		// when the selector changed, so that the application never invents one.
+		await setProperties(page, { title: 'Plan' })
+		const file = await saveFile(page)
+		expect(readTtufx(file.bytes).document.language).toBeUndefined()
+		expect(JSON.stringify(readTtufx(file.bytes).document)).not.toContain('language')
+	})
+
+	test('Cancel keeps the language', async ({ page }) => {
+		// Green from the start, on purpose: it guards against a selector that writes at once.
+		await openProperties(page)
+		await propertiesLanguage(page).selectOption('fr')
+		await propertiesCancel(page).click()
+		await expect(propertiesDialog(page)).toBeHidden()
+		await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+		expect((await readDocument(page)).language).toBeUndefined()
+		await openProperties(page)
+		await expect(propertiesLanguage(page)).toHaveValue('en')
+	})
+
+	test('Escape keeps the language', async ({ page }) => {
+		// Green from the start, on purpose: it guards against a selector that writes at once.
+		await seed(page, WORLD)
+		await drag(page, { x: 100, y: 200 }, { x: 130, y: 200 })
+		const history = await readHistory(page)
+		await openProperties(page)
+		await propertiesLanguage(page).selectOption('fr')
+		await pressEscape(page)
+		await expect(propertiesDialog(page)).toBeHidden()
+		await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+		expect((await readDocument(page)).language).toBeUndefined()
+		expect(await readHistory(page)).toEqual(history)
+	})
+
+	test('Applying a language leaves the session as it is', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100), postIt('P', 500, 100, 120, 120)] })
+		await click(page, { x: 560, y: 160 })
+		await drag(page, { x: 560, y: 160 }, { x: 600, y: 180 })
+		await armTool(page, 'crewBar')
+		await wheel(page, { x: 400, y: 300 }, { y: 80 })
+		const before = await readDocument(page)
+		const camera = await readCamera(page)
+		const history = await readHistory(page)
+		await chooseLanguage(page, 'fr')
+		expect(await selectedIds(page)).toEqual(['P'])
+		expect(await pressedTools(page)).toEqual(['crewBar'])
+		expect(await readCamera(page)).toEqual(camera)
+		expect(await readHistory(page)).toEqual(history)
+		const after = await readDocument(page)
+		expect(after.shapes).toEqual(before.shapes)
+		expect(after.settings).toEqual(before.settings)
+		expect(after.language).toBe('fr')
+	})
+
+	test('Applying a language is not an undo step', async ({ page }) => {
+		await seed(page, WORLD)
+		await drag(page, { x: 100, y: 200 }, { x: 130, y: 200 })
+		await saveFile(page)
+		expect(await page.title()).toBe('TimeToUnfix')
+		const history = await readHistory(page)
+		expect(history).toEqual({ undo: 1, redo: 0 })
+		await chooseLanguage(page, 'fr')
+		// The same history, and the Apply marked the document modified.
+		expect(await readHistory(page)).toEqual(history)
+		expect(await page.title()).toBe('• TimeToUnfix')
+		await undo(page)
+		expect((await readShape(page, 'A')).x).toBe(100)
+		expect((await readDocument(page)).language).toBe('fr')
+		expect(withoutLanguage(await readDocument(page)).shapes).toEqual(WORLD.shapes)
+	})
+
+	test.describe('with a French locale', () => {
+		test.use({ locale: 'fr-FR' })
+
+		test('A window without a language shows the host language', async ({ page }) => {
+			await openProperties(page)
+			await expect(propertiesLanguage(page)).toHaveValue('fr')
+			await expect(propertiesLanguage(page).locator('option:checked')).toHaveText('Français')
+			expect((await readDocument(page)).language).toBeUndefined()
+		})
 	})
 })

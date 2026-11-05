@@ -7,7 +7,7 @@ import {
 	useState,
 } from 'react'
 import type { DocumentProperties } from '../../core-pkg/board'
-import type { Key } from '../../i18n'
+import { type Key, LANGUAGES, type Language } from '../../i18n'
 import { fromDoc, toDoc } from '../text/convert'
 import { textExtensions } from '../text/extensions'
 import { FormattingRow } from '../text/FormattingRow'
@@ -20,15 +20,23 @@ export interface PropertiesDialogProps {
 	values: DocumentProperties
 	/** The codec of the core that reads and writes the format of the description (design D3). */
 	textCodec: TextCodec
+	/** The language of the window: what the selector shows when the dialog opens (design D3). */
+	language: Language
 	t: (key: Key) => string
 	/** Apply: the page writes the three fields as one input and closes the dialog. */
-	onApply: (properties: { title?: string; author?: string; description?: string }) => void
+	onApply: (properties: {
+		title?: string
+		author?: string
+		description?: string
+		/** Only when the selector differs from the language it showed at opening (design D3). */
+		language?: Language
+	}) => void
 	/** Called from the dialog's own `close` event, whichever way it was closed. */
 	onClose: () => void
 }
 
 /** The controls of the dialog, in the tab order of the reading order (design D4). */
-const FOCUSABLE = 'input, button, [contenteditable="true"]'
+const FOCUSABLE = 'input, select, button, [contenteditable="true"]'
 
 /**
  * The Properties dialog: a native `<dialog>` opened with `showModal()`, built like the Help
@@ -42,6 +50,7 @@ export function PropertiesDialog({
 	open,
 	values,
 	textCodec,
+	language,
 	t,
 	onApply,
 	onClose,
@@ -51,6 +60,9 @@ export function PropertiesDialog({
 	const titleField = useRef<HTMLInputElement>(null)
 	const [title, setTitle] = useState('')
 	const [author, setAuthor] = useState('')
+	const [chosenLanguage, setChosenLanguage] = useState<Language>(language)
+	// The language shown at opening: Apply writes a language only when the selector moved away from it.
+	const openedLanguage = useRef<Language>(language)
 	const [editor, setEditor] = useState<Editor | null>(null)
 	const initialDescription = values.description ?? ''
 	// The name of the description field, read when the dialog opens: the language cannot change
@@ -66,12 +78,14 @@ export function PropertiesDialog({
 		if (open && !element.open) {
 			setTitle(values.title ?? '')
 			setAuthor(values.author ?? '')
+			setChosenLanguage(language)
+			openedLanguage.current = language
 			element.showModal()
 			titleField.current?.focus()
 		} else if (!open && element.open) {
 			element.close()
 		}
-	}, [open, values])
+	}, [open, values, language])
 
 	// The state is cleared from the element's own event only, so that Escape, Cancel and Apply
 	// cannot disagree.
@@ -157,6 +171,7 @@ export function PropertiesDialog({
 			title: title.trim() === '' ? undefined : title.trim(),
 			author: author.trim() === '' ? undefined : author.trim(),
 			description: trimmed === '' ? undefined : description,
+			language: chosenLanguage === openedLanguage.current ? undefined : chosenLanguage,
 		})
 		close()
 	}
@@ -191,6 +206,21 @@ export function PropertiesDialog({
 						value={author}
 						onChange={(event) => setAuthor(event.target.value)}
 					/>
+				</label>
+				<label className="properties-field">
+					<span className="properties-label">{t('properties.language')}</span>
+					<select
+						className="properties-input"
+						data-testid="properties-language"
+						value={chosenLanguage}
+						onChange={(event) => setChosenLanguage(event.target.value as Language)}
+					>
+						{LANGUAGES.map((entry) => (
+							<option key={entry.code} value={entry.code}>
+								{entry.name}
+							</option>
+						))}
+					</select>
 				</label>
 				<div className="properties-field">
 					<span className="properties-label">{t('properties.description')}</span>

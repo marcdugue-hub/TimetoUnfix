@@ -11,6 +11,8 @@ const API = [
 	'initialFile',
 	'locale',
 	'newWindow',
+	// The menu commands that have no key (change `language-menu`, design D1).
+	'onCommand',
 	'openExternal',
 	'openFile',
 	// The Import image command (change `image-import`, design D6).

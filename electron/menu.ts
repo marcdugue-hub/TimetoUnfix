@@ -1,4 +1,5 @@
 import { app, BrowserWindow, Menu } from 'electron'
+import { sendCommand } from './ipc'
 import { type Command, keyFor } from './keys'
 import { LABELS, type MenuLanguage, menuLanguage } from './labels'
 import { type ClickedWindow, menuTemplate } from './menu-template'
@@ -32,6 +33,22 @@ export function pressKeyInFocusedWindow(id: Command): void {
 	const { keyCode, modifiers } = keyFor(id, process.platform)
 	win.webContents.sendInputEvent({ type: 'keyDown', keyCode, modifiers })
 	win.webContents.sendInputEvent({ type: 'keyUp', keyCode, modifiers })
+}
+
+/**
+ * A language chosen in the View menu (spec `desktop-shell`, "The View menu holds a Language
+ * submenu"): the command goes to the window the item was chosen in, else to the focused one, and
+ * to that window only. A native radio item flips on click whatever the page does with the command
+ * (a modal dialog may ignore it), so the menu is rebuilt at once from what the shell knows: it goes
+ * back to the language in use, and the usual rebuild that follows `setDocumentLanguage` moves the
+ * check when the page did change language (design D2).
+ */
+function chooseLanguage(language: MenuLanguage, from?: ClickedWindow): void {
+	const win = from
+		? BrowserWindow.fromWebContents(from.webContents)
+		: BrowserWindow.getFocusedWindow()
+	sendCommand(win, { name: 'setLanguage', language })
+	refreshMenu(undefined, { rebuild: true })
 }
 
 /** The windows' memory, the locale the menu falls back to, and the recent files; set at ready. */
@@ -89,6 +106,9 @@ export function refreshMenu(win?: BrowserWindow, options: { rebuild?: boolean } 
 				recent: recents?.files() ?? [],
 				openRecent: (path, from) => recents?.open(path, from),
 				clearRecent: () => recents?.clear(),
+				language,
+				hasWindow: target !== undefined,
+				chooseLanguage,
 			}),
 		),
 	)

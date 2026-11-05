@@ -47,6 +47,8 @@ export interface MenuLabels {
 	group: string
 	ungroup: string
 	view: string
+	/** The Language submenu of the View menu; the two languages themselves are named in their own words. */
+	language: string
 	toggleDevTools: string
 	window: string
 	minimize: string
@@ -92,6 +94,7 @@ export const LABELS: Record<'en' | 'fr', MenuLabels> = {
 		group: 'Group',
 		ungroup: 'Ungroup',
 		view: 'View',
+		language: 'Language',
 		toggleDevTools: 'Toggle Developer Tools',
 		window: 'Window',
 		minimize: 'Minimize',
@@ -135,6 +138,7 @@ export const LABELS: Record<'en' | 'fr', MenuLabels> = {
 		group: 'Grouper',
 		ungroup: 'Dégrouper',
 		view: 'Affichage',
+		language: 'Langue',
 		toggleDevTools: 'Outils de développement',
 		window: 'Fenêtre',
 		minimize: 'Réduire',

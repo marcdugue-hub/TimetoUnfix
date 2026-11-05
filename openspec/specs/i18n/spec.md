@@ -15,8 +15,10 @@ the host and SHALL record no language of its own. Opening a file SHALL apply the
 document to the interface of the window that shows it, at once and without a reload, and SHALL leave
 the window where the user asked as it was, so that two windows SHALL be able to show two languages at
 the same time and a change of language in one SHALL NOT reach the other. The user SHALL be able to
-change the language at any time with the language control of the toolbar (see `icon-toolbar`); the
-change SHALL take effect at once, without reloading the page, SHALL write the chosen language into
+change the language at any time with the Language submenu of the View menu of the desktop app (see
+`desktop-shell`) and with the Language selector of the Properties dialog, in every build (see
+`document-properties`), and with nothing else: the toolbar holds no language control (see
+`icon-toolbar`). The change SHALL take effect at once, without reloading the page, SHALL write the chosen language into
 the document of that window (see `document-file`), and SHALL leave the shapes, the settings, the
 selection, the armed tool, the camera and an open text exactly as they were. A document that never
 had a language chosen SHALL keep following the locale of the host wherever it is opened. A text that
@@ -26,7 +28,7 @@ accessible names.
 
 #### Scenario: A French locale starts in French
 - **WHEN** the board is opened on a new document with a French locale (for example `fr-CA`)
-- **THEN** the accessible names of the Open and Save buttons, of the switches, of the language control and of the palette tiles are in French, and the document records no language
+- **THEN** the accessible names of the Open and Save buttons, of the switches and of the palette tiles are in French, and the document records no language
 
 #### Scenario: Any other locale starts in English
 - **WHEN** the board is opened on a new document with a German locale
@@ -34,7 +36,7 @@ accessible names.
 
 #### Scenario: Switching changes every label at once
 - **WHEN** the interface is in English and the user switches to French
-- **THEN** the labels (the accessible names and tooltips) of Open, Save, the switches, the language control and every palette tile change to French without a reload
+- **THEN** the labels (the accessible names and tooltips) of Open, Save, the switches and every palette tile change to French without a reload
 
 #### Scenario: Switching leaves the session as it is
 - **WHEN** a shape is selected, a tool is armed and the user switches the language
@@ -46,7 +48,7 @@ accessible names.
 
 #### Scenario: A file brings its language to its window
 - **WHEN** a window whose interface is in English opens a file whose document records French
-- **THEN** the interface of the new window is in French, its language control marks French, the window where the user asked is still in English, and the document of the new window still records French
+- **THEN** the interface of the new window is in French, the window where the user asked is still in English, the Language selector of the Properties dialog of the new window shows "Français", and the document of the new window still records French
 
 #### Scenario: A file without a language follows the host locale
 - **WHEN** a window whose host locale is French opens a file whose document records no language
@@ -54,7 +56,7 @@ accessible names.
 
 #### Scenario: The language of a document is remembered by its file
 - **WHEN** the interface is in English, the user switches to French, saves, and a fresh window whose host locale is English opens the saved file
-- **THEN** the interface of the new window is in French and its language control marks French
+- **THEN** the interface of the new window is in French and the Language selector of its Properties dialog shows "Français"
 
 ### Requirement: unFIX terms are not translated
 
@@ -358,7 +360,7 @@ translated, and SHALL offer the three answers "Save", "Don't Save" and "Cancel" 
 that refuses a file another window holds SHALL say "This file is open in another window." in English
 and "Ce fichier est ouvert dans une autre fenêtre." in French, SHALL name the file as content, and
 SHALL be acknowledged with "OK" in both languages. A window whose document records a language chosen
-with the language control SHALL show its next dialog in that language, without a reload; the dialogs
+in the View menu or in the Properties dialog SHALL show its next dialog in that language, without a reload; the dialogs
 of two windows SHALL follow the language of each in turn; and a change of language SHALL change
 nothing in the document, the file or the history. These dialogs belong to the shell: they SHALL put
 no word of the interface and no name of a language into the document or into the `.ttufx` file.
@@ -368,7 +370,7 @@ no word of the interface and no name of a language into the document or into the
 - **THEN** the question is asked in French, its three answers are "Enregistrer", "Ne pas enregistrer" and "Annuler", and the question names that window with the title it shows
 
 #### Scenario: The question follows the language of the document
-- **WHEN** the desktop app runs on a host whose locale is French, the user chooses English with the language control of a window, drags a Base in it, and closes it
+- **WHEN** the desktop app runs on a host whose locale is French, the user chooses English in the Language submenu of the View menu of a window, drags a Base in it, and closes it
 - **THEN** the question is asked in English, with the answers "Save", "Don't Save" and "Cancel"
 
 #### Scenario: The refusal of a file in use follows the language of the window
@@ -391,7 +393,7 @@ message about a file that no longer exists SHALL say "This file no longer exists
 "Ce fichier n'existe plus." in French; the message about a file that cannot be read SHALL say "This
 file could not be opened." in English and "Ce fichier n'a pas pu être ouvert." in French; both SHALL
 name the file as content, which SHALL NOT be translated, and SHALL be acknowledged with "OK" in both
-languages. A window whose document records a language chosen with the language control SHALL show the
+languages. A window whose document records a language chosen in the View menu or in the Properties dialog SHALL show the
 submenu in that language without a reload and without opening a window, and two windows SHALL show
 the submenu in their own words in turn as the focus moves between them. When the application has no
 window (macOS, see `desktop-shell`), the submenu SHALL follow the language of the host. These words
@@ -400,7 +402,7 @@ document or into the `.ttufx` file.
 
 #### Scenario: The recent menu follows the language of the window
 
-- **WHEN** the desktop app runs on a host whose locale is French, the user opens `plan.ttufx`, and then chooses English with the language control of the window
+- **WHEN** the desktop app runs on a host whose locale is French, the user opens `plan.ttufx`, and then chooses English in the Language submenu of the View menu of the window
 - **THEN** the submenu is written "Ouvrir un fichier récent" with the clear entry "Effacer le menu", then "Open Recent" with "Clear menu", without a reload, and no window is opened
 
 #### Scenario: A missing file is reported in the language of the window
@@ -684,3 +686,39 @@ see "unFIX terms are not translated").
 #### Scenario: The board is named without the old product name
 - **WHEN** the interface is in English and then in French
 - **THEN** the accessible name of the board is `unFIX diagram` and then `Tableau unFIX`
+
+### Requirement: The language entries are named in both languages
+
+The system SHALL write the words of the two entries that change the language in the language of the
+window, with the same rules as the rest of the interface: no name that falls back to a key, no empty
+label, and a switch of language that needs no reload. In the application menu of the desktop app
+the View menu SHALL be named "View" in English and "Affichage" in French, and its Language submenu
+"Language" in English and "Langue" in French (see `desktop-shell`), each from a key of its own. In
+the Properties dialog the selector SHALL be named "Language" in English and "Langue" in French, in
+its accessible name and in its visible label, from a key of its own (see `document-properties`). The
+two languages themselves SHALL be named by their own names, "English" and "Français", in the menu
+and in the selector, in both languages of the interface: a language is never translated, so that a
+user who cannot read the interface still finds their language. Those two names belong to the
+interface, SHALL NOT be written into the document, and SHALL NOT depend on the language of the
+document. The pictogram and the key of the removed language control are gone with it, and no word
+of the interface names the control that no longer exists.
+
+#### Scenario: The View menu and its submenu are named in both languages
+- **WHEN** in the desktop app the menu is read on a window in French and then on a window in English
+- **THEN** the View menu is named "Affichage" and then "View", and its Language submenu is named "Langue" and then "Language"
+
+#### Scenario: The items carry their own names in both languages
+- **WHEN** the Language submenu and the Language selector of the Properties dialog are read in French and then in English
+- **THEN** both hold the choices "English" and "Français" each time, in that order
+
+#### Scenario: The selector is named in both languages
+- **WHEN** the interface is in French, the user opens the Properties dialog, closes it, switches to English and opens it again
+- **THEN** the selector is named "Langue" and then "Language", and no name of the dialog is empty
+
+#### Scenario: The selector's label is visible
+- **WHEN** the Properties dialog is open in English
+- **THEN** a visible label "Language" is tied to the selector, as the labels "Title" and "Author" are tied to their fields
+
+#### Scenario: The names do not enter the document
+- **WHEN** the user applies each language in the Properties dialog, saves, and reads `document.json` and `manifest.json` of the file
+- **THEN** the only trace of the language is the `language` field of `document.json` with the code `fr` or `en`, and no file holds "English", "Français" or "Langue"

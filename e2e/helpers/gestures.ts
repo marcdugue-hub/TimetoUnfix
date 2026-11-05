@@ -289,12 +289,6 @@ export async function pressedTurfTypes(page: Page): Promise<string[]> {
 	)
 }
 
-/** Chooses a language in the menu of the language control, as the user would. */
-export async function chooseLanguage(page: Page, code: 'en' | 'fr'): Promise<void> {
-	await page.getByTestId('language-button').click()
-	await page.getByTestId(`language-option-${code}`).click()
-}
-
 /**
  * Opens the fill palette of the Base toolbar (change `sub-palettes`, design D4): the toolbar holds
  * one fill button that shows the current fill, and the seven swatches moved into this palette.

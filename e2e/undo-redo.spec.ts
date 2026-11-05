@@ -546,7 +546,7 @@ test.describe('Selection, camera and settings are not undo steps', () => {
 		await chooseLanguage(page, 'fr')
 		await undo(page)
 		expect(await xy(page, 'A')).toEqual([100, 100])
-		await expect(page.getByTestId('language-button')).toHaveAttribute('aria-label', 'Langue')
+		await expect(page.getByTestId('properties-button')).toHaveAttribute('aria-label', 'Propriétés')
 		// The language the user chose is recorded, and the undo left it alone.
 		expect((await readDocument(page)).language).toBe('fr')
 	})
@@ -2340,7 +2340,7 @@ test.describe('The document knows whether it has changed since it was saved', ()
 
 	test('A change of the language marks the document', async ({ page }) => {
 		await seed(page, { ...WORLD, language: 'fr' })
-		await expect(page.getByTestId('language-button')).toHaveAttribute('aria-label', 'Langue')
+		await expect(page.getByTestId('properties-button')).toHaveAttribute('aria-label', 'Propriétés')
 		await chooseLanguage(page, 'en')
 		expect(await page.title()).toBe(MODIFIED)
 		await chooseLanguage(page, 'fr')
