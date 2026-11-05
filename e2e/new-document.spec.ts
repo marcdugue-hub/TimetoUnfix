@@ -12,6 +12,7 @@ import {
 	readHistory,
 	readShape,
 	readShapes,
+	readTtufx,
 	saveFile,
 	seed,
 	selectedIds,
@@ -20,8 +21,18 @@ import {
 	wheel,
 } from './helpers'
 
-/** The starting Base: the `base` row of the definitions, at the document origin (`starter-board`). */
-const STARTING = { id: 'base-0', kind: 'base', x: 0, y: 0, w: 416, h: 400 }
+/**
+ * The starting Base: the `baseStronglyAligned` row of the definitions, at the document origin
+ * (`starter-board`).
+ */
+const STARTING = {
+	id: 'baseStronglyAligned-0',
+	kind: 'baseStronglyAligned',
+	x: 0,
+	y: 0,
+	w: 416,
+	h: 400,
+}
 
 const alert = (page: Page) => page.getByRole('alert')
 
@@ -110,6 +121,21 @@ test.describe('Starting a new document in a new window', () => {
 		const opened = await newWindow(page, 'keyboard')
 		expectStartingBoard(await readShapes(opened))
 		expect(await keyCanceled(page, 'n')).toBe(true)
+	})
+
+	test('A new window speaks English on a French host', async ({ browser }) => {
+		const context = await browser.newContext({ locale: 'fr-FR' })
+		const french = await context.newPage()
+		await openEditor(french)
+		const opened = await newWindow(french)
+		expectStartingBoard(await readShapes(opened))
+		await expect(opened.locator('html')).toHaveAttribute('lang', 'en')
+		await expect(opened.getByTestId('open-button')).toHaveAttribute('aria-label', 'Open')
+		await expect(opened.getByTestId('new-button')).toHaveAttribute('aria-label', 'New')
+		// The document records no language: it is the absence that reads as English.
+		expect((await readDocument(opened)).language).toBeUndefined()
+		expect(readTtufx((await saveFile(opened)).bytes).document).not.toHaveProperty('language')
+		await context.close()
 	})
 
 	test('A new window has no file', async ({ page }) => {
