@@ -1285,6 +1285,7 @@ test.describe('The remaining toolbar commands keep their behavior', () => {
 	})
 
 	test('The two switches are two controls', async ({ page }) => {
+		await openBehaviorPanel(page)
 		await expect(baseSwitch(page)).toHaveAttribute('aria-checked', 'true')
 		await expect(memberSwitch(page)).toHaveAttribute('aria-checked', 'true')
 		const names = await Promise.all(
@@ -1298,6 +1299,7 @@ test.describe('The remaining toolbar commands keep their behavior', () => {
 	})
 
 	test('The three switches are three controls', async ({ page }) => {
+		await openBehaviorPanel(page)
 		const switches = [baseSwitch(page), memberSwitch(page), scaleSwitch(page)]
 		for (const s of switches) await expect(s).toHaveAttribute('aria-checked', 'true')
 		const names = await Promise.all(switches.map((s) => s.getAttribute('aria-label')))
@@ -1311,6 +1313,7 @@ test.describe('The remaining toolbar commands keep their behavior', () => {
 	})
 
 	test('The four switches are four controls', async ({ page }) => {
+		await openBehaviorPanel(page)
 		const switches = [baseSwitch(page), memberSwitch(page), scaleSwitch(page), shadowsSwitch(page)]
 		for (const s of switches) await expect(s).toHaveAttribute('aria-checked', 'true')
 		const names = await Promise.all(switches.map((s) => s.getAttribute('aria-label')))
@@ -1325,7 +1328,12 @@ test.describe('The remaining toolbar commands keep their behavior', () => {
 	})
 })
 
-test.describe('The grid and the magnet are two switches in the toolbar', () => {
+test.describe('The grid and the magnet are two switches in the settings panel', () => {
+	// The switches are in the settings panel, which the user unfolds first (change `top-bar-tidy`).
+	test.beforeEach(async ({ page }) => {
+		await openBehaviorPanel(page)
+	})
+
 	test('The two toggles are off at start', async ({ page }) => {
 		await expect(gridToggle(page)).toHaveAttribute('aria-checked', 'false')
 		await expect(snapToggle(page)).toHaveAttribute('aria-checked', 'false')
