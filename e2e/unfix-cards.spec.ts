@@ -92,13 +92,19 @@ const palette = (page: import('@playwright/test').Page) => page.getByTestId('pal
 test.describe('The Cards button opens the cards dialog', () => {
 	test('The Cards button follows the Legend button', async ({ page }) => {
 		const ids = await page
-			.getByTestId('palette-group-note')
+			.getByTestId('palette-group-facilitation')
 			.locator('button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
-		expect(ids).toEqual(['palette-postIt', 'palette-text', 'palette-legend', 'palette-cards'])
+		expect(ids).toEqual([
+			'palette-postIt',
+			'palette-text',
+			'palette-legend',
+			'palette-cards',
+			'palette-import-image',
+		])
 		await expect(cardsButton(page)).toHaveText('')
 		const shapeTiles = palette(page).locator(
-			'button[data-testid^="palette-"]:not([data-testid="palette-legend"]):not([data-testid="palette-cards"])',
+			'button[data-testid^="palette-"]:not([data-testid="palette-legend"]):not([data-testid="palette-cards"]):not([data-testid="palette-import-image"])',
 		)
 		await expect(shapeTiles).toHaveCount(28)
 	})

@@ -192,7 +192,7 @@ The system SHALL show, in French or in English following the language of the int
 
 ### Requirement: The free text is named in both languages
 
-The system SHALL name the free text "Text" in English and "Texte" in French, in the accessible name and the tooltip of its tile, and SHALL name the family that holds the Post-it and the free text "Notes" in both languages. The free text is not an unFIX symbol, so its name carries no unFIX term and is translated like any other word of the interface. The document SHALL hold no name: a kind is the key `text`. Switching the language SHALL change the name of the tile and of the family at once, SHALL keep a free text open for editing, and SHALL NOT change its text.
+The system SHALL name the free text "Text" in English and "Texte" in French, in the accessible name and the tooltip of its tile, and SHALL name the family that holds the Post-it, the free text, the Legend button, the Cards button and the Import image button "Facilitation tools" in English and "Outils de facilitation" in French. The free text is not an unFIX symbol, so its name carries no unFIX term and is translated like any other word of the interface. The document SHALL hold no name: a kind is the key `text`. Switching the language SHALL change the name of the tile and of the family at once, SHALL keep a free text open for editing, and SHALL NOT change its text.
 
 #### Scenario: The Text tile follows the language
 - **WHEN** the board is opened in French and then in English
@@ -200,7 +200,7 @@ The system SHALL name the free text "Text" in English and "Texte" in French, in 
 
 #### Scenario: The family of the free text is named Notes
 - **WHEN** the board is opened in French and then in English
-- **THEN** the group that holds the Post-it and the Text tiles is named "Notes" in both languages
+- **THEN** the group that holds the Post-it and the Text tiles is named "Outils de facilitation" and then "Facilitation tools"
 
 #### Scenario: Switching the language keeps a free text open
 - **WHEN** a free text holds "Plan", is open for editing, and the user switches the language
@@ -236,7 +236,7 @@ The system SHALL show, in French or in English following the language of the int
 
 ### Requirement: The Turf types, the palette groups and the Turf toolbar are named in both languages
 
-The system SHALL show, in French or in English following the language of the interface and with the same rules as the rest of the interface (no visible word on a button, a name that never falls back to a key): the names of the four Turf kinds, the name of the palette group that holds the Base and the Turf tiles, the name of the Turf tile and the names of the four type buttons of the Turf toolbar. The four Turf kinds SHALL be named "Team of Teams Turf", "House Turf", "Product Area Turf" and "Business Unit Turf" in English, and "Turf Team of Teams", "Turf House", "Turf Product Area" and "Turf Business Unit" in French, each from a key of its own, and no two SHALL share a name in a language. The group that holds the Base and the Turf tiles SHALL be named "Base and Turf" in English and "Base et Turf" in French; the other groups keep the names of `icon-toolbar`, and the sixth group is named in "The Investment Horizon stars and the Annotations group are named in both languages". The Turf tile SHALL be named after the kind it creates, "Team of Teams Turf" and "Turf Team of Teams". The type buttons of the Turf toolbar SHALL carry the names of the four kinds in the language of the interface. Switching the language while a Turf is selected SHALL change those names at once, without a reload, and SHALL keep the Turf selected, its kind, its style and the document unchanged. The kind of a Turf is stored in the document and SHALL NOT depend on the language.
+The system SHALL show, in French or in English following the language of the interface and with the same rules as the rest of the interface (no visible word on a button, a name that never falls back to a key): the names of the four Turf kinds, the name of the palette group that holds the Base and the Turf tiles, the name of the Turf tile and the names of the four type buttons of the Turf toolbar. The four Turf kinds SHALL be named "Team of Teams Turf", "House Turf", "Product Area Turf" and "Business Unit Turf" in English, and "Turf Team of Teams", "Turf House", "Turf Product Area" and "Turf Business Unit" in French, each from a key of its own, and no two SHALL share a name in a language. The group that holds the Base and the Turf tiles SHALL be named "Base and Turf" in English and "Base et Turf" in French; the other groups keep the names of `icon-toolbar`, and the fifth group is named in "The Investment Horizon stars and the Annotations group are named in both languages". The Turf tile SHALL be named after the kind it creates, "Team of Teams Turf" and "Turf Team of Teams". The type buttons of the Turf toolbar SHALL carry the names of the four kinds in the language of the interface. Switching the language while a Turf is selected SHALL change those names at once, without a reload, and SHALL keep the Turf selected, its kind, its style and the document unchanged. The kind of a Turf is stored in the document and SHALL NOT depend on the language.
 
 #### Scenario: The Turf types are named in both languages
 - **WHEN** the Turf toolbar is shown in English and then in French
@@ -248,7 +248,7 @@ The system SHALL show, in French or in English following the language of the int
 
 #### Scenario: The palette groups are named in both languages
 - **WHEN** the board is opened in English and then in French
-- **THEN** the six groups are named "Base and Turf", "Forums", "Crews", "Notes", "Avatars" and "Annotations", then "Base et Turf", "Forums", "Crews", "Notes", "Avatars" and "Annotations", in that order
+- **THEN** the six groups are named "Base and Turf", "Crews", "Forums", "Avatars", "Annotations" and "Facilitation tools", then "Base et Turf", "Crews", "Forums", "Avatars", "Annotations" and "Outils de facilitation", in that order
 
 #### Scenario: The Turf toolbar follows the language
 - **WHEN** the interface is in French and the user selects a House Turf, then switches to English
@@ -416,7 +416,7 @@ The system SHALL show, in French or in English following the language of the int
 
 #### Scenario: The Annotations group and tile are named in both languages
 - **WHEN** the board is opened in English and then in French
-- **THEN** the sixth palette group is named "Annotations" both times, and its tile is named "Maintenance star" then "Étoile Maintenance", with a tooltip of the same name
+- **THEN** the fifth palette group is named "Annotations" both times, and its tile is named "Maintenance star" then "Étoile Maintenance", with a tooltip of the same name
 
 #### Scenario: The four star kinds are named in both languages
 - **WHEN** the star toolbar is shown in English and then in French
@@ -544,7 +544,7 @@ The system SHALL show, in French or in English following the language of the int
 
 ### Requirement: The image import is named in both languages
 
-The system SHALL write the accessible name and the tooltip of the Import image button of the File group (see `icon-toolbar`) in the language of the interface: "Import image" in English and "Importer une image" in French. It SHALL name the kind `image` with a text of its own, "Image" in English and "Image" in French, from a key of its own, so that no two kinds share a key (the table holds 44 kinds, with 44 different keys, the card included, see "The cards are named in both languages"). It SHALL write the three messages of the alert of a refused image in both languages, each preceded by the name of the file, which is content and SHALL NOT be translated: the file is larger than 20 MiB ("The file is too large (over 20 MB)." and "Le fichier est trop volumineux (plus de 20 Mo)."), the file is not a JPEG, PNG or SVG image that can be read ("This file is not a supported image." and "Ce fichier n'est pas une image prise en charge."), and the SVG cannot be made safe ("This SVG cannot be made safe." and "Ce SVG ne peut pas être rendu sûr."). The names and the messages SHALL follow a change of language at once, without a reload, and the two dictionaries SHALL hold the same keys, so that no key is left without a French or an English text. The dialog of the shell takes its title from the language of the window (see `desktop-shell`): "Import image" and "Importer une image".
+The system SHALL write the accessible name and the tooltip of the Import image button of the Facilitation tools group of the palette (see `icon-toolbar`) in the language of the interface: "Import image" in English and "Importer une image" in French. It SHALL name the kind `image` with a text of its own, "Image" in English and "Image" in French, from a key of its own, so that no two kinds share a key (the table holds 44 kinds, with 44 different keys, the card included, see "The cards are named in both languages"). It SHALL write the three messages of the alert of a refused image in both languages, each preceded by the name of the file, which is content and SHALL NOT be translated: the file is larger than 20 MiB ("The file is too large (over 20 MB)." and "Le fichier est trop volumineux (plus de 20 Mo)."), the file is not a JPEG, PNG or SVG image that can be read ("This file is not a supported image." and "Ce fichier n'est pas une image prise en charge."), and the SVG cannot be made safe ("This SVG cannot be made safe." and "Ce SVG ne peut pas être rendu sûr."). The names and the messages SHALL follow a change of language at once, without a reload, and the two dictionaries SHALL hold the same keys, so that no key is left without a French or an English text. The dialog of the shell takes its title from the language of the window (see `desktop-shell`): "Import image" and "Importer une image".
 
 #### Scenario: The button is named in French
 - **WHEN** the board is opened on a new document with a French locale

@@ -644,7 +644,7 @@ test.describe('The image import is named in both languages', () => {
 	})
 	const bad = () =>
 		svgFile('bad.svg', `<svg ${NS}><style>@import url(https://example.com/a.css);</style></svg>`)
-	const name = (page: Page) => page.getByTestId('import-image-button').getAttribute('aria-label')
+	const name = (page: Page) => page.getByTestId('palette-import-image').getAttribute('aria-label')
 
 	test.describe('with a French locale', () => {
 		test.use({ locale: 'fr-FR' })
@@ -666,7 +666,7 @@ test.describe('The image import is named in both languages', () => {
 		expect(await name(page)).toBe('Import image')
 		await chooseLanguage(page, 'fr')
 		expect(await name(page)).toBe('Importer une image')
-		await page.getByTestId('import-image-button').hover()
+		await page.getByTestId('palette-import-image').hover()
 		await expect(page.getByRole('tooltip')).toHaveText('Importer une image')
 	})
 

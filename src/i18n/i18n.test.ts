@@ -466,11 +466,14 @@ describe('The text controls', () => {
 		expect(dictionaries.en['kind.postIt']).toBe('Post-it')
 	})
 
-	it('names the free text Text in English and Texte in French, in a family called Notes', () => {
+	it('names the free text Text in English and Texte in French, in the Facilitation tools group', () => {
+		// The Notes group is renamed Facilitation tools (change `palette-order`, issue #127).
 		expect(dictionaries.en['kind.text']).toBe('Text')
 		expect(dictionaries.fr['kind.text']).toBe('Texte')
+		expect(dictionaries.en['palette.family.facilitation']).toBe('Facilitation tools')
+		expect(dictionaries.fr['palette.family.facilitation']).toBe('Outils de facilitation')
 		for (const language of ['en', 'fr'] as const) {
-			expect(dictionaries[language]['palette.family.note']).toBe('Notes')
+			expect(Object.keys(dictionaries[language]), language).not.toContain('palette.family.note')
 		}
 	})
 })

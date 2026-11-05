@@ -31,6 +31,13 @@ import {
 const KINDS = [
 	'baseStronglyAligned',
 	'turfTeamOfTeams',
+	'crewBar',
+	'crewGovernance',
+	'crewPlatform',
+	'crewFacilitation',
+	'crewExperience',
+	'crewPartnership',
+	'crewCapability',
 	'forumBusinessModel',
 	'forumChannel',
 	'forumCustomerJourney',
@@ -41,15 +48,6 @@ const KINDS = [
 	'forumRegional',
 	'forumSeasonal',
 	'forumTechnological',
-	'crewBar',
-	'crewGovernance',
-	'crewPlatform',
-	'crewFacilitation',
-	'crewExperience',
-	'crewPartnership',
-	'crewCapability',
-	'postIt',
-	'text',
 	'avatar',
 	'avatarSlightlySmiling',
 	'avatarSmiling',
@@ -57,22 +55,27 @@ const KINDS = [
 	'starMaintenance',
 	'lifecycleBadge',
 	'teamSteady',
+	'postIt',
+	'text',
 ]
 
 /** The ten Forum tiles and the four Avatar tiles, by their place in `KINDS`. */
-const FORUMS = KINDS.slice(2, 12)
-const AVATARS = KINDS.slice(21, 25)
+const FORUMS = KINDS.slice(9, 19)
+const AVATARS = KINDS.slice(19, 23)
 
-/** The groups of the palette, in the order of the spec, with their number of tiles. */
+/**
+ * The groups of the palette, in the order of the spec (issue #127: the order the owner builds a
+ * diagram in), with their number of tiles.
+ */
 const GROUPS = [
 	['palette-group-base-turf', 2],
-	['palette-group-forum', 10],
 	['palette-group-crew', 7],
-	// The Post-it and the Text tiles, then the Legend button and the Cards button, which are
-	// commands (spec `legend`, spec `unfix-cards`).
-	['palette-group-note', 4],
+	['palette-group-forum', 10],
 	['palette-group-person', 4],
 	['palette-group-annotation', 3],
+	// The Post-it and the Text tiles, then the Legend, Cards and Import image buttons, which are
+	// commands (spec `legend`, spec `unfix-cards`, spec `image-import`).
+	['palette-group-facilitation', 5],
 ] as const
 
 const tile = (page: Page, kind: string) => page.getByTestId(`palette-${kind}`)
@@ -81,7 +84,7 @@ const tiles = (page: Page) =>
 	page
 		.getByTestId('palette')
 		.locator(
-			'button[data-testid^="palette-"]:not([data-testid="palette-legend"]):not([data-testid="palette-cards"])',
+			'button[data-testid^="palette-"]:not([data-testid="palette-legend"]):not([data-testid="palette-cards"]):not([data-testid="palette-import-image"])',
 		)
 const paletteButtons = (page: Page) => page.getByTestId('palette').locator('button')
 /** The laser pointer toggle of the zoom cluster, which is not a palette tile (`zoom-controls`). */
@@ -141,21 +144,25 @@ test.describe('The toolbar shows icons, not text', () => {
 		const names = await page
 			.locator('[data-testid="toolbar"] button, [data-testid="palette"] button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label') ?? ''))
-		// New, Open, Save, Save As, Properties, Import image (change `image-import`), Export (change
-		// `export`), the language control, the seven switches and the Help button; the 28 shape tiles, the Legend button and the Cards button (change `document-properties`:
+		// New, Open, Save, Save As, Properties, Export (change `export`), the language control, the
+		// seven switches and the Help button; the 28 shape tiles, the Legend, Cards and Import image
+		// buttons (change `palette-order`: the Import image button left the File group for the
+		// palette) (change `document-properties`:
 		// Properties joins the File group after Save; change `save-as-button`: Save As sits between
-		// them; change `legend`: the Legend button joins the Notes group).
-		expect(names).toHaveLength(16 + 28 + 2)
+		// them; change `legend`: the Legend button joins the Facilitation tools group).
+		expect(names).toHaveLength(15 + 28 + 3)
 		expect(names.every((n) => n.trim() !== '')).toBe(true)
 		await expect(page.getByRole('button', { name: 'New', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Open', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Save As', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Properties', exact: true })).toBeVisible()
-		await expect(page.getByRole('button', { name: 'Import image', exact: true })).toBeVisible()
+		await expect(
+			page.getByTestId('palette').getByRole('button', { name: 'Import image', exact: true }),
+		).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Help', exact: true })).toBeVisible()
-		await expect(paletteButtons(page)).toHaveCount(28 + 2)
+		await expect(paletteButtons(page)).toHaveCount(28 + 3)
 		expect(await tiles(page).count()).toBe(28)
 		const switches = page.getByRole('switch')
 		await expect(switches).toHaveCount(7)
@@ -176,7 +183,7 @@ test.describe('The toolbar shows icons, not text', () => {
 			'Enregistrer sous',
 		)
 		await expect(page.getByTestId('properties-button')).toHaveAttribute('aria-label', 'Propriétés')
-		await expect(page.getByTestId('import-image-button')).toHaveAttribute(
+		await expect(page.getByTestId('palette-import-image')).toHaveAttribute(
 			'aria-label',
 			'Importer une image',
 		)
@@ -191,7 +198,7 @@ test.describe('The toolbar shows icons, not text', () => {
 		await expect(page.getByTestId('save-button')).toHaveAttribute('aria-label', 'Save')
 		await expect(page.getByTestId('save-as-button')).toHaveAttribute('aria-label', 'Save As')
 		await expect(page.getByTestId('properties-button')).toHaveAttribute('aria-label', 'Properties')
-		await expect(page.getByTestId('import-image-button')).toHaveAttribute(
+		await expect(page.getByTestId('palette-import-image')).toHaveAttribute(
 			'aria-label',
 			'Import image',
 		)
@@ -241,35 +248,37 @@ test.describe('The toolbar shows icons, not text', () => {
 	})
 
 	test('The Import image button comes just after Properties', async ({ page }) => {
+		// The name of the scenario is historic: the button left the File group for the palette
+		// (change `palette-order`), so nothing in the File group is Import image any more.
 		const ids = await toolbarButtons(page).evaluateAll((nodes) =>
 			nodes.map((n) => n.getAttribute('data-testid')),
 		)
 		const properties = ids.indexOf('properties-button')
 		expect(properties).toBeGreaterThan(0)
-		expect(ids[properties + 1]).toBe('import-image-button')
-		// Change `export`: the Export button follows it, and the File group ends there.
-		expect(ids[properties + 2]).toBe('export-button')
-		expect(((await page.getByTestId('import-image-button').textContent()) ?? '').trim()).toBe('')
-		await expect(page.getByTestId('import-image-button')).toHaveAttribute(
-			'aria-label',
-			'Import image',
-		)
+		expect(ids[properties + 1]).toBe('export-button')
+		expect(ids).not.toContain('import-image-button')
+		expect(ids).not.toContain('palette-import-image')
+		await expect(page.getByLabel('Import image')).toHaveCount(1)
+		const inPalette = page.getByTestId('palette').getByLabel('Import image')
+		await expect(inPalette).toHaveCount(1)
+		expect(((await inPalette.textContent()) ?? '').trim()).toBe('')
 		await chooseLanguage(page, 'Français')
-		await expect(page.getByTestId('import-image-button')).toHaveAttribute(
+		await expect(page.getByTestId('palette-import-image')).toHaveAttribute(
 			'aria-label',
 			'Importer une image',
 		)
 	})
 
 	test('The Export button comes just after Import image', async ({ page }) => {
+		// The name of the scenario is historic: Export now follows Properties (change `palette-order`).
 		const ids = await toolbarButtons(page).evaluateAll((nodes) =>
 			nodes.map((n) => n.getAttribute('data-testid')),
 		)
-		const importImage = ids.indexOf('import-image-button')
-		expect(importImage).toBeGreaterThan(0)
-		expect(ids[importImage + 1]).toBe('export-button')
+		const properties = ids.indexOf('properties-button')
+		expect(properties).toBeGreaterThan(0)
+		expect(ids[properties + 1]).toBe('export-button')
 		// The last button of the File group.
-		expect(ids[importImage + 2]).toBe('language-button')
+		expect(ids[properties + 2]).toBe('language-button')
 		expect(((await page.getByTestId('export-button').textContent()) ?? '').trim()).toBe('')
 		await expect(page.getByTestId('export-button')).toHaveAttribute('aria-label', 'Export')
 		await expect(page.getByTestId('export-button').locator('svg')).toHaveCount(1)
@@ -338,7 +347,6 @@ test.describe('The top bar holds a File group and a Display group', () => {
 			'save-button',
 			'save-as-button',
 			'properties-button',
-			'import-image-button',
 			'export-button',
 		])
 		// Drawn from left to right, with no other command between them.
@@ -351,7 +359,6 @@ test.describe('The top bar holds a File group and a Display group', () => {
 			'save-button',
 			'save-as-button',
 			'properties-button',
-			'import-image-button',
 			'export-button',
 		]) {
 			await expect(page.getByTestId(id), id).toBeVisible()
@@ -418,9 +425,9 @@ test.describe('The top bar holds a File group and a Display group', () => {
 		// Change `document-properties`: one 32-pixel button wider, the one-row width moved from 500
 		// to 560 (design D8). Change `save-as-button`: one more button, it moves from 560 to 580
 		// (design D9). Change `image-import`: one more button, it moves from 580 to 620 (design D11).
-		// Change `export`: one more button, it moves from 620 to 660 (design D11); the behaviour the
-		// scenario pins is unchanged.
-		await page.setViewportSize({ width: 660, height: 360 })
+		// Change `palette-order`: the File group has six buttons, so the bar fits on one row from 605
+		// pixels (12 + 226 + 8 + 347 + 12, measured) and the window is 620 pixels wide (it was 660).
+		await page.setViewportSize({ width: 620, height: 360 })
 		const file = await fileGroup(page).boundingBox()
 		const display = await displayGroup(page).boundingBox()
 		if (!file || !display) throw new Error('the bar is not drawn')
@@ -429,7 +436,7 @@ test.describe('The top bar holds a File group and a Display group', () => {
 		expect(display.x).toBeGreaterThanOrEqual(file.x + file.width)
 		for (const box of [file, display]) {
 			expect(box.x).toBeGreaterThanOrEqual(0)
-			expect(box.x + box.width).toBeLessThanOrEqual(660)
+			expect(box.x + box.width).toBeLessThanOrEqual(620)
 			expect(box.y).toBeGreaterThanOrEqual(0)
 		}
 		for (const group of [fileGroup(page), displayGroup(page)]) {
@@ -438,7 +445,7 @@ test.describe('The top bar holds a File group and a Display group', () => {
 				const box = await button.boundingBox()
 				if (!box) throw new Error('a button of the bar is not drawn')
 				expect(box.x).toBeGreaterThanOrEqual(0)
-				expect(box.x + box.width).toBeLessThanOrEqual(660)
+				expect(box.x + box.width).toBeLessThanOrEqual(620)
 			}
 		}
 	})
@@ -476,19 +483,18 @@ test.describe('The top bar holds a File group and a Display group', () => {
 	test('The keyboard path crosses both groups', async ({ page }) => {
 		await page.getByTestId('save-button').focus()
 		const reached: string[] = []
-		for (let i = 0; i < 12; i++) {
+		for (let i = 0; i < 11; i++) {
 			await page.keyboard.press('Tab')
 			reached.push(
 				await page.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? 'nothing'),
 			)
 		}
 		// Change `save-as-button`: Save As comes first, then Properties (change
-		// `document-properties`), Import image (change `image-import`), the language control and
-		// the seven switches, with no other control between them.
+		// `document-properties`), Export, the language control and the seven switches, with no
+		// other control between them (change `palette-order`: Import image is in the palette).
 		expect(reached).toEqual([
 			'save-as-button',
 			'properties-button',
-			'import-image-button',
 			'export-button',
 			'language-button',
 			'non-overlap-switch',
@@ -554,11 +560,11 @@ test.describe('The palette is a side panel of tiles grouped by family', () => {
 		expect(groups.map((g) => g.id)).toEqual(GROUPS.map(([id]) => id))
 		expect(groups.map((g) => g.name)).toEqual([
 			'Base and Turf',
-			'Forums',
 			'Crews',
-			'Notes',
+			'Forums',
 			'Avatars',
 			'Annotations',
+			'Facilitation tools',
 		])
 		// Each group is drawn under the one before it: a visible separation.
 		for (let i = 1; i < groups.length; i++) {
@@ -567,10 +573,10 @@ test.describe('The palette is a side panel of tiles grouped by family', () => {
 	})
 
 	test('The palette holds no laser pointer tile', async ({ page }) => {
-		// The 28 shape tiles, the Legend button and the Cards button, nothing else: the laser pointer is a page mode,
-		// not a kind.
+		// The 28 shape tiles, the Legend, Cards and Import image buttons, nothing else: the laser
+		// pointer is a page mode, not a kind.
 		await expect(tiles(page)).toHaveCount(28)
-		await expect(paletteButtons(page)).toHaveCount(28 + 2)
+		await expect(paletteButtons(page)).toHaveCount(28 + 3)
 		await expect(page.getByTestId('palette').locator('[data-laser-tile]')).toHaveCount(0)
 		await expect(page.getByTestId('palette-group-laser')).toHaveCount(0)
 		const names = await paletteButtons(page).evaluateAll((nodes) =>
@@ -581,6 +587,117 @@ test.describe('The palette is a side panel of tiles grouped by family', () => {
 		await tile(page, 'crewGovernance').click()
 		const laser = await page.evaluate(() => window.__e2e?.laser())
 		expect(laser?.on).toBe(false)
+	})
+
+	test('The Facilitation tools group holds its tiles and buttons in order', async ({ page }) => {
+		const group = page.getByTestId('palette-group-facilitation')
+		await expect(group).toHaveAttribute('aria-label', 'Facilitation tools')
+		const ids = await group
+			.locator('button')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
+		expect(ids).toEqual([
+			'palette-postIt',
+			'palette-text',
+			'palette-legend',
+			'palette-cards',
+			'palette-import-image',
+		])
+		// The two tiles show a pressed state, the three buttons never do.
+		for (const id of ids.slice(0, 2))
+			await expect(page.getByTestId(id ?? ''), id ?? '').toHaveAttribute('aria-pressed', 'false')
+		for (const id of ids.slice(2))
+			await expect(page.getByTestId(id ?? ''), id ?? '').not.toHaveAttribute('aria-pressed', /.*/)
+	})
+
+	test('The Import image button is in the Facilitation tools group and not in the File group', async ({
+		page,
+	}) => {
+		const button = page
+			.getByTestId('palette-group-facilitation')
+			.getByTestId('palette-import-image')
+		await expect(button).toBeVisible()
+		const last = await page
+			.getByTestId('palette-group-facilitation')
+			.locator('button')
+			.last()
+			.getAttribute('data-testid')
+		expect(last).toBe('palette-import-image')
+		// The File group of the top bar holds no Import image button.
+		const fileIds = (await buttonsOf(fileGroup(page))).map((b) => b.id)
+		expect(fileIds).not.toContain('palette-import-image')
+		expect(fileIds).not.toContain('import-image-button')
+		await expect(fileGroup(page).getByRole('button', { name: 'Import image' })).toHaveCount(0)
+		// Same name and pictogram as the button had in the File group.
+		await expect(button).toHaveAttribute('aria-label', 'Import image')
+		expect(await button.locator('svg').count()).toBeGreaterThan(0)
+		await button.hover()
+		await expect(tooltip(page)).toHaveText('Import image')
+	})
+
+	test('The Annotations group holds exactly the stars, the badges and the Teaming Options', async ({
+		page,
+	}) => {
+		const ids = await page
+			.getByTestId('palette-group-annotation')
+			.locator('button')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
+		expect(ids).toEqual(['palette-starMaintenance', 'palette-lifecycleBadge', 'palette-teamSteady'])
+		for (const id of ids)
+			await expect(
+				page.locator(`[data-testid="palette"] [data-testid="${id}"]`),
+				`${id} is in one group only`,
+			).toHaveCount(1)
+	})
+
+	test('The groups are in the order of the spec', async ({ page }) => {
+		const groups = await page
+			.getByTestId('palette')
+			.locator('fieldset')
+			.evaluateAll((nodes) =>
+				nodes.map((n) => ({
+					id: n.getAttribute('data-testid'),
+					top: Math.round(n.getBoundingClientRect().top),
+					buttons: [...n.querySelectorAll('button')].map((b) =>
+						(b.getAttribute('data-testid') ?? '').replace('palette-', ''),
+					),
+				})),
+			)
+		expect(groups.map((g) => g.id)).toEqual([
+			'palette-group-base-turf',
+			'palette-group-crew',
+			'palette-group-forum',
+			'palette-group-person',
+			'palette-group-annotation',
+			'palette-group-facilitation',
+		])
+		// Each group lies under the one before it.
+		for (let i = 1; i < groups.length; i++)
+			expect(groups[i]?.top ?? 0).toBeGreaterThan(groups[i - 1]?.top ?? 0)
+		expect(groups.flatMap((g) => g.buttons)).toEqual([
+			...KINDS.slice(0, 26),
+			'postIt',
+			'text',
+			'legend',
+			'cards',
+			'import-image',
+		])
+	})
+
+	test('The Import image button is operable with the keyboard', async ({ page }) => {
+		const button = page.getByTestId('palette-import-image')
+		await button.focus()
+		await expect(button).toBeFocused()
+		for (const key of ['Enter', 'Space']) {
+			const chooser = page.waitForEvent('filechooser')
+			await page.keyboard.press(key)
+			await (await chooser).setFiles([])
+			await expect(button).toBeFocused()
+			expect(await pressedTools(page)).toEqual([])
+		}
+		// Tab reaches it from the Cards button.
+		await page.getByTestId('palette-cards').focus()
+		await page.keyboard.press('Tab')
+		await expect(button).toBeFocused()
 	})
 
 	test('The Base tile creates a Strongly Aligned Base', async ({ page }) => {
@@ -635,12 +752,14 @@ test.describe('The palette is a side panel of tiles grouped by family', () => {
 	})
 
 	test('The Annotations group closes the palette', async ({ page }) => {
+		// The name is historic: the group follows the Avatars and precedes the Facilitation tools.
 		const groups = await page
 			.getByTestId('palette')
 			.locator('fieldset')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
-		expect(groups.at(-1)).toBe('palette-group-annotation')
-		expect(groups.at(-2)).toBe('palette-group-person')
+		expect(groups.at(-1)).toBe('palette-group-facilitation')
+		expect(groups.at(-2)).toBe('palette-group-annotation')
+		expect(groups.at(-3)).toBe('palette-group-person')
 		const buttons = page.getByTestId('palette-group-annotation').locator('button')
 		await expect(buttons).toHaveCount(3)
 		await expect(buttons.first()).toHaveAttribute('data-testid', 'palette-starMaintenance')
@@ -1164,7 +1283,7 @@ test.describe('The Text tile shows lines on a transparent square', () => {
 		)
 		expect(keys).toHaveLength(28)
 		expect(keys.indexOf('text')).toBe(keys.indexOf('postIt') + 1)
-		await expect(page.getByTestId('palette-group-note').locator('button')).toHaveCount(4)
+		await expect(page.getByTestId('palette-group-facilitation').locator('button')).toHaveCount(5)
 	})
 
 	test('The Text tile arms the creation of a free text', async ({ page }) => {

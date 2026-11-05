@@ -18,6 +18,7 @@ import {
 	dropText,
 	duplicateShortcut,
 	EXIF_SEGMENT,
+	editingId,
 	fileAlert,
 	fixture,
 	gifFile,
@@ -36,6 +37,7 @@ import {
 	png200x100,
 	pngOf,
 	postIt,
+	pressedTools,
 	readAssets,
 	readCamera,
 	readHistory,
@@ -50,6 +52,7 @@ import {
 	svg120x80,
 	svgFile,
 	textFile,
+	toScreen,
 	turf,
 	undo,
 	viewCenter,
@@ -98,7 +101,7 @@ test.describe('The Import image button opens a chooser for images', () => {
 			}
 		})
 		const chooser = page.waitForEvent('filechooser')
-		await page.getByTestId('import-image-button').click()
+		await page.getByTestId('palette-import-image').click()
 		const opened = await chooser
 		expect(opened.isMultiple()).toBe(true)
 		const offered = await page.evaluate(
@@ -132,10 +135,61 @@ test.describe('The Import image button opens a chooser for images', () => {
 	})
 
 	test('The button works with the keyboard', async ({ page }) => {
-		await page.getByTestId('import-image-button').focus()
+		// The focus is on the button of the palette.
+		await page.getByTestId('palette-import-image').focus()
+		await expect(page.getByTestId('palette-import-image')).toBeFocused()
 		const chooser = page.waitForEvent('filechooser')
 		await page.keyboard.press('Enter')
 		await (await chooser).setFiles([])
+	})
+
+	test('The button is in the palette, after the Cards button', async ({ page }) => {
+		const ids = await page
+			.getByTestId('palette-group-facilitation')
+			.locator('button')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
+		expect(ids.at(-2)).toBe('palette-cards')
+		expect(ids.at(-1)).toBe('palette-import-image')
+		await expect(page.getByTestId('toolbar').getByTestId('palette-import-image')).toHaveCount(0)
+		// The File group of the top bar holds no Import image button.
+		await expect(page.getByTestId('file-group').getByLabel('Import image')).toHaveCount(0)
+		await expect(page.getByTestId('import-image-button')).toHaveCount(0)
+		expect(((await page.getByTestId('palette-import-image').textContent()) ?? '').trim()).toBe('')
+	})
+
+	test('The button is a command and not a pressed tile', async ({ page }) => {
+		await page.getByTestId('palette-crewBar').click()
+		expect(await pressedTools(page)).toEqual(['crewBar'])
+		const chooser = page.waitForEvent('filechooser')
+		await page.getByTestId('palette-import-image').click()
+		await (await chooser).setFiles([])
+		await expect(page.getByTestId('palette-import-image')).not.toHaveAttribute('aria-pressed', /.*/)
+		expect(await pressedTools(page)).toEqual(['crewBar'])
+	})
+
+	test('The button ends a text edit', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 500, 200, 200, 200, 'Plan')] })
+		const at = await toScreen(page, { x: 600, y: 300 })
+		await page.mouse.dblclick(at.x, at.y)
+		expect(await editingId(page)).toBe('P')
+		const chooser = page.waitForEvent('filechooser')
+		await page.getByTestId('palette-import-image').click()
+		await (await chooser).setFiles([])
+		expect(await editingId(page)).toBeNull()
+		expect((await readShape(page, 'P')).text).toContain('Plan')
+	})
+
+	test('Importing from the palette button is one undo step', async ({ page }) => {
+		const before = await readHistory(page)
+		await importImages(page, [png200x100()])
+		const [image] = await images(page)
+		expect((await readHistory(page)).undo).toBe(before.undo + 1)
+		await undo(page)
+		expect(await images(page)).toEqual([])
+		await redo(page)
+		const [again] = await images(page)
+		expect(again?.id).toBe(image?.id)
+		expect((await readHistory(page)).undo).toBe(before.undo + 1)
 	})
 })
 

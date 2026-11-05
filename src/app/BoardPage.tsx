@@ -303,7 +303,6 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				onSave={() => void gateway.current?.save()}
 				onSaveAs={() => void gateway.current?.save('saveAs')}
 				onProperties={openProperties}
-				onImportImage={() => void gateway.current?.importImages()}
 				onExport={openExport}
 				canExport={shapeCount > 0}
 				exportButtonRef={exportButtonRef}
@@ -489,6 +488,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				onTool={(kind) => gateway.current?.setTool(kind)}
 				onLegend={() => gateway.current?.showLegend()}
 				onCards={openCards}
+				onImportImage={() => void gateway.current?.importImages()}
 				cardsButtonRef={cardsButtonRef}
 			/>
 			<CardsDialog

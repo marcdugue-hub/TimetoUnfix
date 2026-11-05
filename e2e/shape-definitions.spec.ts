@@ -47,7 +47,7 @@ test.describe('Every kind has a definition', () => {
 		// The sixteen hidden kinds: the three Base types the palette does not show, the three other
 		// Turf types, the old `turf` kind that only old files hold, the three stars that the
 		// toolbar of a star reaches, the three teaming options that the toolbar of a team reaches and the
-		// legend, which a button of the Notes group inserts.
+		// legend, which a button of the Facilitation tools group inserts.
 		expect(kinds.filter((d) => !d.inPalette).map((d) => d.key)).toEqual([
 			'base',
 			'baseLooselyAligned',
@@ -73,7 +73,7 @@ test.describe('Every kind has a definition', () => {
 		const keys = await page
 			.getByTestId('palette')
 			.locator(
-				'button[data-testid^="palette-"]:not([data-testid="palette-legend"]):not([data-testid="palette-cards"])',
+				'button[data-testid^="palette-"]:not([data-testid="palette-legend"]):not([data-testid="palette-cards"]):not([data-testid="palette-import-image"])',
 			)
 			.evaluateAll((nodes) =>
 				nodes.map((n) => n.getAttribute('data-testid')?.replace('palette-', '') ?? ''),
@@ -87,16 +87,16 @@ test.describe('Every kind has a definition', () => {
 			)
 		expect(groups).toEqual([
 			['palette-group-base-turf', 2],
-			['palette-group-forum', 10],
 			['palette-group-crew', 7],
-			// The two tiles of the Notes group, the Legend button and the Cards button after them
-			// (spec `legend`, spec `unfix-cards`).
-			['palette-group-note', 4],
+			['palette-group-forum', 10],
 			['palette-group-person', 4],
 			['palette-group-annotation', 3],
+			// The two tiles of the Facilitation tools group, the Legend, Cards and Import image
+			// buttons after them (spec `legend`, spec `unfix-cards`, spec `image-import`).
+			['palette-group-facilitation', 5],
 		])
 		expect(keys.slice(0, 2)).toEqual(['baseStronglyAligned', 'turfTeamOfTeams'])
-		expect(keys.slice(-3)).toEqual(['starMaintenance', 'lifecycleBadge', 'teamSteady'])
+		expect(keys.slice(-2)).toEqual(['postIt', 'text'])
 	})
 
 	test('A hidden kind keeps its definition', async ({ page }) => {

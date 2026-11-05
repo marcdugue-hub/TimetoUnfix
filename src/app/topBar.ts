@@ -57,9 +57,8 @@ export const FILE_COMMANDS: readonly FileCommand[] = [
 	// The Properties command (change `document-properties`, design D8) opens the dialog of the
 	// document's title, author and description; the later commands join after it.
 	{ id: 'properties-button', label: 'toolbar.properties', icon: 'ui-properties' },
-	// The Import image command (change `image-import`, design D10).
-	{ id: 'import-image-button', label: 'toolbar.importImage', icon: 'ui-import-image' },
-	// The Export command (change `export`, design D11); the later commands join after it.
+	// The Export command (change `export`, design D11); the later commands join after it. The Import
+	// image command is no longer here: it is a button of the palette (change `palette-order`).
 	{ id: 'export-button', label: 'toolbar.export', icon: 'ui-export' },
 ]
 

@@ -48,7 +48,7 @@ test.describe('The Export button opens the Export dialog', () => {
 		const ids = await fileGroup(page)
 			.locator('button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
-		expect(ids.slice(-2)).toEqual(['import-image-button', 'export-button'])
+		expect(ids.slice(-2)).toEqual(['properties-button', 'export-button'])
 		await exportButton(page).click()
 		await expect(exportDialog(page)).toBeVisible()
 		await expect(page.getByRole('dialog')).toHaveCount(1)

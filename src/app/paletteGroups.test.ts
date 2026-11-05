@@ -17,32 +17,33 @@ describe('The palette groups', () => {
 		const groups = paletteGroups(kinds)
 		expect(groups.map((g) => g.key)).toEqual([
 			'baseTurf',
-			'forum',
 			'crew',
-			'note',
+			'forum',
 			'person',
 			'annotation',
+			'facilitation',
 		])
-		// The Base and Turf group comes first, the Annotations last (spec `icon-toolbar`).
+		// The Base and Turf group comes first, the Facilitation tools last (spec `icon-toolbar`,
+		// issue #127: the order the owner builds a diagram in).
 		expect(groups[0]?.label).toBe('palette.family.baseTurf')
-		expect(groups.at(-1)?.testId).toBe('palette-group-annotation')
+		expect(groups.at(-1)?.label).toBe('palette.family.facilitation')
 		expect(groups.map((g) => g.testId)).toEqual([
 			'palette-group-base-turf',
-			'palette-group-forum',
 			'palette-group-crew',
-			'palette-group-note',
+			'palette-group-forum',
 			'palette-group-person',
 			'palette-group-annotation',
+			'palette-group-facilitation',
 		])
 	})
 
-	it('the_sixth_group_holds_the_annotations_tile', () => {
+	it('the_fifth_group_holds_the_annotations_tile', () => {
 		const groups = paletteGroups(kinds)
 		expect(groups).toHaveLength(6)
-		const last = groups.at(-1)
-		expect(last?.label).toBe('palette.family.annotation')
+		const fifth = groups[4]
+		expect(fifth?.label).toBe('palette.family.annotation')
 		// Only the Maintenance star has a tile: the three others are reached from the toolbar.
-		expect(last?.tiles.map((t) => t.key)).toEqual([
+		expect(fifth?.tiles.map((t) => t.key)).toEqual([
 			'starMaintenance',
 			'lifecycleBadge',
 			'teamSteady',
@@ -53,12 +54,23 @@ describe('The palette groups', () => {
 	it('the_annotations_group_holds_the_star_the_badge_and_the_steady_team', () => {
 		const groups = paletteGroups(kinds)
 		expect(groups).toHaveLength(6)
-		expect(groups.at(-1)?.tiles.map((t) => t.key)).toEqual([
+		expect(groups[4]?.tiles.map((t) => t.key)).toEqual([
 			'starMaintenance',
 			'lifecycleBadge',
 			'teamSteady',
 		])
 		expect(groups.flatMap((g) => g.tiles)).toHaveLength(28)
+	})
+
+	it('the_facilitation_group_holds_its_tiles_and_commands_in_order', () => {
+		const groups = paletteGroups(kinds)
+		const facilitation = groups.find((g) => g.key === 'facilitation')
+		expect(facilitation?.tiles.map((t) => t.key)).toEqual(['postIt', 'text'])
+		expect(facilitation?.commands).toEqual(['legend', 'cards', 'importImage'])
+		// No other group holds a command.
+		for (const group of groups.filter((g) => g.key !== 'facilitation')) {
+			expect(group.commands, group.key).toEqual([])
+		}
 	})
 
 	it('the_groups_hold_their_tiles', () => {
@@ -67,7 +79,7 @@ describe('The palette groups', () => {
 		expect(keys('baseTurf')).toEqual(['baseStronglyAligned', 'turfTeamOfTeams'])
 		expect(keys('forum')).toHaveLength(10)
 		expect(keys('crew')).toHaveLength(7)
-		expect(keys('note')).toEqual(['postIt', 'text'])
+		expect(keys('facilitation')).toEqual(['postIt', 'text'])
 		expect(keys('person')).toEqual([
 			'avatar',
 			'avatarSlightlySmiling',

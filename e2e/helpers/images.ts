@@ -149,20 +149,20 @@ export async function importDone(page: Page, before: number): Promise<void> {
 	await page.waitForFunction((n) => (window.__e2e?.importCount() ?? 0) > n, before)
 }
 
-/** Presses the Import image button and gives the files to the file chooser; waits for the import. */
+/** Presses the Import image button of the palette and gives the files to the file chooser; waits for the import. */
 export async function importImages(page: Page, files: PickedFile[]): Promise<void> {
 	const before = await importsSoFar(page)
 	const chooser = page.waitForEvent('filechooser')
-	await page.getByTestId('import-image-button').click()
+	await page.getByTestId('palette-import-image').click()
 	await (await chooser).setFiles(files)
 	await importDone(page, before)
 }
 
-/** Presses the Import image button and cancels the chooser; waits for the page to finish. */
+/** Presses the Import image button of the palette and cancels the chooser; waits for the page to finish. */
 export async function cancelImportChooser(page: Page): Promise<void> {
 	const before = await importsSoFar(page)
 	const chooser = page.waitForEvent('filechooser')
-	await page.getByTestId('import-image-button').click()
+	await page.getByTestId('palette-import-image').click()
 	await (await chooser).setFiles([])
 	await importDone(page, before)
 }
