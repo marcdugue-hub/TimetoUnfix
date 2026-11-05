@@ -120,15 +120,24 @@ async function expectLabels(page: Page, labels: typeof FRENCH): Promise<void> {
 	expect(await name(page, 'palette-postIt')).toBe(labels.postIt)
 }
 
-test.describe('The interface speaks French or English', () => {
+test.describe('The interface speaks English unless the document records French', () => {
 	test.describe('with a French locale', () => {
 		test.use({ locale: 'fr-CA' })
 
-		test('A French locale starts in French', async ({ page }) => {
+		test('A French locale starts in English', async ({ page }) => {
 			await openEditor(page)
+			await expectLabels(page, ENGLISH)
+			await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+			expect((await readDocument(page)).language).toBeUndefined()
+		})
+
+		test('A French locale does not hide the choice of French', async ({ page }) => {
+			await openEditor(page)
+			await expectLabels(page, ENGLISH)
+			await chooseLanguage(page, 'fr')
 			await expectLabels(page, FRENCH)
 			await expect(page.locator('html')).toHaveAttribute('lang', 'fr')
-			expect((await readDocument(page)).language).toBeUndefined()
+			expect((await readDocument(page)).language).toBe('fr')
 		})
 
 		test('Messages follow the language', async ({ page }) => {
@@ -222,17 +231,26 @@ test.describe('The interface speaks French or English', () => {
 })
 
 // The scenarios of the same requirement that open a file: a second block, for its own locales.
-test.describe('The interface speaks French or English', () => {
+test.describe('The interface speaks English unless the document records French', () => {
 	test.describe('with a French locale', () => {
 		test.use({ locale: 'fr-FR' })
 
-		test('A file without a language follows the host locale', async ({ page }) => {
+		test('A French file keeps French', async ({ page }) => {
+			await openEditor(page)
+			await seed(page, { shapes: [] })
+			const opened = await openFile(page, buildTtufx({ document: { shapes: [], language: 'fr' } }))
+			await expect(opened.locator('html')).toHaveAttribute('lang', 'fr')
+			expect(await name(opened, 'open-button')).toBe('Ouvrir')
+			expect((await readDocument(opened)).language).toBe('fr')
+		})
+
+		test('A file without a language opens in English', async ({ page }) => {
 			await openEditor(page)
 			await seed(page, { shapes: [] })
 			const opened = await openFile(page, buildTtufx({ document: { shapes: [] } }))
-			await expect(opened.locator('html')).toHaveAttribute('lang', 'fr')
-			expect(await name(opened, 'open-button')).toBe('Ouvrir')
-			// The document still records nothing: it follows the host wherever it opens.
+			await expect(opened.locator('html')).toHaveAttribute('lang', 'en')
+			expect(await name(opened, 'open-button')).toBe('Open')
+			// The document still records nothing: it reads as English wherever it opens.
 			expect((await readDocument(opened)).language).toBeUndefined()
 		})
 	})
