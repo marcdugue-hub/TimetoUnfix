@@ -14,6 +14,7 @@ const CHANNELS = {
 	setDocumentTitle: 'ttufx:set-document-title',
 	setDocumentModified: 'ttufx:set-document-modified',
 	setDocumentLanguage: 'ttufx:set-document-language',
+	command: 'ttufx:command',
 }
 
 // Main passes the locale of the host to each window as a launch argument (validated there).
