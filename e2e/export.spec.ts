@@ -18,6 +18,7 @@ import {
 	openEditor,
 	openExport,
 	postIt,
+	pressBehaviorSwitch,
 	pressEscape,
 	readCamera,
 	readDocument,
@@ -235,11 +236,11 @@ test.describe('The Export dialog offers the format, the scale, the background an
 	})
 
 	test('The grid starts from the grid setting of the document', async ({ page }) => {
-		await page.getByTestId('grid-toggle').click()
+		await pressBehaviorSwitch(page, 'grid-toggle')
 		await openExport(page)
 		await expect(gridToggleOfExport(page)).toHaveAttribute('aria-checked', 'true')
 		await pressEscape(page)
-		await page.getByTestId('grid-toggle').click()
+		await pressBehaviorSwitch(page, 'grid-toggle')
 		await openExport(page)
 		await expect(gridToggleOfExport(page)).toHaveAttribute('aria-checked', 'false')
 	})

@@ -41,6 +41,7 @@ import {
 	png200x100,
 	postIt,
 	press,
+	pressBehaviorSwitch,
 	pressEscape,
 	pressedTools,
 	propertiesAuthor,
@@ -341,7 +342,7 @@ test.describe('One gesture is one undo step', () => {
 
 	test('A snapped drag is one undo step', async ({ page }) => {
 		await seed(page, { shapes: [bar('f', undefined, 103, 103, 100, 40)] })
-		await page.getByTestId('snap-toggle').click()
+		await pressBehaviorSwitch(page, 'snap-toggle')
 		await drag(page, { x: 153, y: 123 }, { x: 166, y: 116 })
 		expect(await readShape(page, 'f')).toMatchObject({ x: 120, y: 100 })
 		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
@@ -582,7 +583,7 @@ test.describe('Selection, camera and settings are not undo steps', () => {
 
 	test('Undo does not revert the setting', async ({ page }) => {
 		await drag(page, A_OUTLINE, { x: 130, y: 200 })
-		await page.getByTestId('non-overlap-switch').click()
+		await pressBehaviorSwitch(page, 'non-overlap-switch')
 		await undo(page)
 		expect(await xy(page, 'A')).toEqual([100, 100])
 		await expect(page.getByTestId('non-overlap-switch')).toHaveAttribute('aria-checked', 'false')
@@ -590,7 +591,7 @@ test.describe('Selection, camera and settings are not undo steps', () => {
 
 	test('The member scaling switch is not an undo step', async ({ page }) => {
 		await drag(page, A_OUTLINE, { x: 130, y: 200 })
-		await page.getByTestId('scale-members-switch').click()
+		await pressBehaviorSwitch(page, 'scale-members-switch')
 		await expect(page.getByTestId('scale-members-switch')).toHaveAttribute('aria-checked', 'false')
 		await undo(page)
 		expect(await xy(page, 'A')).toEqual([100, 100])
@@ -598,7 +599,7 @@ test.describe('Selection, camera and settings are not undo steps', () => {
 	})
 	test('The grid switch is not an undo step', async ({ page }) => {
 		await drag(page, A_OUTLINE, { x: 130, y: 200 })
-		await page.getByTestId('grid-toggle').click()
+		await pressBehaviorSwitch(page, 'grid-toggle')
 		await expect(page.getByTestId('grid-toggle')).toHaveAttribute('aria-checked', 'true')
 		await undo(page)
 		expect(await xy(page, 'A')).toEqual([100, 100])
@@ -607,7 +608,7 @@ test.describe('Selection, camera and settings are not undo steps', () => {
 
 	test('The snap switch is not an undo step', async ({ page }) => {
 		await drag(page, A_OUTLINE, { x: 130, y: 200 })
-		await page.getByTestId('snap-toggle').click()
+		await pressBehaviorSwitch(page, 'snap-toggle')
 		await expect(page.getByTestId('snap-toggle')).toHaveAttribute('aria-checked', 'true')
 		await undo(page)
 		expect(await xy(page, 'A')).toEqual([100, 100])
@@ -616,7 +617,7 @@ test.describe('Selection, camera and settings are not undo steps', () => {
 
 	test('The shadows switch is not an undo step', async ({ page }) => {
 		await drag(page, A_OUTLINE, { x: 130, y: 200 })
-		await page.getByTestId('shadows-switch').click()
+		await pressBehaviorSwitch(page, 'shadows-switch')
 		await expect(page.getByTestId('shadows-switch')).toHaveAttribute('aria-checked', 'false')
 		await undo(page)
 		expect(await xy(page, 'A')).toEqual([100, 100])
@@ -1054,13 +1055,13 @@ test.describe('Crews, Forums, labels and the member setting', () => {
 	test('The member resize switch is not a step', async ({ page }) => {
 		await seed(page, WORLD_WITH_MEMBERS)
 		const before = await readHistory(page)
-		await page.getByTestId('member-resize-switch').click()
-		await page.getByTestId('member-resize-switch').click()
+		await pressBehaviorSwitch(page, 'member-resize-switch')
+		await pressBehaviorSwitch(page, 'member-resize-switch')
 		expect(await readHistory(page)).toEqual(before)
 		await createShape(page, 'turfTeamOfTeams', { x: 900, y: 500 })
 		await undo(page)
 		const redoable = (await readHistory(page)).redo
-		await page.getByTestId('member-resize-switch').click()
+		await pressBehaviorSwitch(page, 'member-resize-switch')
 		expect((await readHistory(page)).redo).toBe(redoable)
 	})
 })
@@ -2323,7 +2324,7 @@ test.describe('The document knows whether it has changed since it was saved', ()
 	})
 
 	test('A change of a setting marks the document', async ({ page }) => {
-		await page.getByTestId('grid-toggle').click()
+		await pressBehaviorSwitch(page, 'grid-toggle')
 		await expect(page.getByTestId('grid-toggle')).toHaveAttribute('aria-checked', 'true')
 		expect(await page.title()).toBe(MODIFIED)
 		await undo(page)
@@ -2331,9 +2332,9 @@ test.describe('The document knows whether it has changed since it was saved', ()
 	})
 
 	test('A setting brought back to its saved value leaves no marker', async ({ page }) => {
-		await page.getByTestId('grid-toggle').click()
+		await pressBehaviorSwitch(page, 'grid-toggle')
 		expect(await page.title()).toBe(MODIFIED)
-		await page.getByTestId('grid-toggle').click()
+		await pressBehaviorSwitch(page, 'grid-toggle')
 		await expect(page.getByTestId('grid-toggle')).toHaveAttribute('aria-checked', 'false')
 		expect(await page.title()).toBe(CLEAR)
 	})

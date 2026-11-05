@@ -14,6 +14,7 @@ import {
 	openFileRefused,
 	postIt,
 	press,
+	pressBehaviorSwitch,
 	pressEscape,
 	pressedTools,
 	readDocument,
@@ -952,7 +953,7 @@ test.describe('The remaining toolbar commands keep their behavior', () => {
 	test('The switch shows its state with the icon', async ({ page }) => {
 		const before = await drawing(baseSwitch(page))
 		await expect(baseSwitch(page)).toHaveAttribute('aria-checked', 'true')
-		await baseSwitch(page).click()
+		await pressBehaviorSwitch(page, 'non-overlap-switch')
 		await expect(baseSwitch(page)).toHaveAttribute('aria-checked', 'false')
 		expect(await drawing(baseSwitch(page))).not.toBe(before)
 		expect(((await baseSwitch(page).textContent()) ?? '').trim()).toBe('')
@@ -960,7 +961,7 @@ test.describe('The remaining toolbar commands keep their behavior', () => {
 
 	test('The switch still turns the rule off', async ({ page }) => {
 		await seed(page, { shapes: [base('A', 100, 100), base('B', 500, 100)] })
-		await baseSwitch(page).click()
+		await pressBehaviorSwitch(page, 'non-overlap-switch')
 		await drag(page, { x: 100, y: 200 }, { x: 600, y: 200 })
 		expect((await readShape(page, 'A')).x).toBe(600)
 		expect((await readDocument(page)).settings?.nonOverlap).toBe(false)
@@ -969,7 +970,7 @@ test.describe('The remaining toolbar commands keep their behavior', () => {
 	test('The member resize switch shows its state with the icon', async ({ page }) => {
 		const before = await drawing(memberSwitch(page))
 		await expect(memberSwitch(page)).toHaveAttribute('aria-checked', 'true')
-		await memberSwitch(page).click()
+		await pressBehaviorSwitch(page, 'member-resize-switch')
 		await expect(memberSwitch(page)).toHaveAttribute('aria-checked', 'false')
 		expect(await drawing(memberSwitch(page))).not.toBe(before)
 		expect(((await memberSwitch(page).textContent()) ?? '').trim()).toBe('')
@@ -978,7 +979,7 @@ test.describe('The remaining toolbar commands keep their behavior', () => {
 	test('The member scaling switch shows its state with the icon', async ({ page }) => {
 		const before = await drawing(scaleSwitch(page))
 		await expect(scaleSwitch(page)).toHaveAttribute('aria-checked', 'true')
-		await scaleSwitch(page).click()
+		await pressBehaviorSwitch(page, 'scale-members-switch')
 		await expect(scaleSwitch(page)).toHaveAttribute('aria-checked', 'false')
 		expect(await drawing(scaleSwitch(page))).not.toBe(before)
 		expect(((await scaleSwitch(page).textContent()) ?? '').trim()).toBe('')
@@ -987,7 +988,7 @@ test.describe('The remaining toolbar commands keep their behavior', () => {
 	test('The shadows switch shows its state with the icon', async ({ page }) => {
 		const before = await drawing(shadowsSwitch(page))
 		await expect(shadowsSwitch(page)).toHaveAttribute('aria-checked', 'true')
-		await shadowsSwitch(page).click()
+		await pressBehaviorSwitch(page, 'shadows-switch')
 		await expect(shadowsSwitch(page)).toHaveAttribute('aria-checked', 'false')
 		expect(await drawing(shadowsSwitch(page))).not.toBe(before)
 		expect(((await shadowsSwitch(page).textContent()) ?? '').trim()).toBe('')
@@ -996,7 +997,7 @@ test.describe('The remaining toolbar commands keep their behavior', () => {
 	test('The guides switch shows its state with the icon', async ({ page }) => {
 		const before = await drawing(guidesSwitch(page))
 		await expect(guidesSwitch(page)).toHaveAttribute('aria-checked', 'true')
-		await guidesSwitch(page).click()
+		await pressBehaviorSwitch(page, 'guides-toggle')
 		await expect(guidesSwitch(page)).toHaveAttribute('aria-checked', 'false')
 		expect(await drawing(guidesSwitch(page))).not.toBe(before)
 		expect(((await guidesSwitch(page).textContent()) ?? '').trim()).toBe('')
@@ -1006,7 +1007,7 @@ test.describe('The remaining toolbar commands keep their behavior', () => {
 		await seed(page, {
 			shapes: [bar('A', undefined, 100, 100, 100, 40), bar('B', undefined, 500, 300, 60, 40)],
 		})
-		await guidesSwitch(page).click()
+		await pressBehaviorSwitch(page, 'guides-toggle')
 		await expect(guidesSwitch(page)).toHaveAttribute('aria-checked', 'false')
 		await press(page, { x: 150, y: 120 })
 		await moveTo(page, { x: 554, y: 120 })
@@ -1023,7 +1024,7 @@ test.describe('The remaining toolbar commands keep their behavior', () => {
 				{ id: 'L', kind: 'crewPlatform', parent: 'A', x: 150, y: 150, w: 100, h: 40 },
 			],
 		})
-		await scaleSwitch(page).click()
+		await pressBehaviorSwitch(page, 'scale-members-switch')
 		await expect(scaleSwitch(page)).toHaveAttribute('aria-checked', 'false')
 		// Select the Base, then resize it: the Crew stays where it is.
 		await click(page, { x: 100, y: 200 })
@@ -1042,7 +1043,7 @@ test.describe('The remaining toolbar commands keep their behavior', () => {
 		)
 		expect(names[0]).not.toBe(names[1])
 		expect(await drawing(baseSwitch(page))).not.toBe(await drawing(memberSwitch(page)))
-		await memberSwitch(page).click()
+		await pressBehaviorSwitch(page, 'member-resize-switch')
 		await expect(baseSwitch(page)).toHaveAttribute('aria-checked', 'true')
 		await expect(memberSwitch(page)).toHaveAttribute('aria-checked', 'false')
 	})
@@ -1054,7 +1055,7 @@ test.describe('The remaining toolbar commands keep their behavior', () => {
 		const drawings = await Promise.all(switches.map((s) => drawing(s)))
 		expect(new Set(names).size).toBe(3)
 		expect(new Set(drawings).size).toBe(3)
-		await scaleSwitch(page).click()
+		await pressBehaviorSwitch(page, 'scale-members-switch')
 		await expect(baseSwitch(page)).toHaveAttribute('aria-checked', 'true')
 		await expect(memberSwitch(page)).toHaveAttribute('aria-checked', 'true')
 		await expect(scaleSwitch(page)).toHaveAttribute('aria-checked', 'false')
@@ -1067,7 +1068,7 @@ test.describe('The remaining toolbar commands keep their behavior', () => {
 		const drawings = await Promise.all(switches.map((s) => drawing(s)))
 		expect(new Set(names).size).toBe(4)
 		expect(new Set(drawings).size).toBe(4)
-		await shadowsSwitch(page).click()
+		await pressBehaviorSwitch(page, 'shadows-switch')
 		await expect(baseSwitch(page)).toHaveAttribute('aria-checked', 'true')
 		await expect(memberSwitch(page)).toHaveAttribute('aria-checked', 'true')
 		await expect(scaleSwitch(page)).toHaveAttribute('aria-checked', 'true')
@@ -1080,16 +1081,16 @@ test.describe('The grid and the magnet are two switches in the toolbar', () => {
 		await expect(gridToggle(page)).toHaveAttribute('aria-checked', 'false')
 		await expect(snapToggle(page)).toHaveAttribute('aria-checked', 'false')
 		const off = [await drawing(gridToggle(page)), await drawing(snapToggle(page))]
-		await gridToggle(page).click()
+		await pressBehaviorSwitch(page, 'grid-toggle')
 		expect(await drawing(gridToggle(page))).not.toBe(off[0])
-		await gridToggle(page).click()
+		await pressBehaviorSwitch(page, 'grid-toggle')
 		expect(await drawing(gridToggle(page))).toBe(off[0])
 	})
 
 	test('The grid switch shows its state with the icon', async ({ page }) => {
 		const before = await drawing(gridToggle(page))
 		await expect(gridToggle(page)).toHaveAttribute('aria-checked', 'false')
-		await gridToggle(page).click()
+		await pressBehaviorSwitch(page, 'grid-toggle')
 		await expect(gridToggle(page)).toHaveAttribute('aria-checked', 'true')
 		expect(await drawing(gridToggle(page))).not.toBe(before)
 		expect(((await gridToggle(page).textContent()) ?? '').trim()).toBe('')
@@ -1098,7 +1099,7 @@ test.describe('The grid and the magnet are two switches in the toolbar', () => {
 	test('The snap switch shows its state with the icon', async ({ page }) => {
 		const before = await drawing(snapToggle(page))
 		await expect(snapToggle(page)).toHaveAttribute('aria-checked', 'false')
-		await snapToggle(page).click()
+		await pressBehaviorSwitch(page, 'snap-toggle')
 		await expect(snapToggle(page)).toHaveAttribute('aria-checked', 'true')
 		expect(await drawing(snapToggle(page))).not.toBe(before)
 		expect(((await snapToggle(page).textContent()) ?? '').trim()).toBe('')
@@ -1125,7 +1126,7 @@ test.describe('The grid and the magnet are two switches in the toolbar', () => {
 	})
 
 	test('Pressing a toggle leaves the other switches as they were', async ({ page }) => {
-		await gridToggle(page).click()
+		await pressBehaviorSwitch(page, 'grid-toggle')
 		await expect(gridToggle(page)).toHaveAttribute('aria-checked', 'true')
 		await expect(snapToggle(page)).toHaveAttribute('aria-checked', 'false')
 		for (const s of [baseSwitch(page), memberSwitch(page), scaleSwitch(page), shadowsSwitch(page)])

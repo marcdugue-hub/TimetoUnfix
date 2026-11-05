@@ -23,6 +23,7 @@ import {
 	part,
 	pasteShortcut,
 	press,
+	pressBehaviorSwitch,
 	readShape,
 	readTtufx,
 	release,
@@ -345,7 +346,7 @@ test.describe('Resizing a Base across the threshold', () => {
 		await seed(page, {
 			shapes: [baseOf('B', 100, 100, 400, 400), baseOf('M', 150, 150, 64, 64)],
 		})
-		await page.getByTestId('non-overlap-switch').click()
+		await pressBehaviorSwitch(page, 'non-overlap-switch')
 		await select(page, 'M')
 		await resizeTo(page, 'M', { x: 300, y: 300 })
 		// The corner stops on the requested point: 150 wide and 150 high, over the other Base.

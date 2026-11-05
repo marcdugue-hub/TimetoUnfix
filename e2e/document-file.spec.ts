@@ -47,6 +47,7 @@ import {
 	part,
 	postIt,
 	press,
+	pressBehaviorSwitch,
 	pressEscape,
 	propertiesAuthor,
 	propertiesDescription,
@@ -601,7 +602,7 @@ test.describe('Opening a document in a new window', () => {
 	})
 
 	test('The setting travels with the file', async ({ page }) => {
-		await page.getByTestId('non-overlap-switch').click()
+		await pressBehaviorSwitch(page, 'non-overlap-switch')
 		await expect(page.getByTestId('non-overlap-switch')).toHaveAttribute('aria-checked', 'false')
 		const file = await saveFile(page)
 		const opened = await openFile(page, file.bytes, file.name)
@@ -612,7 +613,7 @@ test.describe('Opening a document in a new window', () => {
 		await seed(page, {
 			shapes: [bar('A', undefined, 100, 100, 100, 40), bar('B', undefined, 500, 300, 60, 40)],
 		})
-		await page.getByTestId('guides-toggle').click()
+		await pressBehaviorSwitch(page, 'guides-toggle')
 		await expect(page.getByTestId('guides-toggle')).toHaveAttribute('aria-checked', 'false')
 		const file = await saveFile(page)
 		const opened = await openFile(page, file.bytes, file.name)
@@ -1085,7 +1086,7 @@ test.describe('The document settings are written in the file', () => {
 
 	test('The member scaling setting survives a save and an open', async ({ page }) => {
 		await seed(page, WITH_A_MEMBER)
-		await scaleSwitch(page).click()
+		await pressBehaviorSwitch(page, 'scale-members-switch')
 		await click(page, { x: 100, y: 200 })
 		expect(await selectedIds(page)).toEqual(['A'])
 		await drag(page, { x: 300, y: 300 }, { x: 400, y: 350 })
@@ -1130,7 +1131,7 @@ test.describe('The document settings are written in the file', () => {
 			'filter',
 			'url(#shape-shadow)',
 		)
-		await shadowsSwitch(page).click()
+		await pressBehaviorSwitch(page, 'shadows-switch')
 		await expect(shadowsSwitch(page)).toHaveAttribute('aria-checked', 'false')
 		const saved = await saveFile(page)
 		expect(readTtufx(saved.bytes).document.settings?.shadows).toBe(false)
@@ -1159,8 +1160,8 @@ test.describe('The document settings are written in the file', () => {
 	})
 
 	test('The three settings travel together', async ({ page }) => {
-		await page.getByTestId('non-overlap-switch').click()
-		await page.getByTestId('member-resize-switch').click()
+		await pressBehaviorSwitch(page, 'non-overlap-switch')
+		await pressBehaviorSwitch(page, 'member-resize-switch')
 		await expect(scaleSwitch(page)).toHaveAttribute('aria-checked', 'true')
 		const saved = await saveFile(page)
 		const opened = await openFile(page, saved.bytes, saved.name)
@@ -1175,8 +1176,8 @@ test.describe('The document settings are written in the file', () => {
 
 	test('The grid and snap settings survive a save and an open', async ({ page }) => {
 		await seed(page, { shapes: [bar('f', undefined, 100, 100, 100, 40)] })
-		await page.getByTestId('grid-toggle').click()
-		await page.getByTestId('snap-toggle').click()
+		await pressBehaviorSwitch(page, 'grid-toggle')
+		await pressBehaviorSwitch(page, 'snap-toggle')
 		const saved = await saveFile(page)
 		expect(readTtufx(saved.bytes).document.settings).toMatchObject({ grid: true, snap: true })
 		const opened = await openFile(page, saved.bytes, saved.name)

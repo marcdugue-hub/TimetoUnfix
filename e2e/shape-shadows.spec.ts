@@ -11,6 +11,7 @@ import {
 	openEditor,
 	part,
 	postIt,
+	pressBehaviorSwitch,
 	pressedTools,
 	readDocument,
 	readShape,
@@ -201,7 +202,7 @@ test.describe('The shadows switch turns every shadow off', () => {
 		await seed(page, {
 			shapes: [postIt('P', 400, 200), turf('T', 100, 400, 200, 100)],
 		})
-		await shadowsSwitch(page).click()
+		await pressBehaviorSwitch(page, 'shadows-switch')
 		await expect(shadowsSwitch(page)).toHaveAttribute('aria-checked', 'false')
 		const filtered = page.locator('[data-part="surface"][filter]')
 		await expect(filtered).toHaveCount(0)
@@ -212,9 +213,9 @@ test.describe('The shadows switch turns every shadow off', () => {
 		await seed(page, {
 			shapes: [postIt('P', 400, 200), turf('T', 100, 400, 200, 100)],
 		})
-		await shadowsSwitch(page).click()
+		await pressBehaviorSwitch(page, 'shadows-switch')
 		await expect(page.locator('[data-part="surface"][filter]')).toHaveCount(0)
-		await shadowsSwitch(page).click()
+		await pressBehaviorSwitch(page, 'shadows-switch')
 		await expect(shadowsSwitch(page)).toHaveAttribute('aria-checked', 'true')
 		await expect(surface(page, 'P')).toHaveAttribute('filter', FILTER)
 		await expect(surface(page, 'T')).toHaveAttribute('filter', FILTER)
@@ -228,7 +229,7 @@ test.describe('The shadows switch turns every shadow off', () => {
 		expect(await selectedIds(page)).toEqual(['C'])
 		await armTool(page, 'turfTeamOfTeams')
 		const before = await readDocument(page)
-		await shadowsSwitch(page).click()
+		await pressBehaviorSwitch(page, 'shadows-switch')
 		const after = await readDocument(page)
 		expect(await selectedIds(page)).toEqual(['C'])
 		expect(await pressedTools(page)).toEqual(['turfTeamOfTeams'])

@@ -24,6 +24,7 @@ import {
 	openEditor,
 	pasteShortcut,
 	press,
+	pressBehaviorSwitch,
 	pressEscape,
 	readCamera,
 	readDocument,
@@ -77,7 +78,7 @@ const SESSIONS: Session[] = [
 			await click(page, C_OUTLINE)
 			await click(page, B_OUTLINE, { shift: true })
 			await dragShapeBy(page, 'C', { x: 20, y: 10 }, C_OUTLINE)
-			await page.getByTestId('non-overlap-switch').click()
+			await pressBehaviorSwitch(page, 'non-overlap-switch')
 			await drag(page, leftOf(await readShape(page, 'A')), {
 				x: leftOf(await readShape(page, 'A')).x + 150,
 				y: 200,
@@ -132,9 +133,9 @@ const UNFIX_SHAPES: Session = {
 		await drag(page, { x: 534, y: 430 }, { x: 560, y: 430 })
 		await drag(page, { x: 560, y: 430 }, { x: 900, y: 430 })
 		// With the member rule off the same resize overlaps the Base; then it is on again.
-		await page.getByTestId('member-resize-switch').click()
+		await pressBehaviorSwitch(page, 'member-resize-switch')
 		await drag(page, { x: 733, y: 430 }, { x: 790, y: 430 })
-		await page.getByTestId('member-resize-switch').click()
+		await pressBehaviorSwitch(page, 'member-resize-switch')
 		await undo(page)
 		await undo(page)
 		await redo(page)

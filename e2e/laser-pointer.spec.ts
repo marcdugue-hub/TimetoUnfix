@@ -11,6 +11,7 @@ import {
 	openEditor,
 	part,
 	postIt,
+	pressBehaviorSwitch,
 	pressedTools,
 	readCamera,
 	readDocument,
@@ -436,7 +437,7 @@ test.describe('A press on a control leaves the mode and still acts', () => {
 		})
 		await expect(part(page, 'C', 'surface')).toHaveAttribute('filter', 'url(#shape-shadow)')
 		await turnOn(page)
-		await page.getByTestId('shadows-switch').click()
+		await pressBehaviorSwitch(page, 'shadows-switch')
 		expect((await laser(page)).on).toBe(false)
 		await expect(page.getByTestId('shadows-switch')).toHaveAttribute('aria-checked', 'false')
 		await expect(part(page, 'C', 'surface')).not.toHaveAttribute('filter', 'url(#shape-shadow)')
