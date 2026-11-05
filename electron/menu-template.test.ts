@@ -32,6 +32,9 @@ describe('The application menu', () => {
 			recent: [],
 			openRecent: () => {},
 			clearRecent: () => {},
+			language: 'en',
+			chooseLanguage: () => {},
+			hasWindow: true,
 			...o,
 		})
 
@@ -150,7 +153,94 @@ describe('The application menu', () => {
 	it('has the developer tools entry in an unpackaged app only', () => {
 		expect(byId(build({ packaged: false })).get('devtools')?.role).toBe('toggleDevTools')
 		expect(byId(build({ packaged: true })).has('devtools')).toBe(false)
-		expect(topLabels(build({ packaged: true }))).not.toContain('View')
+	})
+})
+
+describe('The View menu holds a Language submenu', () => {
+	const build = (o: Partial<Parameters<typeof menuTemplate>[0]> = {}) =>
+		menuTemplate({
+			labels: LABELS.en,
+			platform: 'linux',
+			packaged: false,
+			appName: APP_TITLE,
+			send: () => {},
+			recent: [],
+			openRecent: () => {},
+			clearRecent: () => {},
+			language: 'en',
+			chooseLanguage: () => {},
+			hasWindow: true,
+			...o,
+		})
+	const viewOf = (items: readonly MenuItem[]) => {
+		const view = items.find((i) => i.id === 'view')
+		return Array.isArray(view?.submenu) ? view.submenu : []
+	}
+	const languageSubmenu = (items: readonly MenuItem[]) => {
+		const entry = viewOf(items).find((i) => i.id === 'language')
+		return Array.isArray(entry?.submenu) ? entry.submenu : []
+	}
+
+	it('› The View menu exists in a packaged application', () => {
+		const items = build({ packaged: true })
+		expect(topLabels(items)).toEqual(['File', 'Edit', 'View', 'Window', 'Help'])
+		const view = viewOf(items)
+		expect(view[0]?.id).toBe('language')
+		expect(view[0]?.label).toBe('Language')
+		expect(Array.isArray(view[0]?.submenu)).toBe(true)
+		expect(view.some((i) => i.role === 'toggleDevTools')).toBe(false)
+		expect(byId(items).has('devtools')).toBe(false)
+	})
+
+	it('› The developer tools stay in the unpackaged View menu', () => {
+		const view = viewOf(build({ packaged: false }))
+		expect(view.map((i) => i.id ?? i.type)).toEqual(['language', 'separator', 'devtools'])
+		expect(view[2]?.role).toBe('toggleDevTools')
+	})
+
+	it('› The View menu holds two radio items and checks the current one', () => {
+		for (const [language, other] of [
+			['fr', 'en'],
+			['en', 'fr'],
+		] as const) {
+			const submenu = languageSubmenu(build({ labels: LABELS[language], language }))
+			expect(submenu.map((i) => i.id)).toEqual(['language-en', 'language-fr'])
+			for (const item of submenu) expect(item.type).toBe('radio')
+			const items = byId(build({ labels: LABELS[language], language }))
+			expect(items.get(`language-${language}`)?.checked).toBe(true)
+			expect(items.get(`language-${other}`)?.checked).toBe(false)
+		}
+		const french = build({ labels: LABELS.fr, language: 'fr' })
+		expect(topLabels(french)).toEqual(['Fichier', 'Édition', 'Affichage', 'Fenêtre', 'Aide'])
+		expect(viewOf(french)[0]?.label).toBe('Langue')
+	})
+
+	it('› The items carry their own names', () => {
+		for (const labels of [LABELS.en, LABELS.fr]) {
+			const items = byId(build({ labels }))
+			expect(items.get('language-en')?.label).toBe('English')
+			expect(items.get('language-fr')?.label).toBe('Français')
+		}
+	})
+
+	it('enables the two items while a window exists and disables them otherwise', () => {
+		for (const hasWindow of [true, false]) {
+			const items = byId(build({ hasWindow }))
+			expect(items.get('language-en')?.enabled, String(hasWindow)).toBe(hasWindow)
+			expect(items.get('language-fr')?.enabled, String(hasWindow)).toBe(hasWindow)
+		}
+	})
+
+	it('asks for the language of the item that was clicked, from the window of the click', () => {
+		const chosen: unknown[][] = []
+		const items = byId(build({ chooseLanguage: (...args) => chosen.push(args) }))
+		const win = { webContents: {} }
+		items.get('language-fr')?.click?.({} as never, win as never, {} as never)
+		items.get('language-en')?.click?.({} as never, undefined, {} as never)
+		expect(chosen).toEqual([
+			['fr', win],
+			['en', undefined],
+		])
 	})
 })
 
