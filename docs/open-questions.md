@@ -151,7 +151,7 @@ Seeds for `/openspec-explore`. Decisions already taken are in `docs/decisions/`;
 
 ## Answered by the electron shell (`docs/decisions/0018-desktop-host-and-file-in-place.md`)
 
-- Menu commands reach the page as key presses; no `gateway.command` channel (the preload channel was removed, it returns with the first command that has no key). Answered by 0058: the language entry of the View menu is that command, carried by a closed typed channel (`HostAdapter.onCommand`, `BoardGateway.command`).
+- Menu commands reach the page as key presses; no `gateway.command` channel (the preload channel was removed, it returns with the first command that has no key). Answered by 0059: the language entry of the View menu is that command, carried by a closed typed channel (`HostAdapter.onCommand`, `BoardGateway.command`).
 - Save and Save As in place: the shell keeps the file of each window and the page holds an opaque reference; the menu and the page follow the host locale, the menu from two small tables in `electron/`.
 
 ## New questions from the electron shell
