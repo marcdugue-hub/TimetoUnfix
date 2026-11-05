@@ -63,6 +63,7 @@ export const en = {
 	'kind.avatar': 'Avatar',
 	'kind.avatarSlightlySmiling': 'Slightly smiling avatar',
 	'kind.avatarSmiling': 'Smiling avatar',
+	'kind.avatarRobot': 'Robot avatar',
 	'kind.avatarLead': 'Lead avatar',
 	'kind.starMaintenance': 'Maintenance star',
 	'kind.starImprovement': 'Improvement star',

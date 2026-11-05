@@ -82,7 +82,7 @@ Alternative rejected: keep `avatarSmiling` live and replace another tile. The ow
 
 The grid keeps `SubPalette` and gets a `tablist` row above it: two buttons with `role="tab"` and `aria-selected`, the face grid below as the `tabpanel`. State is local to the toolbar: `tab`, initialised from `faceGroup(session.face)` each time the palette opens, so that choosing a face and reopening shows the tab of the new face. Pressing a tab only sets `tab`: it sends nothing to the gateway, so there is no history entry and no change of the document.
 
-Both tabs use the same 10-column grid of 32 px, so the width of the palette does not change between tabs; only its height does (13 faces make 2 rows, 124 make 13). `data-testid`s: `avatar-face-palette` (unchanged), `avatar-face-tab-people`, `avatar-face-tab-ai`, `avatar-face-<stem>` (unchanged, now also for robots).
+Both tabs use the same 10-column grid of 32 px, so the width of the palette does not change between tabs; only its height does (13 faces make 2 rows, 124 make 13). `data-testid`s: `avatar-face-palette` (unchanged), `avatar-tab-people`, `avatar-tab-ai`, `avatar-face-<stem>` (unchanged, now also for robots).
 
 ### D6: Names and the unit test
 

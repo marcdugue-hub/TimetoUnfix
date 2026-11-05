@@ -902,6 +902,21 @@ const fn avatar(
     }
 }
 
+/// An avatar kind kept for the files written before it was replaced in the palette: the same row
+/// as a live avatar, with no tile (`robot-avatars`, design D3).
+const fn legacy_avatar(
+    key: &'static str,
+    name_key: &'static str,
+    default_face: &'static str,
+) -> ShapeDef {
+    let live = avatar(key, name_key, default_face, false);
+    ShapeDef {
+        in_palette: false,
+        legacy: true,
+        ..live
+    }
+}
+
 /// An Investment Horizon star: an 8-point star filled with the colour of its horizon, outlined in
 /// black, with its letter in white (A1, `unfix/02-lire-le-schema.md`). The size, the minimum and
 /// the rank are editor choices where the norm is silent (investment-stars, design D1 and D8). The
@@ -1273,9 +1288,10 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         unique: false,
         image: None,
     },
-    // A person: a smiley on a disc, a member of a Base like a Crew, in front of the Crews. The four
+    // A person: a face on a disc, a member of a Base like a Crew, in front of the Crews. The four
     // kinds of `palette-reorg` (design D7) differ only by the face and the role they start from;
-    // the first keeps the key `avatar`, so an old file opens as the first Member.
+    // the first keeps the key `avatar`, so an old file opens as the first Member. The third is the
+    // Robot avatar (`robot-avatars`, design D3).
     avatar("avatar", "kind.avatar", "grinning-face", false),
     avatar(
         "avatarSlightlySmiling",
@@ -1283,13 +1299,17 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         "slightly-smiling-face",
         false,
     ),
-    avatar("avatarSmiling", "kind.avatarSmiling", "smiling-face", false),
+    avatar("avatarRobot", "kind.avatarRobot", "robot-01", false),
     avatar(
         "avatarLead",
         "kind.avatarLead",
         "smiling-face-with-smiling-eyes",
         true,
     ),
+    // The old third avatar tile, the Smiling avatar: kept as a row so that a file written before
+    // the Robot avatar still opens, as the old `turf` row is. It is legacy: no tile
+    // (`robot-avatars`, design D3).
+    legacy_avatar("avatarSmiling", "kind.avatarSmiling", "smiling-face"),
     // The four Investment Horizon stars, from horizon 0 to horizon 3 (A1): the letters are those of
     // the current cards, fixed whatever the language. They share the rank of the avatars (L8).
     star(
