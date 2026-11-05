@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test'
 import {
-	applyLanguage,
 	applyProperties,
 	armTool,
 	base,
 	buildTtufx,
+	chooseLanguage,
 	click,
 	drag,
 	fillProperties,
@@ -458,13 +458,13 @@ test.describe('The Properties dialog sets the language of the document', () => {
 		await applyProperties(page)
 		await expect(page.locator('html')).toHaveAttribute('lang', 'fr')
 		await expect(propertiesButton(page)).toHaveAccessibleName('Propriétés')
-		await applyLanguage(page, 'en')
+		await chooseLanguage(page, 'en')
 		await expect(page.locator('html')).toHaveAttribute('lang', 'en')
 		await expect(propertiesButton(page)).toHaveAccessibleName('Properties')
 	})
 
 	test('The dialog opens again in the new language', async ({ page }) => {
-		await applyLanguage(page, 'fr')
+		await chooseLanguage(page, 'fr')
 		await openProperties(page)
 		await expect(propertiesDialog(page)).toHaveAccessibleName('Propriétés')
 		await expect(propertiesLanguage(page)).toHaveValue('fr')
@@ -526,7 +526,7 @@ test.describe('The Properties dialog sets the language of the document', () => {
 		const before = await readDocument(page)
 		const camera = await readCamera(page)
 		const history = await readHistory(page)
-		await applyLanguage(page, 'fr')
+		await chooseLanguage(page, 'fr')
 		expect(await selectedIds(page)).toEqual(['P'])
 		expect(await pressedTools(page)).toEqual(['crewBar'])
 		expect(await readCamera(page)).toEqual(camera)
@@ -544,7 +544,7 @@ test.describe('The Properties dialog sets the language of the document', () => {
 		expect(await page.title()).toBe('TimeToUnfix')
 		const history = await readHistory(page)
 		expect(history).toEqual({ undo: 1, redo: 0 })
-		await applyLanguage(page, 'fr')
+		await chooseLanguage(page, 'fr')
 		// The same history, and the Apply marked the document modified.
 		expect(await readHistory(page)).toEqual(history)
 		expect(await page.title()).toBe('• TimeToUnfix')

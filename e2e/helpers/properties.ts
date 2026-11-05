@@ -79,11 +79,12 @@ export async function setProperties(
 }
 
 /**
- * Changes the language of the document the way the web build offers it: opens the Properties
- * dialog, chooses the language in its selector, presses Apply and waits until the dialog is
- * closed. One gesture of the user.
+ * Changes the language of the document the way every build offers it (change `language-menu`): opens
+ * the Properties dialog, chooses the language in its selector, presses Apply and waits until the
+ * dialog is closed. One gesture of the user. The desktop app also has the View menu
+ * (`chooseMenuItem(app, 'language-fr')`).
  */
-export async function applyLanguage(page: Page, code: 'en' | 'fr'): Promise<void> {
+export async function chooseLanguage(page: Page, code: 'en' | 'fr'): Promise<void> {
 	await openProperties(page)
 	await propertiesLanguage(page).selectOption(code)
 	await applyProperties(page)

@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import type { Shape } from '../src/core-pkg/board'
 import {
+	chooseLanguage,
 	click,
 	dragShapeBy,
 	editingId,
@@ -367,8 +368,7 @@ test.describe('Selecting one Base shows its toolbar', () => {
 		await seed(page, { shapes: [shaped('A', 100, 100, 64, 64)] })
 		await selectBase(page)
 		await expect(page.getByTestId('base-marker')).toHaveAccessibleName('Enlarge')
-		await page.getByTestId('language-button').click()
-		await page.getByTestId('language-option-fr').click()
+		await chooseLanguage(page, 'fr')
 		await expect(page.getByTestId('base-marker')).toHaveAccessibleName('Agrandir')
 	})
 

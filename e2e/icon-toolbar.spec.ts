@@ -4,10 +4,12 @@ import {
 	bar,
 	base,
 	buildTtufx,
+	chooseLanguage as chooseLanguageByCode,
 	click,
 	drag,
 	editingId,
 	editorText,
+	installHostCommands,
 	moveTo,
 	openEditor,
 	openFile,
@@ -25,6 +27,7 @@ import {
 	saveFile,
 	seed,
 	selectedIds,
+	sendLanguageCommand,
 	toScreen,
 } from './helpers'
 
@@ -113,9 +116,9 @@ async function buttonsOf(group: Locator) {
 	)
 }
 
+/** Changes the language through the Properties dialog (the one entry every build has). */
 async function chooseLanguage(page: Page, name: string): Promise<void> {
-	await languageButton(page).click()
-	await page.getByRole('menuitemradio', { name }).click()
+	await chooseLanguageByCode(page, name === 'English' ? 'en' : 'fr')
 }
 
 /** What a switch looks like: its drawing, with no word. */
@@ -1116,6 +1119,9 @@ test.describe('The toolbar commands keep their behavior', () => {
 	})
 
 	test('Switching the language keeps an open text open', async ({ page }) => {
+		// The command of the View menu: a modal Properties dialog would close the open text.
+		await installHostCommands(page)
+		await openEditor(page)
 		await seed(page, {
 			shapes: [
 				base('A', 100, 100),
@@ -1134,7 +1140,7 @@ test.describe('The toolbar commands keep their behavior', () => {
 		const at = await toScreen(page, { x: 200, y: 200 })
 		await page.mouse.dblclick(at.x, at.y)
 		expect(await editingId(page)).toBe('C')
-		await chooseLanguage(page, 'Français')
+		await sendLanguageCommand(page, 'fr')
 		expect(await editingId(page)).toBe('C')
 		expect(await editorText(page)).toBe('Team')
 	})

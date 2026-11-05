@@ -290,8 +290,7 @@ test.describe('The export is named in both languages', () => {
 	test('The desktop menu entry and the native dialog follow the window', async ({ start }) => {
 		const s = await start()
 		await seed(s.page, { shapes: [bar('A', undefined, 100, 200, 300, 44)] })
-		await s.page.getByTestId('language-button').click()
-		await s.page.getByRole('menuitemradio', { name: 'Français' }).click()
+		await chooseMenuItem(s.app, 'language-fr')
 		await focusWindow(s.app, s.page)
 		await expect
 			.poll(async () => (await menuItems(s.app)).find((item) => item.id === 'export')?.label)

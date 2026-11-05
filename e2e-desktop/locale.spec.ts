@@ -1,5 +1,5 @@
 import { rm } from 'node:fs/promises'
-import type { ElectronApplication, Page } from '@playwright/test'
+import type { ElectronApplication } from '@playwright/test'
 import { base, dragShapeBy, readDocument, readHistory, readShapes } from '../e2e/helpers'
 import { chooseMenuItem, focusWindow, menuItems, recentMenu } from './helpers/menu'
 import {
@@ -49,12 +49,6 @@ async function expectMenu(
 	await expect.poll(() => labels(app)).toEqual(expected)
 }
 
-/** Chooses a language with the language control of a page, as the user does. */
-async function chooseLanguageIn(page: Page, name: 'English' | 'Français'): Promise<void> {
-	await page.getByTestId('language-button').click()
-	await page.getByRole('menuitemradio', { name }).click()
-}
-
 test.describe('The menu follows the language of the document of the focused window', () => {
 	test('A French host gives a French menu and page', async ({ start }) => {
 		const s = await start({ lang: 'fr' })
@@ -91,7 +85,7 @@ test.describe('The menu follows the language of the document of the focused wind
 	test('Desktop: the menu follows the language of the document', async ({ start }) => {
 		const s = await start({ lang: 'fr' })
 		const windows = s.app.windows().length
-		await chooseLanguageIn(s.page, 'English')
+		await chooseMenuItem(s.app, 'language-en')
 		expect((await readDocument(s.page)).language).toBe('en')
 		await expectMenu(s.app, ENGLISH)
 		await expect(s.page.getByTestId('open-button')).toHaveAttribute('aria-label', 'Open')
@@ -121,7 +115,7 @@ test.describe('The menu follows the language of the document of the focused wind
 		await expect((await readDocument(s.page)).language).toBeUndefined()
 		await expectMenu(s.app, FRENCH)
 		// Choosing French records it, and the menu stays French.
-		await chooseLanguageIn(s.page, 'Français')
+		await chooseMenuItem(s.app, 'language-fr')
 		expect((await readDocument(s.page)).language).toBe('fr')
 		await expectMenu(s.app, FRENCH)
 	})
@@ -180,7 +174,7 @@ test.describe('The dialogs of the shell speak the language of the window', () =>
 
 	test('The question follows the language of the document', async ({ start }) => {
 		const s = await start({ lang: 'fr' })
-		await chooseLanguageIn(s.page, 'English')
+		await chooseMenuItem(s.app, 'language-en')
 		await modifyWindow(s.page)
 		await closeWindow(s.app, s.page)
 
@@ -278,7 +272,7 @@ test.describe('The Open Recent menu speaks the language of the window', () => {
 			;(window as unknown as { __noReload?: boolean }).__noReload = true
 		})
 
-		await chooseLanguageIn(s.page, 'English')
+		await chooseMenuItem(s.app, 'language-en')
 
 		await expect.poll(() => recentWords(s.app)).toEqual(RECENT_ENGLISH)
 		expect((await readDocument(s.page)).language).toBe('en')
@@ -292,7 +286,7 @@ test.describe('The Open Recent menu speaks the language of the window', () => {
 		// An English host, so that the French words can only come from the document of the window.
 		const s = await start({ lang: 'en-US' })
 		// The window that stays records French, and holds no file of its own.
-		await chooseLanguageIn(s.page, 'Français')
+		await chooseMenuItem(s.app, 'language-fr')
 		expect((await readDocument(s.page)).language).toBe('fr')
 		const french = await writeDoc(s.dialogs.dir, 'french.ttufx', {
 			document: { shapes: [base('A', 100, 100)] },
@@ -322,7 +316,7 @@ test.describe('The Open Recent menu speaks the language of the window', () => {
 	}) => {
 		// A French host, so that the English words can only come from the document of the window.
 		const s = await start({ lang: 'fr' })
-		await chooseLanguageIn(s.page, 'English')
+		await chooseMenuItem(s.app, 'language-en')
 		expect((await readDocument(s.page)).language).toBe('en')
 		const english = await writeDoc(s.dialogs.dir, 'english.ttufx', {
 			document: { shapes: [base('A', 100, 100)] },
