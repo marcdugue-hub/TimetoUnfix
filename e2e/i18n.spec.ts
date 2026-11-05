@@ -2117,5 +2117,23 @@ test.describe('The language entries are named in both languages', () => {
 			await expect(label.locator('.properties-label')).toHaveText('Language')
 			await expect(page.getByLabel('Language', { exact: true })).toHaveCount(1)
 		})
+
+		test('The names do not enter the document', async ({ page }) => {
+			await openEditor(page)
+			await applyLanguage(page, 'fr')
+			const french = readTtufx((await saveFile(page)).bytes)
+			expect(french.document.language).toBe('fr')
+			await applyLanguage(page, 'en')
+			const english = readTtufx((await saveFile(page)).bytes)
+			expect(english.document.language).toBe('en')
+			for (const file of [french, english]) {
+				// The language code is the only trace of the language in the two JSON files.
+				const text = JSON.stringify({ document: file.document, manifest: file.manifest })
+				expect(text).not.toContain('English')
+				expect(text).not.toContain('Français')
+				expect(text).not.toContain('Langue')
+				expect(Object.keys(file.manifest)).not.toContain('language')
+			}
+		})
 	})
 })
