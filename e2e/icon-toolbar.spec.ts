@@ -460,7 +460,10 @@ test.describe('The top bar holds a File group and a Display group', () => {
 		// (design D9). Change `image-import`: one more button, it moves from 580 to 620 (design D11).
 		// Change `palette-order`: the File group has six buttons, so the bar fits on one row from 605
 		// pixels (12 + 226 + 8 + 347 + 12, measured) and the window is 620 pixels wide (it was 660).
-		await page.setViewportSize({ width: 620, height: 360 })
+		// Change `top-bar-tidy`: Help joins the File group (262 pixels) and the Display group is one
+		// 46-pixel button, so the bar fits on one row from 340 pixels (12 + 262 + 8 + 46 + 12,
+		// measured) and the window is 360 pixels wide (design D7).
+		await page.setViewportSize({ width: 360, height: 360 })
 		const file = await fileGroup(page).boundingBox()
 		const display = await displayGroup(page).boundingBox()
 		if (!file || !display) throw new Error('the bar is not drawn')
@@ -469,7 +472,7 @@ test.describe('The top bar holds a File group and a Display group', () => {
 		expect(display.x).toBeGreaterThanOrEqual(file.x + file.width)
 		for (const box of [file, display]) {
 			expect(box.x).toBeGreaterThanOrEqual(0)
-			expect(box.x + box.width).toBeLessThanOrEqual(620)
+			expect(box.x + box.width).toBeLessThanOrEqual(360)
 			expect(box.y).toBeGreaterThanOrEqual(0)
 		}
 		for (const group of [fileGroup(page), displayGroup(page)]) {
@@ -479,15 +482,16 @@ test.describe('The top bar holds a File group and a Display group', () => {
 				const box = await button.boundingBox()
 				if (!box) throw new Error('a button of the bar is not drawn')
 				expect(box.x).toBeGreaterThanOrEqual(0)
-				expect(box.x + box.width).toBeLessThanOrEqual(620)
+				expect(box.x + box.width).toBeLessThanOrEqual(360)
 			}
 		}
 	})
 
 	test('The Display group wraps under the File group', async ({ page }) => {
 		// Change `document-properties`: 500 by 360, the width where the one row no longer fits
-		// (design D8); the wrap itself is what the scenario pins.
-		await page.setViewportSize({ width: 500, height: 360 })
+		// (design D8); the wrap itself is what the scenario pins. Change `top-bar-tidy`: the one row
+		// needs 340 pixels, so the wrap is pinned at 320 by 360 (design D7).
+		await page.setViewportSize({ width: 320, height: 360 })
 		const file = await fileGroup(page).boundingBox()
 		const display = await displayGroup(page).boundingBox()
 		const palette = await page.getByTestId('palette').boundingBox()
@@ -497,7 +501,7 @@ test.describe('The top bar holds a File group and a Display group', () => {
 		expect(display.x).toBeCloseTo(file.x, 0)
 		for (const box of [file, display]) {
 			expect(box.x).toBeGreaterThanOrEqual(0)
-			expect(box.x + box.width).toBeLessThanOrEqual(500)
+			expect(box.x + box.width).toBeLessThanOrEqual(320)
 		}
 		for (const group of [fileGroup(page), displayGroup(page)]) {
 			// The shown buttons; the folded panel is hidden (change `top-bar-tidy`).
@@ -506,13 +510,68 @@ test.describe('The top bar holds a File group and a Display group', () => {
 				const box = await button.boundingBox()
 				if (!box) throw new Error('a button of the bar is not drawn')
 				expect(box.x).toBeGreaterThanOrEqual(0)
-				expect(box.x + box.width).toBeLessThanOrEqual(500)
+				expect(box.x + box.width).toBeLessThanOrEqual(320)
 			}
 		}
 		// The palette starts below both groups: no tile is covered.
 		expect(palette.y).toBeGreaterThanOrEqual(
 			Math.max(file.y + file.height, display.y + display.height),
 		)
+	})
+
+	test('The unfolded panel stays whole in a narrow window', async ({ page }) => {
+		await page.setViewportSize({ width: 320, height: 360 })
+		const boxes = async () => ({
+			file: await fileGroup(page).boundingBox(),
+			display: await displayGroup(page).boundingBox(),
+			palette: await page.getByTestId('palette').boundingBox(),
+		})
+		const before = await boxes()
+		await openBehaviorPanel(page)
+		await expect(behaviorPanel(page)).toBeVisible()
+		const panel = await behaviorPanel(page).boundingBox()
+		if (!panel) throw new Error('the panel is not drawn')
+		expect(panel.x).toBeGreaterThanOrEqual(0)
+		expect(panel.x + panel.width).toBeLessThanOrEqual(320)
+		expect(panel.y + panel.height).toBeLessThanOrEqual(360)
+		// None of the seven switches is cut or hidden.
+		const switches = await behaviorPanel(page).getByRole('switch').all()
+		expect(switches).toHaveLength(7)
+		for (const s of switches) {
+			await expect(s).toBeVisible()
+			const box = await s.boundingBox()
+			if (!box) throw new Error('a switch is not drawn')
+			expect(box.x).toBeGreaterThanOrEqual(0)
+			expect(box.x + box.width).toBeLessThanOrEqual(320)
+		}
+		// The bar and the palette are where they were with the panel folded.
+		expect(await boxes()).toEqual(before)
+	})
+
+	test('The panel moves nothing', async ({ page }) => {
+		const boxes = async () => ({
+			file: await fileGroup(page).boundingBox(),
+			display: await displayGroup(page).boundingBox(),
+			palette: await page.getByTestId('palette').boundingBox(),
+		})
+		const folded = await boxes()
+		await openBehaviorPanel(page)
+		await expect(behaviorPanel(page)).toBeVisible()
+		// During: the panel is one row of seven switches, drawn inside the page.
+		expect(await boxes()).toEqual(folded)
+		const panel = await behaviorPanel(page).boundingBox()
+		const view = page.viewportSize()
+		if (!panel || !view) throw new Error('the panel is not drawn')
+		expect(panel.x).toBeGreaterThanOrEqual(0)
+		expect(panel.x + panel.width).toBeLessThanOrEqual(view.width)
+		expect(panel.y + panel.height).toBeLessThanOrEqual(view.height)
+		const ys = await behaviorPanel(page)
+			.getByRole('switch')
+			.evaluateAll((nodes) => nodes.map((n) => Math.round(n.getBoundingClientRect().y)))
+		expect(new Set(ys).size).toBe(1)
+		await page.keyboard.press('Escape')
+		await expect(behaviorPanel(page)).toBeHidden()
+		expect(await boxes()).toEqual(folded)
 	})
 
 	test('The keyboard path crosses both groups', async ({ page }) => {
