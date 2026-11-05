@@ -417,7 +417,7 @@ test.describe('The window title shows the title of the document', () => {
 	})
 })
 
-test.describe('The Properties dialog sets the language of the document', () => {
+test.describe('The Properties dialog sets the language of a document that starts in English', () => {
 	test('The selector offers the two languages', async ({ page }) => {
 		await openProperties(page)
 		const selector = propertiesLanguage(page)
@@ -557,10 +557,10 @@ test.describe('The Properties dialog sets the language of the document', () => {
 	test.describe('with a French locale', () => {
 		test.use({ locale: 'fr-FR' })
 
-		test('A window without a language shows the host language', async ({ page }) => {
+		test('A window without a language shows English', async ({ page }) => {
 			await openProperties(page)
-			await expect(propertiesLanguage(page)).toHaveValue('fr')
-			await expect(propertiesLanguage(page).locator('option:checked')).toHaveText('Français')
+			await expect(propertiesLanguage(page)).toHaveValue('en')
+			await expect(propertiesLanguage(page).locator('option:checked')).toHaveText('English')
 			expect((await readDocument(page)).language).toBeUndefined()
 		})
 	})
