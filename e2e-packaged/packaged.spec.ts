@@ -222,9 +222,14 @@ test.describe('The package carries the official cards', () => {
 	})
 
 	test('A French document adds a French card in the packaged app', async () => {
+		// A French host: the host chooses nothing, the user chooses Français in the Properties dialog.
 		const { app, page } = await launchPackaged({ lang: 'fr-FR' })
 		try {
 			await editorReady(page)
+			await page.getByTestId('properties-button').click()
+			await page.getByTestId('properties-language').selectOption('fr')
+			await page.getByTestId('properties-apply').click()
+			await expect(page.getByTestId('properties-dialog')).toBeHidden()
 			await page.getByTestId('palette-cards').click()
 			const thumb = page.getByTestId('card-crew-types-001')
 			await expect(thumb.locator('img')).toHaveAttribute('src', /.+/)
