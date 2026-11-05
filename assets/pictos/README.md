@@ -66,6 +66,7 @@ redistributed in this repository.
 | `ui-snap-off.svg` | Snap switch, off | `magnet with a slash` | TimeToUnfix, after Lucide | MIT |
 | `ui-guides-on.svg` | Alignment guides switch, on | `original drawing` | TimeToUnfix | MIT |
 | `ui-guides-off.svg` | Alignment guides switch, off | `original drawing` | TimeToUnfix | MIT |
+| `ui-behavior-settings.svg` | Settings button of the Display group, which unfolds the behavior switches | `magnet` + `wrench` | TimeToUnfix, after Lucide 1.55.0 | MIT |
 | `ui-legend.svg` | Legend button of the Notes group | `list` | Lucide 1.55.0 | ISC |
 | `ui-cards.svg` | Cards button of the Notes group | `layout-grid` | Lucide 1.55.0 | ISC |
 | `ui-help.svg` | Help button of the Display group | `circle-help` | Lucide 1.55.0 | ISC |

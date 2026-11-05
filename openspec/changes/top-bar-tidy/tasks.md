@@ -13,8 +13,8 @@ Strict TDD (AGENTS.md, Workflow): each "Write the failing test" task ends with a
 
 ## 3. Pictogram (requirement: The Display group is one button that unfolds a panel of the behavior settings)
 
-- [ ] 3.1 Write the failing Vitest `src/app/icons/icons.test.ts` case "the interface pictograms include ui-behavior-settings and its file exists with a row in assets/pictos/README.md" (command `npx vitest run src/app/icons/icons.test.ts`; expected failure: the key is missing from `UI_ICON_KEYS` and no file `assets/pictos/ui-behavior-settings.svg`).
-- [ ] 3.2 Implement: draw `assets/pictos/ui-behavior-settings.svg` (Lucide `magnet` and `wrench` in one 24 x 24 box, `currentColor`, design D8), add the key to `src/app/icons/keys.ts`, and add its row to `assets/pictos/README.md` (upstream `magnet` + `wrench`, "Lucide 1.55.0, modified", license ISC for the parts and MIT for the combination, as the snap-off row does). Check `assets/README.md` for a credits line to extend. Run the Vitest file (expected: green).
+- [x] 3.1 Write the failing Vitest `src/app/icons/icons.test.ts` case "the interface pictograms include ui-behavior-settings and its file exists with a row in assets/pictos/README.md" (command `npx vitest run src/app/icons/icons.test.ts`; expected failure: the key is missing from `UI_ICON_KEYS` and no file `assets/pictos/ui-behavior-settings.svg`).
+- [x] 3.2 Implement: draw `assets/pictos/ui-behavior-settings.svg` (Lucide `magnet` and `wrench` in one 24 x 24 box, `currentColor`, design D8), add the key to `src/app/icons/keys.ts`, and add its row to `assets/pictos/README.md` (upstream `magnet` + `wrench`, "Lucide 1.55.0, modified", license ISC for the parts and MIT for the combination, as the snap-off row does). Check `assets/README.md` for a credits line to extend. Run the Vitest file (expected: green).
 
 ## 4. The two command lists (requirement: The top bar holds a File group and a Display group)
 
