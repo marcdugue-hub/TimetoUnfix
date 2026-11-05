@@ -30,7 +30,7 @@ import init, {
 } from '../../core-pkg/board'
 import type { HostAdapter, HostCommand, HostFile, HostImage, SaveMode } from '../../host'
 import { readImageFiles } from '../../host/read-images'
-import { detectLanguage, isLanguage, type Language } from '../../i18n'
+import { DEFAULT_LANGUAGE, isLanguage, type Language } from '../../i18n'
 import type { Card, Deck } from '../cards/catalog'
 import { boxOfParts, buildExport, TooLargeError } from '../export/build'
 import { type Choices, initialChoices, shouldRecord } from '../export/choices'
@@ -390,9 +390,9 @@ export class BoardGateway {
 		private readonly host: HostAdapter,
 		layout: TextLayout,
 	) {
-		// The first paint of a page, before the board is loaded, is in the language of the host,
-		// as it is today (design D3).
-		this.language = detectLanguage(host.locale())
+		// The first paint of a page, before the board is loaded, is in English: the language of a
+		// window is the one its document records, English when it records none (design D3).
+		this.language = DEFAULT_LANGUAGE
 		this.scene.setLanguage(this.language)
 		this.imageUrls = new ImageUrls(
 			(id) => {
@@ -1213,14 +1213,14 @@ export class BoardGateway {
 	}
 
 	/**
-	 * Reads the language of the document, resolves the language of the window against the locale
-	 * of the host, and gives the shell the **stored** language: a window whose document records
-	 * none must tell it "none", because the shell's fallback is the host locale too (design D3).
+	 * Reads the language of the document, resolves the language of the window (English when the
+	 * document records none), and gives the shell the **stored** language: a window whose document
+	 * records none must tell it "none", because the shell's fallback is English too (design D3).
 	 */
 	private readLanguage(): void {
 		const stored = this.board.language()
 		this.storedLanguage = isLanguage(stored) ? stored : null
-		this.language = this.storedLanguage ?? detectLanguage(this.host.locale())
+		this.language = this.storedLanguage ?? DEFAULT_LANGUAGE
 		this.scene.setLanguage(this.language)
 		this.host.setDocumentLanguage(this.storedLanguage)
 	}

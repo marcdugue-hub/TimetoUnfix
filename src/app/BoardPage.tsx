@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { DocumentProperties, ShapeDef, Stage } from '../core-pkg/board'
 import type { HostAdapter } from '../host'
-import { detectLanguage, type Key, type Language, translate } from '../i18n'
+import { DEFAULT_LANGUAGE, type Key, type Language, translate } from '../i18n'
 import { AvatarToolbar } from './AvatarToolbar'
 import { BadgeToolbar } from './BadgeToolbar'
 import { BaseToolbar } from './BaseToolbar'
@@ -76,9 +76,9 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	// The zoom of the camera, published by the gateway: the controls keep no copy of the camera.
 	const [zoom, setZoom] = useState(1)
 	// The language of the window is published by the gateway (spec `i18n`, design D3): it follows
-	// the document, and the host locale for a document that records none. The initial value is the
-	// host's, because the page renders before the board is loaded.
-	const [language, setLanguage] = useState<Language>(() => detectLanguage(host.locale()))
+	// the document, and is English for a document that records none. The initial value is English,
+	// because the page renders before the board is loaded.
+	const [language, setLanguage] = useState<Language>(DEFAULT_LANGUAGE)
 	const t = (key: Key) => translate(language, key)
 	// The Help dialog is page state too (change `help-dialog`, design D2 and D9): it never reaches
 	// the gateway, the document or the history.
