@@ -58,7 +58,7 @@ contextBridge.exposeInMainWorld(
 			ipcRenderer.invoke(CHANNELS.setDocumentModified, modified).catch(() => undefined)
 		},
 		// The language of the document, or nothing when it records none (the shell falls back to
-		// the locale of the host). A refused value changes nothing.
+		// English). A refused value changes nothing.
 		setDocumentLanguage: (language: unknown): void => {
 			ipcRenderer.invoke(CHANNELS.setDocumentLanguage, language).catch(() => undefined)
 		},

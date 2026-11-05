@@ -1,7 +1,6 @@
 import { readFile, stat } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import {
-	app,
 	BrowserWindow,
 	dialog,
 	type IpcMainInvokeEvent,
@@ -116,7 +115,7 @@ export function registerIpc(shellState: Shell): void {
 	handle(CHANNELS.openImages, async (event, ...args) => {
 		if (args.length > 0) refuse()
 		const win = BrowserWindow.fromWebContents(event.sender)
-		const labels = LABELS[menuLanguage(app.getLocale(), windows.languageOf(event.sender))]
+		const labels = LABELS[menuLanguage(windows.languageOf(event.sender))]
 		const options = {
 			title: labels.importImage,
 			filters: [{ name: labels.images, extensions: IMAGE_EXTENSIONS }],
@@ -157,7 +156,7 @@ export function registerIpc(shellState: Shell): void {
 		if (held) {
 			// The message speaks the language of the document of the window that asked (spec
 			// `i18n`, design D10): the shell remembers that language for the window.
-			const labels = LABELS[menuLanguage(app.getLocale(), windows.languageOf(event.sender))]
+			const labels = LABELS[menuLanguage(windows.languageOf(event.sender))]
 			const options = {
 				type: 'warning' as const,
 				message: labels.fileInUse,
@@ -191,7 +190,7 @@ export function registerIpc(shellState: Shell): void {
 		const file = parseExport(rawFile, rawFormat)
 		if (!file) refuse()
 		const win = BrowserWindow.fromWebContents(event.sender)
-		const labels = LABELS[menuLanguage(app.getLocale(), windows.languageOf(event.sender))]
+		const labels = LABELS[menuLanguage(windows.languageOf(event.sender))]
 		const current = windows.pathOf(event.sender)
 		const options = {
 			title: labels.export,
