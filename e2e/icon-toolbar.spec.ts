@@ -268,20 +268,36 @@ test.describe('The toolbar shows icons, not text', () => {
 	})
 
 	test('The Export button comes just after Import image', async ({ page }) => {
-		// The name of the scenario is historic: Export now follows Properties (change `palette-order`).
+		// The name of the scenario is historic: Export now follows Properties (change `palette-order`)
+		// and is immediately left of Help (change `top-bar-tidy`).
 		const ids = await toolbarButtons(page).evaluateAll((nodes) =>
 			nodes.map((n) => n.getAttribute('data-testid')),
 		)
 		const properties = ids.indexOf('properties-button')
 		expect(properties).toBeGreaterThan(0)
 		expect(ids[properties + 1]).toBe('export-button')
-		// The last button of the File group, then the first switch of the Display group.
-		expect(ids[properties + 2]).toBe('non-overlap-switch')
+		// Help follows it, the last button of the File group (change `top-bar-tidy`).
+		expect(ids[properties + 2]).toBe('help-button')
 		expect(((await page.getByTestId('export-button').textContent()) ?? '').trim()).toBe('')
 		await expect(page.getByTestId('export-button')).toHaveAttribute('aria-label', 'Export')
 		await expect(page.getByTestId('export-button').locator('svg')).toHaveCount(1)
 		await chooseLanguage(page, 'Français')
 		await expect(page.getByTestId('export-button')).toHaveAttribute('aria-label', 'Exporter')
+	})
+
+	test('The Help button comes just after Export', async ({ page }) => {
+		const ids = await fileGroup(page)
+			.locator('button')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
+		const exportAt = ids.indexOf('export-button')
+		expect(exportAt).toBeGreaterThan(0)
+		expect(ids[exportAt + 1]).toBe('help-button')
+		expect(ids).toHaveLength(exportAt + 2)
+		const help = fileGroup(page).getByTestId('help-button')
+		expect(((await help.textContent()) ?? '').trim()).toBe('')
+		await expect(help).toHaveAttribute('aria-label', 'Help')
+		await chooseLanguage(page, 'Français')
+		await expect(help).toHaveAttribute('aria-label', 'Aide')
 	})
 
 	test('A tooltip shows on the Save As button', async ({ page }) => {
@@ -332,39 +348,56 @@ test.describe('The toolbar shows icons, not text', () => {
 	})
 })
 
-test.describe('The top bar holds a File group and a Display group of switches', () => {
-	test('The File group holds New, Open and Save in order', async ({ page }) => {
-		// Change `export`: Export joins the File group after Import image.
+test.describe('The top bar holds a File group and a Display group', () => {
+	test('The File group holds its seven commands in order', async ({ page }) => {
+		// Change `export`: Export joins the File group after Import image. Change `top-bar-tidy`: Help
+		// closes the group, so it holds seven buttons.
 		const buttons = await buttonsOf(fileGroup(page))
 		// Change `document-properties`: Properties joins the File group after Save; change
 		// `save-as-button`: Save As sits between them. The named buttons keep their order and
 		// nothing else sits between them.
-		expect(buttons.map((b) => b.id)).toEqual([
+		const ids = [
 			'new-button',
 			'open-button',
 			'save-button',
 			'save-as-button',
 			'properties-button',
 			'export-button',
-		])
+			'help-button',
+		]
+		expect(buttons.map((b) => b.id)).toEqual(ids)
+		await expect(fileGroup(page).locator('button')).toHaveCount(7)
 		// Drawn from left to right, with no other command between them.
 		for (let i = 1; i < buttons.length; i++) {
 			expect(buttons[i]?.x ?? 0).toBeGreaterThan(buttons[i - 1]?.x ?? 0)
 		}
-		for (const id of [
-			'new-button',
-			'open-button',
-			'save-button',
-			'save-as-button',
-			'properties-button',
-			'export-button',
-		]) {
+		for (const id of ids) {
 			await expect(page.getByTestId(id), id).toBeVisible()
 		}
+		await expect(page.getByTestId('import-image-button')).toHaveCount(0)
 		await expect(fileGroup(page)).toHaveAccessibleName('File')
 	})
 
-	test('The Display group holds the seven switches and Help in order', async ({ page }) => {
+	test('Help is the last button of the File group', async ({ page }) => {
+		const buttons = await buttonsOf(fileGroup(page))
+		expect(buttons[buttons.length - 1]?.id).toBe('help-button')
+		const exportBox = await page.getByTestId('export-button').boundingBox()
+		const help = await fileGroup(page).getByTestId('help-button').boundingBox()
+		if (!exportBox || !help) throw new Error('the File group is not drawn')
+		// Immediately right of Export, and nothing of the group after it.
+		expect(help.x).toBeGreaterThan(exportBox.x + exportBox.width)
+		await expect(displayGroup(page).getByTestId('help-button')).toHaveCount(0)
+		// It still opens the dialog and gets the focus back on Escape.
+		await fileGroup(page).getByTestId('help-button').click()
+		await expect(page.getByTestId('help-dialog')).toBeVisible()
+		await page.keyboard.press('Escape')
+		await expect(page.getByTestId('help-dialog')).toBeHidden()
+		await expect(fileGroup(page).getByTestId('help-button')).toBeFocused()
+	})
+
+	test('The Display group holds the seven switches and no Help', async ({ page }) => {
+		// Interim form (change `top-bar-tidy`, step 5): Help has left for the File group; the
+		// switches fold behind one button in the next step.
 		const buttons = await buttonsOf(displayGroup(page))
 		expect(buttons.map((b) => b.id)).toEqual([
 			'non-overlap-switch',
@@ -374,13 +407,11 @@ test.describe('The top bar holds a File group and a Display group of switches', 
 			'grid-toggle',
 			'snap-toggle',
 			'guides-toggle',
-			// The Help command closes the group (change `help-dialog`).
-			'help-button',
 		])
 		for (let i = 1; i < buttons.length; i++) {
 			expect(buttons[i]?.x ?? 0).toBeGreaterThan(buttons[i - 1]?.x ?? 0)
 		}
-		await expect(displayGroup(page).locator('button')).toHaveCount(8)
+		await expect(displayGroup(page).locator('button')).toHaveCount(7)
 		await expect(displayGroup(page)).toHaveAccessibleName('Display')
 	})
 
@@ -392,17 +423,6 @@ test.describe('The top bar holds a File group and a Display group of switches', 
 			await expect(group.locator('[data-testid^="language"]')).toHaveCount(0)
 			await expect(group.getByRole('button', { name: /^(Language|Langue)$/ })).toHaveCount(0)
 		}
-	})
-
-	test('The Help button closes the Display group', async ({ page }) => {
-		const buttons = await buttonsOf(displayGroup(page))
-		expect(buttons[buttons.length - 1]?.id).toBe('help-button')
-		const guides = await guidesSwitch(page).boundingBox()
-		const help = await helpButton(page).boundingBox()
-		if (!guides || !help) throw new Error('the Display group is not drawn')
-		// Right of the guides switch, and nothing of the group after it.
-		expect(help.x).toBeGreaterThan(guides.x + guides.width)
-		await expect(displayGroup(page).locator('button')).toHaveCount(8)
 	})
 
 	test('The two groups sit in the top corners', async ({ page }) => {
@@ -491,28 +511,21 @@ test.describe('The top bar holds a File group and a Display group of switches', 
 			)
 		}
 		// Change `save-as-button`: Save As comes first, then Properties (change
-		// `document-properties`), Export and the seven switches, with no
-		// other control between them (change `palette-order`: Import image is in the palette).
+		// `document-properties`), Export, then Help, the last of the File group (change
+		// `top-bar-tidy`), with no other control between them. Interim form: the Display group
+		// still holds its row of switches until the settings button replaces it.
 		expect(reached).toEqual([
 			'save-as-button',
 			'properties-button',
 			'export-button',
+			'help-button',
 			'non-overlap-switch',
 			'member-resize-switch',
 			'scale-members-switch',
 			'shadows-switch',
 			'grid-toggle',
 			'snap-toggle',
-			'guides-toggle',
 		])
-	})
-
-	test('The keyboard path reaches the Help button', async ({ page }) => {
-		await guidesSwitch(page).focus()
-		await page.keyboard.press('Tab')
-		expect(
-			await page.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? 'nothing'),
-		).toBe('help-button')
 	})
 
 	test('The two groups are named in the language', async ({ browser }) => {
