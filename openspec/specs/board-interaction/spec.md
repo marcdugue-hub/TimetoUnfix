@@ -504,7 +504,7 @@ The system SHALL move the selected shapes with the arrow keys: one press of Arro
 
 #### Scenario: An arrow press with a menu open leaves the board alone
 
-- **WHEN** a Crew bar is selected, the user opens the language menu and presses ArrowDown
+- **WHEN** a Crew bar is selected, the user opens the zoom menu and presses ArrowDown
 - **THEN** the next entry of the menu has the focus and the Crew bar has not moved
 
 #### Scenario: An arrow press is canceled by the page
