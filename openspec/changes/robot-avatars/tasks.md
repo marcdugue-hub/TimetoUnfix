@@ -42,7 +42,7 @@ Strict TDD (AGENTS.md): for each group, write the test, run it and watch it fail
 
 ## 8. Final checks
 
-- [ ] 8.1 Run the full gate from the repository root and verify each is green: `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `npm run test:e2e` (all projects of the config on chromium). The `scripts/old-name.test.ts` guard and the layering tests (`src/layering.test.ts`, `crates/board-core/tests/layering.rs`) pass: the page still imports no value from `src/core-pkg` outside the gateway
+- [x] 8.1 Run the full gate from the repository root and verify each is green: `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `npm run test:e2e` (all projects of the config on chromium). The `scripts/old-name.test.ts` guard and the layering tests (`src/layering.test.ts`, `crates/board-core/tests/layering.rs`) pass: the page still imports no value from `src/core-pkg` outside the gateway
 - [x] 8.2 Measure the page bundle with `npm run build` (JavaScript size before and after, raw and gzip) and verify the growth is under the 0.5 MB limit of decision 0015; write the figures in the decision of 7.2
-- [ ] 8.3 Run the desktop smoke `npm run test:desktop` (after `npm run build`) and verify it passes: the robots are bundled in the page loaded on `app://` like the smileys
+- [x] 8.3 Run the desktop smoke `npm run test:desktop` (after `npm run build`) and verify it passes: the robots are bundled in the page loaded on `app://` like the smileys
 - [ ] 8.4 Open a pull request from `change/robot-avatars` with Conventional Commits history (`tdd-check.sh` and `red-check.sh` of `.agents/skills/opencode-batch/scripts/` pass on the branch), and verify CI is green before the merge
