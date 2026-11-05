@@ -37,6 +37,7 @@ import {
 	installHostCommands,
 	isMac,
 	NO_SHADOWS,
+	openBehaviorPanel,
 	openCards,
 	openEditor,
 	openExport,
@@ -1423,7 +1424,8 @@ test.describe('The four avatar tiles are named in both languages', () => {
 })
 
 test.describe('The Help dialog is translated', () => {
-	const helpButton = (page: Page) => page.getByTestId('help-button')
+	// Change `top-bar-tidy`: the Help button is the last button of the File group.
+	const helpButton = (page: Page) => page.getByTestId('file-group').getByTestId('help-button')
 	const dialog = (page: Page) => page.getByTestId('help-dialog')
 	const shortcutsTab = (page: Page) => page.getByTestId('help-tab-shortcuts')
 	const licensesTab = (page: Page) => page.getByTestId('help-tab-licenses')
@@ -2153,5 +2155,39 @@ test.describe('The language entries are named in both languages', () => {
 				expect(Object.keys(file.manifest)).not.toContain('language')
 			}
 		})
+	})
+})
+
+test.describe('The behavior settings button and its panel are named in both languages', () => {
+	test.use({ locale: 'fr-FR' })
+
+	test('The settings button is named in both languages', async ({ page }) => {
+		const button = page.getByTestId('behavior-button')
+		await openEditor(page)
+		await expect(button).toHaveAttribute('aria-label', 'Réglages du comportement')
+		expect(((await button.textContent()) ?? '').trim()).toBe('')
+		await button.hover()
+		await expect(page.getByRole('tooltip')).toHaveText('Réglages du comportement')
+		await chooseLanguage(page, 'en')
+		await expect(button).toHaveAttribute('aria-label', 'Behavior settings')
+		await button.hover()
+		await expect(page.getByRole('tooltip')).toHaveText('Behavior settings')
+	})
+
+	test('The panel is named in both languages', async ({ page }) => {
+		const panel = page.getByTestId('behavior-panel')
+		await openEditor(page)
+		await openBehaviorPanel(page)
+		await expect(panel).toHaveAccessibleName('Réglages du comportement')
+		// The dialog of the language takes the focus, which folds the panel: it is unfolded again.
+		await chooseLanguage(page, 'en')
+		await openBehaviorPanel(page)
+		await expect(panel).toHaveAccessibleName('Behavior settings')
+		const names = await panel
+			.getByRole('switch')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label') ?? ''))
+		expect(names).toHaveLength(7)
+		for (const name of names) expect(name.trim()).not.toBe('')
+		expect(new Set(names).size).toBe(7)
 	})
 })

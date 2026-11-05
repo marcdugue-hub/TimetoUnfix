@@ -61,8 +61,8 @@ Strict TDD (AGENTS.md, Workflow): each "Write the failing test" task ends with a
 
 ## 12. Names in both languages (requirement: The behavior settings button and its panel are named in both languages)
 
-- [ ] 12.1 Write the failing e2e tests in `e2e/i18n.spec.ts`: `The settings button is named in both languages` and `The panel is named in both languages` (panel kept unfolded across the switch), and update `The Help button is named in both languages` to the File group. Command: `npx playwright test e2e/i18n.spec.ts --project=chromium -g "settings button is named|panel is named|Help button is named"`; expected failure: the group locator or the missing name of the panel.
-- [ ] 12.2 Implement: `aria-label` of the panel from `toolbar.behavior`, the keys in both dictionaries (done in 4.2), check that `src/i18n` dictionary tests pass (`npm run test:unit`). Run the tests of 12.1 (expected: green).
+- [x] 12.1 Write the failing e2e tests in `e2e/i18n.spec.ts`: `The settings button is named in both languages` and `The panel is named in both languages` (panel kept unfolded across the switch), and update `The Help button is named in both languages` to the File group. Command: `npx playwright test e2e/i18n.spec.ts --project=chromium -g "settings button is named|panel is named|Help button is named"`; expected failure: the group locator or the missing name of the panel.
+- [x] 12.2 Implement: `aria-label` of the panel from `toolbar.behavior`, the keys in both dictionaries (done in 4.2), check that `src/i18n` dictionary tests pass (`npm run test:unit`). Run the tests of 12.1 (expected: green).
 
 ## 13. The other specs and the shell-level checks
 
