@@ -84,7 +84,7 @@ The system SHALL draw every shadow of the board with one shared filter, whatever
 
 ### Requirement: The shadows switch turns every shadow off
 
-The system SHALL offer a switch for the shadows in the top toolbar, next to the switches of the rules (see `icon-toolbar`), on at start. With the switch off, no shadow SHALL be drawn anywhere on the board; with the switch back on, every shadow SHALL be drawn again. The switch SHALL change the `shadows` setting of the document (see `document-file`) and nothing else: no shape SHALL move or change, and the selection, the camera, an armed tool and an open text SHALL stay as they are.
+The system SHALL offer a switch for the shadows in the settings panel of the Display group, next to the switches of the rules (see `icon-toolbar`, "The Display group is one button that unfolds a panel of the behavior settings"), on at start. With the switch off, no shadow SHALL be drawn anywhere on the board; with the switch back on, every shadow SHALL be drawn again. The switch SHALL change the `shadows` setting of the document (see `document-file`) and nothing else: no shape SHALL move or change, and the selection, the camera, an armed tool and an open text SHALL stay as they are.
 
 #### Scenario: The switch is on by default
 - **WHEN** the board is opened

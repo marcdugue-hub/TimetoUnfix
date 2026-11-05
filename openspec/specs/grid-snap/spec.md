@@ -48,7 +48,7 @@ The system SHALL draw the grid as dots only, in the board background layer under
 
 ### Requirement: The grid and the magnet are two independent document settings
 
-The system SHALL keep the grid and the magnet in two document settings, `grid` and `snap`, both off by default, each written in the document and in the file (see `document-file`), each with its own switch in the top toolbar next to the rule switches (see `icon-toolbar`). The two settings SHALL be independent: the magnet SHALL work with the grid hidden, and the grid SHALL be drawn with the magnet off. Turning either setting on or off SHALL change no shape, SHALL NOT change the other setting, and SHALL NOT add an undo step.
+The system SHALL keep the grid and the magnet in two document settings, `grid` and `snap`, both off by default, each written in the document and in the file (see `document-file`), each with its own switch in the settings panel of the Display group, next to the rule switches (see `icon-toolbar`, "The Display group is one button that unfolds a panel of the behavior settings"). The two settings SHALL be independent: the magnet SHALL work with the grid hidden, and the grid SHALL be drawn with the magnet off. Turning either setting on or off SHALL change no shape, SHALL NOT change the other setting, and SHALL NOT add an undo step.
 
 #### Scenario: Both settings are off in a new document
 - **WHEN** the board is opened

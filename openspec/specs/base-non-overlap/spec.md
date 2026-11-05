@@ -232,7 +232,7 @@ While the Base non-overlap setting is on, the system SHALL stop a Base being res
 
 ### Requirement: The member resize rule is a document setting of its own
 
-The system SHALL keep the rule of the previous requirement in a document setting, separate from the Base non-overlap setting, on by default, and stored in the document and in the file. The user SHALL turn it on and off with its own switch in the toolbar (see `icon-toolbar`), which SHALL act at once, SHALL NOT be an undo step, and SHALL NOT change the Base non-overlap setting. The Base non-overlap setting SHALL NOT change this one. The two settings SHALL be independent: the member resize rule is applied or not according to its own setting alone.
+The system SHALL keep the rule of the previous requirement in a document setting, separate from the Base non-overlap setting, on by default, and stored in the document and in the file. The user SHALL turn it on and off with its own switch in the settings panel of the Display group (see `icon-toolbar`, "The Display group is one button that unfolds a panel of the behavior settings"), which SHALL act at once, SHALL NOT be an undo step, and SHALL NOT change the Base non-overlap setting. The Base non-overlap setting SHALL NOT change this one. The two settings SHALL be independent: the member resize rule is applied or not according to its own setting alone.
 
 #### Scenario: The member resize rule is on by default
 - **WHEN** the board is opened

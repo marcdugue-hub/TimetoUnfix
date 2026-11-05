@@ -12,7 +12,7 @@ content, its fonts, its faces and its pictograms), with the version of the appli
 ### Requirement: The Help dialog opens from the top bar and from the question mark key
 
 The system SHALL show a modal Help dialog that can be opened three ways and always shows the same
-content: with the Help button of the Display group of the top bar (see `icon-toolbar`), with the
+content: with the Help button of the File group of the top bar (see `icon-toolbar`), with the
 Help entry of the application menu of the desktop app (see `desktop-shell`), and with the `?` key.
 The `?` key SHALL open the dialog only when no shape is open for editing and no dialog is open; a
 `?` typed while a shape is open SHALL stay in the text of that shape and SHALL open nothing. The
@@ -25,7 +25,7 @@ command while it is open SHALL change nothing.
 
 #### Scenario: The Help button opens the dialog
 
-- **WHEN** the board is opened and the user presses the Help button of the Display group
+- **WHEN** the board is opened and the user presses the Help button of the File group
 - **THEN** the Help dialog is shown, it is named "Help", and it holds the Shortcuts tab and the Licenses and credits tab
 
 #### Scenario: The question mark key opens the dialog
@@ -56,7 +56,7 @@ the board SHALL NOT act on the board or on its history. The dialog SHALL be clos
 its close button, named "Close" in English and "Fermer" in French, and by nothing else. The focus
 SHALL stay inside the dialog while it is open — Tab from its last control SHALL reach its first one
 and Shift and Tab from its first SHALL reach its last — and closing the dialog SHALL put the focus
-back on the Help button of the Display group, whatever opened it. Opening and closing the dialog
+back on the Help button of the File group, whatever opened it. Opening and closing the dialog
 SHALL add no undo step and SHALL change nothing in the document, the selection or the history.
 
 #### Scenario: Escape closes the dialog

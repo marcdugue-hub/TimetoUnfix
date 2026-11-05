@@ -303,7 +303,7 @@ the language of that window.
 #### Scenario: The Help button is named in both languages
 
 - **WHEN** the interface is in French and the user switches to English
-- **THEN** the Help button of the Display group is named "Aide" then "Help", and its tooltip carries the same name in the language of the interface
+- **THEN** the Help button of the File group is named "Aide" then "Help", and its tooltip carries the same name in the language of the interface
 
 #### Scenario: Every shortcut has a label in both languages
 
@@ -722,3 +722,15 @@ of the interface names the control that no longer exists.
 #### Scenario: The names do not enter the document
 - **WHEN** the user applies each language in the Properties dialog, saves, and reads `document.json` and `manifest.json` of the file
 - **THEN** the only trace of the language is the `language` field of `document.json` with the code `fr` or `en`, and no file holds "English", "Français" or "Langue"
+
+### Requirement: The behavior settings button and its panel are named in both languages
+
+The system SHALL write, in the language of the interface (see "The interface speaks French or English") and with the same rules as the rest of the interface (no visible word on the button, no name that falls back to a key, no empty label): the accessible name and the tooltip of the settings button of the Display group, "Behavior settings" in English and "Réglages du comportement" in French, and the accessible name of the settings panel, which SHALL be the same. The seven switches of the panel keep the names that the interface gives them. The names SHALL follow a change of language at once, without a reload, and the two dictionaries SHALL hold the same keys.
+
+#### Scenario: The settings button is named in both languages
+- **WHEN** the interface is in French and the user switches to English
+- **THEN** the settings button of the Display group is named "Réglages du comportement" then "Behavior settings", and its tooltip carries the same name
+
+#### Scenario: The panel is named in both languages
+- **WHEN** the settings panel is unfolded in French, the user switches to English (the dialog of the language takes the focus, which folds the panel) and unfolds the panel again
+- **THEN** the panel is named "Réglages du comportement" then "Behavior settings", and no switch of it has an empty name
