@@ -19,6 +19,7 @@ import {
 	makeBase,
 	miniature,
 	openEditor,
+	openEditorInFrench,
 	openFile,
 	postIt,
 	pressedTools,
@@ -370,12 +371,21 @@ test.describe('The legend follows the document as it changes', () => {
 
 // ------------------------------------------------------------- the language
 
-test.describe('The legend is named in the language of the document', () => {
+test.describe('The legend is named in the language of the document, English by default', () => {
 	test.describe('with a French locale', () => {
 		test.use({ locale: 'fr-FR' })
 
-		test('A French locale gives a French legend', async ({ page }) => {
+		test('A French locale gives an English legend', async ({ page }) => {
 			await openEditor(page)
+			await seedShapes(page, [{ id: 'G', kind: 'crewGovernance', x: 300, y: 300, w: 452, h: 44 }])
+			await pressLegend(page)
+			const read = await readLegend(page, (await theLegend(page)).id)
+			expect(read.header).toBe('Legend')
+			expect(read.rows).toEqual([{ row: 'crewGovernance', name: 'Governance Crew' }])
+		})
+
+		test('A French document gives a French legend', async ({ page }) => {
+			await openEditorInFrench(page)
 			await seedShapes(page, [{ id: 'G', kind: 'crewGovernance', x: 300, y: 300, w: 452, h: 44 }])
 			await pressLegend(page)
 			const read = await readLegend(page, (await theLegend(page)).id)
