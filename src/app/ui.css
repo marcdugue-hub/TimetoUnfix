@@ -936,3 +936,26 @@
 .behavior-panel[hidden] {
 	display: none;
 }
+
+/*
+ * The panel fades in over a short transition; the user who asks for reduced motion gets it with no
+ * animation at all (change top-bar-tidy, spec icon-toolbar). The starting style gives the entry
+ * from `display: none` something to fade from.
+ */
+.behavior-panel {
+	opacity: 1;
+	transition: opacity 120ms ease;
+}
+
+@starting-style {
+	.behavior-panel {
+		opacity: 0;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.behavior-panel {
+		transition: none;
+		animation: none;
+	}
+}

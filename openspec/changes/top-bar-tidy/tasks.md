@@ -56,8 +56,8 @@ Strict TDD (AGENTS.md, Workflow): each "Write the failing test" task ends with a
 
 ## 11. Reduced motion (requirement: The Display group is one button that unfolds a panel of the behavior settings)
 
-- [ ] 11.1 Write the failing e2e test `Reduced motion shows the panel with no animation` (`page.emulateMedia({ reducedMotion: 'reduce' })`, unfold, expect the computed `transition-duration` and `animation-name` of the panel to be `0s` and `none`). Also assert, without the emulation, that the panel has a short transition so the test is not vacuous. Command: `-g "Reduced motion shows"`; expected failure: the panel has no `prefers-reduced-motion` rule (the first assertion fails because the second condition, the non-reduced transition, is missing).
-- [ ] 11.2 Implement: a short opacity transition on the panel in `ui.css`, removed inside `@media (prefers-reduced-motion: reduce)`. Run the test (expected: green).
+- [x] 11.1 Write the failing e2e test `Reduced motion shows the panel with no animation` (`page.emulateMedia({ reducedMotion: 'reduce' })`, unfold, expect the computed `transition-duration` and `animation-name` of the panel to be `0s` and `none`). Also assert, without the emulation, that the panel has a short transition so the test is not vacuous. Command: `-g "Reduced motion shows"`; expected failure: the panel has no `prefers-reduced-motion` rule (the first assertion fails because the second condition, the non-reduced transition, is missing).
+- [x] 11.2 Implement: a short opacity transition on the panel in `ui.css`, removed inside `@media (prefers-reduced-motion: reduce)`. Run the test (expected: green).
 
 ## 12. Names in both languages (requirement: The behavior settings button and its panel are named in both languages)
 
