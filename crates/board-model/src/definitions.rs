@@ -1639,7 +1639,7 @@ mod tests {
     }
 
     /// The palette groups of the page, in their order, as the kinds the tests name them by.
-    const KEYS: [&str; 44] = [
+    const KEYS: [&str; 45] = [
         "base",
         "baseStronglyAligned",
         "baseLooselyAligned",
@@ -1668,8 +1668,9 @@ mod tests {
         "crewCapability",
         "avatar",
         "avatarSlightlySmiling",
-        "avatarSmiling",
+        "avatarRobot",
         "avatarLead",
+        "avatarSmiling",
         "starMaintenance",
         "starImprovement",
         "starExtension",
@@ -2048,9 +2049,14 @@ mod tests {
     }
 
     #[test]
-    fn only_the_old_turf_is_a_legacy_kind() {
+    fn only_the_old_turf_and_the_old_smiling_avatar_are_legacy_kinds() {
         for d in DEFINITIONS {
-            assert_eq!(d.legacy, d.key == "turf", "{}", d.key);
+            assert_eq!(
+                d.legacy,
+                d.key == "turf" || d.key == "avatarSmiling",
+                "{}",
+                d.key
+            );
         }
         // A legacy kind is never offered by a control, so it is never in the palette either.
         for d in DEFINITIONS.iter().filter(|d| d.legacy) {
@@ -2147,7 +2153,7 @@ mod tests {
             layers,
             [
                 20, 20, 20, 20, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 40, 40, 40, 40, 40, 50, 60,
-                60, 70, 70, 70, 70, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 90, 90,
+                60, 70, 70, 70, 70, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 90, 90,
                 100, 100, 110
             ]
         );
@@ -2274,7 +2280,7 @@ mod tests {
             let expected = matches!(d.family, Family::Forum | Family::Crew);
             assert_eq!(d.role.peer, expected, "{}", d.key);
         }
-        assert_eq!(DEFINITIONS.iter().filter(|d| !d.role.peer).count(), 27);
+        assert_eq!(DEFINITIONS.iter().filter(|d| !d.role.peer).count(), 28);
     }
 
     #[test]
@@ -3076,8 +3082,8 @@ mod tests {
     }
 
     #[test]
-    fn sixteen_kinds_are_hidden_from_the_palette() {
-        assert_eq!(DEFINITIONS.iter().filter(|d| !d.in_palette).count(), 16);
+    fn seventeen_kinds_are_hidden_from_the_palette() {
+        assert_eq!(DEFINITIONS.iter().filter(|d| !d.in_palette).count(), 17);
         assert!(!get("legend").in_palette);
         assert!(!get("image").in_palette);
         assert!(!get("card").in_palette);
