@@ -89,6 +89,10 @@ export function refreshMenu(win?: BrowserWindow, options: { rebuild?: boolean } 
 				recent: recents?.files() ?? [],
 				openRecent: (path, from) => recents?.open(path, from),
 				clearRecent: () => recents?.clear(),
+				language,
+				hasWindow: target !== undefined,
+				// The command channel to the page comes with the desktop specs of the View menu.
+				chooseLanguage: () => undefined,
 			}),
 		),
 	)
