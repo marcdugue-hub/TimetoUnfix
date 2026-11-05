@@ -1461,6 +1461,8 @@ test.describe('The avatar controls and the face names are translated', () => {
 			'Grinning face',
 		)
 		await chooseLanguage(page, 'fr')
+		// The Properties dialog took the focus and closed the palette: open it again.
+		await page.getByTestId('avatar-face').click()
 		await expect(page.getByTestId('avatar-face-palette')).toBeVisible()
 		await expect(alien).toHaveAttribute('aria-label', 'Extraterrestre')
 		await expect(page.getByTestId('avatar-face-grinning-face')).toHaveAttribute(
@@ -1500,7 +1502,9 @@ test.describe('The avatar controls and the face names are translated', () => {
 		await expect(page.getByTestId('avatar-tab-ai')).toHaveText('AI')
 		await page.getByTestId('avatar-tab-ai').click()
 		await chooseLanguage(page, 'fr')
+		await page.getByTestId('avatar-face').click()
 		await expect(page.getByTestId('avatar-face-palette')).toBeVisible()
+		await page.getByTestId('avatar-tab-ai').click()
 		await expect(page.getByTestId('avatar-tab-people')).toHaveText('Humain')
 		await expect(page.getByTestId('avatar-tab-ai')).toHaveText('IA')
 		await expect(page.getByTestId('avatar-tab-ai')).toHaveAttribute('aria-selected', 'true')
@@ -1517,7 +1521,9 @@ test.describe('The avatar controls and the face names are translated', () => {
 			'Antenna robot',
 		)
 		await chooseLanguage(page, 'fr')
+		await page.getByTestId('avatar-face').click()
 		await expect(page.getByTestId('avatar-face-palette')).toBeVisible()
+		await page.getByTestId('avatar-tab-ai').click()
 		await expect(page.getByTestId('avatar-face-robot-01')).toHaveAttribute(
 			'aria-label',
 			'Robot à antenne',
