@@ -32,7 +32,7 @@ import { PostItToolbar } from './PostItToolbar'
 import { PropertiesDialog } from './properties/PropertiesDialog'
 import { ShapeToolbar } from './ShapeToolbar'
 import { StarToolbar } from './StarToolbar'
-import { starterDocument } from './starter'
+import { STARTER_KIND, starterDocument } from './starter'
 import { TeamToolbar } from './TeamToolbar'
 import { Toolbar } from './Toolbar'
 import type { TextCodec } from './text/layout'
@@ -273,9 +273,10 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 			if (file) c.openInitial(file)
 			else if (isE2E() && !isStarterRequested()) c.seed({ shapes: [] })
 			else {
-				const base = c.definitions.find((d) => d.key === 'base')
+				// The starting Base is a Strongly Aligned Base, at the default size of its own row.
+				const base = c.definitions.find((d) => d.key === STARTER_KIND)
 				if (base) {
-					c.seed(starterDocument(base.defaultSize))
+					c.seed(starterDocument(base.defaultSize, STARTER_KIND))
 					c.startBoard(base.defaultSize)
 				}
 			}
