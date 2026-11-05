@@ -47,7 +47,7 @@ export function BehaviorMenu({ t, switches }: Props) {
 	const ignoreFocus = useRef(false)
 
 	const cancelFold = useCallback(() => window.clearTimeout(timer.current), [])
-	useEffect(() => () => window.clearTimeout(timer.current), [])
+	useEffect(() => cancelFold, [cancelFold])
 
 	/** Folds the panel; with `refocus`, a focus that was inside goes to the button (design D5). */
 	const fold = useCallback(
