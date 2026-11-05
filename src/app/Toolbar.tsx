@@ -122,6 +122,7 @@ export function Toolbar({
 		'save-as-button': onSaveAs,
 		'properties-button': onProperties,
 		'export-button': onExport,
+		'help-button': onHelp,
 	}
 	// The state and the setter of every switch of the Display group, by its test id.
 	const switches: Record<string, { on: boolean; set: (enabled: boolean) => void }> = {
@@ -143,7 +144,7 @@ export function Toolbar({
 					data-testid="file-group"
 					style={BAR}
 				>
-					{FILE_COMMANDS.filter((command) => command.id !== 'help-button').map((command) => (
+					{FILE_COMMANDS.map((command) => (
 						<IconButton
 							key={command.id}
 							ref={
@@ -151,7 +152,9 @@ export function Toolbar({
 									? propertiesButtonRef
 									: command.id === 'export-button'
 										? exportButtonRef
-										: undefined
+										: command.id === 'help-button'
+											? helpButtonRef
+											: undefined
 							}
 							label={t(command.label)}
 							// An empty document has nothing to export: the button stays in its place and in
@@ -208,15 +211,6 @@ export function Toolbar({
 						</IconButton>
 					)
 				})}
-				{/* Until the File group renders Help (task 5.2), it keeps its old place. */}
-				<IconButton
-					ref={helpButtonRef}
-					label={t('toolbar.help')}
-					testId="help-button"
-					onClick={onHelp}
-				>
-					<UiIcon name="ui-help" />
-				</IconButton>
 			</div>
 		</div>
 	)
