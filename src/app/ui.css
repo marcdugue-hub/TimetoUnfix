@@ -925,6 +925,10 @@
 	right: 0;
 	z-index: 8;
 	padding-top: 7px;
+	/* One row of the seven switches, wrapping inside only in a window narrower than the row. */
+	box-sizing: border-box;
+	width: max-content;
+	max-width: calc(100vw - 24px);
 }
 
 .behavior-panel[hidden] {

@@ -1,4 +1,12 @@
-import { type CSSProperties, useCallback, useEffect, useId, useRef, useState } from 'react'
+import {
+	type CSSProperties,
+	useCallback,
+	useEffect,
+	useId,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from 'react'
 import type { Key } from '../i18n'
 import { IconButton, UiIcon } from './IconButton'
 import { BEHAVIOR_BUTTON, BEHAVIOR_SWITCHES } from './topBar'
@@ -41,6 +49,7 @@ export function BehaviorMenu({ t, switches }: Props) {
 	const [open, setOpen] = useState(false)
 	const root = useRef<HTMLDivElement>(null)
 	const buttonRef = useRef<HTMLButtonElement>(null)
+	const panel = useRef<HTMLFieldSetElement>(null)
 	const timer = useRef<number | undefined>(undefined)
 	// Put on while the focus goes back to the button after a fold, so that the focus does not
 	// unfold the panel again (design D5).
@@ -67,6 +76,24 @@ export function BehaviorMenu({ t, switches }: Props) {
 		},
 		[cancelFold],
 	)
+
+	// The panel is right-aligned with the button; when the bar has wrapped the button is at the left
+	// and the panel would leave the page, so it is shifted back inside (design D6).
+	useLayoutEffect(() => {
+		const element = panel.current
+		if (!open || !element) return
+		const keepInside = () => {
+			element.style.transform = ''
+			const box = element.getBoundingClientRect()
+			const margin = 12
+			const right = document.documentElement.clientWidth - margin
+			const dx = box.left < margin ? margin - box.left : box.right > right ? right - box.right : 0
+			if (dx !== 0) element.style.transform = `translateX(${dx}px)`
+		}
+		keepInside()
+		window.addEventListener('resize', keepInside)
+		return () => window.removeEventListener('resize', keepInside)
+	}, [open])
 
 	// A press outside the button and the panel folds the panel, whatever it lands on.
 	useEffect(() => {
@@ -132,6 +159,7 @@ export function BehaviorMenu({ t, switches }: Props) {
 				<UiIcon name={BEHAVIOR_BUTTON.icon} />
 			</IconButton>
 			<fieldset
+				ref={panel}
 				id={panelId}
 				className="behavior-panel"
 				data-testid="behavior-panel"
