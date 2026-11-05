@@ -104,7 +104,7 @@ describe('Dictionaries', () => {
 	)
 
 	it('holds the name of every defined kind in both languages', () => {
-		expect(kinds).toHaveLength(44)
+		expect(kinds).toHaveLength(45)
 		for (const def of kinds) {
 			expect(dictionaries.en, def.nameKey).toHaveProperty([def.nameKey])
 			expect(dictionaries.fr, def.nameKey).toHaveProperty([def.nameKey])
@@ -117,9 +117,9 @@ describe('Dictionaries', () => {
 		expect(names.filter((k) => !defined.has(k))).toEqual([])
 	})
 
-	it.each(['en', 'fr'] as const)('gives the 44 kinds 44 different names in %s', (language) => {
+	it.each(['en', 'fr'] as const)('gives the 45 kinds 45 different names in %s', (language) => {
 		const names = kinds.map((d) => nameOf(language, d))
-		expect(new Set(names).size).toBe(44)
+		expect(new Set(names).size).toBe(45)
 	})
 
 	it('names the four Investment Horizon stars after their horizon, in both languages', () => {
@@ -272,7 +272,7 @@ describe('Dictionaries', () => {
 	})
 
 	it('names the four avatar tiles', () => {
-		const avatars = kinds.filter((d) => d.family === 'person')
+		const avatars = kinds.filter((d) => d.family === 'person' && d.inPalette)
 		expect(avatars.map((d) => dictionaries.en[d.nameKey as Key])).toEqual([
 			'Avatar',
 			'Slightly smiling avatar',
