@@ -35,13 +35,6 @@ const sources = new Map<string, string>([...smileys, ...robots])
 
 const parsed = new Map<string, SVGSVGElement>()
 
-/**
- * Every smiley of the Fluent set, by file stem, in alphabetical order. The single grid of the
- * avatar toolbar still reads it; the tabs of `robot-avatars` (task 6.4) replace it by
- * `PEOPLE_FACES` and `AI_FACES`.
- */
-export const FACE_KEYS: readonly string[] = [...smileys.keys()].sort()
-
 /** True when the set holds the face. */
 export function hasFace(face: string): boolean {
 	return sources.has(face)
