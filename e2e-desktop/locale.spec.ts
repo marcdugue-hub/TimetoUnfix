@@ -1,7 +1,13 @@
 import { rm } from 'node:fs/promises'
 import type { ElectronApplication } from '@playwright/test'
 import { base, dragShapeBy, readDocument, readHistory, readShapes } from '../e2e/helpers'
-import { chooseMenuItem, focusWindow, menuItems, recentMenu } from './helpers/menu'
+import {
+	chooseMenuItem,
+	chooseMenuLanguage,
+	focusWindow,
+	menuItems,
+	recentMenu,
+} from './helpers/menu'
 import {
 	applicationEnded,
 	closeWindow,
@@ -49,24 +55,24 @@ async function expectMenu(
 	await expect.poll(() => labels(app)).toEqual(expected)
 }
 
-test.describe('The menu follows the language of the document of the focused window', () => {
-	test('A French host gives a French menu and page', async ({ start }) => {
+test.describe('The menu follows the language of the document of the focused window, English by default', () => {
+	test('A French host gives an English menu and page', async ({ start }) => {
 		const s = await start({ lang: 'fr' })
-		expect(await labels(s.app)).toEqual(FRENCH)
+		expect(await labels(s.app)).toEqual(ENGLISH)
 		const top = await s.app.evaluate(
 			({ Menu }) => Menu.getApplicationMenu()?.items.map((i) => i.label) ?? [],
 		)
-		expect(top).toEqual(expect.arrayContaining(['Fichier', 'Édition']))
-		expect(await s.page.evaluate(() => document.documentElement.lang)).toBe('fr')
-		await expect(s.page.getByTestId('save-button')).toHaveAttribute('aria-label', 'Enregistrer')
-		// The document records no language: the menu is the one of the host.
+		expect(top).toEqual(expect.arrayContaining(['File', 'Edit']))
+		expect(await s.page.evaluate(() => document.documentElement.lang)).toBe('en')
+		await expect(s.page.getByTestId('save-button')).toHaveAttribute('aria-label', 'Save')
+		// The document records no language: it reads as English, not as the host.
 		expect((await readDocument(s.page)).language).toBeUndefined()
 	})
 
-	test('A regional French gives French too', async ({ start }) => {
+	test('A regional French host gives English too', async ({ start }) => {
 		const s = await start({ lang: 'fr-CA' })
-		expect((await labels(s.app)).saveAs).toBe('Enregistrer sous…')
-		expect(await s.page.evaluate(() => document.documentElement.lang)).toBe('fr')
+		expect((await labels(s.app)).saveAs).toBe('Save As...')
+		expect(await s.page.evaluate(() => document.documentElement.lang)).toBe('en')
 	})
 
 	test('Another locale gives English', async ({ start }) => {
@@ -85,10 +91,12 @@ test.describe('The menu follows the language of the document of the focused wind
 	test('Desktop: the menu follows the language of the document', async ({ start }) => {
 		const s = await start({ lang: 'fr' })
 		const windows = s.app.windows().length
-		await chooseMenuItem(s.app, 'language-en')
-		expect((await readDocument(s.page)).language).toBe('en')
 		await expectMenu(s.app, ENGLISH)
-		await expect(s.page.getByTestId('open-button')).toHaveAttribute('aria-label', 'Open')
+		await chooseMenuLanguage(s.app, 'fr')
+		expect((await readDocument(s.page)).language).toBe('fr')
+		await expectMenu(s.app, FRENCH)
+		await expect(s.page.getByTestId('open-button')).toHaveAttribute('aria-label', 'Ouvrir')
+		await expect(s.page.locator('html')).toHaveAttribute('lang', 'fr')
 		// Rebuilding the menu opens no window.
 		expect(s.app.windows()).toHaveLength(windows)
 	})
@@ -96,26 +104,26 @@ test.describe('The menu follows the language of the document of the focused wind
 	test('Desktop: an opened file brings its menu language', async ({ start }) => {
 		const s = await start({ lang: 'fr' })
 		await focusWindow(s.app, s.page)
-		await expectMenu(s.app, FRENCH)
-		const path = await writeDoc(s.dialogs.dir, 'english.ttufx', {
-			document: { shapes: [], language: 'en' },
+		await expectMenu(s.app, ENGLISH)
+		const path = await writeDoc(s.dialogs.dir, 'french.ttufx', {
+			document: { shapes: [], language: 'fr' },
 		})
 		const opened = await openThrough(s, s.page, path)
-		expect((await readDocument(opened)).language).toBe('en')
+		expect((await readDocument(opened)).language).toBe('fr')
 		await focusWindow(s.app, opened)
-		await expectMenu(s.app, ENGLISH)
+		await expectMenu(s.app, FRENCH)
 		// The first window still follows its own document, which records no language.
 		await focusWindow(s.app, s.page)
-		await expectMenu(s.app, FRENCH)
+		await expectMenu(s.app, ENGLISH)
 	})
 
-	test("Desktop: the menu of a window without a language is the host's", async ({ start }) => {
+	test('Desktop: the menu of a window without a language is English', async ({ start }) => {
 		const s = await start({ lang: 'fr' })
 		await focusWindow(s.app, s.page)
 		await expect((await readDocument(s.page)).language).toBeUndefined()
-		await expectMenu(s.app, FRENCH)
-		// Choosing French records it, and the menu stays French.
-		await chooseMenuItem(s.app, 'language-fr')
+		await expectMenu(s.app, ENGLISH)
+		// Choosing French records it and the menu follows; the host never made it French.
+		await chooseMenuLanguage(s.app, 'fr')
 		expect((await readDocument(s.page)).language).toBe('fr')
 		await expectMenu(s.app, FRENCH)
 	})
@@ -153,9 +161,28 @@ const FRENCH_ANSWERS = ['Enregistrer', 'Ne pas enregistrer', 'Annuler']
 const ENGLISH_QUESTION = 'Do you want to save the changes?'
 const ENGLISH_ANSWERS = ['Save', "Don't Save", 'Cancel']
 
-test.describe('The dialogs of the shell speak the language of the window', () => {
-	test('A French host asks in French', async ({ start }) => {
+test.describe('The dialogs of the shell speak the language of the window, English by default', () => {
+	test('A French host asks in English', async ({ start }) => {
 		const s = await start({ lang: 'fr' })
+		await modifyWindow(s.page)
+		const title = await titleOf(s.app, s.page)
+		await closeWindow(s.app, s.page)
+
+		await expect.poll(() => s.dialogs.messageCalls()).toHaveLength(1)
+		const calls = await s.dialogs.messageCalls()
+		expect(calls[0]).toMatchObject({
+			message: ENGLISH_QUESTION,
+			buttons: ENGLISH_ANSWERS,
+			// The question names the window with the title the window shows.
+			detail: title,
+		})
+		await s.dialogs.answerMessageBox(1)
+		await expect.poll(() => s.app.windows()).toHaveLength(0)
+	})
+
+	test('A document that records French asks in French', async ({ start }) => {
+		const s = await start({ lang: 'en-US' })
+		await chooseMenuLanguage(s.app, 'fr')
 		await modifyWindow(s.page)
 		const title = await titleOf(s.app, s.page)
 		await closeWindow(s.app, s.page)
@@ -165,7 +192,6 @@ test.describe('The dialogs of the shell speak the language of the window', () =>
 		expect(calls[0]).toMatchObject({
 			message: FRENCH_QUESTION,
 			buttons: FRENCH_ANSWERS,
-			// The question names the window with the title the window shows.
 			detail: title,
 		})
 		await s.dialogs.answerMessageBox(1)
@@ -174,7 +200,8 @@ test.describe('The dialogs of the shell speak the language of the window', () =>
 
 	test('The question follows the language of the document', async ({ start }) => {
 		const s = await start({ lang: 'fr' })
-		await chooseMenuItem(s.app, 'language-en')
+		await chooseMenuLanguage(s.app, 'fr')
+		await chooseMenuLanguage(s.app, 'en')
 		await modifyWindow(s.page)
 		await closeWindow(s.app, s.page)
 
@@ -262,20 +289,20 @@ test.describe('The Open Recent menu speaks the language of the window', () => {
 			document: { shapes: [base('A', 100, 100)] },
 		})
 		const opened = await openThrough(s, s.page, plan)
-		// One window is left, whose document records no language: the menu is the host's.
+		// One window is left, whose document records no language: the menu is English.
 		await closeWindow(s.app, opened)
 		await expect.poll(() => s.app.windows()).toHaveLength(1)
-		await expect.poll(() => recentWords(s.app)).toEqual(RECENT_FRENCH)
+		await expect.poll(() => recentWords(s.app)).toEqual(RECENT_ENGLISH)
 		const windows = s.app.windows().length
 		// A mark of this page: a reload would lose it.
 		await s.page.evaluate(() => {
 			;(window as unknown as { __noReload?: boolean }).__noReload = true
 		})
 
-		await chooseMenuItem(s.app, 'language-en')
+		await chooseMenuItem(s.app, 'language-fr')
 
-		await expect.poll(() => recentWords(s.app)).toEqual(RECENT_ENGLISH)
-		expect((await readDocument(s.page)).language).toBe('en')
+		await expect.poll(() => recentWords(s.app)).toEqual(RECENT_FRENCH)
+		expect((await readDocument(s.page)).language).toBe('fr')
 		expect(s.app.windows()).toHaveLength(windows)
 		expect(
 			await s.page.evaluate(() => (window as unknown as { __noReload?: boolean }).__noReload),

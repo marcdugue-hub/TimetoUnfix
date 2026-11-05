@@ -1,4 +1,4 @@
-import { chooseMenuItem, menuItems } from './helpers/menu'
+import { chooseMenuItem, chooseMenuLanguage, menuItems } from './helpers/menu'
 import { expect, test } from './helpers/session'
 
 /**
@@ -50,6 +50,7 @@ test.describe('The Help menu opens the Help dialog', () => {
 
 	test('The French menu names Help', async ({ start }) => {
 		const s = await start({ lang: 'fr' })
+		await chooseMenuLanguage(s.app, 'fr')
 		const labels = await s.app.evaluate(({ Menu }) => {
 			const items = Menu.getApplicationMenu()?.items ?? []
 			const menu = items[items.length - 1]

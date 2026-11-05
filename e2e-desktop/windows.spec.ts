@@ -70,7 +70,7 @@ test.describe('Windows are real windows that know their file', () => {
 			const kinds = await desktop.page
 				.locator('[data-shape-id]')
 				.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-kind')))
-			expect(kinds).toEqual(['base'])
+			expect(kinds).toEqual(['baseStronglyAligned'])
 			expect(await titleOf(desktop.app, desktop.page)).toBe('TimeToUnfix')
 			expect(desktop.app.windows()).toHaveLength(1)
 		} finally {

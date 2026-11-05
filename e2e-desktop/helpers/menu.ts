@@ -1,4 +1,5 @@
 import type { ElectronApplication, Page } from '@playwright/test'
+import { expect } from '@playwright/test'
 
 /**
  * Gives a window the focus the way the application sees it. The window server of the machine is
@@ -166,4 +167,21 @@ export async function languageMenu(app: ElectronApplication): Promise<LanguageMe
 /** The id of the checked item of the Language submenu, or `null` when none is. */
 export async function checkedLanguage(app: ElectronApplication): Promise<string | null> {
 	return (await languageMenu(app)).items.find((i) => i.checked)?.id ?? null
+}
+
+/**
+ * Chooses a language in the Language submenu of the View menu, as the user does, and waits until
+ * the application menu is written in it (the menu is rebuilt once the page has told the shell the
+ * language of its document). The host locale never makes a window French: a test that needs French
+ * chooses it.
+ */
+export async function chooseMenuLanguage(
+	app: ElectronApplication,
+	code: 'en' | 'fr',
+): Promise<void> {
+	await chooseMenuItem(app, `language-${code}`)
+	const open = code === 'fr' ? 'Ouvrir…' : 'Open...'
+	await expect
+		.poll(async () => (await menuItems(app)).find((item) => item.id === 'open')?.label)
+		.toBe(open)
 }

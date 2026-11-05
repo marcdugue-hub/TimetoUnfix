@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { launch } from './helpers/app'
 import { stubDialogs } from './helpers/dialogs'
-import { chooseMenuItem } from './helpers/menu'
+import { chooseMenuItem, chooseMenuLanguage, menuItems } from './helpers/menu'
 import { titleOf } from './helpers/session'
 
 test.describe('The File menu starts a new document', () => {
@@ -22,7 +22,7 @@ test.describe('The File menu starts a new document', () => {
 			const kinds = await page
 				.locator('[data-shape-id]')
 				.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-kind')))
-			expect(kinds).toEqual(['base'])
+			expect(kinds).toEqual(['baseStronglyAligned'])
 			expect(desktop.app.windows()).toHaveLength(2)
 			expect(await titleOf(desktop.app, page)).toBe('TimeToUnfix')
 			// No native dialog is shown: the shell hands no file to the new window.
@@ -33,6 +33,18 @@ test.describe('The File menu starts a new document', () => {
 		} finally {
 			await desktop.app.close().catch(() => undefined)
 			await dialogs.dispose()
+		}
+	})
+
+	test('The French File menu names New', async () => {
+		// A French host: the menu is English until the user chooses Français in the View menu.
+		const desktop = await launch({ lang: 'fr' })
+		try {
+			expect((await menuItems(desktop.app)).find((i) => i.id === 'new')?.label).toBe('New')
+			await chooseMenuLanguage(desktop.app, 'fr')
+			expect((await menuItems(desktop.app)).find((i) => i.id === 'new')?.label).toBe('Nouveau')
+		} finally {
+			await desktop.app.close().catch(() => undefined)
 		}
 	})
 })
