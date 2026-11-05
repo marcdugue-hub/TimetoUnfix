@@ -24,11 +24,13 @@ import {
 	readShape,
 	readShapes,
 	readTtufx,
+	redo,
 	release,
 	saveFile,
 	seed,
 	selectedIds,
 	toScreen,
+	undo,
 } from './helpers'
 
 const KINDS = [
@@ -686,6 +688,92 @@ test.describe('The Display group is one button that unfolds a panel of the behav
 		await page.mouse.click(700, 500)
 		await expect(behaviorButton(page)).toHaveAttribute('aria-expanded', 'false')
 		await expect(behaviorPanel(page)).toBeHidden()
+	})
+
+	test('Every former switch is in the panel with its state', async ({ page }) => {
+		await openBehaviorPanel(page)
+		const switches = behaviorPanel(page).getByRole('switch')
+		await expect(switches).toHaveCount(7)
+		const read = await switches.evaluateAll((nodes) =>
+			nodes.map((n) => ({
+				id: n.getAttribute('data-testid'),
+				name: n.getAttribute('aria-label'),
+				checked: n.getAttribute('aria-checked'),
+			})),
+		)
+		expect(read).toEqual([
+			{ id: 'non-overlap-switch', name: 'Bases do not overlap', checked: 'true' },
+			{ id: 'member-resize-switch', name: 'Resizing stops at other Bases', checked: 'true' },
+			{ id: 'scale-members-switch', name: 'Scale members with the Base', checked: 'true' },
+			{ id: 'shadows-switch', name: 'Shapes cast a shadow', checked: 'true' },
+			{ id: 'grid-toggle', name: 'Show the grid', checked: 'false' },
+			{ id: 'snap-toggle', name: 'Snap to the grid', checked: 'false' },
+			{ id: 'guides-toggle', name: 'Alignment guides', checked: 'true' },
+		])
+		await expect(behaviorPanel(page).locator('button')).toHaveCount(7)
+		await expect(behaviorPanel(page).getByTestId('help-button')).toHaveCount(0)
+	})
+
+	test('A switch keeps its state when the panel folds and unfolds', async ({ page }) => {
+		await pressBehaviorSwitch(page, 'grid-toggle')
+		await pressBehaviorSwitch(page, 'shadows-switch')
+		await page.keyboard.press('Escape')
+		await expect(behaviorPanel(page)).toBeHidden()
+		await page.keyboard.press('Enter')
+		await expect(behaviorPanel(page)).toBeVisible()
+		const states = await behaviorPanel(page)
+			.getByRole('switch')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-checked')))
+		expect(states).toEqual(['true', 'true', 'true', 'false', 'true', 'false', 'true'])
+		expect((await readDocument(page)).settings).toMatchObject({
+			nonOverlap: true,
+			grid: true,
+			snap: false,
+			guides: true,
+			shadows: false,
+		})
+	})
+
+	test('A switch is operable with the keyboard', async ({ page }) => {
+		await openBehaviorPanel(page)
+		await gridToggle(page).focus()
+		const off = await drawing(gridToggle(page))
+		await page.keyboard.press('Space')
+		await expect(gridToggle(page)).toHaveAttribute('aria-checked', 'true')
+		expect(await drawing(gridToggle(page))).not.toBe(off)
+		await expect(behaviorPanel(page)).toBeVisible()
+		await page.keyboard.press('Space')
+		await expect(gridToggle(page)).toHaveAttribute('aria-checked', 'false')
+		expect(await drawing(gridToggle(page))).toBe(off)
+	})
+
+	test('Enter on the settings button unfolds the panel', async ({ page }) => {
+		await openBehaviorPanel(page)
+		await baseSwitch(page).focus()
+		await page.keyboard.press('Escape')
+		await expect(behaviorPanel(page)).toBeHidden()
+		await expect(behaviorButton(page)).toBeFocused()
+		await page.keyboard.press('Enter')
+		await expect(behaviorButton(page)).toHaveAttribute('aria-expanded', 'true')
+		await expect(behaviorPanel(page)).toBeVisible()
+	})
+
+	test('Unfolding and a switch are no undo step', async ({ page }) => {
+		await tile(page, 'baseStronglyAligned').click()
+		await click(page, { x: 640, y: 360 })
+		expect((await readShapes(page)).map((s) => s.kind)).toEqual(['baseStronglyAligned'])
+		const before = await readHistory(page)
+		await pressBehaviorSwitch(page, 'guides-toggle')
+		await expect(guidesSwitch(page)).toHaveAttribute('aria-checked', 'false')
+		await page.keyboard.press('Escape')
+		await expect(behaviorPanel(page)).toBeHidden()
+		expect(await readHistory(page)).toEqual(before)
+		await undo(page)
+		expect(await readShapes(page)).toEqual([])
+		await expect(guidesSwitch(page)).toHaveAttribute('aria-checked', 'false')
+		await redo(page)
+		expect((await readShapes(page)).map((s) => s.kind)).toEqual(['baseStronglyAligned'])
+		await expect(guidesSwitch(page)).toHaveAttribute('aria-checked', 'false')
 	})
 })
 
