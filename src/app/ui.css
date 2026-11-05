@@ -922,9 +922,11 @@
 	min-inline-size: 0;
 	position: absolute;
 	top: 100%;
-	right: 0;
+	/* The button sits 7 px (6 px padding, 1 px frame) inside the Display bar: the panel bar lines up
+	   with the Display bar, so its last switch ends where the button ends. */
+	right: -7px;
 	z-index: 8;
-	padding-top: 7px;
+	padding: 7px 0 0;
 	/* One row of the seven switches, wrapping inside only in a window narrower than the row. */
 	box-sizing: border-box;
 	width: max-content;
