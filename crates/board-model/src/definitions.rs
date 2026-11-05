@@ -1689,13 +1689,13 @@ mod tests {
     const AVATARS: [&str; 4] = [
         "avatar",
         "avatarSlightlySmiling",
-        "avatarSmiling",
+        "avatarRobot",
         "avatarLead",
     ];
 
     #[test]
-    fn the_table_holds_44_kinds_and_28_in_the_palette() {
-        assert_eq!(DEFINITIONS.len(), 44);
+    fn the_table_holds_45_kinds_and_28_in_the_palette() {
+        assert_eq!(DEFINITIONS.len(), 45);
         for (i, a) in DEFINITIONS.iter().enumerate() {
             for b in &DEFINITIONS[i + 1..] {
                 assert_ne!(a.key, b.key);
@@ -1713,7 +1713,7 @@ mod tests {
             "turfTeamOfTeams",
             "avatar",
             "avatarSlightlySmiling",
-            "avatarSmiling",
+            "avatarRobot",
             "avatarLead",
             "starMaintenance",
             "lifecycleBadge",
@@ -1724,6 +1724,7 @@ mod tests {
             assert!(visible.contains(&key), "{key} is in the palette");
         }
         for key in [
+            "avatarSmiling",
             "base",
             "baseLooselyAligned",
             "baseFullySegregated",
@@ -2061,11 +2062,25 @@ mod tests {
     }
 
     #[test]
+    fn the_smiling_avatar_is_kept_as_a_legacy_kind() {
+        // The old third avatar of the palette: no tile, but a file written before still opens.
+        let d = get("avatarSmiling");
+        assert_eq!(d.family, Family::Person);
+        assert!(d.legacy);
+        assert!(!d.in_palette);
+        let spec = d.avatar.expect("an avatar part");
+        assert_eq!(spec.default_face, "smiling-face");
+        assert!(!spec.default_lead);
+        assert_eq!(d.default_size, get("avatar").default_size);
+        assert_eq!(d.style, get("avatar").style);
+    }
+
+    #[test]
     fn the_four_avatar_kinds_have_their_own_face_and_role() {
         for (key, face, lead) in [
             ("avatar", "grinning-face", false),
             ("avatarSlightlySmiling", "slightly-smiling-face", false),
-            ("avatarSmiling", "smiling-face", false),
+            ("avatarRobot", "robot-01", false),
             ("avatarLead", "smiling-face-with-smiling-eyes", true),
         ] {
             let d = get(key);
