@@ -112,6 +112,22 @@ export function parseHostCommand(value: unknown): HostCommand | undefined {
 	return undefined
 }
 
+/** What `sendCommand` needs of a window: a test double is enough. */
+export interface CommandTarget {
+	isDestroyed(): boolean
+	webContents: { send(channel: string, ...args: unknown[]): void }
+}
+
+/**
+ * Sends a command to one window, and only what `parseHostCommand` accepts, rebuilt from its
+ * checked fields. A missing or destroyed window gets nothing.
+ */
+export function sendCommand(window: CommandTarget | null | undefined, command: HostCommand): void {
+	if (!window || window.isDestroyed()) return
+	const checked = parseHostCommand(command)
+	if (checked) window.webContents.send(CHANNELS.command, checked)
+}
+
 function isBytes(value: unknown): value is Uint8Array {
 	return (
 		value instanceof Uint8Array || Object.prototype.toString.call(value) === '[object Uint8Array]'

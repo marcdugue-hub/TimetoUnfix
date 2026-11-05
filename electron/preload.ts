@@ -26,7 +26,7 @@ const locale =
  * What the page may call (`window.ttufx`): the functions of its host adapter (`src/host/index.ts`)
  * and nothing else, frozen. The page never receives `ipcRenderer` or an IPC event, and never a
  * path: the shell checks every call (sender and arguments) and answers a file with a name, bytes
- * and an opaque reference. A menu command reaches the page as a key press, not through here.
+ * and an opaque reference. A menu command that has a key reaches the page as a key press; one with no key arrives through `onCommand`.
  */
 contextBridge.exposeInMainWorld(
 	'ttufx',
@@ -61,6 +61,19 @@ contextBridge.exposeInMainWorld(
 		// the locale of the host). A refused value changes nothing.
 		setDocumentLanguage: (language: unknown): void => {
 			ipcRenderer.invoke(CHANNELS.setDocumentLanguage, language).catch(() => undefined)
+		},
+		// A menu command that has no key (spec `desktop-shell`, "A menu command with no key reaches
+		// the page through a typed command channel"). The page gets the payload and never the IPC
+		// event, and checks it before it acts; the preload does not interpret it.
+		onCommand: (listener: unknown): (() => void) => {
+			if (typeof listener !== 'function') return () => undefined
+			const handler = (_event: unknown, payload: unknown): void => {
+				listener(payload)
+			}
+			ipcRenderer.on(CHANNELS.command, handler)
+			return () => {
+				ipcRenderer.removeListener(CHANNELS.command, handler)
+			}
 		},
 	}),
 )
