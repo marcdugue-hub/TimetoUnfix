@@ -2133,7 +2133,7 @@ test.describe('The language entries are named in both languages', () => {
 			const label = page.locator('label.properties-field', { has: propertiesLanguage(page) })
 			await expect(label.locator('.properties-label')).toBeVisible()
 			await expect(label.locator('.properties-label')).toHaveText('Language')
-			await expect(page.getByLabel('Language', { exact: true })).toHaveCount(1)
+			await expect(page.getByRole('combobox', { name: 'Language', exact: true })).toHaveCount(1)
 		})
 
 		test('The names do not enter the document', async ({ page }) => {
