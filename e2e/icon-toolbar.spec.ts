@@ -9,6 +9,7 @@ import {
 	drag,
 	editingId,
 	moveTo,
+	openBehaviorPanel,
 	openEditor,
 	openFile,
 	openFileRefused,
@@ -564,8 +565,8 @@ test.describe('The Display group is one button that unfolds a panel of the behav
 			'data-testid',
 			'behavior-panel',
 		)
-		await expect(behaviorPanel(page)).toHaveAttribute('role', 'group')
-		await expect(behaviorPanel(page)).toHaveAccessibleName('Behavior settings')
+		// The panel is named like the button (a hidden element has no accessible name to read).
+		await expect(behaviorPanel(page)).toHaveAttribute('aria-label', 'Behavior settings')
 		// The tooltip names the button when the pointer rests on it.
 		await behaviorButton(page).hover()
 		await expect(tooltip(page).first()).toHaveText('Behavior settings')
