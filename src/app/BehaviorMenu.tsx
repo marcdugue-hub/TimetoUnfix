@@ -1,4 +1,4 @@
-import { type CSSProperties, useId, useRef, useState } from 'react'
+import { type CSSProperties, useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { Key } from '../i18n'
 import { IconButton, UiIcon } from './IconButton'
 import { BEHAVIOR_BUTTON, BEHAVIOR_SWITCHES } from './topBar'
@@ -14,6 +14,9 @@ interface Props {
 	/** The state and the setter of every switch, by its test id. */
 	switches: Record<string, BehaviorState>
 }
+
+/** How long the pointer may be away from the button and the panel before the panel folds, in ms. */
+const FOLD_DELAY_MS = 300
 
 /** The look of the row of switches in the panel: the look of a group of the bar. */
 const PANEL_BAR: CSSProperties = {
@@ -36,20 +39,85 @@ const PANEL_BAR: CSSProperties = {
 export function BehaviorMenu({ t, switches }: Props) {
 	const panelId = useId()
 	const [open, setOpen] = useState(false)
+	const root = useRef<HTMLDivElement>(null)
 	const buttonRef = useRef<HTMLButtonElement>(null)
+	const timer = useRef<number | undefined>(undefined)
+	// Put on while the focus goes back to the button after a fold, so that the focus does not
+	// unfold the panel again (design D5).
+	const ignoreFocus = useRef(false)
+
+	const cancelFold = useCallback(() => window.clearTimeout(timer.current), [])
+	useEffect(() => () => window.clearTimeout(timer.current), [])
+
+	/** Folds the panel; with `refocus`, a focus that was inside goes to the button (design D5). */
+	const fold = useCallback(
+		(refocus: boolean) => {
+			cancelFold()
+			setOpen(false)
+			const button = buttonRef.current
+			if (refocus && button && root.current?.contains(document.activeElement)) {
+				if (document.activeElement !== button) {
+					ignoreFocus.current = true
+					button.focus()
+					window.setTimeout(() => {
+						ignoreFocus.current = false
+					}, 0)
+				}
+			}
+		},
+		[cancelFold],
+	)
+
+	// A press outside the button and the panel folds the panel, whatever it lands on.
+	useEffect(() => {
+		if (!open) return
+		const outside = (e: PointerEvent) => {
+			if (e.target instanceof Node && root.current?.contains(e.target)) return
+			fold(false)
+		}
+		document.addEventListener('pointerdown', outside, true)
+		return () => document.removeEventListener('pointerdown', outside, true)
+	}, [open, fold])
+
 	return (
 		// The wrapper holds the button and the panel, so that the gap between them is part of it. The
 		// handlers are on the wrapper because the button's own `onFocus` belongs to its tooltip.
 		// biome-ignore lint/a11y/noStaticElementInteractions: it only listens, the controls inside are the interactive elements
 		<div
+			ref={root}
 			className="behavior-menu"
 			// Hover unfolds; a touch has no hover, its tap unfolds through the click (design D4).
 			onPointerEnter={(e) => {
-				if (e.pointerType !== 'touch') setOpen(true)
+				if (e.pointerType === 'touch') return
+				cancelFold()
+				setOpen(true)
+			}}
+			// The pointer away from both for about 300 ms folds, a pointer that comes back keeps it.
+			onPointerLeave={(e) => {
+				if (e.pointerType === 'touch') return
+				cancelFold()
+				timer.current = window.setTimeout(() => fold(true), FOLD_DELAY_MS)
 			}}
 			// Keyboard focus on the button unfolds.
 			onFocus={(e) => {
-				if ((e.target as EventTarget) === buttonRef.current) setOpen(true)
+				if ((e.target as EventTarget) !== buttonRef.current) return
+				if (ignoreFocus.current) {
+					ignoreFocus.current = false
+					return
+				}
+				setOpen(true)
+			}}
+			// The focus leaving both the button and the panel folds, where it goes.
+			onBlur={(e) => {
+				if (e.relatedTarget instanceof Node && root.current?.contains(e.relatedTarget)) return
+				fold(false)
+			}}
+			// Escape folds and puts the focus on the button, and reaches nothing else.
+			onKeyDown={(e) => {
+				if (e.key !== 'Escape' || !open) return
+				e.preventDefault()
+				e.stopPropagation()
+				fold(true)
 			}}
 		>
 			<IconButton
