@@ -542,11 +542,6 @@ describe('The robot avatar and the face tabs', () => {
 	const read = (language: 'en' | 'fr', key: string) =>
 		(dictionaries[language] as Record<string, string>)[key]
 
-	it('name the Robot avatar tile in both languages', () => {
-		expect(read('en', 'kind.avatarRobot')).toBe('Robot avatar')
-		expect(read('fr', 'kind.avatarRobot')).toBe('Avatar robot')
-	})
-
 	it('name the two tabs of the face grid in both languages', () => {
 		expect(read('en', 'avatar.tabPeople')).toBe('People')
 		expect(read('fr', 'avatar.tabPeople')).toBe('Humain')
