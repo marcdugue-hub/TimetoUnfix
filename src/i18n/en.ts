@@ -248,6 +248,7 @@ export const en = {
 	'properties.dialog': 'Properties',
 	'properties.title': 'Title',
 	'properties.author': 'Author',
+	'properties.language': 'Language',
 	'properties.description': 'Description',
 	'properties.apply': 'Apply',
 	'properties.cancel': 'Cancel',

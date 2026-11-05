@@ -522,6 +522,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					open={propertiesOpen}
 					values={properties}
 					textCodec={textCodec}
+					language={language}
 					t={t}
 					onApply={applyProperties}
 					onClose={closeProperties}

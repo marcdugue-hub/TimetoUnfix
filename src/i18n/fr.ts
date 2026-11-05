@@ -250,6 +250,7 @@ export const fr: Record<Key, string> = {
 	'properties.dialog': 'Propriétés',
 	'properties.title': 'Titre',
 	'properties.author': 'Auteur',
+	'properties.language': 'Langue',
 	'properties.description': 'Description',
 	'properties.apply': 'Appliquer',
 	'properties.cancel': 'Annuler',
