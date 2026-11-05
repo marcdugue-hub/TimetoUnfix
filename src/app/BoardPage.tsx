@@ -202,8 +202,10 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	}, [])
 
 	const applyProperties = useCallback(
-		(values: { title?: string; author?: string; description?: string }) => {
-			gateway.current?.setProperties(values)
+		(values: { title?: string; author?: string; description?: string; language?: Language }) => {
+			const { language: chosen, ...properties } = values
+			gateway.current?.setProperties(properties)
+			if (chosen) gateway.current?.setLanguage(chosen)
 		},
 		[],
 	)

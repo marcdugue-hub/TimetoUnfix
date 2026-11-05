@@ -24,7 +24,13 @@ export interface PropertiesDialogProps {
 	language: Language
 	t: (key: Key) => string
 	/** Apply: the page writes the three fields as one input and closes the dialog. */
-	onApply: (properties: { title?: string; author?: string; description?: string }) => void
+	onApply: (properties: {
+		title?: string
+		author?: string
+		description?: string
+		/** Only when the selector differs from the language it showed at opening (design D3). */
+		language?: Language
+	}) => void
 	/** Called from the dialog's own `close` event, whichever way it was closed. */
 	onClose: () => void
 }
@@ -55,6 +61,8 @@ export function PropertiesDialog({
 	const [title, setTitle] = useState('')
 	const [author, setAuthor] = useState('')
 	const [chosenLanguage, setChosenLanguage] = useState<Language>(language)
+	// The language shown at opening: Apply writes a language only when the selector moved away from it.
+	const openedLanguage = useRef<Language>(language)
 	const [editor, setEditor] = useState<Editor | null>(null)
 	const initialDescription = values.description ?? ''
 	// The name of the description field, read when the dialog opens: the language cannot change
@@ -71,6 +79,7 @@ export function PropertiesDialog({
 			setTitle(values.title ?? '')
 			setAuthor(values.author ?? '')
 			setChosenLanguage(language)
+			openedLanguage.current = language
 			element.showModal()
 			titleField.current?.focus()
 		} else if (!open && element.open) {
@@ -162,6 +171,7 @@ export function PropertiesDialog({
 			title: title.trim() === '' ? undefined : title.trim(),
 			author: author.trim() === '' ? undefined : author.trim(),
 			description: trimmed === '' ? undefined : description,
+			language: chosenLanguage === openedLanguage.current ? undefined : chosenLanguage,
 		})
 		close()
 	}
