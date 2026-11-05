@@ -136,7 +136,7 @@ test.describe('An avatar is a member shape with a smiley', () => {
 		const expected = [
 			['avatar', 'grinning-face', false],
 			['avatarSlightlySmiling', 'slightly-smiling-face', false],
-			['avatarSmiling', 'smiling-face', false],
+			['avatarRobot', 'robot-01', false],
 			['avatarLead', 'smiling-face-with-smiling-eyes', true],
 		] as const
 		for (const [kind, face, lead] of expected) {
@@ -152,6 +152,63 @@ test.describe('An avatar is a member shape with a smiley', () => {
 				role: lead ? 'lead' : 'member',
 			})
 		}
+	})
+
+	test('The robot tile creates a robot avatar', async ({ page }) => {
+		const id = await make(page, 'avatarRobot', HERE)
+		const shape = await readShape(page, id)
+		expect(shape).toMatchObject({ kind: 'avatarRobot', w: 20, h: 20 })
+		expect(shape.avatar).toEqual({ face: 'robot-01' })
+		expect(shape.text).toBeUndefined()
+		expect(await centerOf(page, id)).toEqual(HERE)
+		expect(await selectedIds(page)).toEqual([id])
+		expect(await pressedTools(page)).toEqual([])
+		expect(await drawn(page, id)).toEqual({ face: 'robot-01', role: 'member' })
+	})
+
+	test('A robot avatar behaves like any avatar', async ({ page }) => {
+		const baseId = await make(page, 'baseStronglyAligned', HERE)
+		const id = await make(page, 'avatarRobot', HERE)
+		const size = async () => {
+			const shape = await readShape(page, id)
+			return [shape.w, shape.h]
+		}
+		expect((await readShape(page, id)).parent).toBe(baseId)
+		await rename(page, 'Bot')
+		expect((await readShape(page, id)).text).toBe('Bot')
+		expect(await size()).toEqual([20, 20])
+		await waitForExtent(page, id)
+		const before = await readShape(page, id)
+		await drag(page, HERE, { x: HERE.x + 50, y: HERE.y })
+		const after = await readShape(page, id)
+		expect(after.x).toBeCloseTo(before.x + 50, 0)
+		expect(after.parent).toBe(baseId)
+		expect(await size()).toEqual([20, 20])
+		await page.getByTestId('avatar-role').click()
+		expect(await drawn(page, id)).toEqual({ face: 'robot-01', role: 'lead' })
+		await expect(part(page, id, 'disc')).toHaveAttribute('fill', '#d8d8d8')
+		expect(await size()).toEqual([20, 20])
+		await page.getByTestId('avatar-delete').click()
+		expect((await readShapes(page)).find((s) => s.id === id)).toBeUndefined()
+		await expect(page.getByTestId(`shape-${id}`)).toHaveCount(0)
+	})
+
+	test('A file written before this change keeps its Smiling avatar', async ({ page }) => {
+		const old = { ...avatar('V', 300, 200, { face: 'smiling-face' }), kind: 'avatarSmiling' }
+		const opened = await openFile(
+			page,
+			buildTtufx({ document: { shapes: [old], settings: SETTINGS } }),
+		)
+		expect(await drawn(opened, 'V')).toEqual({ face: 'smiling-face', role: 'member' })
+		await selectByClick(opened, 'V')
+		await expect(opened.getByTestId('avatar-toolbar')).toBeVisible()
+		await opened.getByTestId('avatar-face').click()
+		await opened.getByTestId('avatar-face-alien').click()
+		const saved = await saveFile(opened)
+		const shape = readTtufx(saved.bytes).document.shapes.find((s) => s.id === 'V')
+		expect(shape?.kind).toBe('avatarSmiling')
+		expect(shape?.avatar?.face).toBe('alien')
+		await expect(opened.getByTestId('palette-avatarSmiling')).toHaveCount(0)
 	})
 
 	test('The Lead avatar tile creates a Lead avatar', async ({ page }) => {
@@ -328,6 +385,28 @@ test.describe('An avatar is drawn as a smiley on a disc', () => {
 		await expect(page.getByTestId('shape-V')).toHaveAttribute('data-face', 'alien')
 		await expect(part(page, 'V', 'disc')).toHaveAttribute('fill', '#d8d8d8')
 		await expect(part(page, 'V', 'ring')).toHaveCount(2)
+	})
+
+	test('A robot is drawn like a smiley', async ({ page }) => {
+		const smiley = await makeAvatar(page, { x: HERE.x - 60, y: HERE.y })
+		const robot = await make(page, 'avatarRobot', { x: HERE.x + 60, y: HERE.y })
+		await expect(part(page, robot, 'disc')).toHaveAttribute('fill', '#ffffff')
+		await expect(part(page, robot, 'ring')).toHaveCount(0)
+		await expect(part(page, robot, 'face')).toHaveAttribute('data-glyph', 'robot-01')
+		const box = async (id: string) => {
+			const face = await part(page, id, 'face').boundingBox()
+			if (!face) throw new Error(`no face is drawn for ${id}`)
+			return [Math.round(face.width * 10) / 10, Math.round(face.height * 10) / 10]
+		}
+		expect(await box(robot)).toEqual(await box(smiley))
+	})
+
+	test('A robot on a Lead disc', async ({ page }) => {
+		const id = await make(page, 'avatarRobot', HERE)
+		await page.getByTestId('avatar-role').click()
+		await expect(part(page, id, 'disc')).toHaveAttribute('fill', '#d8d8d8')
+		await expect(part(page, id, 'ring')).toHaveCount(2)
+		await expect(part(page, id, 'face')).toHaveAttribute('data-glyph', 'robot-01')
 	})
 
 	test('An unknown face is drawn as the default face', async ({ page }) => {

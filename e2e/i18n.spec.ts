@@ -1390,14 +1390,14 @@ test.describe('The four avatar tiles are named in both languages', () => {
 		expect(await names()).toEqual([
 			'Avatar',
 			'Slightly smiling avatar',
-			'Smiling avatar',
+			'Robot avatar',
 			'Lead avatar',
 		])
 		await chooseLanguage(page, 'fr')
 		expect(await names()).toEqual([
 			'Avatar',
 			'Avatar légèrement souriant',
-			'Avatar souriant',
+			'Avatar robot',
 			'Avatar Lead',
 		])
 		expect(new Set(await names()).size).toBe(4)

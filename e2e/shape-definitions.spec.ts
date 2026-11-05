@@ -148,7 +148,7 @@ test.describe('Every kind has a definition', () => {
 		for (const [i, kind] of [
 			'avatar',
 			'avatarSlightlySmiling',
-			'avatarSmiling',
+			'avatarRobot',
 			'avatarLead',
 		].entries()) {
 			ids.push(await make(page, kind, { x: 500 + i * 60, y: 300 }))

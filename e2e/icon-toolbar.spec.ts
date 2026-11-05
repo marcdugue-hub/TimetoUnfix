@@ -50,7 +50,7 @@ const KINDS = [
 	'forumTechnological',
 	'avatar',
 	'avatarSlightlySmiling',
-	'avatarSmiling',
+	'avatarRobot',
 	'avatarLead',
 	'starMaintenance',
 	'lifecycleBadge',
@@ -122,8 +122,8 @@ async function chooseLanguage(page: Page, name: string): Promise<void> {
 const drawing = (button: Locator) => button.evaluate((n) => n.innerHTML)
 
 /** The names of the four avatar tiles, in the order of the Avatar group (spec `i18n`). */
-const AVATAR_NAMES_EN = ['Avatar', 'Slightly smiling avatar', 'Smiling avatar', 'Lead avatar']
-const AVATAR_NAMES_FR = ['Avatar', 'Avatar légèrement souriant', 'Avatar souriant', 'Avatar Lead']
+const AVATAR_NAMES_EN = ['Avatar', 'Slightly smiling avatar', 'Robot avatar', 'Lead avatar']
+const AVATAR_NAMES_FR = ['Avatar', 'Avatar légèrement souriant', 'Avatar robot', 'Avatar Lead']
 
 test.use({ locale: 'en-US' })
 
@@ -1215,7 +1215,7 @@ test.describe('The four avatar tiles show their faces and roles', () => {
 	test('The other Member avatar tiles show their faces', async ({ page }) => {
 		for (const [kind, face] of [
 			['avatarSlightlySmiling', 'slightly-smiling-face'],
-			['avatarSmiling', 'smiling-face'],
+			['avatarRobot', 'robot-01'],
 		] as const) {
 			await expect(tile(page, kind).locator('[data-part="disc"]'), kind).toHaveAttribute(
 				'fill',
@@ -1359,7 +1359,7 @@ test.describe('A palette tile shows the default disc of its kind', () => {
 		for (const kind of [
 			'avatar',
 			'avatarSlightlySmiling',
-			'avatarSmiling',
+			'avatarRobot',
 			'avatarLead',
 			'postIt',
 			'text',
