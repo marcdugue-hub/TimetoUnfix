@@ -2908,11 +2908,20 @@ test.describe('Changing the vertical alignment is one undo step', () => {
 	})
 
 	test('Showing the toolbar is no step', async ({ page }) => {
+		// Opening an empty label the first time writes the centre marker of its kind, which is a
+		// step of the text (`rich-text`); what the toolbar adds must be no step at all.
 		await seed(page, { shapes: [] })
 		const id = await make(page, 'turfTeamOfTeams', { x: 640, y: 360 })
 		await page.keyboard.press('Enter')
+		await page.keyboard.type('Plan')
+		await page.keyboard.press('Escape')
+		const steps = (await readHistory(page)).undo
+		await page.keyboard.press('Enter')
 		await expect(valignButton(page, 'top')).toBeVisible()
 		await page.keyboard.press('Escape')
+		expect((await readHistory(page)).undo).toBe(steps)
+		await undo(page)
+		expect((await readShape(page, id)).text).not.toContain('Plan')
 		await undo(page)
 		expect((await readShapes(page)).map((s) => s.id)).not.toContain(id)
 	})

@@ -2252,11 +2252,15 @@ test.describe('The vertical alignment control is named in both languages', () =>
 	}
 
 	/** Opens the label of the Turf (or of a Crew), in French, with the menu commands available. */
-	async function openLabel(page: Page, shape: Record<string, unknown> = TURF): Promise<void> {
+	async function openLabel(
+		page: Page,
+		shape: Record<string, unknown> = TURF,
+		at = { x: 400, y: 380 },
+	): Promise<void> {
 		await installHostCommands(page)
 		await openEditorInFrench(page)
 		await seed(page, { shapes: [shape as never] })
-		await click(page, { x: 400, y: 380 })
+		await click(page, at)
 		await page.keyboard.press('Enter')
 		expect(await editingId(page)).toBe((shape as { id: string }).id)
 		await expect(valignGroup(page)).toBeVisible()
@@ -2286,15 +2290,11 @@ test.describe('The vertical alignment control is named in both languages', () =>
 	})
 
 	test('The group is named in both languages', async ({ page }) => {
-		await openLabel(page, {
-			id: 'T',
-			kind: 'crewGovernance',
-			x: 300,
-			y: 300,
-			w: 452,
-			h: 44,
-			text: 'Ops',
-		})
+		await openLabel(
+			page,
+			{ id: 'T', kind: 'crewGovernance', x: 300, y: 300, w: 452, h: 44, text: 'Ops' },
+			{ x: 400, y: 322 },
+		)
 		await expect(valignGroup(page)).toHaveAccessibleName('Alignement vertical')
 		await sendLanguageCommand(page, 'en')
 		await expect(valignGroup(page)).toHaveAccessibleName('Vertical alignment')

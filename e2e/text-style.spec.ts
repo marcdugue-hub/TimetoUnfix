@@ -782,7 +782,7 @@ test.describe('The vertical alignment belongs to the shape and not to its text',
 			{ id: 'B', kind: 'baseStronglyAligned', x: 100, y: 100, w: 416, h: 400, text: 'Sales' },
 			{ id: 'T', kind: 'turfTeamOfTeams', x: 600, y: 100, w: 394, h: 112, text: 'Field' },
 			{ id: 'C', kind: 'crewGovernance', x: 600, y: 300, w: 452, h: 44, text: 'Ops' },
-			{ id: 'F', kind: 'forumRegional', x: 1100, y: 100, w: 143, h: 226, text: 'Plan' },
+			{ id: 'F', kind: 'forumRegional', x: 700, y: 100, w: 143, h: 226, text: 'Plan' },
 		]
 		for (const shape of shapes) {
 			await seed(page, { shapes: [shape] })

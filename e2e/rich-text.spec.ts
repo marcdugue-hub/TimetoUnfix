@@ -1105,7 +1105,7 @@ test.describe('The formatting toolbar offers the vertical alignment of a label',
 	test('The buttons are operated with the keyboard', async ({ page }) => {
 		const { shape, at } = LABELS[2]
 		await openLabel(page, shape, at)
-		for (let i = 0; i < 60; i++) {
+		for (let i = 0; i < 300; i++) {
 			const focused = await page.evaluate(
 				() => document.activeElement?.getAttribute('data-testid') ?? '',
 			)
