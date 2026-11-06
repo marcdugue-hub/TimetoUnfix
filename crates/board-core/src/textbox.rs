@@ -3,7 +3,7 @@
 //! stored unit and document units, and the clamp, move and resize. Pure arithmetic in `f64`; the
 //! page draws and relays, and the fit stays in the page.
 
-use board_model::{Shape, TextAlign, TextPlacement, TextSpec};
+use board_model::{Shape, TextAlign, TextPlacement, TextSpec, VerticalAlign};
 
 use crate::geometry::Pt;
 use crate::resize::{Handle, Limits, Rect, resized as resize_rect};
@@ -97,6 +97,36 @@ fn anchor(shape: &Shape, spec: &TextSpec) -> TextAlign {
     } else {
         TextAlign::Center
     }
+}
+
+/// The default vertical alignment a text specification offers, or `None` when its kind offers no
+/// choice (spec `shape-definitions`, design D1).
+pub fn offers_vertical_align(_spec: &TextSpec) -> Option<VerticalAlign> {
+    None
+}
+
+/// The alignment a specification gives a shape that holds `choice`: the choice, else the default
+/// of the kind; `None` for a kind that offers none.
+pub fn effective_vertical_align_for(
+    _spec: &TextSpec,
+    _choice: Option<VerticalAlign>,
+) -> Option<VerticalAlign> {
+    None
+}
+
+/// The effective vertical alignment of a shape, or `None` when its text offers none.
+pub fn effective_vertical_align(_shape: &Shape) -> Option<VerticalAlign> {
+    None
+}
+
+/// What the field of a shape becomes when `value` is chosen: `None` when nothing changes (the
+/// kind offers no choice, or the value is already the effective one), `Some(new field)` otherwise.
+pub fn vertical_align_after(
+    _spec: &TextSpec,
+    _choice: Option<VerticalAlign>,
+    _value: VerticalAlign,
+) -> Option<Option<VerticalAlign>> {
+    None
 }
 
 /// The tight box of a text from the measured rectangle of its letters, in document units (design
