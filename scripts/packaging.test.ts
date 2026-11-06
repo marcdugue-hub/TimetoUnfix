@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
@@ -66,5 +66,27 @@ describe('The package carries the product name', () => {
 		expect(read('e2e-packaged/helpers/app.ts')).toContain(path)
 		expect(read('.agents/skills/opencode-batch/scripts/gate.sh')).toContain(path)
 		expect(read('.agents/skills/opencode-batch/SKILL.md')).toContain(path)
+	})
+})
+
+describe('The icon is shown where the application shows one', () => {
+	it('The package holds the icon files (configuration)', () => {
+		// The three systems name their icon explicitly, so that what ships is what is committed
+		// (change `app-icon`, design D4).
+		expect(block(config, 'mac')).toMatch(/^\s+icon: build\/icon\.icns$/m)
+		expect(block(config, 'win')).toMatch(/^\s+icon: build\/icon\.ico$/m)
+		expect(block(config, 'linux')).toMatch(/^\s+icon: build\/icons$/m)
+		// The image a window is given travels next to the application, outside the asar.
+		expect(block(config, 'extraResources')).toMatch(
+			/^\s+- from: build\/icon\.png\n\s+to: icon\.png$/m,
+		)
+		for (const file of [
+			'build/icon.icns',
+			'build/icon.ico',
+			'build/icons/512x512.png',
+			'build/icon.png',
+		]) {
+			expect(existsSync(join(ROOT, file)), file).toBe(true)
+		}
 	})
 })
