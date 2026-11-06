@@ -36,6 +36,14 @@ Both fixes are in the page, plus two desktop tests. Nothing reaches the Rust cor
 
 **D7. What the title wins over.** The title wins over the file name because it is the name the user chose on purpose in Properties; the file name is a fallback and `TimeToUnfix` a last resort, in this order, as the brief says. A title of spaces counts as empty, as `exportFileName` does today.
 
+## Choices made while applying
+
+- **Docking.** The dialog is docked under the top bar (`top: var(--top-bar-bottom)`) instead of from the top of the window, with `z-index: 7`: from the top it covered the Display group of the bar and the dialog's own close button would have been unreachable under it. It still hides the zoom buttons at the bottom right; the wheel and the keys zoom. (The `::backdrop` rule is removed; the test that reads the backdrop colour still passes.)
+- **Focus on open.** Opening the dialog does not move the focus; the dialog follows the palette in the DOM order, so Tab reaches it.
+- **Escape on the board.** It never deselected (it cancels a running gesture), so the scenario tests a drag canceled by Escape rather than a deselection.
+- **Undo of a deletion** does not reselect the shape; **a Crew bar has no rotation handle**, so a Post-it is rotated in the resize and rotate scenario.
+- **Helper.** `modalDialogOpen()` lives in `src/app/board/modal-dialog.ts`, used by the gateway and by `BoardPage`.
+
 ## Risks / Trade-offs
 
 - [A guard `dialog[open]` that is missed keeps silencing the board while the cards dialog is open] → one helper (D2), and a test per entry point: keys, clipboard events (copy, cut, paste), the host commands (the language), the pointer; a grep for `dialog[open]` in `src/` at the end of apply must show only the helper and the one-dialog-at-a-time checks of `BoardPage`.
