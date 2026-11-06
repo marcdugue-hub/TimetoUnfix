@@ -1,5 +1,5 @@
 import { chmod, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import {
 	bar,
 	decodePng,
@@ -18,11 +18,12 @@ import {
 	readHistory,
 	seed,
 	setExportChoices,
+	setProperties,
 	svgFacts,
 	toScreen,
 } from '../e2e/helpers'
 import { chooseMenuItem, chooseMenuLanguage, focusWindow, menuItems } from './helpers/menu'
-import { expect, type Session, test } from './helpers/session'
+import { expect, openThrough, type Session, test, writeDoc } from './helpers/session'
 
 const FILTER = (name: string, extension: string) => [{ name, extensions: [extension] }]
 
@@ -68,8 +69,40 @@ test.describe('Export uses the native save dialog of the shell', () => {
 		}
 		expect(calls[0]?.filters).toEqual(FILTER('PNG image', 'png'))
 		expect(calls[1]?.filters).toEqual(FILTER('SVG image', 'svg'))
-		expect(calls[0]?.defaultPath?.endsWith('diagram.png')).toBe(true)
-		expect(calls[1]?.defaultPath?.endsWith('diagram.svg')).toBe(true)
+		expect(calls[0]?.defaultPath?.endsWith('TimeToUnfix.png')).toBe(true)
+		expect(calls[1]?.defaultPath?.endsWith('TimeToUnfix.svg')).toBe(true)
+	})
+
+	test('Desktop: the dialog suggests the title', async ({ start }) => {
+		const s = await start()
+		await seed(s.page, { shapes: [bar('A', undefined, 100, 200, 300, 44)] })
+		await setProperties(s.page, { title: 'Plan 2027' })
+		await exportThrough(s, 'svg', join(s.dialogs.dir, 'out.svg'))
+		const [call] = await s.dialogs.saveCalls()
+		expect(basename(call?.defaultPath ?? '')).toBe('Plan 2027.svg')
+	})
+
+	test('Desktop: the dialog suggests the saved file when there is no title', async ({ start }) => {
+		const s = await start()
+		const plan = await writeDoc(s.dialogs.dir, 'workshop.ttufx', {
+			document: { shapes: [bar('A', undefined, 100, 200, 300, 44)] },
+		})
+		const opened = await openThrough(s, s.page, plan)
+		await s.dialogs.answerSave(join(s.dialogs.dir, 'out.png'))
+		await opened.getByTestId('export-button').click()
+		await opened.getByTestId('export-format-png').check()
+		await opened.getByTestId('export-confirm').click()
+		await opened.getByTestId('export-dialog').waitFor({ state: 'hidden' })
+		const [call] = await s.dialogs.saveCalls()
+		expect(basename(call?.defaultPath ?? '')).toBe('workshop.png')
+	})
+
+	test('Desktop: a document never saved suggests TimeToUnfix', async ({ start }) => {
+		const s = await start()
+		await seed(s.page, { shapes: [bar('A', undefined, 100, 200, 300, 44)] })
+		await exportThrough(s, 'png', join(s.dialogs.dir, 'out.png'))
+		const [call] = await s.dialogs.saveCalls()
+		expect(basename(call?.defaultPath ?? '')).toBe('TimeToUnfix.png')
 	})
 
 	test('The shell writes the bytes the page built', async ({ start }) => {
@@ -124,7 +157,7 @@ test.describe('Export uses the native save dialog of the shell', () => {
 			await s.page.getByTestId('export-button').click()
 			await s.page.getByTestId('export-confirm').click()
 			await expect(s.page.getByRole('alert')).toHaveText(
-				'diagram.svg: The export could not be written.',
+				'TimeToUnfix.svg: The export could not be written.',
 			)
 		} finally {
 			await chmod(folder, 0o755)
