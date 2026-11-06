@@ -168,4 +168,27 @@ describe('The keys', () => {
 		const drawings = keys.map((k) => readFileSync(join(PICTOS, `${k}.svg`), 'utf8'))
 		expect(new Set(drawings).size).toBe(14)
 	})
+
+	it('declares the three pictograms of the vertical alignment, with their set and their license', () => {
+		// Change `text-vertical-align`, design D7: Lucide align-vertical-justify-start, -center, -end.
+		const keys = ['ui-text-valign-top', 'ui-text-valign-middle', 'ui-text-valign-bottom']
+		const upstream = [
+			'align-vertical-justify-start',
+			'align-vertical-justify-center',
+			'align-vertical-justify-end',
+		]
+		const drawings: string[] = []
+		keys.forEach((key, i) => {
+			expect(UI_ICON_KEYS).toContain(key)
+			const file = join(PICTOS, `${key}.svg`)
+			expect(existsSync(file), `${key}.svg`).toBe(true)
+			const row = readmeRows().find((r) => r.file === `${key}.svg`)
+			expect(row, `a row for ${key}.svg in assets/pictos/README.md`).toBeDefined()
+			expect(row?.upstream).toContain(upstream[i] ?? '')
+			expect(row?.set).toContain('Lucide')
+			expect(row?.license).toBe('ISC')
+			drawings.push(readFileSync(file, 'utf8'))
+		})
+		expect(new Set(drawings).size).toBe(3)
+	})
 })
