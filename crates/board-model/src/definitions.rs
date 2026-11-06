@@ -214,6 +214,17 @@ pub enum TextAlign {
     Center,
 }
 
+/// Where the block of lines of a label sits in its text frame (spec `text-style`, design D1).
+/// The values only: the placement rule lives with the text box in `board-core`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub enum VerticalAlign {
+    Top,
+    Middle,
+    Bottom,
+}
+
 /// Where the text area of a kind lies relative to its box.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 #[cfg_attr(feature = "ts", derive(Tsify))]
@@ -264,6 +275,11 @@ pub struct TextSpec {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub auto_font: Option<f64>,
+    /// Whether the text of the kind offers a vertical alignment, and its default: absent means the
+    /// kind offers no choice (spec `shape-definitions`, design D1).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub vertical_align: Option<VerticalAlign>,
 }
 
 /// Where the pictogram of a shape sits. The anchor is given by the kind, not by the proportions.
@@ -538,6 +554,7 @@ const fn label(area: Insets, align: TextAlign, color: &'static str, padding: f64
         placement: TextPlacement::Inside,
         plain: false,
         auto_font: None,
+        vertical_align: None,
     }
 }
 
@@ -624,6 +641,7 @@ const fn base(
                 },
                 plain: true,
                 auto_font: None,
+                vertical_align: None,
             },
         }),
         rotatable: false,
@@ -879,6 +897,7 @@ const fn avatar(
             },
             plain: true,
             auto_font: None,
+            vertical_align: None,
         }),
         resize: None,
         avatar: Some(AvatarSpec {
@@ -1485,6 +1504,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
             placement: TextPlacement::Inside,
             plain: false,
             auto_font: None,
+            vertical_align: None,
         }),
         resize: Some(ResizeSpec {
             min_w: 60.0,
@@ -1588,6 +1608,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
             placement: TextPlacement::Inside,
             plain: false,
             auto_font: Some(16.0),
+            vertical_align: None,
         }),
         resize: Some(ResizeSpec {
             min_w: 40.0,
