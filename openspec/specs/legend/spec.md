@@ -122,26 +122,6 @@ The system SHALL update the rows of the legend as soon as the document changes, 
 - **WHEN** the user saves a document with a legend, a Governance Crew and a Market Forum, and a fresh window opens the file
 - **THEN** the legend of the new window holds the rows "Governance Crew" and "Market Forum"
 
-### Requirement: The legend is named in the language of the document
-
-The system SHALL write the header, the line of an empty legend and the names of the rows in the language of the document, which is the language of the window that shows it (see "The interface speaks French or English" in `i18n`): French when the document records French or, when it records none, when the host locale is French, and English otherwise. Switching the language SHALL relabel the legend at once and SHALL change nothing else. The unFIX terms stay in English in both languages, and the French names of the types are those of the French cards that the dictionaries already hold (see `unfix/cartes/README.md` and "unFIX terms are not translated" in `i18n`). The legend SHALL hold no text of its own: it has no text field, no text box and cannot be opened for editing, so that the names cannot go out of step with the dictionaries.
-
-#### Scenario: A French locale gives a French legend
-- **WHEN** the board is opened on a new document with a French locale and the user inserts a legend after creating a Governance Crew
-- **THEN** the header reads "Légende" and the row reads "Crew gouvernance"
-
-#### Scenario: Switching the document language relabels the legend
-- **WHEN** a legend with a Strongly Aligned Base is shown in English and the user switches to French in the Properties dialog or in the View menu
-- **THEN** the header reads "Légende" and the row reads "Base fortement alignée", and the legend has not moved and is still selected if it was
-
-#### Scenario: A document that records French opens a French legend
-- **WHEN** the user saves a document whose language is French, with a legend, and a fresh window whose host locale is English opens the file
-- **THEN** the legend of the new window is written in French
-
-#### Scenario: The legend cannot be opened for editing
-- **WHEN** the user double clicks the legend, then selects it and presses Enter
-- **THEN** no text is open for editing and the legend holds no text
-
 ### Requirement: The legend is drawn from its rows with the figures of the shapes
 
 The system SHALL draw the legend as one column: a header with the name of the legend, then one line per row, or the line of the empty legend. The legend SHALL be drawn on a white card with a thin grey border (an editor choice, `unfix/` does not define the legend), with the header in the font and the text colour of the interface and the names left aligned after the miniatures. The miniature of a row SHALL be drawn by the same figure code as the shape it stands for, at a small scale, in a cell of 24 by 24 document units, with the ratio of its kind kept and centred in the cell, so that the legend never shows a symbol drawn differently from the board: a Crew with the fill of its type and its black outline, a Forum as a white card with its double outline, a Turf in grey, a Base as the outline of its type with the pattern of its type, a star with its colour and its letter, a stage as the disc of its colour with its number and its icon, a Teaming Option as its circle, its dots and its arrows, the Lead row as the light grey disc `#d8d8d8` with its double ring and no face, and the Base marker row as a marker (a ring with a house inside) with no name below. A miniature SHALL hold no text of its own except the letter of a star and the number of a stage. A name wider than its field SHALL be cut at the edge of the legend and SHALL NOT widen it. The legend SHALL cast no shadow whatever the shadows switch says, SHALL show no pictogram of its own and no disc, and SHALL show the selection outline of any shape when it is selected.
@@ -265,3 +245,27 @@ The system SHALL export the legend (see `export`) as a shape like the others, dr
 #### Scenario: A selected legend is exported without its outline
 - **WHEN** the legend is the only selected shape and the user exports an SVG
 - **THEN** the file holds the legend and no selection outline
+
+### Requirement: The legend is named in the language of the document, English by default
+
+The system SHALL write the header, the line of an empty legend and the names of the rows in the language of the document, which is the language of the window that shows it (see "The interface speaks English unless the document records French" in `i18n`): French when the document records French, and English otherwise, including when it records none, whatever the locale of the host. Switching the language SHALL relabel the legend at once and SHALL change nothing else. The unFIX terms stay in English in both languages, and the French names of the types are those of the French cards that the dictionaries already hold (see `unfix/cartes/README.md` and "unFIX terms are not translated" in `i18n`). The legend SHALL hold no text of its own: it has no text field, no text box and cannot be opened for editing, so that the names cannot go out of step with the dictionaries.
+
+#### Scenario: A French document gives a French legend
+- **WHEN** the board is opened on a new document, the user chooses "Français" in the Language selector of the Properties dialog and applies it, and inserts a legend after creating a Governance Crew
+- **THEN** the header reads "Légende" and the row reads "Crew gouvernance"
+
+#### Scenario: A French locale gives an English legend
+- **WHEN** the board is opened on a new document with a French locale and the user inserts a legend after creating a Governance Crew
+- **THEN** the header reads "Legend" and the row reads "Governance Crew"
+
+#### Scenario: Switching the document language relabels the legend
+- **WHEN** a legend with a Strongly Aligned Base is shown in English and the user switches to French in the Properties dialog or in the View menu
+- **THEN** the header reads "Légende" and the row reads "Base fortement alignée", and the legend has not moved and is still selected if it was
+
+#### Scenario: A document that records French opens a French legend
+- **WHEN** the user saves a document whose language is French, with a legend, and a fresh window whose host locale is English opens the file
+- **THEN** the legend of the new window is written in French
+
+#### Scenario: The legend cannot be opened for editing
+- **WHEN** the user double clicks the legend, then selects it and presses Enter
+- **THEN** no text is open for editing and the legend holds no text
