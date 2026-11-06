@@ -4,8 +4,8 @@ Strict TDD (AGENTS.md, Workflow): each "Write the failing test" task ends with t
 
 ## 1. The artwork (The application has its own icon)
 
-- [ ] 1.1 Write the failing Vitest test `The application has its own icon › The source is the chosen artwork` in `scripts/icon.test.ts`: reads `build/icon.svg` and checks the viewBox `0 0 1024 1024`, the title `TimeToUnfix`, the tile (`x=100 y=100 width=824 height=824 rx=190 fill=#1c2340`), the ring, the four bars with `#5abdfa`, `#fad45a`, `#fad45a`, `#5afa84`, and no `<image`, no `href`, no `placeholder` (case-insensitive). Run `npx vitest run scripts/icon.test.ts`; expected failure: an assertion on the tile or on the word "placeholder" (the file is still the placeholder), not a read error.
-- [ ] 1.2 Implement: replace `build/icon.svg` with the SVG of the brief (issue #133), exactly. Verify `npx vitest run scripts/icon.test.ts -t "The source is the chosen artwork"`.
+- [x] 1.1 Write the failing Vitest test `The application has its own icon › The source is the chosen artwork` in `scripts/icon.test.ts`: reads `build/icon.svg` and checks the viewBox `0 0 1024 1024`, the title `TimeToUnfix`, the tile (`x=100 y=100 width=824 height=824 rx=190 fill=#1c2340`), the ring, the four bars with `#5abdfa`, `#fad45a`, `#fad45a`, `#5afa84`, and no `<image`, no `href`, no `placeholder` (case-insensitive). Run `npx vitest run scripts/icon.test.ts`; expected failure: an assertion on the tile or on the word "placeholder" (the file is still the placeholder), not a read error.
+- [x] 1.2 Implement: replace `build/icon.svg` with the SVG of the brief (issue #133), exactly. Verify `npx vitest run scripts/icon.test.ts -t "The source is the chosen artwork"`.
 
 ## 2. The generated files (The application has its own icon)
 

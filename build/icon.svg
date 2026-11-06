@@ -1,8 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img">
   <title>TimeToUnfix</title>
-  <!-- Placeholder mark of the app: an original abstract shape (a rounded square, a ring and a disc).
-       It uses no pictogram of assets/pictos, no unFIX artwork and no Microsoft Office icon. -->
-  <rect x="64" y="64" width="896" height="896" rx="200" fill="#1f3a5f"/>
-  <circle cx="512" cy="512" r="260" fill="none" stroke="#f4f1ea" stroke-width="72"/>
-  <circle cx="664" cy="360" r="104" fill="#f2a541"/>
+  <rect x="100" y="100" width="824" height="824" rx="190" fill="#1c2340"/>
+  <ellipse cx="512" cy="512" rx="304" ry="292" fill="none" stroke="#f2f2f2" stroke-width="36"/>
+  <g stroke="#1c2340" stroke-width="14" stroke-linejoin="round">
+    <rect x="324" y="283" width="376" height="104" rx="34" fill="#5abdfa"/>
+    <rect x="150" y="401" width="724" height="104" rx="34" fill="#fad45a"/>
+    <rect x="150" y="519" width="724" height="104" rx="34" fill="#fad45a"/>
+    <rect x="196" y="637" width="632" height="104" rx="34" fill="#5afa84"/>
+  </g>
 </svg>
