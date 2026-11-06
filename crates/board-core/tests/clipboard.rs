@@ -1374,3 +1374,98 @@ fn a_legend_pasted_into_another_document_lists_that_document() {
     assert_eq!(rows.len(), 3);
     assert_eq!((get(&other, &id).w, get(&other, &id).h), (300.0, 140.0));
 }
+
+// ------------------------------------------------ the vertical alignment (text-vertical-align)
+
+fn aligned_scene() -> Editor {
+    use board_model::VerticalAlign::{Bottom, Middle};
+    let mut turf = shape("T", "turfTeamOfTeams", None, (100.0, 600.0, 394.0, 112.0));
+    turf.text = Some("Field".to_owned());
+    turf.vertical_align = Some(Bottom);
+    let mut crew = shape(
+        "m1",
+        "crewGovernance",
+        Some("A"),
+        (150.0, 180.0, 303.0, 44.0),
+    );
+    crew.text = Some("Ops".to_owned());
+    crew.vertical_align = Some(Middle);
+    let mut plain = shape("P", "turfTeamOfTeams", None, (700.0, 600.0, 394.0, 112.0));
+    plain.text = Some("Plain".to_owned());
+    editor_free(vec![
+        shape(
+            "A",
+            "baseStronglyAligned",
+            None,
+            (100.0, 100.0, 416.0, 400.0),
+        ),
+        crew,
+        turf,
+        plain,
+    ])
+}
+
+#[test]
+fn a_duplicate_keeps_the_vertical_alignment() {
+    let mut e = aligned_scene();
+    select(&mut e, &[(300.0, 650.0)]);
+    let before = ids(&e);
+    duplicate(&mut e);
+    let new = added(&before, &ids(&e));
+    assert_eq!(new.len(), 1);
+    assert_eq!(
+        get(&e, &new[0]).vertical_align,
+        Some(board_model::VerticalAlign::Bottom)
+    );
+    assert_eq!(
+        get(&e, "T").vertical_align,
+        Some(board_model::VerticalAlign::Bottom),
+        "the original keeps its alignment"
+    );
+}
+
+#[test]
+fn the_copy_holds_the_vertical_alignment_and_a_paste_gives_it_back() {
+    let mut e = aligned_scene();
+    select(&mut e, &[(300.0, 650.0)]);
+    let fragment = e.copy_fragment().expect("a copy");
+    assert_eq!(
+        fragment.shapes[0].vertical_align,
+        Some(board_model::VerticalAlign::Bottom)
+    );
+    let before = ids(&e);
+    paste(&mut e, &fragment, 900.0, 300.0);
+    let new = added(&before, &ids(&e));
+    assert_eq!(
+        get(&e, &new[0]).vertical_align,
+        Some(board_model::VerticalAlign::Bottom)
+    );
+}
+
+#[test]
+fn a_copy_of_a_base_member_keeps_its_alignment() {
+    let mut e = aligned_scene();
+    select(&mut e, &[(100.0, 300.0)]);
+    let before = ids(&e);
+    duplicate(&mut e);
+    let new = added(&before, &ids(&e));
+    let copied_crew = new
+        .iter()
+        .map(|i| get(&e, i))
+        .find(|s| s.kind.as_str() == "crewGovernance")
+        .expect("the member is copied with its Base");
+    assert_eq!(
+        copied_crew.vertical_align,
+        Some(board_model::VerticalAlign::Middle)
+    );
+}
+
+#[test]
+fn a_shape_with_the_default_copies_as_the_default() {
+    let mut e = aligned_scene();
+    select(&mut e, &[(900.0, 650.0)]);
+    let before = ids(&e);
+    duplicate(&mut e);
+    let new = added(&before, &ids(&e));
+    assert_eq!(get(&e, &new[0]).vertical_align, None);
+}

@@ -25,6 +25,7 @@ import {
 	fontSizeOf,
 	freeText,
 	keyCanceled,
+	labelGaps,
 	moveCaret,
 	moveTo,
 	openEditor,
@@ -2278,5 +2279,126 @@ test.describe('Pasting what this application did not copy', () => {
 		expect(await readDocument(page)).toEqual(before)
 		expect(await readHistory(page)).toEqual({ undo: 0, redo: 0 })
 		expect(await fileAlert(page)).toBeNull()
+	})
+})
+
+// ------------------------------------------ the vertical alignment of a copy (text-vertical-align)
+
+test.describe('A copy keeps the vertical alignment', () => {
+	const TURF = {
+		id: 'T',
+		kind: 'turfTeamOfTeams',
+		x: 300,
+		y: 300,
+		w: 594,
+		h: 112,
+		text: 'Field',
+	}
+
+	test('A duplicate keeps the vertical alignment', async ({ page }) => {
+		await seed(page, { shapes: [{ ...TURF, verticalAlign: 'bottom' }] })
+		await click(page, { x: 400, y: 380 })
+		const before = await readShapes(page)
+		await duplicateShortcut(page)
+		const [copy] = await addedSince(page, before)
+		if (!copy) throw new Error('no copy')
+		expect(copy.verticalAlign).toBe('bottom')
+		const gaps = await labelGaps(page, copy.id)
+		expect(gaps.bottom).toBeLessThan(gaps.top)
+	})
+
+	test('The copy holds the vertical alignment', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{
+					id: 'C',
+					kind: 'crewGovernance',
+					x: 300,
+					y: 300,
+					w: 452,
+					h: 44,
+					text: 'Ops',
+					verticalAlign: 'middle',
+				},
+			],
+		})
+		await click(page, { x: 500, y: 320 })
+		await copyShortcut(page)
+		const fragment = await copiedFragment(page)
+		expect(fragment?.shapes[0]).toMatchObject({ verticalAlign: 'middle' })
+	})
+
+	test('A pasted shape keeps the vertical alignment', async ({ page }) => {
+		const forum = { id: 'F', kind: 'forumRegional', x: 300, y: 200, w: 143, h: 226, text: 'Plan' }
+		await seed(page, { shapes: [{ ...forum, verticalAlign: 'bottom' }] })
+		await click(page, { x: 370, y: 300 })
+		await copyShortcut(page)
+		await click(page, EMPTY)
+		await hover(page, { x: 800, y: 300 })
+		const before = await readShapes(page)
+		await pasteShortcut(page)
+		const [copy] = await addedSince(page, before)
+		if (!copy) throw new Error('no copy was pasted')
+		const original = await labelGaps(page, 'F')
+		const pasted = await labelGaps(page, copy.id)
+		expect(copy.verticalAlign).toBe('bottom')
+		expect(pasted.bottom).toBeCloseTo(original.bottom, 1)
+		expect(pasted.top).toBeCloseTo(original.top, 1)
+	})
+
+	test('A copy of a Base member keeps its alignment', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 416, 400, { kind: 'baseStronglyAligned' }),
+				{
+					id: 'C',
+					kind: 'crewGovernance',
+					parent: 'A',
+					x: 150,
+					y: 300,
+					w: 303,
+					h: 44,
+					text: 'Ops',
+					verticalAlign: 'middle',
+				},
+			],
+		})
+		await click(page, outlineOf(await readShape(page, 'A')))
+		const before = await readShapes(page)
+		await duplicateShortcut(page)
+		const added = await addedSince(page, before)
+		const crew = added.find((s) => s.kind === 'crewGovernance')
+		expect(crew?.verticalAlign).toBe('middle')
+	})
+
+	test('A copy does not change the original', async ({ page }) => {
+		await seed(page, { shapes: [TURF] })
+		await click(page, { x: 400, y: 380 })
+		const before = await readShapes(page)
+		await duplicateShortcut(page)
+		const [copy] = await addedSince(page, before)
+		if (!copy) throw new Error('no copy')
+		await page.keyboard.press('Enter')
+		await page.getByTestId('text-valign-bottom').click()
+		await page.keyboard.press('Escape')
+		expect((await readShape(page, copy.id)).verticalAlign).toBe('bottom')
+		expect((await readShape(page, 'T')).verticalAlign).toBeUndefined()
+		const gaps = await labelGaps(page, 'T')
+		expect(gaps.top).toBeLessThan(gaps.bottom)
+	})
+
+	test('A shape with the default copies as the default', async ({ page }) => {
+		await seed(page, {
+			shapes: [base('A', 100, 100, 416, 400, { kind: 'baseStronglyAligned' })],
+		})
+		await click(page, outlineOf(await readShape(page, 'A')))
+		await copyShortcut(page)
+		await click(page, EMPTY)
+		await hover(page, { x: 900, y: 300 })
+		const before = await readShapes(page)
+		await pasteShortcut(page)
+		const [copy] = await addedSince(page, before)
+		if (!copy) throw new Error('no copy was pasted')
+		expect(copy.verticalAlign).toBeUndefined()
 	})
 })
