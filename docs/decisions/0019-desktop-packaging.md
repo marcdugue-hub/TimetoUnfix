@@ -48,7 +48,7 @@ The CI measures are in "Result of the pull request" below.
 - **The repository is private**: a Release is downloadable by collaborators only. Distributing to workshop participants waits for the public-repository decision (0004), or uses a manual share of the artifacts with `SHA256SUMS.txt`.
 - **Runner flakes**: a re-run of a failed job is allowed for infrastructure failures only; a test defect is fixed (0009). The draft release is created only after every smoke passed.
 - **Cost**: macOS only on tags and manual runs; revisit if the quota runs short. A release run is about 70 to 100 billed minutes.
-- **The icon, the product name `unFIX board` (a third party's mark) and the app id** are placeholders to settle before a public release; only `productName` and the title change for a neutral name, the app id does not.
+- **The product name `unFIX board` (a third party's mark) and the app id** are placeholders to settle before a public release; only `productName` and the title change for a neutral name, the app id does not. The icon is settled: see decision 0064 (`app-icon`).
 - **Electron fuses, signing, notarization, auto-update, file association, Dependabot or Renovate** are not done (see `docs/open-questions.md`).
 - **Packaging from `~/Documents` on a Mac with iCloud Drive can fail** (`codesign` refuses the extended attributes the file provider adds; the file provider can also evict files, which makes reads fail with `EDEADLK`). Not a CI problem; build with `-c.directories.output=<a folder outside iCloud>`.
 

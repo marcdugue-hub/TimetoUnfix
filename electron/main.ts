@@ -5,6 +5,7 @@ import { fileFromArgs, PendingOpens } from './arguments'
 import { CSP } from './csp'
 import { registerIpc } from './handlers'
 import { APP_ORIGIN, hookAllowed, startUrl } from './hook'
+import { applyDockIcon, windowIcon } from './icon'
 import { MAX_FILE_BYTES } from './ipc'
 import { keyFor } from './keys'
 import { LABELS, type MenuLabels, menuLanguage } from './labels'
@@ -179,6 +180,12 @@ async function quitAsking(): Promise<void> {
 
 const WINDOW_SIZE = { width: 1280, height: 800 }
 
+/** The `icon` option of a window, or nothing where a window has no icon (macOS). */
+function iconOption(): { icon?: string } {
+	const icon = windowIcon(process.platform, app.isPackaged, process.resourcesPath, __dirname)
+	return icon ? { icon } : {}
+}
+
 /**
  * A window on the editor. `document` is the document it is opened for, which its page pulls once
  * (`initialFile`); `path` is the file it came from, into which Save writes. A window with neither
@@ -195,6 +202,9 @@ function openWindow(document?: HandedFile, path?: string): BrowserWindow {
 		...WINDOW_SIZE,
 		...cascade(from, WINDOW_SIZE, work),
 		title: titleFor(undefined, document?.name),
+		// The icon of the window on Linux and Windows; a macOS window has none (spec
+		// `desktop-packaging`, "The icon is shown where the application shows one").
+		...iconOption(),
 		useContentSize: true,
 		webPreferences: {
 			preload: join(__dirname, 'preload.js'),
@@ -373,6 +383,8 @@ if (!primaryInstance) {
 
 	app.whenReady().then(async () => {
 		denyPermissions()
+		// The Dock icon of the development launch; a package takes the icon of its bundle.
+		applyDockIcon(app.dock, process.platform, app.isPackaged, __dirname)
 		recentPath = join(app.getPath('userData'), 'recent-files.json')
 		recentFiles = await readRecent(recentPath)
 		installMenu(windows, recents, () => {

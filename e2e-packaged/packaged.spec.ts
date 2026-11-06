@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -288,6 +288,83 @@ test.describe('The package carries the official cards', () => {
 				(await fetch('/')).headers.get('content-security-policy'),
 			)
 			expect(policy).toBe(POLICY_BEFORE_THE_CARDS)
+		} finally {
+			await app.close()
+		}
+	})
+})
+
+test.describe('The icon is shown where the application shows one', () => {
+	test('The package holds the icon files', async () => {
+		const { app, page } = await launchPackaged()
+		try {
+			await editorReady(page)
+			// The image a window is given, read as the application reads it: from the resources next to
+			// the application, as a non-empty 1024 by 1024 image (the shell cannot be asked which icon
+			// a window has, so the file it is given is what can be checked: design D6).
+			const resources = await app.evaluate(() => process.resourcesPath)
+			expect(existsSync(join(resources, 'icon.png')), 'icon.png in the resources').toBe(true)
+			const icon = await app.evaluate(({ nativeImage }) => {
+				const separator = process.platform === 'win32' ? '\\' : '/'
+				const image = nativeImage.createFromPath(`${process.resourcesPath}${separator}icon.png`)
+				return { empty: image.isEmpty(), size: image.getSize() }
+			})
+			expect(icon).toEqual({ empty: false, size: { width: 1024, height: 1024 } })
+			if (process.platform === 'darwin') {
+				// The bundle names its icon file, and the file is in the bundle.
+				const plist = join(dirname(packagedExecutable()), '..', 'Info.plist')
+				const listed = execFileSync('plutil', ['-p', plist], { encoding: 'utf8' })
+				const named = /"CFBundleIconFile" => "([^"]+)"/.exec(listed)?.[1]
+				expect(named, 'CFBundleIconFile').toMatch(/\.icns$/)
+				expect(existsSync(join(resources, named ?? 'missing'))).toBe(true)
+			}
+		} finally {
+			await app.close()
+		}
+	})
+
+	test('The window is given the icon on Linux and Windows', async () => {
+		test.skip(
+			process.platform === 'darwin',
+			'a macOS window has no icon: the Dock shows the one of the bundle (design D5)',
+		)
+		const { app, page } = await launchPackaged()
+		try {
+			await editorReady(page)
+			// The shell names `<resources>/icon.png` for the windows of a package (electron/icon.ts):
+			// that file is in the package and loads as a non-empty image, the one every window is given.
+			const given = await app.evaluate(({ app: a, nativeImage }) => {
+				const separator = process.platform === 'win32' ? '\\' : '/'
+				const path = `${process.resourcesPath}${separator}icon.png`
+				return { packaged: a.isPackaged, path, empty: nativeImage.createFromPath(path).isEmpty() }
+			})
+			expect(given.packaged).toBe(true)
+			expect(existsSync(given.path), given.path).toBe(true)
+			expect(given.empty).toBe(false)
+		} finally {
+			await app.close()
+		}
+	})
+
+	test('The favicon comes from the application protocol', async () => {
+		const { app, page, problems, requests } = await launchPackaged()
+		try {
+			await editorReady(page)
+			// The page declares its favicon, at an address of the application protocol.
+			const href = await page.evaluate(
+				() => document.querySelector<HTMLLinkElement>('head link[rel~="icon"]')?.href ?? null,
+			)
+			expect(href, 'the icon link of the document').not.toBeNull()
+			expect(href?.startsWith('app://ttufx/')).toBe(true)
+			// Nothing the page requested is for a network address, and the policy did not change.
+			expect(
+				requests.filter((u) => !u.startsWith('app://ttufx/') && !u.startsWith('blob:')),
+			).toEqual([])
+			const policy = await page.evaluate(async () =>
+				(await fetch('/')).headers.get('content-security-policy'),
+			)
+			expect(policy).toBe(POLICY_BEFORE_THE_CARDS)
+			expect(problems).toEqual([])
 		} finally {
 			await app.close()
 		}

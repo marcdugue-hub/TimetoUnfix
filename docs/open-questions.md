@@ -169,7 +169,7 @@ Seeds for `/openspec-explore`. Decisions already taken are in `docs/decisions/`;
 - Auto-update: needs signed builds first; electron-builder can write the update metadata (`latest-*.yml`), which is switched off for now.
 - File association and double click on a `.ttufx`, and the macOS lifecycle with it (stay alive with no window, "New", open with no window): need main-process file opening.
 - Electron fuses hardening (needs a way to keep testing the package), Dependabot or Renovate for Electron, electron-builder and the actions.
-- Before a public release: the app icon, the product name `TimeToUnfix` (a third party's mark) and the app id are placeholders; the repository is private, so a Release is visible to collaborators only (0004).
+- Before a public release: the product name `TimeToUnfix` (a third party's mark) and the app id are placeholders; the repository is private, so a Release is visible to collaborators only (0004).
 - A macOS Intel package is built but never launched in CI; Windows ARM and Linux ARM are not built.
 
 ## Answered by base-resize (`docs/decisions/0022-base-resize.md`)
@@ -216,7 +216,7 @@ The UI batch 2026-10-26 (epic #90, 25 changes) settles the following. The detail
 - **Avatar photos** are treated later, ideally inside a team management feature (people, teams, roles), not as a shape on their own.
 - **Presentations**: prepare presentations in the tool by chaining views of the board (the export then offers a selection or a frame, and PDF).
 - Role attributes, participation levels, time commitments and role assignment (`unfix/08-roles-et-participation.md`), League and Crowd levels (`unfix/06-mise-a-l-echelle.md`): not in that batch. Connectors and several pages per document came into the batch 2026-11-05 (see the section at the end).
-- Signing and notarization, auto-update, the CSP `unsafe-inline`, Electron fuses, Dependabot, the public status of the repository, the product name, icon and app id, the placeholder pictograms, numbered and nested lists, and rich text pasted between texts.
+- Signing and notarization, auto-update, the CSP `unsafe-inline`, Electron fuses, Dependabot, the public status of the repository, the product name and app id, the placeholder pictograms, numbered and nested lists, and rich text pasted between texts.
 - French names of the avatar faces and the unFIX kinds: reviewed by the owner in use.
 - The lasso is left as it is (performance test still `test.fixme`).
 
