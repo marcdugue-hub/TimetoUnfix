@@ -2,7 +2,7 @@
 //!
 //! Timestamps are data: the core never reads a clock, so a recorded log replays identically.
 
-use board_model::{ExportSettings, Fragment, ShapeId};
+use board_model::{ExportSettings, Fragment, ShapeId, VerticalAlign};
 
 use crate::geometry::Pt;
 use serde::{Deserialize, Serialize};
@@ -330,6 +330,12 @@ pub enum Input {
         color: Option<String>,
         t: f64,
     },
+    /// The vertical alignment of the label of the only selected shape whose kind offers one (spec
+    /// `text-style`, design D5). One history entry; nothing for a kind that offers none, a marker,
+    /// two shapes, a gesture in progress, or the alignment the shape already has. Accepted while a
+    /// text is open, like `SetFont`.
+    #[serde(rename_all = "camelCase")]
+    SetVerticalAlign { value: VerticalAlign, t: f64 },
     /// The marker button of the Base toolbar, first state (spec `base-marker`, design D6): sets the
     /// size of the only selected Base to 64 by 64 around its centre, where it is a marker. One
     /// history entry, with the place in the paint order and the parent it takes then; nothing for a
