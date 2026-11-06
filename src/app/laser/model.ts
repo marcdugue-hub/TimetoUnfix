@@ -7,11 +7,22 @@
 /** The red of the pointer, its trail and its rings. */
 export const RED = '#e11d1d'
 
+/**
+ * The laser is 20 % more transparent than it was (change `legend-laser-polish`, design D3): every
+ * opacity below is its former value times this one, the dot and the trail included, whether the
+ * pointer moves or rests.
+ */
+export const LASER_OPACITY = 0.8
+/** The dot, drawn every frame at this opacity (it was opaque). */
+export const DOT_OPACITY = LASER_OPACITY
+/** The group opacity of the trail: its newest end is this opaque, never more. */
+export const TRAIL_OPACITY = LASER_OPACITY
+
 /** The dot: a radius of 5 screen pixels, so a diameter of 10. */
 export const DOT_RADIUS = 5
-/** The soft aura around the dot: a radial gradient of 28 pixels, from 35 % to nothing. */
+/** The soft aura around the dot: a radial gradient of 28 pixels, from 28 % to nothing. */
 export const AURA_RADIUS = 28
-export const AURA_OPACITY = 0.35
+export const AURA_OPACITY = 0.35 * LASER_OPACITY
 
 /** A trail point lives 600 ms. */
 export const TRAIL_MS = 600
@@ -27,8 +38,8 @@ export const RING_RADIUS_MAX = 64
 /** ... its stroke thins from 3 to 0.5... */
 export const RING_STROKE_MAX = 3
 export const RING_STROKE_MIN = 0.5
-/** ... and its opacity falls from 0.9 to nothing. */
-export const RING_OPACITY_MAX = 0.9
+/** ... and its opacity falls from 0.72 (0.9 times the laser opacity) to nothing. */
+export const RING_OPACITY_MAX = 0.9 * LASER_OPACITY
 
 /** `value` kept between 0 and 1. */
 function unit(value: number): number {
