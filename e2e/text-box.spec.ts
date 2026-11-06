@@ -6,8 +6,12 @@ import {
 	click,
 	drag,
 	editingId,
+	editorLetters,
 	fitFor,
 	fontSizeOf,
+	gapsWith,
+	labelFrame,
+	labelGaps,
 	letterBox,
 	lettersOf,
 	make,
@@ -28,6 +32,7 @@ import {
 	textPoint,
 	toScreen,
 	undo,
+	VALIGNS,
 	words,
 } from './helpers'
 
@@ -1349,5 +1354,288 @@ test.describe('A shape with a text box offers to reset it', () => {
 		expect((await readShape(page, 'C')).textBox).toEqual(before)
 		await redo(page)
 		expect((await readShape(page, 'C')).textBox).toBeUndefined()
+	})
+})
+
+// ------------------------ The text sits at the top, the middle or the bottom of its text frame
+
+test.describe('The text sits at the top, the middle or the bottom of its text frame', () => {
+	/** The Turf and the Experience Crew (vertical) and the Forum a label is typed in. */
+	const turfField = { id: 'T', kind: 'turfTeamOfTeams', x: 100, y: 620, w: 594, h: 112 }
+	const turfSentence = (text: string) => ({ ...turfField, text })
+
+	const SHAPES = {
+		turf: { ...turfField, text: 'Field' },
+		forum: { id: 'F', kind: 'forumRegional', x: 100, y: 100, w: 143, h: 226, text: 'Plan' },
+		experience: { id: 'E', kind: 'crewExperience', x: 100, y: 100, w: 56, h: 266, text: 'Plan' },
+	}
+
+	test('A label with no choice sits at the top', async ({ page }) => {
+		await seed(page, {
+			shapes: [labelledBase('A'), { ...turfField, text: 'Field', x: 600, y: 100 }],
+		})
+		expect((await readShape(page, 'A')).verticalAlign).toBeUndefined()
+		expect((await readShape(page, 'T')).verticalAlign).toBeUndefined()
+		// The lines start at the top of the default area: the padding and the leading above them,
+		// and the rest of the area below.
+		for (const id of ['A', 'T']) {
+			const gaps = await labelGaps(page, id)
+			expect(gaps.top, id).toBeLessThan(12)
+			expect(gaps.bottom, id).toBeGreaterThan(gaps.top + 20)
+		}
+		// Explicitly top, the label is drawn at the same place.
+		const none = (await labelGaps(page, 'A')).letters
+		const top = (await gapsWith(page, labelledBase('A'), 'top')).letters
+		expect(top.y).toBeCloseTo(none.y, 3)
+	})
+
+	test('The middle choice centres the label in the default area', async ({ page }) => {
+		const gaps = await gapsWith(page, labelledBase('A'), 'middle')
+		expect(Math.abs(gaps.top - gaps.bottom)).toBeLessThanOrEqual(1)
+		expect(gaps.top).toBeGreaterThan(20)
+	})
+
+	test('The bottom choice puts the label at the bottom of the default area', async ({ page }) => {
+		const top = await gapsWith(page, labelledBase('A'), 'top')
+		const bottom = await gapsWith(page, labelledBase('A'), 'bottom')
+		// The last line ends at the bottom of the area less the padding of the kind (and the
+		// leading), which is the space the top choice leaves above its first line.
+		expect(Math.abs(bottom.bottom - top.top)).toBeLessThanOrEqual(1)
+		expect(bottom.letters.y).toBeGreaterThan(top.letters.y + 20)
+	})
+
+	test('Each choice moves the label of every kind that has it', async ({ page }) => {
+		for (const [name, shape] of Object.entries(SHAPES)) {
+			const ys: number[] = []
+			for (const align of VALIGNS) {
+				const gaps = await gapsWith(page, shape, align)
+				ys.push(gaps.letters.y)
+				// The label stays inside its shape.
+				expect(gaps.letters.y, name).toBeGreaterThanOrEqual(shape.y)
+				expect(gaps.letters.y + gaps.letters.h, name).toBeLessThanOrEqual(shape.y + shape.h)
+			}
+			expect(ys[1], name).toBeGreaterThan((ys[0] ?? 0) + 1)
+			expect(ys[2], name).toBeGreaterThan((ys[1] ?? 0) + 1)
+		}
+	})
+
+	test('The alignment keeps the fit and the wrapping', async ({ page }) => {
+		const shape = turfSentence(words(20))
+		const top = await gapsWith(page, shape, 'top')
+		const size = await fontSizeOf(page, 'T')
+		for (const align of ['middle', 'bottom'] as const) {
+			const gaps = await gapsWith(page, shape, align)
+			expect(await fontSizeOf(page, 'T')).toBe(size)
+			expect(gaps.letters.w).toBeCloseTo(top.letters.w, 1)
+			expect(gaps.letters.h).toBeCloseTo(top.letters.h, 1)
+			expect(gaps.letters.x).toBeCloseTo(top.letters.x, 1)
+			expect(gaps.letters.y).toBeGreaterThanOrEqual(top.letters.y - 0.5)
+		}
+	})
+
+	test('The alignment keeps the horizontal alignment', async ({ page }) => {
+		const left = { ...crew('C'), text: 'Ops' }
+		const centred = { ...turfField, text: '::center:: Field' }
+		for (const shape of [left, centred]) {
+			const top = await gapsWith(page, shape, 'top')
+			const bottom = await gapsWith(page, shape, 'bottom')
+			expect(bottom.letters.x, shape.id).toBeCloseTo(top.letters.x, 1)
+			expect(bottom.letters.w, shape.id).toBeCloseTo(top.letters.w, 1)
+		}
+		// The Crew label is still against the left edge of its area, the Turf one in the middle.
+		const gaps = await gapsWith(page, left, 'bottom')
+		expect(gaps.letters.x - gaps.frame.x).toBeLessThan(12)
+		const turfGaps = await gapsWith(page, centred, 'bottom')
+		const middle = turfGaps.frame.x + turfGaps.frame.w / 2
+		expect(Math.abs(turfGaps.letters.x + turfGaps.letters.w / 2 - middle)).toBeLessThan(2)
+	})
+
+	test('A text taller than its frame stays at the top', async ({ page }) => {
+		const shape = { ...crew('C'), text: words(300) }
+		const top = await gapsWith(page, shape, 'top')
+		const bottom = await gapsWith(page, shape, 'bottom')
+		expect(bottom.letters.y).toBeCloseTo(top.letters.y, 1)
+		// The text is cut at the bottom edge of the frame: it runs past it, and the Crew is
+		// still 452 by 44.
+		expect(bottom.bottom).toBeLessThanOrEqual(0.5)
+		const read = await readShape(page, 'C')
+		expect([read.w, read.h]).toEqual([452, 44])
+	})
+
+	test('The tight box follows the aligned text', async ({ page }) => {
+		const top = await gapsWith(page, labelledBase('A'), 'top')
+		await click(page, BASE_SHAPE)
+		await click(page, await baseText(page))
+		const topBox = await boxDoc(page)
+		await seed(page, { shapes: [{ ...labelledBase('A'), verticalAlign: 'bottom' }] })
+		await pressEscape(page)
+		await selectBaseTextBox(page)
+		const box = await boxDoc(page)
+		expect(await lettersInBox(page, 'A', box)).toBe(true)
+		// It lies at the bottom of the default area, with the size it had with the top choice.
+		const frame = top.frame
+		expect(box.y + box.h).toBeCloseTo(frame.y + frame.h, 1)
+		expect(box.w).toBeCloseTo(topBox.w, 1)
+		expect(box.h).toBeCloseTo(topBox.h, 1)
+		expect(box.y).toBeGreaterThan(topBox.y + 20)
+		expect((await readShape(page, 'A')).textBox).toBeUndefined()
+	})
+
+	test('Choosing a value moves the tight box', async ({ page }) => {
+		const ys: number[] = []
+		for (const align of VALIGNS) {
+			await seed(page, { shapes: [{ ...labelledBase('A'), verticalAlign: align }] })
+			await pressEscape(page)
+			await selectBaseTextBox(page)
+			const box = await boxDoc(page)
+			expect(await lettersInBox(page, 'A', box)).toBe(true)
+			expect((await readShape(page, 'A')).textBox).toBeUndefined()
+			ys.push(box.y)
+		}
+		expect(ys[1]).toBeGreaterThan((ys[0] ?? 0) + 1)
+		expect(ys[2]).toBeGreaterThan((ys[1] ?? 0) + 1)
+	})
+
+	test('The first drag of an aligned box moves nothing', async ({ page }) => {
+		await seed(page, { shapes: [{ ...labelledBase('A'), verticalAlign: 'bottom' }] })
+		await selectBaseTextBox(page)
+		const before = await lettersOf(page, 'A')
+		const at = await baseText(page)
+		await press(page, at)
+		await moveTo(page, { x: at.x + 4, y: at.y }, 2)
+		await release(page)
+		const box = (await readShape(page, 'A')).textBox
+		expect(box).toBeDefined()
+		const after = await lettersOf(page, 'A')
+		if (!before || !after) throw new Error('no letters')
+		// The text keeps its height; the move of 4 pixels is horizontal only.
+		expect(after.y).toBeCloseTo(before.y, 1)
+		expect(Math.abs(after.x - before.x)).toBeLessThanOrEqual(5)
+		expect(await lettersInBox(page, 'A', await boxDoc(page))).toBe(true)
+	})
+
+	test('A larger manual box aligns the text inside it', async ({ page }) => {
+		// "Field" is about 26 units high with its padding: a box twice as high.
+		const textBox = { x: 0.1, y: 0.1, w: 0.5, h: 52 / 112 }
+		const base = { ...turfField, text: 'Field', y: 100, textBox }
+		const top = await gapsWith(page, base, 'top')
+		const middle = await gapsWith(page, base, 'middle')
+		expect(Math.abs(middle.top - middle.bottom)).toBeLessThanOrEqual(1)
+		const bottom = await gapsWith(page, base, 'bottom')
+		expect(Math.abs(bottom.bottom - top.top)).toBeLessThanOrEqual(1)
+		// The box has not moved.
+		expect(bottom.frame).toEqual(top.frame)
+		expect((await readShape(page, 'T')).textBox).toEqual(textBox)
+	})
+
+	test('Moving the box keeps the alignment', async ({ page }) => {
+		const textBox = { x: 0.1, y: 0.1, w: 0.5, h: 52 / 112 }
+		await seed(page, {
+			shapes: [{ ...turfField, y: 100, text: 'Field', textBox, verticalAlign: 'bottom' }],
+		})
+		const before = await labelGaps(page, 'T')
+		// At the bottom of its box, which is twice as high as the text.
+		expect(before.bottom).toBeLessThan(before.top)
+		await click(page, { x: 600, y: 190 })
+		await click(page, await textPoint(page, 'T'))
+		const at = await textPoint(page, 'T')
+		await drag(page, at, { x: at.x, y: at.y + 40 })
+		const after = await labelGaps(page, 'T')
+		expect(after.frame.y).toBeGreaterThan(before.frame.y + 1)
+		expect(after.bottom).toBeCloseTo(before.bottom, 1)
+		expect((await readShape(page, 'T')).verticalAlign).toBe('bottom')
+	})
+
+	test('The reset keeps the alignment', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{
+					...labelledBase('A'),
+					textBox: { x: 0.25, y: 0.5, w: 0.5, h: 0.2 },
+					verticalAlign: 'bottom',
+				},
+			],
+		})
+		await click(page, BASE_SHAPE)
+		await page.getByTestId('reset-text-box').click()
+		const shape = await readShape(page, 'A')
+		expect(shape.textBox).toBeUndefined()
+		expect(shape.verticalAlign).toBe('bottom')
+		// The box hugs the text again, at the bottom of the default area.
+		const frame = await labelFrame(page, 'A')
+		await click(page, await textPoint(page, 'A'))
+		const box = await boxDoc(page)
+		expect(box.y + box.h).toBeCloseTo(frame.y + frame.h, 1)
+		expect(await lettersInBox(page, 'A', box)).toBe(true)
+	})
+
+	test('A resized shape keeps the alignment', async ({ page }) => {
+		const shape = { ...turfField, y: 100, text: 'Field' }
+		const top = await gapsWith(page, shape, 'top')
+		await seed(page, { shapes: [{ ...shape, verticalAlign: 'bottom' }] })
+		await click(page, { x: 300, y: 150 })
+		await drag(page, { x: 694, y: 212 }, { x: 694, y: 324 })
+		expect((await readShape(page, 'T')).h).toBeGreaterThan(200)
+		const gaps = await labelGaps(page, 'T')
+		expect(Math.abs(gaps.bottom - top.top)).toBeLessThanOrEqual(1)
+		expect(gaps.letters.y).toBeGreaterThan(top.letters.y + 30)
+	})
+
+	test('The editor places the text as the drawing does', async ({ page }) => {
+		await seed(page, { shapes: [{ ...labelledBase('A'), verticalAlign: 'middle' }] })
+		const drawn = await lettersOf(page, 'A')
+		const centred = await labelGaps(page, 'A')
+		expect(Math.abs(centred.top - centred.bottom)).toBeLessThanOrEqual(1)
+		await click(page, BASE_SHAPE)
+		await page.keyboard.press('Enter')
+		await expect(page.getByTestId('text-editor-input')).toBeVisible()
+		const open = await editorLetters(page)
+		await page.keyboard.press('Escape')
+		const closed = await lettersOf(page, 'A')
+		if (!drawn || !open || !closed) throw new Error('no letters')
+		expect(Math.abs(open.y - drawn.y)).toBeLessThanOrEqual(1.5)
+		expect(Math.abs(closed.y - drawn.y)).toBeLessThanOrEqual(1.5)
+		expect(Math.abs(open.x - drawn.x)).toBeLessThanOrEqual(1.5)
+	})
+
+	test('A Post-it, a free text and a name carry no alignment', async ({ page }) => {
+		const shapes = [
+			{ id: 'P', kind: 'postIt', x: 100, y: 100, w: 200, h: 200, text: 'Note' },
+			{ id: 'X', kind: 'text', x: 400, y: 100, w: 200, h: 20.8, text: 'Free' },
+			{
+				id: 'V',
+				kind: 'avatar',
+				x: 700,
+				y: 100,
+				w: 40,
+				h: 40,
+				avatar: { face: 'grinning-face' },
+				text: 'Alice',
+			},
+		]
+		await seed(page, { shapes })
+		const plain: Record<string, number> = {}
+		for (const s of shapes) plain[s.id] = (await lettersOf(page, s.id))?.y ?? Number.NaN
+		await seed(page, { shapes: shapes.map((s) => ({ ...s, verticalAlign: 'bottom' as const })) })
+		for (const s of shapes) {
+			expect((await lettersOf(page, s.id))?.y, s.id).toBeCloseTo(plain[s.id] ?? Number.NaN, 3)
+		}
+	})
+
+	test('A marker ignores the alignment and keeps it', async ({ page }) => {
+		await seed(page, { shapes: [{ ...labelledBase('A'), verticalAlign: 'bottom' }] })
+		const label = part(page, 'A', 'label')
+		const grown = await labelGaps(page, 'A')
+		await click(page, BASE_SHAPE)
+		await drag(page, { x: 516, y: 500 }, { x: 105, y: 105 })
+		expect(await readShape(page, 'A')).toMatchObject({ w: 64, h: 64, verticalAlign: 'bottom' })
+		expect(Number(await label.getAttribute('y'))).toBeCloseTo(68, 6)
+		await drag(page, { x: 152, y: 152 }, { x: 516, y: 500 })
+		const back = await readShape(page, 'A')
+		expect(back.verticalAlign).toBe('bottom')
+		const gaps = await labelGaps(page, 'A')
+		expect(gaps.bottom).toBeLessThan(gaps.top)
+		expect(gaps.letters.y).toBeGreaterThan(back.y + 20)
+		expect(grown.bottom).toBeLessThan(grown.top)
 	})
 })

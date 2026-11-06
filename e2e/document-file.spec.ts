@@ -26,6 +26,7 @@ import {
 	gridToggleOfExport,
 	isMac,
 	keyCanceled,
+	labelGaps,
 	lettersOf,
 	makeBadge,
 	makeStar,
@@ -2786,5 +2787,74 @@ test.describe('The legend travels in the file', () => {
 		expect(await legendIn(opened)).toHaveLength(2)
 		expect(await rowsOf(opened, 'L1')).toEqual(['Governance Crew'])
 		expect(await rowsOf(opened, 'L2')).toEqual(['Governance Crew'])
+	})
+})
+
+// ------------------------------------------ the vertical alignment travels (text-vertical-align)
+
+test.describe('The vertical alignment of a label travels in the file', () => {
+	/** A Turf holding "Field" at (100, 100), 594 by 112. */
+	const field = { id: 'T', kind: 'turfTeamOfTeams', x: 100, y: 100, w: 594, h: 112, text: 'Field' }
+
+	test('A vertical alignment survives a save and an open', async ({ page }) => {
+		await fresh(page)
+		await seed(page, { shapes: [{ ...field, verticalAlign: 'bottom' }] })
+		const file = await saveFile(page)
+		const opened = await openFile(page, file.bytes, file.name)
+		expect((await readShape(opened, 'T')).verticalAlign).toBe('bottom')
+		const gaps = await labelGaps(opened, 'T')
+		expect(gaps.bottom).toBeLessThan(gaps.top)
+		expect(gaps.bottom).toBeLessThan(12)
+	})
+
+	test('Every value is read back', async ({ page }) => {
+		await fresh(page)
+		await seed(page, {
+			shapes: [
+				{
+					id: 'C',
+					kind: 'crewGovernance',
+					x: 100,
+					y: 400,
+					w: 452,
+					h: 100,
+					text: 'Ops',
+					verticalAlign: 'middle',
+				},
+				{
+					id: 'F',
+					kind: 'forumRegional',
+					x: 700,
+					y: 100,
+					w: 143,
+					h: 226,
+					text: 'Plan',
+					verticalAlign: 'bottom',
+				},
+			],
+		})
+		const file = await saveFile(page)
+		const saved = readTtufx(file.bytes).document.shapes as { id: string; verticalAlign?: string }[]
+		expect(saved.find((x) => x.id === 'C')?.verticalAlign).toBe('middle')
+		expect(saved.find((x) => x.id === 'F')?.verticalAlign).toBe('bottom')
+		const opened = await openFile(page, file.bytes, file.name)
+		const crew = await labelGaps(opened, 'C')
+		expect(Math.abs(crew.top - crew.bottom)).toBeLessThanOrEqual(1)
+		const forum = await labelGaps(opened, 'F')
+		expect(forum.bottom).toBeLessThan(forum.top)
+	})
+
+	test('An alignment survives together with a text box', async ({ page }) => {
+		await fresh(page)
+		const textBox = { x: 0.1, y: 0.1, w: 0.5, h: 52 / 112 }
+		await seed(page, { shapes: [{ ...field, textBox, verticalAlign: 'middle' }] })
+		const file = await saveFile(page)
+		const opened = await openFile(page, file.bytes, file.name)
+		const read = await readShape(opened, 'T')
+		expect(read.textBox).toEqual(textBox)
+		expect(read.verticalAlign).toBe('middle')
+		const gaps = await labelGaps(opened, 'T')
+		expect(Math.abs(gaps.top - gaps.bottom)).toBeLessThanOrEqual(1)
+		expect(gaps.frame.h).toBeCloseTo(52, 0)
 	})
 })
