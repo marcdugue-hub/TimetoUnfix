@@ -79,3 +79,91 @@ fn a_kind_that_carries_no_text_offers_none() {
         );
     }
 }
+
+// ---------------------------------------------------------------- the field of a shape
+
+mod field {
+    use board_model::{Document, KindId, Shape, ShapeId, VerticalAlign};
+
+    fn turf() -> Shape {
+        Shape {
+            id: ShapeId::new("a"),
+            kind: KindId::new("turfTeamOfTeams"),
+            parent: None,
+            x: 0.0,
+            y: 0.0,
+            w: 10.0,
+            h: 10.0,
+            angle: None,
+            text: None,
+            avatar: None,
+            fill: None,
+            icon_fill: None,
+            font: None,
+            text_color: None,
+            vertical_align: None,
+            text_box: None,
+            number: None,
+            asset: None,
+            text_fit: false,
+            group: None,
+        }
+    }
+
+    fn read(word: &str) -> Shape {
+        serde_json::from_str(&format!(
+            r#"{{"id":"a","kind":"turfTeamOfTeams","x":0,"y":0,"w":10,"h":10,"verticalAlign":{word}}}"#
+        ))
+        .unwrap()
+    }
+
+    /// The vertical alignment of a label travels in the file › A vertical alignment survives a
+    /// save and an open (model level: written as `verticalAlign`, only when set).
+    #[test]
+    fn a_vertical_align_is_written_only_when_set() {
+        let mut written = turf();
+        written.vertical_align = Some(VerticalAlign::Bottom);
+        let json = serde_json::to_string(&written).unwrap();
+        assert!(json.contains(r#""verticalAlign":"bottom""#), "{json}");
+        let json = serde_json::to_string(&turf()).unwrap();
+        assert!(!json.contains("verticalAlign"), "{json}");
+    }
+
+    /// … › Every value is read back (word for word).
+    #[test]
+    fn every_value_reads_back_word_for_word() {
+        for (word, value) in [
+            ("top", VerticalAlign::Top),
+            ("middle", VerticalAlign::Middle),
+            ("bottom", VerticalAlign::Bottom),
+        ] {
+            let back = read(&format!("\"{word}\""));
+            assert_eq!(back.vertical_align, Some(value), "{word}");
+            let json = serde_json::to_string(&back).unwrap();
+            assert!(
+                json.contains(&format!(r#""verticalAlign":"{word}""#)),
+                "{json}"
+            );
+        }
+    }
+
+    /// … › A value the page does not know is ignored.
+    #[test]
+    fn a_value_the_page_does_not_know_is_ignored_and_not_written_back() {
+        for word in ["\"sideways\"", "7", "null", "{\"a\":1}", "\"TOP\""] {
+            let back = read(word);
+            assert_eq!(back.vertical_align, None, "{word}");
+            let json = serde_json::to_string(&back).unwrap();
+            assert!(!json.contains("verticalAlign"), "{word}: {json}");
+        }
+    }
+
+    /// … › A document with no alignment is written as before.
+    #[test]
+    fn a_document_without_an_alignment_reads_and_writes_unchanged() {
+        let text = r#"{"shapes":[{"id":"a","kind":"turf","parent":null,"x":0.0,"y":0.0,"w":10.0,"h":10.0}],"settings":{"nonOverlap":true,"memberNonOverlap":true,"scaleMembers":true,"shadows":true,"grid":false,"snap":false,"guides":true},"nextId":0,"assets":[]}"#;
+        let doc: Document = serde_json::from_str(text).unwrap();
+        assert_eq!(doc.shapes[0].vertical_align, None);
+        assert_eq!(serde_json::to_string(&doc).unwrap(), text);
+    }
+}

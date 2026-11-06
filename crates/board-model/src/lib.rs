@@ -213,6 +213,10 @@ pub struct Shape {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub text_color: Option<String>,
+    /// The vertical alignment of the label of the shape (spec `text-style`, design D1).
+    #[serde(skip)]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub vertical_align: Option<VerticalAlign>,
     /// The box of the text of the shape (spec `text-box`, design D1), written only when the user
     /// gave the shape one. Absent is the default text area of its kind. The unit is given by the
     /// placement of the text of the kind: fractions for a label, document units for an avatar.
@@ -496,6 +500,7 @@ mod tests {
             icon_fill: None,
             font: None,
             text_color: None,
+            vertical_align: None,
             text_box: None,
             number: None,
             asset: None,

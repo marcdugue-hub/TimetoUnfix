@@ -115,6 +115,7 @@ impl Editor {
                 icon_fill: None,
                 font: None,
                 text_color: None,
+                vertical_align: None,
                 text_box: None,
                 text_fit: false,
                 group: None,
