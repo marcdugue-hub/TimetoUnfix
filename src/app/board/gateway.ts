@@ -335,8 +335,8 @@ export class BoardGateway {
 	private frameHandle = 0
 	private lastFrame = 0
 
-	/** The name of the file the document came from, or the name a first save suggests. */
-	private fileName = 'untitled.ttufx'
+	/** The name of the file the document was saved in or opened from, `null` before any of both. */
+	private fileName: string | null = null
 	private alert: Alert | null = null
 	/** The name of the file the last export could not write (the alert names it). */
 	private failedExport: string | null = null
@@ -578,7 +578,10 @@ export class BoardGateway {
 		const bytes = this.board.save(new Date().toISOString(), __APP_VERSION__)
 		let written = false
 		try {
-			const saved = await this.host.saveFile({ name: this.fileName, bytes }, mode)
+			const saved = await this.host.saveFile(
+				{ name: this.fileName ?? 'untitled.ttufx', bytes },
+				mode,
+			)
 			if (saved) {
 				written = true
 				this.fileName = saved.name
@@ -1110,7 +1113,10 @@ export class BoardGateway {
 		choices: Choices,
 		started: Choices,
 	): Promise<'written' | 'canceled' | 'failed' | 'tooLarge'> {
-		const name = exportFileName(this.props.title, choices.format)
+		const name = exportFileName(
+			{ title: this.props.title, file: this.fileName ?? undefined },
+			choices.format,
+		)
 		let saved: { name: string } | null
 		try {
 			const bytes = await buildExport(
