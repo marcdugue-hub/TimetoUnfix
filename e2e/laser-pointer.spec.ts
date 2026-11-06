@@ -289,6 +289,52 @@ test.describe('The trail follows the pointer', () => {
 		expect(rested.trailGroups).toBe(0)
 	})
 
+	test('A crossing does not darken the trail', async ({ page }) => {
+		await turnOn(page)
+		// One piece per segment: a horizontal one, a diagonal that brings the pointer above the
+		// crossing, a vertical one that crosses the horizontal one, and a last piece that takes the
+		// pointer far from what is measured (so that the dot and its aura stay out of it).
+		await moves(page, [
+			{ x: 300, y: 300 },
+			{ x: 500, y: 300 },
+			{ x: 400, y: 220 },
+			{ x: 400, y: 380 },
+			{ x: 700, y: 450 },
+		])
+		await oneFrame(page)
+		const cross = await at(page, 400, 300)
+		// Away from the crossing, from the joints and from the ends of the pieces.
+		const along = [
+			...[320, 340, 360, 380, 420, 440, 460, 480].map((x) => ({ x, y: 300 })),
+			...[240, 255, 270, 330, 345, 360].map((y) => ({ x: 400, y })),
+		]
+		const rest = await Promise.all(along.map((p) => at(page, p.x, p.y)))
+		const [near, others] = await overlay(page).evaluate(
+			(canvas, probe) => {
+				const c = canvas as HTMLCanvasElement
+				const box = c.getBoundingClientRect()
+				const k = c.width / box.width
+				const ctx = c.getContext('2d')
+				if (!ctx) throw new Error('no 2d context')
+				// The strongest alpha (0 to 255) in a small square around a client point.
+				const alphaAt = (p: { x: number; y: number }, r: number) => {
+					const x = Math.round((p.x - box.left) * k) - r
+					const y = Math.round((p.y - box.top) * k) - r
+					const data = ctx.getImageData(x, y, 2 * r + 1, 2 * r + 1).data
+					let max = 0
+					for (let i = 3; i < data.length; i += 4) max = Math.max(max, data[i] ?? 0)
+					return max
+				}
+				const crossing = alphaAt(probe.cross, 1)
+				const others = probe.rest.map((p) => alphaAt(p, 1))
+				return [crossing, Math.max(...others)]
+			},
+			{ cross, rest },
+		)
+		expect(others).toBeGreaterThan(40)
+		expect(near).toBeLessThanOrEqual((others ?? 0) + 2)
+	})
+
 	test('The trail disappears when the pointer rests', async ({ page }) => {
 		await turnOn(page)
 		await moves(page, [
