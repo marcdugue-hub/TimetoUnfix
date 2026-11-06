@@ -16,6 +16,7 @@ asar: true
 # NSIS installer on Windows (under SHELL_CONTEXT, so the current user of the per-user install), and
 # the shared-mime-info file of the deb plus MimeType= in the desktop entry on Linux. No icon is
 # named: the association uses the icon of the application, so nothing can point at a missing file.
+# The icon files themselves are named below, per system (`icon` keys, change `app-icon`).
 fileAssociations:
   - ext: ttufx
     name: TimeToUnfix document
@@ -35,6 +36,11 @@ extraResources:
     to: LICENSE-MIT
   - from: LICENSE-APACHE
     to: LICENSE-APACHE
+  # The image the shell gives to its windows on Linux and Windows (and to the Dock in development),
+  # a real file outside the asar so that nativeImage and the window server can read it (change
+  # `app-icon`, decision 0064). The same 1024 by 1024 image on every system.
+  - from: build/icon.png
+    to: icon.png
 # Unsigned builds. An unsigned arm64 binary does not run on macOS at all, so the app is ad-hoc
 # signed ("-": no certificate, no secret). Gatekeeper still warns about a downloaded copy.
 mac:
@@ -42,6 +48,7 @@ mac:
     - target: dmg
       arch: [x64, arm64]
   category: public.app-category.productivity
+  icon: build/icon.icns
   identity: "-"
   hardenedRuntime: false
   notarize: false
@@ -59,6 +66,7 @@ dmg:
   writeUpdateInfo: false
 win:
   executableName: TimeToUnfix
+  icon: build/icon.ico
   target:
     - target: nsis
       arch: [x64]
@@ -68,6 +76,8 @@ nsis:
   differentialPackage: false
 linux:
   executableName: TimeToUnfix
+  # A folder of <n>x<n>.png (16 to 1024), the form electron-builder documents for Linux.
+  icon: build/icons
   target:
     - target: AppImage
       arch: [x64]
