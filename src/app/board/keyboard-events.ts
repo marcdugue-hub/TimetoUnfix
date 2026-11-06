@@ -26,6 +26,12 @@ export const KEY_CONTROLS = [
 	'[data-text-ui]',
 ] as const
 
+/** The cards dialog, which no longer silences the board (spec `unfix-cards`): its controls other
+ * than the tabs leave the arrows and Cmd/Ctrl+A to the board. */
+const CARDS_DIALOG = '.cards-dialog'
+/** The tabs of the cards dialog keep the arrows. */
+const TAB = '[role="tab"]'
+
 /** The four arrow keys, lowercased: the gateway relays `event.key` in lowercase. */
 const ARROWS = new Set(['arrowleft', 'arrowright', 'arrowup', 'arrowdown'])
 
@@ -48,5 +54,9 @@ export function boardOwnsKeyEvent(target: KeyTarget | null, key: string, accel: 
 	if (!target) return true
 	if (target.isContentEditable) return false
 	if (EDITABLE.has((target.tagName ?? '').toUpperCase())) return false
-	return !KEY_CONTROLS.some((selector) => target.closest?.(selector) != null)
+	const inside = (selector: string) => target.closest?.(selector) != null
+	// A thumbnail, the deck button or the close button of the cards dialog is transparent for
+	// these two families; a tab keeps the arrows.
+	if (inside(CARDS_DIALOG) && !inside(TAB)) return true
+	return !KEY_CONTROLS.some(inside)
 }
