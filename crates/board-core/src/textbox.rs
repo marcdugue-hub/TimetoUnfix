@@ -139,8 +139,11 @@ pub fn vertical_align_after(
 /// D2): the letters plus the padding of the kind on each side, at least the minimum size of the
 /// box, never larger than the default area, anchored where the text sits in that area — the left
 /// edge for a left-aligned text, centred in the area for a centred one, which is also the field
-/// under the disc of an avatar. `None` for a shape that carries a text box, for an empty text and
-/// for a kind whose text grows its shape (a Post-it, a free text).
+/// under the disc of an avatar. Vertically it lies where the aligned text sits (spec `text-box`,
+/// design D4): the top of the area for top, the middle of the area less half the box for middle,
+/// the bottom of the area less the box for bottom, and never outside the area. `None` for a shape
+/// that carries a text box, for an empty text and for a kind whose text grows its shape (a
+/// Post-it, a free text).
 pub fn auto(shape: &Shape, measured: (f64, f64)) -> Option<Rect> {
     let spec = spec_of(shape)?;
     if !storable(shape) || shape.text_box.is_some() {
@@ -162,7 +165,12 @@ pub fn auto(shape: &Shape, measured: (f64, f64)) -> Option<Rect> {
         TextAlign::Left => area.x,
         TextAlign::Center => area.x + (area.w - w) / 2.0,
     };
-    Some(Rect { x, y: area.y, w, h })
+    let y = match effective_vertical_align(shape) {
+        Some(VerticalAlign::Middle) => area.y + (area.h - h).max(0.0) / 2.0,
+        Some(VerticalAlign::Bottom) => area.y + (area.h - h).max(0.0),
+        Some(VerticalAlign::Top) | None => area.y,
+    };
+    Some(Rect { x, y, w, h })
 }
 
 /// The rectangle a box may occupy, in document units from the origin of the shape: the box of the
