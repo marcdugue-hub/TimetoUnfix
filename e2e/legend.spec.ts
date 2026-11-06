@@ -60,6 +60,28 @@ test.beforeEach(async ({ page }) => {
 	await openEditor(page)
 })
 
+/** The seven Crew types in the order of the table, with the color of each (V2). */
+const CREW_COLORS = [
+	['crewBar', '#fad45a'],
+	['crewGovernance', '#5abdfa'],
+	['crewPlatform', '#5afa84'],
+	['crewFacilitation', '#715afa'],
+	['crewExperience', '#fa5ad0'],
+	['crewPartnership', '#e7fa5a'],
+	['crewCapability', '#fa5a5a'],
+] as const
+
+/** One Crew of each type in its own orientation: horizontal bars, vertical bars, a Capability block. */
+const CREWS_ON_THE_BOARD: Shape[] = [
+	{ id: 'VS', kind: 'crewBar', x: 100, y: 100, w: 452, h: 44 },
+	{ id: 'GO', kind: 'crewGovernance', x: 100, y: 200, w: 452, h: 44 },
+	{ id: 'PL', kind: 'crewPlatform', x: 100, y: 300, w: 452, h: 44 },
+	{ id: 'FA', kind: 'crewFacilitation', x: 700, y: 100, w: 56, h: 266 },
+	{ id: 'EX', kind: 'crewExperience', x: 800, y: 100, w: 56, h: 266 },
+	{ id: 'PA', kind: 'crewPartnership', x: 900, y: 100, w: 56, h: 266 },
+	{ id: 'CA', kind: 'crewCapability', x: 100, y: 450, w: 136, h: 128 },
+]
+
 // ------------------------------------------------------------- the button
 
 test.describe('The Legend button inserts the legend or finds it', () => {
@@ -444,6 +466,55 @@ test.describe('The legend is drawn from its rows with the figures of the shapes'
 		await expect(body).toHaveAttribute('stroke', '#000')
 		expect(await body.evaluate((n) => n.tagName.toLowerCase())).toBe('rect')
 		await expect(body).toHaveAttribute('rx', /\d+/)
+		// A rounded square, whatever the orientation of the Crew on the board.
+		const width = Number(await body.getAttribute('width'))
+		expect(width).toBeGreaterThan(0)
+		expect(Number(await body.getAttribute('height'))).toBe(width)
+	})
+
+	test('Every Crew type has the same rounded square', async ({ page }) => {
+		await seedShapes(page, CREWS_ON_THE_BOARD)
+		await pressLegend(page)
+		const id = (await theLegend(page)).id
+		const bodies = []
+		for (const [kind, color] of CREW_COLORS) {
+			const body = miniature(page, id, kind).locator('[data-part="body"]')
+			await expect(body).toHaveAttribute('fill', color)
+			await expect(body).toHaveAttribute('stroke', '#000')
+			bodies.push(
+				await body.evaluate((n) => ({
+					tag: n.tagName.toLowerCase(),
+					w: n.getAttribute('width'),
+					h: n.getAttribute('height'),
+					rx: n.getAttribute('rx'),
+				})),
+			)
+		}
+		for (const b of bodies) {
+			expect(b.tag).toBe('rect')
+			expect(b.w).toBe(b.h)
+			expect(Number(b.rx)).toBeGreaterThan(0)
+			expect(b).toEqual(bodies[0])
+		}
+	})
+
+	test('The Crew rows keep their names, their order and their count', async ({ page }) => {
+		await seedShapes(page, CREWS_ON_THE_BOARD)
+		await chooseLanguage(page, 'fr')
+		await pressLegend(page)
+		const legend = await theLegend(page)
+		const read = await readLegend(page, legend.id)
+		expect(read.rows.map((r) => r.row)).toEqual(CREW_COLORS.map(([kind]) => kind))
+		expect(read.rows.map((r) => r.name)).toEqual([
+			'Crew chaîne de valeur',
+			'Crew gouvernance',
+			'Crew plateforme',
+			'Crew facilitation',
+			'Crew expérience client',
+			'Crew partenariats',
+			'Crew spécialistes',
+		])
+		expect(legend.h).toBe(56 + 28 * 7)
 	})
 
 	test('A Base miniature carries the pattern of its type', async ({ page }) => {
