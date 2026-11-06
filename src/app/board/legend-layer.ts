@@ -12,6 +12,13 @@ import {
 
 /** The lines and dashes of a miniature are lighter than those of a shape, as for a palette tile. */
 const SCALE = 0.6
+/**
+ * The stroke width of the colored rim of a Forum miniature, in screen pixels. The band that shows
+ * beyond the black line (1.2 pixels at the scale of a miniature) is (8 - 1.2) / 2 = 3.4 pixels.
+ */
+const LEGEND_RIM_WIDTH = 8
+/** The corner radius of the Crew square, in document units: 25 % of the side, as on the bars. */
+const LEGEND_CREW_RADIUS = 6
 const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif'
 /** The text colour of the interface, as the other drawings of the board write it. */
 const INK = '#1f1f1f'
@@ -87,9 +94,23 @@ function miniature(row: LegendRow, input: LegendInput): SVGElement[] {
 	if (def.numbered) {
 		return figure(def, cell, cell, false, 1, undefined, { number: row.number ?? 1, stages })
 	}
+	if (def.legendHeading === 'crew') {
+		// Every Crew type is the same rounded square, drawn with the thick outline of a Crew (V2
+		// and V3): the color alone tells the types apart, not the orientation on the board.
+		const square: ShapeDef = {
+			...def,
+			primitive: { type: 'roundedRect', radius: LEGEND_CREW_RADIUS },
+		}
+		const box = fitInCell({ w: 1, h: 1 }, cell)
+		const group = svg('g', { transform: `translate(${box.x} ${box.y})` })
+		group.append(...figure(square, box.w, box.h, false))
+		return [group]
+	}
 	const box = fitInCell(def.defaultSize, cell)
 	const group = svg('g', { transform: `translate(${box.x} ${box.y})` })
-	group.append(...figure(def, box.w, box.h, false, SCALE))
+	group.append(
+		...figure(def, box.w, box.h, false, SCALE, undefined, undefined, { rim: LEGEND_RIM_WIDTH }),
+	)
 	return [group]
 }
 

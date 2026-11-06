@@ -29,6 +29,12 @@ interface LaserState {
 	on: boolean
 	trailPoints: number
 	rings: number
+	/** What the last drawn frame used, read from the constants it draws with (never a pixel). */
+	dotOpacity?: number
+	auraOpacity?: number
+	trailOpacity?: number
+	trailGroups?: number
+	ringOpacity?: number
 }
 
 /** The laser pointer toggle of the zoom cluster: the same test id the palette tile had. */
@@ -45,6 +51,11 @@ async function laser(page: Page): Promise<LaserState> {
 		if (!hook) throw new Error('hook not ready')
 		return hook.laser()
 	})
+}
+
+/** Lets the overlay draw at least one frame, whatever the clock does. */
+async function oneFrame(page: Page): Promise<void> {
+	await page.clock.runFor(34)
 }
 
 /** Client position of a document point, as the Playwright mouse takes it. */
@@ -188,6 +199,28 @@ test.describe('The pointer is a red dot over the drawing area', () => {
 		expect((await laser(page)).trailPoints).toBe(before)
 	})
 
+	test('The dot is 20 % more transparent', async ({ page }) => {
+		await turnOn(page)
+		await moves(page, [{ x: 300, y: 300 }])
+		await oneFrame(page)
+		const state = await laser(page)
+		expect(state.dotOpacity).toBe(0.8)
+		expect(state.auraOpacity).toBeCloseTo(0.28)
+	})
+
+	test('The resting dot keeps the same opacity', async ({ page }) => {
+		await turnOn(page)
+		await moves(page, [
+			{ x: 300, y: 300 },
+			{ x: 400, y: 300 },
+		])
+		await page.clock.runFor(700)
+		const state = await laser(page)
+		expect(state.trailPoints).toBe(0)
+		expect(state.dotOpacity).toBe(0.8)
+		expect(state.auraOpacity).toBeCloseTo(0.28)
+	})
+
 	test.describe('on a high-DPI screen', () => {
 		test.use({ deviceScaleFactor: 2 })
 
@@ -223,6 +256,85 @@ test.describe('The trail follows the pointer', () => {
 		expect(third).toBeGreaterThan(second)
 	})
 
+	test('The trail is 20 % more transparent', async ({ page }) => {
+		await turnOn(page)
+		await moves(page, [
+			{ x: 300, y: 300 },
+			{ x: 400, y: 320 },
+			{ x: 500, y: 340 },
+		])
+		await oneFrame(page)
+		const state = await laser(page)
+		expect(state.trailPoints).toBeGreaterThan(0)
+		expect(state.trailOpacity).toBe(0.8)
+	})
+
+	test('The trail is one group', async ({ page }) => {
+		await turnOn(page)
+		await moves(page, [
+			{ x: 300, y: 300 },
+			{ x: 360, y: 320 },
+			{ x: 420, y: 300 },
+			{ x: 480, y: 320 },
+			{ x: 540, y: 300 },
+			{ x: 600, y: 320 },
+		])
+		await oneFrame(page)
+		const drawn = await laser(page)
+		expect(drawn.trailPoints).toBeGreaterThanOrEqual(5)
+		expect(drawn.trailGroups).toBe(1)
+		await page.clock.runFor(700)
+		const rested = await laser(page)
+		expect(rested.trailPoints).toBe(0)
+		expect(rested.trailGroups).toBe(0)
+	})
+
+	test('A crossing does not darken the trail', async ({ page }) => {
+		await turnOn(page)
+		// One piece per segment: a horizontal one, a diagonal that brings the pointer above the
+		// crossing, a vertical one that crosses the horizontal one, and a last piece that takes the
+		// pointer far from what is measured (so that the dot and its aura stay out of it).
+		await moves(page, [
+			{ x: 300, y: 300 },
+			{ x: 500, y: 300 },
+			{ x: 400, y: 220 },
+			{ x: 400, y: 380 },
+			{ x: 700, y: 450 },
+		])
+		await oneFrame(page)
+		const cross = await at(page, 400, 300)
+		// Away from the crossing, from the joints and from the ends of the pieces.
+		const along = [
+			...[320, 340, 360, 380, 420, 440, 460, 480].map((x) => ({ x, y: 300 })),
+			...[240, 255, 270, 330, 345, 360].map((y) => ({ x: 400, y })),
+		]
+		const rest = await Promise.all(along.map((p) => at(page, p.x, p.y)))
+		const [near, others] = await overlay(page).evaluate(
+			(canvas, probe) => {
+				const c = canvas as HTMLCanvasElement
+				const box = c.getBoundingClientRect()
+				const k = c.width / box.width
+				const ctx = c.getContext('2d')
+				if (!ctx) throw new Error('no 2d context')
+				// The strongest alpha (0 to 255) in a small square around a client point.
+				const alphaAt = (p: { x: number; y: number }, r: number) => {
+					const x = Math.round((p.x - box.left) * k) - r
+					const y = Math.round((p.y - box.top) * k) - r
+					const data = ctx.getImageData(x, y, 2 * r + 1, 2 * r + 1).data
+					let max = 0
+					for (let i = 3; i < data.length; i += 4) max = Math.max(max, data[i] ?? 0)
+					return max
+				}
+				const crossing = alphaAt(probe.cross, 1)
+				const others = probe.rest.map((p) => alphaAt(p, 1))
+				return [crossing, Math.max(...others)]
+			},
+			{ cross, rest },
+		)
+		expect(others).toBeGreaterThan(40)
+		expect(near).toBeLessThanOrEqual((others ?? 0) + 2)
+	})
+
 	test('The trail disappears when the pointer rests', async ({ page }) => {
 		await turnOn(page)
 		await moves(page, [
@@ -254,6 +366,15 @@ test.describe('A press makes a radar ring', () => {
 		await turnOn(page)
 		await pressBoard(page, 400, 300)
 		expect((await laser(page)).rings).toBe(1)
+	})
+
+	test('A new ring is 20 % more transparent', async ({ page }) => {
+		await turnOn(page)
+		await pressBoard(page, 400, 300)
+		await oneFrame(page)
+		const state = await laser(page)
+		expect(state.rings).toBe(1)
+		expect(state.ringOpacity).toBeCloseTo(0.72)
 	})
 
 	test('Several presses give several rings', async ({ page }) => {

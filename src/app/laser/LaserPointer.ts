@@ -2,21 +2,41 @@ import {
 	AURA_OPACITY,
 	AURA_RADIUS,
 	canvasSize,
+	DOT_OPACITY,
 	DOT_RADIUS,
 	prune,
 	RED,
 	RING_MS,
+	RING_OPACITY_MAX,
 	ringOpacity,
 	ringProgress,
 	ringRadius,
 	ringStroke,
 	TRAIL_MS,
+	TRAIL_OPACITY,
 	trailAlpha,
 	trailWidth,
 } from './model'
 
+/**
+ * What the last drawn frame used, taken from the constants it draws with (design D5): never a
+ * pixel. Absent before the first frame.
+ */
+export interface LaserDrawn {
+	/** The opacity of the dot, 0 when no dot is drawn. */
+	dotOpacity: number
+	/** The opacity at which the aura starts, 0 when no dot is drawn. */
+	auraOpacity: number
+	/** The opacity the trail is composited at, 0 when it has no point. */
+	trailOpacity: number
+	/** How many times the trail was composited in the frame: 1 with a trail, 0 without. */
+	trailGroups: number
+	/** The opacity of a ring at its start, 0 with no ring. */
+	ringOpacity: number
+}
+
 /** What the test hook reads of the mode: its state, the live trail points and the live rings. */
-export interface LaserReadout {
+export interface LaserReadout extends Partial<LaserDrawn> {
 	on: boolean
 	trailPoints: number
 	rings: number
@@ -57,16 +77,22 @@ const TAU = Math.PI * 2
  */
 export class LaserPointer {
 	private readonly ctx: CanvasRenderingContext2D | null
+	/** Where the trail is built, then composited once on the overlay (design D4). */
+	private readonly scratch: HTMLCanvasElement
+	private readonly scratchCtx: CanvasRenderingContext2D | null
 	private readonly points: Point[] = []
 	private readonly rings: Point[] = []
 	private readonly now: () => number
 	private readonly observer: ResizeObserver
 	private dot: Point | null = null
+	private drawn: LaserDrawn | null = null
 	private frame = 0
 	private stopped = false
 
 	constructor(private readonly o: LaserPointerOptions) {
 		this.ctx = o.canvas.getContext('2d')
+		this.scratch = document.createElement('canvas')
+		this.scratchCtx = this.scratch.getContext('2d')
 		this.now = o.now ?? (() => performance.now())
 		this.resize()
 		this.observer = new ResizeObserver(() => this.resize())
@@ -90,6 +116,7 @@ export class LaserPointer {
 		return {
 			trailPoints: prune(this.points, now, TRAIL_MS).length,
 			rings: prune(this.rings, now, RING_MS).length,
+			...this.drawn,
 		}
 	}
 
@@ -112,11 +139,13 @@ export class LaserPointer {
 		this.points.length = 0
 		this.rings.length = 0
 		this.dot = null
+		this.drawn = null
 		const ctx = this.ctx
 		if (!ctx) return
 		const { canvas } = this.o
 		ctx.setTransform(1, 0, 0, 1, 0, 0)
 		ctx.clearRect(0, 0, canvas.width, canvas.height)
+		this.scratchCtx?.clearRect(0, 0, this.scratch.width, this.scratch.height)
 	}
 
 	// ---------------------------------------------------------------- drawing
@@ -131,6 +160,9 @@ export class LaserPointer {
 		canvas.height = size.height
 		const ctx = this.ctx
 		if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+		this.scratch.width = size.width
+		this.scratch.height = size.height
+		this.scratchCtx?.setTransform(dpr, 0, 0, dpr, 0, 0)
 	}
 
 	private readonly tick = (): void => {
@@ -147,10 +179,17 @@ export class LaserPointer {
 		ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
 		ctx.clearRect(0, 0, canvas.width / dpr, canvas.height / dpr)
 		this.pruneAll(now)
-		this.drawTrail(ctx, now)
+		const trail = this.drawTrail(ctx, now)
 		this.drawDot(ctx)
 		this.drawRings(ctx, now)
 		ctx.globalAlpha = 1
+		this.drawn = {
+			dotOpacity: this.dot ? DOT_OPACITY : 0,
+			auraOpacity: this.dot ? AURA_OPACITY : 0,
+			trailOpacity: trail ? TRAIL_OPACITY : 0,
+			trailGroups: trail ? 1 : 0,
+			ringOpacity: this.rings.length > 0 ? RING_OPACITY_MAX : 0,
+		}
 	}
 
 	/** Drops the points and the rings of the lists that outlived their life. */
@@ -159,23 +198,47 @@ export class LaserPointer {
 		keep(this.rings, prune(this.rings, now, RING_MS))
 	}
 
-	private drawTrail(ctx: CanvasRenderingContext2D, now: number): void {
+	/**
+	 * Builds the trail on the scratch canvas, then composites it once on the overlay (design D4).
+	 * From the oldest piece to the newest, a piece first erases what lies under its footprint, then
+	 * paints itself, so a pixel never holds more than the alpha of the newest piece that covers it:
+	 * no accumulation at the round joints, none at a crossing. Returns false when it has no piece.
+	 */
+	private drawTrail(ctx: CanvasRenderingContext2D, now: number): boolean {
 		const points = this.points
-		ctx.strokeStyle = RED
-		ctx.lineCap = 'round'
-		ctx.lineJoin = 'round'
+		const scratch = this.scratchCtx
+		if (!scratch || points.length < 2) return false
+		const dpr = window.devicePixelRatio || 1
+		scratch.setTransform(1, 0, 0, 1, 0, 0)
+		scratch.clearRect(0, 0, this.scratch.width, this.scratch.height)
+		scratch.setTransform(dpr, 0, 0, dpr, 0, 0)
+		scratch.strokeStyle = RED
+		scratch.lineCap = 'round'
+		scratch.lineJoin = 'round'
 		for (let i = 1; i < points.length; i++) {
 			const from = points[i - 1]
 			const to = points[i]
 			if (!from || !to) continue
 			const age = now - to.t
-			ctx.globalAlpha = trailAlpha(age)
-			ctx.lineWidth = trailWidth(age)
-			ctx.beginPath()
-			ctx.moveTo(from.x, from.y)
-			ctx.lineTo(to.x, to.y)
-			ctx.stroke()
+			scratch.lineWidth = trailWidth(age)
+			scratch.beginPath()
+			scratch.moveTo(from.x, from.y)
+			scratch.lineTo(to.x, to.y)
+			scratch.globalCompositeOperation = 'destination-out'
+			scratch.globalAlpha = 1
+			scratch.stroke()
+			scratch.globalCompositeOperation = 'source-over'
+			scratch.globalAlpha = trailAlpha(age)
+			scratch.stroke()
 		}
+		scratch.globalCompositeOperation = 'source-over'
+		scratch.globalAlpha = 1
+		ctx.setTransform(1, 0, 0, 1, 0, 0)
+		ctx.globalAlpha = TRAIL_OPACITY
+		ctx.drawImage(this.scratch, 0, 0)
+		ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+		ctx.globalAlpha = 1
+		return true
 	}
 
 	private drawDot(ctx: CanvasRenderingContext2D): void {
@@ -189,7 +252,7 @@ export class LaserPointer {
 		ctx.beginPath()
 		ctx.arc(dot.x, dot.y, AURA_RADIUS, 0, TAU)
 		ctx.fill()
-		ctx.globalAlpha = 1
+		ctx.globalAlpha = DOT_OPACITY
 		ctx.fillStyle = RED
 		ctx.beginPath()
 		ctx.arc(dot.x, dot.y, DOT_RADIUS, 0, TAU)

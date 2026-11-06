@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import * as model from './model'
 import {
 	AURA_OPACITY,
 	AURA_RADIUS,
@@ -28,7 +29,39 @@ describe('The pointer of the mode', () => {
 		expect(RED).toBe('#e11d1d')
 		expect(DOT_RADIUS * 2).toBe(10)
 		expect(AURA_RADIUS).toBe(28)
-		expect(AURA_OPACITY).toBeCloseTo(0.35)
+		expect(AURA_OPACITY).toBeCloseTo(0.28)
+	})
+})
+
+describe('The pointer is a red dot over the drawing area', () => {
+	it('The dot is 20 % more transparent', () => {
+		const {
+			DOT_OPACITY,
+			AURA_OPACITY: aura,
+			LASER_OPACITY,
+		} = model as unknown as Record<string, number | undefined>
+		expect(LASER_OPACITY).toBeCloseTo(0.8)
+		expect(DOT_OPACITY).toBeCloseTo(0.8)
+		expect(aura).toBeCloseTo(0.28)
+	})
+})
+
+describe('The trail follows the pointer', () => {
+	it('The trail is 20 % more transparent', () => {
+		const { TRAIL_OPACITY } = model as unknown as Record<string, number | undefined>
+		expect(TRAIL_OPACITY).toBeCloseTo(0.8)
+		expect(Number(TRAIL_OPACITY) * trailAlpha(0)).toBeCloseTo(0.8)
+		expect(trailAlpha(0)).toBe(1)
+		expect(trailAlpha(300)).toBeCloseTo(0.5)
+		expect(trailAlpha(600)).toBe(0)
+	})
+})
+
+describe('A press makes a radar ring', () => {
+	it('A new ring is 20 % more transparent', () => {
+		expect(RING_OPACITY_MAX).toBeCloseTo(0.72)
+		expect(ringOpacity(0)).toBeCloseTo(0.72)
+		expect(ringOpacity(1)).toBe(0)
 	})
 })
 
@@ -88,7 +121,8 @@ describe('The radar ring', () => {
 		expect(ringRadius(1)).toBe(RING_RADIUS_MAX)
 	})
 
-	it('thins from 3 to 0.5 pixel and fades from 0.9 to nothing', () => {
+	it('thins from 3 to 0.5 pixel and fades from 0.72 to nothing', () => {
+		expect(RING_OPACITY_MAX).toBeCloseTo(0.72)
 		expect(ringStroke(0)).toBe(RING_STROKE_MAX)
 		expect(ringStroke(1)).toBe(RING_STROKE_MIN)
 		expect(ringOpacity(0)).toBeCloseTo(RING_OPACITY_MAX)
