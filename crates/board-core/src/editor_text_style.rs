@@ -1,13 +1,14 @@
-//! The font and the text colour of a shape, core side (spec `text-style`, design D2): one history
-//! entry each, no rule naming a key or a colour. The core holds strings: the page draws them and
+//! The font, the text colour and the vertical alignment of a shape, core side (spec `text-style`,
+//! design D2): one history entry each, no rule naming a key or a colour. The core holds strings: the page draws them and
 //! knows the catalogue. The choice is accepted while a text is open, so that a press in the text
 //! toolbar shows at once; the session's own entry is recorded later by `commit_text`.
 
-use board_model::definition;
+use board_model::{VerticalAlign, definition};
 
 use super::text_edit::{exact_text, one_line, text_grows};
 use super::{Editor, Gesture};
 use crate::history::{Entry, Op};
+use crate::textbox;
 
 impl Editor {
     /// Gives the only selected shape whose kind carries text a font (`None` is the system font).
@@ -36,7 +37,23 @@ impl Editor {
         });
     }
 
-    /// The shared rule of the two commands: idle, exactly one selected shape whose definition has a
+    /// Gives the only selected shape whose label offers a vertical alignment that alignment (spec
+    /// `text-style`, design D2 and D5). The default of the kind removes the choice. One history
+    /// entry; nothing for a kind that offers none, a marker, another selection, a gesture in
+    /// progress, or the alignment the shape already has. Accepted while a text is open.
+    pub(super) fn set_vertical_align(&mut self, value: VerticalAlign) {
+        self.change_text_style(|after, before| {
+            let Some(spec) = crate::membership::text_spec(before) else {
+                return;
+            };
+            if let Some(field) = textbox::vertical_align_after(&spec, before.vertical_align, value)
+            {
+                after.vertical_align = field;
+            }
+        });
+    }
+
+    /// The shared rule of the three commands: idle, exactly one selected shape whose definition has a
     /// text part, one `Op::Modify`, and no entry when nothing changed. That last case is what makes
     /// a press on the current value add no step, with no special case.
     fn change_text_style(
