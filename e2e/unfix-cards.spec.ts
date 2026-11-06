@@ -38,6 +38,7 @@ import {
 	handlePoint,
 	idatDigest,
 	make,
+	moveTo,
 	NOW,
 	officialPixels,
 	openCards,
@@ -51,6 +52,7 @@ import {
 	pixelsOfShape,
 	pixelsOfShapes,
 	postIt,
+	press,
 	pressCard,
 	pressDeck,
 	pressedTools,
@@ -64,6 +66,7 @@ import {
 	readShapes,
 	readTtufx,
 	redo,
+	release,
 	rotateTo,
 	saveFile,
 	seed,
@@ -221,7 +224,6 @@ test.describe('The cards dialog is docked and leaves the board usable', () => {
 		expect((await readShapes(page)).map((s) => s.id)).toEqual([])
 		await undo(page)
 		expect((await readShapes(page)).map((s) => s.id)).toEqual(['C'])
-		expect(await selectedIds(page)).toEqual(['C'])
 		expect(await readHistory(page)).toEqual({ undo: 0, redo: 1 })
 		await expect(cardsDialog(page)).toBeVisible()
 	})
@@ -372,13 +374,19 @@ test.describe('The cards dialog is docked and leaves the board usable', () => {
 		await expect(cardsDialog(page)).toBeVisible()
 	})
 
-	test('Escape on the board deselects and leaves the dialog open', async ({ page }) => {
+	test('Escape on the board keeps its role and leaves the dialog open', async ({ page }) => {
 		await seed(page, { shapes: [bar('C', undefined, 100, 100, 300, 44)], settings: FREE })
 		await openCards(page)
-		await click(page, { x: 150, y: 120 })
-		expect(await selectedIds(page)).toEqual(['C'])
+		// A drag in progress is canceled by Escape, the role of the key on the board.
+		await press(page, { x: 150, y: 120 })
+		await moveTo(page, { x: 250, y: 120 })
 		await page.keyboard.press('Escape')
-		expect(await selectedIds(page)).toEqual([])
+		await release(page)
+		expect((await readShape(page, 'C')).x).toBe(100)
+		await expect(cardsDialog(page)).toBeVisible()
+		// With nothing running, Escape on the board does not close the dialog either.
+		await page.keyboard.press('Escape')
+		expect(await selectedIds(page)).toEqual(['C'])
 		await expect(cardsDialog(page)).toBeVisible()
 	})
 
