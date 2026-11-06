@@ -12,6 +12,7 @@ Images used or considered by the editor, with the license of each set. Read this
 | `avatars/noto-emoji/` | Noto Emoji faces, same 125 faces | Apache-2.0 |
 | `avatars/dicebear/` | Drawn people avatars, 4 styles x 24 samples | CC0 1.0 (no obligation) |
 | `avatars/robots/` | Twelve robot faces drawn for the project, `robot-01` to `robot-12`. **Bundled in the application** (the AI tab of the face grid) | MIT OR Apache-2.0 (the license of the project code) |
+| `build/icon.svg` | The icon of the application, "the bars over the Base": an original drawing of the project (no unFIX logo, no pictogram of `pictos/`, no Microsoft Office icon), in the Crew colors of the visual norm. **Bundled in the application** (the icon files generated from it, see below) | MIT OR Apache-2.0 (the license of the project code) |
 | [`fonts/`](#fonts) | Licenses of the four bundled text fonts: Inter, Lora, Caveat, JetBrains Mono. **Bundled in the application** (`@fontsource/*`, latin woff2 only; the build ships their notices in `THIRD_PARTY_NOTICES`) | SIL OFL 1.1 |
 
 Rules of the project (see `AGENTS.md`): official unFIX images are documentation only and are never bundled, except the official cards in `assets/cards/` (decision 0027); Microsoft Office icons are never used.
@@ -124,6 +125,10 @@ they are not committed here, and the npm packages are devDependencies that never
 
 Total shipped: 14 faces, about 375 KiB of woff2 plus a small stylesheet (sizes in the `text-style`
 design, D3).
+
+## Application icon
+
+`build/icon.svg` is the source of truth and original work of the project (chosen by the owner on 2026-11-04, decision 0064), under the license of the code. `npm run build:icon` (`scripts/build-icon.ts`, Chromium from `@playwright/test`, no other dependency) generates from it, and only from it, `build/icon.png` (1024 by 1024), `build/icons/<n>x<n>.png` (16 to 1024, the set Linux reads), `build/icon.ico` (16 to 256, Windows) and `build/icon.icns` (macOS). The generated files are committed; running the script twice changes nothing.
 
 ## Official unFIX cards
 
