@@ -38,6 +38,7 @@ import {
 	handlePoint,
 	idatDigest,
 	make,
+	moveTo,
 	NOW,
 	officialPixels,
 	openCards,
@@ -51,6 +52,7 @@ import {
 	pixelsOfShape,
 	pixelsOfShapes,
 	postIt,
+	press,
 	pressCard,
 	pressDeck,
 	pressedTools,
@@ -64,6 +66,8 @@ import {
 	readShapes,
 	readTtufx,
 	redo,
+	release,
+	rotateTo,
 	saveFile,
 	seed,
 	selectedIds,
@@ -78,6 +82,7 @@ import {
 	undo,
 	viewCenter,
 	watchClipboard,
+	wheel,
 } from './helpers'
 
 /** Guides and the magnet are off: a drag lands where the pointer says. */
@@ -116,6 +121,22 @@ test.describe('The Cards button opens the cards dialog', () => {
 		expect(await pressedTools(page)).toEqual([])
 	})
 
+	test('A second press closes the dialog', async ({ page }) => {
+		await seed(page, { shapes: [bar('C', undefined, 100, 100, 300, 44)], settings: FREE })
+		const before = { shapes: await readShapes(page), history: await readHistory(page) }
+		await openCards(page)
+		await openDeck(page, 'forum-types')
+		await cardsButton(page).click()
+		await expect(cardsDialog(page)).toBeHidden()
+		await expect(cardsButton(page)).toBeFocused()
+		await expect(cardsButton(page)).not.toHaveAttribute('aria-pressed', /.*/)
+		expect(await readShapes(page)).toEqual(before.shapes)
+		expect(await readHistory(page)).toEqual(before.history)
+		await cardsButton(page).click()
+		await expect(cardsDialog(page)).toBeVisible()
+		await expect(cardsTab(page, 'crew-types')).toHaveAttribute('aria-selected', 'true')
+	})
+
 	test('The button works with the keyboard', async ({ page }) => {
 		await cardsButton(page).focus()
 		await page.keyboard.press('Enter')
@@ -149,13 +170,17 @@ test.describe('The Cards button opens the cards dialog', () => {
 	})
 })
 
-test.describe('The cards dialog is modal and stays open while cards are added', () => {
-	test('Escape closes the dialog', async ({ page }) => {
+test.describe('The cards dialog is docked and leaves the board usable', () => {
+	test('Escape in the dialog closes it', async ({ page }) => {
+		await seed(page, { shapes: [bar('C', undefined, 100, 100, 300, 44)], settings: FREE })
+		await click(page, { x: 150, y: 120 })
 		const before = { shapes: await readShapes(page), history: await readHistory(page) }
 		await openCards(page)
+		await thumb(page, 'crew-types', fileOf('crew-types', 1)).focus()
 		await page.keyboard.press('Escape')
 		await expect(cardsDialog(page)).toBeHidden()
 		await expect(cardsButton(page)).toBeFocused()
+		expect(await selectedIds(page)).toEqual(['C'])
 		expect(await readShapes(page)).toEqual(before.shapes)
 		expect(await readHistory(page)).toEqual(before.history)
 	})
@@ -174,7 +199,7 @@ test.describe('The cards dialog is modal and stays open while cards are added', 
 		expect(await cards(page)).toHaveLength(1)
 	})
 
-	test('The focus stays inside the dialog', async ({ page }) => {
+	test('Tab is not trapped', async ({ page }) => {
 		await openCards(page)
 		const last = deckButton(page)
 		for (let i = 0; i < 60; i++) {
@@ -183,32 +208,209 @@ test.describe('The cards dialog is modal and stays open while cards are added', 
 		}
 		await expect(last).toBeFocused()
 		await page.keyboard.press('Tab')
-		await expect(cardsClose(page)).toBeFocused()
-		await page.keyboard.press('Shift+Tab')
-		await expect(last).toBeFocused()
-	})
-
-	test('The keyboard of the board does nothing while the dialog is open', async ({ page }) => {
-		await seed(page, { shapes: [bar('C', undefined, 100, 100, 300, 44)], settings: FREE })
-		await click(page, { x: 150, y: 120 })
-		const history = await readHistory(page)
-		await openCards(page)
-		await page.keyboard.press('Delete')
-		await page.keyboard.press(`${process.platform === 'darwin' ? 'Meta' : 'Control'}+z`)
-		expect((await readShapes(page)).map((s) => s.id)).toEqual(['C'])
-		expect(await selectedIds(page)).toEqual(['C'])
-		expect(await readHistory(page)).toEqual(history)
+		const inside = await page.evaluate(
+			() => document.activeElement?.closest('[data-testid="cards-dialog"]') != null,
+		)
+		expect(inside).toBe(false)
 		await expect(cardsDialog(page)).toBeVisible()
 	})
 
-	test('A press on the board does not reach it while the dialog is open', async ({ page }) => {
+	test('The keyboard of the board works while the dialog is open', async ({ page }) => {
+		await seed(page, { shapes: [bar('C', undefined, 100, 100, 300, 44)], settings: FREE })
+		await openCards(page)
+		await click(page, { x: 150, y: 120 })
+		expect(await selectedIds(page)).toEqual(['C'])
+		await page.keyboard.press('Delete')
+		expect((await readShapes(page)).map((s) => s.id)).toEqual([])
+		await undo(page)
+		expect((await readShapes(page)).map((s) => s.id)).toEqual(['C'])
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 1 })
+		await expect(cardsDialog(page)).toBeVisible()
+	})
+
+	test('A card just added can be undone with the focus in the dialog', async ({ page }) => {
+		await openCards(page)
+		await pressCard(page, 'crew-types', 1)
+		const [card] = await cards(page)
+		await expect(thumb(page, 'crew-types', fileOf('crew-types', 1))).toBeFocused()
+		await undo(page)
+		expect(await cards(page)).toHaveLength(0)
+		await redo(page)
+		const back = await cards(page)
+		expect(back).toHaveLength(1)
+		expect(back[0]).toMatchObject({ x: (card as Shape).x, y: (card as Shape).y })
+		await expect(cardsDialog(page)).toBeVisible()
+	})
+
+	test('A card just added can be deleted with the focus in the dialog', async ({ page }) => {
+		await openCards(page)
+		await pressCard(page, 'crew-types', 1)
+		const added = await readHistory(page)
+		await expect(thumb(page, 'crew-types', fileOf('crew-types', 1))).toBeFocused()
+		await page.keyboard.press('Delete')
+		expect(await cards(page)).toHaveLength(0)
+		expect(await selectedIds(page)).toEqual([])
+		expect((await readHistory(page)).undo).toBe(added.undo + 1)
+		await expect(cardsDialog(page)).toBeVisible()
+	})
+
+	test('The arrows nudge the selection with the focus on a thumbnail', async ({ page }) => {
+		await openCards(page)
+		await pressCard(page, 'crew-types', 1)
+		const [card] = await cards(page)
+		await expect(thumb(page, 'crew-types', fileOf('crew-types', 1))).toBeFocused()
+		await page.keyboard.press('ArrowRight')
+		const moved = await readShape(page, (card as Shape).id)
+		expect(moved.x).toBeCloseTo((card as Shape).x + 1, 3)
+		expect(moved.y).toBeCloseTo((card as Shape).y, 3)
+		await expect(cardsDialog(page)).toBeVisible()
+		await expect(cardsTab(page, 'crew-types')).toHaveAttribute('aria-selected', 'true')
+	})
+
+	test('The arrows of a tab stay the tab\u2019s', async ({ page }) => {
 		await seed(page, { shapes: [bar('C', undefined, 100, 100, 300, 44)], settings: FREE })
 		await click(page, { x: 150, y: 120 })
-		await armTool(page, 'postIt')
+		await openCards(page)
+		await cardsTab(page, 'crew-types').focus()
+		await page.keyboard.press('ArrowRight')
+		await expect(cardsTab(page, 'forum-types')).toHaveAttribute('aria-selected', 'true')
+		expect((await readShape(page, 'C')).x).toBe(100)
+		expect(await selectedIds(page)).toEqual(['C'])
+	})
+
+	test('Copy and paste work while the dialog is open', async ({ page }) => {
+		await watchClipboard(page)
+		await openCards(page)
+		await pressCard(page, 'crew-types', 1)
+		const [card] = await cards(page)
+		await copyShortcut(page)
+		await pasteShortcut(page)
+		const found = await cards(page)
+		expect(found).toHaveLength(2)
+		expect(found[1]).toMatchObject({ kind: 'card', asset: (card as Shape).asset })
+		expect(await readAssets(page)).toHaveLength(1)
+		expect(await selectedIds(page)).toEqual([(found[1] as Shape).id])
+		await expect(cardsDialog(page)).toBeVisible()
+	})
+
+	test('A press on the board reaches it while the dialog is open', async ({ page }) => {
+		await seed(page, { shapes: [bar('C', undefined, 100, 100, 300, 44)], settings: FREE })
+		await click(page, { x: 150, y: 120 })
+		expect(await selectedIds(page)).toEqual(['C'])
 		await openCards(page)
 		await page.mouse.click(200, 500)
+		expect(await selectedIds(page)).toEqual([])
+		await expect(cardsDialog(page)).toBeVisible()
+		expect((await readShapes(page)).map((s) => s.id)).toEqual(['C'])
+	})
+
+	test('A card can be dragged while the dialog is open', async ({ page }) => {
+		await page.setViewportSize({ width: 1280, height: 800 })
+		await seed(page, { shapes: [], settings: FREE })
+		await openCards(page)
+		await pressCard(page, 'crew-types', 1)
+		const [card] = await cards(page)
+		const id = (card as Shape).id
+		const before = await readHistory(page)
+		const from = await centerOf(page, id)
+		await drag(page, from, { x: from.x + 100, y: from.y })
+		const moved = await readShape(page, id)
+		expect(moved.x).toBeCloseTo((card as Shape).x + 100, 1)
+		expect(moved.y).toBeCloseTo((card as Shape).y, 1)
+		expect(await selectedIds(page)).toEqual([id])
+		await expect(cardsDialog(page)).toBeVisible()
+		expect((await readHistory(page)).undo).toBe(before.undo + 1)
+		await undo(page)
+		expect((await readShape(page, id)).x).toBeCloseTo((card as Shape).x, 1)
+	})
+
+	test('A shape can be selected while the dialog is open', async ({ page }) => {
+		await seed(page, {
+			shapes: [bar('C', undefined, 100, 100, 300, 44), bar('D', undefined, 100, 300, 300, 44)],
+			settings: FREE,
+		})
+		await openCards(page)
+		await click(page, { x: 150, y: 120 })
+		expect(await selectedIds(page)).toEqual(['C'])
+		await click(page, { x: 150, y: 320 })
+		expect(await selectedIds(page)).toEqual(['D'])
+		await expect(cardsDialog(page)).toBeVisible()
+	})
+
+	test('A shape can be resized and rotated while the dialog is open', async ({ page }) => {
+		await page.setViewportSize({ width: 1280, height: 800 })
+		await seed(page, {
+			shapes: [bar('C', undefined, 100, 100, 300, 44), postIt('P', 300, 300, 200, 200, 'Plan')],
+			settings: FREE,
+		})
+		await openCards(page)
+		// Resize: the right handle of the Crew bar, one undo step.
+		await click(page, { x: 150, y: 120 })
+		const history = await readHistory(page)
+		const from = handlePoint('r', { x: 100, y: 100, w: 300, h: 44 })
+		await drag(page, from, { x: from.x + 60, y: from.y })
+		expect((await readShape(page, 'C')).w).toBeCloseTo(360, 1)
+		expect((await readHistory(page)).undo).toBe(history.undo + 1)
+		// Rotate: the rotation handle of the Post-it (a Crew bar has none), one undo step.
+		await click(page, { x: 400, y: 400 })
+		const turned = await readHistory(page)
+		await rotateTo(page, 'P', 30)
+		expect((await readShape(page, 'P')).angle ?? 0).toBeCloseTo(30, 0)
+		expect((await readHistory(page)).undo).toBe(turned.undo + 1)
+		await expect(cardsDialog(page)).toBeVisible()
+	})
+
+	test('The board can be panned and zoomed while the dialog is open', async ({ page }) => {
+		await page.setViewportSize({ width: 1280, height: 800 })
+		await seed(page, { shapes: [bar('C', undefined, 100, 100, 300, 44)], settings: FREE })
+		await openCards(page)
+		const before = await readCamera(page)
+		await wheel(page, { x: 200, y: 400 }, { y: 120 })
+		const panned = await readCamera(page)
+		expect(panned.y).not.toBe(before.y)
+		await wheel(page, { x: 200, y: 400 }, { y: -200 }, { ctrl: true })
+		const zoomed = await readCamera(page)
+		expect(zoomed.zoom).toBeGreaterThan(panned.zoom)
+		await expect(cardsDialog(page)).toBeVisible()
+	})
+
+	test('Escape on the board keeps its role and leaves the dialog open', async ({ page }) => {
+		await seed(page, { shapes: [bar('C', undefined, 100, 100, 300, 44)], settings: FREE })
+		await openCards(page)
+		// A drag in progress is canceled by Escape, the role of the key on the board.
+		await press(page, { x: 150, y: 120 })
+		await moveTo(page, { x: 250, y: 120 })
+		await page.keyboard.press('Escape')
+		await release(page)
+		expect((await readShape(page, 'C')).x).toBe(100)
+		await expect(cardsDialog(page)).toBeVisible()
+		// With nothing running, Escape on the board does not close the dialog either.
+		await page.keyboard.press('Escape')
 		expect(await selectedIds(page)).toEqual(['C'])
 		await expect(cardsDialog(page)).toBeVisible()
+	})
+
+	test('Another dialog replaces the cards dialog', async ({ page }) => {
+		await seed(page, { shapes: [bar('C', undefined, 100, 100, 300, 44)], settings: FREE })
+		await openCards(page)
+		await page.getByTestId('export-button').click()
+		await expect(page.getByTestId('export-dialog')).toBeVisible()
+		await expect(cardsDialog(page)).toBeHidden()
+		await page.getByTestId('export-cancel').click()
+		await expect(page.getByTestId('export-dialog')).toBeHidden()
+		await openCards(page)
+		await page.getByTestId('file-group').getByTestId('help-button').click()
+		await expect(page.getByTestId('help-dialog')).toBeVisible()
+		await expect(cardsDialog(page)).toBeHidden()
+	})
+
+	test('A modal dialog still silences the board', async ({ page }) => {
+		await seed(page, { shapes: [bar('C', undefined, 100, 100, 300, 44)], settings: FREE })
+		await click(page, { x: 150, y: 120 })
+		await openCards(page)
+		await page.getByTestId('export-button').click()
+		await expect(page.getByTestId('export-dialog')).toBeVisible()
+		await page.keyboard.press('Delete')
 		expect((await readShapes(page)).map((s) => s.id)).toEqual(['C'])
 	})
 
@@ -313,6 +515,13 @@ test.describe('The cards dialog holds one tab per deck', () => {
 			cardsPanel(page).getByRole('button', { name: 'Value Stream Crew', exact: true }),
 		).toHaveCount(1)
 		await expect(second).toHaveAttribute('title', 'Value Stream Crew')
+	})
+
+	test('A thumbnail is the only way to add one card', async ({ page }) => {
+		await openCards(page)
+		await expect(cardsPanel(page).getByRole('button')).toHaveCount(8)
+		await expect(cardsDialog(page).getByRole('button', { name: /^Add( card)?$/ })).toHaveCount(0)
+		await expect(deckButton(page)).toHaveCount(1)
 	})
 
 	test('A thumbnail is pressed with the keyboard', async ({ page }) => {

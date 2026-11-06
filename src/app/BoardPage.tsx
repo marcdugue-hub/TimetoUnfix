@@ -19,6 +19,7 @@ import {
 	type TextSession,
 } from './board/gateway'
 import { type ImageRefusal, refusalKey, refusalLine } from './board/image'
+import { modalDialogOpen } from './board/modal-dialog'
 import { CompositionPalette } from './CompositionPalette'
 import { CardsDialog } from './cards/CardsDialog'
 import { exposeE2E, isE2E, isStarterRequested } from './e2e-hook'
@@ -135,24 +136,33 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 		document.documentElement.lang = language
 	}, [language])
 
+	// Opening Help, Properties or Export replaces the cards dialog: one dialog at a time, and the
+	// cards dialog is the only one the page can leave open under another command (spec
+	// `unfix-cards`, "Another dialog replaces the cards dialog"). The focus goes to the new dialog.
+	const openHelp = useCallback(() => {
+		setCardsOpen(false)
+		setHelpOpen(true)
+	}, [])
+
 	// The `?` key opens the dialog when nothing else owns the keyboard (change `help-dialog`,
 	// design D2): not in a text being edited, not in a field, not while the laser pointer is on and
-	// not with a dialog already open. It reads `event.key`, so an AZERTY keyboard works as well.
+	// not with a modal dialog already open. It reads `event.key`, so an AZERTY keyboard works as
+	// well.
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
 			if (event.key !== '?') return
 			if (helpOpen || laser || session !== null) return
-			if (document.querySelector('dialog[open]')) return
+			if (modalDialogOpen()) return
 			const target = event.target
 			if (target instanceof Element) {
 				if (target instanceof HTMLElement && target.isContentEditable) return
 				if (target.closest('input, textarea, select, [contenteditable="true"]')) return
 			}
-			setHelpOpen(true)
+			openHelp()
 		}
 		window.addEventListener('keydown', onKey)
 		return () => window.removeEventListener('keydown', onKey)
-	}, [helpOpen, laser, session])
+	}, [helpOpen, laser, session, openHelp])
 
 	// Closing the dialog gives the focus back to the Help button, whatever opened it: the native
 	// focus restoration goes to the body for the `?` key and for the menu (design D1).
@@ -161,21 +171,26 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 		requestAnimationFrame(() => helpButtonRef.current?.focus())
 	}, [])
 
-	// The Cards command: one dialog at a time; a text still being typed ends as it does for any
-	// other press on the palette. Closing gives the focus back to the Cards button.
-	const openCards = useCallback(() => {
-		if (document.querySelector('dialog[open]')) return
+	// The Cards command is a toggle (spec `unfix-cards`): it opens the dialog when it is closed and
+	// closes it when it is open. A text still being typed ends as it does for any other press on
+	// the palette. Closing gives the focus back to the Cards button, unless a modal dialog has
+	// taken it in the meantime (Help, Properties or Export replacing the cards dialog).
+	const toggleCards = useCallback(() => {
+		if (modalDialogOpen()) return
 		gateway.current?.endEdit()
-		setCardsOpen(true)
+		setCardsOpen((open) => !open)
 	}, [])
 	const closeCards = useCallback(() => {
 		setCardsOpen(false)
-		requestAnimationFrame(() => cardsButtonRef.current?.focus())
+		requestAnimationFrame(() => {
+			if (!modalDialogOpen()) cardsButtonRef.current?.focus()
+		})
 	}, [])
 
 	// The Properties command: one dialog at a time, filled with the properties of the document.
 	const openProperties = useCallback(() => {
-		if (document.querySelector('dialog[open]')) return
+		if (modalDialogOpen()) return
+		setCardsOpen(false)
 		setProperties(gateway.current?.properties() ?? {})
 		setPropertiesOpen(true)
 	}, [])
@@ -183,9 +198,10 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	// The Export command: one dialog at a time, only when there is something to export. The gateway
 	// ends an open text edit and reads the box and the choices (spec `export`).
 	const openExport = useCallback(() => {
-		if (document.querySelector('dialog[open]')) return
+		if (modalDialogOpen()) return
 		const info = gateway.current?.exportInfo()
 		if (!info) return
+		setCardsOpen(false)
 		setExportInfo(info)
 		setExportOpen(true)
 	}, [])
@@ -350,7 +366,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				onSnap={(enabled) => gateway.current?.setSnap(enabled)}
 				guides={guides}
 				onGuides={(enabled) => gateway.current?.setGuides(enabled)}
-				onHelp={() => setHelpOpen(true)}
+				onHelp={openHelp}
 				helpButtonRef={helpButtonRef}
 			/>
 			{/* The board has its own area, to the right of the palette column: the text editor and its
@@ -494,7 +510,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				tool={tool}
 				onTool={(kind) => gateway.current?.setTool(kind)}
 				onLegend={() => gateway.current?.showLegend()}
-				onCards={openCards}
+				onCards={toggleCards}
 				onImportImage={() => void gateway.current?.importImages()}
 				cardsButtonRef={cardsButtonRef}
 			/>

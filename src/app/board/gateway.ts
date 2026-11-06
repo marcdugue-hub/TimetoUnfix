@@ -46,6 +46,7 @@ import { type ImageReason, type ImageRefusal, ImageUrls, sniffMime } from './ima
 import { commandFor, type KeyCommand, platformNow } from './key-bindings'
 import { boardOwnsKeyEvent, isBoardKey } from './keyboard-events'
 import { isMarker } from './marker'
+import { modalDialogOpen } from './modal-dialog'
 import { type PasteFile, planPaste } from './paste-plan'
 import { boundsOf } from './rotation'
 import { Scene } from './scene'
@@ -335,8 +336,8 @@ export class BoardGateway {
 	private frameHandle = 0
 	private lastFrame = 0
 
-	/** The name of the file the document came from, or the name a first save suggests. */
-	private fileName = 'untitled.ttufx'
+	/** The name of the file the document was saved in or opened from, `null` before any of both. */
+	private fileName: string | null = null
 	private alert: Alert | null = null
 	/** The name of the file the last export could not write (the alert names it). */
 	private failedExport: string | null = null
@@ -578,7 +579,10 @@ export class BoardGateway {
 		const bytes = this.board.save(new Date().toISOString(), __APP_VERSION__)
 		let written = false
 		try {
-			const saved = await this.host.saveFile({ name: this.fileName, bytes }, mode)
+			const saved = await this.host.saveFile(
+				{ name: this.fileName ?? 'untitled.ttufx', bytes },
+				mode,
+			)
 			if (saved) {
 				written = true
 				this.fileName = saved.name
@@ -1110,7 +1114,10 @@ export class BoardGateway {
 		choices: Choices,
 		started: Choices,
 	): Promise<'written' | 'canceled' | 'failed' | 'tooLarge'> {
-		const name = exportFileName(this.props.title, choices.format)
+		const name = exportFileName(
+			{ title: this.props.title, file: this.fileName ?? undefined },
+			choices.format,
+		)
 		let saved: { name: string } | null
 		try {
 			const bytes = await buildExport(
@@ -1192,7 +1199,7 @@ export class BoardGateway {
 	 * the keyboard: a command that arrives while one is open changes nothing.
 	 */
 	command(command: HostCommand): void {
-		if (document.querySelector('dialog[open]')) return
+		if (modalDialogOpen()) return
 		switch (command.name) {
 			case 'setLanguage':
 				this.setLanguage(command.language)
@@ -2046,13 +2053,13 @@ export class BoardGateway {
 				gesture: this.pressed,
 			})
 		const copy = (e: ClipboardEvent) => {
-			if (document.querySelector('dialog[open]') || !clipboardEvent(e)) return
+			if (modalDialogOpen() || !clipboardEvent(e)) return
 			e.preventDefault()
 			const text = this.copyText()
 			if (text !== undefined) e.clipboardData?.setData('text/plain', text)
 		}
 		const cut = (e: ClipboardEvent) => {
-			if (document.querySelector('dialog[open]') || !clipboardEvent(e)) return
+			if (modalDialogOpen() || !clipboardEvent(e)) return
 			e.preventDefault()
 			// A cut carries what a copy carries, then deletes it (nested-copy-resize, design D1).
 			const text = this.copyText()
@@ -2061,7 +2068,7 @@ export class BoardGateway {
 			this.deleteSelection()
 		}
 		const paste = (e: ClipboardEvent) => {
-			if (document.querySelector('dialog[open]') || !clipboardEvent(e)) return
+			if (modalDialogOpen() || !clipboardEvent(e)) return
 			e.preventDefault()
 			const data = e.clipboardData
 			// The files of the clipboard: `files` where the browser fills it, else the file items.
@@ -2098,7 +2105,7 @@ export class BoardGateway {
 			// A modal dialog of the page owns the keyboard while it is open: the board is silent
 			// (change `help-dialog`, design D3). The element on screen is the element that silences
 			// it, so no state has to be passed down or kept in sync.
-			if (document.querySelector('dialog[open]')) return
+			if (modalDialogOpen()) return
 			const mods = modsOf(e)
 			const k = e.key.toLowerCase()
 			// New, Open, Save and Save As are the commands of the toolbar buttons, from the

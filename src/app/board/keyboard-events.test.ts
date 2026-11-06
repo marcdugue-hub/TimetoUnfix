@@ -55,3 +55,42 @@ describe('The keys the board owns', () => {
 			expect(boardOwnsKeyEvent(board, key, accel), key).toBe(false)
 	})
 })
+
+/** A target that has all the given selectors among its ancestors (itself included). */
+function within(...selectors: string[]): KeyTarget {
+	return { tagName: 'BUTTON', closest: (s) => (selectors.includes(s) ? {} : null) }
+}
+
+describe('The cards dialog is docked and leaves the board usable', () => {
+	it('The arrows nudge the selection with the focus on a thumbnail', () => {
+		// A thumbnail is a button inside the cards dialog and is not a tab.
+		const thumbnail = within('button', '.cards-dialog')
+		for (const key of ARROWS) {
+			expect(boardOwnsKeyEvent(thumbnail, key, false), key).toBe(true)
+		}
+		expect(boardOwnsKeyEvent(thumbnail, 'a', true)).toBe(true)
+		// Still not another key.
+		expect(boardOwnsKeyEvent(thumbnail, 'Enter', false)).toBe(false)
+	})
+
+	it('The arrows of a tab stay the tab’s', () => {
+		const tab = within('button', '[role="tab"]', '.cards-dialog')
+		for (const key of ARROWS) {
+			expect(boardOwnsKeyEvent(tab, key, false), key).toBe(false)
+		}
+	})
+
+	it('A button outside the dialog keeps the arrows', () => {
+		for (const selectors of [
+			['button'],
+			['button', '[role="dialog"]'],
+			['[role="menuitemradio"]'],
+		]) {
+			for (const key of ARROWS) {
+				expect(boardOwnsKeyEvent(within(...selectors), key, false), `${selectors} ${key}`).toBe(
+					false,
+				)
+			}
+		}
+	})
+})
