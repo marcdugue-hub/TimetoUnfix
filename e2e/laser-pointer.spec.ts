@@ -29,6 +29,12 @@ interface LaserState {
 	on: boolean
 	trailPoints: number
 	rings: number
+	/** What the last drawn frame used, read from the constants it draws with (never a pixel). */
+	dotOpacity?: number
+	auraOpacity?: number
+	trailOpacity?: number
+	trailGroups?: number
+	ringOpacity?: number
 }
 
 /** The laser pointer toggle of the zoom cluster: the same test id the palette tile had. */
@@ -45,6 +51,11 @@ async function laser(page: Page): Promise<LaserState> {
 		if (!hook) throw new Error('hook not ready')
 		return hook.laser()
 	})
+}
+
+/** Lets the overlay draw at least one frame, whatever the clock does. */
+async function oneFrame(page: Page): Promise<void> {
+	await page.clock.runFor(34)
 }
 
 /** Client position of a document point, as the Playwright mouse takes it. */
@@ -188,6 +199,28 @@ test.describe('The pointer is a red dot over the drawing area', () => {
 		expect((await laser(page)).trailPoints).toBe(before)
 	})
 
+	test('The dot is 20 % more transparent', async ({ page }) => {
+		await turnOn(page)
+		await moves(page, [{ x: 300, y: 300 }])
+		await oneFrame(page)
+		const state = await laser(page)
+		expect(state.dotOpacity).toBe(0.8)
+		expect(state.auraOpacity).toBeCloseTo(0.28)
+	})
+
+	test('The resting dot keeps the same opacity', async ({ page }) => {
+		await turnOn(page)
+		await moves(page, [
+			{ x: 300, y: 300 },
+			{ x: 400, y: 300 },
+		])
+		await page.clock.runFor(700)
+		const state = await laser(page)
+		expect(state.trailPoints).toBe(0)
+		expect(state.dotOpacity).toBe(0.8)
+		expect(state.auraOpacity).toBeCloseTo(0.28)
+	})
+
 	test.describe('on a high-DPI screen', () => {
 		test.use({ deviceScaleFactor: 2 })
 
@@ -223,6 +256,19 @@ test.describe('The trail follows the pointer', () => {
 		expect(third).toBeGreaterThan(second)
 	})
 
+	test('The trail is 20 % more transparent', async ({ page }) => {
+		await turnOn(page)
+		await moves(page, [
+			{ x: 300, y: 300 },
+			{ x: 400, y: 320 },
+			{ x: 500, y: 340 },
+		])
+		await oneFrame(page)
+		const state = await laser(page)
+		expect(state.trailPoints).toBeGreaterThan(0)
+		expect(state.trailOpacity).toBe(0.8)
+	})
+
 	test('The trail disappears when the pointer rests', async ({ page }) => {
 		await turnOn(page)
 		await moves(page, [
@@ -254,6 +300,15 @@ test.describe('A press makes a radar ring', () => {
 		await turnOn(page)
 		await pressBoard(page, 400, 300)
 		expect((await laser(page)).rings).toBe(1)
+	})
+
+	test('A new ring is 20 % more transparent', async ({ page }) => {
+		await turnOn(page)
+		await pressBoard(page, 400, 300)
+		await oneFrame(page)
+		const state = await laser(page)
+		expect(state.rings).toBe(1)
+		expect(state.ringOpacity).toBeCloseTo(0.72)
 	})
 
 	test('Several presses give several rings', async ({ page }) => {
