@@ -86,3 +86,32 @@ None. No `HostAdapter` function, no IPC channel, no preload change, no menu entr
 ## Migration Plan
 
 None: the field is optional, absent reads as the default of the kind, the format version stays 1. An older application opening a newer file ignores the unknown field of the shape (the codec already tolerates unknown fields). Rollback is removing the field.
+
+## Notes of the apply step
+
+What the apply step decided or found, where it differs from the plan above (decision record
+`docs/decisions/0065-text-vertical-align.md`):
+
+- **D5, no id.** `Input::SetVerticalAlign { value }` acts on the only selected shape, as `SetFont`
+  and `SetTextColor` do; the text toolbar has no other way to name the shape.
+- **D4, no refresh of the extent.** The measured rectangle of the letters does not depend on the
+  alignment, so the extent is kept when the field changes; the shape is marked changed and the
+  outline and the tight box are computed from the extent and the field. Nothing to drop.
+- **D3, the height of the block.** The page places the block with the height of its line boxes
+  (`TextLayout.block`: the height the fit measures, plus the padding), not with the height of the
+  letters the tight box hugs. The two differ by the leading above the first line, so a middle choice
+  leaves equal space above and below the lines, and the tight box still encloses the letters.
+- **D7, the pictograms** come from Lucide 0.563.0 (`lucide-react` found on the machine); the other
+  Lucide pictograms of the project are 0.517.0 or 1.55.0, and the README rows say which.
+- **D8, the exports** need no code: the SVG keeps the `foreignObject` of the drawing, whose top
+  padding the scene moves, and the PNG is rasterized from the same element. The tests are guards.
+- **"Showing the toolbar is no step".** Opening an empty label for the first time writes the centre
+  marker of its kind, a step of the text that exists today; the literal scenario (create, open,
+  leave, undo gives no Turf) cannot hold, and the test checks that opening a label that was opened
+  before adds no step. The scenario of the delta spec is worth a wording fix at the archive step.
+- **Order of the tasks.** Tests of the page that need the buttons were moved after the placement:
+  the placement was driven first through the e2e hook that seeds `verticalAlign` (groups 4 and 5,
+  and the file scenarios that only need a placement), then the control (6.2 and 6.3) came with the
+  Playwright tests of groups 2.3, 3.3 and 3.4 that press the real buttons, so that no test stays red
+  across several commits. Rust tests live in `crates/*/tests/` (and the model tests of group 1 in a
+  new `crates/board-model/tests/`) rather than inline, so that a test commit touches a test file.
