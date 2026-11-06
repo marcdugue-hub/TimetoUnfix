@@ -554,7 +554,7 @@ const fn label(area: Insets, align: TextAlign, color: &'static str, padding: f64
         placement: TextPlacement::Inside,
         plain: false,
         auto_font: None,
-        vertical_align: None,
+        vertical_align: Some(VerticalAlign::Top),
     }
 }
 
