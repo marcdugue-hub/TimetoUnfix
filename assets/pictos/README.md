@@ -76,6 +76,9 @@ redistributed in this repository.
 | `ui-avatar-name.svg` | Name button of an avatar | `pencil` | Lucide 0.517.0 | ISC |
 | `ui-avatar-delete.svg` | Delete button of an avatar | `trash-2` | Lucide 0.517.0 | ISC |
 | `ui-text-font.svg` | Font button of the text style sub-menus | `type` | Lucide 0.517.0 | ISC |
+| `ui-text-valign-top.svg` | Vertical alignment of a label, top (text toolbar) | `align-vertical-justify-start` | Lucide 0.563.0 | ISC |
+| `ui-text-valign-middle.svg` | Vertical alignment of a label, middle (text toolbar) | `align-vertical-justify-center` | Lucide 0.563.0 | ISC |
+| `ui-text-valign-bottom.svg` | Vertical alignment of a label, bottom (text toolbar) | `align-vertical-justify-end` | Lucide 0.563.0 | ISC |
 | `ui-zoom-out.svg` | Zoom out button of the zoom controls | `zoom-out` | Lucide 1.55.0 | ISC |
 | `ui-zoom-in.svg` | Zoom in button of the zoom controls | `zoom-in` | Lucide 1.55.0 | ISC |
 | `ui-compose-same-width.svg` | Composition palette, same width | `stretch-horizontal` | Lucide 1.55.0 | ISC |
