@@ -135,8 +135,8 @@ The system SHALL show the cards dialog as a non-modal dialog, named like the but
 - **THEN** the camera has changed accordingly and the dialog is still open
 
 #### Scenario: A shape can be resized and rotated while the dialog is open
-- **WHEN** the cards dialog is open, a Crew bar is selected, and the user drags a resize handle and then the rotation handle
-- **THEN** the Crew bar is resized and rotated, each as one undo step, and the dialog is still open
+- **WHEN** the cards dialog is open, a Crew bar is selected and the user drags one of its resize handles, and then a Post-it is selected and the user drags its rotation handle (a Crew bar has none)
+- **THEN** the Crew bar is resized and the Post-it is rotated, each as one undo step, and the dialog is still open
 
 #### Scenario: Tab is not trapped
 - **WHEN** the cards dialog is open and the user presses Tab until the last control of the dialog has the focus and then Tab again

@@ -64,6 +64,7 @@ import {
 	readShapes,
 	readTtufx,
 	redo,
+	rotateTo,
 	saveFile,
 	seed,
 	selectedIds,
@@ -78,6 +79,7 @@ import {
 	undo,
 	viewCenter,
 	watchClipboard,
+	wheel,
 } from './helpers'
 
 /** Guides and the magnet are off: a drag lands where the pointer says. */
@@ -149,7 +151,7 @@ test.describe('The Cards button opens the cards dialog', () => {
 	})
 })
 
-test.describe('The cards dialog is modal and stays open while cards are added', () => {
+test.describe('The cards dialog is docked and leaves the board usable', () => {
 	test('Escape closes the dialog', async ({ page }) => {
 		const before = { shapes: await readShapes(page), history: await readHistory(page) }
 		await openCards(page)
@@ -201,15 +203,95 @@ test.describe('The cards dialog is modal and stays open while cards are added', 
 		await expect(cardsDialog(page)).toBeVisible()
 	})
 
-	test('A press on the board does not reach it while the dialog is open', async ({ page }) => {
+	test('A press on the board reaches it while the dialog is open', async ({ page }) => {
 		await seed(page, { shapes: [bar('C', undefined, 100, 100, 300, 44)], settings: FREE })
 		await click(page, { x: 150, y: 120 })
-		await armTool(page, 'postIt')
+		expect(await selectedIds(page)).toEqual(['C'])
 		await openCards(page)
 		await page.mouse.click(200, 500)
-		expect(await selectedIds(page)).toEqual(['C'])
+		expect(await selectedIds(page)).toEqual([])
 		await expect(cardsDialog(page)).toBeVisible()
 		expect((await readShapes(page)).map((s) => s.id)).toEqual(['C'])
+	})
+
+	test('A card can be dragged while the dialog is open', async ({ page }) => {
+		await page.setViewportSize({ width: 1280, height: 800 })
+		await seed(page, { shapes: [], settings: FREE })
+		await openCards(page)
+		await pressCard(page, 'crew-types', 1)
+		const [card] = await cards(page)
+		const id = (card as Shape).id
+		const before = await readHistory(page)
+		const from = await centerOf(page, id)
+		await drag(page, from, { x: from.x + 100, y: from.y })
+		const moved = await readShape(page, id)
+		expect(moved.x).toBeCloseTo((card as Shape).x + 100, 1)
+		expect(moved.y).toBeCloseTo((card as Shape).y, 1)
+		expect(await selectedIds(page)).toEqual([id])
+		await expect(cardsDialog(page)).toBeVisible()
+		expect((await readHistory(page)).undo).toBe(before.undo + 1)
+		await undo(page)
+		expect((await readShape(page, id)).x).toBeCloseTo((card as Shape).x, 1)
+	})
+
+	test('A shape can be selected while the dialog is open', async ({ page }) => {
+		await seed(page, {
+			shapes: [bar('C', undefined, 100, 100, 300, 44), bar('D', undefined, 100, 300, 300, 44)],
+			settings: FREE,
+		})
+		await openCards(page)
+		await click(page, { x: 150, y: 120 })
+		expect(await selectedIds(page)).toEqual(['C'])
+		await click(page, { x: 150, y: 320 })
+		expect(await selectedIds(page)).toEqual(['D'])
+		await expect(cardsDialog(page)).toBeVisible()
+	})
+
+	test('A shape can be resized and rotated while the dialog is open', async ({ page }) => {
+		await page.setViewportSize({ width: 1280, height: 800 })
+		await seed(page, {
+			shapes: [bar('C', undefined, 100, 100, 300, 44), postIt('P', 300, 300, 200, 200, 'Plan')],
+			settings: FREE,
+		})
+		await openCards(page)
+		// Resize: the right handle of the Crew bar, one undo step.
+		await click(page, { x: 150, y: 120 })
+		const history = await readHistory(page)
+		const from = handlePoint('r', { x: 100, y: 100, w: 300, h: 44 })
+		await drag(page, from, { x: from.x + 60, y: from.y })
+		expect((await readShape(page, 'C')).w).toBeCloseTo(360, 1)
+		expect((await readHistory(page)).undo).toBe(history.undo + 1)
+		// Rotate: the rotation handle of the Post-it (a Crew bar has none), one undo step.
+		await click(page, { x: 400, y: 400 })
+		const turned = await readHistory(page)
+		await rotateTo(page, 'P', 30)
+		expect((await readShape(page, 'P')).angle ?? 0).toBeCloseTo(30, 0)
+		expect((await readHistory(page)).undo).toBe(turned.undo + 1)
+		await expect(cardsDialog(page)).toBeVisible()
+	})
+
+	test('The board can be panned and zoomed while the dialog is open', async ({ page }) => {
+		await page.setViewportSize({ width: 1280, height: 800 })
+		await seed(page, { shapes: [bar('C', undefined, 100, 100, 300, 44)], settings: FREE })
+		await openCards(page)
+		const before = await readCamera(page)
+		await wheel(page, { x: 200, y: 400 }, { y: 120 })
+		const panned = await readCamera(page)
+		expect(panned.y).not.toBe(before.y)
+		await wheel(page, { x: 200, y: 400 }, { y: -200 }, { ctrl: true })
+		const zoomed = await readCamera(page)
+		expect(zoomed.zoom).toBeGreaterThan(panned.zoom)
+		await expect(cardsDialog(page)).toBeVisible()
+	})
+
+	test('Escape on the board deselects and leaves the dialog open', async ({ page }) => {
+		await seed(page, { shapes: [bar('C', undefined, 100, 100, 300, 44)], settings: FREE })
+		await openCards(page)
+		await click(page, { x: 150, y: 120 })
+		expect(await selectedIds(page)).toEqual(['C'])
+		await page.keyboard.press('Escape')
+		expect(await selectedIds(page)).toEqual([])
+		await expect(cardsDialog(page)).toBeVisible()
 	})
 
 	test('The dialog leaves the center of the board visible', async ({ page }) => {
