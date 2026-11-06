@@ -517,6 +517,50 @@ test.describe('The legend is drawn from its rows with the figures of the shapes'
 		expect(legend.h).toBe(56 + 28 * 7)
 	})
 
+	test('A Forum miniature keeps its shape and shows a wide rim', async ({ page }) => {
+		await seedShapes(page, [
+			{ id: 'R', kind: 'forumRegional', x: 100, y: 100, w: 143, h: 226 },
+			{ id: 'F', kind: 'forumFunctional', x: 300, y: 100, w: 143, h: 226 },
+			{ id: 'M', kind: 'forumMarket', x: 500, y: 100, w: 143, h: 226 },
+			{ id: 'T', kind: 'forumTechnological', x: 700, y: 100, w: 143, h: 226 },
+		])
+		await pressLegend(page)
+		const id = (await theLegend(page)).id
+		for (const [kind, rimColor] of [
+			['forumRegional', '#c3fdbb'],
+			['forumFunctional', '#fdedbb'],
+			['forumMarket', '#bbe4fd'],
+			['forumTechnological', '#fdbbec'],
+		] as const) {
+			const mini = miniature(page, id, kind)
+			await expect(mini.locator('[data-part="card"]')).toHaveAttribute('fill', '#fff')
+			const line = mini.locator('[data-part="line"]')
+			await expect(line).toHaveAttribute('stroke', '#000')
+			const rim = mini.locator('[data-part="rim"]')
+			await expect(rim).toHaveAttribute('stroke', rimColor)
+			const lineWidth = Number(await line.getAttribute('stroke-width'))
+			const rimWidth = Number(await rim.getAttribute('stroke-width'))
+			// The visible band beyond the black line is (rim - line) / 2 screen pixels: at least 3.
+			expect(rimWidth - lineWidth).toBeGreaterThanOrEqual(6)
+		}
+	})
+
+	test('The Forum on the board keeps its rim', async ({ page }) => {
+		await seedShapes(page, [{ id: 'M', kind: 'forumMarket', x: 500, y: 100, w: 143, h: 226 }])
+		await pressLegend(page)
+		const id = (await theLegend(page)).id
+		const onBoard = Number(
+			await page.getByTestId('shape-M').locator('[data-part="rim"]').getAttribute('stroke-width'),
+		)
+		const inLegend = Number(
+			await miniature(page, id, 'forumMarket')
+				.locator('[data-part="rim"]')
+				.getAttribute('stroke-width'),
+		)
+		expect(onBoard).toBe(6)
+		expect(onBoard).toBeLessThan(inLegend)
+	})
+
 	test('A Base miniature carries the pattern of its type', async ({ page }) => {
 		await seedShapes(page, [
 			base('A', 100, 100, 416, 400, { kind: 'baseStronglyAligned' }),
