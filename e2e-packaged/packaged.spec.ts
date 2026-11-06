@@ -159,7 +159,11 @@ test.describe('A packaged build has no test hook and no developer tools', () => 
 			})
 			expect(items.length).toBeGreaterThan(0)
 			expect(items.filter((i) => i.id === 'devtools' || /devtools/i.test(i.role))).toEqual([])
-			expect(items.filter((i) => i.label === 'View')).toEqual([])
+			// The View menu exists since `language-menu` (it holds the Language submenu): it must hold
+			// no developer command of the default Electron menu.
+			expect(
+				items.filter((i) => ['reload', 'forceReload', 'toggleDevTools'].includes(i.role)),
+			).toEqual([])
 		} finally {
 			await app.close()
 		}
