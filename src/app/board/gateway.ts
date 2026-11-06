@@ -18,6 +18,7 @@ import type {
 	ShapeDef,
 	Size,
 	Stage,
+	VerticalAlign,
 } from '../../core-pkg/board'
 import init, {
 	Board,
@@ -40,6 +41,7 @@ import { loadFonts } from '../text/fonts'
 import { type TextCodec, TextLayout } from '../text/layout'
 import { TextOverlay } from '../text/overlay'
 import { textSpecFor } from '../text/spec'
+import { effectiveVerticalAlign } from '../text/valign'
 import { badgeNumber } from './badge'
 import { boardOwnsClipboardEvent } from './clipboard-events'
 import { type ImageReason, type ImageRefusal, ImageUrls, sniffMime } from './image'
@@ -80,6 +82,8 @@ export interface EditSession {
 	textColor: string | undefined
 	/** The colour Automatic draws: the `text.color` of the kind. */
 	automaticColor: string
+	/** The effective vertical alignment of the label, or `undefined` for a text that offers none. */
+	verticalAlign: VerticalAlign | undefined
 	/** The address a link gets from what the user typed, or nothing when its scheme is not accepted. */
 	linkAddress(input: string): string | undefined
 }
@@ -1008,12 +1012,17 @@ export class BoardGateway {
 				},
 				data?.font,
 				data?.textColor,
+				effectiveVerticalAlign(spec, data?.verticalAlign),
 			)
 		} else if (outline) {
 			// A font or a colour chosen in the text toolbar shows in the open editor at once.
 			const data = this.scene.dataOf(outline.id)
 			const shapeDef = this.definitions.find((d) => d.key === outline.kind)
-			this.overlay.restyle(data?.font, data?.textColor)
+			this.overlay.restyle(
+				data?.font,
+				data?.textColor,
+				effectiveVerticalAlign(textSpecFor(shapeDef, data), data?.verticalAlign),
+			)
 			this.overlay.place(
 				{
 					id: outline.id,
@@ -1331,6 +1340,15 @@ export class BoardGateway {
 	}
 
 	/**
+	 * The vertical alignment of the label of the only selected shape whose kind offers one: the
+	 * button of the open text toolbar sends it. One history entry in the core, none for the
+	 * alignment the shape already has (spec `text-style`, `undo-redo`).
+	 */
+	setVerticalAlign(value: VerticalAlign): void {
+		this.send({ type: 'setVerticalAlign', value, t: performance.now() })
+	}
+
+	/**
 	 * The commands of the composition palette: each is one input, and the core makes the one
 	 * history entry (selection-composition, design D8). The page measures the height the text of
 	 * every selected Post-it or free text needs at its current width and hands it over as data,
@@ -1427,6 +1445,10 @@ export class BoardGateway {
 		const font = data?.font
 		const textColor = data?.textColor
 		const automaticColor = def?.text?.color ?? '#1f1f1f'
+		// The control is offered for a label of a kind that offers it, never for a plain name.
+		const verticalAlign = this.overlay.plain
+			? undefined
+			: effectiveVerticalAlign(textSpecFor(def, data), data?.verticalAlign)
 		const last = this.lastSession
 		if (
 			last &&
@@ -1438,7 +1460,8 @@ export class BoardGateway {
 			last.plain === this.overlay.plain &&
 			last.font === font &&
 			last.textColor === textColor &&
-			last.automaticColor === automaticColor
+			last.automaticColor === automaticColor &&
+			last.verticalAlign === verticalAlign
 		)
 			return last
 		this.lastSession = {
@@ -1448,6 +1471,7 @@ export class BoardGateway {
 			font,
 			textColor,
 			automaticColor,
+			verticalAlign,
 			linkAddress: link_address,
 		}
 		return this.lastSession

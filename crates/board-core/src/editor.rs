@@ -579,6 +579,7 @@ impl Editor {
                 font, min_height, ..
             } => self.set_font(font, min_height),
             Input::SetTextColor { color, .. } => self.set_text_color(color),
+            Input::SetVerticalAlign { value, .. } => self.set_vertical_align(value),
             Input::EditSelection { .. } => {
                 if matches!(self.gesture, Gesture::Idle) {
                     self.open_selected();

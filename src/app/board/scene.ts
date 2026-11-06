@@ -16,6 +16,7 @@ import { type StoredBox, textArea } from '../text/area'
 import { fontFamily, fontStack } from '../text/fonts'
 import type { TextLayout } from '../text/layout'
 import { exactText, textSpecFor, textSpecOf } from '../text/spec'
+import { effectiveVerticalAlign } from '../text/valign'
 import { badgeNumber } from './badge'
 import { avatarLayer, DISC_FILL, figure, fillLayer, iconLayer, markerLayer, svg } from './figure'
 import { drawImage } from './image-layer'
@@ -476,7 +477,7 @@ export class Scene {
 		// An image is drawn from the blob URL of its asset: the URL is part of what it looks like.
 		const picture =
 			def?.image && s.asset !== undefined ? (this.imageSource?.(s.asset) ?? '') : undefined
-		const content = `${picture ?? ''},${s.asset ?? ''},${legend},${s.kind},${s.w},${h},${s.h},${s.text ?? ''},${hidden},${s.avatar?.face ?? ''},${s.avatar?.lead ?? false},${fill ?? ''},${s.textFit === true},${this.shadows},${iconFill ?? ''},${s.font ?? ''},${s.textColor ?? ''},${box},${marker},${s.number ?? ''},${this.language}`
+		const content = `${picture ?? ''},${s.asset ?? ''},${legend},${s.kind},${s.w},${h},${s.h},${s.text ?? ''},${hidden},${s.avatar?.face ?? ''},${s.avatar?.lead ?? false},${fill ?? ''},${s.textFit === true},${this.shadows},${iconFill ?? ''},${s.font ?? ''},${s.textColor ?? ''},${s.verticalAlign ?? ''},${box},${marker},${s.number ?? ''},${this.language}`
 		if (entry.content !== content) {
 			entry.content = content
 			entry.node.setAttribute('data-kind', s.kind)
@@ -642,7 +643,11 @@ export class Scene {
 		const line = spec.plain ? `;white-space:nowrap;text-align:${spec.align}` : ''
 		const family = fontFamily(s.font)
 		const face = family === undefined ? '' : `;font-family:${stack}`
-		div.style.cssText = `box-sizing:border-box;width:${area.w}px;height:${area.h}px;padding:${spec.padding}px;font-size:${size}px;color:${color}${face}${clip}${line}${hidden ? ';visibility:hidden' : ''}`
+		// The block of lines sits at the top, the middle or the bottom of the area: the choice of
+		// the shape, or the default of the kind, moves the top padding (spec `text-box`, design D3).
+		const align = effectiveVerticalAlign(spec, s.verticalAlign)
+		const top = this.layout.paddingTop(spec, text, area, stack, align)
+		div.style.cssText = `box-sizing:border-box;width:${area.w}px;height:${area.h}px;padding:${top}px ${spec.padding}px ${spec.padding}px;font-size:${size}px;color:${color}${face}${clip}${line}${hidden ? ';visibility:hidden' : ''}`
 		div.innerHTML = text === '' ? '<p><br></p>' : this.layout.htmlOf(text)
 		object.append(div)
 		return [object]

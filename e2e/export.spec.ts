@@ -4,6 +4,7 @@ import {
 	bar,
 	click,
 	createShape,
+	decodePng,
 	editingId,
 	exportAs,
 	exportButton,
@@ -14,6 +15,7 @@ import {
 	exportSize,
 	formatOption,
 	gridToggleOfExport,
+	labelGaps,
 	NO_SHADOWS,
 	openEditor,
 	openExport,
@@ -29,6 +31,7 @@ import {
 	seed,
 	selectedIds,
 	setExportChoices,
+	svgText,
 	toScreen,
 	undo,
 } from './helpers'
@@ -342,5 +345,169 @@ test.describe('The Export command meets the other dialogs and modes', () => {
 		await pressEscape(page)
 		await expect(exportDialog(page)).toBeHidden()
 		expect(await readDocument(page)).toEqual(before)
+	})
+})
+
+// ------------------------------------------ the vertical alignment is exported (text-vertical-align)
+
+test.describe('The vertical alignment of a label is exported', () => {
+	const BASE = {
+		id: 'A',
+		kind: 'baseStronglyAligned',
+		x: 100,
+		y: 100,
+		w: 416,
+		h: 400,
+		text: 'Payments',
+	}
+	const TURF = { id: 'T', kind: 'turfTeamOfTeams', x: 100, y: 100, w: 594, h: 112, text: 'Field' }
+
+	/**
+	 * The space between the text frame of a shape and its lines, read in an exported SVG file the
+	 * way a browser draws it: the file is mounted off screen, the frame is the `foreignObject` of
+	 * the label and the lines are the blocks of its text. Document units (the file is not scaled).
+	 */
+	async function fileGaps(
+		page: import('@playwright/test').Page,
+		text: string,
+		id: string,
+	): Promise<{ top: number; bottom: number }> {
+		return page.evaluate(
+			([source, shapeId]) => {
+				const host = document.createElement('div')
+				host.style.cssText = 'position:fixed;left:0;top:0;visibility:hidden'
+				host.innerHTML = source as string
+				document.body.append(host)
+				try {
+					const group = host.querySelector(`[data-shape-id="${shapeId}"]`)
+					const frame = group?.querySelector('foreignObject')
+					const rich = group?.querySelector('.rich-text')
+					if (!frame || !rich) throw new Error(`no label in the file for ${shapeId}`)
+					const f = frame.getBoundingClientRect()
+					let top = Number.POSITIVE_INFINITY
+					let bottom = Number.NEGATIVE_INFINITY
+					for (const block of rich.children) {
+						const r = block.getBoundingClientRect()
+						top = Math.min(top, r.top)
+						bottom = Math.max(bottom, r.bottom)
+					}
+					return { top: top - f.top, bottom: f.bottom - bottom }
+				} finally {
+					host.remove()
+				}
+			},
+			[text, id] as const,
+		)
+	}
+
+	async function svgOf(page: import('@playwright/test').Page, shape: object): Promise<string> {
+		await seed(page, { shapes: [shape as never], settings: NO_SHADOWS })
+		return svgText(await exportAs(page, { format: 'svg' }))
+	}
+
+	test('The SVG draws the label at the bottom', async ({ page }) => {
+		const top = await fileGaps(page, await svgOf(page, BASE), 'A')
+		const bottom = await fileGaps(
+			page,
+			await svgOf(page, { ...BASE, verticalAlign: 'bottom' }),
+			'A',
+		)
+		// The last line ends at the bottom of the area less the padding of the kind.
+		expect(Math.abs(bottom.bottom - top.top)).toBeLessThanOrEqual(1)
+		expect(bottom.top).toBeGreaterThan(top.top + 20)
+	})
+
+	test('The SVG draws the label in the middle', async ({ page }) => {
+		const gaps = await fileGaps(page, await svgOf(page, { ...TURF, verticalAlign: 'middle' }), 'T')
+		expect(Math.abs(gaps.top - gaps.bottom)).toBeLessThanOrEqual(1)
+		expect(gaps.top).toBeGreaterThan(10)
+	})
+
+	test('The file agrees with the board', async ({ page }) => {
+		const shapes = [
+			{ ...TURF, verticalAlign: 'bottom' },
+			{
+				id: 'F',
+				kind: 'forumRegional',
+				x: 100,
+				y: 300,
+				w: 143,
+				h: 226,
+				text: 'Plan',
+				verticalAlign: 'bottom',
+			},
+			{
+				id: 'E',
+				kind: 'crewExperience',
+				x: 400,
+				y: 300,
+				w: 56,
+				h: 266,
+				text: 'Plan',
+				verticalAlign: 'bottom',
+			},
+		]
+		for (const shape of shapes) {
+			await seed(page, { shapes: [shape as never], settings: NO_SHADOWS })
+			const board = await labelGaps(page, shape.id)
+			const file = await fileGaps(page, svgText(await exportAs(page, { format: 'svg' })), shape.id)
+			expect(file.top, shape.id).toBeCloseTo(board.top, 0)
+			expect(file.bottom, shape.id).toBeCloseTo(board.bottom, 0)
+		}
+	})
+
+	test('The PNG shows the alignment', async ({ page }) => {
+		await seed(page, { shapes: [{ ...BASE, verticalAlign: 'bottom' }], settings: NO_SHADOWS })
+		const svg = svgText(await exportAs(page, { format: 'svg' }))
+		const [vx, vy] = (/viewBox="(-?[\d.]+) (-?[\d.]+) /.exec(svg) ?? []).slice(1).map(Number)
+		const file = await exportAs(page, { format: 'png', scale: 1 })
+		const image = await decodePng(page, file.bytes)
+		// The default area of the Base is (100, 50) from its origin, 216 by 70: its upper half and
+		// its lower half, in the pixels of the file.
+		const left = 100 + 100 - (vx ?? 0)
+		const top = 100 + 50 - (vy ?? 0)
+		const darkRows = (from: number, to: number) => {
+			let count = 0
+			for (let y = from; y < to; y++) {
+				for (let x = left; x < left + 216; x++) {
+					const at = (y * image.w + x) * 4
+					if ((image.data[at] ?? 255) < 100 && (image.data[at + 3] ?? 0) > 200) count++
+				}
+			}
+			return count
+		}
+		expect(darkRows(top, top + 35)).toBe(0)
+		expect(darkRows(top + 35, top + 70)).toBeGreaterThan(20)
+	})
+
+	test('A document with no alignment is exported as before', async ({ page }) => {
+		await page.clock.setFixedTime(new Date('2026-03-01T10:00:00Z'))
+		await seed(page, {
+			shapes: [
+				{ ...BASE, id: 'A', x: 100, y: 100 },
+				{ id: 'C', kind: 'crewGovernance', x: 600, y: 100, w: 452, h: 44, text: 'Ops' },
+				{ ...TURF, x: 100, y: 600 },
+			],
+			settings: NO_SHADOWS,
+		})
+		const first = svgText(await exportAs(page, { format: 'svg' }))
+		const second = svgText(await exportAs(page, { format: 'svg' }))
+		expect(second).toBe(first)
+		expect(first).not.toContain('verticalAlign')
+		for (const id of ['A', 'C', 'T']) {
+			const gaps = await fileGaps(page, first, id)
+			expect(gaps.top, id).toBeLessThan(12)
+			expect(gaps.bottom, id).toBeGreaterThan(gaps.top)
+		}
+	})
+
+	test('A text box and an alignment export together', async ({ page }) => {
+		const textBox = { x: 0.1, y: 0.1, w: 0.5, h: 52 / 112 }
+		const gaps = await fileGaps(
+			page,
+			await svgOf(page, { ...TURF, textBox, verticalAlign: 'middle' }),
+			'T',
+		)
+		expect(Math.abs(gaps.top - gaps.bottom)).toBeLessThanOrEqual(1)
 	})
 })

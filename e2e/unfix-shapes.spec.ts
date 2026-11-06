@@ -1,9 +1,11 @@
+import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import {
 	base,
 	click,
 	drag,
 	drawnOrder,
+	labelGaps,
 	make,
 	makeBase,
 	makeTurf,
@@ -13,6 +15,7 @@ import {
 	pressEscape,
 	pressedTools,
 	pressedTurfTypes,
+	readDocument,
 	readShape,
 	readShapes,
 	redo,
@@ -658,5 +661,113 @@ test.describe('Creating each new kind is one undo step', () => {
 		await redo(page)
 		expect(await readShape(page, id)).toEqual(created)
 		expect((await readShapes(page)).findIndex((s) => s.id === id)).toBe(index)
+	})
+})
+
+// ------------------------------------------ The labels can be aligned vertically (text-vertical-align)
+
+test.describe('The labels of the unFIX shapes can be aligned vertically, top by default', () => {
+	/** Makes a shape of a label kind the way the user does, and types a label in it. */
+	async function makeLabelled(page: Page, kind: string, family: string): Promise<string> {
+		const id =
+			family === 'base'
+				? await makeBase(page, kind, HERE)
+				: family === 'turf'
+					? await makeTurf(page, kind, HERE)
+					: await make(page, kind, HERE)
+		await page.keyboard.press('Enter')
+		await page.keyboard.type('Plan')
+		await pressEscape(page)
+		return id
+	}
+
+	/** The kinds that carry a label: the four families, the old Turf kind left out (no tile). */
+	async function labelKinds(page: Page): Promise<{ key: string; family: string }[]> {
+		return page.evaluate(() =>
+			(window.__e2e?.definitions() ?? [])
+				.filter((d) => ['base', 'turf', 'crew', 'forum'].includes(d.family) && !d.legacy)
+				.map((d) => ({ key: d.key, family: d.family })),
+		)
+	}
+
+	test('Every label kind draws its label at the top by default', async ({ page }) => {
+		const kinds = await labelKinds(page)
+		expect(kinds).toHaveLength(25)
+		for (const { key, family } of kinds) {
+			await seed(page, { shapes: [] })
+			const id = await makeLabelled(page, key, family)
+			const shape = await readShape(page, id)
+			expect(shape.verticalAlign, key).toBeUndefined()
+			const gaps = await labelGaps(page, id)
+			expect(gaps.top, key).toBeLessThan(20)
+		}
+	})
+
+	test('Every label kind accepts the three values', async ({ page }) => {
+		const kinds = [
+			['base', 'base'],
+			['turfBusinessUnit', 'turf'],
+			['crewPlatform', 'crew'],
+			['forumTechnological', 'forum'],
+		] as const
+		for (const [key, family] of kinds) {
+			await seed(page, { shapes: [] })
+			const id = await makeLabelled(page, key, family)
+			const doc = await readDocument(page)
+			const before = await readShape(page, id)
+			const ys: number[] = []
+			for (const verticalAlign of ['top', 'middle', 'bottom'] as const) {
+				await seed(page, {
+					...doc,
+					shapes: doc.shapes.map((s) => (s.id === id ? { ...s, verticalAlign } : s)),
+				})
+				ys.push((await labelGaps(page, id)).letters.y)
+				const after = await readShape(page, id)
+				expect([after.kind, after.w, after.h]).toEqual([before.kind, before.w, before.h])
+				expect((await drawnOrder(page)).indexOf(id)).toBe(0)
+			}
+			expect(ys[1], key).toBeGreaterThan((ys[0] ?? 0) + 1)
+			expect(ys[2], key).toBeGreaterThan((ys[1] ?? 0) + 1)
+		}
+	})
+
+	test('Choosing the alignment keeps the look of the kind', async ({ page }) => {
+		for (const kind of ['crewFacilitation', 'crewCapability']) {
+			await seed(page, {
+				shapes: [{ id: 'S', kind, x: 100, y: 100, w: 136, h: 128, text: 'Plan' }],
+			})
+			const look = async () => ({
+				body: await part(page, 'S', 'body').evaluate((n) => n.outerHTML),
+				icon: await part(page, 'S', 'icon').evaluate((n) => n.outerHTML),
+				color: await page.getByTestId('text-S').getAttribute('data-text-color'),
+			})
+			const before = await look()
+			await seed(page, {
+				shapes: [
+					{ id: 'S', kind, x: 100, y: 100, w: 136, h: 128, text: 'Plan', verticalAlign: 'bottom' },
+				],
+			})
+			expect(await look(), kind).toEqual(before)
+		}
+	})
+
+	test('The vertical bars and the Forums align inside their own area', async ({ page }) => {
+		const shapes = [
+			{ id: 'E', kind: 'crewExperience', x: 100, y: 100, w: 56, h: 266, text: 'Plan' },
+			{ id: 'F', kind: 'forumRegional', x: 400, y: 100, w: 143, h: 226, text: 'Plan' },
+		]
+		await seed(page, { shapes })
+		const tops: Record<string, number> = {}
+		for (const { id } of shapes) tops[id] = (await labelGaps(page, id)).top
+		await seed(page, { shapes: shapes.map((s) => ({ ...s, verticalAlign: 'bottom' as const })) })
+		for (const { id } of shapes) {
+			const gaps = await labelGaps(page, id)
+			// The last line ends at the bottom of the area, above the disc of the pictogram.
+			expect(Math.abs(gaps.bottom - (tops[id] ?? 0)), id).toBeLessThanOrEqual(1)
+			const shape = await readShape(page, id)
+			const icon = part(page, id, 'icon')
+			const iconTop = shape.y + Number(await icon.getAttribute('y'))
+			expect(gaps.letters.y + gaps.letters.h, id).toBeLessThanOrEqual(iconTop)
+		}
 	})
 })

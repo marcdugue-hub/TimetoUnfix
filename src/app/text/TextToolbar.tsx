@@ -7,6 +7,7 @@ import {
 	useRef,
 	useState,
 } from 'react'
+import type { VerticalAlign } from '../../core-pkg/board'
 import type { Key } from '../../i18n'
 import { ColorPalette } from '../ColorPalette'
 import { FontPalette } from '../FontPalette'
@@ -25,6 +26,8 @@ export interface ToolbarSession {
 	textColor: string | undefined
 	/** The colour Automatic draws: the colour of the kind. */
 	automaticColor: string
+	/** The effective vertical alignment of the label, or `undefined` for a text that offers none. */
+	verticalAlign: VerticalAlign | undefined
 	/** The address a link gets from what the user typed, or nothing when its scheme is not accepted. */
 	linkAddress(input: string): string | undefined
 }
@@ -34,6 +37,7 @@ interface Props {
 	t: (key: Key) => string
 	onFont: (font: string | undefined) => void
 	onTextColor: (color: string | undefined) => void
+	onVerticalAlign: (value: VerticalAlign) => void
 }
 
 const MARGIN = 8
@@ -67,7 +71,7 @@ const ROW: CSSProperties = { display: 'flex', alignItems: 'center', gap: 2 }
  * shape come before them. It decides no rule of the format: every button is a command of the
  * editor.
  */
-export function TextToolbar({ session, t, onFont, onTextColor }: Props) {
+export function TextToolbar({ session, t, onFont, onTextColor, onVerticalAlign }: Props) {
 	const { editor, anchor } = session
 	const ref = useRef<HTMLDivElement>(null)
 	// One open sub-menu at a time: opening one closes the other without an undo step (D2).
@@ -181,6 +185,11 @@ export function TextToolbar({ session, t, onFont, onTextColor }: Props) {
 					t={t}
 					idPrefix="toolbar"
 					linkAddress={session.linkAddress}
+					verticalAlign={
+						session.verticalAlign === undefined
+							? undefined
+							: { value: session.verticalAlign, onChange: onVerticalAlign }
+					}
 					leading={
 						<>
 							{font}

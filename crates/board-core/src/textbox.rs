@@ -3,7 +3,7 @@
 //! stored unit and document units, and the clamp, move and resize. Pure arithmetic in `f64`; the
 //! page draws and relays, and the fit stays in the page.
 
-use board_model::{Shape, TextAlign, TextPlacement, TextSpec};
+use board_model::{Shape, TextAlign, TextPlacement, TextSpec, VerticalAlign};
 
 use crate::geometry::Pt;
 use crate::resize::{Handle, Limits, Rect, resized as resize_rect};
@@ -99,12 +99,51 @@ fn anchor(shape: &Shape, spec: &TextSpec) -> TextAlign {
     }
 }
 
+/// The default vertical alignment a text specification offers, or `None` when its kind offers no
+/// choice (spec `shape-definitions`, design D1).
+pub fn offers_vertical_align(spec: &TextSpec) -> Option<VerticalAlign> {
+    spec.vertical_align
+}
+
+/// The alignment a specification gives a shape that holds `choice`: the choice, else the default
+/// of the kind; `None` for a kind that offers none.
+pub fn effective_vertical_align_for(
+    spec: &TextSpec,
+    choice: Option<VerticalAlign>,
+) -> Option<VerticalAlign> {
+    offers_vertical_align(spec).map(|default| choice.unwrap_or(default))
+}
+
+/// The effective vertical alignment of a shape, or `None` when its text offers none: a Post-it, a
+/// free text, a name, a Base drawn as a marker. It reads the definition and never the key.
+pub fn effective_vertical_align(shape: &Shape) -> Option<VerticalAlign> {
+    effective_vertical_align_for(&spec_of(shape)?, shape.vertical_align)
+}
+
+/// What the field of a shape becomes when `value` is chosen (design D2): `None` when nothing
+/// changes (the kind offers no choice, or the value is already the effective one), `Some(new
+/// field)` otherwise, the default of the kind removing the choice.
+pub fn vertical_align_after(
+    spec: &TextSpec,
+    choice: Option<VerticalAlign>,
+    value: VerticalAlign,
+) -> Option<Option<VerticalAlign>> {
+    let default = offers_vertical_align(spec)?;
+    if effective_vertical_align_for(spec, choice) == Some(value) {
+        return None;
+    }
+    Some((value != default).then_some(value))
+}
+
 /// The tight box of a text from the measured rectangle of its letters, in document units (design
 /// D2): the letters plus the padding of the kind on each side, at least the minimum size of the
 /// box, never larger than the default area, anchored where the text sits in that area — the left
 /// edge for a left-aligned text, centred in the area for a centred one, which is also the field
-/// under the disc of an avatar. `None` for a shape that carries a text box, for an empty text and
-/// for a kind whose text grows its shape (a Post-it, a free text).
+/// under the disc of an avatar. Vertically it lies where the aligned text sits (spec `text-box`,
+/// design D4): the top of the area for top, the middle of the area less half the box for middle,
+/// the bottom of the area less the box for bottom, and never outside the area. `None` for a shape
+/// that carries a text box, for an empty text and for a kind whose text grows its shape (a
+/// Post-it, a free text).
 pub fn auto(shape: &Shape, measured: (f64, f64)) -> Option<Rect> {
     let spec = spec_of(shape)?;
     if !storable(shape) || shape.text_box.is_some() {
@@ -126,7 +165,12 @@ pub fn auto(shape: &Shape, measured: (f64, f64)) -> Option<Rect> {
         TextAlign::Left => area.x,
         TextAlign::Center => area.x + (area.w - w) / 2.0,
     };
-    Some(Rect { x, y: area.y, w, h })
+    let y = match effective_vertical_align(shape) {
+        Some(VerticalAlign::Middle) => area.y + (area.h - h).max(0.0) / 2.0,
+        Some(VerticalAlign::Bottom) => area.y + (area.h - h).max(0.0),
+        Some(VerticalAlign::Top) | None => area.y,
+    };
+    Some(Rect { x, y, w, h })
 }
 
 /// The rectangle a box may occupy, in document units from the origin of the shape: the box of the
@@ -304,6 +348,7 @@ mod tests {
             icon_fill: None,
             font: None,
             text_color: None,
+            vertical_align: None,
             text_box: None,
             number: None,
             asset: None,

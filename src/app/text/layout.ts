@@ -1,10 +1,11 @@
-import type { RichText } from '../../core-pkg/board'
+import type { RichText, VerticalAlign } from '../../core-pkg/board'
 import { type StoredBox, textArea } from './area'
 import type { ContentMeasure } from './fit'
 import { FitCache, fitFontSize, neededHeight, type TextSpec } from './fit'
 import { SYSTEM_STACK } from './fonts'
 import { richTextToHtml } from './html'
 import { DomMeasure } from './measure'
+import { verticalOffset } from './valign'
 
 /**
  * What the layout asks of the measuring element: the DOM one, or a fake in a test (the browser
@@ -132,6 +133,36 @@ export class TextLayout {
 		this.measure.setFont(font)
 		this.measure.setHtml(this.htmlOf(text))
 		return this.measure.used(size, w - 2 * spec.padding)
+	}
+
+	/**
+	 * The height the block of lines of a label takes in the area `w` by `h`, as the scene draws
+	 * it: the lines at the fitted font size in the content width, with the padding of the kind
+	 * on each side. The vertical alignment places this block in the area (`text-box`, design D3).
+	 */
+	block(spec: TextSpec, text: string, w: number, h: number, font = SYSTEM_STACK): number {
+		const size = this.fit(spec, text, w, h, font)
+		this.measure.setFont(font)
+		this.measure.setHtml(this.htmlOf(text))
+		return this.measure.height(size, w - 2 * spec.padding) + 2 * spec.padding
+	}
+
+	/**
+	 * The space between the top of the area and the top of the padding of a label, so that its
+	 * block sits at the top, the middle or the bottom of the area: `spec.padding` for the top
+	 * choice or no choice, more for the others (spec `text-box`, design D3). An empty text has
+	 * no block, and nothing to place.
+	 */
+	paddingTop(
+		spec: TextSpec,
+		text: string,
+		area: { w: number; h: number },
+		font: string,
+		align: VerticalAlign | undefined,
+	): number {
+		if (align === undefined || align === 'top' || text === '') return spec.padding
+		const block = this.block(spec, text, area.w, area.h, font)
+		return spec.padding + verticalOffset(align, area.h, block)
 	}
 
 	/**

@@ -32,6 +32,7 @@ fn shape(id: &str, kind: &str, parent: Option<&str>, x: f64, y: f64) -> Shape {
         icon_fill: None,
         font: None,
         text_color: None,
+        vertical_align: None,
         text_box: None,
         number: None,
         asset: None,
@@ -1196,6 +1197,70 @@ fn a_document_with_no_style_is_written_as_before() {
     assert!(!text.contains("font"), "{text}");
     assert!(!text.contains("textColor"), "{text}");
     assert_eq!(save(&doc), save(&doc.clone()), "repeatable");
+}
+
+// ------------------------------------------- the vertical alignment (text-vertical-align)
+
+/// A document whose Turf holds a vertical alignment and whose Crew another.
+fn aligned() -> Document {
+    let mut doc = sample();
+    doc.shapes[0].vertical_align = Some(board_model::VerticalAlign::Bottom);
+    doc.shapes[1].vertical_align = Some(board_model::VerticalAlign::Middle);
+    doc
+}
+
+#[test]
+fn a_vertical_alignment_survives_a_save_and_an_open() {
+    let mut doc = aligned();
+    let file = save(&doc);
+    let opened = decode(&file).unwrap();
+    doc.meta.created_at = Some(T1.to_owned());
+    assert_eq!(opened.document, doc);
+    let text = String::from_utf8(entry(&file, "document.json")).unwrap();
+    assert!(text.contains(r#""verticalAlign": "bottom""#), "{text}");
+    assert!(text.contains(r#""verticalAlign": "middle""#), "{text}");
+    assert_eq!(manifest(&file)["formatVersion"], 1);
+}
+
+#[test]
+fn a_document_with_no_alignment_is_written_as_before() {
+    let doc = sample();
+    let text = String::from_utf8(entry(&save(&doc), "document.json")).unwrap();
+    assert!(!text.contains("verticalAlign"), "{text}");
+    assert_eq!(save(&doc), save(&doc.clone()), "repeatable");
+}
+
+#[test]
+fn saving_an_alignment_is_repeatable() {
+    assert_eq!(save(&aligned()), save(&aligned()));
+}
+
+#[test]
+fn a_value_the_page_does_not_know_opens_without_error_and_is_not_written_back() {
+    let mut value: serde_json::Value = serde_json::from_slice(&document_json(&sample())).unwrap();
+    value["shapes"][0]["verticalAlign"] = serde_json::json!("sideways");
+    let file = archive(&[
+        ("manifest.json", &manifest_json(1)),
+        ("document.json", &serde_json::to_vec(&value).unwrap()),
+    ]);
+    let opened = decode(&file).expect("opens").document;
+    assert_eq!(opened.shapes[0].vertical_align, None);
+    let again = save(&opened);
+    let text = String::from_utf8(entry(&again, "document.json")).unwrap();
+    assert!(!text.contains("verticalAlign"), "{text}");
+}
+
+#[test]
+fn a_vertical_alignment_on_a_post_it_opens_without_error() {
+    let mut value: serde_json::Value = serde_json::from_slice(&document_json(&sample())).unwrap();
+    value["shapes"][1]["kind"] = serde_json::json!("postIt");
+    value["shapes"][1]["verticalAlign"] = serde_json::json!("bottom");
+    let file = archive(&[
+        ("manifest.json", &manifest_json(1)),
+        ("document.json", &serde_json::to_vec(&value).unwrap()),
+    ]);
+    let opened = decode(&file).expect("opens").document;
+    assert_eq!(opened.shapes[1].kind, KindId::new("postIt"));
 }
 
 // ---------------------------------------------------------------- the text box of a shape

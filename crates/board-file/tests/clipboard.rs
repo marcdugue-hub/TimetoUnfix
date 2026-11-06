@@ -22,6 +22,7 @@ fn shape(id: &str, kind: &str, parent: Option<&str>, x: f64, y: f64) -> Shape {
         icon_fill: None,
         font: None,
         text_color: None,
+        vertical_align: None,
         text_box: None,
         number: None,
         asset: None,
@@ -328,4 +329,31 @@ fn an_asset_named_by_a_shape_that_is_not_an_image_is_ignored() {
     let read = clipboard::read(&text).expect("a fragment");
     assert_eq!(read.shapes[0].asset, None);
     assert_eq!(read.shapes[1].asset.as_deref(), Some("cd34"));
+}
+
+// ------------------------------------------------ the vertical alignment (text-vertical-align)
+
+#[test]
+fn the_copy_holds_the_vertical_alignment() {
+    let mut turf = shape("turf-1", "turfTeamOfTeams", None, 10.0, 20.0);
+    turf.vertical_align = Some(board_model::VerticalAlign::Bottom);
+    let fragment = Fragment {
+        shapes: vec![turf],
+        groups: Vec::new(),
+    };
+    let text = clipboard::write(&fragment);
+    assert_eq!(json_of(&text)["shapes"][0]["verticalAlign"], "bottom");
+    let back = clipboard::read(&text).expect("a valid copy");
+    assert_eq!(
+        back.shapes[0].vertical_align,
+        Some(board_model::VerticalAlign::Bottom)
+    );
+}
+
+#[test]
+fn a_shape_with_the_default_copies_as_the_default() {
+    let text = clipboard::write(&sample());
+    assert!(!text.contains("verticalAlign"), "{text}");
+    let back = clipboard::read(&text).expect("a valid copy");
+    assert!(back.shapes.iter().all(|s| s.vertical_align.is_none()));
 }

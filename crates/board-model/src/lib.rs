@@ -14,7 +14,7 @@ pub mod stages;
 pub use definitions::{
     AvatarSpec, Definitions, Family, FillSource, GridSpec, HitArea, IconAnchor, IconSpec,
     ImageSpec, Insets, LegendHeading, LegendLayout, MarkerSpec, Primitive, ResizeSpec, Role,
-    ShapeDef, Size, Style, TextAlign, TextPlacement, TextSpec, definition,
+    ShapeDef, Size, Style, TextAlign, TextPlacement, TextSpec, VerticalAlign, definition,
 };
 pub use stages::{NEUTRAL, STAGES, Stage, stage};
 
@@ -123,6 +123,25 @@ where
     })
 }
 
+/// Reads the vertical alignment of a shape leniently (spec `document-file`, design D2): the set is
+/// closed, so a word that is not one of the three (a file written by hand or by a newer version)
+/// is ignored, the default of the kind applies, and the file is not refused.
+fn vertical_align<'de, D>(deserializer: D) -> Result<Option<VerticalAlign>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Lenient {
+        Known(VerticalAlign),
+        Other(serde::de::IgnoredAny),
+    }
+    Ok(match Option::<Lenient>::deserialize(deserializer)? {
+        Some(Lenient::Known(value)) => Some(value),
+        _ => None,
+    })
+}
+
 /// The text box of a shape (spec `text-box`, design D1): four numbers whose unit the placement of
 /// the text of the kind gives. For a label they are fractions of the box of the shape, from its
 /// top-left corner, so that the box follows the shape when it is resized. For the name of an
@@ -213,6 +232,19 @@ pub struct Shape {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub text_color: Option<String>,
+    /// The vertical alignment of the label of the shape (spec `text-style`, design D1 and D2),
+    /// written as `verticalAlign` only when the shape holds a choice that differs from the default
+    /// of its kind, so that a document with no choice is written exactly as before and the format
+    /// version stays 1. A word that is not `top`, `middle` or `bottom` is ignored on reading
+    /// (`vertical_align`). The model keeps the value and no rule: the definition of the kind says
+    /// whether it has any effect.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "vertical_align"
+    )]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub vertical_align: Option<VerticalAlign>,
     /// The box of the text of the shape (spec `text-box`, design D1), written only when the user
     /// gave the shape one. Absent is the default text area of its kind. The unit is given by the
     /// placement of the text of the kind: fractions for a label, document units for an avatar.
@@ -496,6 +528,7 @@ mod tests {
             icon_fill: None,
             font: None,
             text_color: None,
+            vertical_align: None,
             text_box: None,
             number: None,
             asset: None,

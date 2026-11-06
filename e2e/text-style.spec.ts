@@ -20,6 +20,7 @@ import {
 	outlineOf,
 	part,
 	postIt,
+	pressedValigns,
 	readHistory,
 	readShape,
 	readTtufx,
@@ -29,6 +30,7 @@ import {
 	textColorOf,
 	textColorOfEditor,
 	turf,
+	valignButton,
 	words,
 } from './helpers'
 
@@ -712,5 +714,137 @@ test.describe('The fill color of a Post-it is chosen apart from its font and tex
 		for (const colour of ['fff3a0', 'ffd1dc', 'c7e9b8', 'bfdcf5', 'ffd8a8', 'dcdcdc']) {
 			expect(ids, colour).not.toContain(`color-${colour}`)
 		}
+	})
+})
+
+// ------------------------------- the vertical alignment belongs to the shape (text-vertical-align)
+
+test.describe('The vertical alignment belongs to the shape and not to its text', () => {
+	/** Selects a shape alone, opens its label for editing and gives it an alignment. */
+	async function align(
+		page: Page,
+		id: string,
+		value: 'top' | 'middle' | 'bottom',
+		leave = true,
+	): Promise<void> {
+		await select(page, id)
+		await page.keyboard.press('Enter')
+		await valignButton(page, value).click()
+		if (leave) await page.keyboard.press('Escape')
+	}
+
+	test('The alignment is not in the text', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewGovernance', x: 100, y: 200, w: 452, h: 44, text: '**Ops**' }],
+		})
+		await align(page, 'C', 'bottom')
+		const shape = await readShape(page, 'C')
+		expect(shape.verticalAlign).toBe('bottom')
+		expect(shape.text).toBe('**Ops**')
+	})
+
+	test('The alignment keeps the other fields of the shape', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{
+					...base('A', 100, 100, 416, 400, { kind: 'baseStronglyAligned', fill: '#bfbfbf' }),
+					iconFill: PLUM,
+					text: 'Sales',
+					font: 'lora',
+					textColor: '#236e44',
+				},
+			],
+		})
+		const before = await readShape(page, 'A')
+		await align(page, 'A', 'middle')
+		const after = await readShape(page, 'A')
+		expect(after.verticalAlign).toBe('middle')
+		const { verticalAlign: _v, ...rest } = after
+		expect(rest).toEqual(before)
+	})
+
+	test('The font, the color and the alignment are independent', async ({ page }) => {
+		await seed(page, { shapes: [{ ...turf('T', 100, 200, 594, 112), text: 'Field' }] })
+		await select(page, 'T')
+		await chooseFont(page, 'caveat')
+		await chooseTextColor(page, '8d4540')
+		await align(page, 'T', 'bottom')
+		await select(page, 'T')
+		await chooseFont(page)
+		const shape = await readShape(page, 'T')
+		expect(shape.verticalAlign).toBe('bottom')
+		expect(shape.textColor).toBe(BRICK)
+		expect(shape.font).toBeUndefined()
+	})
+
+	test('The default is top', async ({ page }) => {
+		const shapes = [
+			{ id: 'B', kind: 'baseStronglyAligned', x: 100, y: 100, w: 416, h: 400, text: 'Sales' },
+			{ id: 'T', kind: 'turfTeamOfTeams', x: 600, y: 100, w: 394, h: 112, text: 'Field' },
+			{ id: 'C', kind: 'crewGovernance', x: 600, y: 300, w: 452, h: 44, text: 'Ops' },
+			{ id: 'F', kind: 'forumRegional', x: 700, y: 100, w: 143, h: 226, text: 'Plan' },
+		]
+		for (const shape of shapes) {
+			await seed(page, { shapes: [shape] })
+			await select(page, shape.id)
+			await page.keyboard.press('Enter')
+			expect(await pressedValigns(page), shape.id).toEqual(['top'])
+			await page.keyboard.press('Escape')
+			expect((await readShape(page, shape.id)).verticalAlign, shape.id).toBeUndefined()
+		}
+	})
+
+	test('Choosing the default removes the choice', async ({ page }) => {
+		await seed(page, { shapes: [{ ...turf('T', 100, 200, 594, 112), text: 'Field' }] })
+		await align(page, 'T', 'bottom')
+		await align(page, 'T', 'top')
+		const saved = readTtufx((await saveFile(page)).bytes).document.shapes as unknown as Record<
+			string,
+			unknown
+		>[]
+		expect(saved.find((x) => x.id === 'T')).toBeDefined()
+		expect(saved.find((x) => x.id === 'T')).not.toHaveProperty('verticalAlign')
+	})
+
+	test('The current alignment changes nothing', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ ...turf('T', 100, 200, 594, 112), text: 'Field', verticalAlign: 'middle' }],
+		})
+		const before = await readShape(page, 'T')
+		const steps = (await readHistory(page)).undo
+		await select(page, 'T')
+		await page.keyboard.press('Enter')
+		await valignButton(page, 'middle').click()
+		await page.keyboard.press('Escape')
+		expect(await readShape(page, 'T')).toEqual(before)
+		expect((await readHistory(page)).undo).toBe(steps)
+	})
+
+	test('A choice on a kind that offers none has no effect', async ({ page }) => {
+		const bytes = buildTtufx({
+			document: {
+				shapes: [
+					{
+						id: 'P',
+						kind: 'postIt',
+						x: 100,
+						y: 100,
+						w: 200,
+						h: 200,
+						text: 'Plan',
+						verticalAlign: 'bottom',
+					},
+				],
+			},
+		})
+		const opened = await openFile(page, bytes)
+		const plain = await letterBox(opened, 'P')
+		await seed(opened, { shapes: [postIt('P', 100, 100, 200, 200, 'Plan')] })
+		const same = await letterBox(opened, 'P')
+		expect(plain?.y).toBeCloseTo(same?.y ?? Number.NaN, 3)
+		await select(opened, 'P')
+		await opened.keyboard.press('Enter')
+		await expect(opened.getByTestId('text-toolbar')).toBeVisible()
+		await expect(opened.getByTestId('text-valign')).toHaveCount(0)
 	})
 })
