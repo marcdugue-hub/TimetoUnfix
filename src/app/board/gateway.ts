@@ -40,6 +40,7 @@ import { loadFonts } from '../text/fonts'
 import { type TextCodec, TextLayout } from '../text/layout'
 import { TextOverlay } from '../text/overlay'
 import { textSpecFor } from '../text/spec'
+import { effectiveVerticalAlign } from '../text/valign'
 import { badgeNumber } from './badge'
 import { boardOwnsClipboardEvent } from './clipboard-events'
 import { type ImageReason, type ImageRefusal, ImageUrls, sniffMime } from './image'
@@ -1008,12 +1009,17 @@ export class BoardGateway {
 				},
 				data?.font,
 				data?.textColor,
+				effectiveVerticalAlign(spec, data?.verticalAlign),
 			)
 		} else if (outline) {
 			// A font or a colour chosen in the text toolbar shows in the open editor at once.
 			const data = this.scene.dataOf(outline.id)
 			const shapeDef = this.definitions.find((d) => d.key === outline.kind)
-			this.overlay.restyle(data?.font, data?.textColor)
+			this.overlay.restyle(
+				data?.font,
+				data?.textColor,
+				effectiveVerticalAlign(textSpecFor(shapeDef, data), data?.verticalAlign),
+			)
 			this.overlay.place(
 				{
 					id: outline.id,

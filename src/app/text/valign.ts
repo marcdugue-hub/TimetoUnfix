@@ -22,3 +22,16 @@ export function verticalOffset(
 function finite(n: number): number {
 	return Number.isFinite(n) ? n : 0
 }
+
+/**
+ * The alignment a shape is drawn with: its own choice, else the default its kind offers, and
+ * nothing when the text specification offers none (a Post-it, a free text, a name, the name of a
+ * marker). It reads the specification and never the key of a kind.
+ */
+export function effectiveVerticalAlign(
+	spec: { verticalAlign?: VerticalAlign } | undefined,
+	choice: VerticalAlign | undefined,
+): VerticalAlign | undefined {
+	if (spec?.verticalAlign === undefined) return undefined
+	return choice ?? spec.verticalAlign
+}

@@ -1,6 +1,6 @@
 import { Editor } from '@tiptap/core'
 import { Selection } from '@tiptap/pm/state'
-import type { Camera } from '../../core-pkg/board'
+import type { Camera, VerticalAlign } from '../../core-pkg/board'
 import { type StoredBox, textArea } from './area'
 import { fromDoc, toDoc } from './convert'
 import { plainExtensions, textExtensions } from './extensions'
@@ -45,6 +45,8 @@ export class TextOverlay {
 	private font: string | undefined
 	/** The text colour of the open shape, or none for the colour of its kind. */
 	private color: string | undefined
+	/** The vertical alignment of the open label (effective), or none for a kind that has none. */
+	private align: VerticalAlign | undefined
 	/** Told the height the open text needs after a change of font or colour. */
 	private onChange: ((height: number) => void) | null = null
 
@@ -95,12 +97,14 @@ export class TextOverlay {
 		onChange: (height: number) => void,
 		font?: string,
 		color?: string,
+		align?: VerticalAlign,
 	): void {
 		this.close()
 		this.box = box
 		this.spec = spec
 		this.font = font
 		this.color = color
+		this.align = align
 		this.onChange = onChange
 		const element = document.createElement('div')
 		element.setAttribute('data-testid', 'text-editor')
@@ -165,10 +169,15 @@ export class TextOverlay {
 	 * Gives the open text the font and the colour of its shape, chosen from the text toolbar while
 	 * it is open (`text-style`, design D4): the editor is drawn again and fitted in the same task.
 	 */
-	restyle(font: string | undefined, color: string | undefined): void {
-		if (this.font === font && this.color === color) return
+	restyle(
+		font: string | undefined,
+		color: string | undefined,
+		align: VerticalAlign | undefined,
+	): void {
+		if (this.font === font && this.color === color && this.align === align) return
 		this.font = font
 		this.color = color
+		this.align = align
 		const { element } = this
 		if (!element) return
 		this.onChange?.(this.refit())
@@ -201,6 +210,7 @@ export class TextOverlay {
 		this.height = 0
 		this.font = undefined
 		this.color = undefined
+		this.align = undefined
 		this.onChange = null
 	}
 
@@ -218,7 +228,10 @@ export class TextOverlay {
 		const size = this.layout.fit(spec, text, area.w, area.h, stack)
 		const dom = editor.view.dom as HTMLElement
 		dom.style.fontSize = `${size}px`
-		dom.style.padding = `${spec.padding}px`
+		// The block of lines sits at the top, the middle or the bottom of the area, as the drawn
+		// text does (spec `text-box`, design D3).
+		const top = this.layout.paddingTop(spec, text, area, stack, this.align)
+		dom.style.padding = `${top}px ${spec.padding}px ${spec.padding}px`
 		dom.style.color = this.color ?? spec.color
 		dom.style.fontFamily = stack
 		dom.style.textAlign = spec.align
