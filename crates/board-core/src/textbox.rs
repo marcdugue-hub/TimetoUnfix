@@ -101,32 +101,38 @@ fn anchor(shape: &Shape, spec: &TextSpec) -> TextAlign {
 
 /// The default vertical alignment a text specification offers, or `None` when its kind offers no
 /// choice (spec `shape-definitions`, design D1).
-pub fn offers_vertical_align(_spec: &TextSpec) -> Option<VerticalAlign> {
-    None
+pub fn offers_vertical_align(spec: &TextSpec) -> Option<VerticalAlign> {
+    spec.vertical_align
 }
 
 /// The alignment a specification gives a shape that holds `choice`: the choice, else the default
 /// of the kind; `None` for a kind that offers none.
 pub fn effective_vertical_align_for(
-    _spec: &TextSpec,
-    _choice: Option<VerticalAlign>,
+    spec: &TextSpec,
+    choice: Option<VerticalAlign>,
 ) -> Option<VerticalAlign> {
-    None
+    offers_vertical_align(spec).map(|default| choice.unwrap_or(default))
 }
 
-/// The effective vertical alignment of a shape, or `None` when its text offers none.
-pub fn effective_vertical_align(_shape: &Shape) -> Option<VerticalAlign> {
-    None
+/// The effective vertical alignment of a shape, or `None` when its text offers none: a Post-it, a
+/// free text, a name, a Base drawn as a marker. It reads the definition and never the key.
+pub fn effective_vertical_align(shape: &Shape) -> Option<VerticalAlign> {
+    effective_vertical_align_for(&spec_of(shape)?, shape.vertical_align)
 }
 
-/// What the field of a shape becomes when `value` is chosen: `None` when nothing changes (the
-/// kind offers no choice, or the value is already the effective one), `Some(new field)` otherwise.
+/// What the field of a shape becomes when `value` is chosen (design D2): `None` when nothing
+/// changes (the kind offers no choice, or the value is already the effective one), `Some(new
+/// field)` otherwise, the default of the kind removing the choice.
 pub fn vertical_align_after(
-    _spec: &TextSpec,
-    _choice: Option<VerticalAlign>,
-    _value: VerticalAlign,
+    spec: &TextSpec,
+    choice: Option<VerticalAlign>,
+    value: VerticalAlign,
 ) -> Option<Option<VerticalAlign>> {
-    None
+    let default = offers_vertical_align(spec)?;
+    if effective_vertical_align_for(spec, choice) == Some(value) {
+        return None;
+    }
+    Some((value != default).then_some(value))
 }
 
 /// The tight box of a text from the measured rectangle of its letters, in document units (design
