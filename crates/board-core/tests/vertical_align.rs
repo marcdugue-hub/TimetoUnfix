@@ -309,3 +309,88 @@ mod command {
         assert_eq!(get(&e, "T").font, None);
     }
 }
+
+// ------------------------------------------------------------------------- the tight box
+
+mod the_tight_box {
+    use super::common::*;
+    use board_core::resize::Rect;
+    use board_core::textbox;
+    use board_model::{Shape, TextBox, VerticalAlign};
+
+    /// A Strongly Aligned Base holding "Payments": its default area is x 100, y 50, 216 by 70.
+    fn base(align: Option<VerticalAlign>) -> Shape {
+        let mut s = shape("B", "baseStronglyAligned", None, (0.0, 0.0, 416.0, 400.0));
+        s.text = Some("Payments".to_owned());
+        s.vertical_align = align;
+        s
+    }
+
+    fn tight(s: &Shape) -> Rect {
+        textbox::auto(s, (80.0, 20.0)).expect("a tight box")
+    }
+
+    fn close(a: f64, b: f64) {
+        assert!((a - b).abs() < 1e-9, "{a} != {b}");
+    }
+
+    /// A shape without a text box hugs its text (top keeps its numbers) and the tight box follows
+    /// the aligned text: its top is the top of the area, the middle of the area less half the box,
+    /// the bottom of the area less the box.
+    #[test]
+    fn the_tight_box_follows_the_aligned_text() {
+        let top = tight(&base(None));
+        close(top.y, 50.0);
+        close(top.h, 28.0);
+        let middle = tight(&base(Some(VerticalAlign::Middle)));
+        close(middle.y, 50.0 + (70.0 - 28.0) / 2.0);
+        let bottom = tight(&base(Some(VerticalAlign::Bottom)));
+        close(bottom.y, 50.0 + 70.0 - 28.0);
+        // The width, the height and the horizontal anchor do not change.
+        for moved in [middle, bottom] {
+            close(moved.x, top.x);
+            close(moved.w, top.w);
+            close(moved.h, top.h);
+        }
+    }
+
+    /// … › Choosing a value moves the tight box: lower after each choice.
+    #[test]
+    fn choosing_a_value_moves_the_tight_box() {
+        let ys: Vec<f64> = [
+            None,
+            Some(VerticalAlign::Middle),
+            Some(VerticalAlign::Bottom),
+        ]
+        .into_iter()
+        .map(|a| tight(&base(a)).y)
+        .collect();
+        assert!(ys[0] < ys[1] && ys[1] < ys[2], "{ys:?}");
+    }
+
+    /// … a box taller than the area stays at the top, and the box never leaves the area.
+    #[test]
+    fn a_box_as_tall_as_the_area_stays_at_the_top_and_inside() {
+        let s = base(Some(VerticalAlign::Bottom));
+        let tall = textbox::auto(&s, (80.0, 400.0)).expect("a tight box");
+        let area = textbox::area(&s);
+        close(tall.y, area.y);
+        assert!(tall.y + tall.h <= area.y + area.h + 1e-9);
+    }
+
+    /// … no box for a manual box, an empty text, a kind that offers none.
+    #[test]
+    fn there_is_no_tight_box_for_a_manual_box_or_an_empty_text() {
+        let mut manual = base(Some(VerticalAlign::Bottom));
+        manual.text_box = Some(TextBox {
+            x: 0.25,
+            y: 0.25,
+            w: 0.5,
+            h: 0.5,
+        });
+        assert!(textbox::auto(&manual, (80.0, 20.0)).is_none());
+        let mut empty = base(Some(VerticalAlign::Bottom));
+        empty.text = Some(String::new());
+        assert!(textbox::auto(&empty, (80.0, 20.0)).is_none());
+    }
+}
