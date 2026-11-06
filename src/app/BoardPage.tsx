@@ -401,6 +401,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						t={t}
 						onFont={(font) => gateway.current?.setFont(font)}
 						onTextColor={(color) => gateway.current?.setTextColor(color)}
+						onVerticalAlign={(value) => gateway.current?.setVerticalAlign(value)}
 					/>
 				)}
 				{textToolbar && (

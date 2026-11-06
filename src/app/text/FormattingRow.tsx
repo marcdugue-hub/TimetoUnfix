@@ -1,7 +1,8 @@
 import type { Editor } from '@tiptap/core'
 import { type CSSProperties, type ReactNode, useEffect, useReducer, useState } from 'react'
-import type { Block } from '../../core-pkg/board'
+import type { Block, VerticalAlign } from '../../core-pkg/board'
 import type { Key } from '../../i18n'
+import { UiIcon } from '../IconButton'
 import { commonAlign, commonBlock } from './blocks'
 
 /** Screen pixels between two controls of the row. */
@@ -43,6 +44,13 @@ function Lines({ align }: { align: 'left' | 'center' | 'right' }) {
 	)
 }
 
+/** The name of each vertical alignment button (spec `i18n`): its tooltip and accessible name. */
+const VALIGN_LABEL: Record<VerticalAlign, Key> = {
+	top: 'text.valignTop',
+	middle: 'text.valignMiddle',
+	bottom: 'text.valignBottom',
+}
+
 export interface FormattingRowProps {
 	editor: Editor
 	t: (key: Key) => string
@@ -56,6 +64,12 @@ export interface FormattingRowProps {
 	linkAddress: (input: string) => string | undefined
 	/** The controls that come before the formatting ones: the font and text colour of a shape. */
 	leading?: ReactNode
+	/**
+	 * The vertical alignment of the open label (spec `rich-text`): the effective value and the
+	 * command that gives one. Absent for a text that has none (a Post-it, a free text, a name, the
+	 * description of the document): the group is then not drawn.
+	 */
+	verticalAlign?: { value: VerticalAlign; onChange: (value: VerticalAlign) => void }
 }
 
 /**
@@ -65,7 +79,14 @@ export interface FormattingRowProps {
  * that the link button opens. It decides no rule of the format: every button is a command of the
  * editor. A press on a button keeps the focus and the selection in the text.
  */
-export function FormattingRow({ editor, t, idPrefix, linkAddress, leading }: FormattingRowProps) {
+export function FormattingRow({
+	editor,
+	t,
+	idPrefix,
+	linkAddress,
+	leading,
+	verticalAlign,
+}: FormattingRowProps) {
 	const [, refresh] = useReducer((n: number) => n + 1, 0)
 	// The address being typed in the link field, or `null` when the field is closed.
 	const [field, setField] = useState<string | null>(null)
@@ -114,11 +135,12 @@ export function FormattingRow({ editor, t, idPrefix, linkAddress, leading }: For
 		run: () => void,
 		pressed: boolean,
 		disabled = false,
+		testId = `${idPrefix}-${name}`,
 	) => (
 		<button
 			key={name}
 			type="button"
-			data-testid={`${idPrefix}-${name}`}
+			data-testid={testId}
 			title={t(label)}
 			aria-label={t(label)}
 			aria-pressed={pressed}
@@ -206,6 +228,25 @@ export function FormattingRow({ editor, t, idPrefix, linkAddress, leading }: For
 					<Lines align="right" />,
 					() => editor.chain().setTextAlign('right').run(),
 					align === 'right',
+				)}
+				{verticalAlign && (
+					<>
+						<span style={SEPARATOR} />
+						{/* biome-ignore lint/a11y/useSemanticElements: a fieldset would draw a border and a legend; the spec asks for the role of a group on a row of buttons */}
+						<div role="group" aria-label={t('text.valign')} data-testid="text-valign" style={ROW}>
+							{(['top', 'middle', 'bottom'] as const).map((value) =>
+								item(
+									`valign-${value}`,
+									VALIGN_LABEL[value],
+									<UiIcon name={`ui-text-valign-${value}`} size={16} />,
+									() => verticalAlign.onChange(value),
+									verticalAlign.value === value,
+									false,
+									`text-valign-${value}`,
+								),
+							)}
+						</div>
+					</>
 				)}
 			</div>
 			{field !== null && (
