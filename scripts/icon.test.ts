@@ -85,4 +85,36 @@ describe('The application has its own icon', () => {
 			expect(statSync(file).size).toBeLessThan(20 * 1024 * 1024)
 		}
 	})
+
+	it('The origin of the artwork is recorded', () => {
+		// A row of assets/README.md names the file, says it is original work and gives the license
+		// of the code.
+		const rows = read('assets/README.md')
+			.split('\n')
+			.filter((line) => line.startsWith('|') && line.includes('build/icon.svg'))
+		expect(rows, 'a row for build/icon.svg in assets/README.md').toHaveLength(1)
+		expect(rows[0]).toMatch(/original/i)
+		expect(rows[0]).toContain('MIT OR Apache-2.0')
+
+		// No live document calls the icon of the application a placeholder. The pictograms are
+		// placeholders and have "icon sizes": those sentences do not name the icon of the application.
+		const live = [
+			'README.md',
+			'docs/prd.md',
+			'docs/open-questions.md',
+			'docs/ux-optimisations.md',
+			'assets/README.md',
+			'electron-builder.yml',
+			'build/icon.svg',
+		]
+		const offending = live.flatMap((file) =>
+			read(file)
+				.split(/\n|[.;]\s+/)
+				.filter(
+					(sentence) => /\bicons?\b(?! sizes)/i.test(sentence) && /placeholder/i.test(sentence),
+				)
+				.map((sentence) => `${file}: ${sentence.trim()}`),
+		)
+		expect(offending).toEqual([])
+	})
 })
