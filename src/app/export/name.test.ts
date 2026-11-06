@@ -1,34 +1,76 @@
 import { describe, expect, it } from 'vitest'
 import { exportFileName } from './name'
 
-describe('the suggested name of an export', () => {
-	it('is the title and the extension of the format', () => {
-		expect(exportFileName('Plan 2027', 'svg')).toBe('Plan 2027.svg')
-		expect(exportFileName('Plan 2027', 'png')).toBe('Plan 2027.png')
+const REQ = 'The suggested name of an export follows the document'
+
+describe(REQ, () => {
+	it(`${REQ} › The title and the extension of the format`, () => {
+		expect(exportFileName({ title: 'Plan 2027' }, 'svg')).toBe('Plan 2027.svg')
+		expect(exportFileName({ title: 'Plan 2027' }, 'png')).toBe('Plan 2027.png')
 	})
 
-	it('is diagram when the document has no title', () => {
-		expect(exportFileName(undefined, 'svg')).toBe('diagram.svg')
-		expect(exportFileName('', 'png')).toBe('diagram.png')
-		expect(exportFileName('   ', 'png')).toBe('diagram.png')
+	it(`${REQ} › The title wins over the file`, () => {
+		expect(exportFileName({ title: 'Plan', file: 'workshop.ttufx' }, 'svg')).toBe('Plan.svg')
 	})
 
-	it('turns each of the nine forbidden characters into a hyphen', () => {
-		expect(exportFileName('Q1/Q2: plan?', 'png')).toBe('Q1-Q2- plan-.png')
-		expect(exportFileName('a\\b/c:d*e?f"g<h>i|j', 'svg')).toBe('a-b-c-d-e-f-g-h-i-j.svg')
+	it(`${REQ} › A title of spaces counts as none`, () => {
+		expect(exportFileName({ title: '   ', file: 'workshop.ttufx' }, 'svg')).toBe('workshop.svg')
+		expect(exportFileName({ title: '', file: 'team.ttufx' }, 'png')).toBe('team.png')
+		expect(exportFileName({ file: 'team.ttufx' }, 'png')).toBe('team.png')
 	})
 
-	it('turns the control characters into a hyphen', () => {
-		expect(exportFileName('a\u0000b\u001fc\u007fd\ne', 'svg')).toBe('a-b-c-d-e.svg')
+	it(`${REQ} › The file name loses only its last extension`, () => {
+		expect(exportFileName({ file: 'plan.ttufx' }, 'svg')).toBe('plan.svg')
+		expect(exportFileName({ file: 'plan.v2.ttufx' }, 'svg')).toBe('plan.v2.svg')
+		expect(exportFileName({ file: '.hidden' }, 'svg')).toBe('.hidden.svg')
+		expect(exportFileName({ file: 'noext' }, 'png')).toBe('noext.png')
 	})
 
-	it('cuts the title to 120 characters', () => {
-		const name = exportFileName('x'.repeat(300), 'png')
-		expect(name).toBe(`${'x'.repeat(120)}.png`)
+	it(`${REQ} › A base that is empty after cleaning falls to TimeToUnfix`, () => {
+		expect(exportFileName({ file: '   .ttufx' }, 'svg')).toBe('TimeToUnfix.svg')
+		expect(exportFileName({ title: '  ', file: '  ' }, 'png')).toBe('TimeToUnfix.png')
 	})
 
-	it('cuts after the replacement, not before', () => {
-		const name = exportFileName(`${'/'.repeat(130)}`, 'svg')
-		expect(name).toBe(`${'-'.repeat(120)}.svg`)
+	it(`${REQ} › A document never saved and untitled is named TimeToUnfix`, () => {
+		expect(exportFileName({}, 'svg')).toBe('TimeToUnfix.svg')
+		expect(exportFileName({ title: undefined, file: undefined }, 'png')).toBe('TimeToUnfix.png')
+	})
+
+	it(`${REQ} › Each of the nine forbidden characters becomes a hyphen`, () => {
+		expect(exportFileName({ title: 'Q1/Q2: plan?' }, 'png')).toBe('Q1-Q2- plan-.png')
+		expect(exportFileName({ title: 'a\\b/c:d*e?f"g<h>i|j' }, 'svg')).toBe('a-b-c-d-e-f-g-h-i-j.svg')
+	})
+
+	it(`${REQ} › The control characters become a hyphen`, () => {
+		expect(exportFileName({ title: 'a\u0000b\u001fc\u007fd\ne' }, 'svg')).toBe('a-b-c-d-e.svg')
+	})
+
+	it(`${REQ} › The illegal characters of the file name are replaced too`, () => {
+		expect(exportFileName({ file: 'a:b.ttufx' }, 'svg')).toBe('a-b.svg')
+	})
+
+	it(`${REQ} › The result is trimmed`, () => {
+		expect(exportFileName({ title: ' Plan ' }, 'svg')).toBe('Plan.svg')
+	})
+
+	it(`${REQ} › A long title is cut to 120 characters`, () => {
+		expect(exportFileName({ title: 'x'.repeat(300) }, 'png')).toBe(`${'x'.repeat(120)}.png`)
+	})
+
+	it(`${REQ} › The cut comes after the replacement and the trim`, () => {
+		expect(exportFileName({ title: '/'.repeat(130) }, 'svg')).toBe(`${'-'.repeat(120)}.svg`)
+		expect(exportFileName({ title: ` ${'x'.repeat(130)}` }, 'svg')).toBe(`${'x'.repeat(120)}.svg`)
+	})
+
+	it(`${REQ} › An extra part is appended with a hyphen`, () => {
+		expect(exportFileName({ title: 'Plan', extra: 'Page 2' }, 'svg')).toBe('Plan-Page 2.svg')
+		expect(exportFileName({ title: 'Plan' }, 'svg')).toBe('Plan.svg')
+	})
+
+	it(`${REQ} › The extra part is cleaned and not counted in the 120`, () => {
+		expect(exportFileName({ title: 'Plan', extra: 'a/b' }, 'png')).toBe('Plan-a-b.png')
+		expect(exportFileName({ title: 'x'.repeat(200), extra: 'p' }, 'png')).toBe(
+			`${'x'.repeat(120)}-p.png`,
+		)
 	})
 })
