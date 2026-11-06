@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -288,6 +288,36 @@ test.describe('The package carries the official cards', () => {
 				(await fetch('/')).headers.get('content-security-policy'),
 			)
 			expect(policy).toBe(POLICY_BEFORE_THE_CARDS)
+		} finally {
+			await app.close()
+		}
+	})
+})
+
+test.describe('The icon is shown where the application shows one', () => {
+	test('The package holds the icon files', async () => {
+		const { app, page } = await launchPackaged()
+		try {
+			await editorReady(page)
+			// The image a window is given, read as the application reads it: from the resources next to
+			// the application, as a non-empty 1024 by 1024 image (the shell cannot be asked which icon
+			// a window has, so the file it is given is what can be checked: design D6).
+			const resources = await app.evaluate(() => process.resourcesPath)
+			expect(existsSync(join(resources, 'icon.png')), 'icon.png in the resources').toBe(true)
+			const icon = await app.evaluate(({ nativeImage }) => {
+				const separator = process.platform === 'win32' ? '\\' : '/'
+				const image = nativeImage.createFromPath(`${process.resourcesPath}${separator}icon.png`)
+				return { empty: image.isEmpty(), size: image.getSize() }
+			})
+			expect(icon).toEqual({ empty: false, size: { width: 1024, height: 1024 } })
+			if (process.platform === 'darwin') {
+				// The bundle names its icon file, and the file is in the bundle.
+				const plist = join(dirname(packagedExecutable()), '..', 'Info.plist')
+				const listed = execFileSync('plutil', ['-p', plist], { encoding: 'utf8' })
+				const named = /"CFBundleIconFile" => "([^"]+)"/.exec(listed)?.[1]
+				expect(named, 'CFBundleIconFile').toMatch(/\.icns$/)
+				expect(existsSync(join(resources, named ?? 'missing'))).toBe(true)
+			}
 		} finally {
 			await app.close()
 		}
