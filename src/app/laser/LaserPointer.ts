@@ -29,6 +29,8 @@ export interface LaserDrawn {
 	auraOpacity: number
 	/** The opacity the trail is composited at, 0 when it has no point. */
 	trailOpacity: number
+	/** How many times the trail was composited in the frame: 1 with a trail, 0 without. */
+	trailGroups: number
 	/** The opacity of a ring at its start, 0 with no ring. */
 	ringOpacity: number
 }
@@ -75,6 +77,9 @@ const TAU = Math.PI * 2
  */
 export class LaserPointer {
 	private readonly ctx: CanvasRenderingContext2D | null
+	/** Where the trail is built, then composited once on the overlay (design D4). */
+	private readonly scratch: HTMLCanvasElement
+	private readonly scratchCtx: CanvasRenderingContext2D | null
 	private readonly points: Point[] = []
 	private readonly rings: Point[] = []
 	private readonly now: () => number
@@ -86,6 +91,8 @@ export class LaserPointer {
 
 	constructor(private readonly o: LaserPointerOptions) {
 		this.ctx = o.canvas.getContext('2d')
+		this.scratch = document.createElement('canvas')
+		this.scratchCtx = this.scratch.getContext('2d')
 		this.now = o.now ?? (() => performance.now())
 		this.resize()
 		this.observer = new ResizeObserver(() => this.resize())
@@ -138,6 +145,7 @@ export class LaserPointer {
 		const { canvas } = this.o
 		ctx.setTransform(1, 0, 0, 1, 0, 0)
 		ctx.clearRect(0, 0, canvas.width, canvas.height)
+		this.scratchCtx?.clearRect(0, 0, this.scratch.width, this.scratch.height)
 	}
 
 	// ---------------------------------------------------------------- drawing
@@ -152,6 +160,9 @@ export class LaserPointer {
 		canvas.height = size.height
 		const ctx = this.ctx
 		if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+		this.scratch.width = size.width
+		this.scratch.height = size.height
+		this.scratchCtx?.setTransform(dpr, 0, 0, dpr, 0, 0)
 	}
 
 	private readonly tick = (): void => {
@@ -168,14 +179,15 @@ export class LaserPointer {
 		ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
 		ctx.clearRect(0, 0, canvas.width / dpr, canvas.height / dpr)
 		this.pruneAll(now)
-		this.drawTrail(ctx, now)
+		const trail = this.drawTrail(ctx, now)
 		this.drawDot(ctx)
 		this.drawRings(ctx, now)
 		ctx.globalAlpha = 1
 		this.drawn = {
 			dotOpacity: this.dot ? DOT_OPACITY : 0,
 			auraOpacity: this.dot ? AURA_OPACITY : 0,
-			trailOpacity: this.points.length > 1 ? TRAIL_OPACITY : 0,
+			trailOpacity: trail ? TRAIL_OPACITY : 0,
+			trailGroups: trail ? 1 : 0,
 			ringOpacity: this.rings.length > 0 ? RING_OPACITY_MAX : 0,
 		}
 	}
@@ -186,23 +198,47 @@ export class LaserPointer {
 		keep(this.rings, prune(this.rings, now, RING_MS))
 	}
 
-	private drawTrail(ctx: CanvasRenderingContext2D, now: number): void {
+	/**
+	 * Builds the trail on the scratch canvas, then composites it once on the overlay (design D4).
+	 * From the oldest piece to the newest, a piece first erases what lies under its footprint, then
+	 * paints itself, so a pixel never holds more than the alpha of the newest piece that covers it:
+	 * no accumulation at the round joints, none at a crossing. Returns false when it has no piece.
+	 */
+	private drawTrail(ctx: CanvasRenderingContext2D, now: number): boolean {
 		const points = this.points
-		ctx.strokeStyle = RED
-		ctx.lineCap = 'round'
-		ctx.lineJoin = 'round'
+		const scratch = this.scratchCtx
+		if (!scratch || points.length < 2) return false
+		const dpr = window.devicePixelRatio || 1
+		scratch.setTransform(1, 0, 0, 1, 0, 0)
+		scratch.clearRect(0, 0, this.scratch.width, this.scratch.height)
+		scratch.setTransform(dpr, 0, 0, dpr, 0, 0)
+		scratch.strokeStyle = RED
+		scratch.lineCap = 'round'
+		scratch.lineJoin = 'round'
 		for (let i = 1; i < points.length; i++) {
 			const from = points[i - 1]
 			const to = points[i]
 			if (!from || !to) continue
 			const age = now - to.t
-			ctx.globalAlpha = TRAIL_OPACITY * trailAlpha(age)
-			ctx.lineWidth = trailWidth(age)
-			ctx.beginPath()
-			ctx.moveTo(from.x, from.y)
-			ctx.lineTo(to.x, to.y)
-			ctx.stroke()
+			scratch.lineWidth = trailWidth(age)
+			scratch.beginPath()
+			scratch.moveTo(from.x, from.y)
+			scratch.lineTo(to.x, to.y)
+			scratch.globalCompositeOperation = 'destination-out'
+			scratch.globalAlpha = 1
+			scratch.stroke()
+			scratch.globalCompositeOperation = 'source-over'
+			scratch.globalAlpha = trailAlpha(age)
+			scratch.stroke()
 		}
+		scratch.globalCompositeOperation = 'source-over'
+		scratch.globalAlpha = 1
+		ctx.setTransform(1, 0, 0, 1, 0, 0)
+		ctx.globalAlpha = TRAIL_OPACITY
+		ctx.drawImage(this.scratch, 0, 0)
+		ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+		ctx.globalAlpha = 1
+		return true
 	}
 
 	private drawDot(ctx: CanvasRenderingContext2D): void {
