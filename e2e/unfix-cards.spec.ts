@@ -118,6 +118,22 @@ test.describe('The Cards button opens the cards dialog', () => {
 		expect(await pressedTools(page)).toEqual([])
 	})
 
+	test('A second press closes the dialog', async ({ page }) => {
+		await seed(page, { shapes: [bar('C', undefined, 100, 100, 300, 44)], settings: FREE })
+		const before = { shapes: await readShapes(page), history: await readHistory(page) }
+		await openCards(page)
+		await openDeck(page, 'forum-types')
+		await cardsButton(page).click()
+		await expect(cardsDialog(page)).toBeHidden()
+		await expect(cardsButton(page)).toBeFocused()
+		await expect(cardsButton(page)).not.toHaveAttribute('aria-pressed', /.*/)
+		expect(await readShapes(page)).toEqual(before.shapes)
+		expect(await readHistory(page)).toEqual(before.history)
+		await cardsButton(page).click()
+		await expect(cardsDialog(page)).toBeVisible()
+		await expect(cardsTab(page, 'crew-types')).toHaveAttribute('aria-selected', 'true')
+	})
+
 	test('The button works with the keyboard', async ({ page }) => {
 		await cardsButton(page).focus()
 		await page.keyboard.press('Enter')
@@ -366,6 +382,30 @@ test.describe('The cards dialog is docked and leaves the board usable', () => {
 		await expect(cardsDialog(page)).toBeVisible()
 	})
 
+	test('Another dialog replaces the cards dialog', async ({ page }) => {
+		await seed(page, { shapes: [bar('C', undefined, 100, 100, 300, 44)], settings: FREE })
+		await openCards(page)
+		await page.getByTestId('export-button').click()
+		await expect(page.getByTestId('export-dialog')).toBeVisible()
+		await expect(cardsDialog(page)).toBeHidden()
+		await page.getByTestId('export-cancel').click()
+		await expect(page.getByTestId('export-dialog')).toBeHidden()
+		await openCards(page)
+		await page.getByTestId('file-group').getByTestId('help-button').click()
+		await expect(page.getByTestId('help-dialog')).toBeVisible()
+		await expect(cardsDialog(page)).toBeHidden()
+	})
+
+	test('A modal dialog still silences the board', async ({ page }) => {
+		await seed(page, { shapes: [bar('C', undefined, 100, 100, 300, 44)], settings: FREE })
+		await click(page, { x: 150, y: 120 })
+		await openCards(page)
+		await page.getByTestId('export-button').click()
+		await expect(page.getByTestId('export-dialog')).toBeVisible()
+		await page.keyboard.press('Delete')
+		expect((await readShapes(page)).map((s) => s.id)).toEqual(['C'])
+	})
+
 	test('The dialog leaves the center of the board visible', async ({ page }) => {
 		await page.setViewportSize({ width: 1280, height: 800 })
 		await openCards(page)
@@ -467,6 +507,13 @@ test.describe('The cards dialog holds one tab per deck', () => {
 			cardsPanel(page).getByRole('button', { name: 'Value Stream Crew', exact: true }),
 		).toHaveCount(1)
 		await expect(second).toHaveAttribute('title', 'Value Stream Crew')
+	})
+
+	test('A thumbnail is the only way to add one card', async ({ page }) => {
+		await openCards(page)
+		await expect(cardsPanel(page).getByRole('button')).toHaveCount(8)
+		await expect(cardsDialog(page).getByRole('button', { name: /^Add( card)?$/ })).toHaveCount(0)
+		await expect(deckButton(page)).toHaveCount(1)
 	})
 
 	test('A thumbnail is pressed with the keyboard', async ({ page }) => {
