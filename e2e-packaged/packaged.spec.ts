@@ -345,4 +345,28 @@ test.describe('The icon is shown where the application shows one', () => {
 			await app.close()
 		}
 	})
+
+	test('The favicon comes from the application protocol', async () => {
+		const { app, page, problems, requests } = await launchPackaged()
+		try {
+			await editorReady(page)
+			// The page declares its favicon, at an address of the application protocol.
+			const href = await page.evaluate(
+				() => document.querySelector<HTMLLinkElement>('head link[rel~="icon"]')?.href ?? null,
+			)
+			expect(href, 'the icon link of the document').not.toBeNull()
+			expect(href?.startsWith('app://ttufx/')).toBe(true)
+			// Nothing the page requested is for a network address, and the policy did not change.
+			expect(
+				requests.filter((u) => !u.startsWith('app://ttufx/') && !u.startsWith('blob:')),
+			).toEqual([])
+			const policy = await page.evaluate(async () =>
+				(await fetch('/')).headers.get('content-security-policy'),
+			)
+			expect(policy).toBe(POLICY_BEFORE_THE_CARDS)
+			expect(problems).toEqual([])
+		} finally {
+			await app.close()
+		}
+	})
 })
