@@ -125,6 +125,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 		const counts = laserPointer.current?.read()
 		return {
 			on: laserOn.current,
+			...counts,
 			trailPoints: counts?.trailPoints ?? 0,
 			rings: counts?.rings ?? 0,
 		}

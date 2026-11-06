@@ -2,21 +2,39 @@ import {
 	AURA_OPACITY,
 	AURA_RADIUS,
 	canvasSize,
+	DOT_OPACITY,
 	DOT_RADIUS,
 	prune,
 	RED,
 	RING_MS,
+	RING_OPACITY_MAX,
 	ringOpacity,
 	ringProgress,
 	ringRadius,
 	ringStroke,
 	TRAIL_MS,
+	TRAIL_OPACITY,
 	trailAlpha,
 	trailWidth,
 } from './model'
 
+/**
+ * What the last drawn frame used, taken from the constants it draws with (design D5): never a
+ * pixel. Absent before the first frame.
+ */
+export interface LaserDrawn {
+	/** The opacity of the dot, 0 when no dot is drawn. */
+	dotOpacity: number
+	/** The opacity at which the aura starts, 0 when no dot is drawn. */
+	auraOpacity: number
+	/** The opacity the trail is composited at, 0 when it has no point. */
+	trailOpacity: number
+	/** The opacity of a ring at its start, 0 with no ring. */
+	ringOpacity: number
+}
+
 /** What the test hook reads of the mode: its state, the live trail points and the live rings. */
-export interface LaserReadout {
+export interface LaserReadout extends Partial<LaserDrawn> {
 	on: boolean
 	trailPoints: number
 	rings: number
@@ -62,6 +80,7 @@ export class LaserPointer {
 	private readonly now: () => number
 	private readonly observer: ResizeObserver
 	private dot: Point | null = null
+	private drawn: LaserDrawn | null = null
 	private frame = 0
 	private stopped = false
 
@@ -90,6 +109,7 @@ export class LaserPointer {
 		return {
 			trailPoints: prune(this.points, now, TRAIL_MS).length,
 			rings: prune(this.rings, now, RING_MS).length,
+			...this.drawn,
 		}
 	}
 
@@ -112,6 +132,7 @@ export class LaserPointer {
 		this.points.length = 0
 		this.rings.length = 0
 		this.dot = null
+		this.drawn = null
 		const ctx = this.ctx
 		if (!ctx) return
 		const { canvas } = this.o
@@ -151,6 +172,12 @@ export class LaserPointer {
 		this.drawDot(ctx)
 		this.drawRings(ctx, now)
 		ctx.globalAlpha = 1
+		this.drawn = {
+			dotOpacity: this.dot ? DOT_OPACITY : 0,
+			auraOpacity: this.dot ? AURA_OPACITY : 0,
+			trailOpacity: this.points.length > 1 ? TRAIL_OPACITY : 0,
+			ringOpacity: this.rings.length > 0 ? RING_OPACITY_MAX : 0,
+		}
 	}
 
 	/** Drops the points and the rings of the lists that outlived their life. */
@@ -169,7 +196,7 @@ export class LaserPointer {
 			const to = points[i]
 			if (!from || !to) continue
 			const age = now - to.t
-			ctx.globalAlpha = trailAlpha(age)
+			ctx.globalAlpha = TRAIL_OPACITY * trailAlpha(age)
 			ctx.lineWidth = trailWidth(age)
 			ctx.beginPath()
 			ctx.moveTo(from.x, from.y)
@@ -189,7 +216,7 @@ export class LaserPointer {
 		ctx.beginPath()
 		ctx.arc(dot.x, dot.y, AURA_RADIUS, 0, TAU)
 		ctx.fill()
-		ctx.globalAlpha = 1
+		ctx.globalAlpha = DOT_OPACITY
 		ctx.fillStyle = RED
 		ctx.beginPath()
 		ctx.arc(dot.x, dot.y, DOT_RADIUS, 0, TAU)
