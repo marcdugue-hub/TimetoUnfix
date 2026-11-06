@@ -447,6 +447,11 @@ describe('The text controls', () => {
 			'fonts',
 			'textColor',
 			'textColors',
+			// The vertical alignment control (`text-vertical-align`).
+			'valign',
+			'valignTop',
+			'valignMiddle',
+			'valignBottom',
 		].map((name) => `text.${name}`)
 		expect([...keys].sort()).toEqual(expected.sort())
 	})
@@ -472,6 +477,29 @@ describe('The text controls', () => {
 		for (const language of ['en', 'fr'] as const) {
 			expect(Object.keys(dictionaries[language]), language).not.toContain('palette.family.note')
 		}
+	})
+})
+
+describe('The vertical alignment control is named in both languages', () => {
+	const words = (language: 'en' | 'fr') => dictionaries[language] as Record<string, string>
+
+	it('The dictionaries hold the same keys', () => {
+		const keys = ['valign', 'valignTop', 'valignMiddle', 'valignBottom'].map((n) => `text.${n}`)
+		for (const key of keys) {
+			expect(words('en')[key], `en ${key}`).toBeTruthy()
+			expect(words('fr')[key], `fr ${key}`).toBeTruthy()
+		}
+	})
+
+	it('names the group and the three buttons as the spec words them', () => {
+		expect(words('en')['text.valign']).toBe('Vertical alignment')
+		expect(words('en')['text.valignTop']).toBe('Align text to the top')
+		expect(words('en')['text.valignMiddle']).toBe('Align text to the middle')
+		expect(words('en')['text.valignBottom']).toBe('Align text to the bottom')
+		expect(words('fr')['text.valign']).toBe('Alignement vertical')
+		expect(words('fr')['text.valignTop']).toBe('Aligner le texte en haut')
+		expect(words('fr')['text.valignMiddle']).toBe('Aligner le texte au milieu')
+		expect(words('fr')['text.valignBottom']).toBe('Aligner le texte en bas')
 	})
 })
 
