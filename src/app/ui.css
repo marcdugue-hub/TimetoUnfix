@@ -478,19 +478,21 @@
 }
 
 /*
- * The cards dialog (change unfix-cards, design D8): a native modal `<dialog>` like the Help
- * dialog, but docked to the right edge, at most 40 percent of the window wide, with a transparent
- * backdrop, so that the center of the view, where the cards land, stays visible and is not
- * dimmed. The header, the tab list and the footer stay outside the scrolling panel.
+ * The cards dialog (changes unfix-cards, design D8, and cards-export-polish, design D1): a
+ * non-modal native `<dialog>` docked to the right edge under the top bar, at most 40 percent of
+ * the window wide, so that the center of the view, where the cards land, stays visible and is not
+ * dimmed, and the board behind it stays usable. It sits above the board and its floating controls
+ * and below the modal dialogs, which open in the top layer. The header, the tab list and the
+ * footer stay outside the scrolling panel.
  */
 .cards-dialog {
 	box-sizing: border-box;
 	position: fixed;
-	inset: 0 0 0 auto;
+	z-index: 7;
+	inset: var(--top-bar-bottom, 64px) 0 0 auto;
 	width: max(320px, min(40vw, 512px));
 	max-width: 100vw;
-	height: 100vh;
-	max-height: 100vh;
+	height: auto;
 	margin: 0;
 	padding: 0;
 	border: 0;
@@ -509,10 +511,6 @@
 .cards-dialog[open] {
 	display: flex;
 	flex-direction: column;
-}
-
-.cards-dialog::backdrop {
-	background: transparent;
 }
 
 .cards-header {

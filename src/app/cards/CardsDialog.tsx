@@ -30,10 +30,12 @@ export function thumbId(deck: Deck, card: Card): string {
 }
 
 /**
- * The cards dialog: a native `<dialog>` opened with `showModal()` like the Help dialog (focus
- * trap, Escape, focus back to the opener, board inert), docked to the right so that the center of
- * the view stays visible and is not dimmed. One tab per deck; a thumbnail adds a card and the deck
- * button adds the whole deck; the dialog stays open until it is closed. The picture addresses come
+ * The cards dialog: a native `<dialog>` opened with `show()`, so that it is not modal: the board
+ * behind it keeps its pointer, its keys and its clipboard, there is no focus trap and no
+ * backdrop. It is docked to the right so that the center of the view stays visible and is not
+ * dimmed. One tab per deck; a thumbnail adds a card and the deck button adds the whole deck; the
+ * dialog stays open until the close button, the Cards button, Escape pressed inside it or another
+ * dialog closes it, and the focus then goes back to the Cards button. The picture addresses come
  * from `urls.ts`, imported when the dialog first opens, so the page loads no card before then.
  */
 export function CardsDialog({
@@ -56,7 +58,7 @@ export function CardsDialog({
 		if (open && !element.open) {
 			setDeckId(DECKS[0]?.id ?? '')
 			setFailed(false)
-			element.showModal()
+			element.show()
 		} else if (!open && element.open) {
 			element.close()
 		}
@@ -82,24 +84,12 @@ export function CardsDialog({
 	const deck = DECKS.find((d) => d.id === deckId) ?? DECKS[0]
 	const other: Language = language === 'fr' ? 'en' : 'fr'
 
-	/** Wraps the focus at the ends of the dialog, as the Help dialog does. */
+	/** Escape pressed with the focus inside the dialog closes it and is not seen by the board. */
 	const onDialogKey = (event: ReactKeyboardEvent<HTMLDialogElement>) => {
-		if (event.key !== 'Tab') return
-		const element = dialog.current
-		if (!element) return
-		const focusables = [
-			...element.querySelectorAll<HTMLElement>('button:not([tabindex="-1"])'),
-		].filter((node) => node.getClientRects().length > 0 && !node.hasAttribute('disabled'))
-		const first = focusables[0]
-		const last = focusables[focusables.length - 1]
-		const active = document.activeElement
-		if (!event.shiftKey && active === last) {
-			event.preventDefault()
-			first?.focus()
-		} else if (event.shiftKey && active === first) {
-			event.preventDefault()
-			last?.focus()
-		}
+		if (event.key !== 'Escape') return
+		event.preventDefault()
+		event.stopPropagation()
+		close()
 	}
 
 	/** The arrows move between the tabs, as the tab list of a dialog does. */

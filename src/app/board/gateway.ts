@@ -46,6 +46,7 @@ import { type ImageReason, type ImageRefusal, ImageUrls, sniffMime } from './ima
 import { commandFor, type KeyCommand, platformNow } from './key-bindings'
 import { boardOwnsKeyEvent, isBoardKey } from './keyboard-events'
 import { isMarker } from './marker'
+import { modalDialogOpen } from './modal-dialog'
 import { type PasteFile, planPaste } from './paste-plan'
 import { boundsOf } from './rotation'
 import { Scene } from './scene'
@@ -1198,7 +1199,7 @@ export class BoardGateway {
 	 * the keyboard: a command that arrives while one is open changes nothing.
 	 */
 	command(command: HostCommand): void {
-		if (document.querySelector('dialog[open]')) return
+		if (modalDialogOpen()) return
 		switch (command.name) {
 			case 'setLanguage':
 				this.setLanguage(command.language)
@@ -2052,13 +2053,13 @@ export class BoardGateway {
 				gesture: this.pressed,
 			})
 		const copy = (e: ClipboardEvent) => {
-			if (document.querySelector('dialog[open]') || !clipboardEvent(e)) return
+			if (modalDialogOpen() || !clipboardEvent(e)) return
 			e.preventDefault()
 			const text = this.copyText()
 			if (text !== undefined) e.clipboardData?.setData('text/plain', text)
 		}
 		const cut = (e: ClipboardEvent) => {
-			if (document.querySelector('dialog[open]') || !clipboardEvent(e)) return
+			if (modalDialogOpen() || !clipboardEvent(e)) return
 			e.preventDefault()
 			// A cut carries what a copy carries, then deletes it (nested-copy-resize, design D1).
 			const text = this.copyText()
@@ -2067,7 +2068,7 @@ export class BoardGateway {
 			this.deleteSelection()
 		}
 		const paste = (e: ClipboardEvent) => {
-			if (document.querySelector('dialog[open]') || !clipboardEvent(e)) return
+			if (modalDialogOpen() || !clipboardEvent(e)) return
 			e.preventDefault()
 			const data = e.clipboardData
 			// The files of the clipboard: `files` where the browser fills it, else the file items.
@@ -2104,7 +2105,7 @@ export class BoardGateway {
 			// A modal dialog of the page owns the keyboard while it is open: the board is silent
 			// (change `help-dialog`, design D3). The element on screen is the element that silences
 			// it, so no state has to be passed down or kept in sync.
-			if (document.querySelector('dialog[open]')) return
+			if (modalDialogOpen()) return
 			const mods = modsOf(e)
 			const k = e.key.toLowerCase()
 			// New, Open, Save and Save As are the commands of the toolbar buttons, from the
