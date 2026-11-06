@@ -21,8 +21,8 @@ The system SHALL record one undo step for each change of the vertical alignment 
 - **THEN** the label is drawn at the top again: the undo reverted the choice of bottom, not a second step
 
 #### Scenario: Showing the toolbar is no step
-- **WHEN** the user creates a Turf, opens its label, leaves the edit mode, and presses undo once
-- **THEN** the Turf is gone: opening the label and showing the toolbar were not steps
+- **WHEN** the user creates a Turf, types "Plan" in its label, leaves the edit mode, opens the label again so that the toolbar shows, leaves the edit mode without changing anything, and presses undo once, then once more
+- **THEN** the first undo takes the text "Plan" away and the second removes the Turf: opening the label again and showing the toolbar added no step
 
 #### Scenario: An alignment during an edit session is its own step
 - **WHEN** the user opens a Turf holding "Plan", chooses the bottom alignment, leaves the edit mode, and presses undo once, then once more
