@@ -12,6 +12,11 @@ import {
 
 /** The lines and dashes of a miniature are lighter than those of a shape, as for a palette tile. */
 const SCALE = 0.6
+/**
+ * The stroke width of the colored rim of a Forum miniature, in screen pixels. The band that shows
+ * beyond the black line (1.2 pixels at the scale of a miniature) is (8 - 1.2) / 2 = 3.4 pixels.
+ */
+const LEGEND_RIM_WIDTH = 8
 /** The corner radius of the Crew square, in document units: 25 % of the side, as on the bars. */
 const LEGEND_CREW_RADIUS = 6
 const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif'
@@ -103,7 +108,9 @@ function miniature(row: LegendRow, input: LegendInput): SVGElement[] {
 	}
 	const box = fitInCell(def.defaultSize, cell)
 	const group = svg('g', { transform: `translate(${box.x} ${box.y})` })
-	group.append(...figure(def, box.w, box.h, false, SCALE))
+	group.append(
+		...figure(def, box.w, box.h, false, SCALE, undefined, undefined, { rim: LEGEND_RIM_WIDTH }),
+	)
 	return [group]
 }
 

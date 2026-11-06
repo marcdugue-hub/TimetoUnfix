@@ -88,7 +88,9 @@ function scaled(dash: string, k: number): string {
  * with it, and bordered with a tone of it slightly darker (spec `shape-definitions`, postit-colors
  * design D2 and D4). A tile passes nothing, so it shows the defaults of its kind. `badge` is the
  * number and the stage table of a lifecycle badge, read only by the kind whose primitive is the
- * badge (the tile passes the first stage).
+ * badge (the tile passes the first stage). `options.rim` is the stroke width of the rim of a Forum
+ * in screen pixels, for the miniature of the legend, which needs a wider band than a shape; absent,
+ * the rim is `RIM_WIDTH * scale` as on the board.
  */
 export function figure(
 	def: ShapeDef | undefined,
@@ -98,6 +100,7 @@ export function figure(
 	scale = 1,
 	fill?: string,
 	badge?: BadgeInput,
+	options: { rim?: number } = {},
 ): SVGElement[] {
 	if (!def) return []
 	const { style } = def
@@ -143,7 +146,7 @@ export function figure(
 		// inside half of it, then the black line on the edge, so that the black is the inner line.
 		const rim = primitive(def, w, h, {
 			...base,
-			'stroke-width': RIM_WIDTH * scale,
+			'stroke-width': options.rim ?? RIM_WIDTH * scale,
 			stroke: style.rim,
 			fill: style.fill ?? 'none',
 		})
