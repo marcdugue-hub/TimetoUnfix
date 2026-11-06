@@ -22,6 +22,7 @@ import {
 	importImages,
 	jpeg300x200,
 	legendButton,
+	manifestOf,
 	NO_SHADOWS,
 	openEditor,
 	openExport,
@@ -76,7 +77,7 @@ test.describe('The file holds the whole drawing and nothing else', () => {
 		expect(facts.viewBox).toBe('68 168 364 108')
 		expect(facts.width).toBe('364')
 		expect(facts.height).toBe('108')
-		expect(file.name).toBe('diagram.svg')
+		expect(file.name).toBe('TimeToUnfix.svg')
 	})
 
 	test('The shadows widen the box', async ({ page }) => {
@@ -598,7 +599,7 @@ test.describe('A PNG is rasterized from the same SVG at the chosen scale', () =>
 	test('The PNG has the signature and the size at x1', async ({ page }) => {
 		await seed(page, { shapes: [bar('A', undefined, 100, 200, 300, 44)], settings: NO_SHADOWS })
 		const file = await exportAs(page, { format: 'png', scale: 1 })
-		expect(file.name).toBe('diagram.png')
+		expect(file.name).toBe('TimeToUnfix.png')
 		expect(hasPngSignature(file.bytes)).toBe(true)
 		expect(pngSize(file.bytes)).toEqual({ w: 364, h: 108 })
 	})
@@ -731,13 +732,29 @@ test.describe('A PNG that would be too large is refused', () => {
 		await expect(exportMessage(page)).toHaveCount(0)
 		await expect(exportConfirm(page)).toBeEnabled()
 		const file = await confirmExport(page)
-		expect(file.name).toBe('diagram.svg')
+		expect(file.name).toBe('TimeToUnfix.svg')
 	})
 })
 
 // ------------------------------------------------------------------- giving the file to the host
 
-test.describe('The file is given to the host with a suggested name', () => {
+/** A built archive with one bar, opened in a new window under the given file name. */
+async function openNamed(
+	page: import('@playwright/test').Page,
+	name: string,
+	title?: string,
+): Promise<import('@playwright/test').Page> {
+	return openFile(
+		page,
+		buildTtufx({
+			manifest: manifestOf(title === undefined ? {} : { title }),
+			document: { shapes: [bar('A', undefined, 100, 200, 300, 44)] },
+		}),
+		name,
+	)
+}
+
+test.describe('The suggested name of an export follows the document', () => {
 	test.beforeEach(async ({ page }) => {
 		await seed(page, { shapes: [bar('A', undefined, 100, 200, 300, 44)] })
 	})
@@ -748,8 +765,42 @@ test.describe('The file is given to the host with a suggested name', () => {
 		expect((await exportAs(page, { format: 'png' })).name).toBe('Plan 2027.png')
 	})
 
-	test('A document without a title is named diagram', async ({ page }) => {
-		expect((await exportAs(page, { format: 'svg' })).name).toBe('diagram.svg')
+	test('A document never saved and untitled is named TimeToUnfix', async ({ page }) => {
+		expect((await exportAs(page, { format: 'svg' })).name).toBe('TimeToUnfix.svg')
+	})
+
+	test('A document without a title takes the name of its saved file', async ({ page }) => {
+		const opened = await openNamed(page, 'workshop.ttufx')
+		expect((await exportAs(opened, { format: 'svg' })).name).toBe('workshop.svg')
+	})
+
+	test('A document opened from a file takes its name', async ({ page }) => {
+		const opened = await openNamed(page, 'team.ttufx')
+		expect((await exportAs(opened, { format: 'png' })).name).toBe('team.png')
+	})
+
+	test('The title wins over the file name', async ({ page }) => {
+		const opened = await openNamed(page, 'workshop.ttufx', 'Plan 2027')
+		expect((await exportAs(opened, { format: 'svg' })).name).toBe('Plan 2027.svg')
+	})
+
+	test('A title of spaces counts as no title', async ({ page }) => {
+		const opened = await openNamed(page, 'team.ttufx')
+		await setProperties(opened, { title: '   ' })
+		expect((await exportAs(opened, { format: 'svg' })).name).toBe('team.svg')
+		await setProperties(page, { title: '   ' })
+		expect((await exportAs(page, { format: 'svg' })).name).toBe('TimeToUnfix.svg')
+	})
+
+	test('A file name with several dots loses only its last extension', async ({ page }) => {
+		const opened = await openNamed(page, 'plan.v2.ttufx')
+		expect((await exportAs(opened, { format: 'svg' })).name).toBe('plan.v2.svg')
+	})
+
+	test('A long title is cut', async ({ page }) => {
+		const long = 'abcdefghij'.repeat(15)
+		await setProperties(page, { title: long })
+		expect((await exportAs(page, { format: 'svg' })).name).toBe(`${long.slice(0, 120)}.svg`)
 	})
 
 	test('A title with forbidden characters is cleaned', async ({ page }) => {
