@@ -5,17 +5,21 @@ import {
 	buildTtufx,
 	click,
 	editingId,
+	editorLetters,
 	editorSelection,
 	editorText,
 	fitFor,
 	fontFamilyOfEditor,
 	freeText,
+	labelFrame,
+	labelGaps,
 	lettersOf,
 	modifier,
 	openEditor,
 	openFile,
 	openProperties,
 	postIt,
+	pressedValigns,
 	propertiesDescription,
 	propertiesDialog,
 	propertiesFormat,
@@ -35,6 +39,9 @@ import {
 	toScreen,
 	turnedBounds,
 	typeDescription,
+	VALIGNS,
+	valignButton,
+	valignGroup,
 	wheel,
 } from './helpers'
 
@@ -920,5 +927,219 @@ test.describe('The description of the document uses the formatting of a text', (
 		await applyProperties(opened)
 		const saved = readTtufx((await saveFile(opened)).bytes)
 		expect(saved.document.description).toBe(description)
+	})
+})
+
+// ------------------------------------------ the vertical alignment of a label (text-vertical-align)
+
+test.describe('The formatting toolbar offers the vertical alignment of a label', () => {
+	/** The kinds that offer the choice, each seeded alone with a label and the point that selects it. */
+	const LABELS = [
+		{
+			name: 'a Governance Crew',
+			shape: { id: 'L', kind: 'crewGovernance', x: 300, y: 300, w: 452, h: 44, text: 'Ops' },
+			at: { x: 350, y: 322 },
+		},
+		{
+			name: 'a Regional Forum',
+			shape: { id: 'L', kind: 'forumRegional', x: 300, y: 200, w: 143, h: 226, text: 'Plan' },
+			at: { x: 370, y: 300 },
+		},
+		{
+			name: 'a Turf',
+			shape: {
+				id: 'L',
+				kind: 'turfTeamOfTeams',
+				x: 300,
+				y: 300,
+				w: 594,
+				h: 112,
+				text: 'Field',
+			},
+			at: { x: 400, y: 380 },
+		},
+		{
+			name: 'a Strongly Aligned Base',
+			shape: {
+				id: 'L',
+				kind: 'baseStronglyAligned',
+				x: 300,
+				y: 200,
+				w: 416,
+				h: 400,
+				text: 'Payments',
+			},
+			at: { x: 500, y: 420 },
+		},
+	] as const
+
+	/** Seeds one shape, selects it and opens its label. */
+	async function openLabel(
+		page: Page,
+		shape: Record<string, unknown>,
+		at: { x: number; y: number },
+	): Promise<void> {
+		await seed(page, { shapes: [shape as never] })
+		await click(page, at)
+		await page.keyboard.press('Enter')
+		expect(await editingId(page)).toBe((shape as { id: string }).id)
+		await expect(toolbar(page)).toBeVisible()
+	}
+
+	test('The control is shown for a Crew, a Forum, a Turf and a Base', async ({ page }) => {
+		for (const { shape, at } of LABELS) {
+			await openLabel(page, shape, at)
+			await expect(valignGroup(page)).toBeVisible()
+			await expect(valignGroup(page)).toHaveAttribute('role', 'group')
+			await expect(valignGroup(page)).toHaveAccessibleName('Vertical alignment')
+			for (const value of VALIGNS) await expect(valignButton(page, value)).toBeVisible()
+			// After the buttons that align left, center and right.
+			const right = await button(page, 'right').boundingBox()
+			const group = await valignGroup(page).boundingBox()
+			expect(group?.x ?? 0).toBeGreaterThan((right?.x ?? 0) + (right?.width ?? 0) - 1)
+			await page.keyboard.press('Escape')
+		}
+	})
+
+	test('The control is not shown for a Post-it or a free text', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100, 200, 200, 'Note')] })
+		await click(page, { x: 200, y: 200 })
+		await page.keyboard.press('Enter')
+		await expect(toolbar(page)).toBeVisible()
+		await expect(valignGroup(page)).toHaveCount(0)
+		await page.keyboard.press('Escape')
+		await seed(page, { shapes: [freeText('X', 100, 100, { text: 'Free' })] })
+		await click(page, { x: 150, y: 110 })
+		await page.keyboard.press('Enter')
+		await expect(toolbar(page)).toBeVisible()
+		await expect(valignGroup(page)).toHaveCount(0)
+	})
+
+	test('The control is not shown for the name of an avatar or a marker', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{
+					id: 'V',
+					kind: 'avatar',
+					x: 300,
+					y: 300,
+					w: 40,
+					h: 40,
+					avatar: { face: 'grinning-face' },
+					text: 'Alice',
+				},
+			],
+		})
+		await click(page, { x: 320, y: 320 })
+		await page.keyboard.press('Enter')
+		expect(await editingId(page)).toBe('V')
+		await expect(toolbar(page)).toBeVisible()
+		await expect(valignGroup(page)).toHaveCount(0)
+		await page.keyboard.press('Escape')
+		await seed(page, {
+			shapes: [
+				{ id: 'M', kind: 'baseStronglyAligned', x: 300, y: 300, w: 64, h: 64, text: 'Sales' },
+			],
+		})
+		await click(page, { x: 332, y: 332 })
+		await page.keyboard.press('Enter')
+		expect(await editingId(page)).toBe('M')
+		await expect(toolbar(page)).toBeVisible()
+		await expect(valignGroup(page)).toHaveCount(0)
+	})
+
+	test('The top button is pressed by default', async ({ page }) => {
+		const { shape, at } = LABELS[2]
+		await openLabel(page, shape, at)
+		expect(await pressedValigns(page)).toEqual(['top'])
+		await expect(valignButton(page, 'top')).toHaveAttribute('aria-pressed', 'true')
+		await expect(valignButton(page, 'middle')).toHaveAttribute('aria-pressed', 'false')
+		await expect(valignButton(page, 'bottom')).toHaveAttribute('aria-pressed', 'false')
+	})
+
+	test('A button gives the alignment and keeps the edit', async ({ page }) => {
+		const { shape, at } = LABELS[2]
+		await openLabel(page, shape, at)
+		const top = (await labelGaps(page, 'L')).top
+		for (let i = 0; i < 5; i++) await page.keyboard.press('Shift+ArrowLeft')
+		await expect.poll(async () => (await editorSelection(page))?.text).toBe('Field')
+		await valignButton(page, 'bottom').click()
+		expect(await pressedValigns(page)).toEqual(['bottom'])
+		const gaps = await labelGaps(page, 'L')
+		expect(gaps.bottom).toBeLessThan(gaps.top)
+		expect(Math.abs(gaps.bottom - top)).toBeLessThanOrEqual(1)
+		expect((await editorSelection(page))?.text).toBe('Field')
+		expect(await editingId(page)).toBe('L')
+		expect(await editorText(page)).toBe('Field')
+	})
+
+	test('One press changes the pressed button', async ({ page }) => {
+		const { shape, at } = LABELS[2]
+		await openLabel(page, shape, at)
+		for (const value of ['middle', 'bottom', 'top'] as const) {
+			await valignButton(page, value).click()
+			expect(await pressedValigns(page)).toEqual([value])
+		}
+	})
+
+	test('The toolbar keeps its place', async ({ page }) => {
+		const { shape, at } = LABELS[3]
+		await openLabel(page, shape, at)
+		const before = await toolbar(page).boundingBox()
+		await valignButton(page, 'bottom').click()
+		expect(await pressedValigns(page)).toEqual(['bottom'])
+		expect(await toolbar(page).boundingBox()).toEqual(before)
+	})
+
+	test('The alignment is kept when the label is opened again', async ({ page }) => {
+		const { shape, at } = LABELS[0]
+		await openLabel(page, shape, at)
+		await valignButton(page, 'middle').click()
+		await page.keyboard.press('Escape')
+		expect(await editingId(page)).toBeNull()
+		await page.keyboard.press('Enter')
+		expect(await editingId(page)).toBe('L')
+		expect(await pressedValigns(page)).toEqual(['middle'])
+	})
+
+	test('The buttons are operated with the keyboard', async ({ page }) => {
+		const { shape, at } = LABELS[2]
+		await openLabel(page, shape, at)
+		for (let i = 0; i < 60; i++) {
+			const focused = await page.evaluate(
+				() => document.activeElement?.getAttribute('data-testid') ?? '',
+			)
+			if (focused === 'text-valign-bottom') break
+			await page.keyboard.press('Tab')
+		}
+		expect(await page.evaluate(() => document.activeElement?.getAttribute('data-testid'))).toBe(
+			'text-valign-bottom',
+		)
+		await page.keyboard.press('Enter')
+		expect(await pressedValigns(page)).toEqual(['bottom'])
+		const gaps = await labelGaps(page, 'L')
+		expect(gaps.bottom).toBeLessThan(gaps.top)
+		expect(await editingId(page)).toBe('L')
+	})
+
+	test('A choice made while editing shows at once', async ({ page }) => {
+		await openLabel(page, { ...LABELS[2].shape, text: 'Payments' }, LABELS[2].at)
+		const frame = await labelFrame(page, 'L')
+		const top = await editorLetters(page)
+		await valignButton(page, 'bottom').click()
+		const bottom = await editorLetters(page)
+		if (!top || !bottom) throw new Error('no editor letters')
+		// The text in the editor is already at the bottom of the default area.
+		expect(bottom.y).toBeGreaterThan(top.y + 20)
+		expect(frame.y + frame.h - (bottom.y + bottom.h)).toBeLessThan(12)
+		expect(await editingId(page)).toBe('L')
+		expect(await editorText(page)).toBe('Payments')
+	})
+
+	test('The description of the document has no vertical alignment', async ({ page }) => {
+		await openProperties(page)
+		await expect(propertiesDescription(page)).toBeVisible()
+		await expect(valignGroup(page)).toHaveCount(0)
+		await expect(page.getByTestId('properties-left')).toBeVisible()
 	})
 })

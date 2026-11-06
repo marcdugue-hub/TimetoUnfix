@@ -2844,6 +2844,57 @@ test.describe('The vertical alignment of a label travels in the file', () => {
 		expect(forum.bottom).toBeLessThan(forum.top)
 	})
 
+	test('A shape with the default writes no field', async ({ page }) => {
+		await fresh(page)
+		await seed(page, { shapes: [] })
+		await createShape(page, 'baseStronglyAligned', { x: 300, y: 300 })
+		await createShape(page, 'crewBar', { x: 300, y: 300 })
+		await createShape(page, 'postIt', { x: 800, y: 400 })
+		await createShape(page, 'turfTeamOfTeams', { x: 900, y: 150 })
+		const turfId = (await selectedIds(page))[0] ?? ''
+		await page.keyboard.press('Enter')
+		await page.keyboard.type('Field')
+		await page.getByTestId('text-valign-bottom').click()
+		await page.getByTestId('text-valign-top').click()
+		await page.keyboard.press('Escape')
+		const shapes = readTtufx((await saveFile(page)).bytes).document.shapes as unknown as Record<
+			string,
+			unknown
+		>[]
+		expect(shapes).toHaveLength(4)
+		expect(shapes.some((x) => x.id === turfId)).toBe(true)
+		for (const shape of shapes)
+			expect(shape, JSON.stringify(shape)).not.toHaveProperty('verticalAlign')
+	})
+
+	test('An older file opens unchanged', async ({ page }) => {
+		await fresh(page)
+		const shapes = [
+			{ id: 'B', kind: 'baseStronglyAligned', x: 100, y: 100, w: 416, h: 400, text: 'Sales' },
+			{ id: 'C', kind: 'crewGovernance', x: 600, y: 100, w: 452, h: 44, text: 'Ops' },
+			{ id: 'F', kind: 'forumRegional', x: 600, y: 300, w: 143, h: 226, text: 'Plan' },
+		]
+		const opened = await openFile(page, buildTtufx({ document: { shapes } }))
+		await expect(opened.getByRole('alert')).toHaveCount(0)
+		for (const { id } of shapes) {
+			const gaps = await labelGaps(opened, id)
+			expect(gaps.top, id).toBeLessThan(12)
+			expect(gaps.bottom, id).toBeGreaterThan(gaps.top)
+		}
+		const centre = (id: string) =>
+			({ B: { x: 300, y: 300 }, C: { x: 700, y: 122 }, F: { x: 670, y: 400 } })[id]
+		for (const { id } of shapes) {
+			await click(opened, centre(id) ?? { x: 0, y: 0 })
+			await opened.keyboard.press('Enter')
+			await expect(opened.getByTestId('text-valign-top')).toHaveAttribute('aria-pressed', 'true')
+			await expect(opened.getByTestId('text-valign-bottom')).toHaveAttribute(
+				'aria-pressed',
+				'false',
+			)
+			await opened.keyboard.press('Escape')
+		}
+	})
+
 	test('An alignment survives together with a text box', async ({ page }) => {
 		await fresh(page)
 		const textBox = { x: 0.1, y: 0.1, w: 0.5, h: 52 / 112 }

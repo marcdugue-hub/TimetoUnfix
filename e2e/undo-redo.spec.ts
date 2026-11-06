@@ -26,6 +26,7 @@ import {
 	editorText,
 	fontFamilyOf,
 	jpeg300x200,
+	labelGaps,
 	make,
 	markerOf,
 	modifier,
@@ -68,6 +69,7 @@ import {
 	turf,
 	turnedCenterOf,
 	undo,
+	valignButton,
 	WORLD,
 	watchClipboard,
 	wheel,
@@ -2830,5 +2832,170 @@ test.describe('Exporting is no undo step', () => {
 		expect((await readDocument(page)).export?.format).toBe('png')
 		await redo(page)
 		expect((await readDocument(page)).export?.format).toBe('png')
+	})
+})
+
+// ---------------------------------- the vertical alignment is one step (text-vertical-align)
+
+test.describe('Changing the vertical alignment is one undo step', () => {
+	const TURF = { id: 'T', kind: 'turfTeamOfTeams', x: 300, y: 300, w: 594, h: 112 }
+	const AT = { x: 400, y: 380 }
+
+	/** Seeds a Turf holding `text`, selects it and opens its label (the text toolbar is shown). */
+	async function openTurf(page: Page, text = 'Field'): Promise<void> {
+		await seed(page, { shapes: [{ ...TURF, text }] })
+		await click(page, AT)
+		await page.keyboard.press('Enter')
+		expect(await editingId(page)).toBe('T')
+		await expect(valignButton(page, 'bottom')).toBeVisible()
+	}
+
+	/** True when the drawn label sits lower than its top place (the bottom of the frame). */
+	async function atBottom(page: Page, id = 'T'): Promise<boolean> {
+		const gaps = await labelGaps(page, id)
+		return gaps.bottom < gaps.top
+	}
+
+	test('Undo gives back the previous alignment', async ({ page }) => {
+		await openTurf(page)
+		await valignButton(page, 'bottom').click()
+		await page.keyboard.press('Escape')
+		expect(await atBottom(page)).toBe(true)
+		await undo(page)
+		expect((await readShape(page, 'T')).verticalAlign).toBeUndefined()
+		expect(await atBottom(page)).toBe(false)
+	})
+
+	test('Redo gives back the new alignment', async ({ page }) => {
+		await openTurf(page)
+		await valignButton(page, 'bottom').click()
+		await page.keyboard.press('Escape')
+		await undo(page)
+		await redo(page)
+		expect((await readShape(page, 'T')).verticalAlign).toBe('bottom')
+		expect(await atBottom(page)).toBe(true)
+	})
+
+	test('One click is one step among several choices', async ({ page }) => {
+		await openTurf(page)
+		await valignButton(page, 'middle').click()
+		await valignButton(page, 'bottom').click()
+		await page.keyboard.press('Escape')
+		await undo(page)
+		expect((await readShape(page, 'T')).verticalAlign).toBe('middle')
+		const gaps = await labelGaps(page, 'T')
+		expect(Math.abs(gaps.top - gaps.bottom)).toBeLessThanOrEqual(1)
+		await undo(page)
+		expect((await readShape(page, 'T')).verticalAlign).toBeUndefined()
+	})
+
+	test('The current alignment is no step', async ({ page }) => {
+		await seed(page, { shapes: [] })
+		const id = await make(page, 'crewBar', { x: 640, y: 360 })
+		await page.keyboard.press('Enter')
+		await page.keyboard.type('Ops')
+		await page.keyboard.press('Escape')
+		await page.keyboard.press('Enter')
+		await valignButton(page, 'bottom').click()
+		await valignButton(page, 'bottom').click()
+		await page.keyboard.press('Escape')
+		expect((await readShape(page, id)).verticalAlign).toBe('bottom')
+		await undo(page)
+		// The undo reverted the choice of bottom, not a second step: the label and the Crew remain.
+		const crew = await readShape(page, id)
+		expect(crew.verticalAlign).toBeUndefined()
+		expect(crew.text).toBe('Ops')
+	})
+
+	test('Showing the toolbar is no step', async ({ page }) => {
+		await seed(page, { shapes: [] })
+		const id = await make(page, 'turfTeamOfTeams', { x: 640, y: 360 })
+		await page.keyboard.press('Enter')
+		await expect(valignButton(page, 'top')).toBeVisible()
+		await page.keyboard.press('Escape')
+		await undo(page)
+		expect((await readShapes(page)).map((s) => s.id)).not.toContain(id)
+	})
+
+	test('An alignment during an edit session is its own step', async ({ page }) => {
+		await openTurf(page, 'Plan')
+		await valignButton(page, 'bottom').click()
+		await page.keyboard.type('s')
+		await page.keyboard.press('Escape')
+		expect((await readShape(page, 'T')).text).toBe('Plans')
+		await undo(page)
+		expect((await readShape(page, 'T')).text).toBe('Plan')
+		expect((await readShape(page, 'T')).verticalAlign).toBe('bottom')
+		await undo(page)
+		expect((await readShape(page, 'T')).verticalAlign).toBeUndefined()
+	})
+
+	test('The undo shortcut acts on the typing while an alignment change is in the history', async ({
+		page,
+	}) => {
+		await openTurf(page, 'a')
+		await valignButton(page, 'bottom').click()
+		await page.keyboard.type('bc')
+		await page.keyboard.press(`${await modifier(page)}+z`)
+		expect(await editingId(page)).toBe('T')
+		expect(await editorText(page)).toBe('a')
+		expect((await readShape(page, 'T')).verticalAlign).toBe('bottom')
+	})
+
+	test('An alignment change is separate from a font change', async ({ page }) => {
+		await seed(page, { shapes: [{ ...TURF, text: 'Field' }] })
+		await click(page, AT)
+		await chooseFont(page, 'caveat')
+		await page.keyboard.press('Enter')
+		await valignButton(page, 'bottom').click()
+		await page.keyboard.press('Escape')
+		await undo(page)
+		expect((await readShape(page, 'T')).verticalAlign).toBeUndefined()
+		expect((await readShape(page, 'T')).font).toBe('caveat')
+		await undo(page)
+		expect((await readShape(page, 'T')).font).toBeUndefined()
+	})
+
+	test('Undo of an alignment keeps the other fields and the paint order', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 416, 400),
+				{
+					id: 'C',
+					kind: 'crewGovernance',
+					parent: 'A',
+					x: 150,
+					y: 150,
+					w: 452,
+					h: 44,
+					text: 'Ops',
+				},
+			],
+		})
+		const crew = await readShape(page, 'C')
+		const order = await drawnOrder(page)
+		await click(page, { x: 300, y: 172 })
+		expect(await selectedIds(page)).toEqual(['C'])
+		await page.keyboard.press('Enter')
+		await valignButton(page, 'bottom').click()
+		await page.keyboard.press('Escape')
+		await undo(page)
+		const after = await readShape(page, 'C')
+		expect(after.verticalAlign).toBeUndefined()
+		expect(after.parent).toBe('A')
+		expect([after.x, after.y]).toEqual([crew.x, crew.y])
+		expect(await drawnOrder(page)).toEqual(order)
+	})
+
+	test('A no-step press keeps the redo stack', async ({ page }) => {
+		await openTurf(page)
+		await valignButton(page, 'bottom').click()
+		await page.keyboard.press('Escape')
+		await undo(page)
+		await page.keyboard.press('Enter')
+		await valignButton(page, 'top').click()
+		await page.keyboard.press('Escape')
+		await redo(page)
+		expect((await readShape(page, 'T')).verticalAlign).toBe('bottom')
 	})
 })

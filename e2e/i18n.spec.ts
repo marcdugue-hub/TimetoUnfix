@@ -67,6 +67,8 @@ import {
 	setExportChoices,
 	setProperties,
 	thumb,
+	valignButton,
+	valignGroup,
 	withoutLanguage,
 } from './helpers'
 
@@ -2231,5 +2233,84 @@ test.describe('The behavior settings button and its panel are named in both lang
 		expect(names).toHaveLength(7)
 		for (const name of names) expect(name.trim()).not.toBe('')
 		expect(new Set(names).size).toBe(7)
+	})
+})
+
+// ------------------------------- the vertical alignment control (text-vertical-align)
+
+test.describe('The vertical alignment control is named in both languages', () => {
+	test.use({ locale: 'fr-CA' })
+
+	const TURF = {
+		id: 'T',
+		kind: 'turfTeamOfTeams',
+		x: 300,
+		y: 300,
+		w: 594,
+		h: 112,
+		text: 'Plan',
+	}
+
+	/** Opens the label of the Turf (or of a Crew), in French, with the menu commands available. */
+	async function openLabel(page: Page, shape: Record<string, unknown> = TURF): Promise<void> {
+		await installHostCommands(page)
+		await openEditorInFrench(page)
+		await seed(page, { shapes: [shape as never] })
+		await click(page, { x: 400, y: 380 })
+		await page.keyboard.press('Enter')
+		expect(await editingId(page)).toBe((shape as { id: string }).id)
+		await expect(valignGroup(page)).toBeVisible()
+	}
+
+	test('The buttons follow the language', async ({ page }) => {
+		await openLabel(page)
+		const french = [
+			'Aligner le texte en haut',
+			'Aligner le texte au milieu',
+			'Aligner le texte en bas',
+		]
+		const english = [
+			'Align text to the top',
+			'Align text to the middle',
+			'Align text to the bottom',
+		]
+		for (const [i, value] of (['top', 'middle', 'bottom'] as const).entries()) {
+			await expect(valignButton(page, value)).toHaveAttribute('title', french[i] ?? '')
+			await expect(valignButton(page, value)).toHaveAccessibleName(french[i] ?? '')
+		}
+		await sendLanguageCommand(page, 'en')
+		for (const [i, value] of (['top', 'middle', 'bottom'] as const).entries()) {
+			await expect(valignButton(page, value)).toHaveAttribute('title', english[i] ?? '')
+			await expect(valignButton(page, value)).toHaveAccessibleName(english[i] ?? '')
+		}
+	})
+
+	test('The group is named in both languages', async ({ page }) => {
+		await openLabel(page, {
+			id: 'T',
+			kind: 'crewGovernance',
+			x: 300,
+			y: 300,
+			w: 452,
+			h: 44,
+			text: 'Ops',
+		})
+		await expect(valignGroup(page)).toHaveAccessibleName('Alignement vertical')
+		await sendLanguageCommand(page, 'en')
+		await expect(valignGroup(page)).toHaveAccessibleName('Vertical alignment')
+	})
+
+	test('Switching while editing keeps the edit', async ({ page }) => {
+		await openLabel(page, { ...TURF, text: undefined })
+		await page.keyboard.type('Plan')
+		await valignButton(page, 'bottom').click()
+		const before = await readDocument(page)
+		await sendLanguageCommand(page, 'en')
+		expect(await editingId(page)).toBe('T')
+		expect(await editorText(page)).toBe('Plan')
+		await expect(valignButton(page, 'bottom')).toHaveAttribute('aria-pressed', 'true')
+		const after = await readDocument(page)
+		expect(withoutLanguage(after)).toEqual(withoutLanguage(before))
+		expect(after.language).toBe('en')
 	})
 })

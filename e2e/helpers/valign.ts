@@ -127,3 +127,20 @@ export async function editorLetters(page: Page): Promise<Rect | null> {
 		h: box.h / camera.zoom,
 	}
 }
+
+/** The group of the three vertical alignment buttons of the text toolbar. */
+export const valignGroup = (page: Page) => page.getByTestId('text-valign')
+
+/** One of the three buttons of the vertical alignment group. */
+export const valignButton = (page: Page, value: Valign) => page.getByTestId(`text-valign-${value}`)
+
+/** The vertical alignment buttons that are shown as pressed, in the order top, middle, bottom. */
+export async function pressedValigns(page: Page): Promise<Valign[]> {
+	const pressed: Valign[] = []
+	for (const value of VALIGNS) {
+		if ((await valignButton(page, value).getAttribute('aria-pressed')) === 'true') {
+			pressed.push(value)
+		}
+	}
+	return pressed
+}
