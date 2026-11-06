@@ -32,18 +32,52 @@ export interface LabelGaps {
 }
 
 /**
- * Where the drawn letters of a label sit in their frame: the space above and below them. The
- * letters are the union of the text nodes, so that the padding and the leading are symmetrical
- * and the same for the three choices: the top choice has the padding above, the bottom choice the
- * same below, the middle choice the two spaces equal.
+ * The block of lines drawn for a shape in document units: the union of the boxes of the blocks
+ * (paragraphs, headings, lists) of its text, whose line boxes include the leading above the first
+ * line and below the last one. Null when no text is drawn.
+ */
+export async function blockOf(page: Page, id: string): Promise<Rect | null> {
+	const box = await page.evaluate((shapeId) => {
+		const root = document.querySelector(`[data-testid="text-${shapeId}"]`)
+		if (!root || root.children.length === 0) return null
+		let left = Number.POSITIVE_INFINITY
+		let top = Number.POSITIVE_INFINITY
+		let right = Number.NEGATIVE_INFINITY
+		let bottom = Number.NEGATIVE_INFINITY
+		for (const child of root.children) {
+			const r = child.getBoundingClientRect()
+			left = Math.min(left, r.left)
+			top = Math.min(top, r.top)
+			right = Math.max(right, r.right)
+			bottom = Math.max(bottom, r.bottom)
+		}
+		return { x: left, y: top, w: right - left, h: bottom - top }
+	}, id)
+	const camera = await page.evaluate(() => window.__e2e?.readCamera())
+	const board = await page.getByTestId('board').boundingBox()
+	if (!box || !camera || !board) return null
+	return {
+		x: (box.x - board.x) / camera.zoom + camera.x,
+		y: (box.y - board.y) / camera.zoom + camera.y,
+		w: box.w / camera.zoom,
+		h: box.h / camera.zoom,
+	}
+}
+
+/**
+ * Where the drawn lines of a label sit in their frame: the space above the first line and below
+ * the last one, measured on the line boxes (`blockOf`) so that the leading above and below a line
+ * is not mistaken for space: the top choice leaves the padding above, the bottom choice the same
+ * below, the middle choice the two spaces equal. `letters` is the box of the letters alone.
  */
 export async function labelGaps(page: Page, id: string): Promise<LabelGaps> {
 	const frame = await labelFrame(page, id)
 	const letters = await lettersOf(page, id)
-	if (!letters) throw new Error(`no text is drawn for ${id}`)
+	const block = await blockOf(page, id)
+	if (!letters || !block) throw new Error(`no text is drawn for ${id}`)
 	return {
-		top: letters.y - frame.y,
-		bottom: frame.y + frame.h - (letters.y + letters.h),
+		top: block.y - frame.y,
+		bottom: frame.y + frame.h - (block.y + block.h),
 		letters,
 		frame,
 	}
