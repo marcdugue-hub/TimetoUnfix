@@ -76,15 +76,15 @@ const commandsOf = (page: Page) =>
 test.describe('The View menu holds a Language submenu', () => {
 	test('The View menu holds two radio items and checks the current one', async ({ start }) => {
 		const s = await start({ lang: 'fr' })
-		await expect.poll(async () => (await languageMenu(s.app)).view).toBe('Affichage')
+		await expect.poll(async () => (await languageMenu(s.app)).view).toBe('View')
 		const menu = await languageMenu(s.app)
-		expect(menu.bar).toEqual(expect.arrayContaining(['Fichier', 'Édition', 'Affichage', 'Fenêtre']))
-		expect(menu.language).toBe('Langue')
+		expect(menu.bar).toEqual(expect.arrayContaining(['File', 'Edit', 'View', 'Window']))
+		expect(menu.language).toBe('Language')
 		expect(menu.items.map((i) => [i.id, i.label, i.type, i.checked])).toEqual([
-			['language-en', 'English', 'radio', false],
-			['language-fr', 'Français', 'radio', true],
+			['language-en', 'English', 'radio', true],
+			['language-fr', 'Français', 'radio', false],
 		])
-		// The document records no language: the check is the language in use, the host's.
+		// The document records no language: the check is the language in use, English.
 		expect((await readDocument(s.page)).language).toBeUndefined()
 	})
 
@@ -98,18 +98,18 @@ test.describe('The View menu holds a Language submenu', () => {
 		await pressLegend(s.page)
 		const legend = await theLegend(s.page)
 		expect((await readLegend(s.page, legend.id)).rows.map((r) => r.name)).toContain(
-			'Crew gouvernance',
+			'Governance Crew',
 		)
 		const windows = s.app.windows().length
-		await chooseMenuItem(s.app, 'language-en')
-		await expect.poll(async () => (await readDocument(s.page)).language).toBe('en')
-		await expect(s.page.locator('html')).toHaveAttribute('lang', 'en')
-		await expect(s.page.getByTestId('open-button')).toHaveAttribute('aria-label', 'Open')
-		await expect.poll(() => labelOf(s.app, 'open')).toBe('Open...')
-		await expectChecked(s.app, 'language-en')
+		await chooseMenuItem(s.app, 'language-fr')
+		await expect.poll(async () => (await readDocument(s.page)).language).toBe('fr')
+		await expect(s.page.locator('html')).toHaveAttribute('lang', 'fr')
+		await expect(s.page.getByTestId('open-button')).toHaveAttribute('aria-label', 'Ouvrir')
+		await expect.poll(() => labelOf(s.app, 'open')).toBe('Ouvrir…')
+		await expectChecked(s.app, 'language-fr')
 		const read = await readLegend(s.page, legend.id)
-		expect(read.header).toBe('Legend')
-		expect(read.rows.map((r) => r.name)).toContain('Governance Crew')
+		expect(read.header).toBe('Légende')
+		expect(read.rows.map((r) => r.name)).toContain('Crew gouvernance')
 		// No window was opened by the choice.
 		expect(s.app.windows()).toHaveLength(windows)
 	})
@@ -234,14 +234,14 @@ test.describe('The View menu holds a Language submenu', () => {
 
 	test('The Properties selector and the menu agree', async ({ start }) => {
 		const s = await start({ lang: 'fr' })
-		await chooseMenuItem(s.app, 'language-en')
-		await expect.poll(async () => (await readDocument(s.page)).language).toBe('en')
-		await openProperties(s.page)
-		await expect(propertiesLanguage(s.page)).toHaveValue('en')
-		await propertiesLanguage(s.page).selectOption('fr')
-		await propertiesApply(s.page).click()
+		await chooseMenuItem(s.app, 'language-fr')
 		await expect.poll(async () => (await readDocument(s.page)).language).toBe('fr')
-		await expectChecked(s.app, 'language-fr')
+		await openProperties(s.page)
+		await expect(propertiesLanguage(s.page)).toHaveValue('fr')
+		await propertiesLanguage(s.page).selectOption('en')
+		await propertiesApply(s.page).click()
+		await expect.poll(async () => (await readDocument(s.page)).language).toBe('en')
+		await expectChecked(s.app, 'language-en')
 	})
 
 	test('macOS: the language items are disabled with no window', async ({ start }) => {
@@ -346,11 +346,11 @@ test.describe('A menu command with no key reaches the page through a typed comma
 test.describe('The language entries are named in both languages', () => {
 	test('The View menu and its submenu are named in both languages', async ({ start }) => {
 		const s = await start({ lang: 'fr' })
-		await expect.poll(async () => (await languageMenu(s.app)).view).toBe('Affichage')
-		expect((await languageMenu(s.app)).language).toBe('Langue')
-		await chooseMenuItem(s.app, 'language-en')
 		await expect.poll(async () => (await languageMenu(s.app)).view).toBe('View')
 		expect((await languageMenu(s.app)).language).toBe('Language')
+		await chooseMenuItem(s.app, 'language-fr')
+		await expect.poll(async () => (await languageMenu(s.app)).view).toBe('Affichage')
+		expect((await languageMenu(s.app)).language).toBe('Langue')
 	})
 
 	test('The items carry their own names in both languages', async ({ start }) => {
@@ -360,8 +360,8 @@ test.describe('The language entries are named in both languages', () => {
 		await openProperties(s.page)
 		await expect(propertiesLanguage(s.page).locator('option')).toHaveText(['English', 'Français'])
 		await s.page.keyboard.press('Escape')
-		await chooseMenuItem(s.app, 'language-en')
-		await expect.poll(async () => (await languageMenu(s.app)).view).toBe('View')
+		await chooseMenuItem(s.app, 'language-fr')
+		await expect.poll(async () => (await languageMenu(s.app)).view).toBe('Affichage')
 		expect(await names()).toEqual(['English', 'Français'])
 		await openProperties(s.page)
 		await expect(propertiesLanguage(s.page).locator('option')).toHaveText(['English', 'Français'])

@@ -10,17 +10,18 @@ import { ZOOM_MAX, ZOOM_MIN } from './zoom'
 /** The margin, in screen pixels, that the starting Base keeps from the edge of the board area. */
 export const STARTER_MARGIN = 32
 
-/** The identity of the only shape of the starting document. */
-const STARTER_ID = 'base-0'
+/** The kind of the only shape of the starting document: a Strongly Aligned Base (long dashes). */
+export const STARTER_KIND = 'baseStronglyAligned'
 
 /**
- * One Fully Integrated Base (the `base` row of the table) at the document origin, with the size
- * of its kind. Its history is empty: it is initial state, not a gesture (design D6).
+ * One Base of `kind` (the Strongly Aligned row of the table) at the document origin, with the
+ * size of its row, identified `<kind>-0` as the id issuer does. Its history is empty: it is
+ * initial state, not a gesture (design D6).
  */
-export function starterDocument(size: Size): Document {
+export function starterDocument(size: Size, kind: string): Document {
 	return {
-		shapes: [{ id: STARTER_ID, kind: 'base', x: 0, y: 0, w: size.w, h: size.h }],
-		// The next Base created by the id issuer is `base-1`, as after any other first shape.
+		shapes: [{ id: `${kind}-0`, kind, x: 0, y: 0, w: size.w, h: size.h }],
+		// The next shape created by the id issuer is `<kind>-1`, as after any other first shape.
 		nextId: 1,
 	}
 }

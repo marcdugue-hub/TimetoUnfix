@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { bar, click, readDocument, readHistory, seed, selectedIds, undo } from '../e2e/helpers'
 import type { Document } from '../src/core-pkg/board'
 import { launch } from './helpers/app'
-import { chooseMenuItem, menuItems } from './helpers/menu'
+import { chooseMenuItem, chooseMenuLanguage, focusWindow, menuItems } from './helpers/menu'
 
 const A = { x: 360, y: 220 }
 const B = { x: 360, y: 320 }
@@ -53,8 +53,11 @@ test.describe('Group and Ungroup reach the board from the Edit menu', () => {
 	})
 
 	test('The French menu names Group and Ungroup', async () => {
-		const { app } = await launch({ lang: 'fr' })
+		const { app, page } = await launch({ lang: 'fr' })
 		try {
+			await page.waitForFunction(() => window.__e2e?.ready === true)
+			await focusWindow(app, page)
+			await chooseMenuLanguage(app, 'fr')
 			const items = await menuItems(app)
 			expect(items.find((i) => i.id === 'group')?.label).toBe('Grouper')
 			expect(items.find((i) => i.id === 'ungroup')?.label).toBe('Dégrouper')

@@ -7,7 +7,7 @@ import { registerIpc } from './handlers'
 import { APP_ORIGIN, hookAllowed, startUrl } from './hook'
 import { MAX_FILE_BYTES } from './ipc'
 import { keyFor } from './keys'
-import { LABELS, localeTag, type MenuLabels, menuLanguage } from './labels'
+import { LABELS, type MenuLabels, menuLanguage } from './labels'
 import { installMenu, type RecentMenu, refreshMenu } from './menu'
 import { fileForPath, mimeOf } from './paths'
 import { pushRecent, readRecent, withoutRecent, writeRecent } from './recent'
@@ -119,11 +119,11 @@ let asking = false
 
 /**
  * The words of the dialogs of a window (spec `i18n`, design D10): the language that the document
- * of the window records, and the locale of the host when it records none. The shell never imports
+ * of the window records, and English when it records none. The shell never imports
  * `src/i18n/`.
  */
 function dialogLabels(contents: WebContents): MenuLabels {
-	return LABELS[menuLanguage(app.getLocale(), windows.languageOf(contents))]
+	return LABELS[menuLanguage(windows.languageOf(contents))]
 }
 
 /**
@@ -202,8 +202,6 @@ function openWindow(document?: HandedFile, path?: string): BrowserWindow {
 			sandbox: true,
 			nodeIntegration: false,
 			webSecurity: true,
-			// The host's locale for the page (`locale()` in the preload); validated here, read there.
-			additionalArguments: [`--ttufx-locale=${localeTag(app.getLocale())}`],
 		},
 	})
 	// The creation order of the windows, which the quit walks (design D7).
@@ -212,7 +210,7 @@ function openWindow(document?: HandedFile, path?: string): BrowserWindow {
 	win.on('page-title-updated', (event) => event.preventDefault())
 	// A closed window releases its file, so that the file opens again in a new window (spec
 	// `desktop-shell`, "A file is open in at most one window"). With no window left, the menu falls
-	// back to the language of the host (design D7).
+	// back to English (design D7).
 	const contents = win.webContents
 	win.on('closed', () => {
 		windows.forget(contents)
@@ -285,7 +283,7 @@ function reportUnreadable(path: string, missing: boolean, from?: WebContents): v
 	const win = sources.find((candidate): candidate is BrowserWindow => {
 		return candidate !== null && !candidate.isDestroyed()
 	})
-	const labels = LABELS[menuLanguage(app.getLocale(), win && windows.languageOf(win.webContents))]
+	const labels = LABELS[menuLanguage(win && windows.languageOf(win.webContents))]
 	const options = {
 		type: 'warning' as const,
 		message: missing ? labels.fileMissing : labels.fileUnreadable,

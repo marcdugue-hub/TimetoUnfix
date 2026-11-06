@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { starterDocument, starterFrame } from './starter'
 
-/** The default size of the `base` row of the table (`crates/board-model/src/definitions.rs`). */
+/** The default size of the `baseStronglyAligned` row of the table (`crates/board-model/src/definitions.rs`). */
 const BASE = { w: 416, h: 400 }
 
 /** The board area of the default Playwright window (1280 by 720, less the 128-pixel palette). */
@@ -38,20 +38,29 @@ function marginsOf(
 	return { left, right, top, bottom }
 }
 
-describe('The starting document', () => {
-	it('holds one Fully Integrated Base of the size of its kind', () => {
-		const doc = starterDocument(BASE)
-		expect(doc.shapes).toEqual([{ id: 'base-0', kind: 'base', x: 0, y: 0, w: BASE.w, h: BASE.h }])
+describe('A window opened without a file starts on one Strongly Aligned Base', () => {
+	it('A fresh window holds one Strongly Aligned Base', () => {
+		const doc = starterDocument(BASE, 'baseStronglyAligned')
+		expect(doc.shapes).toEqual([
+			{
+				id: 'baseStronglyAligned-0',
+				kind: 'baseStronglyAligned',
+				x: 0,
+				y: 0,
+				w: BASE.w,
+				h: BASE.h,
+			},
+		])
 		expect(doc.shapes[0]).not.toHaveProperty('parent')
 		expect(doc.shapes[0]).not.toHaveProperty('text')
 	})
 
 	it('issues the next id after the starting Base', () => {
-		expect(starterDocument(BASE).nextId).toBe(1)
+		expect(starterDocument(BASE, 'baseStronglyAligned').nextId).toBe(1)
 	})
 
 	it('takes the size of its kind, not a copy of it', () => {
-		const doc = starterDocument({ w: 300, h: 200 })
+		const doc = starterDocument({ w: 300, h: 200 }, 'baseStronglyAligned')
 		expect(doc.shapes[0]).toMatchObject({ w: 300, h: 200 })
 	})
 })

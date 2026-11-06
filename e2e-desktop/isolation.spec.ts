@@ -9,7 +9,6 @@ import { stubOpenExternal } from './helpers/external'
 /** The functions the preload hands the page (`window.ttufx`): those of the host adapter, nothing else. */
 const API = [
 	'initialFile',
-	'locale',
 	'newWindow',
 	// The menu commands that have no key (change `language-menu`, design D1).
 	'onCommand',
@@ -96,7 +95,7 @@ test.describe('The page is isolated from the system', () => {
 					written,
 					again,
 					opened,
-					locale: api.locale(),
+					exposed: Object.keys(api).sort(),
 				}
 			})
 			const everything = JSON.stringify(seen)
@@ -110,6 +109,8 @@ test.describe('The page is isolated from the system', () => {
 			expect(seen.again).toEqual({ name: 'saved.ttufx' })
 			expect(await dialogs.counts()).toEqual({ open: 1, save: 1 })
 			expect(seen.opened).toBe('opened')
+			// The host locale chooses nothing, so the page is not even told it (spec `i18n`).
+			expect(seen.exposed).not.toContain('locale')
 		} finally {
 			await app.close()
 			await dialogs.dispose()

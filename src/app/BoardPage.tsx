@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { DocumentProperties, ShapeDef, Stage } from '../core-pkg/board'
 import type { HostAdapter } from '../host'
-import { detectLanguage, type Key, type Language, translate } from '../i18n'
+import { DEFAULT_LANGUAGE, type Key, type Language, translate } from '../i18n'
 import { AvatarToolbar } from './AvatarToolbar'
 import { BadgeToolbar } from './BadgeToolbar'
 import { BaseToolbar } from './BaseToolbar'
@@ -32,7 +32,7 @@ import { PostItToolbar } from './PostItToolbar'
 import { PropertiesDialog } from './properties/PropertiesDialog'
 import { ShapeToolbar } from './ShapeToolbar'
 import { StarToolbar } from './StarToolbar'
-import { starterDocument } from './starter'
+import { STARTER_KIND, starterDocument } from './starter'
 import { TeamToolbar } from './TeamToolbar'
 import { Toolbar } from './Toolbar'
 import type { TextCodec } from './text/layout'
@@ -76,9 +76,9 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	// The zoom of the camera, published by the gateway: the controls keep no copy of the camera.
 	const [zoom, setZoom] = useState(1)
 	// The language of the window is published by the gateway (spec `i18n`, design D3): it follows
-	// the document, and the host locale for a document that records none. The initial value is the
-	// host's, because the page renders before the board is loaded.
-	const [language, setLanguage] = useState<Language>(() => detectLanguage(host.locale()))
+	// the document, and is English for a document that records none. The initial value is English,
+	// because the page renders before the board is loaded.
+	const [language, setLanguage] = useState<Language>(DEFAULT_LANGUAGE)
 	const t = (key: Key) => translate(language, key)
 	// The Help dialog is page state too (change `help-dialog`, design D2 and D9): it never reaches
 	// the gateway, the document or the history.
@@ -273,9 +273,10 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 			if (file) c.openInitial(file)
 			else if (isE2E() && !isStarterRequested()) c.seed({ shapes: [] })
 			else {
-				const base = c.definitions.find((d) => d.key === 'base')
+				// The starting Base is a Strongly Aligned Base, at the default size of its own row.
+				const base = c.definitions.find((d) => d.key === STARTER_KIND)
 				if (base) {
-					c.seed(starterDocument(base.defaultSize))
+					c.seed(starterDocument(base.defaultSize, STARTER_KIND))
 					c.startBoard(base.defaultSize)
 				}
 			}

@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
+import type { Document } from '../src/core-pkg/board'
 import { dictionaries, type Key } from '../src/i18n'
 import {
 	addCard,
@@ -40,6 +41,8 @@ import {
 	openBehaviorPanel,
 	openCards,
 	openEditor,
+	openEditorFor,
+	openEditorInFrench,
 	openExport,
 	openFile,
 	openFileRefused,
@@ -117,19 +120,28 @@ async function expectLabels(page: Page, labels: typeof FRENCH): Promise<void> {
 	expect(await name(page, 'palette-postIt')).toBe(labels.postIt)
 }
 
-test.describe('The interface speaks French or English', () => {
+test.describe('The interface speaks English unless the document records French', () => {
 	test.describe('with a French locale', () => {
 		test.use({ locale: 'fr-CA' })
 
-		test('A French locale starts in French', async ({ page }) => {
+		test('A French locale starts in English', async ({ page }) => {
 			await openEditor(page)
-			await expectLabels(page, FRENCH)
-			await expect(page.locator('html')).toHaveAttribute('lang', 'fr')
+			await expectLabels(page, ENGLISH)
+			await expect(page.locator('html')).toHaveAttribute('lang', 'en')
 			expect((await readDocument(page)).language).toBeUndefined()
 		})
 
-		test('Messages follow the language', async ({ page }) => {
+		test('A French locale does not hide the choice of French', async ({ page }) => {
 			await openEditor(page)
+			await expectLabels(page, ENGLISH)
+			await chooseLanguage(page, 'fr')
+			await expectLabels(page, FRENCH)
+			await expect(page.locator('html')).toHaveAttribute('lang', 'fr')
+			expect((await readDocument(page)).language).toBe('fr')
+		})
+
+		test('Messages follow the language', async ({ page }) => {
+			await openEditorInFrench(page)
 			await openFileRefused(page, buildTtufx({ omit: ['document.json'] }))
 			await expect(page.getByRole('alert')).toContainText('pas un document valide')
 			await chooseLanguage(page, 'en')
@@ -140,7 +152,7 @@ test.describe('The interface speaks French or English', () => {
 		})
 
 		test('Messages follow the language for a blocked window', async ({ page }) => {
-			await openEditor(page)
+			await openEditorInFrench(page)
 			await page.evaluate(() => {
 				window.open = () => null
 			})
@@ -219,17 +231,26 @@ test.describe('The interface speaks French or English', () => {
 })
 
 // The scenarios of the same requirement that open a file: a second block, for its own locales.
-test.describe('The interface speaks French or English', () => {
+test.describe('The interface speaks English unless the document records French', () => {
 	test.describe('with a French locale', () => {
 		test.use({ locale: 'fr-FR' })
 
-		test('A file without a language follows the host locale', async ({ page }) => {
+		test('A French file keeps French', async ({ page }) => {
+			await openEditor(page)
+			await seed(page, { shapes: [] })
+			const opened = await openFile(page, buildTtufx({ document: { shapes: [], language: 'fr' } }))
+			await expect(opened.locator('html')).toHaveAttribute('lang', 'fr')
+			expect(await name(opened, 'open-button')).toBe('Ouvrir')
+			expect((await readDocument(opened)).language).toBe('fr')
+		})
+
+		test('A file without a language opens in English', async ({ page }) => {
 			await openEditor(page)
 			await seed(page, { shapes: [] })
 			const opened = await openFile(page, buildTtufx({ document: { shapes: [] } }))
-			await expect(opened.locator('html')).toHaveAttribute('lang', 'fr')
-			expect(await name(opened, 'open-button')).toBe('Ouvrir')
-			// The document still records nothing: it follows the host wherever it opens.
+			await expect(opened.locator('html')).toHaveAttribute('lang', 'en')
+			expect(await name(opened, 'open-button')).toBe('Open')
+			// The document still records nothing: it reads as English wherever it opens.
 			expect((await readDocument(opened)).language).toBeUndefined()
 		})
 	})
@@ -260,14 +281,14 @@ test.describe('unFIX terms are not translated', () => {
 	test.use({ locale: 'fr-FR' })
 
 	test('Base and Turf keep their names', async ({ page }) => {
-		await openEditor(page)
+		await openEditorInFrench(page)
 		expect(await name(page, 'palette-baseStronglyAligned')).toContain('Base')
 		expect(await name(page, 'palette-turfTeamOfTeams')).toContain('Turf')
 		expect(await name(page, 'palette-turfTeamOfTeams')).toBe('Turf Team of Teams')
 	})
 
 	test('The Turf type names keep the term', async ({ page }) => {
-		await openEditor(page)
+		await openEditorInFrench(page)
 		await seed(page, {
 			shapes: [{ id: 'T', kind: 'turfTeamOfTeams', x: 300, y: 200, w: 393, h: 112 }],
 		})
@@ -284,14 +305,14 @@ test.describe('unFIX terms are not translated', () => {
 	})
 
 	test('Crew keeps its name inside a translated phrase', async ({ page }) => {
-		await openEditor(page)
+		await openEditorInFrench(page)
 		const label = (await name(page, 'palette-crewGovernance')) ?? ''
 		expect(label).toContain('Crew')
 		expect(label).not.toBe('Governance Crew')
 	})
 
 	test('Forum keeps its name', async ({ page }) => {
-		await openEditor(page)
+		await openEditorInFrench(page)
 		expect(await name(page, 'palette-forumRegional')).toContain('Forum')
 	})
 
@@ -300,7 +321,7 @@ test.describe('unFIX terms are not translated', () => {
 			test.use({ locale })
 
 			test('Every kind has a different name', async ({ page }) => {
-				await openEditor(page)
+				await openEditorFor(page, locale)
 				const names = await page
 					.getByTestId('palette')
 					.locator(
@@ -323,11 +344,11 @@ test.describe('unFIX terms are not translated', () => {
 
 test.describe('The document holds no interface text', () => {
 	test('A document does not know its language', async ({ browser }) => {
-		const documents = []
+		const documents: Document[] = []
 		for (const locale of ['fr-FR', 'en-US']) {
 			const context = await browser.newContext({ locale })
 			const page = await context.newPage()
-			await openEditor(page)
+			await openEditorFor(page, locale)
 			await seed(page, { shapes: [] })
 			await createShape(page, 'baseStronglyAligned', { x: 400, y: 350 })
 			await createShape(page, 'crewBar', { x: 400, y: 350 })
@@ -335,7 +356,10 @@ test.describe('The document holds no interface text', () => {
 			documents.push(await readDocument(page))
 			await context.close()
 		}
-		expect(documents[0]).toEqual(documents[1])
+		// The French user chose French, which the document records; nothing else differs.
+		expect(withoutLanguage(documents[0] as Document)).toEqual(
+			withoutLanguage(documents[1] as Document),
+		)
 		expect(JSON.stringify(documents[0])).not.toMatch(/Crew bar|Barre/)
 	})
 })
@@ -346,7 +370,7 @@ test.describe('The text controls are translated', () => {
 	/** Opens a post-it holding `text` and selects all of it. */
 	async function openSelected(page: Page, text: string): Promise<void> {
 		await installHostCommands(page)
-		await openEditor(page)
+		await openEditorInFrench(page)
 		await seed(page, { shapes: [postIt('P', 100, 100, 200, 200, text)] })
 		await click(page, { x: 200, y: 200 })
 		await page.keyboard.press('Enter')
@@ -372,7 +396,7 @@ test.describe('The text controls are translated', () => {
 
 	test('Switching while editing keeps the edit', async ({ page }) => {
 		await installHostCommands(page)
-		await openEditor(page)
+		await openEditorInFrench(page)
 		await seed(page, { shapes: [postIt('P', 100, 100)] })
 		await click(page, { x: 200, y: 200 })
 		await page.keyboard.press('Enter')
@@ -387,19 +411,19 @@ test.describe('The text controls are translated', () => {
 		await expect(page.getByTestId('text-toolbar')).toHaveAccessibleName('Text formatting')
 		const after = await readDocument(page)
 		// The edit and the document survive; only the language it records is new.
-		expect(withoutLanguage(after)).toEqual(before)
+		expect(withoutLanguage(after)).toEqual(withoutLanguage(before))
 		expect(after.language).toBe('en')
 	})
 
 	test('The post-it keeps its name', async ({ page }) => {
-		await openEditor(page)
+		await openEditorInFrench(page)
 		expect(await name(page, 'palette-postIt')).toBe('Post-it')
 		await chooseLanguage(page, 'en')
 		expect(await name(page, 'palette-postIt')).toBe('Post-it')
 	})
 
 	test('The text is not translated', async ({ page }) => {
-		await openEditor(page)
+		await openEditorInFrench(page)
 		await seed(page, { shapes: [postIt('P', 100, 100, 200, 200, 'Bonjour')] })
 		await chooseLanguage(page, 'en')
 		expect((await readShape(page, 'P')).text).toBe('Bonjour')
@@ -488,7 +512,7 @@ test.describe('The Base toolbar names are translated', () => {
 		test.use({ locale: 'fr-FR' })
 
 		test('The Base toolbar follows the language', async ({ page }) => {
-			await openEditor(page)
+			await openEditorInFrench(page)
 			await selectStrongBase(page)
 			expect(await typeNames(page)).toEqual(BASE_TYPE_NAMES_FR)
 			expect(await fillNames(page)).toEqual(BASE_FILL_NAMES_FR)
@@ -559,7 +583,7 @@ test.describe('The Base toolbar names are translated', () => {
 		for (const locale of ['fr-FR', 'en-US']) {
 			const context = await browser.newContext({ locale })
 			const page = await context.newPage()
-			await openEditor(page)
+			await openEditorFor(page, locale)
 			await selectStrongBase(page)
 			await openFillPalette(page)
 			await page.getByTestId('base-fill-bfbfbf').click()
@@ -567,7 +591,10 @@ test.describe('The Base toolbar names are translated', () => {
 			await context.close()
 		}
 		expect((documents[0] as { shapes: { fill?: string }[] }).shapes[0]?.fill).toBe('#bfbfbf')
-		expect(documents[0]).toEqual(documents[1])
+		// The French user chose French, which the document records; nothing else differs.
+		expect(withoutLanguage(documents[0] as Document)).toEqual(
+			withoutLanguage(documents[1] as Document),
+		)
 	})
 })
 
@@ -644,7 +671,7 @@ test.describe('The fill button and the secondary palettes are named in both lang
 		await expect(panel).toBeVisible()
 		expect(await panel.getAttribute('aria-label')).toBe('Fill')
 		const after = await readDocument(page)
-		expect(withoutLanguage(after)).toEqual(before)
+		expect(withoutLanguage(after)).toEqual(withoutLanguage(before))
 		expect(after.language).toBe('en')
 	})
 })
@@ -655,7 +682,7 @@ test.describe('The free text is named in both languages', () => {
 	const tile = (page: Page) => page.getByTestId('palette-text')
 
 	test('The Text tile follows the language', async ({ page }) => {
-		await openEditor(page)
+		await openEditorInFrench(page)
 		expect(await name(page, 'palette-text')).toBe('Texte')
 		await tile(page).hover()
 		await expect(page.getByRole('tooltip')).toHaveText('Texte')
@@ -666,7 +693,7 @@ test.describe('The free text is named in both languages', () => {
 	})
 
 	test('The family of the free text is named Notes', async ({ page }) => {
-		await openEditor(page)
+		await openEditorInFrench(page)
 		// The group is called Facilitation tools since the order of the palette changed (issue #127).
 		expect(await name(page, 'palette-group-facilitation')).toBe('Outils de facilitation')
 		await chooseLanguage(page, 'en')
@@ -675,7 +702,7 @@ test.describe('The free text is named in both languages', () => {
 
 	test('Switching the language keeps a free text open', async ({ page }) => {
 		await installHostCommands(page)
-		await openEditor(page)
+		await openEditorInFrench(page)
 		await seed(page, { shapes: [freeText('T', 100, 100, { text: 'Plan' })] })
 		await click(page, { x: 200, y: 110 })
 		await page.keyboard.press('Enter')
@@ -687,7 +714,7 @@ test.describe('The free text is named in both languages', () => {
 	})
 
 	test('The text of a free text is not translated', async ({ page }) => {
-		await openEditor(page)
+		await openEditorInFrench(page)
 		await seed(page, { shapes: [freeText('T', 100, 100, { text: 'Bonjour' })] })
 		await chooseLanguage(page, 'en')
 		expect((await readShape(page, 'T')).text).toBe('Bonjour')
@@ -746,7 +773,7 @@ test.describe('The shape toolbar and the disc colors are named in both languages
 		test.use({ locale: 'fr-FR' })
 
 		test('The icon color button follows the language', async ({ page }) => {
-			await openEditor(page)
+			await openEditorInFrench(page)
 			await seed(page, {
 				shapes: [{ id: 'C', kind: 'crewBar', x: 300, y: 200, w: 300, h: 44 }],
 			})
@@ -807,7 +834,7 @@ test.describe('The shape toolbar and the disc colors are named in both languages
 		for (const locale of ['fr-FR', 'en-US']) {
 			const context = await browser.newContext({ locale })
 			const page = await context.newPage()
-			await openEditor(page)
+			await openEditorFor(page, locale)
 			await openTurfPalette(page)
 			await page.getByTestId('color-7a487c').click()
 			documents.push(await readDocument(page))
@@ -816,7 +843,10 @@ test.describe('The shape toolbar and the disc colors are named in both languages
 		expect((documents[0] as { shapes: { iconFill?: string }[] }).shapes[0]?.iconFill).toBe(
 			'#7a487c',
 		)
-		expect(documents[0]).toEqual(documents[1])
+		// The French user chose French, which the document records; nothing else differs.
+		expect(withoutLanguage(documents[0] as Document)).toEqual(
+			withoutLanguage(documents[1] as Document),
+		)
 	})
 })
 
@@ -1020,14 +1050,17 @@ test.describe('The Turf types, the palette groups and the Turf toolbar are named
 		for (const locale of ['fr-FR', 'en-US']) {
 			const context = await browser.newContext({ locale })
 			const page = await context.newPage()
-			await openEditor(page)
+			await openEditorFor(page, locale)
 			await selectTurf(page)
 			await page.getByTestId('turf-kind-turfHouse').click()
 			documents.push(await readDocument(page))
 			await context.close()
 		}
 		expect((documents[0] as { shapes: { kind: string }[] }).shapes[0]?.kind).toBe('turfHouse')
-		expect(documents[0]).toEqual(documents[1])
+		// The French user chose French, which the document records; nothing else differs.
+		expect(withoutLanguage(documents[0] as Document)).toEqual(
+			withoutLanguage(documents[1] as Document),
+		)
 	})
 })
 
@@ -1118,14 +1151,17 @@ test.describe('The Investment Horizon stars and the Annotations group are named 
 		for (const locale of ['fr-FR', 'en-US']) {
 			const context = await browser.newContext({ locale })
 			const page = await context.newPage()
-			await openEditor(page)
+			await openEditorFor(page, locale)
 			await selectStar(page)
 			await page.getByTestId('star-type-starExtension').click()
 			documents.push(await readDocument(page))
 			await context.close()
 		}
 		expect((documents[0] as { shapes: { kind: string }[] }).shapes[0]?.kind).toBe('starExtension')
-		expect(documents[0]).toEqual(documents[1])
+		// The French user chose French, which the document records; nothing else differs.
+		expect(withoutLanguage(documents[0] as Document)).toEqual(
+			withoutLanguage(documents[1] as Document),
+		)
 	})
 })
 
@@ -1216,14 +1252,17 @@ test.describe('The teaming options are named in both languages', () => {
 		for (const locale of ['fr-FR', 'en-US']) {
 			const context = await browser.newContext({ locale })
 			const page = await context.newPage()
-			await openEditor(page)
+			await openEditorFor(page, locale)
 			await selectTeam(page)
 			await page.getByTestId('team-type-teamDynamic').click()
 			documents.push(await readDocument(page))
 			await context.close()
 		}
 		expect((documents[0] as { shapes: { kind: string }[] }).shapes[0]?.kind).toBe('teamDynamic')
-		expect(documents[0]).toEqual(documents[1])
+		// The French user chose French, which the document records; nothing else differs.
+		expect(withoutLanguage(documents[0] as Document)).toEqual(
+			withoutLanguage(documents[1] as Document),
+		)
 	})
 })
 
@@ -1385,7 +1424,7 @@ test.describe('The lifecycle badge and its stages are named in both languages', 
 		for (const locale of ['fr-FR', 'en-US']) {
 			const context = await browser.newContext({ locale })
 			const page = await context.newPage()
-			await openEditor(page)
+			await openEditorFor(page, locale)
 			await selectBadge(page, 1)
 			await badgeControls(page).input.click()
 			await badgeControls(page).input.fill('5')
@@ -1394,7 +1433,10 @@ test.describe('The lifecycle badge and its stages are named in both languages', 
 			await context.close()
 		}
 		expect((documents[0] as { shapes: { number: number }[] }).shapes[0]?.number).toBe(5)
-		expect(documents[0]).toEqual(documents[1])
+		// The French user chose French, which the document records; nothing else differs.
+		expect(withoutLanguage(documents[0] as Document)).toEqual(
+			withoutLanguage(documents[1] as Document),
+		)
 	})
 })
 
@@ -1443,7 +1485,7 @@ test.describe('The Help dialog is translated', () => {
 	test.use({ locale: 'fr-FR' })
 
 	test('The dialog follows the language', async ({ page }) => {
-		await openEditor(page)
+		await openEditorInFrench(page)
 		await openHelp(page)
 		await expect(dialog(page)).toHaveAccessibleName('Aide')
 		await expect(shortcutsTab(page)).toHaveText('Raccourcis')
@@ -1459,7 +1501,7 @@ test.describe('The Help dialog is translated', () => {
 	})
 
 	test('The group headings follow the language', async ({ page }) => {
-		await openEditor(page)
+		await openEditorInFrench(page)
 		await openHelp(page)
 		const headings = page.getByTestId('help-panel-shortcuts').locator('section h3')
 		await expect(headings).toHaveText([
@@ -1486,7 +1528,7 @@ test.describe('The Help dialog is translated', () => {
 	})
 
 	test('The Help button is named in both languages', async ({ page }) => {
-		await openEditor(page)
+		await openEditorInFrench(page)
 		await expect(helpButton(page)).toHaveAttribute('aria-label', 'Aide')
 		await helpButton(page).hover()
 		await expect(page.getByRole('tooltip')).toHaveText('Aide')
@@ -1508,7 +1550,7 @@ test.describe('The Help dialog is translated', () => {
 			expect(new Set(rows).size).toBe(rows.length)
 			return rows
 		}
-		await openEditor(page)
+		await openEditorInFrench(page)
 		await openHelp(page)
 		const french = await read()
 		await closeHelp(page)
@@ -1539,7 +1581,7 @@ test.describe('The Help dialog is translated', () => {
 			const version = (await page.getByTestId('help-version').textContent()) ?? ''
 			return { labels, credits, version }
 		}
-		await openEditor(page)
+		await openEditorInFrench(page)
 		await openHelp(page)
 		const french = await read()
 		expect(french.labels).toEqual(['Source', 'Licence'])
@@ -1562,7 +1604,7 @@ test.describe('The Properties command and its dialog are translated', () => {
 	test.use({ locale: 'fr-FR' })
 
 	test('The Properties dialog follows the language', async ({ page }) => {
-		await openEditor(page)
+		await openEditorInFrench(page)
 		await openProperties(page)
 		await expect(dialog(page)).toHaveAccessibleName('Propriétés')
 		await expect(page.getByLabel('Titre', { exact: true })).toHaveCount(1)
@@ -1581,7 +1623,7 @@ test.describe('The Properties command and its dialog are translated', () => {
 	})
 
 	test('The Properties button is named in both languages', async ({ page }) => {
-		await openEditor(page)
+		await openEditorInFrench(page)
 		await expect(propertiesButton(page)).toHaveAttribute('aria-label', 'Propriétés')
 		await propertiesButton(page).hover()
 		await expect(page.getByRole('tooltip')).toHaveText('Propriétés')
@@ -1592,7 +1634,7 @@ test.describe('The Properties command and its dialog are translated', () => {
 	})
 
 	test('The description toolbar follows the language', async ({ page }) => {
-		await openEditor(page)
+		await openEditorInFrench(page)
 		const toolbar = (p: Page) => p.getByTestId('properties-toolbar')
 		const names = (p: Page) =>
 			toolbar(p)
@@ -1632,7 +1674,7 @@ test.describe('The Properties command and its dialog are translated', () => {
 	})
 
 	test('A property is not translated', async ({ page }) => {
-		await openEditor(page)
+		await openEditorInFrench(page)
 		await setProperties(page, { title: 'Réunion', author: 'Alice', description: 'Bonjour' })
 		await chooseLanguage(page, 'en')
 		await openProperties(page)
@@ -1647,7 +1689,7 @@ test.describe('The Save As button is named in both languages', () => {
 		test.use({ locale: 'fr-FR' })
 
 		test('The Save As button is named in French', async ({ page }) => {
-			await openEditor(page)
+			await openEditorInFrench(page)
 			await expect(page.getByTestId('save-as-button')).toHaveAttribute(
 				'aria-label',
 				'Enregistrer sous',
@@ -1656,16 +1698,16 @@ test.describe('The Save As button is named in both languages', () => {
 				page.getByRole('button', { name: 'Enregistrer sous', exact: true }),
 			).toBeVisible()
 		})
-	})
-
-	test.describe('with an English locale', () => {
-		test.use({ locale: 'en-US' })
 
 		test('The Save As button is named in English', async ({ page }) => {
 			await openEditor(page)
 			await expect(page.getByTestId('save-as-button')).toHaveAttribute('aria-label', 'Save As')
 			await expect(page.getByRole('button', { name: 'Save As', exact: true })).toBeVisible()
 		})
+	})
+
+	test.describe('with an English locale', () => {
+		test.use({ locale: 'en-US' })
 
 		test('Switching changes the name of the Save As button at once', async ({ page }) => {
 			await openEditor(page)
@@ -1832,18 +1874,18 @@ test.describe('The export is named in both languages', () => {
 		test.use({ locale: 'fr-FR' })
 
 		test('The Export button is named in French', async ({ page }) => {
-			await openEditor(page)
+			await openEditorInFrench(page)
 			await expect(exportButton(page)).toHaveAttribute('aria-label', 'Exporter')
 		})
-	})
-
-	test.describe('with an English locale', () => {
-		test.use({ locale: 'en-US' })
 
 		test('The Export button is named in English', async ({ page }) => {
 			await openEditor(page)
 			await expect(exportButton(page)).toHaveAttribute('aria-label', 'Export')
 		})
+	})
+
+	test.describe('with an English locale', () => {
+		test.use({ locale: 'en-US' })
 
 		test('The empty tooltip is written in both languages', async ({ page }) => {
 			await openEditor(page)
@@ -2082,7 +2124,7 @@ test.describe('The product name is not translated', () => {
 		test.use({ locale: 'fr-FR' })
 
 		test('The name is the same in both languages', async ({ page }) => {
-			await openEditor(page)
+			await openEditorInFrench(page)
 			await expect(page).toHaveTitle(/^(• )?TimeToUnfix$/)
 			const french = await helpLines(page)
 			expect(french.credit).toBe('TimeToUnfix')
@@ -2113,7 +2155,7 @@ test.describe('The language entries are named in both languages', () => {
 		test.use({ locale: 'fr-FR' })
 
 		test('The selector is named in both languages', async ({ page }) => {
-			await openEditor(page)
+			await openEditorInFrench(page)
 			await openProperties(page)
 			await expect(propertiesLanguage(page)).toHaveAccessibleName('Langue')
 			await expect(page.getByTestId('properties-dialog')).toHaveAccessibleName('Propriétés')
@@ -2163,7 +2205,7 @@ test.describe('The behavior settings button and its panel are named in both lang
 
 	test('The settings button is named in both languages', async ({ page }) => {
 		const button = page.getByTestId('behavior-button')
-		await openEditor(page)
+		await openEditorInFrench(page)
 		await expect(button).toHaveAttribute('aria-label', 'Réglages du comportement')
 		expect(((await button.textContent()) ?? '').trim()).toBe('')
 		await button.hover()
@@ -2176,7 +2218,7 @@ test.describe('The behavior settings button and its panel are named in both lang
 
 	test('The panel is named in both languages', async ({ page }) => {
 		const panel = page.getByTestId('behavior-panel')
-		await openEditor(page)
+		await openEditorInFrench(page)
 		await openBehaviorPanel(page)
 		await expect(panel).toHaveAccessibleName('Réglages du comportement')
 		// The dialog of the language takes the focus, which folds the panel: it is unfolded again.

@@ -159,7 +159,11 @@ test.describe('A packaged build has no test hook and no developer tools', () => 
 			})
 			expect(items.length).toBeGreaterThan(0)
 			expect(items.filter((i) => i.id === 'devtools' || /devtools/i.test(i.role))).toEqual([])
-			expect(items.filter((i) => i.label === 'View')).toEqual([])
+			// The View menu exists since `language-menu` (it holds the Language submenu): it must hold
+			// no developer command of the default Electron menu.
+			expect(
+				items.filter((i) => ['reload', 'forceReload', 'toggleDevTools'].includes(i.role)),
+			).toEqual([])
 		} finally {
 			await app.close()
 		}
@@ -222,9 +226,14 @@ test.describe('The package carries the official cards', () => {
 	})
 
 	test('A French document adds a French card in the packaged app', async () => {
+		// A French host: the host chooses nothing, the user chooses Français in the Properties dialog.
 		const { app, page } = await launchPackaged({ lang: 'fr-FR' })
 		try {
 			await editorReady(page)
+			await page.getByTestId('properties-button').click()
+			await page.getByTestId('properties-language').selectOption('fr')
+			await page.getByTestId('properties-apply').click()
+			await expect(page.getByTestId('properties-dialog')).toBeHidden()
 			await page.getByTestId('palette-cards').click()
 			const thumb = page.getByTestId('card-crew-types-001')
 			await expect(thumb.locator('img')).toHaveAttribute('src', /.+/)

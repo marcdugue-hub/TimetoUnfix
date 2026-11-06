@@ -16,7 +16,7 @@ interface ("Properties" in English, "Propriétés" in French, see `i18n`). Press
 open a modal dialog named after the command, holding three fields filled with the current properties
 of the document: **Title** and **Author**, single-line text fields, and **Description**, a rich text
 field (`rich-text`), and a **Language** selector, placed between Author and Description (see "The
-Properties dialog sets the language of the document"). The dialog SHALL be the only one at a time: a second Properties command while it
+Properties dialog sets the language of a document that starts in English"). The dialog SHALL be the only one at a time: a second Properties command while it
 is open SHALL change nothing. It SHALL be closed by its Apply button, by its Cancel button and by
 Escape, and by nothing else. The focus SHALL stay inside the dialog while it is open — Tab from its
 last control SHALL reach its first one and Shift and Tab from its first SHALL reach its last — and
@@ -177,14 +177,14 @@ history, its selection or its camera.
 - **WHEN** a file whose manifest names the title "Plan 2027" is opened in the web build
 - **THEN** the title of the new page is "Plan 2027 - TimeToUnfix", and the page where the file was opened keeps its own title
 
-### Requirement: The Properties dialog sets the language of the document
+### Requirement: The Properties dialog sets the language of a document that starts in English
 
 The Properties dialog SHALL hold a **Language** selector that offers exactly two choices, **English**
 and **Français**, each written in its own language whatever the language of the interface, and
 that changes the language of the document, so that the web build, which has no native menu, keeps a
 way to change it (see `i18n`). When the dialog opens, the selector SHALL show the language of the
-window: the language that the document records and, when it records none, the language that the
-locale of the host gives. Apply SHALL write the language that the selector holds into the document
+window: the language that the document records and, when it records none, English (the locale of
+the host chooses nothing). Apply SHALL write the language that the selector holds into the document
 only when it differs from the one that the selector showed at opening, with the same effect as the
 Language submenu of the View menu (see `desktop-shell`) and the same field of the document
 (`document-file`): the interface, the legend, the menu of the shell and the dialogs of the shell are
@@ -205,9 +205,9 @@ with an accessible name of its own and SHALL be reachable and operable with the 
 - **WHEN** a window opens a file whose document records French on a host whose locale is English, and the user presses the Properties button
 - **THEN** the selector shows "Français"
 
-#### Scenario: A window without a language shows the host language
+#### Scenario: A window without a language shows English
 - **WHEN** the board is opened on a new document with a French locale and the user presses the Properties button
-- **THEN** the selector shows "Français" and the document records no language
+- **THEN** the selector shows "English" and the document records no language
 
 #### Scenario: Apply with another language changes the language of the document
 - **WHEN** in the web build the interface is in English, a legend is on the board, and the user chooses "Français" in the selector and presses Apply

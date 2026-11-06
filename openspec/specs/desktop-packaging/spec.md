@@ -130,7 +130,7 @@ The system SHALL ship the 161 official card pictures of `assets/cards/` (82 Engl
 - **THEN** every request of the page for a card file was for the application protocol, and the page reports no loading error
 
 #### Scenario: A French document adds a French card in the packaged app
-- **WHEN** the packaged app is started with a French locale, and the user adds the first card of the Crew Types deck
+- **WHEN** the packaged app is started, the user chooses Français in the Language selector of the Properties dialog, and adds the first card of the Crew Types deck
 - **THEN** the card shows the French picture and a French banner
 
 #### Scenario: The cards are not loaded at start

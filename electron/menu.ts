@@ -51,9 +51,8 @@ function chooseLanguage(language: MenuLanguage, from?: ClickedWindow): void {
 	refreshMenu(undefined, { rebuild: true })
 }
 
-/** The windows' memory, the locale the menu falls back to, and the recent files; set at ready. */
+/** The windows' memory and the recent files; set at ready. */
 let windows: Windows | undefined
-let hostLocale = 'en'
 let recents: RecentMenu | undefined
 /** A window opened for no document: what New does when the application has no window. */
 let openBlankWindow: (() => void) | undefined
@@ -76,14 +75,13 @@ export function installMenu(
 	windows = registry
 	recents = recentMenu
 	openBlankWindow = openWindow
-	hostLocale = app.getLocale()
 	installed = null
 	refreshMenu(undefined, { rebuild: true })
 }
 
 /**
  * Rebuilds the application menu in the language of the document of `win`, of the focused window
- * when none is given, or of the host when that document records none. Rebuilding is data: one
+ * when none is given, or English when that document records none (or when there is no window). Rebuilding is data: one
  * pure template and `setApplicationMenu` — no window, no document, no IPC to the page, no file. It
  * returns early when the language it would install is the one already there, so a focus change
  * between two windows of one language rebuilds nothing; `rebuild` bypasses that shortcut for a
@@ -92,7 +90,7 @@ export function installMenu(
 export function refreshMenu(win?: BrowserWindow, options: { rebuild?: boolean } = {}): void {
 	if (!windows) return
 	const target = win ?? BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
-	const language = menuLanguage(hostLocale, target && windows.languageOf(target.webContents))
+	const language = menuLanguage(target && windows.languageOf(target.webContents))
 	if (!options.rebuild && language === installed) return
 	installed = language
 	Menu.setApplicationMenu(

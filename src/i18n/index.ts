@@ -13,10 +13,8 @@ export const LANGUAGES: readonly { code: Language; name: string }[] = [
 	{ code: 'fr', name: 'Français' },
 ]
 
-/** French for a French locale whatever the region (`fr`, `fr-CA`), English for anything else. */
-export function detectLanguage(locale: string): Language {
-	return /^fr(-|$)/i.test(locale) ? 'fr' : 'en'
-}
+/** The language of a document that records none, whatever the system language (spec `i18n`). */
+export const DEFAULT_LANGUAGE: Language = 'en'
 
 /** The two codes a document records; anything else is not a language (spec `document-file`). */
 export function isLanguage(value: unknown): value is Language {

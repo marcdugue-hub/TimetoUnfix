@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect } from '@playwright/test'
+import { openEditor, rememberLanguage } from './editor'
 import { modifier } from './gestures'
 
 /**
@@ -88,4 +89,17 @@ export async function chooseLanguage(page: Page, code: 'en' | 'fr'): Promise<voi
 	await openProperties(page)
 	await propertiesLanguage(page).selectOption(code)
 	await applyProperties(page)
+	rememberLanguage(page, code)
+}
+
+/** Opens the editor and puts the document in French: the language is chosen, never inherited. */
+export async function openEditorInFrench(page: Page, query = ''): Promise<void> {
+	await openEditor(page, query)
+	await chooseLanguage(page, 'fr')
+}
+
+/** Opens the editor as a user of a system in `locale` does: the locale chooses nothing, French is chosen. */
+export async function openEditorFor(page: Page, locale: string, query = ''): Promise<void> {
+	if (/^fr(-|$)/i.test(locale)) await openEditorInFrench(page, query)
+	else await openEditor(page, query)
 }

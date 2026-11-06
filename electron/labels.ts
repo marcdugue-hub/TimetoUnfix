@@ -1,8 +1,8 @@
 /**
  * The words of the application menu, in the two languages of the page. The tables are repeated
  * from the page's dictionaries on purpose: `electron/` never imports `src/` (`src/layering.test.ts`)
- * and the menu is the shell's, not the page's. The rule that picks a table is the page's rule
- * (`detectLanguage`): French for `fr` and `fr-*`, English otherwise.
+ * and the menu is the shell's, not the page's. The rule that picks a table is the page's rule:
+ * French for a document that records French, English otherwise (`menuLanguage`).
  */
 export interface MenuLabels {
 	about: string
@@ -150,38 +150,13 @@ export const LABELS: Record<'en' | 'fr', MenuLabels> = {
 /** The two languages of the application menu: the same two codes as the page (`src/i18n/`). */
 export type MenuLanguage = 'en' | 'fr'
 
-/** The menu's words for a locale: French for `fr` and `fr-*`, English for anything else. */
-export function labelsFor(locale: string): MenuLabels {
-	return LABELS[languageFor(locale)]
-}
-
 /**
- * The rule that picks a language, the page's rule (`detectLanguage`): French for `fr` and
- * `fr-*`, English otherwise.
+ * The language of the application menu and of the dialogs of the shell (spec `desktop-shell`,
+ * "The menu follows the language of the document of the focused window, English by default"): the
+ * language that the document of the focused window records when it is French, English otherwise.
+ * A document that records none, a value that is not one of the two codes, and the application with
+ * no window (`null`, macOS) are English, whatever the locale of the host.
  */
-export function languageFor(locale: string): MenuLanguage {
-	return /^fr(-|$)/i.test(locale) ? 'fr' : 'en'
-}
-
-/**
- * The language of the application menu (spec `desktop-shell`, "The menu follows the language of
- * the document of the focused window"): the language that the document of the focused window
- * records when it records one, and the locale of the host otherwise. A value that is not one of
- * the two codes is not a language.
- */
-export function menuLanguage(
-	hostLocale: string,
-	documentLanguage: string | null | undefined,
-): MenuLanguage {
-	if (documentLanguage === 'en' || documentLanguage === 'fr') return documentLanguage
-	return languageFor(hostLocale)
-}
-
-/** A BCP 47 language tag, short and plain; anything else is `en`. */
-export function localeTag(value: unknown): string {
-	return typeof value === 'string' &&
-		value.length <= 35 &&
-		/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,4}$/.test(value)
-		? value
-		: 'en'
+export function menuLanguage(documentLanguage: string | null | undefined): MenuLanguage {
+	return documentLanguage === 'fr' ? 'fr' : 'en'
 }

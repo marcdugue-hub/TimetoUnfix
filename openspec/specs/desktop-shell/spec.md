@@ -125,7 +125,7 @@ The system SHALL put a New command at the top of the File menu of the desktop ap
 #### Scenario: New from the File menu opens a window
 
 - **WHEN** in the desktop app the user chooses New in the File menu
-- **THEN** a second application window opens on exactly one Fully Integrated Base, no native dialog is shown, and the first window still shows its own document
+- **THEN** a second application window opens on exactly one Strongly Aligned Base, no native dialog is shown, and the first window still shows its own document
 
 #### Scenario: The File menu shows the accelerator of New
 
@@ -134,7 +134,7 @@ The system SHALL put a New command at the top of the File menu of the desktop ap
 
 #### Scenario: The French File menu names New
 
-- **WHEN** the application starts on a host whose locale is French
+- **WHEN** the application starts on a host whose locale is French and the user chooses Français in the Language submenu of the View menu
 - **THEN** the first entry of the File menu is written "Nouveau"
 
 ### Requirement: Windows are real windows that know their file
@@ -166,7 +166,7 @@ window title"); a window is named after its file until its page gives it a title
 
 #### Scenario: A window opened without a document starts on the starting board
 - **WHEN** the application starts normally, with no document and no test hook
-- **THEN** the window holds the starting document of `starter-board`, one Fully Integrated Base, and its title is the name of the application
+- **THEN** the window holds the starting document of `starter-board`, one Strongly Aligned Base, and its title is the name of the application
 
 #### Scenario: The title names the file
 - **WHEN** a file named `plan.ttufx` is opened, and then saved as `other.ttufx`
@@ -184,55 +184,9 @@ The system SHALL open an address that a text holds in the system's own applicati
 - **WHEN** the page asks the shell to open an address with the scheme `file`, `javascript`, `ftp` or an unknown one
 - **THEN** nothing is opened
 
-### Requirement: The menu follows the language of the document of the focused window
-
-The page SHALL tell the shell the language that the document of its window records, or nothing when
-the document records none, through one function of the host adapter, and the shell SHALL remember it
-for the window that asked, as it remembers the title of that document. The application menu SHALL be
-written in the language that the document of the focused window records, and in the language of the
-host when that window records none, with the two tables of `electron/labels.ts` and the same rule as
-the page (`i18n`: French for a French locale, whatever the region, and English otherwise). The shell
-SHALL rebuild the menu when the focused window changes and when the document of the focused window
-changes its language, so that each window shows the menu of its own document and two windows SHALL
-show two menus in turn as the focus moves between them. When the application has no window — which
-macOS allows (see "The application outlives its windows on macOS") — the menu SHALL be written in the
-language of the host, and it SHALL be rebuilt in that language when the last window closes. A call
-whose argument is neither `null` nor one of the two codes `fr` and `en`, and a call that does not
-come from the page of the application, SHALL be ignored, as every call of the preload is
-(`electron/ipc.ts`). Rebuilding the menu SHALL open no window, change no document, add no undo step
-and read or write no file.
-
-#### Scenario: A French host gives a French menu and page
-- **WHEN** the application starts on a host whose locale is French, on a window whose document records no language
-- **THEN** the menu entries File, Edit, Open, Save, Save As, Undo, Redo and Duplicate are written in French and the controls of the page are in French
-
-#### Scenario: Another locale gives English
-- **WHEN** the application starts on a host whose locale is German, on a window whose document records no language
-- **THEN** the menu entries and the controls of the page are in English
-
-#### Scenario: Desktop: the menu follows the language of the document
-- **WHEN** in the desktop app on a host whose locale is French the user chooses English in the Language submenu of the View menu of the window
-- **THEN** the menu entries Open, Save, Save As, Undo, Redo and Duplicate are written in English, the page is in English, and no other window is opened
-
-#### Scenario: Desktop: an opened file brings its menu language
-- **WHEN** in the desktop app on a host whose locale is French the user opens a file whose document records English, and that new window has the focus
-- **THEN** the menu is written in English, and it is written in French again when the first window takes the focus back
-
-#### Scenario: Desktop: the menu of a window without a language is the host's
-- **WHEN** in the desktop app on a host whose locale is French a window shows a document that records no language
-- **THEN** the menu is written in French, and it is still in French after the user chooses French in the Language submenu of the View menu and the document records it
-
-#### Scenario: Desktop: two windows show two menus in turn
-- **WHEN** in the desktop app a window whose document records French and a window whose document records English are both open, and the focus moves from one to the other
-- **THEN** the menu is written in French while the first window has the focus and in English while the second has it, and neither document changes
-
-#### Scenario: macOS: the menu with no window speaks the host language
-- **WHEN** in the desktop app on a macOS host whose locale is French a window whose document records English closes, and it was the last window
-- **THEN** the application is still running and the menu is written in French
-
 ### Requirement: Group and Ungroup reach the board from the Edit menu
 
-The system SHALL add a Group command and an Ungroup command to the Edit menu of the desktop app, after Duplicate, with their accelerators shown and not registered, in the pattern of Undo and Redo (`electron/menu-template.ts`, with its test): the key goes to the page and the page's own handler runs, so a command has one path and never runs twice. The menu SHALL write them in French when the locale of the host is French and in English otherwise, like the other entries. Choosing one with the mouse SHALL press its key in the focused window, so that it does exactly what the shortcut does, once, and each is one undoable step of the history of the board. While a shape is open for editing, the two commands belong to its text as the keys do.
+The system SHALL add a Group command and an Ungroup command to the Edit menu of the desktop app, after Duplicate, with their accelerators shown and not registered, in the pattern of Undo and Redo (`electron/menu-template.ts`, with its test): the key goes to the page and the page's own handler runs, so a command has one path and never runs twice. The menu SHALL write them in French when the focused window records French and in English otherwise, like the other entries (see "The menu follows the language of the document of the focused window, English by default"). Choosing one with the mouse SHALL press its key in the focused window, so that it does exactly what the shortcut does, once, and each is one undoable step of the history of the board. While a shape is open for editing, the two commands belong to its text as the keys do.
 
 #### Scenario: Group and Ungroup from the Edit menu
 - **WHEN** two Crew bars are selected, the user chooses Group in the Edit menu, then chooses Ungroup
@@ -243,7 +197,7 @@ The system SHALL add a Group command and an Ungroup command to the Edit menu of 
 - **THEN** the Group item shows `CmdOrCtrl+G` and does not register its accelerator, and the Ungroup item shows `Shift+CmdOrCtrl+G` and does not register its accelerator
 
 #### Scenario: The French menu names Group and Ungroup
-- **WHEN** the application starts on a host whose locale is French
+- **WHEN** the application starts on a host whose locale is French and the user chooses Français in the Language submenu of the View menu
 - **THEN** the two Edit menu entries are written "Grouper" and "Dégrouper"
 
 #### Scenario: A group command from the menu is one undo step
@@ -266,15 +220,15 @@ The system SHALL add a Select All command to the Edit menu of the desktop app, a
 
 #### Scenario: The French Edit menu names Select All
 
-- **WHEN** the application starts on a host whose locale is French
+- **WHEN** the application starts on a host whose locale is French and the user chooses Français in the Language submenu of the View menu
 - **THEN** the entry is written "Tout sélectionner"
 
 ### Requirement: The Help menu opens the Help dialog
 
 The system SHALL give the application menu a **Help menu**, last in the menu bar on every platform,
 which holds one entry today. The entry SHALL be written "Help" in English and "Aide" in French, with
-the same rule of language as the rest of the menu: the locale of the host at start, and the menu of
-each window follows the language of its own window afterwards. Choosing the entry SHALL open the
+the same rule of language as the rest of the menu: English for a window whose document records no
+language, and the menu of each window follows the language of its own window afterwards. Choosing the entry SHALL open the
 Help dialog of `help-dialog` in the focused window, exactly as the Help button and the `?` key do,
 once: in the pattern of the other commands (`electron/menu-template.ts`, with its test) the entry
 SHALL send the `?` key to the page of the focused window, whose own handler opens the dialog, so the
@@ -295,7 +249,7 @@ add no undo step.
 
 #### Scenario: The French menu names Help
 
-- **WHEN** the application starts on a host whose locale is French
+- **WHEN** the application starts on a host whose locale is French and the user chooses Français in the Language submenu of the View menu
 - **THEN** the last menu of the bar is named "Aide" and its entry is written "Aide"
 
 #### Scenario: The dialog of the menu is one dialog
@@ -654,12 +608,12 @@ of "Closing a modified window asks" already protects.
 #### Scenario: macOS: a Dock click opens a blank window
 
 - **WHEN** the desktop app on macOS has no window and the system activates the application
-- **THEN** one window opens, on the starting board or blank under the test hook, and its title is the name of the application
+- **THEN** one window opens, on the starting board (exactly one Strongly Aligned Base, in view) or blank under the test hook, and its title is the name of the application
 
 #### Scenario: macOS: New works with no window
 
 - **WHEN** the desktop app on macOS has no window and the user chooses New in the File menu
-- **THEN** one window opens on exactly one Fully Integrated Base, and no native dialog is shown
+- **THEN** one window opens on exactly one Strongly Aligned Base, and no native dialog is shown
 
 #### Scenario: macOS: a recent file opens with no window
 
@@ -796,7 +750,7 @@ The system SHALL put an **Export** command in the File menu of the desktop app, 
 - **THEN** the item that follows Save As in the File menu is Export, it shows `CmdOrCtrl+Shift+X`, and it does not register its accelerator
 
 #### Scenario: The French File menu names Export
-- **WHEN** the application starts on a host whose locale is French
+- **WHEN** the application starts on a host whose locale is French and the user chooses Français in the Language submenu of the View menu
 - **THEN** the entry of the File menu is written "Exporter"
 
 #### Scenario: The menu entry opens one dialog
@@ -872,14 +826,14 @@ id. The word "unFIX" SHALL stay in every place where it names the organization m
 The system SHALL give the application menu a **View menu**, between the Edit menu and the Window
 menu, in every build, packaged or not. It SHALL be written "View" in English and "Affichage" in
 French, with the same rule of language as the rest of the menu (see "The menu follows the language
-of the document of the focused window"). Its first entry SHALL be a **Language** submenu, written
+of the document of the focused window, English by default"). Its first entry SHALL be a **Language** submenu, written
 "Language" in English and "Langue" in French, holding two radio items: **English** and
 **Français**, each written in its own language whatever the language of the menu (see `i18n`). The
 checked item SHALL be the language of the window that has the focus, that is the language that its
-document records and, when it records none, the language that the locale of the host gives (see
-`i18n`), so that the menu always shows the language that the interface uses. The menu is rebuilt
+document records and, when it records none, English (see `i18n`; the locale of the host chooses
+nothing), so that the menu always shows the language that the interface uses. The menu is rebuilt
 when the focus moves between windows and when the language of the focused window changes (see "The
-menu follows the language of the document of the focused window"), so that it shows the checked
+menu follows the language of the document of the focused window, English by default"), so that it shows the checked
 item of the window the user is looking at. Choosing an item SHALL change the language of the
 document of the focused window, and of that window only, through the command channel (see "A menu
 command with no key reaches the page through a typed command channel"), with the effect that the
@@ -905,15 +859,15 @@ and SHALL be absent from a packaged one.
 
 #### Scenario: The View menu holds two radio items and checks the current one
 - **WHEN** the application starts on a host whose locale is French, on a window whose document records no language, and the Language submenu is read
-- **THEN** it holds two radio items named "English" and "Français", "Français" is checked and "English" is not, and the View menu and the submenu are written "Affichage" and "Langue"
+- **THEN** it holds two radio items named "English" and "Français", "English" is checked and "Français" is not, and the View menu and the submenu are written "View" and "Language"
 
 #### Scenario: The items carry their own names
 - **WHEN** the Language submenu is read on a host whose locale is French and then on a host whose locale is English
 - **THEN** the two items are named "English" and "Français" both times, and only the names of the View menu and of the submenu change
 
 #### Scenario: Choosing a language in the menu changes the document, the interface, the menu and the legend
-- **WHEN** in the desktop app on a host whose locale is French a window holds a legend and a Governance Crew, and the user chooses English in the Language submenu of the View menu
-- **THEN** the document of the window records `en`, the interface of the window is in English, the menu entries are written in English with "English" checked, the legend reads "Legend" and "Governance Crew", and no other application window exists
+- **WHEN** in the desktop app on a host whose locale is French a window holds a legend and a Governance Crew, and the user chooses Français in the Language submenu of the View menu
+- **THEN** the document of the window records `fr`, the interface of the window is in French, the menu entries are written in French with "Français" checked, the legend reads "Légende" and "Crew gouvernance", and no other application window exists
 
 #### Scenario: Choosing a language in the menu leaves the session as it is
 - **WHEN** a Crew bar is selected, a creation tool is armed, the camera has moved and a Governance Crew is open for editing, and the user chooses the other language in the menu
@@ -936,8 +890,8 @@ and SHALL be absent from a packaged one.
 - **THEN** the document still records French, the interface is still in French, the dialog is still open, and "Français" is still the checked item
 
 #### Scenario: The Properties selector and the menu agree
-- **WHEN** in the desktop app the user chooses English in the menu and then opens the Properties dialog, and then applies French in the dialog
-- **THEN** the Language selector showed "English" when the dialog opened, and after Apply the document records `fr` and "Français" is the checked item of the menu
+- **WHEN** in the desktop app the user chooses Français in the menu and then opens the Properties dialog, and then applies English in the dialog
+- **THEN** the Language selector showed "Français" when the dialog opened, and after Apply the document records `en` and "English" is the checked item of the menu
 
 #### Scenario: macOS: the language items are disabled with no window
 - **WHEN** in the desktop app on a macOS host the last window is closed and the Language submenu is read
@@ -974,3 +928,50 @@ The system SHALL carry a menu command that has no key to the page of the focused
 #### Scenario: The web build receives no command
 - **WHEN** the board is opened in the web build
 - **THEN** the host adapter never delivers a command, and the language changes only through the Properties dialog
+
+### Requirement: The menu follows the language of the document of the focused window, English by default
+
+The page SHALL tell the shell the language that the document of its window records, or nothing when
+the document records none, through one function of the host adapter, and the shell SHALL remember it
+for the window that asked, as it remembers the title of that document. The application menu SHALL be
+written in the language that the document of the focused window records, and in English when that
+window records none, with the two tables of `electron/labels.ts` and the same rule as the page
+(`i18n`: the locale of the host chooses nothing). The shell
+SHALL rebuild the menu when the focused window changes and when the document of the focused window
+changes its language, so that each window shows the menu of its own document and two windows SHALL
+show two menus in turn as the focus moves between them. When the application has no window — which
+macOS allows (see "The application outlives its windows on macOS") — the menu SHALL be written in
+English, and it SHALL be rebuilt in English when the last window closes, whatever the language the
+closed window recorded and whatever the locale of the host. A call
+whose argument is neither `null` nor one of the two codes `fr` and `en`, and a call that does not
+come from the page of the application, SHALL be ignored, as every call of the preload is
+(`electron/ipc.ts`). Rebuilding the menu SHALL open no window, change no document, add no undo step
+and read or write no file.
+
+#### Scenario: A French host gives an English menu and page
+- **WHEN** the application starts on a host whose locale is French, on a window whose document records no language
+- **THEN** the menu entries File, Edit, Open, Save, Save As, Undo, Redo and Duplicate are written in English and the controls of the page are in English
+
+#### Scenario: Another locale gives English
+- **WHEN** the application starts on a host whose locale is German, on a window whose document records no language
+- **THEN** the menu entries and the controls of the page are in English
+
+#### Scenario: Desktop: the menu follows the language of the document
+- **WHEN** in the desktop app on a host whose locale is French the user chooses Français in the Language submenu of the View menu of the window
+- **THEN** the menu entries Open, Save, Save As, Undo, Redo and Duplicate are written in French, the page is in French, and no other window is opened
+
+#### Scenario: Desktop: an opened file brings its menu language
+- **WHEN** in the desktop app on a host whose locale is French the user opens a file whose document records French, and that new window has the focus
+- **THEN** the menu is written in French, and it is written in English again when the first window, which records no language, takes the focus back
+
+#### Scenario: Desktop: the menu of a window without a language is English
+- **WHEN** in the desktop app on a host whose locale is French a window shows a document that records no language
+- **THEN** the menu is written in English, and it is still in English after the user chooses English in the Language submenu of the View menu and the document records it
+
+#### Scenario: Desktop: two windows show two menus in turn
+- **WHEN** in the desktop app a window whose document records French and a window whose document records English are both open, and the focus moves from one to the other
+- **THEN** the menu is written in French while the first window has the focus and in English while the second has it, and neither document changes
+
+#### Scenario: macOS: the menu with no window speaks English
+- **WHEN** in the desktop app on a macOS host whose locale is French a window whose document records French closes, and it was the last window
+- **THEN** the application is still running and the menu is written in English

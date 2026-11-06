@@ -33,9 +33,26 @@ export async function toScreen(page: Page, p: Pt): Promise<Pt> {
 	}, p)
 }
 
-/** Replaces the document. Fixture setup only, never the behavior under test. */
+/**
+ * The pages whose user chose French (`chooseLanguage`): a new document is English whatever the
+ * host locale (spec `i18n`), so `seed`, which replaces the whole document, keeps the choice.
+ */
+const chosenFrench = new WeakSet<Page>()
+
+/** Remembers the language the user chose on a page, for `seed`. */
+export function rememberLanguage(page: Page, code: 'en' | 'fr'): void {
+	if (code === 'fr') chosenFrench.add(page)
+	else chosenFrench.delete(page)
+}
+
+/**
+ * Replaces the document. Fixture setup only, never the behavior under test. A page where the user
+ * chose French keeps French unless the document says otherwise.
+ */
 export async function seed(page: Page, doc: Document): Promise<void> {
-	await page.evaluate((d) => window.__e2e?.seed(d), doc)
+	const seeded =
+		chosenFrench.has(page) && doc.language === undefined ? { ...doc, language: 'fr' } : doc
+	await page.evaluate((d) => window.__e2e?.seed(d), seeded)
 }
 
 /** Fixture: places the camera. */

@@ -17,11 +17,6 @@ const CHANNELS = {
 	command: 'ttufx:command',
 }
 
-// Main passes the locale of the host to each window as a launch argument (validated there).
-const LOCALE_ARGUMENT = '--ttufx-locale='
-const locale =
-	process.argv.find((a) => a.startsWith(LOCALE_ARGUMENT))?.slice(LOCALE_ARGUMENT.length) ?? 'en'
-
 /**
  * What the page may call (`window.ttufx`): the functions of its host adapter (`src/host/index.ts`)
  * and nothing else, frozen. The page never receives `ipcRenderer` or an IPC event, and never a
@@ -31,7 +26,6 @@ const locale =
 contextBridge.exposeInMainWorld(
 	'ttufx',
 	Object.freeze({
-		locale: (): string => locale,
 		openFile: (): Promise<unknown> => ipcRenderer.invoke(CHANNELS.openFile),
 		// The arguments are forwarded as they come, so that the shell can refuse a call that has any.
 		openImages: (...args: unknown[]): Promise<unknown> =>
@@ -58,7 +52,7 @@ contextBridge.exposeInMainWorld(
 			ipcRenderer.invoke(CHANNELS.setDocumentModified, modified).catch(() => undefined)
 		},
 		// The language of the document, or nothing when it records none (the shell falls back to
-		// the locale of the host). A refused value changes nothing.
+		// English). A refused value changes nothing.
 		setDocumentLanguage: (language: unknown): void => {
 			ipcRenderer.invoke(CHANNELS.setDocumentLanguage, language).catch(() => undefined)
 		},

@@ -15,7 +15,6 @@ import {
  * names from the page's side.
  */
 export interface TtufxApi {
-	locale(): string
 	openFile(): Promise<HostFile | null>
 	openImages(): Promise<HostImage[] | null>
 	saveFile(file: Pick<HostFile, 'name' | 'bytes'>, mode: SaveMode): Promise<SavedFile | null>
@@ -61,7 +60,6 @@ export function electronHost(api: TtufxApi | undefined = window.ttufx): HostAdap
 			initial ??= api.initialFile()
 			return initial
 		},
-		locale: () => api.locale(),
 		openExternal: (url) => {
 			api.openExternal(url)
 		},

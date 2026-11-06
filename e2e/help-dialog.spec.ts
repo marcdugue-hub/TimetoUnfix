@@ -9,6 +9,7 @@ import {
 	editorText,
 	isMac,
 	openEditor,
+	openEditorFor,
 	postIt,
 	pressEscape,
 	pressedTools,
@@ -472,7 +473,7 @@ test.describe('The Licenses tab credits every part of the application', () => {
 		const read = async (locale: string) => {
 			const context = await browser.newContext({ locale })
 			const page = await context.newPage()
-			await openEditor(page)
+			await openEditorFor(page, locale)
 			await openHelp(page)
 			await licensesTab(page).click()
 			const credits = await page

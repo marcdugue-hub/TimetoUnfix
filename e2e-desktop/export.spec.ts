@@ -21,7 +21,7 @@ import {
 	svgFacts,
 	toScreen,
 } from '../e2e/helpers'
-import { chooseMenuItem, focusWindow, menuItems } from './helpers/menu'
+import { chooseMenuItem, chooseMenuLanguage, focusWindow, menuItems } from './helpers/menu'
 import { expect, type Session, test } from './helpers/session'
 
 const FILTER = (name: string, extension: string) => [{ name, extensions: [extension] }]
@@ -330,6 +330,7 @@ test.describe('The File menu opens the Export dialog', () => {
 
 	test('The French File menu names Export', async ({ start }) => {
 		const s = await start({ lang: 'fr' })
+		await chooseMenuLanguage(s.app, 'fr')
 		const entry = (await menuItems(s.app)).find((item) => item.id === 'export')
 		expect(entry?.label).toBe('Exporter')
 	})
