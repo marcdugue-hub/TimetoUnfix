@@ -269,6 +269,26 @@ test.describe('The trail follows the pointer', () => {
 		expect(state.trailOpacity).toBe(0.8)
 	})
 
+	test('The trail is one group', async ({ page }) => {
+		await turnOn(page)
+		await moves(page, [
+			{ x: 300, y: 300 },
+			{ x: 360, y: 320 },
+			{ x: 420, y: 300 },
+			{ x: 480, y: 320 },
+			{ x: 540, y: 300 },
+			{ x: 600, y: 320 },
+		])
+		await oneFrame(page)
+		const drawn = await laser(page)
+		expect(drawn.trailPoints).toBeGreaterThanOrEqual(5)
+		expect(drawn.trailGroups).toBe(1)
+		await page.clock.runFor(700)
+		const rested = await laser(page)
+		expect(rested.trailPoints).toBe(0)
+		expect(rested.trailGroups).toBe(0)
+	})
+
 	test('The trail disappears when the pointer rests', async ({ page }) => {
 		await turnOn(page)
 		await moves(page, [
