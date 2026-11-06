@@ -2921,7 +2921,7 @@ test.describe('Changing the vertical alignment is one undo step', () => {
 		await page.keyboard.press('Escape')
 		expect((await readHistory(page)).undo).toBe(steps)
 		await undo(page)
-		expect((await readShape(page, id)).text).not.toContain('Plan')
+		expect((await readShape(page, id)).text ?? '').not.toContain('Plan')
 		await undo(page)
 		expect((await readShapes(page)).map((s) => s.id)).not.toContain(id)
 	})
