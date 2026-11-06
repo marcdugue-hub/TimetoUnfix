@@ -322,4 +322,27 @@ test.describe('The icon is shown where the application shows one', () => {
 			await app.close()
 		}
 	})
+
+	test('The window is given the icon on Linux and Windows', async () => {
+		test.skip(
+			process.platform === 'darwin',
+			'a macOS window has no icon: the Dock shows the one of the bundle (design D5)',
+		)
+		const { app, page } = await launchPackaged()
+		try {
+			await editorReady(page)
+			// The shell names `<resources>/icon.png` for the windows of a package (electron/icon.ts):
+			// that file is in the package and loads as a non-empty image, the one every window is given.
+			const given = await app.evaluate(({ app: a, nativeImage }) => {
+				const separator = process.platform === 'win32' ? '\\' : '/'
+				const path = `${process.resourcesPath}${separator}icon.png`
+				return { packaged: a.isPackaged, path, empty: nativeImage.createFromPath(path).isEmpty() }
+			})
+			expect(given.packaged).toBe(true)
+			expect(existsSync(given.path), given.path).toBe(true)
+			expect(given.empty).toBe(false)
+		} finally {
+			await app.close()
+		}
+	})
 })
