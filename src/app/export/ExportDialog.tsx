@@ -62,7 +62,7 @@ export function ExportDialog({ open, t, initial, box, onConfirm, onClose }: Expo
 	// `pages-export`, design D5), unchecked every time the dialog opens.
 	const [allPages, setAllPages] = useState(false)
 	// The page of an export of all pages that is too large for a PNG at the chosen scale, once the
-	// user pressed Export; cleared by a change of the format or the scale.
+	// user pressed Export; cleared by a change of the format, the scale or the checkbox.
 	const [pageTooLarge, setPageTooLarge] = useState<string | null>(null)
 	const started = useRef<Choices>(initial)
 	const busyRef = useRef(false)
@@ -225,7 +225,10 @@ export function ExportDialog({ open, t, initial, box, onConfirm, onClose }: Expo
 						checked={allPages}
 						data-testid="export-all-pages"
 						disabled={busy}
-						onChange={(event) => setAllPages(event.target.checked)}
+						onChange={(event) => {
+							setPageTooLarge(null)
+							setAllPages(event.target.checked)
+						}}
 					/>
 				</label>
 				{choices.format === 'png' && (
