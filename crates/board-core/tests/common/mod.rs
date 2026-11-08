@@ -395,3 +395,24 @@ pub fn duplicate_page(e: &mut Editor, id: &str, name: Option<&str>) -> board_cor
         t: 0.0,
     })
 }
+
+/// Presses the undo shortcut.
+pub fn undo(e: &mut Editor) -> board_core::Delta {
+    e.handle(Input::KeyDown {
+        key: "z".to_owned(),
+        mods: accel(),
+        t: 0.0,
+    })
+}
+
+/// Presses the redo shortcut.
+pub fn redo(e: &mut Editor) -> board_core::Delta {
+    e.handle(Input::KeyDown {
+        key: "z".to_owned(),
+        mods: Mods {
+            shift: true,
+            ..accel()
+        },
+        t: 0.0,
+    })
+}
