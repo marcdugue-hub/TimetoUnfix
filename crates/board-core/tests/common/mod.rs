@@ -386,3 +386,12 @@ pub fn delete_page(e: &mut Editor, id: &str) -> board_core::Delta {
         t: 0.0,
     })
 }
+
+/// Duplicates the page `id`, with the name given or none.
+pub fn duplicate_page(e: &mut Editor, id: &str, name: Option<&str>) -> board_core::Delta {
+    e.handle(Input::DuplicatePage {
+        id: id.to_owned(),
+        name: name.map(str::to_owned),
+        t: 0.0,
+    })
+}

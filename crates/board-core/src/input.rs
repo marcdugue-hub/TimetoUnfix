@@ -448,4 +448,12 @@ pub enum Input {
     /// D6). The last page is refused. One undo step. Ignored during a gesture or with a text open.
     #[serde(rename_all = "camelCase")]
     DeletePage { id: String, t: f64 },
+    /// Stub.
+    #[serde(rename_all = "camelCase")]
+    DuplicatePage {
+        id: String,
+        #[serde(default)]
+        name: Option<String>,
+        t: f64,
+    },
 }

@@ -671,6 +671,7 @@ impl Editor {
             Input::RenamePage { id, name, .. } => self.rename_page(&id, &name),
             Input::ReorderPage { id, index, .. } => self.reorder_page(&id, index),
             Input::DeletePage { id, .. } => self.delete_page(&id),
+            Input::DuplicatePage { .. } => {}
             Input::PointerDown { .. } | Input::PointerUp { .. } | Input::KeyUp { .. } => {}
         }
         let delta = self.take_delta();
