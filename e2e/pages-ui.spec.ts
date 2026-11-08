@@ -486,3 +486,35 @@ test.describe('Renaming a page in the list', () => {
 		await expect(pageRow(page, 'Today')).toBeVisible()
 	})
 })
+
+test.describe('Duplicating a page from the list', () => {
+	const today = () =>
+		pagesNamed(['Today'], [[base('A', 300, 300, 400, 300), bar('C', 'A', 340, 340, 300, 44)]])
+
+	test('Duplicate from the menu of actions', async ({ page }) => {
+		await seed(page, today())
+		const originals = (await readShapes(page)).map((s) => [s.kind, s.x, s.y, s.w, s.h])
+		await pageAction(page, 'Today', 'duplicate')
+		await expect.poll(() => pageNames(page)).toEqual(['Today', 'Today copy'])
+		const [, copy] = await pageIds(page)
+		expect(await currentPage(page)).toBe(copy)
+		const shapes = await readShapes(page)
+		expect(shapes.map((s) => [s.kind, s.x, s.y, s.w, s.h])).toEqual(originals)
+		expect(shapes.map((s) => s.id)).not.toContain('A')
+		expect(await selectedIds(page)).toEqual([])
+		await expect(pageControl(page)).toHaveText('Today copy')
+		await expect(pageListMenu(page)).toBeVisible()
+		await expect(pageRow(page, 'Today copy')).toHaveAttribute('aria-checked', 'true')
+	})
+
+	test.describe(() => {
+		test.use({ locale: 'fr-FR' })
+
+		test('The copy is named in French', async ({ page }) => {
+			await seed(page, { ...pagesNamed(["Aujourd'hui"]), language: 'fr' })
+			await expect(pageControl(page)).toHaveAccessibleName("Page : Aujourd'hui")
+			await pageAction(page, "Aujourd'hui", 'duplicate')
+			await expect.poll(() => pageNames(page)).toEqual(["Aujourd'hui", "Aujourd'hui (copie)"])
+		})
+	})
+})
