@@ -1214,6 +1214,8 @@ export class BoardGateway {
 			case 'setLanguage':
 				this.setLanguage(command.language)
 				return
+			case 'stepPage':
+				return
 		}
 	}
 

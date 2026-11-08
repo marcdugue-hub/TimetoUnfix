@@ -57,9 +57,12 @@ export type HostCommand =
 export function parseHostCommand(value: unknown): HostCommand | undefined {
 	if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined
 	const keys = Object.keys(value)
-	const { name, language } = value as Record<string, unknown>
+	const { name, language, direction } = value as Record<string, unknown>
 	if (name === 'setLanguage' && keys.length === 2 && keys.includes('language')) {
 		return language === 'en' || language === 'fr' ? { name, language } : undefined
+	}
+	if (name === 'stepPage' && keys.length === 2 && keys.includes('direction')) {
+		return direction === 'previous' || direction === 'next' ? { name, direction } : undefined
 	}
 	return undefined
 }
