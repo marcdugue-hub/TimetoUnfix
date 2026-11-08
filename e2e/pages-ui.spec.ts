@@ -1148,3 +1148,106 @@ test.describe('The page control fits a narrow window', () => {
 		}
 	})
 })
+
+test.describe('The page control and its list are accessible', () => {
+	test('The roles and the names are exposed', async ({ page }) => {
+		await seed(page, pagesNamed(['Today', 'Target']))
+		const control = page.getByRole('button', { name: 'Page: Today' })
+		await control.click()
+		await expect(control).toHaveAttribute('aria-haspopup', 'menu')
+		await expect(control).toHaveAttribute('aria-expanded', 'true')
+		const list = page.getByRole('menu', { name: 'Pages' })
+		await expect(list).toBeVisible()
+		const listId = await list.getAttribute('id')
+		expect(listId).toBeTruthy()
+		await expect(control).toHaveAttribute('aria-controls', listId ?? '')
+		await expect(list.getByRole('menuitemradio', { name: 'Today' })).toHaveAttribute(
+			'aria-checked',
+			'true',
+		)
+		await expect(list.getByRole('menuitemradio', { name: 'Target' })).toHaveAttribute(
+			'aria-checked',
+			'false',
+		)
+		await expect(list.getByRole('menuitem', { name: 'Create a new page' })).toBeVisible()
+		const actions = list.getByRole('menuitem', { name: 'Actions for Target' })
+		await expect(actions).toHaveAttribute('aria-haspopup', 'menu')
+		await expect(actions).toHaveAttribute('aria-expanded', 'false')
+		await actions.click()
+		await expect(actions).toHaveAttribute('aria-expanded', 'true')
+		const menu = page.getByRole('menu', { name: 'Actions for Target' })
+		await expect(menu.getByRole('menuitem')).toHaveCount(5)
+		await menu.getByRole('menuitem', { name: 'Rename' }).click()
+		await expect(page.getByRole('textbox', { name: 'Page name' })).toBeFocused()
+	})
+
+	test('The colors meet WCAG AA', async ({ page }) => {
+		await seed(page, pagesNamed(['Today', 'Target', 'Detail']))
+		await pageControl(page).focus()
+		await page.keyboard.press('Enter')
+		await page.keyboard.press('ArrowDown')
+		// The current row (Today) is highlighted and the focus is on another row (Target).
+		await expect(pageRow(page, 'Target')).toBeFocused()
+		const ratios = await page.evaluate(() => {
+			const rgb = (c: string) => (c.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number)
+			const lum = (c: string) => {
+				const [r = 0, g = 0, b = 0] = rgb(c).map((v) => {
+					const s = v / 255
+					return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+				})
+				return 0.2126 * r + 0.7152 * g + 0.0722 * b
+			}
+			const ratio = (a: string, b: string) => {
+				const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x) as [number, number]
+				return (hi + 0.05) / (lo + 0.05)
+			}
+			/** The first opaque background of an element or of its ancestors. */
+			const background = (el: Element | null): string => {
+				for (let e = el; e; e = e.parentElement) {
+					const c = getComputedStyle(e).backgroundColor
+					if (!/rgba\([^)]*,\s*0\)$/.test(c) && c !== 'transparent') return c
+				}
+				return 'rgb(255, 255, 255)'
+			}
+			const text = (el: Element) => ratio(getComputedStyle(el).color, background(el))
+			const q = (s: string) => [...document.querySelectorAll(s)]
+			const list = document.querySelector('[data-testid="page-list"]')
+			const focused = document.activeElement as Element
+			return {
+				control: text(document.querySelector('[data-testid="page-control"]') as Element),
+				rows: q('[data-testid="page-list"] [role="menuitemradio"]').map(text),
+				create: text(document.querySelector('[data-testid="page-create"]') as Element),
+				ring: ratio(getComputedStyle(focused).outlineColor, background(list)),
+				ringStyle: getComputedStyle(focused).outlineStyle,
+			}
+		})
+		expect(ratios.control).toBeGreaterThanOrEqual(4.5)
+		expect(ratios.rows).toHaveLength(3)
+		for (const r of ratios.rows) expect(r).toBeGreaterThanOrEqual(4.5)
+		expect(ratios.create).toBeGreaterThanOrEqual(4.5)
+		expect(ratios.ringStyle).not.toBe('none')
+		expect(ratios.ring).toBeGreaterThanOrEqual(3)
+		// The enabled actions of the menu of actions.
+		await pageActions(page, 'Target').click()
+		const actions = await pageActionsMenu(page)
+			.locator('[role="menuitem"]:not([aria-disabled="true"])')
+			.evaluateAll((items) =>
+				items.map((el) => [
+					getComputedStyle(el).color,
+					getComputedStyle(el.parentElement as Element).backgroundColor,
+				]),
+			)
+		expect(actions).toHaveLength(5)
+		const lum = (c: string) => {
+			const [r = 0, g = 0, b = 0] = (c.match(/[\d.]+/g) ?? []).slice(0, 3).map((v) => {
+				const s = Number(v) / 255
+				return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+			})
+			return 0.2126 * r + 0.7152 * g + 0.0722 * b
+		}
+		for (const [fg = '', bg = ''] of actions) {
+			const [hi, lo] = [lum(fg), lum(bg)].sort((x, y) => y - x) as [number, number]
+			expect((hi + 0.05) / (lo + 0.05)).toBeGreaterThanOrEqual(4.5)
+		}
+	})
+})

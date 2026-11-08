@@ -112,8 +112,8 @@ Strict TDD (AGENTS.md, Workflow): each "Write the failing test" task ends with t
 
 - [x] 16.1 Write the failing Playwright tests for `The page control fits a narrow window`: `› A short name is shown whole`, `› A long name is cut with an ellipsis`, `› A narrow window keeps the control and the list whole` (`page.setViewportSize`). Run `npx playwright test e2e/pages-ui.spec.ts --project=chromium -g "fits a narrow window"`; expected failure: an assertion on the width or the ellipsis.
 - [x] 16.2 Implement the widths of `width.ts` (CSS variables set from the measured board area), `text-overflow: ellipsis` on the control and the rows, the tooltips of the rows. Verify 16.1.
-- [ ] 16.3 Write the failing Playwright tests for `The page control and its list are accessible`: `› The roles and the names are exposed` (`getByRole` with names and states) and `› The colors meet WCAG AA` (computed colors of the rendered control, rows and focus ring, ratio computed in the test). Run `npx playwright test e2e/pages-ui.spec.ts --project=chromium -g "are accessible"`; expected failure: a missing attribute (`aria-controls`, the name of a "..." button) or a ratio under the threshold.
-- [ ] 16.4 Implement what 16.3 still needs (attributes, colors from `colors.ts`). Verify 16.3.
+- [x] 16.3 Write the failing Playwright tests for `The page control and its list are accessible`: `› The roles and the names are exposed` (`getByRole` with names and states) and `› The colors meet WCAG AA` (computed colors of the rendered control, rows and focus ring, ratio computed in the test). Run `npx playwright test e2e/pages-ui.spec.ts --project=chromium -g "are accessible"`; expected failure: a missing attribute (`aria-controls`, the name of a "..." button) or a ratio under the threshold.
+- [x] 16.4 Implement what 16.3 still needs (attributes, colors from `colors.ts`). Verify 16.3.
 
 ## 17. Help dialog and i18n in the browser
 
