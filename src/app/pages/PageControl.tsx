@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import {
+	type ButtonHTMLAttributes,
+	useCallback,
+	useEffect,
+	useId,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from 'react'
 import type { PageInfo } from '../../core-pkg/board'
 import type { Key } from '../../i18n'
 import { UiIcon } from '../IconButton'
@@ -17,7 +25,7 @@ import {
 	type PageAction,
 } from './navigation'
 import { RenameField } from './RenameField'
-import { listMaxWidth } from './width'
+import { controlMaxWidth, listMaxWidth } from './width'
 
 interface Props {
 	t: (key: Key) => string
@@ -236,6 +244,18 @@ export function PageControl({
 		return () => document.removeEventListener('pointerdown', outside, true)
 	}, [open, close, actionsFor, renaming, endRename])
 
+	// The control is at most 200 px wide and 12 px inside each side of the board area (width.ts).
+	const [controlMax, setControlMax] = useState(200)
+	useLayoutEffect(() => {
+		const area = root.current?.parentElement
+		if (!area) return
+		const measure = () => setControlMax(controlMaxWidth(area.getBoundingClientRect().width))
+		measure()
+		const observer = new ResizeObserver(measure)
+		observer.observe(area)
+		return () => observer.disconnect()
+	}, [])
+
 	// The list opens under the control and stays inside the window: as wide as it needs up to
 	// 320 px, shifted left when the window is narrow, and scrolled when the window is short.
 	useLayoutEffect(() => {
@@ -316,6 +336,7 @@ export function PageControl({
 				className="page-control"
 				data-testid="page-control"
 				data-page-control=""
+				style={{ maxWidth: controlMax }}
 				aria-label={t('pages.control').replace('{name}', name)}
 				aria-haspopup="menu"
 				aria-expanded={open}
@@ -389,17 +410,14 @@ export function PageControl({
 										onDone={(value) => endRename(value, true)}
 									/>
 								) : (
-									<button
-										ref={(el) => {
+									<PageRow
+										name={p.name}
+										buttonRef={(el) => {
 											if (el) rows.current.set(p.id, el)
 											else rows.current.delete(p.id)
 										}}
-										type="button"
-										role="menuitemradio"
 										data-row={index}
-										aria-checked={p.id === currentPage}
-										className="page-row"
-										tabIndex={-1}
+										checked={p.id === currentPage}
 										onClick={() => {
 											if (swallowClick.current) return
 											if (p.id !== currentPage) onSwitch(p.id)
@@ -439,9 +457,7 @@ export function PageControl({
 											endDrag(false)
 										}}
 										onPointerCancel={() => endDrag(false)}
-									>
-										<span className="page-row-name">{p.name}</span>
-									</button>
+									/>
 								)}
 								<button
 									type="button"
@@ -507,5 +523,42 @@ export function PageControl({
 				onClose={endConfirm}
 			/>
 		</div>
+	)
+}
+
+interface PageRowProps
+	extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'className' | 'type'> {
+	name: string
+	checked: boolean
+	buttonRef: (el: HTMLButtonElement | null) => void
+}
+
+/**
+ * The row of a page in the list: a menu item radio named by the page, its name cut with an
+ * ellipsis when it does not fit, and the full name in its tooltip (spec `pages`, "The page control
+ * fits a narrow window").
+ */
+function PageRow({ name, checked, buttonRef, onPointerDown, ...rest }: PageRowProps) {
+	const { handlers, tooltip } = useTooltip(name)
+	return (
+		<>
+			<button
+				ref={buttonRef}
+				type="button"
+				role="menuitemradio"
+				aria-checked={checked}
+				className="page-row"
+				tabIndex={-1}
+				{...rest}
+				{...handlers}
+				onPointerDown={(e) => {
+					handlers.onPointerDown()
+					onPointerDown?.(e)
+				}}
+			>
+				<span className="page-row-name">{name}</span>
+			</button>
+			{tooltip}
+		</>
 	)
 }
