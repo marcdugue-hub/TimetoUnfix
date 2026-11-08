@@ -1,22 +1,47 @@
-import { expect, test } from '@playwright/test'
+import { expect, type Page, test } from '@playwright/test'
 import {
 	allPagesCheckbox,
 	bar,
 	buildTtufxV2,
 	confirmExportAll,
+	type ExportChoices,
 	exportConfirm,
 	exportDialog,
+	NO_SHADOWS,
 	openEditor,
 	openExport,
 	openFile,
 	pagesNamed,
+	pixelsOf,
+	pngSize,
 	readDocument,
 	seed,
 	setExportChoices,
 	setProperties,
+	svgFacts,
+	svgQuery,
 	svgText,
 	switchPage,
 } from './helpers'
+import type { SavedFile } from './helpers/files'
+
+/** Opens the dialog, sets the choices, checks All pages, confirms and collects `count` files. */
+async function exportAllPages(
+	page: Page,
+	choices: Partial<ExportChoices>,
+	count: number,
+): Promise<SavedFile[]> {
+	await openExport(page)
+	await setExportChoices(page, choices)
+	await allPagesCheckbox(page).check()
+	return confirmExportAll(page, count)
+}
+
+/** A Crew bar of 300 by 44 at a place. */
+const crewBar = (id: string, x = 0, y = 0) => bar(id, undefined, x, y, 300, 44)
+
+/** The text of the file at a position. */
+const textOf = (files: SavedFile[], index: number) => svgText(files[index] as SavedFile)
 
 /**
  * The export of the pages of a document (change `pages-export`): the displayed page by default,
@@ -49,6 +74,99 @@ test.describe('The All pages checkbox exports every page, one file each', () => 
 		// The document records no choice of pages: nothing was recorded at all (the four choices were
 		// left as they started).
 		expect((await readDocument(page)).export).toBeUndefined()
+	})
+})
+
+test.describe('The All pages checkbox exports every page, one file each', () => {
+	test('All pages give one file per page', async ({ page }) => {
+		await seed(
+			page,
+			pagesNamed(['Today', 'Target', 'Detail'], [[crewBar('A')], [crewBar('B')], [crewBar('C')]]),
+		)
+		await setProperties(page, { title: 'Plan' })
+		const files = await exportAllPages(page, { format: 'svg' }, 3)
+		expect(files.map((f) => f.name)).toEqual([
+			'Plan-Today.svg',
+			'Plan-Target.svg',
+			'Plan-Detail.svg',
+		])
+		for (const [index] of files.entries()) {
+			const facts = await svgFacts(page, textOf(files, index))
+			expect(facts.parsed).toBe(true)
+			expect(facts.root).toBe('svg')
+		}
+	})
+
+	test('Each file carries only the shapes of its page', async ({ page }) => {
+		await seed(
+			page,
+			pagesNamed(
+				['Page 1', 'Page 2'],
+				[
+					[{ id: 'G', kind: 'crewGovernance', x: 0, y: 0, w: 452, h: 44 }],
+					[{ id: 'F', kind: 'forumMarket', x: 0, y: 0, w: 300, h: 300 }],
+				],
+			),
+		)
+		const files = await exportAllPages(page, { format: 'svg' }, 2)
+		const first = textOf(files, 0)
+		const second = textOf(files, 1)
+		expect(await svgQuery(page, first, '[data-shape-id="G"] [fill="#5abdfa"]')).not.toHaveLength(0)
+		expect(await svgQuery(page, first, '[data-kind="forumMarket"]')).toHaveLength(0)
+		expect(
+			await svgQuery(page, second, '[data-shape-id="F"][data-kind="forumMarket"]'),
+		).toHaveLength(1)
+		expect(await svgQuery(page, second, '[data-kind="crewGovernance"]')).toHaveLength(0)
+	})
+
+	test('Each file has the box of its own page', async ({ page }) => {
+		await seed(page, {
+			...pagesNamed(['Page 1', 'Page 2'], [[crewBar('A', 100, 200)], [crewBar('B', 0, 0)]]),
+			settings: NO_SHADOWS,
+		})
+		const files = await exportAllPages(page, { format: 'svg' }, 2)
+		expect((await svgFacts(page, textOf(files, 0))).viewBox).toBe('68 168 364 108')
+		expect((await svgFacts(page, textOf(files, 1))).viewBox).toBe('-32 -32 364 108')
+	})
+
+	test('The choices apply to every page', async ({ page }) => {
+		await seed(page, {
+			...pagesNamed(
+				['Page 1', 'Page 2'],
+				[[crewBar('A', 100, 200)], [bar('B', undefined, 0, 0, 500, 44)]],
+			),
+			settings: NO_SHADOWS,
+		})
+		const files = await exportAllPages(page, { format: 'png', scale: 2, background: false }, 2)
+		expect(files.map((f) => f.name)).toEqual(['TimeToUnfix-Page 1.png', 'TimeToUnfix-Page 2.png'])
+		expect(pngSize((files[0] as SavedFile).bytes)).toEqual({ w: 728, h: 216 })
+		expect(pngSize((files[1] as SavedFile).bytes)).toEqual({ w: 1128, h: 216 })
+		for (const file of files) {
+			const [corner] = await pixelsOf(page, file.bytes, [{ x: 0, y: 0 }])
+			expect(corner?.a).toBe(0)
+		}
+	})
+
+	test('An empty page gives no file', async ({ page }) => {
+		await seed(page, pagesNamed(['A', 'B', 'C'], [[crewBar('A1')], [], [crewBar('C1')]]))
+		await setProperties(page, { title: 'Plan' })
+		const files = await exportAllPages(page, { format: 'svg' }, 2)
+		expect(files.map((f) => f.name)).toEqual(['Plan-A.svg', 'Plan-C.svg'])
+	})
+
+	test('All pages with one page gives one named file', async ({ page }) => {
+		await seed(page, { shapes: [crewBar('A')] })
+		await setProperties(page, { title: 'Plan' })
+		const files = await exportAllPages(page, { format: 'svg' }, 1)
+		expect(files.map((f) => f.name)).toEqual(['Plan-Page 1.svg'])
+	})
+
+	test('Web: the files are downloaded one after the other', async ({ page }) => {
+		await seed(page, pagesNamed(['A', 'B'], [[crewBar('A1')], [crewBar('B1')]]))
+		await setProperties(page, { title: 'Plan' })
+		const files = await exportAllPages(page, { format: 'png' }, 2)
+		expect(files.map((f) => f.name)).toEqual(['Plan-A.png', 'Plan-B.png'])
+		await expect(exportDialog(page)).toBeHidden()
 	})
 })
 
