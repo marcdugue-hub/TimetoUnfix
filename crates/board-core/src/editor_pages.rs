@@ -3,7 +3,9 @@
 
 use super::{Editor, Gesture};
 use crate::delta::{Camera, PageInfo};
-use board_model::{PageId, ShapeId};
+use crate::ids::issue_page_id;
+use crate::pages::clean_page_name;
+use board_model::{Page, PageId, ShapeId};
 
 /// What a page remembers for the session when it is left (design D4): its camera and its
 /// selection. Never in the document, never saved, never a record.
@@ -48,6 +50,24 @@ impl Editor {
         if index != self.doc.current_page {
             self.enter_page(index);
         }
+    }
+
+    /// `createPage` (spec `pages`, "Creating a page", design D6): an empty page appended, named
+    /// with the name given or "Page N" by its position, current with the default view. Ignored
+    /// during a gesture.
+    pub(super) fn create_page(&mut self, name: Option<&str>) {
+        if !matches!(self.gesture, Gesture::Idle) {
+            return;
+        }
+        let position = self.doc.pages.len() + 1;
+        let id = issue_page_id(&mut self.doc);
+        self.doc.pages.push(Page {
+            id,
+            name: clean_page_name(name.unwrap_or_default(), position),
+            shapes: Vec::new(),
+            groups: Vec::new(),
+        });
+        self.enter_page(position - 1);
     }
 
     /// The one function that changes the current page (design D4): the view of the page left is

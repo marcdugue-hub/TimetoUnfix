@@ -424,7 +424,9 @@ pub enum Input {
     /// gesture, with a text open, for an unknown page and for the current page.
     #[serde(rename_all = "camelCase")]
     SwitchPage { id: String, t: f64 },
-    /// Stub.
+    /// Adds an empty page at the end of the list and makes it current (spec `pages`, "Creating a
+    /// page", design D6): named `name`, cleaned by the rule of the names, or "Page N" by its
+    /// position. One undo step. Ignored during a gesture or with a text open.
     #[serde(rename_all = "camelCase")]
     CreatePage {
         #[serde(default)]
