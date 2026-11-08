@@ -2,11 +2,13 @@ import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import type { Shape } from '../src/core-pkg/board'
 import {
+	allPagesCheckbox,
 	applyProperties,
 	bar,
 	base,
 	behaviorSwitch,
 	click,
+	confirmExportAll,
 	createPage,
 	createShape,
 	currentPage,
@@ -17,6 +19,7 @@ import {
 	exportAs,
 	fillProperties,
 	openEditor,
+	openExport,
 	openFile,
 	openProperties,
 	paged,
@@ -706,6 +709,27 @@ test.describe('The board draws the current page and the export takes it', () => 
 		const at = await toScreen(page, { x: 500, y: 300 })
 		expect(Math.abs((box?.x ?? 0) - at.x)).toBeLessThanOrEqual(2)
 		expect(Math.abs((box?.y ?? 0) - at.y)).toBeLessThanOrEqual(2)
+	})
+
+	test('An export of all pages keeps what each page remembers', async ({ page }) => {
+		await seed(page, TWO)
+		await click(page, IN_A)
+		await wheel(page, { x: 300, y: 300 }, { y: -200 }, { ctrl: true })
+		const firstCamera = await readCamera(page)
+		await switchPage(page, 'p2')
+		await click(page, { x: 750, y: 622 })
+		expect(await selectedIds(page)).toEqual(['C'])
+		const secondCamera = await readCamera(page)
+		await openExport(page)
+		await allPagesCheckbox(page).check()
+		const files = await confirmExportAll(page, 2)
+		expect(files).toHaveLength(2)
+		expect(await currentPage(page)).toBe('p2')
+		expect(await selectedIds(page)).toEqual(['C'])
+		expect(await readCamera(page)).toEqual(secondCamera)
+		await switchPage(page, 'page-0')
+		expect(await selectedIds(page)).toEqual(['A'])
+		expect(await readCamera(page)).toEqual(firstCamera)
 	})
 
 	test('An export takes the current page', async ({ page }) => {

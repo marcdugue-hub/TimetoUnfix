@@ -1,3 +1,4 @@
+import type { ExportFormat } from '../../core-pkg/board'
 import type { ExportPart } from '../board/scene'
 import { exportBox, type Rect } from './box'
 import type { Choices } from './choices'
@@ -42,51 +43,65 @@ export class TooLargeError extends Error {
 /** The XML declaration of the file. */
 const DECLARATION = '<?xml version="1.0" encoding="UTF-8"?>\n'
 
-/** The SVG file as text. */
-export async function buildSvg(
-	source: ExportSource,
-	choices: Choices,
-	options: { textAsSvg?: boolean; box?: Rect } = {},
-): Promise<string> {
-	const box = options.box ?? exportBox(source.parts)
-	if (!box) throw new Error('There is nothing to export')
-	const groups = source.parts.map((part) => fileGroup(part, source.assets, options))
-	const families = familiesUsed(fontKeysOf(source.parts.map((part) => part.node)))
-	const css = [await fontFaceCss(families), richTextCss(pageRules())]
-		.filter((c) => c !== '')
-		.join('\n')
-	return assembleSvg({
-		box,
-		background: choices.background,
-		grid: choices.grid,
-		css,
-		defs: defsMarkup(
-			source.shadowFilter,
-			source.parts.some((part) => part.shadow),
-		),
-		body: groups.map(groupMarkup).join(''),
-	})
+/** A run of shapes copied for the file: the groups, the font keys of their texts, the shadow. */
+export interface SnapshotRun {
+	type: 'svg'
+	groups: SVGGElement[]
+	fontKeys: string[]
+	shadow: boolean
 }
 
-/** The bytes of the file the choices ask for: an SVG, or the PNG rasterized from the same SVG. */
-export async function buildExport(source: ExportSource, choices: Choices): Promise<Uint8Array> {
-	if (choices.format === 'svg') {
-		return new TextEncoder().encode(DECLARATION + (await buildSvg(source, choices)))
+/** A layer of a snapshot: a run of copied groups, or a picture drawn from its blob URL (PNG). */
+export type SnapshotLayer = SnapshotRun | { type: 'picture'; url: string; rect: Rect }
+
+/**
+ * What an export needs of the board, read in one synchronous pass (change `pages-export`, design
+ * D1): the box, the shadow filter, and the layers in paint order. An SVG has one run holding every
+ * group; a PNG has runs with their texts as SVG text (read from the live layout) and the pictures
+ * between them, the first layer always a run (it carries the background and the grid). Nothing in
+ * it refers to a live node of the board any more, so the board may draw another page while the
+ * file is built from it.
+ */
+export interface ExportSnapshot {
+	box: Rect
+	shadowFilter: SVGElement | undefined
+	layers: SnapshotLayer[]
+}
+
+/** A run of copies of these parts. */
+function runOf(
+	parts: readonly ExportPart[],
+	assets: AssetLookup,
+	options: { textAsSvg?: boolean },
+): SnapshotRun {
+	return {
+		type: 'svg',
+		groups: parts.map((part) => fileGroup(part, assets, options)),
+		fontKeys: fontKeysOf(parts.map((part) => part.node)),
+		shadow: parts.some((part) => part.shadow),
 	}
-	const box = exportBox(source.parts) as Rect
-	const size = pixelSize(box, choices.scale)
-	if (checkSize(size) === 'tooLarge') throw new TooLargeError()
-	// The same drawing as layers in paint order (design D4): a run of shapes is the SVG file it
-	// would be, with its texts as SVG text so that the canvas stays readable, and a picture is
-	// drawn from its blob URL between two runs. The background and the grid are in the first layer.
-	const layers: Layer[] = []
+}
+
+/**
+ * Reads everything the file of the format needs from the drawn parts, synchronously, or `null`
+ * when there is nothing to export (design D1). The bytes are built later by `buildFromSnapshot`.
+ */
+export function snapshotExport(source: ExportSource, format: ExportFormat): ExportSnapshot | null {
+	const box = exportBox(source.parts)
+	if (!box) return null
+	const { assets } = source
+	if (format === 'svg') {
+		return { box, shadowFilter: source.shadowFilter, layers: [runOf(source.parts, assets, {})] }
+	}
+	// The same drawing as layers in paint order (design D4 of `export`): a run of shapes is the SVG
+	// file it would be, with its texts as SVG text so that the canvas stays readable, and a picture
+	// is drawn from its blob URL between two runs. The background and the grid are in the first
+	// layer.
+	const layers: SnapshotLayer[] = []
 	let run: ExportPart[] = []
-	const flush = async () => {
+	const flush = () => {
 		if (run.length === 0 && layers.length > 0) return
-		const first = layers.length === 0
-		const layer = first ? choices : { ...choices, background: false, grid: false }
-		const svg = await buildSvg({ ...source, parts: run }, layer, { textAsSvg: true, box })
-		layers.push({ type: 'svg', svg: DECLARATION + svg })
+		layers.push(runOf(run, assets, { textAsSvg: true }))
 		run = []
 	}
 	for (const part of source.parts) {
@@ -99,7 +114,7 @@ export async function buildExport(source: ExportSource, choices: Choices): Promi
 			run.push(part)
 			continue
 		}
-		await flush()
+		flush()
 		// A card holds a banner under its picture (`unfix-cards`): the picture is drawn from its
 		// blob URL in the top of the box, and the rest of the group, the banner, is drawn as SVG
 		// in the run that follows, so the PNG shows the strip as the SVG file does.
@@ -118,6 +133,55 @@ export async function buildExport(source: ExportSource, choices: Choices): Promi
 			layers.push({ type: 'picture', url, rect: part.rect })
 		}
 	}
-	await flush()
+	flush()
+	return { box, shadowFilter: source.shadowFilter, layers }
+}
+
+/** The SVG file of a run as text. */
+async function svgOfRun(
+	run: SnapshotRun,
+	box: Rect,
+	shadowFilter: SVGElement | undefined,
+	choices: Pick<Choices, 'background' | 'grid'>,
+): Promise<string> {
+	const families = familiesUsed(run.fontKeys)
+	const css = [await fontFaceCss(families), richTextCss(pageRules())]
+		.filter((c) => c !== '')
+		.join('\n')
+	return assembleSvg({
+		box,
+		background: choices.background,
+		grid: choices.grid,
+		css,
+		defs: defsMarkup(shadowFilter, run.shadow),
+		body: run.groups.map(groupMarkup).join(''),
+	})
+}
+
+/** The bytes of the file the choices ask for, from a snapshot: an SVG, or the PNG of its layers. */
+export async function buildFromSnapshot(
+	snapshot: ExportSnapshot,
+	choices: Choices,
+): Promise<Uint8Array> {
+	const { box, shadowFilter } = snapshot
+	if (choices.format === 'svg') {
+		const run = snapshot.layers[0] as SnapshotRun
+		return new TextEncoder().encode(DECLARATION + (await svgOfRun(run, box, shadowFilter, choices)))
+	}
+	const size = pixelSize(box, choices.scale)
+	if (checkSize(size) === 'tooLarge') throw new TooLargeError()
+	const layers: Layer[] = []
+	for (const layer of snapshot.layers) {
+		if (layer.type === 'picture') {
+			layers.push(layer)
+			continue
+		}
+		const first = layers.length === 0
+		const drawn = first ? choices : { background: false, grid: false }
+		layers.push({
+			type: 'svg',
+			svg: DECLARATION + (await svgOfRun(layer, box, shadowFilter, drawn)),
+		})
+	}
 	return rasterize(layers, box, size)
 }

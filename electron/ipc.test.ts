@@ -9,6 +9,7 @@ import {
 	MAX_TITLE_LENGTH,
 	MAX_URL_LENGTH,
 	parseExport,
+	parseExports,
 	parseFile,
 	parseHostCommand,
 	parseLanguage,
@@ -224,6 +225,77 @@ describe('parseExport', () => {
 	})
 })
 
+describe('parseExports', () => {
+	const REQ = 'Exporting all pages uses the native folder chooser of the shell'
+	const file = (name: string, bytes: unknown = new Uint8Array([1, 2])) => ({ name, bytes })
+
+	it(`${REQ}: accepts a list of file names alone with the extension of the format, and drops the rest`, () => {
+		const a = new Uint8Array([1])
+		const b = new Uint8Array([2])
+		expect(
+			parseExports([{ name: 'Plan-A.svg', bytes: a, path: '/etc' }, file('Plan-B.svg', b)], 'svg'),
+		).toEqual({
+			files: [
+				{ name: 'Plan-A.svg', bytes: a },
+				{ name: 'Plan-B.svg', bytes: b },
+			],
+			format: 'svg',
+		})
+		expect(parseExports([file('Plan-Page 1.png')], 'png')?.format).toBe('png')
+	})
+
+	it(`${REQ}: refuses a list that is empty, not a list, or longer than 1 000 files`, () => {
+		expect(parseExports([], 'svg')).toBeNull()
+		for (const v of [null, undefined, 'a.svg', 5, {}, file('a.svg')]) {
+			expect(parseExports(v, 'svg'), String(v)).toBeNull()
+		}
+		const many = (n: number) => Array.from({ length: n }, (_, i) => file(`p${i}.svg`))
+		expect(parseExports(many(1000), 'svg')?.files).toHaveLength(1000)
+		expect(parseExports(many(1001), 'svg')).toBeNull()
+	})
+
+	it(`${REQ}: refuses a format other than svg and png`, () => {
+		for (const format of ['pdf', 'SVG', '', null, undefined, 3]) {
+			expect(parseExports([file('a.svg')], format), String(format)).toBeNull()
+		}
+	})
+
+	it(`${REQ}: refuses a name that holds a folder, is empty, too long or not a text`, () => {
+		for (const name of ['', 'x/a.svg', 'x\\a.svg', 'a\0.svg', `${'a'.repeat(252)}.svg`, 5, null]) {
+			expect(parseExports([file('ok.svg'), file(name as string)], 'svg'), String(name)).toBeNull()
+		}
+	})
+
+	it(`${REQ}: refuses a name without the extension of the format`, () => {
+		expect(parseExports([file('a.png')], 'svg')).toBeNull()
+		expect(parseExports([file('a')], 'svg')).toBeNull()
+		expect(parseExports([file('a.svg')], 'png')).toBeNull()
+		expect(parseExports([file('asvg')], 'svg')).toBeNull()
+	})
+
+	it(`${REQ}: refuses two names equal without regard to case`, () => {
+		expect(parseExports([file('a.svg'), file('A.svg')], 'svg')).toBeNull()
+		expect(parseExports([file('a.svg'), file('a.svg')], 'svg')).toBeNull()
+	})
+
+	it(`${REQ}: refuses bytes of the wrong kind`, () => {
+		for (const b of [[1, 2], 'abc', 5, null, undefined, new ArrayBuffer(4)]) {
+			expect(parseExports([{ name: 'a.png', bytes: b }], 'png'), String(b)).toBeNull()
+		}
+	})
+
+	it(`${REQ}: refuses a file over 512 MiB, and accepts exactly 512 MiB`, () => {
+		expect(MAX_EXPORT_BYTES).toBe(536_870_912)
+		expect(parseExports([file('a.png', new Uint8Array(8))], 'png', 8)).not.toBeNull()
+		expect(
+			parseExports([file('a.png', new Uint8Array(8)), file('b.png', new Uint8Array(9))], 'png', 8),
+		).toBeNull()
+		const huge = new Uint8Array(1)
+		Object.defineProperty(huge, 'byteLength', { value: MAX_EXPORT_BYTES + 1 })
+		expect(parseExports([file('a.png', huge)], 'png')).toBeNull()
+	})
+})
+
 describe('The channels of the preload and of the shell', () => {
 	const channels = (file: string): Record<string, string> => {
 		const source = readFileSync(join(__dirname, file), 'utf8')
@@ -251,6 +323,10 @@ describe('The channels of the preload and of the shell', () => {
 
 	it('has a channel for the Export command', () => {
 		expect(CHANNELS.saveExport).toBe('ttufx:save-export')
+	})
+
+	it('has a channel for the export of all pages', () => {
+		expect(CHANNELS.saveExports).toBe('ttufx:save-exports')
 	})
 
 	it('has a channel for the New command', () => {

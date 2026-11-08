@@ -1,3 +1,4 @@
+import { ipcRenderer } from 'electron'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 
 // The preload talks to Electron only through `contextBridge` and `ipcRenderer`; both are faked so
@@ -47,6 +48,7 @@ describe('A menu command with no key reaches the page through a typed command ch
 			'openImages',
 			'openInNewWindow',
 			'saveExport',
+			'saveExports',
 			'saveFile',
 			'setDocumentLanguage',
 			'setDocumentModified',
@@ -87,5 +89,19 @@ describe('A menu command with no key reaches the page through a typed command ch
 			expect(() => remove()).not.toThrow()
 		}
 		expect(fake.on.length).toBe(before)
+	})
+})
+
+describe('Exporting all pages uses the native folder chooser of the shell', () => {
+	beforeAll(async () => {
+		await import('./preload')
+	})
+
+	it('› the preload invokes ttufx:save-exports with the files and the format, as they come', async () => {
+		const saveExports = fake.exposed.saveExports as (files: unknown, format: unknown) => unknown
+		expect(typeof saveExports).toBe('function')
+		const files = [{ name: 'Plan-A.svg', bytes: new Uint8Array([1]) }]
+		await saveExports(files, 'svg')
+		expect(ipcRenderer.invoke).toHaveBeenLastCalledWith('ttufx:save-exports', files, 'svg')
 	})
 })

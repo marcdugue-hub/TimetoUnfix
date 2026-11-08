@@ -249,11 +249,14 @@ export const fr: Record<Key, string> = {
 	'export.scale4': 'x4',
 	'export.background': 'Fond',
 	'export.grid': 'Grille',
+	'export.allPages': 'Toutes les pages',
 	'export.confirm': 'Exporter',
 	'export.cancel': 'Annuler',
 	'export.size': 'Taille : {w} × {h} px',
 	'export.tooLarge':
 		'Cette taille est trop grande pour un PNG (plus de 16 384 pixels de côté ou 100 mégapixels). Choisissez une échelle plus petite ou le SVG.',
+	'export.tooLargePage':
+		'La page « {page} » est trop grande pour un PNG à cette échelle. Choisissez une échelle plus petite ou le SVG.',
 	'properties.dialog': 'Propriétés',
 	'properties.title': 'Titre',
 	'properties.author': 'Auteur',

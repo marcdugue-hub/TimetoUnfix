@@ -41,6 +41,16 @@ export interface SavedFile {
 }
 
 /**
+ * What an export of all pages reports (change `pages-export`, design D3): the names of the files
+ * written, in order, and the name of the file whose write failed (the writing stopped there), or
+ * `null` when every file was written. Names only, never a path.
+ */
+export interface ExportSetResult {
+	written: string[]
+	failed: string | null
+}
+
+/**
  * A menu command that has no key, as the shell sends it (spec `desktop-shell`, "A menu command with
  * no key reaches the page through a typed command channel"). A closed union: a new command is one
  * more member, and the compiler lists the places to handle it. The shell repeats the type
@@ -97,6 +107,18 @@ export interface HostAdapter {
 		file: Pick<HostFile, 'name' | 'bytes'>,
 		format: 'svg' | 'png',
 	): Promise<SavedFile | null>
+	/**
+	 * Gives the host the files of an export of all pages to write (spec `export`, `desktop-shell`;
+	 * change `pages-export`, design D3): for each, a file name alone and the bytes the page built,
+	 * and the format (`svg` or `png`). The desktop shell asks for a folder and writes every file
+	 * into it, in order; the web build downloads them one after the other. Answers the names
+	 * written and, when a write failed, the name of that file (the writing stops there); `null`
+	 * when the user canceled the folder chooser. It is not a save. The page never learns a path.
+	 */
+	saveExports(
+		files: Pick<HostFile, 'name' | 'bytes'>[],
+		format: 'svg' | 'png',
+	): Promise<ExportSetResult | null>
 	/**
 	 * Opens an address outside the page: a link of a text. The caller has checked the scheme (the
 	 * core owns that rule); the host only opens what it is given, in its own way.

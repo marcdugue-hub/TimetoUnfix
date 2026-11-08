@@ -10,6 +10,12 @@ import type { Key } from '../../i18n'
 import type { Choices } from './choices'
 import { checkSize, pixelSize, SCALES } from './size'
 
+/**
+ * What a confirmed export answers: written, canceled, failed, too large for the displayed page, or
+ * too large on another page of an export of all pages, named (change `pages-export`, design D5).
+ */
+export type ExportAnswer = 'written' | 'canceled' | 'failed' | 'tooLarge' | { tooLargePage: string }
+
 export interface ExportDialogProps {
 	/** The dialog is open while the page says so (spec `export`). */
 	open: boolean
@@ -22,10 +28,7 @@ export interface ExportDialogProps {
 	 * Confirm: the page builds the file and gives it to the host. Resolves when the host has
 	 * written it or the user canceled its dialog; the dialog then closes. Rejects never.
 	 */
-	onConfirm: (
-		choices: Choices,
-		started: Choices,
-	) => Promise<'written' | 'canceled' | 'failed' | 'tooLarge'>
+	onConfirm: (choices: Choices, started: Choices, allPages: boolean) => Promise<ExportAnswer>
 	/** Called from the dialog's own `close` event, whichever way it was closed. */
 	onClose: () => void
 }
@@ -55,6 +58,12 @@ export function ExportDialog({ open, t, initial, box, onConfirm, onClose }: Expo
 	const dialog = useRef<HTMLDialogElement>(null)
 	const [choices, setChoices] = useState<Choices>(initial)
 	const [busy, setBusy] = useState(false)
+	// Which pages are exported, not how: never one of the choices the document records (change
+	// `pages-export`, design D5), unchecked every time the dialog opens.
+	const [allPages, setAllPages] = useState(false)
+	// The page of an export of all pages that is too large for a PNG at the chosen scale, once the
+	// user pressed Export; cleared by a change of the format, the scale or the checkbox.
+	const [pageTooLarge, setPageTooLarge] = useState<string | null>(null)
 	const started = useRef<Choices>(initial)
 	const busyRef = useRef(false)
 	busyRef.current = busy
@@ -67,6 +76,8 @@ export function ExportDialog({ open, t, initial, box, onConfirm, onClose }: Expo
 		if (open && !element.open) {
 			started.current = initial
 			setChoices(initial)
+			setAllPages(false)
+			setPageTooLarge(null)
 			setBusy(false)
 			element.showModal()
 		} else if (!open && element.open) {
@@ -93,16 +104,20 @@ export function ExportDialog({ open, t, initial, box, onConfirm, onClose }: Expo
 	const size = pixelSize(box, choices.scale)
 	const tooLarge = choices.format === 'png' && checkSize(size) === 'tooLarge'
 
-	const change = (patch: Partial<Choices>) => setChoices((c) => ({ ...c, ...patch }))
+	const change = (patch: Partial<Choices>) => {
+		if (patch.format !== undefined || patch.scale !== undefined) setPageTooLarge(null)
+		setChoices((c) => ({ ...c, ...patch }))
+	}
 	const close = () => dialog.current?.close()
 
 	const confirm = async () => {
-		if (busy || tooLarge) return
+		if (busy || tooLarge || pageTooLarge !== null) return
 		setBusy(true)
-		const answer = await onConfirm(choices, started.current)
+		const answer = await onConfirm(choices, started.current, allPages)
 		busyRef.current = false
 		setBusy(false)
-		if (answer !== 'tooLarge') close()
+		if (typeof answer === 'object') setPageTooLarge(answer.tooLargePage)
+		else if (answer !== 'tooLarge') close()
 	}
 
 	// Wraps the focus at the ends of the dialog (the Help dialog's rule).
@@ -203,6 +218,19 @@ export function ExportDialog({ open, t, initial, box, onConfirm, onClose }: Expo
 				)}
 				{toggle('background', 'export.background')}
 				{toggle('grid', 'export.grid')}
+				<label className="export-row export-check">
+					<span className="export-label">{t('export.allPages')}</span>
+					<input
+						type="checkbox"
+						checked={allPages}
+						data-testid="export-all-pages"
+						disabled={busy}
+						onChange={(event) => {
+							setPageTooLarge(null)
+							setAllPages(event.target.checked)
+						}}
+					/>
+				</label>
 				{choices.format === 'png' && (
 					<p className="export-size" data-testid="export-size">
 						{sizeText(t('export.size'), size.w, size.h)}
@@ -211,6 +239,11 @@ export function ExportDialog({ open, t, initial, box, onConfirm, onClose }: Expo
 				{tooLarge && (
 					<p className="export-message" role="alert" data-testid="export-message">
 						{t('export.tooLarge')}
+					</p>
+				)}
+				{!tooLarge && pageTooLarge !== null && (
+					<p className="export-message" role="alert" data-testid="export-page-message">
+						{t('export.tooLargePage').replace('{page}', pageTooLarge)}
 					</p>
 				)}
 			</div>
@@ -228,7 +261,7 @@ export function ExportDialog({ open, t, initial, box, onConfirm, onClose }: Expo
 					type="button"
 					className="export-action export-confirm"
 					data-testid="export-confirm"
-					disabled={busy || tooLarge}
+					disabled={busy || tooLarge || pageTooLarge !== null}
 					onClick={() => void confirm()}
 				>
 					{t('export.confirm')}

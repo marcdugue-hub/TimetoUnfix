@@ -34,9 +34,18 @@ import type { HostAdapter, HostCommand, HostFile, HostImage, SaveMode } from '..
 import { readImageFiles } from '../../host/read-images'
 import { DEFAULT_LANGUAGE, isLanguage, type Language } from '../../i18n'
 import type { Card, Deck } from '../cards/catalog'
-import { boxOfParts, buildExport, TooLargeError } from '../export/build'
+import {
+	boxOfParts,
+	buildFromSnapshot,
+	type ExportSnapshot,
+	type ExportSource,
+	snapshotExport,
+	TooLargeError,
+} from '../export/build'
 import { type Choices, initialChoices, shouldRecord } from '../export/choices'
-import { exportFileName } from '../export/name'
+import type { ExportAnswer } from '../export/ExportDialog'
+import { exportFileName, exportFileNames } from '../export/name'
+import { checkSize, pixelSize } from '../export/size'
 import { stepTarget } from '../pages/navigation'
 import { starterFrame } from '../starter'
 import { loadFonts } from '../text/fonts'
@@ -1124,46 +1133,122 @@ export class BoardGateway {
 	 * file and one of the four values differs from the one the dialog started with; a canceled
 	 * dialog or a failed write leaves the document as it was. Answers what happened.
 	 */
-	async exportFile(
-		choices: Choices,
-		started: Choices,
-	): Promise<'written' | 'canceled' | 'failed' | 'tooLarge'> {
+	async exportFile(choices: Choices, started: Choices, allPages = false): Promise<ExportAnswer> {
+		if (allPages) return this.exportAllPages(choices, started)
 		const name = exportFileName(
 			{ title: this.props.title, file: this.fileName ?? undefined },
 			choices.format,
 		)
 		let saved: { name: string } | null
 		try {
-			const bytes = await buildExport(
-				{
-					parts: this.scene.exportParts(),
-					shadowFilter: this.scene.exportShadowFilter(),
-					assets: (id) => {
-						const bytes = this.board.asset(id)
-						return bytes ? { bytes, mime: sniffMime(bytes) } : undefined
-					},
-					pictureUrl: (id) => this.imageUrls.url(id),
-				},
-				choices,
-			)
+			const snapshot = snapshotExport(this.exportSource(), choices.format)
+			if (!snapshot) throw new Error('There is nothing to export')
+			const bytes = await buildFromSnapshot(snapshot, choices)
 			saved = await this.host.saveExport({ name, bytes }, choices.format)
 		} catch (error) {
 			if (error instanceof TooLargeError) return 'tooLarge'
-			this.alert = 'exportFailed'
-			this.failedExport = name
-			this.refusals = []
-			this.blocked = null
-			this.publish()
-			return 'failed'
+			return this.exportFailed(name)
 		}
 		if (!saved) return 'canceled'
+		return this.exportWritten(started, choices)
+	}
+
+	/** An export that could not be written: the alert names the file (spec `export`). */
+	private exportFailed(name: string): 'failed' {
+		this.alert = 'exportFailed'
+		this.failedExport = name
+		this.refusals = []
+		this.blocked = null
+		this.publish()
+		return 'failed'
+	}
+
+	/**
+	 * An export the host wrote: the choices are recorded when one of the four differs from the start.
+	 * Recording the choices is a setting of the document: no history entry, no modified mark.
+	 */
+	private exportWritten(started: Choices, choices: Choices): 'written' {
 		if (this.alert === 'exportFailed') this.alert = null
-		// Recording the choices is a setting of the document: no history entry, no modified mark.
 		if (shouldRecord(started, choices)) {
 			this.send({ type: 'setExport', settings: choices, t: performance.now() })
 		}
 		this.publish()
 		return 'written'
+	}
+
+	/**
+	 * The export of every page, one file each (spec `export`, "The All pages checkbox exports every
+	 * page, one file each"; change `pages-export`, design D1, D4, D5): one synchronous pass takes a
+	 * snapshot of every page that holds a shape, the files are built from the snapshots, named after
+	 * the document and the page, and given to the host in one call. The choices are recorded as for
+	 * one file, when the host wrote them.
+	 */
+	private async exportAllPages(choices: Choices, started: Choices): Promise<ExportAnswer> {
+		this.endEdit()
+		const snapshots = this.snapshotPages(choices.format)
+		// A PNG too large on any page stops the export before anything is built (design D5).
+		if (choices.format === 'png') {
+			const over = snapshots.find(
+				(s) => checkSize(pixelSize(s.snapshot.box, choices.scale)) === 'tooLarge',
+			)
+			if (over) return { tooLargePage: over.page }
+		}
+		const names = exportFileNames(
+			{ title: this.props.title, file: this.fileName ?? undefined },
+			snapshots.map((s) => s.page),
+			choices.format,
+		)
+		let answer: { written: string[]; failed: string | null } | null
+		let building = names[0] ?? ''
+		try {
+			const files: { name: string; bytes: Uint8Array }[] = []
+			for (const [index, { snapshot }] of snapshots.entries()) {
+				building = names[index] ?? ''
+				files.push({ name: building, bytes: await buildFromSnapshot(snapshot, choices) })
+			}
+			answer = await this.host.saveExports(files, choices.format)
+		} catch (error) {
+			if (error instanceof TooLargeError) return 'tooLarge'
+			return this.exportFailed(building)
+		}
+		if (!answer) return 'canceled'
+		// A write that failed stopped the set: the alert names that file, nothing is recorded.
+		if (answer.failed !== null) return this.exportFailed(answer.failed)
+		return this.exportWritten(started, choices)
+	}
+
+	/**
+	 * The snapshot of every page that holds a shape, in page order, with the name of its page (design
+	 * D1, D2): in one task with no `await`, each page is entered through the normal `switchPage`, so
+	 * that the scene draws it, its legend and its measures as it would on display, and the page that
+	 * was current is entered again at the end. Nothing is painted in between, the page control never
+	 * shows another page, and each page keeps the camera and the selection it remembered.
+	 */
+	private snapshotPages(format: Choices['format']): { page: string; snapshot: ExportSnapshot }[] {
+		const original = this.currentPage()
+		const snapshots: { page: string; snapshot: ExportSnapshot }[] = []
+		for (const { id, name } of this.pages()) {
+			if (id !== this.currentPage()) this.send({ type: 'switchPage', id, t: performance.now() })
+			const snapshot = snapshotExport(this.exportSource(), format)
+			if (snapshot) snapshots.push({ page: name, snapshot })
+		}
+		if (this.currentPage() !== original) {
+			this.send({ type: 'switchPage', id: original, t: performance.now() })
+		}
+		return snapshots
+	}
+
+	/** What the export reads from the board for the page on display (design D1 of `pages-export`). */
+	private exportSource(): ExportSource {
+		return {
+			parts: this.scene.exportParts(),
+			shadowFilter: this.scene.exportShadowFilter(),
+			assets: (id) => {
+				const bytes = this.board.asset(id)
+				return bytes ? { bytes, mime: sniffMime(bytes) } : undefined
+			},
+			pictureUrl: (id) => this.imageUrls.url(id),
+		}
 	}
 
 	// ---------------------------------------------------------------- the properties of the document

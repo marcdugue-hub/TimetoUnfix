@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import type { Page } from '@playwright/test'
+import { type Download, expect, type Page } from '@playwright/test'
 import type { ExportFormat, Settings } from '../../src/core-pkg/board'
 import { isMac } from './editor'
 import type { SavedFile } from './files'
@@ -18,6 +18,8 @@ export const exportSize = (page: Page) => page.getByTestId('export-size')
 export const exportMessage = (page: Page) => page.getByTestId('export-message')
 export const exportConfirm = (page: Page) => page.getByTestId('export-confirm')
 export const exportCancel = (page: Page) => page.getByTestId('export-cancel')
+/** The All pages checkbox of the dialog (change `pages-export`). */
+export const allPagesCheckbox = (page: Page) => page.getByTestId('export-all-pages')
 
 /** The settings of a document with the shadows off, so that the box of the export is the shapes' own. */
 export const NO_SHADOWS: Settings = {
@@ -70,6 +72,32 @@ export async function confirmExport(page: Page): Promise<SavedFile> {
 	const d = await download
 	const path = await d.path()
 	return { name: d.suggestedFilename(), bytes: new Uint8Array(await readFile(path)) }
+}
+
+/**
+ * Presses Export in the open dialog and collects the `count` files the web host downloads, in the
+ * order of the downloads (change `pages-export`), then checks that no further download comes
+ * within a short wait.
+ */
+export async function confirmExportAll(page: Page, count: number): Promise<SavedFile[]> {
+	const downloads: Download[] = []
+	const listener = (d: Download) => downloads.push(d)
+	page.on('download', listener)
+	try {
+		await exportConfirm(page).click()
+		await expect.poll(() => downloads.length, { timeout: 15_000 }).toBeGreaterThanOrEqual(count)
+		// The web host spaces its downloads by 100 ms: a quiet second means no other file comes.
+		await page.waitForTimeout(1_000)
+		expect(downloads.map((d) => d.suggestedFilename())).toHaveLength(count)
+	} finally {
+		page.off('download', listener)
+	}
+	return Promise.all(
+		downloads.map(async (d) => ({
+			name: d.suggestedFilename(),
+			bytes: new Uint8Array(await readFile(await d.path())),
+		})),
+	)
 }
 
 /** Opens the dialog, sets the choices, confirms, and returns the downloaded file. */

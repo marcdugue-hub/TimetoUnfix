@@ -1,6 +1,7 @@
 import { chmod, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
-import { basename, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import {
+	allPagesCheckbox,
 	bar,
 	decodePng,
 	exportButton,
@@ -11,6 +12,7 @@ import {
 	freeText,
 	images,
 	NO_SHADOWS,
+	pagesNamed,
 	pixelsOf,
 	pngSize,
 	postIt,
@@ -23,7 +25,8 @@ import {
 	toScreen,
 } from '../e2e/helpers'
 import { chooseMenuItem, chooseMenuLanguage, focusWindow, menuItems } from './helpers/menu'
-import { expect, openThrough, type Session, test, writeDoc } from './helpers/session'
+import { recentFiles } from './helpers/recent'
+import { expect, openThrough, type Session, test, titleOf, writeDoc } from './helpers/session'
 
 const FILTER = (name: string, extension: string) => [{ name, extensions: [extension] }]
 
@@ -403,5 +406,258 @@ test.describe('The File menu opens the Export dialog', () => {
 		await expect(exportDialog(s.page)).toHaveCount(0)
 		expect(s.app.windows()).toHaveLength(1)
 		await expect(exportButton(s.page)).toBeVisible()
+	})
+})
+
+// ------------------------------------------------------------- the export of all pages
+
+/** A document titled "Plan" whose pages "Today" and "Target" each hold a Crew bar. */
+async function seedPlan(s: Session): Promise<void> {
+	await seed(s.page, {
+		...pagesNamed(
+			['Today', 'Target'],
+			[[bar('A', undefined, 100, 200, 300, 44)], [bar('B', undefined, 0, 0, 300, 44)]],
+		),
+		settings: NO_SHADOWS,
+	})
+	await setProperties(s.page, { title: 'Plan' })
+}
+
+/**
+ * Opens the Export dialog of a page, chooses a format, checks All pages, queues the answer of the
+ * folder chooser (`null` cancels) and presses Export; waits until the dialog is closed.
+ */
+async function exportAllThrough(
+	s: Session,
+	page: import('@playwright/test').Page,
+	format: 'svg' | 'png',
+	folder: string | null,
+): Promise<void> {
+	await s.dialogs.answerOpen(folder)
+	await page.getByTestId('export-button').click()
+	await page.getByTestId('export-dialog').waitFor()
+	await page.getByTestId(`export-format-${format}`).check()
+	await allPagesCheckbox(page).check()
+	await page.getByTestId('export-confirm').click()
+	await page.getByTestId('export-dialog').waitFor({ state: 'hidden' })
+}
+
+test.describe('Exporting all pages uses the native folder chooser of the shell', () => {
+	test('Desktop: All pages asks for a folder and writes one file per page', async ({ start }) => {
+		const s = await start()
+		await seedPlan(s)
+		const folder = join(s.dialogs.dir, 'slides')
+		await mkdir(folder)
+		await exportAllThrough(s, s.page, 'svg', folder)
+		await expect
+			.poll(async () => (await readdir(folder)).sort())
+			.toEqual(['Plan-Target.svg', 'Plan-Today.svg'])
+		const calls = await s.dialogs.openCalls()
+		expect(calls).toHaveLength(1)
+		expect(calls[0]?.attached).toBe(true)
+		expect(calls[0]?.properties).toContain('openDirectory')
+		expect(calls[0]?.title).toBe('Export all pages')
+		expect(calls[0]?.buttonLabel).toBe('Export')
+		expect(await s.dialogs.counts()).toEqual({ open: 1, save: 0 })
+		const today = await svgFacts(s.page, await readFile(join(folder, 'Plan-Today.svg'), 'utf8'))
+		const target = await svgFacts(s.page, await readFile(join(folder, 'Plan-Target.svg'), 'utf8'))
+		expect(today.parsed && target.parsed).toBe(true)
+		expect(today.viewBox).toBe('68 168 364 108')
+		expect(target.viewBox).toBe('-32 -32 364 108')
+	})
+
+	test('Desktop: the folder chooser opens beside the file of the window', async ({ start }) => {
+		const s = await start()
+		const workshop = await writeDoc(s.dialogs.dir, 'workshop.ttufx', {
+			document: { shapes: [bar('A', undefined, 100, 200, 300, 44)] },
+		})
+		const opened = await openThrough(s, s.page, workshop)
+		await exportAllThrough(s, opened, 'svg', null)
+		const calls = await s.dialogs.openCalls()
+		expect(calls).toHaveLength(2)
+		expect(calls[1]?.properties).toContain('openDirectory')
+		expect(calls[1]?.defaultPath).toBe(dirname(workshop))
+	})
+
+	test('Desktop: a canceled folder chooser writes nothing', async ({ start }) => {
+		const s = await start()
+		await seedPlan(s)
+		const before = { doc: await readDocument(s.page), history: await readHistory(s.page) }
+		const title = await titleOf(s.app, s.page)
+		await exportAllThrough(s, s.page, 'svg', null)
+		expect(await s.dialogs.counts()).toEqual({ open: 1, save: 0 })
+		expect(await readdir(s.dialogs.dir)).toEqual([])
+		await expect(exportDialog(s.page)).toBeHidden()
+		await expect(s.page.getByRole('alert')).toHaveCount(0)
+		expect(await readDocument(s.page)).toEqual(before.doc)
+		expect(await readHistory(s.page)).toEqual(before.history)
+		expect(await titleOf(s.app, s.page)).toBe(title)
+	})
+
+	test('Desktop: a file of the same name is replaced', async ({ start }) => {
+		const s = await start()
+		await seedPlan(s)
+		const folder = join(s.dialogs.dir, 'slides')
+		await mkdir(folder)
+		await writeFile(join(folder, 'Plan-Today.svg'), 'previous')
+		await exportAllThrough(s, s.page, 'svg', folder)
+		await expect
+			.poll(async () =>
+				(await readFile(join(folder, 'Plan-Today.svg'), 'utf8')).startsWith('<?xml'),
+			)
+			.toBe(true)
+		const facts = await svgFacts(s.page, await readFile(join(folder, 'Plan-Today.svg'), 'utf8'))
+		expect(facts.viewBox).toBe('68 168 364 108')
+		expect((await readdir(folder)).sort()).toEqual(['Plan-Target.svg', 'Plan-Today.svg'])
+	})
+
+	test('Desktop: a folder that cannot be written is reported', async ({ start }) => {
+		const s = await start()
+		await seedPlan(s)
+		const before = await readDocument(s.page)
+		const folder = join(s.dialogs.dir, 'locked')
+		await mkdir(folder)
+		await chmod(folder, 0o555)
+		try {
+			await exportAllThrough(s, s.page, 'svg', folder)
+			await expect(s.page.getByRole('alert')).toHaveText(
+				'Plan-Today.svg: The export could not be written.',
+			)
+		} finally {
+			await chmod(folder, 0o755)
+		}
+		expect(await readdir(folder)).toEqual([])
+		expect(await readDocument(s.page)).toEqual(before)
+	})
+
+	test('Desktop: an export of all pages is not a save', async ({ start }) => {
+		const s = await start()
+		await seedPlan(s)
+		const plan = join(s.dialogs.dir, 'plan.ttufx')
+		await s.dialogs.answerSave(plan)
+		await s.page.getByTestId('save-button').click()
+		await expect.poll(async () => (await readdir(s.dialogs.dir)).includes('plan.ttufx')).toBe(true)
+		await expect.poll(() => titleOf(s.app, s.page)).not.toContain('•')
+		const title = await titleOf(s.app, s.page)
+		const folder = join(s.dialogs.dir, 'slides')
+		await mkdir(folder)
+		await exportAllThrough(s, s.page, 'svg', folder)
+		await expect.poll(async () => (await readdir(folder)).length).toBe(2)
+		expect(await titleOf(s.app, s.page)).toBe(title)
+		expect(await titleOf(s.app, s.page)).not.toContain('•')
+		// A Save writes into plan.ttufx without asking again: the window still holds it.
+		await s.page.getByTestId('save-button').click()
+		await expect.poll(async () => (await s.dialogs.counts()).save).toBe(1)
+		const recent = (await recentFiles(s.userData)) ?? []
+		expect(recent.some((path) => path.includes('slides') || path.endsWith('.svg'))).toBe(false)
+	})
+
+	test('Desktop: the French folder chooser', async ({ start }) => {
+		const s = await start()
+		await seedPlan(s)
+		await chooseMenuItem(s.app, 'language-fr')
+		await focusWindow(s.app, s.page)
+		await exportAllThrough(s, s.page, 'svg', null)
+		const [call] = await s.dialogs.openCalls()
+		expect(call?.title).toBe('Exporter toutes les pages')
+		expect(call?.buttonLabel).toBe('Exporter')
+	})
+
+	test('The page never receives a path from an export of all pages', async ({ start }) => {
+		const s = await start()
+		const folder = join(s.dialogs.dir, 'private')
+		await mkdir(folder)
+		await s.dialogs.answerOpen(folder)
+		const answer = await s.page.evaluate(async () => {
+			const api = window.ttufx as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>
+			const svg = new Uint8Array([60, 115, 118, 103, 62])
+			return api.saveExports?.(
+				[
+					{ name: 'a.svg', bytes: svg },
+					{ name: 'b.svg', bytes: svg },
+				],
+				'svg',
+			)
+		})
+		expect(answer).toEqual({ written: ['a.svg', 'b.svg'], failed: null })
+		expect(JSON.stringify(answer)).not.toContain(s.dialogs.dir)
+		expect(JSON.stringify(answer)).not.toContain('/')
+		expect((await readdir(folder)).sort()).toEqual(['a.svg', 'b.svg'])
+	})
+
+	test('A malformed export of all pages is refused', async ({ start }) => {
+		const s = await start()
+		const folder = join(s.dialogs.dir, 'out')
+		await mkdir(folder)
+		// One answer for the well-formed call at the end, which shows that the channel is there.
+		await s.dialogs.answerOpen(folder)
+		const results = await s.page.evaluate(async () => {
+			const api = window.ttufx as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>
+			const good = new Uint8Array([1])
+			const calls: unknown[][] = [
+				[[], 'svg'],
+				[[{ name: 'a.pdf', bytes: good }], 'pdf'],
+				[[{ name: 'dir/a.svg', bytes: good }], 'svg'],
+				[[{ name: 'a.png', bytes: good }], 'svg'],
+				[
+					[
+						{ name: 'a.svg', bytes: good },
+						{ name: 'A.svg', bytes: good },
+					],
+					'svg',
+				],
+				[[{ name: 'a.svg', bytes: [1, 2] }], 'svg'],
+				[[{ name: 'ok.svg', bytes: good }], 'svg'],
+			]
+			const out: string[] = []
+			for (const args of calls) {
+				try {
+					await api.saveExports?.(...args)
+					out.push('answered')
+				} catch {
+					out.push('rejected')
+				}
+			}
+			return out
+		})
+		expect(results).toEqual([...Array(6).fill('rejected'), 'answered'])
+		// Only the well-formed call showed the folder chooser and wrote its file.
+		expect(await s.dialogs.counts()).toEqual({ open: 1, save: 0 })
+		expect(await readdir(folder)).toEqual(['ok.svg'])
+	})
+
+	test('The sender of an export of all pages is checked', async ({ start }) => {
+		const s = await start()
+		const folder = join(s.dialogs.dir, 'out')
+		await mkdir(folder)
+		await s.dialogs.answerOpen(folder, folder, folder)
+		const answers = await s.app.evaluate(async ({ ipcMain }) => {
+			const handlers = (
+				ipcMain as unknown as {
+					_invokeHandlers: Map<string, (event: unknown, ...args: unknown[]) => Promise<unknown>>
+				}
+			)._invokeHandlers
+			const handler = handlers.get('ttufx:save-exports')
+			if (!handler) return ['no handler']
+			const files = [{ name: 'a.svg', bytes: new Uint8Array([60, 115, 118, 103, 62]) }]
+			const frames = [
+				{ parent: null, url: 'https://evil.example/' },
+				{ parent: {}, url: 'app://ttufx/index.html' },
+				null,
+			]
+			const out: string[] = []
+			for (const senderFrame of frames) {
+				try {
+					await handler({ senderFrame, sender: {} }, files, 'svg')
+					out.push('answered')
+				} catch {
+					out.push('rejected')
+				}
+			}
+			return out
+		})
+		expect(answers).toEqual(['rejected', 'rejected', 'rejected'])
+		expect(await s.dialogs.counts()).toEqual({ open: 0, save: 0 })
+		expect(await readdir(folder)).toEqual([])
 	})
 })

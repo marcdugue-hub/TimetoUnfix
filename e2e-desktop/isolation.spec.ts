@@ -18,6 +18,7 @@ const API = [
 	'openImages',
 	'openInNewWindow',
 	'saveExport',
+	'saveExports',
 	'saveFile',
 	// The language of the document (change `document-language`, design D4).
 	'setDocumentLanguage',
