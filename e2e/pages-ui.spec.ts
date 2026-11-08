@@ -828,3 +828,130 @@ test.describe('The page list works with the keyboard', () => {
 		expect(await currentPage(page)).toBe('p1')
 	})
 })
+
+test.describe('The page list works with the keyboard', () => {
+	/** Opens the list from the keyboard and moves the focus down to the row at `index`. */
+	async function focusRow(page: Page, index: number): Promise<void> {
+		await pageControl(page).focus()
+		await page.keyboard.press('Enter')
+		await expect(pageListMenu(page)).toBeVisible()
+		for (let i = 0; i < index; i++) await page.keyboard.press('ArrowDown')
+	}
+
+	/** Presses the down arrow `n` times. */
+	async function down(page: Page, n: number): Promise<void> {
+		for (let i = 0; i < n; i++) await page.keyboard.press('ArrowDown')
+	}
+
+	test('The actions are reached with the keyboard', async ({ page }) => {
+		await seed(page, pagesNamed(['Today']))
+		await focusRow(page, 0)
+		await expect(pageRow(page, 'Today')).toBeFocused()
+		await page.keyboard.press('ArrowRight')
+		await expect(pageActions(page, 'Today')).toBeFocused()
+		await page.keyboard.press('Enter')
+		await expect(pageActionItem(page, 'rename')).toBeFocused()
+		await page.keyboard.press('ArrowDown')
+		await expect(pageActionItem(page, 'duplicate')).toBeFocused()
+		await page.keyboard.press('Enter')
+		await expect.poll(() => pageNames(page)).toEqual(['Today', 'Today copy'])
+		const [, copy] = await pageIds(page)
+		expect(await currentPage(page)).toBe(copy)
+	})
+
+	test('Rename with the keyboard', async ({ page }) => {
+		await focusRow(page, 0)
+		await page.keyboard.press('ArrowRight')
+		await page.keyboard.press('Enter')
+		await expect(pageActionItem(page, 'rename')).toBeFocused()
+		await page.keyboard.press('Enter')
+		await expect(pageNameField(page)).toBeFocused()
+		await page.keyboard.type('Today')
+		await page.keyboard.press('Enter')
+		await expect.poll(() => pageNames(page)).toEqual(['Today'])
+		await expect(pageRow(page, 'Today')).toBeFocused()
+	})
+
+	test('Move up from the keyboard keeps the focus on the page', async ({ page }) => {
+		await seed(page, pagesNamed(['A', 'B', 'C']))
+		await focusRow(page, 2)
+		await expect(pageRow(page, 'C')).toBeFocused()
+		for (const order of [
+			['A', 'C', 'B'],
+			['C', 'A', 'B'],
+		]) {
+			await page.keyboard.press('ArrowRight')
+			await page.keyboard.press('Enter')
+			await expect(pageActionItem(page, 'rename')).toBeFocused()
+			await down(page, 3)
+			await expect(pageActionItem(page, 'moveUp')).toBeFocused()
+			await page.keyboard.press('Enter')
+			await expect.poll(() => pageNames(page)).toEqual(order)
+			await expect(pageRow(page, 'C')).toBeFocused()
+		}
+	})
+
+	test('Escape closes the actions and then the list', async ({ page }) => {
+		await seed(page, pagesNamed(['Today', 'Target']))
+		await focusRow(page, 1)
+		await page.keyboard.press('ArrowRight')
+		await page.keyboard.press('Enter')
+		await expect(pageActionItem(page, 'rename')).toBeFocused()
+		await page.keyboard.press('Escape')
+		await expect(pageActionsMenu(page)).toBeHidden()
+		await expect(pageActions(page, 'Target')).toBeFocused()
+		await page.keyboard.press('Escape')
+		await expect(pageListMenu(page)).toBeHidden()
+		await expect(pageControl(page)).toBeFocused()
+	})
+
+	test('The focus is visible in the list', async ({ page }) => {
+		await seed(page, pagesNamed(['Today', 'Target']))
+		/** The focus indicator of an element as its computed style draws it. */
+		const ring = (locator: Locator) =>
+			locator.evaluate((el) => {
+				const s = getComputedStyle(el)
+				return `${s.outlineStyle} ${s.outlineWidth} ${s.outlineColor} | ${s.boxShadow}`
+			})
+		const shown: Record<string, string> = {}
+		const hidden: Record<string, string> = {}
+		const control = pageControl(page)
+		// The keyboard reaches the control from the Display group, through the switches of its panel.
+		await page.getByTestId('behavior-button').focus()
+		for (let i = 0; i < 12; i++) {
+			await page.keyboard.press('Tab')
+			if (await control.evaluate((el) => el === document.activeElement)) break
+		}
+		await expect(control).toBeFocused()
+		shown.control = await ring(control)
+		await page.keyboard.press('Enter')
+		const row = pageRow(page, 'Today')
+		await expect(row).toBeFocused()
+		shown.row = await ring(row)
+		hidden.control = await ring(control)
+		await page.keyboard.press('ArrowRight')
+		const actions = pageActions(page, 'Today')
+		await expect(actions).toBeFocused()
+		shown.actions = await ring(actions)
+		hidden.row = await ring(row)
+		await page.keyboard.press('End')
+		const create = pageCreateRow(page)
+		await expect(create).toBeFocused()
+		shown.create = await ring(create)
+		hidden.actions = await ring(actions)
+		await page.keyboard.press('ArrowUp')
+		await page.keyboard.press('ArrowRight')
+		await page.keyboard.press('Enter')
+		const rename = pageActionItem(page, 'rename')
+		await expect(rename).toBeFocused()
+		shown.action = await ring(rename)
+		hidden.create = await ring(create)
+		await page.keyboard.press('ArrowDown')
+		await expect(pageActionItem(page, 'duplicate')).toBeFocused()
+		hidden.action = await ring(rename)
+		for (const name of ['control', 'row', 'actions', 'create', 'action']) {
+			expect(shown[name], name).not.toBe(hidden[name])
+			expect(shown[name], name).not.toMatch(/^none/)
+		}
+	})
+})
