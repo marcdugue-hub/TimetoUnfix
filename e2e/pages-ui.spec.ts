@@ -23,10 +23,12 @@ import {
 	readCamera,
 	readDocument,
 	readHistory,
+	redo,
 	seed,
 	selectedIds,
 	switchPage,
 	toScreen,
+	undo,
 	wheel,
 } from './helpers'
 
@@ -302,5 +304,33 @@ test.describe('Creating a page from the list', () => {
 		await expect(pageControl(page)).toHaveText('Page 2')
 		await expect(pageListMenu(page)).toBeVisible()
 		await expect(pageRow(page, 'Page 2')).toHaveAttribute('aria-checked', 'true')
+	})
+})
+
+test.describe('Creating a page from the list', () => {
+	test('Creating a page from the list is one undo step', async ({ page }) => {
+		await openPageList(page)
+		await pageCreateRow(page).click()
+		await expect.poll(() => pageNames(page)).toEqual(['Page 1', 'Page 2'])
+		const ids = await pageIds(page)
+		await undo(page)
+		expect(await pageNames(page)).toEqual(['Page 1'])
+		expect(await currentPage(page)).toBe(ids[0])
+		await redo(page)
+		expect(await pageIds(page)).toEqual(ids)
+		expect(await pageNames(page)).toEqual(['Page 1', 'Page 2'])
+		expect(await currentPage(page)).toBe(ids[1])
+	})
+})
+
+test.describe('The page control shows the current page', () => {
+	test('The control follows an undo', async ({ page }) => {
+		await openPageList(page)
+		await pageCreateRow(page).click()
+		await expect(pageControl(page)).toHaveText('Page 2')
+		await undo(page)
+		await expect(pageControl(page)).toHaveText('Page 1')
+		await expect(pageRow(page, 'Page 1')).toHaveAttribute('aria-checked', 'true')
+		expect(await pageListNames(page)).toEqual(['Page 1'])
 	})
 })
