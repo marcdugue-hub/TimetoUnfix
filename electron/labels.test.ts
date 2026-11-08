@@ -55,6 +55,13 @@ describe('The words of the Language submenu', () => {
 	})
 })
 
+describe('The View menu changes the page', () => {
+	it('› The French View menu names the page entries (and the English one)', () => {
+		expect(LABELS.en).toMatchObject({ previousPage: 'Previous page', nextPage: 'Next page' })
+		expect(LABELS.fr).toMatchObject({ previousPage: 'Page précédente', nextPage: 'Page suivante' })
+	})
+})
+
 describe('The words of the export', () => {
 	it('names the menu entry and the native dialog in both languages', () => {
 		expect(LABELS.en).toMatchObject({
