@@ -145,10 +145,16 @@ impl Editor {
         }
         let current = self.current_page_id();
         let page = self.doc.pages.remove(index);
+        self.follow_current_page(&current);
+        page
+    }
+
+    /// Points `current_page` at the page `current` again after the list changed around it.
+    fn follow_current_page(&mut self, current: &PageId) {
         self.doc.current_page = self
             .page_index(&current.0)
             .expect("the current page is still in the list");
-        page
+        debug_assert_eq!(self.doc.page_invariants(), Ok(()));
     }
 
     /// `duplicatePage` (spec `pages`, "Duplicating a page", design D6): a copy of the page, its
@@ -278,9 +284,7 @@ impl Editor {
         let current = self.current_page_id();
         let page = self.doc.pages.remove(from);
         self.doc.pages.insert(to, page);
-        self.doc.current_page = self
-            .page_index(&current.0)
-            .expect("the current page is still in the list");
+        self.follow_current_page(&current);
     }
 
     /// The one function that changes the current page (design D4): the view of the page left is
@@ -300,6 +304,7 @@ impl Editor {
             },
         );
         self.doc.switch_to(index);
+        debug_assert_eq!(self.doc.page_invariants(), Ok(()));
         self.history.set_page(self.current_page_id());
         let view = self
             .views
