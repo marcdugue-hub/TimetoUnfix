@@ -46,6 +46,8 @@ See `proposal.md` for the why. The state this change starts from:
 5. A PNG too large on any page stops the whole export before writing, with a message naming the first such page; the dialog does not pre-compute the boxes of the other pages when it opens (that would need the pass of D1 for every opening).
 6. The checkbox is never recorded; the four choices are recorded as before, once, when every file was written.
 7. The window title never shows the page (brief); a switch is not a modification, a page operation is (existing `undo-redo` rule, now tested on the desktop).
+8. (Apply.) The scenario "Undoing a paste on another page" first said that a redo gives the pasted Crew bar back "selected". That contradicts the existing rule of `undo-redo` ("Duplicating, pasting and cutting are undo steps": undo and redo select nothing), which the core follows, and making it true would change the Rust core, which this change excludes. The scenario now says that the redo gives the Crew bar back with nothing selected, as every other redo of a paste does.
+9. (Apply.) The message of a page too large for a PNG is also cleared by a change of the All pages checkbox, as the requirement says; it has a test of its own, "The All pages checkbox clears the message of a page", since no scenario names it.
 
 ## Risks / Trade-offs
 

@@ -10,7 +10,7 @@ The system SHALL paste a copy made on one page into another page as pasting alwa
 
 #### Scenario: Undoing a paste on another page
 - **WHEN** the user copies a Crew bar on the first page, switches to the second page, pastes it, and presses undo once
-- **THEN** the second page is still current and holds no Crew bar, the first page still holds its Crew bar, and a redo gives the pasted Crew bar back on the second page, selected
+- **THEN** the second page is still current and holds no Crew bar, the first page still holds its Crew bar, and a redo gives the pasted Crew bar back on the second page, with nothing selected (undo and redo select nothing, see "Duplicating, pasting and cutting are undo steps" in `undo-redo`)
 
 #### Scenario: Undoing a paste from the page of the copy
 - **WHEN** the user copies a Crew bar on the first page, switches to the second page, pastes it, switches back to the first page, and presses undo once
