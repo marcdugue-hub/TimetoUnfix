@@ -77,6 +77,16 @@ describe('The words of the export', () => {
 	})
 })
 
+describe('Exporting all pages uses the native folder chooser of the shell', () => {
+	it('› the title and the confirm button of the folder chooser in both languages', () => {
+		expect(LABELS.en).toMatchObject({ exportAll: 'Export all pages', exportAllButton: 'Export' })
+		expect(LABELS.fr).toMatchObject({
+			exportAll: 'Exporter toutes les pages',
+			exportAllButton: 'Exporter',
+		})
+	})
+})
+
 describe('The words of the dialogs about unsaved work', () => {
 	it('asks the question in both languages', () => {
 		expect(LABELS.en.saveQuestion).toBe('Do you want to save the changes?')
