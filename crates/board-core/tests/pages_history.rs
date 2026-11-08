@@ -17,7 +17,7 @@ fn state(e: &Editor) -> (Vec<board_model::Page>, String) {
 /// created page.
 #[test]
 fn undo_removes_a_created_page() {
-    let mut e = two_pages();
+    let mut e = editor(vec![shape("A", "base", None, (100.0, 100.0, 300.0, 300.0))]);
     let before = state(&e);
     create_page(&mut e, None);
     assert_eq!(e.undo_count(), 1);
@@ -27,6 +27,17 @@ fn undo_removes_a_created_page() {
     assert!(d.reset);
     assert_eq!(d.page, "page-0");
     assert_eq!(e.document().page_invariants(), Ok(()));
+}
+
+/// Undo of a creation from another page than the last makes the page right before the created
+/// one current: the rule of every removal of the current page (spec `undo-redo`).
+#[test]
+fn undo_of_a_creation_follows_the_rule_of_the_neighbor() {
+    let mut e = two_pages();
+    create_page(&mut e, None);
+    undo(&mut e);
+    assert_eq!(page_list(&e), ["page-0", "page-5"]);
+    assert_eq!(current(&e), "page-5");
 }
 
 /// Creating, renaming, deleting, duplicating and reordering a page are undo steps › Redo gives back
@@ -132,7 +143,8 @@ fn undo_of_a_deletion_gives_back_the_page_with_its_content() {
 fn undo_of_the_deletion_of_the_current_page_gives_back_its_view() {
     let mut e = rich_second_page();
     switch(&mut e, "page-5");
-    click(&mut e, 10.0, 300.0);
+    // On the outline of the Base: its inside is the background (`board-interaction`).
+    click(&mut e, 1.0, 300.0);
     assert_eq!(sel(&e), ["B"]);
     pan(&mut e, 15.0, 0.0);
     let camera = e.camera();
