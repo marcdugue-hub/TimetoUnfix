@@ -612,3 +612,24 @@ test.describe('Deleting a page from the list', () => {
 		expect(dialogs()).toBe(0)
 	})
 })
+
+test.describe('Deleting a page from the list', () => {
+	test('A deletion from the list is one undo step', async ({ page }) => {
+		await seed(page, pagesNamed(['Page 1', 'Target', 'Page 3'], [[], [base('B', 300, 300)], []]))
+		await switchPage(page, 'p2')
+		await pageAction(page, 'Target', 'delete')
+		await page
+			.getByRole('dialog', { name: 'Delete page' })
+			.getByRole('button', { name: 'Delete' })
+			.click()
+		await expect.poll(() => pageNames(page)).toEqual(['Page 1', 'Page 3'])
+		await undo(page)
+		expect(await pageNames(page)).toEqual(['Page 1', 'Target', 'Page 3'])
+		expect(await currentPage(page)).toBe('p2')
+		expect((await readShapes(page)).map((s) => s.id)).toEqual(['B'])
+		await expect(pageControl(page)).toHaveText('Target')
+		await redo(page)
+		expect(await pageNames(page)).toEqual(['Page 1', 'Page 3'])
+		await expect(pageControl(page)).not.toHaveText('Target')
+	})
+})

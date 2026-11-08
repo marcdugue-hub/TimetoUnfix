@@ -81,8 +81,8 @@ Strict TDD (AGENTS.md, Workflow): each "Write the failing test" task ends with t
 
 - [x] 12.1 Write the failing Playwright tests for `Deleting a page from the list`: `› An empty page is deleted without a question`, `› A page with elements asks before it is deleted` (fail the test on any Playwright `dialog` event), `› Cancel keeps the page`, `› Delete is disabled on the last page`. Run `npx playwright test e2e/pages-ui.spec.ts --project=chromium -g "Deleting a page from the list"`; expected failure: the page is not deleted / the dialog `Delete page` is not found.
 - [x] 12.2 Implement `gateway.pageHoldsShapes(id)` (design D3), `src/app/pages/DeletePageDialog.tsx` (native modal `<dialog>`, focus on Cancel, Escape), the Delete action (disabled on the last page with its tooltip), focus back on the row of the current page. Verify 12.1 and `npx playwright test e2e/help-dialog.spec.ts --project=chromium` (one modal dialog at a time still holds).
-- [ ] 12.3 Undo and redo: write the failing test `Deleting a page from the list › A deletion from the list is one undo step`. Run `npx playwright test e2e/pages-ui.spec.ts --project=chromium -g "A deletion from the list is one undo step"`; expected failure as in 10.3.
-- [ ] 12.4 Implement only what 12.3 still needs. Verify 12.3.
+- [x] 12.3 Undo and redo: write the failing test `Deleting a page from the list › A deletion from the list is one undo step`. Run `npx playwright test e2e/pages-ui.spec.ts --project=chromium -g "A deletion from the list is one undo step"`; expected failure as in 10.3.
+- [x] 12.4 Implement only what 12.3 still needs. Verify 12.3.
 
 ## 13. Reorder (Reordering the pages in the list)
 
