@@ -555,8 +555,8 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					t={t}
 					initial={exportInfo.initial}
 					box={exportInfo.box}
-					onConfirm={(choices, started) =>
-						gateway.current?.exportFile(choices, started) ?? Promise.resolve('failed')
+					onConfirm={(choices, started, allPages) =>
+						gateway.current?.exportFile(choices, started, allPages) ?? Promise.resolve('failed')
 					}
 					onClose={closeExport}
 				/>

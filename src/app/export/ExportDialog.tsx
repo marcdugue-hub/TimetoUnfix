@@ -25,6 +25,7 @@ export interface ExportDialogProps {
 	onConfirm: (
 		choices: Choices,
 		started: Choices,
+		allPages: boolean,
 	) => Promise<'written' | 'canceled' | 'failed' | 'tooLarge'>
 	/** Called from the dialog's own `close` event, whichever way it was closed. */
 	onClose: () => void
@@ -55,6 +56,9 @@ export function ExportDialog({ open, t, initial, box, onConfirm, onClose }: Expo
 	const dialog = useRef<HTMLDialogElement>(null)
 	const [choices, setChoices] = useState<Choices>(initial)
 	const [busy, setBusy] = useState(false)
+	// Which pages are exported, not how: never one of the choices the document records (change
+	// `pages-export`, design D5), unchecked every time the dialog opens.
+	const [allPages, setAllPages] = useState(false)
 	const started = useRef<Choices>(initial)
 	const busyRef = useRef(false)
 	busyRef.current = busy
@@ -67,6 +71,7 @@ export function ExportDialog({ open, t, initial, box, onConfirm, onClose }: Expo
 		if (open && !element.open) {
 			started.current = initial
 			setChoices(initial)
+			setAllPages(false)
 			setBusy(false)
 			element.showModal()
 		} else if (!open && element.open) {
@@ -99,7 +104,7 @@ export function ExportDialog({ open, t, initial, box, onConfirm, onClose }: Expo
 	const confirm = async () => {
 		if (busy || tooLarge) return
 		setBusy(true)
-		const answer = await onConfirm(choices, started.current)
+		const answer = await onConfirm(choices, started.current, allPages)
 		busyRef.current = false
 		setBusy(false)
 		if (answer !== 'tooLarge') close()
@@ -203,6 +208,16 @@ export function ExportDialog({ open, t, initial, box, onConfirm, onClose }: Expo
 				)}
 				{toggle('background', 'export.background')}
 				{toggle('grid', 'export.grid')}
+				<label className="export-row export-check">
+					<span className="export-label">{t('export.allPages')}</span>
+					<input
+						type="checkbox"
+						checked={allPages}
+						data-testid="export-all-pages"
+						disabled={busy}
+						onChange={(event) => setAllPages(event.target.checked)}
+					/>
+				</label>
 				{choices.format === 'png' && (
 					<p className="export-size" data-testid="export-size">
 						{sizeText(t('export.size'), size.w, size.h)}

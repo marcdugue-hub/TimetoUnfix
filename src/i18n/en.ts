@@ -247,6 +247,7 @@ export const en = {
 	'export.scale4': 'x4',
 	'export.background': 'Background',
 	'export.grid': 'Grid',
+	'export.allPages': 'All pages',
 	'export.confirm': 'Export',
 	'export.cancel': 'Cancel',
 	'export.size': 'Size: {w} × {h} px',

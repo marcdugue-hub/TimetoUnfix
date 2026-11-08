@@ -808,6 +808,17 @@
 	justify-content: space-between;
 }
 
+.export-check {
+	cursor: pointer;
+}
+
+.export-check input {
+	width: 16px;
+	height: 16px;
+	margin: 0;
+	cursor: pointer;
+}
+
 .export-switch {
 	position: relative;
 	width: 36px;

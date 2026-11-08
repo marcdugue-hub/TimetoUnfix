@@ -249,6 +249,7 @@ export const fr: Record<Key, string> = {
 	'export.scale4': 'x4',
 	'export.background': 'Fond',
 	'export.grid': 'Grille',
+	'export.allPages': 'Toutes les pages',
 	'export.confirm': 'Exporter',
 	'export.cancel': 'Annuler',
 	'export.size': 'Taille : {w} × {h} px',

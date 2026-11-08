@@ -1133,6 +1133,7 @@ export class BoardGateway {
 	async exportFile(
 		choices: Choices,
 		started: Choices,
+		_allPages = false,
 	): Promise<'written' | 'canceled' | 'failed' | 'tooLarge'> {
 		const name = exportFileName(
 			{ title: this.props.title, file: this.fileName ?? undefined },
