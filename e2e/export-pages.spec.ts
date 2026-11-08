@@ -170,6 +170,66 @@ test.describe('The All pages checkbox exports every page, one file each', () => 
 	})
 })
 
+test.describe('The files of all pages are named after the document and the page', () => {
+	/** A document titled "Plan" whose pages carry these names, each with a Crew bar. */
+	const titled = async (page: Page, names: string[]) => {
+		await seed(
+			page,
+			pagesNamed(
+				names,
+				names.map((_, i) => [crewBar(`S${i}`)]),
+			),
+		)
+		await setProperties(page, { title: 'Plan' })
+	}
+
+	test('The page part of the name is cleaned', async ({ page }) => {
+		await titled(page, ['Today', 'Q1/Q2: plan?'])
+		const files = await exportAllPages(page, { format: 'png' }, 2)
+		expect(files.map((f) => f.name)).toEqual(['Plan-Today.png', 'Plan-Q1-Q2- plan-.png'])
+	})
+
+	test('A document without a title names its pages after its file', async ({ page }) => {
+		const opened = await openFile(
+			page,
+			buildTtufxV2([
+				{ id: 'p1', name: 'Today', shapes: [crewBar('A')] },
+				{ id: 'p2', name: 'Target', shapes: [crewBar('B')] },
+			]),
+			'team.ttufx',
+		)
+		const files = await exportAllPages(opened, { format: 'svg' }, 2)
+		expect(files.map((f) => f.name)).toEqual(['team-Today.svg', 'team-Target.svg'])
+	})
+
+	test('A page name that collides gets a numeric suffix', async ({ page }) => {
+		await titled(page, ['Target', 'Target', 'Detail'])
+		const files = await exportAllPages(page, { format: 'svg' }, 3)
+		expect(files.map((f) => f.name)).toEqual([
+			'Plan-Target.svg',
+			'Plan-Target-2.svg',
+			'Plan-Detail.svg',
+		])
+	})
+
+	test('Names that differ only by case collide', async ({ page }) => {
+		await titled(page, ['Target', 'TARGET'])
+		const files = await exportAllPages(page, { format: 'svg' }, 2)
+		expect(files.map((f) => f.name)).toEqual(['Plan-Target.svg', 'Plan-TARGET-2.svg'])
+	})
+
+	test('A suffix skips the names already given', async ({ page }) => {
+		await titled(page, ['Target', 'Target-2', 'Target', 'Target'])
+		const files = await exportAllPages(page, { format: 'svg' }, 4)
+		expect(files.map((f) => f.name)).toEqual([
+			'Plan-Target.svg',
+			'Plan-Target-2.svg',
+			'Plan-Target-3.svg',
+			'Plan-Target-4.svg',
+		])
+	})
+})
+
 test.describe('The displayed page is exported by default', () => {
 	test('One page is exported by default', async ({ page }) => {
 		await seed(
