@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 import type { Document, Group, Shape } from '../../src/core-pkg/board'
 import { readDocument } from './editor'
 
@@ -104,5 +104,100 @@ export function paged(first: Shape[], others: SeedPage[], rest: Partial<Document
 			{ id: 'page-0', name: 'Page 1', shapes: [] },
 			...others.map((p) => ({ ...p, groups: p.groups ?? [] })),
 		],
+	}
+}
+
+/**
+ * The page control and its list (change `pages-ui`, design D11): locators by test id and role, so
+ * that a test drives the pages with real mouse and keyboard gestures. The names of the rows are
+ * data of the document, the same in both languages.
+ */
+
+/** The button at the top left of the board that shows the current page. */
+export function pageControl(page: Page): Locator {
+	return page.getByTestId('page-control')
+}
+
+/** The page list, the menu that the control opens. */
+export function pageListMenu(page: Page): Locator {
+	return page.getByTestId('page-list')
+}
+
+/** Opens the page list with a press on the control, when it is closed. */
+export async function openPageList(page: Page): Promise<void> {
+	if ((await pageControl(page).getAttribute('aria-expanded')) !== 'true') {
+		await pageControl(page).click()
+	}
+	await expect(pageListMenu(page)).toBeVisible()
+}
+
+/** The line of a page in the list: its row and its "..." button. */
+export function pageLine(page: Page, name: string): Locator {
+	return pageListMenu(page)
+		.getByTestId('page-line')
+		.filter({ has: page.getByRole('menuitemradio', { name, exact: true }) })
+}
+
+/** The row of a page in the list, by its name. */
+export function pageRow(page: Page, name: string): Locator {
+	return pageListMenu(page).getByRole('menuitemradio', { name, exact: true })
+}
+
+/** The "..." button of the row of a page. */
+export function pageActions(page: Page, name: string): Locator {
+	return pageLine(page, name).getByTestId('page-actions')
+}
+
+/** The row "Create a new page". */
+export function pageCreateRow(page: Page): Locator {
+	return pageListMenu(page).getByTestId('page-create')
+}
+
+/** The menu of actions that a "..." button opens. */
+export function pageActionsMenu(page: Page): Locator {
+	return page.getByTestId('page-actions-menu')
+}
+
+export type PageActionName = 'rename' | 'duplicate' | 'delete' | 'moveUp' | 'moveDown'
+
+/** One action of the open menu of actions. */
+export function pageActionItem(page: Page, action: PageActionName): Locator {
+	return pageActionsMenu(page).getByTestId(`page-action-${action}`)
+}
+
+/** Opens the list if needed, opens the menu of actions of a page, and presses one action. */
+export async function pageAction(page: Page, name: string, action: PageActionName): Promise<void> {
+	await openPageList(page)
+	await pageActions(page, name).click()
+	await expect(pageActionsMenu(page)).toBeVisible()
+	await pageActionItem(page, action).click()
+}
+
+/** The names the rows of the open list show, in order. */
+export async function pageListNames(page: Page): Promise<string[]> {
+	return pageListMenu(page)
+		.getByRole('menuitemradio')
+		.evaluateAll((rows) => rows.map((row) => row.textContent?.trim() ?? ''))
+}
+
+/** The rename field of the list. */
+export function pageNameField(page: Page): Locator {
+	return pageListMenu(page).getByTestId('page-name-field')
+}
+
+/**
+ * A document whose pages are named `names` (ids `p1`, `p2`, ...), the first current; `content[i]`
+ * holds the shapes of the page `i`.
+ */
+export function pagesNamed(names: string[], content: Shape[][] = []): Document {
+	return {
+		nextId: 100,
+		shapes: content[0] ?? [],
+		pages: names.map((name, i) => ({
+			id: `p${i + 1}`,
+			name,
+			shapes: i === 0 ? [] : (content[i] ?? []),
+			groups: [],
+		})),
 	}
 }
