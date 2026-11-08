@@ -95,7 +95,9 @@ export function parseLanguage(value: unknown): 'en' | 'fr' | null | undefined {
  * member today, and a new command is one more member. The page repeats the type
  * (`src/host/index.ts`) because the page and the shell share nothing.
  */
-export type HostCommand = { name: 'setLanguage'; language: 'en' | 'fr' }
+export type HostCommand =
+	| { name: 'setLanguage'; language: 'en' | 'fr' }
+	| { name: 'stepPage'; direction: 'previous' | 'next' }
 
 /**
  * A command checked: a name of the closed list with exactly its keys and an argument of the

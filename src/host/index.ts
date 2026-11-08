@@ -46,7 +46,9 @@ export interface SavedFile {
  * more member, and the compiler lists the places to handle it. The shell repeats the type
  * (`electron/ipc.ts`) because the page and the shell share nothing.
  */
-export type HostCommand = { name: 'setLanguage'; language: Language }
+export type HostCommand =
+	| { name: 'setLanguage'; language: Language }
+	| { name: 'stepPage'; direction: 'previous' | 'next' }
 
 /**
  * A command checked: a name of the closed list with exactly its keys and an argument of the

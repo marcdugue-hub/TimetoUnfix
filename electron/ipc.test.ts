@@ -319,6 +319,45 @@ describe('A menu command with no key reaches the page through a typed command ch
 	})
 })
 
+describe('A menu command with no key reaches the page through a typed command channel (step page)', () => {
+	it('› A valid step-page command is applied: the grammar accepts the two directions', () => {
+		expect(parseHostCommand({ name: 'stepPage', direction: 'previous' })).toEqual({
+			name: 'stepPage',
+			direction: 'previous',
+		})
+		expect(parseHostCommand({ name: 'stepPage', direction: 'next' })).toEqual({
+			name: 'stepPage',
+			direction: 'next',
+		})
+	})
+
+	it('› An unknown command is ignored: a step-page command of another argument or field', () => {
+		for (const v of [
+			{ name: 'stepPage' },
+			{ name: 'stepPage', direction: 'up' },
+			{ name: 'stepPage', direction: 'NEXT' },
+			{ name: 'stepPage', direction: 1 },
+			{ name: 'stepPage', direction: null },
+			{ name: 'stepPage', language: 'fr' },
+			{ name: 'stepPage', direction: 'next', path: '/etc/passwd' },
+			{ name: 'setLanguage', direction: 'next' },
+		])
+			expect(parseHostCommand(v), JSON.stringify(v)).toBeUndefined()
+	})
+
+	it('› A command carries no path: sendCommand posts the step-page command rebuilt, once', () => {
+		const send = vi.fn()
+		sendCommand(
+			{ isDestroyed: () => false, webContents: { send } },
+			{ name: 'stepPage', direction: 'next' },
+		)
+		expect(send).toHaveBeenCalledExactlyOnceWith('ttufx:command', {
+			name: 'stepPage',
+			direction: 'next',
+		})
+	})
+})
+
 describe('sendCommand', () => {
 	const windowFake = (destroyed = false) => {
 		const send = vi.fn()

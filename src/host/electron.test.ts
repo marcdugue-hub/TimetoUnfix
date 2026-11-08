@@ -191,6 +191,32 @@ describe('Electron host', () => {
 			expect(listener).not.toHaveBeenCalled()
 		})
 
+		it('› A valid step-page command is applied: the listener hears both directions', () => {
+			const { api, send } = commandApi()
+			const listener = vi.fn()
+			electronHost(api).onCommand(listener)
+			send({ name: 'stepPage', direction: 'next' })
+			send({ name: 'stepPage', direction: 'previous' })
+			expect(listener.mock.calls).toEqual([
+				[{ name: 'stepPage', direction: 'next' }],
+				[{ name: 'stepPage', direction: 'previous' }],
+			])
+		})
+
+		it('› An unknown command is ignored: a step-page command of another argument or field', () => {
+			const { api, send } = commandApi()
+			const listener = vi.fn()
+			electronHost(api).onCommand(listener)
+			for (const payload of [
+				{ name: 'stepPage' },
+				{ name: 'stepPage', direction: 'up' },
+				{ name: 'stepPage', direction: 2 },
+				{ name: 'stepPage', direction: 'next', extra: true },
+			])
+				send(payload)
+			expect(listener).not.toHaveBeenCalled()
+		})
+
 		it('› A valid command is applied: the listener hears it once and the remover stops delivery', () => {
 			const { api, remove, send } = commandApi()
 			const listener = vi.fn()
