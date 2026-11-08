@@ -211,3 +211,48 @@ pub fn shift_click(e: &mut Editor, x: f64, y: f64) {
         t: 0.0,
     });
 }
+
+// ------------------------------------------------------------------ pages (change `pages-model`)
+
+/// A page of a document with its content.
+pub fn page(id: &str, name: &str, shapes: Vec<Shape>) -> board_model::Page {
+    board_model::Page {
+        id: board_model::PageId::new(id),
+        name: name.to_owned(),
+        shapes,
+        groups: Vec::new(),
+    }
+}
+
+/// An editor on a document of several pages, the first current: `first` is its content, every
+/// other page is parked with its own. The counter of ids is `next_id`.
+#[allow(clippy::needless_update)]
+pub fn paged_editor(first: Vec<Shape>, others: Vec<board_model::Page>, next_id: u64) -> Editor {
+    let mut pages = vec![page("page-0", "Page 1", Vec::new())];
+    pages.extend(others);
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: first,
+        pages,
+        next_id,
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    e
+}
+
+/// Arms the tool of `kind` and clicks at the screen point: a shape of that kind is created there.
+pub fn create(e: &mut Editor, kind: &str, x: f64, y: f64) {
+    arm(e, kind);
+    click(e, x, y);
+}
+
+/// Every id the document holds: shapes and groups of every page, and the pages.
+pub fn every_id(e: &Editor) -> Vec<String> {
+    let d = e.document();
+    d.all_shapes()
+        .map(|s| s.id.0.clone())
+        .chain(d.all_groups().map(|g| g.id.0.clone()))
+        .chain(d.pages.iter().map(|p| p.id.0.clone()))
+        .collect()
+}
