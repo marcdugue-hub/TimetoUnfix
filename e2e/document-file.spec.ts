@@ -9,11 +9,14 @@ import {
 	base,
 	boxOf,
 	buildTtufx,
+	buildTtufxV2,
 	chooseFill,
 	chooseLanguage,
 	choosePostItColor,
 	click,
+	createPage,
 	createShape,
+	currentPage,
 	drag,
 	duplicateShortcut,
 	type ExportChoices,
@@ -33,6 +36,7 @@ import {
 	makeTeam,
 	manifestOf,
 	markerOf,
+	modifier,
 	moveTo,
 	NOW,
 	openEditor,
@@ -45,6 +49,12 @@ import {
 	openPostItColorPalette,
 	openProperties,
 	outlineOf,
+	paged,
+	pageGroups,
+	pageIds,
+	pageList,
+	pageNames,
+	pageShapes,
 	part,
 	postIt,
 	press,
@@ -63,19 +73,24 @@ import {
 	readShape,
 	readShapes,
 	readTtufx,
+	realArchive,
 	release,
+	renamePage,
+	reorderPage,
 	rotateTo,
 	saveFile,
 	scaleOption,
 	screenBox,
 	seed,
 	seedAsset,
+	selectAllShortcut,
 	selectedIds,
 	setBadgeNumber,
 	setCamera,
 	setProperties,
 	sha256,
 	star,
+	switchPage,
 	team,
 	teamFigure,
 	textBox,
@@ -2907,5 +2922,277 @@ test.describe('The vertical alignment of a label travels in the file', () => {
 		const gaps = await labelGaps(opened, 'T')
 		expect(Math.abs(gaps.top - gaps.bottom)).toBeLessThanOrEqual(1)
 		expect(gaps.frame.h).toBeCloseTo(52, 0)
+	})
+})
+
+// ---------------------------------------------------------------- pages (change `pages-model`)
+
+/** The keys a document.json writes at its top level (the flat view of `readTtufx` is not one). */
+const topLevel = (document: object) => Object.keys(document)
+
+test.describe('The pages of the document travel in the file', () => {
+	test.beforeEach(async ({ page }) => {
+		await fresh(page)
+	})
+
+	test('Saving writes format version 2 with pages', async ({ page }) => {
+		await seed(page, { shapes: [] })
+		await createShape(page, 'baseStronglyAligned', { x: 300, y: 300 })
+		await createPage(page)
+		await createShape(page, 'crewBar', { x: 400, y: 300 })
+		const read = readTtufx((await saveFile(page)).bytes)
+		expect(read.manifest.formatVersion).toBe(2)
+		expect(topLevel(read.document)).not.toContain('shapes')
+		const pages = read.document.pages ?? []
+		expect(pages).toHaveLength(2)
+		expect(pages.map((p) => (p.shapes ?? []).map((s) => s.kind))).toEqual([
+			['baseStronglyAligned'],
+			['crewBar'],
+		])
+	})
+
+	test('A new document is saved with one page', async ({ page }) => {
+		await openEditor(page, '&starter=1')
+		expect(await pageNames(page)).toEqual(['Page 1'])
+		const read = readTtufx((await saveFile(page)).bytes)
+		const pages = read.document.pages ?? []
+		expect(pages).toHaveLength(1)
+		expect(pages[0]?.name).toBe('Page 1')
+		expect((pages[0]?.shapes ?? []).map((s) => s.kind)).toEqual(['baseStronglyAligned'])
+		expect(topLevel(read.document)).not.toContain('shapes')
+	})
+
+	test('Reopening gives the same pages', async ({ page }) => {
+		await seed(page, { shapes: [] })
+		await renamePage(page, 'page-0', 'Today')
+		await createPage(page, 'Target')
+		await createShape(page, 'crewBar', { x: 400, y: 200 })
+		await createShape(page, 'crewBar', { x: 400, y: 400 })
+		await selectAllShortcut(page)
+		await page.keyboard.press(`${await modifier(page)}+g`)
+		await createPage(page, 'Later')
+		await createShape(page, 'baseStronglyAligned', { x: 300, y: 300 })
+		const last = await currentPage(page)
+		await reorderPage(page, last, 0)
+		const before = await readDocument(page)
+		const list = await pageList(page)
+		const saved = await saveFile(page)
+		const opened = await openFile(page, saved.bytes, saved.name)
+		expect((await pageList(opened)).pages).toEqual(list.pages)
+		for (const { id } of list.pages) {
+			expect(await pageShapes(opened, id)).toEqual(
+				id === list.current ? before.shapes : before.pages?.find((p) => p.id === id)?.shapes,
+			)
+		}
+		const target = list.pages.find((p) => p.name === 'Target')?.id ?? ''
+		expect(await pageGroups(opened, target)).toHaveLength(1)
+	})
+
+	test('A file opens on its first page', async ({ page }) => {
+		await seed(
+			page,
+			paged(
+				[base('A', 100, 100)],
+				[
+					{ id: 'p2', name: 'Page 2', shapes: [] },
+					{ id: 'p3', name: 'Page 3', shapes: [bar('D', undefined, 600, 900, 300, 44)] },
+				],
+			),
+		)
+		await switchPage(page, 'p3')
+		await click(page, { x: 750, y: 922 })
+		await wheel(page, { x: 300, y: 300 }, { y: -100 }, { ctrl: true })
+		const saved = await saveFile(page)
+		const opened = await openFile(page, saved.bytes, saved.name)
+		expect(await currentPage(opened)).toBe('page-0')
+		expect(await selectedIds(opened)).toEqual([])
+		expect(await readCamera(opened)).toEqual({ x: 0, y: 0, zoom: 1 })
+	})
+
+	test('The current page is not written', async ({ page }) => {
+		await seed(
+			page,
+			paged(
+				[base('A', 100, 100)],
+				[{ id: 'p2', name: 'Page 2', shapes: [bar('C', undefined, 600, 600, 300, 44)] }],
+			),
+		)
+		const first = await saveFile(page)
+		await switchPage(page, 'p2')
+		expect(await currentPage(page)).toBe('p2')
+		const second = await saveFile(page)
+		expect(Buffer.from(second.bytes).equals(Buffer.from(first.bytes))).toBe(true)
+	})
+
+	test('The settings are written once', async ({ page }) => {
+		await seed(page, paged([base('A', 100, 100)], [{ id: 'p2', name: 'Page 2', shapes: [] }]))
+		await pressBehaviorSwitch(page, 'grid-toggle')
+		const read = readTtufx((await saveFile(page)).bytes)
+		expect(read.document.settings?.grid).toBe(true)
+		expect(await pageIds(page)).toHaveLength(2)
+		for (const p of read.document.pages ?? []) {
+			expect(Object.keys(p).sort()).toEqual(['id', 'name', 'shapes'])
+		}
+	})
+
+	test('A page name from a file is cleaned', async ({ page }) => {
+		const file = buildTtufxV2([
+			{ id: 'p1', name: '  Plan  ', shapes: [base('A', 100, 100)] },
+			{ id: 'p2', name: '', shapes: [] },
+		])
+		const opened = await openFile(page, file)
+		await expect(alert(opened)).toHaveCount(0)
+		expect(await pageNames(opened)).toEqual(['Plan', 'Page 2'])
+	})
+
+	test('Saving pages is repeatable', async ({ page }) => {
+		await seed(page, { shapes: [] })
+		await createShape(page, 'baseStronglyAligned', { x: 300, y: 300 })
+		await createPage(page, 'Second')
+		await createShape(page, 'crewBar', { x: 400, y: 300 })
+		await createPage(page, 'Third')
+		expect(await pageIds(page)).toHaveLength(3)
+		const first = await saveFile(page)
+		const second = await saveFile(page)
+		expect(Buffer.from(second.bytes).equals(Buffer.from(first.bytes))).toBe(true)
+	})
+
+	test('The README describes the pages', async ({ page }) => {
+		await seed(page, paged([base('A', 100, 100)], [{ id: 'p2', name: 'Page 2', shapes: [] }]))
+		expect(await pageIds(page)).toHaveLength(2)
+		const { readme } = readTtufx((await saveFile(page)).bytes)
+		expect(readme.split('\n')[0]).toBe('# TimeToUnfix document')
+		expect(readme).toContain('`pages`')
+	})
+})
+
+test.describe('A version 1 file opens as one page', () => {
+	test.beforeEach(async ({ page }) => {
+		await fresh(page)
+	})
+
+	test('A version 1 file opens as one page', async ({ page }) => {
+		const opened = await openFile(page, await realArchive('v1-three-shapes-group.ttufx'))
+		const list = await pageList(opened)
+		expect(list.pages.map((p) => p.name)).toEqual(['Page 1'])
+		expect(list.current).toBe(list.pages[0]?.id)
+		const doc = await readDocument(opened)
+		expect(doc.shapes.map((s) => s.id)).toEqual(['baseStronglyAligned-0', 'crewBar-1', 'postIt-2'])
+		expect(doc.groups?.map((g) => g.id)).toEqual(['group-3'])
+	})
+
+	test('A version 1 file is not touched by the open', async ({ page }) => {
+		const bytes = await realArchive('v1-three-shapes-group.ttufx')
+		const copy = bytes.slice()
+		const opened = await openFile(page, bytes)
+		expect(await pageNames(opened)).toEqual(['Page 1'])
+		expect(Buffer.from(bytes).equals(Buffer.from(copy))).toBe(true)
+		expect(await opened.title()).toBe('TimeToUnfix')
+		expect(await readHistory(opened)).toEqual({ undo: 0, redo: 0 })
+	})
+
+	test('Saving a migrated file writes version 2', async ({ page }) => {
+		const opened = await openFile(page, await realArchive('v1-three-shapes-group.ttufx'))
+		const before = await readDocument(opened)
+		const saved = await saveFile(opened)
+		const read = readTtufx(saved.bytes)
+		expect(read.manifest.formatVersion).toBe(2)
+		expect(read.document.pages?.map((p) => p.name)).toEqual(['Page 1'])
+		const boxes = (shapes: Document['shapes']) =>
+			shapes.map((s) => [s.id, s.kind, s.x, s.y, s.w, s.h, s.group ?? null])
+		expect(boxes(read.document.pages?.[0]?.shapes ?? [])).toEqual(boxes(before.shapes))
+		const again = await openFile(opened, saved.bytes, saved.name)
+		expect(await readDocument(again)).toEqual(before)
+		expect(await pageNames(again)).toEqual(['Page 1'])
+	})
+
+	test('The migration changes nothing else', async ({ page }) => {
+		const opened = await openFile(page, await realArchive('v1-everything-else.ttufx'))
+		expect(await pageNames(opened)).toEqual(['Page 1'])
+		const read = readTtufx((await saveFile(opened)).bytes)
+		expect(read.document.language).toBe('fr')
+		expect(read.document.description).toBe('A board kept from version 1')
+		expect(read.document.nextId).toBe(42)
+		expect(read.document.settings).toMatchObject({ grid: true, snap: true, nonOverlap: false })
+		expect(read.document.assets).toHaveLength(1)
+		expect(Object.keys(read.assets)).toHaveLength(1)
+		expect(read.manifest.title).toBe('Version one')
+		expect(read.manifest.author).toBe('Ada')
+	})
+
+	test('The migration is repeatable', async ({ page }) => {
+		const bytes = await realArchive('v1-everything-else.ttufx')
+		const first = await openFile(page, bytes)
+		const second = await openFile(page, bytes)
+		expect(await pageList(second)).toEqual(await pageList(first))
+		expect(await readDocument(second)).toEqual(await readDocument(first))
+	})
+
+	test('A real archive of the previous version opens', async ({ page }) => {
+		for (const name of ['v1-three-shapes-group.ttufx', 'v1-everything-else.ttufx'] as const) {
+			const bytes = await realArchive(name)
+			const written = readTtufx(bytes)
+			expect(written.manifest.formatVersion).toBe(1)
+			const opened = await openFile(page, bytes)
+			expect(await pageNames(opened)).toEqual(['Page 1'])
+			expect((await readDocument(opened)).shapes).toHaveLength(written.document.shapes.length)
+		}
+	})
+})
+
+test.describe('A reader of the format version 1 refuses version 2', () => {
+	test('A version 1 reader refuses a version 2 file', async ({ page }) => {
+		// The rule is proved at the codec with a reader of the version 1 (`cargo test -p board-file
+		// --test pages`); in the application, a version 2 file opens and a version 3 file, newer
+		// than this reader, is refused as written by a newer version.
+		await fresh(page)
+		await seed(page, { shapes: [base('A', 100, 100)] })
+		const opened = await openFile(page, buildTtufxV2([{ id: 'p', name: 'Plan', shapes: [] }]))
+		expect(await pageNames(opened)).toEqual(['Plan'])
+		await openFileRefused(page, buildTtufx({ manifest: manifestOf({ formatVersion: 3 }) }))
+		await expect(alert(page)).toContainText('newer version')
+	})
+})
+
+test.describe('Files that are refused (pages)', () => {
+	test.beforeEach(async ({ page }) => {
+		await fresh(page)
+		await seed(page, paged([base('A', 100, 100)], [{ id: 'p2', name: 'Page 2', shapes: [] }]))
+	})
+
+	const unchanged = async (page: Page) => {
+		expect((await readShapes(page)).map((s) => s.id)).toEqual(['A'])
+		expect(await pageIds(page)).toEqual(['page-0', 'p2'])
+		expect(page.context().pages()).toHaveLength(1)
+	}
+
+	test('A version 2 document without a page is refused', async ({ page }) => {
+		await openFileRefused(page, buildTtufxV2([]))
+		await expect(alert(page)).toContainText('not a valid document')
+		await unchanged(page)
+	})
+
+	test('A file with two pages of one id is refused', async ({ page }) => {
+		await openFileRefused(
+			page,
+			buildTtufxV2([
+				{ id: 'p', name: 'A', shapes: [bar('a', undefined, 0, 0, 300, 44)] },
+				{ id: 'p', name: 'B', shapes: [bar('b', undefined, 0, 0, 300, 44)] },
+			]),
+		)
+		await expect(alert(page)).toContainText('not a valid document')
+		await unchanged(page)
+	})
+
+	test('A file with one shape id on two pages is refused', async ({ page }) => {
+		await openFileRefused(
+			page,
+			buildTtufxV2([
+				{ id: 'p-a', name: 'A', shapes: [base('base-1', 0, 0)] },
+				{ id: 'p-b', name: 'B', shapes: [base('base-1', 0, 0)] },
+			]),
+		)
+		await expect(alert(page)).toContainText('not a valid document')
+		await unchanged(page)
 	})
 })

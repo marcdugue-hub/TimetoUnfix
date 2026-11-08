@@ -92,6 +92,17 @@ export interface TtufxContent {
 	assets: Record<string, Uint8Array>
 }
 
+/**
+ * A real archive written by the codec of the format version 1, checked into the tests of the codec
+ * (`crates/board-file/tests/fixtures/`, change `pages-model`).
+ */
+export async function realArchive(
+	name: 'v1-three-shapes-group.ttufx' | 'v1-everything-else.ttufx',
+): Promise<Uint8Array> {
+	const url = new URL(`../../crates/board-file/tests/fixtures/${name}`, import.meta.url)
+	return new Uint8Array(await readFile(url))
+}
+
 /** Reads a `.ttufx` archive the way any other tool would. */
 export function readTtufx(bytes: Uint8Array): TtufxContent {
 	const files = unzipSync(bytes)
