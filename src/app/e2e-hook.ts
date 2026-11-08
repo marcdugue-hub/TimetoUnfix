@@ -52,6 +52,17 @@ export interface E2EHook {
 	/** Feeds recorded events to the core as they are, without recording them again. */
 	replay(log: Input[]): void
 	perf: { start(): void; stop(): PerfStats }
+	/**
+	 * The pages of the document, in order, and the current page (change `pages-model`). The six
+	 * operations below are the recorded inputs of the gateway: the controls belong to `pages-ui`.
+	 */
+	pages(): { pages: { id: string; name: string }[]; current: string }
+	createPage(name?: string): void
+	renamePage(id: string, name: string): void
+	deletePage(id: string): void
+	duplicatePage(id: string, name?: string): void
+	reorderPage(id: string, index: number): void
+	switchPage(id: string): void
 }
 
 declare global {
@@ -107,5 +118,15 @@ export function exposeE2E(c: BoardGateway, laser: () => LaserReadout): void {
 		clearLog: () => c.clearLog(),
 		replay: (log) => c.replay(log),
 		perf: { start: () => c.startPerf(), stop: () => c.stopPerf() },
+		pages: () => ({
+			pages: c.pages().map((p) => ({ id: p.id, name: p.name })),
+			current: c.currentPage(),
+		}),
+		createPage: (name) => c.createPage(name),
+		renamePage: (id, name) => c.renamePage(id, name),
+		deletePage: (id) => c.deletePage(id),
+		duplicatePage: (id, name) => c.duplicatePage(id, name),
+		reorderPage: (id, index) => c.reorderPage(id, index),
+		switchPage: (id) => c.switchPage(id),
 	}
 }

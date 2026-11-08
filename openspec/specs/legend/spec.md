@@ -8,7 +8,7 @@ Defines the legend: one shape per document that lists the symbols the diagram ac
 
 ### Requirement: The Legend button inserts the legend or finds it
 
-The system SHALL add one button named after the legend to the Facilitation tools group of the palette, right after the Text tile (see `icon-toolbar`). It is a command and not a tile: pressing it SHALL arm no tool and the button SHALL never be shown as pressed. It SHALL be an icon button with no visible word, with an accessible name and a tooltip in the language of the interface (see `i18n`), its pictogram taken from the open-license set of `assets/pictos/`, and the test id `palette-legend`. A document SHALL hold at most one legend. When the document holds none, pressing the button SHALL insert the legend so that its center is the center of the visible board, SHALL select it and nothing else, and SHALL be one undo step (see `undo-redo`). When the document already holds a legend, pressing the button SHALL insert nothing: it SHALL select the legend and nothing else and SHALL move the camera so that the center of the legend is the center of the visible board, at the zoom the camera already has, and that SHALL be neither an undo step nor a change of the document. Pressing the button while a shape is open for editing SHALL close the edit as any press on the palette does. The kind of the legend is a row of the table of definitions (see `shape-definitions`), not a tile: the palette keeps its 28 shape tiles.
+The system SHALL add one button named after the legend to the Facilitation tools group of the palette, right after the Text tile (see `icon-toolbar`). It is a command and not a tile: pressing it SHALL arm no tool and the button SHALL never be shown as pressed. It SHALL be an icon button with no visible word, with an accessible name and a tooltip in the language of the interface (see `i18n`), its pictogram taken from the open-license set of `assets/pictos/`, and the test id `palette-legend`. A page SHALL hold at most one legend, so that a document of several pages holds one for each page. When the current page holds none, pressing the button SHALL insert the legend so that its center is the center of the visible board, SHALL select it and nothing else, and SHALL be one undo step (see `undo-redo`). When the current page already holds a legend, pressing the button SHALL insert nothing: it SHALL select the legend and nothing else and SHALL move the camera so that the center of the legend is the center of the visible board, at the zoom the camera already has, and that SHALL be neither an undo step nor a change of the document. Pressing the button SHALL NOT look at the other pages. Pressing the button while a shape is open for editing SHALL close the edit as any press on the palette does. The kind of the legend is a row of the table of definitions (see `shape-definitions`), not a tile: the palette keeps its 28 shape tiles.
 
 #### Scenario: The Legend button follows the Text tile
 - **WHEN** the board is opened
@@ -32,7 +32,7 @@ The system SHALL add one button named after the legend to the Facilitation tools
 
 ### Requirement: The legend lists the symbols actually used
 
-The system SHALL list in the legend one row for each symbol that the document actually uses, a miniature of the symbol on the left and its name on the right, and no row for a symbol that the document does not use. The rows SHALL be derived from the document by a rule of the editor, as a pure function of the shapes, every time the document changes, and SHALL NOT be recorded anywhere: the document and the file hold the legend shape and no row (see `document-file`). The rows SHALL come in this order, and in the order of the table of definitions inside a heading:
+The system SHALL list in the legend one row for each symbol that its page actually uses, a miniature of the symbol on the left and its name on the right, and no row for a symbol that its page does not use. The rows SHALL be derived from the document by a rule of the editor, as a pure function of the shapes of its page, every time the document changes, and SHALL NOT be recorded anywhere: the document and the file hold the legend shape and no row (see `document-file`). The rows SHALL come in this order, and in the order of the table of definitions inside a heading:
 
 1. the **Base types** used: one row for each of the four Base types of which a shape is drawn as a Base;
 2. the **Turf types** used, the old Turf kind included, which is listed under its own name (see `unfix/05-base-turf-gouvernance.md`);
@@ -44,7 +44,7 @@ The system SHALL list in the legend one row for each symbol that the document ac
 8. the **Lead avatar marker**, when at least one avatar has the Lead role, drawn as the light grey disc `#d8d8d8` with its double ring (P2 in `unfix/02-lire-le-schema.md`), named "Lead";
 9. the **Base marker**, when at least one Base is drawn as a marker (see `base-marker`), drawn as a marker, named after it.
 
-A symbol used by several shapes SHALL have one row. A Base drawn as a marker SHALL be listed by the Base marker row only and SHALL add no row for its type, so that a Base type appears when a Base is drawn as a Base. The legend SHALL NOT list the Post-its, the free texts, the images, the cards, the avatars that have the Member role, or itself: they are not symbols of the diagram. An avatar with the Lead role lists the Lead row only. The legend counts every shape of the document, whatever its parent, its group or its place on the board, and counts a shape that is hidden under another. When the document holds no symbol to list, the legend SHALL show its header and a single line "No symbol yet" and no row. The names of the rows are interface text and follow the language of the document (see "The legend is named in both languages" in `i18n`). The choice of the rows follows the unFIX visual norm (`unfix/02-lire-le-schema.md`, section on proportions and layering): the legend states no unFIX rule and gives the user no warning.
+A symbol used by several shapes SHALL have one row. A Base drawn as a marker SHALL be listed by the Base marker row only and SHALL add no row for its type, so that a Base type appears when a Base is drawn as a Base. The legend SHALL NOT list the Post-its, the free texts, the images, the cards, the avatars that have the Member role, or itself: they are not symbols of the diagram. An avatar with the Lead role lists the Lead row only. The legend counts every shape of its page, whatever its parent, its group or its place on the board, and counts a shape that is hidden under another, and it counts no shape of another page. When its page holds no symbol to list, the legend SHALL show its header and a single line "No symbol yet" and no row. The names of the rows are interface text and follow the language of the document (see "The legend is named in both languages" in `i18n`). The choice of the rows follows the unFIX visual norm (`unfix/02-lire-le-schema.md`, section on proportions and layering): the legend states no unFIX rule and gives the user no warning.
 
 #### Scenario: A Base, a Crew and a star give three rows in order
 - **WHEN** the user creates a Value Stream Crew, then a Strongly Aligned Base, then a Maintenance star, then presses the Legend button, in English
@@ -285,3 +285,31 @@ The system SHALL write the header, the line of an empty legend and the names of 
 #### Scenario: The legend cannot be opened for editing
 - **WHEN** the user double clicks the legend, then selects it and presses Enter
 - **THEN** no text is open for editing and the legend holds no text
+
+### Requirement: The legend belongs to its page
+
+The system SHALL treat the legend as a shape of the page that holds it: it SHALL list the symbols of that page and of no other, SHALL be drawn only while that page is current, SHALL be exported with that page, and SHALL follow every change of that page, including an undo or a redo that makes the page current (see "An undo or a redo of a step of another page makes that page current" in `undo-redo`). Two pages MAY each hold a legend. A page created or duplicated holds no legend, except that a duplicate of a page that holds one holds one (see "Duplicating a page" in `pages`). Switching to a page SHALL NOT insert, move or select a legend.
+
+#### Scenario: Each page lists its own symbols
+- **WHEN** the first page holds a Governance Crew and a legend, and the second page holds a Market Forum and a legend
+- **THEN** the legend of the first page holds the row "Governance Crew" and none for the Forum, and the legend of the second page holds the row "Market Forum" and none for the Crew
+
+#### Scenario: The Legend button inserts one per page
+- **WHEN** the user presses the Legend button on the first page, creates a second page and presses the Legend button there
+- **THEN** each page holds exactly one legend
+
+#### Scenario: The Legend button ignores the legend of another page
+- **WHEN** the first page holds a legend, and the user creates a second page, scrolls far away on it, and presses the Legend button
+- **THEN** the second page holds a new legend at the center of the visible board, it is the only selected shape, and the legend of the first page has not moved
+
+#### Scenario: A change on another page does not change the legend
+- **WHEN** the first page holds a legend and the user draws a Platform Crew on the second page
+- **THEN** the legend of the first page still holds no row for the Platform Crew
+
+#### Scenario: Undoing a step of another page updates its legend
+- **WHEN** the first page holds a legend, the user draws a Market Forum on it, switches to the second page, and presses undo once
+- **THEN** the first page is current, the Forum is gone, and the legend holds the line "No symbol yet"
+
+#### Scenario: The duplicate of a page with a legend has a legend
+- **WHEN** the first page holds a legend and a Governance Crew, and the user duplicates the page
+- **THEN** the new page holds one legend with the row "Governance Crew"

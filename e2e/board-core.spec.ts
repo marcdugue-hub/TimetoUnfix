@@ -4,12 +4,17 @@ import {
 	bar,
 	base,
 	buildTtufx,
+	buildTtufxV2,
+	currentPage,
 	drag,
+	drawnOrder,
 	eventLog,
 	expectDrawnAsDocument,
 	moveTo,
 	openEditor,
 	openFile,
+	paged,
+	pageList,
 	postIt,
 	press,
 	pressEscape,
@@ -19,6 +24,7 @@ import {
 	release,
 	screenBox,
 	seed,
+	switchPage,
 	textBox,
 	toScreen,
 	undo,
@@ -178,5 +184,66 @@ test.describe('The page draws the text of the document', () => {
 		const box = await screenBox(opened, 'P')
 		const text = await textBox(opened, 'P')
 		expect((text?.x ?? 0) + (text?.w ?? 0)).toBeLessThanOrEqual(box.x + box.w + 1)
+	})
+})
+
+test.describe('The page draws the current page only', () => {
+	/** Three shapes on the first page, two on the second (`p2`). */
+	const SPLIT = paged(
+		[
+			bar('a1', undefined, 0, 0, 300, 44),
+			bar('a2', undefined, 0, 100, 300, 44),
+			bar('a3', undefined, 0, 200, 300, 44),
+		],
+		[
+			{
+				id: 'p2',
+				name: 'Page 2',
+				shapes: [bar('b1', undefined, 400, 300, 300, 44), bar('b2', undefined, 400, 500, 300, 44)],
+			},
+		],
+	)
+
+	test('Only the shapes of the current page are drawn', async ({ page }) => {
+		await seed(page, SPLIT)
+		await switchPage(page, 'p2')
+		expect(await drawnOrder(page)).toEqual(['b1', 'b2'])
+		await expectDrawnAsDocument(page)
+	})
+
+	test('The drawing and the document stay equal across a switch', async ({ page }) => {
+		await seed(page, SPLIT)
+		await drag(page, { x: 150, y: 22 }, { x: 250, y: 60 })
+		await expectDrawnAsDocument(page)
+		await switchPage(page, 'p2')
+		expect(await drawnOrder(page)).toEqual(['b1', 'b2'])
+		await expectDrawnAsDocument(page)
+		await switchPage(page, 'page-0')
+		expect(await drawnOrder(page)).toEqual(['a1', 'a2', 'a3'])
+		await expectDrawnAsDocument(page)
+		await switchPage(page, 'p2')
+		await undo(page)
+		expect(await currentPage(page)).toBe('page-0')
+		expect(await drawnOrder(page)).toEqual(['a1', 'a2', 'a3'])
+		await expectDrawnAsDocument(page)
+		await redo(page)
+		await expectDrawnAsDocument(page)
+	})
+
+	test('A file is drawn on its first page', async ({ page }) => {
+		const file = buildTtufxV2([
+			{ id: 'p1', name: 'First', shapes: [bar('a', undefined, 0, 0, 300, 44)] },
+			{ id: 'p2', name: 'Second', shapes: [bar('b', undefined, 0, 100, 300, 44)] },
+		])
+		const opened = await openFile(page, file)
+		await expect(opened.getByTestId('shape-a')).toBeVisible()
+		await expect(opened.getByTestId('shape-b')).toHaveCount(0)
+		expect(await pageList(opened)).toEqual({
+			pages: [
+				{ id: 'p1', name: 'First' },
+				{ id: 'p2', name: 'Second' },
+			],
+			current: 'p1',
+		})
 	})
 })

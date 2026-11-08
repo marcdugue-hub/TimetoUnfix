@@ -18,7 +18,7 @@ use crate::geometry::{
 use crate::grid;
 use crate::groups;
 use crate::guides;
-use crate::history::{Entry, History};
+use crate::history::{Entry, History, Op};
 use crate::input::{Input, Mods};
 use crate::membership::{
     base_owner, carried_by, closure, contained, effective_role, in_footprint, is_marker,
@@ -243,6 +243,9 @@ pub struct Editor {
     /// The document as the last Save or Open left it, for the parts the history does not hold
     /// (spec `undo-redo`, design D1). Session state, never written and never an undo step.
     saved: Saved,
+    /// The camera and the selection each page had when it was left, by page (spec `pages`, design
+    /// D4). Session state: never in the document, never saved, dropped at a seed and an open.
+    views: BTreeMap<board_model::PageId, pages_edit::PageView>,
 }
 
 pub(crate) fn shape_polygon(s: &Shape) -> Poly {
@@ -292,6 +295,46 @@ fn normalize_language(doc: &mut Document) {
     doc.language = doc.language.as_deref().and_then(known_language);
 }
 
+/// Makes a document hold at least one page and start on the first one (change `pages-model`,
+/// design D1 and D8): a document handed over with no page reads as the one default page, and a
+/// current page out of range as the first.
+fn settle_pages(doc: &mut Document) {
+    if doc.pages.is_empty() {
+        doc.pages = board_model::default_pages();
+        doc.current_page = 0;
+    }
+    if doc.current_page >= doc.pages.len() {
+        doc.current_page = 0;
+    }
+    doc.switch_to(0);
+}
+
+/// The normalizations of an open, on the current page (design D8 of `pages-model`; each rule
+/// keeps its own design note).
+fn normalize_page(doc: &mut Document) {
+    // A file whose group data is inconsistent opens with the faulty groups dissolved, without an
+    // error: the rule lives here, not in the codec (`groups`, design D10).
+    groups::normalize(doc);
+    // An angle read outside [0, 360) is brought into that range once, in memory, for a kind that
+    // rotates; the value of another kind is kept as written and never drawn (`rotation`, design
+    // D1).
+    for shape in &mut doc.shapes {
+        if definition(&shape.kind).is_some_and(|d| d.rotatable) {
+            shape.angle = rotation::normalized(shape.angle.unwrap_or(0.0));
+        }
+    }
+    // Every marker is a circle of the size of its definition, around the center it had, in memory
+    // only (spec `document-file`, marker-round design D4).
+    crate::membership::normalize_markers(doc);
+    // Every marker takes the place its effective layer gives it first, in memory only, so that a
+    // file written by hand or by another version draws it in front of the Bases like the others
+    // (spec `base-marker`, design D3.3).
+    crate::membership::normalize_marker_places(doc);
+    // The parents are recomputed once, in memory, from bottom to top; the file is written again
+    // only at the next save, with the format unchanged (design D3.4).
+    crate::membership::recompute_parents(doc);
+}
+
 /// The polygon of a kind placed in a box: the figure its definition names. Used by the hit test
 /// and by the non-overlap clamps, which need a candidate box that no shape holds yet.
 pub(super) fn kind_polygon(kind: &KindId, b: &BoxSpec) -> Poly {
@@ -323,6 +366,7 @@ impl Editor {
         // A language the core does not know is dropped at the boundary, exactly as at open
         // (design D1): the document records `fr`, `en` or nothing wherever it is read.
         normalize_language(&mut doc);
+        settle_pages(&mut doc);
         self.replace_session(doc, BTreeMap::new());
     }
 
@@ -331,31 +375,20 @@ impl Editor {
     /// Reading and checking the file is the codec's work: this is called only on success, so a
     /// refused file never touches the session.
     pub fn open(&mut self, mut doc: Document, assets: BTreeMap<String, Vec<u8>>) -> Delta {
-        // A file whose group data is inconsistent opens with the faulty groups dissolved, without
-        // an error: the rule lives here, not in the codec (`groups`, design D10).
-        groups::normalize(&mut doc);
         // A language the core does not know reads as no language (`i18n`, `document-file`): the
         // file is not refused, the window follows the locale of the host, and the next save writes
         // no field.
         normalize_language(&mut doc);
-        // An angle read outside [0, 360) is brought into that range once, in memory, for a kind
-        // that rotates; the value of another kind is kept as written and never drawn (`rotation`,
-        // design D1).
-        for shape in &mut doc.shapes {
-            if definition(&shape.kind).is_some_and(|d| d.rotatable) {
-                shape.angle = rotation::normalized(shape.angle.unwrap_or(0.0));
-            }
+        // The normalizations of a page run once for each page, each seeing its own page only
+        // (change `pages-model`, design D8); the names are cleaned by the rule of the names.
+        settle_pages(&mut doc);
+        for index in 0..doc.pages.len() {
+            doc.switch_to(index);
+            normalize_page(&mut doc);
+            let name = &doc.pages[index].name;
+            doc.pages[index].name = crate::pages::clean_page_name(name, index + 1);
         }
-        // Every marker is a circle of the size of its definition, around the center it had, in
-        // memory only (spec `document-file`, marker-round design D4).
-        crate::membership::normalize_markers(&mut doc);
-        // Every marker takes the place its effective layer gives it first, in memory only, so that
-        // a file written by hand or by another version draws it in front of the Bases like the
-        // others (spec `base-marker`, design D3.3).
-        crate::membership::normalize_marker_places(&mut doc);
-        // The parents are recomputed once, in memory, from bottom to top; the file is written
-        // again only at the next save, with the format unchanged (design D3.4).
-        crate::membership::recompute_parents(&mut doc);
+        doc.switch_to(0);
         self.replace_session(doc, assets);
         self.camera = Camera::default();
         self.take_delta()
@@ -364,8 +397,11 @@ impl Editor {
     fn replace_session(&mut self, doc: Document, assets: BTreeMap<String, Vec<u8>>) {
         self.doc = doc;
         // The size of a legend is the size of its rows, whatever size the file or the fixture wrote
-        // (spec `legend`, design D4 and D10).
-        self.settle_legend();
+        // (spec `legend`, design D4 and D10), on every page (change `pages-model`, design D8).
+        for index in (0..self.doc.pages.len()).rev() {
+            self.doc.switch_to(index);
+            self.settle_legend();
+        }
         self.assets = assets;
         self.history.clear();
         self.saved = self.snapshot_saved();
@@ -379,6 +415,8 @@ impl Editor {
         self.extents.clear();
         self.asked.clear();
         self.paste_repeat = None;
+        self.views.clear();
+        self.history.set_page(self.current_page_id());
         self.dirty = self.doc.shapes.iter().map(|s| s.id.clone()).collect();
         self.order_dirty = true;
         self.reset = true;
@@ -472,6 +510,12 @@ impl Editor {
                     | Input::PlaceImages { .. }
                     | Input::GroupUnits { .. }
                     | Input::UngroupUnits { .. }
+                    | Input::SwitchPage { .. }
+                    | Input::CreatePage { .. }
+                    | Input::RenamePage { .. }
+                    | Input::ReorderPage { .. }
+                    | Input::DeletePage { .. }
+                    | Input::DuplicatePage { .. }
             )
         {
             return self.take_delta();
@@ -624,6 +668,12 @@ impl Editor {
             Input::CommitText {
                 text, min_height, ..
             } => self.commit_text(&text, min_height),
+            Input::SwitchPage { id, .. } => self.switch_page(&id),
+            Input::CreatePage { name, .. } => self.create_page(name.as_deref()),
+            Input::RenamePage { id, name, .. } => self.rename_page(&id, &name),
+            Input::ReorderPage { id, index, .. } => self.reorder_page(&id, index),
+            Input::DeletePage { id, .. } => self.delete_page(&id),
+            Input::DuplicatePage { id, name, .. } => self.duplicate_page(&id, name.as_deref()),
             Input::PointerDown { .. } | Input::PointerUp { .. } | Input::KeyUp { .. } => {}
         }
         let delta = self.take_delta();
@@ -844,6 +894,8 @@ impl Editor {
             guides_enabled: self.doc.settings.guides,
             rotate: self.rotate_handle(),
             base_marker: self.base_marker_command(),
+            pages: self.page_infos(),
+            page: self.current_page_id().0,
         }
     }
 
@@ -1634,12 +1686,37 @@ impl Editor {
         if !undo && !redo {
             return;
         }
+        // A step of another page is undone or redone on that page: it becomes current first, with
+        // the view it remembered (`pages-model`, design D5).
+        let page = if undo {
+            self.history.next_undo_page()
+        } else {
+            self.history.next_redo_page()
+        }
+        .cloned();
+        if let Some(index) = page
+            .filter(|p| *p != self.current_page_id())
+            .and_then(|p| self.page_index(&p.0))
+        {
+            self.enter_page(index);
+        }
         let order_before: Vec<ShapeId> = self.doc.shapes.iter().map(|s| s.id.clone()).collect();
+        let entry = if undo {
+            self.history.next_undo()
+        } else {
+            self.history.next_redo()
+        }
+        .cloned();
         let ids = if undo {
             self.history.undo(&mut self.doc)
         } else {
             self.history.redo(&mut self.doc)
         };
+        // The operations on the pages are applied by the editor, which keeps the current page and
+        // the views (`pages-model`, design D5).
+        if let Some(entry) = entry.filter(|e| e.ops.iter().any(Op::is_page_op)) {
+            self.apply_page_ops(&entry, redo);
+        }
         self.dirty.extend(ids.unwrap_or_default());
         // A creation or a deletion changed the paint order; undo and redo never select anything,
         // and a shape that is gone leaves the selection.
@@ -1696,6 +1773,9 @@ mod grouping;
 
 #[path = "editor_rotate.rs"]
 mod rotating;
+
+#[path = "editor_pages.rs"]
+mod pages_edit;
 
 #[cfg(test)]
 #[path = "editor_tests.rs"]

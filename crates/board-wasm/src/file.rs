@@ -219,7 +219,7 @@ mod tests {
         let mut other = Editor::new();
         let file = saved(&mut other, T1);
         // Rewrite the version in the manifest of a real file by re-archiving it.
-        let newer = with_format_version(&file, 2);
+        let newer = with_format_version(&file, 3);
         assert_eq!(
             open_bytes(&mut e, &newer).map(|_| ()),
             Err(OpenError::FileFormatTooNew)
@@ -607,7 +607,7 @@ mod tests {
         let file = saved(&mut e, T1);
         assert_eq!(check_file(b"not a zip"), Err(OpenError::InvalidFile));
         assert_eq!(
-            check_file(&with_format_version(&file, 2)),
+            check_file(&with_format_version(&file, 3)),
             Err(OpenError::FileFormatTooNew)
         );
         let no_document = rewritten(&file, |parts| {
@@ -617,7 +617,7 @@ mod tests {
         let unknown_kind = rewritten(&file, |parts| {
             parts.insert(
                 "document.json".to_owned(),
-                br#"{"shapes":[{"id":"a","kind":"noSuchKind","x":0,"y":0,"w":1,"h":1}]}"#.to_vec(),
+                br#"{"pages":[{"id":"p","name":"P","shapes":[{"id":"a","kind":"noSuchKind","x":0,"y":0,"w":1,"h":1}]}]}"#.to_vec(),
             );
         });
         assert_eq!(check_file(&unknown_kind), Err(OpenError::InvalidFile));
@@ -630,7 +630,7 @@ mod tests {
         let files = [
             file.clone(),
             b"not a zip".to_vec(),
-            with_format_version(&file, 2),
+            with_format_version(&file, 3),
             rewritten(&file, |parts| {
                 parts.remove("manifest.json");
             }),

@@ -19,6 +19,7 @@ pub mod ids;
 pub mod input;
 pub mod legend;
 pub mod membership;
+pub mod pages;
 pub mod placement;
 pub mod resize;
 pub mod richtext;
@@ -30,7 +31,7 @@ pub use board_model::{
     Fragment, Group, GroupId, HitArea, KindId, Primitive, Role, Settings, Shape, ShapeDef, ShapeId,
     TextBox, definition,
 };
-pub use delta::{Brush, Camera, Composition, Delta, GroupOutline, Outline};
+pub use delta::{Brush, Camera, Composition, Delta, GroupOutline, Outline, PageInfo};
 pub use editor::Editor;
 pub use geometry::Pt;
 pub use input::{ComposeCommand, ImageItem, Input, Mods, TextMin};

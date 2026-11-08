@@ -21,7 +21,11 @@ export interface TtufxParts {
 
 export const NOW = '2026-03-01T10:00:00Z'
 
-/** The manifest of a file written by this version of the format. */
+/**
+ * The manifest of a hand-built file. The format version is 1 by default, the version before the
+ * pages, so that a hand-built `{ shapes }` document exercises the migration of a version 1 file
+ * (change `pages-model`); `buildTtufxV2` writes the version 2 form.
+ */
 export function manifestOf(overrides: Record<string, unknown> = {}): Record<string, unknown> {
 	return {
 		format: 'ttufx',
@@ -55,6 +59,30 @@ export function buildTtufx(parts: TtufxParts = {}): Uint8Array {
 	return zipSync(zippable)
 }
 
+/** A page of a version 2 `document.json`, as the file writes it. */
+export interface TtufxPage {
+	id: string
+	name: string
+	shapes: Document['shapes']
+	groups?: Document['groups']
+}
+
+/**
+ * Builds a version 2 archive (change `pages-model`): `document.json` holds `pages` and, at its top
+ * level, `rest` (settings, nextId, assets, description, language, export).
+ */
+export function buildTtufxV2(
+	pages: TtufxPage[],
+	rest: Record<string, unknown> = {},
+	parts: Omit<TtufxParts, 'document'> = {},
+): Uint8Array {
+	return buildTtufx({
+		manifest: manifestOf({ formatVersion: 2 }),
+		...parts,
+		document: JSON.stringify({ pages, nextId: 0, ...rest }),
+	})
+}
+
 export interface TtufxContent {
 	/** Names of the archive entries, in archive order. */
 	names: string[]
@@ -64,6 +92,17 @@ export interface TtufxContent {
 	assets: Record<string, Uint8Array>
 }
 
+/**
+ * A real archive written by the codec of the format version 1, checked into the tests of the codec
+ * (`crates/board-file/tests/fixtures/`, change `pages-model`).
+ */
+export async function realArchive(
+	name: 'v1-three-shapes-group.ttufx' | 'v1-everything-else.ttufx',
+): Promise<Uint8Array> {
+	const url = new URL(`../../crates/board-file/tests/fixtures/${name}`, import.meta.url)
+	return new Uint8Array(await readFile(url))
+}
+
 /** Reads a `.ttufx` archive the way any other tool would. */
 export function readTtufx(bytes: Uint8Array): TtufxContent {
 	const files = unzipSync(bytes)
@@ -71,10 +110,31 @@ export function readTtufx(bytes: Uint8Array): TtufxContent {
 	const get = (name: string) => files[name] ?? new Uint8Array()
 	const assets: Record<string, Uint8Array> = {}
 	for (const name of names) if (name.startsWith('assets/')) assets[name.slice(7)] = get(name)
+	const document = JSON.parse(strFromU8(get('document.json')))
+	// A version 2 file holds its shapes in `pages`: the flat view of the first page is added under
+	// `shapes` (and `groups` when it has some), so that a test reads what a version 1 file held
+	// there. Not enumerable, so that it is never written back nor compared.
+	if (Array.isArray(document.pages)) {
+		const first = document.pages[0] ?? {}
+		Object.defineProperty(document, 'shapes', {
+			value: first.shapes ?? [],
+			enumerable: false,
+			configurable: true,
+			writable: true,
+		})
+		if (first.groups !== undefined) {
+			Object.defineProperty(document, 'groups', {
+				value: first.groups,
+				enumerable: false,
+				configurable: true,
+				writable: true,
+			})
+		}
+	}
 	return {
 		names,
 		manifest: JSON.parse(strFromU8(get('manifest.json'))),
-		document: JSON.parse(strFromU8(get('document.json'))),
+		document,
 		readme: strFromU8(get('README.md')),
 		assets,
 	}

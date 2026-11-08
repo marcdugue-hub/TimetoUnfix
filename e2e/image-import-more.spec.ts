@@ -167,7 +167,7 @@ test.describe('The image of a shape travels in the file', () => {
 		for (const key of ['kind', 'x', 'y', 'w', 'h', 'asset']) expect(keys).toContain(key)
 		for (const absent of ['text', 'fill', 'avatar', 'number']) expect(keys).not.toContain(absent)
 		expect((image as Shape).asset).toBe(sha256(Uint8Array.from(png200x100().buffer)))
-		expect(read.manifest.formatVersion).toBe(1)
+		expect(read.manifest.formatVersion).toBe(2)
 	})
 
 	test('A document without an image is unchanged', async ({ page }) => {
@@ -783,7 +783,7 @@ test.describe('The placement of images serves other image kinds without changing
 		expect(shapes.map((s) => s.kind).sort()).toEqual(['card', 'image'])
 		expect(shapes.every((s) => typeof s.asset === 'string')).toBe(true)
 		expect(Object.keys(read.assets)).toHaveLength(2)
-		expect(read.manifest.formatVersion).toBe(1)
+		expect(read.manifest.formatVersion).toBe(2)
 	})
 
 	test('A deck is one undo step like an import', async ({ page }) => {

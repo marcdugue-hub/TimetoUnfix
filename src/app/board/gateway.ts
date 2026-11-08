@@ -13,6 +13,7 @@ import type {
 	Mods,
 	OpenCode,
 	OpenResult,
+	PageInfo,
 	PlaceLayout,
 	Shape,
 	ShapeDef,
@@ -1398,6 +1399,53 @@ export class BoardGateway {
 		this.endEdit()
 		const r = this.root.getBoundingClientRect()
 		this.send({ type: 'showLegend', width: r.width, height: r.height, t: performance.now() })
+	}
+
+	// ---------------------------------------------------------------- pages (change `pages-model`)
+
+	/** The pages of the document, in order, as the last delta listed them (design D9). */
+	pages(): PageInfo[] {
+		return this.lastDelta?.pages ?? []
+	}
+
+	/** The id of the current page. */
+	currentPage(): string {
+		return this.lastDelta?.page ?? ''
+	}
+
+	/**
+	 * The six operations on the pages (spec `pages`): each one input, recorded like the others. A
+	 * text still being typed is closed first, as a press on any other control does: the core ignores
+	 * them while a text is open.
+	 */
+	createPage(name?: string): void {
+		this.endEdit()
+		this.send({ type: 'createPage', name, t: performance.now() })
+	}
+
+	renamePage(id: string, name: string): void {
+		this.endEdit()
+		this.send({ type: 'renamePage', id, name, t: performance.now() })
+	}
+
+	deletePage(id: string): void {
+		this.endEdit()
+		this.send({ type: 'deletePage', id, t: performance.now() })
+	}
+
+	duplicatePage(id: string, name?: string): void {
+		this.endEdit()
+		this.send({ type: 'duplicatePage', id, name, t: performance.now() })
+	}
+
+	reorderPage(id: string, index: number): void {
+		this.endEdit()
+		this.send({ type: 'reorderPage', id, index, t: performance.now() })
+	}
+
+	switchPage(id: string): void {
+		this.endEdit()
+		this.send({ type: 'switchPage', id, t: performance.now() })
 	}
 
 	/** Arms the creation tool for a kind, or disarms it. The core owns the tool; this relays. */

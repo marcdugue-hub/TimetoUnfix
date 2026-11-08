@@ -1313,7 +1313,7 @@ test.describe('A card travels in the file', () => {
 		expect(typeof card?.asset).toBe('string')
 		for (const field of ['text', 'fill', 'avatar', 'number', 'language', 'banner'])
 			expect(card).not.toHaveProperty(field)
-		expect(read.manifest.formatVersion).toBe(1)
+		expect(read.manifest.formatVersion).toBe(2)
 	})
 
 	test('The picture of a card is an asset of the archive', async ({ page }) => {

@@ -1,0 +1,331 @@
+//! The pages of the editor (spec `pages`, change `pages-model`): the switch of the current page
+//! and the session state each page remembers (design D4).
+
+use super::{Editor, Gesture};
+use crate::delta::{Camera, PageInfo};
+use crate::history::{Entry, Op};
+use crate::ids::{issue_group_id, issue_id, issue_page_id};
+use crate::pages::clean_page_name;
+use board_model::{Group, GroupId, Page, PageId, Shape, ShapeId};
+use std::collections::BTreeMap;
+
+/// What a page remembers for the session when it is left (design D4): its camera and its
+/// selection. Never in the document, never saved, never a record.
+#[derive(Debug, Clone, Default)]
+pub(super) struct PageView {
+    camera: Camera,
+    selection: Vec<ShapeId>,
+}
+
+impl Editor {
+    /// The index of the page `id`, or `None` when the document holds no such page.
+    pub(super) fn page_index(&self, id: &str) -> Option<usize> {
+        self.doc.pages.iter().position(|p| p.id.0 == id)
+    }
+
+    /// The pages as the page lists them: id and name, in order.
+    pub(super) fn page_infos(&self) -> Vec<PageInfo> {
+        self.doc
+            .pages
+            .iter()
+            .map(|p| PageInfo {
+                id: p.id.0.clone(),
+                name: p.name.clone(),
+            })
+            .collect()
+    }
+
+    /// The id of the current page.
+    pub(super) fn current_page_id(&self) -> PageId {
+        self.doc.pages[self.doc.current_page].id.clone()
+    }
+
+    /// `switchPage` (spec `pages`, "Switching the current page"): ignored during a gesture, for an
+    /// unknown page and for the current page.
+    pub(super) fn switch_page(&mut self, id: &str) {
+        if !matches!(self.gesture, Gesture::Idle) {
+            return;
+        }
+        let Some(index) = self.page_index(id) else {
+            return;
+        };
+        if index != self.doc.current_page {
+            self.enter_page(index);
+        }
+    }
+
+    /// `createPage` (spec `pages`, "Creating a page", design D6): an empty page appended, named
+    /// with the name given or "Page N" by its position, current with the default view. Ignored
+    /// during a gesture.
+    pub(super) fn create_page(&mut self, name: Option<&str>) {
+        if !matches!(self.gesture, Gesture::Idle) {
+            return;
+        }
+        let index = self.doc.pages.len();
+        let id = issue_page_id(&mut self.doc);
+        let page = Page {
+            id,
+            name: clean_page_name(name.unwrap_or_default(), index + 1),
+            shapes: Vec::new(),
+            groups: Vec::new(),
+        };
+        self.record_page_step(Op::PageCreate {
+            page: page.clone(),
+            index,
+        });
+        self.insert_page(index, page);
+    }
+
+    /// Records one operation on the pages as one undo step (spec `undo-redo`, design D5).
+    fn record_page_step(&mut self, op: Op) {
+        self.history.record(Entry { ops: vec![op] });
+    }
+
+    /// `renamePage` (spec `pages`, "Renaming a page", design D6): the name cleaned by the rule of
+    /// the names at the position of the page. An unknown page and a name equal to the one the page
+    /// has change nothing. Ignored during a gesture.
+    pub(super) fn rename_page(&mut self, id: &str, name: &str) {
+        if !matches!(self.gesture, Gesture::Idle) {
+            return;
+        }
+        let Some(index) = self.page_index(id) else {
+            return;
+        };
+        let name = clean_page_name(name, index + 1);
+        if self.doc.pages[index].name != name {
+            let before = std::mem::replace(&mut self.doc.pages[index].name, name.clone());
+            self.record_page_step(Op::PageRename {
+                id: self.doc.pages[index].id.clone(),
+                before,
+                after: name,
+            });
+        }
+    }
+
+    /// `reorderPage` (spec `pages`, "Reordering the pages", design D6): the page moves to `index`,
+    /// clamped to the last position; the current page stays the same page. An unknown page and a
+    /// move that leaves the page where it is change nothing. Ignored during a gesture.
+    pub(super) fn reorder_page(&mut self, id: &str, index: usize) {
+        if !matches!(self.gesture, Gesture::Idle) {
+            return;
+        }
+        let Some(from) = self.page_index(id) else {
+            return;
+        };
+        let to = index.min(self.doc.pages.len() - 1);
+        if from != to {
+            self.record_page_step(Op::PageMove {
+                id: self.doc.pages[from].id.clone(),
+                from,
+                to,
+            });
+            self.move_page(from, to);
+        }
+    }
+
+    /// `deletePage` (spec `pages`, "Deleting a page", design D6): the page goes with its shapes
+    /// and its groups. The last page is refused. When it is the current page, the page right before
+    /// it, or right after it for the first, becomes current with its view. Ignored during a gesture.
+    pub(super) fn delete_page(&mut self, id: &str) {
+        if !matches!(self.gesture, Gesture::Idle) || self.doc.pages.len() < 2 {
+            return;
+        }
+        let Some(index) = self.page_index(id) else {
+            return;
+        };
+        let page = self.remove_page(index);
+        self.record_page_step(Op::PageDelete { page, index });
+    }
+
+    /// Removes the page at `index` with its content. A current page is first left for its
+    /// neighbor: the page right before it, or right after it when it is the first (design D5).
+    pub(super) fn remove_page(&mut self, index: usize) -> Page {
+        if index == self.doc.current_page {
+            self.enter_page(if index > 0 { index - 1 } else { 1 });
+        }
+        let current = self.current_page_id();
+        let page = self.doc.pages.remove(index);
+        self.follow_current_page(&current);
+        page
+    }
+
+    /// Points `current_page` at the page `current` again after the list changed around it.
+    fn follow_current_page(&mut self, current: &PageId) {
+        self.doc.current_page = self
+            .page_index(&current.0)
+            .expect("the current page is still in the list");
+        debug_assert_eq!(self.doc.page_invariants(), Ok(()));
+    }
+
+    /// `duplicatePage` (spec `pages`, "Duplicating a page", design D6): a copy of the page, its
+    /// shapes and groups under new ids, inserted right after it and made current with the default
+    /// view. Named `name`, or "<name> copy" in English, cleaned by the rule of the names. Ignored
+    /// during a gesture and for an unknown page.
+    pub(super) fn duplicate_page(&mut self, id: &str, name: Option<&str>) {
+        if !matches!(self.gesture, Gesture::Idle) {
+            return;
+        }
+        let Some(index) = self.page_index(id) else {
+            return;
+        };
+        let original = self.page_content(index);
+        let wanted = name.map_or_else(|| format!("{} copy", original.name), str::to_owned);
+        let copy = Page {
+            name: clean_page_name(&wanted, index + 2),
+            ..self.copy_of(&original)
+        };
+        self.record_page_step(Op::PageCreate {
+            page: copy.clone(),
+            index: index + 1,
+        });
+        self.insert_page(index + 1, copy);
+    }
+
+    /// The page at `index` with its content, read from the flat fields when it is current.
+    pub(super) fn page_content(&self, index: usize) -> Page {
+        let mut page = self.doc.pages[index].clone();
+        if index == self.doc.current_page {
+            page.shapes = self.doc.shapes.clone();
+            page.groups = self.doc.groups.clone();
+        }
+        page
+    }
+
+    /// A copy of a page under new ids, issued in a fixed order: the shapes in paint order, the
+    /// groups in list order, then the page (design D6). The parents and the groups of the copy
+    /// point to the copies; the assets are shared.
+    fn copy_of(&mut self, original: &Page) -> Page {
+        let shapes: BTreeMap<ShapeId, ShapeId> = original
+            .shapes
+            .iter()
+            .map(|s| (s.id.clone(), issue_id(&mut self.doc, &s.kind)))
+            .collect();
+        let groups: BTreeMap<GroupId, GroupId> = original
+            .groups
+            .iter()
+            .map(|g| (g.id.clone(), issue_group_id(&mut self.doc)))
+            .collect();
+        let id = issue_page_id(&mut self.doc);
+        Page {
+            id,
+            name: original.name.clone(),
+            shapes: original
+                .shapes
+                .iter()
+                .map(|s| Shape {
+                    id: shapes[&s.id].clone(),
+                    parent: s.parent.as_ref().and_then(|p| shapes.get(p)).cloned(),
+                    group: s.group.as_ref().and_then(|g| groups.get(g)).cloned(),
+                    ..s.clone()
+                })
+                .collect(),
+            groups: original
+                .groups
+                .iter()
+                .map(|g| Group {
+                    id: groups[&g.id].clone(),
+                    parent: g.parent.as_ref().and_then(|p| groups.get(p)).cloned(),
+                })
+                .collect(),
+        }
+    }
+
+    /// Inserts a page with its content at `index` and makes it current (a created, duplicated or
+    /// restored page).
+    pub(super) fn insert_page(&mut self, index: usize, page: Page) {
+        self.doc.pages.insert(index, page);
+        if self.doc.current_page >= index {
+            self.doc.current_page += 1;
+        }
+        self.enter_page(index);
+    }
+
+    /// Applies the operations of an entry on the pages, forward (redo) or backward (undo), in
+    /// the order the entry gives (design D5). A page that comes back by a creation, a duplicate or
+    /// a deletion becomes current; a current page that goes leaves for its neighbor.
+    pub(super) fn apply_page_ops(&mut self, entry: &Entry, forward: bool) {
+        let ops: Vec<&Op> = if forward {
+            entry.ops.iter().collect()
+        } else {
+            entry.ops.iter().rev().collect()
+        };
+        for op in ops {
+            match (op, forward) {
+                (Op::PageCreate { page, index }, true)
+                | (Op::PageDelete { page, index }, false) => {
+                    self.insert_page((*index).min(self.doc.pages.len()), page.clone());
+                }
+                (Op::PageCreate { page, .. }, false) | (Op::PageDelete { page, .. }, true) => {
+                    if let Some(index) = self.page_index(&page.id.0) {
+                        self.remove_page(index);
+                    }
+                }
+                (Op::PageRename { id, before, after }, forward) => {
+                    if let Some(index) = self.page_index(&id.0) {
+                        self.doc.pages[index].name = if forward { after } else { before }.clone();
+                    }
+                }
+                (Op::PageMove { id, from, to }, forward) => {
+                    let target = if forward { *to } else { *from };
+                    if let Some(index) = self.page_index(&id.0) {
+                        let target = target.min(self.doc.pages.len() - 1);
+                        if index != target {
+                            self.move_page(index, target);
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// Moves the page at `from` to `to`, the current page following its page.
+    pub(super) fn move_page(&mut self, from: usize, to: usize) {
+        let current = self.current_page_id();
+        let page = self.doc.pages.remove(from);
+        self.doc.pages.insert(to, page);
+        self.follow_current_page(&current);
+    }
+
+    /// The one function that changes the current page (design D4): the view of the page left is
+    /// remembered under its id, the page at `index` becomes current with the view it remembered
+    /// (the default one for a page never shown), the session caches of the page left are dropped,
+    /// and the whole page is drawn again.
+    pub(super) fn enter_page(&mut self, index: usize) {
+        if index >= self.doc.pages.len() {
+            return;
+        }
+        let left = self.current_page_id();
+        self.views.insert(
+            left,
+            PageView {
+                camera: self.camera,
+                selection: std::mem::take(&mut self.selection),
+            },
+        );
+        self.doc.switch_to(index);
+        debug_assert_eq!(self.doc.page_invariants(), Ok(()));
+        self.history.set_page(self.current_page_id());
+        let view = self
+            .views
+            .get(&self.current_page_id())
+            .cloned()
+            .unwrap_or_default();
+        self.camera = view.camera;
+        let doc = &self.doc;
+        self.selection = view
+            .selection
+            .into_iter()
+            .filter(|id| doc.find(id).is_some())
+            .collect();
+        self.text_box = None;
+        self.last_click = None;
+        self.last_handle_click = None;
+        self.extents.clear();
+        self.asked.clear();
+        self.paste_repeat = None;
+        self.dirty = self.doc.shapes.iter().map(|s| s.id.clone()).collect();
+        self.order_dirty = true;
+        self.reset = true;
+    }
+}

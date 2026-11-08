@@ -419,4 +419,44 @@ pub enum Input {
         height: f64,
         t: f64,
     },
+    /// Makes the page `id` current (spec `pages`, "Switching the current page", design D4). Not an
+    /// undo step and not a change of the document: session state like the camera. Ignored during a
+    /// gesture, with a text open, for an unknown page and for the current page.
+    #[serde(rename_all = "camelCase")]
+    SwitchPage { id: String, t: f64 },
+    /// Adds an empty page at the end of the list and makes it current (spec `pages`, "Creating a
+    /// page", design D6): named `name`, cleaned by the rule of the names, or "Page N" by its
+    /// position. One undo step. Ignored during a gesture or with a text open.
+    #[serde(rename_all = "camelCase")]
+    CreatePage {
+        #[serde(default)]
+        name: Option<String>,
+        t: f64,
+    },
+    /// Gives the page `id` a new name, cleaned by the rule of the names (spec `pages`, "Renaming a
+    /// page", design D6). One undo step; nothing for an unknown page or the same name. Ignored
+    /// during a gesture or with a text open.
+    #[serde(rename_all = "camelCase")]
+    RenamePage { id: String, name: String, t: f64 },
+    /// Moves the page `id` to the position `index` of the list, 0 for the first, clamped to the
+    /// last (spec `pages`, "Reordering the pages", design D6). One undo step; nothing for an
+    /// unknown page or a move that leaves the page where it is. Ignored during a gesture or with a
+    /// text open.
+    #[serde(rename_all = "camelCase")]
+    ReorderPage { id: String, index: usize, t: f64 },
+    /// Removes the page `id` with its shapes and groups (spec `pages`, "Deleting a page", design
+    /// D6). The last page is refused. One undo step. Ignored during a gesture or with a text open.
+    #[serde(rename_all = "camelCase")]
+    DeletePage { id: String, t: f64 },
+    /// Inserts a copy of the page `id` right after it, its shapes and groups under new ids, and
+    /// makes it current (spec `pages`, "Duplicating a page", design D6). Named `name`, which the
+    /// page sends translated, or "<name> copy". One undo step. Ignored during a gesture or with a
+    /// text open.
+    #[serde(rename_all = "camelCase")]
+    DuplicatePage {
+        id: String,
+        #[serde(default)]
+        name: Option<String>,
+        t: f64,
+    },
 }

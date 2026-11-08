@@ -13,6 +13,7 @@ import {
 	copiedText,
 	copyShortcut,
 	copyTextOf,
+	currentPage,
 	cutShortcut,
 	drag,
 	drawnOrder,
@@ -33,6 +34,8 @@ import {
 	openFile,
 	outlineDistance,
 	outlineOf,
+	paged,
+	pageShapes,
 	part,
 	pasteData,
 	pasteShortcut,
@@ -51,6 +54,7 @@ import {
 	seed,
 	selectedIds,
 	setCamera,
+	switchPage,
 	textBoxOf,
 	textColorOf,
 	textPoint,
@@ -2400,5 +2404,83 @@ test.describe('A copy keeps the vertical alignment', () => {
 		const [copy] = await addedSince(page, before)
 		if (!copy) throw new Error('no copy was pasted')
 		expect(copy.verticalAlign).toBeUndefined()
+	})
+})
+
+test.describe('Copying, cutting, pasting and duplicating act on the current page', () => {
+	/** A Base `A` and a Crew bar `c` on the first page; the second page `p2` holds a Base `B`. */
+	const PAGES = paged(
+		[base('A', 100, 100), bar('c', undefined, 600, 100, 300, 44)],
+		[{ id: 'p2', name: 'Page 2', shapes: [base('B', 400, 300, 416, 400)] }],
+	)
+	const ON_A = { x: 130, y: 200 }
+	const ON_C = { x: 750, y: 122 }
+
+	test.beforeEach(async ({ page }) => {
+		await seed(page, PAGES)
+	})
+
+	test('A copy pastes into another page with new ids', async ({ page }) => {
+		await click(page, ON_A)
+		await copyShortcut(page)
+		const first = await readShapes(page)
+		await switchPage(page, 'p2')
+		await hover(page, { x: 1200, y: 200 })
+		const before = await readShapes(page)
+		await pasteShortcut(page)
+		const [copy] = await addedSince(page, before)
+		expect(copy?.kind).toBe('base')
+		expect(copy?.id).not.toBe('A')
+		const at = await lastPasteInDocument(page)
+		expect((copy?.x ?? 0) + (copy?.w ?? 0) / 2).toBeCloseTo(at.x, 2)
+		expect((copy?.y ?? 0) + (copy?.h ?? 0) / 2).toBeCloseTo(at.y, 2)
+		expect(await selectedIds(page)).toEqual([copy?.id])
+		expect(await pageShapes(page, 'page-0')).toEqual(first)
+	})
+
+	test('A cut moves a shape to another page', async ({ page }) => {
+		await click(page, ON_C)
+		await cutShortcut(page)
+		await switchPage(page, 'p2')
+		await hover(page, { x: 1200, y: 200 })
+		await pasteShortcut(page)
+		expect((await pageShapes(page, 'page-0')).map((s) => s.id)).toEqual(['A'])
+		expect((await readShapes(page)).map((s) => s.kind)).toEqual(['base', 'crewBar'])
+		await undo(page)
+		expect(await currentPage(page)).toBe('p2')
+		expect((await readShapes(page)).map((s) => s.id)).toEqual(['B'])
+	})
+
+	test('A duplicate stays on its page', async ({ page }) => {
+		await click(page, ON_C)
+		await duplicateShortcut(page)
+		expect((await readShapes(page)).map((s) => s.kind)).toEqual(['base', 'crewBar', 'crewBar'])
+		expect((await pageShapes(page, 'p2')).map((s) => s.id)).toEqual(['B'])
+	})
+
+	test('A paste takes its parent among the shapes of its page', async ({ page }) => {
+		await click(page, ON_C)
+		await copyShortcut(page)
+		await switchPage(page, 'p2')
+		await hover(page, { x: 600, y: 500 })
+		const before = await readShapes(page)
+		await pasteShortcut(page)
+		const [copy] = await addedSince(page, before)
+		expect(copy?.parent).toBe('B')
+	})
+
+	test('The cascade does not follow a switch', async ({ page }) => {
+		await click(page, ON_C)
+		await copyShortcut(page)
+		await hover(page, { x: 1200, y: 600 })
+		await pasteShortcut(page)
+		await pasteShortcut(page)
+		await switchPage(page, 'p2')
+		const before = await readShapes(page)
+		await pasteShortcut(page)
+		const [copy] = await addedSince(page, before)
+		const at = await lastPasteInDocument(page)
+		expect((copy?.x ?? 0) + (copy?.w ?? 0) / 2).toBeCloseTo(at.x, 2)
+		expect((copy?.y ?? 0) + (copy?.h ?? 0) / 2).toBeCloseTo(at.y, 2)
 	})
 })

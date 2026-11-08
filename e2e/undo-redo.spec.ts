@@ -13,13 +13,17 @@ import {
 	choosePostItColor,
 	click,
 	copyShortcut,
+	createPage,
 	createShape,
+	currentPage,
 	cutShortcut,
+	deletePage,
 	drag,
 	dragRect,
 	dragShapeBy,
 	drawLasso,
 	drawnOrder,
+	duplicatePage,
 	duplicateShortcut,
 	editingId,
 	editorSelection,
@@ -35,6 +39,11 @@ import {
 	openFile,
 	openProperties,
 	outlineOf,
+	paged,
+	pageIds,
+	pageList,
+	pageNames,
+	pageShapes,
 	part,
 	pasteData,
 	pasteShortcut,
@@ -47,6 +56,7 @@ import {
 	pressedTools,
 	propertiesAuthor,
 	propertiesTitle,
+	readCamera,
 	readDocument,
 	readGuides,
 	readHistory,
@@ -55,6 +65,8 @@ import {
 	redo,
 	redoCtrlY,
 	release,
+	renamePage,
+	reorderPage,
 	rotateTo,
 	rotationHandle,
 	saveFile,
@@ -62,6 +74,7 @@ import {
 	selectAllShortcut,
 	selectedIds,
 	setProperties,
+	switchPage,
 	textColorOf,
 	textFile,
 	textPoint,
@@ -3006,5 +3019,344 @@ test.describe('Changing the vertical alignment is one undo step', () => {
 		await page.keyboard.press('Escape')
 		await redo(page)
 		expect((await readShape(page, 'T')).verticalAlign).toBe('bottom')
+	})
+})
+
+// ---------------------------------------------------------------- pages (change `pages-model`)
+
+/** The page title of the web build, where the modified state shows. */
+const PAGE_MODIFIED = '• TimeToUnfix'
+const PAGE_CLEAR = 'TimeToUnfix'
+
+/** WORLD on the first page, a free bar `c` on the second page `p2`. */
+const WORLD_AND_P2 = paged(WORLD.shapes, [
+	{ id: 'p2', name: 'Page 2', shapes: [bar('c', undefined, 600, 600, 300, 44)] },
+])
+
+/** A page of five shapes. */
+const FIVE = paged(
+	[
+		base('s1', 0, 0, 416, 400),
+		bar('s2', undefined, 900, 0, 300, 44),
+		bar('s3', undefined, 900, 100, 300, 44),
+		postIt('s4', 900, 300),
+		postIt('s5', 1200, 300),
+	],
+	[],
+)
+
+const shapeIds = (shapes: Shape[]) => shapes.map((s) => s.id)
+
+test.describe('Creating, renaming, deleting, duplicating and reordering a page are undo steps', () => {
+	test('Undo removes a created page', async ({ page }) => {
+		const before = await readDocument(page)
+		await createPage(page)
+		expect(await pageIds(page)).toHaveLength(2)
+		await undo(page)
+		expect(await pageIds(page)).toEqual(['page-0'])
+		expect(await currentPage(page)).toBe('page-0')
+		expect((await readDocument(page)).shapes).toEqual(before.shapes)
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 1 })
+	})
+
+	test('Redo gives back a created page', async ({ page }) => {
+		await createPage(page)
+		const created = await pageList(page)
+		await undo(page)
+		await redo(page)
+		expect(await pageList(page)).toEqual(created)
+		expect(await currentPage(page)).toBe(created.current)
+	})
+
+	test('Undo gives back a name', async ({ page }) => {
+		await renamePage(page, 'page-0', 'Target')
+		await undo(page)
+		expect(await pageNames(page)).toEqual(['Page 1'])
+	})
+
+	test('Redo applies a rename again', async ({ page }) => {
+		await renamePage(page, 'page-0', 'Target')
+		await undo(page)
+		await redo(page)
+		expect(await pageNames(page)).toEqual(['Target'])
+	})
+
+	test('Undo of a deletion gives back the page with its content', async ({ page }) => {
+		await seed(
+			page,
+			paged(
+				[base('A', 100, 100)],
+				[
+					{
+						id: 'p2',
+						name: 'Second',
+						shapes: [
+							base('B', 0, 0, 416, 400),
+							bar('C', 'B', 20, 100, 300, 44),
+							inGroup(bar('P', undefined, 900, 600, 300, 44), 'g'),
+							inGroup(bar('Q', undefined, 900, 700, 300, 44), 'g'),
+						],
+						groups: [group('g')],
+					},
+					{ id: 'p3', name: 'Third', shapes: [] },
+				],
+			),
+		)
+		const before = await readDocument(page)
+		await deletePage(page, 'p2')
+		expect(await pageIds(page)).toEqual(['page-0', 'p3'])
+		await undo(page)
+		expect(await pageIds(page)).toEqual(['page-0', 'p2', 'p3'])
+		expect(await pageNames(page)).toEqual(['Page 1', 'Second', 'Third'])
+		expect(await currentPage(page)).toBe('p2')
+		const doc = await readDocument(page)
+		expect(doc.shapes).toEqual(before.pages?.[1]?.shapes)
+		expect(doc.groups).toEqual([group('g')])
+	})
+
+	test('Redo deletes the page again', async ({ page }) => {
+		await seed(page, WORLD_AND_P2)
+		await deletePage(page, 'p2')
+		await undo(page)
+		expect(await pageIds(page)).toEqual(['page-0', 'p2'])
+		await redo(page)
+		expect(await pageIds(page)).toEqual(['page-0'])
+		expect(await currentPage(page)).toBe('page-0')
+	})
+
+	test('Undo of a duplicate removes the whole copy in one step', async ({ page }) => {
+		await seed(page, FIVE)
+		await duplicatePage(page, 'page-0')
+		expect(await pageIds(page)).toHaveLength(2)
+		expect(await readShapes(page)).toHaveLength(5)
+		await undo(page)
+		expect(await pageIds(page)).toEqual(['page-0'])
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 1 })
+	})
+
+	test('Redo of a duplicate gives back the same ids', async ({ page }) => {
+		await seed(page, FIVE)
+		await duplicatePage(page, 'page-0')
+		const first = { pages: await pageList(page), shapes: shapeIds(await readShapes(page)) }
+		await undo(page)
+		await redo(page)
+		expect({ pages: await pageList(page), shapes: shapeIds(await readShapes(page)) }).toEqual(first)
+	})
+
+	test('Undo gives back an order', async ({ page }) => {
+		await createPage(page)
+		await createPage(page)
+		const order = await pageIds(page)
+		await reorderPage(page, order[2] ?? '', 0)
+		await undo(page)
+		expect(await pageIds(page)).toEqual(order)
+	})
+
+	test('Redo applies a reorder again', async ({ page }) => {
+		await createPage(page)
+		await createPage(page)
+		const order = await pageIds(page)
+		await reorderPage(page, order[2] ?? '', 0)
+		await undo(page)
+		await redo(page)
+		expect(await pageIds(page)).toEqual([order[2], order[0], order[1]])
+	})
+
+	test('A refused deletion is no step', async ({ page }) => {
+		await seed(page, paged([], []))
+		await createShape(page, 'crewBar', { x: 400, y: 300 })
+		await deletePage(page, 'page-0')
+		await undo(page)
+		expect(await readShapes(page)).toEqual([])
+		expect(await pageIds(page)).toEqual(['page-0'])
+	})
+
+	test('A rename to the same name is no step', async ({ page }) => {
+		await seed(page, paged([], []))
+		await createShape(page, 'crewBar', { x: 400, y: 300 })
+		await undo(page)
+		await renamePage(page, 'page-0', 'Page 1')
+		await redo(page)
+		expect(await readShapes(page)).toHaveLength(1)
+	})
+
+	test('Undo of the creation removes the current page', async ({ page }) => {
+		await createPage(page)
+		const second = await currentPage(page)
+		await createPage(page)
+		await undo(page)
+		expect(await currentPage(page)).toBe(second)
+	})
+
+	test('A page step clears the redo stack', async ({ page }) => {
+		await seed(page, paged([], []))
+		await createShape(page, 'crewBar', { x: 400, y: 300 })
+		await undo(page)
+		await createPage(page)
+		await redo(page)
+		expect((await readDocument(page)).pages?.flatMap((p) => p.shapes ?? [])).toEqual([])
+		expect(await readShapes(page)).toEqual([])
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+	})
+})
+
+test.describe('Switching the current page is not an undo step', () => {
+	test('A switch adds no step', async ({ page }) => {
+		await seed(page, WORLD_AND_P2)
+		await createShape(page, 'crewBar', { x: 900, y: 300 })
+		await switchPage(page, 'p2')
+		await switchPage(page, 'page-0')
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		await undo(page)
+		expect(shapeIds(await readShapes(page))).toEqual(shapeIds(WORLD.shapes))
+	})
+
+	test('A switch keeps the redo stack', async ({ page }) => {
+		await seed(page, WORLD_AND_P2)
+		await createShape(page, 'crewBar', { x: 900, y: 300 })
+		await undo(page)
+		await switchPage(page, 'p2')
+		await switchPage(page, 'page-0')
+		await redo(page)
+		expect(await readShapes(page)).toHaveLength(WORLD.shapes.length + 1)
+	})
+})
+
+test.describe('An undo or a redo of a step of another page makes that page current', () => {
+	test.beforeEach(async ({ page }) => {
+		await seed(page, WORLD_AND_P2)
+	})
+
+	test('Undo of a step on another page switches to it', async ({ page }) => {
+		await drag(page, A_OUTLINE, { x: 130, y: 200 })
+		expect((await readShape(page, 'A')).x).toBe(130)
+		await switchPage(page, 'p2')
+		const second = await readShapes(page)
+		await undo(page)
+		expect(await currentPage(page)).toBe('page-0')
+		expect((await readShape(page, 'A')).x).toBe(100)
+		expect(await pageShapes(page, 'p2')).toEqual(second)
+		await expect(page.getByTestId('shape-A')).toBeVisible()
+		await expect(page.getByTestId('shape-c')).toHaveCount(0)
+	})
+
+	test('Redo of a step on another page switches to it', async ({ page }) => {
+		await drag(page, A_OUTLINE, { x: 130, y: 200 })
+		await undo(page)
+		await switchPage(page, 'p2')
+		await redo(page)
+		expect(await currentPage(page)).toBe('page-0')
+		expect((await readShape(page, 'A')).x).toBe(130)
+	})
+
+	test('The selection of that page is given back', async ({ page }) => {
+		await drag(page, A_OUTLINE, { x: 130, y: 200 })
+		expect(await selectedIds(page)).toEqual(['A'])
+		await switchPage(page, 'p2')
+		await click(page, { x: 750, y: 622 })
+		expect(await selectedIds(page)).toEqual(['c'])
+		await undo(page)
+		expect(await currentPage(page)).toBe('page-0')
+		expect(await selectedIds(page)).toEqual(['A'])
+	})
+
+	test('A step on the current page does not switch', async ({ page }) => {
+		await switchPage(page, 'p2')
+		await drag(page, { x: 750, y: 622 }, { x: 750, y: 722 })
+		await undo(page)
+		expect(await currentPage(page)).toBe('p2')
+		expect((await readShape(page, 'c')).y).toBe(600)
+	})
+
+	test('Undo follows the order of the gestures across pages', async ({ page }) => {
+		await drag(page, A_OUTLINE, { x: 130, y: 200 })
+		await switchPage(page, 'p2')
+		await drag(page, { x: 750, y: 622 }, { x: 750, y: 722 })
+		await undo(page)
+		expect(await currentPage(page)).toBe('p2')
+		expect((await readShape(page, 'c')).y).toBe(600)
+		await undo(page)
+		expect(await currentPage(page)).toBe('page-0')
+		expect((await readShape(page, 'A')).x).toBe(100)
+	})
+
+	test('The camera of that page is given back', async ({ page }) => {
+		// The zoom is about the outline of A, which stays under the pointer for the drag.
+		await wheel(page, A_OUTLINE, { y: -100 }, { ctrl: true })
+		const zoomed = await readCamera(page)
+		await drag(page, A_OUTLINE, { x: 130, y: 200 })
+		await switchPage(page, 'p2')
+		await wheel(page, { x: 300, y: 300 }, { y: 200 }, { ctrl: true })
+		expect(await readCamera(page)).not.toEqual(zoomed)
+		await undo(page)
+		expect(await currentPage(page)).toBe('page-0')
+		expect(await readCamera(page)).toEqual(zoomed)
+	})
+
+	test('A creation undone from another page', async ({ page }) => {
+		await createShape(page, 'crewBar', { x: 900, y: 300 })
+		await switchPage(page, 'p2')
+		await undo(page)
+		expect(await currentPage(page)).toBe('page-0')
+		expect(shapeIds(await readShapes(page))).toEqual(shapeIds(WORLD.shapes))
+	})
+})
+
+test.describe('Page operations mark the document as modified', () => {
+	test('Creating a page marks the document', async ({ page }) => {
+		expect(await page.title()).toBe(PAGE_CLEAR)
+		await createPage(page)
+		expect(await page.title()).toBe(PAGE_MODIFIED)
+	})
+
+	test('Renaming, deleting, duplicating and reordering mark the document', async ({ page }) => {
+		await createPage(page)
+		await createPage(page)
+		const [first, second, third] = await pageIds(page)
+		await saveFile(page)
+		expect(await page.title()).toBe(PAGE_CLEAR)
+		await renamePage(page, second ?? '', 'Target')
+		expect(await page.title()).toBe(PAGE_MODIFIED)
+		await saveFile(page)
+		await deletePage(page, third ?? '')
+		expect(await page.title()).toBe(PAGE_MODIFIED)
+		await saveFile(page)
+		await duplicatePage(page, first ?? '')
+		expect(await page.title()).toBe(PAGE_MODIFIED)
+		await saveFile(page)
+		await reorderPage(page, first ?? '', 2)
+		expect(await page.title()).toBe(PAGE_MODIFIED)
+	})
+
+	test('Switching a page does not mark the document', async ({ page }) => {
+		await seed(page, WORLD_AND_P2)
+		await switchPage(page, 'p2')
+		expect(await currentPage(page)).toBe('p2')
+		expect(await page.title()).toBe(PAGE_CLEAR)
+	})
+
+	test('Undoing back to the saved state clears the marker', async ({ page }) => {
+		await saveFile(page)
+		await createPage(page)
+		expect(await page.title()).toBe(PAGE_MODIFIED)
+		await undo(page)
+		expect(await page.title()).toBe(PAGE_CLEAR)
+	})
+
+	test('Undoing past the saved state marks the document again', async ({ page }) => {
+		await createPage(page)
+		const created = await currentPage(page)
+		await saveFile(page)
+		await deletePage(page, created)
+		await undo(page)
+		expect(await page.title()).toBe(PAGE_CLEAR)
+		await undo(page)
+		expect(await page.title()).toBe(PAGE_MODIFIED)
+	})
+
+	test('A rename to the same name leaves the marker', async ({ page }) => {
+		await saveFile(page)
+		await renamePage(page, 'page-0', 'Page 1')
+		expect(await page.title()).toBe(PAGE_CLEAR)
 	})
 })

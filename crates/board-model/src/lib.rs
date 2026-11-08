@@ -368,8 +368,64 @@ pub struct Meta {
     pub title: Option<String>,
 }
 
+/// Stable identifier of a page.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(transparent)]
+pub struct PageId(pub String);
+
+impl PageId {
+    pub fn new(id: &str) -> Self {
+        Self(id.to_owned())
+    }
+}
+
+/// A page of a document (spec `pages`, design D1): an id, a name, and its own shapes in paint
+/// order and groups. Data only: the rules of the names and of the operations live in `board-core`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct Page {
+    pub id: PageId,
+    pub name: String,
+    #[serde(default)]
+    pub shapes: Vec<Shape>,
+    /// Written only when the page holds a group, as the groups of a document were.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub groups: Vec<Group>,
+}
+
+/// The id of the page of a document that never used a page, and of the page a version 1 file is
+/// migrated to (design D2): fixed, so that the migration takes nothing from the counter.
+pub const DEFAULT_PAGE_ID: &str = "page-0";
+
+/// The default name of a page at `position` (1 for the first): "Page N", spelled the same in
+/// French and in English (spec `pages`, design D6).
+pub fn default_page_name(position: usize) -> String {
+    format!("Page {position}")
+}
+
+/// The pages of a document that never used a page: one empty entry, "Page 1", current.
+pub fn default_pages() -> Vec<Page> {
+    vec![Page {
+        id: PageId::new(DEFAULT_PAGE_ID),
+        name: default_page_name(1),
+        shapes: Vec::new(),
+        groups: Vec::new(),
+    }]
+}
+
+fn is_default_pages(pages: &[Page]) -> bool {
+    pages == default_pages().as_slice()
+}
+
+fn is_zero(value: &usize) -> bool {
+    *value == 0
+}
+
 /// The document: shapes in paint order (first is drawn first, so it is at the back).
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(Tsify))]
 #[serde(rename_all = "camelCase")]
 pub struct Document {
@@ -411,6 +467,19 @@ pub struct Document {
     )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub export: Option<ExportSettings>,
+    /// The pages of the document, in order (spec `pages`, design D1). The entry of the current
+    /// page holds its id and its name only: its content is `shapes` and `groups` above. The other
+    /// entries hold their own content ("parked"). Written only when it is not the one default page,
+    /// so that a document that never used a page reads and writes exactly as before (design D2):
+    /// this is also the migration of a version 1 file.
+    #[serde(default = "default_pages", skip_serializing_if = "is_default_pages")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub pages: Vec<Page>,
+    /// The index in `pages` of the current page. Session state carried by the wire form only: the
+    /// file never writes it (spec `document-file`).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub current_page: usize,
     /// Written to and read from the manifest of the file, never the document JSON.
     #[serde(skip)]
     pub meta: Meta,
@@ -489,6 +558,24 @@ pub struct DocumentProperties {
     pub description: Option<String>,
 }
 
+impl Default for Document {
+    fn default() -> Self {
+        Self {
+            shapes: Vec::new(),
+            settings: Settings::default(),
+            next_id: 0,
+            assets: Vec::new(),
+            groups: Vec::new(),
+            description: None,
+            language: None,
+            export: None,
+            pages: default_pages(),
+            current_page: 0,
+            meta: Meta::default(),
+        }
+    }
+}
+
 impl Document {
     pub fn find(&self, id: &ShapeId) -> Option<&Shape> {
         self.shapes.iter().find(|s| &s.id == id)
@@ -496,6 +583,81 @@ impl Document {
 
     pub fn find_mut(&mut self, id: &ShapeId) -> Option<&mut Shape> {
         self.shapes.iter_mut().find(|s| &s.id == id)
+    }
+
+    /// Makes the page at `index` current (design D1): the content of the current page is parked
+    /// in its entry and the content of the page at `index` becomes the flat `shapes` and `groups`.
+    /// Two swaps, whatever the size of the pages. An index out of range or the current page
+    /// changes nothing.
+    pub fn switch_to(&mut self, index: usize) {
+        if index == self.current_page || index >= self.pages.len() {
+            return;
+        }
+        let current = self.current_page;
+        std::mem::swap(&mut self.shapes, &mut self.pages[current].shapes);
+        std::mem::swap(&mut self.groups, &mut self.pages[current].groups);
+        std::mem::swap(&mut self.shapes, &mut self.pages[index].shapes);
+        std::mem::swap(&mut self.groups, &mut self.pages[index].groups);
+        self.current_page = index;
+    }
+
+    /// True when a shape, a group or a page of any page holds the id (design D1): the ids issued
+    /// by the counter are unique across the whole document.
+    pub fn holds_id(&self, id: &str) -> bool {
+        self.all_shapes().any(|s| s.id.0 == id)
+            || self.all_groups().any(|g| g.id.0 == id)
+            || self.pages.iter().any(|p| p.id.0 == id)
+    }
+
+    /// Every page with its content, the current one filled from the flat fields: the form the
+    /// file writes (design D1, D3).
+    pub fn pages_view(&self) -> Vec<Page> {
+        let mut pages = self.pages.clone();
+        if let Some(current) = pages.get_mut(self.current_page) {
+            current.shapes = self.shapes.clone();
+            current.groups = self.groups.clone();
+        }
+        pages
+    }
+
+    /// The shapes of every page: the current page, then the parked ones in their order.
+    pub fn all_shapes(&self) -> impl Iterator<Item = &Shape> {
+        self.shapes
+            .iter()
+            .chain(self.pages.iter().flat_map(|p| p.shapes.iter()))
+    }
+
+    /// The groups of every page: the current page, then the parked ones in their order.
+    pub fn all_groups(&self) -> impl Iterator<Item = &Group> {
+        self.groups
+            .iter()
+            .chain(self.pages.iter().flat_map(|p| p.groups.iter()))
+    }
+
+    /// The three invariants of design D1: at least one page and a current page in range; the entry
+    /// of the current page holds no content; no id held twice by shapes, groups or pages.
+    pub fn page_invariants(&self) -> Result<(), String> {
+        if self.pages.is_empty() {
+            return Err("the document holds no page".to_owned());
+        }
+        let Some(current) = self.pages.get(self.current_page) else {
+            return Err(format!("current page {} out of range", self.current_page));
+        };
+        if !current.shapes.is_empty() || !current.groups.is_empty() {
+            return Err("the entry of the current page holds content".to_owned());
+        }
+        let mut seen = std::collections::BTreeSet::new();
+        let ids = self
+            .all_shapes()
+            .map(|s| s.id.0.as_str())
+            .chain(self.all_groups().map(|g| g.id.0.as_str()))
+            .chain(self.pages.iter().map(|p| p.id.0.as_str()));
+        for id in ids {
+            if !seen.insert(id) {
+                return Err(format!("the id {id} is held twice"));
+            }
+        }
+        Ok(())
     }
 
     /// The three properties of the dialog, read from their two homes (design D1).

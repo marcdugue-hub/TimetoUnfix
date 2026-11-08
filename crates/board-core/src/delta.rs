@@ -178,6 +178,16 @@ pub struct TextBoxView {
     pub h: f64,
 }
 
+/// A page as the page lists it (spec `board-core`, "The page draws the current page only"): its
+/// id and its name, nothing of its content.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct PageInfo {
+    pub id: String,
+    pub name: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(Tsify))]
 #[serde(rename_all = "camelCase")]
@@ -251,4 +261,8 @@ pub struct Delta {
     /// `base-marker`, design D6), nothing when the selection is not one Base or when a Base that
     /// holds a shape offers none.
     pub base_marker: Option<BaseMarkerCommand>,
+    /// The pages of the document, in order (change `pages-model`, design D9), on every delta.
+    pub pages: Vec<PageInfo>,
+    /// The id of the current page, the one `changed` and `order` describe.
+    pub page: String,
 }

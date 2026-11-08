@@ -211,3 +211,208 @@ pub fn shift_click(e: &mut Editor, x: f64, y: f64) {
         t: 0.0,
     });
 }
+
+// ------------------------------------------------------------------ pages (change `pages-model`)
+
+/// A page of a document with its content.
+pub fn page(id: &str, name: &str, shapes: Vec<Shape>) -> board_model::Page {
+    board_model::Page {
+        id: board_model::PageId::new(id),
+        name: name.to_owned(),
+        shapes,
+        groups: Vec::new(),
+    }
+}
+
+/// An editor on a document of several pages, the first current: `first` is its content, every
+/// other page is parked with its own. The counter of ids is `next_id`.
+#[allow(clippy::needless_update)]
+pub fn paged_editor(first: Vec<Shape>, others: Vec<board_model::Page>, next_id: u64) -> Editor {
+    let mut pages = vec![page("page-0", "Page 1", Vec::new())];
+    pages.extend(others);
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: first,
+        pages,
+        next_id,
+        settings: Settings::default(),
+        ..Document::default()
+    });
+    e
+}
+
+/// Arms the tool of `kind` and clicks at the screen point: a shape of that kind is created there.
+pub fn create(e: &mut Editor, kind: &str, x: f64, y: f64) {
+    arm(e, kind);
+    click(e, x, y);
+}
+
+/// Every id the document holds: shapes and groups of every page, and the pages.
+pub fn every_id(e: &Editor) -> Vec<String> {
+    let d = e.document();
+    d.all_shapes()
+        .map(|s| s.id.0.clone())
+        .chain(d.all_groups().map(|g| g.id.0.clone()))
+        .chain(d.pages.iter().map(|p| p.id.0.clone()))
+        .collect()
+}
+
+/// Makes the page `id` current, as the page sends it.
+pub fn switch(e: &mut Editor, id: &str) -> board_core::Delta {
+    e.handle(Input::SwitchPage {
+        id: id.to_owned(),
+        t: 0.0,
+    })
+}
+
+/// The id of the current page.
+pub fn current(e: &Editor) -> String {
+    let d = e.document();
+    d.pages[d.current_page].id.0.clone()
+}
+
+/// The ids of the shapes of the page `id`, wherever it is (current or parked).
+pub fn page_ids(e: &Editor, id: &str) -> Vec<String> {
+    e.document()
+        .pages_view()
+        .into_iter()
+        .find(|p| p.id.0 == id)
+        .map(|p| p.shapes.iter().map(|s| s.id.0.clone()).collect())
+        .unwrap_or_default()
+}
+
+/// Turns the wheel with Control held at a screen point: a zoom about that point.
+pub fn zoom_at(e: &mut Editor, x: f64, y: f64, dy: f64) {
+    e.handle(Input::Wheel {
+        x,
+        y,
+        dx: 0.0,
+        dy,
+        mods: Mods {
+            ctrl: true,
+            ..Mods::default()
+        },
+        t: 0.0,
+    });
+}
+
+/// Turns the wheel with no modifier: a pan.
+pub fn pan(e: &mut Editor, dx: f64, dy: f64) {
+    e.handle(Input::Wheel {
+        x: 0.0,
+        y: 0.0,
+        dx,
+        dy,
+        mods: Mods::default(),
+        t: 0.0,
+    });
+}
+
+/// A document of two pages: the first (`page-0`, current) holds the Base `A`, the second
+/// (`page-5`, parked) holds the Crew bar `C`. The counter is at 6.
+pub fn two_pages() -> Editor {
+    paged_editor(
+        vec![shape("A", "base", None, (100.0, 100.0, 300.0, 300.0))],
+        vec![page(
+            "page-5",
+            "Page 2",
+            vec![shape("C", "crewBar", None, (600.0, 600.0, 300.0, 44.0))],
+        )],
+        6,
+    )
+}
+
+/// Creates a page, with the name given or none.
+pub fn create_page(e: &mut Editor, name: Option<&str>) -> board_core::Delta {
+    e.handle(Input::CreatePage {
+        name: name.map(str::to_owned),
+        t: 0.0,
+    })
+}
+
+/// The names of the pages, in order.
+pub fn page_names(e: &Editor) -> Vec<String> {
+    e.document().pages.iter().map(|p| p.name.clone()).collect()
+}
+
+/// The ids of the pages, in order.
+pub fn page_list(e: &Editor) -> Vec<String> {
+    e.document().pages.iter().map(|p| p.id.0.clone()).collect()
+}
+
+/// Renames the page `id`.
+pub fn rename_page(e: &mut Editor, id: &str, name: &str) -> board_core::Delta {
+    e.handle(Input::RenamePage {
+        id: id.to_owned(),
+        name: name.to_owned(),
+        t: 0.0,
+    })
+}
+
+/// A document of three pages "Page 1" (`page-0`, current, the Base `A`), "Page 2" (`page-5`,
+/// the Crew bar `C`) and "Page 3" (`page-6`, the Crew bar `D`). The counter is at 7.
+pub fn three_pages() -> Editor {
+    paged_editor(
+        vec![shape("A", "base", None, (100.0, 100.0, 300.0, 300.0))],
+        vec![
+            page(
+                "page-5",
+                "Page 2",
+                vec![shape("C", "crewBar", None, (600.0, 600.0, 300.0, 44.0))],
+            ),
+            page(
+                "page-6",
+                "Page 3",
+                vec![shape("D", "crewBar", None, (600.0, 900.0, 300.0, 44.0))],
+            ),
+        ],
+        7,
+    )
+}
+
+/// Moves the page `id` to the position `index`.
+pub fn reorder_page(e: &mut Editor, id: &str, index: usize) -> board_core::Delta {
+    e.handle(Input::ReorderPage {
+        id: id.to_owned(),
+        index,
+        t: 0.0,
+    })
+}
+
+/// Deletes the page `id`.
+pub fn delete_page(e: &mut Editor, id: &str) -> board_core::Delta {
+    e.handle(Input::DeletePage {
+        id: id.to_owned(),
+        t: 0.0,
+    })
+}
+
+/// Duplicates the page `id`, with the name given or none.
+pub fn duplicate_page(e: &mut Editor, id: &str, name: Option<&str>) -> board_core::Delta {
+    e.handle(Input::DuplicatePage {
+        id: id.to_owned(),
+        name: name.map(str::to_owned),
+        t: 0.0,
+    })
+}
+
+/// Presses the undo shortcut.
+pub fn undo(e: &mut Editor) -> board_core::Delta {
+    e.handle(Input::KeyDown {
+        key: "z".to_owned(),
+        mods: accel(),
+        t: 0.0,
+    })
+}
+
+/// Presses the redo shortcut.
+pub fn redo(e: &mut Editor) -> board_core::Delta {
+    e.handle(Input::KeyDown {
+        key: "z".to_owned(),
+        mods: Mods {
+            shift: true,
+            ..accel()
+        },
+        t: 0.0,
+    })
+}

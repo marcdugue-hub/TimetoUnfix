@@ -8,8 +8,12 @@ import {
 	base,
 	chooseLanguage,
 	click,
+	createPage,
+	createShape,
+	currentPage,
 	drag,
 	drawnOrder,
+	duplicatePage,
 	editingId,
 	freeText,
 	legendButton,
@@ -21,6 +25,7 @@ import {
 	openEditor,
 	openEditorInFrench,
 	openFile,
+	paged,
 	postIt,
 	pressedTools,
 	pressLegend,
@@ -35,10 +40,12 @@ import {
 	selectedIds,
 	setCamera,
 	star,
+	switchPage,
 	team,
 	theLegend,
 	undo,
 	viewCenter,
+	wheel,
 } from './helpers'
 
 /** Guides and the magnet are off: a drag lands where the pointer says. */
@@ -816,5 +823,80 @@ test.describe('Deleting the legend is a deletion like any other', () => {
 		expect(await legends(page)).toHaveLength(1)
 		const read = await readLegend(page, 'L')
 		expect(read.empty).toBe('No symbol yet')
+	})
+})
+
+test.describe('The legend belongs to its page', () => {
+	const governance: Shape = { id: 'G', kind: 'crewGovernance', x: 0, y: 0, w: 400, h: 44 }
+	const market: Shape = { id: 'F', kind: 'forumMarket', x: 0, y: 0, w: 300, h: 300 }
+	const legendAt = (id: string): Shape => ({ id, kind: 'legend', x: 0, y: 600, w: 10, h: 10 })
+	const rowNames = async (page: Page, id: string) =>
+		(await readLegend(page, id)).rows.map((r) => r.name)
+
+	test('Each page lists its own symbols', async ({ page }) => {
+		await seed(
+			page,
+			paged(
+				[governance, legendAt('L1')],
+				[{ id: 'p2', name: 'Page 2', shapes: [market, legendAt('L2')] }],
+			),
+		)
+		expect(await rowNames(page, 'L1')).toEqual(['Governance Crew'])
+		await switchPage(page, 'p2')
+		expect(await rowNames(page, 'L2')).toEqual(['Market Forum'])
+	})
+
+	test('The Legend button inserts one per page', async ({ page }) => {
+		await seed(page, paged([], []))
+		await pressLegend(page)
+		await createPage(page)
+		await pressLegend(page)
+		expect(await legends(page)).toHaveLength(1)
+		await switchPage(page, 'page-0')
+		expect(await legends(page)).toHaveLength(1)
+	})
+
+	test('The Legend button ignores the legend of another page', async ({ page }) => {
+		await seed(page, paged([], []))
+		await pressLegend(page)
+		const first = await theLegend(page)
+		await createPage(page)
+		await wheel(page, { x: 300, y: 300 }, { x: 3000, y: 2000 })
+		await pressLegend(page)
+		const second = await theLegend(page)
+		expect(second.id).not.toBe(first.id)
+		expect(await selectedIds(page)).toEqual([second.id])
+		const center = await viewCenter(page)
+		expect(second.x + second.w / 2).toBeCloseTo(center.x, 2)
+		expect(second.y + second.h / 2).toBeCloseTo(center.y, 2)
+		await switchPage(page, 'page-0')
+		expect(await theLegend(page)).toEqual(first)
+	})
+
+	test('A change on another page does not change the legend', async ({ page }) => {
+		await seed(page, paged([legendAt('L')], [{ id: 'p2', name: 'Page 2', shapes: [] }]))
+		await switchPage(page, 'p2')
+		await createShape(page, 'crewPlatform', { x: 300, y: 300 })
+		await switchPage(page, 'page-0')
+		expect(await rowNames(page, 'L')).toEqual([])
+	})
+
+	test('Undoing a step of another page updates its legend', async ({ page }) => {
+		await seed(page, paged([legendAt('L')], [{ id: 'p2', name: 'Page 2', shapes: [] }]))
+		await createShape(page, 'forumMarket', { x: 900, y: 300 })
+		expect(await rowNames(page, 'L')).toEqual(['Market Forum'])
+		await switchPage(page, 'p2')
+		await undo(page)
+		expect(await currentPage(page)).toBe('page-0')
+		expect((await readLegend(page, 'L')).empty).toBe('No symbol yet')
+		expect(await rowNames(page, 'L')).toEqual([])
+	})
+
+	test('The duplicate of a page with a legend has a legend', async ({ page }) => {
+		await seed(page, paged([governance, legendAt('L')], []))
+		await duplicatePage(page, 'page-0')
+		const copy = await theLegend(page)
+		expect(copy.id).not.toBe('L')
+		expect(await rowNames(page, copy.id)).toEqual(['Governance Crew'])
 	})
 })

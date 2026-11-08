@@ -14,6 +14,8 @@ import {
 	moveTo,
 	openEditor,
 	outlineOf,
+	paged,
+	pageShapes,
 	postIt,
 	press,
 	pressEscape,
@@ -24,7 +26,9 @@ import {
 	release,
 	screenBox,
 	seed,
+	selectAllShortcut,
 	selectedIds,
+	switchPage,
 	textBox,
 	toScreen,
 	turf,
@@ -958,5 +962,82 @@ test.describe('A composition command that takes a Base under the threshold ends 
 		// The command gave A the 416 by 70 box at its top edge: its center is (308, 135).
 		expect(await boxOf(page, 'A')).toEqual({ x: 276, y: 103, w: 64, h: 64 })
 		expect(await markerOf(page, 'A')).toBe(true)
+	})
+})
+
+test.describe('The selection and the composition commands work on the current page', () => {
+	test('Select all takes the shapes of the page', async ({ page }) => {
+		await seed(
+			page,
+			paged(
+				[bar('a1', undefined, 0, 0, 300, 44), bar('a2', undefined, 0, 100, 300, 44)],
+				[
+					{
+						id: 'p2',
+						name: 'Page 2',
+						shapes: [
+							bar('b1', undefined, 0, 0, 300, 44),
+							bar('b2', undefined, 0, 100, 300, 44),
+							bar('b3', undefined, 0, 200, 300, 44),
+						],
+					},
+				],
+			),
+		)
+		await switchPage(page, 'p2')
+		await selectAllShortcut(page)
+		expect(await selectedIds(page)).toEqual(['b1', 'b2', 'b3'])
+	})
+
+	test('A rectangle selects on its page', async ({ page }) => {
+		await seed(
+			page,
+			paged([bar('a', undefined, 100, 100, 300, 44)], [{ id: 'p2', name: 'Page 2', shapes: [] }]),
+		)
+		await switchPage(page, 'p2')
+		await dragRect(page, { x: 50, y: 50 }, { x: 500, y: 200 })
+		expect(await selectedIds(page)).toEqual([])
+	})
+
+	test('A composition command leaves the other pages alone', async ({ page }) => {
+		await seed(
+			page,
+			paged(
+				[bar('a', undefined, 0, 0, 100, 44)],
+				[
+					{
+						id: 'p2',
+						name: 'Page 2',
+						shapes: [
+							bar('b', undefined, 100, 100, 200, 44),
+							bar('c', undefined, 100, 300, 300, 44),
+						],
+					},
+				],
+			),
+		)
+		await switchPage(page, 'p2')
+		await click(page, { x: 200, y: 122 })
+		await click(page, { x: 250, y: 322 }, { shift: true })
+		await compose(page, 'sameWidth')
+		expect((await readShape(page, 'c')).w).toBe(200)
+		expect((await pageShapes(page, 'page-0'))[0]?.w).toBe(100)
+	})
+
+	test('The palette follows the page', async ({ page }) => {
+		await seed(
+			page,
+			paged(
+				[bar('a1', undefined, 100, 100, 300, 44), bar('a2', undefined, 100, 300, 300, 44)],
+				[{ id: 'p2', name: 'Page 2', shapes: [] }],
+			),
+		)
+		await selectAllShortcut(page)
+		await expect(palette(page)).toBeVisible()
+		await switchPage(page, 'p2')
+		await expect(palette(page)).toHaveCount(0)
+		await switchPage(page, 'page-0')
+		await expect(palette(page)).toBeVisible()
+		expect(await selectedIds(page)).toEqual(['a1', 'a2'])
 	})
 })
