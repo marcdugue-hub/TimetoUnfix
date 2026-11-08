@@ -19,6 +19,7 @@ pub mod ids;
 pub mod input;
 pub mod legend;
 pub mod membership;
+pub mod pages;
 pub mod placement;
 pub mod resize;
 pub mod richtext;
