@@ -371,18 +371,21 @@ fn read_version_1(mut value: Value) -> Result<Document, OpenError> {
 }
 
 /// The `document.json` of a version 2 file (design D3): the pages, the first one current, and the
-/// fields of the whole document once. A document without a page is refused.
+/// fields of the whole document once. A document without a page is refused, and so is one that
+/// also holds top-level `shapes` or `groups` (change `pages-ui`, design D13): in version 2 they live
+/// only inside the pages, and reading past them would lose them at the next save.
 fn read_version_2(mut value: Value) -> Result<Document, OpenError> {
     let object = value.as_object_mut().ok_or(OpenError::InvalidFile)?;
+    if object.contains_key("shapes") || object.contains_key("groups") {
+        return Err(OpenError::InvalidFile);
+    }
     let pages = object.remove("pages").ok_or(OpenError::InvalidFile)?;
     let mut pages: Vec<Page> = serde_json::from_value(pages).map_err(|_| OpenError::InvalidFile)?;
     if pages.is_empty() {
         return Err(OpenError::InvalidFile);
     }
     // The other fields read as a document with no shape, by the same lenient readers as version 1.
-    for key in ["shapes", "groups", "currentPage"] {
-        object.remove(key);
-    }
+    object.remove("currentPage");
     object.insert("shapes".to_owned(), Value::Array(Vec::new()));
     let mut document: Document =
         serde_json::from_value(value).map_err(|_| OpenError::InvalidFile)?;

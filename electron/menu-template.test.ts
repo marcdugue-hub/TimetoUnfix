@@ -190,12 +190,25 @@ describe('The View menu holds a Language submenu', () => {
 		expect(Array.isArray(view[0]?.submenu)).toBe(true)
 		expect(view.some((i) => i.role === 'toggleDevTools')).toBe(false)
 		expect(byId(items).has('devtools')).toBe(false)
+		expect(view.map((i) => i.id ?? i.type)).toEqual([
+			'language',
+			'separator',
+			'previousPage',
+			'nextPage',
+		])
 	})
 
 	it('› The developer tools stay in the unpackaged View menu', () => {
 		const view = viewOf(build({ packaged: false }))
-		expect(view.map((i) => i.id ?? i.type)).toEqual(['language', 'separator', 'devtools'])
-		expect(view[2]?.role).toBe('toggleDevTools')
+		expect(view.map((i) => i.id ?? i.type)).toEqual([
+			'language',
+			'separator',
+			'previousPage',
+			'nextPage',
+			'separator',
+			'devtools',
+		])
+		expect(view[5]?.role).toBe('toggleDevTools')
 	})
 
 	it('› The View menu holds two radio items and checks the current one', () => {
@@ -454,5 +467,71 @@ describe('The Help menu opens the Help dialog', () => {
 		const last = french[french.length - 1]
 		expect(last?.label).toBe('Aide')
 		expect(helpItem(french)?.label).toBe('Aide')
+	})
+})
+
+describe('The View menu changes the page', () => {
+	const build = (o: Partial<Parameters<typeof menuTemplate>[0]> = {}) =>
+		menuTemplate({
+			labels: LABELS.en,
+			platform: 'linux',
+			packaged: true,
+			appName: APP_TITLE,
+			send: () => {},
+			recent: [],
+			openRecent: () => {},
+			clearRecent: () => {},
+			language: 'en',
+			chooseLanguage: () => {},
+			stepPage: () => {},
+			hasWindow: true,
+			...o,
+		})
+	const viewOf = (items: readonly MenuItem[]) => {
+		const view = items.find((i) => i.id === 'view')
+		return Array.isArray(view?.submenu) ? view.submenu : []
+	}
+
+	it('› The View menu shows the page entries and their accelerators', () => {
+		for (const platform of ['darwin', 'linux', 'win32'] as const) {
+			const view = viewOf(build({ platform }))
+			expect(
+				view.slice(0, 4).map((i) => i.id ?? i.type),
+				platform,
+			).toEqual(['language', 'separator', 'previousPage', 'nextPage'])
+			const [previous, next] = [view[2], view[3]]
+			expect(previous?.label).toBe('Previous page')
+			expect(next?.label).toBe('Next page')
+			expect(previous?.accelerator).toBe('PageUp')
+			expect(next?.accelerator).toBe('PageDown')
+			expect(previous?.registerAccelerator).toBe(false)
+			expect(next?.registerAccelerator).toBe(false)
+		}
+	})
+
+	it('› The French View menu names the page entries', () => {
+		const items = byId(build({ labels: LABELS.fr, language: 'fr' }))
+		expect(items.get('previousPage')?.label).toBe('Page précédente')
+		expect(items.get('nextPage')?.label).toBe('Page suivante')
+	})
+
+	it('steps the page of the window of the click, in the direction of the entry', () => {
+		const stepped: unknown[][] = []
+		const items = byId(build({ stepPage: (...args) => stepped.push(args) }))
+		const win = { webContents: {} }
+		items.get('nextPage')?.click?.({} as never, win as never, {} as never)
+		items.get('previousPage')?.click?.({} as never, undefined, {} as never)
+		expect(stepped).toEqual([
+			['next', win],
+			['previous', undefined],
+		])
+	})
+
+	it('› macOS: the page entries are disabled with no window', () => {
+		for (const hasWindow of [true, false]) {
+			const items = byId(build({ platform: 'darwin', hasWindow }))
+			expect(items.get('previousPage')?.enabled, String(hasWindow)).toBe(hasWindow)
+			expect(items.get('nextPage')?.enabled, String(hasWindow)).toBe(hasWindow)
+		}
 	})
 })

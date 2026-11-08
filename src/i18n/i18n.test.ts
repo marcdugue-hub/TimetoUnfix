@@ -691,3 +691,44 @@ describe('The names of the faces', () => {
 		expect(same.length).toBeLessThan(20)
 	})
 })
+
+describe('The page control and its menus are named in both languages', () => {
+	/** The words of the page control (change `pages-ui`, design D9), English then French. */
+	const WORDS: Record<string, [string, string]> = {
+		'pages.control': ['Page: {name}', 'Page : {name}'],
+		'pages.list': ['Pages', 'Pages'],
+		'pages.create': ['Create a new page', 'Créer une nouvelle page'],
+		'pages.actions': ['Actions for {name}', 'Actions de {name}'],
+		'pages.rename': ['Rename', 'Renommer'],
+		'pages.duplicate': ['Duplicate', 'Dupliquer'],
+		'pages.delete': ['Delete', 'Supprimer'],
+		'pages.moveUp': ['Move up', 'Monter'],
+		'pages.moveDown': ['Move down', 'Descendre'],
+		'pages.keepOne': ['A document keeps at least one page', 'Un document garde au moins une page'],
+		'pages.alreadyFirst': ['Already the first page', 'Déjà la première page'],
+		'pages.alreadyLast': ['Already the last page', 'Déjà la dernière page'],
+		'pages.nameField': ['Page name', 'Nom de la page'],
+		'pages.deleteTitle': ['Delete page', 'Supprimer la page'],
+		'pages.deleteText': [
+			'Delete the page “{name}” and everything on it?',
+			'Supprimer la page « {name} » et tout son contenu ?',
+		],
+		'pages.deleteConfirm': ['Delete', 'Supprimer'],
+		'pages.deleteCancel': ['Cancel', 'Annuler'],
+		'pages.copyName': ['{name} copy', '{name} (copie)'],
+	}
+
+	it('The page words are in both dictionaries', () => {
+		const en = dictionaries.en as Record<string, string>
+		const fr = dictionaries.fr as Record<string, string>
+		for (const [key, [english, french]] of Object.entries(WORDS)) {
+			expect(en[key], key).toBe(english)
+			expect(fr[key], key).toBe(french)
+		}
+		const named = Object.keys(WORDS).filter((key) => en[key]?.includes('{name}'))
+		expect(named.sort()).toEqual(
+			['pages.actions', 'pages.control', 'pages.copyName', 'pages.deleteText'].sort(),
+		)
+		for (const key of named) expect(fr[key], key).toContain('{name}')
+	})
+})

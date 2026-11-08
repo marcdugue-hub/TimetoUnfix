@@ -95,7 +95,9 @@ export function parseLanguage(value: unknown): 'en' | 'fr' | null | undefined {
  * member today, and a new command is one more member. The page repeats the type
  * (`src/host/index.ts`) because the page and the shell share nothing.
  */
-export type HostCommand = { name: 'setLanguage'; language: 'en' | 'fr' }
+export type HostCommand =
+	| { name: 'setLanguage'; language: 'en' | 'fr' }
+	| { name: 'stepPage'; direction: 'previous' | 'next' }
 
 /**
  * A command checked: a name of the closed list with exactly its keys and an argument of the
@@ -104,10 +106,13 @@ export type HostCommand = { name: 'setLanguage'; language: 'en' | 'fr' }
 export function parseHostCommand(value: unknown): HostCommand | undefined {
 	if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined
 	const keys = Object.keys(value)
-	const { name, language } = value as Record<string, unknown>
+	const { name, language, direction } = value as Record<string, unknown>
 	if (name === 'setLanguage' && keys.length === 2 && keys.includes('language')) {
 		const code = parseLanguage(language)
 		return code === 'en' || code === 'fr' ? { name, language: code } : undefined
+	}
+	if (name === 'stepPage' && keys.length === 2 && keys.includes('direction')) {
+		return direction === 'previous' || direction === 'next' ? { name, direction } : undefined
 	}
 	return undefined
 }

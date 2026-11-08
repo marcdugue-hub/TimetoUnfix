@@ -3195,4 +3195,24 @@ test.describe('Files that are refused (pages)', () => {
 		await expect(alert(page)).toContainText('not a valid document')
 		await unchanged(page)
 	})
+
+	test('A version 2 document with shapes outside its pages is refused', async ({ page }) => {
+		await openFileRefused(
+			page,
+			buildTtufxV2([{ id: 'p', name: 'A', shapes: [] }], {
+				shapes: [base('base-1', 0, 0)],
+			}),
+		)
+		await expect(alert(page)).toContainText('not a valid document')
+		await unchanged(page)
+	})
+
+	test('A version 2 document with groups outside its pages is refused', async ({ page }) => {
+		await openFileRefused(
+			page,
+			buildTtufxV2([{ id: 'p', name: 'A', shapes: [] }], { groups: [{ id: 'g' }] }),
+		)
+		await expect(alert(page)).toContainText('not a valid document')
+		await unchanged(page)
+	})
 })

@@ -44,3 +44,21 @@ export async function sendLanguageCommand(page: Page, language: 'en' | 'fr'): Pr
 		deliver({ name: 'setLanguage', language: code })
 	}, language)
 }
+
+/** Delivers a payload to the page as the command channel of the shell does, checked or not. */
+export async function sendHostPayload(page: Page, payload: unknown): Promise<void> {
+	await page.evaluate((value) => {
+		const deliver = (window as unknown as { __deliverCommand?: (payload: unknown) => void })
+			.__deliverCommand
+		if (!deliver) throw new Error('call installHostCommands before openEditor')
+		deliver(value)
+	}, payload)
+}
+
+/** Delivers the step-page command, as the Previous page and Next page entries of the View menu do. */
+export async function sendStepPageCommand(
+	page: Page,
+	direction: 'previous' | 'next',
+): Promise<void> {
+	await sendHostPayload(page, { name: 'stepPage', direction })
+}

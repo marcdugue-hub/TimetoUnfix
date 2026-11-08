@@ -18,6 +18,8 @@ export type KeyCommand =
 	| 'group'
 	| 'ungroup'
 	| 'selectAll'
+	| 'previousPage'
+	| 'nextPage'
 
 /** The two families of keyboards the interface names: macOS and the others. */
 export type Platform = 'darwin' | 'other'
@@ -73,6 +75,10 @@ export const KEY_BINDINGS: readonly CommandBinding[] = [
 	{ command: 'group', keys: [{ key: 'g', accel: true }] },
 	{ command: 'ungroup', keys: [{ key: 'g', accel: true, shift: true }] },
 	{ command: 'selectAll', keys: [{ key: 'a', accel: true }] },
+	// The page keys (change `pages-ui`, design D6): no modifier. Naming `accel` and `ctrl` false
+	// makes the match refuse Cmd and Ctrl; Shift and Alt are refused when absent.
+	{ command: 'previousPage', keys: [{ key: 'pageup', accel: false, ctrl: false }] },
+	{ command: 'nextPage', keys: [{ key: 'pagedown', accel: false, ctrl: false }] },
 ]
 
 /**

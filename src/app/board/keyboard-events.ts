@@ -60,3 +60,19 @@ export function boardOwnsKeyEvent(target: KeyTarget | null, key: string, accel: 
 	if (inside(CARDS_DIALOG) && !inside(TAB)) return true
 	return !KEY_CONTROLS.some(inside)
 }
+
+/** The number field of a badge and the page list, which keep Page Up and Page Down. */
+const PAGE_KEY_KEEPERS = ['[data-badge-field]', '[data-page-list]'] as const
+
+/**
+ * True when Page Up and Page Down belong to the page, which then changes page (change `pages-ui`,
+ * design D6): on the window, the board and a button of the page (the page control included); not in
+ * a text field, an editable element, the number field of a badge or inside the page list, which
+ * keep them. `null` is the window itself.
+ */
+export function pageKeyOwner(target: KeyTarget | null): boolean {
+	if (!target) return true
+	if (target.isContentEditable) return false
+	if (EDITABLE.has((target.tagName ?? '').toUpperCase())) return false
+	return !PAGE_KEY_KEEPERS.some((selector) => target.closest?.(selector) != null)
+}

@@ -608,7 +608,9 @@ test.describe('Selecting with a rectangle', () => {
 			...BASES_ONLY,
 			shapes: [...BASES_ONLY.shapes, bar('f1', undefined, 350, 150, 100, 40)],
 		})
-		await dragRect(page, { x: 80, y: 80 }, { x: 480, y: 320 })
+		// Drawn from the bottom right: the page control (change `pages-ui`) covers the top left of
+		// the board, where the press would land; the rectangle is the same.
+		await dragRect(page, { x: 480, y: 320 }, { x: 80, y: 80 })
 		expect((await selectedIds(page)).sort()).toEqual(['A', 'f1'])
 	})
 

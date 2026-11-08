@@ -242,6 +242,7 @@ test.describe('The Shortcuts tab lists the commands in groups', () => {
 		expect(groups.map((group) => group.id)).toEqual([
 			'help-group-selection',
 			'help-group-camera',
+			'help-group-pages',
 			'help-group-history',
 			'help-group-clipboard',
 			'help-group-move',
@@ -251,13 +252,14 @@ test.describe('The Shortcuts tab lists the commands in groups', () => {
 		expect(groups.map((group) => group.title)).toEqual([
 			'Selection',
 			'Camera',
+			'Pages',
 			'History',
 			'Clipboard',
 			'Move',
 			'Text',
 			'Files',
 		])
-		expect(groups.map((group) => group.rows)).toEqual([10, 2, 2, 4, 2, 12, 5])
+		expect(groups.map((group) => group.rows)).toEqual([10, 2, 2, 2, 4, 2, 12, 5])
 	})
 
 	test('The Files group has a row for export', async ({ page }) => {
@@ -276,6 +278,28 @@ test.describe('The Shortcuts tab lists the commands in groups', () => {
 		await expect(page.getByTestId('help-shortcut-export').locator('dt')).toHaveText('Export')
 	})
 
+	test('The Pages group lists the page shortcuts', async ({ page }) => {
+		await openHelp(page)
+		const ids = await shortcutsPanel(page)
+			.locator('section')
+			.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-testid') ?? ''))
+		expect(ids.indexOf('help-group-pages')).toBe(ids.indexOf('help-group-camera') + 1)
+		const rows = await page
+			.getByTestId('help-group-pages')
+			.locator('[data-testid^="help-shortcut-"]')
+			.evaluateAll((nodes) =>
+				nodes.map((node) => ({
+					id: (node.getAttribute('data-testid') ?? '').replace('help-shortcut-', ''),
+					label: node.querySelector('dt')?.textContent?.trim() ?? '',
+					keys: node.querySelector('dd')?.textContent?.trim() ?? '',
+				})),
+			)
+		expect(rows).toEqual([
+			{ id: 'previous-page', label: 'Previous page', keys: 'Page Up' },
+			{ id: 'next-page', label: 'Next page', keys: 'Page Down' },
+		])
+	})
+
 	test('Every command of the main groups has an entry', async ({ page }) => {
 		await openHelp(page)
 		const expected: Record<string, string[]> = {
@@ -292,6 +316,7 @@ test.describe('The Shortcuts tab lists the commands in groups', () => {
 				'cancel-drag',
 			],
 			'help-group-camera': ['pan', 'zoom'],
+			'help-group-pages': ['previous-page', 'next-page'],
 			'help-group-history': ['undo', 'redo'],
 			'help-group-clipboard': ['cut', 'copy', 'paste', 'duplicate'],
 			'help-group-move': ['move-one-step', 'move-ten-steps'],
@@ -322,7 +347,7 @@ test.describe('The Shortcuts tab lists the commands in groups', () => {
 				)
 			expect(ids, group).toEqual(rows)
 		}
-		expect(await shortcutsPanel(page).locator('[data-testid^="help-shortcut-"]').count()).toBe(37)
+		expect(await shortcutsPanel(page).locator('[data-testid^="help-shortcut-"]').count()).toBe(39)
 	})
 
 	test('Every row shows a label and its keys', async ({ page }) => {
@@ -369,6 +394,19 @@ test.describe('The shortcut keys are the ones of the platform', () => {
 		const lasso = page.getByTestId('help-shortcut-lasso-selection').locator('dd')
 		await expect(lasso).toHaveText('Control+Drag')
 		if (mac) await expect(lasso).not.toContainText('Cmd')
+	})
+
+	test('The page keys keep their names', async ({ page }) => {
+		// The platform of the session (the unit test of `shortcuts.ts` renders both platforms).
+		await openHelp(page)
+		const previous = page.getByTestId('help-shortcut-previous-page').locator('dd')
+		const next = page.getByTestId('help-shortcut-next-page').locator('dd')
+		await expect(previous).toHaveText('Page Up')
+		await expect(next).toHaveText('Page Down')
+		for (const keys of [previous, next]) {
+			await expect(keys).not.toContainText('Cmd')
+			await expect(keys).not.toContainText('Ctrl')
+		}
 	})
 
 	test('Redo shows the combinations of its platform', async ({ page }) => {

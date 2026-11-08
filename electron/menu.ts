@@ -51,6 +51,18 @@ function chooseLanguage(language: MenuLanguage, from?: ClickedWindow): void {
 	refreshMenu(undefined, { rebuild: true })
 }
 
+/**
+ * A page entry chosen in the View menu (change `pages-ui`, design D7): the step-page command goes to
+ * the window the entry was chosen in, else to the focused one, and to that window only. Nothing is
+ * shown in the menu, so nothing is rebuilt.
+ */
+function stepPage(direction: 'previous' | 'next', from?: ClickedWindow): void {
+	const win = from
+		? BrowserWindow.fromWebContents(from.webContents)
+		: BrowserWindow.getFocusedWindow()
+	sendCommand(win, { name: 'stepPage', direction })
+}
+
 /** The windows' memory and the recent files; set at ready. */
 let windows: Windows | undefined
 let recents: RecentMenu | undefined
@@ -107,6 +119,7 @@ export function refreshMenu(win?: BrowserWindow, options: { rebuild?: boolean } 
 				language,
 				hasWindow: target !== undefined,
 				chooseLanguage,
+				stepPage,
 			}),
 		),
 	)

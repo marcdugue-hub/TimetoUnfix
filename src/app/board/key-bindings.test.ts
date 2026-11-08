@@ -72,6 +72,20 @@ describe('The key bindings of the page', () => {
 		expect(commandFor({ key: 'y', accel: true, shift: true, ctrl: true }, 'other')).toBeNull()
 	})
 
+	it('changes the page with Page Up and Page Down, with no modifier', () => {
+		for (const platform of ['darwin', 'other'] as const) {
+			expect(commandFor({ key: 'pageup' }, platform), platform).toBe('previousPage')
+			expect(commandFor({ key: 'pagedown' }, platform), platform).toBe('nextPage')
+			// `KeyboardEvent.key` is "PageUp" / "PageDown" on every layout; the gateway lowercases it.
+			expect(commandFor({ key: 'PageDown' }, platform), platform).toBe('nextPage')
+			for (const key of ['pageup', 'pagedown']) {
+				for (const mod of [{ shift: true }, { alt: true }, { accel: true }, { ctrl: true }]) {
+					expect(commandFor({ key, ...mod }, platform), `${key} ${JSON.stringify(mod)}`).toBeNull()
+				}
+			}
+		}
+	})
+
 	it('gives no two commands the same binding', () => {
 		const seen = new Set<string>()
 		for (const { command, keys } of KEY_BINDINGS) {

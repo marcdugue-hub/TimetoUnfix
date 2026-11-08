@@ -957,3 +957,289 @@
 		animation: none;
 	}
 }
+
+/*
+ * The page control at the top left of the board area and its list (change `pages-ui`, design D1,
+ * D10): over the board, under the top bar, not moved by a pan or a zoom. The colors are those of
+ * `src/app/pages/colors.ts`, checked against WCAG AA.
+ */
+.page-control-root {
+	position: absolute;
+	top: calc(var(--top-bar-bottom, 64px) + 8px);
+	left: 12px;
+	z-index: 6;
+}
+
+.page-control {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	box-sizing: border-box;
+	height: 32px;
+	max-width: 200px;
+	padding: 0 6px 0 10px;
+	border: 1px solid #d0d0d0;
+	border-radius: 6px;
+	background: var(--page-background);
+	color: var(--page-text);
+	font:
+		13px / 1 system-ui,
+		-apple-system,
+		"Segoe UI",
+		Roboto,
+		sans-serif;
+	cursor: pointer;
+}
+
+.page-control:hover {
+	background: var(--page-hover);
+}
+
+.page-control:focus-visible {
+	outline: 2px solid var(--page-focus);
+	outline-offset: 1px;
+}
+
+.page-control-name {
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.page-control > span[aria-hidden] {
+	flex: none;
+	color: var(--page-icon);
+}
+
+.page-popover {
+	position: fixed;
+	z-index: 7;
+	min-width: 200px;
+	box-sizing: border-box;
+	font:
+		13px / 1.2 system-ui,
+		-apple-system,
+		"Segoe UI",
+		Roboto,
+		sans-serif;
+}
+
+.page-list {
+	box-sizing: border-box;
+	padding: 4px;
+	overflow-y: auto;
+	border: 1px solid #d0d0d0;
+	border-radius: 6px;
+	background: var(--page-background);
+	box-shadow: 0 4px 12px rgb(0 0 0 / 0.12);
+}
+
+.page-line {
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	border-radius: 4px;
+	background: var(--page-background);
+}
+
+.page-line:hover {
+	background: var(--page-hover);
+}
+
+.page-line[data-current] {
+	background: var(--page-current);
+}
+
+.page-row,
+.page-create {
+	display: flex;
+	flex: 1;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+	height: 32px;
+	padding: 0 8px;
+	border: none;
+	border-radius: 4px;
+	background: transparent;
+	color: var(--page-text);
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.page-create {
+	width: 100%;
+}
+
+.page-create:hover {
+	background: var(--page-hover);
+}
+
+.page-row-name {
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.page-actions {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	padding: 0;
+	border: none;
+	border-radius: 4px;
+	background: transparent;
+	color: var(--page-icon);
+	cursor: pointer;
+}
+
+.page-actions:hover {
+	background: rgb(0 0 0 / 0.06);
+}
+
+.page-create > span[aria-hidden] {
+	color: var(--page-icon);
+}
+
+.page-actions-menu {
+	position: fixed;
+	z-index: 8;
+	display: flex;
+	flex-direction: column;
+	min-width: 140px;
+	padding: 4px;
+	border: 1px solid #d0d0d0;
+	border-radius: 6px;
+	background: var(--page-background);
+	box-shadow: 0 4px 12px rgb(0 0 0 / 0.12);
+}
+
+.page-action {
+	height: 30px;
+	padding: 0 10px;
+	border: none;
+	border-radius: 4px;
+	background: transparent;
+	color: var(--page-text);
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.page-action:hover {
+	background: var(--page-hover);
+}
+
+.page-action[aria-disabled="true"] {
+	color: var(--page-disabled);
+	cursor: default;
+}
+
+.page-action[aria-disabled="true"]:hover {
+	background: transparent;
+}
+
+.page-name-field {
+	flex: 1;
+	min-width: 0;
+	height: 28px;
+	box-sizing: border-box;
+	margin: 2px 0;
+	padding: 0 6px;
+	border: 1px solid var(--page-focus);
+	border-radius: 4px;
+	background: var(--page-background);
+	color: var(--page-text);
+	font: inherit;
+}
+
+.page-name-field:focus-visible {
+	outline: 2px solid var(--page-focus);
+	outline-offset: 0;
+}
+
+/* The confirmation of the deletion of a page (change `pages-ui`): a native modal dialog. */
+.delete-page-dialog {
+	width: min(360px, calc(100vw - 48px));
+	box-sizing: border-box;
+	padding: 20px;
+	border: 1px solid #d0d0d0;
+	border-radius: 8px;
+	background: var(--page-background);
+	color: var(--page-text);
+	font:
+		14px / 1.4 system-ui,
+		-apple-system,
+		"Segoe UI",
+		Roboto,
+		sans-serif;
+	box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+}
+
+.delete-page-dialog::backdrop {
+	background: rgb(0 0 0 / 0.2);
+}
+
+.delete-page-title {
+	margin: 0 0 8px;
+	font-size: 16px;
+}
+
+.delete-page-text {
+	margin: 0 0 16px;
+	overflow-wrap: anywhere;
+}
+
+.delete-page-buttons {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+}
+
+.delete-page-buttons button {
+	height: 32px;
+	padding: 0 14px;
+	border: 1px solid #d0d0d0;
+	border-radius: 6px;
+	background: var(--page-background);
+	color: var(--page-text);
+	font: inherit;
+	cursor: pointer;
+}
+
+.delete-page-buttons button:focus-visible {
+	outline: 2px solid var(--page-focus);
+	outline-offset: 1px;
+}
+
+.delete-page-buttons .delete-page-confirm {
+	border-color: #b3261e;
+	background: #b3261e;
+	color: #ffffff;
+}
+
+/* The drag of a row (change `pages-ui`, design D5): the row is dimmed, a line shows the drop slot. */
+.page-line[data-dragging] {
+	opacity: 0.5;
+}
+
+.page-line[data-drop="before"] {
+	box-shadow: inset 0 2px 0 var(--page-focus);
+}
+
+.page-line[data-drop="after"] {
+	box-shadow: inset 0 -2px 0 var(--page-focus);
+}
+
+/* The focus indicator of the page list (change `pages-ui`, design D10): the blue ring of the bar. */
+.page-row:focus-visible,
+.page-create:focus-visible,
+.page-actions:focus-visible,
+.page-action:focus-visible {
+	outline: 2px solid var(--page-focus);
+	outline-offset: -2px;
+}

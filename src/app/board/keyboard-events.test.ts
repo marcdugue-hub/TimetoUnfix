@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { boardOwnsKeyEvent, type KeyTarget } from './keyboard-events'
+import { boardOwnsKeyEvent, type KeyTarget, pageKeyOwner } from './keyboard-events'
 
 /** The board itself: the SVG, or anything else that is not a control of the page. */
 const board: KeyTarget = { tagName: 'svg' }
@@ -92,5 +92,25 @@ describe('The cards dialog is docked and leaves the board usable', () => {
 				)
 			}
 		}
+	})
+})
+
+describe('Page Up and Page Down change the page', () => {
+	it('The keys belong to the page on the board, the window and a button of the page', () => {
+		expect(pageKeyOwner(null)).toBe(true)
+		expect(pageKeyOwner(board)).toBe(true)
+		expect(pageKeyOwner({ tagName: 'BODY' })).toBe(true)
+		// A button of the top bar or of the palette, and the page control itself.
+		expect(pageKeyOwner(within('button'))).toBe(true)
+		expect(pageKeyOwner(within('button', '[data-page-control]'))).toBe(true)
+	})
+
+	it('The keys stay in a text field, an editable element, the badge field and the page list', () => {
+		for (const tagName of ['INPUT', 'TEXTAREA', 'SELECT', 'input', 'textarea', 'select'])
+			expect(pageKeyOwner({ tagName }), tagName).toBe(false)
+		expect(pageKeyOwner({ tagName: 'DIV', isContentEditable: true })).toBe(false)
+		expect(pageKeyOwner(within('[data-badge-field]'))).toBe(false)
+		expect(pageKeyOwner(within('button', '[data-page-list]'))).toBe(false)
+		expect(pageKeyOwner(inside('[data-page-list]'))).toBe(false)
 	})
 })

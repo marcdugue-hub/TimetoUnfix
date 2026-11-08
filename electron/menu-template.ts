@@ -38,7 +38,12 @@ export interface MenuOptions {
 	 * Language submenu"): the window the item was chosen in, else the focused one.
 	 */
 	chooseLanguage: (language: MenuLanguage, from?: ClickedWindow) => void
-	/** Does the application have a window? Without one the language items are disabled. */
+	/**
+	 * Steps the page of a window (spec `desktop-shell`, "The View menu changes the page"): the window
+	 * the entry was chosen in, else the focused one.
+	 */
+	stepPage: (direction: 'previous' | 'next', from?: ClickedWindow) => void
+	/** Does the application have a window? Without one the language and page items are disabled. */
 	hasWindow: boolean
 }
 
@@ -137,6 +142,24 @@ function languageMenu(o: MenuOptions): MenuItem {
 }
 
 /**
+ * The two entries that change the page (change `pages-ui`, design D7). Their accelerators, Page Up
+ * and Page Down, are shown and not registered: the key goes to the page, whose own handler applies
+ * it. The click goes through the typed command channel, so that the entry acts whatever has the
+ * focus in the window, an open text included.
+ */
+function pageEntries(o: MenuOptions): MenuItem[] {
+	const entry = (id: 'previousPage' | 'nextPage', direction: 'previous' | 'next'): MenuItem => ({
+		id,
+		label: o.labels[id],
+		accelerator: direction === 'previous' ? 'PageUp' : 'PageDown',
+		registerAccelerator: false,
+		enabled: o.hasWindow,
+		click: (_item, win) => o.stepPage(direction, (win ?? undefined) as ClickedWindow | undefined),
+	})
+	return [entry('previousPage', 'previous'), entry('nextPage', 'next')]
+}
+
+/**
  * The application menu as data: the words come from `labels` (the host's language), the commands
  * from the keys of the page. Pure, so that its shape is tested without Electron.
  */
@@ -196,6 +219,8 @@ export function menuTemplate(o: MenuOptions): MenuItem[] {
 			label: l.view,
 			submenu: [
 				languageMenu(o),
+				{ type: 'separator' },
+				...pageEntries(o),
 				...(devToolsAllowed(o.packaged)
 					? [
 							{ type: 'separator' } as const,

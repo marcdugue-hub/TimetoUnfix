@@ -5,12 +5,29 @@ import {
 	base,
 	buildTtufxV2,
 	currentPage,
+	editingId,
+	pageControl,
 	pageList,
 	pageShapes,
+	pagesNamed,
+	postIt,
+	readHistory,
 	readShapes,
+	seed,
 	switchPage,
+	toScreen,
 } from '../e2e/helpers'
-import { expect, openThrough, press, readDoc, test, writeDoc } from './helpers/session'
+import { chooseMenuItem, menuItems } from './helpers/menu'
+import {
+	closeWindow,
+	expect,
+	openThrough,
+	press,
+	readDoc,
+	settle,
+	test,
+	writeDoc,
+} from './helpers/session'
 
 /**
  * The pages in the real shell (change `pages-model`, design D11): a file of two pages opens on its
@@ -66,5 +83,76 @@ test.describe('The pages of the document travel in the file', () => {
 		const read = await readDoc(path)
 		expect(read.document.pages?.map((p) => p.name)).toEqual(['Page 1'])
 		expect(read.document.pages?.[0]?.shapes?.map((x) => x.id)).toEqual(['A'])
+	})
+})
+
+/**
+ * The View menu changes the page (change `pages-ui`, design D7): the two entries reach the page
+ * through the typed command channel, so that they act with a text open too.
+ */
+test.describe('The View menu changes the page', () => {
+	test('Desktop: Next page and Previous page from the View menu', async ({ start }) => {
+		const s = await start({ lang: 'en' })
+		await seed(s.page, pagesNamed(['Today', 'Target']))
+		const history = await readHistory(s.page)
+		await chooseMenuItem(s.app, 'nextPage')
+		await expect.poll(() => currentPage(s.page)).toBe('p2')
+		await expect(pageControl(s.page)).toHaveText('Target')
+		await chooseMenuItem(s.app, 'previousPage')
+		await expect.poll(() => currentPage(s.page)).toBe('p1')
+		await expect(pageControl(s.page)).toHaveText('Today')
+		expect(await readHistory(s.page)).toEqual(history)
+		expect(s.app.windows()).toHaveLength(1)
+	})
+
+	test('Desktop: a page entry ends an open text', async ({ start }) => {
+		const s = await start({ lang: 'en' })
+		await seed(s.page, {
+			...pagesNamed(['Page 1', 'Page 2']),
+			shapes: [postIt('P', 300, 300)],
+		})
+		const at = await toScreen(s.page, { x: 400, y: 400 })
+		await s.page.mouse.dblclick(at.x, at.y)
+		await expect.poll(() => editingId(s.page)).toBe('P')
+		await s.page.keyboard.type('Plan')
+		await chooseMenuItem(s.app, 'nextPage')
+		await expect.poll(() => currentPage(s.page)).toBe('p2')
+		expect(await editingId(s.page)).toBeNull()
+		expect((await pageShapes(s.page, 'p1'))[0]?.text).toContain('Plan')
+	})
+
+	test('Desktop: a page entry under a modal dialog changes nothing', async ({ start }) => {
+		const s = await start({ lang: 'en' })
+		await seed(s.page, pagesNamed(['Page 1', 'Page 2']))
+		await s.page.getByTestId('help-button').click()
+		await expect(s.page.getByTestId('help-dialog')).toBeVisible()
+		await chooseMenuItem(s.app, 'nextPage')
+		await settle(s.page)
+		expect(await currentPage(s.page)).toBe('p1')
+		await expect(s.page.getByTestId('help-dialog')).toBeVisible()
+	})
+
+	test('Desktop: Previous page on the first page does nothing', async ({ start }) => {
+		const s = await start({ lang: 'en' })
+		await seed(s.page, pagesNamed(['Page 1', 'Page 2']))
+		const history = await readHistory(s.page)
+		await chooseMenuItem(s.app, 'previousPage')
+		await settle(s.page)
+		expect(await currentPage(s.page)).toBe('p1')
+		expect(await readHistory(s.page)).toEqual(history)
+	})
+
+	test('macOS: the page entries are disabled with no window', async ({ start }) => {
+		test.skip(process.platform !== 'darwin', 'the application outlives its windows on macOS only')
+		const s = await start()
+		await closeWindow(s.app, s.page)
+		await expect.poll(() => s.app.windows()).toHaveLength(0)
+		await expect
+			.poll(async () =>
+				(await menuItems(s.app))
+					.filter((i) => i.id === 'previousPage' || i.id === 'nextPage')
+					.map((i) => i.enabled),
+			)
+			.toEqual([false, false])
 	})
 })

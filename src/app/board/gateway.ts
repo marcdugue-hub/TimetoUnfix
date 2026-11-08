@@ -37,6 +37,7 @@ import type { Card, Deck } from '../cards/catalog'
 import { boxOfParts, buildExport, TooLargeError } from '../export/build'
 import { type Choices, initialChoices, shouldRecord } from '../export/choices'
 import { exportFileName } from '../export/name'
+import { stepTarget } from '../pages/navigation'
 import { starterFrame } from '../starter'
 import { loadFonts } from '../text/fonts'
 import { type TextCodec, TextLayout } from '../text/layout'
@@ -47,7 +48,7 @@ import { badgeNumber } from './badge'
 import { boardOwnsClipboardEvent } from './clipboard-events'
 import { type ImageReason, type ImageRefusal, ImageUrls, sniffMime } from './image'
 import { commandFor, type KeyCommand, platformNow } from './key-bindings'
-import { boardOwnsKeyEvent, isBoardKey } from './keyboard-events'
+import { boardOwnsKeyEvent, isBoardKey, pageKeyOwner } from './keyboard-events'
 import { isMarker } from './marker'
 import { modalDialogOpen } from './modal-dialog'
 import { type PasteFile, planPaste } from './paste-plan'
@@ -287,6 +288,9 @@ export interface UiState {
 	 * window when it is shown, so that a change of language rewrites it.
 	 */
 	imageRefusals: readonly ImageRefusal[]
+	/** The pages of the document, in order, and the id of the current one (change `pages-ui`). */
+	pages: readonly PageInfo[]
+	currentPage: string
 }
 
 /**
@@ -1214,6 +1218,10 @@ export class BoardGateway {
 			case 'setLanguage':
 				this.setLanguage(command.language)
 				return
+			case 'stepPage':
+				// The View menu acts whatever has the focus: an open text ends first (switchPage).
+				this.stepPage(command.direction)
+				return
 		}
 	}
 
@@ -1414,6 +1422,17 @@ export class BoardGateway {
 	}
 
 	/**
+	 * Does a page hold any shape, the legend and pictures included (change `pages-ui`, design D3)?
+	 * Read from the document when a deletion is asked: the current page's shapes are the flat list,
+	 * the other pages keep their own.
+	 */
+	pageHoldsShapes(id: string): boolean {
+		const document = this.board.document()
+		if (id === this.currentPage()) return document.shapes.length > 0
+		return (document.pages?.find((p) => p.id === id)?.shapes?.length ?? 0) > 0
+	}
+
+	/**
 	 * The six operations on the pages (spec `pages`): each one input, recorded like the others. A
 	 * text still being typed is closed first, as a press on any other control does: the core ignores
 	 * them while a text is open.
@@ -1446,6 +1465,15 @@ export class BoardGateway {
 	switchPage(id: string): void {
 		this.endEdit()
 		this.send({ type: 'switchPage', id, t: performance.now() })
+	}
+
+	/**
+	 * Switches to the page before or after the current one, as Page Up and Page Down and the View
+	 * menu do (change `pages-ui`, design D6): nothing at the ends, no wrap.
+	 */
+	stepPage(direction: 'previous' | 'next'): void {
+		const target = stepTarget(this.pages(), this.currentPage(), direction)
+		if (target !== null) this.switchPage(target)
 	}
 
 	/** Arms the creation tool for a kind, or disarms it. The core owns the tool; this relays. */
@@ -1967,6 +1995,8 @@ export class BoardGateway {
 			shapeCount: this.scene.shapeCount(),
 			blockedWindow: this.blocked ? ('document' in this.blocked ? 'document' : 'blank') : null,
 			imageRefusals: this.refusals,
+			pages: delta.pages,
+			currentPage: delta.page,
 		}
 		for (const l of this.listeners) l(state)
 	}
@@ -2225,6 +2255,14 @@ export class BoardGateway {
 					e.preventDefault()
 					this.endEdit()
 				}
+				return
+			}
+			// Page Up and Page Down change the page (change `pages-ui`, design D6), with no modifier,
+			// on the board and the buttons of the page; a text field and the page list keep them.
+			if (command === 'previousPage' || command === 'nextPage') {
+				if (!pageKeyOwner(e.target instanceof Element ? e.target : null)) return
+				e.preventDefault()
+				this.stepPage(command === 'previousPage' ? 'previous' : 'next')
 				return
 			}
 			// Select all and the arrows: the board takes them on the board and leaves every control
