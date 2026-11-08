@@ -1149,16 +1149,28 @@ export class BoardGateway {
 			saved = await this.host.saveExport({ name, bytes }, choices.format)
 		} catch (error) {
 			if (error instanceof TooLargeError) return 'tooLarge'
-			this.alert = 'exportFailed'
-			this.failedExport = name
-			this.refusals = []
-			this.blocked = null
-			this.publish()
-			return 'failed'
+			return this.exportFailed(name)
 		}
 		if (!saved) return 'canceled'
+		return this.exportWritten(started, choices)
+	}
+
+	/** An export that could not be written: the alert names the file (spec `export`). */
+	private exportFailed(name: string): 'failed' {
+		this.alert = 'exportFailed'
+		this.failedExport = name
+		this.refusals = []
+		this.blocked = null
+		this.publish()
+		return 'failed'
+	}
+
+	/**
+	 * An export the host wrote: the choices are recorded when one of the four differs from the start.
+	 * Recording the choices is a setting of the document: no history entry, no modified mark.
+	 */
+	private exportWritten(started: Choices, choices: Choices): 'written' {
 		if (this.alert === 'exportFailed') this.alert = null
-		// Recording the choices is a setting of the document: no history entry, no modified mark.
 		if (shouldRecord(started, choices)) {
 			this.send({ type: 'setExport', settings: choices, t: performance.now() })
 		}
@@ -1195,20 +1207,10 @@ export class BoardGateway {
 			answer = await this.host.saveExports(files, choices.format)
 		} catch (error) {
 			if (error instanceof TooLargeError) return 'tooLarge'
-			this.alert = 'exportFailed'
-			this.failedExport = building
-			this.refusals = []
-			this.blocked = null
-			this.publish()
-			return 'failed'
+			return this.exportFailed(building)
 		}
 		if (!answer) return 'canceled'
-		if (this.alert === 'exportFailed') this.alert = null
-		if (shouldRecord(started, choices)) {
-			this.send({ type: 'setExport', settings: choices, t: performance.now() })
-		}
-		this.publish()
-		return 'written'
+		return this.exportWritten(started, choices)
 	}
 
 	/**
