@@ -964,7 +964,7 @@ test.describe('Page Up and Page Down change the page', () => {
 		const seen: [string, string][] = []
 		for (const key of ['PageDown', 'PageDown', 'PageUp']) {
 			await page.keyboard.press(key)
-			seen.push([await currentPage(page), (await pageControl(page).textContent()) ?? ''])
+			seen.push([await currentPage(page), ((await pageControl(page).textContent()) ?? '').trim()])
 		}
 		expect(seen).toEqual([
 			['p2', 'Target'],
