@@ -956,3 +956,89 @@ test.describe('The page list works with the keyboard', () => {
 		}
 	})
 })
+
+test.describe('Page Up and Page Down change the page', () => {
+	test('Page Down shows the next page and Page Up the previous one', async ({ page }) => {
+		await seed(page, pagesNamed(['Today', 'Target', 'Detail']))
+		await page.mouse.click(EMPTY.x, EMPTY.y)
+		const seen: [string, string][] = []
+		for (const key of ['PageDown', 'PageDown', 'PageUp']) {
+			await page.keyboard.press(key)
+			seen.push([await currentPage(page), (await pageControl(page).textContent()) ?? ''])
+		}
+		expect(seen).toEqual([
+			['p2', 'Target'],
+			['p3', 'Detail'],
+			['p2', 'Target'],
+		])
+	})
+
+	test('The keys stop at the ends', async ({ page }) => {
+		await seed(page, pagesNamed(['Today', 'Target']))
+		await page.mouse.click(EMPTY.x, EMPTY.y)
+		await page.keyboard.press('PageUp')
+		expect(await currentPage(page)).toBe('p1')
+		await page.keyboard.press('PageDown')
+		await page.keyboard.press('PageDown')
+		expect(await currentPage(page)).toBe('p2')
+	})
+
+	test('Changing page with the keys is not an undo step', async ({ page }) => {
+		await seed(page, pagesNamed(['Today', 'Target']))
+		const history = await readHistory(page)
+		await page.mouse.click(EMPTY.x, EMPTY.y)
+		await page.keyboard.press('PageDown')
+		expect(await currentPage(page)).toBe('p2')
+		expect(await readHistory(page)).toEqual(history)
+		expect(await page.title()).toBe(CLEAR)
+	})
+
+	test('The keys belong to an open text', async ({ page }) => {
+		await seed(page, paged([postIt('P', 300, 300)], [{ id: 'p2', name: 'Page 2', shapes: [] }]))
+		const at = await toScreen(page, { x: 400, y: 400 })
+		await page.mouse.dblclick(at.x, at.y)
+		expect(await editingId(page)).toBe('P')
+		await page.keyboard.press('PageDown')
+		expect(await currentPage(page)).toBe('page-0')
+		expect(await editingId(page)).toBe('P')
+		// Once the text is closed the same key changes the page: the press above reached the page.
+		await page.keyboard.press('Escape')
+		expect(await editingId(page)).toBeNull()
+		await page.keyboard.press('PageDown')
+		expect(await currentPage(page)).toBe('p2')
+	})
+
+	test('The keys do nothing under a modal dialog', async ({ page }) => {
+		await seed(page, pagesNamed(['Today', 'Target']))
+		await page.getByTestId('help-button').click()
+		await expect(page.getByTestId('help-dialog')).toBeVisible()
+		await page.keyboard.press('PageDown')
+		expect(await currentPage(page)).toBe('p1')
+		await expect(page.getByTestId('help-dialog')).toBeVisible()
+		// Once the dialog is closed the same key changes the page.
+		await page.keyboard.press('Escape')
+		await expect(page.getByTestId('help-dialog')).toBeHidden()
+		await page.keyboard.press('PageDown')
+		expect(await currentPage(page)).toBe('p2')
+	})
+
+	test('A modifier leaves the keys alone', async ({ page }) => {
+		await seed(page, pagesNamed(['Today', 'Target']))
+		await page.mouse.click(EMPTY.x, EMPTY.y)
+		await page.keyboard.press('Shift+PageDown')
+		await page.keyboard.press('Alt+PageDown')
+		expect(await currentPage(page)).toBe('p1')
+		// The same key with no modifier does change the page: the presses above did reach the page.
+		await page.keyboard.press('PageDown')
+		expect(await currentPage(page)).toBe('p2')
+	})
+
+	test('The keys work from a button of the page', async ({ page }) => {
+		await seed(page, pagesNamed(['Today', 'Target']))
+		await pageControl(page).focus()
+		await expect(pageListMenu(page)).toBeHidden()
+		await page.keyboard.press('PageDown')
+		expect(await currentPage(page)).toBe('p2')
+		await expect(pageListMenu(page)).toBeHidden()
+	})
+})
