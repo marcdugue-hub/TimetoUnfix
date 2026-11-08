@@ -21,6 +21,8 @@ export interface DialogCall {
 	/** The dialog was attached to a window (the one that asked), not floating. */
 	attached: boolean
 	title?: string
+	/** The label of the confirm button, when the shell gives one. */
+	buttonLabel?: string
 	defaultPath?: string
 	filters?: { name: string; extensions: string[] }[]
 	properties?: string[]
@@ -114,6 +116,7 @@ export async function stubDialogs(app: ElectronApplication): Promise<Dialogs> {
 				return {
 					attached: args.length > 1 && args[0] != null,
 					title: options?.title as string | undefined,
+					buttonLabel: options?.buttonLabel as string | undefined,
 					defaultPath: options?.defaultPath as string | undefined,
 					filters: options?.filters as DialogCall['filters'],
 					properties: options?.properties as string[] | undefined,
