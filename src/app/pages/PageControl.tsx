@@ -11,6 +11,9 @@ import {
 	canMoveUp,
 	dropIndex,
 	dropSlot,
+	type ListFocus,
+	listKey,
+	openFocus,
 	type PageAction,
 } from './navigation'
 import { RenameField } from './RenameField'
@@ -137,6 +140,43 @@ export function PageControl({
 	// The page whose deletion waits for a confirmation.
 	const [confirming, setConfirming] = useState<string | null>(null)
 
+	// The focus the list takes once it is rendered: the row of the current page, or the create row.
+	const openingFocus = useRef<ListFocus | null>(null)
+
+	/** The element of the list at a focus position, or `null`. */
+	const elementAt = (focus: ListFocus): HTMLElement | null => {
+		const selector =
+			focus.part === 'actions'
+				? `[data-row="${focus.row}"][data-part="actions"]`
+				: `[data-row="${focus.row}"]:not([data-part])`
+		return list.current?.querySelector<HTMLElement>(selector) ?? null
+	}
+
+	/** Where the focus is in the list, read from the focused element, or `null` outside it. */
+	const focusNow = (): ListFocus | null => {
+		const active = document.activeElement
+		if (!(active instanceof HTMLElement) || !list.current?.contains(active)) return null
+		const row = Number(active.dataset.row)
+		if (!Number.isInteger(row)) return null
+		return { row, part: active.dataset.part === 'actions' ? 'actions' : 'row' }
+	}
+
+	/** Opens the list with the focus on a row (design D4). */
+	const openWith = (focus: ListFocus | null) => {
+		openingFocus.current = focus
+		setOpen(true)
+	}
+
+	useEffect(() => {
+		const focus = openingFocus.current
+		if (!open || focus === null) return
+		const element = elementAt(focus)
+		if (!element) return
+		// The list is hidden until it is placed: the focus is taken once it can be.
+		element.focus()
+		if (document.activeElement === element) openingFocus.current = null
+	})
+
 	// After a command the focus goes to the row it names, once the rows are rendered again.
 	useEffect(() => {
 		const id = focusAfter.current === CURRENT_ROW ? currentPage : focusAfter.current
@@ -253,6 +293,11 @@ export function PageControl({
 			ref={root}
 			className="page-control-root"
 			onKeyDown={(e) => {
+				// Tab closes the list, after the focus has moved on.
+				if (e.key === 'Tab' && open) {
+					window.setTimeout(() => close(false), 0)
+					return
+				}
 				if (e.key !== 'Escape' || !open) return
 				e.preventDefault()
 				e.stopPropagation()
@@ -275,7 +320,15 @@ export function PageControl({
 				aria-haspopup="menu"
 				aria-expanded={open}
 				aria-controls={open ? listId : undefined}
-				onClick={() => setOpen((o) => !o)}
+				// A press, Enter or Space opens the list on the current page, and closes it when open.
+				onClick={() => (open ? close(false) : openWith(openFocus('Enter', pages, currentPage)))}
+				// The arrows open it too: down on the current page, up on the create row.
+				onKeyDown={(e) => {
+					if (open || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return
+					e.preventDefault()
+					e.stopPropagation()
+					openWith(openFocus(e.key, pages, currentPage))
+				}}
 				{...handlers}
 			>
 				<span className="page-control-name">{name}</span>
@@ -298,6 +351,16 @@ export function PageControl({
 						role="menu"
 						aria-label={t('pages.list')}
 						ref={list}
+						// The arrows, Home and End move the focus among the rows (`navigation.ts`).
+						onKeyDown={(e) => {
+							const from = focusNow()
+							if (!from) return
+							const to = listKey(from, e.key, pages.length)
+							if (!to) return
+							e.preventDefault()
+							e.stopPropagation()
+							elementAt(to)?.focus()
+						}}
 						data-testid="page-list"
 						className="page-list"
 						style={place ? { maxHeight: place.maxHeight } : undefined}
@@ -333,6 +396,7 @@ export function PageControl({
 										}}
 										type="button"
 										role="menuitemradio"
+										data-row={index}
 										aria-checked={p.id === currentPage}
 										className="page-row"
 										tabIndex={-1}
@@ -387,6 +451,8 @@ export function PageControl({
 										else actionButtons.current.delete(p.id)
 									}}
 									data-testid="page-actions"
+									data-row={index}
+									data-part="actions"
 									className="page-actions"
 									aria-label={t('pages.actions').replace('{name}', p.name)}
 									aria-haspopup="menu"
@@ -402,6 +468,7 @@ export function PageControl({
 							type="button"
 							role="menuitem"
 							data-testid="page-create"
+							data-row={pages.length}
 							className="page-create"
 							tabIndex={-1}
 							onClick={onCreate}
