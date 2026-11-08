@@ -633,3 +633,58 @@ test.describe('Deleting a page from the list', () => {
 		await expect(pageControl(page)).not.toHaveText('Target')
 	})
 })
+
+test.describe('Reordering the pages in the list', () => {
+	const center = (b: Box) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 })
+
+	/** Presses the row `from`, moves the pointer in steps to `to` and leaves the button down. */
+	async function dragRow(page: Page, from: string, to: { x: number; y: number }): Promise<void> {
+		const start = center(await boxOf(pageRow(page, from)))
+		await page.mouse.move(start.x, start.y)
+		await page.mouse.down()
+		await page.mouse.move(to.x, to.y, { steps: 8 })
+	}
+
+	test('A drag moves a row to the front', async ({ page }) => {
+		await seed(page, pagesNamed(['A', 'B', 'C']))
+		const history = await readHistory(page)
+		await openPageList(page)
+		const a = await boxOf(pageRow(page, 'A'))
+		await dragRow(page, 'C', { x: a.x + a.width / 2, y: a.y + 3 })
+		await page.mouse.up()
+		await expect.poll(() => pageNames(page)).toEqual(['C', 'A', 'B'])
+		expect(await pageListNames(page)).toEqual(['C', 'A', 'B'])
+		expect(await currentPage(page)).toBe('p1')
+		expect((await readHistory(page)).undo).toBe(history.undo + 1)
+	})
+
+	test('A drag released at its place changes nothing', async ({ page }) => {
+		await seed(page, pagesNamed(['A', 'B', 'C']))
+		const history = await readHistory(page)
+		await openPageList(page)
+		const b = center(await boxOf(pageRow(page, 'B')))
+		await dragRow(page, 'B', { x: b.x, y: b.y + 8 })
+		await page.mouse.move(b.x, b.y + 2, { steps: 4 })
+		await page.mouse.up()
+		expect(await pageNames(page)).toEqual(['A', 'B', 'C'])
+		expect(await currentPage(page)).toBe('p1')
+		expect(await readHistory(page)).toEqual(history)
+	})
+
+	test('Escape cancels a drag', async ({ page }) => {
+		await seed(page, pagesNamed(['A', 'B', 'C']))
+		const history = await readHistory(page)
+		await openPageList(page)
+		const a = await boxOf(pageRow(page, 'A'))
+		await dragRow(page, 'C', { x: a.x + a.width / 2, y: a.y + 3 })
+		await page.keyboard.press('Escape')
+		// Escape is the drag's: it cancels the drag and leaves the list open.
+		await expect(pageListMenu(page)).toBeVisible()
+		await page.mouse.up()
+		await expect(pageListMenu(page)).toBeVisible()
+		expect(await pageListNames(page)).toEqual(['A', 'B', 'C'])
+		expect(await pageNames(page)).toEqual(['A', 'B', 'C'])
+		expect(await currentPage(page)).toBe('p1')
+		expect(await readHistory(page)).toEqual(history)
+	})
+})
