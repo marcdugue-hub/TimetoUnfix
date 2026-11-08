@@ -18,7 +18,7 @@ use crate::geometry::{
 use crate::grid;
 use crate::groups;
 use crate::guides;
-use crate::history::{Entry, History};
+use crate::history::{Entry, History, Op};
 use crate::input::{Input, Mods};
 use crate::membership::{
     base_owner, carried_by, closure, contained, effective_role, in_footprint, is_marker,
@@ -1686,11 +1686,22 @@ impl Editor {
             return;
         }
         let order_before: Vec<ShapeId> = self.doc.shapes.iter().map(|s| s.id.clone()).collect();
+        let entry = if undo {
+            self.history.next_undo()
+        } else {
+            self.history.next_redo()
+        }
+        .cloned();
         let ids = if undo {
             self.history.undo(&mut self.doc)
         } else {
             self.history.redo(&mut self.doc)
         };
+        // The operations on the pages are applied by the editor, which keeps the current page and
+        // the views (`pages-model`, design D5).
+        if let Some(entry) = entry.filter(|e| e.ops.iter().any(Op::is_page_op)) {
+            self.apply_page_ops(&entry, redo);
+        }
         self.dirty.extend(ids.unwrap_or_default());
         // A creation or a deletion changed the paint order; undo and redo never select anything,
         // and a shape that is gone leaves the selection.

@@ -6,7 +6,7 @@
 //! runs in gestures only, never here. Selection, camera, the armed tool and settings are not
 //! records, so they can never become steps.
 
-use board_model::{Document, Group, Shape, ShapeId};
+use board_model::{Document, Group, Page, PageId, Shape, ShapeId};
 
 /// One change to the document.
 // The two states of a modification are kept by value: an entry is a small list of them, and the
@@ -32,6 +32,20 @@ pub enum Op {
         before: Vec<Group>,
         after: Vec<Group>,
     },
+    /// A page was inserted at `index` with its content (spec `pages`, design D5): a created page
+    /// (empty) or a duplicate (the copy). The page is self-contained, so redo gives back the same
+    /// ids. Applied by the editor, which keeps the current page and the views (design D5).
+    PageCreate { page: Page, index: usize },
+    /// A page was removed from `index`, with the content it held then.
+    PageDelete { page: Page, index: usize },
+    /// A page changed its name.
+    PageRename {
+        id: PageId,
+        before: String,
+        after: String,
+    },
+    /// A page moved in the list from `from` to `to`.
+    PageMove { id: PageId, from: usize, to: usize },
 }
 
 impl Op {
@@ -40,8 +54,23 @@ impl Op {
             Op::Create { shape, .. } | Op::Delete { shape, .. } => Some(&shape.id),
             Op::Modify { after, .. } => Some(&after.id),
             Op::Reorder { id, .. } => Some(id),
-            Op::Groups { .. } => None,
+            Op::Groups { .. }
+            | Op::PageCreate { .. }
+            | Op::PageDelete { .. }
+            | Op::PageRename { .. }
+            | Op::PageMove { .. } => None,
         }
+    }
+
+    /// True for an operation on the list of pages, which the editor applies (design D5).
+    pub fn is_page_op(&self) -> bool {
+        matches!(
+            self,
+            Op::PageCreate { .. }
+                | Op::PageDelete { .. }
+                | Op::PageRename { .. }
+                | Op::PageMove { .. }
+        )
     }
 
     fn apply(&self, doc: &mut Document, forward: bool) {
@@ -71,6 +100,15 @@ impl Op {
             (Op::Groups { before, after }, forward) => {
                 doc.groups = if forward { after } else { before }.clone();
             }
+            // The operations on the pages need the session (the current page, the views): the
+            // editor applies them (`editor_pages.rs`).
+            (
+                Op::PageCreate { .. }
+                | Op::PageDelete { .. }
+                | Op::PageRename { .. }
+                | Op::PageMove { .. },
+                _,
+            ) => {}
         }
     }
 }
@@ -168,6 +206,16 @@ impl History {
         let ids = entry.apply(doc, true);
         self.undos.push(entry);
         Some(ids)
+    }
+
+    /// The entry the next undo reverts, if any.
+    pub fn next_undo(&self) -> Option<&Entry> {
+        self.undos.last()
+    }
+
+    /// The entry the next redo applies again, if any.
+    pub fn next_redo(&self) -> Option<&Entry> {
+        self.redos.last()
     }
 
     pub fn can_undo(&self) -> bool {

@@ -3,6 +3,7 @@
 
 use super::{Editor, Gesture};
 use crate::delta::{Camera, PageInfo};
+use crate::history::{Entry, Op};
 use crate::ids::{issue_group_id, issue_id, issue_page_id};
 use crate::pages::clean_page_name;
 use board_model::{Group, GroupId, Page, PageId, Shape, ShapeId};
@@ -60,15 +61,24 @@ impl Editor {
         if !matches!(self.gesture, Gesture::Idle) {
             return;
         }
-        let position = self.doc.pages.len() + 1;
+        let index = self.doc.pages.len();
         let id = issue_page_id(&mut self.doc);
-        self.doc.pages.push(Page {
+        let page = Page {
             id,
-            name: clean_page_name(name.unwrap_or_default(), position),
+            name: clean_page_name(name.unwrap_or_default(), index + 1),
             shapes: Vec::new(),
             groups: Vec::new(),
+        };
+        self.record_page_step(Op::PageCreate {
+            page: page.clone(),
+            index,
         });
-        self.enter_page(position - 1);
+        self.insert_page(index, page);
+    }
+
+    /// Records one operation on the pages as one undo step (spec `undo-redo`, design D5).
+    fn record_page_step(&mut self, op: Op) {
+        self.history.record(Entry { ops: vec![op] });
     }
 
     /// `renamePage` (spec `pages`, "Renaming a page", design D6): the name cleaned by the rule of
@@ -83,7 +93,12 @@ impl Editor {
         };
         let name = clean_page_name(name, index + 1);
         if self.doc.pages[index].name != name {
-            self.doc.pages[index].name = name;
+            let before = std::mem::replace(&mut self.doc.pages[index].name, name.clone());
+            self.record_page_step(Op::PageRename {
+                id: self.doc.pages[index].id.clone(),
+                before,
+                after: name,
+            });
         }
     }
 
@@ -99,6 +114,11 @@ impl Editor {
         };
         let to = index.min(self.doc.pages.len() - 1);
         if from != to {
+            self.record_page_step(Op::PageMove {
+                id: self.doc.pages[from].id.clone(),
+                from,
+                to,
+            });
             self.move_page(from, to);
         }
     }
@@ -113,7 +133,8 @@ impl Editor {
         let Some(index) = self.page_index(id) else {
             return;
         };
-        self.remove_page(index);
+        let page = self.remove_page(index);
+        self.record_page_step(Op::PageDelete { page, index });
     }
 
     /// Removes the page at `index` with its content. A current page is first left for its
@@ -147,6 +168,10 @@ impl Editor {
             name: clean_page_name(&wanted, index + 2),
             ..self.copy_of(&original)
         };
+        self.record_page_step(Op::PageCreate {
+            page: copy.clone(),
+            index: index + 1,
+        });
         self.insert_page(index + 1, copy);
     }
 
@@ -207,6 +232,45 @@ impl Editor {
             self.doc.current_page += 1;
         }
         self.enter_page(index);
+    }
+
+    /// Applies the operations of an entry on the pages, forward (redo) or backward (undo), in
+    /// the order the entry gives (design D5). A page that comes back by a creation, a duplicate or
+    /// a deletion becomes current; a current page that goes leaves for its neighbor.
+    pub(super) fn apply_page_ops(&mut self, entry: &Entry, forward: bool) {
+        let ops: Vec<&Op> = if forward {
+            entry.ops.iter().collect()
+        } else {
+            entry.ops.iter().rev().collect()
+        };
+        for op in ops {
+            match (op, forward) {
+                (Op::PageCreate { page, index }, true)
+                | (Op::PageDelete { page, index }, false) => {
+                    self.insert_page((*index).min(self.doc.pages.len()), page.clone());
+                }
+                (Op::PageCreate { page, .. }, false) | (Op::PageDelete { page, .. }, true) => {
+                    if let Some(index) = self.page_index(&page.id.0) {
+                        self.remove_page(index);
+                    }
+                }
+                (Op::PageRename { id, before, after }, forward) => {
+                    if let Some(index) = self.page_index(&id.0) {
+                        self.doc.pages[index].name = if forward { after } else { before }.clone();
+                    }
+                }
+                (Op::PageMove { id, from, to }, forward) => {
+                    let target = if forward { *to } else { *from };
+                    if let Some(index) = self.page_index(&id.0) {
+                        let target = target.min(self.doc.pages.len() - 1);
+                        if index != target {
+                            self.move_page(index, target);
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
     }
 
     /// Moves the page at `from` to `to`, the current page following its page.
