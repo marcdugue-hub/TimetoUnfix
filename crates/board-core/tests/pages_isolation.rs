@@ -348,7 +348,7 @@ fn the_legend_button_ignores_the_legend_of_another_page() {
     let second = legends(&e);
     assert_eq!(second.len(), 1);
     assert_ne!(second[0].id, first.id);
-    assert_eq!(sel(&e), [second[0].id.0.clone()]);
+    assert_eq!(sel(&e), std::slice::from_ref(&second[0].id.0));
     let (cx, cy) = e.to_doc(500.0, 400.0);
     assert!((second[0].x + second[0].w / 2.0 - cx).abs() < 0.01);
     assert!((second[0].y + second[0].h / 2.0 - cy).abs() < 0.01);
@@ -389,7 +389,7 @@ fn a_copy_pastes_into_another_page_with_new_ids() {
         (pasted.x + pasted.w / 2.0, pasted.y + pasted.h / 2.0),
         (600.0, 500.0)
     );
-    assert_eq!(sel(&e), [pasted.id.0.clone()]);
+    assert_eq!(sel(&e), std::slice::from_ref(&pasted.id.0));
     assert_eq!(page_ids(&e, "page-0"), ["A"]);
 }
 
