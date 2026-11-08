@@ -443,6 +443,34 @@ fn a_version_2_document_without_a_page_is_refused() {
     assert_eq!(decode(&file), Err(OpenError::InvalidFile));
 }
 
+/// Files that are refused › A version 2 document with shapes outside its pages is refused.
+#[test]
+fn a_version_2_document_with_shapes_outside_its_pages_is_refused() {
+    let pages = json!([{ "id": "p", "name": "A", "shapes": [shape_json("a")] }]);
+    let with_shapes = file_of(
+        2,
+        &json!({ "pages": pages, "shapes": [shape_json("base-1")], "nextId": 0 }),
+    );
+    assert_eq!(decode(&with_shapes), Err(OpenError::InvalidFile));
+    let with_empty = file_of(2, &json!({ "pages": pages, "shapes": [], "nextId": 0 }));
+    assert_eq!(decode(&with_empty), Err(OpenError::InvalidFile));
+    // The same pages without the field open: only the field outside the pages is refused.
+    assert!(decode(&file_of(2, &json!({ "pages": pages, "nextId": 0 }))).is_ok());
+}
+
+/// Files that are refused › A version 2 document with groups outside its pages is refused.
+#[test]
+fn a_version_2_document_with_groups_outside_its_pages_is_refused() {
+    let pages = json!([{ "id": "p", "name": "A", "shapes": [shape_json("a")] }]);
+    let file = file_of(
+        2,
+        &json!({ "pages": pages, "groups": [{ "id": "g" }], "nextId": 0 }),
+    );
+    assert_eq!(decode(&file), Err(OpenError::InvalidFile));
+    let empty = file_of(2, &json!({ "pages": pages, "groups": [], "nextId": 0 }));
+    assert_eq!(decode(&empty), Err(OpenError::InvalidFile));
+}
+
 /// Files that are refused › A file with two pages of one id is refused.
 #[test]
 fn a_file_with_two_pages_of_one_id_is_refused() {
