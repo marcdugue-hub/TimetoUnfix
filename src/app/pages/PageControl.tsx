@@ -9,6 +9,8 @@ interface Props {
 	t: (key: Key) => string
 	pages: readonly PageInfo[]
 	currentPage: string
+	/** Switches to a page (not an undo step); the list stays open. */
+	onSwitch: (id: string) => void
 }
 
 /** Where the list is drawn, in window coordinates: under the control and inside the window. */
@@ -29,7 +31,7 @@ const MARGIN = 12
  * `BoardPage` gives it the pages that the gateway publishes and the callbacks that reach the
  * gateway.
  */
-export function PageControl({ t, pages, currentPage }: Props) {
+export function PageControl({ t, pages, currentPage, onSwitch }: Props) {
 	const name = pages.find((p) => p.id === currentPage)?.name ?? ''
 	const { handlers, tooltip } = useTooltip(name)
 	const listId = useId()
@@ -139,6 +141,9 @@ export function PageControl({ t, pages, currentPage }: Props) {
 									aria-checked={p.id === currentPage}
 									className="page-row"
 									tabIndex={-1}
+									onClick={() => {
+										if (p.id !== currentPage) onSwitch(p.id)
+									}}
 								>
 									<span className="page-row-name">{p.name}</span>
 								</button>

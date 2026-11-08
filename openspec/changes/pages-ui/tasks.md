@@ -48,8 +48,8 @@ Strict TDD (AGENTS.md, Workflow): each "Write the failing test" task ends with t
 
 ## 7. Switching from the list (Choosing a page in the list switches to it)
 
-- [ ] 7.1 Write the failing Playwright tests for `Choosing a page in the list switches to it`: `› A click on a row switches the page`, `› A page chosen in the list keeps its view`, `› Choosing the current page changes nothing`, `› An open text ends before the switch`; and `The page control shows the current page › The control follows the current page`. Run `npx playwright test e2e/pages-ui.spec.ts --project=chromium -g "Choosing a page in the list|The control follows the current page"`; expected failure: the current page does not change (assertion).
-- [ ] 7.2 Implement the click (and Enter / Space on a focused row) on a page row: `gateway.switchPage(id)`, the list stays open. Verify 7.1.
+- [x] 7.1 Write the failing Playwright tests for `Choosing a page in the list switches to it`: `› A click on a row switches the page`, `› A page chosen in the list keeps its view`, `› Choosing the current page changes nothing`, `› An open text ends before the switch`; and `The page control shows the current page › The control follows the current page`. Run `npx playwright test e2e/pages-ui.spec.ts --project=chromium -g "Choosing a page in the list|The control follows the current page"`; expected failure: the current page does not change (assertion).
+- [x] 7.2 Implement the click (and Enter / Space on a focused row) on a page row: `gateway.switchPage(id)`, the list stays open. Verify 7.1.
 
 ## 8. Creating from the list (Creating a page from the list)
 

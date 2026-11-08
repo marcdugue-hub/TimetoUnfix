@@ -384,7 +384,12 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 			>
 				{/* The page control comes first in the area, so that the keyboard path goes from the
 				    Display group to it (change `pages-ui`, design D1). */}
-				<PageControl t={t} pages={pages} currentPage={currentPage} />
+				<PageControl
+					t={t}
+					pages={pages}
+					currentPage={currentPage}
+					onSwitch={(id) => gateway.current?.switchPage(id)}
+				/>
 				<svg
 					ref={svgRef}
 					data-testid="board"
