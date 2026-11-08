@@ -3,9 +3,10 @@
 
 use super::{Editor, Gesture};
 use crate::delta::{Camera, PageInfo};
-use crate::ids::issue_page_id;
+use crate::ids::{issue_group_id, issue_id, issue_page_id};
 use crate::pages::clean_page_name;
-use board_model::{Page, PageId, ShapeId};
+use board_model::{Group, GroupId, Page, PageId, Shape, ShapeId};
+use std::collections::BTreeMap;
 
 /// What a page remembers for the session when it is left (design D4): its camera and its
 /// selection. Never in the document, never saved, never a record.
@@ -127,6 +128,85 @@ impl Editor {
             .page_index(&current.0)
             .expect("the current page is still in the list");
         page
+    }
+
+    /// `duplicatePage` (spec `pages`, "Duplicating a page", design D6): a copy of the page, its
+    /// shapes and groups under new ids, inserted right after it and made current with the default
+    /// view. Named `name`, or "<name> copy" in English, cleaned by the rule of the names. Ignored
+    /// during a gesture and for an unknown page.
+    pub(super) fn duplicate_page(&mut self, id: &str, name: Option<&str>) {
+        if !matches!(self.gesture, Gesture::Idle) {
+            return;
+        }
+        let Some(index) = self.page_index(id) else {
+            return;
+        };
+        let original = self.page_content(index);
+        let wanted = name.map_or_else(|| format!("{} copy", original.name), str::to_owned);
+        let copy = Page {
+            name: clean_page_name(&wanted, index + 2),
+            ..self.copy_of(&original)
+        };
+        self.insert_page(index + 1, copy);
+    }
+
+    /// The page at `index` with its content, read from the flat fields when it is current.
+    pub(super) fn page_content(&self, index: usize) -> Page {
+        let mut page = self.doc.pages[index].clone();
+        if index == self.doc.current_page {
+            page.shapes = self.doc.shapes.clone();
+            page.groups = self.doc.groups.clone();
+        }
+        page
+    }
+
+    /// A copy of a page under new ids, issued in a fixed order: the shapes in paint order, the
+    /// groups in list order, then the page (design D6). The parents and the groups of the copy
+    /// point to the copies; the assets are shared.
+    fn copy_of(&mut self, original: &Page) -> Page {
+        let shapes: BTreeMap<ShapeId, ShapeId> = original
+            .shapes
+            .iter()
+            .map(|s| (s.id.clone(), issue_id(&mut self.doc, &s.kind)))
+            .collect();
+        let groups: BTreeMap<GroupId, GroupId> = original
+            .groups
+            .iter()
+            .map(|g| (g.id.clone(), issue_group_id(&mut self.doc)))
+            .collect();
+        let id = issue_page_id(&mut self.doc);
+        Page {
+            id,
+            name: original.name.clone(),
+            shapes: original
+                .shapes
+                .iter()
+                .map(|s| Shape {
+                    id: shapes[&s.id].clone(),
+                    parent: s.parent.as_ref().and_then(|p| shapes.get(p)).cloned(),
+                    group: s.group.as_ref().and_then(|g| groups.get(g)).cloned(),
+                    ..s.clone()
+                })
+                .collect(),
+            groups: original
+                .groups
+                .iter()
+                .map(|g| Group {
+                    id: groups[&g.id].clone(),
+                    parent: g.parent.as_ref().and_then(|p| groups.get(p)).cloned(),
+                })
+                .collect(),
+        }
+    }
+
+    /// Inserts a page with its content at `index` and makes it current (a created, duplicated or
+    /// restored page).
+    pub(super) fn insert_page(&mut self, index: usize, page: Page) {
+        self.doc.pages.insert(index, page);
+        if self.doc.current_page >= index {
+            self.doc.current_page += 1;
+        }
+        self.enter_page(index);
     }
 
     /// Moves the page at `from` to `to`, the current page following its page.

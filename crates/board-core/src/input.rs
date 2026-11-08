@@ -448,7 +448,10 @@ pub enum Input {
     /// D6). The last page is refused. One undo step. Ignored during a gesture or with a text open.
     #[serde(rename_all = "camelCase")]
     DeletePage { id: String, t: f64 },
-    /// Stub.
+    /// Inserts a copy of the page `id` right after it, its shapes and groups under new ids, and
+    /// makes it current (spec `pages`, "Duplicating a page", design D6). Named `name`, which the
+    /// page sends translated, or "<name> copy". One undo step. Ignored during a gesture or with a
+    /// text open.
     #[serde(rename_all = "camelCase")]
     DuplicatePage {
         id: String,
