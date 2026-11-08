@@ -510,6 +510,8 @@ impl Editor {
                     | Input::GroupUnits { .. }
                     | Input::UngroupUnits { .. }
                     | Input::SwitchPage { .. }
+                    | Input::CreatePage { .. }
+                    | Input::RenamePage { .. }
             )
         {
             return self.take_delta();
@@ -664,7 +666,7 @@ impl Editor {
             } => self.commit_text(&text, min_height),
             Input::SwitchPage { id, .. } => self.switch_page(&id),
             Input::CreatePage { name, .. } => self.create_page(name.as_deref()),
-            Input::RenamePage { .. } => {}
+            Input::RenamePage { id, name, .. } => self.rename_page(&id, &name),
             Input::PointerDown { .. } | Input::PointerUp { .. } | Input::KeyUp { .. } => {}
         }
         let delta = self.take_delta();

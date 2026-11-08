@@ -70,6 +70,22 @@ impl Editor {
         self.enter_page(position - 1);
     }
 
+    /// `renamePage` (spec `pages`, "Renaming a page", design D6): the name cleaned by the rule of
+    /// the names at the position of the page. An unknown page and a name equal to the one the page
+    /// has change nothing. Ignored during a gesture.
+    pub(super) fn rename_page(&mut self, id: &str, name: &str) {
+        if !matches!(self.gesture, Gesture::Idle) {
+            return;
+        }
+        let Some(index) = self.page_index(id) else {
+            return;
+        };
+        let name = clean_page_name(name, index + 1);
+        if self.doc.pages[index].name != name {
+            self.doc.pages[index].name = name;
+        }
+    }
+
     /// The one function that changes the current page (design D4): the view of the page left is
     /// remembered under its id, the page at `index` becomes current with the view it remembered
     /// (the default one for a page never shown), the session caches of the page left are dropped,

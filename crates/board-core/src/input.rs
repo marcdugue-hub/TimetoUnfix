@@ -433,7 +433,9 @@ pub enum Input {
         name: Option<String>,
         t: f64,
     },
-    /// Stub.
+    /// Gives the page `id` a new name, cleaned by the rule of the names (spec `pages`, "Renaming a
+    /// page", design D6). One undo step; nothing for an unknown page or the same name. Ignored
+    /// during a gesture or with a text open.
     #[serde(rename_all = "camelCase")]
     RenamePage { id: String, name: String, t: f64 },
 }
