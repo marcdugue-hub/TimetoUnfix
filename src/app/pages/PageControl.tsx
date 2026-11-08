@@ -3,6 +3,7 @@ import type { PageInfo } from '../../core-pkg/board'
 import type { Key } from '../../i18n'
 import { UiIcon } from '../IconButton'
 import { useTooltip } from '../Tooltip'
+import { ActionsMenu } from './ActionsMenu'
 import { listMaxWidth } from './width'
 
 interface Props {
@@ -42,24 +43,44 @@ export function PageControl({ t, pages, currentPage, onSwitch, onCreate }: Props
 	const root = useRef<HTMLDivElement>(null)
 	const control = useRef<HTMLButtonElement>(null)
 	const popover = useRef<HTMLDivElement>(null)
+	// The page whose menu of actions is open, and the "..." buttons by page id, its anchors.
+	const [actionsFor, setActionsFor] = useState<string | null>(null)
+	const actionButtons = useRef(new Map<string, HTMLButtonElement>())
+	const actionsMenu = useRef<HTMLDivElement>(null)
 
 	/** Closes the list; with `refocus`, the focus goes back to the control. */
 	const close = useCallback((refocus: boolean) => {
 		setOpen(false)
+		setActionsFor(null)
 		if (refocus) control.current?.focus()
 	}, [])
 
+	/** Closes the menu of actions; with `refocus`, the focus goes back to its "..." button. */
+	const closeActions = useCallback(
+		(refocus: boolean) => {
+			if (refocus && actionsFor) actionButtons.current.get(actionsFor)?.focus()
+			setActionsFor(null)
+		},
+		[actionsFor],
+	)
+
 	// A press outside the control and the list closes the list, and then acts as it would with the
-	// list closed (the event is not stopped), like the settings panel of the Display group.
+	// list closed (the event is not stopped), like the settings panel of the Display group. A press
+	// outside the menu of actions closes it; a press on its own "..." button is left to that button.
 	useEffect(() => {
 		if (!open) return
 		const outside = (e: PointerEvent) => {
-			if (e.target instanceof Node && root.current?.contains(e.target)) return
+			const target = e.target instanceof Node ? e.target : null
+			if (actionsFor) {
+				const owner = actionButtons.current.get(actionsFor)
+				if (!actionsMenu.current?.contains(target) && !owner?.contains(target)) setActionsFor(null)
+			}
+			if (target && root.current?.contains(target)) return
 			close(false)
 		}
 		document.addEventListener('pointerdown', outside, true)
 		return () => document.removeEventListener('pointerdown', outside, true)
-	}, [open, close])
+	}, [open, close, actionsFor])
 
 	// The list opens under the control and stays inside the window: as wide as it needs up to
 	// 320 px, shifted left when the window is narrow, and scrolled when the window is short.
@@ -80,6 +101,8 @@ export function PageControl({ t, pages, currentPage, onSwitch, onCreate }: Props
 		return () => window.removeEventListener('resize', measure)
 	}, [open])
 
+	const actionsPage = actionsFor ? (pages.find((p) => p.id === actionsFor) ?? null) : null
+
 	return (
 		// The wrapper only listens: Escape closes the list wherever the focus is in it or on the control.
 		// biome-ignore lint/a11y/noStaticElementInteractions: the controls inside are the interactive elements
@@ -90,7 +113,9 @@ export function PageControl({ t, pages, currentPage, onSwitch, onCreate }: Props
 				if (e.key !== 'Escape' || !open) return
 				e.preventDefault()
 				e.stopPropagation()
-				close(true)
+				// Escape closes the menu of actions first, then the list.
+				if (actionsFor) closeActions(true)
+				else close(true)
 			}}
 		>
 			<button
@@ -152,12 +177,17 @@ export function PageControl({ t, pages, currentPage, onSwitch, onCreate }: Props
 								<button
 									type="button"
 									role="menuitem"
+									ref={(el) => {
+										if (el) actionButtons.current.set(p.id, el)
+										else actionButtons.current.delete(p.id)
+									}}
 									data-testid="page-actions"
 									className="page-actions"
 									aria-label={t('pages.actions').replace('{name}', p.name)}
 									aria-haspopup="menu"
-									aria-expanded={false}
+									aria-expanded={actionsFor === p.id}
 									tabIndex={-1}
+									onClick={() => setActionsFor((id) => (id === p.id ? null : p.id))}
 								>
 									<UiIcon name="ui-ellipsis" size={16} />
 								</button>
@@ -175,6 +205,18 @@ export function PageControl({ t, pages, currentPage, onSwitch, onCreate }: Props
 							<span>{t('pages.create')}</span>
 						</button>
 					</div>
+					{actionsPage && (
+						<div ref={actionsMenu} role="none">
+							<ActionsMenu
+								key={actionsPage.id}
+								t={t}
+								pages={pages}
+								page={actionsPage}
+								anchor={actionButtons.current.get(actionsPage.id) ?? null}
+								onAction={() => closeActions(false)}
+							/>
+						</div>
+					)}
 				</div>
 			)}
 		</div>

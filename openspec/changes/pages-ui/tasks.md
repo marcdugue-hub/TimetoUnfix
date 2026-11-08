@@ -60,8 +60,8 @@ Strict TDD (AGENTS.md, Workflow): each "Write the failing test" task ends with t
 
 ## 9. The menu of actions (Each page row has a menu of its actions)
 
-- [ ] 9.1 Write the failing Playwright tests for `Each page row has a menu of its actions`: `› The menu of actions lists five actions`, `› Escape closes the menu of actions only`. Run `npx playwright test e2e/pages-ui.spec.ts --project=chromium -g "Each page row has a menu of its actions"`; expected failure: no menu opens.
-- [ ] 9.2 Implement the "..." button and the menu of actions (five `menuitem`s in the brief's order, disabled states and tooltips from `navigation.ts`, closing rules), with the actions still inert. Verify 9.1.
+- [x] 9.1 Write the failing Playwright tests for `Each page row has a menu of its actions`: `› The menu of actions lists five actions`, `› Escape closes the menu of actions only`. Run `npx playwright test e2e/pages-ui.spec.ts --project=chromium -g "Each page row has a menu of its actions"`; expected failure: no menu opens.
+- [x] 9.2 Implement the "..." button and the menu of actions (five `menuitem`s in the brief's order, disabled states and tooltips from `navigation.ts`, closing rules), with the actions still inert. Verify 9.1.
 
 ## 10. Rename (Renaming a page in the list)
 
