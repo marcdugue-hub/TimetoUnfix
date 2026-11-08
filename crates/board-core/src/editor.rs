@@ -243,6 +243,9 @@ pub struct Editor {
     /// The document as the last Save or Open left it, for the parts the history does not hold
     /// (spec `undo-redo`, design D1). Session state, never written and never an undo step.
     saved: Saved,
+    /// The camera and the selection each page had when it was left, by page (spec `pages`, design
+    /// D4). Session state: never in the document, never saved, dropped at a seed and an open.
+    views: BTreeMap<board_model::PageId, pages_edit::PageView>,
 }
 
 pub(crate) fn shape_polygon(s: &Shape) -> Poly {
@@ -379,6 +382,7 @@ impl Editor {
         self.extents.clear();
         self.asked.clear();
         self.paste_repeat = None;
+        self.views.clear();
         self.dirty = self.doc.shapes.iter().map(|s| s.id.clone()).collect();
         self.order_dirty = true;
         self.reset = true;
@@ -472,6 +476,7 @@ impl Editor {
                     | Input::PlaceImages { .. }
                     | Input::GroupUnits { .. }
                     | Input::UngroupUnits { .. }
+                    | Input::SwitchPage { .. }
             )
         {
             return self.take_delta();
@@ -624,7 +629,7 @@ impl Editor {
             Input::CommitText {
                 text, min_height, ..
             } => self.commit_text(&text, min_height),
-            Input::SwitchPage { .. } => {}
+            Input::SwitchPage { id, .. } => self.switch_page(&id),
             Input::PointerDown { .. } | Input::PointerUp { .. } | Input::KeyUp { .. } => {}
         }
         let delta = self.take_delta();
@@ -845,8 +850,8 @@ impl Editor {
             guides_enabled: self.doc.settings.guides,
             rotate: self.rotate_handle(),
             base_marker: self.base_marker_command(),
-            pages: Vec::new(),
-            page: String::new(),
+            pages: self.page_infos(),
+            page: self.current_page_id().0,
         }
     }
 
@@ -1699,6 +1704,9 @@ mod grouping;
 
 #[path = "editor_rotate.rs"]
 mod rotating;
+
+#[path = "editor_pages.rs"]
+mod pages_edit;
 
 #[cfg(test)]
 #[path = "editor_tests.rs"]

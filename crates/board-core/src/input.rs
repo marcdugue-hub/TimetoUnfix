@@ -419,7 +419,9 @@ pub enum Input {
         height: f64,
         t: f64,
     },
-    /// Stub.
+    /// Makes the page `id` current (spec `pages`, "Switching the current page", design D4). Not an
+    /// undo step and not a change of the document: session state like the camera. Ignored during a
+    /// gesture, with a text open, for an unknown page and for the current page.
     #[serde(rename_all = "camelCase")]
     SwitchPage { id: String, t: f64 },
 }

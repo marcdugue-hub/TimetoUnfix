@@ -1,0 +1,92 @@
+//! The pages of the editor (spec `pages`, change `pages-model`): the switch of the current page
+//! and the session state each page remembers (design D4).
+
+use super::{Editor, Gesture};
+use crate::delta::{Camera, PageInfo};
+use board_model::{PageId, ShapeId};
+
+/// What a page remembers for the session when it is left (design D4): its camera and its
+/// selection. Never in the document, never saved, never a record.
+#[derive(Debug, Clone, Default)]
+pub(super) struct PageView {
+    camera: Camera,
+    selection: Vec<ShapeId>,
+}
+
+impl Editor {
+    /// The index of the page `id`, or `None` when the document holds no such page.
+    pub(super) fn page_index(&self, id: &str) -> Option<usize> {
+        self.doc.pages.iter().position(|p| p.id.0 == id)
+    }
+
+    /// The pages as the page lists them: id and name, in order.
+    pub(super) fn page_infos(&self) -> Vec<PageInfo> {
+        self.doc
+            .pages
+            .iter()
+            .map(|p| PageInfo {
+                id: p.id.0.clone(),
+                name: p.name.clone(),
+            })
+            .collect()
+    }
+
+    /// The id of the current page.
+    pub(super) fn current_page_id(&self) -> PageId {
+        self.doc.pages[self.doc.current_page].id.clone()
+    }
+
+    /// `switchPage` (spec `pages`, "Switching the current page"): ignored during a gesture, for an
+    /// unknown page and for the current page.
+    pub(super) fn switch_page(&mut self, id: &str) {
+        if !matches!(self.gesture, Gesture::Idle) {
+            return;
+        }
+        let Some(index) = self.page_index(id) else {
+            return;
+        };
+        if index != self.doc.current_page {
+            self.enter_page(index);
+        }
+    }
+
+    /// The one function that changes the current page (design D4): the view of the page left is
+    /// remembered under its id, the page at `index` becomes current with the view it remembered
+    /// (the default one for a page never shown), the session caches of the page left are dropped,
+    /// and the whole page is drawn again.
+    pub(super) fn enter_page(&mut self, index: usize) {
+        if index >= self.doc.pages.len() {
+            return;
+        }
+        let left = self.current_page_id();
+        self.views.insert(
+            left,
+            PageView {
+                camera: self.camera,
+                selection: std::mem::take(&mut self.selection),
+            },
+        );
+        self.doc.switch_to(index);
+        let view = self
+            .views
+            .get(&self.current_page_id())
+            .cloned()
+            .unwrap_or_default();
+        self.camera = view.camera;
+        let doc = &self.doc;
+        self.selection = view
+            .selection
+            .into_iter()
+            .filter(|id| doc.find(id).is_some())
+            .collect();
+        self.text_box = None;
+        self.last_click = None;
+        self.last_handle_click = None;
+        self.extents.clear();
+        self.asked.clear();
+        self.paste_repeat = None;
+        self.dirty = self.doc.shapes.iter().map(|s| s.id.clone()).collect();
+        self.order_dirty = true;
+        self.reset = true;
+    }
+}
