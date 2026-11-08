@@ -1234,3 +1234,12 @@
 .page-line[data-drop="after"] {
 	box-shadow: inset 0 -2px 0 #2f80ed;
 }
+
+/* The focus indicator of the page list (change `pages-ui`, design D10): the blue ring of the bar. */
+.page-row:focus-visible,
+.page-create:focus-visible,
+.page-actions:focus-visible,
+.page-action:focus-visible {
+	outline: 2px solid #2f80ed;
+	outline-offset: -2px;
+}

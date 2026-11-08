@@ -459,6 +459,13 @@ export function PageControl({
 									aria-expanded={actionsFor === p.id}
 									tabIndex={-1}
 									onClick={() => setActionsFor((id) => (id === p.id ? null : p.id))}
+									// The down arrow opens the menu of actions too, as Enter and Space do.
+									onKeyDown={(e) => {
+										if (e.key !== 'ArrowDown' || actionsFor === p.id) return
+										e.preventDefault()
+										e.stopPropagation()
+										setActionsFor(p.id)
+									}}
 								>
 									<UiIcon name="ui-ellipsis" size={16} />
 								</button>

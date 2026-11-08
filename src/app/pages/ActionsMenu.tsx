@@ -1,8 +1,15 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { PageInfo } from '../../core-pkg/board'
 import type { Key } from '../../i18n'
 import { useTooltip } from '../Tooltip'
-import { ACTIONS, canDelete, canMoveDown, canMoveUp, type PageAction } from './navigation'
+import {
+	ACTIONS,
+	actionKey,
+	canDelete,
+	canMoveDown,
+	canMoveUp,
+	type PageAction,
+} from './navigation'
 
 /** The word of each action, in the brief's order. */
 const LABELS: Record<PageAction, Key> = {
@@ -40,6 +47,12 @@ interface Props {
 export function ActionsMenu({ t, pages, page, anchor, onAction }: Props) {
 	const menu = useRef<HTMLDivElement>(null)
 	const [place, setPlace] = useState<{ left: number; top: number } | null>(null)
+	const items = useRef<(HTMLButtonElement | null)[]>([])
+
+	// The menu opens with the focus on its first action, once it is placed and visible.
+	useEffect(() => {
+		if (place) items.current[0]?.focus()
+	}, [place])
 
 	// Next to the "..." button, at the height of its row, and inside the window: to the right of the
 	// button, or to its left when the window is too narrow.
@@ -65,10 +78,23 @@ export function ActionsMenu({ t, pages, page, anchor, onAction }: Props) {
 			data-testid="page-actions-menu"
 			className="page-actions-menu"
 			style={place ? { left: place.left, top: place.top } : { visibility: 'hidden' }}
+			// The arrows, Home and End move among the actions, wrapping (`navigation.ts`).
+			onKeyDown={(e) => {
+				const from = items.current.indexOf(document.activeElement as HTMLButtonElement)
+				if (from < 0) return
+				const to = actionKey(from, e.key)
+				if (to === null) return
+				e.preventDefault()
+				e.stopPropagation()
+				items.current[to]?.focus()
+			}}
 		>
-			{ACTIONS.map((action) => (
+			{ACTIONS.map((action, index) => (
 				<ActionItem
 					key={action}
+					buttonRef={(el) => {
+						items.current[index] = el
+					}}
 					action={action}
 					label={t(LABELS[action])}
 					reason={(() => {
@@ -87,7 +113,9 @@ function ActionItem({
 	label,
 	reason,
 	onPress,
+	buttonRef,
 }: {
+	buttonRef: (el: HTMLButtonElement | null) => void
 	action: PageAction
 	label: string
 	reason: string | null
@@ -97,6 +125,7 @@ function ActionItem({
 	return (
 		<>
 			<button
+				ref={buttonRef}
 				type="button"
 				role="menuitem"
 				data-testid={`page-action-${action}`}
