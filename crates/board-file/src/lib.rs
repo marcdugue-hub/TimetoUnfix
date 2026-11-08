@@ -10,15 +10,16 @@ pub mod image;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Cursor, Read, Write};
 
-use board_model::{AssetRef, Document, Meta, definition};
+use board_model::{AssetRef, Document, ExportSettings, Meta, Page, Settings, definition};
 use serde::Serialize;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, DateTime, ZipArchive, ZipWriter};
 
-/// The format version this build writes and the newest it reads.
-pub const FORMAT_VERSION: u32 = 1;
+/// The format version this build writes and the newest it reads. Version 2 holds the pages of the
+/// document (change `pages-model`, design D3); a version 1 file is migrated in memory to one page.
+pub const FORMAT_VERSION: u32 = 2;
 
 const FORMAT_NAME: &str = "ttufx";
 const MANIFEST: &str = "manifest.json";
@@ -39,9 +40,12 @@ It is a plain ZIP archive; you can open it with any archive tool.
 - `manifest.json`: the format (`ttufx`), its version, the version of the application that
   wrote the file, the creation and last modification times (UTC), and the author and title
   when they are known.
-- `document.json`: the shapes in paint order (first is drawn first), the settings, the
-  counter that issues shape ids, the list of assets, and the groups of the document when it
-  has any (each shape names the group it belongs to, a group may belong to another one).
+- `document.json`: the `pages` of the document in order, each with its id, its name, its
+  shapes in paint order (first is drawn first) and its groups when it has any (each shape
+  names the group it belongs to, a group may belong to another one of its page); then, once
+  for the whole document, the settings, the counter that issues the ids of shapes, groups
+  and pages, the list of assets, and the description, the language and the export choices
+  when they are set.
 - `assets/`: the images and SVG files of the document, each stored once under the SHA-256 of
   its content.
 
@@ -83,6 +87,38 @@ pub enum EncodeError {
 pub struct Opened {
     pub document: Document,
     pub assets: BTreeMap<String, Vec<u8>>,
+}
+
+/// The `document.json` of the format version 2 as it is written (design D3): the pages with their
+/// content, then the fields of the whole document once. The current page is not written. Built
+/// from the document by borrowing, with a fixed field order, so that a save is repeatable.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct FileDocument<'a> {
+    pages: Vec<Page>,
+    settings: &'a Settings,
+    next_id: u64,
+    assets: &'a [AssetRef],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    description: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    language: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    export: Option<&'a ExportSettings>,
+}
+
+impl<'a> FileDocument<'a> {
+    fn of(document: &'a Document) -> Self {
+        Self {
+            pages: document.pages_view(),
+            settings: &document.settings,
+            next_id: document.next_id,
+            assets: &document.assets,
+            description: document.description.as_deref(),
+            language: document.language.as_deref(),
+            export: document.export.as_ref(),
+        }
+    }
 }
 
 #[derive(Serialize)]
@@ -143,8 +179,7 @@ pub fn encode(
     // The assets a shape names, and no other: an image deleted or undone leaves no asset in the
     // file (image-import, design D7). Each once, in ascending id order.
     let used: BTreeSet<&str> = document
-        .shapes
-        .iter()
+        .all_shapes()
         .filter(|s| definition(&s.kind).is_some_and(|d| d.image.is_some()))
         .filter_map(|s| s.asset.as_deref())
         .collect();
@@ -206,7 +241,7 @@ pub fn encode(
     );
     put(
         DOCUMENT,
-        &serde_json::to_vec_pretty(document).expect("document serializes"),
+        &serde_json::to_vec_pretty(&FileDocument::of(document)).expect("document serializes"),
     );
     put(README, readme(document.description.as_deref()).as_bytes());
     for (id, asset) in &declared {
@@ -256,13 +291,15 @@ pub(crate) fn drop_foreign_assets(shapes: &mut [board_model::Shape]) {
     }
 }
 
-/// Stub.
-pub fn decode_up_to(bytes: &[u8], _known: u32) -> Result<Opened, OpenError> {
-    decode(bytes)
-}
-
 /// Reads a file, or says why it is refused.
 pub fn decode(bytes: &[u8]) -> Result<Opened, OpenError> {
+    decode_up_to(bytes, FORMAT_VERSION)
+}
+
+/// Reads a file as a reader that knows the format versions up to `known` (design D3): a file of a
+/// newer version is refused as too new before anything else is read. `decode` is this function
+/// with the version this build knows; a smaller `known` proves the rule for an older reader.
+pub fn decode_up_to(bytes: &[u8], known: u32) -> Result<Opened, OpenError> {
     let mut archive = ZipArchive::new(Cursor::new(bytes)).map_err(|_| OpenError::InvalidFile)?;
 
     // The manifest first: a newer format is recognized before anything else is read, because a
@@ -273,28 +310,32 @@ pub fn decode(bytes: &[u8]) -> Result<Opened, OpenError> {
     if manifest.get("format").and_then(Value::as_str) != Some(FORMAT_NAME) {
         return Err(OpenError::InvalidFile);
     }
-    match manifest.get("formatVersion").and_then(Value::as_u64) {
+    let version = match manifest.get("formatVersion").and_then(Value::as_u64) {
         None | Some(0) => return Err(OpenError::InvalidFile),
-        Some(v) if v > u64::from(FORMAT_VERSION) => return Err(OpenError::FileFormatTooNew),
-        Some(_) => {}
-    }
+        Some(v) if v > u64::from(known) => return Err(OpenError::FileFormatTooNew),
+        Some(v) => v,
+    };
     let text = |key: &str| manifest.get(key).and_then(Value::as_str).map(str::to_owned);
 
-    let mut document: Document =
-        serde_json::from_slice(&read_entry(&mut archive, DOCUMENT, MAX_JSON_BYTES)?)
-            .map_err(|_| OpenError::InvalidFile)?;
-    if document
-        .shapes
-        .iter()
-        .any(|s| definition(&s.kind).is_none())
-    {
+    let value: Value = serde_json::from_slice(&read_entry(&mut archive, DOCUMENT, MAX_JSON_BYTES)?)
+        .map_err(|_| OpenError::InvalidFile)?;
+    let mut document = if version == 1 {
+        read_version_1(value)?
+    } else {
+        read_version_2(value)?
+    };
+    if document.all_shapes().any(|s| definition(&s.kind).is_none()) || !ids_are_unique(&document) {
         return Err(OpenError::InvalidFile);
     }
 
     drop_foreign_numbers(&mut document.shapes);
     drop_foreign_assets(&mut document.shapes);
+    for page in &mut document.pages {
+        drop_foreign_numbers(&mut page.shapes);
+        drop_foreign_assets(&mut page.shapes);
+    }
     // A shape that names an asset the document does not declare cannot show its picture.
-    if document.shapes.iter().any(|s| {
+    if document.all_shapes().any(|s| {
         s.asset
             .as_deref()
             .is_some_and(|id| !document.assets.iter().any(|a| a.id == id))
@@ -317,4 +358,52 @@ pub fn decode(bytes: &[u8]) -> Result<Opened, OpenError> {
         title: text("title"),
     };
     Ok(Opened { document, assets })
+}
+
+/// The `document.json` of a version 1 file (design D2): one list of shapes, read as a document of
+/// one page "Page 1" with every shape and group. Pure: the same file gives the same document, and
+/// the counter of the file is kept. Fields that only the in-memory form knows are ignored.
+fn read_version_1(mut value: Value) -> Result<Document, OpenError> {
+    let object = value.as_object_mut().ok_or(OpenError::InvalidFile)?;
+    object.remove("pages");
+    object.remove("currentPage");
+    serde_json::from_value(value).map_err(|_| OpenError::InvalidFile)
+}
+
+/// The `document.json` of a version 2 file (design D3): the pages, the first one current, and the
+/// fields of the whole document once. A document without a page is refused.
+fn read_version_2(mut value: Value) -> Result<Document, OpenError> {
+    let object = value.as_object_mut().ok_or(OpenError::InvalidFile)?;
+    let pages = object.remove("pages").ok_or(OpenError::InvalidFile)?;
+    let mut pages: Vec<Page> = serde_json::from_value(pages).map_err(|_| OpenError::InvalidFile)?;
+    if pages.is_empty() {
+        return Err(OpenError::InvalidFile);
+    }
+    // The other fields read as a document with no shape, by the same lenient readers as version 1.
+    for key in ["shapes", "groups", "currentPage"] {
+        object.remove(key);
+    }
+    object.insert("shapes".to_owned(), Value::Array(Vec::new()));
+    let mut document: Document =
+        serde_json::from_value(value).map_err(|_| OpenError::InvalidFile)?;
+    document.shapes = std::mem::take(&mut pages[0].shapes);
+    document.groups = std::mem::take(&mut pages[0].groups);
+    document.pages = pages;
+    document.current_page = 0;
+    Ok(document)
+}
+
+/// No two pages, no two shapes and no two groups of the document share an id, whatever their pages
+/// (spec `document-file`, "Files that are refused").
+fn ids_are_unique(document: &Document) -> bool {
+    let mut pages = BTreeSet::new();
+    let mut shapes = BTreeSet::new();
+    let mut groups = BTreeSet::new();
+    document.pages.iter().all(|p| pages.insert(p.id.0.as_str()))
+        && document
+            .all_shapes()
+            .all(|s| shapes.insert(s.id.0.as_str()))
+        && document
+            .all_groups()
+            .all(|g| groups.insert(g.id.0.as_str()))
 }
