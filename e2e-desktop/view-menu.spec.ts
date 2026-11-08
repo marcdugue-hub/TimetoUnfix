@@ -263,6 +263,22 @@ test.describe('A menu command with no key reaches the page through a typed comma
 		await expect(s.page.locator('html')).toHaveAttribute('lang', 'fr')
 	})
 
+	test('A valid step-page command is applied', async ({ start }) => {
+		const s = await start({ lang: 'en' })
+		await seed(s.page, {
+			nextId: 1,
+			shapes: [],
+			pages: [
+				{ id: 'p1', name: 'Page 1', shapes: [] },
+				{ id: 'p2', name: 'Page 2', shapes: [] },
+			],
+		})
+		const history = await readHistory(s.page)
+		await sendRaw(s.app, { name: 'stepPage', direction: 'next' })
+		await expect.poll(() => s.page.evaluate(() => window.__e2e?.pages().current)).toBe('p2')
+		expect(await readHistory(s.page)).toEqual(history)
+	})
+
 	test('An unknown command is ignored', async ({ start }) => {
 		const s = await start({ lang: 'en' })
 		// A reload would erase this marker.
@@ -275,6 +291,10 @@ test.describe('A menu command with no key reaches the page through a typed comma
 		await sendRaw(s.app, { name: 'setLanguage', language: 'de' })
 		await sendRaw(s.app, { name: 'setLanguage', language: 'fr', path: '/etc/passwd' })
 		await sendRaw(s.app, 'setLanguage')
+		await sendRaw(s.app, { name: 'stepPage', direction: 'up' })
+		await sendRaw(s.app, { name: 'stepPage', direction: 1 })
+		await sendRaw(s.app, { name: 'stepPage' })
+		await sendRaw(s.app, { name: 'stepPage', direction: 'next', extra: true })
 		await settle(s.page)
 		expect(await readDocument(s.page)).toEqual(document)
 		expect(await readHistory(s.page)).toEqual(history)
@@ -318,10 +338,14 @@ test.describe('A menu command with no key reaches the page through a typed comma
 		const s = await start({ lang: 'en' })
 		await recordCommands(s.page)
 		await chooseMenuItem(s.app, 'language-fr')
-		await expect.poll(() => commandsOf(s.page)).toHaveLength(1)
+		await chooseMenuItem(s.app, 'nextPage')
+		await expect.poll(() => commandsOf(s.page)).toHaveLength(2)
+		expect(await commandsOf(s.page)).toEqual([
+			{ name: 'setLanguage', language: 'fr' },
+			{ name: 'stepPage', direction: 'next' },
+		])
 		for (const command of await commandsOf(s.page)) {
-			expect(Object.keys(command as object).sort()).toEqual(['language', 'name'])
-			expect(command).toEqual({ name: 'setLanguage', language: 'fr' })
+			expect(Object.keys(command as object)).toHaveLength(2)
 			expect(JSON.stringify(command)).not.toMatch(/[\\/]/)
 		}
 	})
