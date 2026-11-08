@@ -518,3 +518,22 @@ test.describe('Duplicating a page from the list', () => {
 		})
 	})
 })
+
+test.describe('Duplicating a page from the list', () => {
+	test('A duplicate from the list is one undo step', async ({ page }) => {
+		await seed(page, pagesNamed(['Today'], [[base('A', 300, 300)]]))
+		await pageAction(page, 'Today', 'duplicate')
+		await expect.poll(() => pageNames(page)).toEqual(['Today', 'Today copy'])
+		const ids = await pageIds(page)
+		const shapeIds = (await readShapes(page)).map((s) => s.id)
+		await undo(page)
+		expect(await pageNames(page)).toEqual(['Today'])
+		expect(await currentPage(page)).toBe('p1')
+		await expect(pageControl(page)).toHaveText('Today')
+		await redo(page)
+		expect(await pageIds(page)).toEqual(ids)
+		expect(await currentPage(page)).toBe(ids[1])
+		expect((await readShapes(page)).map((s) => s.id)).toEqual(shapeIds)
+		await expect(pageControl(page)).toHaveText('Today copy')
+	})
+})
