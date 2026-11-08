@@ -3,29 +3,33 @@
 //! Ids come from the document and from nothing else, so the same document and the same inputs
 //! always give the same ids; a counter that only goes up means an id is never reused.
 
-use board_model::{Document, GroupId, KindId, ShapeId};
+use board_model::{Document, GroupId, KindId, PageId, ShapeId};
 
 /// Issues the next id for a shape of `kind`: `"{kind}-{n}"` with `n` taken from the counter,
-/// which is then incremented, repeated until no shape of the document holds that id.
+/// which is then incremented, repeated until no shape, group or page of any page of the document
+/// holds that id (spec `pages`, "Ids are unique across the pages").
 pub fn issue_id(doc: &mut Document, kind: &KindId) -> ShapeId {
-    loop {
-        let candidate = ShapeId(format!("{}-{}", kind.as_str(), doc.next_id));
-        doc.next_id += 1;
-        if doc.find(&candidate).is_none() {
-            return candidate;
-        }
-    }
+    ShapeId(issue(doc, kind.as_str()))
 }
 
 /// Issues the next id for a group: `"group-{n}"` from the same counter as the shapes, repeated
-/// until neither a shape nor a group of the document holds that id (design D1).
+/// until no shape, group or page of the document holds that id (design D1).
 pub fn issue_group_id(doc: &mut Document) -> GroupId {
+    GroupId(issue(doc, "group"))
+}
+
+/// Issues the next id for a page: `"page-{n}"` from the same counter, repeated until the id is free
+/// (change `pages-model`, design D6), so that the first page created in a migrated document skips
+/// the fixed `page-0`.
+pub fn issue_page_id(doc: &mut Document) -> PageId {
+    PageId(issue(doc, "page"))
+}
+
+fn issue(doc: &mut Document, prefix: &str) -> String {
     loop {
-        let candidate = GroupId(format!("group-{}", doc.next_id));
+        let candidate = format!("{prefix}-{}", doc.next_id);
         doc.next_id += 1;
-        let held = doc.find(&ShapeId(candidate.0.clone())).is_some()
-            || doc.groups.iter().any(|g| g.id == candidate);
-        if !held {
+        if !doc.holds_id(&candidate) {
             return candidate;
         }
     }
