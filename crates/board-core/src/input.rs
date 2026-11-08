@@ -438,7 +438,10 @@ pub enum Input {
     /// during a gesture or with a text open.
     #[serde(rename_all = "camelCase")]
     RenamePage { id: String, name: String, t: f64 },
-    /// Stub.
+    /// Moves the page `id` to the position `index` of the list, 0 for the first, clamped to the
+    /// last (spec `pages`, "Reordering the pages", design D6). One undo step; nothing for an
+    /// unknown page or a move that leaves the page where it is. Ignored during a gesture or with a
+    /// text open.
     #[serde(rename_all = "camelCase")]
     ReorderPage { id: String, index: usize, t: f64 },
 }

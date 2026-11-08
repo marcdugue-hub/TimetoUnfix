@@ -86,6 +86,32 @@ impl Editor {
         }
     }
 
+    /// `reorderPage` (spec `pages`, "Reordering the pages", design D6): the page moves to `index`,
+    /// clamped to the last position; the current page stays the same page. An unknown page and a
+    /// move that leaves the page where it is change nothing. Ignored during a gesture.
+    pub(super) fn reorder_page(&mut self, id: &str, index: usize) {
+        if !matches!(self.gesture, Gesture::Idle) {
+            return;
+        }
+        let Some(from) = self.page_index(id) else {
+            return;
+        };
+        let to = index.min(self.doc.pages.len() - 1);
+        if from != to {
+            self.move_page(from, to);
+        }
+    }
+
+    /// Moves the page at `from` to `to`, the current page following its page.
+    pub(super) fn move_page(&mut self, from: usize, to: usize) {
+        let current = self.current_page_id();
+        let page = self.doc.pages.remove(from);
+        self.doc.pages.insert(to, page);
+        self.doc.current_page = self
+            .page_index(&current.0)
+            .expect("the current page is still in the list");
+    }
+
     /// The one function that changes the current page (design D4): the view of the page left is
     /// remembered under its id, the page at `index` becomes current with the view it remembered
     /// (the default one for a page never shown), the session caches of the page left are dropped,
