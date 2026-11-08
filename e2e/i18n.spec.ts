@@ -47,8 +47,18 @@ import {
 	openFile,
 	openFileRefused,
 	openFileUnanswered,
+	openPageList,
 	openProperties,
 	outlineOf,
+	pageAction,
+	pageActions,
+	pageActionsMenu,
+	pageControl,
+	pageCreateRow,
+	pageListMenu,
+	pageListNames,
+	pageRow,
+	pagesNamed,
 	postIt,
 	pressEscape,
 	pressedTools,
@@ -1509,6 +1519,7 @@ test.describe('The Help dialog is translated', () => {
 		await expect(headings).toHaveText([
 			'Sélection',
 			'Caméra',
+			'Pages',
 			'Historique',
 			'Presse-papiers',
 			'Déplacement',
@@ -1521,12 +1532,26 @@ test.describe('The Help dialog is translated', () => {
 		await expect(headings).toHaveText([
 			'Selection',
 			'Camera',
+			'Pages',
 			'History',
 			'Clipboard',
 			'Move',
 			'Text',
 			'Files',
 		])
+	})
+
+	test('The page rows of the Help dialog follow the language', async ({ page }) => {
+		await openEditorInFrench(page)
+		await openHelp(page)
+		const rows = page.getByTestId('help-group-pages').locator('[data-testid^="help-shortcut-"]')
+		await expect(rows.locator('dt')).toHaveText(['Page précédente', 'Page suivante'])
+		await expect(rows.locator('dd')).toHaveText(['Page Up', 'Page Down'])
+		await closeHelp(page)
+		await chooseLanguage(page, 'en')
+		await openHelp(page)
+		await expect(rows.locator('dt')).toHaveText(['Previous page', 'Next page'])
+		await expect(rows.locator('dd')).toHaveText(['Page Up', 'Page Down'])
 	})
 
 	test('The Help button is named in both languages', async ({ page }) => {
@@ -2312,5 +2337,73 @@ test.describe('The vertical alignment control is named in both languages', () =>
 		const after = await readDocument(page)
 		expect(withoutLanguage(after)).toEqual(withoutLanguage(before))
 		expect(after.language).toBe('en')
+	})
+})
+
+test.describe('The page control and its menus are named in both languages', () => {
+	test.use({ locale: 'fr-FR' })
+
+	test('The control and the list follow the language', async ({ page }) => {
+		await openEditorInFrench(page)
+		await openPageList(page)
+		await expect(page.getByRole('menu', { name: 'Pages' })).toBeVisible()
+		await expect(pageCreateRow(page)).toHaveText('Créer une nouvelle page')
+		await expect(pageControl(page)).toHaveAccessibleName('Page : Page 1')
+		await page.keyboard.press('Escape')
+		await expect(pageListMenu(page)).toBeHidden()
+		await chooseLanguage(page, 'en')
+		await openPageList(page)
+		await expect(page.getByRole('menu', { name: 'Pages' })).toBeVisible()
+		await expect(pageCreateRow(page)).toHaveText('Create a new page')
+		await expect(pageControl(page)).toHaveAccessibleName('Page: Page 1')
+	})
+
+	test('The menu of actions follows the language', async ({ page }) => {
+		await openEditorInFrench(page)
+		const words = () => pageActionsMenu(page).getByRole('menuitem').allTextContents()
+		await openPageList(page)
+		await pageActions(page, 'Page 1').click()
+		expect(await words()).toEqual(['Renommer', 'Dupliquer', 'Supprimer', 'Monter', 'Descendre'])
+		await page.keyboard.press('Escape')
+		await page.keyboard.press('Escape')
+		await expect(pageListMenu(page)).toBeHidden()
+		await chooseLanguage(page, 'en')
+		await openPageList(page)
+		await pageActions(page, 'Page 1').click()
+		expect(await words()).toEqual(['Rename', 'Duplicate', 'Delete', 'Move up', 'Move down'])
+	})
+
+	test('The confirmation is written in both languages', async ({ page }) => {
+		await openEditorInFrench(page)
+		await seed(page, pagesNamed(['Page 1', 'Cible'], [[], [base('B', 300, 300)]]))
+		await pageAction(page, 'Cible', 'delete')
+		const french = page.getByRole('dialog', { name: 'Supprimer la page' })
+		await expect(french).toBeVisible()
+		await expect(french).toContainText('« Cible »')
+		await expect(french.getByRole('button')).toHaveText(['Annuler', 'Supprimer'])
+		await french.getByRole('button', { name: 'Annuler' }).click()
+		await expect(french).toBeHidden()
+		// The focus is back on the row of the current page, in the list.
+		await expect(pageRow(page, 'Page 1')).toBeFocused()
+		await page.keyboard.press('Escape')
+		await expect(pageListMenu(page)).toBeHidden()
+		await chooseLanguage(page, 'en')
+		await pageAction(page, 'Cible', 'delete')
+		const english = page.getByRole('dialog', { name: 'Delete page' })
+		await expect(english).toBeVisible()
+		await expect(english.getByRole('button')).toHaveText(['Cancel', 'Delete'])
+	})
+
+	test('A page name is not translated', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, pagesNamed(['Page 1', 'Target']))
+		await openPageList(page)
+		expect(await pageListNames(page)).toEqual(['Page 1', 'Target'])
+		await page.keyboard.press('Escape')
+		await chooseLanguage(page, 'fr')
+		const pages = (await readDocument(page)).pages?.map((p) => p.name)
+		await openPageList(page)
+		expect(await pageListNames(page)).toEqual(['Page 1', 'Target'])
+		expect(pages).toEqual(['Page 1', 'Target'])
 	})
 })
