@@ -52,6 +52,18 @@ export interface E2EHook {
 	/** Feeds recorded events to the core as they are, without recording them again. */
 	replay(log: Input[]): void
 	perf: { start(): void; stop(): PerfStats }
+	/** Stub. */
+	pages(): { pages: { id: string; name: string }[]; current: string }
+	createPage(name?: string): void
+	renamePage(id: string, name: string): void
+	deletePage(id: string): void
+	duplicatePage(id: string, name?: string): void
+	reorderPage(id: string, index: number): void
+	switchPage(id: string): void
+}
+
+const notImplemented = (): never => {
+	throw new Error('not implemented')
 }
 
 declare global {
@@ -107,5 +119,12 @@ export function exposeE2E(c: BoardGateway, laser: () => LaserReadout): void {
 		clearLog: () => c.clearLog(),
 		replay: (log) => c.replay(log),
 		perf: { start: () => c.startPerf(), stop: () => c.stopPerf() },
+		pages: notImplemented,
+		createPage: notImplemented,
+		renamePage: notImplemented,
+		deletePage: notImplemented,
+		duplicatePage: notImplemented,
+		reorderPage: notImplemented,
+		switchPage: notImplemented,
 	}
 }
