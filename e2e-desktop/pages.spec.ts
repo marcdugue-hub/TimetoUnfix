@@ -1,0 +1,70 @@
+import { writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import {
+	bar,
+	base,
+	buildTtufxV2,
+	currentPage,
+	pageList,
+	pageShapes,
+	readShapes,
+	switchPage,
+} from '../e2e/helpers'
+import { expect, openThrough, press, readDoc, test, writeDoc } from './helpers/session'
+
+/**
+ * The pages in the real shell (change `pages-model`, design D11): a file of two pages opens on its
+ * first page and saves its pages with Save As; a version 1 file is saved in version 2. Nothing new
+ * goes through the HostAdapter: Open and Save still move bytes.
+ */
+test.describe('The pages of the document travel in the file', () => {
+	test('Desktop: a file of two pages opens on its first page and Save As writes both', async ({
+		start,
+	}) => {
+		const s = await start()
+		const path = join(s.dialogs.dir, 'two-pages.ttufx')
+		await writeFile(
+			path,
+			buildTtufxV2([
+				{ id: 'p1', name: 'Today', shapes: [base('A', 100, 100)] },
+				{ id: 'p2', name: 'Target', shapes: [bar('C', undefined, 400, 300, 300, 44)] },
+			]),
+		)
+		const opened = await openThrough(s, s.page, path)
+		expect(await currentPage(opened)).toBe('p1')
+		expect((await readShapes(opened)).map((x) => x.id)).toEqual(['A'])
+		await switchPage(opened, 'p2')
+		expect((await readShapes(opened)).map((x) => x.id)).toEqual(['C'])
+		const copy = join(s.dialogs.dir, 'copy.ttufx')
+		await s.dialogs.answerSave(copy)
+		await press(opened, 'saveAs')
+		await expect
+			.poll(async () => {
+				try {
+					return (await readDoc(copy)).document.pages?.map((p) => p.name)
+				} catch {
+					return null
+				}
+			})
+			.toEqual(['Today', 'Target'])
+		const read = await readDoc(copy)
+		expect(read.manifest.formatVersion).toBe(2)
+		expect(read.document.pages?.[1]?.shapes?.map((x) => x.id)).toEqual(['C'])
+		expect((await pageList(opened)).current).toBe('p2')
+		expect((await pageShapes(opened, 'p1')).map((x) => x.id)).toEqual(['A'])
+	})
+
+	test('Desktop: a version 1 file is saved in version 2', async ({ start }) => {
+		const s = await start()
+		const path = await writeDoc(s.dialogs.dir, 'old.ttufx', {
+			document: { shapes: [base('A', 100, 100)], nextId: 1 },
+		})
+		const opened = await openThrough(s, s.page, path)
+		expect((await pageList(opened)).pages.map((p) => p.name)).toEqual(['Page 1'])
+		await press(opened, 'save')
+		await expect.poll(async () => (await readDoc(path)).manifest.formatVersion).toBe(2)
+		const read = await readDoc(path)
+		expect(read.document.pages?.map((p) => p.name)).toEqual(['Page 1'])
+		expect(read.document.pages?.[0]?.shapes?.map((x) => x.id)).toEqual(['A'])
+	})
+})
