@@ -426,6 +426,18 @@ test.describe('A page too large for a PNG stops the export of all pages', () => 
 		expect(pngSize((files[1] as SavedFile).bytes)).toEqual({ w: 10000, h: 6000 })
 	})
 
+	// The requirement also clears the message on a change of the checkbox (no scenario of its own).
+	test('The All pages checkbox clears the message of a page', async ({ page }) => {
+		await seedWide(page)
+		const downloads: string[] = []
+		await pressTooLarge(page, downloads)
+		await allPagesCheckbox(page).uncheck()
+		await expect(page.getByRole('alert')).toHaveCount(0)
+		await expect(exportConfirm(page)).toBeEnabled()
+		const files = await confirmExportAll(page, 1)
+		expect(files.map((f) => f.name)).toEqual(['TimeToUnfix.png'])
+	})
+
 	test('The SVG format exports a large page', async ({ page }) => {
 		await seedWide(page)
 		const downloads: string[] = []
