@@ -144,6 +144,7 @@ New keys in `src/i18n/en.ts` and `fr.ts` under `pages.*` (control name with `{na
 - The "..." button is always visible (a hover-only button would not work on a touch screen and would hide the actions from a sighted keyboard user).
 - Delete with confirmation counts any shape, the legend and pictures included, as an element.
 - The confirmation text does not count the elements (no plural rules needed in two languages).
+- Choices made during apply: Escape during a drag cancels the drag only and leaves the list open; the rename field stops every key at itself (not only Enter and Escape), because Backspace and Delete would otherwise reach the core and delete the selection of the board; opening the list with the mouse also puts the focus on the row of the current page, as Enter does; a scenario "Tab closes the list" was added to the spec, since the requirement says so and its implementation needed a failing test; the down arrow on a "..." button opens the menu of actions (the requirement), handled by the button before the list's arrows; the rows show their full name in a tooltip (`PageRow`).
 
 ### D13. A version 2 file with shapes outside its pages is refused (owner, 2026-11-08)
 
