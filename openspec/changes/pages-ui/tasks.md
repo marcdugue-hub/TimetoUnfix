@@ -33,8 +33,8 @@ Strict TDD (AGENTS.md, Workflow): each "Write the failing test" task ends with t
 
 ## 4. Words of the page control (spec `i18n`, design D9)
 
-- [ ] 4.1 Write the failing Vitest test in `src/i18n/i18n.test.ts`: `The page control and its menus are named in both languages › The page words are in both dictionaries` (every `pages.*` key of design D9 in `en` and `fr`, non-empty, with the English and French strings of the spec, `{name}` kept in the four keys that take it). Run `npx vitest run src/i18n`; expected failure: the keys are missing.
-- [ ] 4.2 Implement the `pages.*` keys in `src/i18n/en.ts` and `src/i18n/fr.ts`. Verify 4.1.
+- [x] 4.1 Write the failing Vitest test in `src/i18n/i18n.test.ts`: `The page control and its menus are named in both languages › The page words are in both dictionaries` (every `pages.*` key of design D9 in `en` and `fr`, non-empty, with the English and French strings of the spec, `{name}` kept in the four keys that take it). Run `npx vitest run src/i18n`; expected failure: the keys are missing.
+- [x] 4.2 Implement the `pages.*` keys in `src/i18n/en.ts` and `src/i18n/fr.ts`. Verify 4.1.
 
 ## 5. The control (The page control shows the current page)
 

@@ -272,6 +272,25 @@ export const en = {
 	'error.windowBlocked': 'Your browser blocked the new window.',
 	'error.windowBlockedLink': 'Open the document',
 	'error.windowBlockedNewLink': 'Open the window',
+	// The page control, its list, its menus and the confirmation of a deletion (change `pages-ui`).
+	'pages.control': 'Page: {name}',
+	'pages.list': 'Pages',
+	'pages.create': 'Create a new page',
+	'pages.actions': 'Actions for {name}',
+	'pages.rename': 'Rename',
+	'pages.duplicate': 'Duplicate',
+	'pages.delete': 'Delete',
+	'pages.moveUp': 'Move up',
+	'pages.moveDown': 'Move down',
+	'pages.keepOne': 'A document keeps at least one page',
+	'pages.alreadyFirst': 'Already the first page',
+	'pages.alreadyLast': 'Already the last page',
+	'pages.nameField': 'Page name',
+	'pages.deleteTitle': 'Delete page',
+	'pages.deleteText': 'Delete the page “{name}” and everything on it?',
+	'pages.deleteConfirm': 'Delete',
+	'pages.deleteCancel': 'Cancel',
+	'pages.copyName': '{name} copy',
 } as const
 
 export type Key = keyof typeof en
