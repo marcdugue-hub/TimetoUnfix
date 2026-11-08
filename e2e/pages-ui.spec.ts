@@ -1087,3 +1087,64 @@ test.describe('A menu command with no key reaches the page through a typed comma
 		await expect.poll(() => currentPage(page)).toBe('p2')
 	})
 })
+
+test.describe('The page control fits a narrow window', () => {
+	const LONG = 'A long page name that goes on and on, far past what the compact control can show'
+
+	/** Is the name of the control cut: on one line and wider than its box? */
+	const nameOf = (page: Page) => pageControl(page).locator('.page-control-name')
+	const cut = (locator: Locator) =>
+		locator.evaluate((el) => {
+			const s = getComputedStyle(el)
+			return {
+				ellipsis: s.textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth,
+				oneLine: s.whiteSpace === 'nowrap',
+			}
+		})
+
+	test('A short name is shown whole', async ({ page }) => {
+		await expect(pageControl(page)).toHaveText('Page 1')
+		expect((await cut(nameOf(page))).ellipsis).toBe(false)
+	})
+
+	test('A long name is cut with an ellipsis', async ({ page }) => {
+		expect(LONG).toHaveLength(80)
+		await seed(page, pagesNamed([LONG]))
+		const box = await boxOf(pageControl(page))
+		expect(box.width).toBeLessThanOrEqual(200)
+		expect(await cut(nameOf(page))).toEqual({ ellipsis: true, oneLine: true })
+		await expect(pageControl(page)).toHaveAccessibleName(`Page: ${LONG}`)
+		await pageControl(page).hover()
+		await expect(page.getByRole('tooltip')).toHaveText(LONG)
+	})
+
+	test('A narrow window keeps the control and the list whole', async ({ page }) => {
+		for (const width of [360, 320]) {
+			await page.setViewportSize({ width, height: 480 })
+			await seed(page, pagesNamed([LONG, 'Target']))
+			await openPageList(page)
+			const control = await boxOf(pageControl(page))
+			const list = await boxOf(pageListMenu(page))
+			const bar = await boxOf(page.getByTestId('toolbar'))
+			const palette = await boxOf(page.getByTestId('palette'))
+			for (const [name, b] of [
+				['control', control],
+				['list', list],
+			] as const) {
+				expect(b.x, `${name} at ${width}`).toBeGreaterThanOrEqual(0)
+				expect(b.y, `${name} at ${width}`).toBeGreaterThanOrEqual(0)
+				expect(b.x + b.width, `${name} at ${width}`).toBeLessThanOrEqual(width)
+				expect(b.y + b.height, `${name} at ${width}`).toBeLessThanOrEqual(480)
+			}
+			expect(control.y).toBeGreaterThanOrEqual(bar.y + bar.height)
+			expect(control.x).toBeGreaterThanOrEqual(palette.x + palette.width)
+			expect((await cut(nameOf(page))).ellipsis, `control at ${width}`).toBe(true)
+			// The row of the long name is cut too, with the full name in its tooltip.
+			const row = pageListMenu(page).getByRole('menuitemradio').first()
+			expect((await cut(row.locator('.page-row-name'))).ellipsis, `row at ${width}`).toBe(true)
+			await row.hover()
+			await expect(page.getByRole('tooltip')).toHaveText(LONG)
+			await page.keyboard.press('Escape')
+		}
+	})
+})
