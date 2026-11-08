@@ -178,6 +178,15 @@ pub struct TextBoxView {
     pub h: f64,
 }
 
+/// Stub.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct PageInfo {
+    pub id: String,
+    pub name: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(Tsify))]
 #[serde(rename_all = "camelCase")]
@@ -251,4 +260,8 @@ pub struct Delta {
     /// `base-marker`, design D6), nothing when the selection is not one Base or when a Base that
     /// holds a shape offers none.
     pub base_marker: Option<BaseMarkerCommand>,
+    /// Stub.
+    pub pages: Vec<PageInfo>,
+    /// Stub.
+    pub page: String,
 }

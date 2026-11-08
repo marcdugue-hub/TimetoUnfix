@@ -624,6 +624,7 @@ impl Editor {
             Input::CommitText {
                 text, min_height, ..
             } => self.commit_text(&text, min_height),
+            Input::SwitchPage { .. } => {}
             Input::PointerDown { .. } | Input::PointerUp { .. } | Input::KeyUp { .. } => {}
         }
         let delta = self.take_delta();
@@ -844,6 +845,8 @@ impl Editor {
             guides_enabled: self.doc.settings.guides,
             rotate: self.rotate_handle(),
             base_marker: self.base_marker_command(),
+            pages: Vec::new(),
+            page: String::new(),
         }
     }
 

@@ -256,3 +256,68 @@ pub fn every_id(e: &Editor) -> Vec<String> {
         .chain(d.pages.iter().map(|p| p.id.0.clone()))
         .collect()
 }
+
+/// Makes the page `id` current, as the page sends it.
+pub fn switch(e: &mut Editor, id: &str) -> board_core::Delta {
+    e.handle(Input::SwitchPage {
+        id: id.to_owned(),
+        t: 0.0,
+    })
+}
+
+/// The id of the current page.
+pub fn current(e: &Editor) -> String {
+    let d = e.document();
+    d.pages[d.current_page].id.0.clone()
+}
+
+/// The ids of the shapes of the page `id`, wherever it is (current or parked).
+pub fn page_ids(e: &Editor, id: &str) -> Vec<String> {
+    e.document()
+        .pages_view()
+        .into_iter()
+        .find(|p| p.id.0 == id)
+        .map(|p| p.shapes.iter().map(|s| s.id.0.clone()).collect())
+        .unwrap_or_default()
+}
+
+/// Turns the wheel with Control held at a screen point: a zoom about that point.
+pub fn zoom_at(e: &mut Editor, x: f64, y: f64, dy: f64) {
+    e.handle(Input::Wheel {
+        x,
+        y,
+        dx: 0.0,
+        dy,
+        mods: Mods {
+            ctrl: true,
+            ..Mods::default()
+        },
+        t: 0.0,
+    });
+}
+
+/// Turns the wheel with no modifier: a pan.
+pub fn pan(e: &mut Editor, dx: f64, dy: f64) {
+    e.handle(Input::Wheel {
+        x: 0.0,
+        y: 0.0,
+        dx,
+        dy,
+        mods: Mods::default(),
+        t: 0.0,
+    });
+}
+
+/// A document of two pages: the first (`page-0`, current) holds the Base `A`, the second
+/// (`page-5`, parked) holds the Crew bar `C`. The counter is at 6.
+pub fn two_pages() -> Editor {
+    paged_editor(
+        vec![shape("A", "base", None, (100.0, 100.0, 300.0, 300.0))],
+        vec![page(
+            "page-5",
+            "Page 2",
+            vec![shape("C", "crewBar", None, (600.0, 600.0, 300.0, 44.0))],
+        )],
+        6,
+    )
+}

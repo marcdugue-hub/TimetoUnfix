@@ -419,4 +419,7 @@ pub enum Input {
         height: f64,
         t: f64,
     },
+    /// Stub.
+    #[serde(rename_all = "camelCase")]
+    SwitchPage { id: String, t: f64 },
 }
