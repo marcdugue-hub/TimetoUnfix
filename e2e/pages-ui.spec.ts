@@ -11,9 +11,11 @@ import {
 	pageControl,
 	pageCreateRow,
 	paged,
+	pageIds,
 	pageLine,
 	pageListMenu,
 	pageListNames,
+	pageNames,
 	pageRow,
 	pageShapes,
 	pagesNamed,
@@ -285,5 +287,20 @@ test.describe('The page control shows the current page', () => {
 		await pageRow(page, 'Target').click()
 		await expect(pageControl(page)).toHaveText('Target')
 		await expect(pageControl(page)).toHaveAccessibleName('Page: Target')
+	})
+})
+
+test.describe('Creating a page from the list', () => {
+	test('Creating a page adds it and switches to it', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 300, 300)], nextId: 1 })
+		await openPageList(page)
+		await pageCreateRow(page).click()
+		await expect.poll(() => pageNames(page)).toEqual(['Page 1', 'Page 2'])
+		const [, second] = await pageIds(page)
+		expect(await currentPage(page)).toBe(second)
+		await expect(page.getByTestId('shape-A')).toHaveCount(0)
+		await expect(pageControl(page)).toHaveText('Page 2')
+		await expect(pageListMenu(page)).toBeVisible()
+		await expect(pageRow(page, 'Page 2')).toHaveAttribute('aria-checked', 'true')
 	})
 })
