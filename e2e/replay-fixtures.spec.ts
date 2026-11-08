@@ -9,12 +9,16 @@ import {
 	base,
 	click,
 	copyShortcut,
+	createPage,
 	createShape,
+	currentPage,
 	cutShortcut,
+	deletePage,
 	drag,
 	dragRect,
 	dragShapeBy,
 	drawLasso,
+	duplicatePage,
 	duplicateShortcut,
 	editingId,
 	eventLog,
@@ -22,6 +26,7 @@ import {
 	letterBox,
 	moveTo,
 	openEditor,
+	pageList,
 	pasteShortcut,
 	press,
 	pressBehaviorSwitch,
@@ -32,8 +37,11 @@ import {
 	readShape,
 	redo,
 	release,
+	renamePage,
+	reorderPage,
 	seed,
 	selectedIds,
+	switchPage,
 	toScreen,
 	undo,
 	WORLD,
@@ -273,6 +281,36 @@ const ZOOM_CONTROLS: Session = {
  * ones in the last digits (measured: a few 1e-6 of a document unit between a live session and the
  * committed fixture). Only a replay of the same events must.
  */
+/**
+ * A session with pages (change `pages-model`): a page is created and gets a Base, it is renamed,
+ * the first page is shown again and a Base moved, two undos (the second makes the other page
+ * current), a redo, a duplicate, a reorder and a deletion. The starting document is a version 1
+ * document, with no page list. The page operations go through the test hook (their controls
+ * belong to `pages-ui`); the gestures are real.
+ */
+const PAGES: Session = {
+	name: 'pages',
+	document: {
+		shapes: [base('A', 100, 100, 416, 400), base('B', 700, 100, 416, 400)],
+		settings: { nonOverlap: true },
+	},
+	async play(page) {
+		await createPage(page)
+		const created = await currentPage(page)
+		await createShape(page, 'baseStronglyAligned', { x: 400, y: 300 })
+		await renamePage(page, created, 'Target')
+		await switchPage(page, 'page-0')
+		await drag(page, { x: 100, y: 300 }, { x: 140, y: 300 })
+		await undo(page)
+		await undo(page)
+		await redo(page)
+		await duplicatePage(page, created)
+		const copy = await currentPage(page)
+		await reorderPage(page, copy, 0)
+		await deletePage(page, created)
+	},
+}
+
 function sameWithin(a: unknown, b: unknown, tolerance: number, path = 'state'): string[] {
 	if (typeof a === 'number' && typeof b === 'number') {
 		return Math.abs(a - b) <= tolerance ? [] : [`${path}: ${a} vs ${b}`]
@@ -511,5 +549,56 @@ test.describe('The zoom controls replay identically', () => {
 		expect(types).toContain('zoomTo')
 		expect(types).not.toContain('setCamera')
 		expect(committed.expected.camera).toMatchObject({ zoom: 1.5 })
+	})
+})
+
+test.describe('Pages replay identically', () => {
+	test('Replay reproduces a session with pages', async ({ page }) => {
+		await verify(page, PAGES)
+		expect((await pageList(page)).pages.map((p) => p.name)).toEqual(['Target copy', 'Page 1'])
+		expect(await currentPage(page)).not.toBe('page-0')
+	})
+
+	test('Replay with pages needs no browser', async () => {
+		const committed = JSON.parse(readFileSync(`${DIR}${PAGES.name}.json`, 'utf8'))
+		const types = (committed.log as { type: string }[]).map((e) => e.type)
+		for (const type of [
+			'createPage',
+			'renamePage',
+			'switchPage',
+			'duplicatePage',
+			'reorderPage',
+			'deletePage',
+		]) {
+			expect(types, type).toContain(type)
+		}
+		// The starting document has no page list; the recorded end holds two pages.
+		expect(committed.document).not.toHaveProperty('pages')
+		expect(committed.expected.document.pages).toHaveLength(2)
+	})
+
+	test('A session recorded before the pages replays unchanged', async ({ page }) => {
+		const before = [
+			'stopped-drag',
+			'full-session',
+			'creation-and-deletion',
+			'unfix-shapes',
+			'post-it-text',
+			'avatars',
+			'selection-clipboard',
+			'zoom-controls',
+		]
+		await openEditor(page)
+		for (const name of before) {
+			const committed = JSON.parse(readFileSync(`${DIR}${name}.json`, 'utf8'))
+			expect(committed.document, name).not.toHaveProperty('pages')
+			expect(committed.expected.document, name).not.toHaveProperty('pages')
+			await page.reload()
+			await page.waitForFunction(() => window.__e2e?.ready === true)
+			await seed(page, committed.document)
+			await page.evaluate((log) => window.__e2e?.replay(log), committed.log)
+			expect(await endState(page), name).toEqual(withDefaults(committed.expected))
+			expect((await pageList(page)).pages, name).toEqual([{ id: 'page-0', name: 'Page 1' }])
+		}
 	})
 })
