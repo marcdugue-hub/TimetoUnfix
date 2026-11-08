@@ -419,7 +419,7 @@ The system SHALL place the shapes of a kind that shows a picture stored as an as
 
 #### Scenario: A card and an image are two kinds of one pipeline
 - **WHEN** the user imports a PNG, adds a card, and saves
-- **THEN** the document holds one image and one card, both name an asset, the archive holds both assets, and the manifest has the format version 1
+- **THEN** the document holds one image and one card, both name an asset, the archive holds both assets, and the manifest has the format version 2
 
 #### Scenario: A deck is one undo step like an import
 - **WHEN** the user adds a deck of cards and imports a PNG, and presses the undo shortcut once

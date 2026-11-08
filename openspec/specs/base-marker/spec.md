@@ -40,7 +40,7 @@ The system SHALL draw a Base whose box is under 96 document units on either side
 
 ### Requirement: The mode is a function of the box and nothing is stored
 
-The system SHALL read the mode of a Base from its box alone and SHALL NOT write it in the document: no field SHALL record it, the document and the file SHALL hold only the position and the size of the shape, and the format version SHALL stay 1. The mode SHALL follow the size whatever changed it — a resize, a composition command or a file — so that a document opened with a Base under the threshold draws a marker, whose box is 64 by 64 once opened (see `document-file`). A copy, a duplicate, a paste, a save and an open SHALL keep a marker as they keep a size, and no command SHALL refuse a marker. The mode SHALL be decided by one rule of the editor, which the drawing, the rules and the legend change that follows read, so that no rule names the kind of the shape.
+The system SHALL read the mode of a Base from its box alone and SHALL NOT write it in the document: no field SHALL record it, the document and the file SHALL hold only the position and the size of the shape, and the format version SHALL NOT change. The mode SHALL follow the size whatever changed it — a resize, a composition command or a file — so that a document opened with a Base under the threshold draws a marker, whose box is 64 by 64 once opened (see `document-file`). A copy, a duplicate, a paste, a save and an open SHALL keep a marker as they keep a size, and no command SHALL refuse a marker. The mode SHALL be decided by one rule of the editor, which the drawing, the rules and the legend change that follows read, so that no rule names the kind of the shape.
 
 #### Scenario: No field records the mode
 - **WHEN** the user shrinks a Base under the threshold and the document is read
@@ -113,6 +113,7 @@ The system SHALL offer, in the toolbar of a Base (see `base-toolbar`), one comma
 #### Scenario: The fill of a marker is chosen with its toolbar
 - **WHEN** a marker is selected and the user presses the fill button then "Medium grey"
 - **THEN** the inside of the ring is filled with `#bfbfbf` and the shape is still a marker
+
 ### Requirement: A marker is always a circle of 64 by 64
 
 The system SHALL give a marker at rest the size of the `marker` part of its definition, 64 by 64 document units (see "The Base toolbar reduces a Base to a marker and enlarges it back"), so that its ring is a circle and never an oval. A box under the threshold of 96 on either side SHALL exist only while a gesture is running (the box shown during a handle drag follows the pointer and MAY be an oval, down to the minimum of the kind, and is not stored) or in a document the page has not yet opened; at the end of a resize (see `shape-resize`), at the end of a composition command (see `selection-composition`) and at the opening of a file (see `document-file`) it SHALL become 64 by 64 around its center. The threshold of 96, the reading of the mode from the box alone, and the Base that holds a shape and cannot go below 96 SHALL be as they are. The snap SHALL write no field and SHALL NOT change the format version.
