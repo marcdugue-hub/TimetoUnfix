@@ -232,6 +232,37 @@ test.describe('The All pages checkbox exports every page, one file each', () => 
 		expect(await readShapes(page)).toHaveLength(1)
 	})
 
+	test('A file of the set that cannot be written is reported', async ({ page }) => {
+		await seed(page, pagesNamed(['A', 'B'], [[crewBar('A1')], [crewBar('B1')]]))
+		await setProperties(page, { title: 'Plan' })
+		// The web host downloads through a blob address: make it fail for the second SVG file only.
+		await page.evaluate(() => {
+			const original = URL.createObjectURL.bind(URL)
+			let svgs = 0
+			URL.createObjectURL = (object: Blob | MediaSource) => {
+				if (object instanceof Blob && object.type === 'image/svg+xml') {
+					svgs += 1
+					if (svgs === 2) throw new Error('no space')
+				}
+				return original(object)
+			}
+		})
+		const before = await readDocument(page)
+		const downloads: string[] = []
+		page.on('download', (d) => downloads.push(d.suggestedFilename()))
+		await openExport(page)
+		// A choice that differs from the start, which a written export would record.
+		await setExportChoices(page, { format: 'svg', background: false })
+		await allPagesCheckbox(page).check()
+		await exportConfirm(page).click()
+		await expect(exportDialog(page)).toBeHidden()
+		await expect(page.getByRole('alert')).toHaveText('Plan-B.svg: The export could not be written.')
+		expect(downloads).toEqual(['Plan-A.svg'])
+		const after = await readDocument(page)
+		expect(after).toEqual(before)
+		expect(after.export).toBeUndefined()
+	})
+
 	test('Exporting all pages records the choices', async ({ page }) => {
 		await seed(page, pagesNamed(['A', 'B'], [[crewBar('A1')], [crewBar('B1')]]))
 		await exportAllPages(page, { format: 'png', scale: 4 }, 2)
