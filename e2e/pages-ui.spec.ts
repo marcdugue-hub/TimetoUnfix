@@ -468,3 +468,21 @@ test.describe('Renaming a page in the list', () => {
 		expect(await selectedIds(page)).toEqual(['A'])
 	})
 })
+
+test.describe('Renaming a page in the list', () => {
+	test('A rename from the list is one undo step', async ({ page }) => {
+		await openPageList(page)
+		await pageRow(page, 'Page 1').locator('.page-row-name').dblclick()
+		await page.keyboard.type('Today')
+		await page.keyboard.press('Enter')
+		await expect(pageControl(page)).toHaveText('Today')
+		await undo(page)
+		expect(await pageNames(page)).toEqual(['Page 1'])
+		await expect(pageControl(page)).toHaveText('Page 1')
+		await expect(pageRow(page, 'Page 1')).toBeVisible()
+		await redo(page)
+		expect(await pageNames(page)).toEqual(['Today'])
+		await expect(pageControl(page)).toHaveText('Today')
+		await expect(pageRow(page, 'Today')).toBeVisible()
+	})
+})
