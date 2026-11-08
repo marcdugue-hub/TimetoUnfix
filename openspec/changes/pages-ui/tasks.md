@@ -43,8 +43,8 @@ Strict TDD (AGENTS.md, Workflow): each "Write the failing test" task ends with t
 
 ## 6. The list (The page list shows every page and a create row)
 
-- [ ] 6.1 Write the failing Playwright tests for `The page list shows every page and a create row`: `› The list shows all the pages and the create row`, `› The row of the current page is checked and highlighted`, `› Escape closes the list`, `› A press outside closes the list`, `› A second press on the control closes the list`, `› Opening the list changes nothing`, `› A long list scrolls inside the window`. Run `npx playwright test e2e/pages-ui.spec.ts --project=chromium -g "The page list shows every page"`; expected failure: the menu `Pages` is not found.
-- [ ] 6.2 Implement the list in `PageControl.tsx` (`role="menu"` named "Pages", `menuitemradio` rows keyed by page id, the "..." buttons rendered but inert, the create row with `ui-badge-plus`, closing rules of design D4, `max-height` and scroll, `data-page-list`). Verify 6.1.
+- [x] 6.1 Write the failing Playwright tests for `The page list shows every page and a create row`: `› The list shows all the pages and the create row`, `› The row of the current page is checked and highlighted`, `› Escape closes the list`, `› A press outside closes the list`, `› A second press on the control closes the list`, `› Opening the list changes nothing`, `› A long list scrolls inside the window`. Run `npx playwright test e2e/pages-ui.spec.ts --project=chromium -g "The page list shows every page"`; expected failure: the menu `Pages` is not found.
+- [x] 6.2 Implement the list in `PageControl.tsx` (`role="menu"` named "Pages", `menuitemradio` rows keyed by page id, the "..." buttons rendered but inert, the create row with `ui-badge-plus`, closing rules of design D4, `max-height` and scroll, `data-page-list`). Verify 6.1.
 
 ## 7. Switching from the list (Choosing a page in the list switches to it)
 
