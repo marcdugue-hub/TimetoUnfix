@@ -5,7 +5,14 @@ import { UiIcon } from '../IconButton'
 import { useTooltip } from '../Tooltip'
 import { ActionsMenu } from './ActionsMenu'
 import { DeletePageDialog } from './DeletePageDialog'
-import { canDelete, dropIndex, dropSlot, type PageAction } from './navigation'
+import {
+	canDelete,
+	canMoveDown,
+	canMoveUp,
+	dropIndex,
+	dropSlot,
+	type PageAction,
+} from './navigation'
 import { RenameField } from './RenameField'
 import { listMaxWidth } from './width'
 
@@ -218,7 +225,13 @@ export function PageControl({
 		if (action === 'rename') setRenaming(id)
 		else if (action === 'duplicate')
 			onDuplicate(id, t('pages.copyName').replace('{name}', page.name))
-		else if (action === 'delete' && canDelete(pages)) {
+		else if (action === 'moveUp' && canMoveUp(pages, id)) {
+			onReorder(id, pages.indexOf(page) - 1)
+			focusAfter.current = id
+		} else if (action === 'moveDown' && canMoveDown(pages, id)) {
+			onReorder(id, pages.indexOf(page) + 1)
+			focusAfter.current = id
+		} else if (action === 'delete' && canDelete(pages)) {
 			if (holdsShapes(id)) setConfirming(id)
 			else {
 				onDelete(id)
