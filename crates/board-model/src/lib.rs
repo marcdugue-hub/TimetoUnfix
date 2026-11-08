@@ -368,6 +368,39 @@ pub struct Meta {
     pub title: Option<String>,
 }
 
+/// Stable identifier of a page.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(transparent)]
+pub struct PageId(pub String);
+
+impl PageId {
+    pub fn new(id: &str) -> Self {
+        Self(id.to_owned())
+    }
+}
+
+/// A page of a document.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct Page {
+    pub id: PageId,
+    pub name: String,
+    #[serde(default)]
+    pub shapes: Vec<Shape>,
+    #[serde(default)]
+    pub groups: Vec<Group>,
+}
+
+pub fn default_page_name(_position: usize) -> String {
+    todo!()
+}
+
+pub fn default_pages() -> Vec<Page> {
+    todo!()
+}
+
 /// The document: shapes in paint order (first is drawn first, so it is at the back).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(Tsify))]
@@ -411,6 +444,12 @@ pub struct Document {
     )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub export: Option<ExportSettings>,
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub pages: Vec<Page>,
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub current_page: usize,
     /// Written to and read from the manifest of the file, never the document JSON.
     #[serde(skip)]
     pub meta: Meta,
@@ -496,6 +535,26 @@ impl Document {
 
     pub fn find_mut(&mut self, id: &ShapeId) -> Option<&mut Shape> {
         self.shapes.iter_mut().find(|s| &s.id == id)
+    }
+
+    pub fn switch_to(&mut self, _index: usize) {
+        todo!()
+    }
+
+    pub fn holds_id(&self, _id: &str) -> bool {
+        todo!()
+    }
+
+    pub fn pages_view(&self) -> Vec<Page> {
+        todo!()
+    }
+
+    pub fn all_shapes(&self) -> impl Iterator<Item = &Shape> {
+        std::iter::empty()
+    }
+
+    pub fn page_invariants(&self) -> Result<(), String> {
+        todo!()
     }
 
     /// The three properties of the dialog, read from their two homes (design D1).
