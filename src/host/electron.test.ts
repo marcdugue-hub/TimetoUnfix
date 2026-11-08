@@ -9,7 +9,10 @@ function fakeApi(overrides: Partial<TtufxApi> = {}): TtufxApi {
 		openImages: vi.fn(async () => [{ name: 'a.png', bytes: new Uint8Array([1]) }]),
 		saveFile: vi.fn(async (file) => ({ name: file.name })),
 		saveExport: vi.fn(async (file) => ({ name: file.name })),
-		saveExports: vi.fn(async (files) => ({ written: files.map((f) => f.name), failed: null })),
+		saveExports: vi.fn(async (files: { name: string }[]) => ({
+			written: files.map((f) => f.name),
+			failed: null,
+		})),
 		openInNewWindow: vi.fn(async () => 'opened' as const),
 		newWindow: vi.fn(async () => 'opened' as const),
 		initialFile: vi.fn(async () => FILE),
