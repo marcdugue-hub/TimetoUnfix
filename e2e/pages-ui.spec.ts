@@ -1,6 +1,25 @@
 import type { Locator } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import { openEditor, pageControl, pagesNamed, readCamera, seed, wheel } from './helpers'
+import {
+	base,
+	click,
+	openEditor,
+	openPageList,
+	pageControl,
+	pageCreateRow,
+	pageLine,
+	pageListMenu,
+	pageListNames,
+	pageRow,
+	pagesNamed,
+	readCamera,
+	readDocument,
+	readHistory,
+	seed,
+	selectedIds,
+	switchPage,
+	wheel,
+} from './helpers'
 
 /**
  * Spec `pages`, the controls of the pages (change `pages-ui`): the page control at the top left of
@@ -88,5 +107,97 @@ test.describe('The page control shows the current page', () => {
 			}
 		}
 		expect(reached).toBe('page-control')
+	})
+})
+
+/** A point of the empty board, far from the control, its list and the shapes of the tests. */
+const EMPTY = { x: 1100, y: 640 }
+
+test.describe('The page list shows every page and a create row', () => {
+	test('The list shows all the pages and the create row', async ({ page }) => {
+		await seed(page, pagesNamed(['Today', 'Target', 'Detail']))
+		await pageControl(page).click()
+		const list = page.getByRole('menu', { name: 'Pages' })
+		await expect(list).toBeVisible()
+		await expect(pageControl(page)).toHaveAttribute('aria-expanded', 'true')
+		expect(await pageListNames(page)).toEqual(['Today', 'Target', 'Detail'])
+		for (const name of ['Today', 'Target', 'Detail']) {
+			await expect(pageLine(page, name).getByTestId('page-actions')).toBeVisible()
+		}
+		// The create row is the last row of the list.
+		const rows = await list
+			.locator('[role="menuitemradio"], [data-testid="page-create"]')
+			.evaluateAll((nodes) => nodes.map((n) => n.textContent?.trim() ?? ''))
+		expect(rows).toEqual(['Today', 'Target', 'Detail', 'Create a new page'])
+		await expect(pageCreateRow(page)).toHaveAccessibleName('Create a new page')
+		await expect(pageCreateRow(page).locator('svg')).toHaveCount(1)
+	})
+
+	test('The row of the current page is checked and highlighted', async ({ page }) => {
+		await seed(page, pagesNamed(['Today', 'Target', 'Detail']))
+		await switchPage(page, 'p2')
+		await openPageList(page)
+		await expect(pageRow(page, 'Target')).toHaveAttribute('aria-checked', 'true')
+		await expect(pageRow(page, 'Today')).toHaveAttribute('aria-checked', 'false')
+		await expect(pageRow(page, 'Detail')).toHaveAttribute('aria-checked', 'false')
+		const background = (name: string) =>
+			pageLine(page, name).evaluate((el) => getComputedStyle(el).backgroundColor)
+		const current = await background('Target')
+		expect(current).not.toBe(await background('Today'))
+		expect(current).not.toBe(await background('Detail'))
+	})
+
+	test('Escape closes the list', async ({ page }) => {
+		await openPageList(page)
+		await page.keyboard.press('Escape')
+		await expect(pageListMenu(page)).toBeHidden()
+		await expect(pageControl(page)).toHaveAttribute('aria-expanded', 'false')
+		await expect(pageControl(page)).toBeFocused()
+	})
+
+	test('A press outside closes the list', async ({ page }) => {
+		await openPageList(page)
+		await page.mouse.click(EMPTY.x, EMPTY.y)
+		await expect(pageListMenu(page)).toBeHidden()
+		await expect(pageControl(page)).toHaveAttribute('aria-expanded', 'false')
+	})
+
+	test('A second press on the control closes the list', async ({ page }) => {
+		await openPageList(page)
+		await pageControl(page).click()
+		await expect(pageListMenu(page)).toBeHidden()
+		await expect(pageControl(page)).toHaveAttribute('aria-expanded', 'false')
+	})
+
+	test('Opening the list changes nothing', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 300, 300)], nextId: 1 })
+		await click(page, { x: 400, y: 400 })
+		expect(await selectedIds(page)).toEqual(['A'])
+		const document = await readDocument(page)
+		const camera = await readCamera(page)
+		const history = await readHistory(page)
+		await openPageList(page)
+		await page.keyboard.press('Escape')
+		await expect(pageListMenu(page)).toBeHidden()
+		expect(await selectedIds(page)).toEqual(['A'])
+		expect(await readDocument(page)).toEqual(document)
+		expect(await readCamera(page)).toEqual(camera)
+		expect(await readHistory(page)).toEqual(history)
+	})
+
+	test('A long list scrolls inside the window', async ({ page }) => {
+		await page.setViewportSize({ width: 1280, height: 480 })
+		await seed(page, pagesNamed(Array.from({ length: 20 }, (_, i) => `Page ${i + 1}`)))
+		await openPageList(page)
+		const list = pageListMenu(page)
+		const box = await boxOf(list)
+		expect(box.y).toBeGreaterThanOrEqual(0)
+		expect(box.y + box.height).toBeLessThanOrEqual(480)
+		await expect(pageCreateRow(page)).not.toBeInViewport()
+		await list.hover()
+		await page.mouse.wheel(0, 2000)
+		await expect(pageCreateRow(page)).toBeInViewport()
+		const row = await boxOf(pageCreateRow(page))
+		expect(row.y + row.height).toBeLessThanOrEqual(box.y + box.height + 1)
 	})
 })
