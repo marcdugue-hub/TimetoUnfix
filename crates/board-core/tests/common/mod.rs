@@ -369,3 +369,12 @@ pub fn three_pages() -> Editor {
         7,
     )
 }
+
+/// Moves the page `id` to the position `index`.
+pub fn reorder_page(e: &mut Editor, id: &str, index: usize) -> board_core::Delta {
+    e.handle(Input::ReorderPage {
+        id: id.to_owned(),
+        index,
+        t: 0.0,
+    })
+}

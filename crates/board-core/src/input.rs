@@ -438,4 +438,7 @@ pub enum Input {
     /// during a gesture or with a text open.
     #[serde(rename_all = "camelCase")]
     RenamePage { id: String, name: String, t: f64 },
+    /// Stub.
+    #[serde(rename_all = "camelCase")]
+    ReorderPage { id: String, index: usize, t: f64 },
 }
