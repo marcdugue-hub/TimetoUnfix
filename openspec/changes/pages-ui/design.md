@@ -34,7 +34,7 @@ Why: it is "at the top left of the board, next to where a document title would b
 
 Alternatives: in the top bar after the File group (rejected above); at the bottom left of the board like tldraw's older page tabs (rejected: the owner's reference is the top-left control).
 
-The keyboard path: the control is rendered right after the top bar in the DOM, before the board area's own content, so Tab goes from the settings button to the control (spec scenario "The control follows the keyboard path").
+The keyboard path: the control is rendered right after the top bar in the DOM, before the board area's own content, so Tab goes from the Display group to the control (spec scenario "The control follows the keyboard path"). The settings button of the Display group unfolds its panel on keyboard focus (`icon-toolbar`, "Keyboard focus unfolds the panel"), so the Tab after the button reaches the first switch of the panel, not the control: the control comes after the last switch. The scenario first said "Tab from the settings button reaches the control", which contradicts `icon-toolbar`; it was corrected during apply to the next stop after the Display group (to check by the owner).
 
 ### D2. Module layout and layering
 

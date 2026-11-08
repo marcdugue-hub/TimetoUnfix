@@ -2,7 +2,7 @@
 
 ### Requirement: The page control shows the current page
 
-The system SHALL show a page control at the top left of the board: in the area of the board, under the top bar and to the right of the palette, overlapping neither, drawn over the board and not moved by a pan or a zoom. The control SHALL be one button that shows the name of the current page followed by a chevron pictogram from the open-license set of `assets/pictos/`, with `aria-haspopup="menu"`, `aria-expanded` set to `false` while the page list is closed and `true` while it is open, an accessible name "Page: <name>" in English and "Page : <name>" in French (see `i18n`), and a tooltip that shows the full name of the current page when the pointer rests on the control or when it has the keyboard focus. The control SHALL show at all times the name of the current page as the document holds it: after a switch, a creation, a duplication, a rename, a deletion, a reorder, an undo, a redo, a New and an Open. In the keyboard path it SHALL come right after the settings button of the Display group (see `icon-toolbar`). Pressing the control SHALL open the page list (see "The page list shows every page and a create row") and pressing it while the list is open SHALL close it. The control SHALL change nothing in the document, the selection, the camera, the armed tool or the history. Like every control of the page, a press on it ends a shape that is open for editing (see `rich-text`).
+The system SHALL show a page control at the top left of the board: in the area of the board, under the top bar and to the right of the palette, overlapping neither, drawn over the board and not moved by a pan or a zoom. The control SHALL be one button that shows the name of the current page followed by a chevron pictogram from the open-license set of `assets/pictos/`, with `aria-haspopup="menu"`, `aria-expanded` set to `false` while the page list is closed and `true` while it is open, an accessible name "Page: <name>" in English and "Page : <name>" in French (see `i18n`), and a tooltip that shows the full name of the current page when the pointer rests on the control or when it has the keyboard focus. The control SHALL show at all times the name of the current page as the document holds it: after a switch, a creation, a duplication, a rename, a deletion, a reorder, an undo, a redo, a New and an Open. In the keyboard path it SHALL come right after the Display group: after its settings button and the switches of the settings panel, which the keyboard focus on that button unfolds (see `icon-toolbar`). Pressing the control SHALL open the page list (see "The page list shows every page and a create row") and pressing it while the list is open SHALL close it. The control SHALL change nothing in the document, the selection, the camera, the armed tool or the history. Like every control of the page, a press on it ends a shape that is open for editing (see `rich-text`).
 
 #### Scenario: The control shows the name of the current page
 - **WHEN** the board is opened on a new document
@@ -25,8 +25,8 @@ The system SHALL show a page control at the top left of the board: in the area o
 - **THEN** a tooltip shows "Target"
 
 #### Scenario: The control follows the keyboard path
-- **WHEN** the focus is on the settings button of the Display group and the user presses Tab
-- **THEN** the focus is on the page control
+- **WHEN** the focus is on the settings button of the Display group, which unfolds its panel, and the user presses Tab until the focus leaves the Display group
+- **THEN** the focus is on the page control, the first control it reaches after the last switch of the panel
 
 ### Requirement: The page list shows every page and a create row
 
