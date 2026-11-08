@@ -1,7 +1,7 @@
 //! WebAssembly binding of `board-core`. It exposes the core and nothing else: the page forwards
 //! raw input and draws the deltas it gets back.
 
-mod file;
+pub mod file;
 
 use board_core::{
     Camera, Definitions, Delta, Document, DocumentProperties, Editor, ExportSettings, Fragment,
