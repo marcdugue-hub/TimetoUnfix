@@ -3281,7 +3281,8 @@ test.describe('An undo or a redo of a step of another page makes that page curre
 	})
 
 	test('The camera of that page is given back', async ({ page }) => {
-		await wheel(page, { x: 300, y: 300 }, { y: -100 }, { ctrl: true })
+		// The zoom is about the outline of A, which stays under the pointer for the drag.
+		await wheel(page, A_OUTLINE, { y: -100 }, { ctrl: true })
 		const zoomed = await readCamera(page)
 		await drag(page, A_OUTLINE, { x: 130, y: 200 })
 		await switchPage(page, 'p2')
