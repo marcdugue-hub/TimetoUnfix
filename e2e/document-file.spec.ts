@@ -2995,12 +2995,12 @@ test.describe('The pages of the document travel in the file', () => {
 				[base('A', 100, 100)],
 				[
 					{ id: 'p2', name: 'Page 2', shapes: [] },
-					{ id: 'p3', name: 'Page 3', shapes: [bar('D', undefined, 600, 900, 300, 44)] },
+					{ id: 'p3', name: 'Page 3', shapes: [bar('D', undefined, 600, 400, 300, 44)] },
 				],
 			),
 		)
 		await switchPage(page, 'p3')
-		await click(page, { x: 750, y: 922 })
+		await click(page, { x: 750, y: 422 })
 		await wheel(page, { x: 300, y: 300 }, { y: -100 }, { ctrl: true })
 		const saved = await saveFile(page)
 		const opened = await openFile(page, saved.bytes, saved.name)

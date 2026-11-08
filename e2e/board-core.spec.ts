@@ -7,6 +7,7 @@ import {
 	buildTtufxV2,
 	currentPage,
 	drag,
+	drawnOrder,
 	eventLog,
 	expectDrawnAsDocument,
 	moveTo,
@@ -206,7 +207,7 @@ test.describe('The page draws the current page only', () => {
 	test('Only the shapes of the current page are drawn', async ({ page }) => {
 		await seed(page, SPLIT)
 		await switchPage(page, 'p2')
-		await expect(page.locator('[data-testid^="shape-"]')).toHaveCount(2)
+		expect(await drawnOrder(page)).toEqual(['b1', 'b2'])
 		await expectDrawnAsDocument(page)
 	})
 
@@ -215,15 +216,15 @@ test.describe('The page draws the current page only', () => {
 		await drag(page, { x: 150, y: 22 }, { x: 250, y: 60 })
 		await expectDrawnAsDocument(page)
 		await switchPage(page, 'p2')
-		await expect(page.locator('[data-testid^="shape-"]')).toHaveCount(2)
+		expect(await drawnOrder(page)).toEqual(['b1', 'b2'])
 		await expectDrawnAsDocument(page)
 		await switchPage(page, 'page-0')
-		await expect(page.locator('[data-testid^="shape-"]')).toHaveCount(3)
+		expect(await drawnOrder(page)).toEqual(['a1', 'a2', 'a3'])
 		await expectDrawnAsDocument(page)
 		await switchPage(page, 'p2')
 		await undo(page)
 		expect(await currentPage(page)).toBe('page-0')
-		await expect(page.locator('[data-testid^="shape-"]')).toHaveCount(3)
+		expect(await drawnOrder(page)).toEqual(['a1', 'a2', 'a3'])
 		await expectDrawnAsDocument(page)
 		await redo(page)
 		await expectDrawnAsDocument(page)

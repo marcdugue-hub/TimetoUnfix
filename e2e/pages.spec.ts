@@ -12,6 +12,7 @@ import {
 	currentPage,
 	deletePage,
 	drag,
+	drawnOrder,
 	duplicatePage,
 	exportAs,
 	fillProperties,
@@ -62,12 +63,15 @@ const TWO = paged(
 	[{ id: 'p2', name: 'Page 2', shapes: [bar('C', undefined, 600, 600, 300, 44)] }],
 )
 
-/** Three pages: `A` on the first, `C` on the second (`p2`), `D` on the third (`p3`). */
+/**
+ * Three pages: `A` on the first, `C` on the second (`p2`), `D` on the third (`p3`), each within
+ * the visible board at the default camera.
+ */
 const THREE = paged(
 	[base('A', 100, 100)],
 	[
 		{ id: 'p2', name: 'Page 2', shapes: [bar('C', undefined, 600, 600, 300, 44)] },
-		{ id: 'p3', name: 'Page 3', shapes: [bar('D', undefined, 600, 900, 300, 44)] },
+		{ id: 'p3', name: 'Page 3', shapes: [bar('D', undefined, 600, 400, 300, 44)] },
 	],
 )
 
@@ -273,7 +277,7 @@ test.describe('Deleting a page', () => {
 	test('Deleting another page keeps the current page', async ({ page }) => {
 		await seed(page, THREE)
 		await switchPage(page, 'p3')
-		await click(page, { x: 750, y: 922 })
+		await click(page, { x: 750, y: 422 })
 		await wheel(page, { x: 300, y: 300 }, { x: 0, y: 80 })
 		const camera = await readCamera(page)
 		await deletePage(page, 'page-0')
@@ -524,7 +528,7 @@ test.describe('Each page remembers its camera and its selection', () => {
 	test('Opening a file starts on the first page', async ({ page }) => {
 		await seed(page, THREE)
 		await switchPage(page, 'p3')
-		await click(page, { x: 750, y: 922 })
+		await click(page, { x: 750, y: 422 })
 		await wheel(page, { x: 300, y: 300 }, { y: -100 }, { ctrl: true })
 		const saved = await saveFile(page)
 		const opened = await openFile(page, saved.bytes, saved.name)
@@ -676,7 +680,7 @@ test.describe('The board draws the current page and the export takes it', () => 
 			),
 		)
 		await switchPage(page, 'p2')
-		await expect(page.locator('[data-testid^="shape-"]')).toHaveCount(1)
+		expect(await drawnOrder(page)).toEqual(['b1'])
 		await expect(page.getByTestId('shape-b1')).toBeVisible()
 	})
 
@@ -693,7 +697,7 @@ test.describe('The board draws the current page and the export takes it', () => 
 			),
 		)
 		await switchPage(page, 'p2')
-		await expect(page.locator('[data-testid^="shape-"]')).toHaveCount(1)
+		expect(await drawnOrder(page)).toEqual(['b1'])
 		const box = await page
 			.getByTestId('shape-b1')
 			.locator('[data-part="body"], [data-part="line"]')
