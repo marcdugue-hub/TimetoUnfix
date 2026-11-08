@@ -339,3 +339,33 @@ pub fn page_names(e: &Editor) -> Vec<String> {
 pub fn page_list(e: &Editor) -> Vec<String> {
     e.document().pages.iter().map(|p| p.id.0.clone()).collect()
 }
+
+/// Renames the page `id`.
+pub fn rename_page(e: &mut Editor, id: &str, name: &str) -> board_core::Delta {
+    e.handle(Input::RenamePage {
+        id: id.to_owned(),
+        name: name.to_owned(),
+        t: 0.0,
+    })
+}
+
+/// A document of three pages "Page 1" (`page-0`, current, the Base `A`), "Page 2" (`page-5`,
+/// the Crew bar `C`) and "Page 3" (`page-6`, the Crew bar `D`). The counter is at 7.
+pub fn three_pages() -> Editor {
+    paged_editor(
+        vec![shape("A", "base", None, (100.0, 100.0, 300.0, 300.0))],
+        vec![
+            page(
+                "page-5",
+                "Page 2",
+                vec![shape("C", "crewBar", None, (600.0, 600.0, 300.0, 44.0))],
+            ),
+            page(
+                "page-6",
+                "Page 3",
+                vec![shape("D", "crewBar", None, (600.0, 900.0, 300.0, 44.0))],
+            ),
+        ],
+        7,
+    )
+}

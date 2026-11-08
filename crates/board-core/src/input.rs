@@ -433,4 +433,7 @@ pub enum Input {
         name: Option<String>,
         t: f64,
     },
+    /// Stub.
+    #[serde(rename_all = "camelCase")]
+    RenamePage { id: String, name: String, t: f64 },
 }
