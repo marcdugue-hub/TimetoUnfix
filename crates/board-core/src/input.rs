@@ -424,4 +424,11 @@ pub enum Input {
     /// gesture, with a text open, for an unknown page and for the current page.
     #[serde(rename_all = "camelCase")]
     SwitchPage { id: String, t: f64 },
+    /// Stub.
+    #[serde(rename_all = "camelCase")]
+    CreatePage {
+        #[serde(default)]
+        name: Option<String>,
+        t: f64,
+    },
 }

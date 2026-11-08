@@ -321,3 +321,21 @@ pub fn two_pages() -> Editor {
         6,
     )
 }
+
+/// Creates a page, with the name given or none.
+pub fn create_page(e: &mut Editor, name: Option<&str>) -> board_core::Delta {
+    e.handle(Input::CreatePage {
+        name: name.map(str::to_owned),
+        t: 0.0,
+    })
+}
+
+/// The names of the pages, in order.
+pub fn page_names(e: &Editor) -> Vec<String> {
+    e.document().pages.iter().map(|p| p.name.clone()).collect()
+}
+
+/// The ids of the pages, in order.
+pub fn page_list(e: &Editor) -> Vec<String> {
+    e.document().pages.iter().map(|p| p.id.0.clone()).collect()
+}
