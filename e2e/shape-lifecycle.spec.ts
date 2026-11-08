@@ -5,8 +5,11 @@ import {
 	avatar,
 	bar,
 	base,
+	buildTtufxV2,
 	click,
 	createShape,
+	currentPage,
+	deletePage,
 	drag,
 	dragShapeBy,
 	eventLog,
@@ -18,7 +21,11 @@ import {
 	makeTurf,
 	moveTo,
 	openEditor,
+	openFile,
 	outlineOf,
+	paged,
+	pageShapes,
+	postIt,
 	press,
 	pressBehaviorSwitch,
 	pressEscape,
@@ -32,6 +39,7 @@ import {
 	seed,
 	selectedIds,
 	setCamera,
+	switchPage,
 	turf,
 	undo,
 	WORLD,
@@ -785,5 +793,108 @@ test.describe('The membership of a marker', () => {
 		await click(page, { x: 248, y: 248 })
 		const made = (await readShapes(page)).find((s) => s.kind === 'crewBar')
 		expect(made?.parent).toBe('M')
+	})
+})
+
+test.describe('Shapes are created, contained and deleted on the current page', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	test('A shape created on a page is on that page', async ({ page }) => {
+		await seed(page, paged([], [{ id: 'p2', name: 'Page 2', shapes: [] }]))
+		await switchPage(page, 'p2')
+		await createShape(page, 'baseStronglyAligned', { x: 300, y: 300 })
+		expect(await kindsInOrder(page)).toEqual(['baseStronglyAligned'])
+		expect(await pageShapes(page, 'page-0')).toEqual([])
+	})
+
+	test('A shape created over a Base of another page has no parent', async ({ page }) => {
+		await seed(page, paged([base('A', 100, 100)], [{ id: 'p2', name: 'Page 2', shapes: [] }]))
+		await switchPage(page, 'p2')
+		await createShape(page, 'crewBar', { x: 200, y: 200 })
+		expect((await readShapes(page))[0]?.parent ?? null).toBeNull()
+	})
+
+	test('Deleting a Base deletes the members of its page only', async ({ page }) => {
+		await seed(
+			page,
+			paged(
+				[base('A', 100, 100), bar('m', 'A', 150, 180, 100, 40)],
+				[{ id: 'p2', name: 'Page 2', shapes: [bar('n', undefined, 150, 180, 100, 40)] }],
+			),
+		)
+		await click(page, { x: 110, y: 200 })
+		expect(await selectedIds(page)).toEqual(['A'])
+		await page.keyboard.press('Delete')
+		expect(await readShapes(page)).toEqual([])
+		expect((await pageShapes(page, 'p2')).map((s) => s.id)).toEqual(['n'])
+	})
+
+	test('A new shape is on top of its page', async ({ page }) => {
+		await seed(
+			page,
+			paged(
+				[postIt('top', 900, 900)],
+				[
+					{
+						id: 'p2',
+						name: 'Page 2',
+						shapes: [bar('b1', undefined, 0, 0, 300, 44), postIt('b2', 0, 200)],
+					},
+				],
+			),
+		)
+		await switchPage(page, 'p2')
+		await createShape(page, 'postIt', { x: 900, y: 600 })
+		await page.keyboard.press('Escape')
+		const shapes = await readShapes(page)
+		expect(shapes).toHaveLength(3)
+		expect(shapes[2]?.kind).toBe('postIt')
+		expect(shapes[2]?.id).not.toBe('top')
+	})
+})
+
+test.describe('Shape ids are unique across the pages', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	test('A shape created on another page has a fresh id', async ({ page }) => {
+		await seed(
+			page,
+			paged(
+				[{ id: 'base-3', kind: 'baseStronglyAligned', x: 0, y: 0, w: 416, h: 400 }],
+				[{ id: 'p2', name: 'Page 2', shapes: [] }],
+				{ nextId: 3 },
+			),
+		)
+		await switchPage(page, 'p2')
+		await createShape(page, 'baseStronglyAligned', { x: 300, y: 300 })
+		expect((await readShapes(page))[0]?.id).not.toBe('base-3')
+	})
+
+	test('A loaded id on another page never collides', async ({ page }) => {
+		const file = buildTtufxV2(
+			[
+				{ id: 'p1', name: 'Page 1', shapes: [] },
+				{ id: 'p2', name: 'Page 2', shapes: [base('crewBar-1', 0, 0, 416, 400)] },
+			],
+			{ nextId: 1 },
+		)
+		const opened = await openFile(page, file)
+		expect(await currentPage(opened)).toBe('p1')
+		await createShape(opened, 'crewBar', { x: 400, y: 300 })
+		expect((await readShapes(opened))[0]?.id).not.toBe('crewBar-1')
+	})
+
+	test('A deleted page frees no id', async ({ page }) => {
+		await seed(page, paged([], [{ id: 'p2', name: 'Page 2', shapes: [] }]))
+		await switchPage(page, 'p2')
+		await createShape(page, 'baseStronglyAligned', { x: 300, y: 300 })
+		const first = (await readShapes(page))[0]?.id
+		await deletePage(page, 'p2')
+		await createShape(page, 'baseStronglyAligned', { x: 300, y: 300 })
+		expect((await readShapes(page))[0]?.id).not.toBe(first)
 	})
 })
