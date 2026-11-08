@@ -49,6 +49,9 @@ export interface MenuLabels {
 	view: string
 	/** The Language submenu of the View menu; the two languages themselves are named in their own words. */
 	language: string
+	/** The two entries of the View menu that change the page (change `pages-ui`). */
+	previousPage: string
+	nextPage: string
 	toggleDevTools: string
 	window: string
 	minimize: string
@@ -95,6 +98,8 @@ export const LABELS: Record<'en' | 'fr', MenuLabels> = {
 		ungroup: 'Ungroup',
 		view: 'View',
 		language: 'Language',
+		previousPage: 'Previous page',
+		nextPage: 'Next page',
 		toggleDevTools: 'Toggle Developer Tools',
 		window: 'Window',
 		minimize: 'Minimize',
@@ -139,6 +144,8 @@ export const LABELS: Record<'en' | 'fr', MenuLabels> = {
 		ungroup: 'Dégrouper',
 		view: 'Affichage',
 		language: 'Langue',
+		previousPage: 'Page précédente',
+		nextPage: 'Page suivante',
 		toggleDevTools: 'Outils de développement',
 		window: 'Fenêtre',
 		minimize: 'Réduire',
