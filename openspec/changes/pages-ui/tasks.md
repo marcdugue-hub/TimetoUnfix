@@ -53,8 +53,8 @@ Strict TDD (AGENTS.md, Workflow): each "Write the failing test" task ends with t
 
 ## 8. Creating from the list (Creating a page from the list)
 
-- [ ] 8.1 Write the failing Playwright test `Creating a page from the list › Creating a page adds it and switches to it`. Run `npx playwright test e2e/pages-ui.spec.ts --project=chromium -g "Creating a page adds it"`; expected failure: the document still holds one page.
-- [ ] 8.2 Implement the create row: `gateway.createPage()` with no name, the focus kept on the create row. Verify 8.1.
+- [x] 8.1 Write the failing Playwright test `Creating a page from the list › Creating a page adds it and switches to it`. Run `npx playwright test e2e/pages-ui.spec.ts --project=chromium -g "Creating a page adds it"`; expected failure: the document still holds one page.
+- [x] 8.2 Implement the create row: `gateway.createPage()` with no name, the focus kept on the create row. Verify 8.1.
 - [ ] 8.3 Undo and redo: write the failing tests `Creating a page from the list › Creating a page from the list is one undo step` and `The page control shows the current page › The control follows an undo` (undo and redo shortcuts). Run `npx playwright test e2e/pages-ui.spec.ts --project=chromium -g "Creating a page from the list is one undo step|The control follows an undo"`; expected failure: if they already pass because the core step and the published state exist, say so in the commit, keep them as guards, and record "nothing to implement"; otherwise an assertion on the page list or the control name.
 - [ ] 8.4 Implement only what 8.3 still needs (the control re-rendering from an undo delta). Verify 8.3.
 

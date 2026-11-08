@@ -389,6 +389,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					pages={pages}
 					currentPage={currentPage}
 					onSwitch={(id) => gateway.current?.switchPage(id)}
+					onCreate={() => gateway.current?.createPage()}
 				/>
 				<svg
 					ref={svgRef}
