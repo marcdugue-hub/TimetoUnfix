@@ -4,9 +4,9 @@ Strict TDD (AGENTS.md, Workflow): each "Write the failing test" task ends with t
 
 ## 0. A version 2 file with shapes outside its pages is refused (spec `document-file`, design D13, owner 2026-11-08)
 
-- [ ] 0.1 Write the failing `cargo test -p board-file` tests in `crates/board-file/tests/pages.rs`: `Files that are refused › A version 2 document with shapes outside its pages is refused` (a valid list of pages plus a top-level `shapes` holding a Base, and plus an empty top-level `shapes`) and `› A version 2 document with groups outside its pages is refused`; a version 1 file still opens (existing tests). Run `cargo test -p board-file --test pages outside_its_pages`; expected failure: `Ok(..)` instead of `Err(InvalidFile)`.
-- [ ] 0.2 Write the failing Playwright tests in `e2e/document-file.spec.ts`, `Files that are refused (pages)`: the two scenarios through the real Open chooser (`openFileRefused`, the alert "not a valid document", no window, the session unchanged). Run `npx playwright test e2e/document-file.spec.ts --project=chromium -g "outside its pages"`; expected failure: a window opens (the file is read).
-- [ ] 0.3 Implement the refusal in `read_version_2` of `crates/board-file/src/lib.rs`. Verify 0.1, 0.2 and `cargo test -p board-file`.
+- [x] 0.1 Write the failing `cargo test -p board-file` tests in `crates/board-file/tests/pages.rs`: `Files that are refused › A version 2 document with shapes outside its pages is refused` (a valid list of pages plus a top-level `shapes` holding a Base, and plus an empty top-level `shapes`) and `› A version 2 document with groups outside its pages is refused`; a version 1 file still opens (existing tests). Run `cargo test -p board-file --test pages outside_its_pages`; expected failure: `Ok(..)` instead of `Err(InvalidFile)`.
+- [x] 0.2 Write the failing Playwright tests in `e2e/document-file.spec.ts`, `Files that are refused (pages)`: the two scenarios through the real Open chooser (`openFileRefused`, the alert "not a valid document", no window, the session unchanged). Run `npx playwright test e2e/document-file.spec.ts --project=chromium -g "outside its pages"`; expected failure: a window opens (the file is read).
+- [x] 0.3 Implement the refusal in `read_version_2` of `crates/board-file/src/lib.rs`. Verify 0.1, 0.2 and `cargo test -p board-file`.
 
 ## 1. Pure helpers of the list (design D2, D4, D5, D6, D10)
 
