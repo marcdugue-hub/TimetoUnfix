@@ -5,7 +5,7 @@ import { UiIcon } from '../IconButton'
 import { useTooltip } from '../Tooltip'
 import { ActionsMenu } from './ActionsMenu'
 import { DeletePageDialog } from './DeletePageDialog'
-import { canDelete, type PageAction } from './navigation'
+import { canDelete, dropIndex, dropSlot, type PageAction } from './navigation'
 import { RenameField } from './RenameField'
 import { listMaxWidth } from './width'
 
@@ -25,6 +25,21 @@ interface Props {
 	onDelete: (id: string) => void
 	/** Does a page hold any shape? A page that does asks for a confirmation before it is deleted. */
 	holdsShapes: (id: string) => boolean
+	/** Moves a page to an index of the list (one undo step). */
+	onReorder: (id: string, index: number) => void
+}
+
+/** The distance a pressed row must move vertically before it is dragged, in pixels. */
+const DRAG_THRESHOLD = 4
+
+/** A press on a page row that may become a drag (design D5). */
+interface Drag {
+	id: string
+	from: number
+	startY: number
+	pointerId: number
+	phase: 'pressed' | 'dragging' | 'cancelled'
+	slot: number
 }
 
 /** The token of `focusAfter` that names the row of the current page, whichever it is then. */
@@ -58,6 +73,7 @@ export function PageControl({
 	onDuplicate,
 	onDelete,
 	holdsShapes,
+	onReorder,
 }: Props) {
 	const name = pages.find((p) => p.id === currentPage)?.name ?? ''
 	const { handlers, tooltip } = useTooltip(name)
@@ -77,6 +93,39 @@ export function PageControl({
 	// The page being renamed, and its field: a press outside validates it before the list closes.
 	const [renaming, setRenaming] = useState<string | null>(null)
 	const renameField = useRef<HTMLInputElement>(null)
+
+	// The drag of a row: the press in a ref, what the list shows (the dragged row, the drop slot) in
+	// state. A drag that started swallows the click that follows, so that it never switches page.
+	const drag = useRef<Drag | null>(null)
+	const [dragShown, setDragShown] = useState<{ id: string; slot: number } | null>(null)
+	const swallowClick = useRef(false)
+	const list = useRef<HTMLDivElement>(null)
+
+	/** Ends a drag: the row goes back to its place, and the click that follows does nothing. */
+	const endDrag = (cancelled: boolean) => {
+		const current = drag.current
+		if (!current) return
+		if (current.phase !== 'pressed') {
+			swallowClick.current = true
+			window.setTimeout(() => {
+				swallowClick.current = false
+			}, 0)
+		}
+		if (cancelled && current.phase === 'dragging') {
+			drag.current = { ...current, phase: 'cancelled' }
+			rows.current.get(current.id)?.releasePointerCapture?.(current.pointerId)
+		} else drag.current = null
+		setDragShown(null)
+	}
+
+	/** The slot between the rows that a pointer at `y` designates (client coordinates). */
+	const slotAt = (y: number) => {
+		const lines = list.current?.querySelectorAll('[data-testid="page-line"]') ?? []
+		return dropSlot(
+			y,
+			[...lines].map((line) => line.getBoundingClientRect()),
+		)
+	}
 
 	// The page whose deletion waits for a confirmation.
 	const [confirming, setConfirming] = useState<string | null>(null)
@@ -194,7 +243,11 @@ export function PageControl({
 				if (e.key !== 'Escape' || !open) return
 				e.preventDefault()
 				e.stopPropagation()
-				// Escape closes the menu of actions first, then the list.
+				// Escape cancels a drag first, then closes the menu of actions, then the list.
+				if (drag.current?.phase === 'dragging') {
+					endDrag(true)
+					return
+				}
 				if (actionsFor) closeActions(true)
 				else close(true)
 			}}
@@ -231,17 +284,26 @@ export function PageControl({
 						id={listId}
 						role="menu"
 						aria-label={t('pages.list')}
+						ref={list}
 						data-testid="page-list"
 						className="page-list"
 						style={place ? { maxHeight: place.maxHeight } : undefined}
 					>
-						{pages.map((p) => (
+						{pages.map((p, index) => (
 							<div
 								key={p.id}
 								role="none"
 								data-testid="page-line"
 								className="page-line"
 								data-current={p.id === currentPage ? '' : undefined}
+								data-dragging={dragShown?.id === p.id ? '' : undefined}
+								data-drop={
+									dragShown?.slot === index
+										? 'before'
+										: dragShown?.slot === pages.length && index === pages.length - 1
+											? 'after'
+											: undefined
+								}
 							>
 								{renaming === p.id ? (
 									<RenameField
@@ -262,9 +324,44 @@ export function PageControl({
 										className="page-row"
 										tabIndex={-1}
 										onClick={() => {
+											if (swallowClick.current) return
 											if (p.id !== currentPage) onSwitch(p.id)
 										}}
 										onDoubleClick={() => setRenaming(p.id)}
+										onPointerDown={(e) => {
+											if (e.button !== 0) return
+											drag.current = {
+												id: p.id,
+												from: index,
+												startY: e.clientY,
+												pointerId: e.pointerId,
+												phase: 'pressed',
+												slot: index,
+											}
+										}}
+										onPointerMove={(e) => {
+											const current = drag.current
+											if (!current || current.id !== p.id || current.phase === 'cancelled') return
+											if (current.phase === 'pressed') {
+												if (Math.abs(e.clientY - current.startY) <= DRAG_THRESHOLD) return
+												current.phase = 'dragging'
+												e.currentTarget.setPointerCapture(e.pointerId)
+											}
+											current.slot = slotAt(e.clientY)
+											setDragShown({ id: current.id, slot: current.slot })
+										}}
+										onPointerUp={() => {
+											const current = drag.current
+											if (current?.phase === 'dragging') {
+												const target = dropIndex(current.from, current.slot)
+												if (target !== null) {
+													onReorder(current.id, target)
+													focusAfter.current = current.id
+												}
+											}
+											endDrag(false)
+										}}
+										onPointerCancel={() => endDrag(false)}
 									>
 										<span className="page-row-name">{p.name}</span>
 									</button>

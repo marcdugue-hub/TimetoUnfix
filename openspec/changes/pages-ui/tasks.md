@@ -86,8 +86,8 @@ Strict TDD (AGENTS.md, Workflow): each "Write the failing test" task ends with t
 
 ## 13. Reorder (Reordering the pages in the list)
 
-- [ ] 13.1 Write the failing Playwright tests for `Reordering the pages in the list`: `› A drag moves a row to the front`, `› A drag released at its place changes nothing`, `› Escape cancels a drag` (real `page.mouse` down, moves and up on the rows). Run `npx playwright test e2e/pages-ui.spec.ts --project=chromium -g "A drag|Escape cancels a drag"`; expected failure: the order is unchanged.
-- [ ] 13.2 Implement the drag of a row (design D5: pointer events, 4 px threshold, the drop line, the drop index of `navigation.ts`, Escape, the click suppressed after a drag). Verify 13.1.
+- [x] 13.1 Write the failing Playwright tests for `Reordering the pages in the list`: `› A drag moves a row to the front`, `› A drag released at its place changes nothing`, `› Escape cancels a drag` (real `page.mouse` down, moves and up on the rows). Run `npx playwright test e2e/pages-ui.spec.ts --project=chromium -g "A drag|Escape cancels a drag"`; expected failure: the order is unchanged.
+- [x] 13.2 Implement the drag of a row (design D5: pointer events, 4 px threshold, the drop line, the drop index of `navigation.ts`, Escape, the click suppressed after a drag). Verify 13.1.
 - [ ] 13.3 Write the failing Playwright tests `› Move up and Move down` and `› Move up and Move down are disabled at the ends`. Run `npx playwright test e2e/pages-ui.spec.ts --project=chromium -g "Move up and Move down"`; expected failure: the order is unchanged.
 - [ ] 13.4 Implement the Move up and Move down actions (`reorderPage(id, i ∓ 1)`, focus kept on the moved row). Verify 13.3.
 - [ ] 13.5 Undo and redo: write the failing test `› A reorder from the list is one undo step`. Run `npx playwright test e2e/pages-ui.spec.ts --project=chromium -g "A reorder from the list is one undo step"`; expected failure as in 10.3.

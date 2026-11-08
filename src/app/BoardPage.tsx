@@ -394,6 +394,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					onDuplicate={(id, name) => gateway.current?.duplicatePage(id, name)}
 					onDelete={(id) => gateway.current?.deletePage(id)}
 					holdsShapes={(id) => gateway.current?.pageHoldsShapes(id) ?? false}
+					onReorder={(id, index) => gateway.current?.reorderPage(id, index)}
 				/>
 				<svg
 					ref={svgRef}

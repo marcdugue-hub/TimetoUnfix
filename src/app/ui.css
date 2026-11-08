@@ -1221,3 +1221,16 @@
 	background: #b3261e;
 	color: #ffffff;
 }
+
+/* The drag of a row (change `pages-ui`, design D5): the row is dimmed, a line shows the drop slot. */
+.page-line[data-dragging] {
+	opacity: 0.5;
+}
+
+.page-line[data-drop="before"] {
+	box-shadow: inset 0 2px 0 #2f80ed;
+}
+
+.page-line[data-drop="after"] {
+	box-shadow: inset 0 -2px 0 #2f80ed;
+}
