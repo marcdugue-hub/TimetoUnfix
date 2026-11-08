@@ -895,7 +895,8 @@ test.describe('The page list works with the keyboard', () => {
 		await seed(page, pagesNamed(['Today', 'Target']))
 		await focusRow(page, 1)
 		await page.keyboard.press('ArrowRight')
-		await page.keyboard.press('Enter')
+		// The down arrow on a "..." button opens its menu too (Enter does in the other scenarios).
+		await page.keyboard.press('ArrowDown')
 		await expect(pageActionItem(page, 'rename')).toBeFocused()
 		await page.keyboard.press('Escape')
 		await expect(pageActionsMenu(page)).toBeHidden()
