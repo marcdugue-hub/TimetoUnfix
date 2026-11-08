@@ -2,26 +2,42 @@ import { expect, type Page, test } from '@playwright/test'
 import {
 	allPagesCheckbox,
 	bar,
+	base,
 	buildTtufxV2,
+	click,
 	confirmExportAll,
+	createShape,
+	currentPage,
+	drawnOrder,
 	type ExportChoices,
 	exportConfirm,
 	exportDialog,
+	formatOption,
 	NO_SHADOWS,
 	openEditor,
 	openExport,
 	openFile,
+	pageControl,
+	paged,
 	pagesNamed,
 	pixelsOf,
 	pngSize,
+	readCamera,
 	readDocument,
+	readHistory,
+	readShapes,
+	redo,
+	scaleOption,
 	seed,
+	selectedIds,
 	setExportChoices,
 	setProperties,
 	svgFacts,
 	svgQuery,
 	svgText,
 	switchPage,
+	undo,
+	wheel,
 } from './helpers'
 import type { SavedFile } from './helpers/files'
 
@@ -75,9 +91,7 @@ test.describe('The All pages checkbox exports every page, one file each', () => 
 		// left as they started).
 		expect((await readDocument(page)).export).toBeUndefined()
 	})
-})
 
-test.describe('The All pages checkbox exports every page, one file each', () => {
 	test('All pages give one file per page', async ({ page }) => {
 		await seed(
 			page,
@@ -167,6 +181,64 @@ test.describe('The All pages checkbox exports every page, one file each', () => 
 		const files = await exportAllPages(page, { format: 'png' }, 2)
 		expect(files.map((f) => f.name)).toEqual(['Plan-A.png', 'Plan-B.png'])
 		await expect(exportDialog(page)).toBeHidden()
+	})
+
+	/** Three pages: the Base `A` on the first, the Crew bar `C` on `p2`, the Crew bar `D` on `p3`. */
+	const THREE = paged(
+		[base('A', 100, 100)],
+		[
+			{ id: 'p2', name: 'Page 2', shapes: [bar('C', undefined, 600, 600, 300, 44)] },
+			{ id: 'p3', name: 'Page 3', shapes: [bar('D', undefined, 600, 400, 300, 44)] },
+		],
+	)
+
+	test('Exporting all pages changes nothing', async ({ page }) => {
+		await seed(page, THREE)
+		await switchPage(page, 'p2')
+		await click(page, { x: 750, y: 622 })
+		expect(await selectedIds(page)).toEqual(['C'])
+		await wheel(page, { x: 300, y: 300 }, { y: -200 }, { ctrl: true })
+		const camera = await readCamera(page)
+		expect(camera.zoom).not.toBe(1)
+		const doc = await readDocument(page)
+		const history = await readHistory(page)
+		const title = await page.title()
+		await expect(pageControl(page)).toContainText('Page 2')
+		await exportAllPages(page, { format: 'svg' }, 3)
+		expect(await currentPage(page)).toBe('p2')
+		await expect(pageControl(page)).toContainText('Page 2')
+		expect(await selectedIds(page)).toEqual(['C'])
+		expect(await readCamera(page)).toEqual(camera)
+		expect(await readDocument(page)).toEqual(doc)
+		expect(await readHistory(page)).toEqual(history)
+		expect(await page.title()).toBe(title)
+		expect(await drawnOrder(page)).toEqual(['C'])
+	})
+
+	test('Exporting all pages is not an undo step', async ({ page }) => {
+		await seed(page, paged([base('A', 100, 100)], [{ id: 'p2', name: 'Page 2', shapes: [] }]))
+		await switchPage(page, 'p2')
+		await createShape(page, 'crewBar', { x: 500, y: 400 })
+		expect(await readShapes(page)).toHaveLength(1)
+		await exportAllPages(page, { format: 'svg' }, 2)
+		await undo(page)
+		expect(await currentPage(page)).toBe('p2')
+		expect(await readShapes(page)).toEqual([])
+		expect(await readHistory(page)).toMatchObject({ undo: 0, redo: 1 })
+		// Nothing of the export is left to undo, and the redo step of the creation is kept.
+		await undo(page)
+		expect(await readShapes(page)).toEqual([])
+		await redo(page)
+		expect(await readShapes(page)).toHaveLength(1)
+	})
+
+	test('Exporting all pages records the choices', async ({ page }) => {
+		await seed(page, pagesNamed(['A', 'B'], [[crewBar('A1')], [crewBar('B1')]]))
+		await exportAllPages(page, { format: 'png', scale: 4 }, 2)
+		await openExport(page)
+		await expect(formatOption(page, 'png')).toBeChecked()
+		await expect(scaleOption(page, 4)).toBeChecked()
+		await expect(allPagesCheckbox(page)).not.toBeChecked()
 	})
 })
 
