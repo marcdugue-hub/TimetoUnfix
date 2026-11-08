@@ -1,5 +1,5 @@
 import { isOpenedForFile, receiveFile, serveFile } from './handover'
-import type { HostAdapter, HostFile, HostImage, SavedFile } from './index'
+import type { ExportSetResult, HostAdapter, HostFile, HostImage, SavedFile } from './index'
 import { readImageFiles } from './read-images'
 
 /** The name of the application: the title of a page whose document has no title. */
@@ -21,6 +21,7 @@ export function webHost(): HostAdapter {
 		openImages,
 		saveFile,
 		saveExport,
+		saveExports,
 		openInNewWindow,
 		newWindow,
 		initialFile,
@@ -169,4 +170,29 @@ async function saveExport(
 	format: 'svg' | 'png',
 ): Promise<SavedFile> {
 	return download(file, EXPORT_TYPES[format])
+}
+
+/** The pause between two downloads of a set, so that the browser neither drops nor merges them. */
+const DOWNLOAD_PAUSE_MS = 100
+
+/**
+ * An export of all pages downloads the files one after the other, in the order given, with a
+ * short pause between two (change `pages-export`, design D3). It never answers `null`; a download
+ * that cannot start stops the set and is answered in `failed`.
+ */
+async function saveExports(
+	files: Pick<HostFile, 'name' | 'bytes'>[],
+	format: 'svg' | 'png',
+): Promise<ExportSetResult> {
+	const written: string[] = []
+	for (const [index, file] of files.entries()) {
+		if (index > 0) await new Promise((resolve) => setTimeout(resolve, DOWNLOAD_PAUSE_MS))
+		try {
+			download(file, EXPORT_TYPES[format])
+		} catch {
+			return { written, failed: file.name }
+		}
+		written.push(file.name)
+	}
+	return { written, failed: null }
 }

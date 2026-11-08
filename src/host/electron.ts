@@ -1,5 +1,6 @@
 import type { Language } from '../i18n'
 import {
+	type ExportSetResult,
 	type HostAdapter,
 	type HostFile,
 	type HostImage,
@@ -22,6 +23,10 @@ export interface TtufxApi {
 		file: Pick<HostFile, 'name' | 'bytes'>,
 		format: 'svg' | 'png',
 	): Promise<SavedFile | null>
+	saveExports(
+		files: Pick<HostFile, 'name' | 'bytes'>[],
+		format: 'svg' | 'png',
+	): Promise<ExportSetResult | null>
 	openInNewWindow(file: HostFile): Promise<'opened' | 'blocked'>
 	newWindow(): Promise<'opened' | 'blocked'>
 	initialFile(): Promise<HostFile | null>
@@ -54,6 +59,7 @@ export function electronHost(api: TtufxApi | undefined = window.ttufx): HostAdap
 		openImages: () => api.openImages(),
 		saveFile: (file, mode) => api.saveFile(file, mode),
 		saveExport: (file, format) => api.saveExport(file, format),
+		saveExports: (files, format) => api.saveExports(files, format),
 		openInNewWindow: (file) => api.openInNewWindow(file),
 		newWindow: () => api.newWindow(),
 		initialFile: () => {
