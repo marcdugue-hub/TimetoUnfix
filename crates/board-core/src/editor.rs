@@ -416,6 +416,7 @@ impl Editor {
         self.asked.clear();
         self.paste_repeat = None;
         self.views.clear();
+        self.history.set_page(self.current_page_id());
         self.dirty = self.doc.shapes.iter().map(|s| s.id.clone()).collect();
         self.order_dirty = true;
         self.reset = true;
@@ -1684,6 +1685,20 @@ impl Editor {
         let undo = key == "z" && mods.accel && !mods.shift;
         if !undo && !redo {
             return;
+        }
+        // A step of another page is undone or redone on that page: it becomes current first, with
+        // the view it remembered (`pages-model`, design D5).
+        let page = if undo {
+            self.history.next_undo_page()
+        } else {
+            self.history.next_redo_page()
+        }
+        .cloned();
+        if let Some(index) = page
+            .filter(|p| *p != self.current_page_id())
+            .and_then(|p| self.page_index(&p.0))
+        {
+            self.enter_page(index);
         }
         let order_before: Vec<ShapeId> = self.doc.shapes.iter().map(|s| s.id.clone()).collect();
         let entry = if undo {

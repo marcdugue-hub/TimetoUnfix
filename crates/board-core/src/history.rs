@@ -169,17 +169,30 @@ impl Entry {
     }
 }
 
+/// An entry and the page whose shapes or groups it edits (`pages-model`, design D5): `None` for an
+/// entry of operations on the pages. Kept beside the entry by the history, so that the builders of
+/// the entries do not change.
+#[derive(Debug, Clone, PartialEq)]
+struct Stamped {
+    entry: Entry,
+    page: Option<PageId>,
+}
+
 #[derive(Debug, Default)]
 pub struct History {
-    undos: Vec<Entry>,
-    redos: Vec<Entry>,
+    undos: Vec<Stamped>,
+    redos: Vec<Stamped>,
     /// The depth of the revision that the last Save or Open left (`undo-redo`, design D1). The
     /// history is linear, so the depth of the undo stack identifies the state of the shapes.
     saved: usize,
+    /// The current page, told by the editor, which every recorded entry that edits shapes or groups
+    /// belongs to (design D5).
+    page: Option<PageId>,
 }
 
 impl History {
-    /// Records a completed gesture. An empty entry is dropped; a new entry clears redo.
+    /// Records a completed gesture. An empty entry is dropped; a new entry clears redo. An entry
+    /// that edits shapes or groups belongs to the current page.
     pub fn record(&mut self, entry: Entry) {
         if entry.is_empty() {
             return;
@@ -189,33 +202,54 @@ impl History {
         if self.saved > self.undos.len() {
             self.saved = usize::MAX;
         }
-        self.undos.push(entry);
+        let page = entry
+            .ops
+            .iter()
+            .any(|op| !op.is_page_op())
+            .then(|| self.page.clone())
+            .flatten();
+        self.undos.push(Stamped { entry, page });
         self.redos.clear();
+    }
+
+    /// Tells the history the current page (design D5): the page of the entries recorded next.
+    pub fn set_page(&mut self, page: PageId) {
+        self.page = Some(page);
     }
 
     /// Undoes the last entry; returns the ids of the shapes it touched.
     pub fn undo(&mut self, doc: &mut Document) -> Option<Vec<ShapeId>> {
-        let entry = self.undos.pop()?;
-        let ids = entry.apply(doc, false);
-        self.redos.push(entry);
+        let stamped = self.undos.pop()?;
+        let ids = stamped.entry.apply(doc, false);
+        self.redos.push(stamped);
         Some(ids)
     }
 
     pub fn redo(&mut self, doc: &mut Document) -> Option<Vec<ShapeId>> {
-        let entry = self.redos.pop()?;
-        let ids = entry.apply(doc, true);
-        self.undos.push(entry);
+        let stamped = self.redos.pop()?;
+        let ids = stamped.entry.apply(doc, true);
+        self.undos.push(stamped);
         Some(ids)
     }
 
     /// The entry the next undo reverts, if any.
     pub fn next_undo(&self) -> Option<&Entry> {
-        self.undos.last()
+        self.undos.last().map(|s| &s.entry)
     }
 
     /// The entry the next redo applies again, if any.
     pub fn next_redo(&self) -> Option<&Entry> {
-        self.redos.last()
+        self.redos.last().map(|s| &s.entry)
+    }
+
+    /// The page of the entry the next undo reverts, when it edits shapes or groups.
+    pub fn next_undo_page(&self) -> Option<&PageId> {
+        self.undos.last().and_then(|s| s.page.as_ref())
+    }
+
+    /// The page of the entry the next redo applies again, when it edits shapes or groups.
+    pub fn next_redo_page(&self) -> Option<&PageId> {
+        self.redos.last().and_then(|s| s.page.as_ref())
     }
 
     pub fn can_undo(&self) -> bool {

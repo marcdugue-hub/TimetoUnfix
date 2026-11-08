@@ -300,6 +300,7 @@ impl Editor {
             },
         );
         self.doc.switch_to(index);
+        self.history.set_page(self.current_page_id());
         let view = self
             .views
             .get(&self.current_page_id())
