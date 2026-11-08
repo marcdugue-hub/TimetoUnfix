@@ -18,6 +18,8 @@ export type KeyCommand =
 	| 'group'
 	| 'ungroup'
 	| 'selectAll'
+	| 'previousPage'
+	| 'nextPage'
 
 /** The two families of keyboards the interface names: macOS and the others. */
 export type Platform = 'darwin' | 'other'
