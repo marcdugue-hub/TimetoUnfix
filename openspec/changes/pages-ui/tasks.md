@@ -65,8 +65,8 @@ Strict TDD (AGENTS.md, Workflow): each "Write the failing test" task ends with t
 
 ## 10. Rename (Renaming a page in the list)
 
-- [ ] 10.1 Write the failing Playwright tests for `Renaming a page in the list`: `› Rename by a double click and Enter`, `› Rename from the menu of actions`, `› Escape cancels a rename`, `› A press outside the field validates the rename`, `› An emptied field gives the default name`, `› The keys of the rename field stay in the field`. Run `npx playwright test e2e/pages-ui.spec.ts --project=chromium -g "Renaming a page in the list"`; expected failure: the field `Page name` is not found.
-- [ ] 10.2 Implement the rename field (design D5): opened by the Rename action and by a double click on the name, value selected, Enter / Escape / blur, `gateway.renamePage(id, value)`, focus back on the row. Verify 10.1.
+- [x] 10.1 Write the failing Playwright tests for `Renaming a page in the list`: `› Rename by a double click and Enter`, `› Rename from the menu of actions`, `› Escape cancels a rename`, `› A press outside the field validates the rename`, `› An emptied field gives the default name`, `› The keys of the rename field stay in the field`. Run `npx playwright test e2e/pages-ui.spec.ts --project=chromium -g "Renaming a page in the list"`; expected failure: the field `Page name` is not found.
+- [x] 10.2 Implement the rename field (design D5): opened by the Rename action and by a double click on the name, value selected, Enter / Escape / blur, `gateway.renamePage(id, value)`, focus back on the row. Verify 10.1.
 - [ ] 10.3 Undo and redo: write the failing test `Renaming a page in the list › A rename from the list is one undo step`. Run `npx playwright test e2e/pages-ui.spec.ts --project=chromium -g "A rename from the list is one undo step"`; expected failure: an assertion on the name after undo or redo (or record it as a passing guard with the reason, as in 8.3).
 - [ ] 10.4 Implement only what 10.3 still needs. Verify 10.3.
 

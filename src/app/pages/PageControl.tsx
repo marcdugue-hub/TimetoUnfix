@@ -4,6 +4,8 @@ import type { Key } from '../../i18n'
 import { UiIcon } from '../IconButton'
 import { useTooltip } from '../Tooltip'
 import { ActionsMenu } from './ActionsMenu'
+import type { PageAction } from './navigation'
+import { RenameField } from './RenameField'
 import { listMaxWidth } from './width'
 
 interface Props {
@@ -14,6 +16,8 @@ interface Props {
 	onSwitch: (id: string) => void
 	/** Creates a page with its default name; it becomes the current page. */
 	onCreate: () => void
+	/** Renames a page; the core cleans the name (an empty name gives the default one). */
+	onRename: (id: string, name: string) => void
 }
 
 /** Where the list is drawn, in window coordinates: under the control and inside the window. */
@@ -34,7 +38,7 @@ const MARGIN = 12
  * `BoardPage` gives it the pages that the gateway publishes and the callbacks that reach the
  * gateway.
  */
-export function PageControl({ t, pages, currentPage, onSwitch, onCreate }: Props) {
+export function PageControl({ t, pages, currentPage, onSwitch, onCreate, onRename }: Props) {
 	const name = pages.find((p) => p.id === currentPage)?.name ?? ''
 	const { handlers, tooltip } = useTooltip(name)
 	const listId = useId()
@@ -47,6 +51,35 @@ export function PageControl({ t, pages, currentPage, onSwitch, onCreate }: Props
 	const [actionsFor, setActionsFor] = useState<string | null>(null)
 	const actionButtons = useRef(new Map<string, HTMLButtonElement>())
 	const actionsMenu = useRef<HTMLDivElement>(null)
+	// The rows by page id, so that the focus can be put back on a row after a command.
+	const rows = useRef(new Map<string, HTMLButtonElement>())
+	const focusAfter = useRef<string | null>(null)
+	// The page being renamed, and its field: a press outside validates it before the list closes.
+	const [renaming, setRenaming] = useState<string | null>(null)
+	const renameField = useRef<HTMLInputElement>(null)
+
+	// After a command the focus goes to the row it names, once the rows are rendered again.
+	useEffect(() => {
+		const id = focusAfter.current
+		if (id === null) return
+		const row = rows.current.get(id)
+		if (!row) return
+		focusAfter.current = null
+		row.focus()
+	})
+
+	/** Ends a rename: Enter and a press outside validate (`value`), Escape cancels (`null`). */
+	const endRename = useCallback(
+		(value: string | null, refocus: boolean) => {
+			const id = renaming
+			if (id === null) return
+			setRenaming(null)
+			const page = pages.find((p) => p.id === id)
+			if (value !== null && page && value !== page.name) onRename(id, value)
+			if (refocus) focusAfter.current = id
+		},
+		[renaming, pages, onRename],
+	)
 
 	/** Closes the list; with `refocus`, the focus goes back to the control. */
 	const close = useCallback((refocus: boolean) => {
@@ -71,6 +104,8 @@ export function PageControl({ t, pages, currentPage, onSwitch, onCreate }: Props
 		if (!open) return
 		const outside = (e: PointerEvent) => {
 			const target = e.target instanceof Node ? e.target : null
+			if (renaming && renameField.current && !renameField.current.contains(target))
+				endRename(renameField.current.value, false)
 			if (actionsFor) {
 				const owner = actionButtons.current.get(actionsFor)
 				if (!actionsMenu.current?.contains(target) && !owner?.contains(target)) setActionsFor(null)
@@ -80,7 +115,7 @@ export function PageControl({ t, pages, currentPage, onSwitch, onCreate }: Props
 		}
 		document.addEventListener('pointerdown', outside, true)
 		return () => document.removeEventListener('pointerdown', outside, true)
-	}, [open, close, actionsFor])
+	}, [open, close, actionsFor, renaming, endRename])
 
 	// The list opens under the control and stays inside the window: as wide as it needs up to
 	// 320 px, shifted left when the window is narrow, and scrolled when the window is short.
@@ -102,6 +137,12 @@ export function PageControl({ t, pages, currentPage, onSwitch, onCreate }: Props
 	}, [open])
 
 	const actionsPage = actionsFor ? (pages.find((p) => p.id === actionsFor) ?? null) : null
+
+	/** An action of the menu of actions, for its page; the menu closes, the list stays open. */
+	const act = (action: PageAction, id: string) => {
+		setActionsFor(null)
+		if (action === 'rename') setRenaming(id)
+	}
 
 	return (
 		// The wrapper only listens: Escape closes the list wherever the focus is in it or on the control.
@@ -162,18 +203,32 @@ export function PageControl({ t, pages, currentPage, onSwitch, onCreate }: Props
 								className="page-line"
 								data-current={p.id === currentPage ? '' : undefined}
 							>
-								<button
-									type="button"
-									role="menuitemradio"
-									aria-checked={p.id === currentPage}
-									className="page-row"
-									tabIndex={-1}
-									onClick={() => {
-										if (p.id !== currentPage) onSwitch(p.id)
-									}}
-								>
-									<span className="page-row-name">{p.name}</span>
-								</button>
+								{renaming === p.id ? (
+									<RenameField
+										ref={renameField}
+										label={t('pages.nameField')}
+										initial={p.name}
+										onDone={(value) => endRename(value, true)}
+									/>
+								) : (
+									<button
+										ref={(el) => {
+											if (el) rows.current.set(p.id, el)
+											else rows.current.delete(p.id)
+										}}
+										type="button"
+										role="menuitemradio"
+										aria-checked={p.id === currentPage}
+										className="page-row"
+										tabIndex={-1}
+										onClick={() => {
+											if (p.id !== currentPage) onSwitch(p.id)
+										}}
+										onDoubleClick={() => setRenaming(p.id)}
+									>
+										<span className="page-row-name">{p.name}</span>
+									</button>
+								)}
 								<button
 									type="button"
 									role="menuitem"
@@ -213,7 +268,7 @@ export function PageControl({ t, pages, currentPage, onSwitch, onCreate }: Props
 								pages={pages}
 								page={actionsPage}
 								anchor={actionButtons.current.get(actionsPage.id) ?? null}
-								onAction={() => closeActions(false)}
+								onAction={(action) => act(action, actionsPage.id)}
 							/>
 						</div>
 					)}

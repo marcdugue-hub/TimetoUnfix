@@ -1142,3 +1142,22 @@
 .page-action[aria-disabled="true"]:hover {
 	background: transparent;
 }
+
+.page-name-field {
+	flex: 1;
+	min-width: 0;
+	height: 28px;
+	box-sizing: border-box;
+	margin: 2px 0;
+	padding: 0 6px;
+	border: 1px solid #2f80ed;
+	border-radius: 4px;
+	background: #ffffff;
+	color: #1f1f1f;
+	font: inherit;
+}
+
+.page-name-field:focus-visible {
+	outline: 2px solid #2f80ed;
+	outline-offset: 0;
+}
