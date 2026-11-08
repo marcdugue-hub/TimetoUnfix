@@ -226,7 +226,7 @@ test.describe('Content of the file', () => {
 	test('The manifest records the format and the writer', async ({ page }) => {
 		const { manifest } = readTtufx((await saveFile(page)).bytes)
 		expect(manifest.format).toBe('ttufx')
-		expect(manifest.formatVersion).toBe(1)
+		expect(manifest.formatVersion).toBe(2)
 		expect(String(manifest.appVersion).length).toBeGreaterThan(0)
 		expect(manifest.createdAt).toBe(stamp(NOW))
 		expect(manifest.modifiedAt).toBe(manifest.createdAt)
@@ -422,7 +422,7 @@ test.describe('The export choices travel in the file', () => {
 		const saved = await saveFile(page)
 		const content = readTtufx(saved.bytes)
 		expect(content.document).not.toHaveProperty('export')
-		expect(content.manifest.formatVersion).toBe(1)
+		expect(content.manifest.formatVersion).toBe(2)
 	})
 
 	test('An older file opens with the defaults', async ({ page }) => {
@@ -790,7 +790,7 @@ test.describe('Files that are refused', () => {
 	}
 
 	test('A file from a newer format is refused', async ({ page }) => {
-		await openFileRefused(page, buildTtufx({ manifest: manifestOf({ formatVersion: 2 }) }))
+		await openFileRefused(page, buildTtufx({ manifest: manifestOf({ formatVersion: 3 }) }))
 		await expect(alert(page)).toContainText('newer version')
 		await unchanged(page)
 	})
@@ -1740,7 +1740,7 @@ test.describe('The Investment Horizon stars travel in the file', () => {
 		for (const field of ['text', 'fill', 'letter', 'color', 'avatar', 'iconFill', 'font']) {
 			expect(Object.keys(written), field).not.toContain(field)
 		}
-		expect(saved.manifest.formatVersion).toBe(1)
+		expect(saved.manifest.formatVersion).toBe(2)
 	})
 
 	test('A document without stars is unchanged', async ({ page }) => {
@@ -1755,7 +1755,7 @@ test.describe('The Investment Horizon stars travel in the file', () => {
 				expect(['id', 'kind', 'parent', 'x', 'y', 'w', 'h'], field).toContain(field)
 			}
 		}
-		expect(saved.manifest.formatVersion).toBe(1)
+		expect(saved.manifest.formatVersion).toBe(2)
 	})
 
 	test('Saving a star is repeatable', async ({ page }) => {
@@ -1838,7 +1838,7 @@ test.describe('The teaming options travel in the file', () => {
 		for (const field of ['text', 'fill', 'color', 'dash', 'arrow', 'avatar', 'number', 'font']) {
 			expect(Object.keys(written), field).not.toContain(field)
 		}
-		expect(saved.manifest.formatVersion).toBe(1)
+		expect(saved.manifest.formatVersion).toBe(2)
 	})
 
 	test('A document without team stamps is unchanged', async ({ page }) => {
@@ -1853,7 +1853,7 @@ test.describe('The teaming options travel in the file', () => {
 				expect(['id', 'kind', 'parent', 'x', 'y', 'w', 'h'], field).toContain(field)
 			}
 		}
-		expect(saved.manifest.formatVersion).toBe(1)
+		expect(saved.manifest.formatVersion).toBe(2)
 	})
 
 	test('Saving a team stamp is repeatable', async ({ page }) => {
@@ -1952,7 +1952,7 @@ test.describe('The number of a lifecycle badge travels in the file', () => {
 			expect(Object.keys(written), field).not.toContain(field)
 		}
 		expect(Object.keys(saved.document)).not.toContain('nextBadge')
-		expect(saved.manifest.formatVersion).toBe(1)
+		expect(saved.manifest.formatVersion).toBe(2)
 	})
 
 	test('A document without badges is unchanged', async ({ page }) => {
@@ -1967,7 +1967,7 @@ test.describe('The number of a lifecycle badge travels in the file', () => {
 				expect(['id', 'kind', 'parent', 'x', 'y', 'w', 'h'], field).toContain(field)
 			}
 		}
-		expect(saved.manifest.formatVersion).toBe(1)
+		expect(saved.manifest.formatVersion).toBe(2)
 	})
 
 	test('Saving a badge is repeatable', async ({ page }) => {
@@ -2636,7 +2636,7 @@ test.describe('A marker of an opened document is 64 by 64', () => {
 		const opened = await openFile(page, buildTtufx({ document: smallBaseDocument(40, 40) }))
 		const saved = readTtufx((await saveFile(opened)).bytes)
 		expect(saved.document.shapes[0]).toMatchObject({ id: 'M', x: 88, y: 88, w: 64, h: 64 })
-		expect(saved.manifest.formatVersion).toBe(1)
+		expect(saved.manifest.formatVersion).toBe(2)
 	})
 
 	test('A Base of 96 by 96 opens unchanged', async ({ page }) => {
@@ -2702,7 +2702,7 @@ test.describe('The legend travels in the file', () => {
 		expect(everything).not.toContain('Governance Crew')
 		expect(everything).not.toContain('Legend')
 		expect(everything).not.toContain('No symbol yet')
-		expect(saved.manifest.formatVersion).toBe(1)
+		expect(saved.manifest.formatVersion).toBe(2)
 	})
 
 	test('A document without a legend is unchanged', async ({ page }) => {
