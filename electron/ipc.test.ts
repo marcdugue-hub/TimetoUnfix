@@ -280,7 +280,7 @@ describe('parseExports', () => {
 
 	it(`${REQ}: refuses bytes of the wrong kind`, () => {
 		for (const b of [[1, 2], 'abc', 5, null, undefined, new ArrayBuffer(4)]) {
-			expect(parseExports([file('a.png', b)], 'png'), String(b)).toBeNull()
+			expect(parseExports([{ name: 'a.png', bytes: b }], 'png'), String(b)).toBeNull()
 		}
 	})
 
