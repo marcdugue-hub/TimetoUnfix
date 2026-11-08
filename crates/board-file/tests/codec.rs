@@ -185,7 +185,7 @@ fn the_manifest_records_the_format_and_the_writer() {
     let m = manifest(&save(&sample()));
     assert_eq!(m["format"], "ttufx");
     assert_eq!(m["formatVersion"], FORMAT_VERSION);
-    assert_eq!(m["formatVersion"], 1);
+    assert_eq!(m["formatVersion"], 2);
     assert_eq!(m["appVersion"], APP);
     assert_eq!(m["createdAt"], T1);
     assert_eq!(m["modifiedAt"], T1);
@@ -395,7 +395,7 @@ fn a_text_reopens_character_for_character_with_its_size() {
 #[test]
 fn a_shape_with_no_text_has_no_text_field() {
     let value = document_value(&save(&with_texts()));
-    let shapes = value["shapes"].as_array().expect("shapes");
+    let shapes = value["pages"][0]["shapes"].as_array().expect("shapes");
     assert!(shapes[0].get("text").is_none());
     assert!(shapes[3].get("text").is_none(), "{}", shapes[3]);
     assert_eq!(shapes[2]["text"], RICH);
@@ -408,7 +408,7 @@ fn no_font_size_is_written() {
     let text = String::from_utf8(entry(&file, "document.json")).unwrap();
     assert!(!text.contains("font"), "{text}");
     let value = document_value(&file);
-    for shape in value["shapes"].as_array().unwrap() {
+    for shape in value["pages"][0]["shapes"].as_array().unwrap() {
         let keys: Vec<&str> = shape
             .as_object()
             .unwrap()
@@ -578,7 +578,7 @@ fn the_description_is_written_in_document_json_and_read_back_character_for_chara
     );
     // No shape holds the text of the description.
     assert!(
-        json["shapes"]
+        json["pages"][0]["shapes"]
             .as_array()
             .unwrap()
             .iter()
@@ -629,7 +629,7 @@ fn the_language_is_written_in_document_json_and_read_back() {
     assert_eq!(decode(&file).unwrap().document.language, doc.language);
     // No shape and no word of the interface travels with it.
     assert!(
-        json["shapes"]
+        json["pages"][0]["shapes"]
             .as_array()
             .unwrap()
             .iter()
@@ -692,15 +692,15 @@ fn the_export_choices_are_written_with_four_members_and_read_back() {
         serde_json::json!({ "format": "png", "scale": 4, "background": false, "grid": true })
     );
     assert_eq!(decode(&file).unwrap().document.export, doc.export);
-    // No shape holds a word of it, and the version stays 1.
+    // No shape holds a word of it, and the version stays the current one.
     assert!(
-        json["shapes"]
+        json["pages"][0]["shapes"]
             .as_array()
             .unwrap()
             .iter()
             .all(|s| s.get("export").is_none())
     );
-    assert_eq!(manifest(&file)["formatVersion"], 1);
+    assert_eq!(manifest(&file)["formatVersion"], 2);
 }
 
 #[test]
@@ -726,7 +726,7 @@ fn a_document_without_a_choice_writes_no_export_field_and_the_bytes_of_before() 
     let json: serde_json::Value = serde_json::from_slice(&entry(&plain, "document.json")).unwrap();
     assert!(json.get("export").is_none(), "{json}");
     assert_eq!(plain, save(&sample()));
-    assert_eq!(manifest(&plain)["formatVersion"], 1);
+    assert_eq!(manifest(&plain)["formatVersion"], 2);
 }
 
 #[test]
@@ -818,7 +818,7 @@ fn two_images_of_one_asset_are_one_entry_and_one_declaration() {
     assert_eq!(listed, [format!("assets/{id}.png")]);
     let json: serde_json::Value = serde_json::from_slice(&entry(&file, "document.json")).unwrap();
     assert_eq!(json["assets"].as_array().unwrap().len(), 1);
-    let named: Vec<&str> = json["shapes"]
+    let named: Vec<&str> = json["pages"][0]["shapes"]
         .as_array()
         .unwrap()
         .iter()
@@ -834,17 +834,17 @@ fn the_asset_field_is_written_for_an_image_only_and_a_save_is_repeatable() {
     let (doc, bytes, id) = with_asset();
     let file = encode(&doc, &bytes, T1, APP).unwrap();
     let json: serde_json::Value = serde_json::from_slice(&entry(&file, "document.json")).unwrap();
-    for s in json["shapes"].as_array().unwrap() {
+    for s in json["pages"][0]["shapes"].as_array().unwrap() {
         assert_eq!(s.get("asset").is_some(), s["kind"] == "image", "{s}");
     }
-    let shapes = json["shapes"].as_array().unwrap();
+    let shapes = json["pages"][0]["shapes"].as_array().unwrap();
     let image = shapes.iter().find(|s| s["kind"] == "image").unwrap();
     assert_eq!(image["asset"], id.as_str());
     for absent in ["text", "fill", "avatar", "number"] {
         assert!(image.get(absent).is_none(), "{absent}");
     }
     assert_eq!(file, encode(&doc, &bytes, T1, APP).unwrap());
-    assert_eq!(manifest(&file)["formatVersion"], 1);
+    assert_eq!(manifest(&file)["formatVersion"], 2);
 }
 
 #[test]
@@ -877,7 +877,7 @@ fn encoding_a_declared_asset_without_bytes_fails() {
 #[test]
 fn a_newer_format_is_refused_as_too_new() {
     let file = archive(&[
-        ("manifest.json", &manifest_json(2)),
+        ("manifest.json", &manifest_json(3)),
         ("document.json", &document_json(&sample())),
     ]);
     assert_eq!(decode(&file), Err(OpenError::FileFormatTooNew));
@@ -1055,7 +1055,7 @@ fn the_face_and_the_role_of_an_avatar_survive_a_save_and_an_open() {
 fn an_avatar_is_written_with_its_face_and_a_role_only_for_a_lead() {
     let bytes = save(&with_avatars());
     let json: serde_json::Value = serde_json::from_slice(&entry(&bytes, "document.json")).unwrap();
-    let shapes = json["shapes"].as_array().unwrap();
+    let shapes = json["pages"][0]["shapes"].as_array().unwrap();
     assert_eq!(
         shapes[2]["avatar"],
         serde_json::json!({"face": "alien", "lead": true})
@@ -1219,7 +1219,7 @@ fn a_vertical_alignment_survives_a_save_and_an_open() {
     let text = String::from_utf8(entry(&file, "document.json")).unwrap();
     assert!(text.contains(r#""verticalAlign": "bottom""#), "{text}");
     assert!(text.contains(r#""verticalAlign": "middle""#), "{text}");
-    assert_eq!(manifest(&file)["formatVersion"], 1);
+    assert_eq!(manifest(&file)["formatVersion"], 2);
 }
 
 #[test]
@@ -1299,7 +1299,7 @@ fn a_moved_label_box_and_a_moved_name_box_survive_a_save_and_an_open_exactly() {
 fn a_document_without_a_text_box_is_written_as_before() {
     let bytes = save(&sample());
     let json: serde_json::Value = serde_json::from_slice(&entry(&bytes, "document.json")).unwrap();
-    for shape in json["shapes"].as_array().unwrap() {
+    for shape in json["pages"][0]["shapes"].as_array().unwrap() {
         assert!(shape.get("textBox").is_none(), "{shape}");
     }
     // Two encodes of the same document with no box are byte for byte identical.
@@ -1329,13 +1329,13 @@ fn badge_document(number: Option<u32>) -> Document {
 fn the_number_of_a_badge_travels_and_a_shape_without_one_writes_no_field() {
     let bytes = save(&badge_document(Some(7)));
     let json: serde_json::Value = serde_json::from_slice(&entry(&bytes, "document.json")).unwrap();
-    let shapes = json["shapes"].as_array().unwrap();
+    let shapes = json["pages"][0]["shapes"].as_array().unwrap();
     assert_eq!(shapes[2]["kind"], "lifecycleBadge");
     assert_eq!(shapes[2]["number"], 7);
     for other in &shapes[..2] {
         assert!(other.get("number").is_none(), "{other}");
     }
-    assert_eq!(manifest(&bytes)["formatVersion"], 1);
+    assert_eq!(manifest(&bytes)["formatVersion"], 2);
     // The number reads back, and a document with no badge writes no field.
     let opened = decode(&bytes).expect("opens").document;
     assert_eq!(opened.shapes[2].number, Some(7));
