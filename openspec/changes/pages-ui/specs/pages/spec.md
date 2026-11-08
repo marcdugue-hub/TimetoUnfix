@@ -224,6 +224,10 @@ The system SHALL make the page control and the page list operable with the keybo
 - **WHEN** a document holds one page, the list is open, and the user presses End and Enter
 - **THEN** the document holds two pages, "Page 2" is current, and the focus is on the row "Create a new page"
 
+#### Scenario: Tab closes the list
+- **WHEN** the list is open with the focus on a page row and the user presses Tab
+- **THEN** the list is closed, `aria-expanded` of the control is `false`, and the current page is unchanged
+
 #### Scenario: The actions are reached with the keyboard
 - **WHEN** the focus is on the row "Today", and the user presses the right arrow, Enter, the down arrow and Enter
 - **THEN** the menu of actions opened with the focus on Rename, the focus moved to Duplicate, and the page "Today copy" was created and is current
