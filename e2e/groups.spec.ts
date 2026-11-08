@@ -6,7 +6,10 @@ import {
 	bar,
 	base,
 	click,
+	createShape,
+	currentPage,
 	cutShortcut,
+	deletePage,
 	dragRect,
 	drawLasso,
 	drawnOrder,
@@ -15,6 +18,8 @@ import {
 	modifier,
 	moveTo,
 	openEditor,
+	paged,
+	pageGroups,
 	pasteText,
 	postIt,
 	press,
@@ -23,10 +28,13 @@ import {
 	readDocument,
 	readHistory,
 	readShape,
+	readShapes,
 	redo,
 	release,
 	seed,
+	selectAllShortcut,
 	selectedIds,
+	switchPage,
 	toScreen,
 	turf,
 	undo,
@@ -722,5 +730,65 @@ test.describe('Ungrouping the selection', () => {
 		await ungroupKey(page)
 		expect(await groupsOf(page)).toHaveLength(2)
 		expect((await readHistory(page)).undo).toBe(0)
+	})
+})
+
+test.describe('A group belongs to one page', () => {
+	const TWO_BARS = [bar('p', undefined, 100, 100, 300, 44), bar('q', undefined, 100, 300, 300, 44)]
+
+	test('A group stays on its page', async ({ page }) => {
+		await seed(
+			page,
+			paged(
+				[bar('a', undefined, 100, 100, 300, 44)],
+				[{ id: 'p2', name: 'Page 2', shapes: TWO_BARS }],
+			),
+		)
+		await switchPage(page, 'p2')
+		await selectAllShortcut(page)
+		await groupKey(page)
+		expect(await pageGroups(page, 'p2')).toHaveLength(1)
+		await switchPage(page, 'page-0')
+		expect((await readDocument(page)).groups ?? []).toEqual([])
+		await click(page, { x: 250, y: 122 })
+		expect(await selectedIds(page)).toEqual(['a'])
+	})
+
+	test('Group ids are unique across the pages', async ({ page }) => {
+		await seed(page, paged(TWO_BARS, [{ id: 'p2', name: 'Page 2', shapes: [] }]))
+		await selectAllShortcut(page)
+		await groupKey(page)
+		await switchPage(page, 'p2')
+		await createShape(page, 'crewBar', { x: 400, y: 200 })
+		await createShape(page, 'crewBar', { x: 400, y: 500 })
+		await selectAllShortcut(page)
+		await groupKey(page)
+		const first = await pageGroups(page, 'page-0')
+		const second = await pageGroups(page, 'p2')
+		expect(first).toHaveLength(1)
+		expect(second).toHaveLength(1)
+		expect(second[0]?.id).not.toBe(first[0]?.id)
+	})
+
+	test('Deleting a page deletes its groups', async ({ page }) => {
+		await seed(page, paged([], [{ id: 'p2', name: 'Page 2', shapes: TWO_BARS }]))
+		await switchPage(page, 'p2')
+		await selectAllShortcut(page)
+		await groupKey(page)
+		await deletePage(page, 'p2')
+		const doc = await readDocument(page)
+		expect(doc.groups ?? []).toEqual([])
+		expect((doc.pages ?? []).flatMap((p) => p.groups ?? [])).toEqual([])
+	})
+
+	test('Undoing a grouping made on another page', async ({ page }) => {
+		await seed(page, paged(TWO_BARS, [{ id: 'p2', name: 'Page 2', shapes: [] }]))
+		await selectAllShortcut(page)
+		await groupKey(page)
+		await switchPage(page, 'p2')
+		await undo(page)
+		expect(await currentPage(page)).toBe('page-0')
+		expect((await readDocument(page)).groups ?? []).toEqual([])
+		expect((await readShapes(page)).map((s) => s.group ?? null)).toEqual([null, null])
 	})
 })
