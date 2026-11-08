@@ -60,3 +60,7 @@ export function boardOwnsKeyEvent(target: KeyTarget | null, key: string, accel: 
 	if (inside(CARDS_DIALOG) && !inside(TAB)) return true
 	return !KEY_CONTROLS.some(inside)
 }
+
+export function pageKeyOwner(_target: KeyTarget | null): boolean {
+	throw new Error('not implemented')
+}
