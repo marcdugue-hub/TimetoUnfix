@@ -4,8 +4,10 @@ import {
 	bar,
 	base,
 	buildTtufxV2,
+	createPage,
 	currentPage,
 	editingId,
+	manifestOf,
 	pageControl,
 	pageList,
 	pageShapes,
@@ -13,8 +15,11 @@ import {
 	postIt,
 	readHistory,
 	readShapes,
+	renamePage,
+	reorderPage,
 	seed,
 	switchPage,
+	type TtufxPage,
 	toScreen,
 } from '../e2e/helpers'
 import { chooseMenuItem, menuItems } from './helpers/menu'
@@ -24,8 +29,10 @@ import {
 	openThrough,
 	press,
 	readDoc,
+	type Session,
 	settle,
 	test,
+	titleOf,
 	writeDoc,
 } from './helpers/session'
 
@@ -154,5 +161,84 @@ test.describe('The View menu changes the page', () => {
 					.map((i) => i.enabled),
 			)
 			.toEqual([false, false])
+	})
+})
+
+test.describe('Pages leave the window title and the close question as they are', () => {
+	/** Writes `plan.ttufx` with these pages (and a title when given) and opens it in a new window. */
+	async function openPlan(s: Session, pages: TtufxPage[], title?: string) {
+		const path = join(s.dialogs.dir, 'plan.ttufx')
+		const manifest = manifestOf(
+			title === undefined ? { formatVersion: 2 } : { formatVersion: 2, title },
+		)
+		await writeFile(path, buildTtufxV2(pages, {}, { manifest }))
+		return { path, opened: await openThrough(s, s.page, path) }
+	}
+	const TWO = [
+		{ id: 'p1', name: 'Today', shapes: [base('A', 100, 100)] },
+		{ id: 'p2', name: 'Target', shapes: [bar('C', undefined, 400, 300, 300, 44)] },
+	]
+	const ONE = [{ id: 'p1', name: 'Page 1', shapes: [base('A', 100, 100)] }]
+
+	test('Desktop: switching the page leaves the window title', async ({ start }) => {
+		const s = await start()
+		const { opened } = await openPlan(s, TWO, 'Plan 2027')
+		await expect.poll(() => titleOf(s.app, opened)).toBe('Plan 2027 - TimeToUnfix')
+		await switchPage(opened, 'p2')
+		expect(await currentPage(opened)).toBe('p2')
+		await settle(opened)
+		expect(await titleOf(s.app, opened)).toBe('Plan 2027 - TimeToUnfix')
+	})
+
+	test('Desktop: a renamed page does not reach the window title', async ({ start }) => {
+		const s = await start()
+		const { opened } = await openPlan(s, ONE, 'Plan 2027')
+		await createPage(opened)
+		await renamePage(opened, await currentPage(opened), 'Target')
+		await expect.poll(() => titleOf(s.app, opened)).toBe('• Plan 2027 - TimeToUnfix')
+		const title = await titleOf(s.app, opened)
+		expect(title).not.toContain('Target')
+		expect(title).not.toContain('Page 2')
+	})
+
+	test('Desktop: closing a window after a page operation asks', async ({ start }) => {
+		const s = await start()
+		const { path, opened } = await openPlan(s, ONE)
+		await createPage(opened)
+		await expect.poll(() => titleOf(s.app, opened)).toContain('•')
+		await s.dialogs.answerMessageBox(1)
+		await closeWindow(s.app, opened)
+		await expect.poll(() => s.app.windows()).toHaveLength(1)
+		const calls = await s.dialogs.messageCalls()
+		expect(calls).toHaveLength(1)
+		expect(calls[0]).toMatchObject({ attached: true, buttons: ['Save', "Don't Save", 'Cancel'] })
+		expect((await readDoc(path)).document.pages ?? [{}]).toHaveLength(1)
+	})
+
+	test('Desktop: a page switch alone closes without asking', async ({ start }) => {
+		const s = await start()
+		const { opened } = await openPlan(s, TWO)
+		await switchPage(opened, 'p2')
+		expect(await currentPage(opened)).toBe('p2')
+		await settle(opened)
+		await closeWindow(s.app, opened)
+		await expect.poll(() => s.app.windows()).toHaveLength(1)
+		expect(await s.dialogs.messageCalls()).toEqual([])
+	})
+
+	test('Desktop: Save in the question keeps the pages', async ({ start }) => {
+		const s = await start()
+		const { path, opened } = await openPlan(s, ONE)
+		await createPage(opened)
+		const created = await currentPage(opened)
+		await renamePage(opened, created, 'Target')
+		await reorderPage(opened, created, 0)
+		expect((await pageList(opened)).pages.map((p) => p.name)).toEqual(['Target', 'Page 1'])
+		await s.dialogs.answerMessageBox(0)
+		await closeWindow(s.app, opened)
+		await expect.poll(() => s.app.windows()).toHaveLength(1)
+		await expect
+			.poll(async () => ((await readDoc(path)).document.pages ?? []).map((p) => p.name))
+			.toEqual(['Target', 'Page 1'])
 	})
 })
