@@ -6,6 +6,7 @@ import {
 	click,
 	currentPage,
 	editingId,
+	installHostCommands,
 	modifier,
 	openEditor,
 	openPageList,
@@ -33,6 +34,8 @@ import {
 	redo,
 	seed,
 	selectedIds,
+	sendHostPayload,
+	sendStepPageCommand,
 	switchPage,
 	toScreen,
 	undo,
@@ -1040,5 +1043,47 @@ test.describe('Page Up and Page Down change the page', () => {
 		await page.keyboard.press('PageDown')
 		expect(await currentPage(page)).toBe('p2')
 		await expect(pageListMenu(page)).toBeHidden()
+	})
+})
+
+test.describe('A menu command with no key reaches the page through a typed command channel', () => {
+	test.beforeEach(async ({ page }) => {
+		await installHostCommands(page)
+		await openEditor(page)
+		await seed(page, pagesNamed(['Today', 'Target']))
+	})
+
+	test('A valid step-page command is applied', async ({ page }) => {
+		const history = await readHistory(page)
+		await sendStepPageCommand(page, 'next')
+		await expect.poll(() => currentPage(page)).toBe('p2')
+		await expect(pageControl(page)).toHaveText('Target')
+		expect(await readHistory(page)).toEqual(history)
+		expect(await page.title()).toBe(CLEAR)
+		await sendStepPageCommand(page, 'next')
+		expect(await currentPage(page)).toBe('p2')
+		await sendStepPageCommand(page, 'previous')
+		await expect.poll(() => currentPage(page)).toBe('p1')
+	})
+
+	test('An unknown command is ignored', async ({ page }) => {
+		const document = await readDocument(page)
+		const history = await readHistory(page)
+		for (const payload of [
+			{ name: 'reload' },
+			{ name: 'stepPage', direction: 'up' },
+			{ name: 'stepPage', direction: 1 },
+			{ name: 'stepPage' },
+			{ name: 'stepPage', direction: 'next', extra: true },
+		]) {
+			await sendHostPayload(page, payload)
+		}
+		expect(await currentPage(page)).toBe('p1')
+		expect(await readDocument(page)).toEqual(document)
+		expect(await readHistory(page)).toEqual(history)
+		await expect(page.getByRole('alert')).toHaveCount(0)
+		// The valid command does act: the payloads above reached the page and were refused.
+		await sendStepPageCommand(page, 'next')
+		await expect.poll(() => currentPage(page)).toBe('p2')
 	})
 })
