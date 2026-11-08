@@ -26,6 +26,9 @@ export interface MenuLabels {
 	/** The names of the two filters of the export dialog. */
 	svgImage: string
 	pngImage: string
+	/** The title and the confirm button of the folder chooser of an export of all pages. */
+	exportAll: string
+	exportAllButton: string
 	close: string
 	/** The words of the dialogs about unsaved work (spec `i18n`, design D10). */
 	saveQuestion: string
@@ -78,6 +81,8 @@ export const LABELS: Record<'en' | 'fr', MenuLabels> = {
 		export: 'Export',
 		svgImage: 'SVG image',
 		pngImage: 'PNG image',
+		exportAll: 'Export all pages',
+		exportAllButton: 'Export',
 		close: 'Close Window',
 		saveQuestion: 'Do you want to save the changes?',
 		dontSave: "Don't Save",
@@ -124,6 +129,8 @@ export const LABELS: Record<'en' | 'fr', MenuLabels> = {
 		export: 'Exporter',
 		svgImage: 'Image SVG',
 		pngImage: 'Image PNG',
+		exportAll: 'Exporter toutes les pages',
+		exportAllButton: 'Exporter',
 		close: 'Fermer la fenêtre',
 		saveQuestion: 'Voulez-vous enregistrer les modifications ?',
 		dontSave: 'Ne pas enregistrer',

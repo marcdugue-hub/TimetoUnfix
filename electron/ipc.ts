@@ -8,6 +8,7 @@ export const CHANNELS = {
 	openImages: 'ttufx:open-images',
 	saveFile: 'ttufx:save-file',
 	saveExport: 'ttufx:save-export',
+	saveExports: 'ttufx:save-exports',
 	openInNewWindow: 'ttufx:open-in-new-window',
 	newWindow: 'ttufx:new-window',
 	initialFile: 'ttufx:initial-file',
@@ -22,6 +23,8 @@ export const CHANNELS = {
 export const MAX_FILE_BYTES = 256 * 1024 * 1024
 /** The largest export file the shell writes (spec `desktop-shell`): 512 MiB. */
 export const MAX_EXPORT_BYTES = 512 * 1024 * 1024
+/** The most files an export of all pages writes in one call (change `pages-export`). */
+export const MAX_EXPORT_FILES = 1000
 export const MAX_NAME_LENGTH = 255
 export const MAX_URL_LENGTH = 2048
 /** The longest title of a document the shell accepts (spec `document-properties`). */
@@ -184,4 +187,37 @@ export function parseExport(
 	if (/[\\/\0]/.test(name)) return null
 	if (!isBytes(bytes) || bytes.byteLength > maxBytes) return null
 	return { name, bytes, format: rawFormat }
+}
+
+export interface ParsedExports {
+	files: { name: string; bytes: Uint8Array }[]
+	format: 'svg' | 'png'
+}
+
+/**
+ * The files of an export of all pages as the page gives them, checked (spec `desktop-shell`,
+ * "Exporting all pages uses the native folder chooser of the shell"): a list of 1 to 1 000 files,
+ * each a file name alone that ends with the extension of the format and bytes within 512 MiB, no
+ * two names equal without regard to case, and one of the two formats. Anything else about a file
+ * is dropped; `null` refuses the whole call.
+ */
+export function parseExports(
+	rawFiles: unknown,
+	rawFormat: unknown,
+	maxBytes: number = MAX_EXPORT_BYTES,
+): ParsedExports | null {
+	if (rawFormat !== 'svg' && rawFormat !== 'png') return null
+	if (!Array.isArray(rawFiles) || rawFiles.length === 0 || rawFiles.length > MAX_EXPORT_FILES)
+		return null
+	const files: ParsedExports['files'] = []
+	const names = new Set<string>()
+	for (const raw of rawFiles) {
+		const parsed = parseExport(raw, rawFormat, maxBytes)
+		if (!parsed?.name.endsWith(`.${rawFormat}`)) return null
+		const key = parsed.name.toLowerCase()
+		if (names.has(key)) return null
+		names.add(key)
+		files.push({ name: parsed.name, bytes: parsed.bytes })
+	}
+	return { files, format: rawFormat }
 }
