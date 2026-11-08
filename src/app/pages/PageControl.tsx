@@ -18,6 +18,8 @@ interface Props {
 	onCreate: () => void
 	/** Renames a page; the core cleans the name (an empty name gives the default one). */
 	onRename: (id: string, name: string) => void
+	/** Duplicates a page under the name given; the copy becomes the current page. */
+	onDuplicate: (id: string, name: string) => void
 }
 
 /** Where the list is drawn, in window coordinates: under the control and inside the window. */
@@ -38,7 +40,15 @@ const MARGIN = 12
  * `BoardPage` gives it the pages that the gateway publishes and the callbacks that reach the
  * gateway.
  */
-export function PageControl({ t, pages, currentPage, onSwitch, onCreate, onRename }: Props) {
+export function PageControl({
+	t,
+	pages,
+	currentPage,
+	onSwitch,
+	onCreate,
+	onRename,
+	onDuplicate,
+}: Props) {
 	const name = pages.find((p) => p.id === currentPage)?.name ?? ''
 	const { handlers, tooltip } = useTooltip(name)
 	const listId = useId()
@@ -141,7 +151,11 @@ export function PageControl({ t, pages, currentPage, onSwitch, onCreate, onRenam
 	/** An action of the menu of actions, for its page; the menu closes, the list stays open. */
 	const act = (action: PageAction, id: string) => {
 		setActionsFor(null)
+		const page = pages.find((p) => p.id === id)
+		if (!page) return
 		if (action === 'rename') setRenaming(id)
+		else if (action === 'duplicate')
+			onDuplicate(id, t('pages.copyName').replace('{name}', page.name))
 	}
 
 	return (

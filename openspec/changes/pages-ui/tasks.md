@@ -72,8 +72,8 @@ Strict TDD (AGENTS.md, Workflow): each "Write the failing test" task ends with t
 
 ## 11. Duplicate (Duplicating a page from the list)
 
-- [ ] 11.1 Write the failing Playwright tests for `Duplicating a page from the list`: `› Duplicate from the menu of actions`, `› The copy is named in French` (Playwright `locale` option and a document that records `fr`). Run `npx playwright test e2e/pages-ui.spec.ts --project=chromium -g "Duplicating a page from the list"`; expected failure: no new page.
-- [ ] 11.2 Implement the Duplicate action: `gateway.duplicatePage(id, t('pages.copyName') with the name)`. Verify 11.1.
+- [x] 11.1 Write the failing Playwright tests for `Duplicating a page from the list`: `› Duplicate from the menu of actions`, `› The copy is named in French` (Playwright `locale` option and a document that records `fr`). Run `npx playwright test e2e/pages-ui.spec.ts --project=chromium -g "Duplicating a page from the list"`; expected failure: no new page.
+- [x] 11.2 Implement the Duplicate action: `gateway.duplicatePage(id, t('pages.copyName') with the name)`. Verify 11.1.
 - [ ] 11.3 Undo and redo: write the failing test `Duplicating a page from the list › A duplicate from the list is one undo step`. Run `npx playwright test e2e/pages-ui.spec.ts --project=chromium -g "A duplicate from the list is one undo step"`; expected failure as in 10.3.
 - [ ] 11.4 Implement only what 11.3 still needs. Verify 11.3.
 

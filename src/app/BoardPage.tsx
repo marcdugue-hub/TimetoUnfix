@@ -391,6 +391,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					onSwitch={(id) => gateway.current?.switchPage(id)}
 					onCreate={() => gateway.current?.createPage()}
 					onRename={(id, name) => gateway.current?.renamePage(id, name)}
+					onDuplicate={(id, name) => gateway.current?.duplicatePage(id, name)}
 				/>
 				<svg
 					ref={svgRef}
