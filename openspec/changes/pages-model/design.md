@@ -186,8 +186,9 @@ Decision record: `docs/decisions/0066-pages-model.md`. Where the apply step diff
   out of range reads as the first page (`settle_pages`): the plan said so for the open; the seed
   follows the same rule so that the hook and the fixtures cannot leave the editor on an invalid
   page.
-- **The test of the glue (7.4) is a unit test of `crates/board-wasm/src/file.rs`**: the module
-  `file` is private to the binding crate, so a `crates/board-wasm/tests` file cannot reach it.
+- **The glue module of the binding is public** (`pub mod file` in `crates/board-wasm/src/lib.rs`),
+  so that `crates/board-wasm/tests/pages_file.rs` (task 7.4) reaches `open_bytes` and `save_bytes`
+  natively; nothing else of the binding changed.
 - **The Vitest cases of the hook (8.5) were not written**: the hook functions are one-line calls of
   the gateway, which needs a browser; the Playwright tests of `pages.spec.ts` and the others drive
   every one of them.
