@@ -50,3 +50,26 @@ export function exportFileName({ title, file, extra }: NameSources, format: Expo
 	const tail = clean(extra ?? '')
 	return `${cut}${tail === '' ? '' : `-${tail}`}.${format}`
 }
+
+/**
+ * The names of the files of an export of all pages (spec `export`, "The files of all pages are
+ * named after the document and the page"; change `pages-export`, design D4): for each page that
+ * gives a file, in order, the name of `exportFileName` with the page name as its extra part; a
+ * name equal, without regard to case, to one already given gets `-N` before its extension, with
+ * the smallest N from 2 that makes it free.
+ */
+export function exportFileNames(
+	sources: Omit<NameSources, 'extra'>,
+	pageNames: readonly string[],
+	format: ExportFormat,
+): string[] {
+	const taken = new Set<string>()
+	return pageNames.map((pageName) => {
+		const name = exportFileName({ ...sources, extra: pageName }, format)
+		let free = name
+		const stem = name.slice(0, -(format.length + 1))
+		for (let n = 2; taken.has(free.toLowerCase()); n += 1) free = `${stem}-${n}.${format}`
+		taken.add(free.toLowerCase())
+		return free
+	})
+}
