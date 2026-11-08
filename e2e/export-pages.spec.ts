@@ -12,6 +12,7 @@ import {
 	type ExportChoices,
 	exportConfirm,
 	exportDialog,
+	exportMessage,
 	formatOption,
 	NO_SHADOWS,
 	openEditor,
@@ -373,5 +374,65 @@ test.describe('The displayed page is exported by default', () => {
 		await setExportChoices(opened, { format: 'png' })
 		const files = await confirmExportAll(opened, 1)
 		expect(files.map((f) => f.name)).toEqual(['workshop.png'])
+	})
+})
+
+test.describe('A page too large for a PNG stops the export of all pages', () => {
+	/** A small Crew bar on the first page (current), and a second page "Wide" of 5 000 by 3 000. */
+	const seedWide = (page: Page) =>
+		seed(page, {
+			...pagesNamed(
+				['Small', 'Wide'],
+				[[crewBar('A', 100, 200)], [bar('W', undefined, 0, 0, 5000 - 64, 3000 - 64)]],
+			),
+			settings: NO_SHADOWS,
+		})
+
+	/** Opens the dialog, checks All pages, chooses PNG x4 and presses Export: the message shows. */
+	const pressTooLarge = async (page: Page, downloads: string[]) => {
+		page.on('download', (d) => downloads.push(d.suggestedFilename()))
+		await openExport(page)
+		await allPagesCheckbox(page).check()
+		await setExportChoices(page, { format: 'png', scale: 4 })
+		// The displayed page is small: the dialog shows no message before the press.
+		await expect(exportMessage(page)).toHaveCount(0)
+		await exportConfirm(page).click()
+		const alert = page.getByRole('alert')
+		await expect(alert).toContainText('Wide')
+		await expect(alert).toContainText('too large')
+	}
+
+	test('A page too large stops the export', async ({ page }) => {
+		await seedWide(page)
+		const before = await readDocument(page)
+		const downloads: string[] = []
+		await pressTooLarge(page, downloads)
+		await expect(exportDialog(page)).toBeVisible()
+		await expect(exportConfirm(page)).toBeDisabled()
+		await page.waitForTimeout(500)
+		expect(downloads).toEqual([])
+		expect(await readDocument(page)).toEqual(before)
+	})
+
+	test('A smaller scale clears the message of a page', async ({ page }) => {
+		await seedWide(page)
+		const downloads: string[] = []
+		await pressTooLarge(page, downloads)
+		await scaleOption(page, 2).check()
+		await expect(page.getByRole('alert')).toHaveCount(0)
+		await expect(exportConfirm(page)).toBeEnabled()
+		const files = await confirmExportAll(page, 2)
+		expect(files.map((f) => f.name)).toEqual(['TimeToUnfix-Small.png', 'TimeToUnfix-Wide.png'])
+		expect(pngSize((files[1] as SavedFile).bytes)).toEqual({ w: 10000, h: 6000 })
+	})
+
+	test('The SVG format exports a large page', async ({ page }) => {
+		await seedWide(page)
+		const downloads: string[] = []
+		await pressTooLarge(page, downloads)
+		await formatOption(page, 'svg').check()
+		await expect(page.getByRole('alert')).toHaveCount(0)
+		const files = await confirmExportAll(page, 2)
+		expect(files.map((f) => f.name)).toEqual(['TimeToUnfix-Small.svg', 'TimeToUnfix-Wide.svg'])
 	})
 })
