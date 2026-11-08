@@ -9,7 +9,7 @@ import { alternativesFor, renderKeys, SHORTCUT_GROUPS, type Token } from './shor
  * the keys it shows are the bindings the gateway really applies.
  */
 
-const GROUPS = ['selection', 'camera', 'history', 'clipboard', 'move', 'text', 'files']
+const GROUPS = ['selection', 'camera', 'pages', 'history', 'clipboard', 'move', 'text', 'files']
 const PLATFORMS: Platform[] = ['darwin', 'other']
 
 const rows = () => SHORTCUT_GROUPS.flatMap((group) => group.shortcuts)
@@ -38,14 +38,23 @@ function pressOfTokens(tokens: readonly Token[], platform: Platform) {
 }
 
 describe('The shortcut table', () => {
-	it('has the seven groups in the order of the spec', () => {
+	it('has the eight groups in the order of the spec', () => {
 		expect(SHORTCUT_GROUPS.map((group) => group.id)).toEqual(GROUPS)
 	})
 
-	it('has 37 rows, with no repeated id', () => {
+	it('has 39 rows, with no repeated id', () => {
 		const ids = rows().map((row) => row.id)
-		expect(ids).toHaveLength(37)
-		expect(new Set(ids).size).toBe(37)
+		expect(ids).toHaveLength(39)
+		expect(new Set(ids).size).toBe(39)
+	})
+
+	it('lists the page shortcuts in the Pages group, after Camera', () => {
+		const pages = SHORTCUT_GROUPS.find((group) => group.id === 'pages')
+		expect(pages?.label).toBe('help.group.pages')
+		expect(pages?.shortcuts.map((row) => [row.id, row.command, row.label])).toEqual([
+			['previous-page', 'previousPage', 'help.shortcut.previousPage'],
+			['next-page', 'nextPage', 'help.shortcut.nextPage'],
+		])
 	})
 
 	it('gives every group and every row a label in both languages, with no fallback', () => {
@@ -95,6 +104,13 @@ describe('The rendered keys', () => {
 		expect(renderKeys([['delete'], ['backspace']], 'darwin')).toBe('Delete, Backspace')
 		expect(renderKeys([['escape']], 'darwin')).toBe('Escape')
 		expect(renderKeys([['click']], 'darwin')).toBe('Click')
+	})
+
+	it('names Page Up and Page Down on both platforms', () => {
+		for (const platform of PLATFORMS) {
+			expect(renderKeys([['pageup']], platform), platform).toBe('Page Up')
+			expect(renderKeys([['pagedown']], platform), platform).toBe('Page Down')
+		}
 	})
 
 	it('shows the combinations of redo of its platform', () => {
