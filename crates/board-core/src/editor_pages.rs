@@ -102,6 +102,33 @@ impl Editor {
         }
     }
 
+    /// `deletePage` (spec `pages`, "Deleting a page", design D6): the page goes with its shapes
+    /// and its groups. The last page is refused. When it is the current page, the page right before
+    /// it, or right after it for the first, becomes current with its view. Ignored during a gesture.
+    pub(super) fn delete_page(&mut self, id: &str) {
+        if !matches!(self.gesture, Gesture::Idle) || self.doc.pages.len() < 2 {
+            return;
+        }
+        let Some(index) = self.page_index(id) else {
+            return;
+        };
+        self.remove_page(index);
+    }
+
+    /// Removes the page at `index` with its content. A current page is first left for its
+    /// neighbor: the page right before it, or right after it when it is the first (design D5).
+    pub(super) fn remove_page(&mut self, index: usize) -> Page {
+        if index == self.doc.current_page {
+            self.enter_page(if index > 0 { index - 1 } else { 1 });
+        }
+        let current = self.current_page_id();
+        let page = self.doc.pages.remove(index);
+        self.doc.current_page = self
+            .page_index(&current.0)
+            .expect("the current page is still in the list");
+        page
+    }
+
     /// Moves the page at `from` to `to`, the current page following its page.
     pub(super) fn move_page(&mut self, from: usize, to: usize) {
         let current = self.current_page_id();

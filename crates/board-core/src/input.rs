@@ -444,7 +444,8 @@ pub enum Input {
     /// text open.
     #[serde(rename_all = "camelCase")]
     ReorderPage { id: String, index: usize, t: f64 },
-    /// Stub.
+    /// Removes the page `id` with its shapes and groups (spec `pages`, "Deleting a page", design
+    /// D6). The last page is refused. One undo step. Ignored during a gesture or with a text open.
     #[serde(rename_all = "camelCase")]
     DeletePage { id: String, t: f64 },
 }
