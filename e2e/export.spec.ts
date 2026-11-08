@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test'
 import {
+	allPagesCheckbox,
 	backgroundToggle,
 	bar,
+	chooseLanguage,
 	click,
 	createPage,
 	createShape,
@@ -232,6 +234,7 @@ test.describe('The Export dialog offers the format, the scale, the background an
 		await expect(formatOption(page, 'png')).not.toBeChecked()
 		await expect(backgroundToggle(page)).toHaveAttribute('aria-checked', 'true')
 		await expect(gridToggleOfExport(page)).toHaveAttribute('aria-checked', 'false')
+		await expect(allPagesCheckbox(page)).not.toBeChecked()
 		await expect(scaleGroup(page)).toHaveCount(0)
 		await expect(exportSize(page)).toHaveCount(0)
 	})
@@ -285,6 +288,33 @@ test.describe('The Export dialog offers the format, the scale, the background an
 		await setExportChoices(page, { format: 'png', scale: 4, background: false, grid: true })
 		expect(await readDocument(page)).toEqual(before)
 		await expect(exportConfirm(page)).toBeEnabled()
+	})
+
+	test('The All pages checkbox follows the language', async ({ page }) => {
+		/** Whether the checkbox comes after the Grid toggle in the dialog. */
+		const afterGrid = () =>
+			page.evaluate(() => {
+				const grid = document.querySelector('[data-testid="export-grid"]')
+				const all = document.querySelector('[data-testid="export-all-pages"]')
+				return (
+					!!grid &&
+					!!all &&
+					!!(grid.compareDocumentPosition(all) & Node.DOCUMENT_POSITION_FOLLOWING)
+				)
+			})
+		await chooseLanguage(page, 'fr')
+		await openExport(page)
+		await expect(allPagesCheckbox(page)).not.toBeChecked()
+		await expect(
+			page.getByRole('checkbox', { name: 'Toutes les pages', exact: true }),
+		).toBeVisible()
+		expect(await afterGrid()).toBe(true)
+		await exportCancel(page).click()
+		await expect(exportDialog(page)).toBeHidden()
+		await chooseLanguage(page, 'en')
+		await openExport(page)
+		await expect(page.getByRole('checkbox', { name: 'All pages', exact: true })).not.toBeChecked()
+		expect(await afterGrid()).toBe(true)
 	})
 })
 

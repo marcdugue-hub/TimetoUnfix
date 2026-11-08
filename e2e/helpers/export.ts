@@ -18,6 +18,8 @@ export const exportSize = (page: Page) => page.getByTestId('export-size')
 export const exportMessage = (page: Page) => page.getByTestId('export-message')
 export const exportConfirm = (page: Page) => page.getByTestId('export-confirm')
 export const exportCancel = (page: Page) => page.getByTestId('export-cancel')
+/** The All pages checkbox of the dialog (change `pages-export`). */
+export const allPagesCheckbox = (page: Page) => page.getByTestId('export-all-pages')
 
 /** The settings of a document with the shadows off, so that the box of the export is the shapes' own. */
 export const NO_SHADOWS: Settings = {
