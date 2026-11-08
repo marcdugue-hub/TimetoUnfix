@@ -164,4 +164,37 @@ Nothing goes through the `HostAdapter` that did not before: Open, Save and Save 
 
 ## Notes of the apply step
 
-(Filled in by the apply step: what it decided or found where it differs from the plan above, and the number of the decision record.)
+Decision record: `docs/decisions/0066-pages-model.md`. Where the apply step differs from the plan:
+
+- **The page of an entry is kept by the history, not as a field of `Entry`** (D5). `Entry { ops }`
+  is built literally in 26 places of `board-core`; the history stores each entry with its page in a
+  private `Stamped` record, stamped at `record` from the page the editor tells it
+  (`History::set_page`, called by `enter_page` and at a seed or an open), and exposes
+  `next_undo_page` and `next_redo_page`. The behavior is the one of D5; no builder changed.
+- **The page operations are applied by the editor.** `Op::apply` does nothing for the four page
+  operations; the editor reads the entry before the undo or the redo (`History::next_undo`,
+  `next_redo`) and applies them itself (`apply_page_ops`), because they need the session (the views
+  and the current page).
+- **The codec functions are `decode` and `decode_up_to`** (the plan said `open` and `open_up_to`);
+  the codec of this repository names its reader `decode`.
+- **Reading a version 2 file reuses the lenient readers of the document**: the `document.json`
+  is read as a JSON value, `pages` is taken out and read as pages, and the rest is read as a
+  document with no shape, so the readers of the export choices, the numbers and the alignments are
+  the same for both versions. A version 1 file drops any `pages` or `currentPage` key it holds.
+  The ids held twice are refused for both versions.
+- **A seed starts on the first page too**, and a document handed over with no page or a current page
+  out of range reads as the first page (`settle_pages`): the plan said so for the open; the seed
+  follows the same rule so that the hook and the fixtures cannot leave the editor on an invalid
+  page.
+- **The test of the glue (7.4) is a unit test of `crates/board-wasm/src/file.rs`**: the module
+  `file` is private to the binding crate, so a `crates/board-wasm/tests` file cannot reach it.
+- **The Vitest cases of the hook (8.5) were not written**: the hook functions are one-line calls of
+  the gateway, which needs a browser; the Playwright tests of `pages.spec.ts` and the others drive
+  every one of them.
+- **`readTtufx` adds the flat view of the first page as non-enumerable properties**, so that a test
+  that rebuilds an archive from what it read writes only the file form, and `toEqual` ignores it.
+- **The page operations close an open text in the gateway** (`endEdit`) before they are sent, as a
+  press on any other control does; the core still ignores them while a text is open.
+- **Undo of a creation follows the rule of the neighbor**: the page right before the removed page
+  becomes current, which is the page that was current before the creation when the page was created
+  from the last page (the scenario of the spec), and the page before it otherwise.
