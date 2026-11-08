@@ -4,7 +4,8 @@ import type { Key } from '../../i18n'
 import { UiIcon } from '../IconButton'
 import { useTooltip } from '../Tooltip'
 import { ActionsMenu } from './ActionsMenu'
-import type { PageAction } from './navigation'
+import { DeletePageDialog } from './DeletePageDialog'
+import { canDelete, type PageAction } from './navigation'
 import { RenameField } from './RenameField'
 import { listMaxWidth } from './width'
 
@@ -20,7 +21,14 @@ interface Props {
 	onRename: (id: string, name: string) => void
 	/** Duplicates a page under the name given; the copy becomes the current page. */
 	onDuplicate: (id: string, name: string) => void
+	/** Deletes a page (one undo step); the core chooses the page that becomes current. */
+	onDelete: (id: string) => void
+	/** Does a page hold any shape? A page that does asks for a confirmation before it is deleted. */
+	holdsShapes: (id: string) => boolean
 }
+
+/** The token of `focusAfter` that names the row of the current page, whichever it is then. */
+const CURRENT_ROW = '\u0000current'
 
 /** Where the list is drawn, in window coordinates: under the control and inside the window. */
 interface Place {
@@ -48,6 +56,8 @@ export function PageControl({
 	onCreate,
 	onRename,
 	onDuplicate,
+	onDelete,
+	holdsShapes,
 }: Props) {
 	const name = pages.find((p) => p.id === currentPage)?.name ?? ''
 	const { handlers, tooltip } = useTooltip(name)
@@ -68,9 +78,12 @@ export function PageControl({
 	const [renaming, setRenaming] = useState<string | null>(null)
 	const renameField = useRef<HTMLInputElement>(null)
 
+	// The page whose deletion waits for a confirmation.
+	const [confirming, setConfirming] = useState<string | null>(null)
+
 	// After a command the focus goes to the row it names, once the rows are rendered again.
 	useEffect(() => {
-		const id = focusAfter.current
+		const id = focusAfter.current === CURRENT_ROW ? currentPage : focusAfter.current
 		if (id === null) return
 		const row = rows.current.get(id)
 		if (!row) return
@@ -156,7 +169,20 @@ export function PageControl({
 		if (action === 'rename') setRenaming(id)
 		else if (action === 'duplicate')
 			onDuplicate(id, t('pages.copyName').replace('{name}', page.name))
+		else if (action === 'delete' && canDelete(pages)) {
+			if (holdsShapes(id)) setConfirming(id)
+			else {
+				onDelete(id)
+				focusAfter.current = CURRENT_ROW
+			}
+		}
 	}
+
+	const confirmingName = confirming ? (pages.find((p) => p.id === confirming)?.name ?? null) : null
+	const endConfirm = useCallback(() => {
+		setConfirming(null)
+		focusAfter.current = CURRENT_ROW
+	}, [])
 
 	return (
 		// The wrapper only listens: Escape closes the list wherever the focus is in it or on the control.
@@ -288,6 +314,14 @@ export function PageControl({
 					)}
 				</div>
 			)}
+			<DeletePageDialog
+				t={t}
+				name={confirmingName}
+				onConfirm={() => {
+					if (confirming) onDelete(confirming)
+				}}
+				onClose={endConfirm}
+			/>
 		</div>
 	)
 }

@@ -1419,6 +1419,17 @@ export class BoardGateway {
 	}
 
 	/**
+	 * Does a page hold any shape, the legend and pictures included (change `pages-ui`, design D3)?
+	 * Read from the document when a deletion is asked: the current page's shapes are the flat list,
+	 * the other pages keep their own.
+	 */
+	pageHoldsShapes(id: string): boolean {
+		const document = this.board.document()
+		if (id === this.currentPage()) return document.shapes.length > 0
+		return (document.pages?.find((p) => p.id === id)?.shapes?.length ?? 0) > 0
+	}
+
+	/**
 	 * The six operations on the pages (spec `pages`): each one input, recorded like the others. A
 	 * text still being typed is closed first, as a press on any other control does: the core ignores
 	 * them while a text is open.

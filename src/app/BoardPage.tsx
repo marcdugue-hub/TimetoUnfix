@@ -392,6 +392,8 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					onCreate={() => gateway.current?.createPage()}
 					onRename={(id, name) => gateway.current?.renamePage(id, name)}
 					onDuplicate={(id, name) => gateway.current?.duplicatePage(id, name)}
+					onDelete={(id) => gateway.current?.deletePage(id)}
+					holdsShapes={(id) => gateway.current?.pageHoldsShapes(id) ?? false}
 				/>
 				<svg
 					ref={svgRef}

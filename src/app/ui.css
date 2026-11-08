@@ -1161,3 +1161,63 @@
 	outline: 2px solid #2f80ed;
 	outline-offset: 0;
 }
+
+/* The confirmation of the deletion of a page (change `pages-ui`): a native modal dialog. */
+.delete-page-dialog {
+	width: min(360px, calc(100vw - 48px));
+	box-sizing: border-box;
+	padding: 20px;
+	border: 1px solid #d0d0d0;
+	border-radius: 8px;
+	background: #ffffff;
+	color: #1f1f1f;
+	font:
+		14px / 1.4 system-ui,
+		-apple-system,
+		"Segoe UI",
+		Roboto,
+		sans-serif;
+	box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+}
+
+.delete-page-dialog::backdrop {
+	background: rgb(0 0 0 / 0.2);
+}
+
+.delete-page-title {
+	margin: 0 0 8px;
+	font-size: 16px;
+}
+
+.delete-page-text {
+	margin: 0 0 16px;
+	overflow-wrap: anywhere;
+}
+
+.delete-page-buttons {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+}
+
+.delete-page-buttons button {
+	height: 32px;
+	padding: 0 14px;
+	border: 1px solid #d0d0d0;
+	border-radius: 6px;
+	background: #ffffff;
+	color: #1f1f1f;
+	font: inherit;
+	cursor: pointer;
+}
+
+.delete-page-buttons button:focus-visible {
+	outline: 2px solid #2f80ed;
+	outline-offset: 1px;
+}
+
+.delete-page-buttons .delete-page-confirm {
+	border-color: #b3261e;
+	background: #b3261e;
+	color: #ffffff;
+}
