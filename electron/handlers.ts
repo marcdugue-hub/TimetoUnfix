@@ -16,6 +16,7 @@ import {
 	isOwnPage,
 	MAX_FILE_BYTES,
 	parseExport,
+	parseExports,
 	parseFile,
 	parseLanguage,
 	parseMode,
@@ -210,6 +211,40 @@ export function registerIpc(shellState: Shell): void {
 		const target = withExportExtension(answer.filePath, file.format)
 		await writeAtomic(target, file.bytes)
 		return { name: basename(target) }
+	})
+
+	// The export of all pages (change `pages-export`, design D3): the folder chooser of the system,
+	// attached to the window, then every file written into the chosen folder, in order, replacing a
+	// file of the same name. A failed write stops there and is answered by its name. The page gets
+	// names only; nothing becomes the file of the window or a recent file.
+	handle(CHANNELS.saveExports, async (event, rawFiles, rawFormat) => {
+		const set = parseExports(rawFiles, rawFormat)
+		if (!set) refuse()
+		const win = BrowserWindow.fromWebContents(event.sender)
+		const labels = LABELS[menuLanguage(windows.languageOf(event.sender))]
+		const current = windows.pathOf(event.sender)
+		const options: Electron.OpenDialogOptions = {
+			title: labels.exportAll,
+			buttonLabel: labels.exportAllButton,
+			properties: ['openDirectory', 'createDirectory'],
+			// In the folder of the file of the window when there is one.
+			...(current ? { defaultPath: dirname(current) } : {}),
+		}
+		const answer = win
+			? await dialog.showOpenDialog(win, options)
+			: await dialog.showOpenDialog(options)
+		const folder = answer.filePaths[0]
+		if (answer.canceled || folder === undefined) return null
+		const written: string[] = []
+		for (const file of set.files) {
+			try {
+				await writeAtomic(join(folder, file.name), file.bytes)
+			} catch {
+				return { written, failed: file.name }
+			}
+			written.push(file.name)
+		}
+		return { written, failed: null }
 	})
 
 	// A new window for a document. The token, when it is one the shell issued, gives the file the
