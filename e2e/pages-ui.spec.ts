@@ -6,8 +6,10 @@ import {
 	click,
 	currentPage,
 	editingId,
+	modifier,
 	openEditor,
 	openPageList,
+	pageAction,
 	pageActionItem,
 	pageActions,
 	pageActionsMenu,
@@ -18,6 +20,7 @@ import {
 	pageLine,
 	pageListMenu,
 	pageListNames,
+	pageNameField,
 	pageNames,
 	pageRow,
 	pageShapes,
@@ -26,6 +29,7 @@ import {
 	readCamera,
 	readDocument,
 	readHistory,
+	readShapes,
 	redo,
 	seed,
 	selectedIds,
@@ -378,5 +382,89 @@ test.describe('Each page row has a menu of its actions', () => {
 		await expect(pageListMenu(page)).toBeVisible()
 		await expect(pageActions(page, 'Target')).toBeFocused()
 		await expect(pageActions(page, 'Target')).toHaveAttribute('aria-expanded', 'false')
+	})
+})
+
+test.describe('Renaming a page in the list', () => {
+	test('Rename by a double click and Enter', async ({ page }) => {
+		const history = await readHistory(page)
+		await openPageList(page)
+		await pageRow(page, 'Page 1').locator('.page-row-name').dblclick()
+		await expect(pageNameField(page)).toBeFocused()
+		await page.keyboard.type('Today')
+		await page.keyboard.press('Enter')
+		await expect.poll(() => pageNames(page)).toEqual(['Today'])
+		await expect(pageRow(page, 'Today')).toBeVisible()
+		await expect(pageControl(page)).toHaveText('Today')
+		await expect(pageNameField(page)).toHaveCount(0)
+		await expect(pageListMenu(page)).toBeVisible()
+		await expect(pageRow(page, 'Today')).toBeFocused()
+		expect((await readHistory(page)).undo).toBe(history.undo + 1)
+	})
+
+	test('Rename from the menu of actions', async ({ page }) => {
+		await seed(page, pagesNamed(['Page 1', 'Page 2']))
+		await pageAction(page, 'Page 2', 'rename')
+		const field = page.getByRole('textbox', { name: 'Page name' })
+		await expect(field).toHaveValue('Page 2')
+		await expect(field).toBeFocused()
+		expect(
+			await field.evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd]),
+		).toEqual([0, 'Page 2'.length])
+		await page.keyboard.type('Target')
+		await page.keyboard.press('Enter')
+		await expect.poll(() => pageNames(page)).toEqual(['Page 1', 'Target'])
+	})
+
+	test('Escape cancels a rename', async ({ page }) => {
+		const history = await readHistory(page)
+		await openPageList(page)
+		await pageRow(page, 'Page 1').locator('.page-row-name').dblclick()
+		await expect(pageNameField(page)).toBeFocused()
+		await page.keyboard.type('Other')
+		await page.keyboard.press('Escape')
+		await expect(pageNameField(page)).toHaveCount(0)
+		expect(await pageNames(page)).toEqual(['Page 1'])
+		expect(await readHistory(page)).toEqual(history)
+		await expect(pageListMenu(page)).toBeVisible()
+		await expect(pageRow(page, 'Page 1')).toBeVisible()
+	})
+
+	test('A press outside the field validates the rename', async ({ page }) => {
+		await openPageList(page)
+		await pageRow(page, 'Page 1').locator('.page-row-name').dblclick()
+		await expect(pageNameField(page)).toBeFocused()
+		await page.keyboard.type('Target')
+		await page.mouse.click(EMPTY.x, EMPTY.y)
+		await expect.poll(() => pageNames(page)).toEqual(['Target'])
+		await expect(pageListMenu(page)).toBeHidden()
+	})
+
+	test('An emptied field gives the default name', async ({ page }) => {
+		await seed(page, pagesNamed(['Page 1', 'Target']))
+		await pageAction(page, 'Target', 'rename')
+		await expect(pageNameField(page)).toBeFocused()
+		await page.keyboard.press('Backspace')
+		await expect(pageNameField(page)).toHaveValue('')
+		await page.keyboard.press('Enter')
+		await expect.poll(() => pageNames(page)).toEqual(['Page 1', 'Page 2'])
+	})
+
+	test('The keys of the rename field stay in the field', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 300, 300)], nextId: 1 })
+		await click(page, { x: 400, y: 400 })
+		expect(await selectedIds(page)).toEqual(['A'])
+		await openPageList(page)
+		await pageRow(page, 'Page 1').locator('.page-row-name').dblclick()
+		await expect(pageNameField(page)).toBeFocused()
+		const mod = await modifier(page)
+		await page.keyboard.press('Backspace')
+		await page.keyboard.press(`${mod}+a`)
+		await page.keyboard.press('ArrowLeft')
+		await page.keyboard.type('X')
+		await expect(pageNameField(page)).toHaveValue('X')
+		const shapes = await readShapes(page)
+		expect(shapes.map((s) => [s.id, s.x, s.y])).toEqual([['A', 300, 300]])
+		expect(await selectedIds(page)).toEqual(['A'])
 	})
 })
