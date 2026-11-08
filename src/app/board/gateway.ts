@@ -1219,6 +1219,8 @@ export class BoardGateway {
 				this.setLanguage(command.language)
 				return
 			case 'stepPage':
+				// The View menu acts whatever has the focus: an open text ends first (switchPage).
+				this.stepPage(command.direction)
 				return
 		}
 	}
