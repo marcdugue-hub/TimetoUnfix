@@ -295,6 +295,46 @@ fn normalize_language(doc: &mut Document) {
     doc.language = doc.language.as_deref().and_then(known_language);
 }
 
+/// Makes a document hold at least one page and start on the first one (change `pages-model`,
+/// design D1 and D8): a document handed over with no page reads as the one default page, and a
+/// current page out of range as the first.
+fn settle_pages(doc: &mut Document) {
+    if doc.pages.is_empty() {
+        doc.pages = board_model::default_pages();
+        doc.current_page = 0;
+    }
+    if doc.current_page >= doc.pages.len() {
+        doc.current_page = 0;
+    }
+    doc.switch_to(0);
+}
+
+/// The normalizations of an open, on the current page (design D8 of `pages-model`; each rule
+/// keeps its own design note).
+fn normalize_page(doc: &mut Document) {
+    // A file whose group data is inconsistent opens with the faulty groups dissolved, without an
+    // error: the rule lives here, not in the codec (`groups`, design D10).
+    groups::normalize(doc);
+    // An angle read outside [0, 360) is brought into that range once, in memory, for a kind that
+    // rotates; the value of another kind is kept as written and never drawn (`rotation`, design
+    // D1).
+    for shape in &mut doc.shapes {
+        if definition(&shape.kind).is_some_and(|d| d.rotatable) {
+            shape.angle = rotation::normalized(shape.angle.unwrap_or(0.0));
+        }
+    }
+    // Every marker is a circle of the size of its definition, around the center it had, in memory
+    // only (spec `document-file`, marker-round design D4).
+    crate::membership::normalize_markers(doc);
+    // Every marker takes the place its effective layer gives it first, in memory only, so that a
+    // file written by hand or by another version draws it in front of the Bases like the others
+    // (spec `base-marker`, design D3.3).
+    crate::membership::normalize_marker_places(doc);
+    // The parents are recomputed once, in memory, from bottom to top; the file is written again
+    // only at the next save, with the format unchanged (design D3.4).
+    crate::membership::recompute_parents(doc);
+}
+
 /// The polygon of a kind placed in a box: the figure its definition names. Used by the hit test
 /// and by the non-overlap clamps, which need a candidate box that no shape holds yet.
 pub(super) fn kind_polygon(kind: &KindId, b: &BoxSpec) -> Poly {
@@ -326,6 +366,7 @@ impl Editor {
         // A language the core does not know is dropped at the boundary, exactly as at open
         // (design D1): the document records `fr`, `en` or nothing wherever it is read.
         normalize_language(&mut doc);
+        settle_pages(&mut doc);
         self.replace_session(doc, BTreeMap::new());
     }
 
@@ -334,31 +375,20 @@ impl Editor {
     /// Reading and checking the file is the codec's work: this is called only on success, so a
     /// refused file never touches the session.
     pub fn open(&mut self, mut doc: Document, assets: BTreeMap<String, Vec<u8>>) -> Delta {
-        // A file whose group data is inconsistent opens with the faulty groups dissolved, without
-        // an error: the rule lives here, not in the codec (`groups`, design D10).
-        groups::normalize(&mut doc);
         // A language the core does not know reads as no language (`i18n`, `document-file`): the
         // file is not refused, the window follows the locale of the host, and the next save writes
         // no field.
         normalize_language(&mut doc);
-        // An angle read outside [0, 360) is brought into that range once, in memory, for a kind
-        // that rotates; the value of another kind is kept as written and never drawn (`rotation`,
-        // design D1).
-        for shape in &mut doc.shapes {
-            if definition(&shape.kind).is_some_and(|d| d.rotatable) {
-                shape.angle = rotation::normalized(shape.angle.unwrap_or(0.0));
-            }
+        // The normalizations of a page run once for each page, each seeing its own page only
+        // (change `pages-model`, design D8); the names are cleaned by the rule of the names.
+        settle_pages(&mut doc);
+        for index in 0..doc.pages.len() {
+            doc.switch_to(index);
+            normalize_page(&mut doc);
+            let name = &doc.pages[index].name;
+            doc.pages[index].name = crate::pages::clean_page_name(name, index + 1);
         }
-        // Every marker is a circle of the size of its definition, around the center it had, in
-        // memory only (spec `document-file`, marker-round design D4).
-        crate::membership::normalize_markers(&mut doc);
-        // Every marker takes the place its effective layer gives it first, in memory only, so that
-        // a file written by hand or by another version draws it in front of the Bases like the
-        // others (spec `base-marker`, design D3.3).
-        crate::membership::normalize_marker_places(&mut doc);
-        // The parents are recomputed once, in memory, from bottom to top; the file is written
-        // again only at the next save, with the format unchanged (design D3.4).
-        crate::membership::recompute_parents(&mut doc);
+        doc.switch_to(0);
         self.replace_session(doc, assets);
         self.camera = Camera::default();
         self.take_delta()
@@ -367,8 +397,11 @@ impl Editor {
     fn replace_session(&mut self, doc: Document, assets: BTreeMap<String, Vec<u8>>) {
         self.doc = doc;
         // The size of a legend is the size of its rows, whatever size the file or the fixture wrote
-        // (spec `legend`, design D4 and D10).
-        self.settle_legend();
+        // (spec `legend`, design D4 and D10), on every page (change `pages-model`, design D8).
+        for index in (0..self.doc.pages.len()).rev() {
+            self.doc.switch_to(index);
+            self.settle_legend();
+        }
         self.assets = assets;
         self.history.clear();
         self.saved = self.snapshot_saved();
