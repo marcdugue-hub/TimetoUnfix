@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { exportFileName } from './name'
+import { exportFileName, exportFileNames } from './name'
 
 const REQ = 'The suggested name of an export follows the document'
 
@@ -72,5 +72,44 @@ describe(REQ, () => {
 		expect(exportFileName({ title: 'x'.repeat(200), extra: 'p' }, 'png')).toBe(
 			`${'x'.repeat(120)}-p.png`,
 		)
+	})
+})
+
+const SET = 'The files of all pages are named after the document and the page'
+
+describe(SET, () => {
+	it(`${SET} › The page part of the name is cleaned`, () => {
+		expect(exportFileNames({ title: 'Plan' }, ['Today', 'Q1/Q2: plan?'], 'png')).toEqual([
+			'Plan-Today.png',
+			'Plan-Q1-Q2- plan-.png',
+		])
+	})
+
+	it(`${SET} › A document without a title names its pages after its file`, () => {
+		expect(exportFileNames({ file: 'team.ttufx' }, ['Today', 'Target'], 'svg')).toEqual([
+			'team-Today.svg',
+			'team-Target.svg',
+		])
+	})
+
+	it(`${SET} › A page name that collides gets a numeric suffix`, () => {
+		expect(exportFileNames({ title: 'Plan' }, ['Target', 'Target', 'Detail'], 'svg')).toEqual([
+			'Plan-Target.svg',
+			'Plan-Target-2.svg',
+			'Plan-Detail.svg',
+		])
+	})
+
+	it(`${SET} › Names that differ only by case collide`, () => {
+		expect(exportFileNames({ title: 'Plan' }, ['Target', 'TARGET'], 'svg')).toEqual([
+			'Plan-Target.svg',
+			'Plan-TARGET-2.svg',
+		])
+	})
+
+	it(`${SET} › A suffix skips the names already given`, () => {
+		expect(
+			exportFileNames({ title: 'Plan' }, ['Target', 'Target-2', 'Target', 'Target'], 'svg'),
+		).toEqual(['Plan-Target.svg', 'Plan-Target-2.svg', 'Plan-Target-3.svg', 'Plan-Target-4.svg'])
 	})
 })
