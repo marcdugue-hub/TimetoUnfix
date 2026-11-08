@@ -980,8 +980,8 @@
 	padding: 0 6px 0 10px;
 	border: 1px solid #d0d0d0;
 	border-radius: 6px;
-	background: #ffffff;
-	color: #1f1f1f;
+	background: var(--page-background);
+	color: var(--page-text);
 	font:
 		13px / 1 system-ui,
 		-apple-system,
@@ -992,11 +992,11 @@
 }
 
 .page-control:hover {
-	background: #eef2f8;
+	background: var(--page-hover);
 }
 
 .page-control:focus-visible {
-	outline: 2px solid #2f80ed;
+	outline: 2px solid var(--page-focus);
 	outline-offset: 1px;
 }
 
@@ -1008,7 +1008,7 @@
 
 .page-control > span[aria-hidden] {
 	flex: none;
-	color: #3c3c3c;
+	color: var(--page-icon);
 }
 
 .page-popover {
@@ -1030,7 +1030,7 @@
 	overflow-y: auto;
 	border: 1px solid #d0d0d0;
 	border-radius: 6px;
-	background: #ffffff;
+	background: var(--page-background);
 	box-shadow: 0 4px 12px rgb(0 0 0 / 0.12);
 }
 
@@ -1039,15 +1039,15 @@
 	align-items: center;
 	gap: 2px;
 	border-radius: 4px;
-	background: #ffffff;
+	background: var(--page-background);
 }
 
 .page-line:hover {
-	background: #eef2f8;
+	background: var(--page-hover);
 }
 
 .page-line[data-current] {
-	background: #dbe8fb;
+	background: var(--page-current);
 }
 
 .page-row,
@@ -1062,7 +1062,7 @@
 	border: none;
 	border-radius: 4px;
 	background: transparent;
-	color: #1f1f1f;
+	color: var(--page-text);
 	font: inherit;
 	text-align: left;
 	cursor: pointer;
@@ -1073,7 +1073,7 @@
 }
 
 .page-create:hover {
-	background: #eef2f8;
+	background: var(--page-hover);
 }
 
 .page-row-name {
@@ -1093,7 +1093,7 @@
 	border: none;
 	border-radius: 4px;
 	background: transparent;
-	color: #3c3c3c;
+	color: var(--page-icon);
 	cursor: pointer;
 }
 
@@ -1102,7 +1102,7 @@
 }
 
 .page-create > span[aria-hidden] {
-	color: #3c3c3c;
+	color: var(--page-icon);
 }
 
 .page-actions-menu {
@@ -1114,7 +1114,7 @@
 	padding: 4px;
 	border: 1px solid #d0d0d0;
 	border-radius: 6px;
-	background: #ffffff;
+	background: var(--page-background);
 	box-shadow: 0 4px 12px rgb(0 0 0 / 0.12);
 }
 
@@ -1124,18 +1124,18 @@
 	border: none;
 	border-radius: 4px;
 	background: transparent;
-	color: #1f1f1f;
+	color: var(--page-text);
 	font: inherit;
 	text-align: left;
 	cursor: pointer;
 }
 
 .page-action:hover {
-	background: #eef2f8;
+	background: var(--page-hover);
 }
 
 .page-action[aria-disabled="true"] {
-	color: #767676;
+	color: var(--page-disabled);
 	cursor: default;
 }
 
@@ -1150,15 +1150,15 @@
 	box-sizing: border-box;
 	margin: 2px 0;
 	padding: 0 6px;
-	border: 1px solid #2f80ed;
+	border: 1px solid var(--page-focus);
 	border-radius: 4px;
-	background: #ffffff;
-	color: #1f1f1f;
+	background: var(--page-background);
+	color: var(--page-text);
 	font: inherit;
 }
 
 .page-name-field:focus-visible {
-	outline: 2px solid #2f80ed;
+	outline: 2px solid var(--page-focus);
 	outline-offset: 0;
 }
 
@@ -1169,8 +1169,8 @@
 	padding: 20px;
 	border: 1px solid #d0d0d0;
 	border-radius: 8px;
-	background: #ffffff;
-	color: #1f1f1f;
+	background: var(--page-background);
+	color: var(--page-text);
 	font:
 		14px / 1.4 system-ui,
 		-apple-system,
@@ -1205,14 +1205,14 @@
 	padding: 0 14px;
 	border: 1px solid #d0d0d0;
 	border-radius: 6px;
-	background: #ffffff;
-	color: #1f1f1f;
+	background: var(--page-background);
+	color: var(--page-text);
 	font: inherit;
 	cursor: pointer;
 }
 
 .delete-page-buttons button:focus-visible {
-	outline: 2px solid #2f80ed;
+	outline: 2px solid var(--page-focus);
 	outline-offset: 1px;
 }
 
@@ -1228,11 +1228,11 @@
 }
 
 .page-line[data-drop="before"] {
-	box-shadow: inset 0 2px 0 #2f80ed;
+	box-shadow: inset 0 2px 0 var(--page-focus);
 }
 
 .page-line[data-drop="after"] {
-	box-shadow: inset 0 -2px 0 #2f80ed;
+	box-shadow: inset 0 -2px 0 var(--page-focus);
 }
 
 /* The focus indicator of the page list (change `pages-ui`, design D10): the blue ring of the bar. */
@@ -1240,6 +1240,6 @@
 .page-create:focus-visible,
 .page-actions:focus-visible,
 .page-action:focus-visible {
-	outline: 2px solid #2f80ed;
+	outline: 2px solid var(--page-focus);
 	outline-offset: -2px;
 }

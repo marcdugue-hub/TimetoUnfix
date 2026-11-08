@@ -1,5 +1,6 @@
 import {
 	type ButtonHTMLAttributes,
+	type CSSProperties,
 	useCallback,
 	useEffect,
 	useId,
@@ -12,6 +13,7 @@ import type { Key } from '../../i18n'
 import { UiIcon } from '../IconButton'
 import { useTooltip } from '../Tooltip'
 import { ActionsMenu } from './ActionsMenu'
+import { PAGE_COLORS } from './colors'
 import { DeletePageDialog } from './DeletePageDialog'
 import {
 	canDelete,
@@ -70,6 +72,17 @@ interface Place {
 	maxHeight: number
 	maxWidth: number
 }
+
+/** The colors of `colors.ts` (checked against WCAG AA), as the CSS variables of `ui.css`. */
+const COLOR_VARIABLES = {
+	'--page-text': PAGE_COLORS.text,
+	'--page-background': PAGE_COLORS.background,
+	'--page-hover': PAGE_COLORS.hover,
+	'--page-current': PAGE_COLORS.current,
+	'--page-focus': PAGE_COLORS.focus,
+	'--page-icon': PAGE_COLORS.icon,
+	'--page-disabled': PAGE_COLORS.disabled,
+} as CSSProperties
 
 /** The margin the list keeps from the edges of the window. */
 const MARGIN = 12
@@ -312,6 +325,7 @@ export function PageControl({
 		<div
 			ref={root}
 			className="page-control-root"
+			style={COLOR_VARIABLES}
 			onKeyDown={(e) => {
 				// Tab closes the list, after the focus has moved on.
 				if (e.key === 'Tab' && open) {
