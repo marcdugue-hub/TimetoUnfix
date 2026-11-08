@@ -256,6 +256,11 @@ pub(crate) fn drop_foreign_assets(shapes: &mut [board_model::Shape]) {
     }
 }
 
+/// Stub.
+pub fn decode_up_to(bytes: &[u8], _known: u32) -> Result<Opened, OpenError> {
+    decode(bytes)
+}
+
 /// Reads a file, or says why it is refused.
 pub fn decode(bytes: &[u8]) -> Result<Opened, OpenError> {
     let mut archive = ZipArchive::new(Cursor::new(bytes)).map_err(|_| OpenError::InvalidFile)?;
