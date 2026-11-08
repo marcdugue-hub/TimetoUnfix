@@ -749,3 +749,82 @@ test.describe('Reordering the pages in the list', () => {
 		expect(await pageListNames(page)).toEqual(['C', 'A', 'B'])
 	})
 })
+
+test.describe('The page list works with the keyboard', () => {
+	/** The text of the element that has the focus: a row's name, or the create row's words. */
+	const focusedText = (page: Page) =>
+		page.evaluate(() => document.activeElement?.textContent?.trim() ?? '')
+
+	test('The keyboard opens the list on the current page', async ({ page }) => {
+		await seed(page, pagesNamed(['Today', 'Target', 'Detail']))
+		await switchPage(page, 'p2')
+		await pageControl(page).focus()
+		await page.keyboard.press('Enter')
+		await expect(pageListMenu(page)).toBeVisible()
+		await expect(pageRow(page, 'Target')).toBeFocused()
+	})
+
+	test('The arrows, Home and End move between the rows', async ({ page }) => {
+		await seed(page, pagesNamed(['Today', 'Target', 'Detail']))
+		await pageControl(page).focus()
+		await page.keyboard.press('Enter')
+		await expect(pageRow(page, 'Today')).toBeFocused()
+		const reached: string[] = []
+		for (const key of [
+			'ArrowDown',
+			'ArrowDown',
+			'ArrowDown',
+			'ArrowDown',
+			'End',
+			'Home',
+			'ArrowUp',
+		]) {
+			await page.keyboard.press(key)
+			reached.push(await focusedText(page))
+		}
+		expect(reached).toEqual([
+			'Target',
+			'Detail',
+			'Create a new page',
+			'Today',
+			'Create a new page',
+			'Today',
+			'Create a new page',
+		])
+	})
+
+	test('Enter chooses the focused page', async ({ page }) => {
+		await seed(page, pagesNamed(['Today', 'Target', 'Detail']))
+		await pageControl(page).focus()
+		await page.keyboard.press('Enter')
+		await expect(pageRow(page, 'Today')).toBeFocused()
+		await page.keyboard.press('ArrowDown')
+		await page.keyboard.press('Enter')
+		await expect.poll(() => currentPage(page)).toBe('p2')
+		await expect(pageListMenu(page)).toBeVisible()
+		await expect(pageRow(page, 'Target')).toBeFocused()
+	})
+
+	test('Enter on the create row creates a page', async ({ page }) => {
+		await pageControl(page).focus()
+		await page.keyboard.press('Enter')
+		await expect(pageRow(page, 'Page 1')).toBeFocused()
+		await page.keyboard.press('End')
+		await page.keyboard.press('Enter')
+		await expect.poll(() => pageNames(page)).toEqual(['Page 1', 'Page 2'])
+		const [, second] = await pageIds(page)
+		expect(await currentPage(page)).toBe(second)
+		await expect(pageCreateRow(page)).toBeFocused()
+	})
+
+	test('Tab closes the list', async ({ page }) => {
+		await seed(page, pagesNamed(['Today', 'Target']))
+		await pageControl(page).focus()
+		await page.keyboard.press('Enter')
+		await expect(pageRow(page, 'Today')).toBeFocused()
+		await page.keyboard.press('Tab')
+		await expect(pageListMenu(page)).toBeHidden()
+		await expect(pageControl(page)).toHaveAttribute('aria-expanded', 'false')
+		expect(await currentPage(page)).toBe('p1')
+	})
+})
