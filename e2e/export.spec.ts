@@ -3,7 +3,9 @@ import {
 	backgroundToggle,
 	bar,
 	click,
+	createPage,
 	createShape,
+	currentPage,
 	decodePng,
 	editingId,
 	exportAs,
@@ -32,6 +34,7 @@ import {
 	selectedIds,
 	setExportChoices,
 	svgText,
+	switchPage,
 	toScreen,
 	undo,
 } from './helpers'
@@ -97,6 +100,21 @@ test.describe('The Export button opens the Export dialog', () => {
 		await expect(exportButton(page)).toBeEnabled()
 		await undo(page)
 		await expect(exportButton(page)).toBeDisabled()
+	})
+
+	test('An empty page disables the button', async ({ page }) => {
+		await seed(page, { shapes: [bar('A', undefined, 100, 200, 300, 44)] })
+		await expect(exportButton(page)).toBeEnabled()
+		const first = await currentPage(page)
+		await createPage(page)
+		expect(await currentPage(page)).not.toBe(first)
+		await expect(exportButton(page)).toBeDisabled()
+		await exportButton(page).hover()
+		await expect(page.getByRole('tooltip')).toHaveText('Nothing to export')
+		await exportShortcut(page)
+		await expect(exportDialog(page)).toHaveCount(0)
+		await switchPage(page, first)
+		await expect(exportButton(page)).toBeEnabled()
 	})
 
 	test('Escape closes the dialog and writes nothing', async ({ page }) => {
