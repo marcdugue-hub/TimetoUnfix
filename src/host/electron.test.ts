@@ -9,6 +9,7 @@ function fakeApi(overrides: Partial<TtufxApi> = {}): TtufxApi {
 		openImages: vi.fn(async () => [{ name: 'a.png', bytes: new Uint8Array([1]) }]),
 		saveFile: vi.fn(async (file) => ({ name: file.name })),
 		saveExport: vi.fn(async (file) => ({ name: file.name })),
+		saveExports: vi.fn(async (files) => ({ written: files.map((f) => f.name), failed: null })),
 		openInNewWindow: vi.fn(async () => 'opened' as const),
 		newWindow: vi.fn(async () => 'opened' as const),
 		initialFile: vi.fn(async () => FILE),
@@ -99,6 +100,19 @@ describe('Electron host', () => {
 			}),
 		})
 		await expect(electronHost(failing).saveExport(file, 'svg')).rejects.toThrow('disk full')
+	})
+
+	it('exports all pages through the shell: the files and the format unchanged, and its answer', async () => {
+		const answer = { written: ['Plan-A.svg'], failed: 'Plan-B.svg' }
+		const api = fakeApi({ saveExports: vi.fn(async () => answer) })
+		const files = [
+			{ name: 'Plan-A.svg', bytes: new Uint8Array([60]) },
+			{ name: 'Plan-B.svg', bytes: new Uint8Array([61]) },
+		]
+		expect(await electronHost(api).saveExports(files, 'svg')).toBe(answer)
+		expect(api.saveExports).toHaveBeenCalledExactlyOnceWith(files, 'svg')
+		const canceled = fakeApi({ saveExports: vi.fn(async () => null) })
+		expect(await electronHost(canceled).saveExports(files, 'svg')).toBeNull()
 	})
 
 	it('hands the file with its reference to a new window', async () => {

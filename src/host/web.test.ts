@@ -88,6 +88,79 @@ describe('Web host', () => {
 		})
 	})
 
+	describe('Export of all pages', () => {
+		function stubDownloads(failOn?: number) {
+			const made: { blob?: Blob; download: string }[] = []
+			let lastBlob: Blob | undefined
+			let calls = 0
+			const link = {
+				href: '',
+				download: '',
+				click: () => made.push({ download: link.download, blob: lastBlob }),
+				remove: () => {},
+			}
+			vi.stubGlobal('URL', {
+				createObjectURL: (blob: Blob) => {
+					calls += 1
+					if (calls === failOn) throw new Error('no blob')
+					lastBlob = blob
+					return `blob:${calls}`
+				},
+				revokeObjectURL: () => {},
+			})
+			vi.stubGlobal('document', { createElement: () => link, body: { append: () => {} } })
+			return made
+		}
+
+		const FILES = [
+			{ name: 'Plan-A.png', bytes: new Uint8Array([137, 80, 1]) },
+			{ name: 'Plan-B.png', bytes: new Uint8Array([137, 80, 2]) },
+			{ name: 'Plan-C.png', bytes: new Uint8Array([137, 80, 3]) },
+		]
+
+		afterEach(() => {
+			vi.useRealTimers()
+		})
+
+		it('downloads every file in the order given, each under its name with the media type of the format', async () => {
+			vi.useFakeTimers()
+			const made = stubDownloads()
+			const answer = webHost().saveExports(FILES, 'png')
+			await vi.advanceTimersByTimeAsync(0)
+			// One download at a time: the next one waits for a pause.
+			expect(made.map((m) => m.download)).toEqual(['Plan-A.png'])
+			await vi.advanceTimersByTimeAsync(1_000)
+			await answer
+			expect(made.map((m) => m.download)).toEqual(['Plan-A.png', 'Plan-B.png', 'Plan-C.png'])
+			expect(made.map((m) => m.blob?.type)).toEqual(['image/png', 'image/png', 'image/png'])
+		})
+
+		it('answers the names written and no failure', async () => {
+			vi.useFakeTimers()
+			stubDownloads()
+			const answer = webHost().saveExports(FILES.slice(0, 2), 'svg')
+			await vi.advanceTimersByTimeAsync(1_000)
+			expect(await answer).toEqual({ written: ['Plan-A.png', 'Plan-B.png'], failed: null })
+		})
+
+		it('never answers null', async () => {
+			vi.useFakeTimers()
+			stubDownloads()
+			const answer = webHost().saveExports(FILES.slice(0, 1), 'png')
+			await vi.advanceTimersByTimeAsync(1_000)
+			expect(await answer).not.toBeNull()
+		})
+
+		it('stops at the first file whose download cannot start and answers its name in failed', async () => {
+			vi.useFakeTimers()
+			const made = stubDownloads(2)
+			const answer = webHost().saveExports(FILES, 'png')
+			await vi.advanceTimersByTimeAsync(1_000)
+			expect(await answer).toEqual({ written: ['Plan-A.png'], failed: 'Plan-B.png' })
+			expect(made.map((m) => m.download)).toEqual(['Plan-A.png'])
+		})
+	})
+
 	describe('Import images', () => {
 		interface FakeInput {
 			type: string
