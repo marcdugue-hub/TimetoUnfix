@@ -444,4 +444,7 @@ pub enum Input {
     /// text open.
     #[serde(rename_all = "camelCase")]
     ReorderPage { id: String, index: usize, t: f64 },
+    /// Stub.
+    #[serde(rename_all = "camelCase")]
+    DeletePage { id: String, t: f64 },
 }

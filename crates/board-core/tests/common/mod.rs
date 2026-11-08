@@ -378,3 +378,11 @@ pub fn reorder_page(e: &mut Editor, id: &str, index: usize) -> board_core::Delta
         t: 0.0,
     })
 }
+
+/// Deletes the page `id`.
+pub fn delete_page(e: &mut Editor, id: &str) -> board_core::Delta {
+    e.handle(Input::DeletePage {
+        id: id.to_owned(),
+        t: 0.0,
+    })
+}

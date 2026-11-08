@@ -668,6 +668,7 @@ impl Editor {
             Input::CreatePage { name, .. } => self.create_page(name.as_deref()),
             Input::RenamePage { id, name, .. } => self.rename_page(&id, &name),
             Input::ReorderPage { id, index, .. } => self.reorder_page(&id, index),
+            Input::DeletePage { .. } => {}
             Input::PointerDown { .. } | Input::PointerUp { .. } | Input::KeyUp { .. } => {}
         }
         let delta = self.take_delta();
