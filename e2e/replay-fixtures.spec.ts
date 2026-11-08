@@ -282,8 +282,8 @@ const ZOOM_CONTROLS: Session = {
  * committed fixture). Only a replay of the same events must.
  */
 /**
- * A session with pages (change `pages-model`): a page is created and gets a Base, it is renamed,
- * the first page is shown again and a Base moved, two undos (the second makes the other page
+ * A session with pages (change `pages-model`): a page is created, renamed and gets a Base, the
+ * first page is shown again and a Base moved, two undos (the second makes the other page
  * current), a redo, a duplicate, a reorder and a deletion. The starting document is a version 1
  * document, with no page list. The page operations go through the test hook (their controls
  * belong to `pages-ui`); the gestures are real.
@@ -297,12 +297,14 @@ const PAGES: Session = {
 	async play(page) {
 		await createPage(page)
 		const created = await currentPage(page)
-		await createShape(page, 'baseStronglyAligned', { x: 400, y: 300 })
 		await renamePage(page, created, 'Target')
+		await createShape(page, 'baseStronglyAligned', { x: 400, y: 300 })
 		await switchPage(page, 'page-0')
 		await drag(page, { x: 100, y: 300 }, { x: 140, y: 300 })
 		await undo(page)
 		await undo(page)
+		// The second undo takes the Base of the other page back, which makes that page current.
+		expect(await currentPage(page)).toBe(created)
 		await redo(page)
 		await duplicatePage(page, created)
 		const copy = await currentPage(page)
