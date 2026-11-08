@@ -43,7 +43,9 @@ import {
 	TooLargeError,
 } from '../export/build'
 import { type Choices, initialChoices, shouldRecord } from '../export/choices'
+import type { ExportAnswer } from '../export/ExportDialog'
 import { exportFileName, exportFileNames } from '../export/name'
+import { checkSize, pixelSize } from '../export/size'
 import { stepTarget } from '../pages/navigation'
 import { starterFrame } from '../starter'
 import { loadFonts } from '../text/fonts'
@@ -1131,11 +1133,7 @@ export class BoardGateway {
 	 * file and one of the four values differs from the one the dialog started with; a canceled
 	 * dialog or a failed write leaves the document as it was. Answers what happened.
 	 */
-	async exportFile(
-		choices: Choices,
-		started: Choices,
-		allPages = false,
-	): Promise<'written' | 'canceled' | 'failed' | 'tooLarge'> {
+	async exportFile(choices: Choices, started: Choices, allPages = false): Promise<ExportAnswer> {
 		if (allPages) return this.exportAllPages(choices, started)
 		const name = exportFileName(
 			{ title: this.props.title, file: this.fileName ?? undefined },
@@ -1185,12 +1183,16 @@ export class BoardGateway {
 	 * the document and the page, and given to the host in one call. The choices are recorded as for
 	 * one file, when the host wrote them.
 	 */
-	private async exportAllPages(
-		choices: Choices,
-		started: Choices,
-	): Promise<'written' | 'canceled' | 'failed' | 'tooLarge'> {
+	private async exportAllPages(choices: Choices, started: Choices): Promise<ExportAnswer> {
 		this.endEdit()
 		const snapshots = this.snapshotPages(choices.format)
+		// A PNG too large on any page stops the export before anything is built (design D5).
+		if (choices.format === 'png') {
+			const over = snapshots.find(
+				(s) => checkSize(pixelSize(s.snapshot.box, choices.scale)) === 'tooLarge',
+			)
+			if (over) return { tooLargePage: over.page }
+		}
 		const names = exportFileNames(
 			{ title: this.props.title, file: this.fileName ?? undefined },
 			snapshots.map((s) => s.page),

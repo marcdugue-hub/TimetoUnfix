@@ -253,6 +253,8 @@ export const en = {
 	'export.size': 'Size: {w} × {h} px',
 	'export.tooLarge':
 		'This size is too large for a PNG (over 16,384 pixels on a side or 100 megapixels). Choose a smaller scale or SVG.',
+	'export.tooLargePage':
+		'The page “{page}” is too large for a PNG at this scale. Choose a smaller scale or SVG.',
 	'properties.dialog': 'Properties',
 	'properties.title': 'Title',
 	'properties.author': 'Author',
