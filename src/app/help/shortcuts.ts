@@ -74,6 +74,8 @@ const KEY_NAMES: Record<string, string> = {
 	drag: 'Drag',
 	wheel: 'Wheel',
 	doubleclick: 'Double click',
+	pageup: 'Page Up',
+	pagedown: 'Page Down',
 }
 
 /** The name the tab writes for one token: the accelerator follows the platform, the rest is fixed. */
@@ -98,7 +100,7 @@ const SHIFT_ARROWS: readonly Alternative[] = [
 	['shift', 'arrowdown'],
 ]
 
-/** The commands of the editor, in seven groups, in the order of the requirement. */
+/** The commands of the editor, in eight groups, in the order of the requirement. */
 export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
 	{
 		id: 'selection',
@@ -144,6 +146,24 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
 		shortcuts: [
 			{ id: 'pan', label: 'help.shortcut.pan', keys: [['wheel']] },
 			{ id: 'zoom', label: 'help.shortcut.zoom', keys: [['control', 'wheel']] },
+		],
+	},
+	{
+		id: 'pages',
+		label: 'help.group.pages',
+		shortcuts: [
+			{
+				id: 'previous-page',
+				command: 'previousPage',
+				label: 'help.shortcut.previousPage',
+				keys: [['pageup']],
+			},
+			{
+				id: 'next-page',
+				command: 'nextPage',
+				label: 'help.shortcut.nextPage',
+				keys: [['pagedown']],
+			},
 		],
 	},
 	{
