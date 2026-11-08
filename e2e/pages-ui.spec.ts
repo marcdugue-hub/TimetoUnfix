@@ -1,4 +1,4 @@
-import type { Locator } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import {
 	bar,
@@ -535,5 +535,80 @@ test.describe('Duplicating a page from the list', () => {
 		expect(await currentPage(page)).toBe(ids[1])
 		expect((await readShapes(page)).map((s) => s.id)).toEqual(shapeIds)
 		await expect(pageControl(page)).toHaveText('Today copy')
+	})
+})
+
+test.describe('Deleting a page from the list', () => {
+	/** Counts the dialogs of the browser (alert, confirm, prompt), which must never show. */
+	function browserDialogs(page: Page): () => number {
+		let count = 0
+		page.on('dialog', (dialog) => {
+			count++
+			void dialog.dismiss()
+		})
+		return () => count
+	}
+	const confirmation = (page: Page) => page.getByRole('dialog', { name: 'Delete page' })
+	const withBase = () => pagesNamed(['Page 1', 'Page 2'], [[], [base('B', 300, 300)]])
+
+	test('An empty page is deleted without a question', async ({ page }) => {
+		const dialogs = browserDialogs(page)
+		await seed(page, pagesNamed(['Page 1', 'Page 2']))
+		await pageAction(page, 'Page 2', 'delete')
+		await expect.poll(() => pageNames(page)).toEqual(['Page 1'])
+		await expect(confirmation(page)).toBeHidden()
+		await expect(pageListMenu(page)).toBeVisible()
+		expect(await pageListNames(page)).toEqual(['Page 1'])
+		expect(dialogs()).toBe(0)
+	})
+
+	test('A page with elements asks before it is deleted', async ({ page }) => {
+		const dialogs = browserDialogs(page)
+		await seed(page, withBase())
+		await pageAction(page, 'Page 2', 'delete')
+		const dialog = confirmation(page)
+		await expect(dialog).toBeVisible()
+		await expect(dialog).toContainText('Delete the page “Page 2” and everything on it?')
+		await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused()
+		expect(await pageNames(page)).toEqual(['Page 1', 'Page 2'])
+		expect(dialogs()).toBe(0)
+		await dialog.getByRole('button', { name: 'Delete' }).click()
+		await expect(dialog).toBeHidden()
+		await expect.poll(() => pageNames(page)).toEqual(['Page 1'])
+		expect(dialogs()).toBe(0)
+	})
+
+	test('Cancel keeps the page', async ({ page }) => {
+		await seed(page, withBase())
+		const history = await readHistory(page)
+		await pageAction(page, 'Page 2', 'delete')
+		await confirmation(page).getByRole('button', { name: 'Cancel' }).click()
+		await expect(confirmation(page)).toBeHidden()
+		await expect(pageListMenu(page)).toBeVisible()
+		await pageAction(page, 'Page 2', 'delete')
+		await expect(confirmation(page)).toBeVisible()
+		await page.keyboard.press('Escape')
+		await expect(confirmation(page)).toBeHidden()
+		expect(await pageNames(page)).toEqual(['Page 1', 'Page 2'])
+		expect((await pageShapes(page, 'p2')).map((s) => s.id)).toEqual(['B'])
+		expect(await readHistory(page)).toEqual(history)
+		await expect(pageListMenu(page)).toBeVisible()
+	})
+
+	test('Delete is disabled on the last page', async ({ page }) => {
+		const dialogs = browserDialogs(page)
+		const history = await readHistory(page)
+		await openPageList(page)
+		await pageActions(page, 'Page 1').click()
+		const item = pageActionItem(page, 'delete')
+		await expect(item).toHaveAttribute('aria-disabled', 'true')
+		await item.hover()
+		await expect(page.getByRole('tooltip')).toHaveText('A document keeps at least one page')
+		// A real press: `force` only skips the actionability check, which counts aria-disabled.
+		await item.click({ force: true })
+		await expect(confirmation(page)).toBeHidden()
+		expect(await pageNames(page)).toEqual(['Page 1'])
+		expect(await readHistory(page)).toEqual(history)
+		expect(dialogs()).toBe(0)
 	})
 })
