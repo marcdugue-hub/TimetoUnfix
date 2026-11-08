@@ -8,6 +8,9 @@ import {
 	editingId,
 	openEditor,
 	openPageList,
+	pageActionItem,
+	pageActions,
+	pageActionsMenu,
 	pageControl,
 	pageCreateRow,
 	paged,
@@ -332,5 +335,48 @@ test.describe('The page control shows the current page', () => {
 		await expect(pageControl(page)).toHaveText('Page 1')
 		await expect(pageRow(page, 'Page 1')).toHaveAttribute('aria-checked', 'true')
 		expect(await pageListNames(page)).toEqual(['Page 1'])
+	})
+})
+
+test.describe('Each page row has a menu of its actions', () => {
+	test('The menu of actions lists five actions', async ({ page }) => {
+		await seed(page, pagesNamed(['Today', 'Target', 'Detail']))
+		await openPageList(page)
+		await pageActions(page, 'Target').click()
+		const menu = pageActionsMenu(page)
+		await expect(menu).toBeVisible()
+		await expect(menu).toHaveAttribute('role', 'menu')
+		await expect(pageActions(page, 'Target')).toHaveAttribute('aria-expanded', 'true')
+		const items = await menu
+			.getByRole('menuitem')
+			.evaluateAll((nodes) =>
+				nodes.map((n) => [n.textContent?.trim() ?? '', n.getAttribute('aria-disabled') ?? 'false']),
+			)
+		expect(items).toEqual([
+			['Rename', 'false'],
+			['Duplicate', 'false'],
+			['Delete', 'false'],
+			['Move up', 'false'],
+			['Move down', 'false'],
+		])
+		// Next to the row: it starts at the height of the row, to its right or over its end.
+		const line = await boxOf(pageLine(page, 'Target'))
+		const box = await boxOf(menu)
+		expect(Math.abs(box.y - line.y)).toBeLessThan(line.height)
+		expect(box.x).toBeGreaterThan(line.x + line.width / 2)
+		expect(await currentPage(page)).toBe('p1')
+		await expect(pageListMenu(page)).toBeVisible()
+	})
+
+	test('Escape closes the menu of actions only', async ({ page }) => {
+		await seed(page, pagesNamed(['Today', 'Target', 'Detail']))
+		await openPageList(page)
+		await pageActions(page, 'Target').click()
+		await expect(pageActionItem(page, 'rename')).toBeVisible()
+		await page.keyboard.press('Escape')
+		await expect(pageActionsMenu(page)).toBeHidden()
+		await expect(pageListMenu(page)).toBeVisible()
+		await expect(pageActions(page, 'Target')).toBeFocused()
+		await expect(pageActions(page, 'Target')).toHaveAttribute('aria-expanded', 'false')
 	})
 })
