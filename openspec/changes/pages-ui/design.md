@@ -145,6 +145,10 @@ New keys in `src/i18n/en.ts` and `fr.ts` under `pages.*` (control name with `{na
 - Delete with confirmation counts any shape, the legend and pictures included, as an element.
 - The confirmation text does not count the elements (no plural rules needed in two languages).
 
+### D13. A version 2 file with shapes outside its pages is refused (owner, 2026-11-08)
+
+`read_version_2` removes and ignores top-level `shapes` and `groups` today, so a hand-made or foreign version 2 file that carries them opens with those entries silently dropped, and the next save loses them. The owner chose to refuse such a file with the usual "invalid file" alert. The test is the presence of the key, whatever its value, an empty list included: the writer never writes it (`FileDocument` has no such field), so any version 2 file that holds it was not written by this application, and an empty list is no less a sign of a malformed file. `currentPage` stays ignored as before (it is not content). A version 1 file is read by `read_version_1` and is not affected. The check runs in the codec before any window opens, so the refusal path, the alert and the untouched session are those of the other refused files.
+
 ## Risks / Trade-offs
 
 - [A menu item radio with a sibling "..." menu item is less common than a plain menu] → The roles are standard (`menuitemradio`, `menuitem` with `aria-haspopup`), the arrows model is written in `navigation.ts` with its tests, and the accessible names say which page an actions button acts on.

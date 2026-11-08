@@ -17,9 +17,10 @@
 - **Keyboard shortcuts** to change page: **Page Up** (previous page) and **Page Down** (next page), with no modifier, no wrap at the ends, ignored while a text is open, in a text field, under a modal dialog and inside the page list. Checked against every existing binding (design D6).
 - The **Help dialog** gets an eighth group, **Pages**, after Camera, with the two shortcuts; the key names "Page Up" and "Page Down" join the names the tab writes.
 - The **View menu** of the desktop app gets **"Previous page"** and **"Next page"** after the Language submenu and a separator, showing the accelerators `PageUp` and `PageDown` without registering them. They reach the page through the **typed command channel** of `language-menu`, which gets a second command, `stepPage`, whose argument is `previous` or `next`.
+- A **version 2 file that also carries top-level `shapes` or `groups` is refused** with the usual "invalid file" alert, as a version 2 document without a page is (owner, 2026-11-08): today `pages-model` reads it and silently drops those entries, which loses them at the next save. A version 1 file still opens as one page.
 - Every new word is in the dictionaries of both languages and in the label tables of the shell; the default names "Page N" still come from the core.
 
-No change of the core, of the file format or of the `HostAdapter` interface: the page operations, their rules and their undo steps are those of `pages-model`.
+No change of the core, of the format version or of the `HostAdapter` interface (the codec only refuses one more malformed version 2 file): the page operations, their rules and their undo steps are those of `pages-model`.
 
 ## Capabilities
 
@@ -32,10 +33,12 @@ None.
 - `pages`: the page control, the list and its create row, switching from the list, rename, duplicate, delete with and without confirmation, reorder by drag and by Move up / Move down, the keyboard operation of the list, the Page Up / Page Down shortcuts, the narrow window, accessibility.
 - `help-dialog`: the Shortcuts tab holds eight groups (a Pages group after Camera) and names the Page Up and Page Down keys.
 - `desktop-shell`: the View menu holds Previous page and Next page after the Language submenu; the command channel carries a second command, `stepPage`.
+- `document-file`: "Files that are refused" also refuses a version 2 document with top-level `shapes` or `groups`.
 - `i18n`: the page control, the list, its menus, the rename field, the confirmation dialog, the copy suffix, the Pages group of the Help dialog and the two menu entries are named in both languages.
 
 ## Impact
 
+- `crates/board-file/src/lib.rs`: `read_version_2` refuses the top-level `shapes` and `groups` fields (test in `crates/board-file/tests/pages.rs`, scenario in `e2e/document-file.spec.ts`).
 - `src/app/pages/` (new): the page control, the list, the actions menu, the rename field, the delete confirmation dialog, the pure helpers (keyboard navigation of the list, the drop index of a drag, the narrow width) with their Vitest tests.
 - `src/app/BoardPage.tsx`: mounts the control and the dialog; `src/app/ui.css`: their styles.
 - `src/app/board/gateway.ts`: the pages in `UiState`, `stepPage`, `pageHoldsShapes`, the `stepPage` host command; `src/app/board/key-bindings.ts`: `previousPage` and `nextPage`; `src/app/board/keyboard-events.ts`: the rule of ownership of the two keys.
