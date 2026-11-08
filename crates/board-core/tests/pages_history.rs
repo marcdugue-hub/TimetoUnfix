@@ -143,8 +143,8 @@ fn undo_of_a_deletion_gives_back_the_page_with_its_content() {
 fn undo_of_the_deletion_of_the_current_page_gives_back_its_view() {
     let mut e = rich_second_page();
     switch(&mut e, "page-5");
-    // On the outline of the Base: its inside is the background (`board-interaction`).
-    click(&mut e, 1.0, 300.0);
+    // Inside the Base, away from its Crew bar: the outline of a Base is not its box.
+    click(&mut e, 200.0, 300.0);
     assert_eq!(sel(&e), ["B"]);
     pan(&mut e, 15.0, 0.0);
     let camera = e.camera();
