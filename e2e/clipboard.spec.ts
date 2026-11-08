@@ -2484,3 +2484,94 @@ test.describe('Copying, cutting, pasting and duplicating act on the current page
 		expect((copy?.y ?? 0) + (copy?.h ?? 0) / 2).toBeCloseTo(at.y, 2)
 	})
 })
+
+test.describe('A paste on another page is an undo step of that page', () => {
+	/**
+	 * The first page holds the group `g` of the Crew bar `ga` and the Post-it `gp`, and the Crew bar
+	 * `c` alone; `p2` is empty.
+	 */
+	const PAGES = paged(
+		[
+			inGroup(bar('ga', undefined, 300, 200, 120, 40), 'g'),
+			inGroup(postIt('gp', 300, 300, 200, 200), 'g'),
+			bar('c', undefined, 700, 100, 300, 44),
+		],
+		[{ id: 'p2', name: 'Page 2', shapes: [] }],
+		{ groups: [{ id: 'g' }] },
+	)
+	const ON_GA = { x: 360, y: 220 }
+	const ON_C = { x: 850, y: 122 }
+
+	test.beforeEach(async ({ page }) => {
+		await seed(page, PAGES)
+	})
+
+	/** Selects what is at `at` on the first page, copies it, switches to `p2` and pastes there. */
+	async function copyAndPasteOnSecond(
+		page: import('@playwright/test').Page,
+		at: { x: number; y: number },
+	): Promise<Shape[]> {
+		await click(page, at)
+		await copyShortcut(page)
+		await switchPage(page, 'p2')
+		await hover(page, { x: 800, y: 400 })
+		await pasteShortcut(page)
+		return readShapes(page)
+	}
+
+	test('A group copied on one page is pasted as a group on another', async ({ page }) => {
+		const first = await readShapes(page)
+		const firstGroups = await groupsOf(page)
+		await click(page, ON_GA)
+		expect((await selectedIds(page)).sort()).toEqual(['ga', 'gp'])
+		await copyShortcut(page)
+		await switchPage(page, 'p2')
+		await hover(page, { x: 800, y: 400 })
+		await pasteShortcut(page)
+		const pasted = await readShapes(page)
+		expect(pasted.map((s) => s.kind)).toEqual(['crewBar', 'postIt'])
+		const groups = await groupsOf(page)
+		expect(groups).toHaveLength(1)
+		const group = groups[0]?.id
+		expect(group).not.toBe('g')
+		for (const shape of pasted) {
+			expect(shape.group).toBe(group)
+			expect(['ga', 'gp']).not.toContain(shape.id)
+		}
+		const at = await lastPasteInDocument(page)
+		const center = centerOfBox(pasted)
+		expect(center.x).toBeCloseTo(at.x, 2)
+		expect(center.y).toBeCloseTo(at.y, 2)
+		expect((await selectedIds(page)).sort()).toEqual(pasted.map((s) => s.id).sort())
+		expect(await pageShapes(page, 'page-0')).toEqual(first)
+		const doc = await readDocument(page)
+		expect(doc.pages?.find((p) => p.id === 'page-0')?.groups).toEqual(firstGroups)
+	})
+
+	test('Undoing a paste on another page', async ({ page }) => {
+		const first = await readShapes(page)
+		const pasted = await copyAndPasteOnSecond(page, ON_C)
+		expect(pasted.map((s) => s.kind)).toEqual(['crewBar'])
+		await undo(page)
+		expect(await currentPage(page)).toBe('p2')
+		expect(await readShapes(page)).toEqual([])
+		expect(await pageShapes(page, 'page-0')).toEqual(first)
+		await redo(page)
+		expect(await currentPage(page)).toBe('p2')
+		const back = await readShapes(page)
+		expect(back.map((s) => s.kind)).toEqual(['crewBar'])
+		expect(back[0]?.id).toBe(pasted[0]?.id)
+		// Undo and redo select nothing (`undo-redo`, "Duplicating, pasting and cutting are undo steps").
+		expect(await selectedIds(page)).toEqual([])
+	})
+
+	test('Undoing a paste from the page of the copy', async ({ page }) => {
+		const first = await readShapes(page)
+		expect(await copyAndPasteOnSecond(page, ON_C)).toHaveLength(1)
+		await switchPage(page, 'page-0')
+		await undo(page)
+		expect(await currentPage(page)).toBe('p2')
+		expect(await readShapes(page)).toEqual([])
+		expect(await pageShapes(page, 'page-0')).toEqual(first)
+	})
+})
