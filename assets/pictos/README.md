@@ -44,6 +44,8 @@ redistributed in this repository.
 | `badge-termination.svg` | Lifecycle badge, stage 10 Termination (a checkered flag) | `original drawing` (a flag on a pole with a 4 by 3 checkerboard; Lucide and Tabler hold no checkered flag) | TimeToUnfix | MIT |
 | `ui-badge-minus.svg` | Minus button of the lifecycle badge toolbar | `minus` | Lucide 0.517.0 | ISC |
 | `ui-badge-plus.svg` | Plus button of the lifecycle badge toolbar | `plus` | Lucide 0.517.0 | ISC |
+| `ui-chevron-down.svg` | Chevron of the page control (change `pages-ui`) | `chevron-down` | Lucide 0.517.0 | ISC |
+| `ui-ellipsis.svg` | "..." button of a row of the page list (change `pages-ui`) | `ellipsis` | Lucide 0.517.0 | ISC |
 | `ui-open.svg` | Open command | `folder-open` | Lucide 1.55.0 | ISC |
 | `ui-new.svg` | New command | `file-plus` | Lucide 1.55.0 | ISC |
 | `ui-laser.svg` | Laser pointer tile | `mouse-pointer-click` | Lucide 1.55.0 | ISC |

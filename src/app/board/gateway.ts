@@ -287,6 +287,9 @@ export interface UiState {
 	 * window when it is shown, so that a change of language rewrites it.
 	 */
 	imageRefusals: readonly ImageRefusal[]
+	/** The pages of the document, in order, and the id of the current one (change `pages-ui`). */
+	pages: readonly PageInfo[]
+	currentPage: string
 }
 
 /**
@@ -1969,6 +1972,8 @@ export class BoardGateway {
 			shapeCount: this.scene.shapeCount(),
 			blockedWindow: this.blocked ? ('document' in this.blocked ? 'document' : 'blank') : null,
 			imageRefusals: this.refusals,
+			pages: delta.pages,
+			currentPage: delta.page,
 		}
 		for (const l of this.listeners) l(state)
 	}

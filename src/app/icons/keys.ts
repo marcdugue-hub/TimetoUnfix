@@ -3,7 +3,8 @@
  * commands, the language control, the seven switches in their two states, the zoom controls, the
  * Post-it tile, the star of the Annotations tile and of the star toolbar, the minus and plus of the
  * badge toolbar, the buttons of the avatar toolbar, the three vertical alignments of a label and
- * the eight commands of the composition palette.
+ * the eight commands of the composition palette, the chevron of the page control and the "..." of
+ * its rows.
  * Each key is the file stem of a pictogram in `assets/pictos/` (unfix-shapes-icon-toolbar,
  * design D5). The keys of the kinds come from their definitions and are not listed here.
  */
@@ -56,6 +57,8 @@ export const UI_ICON_KEYS = [
 	'ui-text-box-reset',
 	'ui-marker-reduce',
 	'ui-marker-enlarge',
+	'ui-chevron-down',
+	'ui-ellipsis',
 ] as const
 
 export type UiIconKey = (typeof UI_ICON_KEYS)[number]

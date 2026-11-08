@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { DocumentProperties, ShapeDef, Stage } from '../core-pkg/board'
+import type { DocumentProperties, PageInfo, ShapeDef, Stage } from '../core-pkg/board'
 import type { HostAdapter } from '../host'
 import { DEFAULT_LANGUAGE, type Key, type Language, translate } from '../i18n'
 import { AvatarToolbar } from './AvatarToolbar'
@@ -30,6 +30,7 @@ import { LaserLayer } from './laser/LaserLayer'
 import type { LaserPointer } from './laser/LaserPointer'
 import { Palette } from './Palette'
 import { PostItToolbar } from './PostItToolbar'
+import { PageControl } from './pages/PageControl'
 import { PropertiesDialog } from './properties/PropertiesDialog'
 import { ShapeToolbar } from './ShapeToolbar'
 import { StarToolbar } from './StarToolbar'
@@ -76,6 +77,9 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	const [composition, setComposition] = useState<CompositionSession | null>(null)
 	// The zoom of the camera, published by the gateway: the controls keep no copy of the camera.
 	const [zoom, setZoom] = useState(1)
+	// The pages of the document and the current one, published by the gateway (change `pages-ui`).
+	const [pages, setPages] = useState<readonly PageInfo[]>([])
+	const [currentPage, setCurrentPage] = useState('')
 	// The language of the window is published by the gateway (spec `i18n`, design D3): it follows
 	// the document, and is English for a document that records none. The initial value is English,
 	// because the page renders before the board is loaded.
@@ -282,6 +286,8 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				setComposition(s.composition)
 				setZoom(s.zoom)
 				setLanguage(s.language)
+				setPages(s.pages)
+				setCurrentPage(s.currentPage)
 			})
 			detach = c.attach()
 			c.setExportOpener(openExport)
@@ -376,6 +382,9 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				data-testid="board-area"
 				style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: PALETTE_COLUMN }}
 			>
+				{/* The page control comes first in the area, so that the keyboard path goes from the
+				    Display group to it (change `pages-ui`, design D1). */}
+				<PageControl t={t} pages={pages} currentPage={currentPage} />
 				<svg
 					ref={svgRef}
 					data-testid="board"
