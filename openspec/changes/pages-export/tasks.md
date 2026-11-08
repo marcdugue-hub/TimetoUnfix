@@ -19,7 +19,7 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 4. Refactor: one snapshot and one build for an export
 
-- [ ] 4.1 Refactor `src/app/export/build.ts` into `snapshotExport(parts, shadowFilter, assets, pictureUrl, format)` (synchronous: box, copied groups with the texts as SVG text for a PNG, font keys, shadow use, PNG layers with picture rectangles and asset ids) and `buildFromSnapshot(snapshot, choices)` (async: fonts, assembly, rasterization), and make `gateway.exportFile` use them for the current page (design D1). No behavior change, tests untouched. Verify `npx vitest run src/app/export`, `npx playwright test e2e/export.spec.ts e2e/export-more.spec.ts e2e/legend.spec.ts --project=chromium` (the byte-for-byte scenarios included), `npm run typecheck`; commit as `refactor(export): ...` with its `Green:` line.
+- [x] 4.1 Refactor `src/app/export/build.ts` into `snapshotExport(parts, shadowFilter, assets, pictureUrl, format)` (synchronous: box, copied groups with the texts as SVG text for a PNG, font keys, shadow use, PNG layers with picture rectangles and asset ids) and `buildFromSnapshot(snapshot, choices)` (async: fonts, assembly, rasterization), and make `gateway.exportFile` use them for the current page (design D1). No behavior change, tests untouched. Verify `npx vitest run src/app/export`, `npx playwright test e2e/export.spec.ts e2e/export-more.spec.ts e2e/legend.spec.ts --project=chromium` (the byte-for-byte scenarios included), `npm run typecheck`; commit as `refactor(export): ...` with its `Green:` line.
 
 ## 5. The Export button follows the current page
 

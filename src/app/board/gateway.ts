@@ -34,7 +34,13 @@ import type { HostAdapter, HostCommand, HostFile, HostImage, SaveMode } from '..
 import { readImageFiles } from '../../host/read-images'
 import { DEFAULT_LANGUAGE, isLanguage, type Language } from '../../i18n'
 import type { Card, Deck } from '../cards/catalog'
-import { boxOfParts, buildExport, TooLargeError } from '../export/build'
+import {
+	boxOfParts,
+	buildFromSnapshot,
+	type ExportSource,
+	snapshotExport,
+	TooLargeError,
+} from '../export/build'
 import { type Choices, initialChoices, shouldRecord } from '../export/choices'
 import { exportFileName } from '../export/name'
 import { stepTarget } from '../pages/navigation'
@@ -1134,18 +1140,9 @@ export class BoardGateway {
 		)
 		let saved: { name: string } | null
 		try {
-			const bytes = await buildExport(
-				{
-					parts: this.scene.exportParts(),
-					shadowFilter: this.scene.exportShadowFilter(),
-					assets: (id) => {
-						const bytes = this.board.asset(id)
-						return bytes ? { bytes, mime: sniffMime(bytes) } : undefined
-					},
-					pictureUrl: (id) => this.imageUrls.url(id),
-				},
-				choices,
-			)
+			const snapshot = snapshotExport(this.exportSource(), choices.format)
+			if (!snapshot) throw new Error('There is nothing to export')
+			const bytes = await buildFromSnapshot(snapshot, choices)
 			saved = await this.host.saveExport({ name, bytes }, choices.format)
 		} catch (error) {
 			if (error instanceof TooLargeError) return 'tooLarge'
@@ -1164,6 +1161,19 @@ export class BoardGateway {
 		}
 		this.publish()
 		return 'written'
+	}
+
+	/** What the export reads from the board for the page on display (design D1 of `pages-export`). */
+	private exportSource(): ExportSource {
+		return {
+			parts: this.scene.exportParts(),
+			shadowFilter: this.scene.exportShadowFilter(),
+			assets: (id) => {
+				const bytes = this.board.asset(id)
+				return bytes ? { bytes, mime: sniffMime(bytes) } : undefined
+			},
+			pictureUrl: (id) => this.imageUrls.url(id),
+		}
 	}
 
 	// ---------------------------------------------------------------- the properties of the document
