@@ -1,23 +1,30 @@
 import type { Locator } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import {
+	bar,
 	base,
 	click,
+	currentPage,
+	editingId,
 	openEditor,
 	openPageList,
 	pageControl,
 	pageCreateRow,
+	paged,
 	pageLine,
 	pageListMenu,
 	pageListNames,
 	pageRow,
+	pageShapes,
 	pagesNamed,
+	postIt,
 	readCamera,
 	readDocument,
 	readHistory,
 	seed,
 	selectedIds,
 	switchPage,
+	toScreen,
 	wheel,
 } from './helpers'
 
@@ -199,5 +206,84 @@ test.describe('The page list shows every page and a create row', () => {
 		await expect(pageCreateRow(page)).toBeInViewport()
 		const row = await boxOf(pageCreateRow(page))
 		expect(row.y + row.height).toBeLessThanOrEqual(box.y + box.height + 1)
+	})
+})
+
+/** The Base `A` on the first page ("Page 1"), the Crew bar `C` on the second ("Page 2", `p2`). */
+const TWO_PAGES = paged(
+	[base('A', 300, 300)],
+	[{ id: 'p2', name: 'Page 2', shapes: [bar('C', undefined, 300, 300, 300, 44)] }],
+)
+
+/** The title of the web build, where the modified state shows (spec `undo-redo`). */
+const CLEAR = 'TimeToUnfix'
+
+test.describe('Choosing a page in the list switches to it', () => {
+	test('A click on a row switches the page', async ({ page }) => {
+		await seed(page, TWO_PAGES)
+		await expect(page.getByTestId('shape-A')).toBeVisible()
+		const history = await readHistory(page)
+		await openPageList(page)
+		await pageRow(page, 'Page 2').click()
+		await expect(page.getByTestId('shape-C')).toBeVisible()
+		await expect(page.getByTestId('shape-A')).toHaveCount(0)
+		await expect(pageControl(page)).toHaveText('Page 2')
+		await expect(pageRow(page, 'Page 2')).toHaveAttribute('aria-checked', 'true')
+		await expect(pageListMenu(page)).toBeVisible()
+		expect(await readHistory(page)).toEqual(history)
+		expect(await page.title()).toBe(CLEAR)
+	})
+
+	test('A page chosen in the list keeps its view', async ({ page }) => {
+		await seed(page, TWO_PAGES)
+		await click(page, { x: 400, y: 400 })
+		expect(await selectedIds(page)).toEqual(['A'])
+		await wheel(page, { x: 400, y: 400 }, { y: -200 }, { ctrl: true })
+		const camera = await readCamera(page)
+		await openPageList(page)
+		await pageRow(page, 'Page 2').click()
+		await expect(page.getByTestId('shape-C')).toBeVisible()
+		await pageRow(page, 'Page 1').click()
+		await expect(page.getByTestId('shape-A')).toBeVisible()
+		expect(await currentPage(page)).toBe('page-0')
+		expect(await selectedIds(page)).toEqual(['A'])
+		expect(await readCamera(page)).toEqual(camera)
+	})
+
+	test('Choosing the current page changes nothing', async ({ page }) => {
+		await seed(page, TWO_PAGES)
+		await click(page, { x: 400, y: 400 })
+		const camera = await readCamera(page)
+		const history = await readHistory(page)
+		await openPageList(page)
+		await pageRow(page, 'Page 1').click()
+		expect(await currentPage(page)).toBe('page-0')
+		expect(await selectedIds(page)).toEqual(['A'])
+		expect(await readCamera(page)).toEqual(camera)
+		expect(await readHistory(page)).toEqual(history)
+		await expect(pageListMenu(page)).toBeVisible()
+	})
+
+	test('An open text ends before the switch', async ({ page }) => {
+		await seed(page, paged([postIt('P', 300, 300)], [{ id: 'p2', name: 'Page 2', shapes: [] }]))
+		const at = await toScreen(page, { x: 400, y: 400 })
+		await page.mouse.dblclick(at.x, at.y)
+		expect(await editingId(page)).toBe('P')
+		await page.keyboard.type('Plan')
+		await pageControl(page).click()
+		await pageRow(page, 'Page 2').click()
+		await expect.poll(() => currentPage(page)).toBe('p2')
+		expect(await editingId(page)).toBeNull()
+		expect((await pageShapes(page, 'page-0'))[0]?.text).toContain('Plan')
+	})
+})
+
+test.describe('The page control shows the current page', () => {
+	test('The control follows the current page', async ({ page }) => {
+		await seed(page, pagesNamed(['Today', 'Target']))
+		await openPageList(page)
+		await pageRow(page, 'Target').click()
+		await expect(pageControl(page)).toHaveText('Target')
+		await expect(pageControl(page)).toHaveAccessibleName('Page: Target')
 	})
 })
