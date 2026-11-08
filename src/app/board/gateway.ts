@@ -1210,6 +1210,8 @@ export class BoardGateway {
 			return this.exportFailed(building)
 		}
 		if (!answer) return 'canceled'
+		// A write that failed stopped the set: the alert names that file, nothing is recorded.
+		if (answer.failed !== null) return this.exportFailed(answer.failed)
 		return this.exportWritten(started, choices)
 	}
 
