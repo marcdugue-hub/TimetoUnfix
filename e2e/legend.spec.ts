@@ -2,12 +2,14 @@ import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import type { Document, Shape } from '../src/core-pkg/board'
 import {
+	allPagesCheckbox,
 	avatar,
 	badge,
 	bar,
 	base,
 	chooseLanguage,
 	click,
+	confirmExportAll,
 	createPage,
 	createShape,
 	currentPage,
@@ -24,6 +26,7 @@ import {
 	miniature,
 	openEditor,
 	openEditorInFrench,
+	openExport,
 	openFile,
 	paged,
 	postIt,
@@ -39,7 +42,10 @@ import {
 	seed,
 	selectedIds,
 	setCamera,
+	setExportChoices,
 	star,
+	svgQuery,
+	svgText,
 	switchPage,
 	team,
 	theLegend,
@@ -898,5 +904,73 @@ test.describe('The legend belongs to its page', () => {
 		const copy = await theLegend(page)
 		expect(copy.id).not.toBe('L')
 		expect(await rowNames(page, copy.id)).toEqual(['Governance Crew'])
+	})
+})
+
+test.describe('Each exported page carries its own legend', () => {
+	const governance: Shape = { id: 'G', kind: 'crewGovernance', x: 0, y: 0, w: 400, h: 44 }
+	const market: Shape = { id: 'F', kind: 'forumMarket', x: 0, y: 0, w: 300, h: 300 }
+	const legendAt = (id: string): Shape => ({ id, kind: 'legend', x: 0, y: 600, w: 10, h: 10 })
+
+	/** Exports all pages as SVG and answers the text of each file, in page order. */
+	const exportAllSvg = async (page: Page, count: number): Promise<string[]> => {
+		await openExport(page)
+		await setExportChoices(page, { format: 'svg' })
+		await allPagesCheckbox(page).check()
+		return (await confirmExportAll(page, count)).map(svgText)
+	}
+	const namesIn = async (page: Page, text: string) =>
+		(await svgQuery(page, text, '[data-part="legend-name"]')).map((n) => n.text)
+	const headerIn = async (page: Page, text: string) =>
+		(await svgQuery(page, text, '[data-part="legend-header"]')).map((n) => n.text)
+
+	test('The exported legend of a page ignores the other pages', async ({ page }) => {
+		await seed(
+			page,
+			paged(
+				[governance, legendAt('L1')],
+				[{ id: 'p2', name: 'Page 2', shapes: [market, legendAt('L2')] }],
+			),
+		)
+		const before = await readShapes(page)
+		const [first, second] = await exportAllSvg(page, 2)
+		expect(await headerIn(page, first as string)).toEqual(['Legend'])
+		expect(await namesIn(page, first as string)).toContain('Governance Crew')
+		expect(await namesIn(page, first as string)).not.toContain('Market Forum')
+		expect(await namesIn(page, second as string)).toContain('Market Forum')
+		expect(await namesIn(page, second as string)).not.toContain('Governance Crew')
+		// Building the files inserts, moves, selects and changes no legend.
+		expect(await readShapes(page)).toEqual(before)
+		expect(await selectedIds(page)).toEqual([])
+	})
+
+	test('A page without a legend exports none', async ({ page }) => {
+		await seed(
+			page,
+			paged([governance, legendAt('L1')], [{ id: 'p2', name: 'Page 2', shapes: [market] }]),
+		)
+		const [first, second] = await exportAllSvg(page, 2)
+		expect(await svgQuery(page, second as string, '[data-kind="legend"]')).toEqual([])
+		expect(second).not.toContain('Legend')
+		expect(await headerIn(page, first as string)).toEqual(['Legend'])
+		expect(await namesIn(page, first as string)).toContain('Governance Crew')
+	})
+
+	test('A French document exports a French legend on every page', async ({ page }) => {
+		await seed(
+			page,
+			paged(
+				[governance, legendAt('L1')],
+				[{ id: 'p2', name: 'Page 2', shapes: [{ ...governance, id: 'G2' }, legendAt('L2')] }],
+				{ language: 'fr' },
+			),
+		)
+		const files = await exportAllSvg(page, 2)
+		for (const text of files) {
+			expect(await headerIn(page, text)).toEqual(['Légende'])
+			expect(await namesIn(page, text)).toContain('Crew gouvernance')
+			expect(text).not.toContain('>Legend<')
+			expect(text).not.toContain('Governance Crew')
+		}
 	})
 })
