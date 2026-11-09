@@ -562,6 +562,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						t={t}
 						onStroke={(value) => gateway.current?.setShapeStyle({ field: 'stroke', value })}
 						onFill={(value) => gateway.current?.setShapeStyle({ field: 'fill', value })}
+						onNoFill={(value) => gateway.current?.setShapeStyle({ field: 'noFill', value })}
 						onResetTextBox={() => gateway.current?.resetTextBox()}
 					/>
 				)}

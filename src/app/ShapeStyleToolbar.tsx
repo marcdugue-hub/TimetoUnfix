@@ -22,6 +22,7 @@ interface Props {
 	t: (key: Key) => string
 	onStroke: (stroke: string) => void
 	onFill: (fill: string) => void
+	onNoFill: (on: boolean) => void
 	onResetTextBox: () => void
 }
 
@@ -179,7 +180,14 @@ function RadiusSlider({ value, label }: { value: number; label: string }) {
  * moved text box. It decides no rule: a choice sends one command to the gateway and the core makes
  * the one history entry.
  */
-export function ShapeStyleToolbar({ session, t, onStroke, onFill, onResetTextBox }: Props) {
+export function ShapeStyleToolbar({
+	session,
+	t,
+	onStroke,
+	onFill,
+	onNoFill,
+	onResetTextBox,
+}: Props) {
 	const { anchor, values } = session
 	const ref = useRef<HTMLDivElement>(null)
 	const [palette, setPalette] = useState<OpenPalette>(null)
@@ -255,6 +263,7 @@ export function ShapeStyleToolbar({ session, t, onStroke, onFill, onResetTextBox
 				testId="shape-no-fill"
 				checked={values.noFill}
 				onMouseDown={(e) => e.preventDefault()}
+				onClick={() => onNoFill(!values.noFill)}
 			>
 				<NoFillIcon />
 			</IconButton>
