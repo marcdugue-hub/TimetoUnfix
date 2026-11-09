@@ -408,17 +408,19 @@ test.describe('The four commands have keyboard shortcuts', () => {
 
 test.describe('Copies of free elements go on top of the free stack in their order', () => {
 	test('Pasted free elements go on top in their order', async ({ page }) => {
-		await seed(page, {
-			shapes: [
-				image('I', 100, 100),
-				postIt('B', 400, 100),
-				freeText('C', 700, 100, { text: 'Plan' }),
-			],
-		})
-		await select(page, { x: 150, y: 150 })
+		// A pasted image needs its picture in the session: it is imported, not seeded.
+		const c = await viewCenter(page)
+		await importImages(page, [png200x100()])
+		const a = (await readShapes(page))[0]?.id ?? ''
+		const b = await make(page, 'postIt', { x: c.x + 300, y: c.y })
+		await pressEscape(page)
+		const t = await make(page, 'text', { x: c.x, y: c.y + 250 })
+		await pressEscape(page)
+		expect(await order(page)).toEqual([a, b, t])
+		await select(page, c)
 		await page.keyboard.press(']')
-		expect(await order(page)).toEqual(['B', 'C', 'I'])
-		await select(page, { x: 150, y: 150 }, { x: 450, y: 150 })
+		expect(await order(page)).toEqual([b, t, a])
+		await select(page, c, { x: c.x + 300, y: c.y })
 		await watchClipboard(page)
 		await copyShortcut(page)
 		const copied = await copiedText(page)
@@ -426,7 +428,7 @@ test.describe('Copies of free elements go on top of the free stack in their orde
 		await pasteText(page, copied ?? '')
 		const shapes = await readShapes(page)
 		expect(shapes).toHaveLength(5)
-		expect(shapes[2]?.id).toBe('I')
+		expect(shapes[2]?.id).toBe(a)
 		expect(shapes.slice(3).map((s) => s.kind)).toEqual(['postIt', 'image'])
 	})
 })
