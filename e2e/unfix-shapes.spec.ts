@@ -657,6 +657,10 @@ test.describe('Layer ranks follow the layering of the norm', () => {
 		const text = await make(page, 'text', HERE)
 		await pressEscape(page)
 		const note = await make(page, 'postIt', { x: 300, y: 560 })
+		await pressEscape(page)
+		// The Post-it is created in front of the free text until the user sends it behind.
+		expect(await selectedIds(page)).toEqual([note])
+		await page.keyboard.press('[')
 		const order = (await readShapes(page)).map((s) => s.id)
 		expect(order.indexOf(note)).toBeLessThan(order.indexOf(text))
 		const drawn = await drawnOrder(page)
