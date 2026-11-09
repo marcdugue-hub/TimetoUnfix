@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ICON_COLORS } from '../colors'
-import { pictogramColor, relativeLuminance } from './contrast'
+import { contrastRatio, oklabDistance, pictogramColor, relativeLuminance } from './contrast'
 
 /** The luminance each swatch must read, at four decimals, from the sRGB formula of the WCAG. */
 const LUMINANCE: Record<string, number> = {
@@ -69,5 +69,17 @@ describe('The colour of the pictogram', () => {
 		const tint = '#3f8f33'
 		expect(pictogramColor(tint, '#ffffff')).toBe(tint)
 		expect(pictogramColor(tint, '#7a487c')).toBe(WHITE)
+	})
+})
+
+describe('The color palette holds three neutrals and twelve hues in a strong and a light tone', () => {
+	it('The contrast and distance functions give the known values', () => {
+		expect(contrastRatio('#000000', '#ffffff')).toBeCloseTo(21, 2)
+		expect(contrastRatio('#ffffff', '#000000')).toBeCloseTo(21, 2)
+		expect(contrastRatio('#6c3faf', '#6c3faf')).toBeCloseTo(1, 2)
+		expect(contrastRatio('#6c3faf', '#f2f2f2')).toBeCloseTo(contrastRatio('#f2f2f2', '#6c3faf'), 10)
+		expect(oklabDistance('#6c3faf', '#6c3faf')).toBeCloseTo(0, 2)
+		expect(oklabDistance('#000000', '#ffffff')).toBeCloseTo(1, 2)
+		expect(oklabDistance('#ffffff', '#000000')).toBeCloseTo(1, 2)
 	})
 })

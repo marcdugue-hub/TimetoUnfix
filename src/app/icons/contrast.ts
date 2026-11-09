@@ -36,3 +36,11 @@ export function relativeLuminance(color: string): number {
 export function pictogramColor(definitionColor: string, discColor: string): string {
 	return relativeLuminance(discColor) < DARK_DISC ? WHITE : definitionColor
 }
+
+export function contrastRatio(_a: string, _b: string): number {
+	throw new Error('not implemented')
+}
+
+export function oklabDistance(_a: string, _b: string): number {
+	throw new Error('not implemented')
+}
