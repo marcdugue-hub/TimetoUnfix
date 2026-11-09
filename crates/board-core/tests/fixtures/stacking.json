@@ -1,0 +1,497 @@
+{
+  "name": "stacking",
+  "document": {
+    "shapes": []
+  },
+  "log": [
+    {
+      "type": "setTool",
+      "kind": "postIt",
+      "t": 512.8000000044703
+    },
+    {
+      "type": "pointerDown",
+      "x": 300,
+      "y": 300,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 561.7000000029802
+    },
+    {
+      "type": "pointerUp",
+      "x": 300,
+      "y": 300,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 561.7000000029802
+    },
+    {
+      "type": "commitText",
+      "text": "",
+      "minHeight": 24,
+      "t": 618.5
+    },
+    {
+      "type": "keyUp",
+      "key": "Escape",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 633.1000000014901
+    },
+    {
+      "type": "setTool",
+      "kind": "postIt",
+      "t": 667.4000000059605
+    },
+    {
+      "type": "pointerDown",
+      "x": 380,
+      "y": 340,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 690.9000000059605
+    },
+    {
+      "type": "pointerUp",
+      "x": 380,
+      "y": 340,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 690.9000000059605
+    },
+    {
+      "type": "commitText",
+      "text": "",
+      "minHeight": 24,
+      "t": 711.6000000014901
+    },
+    {
+      "type": "keyUp",
+      "key": "Escape",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 716
+    },
+    {
+      "type": "setTool",
+      "kind": "text",
+      "t": 750.9000000059605
+    },
+    {
+      "type": "pointerDown",
+      "x": 340,
+      "y": 320,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 760.8000000044703
+    },
+    {
+      "type": "pointerUp",
+      "x": 340,
+      "y": 320,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 760.8000000044703
+    },
+    {
+      "type": "commitText",
+      "text": "",
+      "minHeight": 20.8,
+      "t": 776.1000000014901
+    },
+    {
+      "type": "keyUp",
+      "key": "Escape",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 780.5
+    },
+    {
+      "type": "contextPress",
+      "x": 210,
+      "y": 210,
+      "t": 790.8000000044703
+    },
+    {
+      "type": "arrange",
+      "command": "bringToFront",
+      "t": 833
+    },
+    {
+      "type": "keyDown",
+      "key": "Shift",
+      "mods": {
+        "shift": true,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 843.2000000029802
+    },
+    {
+      "type": "pointerDown",
+      "x": 470,
+      "y": 430,
+      "button": 0,
+      "mods": {
+        "shift": true,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 852
+    },
+    {
+      "type": "pointerUp",
+      "x": 470,
+      "y": 430,
+      "button": 0,
+      "mods": {
+        "shift": true,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 852
+    },
+    {
+      "type": "keyUp",
+      "key": "Shift",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 863.6000000014901
+    },
+    {
+      "type": "arrange",
+      "command": "sendToBack",
+      "t": 870.7000000029802
+    },
+    {
+      "type": "keyUp",
+      "key": "[",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 873.9000000059605
+    },
+    {
+      "type": "keyDown",
+      "key": "Alt",
+      "mods": {
+        "shift": false,
+        "alt": true,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 879.6000000014901
+    },
+    {
+      "type": "arrange",
+      "command": "bringForward",
+      "t": 882.7000000029802
+    },
+    {
+      "type": "keyUp",
+      "key": "]",
+      "mods": {
+        "shift": false,
+        "alt": true,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 885.7000000029802
+    },
+    {
+      "type": "keyUp",
+      "key": "Alt",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 889.3000000044703
+    },
+    {
+      "type": "keyDown",
+      "key": "Alt",
+      "mods": {
+        "shift": false,
+        "alt": true,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 895.6000000014901
+    },
+    {
+      "type": "arrange",
+      "command": "sendBackward",
+      "t": 899.8000000044703
+    },
+    {
+      "type": "keyUp",
+      "key": "[",
+      "mods": {
+        "shift": false,
+        "alt": true,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 903.6000000014901
+    },
+    {
+      "type": "keyUp",
+      "key": "Alt",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 906.6000000014901
+    },
+    {
+      "type": "keyDown",
+      "key": "Meta",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 916.9000000059605
+    },
+    {
+      "type": "keyDown",
+      "key": "z",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 925
+    },
+    {
+      "type": "keyUp",
+      "key": "z",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 929.9000000059605
+    },
+    {
+      "type": "keyUp",
+      "key": "Meta",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 933.9000000059605
+    },
+    {
+      "type": "keyDown",
+      "key": "Meta",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 942.6000000014901
+    },
+    {
+      "type": "keyDown",
+      "key": "Shift",
+      "mods": {
+        "shift": true,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 945.5
+    },
+    {
+      "type": "keyDown",
+      "key": "z",
+      "mods": {
+        "shift": true,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 948.4000000059605
+    },
+    {
+      "type": "keyUp",
+      "key": "z",
+      "mods": {
+        "shift": true,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 951.5
+    },
+    {
+      "type": "keyUp",
+      "key": "Shift",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 954.6000000014901
+    },
+    {
+      "type": "keyUp",
+      "key": "Meta",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 958.3000000044703
+    }
+  ],
+  "expected": {
+    "document": {
+      "shapes": [
+        {
+          "id": "postIt-1",
+          "kind": "postIt",
+          "x": 280,
+          "y": 240,
+          "w": 200,
+          "h": 200
+        },
+        {
+          "id": "postIt-0",
+          "kind": "postIt",
+          "x": 200,
+          "y": 200,
+          "w": 200,
+          "h": 200
+        },
+        {
+          "id": "text-2",
+          "kind": "text",
+          "x": 240,
+          "y": 309.6,
+          "w": 200,
+          "h": 20.8
+        }
+      ],
+      "settings": {
+        "nonOverlap": true,
+        "memberNonOverlap": true,
+        "scaleMembers": true,
+        "shadows": true,
+        "grid": false,
+        "snap": false,
+        "guides": true
+      },
+      "nextId": 3,
+      "assets": []
+    },
+    "history": {
+      "undo": 7,
+      "redo": 0
+    },
+    "selection": [
+      "postIt-0",
+      "postIt-1"
+    ],
+    "camera": {
+      "x": 0,
+      "y": 0,
+      "zoom": 1
+    }
+  }
+}
