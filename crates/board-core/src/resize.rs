@@ -311,13 +311,13 @@ mod tests {
                 h: 200.0
             }
         );
-        // The top-left corner pulls the other way and the bottom-right corner stays.
+        // The top-left corner pulls the other way and the bottom-right corner (260, 200) stays.
         let r = resized(OVAL, Handle::Tl, pt(-20.0, 0.0), true, false, FORCED);
         assert_eq!(
             r,
             Rect {
                 x: 80.0,
-                y: 80.0,
+                y: 20.0,
                 w: 180.0,
                 h: 180.0
             }
