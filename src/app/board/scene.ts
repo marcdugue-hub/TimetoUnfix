@@ -205,7 +205,7 @@ export class Scene {
 	/** The last data of every drawn shape, to draw it again when what surrounds it changes. */
 	private readonly data = new Map<string, Shape>()
 	private selection: Outline[] = []
-	/** The document setting: whether a filled surface draws the shared shadow filter. */
+	/** The document setting: whether the body of every shape draws the shared shadow filter. */
 	private shadows = true
 	/** The shape open for editing: its drawn text is hidden, the editor shows it instead. */
 	private editing: string | null = null
@@ -353,7 +353,7 @@ export class Scene {
 	}
 
 	/**
-	 * Turns the shadows of every drawn surface on or off without rebuilding a shape: the filter is
+	 * Turns the shadows of every drawn body on or off without rebuilding a shape: the filter is
 	 * one attribute of an existing node (`shape-shadows`, design D4).
 	 */
 	private paintShadows(): void {
@@ -489,9 +489,12 @@ export class Scene {
 				entry.node.setAttribute('data-face', s.avatar?.face ?? person.defaultFace)
 				entry.node.setAttribute('data-role', s.avatar?.lead ? 'lead' : 'member')
 			}
-			// The surface: the fill and the figure of the shape, or the disc and the rings of an
-			// avatar. The face of an avatar, the pictogram and the label stay outside it so that
-			// they never cast a shadow of their own.
+			// The body of the shape, which casts its shadow (`shape-shadows`, design D2 of change
+			// `image-shadow-rotation`, read through `bodyOf`): the fill and the figure (the ring of a
+			// marker), the disc and the rings of an avatar, the picture of an image, the card of a
+			// legend, the text of a kind whose figure paints nothing. The face of an avatar, the
+			// pictogram, the label and the rows of a legend stay outside it, so that they never cast
+			// a shadow of their own.
 			let skin: SVGElement[] = []
 			let above: SVGElement[] = []
 			// A lifecycle badge: its number and its name are written on the group (a test reads the
