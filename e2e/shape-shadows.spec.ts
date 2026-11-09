@@ -24,6 +24,7 @@ import {
 	readDocument,
 	readShape,
 	readShapes,
+	rotateTo,
 	screenBox,
 	seed,
 	selectedIds,
@@ -31,6 +32,7 @@ import {
 	theLegend,
 	toScreen,
 	turf,
+	turnedScreenBounds,
 } from './helpers'
 import { BOARD, pixelAt, shadowBandUnder } from './helpers/pixels'
 
@@ -238,6 +240,43 @@ test.describe('Every element casts the same soft shadow', () => {
 		// the right centre) and away from its outline.
 		const end = await pixelAt(page, await toScreen(page, { x: 480, y: 322 }))
 		expect(end).toEqual({ r: 0x5a, g: 0xbd, b: 0xfa })
+	})
+})
+
+test.describe('The shadow does not turn with the element', () => {
+	test('The shadow of a turned Post-it falls downwards', async ({ page }) => {
+		// A 200 by 200 Post-it turned by 90 degrees about (400, 300): its turned outline is the
+		// square from (300, 200) to (500, 400).
+		await seed(page, { shapes: [{ ...postIt('P', 500, 200, 200, 200), angle: 90 }] })
+		const b = await turnedScreenBounds(page, 'P')
+		const mid = { x: b.x + b.w / 2, y: b.y + b.h / 2 }
+		const below = await pixelAt(page, { x: mid.x, y: b.y + b.h + 6 })
+		const above = await pixelAt(page, { x: mid.x, y: b.y - 6 })
+		const left = await pixelAt(page, { x: b.x - 6, y: mid.y })
+		const right = await pixelAt(page, { x: b.x + b.w + 6, y: mid.y })
+		expect(below.r, JSON.stringify({ below, above })).toBeLessThan(above.r)
+		expect(Math.abs(left.r - right.r), JSON.stringify({ left, right })).toBeLessThanOrEqual(2)
+	})
+
+	test('The shadow of an image keeps its direction while it turns', async ({ page }) => {
+		await importImages(page, [png200x100()])
+		const image = (await images(page))[0] as Shape
+		await rotateTo(page, image.id, 180, { shift: true })
+		expect((await readShape(page, image.id)).angle).toBe(180)
+		await click(page, { x: 100, y: 100 })
+		const b = await turnedScreenBounds(page, image.id)
+		const mid = b.x + b.w / 2
+		const below = await pixelAt(page, { x: mid, y: b.y + b.h + 6 })
+		const above = await pixelAt(page, { x: mid, y: b.y - 6 })
+		expect(below.r, JSON.stringify({ below, above })).toBeLessThan(above.r)
+		// The element that carries the shadow is not turned on the screen.
+		const matrix = await surface(page, image.id).evaluate((node) => {
+			const m = (node as SVGGraphicsElement).getScreenCTM()
+			return m ? { b: m.b, c: m.c } : null
+		})
+		expect(matrix).not.toBeNull()
+		expect(Math.abs(matrix?.b ?? 1)).toBeLessThan(1e-6)
+		expect(Math.abs(matrix?.c ?? 1)).toBeLessThan(1e-6)
 	})
 })
 

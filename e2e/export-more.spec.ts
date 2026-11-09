@@ -554,6 +554,22 @@ test.describe('Every shadow of the board is in the file', () => {
 		expect(corner).toMatchObject({ r: 0xf2, g: 0xf2, b: 0xf2 })
 	})
 
+	test('The shadow of a turned shape falls downwards in the file', async ({ page }) => {
+		// A 200 by 200 Post-it turned by 90 degrees about (300, 300): its turned outline is the
+		// square from (200, 200) to (400, 400).
+		await seed(page, { shapes: [{ ...postIt('P', 400, 200, 200, 200), angle: 90 }] })
+		const [x0, y0] = (await viewBoxOf(page, await exportAs(page, { format: 'svg' }))) as [
+			number,
+			number,
+		]
+		const file = await exportAs(page, { format: 'png', scale: 1, background: true })
+		const [below, above] = await pixelsOf(page, file.bytes, [
+			{ x: Math.round(300 - x0), y: Math.round(400 + 6 - y0) },
+			{ x: Math.round(300 - x0), y: Math.round(200 - 6 - y0) },
+		])
+		expect(below?.r ?? 255, JSON.stringify({ below, above })).toBeLessThan(above?.r ?? 0)
+	})
+
 	test('No shadow is exported with the switch off', async ({ page }) => {
 		const picture = png()
 		const id = sha256(picture)
