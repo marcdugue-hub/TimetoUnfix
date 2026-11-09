@@ -264,6 +264,10 @@ pub struct Editor {
     /// A right click hit a shape since the last delta (`stacking-order`, design D5): the page
     /// opens the context menu. Session view, never a record.
     context_menu: bool,
+    /// The free shapes as they were before the first preview of the corner radius slider, while a
+    /// drag of it runs (shape-style, design D3). Session state: the commit records one entry from
+    /// them, and any other input finalises them first.
+    style_preview: Option<Vec<Shape>>,
 }
 
 pub(crate) fn shape_polygon(s: &Shape) -> Poly {
@@ -433,6 +437,7 @@ impl Editor {
         }
         self.assets = assets;
         self.history.clear();
+        self.style_preview = None;
         self.saved = self.snapshot_saved();
         self.selection.clear();
         self.tool = None;
@@ -509,6 +514,10 @@ impl Editor {
 
     /// Handles one raw input event and returns what the page must redraw.
     pub fn handle(&mut self, input: Input) -> Delta {
+        // A pending preview of the slider is one step before anything else happens (design D3).
+        if !matches!(input, Input::SetShapeStyle { .. }) {
+            self.finalise_style_preview();
+        }
         // While a shape is open the keyboard and the pointer belong to its text. The wheel stays
         // with the board, so that the camera still moves.
         if self.editing.is_some()
