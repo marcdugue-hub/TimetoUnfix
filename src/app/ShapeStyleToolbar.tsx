@@ -23,11 +23,25 @@ interface Props {
 	onStroke: (stroke: string) => void
 	onFill: (fill: string) => void
 	onNoFill: (on: boolean) => void
+	onWidth: (width: number) => void
+	onDash: (dash: StrokeStyle) => void
 	onResetTextBox: () => void
 }
 
 /** The sub-menus of the bar: at most one of them is open (`sub-palettes`, design D2). */
 type OpenPalette = 'stroke' | 'fill' | 'thickness' | 'dash' | null
+
+/** The three thicknesses of the bar, in document units, thin to thick (spec `shapes`). */
+export const THICKNESSES: readonly { name: 'thin' | 'medium' | 'thick'; width: number }[] = [
+	{ name: 'thin', width: 1.5 },
+	{ name: 'medium', width: 3 },
+	{ name: 'thick', width: 5 },
+]
+
+/** The three stroke styles of the bar, in order: the keys of the one constant of `strokes.ts`. */
+const DASHES: readonly StrokeStyle[] = ['solid', 'dashed', 'dotted']
+
+const ENTRIES: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 2 }
 
 /** The padding of the bar and its border, around the row of controls. */
 const PADDING = 4
@@ -186,6 +200,8 @@ export function ShapeStyleToolbar({
 	onStroke,
 	onFill,
 	onNoFill,
+	onWidth,
+	onDash,
 	onResetTextBox,
 }: Props) {
 	const { anchor, values } = session
@@ -277,7 +293,25 @@ export function ShapeStyleToolbar({
 				onToggle={toggle('thickness')}
 				onClose={close}
 				icon={<LineSample width={Math.min(width, 4)} />}
-			/>
+			>
+				<div style={ENTRIES}>
+					{THICKNESSES.map((level) => (
+						<IconButton
+							key={level.name}
+							label={t(`shapeStyle.${level.name}`)}
+							testId={`thickness-${level.name}`}
+							pressed={values.width === level.width}
+							onMouseDown={(e) => e.preventDefault()}
+							onClick={() => {
+								close()
+								onWidth(level.width)
+							}}
+						>
+							<LineSample width={level.width} />
+						</IconButton>
+					))}
+				</div>
+			</ListPalette>
 			<ListPalette
 				label={t('shapeStyle.dash')}
 				paletteLabel={t('shapeStyle.dashes')}
@@ -287,7 +321,25 @@ export function ShapeStyleToolbar({
 				onToggle={toggle('dash')}
 				onClose={close}
 				icon={<LineSample width={2} dash={dash} />}
-			/>
+			>
+				<div style={ENTRIES}>
+					{DASHES.map((style) => (
+						<IconButton
+							key={style}
+							label={t(`shapeStyle.${style}`)}
+							testId={`dash-${style}`}
+							pressed={values.dash === style}
+							onMouseDown={(e) => e.preventDefault()}
+							onClick={() => {
+								close()
+								onDash(style)
+							}}
+						>
+							<LineSample width={2} dash={style} />
+						</IconButton>
+					))}
+				</div>
+			</ListPalette>
 			{values.radius !== undefined && (
 				<>
 					<span aria-hidden="true" style={DIVIDER} />
