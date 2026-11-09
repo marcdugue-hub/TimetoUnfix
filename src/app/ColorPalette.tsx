@@ -52,6 +52,9 @@ const GRID: CSSProperties = {
 	gap: 2,
 }
 
+/** The row of the Automatic swatch, above the grid and spaced like a row of it. */
+const AUTOMATIC_ROW: CSSProperties = { display: 'flex', marginBottom: 2 }
+
 /** A disc of a colour, with a ring so that white reads on a white bar. */
 function ColorDisc({ color, size }: { color: string; size: number }) {
 	return (
@@ -122,8 +125,10 @@ export function ColorPalette({
 				trigger={trigger}
 				onClose={onClose}
 			>
-				<div style={GRID}>
-					{automatic && (
+				{automatic && (
+					// Automatic sits on a row of its own, above the grid, so that the grid of fifteen is the
+					// same in every picker; the keyboard order stays Automatic, then the swatches (design D3).
+					<div style={AUTOMATIC_ROW}>
 						<IconButton
 							label={automatic.label}
 							testId="color-automatic"
@@ -136,7 +141,9 @@ export function ColorPalette({
 						>
 							<ColorDisc color={automatic.color ?? WHITE} size={SWATCH_SIZE} />
 						</IconButton>
-					)}
+					</div>
+				)}
+				<div style={GRID}>
 					{swatches.map((swatch) => (
 						<IconButton
 							key={swatch.hex}
