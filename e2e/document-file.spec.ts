@@ -3218,3 +3218,55 @@ test.describe('Files that are refused (pages)', () => {
 		await unchanged(page)
 	})
 })
+
+// ------------------------------------------ the style of a free shape travels (shapes-core)
+
+test.describe('The style of a free shape travels in the file', () => {
+	const STYLE_KEYS = ['stroke', 'strokeWidth', 'dash', 'radius', 'fill']
+
+	test('A free shape with no style writes no style field', async ({ page }) => {
+		await fresh(page)
+		await seed(page, { shapes: [] })
+		await createShape(page, 'shapeRect', { x: 400, y: 300 })
+		await createShape(page, 'shapeTriangle', { x: 700, y: 300 })
+		const file = await saveFile(page)
+		const saved = readTtufx(file.bytes).document.shapes as unknown as Record<string, unknown>[]
+		expect(saved).toHaveLength(2)
+		for (const shape of saved)
+			for (const key of STYLE_KEYS) expect(shape, key).not.toHaveProperty(key)
+	})
+
+	test('A style read from a file survives a save', async ({ page }) => {
+		await fresh(page)
+		const style = {
+			stroke: '#bf3a39',
+			fill: '#d6edfe',
+			strokeWidth: 4,
+			dash: 'dashed',
+			radius: 12,
+		}
+		const bytes = buildTtufx({
+			document: {
+				shapes: [{ id: 'R', kind: 'shapeRect', x: 300, y: 300, w: 160, h: 100, ...style }],
+			} as unknown as Document,
+		})
+		const opened = await openFile(page, bytes)
+		expect(await readShape(opened, 'R')).toMatchObject(style)
+		const file = await saveFile(opened)
+		expect(readTtufx(file.bytes).document.shapes[0]).toMatchObject(style)
+	})
+
+	test('An unknown dash word is ignored', async ({ page }) => {
+		await fresh(page)
+		const bytes = buildTtufx({
+			document: {
+				shapes: [{ id: 'O', kind: 'shapeOval', x: 300, y: 300, w: 160, h: 100, dash: 'wavy' }],
+			} as unknown as Document,
+		})
+		const opened = await openFile(page, bytes)
+		expect(await readShape(opened, 'O')).not.toHaveProperty('dash')
+		await expect(part(opened, 'O', 'body')).not.toHaveAttribute('stroke-dasharray', /./)
+		const file = await saveFile(opened)
+		expect(readTtufx(file.bytes).document.shapes[0]).not.toHaveProperty('dash')
+	})
+})

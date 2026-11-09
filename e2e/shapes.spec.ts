@@ -1,16 +1,20 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import type { Shape } from '../src/core-pkg/board'
+import type { Document, Shape } from '../src/core-pkg/board'
 import {
 	armTool,
 	bar,
+	buildTtufx,
 	click,
 	drag,
 	editingId,
 	openEditor,
+	openFile,
 	part,
 	pressedTools,
 	readShapes,
+	readTtufx,
+	saveFile,
 	seed,
 	selectedIds,
 } from './helpers'
@@ -194,5 +198,91 @@ test.describe('A free shape is hit on its whole filled figure', () => {
 		await seed(page, { shapes: [free('O', 'shapeOval', 300, 300, 160, 100)] })
 		await drag(page, { x: 280, y: 280 }, { x: 310, y: 310 })
 		expect(await selectedIds(page)).toEqual([])
+	})
+})
+
+/** A `.ttufx` file of version 1 holding the shapes given, fields the type may not know included. */
+function fileOf(shapes: Record<string, unknown>[]): Uint8Array {
+	return buildTtufx({ document: { shapes } as unknown as Document })
+}
+
+test.describe('A free shape is drawn black on white by default', () => {
+	test('A new free shape is black on white and solid', async ({ page }) => {
+		await armTool(page, 'shapeRect')
+		await click(page, { x: 500, y: 400 })
+		const [shape] = await readShapes(page)
+		const body = part(page, shape?.id ?? '', 'body')
+		await expect(body).toHaveAttribute('stroke', '#000000')
+		await expect(body).toHaveAttribute('fill', '#ffffff')
+		await expect(body).toHaveAttribute('stroke-width', '2')
+		await expect(body).not.toHaveAttribute('stroke-dasharray', /./)
+		for (const key of ['stroke', 'fill', 'strokeWidth', 'dash', 'radius'])
+			expect(shape, key).not.toHaveProperty(key)
+	})
+
+	test('A style read from a file is drawn', async ({ page }) => {
+		const opened = await openFile(
+			page,
+			fileOf([
+				{
+					id: 'R',
+					kind: 'shapeRect',
+					x: 300,
+					y: 300,
+					w: 160,
+					h: 100,
+					stroke: '#bf3a39',
+					fill: '#d6edfe',
+					strokeWidth: 4,
+					dash: 'dashed',
+					radius: 12,
+				},
+			]),
+		)
+		const body = part(opened, 'R', 'body')
+		await expect(body).toHaveAttribute('stroke', '#bf3a39')
+		await expect(body).toHaveAttribute('stroke-width', '4')
+		await expect(body).toHaveAttribute('stroke-dasharray', /\d/)
+		await expect(body).toHaveAttribute('fill', '#d6edfe')
+		await expect(body).toHaveAttribute('rx', '12')
+		await expect(body).toHaveAttribute('ry', '12')
+	})
+
+	test('The dotted style draws dots', async ({ page }) => {
+		const opened = await openFile(
+			page,
+			fileOf([
+				{ id: 'O', kind: 'shapeOval', x: 300, y: 300, w: 160, h: 100, dash: 'dotted' },
+				{ id: 'R', kind: 'shapeRect', x: 600, y: 300, w: 160, h: 100, dash: 'dashed' },
+			]),
+		)
+		const dots = await part(opened, 'O', 'body').getAttribute('stroke-dasharray')
+		const dashes = await part(opened, 'R', 'body').getAttribute('stroke-dasharray')
+		expect(dots).toMatch(/\d/)
+		expect(dashes).toMatch(/\d/)
+		expect(dots).not.toBe(dashes)
+		await expect(part(opened, 'O', 'body')).toHaveAttribute('stroke-linecap', 'round')
+	})
+
+	test('A radius on another free shape is ignored', async ({ page }) => {
+		const opened = await openFile(
+			page,
+			fileOf([{ id: 'D', kind: 'shapeDiamond', x: 300, y: 300, w: 140, h: 100, radius: 12 }]),
+		)
+		const body = part(opened, 'D', 'body')
+		expect(await body.evaluate((n) => n.tagName.toLowerCase())).toBe('polygon')
+		await expect(body).not.toHaveAttribute('rx', /./)
+		const file = await saveFile(opened)
+		expect(readTtufx(file.bytes).document.shapes[0]?.radius).toBe(12)
+	})
+
+	test('The fill does not change the stroke', async ({ page }) => {
+		const opened = await openFile(
+			page,
+			fileOf([{ id: 'T', kind: 'shapeTriangle', x: 300, y: 300, w: 120, h: 104, fill: '#ffe2df' }]),
+		)
+		const body = part(opened, 'T', 'body')
+		await expect(body).toHaveAttribute('fill', '#ffe2df')
+		await expect(body).toHaveAttribute('stroke', '#000000')
 	})
 })
