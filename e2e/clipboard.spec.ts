@@ -1385,33 +1385,33 @@ test.describe('A copy keeps the disc color', () => {
 
 	test('A duplicate keeps the disc color', async ({ page }) => {
 		await seed(page, {
-			shapes: [{ ...base('A', 100, 100, 200, 200), iconFill: '#7a487c' }],
+			shapes: [{ ...base('A', 100, 100, 200, 200), iconFill: '#6c3faf' }],
 			settings: { nonOverlap: false },
 		})
 		await click(page, A_OUTLINE)
 		await duplicateShortcut(page)
 		const bases = (await readShapes(page)).filter((s) => s.kind === 'base')
 		expect(bases).toHaveLength(2)
-		for (const shape of bases) expect(shape.iconFill).toBe('#7a487c')
+		for (const shape of bases) expect(shape.iconFill).toBe('#6c3faf')
 		const copy = bases.find((s) => s.id !== 'A')
 		expect(copy).toBeDefined()
-		await expect(page.getByTestId(`shape-${copy?.id}`)).toHaveAttribute('data-icon-fill', '#7a487c')
+		await expect(page.getByTestId(`shape-${copy?.id}`)).toHaveAttribute('data-icon-fill', '#6c3faf')
 	})
 
 	test('The copy holds the disc color', async ({ page }) => {
-		await seed(page, { shapes: [{ ...turf('T', 300, 200, 300, 112), iconFill: '#7a487c' }] })
+		await seed(page, { shapes: [{ ...turf('T', 300, 200, 300, 112), iconFill: '#6c3faf' }] })
 		await click(page, { x: 400, y: 250 })
 		expect(await selectedIds(page)).toEqual(['T'])
 		await copyShortcut(page)
 		const fragment = await copiedFragment(page)
-		expect(fragment?.shapes[0]?.iconFill).toBe('#7a487c')
-		expect((await copiedText(page)) ?? '').toContain('"iconFill":"#7a487c"')
+		expect(fragment?.shapes[0]?.iconFill).toBe('#6c3faf')
+		expect((await copiedText(page)) ?? '').toContain('"iconFill":"#6c3faf"')
 	})
 
 	test('A pasted shape keeps the disc color', async ({ page }) => {
 		await seed(page, {
 			shapes: [
-				{ id: 'G', kind: 'crewGovernance', x: 300, y: 200, w: 300, h: 44, iconFill: '#7a487c' },
+				{ id: 'G', kind: 'crewGovernance', x: 300, y: 200, w: 300, h: 44, iconFill: '#6c3faf' },
 			],
 		})
 		await click(page, { x: 400, y: 220 })
@@ -1423,10 +1423,10 @@ test.describe('A copy keeps the disc color', () => {
 		await pasteShortcut(page)
 		const pasted = (await readShapes(page)).filter((s) => !before.some((b) => b.id === s.id))
 		expect(pasted).toHaveLength(1)
-		expect(pasted[0]?.iconFill).toBe('#7a487c')
+		expect(pasted[0]?.iconFill).toBe('#6c3faf')
 		await expect(page.getByTestId(`shape-${pasted[0]?.id}`)).toHaveAttribute(
 			'data-icon-fill',
-			'#7a487c',
+			'#6c3faf',
 		)
 	})
 
@@ -1489,17 +1489,17 @@ test.describe('A copy keeps the font and the text color', () => {
 	test('A duplicate keeps the font and the color', async ({ page }) => {
 		await seed(page, {
 			shapes: [
-				{ ...postIt('P', 300, 300, 200, 200, 'Plan'), font: 'caveat', textColor: '#7a487c' },
+				{ ...postIt('P', 300, 300, 200, 200, 'Plan'), font: 'caveat', textColor: '#6c3faf' },
 			],
 		})
 		await click(page, { x: 400, y: 400 })
 		const before = await readShapes(page)
 		await duplicateShortcut(page)
 		const [copy] = await addedSince(page, before)
-		expect(copy).toMatchObject({ font: 'caveat', textColor: '#7a487c' })
+		expect(copy).toMatchObject({ font: 'caveat', textColor: '#6c3faf' })
 		if (!copy) throw new Error('no copy')
 		expect(firstFamily(await fontFamilyOf(page, copy.id))).toBe('Caveat')
-		expect(await textColorOf(page, copy.id)).toBe(rgb('7a487c'))
+		expect(await textColorOf(page, copy.id)).toBe(rgb('6c3faf'))
 	})
 
 	test('The copy holds the font and the color', async ({ page }) => {
@@ -1514,14 +1514,14 @@ test.describe('A copy keeps the font and the text color', () => {
 					h: 44,
 					text: 'Ops',
 					font: 'lora',
-					textColor: '#7a487c',
+					textColor: '#6c3faf',
 				},
 			],
 		})
 		await click(page, { x: 500, y: 320 })
 		await copyShortcut(page)
 		const fragment = await copiedFragment(page)
-		expect(fragment?.shapes[0]).toMatchObject({ font: 'lora', textColor: '#7a487c' })
+		expect(fragment?.shapes[0]).toMatchObject({ font: 'lora', textColor: '#6c3faf' })
 	})
 
 	test('A pasted shape keeps the font and the color', async ({ page }) => {
@@ -1530,7 +1530,7 @@ test.describe('A copy keeps the font and the text color', () => {
 				{
 					...base('A', 100, 100, 200, 200),
 					font: 'caveat',
-					textColor: '#7a487c',
+					textColor: '#6c3faf',
 					text: 'Sales',
 				},
 			],
@@ -1544,7 +1544,7 @@ test.describe('A copy keeps the font and the text color', () => {
 		const [copy] = await addedSince(page, before)
 		if (!copy) throw new Error('no copy was pasted')
 		expect(firstFamily(await fontFamilyOf(page, copy.id))).toBe('Caveat')
-		expect(await textColorOf(page, copy.id)).toBe(rgb('7a487c'))
+		expect(await textColorOf(page, copy.id)).toBe(rgb('6c3faf'))
 	})
 
 	test('A copy does not change the original', async ({ page }) => {
