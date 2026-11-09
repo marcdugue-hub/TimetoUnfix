@@ -14,7 +14,9 @@ import {
 	part,
 	postIt,
 	press,
+	readHistory,
 	readShape,
+	redo,
 	release,
 	screenBox,
 	seed,
@@ -679,5 +681,126 @@ test.describe('The stroke style is solid, dashed or dotted', () => {
 		await choose(page, 'shape-dash', 'dash-solid')
 		await expect(part(page, 'D', 'body')).not.toHaveAttribute('stroke-dasharray', /./)
 		expect(await readShape(page, 'D')).not.toHaveProperty('dash')
+	})
+})
+
+test.describe('The corner radius of a rectangle is set with a slider', () => {
+	const slider = (page: Page) => page.getByTestId('shape-radius')
+	const shown = (page: Page) => page.getByTestId('shape-radius-value')
+
+	/**
+	 * Presses the thumb of the slider and moves the pointer, button held, through the values until
+	 * the slider says `target`; the release is left to the caller.
+	 */
+	async function dragThumbTo(page: Page, target: number): Promise<number[]> {
+		const box = await slider(page).boundingBox()
+		if (!box) throw new Error('no slider')
+		const value = async () => Number(await slider(page).inputValue())
+		const xOf = (v: number) => box.x + 8 + (v / 32) * (box.width - 16)
+		const y = box.y + box.height / 2
+		await page.mouse.move(xOf(await value()), y)
+		await page.mouse.down()
+		const passed: number[] = []
+		for (let x = xOf(await value()); x <= box.x + box.width; x += 2) {
+			await page.mouse.move(x, y)
+			const v = await value()
+			if (passed.at(-1) !== v) passed.push(v)
+			if (v >= target) break
+		}
+		for (let x = xOf(target) + 3; (await value()) > target && x > box.x; x -= 1)
+			await page.mouse.move(x, y)
+		return passed
+	}
+
+	test('The slider goes from 0 to 32 with 4 by default', async ({ page }) => {
+		await seed(page, { shapes: [free('R', 'shapeRect', 300, 300, 160, 100)] })
+		await click(page, { x: 380, y: 350 })
+		await expect(slider(page)).toHaveAttribute('type', 'range')
+		await expect(slider(page)).toHaveAttribute('min', '0')
+		await expect(slider(page)).toHaveAttribute('max', '32')
+		await expect(slider(page)).toHaveAttribute('step', '1')
+		await expect(slider(page)).toHaveValue('4')
+		await expect(shown(page)).toHaveText('4')
+		await expect(part(page, 'R', 'body')).toHaveAttribute('rx', '4')
+	})
+
+	test('Dragging the slider rounds the corners live', async ({ page }) => {
+		await seed(page, { shapes: [free('R', 'shapeRect', 300, 300, 160, 100)] })
+		await click(page, { x: 380, y: 350 })
+		await dragThumbTo(page, 20)
+		await expect(slider(page)).toHaveValue('20')
+		// Before the release: the corners and the number already follow the thumb.
+		await expect(part(page, 'R', 'body')).toHaveAttribute('rx', '20')
+		await expect(shown(page)).toHaveText('20')
+		await page.mouse.up()
+		expect((await readShape(page, 'R')).radius).toBe(20)
+	})
+
+	test('A drag of the slider is one undo step', async ({ page }) => {
+		await seed(page, { shapes: [free('R', 'shapeRect', 300, 300, 160, 100)] })
+		await click(page, { x: 380, y: 350 })
+		const before = await readHistory(page)
+		const passed = await dragThumbTo(page, 20)
+		expect(passed.length).toBeGreaterThan(2)
+		await page.mouse.up()
+		expect((await readShape(page, 'R')).radius).toBe(20)
+		expect((await readHistory(page)).undo).toBe(before.undo + 1)
+		await undo(page)
+		expect(await readShape(page, 'R')).not.toHaveProperty('radius')
+		await expect(part(page, 'R', 'body')).toHaveAttribute('rx', '4')
+		await redo(page)
+		expect((await readShape(page, 'R')).radius).toBe(20)
+	})
+
+	test('Zero gives square corners', async ({ page }) => {
+		await seed(page, { shapes: [free('R', 'shapeRect', 300, 300, 160, 100)] })
+		await click(page, { x: 380, y: 350 })
+		await slider(page).fill('0')
+		await expect(part(page, 'R', 'body')).not.toHaveAttribute('rx', /./)
+		expect((await readShape(page, 'R')).radius).toBe(0)
+		await expect(shown(page)).toHaveText('0')
+	})
+
+	test('The radius is capped at half of the smaller side', async ({ page }) => {
+		await seed(page, {
+			shapes: [free('R', 'shapeRect', 300, 300, 40, 20)],
+			settings: { nonOverlap: true, guides: false },
+		})
+		await click(page, { x: 320, y: 310 })
+		await slider(page).fill('32')
+		await expect(part(page, 'R', 'body')).toHaveAttribute('rx', '10')
+		await expect(slider(page)).toHaveValue('32')
+		await expect(shown(page)).toHaveText('32')
+		expect((await readShape(page, 'R')).radius).toBe(32)
+		// The bottom right handle, dragged until the rectangle is 160 by 100.
+		await drag(page, { x: 340, y: 320 }, { x: 460, y: 400 })
+		expect(await readShape(page, 'R')).toMatchObject({ w: 160, h: 100 })
+		await expect(part(page, 'R', 'body')).toHaveAttribute('rx', '32')
+	})
+
+	test('The slider works with the keyboard', async ({ page }) => {
+		await seed(page, { shapes: [free('R', 'shapeRect', 300, 300, 160, 100)] })
+		await click(page, { x: 380, y: 350 })
+		await tabTo(page, 'shape-radius')
+		await page.keyboard.press('ArrowRight')
+		await page.keyboard.press('ArrowRight')
+		expect((await readShape(page, 'R')).radius).toBe(6)
+		await expect(part(page, 'R', 'body')).toHaveAttribute('rx', '6')
+		await undo(page)
+		expect((await readShape(page, 'R')).radius).toBe(5)
+	})
+
+	test('The slider changes only the rectangles of the selection', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				free('R', 'shapeRect', 200, 300, 160, 100),
+				free('O', 'shapeOval', 500, 300, 160, 100),
+			],
+		})
+		await click(page, { x: 280, y: 350 })
+		await click(page, { x: 580, y: 350 }, { shift: true })
+		await slider(page).fill('12')
+		expect((await readShape(page, 'R')).radius).toBe(12)
+		expect(await readShape(page, 'O')).not.toHaveProperty('radius')
 	})
 })
