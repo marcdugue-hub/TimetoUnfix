@@ -1529,6 +1529,7 @@ test.describe('The Help dialog is translated', () => {
 			'Historique',
 			'Presse-papiers',
 			'Déplacement',
+			'Organiser',
 			'Texte',
 			'Fichiers',
 		])
@@ -1542,6 +1543,7 @@ test.describe('The Help dialog is translated', () => {
 			'History',
 			'Clipboard',
 			'Move',
+			'Arrange',
 			'Text',
 			'Files',
 		])

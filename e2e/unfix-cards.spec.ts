@@ -1455,6 +1455,9 @@ test.describe('A card is exported with its banner', () => {
 			settings: FREE,
 		})
 		await addCard(page)
+		// A new card goes on top of the free stack; it is sent behind the Post-it, so that the
+		// order of the board puts it between the Crew bar and the Post-it (spec `stacking-order`).
+		await page.keyboard.press('[')
 		const text = svgText(await exportAs(page, { format: 'svg' }))
 		// The file draws the shapes in the order of the board: the picture of the card comes
 		// after the Crew bar, which has no picture, and the Post-it text after the card.

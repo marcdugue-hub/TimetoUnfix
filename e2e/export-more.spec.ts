@@ -512,8 +512,9 @@ test.describe('An image is exported with its picture embedded (more)', () => {
 	})
 
 	test('An image is exported in the paint order of the board', async ({ page }) => {
-		// A file whose image lies over the Post-it (the import places an image under a Post-it: the
-		// kinds have their own rank).
+		// A file whose image lies over the Post-it. The file carries the marker of the free stack, so
+		// that its order is kept as written (an older file is sorted by the ranks of before, which put
+		// an image under a Post-it, spec `stacking-order`).
 		const png = new Uint8Array(fixture('red-200x100.png'))
 		const id = sha256(png)
 		const opened = await openFile(
@@ -525,6 +526,7 @@ test.describe('An image is exported with its picture embedded (more)', () => {
 						{ id: 'I', kind: 'image', x: 150, y: 150, w: 200, h: 100, asset: id },
 					],
 					assets: [{ id, mime: 'image/png', size: png.length }],
+					stack: 1,
 				},
 				assets: { [`${id}.png`]: png },
 			}),
