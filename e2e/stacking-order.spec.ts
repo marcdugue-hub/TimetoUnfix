@@ -4,6 +4,8 @@ import type { Shape } from '../src/core-pkg/board'
 import {
 	addCard,
 	bar,
+	buildTtufx,
+	buildTtufxV2,
 	chooseLanguage,
 	click,
 	copiedText,
@@ -15,8 +17,10 @@ import {
 	freeText,
 	importImages,
 	make,
+	manifestOf,
 	modifier,
 	openEditor,
+	openFile,
 	pasteText,
 	png200x100,
 	postIt,
@@ -25,9 +29,12 @@ import {
 	readHistory,
 	readShape,
 	readShapes,
+	readTtufx,
+	saveFile,
 	screenBox,
 	seed,
 	selectedIds,
+	switchPage,
 	toScreen,
 	viewCenter,
 	watchClipboard,
@@ -677,5 +684,131 @@ test.describe('The context menu follows the language of the document', () => {
 		for (const [i, id] of ITEMS.entries()) {
 			await expect(item(page, id).locator('[data-part="label"]')).toHaveText(labels[i] ?? '')
 		}
+	})
+})
+
+// ------------------------------------------------------------------------------- the file
+
+/** A file written before the free stack: format version 1, no `stack` field. */
+function olderFile(shapes: Shape[]): Uint8Array {
+	return buildTtufx({ document: { shapes } })
+}
+
+/** The four overlapping shapes of an older file, in the order of the old ranks. */
+const OLD_RANKS: Shape[] = [
+	bar('K', undefined, 100, 150, 452, 44),
+	image('I', 120, 120),
+	postIt('P', 140, 140),
+	freeText('T', 160, 160, { text: 'Plan' }),
+]
+
+test.describe('The order of the free stack travels in the file', () => {
+	test('Save and open keep the order of the free stack', async ({ page }) => {
+		await seed(page, { shapes: [image('I', 150, 150), postIt('P', 100, 100)] })
+		await select(page, { x: 110, y: 110 })
+		await page.keyboard.press('[')
+		expect(await order(page)).toEqual(['P', 'I'])
+		const saved = await saveFile(page)
+		const written = readTtufx(saved.bytes).document.shapes.map((s) => s.id)
+		expect(written).toEqual(['P', 'I'])
+		const opened = await openFile(page, saved.bytes)
+		expect(await order(opened)).toEqual(['P', 'I'])
+	})
+
+	test('Every save writes the stack field', async ({ page }) => {
+		await seed(page, { shapes: [bar('K', undefined, 100, 100, 452, 44)] })
+		const saved = await saveFile(page)
+		const content = readTtufx(saved.bytes)
+		expect((content.document as unknown as Record<string, unknown>).stack).toBe(1)
+		expect(content.manifest.formatVersion).toBe(2)
+	})
+
+	test('A free element written before an unFIX element opens above it', async ({ page }) => {
+		const file = buildTtufxV2(
+			[
+				{
+					id: 'page-0',
+					name: 'Page 1',
+					shapes: [postIt('P', 100, 100), bar('K', undefined, 100, 150, 452, 44)],
+				},
+			],
+			{ stack: 1 },
+		)
+		const opened = await openFile(page, file)
+		expect(await order(opened)).toEqual(['K', 'P'])
+		await click(opened, { x: 200, y: 170 })
+		expect(await selectedIds(opened)).toEqual(['P'])
+	})
+})
+
+test.describe('An older document opens drawn the same', () => {
+	test('An older file opens drawn as before', async ({ page }) => {
+		const opened = await openFile(page, olderFile(OLD_RANKS))
+		expect(await order(opened)).toEqual(['K', 'I', 'P', 'T'])
+		await click(opened, { x: 200, y: 170 })
+		expect(await selectedIds(opened)).toEqual(['T'])
+		const note = await make(opened, 'postIt', { x: 800, y: 500 })
+		expect((await order(opened)).at(-1)).toBe(note)
+	})
+
+	test('An older file whose order breaks the old ranks is drawn by the old ranks', async ({
+		page,
+	}) => {
+		const file = olderFile([
+			bar('K', undefined, 100, 100, 452, 44),
+			freeText('T', 100, 200, { text: 'Plan' }),
+			postIt('P', 100, 300),
+			{ id: 'C', kind: 'card', x: 400, y: 300, w: 200, h: 214 },
+			image('I', 700, 300),
+		])
+		const opened = await openFile(page, file)
+		expect(await order(opened)).toEqual(['K', 'C', 'I', 'P', 'T'])
+	})
+
+	test('A file of this version is not normalised again', async ({ page }) => {
+		const shapes = [
+			freeText('T', 100, 200, { text: 'Plan' }),
+			postIt('P', 100, 300),
+			image('I', 400, 300),
+		]
+		const file = buildTtufxV2([{ id: 'page-0', name: 'Page 1', shapes }], { stack: 1 })
+		const opened = await openFile(page, file)
+		expect(await order(opened)).toEqual(['T', 'P', 'I'])
+	})
+
+	test('A stack field of an unknown value keeps the order', async ({ page }) => {
+		const shapes = [freeText('T', 100, 200, { text: 'Plan' }), image('I', 400, 300)]
+		const file = buildTtufxV2([{ id: 'page-0', name: 'Page 1', shapes }], { stack: 'later' })
+		const opened = await openFile(page, file)
+		expect(await order(opened)).toEqual(['T', 'I'])
+	})
+
+	test('Every page of an older file is normalised', async ({ page }) => {
+		const file = buildTtufxV2([
+			{ id: 'page-0', name: 'Page 1', shapes: [] },
+			{
+				id: 'p2',
+				name: 'Second',
+				shapes: [freeText('T', 100, 200, { text: 'Plan' }), postIt('P', 100, 300)],
+			},
+		])
+		const opened = await openFile(page, file)
+		await switchPage(opened, 'p2')
+		expect(await order(opened)).toEqual(['P', 'T'])
+	})
+
+	test('Opening an older file adds no step and leaves it unmodified', async ({ page }) => {
+		const file = buildTtufx({
+			manifest: manifestOf(),
+			document: { shapes: [freeText('T', 100, 200, { text: 'Plan' }), postIt('P', 100, 300)] },
+		})
+		const opened = await openFile(page, file)
+		expect(await order(opened)).toEqual(['P', 'T'])
+		expect((await readHistory(opened)).undo).toBe(0)
+		expect(await opened.title()).not.toContain('•')
+		const saved = await saveFile(opened)
+		const content = readTtufx(saved.bytes)
+		expect(content.document.shapes.map((s) => s.id)).toEqual(['P', 'T'])
+		expect((content.document as unknown as Record<string, unknown>).stack).toBe(1)
 	})
 })
