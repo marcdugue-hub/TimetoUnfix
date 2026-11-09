@@ -572,6 +572,43 @@ test.describe('The Turf toolbar holds the four Turf types', () => {
 	})
 })
 
+/** The twelve light tones of the palette, offered only by a picker that asks for a fill. */
+const LIGHT_SWATCHES = [
+	'ffe2df',
+	'fee3d4',
+	'fbe7c4',
+	'eaeec8',
+	'd9f2d3',
+	'ccf5e1',
+	'c3f4f6',
+	'd6edfe',
+	'e1e9fe',
+	'ece5fe',
+	'fddefb',
+	'fee0eb',
+] as const
+
+test.describe('The color palette holds three neutrals and twelve hues in a strong and a light tone', () => {
+	test('A picker that does not ask for a fill shows no light tone', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				turf('T', 300, 200, 393, 112),
+				{ id: 'G', kind: 'crewGovernance', x: 300, y: 450, w: 452, h: 44, text: 'Ops' },
+			],
+		})
+		await select(page, 'T')
+		await openPalette(page)
+		await expect(palette(page).locator('button')).toHaveCount(15)
+		for (const hex of LIGHT_SWATCHES) await expect(button(page, hex)).toHaveCount(0)
+		await pressEscape(page)
+		await select(page, 'G')
+		await page.getByTestId('text-color').click()
+		await expect(palette(page)).toBeVisible()
+		await expect(palette(page).locator('button')).toHaveCount(16)
+		for (const hex of LIGHT_SWATCHES) await expect(button(page, hex)).toHaveCount(0)
+	})
+})
+
 test.describe('The color sub-menu shows the current color and opens the fifteen swatches', () => {
 	test('The button shows the current color', async ({ page }) => {
 		await seed(page, {
