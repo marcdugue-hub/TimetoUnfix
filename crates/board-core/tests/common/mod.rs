@@ -416,3 +416,61 @@ pub fn redo(e: &mut Editor) -> board_core::Delta {
         t: 0.0,
     })
 }
+
+/// The centre of the rotation handle the editor offers now, in document coordinates, or `None`.
+pub fn rotate_handle(e: &mut Editor) -> Option<(f64, f64)> {
+    e.full_delta().rotate.map(|h| (h.x, h.y))
+}
+
+/// The world centre of the drawn box of a shape (its turned box for a kind that rotates).
+pub fn turned_centre(e: &Editor, id: &str) -> (f64, f64) {
+    let c = board_core::rotation::centre(get(e, id));
+    (c.x, c.y)
+}
+
+/// Presses the rotation handle of the only selected shape and drags the pointer `degrees`
+/// clockwise around the centre of the shape, in ten steps, holding `m` (Shift snaps). With
+/// `escape`, Escape is pressed before the release. Panics when no handle is offered.
+pub fn turn_by(e: &mut Editor, degrees: f64, m: Mods, escape: bool) {
+    let (hx, hy) = rotate_handle(e).expect("a rotation handle");
+    let id = e.selection()[0].0.clone();
+    let (cx, cy) = turned_centre(e, &id);
+    let r = ((hx - cx).powi(2) + (hy - cy).powi(2)).sqrt();
+    let start = (hy - cy).atan2(hx - cx);
+    let doc_at = |deg: f64| {
+        let a = start + deg.to_radians();
+        (cx + r * a.cos(), cy + r * a.sin())
+    };
+    let at = |e: &Editor, deg: f64| {
+        let (x, y) = doc_at(deg);
+        e.to_screen(x, y)
+    };
+    let (px, py) = at(e, 0.0);
+    e.handle(Input::PointerDown {
+        x: px,
+        y: py,
+        button: 0,
+        mods: m,
+        t: 0.0,
+    });
+    let mut last = (px, py);
+    for i in 1..=10 {
+        last = at(e, degrees * f64::from(i) / 10.0);
+        e.handle(Input::PointerMove {
+            x: last.0,
+            y: last.1,
+            mods: m,
+            t: 0.0,
+        });
+    }
+    if escape {
+        key(e, "Escape", mods());
+    }
+    e.handle(Input::PointerUp {
+        x: last.0,
+        y: last.1,
+        button: 0,
+        mods: m,
+        t: 0.0,
+    });
+}

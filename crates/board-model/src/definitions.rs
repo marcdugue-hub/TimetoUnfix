@@ -2062,20 +2062,25 @@ mod tests {
         }
     }
 
+    /// Spec `shape-definitions`, "Every kind has a definition › Only four definitions rotate"
+    /// (the requirement of `rotation` was "Only a Post-it and a free text rotate"; since
+    /// `image-shadow-rotation` the image and the card rotate too).
     #[test]
-    fn only_the_post_it_and_the_free_text_rotate() {
+    fn only_four_definitions_rotate() {
         // The norm carries meaning in orientation (V6, `unfix/02-lire-le-schema.md`): a Base, a
-        // Turf, a Crew, a Forum and an avatar never turn. The two note kinds of the editor do.
+        // Turf, a Crew, a Forum and an avatar never turn. The two note kinds of the editor, the
+        // image and the card do.
         for d in DEFINITIONS {
             assert_eq!(
                 d.rotatable,
-                matches!(d.key, "postIt" | "text"),
+                matches!(d.key, "postIt" | "text" | "image" | "card"),
                 "{} rotates or not",
                 d.key
             );
         }
-        assert!(get("postIt").rotatable);
-        assert!(get("text").rotatable);
+        for key in ["postIt", "text", "image", "card"] {
+            assert!(get(key).rotatable, "{key}");
+        }
         // The four other Note and Person rows keep it false too.
         for key in [
             "turf",
@@ -3226,7 +3231,7 @@ mod tests {
         assert_eq!(card.role.hit, HitArea::Surface);
         assert!(!card.role.footprint && !card.role.peer);
         assert!(card.text.is_none() && card.icon.is_none() && card.avatar.is_none());
-        assert!(card.style.shadow && !card.rotatable);
+        assert!(card.style.shadow && card.rotatable);
         assert!(!card.in_palette && !card.legacy);
         assert!(card.legend_heading.is_none() && card.layout.is_none() && !card.unique);
         assert_eq!(card.family, Family::Note);
@@ -3243,7 +3248,7 @@ mod tests {
         assert_eq!(image.role.hit, HitArea::Surface);
         assert!(!image.role.footprint && !image.role.peer);
         assert!(image.text.is_none() && image.icon.is_none() && image.avatar.is_none());
-        assert!(image.style.shadow && !image.rotatable);
+        assert!(image.style.shadow && image.rotatable);
         assert!(!image.in_palette && !image.legacy);
         assert!(image.legend_heading.is_none() && image.layout.is_none() && !image.unique);
         assert_eq!(image.family, Family::Note);

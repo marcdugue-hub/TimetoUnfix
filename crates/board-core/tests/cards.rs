@@ -360,3 +360,91 @@ fn a_log_with_a_kind_and_a_layout_replays() {
     e.handle(input);
     assert_eq!(of_kind(&e, "card").len(), 2);
 }
+
+// ------------------------------------------------------------ rotation (image-shadow-rotation)
+//
+// Spec `rotation`, "An image and a card turn like a note": a card gets every behavior of the
+// rotation of a Post-it; its box keeps 200 to 214.
+
+/// A default card (200 by 214) centred on (500, 300), turned by `angle` when one is given, with
+/// asset `a`, over the shapes given.
+fn turned_card(angle: Option<f64>, others: Vec<Shape>) -> Editor {
+    let (w, h) = (200.0, 214.0);
+    let o = board_core::rotation::origin_about(
+        board_core::Pt { x: 500.0, y: 300.0 },
+        w,
+        h,
+        angle.unwrap_or(0.0),
+    );
+    let mut card = shape("K", "card", None, (o.x, o.y, w, h));
+    card.asset = Some("a".to_owned());
+    card.angle = angle;
+    let mut shapes = others;
+    shapes.push(card);
+    let mut e = with_assets(shapes);
+    guides_off(&mut e);
+    e
+}
+
+fn select_card(e: &mut Editor) {
+    let (x, y) = e.to_screen(500.0, 300.0);
+    click(e, x, y);
+    assert_eq!(sel(e), ["K"]);
+}
+
+#[test]
+fn shift_snaps_the_angle_of_a_card() {
+    let mut e = turned_card(None, vec![]);
+    select_card(&mut e);
+    turn_by(&mut e, 37.0, shift(), false);
+    assert_eq!(get(&e, "K").angle, Some(30.0));
+}
+
+#[test]
+fn turning_a_card_is_one_undo_step() {
+    let mut e = turned_card(None, vec![]);
+    select_card(&mut e);
+    let before = get(&e, "K").clone();
+    let steps = e.undo_count();
+    turn_by(&mut e, 45.0, shift(), false);
+    let after = get(&e, "K").clone();
+    assert_eq!(after.angle, Some(45.0));
+    assert_eq!(e.undo_count(), steps + 1);
+    undo(&mut e);
+    assert_eq!(get(&e, "K"), &before);
+    redo(&mut e);
+    assert_eq!(get(&e, "K"), &after);
+}
+
+#[test]
+fn a_turned_card_dropped_on_a_turf_belongs_to_it() {
+    let turf = shape("T", "turfTeamOfTeams", None, (800.0, 100.0, 400.0, 400.0));
+    let mut e = turned_card(Some(30.0), vec![turf]);
+    // Drag the card by its centre so that its centre lies on the Turf.
+    let (x, y) = e.to_screen(500.0, 300.0);
+    drag(&mut e, (x, y), (x + 500.0, y));
+    let s = get(&e, "K");
+    assert_eq!(s.parent.as_ref().map(|p| p.0.as_str()), Some("T"));
+    assert_eq!(s.angle, Some(30.0));
+}
+
+#[test]
+fn a_resize_of_a_turned_card_keeps_200_to_214() {
+    let mut e = turned_card(Some(30.0), vec![]);
+    select_card(&mut e);
+    let s = get(&e, "K").clone();
+    let t = 30f64.to_radians();
+    let (sin, cos) = (t.sin(), t.cos());
+    // The bottom right corner in the world, dragged along the diagonal of the card in its frame.
+    let corner = (s.x + s.w * cos - s.h * sin, s.y + s.w * sin + s.h * cos);
+    let (lx, ly) = (100.0, 107.0);
+    let (dx, dy) = (lx * cos - ly * sin, lx * sin + ly * cos);
+    let (x, y) = e.to_screen(corner.0, corner.1);
+    drag(&mut e, (x, y), (x + dx, y + dy));
+    let r = get(&e, "K");
+    assert!(r.w > 200.0, "the card grew: {} by {}", r.w, r.h);
+    close(r.w / r.h, 200.0 / 214.0);
+    close(r.x, s.x);
+    close(r.y, s.y);
+    assert_eq!(r.angle, Some(30.0));
+}

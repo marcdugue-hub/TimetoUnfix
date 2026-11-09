@@ -797,3 +797,199 @@ fn an_image_keeps_its_size_when_its_base_is_resized() {
         Some("B")
     );
 }
+
+// ------------------------------------------------------------ rotation (image-shadow-rotation)
+//
+// Spec `rotation`, "An image and a card turn like a note" and "A turned shape is drawn and taken
+// by its turned outline": the image gets every behavior of the rotation of a Post-it.
+
+/// A 200 by 200 image centred on (500, 300), turned by `angle` when one is given, with asset `a`,
+/// over the shapes given.
+fn turned_image(angle: Option<f64>, others: Vec<Shape>) -> Editor {
+    let (w, h) = (200.0, 200.0);
+    let (x, y) = match angle {
+        Some(a) => {
+            let o =
+                board_core::rotation::origin_about(board_core::Pt { x: 500.0, y: 300.0 }, w, h, a);
+            (o.x, o.y)
+        }
+        None => (400.0, 200.0),
+    };
+    let mut image = shape("I", "image", None, (x, y, w, h));
+    image.asset = Some("a".to_owned());
+    image.angle = angle;
+    let mut shapes = others;
+    shapes.push(image);
+    let mut e = with_assets(shapes);
+    guides_off(&mut e);
+    e
+}
+
+fn select_image(e: &mut Editor) {
+    let (x, y) = e.to_screen(500.0, 300.0);
+    click(e, x, y);
+    assert_eq!(sel(e), ["I"]);
+}
+
+#[test]
+fn a_selected_image_has_a_rotation_handle() {
+    let mut e = turned_image(None, vec![]);
+    select_image(&mut e);
+    let at = board_core::rotation::handle_point(get(&e, "I"), e.camera().zoom);
+    assert_eq!(rotate_handle(&mut e), Some((at.x, at.y)));
+}
+
+#[test]
+fn dragging_the_handle_turns_an_image_about_its_centre() {
+    let mut e = turned_image(None, vec![]);
+    select_image(&mut e);
+    turn_by(&mut e, 30.0, mods(), false);
+    let angle = get(&e, "I").angle.expect("an angle");
+    assert!((angle - 30.0).abs() < 0.5, "{angle}");
+    let (cx, cy) = turned_centre(&e, "I");
+    assert!((cx - 500.0).abs() < 1e-6 && (cy - 300.0).abs() < 1e-6);
+}
+
+#[test]
+fn escape_gives_an_image_its_angle_back() {
+    let mut e = turned_image(None, vec![]);
+    select_image(&mut e);
+    let before = get(&e, "I").clone();
+    let steps = e.undo_count();
+    turn_by(&mut e, 40.0, mods(), true);
+    assert_eq!(get(&e, "I"), &before);
+    assert_eq!(e.undo_count(), steps);
+}
+
+#[test]
+fn a_double_click_on_the_handle_of_an_image_resets_its_angle() {
+    let mut e = turned_image(Some(30.0), vec![]);
+    select_image(&mut e);
+    let steps = e.undo_count();
+    let (hx, hy) = rotate_handle(&mut e).expect("a rotation handle");
+    let (x, y) = e.to_screen(hx, hy);
+    click(&mut e, x, y);
+    click(&mut e, x, y);
+    assert_eq!(get(&e, "I").angle, None);
+    let (cx, cy) = turned_centre(&e, "I");
+    assert!((cx - 500.0).abs() < 1e-6 && (cy - 300.0).abs() < 1e-6);
+    assert_eq!(e.undo_count(), steps + 1);
+}
+
+#[test]
+fn turning_an_image_is_one_undo_step() {
+    let mut e = turned_image(None, vec![]);
+    select_image(&mut e);
+    let before = get(&e, "I").clone();
+    let steps = e.undo_count();
+    turn_by(&mut e, 30.0, mods(), false);
+    let after = get(&e, "I").clone();
+    assert!(after.angle.is_some());
+    assert_eq!(e.undo_count(), steps + 1);
+    undo(&mut e);
+    assert_eq!(get(&e, "I"), &before);
+    redo(&mut e);
+    assert_eq!(get(&e, "I"), &after);
+}
+
+#[test]
+fn a_duplicate_keeps_the_angle_of_an_image() {
+    let mut e = turned_image(Some(30.0), vec![]);
+    select_image(&mut e);
+    key(&mut e, "d", accel());
+    let copies: Vec<&Shape> = e
+        .document()
+        .shapes
+        .iter()
+        .filter(|s| s.kind.as_str() == "image" && s.id.0 != "I")
+        .collect();
+    assert_eq!(copies.len(), 1);
+    assert_eq!(copies[0].angle, Some(30.0));
+    assert_eq!(copies[0].asset.as_deref(), Some("a"));
+    assert_eq!(
+        e.document().assets.len(),
+        2,
+        "the assets a and b, no new one"
+    );
+}
+
+#[test]
+fn a_resize_of_a_turned_image_keeps_its_ratio() {
+    // A 200 by 100 image turned by 45 degrees about (500, 300).
+    let (w, h) = (200.0, 100.0);
+    let o = board_core::rotation::origin_about(board_core::Pt { x: 500.0, y: 300.0 }, w, h, 45.0);
+    let mut image = shape("I", "image", None, (o.x, o.y, w, h));
+    image.asset = Some("a".to_owned());
+    image.angle = Some(45.0);
+    let mut e = with_assets(vec![image]);
+    guides_off(&mut e);
+    select_image(&mut e);
+    let t = 45f64.to_radians();
+    let (sin, cos) = (t.sin(), t.cos());
+    // The bottom right corner in the world, and the direction of the right side of the image.
+    let corner = (o.x + w * cos - h * sin, o.y + w * sin + h * cos);
+    let along = (-sin, cos);
+    let (x, y) = e.to_screen(corner.0, corner.1);
+    let (dx, dy) = (along.0 * 40.0, along.1 * 40.0);
+    down(&mut e, x, y);
+    for i in 1..=10 {
+        let f = f64::from(i) / 10.0;
+        mv(&mut e, x + dx * f, y + dy * f);
+    }
+    up(&mut e, x + dx, y + dy);
+    let s = get(&e, "I");
+    assert!(s.h > 100.0, "the image grew: {} by {}", s.w, s.h);
+    close(s.w / s.h, 2.0);
+    close(s.x, o.x);
+    close(s.y, o.y);
+    assert_eq!(s.angle, Some(45.0));
+}
+
+#[test]
+fn a_turned_image_keeps_its_parent() {
+    let mut turf = shape("T", "turfTeamOfTeams", None, (300.0, 100.0, 400.0, 400.0));
+    turf.parent = None;
+    let mut e = turned_image(None, vec![turf]);
+    get(&e, "I");
+    // The image lies on the Turf: it belongs to it.
+    let mut doc = e.document().clone();
+    if let Some(s) = doc.shapes.iter_mut().find(|s| s.id.0 == "I") {
+        s.parent = Some(board_core::ShapeId::new("T"));
+    }
+    e.seed(doc);
+    for id in ["a", "b"] {
+        e.add_asset(id, "image/png", id.as_bytes().to_vec());
+    }
+    guides_off(&mut e);
+    select_image(&mut e);
+    turn_by(&mut e, 60.0, mods(), false);
+    let turned = get(&e, "I").clone();
+    assert!((turned.angle.unwrap_or(0.0) - 60.0).abs() < 0.5);
+    // Drag the Turf by a point of its own, away from the image, 100 to the right.
+    let (x, y) = e.to_screen(320.0, 480.0);
+    drag(&mut e, (x, y), (x + 100.0, y));
+    let s = get(&e, "I");
+    assert_eq!(s.parent.as_ref().map(|p| p.0.as_str()), Some("T"));
+    assert_eq!(s.angle, turned.angle);
+    close(s.x, turned.x + 100.0);
+    close(s.y, turned.y);
+}
+
+#[test]
+fn a_click_on_the_empty_corner_of_a_turned_image_takes_nothing() {
+    let mut e = turned_image(Some(45.0), vec![]);
+    // Inside the axis-aligned box of the turned square (a diamond about (500, 300) reaching 141
+    // units on each axis) and outside the diamond.
+    let (x, y) = e.to_screen(500.0 + 120.0, 300.0 - 120.0);
+    click(&mut e, x, y);
+    assert!(sel(&e).is_empty(), "{:?}", sel(&e));
+}
+
+#[test]
+fn a_click_inside_the_turned_outline_of_an_image_hits_it() {
+    let mut e = turned_image(Some(45.0), vec![]);
+    // Inside the diamond and outside the box of the image upright.
+    let (x, y) = e.to_screen(500.0 - 5.0, 300.0 + 130.0);
+    click(&mut e, x, y);
+    assert_eq!(sel(&e), ["I"]);
+}
