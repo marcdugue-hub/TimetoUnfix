@@ -171,10 +171,6 @@ fn three_pages() -> (Document, BTreeMap<String, Vec<u8>>) {
     (doc, assets)
 }
 
-// ------------------------------------------------------------------ A version 1 file opens as one page
-
-/// A version 1 file opens as one page › A version 1 file opens as one page.
-
 /// The document as a save writes it: with the marker of the free stack (`stacking-order`, design
 /// D9), whatever it held.
 fn stacked(doc: &Document) -> Document {
@@ -184,6 +180,9 @@ fn stacked(doc: &Document) -> Document {
     }
 }
 
+// ------------------------------------------------------------------ A version 1 file opens as one page
+
+/// A version 1 file opens as one page › A version 1 file opens as one page.
 #[test]
 fn a_version_1_file_opens_as_one_page() {
     let doc = decode(&fixture("v1-three-shapes-group.ttufx"))
