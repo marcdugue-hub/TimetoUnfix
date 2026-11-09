@@ -567,3 +567,117 @@ test.describe('No fill makes a free shape transparent', () => {
 		expect(await editingId(page)).toBe('R')
 	})
 })
+
+/** The width of the outline of a shape on the screen, in pixels. */
+async function drawnWidth(page: Page, id: string): Promise<number> {
+	return part(page, id, 'body').evaluate((n) => {
+		const el = n as SVGGraphicsElement
+		const width = Number(el.getAttribute('stroke-width'))
+		if (getComputedStyle(el).vectorEffect === 'non-scaling-stroke') return width
+		return width * (el.getScreenCTM()?.a ?? 1)
+	})
+}
+
+test.describe('The thickness is chosen among three levels', () => {
+	const thicknessPalette = (page: Page) => page.getByTestId('thickness-palette')
+
+	test('The three thicknesses are in order', async ({ page }) => {
+		await seed(page, { shapes: [free('R', 'shapeRect', 300, 300, 160, 100)] })
+		await click(page, { x: 380, y: 350 })
+		await page.getByTestId('shape-thickness').click()
+		await expect(thicknessPalette(page)).toBeVisible()
+		expect(await entries(thicknessPalette(page))).toEqual([
+			'thickness-thin',
+			'thickness-medium',
+			'thickness-thick',
+		])
+		expect(await pressedEntries(thicknessPalette(page))).toEqual(['thickness-medium'])
+	})
+
+	test('Choosing thick widens the outline', async ({ page }) => {
+		await seed(page, { shapes: [free('O', 'shapeOval', 300, 300, 160, 100)] })
+		await click(page, { x: 380, y: 350 })
+		await choose(page, 'shape-thickness', 'thickness-thick')
+		await expect(part(page, 'O', 'body')).toHaveAttribute('stroke-width', '5')
+		expect(await drawnWidth(page, 'O')).toBeCloseTo(5, 1)
+		expect((await readShape(page, 'O')).strokeWidth).toBe(5)
+		await expect(thicknessPalette(page)).toHaveCount(0)
+	})
+
+	test('Choosing thin narrows the outline', async ({ page }) => {
+		await seed(page, { shapes: [free('T', 'shapeTriangle', 300, 300, 120, 104)] })
+		await click(page, { x: 360, y: 370 })
+		await choose(page, 'shape-thickness', 'thickness-thin')
+		await expect(part(page, 'T', 'body')).toHaveAttribute('stroke-width', '1.5')
+		expect((await readShape(page, 'T')).strokeWidth).toBe(1.5)
+	})
+
+	test('Medium gives the default width', async ({ page }) => {
+		await seed(page, {
+			shapes: [free('D', 'shapeDiamond', 300, 300, 140, 100, { strokeWidth: 5 })],
+		})
+		await click(page, { x: 370, y: 350 })
+		await choose(page, 'shape-thickness', 'thickness-medium')
+		await expect(part(page, 'D', 'body')).toHaveAttribute('stroke-width', '3')
+		expect(await readShape(page, 'D')).not.toHaveProperty('strokeWidth')
+	})
+
+	test('A width outside the levels keeps no entry pressed', async ({ page }) => {
+		const opened = await openFile(
+			page,
+			fileOf([{ id: 'R', kind: 'shapeRect', x: 300, y: 300, w: 160, h: 100, strokeWidth: 4 }]),
+		)
+		await click(opened, { x: 380, y: 350 })
+		await opened.getByTestId('shape-thickness').click()
+		await expect(thicknessPalette(opened)).toBeVisible()
+		await expect(part(opened, 'R', 'body')).toHaveAttribute('stroke-width', '4')
+		expect(await entries(thicknessPalette(opened))).toHaveLength(3)
+		expect(await pressedEntries(thicknessPalette(opened))).toEqual([])
+	})
+})
+
+test.describe('The stroke style is solid, dashed or dotted', () => {
+	const dashPalette = (page: Page) => page.getByTestId('dash-palette')
+
+	test('The three stroke styles are in order', async ({ page }) => {
+		await seed(page, { shapes: [free('O', 'shapeOval', 300, 300, 160, 100)] })
+		await click(page, { x: 380, y: 350 })
+		await page.getByTestId('shape-dash').click()
+		await expect(dashPalette(page)).toBeVisible()
+		expect(await entries(dashPalette(page))).toEqual(['dash-solid', 'dash-dashed', 'dash-dotted'])
+		expect(await pressedEntries(dashPalette(page))).toEqual(['dash-solid'])
+	})
+
+	test('Dashed draws dashes scaled with the thickness', async ({ page }) => {
+		await seed(page, { shapes: [free('R', 'shapeRect', 300, 300, 160, 100)] })
+		await click(page, { x: 380, y: 350 })
+		await choose(page, 'shape-dash', 'dash-dashed')
+		const body = part(page, 'R', 'body')
+		await expect(body).toHaveAttribute('stroke-dasharray', '30 18')
+		await expect(body).not.toHaveAttribute('stroke-linecap', 'round')
+		await choose(page, 'shape-thickness', 'thickness-thick')
+		await expect(body).toHaveAttribute('stroke-dasharray', '50 30')
+		expect((await readShape(page, 'R')).dash).toBe('dashed')
+		await expect(dashPalette(page)).toHaveCount(0)
+	})
+
+	test('Dotted draws round dots', async ({ page }) => {
+		await seed(page, { shapes: [free('T', 'shapeTriangle', 300, 300, 120, 104)] })
+		await click(page, { x: 360, y: 370 })
+		await choose(page, 'shape-dash', 'dash-dotted')
+		const body = part(page, 'T', 'body')
+		await expect(body).toHaveAttribute('stroke-dasharray', '3 12')
+		await expect(body).toHaveAttribute('stroke-linecap', 'round')
+		expect((await readShape(page, 'T')).dash).toBe('dotted')
+	})
+
+	test('Solid gives the default style', async ({ page }) => {
+		await seed(page, {
+			shapes: [free('D', 'shapeDiamond', 300, 300, 140, 100, { dash: 'dashed' })],
+		})
+		await click(page, { x: 370, y: 350 })
+		await choose(page, 'shape-dash', 'dash-solid')
+		await expect(part(page, 'D', 'body')).not.toHaveAttribute('stroke-dasharray', /./)
+		expect(await readShape(page, 'D')).not.toHaveProperty('dash')
+	})
+})
