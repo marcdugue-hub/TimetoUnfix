@@ -43,7 +43,8 @@ interface Props {
 /** Side of a swatch and of the trigger's disc, in screen pixels. */
 const SWATCH_SIZE = 18
 const TRIGGER_SIZE = 18
-const COLUMNS = 4
+/** The fifteen swatches of the shared palette lie in five columns by three rows (design D3). */
+const COLUMNS = 5
 
 const GRID: CSSProperties = {
 	display: 'grid',
