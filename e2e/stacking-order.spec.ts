@@ -47,7 +47,7 @@ test.describe('The free elements form one stack above every unFIX element', () =
 		const shapes = await readShapes(page)
 		const kinds = shapes.map((s) => s.kind)
 		expect(kinds).toHaveLength(9)
-		const lastUnfix = kinds.findLastIndex((k) => !FREE.includes(k))
+		const lastUnfix = kinds.length - 1 - [...kinds].reverse().findIndex((k) => !FREE.includes(k))
 		const firstFree = kinds.findIndex((k) => FREE.includes(k))
 		expect(lastUnfix).toBeLessThan(firstFree)
 		// The free elements keep the order of their creation, the newest on top.
