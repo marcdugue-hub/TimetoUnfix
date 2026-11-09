@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { ShapeDef } from '../../core-pkg/board'
 import init, { Board } from '../../core-pkg/board'
-import { bodyOf, SHADOW } from './shadow'
+import { bodyOf, SHADOW, shadowTransforms } from './shadow'
 
 /**
  * The one shadow of `shape-shadows` and the body each drawing of a kind casts it with (change
@@ -71,5 +71,16 @@ describe('Every element casts the same soft shadow', () => {
 		]) {
 			expect(bodyOf(kind(key), false), key).toBe('figure')
 		}
+	})
+})
+
+describe('The shadow does not turn with the element', () => {
+	it('The shadow of a turned Post-it falls downwards', () => {
+		// The body turns with the shape; the group that carries the filter is turned back, so the
+		// offset of the shadow is in the unturned frame of the board (design D3).
+		expect(shadowTransforms(90)).toEqual({ outer: 'rotate(-90)', inner: 'rotate(90)' })
+		expect(shadowTransforms(30)).toEqual({ outer: 'rotate(-30)', inner: 'rotate(30)' })
+		// An upright shape gets no transform: its drawing is the one it had before.
+		expect(shadowTransforms(0)).toBeUndefined()
 	})
 })

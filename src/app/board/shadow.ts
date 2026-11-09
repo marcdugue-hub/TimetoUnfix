@@ -39,3 +39,8 @@ export function bodyOf(def: ShapeDef, marker: boolean): Body {
 		primitive.type !== 'team'
 	return paintsNothing ? 'text' : 'figure'
 }
+
+/** The transforms that keep the shadow of a shape turned by `angle` degrees falling downwards. */
+export function shadowTransforms(_angle: number): { outer: string; inner: string } | undefined {
+	throw new Error('not implemented')
+}
