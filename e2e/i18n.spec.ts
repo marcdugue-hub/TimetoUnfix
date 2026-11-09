@@ -2478,7 +2478,9 @@ test.describe('The free shapes and the Shapes group are named in both languages'
 		for (const doc of documents) {
 			expect(doc.shapes.map((s) => s.kind)).toEqual(['shapeDiamond'])
 			const text = JSON.stringify(doc)
-			for (const name of ['Losange', 'Diamond']) expect(text).not.toContain(name)
+			// No value of the document is a name: the kind key `shapeDiamond` holds the word, a name
+			// would be a whole string value.
+			for (const name of ['Losange', 'Diamond']) expect(text).not.toContain(`"${name}"`)
 		}
 		expect(withoutLanguage(documents[0] as Document)).toEqual(
 			withoutLanguage(documents[1] as Document),

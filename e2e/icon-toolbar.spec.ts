@@ -1246,8 +1246,8 @@ test.describe('A tile looks like the shape it creates', () => {
 			'data-icon',
 			'turf-team-of-teams',
 		)
-		// No other Turf type has a tile.
-		await expect(tiles(page)).toHaveCount(28)
+		// No other Turf type has a tile (32 tiles since `shapes-core`, spec `icon-toolbar` changed).
+		await expect(tiles(page)).toHaveCount(32)
 		for (const kind of ['turf', 'turfHouse', 'turfProductArea', 'turfBusinessUnit']) {
 			await expect(tile(page, kind), kind).toHaveCount(0)
 		}
