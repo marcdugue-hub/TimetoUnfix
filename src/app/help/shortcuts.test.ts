@@ -9,7 +9,17 @@ import { alternativesFor, renderKeys, SHORTCUT_GROUPS, type Token } from './shor
  * the keys it shows are the bindings the gateway really applies.
  */
 
-const GROUPS = ['selection', 'camera', 'pages', 'history', 'clipboard', 'move', 'text', 'files']
+const GROUPS = [
+	'selection',
+	'camera',
+	'pages',
+	'history',
+	'clipboard',
+	'move',
+	'arrange',
+	'text',
+	'files',
+]
 const PLATFORMS: Platform[] = ['darwin', 'other']
 
 const rows = () => SHORTCUT_GROUPS.flatMap((group) => group.shortcuts)
@@ -25,11 +35,19 @@ function tokensOf(binding: KeyBinding): Token[] {
 	return tokens
 }
 
+/** The physical key of the tokens that a binding reads by its code (change `stacking-order`). */
+const CODES: Record<string, string> = { ']': 'BracketRight', '[': 'BracketLeft' }
+
+/** The pointer gestures: a row may list them beside its keys, no key binding stands for them. */
+const GESTURES = new Set(['click', 'doubleclick', 'drag', 'wheel', 'rightclick'])
+const isKeys = (tokens: readonly Token[]) => !tokens.some((token) => GESTURES.has(token))
+
 /** The key press that types a list of tokens on a platform. */
 function pressOfTokens(tokens: readonly Token[], platform: Platform) {
 	const key = tokens[tokens.length - 1] ?? ''
 	return {
 		key,
+		code: CODES[key],
 		accel: tokens.includes('mod'),
 		shift: tokens.includes('shift'),
 		alt: tokens.includes('alt'),
@@ -38,14 +56,31 @@ function pressOfTokens(tokens: readonly Token[], platform: Platform) {
 }
 
 describe('The shortcut table', () => {
-	it('has the eight groups in the order of the spec', () => {
+	it('has the nine groups in the order of the spec', () => {
 		expect(SHORTCUT_GROUPS.map((group) => group.id)).toEqual(GROUPS)
 	})
 
-	it('has 39 rows, with no repeated id', () => {
+	it('has 44 rows, with no repeated id', () => {
 		const ids = rows().map((row) => row.id)
-		expect(ids).toHaveLength(39)
-		expect(new Set(ids).size).toBe(39)
+		expect(ids).toHaveLength(44)
+		expect(new Set(ids).size).toBe(44)
+	})
+
+	it('lists the stacking shortcuts in the Arrange group, after Move', () => {
+		const arrange = SHORTCUT_GROUPS.find((group) => group.id === 'arrange')
+		expect(arrange?.label).toBe('help.group.arrange')
+		expect(arrange?.shortcuts.map((row) => [row.id, row.command, row.label, row.keys])).toEqual([
+			['bring-to-front', 'bringToFront', 'arrange.bringToFront', [[']']]],
+			['bring-forward', 'bringForward', 'arrange.bringForward', [['alt', ']']]],
+			['send-backward', 'sendBackward', 'arrange.sendBackward', [['alt', '[']]],
+			['send-to-back', 'sendToBack', 'arrange.sendToBack', [['[']]],
+			[
+				'context-menu',
+				'contextMenu',
+				'help.shortcut.contextMenu',
+				[['rightclick'], ['shift', 'f10'], ['contextmenu']],
+			],
+		])
 	})
 
 	it('lists the page shortcuts in the Pages group, after Camera', () => {
@@ -113,6 +148,16 @@ describe('The rendered keys', () => {
 		}
 	})
 
+	it('writes the stacking keys the same on both platforms', () => {
+		const arrange = SHORTCUT_GROUPS.find((group) => group.id === 'arrange')
+		for (const platform of PLATFORMS) {
+			expect(
+				arrange?.shortcuts.map((row) => renderKeys(row.keys, platform)),
+				platform,
+			).toEqual([']', 'Alt+]', 'Alt+[', '[', 'Right click, Shift+F10, Menu'])
+		}
+	})
+
 	it('shows the combinations of redo of its platform', () => {
 		const redo = rows().find((row) => row.id === 'redo')
 		if (!redo) throw new Error('no redo row')
@@ -130,7 +175,9 @@ describe('The rows and the bindings of the key handler', () => {
 			const row = matching[0]
 			if (!row) continue
 			for (const platform of PLATFORMS) {
-				const documented = alternativesFor(row.keys, platform).map((tokens) => [...tokens])
+				const documented = alternativesFor(row.keys, platform)
+					.filter(isKeys)
+					.map((tokens) => [...tokens])
 				const bound = keys
 					.filter((binding) => !binding.platform || binding.platform === platform)
 					.map(tokensOf)
@@ -143,7 +190,7 @@ describe('The rows and the bindings of the key handler', () => {
 		for (const row of rows()) {
 			if (!row.command) continue
 			for (const platform of PLATFORMS) {
-				for (const tokens of alternativesFor(row.keys, platform)) {
+				for (const tokens of alternativesFor(row.keys, platform).filter(isKeys)) {
 					expect(
 						commandFor(pressOfTokens(tokens, platform), platform),
 						`${row.id} on ${platform}`,
