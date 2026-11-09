@@ -1379,9 +1379,9 @@ pub const DEFINITIONS: &[ShapeDef] = &[
     team("teamLiquid", "kind.teamLiquid", true, false, false),
     // The image (image-import, design D1): a picture of the user stored as an asset. Not an unFIX
     // symbol, so its numbers are editor choices. Contained, contains nothing, hit on its box, left
-    // out of the footprint of a Base, with no text, no pictogram and no rotation; it casts the
-    // shadow of every element, the shadow of its picture. It is
-    // a free element: the rank of the free stack puts it above every unFIX element, and its place
+    // out of the footprint of a Base, with no text and no pictogram; it casts the shadow of every
+    // element, the shadow of its picture, and it turns like a Post-it about its centre
+    // (image-shadow-rotation, design D4). It is a free element: the rank of the free stack puts it above every unFIX element, and its place
     // among the free elements is the user's (stacking-order, design D1; it was 90 before). Hidden
     // from the palette: the Import image button and a drop create it. Its box keeps the ratio of
     // its picture and stops at 24 on the shorter side.
@@ -1416,7 +1416,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         }),
         avatar: None,
         marker: None,
-        rotatable: false,
+        rotatable: true,
         letter: None,
         numbered: false,
         legend_heading: None,
@@ -1467,7 +1467,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         }),
         avatar: None,
         marker: None,
-        rotatable: false,
+        rotatable: true,
         letter: None,
         numbered: false,
         legend_heading: None,
