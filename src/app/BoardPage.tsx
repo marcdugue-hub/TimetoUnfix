@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { DocumentProperties, PageInfo, ShapeDef, Stage } from '../core-pkg/board'
+import type {
+	DocumentProperties,
+	PageInfo,
+	ShapeDef,
+	StackCommand,
+	StackCommands,
+	Stage,
+} from '../core-pkg/board'
 import type { HostAdapter } from '../host'
 import { DEFAULT_LANGUAGE, type Key, type Language, translate } from '../i18n'
 import { AvatarToolbar } from './AvatarToolbar'
@@ -20,6 +27,7 @@ import {
 } from './board/gateway'
 import { type ImageRefusal, refusalKey, refusalLine } from './board/image'
 import { modalDialogOpen } from './board/modal-dialog'
+import { stackMenuItems } from './board/stack-menu'
 import { CompositionPalette } from './CompositionPalette'
 import { CardsDialog } from './cards/CardsDialog'
 import { exposeE2E, isE2E, isStarterRequested } from './e2e-hook'
@@ -28,6 +36,7 @@ import { ExportDialog } from './export/ExportDialog'
 import { HelpDialog } from './help/HelpDialog'
 import { LaserLayer } from './laser/LaserLayer'
 import type { LaserPointer } from './laser/LaserPointer'
+import { ContextMenu } from './menu/ContextMenu'
 import { Palette } from './Palette'
 import { PostItToolbar } from './PostItToolbar'
 import { PageControl } from './pages/PageControl'
@@ -107,6 +116,30 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	} | null>(null)
 	const [shapeCount, setShapeCount] = useState(0)
 	const [alertName, setAlertName] = useState<string | null>(null)
+	// The context menu of the board (change `stacking-order`, design D8): page state, opened by the
+	// gateway at a client point, with the availability of the four commands read when it opens.
+	const [contextMenu, setContextMenu] = useState<{
+		at: { x: number; y: number }
+		commands: StackCommands
+	} | null>(null)
+	const contextMenuOpen = useRef(false)
+	const openContextMenu = useCallback((at: { x: number; y: number }) => {
+		const commands = gateway.current?.stackCommands()
+		if (!commands || modalDialogOpen()) return
+		contextMenuOpen.current = true
+		setContextMenu({ at, commands })
+	}, [])
+	const closeContextMenu = useCallback(() => {
+		contextMenuOpen.current = false
+		setContextMenu(null)
+	}, [])
+	const chooseStackCommand = useCallback(
+		(command: string) => {
+			closeContextMenu()
+			gateway.current?.arrange(command as StackCommand)
+		},
+		[closeContextMenu],
+	)
 
 	// The laser pointer is session state of the page too (`laser-pointer`, design D6): its state
 	// lives in a ref as well, so that the test hook reads the value of the click that just ran.
@@ -291,6 +324,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 			})
 			detach = c.attach()
 			c.setExportOpener(openExport)
+			c.setContextMenu({ open: openContextMenu, isOpen: () => contextMenuOpen.current })
 			// A window opened for a document starts on it; a window without a file starts on the
 			// starting board (one Base, framed once), except the test hook alone, which stays empty.
 			if (file) c.openInitial(file)
@@ -310,7 +344,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 			detach?.()
 			unsubscribe?.()
 		}
-	}, [host, readLaser, openExport])
+	}, [host, readLaser, openExport, openContextMenu])
 
 	// The menu commands that have no key (spec `desktop-shell`, "A menu command with no key reaches
 	// the page through a typed command channel"): the host delivers them already checked, and the
@@ -559,6 +593,14 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						gateway.current?.exportFile(choices, started, allPages) ?? Promise.resolve('failed')
 					}
 					onClose={closeExport}
+				/>
+			)}
+			{contextMenu && (
+				<ContextMenu
+					items={stackMenuItems(t, contextMenu.commands)}
+					at={contextMenu.at}
+					onChoose={chooseStackCommand}
+					onClose={closeContextMenu}
 				/>
 			)}
 			{textCodec && (

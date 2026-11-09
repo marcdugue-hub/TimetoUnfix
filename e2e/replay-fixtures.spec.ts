@@ -313,6 +313,33 @@ const PAGES: Session = {
 	},
 }
 
+/**
+ * The free stack (change `stacking-order`): two Post-its and a free text that overlap, a right
+ * click on the first Post-it and Bring to front from the context menu, then `[`, Alt+] and Alt+[ on
+ * a selection of the two Post-its, and one undo and one redo.
+ */
+const STACKING: Session = {
+	name: 'stacking',
+	document: { shapes: [] },
+	async play(page) {
+		await createShape(page, 'postIt', { x: 300, y: 300 })
+		await pressEscape(page)
+		await createShape(page, 'postIt', { x: 380, y: 340 })
+		await pressEscape(page)
+		await createShape(page, 'text', { x: 340, y: 320 })
+		await pressEscape(page)
+		const at = await toScreen(page, { x: 210, y: 210 })
+		await page.mouse.click(at.x, at.y, { button: 'right' })
+		await page.getByTestId('context-menu-bringToFront').click()
+		await click(page, { x: 470, y: 430 }, { shift: true })
+		await page.keyboard.press('[')
+		await page.keyboard.press('Alt+BracketRight')
+		await page.keyboard.press('Alt+BracketLeft')
+		await undo(page)
+		await redo(page)
+	},
+}
+
 function sameWithin(a: unknown, b: unknown, tolerance: number, path = 'state'): string[] {
 	if (typeof a === 'number' && typeof b === 'number') {
 		return Math.abs(a - b) <= tolerance ? [] : [`${path}: ${a} vs ${b}`]
@@ -602,5 +629,26 @@ test.describe('Pages replay identically', () => {
 			expect(await endState(page), name).toEqual(withDefaults(committed.expected))
 			expect((await pageList(page)).pages, name).toEqual([{ id: 'page-0', name: 'Page 1' }])
 		}
+	})
+})
+
+test.describe('Stacking commands replay identically', () => {
+	test('Replay reproduces a session that reorders the free stack', async ({ page }) => {
+		await verify(page, STACKING)
+		const kinds = (await readDocument(page)).shapes.map((s) => s.kind)
+		expect(kinds).toEqual(['postIt', 'postIt', 'text'])
+		expect((await selectedIds(page)).length).toBe(2)
+	})
+
+	test('Replay of the stacking commands needs no browser', async () => {
+		const committed = JSON.parse(readFileSync(`${DIR}${STACKING.name}.json`, 'utf8'))
+		const log = committed.log as { type: string; command?: string }[]
+		expect(log.map((e) => e.type)).toContain('contextPress')
+		expect(log.filter((e) => e.type === 'arrange').map((e) => e.command)).toEqual([
+			'bringToFront',
+			'sendToBack',
+			'bringForward',
+			'sendBackward',
+		])
 	})
 })

@@ -39,6 +39,18 @@ pub enum ComposeCommand {
     AlignBottom,
 }
 
+/// One command of the free stack (`stacking-order`, design D4): the page sends the key, so that
+/// the log holds one variant and not four.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub enum StackCommand {
+    BringToFront,
+    BringForward,
+    SendBackward,
+    SendToBack,
+}
+
 /// The height the text of a shape needs at a width, measured by the page (design D4). The core has
 /// no layout, so "same height" may only shrink a Post-it or a free text down to a number the page
 /// hands over, for the width the command leaves untouched.
@@ -396,6 +408,17 @@ pub enum Input {
         y: f64,
         t: f64,
     },
+    /// A right click at the screen point `(x, y)` (`stacking-order`, design D5): the selection
+    /// becomes what a click there would select unless it already holds the pressed shape, and the
+    /// delta asks the page for the context menu when the press hit a shape. Never a history entry.
+    /// Ignored while a gesture runs or a text is open.
+    #[serde(rename_all = "camelCase")]
+    ContextPress { x: f64, y: f64, t: f64 },
+    /// One command of the free stack on the free elements of the selection (`stacking-order`,
+    /// design D4): one history entry when the order changes, nothing otherwise. Ignored while a
+    /// gesture runs or a text is open.
+    #[serde(rename_all = "camelCase")]
+    Arrange { command: StackCommand, t: f64 },
     /// Group the selected units into one new group (`groups`, design D3): Cmd+G on macOS, Ctrl+G
     /// elsewhere, and the Group button of the composition palette. One history entry; nothing with
     /// fewer than two units, during a gesture or with a text open.

@@ -267,7 +267,7 @@ fn nothing_placed_records_no_step_and_keeps_the_selection_and_the_redo_stack() {
 // ------------------------------------------------- paint order, parent, undo
 
 #[test]
-fn an_image_goes_in_front_of_the_crews_and_avatars_and_behind_the_post_it() {
+fn an_image_goes_in_front_of_the_crews_and_avatars_and_in_front_of_the_post_it() {
     let mut e = with_assets(vec![
         shape("B", "baseStronglyAligned", None, (0.0, 0.0, 800.0, 700.0)),
         shape("C", "crewBar", Some("B"), (100.0, 100.0, 300.0, 44.0)),
@@ -282,8 +282,9 @@ fn an_image_goes_in_front_of_the_crews_and_avatars_and_behind_the_post_it() {
     let order = ids(&e);
     assert_eq!(order.len(), 6);
     assert_eq!(&order[..3], ["B", "C", "V"]);
-    assert_eq!(order[5], "P");
-    assert_eq!(kinds(&e)[3..5], ["image", "image"]);
+    // The image goes on top of the free stack, in front of the Post-it (stacking-order).
+    assert_eq!(order[3], "P");
+    assert_eq!(kinds(&e)[4..6], ["image", "image"]);
     // A shape created later that ranks lower stays behind the images.
     arm(&mut e, "crewCapability");
     click(&mut e, 900.0, 650.0);

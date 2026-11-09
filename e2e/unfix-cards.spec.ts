@@ -722,6 +722,21 @@ test.describe('A card is an image with a banner', () => {
 		await expect(page.locator(`[data-shape-id="${card.id}"] [filter]`)).toHaveCount(0)
 	})
 
+	test('A card is painted on top of the free stack', async ({ page }) => {
+		const c = await viewCenter(page)
+		await seed(page, {
+			shapes: [
+				bar('C', undefined, c.x - 300, c.y - 22, 600, 44),
+				postIt('P', c.x + 300, c.y + 200),
+			],
+			settings: FREE,
+		})
+		const card = await addCard(page)
+		const order = (await readShapes(page)).map((s) => s.id)
+		expect(order.indexOf(card.id)).toBeGreaterThan(order.indexOf('C'))
+		expect(order.indexOf(card.id)).toBeGreaterThan(order.indexOf('P'))
+	})
+
 	test('A card is painted below the Post-it', async ({ page }) => {
 		const c = await viewCenter(page)
 		await seed(page, {
@@ -732,6 +747,9 @@ test.describe('A card is an image with a banner', () => {
 			settings: FREE,
 		})
 		const card = await addCard(page)
+		// The card is added on top of the free stack, then sent to the back (spec `unfix-cards`).
+		expect(await selectedIds(page)).toEqual([card.id])
+		await page.keyboard.press('[')
 		const order = (await readShapes(page)).map((s) => s.id)
 		expect(order.indexOf(card.id)).toBeGreaterThan(order.indexOf('C'))
 		expect(order.indexOf(card.id)).toBeLessThan(order.indexOf('P'))
@@ -1437,6 +1455,9 @@ test.describe('A card is exported with its banner', () => {
 			settings: FREE,
 		})
 		await addCard(page)
+		// A new card goes on top of the free stack; it is sent behind the Post-it, so that the
+		// order of the board puts it between the Crew bar and the Post-it (spec `stacking-order`).
+		await page.keyboard.press('[')
 		const text = svgText(await exportAs(page, { format: 'svg' }))
 		// The file draws the shapes in the order of the board: the picture of the card comes
 		// after the Crew bar, which has no picture, and the Post-it text after the card.

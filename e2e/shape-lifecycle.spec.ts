@@ -13,6 +13,8 @@ import {
 	drag,
 	dragShapeBy,
 	eventLog,
+	freeText,
+	importImages,
 	lastPressInDocument,
 	leftOf,
 	make,
@@ -25,6 +27,7 @@ import {
 	outlineOf,
 	paged,
 	pageShapes,
+	png200x100,
 	postIt,
 	press,
 	pressBehaviorSwitch,
@@ -393,6 +396,31 @@ test.describe('Created shapes take their place in the paint order', () => {
 		const order = (await readShapes(page)).map((s) => s.id)
 		expect(order[0]).toBe(first)
 		expect(order).toHaveLength(2)
+	})
+
+	test('A created Post-it goes on top of the free stack', async ({ page }) => {
+		await seed(page, {
+			// The free text is the topmost free element: the Post-it still goes above it.
+			shapes: [
+				{ id: 'L', kind: 'legend', x: 100, y: 300, w: 300, h: 84 },
+				freeText('X', 100, 100, { text: 'Plan' }),
+			],
+		})
+		await importImages(page, [png200x100()])
+		await createShape(page, 'postIt', { x: 800, y: 500 })
+		await pressEscape(page)
+		const kinds = await kindsInOrder(page)
+		expect(kinds).toHaveLength(4)
+		expect(kinds[3]).toBe('postIt')
+		expect([...kinds.slice(0, 3)].sort()).toEqual(['image', 'legend', 'text'])
+	})
+
+	test('A Crew created later goes below every free element', async ({ page }) => {
+		await seed(page, {
+			shapes: [postIt('P', 100, 100), freeText('X', 400, 100, { text: 'Plan' })],
+		})
+		await createShape(page, 'crewBar', { x: 800, y: 500 })
+		expect(await kindsInOrder(page)).toEqual(['crewBar', 'postIt', 'text'])
 	})
 })
 

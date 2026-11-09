@@ -76,6 +76,8 @@ const KEY_NAMES: Record<string, string> = {
 	doubleclick: 'Double click',
 	pageup: 'Page Up',
 	pagedown: 'Page Down',
+	rightclick: 'Right click',
+	contextmenu: 'Menu',
 }
 
 /** The name the tab writes for one token: the accelerator follows the platform, the rest is fixed. */
@@ -100,7 +102,7 @@ const SHIFT_ARROWS: readonly Alternative[] = [
 	['shift', 'arrowdown'],
 ]
 
-/** The commands of the editor, in eight groups, in the order of the requirement. */
+/** The commands of the editor, in nine groups, in the order of the requirement. */
 export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
 	{
 		id: 'selection',
@@ -200,6 +202,39 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
 		shortcuts: [
 			{ id: 'move-one-step', label: 'help.shortcut.moveOneStep', keys: ARROWS },
 			{ id: 'move-ten-steps', label: 'help.shortcut.moveTenSteps', keys: SHIFT_ARROWS },
+		],
+	},
+	{
+		// The free stack (change `stacking-order`, design D11): the four commands and the keys that
+		// open the context menu, written the same on every system.
+		id: 'arrange',
+		label: 'help.group.arrange',
+		shortcuts: [
+			{
+				id: 'bring-to-front',
+				command: 'bringToFront',
+				label: 'arrange.bringToFront',
+				keys: [[']']],
+			},
+			{
+				id: 'bring-forward',
+				command: 'bringForward',
+				label: 'arrange.bringForward',
+				keys: [['alt', ']']],
+			},
+			{
+				id: 'send-backward',
+				command: 'sendBackward',
+				label: 'arrange.sendBackward',
+				keys: [['alt', '[']],
+			},
+			{ id: 'send-to-back', command: 'sendToBack', label: 'arrange.sendToBack', keys: [['[']] },
+			{
+				id: 'context-menu',
+				command: 'contextMenu',
+				label: 'help.shortcut.contextMenu',
+				keys: [['rightclick'], ['shift', 'f10'], ['contextmenu']],
+			},
 		],
 	},
 	{

@@ -288,7 +288,8 @@ test.describe('Content of the file', () => {
 		})
 		const opened = await openFile(page, edited)
 		await expect(alert(opened)).toHaveCount(0)
-		expect(await readDocument(opened)).toEqual(before)
+		// An opened document carries the marker of the free stack (spec `stacking-order`).
+		expect(await readDocument(opened)).toEqual({ ...before, stack: 1 })
 	})
 })
 
@@ -575,7 +576,8 @@ test.describe('Opening a document in a new window', () => {
 		const file = await saveFile(page)
 		const opened = await openFile(page, file.bytes, file.name)
 		await expect(alert(opened)).toHaveCount(0)
-		expect(await readDocument(opened)).toEqual(saved)
+		// An opened document carries the marker of the free stack (spec `stacking-order`).
+		expect(await readDocument(opened)).toEqual({ ...saved, stack: 1 })
 	})
 
 	test('A copied nested tree survives a save and an open', async ({ page }) => {

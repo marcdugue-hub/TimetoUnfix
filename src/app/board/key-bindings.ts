@@ -20,6 +20,11 @@ export type KeyCommand =
 	| 'selectAll'
 	| 'previousPage'
 	| 'nextPage'
+	| 'bringToFront'
+	| 'bringForward'
+	| 'sendBackward'
+	| 'sendToBack'
+	| 'contextMenu'
 
 /** The two families of keyboards the interface names: macOS and the others. */
 export type Platform = 'darwin' | 'other'
@@ -28,6 +33,13 @@ export type Platform = 'darwin' | 'other'
 export interface KeyBinding {
 	/** The key, lowercased, as `KeyboardEvent.key` gives it. */
 	key: string
+	/**
+	 * The physical key, lowercased, as `KeyboardEvent.code` gives it, matched instead of `key`;
+	 * `key` is then the character the Help dialog names.
+	 */
+	code?: string
+	/** The binding matches the character typed (`key`), whatever Shift or Alt the layout needs. */
+	typed?: true
 	/** The accelerator key of the platform (Cmd on macOS, Ctrl elsewhere). */
 	accel?: boolean
 	shift?: boolean
@@ -46,6 +58,8 @@ export interface CommandBinding {
 /** A key press, as the gateway reads it from the event. */
 export interface KeyPress {
 	key: string
+	/** The physical key, as `KeyboardEvent.code` gives it. */
+	code?: string
 	accel?: boolean
 	shift?: boolean
 	alt?: boolean
@@ -79,15 +93,33 @@ export const KEY_BINDINGS: readonly CommandBinding[] = [
 	// makes the match refuse Cmd and Ctrl; Shift and Alt are refused when absent.
 	{ command: 'previousPage', keys: [{ key: 'pageup', accel: false, ctrl: false }] },
 	{ command: 'nextPage', keys: [{ key: 'pagedown', accel: false, ctrl: false }] },
+	// The free stack (change `stacking-order`, design D7). The two step commands read the physical
+	// bracket keys with Alt, whatever they type (Option+] types ‘ on macOS); they come before the
+	// two end commands, which read the character typed, whatever Shift or Alt the layout needs (the
+	// French layouts), so that Alt and the key that types ] on a US layout brings forward.
+	{ command: 'bringForward', keys: [{ key: ']', code: 'bracketright', alt: true, accel: false }] },
+	{ command: 'sendBackward', keys: [{ key: '[', code: 'bracketleft', alt: true, accel: false }] },
+	{ command: 'bringToFront', keys: [{ key: ']', typed: true }] },
+	{ command: 'sendToBack', keys: [{ key: '[', typed: true }] },
+	{ command: 'contextMenu', keys: [{ key: 'f10', shift: true }, { key: 'contextmenu' }] },
 ]
 
 /**
  * True when a binding describes a key press. Shift and Alt must be as the binding says (absent is
  * false); the accelerator and the physical Control key are only checked when the binding names
- * them, because on Windows and Linux they are the same physical key.
+ * them, because on Windows and Linux they are the same physical key. A `code` binding reads the
+ * physical key instead of the character. A `typed` binding reads the character and lets the
+ * layout need Shift and Alt; it refuses the accelerator, except Ctrl with Alt on Windows and Linux,
+ * which is AltGr there (design D7).
  */
-function matches(binding: KeyBinding, press: KeyPress): boolean {
-	if (binding.key !== press.key.toLowerCase()) return false
+function matches(binding: KeyBinding, press: KeyPress, platform: Platform): boolean {
+	if (binding.code !== undefined) {
+		if (binding.code !== (press.code ?? '').toLowerCase()) return false
+	} else if (binding.key !== press.key.toLowerCase()) return false
+	if (binding.typed) {
+		const altGr = platform === 'other' && press.ctrl === true && press.alt === true
+		return !(press.accel ?? false) || altGr
+	}
 	if ((binding.shift ?? false) !== (press.shift ?? false)) return false
 	if ((binding.alt ?? false) !== (press.alt ?? false)) return false
 	if (binding.accel !== undefined && binding.accel !== (press.accel ?? false)) return false
@@ -100,7 +132,7 @@ export function commandFor(press: KeyPress, platform: Platform): KeyCommand | nu
 	for (const { command, keys } of KEY_BINDINGS) {
 		for (const binding of keys) {
 			if (binding.platform && binding.platform !== platform) continue
-			if (matches(binding, press)) return command
+			if (matches(binding, press, platform)) return command
 		}
 	}
 	return null

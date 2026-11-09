@@ -187,7 +187,7 @@ The system SHALL add, when the user presses the "Add the whole deck" button of a
 
 ### Requirement: A card is an image with a banner
 
-The system SHALL represent a card as a shape of the kind `card` that holds the identity of one asset of the document (the SHA-256 of the stored bytes of the card picture) and no picture of its own, in the same way and by the same rules as the kind `image` (see "An image is a shape that references an asset" in `image-import`): it carries no text and does not open for text editing, it is hit on its whole surface, moved, selected, deleted, grouped, copied and aligned like any other shape, it is contained by the topmost container under its center (see `shape-lifecycle`) and contains nothing, it casts no shadow and cannot be rotated, and it is painted on the layer of the images, below the Post-it. A card SHALL be created with a picture of 200 by 200 document units and, under the picture, a banner strip of 14 units (7 percent of the height of the picture), so that its box is 200 by 214. A card SHALL be resizable with the handles of a shape, with its box keeping the ratio of 200 to 214 (a corner drag follows the diagonal, an edge drag scales about the other axis), with a minimum size of 24 by 25.68 (the height of the ratio at the smallest width), and the picture and the banner SHALL follow the size: the picture takes the top 100 over 107 of the height of the box and the banner the bottom 7 over 107. A card SHALL keep its size when its Base is scaled, as an image does. The picture SHALL be drawn whole with the ratio of the box, by the one function that draws an image (see "An image is a shape that references an asset" in `image-import`). A card is not an unFIX symbol of the diagram: it is not listed in the legend (see `legend`).
+The system SHALL represent a card as a shape of the kind `card` that holds the identity of one asset of the document (the SHA-256 of the stored bytes of the card picture) and no picture of its own, in the same way and by the same rules as the kind `image` (see "An image is a shape that references an asset" in `image-import`): it carries no text and does not open for text editing, it is hit on its whole surface, moved, selected, deleted, grouped, copied and aligned like any other shape, it is contained by the topmost container under its center (see `shape-lifecycle`) and contains nothing, it casts no shadow and cannot be rotated, and it is painted in the free stack of `stacking-order`, like the images, the Post-its, the free texts and the legend: in front of every unFIX element, a new card on top of the free stack. A card SHALL be created with a picture of 200 by 200 document units and, under the picture, a banner strip of 14 units (7 percent of the height of the picture), so that its box is 200 by 214. A card SHALL be resizable with the handles of a shape, with its box keeping the ratio of 200 to 214 (a corner drag follows the diagonal, an edge drag scales about the other axis), with a minimum size of 24 by 25.68 (the height of the ratio at the smallest width), and the picture and the banner SHALL follow the size: the picture takes the top 100 over 107 of the height of the box and the banner the bottom 7 over 107. A card SHALL keep its size when its Base is scaled, as an image does. The picture SHALL be drawn whole with the ratio of the box, by the one function that draws an image (see "An image is a shape that references an asset" in `image-import`). A card is not an unFIX symbol of the diagram: it is not listed in the legend (see `legend`).
 
 #### Scenario: The card shows its picture
 - **WHEN** the user adds a card
@@ -221,8 +221,12 @@ The system SHALL represent a card as a shape of the kind `card` that holds the i
 - **WHEN** the user selects a card, with the shadows of the document switched on
 - **THEN** the card shows no rotation handle and casts no shadow
 
-#### Scenario: A card is painted below the Post-it
+#### Scenario: A card is painted on top of the free stack
 - **WHEN** the user adds a card on a board that holds a Post-it and a Crew bar
+- **THEN** the card is after the Crew bar and after the Post-it in the paint order
+
+#### Scenario: A card is painted below the Post-it
+- **WHEN** the user adds a card on a board that holds a Post-it and a Crew bar, and sends the card to the back with `[`
 - **THEN** the card is after the Crew bar in the paint order and before the Post-it
 
 #### Scenario: A card keeps its size when its Base is scaled

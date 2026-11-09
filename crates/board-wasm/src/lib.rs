@@ -3,6 +3,7 @@
 
 pub mod file;
 
+use board_core::stacking::StackCommands;
 use board_core::{
     Camera, Definitions, Delta, Document, DocumentProperties, Editor, ExportSettings, Fragment,
     HistoryCounts, Input, LegendRow, Pt, RichText, richtext,
@@ -312,6 +313,12 @@ impl Board {
             redo: self.editor.redo_count(),
         }
         .into_ts()?)
+    }
+
+    /// Which of the four commands of the free stack would change the order for the current
+    /// selection (`stacking-order`, design D6): the page asks when the context menu opens.
+    pub fn stack_commands(&self) -> Result<Ts<StackCommands>, JsError> {
+        Ok(self.editor.stack_commands().into_ts()?)
     }
 
     pub fn selection(&self) -> Vec<String> {

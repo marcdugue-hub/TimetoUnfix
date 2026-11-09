@@ -246,6 +246,9 @@ pub struct Editor {
     /// The camera and the selection each page had when it was left, by page (spec `pages`, design
     /// D4). Session state: never in the document, never saved, dropped at a seed and an open.
     views: BTreeMap<board_model::PageId, pages_edit::PageView>,
+    /// A right click hit a shape since the last delta (`stacking-order`, design D5): the page
+    /// opens the context menu. Session view, never a record.
+    context_menu: bool,
 }
 
 pub(crate) fn shape_polygon(s: &Shape) -> Poly {
@@ -311,7 +314,7 @@ fn settle_pages(doc: &mut Document) {
 
 /// The normalizations of an open, on the current page (design D8 of `pages-model`; each rule
 /// keeps its own design note).
-fn normalize_page(doc: &mut Document) {
+fn normalize_page(doc: &mut Document, legacy: bool) {
     // A file whose group data is inconsistent opens with the faulty groups dissolved, without an
     // error: the rule lives here, not in the codec (`groups`, design D10).
     groups::normalize(doc);
@@ -330,6 +333,10 @@ fn normalize_page(doc: &mut Document) {
     // file written by hand or by another version draws it in front of the Bases like the others
     // (spec `base-marker`, design D3.3).
     crate::membership::normalize_marker_places(doc);
+    // The free elements come after the unFIX elements, and a file written before the free stack
+    // has them sorted by the ranks of before, so that it is drawn as it was (spec
+    // `stacking-order`, design D9).
+    crate::stacking::normalise(doc, legacy);
     // The parents are recomputed once, in memory, from bottom to top; the file is written again
     // only at the next save, with the format unchanged (design D3.4).
     crate::membership::recompute_parents(doc);
@@ -382,13 +389,16 @@ impl Editor {
         // The normalizations of a page run once for each page, each seeing its own page only
         // (change `pages-model`, design D8); the names are cleaned by the rule of the names.
         settle_pages(&mut doc);
+        // A file with no marker was written before the free stack (spec `stacking-order`).
+        let legacy = doc.stack.is_none();
         for index in 0..doc.pages.len() {
             doc.switch_to(index);
-            normalize_page(&mut doc);
+            normalize_page(&mut doc, legacy);
             let name = &doc.pages[index].name;
             doc.pages[index].name = crate::pages::clean_page_name(name, index + 1);
         }
         doc.switch_to(0);
+        doc.stack = Some(board_model::STACK_FORMAT);
         self.replace_session(doc, assets);
         self.camera = Camera::default();
         self.take_delta()
@@ -510,6 +520,8 @@ impl Editor {
                     | Input::PlaceImages { .. }
                     | Input::GroupUnits { .. }
                     | Input::UngroupUnits { .. }
+                    | Input::Arrange { .. }
+                    | Input::ContextPress { .. }
                     | Input::SwitchPage { .. }
                     | Input::CreatePage { .. }
                     | Input::RenamePage { .. }
@@ -674,6 +686,8 @@ impl Editor {
             Input::ReorderPage { id, index, .. } => self.reorder_page(&id, index),
             Input::DeletePage { id, .. } => self.delete_page(&id),
             Input::DuplicatePage { id, name, .. } => self.duplicate_page(&id, name.as_deref()),
+            Input::Arrange { command, .. } => self.arrange(command),
+            Input::ContextPress { x, y, .. } => self.context_press(pt(x, y)),
             Input::PointerDown { .. } | Input::PointerUp { .. } | Input::KeyUp { .. } => {}
         }
         let delta = self.take_delta();
@@ -896,6 +910,7 @@ impl Editor {
             base_marker: self.base_marker_command(),
             pages: self.page_infos(),
             page: self.current_page_id().0,
+            context_menu: std::mem::take(&mut self.context_menu),
         }
     }
 
@@ -1776,6 +1791,9 @@ mod rotating;
 
 #[path = "editor_pages.rs"]
 mod pages_edit;
+
+#[path = "editor_stacking.rs"]
+mod stacking_edit;
 
 #[cfg(test)]
 #[path = "editor_tests.rs"]

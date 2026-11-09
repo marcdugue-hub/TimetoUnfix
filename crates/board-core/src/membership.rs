@@ -72,6 +72,12 @@ pub fn effective_layer(shape: &Shape) -> u8 {
     }
 }
 
+/// True when the shape is a free element of `stacking-order`: its effective layer is the rank of
+/// the free stack, so a marker (the avatars' rank) is an unFIX element (design D1).
+pub fn is_free(shape: &Shape) -> bool {
+    effective_layer(shape) == board_model::definitions::FREE_LAYER
+}
+
 /// The text part a shape is drawn and measured with: the label of its kind, or the name below the
 /// ring of a marker (spec `base-marker`, design D5).
 pub fn text_spec(shape: &Shape) -> Option<TextSpec> {

@@ -400,6 +400,9 @@ pub struct Page {
 /// migrated to (design D2): fixed, so that the migration takes nothing from the counter.
 pub const DEFAULT_PAGE_ID: &str = "page-0";
 
+/// The value of the `stack` field that every save writes (`stacking-order`, design D9).
+pub const STACK_FORMAT: u32 = 1;
+
 /// The default name of a page at `position` (1 for the first): "Page N", spelled the same in
 /// French and in English (spec `pages`, design D6).
 pub fn default_page_name(position: usize) -> String {
@@ -480,6 +483,16 @@ pub struct Document {
     #[serde(default, skip_serializing_if = "is_zero")]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub current_page: usize,
+    /// The marker of a file whose order is the order of a free stack (`stacking-order`, design
+    /// D9): written `STACK_FORMAT` by every save. Absent, the file was written before the free stack
+    /// and its free elements are sorted once by their former ranks at open.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "lenient_stack"
+    )]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub stack: Option<u32>,
     /// Written to and read from the manifest of the file, never the document JSON.
     #[serde(skip)]
     pub meta: Meta,
@@ -540,6 +553,23 @@ fn lenient_export<'de, D: serde::Deserializer<'de>>(
     })
 }
 
+/// Reads the `stack` field leniently (design D9): absent or `null` is no marker, a number is
+/// itself, and any other value is a marker of an unknown value, `Some(0)`, so that the field never
+/// refuses a file and the order of the file is kept.
+fn lenient_stack<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<u32>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Read {
+        Number(u32),
+        Other(serde::de::IgnoredAny),
+    }
+    Ok(match Option::<Read>::deserialize(d)? {
+        None => None,
+        Some(Read::Number(n)) => Some(n),
+        Some(Read::Other(_)) => Some(0),
+    })
+}
+
 /// The properties of a document as the page shows them (spec `document-properties`, design D1):
 /// its title and its author, which live in the manifest of the file, and its description, which
 /// lives in the document JSON. Every one is absent when the user gave none: nothing is invented.
@@ -571,6 +601,7 @@ impl Default for Document {
             export: None,
             pages: default_pages(),
             current_page: 0,
+            stack: None,
             meta: Meta::default(),
         }
     }

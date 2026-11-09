@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import {
 	armTool,
+	bar,
 	brokenWords,
 	click,
 	drag,
@@ -1000,5 +1001,23 @@ test.describe('The color of a Post-it belongs to the shape', () => {
 		// The note is still turned: only its colour changed.
 		const transform = await page.getByTestId('shape-P').getAttribute('transform')
 		expect(transform).toContain('rotate(30)')
+	})
+})
+
+test.describe('A post-it is a free shape', () => {
+	test('A post-it can be sent below an image', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				bar('K', undefined, 100, 120, 452, 44),
+				{ id: 'I', kind: 'image', x: 150, y: 150, w: 200, h: 200 },
+				postIt('P', 100, 100),
+			],
+		})
+		await click(page, { x: 110, y: 110 })
+		expect(await selectedIds(page)).toEqual(['P'])
+		await page.keyboard.press('[')
+		expect((await readShapes(page)).map((s) => s.id)).toEqual(['K', 'P', 'I'])
+		await click(page, { x: 200, y: 200 })
+		expect(await selectedIds(page)).toEqual(['I'])
 	})
 })

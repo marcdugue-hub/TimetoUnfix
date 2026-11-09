@@ -246,6 +246,7 @@ test.describe('The Shortcuts tab lists the commands in groups', () => {
 			'help-group-history',
 			'help-group-clipboard',
 			'help-group-move',
+			'help-group-arrange',
 			'help-group-text',
 			'help-group-files',
 		])
@@ -256,10 +257,11 @@ test.describe('The Shortcuts tab lists the commands in groups', () => {
 			'History',
 			'Clipboard',
 			'Move',
+			'Arrange',
 			'Text',
 			'Files',
 		])
-		expect(groups.map((group) => group.rows)).toEqual([10, 2, 2, 2, 4, 2, 12, 5])
+		expect(groups.map((group) => group.rows)).toEqual([10, 2, 2, 2, 4, 2, 5, 12, 5])
 	})
 
 	test('The Files group has a row for export', async ({ page }) => {
@@ -300,6 +302,31 @@ test.describe('The Shortcuts tab lists the commands in groups', () => {
 		])
 	})
 
+	test('The Arrange group lists the stacking shortcuts', async ({ page }) => {
+		await openHelp(page)
+		const ids = await shortcutsPanel(page)
+			.locator('section')
+			.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-testid') ?? ''))
+		expect(ids.indexOf('help-group-arrange')).toBe(ids.indexOf('help-group-move') + 1)
+		const rows = await page
+			.getByTestId('help-group-arrange')
+			.locator('[data-testid^="help-shortcut-"]')
+			.evaluateAll((nodes) =>
+				nodes.map((node) => ({
+					id: (node.getAttribute('data-testid') ?? '').replace('help-shortcut-', ''),
+					label: node.querySelector('dt')?.textContent?.trim() ?? '',
+					keys: node.querySelector('dd')?.textContent?.trim() ?? '',
+				})),
+			)
+		expect(rows).toEqual([
+			{ id: 'bring-to-front', label: 'Bring to front', keys: ']' },
+			{ id: 'bring-forward', label: 'Bring forward', keys: 'Alt+]' },
+			{ id: 'send-backward', label: 'Send backward', keys: 'Alt+[' },
+			{ id: 'send-to-back', label: 'Send to back', keys: '[' },
+			{ id: 'context-menu', label: 'Open the context menu', keys: 'Right click, Shift+F10, Menu' },
+		])
+	})
+
 	test('Every command of the main groups has an entry', async ({ page }) => {
 		await openHelp(page)
 		const expected: Record<string, string[]> = {
@@ -320,6 +347,13 @@ test.describe('The Shortcuts tab lists the commands in groups', () => {
 			'help-group-history': ['undo', 'redo'],
 			'help-group-clipboard': ['cut', 'copy', 'paste', 'duplicate'],
 			'help-group-move': ['move-one-step', 'move-ten-steps'],
+			'help-group-arrange': [
+				'bring-to-front',
+				'bring-forward',
+				'send-backward',
+				'send-to-back',
+				'context-menu',
+			],
 			'help-group-text': [
 				'edit-text',
 				'bold',
@@ -347,7 +381,7 @@ test.describe('The Shortcuts tab lists the commands in groups', () => {
 				)
 			expect(ids, group).toEqual(rows)
 		}
-		expect(await shortcutsPanel(page).locator('[data-testid^="help-shortcut-"]').count()).toBe(39)
+		expect(await shortcutsPanel(page).locator('[data-testid^="help-shortcut-"]').count()).toBe(44)
 	})
 
 	test('Every row shows a label and its keys', async ({ page }) => {
@@ -404,6 +438,19 @@ test.describe('The shortcut keys are the ones of the platform', () => {
 		await expect(previous).toHaveText('Page Up')
 		await expect(next).toHaveText('Page Down')
 		for (const keys of [previous, next]) {
+			await expect(keys).not.toContainText('Cmd')
+			await expect(keys).not.toContainText('Ctrl')
+		}
+	})
+
+	test('The stacking keys keep their names', async ({ page }) => {
+		// The platform of the session (the unit test of `shortcuts.ts` renders both platforms).
+		await openHelp(page)
+		const forward = page.getByTestId('help-shortcut-bring-forward').locator('dd')
+		const menu = page.getByTestId('help-shortcut-context-menu').locator('dd')
+		await expect(forward).toHaveText('Alt+]')
+		await expect(menu).toHaveText('Right click, Shift+F10, Menu')
+		for (const keys of [forward, menu]) {
 			await expect(keys).not.toContainText('Cmd')
 			await expect(keys).not.toContainText('Ctrl')
 		}
