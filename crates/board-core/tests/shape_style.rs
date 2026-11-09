@@ -306,3 +306,154 @@ fn a_commit_back_to_the_value_before_the_previews_adds_no_step() {
     assert_eq!(get(&e, "R").radius, None);
     assert_eq!(e.undo_count(), steps);
 }
+
+// ------------------------------------------------------------------ no fill
+//
+// Spec `shapes`, "No fill makes a free shape transparent" (design D5): a shape with no fill is hit
+// by its outline only, in a band of 4 screen pixels or half of its drawn stroke, and a region
+// wholly inside it leaves it out.
+mod no_fill {
+    use super::*;
+    use board_core::{Camera, Pt};
+
+    fn transparent(mut s: Shape) -> Shape {
+        s.no_fill = Some(true);
+        s
+    }
+
+    fn rect_at_300() -> Shape {
+        transparent(shape("R", "shapeRect", None, (300.0, 300.0, 160.0, 100.0)))
+    }
+
+    fn oval_at_300() -> Shape {
+        transparent(shape("O", "shapeOval", None, (300.0, 300.0, 160.0, 100.0)))
+    }
+
+    /// Clicks a document point at the zoom of the camera.
+    fn click_doc(e: &mut Editor, x: f64, y: f64) {
+        let (sx, sy) = e.to_screen(x, y);
+        click(e, sx, sy);
+    }
+
+    fn zoom(e: &mut Editor, zoom: f64) {
+        e.set_camera(Camera {
+            x: 0.0,
+            y: 0.0,
+            zoom,
+        });
+    }
+
+    /// No fill makes a free shape transparent › A click inside a shape with no fill reaches the
+    /// shape behind.
+    #[test]
+    fn a_click_inside_a_shape_with_no_fill_reaches_the_shape_behind() {
+        let bar = shape("C", "crewBar", None, (250.0, 330.0, 452.0, 44.0));
+        let mut e = editor(vec![bar, oval_at_300()]);
+        click(&mut e, 380.0, 350.0);
+        assert_eq!(sel(&e), vec!["C"]);
+    }
+
+    /// No fill makes a free shape transparent › A click inside a shape with no fill on an empty
+    /// board selects nothing.
+    #[test]
+    fn a_click_inside_a_shape_with_no_fill_on_an_empty_board_selects_nothing() {
+        let mut e = editor(vec![rect_at_300()]);
+        click(&mut e, 380.0, 350.0);
+        assert!(sel(&e).is_empty(), "{:?}", sel(&e));
+    }
+
+    /// No fill makes a free shape transparent › A click on the outline selects a shape with no
+    /// fill.
+    #[test]
+    fn a_click_on_the_outline_selects_a_shape_with_no_fill() {
+        let mut e = editor(vec![rect_at_300()]);
+        click(&mut e, 303.0, 350.0);
+        assert_eq!(sel(&e), vec!["R"]);
+        click(&mut e, 1000.0, 1000.0);
+        assert!(sel(&e).is_empty());
+        click(&mut e, 310.0, 350.0);
+        assert!(sel(&e).is_empty(), "{:?}", sel(&e));
+    }
+
+    /// No fill makes a free shape transparent › The outline band keeps its screen width at another
+    /// zoom.
+    #[test]
+    fn the_outline_band_keeps_its_screen_width_at_another_zoom() {
+        let mut e = editor(vec![rect_at_300()]);
+        zoom(&mut e, 2.0);
+        // 3 screen pixels inside the left edge are 1.5 document units at 200 %.
+        click_doc(&mut e, 301.5, 350.0);
+        assert_eq!(sel(&e), vec!["R"]);
+        click(&mut e, 2000.0, 2000.0);
+        assert!(sel(&e).is_empty());
+        // 7 screen pixels inside are 3.5 units: outside the band of 4 screen pixels.
+        click_doc(&mut e, 303.5, 350.0);
+        assert!(sel(&e).is_empty(), "{:?}", sel(&e));
+    }
+
+    /// No fill makes a free shape transparent › a thick stroke widens the band to half of its drawn
+    /// width.
+    #[test]
+    fn a_thick_stroke_widens_the_band() {
+        let mut r = rect_at_300();
+        r.stroke_width = Some(5.0);
+        let mut e = editor(vec![r]);
+        zoom(&mut e, 4.0);
+        // Half of the drawn stroke is 2.5 units, 10 screen pixels at 400 %: 9 screen pixels in hits.
+        click_doc(&mut e, 302.25, 350.0);
+        assert_eq!(sel(&e), vec!["R"]);
+        click(&mut e, 5000.0, 5000.0);
+        assert!(sel(&e).is_empty());
+        // 12 screen pixels in (3 units) misses.
+        click_doc(&mut e, 303.0, 350.0);
+        assert!(sel(&e).is_empty(), "{:?}", sel(&e));
+    }
+
+    /// No fill makes a free shape transparent › a turned shape with no fill is hit on its turned
+    /// outline.
+    #[test]
+    fn a_turned_shape_with_no_fill_is_hit_on_its_turned_outline() {
+        // A rectangle of 160 by 100 turned by 90 degrees about (380, 350): its turned box runs from
+        // x 330 to 430 and from y 270 to 430.
+        let o = board_core::rotation::origin_about(Pt { x: 380.0, y: 350.0 }, 160.0, 100.0, 90.0);
+        let mut r = rect_at_300();
+        r.x = o.x;
+        r.y = o.y;
+        r.angle = Some(90.0);
+        let mut e = editor(vec![r]);
+        click(&mut e, 380.0, 350.0);
+        assert!(
+            sel(&e).is_empty(),
+            "the middle is transparent: {:?}",
+            sel(&e)
+        );
+        click(&mut e, 332.0, 350.0);
+        assert_eq!(sel(&e), vec!["R"]);
+    }
+
+    /// No fill makes a free shape transparent › A rectangle inside a shape with no fill leaves it
+    /// out.
+    #[test]
+    fn a_rectangle_inside_a_shape_with_no_fill_leaves_it_out() {
+        let mut e = editor(vec![oval_at_300()]);
+        drag(&mut e, (350.0, 330.0), (410.0, 370.0));
+        assert!(sel(&e).is_empty(), "{:?}", sel(&e));
+        assert_eq!(get(&e, "O").x, 300.0, "the oval did not move");
+        drag(&mut e, (280.0, 330.0), (410.0, 370.0));
+        assert_eq!(sel(&e), vec!["O"]);
+    }
+
+    /// No fill makes a free shape transparent › a shape with a fill is still hit inside
+    /// (guard of the rule of "A free shape is hit on its whole filled figure").
+    #[test]
+    fn a_shape_with_a_fill_is_still_hit_inside() {
+        let mut e = editor(vec![shape(
+            "R",
+            "shapeRect",
+            None,
+            (300.0, 300.0, 160.0, 100.0),
+        )]);
+        click(&mut e, 380.0, 350.0);
+        assert_eq!(sel(&e), vec!["R"]);
+    }
+}
