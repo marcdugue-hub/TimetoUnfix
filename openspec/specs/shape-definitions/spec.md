@@ -258,7 +258,7 @@ Every Base type SHALL keep the geometric primitive of its definition, an ellipse
 - **THEN** the Base is still behind both of them in the paint order
 
 #### Scenario: Crossing the threshold changes no field of a Base
-- **WHEN** a Strongly Aligned Base with the fill `#bfbfbf`, the disc colour Plum, the font Lora and the label "Payments" is shrunk under the threshold and then grown back
+- **WHEN** a Strongly Aligned Base with the fill `#bfbfbf`, the disc colour Violet, the font Lora and the label "Payments" is shrunk under the threshold and then grown back
 - **THEN** the shape is a Strongly Aligned Base with the same fill, disc colour, font, label and size as before the shrink
 
 ### Requirement: A definition says whether a kind is a Crew or a Forum for the carrying rule

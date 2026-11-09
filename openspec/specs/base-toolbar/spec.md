@@ -6,7 +6,6 @@ Defines the small toolbar of a selected Base: when and where it appears, the fou
 
 ## Requirements
 
-
 ### Requirement: Selecting one Base shows its toolbar
 
 The system SHALL show the Base toolbar when exactly one Base, of any of the four types, is selected, no gesture is running (no drag, no resize, no rectangle and no lasso) and the label of the Base is not open for editing. It SHALL be placed above the Base, or below it when there is no room above, kept inside the board, drawn in screen pixels so that its size does not follow the zoom, and following the Base when the camera moves, after a move and after a resize. It SHALL leave a gap of at least 12 screen pixels between itself and the edge of the Base it faces, farther than the 6 screen pixels within which a resize handle is hit, so that the eight handles stay reachable (see `shape-resize`). A press on the toolbar SHALL NOT change the selection and SHALL NOT start a drag, a click or a selection on the board. It SHALL hold nine buttons, in this order: the four buttons of the type toggle, with a divider after them, then the fill button of "The fill is chosen among seven swatches", with a divider after it, then the icon color button of "The Base toolbar holds the icon color sub-menu", then a divider and the font and the text color buttons of "The Base toolbar holds the font and the text color sub-menus", then a divider and the marker button of "The Base toolbar reduces a Base to a marker and enlarges it back" in `base-marker`; each SHALL have an accessible name and a tooltip in the language of the interface and SHALL contain no visible word. The marker button SHALL carry `data-testid="base-marker"`, SHALL be drawn with one pictogram of the interface, and SHALL carry the command of the slot it offers: "Reduce to marker" in English and "Réduire en marqueur" in French in a Base that holds no shape and is not a marker, "Enlarge" in English and "Agrandir" in French in a marker. It SHALL be shown only when the slot offers a command, so a Base that holds at least one shape SHALL hold eight buttons and no marker button. Opening a sub-menu SHALL NOT change the size of the toolbar (see "Every sub-menu of a toolbar opens in a secondary palette" in `shape-toolbar`). When the Base carries a text box (see `text-box`), the toolbar SHALL hold a tenth button after the marker button and after a divider: the reset button of `text-box`, with the same name, test id, marking and undo step as there; a marker SHALL show no reset button, since the text box of a Base does not apply to a marker. A box in the auto mode of `text-box`, which hugs the text and is not stored, SHALL NOT be a text box for that button: a Base whose label hugs its text SHALL show nine buttons. It SHALL NOT be shown with no selection, with several shapes selected, or when the only selected shape is not a Base. It SHALL be reachable and operable with the keyboard (Tab, then Enter or Space).
@@ -137,7 +136,7 @@ The system SHALL offer one button per Base type, in this order: Fully Integrated
 
 ### Requirement: The fill is chosen among seven swatches
 
-The system SHALL offer the fill of a Base through one fill button in its toolbar, in place of the seven swatches that were inline. The button SHALL carry `data-testid="base-fill"`, SHALL draw the current fill as a square of that colour — and the "no fill" mark, a white square crossed by a diagonal bar, when the Base holds no fill —, SHALL have an accessible name and a tooltip in the language of the interface ("Fill" in English and "Remplissage" in French), SHALL contain no visible word, and SHALL expose whether its palette is open with `aria-expanded`. Pressing it SHALL open the fill palette of "Every sub-menu of a toolbar opens in a secondary palette" in `shape-toolbar`, carrying `data-testid="base-fill-palette"`, with seven swatches in this order: "No fill", "White" (`#ffffff`), then the greys `#e8e8e8`, `#d4d4d4`, `#bfbfbf`, `#a6a6a6` and `#8c8c8c`. Each swatch SHALL be drawn as a square of its colour and SHALL carry `data-testid="base-fill-none"` for "No fill" and `data-testid="base-fill-<hex without #>"` for the six colours; "No fill" SHALL be drawn as a white square crossed by a diagonal bar from its top left corner to its bottom right corner, the usual "none" mark, so that it reads as an explicit choice. Each swatch SHALL have an accessible name and a tooltip in the language of the interface and SHALL contain no visible word. The fill palette SHALL NOT offer the twelve disc colours of `shape-toolbar`. When the Base holds one of the six colours, the swatch of that colour SHALL be the only one shown as pressed (`aria-pressed`); when it holds no fill, "No fill" SHALL be pressed; when it holds a colour that the palette does not offer (a document written by another version or by hand), no swatch SHALL be pressed, and the fill SHALL be kept, drawn, and shown on the fill button. Pressing a swatch SHALL set the fill of the selected Base to that colour, or remove the fill for "No fill", SHALL close the palette, and SHALL be one undo step (see `undo-redo`). Pressing the swatch of the fill the Base already has SHALL change nothing and SHALL add no undo step. A new Base SHALL have no fill. The fill SHALL NOT change the kind, the size, the position, the label, the parent, the members or the place in the paint order of the Base.
+The system SHALL offer the fill of a Base through one fill button in its toolbar, in place of the seven swatches that were inline. The button SHALL carry `data-testid="base-fill"`, SHALL draw the current fill as a square of that colour — and the "no fill" mark, a white square crossed by a diagonal bar, when the Base holds no fill —, SHALL have an accessible name and a tooltip in the language of the interface ("Fill" in English and "Remplissage" in French), SHALL contain no visible word, and SHALL expose whether its palette is open with `aria-expanded`. Pressing it SHALL open the fill palette of "Every sub-menu of a toolbar opens in a secondary palette" in `shape-toolbar`, carrying `data-testid="base-fill-palette"`, with seven swatches in this order: "No fill", "White" (`#ffffff`), then the greys `#e8e8e8`, `#d4d4d4`, `#bfbfbf`, `#a6a6a6` and `#8c8c8c`. Each swatch SHALL be drawn as a square of its colour and SHALL carry `data-testid="base-fill-none"` for "No fill" and `data-testid="base-fill-<hex without #>"` for the six colours; "No fill" SHALL be drawn as a white square crossed by a diagonal bar from its top left corner to its bottom right corner, the usual "none" mark, so that it reads as an explicit choice. Each swatch SHALL have an accessible name and a tooltip in the language of the interface and SHALL contain no visible word. The fill palette SHALL NOT offer the fifteen disc colours of `shape-toolbar`. When the Base holds one of the six colours, the swatch of that colour SHALL be the only one shown as pressed (`aria-pressed`); when it holds no fill, "No fill" SHALL be pressed; when it holds a colour that the palette does not offer (a document written by another version or by hand), no swatch SHALL be pressed, and the fill SHALL be kept, drawn, and shown on the fill button. Pressing a swatch SHALL set the fill of the selected Base to that colour, or remove the fill for "No fill", SHALL close the palette, and SHALL be one undo step (see `undo-redo`). Pressing the swatch of the fill the Base already has SHALL change nothing and SHALL add no undo step. A new Base SHALL have no fill. The fill SHALL NOT change the kind, the size, the position, the label, the parent, the members or the place in the paint order of the Base.
 
 #### Scenario: A new Base has no fill
 - **WHEN** the user creates a Base with its palette tile and opens the fill palette
@@ -185,7 +184,7 @@ The system SHALL offer the fill of a Base through one fill button in its toolbar
 
 ### Requirement: The Base toolbar holds the icon color sub-menu
 
-The system SHALL hold, in the Base toolbar, the color sub-menu of `shape-toolbar` after the fill button and with a divider before it. The button SHALL show the disc color of the Base (white when it holds none), SHALL carry `data-testid="shape-icon-color"`, SHALL have the same accessible name and tooltip as in the shape toolbar, and SHALL open the same popover grid of the twelve swatches, with the same order, the same marking of the current color and the same closing rules. Choosing a swatch SHALL change the disc color of the Base only, as one undo step (see `undo-redo`), and SHALL NOT change its type, its fill, its position, its size, its label, its parent, its members or its place in the paint order. Choosing White SHALL remove the disc color, which is the default white. Pressing the swatch of the color the Base already has SHALL add no undo step. The button SHALL NOT change the fill of the Base.
+The system SHALL hold, in the Base toolbar, the color sub-menu of `shape-toolbar` after the fill button and with a divider before it. The button SHALL show the disc color of the Base (white when it holds none), SHALL carry `data-testid="shape-icon-color"`, SHALL have the same accessible name and tooltip as in the shape toolbar, and SHALL open the same popover grid of the fifteen swatches, with the same order, the same marking of the current color and the same closing rules. Choosing a swatch SHALL change the disc color of the Base only, as one undo step (see `undo-redo`), and SHALL NOT change its type, its fill, its position, its size, its label, its parent, its members or its place in the paint order. Choosing White SHALL remove the disc color, which is the default white. Pressing the swatch of the color the Base already has SHALL add no undo step. The button SHALL NOT change the fill of the Base.
 
 #### Scenario: The Base toolbar holds the icon color button
 - **WHEN** a Base is selected
@@ -193,26 +192,26 @@ The system SHALL hold, in the Base toolbar, the color sub-menu of `shape-toolbar
 
 #### Scenario: The button opens the same palette as the shape toolbar
 - **WHEN** the user presses the icon color button of the Base toolbar
-- **THEN** the grid shows the same twelve swatches, with the same test ids and the same order, as the grid of a Crew, a Forum or a Turf
+- **THEN** the grid shows the same fifteen swatches, with the same test ids and the same order, as the grid of a Crew, a Forum or a Turf
 
 #### Scenario: Choosing a color colors the disc of the Base
-- **WHEN** a Base with the fill `#bfbfbf` and the type Strongly Aligned is selected and the user presses the Plum swatch
-- **THEN** its disc is drawn `#7a487c`, the Base still holds the fill `#bfbfbf` and is still a Strongly Aligned Base, and the document holds the disc color
+- **WHEN** a Base with the fill `#bfbfbf` and the type Strongly Aligned is selected and the user presses the Violet swatch
+- **THEN** its disc is drawn `#6c3faf`, the Base still holds the fill `#bfbfbf` and is still a Strongly Aligned Base, and the document holds the disc color
 
 #### Scenario: The current disc color is marked
-- **WHEN** a Base whose disc color is Plum is selected and the user opens the grid of disc colors
-- **THEN** the Plum swatch is the only one shown as pressed
+- **WHEN** a Base whose disc color is Violet is selected and the user opens the grid of disc colors
+- **THEN** the Violet swatch is the only one shown as pressed
 
 #### Scenario: A Base with no disc color marks White
 - **WHEN** a Base with no disc color is selected and the user opens the grid of disc colors
 - **THEN** the White swatch is the only one shown as pressed
 
 #### Scenario: Choosing White removes the color of the Base
-- **WHEN** a Base whose disc color is Plum is selected and the user presses the White swatch
+- **WHEN** a Base whose disc color is Violet is selected and the user presses the White swatch
 - **THEN** its disc is drawn white, the document holds no disc color for it, and its type and its fill are unchanged
 
 #### Scenario: The icon color button changes no fill
-- **WHEN** a Base with no fill is selected and the user presses the icon color button and the Plum swatch
+- **WHEN** a Base with no fill is selected and the user presses the icon color button and the Violet swatch
 - **THEN** the Base still has no fill and the "No fill" button is still pressed
 
 ### Requirement: The Base toolbar holds the font and the text color sub-menus
@@ -228,13 +227,13 @@ The system SHALL hold, in the Base toolbar, the Font and the Text color sub-menu
 - **THEN** the label is drawn in Caveat and the Base is still selected
 
 #### Scenario: Choosing a text color changes the label of the Base
-- **WHEN** a Base with the label "Payments" receives the text color Plum
-- **THEN** the label is drawn `#7a487c`
+- **WHEN** a Base with the label "Payments" receives the text color Violet
+- **THEN** the label is drawn `#6c3faf`
 
 #### Scenario: Automatic gives the label its kind color
-- **WHEN** a Base whose label is drawn Plum is selected and the user presses the Automatic swatch
+- **WHEN** a Base whose label is drawn Violet is selected and the user presses the Automatic swatch
 - **THEN** the label is drawn black again and the document holds no text color for the Base
 
 #### Scenario: The two buttons change no fill
-- **WHEN** a Base with no fill is selected and the user chooses the font Lora and the text color Plum
+- **WHEN** a Base with no fill is selected and the user chooses the font Lora and the text color Violet
 - **THEN** the Base still has no fill and its type and disc color are unchanged

@@ -182,8 +182,8 @@ The system SHALL show a formatting toolbar for as long as a post-it is open for 
 - **THEN** the text in the editor is drawn in Caveat, the palette is closed, the post-it is still open and its text is still "Plan"
 
 #### Scenario: A text color chosen while editing shows at once
-- **WHEN** the user types "Plan" in an open post-it, presses the text color button and presses the Plum swatch
-- **THEN** the text in the editor is drawn `#7a487c`, the palette is closed, the post-it is still open and its text is still "Plan"
+- **WHEN** the user types "Plan" in an open post-it, presses the text color button and presses the Violet swatch
+- **THEN** the text in the editor is drawn `#6c3faf`, the palette is closed, the post-it is still open and its text is still "Plan"
 
 #### Scenario: A style choice keeps the selection
 - **WHEN** the user selects "Plan" in an open post-it and chooses the font Lora

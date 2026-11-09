@@ -2,13 +2,13 @@
 
 ## Purpose
 
-Defines the floating toolbar of a single selected Crew, Forum or Turf, the reusable color sub-menu it holds, and the twelve swatches that color the disc behind a pictogram. The Base keeps its own toolbar (`base-toolbar`), which holds the same sub-menu, so that the color of a disc is chosen the same way on every kind.
+Defines the floating toolbar of a single selected Crew, Forum or Turf, the reusable color sub-menu it holds, and the fifteen swatches of the shared color palette that color the disc behind a pictogram. The Base keeps its own toolbar (`base-toolbar`), which holds the same sub-menu, so that the color of a disc is chosen the same way on every kind.
 
 ## Requirements
 
 ### Requirement: Selecting one Crew, Forum or Turf shows its toolbar
 
-The system SHALL show the shape toolbar when exactly one shape is selected, the kind of that shape has a pictogram (see `shape-icons`) and is not a Base, no gesture is running (no drag, no resize, no rectangle and no lasso) and the label of the shape is not open for editing. It SHALL be placed above the shape, or below it when there is no room above, at least 12 screen pixels away from the edge it faces — farther than the 6 screen pixels within which a resize handle is hit, so that the eight handles stay reachable (see `shape-resize`) —, kept inside the board, drawn in screen pixels so that its size does not follow the zoom, and following the shape when the camera moves, after a move and after a resize. For a Crew or a Forum it SHALL hold the icon color button of "The color sub-menu shows the current color and opens the palette", then a divider and the font and the text color buttons of "The shape toolbar holds the font and the text color sub-menus". For a Turf of any type, and for the old `turf` kind, it SHALL hold first the four type buttons of "The Turf toolbar holds the four Turf types", then a divider, then the same icon color button, divider, font and text color buttons, in that order. Later changes may add more buttons to it. A press on the toolbar SHALL NOT change the selection and SHALL NOT start a drag, a click or a selection on the board. It SHALL NOT be shown with no selection, with several shapes selected, for a Base (which has its own toolbar, see `base-toolbar`), or for a Post-it, a free text or an avatar (which have their own toolbars, see `post-it`, `free-text` and `avatars`). It SHALL carry `data-testid="shape-toolbar"` and SHALL be reachable and operable with the keyboard (Tab, then Enter or Space).
+The system SHALL show the shape toolbar when exactly one shape is selected, the kind of that shape has a pictogram (see `shape-icons`) and is not a Base, no gesture is running (no drag, no resize, no rectangle and no lasso) and the label of the shape is not open for editing. It SHALL be placed above the shape, or below it when there is no room above, at least 12 screen pixels away from the edge it faces — farther than the 6 screen pixels within which a resize handle is hit, so that the eight handles stay reachable (see `shape-resize`) —, kept inside the board, drawn in screen pixels so that its size does not follow the zoom, and following the shape when the camera moves, after a move and after a resize. For a Crew or a Forum it SHALL hold the icon color button of "The color sub-menu shows the current color and opens the fifteen swatches", then a divider and the font and the text color buttons of "The shape toolbar holds the font and the text color sub-menus". For a Turf of any type, and for the old `turf` kind, it SHALL hold first the four type buttons of "The Turf toolbar holds the four Turf types", then a divider, then the same icon color button, divider, font and text color buttons, in that order. Later changes may add more buttons to it. A press on the toolbar SHALL NOT change the selection and SHALL NOT start a drag, a click or a selection on the board. It SHALL NOT be shown with no selection, with several shapes selected, for a Base (which has its own toolbar, see `base-toolbar`), or for a Post-it, a free text or an avatar (which have their own toolbars, see `post-it`, `free-text` and `avatars`). It SHALL carry `data-testid="shape-toolbar"` and SHALL be reachable and operable with the keyboard (Tab, then Enter or Space).
 
 #### Scenario: The shape toolbar appears on selection
 - **WHEN** the user clicks a Platform Crew
@@ -103,8 +103,8 @@ The system SHALL draw every sub-menu of a toolbar — the font list, the text co
 - **THEN** the button exposes `aria-expanded="true"` while the palette is open and `false` after the palette is closed
 
 #### Scenario: A choice closes the sub-menu palette and is one undo step
-- **WHEN** a Crew bar is selected, the icon color palette is open, and the user presses the Plum swatch
-- **THEN** the disc is drawn `#7a487c`, the palette is closed, and one undo gives the white disc back while one redo gives the plum disc back
+- **WHEN** a Crew bar is selected, the icon color palette is open, and the user presses the Violet swatch
+- **THEN** the disc is drawn `#6c3faf`, the palette is closed, and one undo gives the white disc back while one redo gives the violet disc back
 
 #### Scenario: Escape closes the sub-menu palette and returns the focus
 - **WHEN** the icon color palette is open on a Crew bar and the user presses Escape
@@ -123,8 +123,8 @@ The system SHALL draw every sub-menu of a toolbar — the font list, the text co
 - **THEN** the text color palette is closed, the font palette is open, and the page holds one palette
 
 #### Scenario: A sub-menu entry is chosen with the keyboard
-- **WHEN** the icon color palette is open and the user presses Tab until the Plum swatch has the focus, then presses Enter
-- **THEN** the disc is drawn plum, the palette is closed and the shape is still selected
+- **WHEN** the icon color palette is open and the user presses Tab until the Violet swatch has the focus, then presses Enter
+- **THEN** the disc is drawn violet, the palette is closed and the shape is still selected
 
 #### Scenario: A change of the selection closes the sub-menu palette
 - **WHEN** the icon color palette is open on a Crew bar and the user clicks another Crew bar
@@ -138,29 +138,82 @@ The system SHALL draw every sub-menu of a toolbar — the font list, the text co
 - **WHEN** the icon color palette is open on a selected Turf and the user pans the camera
 - **THEN** the palette is still 8 screen pixels above the toolbar and the toolbar is still above the Turf
 
-### Requirement: The color sub-menu shows the current color and opens the palette
+### Requirement: The color palette holds three neutrals and twelve hues in a strong and a light tone
 
-The system SHALL offer the disc color of a shape through one icon-only button, called the color sub-menu, that shows the current disc color of the shape (white when it holds none), carries `data-testid="shape-icon-color"`, has an accessible name and a tooltip and exposes whether its palette is open with `aria-expanded`. Pressing it SHALL open a popover grid of the twelve swatches of "The disc color is chosen among twelve swatches", laid out in four columns and three rows in the order of that table, in the secondary palette of "Every sub-menu of a toolbar opens in a secondary palette", which SHALL open above the toolbar of the shape. Pressing the button again, choosing a swatch, or a press outside the palette and the toolbar SHALL close the grid; a press outside SHALL then act as it would without the grid (a press on the board selects what it hits). Escape SHALL close the grid and nothing else: the shape SHALL stay selected, no tool SHALL be armed or disarmed and no undo step SHALL be added. Every swatch SHALL be reachable with the keyboard (Tab, then Enter or Space). The same sub-menu, with the same names, order, current-color marking and closing rules, SHALL serve the Base toolbar (see `base-toolbar`).
+The system SHALL hold one color palette, shared by every control of the interface that chooses a color (the text color of `text-style`, the disc behind a pictogram of "The disc color is chosen among fifteen swatches", and the later controls that choose a stroke, a fill or a connector color), as one constant table of the interface. The palette SHALL hold three neutrals, Black `#000000`, Grey `#6b6b6b` and White `#ffffff`, and twelve hues, each in a **strong** tone, for a text, a stroke, a connector and a disc, and a **light** tone, for a fill, with these exact values, in this order (the values validated by the owner on 2026-11-04):
+
+| Hue | Strong | Light |
+|---|---|---|
+| Red | `#bf3a39` | `#ffe2df` |
+| Orange | `#a85104` | `#fee3d4` |
+| Ochre | `#896301` | `#fbe7c4` |
+| Olive | `#6a6d00` | `#eaeec8` |
+| Green | `#227901` | `#d9f2d3` |
+| Emerald | `#057957` | `#ccf5e1` |
+| Turquoise | `#087679` | `#c3f4f6` |
+| Blue | `#0470a5` | `#d6edfe` |
+| Indigo | `#334fb8` | `#e1e9fe` |
+| Violet | `#6c3faf` | `#ece5fe` |
+| Magenta | `#a243a1` | `#fddefb` |
+| Pink | `#b63a79` | `#fee0eb` |
+
+Every strong tone SHALL reach a contrast ratio (WCAG 2) of at least 5.4:1 on white `#ffffff` and of at least 4.8:1 on the board `#f2f2f2` (V1, `unfix/02-lire-le-schema.md`); Indigo and Violet SHALL reach at least 7:1 on white. Every strong tone SHALL lie at a distance of at least 0.12 in the OKLab space from each of the seven Crew fills of the visual norm (V2 and the palette of `unfix/02-lire-le-schema.md`), so that a colored text, stroke or disc is never read as a Crew type. These three properties and the table SHALL be covered by unit tests, built on a contrast function and an OKLab distance function, so that no later edit of the palette can break them. A color picker SHALL show the three neutrals and the twelve strong tones (the fifteen swatches, five columns by three rows); a picker that asks for a fill SHALL also show, after them, a second block of the twelve light tones in the order of the table, in the same five columns, each light tone in the column of its strong tone, every swatch carrying `data-testid="color-<hex without #>"` and a name of its own (see `i18n`). No control of this change asks for a fill, so the light block is shown nowhere in the interface yet. The default text color `#1f1f1f`, the six colors of a Post-it (`post-it`) and the fills of a Base (`base-toolbar`) are not part of this palette and do not change.
+
+#### Scenario: The table holds the validated values
+- **WHEN** the unit tests read the palette table
+- **THEN** it holds the three neutrals `#000000`, `#6b6b6b` and `#ffffff`, then the twelve hues of the table with their strong and light hexes, in that order, and fifteen picker swatches, three neutrals then the twelve strong tones
+
+#### Scenario: Every strong tone reads on white
+- **WHEN** the unit tests compute the contrast ratio of each strong tone against `#ffffff`
+- **THEN** every ratio is at least 5.4
+
+#### Scenario: Every strong tone reads on the board
+- **WHEN** the unit tests compute the contrast ratio of each strong tone against `#f2f2f2`
+- **THEN** every ratio is at least 4.8
+
+#### Scenario: Indigo and Violet reach seven to one
+- **WHEN** the unit tests compute the contrast ratio of Indigo `#334fb8` and of Violet `#6c3faf` against `#ffffff`
+- **THEN** both ratios are at least 7
+
+#### Scenario: Every strong tone stays away from the Crew fills
+- **WHEN** the unit tests compute the OKLab distance of each strong tone to each of the seven Crew fills of `unfix/02-lire-le-schema.md`
+- **THEN** every distance is at least 0.12
+
+#### Scenario: The contrast and distance functions give the known values
+- **WHEN** the unit tests compute the contrast of black against white, of a color against itself, and the OKLab distance of a color to itself and of black to white
+- **THEN** the contrasts are 21 and 1 and the distances are 0 and 1, within a rounding of 0.01
+
+#### Scenario: A picker that asks for a fill shows the light block after the fifteen swatches
+- **WHEN** the shared color palette is rendered open, asking for a fill, in English
+- **THEN** it shows the fifteen swatches, then the twelve light swatches `color-ffe2df`, `color-fee3d4`, `color-fbe7c4`, `color-eaeec8`, `color-d9f2d3`, `color-ccf5e1`, `color-c3f4f6`, `color-d6edfe`, `color-e1e9fe`, `color-ece5fe`, `color-fddefb` and `color-fee0eb`, in that order, named "Light red" to "Light pink"
+
+#### Scenario: A picker that does not ask for a fill shows no light tone
+- **WHEN** the icon color palette and the text color palette are opened on the board
+- **THEN** neither shows a light swatch: no button with the test id of a light tone is in the page
+
+### Requirement: The color sub-menu shows the current color and opens the fifteen swatches
+
+The system SHALL offer the disc color of a shape through one icon-only button, called the color sub-menu, that shows the current disc color of the shape (white when it holds none), carries `data-testid="shape-icon-color"`, has an accessible name and a tooltip and exposes whether its palette is open with `aria-expanded`. Pressing it SHALL open a popover grid of the fifteen swatches of "The disc color is chosen among fifteen swatches", laid out in five columns and three rows in the order of that table, in the secondary palette of "Every sub-menu of a toolbar opens in a secondary palette", which SHALL open above the toolbar of the shape. Pressing the button again, choosing a swatch, or a press outside the palette and the toolbar SHALL close the grid; a press outside SHALL then act as it would without the grid (a press on the board selects what it hits). Escape SHALL close the grid and nothing else: the shape SHALL stay selected, no tool SHALL be armed or disarmed and no undo step SHALL be added. Every swatch SHALL be reachable with the keyboard (Tab, then Enter or Space). The same sub-menu, with the same names, order, current-color marking and closing rules, SHALL serve the Base toolbar (see `base-toolbar`).
 
 #### Scenario: The button shows the current color
-- **WHEN** a Platform Crew is shown with no disc color, then given the disc color Plum
-- **THEN** the icon color button shows white first, then `#7a487c`
+- **WHEN** a Platform Crew is shown with no disc color, then given the disc color Violet
+- **THEN** the icon color button shows white first, then `#6c3faf`
 
-#### Scenario: The palette lists the twelve swatches
+#### Scenario: The palette lists the fifteen swatches
 - **WHEN** the user selects a Crew bar and presses the icon color button
-- **THEN** the grid shows twelve swatch buttons
+- **THEN** the grid shows fifteen swatch buttons
 
-#### Scenario: The palette lies in four columns and three rows
+#### Scenario: The palette lies in five columns and three rows
 - **WHEN** the grid of disc colors is open
-- **THEN** the twelve swatches lie in four columns and three rows, in the order of the table
+- **THEN** the fifteen swatches lie in five columns and three rows, in the order of the table: Black, Grey, White, Red and Orange on the first row, Ochre, Olive, Green, Emerald and Turquoise on the second, Blue, Indigo, Violet, Magenta and Pink on the third
 
 #### Scenario: The current color is marked
 - **WHEN** the grid of disc colors is open on a Crew bar with no disc color
 - **THEN** the White swatch is the only one shown as pressed
 
 #### Scenario: Choosing a swatch closes the palette
-- **WHEN** a Crew bar is selected, the grid of disc colors is open, and the user presses the Plum swatch
-- **THEN** the disc is drawn plum and the grid is closed
+- **WHEN** a Crew bar is selected, the grid of disc colors is open, and the user presses the Violet swatch
+- **THEN** the disc is drawn violet and the grid is closed
 
 #### Scenario: Escape closes the palette only
 - **WHEN** the grid of disc colors is open and the user presses Escape
@@ -179,52 +232,56 @@ The system SHALL offer the disc color of a shape through one icon-only button, c
 - **THEN** every swatch can be reached by scrolling the grid, which stays inside the board
 
 #### Scenario: A swatch is chosen with the keyboard
-- **WHEN** the grid is open and the user presses Tab until the Plum swatch has the focus, then presses Enter
-- **THEN** the disc is drawn plum, the grid is closed and the shape is still selected
+- **WHEN** the grid is open and the user presses Tab until the Violet swatch has the focus, then presses Enter
+- **THEN** the disc is drawn violet, the grid is closed and the shape is still selected
 
-### Requirement: The disc color is chosen among twelve swatches
+### Requirement: The disc color is chosen among fifteen swatches
 
-The system SHALL offer twelve swatches, held as one constant table of the interface with a name in French and in English for each (see `i18n`), in this order, four columns by three rows:
+The system SHALL offer, for the disc behind a pictogram, the fifteen swatches of "The color palette holds three neutrals and twelve hues in a strong and a light tone": the three neutrals then the twelve strong tones, in this order, five columns by three rows:
 
 | Row | Swatches |
 |---|---|
-| neutrals | White `#ffffff`, Light grey `#d0d0d0`, Grey `#757575`, Black `#000000` |
-| hues | Brick `#8d4540`, Ochre `#7e5403`, Olive `#5c6413`, Forest `#236e44` |
-| hues | Teal `#006e6f`, Steel `#176490`, Indigo `#4e5895`, Plum `#7a487c` |
+| 1 | Black `#000000`, Grey `#6b6b6b`, White `#ffffff`, Red `#bf3a39`, Orange `#a85104` |
+| 2 | Ochre `#896301`, Olive `#6a6d00`, Green `#227901`, Emerald `#057957`, Turquoise `#087679` |
+| 3 | Blue `#0470a5`, Indigo `#334fb8`, Violet `#6c3faf`, Magenta `#a243a1`, Pink `#b63a79` |
 
-Each swatch SHALL be a button that shows its color, SHALL carry `data-testid="color-<hex without #>"`, SHALL have an accessible name and a tooltip from its own key in the language of the interface, and SHALL expose the current disc color with `aria-pressed`: exactly one swatch SHALL be pressed when the shape holds no disc color or one of the twelve, White when it holds none. The hues SHALL stay deep and muted, in the hue families of the unFIX palette (`unfix/02-lire-le-schema.md`) and far enough from the fills of the Crew types that a disc is never mistaken for a Crew type color; the reason is recorded in `design.md`. Pressing a swatch SHALL set the disc color of the selected shape, or remove it for White, which is the default, and SHALL be one undo step (see `undo-redo`). Pressing the swatch of the color the shape already has SHALL change nothing and SHALL add no undo step. The disc color SHALL NOT change the kind, the fill, the position, the size, the label, the parent, the members or the place in the paint order of the shape. When the shape holds a color that the palette does not offer (a file written by another version or by hand), no swatch SHALL be pressed, White included, and the color SHALL be kept and drawn.
+Each swatch SHALL be a button that shows its color, SHALL carry `data-testid="color-<hex without #>"`, SHALL have an accessible name and a tooltip from its own key in the language of the interface (see `i18n`), and SHALL expose the current disc color with `aria-pressed`: exactly one swatch SHALL be pressed when the shape holds no disc color or one of the fifteen, White when it holds none. The grid of disc colors SHALL NOT show the light tones. Pressing a swatch SHALL set the disc color of the selected shape, or remove it for White, which is the default, and SHALL be one undo step (see `undo-redo`). Pressing the swatch of the color the shape already has SHALL change nothing and SHALL add no undo step. The disc color SHALL NOT change the kind, the fill, the position, the size, the label, the parent, the members or the place in the paint order of the shape. When the shape holds a color that the palette does not offer (a file written by another version, by hand, or with a color of an earlier palette), no swatch SHALL be pressed, White included, and the color SHALL be kept and drawn unchanged: a document is never migrated and the file format does not change.
 
-#### Scenario: The twelve swatches are in order
+#### Scenario: The fifteen swatches are in order
 - **WHEN** the grid of disc colors is open
-- **THEN** its buttons have the test ids `color-ffffff`, `color-d0d0d0`, `color-757575`, `color-000000`, `color-8d4540`, `color-7e5403`, `color-5c6413`, `color-236e44`, `color-006e6f`, `color-176490`, `color-4e5895` and `color-7a487c`, in that order
+- **THEN** its buttons have the test ids `color-000000`, `color-6b6b6b`, `color-ffffff`, `color-bf3a39`, `color-a85104`, `color-896301`, `color-6a6d00`, `color-227901`, `color-057957`, `color-087679`, `color-0470a5`, `color-334fb8`, `color-6c3faf`, `color-a243a1` and `color-b63a79`, in that order, and no other swatch
 
 #### Scenario: A new shape has the white disc
 - **WHEN** the user creates a Turf and opens the grid of disc colors
 - **THEN** the shape has no disc color in the document, its disc is white, and the White swatch is the only one pressed
 
 #### Scenario: Choosing a swatch colours the disc
-- **WHEN** a Turf is selected and the user presses the Plum swatch
-- **THEN** its disc is drawn `#7a487c` and the document holds that color for the Turf
+- **WHEN** a Turf is selected and the user presses the Violet swatch
+- **THEN** its disc is drawn `#6c3faf` and the document holds that color for the Turf
 
 #### Scenario: The chosen color is marked
-- **WHEN** the grid of disc colors is open on a Crew bar whose disc color is Plum
-- **THEN** the Plum swatch is the only one shown as pressed
+- **WHEN** the grid of disc colors is open on a Crew bar whose disc color is Violet
+- **THEN** the Violet swatch is the only one shown as pressed
 
 #### Scenario: Choosing White gives the default disc
-- **WHEN** a shape whose disc color is Plum is selected and the user presses the White swatch
+- **WHEN** a shape whose disc color is Violet is selected and the user presses the White swatch
 - **THEN** its disc is drawn white and the document holds no disc color for it
 
 #### Scenario: Choosing the current color adds no step
-- **WHEN** the user gives a Turf the disc color Plum, presses the Plum swatch again, and presses undo once
-- **THEN** the disc is white: the undo reverted the choice of Plum, not a second step for the same color
+- **WHEN** the user gives a Turf the disc color Violet, presses the Violet swatch again, and presses undo once
+- **THEN** the disc is white: the undo reverted the choice of Violet, not a second step for the same color
 
 #### Scenario: A color outside the palette keeps no swatch pressed
 - **WHEN** a `.ttufx` file whose Turf holds the disc color `#123456` is opened and the Turf is selected
 - **THEN** its disc is drawn `#123456` and no swatch of the grid is pressed, White included
 
+#### Scenario: A disc color of the earlier palette is kept and drawn
+- **WHEN** a `.ttufx` file whose Turf holds the disc color `#7a487c` (the Plum of the earlier palette) is opened, the Turf is selected and the grid of disc colors is opened
+- **THEN** its disc is drawn `#7a487c`, the document still holds `#7a487c`, no swatch of the grid is pressed, White included, and saving the file writes `#7a487c` unchanged
+
 #### Scenario: The palette follows the selected shape
-- **WHEN** the user selects in turn two shapes whose discs are Plum and White, and opens the grid of disc colors on each
-- **THEN** the Plum swatch is pressed for the first and the White swatch for the second
+- **WHEN** the user selects in turn two shapes whose discs are Violet and White, and opens the grid of disc colors on each
+- **THEN** the Violet swatch is pressed for the first and the White swatch for the second
 
 ### Requirement: The shape toolbar holds the font and the text color sub-menus
 
@@ -239,16 +296,16 @@ The system SHALL hold, in the shape toolbar, the Font and the Text color sub-men
 - **THEN** the label is drawn in Lora and the Crew is still selected
 
 #### Scenario: Choosing a text color changes the label
-- **WHEN** a Governance Crew with the label "Ops" receives the text color Plum
-- **THEN** the label is drawn `#7a487c`
+- **WHEN** a Governance Crew with the label "Ops" receives the text color Violet
+- **THEN** the label is drawn `#6c3faf`
 
 #### Scenario: Automatic gives the label its kind color
-- **WHEN** a Platform Crew whose label is drawn Plum is selected and the user presses the Automatic swatch
+- **WHEN** a Platform Crew whose label is drawn Violet is selected and the user presses the Automatic swatch
 - **THEN** the label is drawn black again
 
 #### Scenario: The three sub-menus are independent
-- **WHEN** the user gives a Platform Crew the text color Plum, then the font Caveat, then the disc color Black and opens the three menus
-- **THEN** each menu marks its own value and the label is drawn in Caveat and Plum on a black disc
+- **WHEN** the user gives a Platform Crew the text color Violet, then the font Caveat, then the disc color Black and opens the three menus
+- **THEN** each menu marks its own value and the label is drawn in Caveat and Violet on a black disc
 
 ### Requirement: The shape toolbar holds the reset text position button
 
@@ -263,7 +320,7 @@ The system SHALL hold, in the shape toolbar, the reset button of `text-box` as i
 - **THEN** the first toolbar holds no reset button, and the second holds one
 
 #### Scenario: The reset button changes no other field
-- **WHEN** a Governance Crew whose disc color is Plum and whose label "Ops" is drawn in Caveat has its label box reset
+- **WHEN** a Governance Crew whose disc color is Violet and whose label "Ops" is drawn in Caveat has its label box reset
 - **THEN** it is still the same Governance Crew with its disc, its label, its font and its place in the paint order, and only its text box is gone
 
 #### Scenario: The auto box shows no reset button
@@ -295,8 +352,8 @@ The system SHALL offer, at the head of the toolbar of the only selected Turf of 
 - **THEN** the Crew bar and the avatar are still descendants of the Turf and move with it
 
 #### Scenario: A Turf type change keeps the label, the style and the text box
-- **WHEN** a Turf with the label "Field", the disc color Plum, the font Caveat and a moved text box is selected and the user presses another type button
-- **THEN** the Turf still holds "Field", Plum and Caveat and keeps its text box, and it is drawn with them
+- **WHEN** a Turf with the label "Field", the disc color Violet, the font Caveat and a moved text box is selected and the user presses another type button
+- **THEN** the Turf still holds "Field", Violet and Caveat and keeps its text box, and it is drawn with them
 
 #### Scenario: A Turf type change keeps the place in the paint order
 - **WHEN** a document holds a Base with a Turf holding a Crew bar, and a Post-it in front of both, and the user changes the type of the Turf
