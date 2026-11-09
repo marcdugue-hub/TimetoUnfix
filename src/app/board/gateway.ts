@@ -80,6 +80,14 @@ const STACK_KEYS: Partial<Record<KeyCommand, StackCommand>> = {
 	sendToBack: 'sendToBack',
 }
 
+/** What the page gives the gateway for its context menu (change `stacking-order`, design D8). */
+export interface ContextMenuHost {
+	/** Opens the menu with its top left corner at a client point. */
+	open(at: { x: number; y: number }): void
+	/** The menu is open: the browser's own context menu event opens no second one. */
+	isOpen(): boolean
+}
+
 export interface PerfStats {
 	/** Time from the start of a pointer move handler to the end of the drawing, in ms. */
 	moves: number[]
@@ -371,6 +379,8 @@ export class BoardGateway {
 	private failedExport: string | null = null
 	/** Opens the Export dialog: the page gives it, the key of the command calls it. */
 	private exportOpener: (() => void) | null = null
+	/** The context menu of the page: opens it at a client point, and says whether it is open. */
+	private contextMenu: ContextMenuHost | null = null
 	/** The files the last import refused, shown as the lines of the alert. */
 	private refusals: ImageRefusal[] = []
 	/** The blob URL of each asset an image shows, revoked when the document is replaced. */
@@ -1118,6 +1128,29 @@ export class BoardGateway {
 	// ---------------------------------------------------------------- the export
 
 	/** The page tells the gateway what the Export key does: open the dialog. */
+	/** The context menu of the page, which a right click and Shift+F10 or the Menu key open. */
+	setContextMenu(menu: ContextMenuHost | null): void {
+		this.contextMenu = menu
+	}
+
+	/**
+	 * Opens the context menu over the selection, from the keyboard (design D8): at the centre of
+	 * the box of the selection on the screen. Nothing without a selection, during a gesture or with
+	 * a text open.
+	 */
+	private openContextMenuOverSelection(): void {
+		const delta = this.lastDelta
+		const outlines = delta?.selection ?? []
+		if (!delta || outlines.length === 0 || this.pressed || this.editing() !== null) return
+		if (delta.dragging || delta.resizing || delta.brush) return
+		const boxes = outlines.map((o) => screenAnchor(o, delta.camera))
+		const left = Math.min(...boxes.map((b) => b.x))
+		const top = Math.min(...boxes.map((b) => b.y))
+		const right = Math.max(...boxes.map((b) => b.x + b.w))
+		const bottom = Math.max(...boxes.map((b) => b.y + b.h))
+		this.contextMenu?.open(this.toClient({ x: (left + right) / 2, y: (top + bottom) / 2 }))
+	}
+
 	setExportOpener(open: (() => void) | null): void {
 		this.exportOpener = open
 	}
@@ -2246,10 +2279,15 @@ export class BoardGateway {
 				t: e.timeStamp,
 			})
 		}
-		// On macOS a click with Control is a right click. The lasso is a Control press, so the
-		// browser menu must not open; the board has no menu of its own.
+		// A right click opens the context menu of the page (change `stacking-order`, design D8);
+		// the browser's own menu never opens over the board. On macOS a click with Control is a
+		// right click, but a Control press is the lasso: it opens no menu.
 		const menu = (e: MouseEvent) => {
-			if (e.ctrlKey) e.preventDefault()
+			e.preventDefault()
+			if (IS_MAC && e.ctrlKey) return
+			if (this.contextMenu?.isOpen() || modalDialogOpen() || this.pressed) return
+			const delta = this.send({ type: 'contextPress', ...this.local(e), t: e.timeStamp })
+			if (delta.contextMenu) this.contextMenu?.open({ x: e.clientX, y: e.clientY })
 		}
 		const wheel = (e: WheelEvent) => this.forwardWheel(e)
 		// A press outside the text ends the edit session first, then acts as it would have.
@@ -2385,6 +2423,13 @@ export class BoardGateway {
 			}
 			// The keys of the free stack (change `stacking-order`, design D7): on the board and the
 			// buttons of the page; a text field and the page list keep them, as they keep Page Up.
+			// Shift+F10 and the Menu key open the context menu over the selection (design D8).
+			if (command === 'contextMenu') {
+				if (!pageKeyOwner(e.target instanceof Element ? e.target : null)) return
+				e.preventDefault()
+				if (!this.contextMenu?.isOpen()) this.openContextMenuOverSelection()
+				return
+			}
 			const stack = command === null ? undefined : STACK_KEYS[command]
 			if (stack !== undefined) {
 				if (!pageKeyOwner(e.target instanceof Element ? e.target : null)) return
