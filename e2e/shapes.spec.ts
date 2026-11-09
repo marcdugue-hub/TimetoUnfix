@@ -8,15 +8,23 @@ import {
 	click,
 	drag,
 	editingId,
+	moveTo,
 	openEditor,
 	openFile,
 	part,
+	press,
+	pressBehaviorSwitch,
 	pressedTools,
+	readHistory,
+	readShape,
 	readShapes,
 	readTtufx,
+	release,
 	saveFile,
 	seed,
 	selectedIds,
+	setCamera,
+	toScreen,
 } from './helpers'
 
 /**
@@ -284,5 +292,98 @@ test.describe('A free shape is drawn black on white by default', () => {
 		const body = part(opened, 'T', 'body')
 		await expect(body).toHaveAttribute('fill', '#ffe2df')
 		await expect(body).toHaveAttribute('stroke', '#000000')
+	})
+})
+
+/** The shapes of a kind, in paint order. */
+async function ofKind(page: Page, kind: string): Promise<Shape[]> {
+	return (await readShapes(page)).filter((s) => s.kind === kind)
+}
+
+/** Arms the tile of `kind` and draws from one document point to another. */
+async function drawShape(
+	page: Page,
+	kind: string,
+	from: { x: number; y: number },
+	to: { x: number; y: number },
+): Promise<void> {
+	await armTool(page, kind)
+	await drag(page, from, to)
+}
+
+test.describe('A drag with a shape tool draws the shape', () => {
+	test('A drag draws the box between the press and the pointer', async ({ page }) => {
+		await drawShape(page, 'shapeRect', { x: 300, y: 300 }, { x: 460, y: 400 })
+		const shapes = await readShapes(page)
+		expect(shapes).toHaveLength(1)
+		expect(shapes[0]).toMatchObject({ kind: 'shapeRect', x: 300, y: 300, w: 160, h: 100 })
+		expect(await selectedIds(page)).toEqual([shapes[0]?.id])
+		expect(await pressedTools(page)).toEqual([])
+	})
+
+	test('A drag up and to the left draws the same kind of box', async ({ page }) => {
+		await drawShape(page, 'shapeOval', { x: 500, y: 400 }, { x: 380, y: 300 })
+		const [oval] = await ofKind(page, 'shapeOval')
+		expect(oval).toMatchObject({ x: 380, y: 300, w: 120, h: 100 })
+	})
+
+	test('The shape follows the pointer during the drag', async ({ page }) => {
+		await armTool(page, 'shapeDiamond')
+		await press(page, { x: 300, y: 300 })
+		await moveTo(page, { x: 400, y: 380 })
+		const [diamond] = await ofKind(page, 'shapeDiamond')
+		expect(diamond).toMatchObject({ x: 300, y: 300, w: 100, h: 80 })
+		await expect(part(page, diamond?.id ?? '', 'body')).toHaveCount(1)
+		expect((await readHistory(page)).undo).toBe(0)
+		await release(page)
+	})
+
+	test('A tiny drag gives the minimum size', async ({ page }) => {
+		await drawShape(page, 'shapeTriangle', { x: 300, y: 300 }, { x: 306, y: 305 })
+		const [triangle] = await ofKind(page, 'shapeTriangle')
+		expect(triangle).toMatchObject({ x: 300, y: 300, w: 20, h: 20 })
+	})
+
+	test('A drag over a shape draws over it', async ({ page }) => {
+		await seed(page, { shapes: [bar('C', undefined, 150, 300, 452, 44)] })
+		await drawShape(page, 'shapeRect', { x: 200, y: 320 }, { x: 320, y: 400 })
+		const [rect] = await ofKind(page, 'shapeRect')
+		expect(rect).toMatchObject({ x: 200, y: 320, w: 120, h: 80 })
+		expect(await readShape(page, 'C')).toMatchObject({ x: 150, y: 300 })
+		expect(await selectedIds(page)).toEqual([rect?.id])
+	})
+
+	test('The drawing is exact at another zoom', async ({ page }) => {
+		await setCamera(page, { x: -100, y: -50, zoom: 2 })
+		await armTool(page, 'shapeRect')
+		const start = await toScreen(page, { x: 300, y: 250 })
+		await page.mouse.move(start.x, start.y)
+		await page.mouse.down()
+		await page.mouse.move(start.x + 200, start.y + 100, { steps: 10 })
+		await page.mouse.up()
+		const [rect] = await ofKind(page, 'shapeRect')
+		expect(rect?.w).toBeCloseTo(100, 6)
+		expect(rect?.h).toBeCloseTo(50, 6)
+		expect(rect?.x).toBeCloseTo(300, 6)
+		expect(rect?.y).toBeCloseTo(250, 6)
+	})
+
+	test('The magnet puts both corners on the grid', async ({ page }) => {
+		await pressBehaviorSwitch(page, 'snap-toggle')
+		await drawShape(page, 'shapeOval', { x: 303, y: 297 }, { x: 471, y: 389 })
+		const [oval] = await ofKind(page, 'shapeOval')
+		expect(oval).toMatchObject({ x: 300, y: 300, w: 180, h: 80 })
+	})
+
+	test('The drawn shape goes on top of the free stack', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'P', kind: 'postIt', x: 300, y: 300, w: 200, h: 200 } as Shape],
+		})
+		await drawShape(page, 'shapeRect', { x: 350, y: 350 }, { x: 550, y: 450 })
+		const [rect] = await ofKind(page, 'shapeRect')
+		expect((await readShapes(page)).map((s) => s.id)).toEqual(['P', rect?.id])
+		await click(page, { x: 900, y: 650 })
+		await click(page, { x: 400, y: 400 })
+		expect(await selectedIds(page)).toEqual([rect?.id])
 	})
 })
