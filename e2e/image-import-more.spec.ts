@@ -41,6 +41,7 @@ import {
 	readShapes,
 	readTtufx,
 	redo,
+	rotateTo,
 	saveFile,
 	screenBox,
 	seed,
@@ -87,6 +88,15 @@ function halfTransparentPng(w: number, h: number): Buffer {
 	])
 }
 
+/** The centre of the drawn box of a shape, turned by its angle. */
+function turnedCentre(s: Shape) {
+	const t = ((s.angle ?? 0) * Math.PI) / 180
+	return {
+		x: s.x + (s.w / 2) * Math.cos(t) - (s.h / 2) * Math.sin(t),
+		y: s.y + (s.w / 2) * Math.sin(t) + (s.h / 2) * Math.cos(t),
+	}
+}
+
 const isBoard = (c: { r: number; g: number; b: number }) =>
 	Math.abs(c.r - BOARD.r) <= 1 && Math.abs(c.g - BOARD.g) <= 1 && Math.abs(c.b - BOARD.b) <= 1
 const isDarker = (c: { r: number; g: number; b: number }) =>
@@ -105,6 +115,21 @@ test.describe('An image is a shape that references an asset', () => {
 		const box = await screenBox(page, image.id)
 		const under = await pixelAt(page, { x: box.x + box.w / 2, y: box.y + box.h + 6 })
 		expect(isDarker(under), JSON.stringify(under)).toBe(true)
+	})
+
+	test('An image can be turned', async ({ page }) => {
+		await importImages(page, [png200x100()])
+		const image = await theImage(page)
+		const centre = turnedCentre(image)
+		await rotateTo(page, image.id, 90, { shift: true })
+		const after = await readShape(page, image.id)
+		expect(after.angle).toBe(90)
+		await expect(page.getByTestId(`shape-${image.id}`)).toHaveAttribute('transform', /rotate\(90\)/)
+		await expect(pictureOf(page, image.id)).toHaveAttribute('data-state', 'loaded')
+		const now = turnedCentre(after)
+		expect(now.x).toBeCloseTo(centre.x, 6)
+		expect(now.y).toBeCloseTo(centre.y, 6)
+		expect([after.w, after.h, after.asset]).toEqual([image.w, image.h, image.asset])
 	})
 
 	test('A transparent part of a picture casts no shadow', async ({ page }) => {
@@ -692,12 +717,12 @@ test.describe('Every kind has a definition (images)', () => {
 		const image = await theImage(page)
 		await page.mouse.dblclick(...(await xy(page, { x: image.x + 100, y: image.y + 50 })))
 		expect(await page.evaluate(() => window.__e2e?.readEditing())).toBeNull()
-		// Since `image-shadow-rotation` the image casts the shadow of every element (the name of the
-		// scenario is kept, which the validator requires).
+		// Since `image-shadow-rotation` the image casts the shadow of every element and rotates (the
+		// name of the scenario is kept, which the validator requires).
 		await expect(
 			page.locator(`[data-shape-id="${image.id}"] [data-part="surface"][filter]`),
 		).toHaveCount(1)
-		await expect(page.getByTestId('rotate-handle')).toHaveCount(0)
+		await expect(page.getByTestId('rotate-handle')).toHaveCount(1)
 	})
 
 	test('The image is painted below the Post-it and above the avatars', async ({ page }) => {

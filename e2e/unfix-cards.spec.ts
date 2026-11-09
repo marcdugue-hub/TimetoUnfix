@@ -718,13 +718,36 @@ test.describe('A card is an image with a banner', () => {
 		const card = await addCard(page)
 		expect((await readDocument(page)).settings?.shadows).not.toBe(false)
 		expect(await selectedIds(page)).toEqual([card.id])
-		await expect(page.getByTestId('rotate-handle')).toHaveCount(0)
-		// Since `image-shadow-rotation` the card casts the shadow of every element under its picture
-		// and its banner (the name of the scenario is kept, which the validator requires).
+		// Since `image-shadow-rotation` the card rotates and casts the shadow of every element under
+		// its picture and its banner (the name of the scenario is kept, which the validator requires).
+		const handle = page.getByTestId('rotate-handle')
+		await expect(handle).toHaveCount(1)
+		expect(Number(await handle.getAttribute('data-x'))).toBeLessThan(card.x)
+		expect(Number(await handle.getAttribute('data-y'))).toBeGreaterThan(card.y + card.h)
 		const surface = page.locator(`[data-shape-id="${card.id}"] [data-part="surface"]`)
 		await expect(surface).toHaveAttribute('filter', 'url(#shape-shadow)')
 		await expect(surface.locator('[data-part="picture"]')).toHaveCount(1)
 		await expect(surface.locator('[data-part="card-banner"]')).toHaveCount(1)
+	})
+
+	test('The banner turns with the card', async ({ page }) => {
+		const card = await addCard(page)
+		await rotateTo(page, card.id, 30, { shift: true })
+		expect((await readShape(page, card.id)).angle).toBe(30)
+		// The picture and the strip are drawn in the group of the card, which carries the angle.
+		const group = page.getByTestId(`shape-${card.id}`)
+		await expect(group).toHaveAttribute('transform', /rotate\(30\)/)
+		await expect(group.locator('[data-part="picture"]')).toHaveCount(1)
+		await expect(group.locator('[data-part="card-banner"]')).toHaveCount(1)
+		// In the frame of the card the strip is still under the picture, and its text inside it.
+		const top = Number(await cardBanner(page, card.id).getAttribute('y'))
+		const height = Number(await cardBanner(page, card.id).getAttribute('height'))
+		expect(top).toBeCloseTo(200, 6)
+		expect(Number(await cardPicture(page, card.id).getAttribute('height'))).toBeCloseTo(200, 6)
+		const text = Number(await cardBannerText(page, card.id).getAttribute('y'))
+		expect(text).toBeGreaterThan(top)
+		expect(text).toBeLessThan(top + height)
+		await expect(cardBannerText(page, card.id)).toHaveText(BANNER_EN)
 	})
 
 	test('A card is painted on top of the free stack', async ({ page }) => {

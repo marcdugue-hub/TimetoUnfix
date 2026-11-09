@@ -715,6 +715,73 @@ test.describe('The box of the export follows the turned outline', () => {
 		const facts = await svgFacts(page, svgText(await exportAs(page, { format: 'svg' })))
 		expect(facts.viewBox).toBe('68 168 364 108')
 	})
+
+	test('A turned image widens the box and is exported turned', async ({ page }) => {
+		const picture = new Uint8Array(fixture('red-200x100.png'))
+		const id = sha256(picture)
+		const fileOf = (angle: number) => {
+			// A 200 by 200 image about the centre (200, 200), turned as the rotation handle does.
+			const t = (angle * Math.PI) / 180
+			const x = 200 - (100 * Math.cos(t) - 100 * Math.sin(t))
+			const y = 200 - (100 * Math.sin(t) + 100 * Math.cos(t))
+			return buildTtufx({
+				document: {
+					shapes: [
+						{ id: 'I', kind: 'image', x, y, w: 200, h: 200, asset: id, ...(angle && { angle }) },
+					],
+					assets: [{ id, mime: 'image/png', size: picture.length }],
+					settings: NO_SHADOWS,
+					stack: 1,
+				},
+				assets: { [`${id}.png`]: picture },
+			})
+		}
+		const upright = await openFile(page, fileOf(0))
+		const [x0, y0, w0, h0] = (await viewBoxOf(
+			upright,
+			await exportAs(upright, { format: 'svg' }),
+		)) as number[]
+		const turned = await openFile(page, fileOf(45))
+		const text = svgText(await exportAs(turned, { format: 'svg' }))
+		const [x1, y1, w1, h1] = ((await svgFacts(turned, text)).viewBox ?? '').split(' ').map(Number)
+		const grown = (Math.SQRT2 - 1) * 200
+		expect((w1 as number) - (w0 as number)).toBeCloseTo(grown, 0)
+		expect((h1 as number) - (h0 as number)).toBeCloseTo(grown, 0)
+		expect((x1 as number) + (w1 as number) / 2).toBeCloseTo((x0 as number) + (w0 as number) / 2, 0)
+		expect((y1 as number) + (h1 as number) / 2).toBeCloseTo((y0 as number) + (h0 as number) / 2, 0)
+		const group = await svgQuery(turned, text, 'svg > g[data-shape-id="I"]')
+		expect(group[0]?.attrs.transform).toMatch(/rotate\(45\)/)
+		expect(await svgQuery(turned, text, 'svg > g[data-shape-id="I"] image')).toHaveLength(1)
+	})
+
+	test('A turned card is exported turned with its banner', async ({ page }) => {
+		const picture = new Uint8Array(fixture('red-200x100.png'))
+		const id = sha256(picture)
+		const opened = await openFile(
+			page,
+			buildTtufx({
+				document: {
+					shapes: [{ id: 'K', kind: 'card', x: 300, y: 200, w: 200, h: 214, asset: id, angle: 30 }],
+					assets: [{ id, mime: 'image/png', size: picture.length }],
+					stack: 1,
+				},
+				assets: { [`${id}.png`]: picture },
+			}),
+		)
+		const text = svgText(await exportAs(opened, { format: 'svg' }))
+		const group = await svgQuery(opened, text, 'svg > g[data-shape-id="K"]')
+		expect(group[0]?.attrs.transform).toMatch(/rotate\(30\)/)
+		expect(await svgQuery(opened, text, 'svg > g[data-shape-id="K"] image')).toHaveLength(1)
+		expect(
+			await svgQuery(opened, text, 'svg > g[data-shape-id="K"] [data-part="card-banner"]'),
+		).toHaveLength(1)
+		const [x, y, w, h] = ((await svgFacts(opened, text)).viewBox ?? '').split(' ').map(Number)
+		const turned = await turnedBounds(opened, 'K')
+		expect(turned.x - (x as number)).toBeGreaterThanOrEqual(32 - 0.01)
+		expect(turned.y - (y as number)).toBeGreaterThanOrEqual(32 - 0.01)
+		expect((x as number) + (w as number) - (turned.x + turned.w)).toBeGreaterThanOrEqual(32 - 0.01)
+		expect((y as number) + (h as number) - (turned.y + turned.h)).toBeGreaterThanOrEqual(32 - 0.01)
+	})
 })
 
 // ------------------------------------------------------------------------------------ the PNG
