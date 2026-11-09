@@ -588,8 +588,10 @@ test.describe('The selection has a context menu with the four commands', () => {
 		const board = await page.getByTestId('board').boundingBox()
 		const right = c.x + (board?.width ?? 0) / 2
 		const bottom = c.y + (board?.height ?? 0) / 2
-		await seed(page, { shapes: [postIt('P', right - 210, bottom - 210)] })
-		await rightClick(page, { x: right - 20, y: bottom - 20 })
+		// The zoom controls take the last 54 pixels of the bottom right corner: the press is just
+		// above them, closer to the bottom than the height of the menu.
+		await seed(page, { shapes: [postIt('P', right - 210, bottom - 260)] })
+		await rightClick(page, { x: right - 20, y: bottom - 70 })
 		await expect(menu(page)).toBeVisible()
 		const box = await menu(page).boundingBox()
 		const viewport = page.viewportSize()
@@ -644,7 +646,9 @@ test.describe('An item of the context menu is disabled when it would do nothing'
 		})
 		await rightClick(page, { x: 110, y: 110 })
 		const before = await steps(page)
-		await item(page, 'bringToFront').click()
+		// Playwright waits for an aria-disabled element to be enabled: the press is forced, as the
+		// user's press is not refused.
+		await item(page, 'bringToFront').click({ force: true })
 		await expect(menu(page)).toBeVisible()
 		expect(await order(page)).toEqual(['K', 'L'])
 		expect(await steps(page)).toBe(before)
