@@ -1,11 +1,17 @@
+import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
+import type { Shape } from '../src/core-pkg/board'
 import {
 	armTool,
+	bar,
 	click,
+	drag,
 	editingId,
 	openEditor,
+	part,
 	pressedTools,
 	readShapes,
+	seed,
 	selectedIds,
 } from './helpers'
 
@@ -22,6 +28,23 @@ const SHAPES = [
 	{ kind: 'shapeDiamond', w: 140, h: 100 },
 	{ kind: 'shapeTriangle', w: 120, h: 104 },
 ] as const
+
+/** A free shape of `kind` in the box given, for a seed. */
+function free(id: string, kind: string, x: number, y: number, w: number, h: number): Shape {
+	return { id, kind, x, y, w, h } as Shape
+}
+
+/** The points of the polygon a shape is drawn with, in document units. */
+async function polygonOf(page: Page, id: string, origin: { x: number; y: number }) {
+	const body = part(page, id, 'body')
+	expect(await body.evaluate((n) => n.tagName.toLowerCase())).toBe('polygon')
+	const points = (await body.getAttribute('points')) ?? ''
+	return points
+		.trim()
+		.split(/\s+/)
+		.map((pair) => pair.split(',').map(Number))
+		.map(([x, y]) => ({ x: (x ?? 0) + origin.x, y: (y ?? 0) + origin.y }))
+}
 
 test.use({ locale: 'en-US' })
 
@@ -86,5 +109,90 @@ test.describe('The four free shapes are four kinds of one table', () => {
 		}
 		const shapes = await readShapes(page)
 		expect(shapes.map((s) => [s.kind, s.w, s.h])).toEqual(SHAPES.map((s) => [s.kind, s.w, s.h]))
+	})
+})
+
+test.describe('The four free shapes are four kinds of one table', () => {
+	test('The oval is an ellipse inscribed in its box', async ({ page }) => {
+		await seed(page, { shapes: [free('O', 'shapeOval', 300, 300, 160, 100)] })
+		const body = part(page, 'O', 'body')
+		expect(await body.evaluate((n) => n.tagName.toLowerCase())).toBe('ellipse')
+		const [cx, cy, rx, ry] = await Promise.all(
+			['cx', 'cy', 'rx', 'ry'].map(async (a) => Number(await body.getAttribute(a))),
+		)
+		expect({ cx: (cx ?? 0) + 300, cy: (cy ?? 0) + 300, rx, ry }).toEqual({
+			cx: 380,
+			cy: 350,
+			rx: 80,
+			ry: 50,
+		})
+	})
+
+	test('The diamond has its vertices on the middles of its sides', async ({ page }) => {
+		await seed(page, { shapes: [free('D', 'shapeDiamond', 300, 300, 140, 100)] })
+		expect(await polygonOf(page, 'D', { x: 300, y: 300 })).toEqual([
+			{ x: 370, y: 300 },
+			{ x: 440, y: 350 },
+			{ x: 370, y: 400 },
+			{ x: 300, y: 350 },
+		])
+	})
+
+	test('The triangle points up', async ({ page }) => {
+		await seed(page, { shapes: [free('T', 'shapeTriangle', 300, 300, 120, 104)] })
+		expect(await polygonOf(page, 'T', { x: 300, y: 300 })).toEqual([
+			{ x: 360, y: 300 },
+			{ x: 420, y: 404 },
+			{ x: 300, y: 404 },
+		])
+	})
+
+	test('The rectangle is its box', async ({ page }) => {
+		await seed(page, { shapes: [free('R', 'shapeRect', 300, 300, 160, 100)] })
+		const body = part(page, 'R', 'body')
+		expect(await body.evaluate((n) => n.tagName.toLowerCase())).toBe('rect')
+		await expect(body).toHaveAttribute('width', '160')
+		await expect(body).toHaveAttribute('height', '100')
+		expect(Number((await body.getAttribute('x')) ?? 0)).toBe(0)
+		expect(Number((await body.getAttribute('y')) ?? 0)).toBe(0)
+		// Square corners.
+		expect(Number((await body.getAttribute('rx')) ?? 0)).toBe(0)
+	})
+})
+
+test.describe('A free shape is hit on its whole filled figure', () => {
+	test('A click in the middle of a diamond selects it', async ({ page }) => {
+		await seed(page, { shapes: [free('D', 'shapeDiamond', 300, 300, 140, 100)] })
+		await click(page, { x: 370, y: 350 })
+		expect(await selectedIds(page)).toEqual(['D'])
+	})
+
+	test('A click in the empty corner of a diamond takes nothing', async ({ page }) => {
+		await seed(page, { shapes: [free('D', 'shapeDiamond', 300, 300, 140, 100)] })
+		await click(page, { x: 306, y: 306 })
+		expect(await selectedIds(page)).toEqual([])
+	})
+
+	test('A click in the empty corner of a triangle reaches the shape behind', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				bar('C', undefined, 250, 280, 452, 44),
+				free('T', 'shapeTriangle', 300, 300, 120, 104),
+			],
+		})
+		await click(page, { x: 306, y: 310 })
+		expect(await selectedIds(page)).toEqual(['C'])
+	})
+
+	test('A click in the empty corner of an oval takes nothing', async ({ page }) => {
+		await seed(page, { shapes: [free('O', 'shapeOval', 300, 300, 160, 100)] })
+		await click(page, { x: 305, y: 305 })
+		expect(await selectedIds(page)).toEqual([])
+	})
+
+	test('A rectangle over the empty corner of an oval leaves it out', async ({ page }) => {
+		await seed(page, { shapes: [free('O', 'shapeOval', 300, 300, 160, 100)] })
+		await drag(page, { x: 280, y: 280 }, { x: 310, y: 310 })
+		expect(await selectedIds(page)).toEqual([])
 	})
 })
