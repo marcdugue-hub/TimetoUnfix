@@ -20,6 +20,8 @@ import { clearOfZoomCluster } from './zoom'
 interface Props {
 	session: ShapeStyleSession
 	t: (key: Key) => string
+	onStroke: (stroke: string) => void
+	onFill: (fill: string) => void
 	onResetTextBox: () => void
 }
 
@@ -61,9 +63,6 @@ const RADIUS_VALUE: CSSProperties = {
 	color: '#333',
 	marginRight: 2,
 }
-
-/** A choice that is not wired to a command yet. */
-const ignore = () => {}
 
 /** A short line drawn in a stroke width and style, the picture of a thickness or a line style. */
 export function LineSample({ width, dash }: { width: number; dash?: StrokeStyle }) {
@@ -180,7 +179,7 @@ function RadiusSlider({ value, label }: { value: number; label: string }) {
  * moved text box. It decides no rule: a choice sends one command to the gateway and the core makes
  * the one history entry.
  */
-export function ShapeStyleToolbar({ session, t, onResetTextBox }: Props) {
+export function ShapeStyleToolbar({ session, t, onStroke, onFill, onResetTextBox }: Props) {
 	const { anchor, values } = session
 	const ref = useRef<HTMLDivElement>(null)
 	const [palette, setPalette] = useState<OpenPalette>(null)
@@ -237,7 +236,7 @@ export function ShapeStyleToolbar({ session, t, onResetTextBox }: Props) {
 				open={palette === 'stroke'}
 				onToggle={toggle('stroke')}
 				onClose={close}
-				onChoose={ignore}
+				onChoose={onStroke}
 			/>
 			<ColorPalette
 				value={values.fillShown}
@@ -248,7 +247,8 @@ export function ShapeStyleToolbar({ session, t, onResetTextBox }: Props) {
 				open={palette === 'fill'}
 				onToggle={toggle('fill')}
 				onClose={close}
-				onChoose={ignore}
+				onChoose={onFill}
+				light
 			/>
 			<IconButton
 				label={t('shapeStyle.noFill')}

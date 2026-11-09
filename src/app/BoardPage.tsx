@@ -560,6 +560,8 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						key={shapeStyle.ids.join(',')}
 						session={shapeStyle}
 						t={t}
+						onStroke={(value) => gateway.current?.setShapeStyle({ field: 'stroke', value })}
+						onFill={(value) => gateway.current?.setShapeStyle({ field: 'fill', value })}
 						onResetTextBox={() => gateway.current?.resetTextBox()}
 					/>
 				)}

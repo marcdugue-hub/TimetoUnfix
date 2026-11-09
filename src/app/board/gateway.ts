@@ -21,6 +21,7 @@ import type {
 	StackCommand,
 	StackCommands,
 	Stage,
+	StyleChange,
 	VerticalAlign,
 } from '../../core-pkg/board'
 import init, {
@@ -1549,6 +1550,15 @@ export class BoardGateway {
 	/** The reset button of a text box: the core removes the field, one history entry. */
 	resetTextBox(): void {
 		this.send({ type: 'resetTextBox', t: performance.now() })
+	}
+
+	/**
+	 * One choice of the shape style bar, for every selected free shape (spec `shapes`, shape-style
+	 * design D2): the core applies it as one history entry, the default of a kind removing the
+	 * field.
+	 */
+	setShapeStyle(change: StyleChange): void {
+		this.send({ type: 'setShapeStyle', change, t: performance.now() })
 	}
 
 	/** The Group command: Cmd+G / Ctrl+G and the Group button. One input, one history entry. */

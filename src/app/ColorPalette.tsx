@@ -40,7 +40,8 @@ interface Props {
 	automatic?: AutomaticSwatch
 	/**
 	 * True for a picker that asks for a fill: the twelve light tones follow the fifteen swatches,
-	 * each in the column of its strong tone (colors-palette, design D4). No control sets it yet.
+	 * each in the column of its strong tone (colors-palette, design D4): the fill color of a free
+	 * shape (shape-style).
 	 */
 	light?: boolean
 }
