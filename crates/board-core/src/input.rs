@@ -408,6 +408,11 @@ pub enum Input {
         y: f64,
         t: f64,
     },
+    /// One command of the free stack on the free elements of the selection (`stacking-order`,
+    /// design D4): one history entry when the order changes, nothing otherwise. Ignored while a
+    /// gesture runs or a text is open.
+    #[serde(rename_all = "camelCase")]
+    Arrange { command: StackCommand, t: f64 },
     /// Group the selected units into one new group (`groups`, design D3): Cmd+G on macOS, Ctrl+G
     /// elsewhere, and the Group button of the composition palette. One history entry; nothing with
     /// fewer than two units, during a gesture or with a text open.

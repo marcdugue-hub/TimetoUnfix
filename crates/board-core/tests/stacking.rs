@@ -6,7 +6,7 @@
 mod common;
 
 use board_core::input::PlaceLayout;
-use board_core::{Editor, ImageItem, Input, Shape};
+use board_core::{Editor, ImageItem, Input, Shape, StackCommand};
 use common::*;
 
 const VIEW: (f64, f64) = (1000.0, 600.0);
@@ -117,4 +117,198 @@ fn the_free_kinds_are_drawn_above_every_unfix_element() {
         ["postIt", "text", "legend", "image", "card"],
         "{kinds:?}"
     );
+}
+
+// ------------------------------------------------- spec `undo-redo`: one undo step per command
+
+/// A Post-it P, an image I and a free text T, in that order: P and I overlap, I and T overlap,
+/// P and T do not.
+fn three() -> Editor {
+    editor(vec![
+        shape("P", "postIt", None, (0.0, 0.0, 200.0, 200.0)),
+        shape("I", "image", None, (150.0, 0.0, 200.0, 200.0)),
+        shape("T", "text", None, (300.0, 50.0, 200.0, 20.8)),
+    ])
+}
+
+const ON_P: (f64, f64) = (50.0, 100.0);
+const ON_I: (f64, f64) = (250.0, 150.0);
+const ON_T: (f64, f64) = (450.0, 60.0);
+
+fn arrange(e: &mut Editor, command: StackCommand) -> board_core::Delta {
+    e.handle(Input::Arrange { command, t: 0.0 })
+}
+
+fn undo_key(e: &mut Editor) {
+    key(e, "z", accel());
+}
+
+fn redo_key(e: &mut Editor) {
+    key(
+        e,
+        "z",
+        board_core::Mods {
+            accel: true,
+            shift: true,
+            ..board_core::Mods::default()
+        },
+    );
+}
+
+/// Runs `command` on the selection made by `points`, checks the order it gives, one history
+/// entry and the order in the delta, then undo and redo.
+fn round_trip(points: &[(f64, f64)], command: StackCommand, before: &[&str], after: &[&str]) {
+    let mut e = three();
+    for (i, &(x, y)) in points.iter().enumerate() {
+        if i == 0 {
+            click(&mut e, x, y);
+        } else {
+            shift_click(&mut e, x, y);
+        }
+    }
+    assert_eq!(ids(&e), before);
+    let steps = e.undo_count();
+    let delta = arrange(&mut e, command);
+    assert_eq!(ids(&e), after, "{command:?}");
+    assert_eq!(e.undo_count(), steps + 1);
+    let drawn: Option<Vec<String>> = delta
+        .order
+        .map(|order| order.into_iter().map(|id| id.0).collect());
+    assert_eq!(
+        drawn.as_deref(),
+        Some(
+            after
+                .iter()
+                .map(|s| s.to_string())
+                .collect::<Vec<_>>()
+                .as_slice()
+        )
+    );
+    undo_key(&mut e);
+    assert_eq!(ids(&e), before);
+    redo_key(&mut e);
+    assert_eq!(ids(&e), after);
+}
+
+#[test]
+fn undo_of_bring_to_front_gives_the_order_back() {
+    round_trip(
+        &[ON_P],
+        StackCommand::BringToFront,
+        &["P", "I", "T"],
+        &["I", "T", "P"],
+    );
+}
+
+#[test]
+fn undo_of_bring_forward_gives_the_order_back() {
+    round_trip(
+        &[ON_P],
+        StackCommand::BringForward,
+        &["P", "I", "T"],
+        &["I", "P", "T"],
+    );
+}
+
+#[test]
+fn undo_of_send_backward_gives_the_order_back() {
+    round_trip(
+        &[ON_I],
+        StackCommand::SendBackward,
+        &["P", "I", "T"],
+        &["I", "P", "T"],
+    );
+}
+
+#[test]
+fn undo_of_send_to_back_gives_the_order_back() {
+    round_trip(
+        &[ON_I, ON_T],
+        StackCommand::SendToBack,
+        &["P", "I", "T"],
+        &["I", "T", "P"],
+    );
+}
+
+#[test]
+fn a_stacking_command_that_changes_nothing_adds_no_step() {
+    let mut e = three();
+    click(&mut e, ON_T.0, ON_T.1);
+    let steps = e.undo_count();
+    arrange(&mut e, StackCommand::BringToFront);
+    assert_eq!(e.undo_count(), steps);
+    assert_eq!(ids(&e), ["P", "I", "T"]);
+    // The bottommost one moves, and that is one step.
+    click(&mut e, ON_P.0, ON_P.1);
+    arrange(&mut e, StackCommand::BringToFront);
+    assert_eq!(e.undo_count(), steps + 1);
+}
+
+#[test]
+fn a_stacking_command_that_changes_nothing_keeps_the_redo_stack() {
+    let mut e = editor(vec![
+        shape("K", "crewBar", None, (0.0, 400.0, 452.0, 44.0)),
+        shape("I", "image", None, (150.0, 0.0, 200.0, 200.0)),
+        shape("P", "postIt", None, (0.0, 0.0, 200.0, 200.0)),
+    ]);
+    click(&mut e, 50.0, 100.0);
+    arrange(&mut e, StackCommand::SendToBack);
+    assert_eq!(ids(&e), ["K", "P", "I"]);
+    undo_key(&mut e);
+    assert_eq!(e.redo_count(), 1);
+    click(&mut e, 400.0, 420.0);
+    assert_eq!(sel(&e), ["K"]);
+    arrange(&mut e, StackCommand::BringToFront);
+    assert_eq!(e.redo_count(), 1);
+    redo_key(&mut e);
+    assert_eq!(ids(&e), ["K", "P", "I"]);
+}
+
+#[test]
+fn a_stacking_command_keeps_the_selection() {
+    let mut e = three();
+    click(&mut e, ON_P.0, ON_P.1);
+    shift_click(&mut e, ON_I.0, ON_I.1);
+    arrange(&mut e, StackCommand::BringToFront);
+    assert_eq!(ids(&e), ["T", "P", "I"]);
+    assert_eq!(sel(&e), ["P", "I"]);
+}
+
+#[test]
+fn a_stacking_command_is_ignored_while_a_text_is_open_or_a_gesture_runs() {
+    let mut e = three();
+    // A drag of P is running.
+    down(&mut e, ON_P.0, ON_P.1);
+    mv(&mut e, ON_P.0 + 30.0, ON_P.1);
+    arrange(&mut e, StackCommand::BringToFront);
+    assert_eq!(ids(&e), ["P", "I", "T"]);
+    up(&mut e, ON_P.0 + 30.0, ON_P.1);
+    // The text of P is open.
+    e.handle(Input::EditSelection { t: 0.0 });
+    let steps = e.undo_count();
+    arrange(&mut e, StackCommand::BringToFront);
+    assert_eq!(ids(&e), ["P", "I", "T"]);
+    assert_eq!(e.undo_count(), steps);
+    commit(&mut e);
+    // Once the text is closed the command runs.
+    arrange(&mut e, StackCommand::BringToFront);
+    assert_eq!(ids(&e), ["I", "T", "P"]);
+}
+
+#[test]
+fn a_stacking_command_keeps_every_parent() {
+    let mut e = editor(vec![
+        shape("B", "baseStronglyAligned", None, (0.0, 0.0, 800.0, 700.0)),
+        shape("K", "crewBar", Some("B"), (100.0, 300.0, 452.0, 44.0)),
+        shape("I", "image", Some("K"), (150.0, 290.0, 100.0, 60.0)),
+        shape("T", "text", Some("K"), (200.0, 310.0, 200.0, 20.8)),
+    ]);
+    click(&mut e, 175.0, 300.0);
+    assert_eq!(sel(&e), ["I"]);
+    arrange(&mut e, StackCommand::BringToFront);
+    assert_eq!(ids(&e), ["B", "K", "T", "I"]);
+    let parent = |e: &Editor, id: &str| get(e, id).parent.as_ref().map(|p| p.0.clone());
+    assert_eq!(parent(&e, "I").as_deref(), Some("K"));
+    assert_eq!(parent(&e, "T").as_deref(), Some("K"));
+    assert_eq!(parent(&e, "K").as_deref(), Some("B"));
 }
