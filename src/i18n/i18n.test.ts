@@ -853,3 +853,38 @@ describe('The free shapes and the Shapes group are named in both languages', () 
 		])
 	})
 })
+
+describe('The shape style bar is named in both languages', () => {
+	const NAMES: Record<string, [string, string]> = {
+		'shapeStyle.toolbar': ['Shape style', 'Style de la forme'],
+		'shapeStyle.stroke': ['Stroke color', 'Couleur du contour'],
+		'shapeStyle.strokes': ['Stroke colors', 'Couleurs du contour'],
+		'shapeStyle.fill': ['Fill color', 'Couleur de remplissage'],
+		'shapeStyle.fills': ['Fill colors', 'Couleurs de remplissage'],
+		'shapeStyle.noFill': ['No fill', 'Sans remplissage'],
+		'shapeStyle.thickness': ['Thickness', 'Épaisseur'],
+		'shapeStyle.thicknesses': ['Thicknesses', 'Épaisseurs'],
+		'shapeStyle.thin': ['Thin', 'Fine'],
+		'shapeStyle.medium': ['Medium', 'Moyenne'],
+		'shapeStyle.thick': ['Thick', 'Épaisse'],
+		'shapeStyle.dash': ['Line style', 'Style de trait'],
+		'shapeStyle.dashes': ['Line styles', 'Styles de trait'],
+		'shapeStyle.solid': ['Solid', 'Continu'],
+		'shapeStyle.dashed': ['Dashed', 'Tirets'],
+		'shapeStyle.dotted': ['Dotted', 'Pointillés'],
+		'shapeStyle.radius': ['Corner radius', 'Arrondi des angles'],
+	}
+
+	it('The style bar words are in both dictionaries', () => {
+		const read = (language: Language, key: string) =>
+			(dictionaries[language] as Record<string, string>)[key]
+		for (const [key, [en, fr]] of Object.entries(NAMES)) {
+			expect(read('en', key), key).toBe(en)
+			expect(read('fr', key), key).toBe(fr)
+		}
+		const keys = (language: Language) =>
+			Object.keys(dictionaries[language]).filter((k) => k.startsWith('shapeStyle.'))
+		expect(keys('en').sort()).toEqual(Object.keys(NAMES).sort())
+		expect(keys('fr').sort()).toEqual(Object.keys(NAMES).sort())
+	})
+})

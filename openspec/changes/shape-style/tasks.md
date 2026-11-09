@@ -58,8 +58,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 10. Names in both languages (i18n: "The shape style bar is named in both languages")
 
-- [ ] 10.1 Write the failing tests: Vitest in `src/i18n/i18n.test.ts`, `describe('The shape style bar is named in both languages')`, `it('The style bar words are in both dictionaries')` (every key of the bar, its palettes and entries in `en` and `fr`, non-empty, with the values of the spec); Playwright in `e2e/i18n.spec.ts`, `The shape style bar is named in both languages › The style bar follows the language`, `› The entries of the thickness and the stroke style are named in both languages`. Run `npx vitest run src/i18n` and `npx playwright test e2e/i18n.spec.ts --project=chromium -g "shape style bar"`; expected failure: a key missing or a French value different from the spec (5.4 added the keys; a value that already matches makes that test a guard, say so).
-- [ ] 10.2 Implement whatever 10.1 shows missing in `src/i18n/en.ts` and `fr.ts`. Verify the commands of 10.1.
+- [x] 10.1 Write the failing tests: Vitest in `src/i18n/i18n.test.ts`, `describe('The shape style bar is named in both languages')`, `it('The style bar words are in both dictionaries')` (every key of the bar, its palettes and entries in `en` and `fr`, non-empty, with the values of the spec); Playwright in `e2e/i18n.spec.ts`, `The shape style bar is named in both languages › The style bar follows the language`, `› The entries of the thickness and the stroke style are named in both languages`. Run `npx vitest run src/i18n` and `npx playwright test e2e/i18n.spec.ts --project=chromium -g "shape style bar"`; expected failure: a key missing or a French value different from the spec (5.4 added the keys; a value that already matches makes that test a guard, say so).
+- [x] 10.2 Implement whatever 10.1 shows missing in `src/i18n/en.ts` and `fr.ts`. Verify the commands of 10.1.
 
 ## 11. Undo and redo of every choice, and the selection (shapes: "Every style change is one undo step", "The style bar applies to every free shape of the selection", "Every gesture on a free shape is one undo step")
 
