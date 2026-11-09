@@ -87,3 +87,136 @@ fn a_turned_diamond_is_hit_by_its_turned_figure() {
     click(&mut e, 330.0, 300.0);
     assert!(sel(&e).is_empty(), "{:?}", sel(&e));
 }
+
+// -------------------------------------------------------------- the drawing by a drag
+//
+// Spec `shapes`, "A drag with a shape tool draws the shape"; spec `shape-lifecycle`, "Creating a
+// shape with an armed tool" (a drag with the tool of a kind drawn by a drag draws it).
+
+/// The shapes of a kind, in paint order.
+fn of_kind<'a>(e: &'a board_core::Editor, kind: &str) -> Vec<&'a Shape> {
+    e.document()
+        .shapes
+        .iter()
+        .filter(|s| s.kind.as_str() == kind)
+        .collect()
+}
+
+fn boxed(s: &Shape) -> (f64, f64, f64, f64) {
+    (s.x, s.y, s.w, s.h)
+}
+
+#[test]
+fn a_drag_with_the_tool_of_a_free_shape_draws_it() {
+    let mut e = editor(vec![]);
+    arm(&mut e, "shapeRect");
+    drag(&mut e, (300.0, 300.0), (460.0, 400.0));
+    let drawn = of_kind(&e, "shapeRect");
+    assert_eq!(drawn.len(), 1);
+    assert_eq!(boxed(drawn[0]), (300.0, 300.0, 160.0, 100.0));
+    let id = drawn[0].id.0.clone();
+    assert_eq!(sel(&e), vec![id]);
+    assert_eq!(tool(&mut e), None);
+    assert_eq!(e.undo_count(), 1);
+}
+
+#[test]
+fn the_shape_follows_the_pointer_during_the_drag() {
+    let mut e = editor(vec![]);
+    arm(&mut e, "shapeDiamond");
+    down(&mut e, 300.0, 300.0);
+    mv(&mut e, 350.0, 340.0);
+    mv(&mut e, 400.0, 380.0);
+    let drawn = of_kind(&e, "shapeDiamond");
+    assert_eq!(drawn.len(), 1, "the diamond is drawn before the release");
+    assert_eq!(boxed(drawn[0]), (300.0, 300.0, 100.0, 80.0));
+    assert_eq!(e.undo_count(), 0, "no step before the release");
+}
+
+#[test]
+fn a_drag_over_a_shape_draws_over_it() {
+    let mut e = editor(vec![shape(
+        "C",
+        "crewBar",
+        None,
+        (150.0, 100.0, 452.0, 44.0),
+    )]);
+    arm(&mut e, "shapeRect");
+    drag(&mut e, (200.0, 120.0), (320.0, 200.0));
+    let drawn = of_kind(&e, "shapeRect");
+    assert_eq!(drawn.len(), 1);
+    assert_eq!(boxed(drawn[0]), (200.0, 120.0, 120.0, 80.0));
+    assert_eq!(pos(&e, "C"), (150.0, 100.0));
+    assert!(!sel(&e).contains(&"C".to_owned()));
+}
+
+#[test]
+fn the_drawing_is_exact_at_another_zoom() {
+    let mut e = editor(vec![]);
+    e.set_camera(board_core::Camera {
+        x: 40.0,
+        y: -30.0,
+        zoom: 2.0,
+    });
+    arm(&mut e, "shapeRect");
+    let press = e.to_doc(400.0, 300.0);
+    drag(&mut e, (400.0, 300.0), (600.0, 400.0));
+    let drawn = of_kind(&e, "shapeRect");
+    assert_eq!(drawn.len(), 1);
+    let s = drawn[0];
+    assert!(
+        (s.w - 100.0).abs() < 1e-9 && (s.h - 50.0).abs() < 1e-9,
+        "{s:?}"
+    );
+    assert!(
+        (s.x - press.0).abs() < 1e-9 && (s.y - press.1).abs() < 1e-9,
+        "{s:?}"
+    );
+}
+
+#[test]
+fn the_drawn_shape_goes_on_top_of_the_free_stack() {
+    let mut e = editor(vec![shape(
+        "P",
+        "postIt",
+        None,
+        (300.0, 300.0, 200.0, 200.0),
+    )]);
+    arm(&mut e, "shapeRect");
+    drag(&mut e, (350.0, 350.0), (550.0, 450.0));
+    let id = of_kind(&e, "shapeRect")[0].id.0.clone();
+    assert_eq!(ids(&e), vec!["P".to_owned(), id.clone()]);
+    click(&mut e, 900.0, 900.0);
+    click(&mut e, 400.0, 400.0);
+    assert_eq!(sel(&e), vec![id]);
+}
+
+#[test]
+fn the_drawn_shape_takes_the_parent_under_its_centre() {
+    let mut e = editor(vec![
+        shape(
+            "A",
+            "baseStronglyAligned",
+            None,
+            (100.0, 100.0, 416.0, 400.0),
+        ),
+        shape("C", "crewBar", Some("A"), (130.0, 250.0, 352.0, 44.0)),
+    ]);
+    arm(&mut e, "shapeOval");
+    // The centre of the drawn box, (300, 272), lies on the Crew bar.
+    drag(&mut e, (260.0, 252.0), (340.0, 292.0));
+    let drawn = of_kind(&e, "shapeOval");
+    assert_eq!(drawn.len(), 1);
+    assert_eq!(drawn[0].parent.as_ref().map(|p| p.0.as_str()), Some("C"));
+}
+
+/// Creating a shape with an armed tool › A press that becomes a drag creates nothing (a kind that
+/// is not drawn by a drag).
+#[test]
+fn a_press_that_becomes_a_drag_creates_nothing() {
+    let mut e = editor(vec![]);
+    arm(&mut e, "crewBar");
+    drag(&mut e, (300.0, 300.0), (460.0, 400.0));
+    assert!(e.document().shapes.is_empty());
+    assert_eq!(tool(&mut e), Some("crewBar".to_owned()));
+}
