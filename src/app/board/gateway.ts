@@ -2310,7 +2310,14 @@ export class BoardGateway {
 			// of `key-bindings.ts` is what this handler executes, so it cannot drift from the
 			// shortcuts the Help dialog documents (change `help-dialog`, design D4).
 			const command = commandFor(
-				{ key: k, accel: mods.accel, shift: e.shiftKey, alt: e.altKey, ctrl: e.ctrlKey },
+				{
+					key: k,
+					code: e.code,
+					accel: mods.accel,
+					shift: e.shiftKey,
+					alt: e.altKey,
+					ctrl: e.ctrlKey,
+				},
 				PLATFORM,
 			)
 			// Export is the command of its button, from the keyboard. Cmd/Ctrl+Shift+X is no shortcut of
