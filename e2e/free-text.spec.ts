@@ -173,6 +173,18 @@ test.describe('A free text is a contained shape with no fill and no outline', ()
 		expect(await selectedIds(page)).toEqual([created?.id])
 	})
 
+	test('A free text can be sent behind a Post-it', async ({ page }) => {
+		await seed(page, {
+			shapes: [postIt('P', 100, 100), freeText('T', 150, 150, { text: 'Plan' })],
+		})
+		await click(page, { x: 330, y: 160 })
+		expect(await selectedIds(page)).toEqual(['T'])
+		await page.keyboard.press('Alt+BracketLeft')
+		expect(await drawnOrder(page)).toEqual(['T', 'P'])
+		await click(page, { x: 200, y: 160 })
+		expect(await selectedIds(page)).toEqual(['P'])
+	})
+
 	test('A free text has neither fill nor outline', async ({ page }) => {
 		await seed(page, { shapes: [freeText('T', 100, 100, { text: 'Plan' })] })
 		await expect(page.getByTestId('text-T')).toHaveText('Plan')
