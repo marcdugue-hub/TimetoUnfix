@@ -644,7 +644,19 @@ test.describe('Layer ranks follow the layering of the norm', () => {
 
 	test('The five free kinds share one rank above every unFIX rank', async ({ page }) => {
 		const defs = await page.evaluate(() => window.__e2e?.definitions() ?? [])
-		const free = ['postIt', 'text', 'image', 'card', 'legend']
+		// The name is historic: the four free shapes of `shapes-core` share the rank too (spec
+		// `stacking-order` changed: they are free elements).
+		const free = [
+			'postIt',
+			'text',
+			'image',
+			'card',
+			'legend',
+			'shapeOval',
+			'shapeRect',
+			'shapeDiamond',
+			'shapeTriangle',
+		]
 		for (const key of free) {
 			expect(defs.find((d) => d.key === key)?.layer, key).toBe(100)
 		}
