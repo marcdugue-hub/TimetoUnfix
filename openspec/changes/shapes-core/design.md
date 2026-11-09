@@ -134,8 +134,8 @@ Two new cases in `e2e/fluidity.spec.ts` (project `chromium-fluidity`), on a `sha
 
 | Case (p95 move ms / p95 draw ms / median frame ms / idle ms) | Before | After |
 |---|---|---|
-| Free drag at baseline size | | |
-| Free drag with every shadow at baseline size | | |
+| Free drag at baseline size | 0.8 / 0.3 / 16.7 / 16.7 | |
+| Free drag with every shadow at baseline size | 1.0 / 0.4 / 16.7 / 16.7 | |
 | Free drag with free shapes at baseline size (new) | | |
 | Drawing a shape at baseline size (new) | – | |
 
@@ -166,4 +166,4 @@ No data migration: a file written before this change holds no free shape and ope
 
 ## Choices made during apply
 
-(filled during apply)
+- Fluidity before (task 1.1, `TTUFX_PORT=5191 npx playwright test e2e/fluidity.spec.ts --project=chromium-fluidity --no-deps`, three runs, ms: p95 move / p95 draw / median frame / idle): free drag 0.7/0.3/16.7/16.7, 0.9/0.3/16.7/16.7, 0.8/0.3/16.7/16.7; free drag with every shadow 0.9/0.4/16.7/16.7, 1.0/0.4/16.7/16.7, 1.0/0.4/16.7/16.7. The table holds the medians. The measure was taken before the first commit of the apply step and committed after it, because the first commit of the step must be a test commit (TDD protocol).
