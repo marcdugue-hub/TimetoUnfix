@@ -1,13 +1,16 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import type { Shape } from '../src/core-pkg/board'
+import type { Document, Shape } from '../src/core-pkg/board'
 import {
 	bar,
+	buildTtufx,
 	click,
 	drag,
 	editingId,
 	moveTo,
 	openEditor,
+	openFile,
+	part,
 	postIt,
 	press,
 	readShape,
@@ -17,6 +20,7 @@ import {
 	selectedIds,
 	textPoint,
 	toScreen,
+	undo,
 } from './helpers'
 
 /**
@@ -281,5 +285,161 @@ test.describe('Selecting free shapes shows the shape style bar', () => {
 		expect(await selectedIds(page)).toEqual(['R'])
 		await expect(styleBar(page).getByTestId('reset-text-box')).toHaveCount(1)
 		expect((await controls(page)).at(-1)).toBe('reset-text-box')
+	})
+})
+
+/** The fifteen swatches of the shared palette, three neutrals then the strong tones. */
+const SWATCHES = [
+	'000000',
+	'6b6b6b',
+	'ffffff',
+	'bf3a39',
+	'a85104',
+	'896301',
+	'6a6d00',
+	'227901',
+	'057957',
+	'087679',
+	'0470a5',
+	'334fb8',
+	'6c3faf',
+	'a243a1',
+	'b63a79',
+]
+
+/** The twelve light tones, in the order of the hues. */
+const LIGHT = [
+	'ffe2df',
+	'fee3d4',
+	'fbe7c4',
+	'eaeec8',
+	'd9f2d3',
+	'ccf5e1',
+	'c3f4f6',
+	'd6edfe',
+	'e1e9fe',
+	'ece5fe',
+	'fddefb',
+	'fee0eb',
+]
+
+const colorPalette = (page: Page): Locator => page.getByTestId('color-palette')
+
+/** The test ids of the entries of an open palette, in order, and of the pressed ones. */
+async function entries(palette: Locator): Promise<(string | null)[]> {
+	return palette
+		.locator('button')
+		.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
+}
+
+async function pressedEntries(palette: Locator): Promise<(string | null)[]> {
+	return palette
+		.locator('button[aria-pressed="true"]')
+		.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
+}
+
+/** A `.ttufx` file of version 1 holding the shapes given. */
+function fileOf(shapes: Record<string, unknown>[]): Uint8Array {
+	return buildTtufx({ document: { shapes } as unknown as Document })
+}
+
+/** Opens a palette of the bar and presses one of its entries. */
+async function choose(page: Page, trigger: string, entry: string): Promise<void> {
+	await page.getByTestId(trigger).click()
+	await page.getByTestId(entry).click()
+}
+
+test.describe('The stroke color is chosen among the fifteen swatches', () => {
+	test('The stroke palette shows the fifteen swatches', async ({ page }) => {
+		await seed(page, { shapes: [free('R', 'shapeRect', 300, 300, 160, 100)] })
+		await click(page, { x: 380, y: 350 })
+		await page.getByTestId('shape-stroke').click()
+		await expect(colorPalette(page)).toBeVisible()
+		expect(await entries(colorPalette(page))).toEqual(SWATCHES.map((hex) => `color-${hex}`))
+		expect(await pressedEntries(colorPalette(page))).toEqual(['color-000000'])
+	})
+
+	test('Choosing a stroke colors the outline', async ({ page }) => {
+		await seed(page, { shapes: [free('D', 'shapeDiamond', 300, 300, 140, 100)] })
+		await click(page, { x: 370, y: 350 })
+		await choose(page, 'shape-stroke', 'color-0470a5')
+		const body = part(page, 'D', 'body')
+		await expect(body).toHaveAttribute('stroke', '#0470a5')
+		await expect(body).toHaveAttribute('fill', '#ffffff')
+		expect((await readShape(page, 'D')).stroke).toBe('#0470a5')
+		await expect(colorPalette(page)).toHaveCount(0)
+	})
+
+	test('Black gives the default stroke', async ({ page }) => {
+		await seed(page, {
+			shapes: [free('O', 'shapeOval', 300, 300, 160, 100, { stroke: '#0470a5' })],
+		})
+		await click(page, { x: 380, y: 350 })
+		await choose(page, 'shape-stroke', 'color-000000')
+		await expect(part(page, 'O', 'body')).toHaveAttribute('stroke', '#000000')
+		expect(await readShape(page, 'O')).not.toHaveProperty('stroke')
+	})
+
+	test('A stroke outside the palette keeps no swatch pressed', async ({ page }) => {
+		const opened = await openFile(
+			page,
+			fileOf([
+				{ id: 'T', kind: 'shapeTriangle', x: 300, y: 300, w: 120, h: 104, stroke: '#123456' },
+			]),
+		)
+		await click(opened, { x: 360, y: 370 })
+		await opened.getByTestId('shape-stroke').click()
+		await expect(colorPalette(opened)).toBeVisible()
+		await expect(part(opened, 'T', 'body')).toHaveAttribute('stroke', '#123456')
+		expect(await pressedEntries(colorPalette(opened))).toEqual([])
+	})
+})
+
+test.describe('The fill color is chosen among the swatches and the light tones', () => {
+	test('The fill palette offers the light tones', async ({ page }) => {
+		await seed(page, { shapes: [free('O', 'shapeOval', 300, 300, 160, 100)] })
+		await click(page, { x: 380, y: 350 })
+		await page.getByTestId('shape-fill').click()
+		await expect(colorPalette(page)).toBeVisible()
+		expect(await entries(colorPalette(page))).toEqual(
+			[...SWATCHES, ...LIGHT].map((hex) => `color-${hex}`),
+		)
+		expect(await pressedEntries(colorPalette(page))).toEqual(['color-ffffff'])
+	})
+
+	test('Choosing a light tone fills the shape', async ({ page }) => {
+		await seed(page, { shapes: [free('R', 'shapeRect', 300, 300, 160, 100)] })
+		await click(page, { x: 380, y: 350 })
+		await choose(page, 'shape-fill', 'color-d6edfe')
+		const body = part(page, 'R', 'body')
+		await expect(body).toHaveAttribute('fill', '#d6edfe')
+		await expect(body).toHaveAttribute('stroke', '#000000')
+		expect((await readShape(page, 'R')).fill).toBe('#d6edfe')
+	})
+
+	test('White gives the default fill', async ({ page }) => {
+		await seed(page, {
+			shapes: [free('T', 'shapeTriangle', 300, 300, 120, 104, { fill: '#ffe2df' })],
+		})
+		await click(page, { x: 360, y: 370 })
+		await choose(page, 'shape-fill', 'color-ffffff')
+		await expect(part(page, 'T', 'body')).toHaveAttribute('fill', '#ffffff')
+		expect(await readShape(page, 'T')).not.toHaveProperty('fill')
+	})
+
+	test('Choosing a fill turns no fill off', async ({ page }) => {
+		await seed(page, {
+			shapes: [free('D', 'shapeDiamond', 300, 300, 140, 100, { noFill: true })],
+		})
+		// The outline of the transparent diamond, at its left vertex.
+		await click(page, { x: 301, y: 350 })
+		expect(await selectedIds(page)).toEqual(['D'])
+		await choose(page, 'shape-fill', 'color-d9f2d3')
+		await expect(part(page, 'D', 'body')).toHaveAttribute('fill', '#d9f2d3')
+		await expect(page.getByTestId('shape-no-fill')).toHaveAttribute('aria-checked', 'false')
+		expect(await readShape(page, 'D')).not.toHaveProperty('noFill')
+		await undo(page)
+		expect((await readShape(page, 'D')).noFill).toBe(true)
+		await expect(part(page, 'D', 'body')).toHaveAttribute('fill', 'none')
 	})
 })
