@@ -486,7 +486,11 @@ pub struct Document {
     /// The marker of a file whose order is the order of a free stack (`stacking-order`, design
     /// D9): written `STACK_FORMAT` by every save. Absent, the file was written before the free stack
     /// and its free elements are sorted once by their former ranks at open.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "lenient_stack"
+    )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub stack: Option<u32>,
     /// Written to and read from the manifest of the file, never the document JSON.
@@ -546,6 +550,23 @@ fn lenient_export<'de, D: serde::Deserializer<'de>>(
     Ok(match Option::<Read>::deserialize(d)? {
         Some(Read::Choice(choice)) => Some(choice),
         _ => None,
+    })
+}
+
+/// Reads the `stack` field leniently (design D9): absent or `null` is no marker, a number is
+/// itself, and any other value is a marker of an unknown value, `Some(0)`, so that the field never
+/// refuses a file and the order of the file is kept.
+fn lenient_stack<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<u32>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Read {
+        Number(u32),
+        Other(serde::de::IgnoredAny),
+    }
+    Ok(match Option::<Read>::deserialize(d)? {
+        None => None,
+        Some(Read::Number(n)) => Some(n),
+        Some(Read::Other(_)) => Some(0),
     })
 }
 
