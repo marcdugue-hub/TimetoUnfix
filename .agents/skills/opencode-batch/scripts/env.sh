@@ -9,8 +9,9 @@ WORKTREE="${WORKTREE:-$HOME/orca/workspaces/TimetoUnfix/ui-batch-2}"
 WT_SEL="path:$WORKTREE"
 # Logs of the steps and the briefs fetched from the issues. Not in the repo, not in /tmp.
 STATE="${STATE:-$HOME/.cache/ttufx-batch}"
-# The agents are Claude subagents (Agent tool, model "sonnet" = Sonnet 5.5) since 2026-10-28.
-MODEL="${MODEL:-sonnet}"
+# The agents are Claude subagents (Agent tool) since 2026-10-28; Opus 5.5 by order of the owner since 2026-11-08.
+MODEL="${MODEL:-opus}"
+AGENT_LABEL="${AGENT_LABEL:-Claude Opus 5.5}"
 EPIC="${EPIC:-153}"
 MILESTONE="${MILESTONE:-UI batch 2026-11-05}"
 # The owner's report file (git-ignored folder _Marc of the main checkout).
