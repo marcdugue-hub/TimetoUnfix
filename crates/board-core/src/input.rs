@@ -2,7 +2,7 @@
 //!
 //! Timestamps are data: the core never reads a clock, so a recorded log replays identically.
 
-use board_model::{ExportSettings, Fragment, ShapeId, VerticalAlign};
+use board_model::{Dash, ExportSettings, Fragment, ShapeId, VerticalAlign};
 
 use crate::geometry::Pt;
 use serde::{Deserialize, Serialize};
@@ -49,6 +49,19 @@ pub enum StackCommand {
     BringForward,
     SendBackward,
     SendToBack,
+}
+
+/// One choice of the shape style bar (shape-style, design D2), applied to every selected free shape.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(tag = "field", content = "value", rename_all = "camelCase")]
+pub enum StyleChange {
+    Stroke(Option<String>),
+    Fill(Option<String>),
+    NoFill(bool),
+    Width(f64),
+    Dash(Dash),
+    Radius(f64),
 }
 
 /// The height the text of a shape needs at a width, measured by the page (design D4). The core has
@@ -370,6 +383,14 @@ pub enum Input {
     /// of the only selected shape, one history entry; nothing without a box or for two shapes.
     #[serde(rename_all = "camelCase")]
     ResetTextBox { t: f64 },
+    /// One choice of the shape style bar (shape-style, design D2 and D3).
+    #[serde(rename_all = "camelCase")]
+    SetShapeStyle {
+        change: StyleChange,
+        #[serde(default)]
+        preview: bool,
+        t: f64,
+    },
     /// One composition command of the palette (`selection-composition`, design D2): align or give
     /// the same size to the two or more selected shapes, from the first selected one. One history
     /// entry; nothing while a gesture runs or a text is open. `text_mins` carries the height the

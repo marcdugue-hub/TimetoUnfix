@@ -1,0 +1,214 @@
+//! Spec `shapes` (change `shape-style`): the requirements "The style bar applies to every free shape
+//! of the selection", "Every style change is one undo step", "The corner radius of a rectangle is
+//! set with a slider" (the preview of the slider) and "No fill makes a free shape transparent" (the
+//! outline-only hit and brush), core side.
+
+mod common;
+
+use board_core::{Editor, Input, Shape, StyleChange};
+use board_model::Dash;
+use common::*;
+
+fn oval() -> Shape {
+    shape("O", "shapeOval", None, (100.0, 100.0, 160.0, 100.0))
+}
+
+fn rect() -> Shape {
+    shape("R", "shapeRect", None, (400.0, 100.0, 160.0, 100.0))
+}
+
+fn triangle() -> Shape {
+    shape("T", "shapeTriangle", None, (700.0, 100.0, 120.0, 104.0))
+}
+
+fn diamond() -> Shape {
+    shape("D", "shapeDiamond", None, (100.0, 400.0, 140.0, 100.0))
+}
+
+/// Sends one choice of the bar, committed.
+fn style(e: &mut Editor, change: StyleChange) {
+    e.handle(Input::SetShapeStyle {
+        change,
+        preview: false,
+        t: 0.0,
+    });
+}
+
+/// Selects the oval, the rectangle and the triangle, in that order.
+fn select_three(e: &mut Editor) {
+    click(e, 180.0, 150.0);
+    shift_click(e, 480.0, 150.0);
+    shift_click(e, 760.0, 170.0);
+    assert_eq!(sel(e), vec!["O", "R", "T"]);
+}
+
+/// The style bar applies to every free shape of the selection › A stroke color applies to every
+/// selected shape.
+#[test]
+fn a_stroke_color_applies_to_every_selected_shape() {
+    let mut e = editor(vec![oval(), rect(), triangle()]);
+    select_three(&mut e);
+    let steps = e.undo_count();
+    style(&mut e, StyleChange::Stroke(Some("#bf3a39".to_owned())));
+    for id in ["O", "R", "T"] {
+        assert_eq!(get(&e, id).stroke.as_deref(), Some("#bf3a39"), "{id}");
+    }
+    assert_eq!(sel(&e), vec!["O", "R", "T"]);
+    assert_eq!(e.undo_count(), steps + 1);
+}
+
+/// The style bar applies to every free shape of the selection › A mixed selection changes nothing
+/// (the bar is not shown for it; the core refuses it too).
+#[test]
+fn a_mixed_selection_changes_nothing() {
+    let note = shape("P", "postIt", None, (700.0, 100.0, 120.0, 120.0));
+    let mut e = editor(vec![rect(), note]);
+    click(&mut e, 480.0, 150.0);
+    shift_click(&mut e, 760.0, 160.0);
+    assert_eq!(sel(&e), vec!["R", "P"]);
+    let steps = e.undo_count();
+    style(&mut e, StyleChange::Stroke(Some("#bf3a39".to_owned())));
+    style(&mut e, StyleChange::Width(5.0));
+    assert_eq!(get(&e, "R").stroke, None);
+    assert_eq!(get(&e, "R").stroke_width, None);
+    assert_eq!(get(&e, "P").stroke, None);
+    assert_eq!(e.undo_count(), steps);
+}
+
+/// The style bar applies to every free shape of the selection › The default value removes the
+/// field.
+#[test]
+fn the_default_value_removes_the_field() {
+    let mut r = rect();
+    r.stroke = Some("#0470a5".to_owned());
+    r.fill = Some("#d6edfe".to_owned());
+    r.stroke_width = Some(5.0);
+    r.dash = Some(Dash::Dashed);
+    r.radius = Some(12.0);
+    let mut e = editor(vec![r]);
+    click(&mut e, 480.0, 150.0);
+    style(&mut e, StyleChange::Stroke(Some("#000000".to_owned())));
+    assert_eq!(get(&e, "R").stroke, None, "Black is the default stroke");
+    style(&mut e, StyleChange::Fill(Some("#ffffff".to_owned())));
+    assert_eq!(get(&e, "R").fill, None, "White is the default fill");
+    style(&mut e, StyleChange::Width(3.0));
+    assert_eq!(get(&e, "R").stroke_width, None, "3 is the default width");
+    style(&mut e, StyleChange::Dash(Dash::Solid));
+    assert_eq!(get(&e, "R").dash, None, "solid is the default dash");
+    style(&mut e, StyleChange::Radius(4.0));
+    assert_eq!(get(&e, "R").radius, None, "4 is the default radius");
+    style(&mut e, StyleChange::NoFill(true));
+    assert_eq!(get(&e, "R").no_fill, Some(true));
+    style(&mut e, StyleChange::NoFill(false));
+    assert_eq!(get(&e, "R").no_fill, None, "no fill off is the default");
+    assert_eq!(*get(&e, "R"), rect());
+}
+
+/// The style bar applies to every free shape of the selection › Choosing the value every shape
+/// holds adds no step.
+#[test]
+fn choosing_the_value_every_shape_holds_adds_no_step() {
+    let mut a = oval();
+    a.dash = Some(Dash::Dashed);
+    let mut b = shape("B", "shapeOval", None, (400.0, 100.0, 160.0, 100.0));
+    b.dash = Some(Dash::Dashed);
+    let mut e = editor(vec![a, b]);
+    click(&mut e, 180.0, 150.0);
+    shift_click(&mut e, 480.0, 150.0);
+    let steps = e.undo_count();
+    style(&mut e, StyleChange::Dash(Dash::Dashed));
+    style(&mut e, StyleChange::Stroke(None));
+    style(&mut e, StyleChange::Radius(20.0));
+    assert_eq!(e.undo_count(), steps);
+    assert_eq!(get(&e, "O").radius, None, "an oval takes no radius");
+}
+
+/// The corner radius of a rectangle is set with a slider › The slider changes only the rectangles
+/// of the selection.
+#[test]
+fn the_radius_changes_only_the_rectangles_of_the_selection() {
+    let mut e = editor(vec![oval(), rect()]);
+    click(&mut e, 180.0, 150.0);
+    shift_click(&mut e, 480.0, 150.0);
+    style(&mut e, StyleChange::Radius(12.0));
+    assert_eq!(get(&e, "R").radius, Some(12.0));
+    assert_eq!(get(&e, "O").radius, None);
+}
+
+/// The fill color is chosen among the swatches and the light tones › Choosing a fill turns no fill
+/// off.
+#[test]
+fn choosing_a_fill_turns_no_fill_off() {
+    let mut d = diamond();
+    d.no_fill = Some(true);
+    let mut e = editor(vec![d]);
+    // The outline of the transparent diamond: its left vertex.
+    click(&mut e, 101.0, 450.0);
+    assert_eq!(sel(&e), vec!["D"]);
+    let steps = e.undo_count();
+    style(&mut e, StyleChange::Fill(Some("#d9f2d3".to_owned())));
+    assert_eq!(get(&e, "D").fill.as_deref(), Some("#d9f2d3"));
+    assert_eq!(get(&e, "D").no_fill, None);
+    assert_eq!(e.undo_count(), steps + 1);
+    undo(&mut e);
+    assert_eq!(get(&e, "D").no_fill, Some(true));
+    assert_eq!(get(&e, "D").fill, None);
+}
+
+/// The style bar applies to every free shape of the selection › One undo gives every shape its own
+/// style back.
+#[test]
+fn one_undo_gives_every_shape_its_own_style_back() {
+    let mut o = oval();
+    o.stroke = Some("#bf3a39".to_owned());
+    let mut t = triangle();
+    t.stroke = Some("#0470a5".to_owned());
+    let mut e = editor(vec![o, rect(), t]);
+    select_three(&mut e);
+    let steps = e.undo_count();
+    style(&mut e, StyleChange::Stroke(Some("#227901".to_owned())));
+    assert_eq!(e.undo_count(), steps + 1, "one entry for three shapes");
+    undo(&mut e);
+    assert_eq!(get(&e, "O").stroke.as_deref(), Some("#bf3a39"));
+    assert_eq!(get(&e, "R").stroke, None);
+    assert_eq!(get(&e, "T").stroke.as_deref(), Some("#0470a5"));
+    redo(&mut e);
+    for id in ["O", "R", "T"] {
+        assert_eq!(get(&e, id).stroke.as_deref(), Some("#227901"), "{id}");
+    }
+}
+
+/// The style bar applies to every free shape of the selection › A selected group of free shapes
+/// takes the style.
+#[test]
+fn a_selected_group_of_free_shapes_takes_the_style() {
+    let mut e = editor(vec![rect(), diamond()]);
+    click(&mut e, 480.0, 150.0);
+    shift_click(&mut e, 170.0, 450.0);
+    e.handle(Input::GroupUnits { t: 0.0 });
+    click(&mut e, 1000.0, 1000.0);
+    assert!(sel(&e).is_empty());
+    // Away from the first click, so that it is not read as a double click that enters the group.
+    click(&mut e, 520.0, 180.0);
+    let selected = sel(&e);
+    assert_eq!(selected.len(), 2, "the group is selected: {selected:?}");
+    style(&mut e, StyleChange::Dash(Dash::Dotted));
+    assert_eq!(get(&e, "R").dash, Some(Dash::Dotted));
+    assert_eq!(get(&e, "D").dash, Some(Dash::Dotted));
+    assert_eq!(sel(&e), selected);
+}
+
+/// The style bar applies to every free shape of the selection › A negative width or radius is
+/// ignored.
+#[test]
+fn a_negative_width_or_radius_is_ignored() {
+    let mut e = editor(vec![rect()]);
+    click(&mut e, 480.0, 150.0);
+    let steps = e.undo_count();
+    style(&mut e, StyleChange::Width(-1.0));
+    style(&mut e, StyleChange::Width(f64::NAN));
+    style(&mut e, StyleChange::Radius(-2.0));
+    style(&mut e, StyleChange::Radius(f64::INFINITY));
+    assert_eq!(*get(&e, "R"), rect());
+    assert_eq!(e.undo_count(), steps);
+}

@@ -668,6 +668,9 @@ impl Editor {
             Input::ReduceToMarker { .. } => self.reduce_to_marker(),
             Input::EnlargeBase { .. } => self.enlarge_base(),
             Input::ResetTextBox { .. } => self.reset_text_box(),
+            Input::SetShapeStyle {
+                change, preview, ..
+            } => self.set_shape_style(change, preview),
             Input::Paste { fragment, x, y, .. } => {
                 if matches!(self.gesture, Gesture::Idle) {
                     self.paste_fragment(&fragment, pt(x, y));
@@ -1830,6 +1833,9 @@ mod pages_edit;
 
 #[path = "editor_stacking.rs"]
 mod stacking_edit;
+
+#[path = "editor_shape_style.rs"]
+mod shape_style;
 
 #[cfg(test)]
 #[path = "editor_tests.rs"]
