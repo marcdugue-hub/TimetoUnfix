@@ -404,7 +404,8 @@ export class Scene {
 		for (const [id, shape] of this.data) {
 			const def = this.definitions.get(shape.kind)
 			// A card draws its banner in the language of the window (`unfix-cards`, design D5).
-			if (def?.numbered || def?.primitive.type === 'team' || def?.layout || def?.image)
+			// A free shape carries the name of its kind (shapes-core).
+			if (def?.numbered || def?.primitive.type === 'team' || def?.layout || def?.image || def?.draw)
 				this.redraw(id)
 		}
 	}
@@ -548,8 +549,9 @@ export class Scene {
 				const tip = svg('title')
 				tip.textContent = name
 				title.push(tip)
-			} else if (def?.primitive.type === 'team' || def?.image) {
-				// A team stamp and an image have no text: the name of its kind is its tooltip and its accessible name.
+			} else if (def?.primitive.type === 'team' || def?.image || def?.draw) {
+				// A team stamp and an image have no text: the name of its kind is its tooltip and its
+				// accessible name. A free shape is named the same way (spec `i18n`, shapes-core).
 				const name = translate(this.language, def.nameKey as Key)
 				entry.node.removeAttribute('data-number')
 				entry.node.setAttribute('aria-label', name)

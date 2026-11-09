@@ -31,6 +31,10 @@ redistributed in this repository.
 | `forum-regional.svg` | Regional Forum | `globe` | Lucide 1.55.0 | ISC |
 | `forum-seasonal.svg` | Seasonal Forum | `rainbow` | Lucide 1.55.0 | ISC |
 | `forum-technological.svg` | Technological Forum | `usb` | Lucide 1.55.0 | ISC |
+| `shape-oval.svg` | Oval tile of the Shapes group (a free shape, not an unFIX symbol) | `original drawing` (an ellipse outline) | TimeToUnfix | MIT |
+| `shape-rect.svg` | Rectangle tile of the Shapes group (a free shape, not an unFIX symbol) | `original drawing` (a rectangle outline) | TimeToUnfix | MIT |
+| `shape-diamond.svg` | Diamond tile of the Shapes group (a free shape, not an unFIX symbol) | `original drawing` (a square standing on a corner) | TimeToUnfix | MIT |
+| `shape-triangle.svg` | Triangle tile of the Shapes group (a free shape, not an unFIX symbol) | `original drawing` (a triangle pointing up) | TimeToUnfix | MIT |
 | `star.svg` | Annotations tile and star toolbar buttons (Investment Horizon stars, tinted with the colour of the kind) | `original drawing` (a filled 8-point star; Lucide and Tabler hold only 5-point stars) | TimeToUnfix | MIT |
 | `badge-initiation.svg` | Lifecycle badge, stage 1 Initiation (a light bulb) | `lightbulb` | Lucide 0.517.0 | ISC |
 | `badge-expedition.svg` | Lifecycle badge, stage 2 Expedition (a magnifier) | `search` | Lucide 0.517.0 | ISC |
