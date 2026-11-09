@@ -24,7 +24,7 @@ import type { LegendLayout } from './legend'
 import { legendLayer } from './legend-layer'
 import { isMarker } from './marker'
 import { turnedPoint } from './rotation'
-import { SHADOW, SHADOW_FILTER, SHADOW_ID } from './shadow'
+import { bodyOf, SHADOW, SHADOW_FILTER, SHADOW_ID } from './shadow'
 
 const XHTML_NS = 'http://www.w3.org/1999/xhtml'
 
@@ -534,7 +534,7 @@ export class Scene {
 			else entry.node.removeAttribute('data-asset')
 			if (def?.layout) {
 				const layout: LegendLayout = def.layout
-				skin = legendLayer({
+				const drawing = legendLayer({
 					id: s.id,
 					def,
 					layout,
@@ -545,6 +545,9 @@ export class Scene {
 					h,
 					tr: (key) => translate(this.language, key),
 				})
+				// The legend casts the shadow of its card; the header and the rows lie on it.
+				skin = drawing.card
+				above = drawing.rest
 			} else if (def?.image) {
 				// A kind with a banner (the card) holds a strip under its picture, in the language of
 				// the window; the box is the picture plus the strip (`unfix-cards`, design D3 and D5).
@@ -576,6 +579,11 @@ export class Scene {
 					),
 				]
 			}
+			// A kind whose figure paints nothing (the free text) casts the shadow of its text: its
+			// text is its body (design D2 and D5).
+			const text = this.textNodes(s, h, hidden)
+			const ownText = def !== undefined && bodyOf(def, marker) === 'text'
+			if (ownText) skin = [...skin, ...text]
 			const children: SVGElement[] = []
 			if (casts) {
 				const group = svg('g')
@@ -591,7 +599,7 @@ export class Scene {
 				...children,
 				...above,
 				...(marker ? markerLayer(def, s.w, h, iconFill) : iconLayer(def, s.w, h, iconFill)),
-				...this.textNodes(s, h, hidden),
+				...(ownText ? [] : text),
 			)
 		}
 	}
