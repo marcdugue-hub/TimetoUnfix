@@ -414,3 +414,125 @@ fn a_context_press_adds_no_history_entry() {
     assert_eq!(e.undo_count(), steps);
     assert!(!e.modified());
 }
+
+// ------------------------------------- spec `stacking-order`, an older document (design D9)
+
+fn opened(shapes: Vec<Shape>, stack: Option<u32>) -> Editor {
+    let mut e = Editor::new();
+    e.open(
+        board_core::Document {
+            shapes,
+            stack,
+            ..board_core::Document::default()
+        },
+        std::collections::BTreeMap::new(),
+    );
+    e
+}
+
+#[test]
+fn an_older_file_opens_drawn_as_before() {
+    let mut e = opened(
+        vec![
+            shape("K", "crewBar", None, (0.0, 50.0, 452.0, 44.0)),
+            shape("I", "image", None, (20.0, 20.0, 200.0, 200.0)),
+            shape("P", "postIt", None, (40.0, 40.0, 200.0, 200.0)),
+            shape("T", "text", None, (60.0, 60.0, 200.0, 20.8)),
+        ],
+        None,
+    );
+    assert_eq!(ids(&e), ["K", "I", "P", "T"]);
+    // The opened document carries the marker: it is never normalised again.
+    assert_eq!(e.document().stack, Some(1));
+    click(&mut e, 100.0, 70.0);
+    assert_eq!(sel(&e), ["T"]);
+    create(&mut e, "postIt", 800.0, 500.0);
+    assert_eq!(kinds(&e).last().map(String::as_str), Some("postIt"));
+}
+
+#[test]
+fn an_older_file_whose_order_breaks_the_old_ranks_is_drawn_by_the_old_ranks() {
+    let e = opened(
+        vec![
+            shape("K", "crewBar", None, (0.0, 0.0, 452.0, 44.0)),
+            shape("T", "text", None, (0.0, 100.0, 200.0, 20.8)),
+            shape("P", "postIt", None, (0.0, 200.0, 200.0, 200.0)),
+            shape("C", "card", None, (300.0, 200.0, 200.0, 214.0)),
+            shape("I", "image", None, (600.0, 200.0, 200.0, 200.0)),
+        ],
+        None,
+    );
+    assert_eq!(ids(&e), ["K", "C", "I", "P", "T"]);
+}
+
+#[test]
+fn a_file_of_this_version_is_not_normalised_again() {
+    let shapes = vec![
+        shape("T", "text", None, (0.0, 100.0, 200.0, 20.8)),
+        shape("P", "postIt", None, (0.0, 200.0, 200.0, 200.0)),
+        shape("I", "image", None, (600.0, 200.0, 200.0, 200.0)),
+    ];
+    let e = opened(shapes.clone(), Some(1));
+    assert_eq!(ids(&e), ["T", "P", "I"]);
+    // A marker of an unknown value keeps the order as well.
+    let e = opened(shapes.clone(), Some(0));
+    assert_eq!(ids(&e), ["T", "P", "I"]);
+    // The same file without the marker is sorted by the old ranks.
+    let e = opened(shapes, None);
+    assert_eq!(ids(&e), ["I", "P", "T"]);
+}
+
+#[test]
+fn a_free_element_written_before_an_unfix_element_opens_above_it() {
+    let mut e = opened(
+        vec![
+            shape("P", "postIt", None, (0.0, 0.0, 200.0, 200.0)),
+            shape("K", "crewBar", None, (0.0, 50.0, 452.0, 44.0)),
+        ],
+        Some(1),
+    );
+    assert_eq!(ids(&e), ["K", "P"]);
+    click(&mut e, 100.0, 70.0);
+    assert_eq!(sel(&e), ["P"]);
+}
+
+#[test]
+fn every_page_of_an_older_file_is_normalised() {
+    let mut e = Editor::new();
+    let second = page(
+        "p2",
+        "Second",
+        vec![
+            shape("T", "text", None, (0.0, 100.0, 200.0, 20.8)),
+            shape("P", "postIt", None, (0.0, 200.0, 200.0, 200.0)),
+        ],
+    );
+    e.open(
+        board_core::Document {
+            shapes: vec![
+                shape("T1", "text", None, (0.0, 100.0, 200.0, 20.8)),
+                shape("P1", "postIt", None, (0.0, 200.0, 200.0, 200.0)),
+            ],
+            pages: vec![page("page-0", "Page 1", Vec::new()), second],
+            ..board_core::Document::default()
+        },
+        std::collections::BTreeMap::new(),
+    );
+    assert_eq!(ids(&e), ["P1", "T1"]);
+    switch(&mut e, "p2");
+    assert_eq!(ids(&e), ["P", "T"]);
+}
+
+#[test]
+fn opening_an_older_file_adds_no_step_and_leaves_it_unmodified() {
+    let e = opened(
+        vec![
+            shape("T", "text", None, (0.0, 100.0, 200.0, 20.8)),
+            shape("P", "postIt", None, (0.0, 200.0, 200.0, 200.0)),
+        ],
+        None,
+    );
+    assert_eq!(ids(&e), ["P", "T"]);
+    assert_eq!(e.undo_count(), 0);
+    assert!(!e.modified());
+}

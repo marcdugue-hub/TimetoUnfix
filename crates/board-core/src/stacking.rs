@@ -130,6 +130,11 @@ pub fn available(doc: &Document, selection: &[ShapeId]) -> StackCommands {
     }
 }
 
+/// The normalisation of an opened page (design D9): the free elements after the unFIX elements,
+/// each zone in the order of the file; with `legacy`, a file written before the free stack, the
+/// free elements stable-sorted by the rank their kind had before.
+pub fn normalise(_doc: &mut Document, _legacy: bool) {}
+
 /// Spec `stacking-order`: "Bring to front and send to back move the selection to an end of the
 /// free stack", "Bring forward and send backward pass the next overlapping free element" and "The
 /// commands act on the free elements of the selection only".
@@ -456,5 +461,42 @@ mod tests {
         let d = doc(four_overlapping());
         assert_eq!(available(&d, &[]), all(false));
         assert_eq!(available(&d, &sel(&["B"])), all(true));
+    }
+
+    // ------------------------------------------- "An older document opens drawn the same"
+
+    fn ids(d: &Document) -> Vec<&str> {
+        d.shapes.iter().map(|s| s.id.0.as_str()).collect()
+    }
+
+    #[test]
+    fn normalise_partitions_the_free_elements_after_the_unfix_elements() {
+        let mut d = doc(vec![
+            note("P", 0.0, 0.0),
+            shape("K", "crewBar", (0.0, 0.0, 452.0, 44.0)),
+            shape("T", "text", (0.0, 0.0, 200.0, 20.8)),
+            shape("L", "crewPlatform", (0.0, 100.0, 452.0, 44.0)),
+        ]);
+        normalise(&mut d, false);
+        assert_eq!(ids(&d), ["K", "L", "P", "T"]);
+    }
+
+    #[test]
+    fn normalise_sorts_the_free_elements_by_their_former_rank_only_for_an_older_document() {
+        let shapes = vec![
+            shape("K", "crewBar", (0.0, 0.0, 452.0, 44.0)),
+            shape("T", "text", (0.0, 0.0, 200.0, 20.8)),
+            shape("I1", "image", (0.0, 0.0, 200.0, 200.0)),
+            note("P", 0.0, 0.0),
+            shape("I2", "image", (0.0, 0.0, 200.0, 200.0)),
+            shape("C", "card", (0.0, 0.0, 200.0, 214.0)),
+        ];
+        let mut older = doc(shapes.clone());
+        normalise(&mut older, true);
+        // Images and cards (90) first, in the order of the file, then the Post-it, then the text.
+        assert_eq!(ids(&older), ["K", "I1", "I2", "C", "P", "T"]);
+        let mut current = doc(shapes);
+        normalise(&mut current, false);
+        assert_eq!(ids(&current), ["K", "T", "I1", "P", "I2", "C"]);
     }
 }
