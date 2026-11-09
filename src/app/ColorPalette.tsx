@@ -38,6 +38,7 @@ interface Props {
 	onChoose: (hex: string) => void
 	/** An optional first swatch, "Automatic", that a text colour reuses (design D7). */
 	automatic?: AutomaticSwatch
+	light?: boolean
 }
 
 /** Side of a swatch and of the trigger's disc, in screen pixels. */
