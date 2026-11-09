@@ -269,6 +269,32 @@ pub struct Shape {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub asset: Option<String>,
+    /// The colour of the outline of a free shape (spec `shapes`, shapes-core design D4).
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub stroke: Option<String>,
+    /// The width of the outline of a free shape.
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub stroke_width: Option<f64>,
+    /// The dash style of the outline of a free shape.
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub dash: Option<Dash>,
+    /// The corner radius of a free rectangle.
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub radius: Option<f64>,
+}
+
+/// The dash style of the outline of a free shape (spec `shapes`, shapes-core design D4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub enum Dash {
+    Solid,
+    Dashed,
+    Dotted,
 }
 
 impl Shape {
@@ -723,11 +749,73 @@ mod tests {
             text_color: None,
             vertical_align: None,
             text_box: None,
+            stroke: None,
+            stroke_width: None,
+            dash: None,
+            radius: None,
             number: None,
             asset: None,
             text_fit: false,
             group: None,
         }
+    }
+
+    // Spec `document-file`, "The style of a free shape travels in the file" (shapes-core, D4).
+
+    fn free_rect() -> Shape {
+        shape("R", "shapeRect", None)
+    }
+
+    #[test]
+    fn a_shape_with_no_style_writes_no_style_field() {
+        let value = serde_json::to_value(free_rect()).unwrap();
+        for key in ["stroke", "strokeWidth", "dash", "radius", "fill"] {
+            assert!(value.get(key).is_none(), "{key}: {value}");
+        }
+    }
+
+    #[test]
+    fn an_unknown_dash_word_is_ignored() {
+        let read: Result<Shape, _> = serde_json::from_str(
+            r#"{"id":"R","kind":"shapeRect","x":0,"y":0,"w":10,"h":10,"dash":"wavy"}"#,
+        );
+        let read = read.expect("the shape reads");
+        assert_eq!(read.dash, None);
+        let read: Shape = serde_json::from_str(
+            r#"{"id":"R","kind":"shapeRect","x":0,"y":0,"w":10,"h":10,"dash":"dotted"}"#,
+        )
+        .unwrap();
+        assert_eq!(read.dash, Some(Dash::Dotted));
+    }
+
+    #[test]
+    fn a_negative_stroke_width_is_ignored() {
+        let read: Result<Shape, _> = serde_json::from_str(
+            r#"{"id":"R","kind":"shapeRect","x":0,"y":0,"w":10,"h":10,"strokeWidth":-3,"radius":"big"}"#,
+        );
+        let read = read.expect("the shape reads");
+        assert_eq!(read.stroke_width, None);
+        assert_eq!(read.radius, None);
+    }
+
+    #[test]
+    fn the_style_fields_read_back_as_written() {
+        let mut shape = free_rect();
+        shape.stroke = Some("#bf3a39".to_owned());
+        shape.fill = Some("#d6edfe".to_owned());
+        shape.stroke_width = Some(4.0);
+        shape.dash = Some(Dash::Dashed);
+        shape.radius = Some(12.0);
+        let text = serde_json::to_string(&shape).unwrap();
+        for field in [
+            r##""stroke":"#bf3a39""##,
+            r#""strokeWidth":4.0"#,
+            r#""dash":"dashed""#,
+            r#""radius":12.0"#,
+        ] {
+            assert!(text.contains(field), "{field}: {text}");
+        }
+        assert_eq!(serde_json::from_str::<Shape>(&text).unwrap(), shape);
     }
 
     #[test]

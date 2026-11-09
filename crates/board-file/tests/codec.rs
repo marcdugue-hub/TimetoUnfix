@@ -34,6 +34,10 @@ fn shape(id: &str, kind: &str, parent: Option<&str>, x: f64, y: f64) -> Shape {
         text_color: None,
         vertical_align: None,
         text_box: None,
+        stroke: None,
+        stroke_width: None,
+        dash: None,
+        radius: None,
         number: None,
         asset: None,
         text_fit: false,
@@ -1414,4 +1418,72 @@ fn the_stack_field_reads_back() {
         decode(&file).unwrap().document.stack,
         Some(board_model::STACK_FORMAT)
     );
+}
+
+// ------------------------------------------- the style of a free shape (shapes-core)
+//
+// Spec `document-file`, "The style of a free shape travels in the file" (shapes-core, design D4).
+
+/// A document with a free rectangle that holds no style field.
+fn free_shapes() -> Document {
+    let mut doc = sample();
+    doc.shapes
+        .push(shape("shapeRect-2", "shapeRect", None, 300.0, 300.0));
+    doc.next_id = 3;
+    doc
+}
+
+#[test]
+fn a_free_shape_with_no_style_writes_no_style_field() {
+    let doc = free_shapes();
+    let text = String::from_utf8(entry(&save(&doc), "document.json")).unwrap();
+    for key in ["stroke", "strokeWidth", "dash", "radius"] {
+        assert!(!text.contains(&format!("\"{key}\"")), "{key}: {text}");
+    }
+    assert_eq!(save(&doc), save(&doc.clone()), "repeatable");
+}
+
+#[test]
+fn a_style_read_from_a_file_survives_a_save() {
+    let mut value: serde_json::Value =
+        serde_json::from_slice(&document_json(&free_shapes())).unwrap();
+    value["shapes"][2]["stroke"] = serde_json::json!("#bf3a39");
+    value["shapes"][2]["fill"] = serde_json::json!("#d6edfe");
+    value["shapes"][2]["strokeWidth"] = serde_json::json!(4);
+    value["shapes"][2]["dash"] = serde_json::json!("dashed");
+    value["shapes"][2]["radius"] = serde_json::json!(12);
+    let file = archive(&[
+        ("manifest.json", &manifest_json(1)),
+        ("document.json", &serde_json::to_vec(&value).unwrap()),
+    ]);
+    let opened = decode(&file).expect("opens").document;
+    let rect = &opened.shapes[2];
+    assert_eq!(rect.stroke.as_deref(), Some("#bf3a39"));
+    assert_eq!(rect.fill.as_deref(), Some("#d6edfe"));
+    assert_eq!(rect.stroke_width, Some(4.0));
+    assert_eq!(rect.dash, Some(board_model::Dash::Dashed));
+    assert_eq!(rect.radius, Some(12.0));
+    let again = save(&opened);
+    assert_eq!(decode(&again).expect("opens").document.shapes[2], *rect);
+    let text = String::from_utf8(entry(&again, "document.json")).unwrap();
+    assert!(text.contains(r#""strokeWidth": 4.0"#), "{text}");
+    assert!(text.contains(r#""dash": "dashed""#), "{text}");
+}
+
+#[test]
+fn an_unknown_dash_word_is_ignored_by_the_codec() {
+    let mut value: serde_json::Value =
+        serde_json::from_slice(&document_json(&free_shapes())).unwrap();
+    value["shapes"][2]["dash"] = serde_json::json!("wavy");
+    value["shapes"][2]["stroke"] = serde_json::json!("#bf3a39");
+    let file = archive(&[
+        ("manifest.json", &manifest_json(1)),
+        ("document.json", &serde_json::to_vec(&value).unwrap()),
+    ]);
+    let opened = decode(&file).expect("opens").document;
+    assert_eq!(opened.shapes[2].dash, None);
+    assert_eq!(opened.shapes[2].stroke.as_deref(), Some("#bf3a39"));
+    let text = String::from_utf8(entry(&save(&opened), "document.json")).unwrap();
+    assert!(!text.contains("wavy"), "{text}");
+    assert!(!text.contains(r#""dash""#), "{text}");
 }
