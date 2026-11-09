@@ -556,3 +556,38 @@ test.describe('Shift forces the canonical proportion on a corner while resizing'
 		expect(s).toMatchObject({ x: 300, y: 300, w: 160, h: 150 })
 	})
 })
+
+test.describe('Shift forces the canonical proportion on a corner while resizing', () => {
+	test('A resize with Shift is one undo step', async ({ page }) => {
+		const s = await shiftResize(
+			page,
+			free('O', 'shapeOval', 300, 300, 160, 100),
+			{ x: 460, y: 400 },
+			{ x: 40, y: 10 },
+		)
+		expect(s).toMatchObject({ w: 200, h: 200 })
+		expect((await readHistory(page)).undo).toBe(1)
+		await undo(page)
+		expect(await readShape(page, 'O')).toMatchObject({ x: 300, y: 300, w: 160, h: 100 })
+		await redo(page)
+		expect(await readShape(page, 'O')).toMatchObject({ x: 300, y: 300, w: 200, h: 200 })
+	})
+})
+
+test.describe('Every gesture on a free shape is one undo step', () => {
+	test('Resizing a free shape is one undo step', async ({ page }) => {
+		await seed(page, {
+			shapes: [free('T', 'shapeTriangle', 300, 300, 120, 104)],
+			settings: { nonOverlap: true, guides: false },
+		})
+		await click(page, { x: 360, y: 380 })
+		expect(await selectedIds(page)).toEqual(['T'])
+		await drag(page, { x: 420, y: 352 }, { x: 480, y: 352 })
+		expect(await readShape(page, 'T')).toMatchObject({ x: 300, w: 180, h: 104 })
+		expect((await readHistory(page)).undo).toBe(1)
+		await undo(page)
+		expect(await readShape(page, 'T')).toMatchObject({ x: 300, y: 300, w: 120, h: 104 })
+		await redo(page)
+		expect(await readShape(page, 'T')).toMatchObject({ x: 300, y: 300, w: 180, h: 104 })
+	})
+})
