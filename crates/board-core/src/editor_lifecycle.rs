@@ -87,6 +87,7 @@ impl Editor {
             stroke_width: None,
             dash: None,
             radius: None,
+            no_fill: None,
             text_fit: false,
             group: None,
             number: def.numbered.then(|| self.next_number(kind)),

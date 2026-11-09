@@ -355,6 +355,8 @@ pub struct DrawSpec {
     pub ratio: f64,
     /// The shape may carry a corner radius (the rectangle).
     pub corner_radius: bool,
+    /// The default corner radius of a kind that takes one (shape-style, design D6).
+    pub radius: f64,
 }
 
 /// A kind with this part is an avatar: a smiley on a disc whose look carries the role. The model
@@ -1804,6 +1806,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         DrawSpec {
             ratio: 1.0,
             corner_radius: false,
+            radius: 0.0,
         },
         Some(insets(OVAL_SHARE, OVAL_SHARE, OVAL_SHARE, OVAL_SHARE)),
         "shape-oval",
@@ -1816,6 +1819,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         DrawSpec {
             ratio: 1.0,
             corner_radius: true,
+            radius: 0.0,
         },
         None,
         "shape-rect",
@@ -1828,6 +1832,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         DrawSpec {
             ratio: 1.0,
             corner_radius: false,
+            radius: 0.0,
         },
         Some(insets(0.25, 0.25, 0.25, 0.25)),
         "shape-diamond",
@@ -1842,6 +1847,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
             // Width over height of an equilateral triangle, 2 / sqrt 3 (no const sqrt in Rust).
             ratio: 1.154_700_538_379_251_5,
             corner_radius: false,
+            radius: 0.0,
         },
         Some(insets(0.5, 0.25, 0.0, 0.25)),
         "shape-triangle",
@@ -3610,7 +3616,7 @@ mod tests {
             let style = get(key).style;
             assert_eq!(style.stroke, "#000000", "{key}");
             assert_eq!(style.fill, Some("#ffffff"), "{key}");
-            assert_eq!(style.stroke_width, 2.0, "{key}");
+            assert_eq!(style.stroke_width, 3.0, "{key}");
             assert_eq!(style.dash, None, "{key}");
             assert_eq!(style.fill_source, FillSource::ShapeOrKind, "{key}");
         }

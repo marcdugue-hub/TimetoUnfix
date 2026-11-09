@@ -163,6 +163,7 @@ mod tests {
             stroke_width: None,
             dash: None,
             radius: None,
+            no_fill: None,
             text_fit: false,
             group: None,
             number: None,

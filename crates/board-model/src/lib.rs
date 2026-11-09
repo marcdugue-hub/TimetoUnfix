@@ -337,6 +337,10 @@ pub struct Shape {
     )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub radius: Option<f64>,
+    /// A free shape with no fill (shape-style, design D4).
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub no_fill: Option<bool>,
 }
 
 /// The dash style of the outline of a free shape (spec `shapes`, shapes-core design D4).
@@ -805,6 +809,7 @@ mod tests {
             stroke_width: None,
             dash: None,
             radius: None,
+            no_fill: None,
             number: None,
             asset: None,
             text_fit: false,

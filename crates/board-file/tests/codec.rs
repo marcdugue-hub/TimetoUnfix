@@ -38,6 +38,7 @@ fn shape(id: &str, kind: &str, parent: Option<&str>, x: f64, y: f64) -> Shape {
         stroke_width: None,
         dash: None,
         radius: None,
+        no_fill: None,
         number: None,
         asset: None,
         text_fit: false,
