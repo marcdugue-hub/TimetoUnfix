@@ -1613,16 +1613,16 @@ test.describe('The disc color of a shape travels in the file', () => {
 		await seed(page, { shapes: [{ id: 'C', kind: 'turf', x: 400, y: 300, w: 300, h: 44 }] })
 		await click(page, { x: 500, y: 320 })
 		expect(await selectedIds(page)).toEqual(['C'])
-		await chooseDisc(page, '7a487c')
+		await chooseDisc(page, '6c3faf')
 		const file = await saveFile(page)
 		const opened = await openFile(page, file.bytes, file.name)
 		await expect(alert(opened)).toHaveCount(0)
-		expect((await readShape(opened, 'C')).iconFill).toBe('#7a487c')
-		await expect(opened.getByTestId('shape-C')).toHaveAttribute('data-icon-fill', '#7a487c')
-		// The Plum swatch is pressed when the toolbar of the Turf is shown.
+		expect((await readShape(opened, 'C')).iconFill).toBe('#6c3faf')
+		await expect(opened.getByTestId('shape-C')).toHaveAttribute('data-icon-fill', '#6c3faf')
+		// The Violet swatch is pressed when the toolbar of the Turf is shown.
 		await click(opened, { x: 500, y: 320 })
 		await opened.getByTestId('shape-icon-color').click()
-		await expect(opened.getByTestId('color-7a487c')).toHaveAttribute('aria-pressed', 'true')
+		await expect(opened.getByTestId('color-6c3faf')).toHaveAttribute('aria-pressed', 'true')
 	})
 
 	test('A shape with no disc color writes no iconFill field', async ({ page }) => {
@@ -1642,7 +1642,7 @@ test.describe('The disc color of a shape travels in the file', () => {
 		await fresh(page)
 		await seed(page, { shapes: [bar('C', undefined, 400, 300, 300, 44)] })
 		await click(page, { x: 500, y: 320 })
-		await chooseDisc(page, '7a487c')
+		await chooseDisc(page, '6c3faf')
 		await chooseDisc(page, 'ffffff')
 		const text = readTtufx((await saveFile(page)).bytes)
 		expect((text.document.shapes[0] as { iconFill?: string }).iconFill).toBeUndefined()
@@ -1696,7 +1696,7 @@ test.describe('The disc color of a shape travels in the file', () => {
 		await fresh(page)
 		await seed(page, { shapes: [bar('C', undefined, 400, 300, 300, 44)] })
 		await click(page, { x: 500, y: 320 })
-		await chooseDisc(page, '7a487c')
+		await chooseDisc(page, '6c3faf')
 		const first = await saveFile(page)
 		const second = await saveFile(page)
 		expect(Buffer.from(second.bytes).equals(Buffer.from(first.bytes))).toBe(true)
@@ -2093,14 +2093,14 @@ test.describe('The font and the text color of a shape travel in the file', () =>
 		await fresh(page)
 		await seed(page, { shapes: [{ ...turf('T', 300, 300, 300, 120), text: 'Zone' }] })
 		await click(page, { x: 450, y: 360 })
-		await chooseTextColor(page, '7a487c')
+		await chooseTextColor(page, '6c3faf')
 		const file = await saveFile(page)
 		const opened = await openFile(page, file.bytes, file.name)
-		expect((await readShape(opened, 'T')).textColor).toBe('#7a487c')
-		expect(await textColorOf(opened, 'T')).toBe(rgb('7a487c'))
+		expect((await readShape(opened, 'T')).textColor).toBe('#6c3faf')
+		expect(await textColorOf(opened, 'T')).toBe(rgb('6c3faf'))
 		await click(opened, { x: 450, y: 360 })
 		await opened.getByTestId('text-color').click()
-		await expect(opened.getByTestId('color-7a487c')).toHaveAttribute('aria-pressed', 'true')
+		await expect(opened.getByTestId('color-6c3faf')).toHaveAttribute('aria-pressed', 'true')
 	})
 
 	test('A shape with no style writes no field', async ({ page }) => {
@@ -2135,7 +2135,7 @@ test.describe('The font and the text color of a shape travel in the file', () =>
 		await fresh(page)
 		await seed(page, { shapes: [bar('C', undefined, 400, 300, 300, 44)] })
 		await click(page, { x: 500, y: 320 })
-		await chooseTextColor(page, '7a487c')
+		await chooseTextColor(page, '6c3faf')
 		await chooseTextColor(page, 'automatic')
 		const shapes = readTtufx((await saveFile(page)).bytes).document.shapes as {
 			textColor?: string
@@ -2187,7 +2187,7 @@ test.describe('The font and the text color of a shape travel in the file', () =>
 		await fresh(page)
 		await seed(page, {
 			shapes: [
-				{ ...postIt('P', 600, 300, 200, 200, 'Plan'), font: 'caveat', textColor: '#7a487c' },
+				{ ...postIt('P', 600, 300, 200, 200, 'Plan'), font: 'caveat', textColor: '#6c3faf' },
 			],
 		})
 		const first = await saveFile(page)
