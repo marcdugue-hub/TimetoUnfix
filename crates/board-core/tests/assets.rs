@@ -94,12 +94,21 @@ fn other_document() -> (Document, BTreeMap<String, Vec<u8>>) {
     (doc, BTreeMap::from([("zz".to_owned(), vec![9, 9])]))
 }
 
+/// The document as an open leaves it: with the marker of the free stack, so that it is never
+/// normalised again (`stacking-order`, design D9).
+fn opened(doc: Document) -> Document {
+    Document {
+        stack: Some(1),
+        ..doc
+    }
+}
+
 #[test]
 fn open_replaces_the_document_and_the_store() {
     let mut e = session();
     let (doc, assets) = other_document();
     let d = e.open(doc.clone(), assets);
-    assert_eq!(e.document(), &doc);
+    assert_eq!(e.document(), &opened(doc));
     assert_eq!(e.asset("zz"), Some([9u8, 9].as_slice()));
     assert_eq!(e.asset("aa"), None);
     assert!(d.reset);
@@ -139,7 +148,7 @@ fn a_press_in_progress_does_not_survive_an_open() {
     e.open(doc.clone(), assets);
     mv(&mut e, 200.0, 200.0);
     up(&mut e, 200.0, 200.0);
-    assert_eq!(e.document(), &doc);
+    assert_eq!(e.document(), &opened(doc));
     let _ = Input::SetNonOverlap {
         enabled: true,
         t: 0.0,
