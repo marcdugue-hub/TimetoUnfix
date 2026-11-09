@@ -13,6 +13,7 @@ import {
 	press,
 	readDocument,
 	readShape,
+	readShapes,
 	release,
 	seed,
 	seedAsset,
@@ -111,6 +112,36 @@ function everyKindBaseline(definitions: readonly ShapeDef[]): Document {
 	})
 	const legend = definitions.find((d) => d.layout)
 	if (legend) doc.shapes.push({ id: 'LG', kind: legend.key, x: 1700, y: 100, w: 300, h: 84 })
+	return doc
+}
+
+/** The four free shapes of `shapes`, and their default sizes. */
+const FREE_SHAPES = [
+	{ kind: 'shapeOval', w: 160, h: 100 },
+	{ kind: 'shapeRect', w: 160, h: 100 },
+	{ kind: 'shapeDiamond', w: 140, h: 100 },
+	{ kind: 'shapeTriangle', w: 120, h: 104 },
+]
+
+/**
+ * The baseline with the free shapes of `shapes` among the members (`shapes`, "The free shapes keep
+ * the board fluid"): every other member of a Base is an oval, a rectangle, a diamond or a triangle
+ * in turn, holding a word, at its default size scaled into 80 by 40; the shadows switch is on.
+ */
+function shapesBaseline(): Document {
+	const doc = baselineDocument()
+	let n = 0
+	doc.shapes = doc.shapes.map((s): Shape => {
+		if (!s.parent || n++ % 2 !== 0) return s
+		const free = FREE_SHAPES[((n - 1) / 2) % FREE_SHAPES.length] ?? {
+			kind: 'shapeRect',
+			w: 160,
+			h: 100,
+		}
+		const k = Math.min(80 / free.w, 40 / free.h, 1)
+		return { ...s, kind: free.kind, w: free.w * k, h: free.h * k, text: '::center:: Plan' }
+	})
+	doc.settings = { ...doc.settings, shadows: true } as Document['settings']
 	return doc
 }
 
@@ -317,6 +348,57 @@ test.describe('The shadows keep the board fluid', () => {
 		await release(page)
 		const stats = await stopPerf(page)
 		await report('free drag with every shadow', idle, stats, testInfo)
+		expect(stats.moves.length).toBeGreaterThanOrEqual(MOVES)
+		expect(percentile(stats.moves, 0.95)).toBeLessThanOrEqual(MOVE_P95_MS)
+		expect(median(stats.frames)).toBeLessThanOrEqual(idle * FRAME_TOLERANCE)
+	})
+})
+
+test.describe('The free shapes keep the board fluid', () => {
+	test('Free drag with free shapes at baseline size', async ({ page }, testInfo) => {
+		await prepare(page, shapesBaseline())
+		const kinds = new Set((await readShapes(page)).map((s) => s.kind))
+		for (const { kind } of FREE_SHAPES) expect(kinds.has(kind), kind).toBe(true)
+		const idle = await idleFrame(page)
+		const start = leftOf(await readShape(page, 'D'))
+		await startPerf(page)
+		await press(page, start)
+		for (let i = 1; i <= MOVES; i++) {
+			const a = (i / MOVES) * Math.PI * 2
+			const to: Pt = { x: start.x + 40 * Math.sin(a), y: start.y + 40 * (1 - Math.cos(a)) }
+			await moveTo(page, to, 1)
+		}
+		await release(page)
+		const stats = await stopPerf(page)
+		await report('free drag with free shapes', idle, stats, testInfo)
+		expect(stats.moves.length).toBeGreaterThanOrEqual(MOVES)
+		expect(percentile(stats.moves, 0.95)).toBeLessThanOrEqual(MOVE_P95_MS)
+		expect(median(stats.frames)).toBeLessThanOrEqual(idle * FRAME_TOLERANCE)
+	})
+
+	test('Drawing a shape at baseline size', async ({ page }, testInfo) => {
+		await prepare(page, shapesBaseline())
+		const before = (await readShapes(page)).length
+		const idle = await idleFrame(page)
+		await page.getByTestId('palette-shapeRect').click()
+		// An empty point below the Bases; the second half of the moves with Shift held.
+		const start: Pt = { x: 40, y: 800 }
+		await startPerf(page)
+		await press(page, start)
+		for (let i = 1; i <= MOVES; i++) {
+			if (i === MOVES / 2 + 1) await page.keyboard.down('Shift')
+			await moveTo(page, { x: start.x + (400 * i) / MOVES, y: start.y + (150 * i) / MOVES }, 1)
+		}
+		await release(page)
+		await page.keyboard.up('Shift')
+		const stats = await stopPerf(page)
+		await report('drawing a shape', idle, stats, testInfo)
+		const shapes = await readShapes(page)
+		expect(shapes).toHaveLength(before + 1)
+		// Shift held at the end: the rectangle is a square.
+		const drawn = shapes.at(-1)
+		expect(drawn?.kind).toBe('shapeRect')
+		expect(drawn?.w).toBeCloseTo(drawn?.h ?? 0, 6)
 		expect(stats.moves.length).toBeGreaterThanOrEqual(MOVES)
 		expect(percentile(stats.moves, 0.95)).toBeLessThanOrEqual(MOVE_P95_MS)
 		expect(median(stats.frames)).toBeLessThanOrEqual(idle * FRAME_TOLERANCE)
