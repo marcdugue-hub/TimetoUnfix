@@ -408,6 +408,12 @@ pub enum Input {
         y: f64,
         t: f64,
     },
+    /// A right click at the screen point `(x, y)` (`stacking-order`, design D5): the selection
+    /// becomes what a click there would select unless it already holds the pressed shape, and the
+    /// delta asks the page for the context menu when the press hit a shape. Never a history entry.
+    /// Ignored while a gesture runs or a text is open.
+    #[serde(rename_all = "camelCase")]
+    ContextPress { x: f64, y: f64, t: f64 },
     /// One command of the free stack on the free elements of the selection (`stacking-order`,
     /// design D4): one history entry when the order changes, nothing otherwise. Ignored while a
     /// gesture runs or a text is open.

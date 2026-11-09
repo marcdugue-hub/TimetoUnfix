@@ -265,4 +265,7 @@ pub struct Delta {
     pub pages: Vec<PageInfo>,
     /// The id of the current page, the one `changed` and `order` describe.
     pub page: String,
+    /// A right click hit a shape: the page opens the context menu (`stacking-order`, design D5).
+    /// Transient session view, true only in the delta of that input.
+    pub context_menu: bool,
 }

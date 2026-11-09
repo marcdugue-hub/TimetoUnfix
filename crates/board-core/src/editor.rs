@@ -676,6 +676,7 @@ impl Editor {
             Input::DeletePage { id, .. } => self.delete_page(&id),
             Input::DuplicatePage { id, name, .. } => self.duplicate_page(&id, name.as_deref()),
             Input::Arrange { command, .. } => self.arrange(command),
+            Input::ContextPress { .. } => {}
             Input::PointerDown { .. } | Input::PointerUp { .. } | Input::KeyUp { .. } => {}
         }
         let delta = self.take_delta();
@@ -898,6 +899,7 @@ impl Editor {
             base_marker: self.base_marker_command(),
             pages: self.page_infos(),
             page: self.current_page_id().0,
+            context_menu: false,
         }
     }
 

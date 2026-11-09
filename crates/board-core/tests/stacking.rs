@@ -312,3 +312,105 @@ fn a_stacking_command_keeps_every_parent() {
     assert_eq!(parent(&e, "T").as_deref(), Some("K"));
     assert_eq!(parent(&e, "K").as_deref(), Some("B"));
 }
+
+// ------------------------------------------- spec `stacking-order`, the right click (design D5)
+
+fn context_press(e: &mut Editor, at: (f64, f64)) -> board_core::Delta {
+    e.handle(Input::ContextPress {
+        x: at.0,
+        y: at.1,
+        t: 0.0,
+    })
+}
+
+#[test]
+fn a_context_press_on_the_selection_keeps_it_and_asks_for_the_menu() {
+    let mut e = three();
+    click(&mut e, ON_P.0, ON_P.1);
+    let delta = context_press(&mut e, ON_P);
+    assert!(delta.context_menu);
+    assert_eq!(sel(&e), ["P"]);
+}
+
+#[test]
+fn a_context_press_on_an_unselected_shape_selects_it_like_a_click() {
+    let mut e = three();
+    click(&mut e, ON_P.0, ON_P.1);
+    let delta = context_press(&mut e, ON_T);
+    assert!(delta.context_menu);
+    assert_eq!(sel(&e), ["T"]);
+}
+
+#[test]
+fn a_context_press_inside_a_multi_selection_keeps_it() {
+    let mut e = three();
+    click(&mut e, ON_P.0, ON_P.1);
+    shift_click(&mut e, ON_I.0, ON_I.1);
+    let delta = context_press(&mut e, ON_P);
+    assert!(delta.context_menu);
+    assert_eq!(sel(&e), ["P", "I"]);
+}
+
+#[test]
+fn a_context_press_on_a_member_of_a_group_keeps_the_selected_group() {
+    let group = Some(board_core::GroupId::new("g"));
+    let mut post_it = shape("P", "postIt", None, (0.0, 0.0, 200.0, 200.0));
+    post_it.group = group.clone();
+    let mut crew = shape("K", "crewBar", None, (0.0, 400.0, 452.0, 44.0));
+    crew.group = group;
+    let mut e = editor(vec![crew, post_it]);
+    let mut doc = e.document().clone();
+    doc.groups = vec![board_core::Group {
+        id: board_core::GroupId::new("g"),
+        parent: None,
+    }];
+    e.seed(doc);
+    click(&mut e, 50.0, 100.0);
+    assert_eq!(sel(&e), ["K", "P"]);
+    let delta = context_press(&mut e, (50.0, 100.0));
+    assert!(delta.context_menu);
+    assert_eq!(sel(&e), ["K", "P"]);
+    // From nothing selected, the press selects the whole group, as a click does.
+    click(&mut e, 900.0, 900.0);
+    assert!(sel(&e).is_empty());
+    let delta = context_press(&mut e, (50.0, 100.0));
+    assert!(delta.context_menu);
+    assert_eq!(sel(&e), ["K", "P"]);
+}
+
+#[test]
+fn a_context_press_on_an_empty_place_changes_nothing_and_asks_for_no_menu() {
+    let mut e = three();
+    click(&mut e, ON_P.0, ON_P.1);
+    let delta = context_press(&mut e, (900.0, 900.0));
+    assert!(!delta.context_menu);
+    assert_eq!(sel(&e), ["P"]);
+    assert!(context_press(&mut e, ON_P).context_menu);
+}
+
+#[test]
+fn a_context_press_while_a_text_is_open_asks_for_no_menu() {
+    let mut e = three();
+    click(&mut e, ON_P.0, ON_P.1);
+    e.handle(Input::EditSelection { t: 0.0 });
+    let delta = context_press(&mut e, ON_I);
+    assert!(!delta.context_menu);
+    assert_eq!(sel(&e), ["P"]);
+    commit(&mut e);
+    let delta = context_press(&mut e, ON_I);
+    assert!(delta.context_menu);
+    assert_eq!(sel(&e), ["I"]);
+    // The flag lives in the delta of the press only.
+    assert!(!arrange(&mut e, StackCommand::BringToFront).context_menu);
+}
+
+#[test]
+fn a_context_press_adds_no_history_entry() {
+    let mut e = three();
+    let steps = e.undo_count();
+    let delta = context_press(&mut e, ON_T);
+    assert!(delta.context_menu);
+    assert_eq!(sel(&e), ["T"]);
+    assert_eq!(e.undo_count(), steps);
+    assert!(!e.modified());
+}
