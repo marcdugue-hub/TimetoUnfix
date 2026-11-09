@@ -24,6 +24,7 @@ pub mod placement;
 pub mod resize;
 pub mod richtext;
 pub mod rotation;
+pub mod stacking;
 pub mod textbox;
 
 pub use board_model::{
@@ -34,7 +35,7 @@ pub use board_model::{
 pub use delta::{Brush, Camera, Composition, Delta, GroupOutline, Outline, PageInfo};
 pub use editor::Editor;
 pub use geometry::Pt;
-pub use input::{ComposeCommand, ImageItem, Input, Mods, TextMin};
+pub use input::{ComposeCommand, ImageItem, Input, Mods, StackCommand, TextMin};
 pub use legend::LegendRow;
 pub use richtext::RichText;
 
