@@ -25,6 +25,8 @@ interface Props {
 	onNoFill: (on: boolean) => void
 	onWidth: (width: number) => void
 	onDash: (dash: StrokeStyle) => void
+	/** A value of the slider: a preview while it moves, the commit at its native `change`. */
+	onRadius: (radius: number, preview: boolean) => void
 	onResetTextBox: () => void
 }
 
@@ -158,11 +160,34 @@ function ListPalette({
 	)
 }
 
-/** The corner radius slider: a native range with its value shown beside it. */
-function RadiusSlider({ value, label }: { value: number; label: string }) {
+/**
+ * The corner radius slider: a native range with its value shown beside it. Each `input` event (the
+ * thumb moving) is a preview that draws the corners at once; the native `change` event (the release
+ * of a drag, or a key press) commits the value, so that a drag is one undo step (design D3).
+ */
+function RadiusSlider({
+	value,
+	label,
+	onRadius,
+}: {
+	value: number
+	label: string
+	onRadius: (radius: number, preview: boolean) => void
+}) {
 	const { handlers, tooltip } = useTooltip(label)
 	const [shown, setShown] = useState(value)
+	const ref = useRef<HTMLInputElement>(null)
+	const commit = useRef(onRadius)
+	commit.current = onRadius
 	useEffect(() => setShown(value), [value])
+	useEffect(() => {
+		const input = ref.current
+		if (!input) return
+		// React's onChange is the `input` event: the commit listens to the native `change` event.
+		const done = () => commit.current(Number(input.value), false)
+		input.addEventListener('change', done)
+		return () => input.removeEventListener('change', done)
+	}, [])
 	return (
 		<>
 			<input
@@ -170,11 +195,16 @@ function RadiusSlider({ value, label }: { value: number; label: string }) {
 				min={RADIUS_MIN}
 				max={RADIUS_MAX}
 				step={1}
+				ref={ref}
 				value={shown}
 				aria-label={label}
 				data-testid="shape-radius"
 				style={{ width: 96 }}
-				onChange={(e) => setShown(Number(e.currentTarget.value))}
+				onChange={(e) => {
+					const radius = Number(e.currentTarget.value)
+					setShown(radius)
+					onRadius(radius, true)
+				}}
 				{...handlers}
 			/>
 			<output data-testid="shape-radius-value" style={RADIUS_VALUE}>
@@ -202,6 +232,7 @@ export function ShapeStyleToolbar({
 	onNoFill,
 	onWidth,
 	onDash,
+	onRadius,
 	onResetTextBox,
 }: Props) {
 	const { anchor, values } = session
@@ -343,7 +374,7 @@ export function ShapeStyleToolbar({
 			{values.radius !== undefined && (
 				<>
 					<span aria-hidden="true" style={DIVIDER} />
-					<RadiusSlider value={values.radius} label={t('shapeStyle.radius')} />
+					<RadiusSlider value={values.radius} label={t('shapeStyle.radius')} onRadius={onRadius} />
 				</>
 			)}
 			{session.textBox && (

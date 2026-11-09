@@ -1555,10 +1555,11 @@ export class BoardGateway {
 	/**
 	 * One choice of the shape style bar, for every selected free shape (spec `shapes`, shape-style
 	 * design D2): the core applies it as one history entry, the default of a kind removing the
-	 * field.
+	 * field. A `preview` is a value of the corner radius slider while it is dragged: drawn at once
+	 * with no entry, the commit at the release making the one entry of the drag (design D3).
 	 */
-	setShapeStyle(change: StyleChange): void {
-		this.send({ type: 'setShapeStyle', change, t: performance.now() })
+	setShapeStyle(change: StyleChange, preview = false): void {
+		this.send({ type: 'setShapeStyle', change, preview, t: performance.now() })
 	}
 
 	/** The Group command: Cmd+G / Ctrl+G and the Group button. One input, one history entry. */

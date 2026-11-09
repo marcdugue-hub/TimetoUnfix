@@ -565,6 +565,9 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						onNoFill={(value) => gateway.current?.setShapeStyle({ field: 'noFill', value })}
 						onWidth={(value) => gateway.current?.setShapeStyle({ field: 'width', value })}
 						onDash={(value) => gateway.current?.setShapeStyle({ field: 'dash', value })}
+						onRadius={(value, preview) =>
+							gateway.current?.setShapeStyle({ field: 'radius', value }, preview)
+						}
 						onResetTextBox={() => gateway.current?.resetTextBox()}
 					/>
 				)}
