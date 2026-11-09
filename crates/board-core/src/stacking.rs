@@ -6,6 +6,9 @@
 //! the gesture state or the page.
 
 use board_model::{Document, Shape, ShapeId};
+use serde::{Deserialize, Serialize};
+#[cfg(feature = "ts")]
+use tsify::Tsify;
 
 use crate::editor::shape_polygon;
 use crate::geometry::polygons_overlap;
@@ -102,6 +105,23 @@ pub fn plan(doc: &Document, selection: &[ShapeId], command: StackCommand) -> Opt
         return None;
     }
     Some(next.into_iter().map(|i| zone[i].id.clone()).collect())
+}
+
+/// Which of the four commands would change the order for the selection (`stacking-order`,
+/// design D6): the context menu disables the others.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct StackCommands {
+    pub bring_to_front: bool,
+    pub bring_forward: bool,
+    pub send_backward: bool,
+    pub send_to_back: bool,
+}
+
+/// The availability of the four commands for `selection`.
+pub fn available(_doc: &Document, _selection: &[ShapeId]) -> StackCommands {
+    StackCommands::default()
 }
 
 /// Spec `stacking-order`: "Bring to front and send to back move the selection to an end of the
@@ -366,5 +386,69 @@ mod tests {
         assert_eq!(plan(&d, &sel(&["A"]), BringForward), None);
         let d = doc(vec![note("A", 0.0, 0.0), note("B", 99.0, 0.0)]);
         assert_eq!(plan(&d, &sel(&["A"]), BringForward), order(&["B", "A"]));
+    }
+
+    // ------------------------------------- "An item of the context menu is disabled when it would
+    // do nothing"
+
+    fn all(value: bool) -> StackCommands {
+        StackCommands {
+            bring_to_front: value,
+            bring_forward: value,
+            send_backward: value,
+            send_to_back: value,
+        }
+    }
+
+    #[test]
+    fn every_command_is_unavailable_for_a_selection_with_no_free_element() {
+        let d = doc(vec![
+            shape("K", "crewBar", (0.0, 0.0, 452.0, 44.0)),
+            note("A", 0.0, 0.0),
+            note("B", 10.0, 10.0),
+            note("C", 20.0, 20.0),
+        ]);
+        assert_eq!(available(&d, &sel(&["K"])), all(false));
+        // The middle one of three overlapping Post-its can go every way.
+        assert_eq!(available(&d, &sel(&["B"])), all(true));
+    }
+
+    #[test]
+    fn front_and_forward_are_unavailable_on_the_topmost_free_element() {
+        let d = doc(vec![note("A", 0.0, 0.0), note("B", 10.0, 10.0)]);
+        assert_eq!(
+            available(&d, &sel(&["B"])),
+            StackCommands {
+                bring_to_front: false,
+                bring_forward: false,
+                send_backward: true,
+                send_to_back: true,
+            }
+        );
+    }
+
+    #[test]
+    fn the_step_commands_are_unavailable_when_nothing_overlaps() {
+        let d = doc(vec![
+            note("A", 0.0, 0.0),
+            note("B", 200.0, 0.0),
+            note("C", 400.0, 0.0),
+        ]);
+        assert_eq!(
+            available(&d, &sel(&["B"])),
+            StackCommands {
+                bring_to_front: true,
+                bring_forward: false,
+                send_backward: false,
+                send_to_back: true,
+            }
+        );
+    }
+
+    #[test]
+    fn nothing_is_available_without_a_selection() {
+        let d = doc(four_overlapping());
+        assert_eq!(available(&d, &[]), all(false));
+        assert_eq!(available(&d, &sel(&["B"])), all(true));
     }
 }
