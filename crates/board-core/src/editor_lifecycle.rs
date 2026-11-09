@@ -117,6 +117,7 @@ impl Editor {
     /// kind that is not drawn by a drag.
     pub(super) fn start_drawing(&mut self, kind: &KindId, press_doc: Pt) -> Option<Drawing> {
         let def = definition(kind).filter(|d| d.draw.is_some())?;
+        let counter = self.doc.next_id;
         let id = issue_id(&mut self.doc, kind);
         let shape = self.new_shape(kind, def, id.clone(), press_doc.x, press_doc.y);
         let index = self.paint_index(def.layer);
@@ -129,7 +130,21 @@ impl Editor {
             press_doc,
             id,
             index,
+            counter,
         })
+    }
+
+    /// Escape during a drawing: the shape leaves the document, the id counter is the one of the
+    /// press, so that the ids of a session do not depend on a cancelled drawing, and the tool is
+    /// disarmed. No step is recorded.
+    pub(super) fn cancel_drawing(&mut self, d: Drawing) {
+        if self.doc.shapes.get(d.index).is_some_and(|s| s.id == d.id) {
+            self.doc.shapes.remove(d.index);
+        }
+        self.doc.next_id = d.counter;
+        self.tool = None;
+        self.dirty.insert(d.id);
+        self.order_dirty = true;
     }
 
     /// The drawn shape takes the box between the press and the pointer.

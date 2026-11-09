@@ -180,6 +180,8 @@ struct Drawing {
     /// The id of the drawn shape and its place in the paint order.
     id: ShapeId,
     index: usize,
+    /// The id counter of the document at the press, which Escape gives back.
+    counter: u64,
 }
 
 /// The gesture in progress. A box around a variant would add an allocation on the first move of
@@ -1669,6 +1671,11 @@ impl Editor {
                 Gesture::Brushing(b) => self.cancel_brushing(b),
                 Gesture::Duplicating(d) => {
                     self.cancel_duplicating(d);
+                    self.gesture = Gesture::Canceled;
+                }
+                // A drawing is removed with no step, and the tool is disarmed (shapes-core, D12).
+                Gesture::Drawing(d) => {
+                    self.cancel_drawing(d);
                     self.gesture = Gesture::Canceled;
                 }
                 // The press already started is canceled, so its release creates nothing.
