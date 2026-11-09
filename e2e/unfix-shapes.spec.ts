@@ -632,6 +632,27 @@ test.describe('Layer ranks follow the layering of the norm', () => {
 		expect(drawn.indexOf(text)).toBeGreaterThan(drawn.indexOf('P0'))
 	})
 
+	test('A Post-it created later goes in front of a free text', async ({ page }) => {
+		const text = await make(page, 'text', HERE)
+		await pressEscape(page)
+		const note = await make(page, 'postIt', { x: 300, y: 560 })
+		const order = (await readShapes(page)).map((s) => s.id)
+		expect(order.indexOf(note)).toBeGreaterThan(order.indexOf(text))
+		const drawn = await drawnOrder(page)
+		expect(drawn.indexOf(note)).toBeGreaterThan(drawn.indexOf(text))
+	})
+
+	test('The five free kinds share one rank above every unFIX rank', async ({ page }) => {
+		const defs = await page.evaluate(() => window.__e2e?.definitions() ?? [])
+		const free = ['postIt', 'text', 'image', 'card', 'legend']
+		for (const key of free) {
+			expect(defs.find((d) => d.key === key)?.layer, key).toBe(100)
+		}
+		for (const d of defs.filter((d) => !free.includes(d.key))) {
+			expect(d.layer, d.key).toBeLessThanOrEqual(80)
+		}
+	})
+
 	test('A Post-it created later stays behind a free text', async ({ page }) => {
 		const text = await make(page, 'text', HERE)
 		await pressEscape(page)
