@@ -5,18 +5,103 @@
 //! Pure, like `compose.rs`: it reads a document and knows nothing about the editor, the history,
 //! the gesture state or the page.
 
-use board_model::{Document, ShapeId};
+use board_model::{Document, Shape, ShapeId};
 
+use crate::editor::shape_polygon;
+use crate::geometry::polygons_overlap;
 use crate::input::StackCommand;
+use crate::membership::is_free;
+
+/// The index of the first free element of the page, or the number of shapes when it holds none.
+/// Every free element comes after it (the invariant of design D3).
+pub fn free_start(doc: &Document) -> usize {
+    doc.shapes
+        .iter()
+        .position(is_free)
+        .unwrap_or(doc.shapes.len())
+}
+
+/// True when the outlines of the two shapes as drawn, with their rotation, share an area: shapes
+/// that only touch do not overlap (spec `stacking-order`).
+fn overlap(a: &Shape, b: &Shape) -> bool {
+    polygons_overlap(&shape_polygon(a), &shape_polygon(b), 0.0)
+}
 
 /// The new order of the free zone of the page after `command` on the free elements of
-/// `selection`, or `None` when the command changes nothing.
-pub fn plan(
-    _doc: &Document,
-    _selection: &[ShapeId],
-    _command: StackCommand,
-) -> Option<Vec<ShapeId>> {
-    None
+/// `selection`, or `None` when the command changes nothing. A selected group is the selection of
+/// all its shapes, so its free elements are in `selection` already. The unFIX elements of the
+/// selection are left out: they never move.
+pub fn plan(doc: &Document, selection: &[ShapeId], command: StackCommand) -> Option<Vec<ShapeId>> {
+    let zone: Vec<&Shape> = doc.shapes[free_start(doc)..]
+        .iter()
+        .filter(|s| is_free(s))
+        .collect();
+    let selected: Vec<bool> = zone.iter().map(|s| selection.contains(&s.id)).collect();
+    if !selected.contains(&true) {
+        return None;
+    }
+    let mut next: Vec<usize> = (0..zone.len()).collect();
+    match command {
+        StackCommand::BringToFront | StackCommand::SendToBack => {
+            let (chosen, others): (Vec<usize>, Vec<usize>) =
+                next.iter().partition(|i| selected[**i]);
+            next = if command == StackCommand::BringToFront {
+                [others, chosen].concat()
+            } else {
+                [chosen, others].concat()
+            };
+        }
+        StackCommand::BringForward => {
+            // From the topmost selected element down; each looks up to the next selected element
+            // above it (not included) for the nearest unselected one it overlaps.
+            for at in (0..next.len()).rev() {
+                if !selected[next[at]] {
+                    continue;
+                }
+                let mut to = None;
+                for above in at + 1..next.len() {
+                    if selected[next[above]] {
+                        break;
+                    }
+                    if overlap(zone[next[at]], zone[next[above]]) {
+                        to = Some(above);
+                        break;
+                    }
+                }
+                if let Some(to) = to {
+                    let moved = next.remove(at);
+                    next.insert(to, moved);
+                }
+            }
+        }
+        StackCommand::SendBackward => {
+            // From the bottommost selected element up; each looks down to the next selected
+            // element below it (not included) or the bottom of the free stack.
+            for at in 0..next.len() {
+                if !selected[next[at]] {
+                    continue;
+                }
+                let mut to = None;
+                for below in (0..at).rev() {
+                    if selected[next[below]] {
+                        break;
+                    }
+                    if overlap(zone[next[at]], zone[next[below]]) {
+                        to = Some(below);
+                        break;
+                    }
+                }
+                if let Some(to) = to {
+                    let moved = next.remove(at);
+                    next.insert(to, moved);
+                }
+            }
+        }
+    }
+    if next.iter().enumerate().all(|(i, j)| i == *j) {
+        return None;
+    }
+    Some(next.into_iter().map(|i| zone[i].id.clone()).collect())
 }
 
 /// Spec `stacking-order`: "Bring to front and send to back move the selection to an end of the
