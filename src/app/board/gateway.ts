@@ -18,6 +18,7 @@ import type {
 	Shape,
 	ShapeDef,
 	Size,
+	StackCommand,
 	StackCommands,
 	Stage,
 	VerticalAlign,
@@ -70,6 +71,14 @@ const IS_MAC = PLATFORM === 'darwin'
 
 /** The four commands the page runs itself, with no button: the file commands of the toolbar. */
 const FILE_COMMANDS = new Set<KeyCommand>(['new', 'open', 'save', 'saveAs'])
+
+/** The keys of the free stack and the command of the core each one sends (`stacking-order`). */
+const STACK_KEYS: Partial<Record<KeyCommand, StackCommand>> = {
+	bringToFront: 'bringToFront',
+	bringForward: 'bringForward',
+	sendBackward: 'sendBackward',
+	sendToBack: 'sendToBack',
+}
 
 export interface PerfStats {
 	/** Time from the start of a pointer move handler to the end of the drawing, in ms. */
@@ -1466,6 +1475,14 @@ export class BoardGateway {
 		return this.board.stack_commands()
 	}
 
+	/**
+	 * One command of the free stack (`stacking-order`, design D4): its key and the item of the
+	 * context menu send it. One input; the core makes the one history entry, or none.
+	 */
+	arrange(command: StackCommand): void {
+		this.send({ type: 'arrange', command, t: performance.now() })
+	}
+
 	/** What Enter does: opens the name of the selected avatar. */
 	editSelection(): void {
 		this.send({ type: 'editSelection', t: performance.now() })
@@ -2364,6 +2381,15 @@ export class BoardGateway {
 				if (!pageKeyOwner(e.target instanceof Element ? e.target : null)) return
 				e.preventDefault()
 				this.stepPage(command === 'previousPage' ? 'previous' : 'next')
+				return
+			}
+			// The keys of the free stack (change `stacking-order`, design D7): on the board and the
+			// buttons of the page; a text field and the page list keep them, as they keep Page Up.
+			const stack = command === null ? undefined : STACK_KEYS[command]
+			if (stack !== undefined) {
+				if (!pageKeyOwner(e.target instanceof Element ? e.target : null)) return
+				e.preventDefault()
+				this.arrange(stack)
 				return
 			}
 			// Select all and the arrows: the board takes them on the board and leaves every control
