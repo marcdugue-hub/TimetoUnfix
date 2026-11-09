@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
+import { LIGHT_COLORS, PICKER_COLORS } from '../app/colors'
 import init, { Board, type ShapeDef } from '../core-pkg/board'
 import { FACE_NAMES, faceName } from './faces'
 import { dictionaries, isLanguage, type Key, type Language, translate } from './index'
@@ -730,5 +731,94 @@ describe('The page control and its menus are named in both languages', () => {
 			['pages.actions', 'pages.control', 'pages.copyName', 'pages.deleteText'].sort(),
 		)
 		for (const key of named) expect(fr[key], key).toContain('{name}')
+	})
+})
+
+describe('The shape toolbar and the palette colors are named in both languages', () => {
+	const names: Record<Language, { picker: string[]; light: string[] }> = {
+		en: {
+			picker: [
+				'Black',
+				'Grey',
+				'White',
+				'Red',
+				'Orange',
+				'Ochre',
+				'Olive',
+				'Green',
+				'Emerald',
+				'Turquoise',
+				'Blue',
+				'Indigo',
+				'Violet',
+				'Magenta',
+				'Pink',
+			],
+			light: [
+				'Light red',
+				'Light orange',
+				'Light ochre',
+				'Light olive',
+				'Light green',
+				'Light emerald',
+				'Light turquoise',
+				'Light blue',
+				'Light indigo',
+				'Light violet',
+				'Light magenta',
+				'Light pink',
+			],
+		},
+		fr: {
+			picker: [
+				'Noir',
+				'Gris',
+				'Blanc',
+				'Rouge',
+				'Orange',
+				'Ocre',
+				'Olive',
+				'Vert',
+				'Émeraude',
+				'Turquoise',
+				'Bleu',
+				'Indigo',
+				'Violet',
+				'Magenta',
+				'Rose',
+			],
+			light: [
+				'Rouge clair',
+				'Orange clair',
+				'Ocre clair',
+				'Olive clair',
+				'Vert clair',
+				'Émeraude clair',
+				'Turquoise clair',
+				'Bleu clair',
+				'Indigo clair',
+				'Violet clair',
+				'Magenta clair',
+				'Rose clair',
+			],
+		},
+	}
+
+	it('The fifteen swatch names are different', () => {
+		expect(PICKER_COLORS).toHaveLength(15)
+		expect(LIGHT_COLORS).toHaveLength(12)
+		const keys = [...PICKER_COLORS, ...LIGHT_COLORS].map((swatch) => swatch.nameKey)
+		expect(new Set(keys).size).toBe(27)
+		for (const language of ['en', 'fr'] as const) {
+			const dictionary = dictionaries[language]
+			for (const key of keys) {
+				expect(dictionary[key]?.trim(), `${language} ${key}`).toBeTruthy()
+			}
+			const picker = PICKER_COLORS.map((swatch) => dictionary[swatch.nameKey])
+			const light = LIGHT_COLORS.map((swatch) => dictionary[swatch.nameKey])
+			expect(picker, language).toEqual(names[language].picker)
+			expect(light, language).toEqual(names[language].light)
+			expect(new Set([...picker, ...light]).size, language).toBe(27)
+		}
 	})
 })
