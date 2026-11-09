@@ -7,6 +7,7 @@ import {
 	click,
 	drag,
 	editingId,
+	lettersOf,
 	moveTo,
 	openEditor,
 	openFile,
@@ -18,6 +19,7 @@ import {
 	screenBox,
 	seed,
 	selectedIds,
+	setCamera,
 	textPoint,
 	toScreen,
 	undo,
@@ -441,5 +443,127 @@ test.describe('The fill color is chosen among the swatches and the light tones',
 		await undo(page)
 		expect((await readShape(page, 'D')).noFill).toBe(true)
 		await expect(part(page, 'D', 'body')).toHaveAttribute('fill', 'none')
+	})
+})
+
+test.describe('No fill makes a free shape transparent', () => {
+	const noFillSwitch = (page: Page) => page.getByTestId('shape-no-fill')
+
+	/** The id of the shape drawn at a document point, from the top of the drawing. */
+	async function drawnAt(page: Page, at: { x: number; y: number }): Promise<string | null> {
+		const s = await toScreen(page, at)
+		return page.evaluate(
+			({ x, y }) =>
+				document
+					.elementFromPoint(x, y)
+					?.closest('[data-testid^="shape-"]')
+					?.getAttribute('data-testid') ?? null,
+			s,
+		)
+	}
+
+	test('No fill shows what lies behind', async ({ page }) => {
+		await seed(page, {
+			shapes: [bar('C', undefined, 250, 330, 452, 44), free('R', 'shapeRect', 300, 300, 160, 100)],
+		})
+		await click(page, { x: 380, y: 310 })
+		expect(await selectedIds(page)).toEqual(['R'])
+		expect(await drawnAt(page, { x: 380, y: 350 })).toBe('shape-R')
+		await noFillSwitch(page).click()
+		await expect(part(page, 'R', 'body')).toHaveAttribute('fill', 'none')
+		await expect(part(page, 'R', 'body')).toHaveAttribute('stroke', '#000000')
+		expect(await drawnAt(page, { x: 380, y: 350 })).toBe('shape-C')
+		await expect(noFillSwitch(page)).toHaveAttribute('aria-checked', 'true')
+		expect((await readShape(page, 'R')).noFill).toBe(true)
+	})
+
+	test('A click inside a shape with no fill reaches the shape behind', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				bar('C', undefined, 250, 330, 452, 44),
+				free('O', 'shapeOval', 300, 300, 160, 100, { noFill: true }),
+			],
+		})
+		await click(page, { x: 380, y: 350 })
+		expect(await selectedIds(page)).toEqual(['C'])
+	})
+
+	test('A click inside a shape with no fill on an empty board selects nothing', async ({
+		page,
+	}) => {
+		await seed(page, { shapes: [free('R', 'shapeRect', 300, 300, 160, 100, { noFill: true })] })
+		await click(page, { x: 380, y: 350 })
+		expect(await selectedIds(page)).toEqual([])
+	})
+
+	test('A click on the outline selects a shape with no fill', async ({ page }) => {
+		await seed(page, { shapes: [free('R', 'shapeRect', 300, 300, 160, 100, { noFill: true })] })
+		await click(page, { x: 303, y: 350 })
+		expect(await selectedIds(page)).toEqual(['R'])
+		await click(page, { x: 900, y: 600 })
+		expect(await selectedIds(page)).toEqual([])
+		await click(page, { x: 310, y: 350 })
+		expect(await selectedIds(page)).toEqual([])
+	})
+
+	test('The outline band keeps its screen width at another zoom', async ({ page }) => {
+		await seed(page, { shapes: [free('R', 'shapeRect', 300, 300, 160, 100, { noFill: true })] })
+		await setCamera(page, { x: 200, y: 200, zoom: 2 })
+		// 3 screen pixels inside the left edge are 1.5 document units at 200 %.
+		await click(page, { x: 301.5, y: 350 })
+		expect(await selectedIds(page)).toEqual(['R'])
+		await click(page, { x: 600, y: 450 })
+		expect(await selectedIds(page)).toEqual([])
+		await click(page, { x: 303.5, y: 350 })
+		expect(await selectedIds(page)).toEqual([])
+	})
+
+	test('A rectangle inside a shape with no fill leaves it out', async ({ page }) => {
+		await seed(page, { shapes: [free('O', 'shapeOval', 300, 300, 160, 100, { noFill: true })] })
+		await drag(page, { x: 350, y: 330 }, { x: 410, y: 370 })
+		expect(await selectedIds(page)).toEqual([])
+		expect(await readShape(page, 'O')).toMatchObject({ x: 300, y: 300 })
+		await drag(page, { x: 280, y: 330 }, { x: 410, y: 370 })
+		expect(await selectedIds(page)).toEqual(['O'])
+	})
+
+	test('The shadow of a shape with no fill is the shadow of its outline', async ({ page }) => {
+		await seed(page, {
+			shapes: [free('T', 'shapeTriangle', 300, 300, 120, 104, { noFill: true })],
+		})
+		// The shadows switch is on by default.
+		await expect(part(page, 'T', 'surface')).toHaveAttribute('filter', 'url(#shape-shadow)')
+		const body = part(page, 'T', 'surface').locator('[data-part="body"]')
+		await expect(body).toHaveAttribute('fill', 'none')
+		await expect(body).toHaveAttribute('stroke', '#000000')
+	})
+
+	test('Turning the fill back on gives the fill back', async ({ page }) => {
+		await seed(page, {
+			shapes: [free('R', 'shapeRect', 300, 300, 160, 100, { fill: '#ece5fe' })],
+		})
+		await click(page, { x: 380, y: 350 })
+		await noFillSwitch(page).click()
+		await expect(part(page, 'R', 'body')).toHaveAttribute('fill', 'none')
+		expect((await readShape(page, 'R')).fill).toBe('#ece5fe')
+		await noFillSwitch(page).click()
+		await expect(part(page, 'R', 'body')).toHaveAttribute('fill', '#ece5fe')
+		await expect(noFillSwitch(page)).toHaveAttribute('aria-checked', 'false')
+		expect(await readShape(page, 'R')).not.toHaveProperty('noFill')
+	})
+
+	test('A shape with no fill keeps its label', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				free('R', 'shapeRect', 300, 300, 160, 100, { text: '::center:: Zone', noFill: true }),
+			],
+		})
+		const letters = await lettersOf(page, 'R')
+		expect((letters?.x ?? 0) + (letters?.w ?? 0) / 2).toBeCloseTo(380, 0)
+		expect((letters?.y ?? 0) + (letters?.h ?? 0) / 2).toBeCloseTo(350, 0)
+		// On the left edge of the outline, away from the resize handles of the selected shape.
+		const at = await toScreen(page, { x: 301, y: 325 })
+		await page.mouse.dblclick(at.x, at.y)
+		expect(await editingId(page)).toBe('R')
 	})
 })
