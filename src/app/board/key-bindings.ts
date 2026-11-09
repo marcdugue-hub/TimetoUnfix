@@ -20,6 +20,11 @@ export type KeyCommand =
 	| 'selectAll'
 	| 'previousPage'
 	| 'nextPage'
+	| 'bringToFront'
+	| 'bringForward'
+	| 'sendBackward'
+	| 'sendToBack'
+	| 'contextMenu'
 
 /** The two families of keyboards the interface names: macOS and the others. */
 export type Platform = 'darwin' | 'other'
@@ -28,6 +33,13 @@ export type Platform = 'darwin' | 'other'
 export interface KeyBinding {
 	/** The key, lowercased, as `KeyboardEvent.key` gives it. */
 	key: string
+	/**
+	 * The physical key, lowercased, as `KeyboardEvent.code` gives it, matched instead of `key`;
+	 * `key` is then the character the Help dialog names.
+	 */
+	code?: string
+	/** The binding matches the character typed (`key`), whatever Shift or Alt the layout needs. */
+	typed?: true
 	/** The accelerator key of the platform (Cmd on macOS, Ctrl elsewhere). */
 	accel?: boolean
 	shift?: boolean
@@ -46,6 +58,8 @@ export interface CommandBinding {
 /** A key press, as the gateway reads it from the event. */
 export interface KeyPress {
 	key: string
+	/** The physical key, as `KeyboardEvent.code` gives it. */
+	code?: string
 	accel?: boolean
 	shift?: boolean
 	alt?: boolean

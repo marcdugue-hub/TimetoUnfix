@@ -11,6 +11,7 @@ const other = (platform: Platform): Platform => (platform === 'darwin' ? 'other'
 
 const pressOf = (binding: KeyBinding) => ({
 	key: binding.key,
+	code: binding.code,
 	accel: binding.accel,
 	shift: binding.shift,
 	alt: binding.alt,
@@ -92,6 +93,7 @@ describe('The key bindings of the page', () => {
 			for (const binding of keys) {
 				const id = [
 					binding.key,
+					binding.code,
 					binding.accel === true,
 					binding.shift === true,
 					binding.alt === true,
@@ -101,6 +103,59 @@ describe('The key bindings of the page', () => {
 				expect(seen.has(id), `${command} repeats ${id}`).toBe(false)
 				seen.add(id)
 			}
+		}
+	})
+})
+
+describe('The four commands have keyboard shortcuts', () => {
+	const PLATFORMS: Platform[] = ['darwin', 'other']
+
+	it('brings to front with the right bracket and sends to back with the left one', () => {
+		for (const platform of PLATFORMS) {
+			expect(commandFor({ key: ']', code: 'BracketRight' }, platform), platform).toBe(
+				'bringToFront',
+			)
+			expect(commandFor({ key: '[', code: 'BracketLeft' }, platform), platform).toBe('sendToBack')
+		}
+	})
+
+	it('steps with Alt and the physical bracket keys, whatever they type', () => {
+		// Windows and Linux type the bracket with Alt; macOS types a quotation mark.
+		expect(commandFor({ key: ']', code: 'BracketRight', alt: true }, 'other')).toBe('bringForward')
+		expect(commandFor({ key: '‘', code: 'BracketRight', alt: true }, 'darwin')).toBe('bringForward')
+		expect(commandFor({ key: '[', code: 'BracketLeft', alt: true }, 'other')).toBe('sendBackward')
+		expect(commandFor({ key: '“', code: 'BracketLeft', alt: true }, 'darwin')).toBe('sendBackward')
+	})
+
+	it('reads a bracket typed with modifiers on another layout', () => {
+		// The French layout of macOS: Alt and Shift with the key 5 type the left bracket.
+		expect(commandFor({ key: '[', code: 'Digit5', alt: true, shift: true }, 'darwin')).toBe(
+			'sendToBack',
+		)
+		expect(commandFor({ key: ']', code: 'Minus', alt: true, shift: true }, 'darwin')).toBe(
+			'bringToFront',
+		)
+		// AltGr on Windows and Linux is Ctrl and Alt together, which is not the accelerator.
+		expect(
+			commandFor({ key: '[', code: 'Digit5', alt: true, ctrl: true, accel: true }, 'other'),
+		).toBe('sendToBack')
+	})
+
+	it('runs no stacking command with the accelerator key', () => {
+		const right = { key: ']', code: 'BracketRight' }
+		const left = { key: '[', code: 'BracketLeft' }
+		expect(commandFor(right, 'darwin')).toBe('bringToFront')
+		expect(commandFor({ ...right, accel: true }, 'darwin')).toBeNull()
+		expect(commandFor({ ...right, accel: true, alt: true }, 'darwin')).toBeNull()
+		expect(commandFor({ ...right, accel: true, ctrl: true }, 'other')).toBeNull()
+		expect(commandFor({ ...left, accel: true, ctrl: true }, 'other')).toBeNull()
+	})
+
+	it('opens the context menu with Shift and F10 and with the Menu key', () => {
+		for (const platform of PLATFORMS) {
+			expect(commandFor({ key: 'F10', shift: true }, platform), platform).toBe('contextMenu')
+			expect(commandFor({ key: 'ContextMenu' }, platform), platform).toBe('contextMenu')
+			expect(commandFor({ key: 'F10' }, platform), platform).toBeNull()
 		}
 	})
 })
