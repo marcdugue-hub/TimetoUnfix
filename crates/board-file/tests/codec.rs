@@ -319,6 +319,8 @@ fn a_document_reopens_equal() {
     let opened = decode(&save(&doc)).unwrap();
     let mut expected = doc;
     expected.meta.created_at = Some(T1.to_owned());
+    // Every save writes the marker of the free stack (stacking-order, design D9).
+    expected.stack = Some(board_model::STACK_FORMAT);
     assert_eq!(opened.document, expected);
     assert!(opened.assets.is_empty());
 }
@@ -1149,6 +1151,8 @@ fn an_icon_fill_survives_a_save_and_an_open() {
     let opened = decode(&file).unwrap();
     // The creation time lives in the manifest and comes back from it.
     doc.meta.created_at = Some(T1.to_owned());
+    // Every save writes the marker of the free stack (stacking-order, design D9).
+    doc.stack = Some(board_model::STACK_FORMAT);
     assert_eq!(opened.document, doc);
     let text = String::from_utf8(entry(&file, "document.json")).unwrap();
     assert!(text.contains("iconFill"), "{text}");
@@ -1179,6 +1183,8 @@ fn a_font_and_a_text_color_survive_a_save_and_an_open() {
     let file = save(&doc);
     let opened = decode(&file).unwrap();
     doc.meta.created_at = Some(T1.to_owned());
+    // Every save writes the marker of the free stack (stacking-order, design D9).
+    doc.stack = Some(board_model::STACK_FORMAT);
     assert_eq!(opened.document, doc);
     assert_eq!(opened.document.shapes[1].font.as_deref(), Some("caveat"));
     assert_eq!(
@@ -1215,6 +1221,8 @@ fn a_vertical_alignment_survives_a_save_and_an_open() {
     let file = save(&doc);
     let opened = decode(&file).unwrap();
     doc.meta.created_at = Some(T1.to_owned());
+    // Every save writes the marker of the free stack (stacking-order, design D9).
+    doc.stack = Some(board_model::STACK_FORMAT);
     assert_eq!(opened.document, doc);
     let text = String::from_utf8(entry(&file, "document.json")).unwrap();
     assert!(text.contains(r#""verticalAlign": "bottom""#), "{text}");

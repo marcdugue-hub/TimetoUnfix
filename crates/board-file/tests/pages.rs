@@ -174,6 +174,16 @@ fn three_pages() -> (Document, BTreeMap<String, Vec<u8>>) {
 // ------------------------------------------------------------------ A version 1 file opens as one page
 
 /// A version 1 file opens as one page › A version 1 file opens as one page.
+
+/// The document as a save writes it: with the marker of the free stack (`stacking-order`, design
+/// D9), whatever it held.
+fn stacked(doc: &Document) -> Document {
+    Document {
+        stack: Some(board_model::STACK_FORMAT),
+        ..doc.clone()
+    }
+}
+
 #[test]
 fn a_version_1_file_opens_as_one_page() {
     let doc = decode(&fixture("v1-three-shapes-group.ttufx"))
@@ -207,7 +217,8 @@ fn the_migration_changes_nothing_else() {
     // Saved again, the file holds the same fields.
     let again = encode(doc, &opened.assets, T1, APP).unwrap();
     let back = decode(&again).unwrap();
-    assert_eq!(back.document, opened.document);
+    // The save adds the marker of the free stack, and nothing else (stacking-order, design D9).
+    assert_eq!(back.document, stacked(&opened.document));
     assert_eq!(back.assets, opened.assets);
     let written = json(&again, "document.json");
     assert_eq!(written["language"], "fr");
@@ -253,7 +264,7 @@ fn saving_a_migrated_file_writes_version_2() {
     assert_eq!(written["pages"][0]["id"], "page-0");
     assert_eq!(written["pages"][0]["shapes"].as_array().unwrap().len(), 3);
     assert_eq!(written["pages"][0]["groups"][0]["id"], "group-3");
-    assert_eq!(decode(&again).unwrap().document, opened.document);
+    assert_eq!(decode(&again).unwrap().document, stacked(&opened.document));
 }
 
 // ------------------------------------------------------------------ The pages travel in the file
@@ -318,7 +329,7 @@ fn reopening_gives_the_same_pages() {
     let written = json(&file, "document.json");
     assert!(written.get("shapes").is_none());
     let opened = decode(&file).unwrap();
-    assert_eq!(opened.document, doc);
+    assert_eq!(opened.document, stacked(&doc));
     assert_eq!(opened.assets, assets);
     let names: Vec<&str> = opened
         .document
