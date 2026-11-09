@@ -1,6 +1,6 @@
 import { type CSSProperties, useRef } from 'react'
 import type { Key } from '../i18n'
-import { type ColorSwatch, ICON_COLORS, WHITE } from './colors'
+import { type ColorSwatch, PICKER_COLORS, WHITE } from './colors'
 import { IconButton } from './IconButton'
 import { SubPalette } from './SubPalette'
 
@@ -15,7 +15,7 @@ export interface AutomaticSwatch {
 }
 
 interface Props {
-	/** The colours offered, in the order of the grid: the disc colours of `shape-toolbar`. */
+	/** The colours offered, in the order of the grid: the fifteen of the shared palette by default. */
 	swatches?: readonly ColorSwatch[]
 	/** The current colour, or `undefined` for the default. */
 	value: string | undefined
@@ -79,7 +79,7 @@ function ColorDisc({ color, size }: { color: string; size: number }) {
  * colour.
  */
 export function ColorPalette({
-	swatches = ICON_COLORS,
+	swatches = PICKER_COLORS,
 	value,
 	defaultColor = WHITE,
 	testId = 'shape-icon-color',
