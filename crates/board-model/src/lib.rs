@@ -91,6 +91,10 @@ fn is_false(value: &bool) -> bool {
     !*value
 }
 
+fn not_true(value: &Option<bool>) -> bool {
+    *value != Some(true)
+}
+
 /// The white that the disc colour defaults to. The application writes lowercase six-digit
 /// hexadecimal colours, so the comparison is exact (icon-discs, design D1).
 const WHITE: &str = "#ffffff";
@@ -156,6 +160,24 @@ where
     }
     Ok(match Option::<Lenient>::deserialize(deserializer)? {
         Some(Lenient::Number(n)) if n.is_finite() && n >= 0.0 => Some(n),
+        _ => None,
+    })
+}
+
+/// No fill, kept only when it is `true`: `false` and anything that is not a boolean read as absent
+/// (shape-style, design D4).
+fn no_fill<'de, D>(deserializer: D) -> Result<Option<bool>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Lenient {
+        Flag(bool),
+        Other(serde::de::IgnoredAny),
+    }
+    Ok(match Option::<Lenient>::deserialize(deserializer)? {
+        Some(Lenient::Flag(true)) => Some(true),
         _ => None,
     })
 }
@@ -337,8 +359,15 @@ pub struct Shape {
     )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub radius: Option<f64>,
-    /// A free shape with no fill (shape-style, design D4).
-    #[serde(default)]
+    /// A free shape with no fill (shape-style, design D4): transparent, hit by its outline only.
+    /// Written as `noFill` only when true, so that a document with no such shape is written
+    /// exactly as before; the `fill` it holds is kept for when the fill is turned back on. Anything
+    /// but `true` reads as absent (`no_fill`).
+    #[serde(
+        default,
+        skip_serializing_if = "not_true",
+        deserialize_with = "no_fill"
+    )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub no_fill: Option<bool>,
 }

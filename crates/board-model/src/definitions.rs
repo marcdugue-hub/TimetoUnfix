@@ -1161,7 +1161,7 @@ pub const FREE_LAYER: u8 = 100;
 
 /// A free shape of the Shapes group (shapes-core, design D1 to D4 and D7). Not an unFIX symbol:
 /// `unfix/` defines none of them, so the look, the sizes and the minimum are editor choices. Black
-/// outline 2 wide on white, solid, the shadow of every element, turned like a Post-it, contained
+/// outline 3 wide (document units) on white, solid, the shadow of every element, turned like a Post-it, contained
 /// like an image (`ANNOTATION`: contained, contains nothing, no footprint), in the free stack.
 /// The label is centred and black, 8 to 16, middle by default, in the rectangle inscribed in the
 /// figure given as shares of the box.
@@ -1190,7 +1190,8 @@ const fn free_shape(
             fill: Some("#ffffff"),
             fill_source: FillSource::ShapeOrKind,
             stroke: "#000000",
-            stroke_width: 2.0,
+            // The medium thickness, in document units (shape-style, design D6).
+            stroke_width: 3.0,
             dash: None,
             linecap: None,
             rim: None,
@@ -1819,7 +1820,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         DrawSpec {
             ratio: 1.0,
             corner_radius: true,
-            radius: 0.0,
+            radius: 4.0,
         },
         None,
         "shape-rect",
