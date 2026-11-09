@@ -189,9 +189,9 @@ pub struct Style {
     pub linecap: Option<&'static str>,
     /// The outer line of the double outline of a Forum (V7), or `None` for a single outline.
     pub rim: Option<&'static str>,
-    /// The kind draws a surface that casts the soft shadow of `shape-shadows` when it has a
-    /// colour: the fill of the definition, or the fill of the shape for a kind with none (the
-    /// Bases). The free text draws nothing to cast a shadow with.
+    /// The kind casts the one soft shadow of `shape-shadows` under the body it draws, with no
+    /// condition on a fill: every row of the table sets it since `image-shadow-rotation`. A kind
+    /// that draws no body (a later connector, a presentation frame) sets it false.
     pub shadow: bool,
 }
 
@@ -967,7 +967,7 @@ const fn star(
         layer: 80,
         legacy_layer: 80,
         default_size: Size { w: 28.0, h: 28.0 },
-        // It draws its own fill and outline; no shadow (the star is a small mark, not a surface).
+        // It draws its own fill and outline, and casts the shadow of every element.
         style: Style {
             fill: Some(fill),
             fill_source: FillSource::Kind,
@@ -976,7 +976,7 @@ const fn star(
             dash: None,
             linecap: None,
             rim: None,
-            shadow: false,
+            shadow: true,
         },
         icon: None,
         text: None,
@@ -1000,8 +1000,8 @@ const fn star(
 
 /// A Teaming Option stamp: a white circle with black dots and an arrow on each side, drawn from the
 /// two axes of the cards 111 to 114 (teaming-options, design D1 and D2). It has the role of a star:
-/// contained, contains nothing, hit on its box, left out of the footprint, with no text, no shadow
-/// and no rotation. The box keeps two to one and stops at 32 by 16 (design D3). Only the Steady
+/// contained, contains nothing, hit on its box, left out of the footprint, with no text and no
+/// rotation; it casts the shadow of every element. The box keeps two to one and stops at 32 by 16 (design D3). Only the Steady
 /// Team has a tile.
 const fn team(
     key: &'static str,
@@ -1034,7 +1034,7 @@ const fn team(
             dash: None,
             linecap: None,
             rim: None,
-            shadow: false,
+            shadow: true,
         },
         icon: None,
         text: None,
@@ -1058,7 +1058,7 @@ const fn team(
 
 /// The lifecycle badge: a dark disc with a number and, for the first ten stages, a small round
 /// icon (A3 to A5, `unfix/02-lire-le-schema.md`). Contained, contains nothing, hit on its box, left
-/// out of the footprint, square like a star, with no text, no shadow and no rotation. The colour
+/// out of the footprint, square like a star, with no text and no rotation (it casts the shadow). The colour
 /// and the icon come from the stage table and the number of the shape, so the row has no fill.
 /// The size and the minimum are the star's (lifecycle-badges, design D1 and D9).
 const LIFECYCLE_BADGE: ShapeDef = ShapeDef {
@@ -1080,7 +1080,7 @@ const LIFECYCLE_BADGE: ShapeDef = ShapeDef {
         dash: None,
         linecap: None,
         rim: None,
-        shadow: false,
+        shadow: true,
     },
     icon: None,
     text: None,
@@ -1379,7 +1379,8 @@ pub const DEFINITIONS: &[ShapeDef] = &[
     team("teamLiquid", "kind.teamLiquid", true, false, false),
     // The image (image-import, design D1): a picture of the user stored as an asset. Not an unFIX
     // symbol, so its numbers are editor choices. Contained, contains nothing, hit on its box, left
-    // out of the footprint of a Base, with no text, no pictogram, no shadow and no rotation. It is
+    // out of the footprint of a Base, with no text, no pictogram and no rotation; it casts the
+    // shadow of every element, the shadow of its picture. It is
     // a free element: the rank of the free stack puts it above every unFIX element, and its place
     // among the free elements is the user's (stacking-order, design D1; it was 90 before). Hidden
     // from the palette: the Import image button and a drop create it. Its box keeps the ratio of
@@ -1403,7 +1404,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
             dash: None,
             linecap: None,
             rim: None,
-            shadow: false,
+            shadow: true,
         },
         icon: None,
         text: None,
@@ -1454,7 +1455,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
             dash: None,
             linecap: None,
             rim: None,
-            shadow: false,
+            shadow: true,
         },
         icon: None,
         text: None,
@@ -1545,8 +1546,8 @@ pub const DEFINITIONS: &[ShapeDef] = &[
     // The legend (legend, design D1): a free shape of automatic size that lists the symbols of the
     // document. Not an unFIX symbol: the norm gives no legend, so its look and its numbers are
     // editor choices (design D12). A free element like the Post-it, in the Note family, hidden from the
-    // palette (a button of the Notes group inserts it), with no text, no pictogram, no shadow, no
-    // resize and no rotation.
+    // palette (a button of the Notes group inserts it), with no text, no pictogram, no resize and no
+    // rotation; it casts the shadow of every element under its card.
     ShapeDef {
         key: "legend",
         name_key: "kind.legend",
@@ -1566,7 +1567,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
             dash: None,
             linecap: None,
             rim: None,
-            shadow: false,
+            shadow: true,
         },
         icon: None,
         text: None,
@@ -1603,8 +1604,8 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         layer: FREE_LAYER,
         legacy_layer: 110,
         default_size: Size { w: 200.0, h: 20.8 },
-        // No surface: the stroke width is the one of the selection outline. Nothing casts a
-        // shadow either: the text is its letters alone. A fill given by hand is kept and never
+        // No surface: the stroke width is the one of the selection outline. Its glyphs cast the
+        // shadow of every element: the text is its letters alone. A fill given by hand is kept and never
         // drawn (postit-colors, design D2).
         style: Style {
             fill: None,
@@ -1614,7 +1615,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
             dash: None,
             linecap: None,
             rim: None,
-            shadow: false,
+            shadow: true,
         },
         icon: None,
         text: Some(TextSpec {
