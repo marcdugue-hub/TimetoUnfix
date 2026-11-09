@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import type { Document, Shape } from '../src/core-pkg/board'
 import {
+	armTool,
 	bar,
 	buildTtufx,
 	click,
@@ -16,6 +17,7 @@ import {
 	press,
 	readHistory,
 	readShape,
+	readShapes,
 	redo,
 	release,
 	screenBox,
@@ -802,5 +804,188 @@ test.describe('The corner radius of a rectangle is set with a slider', () => {
 		await slider(page).fill('12')
 		expect((await readShape(page, 'R')).radius).toBe(12)
 		expect(await readShape(page, 'O')).not.toHaveProperty('radius')
+	})
+})
+
+test.describe('Every style change is one undo step', () => {
+	test('Choosing a stroke color is one undo step', async ({ page }) => {
+		await seed(page, { shapes: [free('R', 'shapeRect', 300, 300, 160, 100)] })
+		await click(page, { x: 380, y: 350 })
+		await choose(page, 'shape-stroke', 'color-6c3faf')
+		const body = part(page, 'R', 'body')
+		await expect(body).toHaveAttribute('stroke', '#6c3faf')
+		await undo(page)
+		await expect(body).toHaveAttribute('stroke', '#000000')
+		await redo(page)
+		await expect(body).toHaveAttribute('stroke', '#6c3faf')
+	})
+
+	test('Choosing a fill color is one undo step', async ({ page }) => {
+		await seed(page, { shapes: [free('O', 'shapeOval', 300, 300, 160, 100)] })
+		await click(page, { x: 380, y: 350 })
+		await choose(page, 'shape-fill', 'color-fee3d4')
+		const body = part(page, 'O', 'body')
+		await expect(body).toHaveAttribute('fill', '#fee3d4')
+		await undo(page)
+		await expect(body).toHaveAttribute('fill', '#ffffff')
+		await redo(page)
+		await expect(body).toHaveAttribute('fill', '#fee3d4')
+	})
+
+	test('Turning no fill on is one undo step', async ({ page }) => {
+		await seed(page, { shapes: [free('D', 'shapeDiamond', 300, 300, 140, 100)] })
+		await click(page, { x: 370, y: 350 })
+		await page.getByTestId('shape-no-fill').click()
+		const body = part(page, 'D', 'body')
+		await expect(body).toHaveAttribute('fill', 'none')
+		await undo(page)
+		await expect(body).toHaveAttribute('fill', '#ffffff')
+		await expect(page.getByTestId('shape-no-fill')).toHaveAttribute('aria-checked', 'false')
+		await redo(page)
+		await expect(body).toHaveAttribute('fill', 'none')
+		await expect(page.getByTestId('shape-no-fill')).toHaveAttribute('aria-checked', 'true')
+	})
+
+	test('Choosing a thickness is one undo step', async ({ page }) => {
+		await seed(page, { shapes: [free('T', 'shapeTriangle', 300, 300, 120, 104)] })
+		await click(page, { x: 360, y: 370 })
+		await choose(page, 'shape-thickness', 'thickness-thick')
+		const body = part(page, 'T', 'body')
+		await expect(body).toHaveAttribute('stroke-width', '5')
+		await undo(page)
+		await expect(body).toHaveAttribute('stroke-width', '3')
+		await redo(page)
+		await expect(body).toHaveAttribute('stroke-width', '5')
+	})
+
+	test('Choosing a stroke style is one undo step', async ({ page }) => {
+		await seed(page, { shapes: [free('O', 'shapeOval', 300, 300, 160, 100)] })
+		await click(page, { x: 380, y: 350 })
+		await choose(page, 'shape-dash', 'dash-dotted')
+		const body = part(page, 'O', 'body')
+		await expect(body).toHaveAttribute('stroke-dasharray', '3 12')
+		await undo(page)
+		await expect(body).not.toHaveAttribute('stroke-dasharray', /./)
+		await redo(page)
+		await expect(body).toHaveAttribute('stroke-dasharray', '3 12')
+	})
+
+	test('Opening and closing a palette adds no step', async ({ page }) => {
+		await seed(page, { shapes: [] })
+		await armTool(page, 'shapeRect')
+		await click(page, { x: 500, y: 400 })
+		expect(await readShapes(page)).toHaveLength(1)
+		await expect(styleBar(page)).toBeVisible()
+		const before = await readHistory(page)
+		for (const [trigger, palette] of [
+			['shape-stroke', 'color-palette'],
+			['shape-fill', 'color-palette'],
+			['shape-thickness', 'thickness-palette'],
+			['shape-dash', 'dash-palette'],
+		] as const) {
+			await page.getByTestId(trigger).click()
+			await expect(page.getByTestId(palette)).toBeVisible()
+			await page.keyboard.press('Escape')
+			await expect(page.getByTestId(palette)).toHaveCount(0)
+		}
+		expect(await readHistory(page)).toEqual(before)
+		await undo(page)
+		expect(await readShapes(page)).toHaveLength(0)
+	})
+})
+
+test.describe('The style bar applies to every free shape of the selection', () => {
+	/** Selects the oval, the rectangle and the triangle of `threeShapes`. */
+	async function selectThree(page: Page): Promise<void> {
+		await click(page, { x: 180, y: 350 })
+		await click(page, { x: 480, y: 350 }, { shift: true })
+		await click(page, { x: 760, y: 370 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['O', 'R', 'T'])
+	}
+
+	function threeShapes(o: Partial<Shape> = {}, t: Partial<Shape> = {}): Shape[] {
+		return [
+			free('O', 'shapeOval', 100, 300, 160, 100, o),
+			free('R', 'shapeRect', 400, 300, 160, 100),
+			free('T', 'shapeTriangle', 700, 300, 120, 104, t),
+		]
+	}
+
+	test('A stroke color applies to every selected shape', async ({ page }) => {
+		await seed(page, { shapes: threeShapes() })
+		await selectThree(page)
+		await choose(page, 'shape-stroke', 'color-bf3a39')
+		for (const id of ['O', 'R', 'T'])
+			await expect(part(page, id, 'body')).toHaveAttribute('stroke', '#bf3a39')
+		expect(await selectedIds(page)).toEqual(['O', 'R', 'T'])
+	})
+
+	test('Mixed values press no entry', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				free('O', 'shapeOval', 100, 300, 160, 100, { strokeWidth: 1.5 }),
+				free('T', 'shapeTriangle', 700, 300, 120, 104, { strokeWidth: 5 }),
+			],
+		})
+		await click(page, { x: 180, y: 350 })
+		await click(page, { x: 760, y: 370 }, { shift: true })
+		await page.getByTestId('shape-thickness').click()
+		const palette = page.getByTestId('thickness-palette')
+		await expect(palette).toBeVisible()
+		expect(await entries(palette)).toHaveLength(3)
+		expect(await pressedEntries(palette)).toEqual([])
+	})
+
+	test('One undo gives every shape its own style back', async ({ page }) => {
+		await seed(page, {
+			shapes: threeShapes({ stroke: '#bf3a39' }, { stroke: '#0470a5' }).filter((s) => s.id !== 'R'),
+		})
+		await click(page, { x: 180, y: 350 })
+		await click(page, { x: 760, y: 370 }, { shift: true })
+		await choose(page, 'shape-stroke', 'color-227901')
+		await expect(part(page, 'O', 'body')).toHaveAttribute('stroke', '#227901')
+		await expect(part(page, 'T', 'body')).toHaveAttribute('stroke', '#227901')
+		await undo(page)
+		await expect(part(page, 'O', 'body')).toHaveAttribute('stroke', '#bf3a39')
+		await expect(part(page, 'T', 'body')).toHaveAttribute('stroke', '#0470a5')
+		await redo(page)
+		await expect(part(page, 'O', 'body')).toHaveAttribute('stroke', '#227901')
+		await expect(part(page, 'T', 'body')).toHaveAttribute('stroke', '#227901')
+	})
+
+	test('A selected group of free shapes takes the style', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				free('R', 'shapeRect', 200, 300, 160, 100, { group: 'g' }),
+				free('D', 'shapeDiamond', 500, 300, 140, 100, { group: 'g' }),
+			],
+			groups: [{ id: 'g' }],
+		} as unknown as Document)
+		await click(page, { x: 280, y: 350 })
+		expect((await selectedIds(page)).sort()).toEqual(['D', 'R'])
+		await expect(page.getByTestId('composition-palette')).toBeVisible()
+		await choose(page, 'shape-dash', 'dash-dotted')
+		await expect(part(page, 'R', 'body')).toHaveAttribute('stroke-dasharray', '3 12')
+		await expect(part(page, 'D', 'body')).toHaveAttribute('stroke-dasharray', '3 12')
+		expect((await selectedIds(page)).sort()).toEqual(['D', 'R'])
+	})
+
+	test('Choosing the value every shape holds adds no step', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				free('O', 'shapeOval', 100, 300, 160, 100),
+				free('P', 'shapeOval', 400, 300, 160, 100),
+			],
+		})
+		await click(page, { x: 180, y: 350 })
+		await click(page, { x: 480, y: 350 }, { shift: true })
+		await choose(page, 'shape-dash', 'dash-dashed')
+		const steps = await readHistory(page)
+		await choose(page, 'shape-dash', 'dash-dashed')
+		expect(await readHistory(page)).toEqual(steps)
+		await undo(page)
+		// The undo reverts the step before the choice: both ovals are solid again.
+		expect(await readShape(page, 'O')).not.toHaveProperty('dash')
+		expect(await readShape(page, 'P')).not.toHaveProperty('dash')
 	})
 })
