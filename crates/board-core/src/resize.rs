@@ -105,6 +105,16 @@ pub fn resized(
     let (w, h) = if let Some(ratio) = limits.ratio {
         let w = ratio_width(start, handle, delta, alt, limits, ratio);
         (w, w / ratio)
+    } else if let Some(ratio) = limits.shift_ratio.filter(|_| shift && handle.is_corner()) {
+        // Shift forces the proportion of the kind (a free shape, shapes-core design D6): the
+        // larger of the width and the height the pointer gives, read in the proportion.
+        let asked_w = start.w + sx * delta.x * factor;
+        let asked_h = start.h + sy * delta.y * factor;
+        let w = asked_w
+            .max(asked_h * ratio)
+            .max(limits.min_w)
+            .max(limits.min_h * ratio);
+        (w, w / ratio)
     } else if shift && handle.is_corner() && start.w > 0.0 && start.h > 0.0 {
         // The diagonal from the anchor (the opposite corner, or the center) to the dragged corner.
         let half = if alt { 0.5 } else { 1.0 };

@@ -20,20 +20,29 @@ pub struct DrawnBox {
 pub fn drawn_box(
     press: Pt,
     pointer: Pt,
-    _shift: bool,
-    _ratio: f64,
+    shift: bool,
+    ratio: f64,
     min: (f64, f64),
     snap: bool,
 ) -> DrawnBox {
-    let (a, b) = if snap {
-        (on_grid(press), on_grid(pointer))
+    // With the magnet the press corner is on the grid, and so is the pointer corner unless Shift
+    // gives the box its proportion.
+    let a = if snap { on_grid(press) } else { press };
+    let b = if snap && !shift {
+        on_grid(pointer)
     } else {
-        (press, pointer)
+        pointer
     };
     // The box extends from the press corner towards the pointer, on each axis, and is grown to
-    // the minimum in that direction.
-    let w = (b.x - a.x).abs().max(min.0);
-    let h = (b.y - a.y).abs().max(min.1);
+    // the minimum in that direction. Shift takes the larger of the two sides read in the
+    // proportion.
+    let (dw, dh) = ((b.x - a.x).abs(), (b.y - a.y).abs());
+    let (w, h) = if shift {
+        let w = dw.max(dh * ratio).max(min.0).max(min.1 * ratio);
+        (w, w / ratio)
+    } else {
+        (dw.max(min.0), dh.max(min.1))
+    };
     let x = if b.x >= a.x { a.x } else { a.x - w };
     let y = if b.y >= a.y { a.y } else { a.y - h };
     DrawnBox { x, y, w, h }
