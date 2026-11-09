@@ -400,6 +400,9 @@ pub struct Page {
 /// migrated to (design D2): fixed, so that the migration takes nothing from the counter.
 pub const DEFAULT_PAGE_ID: &str = "page-0";
 
+/// The value of the `stack` field that every save writes (`stacking-order`, design D9).
+pub const STACK_FORMAT: u32 = 1;
+
 /// The default name of a page at `position` (1 for the first): "Page N", spelled the same in
 /// French and in English (spec `pages`, design D6).
 pub fn default_page_name(position: usize) -> String {
@@ -480,6 +483,12 @@ pub struct Document {
     #[serde(default, skip_serializing_if = "is_zero")]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub current_page: usize,
+    /// The marker of a file whose order is the order of a free stack (`stacking-order`, design
+    /// D9): written `STACK_FORMAT` by every save. Absent, the file was written before the free stack
+    /// and its free elements are sorted once by their former ranks at open.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub stack: Option<u32>,
     /// Written to and read from the manifest of the file, never the document JSON.
     #[serde(skip)]
     pub meta: Meta,
@@ -571,6 +580,7 @@ impl Default for Document {
             export: None,
             pages: default_pages(),
             current_page: 0,
+            stack: None,
             meta: Meta::default(),
         }
     }
