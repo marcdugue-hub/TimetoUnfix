@@ -37,10 +37,45 @@ export function pictogramColor(definitionColor: string, discColor: string): stri
 	return relativeLuminance(discColor) < DARK_DISC ? WHITE : definitionColor
 }
 
-export function contrastRatio(_a: string, _b: string): number {
-	throw new Error('not implemented')
+/**
+ * The contrast ratio of two colours (WCAG 2): `(L1 + 0.05) / (L2 + 0.05)` with L1 the lighter
+ * relative luminance, so that the result lies between 1 and 21 whatever the order of the arguments
+ * (colors-palette, design D2).
+ */
+export function contrastRatio(a: string, b: string): number {
+	const [la, lb] = [relativeLuminance(a), relativeLuminance(b)]
+	return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05)
 }
 
-export function oklabDistance(_a: string, _b: string): number {
-	throw new Error('not implemented')
+/** The three linear sRGB channels of a six-digit colour, black for a colour that cannot be read. */
+function linearChannels(color: string): [number, number, number] {
+	const hex = HEX.exec(color.trim())?.[1]
+	if (!hex) return [0, 0, 0]
+	const channel = (at: number): number => {
+		const value = Number.parseInt(hex.slice(at, at + 2), 16) / 255
+		return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+	}
+	return [channel(0), channel(2), channel(4)]
+}
+
+/** A colour in the OKLab space, with the matrices of Björn Ottosson's reference implementation. */
+function oklab(color: string): [number, number, number] {
+	const [r, g, b] = linearChannels(color)
+	const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
+	const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
+	const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+	return [
+		0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+		1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+		0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+	]
+}
+
+/**
+ * The Euclidean distance of two colours in the OKLab space (L, a, b): 0 for a colour and itself,
+ * 1 between black and white (colors-palette, design D2).
+ */
+export function oklabDistance(a: string, b: string): number {
+	const [pa, pb] = [oklab(a), oklab(b)]
+	return Math.hypot(pa[0] - pb[0], pa[1] - pb[1], pa[2] - pb[2])
 }

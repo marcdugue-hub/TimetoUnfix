@@ -4,8 +4,8 @@ Strict TDD (AGENTS.md, Workflow): each "Write the failing test" task ends with t
 
 ## 1. The two color functions (The color palette holds three neutrals and twelve hues in a strong and a light tone)
 
-- [ ] 1.1 Write the failing Vitest test in `src/app/icons/contrast.test.ts`: `The color palette holds three neutrals and twelve hues in a strong and a light tone › The contrast and distance functions give the known values` (`contrastRatio('#000000', '#ffffff')` ≈ 21, `contrastRatio(x, x)` = 1 and symmetric in its arguments, `oklabDistance(x, x)` = 0, `oklabDistance('#000000', '#ffffff')` ≈ 1, within 0.01). Add `contrastRatio` and `oklabDistance` to `src/app/icons/contrast.ts` as stubs returning 0 first. Run `npx vitest run src/app/icons/contrast.test.ts`; expected failure: `expected 0 to be close to 21` (assertion).
-- [ ] 1.2 Implement `contrastRatio` (WCAG 2 on `relativeLuminance`) and `oklabDistance` (sRGB → linear → OKLab, Euclidean distance; design D2) in `src/app/icons/contrast.ts`. Verify `npx vitest run src/app/icons/contrast.test.ts` and `npx vitest run src/layering.test.ts`.
+- [x] 1.1 Write the failing Vitest test in `src/app/icons/contrast.test.ts`: `The color palette holds three neutrals and twelve hues in a strong and a light tone › The contrast and distance functions give the known values` (`contrastRatio('#000000', '#ffffff')` ≈ 21, `contrastRatio(x, x)` = 1 and symmetric in its arguments, `oklabDistance(x, x)` = 0, `oklabDistance('#000000', '#ffffff')` ≈ 1, within 0.01). Add `contrastRatio` and `oklabDistance` to `src/app/icons/contrast.ts` as stubs returning 0 first. Run `npx vitest run src/app/icons/contrast.test.ts`; expected failure: `expected 0 to be close to 21` (assertion).
+- [x] 1.2 Implement `contrastRatio` (WCAG 2 on `relativeLuminance`) and `oklabDistance` (sRGB → linear → OKLab, Euclidean distance; design D2) in `src/app/icons/contrast.ts`. Verify `npx vitest run src/app/icons/contrast.test.ts` and `npx vitest run src/layering.test.ts`.
 
 ## 2. The palette table and its properties (same requirement)
 
