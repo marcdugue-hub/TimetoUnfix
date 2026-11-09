@@ -7,7 +7,7 @@
 change="$1"; cd "$WORKTREE" || exit 1
 git status --short | head -3
 echo "--- strict TDD history check (tdd-check.sh; a VIOLATION fails the gate):"
-"$(dirname "$0")/tdd-check.sh"; tdd=$?
+"$SKILL_DIR/scripts/tdd-check.sh"; tdd=$?
 git log --oneline origin/main..HEAD
 git diff --stat origin/main..HEAD | grep -v openspec/changes | tail -45
 echo "--- skip/only/fixme added (a Rust .skip(1) iterator is harmless):"

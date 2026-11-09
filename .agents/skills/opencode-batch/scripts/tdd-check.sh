@@ -42,7 +42,9 @@ for c in apply_commits:
         elif not re.match(r"'.+'\s*->", red.group(1)): bad.append(f'{c["h"]} Red line not of the form Red: \'<command>\' -> <failure>')
         if has_impl and not stub: bad.append(f'{c["h"]} test commit touches implementation files without a Stub:/Inline: line')
         if has_impl and stub: review.append(f'{c["h"]} test commit with Stub/Inline touches: ' + ", ".join(f for f in c["files"] if kind(f) == "impl")[:160])
-        if not has_test: bad.append(f'{c["h"]} test commit that touches no test file: {c["s"]}')
+        # Inline Rust tests live in a source file: the protocol allows them with an "Inline:" line (listed above for review).
+        inline = re.search(r"^Inline:", c["b"], re.M) and any(f.endswith(".rs") for f in c["files"])
+        if not has_test and not inline: bad.append(f'{c["h"]} test commit that touches no test file: {c["s"]}')
         tested = True
         if red: rows.append((c["h"], red.group(1)[:150]))
     elif t in ("feat", "fix", "perf"):

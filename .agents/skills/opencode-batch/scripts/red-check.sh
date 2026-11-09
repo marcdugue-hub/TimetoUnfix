@@ -10,15 +10,25 @@ export PATH="$(brew --prefix rustup)/bin:$PATH"
 branch=$(git branch --show-current); head=$(git rev-parse HEAD); rc=0
 rebuild=0
 for c in "$@"; do
-  msg=$(git log -1 --format=%B "$c")
-  cmd=$(printf '%s\n' "$msg" | sed -n "s/^Red:[[:space:]]*'\(.*\)'[[:space:]]*->.*/\1/p" | head -1)
-  if [ -z "$cmd" ]; then echo "$c: no replayable Red command"; rc=1; continue; fi
+  # A Red line may hold several commands: "Red: '<cmd1>' -> <failure>; '<cmd2>' -> <failure>".
+  # Every quoted segment directly followed by "->" is a command (a quote inside a failure text is not).
+  cmds=$(git log -1 --format=%B "$c" | python3 -c '
+import re, sys
+line = next((l for l in sys.stdin if l.startswith("Red:")), "")
+for m in re.finditer(r"'"'"'([^'"'"']+)'"'"'\s*->", line): print(m.group(1))')
+  if [ -z "$cmds" ]; then echo "$c: no replayable Red command"; rc=1; continue; fi
   git checkout -q --detach "$c" || exit 2
   if ! git diff --quiet "$c" "$head" -- crates; then npm run build:core >/dev/null 2>&1; rebuild=1; fi
-  echo "== $c  Red: $cmd"
-  bash -c "$cmd" >"$STATE/runs/red-check.out" 2>&1; status=$?
-  tail -n 6 "$STATE/runs/red-check.out" | cut -c1-200
-  if [ $status -eq 0 ]; then echo "$c: NOT RED (the command passes before the implementation)"; rc=1; else echo "$c: RED CONFIRMED (exit $status)"; fi
+  red=0; green=0
+  while IFS= read -r cmd; do
+    echo "== $c  Red: $cmd"
+    bash -c "$cmd" >"$STATE/runs/red-check.out" 2>&1 </dev/null; status=$?
+    tail -n 6 "$STATE/runs/red-check.out" | cut -c1-200
+    if [ $status -eq 0 ]; then green=$((green + 1)); echo "   passes (exit 0)"; else red=$((red + 1)); echo "   fails (exit $status)"; fi
+  done <<< "$cmds"
+  if [ $red -eq 0 ]; then echo "$c: NOT RED (the commands pass before the implementation)"; rc=1
+  elif [ $green -gt 0 ]; then echo "$c: PARTLY RED ($red failing, $green passing: read the commit, a guard may be declared)"
+  else echo "$c: RED CONFIRMED ($red command(s))"; fi
 done
 git checkout -q "$branch"
 [ $rebuild -eq 1 ] && npm run build:core >/dev/null 2>&1
