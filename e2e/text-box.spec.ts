@@ -33,6 +33,7 @@ import {
 	toScreen,
 	undo,
 	VALIGNS,
+	valignButton,
 	words,
 } from './helpers'
 
@@ -1637,5 +1638,135 @@ test.describe('The text sits at the top, the middle or the bottom of its text fr
 		expect(gaps.bottom).toBeLessThan(gaps.top)
 		expect(gaps.letters.y).toBeGreaterThan(back.y + 20)
 		expect(grown.bottom).toBeLessThan(grown.top)
+	})
+})
+
+// ------------------------------------ the text box of a free shape (shapes-core)
+
+/** A free shape of `kind` at (300, 300) holding `text`, centred as the app writes a label. */
+const freeShape = (id: string, kind: string, w: number, h: number, text: string) => ({
+	id,
+	kind,
+	x: 300,
+	y: 300,
+	w,
+	h,
+	// The text of a centred kind carries the centre marker, as the app writes it.
+	text: `::center:: ${text}`,
+})
+
+/**
+ * Selects a free shape with a click inside its figure away from its letters (two clicks at the
+ * same place would be a double click, which opens the text), then its text box on its letters.
+ */
+async function selectFreeTextBox(page: Page, id: string, inside: { x: number; y: number }) {
+	await click(page, inside)
+	expect(await selectedIds(page)).toEqual([id])
+	await click(page, await textPoint(page, id))
+	await expect(page.getByTestId('board').locator('[data-text-box]')).toHaveCount(1)
+}
+
+test.describe('A free shape has the text box of a label', () => {
+	test('A click on the text of a selected free shape selects its text box', async ({ page }) => {
+		await seed(page, { shapes: [freeShape('R', 'shapeRect', 160, 100, 'Plan')] })
+		await selectFreeTextBox(page, 'R', { x: 310, y: 310 })
+		const read = await textBoxOf(page)
+		expect([...(read.handles ?? [])].sort()).toEqual(['b', 'bl', 'br', 'l', 'r', 't', 'tl', 'tr'])
+		const outline = page.getByTestId('board').locator('[data-text-box] [data-part="outline"]')
+		expect(await outline.getAttribute('stroke')).toBe('#2f80ed')
+		expect(await selectedIds(page)).toEqual(['R'])
+		const box = await boxDoc(page)
+		const letters = await lettersOf(page, 'R')
+		if (!letters) throw new Error('no text is drawn')
+		expect(box.x).toBeLessThanOrEqual(letters.x + 1)
+		expect(box.x + box.w).toBeGreaterThanOrEqual(letters.x + letters.w - 1)
+		expect(box.w).toBeLessThan(160)
+	})
+
+	test('The text box of a free shape hugs its text in the middle', async ({ page }) => {
+		await seed(page, { shapes: [freeShape('D', 'shapeDiamond', 140, 100, 'Plan')] })
+		await selectFreeTextBox(page, 'D', { x: 370, y: 310 })
+		const box = await boxDoc(page)
+		expect(box.x + box.w / 2).toBeCloseTo(370, 0)
+		expect(Math.abs(box.y + box.h / 2 - 350)).toBeLessThanOrEqual(1)
+		expect(box.x).toBeGreaterThanOrEqual(335 - 1)
+		expect(box.y).toBeGreaterThanOrEqual(325 - 1)
+		expect(box.x + box.w).toBeLessThanOrEqual(405 + 1)
+		expect(box.y + box.h).toBeLessThanOrEqual(375 + 1)
+		expect((await readShape(page, 'D')).textBox).toBeUndefined()
+	})
+
+	test('The text box of a free shape is resized and refits its text', async ({ page }) => {
+		await seed(page, { shapes: [freeShape('O', 'shapeOval', 160, 100, words(12))] })
+		await selectFreeTextBox(page, 'O', { x: 310, y: 350 })
+		const before = (await fontSizeOf(page, 'O')) ?? 0
+		await dragBoxHandle(page, 'r', -40, 0)
+		const narrowed = (await fontSizeOf(page, 'O')) ?? 0
+		expect(narrowed).toBeLessThan(before)
+		expect(await lettersInBox(page, 'O', await boxDoc(page))).toBe(true)
+		await dragBoxHandle(page, 'r', 60, 0)
+		const widened = (await fontSizeOf(page, 'O')) ?? 0
+		expect(widened).toBeGreaterThan(narrowed)
+		expect(await lettersInBox(page, 'O', await boxDoc(page))).toBe(true)
+		expect(boxOf(await readShape(page, 'O'))).toEqual({ x: 300, y: 300, w: 160, h: 100 })
+	})
+
+	test('The text box of a free shape stays in its box', async ({ page }) => {
+		await seed(page, { shapes: [freeShape('T', 'shapeTriangle', 120, 104, 'Risk')] })
+		await selectFreeTextBox(page, 'T', { x: 360, y: 320 })
+		const before = await boxDoc(page)
+		const at = await textPoint(page, 'T')
+		await drag(page, at, { x: at.x - 500, y: at.y - 500 })
+		const after = await boxDoc(page)
+		expect(after.x).toBeCloseTo(300, 0)
+		expect(after.y).toBeCloseTo(300, 0)
+		expect(after.w).toBeCloseTo(before.w, 0)
+		expect(after.h).toBeCloseTo(before.h, 0)
+	})
+
+	test('The default area of a free shape follows a resize', async ({ page }) => {
+		await seed(page, {
+			shapes: [freeShape('D', 'shapeDiamond', 140, 100, 'Go')],
+			settings: { nonOverlap: true, guides: false },
+		})
+		await click(page, { x: 370, y: 350 })
+		expect(await selectedIds(page)).toEqual(['D'])
+		await drag(page, { x: 440, y: 400 }, { x: 580, y: 500 })
+		expect(boxOf(await readShape(page, 'D'))).toEqual({ x: 300, y: 300, w: 280, h: 200 })
+		expect(await areaOf(page, 'D')).toEqual({ x: 70, y: 50, w: 140, h: 100 })
+		const letters = await lettersOf(page, 'D')
+		if (!letters) throw new Error('no text is drawn')
+		expect(letters.x + letters.w / 2).toBeCloseTo(440, 0)
+		expect(Math.abs(letters.y + letters.h / 2 - 400)).toBeLessThanOrEqual(2)
+	})
+})
+
+test.describe('The text sits at the top, the middle or the bottom of its text frame', () => {
+	test('A free shape with no choice centres its label', async ({ page }) => {
+		await seed(page, { shapes: [freeShape('R', 'shapeRect', 160, 100, 'Plan')] })
+		const gaps = await labelGaps(page, 'R')
+		expect(Math.abs(gaps.top - gaps.bottom)).toBeLessThanOrEqual(1)
+		expect((await readShape(page, 'R')).verticalAlign).toBeUndefined()
+	})
+
+	test('A free shape takes the top and the bottom choices', async ({ page }) => {
+		await seed(page, { shapes: [freeShape('O', 'shapeOval', 160, 100, 'Plan')] })
+		await click(page, { x: 380, y: 350 })
+		expect(await selectedIds(page)).toEqual(['O'])
+		await page.keyboard.press('Enter')
+		await valignButton(page, 'top').click()
+		await pressEscape(page)
+		expect((await readShape(page, 'O')).verticalAlign).toBe('top')
+		const top = await labelGaps(page, 'O')
+		expect(top.top).toBeLessThan(12)
+		expect(top.bottom).toBeGreaterThan(top.top + 20)
+		await click(page, { x: 380, y: 350 })
+		await page.keyboard.press('Enter')
+		await valignButton(page, 'bottom').click()
+		await pressEscape(page)
+		expect((await readShape(page, 'O')).verticalAlign).toBe('bottom')
+		const bottom = await labelGaps(page, 'O')
+		expect(bottom.bottom).toBeLessThan(12)
+		expect(bottom.top).toBeGreaterThan(bottom.bottom + 20)
 	})
 })

@@ -871,6 +871,38 @@ test.describe('The vertical alignment belongs to the shape and not to its text',
 		expect(saved.find((x) => x.id === 'T')).not.toHaveProperty('verticalAlign')
 	})
 
+	test('The default of a free shape is middle', async ({ page }) => {
+		const shapes = [
+			{ id: 'O', kind: 'shapeOval', x: 300, y: 300, w: 160, h: 100, text: 'A' },
+			{ id: 'R', kind: 'shapeRect', x: 300, y: 300, w: 160, h: 100, text: 'B' },
+			{ id: 'D', kind: 'shapeDiamond', x: 300, y: 300, w: 140, h: 100, text: 'C' },
+			{ id: 'T', kind: 'shapeTriangle', x: 300, y: 300, w: 120, h: 104, text: 'D' },
+		]
+		for (const shape of shapes) {
+			await seed(page, { shapes: [shape] })
+			await select(page, shape.id)
+			await page.keyboard.press('Enter')
+			expect(await pressedValigns(page), shape.id).toEqual(['middle'])
+			await page.keyboard.press('Escape')
+			expect((await readShape(page, shape.id)).verticalAlign, shape.id).toBeUndefined()
+		}
+	})
+
+	test('Choosing middle on a free shape removes the choice', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'R', kind: 'shapeRect', x: 300, y: 300, w: 160, h: 100, text: 'Plan' }],
+		})
+		await align(page, 'R', 'top')
+		expect((await readShape(page, 'R')).verticalAlign).toBe('top')
+		await align(page, 'R', 'middle')
+		const saved = readTtufx((await saveFile(page)).bytes).document.shapes as unknown as Record<
+			string,
+			unknown
+		>[]
+		expect(saved.find((x) => x.id === 'R')).toBeDefined()
+		expect(saved.find((x) => x.id === 'R')).not.toHaveProperty('verticalAlign')
+	})
+
 	test('The current alignment changes nothing', async ({ page }) => {
 		await seed(page, {
 			shapes: [{ ...turf('T', 100, 200, 594, 112), text: 'Field', verticalAlign: 'middle' }],

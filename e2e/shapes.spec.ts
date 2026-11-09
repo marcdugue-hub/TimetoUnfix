@@ -8,6 +8,10 @@ import {
 	click,
 	drag,
 	editingId,
+	fontSizeOf,
+	labelFrame,
+	labelGaps,
+	lettersOf,
 	moveTo,
 	openEditor,
 	openFile,
@@ -16,6 +20,7 @@ import {
 	pressBehaviorSwitch,
 	pressEscape,
 	pressedTools,
+	pressedValigns,
 	readHistory,
 	readShape,
 	readShapes,
@@ -26,8 +31,13 @@ import {
 	seed,
 	selectedIds,
 	setCamera,
+	textBoxOf,
+	textColorOf,
+	textPoint,
 	toScreen,
 	undo,
+	valignGroup,
+	words,
 } from './helpers'
 
 /**
@@ -589,5 +599,129 @@ test.describe('Every gesture on a free shape is one undo step', () => {
 		expect(await readShape(page, 'T')).toMatchObject({ x: 300, y: 300, w: 120, h: 104 })
 		await redo(page)
 		expect(await readShape(page, 'T')).toMatchObject({ x: 300, y: 300, w: 180, h: 104 })
+	})
+})
+
+/** A double click at a document point. */
+async function doubleClick(page: Page, at: { x: number; y: number }): Promise<void> {
+	const p = await toScreen(page, at)
+	await page.mouse.dblclick(p.x, p.y)
+}
+
+/** True when the drawn letters of a shape lie inside a document rectangle, within a unit. */
+async function lettersInside(
+	page: Page,
+	id: string,
+	box: { x: number; y: number; w: number; h: number },
+): Promise<boolean> {
+	const l = await lettersOf(page, id)
+	if (!l) throw new Error(`no text is drawn for ${id}`)
+	return (
+		l.x >= box.x - 1 &&
+		l.y >= box.y - 1 &&
+		l.x + l.w <= box.x + box.w + 1 &&
+		l.y + l.h <= box.y + box.h + 1
+	)
+}
+
+test.describe('A free shape carries a label edited like a Crew label', () => {
+	test('A double click opens the text of a free shape', async ({ page }) => {
+		await armTool(page, 'shapeRect')
+		await click(page, { x: 500, y: 400 })
+		const [rect] = await readShapes(page)
+		const id = rect?.id ?? ''
+		await doubleClick(page, { x: 500, y: 400 })
+		expect(await editingId(page)).toBe(id)
+		await page.keyboard.type('Decision')
+		await click(page, { x: 1000, y: 650 })
+		expect(await editingId(page)).toBeNull()
+		const after = await readShape(page, id)
+		expect(after.text).toContain('Decision')
+		expect(after).toMatchObject({ w: 160, h: 100 })
+		// Centred horizontally and vertically, in black.
+		const gaps = await labelGaps(page, id)
+		expect(Math.abs(gaps.top - gaps.bottom)).toBeLessThanOrEqual(1)
+		expect(gaps.letters.x + gaps.letters.w / 2).toBeCloseTo(500, 0)
+		expect(await textColorOf(page, id)).toBe('rgb(0, 0, 0)')
+	})
+
+	test('Enter opens the text of a selected free shape', async ({ page }) => {
+		await seed(page, { shapes: [free('D', 'shapeDiamond', 300, 300, 140, 100)] })
+		await click(page, { x: 370, y: 350 })
+		expect(await selectedIds(page)).toEqual(['D'])
+		await page.keyboard.press('Enter')
+		expect(await editingId(page)).toBe('D')
+		await page.keyboard.type('Go')
+		await page.keyboard.press('Escape')
+		expect((await readShape(page, 'D')).text).toContain('Go')
+	})
+
+	test('The text toolbar offers the vertical alignment with middle pressed', async ({ page }) => {
+		await seed(page, { shapes: [free('T', 'shapeTriangle', 300, 300, 120, 104)] })
+		await doubleClick(page, { x: 360, y: 380 })
+		expect(await editingId(page)).toBe('T')
+		await expect(page.getByTestId('text-toolbar')).toBeVisible()
+		await expect(page.getByTestId('text-font')).toBeVisible()
+		await expect(page.getByTestId('text-color')).toBeVisible()
+		await expect(valignGroup(page)).toBeVisible()
+		expect(await pressedValigns(page)).toEqual(['middle'])
+	})
+
+	test('The text of a diamond stays in its inscribed area', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{ ...free('D', 'shapeDiamond', 300, 300, 140, 100), text: `::center:: ${words(12)}` },
+			],
+		})
+		// The drawn letters are the letters inside the frame of the label, which cuts the rest: the
+		// frame lies in the inscribed area, it clips, and the letters are inside it across.
+		const frame = await labelFrame(page, 'D')
+		expect(frame).toEqual({ x: 335, y: 325, w: 70, h: 50 })
+		expect(await page.getByTestId('text-D').evaluate((el) => getComputedStyle(el).overflow)).toBe(
+			'hidden',
+		)
+		const l = await lettersOf(page, 'D')
+		expect(l?.x ?? 0).toBeGreaterThanOrEqual(335 - 1)
+		expect((l?.x ?? 0) + (l?.w ?? 0)).toBeLessThanOrEqual(405 + 1)
+		expect(l?.y ?? 0).toBeGreaterThanOrEqual(325 - 1)
+	})
+
+	test('The text of a triangle sits in its lower half', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ ...free('T', 'shapeTriangle', 300, 300, 120, 104), text: '::center:: Risk' }],
+		})
+		expect(await lettersInside(page, 'T', { x: 330, y: 352, w: 60, h: 52 })).toBe(true)
+		const l = await lettersOf(page, 'T')
+		expect((l?.x ?? 0) + (l?.w ?? 0) / 2).toBeCloseTo(360, 0)
+	})
+
+	test('A long text never grows the shape', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ ...free('O', 'shapeOval', 300, 300, 160, 100), text: words(200) }],
+		})
+		expect(await fontSizeOf(page, 'O')).toBe(8)
+		// The text is cut at the edge of its box.
+		expect(await page.getByTestId('text-O').evaluate((el) => getComputedStyle(el).overflow)).toBe(
+			'hidden',
+		)
+		expect(await readShape(page, 'O')).toMatchObject({ x: 300, y: 300, w: 160, h: 100 })
+	})
+
+	test('The text box of a free shape can be moved', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ ...free('R', 'shapeRect', 300, 300, 160, 100), text: '::center:: Decision' }],
+			settings: { nonOverlap: true, guides: false },
+		})
+		await click(page, { x: 310, y: 310 })
+		expect(await selectedIds(page)).toEqual(['R'])
+		await click(page, await textPoint(page, 'R'))
+		const before = (await textBoxOf(page)).document
+		if (!before) throw new Error('the text box is not selected')
+		const at = await textPoint(page, 'R')
+		await drag(page, at, { x: at.x, y: at.y - 30 })
+		const after = (await textBoxOf(page)).document
+		expect(after?.y).toBeCloseTo(before.y - 30, 0)
+		expect(await readShape(page, 'R')).toMatchObject({ x: 300, y: 300, w: 160, h: 100 })
+		expect((await readShape(page, 'R')).textBox).toBeDefined()
 	})
 })
