@@ -725,3 +725,53 @@ test.describe('A free shape carries a label edited like a Crew label', () => {
 		expect((await readShape(page, 'R')).textBox).toBeDefined()
 	})
 })
+
+test.describe('Every gesture on a free shape is one undo step', () => {
+	test('Editing the text of a free shape is one undo step', async ({ page }) => {
+		await seed(page, { shapes: [free('R', 'shapeRect', 300, 300, 160, 100)] })
+		await click(page, { x: 380, y: 350 })
+		await page.keyboard.press('Enter')
+		await page.keyboard.type('Plan')
+		await click(page, { x: 1000, y: 650 })
+		expect((await readShape(page, 'R')).text).toContain('Plan')
+		expect((await readHistory(page)).undo).toBe(1)
+		await undo(page)
+		expect((await readShape(page, 'R')).text ?? '').not.toContain('Plan')
+		await redo(page)
+		expect((await readShape(page, 'R')).text).toContain('Plan')
+		expect(await readShapes(page)).toHaveLength(1)
+	})
+
+	test('Moving the text box of a free shape is one undo step', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ ...free('O', 'shapeOval', 300, 300, 160, 100), text: '::center:: Plan' }],
+			settings: { nonOverlap: true, guides: false },
+		})
+		await click(page, { x: 310, y: 350 })
+		await click(page, await textPoint(page, 'O'))
+		const at = await textPoint(page, 'O')
+		await drag(page, at, { x: at.x, y: at.y - 30 })
+		const moved = (await readShape(page, 'O')).textBox
+		expect(moved).toBeDefined()
+		await undo(page)
+		expect((await readShape(page, 'O')).textBox).toBeUndefined()
+		await redo(page)
+		expect((await readShape(page, 'O')).textBox).toEqual(moved)
+	})
+
+	test('Deleting a free shape is one undo step', async ({ page }) => {
+		const diamond = {
+			...free('D', 'shapeDiamond', 330, 320, 140, 100),
+			text: '::center:: Go',
+			parent: 'C',
+		}
+		await seed(page, { shapes: [bar('C', undefined, 300, 350, 452, 44), diamond] })
+		const before = await readShape(page, 'D')
+		await click(page, { x: 400, y: 330 })
+		expect(await selectedIds(page)).toEqual(['D'])
+		await page.keyboard.press('Delete')
+		expect((await readShapes(page)).map((s) => s.id)).toEqual(['C'])
+		await undo(page)
+		expect(await readShape(page, 'D')).toEqual(before)
+	})
+})
