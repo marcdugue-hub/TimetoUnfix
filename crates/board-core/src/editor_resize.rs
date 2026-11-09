@@ -454,6 +454,7 @@ impl Editor {
             min_w,
             min_h: min_h.max(text_min),
             ratio: kept_ratio(&r.snapshot),
+            shift_ratio: None,
         };
         let (shift, alt, handle) = (r.mods.shift, r.mods.alt, r.handle);
         let kind = &r.snapshot.kind;
@@ -561,6 +562,7 @@ impl Editor {
             min_w,
             min_h: min_h.max(text_min),
             ratio: kept_ratio(&r.snapshot),
+            shift_ratio: None,
         };
         let (shift, alt, handle) = (r.mods.shift, r.mods.alt, r.handle);
         let (clamp, subtree, scale_on, kind) =

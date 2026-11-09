@@ -90,4 +90,52 @@ mod tests {
         let b = drawn_box(pt(303.0, 297.0), pt(471.0, 389.0), false, 1.0, MIN, true);
         assert_eq!(b, boxed(300.0, 300.0, 180.0, 80.0));
     }
+
+    // Spec `shapes`, "Shift forces the canonical proportion while drawing".
+
+    const TRIANGLE: f64 = 1.154_700_538_379_251_5;
+
+    #[test]
+    fn shift_draws_a_circle() {
+        let b = drawn_box(pt(300.0, 300.0), pt(380.0, 420.0), true, 1.0, MIN, false);
+        assert_eq!(b, boxed(300.0, 300.0, 120.0, 120.0));
+    }
+
+    #[test]
+    fn shift_draws_a_square() {
+        let b = drawn_box(pt(300.0, 300.0), pt(400.0, 360.0), true, 1.0, MIN, false);
+        assert_eq!(b, boxed(300.0, 300.0, 100.0, 100.0));
+    }
+
+    #[test]
+    fn shift_draws_a_square_diamond() {
+        let b = drawn_box(pt(300.0, 300.0), pt(400.0, 340.0), true, 1.0, MIN, false);
+        assert_eq!(b, boxed(300.0, 300.0, 100.0, 100.0));
+    }
+
+    #[test]
+    fn shift_draws_an_equilateral_triangle() {
+        let b = drawn_box(
+            pt(300.0, 300.0),
+            pt(420.0, 360.0),
+            true,
+            TRIANGLE,
+            MIN,
+            false,
+        );
+        assert_eq!((b.x, b.y, b.w), (300.0, 300.0, 120.0));
+        assert!((b.h - 103.92).abs() < 0.01, "{b:?}");
+    }
+
+    #[test]
+    fn shift_towards_the_top_left_keeps_the_press_corner() {
+        let b = drawn_box(pt(500.0, 500.0), pt(440.0, 380.0), true, 1.0, MIN, false);
+        assert_eq!(b, boxed(380.0, 380.0, 120.0, 120.0));
+    }
+
+    #[test]
+    fn shift_with_the_magnet_snaps_the_press_corner_only() {
+        let b = drawn_box(pt(303.0, 297.0), pt(387.0, 371.0), true, 1.0, MIN, true);
+        assert_eq!(b, boxed(300.0, 300.0, 87.0, 87.0));
+    }
 }

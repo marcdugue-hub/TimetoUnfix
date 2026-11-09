@@ -315,6 +315,7 @@ pub fn resized_with(
         min_w,
         min_h,
         ratio: None,
+        shift_ratio: None,
     };
     let mut next = resize_rect(rect, handle, delta, false, false, limits);
     if below(shape) {
