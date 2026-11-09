@@ -93,8 +93,9 @@ function ColorDisc({ color, size }: { color: string; size: number }) {
  * The reusable colour sub-menu (icon-discs, design D7; `sub-palettes`, design D1 and D3): one icon
  * button that shows the current colour and opens the grid of swatches in the secondary palette, so
  * that the toolbar keeps its size. It decides no rule: it sends the chosen colour to its caller,
- * which sends one command to the core. The optional first swatch is the Automatic swatch of a text
- * colour.
+ * which sends one command to the core. It shows the fifteen swatches of the shared palette in five
+ * columns, the optional Automatic swatch of a text colour on a row of its own above them, and, for a
+ * picker that asks for a fill, the twelve light tones after them (colors-palette, design D3, D4).
  */
 export function ColorPalette({
 	swatches = PICKER_COLORS,

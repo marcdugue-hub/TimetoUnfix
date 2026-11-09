@@ -1,6 +1,6 @@
 import type { Key } from '../i18n'
 
-/** One swatch of the disc palette: its colour and the key of its name in the dictionaries. */
+/** One swatch of the shared colour palette: its colour and the key of its name in the dictionaries. */
 export interface ColorSwatch {
 	hex: string
 	nameKey: Key

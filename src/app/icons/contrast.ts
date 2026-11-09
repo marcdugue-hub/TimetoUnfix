@@ -1,7 +1,8 @@
 /**
- * The colour of the pictogram from the colour of the disc behind it (icon-discs, design D4). Two
- * pure functions: the relative luminance of a colour and the rule that turns the pictogram white on
- * a dark disc. The page draws with them and nothing else reads the disc colour.
+ * The colour of the pictogram from the colour of the disc behind it (icon-discs, design D4): the
+ * relative luminance of a colour and the rule that turns the pictogram white on a dark disc. Beside
+ * them, the contrast ratio of two colours and their OKLab distance, which guard the shared palette
+ * (colors-palette, design D2). All are pure functions.
  */
 
 /** The relative luminance under which a disc counts as dark: the threshold of the brief. */
@@ -10,7 +11,7 @@ export const DARK_DISC = 0.4
 /** The white that a pictogram takes on a dark disc. */
 const WHITE = '#ffffff'
 
-/** A six-digit hexadecimal colour (`#7a487c`), as the application writes them. */
+/** A six-digit hexadecimal colour (`#6c3faf`), as the application writes them. */
 const HEX = /^#([0-9a-f]{6})$/i
 
 /**
@@ -20,13 +21,8 @@ const HEX = /^#([0-9a-f]{6})$/i
  * colours, so this concerns a file written by hand.
  */
 export function relativeLuminance(color: string): number {
-	const hex = HEX.exec(color.trim())?.[1]
-	if (!hex) return 0
-	const channel = (at: number): number => {
-		const value = Number.parseInt(hex.slice(at, at + 2), 16) / 255
-		return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
-	}
-	return 0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4)
+	const [r, g, b] = linearChannels(color)
+	return 0.2126 * r + 0.7152 * g + 0.0722 * b
 }
 
 /**
