@@ -355,7 +355,9 @@ pub(super) fn kind_polygon(kind: &KindId, b: &BoxSpec) -> Poly {
             | Primitive::Rect
             | Primitive::Star8
             | Primitive::Badge
-            | Primitive::Team { .. },
+            | Primitive::Team { .. }
+            | Primitive::Diamond
+            | Primitive::Triangle,
         )
         | None => rect_polygon(b),
     }

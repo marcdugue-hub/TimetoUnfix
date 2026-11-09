@@ -12,7 +12,7 @@ pub mod definitions;
 pub mod stages;
 
 pub use definitions::{
-    AvatarSpec, Definitions, Family, FillSource, GridSpec, HitArea, IconAnchor, IconSpec,
+    AvatarSpec, Definitions, DrawSpec, Family, FillSource, GridSpec, HitArea, IconAnchor, IconSpec,
     ImageSpec, Insets, LegendHeading, LegendLayout, MarkerSpec, Primitive, ResizeSpec, Role,
     ShapeDef, Size, Style, TextAlign, TextPlacement, TextSpec, VerticalAlign, definition,
 };
