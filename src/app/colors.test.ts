@@ -1,70 +1,109 @@
 import { describe, expect, it } from 'vitest'
 import { dictionaries, type Language } from '../i18n'
-import { darkerTone, ICON_COLORS, POST_IT_COLORS, WHITE } from './colors'
+import {
+	darkerTone,
+	HUES,
+	LIGHT_COLORS,
+	NEUTRALS,
+	PICKER_COLORS,
+	POST_IT_COLORS,
+	WHITE,
+} from './colors'
+import { contrastRatio, oklabDistance } from './icons/contrast'
 
-/** The twelve swatches of the disc palette, in the order of the spec `shape-toolbar`. */
-const HEX = [
-	'#ffffff',
-	'#d0d0d0',
-	'#757575',
-	'#000000',
-	'#8d4540',
-	'#7e5403',
-	'#5c6413',
-	'#236e44',
-	'#006e6f',
-	'#176490',
-	'#4e5895',
-	'#7a487c',
+/** The three neutrals of the palette, in the order of the spec `shape-toolbar`. */
+const NEUTRAL_TABLE = [
+	{ hex: '#000000', nameKey: 'color.black' },
+	{ hex: '#6b6b6b', nameKey: 'color.grey' },
+	{ hex: '#ffffff', nameKey: 'color.white' },
 ]
 
-const NAMES: Record<Language, string[]> = {
-	en: [
-		'White',
-		'Light grey',
-		'Grey',
-		'Black',
-		'Brick',
-		'Ochre',
-		'Olive',
-		'Forest',
-		'Teal',
-		'Steel',
-		'Indigo',
-		'Plum',
-	],
-	fr: [
-		'Blanc',
-		'Gris clair',
-		'Gris',
-		'Noir',
-		'Brique',
-		'Ocre',
-		'Olive',
-		'Forêt',
-		'Sarcelle',
-		'Acier',
-		'Indigo',
-		'Prune',
-	],
+/** The twelve hues of the owner's table (issue #138), strong then light tone, in order. */
+const HUE_TABLE: [string, string, string][] = [
+	['red', '#bf3a39', '#ffe2df'],
+	['orange', '#a85104', '#fee3d4'],
+	['ochre', '#896301', '#fbe7c4'],
+	['olive', '#6a6d00', '#eaeec8'],
+	['green', '#227901', '#d9f2d3'],
+	['emerald', '#057957', '#ccf5e1'],
+	['turquoise', '#087679', '#c3f4f6'],
+	['blue', '#0470a5', '#d6edfe'],
+	['indigo', '#334fb8', '#e1e9fe'],
+	['violet', '#6c3faf', '#ece5fe'],
+	['magenta', '#a243a1', '#fddefb'],
+	['pink', '#b63a79', '#fee0eb'],
+]
+
+const capitalised = (key: string) => `${key[0]?.toUpperCase()}${key.slice(1)}`
+
+/**
+ * The seven Crew fills of the visual norm (V2 and the palette of `unfix/02-lire-le-schema.md`):
+ * Value Stream, Governance, Platform, Facilitation, Experience, Partnership and Capability. Written
+ * here because the page may not import the Rust table of definitions outside the gateway; the
+ * Rust tests of that table guard the same fills on their side.
+ */
+const CREW_FILLS = ['#fad45a', '#5abdfa', '#5afa84', '#715afa', '#fa5ad0', '#e7fa5a', '#fa5a5a']
+
+/** The white of a page and the board colour (V1, `unfix/02-lire-le-schema.md`). */
+const PAGE = '#ffffff'
+const BOARD = '#f2f2f2'
+
+/** The strong tones of the exported table, after a check that the table holds twelve hues. */
+function strongTones(): string[] {
+	expect(HUES).toHaveLength(12)
+	return HUES.map((hue) => hue.strong)
 }
 
-describe('The palette of the disc colours', () => {
-	it('holds twelve swatches in the order of the spec', () => {
-		expect(ICON_COLORS.map((s) => s.hex)).toEqual(HEX)
-	})
-
-	it('gives each swatch a key of its own', () => {
-		const keys = ICON_COLORS.map((s) => s.nameKey)
-		expect(new Set(keys).size).toBe(12)
+describe('The color palette holds three neutrals and twelve hues in a strong and a light tone', () => {
+	it('The table holds the validated values', () => {
+		expect(NEUTRALS).toEqual(NEUTRAL_TABLE)
+		expect(HUES).toEqual(
+			HUE_TABLE.map(([key, strong, light]) => ({
+				key,
+				strong,
+				light,
+				nameKey: `color.${key}`,
+				lightNameKey: `color.light${capitalised(key)}`,
+			})),
+		)
+		expect(PICKER_COLORS).toEqual([
+			...NEUTRAL_TABLE,
+			...HUE_TABLE.map(([key, strong]) => ({ hex: strong, nameKey: `color.${key}` })),
+		])
+		expect(LIGHT_COLORS).toEqual(
+			HUE_TABLE.map(([key, , light]) => ({
+				hex: light,
+				nameKey: `color.light${capitalised(key)}`,
+			})),
+		)
 		expect(WHITE).toBe('#ffffff')
 	})
 
-	it('names the swatches in both languages', () => {
-		for (const language of ['en', 'fr'] as const) {
-			const names = ICON_COLORS.map((s) => dictionaries[language][s.nameKey])
-			expect(names, language).toEqual(NAMES[language])
-			expect(new Set(names).size, language).toBe(12)
+	it('Every strong tone reads on white', () => {
+		for (const hex of strongTones()) {
+			expect(contrastRatio(hex, PAGE), hex).toBeGreaterThanOrEqual(5.4)
+		}
+	})
+
+	it('Every strong tone reads on the board', () => {
+		for (const hex of strongTones()) {
+			expect(contrastRatio(hex, BOARD), hex).toBeGreaterThanOrEqual(4.8)
+		}
+	})
+
+	it('Indigo and Violet reach seven to one', () => {
+		const deep = HUES.filter((hue) => hue.key === 'indigo' || hue.key === 'violet')
+		expect(deep.map((hue) => hue.strong)).toEqual(['#334fb8', '#6c3faf'])
+		for (const { strong } of deep) {
+			expect(contrastRatio(strong, PAGE), strong).toBeGreaterThanOrEqual(7)
+		}
+	})
+
+	it('Every strong tone stays away from the Crew fills', () => {
+		for (const hex of strongTones()) {
+			for (const crew of CREW_FILLS) {
+				expect(oklabDistance(hex, crew), `${hex} to ${crew}`).toBeGreaterThanOrEqual(0.12)
+			}
 		}
 	})
 })

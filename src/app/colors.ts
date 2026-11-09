@@ -82,3 +82,17 @@ export const ICON_COLORS: readonly ColorSwatch[] = [
 	{ hex: '#4e5895', nameKey: 'color.indigo' },
 	{ hex: '#7a487c', nameKey: 'color.plum' },
 ]
+
+/** One hue of the shared palette: a strong tone and a light tone, each with the key of its name. */
+export interface Hue {
+	key: string
+	strong: string
+	light: string
+	nameKey: Key
+	lightNameKey: Key
+}
+
+export const NEUTRALS: readonly ColorSwatch[] = []
+export const HUES: readonly Hue[] = []
+export const PICKER_COLORS: readonly ColorSwatch[] = []
+export const LIGHT_COLORS: readonly ColorSwatch[] = []
