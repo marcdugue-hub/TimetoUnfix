@@ -142,6 +142,41 @@ where
     })
 }
 
+/// A number of 0 or more, or `None` for anything else, so that a wrong value in a file opens
+/// without error and is not written back (spec `document-file`, shapes-core design D4).
+fn non_negative<'de, D>(deserializer: D) -> Result<Option<f64>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Lenient {
+        Number(f64),
+        Other(serde::de::IgnoredAny),
+    }
+    Ok(match Option::<Lenient>::deserialize(deserializer)? {
+        Some(Lenient::Number(n)) if n.is_finite() && n >= 0.0 => Some(n),
+        _ => None,
+    })
+}
+
+/// A dash style, or `None` for a word that is not one (shapes-core, design D4).
+fn dash<'de, D>(deserializer: D) -> Result<Option<Dash>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Lenient {
+        Known(Dash),
+        Other(serde::de::IgnoredAny),
+    }
+    Ok(match Option::<Lenient>::deserialize(deserializer)? {
+        Some(Lenient::Known(value)) => Some(value),
+        _ => None,
+    })
+}
+
 /// The text box of a shape (spec `text-box`, design D1): four numbers whose unit the placement of
 /// the text of the kind gives. For a label they are fractions of the box of the shape, from its
 /// top-left corner, so that the box follows the shape when it is resized. For the name of an
@@ -269,20 +304,37 @@ pub struct Shape {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub asset: Option<String>,
-    /// The colour of the outline of a free shape (spec `shapes`, shapes-core design D4).
-    #[serde(default)]
+    /// The colour of the outline of a free shape (spec `shapes`, shapes-core design D4), written
+    /// only when set, so that a document with no style is written exactly as before and the
+    /// format version stays 1. Absent is the stroke of the kind. Kept as written.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub stroke: Option<String>,
-    /// The width of the outline of a free shape.
-    #[serde(default)]
+    /// The width of the outline of a free shape, written as `strokeWidth` only when set. A value
+    /// that is not a number of 0 or more is ignored on reading (`non_negative`).
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "non_negative"
+    )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub stroke_width: Option<f64>,
-    /// The dash style of the outline of a free shape.
-    #[serde(default)]
+    /// The dash style of the outline of a free shape, written only when set. A word that is not
+    /// `solid`, `dashed` or `dotted` is ignored on reading (`dash`).
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "dash"
+    )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub dash: Option<Dash>,
-    /// The corner radius of a free rectangle.
-    #[serde(default)]
+    /// The corner radius of a free rectangle, written only when set; the other kinds keep it and
+    /// do not draw it. A value that is not a number of 0 or more is ignored on reading.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "non_negative"
+    )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub radius: Option<f64>,
 }
