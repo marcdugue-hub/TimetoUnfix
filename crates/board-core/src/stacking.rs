@@ -204,11 +204,17 @@ mod tests {
         // The free text B lies right of the unturned box of A (x <= 200) but within the corner of
         // A turned by 45 degrees (|x - 100| + |y - 100| <= 141).
         let text = shape("B", "text", (205.0, 90.0, 60.0, 20.8));
-        let mut turned = shape("A", "postIt", (0.0, 0.0, 200.0, 200.0));
+        // The origin of a turned shape is its turned top left corner: the box of A turns about
+        // its centre (100, 100).
+        let origin =
+            crate::rotation::origin_about(crate::geometry::pt(100.0, 100.0), 200.0, 200.0, 45.0);
+        let mut turned = shape("A", "postIt", (origin.x, origin.y, 200.0, 200.0));
         turned.angle = Some(45.0);
         let d = doc(vec![turned.clone(), text.clone()]);
         assert_eq!(plan(&d, &sel(&["A"]), BringForward), order(&["B", "A"]));
         let unturned = Shape {
+            x: 0.0,
+            y: 0.0,
             angle: None,
             ..turned
         };
