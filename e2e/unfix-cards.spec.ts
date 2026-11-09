@@ -722,6 +722,21 @@ test.describe('A card is an image with a banner', () => {
 		await expect(page.locator(`[data-shape-id="${card.id}"] [filter]`)).toHaveCount(0)
 	})
 
+	test('A card is painted on top of the free stack', async ({ page }) => {
+		const c = await viewCenter(page)
+		await seed(page, {
+			shapes: [
+				bar('C', undefined, c.x - 300, c.y - 22, 600, 44),
+				postIt('P', c.x + 300, c.y + 200),
+			],
+			settings: FREE,
+		})
+		const card = await addCard(page)
+		const order = (await readShapes(page)).map((s) => s.id)
+		expect(order.indexOf(card.id)).toBeGreaterThan(order.indexOf('C'))
+		expect(order.indexOf(card.id)).toBeGreaterThan(order.indexOf('P'))
+	})
+
 	test('A card is painted below the Post-it', async ({ page }) => {
 		const c = await viewCenter(page)
 		await seed(page, {
