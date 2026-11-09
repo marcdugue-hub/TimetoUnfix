@@ -462,6 +462,9 @@ pub struct ShapeDef {
     pub primitive: Primitive,
     /// Rank in the layering of `unfix/02-lire-le-schema.md` (L): the higher, the closer to the front.
     pub layer: u8,
+    /// The rank the kind had before the free stack of `stacking-order`, read only to normalise a
+    /// document written before it (design D2).
+    pub legacy_layer: u8,
     pub default_size: Size,
     pub style: Style,
     /// Present when the kind shows a pictogram.
@@ -603,6 +606,7 @@ const fn base(
         role: BASE,
         primitive: Primitive::Ellipse,
         layer: 20,
+        legacy_layer: 0,
         default_size: Size { w: 416.0, h: 400.0 },
         style,
         icon: Some(IconSpec {
@@ -674,6 +678,7 @@ const fn forum(
         role: PEER,
         primitive: Primitive::RoundedRect { radius: BAR_RADIUS },
         layer: 30,
+        legacy_layer: 0,
         default_size: Size { w: 143.0, h: 226.0 },
         style,
         icon: Some(IconSpec {
@@ -721,6 +726,7 @@ const fn bar(
         role: PEER,
         primitive: Primitive::RoundedRect { radius: BAR_RADIUS },
         layer,
+        legacy_layer: 0,
         default_size: Size { w: 452.0, h: 44.0 },
         style: outline(Some(fill), BLACK, None),
         icon: Some(IconSpec {
@@ -768,6 +774,7 @@ const fn vertical(
         role: PEER,
         primitive: Primitive::RoundedRect { radius: BAR_RADIUS },
         layer: 70,
+        legacy_layer: 0,
         default_size: Size { w: 56.0, h: 266.0 },
         style: outline(Some(fill), BLACK, None),
         icon: Some(IconSpec {
@@ -817,6 +824,7 @@ const fn turf(
         role: CONTAINER,
         primitive: Primitive::Rect,
         layer: 40,
+        legacy_layer: 0,
         default_size: Size { w: 393.0, h: 112.0 },
         style: outline(Some("#d9d9d9"), "#bfbfbf", None),
         icon: Some(IconSpec {
@@ -866,6 +874,7 @@ const fn avatar(
         role: CONTAINED,
         primitive: Primitive::Ellipse,
         layer: 80,
+        legacy_layer: 0,
         default_size: Size { w: 20.0, h: 20.0 },
         // The disc has no outline of its own; the stroke width is the one of the selection outline.
         // It draws no surface of its own, so a fill given by hand stays kept and undrawn
@@ -956,6 +965,7 @@ const fn star(
         role: ANNOTATION,
         primitive: Primitive::Star8,
         layer: 80,
+        legacy_layer: 0,
         default_size: Size { w: 28.0, h: 28.0 },
         // It draws its own fill and outline; no shadow (the star is a small mark, not a surface).
         style: Style {
@@ -1012,6 +1022,7 @@ const fn team(
             long_arrows,
         },
         layer: 80,
+        legacy_layer: 0,
         default_size: Size { w: 56.0, h: 28.0 },
         // The circle is white so that the dots stay readable on any Crew (design D2); the dash of
         // a dashed circle is drawn by the page from the box, so the row has none.
@@ -1059,6 +1070,7 @@ const LIFECYCLE_BADGE: ShapeDef = ShapeDef {
     role: ANNOTATION,
     primitive: Primitive::Badge,
     layer: 80,
+    legacy_layer: 0,
     default_size: Size { w: 28.0, h: 28.0 },
     style: Style {
         fill: None,
@@ -1088,6 +1100,9 @@ const LIFECYCLE_BADGE: ShapeDef = ShapeDef {
     unique: false,
     image: None,
 };
+
+/// The layer rank shared by every free kind (`stacking-order`, design D1): above every unFIX rank.
+pub const FREE_LAYER: u8 = 100;
 
 /// Every kind the board knows, in layer order, back to front. The palette follows this order.
 pub const DEFINITIONS: &[ShapeDef] = &[
@@ -1281,6 +1296,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
             radius: BLOCK_RADIUS,
         },
         layer: 70,
+        legacy_layer: 0,
         default_size: Size { w: 136.0, h: 128.0 },
         style: outline(Some("#fa5a5a"), BLACK, None),
         icon: Some(IconSpec {
@@ -1376,6 +1392,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         role: ANNOTATION,
         primitive: Primitive::Rect,
         layer: 90,
+        legacy_layer: 0,
         default_size: Size { w: 200.0, h: 200.0 },
         style: Style {
             fill: None,
@@ -1426,6 +1443,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         role: ANNOTATION,
         primitive: Primitive::Rect,
         layer: 90,
+        legacy_layer: 0,
         default_size: Size { w: 200.0, h: 214.0 },
         style: Style {
             fill: None,
@@ -1476,6 +1494,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         role: FREE,
         primitive: Primitive::Rect,
         layer: 100,
+        legacy_layer: 0,
         default_size: Size { w: 200.0, h: 200.0 },
         // The kind gives the default colour and the border of that colour; a fill held by the
         // shape replaces both, so that two Post-its may carry different colours (postit-colors,
@@ -1536,6 +1555,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         role: FREE,
         primitive: Primitive::Rect,
         layer: 100,
+        legacy_layer: 0,
         default_size: Size { w: 300.0, h: 84.0 },
         style: Style {
             fill: Some(WHITE),
@@ -1580,6 +1600,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         role: CONTAINED,
         primitive: Primitive::Rect,
         layer: 110,
+        legacy_layer: 0,
         default_size: Size { w: 200.0, h: 20.8 },
         // No surface: the stroke width is the one of the selection outline. Nothing casts a
         // shadow either: the text is its letters alone. A fill given by hand is kept and never
@@ -2174,16 +2195,22 @@ mod tests {
             layers,
             [
                 20, 20, 20, 20, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 40, 40, 40, 40, 40, 50, 60,
-                60, 70, 70, 70, 70, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 90, 90,
-                100, 100, 110
+                60, 70, 70, 70, 70, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 100,
+                100, 100, 100, 100
             ]
         );
         assert!(layers.windows(2).all(|w| w[0] <= w[1]));
-        // 80 is the rank of the avatars and of the stars; 90 is the image and the card, in front
-        // of them and behind the Post-it (image-import, design D1; unfix-cards, design D2).
-        assert_eq!(layers.iter().filter(|l| **l == 90).count(), 2);
-        assert_eq!(get("image").layer, 90);
-        assert_eq!(get("card").layer, 90);
+        // 80 is the rank of the avatars and of the stars, the highest unFIX rank; the five free
+        // kinds share the rank of the free stack, 100, and nothing uses 90 or 110 (stacking-order,
+        // design D1).
+        assert_eq!(layers.iter().filter(|l| **l == 90).count(), 0);
+        assert_eq!(layers.iter().filter(|l| **l == 110).count(), 0);
+        for key in ["image", "card", "postIt", "legend", "text"] {
+            assert_eq!(get(key).layer, 100, "{key}");
+        }
+        for d in DEFINITIONS.iter().filter(|d| d.layer != 100) {
+            assert!(d.layer <= 80, "{}", d.key);
+        }
         for key in AVATARS.iter().chain(STARS.iter()) {
             assert_eq!(get(key).layer, 80, "{key}");
         }
@@ -2194,8 +2221,29 @@ mod tests {
         for key in TURF_TYPES {
             assert_eq!(get(key).layer, 40, "{key}");
         }
-        assert_eq!(get("postIt").layer, 100);
-        assert_eq!(get("text").layer, 110);
+    }
+
+    #[test]
+    fn the_definitions_hold_the_rank_of_the_free_stack_and_the_former_ranks() {
+        assert_eq!(FREE_LAYER, 100);
+        let free = [
+            ("postIt", 100),
+            ("text", 110),
+            ("image", 90),
+            ("card", 90),
+            ("legend", 100),
+        ];
+        for (key, former) in free {
+            assert_eq!(get(key).layer, FREE_LAYER, "{key}");
+            assert_eq!(get(key).legacy_layer, former, "{key}");
+        }
+        for d in DEFINITIONS
+            .iter()
+            .filter(|d| !free.iter().any(|(key, _)| *key == d.key))
+        {
+            assert!(d.layer <= 80, "{}", d.key);
+            assert_eq!(d.legacy_layer, d.layer, "{}", d.key);
+        }
     }
 
     #[test]
@@ -2659,7 +2707,7 @@ mod tests {
     }
 
     #[test]
-    fn the_free_text_is_contained_and_in_front_of_the_post_it() {
+    fn the_free_text_is_contained_and_in_the_free_stack() {
         let d = get("text");
         assert_eq!(d.name_key, "kind.text");
         assert_eq!(d.family, Family::Note);
@@ -2674,8 +2722,12 @@ mod tests {
             }
         );
         assert_eq!(d.primitive, Primitive::Rect);
-        assert_eq!(d.layer, 110);
-        assert!(d.layer > get("postIt").layer, "in front of the Post-it");
+        assert_eq!(d.layer, FREE_LAYER);
+        assert_eq!(
+            d.layer,
+            get("postIt").layer,
+            "in the free stack with the Post-it"
+        );
         assert_eq!(d.style.fill, None);
         assert_eq!(d.style.stroke, "none");
         assert_eq!(d.style.rim, None);
@@ -3039,7 +3091,7 @@ mod tests {
         assert!(!legend.role.contained && !legend.role.contains);
         assert_eq!(legend.role.hit, HitArea::Surface);
         assert!(!legend.role.peer);
-        assert_eq!(legend.layer, 100);
+        assert_eq!(legend.layer, FREE_LAYER);
         assert_eq!(legend.family, Family::Note);
         assert!(!legend.in_palette && !legend.legacy);
         assert!(legend.text.is_none() && legend.resize.is_none() && legend.icon.is_none());
@@ -3153,7 +3205,7 @@ mod tests {
         assert!((ratio - 200.0 / 214.0).abs() < 1e-12);
         assert!((resize.min_w - 24.0).abs() < 1e-12);
         assert!((resize.min_h - 24.0 * 1.07).abs() < 1e-9);
-        assert_eq!(card.layer, 90);
+        assert_eq!(card.layer, FREE_LAYER);
         assert!(card.role.contained && !card.role.contains);
         assert_eq!(card.role.hit, HitArea::Surface);
         assert!(!card.role.footprint && !card.role.peer);
@@ -3170,7 +3222,7 @@ mod tests {
     #[test]
     fn the_image_is_a_contained_shape_that_contains_nothing() {
         let image = get("image");
-        assert_eq!(image.layer, 90);
+        assert_eq!(image.layer, FREE_LAYER);
         assert!(image.role.contained && !image.role.contains);
         assert_eq!(image.role.hit, HitArea::Surface);
         assert!(!image.role.footprint && !image.role.peer);
@@ -3183,9 +3235,9 @@ mod tests {
     }
 
     #[test]
-    fn the_image_is_painted_below_the_post_it_and_above_the_avatars() {
+    fn the_image_shares_the_free_rank_with_the_post_it() {
         assert!(get("avatar").layer < get("image").layer);
-        assert!(get("image").layer < get("postIt").layer);
+        assert_eq!(get("image").layer, get("postIt").layer);
         let at = |key: &str| DEFINITIONS.iter().position(|d| d.key == key).unwrap();
         assert!(at("teamLiquid") < at("image") && at("image") < at("postIt"));
         assert!(at("image") < at("card") && at("card") < at("postIt"));
