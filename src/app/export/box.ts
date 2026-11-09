@@ -23,7 +23,8 @@ export const MARGIN = 32
 /**
  * How far the shadow of a shape reaches beyond it (design D2): three standard deviations of the
  * blur plus the offset, from the constants of the filter the board draws. One distance on the four
- * sides, which also covers a turned shape (its filter turns with it).
+ * sides, which also covers a turned shape (its shadow keeps falling straight down, design D3 of
+ * change `image-shadow-rotation`).
  */
 export function shadowExtent(): number {
 	return 3 * SHADOW.stdDeviation + Math.abs(SHADOW.dy)

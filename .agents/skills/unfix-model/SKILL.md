@@ -41,7 +41,7 @@ Full table, evidence levels and exclusions: `unfix/02-lire-le-schema.md`. Eviden
 |---|---|
 | V1 | Board background `#f2f2f2`. Bases have no fill of their own. |
 | V2 | Each Crew type has one fixed solid fill color; type is read from color + icon, not from the text. |
-| V3 | Crew = rounded rectangle, solid fill, thick black outline, no gradient or shadow. |
+| V3 | Crew = rounded rectangle, solid fill, thick black outline, no gradient or shadow. Editor note: the editor draws one soft shadow under every element, a departure decided by the owner (decision 0071). |
 | V4 | Crew label at the top; icon at the right end of a horizontal bar, bottom-centered on a vertical or square shape. |
 | V5 | The icon keeps a fixed size when the shape is resized. |
 | V6 | **Orientation = role**: horizontal = Value Stream, Governance, Platform; vertical = Facilitation, Experience, Partnership; square block = Capability. |

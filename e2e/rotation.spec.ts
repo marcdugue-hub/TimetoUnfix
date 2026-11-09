@@ -1,36 +1,76 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
+import type { Shape } from '../src/core-pkg/board'
 import {
+	addCard,
 	bar,
 	base,
+	buildTtufx,
+	cardBanner,
+	cardPicture,
 	click,
+	cornersOfBox,
 	drag,
 	dragRect,
 	drawLasso,
 	drawnOrder,
+	duplicateShortcut,
 	fitFor,
 	fontSizeOf,
 	freeText,
+	images,
+	importImages,
 	letterBox,
 	moveTo,
 	openEditor,
+	openFile,
+	pictureOf,
+	png200x100,
+	pngOf,
 	postIt,
 	press,
 	pressEscape,
+	readDocument,
 	readHistory,
 	readShape,
 	readShapes,
+	redo,
 	release,
+	rotateBy,
 	rotateTo,
 	rotationHandle,
+	saveFile,
 	seed,
+	seedAsset,
 	selectedIds,
 	setCamera,
+	sha256,
 	toScreen,
+	turf,
 	turnedBounds,
 	turnedCenterOf,
 	turnedCorners,
+	turnedPoint,
+	undo,
+	viewCenter,
 } from './helpers'
+
+/** An image of `w` by `h` turned by `angle` about the point `centre`, with no asset. */
+function turnedImage(
+	id: string,
+	centre: { x: number; y: number },
+	w: number,
+	h: number,
+	angle: number,
+): Shape & { w: number; h: number } {
+	const t = angle / (180 / Math.PI)
+	const x = centre.x - ((w / 2) * Math.cos(t) - (h / 2) * Math.sin(t))
+	const y = centre.y - ((w / 2) * Math.sin(t) + (h / 2) * Math.cos(t))
+	return { id, kind: 'image', x, y, w, h, angle }
+}
+
+/** An opaque PNG of 200 by 200, as the file chooser gets it. */
+const square200 = () => ({ name: 'square.png', mimeType: 'image/png', buffer: pngOf(200, 200) })
 
 /** A Governance Crew, a Business Model Forum, a Turf and an avatar, apart on the board. */
 const OTHERS = {
@@ -86,7 +126,7 @@ test.beforeEach(async ({ page }) => {
 	await openEditor(page)
 })
 
-test.describe('Only a Post-it and a free text rotate', () => {
+test.describe('Only a Post-it, a free text, an image and a card rotate', () => {
 	test('A selected Post-it shows the rotation handle', async ({ page }) => {
 		await seed(page, { shapes: [postIt('P', 300, 300, 200, 200, 'Plan')] })
 		await select(page, { x: 400, y: 400 })
@@ -107,6 +147,29 @@ test.describe('Only a Post-it and a free text rotate', () => {
 		const handle = present(await rotationHandle(page), 'rotation handle')
 		expect(handle.x).toBeLessThan(300)
 		expect(handle.y).toBeGreaterThan(300 + 20.8)
+	})
+
+	test('A selected image shows the rotation handle', async ({ page }) => {
+		await importImages(page, [png200x100()])
+		const image = (await images(page))[0] as Shape
+		expect(await selectedIds(page)).toEqual([image.id])
+		await expect(handles(page)).toHaveCount(8)
+		const handle = present(await rotationHandle(page), 'rotation handle')
+		expect(handle.shape).toBe(image.id)
+		close(Math.hypot(handle.x - image.x, handle.y - (image.y + image.h)), 12)
+		expect(handle.x).toBeLessThan(image.x)
+		expect(handle.y).toBeGreaterThan(image.y + image.h)
+	})
+
+	test('A selected card shows the rotation handle', async ({ page }) => {
+		const card = await addCard(page)
+		expect(await selectedIds(page)).toEqual([card.id])
+		await expect(handles(page)).toHaveCount(8)
+		const handle = present(await rotationHandle(page), 'rotation handle')
+		expect(handle.shape).toBe(card.id)
+		close(Math.hypot(handle.x - card.x, handle.y - (card.y + card.h)), 12)
+		expect(handle.x).toBeLessThan(card.x)
+		expect(handle.y).toBeGreaterThan(card.y + card.h)
 	})
 
 	test('A Crew shows no rotation handle', async ({ page }) => {
@@ -391,5 +454,276 @@ test.describe('A turned shape is drawn and taken by its turned outline', () => {
 		// The top left corner of the bounding box is empty: the turned square is a diamond.
 		await dragRect(page, { x: b.x + 2, y: b.y + 2 }, { x: b.x + 30, y: b.y + 30 })
 		expect(await selectedIds(page)).toEqual([])
+	})
+
+	test('A turned image is drawn turned with its picture', async ({ page }) => {
+		await importImages(page, [png200x100()])
+		const image = (await images(page))[0] as Shape
+		await rotateTo(page, image.id, 30, { shift: true })
+		close((await readShape(page, image.id)).angle ?? 0, 30)
+		close(await drawnAngle(page, image.id), 30)
+		const picture = pictureOf(page, image.id)
+		await expect(picture).toHaveAttribute('width', '200')
+		await expect(picture).toHaveAttribute('height', '100')
+		await expect(picture).toHaveAttribute('data-state', 'loaded')
+	})
+
+	test('A turned card keeps its banner under its picture', async ({ page }) => {
+		const card = await addCard(page)
+		await rotateTo(page, card.id, 90, { shift: true })
+		close((await readShape(page, card.id)).angle ?? 0, 90)
+		close(await drawnAngle(page, card.id), 90)
+		// In the frame of the card the strip is under the picture.
+		await expect(cardPicture(page, card.id)).toHaveAttribute('height', '200')
+		close(Number(await cardBanner(page, card.id).getAttribute('y')), 200)
+		// On the screen, the edge that was the bottom of the card is now on its left.
+		const strip = present(await cardBanner(page, card.id).boundingBox(), 'banner')
+		const picture = present(await cardPicture(page, card.id).boundingBox(), 'picture')
+		expect(strip.x + strip.width / 2).toBeLessThan(picture.x + picture.width / 2)
+		expect(strip.x + strip.width).toBeLessThanOrEqual(picture.x + 1)
+	})
+
+	test('A click on the empty corner of a turned image takes nothing', async ({ page }) => {
+		await seed(page, { shapes: [turnedImage('I', { x: 500, y: 300 }, 200, 200, 45)] })
+		// Inside the axis-aligned box of the diamond, outside the diamond.
+		await click(page, { x: 500 + 120, y: 300 - 120 })
+		expect(await selectedIds(page)).toEqual([])
+	})
+
+	test('A click inside the turned outline of an image hits it', async ({ page }) => {
+		await seed(page, { shapes: [turnedImage('I', { x: 500, y: 300 }, 200, 200, 45)] })
+		// Inside the diamond, outside the box of the image upright.
+		await click(page, { x: 500 - 5, y: 300 + 130 })
+		expect(await selectedIds(page)).toEqual(['I'])
+	})
+
+	test('A turned image shows its outline and handles on its turned box', async ({ page }) => {
+		await seed(page, { shapes: [turnedImage('I', { x: 500, y: 300 }, 200, 100, 45)] })
+		await click(page, { x: 500, y: 300 })
+		expect(await selectedIds(page)).toEqual(['I'])
+		const outline = page.getByTestId('selection-I')
+		await expect(outline).toHaveAttribute('transform', /rotate\(45\)/)
+		const s = await readShape(page, 'I')
+		const at = {
+			tl: [0, 0],
+			t: [0.5, 0],
+			tr: [1, 0],
+			r: [1, 0.5],
+			br: [1, 1],
+			b: [0.5, 1],
+			bl: [0, 1],
+			l: [0, 0.5],
+		} as const
+		for (const [name, [col, row]] of Object.entries(at)) {
+			const want = await toScreen(page, turnedPoint(s, { x: s.w * col, y: s.h * row }))
+			const box = present(await page.getByTestId(`handle-${name}`).boundingBox(), name)
+			close(box.x + box.width / 2, want.x, 0)
+			close(box.y + box.height / 2, want.y, 0)
+		}
+		const corners = cornersOfBox(s)
+		const bottomLeft = corners[3] as { x: number; y: number }
+		const handle = present(await rotationHandle(page), 'rotation handle')
+		close(Math.hypot(handle.x - bottomLeft.x, handle.y - bottomLeft.y), 12)
+		expect(inside({ x: handle.x, y: handle.y }, corners)).toBe(false)
+	})
+})
+
+test.describe('An image and a card turn like a note', () => {
+	test('Dragging the handle turns an image about its centre', async ({ page }) => {
+		await importImages(page, [square200()])
+		const image = (await images(page))[0] as Shape
+		const centre = await turnedCenterOf(page, image.id)
+		await rotateTo(page, image.id, 30)
+		close((await readShape(page, image.id)).angle ?? 0, 30, 0)
+		close(await drawnAngle(page, image.id), (await readShape(page, image.id)).angle ?? 0)
+		const after = await turnedCenterOf(page, image.id)
+		close(after.x, centre.x)
+		close(after.y, centre.y)
+	})
+
+	test('Shift snaps the angle of a card', async ({ page }) => {
+		const card = await addCard(page)
+		await rotateBy(page, card.id, 37, { shift: true })
+		close((await readShape(page, card.id)).angle ?? 0, 30)
+		close(await drawnAngle(page, card.id), 30)
+	})
+
+	test('Turning an image is one undo step', async ({ page }) => {
+		await importImages(page, [png200x100()])
+		const image = (await images(page))[0] as Shape
+		const before = await readShape(page, image.id)
+		const steps = await readHistory(page)
+		await rotateTo(page, image.id, 30, { shift: true })
+		const turned = await readShape(page, image.id)
+		expect(turned.angle).toBe(30)
+		expect((await readHistory(page)).undo).toBe(steps.undo + 1)
+		await undo(page)
+		const undone = await readShape(page, image.id)
+		expect(undone.angle).toBeUndefined()
+		expect([undone.x, undone.y]).toEqual([before.x, before.y])
+		close(await drawnAngle(page, image.id), 0)
+		await redo(page)
+		const redone = await readShape(page, image.id)
+		expect(redone.angle).toBe(30)
+		expect([redone.x, redone.y]).toEqual([turned.x, turned.y])
+		close(await drawnAngle(page, image.id), 30)
+		expect((await readHistory(page)).undo).toBe(steps.undo + 1)
+	})
+
+	test('Turning a card is one undo step', async ({ page }) => {
+		const card = await addCard(page)
+		const before = await readShape(page, card.id)
+		const steps = await readHistory(page)
+		await rotateTo(page, card.id, 45, { shift: true })
+		const turned = await readShape(page, card.id)
+		expect(turned.angle).toBe(45)
+		expect((await readHistory(page)).undo).toBe(steps.undo + 1)
+		await undo(page)
+		const undone = await readShape(page, card.id)
+		expect(undone.angle).toBeUndefined()
+		expect([undone.x, undone.y]).toEqual([before.x, before.y])
+		close(await drawnAngle(page, card.id), 0)
+		await redo(page)
+		expect((await readShape(page, card.id)).angle).toBe(45)
+		close(await drawnAngle(page, card.id), 45)
+		expect((await readHistory(page)).undo).toBe(steps.undo + 1)
+	})
+
+	test('Escape gives an image its angle back', async ({ page }) => {
+		await importImages(page, [png200x100()])
+		const image = (await images(page))[0] as Shape
+		const before = await readShape(page, image.id)
+		const steps = (await readHistory(page)).undo
+		const handle = present(await rotationHandle(page), 'rotation handle')
+		const centre = await turnedCenterOf(page, image.id)
+		await press(page, { x: handle.x, y: handle.y })
+		await moveTo(page, { x: centre.x, y: centre.y - 120 })
+		expect((await readShape(page, image.id)).angle).toBeDefined()
+		await pressEscape(page)
+		await release(page)
+		expect(await readShape(page, image.id)).toEqual(before)
+		expect((await readHistory(page)).undo).toBe(steps)
+	})
+
+	test('A double click on the handle of an image resets its angle', async ({ page }) => {
+		await importImages(page, [png200x100()])
+		const image = (await images(page))[0] as Shape
+		await rotateTo(page, image.id, 30, { shift: true })
+		const centre = await turnedCenterOf(page, image.id)
+		const steps = (await readHistory(page)).undo
+		const handle = present(await rotationHandle(page), 'rotation handle')
+		const at = await toScreen(page, { x: handle.x, y: handle.y })
+		await page.mouse.dblclick(at.x, at.y)
+		expect((await readShape(page, image.id)).angle).toBeUndefined()
+		close(await drawnAngle(page, image.id), 0)
+		const after = await turnedCenterOf(page, image.id)
+		close(after.x, centre.x)
+		close(after.y, centre.y)
+		expect((await readHistory(page)).undo).toBe(steps + 1)
+	})
+
+	test('The angle of an image and of a card survives a save and an open', async ({ page }) => {
+		const picture = new Uint8Array(png200x100().buffer)
+		const id = sha256(picture)
+		const image = turnedImage('I', { x: 300, y: 300 }, 200, 100, 30)
+		const card = { ...turnedImage('K', { x: 700, y: 300 }, 200, 214, 300), kind: 'card' }
+		const first = await openFile(
+			page,
+			buildTtufx({
+				document: {
+					shapes: [
+						{ ...image, asset: id },
+						{ ...card, asset: id },
+					],
+					assets: [{ id, mime: 'image/png', size: picture.length }],
+					stack: 1,
+				},
+				assets: { [`${id}.png`]: picture },
+			}),
+		)
+		const saved = await saveFile(first)
+		const opened = await openFile(first, saved.bytes, saved.name)
+		for (const [shape, angle] of [
+			[image, 30],
+			[card, 300],
+		] as const) {
+			const s = await readShape(opened, shape.id)
+			close(s.angle ?? 0, angle)
+			close(await drawnAngle(opened, shape.id), angle)
+			await expect(pictureOf(opened, shape.id)).toHaveAttribute('data-state', 'loaded')
+			const centre = await turnedCenterOf(opened, shape.id)
+			const was = turnedPoint(shape, { x: shape.w / 2, y: shape.h / 2 })
+			close(centre.x, was.x)
+			close(centre.y, was.y)
+		}
+	})
+
+	test('A duplicate keeps the angle of an image', async ({ page }) => {
+		const picture = new Uint8Array(png200x100().buffer)
+		const id = sha256(picture)
+		await seed(page, {
+			shapes: [{ ...turnedImage('I', { x: 400, y: 300 }, 200, 100, 30), asset: id }],
+		})
+		await seedAsset(page, 'image/png', picture)
+		await click(page, { x: 400, y: 300 })
+		expect(await selectedIds(page)).toEqual(['I'])
+		await duplicateShortcut(page)
+		const copies = (await images(page)).filter((s) => s.id !== 'I')
+		expect(copies).toHaveLength(1)
+		const copy = copies[0] as Shape
+		expect(copy.angle).toBe(30)
+		expect(copy.asset).toBe(id)
+		close(await drawnAngle(page, copy.id), 30)
+		close(await drawnAngle(page, 'I'), 30)
+		expect((await readDocument(page)).assets).toHaveLength(1)
+	})
+
+	test('A resize of a turned image keeps its ratio', async ({ page }) => {
+		await seed(page, { shapes: [turnedImage('I', { x: 500, y: 300 }, 200, 100, 45)] })
+		await click(page, { x: 500, y: 300 })
+		expect(await selectedIds(page)).toEqual(['I'])
+		const before = await readShape(page, 'I')
+		const corner = turnedPoint(before, { x: before.w, y: before.h })
+		// Along the right side of the image, in its own frame (down when upright), 40 pixels.
+		const t = 45 / (180 / Math.PI)
+		const to = { x: corner.x - 40 * Math.sin(t), y: corner.y + 40 * Math.cos(t) }
+		await drag(page, corner, to)
+		const after = await readShape(page, 'I')
+		expect(after.h).toBeGreaterThan(100)
+		close(after.w / after.h, 2)
+		close(after.x, before.x, 1)
+		close(after.y, before.y, 1)
+		expect(after.angle).toBe(45)
+	})
+
+	test('A turned image keeps its parent', async ({ page }) => {
+		const c = await viewCenter(page)
+		await seed(page, { shapes: [turf('T', c.x - 300, c.y - 200, 600, 400)] })
+		await importImages(page, [png200x100()])
+		const image = (await images(page))[0] as Shape
+		expect(image.parent).toBe('T')
+		await rotateTo(page, image.id, 60, { shift: true })
+		const turned = await readShape(page, image.id)
+		close(turned.angle ?? 0, 60)
+		// The Turf is dragged by a point of its own, away from the image.
+		await drag(page, { x: c.x - 280, y: c.y + 180 }, { x: c.x - 180, y: c.y + 180 })
+		const after = await readShape(page, image.id)
+		expect(after.parent).toBe('T')
+		close(after.angle ?? 0, 60)
+		close(after.x, turned.x + 100)
+		close(after.y, turned.y)
+	})
+
+	test('A turned card dropped on a Turf belongs to it', async ({ page }) => {
+		const c = await viewCenter(page)
+		await seed(page, { shapes: [turf('T', c.x + 300, c.y - 200, 400, 400)] })
+		const card = await addCard(page)
+		expect((await readShape(page, card.id)).parent).toBeUndefined()
+		await rotateTo(page, card.id, 30, { shift: true })
+		const centre = await turnedCenterOf(page, card.id)
+		await drag(page, centre, { x: c.x + 500, y: c.y })
+		const after = await readShape(page, card.id)
+		expect(after.parent).toBe('T')
+		close(after.angle ?? 0, 30)
 	})
 })

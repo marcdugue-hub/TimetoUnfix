@@ -7,7 +7,7 @@ The lifecycle badge: one kind of annotation shape that carries a number (the sta
 
 ### Requirement: The lifecycle badge is one kind that carries a number
 
-The system SHALL offer the lifecycle badge of the diagram (A3 to A5 in `unfix/02-lire-le-schema.md`, section 2 of `unfix/07-annotations-du-schema.md`) as **one kind of shape**, one row of the table of definitions, `lifecycleBadge`, in the family of the annotations with the Investment Horizon stars. Each badge SHALL carry a **number**, an integer of 1 or more, which the shape stores (see `document-file`) and which is not limited to 10: the number is the only thing that tells two badges apart, so the stages are not ten kinds. A badge SHALL be drawn as a dark disc with its number in white centred on it and, for the numbers 1 to 10, a small round icon touching the edge of the disc (A3); the colour of the disc and the icon follow the number (see "The look of a badge follows its number"). A badge SHALL carry no text: it cannot be opened for editing, has no label and no text box, and the font and the text colour do not apply to it. A badge SHALL cast no shadow and SHALL NOT rotate. A rule SHALL read the definition of the kind and never its key, and the table is the only place that knows the row; the table of the ten stages (number, name key, icon and colour) is data of the model and is the only place that knows them, so that an eleventh stage would be a new row of that table.
+The system SHALL offer the lifecycle badge of the diagram (A3 to A5 in `unfix/02-lire-le-schema.md`, section 2 of `unfix/07-annotations-du-schema.md`) as **one kind of shape**, one row of the table of definitions, `lifecycleBadge`, in the family of the annotations with the Investment Horizon stars. Each badge SHALL carry a **number**, an integer of 1 or more, which the shape stores (see `document-file`) and which is not limited to 10: the number is the only thing that tells two badges apart, so the stages are not ten kinds. A badge SHALL be drawn as a dark disc with its number in white centred on it and, for the numbers 1 to 10, a small round icon touching the edge of the disc (A3); the colour of the disc and the icon follow the number (see "The look of a badge follows its number"). A badge SHALL carry no text: it cannot be opened for editing, has no label and no text box, and the font and the text colour do not apply to it. A badge SHALL cast the shadow of every element under its disc and its small icon (see `shape-shadows`), its number casting none of its own, and SHALL NOT rotate. A rule SHALL read the definition of the kind and never its key, and the table is the only place that knows the row; the table of the ten stages (number, name key, icon and colour) is data of the model and is the only place that knows them, so that an eleventh stage would be a new row of that table.
 
 #### Scenario: The table holds the lifecycle badge kind
 - **WHEN** the board is opened
@@ -23,7 +23,7 @@ The system SHALL offer the lifecycle badge of the diagram (A3 to A5 in `unfix/02
 
 #### Scenario: A badge casts no shadow and does not rotate
 - **WHEN** the user creates a lifecycle badge while the shadows switch is on and selects it
-- **THEN** no shadow is drawn under it and no rotation handle is shown
+- **THEN** its disc is drawn with the shadow of every element and no rotation handle is shown (the scenario keeps its name, which the validator requires; since `image-shadow-rotation` the shape casts the shadow of every element)
 
 ### Requirement: The look of a badge follows its number
 

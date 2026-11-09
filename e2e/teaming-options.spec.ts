@@ -181,8 +181,14 @@ test.describe('The four Teaming Options are four kinds of one table', () => {
 		await seed(page, { shapes: [team('T', 'teamSteady', 400, 300)] })
 		await click(page, { x: 428, y: 314 })
 		expect(await selectedIds(page)).toEqual(['T'])
-		await expect(page.getByTestId('shape-T').locator('[data-part="surface"]')).toHaveCount(0)
-		await expect(page.getByTestId('shape-T').locator('[filter]')).toHaveCount(0)
+		// Since `image-shadow-rotation` the shape casts the shadow of every element (the name of the
+		// scenario is kept, which the validator requires).
+		const surface = page.getByTestId('shape-T').locator('[data-part="surface"]')
+		await expect(surface).toHaveCount(1)
+		await expect(surface).toHaveAttribute('filter', 'url(#shape-shadow)')
+		expect(await surface.locator('[data-part="team-circle"]').count()).toBeGreaterThan(0)
+		expect(await surface.locator('[data-part="team-dot"]').count()).toBeGreaterThan(0)
+		expect(await surface.locator('[data-part="team-arrow"]').count()).toBeGreaterThan(0)
 		await expect(rotationHandleLocator(page)).toHaveCount(0)
 	})
 })

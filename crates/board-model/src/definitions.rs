@@ -189,9 +189,9 @@ pub struct Style {
     pub linecap: Option<&'static str>,
     /// The outer line of the double outline of a Forum (V7), or `None` for a single outline.
     pub rim: Option<&'static str>,
-    /// The kind draws a surface that casts the soft shadow of `shape-shadows` when it has a
-    /// colour: the fill of the definition, or the fill of the shape for a kind with none (the
-    /// Bases). The free text draws nothing to cast a shadow with.
+    /// The kind casts the one soft shadow of `shape-shadows` under the body it draws, with no
+    /// condition on a fill: every row of the table sets it since `image-shadow-rotation`. A kind
+    /// that draws no body (a later connector, a presentation frame) sets it false.
     pub shadow: bool,
 }
 
@@ -967,7 +967,7 @@ const fn star(
         layer: 80,
         legacy_layer: 80,
         default_size: Size { w: 28.0, h: 28.0 },
-        // It draws its own fill and outline; no shadow (the star is a small mark, not a surface).
+        // It draws its own fill and outline, and casts the shadow of every element.
         style: Style {
             fill: Some(fill),
             fill_source: FillSource::Kind,
@@ -976,7 +976,7 @@ const fn star(
             dash: None,
             linecap: None,
             rim: None,
-            shadow: false,
+            shadow: true,
         },
         icon: None,
         text: None,
@@ -1000,8 +1000,8 @@ const fn star(
 
 /// A Teaming Option stamp: a white circle with black dots and an arrow on each side, drawn from the
 /// two axes of the cards 111 to 114 (teaming-options, design D1 and D2). It has the role of a star:
-/// contained, contains nothing, hit on its box, left out of the footprint, with no text, no shadow
-/// and no rotation. The box keeps two to one and stops at 32 by 16 (design D3). Only the Steady
+/// contained, contains nothing, hit on its box, left out of the footprint, with no text and no
+/// rotation; it casts the shadow of every element. The box keeps two to one and stops at 32 by 16 (design D3). Only the Steady
 /// Team has a tile.
 const fn team(
     key: &'static str,
@@ -1034,7 +1034,7 @@ const fn team(
             dash: None,
             linecap: None,
             rim: None,
-            shadow: false,
+            shadow: true,
         },
         icon: None,
         text: None,
@@ -1058,7 +1058,7 @@ const fn team(
 
 /// The lifecycle badge: a dark disc with a number and, for the first ten stages, a small round
 /// icon (A3 to A5, `unfix/02-lire-le-schema.md`). Contained, contains nothing, hit on its box, left
-/// out of the footprint, square like a star, with no text, no shadow and no rotation. The colour
+/// out of the footprint, square like a star, with no text and no rotation (it casts the shadow). The colour
 /// and the icon come from the stage table and the number of the shape, so the row has no fill.
 /// The size and the minimum are the star's (lifecycle-badges, design D1 and D9).
 const LIFECYCLE_BADGE: ShapeDef = ShapeDef {
@@ -1080,7 +1080,7 @@ const LIFECYCLE_BADGE: ShapeDef = ShapeDef {
         dash: None,
         linecap: None,
         rim: None,
-        shadow: false,
+        shadow: true,
     },
     icon: None,
     text: None,
@@ -1379,8 +1379,9 @@ pub const DEFINITIONS: &[ShapeDef] = &[
     team("teamLiquid", "kind.teamLiquid", true, false, false),
     // The image (image-import, design D1): a picture of the user stored as an asset. Not an unFIX
     // symbol, so its numbers are editor choices. Contained, contains nothing, hit on its box, left
-    // out of the footprint of a Base, with no text, no pictogram, no shadow and no rotation. It is
-    // a free element: the rank of the free stack puts it above every unFIX element, and its place
+    // out of the footprint of a Base, with no text and no pictogram; it casts the shadow of every
+    // element, the shadow of its picture, and it turns like a Post-it about its centre
+    // (image-shadow-rotation, design D4). It is a free element: the rank of the free stack puts it above every unFIX element, and its place
     // among the free elements is the user's (stacking-order, design D1; it was 90 before). Hidden
     // from the palette: the Import image button and a drop create it. Its box keeps the ratio of
     // its picture and stops at 24 on the shorter side.
@@ -1403,7 +1404,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
             dash: None,
             linecap: None,
             rim: None,
-            shadow: false,
+            shadow: true,
         },
         icon: None,
         text: None,
@@ -1415,7 +1416,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         }),
         avatar: None,
         marker: None,
-        rotatable: false,
+        rotatable: true,
         letter: None,
         numbered: false,
         legend_heading: None,
@@ -1454,7 +1455,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
             dash: None,
             linecap: None,
             rim: None,
-            shadow: false,
+            shadow: true,
         },
         icon: None,
         text: None,
@@ -1466,7 +1467,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         }),
         avatar: None,
         marker: None,
-        rotatable: false,
+        rotatable: true,
         letter: None,
         numbered: false,
         legend_heading: None,
@@ -1545,8 +1546,8 @@ pub const DEFINITIONS: &[ShapeDef] = &[
     // The legend (legend, design D1): a free shape of automatic size that lists the symbols of the
     // document. Not an unFIX symbol: the norm gives no legend, so its look and its numbers are
     // editor choices (design D12). A free element like the Post-it, in the Note family, hidden from the
-    // palette (a button of the Notes group inserts it), with no text, no pictogram, no shadow, no
-    // resize and no rotation.
+    // palette (a button of the Notes group inserts it), with no text, no pictogram, no resize and no
+    // rotation; it casts the shadow of every element under its card.
     ShapeDef {
         key: "legend",
         name_key: "kind.legend",
@@ -1566,7 +1567,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
             dash: None,
             linecap: None,
             rim: None,
-            shadow: false,
+            shadow: true,
         },
         icon: None,
         text: None,
@@ -1603,8 +1604,8 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         layer: FREE_LAYER,
         legacy_layer: 110,
         default_size: Size { w: 200.0, h: 20.8 },
-        // No surface: the stroke width is the one of the selection outline. Nothing casts a
-        // shadow either: the text is its letters alone. A fill given by hand is kept and never
+        // No surface: the stroke width is the one of the selection outline. Its glyphs cast the
+        // shadow of every element: the text is its letters alone. A fill given by hand is kept and never
         // drawn (postit-colors, design D2).
         style: Style {
             fill: None,
@@ -1614,7 +1615,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
             dash: None,
             linecap: None,
             rim: None,
-            shadow: false,
+            shadow: true,
         },
         icon: None,
         text: Some(TextSpec {
@@ -1830,7 +1831,7 @@ mod tests {
             assert_eq!(d.style.fill, Some(fill), "{key}");
             assert_eq!(d.style.fill_source, FillSource::Kind, "{key}");
             assert_eq!(d.style.stroke, "#000", "{key}");
-            assert!(!d.style.shadow, "{key} casts no shadow");
+            assert!(d.style.shadow, "{key} casts the shadow of every element");
             assert_eq!(d.primitive, Primitive::Star8, "{key}");
             assert_eq!(d.layer, 80, "{key}");
             assert_eq!(d.default_size, Size { w: 28.0, h: 28.0 }, "{key}");
@@ -1985,7 +1986,7 @@ mod tests {
             );
             assert_eq!(d.style.fill, Some("#fff"), "{key}");
             assert_eq!(d.style.stroke, "#000", "{key}");
-            assert!(!d.style.shadow, "{key} casts no shadow");
+            assert!(d.style.shadow, "{key} casts the shadow of every element");
             assert_eq!(d.text, None, "{key} carries no text");
             assert_eq!(d.icon, None, "{key}");
             assert_eq!(d.avatar, None, "{key}");
@@ -2049,7 +2050,7 @@ mod tests {
         assert_eq!(d.avatar, None);
         assert_eq!(d.marker, None);
         assert_eq!(d.letter, None);
-        assert!(!d.style.shadow, "a badge casts no shadow");
+        assert!(d.style.shadow, "a badge casts the shadow of every element");
         assert!(!d.rotatable);
         assert!(d.numbered);
     }
@@ -2061,20 +2062,25 @@ mod tests {
         }
     }
 
+    /// Spec `shape-definitions`, "Every kind has a definition › Only four definitions rotate"
+    /// (the requirement of `rotation` was "Only a Post-it and a free text rotate"; since
+    /// `image-shadow-rotation` the image and the card rotate too).
     #[test]
-    fn only_the_post_it_and_the_free_text_rotate() {
+    fn only_four_definitions_rotate() {
         // The norm carries meaning in orientation (V6, `unfix/02-lire-le-schema.md`): a Base, a
-        // Turf, a Crew, a Forum and an avatar never turn. The two note kinds of the editor do.
+        // Turf, a Crew, a Forum and an avatar never turn. The two note kinds of the editor, the
+        // image and the card do.
         for d in DEFINITIONS {
             assert_eq!(
                 d.rotatable,
-                matches!(d.key, "postIt" | "text"),
+                matches!(d.key, "postIt" | "text" | "image" | "card"),
                 "{} rotates or not",
                 d.key
             );
         }
-        assert!(get("postIt").rotatable);
-        assert!(get("text").rotatable);
+        for key in ["postIt", "text", "image", "card"] {
+            assert!(get(key).rotatable, "{key}");
+        }
         // The four other Note and Person rows keep it false too.
         for key in [
             "turf",
@@ -3017,24 +3023,38 @@ mod tests {
 
     #[test]
     fn the_shadow_is_a_part_of_the_drawn_kinds() {
-        // Every kind that draws a filled surface casts the soft shadow of `shape-shadows`: the
-        // seven Crews, the ten Forums, the Turf, the Post-it and the avatar disc. The four Bases
-        // draw one too, but only when the shape carries a fill: the surface colour decides, and a
-        // Base has no fill of its own (V1). The free text has no surface and never casts one.
-        for d in DEFINITIONS {
-            // The free text has no surface, a star is a small mark that casts none, the legend
-            // is chrome and not a symbol of the diagram (legend, design D12), and an image is a
-            // picture that casts none (image-import, design D1).
-            let expected = d.key != "text"
-                && d.layout.is_none()
-                && d.image.is_none()
-                && !matches!(d.family, Family::Annotation | Family::Teaming);
-            assert_eq!(d.style.shadow, expected, "{}", d.key);
-        }
-        for key in ["crewGovernance", "forumMarket", "turf", "postIt", "avatar"] {
+        // Every kind casts the one soft shadow of `shape-shadows` since `image-shadow-rotation`
+        // (owner decision of 2026-11-04, issue #140): the Bases whatever their fill, the free
+        // text by its glyphs, the stars, the badge, the team stamps, the legend, the image and
+        // the card included.
+        for key in [
+            "crewGovernance",
+            "forumMarket",
+            "turf",
+            "postIt",
+            "avatar",
+            "base",
+            "text",
+            "starMaintenance",
+            "lifecycleBadge",
+            "teamSteady",
+            "legend",
+            "image",
+            "card",
+        ] {
             assert!(get(key).style.shadow, "{key}");
         }
-        assert!(!get("text").style.shadow);
+    }
+
+    /// Spec `shape-definitions`, "Every kind has a definition › Every definition casts the
+    /// shadow": every row says that its kind casts the shadow, with no condition on a fill (the
+    /// scene reads the flag alone). The spec still says 44 rows; the table holds 45 since the
+    /// robot avatar (see `the_table_holds_every_kind`).
+    #[test]
+    fn every_definition_casts_the_shadow() {
+        for d in DEFINITIONS {
+            assert!(d.style.shadow, "{} casts the shadow", d.key);
+        }
     }
 
     #[test]
@@ -3097,7 +3117,7 @@ mod tests {
         assert!(!legend.in_palette && !legend.legacy);
         assert!(legend.text.is_none() && legend.resize.is_none() && legend.icon.is_none());
         assert!(!legend.rotatable);
-        assert!(!legend.style.shadow);
+        assert!(legend.style.shadow);
         assert_eq!(legend.default_size, Size { w: 300.0, h: 84.0 });
     }
 
@@ -3211,7 +3231,7 @@ mod tests {
         assert_eq!(card.role.hit, HitArea::Surface);
         assert!(!card.role.footprint && !card.role.peer);
         assert!(card.text.is_none() && card.icon.is_none() && card.avatar.is_none());
-        assert!(!card.style.shadow && !card.rotatable);
+        assert!(card.style.shadow && card.rotatable);
         assert!(!card.in_palette && !card.legacy);
         assert!(card.legend_heading.is_none() && card.layout.is_none() && !card.unique);
         assert_eq!(card.family, Family::Note);
@@ -3228,7 +3248,7 @@ mod tests {
         assert_eq!(image.role.hit, HitArea::Surface);
         assert!(!image.role.footprint && !image.role.peer);
         assert!(image.text.is_none() && image.icon.is_none() && image.avatar.is_none());
-        assert!(!image.style.shadow && !image.rotatable);
+        assert!(image.style.shadow && image.rotatable);
         assert!(!image.in_palette && !image.legacy);
         assert!(image.legend_heading.is_none() && image.layout.is_none() && !image.unique);
         assert_eq!(image.family, Family::Note);

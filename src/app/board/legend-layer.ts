@@ -114,14 +114,22 @@ function miniature(row: LegendRow, input: LegendInput): SVGElement[] {
 	return [group]
 }
 
+/** The drawing of a legend: its card, the body that casts the shadow, and the rest on top of it. */
+export interface LegendDrawing {
+	card: SVGElement[]
+	rest: SVGElement[]
+}
+
 /**
  * The drawing of a legend in its box (spec `legend`, design D7): a white card with a thin grey
  * border, the header, then one line per row — the miniature and the name — or the line of the
  * empty legend. Each part carries a `data-part`, and a row its key, so that a test reads the
  * drawing and never a pixel. The names are cut at the edge of the card by a clip path and never
- * widen it. It draws no pictogram, no disc and no shadow of its own.
+ * widen it. It draws no pictogram and no disc. The card is returned apart, so that the scene casts
+ * the shadow of the card alone and the miniatures and the names cast none of their own (change
+ * `image-shadow-rotation`, design D2).
  */
-export function legendLayer(input: LegendInput): SVGElement[] {
+export function legendLayer(input: LegendInput): LegendDrawing {
 	const { id, def, layout, rows, w, h, tr } = input
 	const geometry = legendGeometry(layout, rows.length)
 	const card = figure(def, w, h, false)
@@ -137,12 +145,12 @@ export function legendLayer(input: LegendInput): SVGElement[] {
 	)
 	clip.setAttribute('data-part', 'legend-clip')
 	const header = text(tr(def.nameKey as Key), geometry.header, HEADER_SIZE, 700, 'legend-header')
-	const nodes: SVGElement[] = [...card, clip, header]
+	const nodes: SVGElement[] = [clip, header]
 	if (rows.length === 0) {
 		const empty = text(tr('legend.empty'), geometry.empty, NAME_SIZE, 400, 'legend-empty')
 		empty.setAttribute('clip-path', `url(#${clipId})`)
 		nodes.push(empty)
-		return nodes
+		return { card, rest: nodes }
 	}
 	rows.forEach((row, i) => {
 		const place = geometry.rows[i]
@@ -158,5 +166,5 @@ export function legendLayer(input: LegendInput): SVGElement[] {
 		line.append(cell, name)
 		nodes.push(line)
 	})
-	return nodes
+	return { card, rest: nodes }
 }

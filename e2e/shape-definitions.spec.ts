@@ -40,6 +40,20 @@ test.describe('Every kind has a definition', () => {
 		await openEditor(page)
 	})
 
+	test('Every definition casts the shadow', async ({ page }) => {
+		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
+		expect(kinds.length).toBeGreaterThan(0)
+		expect(kinds.filter((d) => !d.style.shadow).map((d) => d.key)).toEqual([])
+	})
+
+	test('Only four definitions rotate', async ({ page }) => {
+		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
+		expect(kinds.filter((d) => d.rotatable).map((d) => d.key)).toEqual(
+			expect.arrayContaining(['postIt', 'text', 'image', 'card']),
+		)
+		expect(kinds.filter((d) => d.rotatable)).toHaveLength(4)
+	})
+
 	test('The table holds 32 kinds', async ({ page }) => {
 		// The name of the scenario is historic: the table holds 45 kinds since the robot avatar.
 		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
@@ -962,8 +976,11 @@ test.describe('Every kind has a definition (cards)', () => {
 		const at = await toScreen(page, { x: card.x + 100, y: card.y + 100 })
 		await page.mouse.dblclick(at.x, at.y)
 		expect(await editingId(page)).toBeNull()
-		await expect(page.locator(`[data-shape-id="${card.id}"] [data-part="surface"]`)).toHaveCount(0)
-		await expect(page.locator(`[data-shape-id="${card.id}"] [filter]`)).toHaveCount(0)
-		await expect(page.getByTestId('rotate-handle')).toHaveCount(0)
+		// Since `image-shadow-rotation` the card casts the shadow of every element and rotates (the
+		// name of the scenario is kept, which the validator requires).
+		await expect(
+			page.locator(`[data-shape-id="${card.id}"] [data-part="surface"][filter]`),
+		).toHaveCount(1)
+		await expect(page.getByTestId('rotate-handle')).toHaveCount(1)
 	})
 })

@@ -134,8 +134,9 @@ export function figure(
 		return teamLayer(w, h, dashed, longArrows, def.style.fill ?? '#ffffff', def.style.stroke)
 	}
 	// A kind with no surface (no fill, no outline, no rim) draws no figure: only its text is
-	// visible, and the selection outline while it is selected (free-text, design D5). Read from
-	// the style, not from the key, so the palette tile can show it too.
+	// visible, and the selection outline while it is selected (free-text, design D5); its text is
+	// then the body that casts its shadow (`shadow.ts`, `bodyOf`). Read from the style, not from
+	// the key, so the palette tile can show it too.
 	if (style.fill === undefined && style.stroke === 'none' && !style.rim) return []
 	// The fill of the shape replaces the pair of the kind, and its border follows the fill. A fill
 	// the tone cannot be computed from keeps the border of the kind (design D4).
