@@ -10,7 +10,9 @@ pub mod image;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Cursor, Read, Write};
 
-use board_model::{AssetRef, Document, ExportSettings, Meta, Page, Settings, definition};
+use board_model::{
+    AssetRef, Document, ExportSettings, Meta, Page, STACK_FORMAT, Settings, definition,
+};
 use serde::Serialize;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -105,6 +107,10 @@ struct FileDocument<'a> {
     language: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     export: Option<&'a ExportSettings>,
+    /// The marker of a file whose order is the order of a free stack (`stacking-order`, design
+    /// D9): every save writes the value of this version, whatever the document held, last so that
+    /// the other fields keep their bytes.
+    stack: u32,
 }
 
 impl<'a> FileDocument<'a> {
@@ -117,6 +123,7 @@ impl<'a> FileDocument<'a> {
             description: document.description.as_deref(),
             language: document.language.as_deref(),
             export: document.export.as_ref(),
+            stack: STACK_FORMAT,
         }
     }
 }
