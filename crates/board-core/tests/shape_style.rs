@@ -212,3 +212,97 @@ fn a_negative_width_or_radius_is_ignored() {
     assert_eq!(*get(&e, "R"), rect());
     assert_eq!(e.undo_count(), steps);
 }
+
+// ------------------------------------------------------------------ the preview of the slider
+//
+// Spec `shapes`, "The corner radius of a rectangle is set with a slider" (design D3): a drag of the
+// slider is one undo step whatever the number of values it passes through.
+
+/// Sends a value of the slider while it is dragged.
+fn preview(e: &mut Editor, radius: f64) -> board_core::Delta {
+    e.handle(Input::SetShapeStyle {
+        change: StyleChange::Radius(radius),
+        preview: true,
+        t: 0.0,
+    })
+}
+
+/// The corner radius of a rectangle is set with a slider › Dragging the slider rounds the corners
+/// live: a preview draws the radius with no step.
+#[test]
+fn a_preview_draws_the_radius_with_no_step() {
+    let mut e = editor(vec![rect()]);
+    click(&mut e, 480.0, 150.0);
+    let steps = e.undo_count();
+    let delta = preview(&mut e, 12.0);
+    assert_eq!(get(&e, "R").radius, Some(12.0));
+    let drawn = delta
+        .changed
+        .iter()
+        .find(|s| s.id.0 == "R")
+        .expect("R redrawn");
+    assert_eq!(drawn.radius, Some(12.0));
+    assert_eq!(e.undo_count(), steps, "a preview is no step");
+}
+
+/// The corner radius of a rectangle is set with a slider › A drag of the slider is one undo step:
+/// the commit after previews is one step from the state before the first preview.
+#[test]
+fn the_commit_after_previews_is_one_undo_step() {
+    let mut e = editor(vec![rect()]);
+    click(&mut e, 480.0, 150.0);
+    let steps = e.undo_count();
+    for r in [8.0, 12.0, 20.0] {
+        preview(&mut e, r);
+    }
+    style(&mut e, StyleChange::Radius(20.0));
+    assert_eq!(get(&e, "R").radius, Some(20.0));
+    assert_eq!(e.undo_count(), steps + 1, "one step for the drag");
+    undo(&mut e);
+    assert_eq!(get(&e, "R").radius, None, "the default 4 again");
+    redo(&mut e);
+    assert_eq!(get(&e, "R").radius, Some(20.0));
+}
+
+/// The corner radius of a rectangle is set with a slider › another input finalises a pending
+/// preview as one step (design D3).
+#[test]
+fn another_input_finalises_a_pending_preview() {
+    let mut e = editor(vec![rect()]);
+    click(&mut e, 480.0, 150.0);
+    let steps = e.undo_count();
+    preview(&mut e, 12.0);
+    assert_eq!(
+        e.undo_count(),
+        steps,
+        "no step while the preview is pending"
+    );
+    click(&mut e, 1000.0, 1000.0);
+    assert_eq!(
+        e.undo_count(),
+        steps + 1,
+        "the preview is recorded before the click"
+    );
+    assert!(sel(&e).is_empty());
+    undo(&mut e);
+    assert_eq!(get(&e, "R").radius, None);
+    // The preview is closed: a later commit is a step of its own.
+    click(&mut e, 500.0, 170.0);
+    style(&mut e, StyleChange::Radius(6.0));
+    undo(&mut e);
+    assert_eq!(get(&e, "R").radius, None);
+}
+
+/// The corner radius of a rectangle is set with a slider › a commit back to the value before the
+/// previews adds no step.
+#[test]
+fn a_commit_back_to_the_value_before_the_previews_adds_no_step() {
+    let mut e = editor(vec![rect()]);
+    click(&mut e, 480.0, 150.0);
+    let steps = e.undo_count();
+    preview(&mut e, 8.0);
+    preview(&mut e, 12.0);
+    style(&mut e, StyleChange::Radius(4.0));
+    assert_eq!(get(&e, "R").radius, None);
+    assert_eq!(e.undo_count(), steps);
+}
