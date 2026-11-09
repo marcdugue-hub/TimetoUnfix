@@ -923,17 +923,31 @@ test.describe('The style bar applies to every free shape of the selection', () =
 	test('Mixed values press no entry', async ({ page }) => {
 		await seed(page, {
 			shapes: [
-				free('O', 'shapeOval', 100, 300, 160, 100, { strokeWidth: 1.5 }),
-				free('T', 'shapeTriangle', 700, 300, 120, 104, { strokeWidth: 5 }),
+				free('O', 'shapeOval', 100, 300, 160, 100, {
+					strokeWidth: 1.5,
+					stroke: '#bf3a39',
+					fill: '#d6edfe',
+				}),
+				free('T', 'shapeTriangle', 700, 300, 120, 104, { strokeWidth: 5, dash: 'dotted' }),
 			],
 		})
 		await click(page, { x: 180, y: 350 })
 		await click(page, { x: 760, y: 370 }, { shift: true })
-		await page.getByTestId('shape-thickness').click()
-		const palette = page.getByTestId('thickness-palette')
-		await expect(palette).toBeVisible()
-		expect(await entries(palette)).toHaveLength(3)
-		expect(await pressedEntries(palette)).toEqual([])
+		// A colour button shows the colour of the first selected shape.
+		await expect(page.getByTestId('shape-stroke')).toHaveAttribute('data-color', '#bf3a39')
+		await expect(page.getByTestId('shape-fill')).toHaveAttribute('data-color', '#d6edfe')
+		for (const [trigger, palette] of [
+			['shape-thickness', 'thickness-palette'],
+			['shape-stroke', 'color-palette'],
+			['shape-fill', 'color-palette'],
+			['shape-dash', 'dash-palette'],
+		] as const) {
+			await page.getByTestId(trigger).click()
+			await expect(page.getByTestId(palette)).toBeVisible()
+			expect((await entries(page.getByTestId(palette))).length, trigger).toBeGreaterThan(2)
+			expect(await pressedEntries(page.getByTestId(palette)), trigger).toEqual([])
+			await page.keyboard.press('Escape')
+		}
 	})
 
 	test('One undo gives every shape its own style back', async ({ page }) => {
