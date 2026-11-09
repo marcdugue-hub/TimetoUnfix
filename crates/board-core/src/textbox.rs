@@ -54,12 +54,24 @@ fn area_of(shape: &Shape) -> Rect {
     };
     match spec.placement {
         TextPlacement::Inside => {
+            // The shares of the box first (the rectangle inscribed in a free shape, shapes-core
+            // design D7), then the fixed insets of the kind.
+            let s = spec.area_share.unwrap_or(board_model::Insets {
+                top: 0.0,
+                right: 0.0,
+                bottom: 0.0,
+                left: 0.0,
+            });
             let a = spec.area;
+            let left = shape.w * s.left + a.left;
+            let top = shape.h * s.top + a.top;
+            let right = shape.w * s.right + a.right;
+            let bottom = shape.h * s.bottom + a.bottom;
             Rect {
-                x: a.left,
-                y: a.top,
-                w: (shape.w - a.left - a.right).max(0.0),
-                h: (shape.h - a.top - a.bottom).max(0.0),
+                x: left,
+                y: top,
+                w: (shape.w - left - right).max(0.0),
+                h: (shape.h - top - bottom).max(0.0),
             }
         }
         TextPlacement::Below { gap, width } => Rect {

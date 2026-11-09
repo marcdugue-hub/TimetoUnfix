@@ -34,6 +34,12 @@ export function textArea(spec: TextSpec, w: number, h: number, box?: StoredBox):
 		const { gap, width } = spec.placement
 		return { x: (w - width) / 2, y: h + gap, w: width, h: spec.lineHeight * spec.maxFont }
 	}
-	const { top, right, bottom, left } = spec.area
+	// The shares of the box first (the rectangle inscribed in a free shape, shapes-core design
+	// D7), then the fixed insets of the kind, as the core computes it.
+	const share = spec.areaShare ?? { top: 0, right: 0, bottom: 0, left: 0 }
+	const left = w * share.left + spec.area.left
+	const top = h * share.top + spec.area.top
+	const right = w * share.right + spec.area.right
+	const bottom = h * share.bottom + spec.area.bottom
 	return { x: left, y: top, w: Math.max(0, w - left - right), h: Math.max(0, h - top - bottom) }
 }
