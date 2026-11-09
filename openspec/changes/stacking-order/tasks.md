@@ -27,8 +27,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 4. The right click in the core (stacking-order, context menu; board-core)
 
-- [ ] 4.1 Write the failing Rust tests in `crates/board-core/tests/stacking.rs`: `a_context_press_on_the_selection_keeps_it_and_asks_for_the_menu`, `a_context_press_on_an_unselected_shape_selects_it_like_a_click`, `a_context_press_inside_a_multi_selection_keeps_it`, `a_context_press_on_a_member_of_a_group_keeps_the_selected_group`, `a_context_press_on_an_empty_place_changes_nothing_and_asks_for_no_menu`, `a_context_press_while_a_text_is_open_asks_for_no_menu`, `a_context_press_adds_no_history_entry`. Add `Input::ContextPress { x, y, t }` (ignored) and `Delta.context_menu: bool` (always `false`) as stubs. Run `cargo test -p board-core --test stacking context_press`; expected failure: `context_menu` is `false` and the selection unchanged (assertions).
-- [ ] 4.2 Implement design D5 in the editor (the hit test and the unit of a plain click, the transient flag reset at every delta). Verify `npm run test:core`.
+- [x] 4.1 Write the failing Rust tests in `crates/board-core/tests/stacking.rs`: `a_context_press_on_the_selection_keeps_it_and_asks_for_the_menu`, `a_context_press_on_an_unselected_shape_selects_it_like_a_click`, `a_context_press_inside_a_multi_selection_keeps_it`, `a_context_press_on_a_member_of_a_group_keeps_the_selected_group`, `a_context_press_on_an_empty_place_changes_nothing_and_asks_for_no_menu`, `a_context_press_while_a_text_is_open_asks_for_no_menu`, `a_context_press_adds_no_history_entry`. Add `Input::ContextPress { x, y, t }` (ignored) and `Delta.context_menu: bool` (always `false`) as stubs. Run `cargo test -p board-core --test stacking context_press`; expected failure: `context_menu` is `false` and the selection unchanged (assertions).
+- [x] 4.2 Implement design D5 in the editor (the hit test and the unit of a plain click, the transient flag reset at every delta). Verify `npm run test:core`.
 
 ## 5. The context menu (stacking-order: the menu, its disabled items, its language; undo-redo; desktop-shell)
 

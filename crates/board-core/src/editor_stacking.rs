@@ -4,6 +4,7 @@
 use board_model::ShapeId;
 
 use super::{Editor, Gesture};
+use crate::geometry::Pt;
 use crate::history::{Entry, Op};
 use crate::input::StackCommand;
 use crate::stacking::{StackCommands, available, free_start, plan};
@@ -33,6 +34,23 @@ impl Editor {
         }
         self.history.record(Entry { ops });
         self.order_dirty = true;
+    }
+
+    /// A right click at a screen point (design D5): the shape a click there would hit, and the
+    /// unit a click would select unless the selection already holds that shape; the delta then
+    /// asks for the context menu. An empty place changes nothing. Ignored during a gesture.
+    pub(super) fn context_press(&mut self, screen: Pt) {
+        if !matches!(self.gesture, Gesture::Idle) || self.editing.is_some() {
+            return;
+        }
+        let Some(id) = self.hit(self.screen_to_doc(screen)) else {
+            return;
+        };
+        if !self.selection.contains(&id) {
+            self.text_box = None;
+            self.selection = self.unit_selection(&id);
+        }
+        self.context_menu = true;
     }
 
     /// Moves the shapes of `order` one at a time so that they follow one another from `start`,

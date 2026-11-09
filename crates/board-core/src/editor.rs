@@ -246,6 +246,9 @@ pub struct Editor {
     /// The camera and the selection each page had when it was left, by page (spec `pages`, design
     /// D4). Session state: never in the document, never saved, dropped at a seed and an open.
     views: BTreeMap<board_model::PageId, pages_edit::PageView>,
+    /// A right click hit a shape since the last delta (`stacking-order`, design D5): the page
+    /// opens the context menu. Session view, never a record.
+    context_menu: bool,
 }
 
 pub(crate) fn shape_polygon(s: &Shape) -> Poly {
@@ -511,6 +514,7 @@ impl Editor {
                     | Input::GroupUnits { .. }
                     | Input::UngroupUnits { .. }
                     | Input::Arrange { .. }
+                    | Input::ContextPress { .. }
                     | Input::SwitchPage { .. }
                     | Input::CreatePage { .. }
                     | Input::RenamePage { .. }
@@ -676,7 +680,7 @@ impl Editor {
             Input::DeletePage { id, .. } => self.delete_page(&id),
             Input::DuplicatePage { id, name, .. } => self.duplicate_page(&id, name.as_deref()),
             Input::Arrange { command, .. } => self.arrange(command),
-            Input::ContextPress { .. } => {}
+            Input::ContextPress { x, y, .. } => self.context_press(pt(x, y)),
             Input::PointerDown { .. } | Input::PointerUp { .. } | Input::KeyUp { .. } => {}
         }
         let delta = self.take_delta();
@@ -899,7 +903,7 @@ impl Editor {
             base_marker: self.base_marker_command(),
             pages: self.page_infos(),
             page: self.current_page_id().0,
-            context_menu: false,
+            context_menu: std::mem::take(&mut self.context_menu),
         }
     }
 
