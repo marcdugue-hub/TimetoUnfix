@@ -40,6 +40,7 @@ export interface ShapeStyle {
 	strokeWidth?: number
 	dash?: 'solid' | 'dashed' | 'dotted'
 	radius?: number
+	noFill?: boolean
 }
 
 /** The SVG dash pattern of a dash style for an outline `width` wide, or none for a solid line. */
@@ -60,6 +61,8 @@ export function freeShapeAttributes(
 	def: ShapeDef,
 	fill: string | undefined,
 	style: ShapeStyle,
+	_w: number,
+	_h: number,
 ): Record<string, string | number> {
 	const width = style.strokeWidth ?? def.style.strokeWidth
 	const attrs: Record<string, string | number> = {

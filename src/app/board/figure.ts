@@ -150,7 +150,7 @@ export function figure(
 	// A free shape: its own stroke, width, dash, fill and corner radius over the defaults of its
 	// kind, and no darker border from its fill (spec `shapes`, design D4).
 	if (def.draw) {
-		const attrs = freeShapeAttributes(def, fill, shapeStyle)
+		const attrs = freeShapeAttributes(def, fill, shapeStyle, w, h)
 		const body = primitive(def, w, h, {
 			...attrs,
 			'vector-effect': 'non-scaling-stroke',
