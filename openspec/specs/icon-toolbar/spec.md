@@ -63,19 +63,19 @@ The system SHALL show every command of the top bar as an icon button — the sev
 
 ### Requirement: The palette is a side panel of tiles grouped by family
 
-The system SHALL show the palette as a panel along the left edge of the board, below the top bar, with one tile per kind that the palette shows (28 shape tiles) and, as the norm says for the kit, no text on it, and with three buttons after them in the Facilitation tools group, one that inserts the legend, one that opens the cards dialog and one that opens the image chooser. The shape tiles SHALL be grouped in this order, with a visible separation between the groups: **Base and Turf** (one Base tile, which creates a Strongly Aligned Base, then one Turf tile, which creates a Team of Teams Turf), **Crews** (seven), **Forums** (ten), **Avatars** (four), **Annotations** (three: the Maintenance star, see `investment-stars`, then the lifecycle badge, see `lifecycle-badges`, then the Steady Team, see `teaming-options`, and nothing else) and **Facilitation tools** (two tiles, the Post-it then the Text, and then the Legend button, the Cards button and the Import image button, in that order, which are commands and not tiles, see `legend`, `unfix-cards` and `image-import`). The palette SHALL hold these six groups and no other control than the Legend button, the Cards button and the Import image button of the Facilitation tools group: the laser pointer is a page mode and has no tile (see "The cluster holds the laser toggle" in `zoom-controls`). The order of the groups, the families each one draws and the buttons it holds SHALL come from one ordered list of groups, so that a group added by a later change joins the list as one entry. Within a group the tiles SHALL follow the order of the layer ranks of the definitions, then the order of the table. The shape tiles SHALL be laid out on two columns, and the Legend button SHALL sit in the same grid, right after the Text tile, the Cards button right after the Legend button and the Import image button right after the Cards button, each with the same size as a tile. The panel SHALL start below the whole top bar — below the wrapped Display group too — SHALL scroll vertically when the window is too short to show it all, and SHALL NOT cover the formatting toolbar of a text. Pressing a shape tile SHALL arm the creation tool of its kind and mark the tile as pressed, with the same rules as before (one tool at a time, a click creates, Escape disarms, a pressed tile disarms: see `shape-lifecycle`). The three other Base types, the three other Turf types and the old `turf` kind SHALL NOT have a tile: they are reached from the toolbar of their shape (see `base-toolbar` and `shape-toolbar`).
+The system SHALL show the palette as a panel along the left edge of the board, below the top bar, with one tile per kind that the palette shows (32 shape tiles) and, as the norm says for the kit, no text on it, and with three buttons after them in the Facilitation tools group, one that inserts the legend, one that opens the cards dialog and one that opens the image chooser. The shape tiles SHALL be grouped in this order, with a visible separation between the groups: **Base and Turf** (one Base tile, which creates a Strongly Aligned Base, then one Turf tile, which creates a Team of Teams Turf), **Crews** (seven), **Forums** (ten), **Avatars** (four), **Annotations** (three: the Maintenance star, see `investment-stars`, then the lifecycle badge, see `lifecycle-badges`, then the Steady Team, see `teaming-options`, and nothing else) **Facilitation tools** (two tiles, the Post-it then the Text, and then the Legend button, the Cards button and the Import image button, in that order, which are commands and not tiles, see `legend`, `unfix-cards` and `image-import`) and **Shapes** (four tiles: the oval, the rectangle, the diamond and the triangle, in that order, and no button, see `shapes`). The palette SHALL hold these seven groups and no other control than the Legend button, the Cards button and the Import image button of the Facilitation tools group: the laser pointer is a page mode and has no tile (see "The cluster holds the laser toggle" in `zoom-controls`). The order of the groups, the families each one draws and the buttons it holds SHALL come from one ordered list of groups, so that a group added by a later change joins the list as one entry. Within a group the tiles SHALL follow the order of the layer ranks of the definitions, then the order of the table. The tiles of the Shapes group SHALL arm their tool like every tile; a click on the canvas then creates the shape at its default size and a drag draws it (see `shapes`). The shape tiles SHALL be laid out on two columns, and the Legend button SHALL sit in the same grid, right after the Text tile, the Cards button right after the Legend button and the Import image button right after the Cards button, each with the same size as a tile. The panel SHALL start below the whole top bar — below the wrapped Display group too — SHALL scroll vertically when the window is too short to show it all, and SHALL NOT cover the formatting toolbar of a text. Pressing a shape tile SHALL arm the creation tool of its kind and mark the tile as pressed, with the same rules as before (one tool at a time, a click creates, Escape disarms, a pressed tile disarms: see `shape-lifecycle`). The three other Base types, the three other Turf types and the old `turf` kind SHALL NOT have a tile: they are reached from the toolbar of their shape (see `base-toolbar` and `shape-toolbar`).
 
 #### Scenario: The palette lists every kind in groups
 - **WHEN** the board is opened
-- **THEN** the palette shows 28 shape tiles, in the order Base and Turf (one Base then one Turf), Crew (7), Forum (10), Avatar (4), Annotation (3: the Maintenance star, then the lifecycle badge, then the Steady Team) and Facilitation tools (2: the Post-it then the Text), and no other tile, the Legend button right after the Text tile, the Cards button right after the Legend button and the Import image button right after the Cards button
+- **THEN** the palette shows 32 shape tiles, in the order Base and Turf (one Base then one Turf), Crew (7), Forum (10), Avatar (4), Annotation (3: the Maintenance star, then the lifecycle badge, then the Steady Team), Facilitation tools (2: the Post-it then the Text) and Shapes (4: the oval, the rectangle, the diamond and the triangle), and no other tile, the Legend button right after the Text tile, the Cards button right after the Legend button and the Import image button right after the Cards button
 
 #### Scenario: The palette shows the five groups in order
 - **WHEN** the board is opened
-- **THEN** the panel holds six groups, named Base and Turf, Crews, Forums, Avatars, Annotations and Facilitation tools, in that order, each separated from the next, and no group follows them
+- **THEN** the panel holds seven groups, named Base and Turf, Crews, Forums, Avatars, Annotations, Facilitation tools and Shapes, in that order, each separated from the next, and no group follows them (the scenario keeps its name, which the validator requires)
 
 #### Scenario: The palette holds no laser pointer tile
 - **WHEN** the board is opened
-- **THEN** the palette holds the 28 shape tiles, the Legend button, the Cards button and the Import image button and nothing else, and no control of the palette turns the laser pointer mode on
+- **THEN** the palette holds the 32 shape tiles, the Legend button, the Cards button and the Import image button and nothing else, and no control of the palette turns the laser pointer mode on
 
 #### Scenario: The Base tile creates a Strongly Aligned Base
 - **WHEN** the user presses the Base tile and clicks the empty canvas
@@ -139,7 +139,7 @@ The system SHALL show the palette as a panel along the left edge of the board, b
 
 #### Scenario: The Facilitation tools group holds its tiles and buttons in order
 - **WHEN** the board is opened
-- **THEN** the last group of the palette is named Facilitation tools and holds five items, in this order: the Post-it tile, the Text tile, the Legend button, the Cards button and the Import image button, the first two being tiles and the last three buttons that show no pressed state
+- **THEN** the group right before the Shapes group is named Facilitation tools and holds five items, in this order: the Post-it tile, the Text tile, the Legend button, the Cards button and the Import image button, the first two being tiles and the last three buttons that show no pressed state
 
 #### Scenario: The Import image button is in the Facilitation tools group and not in the File group
 - **WHEN** the board is opened
@@ -147,11 +147,19 @@ The system SHALL show the palette as a panel along the left edge of the board, b
 
 #### Scenario: The groups are in the order of the spec
 - **WHEN** the board is opened
-- **THEN** the six groups of the palette follow each other from the top of the panel to its bottom in the order Base and Turf, Crews, Forums, Avatars, Annotations, Facilitation tools, and the tiles of each group follow the order given for it
+- **THEN** the seven groups of the palette follow each other from the top of the panel to its bottom in the order Base and Turf, Crews, Forums, Avatars, Annotations, Facilitation tools, Shapes, and the tiles of each group follow the order given for it
 
 #### Scenario: The Import image button is operable with the keyboard
 - **WHEN** the focus is on the Import image button of the palette and the user presses Enter, and then Space
 - **THEN** the image chooser opens each time, and no tile is pressed
+
+#### Scenario: The Shapes group closes the palette
+- **WHEN** the board is opened
+- **THEN** the last group of the palette is named Shapes, comes right after the Facilitation tools group, and holds exactly four tiles and no button: the oval, the rectangle, the diamond and the triangle, in that order
+
+#### Scenario: A Shapes tile arms its tool
+- **WHEN** the user presses the diamond tile
+- **THEN** that tile is pressed and no other tile is pressed, and a click on the empty canvas creates one diamond and leaves no tile pressed
 
 ### Requirement: The grid and the magnet are two switches in the settings panel
 
@@ -470,3 +478,19 @@ The panel SHALL unfold in three ways, and each one alone is enough: when the poi
 #### Scenario: Reduced motion shows the panel with no animation
 - **WHEN** the system asks for reduced motion and the panel is unfolded
 - **THEN** the panel has no transition or animation and is fully drawn at once
+
+### Requirement: The Shapes tiles show the outline of their shape
+
+The system SHALL draw each tile of the Shapes group as a simple outline pictogram of the shape it creates — an oval, a rectangle, a diamond standing on a corner and a triangle pointing up — drawn in the color of the interface text with no fill, no disc and no visible word, so that the four tiles are told apart by their outline alone. The four pictograms SHALL be original drawings of the project, kept as files of `assets/pictos/` and recorded in the table of `assets/pictos/README.md` with their source ("original drawing") and their license, like the other pictograms of the interface, and SHALL NOT be taken from a Microsoft Office icon set. Each tile SHALL have an accessible name and a tooltip in the language of the interface, which name the shape it creates (see `i18n`), SHALL carry the test id of its kind as every tile does, and SHALL be reachable and operable with the keyboard (Tab, then Enter or Space).
+
+#### Scenario: The four Shapes tiles are four outlines
+- **WHEN** the board is opened
+- **THEN** the four tiles of the Shapes group show an oval, a rectangle, a diamond and a triangle drawn as outlines with no fill and no disc, no visible text, and four different drawings
+
+#### Scenario: The Shapes tiles are named
+- **WHEN** the board is opened in English
+- **THEN** the four tiles of the Shapes group are named "Oval", "Rectangle", "Diamond" and "Triangle", each with a tooltip of the same name
+
+#### Scenario: A Shapes tile works with the keyboard
+- **WHEN** the focus is on the triangle tile and the user presses Enter, then clicks the empty canvas
+- **THEN** one triangle is created at its default size and no tile is pressed
