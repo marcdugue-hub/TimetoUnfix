@@ -458,18 +458,10 @@ export class Scene {
 		// The disc behind the pictogram: only a kind that has one carries a disc colour, white by
 		// default (icon-discs, design D3).
 		const iconFill = def?.icon ? (s.iconFill ?? DISC_FILL) : undefined
-		// The surface of a shape: the colour its figure is filled with, whether it comes from the
-		// definition or from the shape. A Post-it takes the fill of its shape over the colour of its
-		// kind; a Base takes the fill of its shape alone. A kind that casts a shadow casts it only
-		// with a colour, so a Base with no fill casts none and a filled Base casts one
-		// (`shape-shadows`, design D4; postit-colors, design D7).
-		const surface =
-			def?.style.fillSource === 'shape'
-				? fill
-				: def?.style.fillSource === 'shapeOrKind'
-					? fill || def.style.fill
-					: def?.style.fill
-		const casts = def?.style.shadow === true && surface !== undefined && surface !== ''
+		// Every kind casts the one shadow under its body, with no condition on a fill: a Base with
+		// no fill casts the shadow of its outline (`shape-shadows`, change `image-shadow-rotation`,
+		// design D1). A later kind that draws no body says so in its row.
+		const casts = def?.style.shadow === true
 		const box = s.textBox ? `${s.textBox.x},${s.textBox.y},${s.textBox.w},${s.textBox.h}` : ''
 		// A legend is drawn from the rows the core derives: they are part of what it looks like.
 		const legend = def?.layout ? JSON.stringify(this.legendRows) : ''
