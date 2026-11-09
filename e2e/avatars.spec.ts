@@ -729,13 +729,13 @@ test.describe('An avatar has an optional name under its disc', () => {
 		await seedAvatars(page, avatar('V', 600, 300, { text: 'Alice' }))
 		await selectByClick(page, 'V')
 		await page.getByTestId('text-color').click()
-		await page.getByTestId('color-7a487c').click()
-		expect(await textColorOf(page, 'V')).toBe('rgb(122, 72, 124)')
+		await page.getByTestId('color-6c3faf').click()
+		expect(await textColorOf(page, 'V')).toBe('rgb(108, 63, 175)')
 	})
 
 	test('Automatic keeps the name black', async ({ page }) => {
-		await seedAvatars(page, { ...avatar('V', 600, 300, { text: 'Alice' }), textColor: '#7a487c' })
-		expect(await textColorOf(page, 'V')).toBe('rgb(122, 72, 124)')
+		await seedAvatars(page, { ...avatar('V', 600, 300, { text: 'Alice' }), textColor: '#6c3faf' })
+		expect(await textColorOf(page, 'V')).toBe('rgb(108, 63, 175)')
 		await selectByClick(page, 'V')
 		await page.getByTestId('text-color').click()
 		await page.getByTestId('color-automatic').click()

@@ -1,6 +1,6 @@
 import { type CSSProperties, useRef } from 'react'
 import type { Key } from '../i18n'
-import { type ColorSwatch, ICON_COLORS, WHITE } from './colors'
+import { type ColorSwatch, LIGHT_COLORS, PICKER_COLORS, WHITE } from './colors'
 import { IconButton } from './IconButton'
 import { SubPalette } from './SubPalette'
 
@@ -15,7 +15,7 @@ export interface AutomaticSwatch {
 }
 
 interface Props {
-	/** The colours offered, in the order of the grid: the disc colours of `shape-toolbar`. */
+	/** The colours offered, in the order of the grid: the fifteen of the shared palette by default. */
 	swatches?: readonly ColorSwatch[]
 	/** The current colour, or `undefined` for the default. */
 	value: string | undefined
@@ -38,18 +38,36 @@ interface Props {
 	onChoose: (hex: string) => void
 	/** An optional first swatch, "Automatic", that a text colour reuses (design D7). */
 	automatic?: AutomaticSwatch
+	/**
+	 * True for a picker that asks for a fill: the twelve light tones follow the fifteen swatches,
+	 * each in the column of its strong tone (colors-palette, design D4). No control sets it yet.
+	 */
+	light?: boolean
 }
 
 /** Side of a swatch and of the trigger's disc, in screen pixels. */
 const SWATCH_SIZE = 18
 const TRIGGER_SIZE = 18
-const COLUMNS = 4
+/** The fifteen swatches of the shared palette lie in five columns by three rows (design D3). */
+const COLUMNS = 5
 
 const GRID: CSSProperties = {
 	display: 'grid',
 	gridTemplateColumns: `repeat(${COLUMNS}, 32px)`,
 	gap: 2,
 }
+
+/** The thin line between the fifteen swatches and the light tones. */
+const DIVIDER: CSSProperties = { height: 1, margin: '4px 0', background: '#d0d0d0' }
+
+/**
+ * The column of the first light tone: Red, the first hue, is the fourth swatch of the grid of
+ * fifteen, after the three neutrals, so each light tone lies under its strong tone.
+ */
+const FIRST_LIGHT_COLUMN = 4
+
+/** The row of the Automatic swatch, above the grid and spaced like a row of it. */
+const AUTOMATIC_ROW: CSSProperties = { display: 'flex', marginBottom: 2 }
 
 /** A disc of a colour, with a ring so that white reads on a white bar. */
 function ColorDisc({ color, size }: { color: string; size: number }) {
@@ -75,11 +93,12 @@ function ColorDisc({ color, size }: { color: string; size: number }) {
  * The reusable colour sub-menu (icon-discs, design D7; `sub-palettes`, design D1 and D3): one icon
  * button that shows the current colour and opens the grid of swatches in the secondary palette, so
  * that the toolbar keeps its size. It decides no rule: it sends the chosen colour to its caller,
- * which sends one command to the core. The optional first swatch is the Automatic swatch of a text
- * colour.
+ * which sends one command to the core. It shows the fifteen swatches of the shared palette in five
+ * columns, the optional Automatic swatch of a text colour on a row of its own above them, and, for a
+ * picker that asks for a fill, the twelve light tones after them (colors-palette, design D3, D4).
  */
 export function ColorPalette({
-	swatches = ICON_COLORS,
+	swatches = PICKER_COLORS,
 	value,
 	defaultColor = WHITE,
 	testId = 'shape-icon-color',
@@ -91,6 +110,7 @@ export function ColorPalette({
 	onClose,
 	onChoose,
 	automatic,
+	light = false,
 }: Props) {
 	const trigger = useRef<HTMLButtonElement>(null)
 	const keepFocus = (e: { preventDefault(): void }) => e.preventDefault()
@@ -99,6 +119,22 @@ export function ColorPalette({
 		onClose()
 		onChoose(hex)
 	}
+
+	const swatchButton = (swatch: ColorSwatch, style?: CSSProperties) => (
+		<IconButton
+			key={swatch.hex}
+			label={t(swatch.nameKey)}
+			testId={`color-${swatch.hex.slice(1)}`}
+			// With an Automatic swatch a held colour is the only pressed one: a shape with no colour
+			// marks Automatic, whatever the colour of its kind (spec `text-style`, design D6).
+			pressed={automatic ? value !== undefined && swatch.hex === value : swatch.hex === current}
+			onMouseDown={keepFocus}
+			onClick={() => choose(swatch.hex)}
+			style={style}
+		>
+			<ColorDisc color={swatch.hex} size={SWATCH_SIZE} />
+		</IconButton>
+	)
 
 	return (
 		<>
@@ -121,8 +157,10 @@ export function ColorPalette({
 				trigger={trigger}
 				onClose={onClose}
 			>
-				<div style={GRID}>
-					{automatic && (
+				{automatic && (
+					// Automatic sits on a row of its own, above the grid, so that the grid of fifteen is the
+					// same in every picker; the keyboard order stays Automatic, then the swatches (design D3).
+					<div style={AUTOMATIC_ROW}>
 						<IconButton
 							label={automatic.label}
 							testId="color-automatic"
@@ -135,25 +173,19 @@ export function ColorPalette({
 						>
 							<ColorDisc color={automatic.color ?? WHITE} size={SWATCH_SIZE} />
 						</IconButton>
-					)}
-					{swatches.map((swatch) => (
-						<IconButton
-							key={swatch.hex}
-							label={t(swatch.nameKey)}
-							testId={`color-${swatch.hex.slice(1)}`}
-							// With an Automatic swatch a held colour is the only pressed one: a shape with
-							// no colour marks Automatic, whatever the colour of its kind (spec
-							// `text-style`, design D6).
-							pressed={
-								automatic ? value !== undefined && swatch.hex === value : swatch.hex === current
-							}
-							onMouseDown={keepFocus}
-							onClick={() => choose(swatch.hex)}
-						>
-							<ColorDisc color={swatch.hex} size={SWATCH_SIZE} />
-						</IconButton>
-					))}
-				</div>
+					</div>
+				)}
+				<div style={GRID}>{swatches.map((swatch) => swatchButton(swatch))}</div>
+				{light && (
+					<>
+						<div aria-hidden="true" style={DIVIDER} />
+						<div style={GRID}>
+							{LIGHT_COLORS.map((swatch, i) =>
+								swatchButton(swatch, i === 0 ? { gridColumnStart: FIRST_LIGHT_COLUMN } : undefined),
+							)}
+						</div>
+					</>
+				)}
 			</SubPalette>
 		</>
 	)

@@ -35,8 +35,8 @@ The system SHALL draw a Base whose box is under 96 document units on either side
 - **THEN** the name is open for editing, with its text in the editor
 
 #### Scenario: The name of a marker follows the font and the text colour
-- **WHEN** a marker is selected and the user presses the font button then Caveat, and the text colour button then Plum
-- **THEN** the name below the ring is drawn in Caveat and in `#7a487c`
+- **WHEN** a marker is selected and the user presses the font button then Caveat, and the text colour button then Violet
+- **THEN** the name below the ring is drawn in Caveat and in `#6c3faf`
 
 ### Requirement: The mode is a function of the box and nothing is stored
 

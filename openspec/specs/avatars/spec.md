@@ -343,11 +343,11 @@ The system SHALL let the user write a name for an avatar, as plain text on one l
 - **THEN** "Alice" is drawn in Caveat under the disc
 
 #### Scenario: The name takes the text color of the shape
-- **WHEN** an avatar has the name "Alice" and the user gives it the text color Plum
-- **THEN** "Alice" is drawn `#7a487c`
+- **WHEN** an avatar has the name "Alice" and the user gives it the text color Violet
+- **THEN** "Alice" is drawn `#6c3faf`
 
 #### Scenario: Automatic keeps the name black
-- **WHEN** an avatar whose name is drawn Plum is selected and the user presses the Automatic swatch
+- **WHEN** an avatar whose name is drawn Violet is selected and the user presses the Automatic swatch
 - **THEN** "Alice" is drawn black again
 
 #### Scenario: The clickable box follows the font

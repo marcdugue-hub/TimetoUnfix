@@ -1,6 +1,6 @@
 import type { Key } from '../i18n'
 
-/** One swatch of the disc palette: its colour and the key of its name in the dictionaries. */
+/** One swatch of the shared colour palette: its colour and the key of its name in the dictionaries. */
 export interface ColorSwatch {
 	hex: string
 	nameKey: Key
@@ -56,29 +56,129 @@ export function darkerTone(fill: string): string | undefined {
 /** The white a disc defaults to, and what a pick of White clears the field to (icon-discs, design D1). */
 export const WHITE = '#ffffff'
 
+/** One hue of the shared palette: a strong tone and a light tone, each with the key of its name. */
+export interface Hue {
+	key: string
+	/** For a text, a stroke, a connector and a disc. */
+	strong: string
+	/** For a fill. */
+	light: string
+	nameKey: Key
+	lightNameKey: Key
+}
+
 /**
- * The twelve colours of the disc behind a pictogram (spec `shape-toolbar`), four neutrals then
- * eight deep, muted hues, in the order of the table: four columns by three rows.
- *
- * The hues stay in the hue families of the unFIX palette (`unfix/02-lire-le-schema.md`, section 2:
- * ochre for the Value Stream family, olive and forest for the Partnership and Platform families,
- * teal and steel for the Governance family, indigo for the Facilitation family, plum for the
- * Experience family, brick for the Capability family) but much darker and less saturated, so that
- * a disc never reads as the fill of a Crew type, which is how a type is read (V2). The four
- * neutrals are the greys of the kit, in the family of the Turf and of the Lead avatar. The reason
- * is recorded in `design.md` (D9).
+ * The three neutrals of the shared palette (spec `shape-toolbar`, colors-palette design D1), in
+ * the order of the pickers: Black, Grey and White.
  */
-export const ICON_COLORS: readonly ColorSwatch[] = [
-	{ hex: WHITE, nameKey: 'color.white' },
-	{ hex: '#d0d0d0', nameKey: 'color.lightGrey' },
-	{ hex: '#757575', nameKey: 'color.grey' },
+export const NEUTRALS: readonly ColorSwatch[] = [
 	{ hex: '#000000', nameKey: 'color.black' },
-	{ hex: '#8d4540', nameKey: 'color.brick' },
-	{ hex: '#7e5403', nameKey: 'color.ochre' },
-	{ hex: '#5c6413', nameKey: 'color.olive' },
-	{ hex: '#236e44', nameKey: 'color.forest' },
-	{ hex: '#006e6f', nameKey: 'color.teal' },
-	{ hex: '#176490', nameKey: 'color.steel' },
-	{ hex: '#4e5895', nameKey: 'color.indigo' },
-	{ hex: '#7a487c', nameKey: 'color.plum' },
+	{ hex: '#6b6b6b', nameKey: 'color.grey' },
+	{ hex: WHITE, nameKey: 'color.white' },
 ]
+
+/**
+ * The twelve hues of the shared palette, validated by the owner on 2026-11-04 (issue #138), in the
+ * order of the table (colors-palette design D1 and D2). Every strong tone reads at 5.4:1 or more on
+ * white and 4.8:1 or more on the board (Indigo and Violet at 7:1), and lies at an OKLab distance of
+ * at least 0.12 from each Crew fill, so that a coloured text, stroke or disc is never read as a
+ * Crew type (V2, `unfix/02-lire-le-schema.md`). `colors.test.ts` guards the three properties.
+ */
+export const HUES: readonly Hue[] = [
+	{
+		key: 'red',
+		strong: '#bf3a39',
+		light: '#ffe2df',
+		nameKey: 'color.red',
+		lightNameKey: 'color.lightRed',
+	},
+	{
+		key: 'orange',
+		strong: '#a85104',
+		light: '#fee3d4',
+		nameKey: 'color.orange',
+		lightNameKey: 'color.lightOrange',
+	},
+	{
+		key: 'ochre',
+		strong: '#896301',
+		light: '#fbe7c4',
+		nameKey: 'color.ochre',
+		lightNameKey: 'color.lightOchre',
+	},
+	{
+		key: 'olive',
+		strong: '#6a6d00',
+		light: '#eaeec8',
+		nameKey: 'color.olive',
+		lightNameKey: 'color.lightOlive',
+	},
+	{
+		key: 'green',
+		strong: '#227901',
+		light: '#d9f2d3',
+		nameKey: 'color.green',
+		lightNameKey: 'color.lightGreen',
+	},
+	{
+		key: 'emerald',
+		strong: '#057957',
+		light: '#ccf5e1',
+		nameKey: 'color.emerald',
+		lightNameKey: 'color.lightEmerald',
+	},
+	{
+		key: 'turquoise',
+		strong: '#087679',
+		light: '#c3f4f6',
+		nameKey: 'color.turquoise',
+		lightNameKey: 'color.lightTurquoise',
+	},
+	{
+		key: 'blue',
+		strong: '#0470a5',
+		light: '#d6edfe',
+		nameKey: 'color.blue',
+		lightNameKey: 'color.lightBlue',
+	},
+	{
+		key: 'indigo',
+		strong: '#334fb8',
+		light: '#e1e9fe',
+		nameKey: 'color.indigo',
+		lightNameKey: 'color.lightIndigo',
+	},
+	{
+		key: 'violet',
+		strong: '#6c3faf',
+		light: '#ece5fe',
+		nameKey: 'color.violet',
+		lightNameKey: 'color.lightViolet',
+	},
+	{
+		key: 'magenta',
+		strong: '#a243a1',
+		light: '#fddefb',
+		nameKey: 'color.magenta',
+		lightNameKey: 'color.lightMagenta',
+	},
+	{
+		key: 'pink',
+		strong: '#b63a79',
+		light: '#fee0eb',
+		nameKey: 'color.pink',
+		lightNameKey: 'color.lightPink',
+	},
+]
+
+/** The fifteen swatches of a colour picker: the three neutrals, then the twelve strong tones. */
+export const PICKER_COLORS: readonly ColorSwatch[] = [
+	...NEUTRALS,
+	...HUES.map((hue) => ({ hex: hue.strong, nameKey: hue.nameKey })),
+]
+
+/** The twelve light tones, offered after the fifteen by a picker that asks for a fill (design D4). */
+export const LIGHT_COLORS: readonly ColorSwatch[] = HUES.map((hue) => ({
+	hex: hue.light,
+	nameKey: hue.lightNameKey,
+}))

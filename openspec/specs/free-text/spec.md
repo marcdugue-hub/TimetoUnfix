@@ -59,11 +59,11 @@ The system SHALL create a free text when the user arms its tile and clicks the c
 - **THEN** the drawn line starts at the left edge of the box and its color is `#1f1f1f`, and the text in the document is "Plan" with no alignment marker
 
 #### Scenario: A chosen color replaces the dark grey
-- **WHEN** the user types "Plan" in a free text, presses the text color button of its toolbar and presses the Plum swatch
-- **THEN** the whole text is drawn `#7a487c`
+- **WHEN** the user types "Plan" in a free text, presses the text color button of its toolbar and presses the Violet swatch
+- **THEN** the whole text is drawn `#6c3faf`
 
 #### Scenario: Automatic gives the dark grey back
-- **WHEN** a free text whose text color is Plum is selected and the user presses the Automatic swatch
+- **WHEN** a free text whose text color is Violet is selected and the user presses the Automatic swatch
 - **THEN** its text is drawn `#1f1f1f` again
 
 ### Requirement: In the auto mode the text wraps and the height follows it

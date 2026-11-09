@@ -790,15 +790,15 @@ test.describe('The free text follows its font and its text color', () => {
 		await seed(page, { shapes: [freeText('T', 300, 300, { text: 'Plan' })] })
 		await click(page, { x: 400, y: 310 })
 		await page.getByTestId('text-color').click()
-		await page.getByTestId('color-7a487c').click()
-		expect(await textColorOf(page, 'T')).toBe(rgb('7a487c'))
+		await page.getByTestId('color-6c3faf').click()
+		expect(await textColorOf(page, 'T')).toBe(rgb('6c3faf'))
 	})
 
 	test('Automatic gives the dark grey back', async ({ page }) => {
 		await seed(page, {
-			shapes: [{ ...freeText('T', 300, 300, { text: 'Plan' }), textColor: '#7a487c' }],
+			shapes: [{ ...freeText('T', 300, 300, { text: 'Plan' }), textColor: '#6c3faf' }],
 		})
-		expect(await textColorOf(page, 'T')).toBe(rgb('7a487c'))
+		expect(await textColorOf(page, 'T')).toBe(rgb('6c3faf'))
 		await click(page, { x: 400, y: 310 })
 		await page.getByTestId('text-color').click()
 		await page.getByTestId('color-automatic').click()

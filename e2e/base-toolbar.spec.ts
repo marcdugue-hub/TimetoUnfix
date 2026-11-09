@@ -721,7 +721,7 @@ test.describe('The Base toolbar holds the icon color sub-menu', () => {
 		await page.getByTestId('shape-toolbar').getByTestId('shape-icon-color').click()
 		await expect(palette(page)).toBeVisible()
 		expect(await swatchIds(page)).toEqual(fromBase)
-		expect(fromBase).toHaveLength(12)
+		expect(fromBase).toHaveLength(15)
 	})
 
 	test('Choosing a color colors the disc of the Base', async ({ page }) => {
@@ -730,22 +730,22 @@ test.describe('The Base toolbar holds the icon color sub-menu', () => {
 		})
 		await selectBase(page)
 		await openPalette(page)
-		await swatch(page, '7a487c').click()
+		await swatch(page, '6c3faf').click()
 		const a = await readShape(page, 'A')
-		expect(a.iconFill).toBe('#7a487c')
+		expect(a.iconFill).toBe('#6c3faf')
 		expect(a.fill).toBe('#bfbfbf')
 		expect(a.kind).toBe('baseStronglyAligned')
-		await expect(page.getByTestId('shape-A')).toHaveAttribute('data-icon-fill', '#7a487c')
-		await expect(part(page, 'A', 'icon-disc')).toHaveAttribute('fill', '#7a487c')
+		await expect(page.getByTestId('shape-A')).toHaveAttribute('data-icon-fill', '#6c3faf')
+		await expect(part(page, 'A', 'icon-disc')).toHaveAttribute('fill', '#6c3faf')
 	})
 
 	test('The current disc color is marked', async ({ page }) => {
 		await seed(page, {
-			shapes: [{ ...shaped('A', 100, 100, 416, 400), iconFill: '#7a487c' }],
+			shapes: [{ ...shaped('A', 100, 100, 416, 400), iconFill: '#6c3faf' }],
 		})
 		await selectBase(page)
 		await openPalette(page)
-		expect(await pressedSwatches(page)).toEqual(['color-7a487c'])
+		expect(await pressedSwatches(page)).toEqual(['color-6c3faf'])
 	})
 
 	test('A Base with no disc color marks White', async ({ page }) => {
@@ -760,7 +760,7 @@ test.describe('The Base toolbar holds the icon color sub-menu', () => {
 			shapes: [
 				{
 					...shaped('A', 100, 100, 416, 400, { kind: 'baseLooselyAligned', fill: '#bfbfbf' }),
-					iconFill: '#7a487c',
+					iconFill: '#6c3faf',
 				},
 			],
 		})
@@ -778,7 +778,7 @@ test.describe('The Base toolbar holds the icon color sub-menu', () => {
 		await seed(page, { shapes: [shaped('A', 100, 100, 416, 400)] })
 		await selectBase(page)
 		await openPalette(page)
-		await swatch(page, '7a487c').click()
+		await swatch(page, '6c3faf').click()
 		expect((await readShape(page, 'A')).fill).toBeUndefined()
 		await openFillPalette(page)
 		expect(await pressedFill(page)).toEqual(['base-fill-none'])
@@ -821,16 +821,16 @@ test.describe('The Base toolbar holds the font and the text color sub-menus', ()
 
 	test('Choosing a text color changes the label of the Base', async ({ page }) => {
 		await page.getByTestId('text-color').click()
-		await page.getByTestId('color-7a487c').click()
-		expect(await textColorOf(page, 'A')).toBe(rgb('7a487c'))
+		await page.getByTestId('color-6c3faf').click()
+		expect(await textColorOf(page, 'A')).toBe(rgb('6c3faf'))
 	})
 
 	test('Automatic gives the label its kind color', async ({ page }) => {
 		await seed(page, {
-			shapes: [{ ...shaped('A', 100, 100, 416, 400, { text: 'Payments' }), textColor: '#7a487c' }],
+			shapes: [{ ...shaped('A', 100, 100, 416, 400, { text: 'Payments' }), textColor: '#6c3faf' }],
 		})
 		await selectBase(page)
-		expect(await textColorOf(page, 'A')).toBe(rgb('7a487c'))
+		expect(await textColorOf(page, 'A')).toBe(rgb('6c3faf'))
 		await page.getByTestId('text-color').click()
 		await page.getByTestId('color-automatic').click()
 		expect(await textColorOf(page, 'A')).toBe(rgb('000000'))
@@ -842,7 +842,7 @@ test.describe('The Base toolbar holds the font and the text color sub-menus', ()
 		await page.getByTestId('text-font').click()
 		await page.getByTestId('font-lora').click()
 		await page.getByTestId('text-color').click()
-		await page.getByTestId('color-7a487c').click()
+		await page.getByTestId('color-6c3faf').click()
 		const after = await readShape(page, 'A')
 		expect(after.fill).toBeUndefined()
 		expect(after.kind).toBe(before.kind)

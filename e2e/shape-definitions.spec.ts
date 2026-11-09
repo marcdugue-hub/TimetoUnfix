@@ -738,7 +738,7 @@ test.describe('The Base keeps its ellipse in any box', () => {
 			shapes: [
 				{
 					...base('A', 100, 100, 416, 400, { kind: 'baseStronglyAligned', fill: '#bfbfbf' }),
-					iconFill: '#7a487c',
+					iconFill: '#6c3faf',
 					font: 'lora',
 					text: 'Payments',
 				},

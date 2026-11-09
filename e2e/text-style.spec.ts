@@ -42,8 +42,27 @@ const FONTS = [
 	['jetbrains-mono', 'JetBrains Mono'],
 ] as const
 
-const PLUM = '#7a487c'
-const BRICK = '#8d4540'
+const VIOLET = '#6c3faf'
+const RED = '#bf3a39'
+
+/** The fifteen swatches of the shared palette, in the order of `shape-toolbar`. */
+const SWATCHES = [
+	'000000',
+	'6b6b6b',
+	'ffffff',
+	'bf3a39',
+	'a85104',
+	'896301',
+	'6a6d00',
+	'227901',
+	'057957',
+	'087679',
+	'0470a5',
+	'334fb8',
+	'6c3faf',
+	'a243a1',
+	'b63a79',
+] as const
 
 const fontTrigger = (page: Page) => page.getByTestId('text-font')
 const fontMenu = (page: Page) => page.getByTestId('font-palette')
@@ -371,7 +390,38 @@ test.describe('The font is chosen in a font sub-menu', () => {
 	})
 })
 
-test.describe('The text color is chosen among the twelve swatches and Automatic', () => {
+test.describe('The text color is chosen among the fifteen swatches and Automatic', () => {
+	test('The text color palette lists Automatic and the fifteen swatches', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'G', kind: 'crewGovernance', x: 200, y: 300, w: 452, h: 44, text: 'Ops' }],
+		})
+		await select(page, 'G')
+		await openTextColorMenu(page)
+		const boxes = await colorMenu(page)
+			.locator('button')
+			.evaluateAll((nodes) =>
+				nodes.map((n) => {
+					const r = n.getBoundingClientRect()
+					return { id: n.getAttribute('data-testid'), x: Math.round(r.x), y: Math.round(r.y) }
+				}),
+			)
+		expect(boxes.map((b) => b.id)).toEqual([
+			'color-automatic',
+			...SWATCHES.map((hex) => `color-${hex}`),
+		])
+		const [automatic, ...grid] = boxes
+		// Automatic alone on the first row, above the grid of fifteen.
+		expect(grid.every((b) => b.y > (automatic?.y ?? 0))).toBe(true)
+		const rows = [...new Set(grid.map((b) => b.y))].sort((a, b) => a - b)
+		const columns = [...new Set(grid.map((b) => b.x))].sort((a, b) => a - b)
+		expect(rows).toHaveLength(3)
+		expect(columns).toHaveLength(5)
+		grid.forEach((b, i) => {
+			expect(b.y, `${b.id} row`).toBe(rows[Math.floor(i / 5)])
+			expect(b.x, `${b.id} column`).toBe(columns[i % 5])
+		})
+	})
+
 	test('Automatic uses the color of the kind', async ({ page }) => {
 		await seed(page, {
 			shapes: [
@@ -386,13 +436,13 @@ test.describe('The text color is chosen among the twelve swatches and Automatic'
 	test('A swatch colors the whole text', async ({ page }) => {
 		await seed(page, { shapes: [postIt('P', 200, 200, 250, 250, 'Un\nDeux\nTrois')] })
 		await select(page, 'P')
-		await chooseTextColor(page, '7a487c')
-		expect(await textColorOf(page, 'P')).toBe(rgb(PLUM))
+		await chooseTextColor(page, '6c3faf')
+		expect(await textColorOf(page, 'P')).toBe(rgb(VIOLET))
 		const colors = await page
 			.getByTestId('text-P')
 			.locator('p')
 			.evaluateAll((nodes) => nodes.map((n) => getComputedStyle(n).color))
-		expect(colors).toEqual([rgb(PLUM), rgb(PLUM), rgb(PLUM)])
+		expect(colors).toEqual([rgb(VIOLET), rgb(VIOLET), rgb(VIOLET)])
 	})
 
 	test('Automatic restores the color of the kind', async ({ page }) => {
@@ -406,7 +456,7 @@ test.describe('The text color is chosen among the twelve swatches and Automatic'
 					w: 452,
 					h: 44,
 					text: 'A',
-					textColor: PLUM,
+					textColor: VIOLET,
 				},
 			],
 		})
@@ -418,11 +468,11 @@ test.describe('The text color is chosen among the twelve swatches and Automatic'
 
 	test('The current text color is marked', async ({ page }) => {
 		await seed(page, {
-			shapes: [{ ...postIt('P', 200, 200, 300, 200, 'Plan'), textColor: PLUM }],
+			shapes: [{ ...postIt('P', 200, 200, 300, 200, 'Plan'), textColor: VIOLET }],
 		})
 		await select(page, 'P')
 		await openTextColorMenu(page)
-		expect(await pressed(page, 'color')).toEqual(['color-7a487c'])
+		expect(await pressed(page, 'color')).toEqual(['color-6c3faf'])
 	})
 
 	test('Automatic is marked when there is no color', async ({ page }) => {
@@ -437,8 +487,8 @@ test.describe('The text color is chosen among the twelve swatches and Automatic'
 			shapes: [postIt('P', 200, 200, 300, 250, '[unFIX](https://unfix.com) and more')],
 		})
 		await select(page, 'P')
-		await chooseTextColor(page, '7a487c')
-		expect(await textColorOf(page, 'P')).toBe(rgb(PLUM))
+		await chooseTextColor(page, '6c3faf')
+		expect(await textColorOf(page, 'P')).toBe(rgb(VIOLET))
 		expect(await linkColorOf(page, 'P')).toBe(rgb('#1a5fb4'))
 		const decoration = await page
 			.getByTestId('text-P')
@@ -464,6 +514,21 @@ test.describe('The text color is chosen among the twelve swatches and Automatic'
 		await select(opened, 'T')
 		await openTextColorMenu(opened)
 		expect(await pressed(opened, 'color')).toEqual([])
+	})
+
+	test('A text color of the earlier palette is kept and drawn', async ({ page }) => {
+		// #8d4540 is the Brick of the earlier palette: a document that holds it is never migrated.
+		const file = buildTtufx({
+			document: { shapes: [{ ...postIt('P', 200, 200, 300, 200, 'Plan'), textColor: '#8d4540' }] },
+		})
+		const opened = await openFile(page, file)
+		expect(await textColorOf(opened, 'P')).toBe(rgb('#8d4540'))
+		await select(opened, 'P')
+		await openTextColorMenu(opened)
+		await expect(colorMenu(opened).locator('button')).toHaveCount(16)
+		expect(await pressed(opened, 'color')).toEqual([])
+		expect((await readShape(opened, 'P')).textColor).toBe('#8d4540')
+		expect(await textColorOf(opened, 'P')).toBe(rgb('#8d4540'))
 	})
 
 	test('The text color menu stays inside the board', async ({ page }) => {
@@ -501,7 +566,7 @@ test.describe('The font and the color belong to the shape and not to its text', 
 		await seed(page, { shapes: [postIt('P', 200, 200, 300, 200, '**Plan**')] })
 		await select(page, 'P')
 		await chooseFont(page, 'caveat')
-		await chooseTextColor(page, '7a487c')
+		await chooseTextColor(page, '6c3faf')
 		expect((await readShape(page, 'P')).text).toBe('**Plan**')
 	})
 
@@ -510,7 +575,7 @@ test.describe('The font and the color belong to the shape and not to its text', 
 			shapes: [
 				{
 					...base('A', 100, 100, 416, 400, { kind: 'baseStronglyAligned', fill: '#bfbfbf' }),
-					iconFill: PLUM,
+					iconFill: VIOLET,
 					text: 'Sales',
 				},
 			],
@@ -518,10 +583,10 @@ test.describe('The font and the color belong to the shape and not to its text', 
 		const before = await readShape(page, 'A')
 		await select(page, 'A')
 		await chooseFont(page, 'lora')
-		await chooseTextColor(page, '236e44')
+		await chooseTextColor(page, '227901')
 		const after = await readShape(page, 'A')
 		expect(after.font).toBe('lora')
-		expect(after.textColor).toBe('#236e44')
+		expect(after.textColor).toBe('#227901')
 		const { font: _font, textColor: _color, ...rest } = after
 		const { font: _f0, textColor: _c0, ...kept } = before
 		expect(rest).toEqual(kept)
@@ -533,15 +598,15 @@ test.describe('The font and the color belong to the shape and not to its text', 
 		})
 		await select(page, 'C')
 		await chooseFont(page, 'caveat')
-		await chooseTextColor(page, '8d4540')
+		await chooseTextColor(page, 'bf3a39')
 		await openFontMenu(page)
 		expect(await pressed(page, 'font')).toEqual(['font-caveat'])
 		await page.keyboard.press('Escape')
 		await openTextColorMenu(page)
-		expect(await pressed(page, 'color')).toEqual(['color-8d4540'])
+		expect(await pressed(page, 'color')).toEqual(['color-bf3a39'])
 		await page.keyboard.press('Escape')
 		await expectFamily(page, 'C', 'Caveat')
-		expect(await textColorOf(page, 'C')).toBe(rgb(BRICK))
+		expect(await textColorOf(page, 'C')).toBe(rgb(RED))
 	})
 
 	test('A choice made while editing shows at once', async ({ page }) => {
@@ -550,8 +615,8 @@ test.describe('The font and the color belong to the shape and not to its text', 
 		await page.keyboard.type('Plan')
 		await chooseFont(page, 'caveat')
 		expect(firstFamily(await fontFamilyOfEditor(page))).toBe('Caveat')
-		await chooseTextColor(page, '7a487c')
-		expect(await textColorOfEditor(page)).toBe(rgb(PLUM))
+		await chooseTextColor(page, '6c3faf')
+		expect(await textColorOfEditor(page)).toBe(rgb(VIOLET))
 		await expect(page.getByTestId('text-editor-input')).toBeVisible()
 	})
 })
@@ -672,15 +737,15 @@ test.describe('The fill color of a Post-it is chosen apart from its font and tex
 
 	test('A fill choice keeps the font and the text color', async ({ page }) => {
 		await seed(page, {
-			shapes: [{ ...postIt('P', 200, 200, 250, 250, 'Plan'), font: 'caveat', textColor: PLUM }],
+			shapes: [{ ...postIt('P', 200, 200, 250, 250, 'Plan'), font: 'caveat', textColor: VIOLET }],
 		})
 		await select(page, 'P')
 		await choosePostItColor(page, 'green')
 		await expectFamily(page, 'P', 'Caveat')
-		expect(await textColorOf(page, 'P')).toBe(rgb(PLUM))
+		expect(await textColorOf(page, 'P')).toBe(rgb(VIOLET))
 		const shape = await readShape(page, 'P')
 		expect(shape.font).toBe('caveat')
-		expect(shape.textColor).toBe(PLUM)
+		expect(shape.textColor).toBe(VIOLET)
 		expect(shape.fill).toBe('#c7e9b8')
 		expect(await drawnFill(page)).toBe('#c7e9b8')
 	})
@@ -689,12 +754,12 @@ test.describe('The fill color of a Post-it is chosen apart from its font and tex
 		await seed(page, { shapes: [postIt('P', 200, 200, 250, 250, 'Plan')] })
 		await select(page, 'P')
 		await choosePostItColor(page, 'blue')
-		await chooseTextColor(page, '7a487c')
+		await chooseTextColor(page, '6c3faf')
 		expect(await drawnFill(page)).toBe('#bfdcf5')
 		const shape = await readShape(page, 'P')
 		expect(shape.fill).toBe('#bfdcf5')
-		expect(shape.textColor).toBe(PLUM)
-		expect(await textColorOf(page, 'P')).toBe(rgb(PLUM))
+		expect(shape.textColor).toBe(VIOLET)
+		expect(await textColorOf(page, 'P')).toBe(rgb(VIOLET))
 	})
 
 	test('The fill of a Post-it is not a text color', async ({ page }) => {
@@ -706,11 +771,11 @@ test.describe('The fill color of a Post-it is chosen apart from its font and tex
 		expect(await textColorOf(page, 'P')).toBe(rgb('#1f1f1f'))
 		expect((await readShape(page, 'P')).textColor).toBeUndefined()
 		expect(await pressed(page, 'color')).toEqual(['color-automatic'])
-		// Twelve swatches and Automatic, and none of them is one of the six colours of a Post-it.
+		// Fifteen swatches and Automatic, and none of them is one of the six colours of a Post-it.
 		const ids = await colorMenu(page)
 			.locator('button')
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid') ?? ''))
-		expect(ids).toHaveLength(13)
+		expect(ids).toEqual(['color-automatic', ...SWATCHES.map((hex) => `color-${hex}`)])
 		for (const colour of ['fff3a0', 'ffd1dc', 'c7e9b8', 'bfdcf5', 'ffd8a8', 'dcdcdc']) {
 			expect(ids, colour).not.toContain(`color-${colour}`)
 		}
@@ -748,10 +813,10 @@ test.describe('The vertical alignment belongs to the shape and not to its text',
 			shapes: [
 				{
 					...base('A', 100, 100, 416, 400, { kind: 'baseStronglyAligned', fill: '#bfbfbf' }),
-					iconFill: PLUM,
+					iconFill: VIOLET,
 					text: 'Sales',
 					font: 'lora',
-					textColor: '#236e44',
+					textColor: '#227901',
 				},
 			],
 		})
@@ -767,13 +832,13 @@ test.describe('The vertical alignment belongs to the shape and not to its text',
 		await seed(page, { shapes: [{ ...turf('T', 100, 200, 594, 112), text: 'Field' }] })
 		await select(page, 'T')
 		await chooseFont(page, 'caveat')
-		await chooseTextColor(page, '8d4540')
+		await chooseTextColor(page, 'bf3a39')
 		await align(page, 'T', 'bottom')
 		await select(page, 'T')
 		await chooseFont(page)
 		const shape = await readShape(page, 'T')
 		expect(shape.verticalAlign).toBe('bottom')
-		expect(shape.textColor).toBe(BRICK)
+		expect(shape.textColor).toBe(RED)
 		expect(shape.font).toBeUndefined()
 	})
 

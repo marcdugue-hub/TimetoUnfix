@@ -843,8 +843,8 @@ test.describe('A formatting toolbar while editing', () => {
 	test('A text color chosen while editing shows at once', async ({ page }) => {
 		await open(page)
 		await page.keyboard.type('Plan')
-		await chooseTextColor(page, '7a487c')
-		expect(await textColorOfEditor(page)).toBe('rgb(122, 72, 124)')
+		await chooseTextColor(page, '6c3faf')
+		expect(await textColorOfEditor(page)).toBe('rgb(108, 63, 175)')
 		expect(await editingId(page)).toBe('P')
 		expect(await editorText(page)).toBe('Plan')
 	})

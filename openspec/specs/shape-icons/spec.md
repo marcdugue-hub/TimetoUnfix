@@ -5,7 +5,6 @@ Defines the pictogram that each unFIX shape shows, where it sits and how it keep
 
 ## Requirements
 
-
 ### Requirement: Every unFIX shape shows its pictogram
 
 The system SHALL draw on every Base, Turf, Crew and Forum the pictogram of its kind, taken from the placeholder set in `assets/pictos/` (see `assets/README.md`): the house on a Base of any type, the pictogram of its type on each Turf and on each Crew and each Forum, and the fence on the old `turf` kind. The pictogram of a Crew and of a Turf SHALL be black, and the pictogram of an old `turf` SHALL keep the grey of its definition; the pictogram of a Forum SHALL be drawn in a darker tone of the rim of its type, so that it stays legible on white (the tone is an editor choice, evidence level I). Both SHALL turn white when the disc behind them is dark, and only then (see "The pictogram follows the color of the disc"). The four Turf types SHALL have four different pictograms: people with waves for Team of Teams, a house with a window for House, a dashed square with diagonal arrows for Product Area, and a gear with a curve for Business Unit (`unfix/05-base-turf-gouvernance.md`, "Les 4 types de Turf", cards 209 to 212). A Post-it, a free text and an avatar SHALL show no pictogram, the disc and the face of an avatar not being one. The pictogram SHALL be part of the drawing only: a press on it SHALL act on the shape under it, and it SHALL NOT be a separate selectable object.
@@ -155,7 +154,7 @@ The system SHALL draw the pictogram of a kind in white `#ffffff` when the relati
 - **THEN** its house is drawn white
 
 #### Scenario: A light grey disc keeps the black pictogram
-- **WHEN** the user gives a Governance Crew the disc color Light grey
+- **WHEN** a `.ttufx` file whose Governance Crew holds the disc color `#d0d0d0` (the Light grey of the earlier palette, which the palette no longer offers) is opened
 - **THEN** its pictogram is still drawn black
 
 #### Scenario: A white disc keeps the black pictogram
@@ -163,8 +162,12 @@ The system SHALL draw the pictogram of a kind in white `#ffffff` when the relati
 - **THEN** its pictogram is drawn black
 
 #### Scenario: A tinted Forum pictogram turns white on a dark disc
-- **WHEN** the user gives a Regional Forum the disc color Plum
+- **WHEN** the user gives a Regional Forum the disc color Violet
 - **THEN** its pictogram is drawn white, and it is tinted again when the disc is White
+
+#### Scenario: Every colored swatch of the palette gives a white pictogram
+- **WHEN** the user gives a Governance Crew, in turn, each of the fourteen disc colors of the palette other than White
+- **THEN** its pictogram is drawn white for each of them
 
 #### Scenario: A color outside the palette follows the same rule
 - **WHEN** a `.ttufx` file whose Governance Crew holds the disc color `#123456` is opened
@@ -247,11 +250,11 @@ The system SHALL lay the label out in an area of the shape given by its kind, at
 - **THEN** the first two texts are white and the third is black
 
 #### Scenario: A chosen text color replaces the white label
-- **WHEN** the user types "A" in a Facilitation Crew and gives it the text color `#8d4540`
-- **THEN** the label is drawn `#8d4540`
+- **WHEN** the user types "A" in a Facilitation Crew and gives it the text color `#bf3a39`
+- **THEN** the label is drawn `#bf3a39`
 
 #### Scenario: Automatic gives the white label back
-- **WHEN** a Facilitation Crew whose label is drawn `#8d4540` is selected and the user presses the Automatic swatch
+- **WHEN** a Facilitation Crew whose label is drawn `#bf3a39` is selected and the user presses the Automatic swatch
 - **THEN** the label is drawn white again
 
 #### Scenario: The toolbar alignment replaces the default

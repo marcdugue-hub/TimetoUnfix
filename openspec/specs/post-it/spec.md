@@ -331,8 +331,8 @@ The system SHALL show a text toolbar when exactly one Post-it is selected, no ge
 - **THEN** the font palette is open
 
 #### Scenario: The style of an edited post-it is kept
-- **WHEN** the user types "Plan" in an open Post-it, chooses Caveat and the text color Plum, and presses Escape
-- **THEN** the drawn text is in Caveat and `#7a487c`, and the Post-it still holds "Plan"
+- **WHEN** the user types "Plan" in an open Post-it, chooses Caveat and the text color Violet, and presses Escape
+- **THEN** the drawn text is in Caveat and `#6c3faf`, and the Post-it still holds "Plan"
 
 #### Scenario: The toolbar of a turned Post-it stays above its turned box
 - **WHEN** a Post-it carries the angle 45 and the user selects it

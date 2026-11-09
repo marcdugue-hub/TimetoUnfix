@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 import {
 	base,
 	brokenWords,
+	buildTtufx,
 	click,
 	drag,
 	editingId,
@@ -15,6 +16,7 @@ import {
 	makeTurf,
 	markerOf,
 	openEditor,
+	openFile,
 	part,
 	pixelAt,
 	readHistory,
@@ -750,6 +752,24 @@ test.describe('The disc is drawn above its shape and under the pictogram', () =>
 	})
 })
 
+/** The fourteen swatches of the palette other than White, in the order of `shape-toolbar`. */
+const COLORED_SWATCHES = [
+	'000000',
+	'6b6b6b',
+	'bf3a39',
+	'a85104',
+	'896301',
+	'6a6d00',
+	'227901',
+	'057957',
+	'087679',
+	'0470a5',
+	'334fb8',
+	'6c3faf',
+	'a243a1',
+	'b63a79',
+] as const
+
 test.describe('The pictogram follows the color of the disc', () => {
 	/** A document with one shape of a kind, its disc colour set, as a file or the hook can carry it. */
 	async function seedWithDisc(
@@ -776,8 +796,15 @@ test.describe('The pictogram follows the color of the disc', () => {
 	})
 
 	test('A light grey disc keeps the black pictogram', async ({ page }) => {
-		const id = await seedWithDisc(page, 'crewGovernance', '#d0d0d0')
-		expect(await color(part(page, id, 'icon'))).toBe('rgb(0, 0, 0)')
+		// #d0d0d0 is the Light grey of the earlier palette: only a file can still hold it.
+		const doc = {
+			shapes: [
+				{ id: 'S', kind: 'crewGovernance', x: 400, y: 250, w: 452, h: 44, iconFill: '#d0d0d0' },
+			],
+		}
+		const opened = await openFile(page, buildTtufx({ document: doc }))
+		await expect(part(opened, 'S', 'icon-disc')).toHaveAttribute('fill', '#d0d0d0')
+		expect(await color(part(opened, 'S', 'icon'))).toBe('rgb(0, 0, 0)')
 	})
 
 	test('A white disc keeps the black pictogram', async ({ page }) => {
@@ -786,7 +813,7 @@ test.describe('The pictogram follows the color of the disc', () => {
 	})
 
 	test('A tinted Forum pictogram turns white on a dark disc', async ({ page }) => {
-		const id = await seedWithDisc(page, 'forumRegional', '#7a487c')
+		const id = await seedWithDisc(page, 'forumRegional', '#6c3faf')
 		expect(await color(part(page, id, 'icon'))).toBe('rgb(255, 255, 255)')
 		await seed(page, {
 			shapes: [{ id, kind: 'forumRegional', x: 400, y: 250, w: 143, h: 226 }],
@@ -794,6 +821,22 @@ test.describe('The pictogram follows the color of the disc', () => {
 		const tint = await color(part(page, id, 'icon'))
 		expect(tint).not.toBe('rgb(0, 0, 0)')
 		expect(tint).not.toBe('rgb(255, 255, 255)')
+	})
+
+	test('Every colored swatch of the palette gives a white pictogram', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'G', kind: 'crewGovernance', x: 300, y: 300, w: 452, h: 44 }],
+		})
+		await click(page, { x: 400, y: 322 })
+		expect(await selectedIds(page)).toEqual(['G'])
+		expect(await color(part(page, 'G', 'icon'))).toBe('rgb(0, 0, 0)')
+		expect(COLORED_SWATCHES).toHaveLength(14)
+		for (const hex of COLORED_SWATCHES) {
+			await page.getByTestId('shape-icon-color').click()
+			await page.getByTestId(`color-${hex}`).click()
+			await expect(part(page, 'G', 'icon-disc')).toHaveAttribute('fill', `#${hex}`)
+			expect(await color(part(page, 'G', 'icon')), hex).toBe('rgb(255, 255, 255)')
+		}
 	})
 
 	test('A color outside the palette follows the same rule', async ({ page }) => {
@@ -820,14 +863,14 @@ async function openTextColors(page: Page, id: string): Promise<void> {
 	await expect(page.getByTestId('color-palette')).toBeVisible()
 }
 
-test.describe('The label takes the text color of the shape', () => {
+test.describe('The label is anchored at the top and avoids the pictogram', () => {
 	test('A chosen text color replaces the white label', async ({ page }) => {
 		await seed(page, {
 			shapes: [{ id: 'F', kind: 'crewFacilitation', x: 200, y: 200, w: 452, h: 44, text: 'A' }],
 		})
 		await openTextColors(page, 'F')
-		await page.getByTestId('color-8d4540').click()
-		expect(await textColorOf(page, 'F')).toBe(rgb('8d4540'))
+		await page.getByTestId('color-bf3a39').click()
+		expect(await textColorOf(page, 'F')).toBe(rgb('bf3a39'))
 	})
 
 	test('Automatic gives the white label back', async ({ page }) => {
@@ -841,11 +884,11 @@ test.describe('The label takes the text color of the shape', () => {
 					w: 452,
 					h: 44,
 					text: 'A',
-					textColor: '#8d4540',
+					textColor: '#bf3a39',
 				},
 			],
 		})
-		expect(await textColorOf(page, 'F')).toBe(rgb('8d4540'))
+		expect(await textColorOf(page, 'F')).toBe(rgb('bf3a39'))
 		await openTextColors(page, 'F')
 		await page.getByTestId('color-automatic').click()
 		expect(await textColorOf(page, 'F')).toBe(rgb('ffffff'))
