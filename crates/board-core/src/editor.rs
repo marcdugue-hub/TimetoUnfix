@@ -510,6 +510,7 @@ impl Editor {
                     | Input::PlaceImages { .. }
                     | Input::GroupUnits { .. }
                     | Input::UngroupUnits { .. }
+                    | Input::Arrange { .. }
                     | Input::SwitchPage { .. }
                     | Input::CreatePage { .. }
                     | Input::RenamePage { .. }
@@ -674,7 +675,7 @@ impl Editor {
             Input::ReorderPage { id, index, .. } => self.reorder_page(&id, index),
             Input::DeletePage { id, .. } => self.delete_page(&id),
             Input::DuplicatePage { id, name, .. } => self.duplicate_page(&id, name.as_deref()),
-            Input::Arrange { .. } => {}
+            Input::Arrange { command, .. } => self.arrange(command),
             Input::PointerDown { .. } | Input::PointerUp { .. } | Input::KeyUp { .. } => {}
         }
         let delta = self.take_delta();
@@ -1777,6 +1778,9 @@ mod rotating;
 
 #[path = "editor_pages.rs"]
 mod pages_edit;
+
+#[path = "editor_stacking.rs"]
+mod stacking_edit;
 
 #[cfg(test)]
 #[path = "editor_tests.rs"]
