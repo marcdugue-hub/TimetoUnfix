@@ -87,12 +87,12 @@ The 8 ms p95 and the frame tolerance of `e2e/fluidity.spec.ts` stay enforced, un
 
 | Case (p95 move ms / p95 draw ms / median frame ms / idle ms) | Before | After |
 |---|---|---|
-| Free drag at baseline size | to measure | to measure |
-| Drag against an obstacle at baseline size | to measure | to measure |
-| Camera zoom at baseline size | to measure | to measure |
-| Resize of a shape with text at baseline size | to measure | to measure |
-| Resize of a member against an obstacle at baseline size | to measure | to measure |
-| Free drag with every shadow at baseline size (new) | to measure | to measure |
+| Free drag at baseline size | 0.7 / 0.3 / 16.7 / 16.7 | to measure |
+| Drag against an obstacle at baseline size | 4.3 / 0.3 / 16.7 / 16.7 | to measure |
+| Camera zoom at baseline size | – / – / 16.7 / 16.7 | to measure |
+| Resize of a shape with text at baseline size | 2.2 / 1.5 / 16.7 / 16.7 | to measure |
+| Resize of a member against an obstacle at baseline size | 1.4 / 0.3 / 16.7 / 16.7 | to measure |
+| Free drag with every shadow at baseline size (new) | 0.9 / 0.4 / 16.7 / 16.7 | to measure |
 
 ### D7. The shadow values: the Post-it's, unchanged
 
@@ -146,7 +146,8 @@ No data migration: older files open unchanged and their shapes are drawn with th
 
 ## Choices made during apply
 
-(To be filled during apply: the measured numbers of D6, the region or technique chosen, the shadow values if D7 changed them, the fallback of D5 if used.)
+- **Fluidity before (D6, steps 1 and 2).** Run with `TTUFX_PORT=5191 npx playwright test e2e/fluidity.spec.ts --project=chromium-fluidity --no-deps` (`--no-deps` so that the project does not first run the whole `chromium` project; a port of its own because other checkouts may hold 5173), three times on the branch before any implementation. The three runs gave the same figures to the tenth of a millisecond (p95 move / p95 draw / median frame / idle, ms): free drag 0.7 / 0.3 / 16.7 / 16.7 (three times); drag against an obstacle 4.3 / 0.3 / 16.7 / 16.7, 4.3 / 0.2 / 16.7 / 16.7, 4.3 / 0.3 / 16.7 / 16.7; camera zoom – / – / 16.7 / 16.7 (three times); resize of a shape with text 2.2 / 1.5 / 16.7 / 16.7 (three times); resize of a member against an obstacle 1.4 / 0.3 / 16.7 / 16.7 (three times). The new case, written first as a guard: 0.9 / 0.4 / 16.7 / 16.7, 0.9 / 0.4 / 16.7 / 16.7, 0.8 / 0.4 / 16.7 / 16.7. The table holds the medians.
+- **The new fluidity case.** `everyKindBaseline()` reads the table of the page: the 10 Bases take the four Base types in turn (so that every kind of the table is drawn, which the test asserts), half of them filled; the 190 members take in turn every other kind but the legend, at the default size of the kind scaled into 80 by 40 (a Post-it, which can have no parent, lies on its Base without belonging to it); the images and cards show one seeded PNG, drawn by leaving the page and entering it again after the asset is seeded (a seed resets the assets); one legend lies outside the Bases.
 
 ## Open Questions
 
