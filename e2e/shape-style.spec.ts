@@ -253,9 +253,13 @@ test.describe('Selecting free shapes shows the shape style bar', () => {
 		expect(n).toBe(6)
 		for (let i = 0; i < n; i++) {
 			const control = all.nth(i)
-			expect(((await control.getAttribute('aria-label')) ?? '').trim(), `${i}`).not.toBe('')
-			expect(((await control.getAttribute('title')) ?? '').trim(), `${i}`).not.toBe('')
+			const label = ((await control.getAttribute('aria-label')) ?? '').trim()
+			expect(label, `${i}`).not.toBe('')
+			await control.hover()
+			await expect(page.getByRole('tooltip')).toHaveText(label)
 		}
+		await page.mouse.move(5, 5)
+		await expect(page.getByRole('tooltip')).toHaveCount(0)
 		const buttons = styleBar(page).locator('button')
 		for (let i = 0; i < (await buttons.count()); i++)
 			expect(((await buttons.nth(i).innerText()) ?? '').trim()).toBe('')
