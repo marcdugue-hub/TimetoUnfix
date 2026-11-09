@@ -196,3 +196,26 @@ fn replay_of_the_avatars_needs_no_browser() {
     );
     assert_replays(f);
 }
+
+/// `board-core` / Stacking commands replay identically / Replay reproduces a session that reorders
+/// the free stack, and needs no browser.
+#[test]
+fn replay_reproduces_a_session_that_reorders_the_free_stack() {
+    let f = fixtures()
+        .into_iter()
+        .find(|f| f.name == "stacking")
+        .expect("the stacking fixture, recorded by e2e/replay-fixtures.spec.ts");
+    assert!(
+        f.log
+            .iter()
+            .any(|i| matches!(i, Input::ContextPress { .. })),
+        "the session right clicks a shape"
+    );
+    let commands = f
+        .log
+        .iter()
+        .filter(|i| matches!(i, Input::Arrange { .. }))
+        .count();
+    assert_eq!(commands, 4, "the four commands of the free stack");
+    assert_replays(f);
+}
