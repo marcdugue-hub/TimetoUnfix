@@ -747,6 +747,9 @@ test.describe('A card is an image with a banner', () => {
 			settings: FREE,
 		})
 		const card = await addCard(page)
+		// The card is added on top of the free stack, then sent to the back (spec `unfix-cards`).
+		expect(await selectedIds(page)).toEqual([card.id])
+		await page.keyboard.press('[')
 		const order = (await readShapes(page)).map((s) => s.id)
 		expect(order.indexOf(card.id)).toBeGreaterThan(order.indexOf('C'))
 		expect(order.indexOf(card.id)).toBeLessThan(order.indexOf('P'))
