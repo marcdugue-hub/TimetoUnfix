@@ -39,6 +39,7 @@ import {
 	idatDigest,
 	make,
 	moveTo,
+	NO_SHADOWS,
 	NOW,
 	officialPixels,
 	openCards,
@@ -1438,6 +1439,9 @@ test.describe('A card is exported with its banner', () => {
 	})
 
 	test('The PNG shows the banner', async ({ page }) => {
+		// The shadows are off, so that the box of the export is the card's own: since
+		// `image-shadow-rotation` a card casts the shadow, which widens the box (spec `export`).
+		await seed(page, { shapes: [], settings: NO_SHADOWS })
 		await addCard(page)
 		const file = await exportAs(page, { format: 'png', scale: 1 })
 		// The box is drawn 32 units inside the file: the strip lies below the 200 of the picture.
