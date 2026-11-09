@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import type { PerfStats } from '../src/app/board/gateway'
-import type { Document } from '../src/core-pkg/board'
+import type { Document, Shape, ShapeDef } from '../src/core-pkg/board'
 import {
 	baselineDocument,
 	click,
@@ -11,13 +11,17 @@ import {
 	type Pt,
 	postIt,
 	press,
+	readDocument,
 	readShape,
 	release,
 	seed,
+	seedAsset,
 	setCamera,
+	sha256,
 	wheel,
 	words,
 } from './helpers'
+import { pngOf } from './helpers/images'
 
 /**
  * `board-core` / Interaction stays fluid at baseline size. Figures are attached to the report and
@@ -69,6 +73,44 @@ function mixedBaseline(): Document {
 			? { ...s, kind: MIXED[((n / 3) % MIXED.length) | 0] ?? 'crewGovernance' }
 			: s,
 	)
+	return doc
+}
+
+/** The picture every image and card of `everyKindBaseline` shows: an opaque PNG of 40 by 20. */
+const PICTURE = new Uint8Array(pngOf(40, 20))
+
+/**
+ * The baseline in which every kind of the table casts its shadow (`shape-shadows`, "The shadows
+ * keep the board fluid"): the 10 Bases, of the four types in turn and half of them filled, keep their place and their 19 members
+ * each, and the members take in turn every kind of the table that is not a Base nor the legend
+ * (Turfs, the seven Crews, the Forums, the avatars, the stars, the badge, the team stamps, the
+ * Post-it, the free text holding a word, the image and the card showing a seeded picture), at the
+ * default size of the kind scaled into 80 by 40. A Post-it can have no parent: it lies on its Base
+ * without belonging to it. One legend lies outside the Bases.
+ */
+function everyKindBaseline(definitions: readonly ShapeDef[]): Document {
+	const doc = baselineDocument()
+	const isBase = (d: ShapeDef) => d.marker !== undefined
+	const kinds = definitions.filter((d) => !isBase(d) && !d.layout)
+	const types = definitions.filter(isBase)
+	const asset = sha256(PICTURE)
+	let n = 0
+	let bases = 0
+	doc.shapes = doc.shapes.map((s): Shape => {
+		if (!s.parent) {
+			const kind = (types[bases % types.length] as ShapeDef).key
+			return bases++ % 2 === 0 ? { ...s, kind, fill: '#d4d4d4' } : { ...s, kind }
+		}
+		const def = kinds[n++ % kinds.length] as ShapeDef
+		const k = Math.min(80 / def.defaultSize.w, 40 / def.defaultSize.h, 1)
+		const shape: Shape = { ...s, kind: def.key, w: def.defaultSize.w * k, h: def.defaultSize.h * k }
+		if (def.image) shape.asset = asset
+		if (def.key === 'text') shape.text = 'Plan'
+		if (!def.role.contained) delete shape.parent
+		return shape
+	})
+	const legend = definitions.find((d) => d.layout)
+	if (legend) doc.shapes.push({ id: 'LG', kind: legend.key, x: 1700, y: 100, w: 300, h: 84 })
 	return doc
 }
 
@@ -233,6 +275,49 @@ test.describe('Interaction stays fluid at baseline size', () => {
 		const stats = await stopPerf(page)
 		await report('lasso of 400 points', idle, stats, testInfo)
 		expect(stats.moves.length).toBeGreaterThanOrEqual(POINTS)
+		expect(percentile(stats.moves, 0.95)).toBeLessThanOrEqual(MOVE_P95_MS)
+		expect(median(stats.frames)).toBeLessThanOrEqual(idle * FRAME_TOLERANCE)
+	})
+})
+
+test.describe('The shadows keep the board fluid', () => {
+	test('Free drag with every shadow at baseline size', async ({ page }, testInfo) => {
+		await openEditor(page)
+		const definitions = await page.evaluate(() => window.__e2e?.definitions() ?? [])
+		const doc = everyKindBaseline(definitions)
+		await seed(page, doc)
+		// The picture is seeded after the document (a seed resets the assets), and the page is left
+		// and entered again so that every image and card is drawn from it.
+		await seedAsset(page, 'image/png', PICTURE)
+		await page.evaluate(() => {
+			const hook = window.__e2e
+			if (!hook) return
+			const first = hook.pages().current
+			hook.createPage()
+			hook.switchPage(first)
+		})
+		await setCamera(page, { x: 0, y: 0, zoom: 0.6 })
+		await page.waitForTimeout(300)
+		// Every kind of the table is drawn, with the shadows switch on.
+		const drawn = await page.evaluate(() =>
+			[...document.querySelectorAll('[data-shape-id]')].map((n) => n.getAttribute('data-kind')),
+		)
+		expect(new Set(drawn)).toEqual(new Set(definitions.map((d) => d.key)))
+		expect((await readDocument(page)).settings?.shadows ?? true).toBe(true)
+		await expect(page.locator('[data-part="picture"][data-state="loaded"]').first()).toBeVisible()
+		const idle = await idleFrame(page)
+		const start = leftOf(await readShape(page, 'D'))
+		await startPerf(page)
+		await press(page, start)
+		for (let i = 1; i <= MOVES; i++) {
+			const a = (i / MOVES) * Math.PI * 2
+			const to: Pt = { x: start.x + 40 * Math.sin(a), y: start.y + 40 * (1 - Math.cos(a)) }
+			await moveTo(page, to, 1)
+		}
+		await release(page)
+		const stats = await stopPerf(page)
+		await report('free drag with every shadow', idle, stats, testInfo)
+		expect(stats.moves.length).toBeGreaterThanOrEqual(MOVES)
 		expect(percentile(stats.moves, 0.95)).toBeLessThanOrEqual(MOVE_P95_MS)
 		expect(median(stats.frames)).toBeLessThanOrEqual(idle * FRAME_TOLERANCE)
 	})
