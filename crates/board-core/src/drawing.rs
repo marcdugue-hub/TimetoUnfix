@@ -3,6 +3,7 @@
 //! Shift, the proportion Shift forces, the minimum size and the magnet.
 
 use crate::geometry::Pt;
+use crate::grid;
 
 /// A box in document units: its top-left corner and its size.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -17,14 +18,33 @@ pub struct DrawnBox {
 /// grid with the magnet, with the proportion `ratio` (width over height) when Shift is held, and
 /// never smaller than `min`, grown from the press corner towards the pointer.
 pub fn drawn_box(
-    _press: Pt,
-    _pointer: Pt,
+    press: Pt,
+    pointer: Pt,
     _shift: bool,
     _ratio: f64,
-    _min: (f64, f64),
-    _snap: bool,
+    min: (f64, f64),
+    snap: bool,
 ) -> DrawnBox {
-    todo!()
+    let (a, b) = if snap {
+        (on_grid(press), on_grid(pointer))
+    } else {
+        (press, pointer)
+    };
+    // The box extends from the press corner towards the pointer, on each axis, and is grown to
+    // the minimum in that direction.
+    let w = (b.x - a.x).abs().max(min.0);
+    let h = (b.y - a.y).abs().max(min.1);
+    let x = if b.x >= a.x { a.x } else { a.x - w };
+    let y = if b.y >= a.y { a.y } else { a.y - h };
+    DrawnBox { x, y, w, h }
+}
+
+/// A point on the nearest dot of the grid.
+fn on_grid(p: Pt) -> Pt {
+    Pt {
+        x: grid::snap(p.x),
+        y: grid::snap(p.y),
+    }
 }
 
 #[cfg(test)]

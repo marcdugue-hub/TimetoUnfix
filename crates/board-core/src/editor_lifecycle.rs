@@ -2,14 +2,17 @@
 //! it belongs to, and how a gesture is recorded as one undo step (foundations, design D5 and D7;
 //! nested-containment, design D3 and D4).
 
-use board_model::{Avatar, KindId, Shape, definition};
+use board_model::Shape;
+use board_model::{Avatar, KindId, ShapeDef, ShapeId, definition};
 
-use super::{Editor, shape_polygon};
+use super::{Drawing, Editor, shape_polygon};
+use crate::drawing::drawn_box;
 use crate::geometry::{Pt, pt};
 use crate::grid;
 use crate::groups::normalize;
 use crate::history::{Entry, Op};
 use crate::ids::issue_id;
+use crate::input::Mods;
 use crate::membership::{base_owner, effective_layer, in_footprint, is_base, parent_for};
 use crate::placement::{Footprint, place};
 
@@ -29,8 +32,37 @@ impl Editor {
             y = grid::snap(y);
         }
         let mut center = pt(x + def.default_size.w / 2.0, y + def.default_size.h / 2.0);
-        let mut shape = Shape {
-            id: id.clone(),
+        let mut shape = self.new_shape(kind, def, id.clone(), x, y);
+        if is_base(&shape) && self.doc.settings.non_overlap {
+            // Only a Base is subject to the rule. The place found is the place recorded, so redo
+            // does not run the search again.
+            let at = place(
+                center,
+                |c| vec![centered_polygon(&shape, c)],
+                &self.footprints(),
+            );
+            shape.x = at.x - shape.w / 2.0;
+            shape.y = at.y - shape.h / 2.0;
+            center = at;
+        }
+        let index = self.paint_index(def.layer);
+        // The parent is the topmost container drawn below the shape, at its final place: after the
+        // magnet and after the Base placement (design D3.1). A kind that cannot be contained (the
+        // Post-it) has none.
+        shape.parent = if def.role.contained {
+            parent_for(&self.doc, index, center)
+        } else {
+            None
+        };
+        self.doc.shapes.insert(index, shape.clone());
+        self.finish_creation(def, shape, index);
+    }
+
+    /// A new shape of `kind` at `(x, y)`, at the default size of its kind, with no parent: the
+    /// fields every creation starts from (a click and a drawing).
+    fn new_shape(&mut self, kind: &KindId, def: &ShapeDef, id: ShapeId, x: f64, y: f64) -> Shape {
+        Shape {
+            id,
             kind: kind.clone(),
             parent: None,
             x,
@@ -59,29 +91,13 @@ impl Editor {
             group: None,
             number: def.numbered.then(|| self.next_number(kind)),
             asset: None,
-        };
-        if is_base(&shape) && self.doc.settings.non_overlap {
-            // Only a Base is subject to the rule. The place found is the place recorded, so redo
-            // does not run the search again.
-            let at = place(
-                center,
-                |c| vec![centered_polygon(&shape, c)],
-                &self.footprints(),
-            );
-            shape.x = at.x - shape.w / 2.0;
-            shape.y = at.y - shape.h / 2.0;
-            center = at;
         }
-        let index = self.paint_index(def.layer);
-        // The parent is the topmost container drawn below the shape, at its final place: after the
-        // magnet and after the Base placement (design D3.1). A kind that cannot be contained (the
-        // Post-it) has none.
-        shape.parent = if def.role.contained {
-            parent_for(&self.doc, index, center)
-        } else {
-            None
-        };
-        self.doc.shapes.insert(index, shape.clone());
+    }
+
+    /// Records the creation of `shape`, already in the document at `index`, as one undo step,
+    /// disarms the tool and selects the new shape.
+    fn finish_creation(&mut self, def: &ShapeDef, shape: Shape, index: usize) {
+        let id = shape.id.clone();
         self.history.record(Entry {
             ops: vec![Op::Create { shape, index }],
         });
@@ -94,6 +110,71 @@ impl Editor {
         }
         self.dirty.insert(id);
         self.order_dirty = true;
+    }
+
+    /// The first move of a drag with the tool of a kind drawn by a drag (shapes-core, design D5):
+    /// the shape is inserted on top of its rank, with no parent and no history entry. `None` for a
+    /// kind that is not drawn by a drag.
+    pub(super) fn start_drawing(&mut self, kind: &KindId, press_doc: Pt) -> Option<Drawing> {
+        let def = definition(kind).filter(|d| d.draw.is_some())?;
+        let id = issue_id(&mut self.doc, kind);
+        let shape = self.new_shape(kind, def, id.clone(), press_doc.x, press_doc.y);
+        let index = self.paint_index(def.layer);
+        self.doc.shapes.insert(index, shape);
+        self.text_box = None;
+        self.dirty.insert(id.clone());
+        self.order_dirty = true;
+        Some(Drawing {
+            kind: kind.clone(),
+            press_doc,
+            id,
+            index,
+        })
+    }
+
+    /// The drawn shape takes the box between the press and the pointer.
+    pub(super) fn draw_to(&mut self, d: &mut Drawing, screen: Pt, mods: Mods) {
+        let Some(def) = definition(&d.kind) else {
+            return;
+        };
+        let (min_w, min_h) = def.resize.map_or((1.0, 1.0), |r| (r.min_w, r.min_h));
+        let ratio = def.draw.map_or(1.0, |p| p.ratio);
+        let pointer = self.screen_to_doc(screen);
+        let b = drawn_box(
+            d.press_doc,
+            pointer,
+            mods.shift,
+            ratio,
+            (min_w, min_h),
+            self.doc.settings.snap,
+        );
+        if let Some(s) = self.doc.shapes.get_mut(d.index) {
+            s.x = b.x;
+            s.y = b.y;
+            s.w = b.w;
+            s.h = b.h;
+            self.dirty.insert(d.id.clone());
+        }
+    }
+
+    /// The release of a drawing: the parent under the centre of the drawn box, one undo step, the
+    /// tool disarmed and the shape selected.
+    pub(super) fn finish_drawing(&mut self, d: Drawing) {
+        let Some(def) = definition(&d.kind) else {
+            return;
+        };
+        let Some(s) = self.doc.shapes.get(d.index) else {
+            return;
+        };
+        let center = pt(s.x + s.w / 2.0, s.y + s.h / 2.0);
+        let parent = if def.role.contained {
+            parent_for(&self.doc, d.index, center)
+        } else {
+            None
+        };
+        self.doc.shapes[d.index].parent = parent;
+        let shape = self.doc.shapes[d.index].clone();
+        self.finish_creation(def, shape, d.index);
     }
 
     /// The number a new shape of a `numbered` kind takes: one more than the largest number carried

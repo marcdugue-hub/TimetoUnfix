@@ -171,6 +171,17 @@ struct Creating {
     press_doc: Pt,
 }
 
+/// A free shape being drawn by a drag of its tool (`editor_lifecycle.rs`, shapes-core design D5):
+/// the shape is in the document from the first move, with no history entry until the release.
+#[derive(Debug)]
+struct Drawing {
+    kind: KindId,
+    press_doc: Pt,
+    /// The id of the drawn shape and its place in the paint order.
+    id: ShapeId,
+    index: usize,
+}
+
 /// The gesture in progress. A box around a variant would add an allocation on the first move of
 /// every drag for no gain: the enum lives in the editor and is moved as a whole.
 #[allow(clippy::large_enum_variant)]
@@ -179,6 +190,8 @@ enum Gesture {
     #[default]
     Idle,
     Creating(Creating),
+    /// A free shape drawn by a drag of its tool.
+    Drawing(Drawing),
     Pointing(Pointing),
     Translating(Translating),
     /// A duplicate drag: the copies inserted and moved (`board-interaction`, design D3).
@@ -1165,12 +1178,23 @@ impl Editor {
             }
             Gesture::Creating(c) => {
                 let (dx, dy) = (screen.x - c.press_screen.x, screen.y - c.press_screen.y);
-                // A press that becomes a drag creates nothing and leaves the tool armed.
+                // A press that becomes a drag draws a kind drawn by a drag; for any other kind it
+                // creates nothing and leaves the tool armed.
                 self.gesture = if dx * dx + dy * dy >= DRAG_DISTANCE * DRAG_DISTANCE {
-                    Gesture::Canceled
+                    match self.start_drawing(&c.kind, c.press_doc) {
+                        Some(mut d) => {
+                            self.draw_to(&mut d, screen, mods);
+                            Gesture::Drawing(d)
+                        }
+                        None => Gesture::Canceled,
+                    }
                 } else {
                     Gesture::Creating(c)
                 };
+            }
+            Gesture::Drawing(mut d) => {
+                self.draw_to(&mut d, screen, mods);
+                self.gesture = Gesture::Drawing(d);
             }
             other => self.gesture = other,
         }
@@ -1179,6 +1203,7 @@ impl Editor {
     fn pointer_up(&mut self) {
         match std::mem::take(&mut self.gesture) {
             Gesture::Creating(c) => self.create_shape(&c.kind, c.press_doc),
+            Gesture::Drawing(d) => self.finish_drawing(d),
             Gesture::Translating(t) => {
                 // The parents are recomputed before the entry is built, so the change of parent
                 // belongs to the undo step of the move (nested-containment, design D3.2).
