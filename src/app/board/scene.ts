@@ -499,7 +499,17 @@ export class Scene {
 		// An image is drawn from the blob URL of its asset: the URL is part of what it looks like.
 		const picture =
 			def?.image && s.asset !== undefined ? (this.imageSource?.(s.asset) ?? '') : undefined
-		const content = `${picture ?? ''},${s.asset ?? ''},${legend},${s.kind},${s.w},${h},${s.h},${s.text ?? ''},${hidden},${s.avatar?.face ?? ''},${s.avatar?.lead ?? false},${fill ?? ''},${s.textFit === true},${this.shadows},${iconFill ?? ''},${s.font ?? ''},${s.textColor ?? ''},${s.verticalAlign ?? ''},${box},${marker},${s.number ?? ''},${this.language},${angle}`
+		// The style fields of a free shape are part of what it looks like (shapes-core, design D4).
+		const freeStyle = {
+			stroke: s.stroke,
+			strokeWidth: s.strokeWidth,
+			dash: s.dash,
+			radius: s.radius,
+		}
+		const styleKey = def?.draw
+			? `${s.stroke ?? ''},${s.strokeWidth ?? ''},${s.dash ?? ''},${s.radius ?? ''}`
+			: ''
+		const content = `${styleKey},${picture ?? ''},${s.asset ?? ''},${legend},${s.kind},${s.w},${h},${s.h},${s.text ?? ''},${hidden},${s.avatar?.face ?? ''},${s.avatar?.lead ?? false},${fill ?? ''},${s.textFit === true},${this.shadows},${iconFill ?? ''},${s.font ?? ''},${s.textColor ?? ''},${s.verticalAlign ?? ''},${box},${marker},${s.number ?? ''},${this.language},${angle}`
 		if (entry.content !== content) {
 			entry.content = content
 			entry.node.setAttribute('data-kind', s.kind)
@@ -610,6 +620,8 @@ export class Scene {
 						1,
 						fill,
 						numbered ? { number, stages: this.stages } : undefined,
+						{},
+						def?.draw ? freeStyle : {},
 					),
 				]
 			}

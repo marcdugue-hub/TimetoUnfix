@@ -43,8 +43,12 @@ export interface ShapeStyle {
 }
 
 /** The SVG dash pattern of a dash style for an outline `width` wide, or none for a solid line. */
-export function dashPattern(_dash: ShapeStyle['dash'], _width: number): string | undefined {
-	throw new Error('not implemented')
+export function dashPattern(dash: ShapeStyle['dash'], width: number): string | undefined {
+	// Editor choices in multiples of the width (design D4): a dash of three widths and a gap of
+	// two; a dot (a round cap on a dash of 0) every two widths.
+	if (dash === 'dashed') return `${3 * width} ${2 * width}`
+	if (dash === 'dotted') return `0 ${2 * width}`
+	return undefined
 }
 
 /**
@@ -53,9 +57,24 @@ export function dashPattern(_dash: ShapeStyle['dash'], _width: number): string |
  * and the defaults of its kind (spec `shapes`, "A free shape is drawn black on white by default").
  */
 export function freeShapeAttributes(
-	_def: ShapeDef,
-	_fill: string | undefined,
-	_style: ShapeStyle,
+	def: ShapeDef,
+	fill: string | undefined,
+	style: ShapeStyle,
 ): Record<string, string | number> {
-	throw new Error('not implemented')
+	const width = style.strokeWidth ?? def.style.strokeWidth
+	const attrs: Record<string, string | number> = {
+		// The fill never changes the outline, unlike the border of a Post-it.
+		stroke: style.stroke ?? def.style.stroke,
+		fill: fill !== undefined && fill !== '' ? fill : (def.style.fill ?? 'none'),
+		'stroke-width': width,
+	}
+	const dash = dashPattern(style.dash, width)
+	if (dash) attrs['stroke-dasharray'] = dash
+	if (style.dash === 'dotted') attrs['stroke-linecap'] = 'round'
+	// Only a kind that takes a corner radius draws it (the rectangle).
+	if (def.draw?.cornerRadius && style.radius !== undefined && style.radius > 0) {
+		attrs.rx = style.radius
+		attrs.ry = style.radius
+	}
+	return attrs
 }
