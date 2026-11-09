@@ -65,11 +65,12 @@ fn a_kind_that_carries_no_text_offers_none() {
         assert!(d.text.is_none_or(|t| t.vertical_align.is_none()), "{key}");
     }
     // The lifecycle badge and the teaming stamps: whatever their keys, no family outside the four
-    // label families and no note offers the choice.
+    // label families and no note offers the choice. The free shapes of `shapes-core` carry a label
+    // that offers it (spec `shape-definitions` changed: "The free shapes opt in with middle").
     for d in DEFINITIONS.iter().filter(|d| {
         !matches!(
             d.family,
-            Family::Base | Family::Turf | Family::Crew | Family::Forum
+            Family::Base | Family::Turf | Family::Crew | Family::Forum | Family::Shape
         )
     }) {
         assert!(
@@ -77,6 +78,20 @@ fn a_kind_that_carries_no_text_offers_none() {
             "{}",
             d.key
         );
+    }
+}
+
+/// A definition says whether the text of a kind offers a vertical alignment › The free shapes opt
+/// in with middle.
+#[test]
+fn the_free_shapes_opt_in_with_middle() {
+    for key in ["shapeOval", "shapeRect", "shapeDiamond", "shapeTriangle"] {
+        let d = DEFINITIONS
+            .iter()
+            .find(|d| d.key == key)
+            .unwrap_or_else(|| panic!("{key} exists"));
+        let text = d.text.unwrap_or_else(|| panic!("{key} carries a label"));
+        assert_eq!(text.vertical_align, Some(VerticalAlign::Middle), "{key}");
     }
 }
 
@@ -103,6 +118,10 @@ mod field {
             text_color: None,
             vertical_align: None,
             text_box: None,
+            stroke: None,
+            stroke_width: None,
+            dash: None,
+            radius: None,
             number: None,
             asset: None,
             text_fit: false,

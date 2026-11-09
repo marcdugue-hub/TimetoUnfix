@@ -12,8 +12,8 @@ use self::text_edit::Click;
 use crate::brush::Path;
 use crate::delta::{Camera, Composition, Delta, GroupOutline, Guide, Outline};
 use crate::geometry::{
-    Bounds, BoxSpec, Part, Poly, Pt, TranslateClamp, distance_to_outline, ellipse_polygon,
-    point_in_convex, polygon_bounds, pt, rect_polygon,
+    Bounds, BoxSpec, Part, Poly, Pt, TranslateClamp, diamond_polygon, distance_to_outline,
+    ellipse_polygon, point_in_convex, polygon_bounds, pt, rect_polygon, triangle_polygon,
 };
 use crate::grid;
 use crate::groups;
@@ -171,6 +171,19 @@ struct Creating {
     press_doc: Pt,
 }
 
+/// A free shape being drawn by a drag of its tool (`editor_lifecycle.rs`, shapes-core design D5):
+/// the shape is in the document from the first move, with no history entry until the release.
+#[derive(Debug)]
+struct Drawing {
+    kind: KindId,
+    press_doc: Pt,
+    /// The id of the drawn shape and its place in the paint order.
+    id: ShapeId,
+    index: usize,
+    /// The id counter of the document at the press, which Escape gives back.
+    counter: u64,
+}
+
 /// The gesture in progress. A box around a variant would add an allocation on the first move of
 /// every drag for no gain: the enum lives in the editor and is moved as a whole.
 #[allow(clippy::large_enum_variant)]
@@ -179,6 +192,8 @@ enum Gesture {
     #[default]
     Idle,
     Creating(Creating),
+    /// A free shape drawn by a drag of its tool.
+    Drawing(Drawing),
     Pointing(Pointing),
     Translating(Translating),
     /// A duplicate drag: the copies inserted and moved (`board-interaction`, design D3).
@@ -347,6 +362,10 @@ fn normalize_page(doc: &mut Document, legacy: bool) {
 pub(super) fn kind_polygon(kind: &KindId, b: &BoxSpec) -> Poly {
     match definition(kind).map(|d| d.primitive) {
         Some(Primitive::Ellipse) => ellipse_polygon(b),
+        // The two polygons of the free shapes (shapes-core, design D2): convex, as the hit test
+        // and the brush need.
+        Some(Primitive::Diamond) => diamond_polygon(b),
+        Some(Primitive::Triangle) => triangle_polygon(b),
         // A star, a lifecycle badge and a team stamp are hit on their whole box and not on their
         // points, their disc or their circle (investment-stars, design D8; lifecycle-badges,
         // design D9; teaming-options, design D4).
@@ -1161,12 +1180,23 @@ impl Editor {
             }
             Gesture::Creating(c) => {
                 let (dx, dy) = (screen.x - c.press_screen.x, screen.y - c.press_screen.y);
-                // A press that becomes a drag creates nothing and leaves the tool armed.
+                // A press that becomes a drag draws a kind drawn by a drag; for any other kind it
+                // creates nothing and leaves the tool armed.
                 self.gesture = if dx * dx + dy * dy >= DRAG_DISTANCE * DRAG_DISTANCE {
-                    Gesture::Canceled
+                    match self.start_drawing(&c.kind, c.press_doc) {
+                        Some(mut d) => {
+                            self.draw_to(&mut d, screen, mods);
+                            Gesture::Drawing(d)
+                        }
+                        None => Gesture::Canceled,
+                    }
                 } else {
                     Gesture::Creating(c)
                 };
+            }
+            Gesture::Drawing(mut d) => {
+                self.draw_to(&mut d, screen, mods);
+                self.gesture = Gesture::Drawing(d);
             }
             other => self.gesture = other,
         }
@@ -1175,6 +1205,7 @@ impl Editor {
     fn pointer_up(&mut self) {
         match std::mem::take(&mut self.gesture) {
             Gesture::Creating(c) => self.create_shape(&c.kind, c.press_doc),
+            Gesture::Drawing(d) => self.finish_drawing(d),
             Gesture::Translating(t) => {
                 // The parents are recomputed before the entry is built, so the change of parent
                 // belongs to the undo step of the move (nested-containment, design D3.2).
@@ -1640,6 +1671,11 @@ impl Editor {
                 Gesture::Brushing(b) => self.cancel_brushing(b),
                 Gesture::Duplicating(d) => {
                     self.cancel_duplicating(d);
+                    self.gesture = Gesture::Canceled;
+                }
+                // A drawing is removed with no step, and the tool is disarmed (shapes-core, D12).
+                Gesture::Drawing(d) => {
+                    self.cancel_drawing(d);
                     self.gesture = Gesture::Canceled;
                 }
                 // The press already started is canceled, so its release creates nothing.

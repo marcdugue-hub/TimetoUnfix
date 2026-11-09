@@ -12,6 +12,7 @@ import {
 	numberFontSize,
 	stageOf,
 } from './badge'
+import { freeShapeAttributes, pointsAttribute, polygonPoints, type ShapeStyle } from './shapes'
 import { LETTER_SHARE, starAttribute } from './star'
 import { teamGeometry } from './team'
 
@@ -53,6 +54,13 @@ function primitive(
 			return svg('rect', { ...attrs, width: w, height: h, rx: p.radius })
 		case 'rect':
 			return svg('rect', { ...attrs, width: w, height: h })
+		// The diamond and the triangle of the free shapes (shapes-core, design D2).
+		case 'diamond':
+		case 'triangle':
+			return svg('polygon', {
+				...attrs,
+				points: pointsAttribute(polygonPoints(p.type, w, h)),
+			})
 		case 'star8':
 			return svg('polygon', { ...attrs, points: starAttribute(w, h) })
 		case 'team':
@@ -101,6 +109,7 @@ export function figure(
 	fill?: string,
 	badge?: BadgeInput,
 	options: { rim?: number } = {},
+	shapeStyle: ShapeStyle = {},
 ): SVGElement[] {
 	if (!def) return []
 	const { style } = def
@@ -138,6 +147,18 @@ export function figure(
 	// then the body that casts its shadow (`shadow.ts`, `bodyOf`). Read from the style, not from
 	// the key, so the palette tile can show it too.
 	if (style.fill === undefined && style.stroke === 'none' && !style.rim) return []
+	// A free shape: its own stroke, width, dash, fill and corner radius over the defaults of its
+	// kind, and no darker border from its fill (spec `shapes`, design D4).
+	if (def.draw) {
+		const attrs = freeShapeAttributes(def, fill, shapeStyle)
+		const body = primitive(def, w, h, {
+			...attrs,
+			'vector-effect': 'non-scaling-stroke',
+			'stroke-width': Number(attrs['stroke-width']) * scale,
+		})
+		body.setAttribute('data-part', 'body')
+		return [body]
+	}
 	// The fill of the shape replaces the pair of the kind, and its border follows the fill. A fill
 	// the tone cannot be computed from keeps the border of the kind (design D4).
 	const held = style.fillSource === 'shapeOrKind' && fill !== undefined && fill !== ''

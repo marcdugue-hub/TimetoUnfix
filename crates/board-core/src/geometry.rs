@@ -74,6 +74,26 @@ pub fn ellipse_polygon(b: &BoxSpec) -> Poly {
     place(&local, b)
 }
 
+/// The diamond of a box: its four vertices are the middles of the sides (shapes-core, design D2).
+pub fn diamond_polygon(b: &BoxSpec) -> Poly {
+    let (w, h) = (b.w, b.h);
+    place(
+        &[
+            pt(w / 2.0, 0.0),
+            pt(w, h / 2.0),
+            pt(w / 2.0, h),
+            pt(0.0, h / 2.0),
+        ],
+        b,
+    )
+}
+
+/// The isosceles triangle of a box: its apex at the middle of the top side, its base along the
+/// bottom side (shapes-core, design D2).
+pub fn triangle_polygon(b: &BoxSpec) -> Poly {
+    place(&[pt(b.w / 2.0, 0.0), pt(b.w, b.h), pt(0.0, b.h)], b)
+}
+
 pub fn polygon_bounds(p: &[Pt]) -> Bounds {
     let mut b = Bounds {
         min_x: f64::INFINITY,
@@ -508,6 +528,40 @@ mod tests {
                     polygons_overlap(&translate(&a.poly, offset.x, offset.y), &b.poly, tolerance)
                 })
         })
+    }
+
+    fn boxed(x: f64, y: f64, w: f64, h: f64) -> BoxSpec {
+        BoxSpec {
+            x,
+            y,
+            w,
+            h,
+            rotation: 0.0,
+        }
+    }
+
+    /// Spec `shapes`, "The four free shapes are four kinds of one table › The diamond has its
+    /// vertices on the middles of its sides".
+    #[test]
+    fn the_diamond_has_its_vertices_on_the_middles_of_its_sides() {
+        assert_eq!(
+            diamond_polygon(&boxed(300.0, 300.0, 140.0, 100.0)),
+            vec![
+                pt(370.0, 300.0),
+                pt(440.0, 350.0),
+                pt(370.0, 400.0),
+                pt(300.0, 350.0)
+            ]
+        );
+    }
+
+    /// Spec `shapes`, "The four free shapes are four kinds of one table › The triangle points up".
+    #[test]
+    fn the_triangle_points_up() {
+        assert_eq!(
+            triangle_polygon(&boxed(300.0, 300.0, 120.0, 104.0)),
+            vec![pt(360.0, 300.0), pt(420.0, 404.0), pt(300.0, 404.0)]
+        );
     }
 
     #[test]

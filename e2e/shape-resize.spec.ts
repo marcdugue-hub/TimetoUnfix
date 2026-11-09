@@ -405,6 +405,20 @@ test.describe('Modifier keys while resizing', () => {
 		expect(s.w).toBeGreaterThan(200)
 	})
 
+	test('Shift forces the proportion of a free shape', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'R', kind: 'shapeRect', x: 300, y: 300, w: 160, h: 100 } as Shape],
+			settings: { nonOverlap: true, guides: false },
+		})
+		await click(page, { x: 380, y: 350 })
+		await page.keyboard.down('Shift')
+		await drag(page, { x: 460, y: 400 }, { x: 500, y: 410 })
+		await page.keyboard.up('Shift')
+		// A free shape gets its canonical proportion (a square), where a Post-it keeps the ratio it
+		// has (spec `shape-resize`, change `shapes-core`).
+		expect(await readShape(page, 'R')).toMatchObject({ x: 300, y: 300, w: 200, h: 200 })
+	})
+
 	test('Alt resizes from the center', async ({ page }) => {
 		await selectPostIt(page)
 		await page.keyboard.down('Alt')

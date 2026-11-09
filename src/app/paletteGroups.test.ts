@@ -22,11 +22,13 @@ describe('The palette groups', () => {
 			'person',
 			'annotation',
 			'facilitation',
+			'shapes',
 		])
-		// The Base and Turf group comes first, the Facilitation tools last (spec `icon-toolbar`,
-		// issue #127: the order the owner builds a diagram in).
+		// The Base and Turf group comes first, the Shapes group last (spec `icon-toolbar`, issue
+		// #127: the order the owner builds a diagram in; change `shapes-core` adds the Shapes group).
 		expect(groups[0]?.label).toBe('palette.family.baseTurf')
-		expect(groups.at(-1)?.label).toBe('palette.family.facilitation')
+		expect(groups.at(-2)?.label).toBe('palette.family.facilitation')
+		expect(groups.at(-1)?.label).toBe('palette.family.shapes')
 		expect(groups.map((g) => g.testId)).toEqual([
 			'palette-group-base-turf',
 			'palette-group-crew',
@@ -34,12 +36,13 @@ describe('The palette groups', () => {
 			'palette-group-person',
 			'palette-group-annotation',
 			'palette-group-facilitation',
+			'palette-group-shapes',
 		])
 	})
 
 	it('the_fifth_group_holds_the_annotations_tile', () => {
 		const groups = paletteGroups(kinds)
-		expect(groups).toHaveLength(6)
+		expect(groups).toHaveLength(7)
 		const fifth = groups[4]
 		expect(fifth?.label).toBe('palette.family.annotation')
 		// Only the Maintenance star has a tile: the three others are reached from the toolbar.
@@ -48,18 +51,18 @@ describe('The palette groups', () => {
 			'lifecycleBadge',
 			'teamSteady',
 		])
-		expect(groups.flatMap((g) => g.tiles)).toHaveLength(28)
+		expect(groups.flatMap((g) => g.tiles)).toHaveLength(32)
 	})
 
 	it('the_annotations_group_holds_the_star_the_badge_and_the_steady_team', () => {
 		const groups = paletteGroups(kinds)
-		expect(groups).toHaveLength(6)
+		expect(groups).toHaveLength(7)
 		expect(groups[4]?.tiles.map((t) => t.key)).toEqual([
 			'starMaintenance',
 			'lifecycleBadge',
 			'teamSteady',
 		])
-		expect(groups.flatMap((g) => g.tiles)).toHaveLength(28)
+		expect(groups.flatMap((g) => g.tiles)).toHaveLength(32)
 	})
 
 	it('the_facilitation_group_holds_its_tiles_and_commands_in_order', () => {
@@ -82,9 +85,10 @@ describe('The palette groups', () => {
 		expect(keys('facilitation')).toEqual(['postIt', 'text'])
 		expect(keys('person')).toEqual(['avatar', 'avatarSlightlySmiling', 'avatarRobot', 'avatarLead'])
 		expect(keys('annotation')).toEqual(['starMaintenance', 'lifecycleBadge', 'teamSteady'])
-		// 28 shape tiles in all, and no hidden or legacy kind among them.
+		expect(keys('shapes')).toEqual(['shapeOval', 'shapeRect', 'shapeDiamond', 'shapeTriangle'])
+		// 32 shape tiles in all, and no hidden or legacy kind among them.
 		const tiles = groups.flatMap((g) => g.tiles)
-		expect(tiles).toHaveLength(28)
+		expect(tiles).toHaveLength(32)
 		expect(tiles.map((t) => t.key)).not.toContain('starExtension')
 		expect(tiles.map((t) => t.key)).not.toContain('teamDynamic')
 		expect(tiles.map((t) => t.key)).not.toContain('base')
@@ -95,5 +99,25 @@ describe('The palette groups', () => {
 	it('no_kind_is_shown_in_two_groups', () => {
 		const keys = paletteGroups(kinds).flatMap((g) => g.tiles.map((t) => t.key))
 		expect(new Set(keys).size).toBe(keys.length)
+	})
+})
+
+describe('The palette is a side panel of tiles grouped by family', () => {
+	it('The Shapes group closes the palette', () => {
+		const groups = paletteGroups(kinds)
+		expect(groups).toHaveLength(7)
+		const last = groups.at(-1)
+		expect(last?.key).toBe('shapes')
+		expect(last?.families).toEqual(['shape'])
+		expect(last?.testId).toBe('palette-group-shapes')
+		expect(last?.label).toBe('palette.family.shapes')
+		expect(last?.commands).toEqual([])
+		expect(last?.tiles.map((t) => t.key)).toEqual([
+			'shapeOval',
+			'shapeRect',
+			'shapeDiamond',
+			'shapeTriangle',
+		])
+		expect(groups.at(-2)?.key).toBe('facilitation')
 	})
 })

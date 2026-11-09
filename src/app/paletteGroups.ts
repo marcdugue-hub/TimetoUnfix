@@ -2,7 +2,8 @@ import type { ShapeDef } from '../core-pkg/board'
 
 /**
  * The groups of the palette, in their order: Bases and Turfs, Crews, Forums, Avatars, Annotations,
- * Facilitation tools (spec `icon-toolbar`, change `palette-order`, issue #127). The grouping is a
+ * Facilitation tools, Shapes (spec `icon-toolbar`, change `palette-order`, issue #127; the Shapes
+ * group comes from change `shapes-core`). The grouping is a
  * view of the page: the definitions keep their `family` and their layer order, and a group lists
  * the families it draws, in that order, then the commands (buttons) it holds. The laser pointer is
  * a page mode and has no tile. A new group is one more row of `GROUPS`.
@@ -14,6 +15,7 @@ export type PaletteGroupKey =
 	| 'person'
 	| 'annotation'
 	| 'facilitation'
+	| 'shapes'
 
 /** A button of the palette that arms no tool: it runs a command (spec `legend`, `unfix-cards`, `image-import`). */
 export type PaletteCommandId = 'legend' | 'cards' | 'importImage'
@@ -74,6 +76,14 @@ const GROUPS: readonly Omit<PaletteGroup, 'tiles'>[] = [
 		testId: 'palette-group-facilitation',
 		label: 'palette.family.facilitation',
 		commands: ['legend', 'cards', 'importImage'],
+	},
+	// The four free shapes, after the facilitation tools (change `shapes-core`, design D8).
+	{
+		key: 'shapes',
+		families: ['shape'],
+		testId: 'palette-group-shapes',
+		label: 'palette.family.shapes',
+		commands: [],
 	},
 ]
 

@@ -116,6 +116,8 @@ pub enum Family {
     /// The Teaming Options, the four stamps of a team (teaming-options, design D1). A family of
     /// their own so that the star and badge code, which filter on `Annotation`, never sees them.
     Teaming,
+    /// The four free shapes of the Shapes group (shapes-core, design D1).
+    Shape,
 }
 
 /// The geometric figure inscribed in the box of a shape.
@@ -145,6 +147,11 @@ pub enum Primitive {
         #[serde(rename = "longArrows")]
         long_arrows: bool,
     },
+    /// A diamond whose four vertices are the middles of the sides of its box (shapes-core, D2).
+    Diamond,
+    /// An isosceles triangle, its apex at the middle of the top side of its box and its base along
+    /// the bottom side (shapes-core, D2).
+    Triangle,
 }
 
 /// A width and a height, in document units.
@@ -280,6 +287,11 @@ pub struct TextSpec {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub vertical_align: Option<VerticalAlign>,
+    /// The default text area given as shares of the box: fractions of the width (left, right) and
+    /// of the height (top, bottom) removed before the fixed insets of `area` (shapes-core, D7).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub area_share: Option<Insets>,
 }
 
 /// Where the pictogram of a shape sits. The anchor is given by the kind, not by the proportions.
@@ -331,6 +343,18 @@ pub struct ResizeSpec {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub keep_own_ratio: bool,
+}
+
+/// A kind with this part is drawn by a drag of its tool, takes the style fields of a free shape and
+/// has a proportion that Shift forces (shapes-core, design D3).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct DrawSpec {
+    /// Width over height that Shift forces while the shape is drawn and on a corner of a resize.
+    pub ratio: f64,
+    /// The shape may carry a corner radius (the rectangle).
+    pub corner_radius: bool,
 }
 
 /// A kind with this part is an avatar: a smiley on a disc whose look carries the role. The model
@@ -510,6 +534,14 @@ pub struct ShapeDef {
     /// image (image-import, design D1). The core reads the part and never the key.
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub image: Option<ImageSpec>,
+    /// Present when the kind is drawn by a drag of its tool (the four free shapes, shapes-core,
+    /// design D3).
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub draw: Option<DrawSpec>,
+    /// The pictogram of `assets/pictos/` that the tile of the kind shows instead of its figure
+    /// (shapes-core, design D8). Data of the view.
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub tile_icon: Option<&'static str>,
 }
 
 // ---------------------------------------------------------------------- rows
@@ -558,6 +590,7 @@ const fn label(area: Insets, align: TextAlign, color: &'static str, padding: f64
         plain: false,
         auto_font: None,
         vertical_align: Some(VerticalAlign::Top),
+        area_share: None,
     }
 }
 
@@ -646,6 +679,7 @@ const fn base(
                 plain: true,
                 auto_font: None,
                 vertical_align: None,
+                area_share: None,
             },
         }),
         rotatable: false,
@@ -654,6 +688,8 @@ const fn base(
         legend_heading: Some(LegendHeading::Base),
         layout: None,
         unique: false,
+        draw: None,
+        tile_icon: None,
         image: None,
     }
 }
@@ -703,6 +739,8 @@ const fn forum(
         legend_heading: Some(LegendHeading::Forum),
         layout: None,
         unique: false,
+        draw: None,
+        tile_icon: None,
         image: None,
     }
 }
@@ -751,6 +789,8 @@ const fn bar(
         legend_heading: Some(LegendHeading::Crew),
         layout: None,
         unique: false,
+        draw: None,
+        tile_icon: None,
         image: None,
     }
 }
@@ -799,6 +839,8 @@ const fn vertical(
         legend_heading: Some(LegendHeading::Crew),
         layout: None,
         unique: false,
+        draw: None,
+        tile_icon: None,
         image: None,
     }
 }
@@ -849,6 +891,8 @@ const fn turf(
         legend_heading: Some(LegendHeading::Turf),
         layout: None,
         unique: false,
+        draw: None,
+        tile_icon: None,
         image: None,
     }
 }
@@ -907,6 +951,7 @@ const fn avatar(
             plain: true,
             auto_font: None,
             vertical_align: None,
+            area_share: None,
         }),
         resize: None,
         avatar: Some(AvatarSpec {
@@ -926,6 +971,8 @@ const fn avatar(
         legend_heading: None,
         layout: None,
         unique: false,
+        draw: None,
+        tile_icon: None,
         image: None,
     }
 }
@@ -994,6 +1041,8 @@ const fn star(
         legend_heading: Some(LegendHeading::Star),
         layout: None,
         unique: false,
+        draw: None,
+        tile_icon: None,
         image: None,
     }
 }
@@ -1052,6 +1101,8 @@ const fn team(
         legend_heading: Some(LegendHeading::Team),
         layout: None,
         unique: false,
+        draw: None,
+        tile_icon: None,
         image: None,
     }
 }
@@ -1098,11 +1149,91 @@ const LIFECYCLE_BADGE: ShapeDef = ShapeDef {
     legend_heading: Some(LegendHeading::Stage),
     layout: None,
     unique: false,
+    draw: None,
+    tile_icon: None,
     image: None,
 };
 
 /// The layer rank shared by every free kind (`stacking-order`, design D1): above every unFIX rank.
 pub const FREE_LAYER: u8 = 100;
+
+/// A free shape of the Shapes group (shapes-core, design D1 to D4 and D7). Not an unFIX symbol:
+/// `unfix/` defines none of them, so the look, the sizes and the minimum are editor choices. Black
+/// outline 2 wide on white, solid, the shadow of every element, turned like a Post-it, contained
+/// like an image (`ANNOTATION`: contained, contains nothing, no footprint), in the free stack.
+/// The label is centred and black, 8 to 16, middle by default, in the rectangle inscribed in the
+/// figure given as shares of the box.
+const fn free_shape(
+    key: &'static str,
+    name_key: &'static str,
+    primitive: Primitive,
+    default_size: Size,
+    draw: DrawSpec,
+    area_share: Option<Insets>,
+    tile_icon: &'static str,
+) -> ShapeDef {
+    ShapeDef {
+        key,
+        name_key,
+        family: Family::Shape,
+        in_palette: true,
+        legacy: false,
+        role: ANNOTATION,
+        primitive,
+        layer: FREE_LAYER,
+        // No document written before the free stack holds a free shape.
+        legacy_layer: 100,
+        default_size,
+        style: Style {
+            fill: Some("#ffffff"),
+            fill_source: FillSource::ShapeOrKind,
+            stroke: "#000000",
+            stroke_width: 2.0,
+            dash: None,
+            linecap: None,
+            rim: None,
+            shadow: true,
+        },
+        icon: None,
+        text: Some(TextSpec {
+            min_font: 8.0,
+            max_font: 16.0,
+            padding: 4.0,
+            line_height: 1.3,
+            area: insets(0.0, 0.0, 0.0, 0.0),
+            align: TextAlign::Center,
+            color: "#000000",
+            grow: false,
+            opens_on_create: false,
+            placement: TextPlacement::Inside,
+            plain: false,
+            auto_font: None,
+            vertical_align: Some(VerticalAlign::Middle),
+            area_share,
+        }),
+        resize: Some(ResizeSpec {
+            min_w: 20.0,
+            min_h: 20.0,
+            keep_ratio: None,
+            keep_own_ratio: false,
+        }),
+        avatar: None,
+        marker: None,
+        rotatable: true,
+        letter: None,
+        numbered: false,
+        legend_heading: None,
+        layout: None,
+        unique: false,
+        draw: Some(draw),
+        tile_icon: Some(tile_icon),
+        image: None,
+    }
+}
+
+/// The share of each side of the box of an oval that lies outside the rectangle inscribed in the
+/// ellipse with its proportion, `(1 - 1/sqrt 2) / 2`, rounded (shapes-core, design D7).
+const OVAL_SHARE: f64 = 0.1464;
 
 /// Every kind the board knows, in layer order, back to front. The palette follows this order.
 pub const DEFINITIONS: &[ShapeDef] = &[
@@ -1321,6 +1452,8 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         legend_heading: Some(LegendHeading::Crew),
         layout: None,
         unique: false,
+        draw: None,
+        tile_icon: None,
         image: None,
     },
     // A person: a face on a disc, a member of a Base like a Crew, in front of the Crews. The four
@@ -1422,6 +1555,8 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         legend_heading: None,
         layout: None,
         unique: false,
+        draw: None,
+        tile_icon: None,
         image: Some(ImageSpec {
             max_side: 400.0,
             cascade: 24.0,
@@ -1473,6 +1608,8 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         legend_heading: None,
         layout: None,
         unique: false,
+        draw: None,
+        tile_icon: None,
         image: Some(ImageSpec {
             max_side: 200.0,
             cascade: 24.0,
@@ -1526,6 +1663,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
             plain: false,
             auto_font: None,
             vertical_align: None,
+            area_share: None,
         }),
         resize: Some(ResizeSpec {
             min_w: 60.0,
@@ -1541,6 +1679,8 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         legend_heading: None,
         layout: None,
         unique: false,
+        draw: None,
+        tile_icon: None,
         image: None,
     },
     // The legend (legend, design D1): a free shape of automatic size that lists the symbols of the
@@ -1586,6 +1726,8 @@ pub const DEFINITIONS: &[ShapeDef] = &[
             cell: 24.0,
         }),
         unique: true,
+        draw: None,
+        tile_icon: None,
         image: None,
     },
     // The free text (free-text, design D1): text alone, with no fill and no outline, a free
@@ -1632,6 +1774,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
             plain: false,
             auto_font: Some(16.0),
             vertical_align: None,
+            area_share: None,
         }),
         resize: Some(ResizeSpec {
             min_w: 40.0,
@@ -1647,8 +1790,62 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         legend_heading: None,
         layout: None,
         unique: false,
+        draw: None,
+        tile_icon: None,
         image: None,
     },
+    // The four free shapes (shapes-core, design D1): editor choices, not unFIX symbols. Shift
+    // forces a square box on the oval, the rectangle and the diamond, and an equilateral triangle.
+    free_shape(
+        "shapeOval",
+        "kind.shapeOval",
+        Primitive::Ellipse,
+        Size { w: 160.0, h: 100.0 },
+        DrawSpec {
+            ratio: 1.0,
+            corner_radius: false,
+        },
+        Some(insets(OVAL_SHARE, OVAL_SHARE, OVAL_SHARE, OVAL_SHARE)),
+        "shape-oval",
+    ),
+    free_shape(
+        "shapeRect",
+        "kind.shapeRect",
+        Primitive::Rect,
+        Size { w: 160.0, h: 100.0 },
+        DrawSpec {
+            ratio: 1.0,
+            corner_radius: true,
+        },
+        None,
+        "shape-rect",
+    ),
+    free_shape(
+        "shapeDiamond",
+        "kind.shapeDiamond",
+        Primitive::Diamond,
+        Size { w: 140.0, h: 100.0 },
+        DrawSpec {
+            ratio: 1.0,
+            corner_radius: false,
+        },
+        Some(insets(0.25, 0.25, 0.25, 0.25)),
+        "shape-diamond",
+    ),
+    // 104 high: an equilateral triangle of side 120 is 103.92 high, a whole number reads better.
+    free_shape(
+        "shapeTriangle",
+        "kind.shapeTriangle",
+        Primitive::Triangle,
+        Size { w: 120.0, h: 104.0 },
+        DrawSpec {
+            // Width over height of an equilateral triangle, 2 / sqrt 3 (no const sqrt in Rust).
+            ratio: 1.154_700_538_379_251_5,
+            corner_radius: false,
+        },
+        Some(insets(0.5, 0.25, 0.0, 0.25)),
+        "shape-triangle",
+    ),
 ];
 
 /// The whole table as one value, for the page to load once at start.
@@ -1683,7 +1880,7 @@ mod tests {
     }
 
     /// The palette groups of the page, in their order, as the kinds the tests name them by.
-    const KEYS: [&str; 45] = [
+    const KEYS: [&str; 49] = [
         "base",
         "baseStronglyAligned",
         "baseLooselyAligned",
@@ -1729,7 +1926,14 @@ mod tests {
         "postIt",
         "legend",
         "text",
+        "shapeOval",
+        "shapeRect",
+        "shapeDiamond",
+        "shapeTriangle",
     ];
+
+    /// The four free shapes of the Shapes group, in the order of the palette (spec `shapes`).
+    const SHAPES: [&str; 4] = ["shapeOval", "shapeRect", "shapeDiamond", "shapeTriangle"];
 
     /// The four Turf types, in the order of the Turf toolbar (`unfix/05-base-turf-gouvernance.md`).
     const TURF_TYPES: [&str; 4] = [
@@ -1759,8 +1963,9 @@ mod tests {
     ];
 
     #[test]
-    fn the_table_holds_45_kinds_and_28_in_the_palette() {
-        assert_eq!(DEFINITIONS.len(), 45);
+    fn the_table_holds_49_kinds_and_32_in_the_palette() {
+        // Spec `shape-definitions` changed by `shapes-core`: 49 kinds, 32 shown, 17 hidden.
+        assert_eq!(DEFINITIONS.len(), 49);
         for (i, a) in DEFINITIONS.iter().enumerate() {
             for b in &DEFINITIONS[i + 1..] {
                 assert_ne!(a.key, b.key);
@@ -1772,8 +1977,12 @@ mod tests {
             .filter(|d| d.in_palette)
             .map(|d| d.key)
             .collect();
-        assert_eq!(visible.len(), 28);
+        assert_eq!(visible.len(), 32);
         for key in [
+            "shapeOval",
+            "shapeRect",
+            "shapeDiamond",
+            "shapeTriangle",
             "baseStronglyAligned",
             "turfTeamOfTeams",
             "avatar",
@@ -1900,10 +2109,11 @@ mod tests {
                 ratio
             };
             assert_eq!(d.resize.and_then(|r| r.keep_ratio), ratio, "{}", d.key);
-            // The image and the card are left out of the footprint too (image-import, design D1).
+            // The image and the card are left out of the footprint too (image-import, design D1),
+            // and so are the free shapes, contained like an image (shapes-core, design D1).
             assert_eq!(
                 d.role.footprint,
-                !(annotation || d.key == "image" || d.key == "card"),
+                !(annotation || d.key == "image" || d.key == "card" || d.family == Family::Shape),
                 "{}",
                 d.key
             );
@@ -2073,11 +2283,23 @@ mod tests {
         for d in DEFINITIONS {
             assert_eq!(
                 d.rotatable,
-                matches!(d.key, "postIt" | "text" | "image" | "card"),
+                matches!(
+                    d.key,
+                    "postIt"
+                        | "text"
+                        | "image"
+                        | "card"
+                        | "shapeOval"
+                        | "shapeRect"
+                        | "shapeDiamond"
+                        | "shapeTriangle"
+                ),
                 "{} rotates or not",
                 d.key
             );
         }
+        // Since `shapes-core` the four free shapes turn too: eight definitions rotate.
+        assert_eq!(DEFINITIONS.iter().filter(|d| d.rotatable).count(), 8);
         for key in ["postIt", "text", "image", "card"] {
             assert!(get(key).rotatable, "{key}");
         }
@@ -2203,7 +2425,7 @@ mod tests {
             [
                 20, 20, 20, 20, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 40, 40, 40, 40, 40, 50, 60,
                 60, 70, 70, 70, 70, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 100,
-                100, 100, 100, 100
+                100, 100, 100, 100, 100, 100, 100, 100
             ]
         );
         assert!(layers.windows(2).all(|w| w[0] <= w[1]));
@@ -2212,7 +2434,10 @@ mod tests {
         // design D1).
         assert_eq!(layers.iter().filter(|l| **l == 90).count(), 0);
         assert_eq!(layers.iter().filter(|l| **l == 110).count(), 0);
-        for key in ["image", "card", "postIt", "legend", "text"] {
+        for key in ["image", "card", "postIt", "legend", "text"]
+            .iter()
+            .chain(SHAPES.iter())
+        {
             assert_eq!(get(key).layer, 100, "{key}");
         }
         for d in DEFINITIONS.iter().filter(|d| d.layer != 100) {
@@ -2239,6 +2464,10 @@ mod tests {
             ("image", 90),
             ("card", 90),
             ("legend", 100),
+            ("shapeOval", 100),
+            ("shapeRect", 100),
+            ("shapeDiamond", 100),
+            ("shapeTriangle", 100),
         ];
         for (key, former) in free {
             assert_eq!(get(key).layer, FREE_LAYER, "{key}");
@@ -2299,6 +2528,7 @@ mod tests {
                 k if k.starts_with("avatar") => Family::Person,
                 k if k.starts_with("star") || k == "lifecycleBadge" => Family::Annotation,
                 k if k.starts_with("team") => Family::Teaming,
+                k if k.starts_with("shape") => Family::Shape,
                 _ => Family::Note,
             };
             assert_eq!(d.family, expected, "{}", d.key);
@@ -2356,7 +2586,7 @@ mod tests {
             let expected = matches!(d.family, Family::Forum | Family::Crew);
             assert_eq!(d.role.peer, expected, "{}", d.key);
         }
-        assert_eq!(DEFINITIONS.iter().filter(|d| !d.role.peer).count(), 28);
+        assert_eq!(DEFINITIONS.iter().filter(|d| !d.role.peer).count(), 32);
     }
 
     #[test]
@@ -2391,6 +2621,8 @@ mod tests {
                 Family::Forum | Family::Crew => false,
                 Family::Person => true,
                 Family::Turf | Family::Note | Family::Annotation | Family::Teaming => false,
+                // The oval is an ellipse; the rectangle, the diamond and the triangle are not.
+                Family::Shape => d.key == "shapeOval",
             };
             assert_eq!(d.primitive == Primitive::Ellipse, ellipse, "{}", d.key);
         }
@@ -2497,7 +2729,7 @@ mod tests {
             let without = ["postIt", "text", "legend", "image", "card"].contains(&d.key)
                 || matches!(
                     d.family,
-                    Family::Person | Family::Annotation | Family::Teaming
+                    Family::Person | Family::Annotation | Family::Teaming | Family::Shape
                 );
             assert_eq!(d.icon.is_none(), without, "{}", d.key);
         }
@@ -2511,7 +2743,8 @@ mod tests {
         for d in DEFINITIONS {
             let expected = if d.family == Family::Base {
                 FillSource::Shape
-            } else if d.key == "postIt" {
+            } else if d.key == "postIt" || d.family == Family::Shape {
+                // The free shapes take the fill of the shape over their white (shapes-core, D4).
                 FillSource::ShapeOrKind
             } else {
                 FillSource::Kind
@@ -2706,7 +2939,14 @@ mod tests {
                 && !matches!(d.family, Family::Annotation | Family::Teaming)
         }) {
             let white = ["crewFacilitation", "crewCapability"].contains(&d.key);
-            let expected = if white { "#fff" } else { "#000" };
+            // The label of a free shape is black, written `#000000` as the brief gives it.
+            let expected = if white {
+                "#fff"
+            } else if d.family == Family::Shape {
+                "#000000"
+            } else {
+                "#000"
+            };
             assert_eq!(d.text.unwrap().color, expected, "{}", d.key);
         }
         assert_eq!(get("postIt").text.unwrap().color, "#1f1f1f");
@@ -2868,6 +3108,18 @@ mod tests {
             match d.family {
                 Family::Person => assert_eq!(d.resize, None, "{}", d.key),
                 Family::Note => {}
+                // A free shape stops at 20 by 20 and keeps no ratio (shapes-core, design D1).
+                Family::Shape => assert_eq!(
+                    d.resize,
+                    Some(ResizeSpec {
+                        min_w: 20.0,
+                        min_h: 20.0,
+                        keep_ratio: None,
+                        keep_own_ratio: false
+                    }),
+                    "{}",
+                    d.key
+                ),
                 // A star keeps a square and stops at 16 by 16 (investment-stars, design D3).
                 Family::Annotation => assert_eq!(
                     d.resize,
@@ -3157,7 +3409,7 @@ mod tests {
                 Family::Teaming => Some(LegendHeading::Team),
                 Family::Annotation if d.key == "lifecycleBadge" => Some(LegendHeading::Stage),
                 Family::Annotation => Some(LegendHeading::Star),
-                Family::Person | Family::Note => None,
+                Family::Person | Family::Note | Family::Shape => None,
             };
             assert_eq!(d.legend_heading, expected, "{}", d.key);
         }
@@ -3263,6 +3515,128 @@ mod tests {
         assert!(at("teamLiquid") < at("image") && at("image") < at("postIt"));
         assert!(at("image") < at("card") && at("card") < at("postIt"));
         assert_eq!(get("card").layer, get("image").layer);
+    }
+
+    /// Spec `shapes`, "The four free shapes are four kinds of one table › The table holds the
+    /// four free shapes".
+    #[test]
+    fn the_table_holds_the_four_free_shapes() {
+        for key in SHAPES {
+            let d = get(key);
+            assert_eq!(d.family, Family::Shape, "{key}");
+            assert_eq!(d.name_key, format!("kind.{key}"), "{key}");
+            assert!(d.in_palette && !d.legacy, "{key}");
+            assert!(d.rotatable, "{key}");
+            assert_eq!(d.layer, FREE_LAYER, "{key}");
+            let resize = d.resize.expect(key);
+            assert_eq!((resize.min_w, resize.min_h), (20.0, 20.0), "{key}");
+        }
+        assert_eq!(get("shapeOval").primitive, Primitive::Ellipse);
+        assert_eq!(get("shapeRect").primitive, Primitive::Rect);
+        assert_eq!(get("shapeDiamond").primitive, Primitive::Diamond);
+        assert_eq!(get("shapeTriangle").primitive, Primitive::Triangle);
+        // The four rows come last, after the free text, in the order of the Shapes group.
+        let at = |key: &str| DEFINITIONS.iter().position(|d| d.key == key).unwrap();
+        assert_eq!(at("shapeOval"), at("text") + 1);
+        assert!(at("shapeOval") < at("shapeRect"));
+        assert!(at("shapeRect") < at("shapeDiamond"));
+        assert!(at("shapeDiamond") < at("shapeTriangle"));
+        assert_eq!(get("shapeOval").tile_icon, Some("shape-oval"));
+        assert_eq!(get("shapeRect").tile_icon, Some("shape-rect"));
+        assert_eq!(get("shapeDiamond").tile_icon, Some("shape-diamond"));
+        assert_eq!(get("shapeTriangle").tile_icon, Some("shape-triangle"));
+        for d in DEFINITIONS.iter().filter(|d| d.family != Family::Shape) {
+            assert_eq!(d.tile_icon, None, "{}", d.key);
+        }
+    }
+
+    /// Spec `shapes`, "The four free shapes are four kinds of one table › Each free shape is
+    /// created at its default size" (the sizes of the row; the creation is an e2e test).
+    #[test]
+    fn each_free_shape_has_its_default_size() {
+        let size = |key: &str| (get(key).default_size.w, get(key).default_size.h);
+        assert_eq!(size("shapeOval"), (160.0, 100.0));
+        assert_eq!(size("shapeRect"), (160.0, 100.0));
+        assert_eq!(size("shapeDiamond"), (140.0, 100.0));
+        assert_eq!(size("shapeTriangle"), (120.0, 104.0));
+    }
+
+    /// Spec `shape-definitions`, "Every kind has a definition › The four free shapes are drawn by a
+    /// drag with their proportion".
+    #[test]
+    fn the_four_free_shapes_are_drawn_by_a_drag_with_their_proportion() {
+        let draw = |key: &str| get(key).draw.expect(key);
+        assert_eq!(draw("shapeOval").ratio, 1.0);
+        assert_eq!(draw("shapeRect").ratio, 1.0);
+        assert_eq!(draw("shapeDiamond").ratio, 1.0);
+        assert!((draw("shapeTriangle").ratio - 2.0 / 3f64.sqrt()).abs() < 1e-12);
+        for key in SHAPES {
+            assert_eq!(draw(key).corner_radius, key == "shapeRect", "{key}");
+            assert!(get(key).text.expect(key).area_share.is_some() || key == "shapeRect");
+        }
+        for d in DEFINITIONS.iter().filter(|d| d.family != Family::Shape) {
+            assert!(d.draw.is_none(), "{}", d.key);
+            assert!(d.text.is_none_or(|t| t.area_share.is_none()), "{}", d.key);
+        }
+    }
+
+    /// Spec `shape-definitions`, "Every kind has a definition › A free shape is a contained free
+    /// element that contains nothing".
+    #[test]
+    fn a_free_shape_is_a_contained_free_element_that_contains_nothing() {
+        for key in SHAPES {
+            let d = get(key);
+            assert!(d.role.contained && !d.role.contains, "{key}");
+            assert_eq!(d.role.hit, HitArea::Surface, "{key}");
+            assert!(!d.role.footprint && !d.role.peer, "{key}");
+            assert_eq!(d.legend_heading, None, "{key}");
+            assert_eq!(d.layer, FREE_LAYER, "{key}");
+            assert_eq!(d.legacy_layer, 100, "{key}");
+            assert!(d.style.shadow, "{key}");
+            assert!(
+                d.avatar.is_none() && d.marker.is_none() && d.image.is_none(),
+                "{key}"
+            );
+            assert!(d.icon.is_none() && d.layout.is_none() && !d.unique, "{key}");
+            assert!(!d.numbered && d.letter.is_none(), "{key}");
+        }
+    }
+
+    /// Spec `shape-definitions`, "Every kind has a definition › A free shape keeps its default
+    /// style in its definition".
+    #[test]
+    fn a_free_shape_keeps_its_default_style_in_its_definition() {
+        for key in SHAPES {
+            let style = get(key).style;
+            assert_eq!(style.stroke, "#000000", "{key}");
+            assert_eq!(style.fill, Some("#ffffff"), "{key}");
+            assert_eq!(style.stroke_width, 2.0, "{key}");
+            assert_eq!(style.dash, None, "{key}");
+            assert_eq!(style.fill_source, FillSource::ShapeOrKind, "{key}");
+        }
+    }
+
+    /// Spec `shapes`, "A free shape carries a label edited like a Crew label": a label of 8 to 16,
+    /// centred, black, inside, that never grows its shape, with its area in shares (design D7).
+    #[test]
+    fn a_free_shape_carries_a_label_with_its_area_in_shares() {
+        for key in SHAPES {
+            let text = get(key).text.expect(key);
+            assert_eq!((text.min_font, text.max_font), (8.0, 16.0), "{key}");
+            assert_eq!(text.line_height, 1.3, "{key}");
+            assert_eq!(text.align, TextAlign::Center, "{key}");
+            assert_eq!(text.color, "#000000", "{key}");
+            assert!(!text.grow && !text.opens_on_create && !text.plain, "{key}");
+            assert_eq!(text.placement, TextPlacement::Inside, "{key}");
+        }
+        let share = |key: &str| get(key).text.unwrap().area_share;
+        assert_eq!(share("shapeRect"), None);
+        assert_eq!(
+            share("shapeOval"),
+            Some(insets(0.1464, 0.1464, 0.1464, 0.1464))
+        );
+        assert_eq!(share("shapeDiamond"), Some(insets(0.25, 0.25, 0.25, 0.25)));
+        assert_eq!(share("shapeTriangle"), Some(insets(0.5, 0.25, 0.0, 0.25)));
     }
 
     #[test]

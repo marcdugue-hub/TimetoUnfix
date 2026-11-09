@@ -3,6 +3,7 @@ import {
 	allPagesCheckbox,
 	backgroundToggle,
 	bar,
+	buildTtufx,
 	chooseLanguage,
 	click,
 	createPage,
@@ -23,6 +24,7 @@ import {
 	NO_SHADOWS,
 	openEditor,
 	openExport,
+	openFile,
 	postIt,
 	pressBehaviorSwitch,
 	pressEscape,
@@ -35,6 +37,7 @@ import {
 	seed,
 	selectedIds,
 	setExportChoices,
+	svgQuery,
 	svgText,
 	switchPage,
 	toScreen,
@@ -557,5 +560,119 @@ test.describe('The vertical alignment of a label is exported', () => {
 			'T',
 		)
 		expect(Math.abs(gaps.top - gaps.bottom)).toBeLessThanOrEqual(1)
+	})
+})
+
+// ------------------------------------------------------------- the free shapes (shapes-core)
+
+test.describe('The free shapes are in the file', () => {
+	const FOUR = [
+		{ id: 'O', kind: 'shapeOval', x: 100, y: 100, w: 160, h: 100 },
+		{ id: 'R', kind: 'shapeRect', x: 300, y: 100, w: 160, h: 100 },
+		{ id: 'D', kind: 'shapeDiamond', x: 500, y: 100, w: 140, h: 100 },
+		{ id: 'T', kind: 'shapeTriangle', x: 700, y: 100, w: 120, h: 104 },
+	]
+
+	/** The four numbers of the view box of a file. */
+	const viewBoxOf = (svg: string) =>
+		(/viewBox="([^"]+)"/.exec(svg)?.[1] ?? '').trim().split(/\s+/).map(Number)
+
+	test('The four free shapes are in the SVG', async ({ page }) => {
+		await seed(page, { shapes: FOUR, settings: NO_SHADOWS })
+		const svg = svgText(await exportAs(page, { format: 'svg' }))
+		const bodies = await svgQuery(page, svg, '[data-shape-id] [data-part="body"]')
+		expect(bodies.map((b) => b.tag)).toEqual(['ellipse', 'rect', 'polygon', 'polygon'])
+		expect((bodies[2]?.attrs.points ?? '').trim().split(/\s+/)).toHaveLength(4)
+		expect((bodies[3]?.attrs.points ?? '').trim().split(/\s+/)).toHaveLength(3)
+		for (const b of bodies) {
+			expect(b.attrs.stroke).toBe('#000000')
+			expect(b.attrs.fill).toBe('#ffffff')
+		}
+		const groups = await svgQuery(page, svg, '[data-shape-id]')
+		expect(groups.map((g) => g.attrs['data-shape-id'])).toEqual(['O', 'R', 'D', 'T'])
+		// The box of the four shapes, (100, 100) to (820, 204), plus 32 on each side.
+		expect(viewBoxOf(svg)).toEqual([68, 68, 784, 168])
+	})
+
+	test('The label of a free shape is exported as text', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{ id: 'D', kind: 'shapeDiamond', x: 300, y: 300, w: 140, h: 100, text: '::center:: Go' },
+			],
+			settings: NO_SHADOWS,
+		})
+		const svg = svgText(await exportAs(page, { format: 'svg' }))
+		const labels = await svgQuery(page, svg, '[data-shape-id="D"] [data-part="label"]')
+		expect(labels).toHaveLength(1)
+		expect(labels[0]?.text).toContain('Go')
+		// The label is drawn in the inscribed area of the diamond, as on the board.
+		expect(labels[0]?.attrs).toMatchObject({ x: '35', y: '25', width: '70', height: '50' })
+	})
+
+	test('The style of a free shape is exported', async ({ page }) => {
+		const bytes = buildTtufx({
+			document: {
+				shapes: [
+					{
+						id: 'R',
+						kind: 'shapeRect',
+						x: 300,
+						y: 300,
+						w: 160,
+						h: 100,
+						stroke: '#0470a5',
+						dash: 'dashed',
+						radius: 12,
+					},
+				],
+			} as never,
+		})
+		const opened = await openFile(page, bytes)
+		const svg = svgText(await exportAs(opened, { format: 'svg' }))
+		const [body] = await svgQuery(opened, svg, '[data-shape-id="R"] [data-part="body"]')
+		expect(body?.attrs.stroke).toBe('#0470a5')
+		expect(body?.attrs['stroke-dasharray']).toMatch(/\d/)
+		expect(body?.attrs.rx).toBe('12')
+	})
+
+	test('The PNG shows a free shape', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'R', kind: 'shapeRect', x: 300, y: 300, w: 160, h: 100 }],
+			settings: NO_SHADOWS,
+		})
+		const file = await exportAs(page, { format: 'png', scale: 1, background: true })
+		const image = await decodePng(page, file.bytes)
+		const at = (x: number, y: number) => {
+			const i = (y * image.w + x) * 4
+			return [image.data[i], image.data[i + 1], image.data[i + 2]]
+		}
+		// The rectangle starts 32 pixels in: its centre is white, its left edge is dark.
+		expect(at(32 + 80, 32 + 50)).toEqual([255, 255, 255])
+		expect(Math.max(...(at(32, 32 + 50) as number[]))).toBeLessThan(100)
+		expect(at(0, 0)).toEqual([0xf2, 0xf2, 0xf2])
+	})
+
+	test('A turned triangle is exported turned', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'T', kind: 'shapeTriangle', x: 400, y: 300, w: 120, h: 104, angle: 90 }],
+			settings: NO_SHADOWS,
+		})
+		const svg = svgText(await exportAs(page, { format: 'svg' }))
+		const [group] = await svgQuery(page, svg, '[data-shape-id="T"]')
+		expect(group?.attrs.transform ?? '').toMatch(/rotate\(90\)/)
+		// The turned box: from the origin (400, 300), 120 down and 104 to the left.
+		const [vx, vy, vw, vh] = viewBoxOf(svg) as [number, number, number, number]
+		const corners = [
+			{ x: 400, y: 300 },
+			{ x: 400, y: 420 },
+			{ x: 296, y: 300 },
+			{ x: 296, y: 420 },
+		]
+		for (const c of corners) {
+			expect(c.x - vx).toBeGreaterThanOrEqual(32 - 0.01)
+			expect(c.y - vy).toBeGreaterThanOrEqual(32 - 0.01)
+			expect(vx + vw - c.x).toBeGreaterThanOrEqual(32 - 0.01)
+			expect(vy + vh - c.y).toBeGreaterThanOrEqual(32 - 0.01)
+		}
 	})
 })

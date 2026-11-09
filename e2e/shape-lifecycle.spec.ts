@@ -120,6 +120,16 @@ test.describe('Creating a shape with an armed tool', () => {
 		expect(await pressedTools(page)).toEqual(['crewBar'])
 	})
 
+	test('A drag with the tool of a free shape draws it', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100)] })
+		await armTool(page, 'shapeRect')
+		await drag(page, { x: 600, y: 500 }, { x: 760, y: 600 })
+		const shapes = await readShapes(page)
+		expect(shapes).toHaveLength(2)
+		expect(shapes.at(-1)).toMatchObject({ kind: 'shapeRect', x: 600, y: 500, w: 160, h: 100 })
+		expect(await pressedTools(page)).toEqual([])
+	})
+
 	test('Escape disarms the tool', async ({ page }) => {
 		await seed(page, { shapes: [] })
 		await armTool(page, 'crewBar')

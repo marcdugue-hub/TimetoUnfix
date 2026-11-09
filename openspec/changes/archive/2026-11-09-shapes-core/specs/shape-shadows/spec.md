@@ -1,0 +1,57 @@
+## MODIFIED Requirements
+
+### Requirement: Every element casts the same soft shadow
+
+The system SHALL draw the same soft shadow under every shape of the board, whatever its kind: the Bases of the four types, with or without a fill, drawn as a Base or as a marker (see `base-marker`), the Turfs, the Crews, the Forums, the avatars, the stars, the lifecycle badges, the teaming options, the Post-its, the free texts, the images, the cards, the legend and the four free shapes of `shapes`, the oval, the rectangle, the diamond and the triangle. A kind that a later change adds SHALL cast it too unless its definition says otherwise (see `shape-definitions`). There SHALL be one shadow definition for every element, with no setting other than the switch of "The shadows switch turns every shadow off": black at 15 % opacity, blurred with a standard deviation of 5 document units (about 10 screen pixels at 100 % zoom), offset 0 horizontally and 3 document units downwards. A shape SHALL cast the shadow of what it paints as its body and of nothing else: the filled surface of a Crew, a Forum, a Turf, a Post-it, a filled Base, the disc and the rings of an avatar, the star of an Investment Horizon, the disc of a lifecycle badge; the outline alone of a Base with no fill (a thin soft shadow around its stroke, the inside of its ellipse staying the colour of what lies behind it) and the ring of a Base drawn as a marker; the circle, the dots and the arrows of a teaming option; the glyphs of the text of a free text; the picture of an image; the picture and the banner of a card; the card of the legend; the filled figure and the outline of a free shape, in its own fill, stroke, width and dash, so that the shadow of an oval, a diamond or a triangle follows its figure and not its box. The pictogram of a shape, its disc, its label, the face of an avatar, the name below an avatar or a marker and the miniatures and names of the legend SHALL cast no shadow of their own, and the shadow under the body SHALL NOT follow their outline. The shadow SHALL be drawn under the body of the shape, so that the paint order makes it fall on whatever is drawn behind the shape and never on a shape drawn in front of it: the members of a container, drawn after it, stay drawn in their own colours over the shadow of the container. The shadow SHALL NOT be part of the document, SHALL NOT be selectable, and SHALL NOT change the size, the position, the hit area or the paint order of a shape. The selection outline, the handles, the alignment guides and the board itself SHALL cast no shadow. The shadow is a choice of the editor and not an unFIX fact: V3 in `unfix/02-lire-le-schema.md` describes a Crew with no shadow, and the owner decided to depart from it.
+
+#### Scenario: Every kind of the palette casts the shadow
+- **WHEN** the user creates one shape of each of the 32 kinds of the palette
+- **THEN** each of the 32 shapes is drawn with a soft shadow under its body, and every one of them refers to the same shadow filter
+
+#### Scenario: An image, a card and the legend cast the shadow
+- **WHEN** the user imports a PNG, adds a card and presses the Legend button
+- **THEN** the image, the card and the legend are each drawn with a soft shadow under their body, from the same shadow filter as a Crew
+
+#### Scenario: The shadow is black at 15 % and offset downwards
+- **WHEN** a shape is drawn
+- **THEN** its shadow is black at 15 % opacity, blurred with a standard deviation of 5 document units, with no horizontal offset and a downward offset of 3 document units
+
+#### Scenario: A Base with no fill casts the shadow of its outline
+- **WHEN** the user creates a Base and leaves it with no fill
+- **THEN** a soft shadow is drawn along its outline, the board just under the bottom of the outline is darker than the board color, and the middle of its ellipse, away from the outline and from any member, is the board color
+
+#### Scenario: A Base with a fill casts a shadow
+- **WHEN** the user gives a Base the fill `#d4d4d4`
+- **THEN** the inside of the ellipse is filled and the Base draws a soft shadow under its filled surface
+
+#### Scenario: A Base keeps a shadow when it loses its fill
+- **WHEN** a Base with the fill `#bfbfbf` is selected and the user presses the "No fill" button
+- **THEN** the Base still draws a soft shadow along its outline, and the middle of its ellipse is the board color
+
+#### Scenario: A Base drawn as a marker casts the shadow of its ring
+- **WHEN** a 40 by 40 Strongly Aligned Base is shown
+- **THEN** its ring is drawn with a soft shadow, and its name below the ring casts none
+
+#### Scenario: A free text casts the shadow of its text
+- **WHEN** the user creates a free text holding "Plan"
+- **THEN** the text is drawn with a soft shadow under its glyphs, and no rectangle is drawn or darkened around it
+
+#### Scenario: A pictogram, a label and a face cast no shadow of their own
+- **WHEN** the user creates a Crew with a label, a Forum and an avatar
+- **THEN** the pictogram, the disc behind it, the label and the face of the avatar are drawn outside the shadowed body, with no shadow of their own
+
+#### Scenario: A selection outline casts no shadow
+- **WHEN** the user selects a shadowed shape
+- **THEN** the selection outline and the handles are drawn with no shadow
+
+#### Scenario: The shadow of a container does not darken its members
+- **WHEN** a Governance Crew lies inside a Turf that lies inside a Base with the fill `#d4d4d4`
+- **THEN** the middle of the right end of the Crew bar is drawn `#5abdfa`, undarkened by the shadows of the Turf and of the Base
+
+#### Scenario: A free shape casts the shadow of its figure
+- **WHEN** the user creates a diamond of 140 by 100 on an empty board
+- **THEN** the diamond is drawn with a soft shadow under its figure, the board 6 screen pixels below its bottom vertex is darker than the board color, and the board in the top left corner of its box, away from its sides, is the board color
+
+#### Scenario: The label of a free shape casts no shadow of its own
+- **WHEN** a rectangle holds "Plan"
+- **THEN** the figure of the rectangle is inside the shadowed body and its label is drawn outside it, with no shadow of its own

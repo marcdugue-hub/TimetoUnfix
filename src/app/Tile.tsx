@@ -75,6 +75,17 @@ export function Tile({ def, stages = [] }: { def: ShapeDef; stages?: readonly St
 			root.replaceChildren(wrap)
 			return
 		}
+		// A free shape tile is its outline pictogram alone, in the colour of the interface text: no
+		// figure, no fill, no disc, no text (shapes-core, design D8).
+		if (def.tileIcon) {
+			const icon = pictogram(def.tileIcon, { x: 0, y: 0 }, inner, 'currentColor')
+			if (icon) {
+				icon.setAttribute('data-tile-icon', def.tileIcon)
+				group.append(icon)
+			}
+			root.replaceChildren(group)
+			return
+		}
 		if (def.family === 'annotation') {
 			const star = pictogram(
 				ANNOTATION_ICON,

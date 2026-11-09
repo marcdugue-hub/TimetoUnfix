@@ -9,6 +9,7 @@ use tsify::Tsify;
 pub mod brush;
 pub mod compose;
 pub mod delta;
+pub mod drawing;
 pub mod editor;
 pub mod geometry;
 pub mod grid;

@@ -454,6 +454,10 @@ impl Editor {
             min_w,
             min_h: min_h.max(text_min),
             ratio: kept_ratio(&r.snapshot),
+            // Shift forces the proportion of a free shape (shapes-core, design D6).
+            shift_ratio: definition(&r.snapshot.kind)
+                .and_then(|d| d.draw)
+                .map(|d| d.ratio),
         };
         let (shift, alt, handle) = (r.mods.shift, r.mods.alt, r.handle);
         let kind = &r.snapshot.kind;
@@ -561,6 +565,10 @@ impl Editor {
             min_w,
             min_h: min_h.max(text_min),
             ratio: kept_ratio(&r.snapshot),
+            // Shift forces the proportion of a free shape (shapes-core, design D6).
+            shift_ratio: definition(&r.snapshot.kind)
+                .and_then(|d| d.draw)
+                .map(|d| d.ratio),
         };
         let (shift, alt, handle) = (r.mods.shift, r.mods.alt, r.handle);
         let (clamp, subtree, scale_on, kind) =

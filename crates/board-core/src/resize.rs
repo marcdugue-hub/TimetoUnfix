@@ -78,6 +78,9 @@ pub struct Limits {
     pub min_w: f64,
     pub min_h: f64,
     pub ratio: Option<f64>,
+    /// The ratio, width over height, that Shift forces on a corner (a free shape, shapes-core
+    /// design D6), or `None` for a kind where Shift keeps the ratio the box has.
+    pub shift_ratio: Option<f64>,
 }
 
 /// The box after dragging `handle` of `start` by `delta` (document units), with the modifiers.
@@ -101,6 +104,16 @@ pub fn resized(
     let factor = if alt { 2.0 } else { 1.0 };
     let (w, h) = if let Some(ratio) = limits.ratio {
         let w = ratio_width(start, handle, delta, alt, limits, ratio);
+        (w, w / ratio)
+    } else if let Some(ratio) = limits.shift_ratio.filter(|_| shift && handle.is_corner()) {
+        // Shift forces the proportion of the kind (a free shape, shapes-core design D6): the
+        // larger of the width and the height the pointer gives, read in the proportion.
+        let asked_w = start.w + sx * delta.x * factor;
+        let asked_h = start.h + sy * delta.y * factor;
+        let w = asked_w
+            .max(asked_h * ratio)
+            .max(limits.min_w)
+            .max(limits.min_h * ratio);
         (w, w / ratio)
     } else if shift && handle.is_corner() && start.w > 0.0 && start.h > 0.0 {
         // The diagonal from the anchor (the opposite corner, or the center) to the dragged corner.
@@ -249,18 +262,21 @@ mod tests {
         min_w: 60.0,
         min_h: 60.0,
         ratio: None,
+        shift_ratio: None,
     };
     /// The limits of a star: a square that stops at 16 by 16 (investment-stars, design D3).
     const SQUARE: Limits = Limits {
         min_w: 16.0,
         min_h: 16.0,
         ratio: Some(1.0),
+        shift_ratio: None,
     };
     /// The limits of a team stamp: two to one, stopping at 32 by 16 (teaming-options, design D3).
     const TWO_TO_ONE: Limits = Limits {
         min_w: 32.0,
         min_h: 16.0,
         ratio: Some(2.0),
+        shift_ratio: None,
     };
     const TEAM: Rect = Rect {
         x: 100.0,
@@ -274,6 +290,91 @@ mod tests {
         w: 28.0,
         h: 28.0,
     };
+
+    // Spec `shapes`, "Shift forces the canonical proportion on a corner while resizing"
+    // (shapes-core, design D6).
+
+    /// A free shape of 160 by 100 at (100, 100).
+    const OVAL: Rect = Rect {
+        x: 100.0,
+        y: 100.0,
+        w: 160.0,
+        h: 100.0,
+    };
+    /// The limits of a free shape whose Shift forces a square box.
+    const FORCED: Limits = Limits {
+        min_w: 20.0,
+        min_h: 20.0,
+        ratio: None,
+        shift_ratio: Some(1.0),
+    };
+
+    #[test]
+    fn shift_on_a_corner_forces_the_ratio() {
+        let r = resized(OVAL, Handle::Br, pt(40.0, 10.0), true, false, FORCED);
+        assert_eq!(
+            r,
+            Rect {
+                x: 100.0,
+                y: 100.0,
+                w: 200.0,
+                h: 200.0
+            }
+        );
+        // The top-left corner pulls the other way and the bottom-right corner (260, 200) stays.
+        let r = resized(OVAL, Handle::Tl, pt(-20.0, 0.0), true, false, FORCED);
+        assert_eq!(
+            r,
+            Rect {
+                x: 80.0,
+                y: 20.0,
+                w: 180.0,
+                h: 180.0
+            }
+        );
+    }
+
+    #[test]
+    fn shift_and_alt_force_the_ratio_about_the_centre() {
+        let r = resized(OVAL, Handle::Br, pt(40.0, 10.0), true, true, FORCED);
+        assert_eq!(
+            r,
+            Rect {
+                x: 60.0,
+                y: 30.0,
+                w: 240.0,
+                h: 240.0
+            }
+        );
+    }
+
+    #[test]
+    fn shift_on_an_edge_ignores_the_forced_ratio() {
+        let r = resized(OVAL, Handle::R, pt(40.0, 0.0), true, false, FORCED);
+        assert_eq!(
+            r,
+            Rect {
+                x: 100.0,
+                y: 100.0,
+                w: 200.0,
+                h: 100.0
+            }
+        );
+    }
+
+    #[test]
+    fn a_box_with_the_ratio_keeps_it() {
+        let square = Rect {
+            x: 100.0,
+            y: 100.0,
+            w: 100.0,
+            h: 100.0,
+        };
+        let r = resized(square, Handle::Br, pt(20.0, 5.0), true, false, FORCED);
+        assert_eq!((r.w, r.h), (120.0, 120.0));
+        let r = resized(square, Handle::Br, pt(0.0, 0.0), true, false, FORCED);
+        assert_eq!(r, square);
+    }
 
     #[test]
     fn a_handle_sits_on_a_corner_or_the_middle_of_an_edge() {

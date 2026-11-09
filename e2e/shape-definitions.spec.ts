@@ -48,17 +48,27 @@ test.describe('Every kind has a definition', () => {
 
 	test('Only four definitions rotate', async ({ page }) => {
 		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
+		// The name is historic: eight definitions rotate since `shapes-core` (spec changed).
 		expect(kinds.filter((d) => d.rotatable).map((d) => d.key)).toEqual(
-			expect.arrayContaining(['postIt', 'text', 'image', 'card']),
+			expect.arrayContaining([
+				'postIt',
+				'text',
+				'image',
+				'card',
+				'shapeOval',
+				'shapeRect',
+				'shapeDiamond',
+				'shapeTriangle',
+			]),
 		)
-		expect(kinds.filter((d) => d.rotatable)).toHaveLength(4)
+		expect(kinds.filter((d) => d.rotatable)).toHaveLength(8)
 	})
 
 	test('The table holds 32 kinds', async ({ page }) => {
-		// The name of the scenario is historic: the table holds 45 kinds since the robot avatar.
+		// The name of the scenario is historic: the table holds 49 kinds since `shapes-core`.
 		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
-		expect(kinds).toHaveLength(45)
-		expect(kinds.filter((d) => d.inPalette)).toHaveLength(28)
+		expect(kinds).toHaveLength(49)
+		expect(kinds.filter((d) => d.inPalette)).toHaveLength(32)
 		expect(kinds.filter((d) => !d.inPalette)).toHaveLength(17)
 		// The seventeen hidden kinds: the three Base types the palette does not show, the three other
 		// Turf types, the old `turf` kind and the old Smiling avatar that only old files hold, the three stars that the
@@ -95,7 +105,7 @@ test.describe('Every kind has a definition', () => {
 			.evaluateAll((nodes) =>
 				nodes.map((n) => n.getAttribute('data-testid')?.replace('palette-', '') ?? ''),
 			)
-		expect(keys).toHaveLength(28)
+		expect(keys).toHaveLength(32)
 		const groups = await page
 			.getByTestId('palette')
 			.locator('fieldset')
@@ -111,9 +121,12 @@ test.describe('Every kind has a definition', () => {
 			// The two tiles of the Facilitation tools group, the Legend, Cards and Import image
 			// buttons after them (spec `legend`, spec `unfix-cards`, spec `image-import`).
 			['palette-group-facilitation', 5],
+			// The four free shapes close the palette (change `shapes-core`).
+			['palette-group-shapes', 4],
 		])
 		expect(keys.slice(0, 2)).toEqual(['baseStronglyAligned', 'turfTeamOfTeams'])
-		expect(keys.slice(-2)).toEqual(['postIt', 'text'])
+		expect(keys.slice(-6, -4)).toEqual(['postIt', 'text'])
+		expect(keys.slice(-4)).toEqual(['shapeOval', 'shapeRect', 'shapeDiamond', 'shapeTriangle'])
 	})
 
 	test('A hidden kind keeps its definition', async ({ page }) => {
@@ -330,7 +343,7 @@ test.describe('Every kind has a definition', () => {
 
 	test('Only the legend has an automatic size', async ({ page }) => {
 		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
-		expect(kinds).toHaveLength(45)
+		expect(kinds).toHaveLength(49)
 		expect(kinds.filter((d) => d.layout).map((d) => d.key)).toEqual(['legend'])
 		expect(kinds.filter((d) => d.unique).map((d) => d.key)).toEqual(['legend'])
 	})
@@ -344,7 +357,19 @@ test.describe('Every kind has a definition', () => {
 		const stated = (key: string) => kinds.find((d) => d.key === key)?.legendHeading
 		expect(stated('lifecycleBadge')).toBe('stage')
 		expect(stated('starDisruption')).toBe('star')
-		for (const key of ['avatar', 'avatarLead', 'postIt', 'text', 'legend', 'image', 'card']) {
+		for (const key of [
+			'avatar',
+			'avatarLead',
+			'postIt',
+			'text',
+			'legend',
+			'image',
+			'card',
+			'shapeOval',
+			'shapeRect',
+			'shapeDiamond',
+			'shapeTriangle',
+		]) {
 			expect(stated(key), key).toBeUndefined()
 		}
 		expect(kinds.filter((d) => d.legendHeading)).toHaveLength(44 - 5 - 4)
@@ -534,6 +559,10 @@ test.describe('Every kind has a definition', () => {
 			image: 90,
 			card: 90,
 			legend: 100,
+			shapeOval: 100,
+			shapeRect: 100,
+			shapeDiamond: 100,
+			shapeTriangle: 100,
 		}
 		for (const [key, rank] of Object.entries(former)) {
 			const d = defs.find((x) => x.key === key)
@@ -543,6 +572,62 @@ test.describe('Every kind has a definition', () => {
 		for (const d of defs.filter((x) => !(x.key in former))) {
 			expect(d.layer, d.key).toBeLessThanOrEqual(80)
 			expect(d.legacyLayer, d.key).toBe(d.layer)
+		}
+	})
+})
+
+test.describe('Every kind has a definition', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	const SHAPES = ['shapeOval', 'shapeRect', 'shapeDiamond', 'shapeTriangle']
+
+	test('The four free shapes are drawn by a drag with their proportion', async ({ page }) => {
+		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
+		const drawn = kinds.filter((d) => d.draw)
+		expect(drawn.map((d) => d.key)).toEqual(SHAPES)
+		const ratio = (key: string) => kinds.find((d) => d.key === key)?.draw?.ratio
+		expect(ratio('shapeOval')).toBe(1)
+		expect(ratio('shapeRect')).toBe(1)
+		expect(ratio('shapeDiamond')).toBe(1)
+		expect(ratio('shapeTriangle')).toBeCloseTo(2 / Math.sqrt(3), 9)
+		expect(drawn.filter((d) => d.draw?.cornerRadius).map((d) => d.key)).toEqual(['shapeRect'])
+	})
+
+	test('A free shape is a contained free element that contains nothing', async ({ page }) => {
+		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
+		for (const key of SHAPES) {
+			const d = kinds.find((x) => x.key === key)
+			expect(d, key).toBeDefined()
+			expect(d?.role, key).toMatchObject({
+				contained: true,
+				contains: false,
+				hit: 'surface',
+				footprint: false,
+			})
+			expect(d?.legendHeading, key).toBeUndefined()
+			expect(d?.layer, key).toBe(100)
+		}
+	})
+
+	test('A free shape keeps its default style in its definition', async ({ page }) => {
+		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
+		for (const key of SHAPES) {
+			const d = kinds.find((x) => x.key === key)
+			expect(d?.style, key).toMatchObject({ stroke: '#000000', fill: '#ffffff', strokeWidth: 2 })
+			expect(d?.style.dash ?? null, key).toBeNull()
+		}
+	})
+})
+
+test.describe('A definition says whether the text of a kind offers a vertical alignment', () => {
+	test('The free shapes opt in with middle', async ({ page }) => {
+		await openEditor(page)
+		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
+		for (const key of ['shapeOval', 'shapeRect', 'shapeDiamond', 'shapeTriangle']) {
+			const d = kinds.find((x) => x.key === key)
+			expect(d?.text?.verticalAlign, key).toBe('middle')
 		}
 	})
 })
@@ -899,13 +984,14 @@ test.describe('A definition says whether a kind is a Crew or a Forum for the car
 
 	test('Every Crew and every Forum says it', async ({ page }) => {
 		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
-		expect(kinds).toHaveLength(45)
+		// 49 kinds since `shapes-core` (spec `shape-definitions` changed).
+		expect(kinds).toHaveLength(49)
 		const peers = kinds
 			.filter((d) => d.role.peer)
 			.map((d) => d.key)
 			.sort()
 		expect(peers).toEqual([...CREWS, ...FORUMS].sort())
-		expect(kinds.filter((d) => !d.role.peer)).toHaveLength(28)
+		expect(kinds.filter((d) => !d.role.peer)).toHaveLength(32)
 	})
 
 	test('A kind of the class leaves its inner Crews in place', async ({ page }) => {

@@ -80,3 +80,23 @@ describe('A stored text box', () => {
 		expect(textArea(BELOW, 40, 40, undefined)).toEqual(textArea(BELOW, 40, 40))
 	})
 })
+
+describe('A free shape carries a label edited like a Crew label', () => {
+	const FREE: TextSpec = {
+		...INSIDE,
+		maxFont: 16,
+		area: { top: 0, right: 0, bottom: 0, left: 0 },
+	}
+
+	it('The text of a diamond stays in its inscribed area', () => {
+		const spec = { ...FREE, areaShare: { top: 0.25, right: 0.25, bottom: 0.25, left: 0.25 } }
+		expect(textArea(spec, 140, 100)).toEqual({ x: 35, y: 25, w: 70, h: 50 })
+		// The shares follow a resize.
+		expect(textArea(spec, 280, 200)).toEqual({ x: 70, y: 50, w: 140, h: 100 })
+	})
+
+	it('The text of a triangle sits in its lower half', () => {
+		const spec = { ...FREE, areaShare: { top: 0.5, right: 0.25, bottom: 0, left: 0.25 } }
+		expect(textArea(spec, 120, 104)).toEqual({ x: 30, y: 52, w: 60, h: 52 })
+	})
+})

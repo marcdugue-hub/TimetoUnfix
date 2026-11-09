@@ -98,7 +98,7 @@ describe('Dictionaries', () => {
 	)
 
 	it('holds the name of every defined kind in both languages', () => {
-		expect(kinds).toHaveLength(45)
+		expect(kinds).toHaveLength(49)
 		for (const def of kinds) {
 			expect(dictionaries.en, def.nameKey).toHaveProperty([def.nameKey])
 			expect(dictionaries.fr, def.nameKey).toHaveProperty([def.nameKey])
@@ -111,9 +111,9 @@ describe('Dictionaries', () => {
 		expect(names.filter((k) => !defined.has(k))).toEqual([])
 	})
 
-	it.each(['en', 'fr'] as const)('gives the 45 kinds 45 different names in %s', (language) => {
+	it.each(['en', 'fr'] as const)('gives the 49 kinds 49 different names in %s', (language) => {
 		const names = kinds.map((d) => nameOf(language, d))
-		expect(new Set(names).size).toBe(45)
+		expect(new Set(names).size).toBe(49)
 	})
 
 	it('names the four Investment Horizon stars after their horizon, in both languages', () => {
@@ -310,6 +310,10 @@ describe('Dictionaries', () => {
 				else if (def.family === 'person') expect(name, def.key).toMatch(/avatar/i)
 				else if (def.family === 'annotation') expect(name, def.key).toMatch(/star|toile|badge/i)
 				else if (def.family === 'teaming') expect(name, def.key).toMatch(/team|quipe/i)
+				// The free shapes are not unFIX symbols: their names carry no unFIX term (spec
+				// `i18n`, change `shapes-core`).
+				else if (def.family === 'shape')
+					for (const t of Object.values(term)) expect(name, def.key).not.toContain(t)
 				else expect(name, def.key).toContain(term[def.family])
 			}
 		},
@@ -820,5 +824,32 @@ describe('The shape toolbar and the palette colors are named in both languages',
 			expect(light, language).toEqual(names[language].light)
 			expect(new Set([...picker, ...light]).size, language).toBe(27)
 		}
+	})
+})
+
+describe('The free shapes and the Shapes group are named in both languages', () => {
+	const NAMES = {
+		'kind.shapeOval': ['Oval', 'Ovale'],
+		'kind.shapeRect': ['Rectangle', 'Rectangle'],
+		'kind.shapeDiamond': ['Diamond', 'Losange'],
+		'kind.shapeTriangle': ['Triangle', 'Triangle'],
+		'palette.family.shapes': ['Shapes', 'Formes'],
+	} as const
+
+	it('names the four free shapes and the Shapes group in English and in French', () => {
+		for (const [key, [en, fr]] of Object.entries(NAMES)) {
+			expect(dictionaries.en[key as Key], key).toBe(en)
+			expect(dictionaries.fr[key as Key], key).toBe(fr)
+		}
+	})
+
+	it('gives each free shape a key of its own', () => {
+		const shapes = kinds.filter((d) => d.family === 'shape')
+		expect(shapes.map((d) => d.nameKey)).toEqual([
+			'kind.shapeOval',
+			'kind.shapeRect',
+			'kind.shapeDiamond',
+			'kind.shapeTriangle',
+		])
 	})
 })
