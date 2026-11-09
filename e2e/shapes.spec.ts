@@ -969,4 +969,81 @@ test.describe('A free shape is copied, pasted, duplicated, saved and opened whol
 		expect(await readShapes(opened)).toEqual(before)
 		for (const s of shapes) await expect(part(opened, s.id, 'body')).toHaveCount(1)
 	})
+
+	test('Copy and paste keep the style', async ({ page }) => {
+		await watchClipboard(page)
+		await seed(page, { shapes: [free('O', 'shapeOval', 300, 300, 160, 100)] })
+		await click(page, { x: 380, y: 350 })
+		for (const [trigger, entry] of [
+			['shape-stroke', 'color-bf3a39'],
+			['shape-fill', 'color-d9f2d3'],
+			['shape-thickness', 'thickness-thick'],
+			['shape-dash', 'dash-dotted'],
+		]) {
+			await page.getByTestId(trigger ?? '').click()
+			await page.getByTestId(entry ?? '').click()
+		}
+		await copyShortcut(page)
+		await pasteShortcut(page)
+		const ovals = await ofKind(page, 'shapeOval')
+		expect(ovals).toHaveLength(2)
+		const [first, second] = ovals
+		expect(second?.id).not.toBe(first?.id)
+		const style = { stroke: '#bf3a39', fill: '#d9f2d3', strokeWidth: 5, dash: 'dotted' }
+		for (const oval of ovals) {
+			expect(oval).toMatchObject(style)
+			const body = part(page, oval.id, 'body')
+			await expect(body).toHaveAttribute('stroke', '#bf3a39')
+			await expect(body).toHaveAttribute('fill', '#d9f2d3')
+			await expect(body).toHaveAttribute('stroke-width', '5')
+			await expect(body).toHaveAttribute('stroke-dasharray', '5 20')
+		}
+	})
+
+	test('Duplicate keeps no fill and the radius', async ({ page }) => {
+		await seed(page, { shapes: [free('R', 'shapeRect', 300, 300, 160, 100)] })
+		await click(page, { x: 380, y: 350 })
+		await page.getByTestId('shape-no-fill').click()
+		await page.getByTestId('shape-radius').fill('20')
+		expect(await readShape(page, 'R')).toMatchObject({ noFill: true, radius: 20 })
+		await duplicateShortcut(page)
+		const copies = (await ofKind(page, 'shapeRect')).filter((s) => s.id !== 'R')
+		expect(copies).toHaveLength(1)
+		expect(copies[0]).toMatchObject({ noFill: true, radius: 20 })
+		const body = part(page, copies[0]?.id ?? '', 'body')
+		await expect(body).toHaveAttribute('fill', 'none')
+		await expect(body).toHaveAttribute('rx', '20')
+	})
+
+	test('The style chosen in the bar survives a save and an open', async ({ page }) => {
+		await seed(page, { shapes: [free('R', 'shapeRect', 300, 300, 160, 100)] })
+		await click(page, { x: 380, y: 350 })
+		await page.getByTestId('shape-stroke').click()
+		await page.getByTestId('color-6c3faf').click()
+		await page.getByTestId('shape-no-fill').click()
+		await page.getByTestId('shape-thickness').click()
+		await page.getByTestId('thickness-thin').click()
+		await page.getByTestId('shape-dash').click()
+		await page.getByTestId('dash-dashed').click()
+		await page.getByTestId('shape-radius').fill('0')
+		const saved = await saveFile(page)
+		const opened = await openFile(page, saved.bytes, saved.name)
+		const body = part(opened, 'R', 'body')
+		await expect(body).toHaveAttribute('stroke', '#6c3faf')
+		await expect(body).toHaveAttribute('stroke-width', '1.5')
+		await expect(body).toHaveAttribute('stroke-dasharray', '15 9')
+		await expect(body).toHaveAttribute('fill', 'none')
+		await expect(body).not.toHaveAttribute('rx', /./)
+		// Its bar shows the choices: the outline of the transparent rectangle selects it.
+		await click(opened, { x: 301, y: 325 })
+		expect(await selectedIds(opened)).toEqual(['R'])
+		await expect(opened.getByTestId('shape-stroke')).toHaveAttribute('data-color', '#6c3faf')
+		await expect(opened.getByTestId('shape-no-fill')).toHaveAttribute('aria-checked', 'true')
+		await expect(opened.getByTestId('shape-radius')).toHaveValue('0')
+		await opened.getByTestId('shape-thickness').click()
+		await expect(opened.getByTestId('thickness-thin')).toHaveAttribute('aria-pressed', 'true')
+		await opened.keyboard.press('Escape')
+		await opened.getByTestId('shape-dash').click()
+		await expect(opened.getByTestId('dash-dashed')).toHaveAttribute('aria-pressed', 'true')
+	})
 })

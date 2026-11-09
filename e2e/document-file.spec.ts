@@ -3292,6 +3292,26 @@ test.describe('The style of a free shape travels in the file', () => {
 		expect(readTtufx(file.bytes).document.shapes[0]).not.toHaveProperty('strokeWidth')
 	})
 
+	test('No fill travels in the file with the fill it hides', async ({ page }) => {
+		await fresh(page)
+		await seed(page, {
+			shapes: [{ id: 'O', kind: 'shapeOval', x: 300, y: 300, w: 160, h: 100, fill: '#d6edfe' }],
+		})
+		await click(page, { x: 380, y: 350 })
+		await page.getByTestId('shape-no-fill').click()
+		const file = await saveFile(page)
+		const saved = readTtufx(file.bytes).document.shapes[0]
+		expect(saved).toMatchObject({ noFill: true, fill: '#d6edfe' })
+		const opened = await openFile(page, file.bytes, file.name)
+		const body = part(opened, 'O', 'body')
+		await expect(body).toHaveAttribute('fill', 'none')
+		// The outline of the transparent oval, at its left end.
+		await click(opened, { x: 302, y: 350 })
+		expect(await selectedIds(opened)).toEqual(['O'])
+		await opened.getByTestId('shape-no-fill').click()
+		await expect(body).toHaveAttribute('fill', '#d6edfe')
+	})
+
 	test('A rectangle with no radius field takes the default radius', async ({ page }) => {
 		await fresh(page)
 		const bytes = buildTtufx({
