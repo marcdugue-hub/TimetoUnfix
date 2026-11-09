@@ -284,6 +284,7 @@ export function ShapeStyleToolbar({
 		>
 			<ColorPalette
 				value={values.strokeShown}
+				marked={values.stroke === 'mixed' ? null : values.stroke}
 				testId="shape-stroke"
 				label={t('shapeStyle.stroke')}
 				paletteLabel={t('shapeStyle.strokes')}
@@ -295,6 +296,7 @@ export function ShapeStyleToolbar({
 			/>
 			<ColorPalette
 				value={values.fillShown}
+				marked={values.fill === 'mixed' ? null : values.fill}
 				testId="shape-fill"
 				label={t('shapeStyle.fill')}
 				paletteLabel={t('shapeStyle.fills')}
