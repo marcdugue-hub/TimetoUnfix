@@ -73,8 +73,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 13. Export (export: "Every style of a free shape is exported as drawn")
 
-- [ ] 13.1 Write the Playwright tests in `e2e/export.spec.ts`, `Every style of a free shape is exported as drawn › The dash patterns are exported`, `› The thickness is exported in document units`, `› A free shape with no fill is exported transparent`, `› The capped radius is exported`, `› The fill and the stroke chosen in the bar are exported` (SVG read with `e2e/helpers/export.ts`, PNG pixels with `e2e/helpers/pixels.ts`). Run `npx playwright test e2e/export.spec.ts --project=chromium -g "Every style of a free shape is exported as drawn"`; expected: the export draws through `figure()`, so they pass after group 4 (guards, say so); a failure (a `vector-effect` left in the file, an uncapped `rx`) is fixed in 13.2.
-- [ ] 13.2 Implement whatever 13.1 shows missing in the export path. Verify the command of 13.1 and `npx playwright test e2e/export.spec.ts e2e/export-more.spec.ts --project=chromium`.
+- [x] 13.1 Write the Playwright tests in `e2e/export.spec.ts`, `Every style of a free shape is exported as drawn › The dash patterns are exported`, `› The thickness is exported in document units`, `› A free shape with no fill is exported transparent`, `› The capped radius is exported`, `› The fill and the stroke chosen in the bar are exported` (SVG read with `e2e/helpers/export.ts`, PNG pixels with `e2e/helpers/pixels.ts`). Run `npx playwright test e2e/export.spec.ts --project=chromium -g "Every style of a free shape is exported as drawn"`; expected: the export draws through `figure()`, so they pass after group 4 (guards, say so); a failure (a `vector-effect` left in the file, an uncapped `rx`) is fixed in 13.2.
+- [x] 13.2 Implement whatever 13.1 shows missing in the export path. Verify the command of 13.1 and `npx playwright test e2e/export.spec.ts e2e/export-more.spec.ts --project=chromium`.
 
 ## 14. Whole suites, docs and final checks
 
