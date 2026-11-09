@@ -530,7 +530,7 @@ test.describe('The Base toolbar names are translated', () => {
 			expect(await fillNames(page)).toEqual(BASE_FILL_NAMES_FR)
 			// A disc colour chosen before the switch stays on the Base.
 			await page.getByTestId('shape-icon-color').click()
-			await page.getByTestId('color-7a487c').click()
+			await page.getByTestId('color-6c3faf').click()
 			await chooseLanguage(page, 'en')
 			expect(await typeNames(page)).toEqual(BASE_TYPE_NAMES_EN)
 			expect(await fillNames(page)).toEqual(BASE_FILL_NAMES_EN)
@@ -539,7 +539,7 @@ test.describe('The Base toolbar names are translated', () => {
 			const a = await readShape(page, 'A')
 			expect(a.kind).toBe('baseStronglyAligned')
 			expect(a.fill).toBeUndefined()
-			expect(a.iconFill).toBe('#7a487c')
+			expect(a.iconFill).toBe('#6c3faf')
 			await expect(page.getByTestId('shape-icon-color')).toHaveAttribute('aria-label', 'Icon color')
 		})
 	})
@@ -735,35 +735,41 @@ test.describe('The free text is named in both languages', () => {
 })
 
 const SWATCH_NAMES_EN = [
-	'White',
-	'Light grey',
-	'Grey',
 	'Black',
-	'Brick',
+	'Grey',
+	'White',
+	'Red',
+	'Orange',
 	'Ochre',
 	'Olive',
-	'Forest',
-	'Teal',
-	'Steel',
+	'Green',
+	'Emerald',
+	'Turquoise',
+	'Blue',
 	'Indigo',
-	'Plum',
+	'Violet',
+	'Magenta',
+	'Pink',
 ]
 const SWATCH_NAMES_FR = [
-	'Blanc',
-	'Gris clair',
-	'Gris',
 	'Noir',
-	'Brique',
+	'Gris',
+	'Blanc',
+	'Rouge',
+	'Orange',
 	'Ocre',
 	'Olive',
-	'Forêt',
-	'Sarcelle',
-	'Acier',
+	'Vert',
+	'Émeraude',
+	'Turquoise',
+	'Bleu',
 	'Indigo',
-	'Prune',
+	'Violet',
+	'Magenta',
+	'Rose',
 ]
 
-/** The names of the twelve swatches of the open grid of disc colours. */
+/** The names of the fifteen swatches of the open grid of disc colours. */
 async function swatchNames(page: Page): Promise<(string | null)[]> {
 	return page
 		.getByTestId('color-palette')
@@ -780,7 +786,7 @@ async function openTurfPalette(page: Page): Promise<void> {
 	await expect(page.getByTestId('color-palette')).toBeVisible()
 }
 
-test.describe('The shape toolbar and the disc colors are named in both languages', () => {
+test.describe('The shape toolbar and the palette colors are named in both languages', () => {
 	test.describe('with a French locale', () => {
 		test.use({ locale: 'fr-FR' })
 
@@ -810,16 +816,16 @@ test.describe('The shape toolbar and the disc colors are named in both languages
 		expect(await swatchNames(page)).toEqual(SWATCH_NAMES_FR)
 	})
 
-	test('The twelve swatch names are different', async ({ page }) => {
+	test('The fifteen swatch names are different', async ({ page }) => {
 		await installHostCommands(page)
 		await openEditor(page)
 		await openTurfPalette(page)
 		for (const names of [SWATCH_NAMES_FR, SWATCH_NAMES_EN]) {
 			await sendLanguageCommand(page, names === SWATCH_NAMES_FR ? 'fr' : 'en')
 			const labels = await swatchNames(page)
-			expect(labels).toHaveLength(12)
+			expect(labels).toHaveLength(15)
 			for (const label of labels) expect((label ?? '').trim()).not.toBe('')
-			expect(new Set(labels).size).toBe(12)
+			expect(new Set(labels).size).toBe(15)
 		}
 	})
 
@@ -827,7 +833,7 @@ test.describe('The shape toolbar and the disc colors are named in both languages
 		await installHostCommands(page)
 		await openEditor(page)
 		await openTurfPalette(page)
-		await page.getByTestId('color-7a487c').click()
+		await page.getByTestId('color-6c3faf').click()
 		const before = await readDocument(page)
 		await page.getByTestId('shape-icon-color').click()
 		await expect(page.getByTestId('color-palette')).toBeVisible()
@@ -838,7 +844,7 @@ test.describe('The shape toolbar and the disc colors are named in both languages
 		const after = await readDocument(page)
 		expect(withoutLanguage(after)).toEqual(before)
 		expect(after.language).toBe('fr')
-		expect((await readShape(page, 'T')).iconFill).toBe('#7a487c')
+		expect((await readShape(page, 'T')).iconFill).toBe('#6c3faf')
 	})
 
 	test('The stored disc color does not depend on the language', async ({ browser }) => {
@@ -848,12 +854,12 @@ test.describe('The shape toolbar and the disc colors are named in both languages
 			const page = await context.newPage()
 			await openEditorFor(page, locale)
 			await openTurfPalette(page)
-			await page.getByTestId('color-7a487c').click()
+			await page.getByTestId('color-6c3faf').click()
 			documents.push(await readDocument(page))
 			await context.close()
 		}
 		expect((documents[0] as { shapes: { iconFill?: string }[] }).shapes[0]?.iconFill).toBe(
-			'#7a487c',
+			'#6c3faf',
 		)
 		// The French user chose French, which the document records; nothing else differs.
 		expect(withoutLanguage(documents[0] as Document)).toEqual(
@@ -930,7 +936,7 @@ test.describe('The font and the text colour menus are named in both languages', 
 		await page.getByTestId('text-font').click()
 		await page.getByTestId('font-lora').click()
 		await page.getByTestId('text-color').click()
-		await page.getByTestId('color-7a487c').click()
+		await page.getByTestId('color-6c3faf').click()
 		await expect(page.getByTestId('text-font')).toHaveAttribute('aria-label', 'Font')
 		await expect(page.getByTestId('text-color')).toHaveAttribute('aria-label', 'Text color')
 		await page.getByTestId('text-font').click()
@@ -942,10 +948,10 @@ test.describe('The font and the text colour menus are named in both languages', 
 		await page.keyboard.press('Escape')
 		await page.getByTestId('text-color').click()
 		await expect(page.getByTestId('color-automatic')).toHaveAttribute('aria-label', 'Automatique')
-		await expect(page.getByTestId('color-7a487c')).toHaveAttribute('aria-pressed', 'true')
+		await expect(page.getByTestId('color-6c3faf')).toHaveAttribute('aria-pressed', 'true')
 		const shape = await readShape(page, 'P')
 		expect(shape.font).toBe('lora')
-		expect(shape.textColor).toBe('#7a487c')
+		expect(shape.textColor).toBe('#6c3faf')
 	})
 })
 
