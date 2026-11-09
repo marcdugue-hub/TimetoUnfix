@@ -3420,6 +3420,18 @@ test.describe('Changing the stacking order is one undo step', () => {
 		expect(await ids(page)).toEqual(['I', 'T', 'P'])
 	})
 
+	test('A stacking command from the context menu is one undo step', async ({ page }) => {
+		await seed(page, STACK)
+		await click(page, ON_P)
+		const at = await toScreen(page, ON_P)
+		await page.mouse.click(at.x, at.y, { button: 'right' })
+		await page.getByTestId('context-menu-bringToFront').click()
+		expect(await ids(page)).toEqual(['I', 'T', 'P'])
+		await undo(page)
+		expect(await ids(page)).toEqual(['P', 'I', 'T'])
+		expect((await readHistory(page)).undo).toBe(0)
+	})
+
 	test('A stacking command that changes nothing adds no step', async ({ page }) => {
 		await seed(page, STACK)
 		await drag(page, ON_P, { x: ON_P.x + 20, y: ON_P.y })

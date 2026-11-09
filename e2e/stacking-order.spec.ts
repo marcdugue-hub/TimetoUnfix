@@ -4,9 +4,11 @@ import type { Shape } from '../src/core-pkg/board'
 import {
 	addCard,
 	bar,
+	chooseLanguage,
 	click,
 	copiedText,
 	copyShortcut,
+	drawLasso,
 	drawnOrder,
 	duplicateShortcut,
 	eventLog,
@@ -23,8 +25,10 @@ import {
 	readHistory,
 	readShape,
 	readShapes,
+	screenBox,
 	seed,
 	selectedIds,
+	toScreen,
 	viewCenter,
 	watchClipboard,
 } from './helpers'
@@ -430,5 +434,244 @@ test.describe('Copies of free elements go on top of the free stack in their orde
 		expect(shapes).toHaveLength(5)
 		expect(shapes[2]?.id).toBe(a)
 		expect(shapes.slice(3).map((s) => s.kind)).toEqual(['postIt', 'image'])
+	})
+})
+
+// ------------------------------------------------------------------------- the context menu
+
+const menu = (page: Page) => page.getByTestId('context-menu')
+const item = (page: Page, id: string) => page.getByTestId(`context-menu-${id}`)
+const ITEMS = ['bringToFront', 'bringForward', 'sendBackward', 'sendToBack']
+
+/** A right click at a document point; returns the client point it pressed. */
+async function rightClick(
+	page: Page,
+	at: { x: number; y: number },
+): Promise<{ x: number; y: number }> {
+	const s = await toScreen(page, at)
+	await page.mouse.click(s.x, s.y, { button: 'right' })
+	return s
+}
+
+/** The disabled state of the four items, in order. */
+async function disabled(page: Page): Promise<(string | null)[]> {
+	return Promise.all(ITEMS.map((id) => item(page, id).getAttribute('aria-disabled')))
+}
+
+test.describe('The selection has a context menu with the four commands', () => {
+	/** A Post-it P under an image I that overlaps it, with a point on each alone. */
+	const UNDER = { shapes: [postIt('P', 100, 100), image('I', 150, 150)] }
+	const ON_P = { x: 110, y: 110 }
+
+	test('A right click on the selection opens the menu', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100)] })
+		await click(page, { x: 200, y: 200 })
+		const at = await rightClick(page, { x: 200, y: 200 })
+		await expect(menu(page)).toBeVisible()
+		const box = await menu(page).boundingBox()
+		expect(Math.abs((box?.x ?? 0) - at.x)).toBeLessThanOrEqual(1)
+		expect(Math.abs((box?.y ?? 0) - at.y)).toBeLessThanOrEqual(1)
+		await expect(menu(page).getByRole('menuitem')).toHaveCount(4)
+		const labels = ['Bring to front', 'Bring forward', 'Send backward', 'Send to back']
+		const keys = [']', 'Alt+]', 'Alt+[', '[']
+		for (const [i, id] of ITEMS.entries()) {
+			await expect(menu(page).getByRole('menuitem').nth(i)).toHaveAttribute(
+				'data-testid',
+				`context-menu-${id}`,
+			)
+			await expect(item(page, id)).toContainText(labels[i] ?? '')
+			await expect(item(page, id).locator('[data-part="shortcut"]')).toHaveText(keys[i] ?? '')
+		}
+		expect(await selectedIds(page)).toEqual(['P'])
+	})
+
+	test('A right click on an unselected shape selects it and opens the menu', async ({ page }) => {
+		await seed(page, { shapes: [postIt('A', 100, 100), freeText('B', 500, 100, { text: 'Plan' })] })
+		await click(page, { x: 200, y: 200 })
+		await rightClick(page, { x: 520, y: 110 })
+		expect(await selectedIds(page)).toEqual(['B'])
+		await expect(menu(page)).toBeVisible()
+	})
+
+	test('A right click inside a multi-selection keeps it', async ({ page }) => {
+		await seed(page, { shapes: [postIt('A', 100, 100), postIt('B', 500, 100)] })
+		await select(page, { x: 200, y: 200 }, { x: 600, y: 200 })
+		await rightClick(page, { x: 200, y: 200 })
+		expect((await selectedIds(page)).sort()).toEqual(['A', 'B'])
+		await expect(menu(page)).toBeVisible()
+	})
+
+	test('A right click on an empty place opens no menu', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100)] })
+		await click(page, { x: 200, y: 200 })
+		await rightClick(page, { x: 700, y: 500 })
+		await expect(menu(page)).toHaveCount(0)
+		expect(await selectedIds(page)).toEqual(['P'])
+	})
+
+	test('Shift and F10 open the menu over the selection', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100)] })
+		await click(page, { x: 200, y: 200 })
+		await page.keyboard.press('Shift+F10')
+		await expect(menu(page)).toBeVisible()
+		const box = await menu(page).boundingBox()
+		const shape = await screenBox(page, 'P')
+		expect(box?.x ?? 0).toBeGreaterThanOrEqual(shape.x)
+		expect(box?.x ?? 0).toBeLessThanOrEqual(shape.x + shape.w)
+		expect(box?.y ?? 0).toBeGreaterThanOrEqual(shape.y)
+		expect(box?.y ?? 0).toBeLessThanOrEqual(shape.y + shape.h)
+		await expect(item(page, 'bringToFront')).toBeFocused()
+		await expect(menu(page)).toHaveCount(1)
+	})
+
+	test('The Menu key opens the menu', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100)] })
+		await click(page, { x: 200, y: 200 })
+		await page.keyboard.press('ContextMenu')
+		await expect(menu(page)).toBeVisible()
+		await expect(item(page, 'bringToFront')).toBeFocused()
+	})
+
+	test('The keyboard opens no menu without a selection', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100)] })
+		await page.keyboard.press('Shift+F10')
+		await expect(menu(page)).toHaveCount(0)
+	})
+
+	test('Choosing an item runs its command and closes the menu', async ({ page }) => {
+		await seed(page, UNDER)
+		await rightClick(page, ON_P)
+		await item(page, 'bringToFront').click()
+		expect(await order(page)).toEqual(['I', 'P'])
+		await expect(menu(page)).toHaveCount(0)
+		expect(await selectedIds(page)).toEqual(['P'])
+	})
+
+	test('The context menu works with the keyboard', async ({ page }) => {
+		await seed(page, UNDER)
+		await click(page, ON_P)
+		await page.keyboard.press('Shift+F10')
+		await expect(item(page, 'bringToFront')).toBeFocused()
+		await page.keyboard.press('ArrowDown')
+		await expect(item(page, 'bringForward')).toBeFocused()
+		await page.keyboard.press('Enter')
+		expect(await order(page)).toEqual(['I', 'P'])
+		await expect(menu(page)).toHaveCount(0)
+	})
+
+	test('Escape closes the context menu', async ({ page }) => {
+		await seed(page, UNDER)
+		await rightClick(page, ON_P)
+		await expect(menu(page)).toBeVisible()
+		const before = await steps(page)
+		await pressEscape(page)
+		await expect(menu(page)).toHaveCount(0)
+		expect(await selectedIds(page)).toEqual(['P'])
+		expect(await order(page)).toEqual(['P', 'I'])
+		expect(await steps(page)).toBe(before)
+	})
+
+	test('A press outside closes the context menu', async ({ page }) => {
+		await seed(page, UNDER)
+		await rightClick(page, ON_P)
+		await expect(menu(page)).toBeVisible()
+		const before = await steps(page)
+		await click(page, { x: 800, y: 500 })
+		await expect(menu(page)).toHaveCount(0)
+		expect(await order(page)).toEqual(['P', 'I'])
+		expect(await steps(page)).toBe(before)
+		expect(await selectedIds(page)).toEqual(['P'])
+	})
+
+	test('The context menu stays inside the window', async ({ page }) => {
+		const c = await viewCenter(page)
+		const board = await page.getByTestId('board').boundingBox()
+		const right = c.x + (board?.width ?? 0) / 2
+		const bottom = c.y + (board?.height ?? 0) / 2
+		await seed(page, { shapes: [postIt('P', right - 210, bottom - 210)] })
+		await rightClick(page, { x: right - 20, y: bottom - 20 })
+		await expect(menu(page)).toBeVisible()
+		const box = await menu(page).boundingBox()
+		const viewport = page.viewportSize()
+		expect(box?.x ?? -1).toBeGreaterThanOrEqual(0)
+		expect(box?.y ?? -1).toBeGreaterThanOrEqual(0)
+		expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(viewport?.width ?? 0)
+		expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(viewport?.height ?? 0)
+	})
+
+	test('A Control press draws a lasso and opens no menu', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 400, 300)] })
+		await drawLasso(page, [
+			{ x: 380, y: 280 },
+			{ x: 380, y: 520 },
+			{ x: 620, y: 520 },
+			{ x: 620, y: 280 },
+		])
+		expect(await selectedIds(page)).toEqual(['P'])
+		await expect(menu(page)).toHaveCount(0)
+	})
+})
+
+test.describe('An item of the context menu is disabled when it would do nothing', () => {
+	test('Every item is disabled for a selection with no free element', async ({ page }) => {
+		await seed(page, { shapes: [bar('K', undefined, 100, 100, 452, 44)] })
+		await rightClick(page, { x: 200, y: 120 })
+		await expect(menu(page)).toBeVisible()
+		expect(await disabled(page)).toEqual(['true', 'true', 'true', 'true'])
+	})
+
+	test('The items that would do nothing are disabled on the topmost free element', async ({
+		page,
+	}) => {
+		await seed(page, { shapes: [postIt('A', 100, 100), postIt('B', 150, 150)] })
+		await rightClick(page, { x: 330, y: 330 })
+		expect(await selectedIds(page)).toEqual(['B'])
+		expect(await disabled(page)).toEqual(['true', 'true', 'false', 'false'])
+	})
+
+	test('The step items are disabled when nothing overlaps', async ({ page }) => {
+		await seed(page, {
+			shapes: [postIt('A', 100, 100), postIt('B', 350, 100), postIt('C', 600, 100)],
+		})
+		await rightClick(page, { x: 450, y: 200 })
+		expect(await selectedIds(page)).toEqual(['B'])
+		expect(await disabled(page)).toEqual(['false', 'true', 'true', 'false'])
+	})
+
+	test('A disabled item does nothing', async ({ page }) => {
+		await seed(page, {
+			shapes: [bar('K', undefined, 100, 100, 452, 44), bar('L', undefined, 120, 120, 452, 44)],
+		})
+		await rightClick(page, { x: 110, y: 110 })
+		const before = await steps(page)
+		await item(page, 'bringToFront').click()
+		await expect(menu(page)).toBeVisible()
+		expect(await order(page)).toEqual(['K', 'L'])
+		expect(await steps(page)).toBe(before)
+	})
+})
+
+test.describe('The context menu follows the language of the document', () => {
+	test('The context menu is labelled in French', async ({ page }) => {
+		await chooseLanguage(page, 'fr')
+		await seed(page, { shapes: [postIt('P', 100, 100)] })
+		await click(page, { x: 200, y: 200 })
+		await rightClick(page, { x: 200, y: 200 })
+		const labels = ['Mettre au premier plan', 'Avancer', 'Reculer', "Mettre à l'arrière-plan"]
+		const keys = [']', 'Alt+]', 'Alt+[', '[']
+		for (const [i, id] of ITEMS.entries()) {
+			await expect(item(page, id).locator('[data-part="label"]')).toHaveText(labels[i] ?? '')
+			await expect(item(page, id).locator('[data-part="shortcut"]')).toHaveText(keys[i] ?? '')
+		}
+	})
+
+	test('The context menu is labelled in English', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100)] })
+		await click(page, { x: 200, y: 200 })
+		await rightClick(page, { x: 200, y: 200 })
+		const labels = ['Bring to front', 'Bring forward', 'Send backward', 'Send to back']
+		for (const [i, id] of ITEMS.entries()) {
+			await expect(item(page, id).locator('[data-part="label"]')).toHaveText(labels[i] ?? '')
+		}
 	})
 })
