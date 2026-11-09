@@ -140,6 +140,16 @@ Each is edited with the same intention and the reason in its commit: `e2e/unfix-
 
 No step for the user: an older file is normalised in memory at open and written with `"stack": 1` at the next save. An older version of the application opening a new file ignores the unknown field (serde ignores unknown fields of `Document`) and draws the order of the array, which keeps every free element above every unFIX element; it only loses the guarantee that its own insertion rule keeps the user's order.
 
+## Choices made during apply
+
+- `stacking::plan(doc, selection, command)` takes no separate list of groups: a selected group is the selection of all its shapes, so its free elements are in the selection already (task 2.1 named a `groups` argument).
+- A `code` binding keeps its `key`: the key is the character the Help dialog names, the code is what the match reads (D7, D11). The Help table test maps `]` and `[` to `BracketRight` and `BracketLeft` and leaves the pointer gestures of a row (the right click) out of the binding checks.
+- The availability flags are read when the menu opens; the menu items show `aria-disabled="true"` or `"false"`.
+- A right press outside the open menu closes it and also swallows the browser's context menu event of that press, so that it opens no second menu.
+- `Delta.context_menu` is reset at every delta (taken by `take_delta`).
+- The tests that compared an opened or reopened document with the one given (`assets.rs`, `codec.rs`, `pages.rs`, `document-file.spec.ts`) now expect the `stack` marker that an open and a save add (D9).
+- Not covered by a scenario and left as it is: a right press outside an open text ends the edit first, as any press outside does, then opens the menu over the pressed shape (decision record, "To check by the owner").
+
 ## Open Questions
 
 - To check by the owner: the French labels (Avancer, Reculer), the shortcut spelling "Alt" on macOS (the Help dialog writes Alt, not ⌥), and whether the commands should also appear in the application menu (D13).
