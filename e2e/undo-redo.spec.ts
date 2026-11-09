@@ -3360,3 +3360,102 @@ test.describe('Page operations mark the document as modified', () => {
 		expect(await page.title()).toBe(PAGE_CLEAR)
 	})
 })
+
+test.describe('Changing the stacking order is one undo step', () => {
+	/** A Post-it P, an image I and a free text T, in that order, with a point on each alone. */
+	const STACK: Document = {
+		shapes: [
+			postIt('P', 100, 100),
+			{ id: 'I', kind: 'image', x: 250, y: 150, w: 200, h: 200 },
+			{ id: 'T', kind: 'text', x: 400, y: 330, w: 200, h: 20.8, text: 'Plan' },
+		],
+	}
+	const ON_P = { x: 110, y: 110 }
+	const ON_I = { x: 300, y: 250 }
+	const ON_T = { x: 580, y: 340 }
+	const ids = async (page: Page) => (await readShapes(page)).map((s) => s.id)
+
+	test('Undo of bring to front gives the order back', async ({ page }) => {
+		await seed(page, STACK)
+		await click(page, ON_P)
+		await page.keyboard.press(']')
+		expect(await ids(page)).toEqual(['I', 'T', 'P'])
+		await undo(page)
+		expect(await ids(page)).toEqual(['P', 'I', 'T'])
+		await redo(page)
+		expect(await ids(page)).toEqual(['I', 'T', 'P'])
+	})
+
+	test('Undo of bring forward gives the order back', async ({ page }) => {
+		await seed(page, STACK)
+		await click(page, ON_P)
+		await page.keyboard.press('Alt+BracketRight')
+		expect(await ids(page)).toEqual(['I', 'P', 'T'])
+		await undo(page)
+		expect(await ids(page)).toEqual(['P', 'I', 'T'])
+		await redo(page)
+		expect(await ids(page)).toEqual(['I', 'P', 'T'])
+	})
+
+	test('Undo of send backward gives the order back', async ({ page }) => {
+		await seed(page, STACK)
+		await click(page, ON_I)
+		await page.keyboard.press('Alt+BracketLeft')
+		expect(await ids(page)).toEqual(['I', 'P', 'T'])
+		await undo(page)
+		expect(await ids(page)).toEqual(['P', 'I', 'T'])
+		await redo(page)
+		expect(await ids(page)).toEqual(['I', 'P', 'T'])
+	})
+
+	test('Undo of send to back gives the order back', async ({ page }) => {
+		await seed(page, STACK)
+		await click(page, ON_I)
+		await click(page, ON_T, { shift: true })
+		await page.keyboard.press('[')
+		expect(await ids(page)).toEqual(['I', 'T', 'P'])
+		await undo(page)
+		expect(await ids(page)).toEqual(['P', 'I', 'T'])
+		await redo(page)
+		expect(await ids(page)).toEqual(['I', 'T', 'P'])
+	})
+
+	test('A stacking command that changes nothing adds no step', async ({ page }) => {
+		await seed(page, STACK)
+		await drag(page, ON_P, { x: ON_P.x + 20, y: ON_P.y })
+		expect((await readShape(page, 'P')).x).toBe(120)
+		await click(page, ON_T)
+		await page.keyboard.press(']')
+		await undo(page)
+		expect((await readShape(page, 'P')).x).toBe(100)
+		// A command that changes the order is a step of its own.
+		await click(page, ON_I)
+		await page.keyboard.press(']')
+		expect(await ids(page)).toEqual(['P', 'T', 'I'])
+	})
+
+	test('A stacking command that changes nothing keeps the redo stack', async ({ page }) => {
+		await seed(page, { shapes: [bar('K', undefined, 100, 500, 452, 44), ...STACK.shapes] })
+		await click(page, ON_I)
+		await page.keyboard.press('[')
+		expect(await ids(page)).toEqual(['K', 'I', 'P', 'T'])
+		await undo(page)
+		await click(page, { x: 500, y: 520 })
+		expect(await selectedIds(page)).toEqual(['K'])
+		await page.keyboard.press(']')
+		await redo(page)
+		expect(await ids(page)).toEqual(['K', 'I', 'P', 'T'])
+	})
+
+	test('A stacking command marks the document as modified', async ({ page }) => {
+		await seed(page, STACK)
+		await saveFile(page)
+		expect(await page.title()).toBe('TimeToUnfix')
+		await click(page, ON_P)
+		await page.keyboard.press(']')
+		expect(await ids(page)).toEqual(['I', 'T', 'P'])
+		expect(await page.title()).toBe('• TimeToUnfix')
+		await undo(page)
+		expect(await page.title()).toBe('TimeToUnfix')
+	})
+})
