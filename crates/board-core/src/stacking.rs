@@ -120,8 +120,14 @@ pub struct StackCommands {
 }
 
 /// The availability of the four commands for `selection`.
-pub fn available(_doc: &Document, _selection: &[ShapeId]) -> StackCommands {
-    StackCommands::default()
+pub fn available(doc: &Document, selection: &[ShapeId]) -> StackCommands {
+    let can = |command| plan(doc, selection, command).is_some();
+    StackCommands {
+        bring_to_front: can(StackCommand::BringToFront),
+        bring_forward: can(StackCommand::BringForward),
+        send_backward: can(StackCommand::SendBackward),
+        send_to_back: can(StackCommand::SendToBack),
+    }
 }
 
 /// Spec `stacking-order`: "Bring to front and send to back move the selection to an end of the

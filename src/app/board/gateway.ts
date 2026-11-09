@@ -18,6 +18,7 @@ import type {
 	Shape,
 	ShapeDef,
 	Size,
+	StackCommands,
 	Stage,
 	VerticalAlign,
 } from '../../core-pkg/board'
@@ -1455,6 +1456,14 @@ export class BoardGateway {
 			if (minHeight !== undefined) textMins.push({ id: o.id, width: o.w, minHeight })
 		}
 		this.send({ type: 'compose', command, textMins, t: performance.now() })
+	}
+
+	/**
+	 * Which of the four commands of the free stack would change the order for the selection
+	 * (`stacking-order`, design D6): the context menu asks when it opens.
+	 */
+	stackCommands(): StackCommands {
+		return this.board.stack_commands()
 	}
 
 	/** What Enter does: opens the name of the selected avatar. */

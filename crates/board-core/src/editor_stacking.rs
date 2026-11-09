@@ -6,9 +6,15 @@ use board_model::ShapeId;
 use super::{Editor, Gesture};
 use crate::history::{Entry, Op};
 use crate::input::StackCommand;
-use crate::stacking::{free_start, plan};
+use crate::stacking::{StackCommands, available, free_start, plan};
 
 impl Editor {
+    /// Which of the four commands would change the order for the current selection (design D6):
+    /// a query of the context menu when it opens, never a field of the delta.
+    pub fn stack_commands(&self) -> StackCommands {
+        available(&self.doc, &self.selection)
+    }
+
     /// One command of the free stack: one step when the order changes, nothing otherwise (no
     /// entry, so the redo stack is kept). Ignored while a gesture runs or a text is open. The
     /// selection is kept and no parent changes: a free element contains nothing and every
