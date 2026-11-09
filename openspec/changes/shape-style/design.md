@@ -127,6 +127,16 @@ Nothing goes through the `HostAdapter`: the bar, the command, the hit test and t
 
 During apply: `docs/decisions/0073-shape-style.md` (next free number) with the bar, the document-unit outlines and the new defaults, the stroke style constant and its reading, the no-fill field and its hit band, the preview of the slider, the mixed-selection marking, and the specs changed beyond the brief; its row in `docs/decisions/README.md`.
 
+### D16. Choices made during apply
+
+- **The hit band** is a constant `TRANSPARENT_BAND` of 4 screen pixels in `editor.rs`, beside `HIT_MARGIN`; `transparent_width` (in `editor_shape_style.rs`) gives the width of a free shape with no fill, read by the hit test and the brush.
+- **The slider commit** listens to the native `change` event of the range (React's `onChange` is the `input` event); the gateway method `setShapeStyle(change, preview)` carries the flag.
+- **Mixed colours**: `ColorPalette` takes an optional `marked` colour apart from the colour its button shows, `null` marking no swatch (D9). The e2e scenario "Mixed values press no entry" covers the thickness, the stroke, the fill and the line style palettes.
+- **Pictures**: the no fill switch (a square crossed by a red diagonal) and the sample lines of the thickness and line style entries are drawn inline by `ShapeStyleToolbar.tsx`; no pictogram is added to `assets/pictos/`.
+- **Placement order**: the bar is mounted after the composition palette in `BoardPage.tsx`, so that its layout effect reads the box of that palette once placed; when that palette itself went below the box, the bar goes below the palette.
+- **Tooltips**: the bar uses the `useTooltip` of the interface (a `role="tooltip"` element), also on the range input; the e2e tests hover each control to read it.
+- **Test runs**: every Playwright command of the history carries `TTUFX_PORT=5196`, a port of this checkout only.
+
 ## Risks / Trade-offs
 
 - [The new defaults change the look of free shapes saved during the one day `shapes-core` was on `main` (width 2 → 3, square → radius 4)] → no migration (files are not rewritten); recorded in the decision record; a user can set the radius to 0.
