@@ -81,6 +81,16 @@ impl Editor {
     }
 }
 
+/// The stroke width of a free shape with no fill, in document units, or none for any other shape:
+/// such a shape is hit and touched by its outline only (design D5).
+pub(super) fn transparent_width(shape: &Shape) -> Option<f64> {
+    if shape.no_fill != Some(true) {
+        return None;
+    }
+    let def = definition(&shape.kind).filter(|d| d.draw.is_some())?;
+    Some(shape.stroke_width.unwrap_or(def.style.stroke_width))
+}
+
 /// `value`, or none when it is the default of the kind.
 fn unless_default<T: PartialEq>(value: T, default: T) -> Option<T> {
     (value != default).then_some(value)

@@ -75,14 +75,18 @@ impl Editor {
         self.selection = selection;
     }
 
-    /// The shapes a region touches, in paint order. A Base is touched by its outline, any other
-    /// shape by its surface.
+    /// The shapes a region touches, in paint order. A Base and a free shape with no fill are
+    /// touched by their outline, any other shape by its surface.
     fn touched_by(&self, region: &Region) -> Vec<ShapeId> {
         self.doc
             .shapes
             .iter()
             .filter(|s| {
                 let poly = shape_polygon(s);
+                // A free shape with no fill is touched by its outline, as a Base (design D5).
+                if super::shape_style::transparent_width(s).is_some() {
+                    return region.touches_outline(&poly);
+                }
                 match role_of(s).hit {
                     HitArea::Outline => region.touches_outline(&poly),
                     HitArea::Surface => region.touches_surface(&poly),

@@ -37,6 +37,9 @@ const DRAG_DISTANCE: f64 = 4.0;
 /// Screen pixels around a Base outline, or a member, that still count as a hit
 /// (`board-interaction`, Selecting shapes).
 const HIT_MARGIN: f64 = 3.0;
+/// Screen pixels on each side of the outline of a free shape with no fill that hit it (shape-style,
+/// design D5): a band of about 8 pixels.
+const TRANSPARENT_BAND: f64 = 4.0;
 /// Zoom bounds (`board-interaction`, Camera).
 const ZOOM_MIN: f64 = 0.05;
 const ZOOM_MAX: f64 = 8.0;
@@ -955,6 +958,13 @@ impl Editor {
         let margin = HIT_MARGIN / self.camera.zoom;
         self.doc.shapes.iter().rev().find_map(|s| {
             let poly = shape_polygon(s);
+            // A free shape with no fill is hit by its outline only, in a band of 4 screen pixels
+            // or half of its drawn stroke (shape-style, design D5): a click inside goes on to the
+            // shapes behind it.
+            if let Some(width) = shape_style::transparent_width(s) {
+                let band = (TRANSPARENT_BAND / self.camera.zoom).max(width / 2.0);
+                return (distance_to_outline(p, &poly) <= band).then(|| s.id.clone());
+            }
             let hit = match effective_role(s).hit {
                 HitArea::Outline => {
                     point_in_convex(p, &poly)
