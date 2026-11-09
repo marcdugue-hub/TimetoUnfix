@@ -1028,8 +1028,10 @@ test.describe('The Turf types, the palette groups and the Turf toolbar are named
 			'Avatars',
 			'Annotations',
 			'Facilitation tools',
+			'Shapes',
 		])
 		await chooseLanguage(page, 'fr')
+		// Seven groups since `shapes-core` (spec `i18n` changed).
 		expect(await groups()).toEqual([
 			'Base et Turf',
 			'Crews',
@@ -1037,6 +1039,7 @@ test.describe('The Turf types, the palette groups and the Turf toolbar are named
 			'Avatars',
 			'Annotations',
 			'Outils de facilitation',
+			'Formes',
 		])
 	})
 
@@ -2413,5 +2416,72 @@ test.describe('The page control and its menus are named in both languages', () =
 		await openPageList(page)
 		expect(await pageListNames(page)).toEqual(['Page 1', 'Target'])
 		expect(pages).toEqual(['Page 1', 'Target'])
+	})
+})
+
+// ------------------------------------ the free shapes (shapes-core)
+
+const SHAPE_KINDS = ['shapeOval', 'shapeRect', 'shapeDiamond', 'shapeTriangle']
+const SHAPE_NAMES_EN = ['Oval', 'Rectangle', 'Diamond', 'Triangle']
+const SHAPE_NAMES_FR = ['Ovale', 'Rectangle', 'Losange', 'Triangle']
+
+test.describe('The free shapes and the Shapes group are named in both languages', () => {
+	test('The Shapes tiles are named in both languages', async ({ page }) => {
+		await openEditor(page)
+		for (const [language, names] of [
+			['en', SHAPE_NAMES_EN],
+			['fr', SHAPE_NAMES_FR],
+		] as const) {
+			if (language === 'fr') await chooseLanguage(page, 'fr')
+			for (const [i, kind] of SHAPE_KINDS.entries()) {
+				const tile = page.getByTestId(`palette-${kind}`)
+				await expect(tile, kind).toHaveAttribute('aria-label', names[i] ?? '')
+				await tile.hover()
+				await expect(page.getByRole('tooltip')).toHaveText(names[i] ?? '')
+			}
+		}
+	})
+
+	test('The Shapes group is named in both languages', async ({ page }) => {
+		await openEditor(page)
+		const last = async () =>
+			page.getByTestId('palette').locator('fieldset').last().getAttribute('aria-label')
+		expect(await last()).toBe('Shapes')
+		await chooseLanguage(page, 'fr')
+		expect(await last()).toBe('Formes')
+	})
+
+	test('A free shape on the board is named in the language', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, {
+			shapes: [{ id: 'D', kind: 'shapeDiamond', x: 300, y: 300, w: 140, h: 100 }],
+		})
+		const node = page.locator('[data-shape-id="D"]')
+		await expect(node).toHaveAttribute('aria-label', 'Diamond')
+		await expect(node.locator('title')).toHaveText('Diamond')
+		await chooseLanguage(page, 'fr')
+		await expect(node).toHaveAttribute('aria-label', 'Losange')
+		await expect(node.locator('title')).toHaveText('Losange')
+	})
+
+	test('The stored kind of a free shape does not depend on the language', async ({ browser }) => {
+		const documents: Document[] = []
+		for (const locale of ['fr-FR', 'en-US']) {
+			const context = await browser.newContext({ locale })
+			const page = await context.newPage()
+			await openEditorFor(page, locale)
+			await page.getByTestId('palette-shapeDiamond').click()
+			await click(page, { x: 400, y: 400 })
+			documents.push(await readDocument(page))
+			await context.close()
+		}
+		for (const doc of documents) {
+			expect(doc.shapes.map((s) => s.kind)).toEqual(['shapeDiamond'])
+			const text = JSON.stringify(doc)
+			for (const name of ['Losange', 'Diamond']) expect(text).not.toContain(name)
+		}
+		expect(withoutLanguage(documents[0] as Document)).toEqual(
+			withoutLanguage(documents[1] as Document),
+		)
 	})
 })

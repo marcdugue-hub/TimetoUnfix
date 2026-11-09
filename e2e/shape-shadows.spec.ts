@@ -166,10 +166,11 @@ test.describe('Every element casts the same soft shadow', () => {
 		const kinds = await page.evaluate(() =>
 			(window.__e2e?.definitions() ?? []).filter((d) => d.inPalette).map((d) => d.key),
 		)
-		expect(kinds).toHaveLength(28)
+		// 32 kinds of the palette since `shapes-core` (spec `shape-shadows` changed).
+		expect(kinds).toHaveLength(32)
 		const made: string[] = []
 		for (const [i, kind] of kinds.entries()) {
-			// Seven columns and four rows, 500 units apart: no shape is created on another.
+			// Seven columns and five rows, 500 units apart: no shape is created on another.
 			const id = await make(page, kind, {
 				x: 800 + (i % 7) * 500,
 				y: 500 + Math.floor(i / 7) * 500,
@@ -179,7 +180,7 @@ test.describe('Every element casts the same soft shadow', () => {
 			await page.keyboard.press('Escape')
 			made.push(id)
 		}
-		expect(await readShapes(page)).toHaveLength(28)
+		expect(await readShapes(page)).toHaveLength(32)
 		for (const id of made) {
 			await expect(surface(page, id)).toHaveAttribute('filter', FILTER)
 			// The body is a drawing, never an empty group.
