@@ -187,8 +187,10 @@ test.describe('The four free shapes are four kinds of one table', () => {
 		await expect(body).toHaveAttribute('height', '100')
 		expect(Number((await body.getAttribute('x')) ?? 0)).toBe(0)
 		expect(Number((await body.getAttribute('y')) ?? 0)).toBe(0)
-		// Square corners.
-		expect(Number((await body.getAttribute('rx')) ?? 0)).toBe(0)
+		// Corners of the default radius 4 (spec `shapes` changed by shape-style: the rectangle has
+		// rounded corners by default).
+		await expect(body).toHaveAttribute('rx', '4')
+		await expect(body).toHaveAttribute('ry', '4')
 	})
 })
 
@@ -242,9 +244,10 @@ test.describe('A free shape is drawn black on white by default', () => {
 		const body = part(page, shape?.id ?? '', 'body')
 		await expect(body).toHaveAttribute('stroke', '#000000')
 		await expect(body).toHaveAttribute('fill', '#ffffff')
-		await expect(body).toHaveAttribute('stroke-width', '2')
+		await expect(body).toHaveAttribute('stroke-width', '3')
 		await expect(body).not.toHaveAttribute('stroke-dasharray', /./)
-		for (const key of ['stroke', 'fill', 'strokeWidth', 'dash', 'radius'])
+		await expect(body).toHaveAttribute('rx', '4')
+		for (const key of ['stroke', 'fill', 'strokeWidth', 'dash', 'radius', 'noFill'])
 			expect(shape, key).not.toHaveProperty(key)
 	})
 
@@ -261,7 +264,7 @@ test.describe('A free shape is drawn black on white by default', () => {
 					h: 100,
 					stroke: '#bf3a39',
 					fill: '#d6edfe',
-					strokeWidth: 4,
+					strokeWidth: 5,
 					dash: 'dashed',
 					radius: 12,
 				},
@@ -269,8 +272,8 @@ test.describe('A free shape is drawn black on white by default', () => {
 		)
 		const body = part(opened, 'R', 'body')
 		await expect(body).toHaveAttribute('stroke', '#bf3a39')
-		await expect(body).toHaveAttribute('stroke-width', '4')
-		await expect(body).toHaveAttribute('stroke-dasharray', /\d/)
+		await expect(body).toHaveAttribute('stroke-width', '5')
+		await expect(body).toHaveAttribute('stroke-dasharray', '50 30')
 		await expect(body).toHaveAttribute('fill', '#d6edfe')
 		await expect(body).toHaveAttribute('rx', '12')
 		await expect(body).toHaveAttribute('ry', '12')
@@ -286,8 +289,10 @@ test.describe('A free shape is drawn black on white by default', () => {
 		)
 		const dots = await part(opened, 'O', 'body').getAttribute('stroke-dasharray')
 		const dashes = await part(opened, 'R', 'body').getAttribute('stroke-dasharray')
-		expect(dots).toMatch(/\d/)
-		expect(dashes).toMatch(/\d/)
+		// The patterns of the one constant at the medium width 3 (spec `shapes` changed by
+		// shape-style).
+		expect(dots).toBe('3 12')
+		expect(dashes).toBe('30 18')
 		expect(dots).not.toBe(dashes)
 		await expect(part(opened, 'O', 'body')).toHaveAttribute('stroke-linecap', 'round')
 	})
@@ -312,6 +317,26 @@ test.describe('A free shape is drawn black on white by default', () => {
 		const body = part(opened, 'T', 'body')
 		await expect(body).toHaveAttribute('fill', '#ffe2df')
 		await expect(body).toHaveAttribute('stroke', '#000000')
+	})
+
+	test('The outline of a free shape follows the zoom', async ({ page }) => {
+		await seed(page, {
+			shapes: [bar('C', undefined, 100, 100, 300, 44), free('R', 'shapeRect', 300, 300, 160, 100)],
+		})
+		/** The width of the outline on the screen, in pixels. */
+		const drawnWidth = (id: string) =>
+			part(page, id, 'body').evaluate((n) => {
+				const el = n as SVGGraphicsElement
+				const width = Number(el.getAttribute('stroke-width'))
+				if (getComputedStyle(el).vectorEffect === 'non-scaling-stroke') return width
+				return width * (el.getScreenCTM()?.a ?? 1)
+			})
+		await setCamera(page, { x: 0, y: 0, zoom: 1 })
+		expect(await drawnWidth('R')).toBeCloseTo(3, 1)
+		const bar1 = await drawnWidth('C')
+		await setCamera(page, { x: 0, y: 0, zoom: 2 })
+		expect(await drawnWidth('R')).toBeCloseTo(6, 1)
+		expect(await drawnWidth('C')).toBeCloseTo(bar1, 1)
 	})
 })
 
