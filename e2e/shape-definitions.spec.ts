@@ -11,6 +11,7 @@ import {
 	editingId,
 	fontSizeOf,
 	freeText,
+	importImages,
 	make,
 	makeTurf,
 	markerOf,
@@ -19,6 +20,7 @@ import {
 	openFile,
 	outlineOf,
 	part,
+	png200x100,
 	postIt,
 	readDocument,
 	readShape,
@@ -488,6 +490,45 @@ test.describe('Every kind has a definition', () => {
 		expect(await markerOf(page, 'B')).toBe(true)
 		for (const id of ['T', 'C', 'F', 'V', 'P', 'X', 'S', 'L']) {
 			expect(await markerOf(page, id), id).toBe(false)
+		}
+	})
+
+	test('The image is painted on top of the free stack and above the avatars', async ({ page }) => {
+		const c = await viewCenter(page)
+		await seed(page, {
+			shapes: [
+				bar('C', undefined, c.x - 300, c.y - 22, 600, 44),
+				{ id: 'V', kind: 'avatar', x: c.x - 200, y: c.y - 16, w: 32, h: 32 },
+				postIt('P', c.x + 200, c.y + 100),
+			],
+		})
+		await importImages(page, [png200x100()])
+		const order = (await readShapes(page)).map((s) => s.id)
+		const image = (await readShapes(page)).find((s) => s.kind === 'image')?.id ?? ''
+		expect(order.indexOf(image)).toBeGreaterThan(order.indexOf('C'))
+		expect(order.indexOf(image)).toBeGreaterThan(order.indexOf('V'))
+		expect(order.indexOf(image)).toBeGreaterThan(order.indexOf('P'))
+		const drawn = await drawnOrder(page)
+		expect(drawn.indexOf(image)).toBeGreaterThan(drawn.indexOf('P'))
+	})
+
+	test('The definitions hold the rank of the free stack and the former ranks', async ({ page }) => {
+		const defs = await page.evaluate(() => window.__e2e?.definitions() ?? [])
+		const former: Record<string, number> = {
+			postIt: 100,
+			text: 110,
+			image: 90,
+			card: 90,
+			legend: 100,
+		}
+		for (const [key, rank] of Object.entries(former)) {
+			const d = defs.find((x) => x.key === key)
+			expect(d?.layer, key).toBe(100)
+			expect(d?.legacyLayer, key).toBe(rank)
+		}
+		for (const d of defs.filter((x) => !(x.key in former))) {
+			expect(d.layer, d.key).toBeLessThanOrEqual(80)
+			expect(d.legacyLayer, d.key).toBe(d.layer)
 		}
 	})
 })
