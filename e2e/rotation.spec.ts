@@ -126,7 +126,31 @@ test.beforeEach(async ({ page }) => {
 	await openEditor(page)
 })
 
-test.describe('Only a Post-it, a free text, an image and a card rotate', () => {
+// The requirement was "Only a Post-it, a free text, an image and a card rotate": since `shapes-core`
+// the four free shapes rotate too, and the requirement is renamed (same intention).
+test.describe('Only a Post-it, a free text, an image, a card and a free shape rotate', () => {
+	test('A selected free shape shows the rotation handle', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{ id: 'O', kind: 'shapeOval', x: 200, y: 150, w: 160, h: 100 },
+				{ id: 'R', kind: 'shapeRect', x: 600, y: 150, w: 160, h: 100 },
+				{ id: 'D', kind: 'shapeDiamond', x: 200, y: 400, w: 140, h: 100 },
+				{ id: 'T', kind: 'shapeTriangle', x: 600, y: 400, w: 120, h: 104 },
+			],
+		})
+		for (const id of ['O', 'R', 'D', 'T']) {
+			const s = await readShape(page, id)
+			await select(page, { x: s.x + s.w / 2, y: s.y + s.h * 0.75 })
+			expect(await selectedIds(page)).toEqual([id])
+			await expect(handles(page)).toHaveCount(8)
+			const handle = present(await rotationHandle(page), 'rotation handle')
+			expect(handle.shape).toBe(id)
+			close(Math.hypot(handle.x - s.x, handle.y - (s.y + s.h)), 12)
+			expect(handle.x).toBeLessThan(s.x)
+			expect(handle.y).toBeGreaterThan(s.y + s.h)
+		}
+	})
+
 	test('A selected Post-it shows the rotation handle', async ({ page }) => {
 		await seed(page, { shapes: [postIt('P', 300, 300, 200, 200, 'Plan')] })
 		await select(page, { x: 400, y: 400 })
@@ -747,5 +771,114 @@ test.describe('A free shape turns like a note', () => {
 		expect(s.w).toBeCloseTo(200, 1)
 		expect(s.h).toBeCloseTo(200, 1)
 		expect(s.angle).toBe(30)
+	})
+})
+
+test.describe('A free shape turns like a note', () => {
+	/** Creates a free shape with its tile and a click, and returns its id (it is selected). */
+	async function create(page: Page, kind: string, at = { x: 500, y: 400 }): Promise<string> {
+		await page.getByTestId(`palette-${kind}`).click()
+		await click(page, at)
+		const id = (await selectedIds(page))[0]
+		if (!id) throw new Error(`no ${kind} was created`)
+		return id
+	}
+
+	test('Dragging the handle turns a triangle about its centre', async ({ page }) => {
+		const id = await create(page, 'shapeTriangle')
+		const centre = await turnedCenterOf(page, id)
+		await rotateTo(page, id, 90)
+		close((await readShape(page, id)).angle ?? 0, 90, 0)
+		close(await drawnAngle(page, id), (await readShape(page, id)).angle ?? 0)
+		const after = await turnedCenterOf(page, id)
+		close(after.x, centre.x)
+		close(after.y, centre.y)
+		// The apex, the middle of the top side of the box, is now right of the centre.
+		const s = await readShape(page, id)
+		const t = ((s.angle ?? 0) * Math.PI) / 180
+		const apex = { x: s.x + (s.w / 2) * Math.cos(t), y: s.y + (s.w / 2) * Math.sin(t) }
+		expect(apex.x).toBeGreaterThan(after.x + 40)
+	})
+
+	test('Shift snaps the angle of a diamond', async ({ page }) => {
+		const id = await create(page, 'shapeDiamond')
+		await rotateBy(page, id, 37, { shift: true })
+		close((await readShape(page, id)).angle ?? 0, 30)
+		close(await drawnAngle(page, id), 30)
+	})
+
+	test('Turning a free shape is one undo step', async ({ page }) => {
+		const id = await create(page, 'shapeRect')
+		const before = await readShape(page, id)
+		const steps = await readHistory(page)
+		await rotateTo(page, id, 45, { shift: true })
+		const turned = await readShape(page, id)
+		expect(turned.angle).toBe(45)
+		expect((await readHistory(page)).undo).toBe(steps.undo + 1)
+		await undo(page)
+		const undone = await readShape(page, id)
+		expect(undone.angle).toBeUndefined()
+		expect([undone.x, undone.y]).toEqual([before.x, before.y])
+		close(await drawnAngle(page, id), 0)
+		await redo(page)
+		expect((await readShape(page, id)).angle).toBe(45)
+		close(await drawnAngle(page, id), 45)
+		expect((await readHistory(page)).undo).toBe(steps.undo + 1)
+	})
+
+	test('A turned diamond is hit by its turned figure', async ({ page }) => {
+		// A diamond of 100 by 100 turned by 45 degrees about (500, 300): a square with sides
+		// parallel to the screen, its corners 35.36 units from the centre on each axis.
+		const diamond = { ...turnedImage('D', { x: 500, y: 300 }, 100, 100, 45), kind: 'shapeDiamond' }
+		await seed(page, { shapes: [diamond] })
+		await click(page, { x: 500 - 30.36, y: 300 - 30.36 })
+		expect(await selectedIds(page)).toEqual(['D'])
+	})
+
+	test('The label of a turned free shape turns with it', async ({ page }) => {
+		const upright = {
+			id: 'R',
+			kind: 'shapeRect',
+			x: 420,
+			y: 250,
+			w: 160,
+			h: 100,
+			text: '::center:: Plan',
+		}
+		await seed(page, { shapes: [upright] })
+		const size = await fontSizeOf(page, 'R')
+		const turned = {
+			...turnedImage('R', { x: 500, y: 300 }, 160, 100, 30),
+			kind: 'shapeRect',
+			text: '::center:: Plan',
+		}
+		await seed(page, { shapes: [turned] })
+		close(await drawnAngle(page, 'R'), 30)
+		expect(await fontSizeOf(page, 'R')).toBe(size)
+		// The letters lie inside the turned box, about its centre.
+		const corners = await turnedCorners(page, 'R')
+		const letters = present(await letterBox(page, 'R'), 'letters')
+		const board = present(await page.getByTestId('board').boundingBox(), 'board')
+		const camera = await page.evaluate(() => window.__e2e?.readCamera())
+		const zoom = camera?.zoom ?? 1
+		const centre = {
+			x: (letters.x + letters.w / 2 - board.x) / zoom + (camera?.x ?? 0),
+			y: (letters.y + letters.h / 2 - board.y) / zoom + (camera?.y ?? 0),
+		}
+		expect(inside(centre, corners)).toBe(true)
+		expect(Math.hypot(centre.x - 500, centre.y - 300)).toBeLessThan(6)
+	})
+
+	test('The angle of a free shape survives a save and an open', async ({ page }) => {
+		const oval = { ...turnedImage('O', { x: 500, y: 300 }, 160, 100, 60), kind: 'shapeOval' }
+		await seed(page, { shapes: [oval] })
+		const saved = await saveFile(page)
+		const opened = await openFile(page, saved.bytes, saved.name)
+		const s = await readShape(opened, 'O')
+		close(s.angle ?? 0, 60)
+		close(await drawnAngle(opened, 'O'), 60)
+		const centre = await turnedCenterOf(opened, 'O')
+		close(centre.x, 500)
+		close(centre.y, 300)
 	})
 })

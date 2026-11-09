@@ -4,9 +4,13 @@ import type { Document, Shape } from '../src/core-pkg/board'
 import {
 	armTool,
 	bar,
+	base,
 	buildTtufx,
 	click,
+	copyShortcut,
 	drag,
+	dragShapeBy,
+	duplicateShortcut,
 	editingId,
 	fontSizeOf,
 	labelFrame,
@@ -15,7 +19,9 @@ import {
 	moveTo,
 	openEditor,
 	openFile,
+	outlineOf,
 	part,
+	pasteShortcut,
 	press,
 	pressBehaviorSwitch,
 	pressEscape,
@@ -37,6 +43,7 @@ import {
 	toScreen,
 	undo,
 	valignGroup,
+	watchClipboard,
 	words,
 } from './helpers'
 
@@ -773,5 +780,168 @@ test.describe('Every gesture on a free shape is one undo step', () => {
 		expect((await readShapes(page)).map((s) => s.id)).toEqual(['C'])
 		await undo(page)
 		expect(await readShape(page, 'D')).toEqual(before)
+	})
+})
+
+/** The ids of the shapes in paint order. */
+async function paintOrder(page: Page): Promise<string[]> {
+	return (await readShapes(page)).map((s) => s.id)
+}
+
+test.describe('A free shape is a free element contained like an image', () => {
+	test('A free shape stays above a Crew created later', async ({ page }) => {
+		await drawShape(page, 'shapeRect', { x: 400, y: 300 }, { x: 560, y: 400 })
+		const [rect] = await ofKind(page, 'shapeRect')
+		await armTool(page, 'crewBar')
+		await click(page, { x: 480, y: 350 })
+		const [crew] = await ofKind(page, 'crewBar')
+		const order = await paintOrder(page)
+		expect(order.indexOf(crew?.id ?? '')).toBeLessThan(order.indexOf(rect?.id ?? ''))
+		await pressEscape(page)
+		await click(page, { x: 1000, y: 650 })
+		await click(page, { x: 480, y: 350 })
+		expect(await selectedIds(page)).toEqual([rect?.id])
+	})
+
+	test('Send to back keeps a free shape above the unFIX elements', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				bar('C', undefined, 250, 280, 452, 44),
+				{ id: 'P', kind: 'postIt', x: 300, y: 250, w: 200, h: 200 } as Shape,
+				free('R', 'shapeRect', 350, 300, 160, 100),
+			],
+		})
+		await click(page, { x: 430, y: 350 })
+		expect(await selectedIds(page)).toEqual(['R'])
+		await page.keyboard.press('[')
+		expect(await paintOrder(page)).toEqual(['C', 'R', 'P'])
+	})
+
+	test('A free shape drawn on a Crew travels with its Base', async ({ page }) => {
+		const a = base('A', 100, 100, 416, 400)
+		await seed(page, {
+			shapes: [a, bar('C', 'A', 130, 250, 352, 44)],
+			settings: { nonOverlap: true, guides: false },
+		})
+		await drawShape(page, 'shapeOval', { x: 260, y: 252 }, { x: 340, y: 292 })
+		const [oval] = await ofKind(page, 'shapeOval')
+		expect(oval?.parent).toBe('C')
+		await click(page, { x: 1000, y: 650 })
+		await dragShapeBy(page, 'A', { x: 100, y: 0 }, outlineOf(a))
+		expect((await readShape(page, 'A')).x).toBe(200)
+		expect((await readShape(page, oval?.id ?? '')).x).toBe((oval?.x ?? 0) + 100)
+	})
+
+	test('A free shape dropped on a Turf belongs to it', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{ id: 'F', kind: 'turfTeamOfTeams', x: 500, y: 100, w: 393, h: 112 } as Shape,
+				free('T', 'shapeTriangle', 100, 400, 120, 104),
+			],
+			settings: { nonOverlap: true, guides: false },
+		})
+		expect((await readShape(page, 'T')).parent).toBeUndefined()
+		await drag(page, { x: 160, y: 470 }, { x: 696, y: 176 })
+		expect((await readShape(page, 'T')).parent).toBe('F')
+	})
+
+	test('A free shape contains nothing', async ({ page }) => {
+		await seed(page, {
+			shapes: [free('R', 'shapeRect', 300, 300, 400, 300)],
+			settings: { nonOverlap: true, guides: false },
+		})
+		await armTool(page, 'postIt')
+		await click(page, { x: 400, y: 400 })
+		await pressEscape(page)
+		await armTool(page, 'starMaintenance')
+		await click(page, { x: 600, y: 400 })
+		const [note] = await ofKind(page, 'postIt')
+		const [star] = await ofKind(page, 'starMaintenance')
+		expect(star?.parent).not.toBe('R')
+		expect(note?.parent).not.toBe('R')
+		await click(page, { x: 1000, y: 650 })
+		await dragShapeBy(page, 'R', { x: 60, y: 40 }, { x: 650, y: 550 })
+		expect((await readShape(page, 'R')).x).toBe(360)
+		expect(await readShape(page, note?.id ?? '')).toMatchObject({ x: note?.x, y: note?.y })
+		expect(await readShape(page, star?.id ?? '')).toMatchObject({ x: star?.x, y: star?.y })
+	})
+
+	test('A free shape is scaled with its Base', async ({ page }) => {
+		const a = base('A', 100, 100, 416, 400)
+		await seed(page, {
+			shapes: [a, { ...free('R', 'shapeRect', 200, 200, 160, 100), parent: 'A' }],
+			settings: { nonOverlap: true, guides: false },
+		})
+		await click(page, outlineOf(a))
+		expect(await selectedIds(page)).toEqual(['A'])
+		await drag(page, { x: 516, y: 300 }, { x: 932, y: 300 })
+		expect((await readShape(page, 'A')).w).toBe(832)
+		const r = await readShape(page, 'R')
+		expect(r).toMatchObject({ w: 320, h: 100, y: 200 })
+		// Its centre has followed the scaling: 180 from the left of the Base before, 360 after.
+		expect(r.x + r.w / 2).toBe(100 + 180 * 2)
+	})
+})
+
+test.describe('A free shape is copied, pasted, duplicated, saved and opened whole', () => {
+	test('A duplicate keeps the text, the angle and the style', async ({ page }) => {
+		const t = (30 * Math.PI) / 180
+		const x = 500 - (80 * Math.cos(t) - 50 * Math.sin(t))
+		const y = 300 - (80 * Math.sin(t) + 50 * Math.cos(t))
+		await seed(page, {
+			shapes: [
+				{
+					...free('R', 'shapeRect', x, y, 160, 100),
+					angle: 30,
+					text: '::center:: Plan',
+					stroke: '#bf3a39',
+				},
+			],
+		})
+		await click(page, { x: 500, y: 330 })
+		expect(await selectedIds(page)).toEqual(['R'])
+		await duplicateShortcut(page)
+		const copies = (await ofKind(page, 'shapeRect')).filter((s) => s.id !== 'R')
+		expect(copies).toHaveLength(1)
+		expect(copies[0]).toMatchObject({ w: 160, h: 100, angle: 30, stroke: '#bf3a39' })
+		expect(copies[0]?.text).toContain('Plan')
+	})
+
+	test('Copy and paste keep the kind and the text', async ({ page }) => {
+		await watchClipboard(page)
+		await seed(page, {
+			shapes: [{ ...free('T', 'shapeTriangle', 300, 300, 120, 104), text: '::center:: Risk' }],
+		})
+		await click(page, { x: 360, y: 320 })
+		expect(await selectedIds(page)).toEqual(['T'])
+		await copyShortcut(page)
+		await pasteShortcut(page)
+		const triangles = await ofKind(page, 'shapeTriangle')
+		expect(triangles).toHaveLength(2)
+		expect(new Set(triangles.map((s) => s.id)).size).toBe(2)
+		for (const t of triangles) expect(t.text).toContain('Risk')
+	})
+
+	test('The four free shapes survive a save and an open', async ({ page }) => {
+		const shapes = [
+			{ ...free('O', 'shapeOval', 100, 100, 160, 100), text: '::center:: A' },
+			{ ...free('R', 'shapeRect', 400, 100, 160, 100), angle: 45 },
+			{
+				...free('D', 'shapeDiamond', 100, 400, 140, 100),
+				text: '::center:: Go',
+				verticalAlign: 'bottom',
+			},
+			{
+				...free('T', 'shapeTriangle', 400, 400, 120, 104),
+				text: '::center:: Risk',
+				textBox: { x: 0.1, y: 0.2, w: 0.5, h: 0.3 },
+			},
+		] as Shape[]
+		await seed(page, { shapes })
+		const before = await readShapes(page)
+		const saved = await saveFile(page)
+		const opened = await openFile(page, saved.bytes, saved.name)
+		expect(await readShapes(opened)).toEqual(before)
+		for (const s of shapes) await expect(part(opened, s.id, 'body')).toHaveCount(1)
 	})
 })

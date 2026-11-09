@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 import type { Document, Shape } from '../src/core-pkg/board'
 import {
 	allPagesCheckbox,
+	armTool,
 	avatar,
 	badge,
 	bar,
@@ -999,5 +1000,35 @@ test.describe('Each exported page carries its own legend', () => {
 			expect(text).not.toContain('>Legend<')
 			expect(text).not.toContain('Governance Crew')
 		}
+	})
+})
+
+test.describe('The legend does not list the free shapes', () => {
+	test('A page of free shapes gives an empty legend', async ({ page }) => {
+		await seedShapes(page, [
+			{ id: 'O', kind: 'shapeOval', x: 100, y: 100, w: 160, h: 100 },
+			{ id: 'R', kind: 'shapeRect', x: 300, y: 100, w: 160, h: 100 },
+			{ id: 'D', kind: 'shapeDiamond', x: 500, y: 100, w: 140, h: 100 },
+			{ id: 'T', kind: 'shapeTriangle', x: 700, y: 100, w: 120, h: 104 },
+		])
+		await pressLegend(page)
+		const read = await readLegend(page, (await theLegend(page)).id)
+		expect(read.header).toBe('Legend')
+		expect(read.empty).toBe('No symbol yet')
+		expect(read.rows).toEqual([])
+	})
+
+	test('A free shape adds no row beside a symbol', async ({ page }) => {
+		await seedShapes(page, [
+			bar('C', undefined, 100, 400, 452, 44),
+			{ id: 'R', kind: 'shapeRect', x: 700, y: 400, w: 160, h: 100 },
+		])
+		await pressLegend(page)
+		const id = (await theLegend(page)).id
+		expect((await readLegend(page, id)).rows.map((r) => r.name)).toEqual(['Value Stream Crew'])
+		await armTool(page, 'shapeTriangle')
+		await drag(page, { x: 700, y: 550 }, { x: 820, y: 650 })
+		expect((await readShapes(page)).some((s) => s.kind === 'shapeTriangle')).toBe(true)
+		expect((await readLegend(page, id)).rows.map((r) => r.name)).toEqual(['Value Stream Crew'])
 	})
 })

@@ -10,6 +10,7 @@ import {
 	currentPage,
 	cutShortcut,
 	deletePage,
+	drag,
 	dragRect,
 	drawLasso,
 	drawnOrder,
@@ -790,5 +791,55 @@ test.describe('A group belongs to one page', () => {
 		expect(await currentPage(page)).toBe('page-0')
 		expect((await readDocument(page)).groups ?? []).toEqual([])
 		expect((await readShapes(page)).map((s) => s.group ?? null)).toEqual([null, null])
+	})
+})
+
+test.describe('A free shape is grouped like any shape', () => {
+	const oval = { id: 'O', kind: 'shapeOval', x: 300, y: 200, w: 160, h: 100 } as Shape
+	const rect = { id: 'R', kind: 'shapeRect', x: 300, y: 400, w: 160, h: 100 } as Shape
+
+	test('Two free shapes grouped move together', async ({ page }) => {
+		await seed(page, { shapes: [oval, rect], settings: { nonOverlap: true, guides: false } })
+		await click(page, { x: 380, y: 250 })
+		await click(page, { x: 380, y: 450 }, { shift: true })
+		expect([...(await selectedIds(page))].sort()).toEqual(['O', 'R'])
+		await groupKey(page)
+		await drag(page, { x: 380, y: 250 }, { x: 460, y: 250 })
+		expect((await readShape(page, 'O')).x).toBe(380)
+		expect((await readShape(page, 'R')).x).toBe(380)
+		await undo(page)
+		expect((await readShape(page, 'O')).x).toBe(300)
+		expect((await readShape(page, 'R')).x).toBe(300)
+	})
+
+	test('A click on a grouped free shape selects its group', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				inGroup({ id: 'D', kind: 'shapeDiamond', x: 300, y: 200, w: 140, h: 100 } as Shape, 'g'),
+				inGroup(bar('C', undefined, 300, 400, 200, 40), 'g'),
+			],
+			groups: [group('g')],
+		})
+		await click(page, { x: 370, y: 250 })
+		expect([...(await selectedIds(page))].sort()).toEqual(['C', 'D'])
+	})
+
+	test('A double click edits a free shape of a group', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				inGroup({ id: 'T', kind: 'shapeTriangle', x: 300, y: 200, w: 120, h: 104 } as Shape, 'g'),
+				inGroup(bar('C', undefined, 300, 400, 200, 40), 'g'),
+			],
+			groups: [group('g')],
+		})
+		await click(page, { x: 360, y: 280 })
+		expect([...(await selectedIds(page))].sort()).toEqual(['C', 'T'])
+		const at = await toScreen(page, { x: 360, y: 280 })
+		await page.mouse.dblclick(at.x, at.y)
+		expect(await editingId(page)).toBe('T')
+		expect(await selectedIds(page)).toEqual(['T'])
+		await page.keyboard.type('Risk')
+		await pressEscape(page)
+		expect((await readShape(page, 'T')).text).toContain('Risk')
 	})
 })

@@ -376,3 +376,35 @@ test.describe('The shadows switch turns every shadow off', () => {
 		expect(after.settings).toEqual({ ...before.settings, shadows: false })
 	})
 })
+
+test.describe('Every element casts the same soft shadow', () => {
+	test('A free shape casts the shadow of its figure', async ({ page }) => {
+		await armTool(page, 'shapeDiamond')
+		await click(page, { x: 370, y: 350 })
+		const [diamond] = await readShapes(page)
+		const id = diamond?.id ?? ''
+		expect(diamond).toMatchObject({ x: 300, y: 300, w: 140, h: 100 })
+		await click(page, { x: 1000, y: 650 })
+		await expect(surface(page, id)).toHaveAttribute('filter', FILTER)
+		await expect(surface(page, id).locator('[data-part="body"]')).toHaveCount(1)
+		// 6 screen pixels under the bottom vertex (370, 400), the board is darkened.
+		const vertex = await toScreen(page, { x: 370, y: 400 })
+		const under = await pixelAt(page, { x: vertex.x, y: vertex.y + 6 })
+		expect(isDarker(under), JSON.stringify(under)).toBe(true)
+		// The top left corner of its box, away from its sides, is the board colour.
+		const corner = await pixelAt(page, await toScreen(page, { x: 306, y: 306 }))
+		expect(isBoard(corner), JSON.stringify(corner)).toBe(true)
+	})
+
+	test('The label of a free shape casts no shadow of its own', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{ id: 'R', kind: 'shapeRect', x: 300, y: 300, w: 160, h: 100, text: '::center:: Plan' },
+			],
+		})
+		await expect(surface(page, 'R')).toHaveAttribute('filter', FILTER)
+		await expect(surface(page, 'R').locator('[data-part="body"]')).toHaveCount(1)
+		await expect(surface(page, 'R').locator('[data-part="label"]')).toHaveCount(0)
+		await expect(part(page, 'R', 'label')).toHaveCount(1)
+	})
+})

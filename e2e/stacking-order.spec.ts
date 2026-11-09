@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 import type { Shape } from '../src/core-pkg/board'
 import {
 	addCard,
+	armTool,
 	bar,
 	buildTtufx,
 	buildTtufxV2,
@@ -10,6 +11,7 @@ import {
 	click,
 	copiedText,
 	copyShortcut,
+	drag,
 	drawLasso,
 	drawnOrder,
 	duplicateShortcut,
@@ -810,5 +812,24 @@ test.describe('An older document opens drawn the same', () => {
 		const content = readTtufx(saved.bytes)
 		expect(content.document.shapes.map((s) => s.id)).toEqual(['P', 'T'])
 		expect((content.document as unknown as Record<string, unknown>).stack).toBe(1)
+	})
+})
+
+test.describe('The free elements form one stack above every unFIX element', () => {
+	test('A free shape shares the free stack', async ({ page }) => {
+		await seed(page, { shapes: [bar('C', undefined, 200, 200, 452, 44)] })
+		await armTool(page, 'shapeRect')
+		await drag(page, { x: 300, y: 180 }, { x: 460, y: 280 })
+		const rect = (await readShapes(page)).find((s) => s.kind === 'shapeRect')
+		if (!rect) throw new Error('no rectangle was drawn')
+		await armTool(page, 'postIt')
+		await click(page, { x: 600, y: 300 })
+		await pressEscape(page)
+		const note = (await readShapes(page)).find((s) => s.kind === 'postIt')
+		await click(page, { x: 1000, y: 650 })
+		await click(page, { x: 310, y: 270 })
+		expect(await selectedIds(page)).toEqual([rect.id])
+		await page.keyboard.press(']')
+		expect(await order(page)).toEqual(['C', note?.id, rect.id])
 	})
 })
