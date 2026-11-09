@@ -1438,9 +1438,26 @@ fn free_shapes() -> Document {
 fn a_free_shape_with_no_style_writes_no_style_field() {
     let doc = free_shapes();
     let text = String::from_utf8(entry(&save(&doc), "document.json")).unwrap();
-    for key in ["stroke", "strokeWidth", "dash", "radius"] {
+    for key in ["stroke", "strokeWidth", "dash", "radius", "noFill"] {
         assert!(!text.contains(&format!("\"{key}\"")), "{key}: {text}");
     }
+    assert_eq!(save(&doc), save(&doc.clone()), "repeatable");
+}
+
+/// The style of a free shape travels in the file › No fill travels in the file with the fill it
+/// hides (shape-style, design D4).
+#[test]
+fn no_fill_travels_in_the_file_with_the_fill_it_hides() {
+    let mut doc = free_shapes();
+    doc.shapes[2].fill = Some("#d6edfe".to_owned());
+    doc.shapes[2].no_fill = Some(true);
+    let file = save(&doc);
+    let text = String::from_utf8(entry(&file, "document.json")).unwrap();
+    assert!(text.contains(r#""noFill": true"#), "{text}");
+    assert!(text.contains(r##""fill": "#d6edfe""##), "{text}");
+    let opened = decode(&file).expect("opens").document;
+    assert_eq!(opened.shapes[2].no_fill, Some(true));
+    assert_eq!(opened.shapes[2].fill.as_deref(), Some("#d6edfe"));
     assert_eq!(save(&doc), save(&doc.clone()), "repeatable");
 }
 
