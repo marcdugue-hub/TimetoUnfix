@@ -113,7 +113,8 @@ test.describe('The Legend button inserts the legend or finds it', () => {
 			.locator(
 				'button[data-testid^="palette-"]:not([data-testid="palette-legend"]):not([data-testid="palette-cards"]):not([data-testid="palette-import-image"])',
 			)
-		await expect(tiles).toHaveCount(28)
+		// 32 shape tiles since `shapes-core` (spec `icon-toolbar` changed).
+		await expect(tiles).toHaveCount(32)
 	})
 
 	test('The button inserts a legend on an empty board', async ({ page }) => {

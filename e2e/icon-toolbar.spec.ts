@@ -1625,7 +1625,8 @@ test.describe('The Text tile shows lines on a transparent square', () => {
 		const keys = await tiles(page).evaluateAll((nodes) =>
 			nodes.map((n) => n.getAttribute('data-testid')?.replace('palette-', '') ?? ''),
 		)
-		expect(keys).toHaveLength(28)
+		// 32 shape tiles since `shapes-core` (spec `icon-toolbar` changed).
+		expect(keys).toHaveLength(32)
 		expect(keys.indexOf('text')).toBe(keys.indexOf('postIt') + 1)
 		await expect(page.getByTestId('palette-group-facilitation').locator('button')).toHaveCount(5)
 	})

@@ -340,15 +340,15 @@ test.describe('unFIX terms are not translated', () => {
 						'button[data-testid^="palette-"]:not([data-testid="palette-legend"]):not([data-testid="palette-cards"]):not([data-testid="palette-import-image"])',
 					)
 					.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label')))
-				expect(names).toHaveLength(28)
-				expect(new Set(names).size).toBe(28)
-				// The 45 kinds: the 28 tiles and the seventeen kinds the toolbars, the files, the Legend button, the Import image button and the cards dialog reach.
+				expect(names).toHaveLength(32)
+				expect(new Set(names).size).toBe(32)
+				// The 49 kinds (since `shapes-core`): the 32 tiles and the seventeen kinds the toolbars, the files, the Legend button, the Import image button and the cards dialog reach.
 				const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
-				expect(kinds).toHaveLength(45)
+				expect(kinds).toHaveLength(49)
 				const language = (await page.locator('html').getAttribute('lang')) === 'fr' ? 'fr' : 'en'
 				const all = kinds.map((d) => dictionaries[language][d.nameKey as Key])
 				for (const name of all) expect((name ?? '').trim()).not.toBe('')
-				expect(new Set(all).size).toBe(45)
+				expect(new Set(all).size).toBe(49)
 			})
 		})
 	}
