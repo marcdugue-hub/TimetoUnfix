@@ -727,3 +727,25 @@ test.describe('An image and a card turn like a note', () => {
 		close(after.angle ?? 0, 30)
 	})
 })
+
+test.describe('A free shape turns like a note', () => {
+	test('Shift on a corner of a turned rectangle makes a square in its frame', async ({ page }) => {
+		// A rectangle of 160 by 100 turned by 30 degrees about (500, 300).
+		const r = { ...turnedImage('R', { x: 500, y: 300 }, 160, 100, 30), kind: 'shapeRect' }
+		await seed(page, { shapes: [r], settings: { nonOverlap: true, guides: false } })
+		await click(page, { x: 500, y: 300 })
+		expect(await selectedIds(page)).toEqual(['R'])
+		const t = (30 * Math.PI) / 180
+		const [sin, cos] = [Math.sin(t), Math.cos(t)]
+		// The bottom right corner, dragged 40 along the width of the shape and 10 along its height.
+		const corner = { x: r.x + 160 * cos - 100 * sin, y: r.y + 160 * sin + 100 * cos }
+		const to = { x: corner.x + 40 * cos - 10 * sin, y: corner.y + 40 * sin + 10 * cos }
+		await page.keyboard.down('Shift')
+		await drag(page, corner, to)
+		await page.keyboard.up('Shift')
+		const s = await readShape(page, 'R')
+		expect(s.w).toBeCloseTo(200, 1)
+		expect(s.h).toBeCloseTo(200, 1)
+		expect(s.angle).toBe(30)
+	})
+})

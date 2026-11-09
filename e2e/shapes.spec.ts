@@ -429,3 +429,130 @@ test.describe('A click with a shape tool places the shape at its default size', 
 		expect(await readShapes(page)).toEqual([rect])
 	})
 })
+
+/** Draws with Shift held from the press to the release. */
+async function shiftDraw(
+	page: Page,
+	kind: string,
+	from: { x: number; y: number },
+	to: { x: number; y: number },
+): Promise<void> {
+	await armTool(page, kind)
+	await page.keyboard.down('Shift')
+	await drag(page, from, to)
+	await page.keyboard.up('Shift')
+}
+
+test.describe('Shift forces the canonical proportion while drawing', () => {
+	test('Shift draws a circle', async ({ page }) => {
+		await shiftDraw(page, 'shapeOval', { x: 300, y: 300 }, { x: 380, y: 420 })
+		expect((await ofKind(page, 'shapeOval'))[0]).toMatchObject({ x: 300, y: 300, w: 120, h: 120 })
+	})
+
+	test('Shift draws a square', async ({ page }) => {
+		await shiftDraw(page, 'shapeRect', { x: 300, y: 300 }, { x: 400, y: 360 })
+		expect((await ofKind(page, 'shapeRect'))[0]).toMatchObject({ x: 300, y: 300, w: 100, h: 100 })
+	})
+
+	test('Shift draws a square diamond', async ({ page }) => {
+		await shiftDraw(page, 'shapeDiamond', { x: 300, y: 300 }, { x: 400, y: 340 })
+		expect((await ofKind(page, 'shapeDiamond'))[0]).toMatchObject({ w: 100, h: 100 })
+	})
+
+	test('Shift draws an equilateral triangle', async ({ page }) => {
+		await shiftDraw(page, 'shapeTriangle', { x: 300, y: 300 }, { x: 420, y: 360 })
+		const [t] = await ofKind(page, 'shapeTriangle')
+		expect(t?.w).toBe(120)
+		expect(t?.h).toBeCloseTo(103.92, 2)
+	})
+
+	test('Shift towards the top left keeps the press corner', async ({ page }) => {
+		await shiftDraw(page, 'shapeRect', { x: 500, y: 500 }, { x: 440, y: 380 })
+		const [r] = await ofKind(page, 'shapeRect')
+		expect(r).toMatchObject({ w: 120, h: 120 })
+		expect([(r?.x ?? 0) + (r?.w ?? 0), (r?.y ?? 0) + (r?.h ?? 0)]).toEqual([500, 500])
+	})
+
+	test('Shift pressed during the drag applies from then on', async ({ page }) => {
+		await armTool(page, 'shapeOval')
+		await press(page, { x: 300, y: 300 })
+		await moveTo(page, { x: 460, y: 360 })
+		expect((await ofKind(page, 'shapeOval'))[0]).toMatchObject({ w: 160, h: 60 })
+		await page.keyboard.down('Shift')
+		await moveTo(page, { x: 460, y: 361 }, 1)
+		await moveTo(page, { x: 460, y: 360 }, 1)
+		await release(page)
+		await page.keyboard.up('Shift')
+		expect((await ofKind(page, 'shapeOval'))[0]).toMatchObject({ x: 300, y: 300, w: 160, h: 160 })
+	})
+})
+
+/** Seeds one free shape, selects it with a click at its centre and drags `from` by `by`, Shift held. */
+async function shiftResize(
+	page: Page,
+	shape: Shape,
+	from: { x: number; y: number },
+	by: { x: number; y: number },
+): Promise<Shape> {
+	await seed(page, { shapes: [shape], settings: { nonOverlap: true, guides: false } })
+	await click(page, { x: shape.x + shape.w / 2, y: shape.y + shape.h / 2 })
+	expect(await selectedIds(page)).toEqual([shape.id])
+	await page.keyboard.down('Shift')
+	await drag(page, from, { x: from.x + by.x, y: from.y + by.y })
+	await page.keyboard.up('Shift')
+	return readShape(page, shape.id)
+}
+
+test.describe('Shift forces the canonical proportion on a corner while resizing', () => {
+	test('Shift on a corner makes an oval a circle', async ({ page }) => {
+		const s = await shiftResize(
+			page,
+			free('O', 'shapeOval', 300, 300, 160, 100),
+			{ x: 460, y: 400 },
+			{ x: 40, y: 10 },
+		)
+		expect(s).toMatchObject({ x: 300, y: 300, w: 200, h: 200 })
+	})
+
+	test('Shift on a corner makes a rectangle a square', async ({ page }) => {
+		const s = await shiftResize(
+			page,
+			free('R', 'shapeRect', 300, 300, 160, 100),
+			{ x: 460, y: 400 },
+			{ x: -10, y: 30 },
+		)
+		expect(s).toMatchObject({ x: 300, y: 300, w: 150, h: 150 })
+	})
+
+	test('Shift on a corner makes a diamond a square box', async ({ page }) => {
+		const s = await shiftResize(
+			page,
+			free('D', 'shapeDiamond', 300, 300, 140, 100),
+			{ x: 300, y: 300 },
+			{ x: -20, y: 0 },
+		)
+		expect(s).toMatchObject({ w: 160, h: 160 })
+		expect([s.x + s.w, s.y + s.h]).toEqual([440, 400])
+	})
+
+	test('Shift on a corner makes a triangle equilateral', async ({ page }) => {
+		const s = await shiftResize(
+			page,
+			free('T', 'shapeTriangle', 300, 300, 120, 60),
+			{ x: 420, y: 360 },
+			{ x: 80, y: 0 },
+		)
+		expect(s).toMatchObject({ x: 300, y: 300, w: 200 })
+		expect(s.h).toBeCloseTo(173.21, 2)
+	})
+
+	test('Shift on an edge of a free shape changes one side', async ({ page }) => {
+		const s = await shiftResize(
+			page,
+			free('R', 'shapeRect', 300, 300, 160, 100),
+			{ x: 380, y: 400 },
+			{ x: 0, y: 50 },
+		)
+		expect(s).toMatchObject({ x: 300, y: 300, w: 160, h: 150 })
+	})
+})

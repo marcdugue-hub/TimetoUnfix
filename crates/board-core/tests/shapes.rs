@@ -281,3 +281,117 @@ fn drawing_a_shape_is_one_undo_step() {
     assert_eq!(back.len(), 1);
     assert_eq!(*back[0], drawn);
 }
+
+// -------------------------------------------------------------- Shift and the canonical proportion
+//
+// Spec `shapes`, "Shift forces the canonical proportion while drawing" and "Shift forces the
+// canonical proportion on a corner while resizing"; spec `rotation`, "A free shape turns like a
+// note" (Shift in the frame of a turned shape).
+
+fn press_with(e: &mut board_core::Editor, x: f64, y: f64, m: board_core::Mods) {
+    e.handle(board_core::Input::PointerDown {
+        x,
+        y,
+        button: 0,
+        mods: m,
+        t: 0.0,
+    });
+}
+
+fn move_with(e: &mut board_core::Editor, x: f64, y: f64, m: board_core::Mods) {
+    e.handle(board_core::Input::PointerMove {
+        x,
+        y,
+        mods: m,
+        t: 0.0,
+    });
+}
+
+fn release_with(e: &mut board_core::Editor, x: f64, y: f64, m: board_core::Mods) {
+    e.handle(board_core::Input::PointerUp {
+        x,
+        y,
+        button: 0,
+        mods: m,
+        t: 0.0,
+    });
+}
+
+/// Selects the shape `id` with a click at its centre, then drags the screen point `from` by
+/// `(dx, dy)` in ten steps, Shift held.
+fn shift_drag_from(e: &mut board_core::Editor, id: &str, from: (f64, f64), dx: f64, dy: f64) {
+    guides_off(e);
+    let (cx, cy) = center(e, id);
+    click(e, cx, cy);
+    assert_eq!(sel(e), vec![id.to_owned()]);
+    press_with(e, from.0, from.1, shift());
+    for i in 1..=10 {
+        let f = f64::from(i) / 10.0;
+        move_with(e, from.0 + dx * f, from.1 + dy * f, shift());
+    }
+    release_with(e, from.0 + dx, from.1 + dy, shift());
+}
+
+fn close(a: f64, b: f64) {
+    assert!((a - b).abs() < 0.01, "{a} != {b}");
+}
+
+#[test]
+fn shift_on_a_corner_makes_an_oval_a_circle() {
+    let mut e = editor(vec![oval()]);
+    shift_drag_from(&mut e, "O", (460.0, 400.0), 40.0, 10.0);
+    assert_eq!(boxed(get(&e, "O")), (300.0, 300.0, 200.0, 200.0));
+}
+
+#[test]
+fn shift_on_a_corner_makes_a_triangle_equilateral() {
+    let mut e = editor(vec![shape(
+        "T",
+        "shapeTriangle",
+        None,
+        (300.0, 300.0, 120.0, 60.0),
+    )]);
+    shift_drag_from(&mut e, "T", (420.0, 360.0), 80.0, 0.0);
+    let t = get(&e, "T");
+    assert_eq!((t.x, t.y, t.w), (300.0, 300.0, 200.0));
+    close(t.h, 173.21);
+}
+
+#[test]
+fn shift_pressed_during_the_drag_applies_from_then_on() {
+    let mut e = editor(vec![]);
+    arm(&mut e, "shapeOval");
+    down(&mut e, 300.0, 300.0);
+    mv(&mut e, 380.0, 330.0);
+    mv(&mut e, 460.0, 360.0);
+    let before = boxed(of_kind(&e, "shapeOval")[0]);
+    assert_eq!(before, (300.0, 300.0, 160.0, 60.0));
+    move_with(&mut e, 460.0, 360.0, shift());
+    release_with(&mut e, 460.0, 360.0, shift());
+    assert_eq!(
+        boxed(of_kind(&e, "shapeOval")[0]),
+        (300.0, 300.0, 160.0, 160.0)
+    );
+}
+
+#[test]
+fn shift_on_a_corner_of_a_turned_rectangle_makes_a_square_in_its_frame() {
+    // A rectangle of 160 by 100 turned by 30 degrees about (500, 300).
+    let (w, h) = (160.0, 100.0);
+    let o = board_core::rotation::origin_about(Pt { x: 500.0, y: 300.0 }, w, h, 30.0);
+    let mut r = shape("R", "shapeRect", None, (o.x, o.y, w, h));
+    r.angle = Some(30.0);
+    let mut e = editor(vec![r]);
+    let t = 30f64.to_radians();
+    let (sin, cos) = (t.sin(), t.cos());
+    // The bottom right corner in the world, dragged 40 along the width of the shape and 10 along
+    // its height.
+    let corner = (o.x + w * cos - h * sin, o.y + w * sin + h * cos);
+    let (dx, dy) = (40.0 * cos - 10.0 * sin, 40.0 * sin + 10.0 * cos);
+    let from = e.to_screen(corner.0, corner.1);
+    shift_drag_from(&mut e, "R", from, dx, dy);
+    let s = get(&e, "R");
+    close(s.w, 200.0);
+    close(s.h, 200.0);
+    assert_eq!(s.angle, Some(30.0));
+}
