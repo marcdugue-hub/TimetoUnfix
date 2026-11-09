@@ -776,6 +776,17 @@ test.describe('The legend is a free shape of automatic size', () => {
 		expect(await selectedIds(page)).toEqual([legend.id])
 	})
 
+	test('The legend can be sent behind a Post-it', async ({ page }) => {
+		await seedShapes(page, [bar('C', undefined, 100, 560, 452, 44), postIt('P', 300, 300)])
+		await setCamera(page, { x: 450 - 640, y: 400 - 360, zoom: 1 })
+		await pressLegend(page)
+		const legend = await theLegend(page)
+		expect((await readShapes(page)).map((s) => s.id)).toEqual(['C', 'P', legend.id])
+		await page.keyboard.press('[')
+		expect((await readShapes(page)).map((s) => s.id)).toEqual(['C', legend.id, 'P'])
+		expect(await drawnOrder(page)).toEqual(['C', legend.id, 'P'])
+	})
+
 	test('The legend is hit on its whole surface', async ({ page }) => {
 		await seedShapes(page, [
 			bar('C', undefined, 100, 560, 452, 44),
