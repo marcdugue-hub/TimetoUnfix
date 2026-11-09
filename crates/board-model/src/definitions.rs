@@ -1830,7 +1830,7 @@ mod tests {
             assert_eq!(d.style.fill, Some(fill), "{key}");
             assert_eq!(d.style.fill_source, FillSource::Kind, "{key}");
             assert_eq!(d.style.stroke, "#000", "{key}");
-            assert!(!d.style.shadow, "{key} casts no shadow");
+            assert!(d.style.shadow, "{key} casts the shadow of every element");
             assert_eq!(d.primitive, Primitive::Star8, "{key}");
             assert_eq!(d.layer, 80, "{key}");
             assert_eq!(d.default_size, Size { w: 28.0, h: 28.0 }, "{key}");
@@ -1985,7 +1985,7 @@ mod tests {
             );
             assert_eq!(d.style.fill, Some("#fff"), "{key}");
             assert_eq!(d.style.stroke, "#000", "{key}");
-            assert!(!d.style.shadow, "{key} casts no shadow");
+            assert!(d.style.shadow, "{key} casts the shadow of every element");
             assert_eq!(d.text, None, "{key} carries no text");
             assert_eq!(d.icon, None, "{key}");
             assert_eq!(d.avatar, None, "{key}");
@@ -2049,7 +2049,7 @@ mod tests {
         assert_eq!(d.avatar, None);
         assert_eq!(d.marker, None);
         assert_eq!(d.letter, None);
-        assert!(!d.style.shadow, "a badge casts no shadow");
+        assert!(d.style.shadow, "a badge casts the shadow of every element");
         assert!(!d.rotatable);
         assert!(d.numbered);
     }
@@ -3017,24 +3017,38 @@ mod tests {
 
     #[test]
     fn the_shadow_is_a_part_of_the_drawn_kinds() {
-        // Every kind that draws a filled surface casts the soft shadow of `shape-shadows`: the
-        // seven Crews, the ten Forums, the Turf, the Post-it and the avatar disc. The four Bases
-        // draw one too, but only when the shape carries a fill: the surface colour decides, and a
-        // Base has no fill of its own (V1). The free text has no surface and never casts one.
-        for d in DEFINITIONS {
-            // The free text has no surface, a star is a small mark that casts none, the legend
-            // is chrome and not a symbol of the diagram (legend, design D12), and an image is a
-            // picture that casts none (image-import, design D1).
-            let expected = d.key != "text"
-                && d.layout.is_none()
-                && d.image.is_none()
-                && !matches!(d.family, Family::Annotation | Family::Teaming);
-            assert_eq!(d.style.shadow, expected, "{}", d.key);
-        }
-        for key in ["crewGovernance", "forumMarket", "turf", "postIt", "avatar"] {
+        // Every kind casts the one soft shadow of `shape-shadows` since `image-shadow-rotation`
+        // (owner decision of 2026-11-04, issue #140): the Bases whatever their fill, the free
+        // text by its glyphs, the stars, the badge, the team stamps, the legend, the image and
+        // the card included.
+        for key in [
+            "crewGovernance",
+            "forumMarket",
+            "turf",
+            "postIt",
+            "avatar",
+            "base",
+            "text",
+            "starMaintenance",
+            "lifecycleBadge",
+            "teamSteady",
+            "legend",
+            "image",
+            "card",
+        ] {
             assert!(get(key).style.shadow, "{key}");
         }
-        assert!(!get("text").style.shadow);
+    }
+
+    /// Spec `shape-definitions`, "Every kind has a definition › Every definition casts the
+    /// shadow": every row says that its kind casts the shadow, with no condition on a fill (the
+    /// scene reads the flag alone). The spec still says 44 rows; the table holds 45 since the
+    /// robot avatar (see `the_table_holds_every_kind`).
+    #[test]
+    fn every_definition_casts_the_shadow() {
+        for d in DEFINITIONS {
+            assert!(d.style.shadow, "{} casts the shadow", d.key);
+        }
     }
 
     #[test]
@@ -3097,7 +3111,7 @@ mod tests {
         assert!(!legend.in_palette && !legend.legacy);
         assert!(legend.text.is_none() && legend.resize.is_none() && legend.icon.is_none());
         assert!(!legend.rotatable);
-        assert!(!legend.style.shadow);
+        assert!(legend.style.shadow);
         assert_eq!(legend.default_size, Size { w: 300.0, h: 84.0 });
     }
 
@@ -3211,7 +3225,7 @@ mod tests {
         assert_eq!(card.role.hit, HitArea::Surface);
         assert!(!card.role.footprint && !card.role.peer);
         assert!(card.text.is_none() && card.icon.is_none() && card.avatar.is_none());
-        assert!(!card.style.shadow && !card.rotatable);
+        assert!(card.style.shadow && !card.rotatable);
         assert!(!card.in_palette && !card.legacy);
         assert!(card.legend_heading.is_none() && card.layout.is_none() && !card.unique);
         assert_eq!(card.family, Family::Note);
@@ -3228,7 +3242,7 @@ mod tests {
         assert_eq!(image.role.hit, HitArea::Surface);
         assert!(!image.role.footprint && !image.role.peer);
         assert!(image.text.is_none() && image.icon.is_none() && image.avatar.is_none());
-        assert!(!image.style.shadow && !image.rotatable);
+        assert!(image.style.shadow && !image.rotatable);
         assert!(!image.in_palette && !image.legacy);
         assert!(image.legend_heading.is_none() && image.layout.is_none() && !image.unique);
         assert_eq!(image.family, Family::Note);
