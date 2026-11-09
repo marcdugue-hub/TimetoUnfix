@@ -87,12 +87,12 @@ The 8 ms p95 and the frame tolerance of `e2e/fluidity.spec.ts` stay enforced, un
 
 | Case (p95 move ms / p95 draw ms / median frame ms / idle ms) | Before | After |
 |---|---|---|
-| Free drag at baseline size | 0.7 / 0.3 / 16.7 / 16.7 | to measure |
-| Drag against an obstacle at baseline size | 4.3 / 0.3 / 16.7 / 16.7 | to measure |
-| Camera zoom at baseline size | – / – / 16.7 / 16.7 | to measure |
-| Resize of a shape with text at baseline size | 2.2 / 1.5 / 16.7 / 16.7 | to measure |
-| Resize of a member against an obstacle at baseline size | 1.4 / 0.3 / 16.7 / 16.7 | to measure |
-| Free drag with every shadow at baseline size (new) | 0.9 / 0.4 / 16.7 / 16.7 | to measure |
+| Free drag at baseline size | 0.7 / 0.3 / 16.7 / 16.7 | 0.8 / 0.3 / 16.7 / 16.7 |
+| Drag against an obstacle at baseline size | 4.3 / 0.3 / 16.7 / 16.7 | 4.3 / 0.2 / 16.7 / 16.7 |
+| Camera zoom at baseline size | – / – / 16.7 / 16.7 | – / – / 16.7 / 16.7 |
+| Resize of a shape with text at baseline size | 2.2 / 1.5 / 16.7 / 16.7 | 2.2 / 1.5 / 16.7 / 16.7 |
+| Resize of a member against an obstacle at baseline size | 1.4 / 0.3 / 16.7 / 16.7 | 1.4 / 0.3 / 16.7 / 16.7 |
+| Free drag with every shadow at baseline size (new) | 0.9 / 0.4 / 16.7 / 16.7 | 1.0 / 0.4 / 16.7 / 16.7 |
 
 ### D7. The shadow values: the Post-it's, unchanged
 
@@ -148,6 +148,17 @@ No data migration: older files open unchanged and their shapes are drawn with th
 
 - **Fluidity before (D6, steps 1 and 2).** Run with `TTUFX_PORT=5191 npx playwright test e2e/fluidity.spec.ts --project=chromium-fluidity --no-deps` (`--no-deps` so that the project does not first run the whole `chromium` project; a port of its own because other checkouts may hold 5173), three times on the branch before any implementation. The three runs gave the same figures to the tenth of a millisecond (p95 move / p95 draw / median frame / idle, ms): free drag 0.7 / 0.3 / 16.7 / 16.7 (three times); drag against an obstacle 4.3 / 0.3 / 16.7 / 16.7, 4.3 / 0.2 / 16.7 / 16.7, 4.3 / 0.3 / 16.7 / 16.7; camera zoom – / – / 16.7 / 16.7 (three times); resize of a shape with text 2.2 / 1.5 / 16.7 / 16.7 (three times); resize of a member against an obstacle 1.4 / 0.3 / 16.7 / 16.7 (three times). The new case, written first as a guard: 0.9 / 0.4 / 16.7 / 16.7, 0.9 / 0.4 / 16.7 / 16.7, 0.8 / 0.4 / 16.7 / 16.7. The table holds the medians.
 - **The new fluidity case.** `everyKindBaseline()` reads the table of the page: the 10 Bases take the four Base types in turn (so that every kind of the table is drawn, which the test asserts), half of them filled; the 190 members take in turn every other kind but the legend, at the default size of the kind scaled into 80 by 40 (a Post-it, which can have no parent, lies on its Base without belonging to it); the images and cards show one seeded PNG, drawn by leaving the page and entering it again after the asset is seeded (a seed resets the assets); one legend lies outside the Bases.
+
+- **Fluidity after (D6, step 3).** Three runs of the whole fluidity file after groups 1 to 4 (same command); all six cases pass their thresholds. Per run (p95 move / p95 draw / median frame / idle, ms): free drag 0.7 / 0.3, 0.8 / 0.4, 0.8 / 0.3; drag against an obstacle 4.5 / 0.2, 4.3 / 0.2, 4.3 / 0.3; resize of a shape with text 2.3 / 1.5, 2.2 / 1.6, 2.2 / 1.5; resize of a member against an obstacle 1.4 / 0.3 (three times); free drag with every shadow 1.0 / 0.4, 0.9 / 0.4, 1.0 / 0.4; every median frame 16.7 for an idle 16.7, camera zoom included. The table holds the medians. Task 5.2 was not needed: the one filter and its region are kept as they were.
+- **The values (D7).** Kept: the screenshot at 100 % of task 2.8 (a Base with no fill of 416 by 400 holding a filled Turf, a Crew, an avatar and a free text, beside a Post-it, an image and a card, saved at `~/.cache/ttufx-batch/runs/image-shadow-rotation-shadows-100.png` for the pull request) shows a thin soft line along the Base outline and a soft band under the filled shapes; no member is hidden.
+- **The free text (D5).** Chromium paints the `foreignObject` label inside the filtered group (the test reads the glyphs through the filter and the board around them): no SVG text fallback.
+- **The legend (D2).** `legendLayer` returns `{ card, rest }`; the scene puts the card in the body and draws the clip, the header and the rows after it.
+- **The export box of a turned shape (D3).** The box of the export read `getBBox()` of the shape group; with the two cancelling turns of the shadow group, Chromium maps each child box through its transform as an axis-aligned box and widened the box of a turned shape (the turned box tests of `export-more.spec.ts` caught it, 366 instead of 83 units). `localBox` in `scene.ts` measures the body of a turned shape in its own frame, the other children as before; an upright shape keeps `getBBox()`.
+- **Images and cards (D4).** No code other than the two rows: every Rust and Playwright test of group 3 passed once `rotatable` was true. Guards that passed when written: `a_duplicate_keeps_the_angle_of_an_image` (a duplicate copies every field), `a_turned_card_dropped_on_a_turf_belongs_to_it` (the parent is read from the centre), and the two undo scenarios of task 3.4.
+- **Order of the tests.** Group 2 was split so that each implementation commit makes its own tests pass: "Every kind of the palette casts the shadow" needs the free text, so it was written with the text, picture and legend scenarios (task 2.7). Removing the fill condition (task 2.6) already made the image, the card and the filled star and team stamp cast (the old scene rule cast a filled row), so a few scenarios of tasks 2.5 and 2.7 passed when written; each commit names them.
+- **Test placement.** The two export scenarios of `rotation` ("A turned image widens the box and is exported turned", "A turned card is exported turned with its banner") and the export scenarios of "Every shadow of the board is in the file" live in `export-more.spec.ts`, beside the existing tests of the same requirements, rather than in `rotation.spec.ts` and `export.spec.ts`.
+- **`The PNG shows the banner`** (`unfix-cards`) read the strip 32 units inside the PNG, which assumed a card casts no shadow; it turns the shadows off (design D8).
+- **The table holds 45 rows** (the robot avatar), while the spec `shape-definitions` says 44: the new Rust and Playwright tests read every row instead of a count.
 
 ## Open Questions
 
