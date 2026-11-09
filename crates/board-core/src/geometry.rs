@@ -75,14 +75,23 @@ pub fn ellipse_polygon(b: &BoxSpec) -> Poly {
 }
 
 /// The diamond of a box: its four vertices are the middles of the sides (shapes-core, design D2).
-pub fn diamond_polygon(_b: &BoxSpec) -> Poly {
-    todo!()
+pub fn diamond_polygon(b: &BoxSpec) -> Poly {
+    let (w, h) = (b.w, b.h);
+    place(
+        &[
+            pt(w / 2.0, 0.0),
+            pt(w, h / 2.0),
+            pt(w / 2.0, h),
+            pt(0.0, h / 2.0),
+        ],
+        b,
+    )
 }
 
 /// The isosceles triangle of a box: its apex at the middle of the top side, its base along the
 /// bottom side (shapes-core, design D2).
-pub fn triangle_polygon(_b: &BoxSpec) -> Poly {
-    todo!()
+pub fn triangle_polygon(b: &BoxSpec) -> Poly {
+    place(&[pt(b.w / 2.0, 0.0), pt(b.w, b.h), pt(0.0, b.h)], b)
 }
 
 pub fn polygon_bounds(p: &[Pt]) -> Bounds {

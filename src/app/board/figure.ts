@@ -12,6 +12,7 @@ import {
 	numberFontSize,
 	stageOf,
 } from './badge'
+import { pointsAttribute, polygonPoints } from './shapes'
 import { LETTER_SHARE, starAttribute } from './star'
 import { teamGeometry } from './team'
 
@@ -52,11 +53,14 @@ function primitive(
 		case 'roundedRect':
 			return svg('rect', { ...attrs, width: w, height: h, rx: p.radius })
 		case 'rect':
-		// The diamond and the triangle of the free shapes are drawn as their box until their
-		// polygons come (shapes-core, task 4.4).
+			return svg('rect', { ...attrs, width: w, height: h })
+		// The diamond and the triangle of the free shapes (shapes-core, design D2).
 		case 'diamond':
 		case 'triangle':
-			return svg('rect', { ...attrs, width: w, height: h })
+			return svg('polygon', {
+				...attrs,
+				points: pointsAttribute(polygonPoints(p.type, w, h)),
+			})
 		case 'star8':
 			return svg('polygon', { ...attrs, points: starAttribute(w, h) })
 		case 'team':

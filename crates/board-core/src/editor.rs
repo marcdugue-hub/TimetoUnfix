@@ -12,8 +12,8 @@ use self::text_edit::Click;
 use crate::brush::Path;
 use crate::delta::{Camera, Composition, Delta, GroupOutline, Guide, Outline};
 use crate::geometry::{
-    Bounds, BoxSpec, Part, Poly, Pt, TranslateClamp, distance_to_outline, ellipse_polygon,
-    point_in_convex, polygon_bounds, pt, rect_polygon,
+    Bounds, BoxSpec, Part, Poly, Pt, TranslateClamp, diamond_polygon, distance_to_outline,
+    ellipse_polygon, point_in_convex, polygon_bounds, pt, rect_polygon, triangle_polygon,
 };
 use crate::grid;
 use crate::groups;
@@ -347,6 +347,10 @@ fn normalize_page(doc: &mut Document, legacy: bool) {
 pub(super) fn kind_polygon(kind: &KindId, b: &BoxSpec) -> Poly {
     match definition(kind).map(|d| d.primitive) {
         Some(Primitive::Ellipse) => ellipse_polygon(b),
+        // The two polygons of the free shapes (shapes-core, design D2): convex, as the hit test
+        // and the brush need.
+        Some(Primitive::Diamond) => diamond_polygon(b),
+        Some(Primitive::Triangle) => triangle_polygon(b),
         // A star, a lifecycle badge and a team stamp are hit on their whole box and not on their
         // points, their disc or their circle (investment-stars, design D8; lifecycle-badges,
         // design D9; teaming-options, design D4).
@@ -355,9 +359,7 @@ pub(super) fn kind_polygon(kind: &KindId, b: &BoxSpec) -> Poly {
             | Primitive::Rect
             | Primitive::Star8
             | Primitive::Badge
-            | Primitive::Team { .. }
-            | Primitive::Diamond
-            | Primitive::Triangle,
+            | Primitive::Team { .. },
         )
         | None => rect_polygon(b),
     }
