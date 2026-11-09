@@ -606,7 +606,7 @@ const fn base(
         role: BASE,
         primitive: Primitive::Ellipse,
         layer: 20,
-        legacy_layer: 0,
+        legacy_layer: 20,
         default_size: Size { w: 416.0, h: 400.0 },
         style,
         icon: Some(IconSpec {
@@ -678,7 +678,7 @@ const fn forum(
         role: PEER,
         primitive: Primitive::RoundedRect { radius: BAR_RADIUS },
         layer: 30,
-        legacy_layer: 0,
+        legacy_layer: 30,
         default_size: Size { w: 143.0, h: 226.0 },
         style,
         icon: Some(IconSpec {
@@ -726,7 +726,7 @@ const fn bar(
         role: PEER,
         primitive: Primitive::RoundedRect { radius: BAR_RADIUS },
         layer,
-        legacy_layer: 0,
+        legacy_layer: layer,
         default_size: Size { w: 452.0, h: 44.0 },
         style: outline(Some(fill), BLACK, None),
         icon: Some(IconSpec {
@@ -774,7 +774,7 @@ const fn vertical(
         role: PEER,
         primitive: Primitive::RoundedRect { radius: BAR_RADIUS },
         layer: 70,
-        legacy_layer: 0,
+        legacy_layer: 70,
         default_size: Size { w: 56.0, h: 266.0 },
         style: outline(Some(fill), BLACK, None),
         icon: Some(IconSpec {
@@ -824,7 +824,7 @@ const fn turf(
         role: CONTAINER,
         primitive: Primitive::Rect,
         layer: 40,
-        legacy_layer: 0,
+        legacy_layer: 40,
         default_size: Size { w: 393.0, h: 112.0 },
         style: outline(Some("#d9d9d9"), "#bfbfbf", None),
         icon: Some(IconSpec {
@@ -858,7 +858,7 @@ const fn turf(
 /// `resize` part, so the size is for good. 20 by 20, the name at font 8 (smaller-avatars, issue
 /// #32); the name is plain text on one line under the disc (avatar-smileys, design D1 and D4).
 /// The four kinds differ only by the face and the role they start from (palette-reorg, design D7).
-/// The rank 90 stays free for the stars and badges (L8).
+/// The stars and badges share its rank (L8).
 const fn avatar(
     key: &'static str,
     name_key: &'static str,
@@ -874,7 +874,7 @@ const fn avatar(
         role: CONTAINED,
         primitive: Primitive::Ellipse,
         layer: 80,
-        legacy_layer: 0,
+        legacy_layer: 80,
         default_size: Size { w: 20.0, h: 20.0 },
         // The disc has no outline of its own; the stroke width is the one of the selection outline.
         // It draws no surface of its own, so a fill given by hand stays kept and undrawn
@@ -965,7 +965,7 @@ const fn star(
         role: ANNOTATION,
         primitive: Primitive::Star8,
         layer: 80,
-        legacy_layer: 0,
+        legacy_layer: 80,
         default_size: Size { w: 28.0, h: 28.0 },
         // It draws its own fill and outline; no shadow (the star is a small mark, not a surface).
         style: Style {
@@ -1022,7 +1022,7 @@ const fn team(
             long_arrows,
         },
         layer: 80,
-        legacy_layer: 0,
+        legacy_layer: 80,
         default_size: Size { w: 56.0, h: 28.0 },
         // The circle is white so that the dots stay readable on any Crew (design D2); the dash of
         // a dashed circle is drawn by the page from the box, so the row has none.
@@ -1070,7 +1070,7 @@ const LIFECYCLE_BADGE: ShapeDef = ShapeDef {
     role: ANNOTATION,
     primitive: Primitive::Badge,
     layer: 80,
-    legacy_layer: 0,
+    legacy_layer: 80,
     default_size: Size { w: 28.0, h: 28.0 },
     style: Style {
         fill: None,
@@ -1296,7 +1296,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
             radius: BLOCK_RADIUS,
         },
         layer: 70,
-        legacy_layer: 0,
+        legacy_layer: 70,
         default_size: Size { w: 136.0, h: 128.0 },
         style: outline(Some("#fa5a5a"), BLACK, None),
         icon: Some(IconSpec {
@@ -1379,10 +1379,11 @@ pub const DEFINITIONS: &[ShapeDef] = &[
     team("teamLiquid", "kind.teamLiquid", true, false, false),
     // The image (image-import, design D1): a picture of the user stored as an asset. Not an unFIX
     // symbol, so its numbers are editor choices. Contained, contains nothing, hit on its box, left
-    // out of the footprint of a Base, with no text, no pictogram, no shadow and no rotation. Layer
-    // 90 puts it above the avatars and annotations (80) and below the Post-it (100). Hidden from the
-    // palette: the Import image button and a drop create it. Its box keeps the ratio of its picture
-    // and stops at 24 on the shorter side.
+    // out of the footprint of a Base, with no text, no pictogram, no shadow and no rotation. It is
+    // a free element: the rank of the free stack puts it above every unFIX element, and its place
+    // among the free elements is the user's (stacking-order, design D1; it was 90 before). Hidden
+    // from the palette: the Import image button and a drop create it. Its box keeps the ratio of
+    // its picture and stops at 24 on the shorter side.
     ShapeDef {
         key: "image",
         name_key: "kind.image",
@@ -1391,8 +1392,8 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         legacy: false,
         role: ANNOTATION,
         primitive: Primitive::Rect,
-        layer: 90,
-        legacy_layer: 0,
+        layer: FREE_LAYER,
+        legacy_layer: 90,
         default_size: Size { w: 200.0, h: 200.0 },
         style: Style {
             fill: None,
@@ -1442,8 +1443,8 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         legacy: false,
         role: ANNOTATION,
         primitive: Primitive::Rect,
-        layer: 90,
-        legacy_layer: 0,
+        layer: FREE_LAYER,
+        legacy_layer: 90,
         default_size: Size { w: 200.0, h: 214.0 },
         style: Style {
             fill: None,
@@ -1483,8 +1484,8 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         }),
     },
     // Not an unFIX symbol: `unfix/` defines no post-it, so the colors are a placeholder of the
-    // editor (rich-post-it, design D1). It is in front of every unFIX shape, and the ranks 80 and
-    // 90 stay free for the layers that the norm puts in front of the Crews (L8).
+    // editor (rich-post-it, design D1). It is a free element, in front of every unFIX shape, and
+    // the rank 90 stays free for a layer that the norm would put in front of the avatars (L8).
     ShapeDef {
         key: "postIt",
         name_key: "kind.postIt",
@@ -1493,8 +1494,8 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         legacy: false,
         role: FREE,
         primitive: Primitive::Rect,
-        layer: 100,
-        legacy_layer: 0,
+        layer: FREE_LAYER,
+        legacy_layer: 100,
         default_size: Size { w: 200.0, h: 200.0 },
         // The kind gives the default colour and the border of that colour; a fill held by the
         // shape replaces both, so that two Post-its may carry different colours (postit-colors,
@@ -1543,7 +1544,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
     },
     // The legend (legend, design D1): a free shape of automatic size that lists the symbols of the
     // document. Not an unFIX symbol: the norm gives no legend, so its look and its numbers are
-    // editor choices (design D12). Same rank as the Post-it, in the Note family, hidden from the
+    // editor choices (design D12). A free element like the Post-it, in the Note family, hidden from the
     // palette (a button of the Notes group inserts it), with no text, no pictogram, no shadow, no
     // resize and no rotation.
     ShapeDef {
@@ -1554,8 +1555,8 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         legacy: false,
         role: FREE,
         primitive: Primitive::Rect,
-        layer: 100,
-        legacy_layer: 0,
+        layer: FREE_LAYER,
+        legacy_layer: 100,
         default_size: Size { w: 300.0, h: 84.0 },
         style: Style {
             fill: Some(WHITE),
@@ -1586,11 +1587,11 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         unique: true,
         image: None,
     },
-    // The free text (free-text, design D1): text alone, with no fill and no outline, in front of
-    // the Post-it. It is not an unFIX symbol either, so its colors are a placeholder of the
-    // editor. Its `auto_font` is the second layout: at 16 the height follows the wrapped text
-    // (one line is 20.8); once the user drags its height it is fitted like a Post-it, and the
-    // flag on the shape records it. The rank 90 stays free for the stars and badges (L8).
+    // The free text (free-text, design D1): text alone, with no fill and no outline, a free
+    // element like the Post-it (stacking-order, design D1; its rank was 110 before). It is not an
+    // unFIX symbol either, so its colors are a placeholder of the editor. Its `auto_font` is the
+    // second layout: at 16 the height follows the wrapped text (one line is 20.8); once the user
+    // drags its height it is fitted like a Post-it, and the flag on the shape records it.
     ShapeDef {
         key: "text",
         name_key: "kind.text",
@@ -1599,8 +1600,8 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         legacy: false,
         role: CONTAINED,
         primitive: Primitive::Rect,
-        layer: 110,
-        legacy_layer: 0,
+        layer: FREE_LAYER,
+        legacy_layer: 110,
         default_size: Size { w: 200.0, h: 20.8 },
         // No surface: the stroke width is the one of the selection outline. Nothing casts a
         // shadow either: the text is its letters alone. A fill given by hand is kept and never
