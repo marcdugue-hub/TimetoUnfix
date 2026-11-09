@@ -2,12 +2,11 @@ import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import {
 	armTool,
+	avatar,
 	base,
 	baselineDocument,
 	chooseFill,
 	click,
-	freeText,
-	make,
 	openEditor,
 	part,
 	postIt,
@@ -22,9 +21,8 @@ import {
 	toScreen,
 	turf,
 } from './helpers'
-import { pixelAt, shadowBandUnder } from './helpers/pixels'
+import { BOARD, pixelAt, shadowBandUnder } from './helpers/pixels'
 
-const HERE = { x: 640, y: 360 }
 const FILTER = 'url(#shape-shadow)'
 
 const surface = (page: Page, id: string) => part(page, id, 'surface')
@@ -35,45 +33,14 @@ test.beforeEach(async ({ page }) => {
 	await openEditor(page)
 })
 
-test.describe('A shape with a filled surface casts a soft shadow', () => {
-	test('A Crew casts a shadow', async ({ page }) => {
-		await seed(page, { shapes: [] })
-		const id = await make(page, 'crewGovernance', HERE)
-		await expect(surface(page, id)).toHaveAttribute('filter', FILTER)
-	})
+/** A point of the board is the board colour when no channel is more than one level away from it. */
+const isBoard = (c: { r: number; g: number; b: number }) =>
+	Math.abs(c.r - BOARD.r) <= 1 && Math.abs(c.g - BOARD.g) <= 1 && Math.abs(c.b - BOARD.b) <= 1
+/** A point of the board is darkened when a channel falls more than two levels under it. */
+const isDarker = (c: { r: number; g: number; b: number }) =>
+	c.r < BOARD.r - 2 || c.g < BOARD.g - 2 || c.b < BOARD.b - 2
 
-	test('A Forum casts a shadow', async ({ page }) => {
-		await seed(page, { shapes: [] })
-		const id = await make(page, 'forumMarket', HERE)
-		await expect(surface(page, id)).toHaveAttribute('filter', FILTER)
-	})
-
-	test('A Turf casts a shadow', async ({ page }) => {
-		await seed(page, { shapes: [] })
-		const id = await make(page, 'turfTeamOfTeams', HERE)
-		await expect(surface(page, id)).toHaveAttribute('filter', FILTER)
-	})
-
-	test('A Post-it casts a shadow', async ({ page }) => {
-		await seed(page, { shapes: [postIt('P', 400, 200)] })
-		await expect(surface(page, 'P')).toHaveAttribute('filter', FILTER)
-	})
-
-	test('An avatar casts a shadow', async ({ page }) => {
-		await seed(page, { shapes: [] })
-		const id = await make(page, 'avatar', HERE)
-		await expect(surface(page, id)).toHaveAttribute('filter', FILTER)
-		await expect(surface(page, id).locator('[data-part="disc"]')).toHaveCount(1)
-		// The face does not cast a shadow of its own: it lies outside the surface group.
-		await expect(surface(page, id).locator('[data-part="face"]')).toHaveCount(0)
-	})
-
-	test('A Base with a fill casts a shadow', async ({ page }) => {
-		await seed(page, { shapes: [base('A', 100, 100, 200, 200, { fill: '#d4d4d4' })] })
-		await expect(part(page, 'A', 'fill')).toHaveAttribute('fill', '#d4d4d4')
-		await expect(surface(page, 'A')).toHaveAttribute('filter', FILTER)
-	})
-
+test.describe('Every element casts the same soft shadow', () => {
 	test('The shadow is black at 15 % and offset downwards', async ({ page }) => {
 		await seed(page, { shapes: [postIt('P', 400, 200)] })
 		const drop = filter(page).locator('feDropShadow')
@@ -84,31 +51,75 @@ test.describe('A shape with a filled surface casts a soft shadow', () => {
 		await expect(drop).toHaveAttribute('flood-color', '#000')
 		await expect(drop).toHaveAttribute('flood-opacity', '0.15')
 	})
-})
 
-test.describe('A shape with no surface casts no shadow', () => {
-	test('A Base with no fill casts no shadow', async ({ page }) => {
+	test('A Base with no fill casts the shadow of its outline', async ({ page }) => {
 		await seed(page, { shapes: [base('A', 100, 100, 200, 200)] })
-		await expect(surface(page, 'A')).toHaveCount(0)
-		await expect(page.getByTestId('shape-A').locator('[data-part="surface"][filter]')).toHaveCount(
-			0,
-		)
+		await expect(surface(page, 'A')).toHaveAttribute('filter', FILTER)
+		await expect(surface(page, 'A').locator('[data-part="body"]')).toHaveCount(1)
+		// Under the bottom of the outline, away from the house that sits on its middle, the board is
+		// darkened by the shadow of the stroke (the ellipse of centre (200, 200) and radius 100
+		// passes at x = 250 through y = 286.6).
+		const under = await pixelAt(page, await toScreen(page, { x: 250, y: 286.6 + 4 }))
+		expect(isDarker(under), JSON.stringify(under)).toBe(true)
+		// The middle of the ellipse, away from the outline, stays the board colour.
+		const middle = await pixelAt(page, await toScreen(page, { x: 200, y: 190 }))
+		expect(isBoard(middle), JSON.stringify(middle)).toBe(true)
 	})
 
-	test('A free text casts no shadow', async ({ page }) => {
-		await seed(page, { shapes: [freeText('T', 100, 100, { text: 'Bonjour' })] })
-		await expect(page.getByTestId('shape-T').locator('[data-part="surface"][filter]')).toHaveCount(
-			0,
-		)
+	test('A Base with a fill casts a shadow', async ({ page }) => {
+		await seed(page, { shapes: [base('A', 100, 100, 200, 200, { fill: '#d4d4d4' })] })
+		await expect(part(page, 'A', 'fill')).toHaveAttribute('fill', '#d4d4d4')
+		await expect(surface(page, 'A')).toHaveAttribute('filter', FILTER)
 	})
 
-	test('A pictogram casts no shadow', async ({ page }) => {
+	test('A Base keeps a shadow when it loses its fill', async ({ page }) => {
 		await seed(page, { shapes: [base('A', 100, 100, 200, 200, { fill: '#bfbfbf' })] })
-		const icon = part(page, 'A', 'icon')
-		await expect(icon).toHaveCount(1)
-		await expect(icon).not.toHaveAttribute('filter', /./)
-		// The shadow follows the ellipse of the Base, not the outline of its house.
+		await click(page, { x: 200, y: 200 })
+		expect(await selectedIds(page)).toEqual(['A'])
+		await chooseFill(page, 'none')
+		await expect(part(page, 'A', 'fill')).toHaveCount(0)
+		await expect(surface(page, 'A')).toHaveAttribute('filter', FILTER)
+		await click(page, { x: 600, y: 600 })
+		const middle = await pixelAt(page, await toScreen(page, { x: 200, y: 190 }))
+		expect(isBoard(middle), JSON.stringify(middle)).toBe(true)
+	})
+
+	test('A Base drawn as a marker casts the shadow of its ring', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{ id: 'A', kind: 'baseStronglyAligned', x: 300, y: 200, w: 40, h: 40, text: 'Alpha' },
+			],
+		})
+		await expect(page.getByTestId('shape-A')).toHaveAttribute('data-marker', 'true')
+		await expect(surface(page, 'A')).toHaveAttribute('filter', FILTER)
+		// The ring is the body; the house in its disc and the name below cast none of their own.
+		await expect(surface(page, 'A').locator('[data-part="body"]')).toHaveCount(1)
+		await expect(part(page, 'A', 'label')).toHaveCount(1)
+		await expect(surface(page, 'A').locator('[data-part="label"]')).toHaveCount(0)
 		await expect(surface(page, 'A').locator('[data-part="icon"]')).toHaveCount(0)
+		await expect(surface(page, 'A').locator('[data-part="icon-disc"]')).toHaveCount(0)
+	})
+
+	test('A pictogram, a label and a face cast no shadow of their own', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{ id: 'C', kind: 'crewGovernance', x: 100, y: 100, w: 300, h: 44, text: 'Plan' },
+				{ id: 'F', kind: 'forumMarket', x: 100, y: 300, w: 200, h: 120 },
+				{ ...avatar('V', 500, 300), kind: 'avatar' },
+			],
+		})
+		for (const id of ['C', 'F', 'V'])
+			await expect(surface(page, id)).toHaveAttribute('filter', FILTER)
+		for (const id of ['C', 'F']) {
+			await expect(part(page, id, 'icon')).toHaveCount(1)
+			await expect(surface(page, id).locator('[data-part="icon"]')).toHaveCount(0)
+			await expect(surface(page, id).locator('[data-part="icon-disc"]')).toHaveCount(0)
+		}
+		await expect(part(page, 'C', 'label')).toHaveCount(1)
+		await expect(surface(page, 'C').locator('[data-part="label"]')).toHaveCount(0)
+		await expect(part(page, 'V', 'face')).toHaveCount(1)
+		await expect(surface(page, 'V').locator('[data-part="face"]')).toHaveCount(0)
+		await expect(surface(page, 'V').locator('[data-part="disc"]')).toHaveCount(1)
 	})
 
 	test('A selection outline casts no shadow', async ({ page }) => {
@@ -125,21 +136,20 @@ test.describe('A shape with no surface casts no shadow', () => {
 		await expect(handles.first()).not.toHaveAttribute('filter', /./)
 	})
 
-	test('A Base loses its shadow with its fill', async ({ page }) => {
-		await seed(page, { shapes: [base('A', 100, 100, 200, 200, { fill: '#bfbfbf' })] })
-		await click(page, { x: 200, y: 200 })
-		expect(await selectedIds(page)).toEqual(['A'])
-		await chooseFill(page, 'none')
-		await expect(surface(page, 'A')).toHaveCount(0)
-	})
-
-	test('A Base gains a shadow with its fill', async ({ page }) => {
-		await seed(page, { shapes: [base('A', 100, 100, 200, 200)] })
-		await click(page, { x: 200, y: 200 })
-		expect(await selectedIds(page)).toEqual(['A'])
-		await chooseFill(page, 'ffffff')
-		await expect(part(page, 'A', 'fill')).toHaveAttribute('fill', '#ffffff')
-		await expect(surface(page, 'A')).toHaveAttribute('filter', FILTER)
+	test('The shadow of a container does not darken its members', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('A', 100, 100, 600, 500, { fill: '#d4d4d4' }),
+				{ id: 'T', kind: 'turfTeamOfTeams', parent: 'A', x: 200, y: 200, w: 400, h: 200 },
+				{ id: 'C', kind: 'crewGovernance', parent: 'T', x: 250, y: 300, w: 300, h: 44 },
+			],
+		})
+		for (const id of ['A', 'T', 'C'])
+			await expect(surface(page, id)).toHaveAttribute('filter', FILTER)
+		// The middle of the right end of the Crew bar, left of the disc of its pictogram (anchored at
+		// the right centre) and away from its outline.
+		const end = await pixelAt(page, await toScreen(page, { x: 480, y: 322 }))
+		expect(end).toEqual({ r: 0x5a, g: 0xbd, b: 0xfa })
 	})
 })
 
@@ -148,7 +158,7 @@ test.describe('One filter draws every shadow, in document units', () => {
 		await seed(page, baselineDocument())
 		expect(await filter(page).count()).toBe(1)
 		const surfaces = page.locator('[data-part="surface"]')
-		expect(await surfaces.count()).toBe(190)
+		expect(await surfaces.count()).toBe(200)
 		const filters = await surfaces.evaluateAll((nodes) =>
 			nodes.map((n) => n.getAttribute('filter')),
 		)
