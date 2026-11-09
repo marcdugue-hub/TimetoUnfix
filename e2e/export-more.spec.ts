@@ -428,8 +428,14 @@ test.describe('The legend is part of the export', () => {
 		await legendButton(page).click()
 		const text = svgText(await exportAs(page, { format: 'svg' }))
 		const legend = (await readShapes(page)).find((s) => s.kind === 'legend')
-		expect(await svgQuery(page, text, `[data-shape-id="${legend?.id}"] [filter]`)).toEqual([])
-		expect(await svgQuery(page, text, `[data-shape-id="${legend?.id}"][filter]`)).toEqual([])
+		// Since `image-shadow-rotation` the legend casts the shadow of every element under its card
+		// (the name of the scenario is kept, which the validator requires).
+		const group = `[data-shape-id="${legend?.id}"]`
+		expect(await svgQuery(page, text, `${group} [filter]`)).toHaveLength(1)
+		expect(await svgQuery(page, text, `${group} [filter] > [data-part="body"]`)).toHaveLength(1)
+		expect(await svgQuery(page, text, `${group} [data-part="legend-row"]`)).toHaveLength(1)
+		expect(await svgQuery(page, text, `${group} [filter] [data-part="legend-row"]`)).toEqual([])
+		expect(await svgQuery(page, text, `${group} [filter] [data-part="legend-name"]`)).toEqual([])
 	})
 
 	test('The legend counts in the box of the export', async ({ page }) => {
@@ -449,6 +455,127 @@ test.describe('The legend is part of the export', () => {
 		expect(await svgQuery(page, text, 'svg > g[data-shape-id="L"]')).toHaveLength(1)
 		expect(await svgQuery(page, text, '[data-outline-for]')).toEqual([])
 		expect(text).not.toContain('#2f80ed')
+	})
+})
+
+test.describe('Every shadow of the board is in the file', () => {
+	const FILTER = 'url(#shape-shadow)'
+	const png = () => new Uint8Array(fixture('red-200x100.png'))
+
+	test('Every shape of the file refers to the one shadow', async ({ page }) => {
+		const kinds = await page.evaluate(() =>
+			(window.__e2e?.definitions() ?? []).filter((d) => d.inPalette).map((d) => d.key),
+		)
+		const picture = png()
+		const id = sha256(picture)
+		const shapes = kinds.map((kind, i) => ({
+			id: `K${i}`,
+			kind,
+			x: (i % 7) * 500,
+			y: Math.floor(i / 7) * 500,
+			w: 120,
+			h: 60,
+			...(kind === 'text' && { text: 'Plan' }),
+		}))
+		const opened = await openFile(
+			page,
+			buildTtufx({
+				document: {
+					shapes: [
+						...shapes,
+						{ id: 'I', kind: 'image', x: 0, y: 2000, w: 200, h: 100, asset: id },
+						{ id: 'D', kind: 'card', x: 500, y: 2000, w: 200, h: 214, asset: id },
+						{ id: 'L', kind: 'legend', x: 1000, y: 2000, w: 300, h: 84 },
+					],
+					assets: [{ id, mime: 'image/png', size: picture.length }],
+					stack: 1,
+				},
+				assets: { [`${id}.png`]: picture },
+			}),
+		)
+		const text = svgText(await exportAs(opened, { format: 'svg' }))
+		expect(await svgQuery(opened, text, 'filter')).toHaveLength(1)
+		const groups = await svgQuery(opened, text, 'svg > g[data-shape-id]')
+		expect(groups).toHaveLength(kinds.length + 3)
+		for (const g of groups) {
+			const own = `svg > g[data-shape-id="${g.attrs['data-shape-id']}"]`
+			const bodies = await svgQuery(opened, text, `${own} [filter]`)
+			expect(
+				bodies.map((b) => b.attrs.filter),
+				g.attrs['data-kind'],
+			).toEqual([FILTER])
+			expect(
+				(await svgQuery(opened, text, `${own} [filter] *`)).length,
+				g.attrs['data-kind'],
+			).toBeGreaterThan(0)
+		}
+	})
+
+	test('The shadow of an image and of a free text is in the file', async ({ page }) => {
+		const picture = png()
+		const id = sha256(picture)
+		const opened = await openFile(
+			page,
+			buildTtufx({
+				document: {
+					shapes: [
+						{ id: 'I', kind: 'image', x: 100, y: 100, w: 200, h: 100, asset: id },
+						freeText('T', 400, 100, { text: 'Plan' }),
+					],
+					assets: [{ id, mime: 'image/png', size: picture.length }],
+					stack: 1,
+				},
+				assets: { [`${id}.png`]: picture },
+			}),
+		)
+		const text = svgText(await exportAs(opened, { format: 'svg' }))
+		expect(await svgQuery(opened, text, '[data-shape-id="I"] [filter] image')).toHaveLength(1)
+		const label = await svgQuery(opened, text, '[data-shape-id="T"] [filter] [data-part="label"]')
+		expect(label).toHaveLength(1)
+		expect(label[0]?.text).toContain('Plan')
+		expect((await svgQuery(opened, text, '[filter]')).every((n) => n.attrs.filter === FILTER)).toBe(
+			true,
+		)
+	})
+
+	test('The PNG shows the shadow', async ({ page }) => {
+		await seed(page, { shapes: [star('S', 'starMaintenance', 400, 300)] })
+		const [x0, y0] = (await viewBoxOf(page, await exportAs(page, { format: 'svg' }))) as [
+			number,
+			number,
+		]
+		const file = await exportAs(page, { format: 'png', scale: 2, background: true })
+		// The bottom tip of the star is the middle of the bottom of its box (414, 328).
+		const [under, corner] = await pixelsOf(page, file.bytes, [
+			{ x: Math.round((414 - x0) * 2), y: Math.round((328 + 4 - y0) * 2) },
+			{ x: 0, y: 0 },
+		])
+		expect((under?.r ?? 255) < 0xf2 - 2, JSON.stringify(under)).toBe(true)
+		expect(corner).toMatchObject({ r: 0xf2, g: 0xf2, b: 0xf2 })
+	})
+
+	test('No shadow is exported with the switch off', async ({ page }) => {
+		const picture = png()
+		const id = sha256(picture)
+		const opened = await openFile(
+			page,
+			buildTtufx({
+				document: {
+					shapes: [
+						bar('C', undefined, 100, 100, 300, 44),
+						{ id: 'I', kind: 'image', x: 100, y: 300, w: 200, h: 100, asset: id },
+						freeText('T', 400, 300, { text: 'Plan' }),
+					],
+					assets: [{ id, mime: 'image/png', size: picture.length }],
+					settings: NO_SHADOWS,
+					stack: 1,
+				},
+				assets: { [`${id}.png`]: picture },
+			}),
+		)
+		const text = svgText(await exportAs(opened, { format: 'svg' }))
+		expect(await svgQuery(opened, text, 'filter')).toEqual([])
+		expect(await svgQuery(opened, text, '[filter]')).toEqual([])
 	})
 })
 

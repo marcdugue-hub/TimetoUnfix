@@ -30,6 +30,7 @@ import {
 	openFile,
 	paged,
 	postIt,
+	pressEscape,
 	pressedTools,
 	pressLegend,
 	readCamera,
@@ -49,10 +50,12 @@ import {
 	switchPage,
 	team,
 	theLegend,
+	toScreen,
 	undo,
 	viewCenter,
 	wheel,
 } from './helpers'
+import { pixelAt } from './helpers/pixels'
 
 /** Guides and the magnet are off: a drag lands where the pointer says. */
 const FREE: Document['settings'] = { nonOverlap: true, guides: false }
@@ -670,8 +673,20 @@ test.describe('The legend is drawn from its rows with the figures of the shapes'
 		})
 		await pressLegend(page)
 		const legend = await theLegend(page)
-		await expect(legendNode(page, legend.id).locator('[filter]')).toHaveCount(0)
-		await expect(legendNode(page, legend.id).locator('[data-part="surface"]')).toHaveCount(0)
+		// Since `image-shadow-rotation` the legend casts the shadow of every element under its card
+		// (the name of the scenario is kept, which the validator requires).
+		const surface = legendNode(page, legend.id).locator('[data-part="surface"]')
+		await expect(surface).toHaveAttribute('filter', 'url(#shape-shadow)')
+		await expect(surface.locator(':scope > [data-part="body"]')).toHaveCount(1)
+		await expect(legendNode(page, legend.id).locator('[data-part="legend-row"]')).toHaveCount(1)
+		await expect(surface.locator('[data-part="legend-row"]')).toHaveCount(0)
+		await expect(surface.locator('[data-part="legend-name"]')).toHaveCount(0)
+		await expect(surface.locator('[data-part="legend-header"]')).toHaveCount(0)
+		// The board just under the bottom edge of the card is darker than the board colour.
+		await pressEscape(page)
+		const at = await toScreen(page, { x: legend.x + legend.w / 2, y: legend.y + legend.h + 4 })
+		const under = await pixelAt(page, at)
+		expect(under.r < 240 || under.g < 240 || under.b < 240, JSON.stringify(under)).toBe(true)
 	})
 })
 

@@ -718,8 +718,12 @@ test.describe('A card is an image with a banner', () => {
 		expect((await readDocument(page)).settings?.shadows).not.toBe(false)
 		expect(await selectedIds(page)).toEqual([card.id])
 		await expect(page.getByTestId('rotate-handle')).toHaveCount(0)
-		await expect(page.locator(`[data-shape-id="${card.id}"] [data-part="surface"]`)).toHaveCount(0)
-		await expect(page.locator(`[data-shape-id="${card.id}"] [filter]`)).toHaveCount(0)
+		// Since `image-shadow-rotation` the card casts the shadow of every element under its picture
+		// and its banner (the name of the scenario is kept, which the validator requires).
+		const surface = page.locator(`[data-shape-id="${card.id}"] [data-part="surface"]`)
+		await expect(surface).toHaveAttribute('filter', 'url(#shape-shadow)')
+		await expect(surface.locator('[data-part="picture"]')).toHaveCount(1)
+		await expect(surface.locator('[data-part="card-banner"]')).toHaveCount(1)
 	})
 
 	test('A card is painted on top of the free stack', async ({ page }) => {

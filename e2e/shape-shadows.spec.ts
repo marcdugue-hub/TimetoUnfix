@@ -1,23 +1,34 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
+import type { Shape } from '../src/core-pkg/board'
 import {
+	addCard,
 	armTool,
 	avatar,
 	base,
 	baselineDocument,
 	chooseFill,
 	click,
+	freeText,
+	images,
+	importImages,
+	lettersOf,
+	make,
 	openEditor,
 	part,
+	png200x100,
 	postIt,
 	pressBehaviorSwitch,
 	pressedTools,
+	pressLegend,
 	readDocument,
 	readShape,
+	readShapes,
 	screenBox,
 	seed,
 	selectedIds,
 	setCamera,
+	theLegend,
 	toScreen,
 	turf,
 } from './helpers'
@@ -32,6 +43,17 @@ const shadowsSwitch = (page: Page) => page.getByTestId('shadows-switch')
 test.beforeEach(async ({ page }) => {
 	await openEditor(page)
 })
+
+/** The darkest channel of a region of the screen given in client pixels. */
+async function darkest(page: Page, at: { x: number; y: number }, w: number, h: number) {
+	let low = 255
+	for (let dy = 0; dy < h; dy += 2)
+		for (let dx = 0; dx < w; dx += 2) {
+			const c = await pixelAt(page, { x: at.x + dx, y: at.y + dy })
+			low = Math.min(low, c.r, c.g, c.b)
+		}
+	return low
+}
 
 /** A point of the board is the board colour when no channel is more than one level away from it. */
 const isBoard = (c: { r: number; g: number; b: number }) =>
@@ -134,6 +156,72 @@ test.describe('Every element casts the same soft shadow', () => {
 		const handles = page.locator('[data-testid^="handle-"]')
 		expect(await handles.count()).toBeGreaterThan(0)
 		await expect(handles.first()).not.toHaveAttribute('filter', /./)
+	})
+
+	test('Every kind of the palette casts the shadow', async ({ page }) => {
+		await seed(page, { shapes: [] })
+		await setCamera(page, { x: 0, y: 0, zoom: 0.2 })
+		const kinds = await page.evaluate(() =>
+			(window.__e2e?.definitions() ?? []).filter((d) => d.inPalette).map((d) => d.key),
+		)
+		expect(kinds).toHaveLength(28)
+		const made: string[] = []
+		for (const [i, kind] of kinds.entries()) {
+			// Seven columns and four rows, 500 units apart: no shape is created on another.
+			const id = await make(page, kind, {
+				x: 800 + (i % 7) * 500,
+				y: 500 + Math.floor(i / 7) * 500,
+			})
+			// A free text and a Post-it open for editing at their creation: the free text takes a word.
+			if (kind === 'text') await page.keyboard.type('Plan')
+			await page.keyboard.press('Escape')
+			made.push(id)
+		}
+		expect(await readShapes(page)).toHaveLength(28)
+		for (const id of made) {
+			await expect(surface(page, id)).toHaveAttribute('filter', FILTER)
+			// The body is a drawing, never an empty group.
+			expect(await surface(page, id).locator('*').count(), id).toBeGreaterThan(0)
+		}
+		expect(await page.locator('filter').count()).toBe(1)
+	})
+
+	test('A free text casts the shadow of its text', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 300, 200, { text: 'Plan' })] })
+		await expect(surface(page, 'T')).toHaveAttribute('filter', FILTER)
+		await expect(surface(page, 'T').locator('[data-part="label"]')).toHaveCount(1)
+		const letters = await lettersOf(page, 'T')
+		if (!letters) throw new Error('no letters drawn')
+		// The glyphs are still drawn, dark, through the filter.
+		const glyphs = await darkest(page, await toScreen(page, letters), letters.w, letters.h)
+		expect(glyphs).toBeLessThan(120)
+		// No rectangle is drawn or darkened around the text: the box right of the glyphs and the
+		// board just under the right part of the box stay the board colour.
+		const aside = await pixelAt(page, await toScreen(page, { x: 480, y: 210 }))
+		expect(isBoard(aside), JSON.stringify(aside)).toBe(true)
+		const under = await pixelAt(page, await toScreen(page, { x: 480, y: 200 + 20.8 + 4 }))
+		expect(isBoard(under), JSON.stringify(under)).toBe(true)
+	})
+
+	test('An image, a card and the legend cast the shadow', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'C', kind: 'crewGovernance', x: 100, y: 100, w: 300, h: 44 }],
+		})
+		await importImages(page, [png200x100()])
+		const image = (await images(page))[0] as Shape
+		const card = await addCard(page)
+		await pressLegend(page)
+		const legend = await theLegend(page)
+		for (const id of ['C', image.id, card.id, legend.id])
+			await expect(surface(page, id)).toHaveAttribute('filter', FILTER)
+		await expect(surface(page, image.id).locator('[data-part="picture"]')).toHaveCount(1)
+		await expect(surface(page, card.id).locator('[data-part="picture"]')).toHaveCount(1)
+		await expect(surface(page, card.id).locator('[data-part="card-banner"]')).toHaveCount(1)
+		// The legend casts the shadow of its card: its rows are drawn outside the shadowed body.
+		await expect(surface(page, legend.id).locator(':scope > [data-part="body"]')).toHaveCount(1)
+		await expect(part(page, legend.id, 'legend-row')).toHaveCount(1)
+		await expect(surface(page, legend.id).locator('[data-part="legend-row"]')).toHaveCount(0)
+		expect(await page.locator('filter').count()).toBe(1)
 	})
 
 	test('The shadow of a container does not darken its members', async ({ page }) => {

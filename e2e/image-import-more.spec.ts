@@ -1,3 +1,4 @@
+import { deflateSync } from 'node:zlib'
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import type { Shape } from '../src/core-pkg/board'
@@ -28,6 +29,7 @@ import {
 	openFileRefused,
 	pictureOf,
 	png200x100,
+	pngChunk,
 	pngOf,
 	postIt,
 	pressCard,
@@ -40,6 +42,7 @@ import {
 	readTtufx,
 	redo,
 	saveFile,
+	screenBox,
 	seed,
 	seedAsset,
 	selectedIds,
@@ -51,6 +54,7 @@ import {
 	undo,
 	viewCenter,
 } from './helpers'
+import { BOARD, pixelAt } from './helpers/pixels'
 
 async function viewBox(page: Page, w: number, h: number) {
 	const c = await viewCenter(page)
@@ -64,6 +68,58 @@ async function theImage(page: Page): Promise<Shape> {
 
 test.beforeEach(async ({ page }) => {
 	await openEditor(page)
+})
+
+/** A PNG of `w` by `h` with an alpha channel whose left half is opaque red and right half transparent. */
+function halfTransparentPng(w: number, h: number): Buffer {
+	const header = Buffer.alloc(13)
+	header.writeUInt32BE(w, 0)
+	header.writeUInt32BE(h, 4)
+	header.set([8, 6, 0, 0, 0], 8)
+	const row = Buffer.alloc(1 + w * 4)
+	for (let x = 0; x < w / 2; x++) row.set([200, 30, 30, 255], 1 + x * 4)
+	const raw = Buffer.concat(Array.from({ length: h }, () => row))
+	return Buffer.concat([
+		Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+		pngChunk('IHDR', header),
+		pngChunk('IDAT', deflateSync(raw)),
+		pngChunk('IEND', Buffer.alloc(0)),
+	])
+}
+
+const isBoard = (c: { r: number; g: number; b: number }) =>
+	Math.abs(c.r - BOARD.r) <= 1 && Math.abs(c.g - BOARD.g) <= 1 && Math.abs(c.b - BOARD.b) <= 1
+const isDarker = (c: { r: number; g: number; b: number }) =>
+	c.r < BOARD.r - 2 || c.g < BOARD.g - 2 || c.b < BOARD.b - 2
+
+// ---------------------------------------------------------------- image-import (shadow)
+
+test.describe('An image is a shape that references an asset', () => {
+	test('An image casts the shadow of its picture', async ({ page }) => {
+		await importImages(page, [png200x100()])
+		const image = await theImage(page)
+		await pressEscape(page)
+		const surface = page.locator(`[data-shape-id="${image.id}"] [data-part="surface"]`)
+		await expect(surface).toHaveAttribute('filter', 'url(#shape-shadow)')
+		await expect(surface.locator('[data-part="picture"]')).toHaveAttribute('data-state', 'loaded')
+		const box = await screenBox(page, image.id)
+		const under = await pixelAt(page, { x: box.x + box.w / 2, y: box.y + box.h + 6 })
+		expect(isDarker(under), JSON.stringify(under)).toBe(true)
+	})
+
+	test('A transparent part of a picture casts no shadow', async ({ page }) => {
+		await importImages(page, [
+			{ name: 'half.png', mimeType: 'image/png', buffer: halfTransparentPng(200, 200) },
+		])
+		const image = await theImage(page)
+		await pressEscape(page)
+		await expect(pictureOf(page, image.id)).toHaveAttribute('data-state', 'loaded')
+		const box = await screenBox(page, image.id)
+		const opaque = await pixelAt(page, { x: box.x + box.w / 4, y: box.y + box.h + 6 })
+		expect(isDarker(opaque), JSON.stringify(opaque)).toBe(true)
+		const clear = await pixelAt(page, { x: box.x + (box.w * 3) / 4, y: box.y + box.h + 6 })
+		expect(isBoard(clear), JSON.stringify(clear)).toBe(true)
+	})
 })
 
 // ---------------------------------------------------------------- document-file
@@ -636,8 +692,11 @@ test.describe('Every kind has a definition (images)', () => {
 		const image = await theImage(page)
 		await page.mouse.dblclick(...(await xy(page, { x: image.x + 100, y: image.y + 50 })))
 		expect(await page.evaluate(() => window.__e2e?.readEditing())).toBeNull()
-		await expect(page.locator(`[data-shape-id="${image.id}"] [data-part="surface"]`)).toHaveCount(0)
-		await expect(page.locator(`[data-shape-id="${image.id}"] [filter]`)).toHaveCount(0)
+		// Since `image-shadow-rotation` the image casts the shadow of every element (the name of the
+		// scenario is kept, which the validator requires).
+		await expect(
+			page.locator(`[data-shape-id="${image.id}"] [data-part="surface"][filter]`),
+		).toHaveCount(1)
 		await expect(page.getByTestId('rotate-handle')).toHaveCount(0)
 	})
 
