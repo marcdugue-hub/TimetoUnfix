@@ -34,6 +34,7 @@ import {
 	readHistory,
 	readShape,
 	readShapes,
+	redo,
 	release,
 	rotateBy,
 	rotateTo,
@@ -50,6 +51,7 @@ import {
 	turnedCenterOf,
 	turnedCorners,
 	turnedPoint,
+	undo,
 	viewCenter,
 } from './helpers'
 
@@ -544,6 +546,47 @@ test.describe('An image and a card turn like a note', () => {
 		await rotateBy(page, card.id, 37, { shift: true })
 		close((await readShape(page, card.id)).angle ?? 0, 30)
 		close(await drawnAngle(page, card.id), 30)
+	})
+
+	test('Turning an image is one undo step', async ({ page }) => {
+		await importImages(page, [png200x100()])
+		const image = (await images(page))[0] as Shape
+		const before = await readShape(page, image.id)
+		const steps = await readHistory(page)
+		await rotateTo(page, image.id, 30, { shift: true })
+		const turned = await readShape(page, image.id)
+		expect(turned.angle).toBe(30)
+		expect((await readHistory(page)).undo).toBe(steps.undo + 1)
+		await undo(page)
+		const undone = await readShape(page, image.id)
+		expect(undone.angle).toBeUndefined()
+		expect([undone.x, undone.y]).toEqual([before.x, before.y])
+		close(await drawnAngle(page, image.id), 0)
+		await redo(page)
+		const redone = await readShape(page, image.id)
+		expect(redone.angle).toBe(30)
+		expect([redone.x, redone.y]).toEqual([turned.x, turned.y])
+		close(await drawnAngle(page, image.id), 30)
+		expect((await readHistory(page)).undo).toBe(steps.undo + 1)
+	})
+
+	test('Turning a card is one undo step', async ({ page }) => {
+		const card = await addCard(page)
+		const before = await readShape(page, card.id)
+		const steps = await readHistory(page)
+		await rotateTo(page, card.id, 45, { shift: true })
+		const turned = await readShape(page, card.id)
+		expect(turned.angle).toBe(45)
+		expect((await readHistory(page)).undo).toBe(steps.undo + 1)
+		await undo(page)
+		const undone = await readShape(page, card.id)
+		expect(undone.angle).toBeUndefined()
+		expect([undone.x, undone.y]).toEqual([before.x, before.y])
+		close(await drawnAngle(page, card.id), 0)
+		await redo(page)
+		expect((await readShape(page, card.id)).angle).toBe(45)
+		close(await drawnAngle(page, card.id), 45)
+		expect((await readHistory(page)).undo).toBe(steps.undo + 1)
 	})
 
 	test('Escape gives an image its angle back', async ({ page }) => {
