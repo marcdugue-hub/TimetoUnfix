@@ -321,13 +321,14 @@ fn a_missing_asset_places_no_card() {
 }
 
 #[test]
-fn a_card_goes_in_front_of_the_crews_and_behind_the_post_it() {
+fn a_card_goes_in_front_of_the_crews_and_in_front_of_the_post_it() {
     let mut e = with_assets(vec![
         shape("C", "crewBar", None, (0.0, 0.0, 300.0, 44.0)),
         shape("P", "postIt", None, (900.0, 0.0, 120.0, 120.0)),
     ]);
     card(&mut e, "a");
-    assert_eq!(kinds(&e), ["crewBar", "card", "postIt"]);
+    // A new card goes on top of the free stack (stacking-order).
+    assert_eq!(kinds(&e), ["crewBar", "postIt", "card"]);
 }
 
 #[test]
