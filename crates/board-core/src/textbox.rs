@@ -413,6 +413,65 @@ mod tests {
         }
     }
 
+    /// The area of a shape compared with an expected rectangle to within a micro unit.
+    fn assert_area(shape: &Shape, expected: Rect) {
+        let a = area(shape);
+        for (got, want) in [
+            (a.x, expected.x),
+            (a.y, expected.y),
+            (a.w, expected.w),
+            (a.h, expected.h),
+        ] {
+            assert!((got - want).abs() < 1e-6, "{a:?} != {expected:?}");
+        }
+    }
+
+    // Spec `shapes`, "A free shape carries a label edited like a Crew label": the default text
+    // area of a free shape is the rectangle inscribed in its figure, as shares of its box.
+
+    #[test]
+    fn the_area_of_a_diamond_is_its_middle_half() {
+        assert_area(
+            &shape_of("shapeDiamond", 140.0, 100.0),
+            rect(35.0, 25.0, 70.0, 50.0),
+        );
+    }
+
+    #[test]
+    fn the_area_of_a_triangle_is_its_lower_half() {
+        assert_area(
+            &shape_of("shapeTriangle", 120.0, 104.0),
+            rect(30.0, 52.0, 60.0, 52.0),
+        );
+    }
+
+    #[test]
+    fn the_area_of_an_oval_is_its_inscribed_rectangle() {
+        let share = 0.1464;
+        assert_area(
+            &shape_of("shapeOval", 160.0, 100.0),
+            rect(
+                160.0 * share,
+                100.0 * share,
+                160.0 * (1.0 - 2.0 * share),
+                100.0 * (1.0 - 2.0 * share),
+            ),
+        );
+        // The rectangle has its whole box.
+        assert_area(
+            &shape_of("shapeRect", 160.0, 100.0),
+            rect(0.0, 0.0, 160.0, 100.0),
+        );
+    }
+
+    #[test]
+    fn the_default_area_of_a_free_shape_follows_a_resize() {
+        assert_area(
+            &shape_of("shapeDiamond", 280.0, 200.0),
+            rect(70.0, 50.0, 140.0, 100.0),
+        );
+    }
+
     fn base() -> Shape {
         shape_of("base", 416.0, 400.0)
     }
