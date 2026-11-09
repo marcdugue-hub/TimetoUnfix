@@ -20,8 +20,10 @@ import {
 	readHistory,
 	readShape,
 	readShapes,
+	readTtufx,
 	redo,
 	release,
+	saveFile,
 	screenBox,
 	seed,
 	selectedIds,
@@ -35,20 +37,23 @@ import {
 
 const HERE = { x: 640, y: 360 }
 
-/** The twelve swatches, in the order of the spec `shape-toolbar`. */
+/** The fifteen swatches, in the order of the spec `shape-toolbar`: three neutrals, then the hues. */
 const SWATCHES = [
-	'ffffff',
-	'd0d0d0',
-	'757575',
 	'000000',
-	'8d4540',
-	'7e5403',
-	'5c6413',
-	'236e44',
-	'006e6f',
-	'176490',
-	'4e5895',
-	'7a487c',
+	'6b6b6b',
+	'ffffff',
+	'bf3a39',
+	'a85104',
+	'896301',
+	'6a6d00',
+	'227901',
+	'057957',
+	'087679',
+	'0470a5',
+	'334fb8',
+	'6c3faf',
+	'a243a1',
+	'b63a79',
 ] as const
 
 const toolbar = (page: Page) => page.getByTestId('shape-toolbar')
@@ -442,7 +447,7 @@ test.describe('The Turf toolbar holds the four Turf types', () => {
 					w: 393,
 					h: 112,
 					text: 'Field',
-					iconFill: '#7a487c',
+					iconFill: '#6c3faf',
 					font: 'caveat',
 					textBox: { x: 0.1, y: 0.1, w: 0.5, h: 0.4 },
 				},
@@ -453,12 +458,12 @@ test.describe('The Turf toolbar holds the four Turf types', () => {
 		const after = await readShape(page, 'T')
 		expect(after.kind).toBe('turfHouse')
 		expect(after.text).toBe('Field')
-		expect(after.iconFill).toBe('#7a487c')
+		expect(after.iconFill).toBe('#6c3faf')
 		expect(after.font).toBe('caveat')
 		expect(after.textBox).toEqual({ x: 0.1, y: 0.1, w: 0.5, h: 0.4 })
-		// Drawn with them: the label in Caveat, on the Plum disc, in the House texture.
+		// Drawn with them: the label in Caveat, on the Violet disc, in the House texture.
 		expect(firstFamily(await fontFamilyOf(page, 'T'))).toBe('Caveat')
-		await expect(part(page, 'T', 'icon-disc')).toHaveAttribute('fill', '#7a487c')
+		await expect(part(page, 'T', 'icon-disc')).toHaveAttribute('fill', '#6c3faf')
 		await expect(part(page, 'T', 'icon')).toHaveAttribute('data-icon', 'turf-house')
 		await expect(page.getByTestId('text-T')).toHaveText('Field')
 	})
@@ -567,7 +572,7 @@ test.describe('The Turf toolbar holds the four Turf types', () => {
 	})
 })
 
-test.describe('The color sub-menu shows the current color and opens the palette', () => {
+test.describe('The color sub-menu shows the current color and opens the fifteen swatches', () => {
 	test('The button shows the current color', async ({ page }) => {
 		await seed(page, {
 			shapes: [{ id: 'C', kind: 'crewPlatform', x: 300, y: 300, w: 452, h: 44 }],
@@ -575,21 +580,21 @@ test.describe('The color sub-menu shows the current color and opens the palette'
 		await select(page, 'C')
 		await expect(trigger(page)).toHaveAttribute('data-color', '#ffffff')
 		await openPalette(page)
-		await button(page, '7a487c').click()
-		await expect(trigger(page)).toHaveAttribute('data-color', '#7a487c')
+		await button(page, '6c3faf').click()
+		await expect(trigger(page)).toHaveAttribute('data-color', '#6c3faf')
 		await expect(trigger(page)).toHaveAttribute('aria-expanded', 'false')
 	})
 
-	test('The palette lists the twelve swatches', async ({ page }) => {
+	test('The palette lists the fifteen swatches', async ({ page }) => {
 		await seed(page, {
 			shapes: [{ id: 'C', kind: 'crewBar', x: 300, y: 200, w: 300, h: 44 }],
 		})
 		await select(page, 'C')
 		await openPalette(page)
-		await expect(palette(page).locator('button')).toHaveCount(12)
+		await expect(palette(page).locator('button')).toHaveCount(15)
 	})
 
-	test('The palette lies in four columns and three rows', async ({ page }) => {
+	test('The palette lies in five columns and three rows', async ({ page }) => {
 		await seed(page, {
 			shapes: [{ id: 'C', kind: 'crewBar', x: 300, y: 200, w: 300, h: 44 }],
 		})
@@ -600,15 +605,19 @@ test.describe('The color sub-menu shows the current color and opens the palette'
 			.evaluateAll((nodes) =>
 				nodes.map((n) => {
 					const r = n.getBoundingClientRect()
-					return { x: Math.round(r.x), y: Math.round(r.y) }
+					return { id: n.getAttribute('data-testid'), x: Math.round(r.x), y: Math.round(r.y) }
 				}),
 			)
-		expect(boxes).toHaveLength(12)
-		const rows = [...new Set(boxes.map((b) => b.y))]
-		const columns = [...new Set(boxes.map((b) => b.x))]
+		expect(boxes.map((b) => b.id)).toEqual(SWATCHES.map((hex) => `color-${hex}`))
+		const rows = [...new Set(boxes.map((b) => b.y))].sort((a, b) => a - b)
+		const columns = [...new Set(boxes.map((b) => b.x))].sort((a, b) => a - b)
 		expect(rows).toHaveLength(3)
-		expect(columns).toHaveLength(4)
-		for (const row of rows) expect(boxes.filter((b) => b.y === row)).toHaveLength(4)
+		expect(columns).toHaveLength(5)
+		// In the order of the table: row by row, left to right.
+		boxes.forEach((b, i) => {
+			expect(b.y, `${b.id} row`).toBe(rows[Math.floor(i / 5)])
+			expect(b.x, `${b.id} column`).toBe(columns[i % 5])
+		})
 	})
 
 	test('The current color is marked', async ({ page }) => {
@@ -626,9 +635,9 @@ test.describe('The color sub-menu shows the current color and opens the palette'
 		})
 		await select(page, 'C')
 		await openPalette(page)
-		await button(page, '7a487c').click()
+		await button(page, '6c3faf').click()
 		await expect(palette(page)).toHaveCount(0)
-		await expect(page.getByTestId('shape-C')).toHaveAttribute('data-icon-fill', '#7a487c')
+		await expect(page.getByTestId('shape-C')).toHaveAttribute('data-icon-fill', '#6c3faf')
 	})
 
 	test('Escape closes the palette only', async ({ page }) => {
@@ -697,9 +706,9 @@ test.describe('The color sub-menu shows the current color and opens the palette'
 		expect(box.y).toBeGreaterThanOrEqual(board.y + 8 - 1)
 		expect(box.y + box.height).toBeLessThanOrEqual(board.y + board.height - 8 + 1)
 		// The last swatch is reached by scrolling the grid.
-		await button(page, '7a487c').scrollIntoViewIfNeeded()
-		await button(page, '7a487c').click()
-		await expect(page.getByTestId('shape-C')).toHaveAttribute('data-icon-fill', '#7a487c')
+		await button(page, 'b63a79').scrollIntoViewIfNeeded()
+		await button(page, 'b63a79').click()
+		await expect(page.getByTestId('shape-C')).toHaveAttribute('data-icon-fill', '#b63a79')
 	})
 
 	test('A swatch is chosen with the keyboard', async ({ page }) => {
@@ -713,21 +722,21 @@ test.describe('The color sub-menu shows the current color and opens the palette'
 			const focused = await page.evaluate(
 				() => document.activeElement?.getAttribute('data-testid') ?? '',
 			)
-			if (focused === 'color-7a487c') break
+			if (focused === 'color-6c3faf') break
 			await page.keyboard.press('Tab')
 		}
 		expect(
 			await page.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? ''),
-		).toBe('color-7a487c')
+		).toBe('color-6c3faf')
 		await page.keyboard.press('Enter')
-		await expect(page.getByTestId('shape-C')).toHaveAttribute('data-icon-fill', '#7a487c')
+		await expect(page.getByTestId('shape-C')).toHaveAttribute('data-icon-fill', '#6c3faf')
 		await expect(palette(page)).toHaveCount(0)
 		expect(await selectedIds(page)).toEqual(['C'])
 	})
 })
 
-test.describe('The disc color is chosen among twelve swatches', () => {
-	test('The twelve swatches are in order', async ({ page }) => {
+test.describe('The disc color is chosen among fifteen swatches', () => {
+	test('The fifteen swatches are in order', async ({ page }) => {
 		await seed(page, {
 			shapes: [{ id: 'C', kind: 'crewBar', x: 300, y: 200, w: 300, h: 44 }],
 		})
@@ -751,24 +760,24 @@ test.describe('The disc color is chosen among twelve swatches', () => {
 		await seed(page, { shapes: [turf('T', 300, 200, 393, 112)] })
 		await select(page, 'T')
 		await openPalette(page)
-		await button(page, '7a487c').click()
-		await expect(page.getByTestId('shape-T')).toHaveAttribute('data-icon-fill', '#7a487c')
-		expect((await readShape(page, 'T')).iconFill).toBe('#7a487c')
-		await expect(part(page, 'T', 'icon-disc')).toHaveAttribute('fill', '#7a487c')
+		await button(page, '6c3faf').click()
+		await expect(page.getByTestId('shape-T')).toHaveAttribute('data-icon-fill', '#6c3faf')
+		expect((await readShape(page, 'T')).iconFill).toBe('#6c3faf')
+		await expect(part(page, 'T', 'icon-disc')).toHaveAttribute('fill', '#6c3faf')
 	})
 
 	test('The chosen color is marked', async ({ page }) => {
 		await seed(page, {
-			shapes: [{ id: 'C', kind: 'crewBar', x: 300, y: 200, w: 300, h: 44, iconFill: '#7a487c' }],
+			shapes: [{ id: 'C', kind: 'crewBar', x: 300, y: 200, w: 300, h: 44, iconFill: '#6c3faf' }],
 		})
 		await select(page, 'C')
 		await openPalette(page)
-		expect(await pressedSwatches(page)).toEqual(['color-7a487c'])
+		expect(await pressedSwatches(page)).toEqual(['color-6c3faf'])
 	})
 
 	test('Choosing White gives the default disc', async ({ page }) => {
 		await seed(page, {
-			shapes: [{ id: 'C', kind: 'crewBar', x: 300, y: 200, w: 300, h: 44, iconFill: '#7a487c' }],
+			shapes: [{ id: 'C', kind: 'crewBar', x: 300, y: 200, w: 300, h: 44, iconFill: '#6c3faf' }],
 		})
 		await select(page, 'C')
 		await openPalette(page)
@@ -781,9 +790,9 @@ test.describe('The disc color is chosen among twelve swatches', () => {
 		await seed(page, { shapes: [turf('T', 300, 200, 393, 112)] })
 		await select(page, 'T')
 		await openPalette(page)
-		await button(page, '7a487c').click()
+		await button(page, '6c3faf').click()
 		await openPalette(page)
-		await button(page, '7a487c').click()
+		await button(page, '6c3faf').click()
 		await undo(page)
 		await expect(page.getByTestId('shape-T')).toHaveAttribute('data-icon-fill', '#ffffff')
 		expect((await readShape(page, 'T')).iconFill).toBeUndefined()
@@ -804,16 +813,39 @@ test.describe('The disc color is chosen among twelve swatches', () => {
 		await expect(opened.getByTestId('shape-T')).toHaveAttribute('data-icon-fill', '#123456')
 	})
 
+	test('A disc color of the earlier palette is kept and drawn', async ({ page }) => {
+		// #7a487c is the Plum of the earlier palette: a document that holds it is never migrated.
+		const doc = {
+			shapes: [{ ...turf('T', 300, 200, 393, 112), iconFill: '#7a487c' }],
+		}
+		const opened = await openFile(page, buildTtufx({ document: doc }))
+		await click(opened, { x: 400, y: 250 })
+		expect(await selectedIds(opened)).toEqual(['T'])
+		await opened.getByTestId('shape-icon-color').click()
+		await expect(opened.getByTestId('color-palette')).toBeVisible()
+		await expect(opened.getByTestId('color-palette').locator('button')).toHaveCount(15)
+		expect(
+			await opened.getByTestId('color-palette').locator('button[aria-pressed="true"]').count(),
+		).toBe(0)
+		await expect(opened.getByTestId('shape-T')).toHaveAttribute('data-icon-fill', '#7a487c')
+		await expect(part(opened, 'T', 'icon-disc')).toHaveAttribute('fill', '#7a487c')
+		expect((await readShape(opened, 'T')).iconFill).toBe('#7a487c')
+		await pressEscape(opened)
+		const saved = await saveFile(opened)
+		const shape = readTtufx(saved.bytes).document.shapes.find((s) => s.id === 'T')
+		expect(shape?.iconFill).toBe('#7a487c')
+	})
+
 	test('The palette follows the selected shape', async ({ page }) => {
 		await seed(page, {
 			shapes: [
-				{ id: 'P', kind: 'crewBar', x: 300, y: 200, w: 300, h: 44, iconFill: '#7a487c' },
+				{ id: 'P', kind: 'crewBar', x: 300, y: 200, w: 300, h: 44, iconFill: '#6c3faf' },
 				{ id: 'W', kind: 'crewBar', x: 300, y: 400, w: 300, h: 44 },
 			],
 		})
 		await select(page, 'P')
 		await openPalette(page)
-		expect(await pressedSwatches(page)).toEqual(['color-7a487c'])
+		expect(await pressedSwatches(page)).toEqual(['color-6c3faf'])
 		await pressEscape(page)
 		await select(page, 'W')
 		await openPalette(page)
@@ -864,8 +896,8 @@ test.describe('The shape toolbar holds the font and the text color sub-menus', (
 
 	test('Choosing a text color changes the label', async ({ page }) => {
 		await page.getByTestId('text-color').click()
-		await page.getByTestId('color-7a487c').click()
-		expect(await textColorOf(page, 'C')).toBe(rgb('7a487c'))
+		await page.getByTestId('color-6c3faf').click()
+		expect(await textColorOf(page, 'C')).toBe(rgb('6c3faf'))
 	})
 
 	test('Automatic gives the label its kind color', async ({ page }) => {
@@ -879,12 +911,12 @@ test.describe('The shape toolbar holds the font and the text color sub-menus', (
 					w: 452,
 					h: 44,
 					text: 'Ops',
-					textColor: '#7a487c',
+					textColor: '#6c3faf',
 				},
 			],
 		})
 		await selectShape(page, 'P')
-		expect(await textColorOf(page, 'P')).toBe(rgb('7a487c'))
+		expect(await textColorOf(page, 'P')).toBe(rgb('6c3faf'))
 		await page.getByTestId('text-color').click()
 		await page.getByTestId('color-automatic').click()
 		expect(await textColorOf(page, 'P')).toBe(rgb('000000'))
@@ -896,14 +928,14 @@ test.describe('The shape toolbar holds the font and the text color sub-menus', (
 		})
 		await selectShape(page, 'P')
 		await page.getByTestId('text-color').click()
-		await page.getByTestId('color-7a487c').click()
+		await page.getByTestId('color-6c3faf').click()
 		await page.getByTestId('text-font').click()
 		await page.getByTestId('font-caveat').click()
 		await page.getByTestId('shape-icon-color').click()
 		await page.getByTestId('color-000000').click()
 
 		await page.getByTestId('text-color').click()
-		expect(await pressedSwatches(page)).toEqual(['color-7a487c'])
+		expect(await pressedSwatches(page)).toEqual(['color-6c3faf'])
 		await page.keyboard.press('Escape')
 		await page.getByTestId('text-font').click()
 		expect(
@@ -915,7 +947,7 @@ test.describe('The shape toolbar holds the font and the text color sub-menus', (
 		await page.getByTestId('shape-icon-color').click()
 		expect(await pressedSwatches(page)).toEqual(['color-000000'])
 		expect(firstFamily(await fontFamilyOf(page, 'P'))).toBe('Caveat')
-		expect(await textColorOf(page, 'P')).toBe(rgb('7a487c'))
+		expect(await textColorOf(page, 'P')).toBe(rgb('6c3faf'))
 		expect((await readShape(page, 'P')).iconFill).toBe('#000000')
 	})
 })
@@ -987,7 +1019,7 @@ test.describe('The shape toolbar holds the reset text position button', () => {
 					h: 44,
 					text: 'Ops',
 					textBox: { x: 0.2, y: 0.1, w: 0.5, h: 0.5 },
-					iconFill: '#7a487c',
+					iconFill: '#6c3faf',
 					font: 'caveat',
 				},
 				{ id: 'W', kind: 'crewBar', x: 200, y: 500, w: 300, h: 44 },
@@ -1122,13 +1154,13 @@ test.describe('Every sub-menu of a toolbar opens in a secondary palette', () => 
 		})
 		await select(page, 'C')
 		await openPalette(page)
-		await button(page, '7a487c').click()
+		await button(page, '6c3faf').click()
 		await expect(palette(page)).toHaveCount(0)
-		await expect(page.getByTestId('shape-C')).toHaveAttribute('data-icon-fill', '#7a487c')
+		await expect(page.getByTestId('shape-C')).toHaveAttribute('data-icon-fill', '#6c3faf')
 		await undo(page)
 		await expect(page.getByTestId('shape-C')).toHaveAttribute('data-icon-fill', '#ffffff')
 		await redo(page)
-		await expect(page.getByTestId('shape-C')).toHaveAttribute('data-icon-fill', '#7a487c')
+		await expect(page.getByTestId('shape-C')).toHaveAttribute('data-icon-fill', '#6c3faf')
 	})
 
 	test('Escape closes the sub-menu palette and returns the focus', async ({ page }) => {
@@ -1199,12 +1231,12 @@ test.describe('Every sub-menu of a toolbar opens in a secondary palette', () => 
 			const focused = await page.evaluate(
 				() => document.activeElement?.getAttribute('data-testid') ?? '',
 			)
-			if (focused === 'color-7a487c') break
+			if (focused === 'color-6c3faf') break
 			await page.keyboard.press('Tab')
 		}
-		await expect(button(page, '7a487c')).toBeFocused()
+		await expect(button(page, '6c3faf')).toBeFocused()
 		await page.keyboard.press('Enter')
-		await expect(page.getByTestId('shape-C')).toHaveAttribute('data-icon-fill', '#7a487c')
+		await expect(page.getByTestId('shape-C')).toHaveAttribute('data-icon-fill', '#6c3faf')
 		await expect(palette(page)).toHaveCount(0)
 		expect(await selectedIds(page)).toEqual(['C'])
 	})
