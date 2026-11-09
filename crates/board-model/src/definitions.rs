@@ -1979,10 +1979,11 @@ mod tests {
                 ratio
             };
             assert_eq!(d.resize.and_then(|r| r.keep_ratio), ratio, "{}", d.key);
-            // The image and the card are left out of the footprint too (image-import, design D1).
+            // The image and the card are left out of the footprint too (image-import, design D1),
+            // and so are the free shapes, contained like an image (shapes-core, design D1).
             assert_eq!(
                 d.role.footprint,
-                !(annotation || d.key == "image" || d.key == "card"),
+                !(annotation || d.key == "image" || d.key == "card" || d.family == Family::Shape),
                 "{}",
                 d.key
             );
@@ -2598,7 +2599,7 @@ mod tests {
             let without = ["postIt", "text", "legend", "image", "card"].contains(&d.key)
                 || matches!(
                     d.family,
-                    Family::Person | Family::Annotation | Family::Teaming
+                    Family::Person | Family::Annotation | Family::Teaming | Family::Shape
                 );
             assert_eq!(d.icon.is_none(), without, "{}", d.key);
         }
@@ -2612,7 +2613,8 @@ mod tests {
         for d in DEFINITIONS {
             let expected = if d.family == Family::Base {
                 FillSource::Shape
-            } else if d.key == "postIt" {
+            } else if d.key == "postIt" || d.family == Family::Shape {
+                // The free shapes take the fill of the shape over their white (shapes-core, D4).
                 FillSource::ShapeOrKind
             } else {
                 FillSource::Kind
