@@ -5,6 +5,7 @@
  */
 
 import type { ShapeDef } from '../../core-pkg/board'
+import { dashArray, type StrokeStyle } from './strokes'
 
 export interface Point {
 	x: number
@@ -38,46 +39,44 @@ export function pointsAttribute(points: readonly Point[]): string {
 export interface ShapeStyle {
 	stroke?: string
 	strokeWidth?: number
-	dash?: 'solid' | 'dashed' | 'dotted'
+	dash?: StrokeStyle
 	radius?: number
 	noFill?: boolean
 }
 
-/** The SVG dash pattern of a dash style for an outline `width` wide, or none for a solid line. */
-export function dashPattern(dash: ShapeStyle['dash'], width: number): string | undefined {
-	// Editor choices in multiples of the width (design D4): a dash of three widths and a gap of
-	// two; a dot (a round cap on a dash of 0) every two widths.
-	if (dash === 'dashed') return `${3 * width} ${2 * width}`
-	if (dash === 'dotted') return `0 ${2 * width}`
-	return undefined
-}
-
 /**
- * The attributes of the figure of a free shape (a kind with a `draw` part): its outline, its
- * width, its dash, its inside and the corner radius of a rectangle, from the fields of the shape
- * and the defaults of its kind (spec `shapes`, "A free shape is drawn black on white by default").
+ * The attributes of the figure of a free shape (a kind with a `draw` part) in a box of `w` by `h`:
+ * its outline, its width in document units, its dash from the one constant of the stroke styles,
+ * its inside (none with no fill) and the corner radius of a rectangle, capped at half of the
+ * smaller side, from the fields of the shape and the defaults of its kind (spec `shapes`, "A free
+ * shape is drawn black on white by default"; shape-style, design D4, D6 and D7).
  */
 export function freeShapeAttributes(
 	def: ShapeDef,
 	fill: string | undefined,
 	style: ShapeStyle,
-	_w: number,
-	_h: number,
+	w: number,
+	h: number,
 ): Record<string, string | number> {
 	const width = style.strokeWidth ?? def.style.strokeWidth
+	const inside = fill !== undefined && fill !== '' ? fill : (def.style.fill ?? 'none')
 	const attrs: Record<string, string | number> = {
 		// The fill never changes the outline, unlike the border of a Post-it.
 		stroke: style.stroke ?? def.style.stroke,
-		fill: fill !== undefined && fill !== '' ? fill : (def.style.fill ?? 'none'),
+		// No fill keeps the fill of the shape for when it is turned back on, and paints nothing.
+		fill: style.noFill === true ? 'none' : inside,
 		'stroke-width': width,
 	}
-	const dash = dashPattern(style.dash, width)
-	if (dash) attrs['stroke-dasharray'] = dash
-	if (style.dash === 'dotted') attrs['stroke-linecap'] = 'round'
-	// Only a kind that takes a corner radius draws it (the rectangle).
-	if (def.draw?.cornerRadius && style.radius !== undefined && style.radius > 0) {
-		attrs.rx = style.radius
-		attrs.ry = style.radius
+	const { dasharray, linecap } = dashArray(style.dash, width)
+	if (dasharray) attrs['stroke-dasharray'] = dasharray
+	if (linecap === 'round') attrs['stroke-linecap'] = linecap
+	// Only a kind that takes a corner radius draws it (the rectangle), capped when drawn.
+	if (def.draw?.cornerRadius) {
+		const radius = Math.min(style.radius ?? def.draw.radius, w / 2, h / 2)
+		if (radius > 0) {
+			attrs.rx = radius
+			attrs.ry = radius
+		}
 	}
 	return attrs
 }
