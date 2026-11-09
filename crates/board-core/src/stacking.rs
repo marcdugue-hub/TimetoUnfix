@@ -133,7 +133,17 @@ pub fn available(doc: &Document, selection: &[ShapeId]) -> StackCommands {
 /// The normalisation of an opened page (design D9): the free elements after the unFIX elements,
 /// each zone in the order of the file; with `legacy`, a file written before the free stack, the
 /// free elements stable-sorted by the rank their kind had before.
-pub fn normalise(_doc: &mut Document, _legacy: bool) {}
+pub fn normalise(doc: &mut Document, legacy: bool) {
+    let (unfix, mut free): (Vec<Shape>, Vec<Shape>) = std::mem::take(&mut doc.shapes)
+        .into_iter()
+        .partition(|s| !is_free(s));
+    if legacy {
+        // `sort_by_key` is stable: each kind keeps the relative order of the file.
+        free.sort_by_key(|s| board_model::definition(&s.kind).map_or(0, |d| d.legacy_layer));
+    }
+    doc.shapes = unfix;
+    doc.shapes.extend(free);
+}
 
 /// Spec `stacking-order`: "Bring to front and send to back move the selection to an end of the
 /// free stack", "Bring forward and send backward pass the next overlapping free element" and "The

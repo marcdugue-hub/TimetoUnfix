@@ -314,7 +314,7 @@ fn settle_pages(doc: &mut Document) {
 
 /// The normalizations of an open, on the current page (design D8 of `pages-model`; each rule
 /// keeps its own design note).
-fn normalize_page(doc: &mut Document) {
+fn normalize_page(doc: &mut Document, legacy: bool) {
     // A file whose group data is inconsistent opens with the faulty groups dissolved, without an
     // error: the rule lives here, not in the codec (`groups`, design D10).
     groups::normalize(doc);
@@ -333,6 +333,10 @@ fn normalize_page(doc: &mut Document) {
     // file written by hand or by another version draws it in front of the Bases like the others
     // (spec `base-marker`, design D3.3).
     crate::membership::normalize_marker_places(doc);
+    // The free elements come after the unFIX elements, and a file written before the free stack
+    // has them sorted by the ranks of before, so that it is drawn as it was (spec
+    // `stacking-order`, design D9).
+    crate::stacking::normalise(doc, legacy);
     // The parents are recomputed once, in memory, from bottom to top; the file is written again
     // only at the next save, with the format unchanged (design D3.4).
     crate::membership::recompute_parents(doc);
@@ -385,13 +389,16 @@ impl Editor {
         // The normalizations of a page run once for each page, each seeing its own page only
         // (change `pages-model`, design D8); the names are cleaned by the rule of the names.
         settle_pages(&mut doc);
+        // A file with no marker was written before the free stack (spec `stacking-order`).
+        let legacy = doc.stack.is_none();
         for index in 0..doc.pages.len() {
             doc.switch_to(index);
-            normalize_page(&mut doc);
+            normalize_page(&mut doc, legacy);
             let name = &doc.pages[index].name;
             doc.pages[index].name = crate::pages::clean_page_name(name, index + 1);
         }
         doc.switch_to(0);
+        doc.stack = Some(board_model::STACK_FORMAT);
         self.replace_session(doc, assets);
         self.camera = Camera::default();
         self.take_delta()
