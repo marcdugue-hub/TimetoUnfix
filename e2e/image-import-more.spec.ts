@@ -332,10 +332,18 @@ test.describe('An imported image takes its place and its parent like an avatar',
 	})
 
 	test('An image goes behind a Post-it', async ({ page }) => {
-		await seed(page, { shapes: [postIt('P', 100, 100)] })
+		// The image is imported in front of the Post-it, then sent to the back with the left
+		// bracket (spec `shape-lifecycle`, `stacking-order`).
+		await seed(page, {
+			shapes: [bar('C', undefined, 100, 500, 300, 44), postIt('P', 100, 100)],
+		})
 		await importImages(page, [png200x100()])
+		const image = (await theImage(page)).id
+		expect(await selectedIds(page)).toEqual([image])
+		await page.keyboard.press('[')
 		const order = (await readShapes(page)).map((s) => s.id)
-		expect(order.indexOf((await theImage(page)).id)).toBeLessThan(order.indexOf('P'))
+		expect(order.indexOf(image)).toBeLessThan(order.indexOf('P'))
+		expect(order.indexOf(image)).toBeGreaterThan(order.indexOf('C'))
 	})
 
 	test('A Crew created later stays behind an image', async ({ page }) => {
@@ -643,6 +651,9 @@ test.describe('Every kind has a definition (images)', () => {
 			],
 		})
 		await importImages(page, [png200x100()])
+		// The image is imported on top of the free stack; sending it to the back never takes it
+		// below an unFIX element (spec `shape-definitions`, `stacking-order`).
+		await page.keyboard.press('[')
 		const order = (await readShapes(page)).map((s) => s.id)
 		const image = (await theImage(page)).id
 		expect(order.indexOf(image)).toBeGreaterThan(order.indexOf('C'))
