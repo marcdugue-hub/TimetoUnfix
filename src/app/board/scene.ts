@@ -24,7 +24,7 @@ import type { LegendLayout } from './legend'
 import { legendLayer } from './legend-layer'
 import { isMarker } from './marker'
 import { turnedPoint } from './rotation'
-import { bodyOf, SHADOW, SHADOW_FILTER, SHADOW_ID } from './shadow'
+import { bodyOf, SHADOW, SHADOW_FILTER, SHADOW_ID, shadowTransforms } from './shadow'
 
 const XHTML_NS = 'http://www.w3.org/1999/xhtml'
 
@@ -67,6 +67,35 @@ function plusAt(x: number, y: number): SVGGElement {
 		}
 	}
 	return group
+}
+
+/**
+ * The box of what the group of a shape draws, in the frame of the shape. The group of the shadow of
+ * a turned shape is turned back and holds its body turned again (design D3): the two transforms
+ * cancel, but the box of a group maps each child box through its transform as an axis-aligned box,
+ * which would widen it. Its body is then measured in its own frame, which is the frame of the shape.
+ */
+function localBox(node: SVGGElement): { x: number; y: number; width: number; height: number } {
+	const turned = node.querySelector(':scope > [data-part="surface"][transform]')
+	if (!turned) return node.getBBox()
+	let box: { left: number; top: number; right: number; bottom: number } | undefined
+	for (const child of node.children) {
+		if (!(child instanceof SVGGraphicsElement)) continue
+		const target = child === turned ? child.firstElementChild : child
+		if (!(target instanceof SVGGraphicsElement)) continue
+		const b = target.getBBox()
+		if (b.width === 0 && b.height === 0) continue
+		box = box
+			? {
+					left: Math.min(box.left, b.x),
+					top: Math.min(box.top, b.y),
+					right: Math.max(box.right, b.x + b.width),
+					bottom: Math.max(box.bottom, b.y + b.height),
+				}
+			: { left: b.x, top: b.y, right: b.x + b.width, bottom: b.y + b.height }
+	}
+	if (!box) return node.getBBox()
+	return { x: box.left, y: box.top, width: box.right - box.left, height: box.bottom - box.top }
 }
 
 interface Outlined {
@@ -469,7 +498,7 @@ export class Scene {
 		// An image is drawn from the blob URL of its asset: the URL is part of what it looks like.
 		const picture =
 			def?.image && s.asset !== undefined ? (this.imageSource?.(s.asset) ?? '') : undefined
-		const content = `${picture ?? ''},${s.asset ?? ''},${legend},${s.kind},${s.w},${h},${s.h},${s.text ?? ''},${hidden},${s.avatar?.face ?? ''},${s.avatar?.lead ?? false},${fill ?? ''},${s.textFit === true},${this.shadows},${iconFill ?? ''},${s.font ?? ''},${s.textColor ?? ''},${s.verticalAlign ?? ''},${box},${marker},${s.number ?? ''},${this.language}`
+		const content = `${picture ?? ''},${s.asset ?? ''},${legend},${s.kind},${s.w},${h},${s.h},${s.text ?? ''},${hidden},${s.avatar?.face ?? ''},${s.avatar?.lead ?? false},${fill ?? ''},${s.textFit === true},${this.shadows},${iconFill ?? ''},${s.font ?? ''},${s.textColor ?? ''},${s.verticalAlign ?? ''},${box},${marker},${s.number ?? ''},${this.language},${angle}`
 		if (entry.content !== content) {
 			entry.content = content
 			entry.node.setAttribute('data-kind', s.kind)
@@ -592,7 +621,17 @@ export class Scene {
 				const group = svg('g')
 				group.setAttribute('data-part', 'surface')
 				if (this.shadows) group.setAttribute('filter', SHADOW_FILTER)
-				group.append(...skin)
+				// A turned shape casts its shadow from a group turned back, so that the light does
+				// not move with it (design D3).
+				const turn = shadowTransforms(angle)
+				if (turn) {
+					group.setAttribute('transform', turn.outer)
+					const body = svg('g', { transform: turn.inner })
+					body.append(...skin)
+					group.append(body)
+				} else {
+					group.append(...skin)
+				}
 				children.push(group)
 			} else {
 				children.push(...skin)
@@ -685,7 +724,7 @@ export class Scene {
 			const shape = id === null ? undefined : this.data.get(id)
 			if (id === null || !shape) continue
 			const angle = angleOf(shape, this.definitions.get(shape.kind))
-			const local = node.getBBox()
+			const local = localBox(node)
 			const origin = { x: shape.x, y: shape.y, w: 0, h: 0, angle }
 			const corners = [
 				[local.x, local.y],

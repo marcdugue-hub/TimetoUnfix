@@ -40,7 +40,16 @@ export function bodyOf(def: ShapeDef, marker: boolean): Body {
 	return paintsNothing ? 'text' : 'figure'
 }
 
-/** The transforms that keep the shadow of a shape turned by `angle` degrees falling downwards. */
-export function shadowTransforms(_angle: number): { outer: string; inner: string } | undefined {
-	throw new Error('not implemented')
+/**
+ * The transforms that keep the shadow of a shape turned by `angle` degrees falling downwards
+ * (`shape-shadows`, "The shadow does not turn with the element"; design D3 of change
+ * `image-shadow-rotation`). A filter works in the user space of the element that refers to it, and
+ * the group of a shape is turned: the group that carries the filter is turned back by the angle
+ * (`outer`), so that its offset is straight down on the board, and holds the body turned by it again
+ * (`inner`), so that the body is drawn where it was. An upright shape gets none, and its drawing is
+ * the one it had before.
+ */
+export function shadowTransforms(angle: number): { outer: string; inner: string } | undefined {
+	if (angle === 0) return undefined
+	return { outer: `rotate(${-angle})`, inner: `rotate(${angle})` }
 }
