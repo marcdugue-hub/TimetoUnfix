@@ -52,6 +52,10 @@ function primitive(
 		case 'roundedRect':
 			return svg('rect', { ...attrs, width: w, height: h, rx: p.radius })
 		case 'rect':
+		// The diamond and the triangle of the free shapes are drawn as their box until their
+		// polygons come (shapes-core, task 4.4).
+		case 'diamond':
+		case 'triangle':
 			return svg('rect', { ...attrs, width: w, height: h })
 		case 'star8':
 			return svg('polygon', { ...attrs, points: starAttribute(w, h) })

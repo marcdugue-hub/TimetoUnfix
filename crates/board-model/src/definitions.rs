@@ -1157,6 +1157,84 @@ const LIFECYCLE_BADGE: ShapeDef = ShapeDef {
 /// The layer rank shared by every free kind (`stacking-order`, design D1): above every unFIX rank.
 pub const FREE_LAYER: u8 = 100;
 
+/// A free shape of the Shapes group (shapes-core, design D1 to D4 and D7). Not an unFIX symbol:
+/// `unfix/` defines none of them, so the look, the sizes and the minimum are editor choices. Black
+/// outline 2 wide on white, solid, the shadow of every element, turned like a Post-it, contained
+/// like an image (`ANNOTATION`: contained, contains nothing, no footprint), in the free stack.
+/// The label is centred and black, 8 to 16, middle by default, in the rectangle inscribed in the
+/// figure given as shares of the box.
+const fn free_shape(
+    key: &'static str,
+    name_key: &'static str,
+    primitive: Primitive,
+    default_size: Size,
+    draw: DrawSpec,
+    area_share: Option<Insets>,
+    tile_icon: &'static str,
+) -> ShapeDef {
+    ShapeDef {
+        key,
+        name_key,
+        family: Family::Shape,
+        in_palette: true,
+        legacy: false,
+        role: ANNOTATION,
+        primitive,
+        layer: FREE_LAYER,
+        // No document written before the free stack holds a free shape.
+        legacy_layer: 100,
+        default_size,
+        style: Style {
+            fill: Some("#ffffff"),
+            fill_source: FillSource::ShapeOrKind,
+            stroke: "#000000",
+            stroke_width: 2.0,
+            dash: None,
+            linecap: None,
+            rim: None,
+            shadow: true,
+        },
+        icon: None,
+        text: Some(TextSpec {
+            min_font: 8.0,
+            max_font: 16.0,
+            padding: 4.0,
+            line_height: 1.3,
+            area: insets(0.0, 0.0, 0.0, 0.0),
+            align: TextAlign::Center,
+            color: "#000000",
+            grow: false,
+            opens_on_create: false,
+            placement: TextPlacement::Inside,
+            plain: false,
+            auto_font: None,
+            vertical_align: Some(VerticalAlign::Middle),
+            area_share,
+        }),
+        resize: Some(ResizeSpec {
+            min_w: 20.0,
+            min_h: 20.0,
+            keep_ratio: None,
+            keep_own_ratio: false,
+        }),
+        avatar: None,
+        marker: None,
+        rotatable: true,
+        letter: None,
+        numbered: false,
+        legend_heading: None,
+        layout: None,
+        unique: false,
+        draw: Some(draw),
+        tile_icon: Some(tile_icon),
+        image: None,
+    }
+}
+
+/// The share of each side of the box of an oval that lies outside the rectangle inscribed in the
+/// ellipse with its proportion, `(1 - 1/sqrt 2) / 2`, rounded (shapes-core, design D7).
+const OVAL_SHARE: f64 = 0.1464;
+
 /// Every kind the board knows, in layer order, back to front. The palette follows this order.
 pub const DEFINITIONS: &[ShapeDef] = &[
     // The four Bases differ only by the pattern of their outline. `base` is the Fully Integrated
@@ -1716,6 +1794,58 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         tile_icon: None,
         image: None,
     },
+    // The four free shapes (shapes-core, design D1): editor choices, not unFIX symbols. Shift
+    // forces a square box on the oval, the rectangle and the diamond, and an equilateral triangle.
+    free_shape(
+        "shapeOval",
+        "kind.shapeOval",
+        Primitive::Ellipse,
+        Size { w: 160.0, h: 100.0 },
+        DrawSpec {
+            ratio: 1.0,
+            corner_radius: false,
+        },
+        Some(insets(OVAL_SHARE, OVAL_SHARE, OVAL_SHARE, OVAL_SHARE)),
+        "shape-oval",
+    ),
+    free_shape(
+        "shapeRect",
+        "kind.shapeRect",
+        Primitive::Rect,
+        Size { w: 160.0, h: 100.0 },
+        DrawSpec {
+            ratio: 1.0,
+            corner_radius: true,
+        },
+        None,
+        "shape-rect",
+    ),
+    free_shape(
+        "shapeDiamond",
+        "kind.shapeDiamond",
+        Primitive::Diamond,
+        Size { w: 140.0, h: 100.0 },
+        DrawSpec {
+            ratio: 1.0,
+            corner_radius: false,
+        },
+        Some(insets(0.25, 0.25, 0.25, 0.25)),
+        "shape-diamond",
+    ),
+    // 104 high: an equilateral triangle of side 120 is 103.92 high, a whole number reads better.
+    free_shape(
+        "shapeTriangle",
+        "kind.shapeTriangle",
+        Primitive::Triangle,
+        Size { w: 120.0, h: 104.0 },
+        DrawSpec {
+            // Width over height of an equilateral triangle, 2 / sqrt 3 (no const sqrt in Rust).
+            ratio: 1.154_700_538_379_251_5,
+            corner_radius: false,
+        },
+        Some(insets(0.5, 0.25, 0.0, 0.25)),
+        "shape-triangle",
+    ),
 ];
 
 /// The whole table as one value, for the page to load once at start.
