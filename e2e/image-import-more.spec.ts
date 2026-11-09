@@ -313,6 +313,24 @@ test.describe('An imported image takes its place and its parent like an avatar',
 		expect(order.indexOf(image)).toBeGreaterThan(order.indexOf('V'))
 	})
 
+	test('An image goes in front of an existing Post-it', async ({ page }) => {
+		const c = await viewCenter(page)
+		await seed(page, {
+			shapes: [
+				postIt('P', c.x - 100, c.y - 100),
+				{ id: 'X', kind: 'text', x: c.x - 300, y: c.y - 300, w: 200, h: 20.8 },
+			],
+		})
+		await importImages(page, [png200x100()])
+		const image = (await theImage(page)).id
+		const order = (await readShapes(page)).map((s) => s.id)
+		expect(order.indexOf(image)).toBeGreaterThan(order.indexOf('P'))
+		expect(order.indexOf(image)).toBeGreaterThan(order.indexOf('X'))
+		await pressEscape(page)
+		await click(page, { x: c.x, y: c.y })
+		expect(await selectedIds(page)).toEqual([image])
+	})
+
 	test('An image goes behind a Post-it', async ({ page }) => {
 		await seed(page, { shapes: [postIt('P', 100, 100)] })
 		await importImages(page, [png200x100()])
