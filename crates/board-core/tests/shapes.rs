@@ -220,3 +220,64 @@ fn a_press_that_becomes_a_drag_creates_nothing() {
     assert!(e.document().shapes.is_empty());
     assert_eq!(tool(&mut e), Some("crewBar".to_owned()));
 }
+
+// -------------------------------------------------------------- Escape, undo and redo of a drawing
+
+fn undo(e: &mut board_core::Editor) {
+    key(e, "z", accel());
+}
+
+fn redo(e: &mut board_core::Editor) {
+    key(
+        e,
+        "z",
+        board_core::Mods {
+            accel: true,
+            shift: true,
+            ..board_core::Mods::default()
+        },
+    );
+}
+
+/// A drag with a shape tool draws the shape › Escape cancels the drawing: no shape, no step, the
+/// tool disarmed, and the id counter as it was at the press, so that the next shape takes the id
+/// it would have taken.
+#[test]
+fn escape_cancels_the_drawing() {
+    let mut e = editor(vec![]);
+    let counter = e.document().next_id;
+    arm(&mut e, "shapeRect");
+    down(&mut e, 300.0, 300.0);
+    mv(&mut e, 360.0, 340.0);
+    mv(&mut e, 400.0, 380.0);
+    key(&mut e, "Escape", mods());
+    mv(&mut e, 450.0, 420.0);
+    up(&mut e, 450.0, 420.0);
+    assert!(e.document().shapes.is_empty(), "{:?}", ids(&e));
+    assert_eq!(e.undo_count(), 0);
+    assert_eq!(tool(&mut e), None);
+    assert_eq!(e.document().next_id, counter);
+    // The next shape takes the id a first shape takes.
+    let mut fresh = editor(vec![]);
+    arm(&mut fresh, "shapeRect");
+    click(&mut fresh, 500.0, 500.0);
+    arm(&mut e, "shapeRect");
+    click(&mut e, 500.0, 500.0);
+    assert_eq!(ids(&e), ids(&fresh));
+}
+
+/// A drag with a shape tool draws the shape › Drawing a shape is one undo step.
+#[test]
+fn drawing_a_shape_is_one_undo_step() {
+    let mut e = editor(vec![]);
+    arm(&mut e, "shapeDiamond");
+    drag(&mut e, (300.0, 300.0), (420.0, 380.0));
+    assert_eq!(e.undo_count(), 1);
+    let drawn = of_kind(&e, "shapeDiamond")[0].clone();
+    undo(&mut e);
+    assert!(of_kind(&e, "shapeDiamond").is_empty());
+    redo(&mut e);
+    let back = of_kind(&e, "shapeDiamond");
+    assert_eq!(back.len(), 1);
+    assert_eq!(*back[0], drawn);
+}

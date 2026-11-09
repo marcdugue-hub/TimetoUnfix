@@ -14,17 +14,20 @@ import {
 	part,
 	press,
 	pressBehaviorSwitch,
+	pressEscape,
 	pressedTools,
 	readHistory,
 	readShape,
 	readShapes,
 	readTtufx,
+	redo,
 	release,
 	saveFile,
 	seed,
 	selectedIds,
 	setCamera,
 	toScreen,
+	undo,
 } from './helpers'
 
 /**
@@ -385,5 +388,44 @@ test.describe('A drag with a shape tool draws the shape', () => {
 		await click(page, { x: 900, y: 650 })
 		await click(page, { x: 400, y: 400 })
 		expect(await selectedIds(page)).toEqual([rect?.id])
+	})
+})
+
+test.describe('A drag with a shape tool draws the shape', () => {
+	test('Escape cancels the drawing', async ({ page }) => {
+		await armTool(page, 'shapeRect')
+		await press(page, { x: 300, y: 300 })
+		await moveTo(page, { x: 420, y: 380 })
+		await pressEscape(page)
+		await moveTo(page, { x: 460, y: 400 })
+		await release(page)
+		expect(await readShapes(page)).toEqual([])
+		expect((await readHistory(page)).undo).toBe(0)
+		expect(await pressedTools(page)).toEqual([])
+	})
+
+	test('Drawing a shape is one undo step', async ({ page }) => {
+		await drawShape(page, 'shapeDiamond', { x: 300, y: 300 }, { x: 440, y: 400 })
+		expect((await readHistory(page)).undo).toBe(1)
+		const [drawn] = await ofKind(page, 'shapeDiamond')
+		await undo(page)
+		expect(await ofKind(page, 'shapeDiamond')).toEqual([])
+		await redo(page)
+		expect(await ofKind(page, 'shapeDiamond')).toEqual([drawn])
+		expect((await readHistory(page)).undo).toBe(1)
+	})
+})
+
+test.describe('A click with a shape tool places the shape at its default size', () => {
+	test('A click with a shape tool is one undo step', async ({ page }) => {
+		await armTool(page, 'shapeRect')
+		expect((await readHistory(page)).undo).toBe(0)
+		await click(page, { x: 500, y: 400 })
+		const [rect] = await readShapes(page)
+		expect((await readHistory(page)).undo).toBe(1)
+		await undo(page)
+		expect(await readShapes(page)).toEqual([])
+		await redo(page)
+		expect(await readShapes(page)).toEqual([rect])
 	})
 })
