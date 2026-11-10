@@ -40,6 +40,9 @@ const HIT_MARGIN: f64 = 3.0;
 /// Screen pixels on each side of the outline of a free shape with no fill that hit it (shape-style,
 /// design D5): a band of about 8 pixels.
 const TRANSPARENT_BAND: f64 = 4.0;
+/// Screen pixels on each side of the line of a connector that hit it (connectors-model, design D8):
+/// a band of about 8 pixels.
+const LINE_BAND: f64 = 4.0;
 /// Zoom bounds (`board-interaction`, Camera).
 const ZOOM_MIN: f64 = 0.05;
 const ZOOM_MAX: f64 = 8.0;
@@ -362,6 +365,9 @@ fn normalize_page(doc: &mut Document, legacy: bool) {
     // The parents are recomputed once, in memory, from bottom to top; the file is written again
     // only at the next save, with the format unchanged (design D3.4).
     crate::membership::recompute_parents(doc);
+    // An attachment the page cannot hold opens as a free end at its point, in memory only
+    // (connectors-model, design D11).
+    connectors_edit::normalise_ends(doc);
 }
 
 /// The polygon of a kind placed in a box: the figure its definition names. Used by the hit test
@@ -381,7 +387,8 @@ pub(super) fn kind_polygon(kind: &KindId, b: &BoxSpec) -> Poly {
             | Primitive::Rect
             | Primitive::Star8
             | Primitive::Badge
-            | Primitive::Team { .. },
+            | Primitive::Team { .. }
+            | Primitive::Connector,
         )
         | None => rect_polygon(b),
     }
@@ -432,6 +439,9 @@ impl Editor {
 
     fn replace_session(&mut self, doc: Document, assets: BTreeMap<String, Vec<u8>>) {
         self.doc = doc;
+        // The routes of the connectors are derived data, computed on every page whatever points
+        // the file or the fixture wrote (connectors-model, design D6 and D11).
+        connectors_edit::settle_document(&mut self.doc);
         // The size of a legend is the size of its rows, whatever size the file or the fixture wrote
         // (spec `legend`, design D4 and D10), on every page (change `pages-model`, design D8).
         for index in (0..self.doc.pages.len()).rev() {
@@ -840,6 +850,9 @@ impl Editor {
     }
 
     fn take_delta(&mut self) -> Delta {
+        // The connectors are settled after every call that may have changed the shapes, before the
+        // legend, which does not list them (connectors-model, design D6).
+        self.settle_connectors();
         // The legend is settled after every call that may have changed the shapes: a gesture, an
         // undo, a redo, an open, a seed (design D4). Derived data, never a history operation.
         self.settle_legend();
@@ -970,6 +983,17 @@ impl Editor {
                     point_in_convex(p, &poly)
                         || distance_to_outline(p, &poly) <= margin
                         || (is_marker(s) && self.name_hit(s, p, margin))
+                }
+                // A connector is hit on its line, in a band of 4 screen pixels or half of its drawn
+                // stroke on each side, never on its box (connectors-model, design D8).
+                HitArea::Line => {
+                    let width = s.stroke_width.unwrap_or_else(|| {
+                        definition(&s.kind).map_or(0.0, |d| d.style.stroke_width)
+                    });
+                    let band = (LINE_BAND / self.camera.zoom).max(width / 2.0);
+                    s.connector.as_ref().is_some_and(|c| {
+                        crate::connectors::distance_to_polyline(p, &c.points) <= band
+                    })
                 }
                 HitArea::Surface => {
                     point_in_convex(p, &poly)
@@ -1425,6 +1449,9 @@ impl Editor {
         }
         t.accepted = next;
         self.apply_offset(&t);
+        // The moved connectors are put back on their anchors before the step is built, so that a
+        // press that changes nothing records nothing (connectors-model, design D7).
+        self.settle_connectors();
         self.reparent_after_move(&t);
         let entry = self.move_entry(&t);
         self.history.record(entry);
@@ -1520,10 +1547,11 @@ impl Editor {
     /// moved Base is in the set and never a reference; the parent Base of a moved member is not in
     /// the set and is one (design D3).
     fn reference_boxes(&self, moving: &BTreeSet<ShapeId>) -> Vec<Bounds> {
+        // A connector is no target: its box follows its route (connectors-model, design D7).
         self.doc
             .shapes
             .iter()
-            .filter(|s| !moving.contains(&s.id))
+            .filter(|s| !moving.contains(&s.id) && !connectors_edit::is_line(s))
             .map(turned_bounds)
             .collect()
     }
@@ -1621,6 +1649,11 @@ impl Editor {
             if let Some(d) = self.doc.find_mut(&s.id) {
                 d.x = s.x + t.accepted.x;
                 d.y = s.y + t.accepted.y;
+                // A connector moves its ends and its route; the settle puts its attached ends back
+                // on their anchors (connectors-model, design D7).
+                if let Some(c) = &s.connector {
+                    d.connector = Some(connectors_edit::moved(c, t.accepted));
+                }
                 self.dirty.insert(s.id.clone());
             }
         }
@@ -1855,6 +1888,9 @@ mod stacking_edit;
 
 #[path = "editor_shape_style.rs"]
 mod shape_style;
+
+#[path = "editor_connectors.rs"]
+pub(crate) mod connectors_edit;
 
 #[cfg(test)]
 #[path = "editor_tests.rs"]

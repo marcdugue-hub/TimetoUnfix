@@ -5,6 +5,7 @@ import type { Document, Shape, ShapeDef } from '../src/core-pkg/board'
 import {
 	baselineDocument,
 	click,
+	connector,
 	leftOf,
 	moveTo,
 	openEditor,
@@ -399,6 +400,57 @@ test.describe('The free shapes keep the board fluid', () => {
 		const drawn = shapes.at(-1)
 		expect(drawn?.kind).toBe('shapeRect')
 		expect(drawn?.w).toBeCloseTo(drawn?.h ?? 0, 6)
+		expect(stats.moves.length).toBeGreaterThanOrEqual(MOVES)
+		expect(percentile(stats.moves, 0.95)).toBeLessThanOrEqual(MOVE_P95_MS)
+		expect(median(stats.frames)).toBeLessThanOrEqual(idle * FRAME_TOLERANCE)
+	})
+})
+
+/**
+ * The baseline document with 50 elbow connectors (change `connectors-model`, design D18): 20 on
+ * the dragged Base D — ten between its members, ten from its members to the members of Base E —
+ * and 30 among the members of the nine other Bases.
+ */
+function connectorsBaseline(): Document {
+	const doc = baselineDocument()
+	const names = ['D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M']
+	const link = (id: string, from: string, to: string) =>
+		connector(id, { shape: from, anchor: 'right' }, { shape: to, anchor: 'left' })
+	for (let i = 0; i < 10; i++) {
+		doc.shapes.push(link(`kd${i}`, `D-m${i}`, `D-m${i + 9}`))
+		doc.shapes.push(link(`ke${i}`, `D-m${i}`, `E-m${i}`))
+	}
+	for (let j = 0; j < 30; j++) {
+		const a = names[1 + (j % 9)] ?? 'E'
+		const b = names[1 + ((j + 1) % 9)] ?? 'F'
+		doc.shapes.push(link(`ko${j}`, `${a}-m${j % 19}`, `${b}-m${(j + 3) % 19}`))
+	}
+	return doc
+}
+
+test.describe('Connectors keep the board fluid', () => {
+	test('Free drag with connectors at baseline size', async ({ page }, testInfo) => {
+		await prepare(page, connectorsBaseline())
+		const joints = (await readShapes(page)).filter((s) => s.kind === 'connector')
+		expect(joints).toHaveLength(50)
+		const route = async () =>
+			((await readShape(page, 'ke0')) as Shape & { connector?: { points: [number, number][] } })
+				.connector?.points
+		const before = await route()
+		const idle = await idleFrame(page)
+		const start = leftOf(await readShape(page, 'D'))
+		await startPerf(page)
+		await press(page, start)
+		for (let i = 1; i <= MOVES; i++) {
+			const a = (i / MOVES) * Math.PI * 2
+			const to: Pt = { x: start.x + 40 * Math.sin(a), y: start.y + 40 * (1 - Math.cos(a)) }
+			await moveTo(page, to, 1)
+			// Every attached connector follows the Base at each move.
+			if (i === MOVES / 4) expect(await route()).not.toEqual(before)
+		}
+		await release(page)
+		const stats = await stopPerf(page)
+		await report('free drag with connectors', idle, stats, testInfo)
 		expect(stats.moves.length).toBeGreaterThanOrEqual(MOVES)
 		expect(percentile(stats.moves, 0.95)).toBeLessThanOrEqual(MOVE_P95_MS)
 		expect(median(stats.frames)).toBeLessThanOrEqual(idle * FRAME_TOLERANCE)

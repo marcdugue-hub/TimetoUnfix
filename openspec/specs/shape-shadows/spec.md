@@ -117,3 +117,11 @@ The system SHALL keep the budget of "Interaction stays fluid at baseline size" (
 #### Scenario: Free drag with every shadow at baseline size
 - **WHEN** the shadows switch is on, the document holds 10 Bases and 200 shapes among which every kind of the table appears (Bases with and without a fill, Turfs, Crews, Forums, avatars, stars, badges, teaming options, Post-its, free texts, images, cards and a legend), and the user drags a Base with 19 members through free area with 120 pointer moves
 - **THEN** the 95th percentile of the move handling time is at most 8 ms and the median frame interval is within 10 % of the idle refresh interval
+
+### Requirement: A connector casts no shadow
+
+The system SHALL draw no shadow under a connector (see `connectors`), the shadows switch being on or off, as its definition says (see `shape-definitions`): a connector is a line of annotation and not a body. Every other shape SHALL keep the shadow of "Every element casts the same soft shadow", and the shadow of a shape SHALL fall on a connector drawn behind it as it falls on any shape behind it.
+
+#### Scenario: A connector has no shadow on the board
+- **WHEN** the shadows switch is on and a page holds two rectangles joined by a connector
+- **THEN** the drawn group of each rectangle holds a body that refers to the shadow filter, and the drawn group of the connector refers to no filter

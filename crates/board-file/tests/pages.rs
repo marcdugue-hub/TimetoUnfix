@@ -47,6 +47,7 @@ fn shape(id: &str, kind: &str, x: f64, y: f64) -> Shape {
         dash: None,
         radius: None,
         no_fill: None,
+        connector: None,
         number: None,
         asset: None,
         text_fit: false,

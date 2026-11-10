@@ -9,6 +9,7 @@ import {
 	base,
 	brushRectBox,
 	click,
+	connector,
 	copyShortcut,
 	drag,
 	dragRect,
@@ -33,6 +34,7 @@ import {
 	readHistory,
 	readShape,
 	readShapes,
+	rect,
 	redo,
 	release,
 	rotateTo,
@@ -1724,3 +1726,80 @@ test.describe('The arrow keys move the selection', () => {
 void BASES_ONLY
 void leftOf
 void readShapes
+
+test.describe('A connector is selected by its line or by both of its ends', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	const flat = () => connector('k', { x: 300, y: 300 }, { x: 500, y: 300 })
+	const slanted = () => connector('k', { x: 300, y: 300 }, { x: 500, y: 400 })
+
+	test('A click on the line selects the connector', async ({ page }) => {
+		await seed(page, { shapes: [flat()] })
+		await click(page, { x: 400, y: 303 })
+		expect(await selectedIds(page)).toEqual(['k'])
+	})
+
+	test('A click beside the band takes nothing', async ({ page }) => {
+		await seed(page, { shapes: [flat()] })
+		await click(page, { x: 400, y: 307 })
+		expect(await selectedIds(page)).toEqual([])
+	})
+
+	test('The band does not follow the zoom', async ({ page }) => {
+		await seed(page, { shapes: [flat()] })
+		await setCamera(page, { x: 200, y: 200, zoom: 2 })
+		const on = await toScreen(page, { x: 400, y: 300 })
+		await page.mouse.click(on.x, on.y + 3)
+		expect(await selectedIds(page)).toEqual(['k'])
+		await page.mouse.click(on.x, on.y + 7)
+		expect(await selectedIds(page)).toEqual([])
+	})
+
+	test('A click inside the box of a connector away from its line reaches the shape behind', async ({
+		page,
+	}) => {
+		await seed(page, {
+			shapes: [
+				rect('A', 100, 100),
+				rect('B', 400, 300),
+				postIt('P', 200, 250, 100, 100),
+				connector('k', { shape: 'A', anchor: 'right' }, { shape: 'B', anchor: 'left' }),
+			],
+		})
+		await click(page, { x: 280, y: 300 })
+		expect(await selectedIds(page)).toEqual(['P'])
+	})
+
+	test('A rectangle that holds both ends takes the connector', async ({ page }) => {
+		await seed(page, { shapes: [slanted()] })
+		await drag(page, { x: 280, y: 280 }, { x: 520, y: 420 })
+		expect(await selectedIds(page)).toEqual(['k'])
+	})
+
+	test('A rectangle that holds one end does not take the connector', async ({ page }) => {
+		await seed(page, { shapes: [slanted()] })
+		await drag(page, { x: 280, y: 280 }, { x: 450, y: 420 })
+		expect(await selectedIds(page)).toEqual([])
+	})
+
+	test('A lasso that holds both ends takes the connector', async ({ page }) => {
+		await seed(page, { shapes: [slanted()] })
+		await drawLasso(page, [
+			{ x: 280, y: 280 },
+			{ x: 520, y: 280 },
+			{ x: 520, y: 420 },
+			{ x: 280, y: 420 },
+			{ x: 280, y: 285 },
+		])
+		expect(await selectedIds(page)).toEqual(['k'])
+	})
+
+	test('Shift-click adds a connector to the selection', async ({ page }) => {
+		await seed(page, { shapes: [bar('C', undefined, 100, 500, 200, 44), flat()] })
+		await click(page, { x: 200, y: 522 })
+		await click(page, { x: 400, y: 302 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['C', 'k'])
+	})
+})

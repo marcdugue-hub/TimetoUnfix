@@ -1,7 +1,9 @@
 //! Shared helpers of the black-box tests: documents, raw input and reading the editor state.
 #![allow(dead_code)]
 
-use board_core::{Document, Editor, Input, KindId, Mods, Settings, Shape, ShapeId};
+use board_core::{
+    Anchor, Connector, Document, Editor, End, Input, KindId, Mods, Route, Settings, Shape, ShapeId,
+};
 
 pub fn shape(id: &str, kind: &str, parent: Option<&str>, b: (f64, f64, f64, f64)) -> Shape {
     Shape {
@@ -26,6 +28,7 @@ pub fn shape(id: &str, kind: &str, parent: Option<&str>, b: (f64, f64, f64, f64)
         dash: None,
         radius: None,
         no_fill: None,
+        connector: None,
         number: None,
         asset: None,
         text_fit: false,
@@ -478,4 +481,89 @@ pub fn turn_by(e: &mut Editor, degrees: f64, m: Mods, escape: bool) {
         mods: m,
         t: 0.0,
     });
+}
+
+// ------------------------------------------------------------------ connectors (change `connectors-model`)
+
+/// A free rectangle of the Shapes group, 160 by 100, at `(x, y)`.
+pub fn rect(id: &str, x: f64, y: f64) -> Shape {
+    shape(id, "shapeRect", None, (x, y, 160.0, 100.0))
+}
+
+/// A free end at a point of the page.
+pub fn at(x: f64, y: f64) -> End {
+    End {
+        x,
+        y,
+        shape: None,
+        anchor: None,
+    }
+}
+
+/// An end attached to `anchor` of the shape `id`. Its point is left for the core to compute.
+pub fn on(id: &str, anchor: Anchor) -> End {
+    End {
+        x: 0.0,
+        y: 0.0,
+        shape: Some(ShapeId::new(id)),
+        anchor: Some(anchor),
+    }
+}
+
+/// A connector between two ends, with no route: the core computes it (design D6). Its box is the
+/// box of the free points it holds.
+pub fn connector(id: &str, from: End, to: End, route: Route) -> Shape {
+    let free: Vec<(f64, f64)> = [&from, &to]
+        .into_iter()
+        .filter(|e| e.shape.is_none())
+        .map(|e| (e.x, e.y))
+        .collect();
+    let min_x = free.iter().map(|p| p.0).fold(f64::INFINITY, f64::min);
+    let min_y = free.iter().map(|p| p.1).fold(f64::INFINITY, f64::min);
+    let max_x = free.iter().map(|p| p.0).fold(f64::NEG_INFINITY, f64::max);
+    let max_y = free.iter().map(|p| p.1).fold(f64::NEG_INFINITY, f64::max);
+    let b = if free.is_empty() {
+        (0.0, 0.0, 0.0, 0.0)
+    } else {
+        (min_x, min_y, max_x - min_x, max_y - min_y)
+    };
+    let mut s = shape(id, "connector", None, b);
+    s.connector = Some(Connector {
+        from,
+        to,
+        route,
+        points: Vec::new(),
+    });
+    s
+}
+
+/// An elbow connector between two ends.
+pub fn elbow(id: &str, from: End, to: End) -> Shape {
+    connector(id, from, to, Route::Elbow)
+}
+
+/// The data of the connector `id`.
+pub fn connector_of(e: &Editor, id: &str) -> Connector {
+    get(e, id)
+        .connector
+        .clone()
+        .unwrap_or_else(|| panic!("{id} holds no connector"))
+}
+
+/// The route of the connector `id`, its points rounded to a thousandth.
+pub fn route_of(e: &Editor, id: &str) -> Vec<(f64, f64)> {
+    connector_of(e, id)
+        .points
+        .iter()
+        .map(|p| (round(p[0]), round(p[1])))
+        .collect()
+}
+
+/// The point of an end, rounded to a thousandth.
+pub fn point_of(end: &End) -> (f64, f64) {
+    (round(end.x), round(end.y))
+}
+
+fn round(v: f64) -> f64 {
+    (v * 1000.0).round() / 1000.0
 }

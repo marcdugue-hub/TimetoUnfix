@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
@@ -8,6 +8,7 @@ import {
 	bar,
 	base,
 	click,
+	connector,
 	copyShortcut,
 	createPage,
 	createShape,
@@ -35,10 +36,12 @@ import {
 	readDocument,
 	readHistory,
 	readShape,
+	rect,
 	redo,
 	release,
 	renamePage,
 	reorderPage,
+	rotateTo,
 	seed,
 	selectedIds,
 	switchPage,
@@ -335,6 +338,39 @@ const STACKING: Session = {
 		await page.keyboard.press('[')
 		await page.keyboard.press('Alt+BracketRight')
 		await page.keyboard.press('Alt+BracketLeft')
+		await undo(page)
+		await redo(page)
+	},
+}
+
+/**
+ * A session with connectors (change `connectors-model`, design D17): two rectangles, a Crew bar and
+ * three connectors (elbow attached at both ends, straight, two free ends); a rectangle dragged,
+ * the other resized, the first turned, the free connector dragged, the Crew bar deleted, undo and
+ * redo.
+ */
+const CONNECTORS: Session = {
+	name: 'connectors',
+	document: {
+		shapes: [
+			rect('A', 100, 100),
+			rect('B', 400, 300),
+			bar('C', undefined, 100, 500, 200, 44),
+			connector('k1', { shape: 'A', anchor: 'right' }, { shape: 'B', anchor: 'left' }),
+			connector('k2', { shape: 'A', anchor: 'bottom' }, { shape: 'C', anchor: 'top' }, 'straight'),
+			connector('k3', { x: 700, y: 100 }, { x: 900, y: 200 }),
+		],
+		settings: { nonOverlap: false, guides: false },
+	} as Document,
+	async play(page) {
+		await drag(page, { x: 180, y: 150 }, { x: 230, y: 150 })
+		await click(page, { x: 480, y: 350 })
+		await drag(page, { x: 560, y: 350 }, { x: 600, y: 350 })
+		await click(page, { x: 230, y: 150 })
+		await rotateTo(page, 'A', 30)
+		await drag(page, { x: 800, y: 100 }, { x: 800, y: 150 })
+		await click(page, { x: 200, y: 522 })
+		await page.keyboard.press('Delete')
 		await undo(page)
 		await redo(page)
 	},
@@ -650,5 +686,32 @@ test.describe('Stacking commands replay identically', () => {
 			'bringForward',
 			'sendBackward',
 		])
+	})
+})
+
+test.describe('A session with connectors replays without a browser', () => {
+	type Joint = { connector?: { points: [number, number][] } }
+
+	test('Replay reproduces a session with connectors', async ({ page }) => {
+		await verify(page, CONNECTORS)
+		const doc = await readDocument(page)
+		const joints = doc.shapes.filter((s) => s.kind === 'connector') as (Shape & Joint)[]
+		// k2 went with the Crew bar it was attached to.
+		expect(joints.map((s) => s.id)).toEqual(['k1', 'k3'])
+		for (const j of joints) expect(j.connector?.points.length ?? 0).toBeGreaterThanOrEqual(2)
+	})
+
+	test('Replay of the connectors needs no browser', async () => {
+		const file = `${DIR}${CONNECTORS.name}.json`
+		expect(existsSync(file), 'the connectors fixture is recorded').toBe(true)
+		const committed = JSON.parse(readFileSync(file, 'utf8'))
+		const log = committed.log as { type: string; key?: string }[]
+		// The Crew bar is deleted by the key, which the log holds as a key press.
+		expect(log.some((e) => e.type === 'keyDown' && e.key === 'Delete')).toBe(true)
+		const joints = (committed.expected.document.shapes as (Shape & Joint)[]).filter(
+			(s) => s.kind === 'connector',
+		)
+		expect(joints).toHaveLength(2)
+		for (const j of joints) expect(j.connector?.points.length ?? 0).toBeGreaterThanOrEqual(2)
 	})
 })

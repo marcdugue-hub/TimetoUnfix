@@ -96,7 +96,17 @@ pub fn plan(
     text_mins: &[TextMin],
 ) -> Option<Plan> {
     let carried = carried(doc, selection);
-    let units = groups::units(doc, selection);
+    // A connector is never the reference, never aligned and never resized: its box is its route,
+    // which follows its ends (connectors-model, design D14).
+    let units: Vec<Unit> = groups::units(doc, selection)
+        .into_iter()
+        .filter(|unit| match unit {
+            Unit::Shape(id) => !doc
+                .find(id)
+                .is_some_and(crate::editor::connectors_edit::is_line),
+            Unit::Group(_) => true,
+        })
+        .collect();
     // The reference is the first unit of the selection that is not a carried member (design D5).
     let reference = units
         .iter()
@@ -256,6 +266,7 @@ mod tests {
             dash: None,
             radius: None,
             no_fill: None,
+            connector: None,
             number: None,
             asset: None,
             text_fit: false,

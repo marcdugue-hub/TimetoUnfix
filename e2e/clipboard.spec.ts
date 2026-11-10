@@ -9,6 +9,7 @@ import {
 	buildTtufx,
 	choosePostItColor,
 	click,
+	connector,
 	copiedFragment,
 	copiedText,
 	copyShortcut,
@@ -48,6 +49,7 @@ import {
 	readHistory,
 	readShape,
 	readShapes,
+	rect,
 	redo,
 	release,
 	rotateTo,
@@ -2573,5 +2575,173 @@ test.describe('A paste on another page is an undo step of that page', () => {
 		expect(await currentPage(page)).toBe('p2')
 		expect(await readShapes(page)).toEqual([])
 		expect(await pageShapes(page, 'page-0')).toEqual(first)
+	})
+})
+
+test.describe('A copied connector keeps the attachments it can', () => {
+	type Ends = {
+		from: { x: number; y: number; shape?: string }
+		to: { x: number; y: number; shape?: string }
+	}
+	const ends = async (page: import('@playwright/test').Page, id: string) =>
+		((await readShape(page, id)) as unknown as { connector: Ends }).connector
+
+	/** Rectangles A at (100, 100) and B at (400, 300) joined by k, the magnet and guides off. */
+	const joined: Document = {
+		shapes: [
+			rect('A', 100, 100),
+			rect('B', 400, 300),
+			connector('k', { shape: 'A', anchor: 'right' }, { shape: 'B', anchor: 'left' }),
+		],
+		settings: { nonOverlap: false, guides: false },
+	} as Document
+
+	const ids = async (page: import('@playwright/test').Page) =>
+		(await readShapes(page)).map((s) => s.id)
+	const added = async (page: import('@playwright/test').Page, before: string[]) =>
+		(await ids(page)).filter((id) => !before.includes(id))
+	const kindOf = async (page: import('@playwright/test').Page, id: string) =>
+		(await readShape(page, id)).kind
+
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+		await seed(page, joined)
+	})
+
+	const selectAllThree = async (page: import('@playwright/test').Page) => {
+		await drag(page, { x: 90, y: 90 }, { x: 570, y: 410 })
+		expect((await selectedIds(page)).sort()).toEqual(['A', 'B', 'k'])
+	}
+
+	test('A duplicate of two joined elements and their connector stays joined', async ({ page }) => {
+		await selectAllThree(page)
+		const before = await ids(page)
+		const original = await readShape(page, 'k')
+		await duplicateShortcut(page)
+		const fresh = await added(page, before)
+		expect(fresh).toHaveLength(3)
+		const k = fresh[2] ?? ''
+		expect(await kindOf(page, k)).toBe('connector')
+		const e = await ends(page, k)
+		expect([e.from.shape, e.to.shape]).toEqual([fresh[0], fresh[1]])
+		expect([e.from.x, e.from.y]).toEqual([284, 174])
+		expect([e.to.x, e.to.y]).toEqual([424, 374])
+		expect(await readShape(page, 'k')).toEqual(original)
+	})
+
+	test('A connector duplicated alone has free ends', async ({ page }) => {
+		await click(page, { x: 330, y: 250 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		const before = await ids(page)
+		await duplicateShortcut(page)
+		const fresh = await added(page, before)
+		expect(fresh).toHaveLength(1)
+		const e = await ends(page, fresh[0] ?? '')
+		expect(e.from).toEqual({ x: 284, y: 174 })
+		expect(e.to).toEqual({ x: 424, y: 374 })
+	})
+
+	test('A copy of a connector with one of its elements keeps that end', async ({ page }) => {
+		await click(page, { x: 180, y: 150 })
+		await click(page, { x: 330, y: 250 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['A', 'k'])
+		await copyShortcut(page)
+		const before = await ids(page)
+		await hover(page, { x: 900, y: 700 })
+		await pasteShortcut(page)
+		const fresh = await added(page, before)
+		expect(fresh).toHaveLength(2)
+		const [a, k] = [fresh[0] ?? '', fresh[1] ?? '']
+		const pasted = await readShape(page, a)
+		const [dx, dy] = [pasted.x - 100, pasted.y - 100]
+		const e = await ends(page, k)
+		expect(e.from).toMatchObject({ shape: a, x: 260 + dx, y: 150 + dy })
+		expect(e.to).toEqual({ x: 400 + dx, y: 350 + dy })
+	})
+
+	test('Copying joined shapes copies no connector', async ({ page }) => {
+		await click(page, { x: 180, y: 150 })
+		await click(page, { x: 480, y: 350 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['A', 'B'])
+		await copyShortcut(page)
+		const before = await ids(page)
+		await hover(page, { x: 900, y: 700 })
+		await pasteShortcut(page)
+		const fresh = await added(page, before)
+		expect(fresh).toHaveLength(2)
+		for (const id of fresh) expect(await kindOf(page, id)).toBe('shapeRect')
+	})
+
+	test('A copy pasted on another page keeps its attachments', async ({ page }) => {
+		await seed(page, {
+			...paged(joined.shapes, [{ id: 'page-5', name: 'Page 2', shapes: [] }]),
+			settings: { nonOverlap: false, guides: false },
+		} as Document)
+		await selectAllThree(page)
+		await copyShortcut(page)
+		const first = await readShapes(page)
+		await switchPage(page, 'page-5')
+		await hover(page, { x: 600, y: 400 })
+		await pasteShortcut(page)
+		const fresh = await ids(page)
+		expect(fresh).toHaveLength(3)
+		for (const id of fresh) expect(['A', 'B', 'k']).not.toContain(id)
+		const e = await ends(page, fresh[2] ?? '')
+		expect([e.from.shape, e.to.shape]).toEqual([fresh[0], fresh[1]])
+		expect(await pageShapes(page, 'page-0')).toEqual(first)
+	})
+
+	test('A cut deletes the connectors of the cut shapes', async ({ page }) => {
+		await click(page, { x: 180, y: 150 })
+		expect(await selectedIds(page)).toEqual(['A'])
+		const history = await readHistory(page)
+		await cutShortcut(page)
+		expect(await ids(page)).toEqual(['B'])
+		expect((await readHistory(page)).undo).toBe(history.undo + 1)
+		await hover(page, { x: 900, y: 700 })
+		await pasteShortcut(page)
+		const fresh = await added(page, ['B'])
+		expect(fresh).toHaveLength(1)
+		expect(await kindOf(page, fresh[0] ?? '')).toBe('shapeRect')
+	})
+
+	test('An Alt drag of joined elements keeps them joined', async ({ page }) => {
+		await selectAllThree(page)
+		const originals = await Promise.all(['A', 'B', 'k'].map((id) => readShape(page, id)))
+		const before = await ids(page)
+		await page.keyboard.down('Alt')
+		await drag(page, { x: 180, y: 150 }, { x: 380, y: 150 })
+		await page.keyboard.up('Alt')
+		const fresh = await added(page, before)
+		expect(fresh).toHaveLength(3)
+		const e = await ends(page, fresh[2] ?? '')
+		expect([e.from.shape, e.to.shape]).toEqual([fresh[0], fresh[1]])
+		expect(await Promise.all(['A', 'B', 'k'].map((id) => readShape(page, id)))).toEqual(originals)
+		await undo(page)
+		expect(await ids(page)).toEqual(before)
+	})
+
+	test('An end that names no copied shape is pasted free', async ({ page }) => {
+		await seed(page, { shapes: [] })
+		const k = {
+			...connector('c0', { x: 300, y: 300 }, { x: 500, y: 400 }),
+			x: 300,
+			y: 300,
+			w: 200,
+			h: 100,
+		}
+		k.connector.to = { x: 500, y: 400, shape: 'c9', anchor: 'left' }
+		await hover(page, { x: 600, y: 600 })
+		await pasteText(page, copyTextOf([k as Shape]))
+		const fresh = await ids(page)
+		expect(fresh).toHaveLength(1)
+		const e = await ends(page, fresh[0] ?? '')
+		const pasted = await readShape(page, fresh[0] ?? '')
+		expect(e.to.shape).toBeUndefined()
+		// The end keeps its point, moved by the offset of the paste with the start.
+		expect(e.to.x - e.from.x).toBe(200)
+		expect(e.to.y - e.from.y).toBe(100)
+		expect([pasted.x, pasted.y]).toEqual([e.from.x, e.from.y])
+		expect(await fileAlert(page)).toBeNull()
 	})
 })

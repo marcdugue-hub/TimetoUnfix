@@ -83,6 +83,7 @@ impl Editor {
             dash: None,
             radius: None,
             no_fill: None,
+            connector: None,
             text_fit: false,
             group: None,
             number: None,

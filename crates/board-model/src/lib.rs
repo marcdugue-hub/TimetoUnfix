@@ -370,6 +370,144 @@ pub struct Shape {
     )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub no_fill: Option<bool>,
+    /// The ends and the route of a connector (connectors-model, design D3), written only on a
+    /// connector, so that a document with no connector is written exactly as before and the
+    /// format version stays 1. A field that cannot be read is ignored (`connector`): the core
+    /// gives such a connector two free ends at the corners of its box.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "connector"
+    )]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub connector: Option<Connector>,
+}
+
+/// An anchor of a connectable shape: the middle of a side of its box, turned with the shape
+/// (connectors-model, design D3 and D4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub enum Anchor {
+    Top,
+    Right,
+    Bottom,
+    Left,
+}
+
+/// The route of a connector (connectors-model, design D3 and D5): orthogonal segments, the
+/// default, or one straight segment.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub enum Route {
+    #[default]
+    Elbow,
+    Straight,
+}
+
+/// An end of a connector (connectors-model, design D3): the point where it lies, always written,
+/// and for an attached end the shape and the anchor it is attached to. An end is attached when it
+/// holds both; anything else is a free end at its point. The core keeps the point of an attached
+/// end on its anchor, so that it is the last position of the end when the attachment is lost.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct End {
+    pub x: f64,
+    pub y: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub shape: Option<ShapeId>,
+    /// A word that is not one of the four anchors reads as none (`anchor`).
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "anchor"
+    )]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub anchor: Option<Anchor>,
+}
+
+impl End {
+    /// The shape and the anchor of an attached end, or `None` for a free end.
+    pub fn attachment(&self) -> Option<(&ShapeId, Anchor)> {
+        Some((self.shape.as_ref()?, self.anchor?))
+    }
+}
+
+/// The data of a connector (connectors-model, design D3): its two ends, its route kind and the
+/// points of its route as last computed, written in the file and never trusted on reading.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct Connector {
+    pub from: End,
+    pub to: End,
+    /// Always written; missing or not one of the two words reads as `elbow` (`route`).
+    #[serde(default, deserialize_with = "route")]
+    pub route: Route,
+    #[serde(default)]
+    pub points: Vec<[f64; 2]>,
+}
+
+impl Connector {
+    /// The two ends, start first.
+    pub fn ends(&self) -> [&End; 2] {
+        [&self.from, &self.to]
+    }
+}
+
+/// A route kind, or `Elbow` for a value that is not one (connectors-model, design D3).
+fn route<'de, D>(deserializer: D) -> Result<Route, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Lenient {
+        Known(Route),
+        Other(serde::de::IgnoredAny),
+    }
+    Ok(match Lenient::deserialize(deserializer)? {
+        Lenient::Known(value) => value,
+        Lenient::Other(_) => Route::default(),
+    })
+}
+
+/// An anchor, or `None` for a value that is not one (connectors-model, design D3).
+fn anchor<'de, D>(deserializer: D) -> Result<Option<Anchor>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Lenient {
+        Known(Anchor),
+        Other(serde::de::IgnoredAny),
+    }
+    Ok(match Option::<Lenient>::deserialize(deserializer)? {
+        Some(Lenient::Known(value)) => Some(value),
+        _ => None,
+    })
+}
+
+/// The connector field of a shape, or `None` when it cannot be read (connectors-model, design D3
+/// and D11): the file is not refused for it.
+fn connector<'de, D>(deserializer: D) -> Result<Option<Connector>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Lenient {
+        Known(Connector),
+        Other(serde::de::IgnoredAny),
+    }
+    Ok(match Option::<Lenient>::deserialize(deserializer)? {
+        Some(Lenient::Known(value)) => Some(value),
+        _ => None,
+    })
 }
 
 /// The dash style of the outline of a free shape (spec `shapes`, shapes-core design D4).
@@ -788,6 +926,23 @@ impl Document {
         if !current.shapes.is_empty() || !current.groups.is_empty() {
             return Err("the entry of the current page holds content".to_owned());
         }
+        // An attached end names a connectable shape of the page that holds its connector
+        // (connectors-model, design D3 and D11).
+        let current = self.shapes.as_slice();
+        let parked = self.pages.iter().map(|p| p.shapes.as_slice());
+        for shapes in std::iter::once(current).chain(parked) {
+            for c in shapes.iter().filter_map(|s| s.connector.as_ref()) {
+                for (id, _) in c.ends().into_iter().filter_map(End::attachment) {
+                    let target = shapes.iter().find(|s| &s.id == id);
+                    if !target.is_some_and(|t| definition(&t.kind).is_some_and(|d| d.connectable)) {
+                        return Err(format!(
+                            "a connector end names {}, no connectable shape of its page",
+                            id.0
+                        ));
+                    }
+                }
+            }
+        }
         let mut seen = std::collections::BTreeSet::new();
         let ids = self
             .all_shapes()
@@ -839,6 +994,7 @@ mod tests {
             dash: None,
             radius: None,
             no_fill: None,
+            connector: None,
             number: None,
             asset: None,
             text_fit: false,
@@ -902,6 +1058,93 @@ mod tests {
             assert!(text.contains(field), "{field}: {text}");
         }
         assert_eq!(serde_json::from_str::<Shape>(&text).unwrap(), shape);
+    }
+
+    // Spec `document-file`, "A connector travels in the file" (connectors-model, design D3).
+
+    fn a_connector() -> Shape {
+        let mut s = shape("connector-3", "connector", None);
+        s.connector = Some(Connector {
+            from: End {
+                x: 260.0,
+                y: 150.0,
+                shape: Some(ShapeId::new("shape-1")),
+                anchor: Some(Anchor::Right),
+            },
+            to: End {
+                x: 500.0,
+                y: 400.0,
+                shape: None,
+                anchor: None,
+            },
+            route: Route::Elbow,
+            points: vec![[260.0, 150.0], [500.0, 150.0], [500.0, 400.0]],
+        });
+        s
+    }
+
+    #[test]
+    fn a_shape_that_is_not_a_connector_writes_no_connector_field() {
+        let value = serde_json::to_value(free_rect()).unwrap();
+        assert!(value.get("connector").is_none(), "{value}");
+    }
+
+    #[test]
+    fn a_connector_reads_back_as_written() {
+        let shape = a_connector();
+        let text = serde_json::to_string(&shape).unwrap();
+        for field in [
+            r#""route":"elbow""#,
+            r#""anchor":"right""#,
+            r#""shape":"shape-1""#,
+            r#""points":[[260.0,150.0],[500.0,150.0],[500.0,400.0]]"#,
+        ] {
+            assert!(text.contains(field), "{field}: {text}");
+        }
+        assert_eq!(serde_json::from_str::<Shape>(&text).unwrap(), shape);
+    }
+
+    #[test]
+    fn an_unknown_route_reads_as_elbow() {
+        for route in [r#","route":"curved""#, r#","route":7"#, ""] {
+            let json = format!(
+                r#"{{"id":"c","kind":"connector","x":0,"y":0,"w":10,"h":10,"connector":{{"from":{{"x":0,"y":0}},"to":{{"x":10,"y":10}}{route}}}}}"#
+            );
+            let read: Result<Shape, _> = serde_json::from_str(&json);
+            let read = read.unwrap_or_else(|e| panic!("{route}: the connector reads: {e}"));
+            let connector = read.connector.expect("a connector field");
+            assert_eq!(connector.route, Route::Elbow, "{route}");
+            assert!(connector.points.is_empty());
+        }
+        let read: Shape = serde_json::from_str(
+            r#"{"id":"c","kind":"connector","x":0,"y":0,"w":10,"h":10,"connector":{"from":{"x":0,"y":0},"to":{"x":10,"y":10},"route":"straight","points":[]}}"#,
+        )
+        .unwrap();
+        assert_eq!(read.connector.unwrap().route, Route::Straight);
+    }
+
+    #[test]
+    fn an_unknown_anchor_reads_as_none() {
+        let read: Result<Shape, _> = serde_json::from_str(
+            r#"{"id":"c","kind":"connector","x":0,"y":0,"w":10,"h":10,"connector":{"from":{"x":3,"y":4,"shape":"r","anchor":"middle"},"to":{"x":10,"y":10,"shape":"r","anchor":"bottom"},"route":"elbow","points":[]}}"#,
+        );
+        let connector = read.expect("the connector reads").connector.unwrap();
+        assert_eq!(connector.from.anchor, None);
+        assert_eq!(connector.from.shape, Some(ShapeId::new("r")));
+        assert_eq!((connector.from.x, connector.from.y), (3.0, 4.0));
+        assert_eq!(connector.to.anchor, Some(Anchor::Bottom));
+    }
+
+    #[test]
+    fn a_free_end_writes_no_shape_and_no_anchor() {
+        let value = serde_json::to_value(a_connector()).unwrap();
+        let to = &value["connector"]["to"];
+        assert!(to.get("shape").is_none(), "{to}");
+        assert!(to.get("anchor").is_none(), "{to}");
+        assert_eq!(
+            (to["x"].as_f64(), to["y"].as_f64()),
+            (Some(500.0), Some(400.0))
+        );
     }
 
     #[test]

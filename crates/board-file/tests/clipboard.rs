@@ -3,7 +3,9 @@
 //! of this application is refused as a whole.
 
 use board_file::clipboard;
-use board_model::{Avatar, Fragment, Group, GroupId, KindId, Shape, ShapeId};
+use board_model::{
+    Anchor, Avatar, Connector, End, Fragment, Group, GroupId, KindId, Route, Shape, ShapeId,
+};
 use serde_json::{Value, json};
 
 fn shape(id: &str, kind: &str, parent: Option<&str>, x: f64, y: f64) -> Shape {
@@ -29,6 +31,7 @@ fn shape(id: &str, kind: &str, parent: Option<&str>, x: f64, y: f64) -> Shape {
         dash: None,
         radius: None,
         no_fill: None,
+        connector: None,
         number: None,
         asset: None,
         text_fit: false,
@@ -361,4 +364,36 @@ fn a_shape_with_the_default_copies_as_the_default() {
     assert!(!text.contains("verticalAlign"), "{text}");
     let back = clipboard::read(&text).expect("a valid copy");
     assert!(back.shapes.iter().all(|s| s.vertical_align.is_none()));
+}
+
+/// Spec `clipboard`, "A copied connector keeps the attachments it can": an end names its shape by
+/// the id local to the copy; an end that names a shape the copy does not hold is read as a free
+/// end at its point, and the copy is not refused for it.
+#[test]
+fn a_copied_connector_names_its_ends_by_local_ids() {
+    let end = |x: f64, y: f64, shape: Option<&str>| End {
+        x,
+        y,
+        shape: shape.map(ShapeId::new),
+        anchor: shape.map(|_| Anchor::Right),
+    };
+    let mut k = shape("c1", "connector", None, 260.0, 150.0);
+    k.connector = Some(Connector {
+        from: end(260.0, 150.0, Some("c0")),
+        to: end(500.0, 400.0, Some("c9")),
+        route: Route::Elbow,
+        points: vec![[260.0, 150.0], [500.0, 150.0], [500.0, 400.0]],
+    });
+    let fragment = Fragment {
+        shapes: vec![shape("c0", "shapeRect", None, 100.0, 100.0), k],
+        groups: Vec::new(),
+    };
+    let text = clipboard::write(&fragment);
+    assert!(text.contains(r#""shape":"c0""#), "{text}");
+    let back = clipboard::read(&text).expect("a valid copy");
+    let c = back.shapes[1].connector.clone().expect("a connector");
+    assert_eq!(c.from.shape, Some(ShapeId::new("c0")));
+    assert_eq!(c.from.anchor, Some(Anchor::Right));
+    assert_eq!((c.to.shape.clone(), c.to.anchor), (None, None));
+    assert_eq!((c.to.x, c.to.y), (500.0, 400.0));
 }

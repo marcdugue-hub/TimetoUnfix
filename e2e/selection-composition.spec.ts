@@ -7,6 +7,7 @@ import {
 	base,
 	chooseLanguage,
 	click,
+	connector,
 	dragRect,
 	drawLasso,
 	editingId,
@@ -21,7 +22,9 @@ import {
 	pressEscape,
 	readCamera,
 	readHistory,
+	readRoute,
 	readShape,
+	rect,
 	redo,
 	release,
 	screenBox,
@@ -1039,5 +1042,78 @@ test.describe('The selection and the composition commands work on the current pa
 		await switchPage(page, 'page-0')
 		await expect(palette(page)).toBeVisible()
 		expect(await selectedIds(page)).toEqual(['a1', 'a2'])
+	})
+})
+
+test.describe('The composition commands leave the connectors aside', () => {
+	const command = (page: Page, name: string) => palette(page).getByTestId(`compose-${name}`).click()
+
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	test('A connector is never the reference', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				connector('k', { x: 300, y: 300 }, { x: 500, y: 300 }),
+				bar('A', undefined, 100, 500, 200, 44),
+				bar('B', undefined, 400, 600, 200, 44),
+			],
+			settings: { nonOverlap: false },
+		} as Document)
+		await click(page, { x: 400, y: 302 })
+		await click(page, { x: 200, y: 522 }, { shift: true })
+		await click(page, { x: 500, y: 622 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['k', 'A', 'B'])
+		await command(page, 'alignLeft')
+		expect((await readShape(page, 'B')).x).toBe(100)
+		expect((await readShape(page, 'A')).x).toBe(100)
+		expect((await readShape(page, 'A')).y).toBe(500)
+		expect(await readRoute(page, 'k')).toEqual([
+			{ x: 300, y: 300 },
+			{ x: 500, y: 300 },
+		])
+	})
+
+	test('An aligned element takes its connector along', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				rect('A', 100, 100),
+				rect('B', 400, 300),
+				connector('k', { shape: 'A', anchor: 'right' }, { shape: 'B', anchor: 'left' }),
+			],
+			settings: { nonOverlap: false },
+		} as Document)
+		const route = await readRoute(page, 'k')
+		await click(page, { x: 180, y: 150 })
+		await click(page, { x: 480, y: 350 }, { shift: true })
+		await command(page, 'alignTop')
+		expect((await readShape(page, 'B')).y).toBe(100)
+		const k = (await readShape(page, 'k')) as unknown as {
+			connector: { to: { x: number; y: number } }
+		}
+		expect(k.connector.to).toMatchObject({ x: 400, y: 150 })
+		await undo(page)
+		expect((await readShape(page, 'B')).y).toBe(300)
+		expect(await readRoute(page, 'k')).toEqual(route)
+	})
+
+	test('Same width does not resize a connector', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				bar('A', undefined, 100, 500, 300, 44),
+				connector('k', { x: 300, y: 300 }, { x: 500, y: 400 }),
+				bar('B', undefined, 500, 600, 200, 44),
+			],
+			settings: { nonOverlap: false },
+		} as Document)
+		const before = await readShape(page, 'k')
+		await click(page, { x: 250, y: 522 })
+		await click(page, { x: 400, y: 302 }, { shift: true })
+		await click(page, { x: 600, y: 622 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['A', 'k', 'B'])
+		await command(page, 'sameWidth')
+		expect((await readShape(page, 'B')).w).toBe(300)
+		expect(await readShape(page, 'k')).toEqual(before)
 	})
 })

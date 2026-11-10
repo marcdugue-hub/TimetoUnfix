@@ -1,0 +1,1187 @@
+{
+  "name": "connectors",
+  "document": {
+    "shapes": [
+      {
+        "id": "A",
+        "kind": "shapeRect",
+        "x": 100,
+        "y": 100,
+        "w": 160,
+        "h": 100
+      },
+      {
+        "id": "B",
+        "kind": "shapeRect",
+        "x": 400,
+        "y": 300,
+        "w": 160,
+        "h": 100
+      },
+      {
+        "id": "C",
+        "kind": "crewBar",
+        "x": 100,
+        "y": 500,
+        "w": 200,
+        "h": 44
+      },
+      {
+        "id": "k1",
+        "kind": "connector",
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "connector": {
+          "from": {
+            "x": 0,
+            "y": 0,
+            "shape": "A",
+            "anchor": "right"
+          },
+          "to": {
+            "x": 0,
+            "y": 0,
+            "shape": "B",
+            "anchor": "left"
+          },
+          "route": "elbow",
+          "points": []
+        }
+      },
+      {
+        "id": "k2",
+        "kind": "connector",
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "connector": {
+          "from": {
+            "x": 0,
+            "y": 0,
+            "shape": "A",
+            "anchor": "bottom"
+          },
+          "to": {
+            "x": 0,
+            "y": 0,
+            "shape": "C",
+            "anchor": "top"
+          },
+          "route": "straight",
+          "points": []
+        }
+      },
+      {
+        "id": "k3",
+        "kind": "connector",
+        "x": 700,
+        "y": 100,
+        "w": 200,
+        "h": 100,
+        "connector": {
+          "from": {
+            "x": 700,
+            "y": 100
+          },
+          "to": {
+            "x": 900,
+            "y": 200
+          },
+          "route": "elbow",
+          "points": []
+        }
+      }
+    ],
+    "settings": {
+      "nonOverlap": false,
+      "guides": false
+    }
+  },
+  "log": [
+    {
+      "type": "pointerDown",
+      "x": 180,
+      "y": 150,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 517.7999999821186
+    },
+    {
+      "type": "pointerMove",
+      "x": 184.16665649414062,
+      "y": 150,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 569.5999999940395
+    },
+    {
+      "type": "pointerMove",
+      "x": 188.33334350585938,
+      "y": 150,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 589.2999999821186
+    },
+    {
+      "type": "pointerMove",
+      "x": 192.5,
+      "y": 150,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 604
+    },
+    {
+      "type": "pointerMove",
+      "x": 196.66665649414062,
+      "y": 150,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 619.5
+    },
+    {
+      "type": "pointerMove",
+      "x": 200.83334350585938,
+      "y": 150,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 638.8999999761581
+    },
+    {
+      "type": "pointerMove",
+      "x": 205,
+      "y": 150,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 656.1999999880791
+    },
+    {
+      "type": "pointerMove",
+      "x": 209.16665649414062,
+      "y": 150,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 667.5
+    },
+    {
+      "type": "pointerMove",
+      "x": 213.33334350585938,
+      "y": 150,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 680.6999999880791
+    },
+    {
+      "type": "pointerMove",
+      "x": 217.5,
+      "y": 150,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 697.5
+    },
+    {
+      "type": "pointerMove",
+      "x": 221.66665649414062,
+      "y": 150,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 713.5
+    },
+    {
+      "type": "pointerMove",
+      "x": 225.83334350585938,
+      "y": 150,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 729.7999999821186
+    },
+    {
+      "type": "pointerMove",
+      "x": 230,
+      "y": 150,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 747.3999999761581
+    },
+    {
+      "type": "pointerUp",
+      "x": 230,
+      "y": 150,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 767.3999999761581
+    },
+    {
+      "type": "pointerDown",
+      "x": 480,
+      "y": 350,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 780.7999999821186
+    },
+    {
+      "type": "pointerUp",
+      "x": 480,
+      "y": 350,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 780.7999999821186
+    },
+    {
+      "type": "pointerDown",
+      "x": 560,
+      "y": 350,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 811.0999999940395
+    },
+    {
+      "type": "pointerMove",
+      "x": 563.3333129882812,
+      "y": 350,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 818.1999999880791
+    },
+    {
+      "type": "pointerMove",
+      "x": 566.6666870117188,
+      "y": 350,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 831.0999999940395
+    },
+    {
+      "type": "pointerMove",
+      "x": 570,
+      "y": 350,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 847.6999999880791
+    },
+    {
+      "type": "pointerMove",
+      "x": 573.3333129882812,
+      "y": 350,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 864.0999999940395
+    },
+    {
+      "type": "pointerMove",
+      "x": 576.6666870117188,
+      "y": 350,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 880.6999999880791
+    },
+    {
+      "type": "pointerMove",
+      "x": 580,
+      "y": 350,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 897.8999999761581
+    },
+    {
+      "type": "pointerMove",
+      "x": 583.3333129882812,
+      "y": 350,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 913.0999999940395
+    },
+    {
+      "type": "pointerMove",
+      "x": 586.6666870117188,
+      "y": 350,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 929.5999999940395
+    },
+    {
+      "type": "pointerMove",
+      "x": 590,
+      "y": 350,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 949
+    },
+    {
+      "type": "pointerMove",
+      "x": 593.3333129882812,
+      "y": 350,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 964.1999999880791
+    },
+    {
+      "type": "pointerMove",
+      "x": 596.6666870117188,
+      "y": 350,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 981
+    },
+    {
+      "type": "pointerMove",
+      "x": 600,
+      "y": 350,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 997.5999999940395
+    },
+    {
+      "type": "pointerUp",
+      "x": 600,
+      "y": 350,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1025.5999999940395
+    },
+    {
+      "type": "pointerDown",
+      "x": 230,
+      "y": 150,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1051.8999999761581
+    },
+    {
+      "type": "pointerUp",
+      "x": 230,
+      "y": 150,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1051.8999999761581
+    },
+    {
+      "type": "pointerDown",
+      "x": 141.51470947265625,
+      "y": 208.4852752685547,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1133.8999999761581
+    },
+    {
+      "type": "pointerMove",
+      "x": 140.06573486328125,
+      "y": 204.1454315185547,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1150.8999999761581
+    },
+    {
+      "type": "pointerMove",
+      "x": 138.61672973632812,
+      "y": 199.8055877685547,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1175.0999999940395
+    },
+    {
+      "type": "pointerMove",
+      "x": 137.16775512695312,
+      "y": 195.46572875976562,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1190.8999999761581
+    },
+    {
+      "type": "pointerMove",
+      "x": 135.71875,
+      "y": 191.12588500976562,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1206.7999999821186
+    },
+    {
+      "type": "pointerMove",
+      "x": 134.269775390625,
+      "y": 186.78604125976562,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1220.199999988079
+    },
+    {
+      "type": "pointerMove",
+      "x": 132.82080078125,
+      "y": 182.44619750976562,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1231.3999999761581
+    },
+    {
+      "type": "pointerMove",
+      "x": 131.37179565429688,
+      "y": 178.10633850097656,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1248.2999999821186
+    },
+    {
+      "type": "pointerMove",
+      "x": 129.92282104492188,
+      "y": 173.76649475097656,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1264.7999999821186
+    },
+    {
+      "type": "pointerMove",
+      "x": 128.47381591796875,
+      "y": 169.42665100097656,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1281.5999999940395
+    },
+    {
+      "type": "pointerMove",
+      "x": 127.02484130859375,
+      "y": 165.0867919921875,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1296.3999999761581
+    },
+    {
+      "type": "pointerMove",
+      "x": 125.57585144042969,
+      "y": 160.7469482421875,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1314.8999999761581
+    },
+    {
+      "type": "pointerMove",
+      "x": 124.12686157226562,
+      "y": 156.4071044921875,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1331.8999999761581
+    },
+    {
+      "type": "pointerUp",
+      "x": 124.12686157226562,
+      "y": 156.4071044921875,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1354.199999988079
+    },
+    {
+      "type": "pointerDown",
+      "x": 800,
+      "y": 100,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1380.5
+    },
+    {
+      "type": "pointerMove",
+      "x": 800,
+      "y": 104.16666412353516,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1389.3999999761581
+    },
+    {
+      "type": "pointerMove",
+      "x": 800,
+      "y": 108.33333587646484,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1398.0999999940395
+    },
+    {
+      "type": "pointerMove",
+      "x": 800,
+      "y": 112.5,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1416.5999999940395
+    },
+    {
+      "type": "pointerMove",
+      "x": 800,
+      "y": 116.66666412353516,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1431.8999999761581
+    },
+    {
+      "type": "pointerMove",
+      "x": 800,
+      "y": 120.83333587646484,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1447.7999999821186
+    },
+    {
+      "type": "pointerMove",
+      "x": 800,
+      "y": 125,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1466.2999999821186
+    },
+    {
+      "type": "pointerMove",
+      "x": 800,
+      "y": 129.1666717529297,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1482.199999988079
+    },
+    {
+      "type": "pointerMove",
+      "x": 800,
+      "y": 133.3333282470703,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1497.8999999761581
+    },
+    {
+      "type": "pointerMove",
+      "x": 800,
+      "y": 137.5,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1515.0999999940395
+    },
+    {
+      "type": "pointerMove",
+      "x": 800,
+      "y": 141.6666717529297,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1531.5999999940395
+    },
+    {
+      "type": "pointerMove",
+      "x": 800,
+      "y": 145.8333282470703,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1546.199999988079
+    },
+    {
+      "type": "pointerMove",
+      "x": 800,
+      "y": 150,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1563.3999999761581
+    },
+    {
+      "type": "pointerUp",
+      "x": 800,
+      "y": 150,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1585.5999999940395
+    },
+    {
+      "type": "pointerDown",
+      "x": 200,
+      "y": 522,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1596.3999999761581
+    },
+    {
+      "type": "pointerUp",
+      "x": 200,
+      "y": 522,
+      "button": 0,
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1596.3999999761581
+    },
+    {
+      "type": "keyDown",
+      "key": "Delete",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1611
+    },
+    {
+      "type": "keyUp",
+      "key": "Delete",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1616.5
+    },
+    {
+      "type": "keyDown",
+      "key": "Meta",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1632.3999999761581
+    },
+    {
+      "type": "keyDown",
+      "key": "z",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1635.7999999821186
+    },
+    {
+      "type": "keyUp",
+      "key": "z",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1640.0999999940395
+    },
+    {
+      "type": "keyUp",
+      "key": "Meta",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1644.0999999940395
+    },
+    {
+      "type": "keyDown",
+      "key": "Meta",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1656.199999988079
+    },
+    {
+      "type": "keyDown",
+      "key": "Shift",
+      "mods": {
+        "shift": true,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1659.5999999940395
+    },
+    {
+      "type": "keyDown",
+      "key": "z",
+      "mods": {
+        "shift": true,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1662.5
+    },
+    {
+      "type": "keyUp",
+      "key": "z",
+      "mods": {
+        "shift": true,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1666.0999999940395
+    },
+    {
+      "type": "keyUp",
+      "key": "Shift",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": true,
+        "accel": true
+      },
+      "t": 1669.8999999761581
+    },
+    {
+      "type": "keyUp",
+      "key": "Meta",
+      "mods": {
+        "shift": false,
+        "alt": false,
+        "ctrl": false,
+        "meta": false,
+        "accel": false
+      },
+      "t": 1673.3999999761581
+    }
+  ],
+  "expected": {
+    "document": {
+      "shapes": [
+        {
+          "id": "A",
+          "kind": "shapeRect",
+          "x": 185.71795503650517,
+          "y": 66.69873654108827,
+          "w": 160,
+          "h": 100,
+          "angle": 29.999991291765667
+        },
+        {
+          "id": "B",
+          "kind": "shapeRect",
+          "x": 400,
+          "y": 300,
+          "w": 200,
+          "h": 100
+        },
+        {
+          "id": "k1",
+          "kind": "connector",
+          "x": 299.28203838224874,
+          "y": 189.99998947000626,
+          "w": 100.71796161775126,
+          "h": 160.00001052999374,
+          "connector": {
+            "from": {
+              "x": 299.28203838224874,
+              "y": 189.99998947000626,
+              "shape": "A",
+              "anchor": "right"
+            },
+            "to": {
+              "x": 400,
+              "y": 350,
+              "shape": "B",
+              "anchor": "left"
+            },
+            "route": "elbow",
+            "points": [
+              [
+                299.28203838224874,
+                189.99998947000626
+              ],
+              [
+                362.1410159005013,
+                189.99998947000626
+              ],
+              [
+                362.1410159005013,
+                350
+              ],
+              [
+                400,
+                350
+              ]
+            ]
+          }
+        },
+        {
+          "id": "k3",
+          "kind": "connector",
+          "x": 700,
+          "y": 150,
+          "w": 200,
+          "h": 100,
+          "connector": {
+            "from": {
+              "x": 700,
+              "y": 150
+            },
+            "to": {
+              "x": 900,
+              "y": 250
+            },
+            "route": "elbow",
+            "points": [
+              [
+                700,
+                150
+              ],
+              [
+                900,
+                150
+              ],
+              [
+                900,
+                250
+              ]
+            ]
+          }
+        }
+      ],
+      "settings": {
+        "nonOverlap": false,
+        "memberNonOverlap": true,
+        "scaleMembers": true,
+        "shadows": true,
+        "grid": false,
+        "snap": false,
+        "guides": false
+      },
+      "nextId": 0,
+      "assets": []
+    },
+    "history": {
+      "undo": 5,
+      "redo": 0
+    },
+    "selection": [],
+    "camera": {
+      "x": 0,
+      "y": 0,
+      "zoom": 1
+    }
+  }
+}

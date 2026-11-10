@@ -3,6 +3,7 @@ import {
 	allPagesCheckbox,
 	backgroundToggle,
 	bar,
+	rect as box160,
 	buildTtufx,
 	chooseLanguage,
 	click,
@@ -20,6 +21,7 @@ import {
 	exportSize,
 	formatOption,
 	gridToggleOfExport,
+	connector as joint,
 	labelGaps,
 	NO_SHADOWS,
 	openEditor,
@@ -764,5 +766,102 @@ test.describe('Every style of a free shape is exported as drawn', () => {
 		const [body] = await svgQuery(page, svg, '[data-shape-id="D"] [data-part="body"]')
 		expect(body?.attrs.stroke).toBe('#0470a5')
 		expect(body?.attrs.fill).toBe('#ffe2df')
+	})
+})
+
+test.describe('The connectors are in the file', () => {
+	const viewBox = (svg: string) =>
+		(/viewBox="([^"]+)"/.exec(svg)?.[1] ?? '').trim().split(/\s+/).map(Number)
+
+	test('A connector is in the SVG at its stack position', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				bar('C1', undefined, 100, 100, 200, 44),
+				bar('C2', undefined, 600, 100, 200, 44),
+				joint('k', { shape: 'C1', anchor: 'right' }, { shape: 'C2', anchor: 'left' }),
+				postIt('P', 900, 300),
+			],
+			settings: NO_SHADOWS,
+		})
+		const svg = svgText(await exportAs(page, { format: 'svg' }))
+		const groups = await svgQuery(page, svg, '[data-shape-id]')
+		expect(groups.map((g) => g.attrs['data-shape-id'])).toEqual(['C1', 'C2', 'k', 'P'])
+		const [line] = await svgQuery(page, svg, '[data-shape-id="k"] [data-part="line"]')
+		expect(line?.tag).toBe('path')
+		expect(line?.attrs.stroke).toBe('#000000')
+		expect(line?.attrs['stroke-width']).toBe('2')
+		expect(line?.attrs.d).toBe('M 0 0 L 300 0')
+	})
+
+	test('A connector casts no shadow in the file', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				box160('A', 100, 100),
+				box160('B', 400, 300),
+				joint('k', { shape: 'A', anchor: 'right' }, { shape: 'B', anchor: 'left' }),
+			],
+		})
+		const svg = svgText(await exportAs(page, { format: 'svg' }))
+		for (const id of ['A', 'B']) {
+			const bodies = await svgQuery(
+				page,
+				svg,
+				`[data-shape-id="${id}"] [data-part="surface"][filter]`,
+			)
+			expect(bodies, id).toHaveLength(1)
+		}
+		expect(await svgQuery(page, svg, '[data-shape-id="k"] [filter]')).toHaveLength(0)
+		expect(await svgQuery(page, svg, '[data-shape-id="k"][filter]')).toHaveLength(0)
+	})
+
+	test('The view box holds the route of a connector', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				box160('A', 100, 100),
+				box160('B', 400, 300),
+				joint('k', { shape: 'A', anchor: 'right' }, { shape: 'B', anchor: 'right' }),
+			],
+			settings: NO_SHADOWS,
+		})
+		const [vx, , vw] = viewBox(svgText(await exportAs(page, { format: 'svg' }))) as [
+			number,
+			number,
+			number,
+			number,
+		]
+		// The U turns at x = 580; the outer edge of its line, 2 wide, is at 581.
+		expect(vx + vw).toBeGreaterThanOrEqual(581 + 32)
+	})
+
+	test('The PNG shows a connector', async ({ page }) => {
+		await seed(page, {
+			shapes: [joint('k', { x: 100, y: 100 }, { x: 300, y: 100 })],
+			settings: NO_SHADOWS,
+		})
+		const file = await exportAs(page, { format: 'png', scale: 2, background: true })
+		const image = await decodePng(page, file.bytes)
+		const at = (x: number, y: number) => {
+			const i = (y * image.w + x) * 4
+			return [image.data[i], image.data[i + 1], image.data[i + 2]] as number[]
+		}
+		// The box of the export starts 32 units and the line's half width before the line; at x2.
+		const line = Math.round(image.h / 2)
+		const middle = Math.round(image.w / 2)
+		expect(Math.max(...at(middle, line))).toBeLessThan(100)
+		expect(at(middle, line - 20)).toEqual([0xf2, 0xf2, 0xf2])
+	})
+
+	test('A selected connector is exported without its handles', async ({ page }) => {
+		await seed(page, {
+			shapes: [joint('k', { x: 300, y: 300 }, { x: 500, y: 400 })],
+			settings: NO_SHADOWS,
+		})
+		await click(page, { x: 400, y: 300 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		await expect(page.locator('[data-part="end-handle"]')).toHaveCount(2)
+		const svg = svgText(await exportAs(page, { format: 'svg' }))
+		expect(await svgQuery(page, svg, '[data-shape-id="k"] [data-part="line"]')).toHaveLength(1)
+		expect(await svgQuery(page, svg, '[data-part="end-handle"]')).toHaveLength(0)
+		expect(svg).not.toContain('end-handle')
 	})
 })

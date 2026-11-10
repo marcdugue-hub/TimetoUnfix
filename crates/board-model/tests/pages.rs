@@ -4,8 +4,8 @@
 //! a page reads and writes exactly as before.
 
 use board_model::{
-    Document, Group, GroupId, KindId, Page, PageId, Shape, ShapeId, default_page_name,
-    default_pages,
+    Anchor, Connector, Document, End, Group, GroupId, KindId, Page, PageId, Route, Shape, ShapeId,
+    default_page_name, default_pages,
 };
 
 fn shape(id: &str) -> Shape {
@@ -31,6 +31,7 @@ fn shape(id: &str) -> Shape {
         dash: None,
         radius: None,
         no_fill: None,
+        connector: None,
         number: None,
         asset: None,
         text_fit: false,
@@ -138,6 +139,60 @@ fn the_invariants_hold_after_switch_to() {
     let mut broken = two_pages();
     broken.pages[1].id = PageId::new("page-0");
     assert!(broken.page_invariants().is_err(), "two pages of one id");
+}
+
+/// A connector attached at `to`'s right anchor, free at its start (connectors-model, design D3).
+fn connector(id: &str, to: &str) -> Shape {
+    let mut s = shape(id);
+    s.kind = KindId::new("connector");
+    s.connector = Some(Connector {
+        from: End {
+            x: 0.0,
+            y: 0.0,
+            shape: None,
+            anchor: None,
+        },
+        to: End {
+            x: 10.0,
+            y: 10.0,
+            shape: Some(ShapeId::new(to)),
+            anchor: Some(Anchor::Right),
+        },
+        route: Route::Elbow,
+        points: Vec::new(),
+    });
+    s
+}
+
+/// Spec `pages`, "A connector belongs to the page of its elements": an attached end names a
+/// connectable shape of the same page, or the invariant is reported broken (design D3).
+#[test]
+fn an_attached_end_names_a_connectable_shape_of_the_same_page() {
+    let mut doc = two_pages();
+    doc.shapes.push(connector("k", "a"));
+    assert_eq!(doc.page_invariants(), Ok(()));
+    let mut broken = two_pages();
+    broken.shapes.push(connector("k", "b"));
+    assert!(broken.page_invariants().is_err(), "a shape of another page");
+    let mut broken = two_pages();
+    broken.shapes.push(connector("k", "nowhere"));
+    assert!(broken.page_invariants().is_err(), "a missing shape");
+    let mut broken = two_pages();
+    let mut avatar = shape("v");
+    avatar.kind = KindId::new("avatar");
+    broken.shapes.push(avatar);
+    broken.shapes.push(connector("k", "v"));
+    assert!(
+        broken.page_invariants().is_err(),
+        "a kind that is not connectable"
+    );
+    // The parked pages are checked too.
+    let mut broken = two_pages();
+    broken.pages[1].shapes.push(connector("k", "a"));
+    assert!(
+        broken.page_invariants().is_err(),
+        "a parked connector to the current page"
+    );
 }
 
 /// `holds_id` finds a shape, a group and a page on any page.

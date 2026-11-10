@@ -75,6 +75,10 @@ function primitive(
 				rx: Math.min(w, h) / 2,
 				ry: Math.min(w, h) / 2,
 			})
+		case 'connector':
+			// A connector is an open line through the points of its route, which its box does not
+			// give (connectors-model, design D12): no figure from the box alone.
+			return svg('path', { ...attrs, d: '' })
 	}
 }
 

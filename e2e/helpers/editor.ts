@@ -121,6 +121,16 @@ export async function readShape(page: Page, id: string): Promise<Shape> {
 	return found
 }
 
+/**
+ * The route of a connector as the core computed it (spec `connectors`): the points its line passes
+ * through, in document units.
+ */
+export async function readRoute(page: Page, id: string): Promise<Pt[]> {
+	const s = (await readShape(page, id)) as Shape & { connector?: { points: [number, number][] } }
+	if (!s.connector) throw new Error(`not a connector: ${id}`)
+	return s.connector.points.map(([x, y]) => ({ x, y }))
+}
+
 export async function readHistory(page: Page): Promise<HistoryCounts> {
 	return page.evaluate(() => {
 		const hook = window.__e2e

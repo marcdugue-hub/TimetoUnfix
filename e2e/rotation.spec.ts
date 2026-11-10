@@ -9,6 +9,7 @@ import {
 	cardBanner,
 	cardPicture,
 	click,
+	connector,
 	cornersOfBox,
 	drag,
 	dragRect,
@@ -32,8 +33,10 @@ import {
 	pressEscape,
 	readDocument,
 	readHistory,
+	readRoute,
 	readShape,
 	readShapes,
+	rect,
 	redo,
 	release,
 	rotateBy,
@@ -880,5 +883,69 @@ test.describe('A free shape turns like a note', () => {
 		const centre = await turnedCenterOf(opened, 'O')
 		close(centre.x, 500)
 		close(centre.y, 300)
+	})
+})
+
+test.describe('A connector follows a turned element', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+		await seed(page, {
+			shapes: [
+				rect('A', 100, 100),
+				rect('B', 400, 100),
+				connector('k', { shape: 'A', anchor: 'right' }, { shape: 'B', anchor: 'left' }),
+			],
+			settings: { nonOverlap: false, guides: false },
+		} as Parameters<typeof seed>[1])
+	})
+
+	test('Turning an element turns the end of its connector', async ({ page }) => {
+		await click(page, { x: 480, y: 150 })
+		expect(await selectedIds(page)).toEqual(['B'])
+		const handle = await rotationHandle(page)
+		if (!handle) throw new Error('no rotation handle')
+		// A quarter turn clockwise about the centre (480, 150), with Shift, without releasing.
+		const to = { x: 480 - (handle.y - 150), y: 150 + (handle.x - 480) }
+		await page.keyboard.down('Shift')
+		await drag(page, handle, to, { release: false })
+		const route = await readRoute(page, 'k')
+		const last = route[route.length - 1]
+		const before = route[route.length - 2]
+		expect(last?.x).toBeCloseTo(480, 2)
+		expect(last?.y).toBeCloseTo(70, 2)
+		// The last segment arrives vertically from above.
+		expect(before?.x).toBeCloseTo(480, 2)
+		expect(before?.y ?? 0).toBeLessThan(70)
+		for (let i = 1; i < route.length; i++) {
+			const [a, b] = [route[i - 1], route[i]]
+			if (a && b) expect(Math.abs(a.x - b.x) < 1e-6 || Math.abs(a.y - b.y) < 1e-6).toBe(true)
+		}
+		await page.mouse.up()
+		await page.keyboard.up('Shift')
+	})
+
+	test('A turn and its connector are undone together', async ({ page }) => {
+		await click(page, { x: 480, y: 150 })
+		await rotateTo(page, 'B', 90, { shift: true })
+		expect((await readShape(page, 'B')).angle).toBe(90)
+		const turned = await readRoute(page, 'k')
+		expect(turned[turned.length - 1]?.x).toBeCloseTo(480, 2)
+		expect(turned[turned.length - 1]?.y).toBeCloseTo(70, 2)
+		await undo(page)
+		expect((await readShape(page, 'B')).angle).toBeUndefined()
+		expect(await readRoute(page, 'k')).toEqual([
+			{ x: 260, y: 150 },
+			{ x: 400, y: 150 },
+		])
+		await redo(page)
+		expect((await readShape(page, 'B')).angle).toBe(90)
+		expect(await readRoute(page, 'k')).toEqual(turned)
+	})
+
+	test('A connector shows no rotation handle', async ({ page }) => {
+		await click(page, { x: 330, y: 150 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		expect(await rotationHandle(page)).toBeNull()
+		expect((await readShape(page, 'k')).angle).toBeUndefined()
 	})
 })

@@ -656,6 +656,8 @@ test.describe('Layer ranks follow the layering of the norm', () => {
 			'shapeRect',
 			'shapeDiamond',
 			'shapeTriangle',
+			// The connector of `connectors-model` is a free element too (spec `stacking-order`).
+			'connector',
 		]
 		for (const key of free) {
 			expect(defs.find((d) => d.key === key)?.layer, key).toBe(100)

@@ -1,0 +1,860 @@
+import { expect, type Page, test } from '@playwright/test'
+import type { Document } from '../src/core-pkg/board'
+import {
+	bar,
+	base,
+	buildTtufx,
+	click,
+	connector,
+	drag,
+	editingId,
+	freeText,
+	openEditor,
+	openFile,
+	postIt,
+	readGuides,
+	readHistory,
+	readRoute,
+	readShape,
+	readShapes,
+	rect,
+	redo,
+	rotateTo,
+	seed,
+	selectedIds,
+	toScreen,
+	undo,
+} from './helpers'
+
+type P = [number, number]
+
+/** The route of the connector `id` equals `expected`, within a hundredth. */
+async function expectRoute(page: Page, id: string, expected: P[]): Promise<void> {
+	const route = await readRoute(page, id)
+	expect(route.map((p) => [round(p.x), round(p.y)])).toEqual(expected)
+}
+
+const round = (v: number) => Math.round(v * 100) / 100
+
+/** Both ends of the connector `id`, as the core holds them. */
+async function endsOf(page: Page, id: string) {
+	const s = (await readShape(page, id)) as {
+		connector?: {
+			from: { x: number; y: number; shape?: string }
+			to: { x: number; y: number; shape?: string }
+		}
+	}
+	if (!s.connector) throw new Error(`not a connector: ${id}`)
+	return s.connector
+}
+
+/** A document with the guides and the non-overlap rule off, the magnet off (the default). */
+function free(shapes: Document['shapes']): Document {
+	return { shapes, settings: { nonOverlap: false, guides: false } } as Document
+}
+
+/** Rectangles A at (100, 100) and B at `b`, joined from the right anchor of A to `to` of B. */
+function joined(
+	b: P,
+	to: 'top' | 'right' | 'bottom' | 'left' = 'left',
+	route: 'elbow' | 'straight' = 'elbow',
+): Document {
+	return free([
+		rect('A', 100, 100),
+		rect('B', b[0], b[1]),
+		connector('k', { shape: 'A', anchor: 'right' }, { shape: 'B', anchor: to }, route),
+	])
+}
+
+/** True when the segment from `a` to `b` is horizontal or vertical. */
+const orthogonal = (a: { x: number; y: number }, b: { x: number; y: number }) =>
+	Math.abs(a.x - b.x) < 1e-6 || Math.abs(a.y - b.y) < 1e-6
+
+const Z: P[] = [
+	[260, 150],
+	[330, 150],
+	[330, 350],
+	[400, 350],
+]
+
+/** The line of the connector `id` as the board draws it. */
+const line = (page: Page, id: string) => page.locator(`[data-shape-id="${id}"] [data-part="line"]`)
+
+/** The point where the connector `id` starts, as the core holds it. */
+async function startOf(page: Page, id: string): Promise<{ x: number; y: number }> {
+	const s = (await readShape(page, id)) as { connector?: { from: { x: number; y: number } } }
+	if (!s.connector) throw new Error(`not a connector: ${id}`)
+	return { x: s.connector.from.x, y: s.connector.from.y }
+}
+
+/** Four connectors from the four anchors of `shape` to free points far away. */
+function fromEachAnchor(shape: string) {
+	return (['top', 'right', 'bottom', 'left'] as const).map((anchor, i) =>
+		connector(`k${i}`, { shape, anchor }, { x: 900 + 40 * i, y: 600 }),
+	)
+}
+
+async function expectStarts(page: Page, expected: [number, number][]): Promise<void> {
+	for (const [i, [x, y]] of expected.entries()) {
+		const p = await startOf(page, `k${i}`)
+		expect(p.x, `k${i}`).toBeCloseTo(x, 2)
+		expect(p.y, `k${i}`).toBeCloseTo(y, 2)
+	}
+}
+
+/**
+ * Spec `connectors` (change `connectors-model`): the connector kind, its ends and anchors, its two
+ * routes, its look, how it follows its elements and how it moves. There is no gesture to draw one
+ * yet: the tests seed a document (`connector()` of `helpers/fixtures.ts`) or open a file.
+ */
+
+test.describe('The connector is a free element of the table', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	test('The table holds the connector', async ({ page }) => {
+		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
+		const d = kinds.find((x) => x.key === 'connector')
+		expect(d).toBeDefined()
+		expect(d?.inPalette).toBe(false)
+		expect(d?.layer).toBe(100)
+		expect(d?.role).toMatchObject({ contained: false, contains: false, hit: 'line' })
+		expect(d?.style.shadow).toBe(false)
+		expect(d?.rotatable).toBe(false)
+		expect(d?.resize).toBeUndefined()
+		expect(d?.text).toBeUndefined()
+		expect(d?.legendHeading).toBeUndefined()
+	})
+
+	test('The connectable kinds are marked in the table', async ({ page }) => {
+		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
+		const connectable = (key: string) => kinds.find((d) => d.key === key)?.connectable
+		for (const d of kinds.filter((x) =>
+			['base', 'turf', 'crew', 'forum', 'shape'].includes(x.family),
+		)) {
+			expect(d.connectable, d.key).toBe(true)
+		}
+		for (const key of ['image', 'postIt', 'text', 'card']) expect(connectable(key), key).toBe(true)
+		for (const d of kinds.filter((x) => ['person', 'annotation', 'teaming'].includes(x.family))) {
+			expect(d.connectable, d.key).toBe(false)
+		}
+		for (const key of ['legend', 'connector']) expect(connectable(key), key).toBe(false)
+	})
+
+	test('The palette offers no connector', async ({ page }) => {
+		await expect(page.getByTestId('palette')).toBeVisible()
+		await expect(page.getByTestId('palette-connector')).toHaveCount(0)
+		const tiles = await page
+			.getByTestId('palette')
+			.locator('button[data-testid^="palette-"]')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid') ?? ''))
+		expect(tiles.some((t) => t.includes('connector'))).toBe(false)
+	})
+})
+
+test.describe('A connector is drawn black, 2 wide and solid by default', () => {
+	test('A new connector is black, 2 wide and solid', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, { shapes: [connector('k', { x: 300, y: 300 }, { x: 500, y: 400 })] })
+		const path = line(page, 'k')
+		await expect(path).toHaveCount(1)
+		await expect(path).toHaveAttribute('stroke', '#000000')
+		await expect(path).toHaveAttribute('stroke-width', '2')
+		await expect(path).toHaveAttribute('fill', 'none')
+		expect(await path.getAttribute('stroke-dasharray')).toBeNull()
+		expect(await path.getAttribute('marker-start')).toBeNull()
+		expect(await path.getAttribute('marker-end')).toBeNull()
+		// The line passes through the points of the route, from the box of the route.
+		await expect(path).toHaveAttribute('d', 'M 0 0 L 200 0 L 200 100')
+	})
+
+	test('A style read from a file is drawn on a connector', async ({ page }) => {
+		await openEditor(page)
+		const k = {
+			...connector('k', { x: 300, y: 300 }, { x: 500, y: 400 }),
+			stroke: '#bf3a39',
+			strokeWidth: 4,
+			dash: 'dashed' as const,
+		}
+		const opened = await openFile(page, buildTtufx({ document: { shapes: [k] } }))
+		const path = line(opened, 'k')
+		await expect(path).toHaveAttribute('stroke', '#bf3a39')
+		await expect(path).toHaveAttribute('stroke-width', '4')
+		await expect(path).toHaveAttribute('stroke-dasharray', '40 24')
+	})
+})
+
+test.describe('Each end of a connector is free or attached at an anchor', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	test('A connector may have two free ends', async ({ page }) => {
+		await seed(page, { shapes: [connector('k', { x: 300, y: 300 }, { x: 500, y: 400 })] })
+		// Drawn between its two points: the line starts at the corner of its box, which is the box
+		// of the route from (300, 300) to (500, 400).
+		await expect(line(page, 'k')).toHaveAttribute('d', 'M 0 0 L 200 0 L 200 100')
+		const k = await readShape(page, 'k')
+		expect([k.x, k.y, k.w, k.h]).toEqual([300, 300, 200, 100])
+		await click(page, { x: 500, y: 350 })
+		expect(await selectedIds(page)).toEqual(['k'])
+	})
+
+	test('The anchors are the middles of the sides of the box', async ({ page }) => {
+		await seed(page, { shapes: [rect('R', 100, 100), ...fromEachAnchor('R')] })
+		await expectStarts(page, [
+			[180, 100],
+			[260, 150],
+			[180, 200],
+			[100, 150],
+		])
+	})
+
+	test('The anchors turn with the shape', async ({ page }) => {
+		// The rectangle of 160 by 100 at (100, 100) turned by 90 about its centre (180, 150): the
+		// document holds the turned origin (230, 70), about which the box turns.
+		await seed(page, {
+			shapes: [{ ...rect('R', 230, 70), angle: 90 }, ...fromEachAnchor('R').slice(0, 2)],
+		})
+		await expectStarts(page, [
+			[230, 150],
+			[180, 230],
+		])
+	})
+
+	test('The anchors of a diamond are its vertices', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{ id: 'D', kind: 'shapeDiamond', x: 100, y: 100, w: 140, h: 100 },
+				...fromEachAnchor('D'),
+			],
+		})
+		await expectStarts(page, [
+			[170, 100],
+			[240, 150],
+			[170, 200],
+			[100, 150],
+		])
+	})
+
+	test('The anchors of a triangle are on its outline', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{ id: 'T', kind: 'shapeTriangle', x: 100, y: 100, w: 120, h: 104 },
+				...fromEachAnchor('T'),
+			],
+		})
+		// Top, right, bottom, left: the apex, the middle of the right side, the middle of the base,
+		// the middle of the left side.
+		await expectStarts(page, [
+			[160, 100],
+			[190, 152],
+			[160, 204],
+			[130, 152],
+		])
+	})
+})
+
+test.describe('The connector is a free element of the table', () => {
+	test('A connector is never contained', async ({ page }) => {
+		await openEditor(page)
+		await seed(
+			page,
+			free([base('B', 100, 100, 600, 400), connector('k', { x: 300, y: 300 }, { x: 500, y: 400 })]),
+		)
+		await drag(page, { x: 150, y: 300 }, { x: 250, y: 300 })
+		expect((await readShape(page, 'B')).x).toBe(200)
+		expect((await readShape(page, 'k')).parent ?? null).toBeNull()
+		const ends = await endsOf(page, 'k')
+		expect([ends.from.x, ends.from.y, ends.to.x, ends.to.y]).toEqual([300, 300, 500, 400])
+		await expectRoute(page, 'k', [
+			[300, 300],
+			[500, 300],
+			[500, 400],
+		])
+	})
+})
+
+test.describe('Each end of a connector is free or attached at an anchor', () => {
+	test('A connector stays attached to a Base drawn as a marker', async ({ page }) => {
+		await openEditor(page)
+		await seed(
+			page,
+			free([
+				base('B', 100, 100, 416, 400),
+				connector('k', { shape: 'B', anchor: 'right' }, { x: 900, y: 300 }),
+			]),
+		)
+		await click(page, { x: 300, y: 450 })
+		expect(await selectedIds(page)).toEqual(['B'])
+		await page.getByTestId('base-marker').click()
+		expect(await readShape(page, 'B')).toMatchObject({ x: 276, y: 268, w: 64, h: 64 })
+		expect((await endsOf(page, 'k')).from).toMatchObject({ x: 340, y: 300, shape: 'B' })
+		await undo(page)
+		expect((await endsOf(page, 'k')).from).toMatchObject({ x: 516, y: 300, shape: 'B' })
+	})
+})
+
+test.describe('The elbow route is orthogonal and meets in the middle', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	test('Two aligned facing anchors give one segment', async ({ page }) => {
+		await seed(page, joined([400, 100]))
+		await expectRoute(page, 'k', [
+			[260, 150],
+			[400, 150],
+		])
+	})
+
+	test('Two facing anchors give a Z that turns in the middle', async ({ page }) => {
+		await seed(page, joined([400, 300]))
+		await expectRoute(page, 'k', Z)
+	})
+
+	test('A bottom anchor and a top anchor give a vertical Z', async ({ page }) => {
+		await seed(
+			page,
+			free([
+				rect('A', 100, 100),
+				rect('B', 400, 300),
+				connector('k', { shape: 'A', anchor: 'bottom' }, { shape: 'B', anchor: 'top' }),
+			]),
+		)
+		await expectRoute(page, 'k', [
+			[180, 200],
+			[180, 250],
+			[480, 250],
+			[480, 300],
+		])
+	})
+
+	test('Two perpendicular anchors give an L', async ({ page }) => {
+		await seed(page, joined([400, 300], 'top'))
+		await expectRoute(page, 'k', [
+			[260, 150],
+			[480, 150],
+			[480, 300],
+		])
+	})
+
+	test('Two anchors on the same side give a U', async ({ page }) => {
+		await seed(page, joined([400, 300], 'right'))
+		await expectRoute(page, 'k', [
+			[260, 150],
+			[580, 150],
+			[580, 350],
+			[560, 350],
+		])
+	})
+
+	test('Two anchors turned away from each other give an S', async ({ page }) => {
+		await seed(
+			page,
+			free([
+				rect('A', 400, 100),
+				rect('B', 100, 300),
+				connector('k', { shape: 'A', anchor: 'right' }, { shape: 'B', anchor: 'left' }),
+			]),
+		)
+		await expectRoute(page, 'k', [
+			[560, 150],
+			[580, 150],
+			[580, 250],
+			[80, 250],
+			[80, 350],
+			[100, 350],
+		])
+	})
+
+	test('Two free ends give an L', async ({ page }) => {
+		await seed(page, free([connector('k', { x: 300, y: 300 }, { x: 500, y: 400 })]))
+		await expectRoute(page, 'k', [
+			[300, 300],
+			[500, 300],
+			[500, 400],
+		])
+	})
+
+	test('An attached end and a free end', async ({ page }) => {
+		await seed(
+			page,
+			free([
+				rect('A', 100, 100),
+				connector('k', { shape: 'A', anchor: 'right' }, { x: 400, y: 350 }),
+			]),
+		)
+		await expectRoute(page, 'k', [
+			[260, 150],
+			[400, 150],
+			[400, 350],
+		])
+	})
+
+	test('Every pair of sides gives a route that keeps the rules', async ({ page }) => {
+		// A reduced sweep: the sixteen pairs of anchors for four placements of the second rectangle
+		// (above, below, left and right of the first), in one document.
+		const anchors = ['top', 'right', 'bottom', 'left'] as const
+		const placements: P[] = [
+			[0, -1],
+			[0, 1],
+			[-1, 0],
+			[1, 0],
+		]
+		const shapes: Document['shapes'] = []
+		const cases: { id: string; a: P; b: P }[] = []
+		for (const [i, [dx, dy]] of placements.entries()) {
+			const a: P = [400 + 2000 * i, 400]
+			const b: P = [a[0] + dx * 310, a[1] + dy * 250]
+			shapes.push(rect(`A${i}`, a[0], a[1]), rect(`B${i}`, b[0], b[1]))
+			for (const from of anchors) {
+				for (const to of anchors) {
+					const id = `k${i}-${from}-${to}`
+					shapes.push(
+						connector(id, { shape: `A${i}`, anchor: from }, { shape: `B${i}`, anchor: to }),
+					)
+					cases.push({ id, a, b })
+				}
+			}
+		}
+		await seed(page, free(shapes))
+		const inside = (p: { x: number; y: number }, r: P) =>
+			p.x > r[0] + 0.5 && p.x < r[0] + 159.5 && p.y > r[1] + 0.5 && p.y < r[1] + 99.5
+		for (const { id, a, b } of cases) {
+			const route = await readRoute(page, id)
+			expect(route.length, id).toBeGreaterThanOrEqual(2)
+			for (let i = 1; i < route.length; i++) {
+				const p = route[i - 1]
+				const q = route[i]
+				if (!p || !q) continue
+				expect(orthogonal(p, q), id).toBe(true)
+				for (let t = 0.05; t < 1; t += 0.05) {
+					const m = { x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t }
+					expect(inside(m, a) || inside(m, b), `${id} crosses a rectangle`).toBe(false)
+				}
+			}
+			for (let i = 2; i < route.length; i++) {
+				const [p, q, r] = [route[i - 2], route[i - 1], route[i]]
+				if (!p || !q || !r) continue
+				// No reversal and no point in the middle of a straight run: the direction turns.
+				const d1 = [Math.sign(q.x - p.x), Math.sign(q.y - p.y)]
+				const d2 = [Math.sign(r.x - q.x), Math.sign(r.y - q.y)]
+				expect(d1[0] === -(d2[0] ?? 0) && d1[1] === -(d2[1] ?? 0), `${id} reverses`).toBe(false)
+				expect(d1[0] === d2[0] && d1[1] === d2[1], `${id} collinear`).toBe(false)
+			}
+		}
+		// The same document seeded again gives the same routes.
+		const first = await Promise.all(cases.map((c) => readRoute(page, c.id)))
+		await seed(page, free(shapes))
+		const second = await Promise.all(cases.map((c) => readRoute(page, c.id)))
+		expect(second).toEqual(first)
+	})
+
+	test('A turned shape is left along the nearest axis', async ({ page }) => {
+		// The rectangle of 160 by 100 at (100, 100) turned by 30 about its centre (180, 150).
+		const t = (30 * Math.PI) / 180
+		const origin = {
+			x: 180 - (80 * Math.cos(t) - 50 * Math.sin(t)),
+			y: 150 - (80 * Math.sin(t) + 50 * Math.cos(t)),
+		}
+		await seed(
+			page,
+			free([
+				{ ...rect('A', origin.x, origin.y), angle: 30 },
+				connector('k', { shape: 'A', anchor: 'top' }, { x: 600, y: 100 }),
+			]),
+		)
+		const route = await readRoute(page, 'k')
+		const [p, q] = route
+		// The turned top anchor: the centre plus (0, -50) turned by 30.
+		expect(p?.x).toBeCloseTo(180 + 50 * Math.sin(t), 2)
+		expect(p?.y).toBeCloseTo(150 - 50 * Math.cos(t), 2)
+		expect(q?.x).toBeCloseTo(p?.x ?? 0, 6)
+		expect(q?.y ?? 0).toBeLessThan(p?.y ?? 0)
+		for (let i = 1; i < route.length; i++) {
+			const [a, b] = [route[i - 1], route[i]]
+			if (a && b) expect(orthogonal(a, b)).toBe(true)
+		}
+	})
+
+	test('Overlapping shapes still give an orthogonal route', async ({ page }) => {
+		await seed(page, joined([180, 150]))
+		const route = await readRoute(page, 'k')
+		for (let i = 1; i < route.length; i++) {
+			const [a, b] = [route[i - 1], route[i]]
+			if (a && b) expect(orthogonal(a, b)).toBe(true)
+		}
+		const [first, second] = route
+		const [last, before] = [route[route.length - 1], route[route.length - 2]]
+		expect([first?.x, first?.y]).toEqual([260, 150])
+		expect(second?.x ?? 0).toBeGreaterThan(260)
+		expect([last?.x, last?.y]).toEqual([180, 200])
+		expect(before?.x ?? 0).toBeLessThan(180)
+		await seed(page, joined([180, 150]))
+		expect(await readRoute(page, 'k')).toEqual(route)
+	})
+
+	test('The route makes no detour around another shape', async ({ page }) => {
+		await seed(
+			page,
+			free([
+				rect('A', 100, 100),
+				rect('B', 500, 100),
+				bar('C', undefined, 330, 128, 100, 44),
+				connector('k', { shape: 'A', anchor: 'right' }, { shape: 'B', anchor: 'left' }),
+			]),
+		)
+		await expectRoute(page, 'k', [
+			[260, 150],
+			[500, 150],
+		])
+	})
+})
+
+test.describe('The straight route is one segment', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	test('A straight connector is one segment', async ({ page }) => {
+		await seed(page, joined([400, 300], 'left', 'straight'))
+		await expectRoute(page, 'k', [
+			[260, 150],
+			[400, 350],
+		])
+	})
+
+	test('A straight connector follows a moved element', async ({ page }) => {
+		await seed(page, joined([400, 300], 'left', 'straight'))
+		await drag(page, { x: 480, y: 350 }, { x: 480, y: 450 })
+		await expectRoute(page, 'k', [
+			[260, 150],
+			[400, 450],
+		])
+	})
+})
+
+test.describe('A connector follows its elements live', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	const DOWN: P[] = [
+		[260, 150],
+		[330, 150],
+		[330, 250],
+		[400, 250],
+	]
+
+	test('A connector follows a dragged element during the drag', async ({ page }) => {
+		await seed(page, joined([400, 100]))
+		await drag(page, { x: 480, y: 150 }, { x: 480, y: 250 }, { release: false })
+		await expectRoute(page, 'k', DOWN)
+		// The board draws the line of the route already, before the release.
+		await expect(page.locator('[data-shape-id="k"] [data-part="line"]')).toHaveAttribute(
+			'd',
+			'M 0 0 L 70 0 L 70 100 L 140 100',
+		)
+		await page.mouse.up()
+		await expectRoute(page, 'k', DOWN)
+	})
+
+	test('A connector follows a resize', async ({ page }) => {
+		await seed(page, joined([400, 100]))
+		await click(page, { x: 180, y: 150 })
+		await drag(page, { x: 260, y: 150 }, { x: 300, y: 150 }, { release: false })
+		await expectRoute(page, 'k', [
+			[300, 150],
+			[400, 150],
+		])
+		await page.mouse.up()
+		expect((await readShape(page, 'A')).w).toBe(200)
+		await expectRoute(page, 'k', [
+			[300, 150],
+			[400, 150],
+		])
+		await undo(page)
+		expect((await readShape(page, 'A')).w).toBe(160)
+		await expectRoute(page, 'k', [
+			[260, 150],
+			[400, 150],
+		])
+	})
+
+	test('A connector follows the arrow keys', async ({ page }) => {
+		await seed(page, joined([400, 100]))
+		await click(page, { x: 480, y: 150 })
+		await page.keyboard.press('Shift+ArrowDown')
+		expect((await endsOf(page, 'k')).to).toMatchObject({ x: 400, y: 160 })
+		await undo(page)
+		await expectRoute(page, 'k', [
+			[260, 150],
+			[400, 150],
+		])
+	})
+
+	test('The connectors between members follow their Base', async ({ page }) => {
+		await seed(
+			page,
+			free([
+				base('B', 100, 100, 600, 400),
+				bar('C1', 'B', 200, 250, 100, 44),
+				bar('C2', 'B', 450, 250, 100, 44),
+				connector('k', { shape: 'C1', anchor: 'right' }, { shape: 'C2', anchor: 'left' }),
+			]),
+		)
+		const before: P[] = [
+			[300, 272],
+			[450, 272],
+		]
+		await expectRoute(page, 'k', before)
+		await drag(page, { x: 400, y: 450 }, { x: 500, y: 450 })
+		expect((await readShape(page, 'B')).x).toBe(200)
+		await expectRoute(
+			page,
+			'k',
+			before.map(([x, y]) => [x + 100, y]),
+		)
+		expect((await readShape(page, 'k')).parent ?? null).toBeNull()
+		await undo(page)
+		expect((await readShape(page, 'B')).x).toBe(100)
+		expect((await readShape(page, 'C1')).x).toBe(200)
+		await expectRoute(page, 'k', before)
+	})
+
+	test('A free end stays where it is', async ({ page }) => {
+		await seed(
+			page,
+			free([
+				rect('A', 100, 100),
+				connector('k', { shape: 'A', anchor: 'right' }, { x: 600, y: 400 }),
+			]),
+		)
+		await drag(page, { x: 180, y: 150 }, { x: 180, y: 200 })
+		const ends = await endsOf(page, 'k')
+		expect([ends.from.x, ends.from.y]).toEqual([260, 200])
+		expect([ends.to.x, ends.to.y]).toEqual([600, 400])
+	})
+
+	test('A connector follows a text that grows its shape', async ({ page }) => {
+		await seed(
+			page,
+			free([
+				freeText('T', 100, 100, { text: 'Plan' }),
+				connector('k', { shape: 'T', anchor: 'bottom' }, { x: 600, y: 400 }),
+			]),
+		)
+		const one = await readShape(page, 'T')
+		expect((await endsOf(page, 'k')).from.y).toBeCloseTo(one.y + one.h, 6)
+		await click(page, { x: 200, y: 110 })
+		expect(await selectedIds(page)).toEqual(['T'])
+		await page.keyboard.press('Enter')
+		await page.keyboard.press('End')
+		await page.keyboard.press('Enter')
+		await page.keyboard.type('deux')
+		await page.keyboard.press('Enter')
+		await page.keyboard.type('trois')
+		await page.keyboard.press('Escape')
+		const grown = await readShape(page, 'T')
+		expect(grown.h).toBeGreaterThan(one.h * 2.5)
+		const from = (await endsOf(page, 'k')).from
+		expect(from.x).toBeCloseTo(grown.x + grown.w / 2, 6)
+		expect(from.y).toBeCloseTo(grown.y + grown.h, 6)
+	})
+})
+
+test.describe('Moving a connector moves its free ends only', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	test('A connector with two free ends moves whole', async ({ page }) => {
+		await seed(page, free([connector('k', { x: 300, y: 300 }, { x: 500, y: 400 })]))
+		await drag(page, { x: 400, y: 300 }, { x: 500, y: 300 })
+		const ends = await endsOf(page, 'k')
+		expect([ends.from.x, ends.from.y, ends.to.x, ends.to.y]).toEqual([400, 300, 600, 400])
+		await expectRoute(page, 'k', [
+			[400, 300],
+			[600, 300],
+			[600, 400],
+		])
+		await undo(page)
+		await expectRoute(page, 'k', [
+			[300, 300],
+			[500, 300],
+			[500, 400],
+		])
+	})
+
+	test('A dragged connector keeps its attached end', async ({ page }) => {
+		await seed(
+			page,
+			free([
+				rect('A', 100, 100),
+				connector('k', { shape: 'A', anchor: 'right' }, { x: 600, y: 400 }),
+			]),
+		)
+		await drag(page, { x: 400, y: 150 }, { x: 400, y: 250 })
+		const ends = await endsOf(page, 'k')
+		expect(ends.from).toMatchObject({ x: 260, y: 150, shape: 'A' })
+		expect([ends.to.x, ends.to.y]).toEqual([600, 500])
+		expect((await readShape(page, 'A')).x).toBe(100)
+		expect((await readShape(page, 'A')).y).toBe(100)
+	})
+
+	test('A connector attached at both ends does not move alone', async ({ page }) => {
+		await seed(page, joined([400, 300]))
+		const before = await Promise.all(['A', 'B', 'k'].map((id) => readShape(page, id)))
+		const history = await readHistory(page)
+		await drag(page, { x: 330, y: 250 }, { x: 430, y: 250 })
+		expect(await Promise.all(['A', 'B', 'k'].map((id) => readShape(page, id)))).toEqual(before)
+		expect(await readHistory(page)).toEqual(history)
+	})
+
+	test('A connector moved with its two elements keeps them', async ({ page }) => {
+		await seed(page, joined([400, 300]))
+		await drag(page, { x: 90, y: 90 }, { x: 570, y: 410 })
+		expect((await selectedIds(page)).sort()).toEqual(['A', 'B', 'k'])
+		await drag(page, { x: 180, y: 150 }, { x: 280, y: 150 })
+		expect((await readShape(page, 'A')).x).toBe(200)
+		expect((await readShape(page, 'B')).x).toBe(500)
+		await expectRoute(
+			page,
+			'k',
+			Z.map(([x, y]) => [x + 100, y]),
+		)
+		const ends = await endsOf(page, 'k')
+		expect([ends.from.shape, ends.to.shape]).toEqual(['A', 'B'])
+	})
+
+	test('A connector is not a target of the guides', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				connector('k', { x: 300, y: 300 }, { x: 500, y: 400 }),
+				bar('C', undefined, 800, 500, 200, 44),
+			],
+			settings: { nonOverlap: false },
+		} as Document)
+		await drag(page, { x: 900, y: 522 }, { x: 900, y: 324 }, { release: false })
+		expect((await readGuides(page)).lines).toEqual([])
+		await page.mouse.up()
+		expect((await readShape(page, 'C')).y).toBe(302)
+	})
+})
+
+test.describe('A connector follows its elements live', () => {
+	test('Moving an element and its connector is one undo step', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, joined([400, 100]))
+		const history = await readHistory(page)
+		await drag(page, { x: 480, y: 150 }, { x: 480, y: 250 })
+		expect((await readHistory(page)).undo).toBe(history.undo + 1)
+		await undo(page)
+		expect((await readShape(page, 'B')).y).toBe(100)
+		await expectRoute(page, 'k', [
+			[260, 150],
+			[400, 150],
+		])
+		await redo(page)
+		expect((await readShape(page, 'B')).y).toBe(200)
+		await expectRoute(page, 'k', [
+			[260, 150],
+			[330, 150],
+			[330, 250],
+			[400, 250],
+		])
+	})
+})
+
+test.describe('Every change of a connector is one undo step', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	test('Turning an element and its connector is one undo step', async ({ page }) => {
+		await seed(
+			page,
+			free([
+				rect('A', 100, 100),
+				connector('k', { shape: 'A', anchor: 'right' }, { x: 600, y: 400 }),
+			]),
+		)
+		const before = await readRoute(page, 'k')
+		await click(page, { x: 180, y: 150 })
+		await rotateTo(page, 'A', 90, { shift: true })
+		expect((await readShape(page, 'A')).angle).toBe(90)
+		const turned = await readRoute(page, 'k')
+		expect(turned).not.toEqual(before)
+		await undo(page)
+		expect((await readShape(page, 'A')).angle).toBeUndefined()
+		expect(await readRoute(page, 'k')).toEqual(before)
+		await redo(page)
+		expect((await readShape(page, 'A')).angle).toBe(90)
+		expect(await readRoute(page, 'k')).toEqual(turned)
+	})
+
+	test('Bringing a connector to the front is one undo step', async ({ page }) => {
+		// The connector, then a Post-it that its line crosses, in the free stack.
+		await seed(
+			page,
+			free([
+				connector('k', { x: 100, y: 300 }, { x: 700, y: 300 }),
+				postIt('P', 300, 200, 200, 200),
+			]),
+		)
+		const order = async () => (await readShapes(page)).map((s) => s.id)
+		expect(await order()).toEqual(['k', 'P'])
+		await click(page, { x: 150, y: 300 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		await page.keyboard.press(']')
+		expect(await order()).toEqual(['P', 'k'])
+		await undo(page)
+		expect(await order()).toEqual(['k', 'P'])
+		await redo(page)
+		expect(await order()).toEqual(['P', 'k'])
+	})
+})
+
+test.describe('A selected connector shows a handle on each end', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+		await seed(page, free([connector('k', { x: 300, y: 300 }, { x: 500, y: 400 })]))
+	})
+
+	test('A selected connector shows two end handles', async ({ page }) => {
+		await click(page, { x: 400, y: 300 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		const handles = page.locator('[data-part="end-handle"]')
+		await expect(handles).toHaveCount(2)
+		for (const [end, point] of [
+			['from', { x: 300, y: 300 }],
+			['to', { x: 500, y: 400 }],
+		] as const) {
+			const box = await page.locator(`[data-part="end-handle"][data-end="${end}"]`).boundingBox()
+			const at = await toScreen(page, point)
+			expect(box, end).not.toBeNull()
+			if (!box) continue
+			expect(Math.abs(box.x + box.width / 2 - at.x), end).toBeLessThan(1)
+			expect(Math.abs(box.y + box.height / 2 - at.y), end).toBeLessThan(1)
+		}
+		// No resize handle, no rotation handle and no box outline for a connector.
+		await expect(page.locator('[data-testid^="handle-"]')).toHaveCount(0)
+		await expect(page.getByTestId('rotate-handle')).toHaveCount(0)
+		const outline = page.getByTestId('selection-k')
+		await expect(outline.locator('rect, ellipse, polygon')).toHaveCount(0)
+		for (const d of await outline
+			.locator('path')
+			.evaluateAll((n) => n.map((p) => p.getAttribute('d'))))
+			expect(d ?? '').toBe('')
+	})
+
+	test('A connector opens no text', async ({ page }) => {
+		const at = await toScreen(page, { x: 400, y: 300 })
+		await page.mouse.dblclick(at.x, at.y)
+		await page.keyboard.press('Enter')
+		expect(await editingId(page)).toBeNull()
+		expect(await selectedIds(page)).toEqual(['k'])
+	})
+})

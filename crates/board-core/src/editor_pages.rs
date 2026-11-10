@@ -212,11 +212,18 @@ impl Editor {
             shapes: original
                 .shapes
                 .iter()
-                .map(|s| Shape {
-                    id: shapes[&s.id].clone(),
-                    parent: s.parent.as_ref().and_then(|p| shapes.get(p)).cloned(),
-                    group: s.group.as_ref().and_then(|g| groups.get(g)).cloned(),
-                    ..s.clone()
+                .map(|s| {
+                    let mut copy = Shape {
+                        id: shapes[&s.id].clone(),
+                        parent: s.parent.as_ref().and_then(|p| shapes.get(p)).cloned(),
+                        group: s.group.as_ref().and_then(|g| groups.get(g)).cloned(),
+                        ..s.clone()
+                    };
+                    // Every attached end finds the copy of its shape (connectors-model, D10).
+                    if let Some(c) = copy.connector.as_mut() {
+                        super::connectors_edit::remap_ends(c, |id| shapes.get(id).cloned());
+                    }
+                    copy
                 })
                 .collect(),
             groups: original

@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use board_model::{Document, Fragment, Group, GroupId, Shape, ShapeId, definition};
 
+use super::connectors_edit::{moved, remap_ends};
 use super::{Editor, shape_polygon};
 use crate::geometry::{Poly, Pt, polygon_bounds, pt, translate};
 use crate::groups;
@@ -106,11 +107,19 @@ impl Editor {
         Some(Fragment {
             shapes: originals
                 .iter()
-                .map(|s| Shape {
-                    id: local[&s.id].clone(),
-                    parent: s.parent.as_ref().and_then(|p| local.get(p)).cloned(),
-                    group: s.group.as_ref().and_then(|g| local_groups.get(g)).cloned(),
-                    ..(*s).clone()
+                .map(|s| {
+                    let mut copy = Shape {
+                        id: local[&s.id].clone(),
+                        parent: s.parent.as_ref().and_then(|p| local.get(p)).cloned(),
+                        group: s.group.as_ref().and_then(|g| local_groups.get(g)).cloned(),
+                        ..(*s).clone()
+                    };
+                    // An end attached to a copied shape names its local id; an end attached to a
+                    // shape left out is free at its last position (connectors-model, design D10).
+                    if let Some(c) = copy.connector.as_mut() {
+                        remap_ends(c, |id| local.get(id).cloned());
+                    }
+                    copy
                 })
                 .collect(),
             groups,
@@ -184,6 +193,7 @@ impl Editor {
                 dash: None,
                 radius: None,
                 no_fill: None,
+                connector: None,
                 text_fit: false,
                 group: None,
                 number: None,
@@ -367,8 +377,24 @@ impl Editor {
                 ..original.clone()
             });
         }
+        // The kinds of the copies, by their id in the fragment: an end may be attached to a copy
+        // only when its kind is connectable (connectors-model, design D10).
+        let connectable: BTreeSet<&ShapeId> = fragment
+            .shapes
+            .iter()
+            .filter(|s| definition(&s.kind).is_some_and(|d| d.connectable))
+            .map(|s| &s.id)
+            .collect();
         for copy in &mut copies {
             copy.parent = copy.parent.as_ref().and_then(|p| renamed.get(p)).cloned();
+            if let Some(c) = copy.connector.as_mut() {
+                remap_ends(c, |id| {
+                    connectable
+                        .contains(id)
+                        .then(|| renamed.get(id).cloned())
+                        .flatten()
+                });
+            }
             // A copy carries its angle as the clipboard holds it; a value outside one turn is
             // brought into [0, 360) once, in memory, for a kind that rotates (`rotation`, design
             // D1). The clipboard text itself is never rewritten.
@@ -533,5 +559,9 @@ fn move_all(copies: &mut [Shape], dx: f64, dy: f64) {
     for copy in copies {
         copy.x += dx;
         copy.y += dy;
+        // A copied connector moves its ends and its route with the copies (design D10).
+        if let Some(c) = copy.connector.as_mut() {
+            *c = moved(c, pt(dx, dy));
+        }
     }
 }

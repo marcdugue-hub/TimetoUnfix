@@ -98,7 +98,8 @@ describe('Dictionaries', () => {
 	)
 
 	it('holds the name of every defined kind in both languages', () => {
-		expect(kinds).toHaveLength(49)
+		// 50 kinds since `connectors-model` (spec `shape-definitions` changed).
+		expect(kinds).toHaveLength(50)
 		for (const def of kinds) {
 			expect(dictionaries.en, def.nameKey).toHaveProperty([def.nameKey])
 			expect(dictionaries.fr, def.nameKey).toHaveProperty([def.nameKey])
@@ -111,9 +112,10 @@ describe('Dictionaries', () => {
 		expect(names.filter((k) => !defined.has(k))).toEqual([])
 	})
 
-	it.each(['en', 'fr'] as const)('gives the 49 kinds 49 different names in %s', (language) => {
+	it.each(['en', 'fr'] as const)('gives the 50 kinds 50 different names in %s', (language) => {
 		const names = kinds.map((d) => nameOf(language, d))
-		expect(new Set(names).size).toBe(49)
+		expect(new Set(names).size).toBe(50)
+		expect(names.filter((n) => !n)).toEqual([])
 	})
 
 	it('names the four Investment Horizon stars after their horizon, in both languages', () => {
@@ -312,7 +314,8 @@ describe('Dictionaries', () => {
 				else if (def.family === 'teaming') expect(name, def.key).toMatch(/team|quipe/i)
 				// The free shapes are not unFIX symbols: their names carry no unFIX term (spec
 				// `i18n`, change `shapes-core`).
-				else if (def.family === 'shape')
+				else if (def.family === 'shape' || def.family === 'connector')
+					// The connector is no unFIX symbol either (V9, change `connectors-model`).
 					for (const t of Object.values(term)) expect(name, def.key).not.toContain(t)
 				else expect(name, def.key).toContain(term[def.family])
 			}
@@ -482,6 +485,13 @@ describe('The text controls', () => {
 		for (const language of ['en', 'fr'] as const) {
 			expect(Object.keys(dictionaries[language]), language).not.toContain('palette.family.note')
 		}
+	})
+})
+
+describe('The connector is named in both languages', () => {
+	it('names the connector Connector in English and Connecteur in French', () => {
+		expect(dictionaries.en['kind.connector' as Key]).toBe('Connector')
+		expect(dictionaries.fr['kind.connector' as Key]).toBe('Connecteur')
 	})
 })
 
