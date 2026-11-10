@@ -1087,3 +1087,168 @@ fn undoing_a_page_duplicate_removes_its_connectors() {
     assert_eq!(e.document().shapes, first);
     assert_eq!(e.document().page_invariants(), Ok(()));
 }
+
+// ------------------------------------------------------------------ groups and composition
+//
+// Spec `groups`, "A connector is grouped like any shape"; spec `selection-composition`, "The
+// composition commands leave the connectors aside".
+
+/// An editor on `shapes` with one group `g` of the shapes named, the guides off.
+fn grouped(shapes: Vec<board_core::Shape>, members: &[&str]) -> Editor {
+    let shapes = shapes
+        .into_iter()
+        .map(|mut s| {
+            if members.contains(&s.id.0.as_str()) {
+                s.group = Some(board_core::GroupId::new("g"));
+            }
+            s
+        })
+        .collect();
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes,
+        groups: vec![board_core::Group {
+            id: board_core::GroupId::new("g"),
+            parent: None,
+        }],
+        settings: Settings {
+            non_overlap: false,
+            ..Settings::default()
+        },
+        ..Document::default()
+    });
+    guides_off(&mut e);
+    e
+}
+
+fn compose(e: &mut Editor, command: board_core::ComposeCommand) {
+    e.handle(Input::Compose {
+        command,
+        text_mins: Vec::new(),
+        t: 0.0,
+    });
+}
+
+#[test]
+fn a_connector_grouped_with_its_elements_moves_with_them() {
+    let mut e = grouped(
+        vec![
+            rect("A", 100.0, 100.0),
+            rect("B", 400.0, 300.0),
+            elbow("k", on("A", Anchor::Right), on("B", Anchor::Left)),
+        ],
+        &["A", "B", "k"],
+    );
+    drag(&mut e, (180.0, 150.0), (260.0, 150.0));
+    assert_eq!(pos(&e, "A"), (180.0, 100.0));
+    assert_eq!(pos(&e, "B"), (480.0, 300.0));
+    let moved: Vec<(f64, f64)> = Z.iter().map(|p| (p.0 + 80.0, p.1)).collect();
+    assert_eq!(route_of(&e, "k"), moved);
+    let c = connector_of(&e, "k");
+    assert!(c.from.shape.is_some() && c.to.shape.is_some());
+    undo(&mut e);
+    assert_eq!(pos(&e, "A"), (100.0, 100.0));
+    assert_eq!(route_of(&e, "k"), Z);
+}
+
+#[test]
+fn a_click_on_a_grouped_connector_selects_its_group() {
+    let mut e = grouped(
+        vec![
+            shape("C", "crewBar", None, (100.0, 500.0, 200.0, 44.0)),
+            elbow("k", at(300.0, 300.0), at(500.0, 300.0)),
+        ],
+        &["C", "k"],
+    );
+    click(&mut e, 400.0, 302.0);
+    let mut s = sel(&e);
+    s.sort();
+    assert_eq!(s, ["C", "k"]);
+}
+
+#[test]
+fn an_end_attached_outside_the_group_stays_on_its_element() {
+    let mut e = grouped(
+        vec![
+            rect("A", 100.0, 100.0),
+            rect("B", 400.0, 300.0),
+            elbow("k", on("A", Anchor::Right), on("B", Anchor::Left)),
+        ],
+        &["A", "k"],
+    );
+    drag(&mut e, (180.0, 150.0), (180.0, 250.0));
+    assert_eq!(pos(&e, "A"), (100.0, 200.0));
+    assert_eq!(pos(&e, "B"), (400.0, 300.0));
+    let c = connector_of(&e, "k");
+    assert_eq!(point_of(&c.from), (260.0, 250.0));
+    assert_eq!(point_of(&c.to), (400.0, 350.0));
+    assert!(c.from.shape.is_some() && c.to.shape.is_some());
+}
+
+#[test]
+fn a_connector_is_never_the_reference() {
+    let mut e = editor_free(vec![
+        elbow("k", at(300.0, 300.0), at(500.0, 300.0)),
+        shape("CA", "crewBar", None, (100.0, 500.0, 200.0, 44.0)),
+        shape("CB", "crewBar", None, (400.0, 600.0, 200.0, 44.0)),
+    ]);
+    click(&mut e, 400.0, 302.0);
+    shift_click(&mut e, 200.0, 522.0);
+    shift_click(&mut e, 500.0, 622.0);
+    assert_eq!(sel(&e), ["k", "CA", "CB"]);
+    compose(&mut e, board_core::ComposeCommand::AlignLeft);
+    assert_eq!(pos(&e, "CA"), (100.0, 500.0));
+    assert_eq!(pos(&e, "CB"), (100.0, 600.0));
+    assert_eq!(route_of(&e, "k"), [(300.0, 300.0), (500.0, 300.0)]);
+}
+
+#[test]
+fn an_aligned_element_takes_its_connector_along() {
+    let mut e = joined((400.0, 300.0), Anchor::Left);
+    click(&mut e, 180.0, 150.0);
+    shift_click(&mut e, 480.0, 350.0);
+    assert_eq!(sel(&e), ["A", "B"]);
+    let steps = e.undo_count();
+    compose(&mut e, board_core::ComposeCommand::AlignTop);
+    assert_eq!(pos(&e, "B"), (400.0, 100.0));
+    assert_eq!(point_of(&connector_of(&e, "k").to), (400.0, 150.0));
+    assert_eq!(e.undo_count(), steps + 1);
+    undo(&mut e);
+    assert_eq!(pos(&e, "B"), (400.0, 300.0));
+    assert_eq!(route_of(&e, "k"), Z);
+}
+
+#[test]
+fn same_width_does_not_resize_a_connector() {
+    let mut e = editor_free(vec![
+        shape("CA", "crewBar", None, (100.0, 500.0, 300.0, 44.0)),
+        elbow("k", at(300.0, 300.0), at(500.0, 400.0)),
+        shape("CB", "crewBar", None, (500.0, 600.0, 200.0, 44.0)),
+    ]);
+    let before = connector_of(&e, "k");
+    click(&mut e, 250.0, 522.0);
+    shift_click(&mut e, 400.0, 302.0);
+    shift_click(&mut e, 600.0, 622.0);
+    assert_eq!(sel(&e), ["CA", "k", "CB"]);
+    compose(&mut e, board_core::ComposeCommand::SameWidth);
+    assert_eq!(get(&e, "CB").w, 300.0);
+    assert_eq!(connector_of(&e, "k"), before);
+}
+
+/// The composition commands leave the connectors aside: a connector selected first is never the
+/// reference of Same width either, its box being its route.
+#[test]
+fn same_width_takes_the_first_unit_that_is_not_a_connector() {
+    let mut e = editor_free(vec![
+        elbow("k", at(300.0, 300.0), at(500.0, 400.0)),
+        shape("CA", "crewBar", None, (100.0, 500.0, 300.0, 44.0)),
+        shape("CB", "crewBar", None, (500.0, 600.0, 200.0, 44.0)),
+    ]);
+    click(&mut e, 400.0, 302.0);
+    shift_click(&mut e, 250.0, 522.0);
+    shift_click(&mut e, 600.0, 622.0);
+    assert_eq!(sel(&e), ["k", "CA", "CB"]);
+    compose(&mut e, board_core::ComposeCommand::SameWidth);
+    assert_eq!(get(&e, "CA").w, 300.0);
+    assert_eq!(get(&e, "CB").w, 300.0);
+}
