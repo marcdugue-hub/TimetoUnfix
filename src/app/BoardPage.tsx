@@ -498,6 +498,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						session={connectorStyle}
 						t={t}
 						onStroke={(value) => gateway.current?.setConnectorStyle({ field: 'stroke', value })}
+						onDash={(value) => gateway.current?.setConnectorStyle({ field: 'dash', value })}
 					/>
 				)}
 				{base && (

@@ -2,8 +2,10 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import type { Key } from '../i18n'
 import { type HeadKind, headAt } from './board/arrowheads'
 import type { ConnectorStyleSession } from './board/gateway'
+import type { StrokeStyle } from './board/strokes'
 import { ColorPalette } from './ColorPalette'
-import { BAR, DIVIDER, LineSample, ListPalette } from './ShapeStyleToolbar'
+import { IconButton } from './IconButton'
+import { BAR, DASHES, DIVIDER, ENTRIES, LineSample, ListPalette } from './ShapeStyleToolbar'
 import { placeStyleBar } from './styleBarPlacement'
 import { clearOfZoomCluster } from './zoom'
 
@@ -11,6 +13,7 @@ interface Props {
 	session: ConnectorStyleSession
 	t: (key: Key) => string
 	onStroke: (stroke: string) => void
+	onDash: (dash: StrokeStyle) => void
 }
 
 /** The sub-menus of the bar: at most one of them is open (`sub-palettes`, design D2). */
@@ -85,7 +88,7 @@ export function RouteSample({ route }: { route: 'elbow' | 'straight' | 'curve' }
  * and the path. No thickness control: the width of a connector stays 2. It decides no rule: a
  * choice sends one command to the gateway and the core makes the one history entry.
  */
-export function ConnectorStyleToolbar({ session, t, onStroke }: Props) {
+export function ConnectorStyleToolbar({ session, t, onStroke, onDash }: Props) {
 	const { anchor, values } = session
 	const ref = useRef<HTMLDivElement>(null)
 	const [palette, setPalette] = useState<OpenPalette>(null)
@@ -156,7 +159,25 @@ export function ConnectorStyleToolbar({ session, t, onStroke }: Props) {
 				onToggle={toggle('dash')}
 				onClose={close}
 				icon={<LineSample width={2} dash={dash} />}
-			/>
+			>
+				<div style={ENTRIES}>
+					{DASHES.map((style) => (
+						<IconButton
+							key={style}
+							label={t(`shapeStyle.${style}`)}
+							testId={`dash-${style}`}
+							pressed={values.dash === style}
+							onMouseDown={(e) => e.preventDefault()}
+							onClick={() => {
+								close()
+								onDash(style)
+							}}
+						>
+							<LineSample width={2} dash={style} />
+						</IconButton>
+					))}
+				</div>
+			</ListPalette>
 			<span aria-hidden="true" style={DIVIDER} />
 			<ListPalette
 				label={t('connectorStyle.startHead')}

@@ -43,8 +43,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 7. Dash style (connectors: "The dash style of a connector is solid, dashed or dotted")
 
-- [ ] 7.1 Write the failing Playwright tests in `e2e/connector-style.spec.ts`: `The dash style of a connector is solid, dashed or dotted › The three dash styles of a connector are in order`, `› Dashed draws the dashes of the shared constant` (`20 12`, flat ends, the head with no dash pattern), `› Dotted draws round dots on a connector` (`2 8`, round ends), `› Solid gives the default dash style`. Run `npx playwright test e2e/connector-style.spec.ts --project=chromium -g "dash style of a connector"`; expected failure: the palette `dash-palette` of the connector bar holds no entry (timeout on `dash-solid`).
-- [ ] 7.2 Implement the dash list of the bar with the dash palette of the shape bar (`DASHES`, `LineSample`, `dashArray`), wired to `Dash`. Verify the command of 7.1 and `npx vitest run src/app/board/strokes.test.ts`.
+- [x] 7.1 Write the failing Playwright tests in `e2e/connector-style.spec.ts`: `The dash style of a connector is solid, dashed or dotted › The three dash styles of a connector are in order`, `› Dashed draws the dashes of the shared constant` (`20 12`, flat ends, the head with no dash pattern), `› Dotted draws round dots on a connector` (`2 8`, round ends), `› Solid gives the default dash style`. Run `npx playwright test e2e/connector-style.spec.ts --project=chromium -g "dash style of a connector"`; expected failure: the palette `dash-palette` of the connector bar holds no entry (timeout on `dash-solid`).
+- [x] 7.2 Implement the dash list of the bar with the dash palette of the shape bar (`DASHES`, `LineSample`, `dashArray`), wired to `Dash`. Verify the command of 7.1 and `npx vitest run src/app/board/strokes.test.ts`.
 
 ## 8. Arrowheads (connectors: "Each end of a connector takes an arrowhead")
 
