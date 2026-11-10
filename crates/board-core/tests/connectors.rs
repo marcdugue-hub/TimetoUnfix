@@ -691,3 +691,116 @@ fn shift_click_adds_a_connector_to_the_selection() {
     shift_click(&mut e, 400.0, 302.0);
     assert_eq!(sel(&e), ["C", "k"]);
 }
+
+// ------------------------------------------------------------------ deletion
+//
+// Spec `shape-lifecycle`, "Deleting an element deletes the connectors attached to it".
+
+/// Rectangles A, B and C in a row, joined by `k1` from A to B and `k2` from B to C.
+fn three_joined() -> Editor {
+    let mut e = editor_free(vec![
+        rect("A", 100.0, 100.0),
+        rect("B", 400.0, 100.0),
+        rect("C", 700.0, 100.0),
+        elbow("k1", on("A", Anchor::Right), on("B", Anchor::Left)),
+        elbow("k2", on("B", Anchor::Right), on("C", Anchor::Left)),
+    ]);
+    guides_off(&mut e);
+    e
+}
+
+fn delete(e: &mut Editor) {
+    key(e, "Delete", mods());
+}
+
+#[test]
+fn deleting_an_element_deletes_its_connectors_in_one_step() {
+    let mut e = three_joined();
+    click(&mut e, 480.0, 180.0);
+    assert_eq!(sel(&e), ["B"]);
+    let steps = e.undo_count();
+    delete(&mut e);
+    assert_eq!(ids(&e), ["A", "C"]);
+    assert_eq!(e.undo_count(), steps + 1);
+    assert!(sel(&e).is_empty());
+    assert_eq!(e.document().page_invariants(), Ok(()));
+}
+
+#[test]
+fn undo_gives_back_the_element_and_its_connectors() {
+    let mut e = three_joined();
+    let before = e.document().shapes.clone();
+    click(&mut e, 480.0, 180.0);
+    delete(&mut e);
+    undo(&mut e);
+    assert_eq!(e.document().shapes, before);
+    redo(&mut e);
+    assert_eq!(ids(&e), ["A", "C"]);
+    assert_eq!(e.document().page_invariants(), Ok(()));
+}
+
+#[test]
+fn deleting_a_container_deletes_the_connectors_of_its_members() {
+    let mut e = editor_free(vec![
+        shape("B", "base", None, (100.0, 100.0, 600.0, 400.0)),
+        shape("C1", "crewBar", Some("B"), (200.0, 250.0, 100.0, 44.0)),
+        shape("C2", "crewBar", Some("B"), (450.0, 250.0, 100.0, 44.0)),
+        shape("P", "postIt", None, (900.0, 200.0, 200.0, 200.0)),
+        elbow("k1", on("C1", Anchor::Right), on("C2", Anchor::Left)),
+        elbow("k2", on("C2", Anchor::Right), on("P", Anchor::Left)),
+    ]);
+    click(&mut e, 400.0, 450.0);
+    assert_eq!(sel(&e), ["B"]);
+    let steps = e.undo_count();
+    delete(&mut e);
+    assert_eq!(ids(&e), ["P"]);
+    assert_eq!(e.undo_count(), steps + 1);
+    assert_eq!(e.document().page_invariants(), Ok(()));
+}
+
+#[test]
+fn a_connector_is_deleted_alone() {
+    let mut e = joined((400.0, 300.0), Anchor::Left);
+    let rects: Vec<_> = ["A", "B"].iter().map(|id| get(&e, id).clone()).collect();
+    click(&mut e, 330.0, 250.0);
+    assert_eq!(sel(&e), ["k"]);
+    key(&mut e, "Backspace", mods());
+    assert_eq!(ids(&e), ["A", "B"]);
+    assert_eq!(get(&e, "A"), &rects[0]);
+    assert_eq!(get(&e, "B"), &rects[1]);
+    undo(&mut e);
+    let c = connector_of(&e, "k");
+    assert!(c.from.shape.is_some() && c.to.shape.is_some());
+    assert_eq!(route_of(&e, "k"), Z);
+}
+
+#[test]
+fn a_connector_deleted_with_both_its_elements_is_deleted_once() {
+    let mut e = joined((400.0, 300.0), Anchor::Left);
+    drag(&mut e, (90.0, 90.0), (570.0, 410.0));
+    assert_eq!(sel(&e).len(), 3);
+    let steps = e.undo_count();
+    delete(&mut e);
+    assert!(ids(&e).is_empty());
+    assert_eq!(e.undo_count(), steps + 1);
+    undo(&mut e);
+    assert_eq!(ids(&e), ["A", "B", "k"]);
+    let c = connector_of(&e, "k");
+    assert!(c.from.shape.is_some() && c.to.shape.is_some());
+}
+
+#[test]
+fn a_free_end_over_a_deleted_element_keeps_its_connector() {
+    let mut e = editor_free(vec![
+        rect("A", 100.0, 100.0),
+        shape("P", "postIt", None, (500.0, 300.0, 200.0, 200.0)),
+        elbow("k", on("A", Anchor::Right), at(600.0, 400.0)),
+    ]);
+    click(&mut e, 650.0, 350.0);
+    assert_eq!(sel(&e), ["P"]);
+    delete(&mut e);
+    assert_eq!(ids(&e), ["A", "k"]);
+    let c = connector_of(&e, "k");
+    assert_eq!(c.from.shape.as_ref().map(|s| s.0.as_str()), Some("A"));
+    assert_eq!(point_of(&c.to), (600.0, 400.0));
+}
