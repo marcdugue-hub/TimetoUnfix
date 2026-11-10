@@ -40,9 +40,16 @@ interface Props {
 	automatic?: AutomaticSwatch
 	/**
 	 * True for a picker that asks for a fill: the twelve light tones follow the fifteen swatches,
-	 * each in the column of its strong tone (colors-palette, design D4). No control sets it yet.
+	 * each in the column of its strong tone (colors-palette, design D4): the fill color of a free
+	 * shape (shape-style).
 	 */
 	light?: boolean
+	/**
+	 * The colour marked as pressed, when it is not the one the button shows: `null` marks none (the
+	 * selected free shapes hold different colours, shape-style design D9). Absent, the shown
+	 * colour is the marked one.
+	 */
+	marked?: string | null
 }
 
 /** Side of a swatch and of the trigger's disc, in screen pixels. */
@@ -111,6 +118,7 @@ export function ColorPalette({
 	onChoose,
 	automatic,
 	light = false,
+	marked,
 }: Props) {
 	const trigger = useRef<HTMLButtonElement>(null)
 	const keepFocus = (e: { preventDefault(): void }) => e.preventDefault()
@@ -127,7 +135,11 @@ export function ColorPalette({
 			testId={`color-${swatch.hex.slice(1)}`}
 			// With an Automatic swatch a held colour is the only pressed one: a shape with no colour
 			// marks Automatic, whatever the colour of its kind (spec `text-style`, design D6).
-			pressed={automatic ? value !== undefined && swatch.hex === value : swatch.hex === current}
+			pressed={
+				automatic
+					? value !== undefined && swatch.hex === value
+					: swatch.hex === (marked === undefined ? current : marked)
+			}
 			onMouseDown={keepFocus}
 			onClick={() => choose(swatch.hex)}
 			style={style}

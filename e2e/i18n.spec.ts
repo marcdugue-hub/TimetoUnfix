@@ -2487,3 +2487,70 @@ test.describe('The free shapes and the Shapes group are named in both languages'
 		)
 	})
 })
+
+test.describe('The shape style bar is named in both languages', () => {
+	/** The accessible names of the controls of the shape style bar, in order. */
+	async function styleNames(page: Page): Promise<(string | null)[]> {
+		return page
+			.getByTestId('shape-style-toolbar')
+			.locator('button, input')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label')))
+	}
+
+	test('The style bar follows the language', async ({ page }) => {
+		await installHostCommands(page)
+		await openEditor(page)
+		await seed(page, { shapes: [{ id: 'R', kind: 'shapeRect', x: 300, y: 300, w: 160, h: 100 }] })
+		await click(page, { x: 380, y: 350 })
+		expect(await styleNames(page)).toEqual([
+			'Stroke color',
+			'Fill color',
+			'No fill',
+			'Thickness',
+			'Line style',
+			'Corner radius',
+		])
+		await sendLanguageCommand(page, 'fr')
+		await expect(page.getByTestId('shape-stroke')).toHaveAttribute(
+			'aria-label',
+			'Couleur du contour',
+		)
+		expect(await styleNames(page)).toEqual([
+			'Couleur du contour',
+			'Couleur de remplissage',
+			'Sans remplissage',
+			'Épaisseur',
+			'Style de trait',
+			'Arrondi des angles',
+		])
+		expect(await selectedIds(page)).toEqual(['R'])
+	})
+
+	test.describe('with a French locale', () => {
+		test.use({ locale: 'fr-FR' })
+
+		test('The entries of the thickness and the stroke style are named in both languages', async ({
+			page,
+		}) => {
+			await openEditorInFrench(page)
+			await seed(page, {
+				shapes: [{ id: 'O', kind: 'shapeOval', x: 300, y: 300, w: 160, h: 100 }],
+			})
+			await click(page, { x: 380, y: 350 })
+			for (const [trigger, palette, names] of [
+				['shape-thickness', 'thickness-palette', ['Fine', 'Moyenne', 'Épaisse']],
+				['shape-dash', 'dash-palette', ['Continu', 'Tirets', 'Pointillés']],
+			] as const) {
+				await page.getByTestId(trigger).click()
+				const entries = page.getByTestId(palette).locator('button')
+				await expect(entries).toHaveCount(3)
+				for (const [i, name] of names.entries()) {
+					await expect(entries.nth(i)).toHaveAttribute('aria-label', name)
+					await entries.nth(i).hover()
+					await expect(page.getByRole('tooltip')).toHaveText(name)
+				}
+				await page.keyboard.press('Escape')
+			}
+		})
+	})
+})

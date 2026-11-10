@@ -37,6 +37,9 @@ const DRAG_DISTANCE: f64 = 4.0;
 /// Screen pixels around a Base outline, or a member, that still count as a hit
 /// (`board-interaction`, Selecting shapes).
 const HIT_MARGIN: f64 = 3.0;
+/// Screen pixels on each side of the outline of a free shape with no fill that hit it (shape-style,
+/// design D5): a band of about 8 pixels.
+const TRANSPARENT_BAND: f64 = 4.0;
 /// Zoom bounds (`board-interaction`, Camera).
 const ZOOM_MIN: f64 = 0.05;
 const ZOOM_MAX: f64 = 8.0;
@@ -264,6 +267,10 @@ pub struct Editor {
     /// A right click hit a shape since the last delta (`stacking-order`, design D5): the page
     /// opens the context menu. Session view, never a record.
     context_menu: bool,
+    /// The free shapes as they were before the first preview of the corner radius slider, while a
+    /// drag of it runs (shape-style, design D3). Session state: the commit records one entry from
+    /// them, and any other input finalises them first.
+    style_preview: Option<Vec<Shape>>,
 }
 
 pub(crate) fn shape_polygon(s: &Shape) -> Poly {
@@ -433,6 +440,7 @@ impl Editor {
         }
         self.assets = assets;
         self.history.clear();
+        self.style_preview = None;
         self.saved = self.snapshot_saved();
         self.selection.clear();
         self.tool = None;
@@ -509,6 +517,10 @@ impl Editor {
 
     /// Handles one raw input event and returns what the page must redraw.
     pub fn handle(&mut self, input: Input) -> Delta {
+        // A pending preview of the slider is one step before anything else happens (design D3).
+        if !matches!(input, Input::SetShapeStyle { .. }) {
+            self.finalise_style_preview();
+        }
         // While a shape is open the keyboard and the pointer belong to its text. The wheel stays
         // with the board, so that the camera still moves.
         if self.editing.is_some()
@@ -668,6 +680,9 @@ impl Editor {
             Input::ReduceToMarker { .. } => self.reduce_to_marker(),
             Input::EnlargeBase { .. } => self.enlarge_base(),
             Input::ResetTextBox { .. } => self.reset_text_box(),
+            Input::SetShapeStyle {
+                change, preview, ..
+            } => self.set_shape_style(change, preview),
             Input::Paste { fragment, x, y, .. } => {
                 if matches!(self.gesture, Gesture::Idle) {
                     self.paste_fragment(&fragment, pt(x, y));
@@ -943,6 +958,13 @@ impl Editor {
         let margin = HIT_MARGIN / self.camera.zoom;
         self.doc.shapes.iter().rev().find_map(|s| {
             let poly = shape_polygon(s);
+            // A free shape with no fill is hit by its outline only, in a band of 4 screen pixels
+            // or half of its drawn stroke (shape-style, design D5): a click inside goes on to the
+            // shapes behind it.
+            if let Some(width) = shape_style::transparent_width(s) {
+                let band = (TRANSPARENT_BAND / self.camera.zoom).max(width / 2.0);
+                return (distance_to_outline(p, &poly) <= band).then(|| s.id.clone());
+            }
             let hit = match effective_role(s).hit {
                 HitArea::Outline => {
                     point_in_convex(p, &poly)
@@ -1830,6 +1852,9 @@ mod pages_edit;
 
 #[path = "editor_stacking.rs"]
 mod stacking_edit;
+
+#[path = "editor_shape_style.rs"]
+mod shape_style;
 
 #[cfg(test)]
 #[path = "editor_tests.rs"]

@@ -21,6 +21,7 @@ import {
 	type CompositionSession,
 	type EditSession,
 	type ShapeSession,
+	type ShapeStyleSession,
 	type StarSession,
 	type TeamSession,
 	type TextSession,
@@ -41,6 +42,7 @@ import { Palette } from './Palette'
 import { PostItToolbar } from './PostItToolbar'
 import { PageControl } from './pages/PageControl'
 import { PropertiesDialog } from './properties/PropertiesDialog'
+import { ShapeStyleToolbar } from './ShapeStyleToolbar'
 import { ShapeToolbar } from './ShapeToolbar'
 import { StarToolbar } from './StarToolbar'
 import { STARTER_KIND, starterDocument } from './starter'
@@ -84,6 +86,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	const [shapeToolbar, setShapeToolbar] = useState<ShapeSession | null>(null)
 	const [textToolbar, setTextToolbar] = useState<TextSession | null>(null)
 	const [composition, setComposition] = useState<CompositionSession | null>(null)
+	const [shapeStyle, setShapeStyle] = useState<ShapeStyleSession | null>(null)
 	// The zoom of the camera, published by the gateway: the controls keep no copy of the camera.
 	const [zoom, setZoom] = useState(1)
 	// The pages of the document and the current one, published by the gateway (change `pages-ui`).
@@ -317,6 +320,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				setShapeToolbar(s.shape)
 				setTextToolbar(s.text)
 				setComposition(s.composition)
+				setShapeStyle(s.shapeStyle)
 				setZoom(s.zoom)
 				setLanguage(s.language)
 				setPages(s.pages)
@@ -548,6 +552,23 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						onCommand={(command) => gateway.current?.compose(command)}
 						onGroup={() => gateway.current?.groupSelection()}
 						onUngroup={() => gateway.current?.ungroupSelection()}
+					/>
+				)}
+				{shapeStyle && (
+					// After the composition palette, so that the bar is placed once that palette is.
+					<ShapeStyleToolbar
+						key={shapeStyle.ids.join(',')}
+						session={shapeStyle}
+						t={t}
+						onStroke={(value) => gateway.current?.setShapeStyle({ field: 'stroke', value })}
+						onFill={(value) => gateway.current?.setShapeStyle({ field: 'fill', value })}
+						onNoFill={(value) => gateway.current?.setShapeStyle({ field: 'noFill', value })}
+						onWidth={(value) => gateway.current?.setShapeStyle({ field: 'width', value })}
+						onDash={(value) => gateway.current?.setShapeStyle({ field: 'dash', value })}
+						onRadius={(value, preview) =>
+							gateway.current?.setShapeStyle({ field: 'radius', value }, preview)
+						}
+						onResetTextBox={() => gateway.current?.resetTextBox()}
 					/>
 				)}
 				<ZoomControls

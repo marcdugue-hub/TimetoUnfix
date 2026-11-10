@@ -593,6 +593,8 @@ test.describe('Every kind has a definition', () => {
 		expect(ratio('shapeDiamond')).toBe(1)
 		expect(ratio('shapeTriangle')).toBeCloseTo(2 / Math.sqrt(3), 9)
 		expect(drawn.filter((d) => d.draw?.cornerRadius).map((d) => d.key)).toEqual(['shapeRect'])
+		// The default radius 4 of the rectangle (spec `shape-definitions` changed by shape-style).
+		expect(drawn.map((d) => d.draw?.radius)).toEqual([0, 4, 0, 0])
 	})
 
 	test('A free shape is a contained free element that contains nothing', async ({ page }) => {
@@ -615,8 +617,9 @@ test.describe('Every kind has a definition', () => {
 		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
 		for (const key of SHAPES) {
 			const d = kinds.find((x) => x.key === key)
-			expect(d?.style, key).toMatchObject({ stroke: '#000000', fill: '#ffffff', strokeWidth: 2 })
+			expect(d?.style, key).toMatchObject({ stroke: '#000000', fill: '#ffffff', strokeWidth: 3 })
 			expect(d?.style.dash ?? null, key).toBeNull()
+			expect(d?.draw?.radius, key).toBe(key === 'shapeRect' ? 4 : 0)
 		}
 	})
 })

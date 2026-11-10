@@ -606,6 +606,32 @@ test.describe('The color palette holds three neutrals and twelve hues in a stron
 		await expect(palette(page)).toBeVisible()
 		await expect(palette(page).locator('button')).toHaveCount(16)
 		for (const hex of LIGHT_SWATCHES) await expect(button(page, hex)).toHaveCount(0)
+		// The stroke color palette of a free shape asks for no fill either (spec changed by
+		// shape-style: the stroke picker shows the fifteen swatches only).
+		await pressEscape(page)
+		await seed(page, { shapes: [{ id: 'R', kind: 'shapeRect', x: 300, y: 300, w: 160, h: 100 }] })
+		await select(page, 'R')
+		await page.getByTestId('shape-stroke').click()
+		await expect(palette(page)).toBeVisible()
+		await expect(palette(page).locator('button')).toHaveCount(15)
+		for (const hex of LIGHT_SWATCHES) await expect(button(page, hex)).toHaveCount(0)
+	})
+
+	test('The fill picker of a free shape shows the light block', async ({ page }) => {
+		await seed(page, { shapes: [{ id: 'R', kind: 'shapeRect', x: 300, y: 300, w: 160, h: 100 }] })
+		await select(page, 'R')
+		await page.getByTestId('shape-fill').click()
+		await expect(palette(page)).toBeVisible()
+		const ids = await palette(page)
+			.locator('button')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
+		expect(ids).toEqual([...SWATCHES, ...LIGHT_SWATCHES].map((hex) => `color-${hex}`))
+		// Each light swatch lies in the column of its strong tone.
+		for (const [i, light] of LIGHT_SWATCHES.entries()) {
+			const strong = await button(page, SWATCHES[i + 3] ?? '').boundingBox()
+			const pale = await button(page, light).boundingBox()
+			expect(Math.abs((pale?.x ?? 0) - (strong?.x ?? -100)), light).toBeLessThanOrEqual(1)
+		}
 	})
 })
 
@@ -1113,6 +1139,33 @@ test.describe('Every sub-menu of a toolbar opens in a secondary palette', () => 
 			)
 			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid') ?? ''))
 	}
+
+	test('The sub-menus of the shape style bar open in a secondary palette', async ({ page }) => {
+		await seed(page, { shapes: [{ id: 'R', kind: 'shapeRect', x: 300, y: 300, w: 160, h: 100 }] })
+		await select(page, 'R')
+		const bar = page.getByTestId('shape-style-toolbar')
+		await expect(bar).toBeVisible()
+		const all = () =>
+			page
+				.locator(
+					'[data-testid="color-palette"], [data-testid="thickness-palette"], [data-testid="dash-palette"]',
+				)
+				.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid') ?? ''))
+		for (const [button, expected] of [
+			['shape-stroke', 'color-palette'],
+			['shape-fill', 'color-palette'],
+			['shape-thickness', 'thickness-palette'],
+			['shape-dash', 'dash-palette'],
+		] as const) {
+			await page.getByTestId(button).click()
+			await expect(page.getByTestId(expected)).toBeVisible()
+			expect(await all()).toEqual([expected])
+			await expect(page.getByTestId(button)).toHaveAttribute('aria-expanded', 'true')
+			const barBox = await bar.boundingBox()
+			const box = await paletteBox(page, expected)
+			expect(Math.abs(box.y + box.height - ((barBox?.y ?? 0) - 8))).toBeLessThanOrEqual(1)
+		}
+	})
 
 	test('A sub-menu palette opens above its toolbar', async ({ page }) => {
 		await seed(page, {

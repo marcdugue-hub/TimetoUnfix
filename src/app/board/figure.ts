@@ -150,12 +150,10 @@ export function figure(
 	// A free shape: its own stroke, width, dash, fill and corner radius over the defaults of its
 	// kind, and no darker border from its fill (spec `shapes`, design D4).
 	if (def.draw) {
-		const attrs = freeShapeAttributes(def, fill, shapeStyle)
-		const body = primitive(def, w, h, {
-			...attrs,
-			'vector-effect': 'non-scaling-stroke',
-			'stroke-width': Number(attrs['stroke-width']) * scale,
-		})
+		// The outline is in document units: it follows the zoom and the scale of an export, unlike
+		// the outline of an unFIX element (shape-style, design D6).
+		const attrs = freeShapeAttributes(def, fill, shapeStyle, w, h)
+		const body = primitive(def, w, h, attrs)
 		body.setAttribute('data-part', 'body')
 		return [body]
 	}

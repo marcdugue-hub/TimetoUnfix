@@ -36,6 +36,7 @@ import {
 	scaleOption,
 	seed,
 	selectedIds,
+	setCamera,
 	setExportChoices,
 	svgQuery,
 	svgText,
@@ -674,5 +675,94 @@ test.describe('The free shapes are in the file', () => {
 			expect(vx + vw - c.x).toBeGreaterThanOrEqual(32 - 0.01)
 			expect(vy + vh - c.y).toBeGreaterThanOrEqual(32 - 0.01)
 		}
+	})
+})
+
+test.describe('Every style of a free shape is exported as drawn', () => {
+	test('The dash patterns are exported', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{ id: 'O', kind: 'shapeOval', x: 100, y: 100, w: 160, h: 100, dash: 'dashed' },
+				{ id: 'T', kind: 'shapeTriangle', x: 400, y: 100, w: 120, h: 104, dash: 'dotted' },
+			],
+			settings: NO_SHADOWS,
+		} as never)
+		const svg = svgText(await exportAs(page, { format: 'svg' }))
+		const [oval] = await svgQuery(page, svg, '[data-shape-id="O"] [data-part="body"]')
+		const [triangle] = await svgQuery(page, svg, '[data-shape-id="T"] [data-part="body"]')
+		expect(oval?.attrs['stroke-dasharray']).toBe('30 18')
+		expect(triangle?.attrs['stroke-dasharray']).toBe('3 12')
+		expect(triangle?.attrs['stroke-linecap']).toBe('round')
+	})
+
+	test('The thickness is exported in document units', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'R', kind: 'shapeRect', x: 300, y: 300, w: 160, h: 100, strokeWidth: 5 }],
+			settings: NO_SHADOWS,
+		} as never)
+		await setCamera(page, { x: 200, y: 200, zoom: 2 })
+		const svg = svgText(await exportAs(page, { format: 'svg' }))
+		const [body] = await svgQuery(page, svg, '[data-shape-id="R"] [data-part="body"]')
+		expect(body?.attrs['stroke-width']).toBe('5')
+		expect(body?.attrs['vector-effect']).toBeUndefined()
+		const file = await exportAs(page, { format: 'png', scale: 2, background: true })
+		const image = await decodePng(page, file.bytes)
+		// The rectangle starts 32 units in, 64 pixels at x2: count the dark pixels of its left edge
+		// on the row of its middle.
+		const y = (32 + 50) * 2
+		let dark = 0
+		for (let x = 40; x < 90; x++) {
+			const i = (y * image.w + x) * 4
+			if (Math.max(image.data[i] ?? 255, image.data[i + 1] ?? 255, image.data[i + 2] ?? 255) < 128)
+				dark++
+		}
+		expect(dark).toBeGreaterThanOrEqual(9)
+		expect(dark).toBeLessThanOrEqual(11)
+	})
+
+	test('A free shape with no fill is exported transparent', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'R', kind: 'shapeRect', x: 300, y: 300, w: 160, h: 100, noFill: true }],
+			settings: NO_SHADOWS,
+		} as never)
+		const svg = svgText(await exportAs(page, { format: 'svg' }))
+		const [body] = await svgQuery(page, svg, '[data-shape-id="R"] [data-part="body"]')
+		expect(body?.attrs.fill).toBe('none')
+		expect(body?.attrs.stroke).toBe('#000000')
+		const file = await exportAs(page, { format: 'png', scale: 1, background: true })
+		const image = await decodePng(page, file.bytes)
+		const at = (x: number, y: number) => {
+			const i = (y * image.w + x) * 4
+			return [image.data[i], image.data[i + 1], image.data[i + 2]]
+		}
+		expect(at(32 + 80, 32 + 50)).toEqual([0xf2, 0xf2, 0xf2])
+		expect(Math.max(...(at(32, 32 + 50) as number[]))).toBeLessThan(100)
+	})
+
+	test('The capped radius is exported', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'R', kind: 'shapeRect', x: 300, y: 300, w: 40, h: 20, radius: 32 }],
+			settings: NO_SHADOWS,
+		} as never)
+		const svg = svgText(await exportAs(page, { format: 'svg' }))
+		const [body] = await svgQuery(page, svg, '[data-shape-id="R"] [data-part="body"]')
+		expect(body?.attrs.rx).toBe('10')
+		expect(body?.attrs.ry).toBe('10')
+	})
+
+	test('The fill and the stroke chosen in the bar are exported', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ id: 'D', kind: 'shapeDiamond', x: 300, y: 300, w: 140, h: 100 }],
+			settings: NO_SHADOWS,
+		})
+		await click(page, { x: 370, y: 350 })
+		await page.getByTestId('shape-stroke').click()
+		await page.getByTestId('color-0470a5').click()
+		await page.getByTestId('shape-fill').click()
+		await page.getByTestId('color-ffe2df').click()
+		const svg = svgText(await exportAs(page, { format: 'svg' }))
+		const [body] = await svgQuery(page, svg, '[data-shape-id="D"] [data-part="body"]')
+		expect(body?.attrs.stroke).toBe('#0470a5')
+		expect(body?.attrs.fill).toBe('#ffe2df')
 	})
 })

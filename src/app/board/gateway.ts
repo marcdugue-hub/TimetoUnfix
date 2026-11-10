@@ -21,6 +21,7 @@ import type {
 	StackCommand,
 	StackCommands,
 	Stage,
+	StyleChange,
 	VerticalAlign,
 } from '../../core-pkg/board'
 import init, {
@@ -65,6 +66,7 @@ import { modalDialogOpen } from './modal-dialog'
 import { type PasteFile, planPaste } from './paste-plan'
 import { boundsOf } from './rotation'
 import { Scene } from './scene'
+import { type ShapeStyleValues, shapeStyleValues } from './style-session'
 
 const PLATFORM = platformNow()
 const IS_MAC = PLATFORM === 'darwin'
@@ -221,6 +223,20 @@ export interface TextSession {
 }
 
 /**
+ * The selected free shapes, while the shape style bar is shown (spec `shapes`, shape-style design
+ * D8): their ids, the values the bar marks (`shapeStyleValues`), whether the one selected shape
+ * carries a text box (the reset button), whether the composition palette is shown above the same
+ * box, and the union of their turned boxes in screen pixels.
+ */
+export interface ShapeStyleSession {
+	ids: readonly string[]
+	values: ShapeStyleValues
+	textBox: boolean
+	composition: boolean
+	anchor: { x: number; y: number; w: number; h: number }
+}
+
+/**
  * Two or more selected shapes, or exactly one selected group, while the composition palette is
  * shown: the bounding box of the selection in screen pixels, the number of units and the number of
  * selected groups, so that the palette picks its buttons without knowing a rule (`groups`, design
@@ -269,6 +285,11 @@ export interface UiState {
 	 * gesture running and no text open.
 	 */
 	composition: CompositionSession | null
+	/**
+	 * The shape style bar: one or more shapes selected, every one a free shape, no gesture running
+	 * and no text open (spec `shapes`, shape-style design D8).
+	 */
+	shapeStyle: ShapeStyleSession | null
 	/** The text being edited, while a shape is open for editing. */
 	editing: EditSession | null
 	nonOverlap: boolean
@@ -1531,6 +1552,16 @@ export class BoardGateway {
 		this.send({ type: 'resetTextBox', t: performance.now() })
 	}
 
+	/**
+	 * One choice of the shape style bar, for every selected free shape (spec `shapes`, shape-style
+	 * design D2): the core applies it as one history entry, the default of a kind removing the
+	 * field. A `preview` is a value of the corner radius slider while it is dragged: drawn at once
+	 * with no entry, the commit at the release making the one entry of the drag (design D3).
+	 */
+	setShapeStyle(change: StyleChange, preview = false): void {
+		this.send({ type: 'setShapeStyle', change, preview, t: performance.now() })
+	}
+
 	/** The Group command: Cmd+G / Ctrl+G and the Group button. One input, one history entry. */
 	groupSelection(): void {
 		this.send({ type: 'groupUnits', t: performance.now() })
@@ -2110,6 +2141,55 @@ export class BoardGateway {
 		return this.lastComposition
 	}
 
+	private lastShapeStyle: ShapeStyleSession | null = null
+
+	/**
+	 * The shape style bar (spec `shapes`, shape-style design D8): one or more shapes are selected,
+	 * every one of a kind whose definition has a `draw` part (never a key), no gesture runs and no
+	 * text is open. The anchor is the union of the turned boxes in screen pixels. The same object
+	 * while nothing in it changed.
+	 */
+	private shapeStyleSession(delta: Delta): ShapeStyleSession | null {
+		const selection = delta.selection
+		const free = selection.every((o) => this.definitions.find((d) => d.key === o.kind)?.draw)
+		if (selection.length < 1 || !free || delta.dragging || delta.resizing || delta.editing) {
+			this.lastShapeStyle = null
+			return null
+		}
+		const c = delta.camera
+		let left = Number.POSITIVE_INFINITY
+		let top = Number.POSITIVE_INFINITY
+		let right = Number.NEGATIVE_INFINITY
+		let bottom = Number.NEGATIVE_INFINITY
+		for (const o of selection) {
+			const b = boundsOf(o)
+			left = Math.min(left, b.x)
+			top = Math.min(top, b.y)
+			right = Math.max(right, b.x + b.w)
+			bottom = Math.max(bottom, b.y + b.h)
+		}
+		const anchor = {
+			x: (left - c.x) * c.zoom,
+			y: (top - c.y) * c.zoom,
+			w: (right - left) * c.zoom,
+			h: (bottom - top) * c.zoom,
+		}
+		const shapes = selection.flatMap((o) => {
+			const data = this.scene.dataOf(o.id)
+			return data ? [data] : []
+		})
+		const values = shapeStyleValues(shapes, this.definitions)
+		const ids = selection.map((o) => o.id)
+		const textBox = shapes.length === 1 && shapes[0]?.textBox !== undefined
+		const { units, groups } = delta.composition
+		const composition = units >= 2 || groups >= 1
+		const next: ShapeStyleSession = { ids, values, textBox, composition, anchor }
+		const last = this.lastShapeStyle
+		if (last && JSON.stringify(last) === JSON.stringify(next)) return last
+		this.lastShapeStyle = next
+		return next
+	}
+
 	private publish(): void {
 		const delta = this.lastDelta
 		if (!delta) return
@@ -2122,6 +2202,7 @@ export class BoardGateway {
 			shape: this.shapeSession(delta),
 			text: this.textSession(delta),
 			composition: this.compositionSession(delta),
+			shapeStyle: this.shapeStyleSession(delta),
 			editing: this.session(delta),
 			nonOverlap: delta.nonOverlap,
 			memberNonOverlap: delta.memberNonOverlap,

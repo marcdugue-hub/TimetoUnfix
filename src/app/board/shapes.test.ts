@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { ShapeDef } from '../../core-pkg/board'
 import init, { Board } from '../../core-pkg/board'
-import { dashPattern, freeShapeAttributes, polygonPoints } from './shapes'
+import { freeShapeAttributes, polygonPoints } from './shapes'
 
 let kinds: ShapeDef[] = []
 
@@ -39,49 +39,75 @@ describe('The four free shapes are four kinds of one table', () => {
 
 describe('A free shape is drawn black on white by default', () => {
 	it('A new free shape is black on white and solid', () => {
-		const attrs = freeShapeAttributes(kind('shapeRect'), undefined, {})
-		expect(attrs).toMatchObject({ stroke: '#000000', fill: '#ffffff', 'stroke-width': 2 })
+		const attrs = freeShapeAttributes(kind('shapeRect'), undefined, {}, 160, 100)
+		expect(attrs).toMatchObject({
+			stroke: '#000000',
+			fill: '#ffffff',
+			'stroke-width': 3,
+			rx: 4,
+			ry: 4,
+		})
 		expect(attrs['stroke-dasharray']).toBeUndefined()
-		expect(attrs.rx).toBeUndefined()
 	})
 
 	it('A style read from a file is drawn', () => {
-		const attrs = freeShapeAttributes(kind('shapeRect'), '#d6edfe', {
-			stroke: '#bf3a39',
-			strokeWidth: 4,
-			dash: 'dashed',
-			radius: 12,
-		})
+		const attrs = freeShapeAttributes(
+			kind('shapeRect'),
+			'#d6edfe',
+			{ stroke: '#bf3a39', strokeWidth: 5, dash: 'dashed', radius: 12 },
+			160,
+			100,
+		)
 		expect(attrs).toMatchObject({
 			stroke: '#bf3a39',
 			fill: '#d6edfe',
-			'stroke-width': 4,
-			'stroke-dasharray': dashPattern('dashed', 4) ?? 'none',
+			'stroke-width': 5,
+			'stroke-dasharray': '50 30',
 			rx: 12,
 			ry: 12,
 		})
-		expect(dashPattern('dashed', 4)).toBe('12 8')
-		expect(dashPattern('solid', 4)).toBeUndefined()
-		expect(dashPattern(undefined, 4)).toBeUndefined()
 	})
 
 	it('The dotted style draws dots', () => {
-		const attrs = freeShapeAttributes(kind('shapeOval'), undefined, { dash: 'dotted' })
-		expect(attrs['stroke-dasharray']).toBe('0 4')
+		const attrs = freeShapeAttributes(kind('shapeOval'), undefined, { dash: 'dotted' }, 160, 100)
+		expect(attrs['stroke-dasharray']).toBe('3 12')
 		expect(attrs['stroke-linecap']).toBe('round')
-		expect(dashPattern('dotted', 2)).not.toBe(dashPattern('dashed', 2))
+		const dashed = freeShapeAttributes(kind('shapeOval'), undefined, { dash: 'dashed' }, 160, 100)
+		expect(dashed['stroke-dasharray']).not.toBe(attrs['stroke-dasharray'])
 	})
 
 	it('A radius on another free shape is ignored', () => {
 		for (const key of ['shapeOval', 'shapeDiamond', 'shapeTriangle']) {
-			const attrs = freeShapeAttributes(kind(key), undefined, { radius: 12 })
+			const attrs = freeShapeAttributes(kind(key), undefined, { radius: 12 }, 160, 100)
 			expect(attrs.rx, key).toBeUndefined()
 			expect(attrs.ry, key).toBeUndefined()
 		}
 	})
 
 	it('The fill does not change the stroke', () => {
-		const attrs = freeShapeAttributes(kind('shapeTriangle'), '#ffe2df', {})
+		const attrs = freeShapeAttributes(kind('shapeTriangle'), '#ffe2df', {}, 120, 104)
 		expect(attrs).toMatchObject({ fill: '#ffe2df', stroke: '#000000' })
+	})
+
+	it('A shape with no fill has no inside', () => {
+		const attrs = freeShapeAttributes(kind('shapeRect'), '#d6edfe', { noFill: true }, 160, 100)
+		expect(attrs).toMatchObject({ fill: 'none', stroke: '#000000', 'stroke-width': 3 })
+		const plain = freeShapeAttributes(kind('shapeOval'), undefined, { noFill: true }, 160, 100)
+		expect(plain.fill).toBe('none')
+	})
+
+	it('The radius is capped at half of the smaller side', () => {
+		const capped = freeShapeAttributes(kind('shapeRect'), undefined, { radius: 32 }, 40, 20)
+		expect(capped).toMatchObject({ rx: 10, ry: 10 })
+		const whole = freeShapeAttributes(kind('shapeRect'), undefined, { radius: 32 }, 160, 100)
+		expect(whole).toMatchObject({ rx: 32, ry: 32 })
+		const square = freeShapeAttributes(kind('shapeRect'), undefined, { radius: 0 }, 160, 100)
+		expect(square.rx).toBeUndefined()
+		expect(square.ry).toBeUndefined()
+	})
+
+	it('The outline of a free shape follows the zoom', () => {
+		const attrs = freeShapeAttributes(kind('shapeRect'), undefined, {}, 160, 100)
+		expect(attrs['vector-effect']).toBeUndefined()
 	})
 })

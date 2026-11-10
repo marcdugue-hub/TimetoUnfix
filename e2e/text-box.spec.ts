@@ -1245,6 +1245,33 @@ test.describe('A shape with a text box offers to reset it', () => {
 		expect(Number(await label.getAttribute('y'))).toBeCloseTo(50, 6)
 	})
 
+	test('The shape style bar resets the text box of a free shape', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{
+					id: 'R',
+					kind: 'shapeRect',
+					x: 300,
+					y: 300,
+					w: 160,
+					h: 100,
+					text: '::center:: Plan',
+					textBox: { x: 0.05, y: 0.05, w: 0.4, h: 0.3 },
+				},
+			],
+		})
+		await click(page, { x: 440, y: 380 })
+		expect(await selectedIds(page)).toEqual(['R'])
+		const bar = page.getByTestId('shape-style-toolbar')
+		await bar.getByTestId('reset-text-box').click()
+		expect(await readShape(page, 'R')).not.toHaveProperty('textBox')
+		const letters = await lettersOf(page, 'R')
+		expect((letters?.x ?? 0) + (letters?.w ?? 0) / 2).toBeCloseTo(380, 0)
+		expect((letters?.y ?? 0) + (letters?.h ?? 0) / 2).toBeCloseTo(350, 0)
+		await expect(bar).toBeVisible()
+		await expect(bar.getByTestId('reset-text-box')).toHaveCount(0)
+	})
+
 	test('The shape toolbar resets the text box', async ({ page }) => {
 		await seed(page, {
 			shapes: [

@@ -505,9 +505,10 @@ export class Scene {
 			strokeWidth: s.strokeWidth,
 			dash: s.dash,
 			radius: s.radius,
+			noFill: s.noFill,
 		}
 		const styleKey = def?.draw
-			? `${s.stroke ?? ''},${s.strokeWidth ?? ''},${s.dash ?? ''},${s.radius ?? ''}`
+			? `${s.stroke ?? ''},${s.strokeWidth ?? ''},${s.dash ?? ''},${s.radius ?? ''},${s.noFill === true}`
 			: ''
 		const content = `${styleKey},${picture ?? ''},${s.asset ?? ''},${legend},${s.kind},${s.w},${h},${s.h},${s.text ?? ''},${hidden},${s.avatar?.face ?? ''},${s.avatar?.lead ?? false},${fill ?? ''},${s.textFit === true},${this.shadows},${iconFill ?? ''},${s.font ?? ''},${s.textColor ?? ''},${s.verticalAlign ?? ''},${box},${marker},${s.number ?? ''},${this.language},${angle}`
 		if (entry.content !== content) {

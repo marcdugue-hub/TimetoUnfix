@@ -3222,16 +3222,18 @@ test.describe('Files that are refused (pages)', () => {
 // ------------------------------------------ the style of a free shape travels (shapes-core)
 
 test.describe('The style of a free shape travels in the file', () => {
-	const STYLE_KEYS = ['stroke', 'strokeWidth', 'dash', 'radius', 'fill']
+	const STYLE_KEYS = ['stroke', 'strokeWidth', 'dash', 'radius', 'fill', 'noFill']
 
 	test('A free shape with no style writes no style field', async ({ page }) => {
 		await fresh(page)
 		await seed(page, { shapes: [] })
+		await createShape(page, 'shapeOval', { x: 200, y: 300 })
 		await createShape(page, 'shapeRect', { x: 400, y: 300 })
-		await createShape(page, 'shapeTriangle', { x: 700, y: 300 })
+		await createShape(page, 'shapeDiamond', { x: 600, y: 300 })
+		await createShape(page, 'shapeTriangle', { x: 800, y: 300 })
 		const file = await saveFile(page)
 		const saved = readTtufx(file.bytes).document.shapes as unknown as Record<string, unknown>[]
-		expect(saved).toHaveLength(2)
+		expect(saved).toHaveLength(4)
 		for (const shape of saved)
 			for (const key of STYLE_KEYS) expect(shape, key).not.toHaveProperty(key)
 	})
@@ -3241,8 +3243,8 @@ test.describe('The style of a free shape travels in the file', () => {
 		const style = {
 			stroke: '#bf3a39',
 			fill: '#d6edfe',
-			strokeWidth: 4,
-			dash: 'dashed',
+			strokeWidth: 5,
+			dash: 'dotted',
 			radius: 12,
 		}
 		const bytes = buildTtufx({
@@ -3252,6 +3254,12 @@ test.describe('The style of a free shape travels in the file', () => {
 		})
 		const opened = await openFile(page, bytes)
 		expect(await readShape(opened, 'R')).toMatchObject(style)
+		const body = part(opened, 'R', 'body')
+		await expect(body).toHaveAttribute('stroke', '#bf3a39')
+		await expect(body).toHaveAttribute('fill', '#d6edfe')
+		await expect(body).toHaveAttribute('stroke-width', '5')
+		await expect(body).toHaveAttribute('stroke-dasharray', '5 20')
+		await expect(body).toHaveAttribute('rx', '12')
 		const file = await saveFile(opened)
 		expect(readTtufx(file.bytes).document.shapes[0]).toMatchObject(style)
 	})
@@ -3260,13 +3268,62 @@ test.describe('The style of a free shape travels in the file', () => {
 		await fresh(page)
 		const bytes = buildTtufx({
 			document: {
-				shapes: [{ id: 'O', kind: 'shapeOval', x: 300, y: 300, w: 160, h: 100, dash: 'wavy' }],
+				shapes: [
+					{
+						id: 'T',
+						kind: 'shapeTriangle',
+						x: 300,
+						y: 300,
+						w: 120,
+						h: 104,
+						dash: 'wavy',
+						strokeWidth: -3,
+					},
+				],
 			} as unknown as Document,
 		})
 		const opened = await openFile(page, bytes)
-		expect(await readShape(opened, 'O')).not.toHaveProperty('dash')
-		await expect(part(opened, 'O', 'body')).not.toHaveAttribute('stroke-dasharray', /./)
+		expect(await readShape(opened, 'T')).not.toHaveProperty('dash')
+		const body = part(opened, 'T', 'body')
+		await expect(body).not.toHaveAttribute('stroke-dasharray', /./)
+		await expect(body).toHaveAttribute('stroke-width', '3')
 		const file = await saveFile(opened)
 		expect(readTtufx(file.bytes).document.shapes[0]).not.toHaveProperty('dash')
+		expect(readTtufx(file.bytes).document.shapes[0]).not.toHaveProperty('strokeWidth')
+	})
+
+	test('No fill travels in the file with the fill it hides', async ({ page }) => {
+		await fresh(page)
+		await seed(page, {
+			shapes: [{ id: 'O', kind: 'shapeOval', x: 300, y: 300, w: 160, h: 100, fill: '#d6edfe' }],
+		})
+		await click(page, { x: 380, y: 350 })
+		await page.getByTestId('shape-no-fill').click()
+		const file = await saveFile(page)
+		const saved = readTtufx(file.bytes).document.shapes[0]
+		expect(saved).toMatchObject({ noFill: true, fill: '#d6edfe' })
+		const opened = await openFile(page, file.bytes, file.name)
+		const body = part(opened, 'O', 'body')
+		await expect(body).toHaveAttribute('fill', 'none')
+		// The outline of the transparent oval, at its left end.
+		await click(opened, { x: 302, y: 350 })
+		expect(await selectedIds(opened)).toEqual(['O'])
+		await opened.getByTestId('shape-no-fill').click()
+		await expect(body).toHaveAttribute('fill', '#d6edfe')
+	})
+
+	test('A rectangle with no radius field takes the default radius', async ({ page }) => {
+		await fresh(page)
+		const bytes = buildTtufx({
+			document: {
+				shapes: [{ id: 'R', kind: 'shapeRect', x: 300, y: 300, w: 160, h: 100 }],
+			} as unknown as Document,
+		})
+		const opened = await openFile(page, bytes)
+		const body = part(opened, 'R', 'body')
+		await expect(body).toHaveAttribute('rx', '4')
+		await expect(body).toHaveAttribute('ry', '4')
+		const file = await saveFile(opened)
+		expect(readTtufx(file.bytes).document.shapes[0]).not.toHaveProperty('radius')
 	})
 })

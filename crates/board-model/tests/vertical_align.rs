@@ -122,6 +122,7 @@ mod field {
             stroke_width: None,
             dash: None,
             radius: None,
+            no_fill: None,
             number: None,
             asset: None,
             text_fit: false,
