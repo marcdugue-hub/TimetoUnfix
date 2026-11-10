@@ -419,6 +419,7 @@ fn with_connector() -> Document {
         points: vec![[260.0, 150.0], [500.0, 150.0], [500.0, 400.0]],
         start_head: None,
         end_head: None,
+        label_at: None,
     });
     doc.shapes.push(c);
     doc.next_id = 3;

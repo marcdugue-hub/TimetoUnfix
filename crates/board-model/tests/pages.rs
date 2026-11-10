@@ -162,6 +162,7 @@ fn connector(id: &str, to: &str) -> Shape {
         points: Vec::new(),
         start_head: None,
         end_head: None,
+        label_at: None,
     });
     s
 }

@@ -483,6 +483,10 @@ pub struct Connector {
     )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub end_head: Option<Head>,
+    /// The place of the label along the route (connector-label, design D2).
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub label_at: Option<f64>,
 }
 
 impl Connector {
@@ -499,6 +503,11 @@ impl Connector {
     /// The arrowhead of the end: the one it holds, or the open arrow, the default of the end.
     pub fn end_head(&self) -> Head {
         self.end_head.unwrap_or(Head::Arrow)
+    }
+
+    /// The fraction of the length of the route where the label sits.
+    pub fn label_at(&self) -> f64 {
+        todo!()
     }
 }
 
@@ -1143,6 +1152,7 @@ mod tests {
             points: vec![[260.0, 150.0], [500.0, 150.0], [500.0, 400.0]],
             start_head: None,
             end_head: None,
+            label_at: None,
         });
         s
     }

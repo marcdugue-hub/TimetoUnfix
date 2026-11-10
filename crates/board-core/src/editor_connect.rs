@@ -280,6 +280,7 @@ impl Editor {
             points: Vec::new(),
             start_head: None,
             end_head: None,
+            label_at: None,
         });
         let index = self.paint_index(def.layer);
         self.doc.shapes.insert(index, shape);
