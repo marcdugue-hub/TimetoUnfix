@@ -346,3 +346,94 @@ fn a_settle_and_a_move_keep_the_fraction() {
     assert_eq!(route_of(&e, "k"), [(100.0, 100.0), (300.0, 100.0)]);
     assert_eq!(connector_of(&e, "k").label_at, Some(0.25), "the undo");
 }
+
+// ------------------------------------------------------------------ committing (design D6)
+
+/// Ends the edit session with `text`.
+fn commit(e: &mut Editor, text: &str) {
+    e.handle(Input::CommitText {
+        text: text.to_owned(),
+        min_height: 0.0,
+        t: 0.0,
+    });
+}
+
+/// Opens the label of `k` with a click on its line and Enter.
+fn open_label(e: &mut Editor) {
+    click(e, 290.0, 150.0);
+    key(e, "Enter", mods());
+    assert_eq!(editing(e).as_deref(), Some("k"));
+}
+
+/// Editing and sliding the label of a connector are one undo step each › Editing the label is one
+/// undo step.
+#[test]
+fn editing_the_label_is_one_undo_step() {
+    let mut e = joined(None, None);
+    open_label(&mut e);
+    let steps = e.undo_count();
+    commit(&mut e, "::center:: Yes");
+    assert_eq!(e.undo_count(), steps + 1);
+    assert_eq!(get(&e, "k").text.as_deref(), Some("::center:: Yes"));
+    undo(&mut e);
+    assert_eq!(get(&e, "k").text, None);
+    redo(&mut e);
+    assert_eq!(get(&e, "k").text.as_deref(), Some("::center:: Yes"));
+    let c = connector_of(&e, "k");
+    assert!(
+        c.from.shape.is_some() && c.to.shape.is_some(),
+        "still attached"
+    );
+}
+
+/// Emptying the label of a connector removes it › Emptying the label removes it and its cut.
+#[test]
+fn emptying_the_label_removes_it_and_its_cut() {
+    let mut e = joined(Some("::center:: Yes"), Some(0.75));
+    open_label(&mut e);
+    let steps = e.undo_count();
+    commit(&mut e, "");
+    assert_eq!(get(&e, "k").text, None);
+    assert_eq!(connector_of(&e, "k").label_at, None);
+    assert_eq!(e.undo_count(), steps + 1, "one entry");
+}
+
+/// Editing and sliding the label of a connector are one undo step each › Emptying the label is one
+/// undo step.
+#[test]
+fn emptying_the_label_is_one_undo_step() {
+    let mut e = joined(Some("::center:: Yes"), Some(0.75));
+    open_label(&mut e);
+    commit(&mut e, "");
+    undo(&mut e);
+    assert_eq!(get(&e, "k").text.as_deref(), Some("::center:: Yes"));
+    assert_eq!(connector_of(&e, "k").label_at, Some(0.75));
+    redo(&mut e);
+    assert_eq!(get(&e, "k").text, None);
+    assert_eq!(connector_of(&e, "k").label_at, None);
+}
+
+/// Emptying the label of a connector removes it › An empty label left at once adds no step.
+#[test]
+fn an_empty_label_left_at_once_adds_no_step() {
+    let mut e = joined(None, None);
+    open_label(&mut e);
+    let (steps, redos) = (e.undo_count(), e.redo_count());
+    commit(&mut e, "");
+    assert_eq!((e.undo_count(), e.redo_count()), (steps, redos));
+    assert_eq!(get(&e, "k").text, None);
+}
+
+/// Emptying the label of a connector removes it › A new label after an emptied one starts in the
+/// middle.
+#[test]
+fn a_new_label_after_an_emptied_one_starts_in_the_middle() {
+    let mut e = joined(Some("::center:: Yes"), Some(0.75));
+    open_label(&mut e);
+    commit(&mut e, "");
+    open_label(&mut e);
+    commit(&mut e, "::center:: No");
+    assert_eq!(get(&e, "k").text.as_deref(), Some("::center:: No"));
+    assert_eq!(connector_of(&e, "k").label_at, None);
+    assert_eq!(connector_of(&e, "k").label_at(), 0.5);
+}
