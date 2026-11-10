@@ -1585,3 +1585,143 @@ test.describe('Drawing a connector and moving an end are one undo step each', ()
 		expect((await readShape(page, 'A')).y).toBe(150)
 	})
 })
+
+test.describe('The curve route leaves each anchor perpendicular to its side', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	/** A and B at (100, 100) and `b`, joined by a curve from the right of A to `to` of B. */
+	const curved = (b: P, to: Anchor = 'left') =>
+		free([
+			rect('A', 100, 100),
+			rect('B', b[0], b[1]),
+			connector('k', { shape: 'A', anchor: 'right' }, { shape: 'B', anchor: to }, 'curve'),
+		])
+
+	const S: P[] = [
+		[260, 150],
+		[360, 150],
+		[280, 310],
+		[380, 310],
+	]
+
+	test('The curve leaves the anchors perpendicular', async ({ page }) => {
+		await seed(page, curved([380, 260]))
+		await expectRoute(page, 'k', S)
+		// Drawn as one cubic curve through those control points, from the box of the route.
+		const d = (await line(page, 'k').getAttribute('d')) ?? ''
+		expect(d).toMatch(/^M [-\d.]+ [-\d.]+ C /)
+		const s = await readShape(page, 'k')
+		const numbers = d.match(/-?[\d.]+/g)?.map(Number) ?? []
+		const absolute = [0, 2, 4, 6].map(
+			(i): P => [round((numbers[i] ?? 0) + s.x), round((numbers[i + 1] ?? 0) + s.y)],
+		)
+		expect(absolute).toEqual(S)
+	})
+
+	test('The curve leaves a turned anchor along its turned direction', async ({ page }) => {
+		// A rectangle of 160 by 100 at (100, 100) turned by 30 degrees about its centre (180, 150).
+		const t = (30 * Math.PI) / 180
+		const x = 180 - (80 * Math.cos(t) - 50 * Math.sin(t))
+		const y = 150 - (80 * Math.sin(t) + 50 * Math.cos(t))
+		await seed(
+			page,
+			free([
+				{ ...rect('A', x, y), angle: 30 },
+				connector('k', { shape: 'A', anchor: 'top' }, { x: 405, y: 106.7 }, 'curve'),
+			]),
+		)
+		const [start, control] = await readRoute(page, 'k')
+		expect(start?.x).toBeCloseTo(205, 2)
+		expect(start?.y).toBeCloseTo(106.7, 2)
+		expect(control?.x).toBeCloseTo(255, 2)
+		expect(control?.y).toBeCloseTo(20.1, 2)
+	})
+
+	test('A free end of a curve pulls towards the other end', async ({ page }) => {
+		await seed(
+			page,
+			free([
+				rect('A', 100, 100),
+				connector('k', { shape: 'A', anchor: 'right' }, { x: 460, y: 300 }, 'curve'),
+			]),
+		)
+		await expectRoute(page, 'k', [
+			[260, 150],
+			[385, 150],
+			[360, 225],
+			[460, 300],
+		])
+	})
+
+	test('Two free ends give a straight curve', async ({ page }) => {
+		await seed(page, free([connector('k', { x: 300, y: 300 }, { x: 500, y: 300 }, 'curve')]))
+		await expectRoute(page, 'k', [
+			[300, 300],
+			[400, 300],
+			[400, 300],
+			[500, 300],
+		])
+	})
+
+	test('The pull of the curve is clamped', async ({ page }) => {
+		await seed(
+			page,
+			free([
+				rect('A', 100, 100),
+				rect('B', 1060, 100),
+				connector('long', { shape: 'A', anchor: 'right' }, { shape: 'B', anchor: 'left' }, 'curve'),
+				connector('short', { shape: 'A', anchor: 'right' }, { x: 270, y: 150 }, 'curve'),
+			]),
+		)
+		await expectRoute(page, 'long', [
+			[260, 150],
+			[460, 150],
+			[860, 150],
+			[1060, 150],
+		])
+		await expectRoute(page, 'short', [
+			[260, 150],
+			[280, 150],
+			[250, 150],
+			[270, 150],
+		])
+	})
+
+	test('A curve follows a moved element', async ({ page }) => {
+		await seed(page, curved([380, 260]))
+		await drawFrom(page, { x: 460, y: 310 }, { x: 460, y: 410 }, { release: false })
+		const during = await readRoute(page, 'k')
+		expect(during[3]).toEqual({ x: 380, y: 410 })
+		expect(during[2]?.y).toBeCloseTo(410, 6)
+		expect(during[2]?.x ?? 0).toBeLessThan(380)
+		await page.mouse.up()
+		await undo(page)
+		await expectRoute(page, 'k', S)
+	})
+
+	test('A curve is hit along its length', async ({ page }) => {
+		await seed(page, curved([380, 260]))
+		await click(page, { x: 307, y: 175 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		await click(page, { x: 700, y: 600 })
+		expect(await selectedIds(page)).toEqual([])
+		await click(page, { x: 307, y: 212 })
+		expect(await selectedIds(page)).toEqual([])
+	})
+
+	test('The box of a curve holds the curve and not its control points', async ({ page }) => {
+		await seed(page, curved([100, 300], 'right'))
+		await expectRoute(page, 'k', [
+			[260, 150],
+			[360, 150],
+			[360, 350],
+			[260, 350],
+		])
+		const s = await readShape(page, 'k')
+		expect([round(s.x), round(s.y), round(s.x + s.w), round(s.y + s.h)]).toEqual([
+			260, 150, 335, 350,
+		])
+	})
+})
