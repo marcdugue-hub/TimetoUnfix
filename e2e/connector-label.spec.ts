@@ -3,13 +3,16 @@ import type { Document } from '../src/core-pkg/board'
 import {
 	click,
 	connector,
+	drag,
 	editingId,
 	openEditor,
 	type Pt,
 	type Rect,
 	readCamera,
+	readRoute,
 	readShape,
 	rect,
+	release,
 	seed,
 	selectedIds,
 	toScreen,
@@ -43,12 +46,17 @@ function labelled(k: ConnectorShape, text?: string, labelAt?: number): Connector
  * Rectangles A at (100, 100) and B at (400, 100), both 160 by 100, joined by an elbow connector
  * `k` from the right anchor of A to the left anchor of B: the route (260, 150), (400, 150).
  */
-function joined(text?: string, labelAt?: number): Document {
+function joined(
+	text?: string,
+	labelAt?: number,
+	route: 'elbow' | 'straight' | 'curve' = 'elbow',
+	b: Pt = { x: 400, y: 100 },
+): Document {
 	return free([
 		rect('A', 100, 100),
-		rect('B', 400, 100),
+		rect('B', b.x, b.y),
 		labelled(
-			connector('k', { shape: 'A', anchor: 'right' }, { shape: 'B', anchor: 'left' }),
+			connector('k', { shape: 'A', anchor: 'right' }, { shape: 'B', anchor: 'left' }, route),
 			text,
 			labelAt,
 		),
@@ -190,5 +198,98 @@ test.describe('A double click on a connector opens its label', () => {
 		await expect(page.getByTestId('connector-style-toolbar')).toHaveCount(0)
 		await expect(page.locator('[data-part="end-handle"]')).toHaveCount(0)
 		await expect(page.locator('[data-part="connection-handle"]')).toHaveCount(0)
+	})
+})
+
+/** The fraction the connector `id` holds, the default included. */
+async function fractionOf(page: Page, id = 'k'): Promise<number> {
+	const s = (await readShape(page, id)) as ConnectorShape & { connector: { labelAt?: number } }
+	return s.connector.labelAt ?? 0.5
+}
+
+/** Drags B 100 pixels down at 100 % zoom, without releasing. */
+async function dragBDown(page: Page): Promise<void> {
+	await drag(page, { x: 480, y: 150 }, { x: 480, y: 250 }, { release: false })
+}
+
+test.describe('The label of a connector sits on its line', () => {
+	test('The label is in the middle of the line by default', async ({ page }) => {
+		await seed(page, joined('::center:: Yes'))
+		const field = await fieldOf(page)
+		expectCentredOn(field, { x: 330, y: 150 })
+		expect(field.w).toBeLessThan(40)
+		const k = (await readShape(page, 'k')) as ConnectorShape & { connector: { labelAt?: number } }
+		expect(k.connector.labelAt).toBeUndefined()
+	})
+
+	test('The label follows a right angle route during a drag', async ({ page }) => {
+		await seed(page, joined('::center:: Yes'))
+		await dragBDown(page)
+		expect((await readRoute(page, 'k')).map((p) => [p.x, p.y])).toEqual([
+			[260, 150],
+			[330, 150],
+			[330, 250],
+			[400, 250],
+		])
+		expectCentredOn(await fieldOf(page), { x: 330, y: 200 })
+		await release(page)
+		expectCentredOn(await fieldOf(page), { x: 330, y: 200 })
+	})
+
+	test('The label follows a straight route', async ({ page }) => {
+		await seed(page, joined('::center:: Yes', undefined, 'straight'))
+		await dragBDown(page)
+		await release(page)
+		expect((await readRoute(page, 'k')).map((p) => [p.x, p.y])).toEqual([
+			[260, 150],
+			[400, 250],
+		])
+		expectCentredOn(await fieldOf(page), { x: 330, y: 200 })
+	})
+
+	test('The label follows a curve route', async ({ page }) => {
+		await seed(page, joined('::center:: Yes', undefined, 'curve'))
+		await dragBDown(page)
+		await release(page)
+		const route = await readRoute(page, 'k')
+		expect(route).toHaveLength(4)
+		expect([route[0]?.x, route[0]?.y, route[3]?.x, route[3]?.y]).toEqual([260, 150, 400, 250])
+		expectCentredOn(await fieldOf(page), { x: 330, y: 200 }, 0.5)
+	})
+
+	test('The label keeps its fraction when the path changes', async ({ page }) => {
+		await seed(page, joined('::center:: Yes', 0.25, 'elbow', { x: 400, y: 300 }))
+		expectCentredOn(await fieldOf(page), { x: 330, y: 165 })
+		await click(page, { x: 330, y: 250 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		await page.getByTestId('connector-route').click()
+		await page.getByTestId('route-straight').click()
+		expect((await readRoute(page, 'k')).map((p) => [p.x, p.y])).toEqual([
+			[260, 150],
+			[400, 350],
+		])
+		expect(await fractionOf(page)).toBe(0.25)
+		expectCentredOn(await fieldOf(page), { x: 295, y: 200 })
+	})
+
+	test('The label stays horizontal on a slanted line', async ({ page }) => {
+		await seed(
+			page,
+			free([
+				labelled(
+					connector('k', { x: 100, y: 100 }, { x: 300, y: 300 }, 'straight'),
+					'::center:: Yes',
+				),
+			]),
+		)
+		const field = await fieldOf(page)
+		expectCentredOn(field, { x: 200, y: 200 })
+		// Its edges are horizontal and vertical: one line of 18.2, narrower than its line is long.
+		expect(Math.abs(field.h - 18.2)).toBeLessThan(0.5)
+		expect(field.w).toBeLessThan(40)
+		// Nothing turns the label or its letters.
+		expect(await label(page).getAttribute('transform')).toBeNull()
+		const turned = await page.getByTestId('text-k').evaluate((el) => getComputedStyle(el).transform)
+		expect(['none', '']).toContain(turned)
 	})
 })
