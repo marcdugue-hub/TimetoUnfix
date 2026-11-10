@@ -101,8 +101,8 @@ The brief lists `connectors`, `board-interaction`, `shape-resize`, `rotation`, `
 
 | Case (p95 move ms / p95 draw ms / median frame ms / idle ms) | Before | After |
 |---|---|---|
-| Free drag with connectors at baseline size | 1.2 / 0.5 / 16.7 / 16.7 | – |
-| Drawing a connector across the baseline document (new) | – | – |
+| Free drag with connectors at baseline size | 1.2 / 0.5 / 16.7 / 16.7 | 1.2 / 0.5 / 16.7 / 16.7 |
+| Drawing a connector across the baseline document (new) | – | 0.8 / 0.5 / 16.7 / 16.7 |
 
 ### D12. Shell and HostAdapter
 
@@ -127,3 +127,13 @@ No data migration: the file format and the model do not change; a connector draw
 ## Choices made during apply
 
 - **Fluidity before** (task 1.1, `TTUFX_PORT=5191 npx playwright test e2e/fluidity.spec.ts --project=chromium-fluidity --no-deps -g "Free drag with connectors"`, three runs, p95 move / p95 draw / median frame / idle frame in ms): 1.3 / 0.5 / 16.7 / 16.7; 1.2 / 0.5 / 16.7 / 16.7; 1.2 / 0.5 / 16.7 / 16.7. Medians in the table of D11.
+- **Fluidity after** (task 9.1, the whole `e2e/fluidity.spec.ts` three times on port 5191, 10 cases passed each time). Free drag with connectors: 1.3 / 0.5 / 16.7 / 16.7; 1.1 / 0.5 / 16.7 / 16.7; 1.2 / 0.5 / 16.7 / 16.7. Drawing a connector: 0.8 / 0.5 / 16.7 / 16.7 three times. Every other case within its earlier numbers (free drag 0.7, drag against an obstacle 3.7 to 4.3, resize with text 2.2). No box filter was needed in `connect_targets`.
+- **Where the helper lives**: `readConnectionHandles` and the other connector helpers of the tests (`connectionHandlePoints`, `connectionPoint`, `connectorIds`, `attachmentOf`, `drawFrom`) are in a new `e2e/helpers/connect.ts`, re-exported by `e2e/helpers/index.ts`, rather than in `editor.ts`, to keep the change in one file.
+- **Drawn width of a handle**: the drawn box of a handle is 11.5 screen pixels (the disc of 10 and its ring of 1.5 centred on its edge, D7); the test of the zoom checks the disc by its radius and the drawn box at 11.5 at 200 %.
+- **The small markers in the tests**: a Base of 64 by 64 (`base`), `avatarSmiling`, `starMaintenance`, `lifecycleBadge`, `teamSteady`; the connectable kinds: `baseStronglyAligned`, `turfTeamOfTeams`, `crewBar`, `forumProduct`, the four free shapes, `image`, `postIt`, `text`, `card`.
+- **Two clicks are not a double click**: the scenarios that click a shape twice ("A shape reached inside a group shows its handles", "Two selected elements show no connection handle", the reselection of A before each drawing) space the clicks by more than the double click delay, since a double click opens the text and hides the handles.
+- **Candidates of the snap**: the click test of a target is the turned outline of the shape with the hit margin of 3 screen pixels (`point_in_convex` or `distance_to_outline`), the shape seen whole whatever its hit area; a connector and a marker are never candidates.
+- **End handles**: the core hit-tests them (D3, D8); the page keeps drawing them in a layer that takes no pointer event, and no `move` cursor was added (not verifiable by a gesture, D9): the presses reach the core through the board listener.
+- **Release position**: the release of a gesture carries no position in the core (`pointer_up`), so the end stays where the last move put it, which the spec asks ("as the last position of the pointer gives it").
+- **Fluidity case**: the Crew bar is chosen as the first bar of Base D that a click at its centre selects (a connector of the baseline crosses some bars at their middle).
+
