@@ -958,7 +958,7 @@ impl Editor {
             pages: self.page_infos(),
             page: self.current_page_id().0,
             context_menu: std::mem::take(&mut self.context_menu),
-            connection_handles: Vec::new(),
+            connection_handles: self.connection_handles(),
         }
     }
 
@@ -1889,6 +1889,9 @@ mod stacking_edit;
 
 #[path = "editor_shape_style.rs"]
 mod shape_style;
+
+#[path = "editor_connect.rs"]
+mod connect;
 
 #[path = "editor_connectors.rs"]
 pub(crate) mod connectors_edit;
