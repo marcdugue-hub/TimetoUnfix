@@ -313,3 +313,50 @@ test.describe('The line color of a connector is chosen among the fifteen swatche
 		expect(await pressedEntries(colorPalette(opened))).toEqual([])
 	})
 })
+
+const dashPalette = (page: Page): Locator => page.getByTestId('dash-palette')
+
+test.describe('The dash style of a connector is solid, dashed or dotted', () => {
+	test('The three dash styles of a connector are in order', async ({ page }) => {
+		await seed(page, free([line('k', 300)]))
+		await click(page, { x: 400, y: 300 })
+		await page.getByTestId('connector-dash').click()
+		await expect(page.getByTestId('dash-solid')).toBeVisible()
+		await expect(page.getByTestId('connector-dash')).toHaveAttribute('aria-expanded', 'true')
+		expect(await entries(dashPalette(page))).toEqual(['dash-solid', 'dash-dashed', 'dash-dotted'])
+		expect(await pressedEntries(dashPalette(page))).toEqual(['dash-solid'])
+	})
+
+	test('Dashed draws the dashes of the shared constant', async ({ page }) => {
+		await seed(page, free([line('k', 300)]))
+		await click(page, { x: 400, y: 300 })
+		await choose(page, 'connector-dash', 'dash-dashed')
+		const path = lineOf(page, 'k')
+		await expect(path).toHaveAttribute('stroke-dasharray', '20 12')
+		expect(await path.getAttribute('stroke-linecap')).toBeNull()
+		const head = await readHead(page, 'k', 'end')
+		expect(head?.kind).toBe('arrow')
+		expect(head?.dasharray).toBeNull()
+		expect((await readShape(page, 'k')).dash).toBe('dashed')
+		await expect(dashPalette(page)).toHaveCount(0)
+	})
+
+	test('Dotted draws round dots on a connector', async ({ page }) => {
+		await seed(page, free([line('k', 300)]))
+		await click(page, { x: 400, y: 300 })
+		await choose(page, 'connector-dash', 'dash-dotted')
+		const path = lineOf(page, 'k')
+		await expect(path).toHaveAttribute('stroke-dasharray', '2 8')
+		await expect(path).toHaveAttribute('stroke-linecap', 'round')
+		expect((await readShape(page, 'k')).dash).toBe('dotted')
+	})
+
+	test('Solid gives the default dash style', async ({ page }) => {
+		await seed(page, free([line('k', 300, { dash: 'dashed' })]))
+		await click(page, { x: 400, y: 300 })
+		await expect(lineOf(page, 'k')).toHaveAttribute('stroke-dasharray', '20 12')
+		await choose(page, 'connector-dash', 'dash-solid')
+		await expect(lineOf(page, 'k')).not.toHaveAttribute('stroke-dasharray')
+		expect(await readShape(page, 'k')).not.toHaveProperty('dash')
+	})
+})
