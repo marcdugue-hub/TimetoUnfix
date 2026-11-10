@@ -7,22 +7,29 @@ import {
 	connectionPoint,
 	connector,
 	connectorIds,
+	copyShortcut,
 	drawFrom,
+	duplicateShortcut,
 	type HeadWord,
 	moveTo,
 	openEditor,
 	openFile,
+	pasteShortcut,
 	press,
 	readHead,
 	readHistory,
 	readShape,
+	readShapes,
+	readTtufx,
 	rect,
 	redo,
 	release,
+	saveFile,
 	screenBox,
 	seed,
 	selectedIds,
 	undo,
+	watchClipboard,
 } from './helpers'
 
 /**
@@ -720,5 +727,93 @@ test.describe('The connector style bar applies to every connector of the selecti
 		await expect(lineOf(page, 'a')).toHaveAttribute('stroke', '#000000')
 		await expect(lineOf(page, 'b')).toHaveAttribute('stroke', '#000000')
 		expect((await connectorField(page, 'a')).endHead).toBe('diamond')
+	})
+})
+
+test.describe('The style of a connector is copied, saved and opened with it', () => {
+	/** The shapes that are not in `before`, in paint order. */
+	async function added(page: Page, before: string[]): Promise<Shape[]> {
+		const known = new Set(before)
+		return (await readShapes(page)).filter((s) => !known.has(s.id))
+	}
+
+	test('Copy and paste keep the style of a connector', async ({ page }) => {
+		await watchClipboard(page)
+		await seed(
+			page,
+			free([
+				{
+					...connector('k', { x: 300, y: 300 }, { x: 500, y: 400 }, 'curve', {
+						startHead: 'triangle',
+						endHead: 'circle',
+					}),
+					stroke: '#bf3a39',
+					dash: 'dotted',
+				},
+			]),
+		)
+		const s = await readShape(page, 'k')
+		// A point of the curve: the middle of the straight curve between two free ends.
+		await click(page, { x: 400, y: 350 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		expect(s.connector?.route).toBe('curve')
+		const before = (await readShapes(page)).map((x) => x.id)
+		await copyShortcut(page)
+		await pasteShortcut(page)
+		const [copy] = await added(page, before)
+		if (!copy) throw new Error('nothing was pasted')
+		expect(copy.kind).toBe('connector')
+		expect(copy.stroke).toBe('#bf3a39')
+		expect(copy.dash).toBe('dotted')
+		expect(copy.connector?.route).toBe('curve')
+		expect(copy.connector?.startHead).toBe('triangle')
+		expect(copy.connector?.endHead).toBe('circle')
+		expect((await readHead(page, copy.id, 'start'))?.kind).toBe('triangle')
+		expect((await readHead(page, copy.id, 'end'))?.kind).toBe('circle')
+	})
+
+	test('Duplicate keeps the style of a connector', async ({ page }) => {
+		await seed(
+			page,
+			free([
+				connector('k', { x: 300, y: 300 }, { x: 500, y: 400 }, 'straight', { endHead: 'diamond' }),
+			]),
+		)
+		await click(page, { x: 400, y: 350 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		const before = (await readShapes(page)).map((x) => x.id)
+		await duplicateShortcut(page)
+		const [copy] = await added(page, before)
+		if (!copy) throw new Error('nothing was duplicated')
+		expect(copy.connector?.route).toBe('straight')
+		expect(copy.connector?.endHead).toBe('diamond')
+		expect(copy.connector?.startHead).toBeUndefined()
+		expect((await readHead(page, copy.id, 'end'))?.kind).toBe('diamond')
+		expect(await readHead(page, copy.id, 'start')).toBeNull()
+	})
+
+	test('The style of a connector survives a save and an open', async ({ page }) => {
+		await seed(page, joined([380, 260]))
+		await click(page, { x: 320, y: 230 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		await choose(page, 'connector-stroke', 'color-0470a5')
+		await choose(page, 'connector-dash', 'dash-dashed')
+		await choose(page, 'connector-start-head', 'head-arrow')
+		await choose(page, 'connector-end-head', 'head-none')
+		await choose(page, 'connector-route', 'route-curve')
+		const saved = await saveFile(page)
+		const written = readTtufx(saved.bytes).document.shapes.find((s) => s.id === 'k') as Shape
+		expect(written.stroke).toBe('#0470a5')
+		expect(written.dash).toBe('dashed')
+		expect(written.connector?.route).toBe('curve')
+		expect(written.connector?.startHead).toBe('arrow')
+		expect(written.connector?.endHead).toBe('none')
+		const opened = await openFile(page, saved.bytes, saved.name)
+		const path = lineOf(opened, 'k')
+		await expect(path).toHaveAttribute('stroke', '#0470a5')
+		await expect(path).toHaveAttribute('stroke-dasharray', '20 12')
+		expect((await path.getAttribute('d')) ?? '').toContain(' C ')
+		expect((await readHead(opened, 'k', 'start'))?.kind).toBe('arrow')
+		expect(await readHead(opened, 'k', 'end')).toBeNull()
 	})
 })

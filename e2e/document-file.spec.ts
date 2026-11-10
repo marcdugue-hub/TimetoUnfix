@@ -106,6 +106,7 @@ import {
 	textBoxOf,
 	textColorOf,
 	textPoint,
+	toScreen as toScreenOf,
 	buildTtufx as ttufxOf,
 	readTtufx as ttufxRead,
 	turf,
@@ -3473,5 +3474,82 @@ test.describe('A connector travels in the file', () => {
 		expect(Buffer.from(second.bytes).equals(Buffer.from(first.bytes))).toBe(true)
 		for (const s of fileShapes(ttufxRead(first.bytes).document)) expect(s.connector).toBeUndefined()
 		expect(await shapesOf(page)).toHaveLength(2)
+	})
+
+	/** Opens a palette of the connector style bar and presses one of its entries. */
+	const choose = async (page: Page, trigger: string, entry: string) => {
+		await page.getByTestId(trigger).click()
+		await page.getByTestId(entry).click()
+	}
+
+	test('The heads and the curve are written in the file', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				box160('A', 100, 100),
+				box160('B', 380, 260),
+				joint('k', { shape: 'A', anchor: 'right' }, { shape: 'B', anchor: 'left' }),
+			],
+			settings: { nonOverlap: false, guides: false },
+		} as Document)
+		await click(page, { x: 320, y: 230 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		await choose(page, 'connector-start-head', 'head-circle')
+		await choose(page, 'connector-end-head', 'head-none')
+		await choose(page, 'connector-route', 'route-curve')
+		const file = ttufxRead((await saveOf(page)).bytes)
+		const k = fileShapes(file.document).find((s) => s.id === 'k') as unknown as {
+			connector: Joint & { startHead?: string; endHead?: string }
+		}
+		expect(k.connector.startHead).toBe('circle')
+		expect(k.connector.endHead).toBe('none')
+		expect(k.connector.route).toBe('curve')
+		expect(k.connector.points).toEqual([
+			[260, 150],
+			[360, 150],
+			[280, 310],
+			[380, 310],
+		])
+	})
+
+	test('A connector with the default heads writes no head field', async ({ page }) => {
+		await page.clock.setFixedTime(new Date('2026-03-01T10:00:00Z'))
+		await seed(page, {
+			shapes: [box160('A', 100, 100)],
+			settings: { nonOverlap: false, guides: false },
+		} as Document)
+		await click(page, { x: 180, y: 150 })
+		const handle = await toScreenOf(page, { x: 274, y: 150 })
+		const target = await toScreenOf(page, { x: 600, y: 400 })
+		await page.mouse.move(handle.x, handle.y)
+		await page.mouse.down()
+		await page.mouse.move(target.x, target.y, { steps: 12 })
+		await page.mouse.up()
+		const shapes = await shapesOf(page)
+		expect(shapes.filter((s) => s.kind === 'connector')).toHaveLength(1)
+		const first = await saveOf(page)
+		const second = await saveOf(page)
+		expect(Buffer.from(second.bytes).equals(Buffer.from(first.bytes))).toBe(true)
+		const written = fileShapes(ttufxRead(first.bytes).document).find(
+			(s) => s.kind === 'connector',
+		) as unknown as { connector: Record<string, unknown> }
+		expect(written.connector).not.toHaveProperty('startHead')
+		expect(written.connector).not.toHaveProperty('endHead')
+	})
+
+	test('An unknown head opens as the default', async ({ page }) => {
+		const k = joint('k', { x: 300, y: 300 }, { x: 500, y: 300 })
+		;(k.connector as unknown as Record<string, unknown>).startHead = 'star'
+		;(k.connector as unknown as Record<string, unknown>).endHead = 7
+		const opened = await openOf(page, ttufxOf({ document: { shapes: [k] } }))
+		const heads = (end: string) => opened.locator(`[data-shape-id="k"] [data-part="head-${end}"]`)
+		await expect(heads('end')).toHaveCount(1)
+		await expect(heads('end')).toHaveAttribute('data-head', 'arrow')
+		await expect(heads('start')).toHaveCount(0)
+		expect(await opened.title()).toBe(CLEAR)
+		const saved = fileShapes(ttufxRead((await saveOf(opened)).bytes).document).find(
+			(s) => s.id === 'k',
+		) as unknown as { connector: Record<string, unknown> }
+		expect(saved.connector).not.toHaveProperty('startHead')
+		expect(saved.connector).not.toHaveProperty('endHead')
 	})
 })
