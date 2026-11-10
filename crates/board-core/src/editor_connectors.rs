@@ -149,6 +149,23 @@ fn free_end(x: f64, y: f64) -> End {
     }
 }
 
+/// The connectors of the current page with an end attached to one of `removed` (design D9): a
+/// deletion takes them with the shapes, in the same step.
+pub(crate) fn attached_to(doc: &Document, removed: &BTreeSet<ShapeId>) -> Vec<ShapeId> {
+    doc.shapes
+        .iter()
+        .filter(|s| {
+            s.connector.as_ref().is_some_and(|c| {
+                c.ends()
+                    .into_iter()
+                    .filter_map(End::attachment)
+                    .any(|(id, _)| removed.contains(id))
+            })
+        })
+        .map(|s| s.id.clone())
+        .collect()
+}
+
 /// The connector of a moved shape, its ends and its route moved by the offset (design D7). The
 /// attached ends are put back on their anchors by the next settle, so that only the free ends
 /// move.

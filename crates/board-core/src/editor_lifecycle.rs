@@ -213,10 +213,13 @@ impl Editor {
     /// The operations go from the highest index to the lowest, so that every recorded index is
     /// valid when its undo runs (the lowest comes back first).
     pub(super) fn delete_selection(&mut self) {
-        let doomed = self.doomed_set();
+        let mut doomed = self.doomed_set();
         if doomed.is_empty() {
             return;
         }
+        // The connectors attached to a deleted shape go with it, in the same step; a connector
+        // selected with its shapes is in the set once (connectors-model, design D9).
+        doomed.extend(super::connectors_edit::attached_to(&self.doc, &doomed));
         // The groups and every surviving shape that carries one, for the normalization below and
         // for the one history entry that holds it (`groups`, design D8).
         let groups_before = self.doc.groups.clone();
