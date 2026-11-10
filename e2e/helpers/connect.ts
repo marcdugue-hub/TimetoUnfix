@@ -107,3 +107,68 @@ export async function drawFrom(
 	await page.mouse.move(b.x, b.y, { steps: opts.steps ?? 12 })
 	if (opts.release !== false) await page.mouse.up()
 }
+
+/**
+ * An arrowhead of a connector as the board draws it (change `connector-style`, design D5): its
+ * kind, its element, its vertices in document units (`data-points`; the centre of a circle) and
+ * its paint, read from `[data-part="head-start"]` or `[data-part="head-end"]` of the connector.
+ */
+export interface HeadReadout {
+	kind: string
+	tag: string
+	points: [number, number][]
+	r: number | null
+	stroke: string | null
+	fill: string | null
+	strokeWidth: number | null
+	dasharray: string | null
+	linecap: string | null
+	linejoin: string | null
+}
+
+/** The head drawn at `end` of the connector `id`, or null when none is drawn there. */
+export async function readHead(
+	page: Page,
+	id: string,
+	end: 'start' | 'end',
+): Promise<HeadReadout | null> {
+	const heads = await page
+		.locator(`[data-shape-id="${id}"] [data-part="head-${end}"]`)
+		.evaluateAll((nodes) =>
+			nodes.map((el) => {
+				const num = (name: string) => {
+					const v = el.getAttribute(name)
+					return v === null ? null : Number(v)
+				}
+				return {
+					kind: el.getAttribute('data-head') ?? '',
+					tag: el.tagName.toLowerCase(),
+					points: (el.getAttribute('data-points') ?? '')
+						.trim()
+						.split(/\s+/)
+						.filter((p) => p !== '')
+						.map((p) => {
+							const [x, y] = p.split(',').map(Number)
+							return [Math.round((x ?? 0) * 100) / 100, Math.round((y ?? 0) * 100) / 100] as [
+								number,
+								number,
+							]
+						}),
+					r: num('r'),
+					stroke: el.getAttribute('stroke'),
+					fill: el.getAttribute('fill'),
+					strokeWidth: num('stroke-width'),
+					dasharray: el.getAttribute('stroke-dasharray'),
+					linecap: el.getAttribute('stroke-linecap'),
+					linejoin: el.getAttribute('stroke-linejoin'),
+				}
+			}),
+		)
+	if (heads.length > 1) throw new Error(`${heads.length} heads at the ${end} of ${id}`)
+	return heads[0] ?? null
+}
+
+/** The points of a head as a set: sorted, so that a test does not depend on their order. */
+export function pointSet(points: readonly [number, number][]): [number, number][] {
+	return [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1])
+}

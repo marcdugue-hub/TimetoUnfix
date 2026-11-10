@@ -27,9 +27,15 @@ export type EndInput = { x: number; y: number } | { shape: string; anchor: Ancho
 export interface ConnectorData {
 	from: { x: number; y: number; shape?: string; anchor?: Anchor }
 	to: { x: number; y: number; shape?: string; anchor?: Anchor }
-	route: 'elbow' | 'straight'
+	route: 'elbow' | 'straight' | 'curve'
 	points: [number, number][]
+	/** The arrowheads (change `connector-style`), absent for the default of each end. */
+	startHead?: HeadWord
+	endHead?: HeadWord
 }
+
+/** An arrowhead word of a connector (spec `connectors`, change `connector-style`). */
+export type HeadWord = 'none' | 'arrow' | 'triangle' | 'circle' | 'diamond'
 
 /**
  * A connector between two ends (spec `connectors`): a free end at its point, an attached end on a
@@ -40,7 +46,8 @@ export function connector(
 	id: string,
 	from: EndInput,
 	to: EndInput,
-	route: 'elbow' | 'straight' = 'elbow',
+	route: 'elbow' | 'straight' | 'curve' = 'elbow',
+	heads: { startHead?: HeadWord; endHead?: HeadWord } = {},
 ): Shape & { connector: ConnectorData } {
 	const end = (e: EndInput) => ('shape' in e ? { x: 0, y: 0, shape: e.shape, anchor: e.anchor } : e)
 	const free = [from, to].filter((e): e is { x: number; y: number } => !('shape' in e))
@@ -55,7 +62,7 @@ export function connector(
 		y,
 		w: xs.length ? Math.max(...xs) - x : 0,
 		h: ys.length ? Math.max(...ys) - y : 0,
-		connector: { from: end(from), to: end(to), route, points: [] },
+		connector: { from: end(from), to: end(to), route, points: [], ...heads },
 	}
 }
 

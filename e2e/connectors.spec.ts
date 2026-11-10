@@ -16,20 +16,25 @@ import {
 	editingId,
 	exportAs,
 	freeText,
+	type HeadWord,
 	openEditor,
 	openFile,
 	paged,
+	pointSet,
 	postIt,
 	readConnectionHandles,
 	readGuides,
+	readHead,
 	readHistory,
 	readRoute,
 	readShape,
 	readShapes,
+	readTtufx,
 	rect,
 	redo,
 	release,
 	rotateTo,
+	saveFile,
 	seed,
 	selectAllShortcut,
 	selectedIds,
@@ -182,6 +187,11 @@ test.describe('A connector is drawn black, 2 wide and solid by default', () => {
 		expect(await path.getAttribute('marker-end')).toBeNull()
 		// The line passes through the points of the route, from the box of the route.
 		await expect(path).toHaveAttribute('d', 'M 0 0 L 200 0 L 200 100')
+		// The default heads (spec changed by `connector-style`, design D9): no head at the start, an
+		// open arrow at the end.
+		await expect(page.locator('[data-shape-id="k"] [data-part="head-end"]')).toHaveCount(1)
+		expect(await readHead(page, 'k', 'start')).toBeNull()
+		expect(await readHead(page, 'k', 'end')).toMatchObject({ kind: 'arrow', fill: 'none' })
 	})
 
 	test('A style read from a file is drawn on a connector', async ({ page }) => {
@@ -197,6 +207,132 @@ test.describe('A connector is drawn black, 2 wide and solid by default', () => {
 		await expect(path).toHaveAttribute('stroke', '#bf3a39')
 		await expect(path).toHaveAttribute('stroke-width', '4')
 		await expect(path).toHaveAttribute('stroke-dasharray', '40 24')
+	})
+
+	test('A connector saved before the heads gets an open arrow at its end', async ({ page }) => {
+		await openEditor(page)
+		const k = connector('k', { x: 300, y: 300 }, { x: 500, y: 400 })
+		const opened = await openFile(page, buildTtufx({ document: { shapes: [k] } }))
+		await expect(opened.locator('[data-shape-id="k"] [data-part="head-end"]')).toHaveCount(1)
+		expect(await readHead(opened, 'k', 'start')).toBeNull()
+		expect((await readHead(opened, 'k', 'end'))?.kind).toBe('arrow')
+		expect(await opened.title()).toBe('TimeToUnfix')
+		expect(await readHistory(opened)).toMatchObject({ undo: 0, redo: 0 })
+		const saved = readTtufx((await saveFile(opened)).bytes)
+		const shapes = (saved.document as unknown as { shapes: Record<string, unknown>[] }).shapes
+		const written = shapes.find((s) => s.id === 'k') as { connector: Record<string, unknown> }
+		expect(written.connector).not.toHaveProperty('startHead')
+		expect(written.connector).not.toHaveProperty('endHead')
+	})
+})
+
+test.describe('An arrowhead follows the line and its width', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	/** A and B at (100, 100) and (400, 100), joined from the right of A to the left of B. */
+	const facing = (heads: { startHead?: HeadWord; endHead?: HeadWord } = {}) =>
+		free([
+			rect('A', 100, 100),
+			rect('B', 400, 100),
+			connector(
+				'k',
+				{ shape: 'A', anchor: 'right' },
+				{ shape: 'B', anchor: 'left' },
+				'elbow',
+				heads,
+			),
+		])
+
+	test('An open arrow points along the last segment', async ({ page }) => {
+		await seed(page, facing())
+		await expectRoute(page, 'k', [
+			[260, 150],
+			[400, 150],
+		])
+		const end = await readHead(page, 'k', 'end')
+		expect(end?.kind).toBe('arrow')
+		expect(end?.tag).toBe('path')
+		expect(end?.fill).toBe('none')
+		// Two strokes from the tip (400, 150) to (390, 145) and (390, 155).
+		expect(pointSet(end?.points ?? [])).toEqual([
+			[390, 145],
+			[390, 155],
+			[400, 150],
+		])
+		expect(end?.points[1]).toEqual([400, 150])
+		expect(end?.linecap).toBe('round')
+		expect(end?.linejoin).toBe('round')
+		expect(await readHead(page, 'k', 'start')).toBeNull()
+	})
+
+	test('A start head points away from the line', async ({ page }) => {
+		await seed(page, facing({ startHead: 'triangle' }))
+		const start = await readHead(page, 'k', 'start')
+		expect(start?.kind).toBe('triangle')
+		expect(start?.fill).toBe('#000000')
+		expect(pointSet(start?.points ?? [])).toEqual([
+			[260, 150],
+			[270, 145],
+			[270, 155],
+		])
+	})
+
+	test('A head follows the turn of the route', async ({ page }) => {
+		await seed(page, joined([400, 300], 'top'))
+		await expectRoute(page, 'k', [
+			[260, 150],
+			[480, 150],
+			[480, 300],
+		])
+		const end = await readHead(page, 'k', 'end')
+		expect(pointSet(end?.points ?? [])).toEqual([
+			[475, 290],
+			[480, 300],
+			[485, 290],
+		])
+	})
+
+	test('A head scales with the width of the line', async ({ page }) => {
+		const doc = facing()
+		const k = doc.shapes.find((s) => s.id === 'k')
+		if (k) k.strokeWidth = 4
+		const opened = await openFile(page, buildTtufx({ document: doc }))
+		const end = await readHead(opened, 'k', 'end')
+		expect(end?.strokeWidth).toBe(4)
+		expect(pointSet(end?.points ?? [])).toEqual([
+			[380, 140],
+			[380, 160],
+			[400, 150],
+		])
+	})
+
+	test('The circle and the diamond sit on the end point', async ({ page }) => {
+		await seed(page, facing({ endHead: 'circle' }))
+		const circle = await readHead(page, 'k', 'end')
+		expect(circle?.kind).toBe('circle')
+		expect(circle?.tag).toBe('circle')
+		expect(circle?.points).toEqual([[396, 150]])
+		expect(circle?.r).toBe(4)
+		await seed(page, facing({ endHead: 'diamond' }))
+		const diamond = await readHead(page, 'k', 'end')
+		expect(diamond?.kind).toBe('diamond')
+		expect(diamond?.points).toEqual([
+			[400, 150],
+			[394, 145],
+			[388, 150],
+			[394, 155],
+		])
+	})
+
+	test('A head is not part of the hit band', async ({ page }) => {
+		await seed(page, facing({ endHead: 'triangle' }))
+		await expect(page.locator('[data-shape-id="k"] [data-part="head-end"]')).toHaveCount(1)
+		await setCamera(page, { x: 300, y: 100, zoom: 4 })
+		// Inside the triangle, 4 document units (16 screen pixels) from the line.
+		await click(page, { x: 391, y: 154 })
+		expect(await selectedIds(page)).toEqual([])
 	})
 })
 
