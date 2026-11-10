@@ -439,3 +439,116 @@ fn a_connector_without_its_field_opens_with_two_free_ends_at_its_corners() {
         [(300.0, 300.0), (500.0, 300.0), (500.0, 400.0)]
     );
 }
+
+// ------------------------------------------------------------------ undo and redo of following
+
+/// A connector follows its elements live › Moving an element and its connector is one undo step.
+#[test]
+fn moving_an_element_and_its_connector_is_one_undo_step() {
+    let mut e = joined((400.0, 100.0), Anchor::Left);
+    let steps = e.undo_count();
+    drag(&mut e, (480.0, 150.0), (480.0, 250.0));
+    assert_eq!(e.undo_count(), steps + 1);
+    let after = [
+        (260.0, 150.0),
+        (330.0, 150.0),
+        (330.0, 250.0),
+        (400.0, 250.0),
+    ];
+    assert_eq!(route_of(&e, "k"), after);
+    undo(&mut e);
+    assert_eq!(pos(&e, "B"), (400.0, 100.0));
+    assert_eq!(route_of(&e, "k"), [(260.0, 150.0), (400.0, 150.0)]);
+    redo(&mut e);
+    assert_eq!(pos(&e, "B"), (400.0, 200.0));
+    assert_eq!(route_of(&e, "k"), after);
+}
+
+/// Every change of a connector is one undo step › Turning an element and its connector is one
+/// undo step.
+#[test]
+fn turning_an_element_and_its_connector_is_one_undo_step() {
+    let mut e = joined((400.0, 100.0), Anchor::Left);
+    click(&mut e, 480.0, 150.0);
+    assert_eq!(sel(&e), ["B"]);
+    let steps = e.undo_count();
+    // The handle is 12 pixels outside the bottom-left corner of B, on its diagonal; a quarter turn
+    // about the centre (480, 150) brings it to the top-left.
+    let d = 12.0 / std::f64::consts::SQRT_2;
+    let handle = (400.0 - d, 200.0 + d);
+    let turned = (480.0 - (200.0 + d - 150.0), 150.0 + (400.0 - d - 480.0));
+    drag(&mut e, handle, turned);
+    assert_eq!(e.undo_count(), steps + 1);
+    let angle = get(&e, "B").angle.unwrap_or(0.0);
+    assert!((angle - 90.0).abs() < 1e-6, "{angle}");
+    let end = point_of(&connector_of(&e, "k").to);
+    assert!(
+        (end.0 - 480.0).abs() < 0.01 && (end.1 - 70.0).abs() < 0.01,
+        "{end:?}"
+    );
+    let turned_route = route_of(&e, "k");
+    undo(&mut e);
+    assert_eq!(get(&e, "B").angle, None);
+    assert_eq!(route_of(&e, "k"), [(260.0, 150.0), (400.0, 150.0)]);
+    redo(&mut e);
+    assert!(get(&e, "B").angle.is_some());
+    assert_eq!(route_of(&e, "k"), turned_route);
+}
+
+/// A connector follows its elements live › A connector follows a resize: one undo gives back both.
+#[test]
+fn undoing_a_resize_gives_back_the_route() {
+    let mut e = joined((400.0, 100.0), Anchor::Left);
+    click(&mut e, 180.0, 150.0);
+    drag(&mut e, (260.0, 150.0), (300.0, 150.0));
+    assert_eq!(route_of(&e, "k"), [(300.0, 150.0), (400.0, 150.0)]);
+    undo(&mut e);
+    assert_eq!(get(&e, "A").w, 160.0);
+    assert_eq!(route_of(&e, "k"), [(260.0, 150.0), (400.0, 150.0)]);
+    redo(&mut e);
+    assert_eq!(get(&e, "A").w, 200.0);
+    assert_eq!(route_of(&e, "k"), [(300.0, 150.0), (400.0, 150.0)]);
+}
+
+/// Each end of a connector is free or attached at an anchor › A connector stays attached to a
+/// Base drawn as a marker: the undo gives back the anchor of the full Base, the redo the marker.
+#[test]
+fn undoing_a_marker_reduction_gives_back_the_full_anchor() {
+    let mut e = editor_free(vec![
+        shape("B", "base", None, (100.0, 100.0, 416.0, 400.0)),
+        elbow("k", on("B", Anchor::Right), at(900.0, 300.0)),
+    ]);
+    click(&mut e, 300.0, 450.0);
+    e.handle(Input::ReduceToMarker { t: 0.0 });
+    let marker = point_of(&connector_of(&e, "k").from);
+    undo(&mut e);
+    assert_eq!(point_of(&connector_of(&e, "k").from), (516.0, 300.0));
+    redo(&mut e);
+    assert_eq!(point_of(&connector_of(&e, "k").from), marker);
+}
+
+/// Moving a connector moves its free ends only: the move of a connector with free ends is one
+/// undo step, and the redo moves it again.
+#[test]
+fn moving_a_free_ended_connector_is_one_undo_step() {
+    let mut e = editor_free(vec![elbow("k", at(300.0, 300.0), at(500.0, 400.0))]);
+    guides_off(&mut e);
+    let steps = e.undo_count();
+    drag(&mut e, (400.0, 300.0), (500.0, 300.0));
+    assert_eq!(e.undo_count(), steps + 1);
+    undo(&mut e);
+    assert_eq!(
+        route_of(&e, "k"),
+        [(300.0, 300.0), (500.0, 300.0), (500.0, 400.0)]
+    );
+    redo(&mut e);
+    assert_eq!(
+        route_of(&e, "k"),
+        [(400.0, 300.0), (600.0, 300.0), (600.0, 400.0)]
+    );
+    let c = connector_of(&e, "k");
+    assert_eq!(
+        (point_of(&c.from), point_of(&c.to)),
+        ((400.0, 300.0), (600.0, 400.0))
+    );
+}
