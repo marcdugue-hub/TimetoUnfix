@@ -65,8 +65,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 11. Names in both languages (i18n: "The connector style bar is named in both languages")
 
-- [ ] 11.1 Write the failing tests: Vitest in `src/i18n/i18n.test.ts`, `describe('The connector style bar is named in both languages')`, `it('The connector style bar words are in both dictionaries')` (every key of the bar, its palettes and entries in `en` and `fr`, non-empty, with the values of the spec); Playwright in `e2e/i18n.spec.ts`, `The connector style bar is named in both languages › The connector style bar follows the language`, `› The heads and the paths are named in both languages`. Run `npx vitest run src/i18n` and `npx playwright test e2e/i18n.spec.ts --project=chromium -g "connector style bar|heads and the paths"`; expected failure: a key missing or a French value different from the spec (5.4 added the keys; a value that already matches makes that test a guard, say so).
-- [ ] 11.2 Implement whatever 11.1 shows missing in `src/i18n/en.ts` and `fr.ts`. Verify the commands of 11.1.
+- [x] 11.1 Write the failing tests: Vitest in `src/i18n/i18n.test.ts`, `describe('The connector style bar is named in both languages')`, `it('The connector style bar words are in both dictionaries')` (every key of the bar, its palettes and entries in `en` and `fr`, non-empty, with the values of the spec); Playwright in `e2e/i18n.spec.ts`, `The connector style bar is named in both languages › The connector style bar follows the language`, `› The heads and the paths are named in both languages`. Run `npx vitest run src/i18n` and `npx playwright test e2e/i18n.spec.ts --project=chromium -g "connector style bar|heads and the paths"`; expected failure: a key missing or a French value different from the spec (5.4 added the keys; a value that already matches makes that test a guard, say so).
+- [x] 11.2 Implement whatever 11.1 shows missing in `src/i18n/en.ts` and `fr.ts`. Verify the commands of 11.1.
 
 ## 12. Copy, duplicate, files (connectors: "The style of a connector is copied, saved and opened with it"; document-file)
 

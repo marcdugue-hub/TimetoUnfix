@@ -898,3 +898,41 @@ describe('The shape style bar is named in both languages', () => {
 		expect(keys('fr').sort()).toEqual(Object.keys(NAMES).sort())
 	})
 })
+
+describe('The connector style bar is named in both languages', () => {
+	const NAMES: Record<string, [string, string]> = {
+		'connectorStyle.toolbar': ['Connector style', 'Style du connecteur'],
+		'connectorStyle.stroke': ['Line color', 'Couleur du trait'],
+		'connectorStyle.strokes': ['Line colors', 'Couleurs du trait'],
+		'connectorStyle.startHead': ['Start arrowhead', 'Pointe de départ'],
+		'connectorStyle.startHeads': ['Start arrowheads', 'Pointes de départ'],
+		'connectorStyle.endHead': ['End arrowhead', "Pointe d'arrivée"],
+		'connectorStyle.endHeads': ['End arrowheads', "Pointes d'arrivée"],
+		'connectorStyle.head.none': ['None', 'Aucune'],
+		'connectorStyle.head.arrow': ['Open arrow', 'Flèche ouverte'],
+		'connectorStyle.head.triangle': ['Filled triangle', 'Triangle plein'],
+		'connectorStyle.head.circle': ['Filled circle', 'Rond plein'],
+		'connectorStyle.head.diamond': ['Filled diamond', 'Losange plein'],
+		'connectorStyle.route': ['Path', 'Tracé'],
+		'connectorStyle.routes': ['Paths', 'Tracés'],
+		'connectorStyle.route.elbow': ['Right angle', 'Angle droit'],
+		'connectorStyle.route.straight': ['Straight', 'Ligne droite'],
+		'connectorStyle.route.curve': ['Curve', 'Courbe'],
+	}
+
+	it('The connector style bar words are in both dictionaries', () => {
+		const read = (language: Language, key: string) =>
+			(dictionaries[language] as Record<string, string>)[key]
+		for (const [key, [en, fr]] of Object.entries(NAMES)) {
+			expect(read('en', key), key).toBe(en)
+			expect(read('fr', key), key).toBe(fr)
+		}
+		const keys = (language: Language) =>
+			Object.keys(dictionaries[language]).filter((k) => k.startsWith('connectorStyle.'))
+		expect(keys('en').sort()).toEqual(Object.keys(NAMES).sort())
+		expect(keys('fr').sort()).toEqual(Object.keys(NAMES).sort())
+		// The dash style keeps the names of the shape style bar.
+		expect(read('en', 'shapeStyle.dash')).toBe('Line style')
+		expect(read('fr', 'shapeStyle.dash')).toBe('Style de trait')
+	})
+})
