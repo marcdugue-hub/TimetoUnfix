@@ -150,9 +150,9 @@ A new case in `e2e/fluidity.spec.ts`: `connectorsBaseline()` adds 50 elbow conne
 
 | Case (p95 move ms / p95 draw ms / median frame ms / idle ms) | Before | After |
 |---|---|---|
-| Free drag at baseline size | 0.8 / 0.3 / 16.7 / 16.7 | |
-| Free drag with every shadow at baseline size | 0.9 / 0.4 / 16.7 / 16.7 | |
-| Free drag with connectors at baseline size (new) | – | |
+| Free drag at baseline size | 0.8 / 0.3 / 16.7 / 16.7 | 0.8 / 0.3 / 16.7 / 16.7 |
+| Free drag with every shadow at baseline size | 0.9 / 0.4 / 16.7 / 16.7 | 0.9 / 0.4 / 16.7 / 16.7 |
+| Free drag with connectors at baseline size (new) | – | 1.2 / 0.5 / 16.7 / 16.7 |
 
 ### D19. The decision record
 
@@ -183,3 +183,4 @@ No data migration: a file written before this change holds no connector and open
 ## Choices made during apply
 
 - **Fluidity before** (task 1.1, three runs of `TTUFX_PORT=5191 npx playwright test e2e/fluidity.spec.ts --project=chromium-fluidity --no-deps -g "Free drag at baseline size|Free drag with every shadow"` on the branch before any implementation; p95 move / p95 draw / median frame / idle, in ms): free drag 0.8 / 0.3 / 16.7 / 16.7, 0.8 / 0.3 / 16.7 / 16.7, 0.8 / 0.3 / 16.7 / 16.7; free drag with every shadow 0.9 / 0.4 / 16.7 / 16.7, 0.9 / 0.4 / 16.7 / 16.7, 0.9 / 0.4 / 16.7 / 16.7.
+- **Fluidity after** (task 16.2, the whole fluidity file three times with `TTUFX_PORT=5191 npx playwright test e2e/fluidity.spec.ts --project=chromium-fluidity --no-deps`, 9 passed and the lasso skipped as before each time; p95 move / p95 draw / median frame / idle, in ms): free drag 0.8 / 0.3 / 16.7 / 16.7 three times; free drag with every shadow 0.9 / 0.4 / 16.7 / 16.7 three times; free drag with connectors 1.2 / 0.5 / 16.7 / 16.7 three times. The other cases: drag against an obstacle 4.3 / 0.2–0.3, resize of a shape with text 2.3 / 1.5, resize of a member against an obstacle 1.4 / 0.3, free drag with free shapes 0.8 / 0.3, drawing a shape 0.4–0.5 / 0.2, every median frame 16.7 for an idle 16.7. The index of design D18 was not needed.
