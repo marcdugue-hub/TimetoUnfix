@@ -9,6 +9,7 @@ import {
 	buildTtufxV2,
 	chooseLanguage,
 	click,
+	connector,
 	copiedText,
 	copyShortcut,
 	drag,
@@ -29,9 +30,11 @@ import {
 	pressEscape,
 	pressLegend,
 	readHistory,
+	readRoute,
 	readShape,
 	readShapes,
 	readTtufx,
+	rect,
 	saveFile,
 	screenBox,
 	seed,
@@ -831,5 +834,79 @@ test.describe('The free elements form one stack above every unFIX element', () =
 		expect(await selectedIds(page)).toEqual([rect.id])
 		await page.keyboard.press(']')
 		expect(await order(page)).toEqual(['C', note?.id, rect.id])
+	})
+})
+
+test.describe('The free elements form one stack above every unFIX element', () => {
+	test('A connector shares the free stack', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, {
+			shapes: [
+				bar('C1', undefined, 100, 100, 200, 44),
+				bar('C2', undefined, 600, 100, 200, 44),
+				connector('k', { shape: 'C1', anchor: 'right' }, { shape: 'C2', anchor: 'left' }),
+				postIt('P', 380, 60, 100, 100),
+			],
+			settings: { nonOverlap: false, guides: false },
+		} as Parameters<typeof seed>[1])
+		const third = await make(page, 'crewBar', { x: 350, y: 122 })
+		const order = (await readShapes(page)).map((s) => s.id)
+		const at = (id: string) => order.indexOf(id)
+		for (const id of ['C1', 'C2', third]) expect(at('k'), id).toBeGreaterThan(at(id))
+		expect(at('k')).toBeLessThan(at('P'))
+		// The line where it crosses the third bar, away from the Post-it.
+		await click(page, { x: 330, y: 122 })
+		expect(await selectedIds(page)).toEqual(['k'])
+	})
+})
+
+test.describe('A connector takes its place in the free stack by its line', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	const ids = async (page: import('@playwright/test').Page) =>
+		(await readShapes(page)).map((s) => s.id)
+
+	test('A connector is brought to the front over a Post-it it crosses', async ({ page }) => {
+		await seed(page, {
+			shapes: [connector('k', { x: 100, y: 300 }, { x: 700, y: 300 }), postIt('P', 300, 200)],
+		})
+		await click(page, { x: 150, y: 300 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		await page.keyboard.press(']')
+		expect(await ids(page)).toEqual(['P', 'k'])
+		// A click on the line inside the Post-it selects the connector.
+		await click(page, { x: 400, y: 300 })
+		expect(await selectedIds(page)).toEqual(['k'])
+	})
+
+	test('Bring forward passes the free element the line crosses', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				connector('A', { x: 100, y: 100 }, { x: 500, y: 500 }),
+				postIt('B', 150, 250, 100, 100),
+				postIt('C', 450, 250, 100, 100),
+			],
+		})
+		await click(page, { x: 300, y: 100 })
+		expect(await selectedIds(page)).toEqual(['A'])
+		await page.keyboard.press('Alt+BracketRight')
+		expect(await ids(page)).toEqual(['B', 'C', 'A'])
+	})
+
+	test('A connector keeps its place when its route changes', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				rect('R', 100, 100),
+				connector('k', { shape: 'R', anchor: 'right' }, { x: 600, y: 400 }),
+				postIt('P', 800, 100),
+			],
+			settings: { nonOverlap: false, guides: false },
+		} as Parameters<typeof seed>[1])
+		const route = await readRoute(page, 'k')
+		await drag(page, { x: 180, y: 150 }, { x: 180, y: 250 })
+		expect(await readRoute(page, 'k')).not.toEqual(route)
+		expect(await ids(page)).toEqual(['R', 'k', 'P'])
 	})
 })
