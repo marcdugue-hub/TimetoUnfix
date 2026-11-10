@@ -5,9 +5,10 @@
 
 mod common;
 
-use board_core::Route;
 use board_core::connectors::{fraction_of, point_at};
 use board_core::geometry::{Pt, pt};
+use board_core::{Anchor, Editor, Input, Route};
+use common::*;
 
 fn close(a: f64, b: f64, tolerance: f64) -> bool {
     (a - b).abs() <= tolerance
@@ -151,4 +152,197 @@ fn the_geometry_is_the_same_each_time() {
         fraction_of(Route::Curve, &curve, p).to_bits(),
         fraction_of(Route::Curve, &curve, p).to_bits()
     );
+}
+
+// ------------------------------------------------------------------ the editor (design D4, D6)
+
+/// Rectangles A at (100, 100) and B at (400, 100), both 160 by 100, joined by an elbow connector
+/// `k` from the right anchor of A to the left anchor of B: the route (260, 150), (400, 150).
+fn joined(text: Option<&str>, label_at: Option<f64>) -> Editor {
+    let mut k = elbow("k", on("A", Anchor::Right), on("B", Anchor::Left));
+    k.text = text.map(str::to_owned);
+    if let Some(c) = k.connector.as_mut() {
+        c.label_at = label_at;
+    }
+    editor_free(vec![rect("A", 100.0, 100.0), rect("B", 400.0, 100.0), k])
+}
+
+/// The shape open for editing, read from the delta of an input the core never acts on.
+fn editing(e: &mut Editor) -> Option<String> {
+    e.handle(Input::KeyUp {
+        key: "Shift".to_owned(),
+        mods: mods(),
+        t: 0.0,
+    })
+    .editing
+    .map(|id| id.0)
+}
+
+/// The page reports the extent of the drawn label of `k`: 24 by 18.2, one line of "Yes".
+fn measured(e: &mut Editor) {
+    let text = get(e, "k").text.clone().expect("k carries a label");
+    e.handle(Input::TextExtent {
+        id: "k".to_owned(),
+        text,
+        width: 24.0,
+        height: 18.2,
+        t: 0.0,
+    });
+}
+
+/// A connector with the label "Yes" whose extent the page has reported.
+fn labelled() -> Editor {
+    let mut e = joined(Some("::center:: Yes"), None);
+    e.full_delta();
+    measured(&mut e);
+    e
+}
+
+/// A double click on a connector opens its label › A double click on the line opens an empty
+/// label in the middle (core side: the connector opens, no fraction is set).
+#[test]
+fn a_double_click_on_the_line_opens_an_empty_label_in_the_middle() {
+    let mut e = joined(None, None);
+    click(&mut e, 290.0, 150.0);
+    click(&mut e, 290.0, 150.0);
+    assert_eq!(editing(&mut e).as_deref(), Some("k"));
+    assert_eq!(sel(&e), ["k"]);
+    assert_eq!(connector_of(&e, "k").label_at, None);
+    assert_eq!(connector_of(&e, "k").label_at(), 0.5);
+}
+
+/// A selected connector shows a handle on each end › A connector opens no text (the scenario
+/// keeps its name: since `connector-label` a click then Enter opens the empty label).
+#[test]
+fn a_connector_opens_no_text() {
+    let mut e = joined(None, None);
+    click(&mut e, 290.0, 150.0);
+    key(&mut e, "Enter", mods());
+    assert_eq!(editing(&mut e).as_deref(), Some("k"));
+    assert_eq!(sel(&e), ["k"]);
+}
+
+/// The label of a connector wraps at 200 units: the page measures the label (decision 0013),
+/// once for its text, and a re-route asks for no new measure.
+#[test]
+fn a_connector_with_a_label_asks_for_its_measure() {
+    let mut e = joined(Some("::center:: Yes"), None);
+    let first = e.full_delta().measure;
+    assert_eq!(
+        first.iter().filter(|id| id.0 == "k").count(),
+        1,
+        "{first:?}"
+    );
+    measured(&mut e);
+    down(&mut e, 480.0, 150.0);
+    let mut asked = Vec::new();
+    for i in 1..=10 {
+        asked.extend(
+            e.handle(Input::PointerMove {
+                x: 480.0,
+                y: 150.0 + 10.0 * f64::from(i),
+                mods: mods(),
+                t: 0.0,
+            })
+            .measure,
+        );
+    }
+    asked.extend(
+        e.handle(Input::PointerUp {
+            x: 480.0,
+            y: 250.0,
+            button: 0,
+            mods: mods(),
+            t: 0.0,
+        })
+        .measure,
+    );
+    assert_eq!(pos(&e, "B"), (400.0, 200.0));
+    assert!(!asked.iter().any(|id| id.0 == "k"), "{asked:?}");
+}
+
+/// A click on the label of a connector selects the connector › A click on the label selects the
+/// connector (a point of the field away from the band of the line).
+#[test]
+fn a_click_on_the_label_selects_the_connector() {
+    let mut e = labelled();
+    let delta = e.handle(Input::PointerDown {
+        x: 340.0,
+        y: 157.0,
+        button: 0,
+        mods: mods(),
+        t: 0.0,
+    });
+    assert_eq!(sel(&e), ["k"]);
+    drop(delta);
+    let delta = e.handle(Input::PointerUp {
+        x: 340.0,
+        y: 157.0,
+        button: 0,
+        mods: mods(),
+        t: 0.0,
+    });
+    assert_eq!(sel(&e), ["k"]);
+    assert_eq!(delta.editing, None, "a click opens nothing");
+    assert_eq!(delta.text_box, None, "no text box");
+    assert_eq!(connector_of(&e, "k").label_at, None);
+}
+
+/// A click on the label of a connector selects the connector › A Shift click on the label adds
+/// the connector to the selection.
+#[test]
+fn a_shift_click_on_the_label_adds_the_connector_to_the_selection() {
+    let mut e = labelled();
+    click(&mut e, 180.0, 130.0);
+    assert_eq!(sel(&e), ["A"]);
+    shift_click(&mut e, 340.0, 157.0);
+    assert_eq!(sel(&e), ["A", "k"]);
+}
+
+/// A click on the label of a connector selects the connector: until the page has measured the
+/// label, its field is not hit (the line still is).
+#[test]
+fn the_field_is_not_hit_before_its_extent() {
+    let mut e = joined(Some("::center:: Yes"), None);
+    e.full_delta();
+    click(&mut e, 340.0, 157.0);
+    assert!(sel(&e).is_empty(), "{:?}", sel(&e));
+    click(&mut e, 300.0, 150.0);
+    assert_eq!(sel(&e), ["k"]);
+}
+
+/// The label of a connector sits on its line: the field follows the route, and its extent is
+/// kept across the re-route.
+#[test]
+fn the_field_follows_the_route() {
+    let mut e = labelled();
+    drag(&mut e, (480.0, 150.0), (480.0, 250.0));
+    assert_eq!(pos(&e, "B"), (400.0, 200.0));
+    click(&mut e, 700.0, 700.0);
+    assert!(sel(&e).is_empty());
+    click(&mut e, 338.0, 205.0);
+    assert_eq!(sel(&e), ["k"]);
+    // The old place of the field is empty now.
+    click(&mut e, 700.0, 700.0);
+    click(&mut e, 340.0, 157.0);
+    assert!(sel(&e).is_empty(), "{:?}", sel(&e));
+}
+
+/// The label of a connector sits on its line: the fraction is kept by the settle of the route, by
+/// a move of the connector and by an undo.
+#[test]
+fn a_settle_and_a_move_keep_the_fraction() {
+    let mut k = connector("k", at(100.0, 100.0), at(300.0, 100.0), Route::Straight);
+    k.text = Some("::center:: Yes".to_owned());
+    if let Some(c) = k.connector.as_mut() {
+        c.label_at = Some(0.25);
+    }
+    let mut e = editor_free(vec![k]);
+    assert_eq!(connector_of(&e, "k").label_at, Some(0.25), "the settle");
+    drag(&mut e, (200.0, 100.0), (200.0, 160.0));
+    assert_eq!(route_of(&e, "k"), [(100.0, 160.0), (300.0, 160.0)]);
+    assert_eq!(connector_of(&e, "k").label_at, Some(0.25), "the move");
+    undo(&mut e);
+    assert_eq!(route_of(&e, "k"), [(100.0, 100.0), (300.0, 100.0)]);
+    assert_eq!(connector_of(&e, "k").label_at, Some(0.25), "the undo");
 }
