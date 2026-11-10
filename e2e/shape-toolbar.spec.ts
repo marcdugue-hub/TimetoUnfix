@@ -1193,6 +1193,51 @@ test.describe('Every sub-menu of a toolbar opens in a secondary palette', () => 
 		}
 	})
 
+	test('The sub-menus of the connector style bar open in a secondary palette', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{
+					id: 'k',
+					kind: 'connector',
+					x: 300,
+					y: 400,
+					w: 200,
+					h: 0,
+					connector: {
+						from: { x: 300, y: 400 },
+						to: { x: 500, y: 400 },
+						route: 'elbow',
+						points: [],
+					},
+				},
+			],
+		})
+		await click(page, { x: 400, y: 400 })
+		const bar = page.getByTestId('connector-style-toolbar')
+		await expect(bar).toBeVisible()
+		const all = () =>
+			page
+				.locator(
+					'[data-testid="color-palette"], [data-testid="dash-palette"], [data-testid="head-palette"], [data-testid="route-palette"]',
+				)
+				.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid') ?? ''))
+		for (const [button, expected] of [
+			['connector-stroke', 'color-palette'],
+			['connector-dash', 'dash-palette'],
+			['connector-start-head', 'head-palette'],
+			['connector-end-head', 'head-palette'],
+			['connector-route', 'route-palette'],
+		] as const) {
+			await page.getByTestId(button).click()
+			await expect(page.getByTestId(expected)).toBeVisible()
+			expect(await all()).toEqual([expected])
+			await expect(page.getByTestId(button)).toHaveAttribute('aria-expanded', 'true')
+			const barBox = await bar.boundingBox()
+			const box = await paletteBox(page, expected)
+			expect(Math.abs(box.y + box.height - ((barBox?.y ?? 0) - 8))).toBeLessThanOrEqual(1)
+		}
+	})
+
 	test('A sub-menu palette opens above its toolbar', async ({ page }) => {
 		await seed(page, {
 			shapes: [{ id: 'C', kind: 'crewPlatform', x: 300, y: 300, w: 452, h: 44 }],
