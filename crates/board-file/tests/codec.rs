@@ -6,7 +6,8 @@ use std::io::{Cursor, Read, Write};
 
 use board_file::{EncodeError, FORMAT_VERSION, OpenError, decode, encode};
 use board_model::{
-    AssetRef, Document, ExportFormat, ExportSettings, KindId, Meta, Settings, Shape, ShapeId,
+    Anchor, AssetRef, Connector, Document, End, ExportFormat, ExportSettings, KindId, Meta, Route,
+    Settings, Shape, ShapeId,
 };
 use sha2::{Digest, Sha256};
 use zip::write::SimpleFileOptions;
@@ -39,6 +40,7 @@ fn shape(id: &str, kind: &str, parent: Option<&str>, x: f64, y: f64) -> Shape {
         dash: None,
         radius: None,
         no_fill: None,
+        connector: None,
         number: None,
         asset: None,
         text_fit: false,
@@ -387,6 +389,84 @@ fn with_texts() -> Document {
 
 fn document_value(bytes: &[u8]) -> serde_json::Value {
     serde_json::from_slice(&entry(bytes, "document.json")).expect("a JSON document")
+}
+
+// ---------------------------------------------------------------- connectors
+//
+// Spec `document-file`, "A connector travels in the file" (connectors-model, design D3).
+
+/// A rectangle `shape-1` and an elbow connector from its right anchor to a free end at (500, 400).
+fn with_connector() -> Document {
+    let mut doc = sample();
+    doc.shapes = vec![shape("shape-1", "shapeRect", None, 100.0, 100.0)];
+    let mut c = shape("connector-2", "connector", None, 260.0, 150.0);
+    c.w = 240.0;
+    c.h = 250.0;
+    c.connector = Some(Connector {
+        from: End {
+            x: 260.0,
+            y: 150.0,
+            shape: Some(ShapeId::new("shape-1")),
+            anchor: Some(Anchor::Right),
+        },
+        to: End {
+            x: 500.0,
+            y: 400.0,
+            shape: None,
+            anchor: None,
+        },
+        route: Route::Elbow,
+        points: vec![[260.0, 150.0], [500.0, 150.0], [500.0, 400.0]],
+    });
+    doc.shapes.push(c);
+    doc.next_id = 3;
+    doc
+}
+
+#[test]
+fn a_connector_is_written_with_its_ends_and_its_route() {
+    let value = document_value(&save(&with_connector()));
+    let shapes = value["pages"][0]["shapes"].as_array().expect("shapes");
+    assert!(shapes[0].get("connector").is_none(), "{}", shapes[0]);
+    let c = &shapes[1];
+    assert_eq!(c["kind"], "connector");
+    let from = &c["connector"]["from"];
+    assert_eq!(from["shape"], "shape-1");
+    assert_eq!(from["anchor"], "right");
+    assert_eq!(
+        (from["x"].as_f64(), from["y"].as_f64()),
+        (Some(260.0), Some(150.0))
+    );
+    let to = &c["connector"]["to"];
+    assert_eq!(
+        (to["x"].as_f64(), to["y"].as_f64()),
+        (Some(500.0), Some(400.0))
+    );
+    assert!(
+        to.get("shape").is_none() && to.get("anchor").is_none(),
+        "{to}"
+    );
+    assert_eq!(c["connector"]["route"], "elbow");
+    assert_eq!(
+        c["connector"]["points"],
+        serde_json::json!([[260.0, 150.0], [500.0, 150.0], [500.0, 400.0]])
+    );
+}
+
+#[test]
+fn a_file_without_connectors_is_written_as_before() {
+    let first = save(&sample());
+    let second = save(&sample());
+    assert_eq!(first, second, "byte for byte");
+    let text = String::from_utf8(entry(&first, "document.json")).unwrap();
+    assert!(!text.contains("connector"), "{text}");
+}
+
+#[test]
+fn a_connector_survives_an_encode_and_a_decode() {
+    let doc = with_connector();
+    let opened = decode(&save(&doc)).unwrap().document;
+    assert_eq!(opened.shapes, doc.shapes);
 }
 
 #[test]

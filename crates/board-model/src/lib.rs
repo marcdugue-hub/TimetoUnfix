@@ -370,6 +370,49 @@ pub struct Shape {
     )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub no_fill: Option<bool>,
+    /// The ends and the route of a connector (connectors-model, design D3).
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub connector: Option<Connector>,
+}
+
+/// An anchor of a connectable shape: the middle of a side of its box (connectors-model, design D3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+pub enum Anchor {
+    Top,
+    Right,
+    Bottom,
+    Left,
+}
+
+/// The route of a connector (connectors-model, design D3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+pub enum Route {
+    #[default]
+    Elbow,
+    Straight,
+}
+
+/// An end of a connector (connectors-model, design D3).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+pub struct End {
+    pub x: f64,
+    pub y: f64,
+    pub shape: Option<ShapeId>,
+    pub anchor: Option<Anchor>,
+}
+
+/// The data of a connector (connectors-model, design D3).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+pub struct Connector {
+    pub from: End,
+    pub to: End,
+    pub route: Route,
+    pub points: Vec<[f64; 2]>,
 }
 
 /// The dash style of the outline of a free shape (spec `shapes`, shapes-core design D4).
@@ -839,6 +882,7 @@ mod tests {
             dash: None,
             radius: None,
             no_fill: None,
+            connector: None,
             number: None,
             asset: None,
             text_fit: false,
@@ -902,6 +946,93 @@ mod tests {
             assert!(text.contains(field), "{field}: {text}");
         }
         assert_eq!(serde_json::from_str::<Shape>(&text).unwrap(), shape);
+    }
+
+    // Spec `document-file`, "A connector travels in the file" (connectors-model, design D3).
+
+    fn a_connector() -> Shape {
+        let mut s = shape("connector-3", "connector", None);
+        s.connector = Some(Connector {
+            from: End {
+                x: 260.0,
+                y: 150.0,
+                shape: Some(ShapeId::new("shape-1")),
+                anchor: Some(Anchor::Right),
+            },
+            to: End {
+                x: 500.0,
+                y: 400.0,
+                shape: None,
+                anchor: None,
+            },
+            route: Route::Elbow,
+            points: vec![[260.0, 150.0], [500.0, 150.0], [500.0, 400.0]],
+        });
+        s
+    }
+
+    #[test]
+    fn a_shape_that_is_not_a_connector_writes_no_connector_field() {
+        let value = serde_json::to_value(free_rect()).unwrap();
+        assert!(value.get("connector").is_none(), "{value}");
+    }
+
+    #[test]
+    fn a_connector_reads_back_as_written() {
+        let shape = a_connector();
+        let text = serde_json::to_string(&shape).unwrap();
+        for field in [
+            r#""route":"elbow""#,
+            r#""anchor":"right""#,
+            r#""shape":"shape-1""#,
+            r#""points":[[260.0,150.0],[500.0,150.0],[500.0,400.0]]"#,
+        ] {
+            assert!(text.contains(field), "{field}: {text}");
+        }
+        assert_eq!(serde_json::from_str::<Shape>(&text).unwrap(), shape);
+    }
+
+    #[test]
+    fn an_unknown_route_reads_as_elbow() {
+        for route in [r#","route":"curved""#, r#","route":7"#, ""] {
+            let json = format!(
+                r#"{{"id":"c","kind":"connector","x":0,"y":0,"w":10,"h":10,"connector":{{"from":{{"x":0,"y":0}},"to":{{"x":10,"y":10}}{route}}}}}"#
+            );
+            let read: Result<Shape, _> = serde_json::from_str(&json);
+            let read = read.unwrap_or_else(|e| panic!("{route}: the connector reads: {e}"));
+            let connector = read.connector.expect("a connector field");
+            assert_eq!(connector.route, Route::Elbow, "{route}");
+            assert!(connector.points.is_empty());
+        }
+        let read: Shape = serde_json::from_str(
+            r#"{"id":"c","kind":"connector","x":0,"y":0,"w":10,"h":10,"connector":{"from":{"x":0,"y":0},"to":{"x":10,"y":10},"route":"straight","points":[]}}"#,
+        )
+        .unwrap();
+        assert_eq!(read.connector.unwrap().route, Route::Straight);
+    }
+
+    #[test]
+    fn an_unknown_anchor_reads_as_none() {
+        let read: Result<Shape, _> = serde_json::from_str(
+            r#"{"id":"c","kind":"connector","x":0,"y":0,"w":10,"h":10,"connector":{"from":{"x":3,"y":4,"shape":"r","anchor":"middle"},"to":{"x":10,"y":10,"shape":"r","anchor":"bottom"},"route":"elbow","points":[]}}"#,
+        );
+        let connector = read.expect("the connector reads").connector.unwrap();
+        assert_eq!(connector.from.anchor, None);
+        assert_eq!(connector.from.shape, Some(ShapeId::new("r")));
+        assert_eq!((connector.from.x, connector.from.y), (3.0, 4.0));
+        assert_eq!(connector.to.anchor, Some(Anchor::Bottom));
+    }
+
+    #[test]
+    fn a_free_end_writes_no_shape_and_no_anchor() {
+        let value = serde_json::to_value(a_connector()).unwrap();
+        let to = &value["connector"]["to"];
+        assert!(to.get("shape").is_none(), "{to}");
+        assert!(to.get("anchor").is_none(), "{to}");
+        assert_eq!(
+            (to["x"].as_f64(), to["y"].as_f64()),
+            (Some(500.0), Some(400.0))
+        );
     }
 
     #[test]

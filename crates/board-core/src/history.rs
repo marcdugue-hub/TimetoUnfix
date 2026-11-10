@@ -314,6 +314,7 @@ mod tests {
             dash: None,
             radius: None,
             no_fill: None,
+            connector: None,
             number: None,
             asset: None,
             text_fit: false,
