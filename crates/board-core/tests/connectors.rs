@@ -1,0 +1,441 @@
+//! Spec `connectors` (change `connectors-model`): a connector follows its elements as derived data
+//! settled after every input (design D6), moves its free ends only (design D7), and opens with its
+//! dangling attachments made free (spec `document-file`, design D11). Black-box tests through the
+//! editor, with the camera at 100 % on the origin, so a screen point is a document point.
+
+mod common;
+
+use std::collections::BTreeMap;
+
+use board_core::{Anchor, Document, Editor, Input, Route, Settings};
+use common::*;
+
+/// Two rectangles A at (100, 100) and B at `b`, joined by an elbow connector `k` from the right
+/// anchor of A to the `to` anchor of B, on an editor with the non-overlap rule, the guides and
+/// the magnet off.
+fn joined(b: (f64, f64), to: Anchor) -> Editor {
+    let mut e = editor_free(vec![
+        rect("A", 100.0, 100.0),
+        rect("B", b.0, b.1),
+        elbow("k", on("A", Anchor::Right), on("B", to)),
+    ]);
+    guides_off(&mut e);
+    e
+}
+
+/// Drags from `from` to `to` in 20 steps without releasing.
+fn drag_without_release(e: &mut Editor, from: (f64, f64), to: (f64, f64)) {
+    down(e, from.0, from.1);
+    for i in 1..=20 {
+        let t = f64::from(i) / 20.0;
+        mv(
+            e,
+            from.0 + (to.0 - from.0) * t,
+            from.1 + (to.1 - from.1) * t,
+        );
+    }
+}
+
+fn undo(e: &mut Editor) {
+    key(e, "z", accel());
+}
+
+fn redo(e: &mut Editor) {
+    key(
+        e,
+        "z",
+        board_core::Mods {
+            accel: true,
+            shift: true,
+            ..board_core::Mods::default()
+        },
+    );
+}
+
+const Z: [(f64, f64); 4] = [
+    (260.0, 150.0),
+    (330.0, 150.0),
+    (330.0, 350.0),
+    (400.0, 350.0),
+];
+
+// ------------------------------------------------------------------ following
+
+/// A connector follows its elements live: a seeded document is routed, whatever points it holds.
+#[test]
+fn a_seeded_connector_is_routed() {
+    let mut k = elbow("k", on("A", Anchor::Right), on("B", Anchor::Left));
+    if let Some(c) = k.connector.as_mut() {
+        c.points = vec![[0.0, 0.0], [10.0, 10.0]];
+    }
+    let e = editor_free(vec![rect("A", 100.0, 100.0), rect("B", 400.0, 300.0), k]);
+    assert_eq!(route_of(&e, "k"), Z);
+    let c = connector_of(&e, "k");
+    assert_eq!(point_of(&c.from), (260.0, 150.0));
+    assert_eq!(point_of(&c.to), (400.0, 350.0));
+    // The box of the connector is the box of its route.
+    let s = get(&e, "k");
+    assert_eq!((s.x, s.y, s.w, s.h), (260.0, 150.0, 140.0, 200.0));
+}
+
+/// A connector follows its elements live › A connector follows a dragged element during the drag.
+#[test]
+fn a_connector_follows_a_dragged_element_during_the_drag() {
+    let mut e = joined((400.0, 100.0), Anchor::Left);
+    assert_eq!(route_of(&e, "k"), [(260.0, 150.0), (400.0, 150.0)]);
+    drag_without_release(&mut e, (480.0, 150.0), (480.0, 250.0));
+    let during = [
+        (260.0, 150.0),
+        (330.0, 150.0),
+        (330.0, 250.0),
+        (400.0, 250.0),
+    ];
+    assert_eq!(route_of(&e, "k"), during, "before the release");
+    up(&mut e, 480.0, 250.0);
+    assert_eq!(route_of(&e, "k"), during, "after the release");
+}
+
+/// A connector follows its elements live › A connector follows a resize.
+#[test]
+fn a_connector_follows_a_resize() {
+    let mut e = joined((400.0, 100.0), Anchor::Left);
+    click(&mut e, 180.0, 150.0);
+    assert_eq!(sel(&e), ["A"]);
+    drag_without_release(&mut e, (260.0, 150.0), (300.0, 150.0));
+    assert_eq!(route_of(&e, "k"), [(300.0, 150.0), (400.0, 150.0)]);
+    up(&mut e, 300.0, 150.0);
+    assert_eq!(get(&e, "A").w, 200.0);
+    assert_eq!(route_of(&e, "k"), [(300.0, 150.0), (400.0, 150.0)]);
+    undo(&mut e);
+    assert_eq!(get(&e, "A").w, 160.0);
+    assert_eq!(route_of(&e, "k"), [(260.0, 150.0), (400.0, 150.0)]);
+}
+
+/// A connector follows its elements live › A connector follows the arrow keys.
+#[test]
+fn a_connector_follows_the_arrow_keys() {
+    let mut e = joined((400.0, 100.0), Anchor::Left);
+    click(&mut e, 480.0, 150.0);
+    key(&mut e, "ArrowDown", shift());
+    assert_eq!(point_of(&connector_of(&e, "k").to), (400.0, 160.0));
+    undo(&mut e);
+    assert_eq!(route_of(&e, "k"), [(260.0, 150.0), (400.0, 150.0)]);
+}
+
+/// A connector follows its elements live › The connectors between members follow their Base.
+#[test]
+fn the_connectors_between_members_follow_their_base() {
+    let mut e = editor_free(vec![
+        shape("B", "base", None, (100.0, 100.0, 600.0, 400.0)),
+        shape("C1", "crewBar", Some("B"), (200.0, 250.0, 100.0, 44.0)),
+        shape("C2", "crewBar", Some("B"), (450.0, 250.0, 100.0, 44.0)),
+        elbow("k", on("C1", Anchor::Right), on("C2", Anchor::Left)),
+    ]);
+    guides_off(&mut e);
+    let before = route_of(&e, "k");
+    assert_eq!(before, [(300.0, 272.0), (450.0, 272.0)]);
+    drag(&mut e, (400.0, 450.0), (500.0, 450.0));
+    assert_eq!(pos(&e, "B"), (200.0, 100.0));
+    let moved: Vec<(f64, f64)> = before.iter().map(|p| (p.0 + 100.0, p.1)).collect();
+    assert_eq!(route_of(&e, "k"), moved);
+    assert_eq!(get(&e, "k").parent, None);
+    undo(&mut e);
+    assert_eq!(pos(&e, "B"), (100.0, 100.0));
+    assert_eq!(pos(&e, "C1"), (200.0, 250.0));
+    assert_eq!(route_of(&e, "k"), before);
+}
+
+/// A connector follows its elements live › A free end stays where it is.
+#[test]
+fn a_free_end_stays_where_it_is() {
+    let mut e = editor_free(vec![
+        rect("A", 100.0, 100.0),
+        elbow("k", on("A", Anchor::Right), at(600.0, 400.0)),
+    ]);
+    guides_off(&mut e);
+    drag(&mut e, (180.0, 150.0), (180.0, 200.0));
+    let c = connector_of(&e, "k");
+    assert_eq!(point_of(&c.from), (260.0, 200.0));
+    assert_eq!(point_of(&c.to), (600.0, 400.0));
+    let r = route_of(&e, "k");
+    assert_eq!((r[0], r[r.len() - 1]), ((260.0, 200.0), (600.0, 400.0)));
+}
+
+/// The straight route is one segment › A straight connector follows a moved element.
+#[test]
+fn a_straight_connector_follows_a_moved_element() {
+    let mut e = editor_free(vec![
+        rect("A", 100.0, 100.0),
+        rect("B", 400.0, 300.0),
+        connector(
+            "k",
+            on("A", Anchor::Right),
+            on("B", Anchor::Left),
+            Route::Straight,
+        ),
+    ]);
+    guides_off(&mut e);
+    assert_eq!(route_of(&e, "k"), [(260.0, 150.0), (400.0, 350.0)]);
+    drag(&mut e, (480.0, 350.0), (480.0, 450.0));
+    assert_eq!(route_of(&e, "k"), [(260.0, 150.0), (400.0, 450.0)]);
+}
+
+/// The connector is a free element of the table › A connector is never contained.
+#[test]
+fn a_connector_is_never_contained() {
+    let mut e = editor_free(vec![
+        shape("B", "base", None, (100.0, 100.0, 600.0, 400.0)),
+        elbow("k", at(300.0, 300.0), at(500.0, 400.0)),
+    ]);
+    guides_off(&mut e);
+    drag(&mut e, (150.0, 300.0), (250.0, 300.0));
+    assert_eq!(pos(&e, "B"), (200.0, 100.0));
+    assert_eq!(get(&e, "k").parent, None);
+    let c = connector_of(&e, "k");
+    assert_eq!(point_of(&c.from), (300.0, 300.0));
+    assert_eq!(point_of(&c.to), (500.0, 400.0));
+    assert_eq!(
+        route_of(&e, "k"),
+        [(300.0, 300.0), (500.0, 300.0), (500.0, 400.0)]
+    );
+}
+
+/// Each end of a connector is free or attached at an anchor › A connector stays attached to a
+/// Base drawn as a marker.
+#[test]
+fn a_connector_stays_attached_to_a_base_drawn_as_a_marker() {
+    let mut e = editor_free(vec![
+        shape("B", "base", None, (100.0, 100.0, 416.0, 400.0)),
+        elbow("k", on("B", Anchor::Right), at(900.0, 300.0)),
+    ]);
+    assert_eq!(point_of(&connector_of(&e, "k").from), (516.0, 300.0));
+    click(&mut e, 300.0, 450.0);
+    assert_eq!(sel(&e), ["B"]);
+    e.handle(Input::ReduceToMarker { t: 0.0 });
+    let m = get(&e, "B").clone();
+    assert_eq!((m.w, m.h), (64.0, 64.0));
+    assert_eq!(
+        point_of(&connector_of(&e, "k").from),
+        (m.x + m.w, m.y + m.h / 2.0)
+    );
+    undo(&mut e);
+    assert_eq!(point_of(&connector_of(&e, "k").from), (516.0, 300.0));
+}
+
+// ------------------------------------------------------------------ moving a connector
+
+/// Moving a connector moves its free ends only › A connector with two free ends moves whole.
+#[test]
+fn a_connector_with_two_free_ends_moves_whole() {
+    let mut e = editor_free(vec![elbow("k", at(300.0, 300.0), at(500.0, 400.0))]);
+    guides_off(&mut e);
+    drag(&mut e, (400.0, 300.0), (500.0, 300.0));
+    let c = connector_of(&e, "k");
+    assert_eq!(point_of(&c.from), (400.0, 300.0));
+    assert_eq!(point_of(&c.to), (600.0, 400.0));
+    assert_eq!(
+        route_of(&e, "k"),
+        [(400.0, 300.0), (600.0, 300.0), (600.0, 400.0)]
+    );
+    undo(&mut e);
+    let c = connector_of(&e, "k");
+    assert_eq!(point_of(&c.from), (300.0, 300.0));
+    assert_eq!(
+        route_of(&e, "k"),
+        [(300.0, 300.0), (500.0, 300.0), (500.0, 400.0)]
+    );
+}
+
+/// Moving a connector moves its free ends only › A dragged connector keeps its attached end.
+#[test]
+fn a_dragged_connector_keeps_its_attached_end() {
+    let mut e = editor_free(vec![
+        rect("A", 100.0, 100.0),
+        elbow("k", on("A", Anchor::Right), at(600.0, 400.0)),
+    ]);
+    guides_off(&mut e);
+    assert_eq!(
+        route_of(&e, "k"),
+        [(260.0, 150.0), (600.0, 150.0), (600.0, 400.0)]
+    );
+    drag(&mut e, (400.0, 150.0), (400.0, 250.0));
+    let c = connector_of(&e, "k");
+    assert_eq!(point_of(&c.from), (260.0, 150.0));
+    assert_eq!(c.from.shape.as_ref().map(|s| s.0.as_str()), Some("A"));
+    assert_eq!(point_of(&c.to), (600.0, 500.0));
+    assert_eq!(pos(&e, "A"), (100.0, 100.0));
+}
+
+/// Moving a connector moves its free ends only › A connector attached at both ends does not move
+/// alone.
+#[test]
+fn a_connector_attached_at_both_ends_does_not_move_alone() {
+    let mut e = joined((400.0, 300.0), Anchor::Left);
+    assert_eq!(route_of(&e, "k"), Z);
+    let before = e.document().shapes.clone();
+    let steps = e.undo_count();
+    drag(&mut e, (330.0, 250.0), (430.0, 250.0));
+    assert_eq!(e.document().shapes, before);
+    assert_eq!(e.undo_count(), steps, "no new step");
+}
+
+/// Moving a connector moves its free ends only › A connector moved with its two elements keeps
+/// them.
+#[test]
+fn a_connector_moved_with_its_two_elements_keeps_them() {
+    let mut e = joined((400.0, 300.0), Anchor::Left);
+    drag(&mut e, (90.0, 90.0), (570.0, 410.0));
+    assert_eq!(sel(&e).len(), 3, "the two rectangles and the connector");
+    drag(&mut e, (180.0, 150.0), (280.0, 150.0));
+    assert_eq!(pos(&e, "A"), (200.0, 100.0));
+    assert_eq!(pos(&e, "B"), (500.0, 300.0));
+    let moved: Vec<(f64, f64)> = Z.iter().map(|p| (p.0 + 100.0, p.1)).collect();
+    assert_eq!(route_of(&e, "k"), moved);
+    let c = connector_of(&e, "k");
+    assert!(c.from.shape.is_some() && c.to.shape.is_some());
+}
+
+/// Moving a connector moves its free ends only › A connector is not a target of the guides.
+#[test]
+fn a_connector_is_not_a_target_of_the_guides() {
+    let mut e = editor_free(vec![
+        elbow("k", at(300.0, 300.0), at(500.0, 400.0)),
+        shape("C", "crewBar", None, (800.0, 500.0, 200.0, 44.0)),
+    ]);
+    // The guides on (the default), the magnet off.
+    assert!(e.document().settings.guides && !e.document().settings.snap);
+    drag(&mut e, (900.0, 522.0), (900.0, 324.0));
+    assert_eq!(pos(&e, "C"), (800.0, 302.0));
+}
+
+// ------------------------------------------------------------------ open (spec `document-file`)
+
+/// An editor that opened a document of the shapes given, one page.
+fn opened(shapes: Vec<board_core::Shape>) -> Editor {
+    let mut e = Editor::new();
+    e.open(
+        Document {
+            shapes,
+            settings: Settings::default(),
+            ..Document::default()
+        },
+        BTreeMap::new(),
+    );
+    e
+}
+
+/// A connector travels in the file › An attachment to a missing element opens as a free end.
+#[test]
+fn an_attachment_to_a_missing_element_opens_as_a_free_end() {
+    let mut dangling = on("crew-9", Anchor::Left);
+    dangling.x = 480.0;
+    dangling.y = 300.0;
+    let e = opened(vec![
+        rect("A", 100.0, 100.0),
+        elbow("k", on("A", Anchor::Right), dangling),
+    ]);
+    let c = connector_of(&e, "k");
+    assert_eq!(c.to.shape, None);
+    assert_eq!(c.to.anchor, None);
+    assert_eq!(point_of(&c.to), (480.0, 300.0));
+    assert!(c.from.shape.is_some());
+    assert_eq!(e.document().page_invariants(), Ok(()));
+}
+
+/// A connector travels in the file › An attachment to a shape of another page opens as a free
+/// end.
+#[test]
+fn an_attachment_to_a_shape_of_another_page_opens_as_a_free_end() {
+    let mut there = on("C", Anchor::Top);
+    there.x = 700.0;
+    there.y = 600.0;
+    let mut e = Editor::new();
+    e.open(
+        Document {
+            shapes: vec![
+                rect("A", 100.0, 100.0),
+                elbow("k", on("A", Anchor::Right), there),
+            ],
+            pages: vec![
+                page("page-0", "Page 1", Vec::new()),
+                page(
+                    "page-5",
+                    "Page 2",
+                    vec![shape("C", "crewBar", None, (600.0, 600.0, 300.0, 44.0))],
+                ),
+            ],
+            next_id: 6,
+            settings: Settings::default(),
+            ..Document::default()
+        },
+        BTreeMap::new(),
+    );
+    let c = connector_of(&e, "k");
+    assert_eq!((c.to.shape.clone(), c.to.anchor), (None, None));
+    assert_eq!(point_of(&c.to), (700.0, 600.0));
+    assert_eq!(e.document().page_invariants(), Ok(()));
+}
+
+/// A connector travels in the file › An attachment to a kind that cannot be attached opens as a
+/// free end.
+#[test]
+fn an_attachment_to_a_kind_that_cannot_be_attached_opens_as_a_free_end() {
+    let mut face = on("V", Anchor::Left);
+    face.x = 600.0;
+    face.y = 120.0;
+    let avatar = shape("V", "avatar", None, (600.0, 100.0, 40.0, 40.0));
+    let e = opened(vec![
+        rect("A", 100.0, 100.0),
+        avatar.clone(),
+        elbow("k", on("A", Anchor::Right), face),
+    ]);
+    let c = connector_of(&e, "k");
+    assert_eq!((c.to.shape.clone(), c.to.anchor), (None, None));
+    assert_eq!(point_of(&c.to), (600.0, 120.0));
+    assert_eq!(get(&e, "V"), &avatar);
+}
+
+/// A connector travels in the file › The route of an opened connector is computed again.
+#[test]
+fn the_route_of_an_opened_connector_is_computed_again() {
+    let mut k = elbow("k", on("A", Anchor::Right), on("B", Anchor::Left));
+    if let Some(c) = k.connector.as_mut() {
+        c.points = vec![[0.0, 0.0], [10.0, 10.0]];
+    }
+    let e = opened(vec![rect("A", 100.0, 100.0), rect("B", 400.0, 300.0), k]);
+    assert_eq!(route_of(&e, "k"), Z);
+}
+
+/// Every change of a connector is one undo step: opening a document computes the routes and makes
+/// the dangling attachments free without a step and without marking it modified.
+#[test]
+fn opening_a_dangling_attachment_adds_no_step_and_leaves_the_document_unmodified() {
+    let e = opened(vec![
+        rect("A", 100.0, 100.0),
+        elbow("k", on("A", Anchor::Right), on("crew-9", Anchor::Left)),
+    ]);
+    assert_eq!(connector_of(&e, "k").to.shape, None);
+    assert_eq!(e.undo_count(), 0);
+    assert!(!e.can_undo());
+    assert!(!e.modified());
+}
+
+/// A connector travels in the file: a `connector` field that cannot be read on a shape of the
+/// kind `connector` gives two free ends at the corners of its box, top left to bottom right.
+#[test]
+fn a_connector_without_its_field_opens_with_two_free_ends_at_its_corners() {
+    let e = opened(vec![shape(
+        "k",
+        "connector",
+        None,
+        (300.0, 300.0, 200.0, 100.0),
+    )]);
+    let c = connector_of(&e, "k");
+    assert_eq!(point_of(&c.from), (300.0, 300.0));
+    assert_eq!(point_of(&c.to), (500.0, 400.0));
+    assert_eq!(c.route, Route::Elbow);
+    assert_eq!(
+        route_of(&e, "k"),
+        [(300.0, 300.0), (500.0, 300.0), (500.0, 400.0)]
+    );
+}

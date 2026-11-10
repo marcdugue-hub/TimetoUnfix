@@ -30,9 +30,9 @@ pub mod stacking;
 pub mod textbox;
 
 pub use board_model::{
-    AssetRef, Avatar, Definitions, Document, DocumentProperties, ExportFormat, ExportSettings,
-    Fragment, Group, GroupId, HitArea, KindId, Primitive, Role, Settings, Shape, ShapeDef, ShapeId,
-    TextBox, definition,
+    Anchor, AssetRef, Avatar, Connector, Definitions, Document, DocumentProperties, End,
+    ExportFormat, ExportSettings, Fragment, Group, GroupId, HitArea, KindId, Primitive, Role,
+    Route, Settings, Shape, ShapeDef, ShapeId, TextBox, definition,
 };
 pub use delta::{Brush, Camera, Composition, Delta, GroupOutline, Outline, PageInfo};
 pub use editor::Editor;
