@@ -143,7 +143,18 @@ test.describe('The connector is a free element of the table', () => {
 		expect(d?.style.shadow).toBe(false)
 		expect(d?.rotatable).toBe(false)
 		expect(d?.resize).toBeUndefined()
-		expect(d?.text).toBeUndefined()
+		// Spec `connectors` changed by `connector-label` (design D1): the connector carries a
+		// label placed on its line.
+		expect(d?.text).toMatchObject({
+			minFont: 14,
+			maxFont: 14,
+			lineHeight: 1.3,
+			align: 'center',
+			color: '#000000',
+			placement: { type: 'onLine', maxWidth: 200 },
+			shortToolbar: true,
+		})
+		expect(d?.text?.verticalAlign).toBeUndefined()
 		expect(d?.legendHeading).toBeUndefined()
 	})
 
