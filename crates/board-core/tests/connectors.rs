@@ -552,3 +552,142 @@ fn moving_a_free_ended_connector_is_one_undo_step() {
         ((400.0, 300.0), (600.0, 400.0))
     );
 }
+
+// ------------------------------------------------------------------ hit, rectangle, lasso
+//
+// Spec `board-interaction`, "A connector is selected by its line or by both of its ends".
+
+fn with_mods(e: &mut Editor, kind: &str, x: f64, y: f64, m: board_core::Mods) {
+    let input = match kind {
+        "down" => Input::PointerDown {
+            x,
+            y,
+            button: 0,
+            mods: m,
+            t: 0.0,
+        },
+        "move" => Input::PointerMove {
+            x,
+            y,
+            mods: m,
+            t: 0.0,
+        },
+        _ => Input::PointerUp {
+            x,
+            y,
+            button: 0,
+            mods: m,
+            t: 0.0,
+        },
+    };
+    e.handle(input);
+}
+
+/// A horizontal connector from (300, 300) to (500, 300), alone on the page.
+fn flat() -> Editor {
+    editor_free(vec![elbow("k", at(300.0, 300.0), at(500.0, 300.0))])
+}
+
+/// A connector from (300, 300) to (500, 400), alone on the page.
+fn slanted() -> Editor {
+    editor_free(vec![elbow("k", at(300.0, 300.0), at(500.0, 400.0))])
+}
+
+#[test]
+fn a_click_on_the_line_selects_the_connector() {
+    let mut e = flat();
+    click(&mut e, 400.0, 303.0);
+    assert_eq!(sel(&e), ["k"]);
+}
+
+#[test]
+fn a_click_beside_the_band_takes_nothing() {
+    let mut e = flat();
+    click(&mut e, 400.0, 307.0);
+    assert!(sel(&e).is_empty());
+}
+
+#[test]
+fn the_band_does_not_follow_the_zoom() {
+    let mut e = flat();
+    e.set_camera(board_core::Camera {
+        x: 0.0,
+        y: 0.0,
+        zoom: 2.0,
+    });
+    // The line is at y = 600 on the screen; 3 then 7 screen pixels below it.
+    click(&mut e, 800.0, 603.0);
+    assert_eq!(sel(&e), ["k"]);
+    click(&mut e, 800.0, 607.0);
+    assert!(sel(&e).is_empty());
+}
+
+#[test]
+fn a_click_inside_the_box_of_a_connector_away_from_its_line_reaches_the_shape_behind() {
+    let mut e = editor_free(vec![
+        rect("A", 100.0, 100.0),
+        rect("B", 400.0, 300.0),
+        shape("P", "postIt", None, (200.0, 250.0, 100.0, 100.0)),
+        elbow("k", on("A", Anchor::Right), on("B", Anchor::Left)),
+    ]);
+    assert_eq!(route_of(&e, "k"), Z);
+    click(&mut e, 280.0, 300.0);
+    assert_eq!(sel(&e), ["P"]);
+}
+
+#[test]
+fn a_rectangle_that_holds_both_ends_takes_the_connector() {
+    let mut e = slanted();
+    drag(&mut e, (280.0, 280.0), (520.0, 420.0));
+    assert_eq!(sel(&e), ["k"]);
+}
+
+#[test]
+fn a_rectangle_that_holds_one_end_does_not_take_the_connector() {
+    let mut e = slanted();
+    drag(&mut e, (280.0, 280.0), (450.0, 420.0));
+    assert!(sel(&e).is_empty(), "{:?}", sel(&e));
+}
+
+#[test]
+fn a_lasso_that_holds_both_ends_takes_the_connector() {
+    let mut e = slanted();
+    let ctrl = board_core::Mods {
+        ctrl: true,
+        ..board_core::Mods::default()
+    };
+    with_mods(&mut e, "down", 280.0, 280.0, ctrl);
+    for (x, y) in [(520.0, 280.0), (520.0, 420.0), (280.0, 420.0)] {
+        with_mods(&mut e, "move", x, y, ctrl);
+    }
+    with_mods(&mut e, "up", 280.0, 420.0, ctrl);
+    assert_eq!(sel(&e), ["k"]);
+}
+
+/// A lasso that crosses the line and holds one end only does not take the connector.
+#[test]
+fn a_lasso_that_holds_one_end_does_not_take_the_connector() {
+    let mut e = slanted();
+    let ctrl = board_core::Mods {
+        ctrl: true,
+        ..board_core::Mods::default()
+    };
+    with_mods(&mut e, "down", 280.0, 280.0, ctrl);
+    for (x, y) in [(450.0, 280.0), (450.0, 420.0), (280.0, 420.0)] {
+        with_mods(&mut e, "move", x, y, ctrl);
+    }
+    with_mods(&mut e, "up", 280.0, 420.0, ctrl);
+    assert!(sel(&e).is_empty(), "{:?}", sel(&e));
+}
+
+#[test]
+fn shift_click_adds_a_connector_to_the_selection() {
+    let mut e = editor_free(vec![
+        shape("C", "crewBar", None, (100.0, 500.0, 200.0, 44.0)),
+        elbow("k", at(300.0, 300.0), at(500.0, 300.0)),
+    ]);
+    click(&mut e, 200.0, 522.0);
+    assert_eq!(sel(&e), ["C"]);
+    shift_click(&mut e, 400.0, 302.0);
+    assert_eq!(sel(&e), ["C", "k"]);
+}
