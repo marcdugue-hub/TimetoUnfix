@@ -106,6 +106,21 @@ pub fn anchor_direction(rotation: f64, anchor: Anchor) -> Dir {
     }
 }
 
+/// The smallest distance from a point to an open line through `points` (design D8): what the hit
+/// test of a connector reads. Infinite for a line with no point.
+pub fn distance_to_polyline(p: Pt, points: &[[f64; 2]]) -> f64 {
+    match points {
+        [] => f64::INFINITY,
+        [only] => crate::geometry::segment_distance(p, pt(only[0], only[1]), pt(only[0], only[1])),
+        _ => points
+            .windows(2)
+            .map(|s| {
+                crate::geometry::segment_distance(p, pt(s[0][0], s[0][1]), pt(s[1][0], s[1][1]))
+            })
+            .fold(f64::INFINITY, f64::min),
+    }
+}
+
 /// The route of a connector from `start` to `end`, the points its line passes through (design D5).
 /// `Straight` is the one segment between the two points. `Elbow` is the best of a fixed list of
 /// orthogonal candidates that leave each attached end along its direction: a Z through the middle

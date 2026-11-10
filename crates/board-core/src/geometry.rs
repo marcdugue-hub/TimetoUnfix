@@ -168,7 +168,7 @@ pub fn polygons_overlap(a: &[Pt], b: &[Pt], tolerance: f64) -> bool {
     true
 }
 
-fn segment_distance(p: Pt, a: Pt, b: Pt) -> f64 {
+pub(crate) fn segment_distance(p: Pt, a: Pt, b: Pt) -> f64 {
     let (dx, dy) = (b.x - a.x, b.y - a.y);
     let len2 = dx * dx + dy * dy;
     let t = if len2 == 0.0 {
