@@ -943,8 +943,10 @@ test.describe('A selected element shows four connection handles', () => {
 			['A', 'left', 93, 150],
 		])
 		for (const h of await readConnectionHandles(page)) expect(h.r * 2).toBe(10)
+		// The drawn box holds the disc of 10 and its white ring of 1.5 centred on its edge: 11.5
+		// screen pixels at every zoom (it would be twice as wide if it followed the zoom).
 		const box = await connectionHandles(page).first().boundingBox()
-		expect(Math.round(box?.width ?? 0)).toBe(10)
+		expect(box?.width ?? 0).toBeCloseTo(11.5, 0)
 	})
 
 	test('Every connectable kind shows the handles', async ({ page }) => {
