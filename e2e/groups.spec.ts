@@ -6,6 +6,7 @@ import {
 	bar,
 	base,
 	click,
+	connector,
 	createShape,
 	currentPage,
 	cutShortcut,
@@ -28,8 +29,10 @@ import {
 	readCamera,
 	readDocument,
 	readHistory,
+	readRoute,
 	readShape,
 	readShapes,
+	rect,
 	redo,
 	release,
 	seed,
@@ -841,5 +844,68 @@ test.describe('A free shape is grouped like any shape', () => {
 		await page.keyboard.type('Risk')
 		await pressEscape(page)
 		expect((await readShape(page, 'T')).text).toContain('Risk')
+	})
+})
+
+test.describe('A connector is grouped like any shape', () => {
+	type Ends = {
+		from: { x: number; y: number; shape?: string }
+		to: { x: number; y: number; shape?: string }
+	}
+	const ends = async (page: Page, id: string) =>
+		((await readShape(page, id)) as unknown as { connector: Ends }).connector
+
+	const inGroup = (s: Shape, members: string[]): Shape =>
+		members.includes(s.id) ? { ...s, group: 'g' } : s
+	const joined = (members: string[]): Document =>
+		({
+			shapes: [
+				rect('A', 100, 100),
+				rect('B', 400, 300),
+				connector('k', { shape: 'A', anchor: 'right' }, { shape: 'B', anchor: 'left' }),
+			].map((s) => inGroup(s, members)),
+			groups: [group('g')],
+			settings: { nonOverlap: false, guides: false },
+		}) as Document
+
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	test('A connector grouped with its elements moves with them', async ({ page }) => {
+		await seed(page, joined(['A', 'B', 'k']))
+		const route = await readRoute(page, 'k')
+		await drag(page, { x: 180, y: 150 }, { x: 260, y: 150 })
+		expect((await readShape(page, 'A')).x).toBe(180)
+		expect((await readShape(page, 'B')).x).toBe(480)
+		expect(await readRoute(page, 'k')).toEqual(route.map((p) => ({ x: p.x + 80, y: p.y })))
+		const e = await ends(page, 'k')
+		expect([e.from.shape, e.to.shape]).toEqual(['A', 'B'])
+		await undo(page)
+		expect((await readShape(page, 'A')).x).toBe(100)
+		expect((await readShape(page, 'B')).x).toBe(400)
+		expect(await readRoute(page, 'k')).toEqual(route)
+	})
+
+	test('A click on a grouped connector selects its group', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{ ...bar('C', undefined, 100, 500, 200, 44), group: 'g' },
+				{ ...connector('k', { x: 300, y: 300 }, { x: 500, y: 300 }), group: 'g' },
+			],
+			groups: [group('g')],
+		})
+		await click(page, { x: 400, y: 302 })
+		expect((await selectedIds(page)).sort()).toEqual(['C', 'k'])
+	})
+
+	test('An end attached outside the group stays on its element', async ({ page }) => {
+		await seed(page, joined(['A', 'k']))
+		await drag(page, { x: 180, y: 150 }, { x: 180, y: 250 })
+		expect((await readShape(page, 'A')).y).toBe(200)
+		expect((await readShape(page, 'B')).y).toBe(300)
+		const e = await ends(page, 'k')
+		expect(e.from).toMatchObject({ shape: 'A', x: 260, y: 250 })
+		expect(e.to).toMatchObject({ shape: 'B', x: 400, y: 350 })
 	})
 })
