@@ -1321,3 +1321,248 @@ fn a_connector_keeps_its_place_in_the_stack_when_its_route_changes() {
     assert_ne!(route_of(&e, "k"), Z);
     assert_eq!(ids(&e), before);
 }
+
+// ------------------------------------------------------------------ curve (change `connector-style`)
+//
+// Spec `connectors`, "The curve route leaves each anchor perpendicular to its side" (design D3).
+
+/// Rectangles A at (100, 100) and B at `b`, joined by a curve connector `k` from the right anchor
+/// of A to the `to` anchor of B.
+fn curved(b: (f64, f64), to: Anchor) -> Editor {
+    let mut e = editor_free(vec![
+        rect("A", 100.0, 100.0),
+        rect("B", b.0, b.1),
+        connector("k", on("A", Anchor::Right), on("B", to), Route::Curve),
+    ]);
+    guides_off(&mut e);
+    e
+}
+
+/// The facing curve of the scenarios: from the right anchor of A to the left anchor of B at
+/// (380, 260).
+const S: [(f64, f64); 4] = [
+    (260.0, 150.0),
+    (360.0, 150.0),
+    (280.0, 310.0),
+    (380.0, 310.0),
+];
+
+fn assert_near(actual: &[(f64, f64)], expected: &[(f64, f64)]) {
+    assert!(
+        actual.len() == expected.len()
+            && actual
+                .iter()
+                .zip(expected)
+                .all(|(a, e)| (a.0 - e.0).abs() <= 0.01 && (a.1 - e.1).abs() <= 0.01),
+        "route {actual:?}, expected {expected:?}"
+    );
+}
+
+/// The curve route leaves each anchor perpendicular to its side › The curve leaves the anchors
+/// perpendicular.
+#[test]
+fn the_curve_leaves_the_anchors_perpendicular() {
+    let e = curved((380.0, 260.0), Anchor::Left);
+    assert_eq!(route_of(&e, "k"), S);
+}
+
+/// The curve route leaves each anchor perpendicular to its side › The curve leaves a turned anchor
+/// along its turned direction.
+#[test]
+fn the_curve_leaves_a_turned_anchor_along_its_turned_direction() {
+    // A rectangle of 160 by 100 at (100, 100) turned by 30 degrees about its centre (180, 150).
+    let origin = board_core::rotation::origin_about(
+        board_core::Pt { x: 180.0, y: 150.0 },
+        160.0,
+        100.0,
+        30.0,
+    );
+    let mut a = shape("A", "shapeRect", None, (origin.x, origin.y, 160.0, 100.0));
+    a.angle = Some(30.0);
+    let mut e = editor_free(vec![
+        a,
+        connector("k", on("A", Anchor::Top), at(405.0, 106.70), Route::Curve),
+    ]);
+    guides_off(&mut e);
+    let r = route_of(&e, "k");
+    assert_near(&r[..2], &[(205.0, 106.70), (255.0, 20.10)]);
+}
+
+/// The curve route leaves each anchor perpendicular to its side › A free end of a curve pulls
+/// towards the other end.
+#[test]
+fn a_free_end_of_a_curve_pulls_towards_the_other_end() {
+    let e = editor_free(vec![
+        rect("A", 100.0, 100.0),
+        connector("k", on("A", Anchor::Right), at(460.0, 300.0), Route::Curve),
+    ]);
+    assert_eq!(
+        route_of(&e, "k"),
+        [
+            (260.0, 150.0),
+            (385.0, 150.0),
+            (360.0, 225.0),
+            (460.0, 300.0)
+        ]
+    );
+}
+
+/// The curve route leaves each anchor perpendicular to its side › Two free ends give a straight
+/// curve.
+#[test]
+fn two_free_ends_give_a_straight_curve() {
+    let e = editor_free(vec![connector(
+        "k",
+        at(300.0, 300.0),
+        at(500.0, 300.0),
+        Route::Curve,
+    )]);
+    assert_eq!(
+        route_of(&e, "k"),
+        [
+            (300.0, 300.0),
+            (400.0, 300.0),
+            (400.0, 300.0),
+            (500.0, 300.0)
+        ]
+    );
+}
+
+/// The curve route leaves each anchor perpendicular to its side › The pull of the curve is clamped.
+#[test]
+fn the_pull_of_the_curve_is_clamped() {
+    let e = editor_free(vec![
+        rect("A", 100.0, 100.0),
+        rect("B", 1060.0, 100.0),
+        connector(
+            "long",
+            on("A", Anchor::Right),
+            on("B", Anchor::Left),
+            Route::Curve,
+        ),
+        connector(
+            "short",
+            on("A", Anchor::Right),
+            at(270.0, 150.0),
+            Route::Curve,
+        ),
+    ]);
+    assert_eq!(
+        route_of(&e, "long"),
+        [
+            (260.0, 150.0),
+            (460.0, 150.0),
+            (860.0, 150.0),
+            (1060.0, 150.0)
+        ],
+        "a pull of 200, not 400"
+    );
+    assert_eq!(
+        route_of(&e, "short"),
+        [
+            (260.0, 150.0),
+            (280.0, 150.0),
+            (250.0, 150.0),
+            (270.0, 150.0)
+        ],
+        "a pull of 20, not 5"
+    );
+}
+
+/// The curve route leaves each anchor perpendicular to its side: the route is the same each time
+/// for the same input (design D3).
+#[test]
+fn the_curve_is_the_same_each_time() {
+    let bits = |e: &Editor| -> Vec<(u64, u64)> {
+        connector_of(e, "k")
+            .points
+            .iter()
+            .map(|p| (p[0].to_bits(), p[1].to_bits()))
+            .collect()
+    };
+    let first = curved((380.0, 260.0), Anchor::Left);
+    let second = curved((380.0, 260.0), Anchor::Left);
+    assert_eq!(bits(&first).len(), 4);
+    assert_eq!(bits(&first), bits(&second));
+}
+
+/// The curve route leaves each anchor perpendicular to its side › The box of a curve holds the
+/// curve and not its control points.
+#[test]
+fn the_box_of_a_curve_holds_the_curve_and_not_its_control_points() {
+    let e = curved((100.0, 300.0), Anchor::Right);
+    assert_eq!(
+        route_of(&e, "k"),
+        [
+            (260.0, 150.0),
+            (360.0, 150.0),
+            (360.0, 350.0),
+            (260.0, 350.0)
+        ]
+    );
+    let s = get(&e, "k");
+    let r = |v: f64| (v * 1000.0).round() / 1000.0;
+    assert_eq!(
+        (r(s.x), r(s.y), r(s.x + s.w), r(s.y + s.h)),
+        (260.0, 150.0, 335.0, 350.0)
+    );
+}
+
+/// The curve route leaves each anchor perpendicular to its side › A curve is hit along its length.
+#[test]
+fn a_curve_is_hit_along_its_length() {
+    let mut e = curved((380.0, 260.0), Anchor::Left);
+    click(&mut e, 307.0, 175.0);
+    assert_eq!(sel(&e), ["k"], "a click on the curve");
+    click(&mut e, 700.0, 600.0);
+    assert!(sel(&e).is_empty());
+    click(&mut e, 307.0, 212.0);
+    assert!(
+        sel(&e).is_empty(),
+        "a click on the chord, about 11 units from the curve"
+    );
+}
+
+/// The curve route leaves each anchor perpendicular to its side › A curve follows a moved element.
+#[test]
+fn a_curve_follows_a_moved_element() {
+    let mut e = curved((380.0, 260.0), Anchor::Left);
+    drag_without_release(&mut e, (460.0, 310.0), (460.0, 410.0));
+    let r = route_of(&e, "k");
+    assert_eq!(r[3], (380.0, 410.0), "before the release");
+    assert_eq!(
+        r[2].1, 410.0,
+        "the second control point on the horizontal of the end"
+    );
+    assert!(r[2].0 < 380.0, "to the left of the end: {r:?}");
+    up(&mut e, 460.0, 410.0);
+    undo(&mut e);
+    assert_eq!(route_of(&e, "k"), S);
+}
+
+/// The style of a connector is copied, saved and opened with it: a drag of its line, a move of its
+/// element and an undo keep the heads (design D2, the literals of the settle and the move).
+#[test]
+fn moving_and_settling_keep_the_heads() {
+    let mut k = elbow("k", on("A", Anchor::Right), at(600.0, 400.0));
+    if let Some(c) = k.connector.as_mut() {
+        c.start_head = Some(board_core::Head::Circle);
+        c.end_head = Some(board_core::Head::None);
+    }
+    let mut e = editor_free(vec![rect("A", 100.0, 100.0), k]);
+    guides_off(&mut e);
+    let heads = |e: &Editor| {
+        let c = connector_of(e, "k");
+        (c.start_head, c.end_head)
+    };
+    let set = (Some(board_core::Head::Circle), Some(board_core::Head::None));
+    assert_eq!(heads(&e), set, "after the settle of the seed");
+    drag(&mut e, (400.0, 150.0), (400.0, 250.0));
+    assert_eq!(point_of(&connector_of(&e, "k").to), (600.0, 500.0));
+    assert_eq!(heads(&e), set, "after a drag of its line");
+    drag(&mut e, (180.0, 150.0), (180.0, 250.0));
+    assert_eq!(pos(&e, "A"), (100.0, 200.0));
+    assert_eq!(heads(&e), set, "after a move of its element");
+    undo(&mut e);
+    assert_eq!(heads(&e), set, "after an undo");
+}

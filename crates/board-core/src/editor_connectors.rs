@@ -44,12 +44,14 @@ fn end_geom(shapes: &[Shape], end: &End) -> EndGeom {
                 point: anchor_point(primitive, &b, anchor),
                 dir: Some(anchor_direction(b.rotation, anchor)),
                 outline: Some(rect_polygon(&b)),
+                normal: None,
             }
         }
         None => EndGeom {
             point: pt(end.x, end.y),
             dir: None,
             outline: None,
+            normal: None,
         },
     }
 }

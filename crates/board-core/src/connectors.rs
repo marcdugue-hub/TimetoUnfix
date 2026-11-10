@@ -22,6 +22,9 @@ pub struct EndGeom {
     pub point: Pt,
     pub dir: Option<Dir>,
     pub outline: Option<Poly>,
+    /// The exact outward unit vector of the anchor of an attached end, turned with its shape
+    /// (connector-style, design D3): what a curve leaves the anchor along.
+    pub normal: Option<Pt>,
 }
 
 /// The length of the first and the last segment of an elbow route at an attached end, in document
@@ -197,8 +200,13 @@ pub fn route(start: &EndGeom, end: &EndGeom, kind: Route) -> Vec<Pt> {
     match kind {
         Route::Straight => vec![start.point, end.point],
         Route::Elbow => elbow(start, end),
-        Route::Curve => todo!(),
+        Route::Curve => curve(start, end),
     }
+}
+
+/// The curve route (connector-style, design D3): its start, its two control points and its end.
+fn curve(_start: &EndGeom, _end: &EndGeom) -> Vec<Pt> {
+    todo!()
 }
 
 /// The end of the stub of an end: for an attached end, `STUB` beyond the side of the axis-aligned
@@ -478,6 +486,7 @@ mod tests {
             point: anchor_point(Primitive::Rect, b, anchor),
             dir: Some(anchor_direction(b.rotation, anchor)),
             outline: Some(rect_polygon(b)),
+            normal: None,
         }
     }
 
@@ -486,6 +495,7 @@ mod tests {
             point: pt(x, y),
             dir: None,
             outline: None,
+            normal: None,
         }
     }
 
