@@ -215,6 +215,9 @@ enum Gesture {
     Rotating(rotating::Rotating),
     /// A press on a connection handle (see `editor_connect.rs`).
     Connecting(connect::Connecting),
+    /// A press on the label of a connector, which slides it along its line past the threshold
+    /// (see `editor_connector_label.rs`).
+    SlideLabel(connector_label::SlideLabel),
     /// Escape was pressed: ignore everything until the pointer is released.
     Canceled,
 }
@@ -948,7 +951,7 @@ impl Editor {
                     | Gesture::MovingTextBox(_)
                     | Gesture::ResizingTextBox(_)
                     | Gesture::Rotating(_)
-            ),
+            ) || self.sliding_label(),
             connecting: matches!(self.gesture, Gesture::Connecting(_)),
             brush: self.brush_view(),
             measure,
@@ -1091,6 +1094,13 @@ impl Editor {
                 inside_text_box: false,
                 selects_text_box: false,
             });
+            return;
+        }
+        // A press on the label of a connector slides it past the threshold, whatever Shift and
+        // Alt (connector-label, design D5); under it, it is a click on the connector.
+        if let Some(id) = target.clone()
+            && self.press_on_label(&id, screen, press_doc, mods, t)
+        {
             return;
         }
         if let (true, Some(id)) = (mods.alt, &target) {
@@ -1243,6 +1253,10 @@ impl Editor {
                 self.connect_move(&mut c, screen);
                 self.gesture = Gesture::Connecting(c);
             }
+            Gesture::SlideLabel(mut g) => {
+                self.slide_move(&mut g, screen);
+                self.gesture = Gesture::SlideLabel(g);
+            }
             Gesture::Creating(c) => {
                 let (dx, dy) = (screen.x - c.press_screen.x, screen.y - c.press_screen.y);
                 // A press that becomes a drag draws a kind drawn by a drag; for any other kind it
@@ -1288,6 +1302,7 @@ impl Editor {
             Gesture::ResizingTextBox(r) => self.finish_text_box_resize(&r),
             Gesture::Rotating(r) => self.finish_rotating(r),
             Gesture::Connecting(c) => self.finish_connecting(c),
+            Gesture::SlideLabel(g) => self.finish_slide(g),
             Gesture::Pointing(p) => self.finish_pointing(p),
             Gesture::Brushing(_) | Gesture::Canceled | Gesture::Idle => {}
         }
@@ -1745,6 +1760,10 @@ impl Editor {
                 }
                 Gesture::Connecting(c) => {
                     self.cancel_connecting(c);
+                    self.gesture = Gesture::Canceled;
+                }
+                Gesture::SlideLabel(g) => {
+                    self.cancel_slide(&g);
                     self.gesture = Gesture::Canceled;
                 }
                 Gesture::Brushing(b) => self.cancel_brushing(b),
