@@ -55,8 +55,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 10. Page: emptying and the click (connectors: "Emptying the label of a connector removes it", "A click on the label of a connector selects the connector")
 
-- [ ] 10.1 Write the Playwright tests in `e2e/connector-label.spec.ts`: `Emptying the label of a connector removes it › Emptying the label removes it and its cut`, `› A new label after an emptied one starts in the middle`, `› An empty label left at once adds no step`; `A click on the label of a connector selects the connector › A click on the label selects the connector`, `› A Shift click on the label adds the connector to the selection`. Run `npx playwright test e2e/connector-label.spec.ts --project=chromium -g "Emptying the label|click on the label"`; expected: they pass after groups 4, 5 and 9 (the core removes the label and hits the field): commit as guards and say so; a failure (a mask left after the emptying, a field that is not hit because the page never answered the measure) is fixed in 10.2.
-- [ ] 10.2 Implement whatever 10.1 shows missing. Verify the command of 10.1.
+- [x] 10.1 Write the Playwright tests in `e2e/connector-label.spec.ts`: `Emptying the label of a connector removes it › Emptying the label removes it and its cut`, `› A new label after an emptied one starts in the middle`, `› An empty label left at once adds no step`; `A click on the label of a connector selects the connector › A click on the label selects the connector`, `› A Shift click on the label adds the connector to the selection`. Run `npx playwright test e2e/connector-label.spec.ts --project=chromium -g "Emptying the label|click on the label"`; expected: they pass after groups 4, 5 and 9 (the core removes the label and hits the field): commit as guards and say so; a failure (a mask left after the emptying, a field that is not hit because the page never answered the measure) is fixed in 10.2.
+- [x] 10.2 Implement whatever 10.1 shows missing. Verify the command of 10.1.
 
 ## 11. Page: the slide (text-box: "Dragging the label of a connector slides it along its line")
 

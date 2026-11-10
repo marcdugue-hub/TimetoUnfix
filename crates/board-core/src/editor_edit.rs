@@ -2,7 +2,7 @@
 //! that ends a session (rich-post-it, design D3). The text editor lives in the page; the core
 //! only holds the state and the one history entry a session makes.
 
-use board_model::{KindId, ShapeId, definition};
+use board_model::{KindId, ShapeId, TextPlacement, definition};
 
 use super::{DRAG_DISTANCE, Editor};
 use crate::geometry::Pt;
@@ -47,6 +47,22 @@ pub(super) fn exact_text(kind: &KindId, text_fit: bool) -> bool {
 /// The height of one line of the kind: the floor of the exact height of an auto free text.
 pub(super) fn one_line(kind: &KindId) -> f64 {
     definition(kind).map_or(0.0, |d| d.default_size.h)
+}
+
+/// True when the text of the kind sits on the line of a connector (connector-label, design D2).
+fn on_line(kind: &KindId) -> bool {
+    definition(kind)
+        .and_then(|d| d.text)
+        .is_some_and(|t| matches!(t.placement, TextPlacement::OnLine { .. }))
+}
+
+/// True when a text holds at least one character that is not a space.
+fn has_letter(text: &str) -> bool {
+    richtext::read(text)
+        .paragraphs
+        .iter()
+        .flat_map(|p| &p.runs)
+        .any(|r| !r.text.trim().is_empty())
 }
 
 impl Editor {
@@ -100,7 +116,12 @@ impl Editor {
         let Some(before) = self.doc.find(&id).cloned() else {
             return;
         };
-        let canonical = richtext::canonical(text);
+        let mut canonical = richtext::canonical(text);
+        // A label on a line with no letter, only empty paragraphs (an emptied centred paragraph
+        // reads `::center::`), is an empty label: it is removed (connector-label, design D6).
+        if on_line(&before.kind) && !has_letter(&canonical) {
+            canonical.clear();
+        }
         let mut after = before.clone();
         // A text that reads the same as the stored one is left as it is: opening a shape and
         // leaving it again is not a change.
