@@ -7,7 +7,7 @@ use board_model::{HitArea, ShapeId};
 use super::{BrushKind, Brushing, DRAG_DISTANCE, Editor, Gesture, Pointing, shape_polygon};
 use crate::brush::{Path, Region};
 use crate::delta::Brush;
-use crate::geometry::Pt;
+use crate::geometry::{Pt, pt};
 use crate::groups;
 use crate::membership::role_of;
 
@@ -89,7 +89,17 @@ impl Editor {
                 }
                 match role_of(s).hit {
                     HitArea::Outline => region.touches_outline(&poly),
-                    HitArea::Surface | HitArea::Line => region.touches_surface(&poly),
+                    HitArea::Surface => region.touches_surface(&poly),
+                    // A connector is taken when the region holds both ends of its route, never by
+                    // a region that only crosses its line (connectors-model, design D8).
+                    HitArea::Line => s.connector.as_ref().is_some_and(|c| {
+                        match (c.points.first(), c.points.last()) {
+                            (Some(a), Some(b)) => {
+                                region.holds(pt(a[0], a[1])) && region.holds(pt(b[0], b[1]))
+                            }
+                            _ => false,
+                        }
+                    }),
                 }
             })
             .map(|s| s.id.clone())

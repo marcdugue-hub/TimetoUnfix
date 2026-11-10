@@ -51,6 +51,12 @@ impl Region {
         winding != 0
     }
 
+    /// True when the point is inside the region or on its edge (connectors-model, design D8): the
+    /// test of the two ends of a connector, so that a rectangle holds the points of its border.
+    pub fn holds(&self, p: Pt) -> bool {
+        self.contains(p) || crate::geometry::distance_to_outline(p, &self.points) <= 1e-9
+    }
+
     /// A Base is touched by its outline: the region crosses it or contains it. A region wholly
     /// inside the outline touches neither, so what the Base holds stays reachable.
     pub fn touches_outline(&self, outline: &[Pt]) -> bool {
