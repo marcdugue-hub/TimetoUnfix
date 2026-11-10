@@ -786,12 +786,22 @@ export class Scene {
 			].map(([u, v]) => turnedPoint(origin, { x: u ?? 0, y: v ?? 0 }))
 			const xs = corners.map((c) => c.x)
 			const ys = corners.map((c) => c.y)
-			const left = Math.min(...xs)
-			const top = Math.min(...ys)
+			// A connector draws its line half its width beyond its route (connectors-model, spec
+			// `export`): the box of the file holds the whole line.
+			const def = this.definitions.get(shape.kind)
+			const half =
+				def?.primitive.type === 'connector' ? (shape.strokeWidth ?? def.style.strokeWidth) / 2 : 0
+			const left = Math.min(...xs) - half
+			const top = Math.min(...ys) - half
 			parts.push({
 				id,
 				node,
-				rect: { x: left, y: top, w: Math.max(...xs) - left, h: Math.max(...ys) - top },
+				rect: {
+					x: left,
+					y: top,
+					w: Math.max(...xs) + half - left,
+					h: Math.max(...ys) + half - top,
+				},
 				shadow: node.querySelector('[data-part="surface"][filter]') !== null,
 			})
 		}
