@@ -260,6 +260,7 @@ pub enum TextPlacement {
     Below { gap: f64, width: f64 },
     /// On the line of a connector: a field centred on a point of its route, as wide as its widest
     /// line and at most `max_width` (connector-label, design D2).
+    #[serde(rename_all = "camelCase")]
     OnLine { max_width: f64 },
 }
 
