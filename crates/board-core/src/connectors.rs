@@ -2,7 +2,7 @@
 //! of a shape and their outward directions, and the route of a connector from its two ends. Pure:
 //! no document, no clock, no random source; the editor is the only caller.
 
-use board_model::{Anchor, Primitive, Route};
+use board_model::{Anchor, Primitive, Route, ShapeId};
 
 use crate::geometry::{BoxSpec, Poly, Pt, polygon_bounds, pt};
 
@@ -104,6 +104,44 @@ pub fn anchor_direction(rotation: f64, anchor: Anchor) -> Dir {
     } else {
         Dir::Up
     }
+}
+
+/// The distance of a connection handle from its anchor, in screen pixels (connectors-draw, design
+/// D1): the handles sit just outside the middles of the sides.
+pub const CONNECT_HANDLE_DISTANCE: f64 = 14.0;
+
+/// The radius around the centre of a connection handle or an end handle that a press hits, in
+/// screen pixels (design D1).
+pub const CONNECT_HANDLE_HIT: f64 = 7.0;
+
+/// The distance from the pointer to a connection handle within which a dragged end attaches, in
+/// screen pixels whatever the zoom (design D5).
+pub const SNAP_DISTANCE: f64 = 16.0;
+
+/// The four anchors in the order a tie is decided: top, right, bottom, left (design D5).
+pub const ANCHORS: [Anchor; 4] = [Anchor::Top, Anchor::Right, Anchor::Bottom, Anchor::Left];
+
+/// The exact outward unit vector of an anchor of a shape turned by `rotation` radians (design D1).
+pub fn outward(rotation: f64, anchor: Anchor) -> Pt {
+    let _ = (rotation, anchor);
+    pt(0.0, 0.0)
+}
+
+/// The centre of the connection handle of an anchor, in document units (design D1).
+pub fn handle_point(primitive: Primitive, b: &BoxSpec, anchor: Anchor, zoom: f64) -> Pt {
+    let _ = zoom;
+    anchor_point(primitive, b, anchor)
+}
+
+/// The anchor a dragged end attaches to at `pointer` (design D5).
+pub fn snap(
+    pointer: Pt,
+    zoom: f64,
+    candidates: &[(ShapeId, Primitive, BoxSpec)],
+    exclude: Option<(&ShapeId, Anchor)>,
+) -> Option<(ShapeId, Anchor)> {
+    let _ = (pointer, zoom, candidates, exclude);
+    None
 }
 
 /// The smallest distance from a point to an open line through `points` (design D8): what the hit
@@ -381,8 +419,6 @@ mod tests {
     use super::*;
     use crate::geometry::{point_in_convex, rect_polygon};
     use crate::rotation::{origin_about, radians};
-
-    const ANCHORS: [Anchor; 4] = [Anchor::Top, Anchor::Right, Anchor::Bottom, Anchor::Left];
 
     /// A box of `w` by `h` at `(x, y)`, upright.
     fn upright(x: f64, y: f64, w: f64, h: f64) -> BoxSpec {
@@ -802,5 +838,162 @@ mod tests {
             let p = pt(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
             point_in_convex(p, outline) && crate::geometry::distance_to_outline(p, outline) > 0.5
         })
+    }
+
+    // ------------------------------------------------------------------ connectors-draw
+
+    /// The four handle points of a rectangle in the box `b` at `zoom`, top, right, bottom, left.
+    fn handles(b: &BoxSpec, zoom: f64) -> Vec<Pt> {
+        ANCHORS
+            .iter()
+            .map(|&a| handle_point(Primitive::Rect, b, a, zoom))
+            .collect()
+    }
+
+    fn assert_near(actual: &[Pt], expected: &[(f64, f64)], tolerance: f64) {
+        assert!(
+            actual.len() == expected.len()
+                && actual.iter().zip(expected).all(|(a, e)| {
+                    (a.x - e.0).abs() <= tolerance && (a.y - e.1).abs() <= tolerance
+                }),
+            "points {actual:?}, expected {expected:?}"
+        );
+    }
+
+    fn id(s: &str) -> ShapeId {
+        ShapeId::new(s)
+    }
+
+    /// Rectangles A at (100, 100) and B at (400, 100), 160 by 100, front to back: B, A.
+    fn a_and_b() -> Vec<(ShapeId, Primitive, BoxSpec)> {
+        vec![
+            (id("B"), Primitive::Rect, upright(400.0, 100.0, 160.0, 100.0)),
+            (id("A"), Primitive::Rect, upright(100.0, 100.0, 160.0, 100.0)),
+        ]
+    }
+
+    /// A selected element shows four connection handles › The handles sit just outside the middles
+    /// of the sides.
+    #[test]
+    fn the_handles_sit_just_outside_the_middles_of_the_sides() {
+        let b = upright(100.0, 100.0, 160.0, 100.0);
+        assert_near(
+            &handles(&b, 1.0),
+            &[(180.0, 86.0), (274.0, 150.0), (180.0, 214.0), (86.0, 150.0)],
+            1e-9,
+        );
+    }
+
+    /// A selected element shows four connection handles › The handles keep their size and their
+    /// distance at every zoom.
+    #[test]
+    fn the_handles_keep_their_size_and_their_distance_at_every_zoom() {
+        let b = upright(100.0, 100.0, 160.0, 100.0);
+        assert_near(
+            &handles(&b, 2.0),
+            &[(180.0, 93.0), (267.0, 150.0), (180.0, 207.0), (93.0, 150.0)],
+            1e-9,
+        );
+    }
+
+    /// The connection handles turn with the element › The connection handles of a turned element
+    /// turn with it (spec `rotation`).
+    #[test]
+    fn the_connection_handles_of_a_turned_element_turn_with_it() {
+        let b = turned(100.0, 100.0, 160.0, 100.0, 90.0);
+        assert_near(
+            &handles(&b, 1.0),
+            &[(244.0, 150.0), (180.0, 244.0), (116.0, 150.0), (180.0, 56.0)],
+            1e-9,
+        );
+    }
+
+    /// An end snaps to the connection handle of an element › A release within 16 screen pixels
+    /// attaches the end.
+    #[test]
+    fn a_release_within_16_screen_pixels_attaches_the_end() {
+        assert_eq!(
+            snap(pt(386.0, 162.0), 1.0, &a_and_b(), None),
+            Some((id("B"), Anchor::Left))
+        );
+    }
+
+    /// An end snaps to the connection handle of an element › A release farther than 16 screen
+    /// pixels leaves the end free.
+    #[test]
+    fn a_release_farther_than_16_screen_pixels_leaves_the_end_free() {
+        assert_eq!(snap(pt(386.0, 170.0), 1.0, &a_and_b(), None), None);
+        // Exactly 16 screen pixels still attaches.
+        assert_eq!(
+            snap(pt(386.0, 166.0), 1.0, &a_and_b(), None),
+            Some((id("B"), Anchor::Left))
+        );
+    }
+
+    /// An end snaps to the connection handle of an element › The snap distance does not follow the
+    /// zoom.
+    #[test]
+    fn the_snap_distance_does_not_follow_the_zoom() {
+        // At 200 % the left handle of B is at (393, 150); 12 screen pixels are 6 document units.
+        assert_eq!(
+            snap(pt(393.0, 156.0), 2.0, &a_and_b(), None),
+            Some((id("B"), Anchor::Left))
+        );
+        assert_eq!(snap(pt(393.0, 160.0), 2.0, &a_and_b(), None), None);
+    }
+
+    /// An end snaps to the connection handle of an element › The nearest handle wins.
+    #[test]
+    fn the_nearest_handle_wins() {
+        let mut candidates = a_and_b();
+        candidates.insert(
+            0,
+            (id("C"), Primitive::Rect, upright(330.0, 180.0, 100.0, 60.0)),
+        );
+        assert_eq!(
+            snap(pt(384.0, 160.0), 1.0, &candidates, None),
+            Some((id("C"), Anchor::Top))
+        );
+        // The order of the candidates does not decide when one handle is nearer.
+        candidates.reverse();
+        assert_eq!(
+            snap(pt(384.0, 160.0), 1.0, &candidates, None),
+            Some((id("C"), Anchor::Top))
+        );
+    }
+
+    /// A tie goes to the element drawn in front (the first candidate), then to the first of top,
+    /// right, bottom and left (design D5).
+    #[test]
+    fn a_tie_goes_to_the_front_element_then_top_right_bottom_left() {
+        let tiny = upright(0.0, 0.0, 2.0, 2.0);
+        let front_back = vec![
+            (id("front"), Primitive::Rect, tiny.clone()),
+            (id("back"), Primitive::Rect, tiny.clone()),
+        ];
+        // The centre of the tiny box is 14 from its four handles.
+        assert_eq!(
+            snap(pt(1.0, 1.0), 1.0, &front_back, None),
+            Some((id("front"), Anchor::Top))
+        );
+        assert_eq!(
+            snap(pt(1.0, 1.0), 1.0, &front_back, Some((&id("front"), Anchor::Top))),
+            Some((id("front"), Anchor::Right))
+        );
+    }
+
+    /// Dragging an end of a selected connector detaches and attaches it › An end is not attached to
+    /// the anchor of the other end.
+    #[test]
+    fn an_end_is_not_attached_to_the_anchor_of_the_other_end() {
+        let candidates = a_and_b();
+        assert_eq!(
+            snap(pt(274.0, 150.0), 1.0, &candidates, Some((&id("A"), Anchor::Right))),
+            None
+        );
+        assert_eq!(
+            snap(pt(274.0, 150.0), 1.0, &candidates, None),
+            Some((id("A"), Anchor::Right))
+        );
     }
 }
