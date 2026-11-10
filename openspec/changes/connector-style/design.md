@@ -169,3 +169,25 @@ No data migration: the head fields are new and optional, `curve` is a new word o
 ## Open Questions
 
 None blocking. To check by the owner after apply (in the decision record): the pull of the curve, the head sizes, and the end arrow added to the connectors saved before this change.
+
+## Choices made during apply
+
+- **The delta flag `connecting`.** `delta.dragging` does not cover the gesture `Connecting` (and
+  adding it there would change every bar that reads `dragging`), so the delta gained `connecting`,
+  true while a connector is drawn or an end is dragged; only the connector style bar reads it (D7).
+- **Shared parts of the two bars.** `ListPalette`, `LineSample`, `DASHES`, `BAR`, `DIVIDER` and
+  `ENTRIES` are exported from `ShapeStyleToolbar.tsx` rather than moved to a new module: one source,
+  the smallest change. The connector bar adds `HeadSample` (built with `headAt`) and `RouteSample`.
+- **What a test reads of a head.** Each head element carries `data-head` (its kind) and
+  `data-points` (its vertices in document units, the centre of a circle), so that the board and the
+  SVG tests read the geometry, not pixels. The export keeps these attributes like `data-part`.
+- **The reach of the heads in the export box.** `Part` gains the optional `line` (the width of a
+  connector line); `exportBox` widens such a part by the larger of its shadow extent and
+  `headReach(line)` = 3 widths (2.5 for the widest head, half a width for its outline).
+- **"The style bar marks the defaults of a new connector"** opens every palette of the bar, so its
+  e2e test is written with group 9, when the path palette, the last one, holds its entries; the
+  other scenarios of the bar appearing stay in group 5.
+- **The Red command of group 2** is `cargo test -p board-core --test connectors` with no filter:
+  `moving_and_settling_keep_the_heads` does not contain the word `curve`.
+- **The names in both languages** are written with the values of the spec in group 5, where the
+  accessible names are first needed; the tests of group 11 are guards that pin them.
