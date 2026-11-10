@@ -19,6 +19,7 @@ import {
 	chooseLanguage,
 	click,
 	closeCards,
+	connector,
 	createShape,
 	deckButton,
 	editingId,
@@ -342,16 +343,40 @@ test.describe('unFIX terms are not translated', () => {
 					.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label')))
 				expect(names).toHaveLength(32)
 				expect(new Set(names).size).toBe(32)
-				// The 49 kinds (since `shapes-core`): the 32 tiles and the seventeen kinds the toolbars, the files, the Legend button, the Import image button and the cards dialog reach.
+				// The 50 kinds (since `connectors-model`): the 32 tiles and the eighteen kinds the toolbars, the files, the Legend button, the Import image button, the cards dialog and the clipboard reach.
 				const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
-				expect(kinds).toHaveLength(49)
+				expect(kinds).toHaveLength(50)
 				const language = (await page.locator('html').getAttribute('lang')) === 'fr' ? 'fr' : 'en'
 				const all = kinds.map((d) => dictionaries[language][d.nameKey as Key])
 				for (const name of all) expect((name ?? '').trim()).not.toBe('')
-				expect(new Set(all).size).toBe(49)
+				expect(new Set(all).size).toBe(50)
 			})
 		})
 	}
+})
+
+test.describe('The connector is named in both languages', () => {
+	test('A connector on the board is named in the language', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, { shapes: [connector('k', { x: 300, y: 300 }, { x: 500, y: 400 })] })
+		const group = page.locator('[data-shape-id="k"]')
+		await expect(group).toHaveAttribute('aria-label', 'Connector')
+		await expect(group.locator('title')).toHaveText('Connector')
+		await chooseLanguage(page, 'fr')
+		await expect(group).toHaveAttribute('aria-label', 'Connecteur')
+		await expect(group.locator('title')).toHaveText('Connecteur')
+	})
+
+	test('The stored kind of a connector does not depend on the language', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, { shapes: [connector('k', { x: 300, y: 300 }, { x: 500, y: 400 })] })
+		await chooseLanguage(page, 'fr')
+		const saved = readTtufx((await saveFile(page)).bytes)
+		const shapes = (
+			saved.document as unknown as { pages: { shapes: { id: string; kind: string }[] }[] }
+		).pages[0]?.shapes
+		expect(shapes?.find((s) => s.id === 'k')?.kind).toBe('connector')
+	})
 })
 
 test.describe('The document holds no interface text', () => {

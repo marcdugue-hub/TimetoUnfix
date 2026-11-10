@@ -814,10 +814,12 @@ test.describe('The image import is named in both languages', () => {
 
 	test('Every kind still has a different name', async ({ page }) => {
 		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
-		expect(kinds).toHaveLength(49)
+		// 50 kinds since `connectors-model` (spec `shape-definitions` changed).
+		expect(kinds).toHaveLength(50)
 		for (const language of ['en', 'fr'] as const) {
 			const names = kinds.map((d) => dictionaries[language][d.nameKey as Key])
-			expect(new Set(names).size).toBe(49)
+			expect(names.filter((n) => !n)).toHaveLength(0)
+			expect(new Set(names).size).toBe(50)
 			expect(dictionaries[language]['kind.image']).toBe('Image')
 			expect(dictionaries[language]['kind.card']).toBe(language === 'en' ? 'Card' : 'Carte')
 		}
