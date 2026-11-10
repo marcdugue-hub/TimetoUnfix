@@ -219,3 +219,23 @@ fn replay_reproduces_a_session_that_reorders_the_free_stack() {
     assert_eq!(commands, 4, "the four commands of the free stack");
     assert_replays(f);
 }
+
+/// `connectors` / A session with connectors replays without a browser / Replay of the connectors
+/// needs no browser: the routes of the recorded document are reproduced bit for bit.
+#[test]
+fn replay_reproduces_the_connectors_session() {
+    let f = fixtures()
+        .into_iter()
+        .find(|f| f.name == "connectors")
+        .expect("the connectors fixture, recorded by e2e/replay-fixtures.spec.ts");
+    let routes = f
+        .expected
+        .document
+        .shapes
+        .iter()
+        .filter_map(|s| s.connector.as_ref())
+        .filter(|c| c.points.len() >= 2)
+        .count();
+    assert_eq!(routes, 2, "the two connectors left, with their routes");
+    assert_replays(f);
+}
