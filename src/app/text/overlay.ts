@@ -20,6 +20,11 @@ export interface EditBox {
 	textBox?: StoredBox
 	/** The angle of the shape in degrees, clockwise: the editor is turned with it (spec `rotation`). */
 	angle?: number
+	/**
+	 * The point of the label of a connector, in document units: the editor of a text placed on a
+	 * line is centred on it and grows from it (connector-label, design D8).
+	 */
+	centre?: { x: number; y: number }
 }
 
 export interface Committed {
@@ -145,6 +150,21 @@ export class TextOverlay {
 		const element = this.element
 		if (!element) return
 		this.box = box
+		const placement = this.spec?.placement
+		if (placement?.type === 'onLine') {
+			// A label on a line is centred on its point, horizontal, as wide as its text up to the
+			// maximum width of its kind, at the zoom of the board (connector-label, design D8).
+			const at = box.centre ?? { x: box.x + box.w / 2, y: box.y + box.h / 2 }
+			element.style.transformOrigin = '0 0'
+			element.style.left = `${(at.x - camera.x) * camera.zoom}px`
+			element.style.top = `${(at.y - camera.y) * camera.zoom}px`
+			element.style.width = 'max-content'
+			element.style.minWidth = '2px'
+			element.style.maxWidth = `${placement.maxWidth}px`
+			element.style.height = 'auto'
+			element.style.transform = `scale(${camera.zoom}) translate(-50%, -50%)`
+			return
+		}
 		const area = this.spec ? textArea(this.spec, box.w, this.drawnHeight, box.textBox) : null
 		const left = area?.x ?? 0
 		const top = area?.y ?? 0
@@ -240,7 +260,13 @@ export class TextOverlay {
 		// A plain text is one line, cut at the edge of its field like the drawn one.
 		if (spec.plain) dom.style.whiteSpace = 'nowrap'
 		dom.setAttribute('data-fontsize', String(size))
-		if (spec.grow) {
+		if (spec.placement.type === 'onLine') {
+			// A label on a line grows with its text from its centre: no fixed box, nothing cut.
+			this.height = box.h
+			element.style.height = 'auto'
+			dom.style.overflow = 'visible'
+			dom.style.height = 'auto'
+		} else if (spec.grow) {
 			const needed = this.layout.needed(spec, text, area.w, stack)
 			// An auto free text is exactly as high as its text; a fitted text and a Post-it grow.
 			this.height = exactText(spec) ? needed : Math.max(box.h, needed)

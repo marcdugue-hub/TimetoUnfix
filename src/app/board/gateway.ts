@@ -27,6 +27,7 @@ import type {
 } from '../../core-pkg/board'
 import init, {
 	Board,
+	connector_label_point,
 	is_marked_copy,
 	link_address,
 	plain_text,
@@ -510,6 +511,9 @@ export class BoardGateway {
 		// The rows of the legend are derived by the core and drawn by the scene; this is the one
 		// place that reads them (spec `legend`, design D7).
 		scene.setLegendSource(() => board.legend_rows().rows)
+		// The point of the label of a connector comes from the core, which hits it there
+		// (connector-label, design D7).
+		scene.setLabelPoint((connector) => connector_label_point(connector))
 		const gateway = new BoardGateway(board, kinds, stages, root, scene, host, layout)
 		// A face that arrives late invalidates every fit that used a fallback: the cache is
 		// cleared and the last state drawn again.
@@ -1079,6 +1083,7 @@ export class BoardGateway {
 					h: outline.h,
 					textBox: this.textBoxOf(data, def),
 					angle: outline.angle,
+					centre: this.labelCentre(data),
 				},
 				text,
 				spec,
@@ -1111,10 +1116,16 @@ export class BoardGateway {
 					h: outline.h,
 					textBox: this.textBoxOf(data, shapeDef),
 					angle: outline.angle,
+					centre: this.labelCentre(data),
 				},
 				delta.camera,
 			)
 		}
+	}
+
+	/** The point of the label of a connector, where its editor is centred; none for a shape. */
+	private labelCentre(data: Shape | undefined): { x: number; y: number } | undefined {
+		return data?.connector ? connector_label_point(data.connector) : undefined
 	}
 
 	/**
