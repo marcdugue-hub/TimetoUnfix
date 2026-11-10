@@ -305,11 +305,34 @@ fn simplified(points: &[Pt]) -> Vec<Pt> {
     out
 }
 
+/// True when the segments `a0 a1` and `b0 b1` share a point (design D13): they cross, touch or
+/// overlap along a line.
+pub(crate) fn segments_meet(a0: Pt, a1: Pt, b0: Pt, b1: Pt) -> bool {
+    let cross = |o: Pt, p: Pt, q: Pt| (p.x - o.x) * (q.y - o.y) - (p.y - o.y) * (q.x - o.x);
+    let within = |p: Pt, q: Pt, r: Pt| {
+        r.x >= p.x.min(q.x) - SAME
+            && r.x <= p.x.max(q.x) + SAME
+            && r.y >= p.y.min(q.y) - SAME
+            && r.y <= p.y.max(q.y) + SAME
+    };
+    let (d1, d2) = (cross(b0, b1, a0), cross(b0, b1, a1));
+    let (d3, d4) = (cross(a0, a1, b0), cross(a0, a1, b1));
+    if ((d1 > SAME && d2 < -SAME) || (d1 < -SAME && d2 > SAME))
+        && ((d3 > SAME && d4 < -SAME) || (d3 < -SAME && d4 > SAME))
+    {
+        return true;
+    }
+    (d1.abs() <= SAME && within(b0, b1, a0))
+        || (d2.abs() <= SAME && within(b0, b1, a1))
+        || (d3.abs() <= SAME && within(a0, a1, b0))
+        || (d4.abs() <= SAME && within(a0, a1, b1))
+}
+
 /// True when the segment shares a point with the strict inside of the convex outline (design D5):
 /// touching the outline is allowed. The part of the segment inside the closed outline is clipped
 /// (Cyrus-Beck); the segment crosses the inside when the middle of that part lies inside, away
 /// from the outline.
-fn crosses_inside(a: Pt, b: Pt, outline: &[Pt]) -> bool {
+pub(crate) fn crosses_inside(a: Pt, b: Pt, outline: &[Pt]) -> bool {
     if outline.len() < 3 {
         return false;
     }

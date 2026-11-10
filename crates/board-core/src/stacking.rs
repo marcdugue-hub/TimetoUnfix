@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use tsify::Tsify;
 
 use crate::editor::shape_polygon;
-use crate::geometry::polygons_overlap;
+use crate::geometry::{Pt, polygons_overlap, pt};
 use crate::input::StackCommand;
 use crate::membership::is_free;
 
@@ -25,9 +25,38 @@ pub fn free_start(doc: &Document) -> usize {
 }
 
 /// True when the outlines of the two shapes as drawn, with their rotation, share an area: shapes
-/// that only touch do not overlap (spec `stacking-order`).
+/// that only touch do not overlap (spec `stacking-order`). A connector is its line
+/// (connectors-model, design D13): it overlaps a shape when a segment of its route crosses the
+/// inside of the outline of the shape or lies in it, and another connector when two of their
+/// segments meet.
 fn overlap(a: &Shape, b: &Shape) -> bool {
-    polygons_overlap(&shape_polygon(a), &shape_polygon(b), 0.0)
+    match (route_of(a), route_of(b)) {
+        (Some(p), Some(q)) => segments(&p).any(|(a0, a1)| {
+            segments(&q).any(|(b0, b1)| crate::connectors::segments_meet(a0, a1, b0, b1))
+        }),
+        (Some(line), None) => line_over(&line, b),
+        (None, Some(line)) => line_over(&line, a),
+        (None, None) => polygons_overlap(&shape_polygon(a), &shape_polygon(b), 0.0),
+    }
+}
+
+/// The points of the route of a connector, or `None` for any other shape.
+fn route_of(s: &Shape) -> Option<Vec<Pt>> {
+    if !crate::editor::connectors_edit::is_line(s) {
+        return None;
+    }
+    let c = s.connector.as_ref()?;
+    Some(c.points.iter().map(|p| pt(p[0], p[1])).collect())
+}
+
+fn segments(points: &[Pt]) -> impl Iterator<Item = (Pt, Pt)> + '_ {
+    points.windows(2).map(|s| (s[0], s[1]))
+}
+
+/// True when a segment of the line crosses the inside of the outline of the shape.
+fn line_over(line: &[Pt], s: &Shape) -> bool {
+    let poly = shape_polygon(s);
+    segments(line).any(|(a, b)| crate::connectors::crosses_inside(a, b, &poly))
 }
 
 /// The new order of the free zone of the page after `command` on the free elements of
