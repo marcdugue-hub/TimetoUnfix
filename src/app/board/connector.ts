@@ -145,6 +145,9 @@ export interface Box {
 	h: number
 }
 
+/** The margin of the cut of the line around the field of its label, in document units. */
+export const LABEL_CUT = 4
+
 /** The field of the label of a connector, the hole of its cut and the rectangle the mask covers. */
 export interface LabelCut {
 	field: Box
@@ -163,16 +166,24 @@ export function labelCut(
 	routeBox: Box,
 	reach: number,
 ): LabelCut | null {
-	void point
-	void extent
-	void routeBox
-	void reach
-	throw new Error('not implemented')
+	if (!extent) return null
+	const field = { x: point.x - extent.w / 2, y: point.y - extent.h / 2, w: extent.w, h: extent.h }
+	const hole = {
+		x: field.x - LABEL_CUT,
+		y: field.y - LABEL_CUT,
+		w: field.w + 2 * LABEL_CUT,
+		h: field.h + 2 * LABEL_CUT,
+	}
+	const outer = {
+		x: routeBox.x - reach,
+		y: routeBox.y - reach,
+		w: routeBox.w + 2 * reach,
+		h: routeBox.h + 2 * reach,
+	}
+	return { field, hole, outer }
 }
 
 /** The width of a laid out label: its widest line, at most `max` (connector-label, design D7). */
 export function labelWidth(lineWidths: readonly number[], max = 200): number {
-	void lineWidths
-	void max
-	throw new Error('not implemented')
+	return Math.min(max, Math.max(0, ...lineWidths))
 }
