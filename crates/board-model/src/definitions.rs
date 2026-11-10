@@ -3032,7 +3032,12 @@ mod tests {
             assert!(area.bottom >= icon.size, "{}", d.key);
             assert!(area.top + area.bottom < d.default_size.h, "{}", d.key);
         }
-        for d in DEFINITIONS.iter().filter(|d| d.text.is_some()) {
+        // The label of a connector lies on its line, not in a box (connector-label, design D2):
+        // its row has no default size and its area is not read.
+        for d in DEFINITIONS.iter().filter(|d| {
+            d.text
+                .is_some_and(|t| !matches!(t.placement, TextPlacement::OnLine { .. }))
+        }) {
             let area = d.text.unwrap().area;
             assert!(area.left + area.right < d.default_size.w, "{}", d.key);
             assert!(area.top + area.bottom < d.default_size.h, "{}", d.key);
