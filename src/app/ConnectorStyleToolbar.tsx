@@ -14,7 +14,11 @@ interface Props {
 	t: (key: Key) => string
 	onStroke: (stroke: string) => void
 	onDash: (dash: StrokeStyle) => void
+	onHead: (end: 'start' | 'end', head: HeadKind) => void
 }
+
+/** The five arrowheads of a palette, in order (spec `connectors`). */
+const HEADS: readonly HeadKind[] = ['none', 'arrow', 'triangle', 'circle', 'diamond']
 
 /** The sub-menus of the bar: at most one of them is open (`sub-palettes`, design D2). */
 type OpenPalette = 'stroke' | 'dash' | 'startHead' | 'endHead' | 'route' | null
@@ -88,7 +92,7 @@ export function RouteSample({ route }: { route: 'elbow' | 'straight' | 'curve' }
  * and the path. No thickness control: the width of a connector stays 2. It decides no rule: a
  * choice sends one command to the gateway and the core makes the one history entry.
  */
-export function ConnectorStyleToolbar({ session, t, onStroke, onDash }: Props) {
+export function ConnectorStyleToolbar({ session, t, onStroke, onDash, onHead }: Props) {
 	const { anchor, values } = session
 	const ref = useRef<HTMLDivElement>(null)
 	const [palette, setPalette] = useState<OpenPalette>(null)
@@ -129,6 +133,27 @@ export function ConnectorStyleToolbar({ session, t, onStroke, onDash }: Props) {
 	const startHead = values.startHead === 'mixed' ? 'none' : values.startHead
 	const endHead = values.endHead === 'mixed' ? 'arrow' : values.endHead
 	const route = values.route === 'mixed' ? 'elbow' : values.route
+
+	// The five entries of a head palette, each drawn with its head at the end it is for.
+	const headEntries = (end: 'start' | 'end') => (
+		<div style={ENTRIES}>
+			{HEADS.map((kind) => (
+				<IconButton
+					key={kind}
+					label={t(`connectorStyle.head.${kind}`)}
+					testId={`head-${kind}`}
+					pressed={(end === 'start' ? values.startHead : values.endHead) === kind}
+					onMouseDown={(e) => e.preventDefault()}
+					onClick={() => {
+						close()
+						onHead(end, kind)
+					}}
+				>
+					<HeadSample kind={kind} end={end} />
+				</IconButton>
+			))}
+		</div>
+	)
 
 	return (
 		<div
@@ -188,7 +213,9 @@ export function ConnectorStyleToolbar({ session, t, onStroke, onDash }: Props) {
 				onToggle={toggle('startHead')}
 				onClose={close}
 				icon={<HeadSample kind={startHead} end="start" />}
-			/>
+			>
+				{headEntries('start')}
+			</ListPalette>
 			<ListPalette
 				label={t('connectorStyle.endHead')}
 				paletteLabel={t('connectorStyle.endHeads')}
@@ -198,7 +225,9 @@ export function ConnectorStyleToolbar({ session, t, onStroke, onDash }: Props) {
 				onToggle={toggle('endHead')}
 				onClose={close}
 				icon={<HeadSample kind={endHead} end="end" />}
-			/>
+			>
+				{headEntries('end')}
+			</ListPalette>
 			<span aria-hidden="true" style={DIVIDER} />
 			<ListPalette
 				label={t('connectorStyle.route')}

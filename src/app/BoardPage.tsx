@@ -499,6 +499,12 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						t={t}
 						onStroke={(value) => gateway.current?.setConnectorStyle({ field: 'stroke', value })}
 						onDash={(value) => gateway.current?.setConnectorStyle({ field: 'dash', value })}
+						onHead={(end, value) =>
+							gateway.current?.setConnectorStyle({
+								field: end === 'start' ? 'startHead' : 'endHead',
+								value,
+							})
+						}
 					/>
 				)}
 				{base && (

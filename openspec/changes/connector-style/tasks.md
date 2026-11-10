@@ -48,8 +48,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 8. Arrowheads (connectors: "Each end of a connector takes an arrowhead")
 
-- [ ] 8.1 Write the failing Playwright tests in `e2e/connector-style.spec.ts`: `Each end of a connector takes an arrowhead › The five heads are in order`, `› Each head can be put at the end`, `› Each head can be put at the start`, `› None leaves the end bare`, `› The default heads remove the fields`. Run `npx playwright test e2e/connector-style.spec.ts --project=chromium -g "takes an arrowhead"`; expected failure: the palette `head-palette` holds no entry (timeout on `head-none`).
-- [ ] 8.2 Implement the two head buttons and their `head-palette` (samples drawn with `headAt`, the head on the left for the start, on the right for the end, `aria-pressed` from the session), wired to `StartHead` and `EndHead`. Verify the command of 8.1.
+- [x] 8.1 Write the failing Playwright tests in `e2e/connector-style.spec.ts`: `Each end of a connector takes an arrowhead › The five heads are in order`, `› Each head can be put at the end`, `› Each head can be put at the start`, `› None leaves the end bare`, `› The default heads remove the fields`. Run `npx playwright test e2e/connector-style.spec.ts --project=chromium -g "takes an arrowhead"`; expected failure: the palette `head-palette` holds no entry (timeout on `head-none`).
+- [x] 8.2 Implement the two head buttons and their `head-palette` (samples drawn with `headAt`, the head on the left for the start, on the right for the end, `aria-pressed` from the session), wired to `StartHead` and `EndHead`. Verify the command of 8.1.
 
 ## 9. Path (connectors: "The path of a connector is right angle, straight or curve")
 
