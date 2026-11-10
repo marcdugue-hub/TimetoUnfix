@@ -55,6 +55,7 @@ impl Editor {
                     && self.selection.len() == 1
                     && self.selection[0] == s.id
             }
+            TextPlacement::OnLine { .. } => todo!(),
         }
     }
 

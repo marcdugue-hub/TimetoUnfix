@@ -80,6 +80,7 @@ fn area_of(shape: &Shape) -> Rect {
             w: width,
             h: spec.line_height * spec.max_font,
         },
+        TextPlacement::OnLine { .. } => todo!(),
     }
 }
 
@@ -424,6 +425,7 @@ mod tests {
                 width,
                 spec.line_height * spec.max_font,
             ),
+            TextPlacement::OnLine { .. } => todo!(),
         }
     }
 
