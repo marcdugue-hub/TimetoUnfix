@@ -404,6 +404,19 @@ pub enum Route {
     #[default]
     Elbow,
     Straight,
+    Curve,
+}
+
+/// The arrowhead of an end of a connector (connector-style, design D2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub enum Head {
+    None,
+    Arrow,
+    Triangle,
+    Circle,
+    Diamond,
 }
 
 /// An end of a connector (connectors-model, design D3): the point where it lies, always written,
@@ -449,12 +462,28 @@ pub struct Connector {
     pub route: Route,
     #[serde(default)]
     pub points: Vec<[f64; 2]>,
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub start_head: Option<Head>,
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub end_head: Option<Head>,
 }
 
 impl Connector {
     /// The two ends, start first.
     pub fn ends(&self) -> [&End; 2] {
         [&self.from, &self.to]
+    }
+
+    /// The arrowhead of the start.
+    pub fn start_head(&self) -> Head {
+        todo!()
+    }
+
+    /// The arrowhead of the end.
+    pub fn end_head(&self) -> Head {
+        todo!()
     }
 }
 
@@ -1079,6 +1108,8 @@ mod tests {
             },
             route: Route::Elbow,
             points: vec![[260.0, 150.0], [500.0, 150.0], [500.0, 400.0]],
+            start_head: None,
+            end_head: None,
         });
         s
     }

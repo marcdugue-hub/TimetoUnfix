@@ -417,6 +417,8 @@ fn with_connector() -> Document {
         },
         route: Route::Elbow,
         points: vec![[260.0, 150.0], [500.0, 150.0], [500.0, 400.0]],
+        start_head: None,
+        end_head: None,
     });
     doc.shapes.push(c);
     doc.next_id = 3;

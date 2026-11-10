@@ -160,6 +160,8 @@ fn connector(id: &str, to: &str) -> Shape {
         },
         route: Route::Elbow,
         points: Vec::new(),
+        start_head: None,
+        end_head: None,
     });
     s
 }

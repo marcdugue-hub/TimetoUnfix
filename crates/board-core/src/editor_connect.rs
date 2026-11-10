@@ -278,6 +278,8 @@ impl Editor {
             },
             route: Route::Elbow,
             points: Vec::new(),
+            start_head: None,
+            end_head: None,
         });
         let index = self.paint_index(def.layer);
         self.doc.shapes.insert(index, shape);

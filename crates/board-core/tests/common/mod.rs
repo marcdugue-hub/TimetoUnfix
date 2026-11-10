@@ -533,6 +533,8 @@ pub fn connector(id: &str, from: End, to: End, route: Route) -> Shape {
         to,
         route,
         points: Vec::new(),
+        start_head: None,
+        end_head: None,
     });
     s
 }

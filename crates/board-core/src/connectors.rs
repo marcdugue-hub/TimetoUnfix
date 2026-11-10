@@ -197,6 +197,7 @@ pub fn route(start: &EndGeom, end: &EndGeom, kind: Route) -> Vec<Pt> {
     match kind {
         Route::Straight => vec![start.point, end.point],
         Route::Elbow => elbow(start, end),
+        Route::Curve => todo!(),
     }
 }
 

@@ -77,6 +77,8 @@ fn settled(shapes: &[Shape], s: &Shape) -> Option<Shape> {
             to: at(&c.to, &end),
             route: c.route,
             points: points.iter().map(|p| [p.x, p.y]).collect(),
+            start_head: None,
+            end_head: None,
         }),
         ..s.clone()
     })
@@ -129,6 +131,8 @@ pub(crate) fn normalise_ends(doc: &mut Document) {
             to: free_end(s.x + s.w, s.y + s.h),
             route: Route::Elbow,
             points: Vec::new(),
+            start_head: None,
+            end_head: None,
         });
         for end in [&mut c.from, &mut c.to] {
             let kept = end.attachment().is_some_and(|(id, _)| held.contains(id));
@@ -199,6 +203,8 @@ pub(crate) fn moved(c: &Connector, offset: Pt) -> Connector {
             .iter()
             .map(|p| [p[0] + offset.x, p[1] + offset.y])
             .collect(),
+        start_head: None,
+        end_head: None,
     }
 }
 
