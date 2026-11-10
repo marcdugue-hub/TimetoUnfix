@@ -990,7 +990,8 @@ impl Editor {
                         || (is_marker(s) && self.name_hit(s, p, margin))
                 }
                 // A connector is hit on its line, in a band of 4 screen pixels or half of its drawn
-                // stroke on each side, never on its box (connectors-model, design D8).
+                // stroke on each side, never on its box (connectors-model, design D8), and on the
+                // field of its label (connector-label, design D4).
                 HitArea::Line => {
                     let width = s.stroke_width.unwrap_or_else(|| {
                         definition(&s.kind).map_or(0.0, |d| d.style.stroke_width)
@@ -999,7 +1000,7 @@ impl Editor {
                     s.connector.as_ref().is_some_and(|c| {
                         let line = crate::connectors::line_points(c.route, &c.points);
                         crate::connectors::distance_to_polyline(p, &line) <= band
-                    })
+                    }) || self.label_hit(s, p)
                 }
                 HitArea::Surface => {
                     point_in_convex(p, &poly)
@@ -1917,6 +1918,9 @@ mod connect;
 
 #[path = "editor_connector_style.rs"]
 mod connector_style;
+
+#[path = "editor_connector_label.rs"]
+mod connector_label;
 
 #[path = "editor_connectors.rs"]
 pub(crate) mod connectors_edit;

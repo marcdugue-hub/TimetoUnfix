@@ -20,6 +20,13 @@ fn box_key(text_box: Option<TextBox>) -> String {
     }
 }
 
+/// True when the layout of the text of a shape depends on the size of its box: every text but the
+/// label of a connector, laid out at most 200 wide whatever its box (connector-label, design D4).
+fn sized_by_box(s: &Shape) -> bool {
+    crate::membership::text_spec(s)
+        .is_none_or(|spec| !matches!(spec.placement, TextPlacement::OnLine { .. }))
+}
+
 /// The size the page reported for the drawn text of a shape, the text it measured, the font it
 /// measured it in and the size of the shape at the measure. It is used only while the shape still
 /// has that text, that font and that size.
@@ -55,7 +62,8 @@ impl Editor {
                     && self.selection.len() == 1
                     && self.selection[0] == s.id
             }
-            TextPlacement::OnLine { .. } => todo!(),
+            // The label of a connector, always: its field is its hit area (connector-label, D4).
+            TextPlacement::OnLine { .. } => true,
         }
     }
 
@@ -63,7 +71,9 @@ impl Editor {
     /// as it is now. Session state, never a record.
     pub(super) fn extent_of(&self, s: &Shape) -> Option<(f64, f64)> {
         let x = self.extents.get(&s.id)?;
-        (x.text == s.text.clone().unwrap_or_default() && x.font == s.font && x.shape == (s.w, s.h))
+        (x.text == s.text.clone().unwrap_or_default()
+            && x.font == s.font
+            && (!sized_by_box(s) || x.shape == (s.w, s.h)))
             .then_some((x.w, x.h))
     }
 }
@@ -170,8 +180,9 @@ impl Editor {
             }
             let text = s.text.clone().unwrap_or_default();
             let wanted = self.wants_extent(&s);
+            let boxed = sized_by_box(&s);
             let stale = self.extents.get(&s.id).is_some_and(|x| {
-                !wanted || x.text != text || x.font != s.font || x.shape != (s.w, s.h)
+                !wanted || x.text != text || x.font != s.font || (boxed && x.shape != (s.w, s.h))
             });
             if stale {
                 self.extents.remove(&s.id);
@@ -183,13 +194,19 @@ impl Editor {
             // The key is the font, the text box, the size of the shape and the text: a change of
             // any of them asks for a measure (the name is cut at the width of its new box, a
             // resized label is fitted again).
-            let key = format!(
-                "{}|{}|{}x{}|{text}",
-                s.font.as_deref().unwrap_or(""),
-                box_key(s.text_box),
-                s.w,
-                s.h
-            );
+            // The label of a connector is laid out whatever its box, which follows its route: only
+            // its text and its font ask for a measure (connector-label, design D4).
+            let key = if boxed {
+                format!(
+                    "{}|{}|{}x{}|{text}",
+                    s.font.as_deref().unwrap_or(""),
+                    box_key(s.text_box),
+                    s.w,
+                    s.h
+                )
+            } else {
+                format!("{}|{text}", s.font.as_deref().unwrap_or(""))
+            };
             if self.asked.get(&s.id) != Some(&key) {
                 self.asked.insert(s.id.clone(), key);
                 measure.push(s.id.clone());
