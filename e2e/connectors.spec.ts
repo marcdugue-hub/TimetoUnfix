@@ -1,5 +1,15 @@
 import { expect, type Page, test } from '@playwright/test'
-import { buildTtufx, connector, openEditor, openFile, readShape, rect, seed } from './helpers'
+import {
+	buildTtufx,
+	click,
+	connector,
+	openEditor,
+	openFile,
+	readShape,
+	rect,
+	seed,
+	selectedIds,
+} from './helpers'
 
 /** The line of the connector `id` as the board draws it. */
 const line = (page: Page, id: string) => page.locator(`[data-shape-id="${id}"] [data-part="line"]`)
@@ -112,6 +122,17 @@ test.describe('A connector is drawn black, 2 wide and solid by default', () => {
 test.describe('Each end of a connector is free or attached at an anchor', () => {
 	test.beforeEach(async ({ page }) => {
 		await openEditor(page)
+	})
+
+	test('A connector may have two free ends', async ({ page }) => {
+		await seed(page, { shapes: [connector('k', { x: 300, y: 300 }, { x: 500, y: 400 })] })
+		// Drawn between its two points: the line starts at the corner of its box, which is the box
+		// of the route from (300, 300) to (500, 400).
+		await expect(line(page, 'k')).toHaveAttribute('d', 'M 0 0 L 200 0 L 200 100')
+		const k = await readShape(page, 'k')
+		expect([k.x, k.y, k.w, k.h]).toEqual([300, 300, 200, 100])
+		await click(page, { x: 500, y: 350 })
+		expect(await selectedIds(page)).toEqual(['k'])
 	})
 
 	test('The anchors are the middles of the sides of the box', async ({ page }) => {
