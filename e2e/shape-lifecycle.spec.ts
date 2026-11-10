@@ -7,6 +7,7 @@ import {
 	base,
 	buildTtufxV2,
 	click,
+	connector,
 	createShape,
 	currentPage,
 	deletePage,
@@ -37,6 +38,7 @@ import {
 	readHistory,
 	readShape,
 	readShapes,
+	rect,
 	redo,
 	release,
 	seed,
@@ -934,5 +936,127 @@ test.describe('Shape ids are unique across the pages', () => {
 		await deletePage(page, 'p2')
 		await createShape(page, 'baseStronglyAligned', { x: 300, y: 300 })
 		expect((await readShapes(page))[0]?.id).not.toBe(first)
+	})
+})
+
+test.describe('Deleting an element deletes the connectors attached to it', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	const ids = async (page: Page) => (await readShapes(page)).map((s) => s.id)
+
+	/** Rectangles A, B and C in a row, joined by k1 from A to B and k2 from B to C. */
+	const threeJoined = async (page: Page) =>
+		seed(page, {
+			shapes: [
+				rect('A', 100, 100),
+				rect('B', 400, 100),
+				rect('C', 700, 100),
+				connector('k1', { shape: 'A', anchor: 'right' }, { shape: 'B', anchor: 'left' }),
+				connector('k2', { shape: 'B', anchor: 'right' }, { shape: 'C', anchor: 'left' }),
+			],
+			settings: { nonOverlap: false, guides: false },
+		} as Parameters<typeof seed>[1])
+
+	/** Rectangles A at (100, 100) and B at (400, 300) joined from the right of A to the left of B. */
+	const twoJoined = async (page: Page) =>
+		seed(page, {
+			shapes: [
+				rect('A', 100, 100),
+				rect('B', 400, 300),
+				connector('k', { shape: 'A', anchor: 'right' }, { shape: 'B', anchor: 'left' }),
+			],
+			settings: { nonOverlap: false, guides: false },
+		} as Parameters<typeof seed>[1])
+
+	test('Deleting an element deletes its connectors in one step', async ({ page }) => {
+		await threeJoined(page)
+		await click(page, { x: 480, y: 180 })
+		expect(await selectedIds(page)).toEqual(['B'])
+		const history = await readHistory(page)
+		await page.keyboard.press('Delete')
+		expect(await ids(page)).toEqual(['A', 'C'])
+		expect((await readHistory(page)).undo).toBe(history.undo + 1)
+	})
+
+	test('Undo gives back the element and its connectors', async ({ page }) => {
+		await threeJoined(page)
+		const before = await readShapes(page)
+		await click(page, { x: 480, y: 180 })
+		await page.keyboard.press('Delete')
+		await undo(page)
+		expect(await readShapes(page)).toEqual(before)
+		await redo(page)
+		expect(await ids(page)).toEqual(['A', 'C'])
+	})
+
+	test('Deleting a container deletes the connectors of its members', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				base('B', 100, 100, 600, 400),
+				bar('C1', 'B', 200, 250, 100, 44),
+				bar('C2', 'B', 450, 250, 100, 44),
+				postIt('P', 900, 200),
+				connector('k1', { shape: 'C1', anchor: 'right' }, { shape: 'C2', anchor: 'left' }),
+				connector('k2', { shape: 'C2', anchor: 'right' }, { shape: 'P', anchor: 'left' }),
+			],
+		})
+		await click(page, { x: 400, y: 450 })
+		expect(await selectedIds(page)).toEqual(['B'])
+		const history = await readHistory(page)
+		await page.keyboard.press('Delete')
+		expect(await ids(page)).toEqual(['P'])
+		expect((await readHistory(page)).undo).toBe(history.undo + 1)
+	})
+
+	test('A connector is deleted alone', async ({ page }) => {
+		await twoJoined(page)
+		const rects = await Promise.all(['A', 'B'].map((id) => readShape(page, id)))
+		await click(page, { x: 330, y: 250 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		await page.keyboard.press('Backspace')
+		expect(await ids(page)).toEqual(['A', 'B'])
+		expect(await Promise.all(['A', 'B'].map((id) => readShape(page, id)))).toEqual(rects)
+		await undo(page)
+		const k = (await readShape(page, 'k')) as {
+			connector?: { from: { shape?: string }; to: { shape?: string } }
+		}
+		expect([k.connector?.from.shape, k.connector?.to.shape]).toEqual(['A', 'B'])
+	})
+
+	test('A connector deleted with both its elements is deleted once', async ({ page }) => {
+		await twoJoined(page)
+		await drag(page, { x: 90, y: 90 }, { x: 570, y: 410 })
+		expect((await selectedIds(page)).sort()).toEqual(['A', 'B', 'k'])
+		const history = await readHistory(page)
+		await page.keyboard.press('Delete')
+		expect(await ids(page)).toEqual([])
+		expect((await readHistory(page)).undo).toBe(history.undo + 1)
+		await undo(page)
+		expect(await ids(page)).toEqual(['A', 'B', 'k'])
+		const k = (await readShape(page, 'k')) as {
+			connector?: { from: { shape?: string }; to: { shape?: string } }
+		}
+		expect([k.connector?.from.shape, k.connector?.to.shape]).toEqual(['A', 'B'])
+	})
+
+	test('A free end over a deleted element keeps its connector', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				rect('A', 100, 100),
+				postIt('P', 500, 300),
+				connector('k', { shape: 'A', anchor: 'right' }, { x: 600, y: 400 }),
+			],
+		})
+		await click(page, { x: 650, y: 350 })
+		expect(await selectedIds(page)).toEqual(['P'])
+		await page.keyboard.press('Delete')
+		expect(await ids(page)).toEqual(['A', 'k'])
+		const k = (await readShape(page, 'k')) as {
+			connector?: { from: { shape?: string }; to: { x: number; y: number; shape?: string } }
+		}
+		expect(k.connector?.from.shape).toBe('A')
+		expect(k.connector?.to).toEqual({ x: 600, y: 400 })
 	})
 })
