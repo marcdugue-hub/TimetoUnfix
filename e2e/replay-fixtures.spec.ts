@@ -376,6 +376,41 @@ const CONNECTORS: Session = {
 	},
 }
 
+/**
+ * A session that draws connectors (change `connectors-draw`, spec `connectors`, "A session that
+ * draws connectors replays without a browser"): rectangles A, B and C; a connector drawn from the
+ * right handle of A to the left handle of B, one from the bottom handle of A to an empty point, a
+ * drawing canceled with Escape, the end of the first connector dragged onto the right handle of C,
+ * undo and redo.
+ */
+const CONNECTORS_DRAW: Session = {
+	name: 'connectors-draw',
+	document: {
+		shapes: [rect('A', 100, 100), rect('B', 400, 100), rect('C', 100, 300)],
+		settings: { nonOverlap: false, guides: false },
+	} as Document,
+	async play(page) {
+		const selectA = async () => {
+			await page.waitForTimeout(600)
+			await click(page, { x: 180, y: 150 })
+		}
+		await selectA()
+		await drag(page, { x: 274, y: 150 }, { x: 386, y: 150 })
+		await selectA()
+		await drag(page, { x: 180, y: 214 }, { x: 700, y: 500 })
+		await selectA()
+		await press(page, { x: 274, y: 150 })
+		await moveTo(page, { x: 350, y: 260 })
+		await pressEscape(page)
+		await release(page)
+		await page.waitForTimeout(600)
+		await click(page, { x: 330, y: 150 })
+		await drag(page, { x: 400, y: 150 }, { x: 274, y: 350 })
+		await undo(page)
+		await redo(page)
+	},
+}
+
 function sameWithin(a: unknown, b: unknown, tolerance: number, path = 'state'): string[] {
 	if (typeof a === 'number' && typeof b === 'number') {
 		return Math.abs(a - b) <= tolerance ? [] : [`${path}: ${a} vs ${b}`]
@@ -708,6 +743,30 @@ test.describe('A session with connectors replays without a browser', () => {
 		const log = committed.log as { type: string; key?: string }[]
 		// The Crew bar is deleted by the key, which the log holds as a key press.
 		expect(log.some((e) => e.type === 'keyDown' && e.key === 'Delete')).toBe(true)
+		const joints = (committed.expected.document.shapes as (Shape & Joint)[]).filter(
+			(s) => s.kind === 'connector',
+		)
+		expect(joints).toHaveLength(2)
+		for (const j of joints) expect(j.connector?.points.length ?? 0).toBeGreaterThanOrEqual(2)
+	})
+})
+
+test.describe('A session that draws connectors replays without a browser', () => {
+	type Joint = { connector?: { points: [number, number][] } }
+	const file = `${DIR}${CONNECTORS_DRAW.name}.json`
+
+	test('Replay reproduces a session that draws connectors', async ({ page }) => {
+		if (!UPDATE) expect(existsSync(file), 'the connectors-draw fixture is recorded').toBe(true)
+		await verify(page, CONNECTORS_DRAW)
+		const doc = await readDocument(page)
+		const joints = doc.shapes.filter((s) => s.kind === 'connector') as (Shape & Joint)[]
+		expect(joints).toHaveLength(2)
+		for (const j of joints) expect(j.connector?.points.length ?? 0).toBeGreaterThanOrEqual(2)
+	})
+
+	test('Replay of a drawing session needs no browser', async () => {
+		expect(existsSync(file), 'the connectors-draw fixture is recorded').toBe(true)
+		const committed = JSON.parse(readFileSync(file, 'utf8'))
 		const joints = (committed.expected.document.shapes as (Shape & Joint)[]).filter(
 			(s) => s.kind === 'connector',
 		)
