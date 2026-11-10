@@ -14,12 +14,15 @@ import {
 	openFile,
 	press,
 	readHead,
+	readHistory,
 	readShape,
 	rect,
+	redo,
 	release,
 	screenBox,
 	seed,
 	selectedIds,
+	undo,
 } from './helpers'
 
 /**
@@ -548,5 +551,174 @@ test.describe('Selecting connectors shows the connector style bar', () => {
 		await page.getByTestId('connector-route').click()
 		await expect(routePalette(page)).toBeVisible()
 		expect(await pressedEntries(routePalette(page))).toEqual(['route-elbow'])
+	})
+})
+
+test.describe('Every connector style choice is one undo step', () => {
+	test('Choosing a line color is one undo step', async ({ page }) => {
+		await seed(page, free([line('k', 300)]))
+		await click(page, { x: 400, y: 300 })
+		const before = await readHistory(page)
+		await choose(page, 'connector-stroke', 'color-6c3faf')
+		await expect(lineOf(page, 'k')).toHaveAttribute('stroke', '#6c3faf')
+		expect((await readHistory(page)).undo).toBe(before.undo + 1)
+		await undo(page)
+		await expect(lineOf(page, 'k')).toHaveAttribute('stroke', '#000000')
+		await expect(page.getByTestId('connector-stroke')).toHaveAttribute('data-color', '#000000')
+		await redo(page)
+		await expect(lineOf(page, 'k')).toHaveAttribute('stroke', '#6c3faf')
+	})
+
+	test('Choosing a dash style is one undo step', async ({ page }) => {
+		await seed(page, free([line('k', 300)]))
+		await click(page, { x: 400, y: 300 })
+		await choose(page, 'connector-dash', 'dash-dotted')
+		await expect(lineOf(page, 'k')).toHaveAttribute('stroke-dasharray', '2 8')
+		await undo(page)
+		await expect(lineOf(page, 'k')).not.toHaveAttribute('stroke-dasharray')
+		await redo(page)
+		await expect(lineOf(page, 'k')).toHaveAttribute('stroke-dasharray', '2 8')
+	})
+
+	test('Choosing a start arrowhead is one undo step', async ({ page }) => {
+		await seed(page, free([line('k', 300)]))
+		await click(page, { x: 400, y: 300 })
+		await choose(page, 'connector-start-head', 'head-circle')
+		expect((await readHead(page, 'k', 'start'))?.kind).toBe('circle')
+		await undo(page)
+		await expect(page.locator('[data-shape-id="k"] [data-part="head-start"]')).toHaveCount(0)
+		await redo(page)
+		expect((await readHead(page, 'k', 'start'))?.kind).toBe('circle')
+	})
+
+	test('Choosing an end arrowhead is one undo step', async ({ page }) => {
+		await seed(page, free([line('k', 300)]))
+		await click(page, { x: 400, y: 300 })
+		await choose(page, 'connector-end-head', 'head-diamond')
+		expect((await readHead(page, 'k', 'end'))?.kind).toBe('diamond')
+		await undo(page)
+		await expect(
+			page.locator('[data-shape-id="k"] [data-part="head-end"][data-head="arrow"]'),
+		).toHaveCount(1)
+		await redo(page)
+		expect((await readHead(page, 'k', 'end'))?.kind).toBe('diamond')
+	})
+
+	test('Choosing a path is one undo step', async ({ page }) => {
+		await seed(page, joined([380, 260]))
+		await click(page, { x: 320, y: 230 })
+		const before = await readHistory(page)
+		await choose(page, 'connector-route', 'route-curve')
+		expect((await readHistory(page)).undo).toBe(before.undo + 1)
+		await undo(page)
+		expect((await connectorField(page, 'k')).route).toBe('elbow')
+		expect(await routeOf(page, 'k')).toEqual(ELBOW)
+		await redo(page)
+		expect((await connectorField(page, 'k')).route).toBe('curve')
+		expect(await routeOf(page, 'k')).toEqual(CURVE)
+	})
+
+	test('Opening and closing a palette of the connector style bar adds no step', async ({
+		page,
+	}) => {
+		await seed(page, free([rect('R', 300, 300)]))
+		await click(page, { x: 380, y: 350 })
+		const handle = connectionPoint({ x: 300, y: 300, w: 160, h: 100 }, 'right')
+		await drawFrom(page, handle, { x: 700, y: 500 })
+		expect(await connectorIds(page)).toHaveLength(1)
+		await expect(styleBar(page)).toBeVisible()
+		for (const button of CONTROLS) {
+			await page.getByTestId(button).click()
+			await expect(page.getByTestId(button)).toHaveAttribute('aria-expanded', 'true')
+			await page.keyboard.press('Escape')
+			await expect(page.getByTestId(button)).toHaveAttribute('aria-expanded', 'false')
+		}
+		await undo(page)
+		expect(await connectorIds(page)).toEqual([])
+	})
+})
+
+test.describe('The connector style bar applies to every connector of the selection', () => {
+	test('A line color applies to every selected connector', async ({ page }) => {
+		await seed(page, free([line('a', 300), line('b', 400), line('c', 500)]))
+		await click(page, { x: 400, y: 300 })
+		await click(page, { x: 400, y: 400 }, { shift: true })
+		await click(page, { x: 400, y: 500 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['a', 'b', 'c'])
+		await choose(page, 'connector-stroke', 'color-bf3a39')
+		for (const id of ['a', 'b', 'c'])
+			await expect(lineOf(page, id), id).toHaveAttribute('stroke', '#bf3a39')
+		expect(await selectedIds(page)).toEqual(['a', 'b', 'c'])
+	})
+
+	test('Mixed heads press no entry', async ({ page }) => {
+		await seed(
+			page,
+			free([
+				line('a', 300, {}, { endHead: 'triangle' }),
+				line('b', 400, {}, { endHead: 'circle' }),
+			]),
+		)
+		await click(page, { x: 400, y: 300 })
+		await click(page, { x: 400, y: 400 }, { shift: true })
+		await page.getByTestId('connector-end-head').click()
+		await expect(page.getByTestId('head-none')).toBeVisible()
+		expect(await pressedEntries(headPalette(page))).toEqual([])
+	})
+
+	test('One undo gives every connector its own style back', async ({ page }) => {
+		await seed(
+			page,
+			free([line('a', 300, { stroke: '#bf3a39' }), line('b', 400, { stroke: '#0470a5' })]),
+		)
+		await click(page, { x: 400, y: 300 })
+		await click(page, { x: 400, y: 400 }, { shift: true })
+		await choose(page, 'connector-stroke', 'color-227901')
+		await expect(lineOf(page, 'a')).toHaveAttribute('stroke', '#227901')
+		await expect(lineOf(page, 'b')).toHaveAttribute('stroke', '#227901')
+		await undo(page)
+		await expect(lineOf(page, 'a')).toHaveAttribute('stroke', '#bf3a39')
+		await expect(lineOf(page, 'b')).toHaveAttribute('stroke', '#0470a5')
+		await redo(page)
+		await expect(lineOf(page, 'a')).toHaveAttribute('stroke', '#227901')
+		await expect(lineOf(page, 'b')).toHaveAttribute('stroke', '#227901')
+	})
+
+	test('A selected group of connectors takes the style', async ({ page }) => {
+		await seed(page, {
+			...free([
+				{ ...line('a', 300), group: 'g' },
+				{ ...line('b', 400), group: 'g' },
+			]),
+			groups: [{ id: 'g' }],
+		} as Document)
+		await click(page, { x: 400, y: 300 })
+		expect((await selectedIds(page)).sort()).toEqual(['a', 'b'])
+		await expect(styleBar(page)).toBeVisible()
+		await choose(page, 'connector-route', 'route-curve')
+		expect((await connectorField(page, 'a')).route).toBe('curve')
+		expect((await connectorField(page, 'b')).route).toBe('curve')
+		expect((await selectedIds(page)).sort()).toEqual(['a', 'b'])
+	})
+
+	test('Choosing the head every connector holds adds no step', async ({ page }) => {
+		await seed(
+			page,
+			free([
+				line('a', 300, {}, { endHead: 'diamond' }),
+				line('b', 400, {}, { endHead: 'diamond' }),
+			]),
+		)
+		await click(page, { x: 400, y: 300 })
+		await click(page, { x: 400, y: 400 }, { shift: true })
+		// The step before the choice: a line color.
+		await choose(page, 'connector-stroke', 'color-bf3a39')
+		const before = await readHistory(page)
+		await choose(page, 'connector-end-head', 'head-diamond')
+		expect((await readHistory(page)).undo).toBe(before.undo)
+		await undo(page)
+		await expect(lineOf(page, 'a')).toHaveAttribute('stroke', '#000000')
+		await expect(lineOf(page, 'b')).toHaveAttribute('stroke', '#000000')
+		expect((await connectorField(page, 'a')).endHead).toBe('diamond')
 	})
 })
