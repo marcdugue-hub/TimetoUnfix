@@ -3,7 +3,9 @@ import type { Document } from '../src/core-pkg/board'
 import {
 	click,
 	connector,
+	connectorIds,
 	drag,
+	drawFrom,
 	editingId,
 	lettersOf,
 	openEditor,
@@ -16,7 +18,9 @@ import {
 	release,
 	seed,
 	selectedIds,
+	textBoxOf,
 	toScreen,
+	undo,
 } from './helpers'
 
 /**
@@ -439,5 +443,89 @@ test.describe('The line of a connector is cut behind its label', () => {
 		await expect(page.locator('[data-shape-id="k"] [data-part="line"]')).toHaveCount(1)
 		expect(await holeOf(page)).toBeNull()
 		await expect(page.locator('[data-shape-id="k"] mask')).toHaveCount(0)
+	})
+})
+
+/** Opens the label of `k` with a double click on its field, or on its line when it has none. */
+async function openLabel(page: Page): Promise<void> {
+	const drawn = await label(page).count()
+	await dblclick(page, drawn ? centre(await fieldOf(page)) : { x: 290, y: 150 })
+	expect(await editingId(page)).toBe('k')
+}
+
+/** Selects the whole text of the open editor and deletes it, then leaves with Escape. */
+async function emptyLabel(page: Page): Promise<void> {
+	await openLabel(page)
+	await page.keyboard.press('ControlOrMeta+a')
+	await page.keyboard.press('Delete')
+	await page.keyboard.press('Escape')
+	expect(await editingId(page)).toBeNull()
+}
+
+test.describe('Emptying the label of a connector removes it', () => {
+	test('Emptying the label removes it and its cut', async ({ page }) => {
+		await seed(page, joined('::center:: Yes', 0.75))
+		expect(await holeOf(page)).not.toBeNull()
+		await emptyLabel(page)
+		const k = (await readShape(page, 'k')) as ConnectorShape & {
+			text?: string
+			connector: { labelAt?: number }
+		}
+		expect(k.text).toBeUndefined()
+		expect(k.connector.labelAt).toBeUndefined()
+		await expect(label(page)).toHaveCount(0)
+		expect(await holeOf(page)).toBeNull()
+		await expect(page.locator('[data-shape-id="k"] mask')).toHaveCount(0)
+	})
+
+	test('A new label after an emptied one starts in the middle', async ({ page }) => {
+		await seed(page, joined('::center:: Yes', 0.75))
+		await emptyLabel(page)
+		await page.waitForTimeout(600)
+		await dblclick(page, { x: 290, y: 150 })
+		expect(await editingId(page)).toBe('k')
+		await page.keyboard.type('No')
+		await page.keyboard.press('Escape')
+		expect(letters((await readShape(page, 'k')).text)).toBe('No')
+		expectCentredOn(await fieldOf(page), { x: 330, y: 150 })
+	})
+
+	test('An empty label left at once adds no step', async ({ page }) => {
+		await seed(page, free([rect('A', 100, 100)]))
+		await click(page, { x: 180, y: 150 })
+		expect(await selectedIds(page)).toEqual(['A'])
+		await drawFrom(page, { x: 274, y: 150 }, { x: 500, y: 400 })
+		const [k] = await connectorIds(page)
+		expect(k).toBeDefined()
+		await page.waitForTimeout(600)
+		await dblclick(page, { x: 400, y: 150 })
+		expect(await editingId(page)).toBe(k)
+		await page.keyboard.press('Escape')
+		expect(await editingId(page)).toBeNull()
+		await undo(page)
+		expect(await connectorIds(page)).toEqual([])
+	})
+})
+
+test.describe('A click on the label of a connector selects the connector', () => {
+	test('A click on the label selects the connector', async ({ page }) => {
+		await seed(page, joined('::center:: Yes'))
+		const field = await fieldOf(page)
+		// A point of the field away from the band of the line.
+		await click(page, { x: centre(field).x + 6, y: field.y + field.h - 2 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		await expect(page.locator('[data-part="end-handle"]')).toHaveCount(2)
+		await expect(page.getByTestId('connector-style-toolbar')).toBeVisible()
+		expect(await editingId(page)).toBeNull()
+		expect((await textBoxOf(page)).box).toBeNull()
+	})
+
+	test('A Shift click on the label adds the connector to the selection', async ({ page }) => {
+		await seed(page, joined('::center:: Yes'))
+		const field = await fieldOf(page)
+		await click(page, { x: 180, y: 130 })
+		expect(await selectedIds(page)).toEqual(['A'])
+		await click(page, { x: centre(field).x + 6, y: field.y + field.h - 2 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['A', 'k'])
 	})
 })
