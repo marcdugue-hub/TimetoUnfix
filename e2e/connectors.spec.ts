@@ -1171,3 +1171,106 @@ test.describe('Dragging a connection handle draws a connector', () => {
 		expect(to.y).toBeCloseTo(413, 0)
 	})
 })
+
+test.describe('An end snaps to the connection handle of an element', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+		await seed(page, free([rect('A', 100, 100), rect('B', 400, 100)]))
+		await click(page, { x: 180, y: 150 })
+		expect(await selectedIds(page)).toEqual(['A'])
+	})
+
+	/** The end of the only connector of the page: its attachment and its point. */
+	async function theEnd(page: Page) {
+		const [k] = await connectorIds(page)
+		if (!k) throw new Error('no connector')
+		const to = (await endsOf(page, k)).to
+		return { k, at: await attachmentOf(page, k, 'to'), x: to.x, y: to.y }
+	}
+
+	test('The handles under the pointer light up', async ({ page }) => {
+		await drawFrom(page, A_RIGHT, { x: 480, y: 150 }, { release: false })
+		expect(await connectionHandlePoints(page)).toEqual([
+			['B', 'top', 480, 86],
+			['B', 'right', 574, 150],
+			['B', 'bottom', 480, 214],
+			['B', 'left', 386, 150],
+		])
+		await release(page)
+	})
+
+	test('A release on the handle of another element attaches the end', async ({ page }) => {
+		await drawFrom(page, A_RIGHT, { x: 386, y: 150 })
+		const end = await theEnd(page)
+		expect(end.at).toBe('B:left')
+		expect(await attachmentOf(page, end.k, 'from')).toBe('A:right')
+		await expectRoute(page, end.k, [
+			[260, 150],
+			[400, 150],
+		])
+	})
+
+	test('A release within 16 screen pixels attaches the end', async ({ page }) => {
+		await drawFrom(page, A_RIGHT, { x: 386, y: 162 })
+		const end = await theEnd(page)
+		expect(end.at).toBe('B:left')
+		expect([round(end.x), round(end.y)]).toEqual([400, 150])
+	})
+
+	test('A release farther than 16 screen pixels leaves the end free', async ({ page }) => {
+		await drawFrom(page, A_RIGHT, { x: 386, y: 170 })
+		const end = await theEnd(page)
+		expect(end.at).toBe('free')
+		expect(end.x).toBeCloseTo(386, 0)
+		expect(end.y).toBeCloseTo(170, 0)
+	})
+
+	test('The snap distance does not follow the zoom', async ({ page }) => {
+		await setCamera(page, { x: 0, y: 0, zoom: 2 })
+		await click(page, { x: 180, y: 150 })
+		// At 200 % the right handle of A is at (267, 150), the left handle of B at (393, 150); 12
+		// screen pixels are 6 document units, 20 are 10.
+		await drawFrom(page, { x: 267, y: 150 }, { x: 393, y: 156 })
+		await page.waitForTimeout(600)
+		await click(page, { x: 180, y: 150 })
+		expect(await selectedIds(page)).toEqual(['A'])
+		await drawFrom(page, { x: 267, y: 150 }, { x: 393, y: 160 })
+		const [first, second] = await connectorIds(page)
+		if (!first || !second) throw new Error('two connectors expected')
+		expect(await attachmentOf(page, first, 'to')).toBe('B:left')
+		expect(await attachmentOf(page, second, 'to')).toBe('free')
+		const to = (await endsOf(page, second)).to
+		expect(to.x).toBeCloseTo(393, 0)
+		expect(to.y).toBeCloseTo(160, 0)
+	})
+
+	test('The nearest handle wins', async ({ page }) => {
+		await seed(page, free([rect('A', 100, 100), rect('B', 400, 100), rect('C', 330, 180, 100, 60)]))
+		await click(page, { x: 180, y: 150 })
+		await drawFrom(page, A_RIGHT, { x: 384, y: 160 })
+		const end = await theEnd(page)
+		expect(end.at).toBe('C:top')
+		expect([round(end.x), round(end.y)]).toEqual([380, 180])
+	})
+
+	test('A release on a handle of the same element attaches the end', async ({ page }) => {
+		await drawFrom(page, A_RIGHT, { x: 180, y: 214 })
+		const end = await theEnd(page)
+		expect(await attachmentOf(page, end.k, 'from')).toBe('A:right')
+		expect(end.at).toBe('A:bottom')
+	})
+
+	test('A Base drawn as a marker is no target', async ({ page }) => {
+		await seed(page, free([rect('A', 100, 100), base('M', 400, 100, 64, 64)]))
+		await click(page, { x: 180, y: 150 })
+		// 14 screen pixels to the right of the middle of the right side of the marker.
+		await drawFrom(page, A_RIGHT, { x: 478, y: 132 }, { release: false })
+		const lit = await readConnectionHandles(page)
+		expect(lit.filter((h) => h.shape === 'M')).toEqual([])
+		await release(page)
+		const end = await theEnd(page)
+		expect(end.at).toBe('free')
+		expect(end.x).toBeCloseTo(478, 0)
+		expect(end.y).toBeCloseTo(132, 0)
+	})
+})

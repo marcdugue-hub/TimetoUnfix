@@ -12,12 +12,14 @@ import {
 	type Pt,
 	postIt,
 	press,
+	readCamera,
 	readDocument,
 	readShape,
 	readShapes,
 	release,
 	seed,
 	seedAsset,
+	selectedIds,
 	setCamera,
 	sha256,
 	wheel,
@@ -451,6 +453,43 @@ test.describe('Connectors keep the board fluid', () => {
 		await release(page)
 		const stats = await stopPerf(page)
 		await report('free drag with connectors', idle, stats, testInfo)
+		expect(stats.moves.length).toBeGreaterThanOrEqual(MOVES)
+		expect(percentile(stats.moves, 0.95)).toBeLessThanOrEqual(MOVE_P95_MS)
+		expect(median(stats.frames)).toBeLessThanOrEqual(idle * FRAME_TOLERANCE)
+	})
+})
+
+test.describe('Drawing a connector keeps the board fluid', () => {
+	test('Drawing a connector across the baseline document', async ({ page }, testInfo) => {
+		await prepare(page, connectorsBaseline())
+		expect((await readShapes(page)).filter((s) => s.kind === 'connector')).toHaveLength(50)
+		// A Crew bar of the first Base, selected alone by a click on a point no connector crosses;
+		// its right connection handle is 14 screen pixels outside the middle of its right side.
+		let bar = await readShape(page, 'D-m0')
+		for (let i = 0; i < 19; i++) {
+			bar = await readShape(page, `D-m${i}`)
+			await page.waitForTimeout(500)
+			await click(page, { x: bar.x + bar.w / 2, y: bar.y + bar.h / 2 })
+			if ((await selectedIds(page))[0] === bar.id) break
+		}
+		expect(await selectedIds(page)).toEqual([bar.id])
+		const camera = await readCamera(page)
+		const start: Pt = { x: bar.x + bar.w + 14 / camera.zoom, y: bar.y + bar.h / 2 }
+		const idle = await idleFrame(page)
+		let lit = 0
+		await startPerf(page)
+		await press(page, start)
+		for (let i = 1; i <= MOVES; i++) {
+			// Across the other Bases of the first row and their members.
+			const to: Pt = { x: start.x + (1300 * i) / MOVES, y: start.y + 60 * Math.sin(i / 6) }
+			await moveTo(page, to, 1)
+			if (i % 20 === 0) lit += await page.locator('[data-part="connection-handle"]').count()
+		}
+		await release(page)
+		const stats = await stopPerf(page)
+		await report('drawing a connector', idle, stats, testInfo)
+		expect(lit, 'connection handles lit during the moves').toBeGreaterThan(0)
+		expect((await readShapes(page)).filter((s) => s.kind === 'connector')).toHaveLength(51)
 		expect(stats.moves.length).toBeGreaterThanOrEqual(MOVES)
 		expect(percentile(stats.moves, 0.95)).toBeLessThanOrEqual(MOVE_P95_MS)
 		expect(median(stats.frames)).toBeLessThanOrEqual(idle * FRAME_TOLERANCE)

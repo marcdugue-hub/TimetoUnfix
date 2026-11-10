@@ -779,3 +779,196 @@ fn the_rotation_handle_wins_over_a_connection_handle() {
     assert!(get(&e, "P").angle.is_some(), "the Post-it turns");
     assert_eq!(connectors(&e), Vec::<String>::new());
 }
+
+// ------------------------------------------------------------------ the snap
+
+/// Rectangles A at (100, 100) and B at (400, 100), 160 by 100, A selected, rules off.
+fn a_and_b() -> Editor {
+    let mut e = editor_free(vec![rect("A", 100.0, 100.0), rect("B", 400.0, 100.0)]);
+    guides_off(&mut e);
+    click(&mut e, 180.0, 150.0);
+    assert_eq!(sel(&e), ["A"]);
+    e
+}
+
+/// The attachment of the end of the only connector: `(shape, anchor)` or `None` when free.
+fn end_attachment(e: &Editor) -> Option<(String, Anchor)> {
+    let k = only_connector(e);
+    connector_of(e, &k)
+        .to
+        .attachment()
+        .map(|(id, a)| (id.0.clone(), a))
+}
+
+/// An end snaps to the connection handle of an element › The handles under the pointer light up.
+#[test]
+fn the_handles_under_the_pointer_light_up() {
+    let mut e = a_and_b();
+    let d = draw(&mut e, A_RIGHT, (480.0, 150.0), mods(), false);
+    assert_eq!(
+        handles_in(&d),
+        four(
+            "B",
+            [
+                (480.0, 86.0),
+                (574.0, 150.0),
+                (480.0, 214.0),
+                (386.0, 150.0)
+            ]
+        )
+    );
+}
+
+/// An end snaps to the connection handle of an element › A release on the handle of another
+/// element attaches the end.
+#[test]
+fn a_release_on_the_handle_of_another_element_attaches_the_end() {
+    let mut e = a_and_b();
+    draw(&mut e, A_RIGHT, (386.0, 150.0), mods(), true);
+    assert_eq!(end_attachment(&e), Some(("B".to_owned(), Anchor::Left)));
+    let k = only_connector(&e);
+    assert_eq!(
+        connector_of(&e, &k)
+            .from
+            .attachment()
+            .map(|(id, a)| (id.0.clone(), a)),
+        Some(("A".to_owned(), Anchor::Right))
+    );
+    assert_eq!(route_of(&e, &k), [(260.0, 150.0), (400.0, 150.0)]);
+}
+
+/// An end snaps to the connection handle of an element › A release within 16 screen pixels
+/// attaches the end.
+#[test]
+fn a_release_within_16_screen_pixels_attaches_the_end() {
+    let mut e = a_and_b();
+    draw(&mut e, A_RIGHT, (386.0, 162.0), mods(), true);
+    assert_eq!(end_attachment(&e), Some(("B".to_owned(), Anchor::Left)));
+    let k = only_connector(&e);
+    assert_eq!(point_of(&connector_of(&e, &k).to), (400.0, 150.0));
+}
+
+/// An end snaps to the connection handle of an element › A release farther than 16 screen pixels
+/// leaves the end free.
+#[test]
+fn a_release_farther_than_16_screen_pixels_leaves_the_end_free() {
+    let mut e = a_and_b();
+    draw(&mut e, A_RIGHT, (386.0, 170.0), mods(), true);
+    assert_eq!(end_attachment(&e), None);
+    let k = only_connector(&e);
+    assert_eq!(point_of(&connector_of(&e, &k).to), (386.0, 170.0));
+}
+
+/// An end snaps to the connection handle of an element › The snap distance does not follow the
+/// zoom.
+#[test]
+fn the_snap_distance_does_not_follow_the_zoom() {
+    let mut e = editor_free(vec![rect("A", 100.0, 100.0), rect("B", 400.0, 100.0)]);
+    guides_off(&mut e);
+    e.handle(Input::ZoomTo {
+        level: 2.0,
+        x: 0.0,
+        y: 0.0,
+        t: 0.0,
+    });
+    // At 200 % the right handle of A is at (267, 150) and the left handle of B at (393, 150).
+    let a_right = e.to_screen(267.0, 150.0);
+    let b_left = e.to_screen(393.0, 150.0);
+    let (ax, ay) = e.to_screen(180.0, 150.0);
+    click(&mut e, ax, ay);
+    draw(&mut e, a_right, (b_left.0, b_left.1 + 12.0), mods(), true);
+    assert_eq!(end_attachment(&e), Some(("B".to_owned(), Anchor::Left)));
+    click_at(&mut e, ax, ay, 1000.0);
+    assert_eq!(sel(&e), ["A"]);
+    draw(&mut e, a_right, (b_left.0, b_left.1 + 20.0), mods(), true);
+    let all = connectors(&e);
+    assert_eq!(all.len(), 2);
+    let second = connector_of(&e, &all[1]);
+    assert_eq!(second.to.attachment(), None);
+    assert_eq!(point_of(&second.to), (393.0, 160.0));
+}
+
+/// An end snaps to the connection handle of an element › The nearest handle wins.
+#[test]
+fn the_nearest_handle_wins() {
+    let mut e = editor_free(vec![
+        rect("A", 100.0, 100.0),
+        rect("B", 400.0, 100.0),
+        shape("C", "shapeRect", None, (330.0, 180.0, 100.0, 60.0)),
+    ]);
+    guides_off(&mut e);
+    click(&mut e, 180.0, 150.0);
+    draw(&mut e, A_RIGHT, (384.0, 160.0), mods(), true);
+    assert_eq!(end_attachment(&e), Some(("C".to_owned(), Anchor::Top)));
+    let k = only_connector(&e);
+    assert_eq!(point_of(&connector_of(&e, &k).to), (380.0, 180.0));
+}
+
+/// An end snaps to the connection handle of an element › A release on a handle of the same element
+/// attaches the end.
+#[test]
+fn a_release_on_a_handle_of_the_same_element_attaches_the_end() {
+    let mut e = a_and_b();
+    draw(&mut e, A_RIGHT, (180.0, 214.0), mods(), true);
+    assert_eq!(end_attachment(&e), Some(("A".to_owned(), Anchor::Bottom)));
+}
+
+/// An end snaps to the connection handle of an element › A Base drawn as a marker is no target.
+#[test]
+fn a_base_drawn_as_a_marker_is_no_target() {
+    let mut e = editor_free(vec![
+        rect("A", 100.0, 100.0),
+        shape("M", "base", None, (400.0, 100.0, 64.0, 64.0)),
+    ]);
+    guides_off(&mut e);
+    click(&mut e, 180.0, 150.0);
+    // 14 screen pixels to the right of the middle of the right side of the marker.
+    let d = draw(&mut e, A_RIGHT, (478.0, 132.0), mods(), false);
+    assert!(
+        handles_in(&d).iter().all(|h| h.0 != "M"),
+        "{:?}",
+        handles_in(&d)
+    );
+    up(&mut e, 478.0, 132.0);
+    assert_eq!(end_attachment(&e), None);
+    let k = only_connector(&e);
+    assert_eq!(point_of(&connector_of(&e, &k).to), (478.0, 132.0));
+}
+
+/// A press on a connection handle draws a connector › Drawing between two Bases moves no Base.
+#[test]
+fn drawing_between_two_bases_moves_no_base() {
+    let b1 = shape(
+        "B1",
+        "baseStronglyAligned",
+        None,
+        (100.0, 100.0, 400.0, 300.0),
+    );
+    let b2 = shape(
+        "B2",
+        "baseStronglyAligned",
+        None,
+        (520.0, 100.0, 400.0, 300.0),
+    );
+    let mut e = editor_with(vec![b1.clone(), b2.clone()], true, true);
+    guides_off(&mut e);
+    click(&mut e, 300.0, 250.0);
+    assert_eq!(sel(&e), ["B1"]);
+    // From the right handle of B1 across B2 and back onto the left handle of B2.
+    draw(&mut e, (514.0, 250.0), (800.0, 250.0), mods(), false);
+    for i in 1..=10 {
+        mv(&mut e, 800.0 - 29.4 * f64::from(i), 250.0);
+    }
+    up(&mut e, 506.0, 250.0);
+    for b in [&b1, &b2] {
+        let s = get(&e, b.id.0.as_str());
+        assert_eq!((s.x, s.y, s.w, s.h), (b.x, b.y, b.w, b.h), "{}", b.id.0);
+    }
+    let k = only_connector(&e);
+    let c = connector_of(&e, &k);
+    assert_eq!(
+        c.from.attachment().map(|(id, a)| (id.0.clone(), a)),
+        Some(("B1".to_owned(), Anchor::Right))
+    );
+    assert_eq!(end_attachment(&e), Some(("B2".to_owned(), Anchor::Left)));
+}

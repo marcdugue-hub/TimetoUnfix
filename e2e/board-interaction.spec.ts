@@ -1894,3 +1894,26 @@ test.describe('A press on a connection handle draws a connector', () => {
 		expect(await selectedIds(page)).toEqual(['A'])
 	})
 })
+
+test.describe('A press on a connection handle draws a connector', () => {
+	test('Drawing between two Bases moves no Base', async ({ page }) => {
+		await openEditor(page)
+		const b1 = base('B1', 100, 100, 400, 300, { kind: 'baseStronglyAligned' })
+		const b2 = base('B2', 520, 100, 400, 300, { kind: 'baseStronglyAligned' })
+		await seed(page, { shapes: [b1, b2], settings: { nonOverlap: true, guides: false } })
+		await click(page, { x: 300, y: 250 })
+		expect(await selectedIds(page)).toEqual(['B1'])
+		// From the right handle of B1 across B2 and back onto the left handle of B2.
+		await drawFrom(page, { x: 514, y: 250 }, { x: 800, y: 250 }, { release: false })
+		await moveTo(page, { x: 506, y: 250 }, 10)
+		await release(page)
+		for (const b of [b1, b2]) {
+			const s = await readShape(page, b.id)
+			expect([s.x, s.y, s.w, s.h], b.id).toEqual([b.x, b.y, b.w, b.h])
+		}
+		const [k] = await connectorIds(page)
+		if (!k) throw new Error('no connector')
+		expect(await attachmentOf(page, k, 'from')).toBe('B1:right')
+		expect(await attachmentOf(page, k, 'to')).toBe('B2:left')
+	})
+})
