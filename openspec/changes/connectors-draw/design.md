@@ -101,7 +101,7 @@ The brief lists `connectors`, `board-interaction`, `shape-resize`, `rotation`, `
 
 | Case (p95 move ms / p95 draw ms / median frame ms / idle ms) | Before | After |
 |---|---|---|
-| Free drag with connectors at baseline size | – | – |
+| Free drag with connectors at baseline size | 1.2 / 0.5 / 16.7 / 16.7 | – |
 | Drawing a connector across the baseline document (new) | – | – |
 
 ### D12. Shell and HostAdapter
@@ -126,4 +126,4 @@ No data migration: the file format and the model do not change; a connector draw
 
 ## Choices made during apply
 
-(filled during apply)
+- **Fluidity before** (task 1.1, `TTUFX_PORT=5191 npx playwright test e2e/fluidity.spec.ts --project=chromium-fluidity --no-deps -g "Free drag with connectors"`, three runs, p95 move / p95 draw / median frame / idle frame in ms): 1.3 / 0.5 / 16.7 / 16.7; 1.2 / 0.5 / 16.7 / 16.7; 1.2 / 0.5 / 16.7 / 16.7. Medians in the table of D11.
