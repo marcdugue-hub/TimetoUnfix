@@ -1,3 +1,4 @@
+import { headReach } from '../board/arrowheads'
 import { SHADOW } from '../board/shadow'
 
 /** A rectangle in document units. */
@@ -34,7 +35,7 @@ export function shadowExtent(): number {
 
 /**
  * The box of the export: the union of the boxes of all the shapes, each widened by the extent of
- * its shadow, plus the margin. `null` for a document with no shape (nothing to export).
+ * its shadow or, for a connector, the reach of its arrowheads, plus the margin. `null` for a document with no shape (nothing to export).
  */
 export function exportBox(parts: readonly Part[]): Rect | null {
 	if (parts.length === 0) return null
@@ -42,8 +43,9 @@ export function exportBox(parts: readonly Part[]): Rect | null {
 	let top = Number.POSITIVE_INFINITY
 	let right = Number.NEGATIVE_INFINITY
 	let bottom = Number.NEGATIVE_INFINITY
-	for (const { rect, shadow } of parts) {
-		const reach = shadow ? shadowExtent() : 0
+	for (const { rect, shadow, line } of parts) {
+		// The arrowheads of a connector reach beyond its route (connector-style, design D5).
+		const reach = Math.max(shadow ? shadowExtent() : 0, line === undefined ? 0 : headReach(line))
 		left = Math.min(left, rect.x - reach)
 		top = Math.min(top, rect.y - reach)
 		right = Math.max(right, rect.x + rect.w + reach)

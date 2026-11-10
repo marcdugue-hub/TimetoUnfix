@@ -824,6 +824,9 @@ export class Scene {
 					h: Math.max(...ys) + half - top,
 				},
 				shadow: node.querySelector('[data-part="surface"][filter]') !== null,
+				...(def?.primitive.type === 'connector'
+					? { line: shape.strokeWidth ?? def.style.strokeWidth }
+					: {}),
 			})
 		}
 		return parts

@@ -118,7 +118,11 @@ export function headDirections(
 	return { start: [first, after], end: [last, before] }
 }
 
-/** How far a head reaches beyond the line it ends. */
-export function headReach(_width: number): number {
-	throw new Error('not implemented')
+/**
+ * How far a head reaches beyond the route of a line `width` wide, in document units (design D5): the
+ * widest head is 2.5 widths on each side of the line, and its outline adds half a width.
+ */
+export function headReach(width: number): number {
+	const half = Math.max(ARROWHEADS.arrow.half, ARROWHEADS.triangle.half, ARROWHEADS.diamond.half)
+	return (half + 0.5) * width
 }
