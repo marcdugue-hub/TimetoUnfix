@@ -437,3 +437,274 @@ fn a_new_label_after_an_emptied_one_starts_in_the_middle() {
     assert_eq!(connector_of(&e, "k").label_at, None);
     assert_eq!(connector_of(&e, "k").label_at(), 0.5);
 }
+
+// ------------------------------------------------------------------ the slide (design D5)
+
+/// The fraction of the label of `k`, the default included.
+fn fraction(e: &Editor) -> f64 {
+    connector_of(e, "k").label_at()
+}
+
+fn press_with(e: &mut Editor, x: f64, y: f64, m: board_core::Mods) {
+    e.handle(Input::PointerDown {
+        x,
+        y,
+        button: 0,
+        mods: m,
+        t: 0.0,
+    });
+}
+
+/// Moves the pointer to `(x, y)` in ten steps from `from` and returns the delta of the last move.
+fn move_with(
+    e: &mut Editor,
+    from: (f64, f64),
+    to: (f64, f64),
+    m: board_core::Mods,
+) -> board_core::Delta {
+    let mut last = None;
+    for i in 1..=10 {
+        let t = f64::from(i) / 10.0;
+        last = Some(e.handle(Input::PointerMove {
+            x: from.0 + (to.0 - from.0) * t,
+            y: from.1 + (to.1 - from.1) * t,
+            mods: m,
+            t: 0.0,
+        }));
+    }
+    last.expect("ten moves")
+}
+
+fn release_with(e: &mut Editor, x: f64, y: f64, m: board_core::Mods) -> board_core::Delta {
+    e.handle(Input::PointerUp {
+        x,
+        y,
+        button: 0,
+        mods: m,
+        t: 0.0,
+    })
+}
+
+/// Presses at `from`, moves to `to` and releases, with no modifier.
+fn slide(e: &mut Editor, from: (f64, f64), to: (f64, f64)) {
+    press_with(e, from.0, from.1, mods());
+    move_with(e, from, to, mods());
+    release_with(e, to.0, to.1, mods());
+}
+
+/// The positions of every shape and the route of `k`, to tell that a slide moved nothing else.
+fn layout(e: &Editor) -> (Vec<(f64, f64)>, Vec<(f64, f64)>) {
+    (
+        e.document().shapes.iter().map(|s| (s.x, s.y)).collect(),
+        route_of(e, "k"),
+    )
+}
+
+/// Dragging the label of a connector slides it along its line › The label slides along a straight
+/// run.
+#[test]
+fn the_label_slides_along_a_straight_run() {
+    let mut e = labelled();
+    let before = layout(&e);
+    let ends = (connector_of(&e, "k").from, connector_of(&e, "k").to);
+    press_with(&mut e, 330.0, 150.0, mods());
+    move_with(&mut e, (330.0, 150.0), (360.0, 190.0), mods());
+    assert!(close(fraction(&e), 5.0 / 7.0, 0.001), "{}", fraction(&e));
+    assert_eq!(layout(&e), before, "before the release");
+    release_with(&mut e, 360.0, 190.0, mods());
+    assert!(close(fraction(&e), 5.0 / 7.0, 0.001), "{}", fraction(&e));
+    assert_eq!(layout(&e), before, "nothing else moved");
+    let c = connector_of(&e, "k");
+    assert_eq!((c.from, c.to), ends);
+    assert_eq!(pos(&e, "A"), (100.0, 100.0));
+    assert_eq!(pos(&e, "B"), (400.0, 100.0));
+}
+
+/// Dragging the label of a connector slides it along its line › The label slides around a corner.
+#[test]
+fn the_label_slides_around_a_corner_when_dragged() {
+    let mut k = elbow("k", on("A", Anchor::Right), at(500.0, 400.0));
+    k.text = Some("::center:: Yes".to_owned());
+    let mut e = editor_free(vec![rect("A", 100.0, 100.0), k]);
+    assert_eq!(
+        route_of(&e, "k"),
+        [(260.0, 150.0), (500.0, 150.0), (500.0, 400.0)]
+    );
+    e.full_delta();
+    measured(&mut e);
+    slide(&mut e, (500.0, 155.0), (500.0, 255.0));
+    assert!(
+        close(fraction(&e), 345.0 / 490.0, 0.001),
+        "{}",
+        fraction(&e)
+    );
+}
+
+/// Dragging the label of a connector slides it along its line › The label stops at the end of the
+/// line.
+#[test]
+fn the_label_stops_at_the_end_of_the_line_when_dragged() {
+    let mut e = labelled();
+    slide(&mut e, (330.0, 150.0), (530.0, 150.0));
+    assert_eq!(fraction(&e), 1.0);
+    assert_eq!(connector_of(&e, "k").label_at, Some(1.0));
+}
+
+/// Dragging the label of a connector slides it along its line › A drag across the line keeps the
+/// label on it.
+#[test]
+fn a_drag_across_the_line_keeps_the_label_on_it() {
+    let mut e = labelled();
+    let steps = e.undo_count();
+    slide(&mut e, (330.0, 150.0), (330.0, 70.0));
+    assert_eq!(connector_of(&e, "k").label_at, None);
+    assert_eq!(e.undo_count(), steps, "no new step");
+}
+
+/// Dragging the label of a connector slides it along its line › The label slides along a curve.
+#[test]
+fn the_label_slides_along_a_curve() {
+    let mut k = connector(
+        "k",
+        on("A", Anchor::Right),
+        on("B", Anchor::Left),
+        Route::Curve,
+    );
+    k.text = Some("::center:: Yes".to_owned());
+    let mut e = editor_free(vec![rect("A", 100.0, 100.0), rect("B", 380.0, 260.0), k]);
+    e.full_delta();
+    measured(&mut e);
+    let route = route_of(&e, "k");
+    let c = connector_of(&e, "k");
+    let centre = point_at(Route::Curve, &c.points, 0.5);
+    slide(&mut e, (centre.x, centre.y), (centre.x + 60.0, centre.y));
+    assert!(fraction(&e) > 0.5, "{}", fraction(&e));
+    assert_eq!(route_of(&e, "k"), route, "the route is unchanged");
+    let c = connector_of(&e, "k");
+    let p = point_at(Route::Curve, &c.points, c.label_at());
+    let line = board_core::connectors::line_points(Route::Curve, &c.points);
+    assert!(board_core::connectors::distance_to_polyline(p, &line) <= 0.5);
+}
+
+/// Dragging the label of a connector slides it along its line › A press on the label of an
+/// unselected connector slides it.
+#[test]
+fn a_press_on_the_label_of_an_unselected_connector_slides_it() {
+    let mut e = labelled();
+    assert!(sel(&e).is_empty());
+    let before = layout(&e);
+    slide(&mut e, (330.0, 150.0), (360.0, 150.0));
+    assert_eq!(sel(&e), ["k"]);
+    assert!(close(fraction(&e), 5.0 / 7.0, 0.001));
+    assert_eq!(layout(&e), before, "the connector has not moved");
+}
+
+/// Dragging the label of a connector slides it along its line › The selection and the other
+/// shapes stay during the slide.
+#[test]
+fn the_selection_and_the_other_shapes_stay_during_the_slide() {
+    let mut e = labelled();
+    click(&mut e, 180.0, 130.0);
+    shift_click(&mut e, 340.0, 157.0);
+    assert_eq!(sel(&e), ["A", "k"]);
+    slide(&mut e, (330.0, 150.0), (360.0, 150.0));
+    assert_eq!(pos(&e, "A"), (100.0, 100.0));
+    assert_eq!(sel(&e), ["A", "k"]);
+    assert!(close(fraction(&e), 5.0 / 7.0, 0.001));
+}
+
+/// Dragging the label of a connector slides it along its line › Escape cancels the slide.
+#[test]
+fn escape_cancels_the_slide() {
+    let mut e = labelled();
+    // A step undone, so that the redo stack holds one entry the cancel must keep.
+    slide(&mut e, (330.0, 150.0), (300.0, 150.0));
+    undo(&mut e);
+    let (steps, redos) = (e.undo_count(), e.redo_count());
+    assert_eq!(redos, 1);
+    press_with(&mut e, 330.0, 150.0, mods());
+    move_with(&mut e, (330.0, 150.0), (360.0, 150.0), mods());
+    assert!(fraction(&e) > 0.5);
+    key(&mut e, "Escape", mods());
+    assert_eq!(connector_of(&e, "k").label_at, None);
+    move_with(&mut e, (360.0, 150.0), (390.0, 150.0), mods());
+    assert_eq!(connector_of(&e, "k").label_at, None, "the rest is ignored");
+    release_with(&mut e, 390.0, 150.0, mods());
+    assert_eq!(connector_of(&e, "k").label_at, None);
+    assert_eq!((e.undo_count(), e.redo_count()), (steps, redos));
+}
+
+/// Dragging the label of a connector slides it along its line › A press on the label without
+/// moving changes nothing.
+#[test]
+fn a_press_on_the_label_without_moving_changes_nothing() {
+    let mut e = labelled();
+    let steps = e.undo_count();
+    let before = layout(&e);
+    press_with(&mut e, 330.0, 150.0, mods());
+    move_with(&mut e, (330.0, 150.0), (333.0, 150.0), mods());
+    release_with(&mut e, 333.0, 150.0, mods());
+    assert_eq!(connector_of(&e, "k").label_at, None);
+    assert_eq!(sel(&e), ["k"]);
+    assert_eq!(e.undo_count(), steps);
+    assert_eq!(layout(&e), before);
+}
+
+/// Editing and sliding the label of a connector are one undo step each › Sliding the label is one
+/// undo step.
+#[test]
+fn sliding_the_label_is_one_undo_step() {
+    let mut e = labelled();
+    let steps = e.undo_count();
+    slide(&mut e, (330.0, 150.0), (360.0, 150.0));
+    assert_eq!(e.undo_count(), steps + 1);
+    undo(&mut e);
+    assert_eq!(connector_of(&e, "k").label_at, None);
+    redo(&mut e);
+    assert!(close(fraction(&e), 5.0 / 7.0, 0.001));
+    assert_eq!(get(&e, "k").text.as_deref(), Some("::center:: Yes"));
+}
+
+/// Dragging the label of a connector slides it along its line: the magnet, the guides and the
+/// modifiers Shift and Alt have no effect on the slide.
+#[test]
+fn the_magnet_and_the_modifiers_do_not_move_the_slide() {
+    let held = board_core::Mods {
+        shift: true,
+        alt: true,
+        ..board_core::Mods::default()
+    };
+    let mut e = labelled();
+    e.handle(Input::SetSnap {
+        enabled: true,
+        t: 0.0,
+    });
+    let count = e.document().shapes.len();
+    press_with(&mut e, 330.0, 150.0, mods());
+    move_with(&mut e, (330.0, 150.0), (363.0, 150.0), held);
+    release_with(&mut e, 363.0, 150.0, held);
+    assert!(close(fraction(&e), 103.0 / 140.0, 1e-9), "{}", fraction(&e));
+    assert_eq!(e.document().shapes.len(), count, "no copy");
+    // Shift and Alt held from the press do not turn it into a toggle or a copy either.
+    let mut e = labelled();
+    press_with(&mut e, 330.0, 150.0, held);
+    move_with(&mut e, (330.0, 150.0), (363.0, 150.0), held);
+    release_with(&mut e, 363.0, 150.0, held);
+    assert!(close(fraction(&e), 103.0 / 140.0, 1e-9), "{}", fraction(&e));
+    assert_eq!(e.document().shapes.len(), count, "no copy");
+    assert_eq!(sel(&e), ["k"]);
+}
+
+/// Dragging the label of a connector slides it along its line › The style bar hides during the
+/// slide: the delta says a gesture runs, so the page hides the style bar and the end handles.
+#[test]
+fn the_slide_is_a_running_gesture() {
+    let mut e = labelled();
+    click(&mut e, 300.0, 150.0);
+    assert_eq!(sel(&e), ["k"]);
+    press_with(&mut e, 330.0, 150.0, mods());
+    let during = move_with(&mut e, (330.0, 150.0), (360.0, 150.0), mods());
+    assert!(during.dragging, "a gesture runs");
+    let after = release_with(&mut e, 360.0, 150.0, mods());
+    assert!(!after.dragging);
+}
