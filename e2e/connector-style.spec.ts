@@ -360,3 +360,77 @@ test.describe('The dash style of a connector is solid, dashed or dotted', () => 
 		expect(await readShape(page, 'k')).not.toHaveProperty('dash')
 	})
 })
+
+const headPalette = (page: Page): Locator => page.getByTestId('head-palette')
+
+const HEADS = ['head-none', 'head-arrow', 'head-triangle', 'head-circle', 'head-diamond']
+
+/** The `connector` field of the connector `id`, as the document holds it. */
+async function connectorField(page: Page, id: string): Promise<Record<string, unknown>> {
+	const s = (await readShape(page, id)) as Shape & { connector?: Record<string, unknown> }
+	if (!s.connector) throw new Error(`not a connector: ${id}`)
+	return s.connector
+}
+
+test.describe('Each end of a connector takes an arrowhead', () => {
+	test('The five heads are in order', async ({ page }) => {
+		await seed(page, free([line('k', 300)]))
+		await click(page, { x: 400, y: 300 })
+		await page.getByTestId('connector-end-head').click()
+		await expect(page.getByTestId('head-none')).toBeVisible()
+		await expect(page.getByTestId('connector-end-head')).toHaveAttribute('aria-expanded', 'true')
+		expect(await entries(headPalette(page))).toEqual(HEADS)
+		expect(await pressedEntries(headPalette(page))).toEqual(['head-arrow'])
+		await page.getByTestId('connector-start-head').click()
+		await expect(page.getByTestId('connector-end-head')).toHaveAttribute('aria-expanded', 'false')
+		await expect(headPalette(page)).toHaveCount(1)
+		expect(await entries(headPalette(page))).toEqual(HEADS)
+		expect(await pressedEntries(headPalette(page))).toEqual(['head-none'])
+	})
+
+	test('Each head can be put at the end', async ({ page }) => {
+		await seed(page, free([line('k', 300)]))
+		await click(page, { x: 400, y: 300 })
+		for (const kind of ['triangle', 'circle', 'diamond', 'arrow'] as const) {
+			await choose(page, 'connector-end-head', `head-${kind}`)
+			await expect(headPalette(page)).toHaveCount(0)
+			expect((await readHead(page, 'k', 'end'))?.kind, kind).toBe(kind)
+			expect(await readHead(page, 'k', 'start'), kind).toBeNull()
+			const c = await connectorField(page, 'k')
+			if (kind === 'arrow') expect(c).not.toHaveProperty('endHead')
+			else expect(c.endHead).toBe(kind)
+		}
+	})
+
+	test('Each head can be put at the start', async ({ page }) => {
+		await seed(page, free([line('k', 300)]))
+		await click(page, { x: 400, y: 300 })
+		for (const kind of ['arrow', 'triangle', 'circle', 'diamond'] as const) {
+			await choose(page, 'connector-start-head', `head-${kind}`)
+			expect((await readHead(page, 'k', 'start'))?.kind, kind).toBe(kind)
+			expect((await readHead(page, 'k', 'end'))?.kind, kind).toBe('arrow')
+			expect((await connectorField(page, 'k')).startHead).toBe(kind)
+		}
+	})
+
+	test('None leaves the end bare', async ({ page }) => {
+		await seed(page, free([line('k', 300)]))
+		await click(page, { x: 400, y: 300 })
+		await choose(page, 'connector-end-head', 'head-none')
+		await expect(page.locator('[data-shape-id="k"] [data-part^="head-"]')).toHaveCount(0)
+		expect((await connectorField(page, 'k')).endHead).toBe('none')
+	})
+
+	test('The default heads remove the fields', async ({ page }) => {
+		await seed(page, free([line('k', 300, {}, { startHead: 'circle', endHead: 'none' })]))
+		await click(page, { x: 400, y: 300 })
+		expect((await readHead(page, 'k', 'start'))?.kind).toBe('circle')
+		await choose(page, 'connector-start-head', 'head-none')
+		await choose(page, 'connector-end-head', 'head-arrow')
+		expect(await readHead(page, 'k', 'start')).toBeNull()
+		expect((await readHead(page, 'k', 'end'))?.kind).toBe('arrow')
+		const c = await connectorField(page, 'k')
+		expect(c).not.toHaveProperty('startHead')
+		expect(c).not.toHaveProperty('endHead')
+	})
+})
