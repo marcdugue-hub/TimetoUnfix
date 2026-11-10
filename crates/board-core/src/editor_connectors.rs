@@ -58,7 +58,7 @@ fn end_geom(shapes: &[Shape], end: &End) -> EndGeom {
 
 /// The connector shape `s` settled on the shapes of its page: each attached end on its anchor, the
 /// route computed again and the box of the route as the box of the shape.
-fn settled(shapes: &[Shape], s: &Shape) -> Option<Shape> {
+pub(crate) fn settled(shapes: &[Shape], s: &Shape) -> Option<Shape> {
     let c = s.connector.as_ref()?;
     let start = end_geom(shapes, &c.from);
     let end = end_geom(shapes, &c.to);
