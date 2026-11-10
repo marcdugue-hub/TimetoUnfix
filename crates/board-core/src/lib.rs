@@ -8,6 +8,7 @@ use tsify::Tsify;
 
 pub mod brush;
 pub mod compose;
+pub mod connectors;
 pub mod delta;
 pub mod drawing;
 pub mod editor;
