@@ -6,7 +6,8 @@
  * unit test checks them without a browser.
  */
 
-import type { ShapeDef } from '../../core-pkg/board'
+import type { Route, Shape, ShapeDef } from '../../core-pkg/board'
+import type { HeadKind } from './arrowheads'
 import type { ShapeStyle } from './shapes'
 import { dashArray } from './strokes'
 
@@ -17,6 +18,7 @@ import { dashArray } from './strokes'
 export function connectorPath(
 	points: readonly (readonly [number, number])[],
 	origin: { x: number; y: number },
+	_route?: Route,
 ): string {
 	return points
 		.map(([x, y], i) => `${i === 0 ? 'M' : 'L'} ${x - origin.x} ${y - origin.y}`)
@@ -39,4 +41,20 @@ export function connectorAttributes(
 	if (dasharray) attrs['stroke-dasharray'] = dasharray
 	if (linecap === 'round') attrs['stroke-linecap'] = linecap
 	return attrs
+}
+
+/** One arrowhead of a connector as it is drawn. */
+export interface HeadPart {
+	end: 'start' | 'end'
+	kind: HeadKind
+	tag: 'path' | 'polygon' | 'circle'
+	attrs: Record<string, string | number>
+}
+
+/** The arrowheads of a connector. */
+export function connectorHeads(
+	_def: ShapeDef,
+	_shape: Pick<Shape, 'x' | 'y' | 'stroke' | 'strokeWidth' | 'connector'>,
+): HeadPart[] {
+	throw new Error('not implemented')
 }
