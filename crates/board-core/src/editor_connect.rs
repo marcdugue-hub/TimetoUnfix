@@ -8,6 +8,7 @@ use super::{DRAG_DISTANCE, Editor, Gesture};
 use crate::connectors::{ANCHORS, CONNECT_HANDLE_HIT, SNAP_DISTANCE, handle_point, snap};
 use crate::delta::ConnectionHandle;
 use crate::geometry::{BoxSpec, Pt, distance_to_outline, point_in_convex};
+use crate::history::{Entry, Op};
 use crate::ids::issue_id;
 use crate::membership::is_marker;
 use crate::rotation;
@@ -286,9 +287,27 @@ impl Editor {
     }
 
     /// The release of a connector gesture: a drawn connector becomes the only selected shape.
+    /// One history entry for the gesture, compared after settling: the creation of the drawn
+    /// connector, or the change of the moved one (none when it ends where it was).
     pub(super) fn finish_connecting(&mut self, c: Connecting) {
-        if let (ConnectMode::Draw { .. }, Some(id)) = (&c.mode, c.connector) {
-            self.selection = vec![id];
+        let Some(id) = c.connector else {
+            return;
+        };
+        self.settle_connectors();
+        match (&c.mode, c.snapshot) {
+            (ConnectMode::MoveEnd { .. }, Some(snapshot)) => {
+                let entry = Entry::between(std::slice::from_ref(&snapshot), &self.doc);
+                self.history.record(entry);
+            }
+            _ => {
+                if let Some(index) = self.doc.shapes.iter().position(|s| s.id == id) {
+                    let shape = self.doc.shapes[index].clone();
+                    self.history.record(Entry {
+                        ops: vec![Op::Create { shape, index }],
+                    });
+                }
+                self.selection = vec![id];
+            }
         }
     }
 
