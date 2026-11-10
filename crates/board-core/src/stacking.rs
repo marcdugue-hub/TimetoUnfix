@@ -205,6 +205,68 @@ mod tests {
         Some(sel(ids))
     }
 
+    /// A connector through `points`, its box the box of the points (connectors-model, D13).
+    fn line(id: &str, points: &[(f64, f64)]) -> Shape {
+        let xs = points.iter().map(|p| p.0);
+        let ys = points.iter().map(|p| p.1);
+        let (x0, x1) = (
+            xs.clone().fold(f64::INFINITY, f64::min),
+            xs.fold(f64::NEG_INFINITY, f64::max),
+        );
+        let (y0, y1) = (
+            ys.clone().fold(f64::INFINITY, f64::min),
+            ys.fold(f64::NEG_INFINITY, f64::max),
+        );
+        let first = points[0];
+        let last = points[points.len() - 1];
+        let end = |p: (f64, f64)| board_model::End {
+            x: p.0,
+            y: p.1,
+            shape: None,
+            anchor: None,
+        };
+        let mut s = shape(id, "connector", (x0, y0, x1 - x0, y1 - y0));
+        s.connector = Some(board_model::Connector {
+            from: end(first),
+            to: end(last),
+            route: board_model::Route::Elbow,
+            points: points.iter().map(|p| [p.0, p.1]).collect(),
+        });
+        s
+    }
+
+    /// Spec `stacking-order`, "A connector takes its place in the free stack by its line": a
+    /// connector overlaps a shape that its line crosses.
+    #[test]
+    fn a_connector_overlaps_a_shape_its_line_crosses() {
+        let k = line("k", &[(0.0, 50.0), (300.0, 50.0)]);
+        assert!(overlap(&k, &note("P", 100.0, 0.0)));
+        assert!(overlap(&note("P", 100.0, 0.0), &k));
+        // A line that lies inside the shape overlaps it too.
+        let inside = line("i", &[(120.0, 20.0), (180.0, 20.0), (180.0, 80.0)]);
+        assert!(overlap(&inside, &note("P", 100.0, 0.0)));
+    }
+
+    /// A line that only passes near a shape, its box over the shape, does not overlap it.
+    #[test]
+    fn a_connector_does_not_overlap_a_shape_its_line_passes_near() {
+        // An L from (0, 0) to (300, 300): its box holds the Post-it at (100, 100), its line does not.
+        let k = line("k", &[(0.0, 0.0), (300.0, 0.0), (300.0, 300.0)]);
+        assert!(!overlap(&k, &note("P", 100.0, 100.0)));
+        assert!(!overlap(&note("P", 100.0, 100.0), &k));
+    }
+
+    /// Two connectors overlap when their lines cross, not when only their boxes do.
+    #[test]
+    fn two_crossing_connectors_overlap() {
+        let a = line("a", &[(0.0, 50.0), (300.0, 50.0)]);
+        let b = line("b", &[(150.0, 0.0), (150.0, 300.0)]);
+        assert!(overlap(&a, &b));
+        let c = line("c", &[(0.0, 0.0), (300.0, 0.0), (300.0, 300.0)]);
+        let d = line("d", &[(0.0, 100.0), (0.0, 300.0), (200.0, 300.0)]);
+        assert!(!overlap(&c, &d));
+    }
+
     /// Four Post-its that overlap one another, in the order A, B, C, D.
     fn four_overlapping() -> Vec<Shape> {
         vec![

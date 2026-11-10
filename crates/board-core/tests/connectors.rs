@@ -1252,3 +1252,72 @@ fn same_width_takes_the_first_unit_that_is_not_a_connector() {
     assert_eq!(get(&e, "CA").w, 300.0);
     assert_eq!(get(&e, "CB").w, 300.0);
 }
+
+// ------------------------------------------------------------------ the free stack
+//
+// Spec `stacking-order`, "The free elements form one stack above every unFIX element" and "A
+// connector takes its place in the free stack by its line".
+
+fn arrange(e: &mut Editor, command: board_core::StackCommand) {
+    e.handle(Input::Arrange { command, t: 0.0 });
+}
+
+#[test]
+fn bring_forward_passes_the_free_element_the_line_crosses() {
+    // A: an L from (100, 100) to (500, 500); B inside its box, away from its line; C on its line.
+    let mut e = editor_free(vec![
+        elbow("A", at(100.0, 100.0), at(500.0, 500.0)),
+        shape("B", "postIt", None, (150.0, 250.0, 100.0, 100.0)),
+        shape("C", "postIt", None, (450.0, 250.0, 100.0, 100.0)),
+    ]);
+    assert_eq!(
+        route_of(&e, "A"),
+        [(100.0, 100.0), (500.0, 100.0), (500.0, 500.0)]
+    );
+    click(&mut e, 300.0, 100.0);
+    assert_eq!(sel(&e), ["A"]);
+    arrange(&mut e, board_core::StackCommand::BringForward);
+    assert_eq!(ids(&e), ["B", "C", "A"]);
+}
+
+#[test]
+fn a_connector_shares_the_free_stack() {
+    let mut e = editor_free(vec![
+        shape("C1", "crewBar", None, (100.0, 100.0, 200.0, 44.0)),
+        shape("C2", "crewBar", None, (600.0, 100.0, 200.0, 44.0)),
+        elbow("k", on("C1", Anchor::Right), on("C2", Anchor::Left)),
+        shape("P", "postIt", None, (380.0, 60.0, 100.0, 100.0)),
+    ]);
+    guides_off(&mut e);
+    create(&mut e, "crewBar", 350.0, 122.0);
+    let third = ids(&e)
+        .into_iter()
+        .find(|id| !["C1", "C2", "k", "P"].contains(&id.as_str()))
+        .expect("the third bar");
+    let order = ids(&e);
+    let at = |id: &str| order.iter().position(|x| x == id).unwrap();
+    assert!(at("k") > at("C1") && at("k") > at("C2") && at(&third) < at("k"));
+    assert!(at("k") < at("P"));
+    // Where the line crosses the third bar, away from the Post-it (at 380 to 480).
+    let bar = get(&e, &third).clone();
+    assert!(bar.x < 330.0 && bar.x + bar.w > 330.0 && bar.y < 122.0 && bar.y + bar.h > 122.0);
+    click(&mut e, 330.0, 122.0);
+    assert_eq!(sel(&e), ["k"]);
+}
+
+#[test]
+fn a_connector_keeps_its_place_in_the_stack_when_its_route_changes() {
+    let mut e = joined((400.0, 300.0), Anchor::Left);
+    e.handle(Input::Arrange {
+        command: board_core::StackCommand::SendToBack,
+        t: 0.0,
+    });
+    let mut with_note = e.document().shapes.clone();
+    with_note.push(shape("P", "postIt", None, (900.0, 100.0, 100.0, 100.0)));
+    let mut e = editor_free(with_note);
+    guides_off(&mut e);
+    let before = ids(&e);
+    drag(&mut e, (480.0, 350.0), (480.0, 450.0));
+    assert_ne!(route_of(&e, "k"), Z);
+    assert_eq!(ids(&e), before);
+}
