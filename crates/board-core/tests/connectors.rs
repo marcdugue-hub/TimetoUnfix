@@ -804,3 +804,286 @@ fn a_free_end_over_a_deleted_element_keeps_its_connector() {
     assert_eq!(c.from.shape.as_ref().map(|s| s.0.as_str()), Some("A"));
     assert_eq!(point_of(&c.to), (600.0, 400.0));
 }
+
+// ------------------------------------------------------------------ copies and pages
+//
+// Spec `clipboard`, "A copied connector keeps the attachments it can"; spec `pages`, "A connector
+// belongs to the page of its elements".
+
+fn paste_at(e: &mut Editor, fragment: &board_core::Fragment, x: f64, y: f64) {
+    e.handle(Input::Paste {
+        fragment: fragment.clone(),
+        x,
+        y,
+        t: 0.0,
+    });
+}
+
+/// The ids that the document holds now and not in `before`, in paint order.
+fn added(e: &Editor, before: &[String]) -> Vec<String> {
+    ids(e)
+        .into_iter()
+        .filter(|id| !before.contains(id))
+        .collect()
+}
+
+/// The shape an end is attached to, or `None` for a free end.
+fn target(end: &board_core::End) -> Option<String> {
+    end.shape.as_ref().map(|s| s.0.clone())
+}
+
+/// The connector among `ids`.
+fn connector_among(e: &Editor, ids: &[String]) -> String {
+    ids.iter()
+        .find(|id| get(e, id).kind.as_str() == "connector")
+        .cloned()
+        .expect("a connector")
+}
+
+/// Selects A, B and k of `joined` by a rectangle.
+fn select_all_three(e: &mut Editor) {
+    drag(e, (90.0, 90.0), (570.0, 410.0));
+    assert_eq!(sel(e).len(), 3);
+}
+
+#[test]
+fn a_duplicate_of_two_joined_elements_and_their_connector_stays_joined() {
+    let mut e = joined((400.0, 300.0), Anchor::Left);
+    select_all_three(&mut e);
+    let before = ids(&e);
+    let original = get(&e, "k").clone();
+    key(&mut e, "d", accel());
+    let new = added(&e, &before);
+    assert_eq!(new.len(), 3);
+    let k = connector_among(&e, &new);
+    let c = connector_of(&e, &k);
+    let (from, to) = (target(&c.from).unwrap(), target(&c.to).unwrap());
+    assert!(new.contains(&from) && new.contains(&to));
+    assert_eq!(
+        (c.from.anchor, c.to.anchor),
+        (Some(Anchor::Right), Some(Anchor::Left))
+    );
+    let moved: Vec<(f64, f64)> = Z.iter().map(|p| (p.0 + 24.0, p.1 + 24.0)).collect();
+    assert_eq!(route_of(&e, &k), moved);
+    assert_eq!(get(&e, "k"), &original);
+}
+
+#[test]
+fn a_connector_duplicated_alone_has_free_ends() {
+    let mut e = joined((400.0, 300.0), Anchor::Left);
+    click(&mut e, 330.0, 250.0);
+    assert_eq!(sel(&e), ["k"]);
+    let before = ids(&e);
+    key(&mut e, "d", accel());
+    let new = added(&e, &before);
+    assert_eq!(new.len(), 1, "no rectangle added");
+    let c = connector_of(&e, &new[0]);
+    assert_eq!((target(&c.from), target(&c.to)), (None, None));
+    assert_eq!(point_of(&c.from), (284.0, 174.0));
+    assert_eq!(point_of(&c.to), (424.0, 374.0));
+}
+
+#[test]
+fn a_copy_of_a_connector_with_one_of_its_elements_keeps_that_end() {
+    let mut e = joined((400.0, 300.0), Anchor::Left);
+    click(&mut e, 180.0, 150.0);
+    shift_click(&mut e, 330.0, 250.0);
+    assert_eq!(sel(&e), ["A", "k"]);
+    let fragment = e.copy_fragment().expect("a copy");
+    let before = ids(&e);
+    paste_at(&mut e, &fragment, 1000.0, 1000.0);
+    let new = added(&e, &before);
+    assert_eq!(new.len(), 2);
+    let a = new
+        .iter()
+        .find(|id| get(&e, id).kind.as_str() == "shapeRect")
+        .unwrap();
+    let k = connector_among(&e, &new);
+    let c = connector_of(&e, &k);
+    assert_eq!(target(&c.from).as_deref(), Some(a.as_str()));
+    let dx = get(&e, a).x - 100.0;
+    let dy = get(&e, a).y - 100.0;
+    assert_eq!(point_of(&c.from), (260.0 + dx, 150.0 + dy));
+    assert_eq!(target(&c.to), None);
+    assert_eq!(point_of(&c.to), (400.0 + dx, 350.0 + dy));
+}
+
+#[test]
+fn copying_joined_shapes_copies_no_connector() {
+    let mut e = joined((400.0, 300.0), Anchor::Left);
+    click(&mut e, 180.0, 150.0);
+    shift_click(&mut e, 480.0, 350.0);
+    assert_eq!(sel(&e), ["A", "B"]);
+    let fragment = e.copy_fragment().expect("a copy");
+    let before = ids(&e);
+    paste_at(&mut e, &fragment, 1000.0, 1000.0);
+    let new = added(&e, &before);
+    assert_eq!(new.len(), 2);
+    assert!(
+        new.iter()
+            .all(|id| get(&e, id).kind.as_str() == "shapeRect")
+    );
+}
+
+#[test]
+fn a_copy_pasted_on_another_page_keeps_its_attachments() {
+    let mut e = paged_editor(
+        vec![
+            rect("A", 100.0, 100.0),
+            rect("B", 400.0, 300.0),
+            elbow("k", on("A", Anchor::Right), on("B", Anchor::Left)),
+        ],
+        vec![page("page-5", "Page 2", Vec::new())],
+        6,
+    );
+    guides_off(&mut e);
+    select_all_three(&mut e);
+    let fragment = e.copy_fragment().expect("a copy");
+    let first = e.document().shapes.clone();
+    switch(&mut e, "page-5");
+    paste_at(&mut e, &fragment, 600.0, 400.0);
+    let new = ids(&e);
+    assert_eq!(new.len(), 3);
+    assert!(new.iter().all(|id| !["A", "B", "k"].contains(&id.as_str())));
+    let k = connector_among(&e, &new);
+    let c = connector_of(&e, &k);
+    let (from, to) = (target(&c.from).unwrap(), target(&c.to).unwrap());
+    assert!(new.contains(&from) && new.contains(&to));
+    assert_eq!(e.document().page_invariants(), Ok(()));
+    switch(&mut e, "page-0");
+    assert_eq!(e.document().shapes, first);
+}
+
+#[test]
+fn a_cut_deletes_the_connectors_of_the_cut_shapes() {
+    let mut e = joined((400.0, 300.0), Anchor::Left);
+    click(&mut e, 180.0, 150.0);
+    let fragment = e.copy_fragment().expect("a copy");
+    let steps = e.undo_count();
+    // The cut of the page: the copy, then the deletion of the selection.
+    e.handle(Input::DeleteSelection { t: 0.0 });
+    assert_eq!(ids(&e), ["B"]);
+    assert_eq!(e.undo_count(), steps + 1);
+    let before = ids(&e);
+    paste_at(&mut e, &fragment, 1000.0, 1000.0);
+    let new = added(&e, &before);
+    assert_eq!(new.len(), 1);
+    assert_eq!(get(&e, &new[0]).kind.as_str(), "shapeRect");
+}
+
+#[test]
+fn an_alt_drag_of_joined_elements_keeps_them_joined() {
+    let mut e = joined((400.0, 300.0), Anchor::Left);
+    select_all_three(&mut e);
+    let originals: Vec<_> = ["A", "B", "k"]
+        .iter()
+        .map(|id| get(&e, id).clone())
+        .collect();
+    let before = ids(&e);
+    let steps = e.undo_count();
+    let alt = board_core::Mods {
+        alt: true,
+        ..board_core::Mods::default()
+    };
+    with_mods(&mut e, "down", 180.0, 150.0, alt);
+    for i in 1..=10 {
+        with_mods(&mut e, "move", 180.0 + 20.0 * f64::from(i), 150.0, alt);
+    }
+    with_mods(&mut e, "up", 380.0, 150.0, alt);
+    let new = added(&e, &before);
+    assert_eq!(new.len(), 3);
+    let k = connector_among(&e, &new);
+    let c = connector_of(&e, &k);
+    let (from, to) = (target(&c.from).unwrap(), target(&c.to).unwrap());
+    assert!(new.contains(&from) && new.contains(&to));
+    let now: Vec<_> = ["A", "B", "k"]
+        .iter()
+        .map(|id| get(&e, id).clone())
+        .collect();
+    assert_eq!(now, originals);
+    assert_eq!(e.undo_count(), steps + 1);
+    undo(&mut e);
+    assert_eq!(ids(&e), before);
+}
+
+#[test]
+fn an_end_that_names_no_copied_shape_is_pasted_free() {
+    let mut e = editor_free(Vec::new());
+    let mut k = elbow("c0", at(300.0, 300.0), at(500.0, 400.0));
+    if let Some(c) = k.connector.as_mut() {
+        c.to.shape = Some(board_core::ShapeId::new("c9"));
+        c.to.anchor = Some(Anchor::Left);
+    }
+    k.x = 300.0;
+    k.y = 300.0;
+    k.w = 200.0;
+    k.h = 100.0;
+    let fragment = board_core::Fragment {
+        shapes: vec![k],
+        groups: Vec::new(),
+    };
+    // The copy is centred on (600, 600): its box of 200 by 100 moves by (200, 250).
+    paste_at(&mut e, &fragment, 600.0, 600.0);
+    let new = ids(&e);
+    assert_eq!(new.len(), 1);
+    let c = connector_of(&e, &new[0]);
+    assert_eq!(target(&c.to), None);
+    assert_eq!(c.to.anchor, None);
+    assert_eq!(point_of(&c.to), (700.0, 650.0));
+    assert_eq!(point_of(&c.from), (500.0, 550.0));
+    assert_eq!(e.document().page_invariants(), Ok(()));
+}
+
+#[test]
+fn duplicating_a_page_keeps_the_connectors_attached_to_the_copies() {
+    let mut e = paged_editor(
+        vec![
+            rect("A", 100.0, 100.0),
+            rect("B", 400.0, 300.0),
+            elbow("k", on("A", Anchor::Right), on("B", Anchor::Left)),
+            elbow("f", at(300.0, 600.0), at(500.0, 700.0)),
+        ],
+        Vec::new(),
+        6,
+    );
+    let first = e.document().shapes.clone();
+    duplicate_page(&mut e, "page-0", None);
+    let copy = ids(&e);
+    assert_eq!(copy.len(), 4);
+    assert!(
+        copy.iter()
+            .all(|id| !["A", "B", "k", "f"].contains(&id.as_str()))
+    );
+    let k = &copy[2];
+    let c = connector_of(&e, k);
+    assert_eq!(target(&c.from).as_deref(), Some(copy[0].as_str()));
+    assert_eq!(target(&c.to).as_deref(), Some(copy[1].as_str()));
+    let f = connector_of(&e, &copy[3]);
+    assert_eq!(
+        (point_of(&f.from), point_of(&f.to)),
+        ((300.0, 600.0), (500.0, 700.0))
+    );
+    assert_eq!(e.document().page_invariants(), Ok(()));
+    switch(&mut e, "page-0");
+    assert_eq!(e.document().shapes, first);
+}
+
+#[test]
+fn undoing_a_page_duplicate_removes_its_connectors() {
+    let mut e = paged_editor(
+        vec![
+            rect("A", 100.0, 100.0),
+            rect("B", 400.0, 300.0),
+            elbow("k", on("A", Anchor::Right), on("B", Anchor::Left)),
+        ],
+        Vec::new(),
+        6,
+    );
+    let first = e.document().shapes.clone();
+    duplicate_page(&mut e, "page-0", None);
+    assert_eq!(e.document().pages.len(), 2);
+    undo(&mut e);
+    assert_eq!(e.document().pages.len(), 1);
+    assert_eq!(e.document().shapes, first);
+    assert_eq!(e.document().page_invariants(), Ok(()));
+}
