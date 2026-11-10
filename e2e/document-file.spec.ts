@@ -7,6 +7,7 @@ import {
 	badge,
 	bar,
 	base,
+	rect as box160,
 	boxOf,
 	buildTtufx,
 	buildTtufxV2,
@@ -18,6 +19,7 @@ import {
 	createShape,
 	currentPage,
 	drag,
+	drag as dragOf,
 	duplicateShortcut,
 	type ExportChoices,
 	editingId,
@@ -27,7 +29,9 @@ import {
 	formatOption,
 	freeText,
 	gridToggleOfExport,
+	readHistory as historyOf,
 	isMac,
+	connector as joint,
 	keyCanceled,
 	labelGaps,
 	lettersOf,
@@ -46,6 +50,7 @@ import {
 	openFileRefused,
 	openFileUnanswered,
 	openFillPalette,
+	openFile as openOf,
 	openPostItColorPalette,
 	openProperties,
 	outlineOf,
@@ -78,7 +83,9 @@ import {
 	renamePage,
 	reorderPage,
 	rotateTo,
+	readRoute as routeOf,
 	saveFile,
+	saveFile as saveOf,
 	scaleOption,
 	screenBox,
 	seed,
@@ -89,6 +96,8 @@ import {
 	setCamera,
 	setProperties,
 	sha256,
+	readShape as shapeOf,
+	readShapes as shapesOf,
 	star,
 	switchPage,
 	team,
@@ -97,6 +106,8 @@ import {
 	textBoxOf,
 	textColorOf,
 	textPoint,
+	buildTtufx as ttufxOf,
+	readTtufx as ttufxRead,
 	turf,
 	turnedCenterOf,
 	typeDescription,
@@ -3325,5 +3336,142 @@ test.describe('The style of a free shape travels in the file', () => {
 		await expect(body).toHaveAttribute('ry', '4')
 		const file = await saveFile(opened)
 		expect(readTtufx(file.bytes).document.shapes[0]).not.toHaveProperty('radius')
+	})
+})
+
+test.describe('A connector travels in the file', () => {
+	type EndRead = { x: number; y: number; shape?: string; anchor?: string }
+	type Joint = { from: EndRead; to: EndRead; route: string; points: [number, number][] }
+	const jointOf = async (page: Page, id: string) =>
+		((await shapeOf(page, id)) as unknown as { connector: Joint }).connector
+	const fileShapes = (doc: unknown) =>
+		(doc as { pages: { shapes: (Record<string, unknown> & { id: string })[] }[] }).pages[0]
+			?.shapes ?? []
+	const CLEAR = 'TimeToUnfix'
+
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	test('A connector survives a save and an open', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				box160('A', 100, 100),
+				box160('B', 400, 300),
+				joint('k', { shape: 'A', anchor: 'right' }, { shape: 'B', anchor: 'left' }),
+				joint('s', { x: 300, y: 600 }, { x: 500, y: 700 }, 'straight'),
+			],
+			settings: { nonOverlap: false, guides: false },
+		} as Document)
+		const before = await Promise.all(['k', 's'].map((id) => shapeOf(page, id)))
+		const saved = await saveOf(page)
+		const opened = await openOf(page, saved.bytes, saved.name)
+		expect(await Promise.all(['k', 's'].map((id) => shapeOf(opened, id)))).toEqual(before)
+		await dragOf(opened, { x: 480, y: 350 }, { x: 480, y: 450 })
+		expect((await jointOf(opened, 'k')).to).toMatchObject({ shape: 'B', x: 400, y: 450 })
+	})
+
+	test('A connector is written with its ends and its route', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				box160('shape-1', 100, 100),
+				joint('k', { shape: 'shape-1', anchor: 'right' }, { x: 500, y: 400 }),
+			],
+		})
+		const file = ttufxRead((await saveOf(page)).bytes)
+		const shapes = fileShapes(file.document)
+		const k = shapes.find((s) => s.id === 'k') as unknown as { kind: string; connector: Joint }
+		expect(k.kind).toBe('connector')
+		expect(k.connector.from).toEqual({ x: 260, y: 150, shape: 'shape-1', anchor: 'right' })
+		expect(k.connector.to).toEqual({ x: 500, y: 400 })
+		expect(k.connector.route).toBe('elbow')
+		expect(k.connector.points).toEqual([
+			[260, 150],
+			[500, 150],
+			[500, 400],
+		])
+		for (const s of shapes.filter((x) => x.id !== 'k')) expect(s.connector).toBeUndefined()
+	})
+
+	test('An attachment to a missing element opens as a free end', async ({ page }) => {
+		const k = joint('k', { shape: 'A', anchor: 'right' }, { x: 0, y: 0 })
+		k.connector.to = { x: 480, y: 300, shape: 'crew-9', anchor: 'left' }
+		const opened = await openOf(page, ttufxOf({ document: { shapes: [box160('A', 100, 100), k] } }))
+		expect((await jointOf(opened, 'k')).to).toEqual({ x: 480, y: 300 })
+		expect(await historyOf(opened)).toMatchObject({ undo: 0, redo: 0 })
+		expect(await opened.title()).toBe(CLEAR)
+	})
+
+	test('An attachment to a shape of another page opens as a free end', async ({ page }) => {
+		const k = joint('k', { shape: 'A', anchor: 'right' }, { x: 0, y: 0 })
+		k.connector.to = { x: 700, y: 600, shape: 'C', anchor: 'top' }
+		const opened = await openOf(
+			page,
+			buildTtufxV2([
+				{ id: 'page-0', name: 'Page 1', shapes: [box160('A', 100, 100), k] },
+				{ id: 'page-5', name: 'Page 2', shapes: [bar('C', undefined, 600, 600, 300, 44)] },
+			]),
+		)
+		expect((await jointOf(opened, 'k')).to).toEqual({ x: 700, y: 600 })
+	})
+
+	test('An attachment to a kind that cannot be attached opens as a free end', async ({ page }) => {
+		const face = { id: 'V', kind: 'avatar', x: 600, y: 100, w: 40, h: 40 }
+		const k = joint('k', { shape: 'A', anchor: 'right' }, { x: 0, y: 0 })
+		k.connector.to = { x: 600, y: 120, shape: 'V', anchor: 'left' }
+		const opened = await openOf(
+			page,
+			ttufxOf({ document: { shapes: [box160('A', 100, 100), face, k] } }),
+		)
+		expect((await jointOf(opened, 'k')).to).toEqual({ x: 600, y: 120 })
+		expect(await shapeOf(opened, 'V')).toEqual(face)
+	})
+
+	test('An unknown route opens as elbow', async ({ page }) => {
+		const k = joint('k', { shape: 'A', anchor: 'right' }, { shape: 'B', anchor: 'left' })
+		;(k.connector as unknown as { route: string }).route = 'curved'
+		const opened = await openOf(
+			page,
+			ttufxOf({ document: { shapes: [box160('A', 100, 100), box160('B', 400, 300), k] } }),
+		)
+		expect(await routeOf(opened, 'k')).toEqual([
+			{ x: 260, y: 150 },
+			{ x: 330, y: 150 },
+			{ x: 330, y: 350 },
+			{ x: 400, y: 350 },
+		])
+		const file = ttufxRead((await saveOf(opened)).bytes)
+		const saved = fileShapes(file.document).find((s) => s.id === 'k') as unknown as {
+			connector: Joint
+		}
+		expect(saved.connector.route).toBe('elbow')
+	})
+
+	test('The route of an opened connector is computed again', async ({ page }) => {
+		const k = joint('k', { shape: 'A', anchor: 'right' }, { shape: 'B', anchor: 'left' })
+		k.connector.points = [
+			[0, 0],
+			[10, 10],
+		]
+		const opened = await openOf(
+			page,
+			ttufxOf({ document: { shapes: [box160('A', 100, 100), box160('B', 400, 300), k] } }),
+		)
+		expect(await routeOf(opened, 'k')).toEqual([
+			{ x: 260, y: 150 },
+			{ x: 330, y: 150 },
+			{ x: 330, y: 350 },
+			{ x: 400, y: 350 },
+		])
+	})
+
+	test('A file without connectors is written as before', async ({ page }) => {
+		await page.clock.setFixedTime(new Date('2026-03-01T10:00:00Z'))
+		await seed(page, { shapes: [box160('A', 100, 100), postIt('P', 400, 100)] })
+		const first = await saveOf(page)
+		const second = await saveOf(page)
+		expect(Buffer.from(second.bytes).equals(Buffer.from(first.bytes))).toBe(true)
+		for (const s of fileShapes(ttufxRead(first.bytes).document)) expect(s.connector).toBeUndefined()
+		expect(await shapesOf(page)).toHaveLength(2)
 	})
 })

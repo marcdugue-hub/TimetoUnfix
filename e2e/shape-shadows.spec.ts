@@ -7,11 +7,13 @@ import {
 	avatar,
 	base,
 	baselineDocument,
+	rect as box160,
 	chooseFill,
 	click,
 	freeText,
 	images,
 	importImages,
+	connector as joint,
 	lettersOf,
 	make,
 	openEditor,
@@ -406,5 +408,26 @@ test.describe('Every element casts the same soft shadow', () => {
 		await expect(surface(page, 'R').locator('[data-part="body"]')).toHaveCount(1)
 		await expect(surface(page, 'R').locator('[data-part="label"]')).toHaveCount(0)
 		await expect(part(page, 'R', 'label')).toHaveCount(1)
+	})
+})
+
+test.describe('A connector casts no shadow', () => {
+	test('A connector has no shadow on the board', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, {
+			shapes: [
+				box160('A', 100, 100),
+				box160('B', 400, 300),
+				joint('k', { shape: 'A', anchor: 'right' }, { shape: 'B', anchor: 'left' }),
+			],
+		})
+		expect((await readDocument(page)).settings?.shadows).toBe(true)
+		for (const id of ['A', 'B']) {
+			await expect(
+				page.locator(`[data-shape-id="${id}"] [data-part="surface"][filter]`),
+			).toHaveCount(1)
+		}
+		await expect(page.locator('[data-shape-id="k"] [filter]')).toHaveCount(0)
+		await expect(page.locator('[data-shape-id="k"][filter]')).toHaveCount(0)
 	})
 })

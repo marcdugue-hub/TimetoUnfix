@@ -19,6 +19,7 @@ import {
 	duplicatePage,
 	editingId,
 	freeText,
+	connector as joint,
 	legendButton,
 	legendNode,
 	legends,
@@ -1030,5 +1031,31 @@ test.describe('The legend does not list the free shapes', () => {
 		await drag(page, { x: 700, y: 550 }, { x: 820, y: 650 })
 		expect((await readShapes(page)).some((s) => s.kind === 'shapeTriangle')).toBe(true)
 		expect((await readLegend(page, id)).rows.map((r) => r.name)).toEqual(['Value Stream Crew'])
+	})
+})
+
+test.describe('The legend does not list the connectors', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	test('A page of connectors gives an empty legend', async ({ page }) => {
+		await seed(page, { shapes: [joint('k', { x: 300, y: 300 }, { x: 500, y: 400 })] })
+		await pressLegend(page)
+		const read = await readLegend(page, (await theLegend(page)).id)
+		expect(read).toEqual({ header: 'Legend', empty: 'No symbol yet', rows: [] })
+	})
+
+	test('A connector adds no row beside a symbol', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				bar('C1', undefined, 100, 100, 200, 44),
+				bar('C2', undefined, 600, 100, 200, 44),
+				joint('k', { shape: 'C1', anchor: 'right' }, { shape: 'C2', anchor: 'left' }),
+			],
+		})
+		await pressLegend(page)
+		const read = await readLegend(page, (await theLegend(page)).id)
+		expect(read.rows.map((r) => r.name)).toEqual(['Value Stream Crew'])
 	})
 })
