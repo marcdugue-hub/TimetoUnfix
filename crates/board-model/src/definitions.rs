@@ -92,6 +92,16 @@ const ANNOTATION: Role = Role {
     footprint: false,
 };
 
+/// The role of the connector (connectors-model, design D1 and D2): neither contains nor is
+/// contained, hit on the line of its route, no part in the footprint of a Base.
+const LINE: Role = Role {
+    contains: false,
+    contained: false,
+    hit: HitArea::Line,
+    peer: false,
+    footprint: false,
+};
+
 /// The role of the Post-it: the only kind that neither contains nor is contained.
 const FREE: Role = Role {
     contains: false,
@@ -700,7 +710,7 @@ const fn base(
         unique: false,
         draw: None,
         tile_icon: None,
-        connectable: false,
+        connectable: true,
         image: None,
     }
 }
@@ -752,7 +762,7 @@ const fn forum(
         unique: false,
         draw: None,
         tile_icon: None,
-        connectable: false,
+        connectable: true,
         image: None,
     }
 }
@@ -803,7 +813,7 @@ const fn bar(
         unique: false,
         draw: None,
         tile_icon: None,
-        connectable: false,
+        connectable: true,
         image: None,
     }
 }
@@ -854,7 +864,7 @@ const fn vertical(
         unique: false,
         draw: None,
         tile_icon: None,
-        connectable: false,
+        connectable: true,
         image: None,
     }
 }
@@ -907,7 +917,7 @@ const fn turf(
         unique: false,
         draw: None,
         tile_icon: None,
-        connectable: false,
+        connectable: true,
         image: None,
     }
 }
@@ -1247,7 +1257,7 @@ const fn free_shape(
         unique: false,
         draw: Some(draw),
         tile_icon: Some(tile_icon),
-        connectable: false,
+        connectable: true,
         image: None,
     }
 }
@@ -1475,7 +1485,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         unique: false,
         draw: None,
         tile_icon: None,
-        connectable: false,
+        connectable: true,
         image: None,
     },
     // A person: a face on a disc, a member of a Base like a Crew, in front of the Crews. The four
@@ -1579,7 +1589,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         unique: false,
         draw: None,
         tile_icon: None,
-        connectable: false,
+        connectable: true,
         image: Some(ImageSpec {
             max_side: 400.0,
             cascade: 24.0,
@@ -1633,7 +1643,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         unique: false,
         draw: None,
         tile_icon: None,
-        connectable: false,
+        connectable: true,
         image: Some(ImageSpec {
             max_side: 200.0,
             cascade: 24.0,
@@ -1705,7 +1715,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         unique: false,
         draw: None,
         tile_icon: None,
-        connectable: false,
+        connectable: true,
         image: None,
     },
     // The legend (legend, design D1): a free shape of automatic size that lists the symbols of the
@@ -1818,7 +1828,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         unique: false,
         draw: None,
         tile_icon: None,
-        connectable: false,
+        connectable: true,
         image: None,
     },
     // The four free shapes (shapes-core, design D1): editor choices, not unFIX symbols. Shift
@@ -1877,6 +1887,52 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         Some(insets(0.5, 0.25, 0.0, 0.25)),
         "shape-triangle",
     ),
+    // The connector (connectors-model, design D1): a line between two ends, each free or attached
+    // at an anchor of a connectable shape. Not an unFIX symbol: the norm draws no arrows and no
+    // connectors, relations being read from position and overlap (V9,
+    // `unfix/02-lire-le-schema.md`); connectors are a free annotation layer outside the norm,
+    // chosen by the owner (issue #143), with no warning. A free element of the free stack, never
+    // contained, hit on its line, with no shadow, no turn, no resize, no text and no legend
+    // heading; hidden from the palette (a later change adds the gesture that draws one). Its box
+    // is the box of its route, so the row holds no size. Black, 2 document units wide, solid.
+    ShapeDef {
+        key: "connector",
+        name_key: "kind.connector",
+        family: Family::Connector,
+        in_palette: false,
+        legacy: false,
+        role: LINE,
+        primitive: Primitive::Connector,
+        layer: FREE_LAYER,
+        // No document written before the free stack holds a connector.
+        legacy_layer: 100,
+        default_size: Size { w: 0.0, h: 0.0 },
+        style: Style {
+            fill: None,
+            fill_source: FillSource::Kind,
+            stroke: "#000000",
+            stroke_width: 2.0,
+            dash: None,
+            linecap: None,
+            rim: None,
+            shadow: false,
+        },
+        icon: None,
+        text: None,
+        resize: None,
+        avatar: None,
+        marker: None,
+        rotatable: false,
+        letter: None,
+        numbered: false,
+        legend_heading: None,
+        layout: None,
+        unique: false,
+        draw: None,
+        tile_icon: None,
+        image: None,
+        connectable: false,
+    },
 ];
 
 /// The whole table as one value, for the page to load once at start.
