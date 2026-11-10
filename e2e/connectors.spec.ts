@@ -7,6 +7,7 @@ import {
 	click,
 	connector,
 	drag,
+	editingId,
 	freeText,
 	openEditor,
 	openFile,
@@ -21,6 +22,7 @@ import {
 	rotateTo,
 	seed,
 	selectedIds,
+	toScreen,
 	undo,
 } from './helpers'
 
@@ -812,5 +814,47 @@ test.describe('Every change of a connector is one undo step', () => {
 		expect(await order()).toEqual(['k', 'P'])
 		await redo(page)
 		expect(await order()).toEqual(['P', 'k'])
+	})
+})
+
+test.describe('A selected connector shows a handle on each end', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+		await seed(page, free([connector('k', { x: 300, y: 300 }, { x: 500, y: 400 })]))
+	})
+
+	test('A selected connector shows two end handles', async ({ page }) => {
+		await click(page, { x: 400, y: 300 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		const handles = page.locator('[data-part="end-handle"]')
+		await expect(handles).toHaveCount(2)
+		for (const [end, point] of [
+			['from', { x: 300, y: 300 }],
+			['to', { x: 500, y: 400 }],
+		] as const) {
+			const box = await page.locator(`[data-part="end-handle"][data-end="${end}"]`).boundingBox()
+			const at = await toScreen(page, point)
+			expect(box, end).not.toBeNull()
+			if (!box) continue
+			expect(Math.abs(box.x + box.width / 2 - at.x), end).toBeLessThan(1)
+			expect(Math.abs(box.y + box.height / 2 - at.y), end).toBeLessThan(1)
+		}
+		// No resize handle, no rotation handle and no box outline for a connector.
+		await expect(page.locator('[data-testid^="handle-"]')).toHaveCount(0)
+		await expect(page.getByTestId('rotate-handle')).toHaveCount(0)
+		const outline = page.getByTestId('selection-k')
+		await expect(outline.locator('rect, ellipse, polygon')).toHaveCount(0)
+		for (const d of await outline
+			.locator('path')
+			.evaluateAll((n) => n.map((p) => p.getAttribute('d'))))
+			expect(d ?? '').toBe('')
+	})
+
+	test('A connector opens no text', async ({ page }) => {
+		const at = await toScreen(page, { x: 400, y: 300 })
+		await page.mouse.dblclick(at.x, at.y)
+		await page.keyboard.press('Enter')
+		expect(await editingId(page)).toBeNull()
+		expect(await selectedIds(page)).toEqual(['k'])
 	})
 })
