@@ -4,7 +4,7 @@
 
 use board_model::{Anchor, Primitive, Route, ShapeId};
 
-use crate::geometry::{BoxSpec, Poly, Pt, polygon_bounds, pt};
+use crate::geometry::{Bounds, BoxSpec, Poly, Pt, polygon_bounds, pt};
 
 /// The horizontal or vertical direction an end of a route leaves or reaches its anchor along.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -22,6 +22,9 @@ pub struct EndGeom {
     pub point: Pt,
     pub dir: Option<Dir>,
     pub outline: Option<Poly>,
+    /// The exact outward unit vector of the anchor of an attached end, turned with its shape
+    /// (connector-style, design D3): what a curve leaves the anchor along.
+    pub normal: Option<Pt>,
 }
 
 /// The length of the first and the last segment of an elbow route at an attached end, in document
@@ -197,7 +200,130 @@ pub fn route(start: &EndGeom, end: &EndGeom, kind: Route) -> Vec<Pt> {
     match kind {
         Route::Straight => vec![start.point, end.point],
         Route::Elbow => elbow(start, end),
+        Route::Curve => curve(start, end),
     }
+}
+
+/// The pull of a curve, the distance of each control point from its end, is half of the distance
+/// between the two ends clamped between these two, in document units (connector-style, design D3).
+pub const CURVE_PULL_MIN: f64 = 20.0;
+pub const CURVE_PULL_MAX: f64 = 200.0;
+
+/// The number of equal steps of the parameter of the flattening of a curve that the hit test reads
+/// (design D3): far below the band of a line at every useful size.
+pub const CURVE_SEGMENTS: u32 = 64;
+
+/// The unit vector of `v`, or the zero vector when `v` has no length.
+fn unit(v: Pt) -> Pt {
+    let length = libm::hypot(v.x, v.y);
+    if length <= SAME {
+        pt(0.0, 0.0)
+    } else {
+        pt(v.x / length, v.y / length)
+    }
+}
+
+/// The curve route (connector-style, design D3): its start, its two control points and its end. The
+/// control point of an attached end lies at the pull along the exact outward direction of its
+/// anchor, the one of a free end along the direction towards the other end; both are the ends when
+/// the ends coincide.
+fn curve(start: &EndGeom, end: &EndGeom) -> Vec<Pt> {
+    let (p0, p3) = (start.point, end.point);
+    let distance = libm::hypot(p3.x - p0.x, p3.y - p0.y);
+    let pull = (distance / 2.0).clamp(CURVE_PULL_MIN, CURVE_PULL_MAX);
+    let d0 = start
+        .normal
+        .unwrap_or_else(|| unit(pt(p3.x - p0.x, p3.y - p0.y)));
+    let d3 = end
+        .normal
+        .unwrap_or_else(|| unit(pt(p0.x - p3.x, p0.y - p3.y)));
+    let (d0, d3) = if distance <= SAME {
+        (pt(0.0, 0.0), pt(0.0, 0.0))
+    } else {
+        (d0, d3)
+    };
+    vec![
+        p0,
+        pt(p0.x + pull * d0.x, p0.y + pull * d0.y),
+        pt(p3.x + pull * d3.x, p3.y + pull * d3.y),
+        p3,
+    ]
+}
+
+/// The cubic Bezier of the four points of a curve route at the parameter `t` in `[0, 1]` (design
+/// D3): what the label of a connector (`connector-label`) will be placed at, at one half.
+pub fn curve_point(points: &[[f64; 2]], t: f64) -> Pt {
+    let [p0, p1, p2, p3] = match points {
+        [a, b, c, d] => [*a, *b, *c, *d],
+        _ => {
+            let first = points.first().copied().unwrap_or([0.0, 0.0]);
+            return pt(first[0], first[1]);
+        }
+    };
+    let u = 1.0 - t;
+    let (a, b, c, d) = (u * u * u, 3.0 * u * u * t, 3.0 * u * t * t, t * t * t);
+    pt(
+        a * p0[0] + b * p1[0] + c * p2[0] + d * p3[0],
+        a * p0[1] + b * p1[1] + c * p2[1] + d * p3[1],
+    )
+}
+
+/// The points of the line a route draws (design D3): the points of an elbow or a straight route,
+/// and for a curve its flattening at `CURVE_SEGMENTS` equal steps of the parameter. What the hit
+/// test reads.
+pub fn line_points(kind: Route, points: &[[f64; 2]]) -> Vec<[f64; 2]> {
+    if kind != Route::Curve || points.len() != 4 {
+        return points.to_vec();
+    }
+    (0..=CURVE_SEGMENTS)
+        .map(|i| {
+            let p = curve_point(points, f64::from(i) / f64::from(CURVE_SEGMENTS));
+            [p.x, p.y]
+        })
+        .collect()
+}
+
+/// The box of the line a route draws (design D3): the box of its points, and for a curve the exact
+/// box of the curve, from its ends and the extremes of each coordinate inside the curve, not the
+/// box of its control points.
+pub fn route_bounds(kind: Route, points: &[Pt]) -> Bounds {
+    let [p0, p1, p2, p3] = match (kind, points) {
+        (Route::Curve, [a, b, c, d]) => [*a, *b, *c, *d],
+        _ => return polygon_bounds(points),
+    };
+    let mut extremes = vec![p0, p3];
+    let c = [[p0.x, p1.x, p2.x, p3.x], [p0.y, p1.y, p2.y, p3.y]];
+    for v in c {
+        for t in extreme_parameters(v) {
+            let control = [[p0.x, p0.y], [p1.x, p1.y], [p2.x, p2.y], [p3.x, p3.y]];
+            extremes.push(curve_point(&control, t));
+        }
+    }
+    polygon_bounds(&extremes)
+}
+
+/// The parameters in `(0, 1)` where one coordinate of a cubic Bezier of the values `v` has a zero
+/// derivative: the roots of the quadratic `a t^2 + b t + c`.
+fn extreme_parameters(v: [f64; 4]) -> Vec<f64> {
+    let a = -v[0] + 3.0 * v[1] - 3.0 * v[2] + v[3];
+    let b = 2.0 * (v[0] - 2.0 * v[1] + v[2]);
+    let c = v[1] - v[0];
+    let roots = if a.abs() <= SAME {
+        if b.abs() <= SAME {
+            Vec::new()
+        } else {
+            vec![-c / b]
+        }
+    } else {
+        let disc = b * b - 4.0 * a * c;
+        if disc < 0.0 {
+            Vec::new()
+        } else {
+            let root = libm::sqrt(disc);
+            vec![(-b + root) / (2.0 * a), (-b - root) / (2.0 * a)]
+        }
+    };
+    roots.into_iter().filter(|t| *t > 0.0 && *t < 1.0).collect()
 }
 
 /// The end of the stub of an end: for an attached end, `STUB` beyond the side of the axis-aligned
@@ -477,6 +603,7 @@ mod tests {
             point: anchor_point(Primitive::Rect, b, anchor),
             dir: Some(anchor_direction(b.rotation, anchor)),
             outline: Some(rect_polygon(b)),
+            normal: None,
         }
     }
 
@@ -485,6 +612,7 @@ mod tests {
             point: pt(x, y),
             dir: None,
             outline: None,
+            normal: None,
         }
     }
 

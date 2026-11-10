@@ -1,0 +1,258 @@
+//! Spec `connectors` (change `connector-style`): the requirements "The connector style bar applies
+//! to every connector of the selection" and "Every connector style choice is one undo step", core
+//! side (design D4): one command for every choice of the bar, applied to every selected connector
+//! as one history entry, a value equal to the default removing the field.
+
+mod common;
+
+use board_core::{
+    Anchor, ConnectorStyleChange, Document, Editor, Head, Input, Route, Settings, Shape,
+};
+use board_model::Dash;
+use common::*;
+
+/// A connector `id` with two free ends, from (100, y) to (300, y): a horizontal line.
+fn line(id: &str, y: f64) -> Shape {
+    elbow(id, at(100.0, y), at(300.0, y))
+}
+
+/// Sends one choice of the connector style bar.
+fn style(e: &mut Editor, change: ConnectorStyleChange) {
+    e.handle(Input::SetConnectorStyle { change, t: 0.0 });
+}
+
+fn stroke(value: &str) -> ConnectorStyleChange {
+    ConnectorStyleChange::Stroke(Some(value.to_owned()))
+}
+
+/// The connector style bar applies to every connector of the selection › A line color applies to
+/// every selected connector.
+#[test]
+fn a_line_color_applies_to_every_selected_connector() {
+    let mut e = editor_free(vec![line("a", 100.0), line("b", 200.0), line("c", 300.0)]);
+    click(&mut e, 200.0, 100.0);
+    shift_click(&mut e, 200.0, 200.0);
+    shift_click(&mut e, 200.0, 300.0);
+    assert_eq!(sel(&e), ["a", "b", "c"]);
+    let steps = e.undo_count();
+    style(&mut e, stroke("#bf3a39"));
+    for id in ["a", "b", "c"] {
+        assert_eq!(get(&e, id).stroke.as_deref(), Some("#bf3a39"), "{id}");
+    }
+    assert_eq!(sel(&e), ["a", "b", "c"], "the selection is kept");
+    assert_eq!(e.undo_count(), steps + 1, "one step for the three");
+}
+
+/// The connector style bar applies to every connector of the selection: a connector and a shape
+/// that is not a connector take nothing (the bar is not shown for them; the core refuses it too).
+#[test]
+fn a_mixed_selection_changes_nothing() {
+    let mut e = editor_free(vec![line("a", 100.0), rect("R", 100.0, 400.0)]);
+    click(&mut e, 200.0, 100.0);
+    shift_click(&mut e, 180.0, 450.0);
+    assert_eq!(sel(&e), ["a", "R"]);
+    let steps = e.undo_count();
+    style(&mut e, stroke("#bf3a39"));
+    style(&mut e, ConnectorStyleChange::EndHead(Head::Circle));
+    style(&mut e, ConnectorStyleChange::Route(Route::Curve));
+    assert_eq!(get(&e, "a").stroke, None);
+    assert_eq!(get(&e, "R").stroke, None);
+    let c = connector_of(&e, "a");
+    assert_eq!((c.end_head, c.route), (None, Route::Elbow));
+    assert_eq!(e.undo_count(), steps);
+}
+
+/// The connector style bar applies to every connector of the selection: a choice that gives a
+/// field the default of the connector removes the field (Black, solid, no start head, the open
+/// arrow at the end).
+#[test]
+fn the_default_value_removes_the_field() {
+    let plain = line("a", 100.0);
+    let mut styled = plain.clone();
+    styled.stroke = Some("#0470a5".to_owned());
+    styled.dash = Some(Dash::Dashed);
+    if let Some(c) = styled.connector.as_mut() {
+        c.start_head = Some(Head::Circle);
+        c.end_head = Some(Head::None);
+    }
+    let mut e = editor_free(vec![styled]);
+    let settled = editor_free(vec![plain]);
+    click(&mut e, 200.0, 100.0);
+    style(&mut e, stroke("#000000"));
+    assert_eq!(get(&e, "a").stroke, None, "Black is the default line color");
+    style(&mut e, ConnectorStyleChange::Dash(Dash::Solid));
+    assert_eq!(get(&e, "a").dash, None, "solid is the default dash");
+    style(&mut e, ConnectorStyleChange::StartHead(Head::None));
+    assert_eq!(connector_of(&e, "a").start_head, None, "none at the start");
+    style(&mut e, ConnectorStyleChange::EndHead(Head::Arrow));
+    assert_eq!(
+        connector_of(&e, "a").end_head,
+        None,
+        "the open arrow at the end"
+    );
+    assert_eq!(*get(&e, "a"), *get(&settled, "a"));
+}
+
+/// Each end of a connector takes an arrowhead › None leaves the end bare: the bare end is written,
+/// since it is not the default of the end.
+#[test]
+fn none_at_the_end_is_written() {
+    let mut e = editor_free(vec![line("a", 100.0)]);
+    click(&mut e, 200.0, 100.0);
+    style(&mut e, ConnectorStyleChange::EndHead(Head::None));
+    assert_eq!(connector_of(&e, "a").end_head, Some(Head::None));
+    style(&mut e, ConnectorStyleChange::StartHead(Head::Triangle));
+    assert_eq!(connector_of(&e, "a").start_head, Some(Head::Triangle));
+    assert_eq!(
+        connector_of(&e, "a").end_head,
+        Some(Head::None),
+        "the other end"
+    );
+}
+
+/// The connector style bar applies to every connector of the selection › Choosing the head every
+/// connector holds adds no step.
+#[test]
+fn choosing_the_head_every_connector_holds_adds_no_step() {
+    let diamond = |id: &str, y: f64| {
+        let mut s = line(id, y);
+        if let Some(c) = s.connector.as_mut() {
+            c.end_head = Some(Head::Diamond);
+        }
+        s
+    };
+    let mut e = editor_free(vec![diamond("a", 100.0), diamond("b", 200.0)]);
+    click(&mut e, 200.0, 100.0);
+    shift_click(&mut e, 200.0, 200.0);
+    let steps = e.undo_count();
+    style(&mut e, ConnectorStyleChange::EndHead(Head::Diamond));
+    style(&mut e, ConnectorStyleChange::Route(Route::Elbow));
+    style(&mut e, stroke("#000000"));
+    assert_eq!(
+        e.undo_count(),
+        steps,
+        "no step for the values every connector holds"
+    );
+}
+
+/// The connector style bar applies to every connector of the selection › One undo gives every
+/// connector its own style back.
+#[test]
+fn one_undo_gives_every_connector_its_own_style_back() {
+    let mut red = line("a", 100.0);
+    red.stroke = Some("#bf3a39".to_owned());
+    let mut blue = line("b", 200.0);
+    blue.stroke = Some("#0470a5".to_owned());
+    let mut e = editor_free(vec![red, blue]);
+    click(&mut e, 200.0, 100.0);
+    shift_click(&mut e, 200.0, 200.0);
+    let steps = e.undo_count();
+    style(&mut e, stroke("#227901"));
+    assert_eq!(e.undo_count(), steps + 1);
+    undo(&mut e);
+    assert_eq!(get(&e, "a").stroke.as_deref(), Some("#bf3a39"));
+    assert_eq!(get(&e, "b").stroke.as_deref(), Some("#0470a5"));
+    redo(&mut e);
+    assert_eq!(get(&e, "a").stroke.as_deref(), Some("#227901"));
+    assert_eq!(get(&e, "b").stroke.as_deref(), Some("#227901"));
+}
+
+/// The connector style bar applies to every connector of the selection › A selected group of
+/// connectors takes the style.
+#[test]
+fn a_selected_group_of_connectors_takes_the_style() {
+    let shapes = [line("a", 100.0), line("b", 200.0)]
+        .into_iter()
+        .map(|mut s| {
+            s.group = Some(board_core::GroupId::new("g"));
+            s
+        })
+        .collect();
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes,
+        groups: vec![board_core::Group {
+            id: board_core::GroupId::new("g"),
+            parent: None,
+        }],
+        settings: Settings {
+            non_overlap: false,
+            ..Settings::default()
+        },
+        ..Document::default()
+    });
+    click(&mut e, 200.0, 100.0);
+    let mut s = sel(&e);
+    s.sort();
+    assert_eq!(s, ["a", "b"], "the click selects the group");
+    style(&mut e, ConnectorStyleChange::Route(Route::Curve));
+    assert_eq!(connector_of(&e, "a").route, Route::Curve);
+    assert_eq!(connector_of(&e, "b").route, Route::Curve);
+    let mut s = sel(&e);
+    s.sort();
+    assert_eq!(s, ["a", "b"], "the group is still selected");
+}
+
+/// Every connector style choice is one undo step › Choosing a path is one undo step: the route is
+/// computed again in the same entry, its points and its box.
+#[test]
+fn choosing_a_path_routes_the_connector_again() {
+    let mut e = editor_free(vec![
+        rect("A", 100.0, 100.0),
+        rect("B", 380.0, 260.0),
+        elbow("k", on("A", Anchor::Right), on("B", Anchor::Left)),
+    ]);
+    let elbow_points = [
+        (260.0, 150.0),
+        (320.0, 150.0),
+        (320.0, 310.0),
+        (380.0, 310.0),
+    ];
+    let curve_points = [
+        (260.0, 150.0),
+        (360.0, 150.0),
+        (280.0, 310.0),
+        (380.0, 310.0),
+    ];
+    assert_eq!(route_of(&e, "k"), elbow_points);
+    click(&mut e, 290.0, 150.0);
+    assert_eq!(sel(&e), ["k"]);
+    let steps = e.undo_count();
+    style(&mut e, ConnectorStyleChange::Route(Route::Curve));
+    assert_eq!(e.undo_count(), steps + 1);
+    assert_eq!(connector_of(&e, "k").route, Route::Curve);
+    assert_eq!(route_of(&e, "k"), curve_points);
+    let c = connector_of(&e, "k");
+    assert!(
+        c.from.shape.is_some() && c.to.shape.is_some(),
+        "still attached"
+    );
+    undo(&mut e);
+    assert_eq!(connector_of(&e, "k").route, Route::Elbow);
+    assert_eq!(route_of(&e, "k"), elbow_points);
+    redo(&mut e);
+    assert_eq!(connector_of(&e, "k").route, Route::Curve);
+    assert_eq!(route_of(&e, "k"), curve_points);
+    let s = get(&e, "k");
+    assert!(s.x >= 260.0 && s.x + s.w <= 380.0, "the box of the curve");
+}
+
+/// The connector style bar applies to every connector of the selection: no choice while a gesture
+/// runs (the bar is hidden then; the core refuses it too).
+#[test]
+fn nothing_happens_during_a_gesture() {
+    let mut e = editor_free(vec![line("a", 100.0)]);
+    guides_off(&mut e);
+    click(&mut e, 200.0, 100.0);
+    let steps = e.undo_count();
+    down(&mut e, 200.0, 100.0);
+    mv(&mut e, 220.0, 140.0);
+    mv(&mut e, 240.0, 180.0);
+    style(&mut e, stroke("#bf3a39"));
+    style(&mut e, ConnectorStyleChange::Route(Route::Straight));
+    assert_eq!(get(&e, "a").stroke, None);
+    assert_eq!(connector_of(&e, "a").route, Route::Elbow);
+    up(&mut e, 240.0, 180.0);
+    assert_eq!(e.undo_count(), steps + 1, "the drag only");
+    assert_eq!(get(&e, "a").stroke, None);
+}

@@ -695,6 +695,7 @@ impl Editor {
             Input::SetShapeStyle {
                 change, preview, ..
             } => self.set_shape_style(change, preview),
+            Input::SetConnectorStyle { change, .. } => self.set_connector_style(change),
             Input::Paste { fragment, x, y, .. } => {
                 if matches!(self.gesture, Gesture::Idle) {
                     self.paste_fragment(&fragment, pt(x, y));
@@ -948,6 +949,7 @@ impl Editor {
                     | Gesture::ResizingTextBox(_)
                     | Gesture::Rotating(_)
             ),
+            connecting: matches!(self.gesture, Gesture::Connecting(_)),
             brush: self.brush_view(),
             measure,
             composition,
@@ -995,7 +997,8 @@ impl Editor {
                     });
                     let band = (LINE_BAND / self.camera.zoom).max(width / 2.0);
                     s.connector.as_ref().is_some_and(|c| {
-                        crate::connectors::distance_to_polyline(p, &c.points) <= band
+                        let line = crate::connectors::line_points(c.route, &c.points);
+                        crate::connectors::distance_to_polyline(p, &line) <= band
                     })
                 }
                 HitArea::Surface => {
@@ -1911,6 +1914,9 @@ mod shape_style;
 
 #[path = "editor_connect.rs"]
 mod connect;
+
+#[path = "editor_connector_style.rs"]
+mod connector_style;
 
 #[path = "editor_connectors.rs"]
 pub(crate) mod connectors_edit;

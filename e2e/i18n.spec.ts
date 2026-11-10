@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import type { Document } from '../src/core-pkg/board'
+import type { Document, Shape } from '../src/core-pkg/board'
 import { dictionaries, type Key } from '../src/i18n'
 import {
 	addCard,
@@ -2569,6 +2569,90 @@ test.describe('The shape style bar is named in both languages', () => {
 				await page.getByTestId(trigger).click()
 				const entries = page.getByTestId(palette).locator('button')
 				await expect(entries).toHaveCount(3)
+				for (const [i, name] of names.entries()) {
+					await expect(entries.nth(i)).toHaveAttribute('aria-label', name)
+					await entries.nth(i).hover()
+					await expect(page.getByRole('tooltip')).toHaveText(name)
+				}
+				await page.keyboard.press('Escape')
+			}
+		})
+	})
+})
+
+test.describe('The connector style bar is named in both languages', () => {
+	/** A connector with two free ends from (300, 300) to (500, 300). */
+	const line = {
+		id: 'k',
+		kind: 'connector',
+		x: 300,
+		y: 300,
+		w: 200,
+		h: 0,
+		connector: { from: { x: 300, y: 300 }, to: { x: 500, y: 300 }, route: 'elbow', points: [] },
+	} as unknown as Shape
+
+	/** The accessible names of the controls of the connector style bar, in order. */
+	async function styleNames(page: Page): Promise<(string | null)[]> {
+		return page
+			.getByTestId('connector-style-toolbar')
+			.locator('button, input')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label')))
+	}
+
+	test('The connector style bar follows the language', async ({ page }) => {
+		await installHostCommands(page)
+		await openEditor(page)
+		await seed(page, { shapes: [line] })
+		await click(page, { x: 400, y: 300 })
+		await expect(page.getByTestId('connector-style-toolbar')).toHaveAttribute(
+			'aria-label',
+			'Connector style',
+		)
+		expect(await styleNames(page)).toEqual([
+			'Line color',
+			'Line style',
+			'Start arrowhead',
+			'End arrowhead',
+			'Path',
+		])
+		await sendLanguageCommand(page, 'fr')
+		await expect(page.getByTestId('connector-stroke')).toHaveAttribute(
+			'aria-label',
+			'Couleur du trait',
+		)
+		expect(await styleNames(page)).toEqual([
+			'Couleur du trait',
+			'Style de trait',
+			'Pointe de départ',
+			"Pointe d'arrivée",
+			'Tracé',
+		])
+		await expect(page.getByTestId('connector-style-toolbar')).toHaveAttribute(
+			'aria-label',
+			'Style du connecteur',
+		)
+		expect(await selectedIds(page)).toEqual(['k'])
+	})
+
+	test.describe('with a French locale', () => {
+		test.use({ locale: 'fr-FR' })
+
+		test('The heads and the paths are named in both languages', async ({ page }) => {
+			await openEditorInFrench(page)
+			await seed(page, { shapes: [line] })
+			await click(page, { x: 400, y: 300 })
+			for (const [trigger, palette, names] of [
+				[
+					'connector-end-head',
+					'head-palette',
+					['Aucune', 'Flèche ouverte', 'Triangle plein', 'Rond plein', 'Losange plein'],
+				],
+				['connector-route', 'route-palette', ['Angle droit', 'Ligne droite', 'Courbe']],
+			] as const) {
+				await page.getByTestId(trigger).click()
+				const entries = page.getByTestId(palette).locator('button')
+				await expect(entries).toHaveCount(names.length)
 				for (const [i, name] of names.entries()) {
 					await expect(entries.nth(i)).toHaveAttribute('aria-label', name)
 					await entries.nth(i).hover()

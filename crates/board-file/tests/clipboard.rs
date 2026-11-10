@@ -383,6 +383,8 @@ fn a_copied_connector_names_its_ends_by_local_ids() {
         to: end(500.0, 400.0, Some("c9")),
         route: Route::Elbow,
         points: vec![[260.0, 150.0], [500.0, 150.0], [500.0, 400.0]],
+        start_head: None,
+        end_head: None,
     });
     let fragment = Fragment {
         shapes: vec![shape("c0", "shapeRect", None, 100.0, 100.0), k],

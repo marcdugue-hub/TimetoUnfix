@@ -1,0 +1,84 @@
+//! The connector style bar, core side (spec `connectors`, change `connector-style`, design D4): one
+//! command for every choice of the bar, applied to every selected connector in one history entry.
+//! A shape is a connector because its definition says it is hit on its line (its role), never
+//! because of its key; a value equal to the default of the connector removes the field, so that
+//! the document holds only what differs from the defaults (Black, solid, no head at the start, the
+//! open arrow at the end, the elbow route).
+
+use board_model::{Connector, Dash, Head, Shape, definition};
+
+use super::connectors_edit::{is_line, settled};
+use super::{Editor, Gesture};
+use crate::history::{Entry, Op};
+use crate::input::ConnectorStyleChange;
+
+impl Editor {
+    /// Applies one choice of the connector style bar to every selected connector, as one history
+    /// entry. Nothing when the selection is empty, holds a shape that is not a connector, a gesture
+    /// runs, or no connector changes. A path routes each connector again at once,
+    /// so that the entry holds its new points and its box.
+    pub(super) fn set_connector_style(&mut self, change: ConnectorStyleChange) {
+        if !matches!(self.gesture, Gesture::Idle) || self.selection.is_empty() {
+            return;
+        }
+        let mut targets = Vec::new();
+        for id in &self.selection {
+            match self.doc.find(id) {
+                Some(shape) if is_line(shape) && shape.connector.is_some() => {
+                    targets.push(shape.clone());
+                }
+                _ => return,
+            }
+        }
+        let mut ops = Vec::new();
+        for before in targets {
+            let mut after = before.clone();
+            apply(&mut after, &change);
+            if matches!(change, ConnectorStyleChange::Route(_))
+                && let Some(next) = settled(&self.doc.shapes, &after)
+            {
+                after = next;
+            }
+            if after == before {
+                continue;
+            }
+            if let Some(slot) = self.doc.find_mut(&after.id) {
+                *slot = after.clone();
+            }
+            self.dirty.insert(after.id.clone());
+            ops.push(Op::Modify { before, after });
+        }
+        if !ops.is_empty() {
+            self.history.record(Entry { ops });
+        }
+    }
+}
+
+/// `value`, or none when it is the default.
+fn unless_default<T: PartialEq>(value: T, default: T) -> Option<T> {
+    (value != default).then_some(value)
+}
+
+/// One choice applied to one connector, a value equal to the default removing the field.
+fn apply(shape: &mut Shape, change: &ConnectorStyleChange) {
+    let stroke = definition(&shape.kind).map_or("#000000", |d| d.style.stroke);
+    match change {
+        ConnectorStyleChange::Stroke(value) => {
+            shape.stroke = value.clone().filter(|s| !s.is_empty() && s != stroke);
+        }
+        ConnectorStyleChange::Dash(dash) => shape.dash = unless_default(*dash, Dash::Solid),
+        ConnectorStyleChange::StartHead(head) => {
+            with(shape, |c| c.start_head = unless_default(*head, Head::None));
+        }
+        ConnectorStyleChange::EndHead(head) => {
+            with(shape, |c| c.end_head = unless_default(*head, Head::Arrow));
+        }
+        ConnectorStyleChange::Route(route) => with(shape, |c| c.route = *route),
+    }
+}
+
+fn with(shape: &mut Shape, f: impl FnOnce(&mut Connector)) {
+    if let Some(c) = shape.connector.as_mut() {
+        f(c);
+    }
+}

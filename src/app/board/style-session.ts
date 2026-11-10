@@ -6,7 +6,8 @@
  * Pure: it reads the fields of the shapes and the defaults of their definitions, never a key.
  */
 
-import type { Shape, ShapeDef } from '../../core-pkg/board'
+import type { Route, Shape, ShapeDef } from '../../core-pkg/board'
+import { DEFAULT_HEADS, type HeadKind } from './arrowheads'
 import type { StrokeStyle } from './strokes'
 
 /** A value every selected shape shares, or `mixed` when they differ. */
@@ -57,5 +58,44 @@ export function shapeStyleValues(
 		strokeShown: first?.stroke ?? '#000000',
 		fillShown: first?.fill ?? '#ffffff',
 		radius: resolved.find((r) => r.radius !== undefined)?.radius,
+	}
+}
+
+/**
+ * The values the connector style bar marks for the selected connectors (connector-style, design D7
+ * and D8): each shared by every selected connector or `mixed`, the default when a connector holds
+ * none (Black, solid, no head at the start, the open arrow at the end, the elbow route), and the
+ * colour of the first selected connector, which the line color button shows.
+ */
+export interface ConnectorStyleValues {
+	stroke: Shared<string>
+	dash: Shared<StrokeStyle>
+	startHead: Shared<HeadKind>
+	endHead: Shared<HeadKind>
+	route: Shared<Route>
+	strokeShown: string
+}
+
+export function connectorStyleValues(
+	shapes: readonly Shape[],
+	definitions: readonly ShapeDef[],
+): ConnectorStyleValues {
+	const resolved = shapes.map((s) => {
+		const def = definitions.find((d) => d.key === s.kind)
+		return {
+			stroke: s.stroke ?? def?.style.stroke ?? '#000000',
+			dash: s.dash ?? 'solid',
+			startHead: s.connector?.startHead ?? DEFAULT_HEADS.start,
+			endHead: s.connector?.endHead ?? DEFAULT_HEADS.end,
+			route: s.connector?.route ?? 'elbow',
+		}
+	})
+	return {
+		stroke: shared(resolved.map((r) => r.stroke)),
+		dash: shared(resolved.map((r) => r.dash)),
+		startHead: shared<HeadKind>(resolved.map((r) => r.startHead)),
+		endHead: shared<HeadKind>(resolved.map((r) => r.endHead)),
+		route: shared<Route>(resolved.map((r) => r.route)),
+		strokeShown: resolved[0]?.stroke ?? '#000000',
 	}
 }

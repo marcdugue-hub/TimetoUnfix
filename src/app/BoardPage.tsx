@@ -19,6 +19,7 @@ import {
 	type BaseSession,
 	BoardGateway,
 	type CompositionSession,
+	type ConnectorStyleSession,
 	type EditSession,
 	type ShapeSession,
 	type ShapeStyleSession,
@@ -30,6 +31,7 @@ import { type ImageRefusal, refusalKey, refusalLine } from './board/image'
 import { modalDialogOpen } from './board/modal-dialog'
 import { stackMenuItems } from './board/stack-menu'
 import { CompositionPalette } from './CompositionPalette'
+import { ConnectorStyleToolbar } from './ConnectorStyleToolbar'
 import { CardsDialog } from './cards/CardsDialog'
 import { exposeE2E, isE2E, isStarterRequested } from './e2e-hook'
 import type { Choices } from './export/choices'
@@ -87,6 +89,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	const [textToolbar, setTextToolbar] = useState<TextSession | null>(null)
 	const [composition, setComposition] = useState<CompositionSession | null>(null)
 	const [shapeStyle, setShapeStyle] = useState<ShapeStyleSession | null>(null)
+	const [connectorStyle, setConnectorStyle] = useState<ConnectorStyleSession | null>(null)
 	// The zoom of the camera, published by the gateway: the controls keep no copy of the camera.
 	const [zoom, setZoom] = useState(1)
 	// The pages of the document and the current one, published by the gateway (change `pages-ui`).
@@ -321,6 +324,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				setTextToolbar(s.text)
 				setComposition(s.composition)
 				setShapeStyle(s.shapeStyle)
+				setConnectorStyle(s.connectorStyle)
 				setZoom(s.zoom)
 				setLanguage(s.language)
 				setPages(s.pages)
@@ -485,6 +489,23 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						onFont={(font) => gateway.current?.setFont(font)}
 						onTextColor={(color) => gateway.current?.setTextColor(color)}
 						onResetTextBox={() => gateway.current?.resetTextBox()}
+					/>
+				)}
+				{connectorStyle && (
+					// After the composition palette, so that the bar is placed once that palette is.
+					<ConnectorStyleToolbar
+						key={connectorStyle.ids.join(',')}
+						session={connectorStyle}
+						t={t}
+						onStroke={(value) => gateway.current?.setConnectorStyle({ field: 'stroke', value })}
+						onDash={(value) => gateway.current?.setConnectorStyle({ field: 'dash', value })}
+						onHead={(end, value) =>
+							gateway.current?.setConnectorStyle({
+								field: end === 'start' ? 'startHead' : 'endHead',
+								value,
+							})
+						}
+						onRoute={(value) => gateway.current?.setConnectorStyle({ field: 'route', value })}
 					/>
 				)}
 				{base && (

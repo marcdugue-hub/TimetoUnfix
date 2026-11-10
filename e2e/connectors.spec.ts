@@ -16,20 +16,25 @@ import {
 	editingId,
 	exportAs,
 	freeText,
+	type HeadWord,
 	openEditor,
 	openFile,
 	paged,
+	pointSet,
 	postIt,
 	readConnectionHandles,
 	readGuides,
+	readHead,
 	readHistory,
 	readRoute,
 	readShape,
 	readShapes,
+	readTtufx,
 	rect,
 	redo,
 	release,
 	rotateTo,
+	saveFile,
 	seed,
 	selectAllShortcut,
 	selectedIds,
@@ -182,6 +187,11 @@ test.describe('A connector is drawn black, 2 wide and solid by default', () => {
 		expect(await path.getAttribute('marker-end')).toBeNull()
 		// The line passes through the points of the route, from the box of the route.
 		await expect(path).toHaveAttribute('d', 'M 0 0 L 200 0 L 200 100')
+		// The default heads (spec changed by `connector-style`, design D9): no head at the start, an
+		// open arrow at the end.
+		await expect(page.locator('[data-shape-id="k"] [data-part="head-end"]')).toHaveCount(1)
+		expect(await readHead(page, 'k', 'start')).toBeNull()
+		expect(await readHead(page, 'k', 'end')).toMatchObject({ kind: 'arrow', fill: 'none' })
 	})
 
 	test('A style read from a file is drawn on a connector', async ({ page }) => {
@@ -197,6 +207,132 @@ test.describe('A connector is drawn black, 2 wide and solid by default', () => {
 		await expect(path).toHaveAttribute('stroke', '#bf3a39')
 		await expect(path).toHaveAttribute('stroke-width', '4')
 		await expect(path).toHaveAttribute('stroke-dasharray', '40 24')
+	})
+
+	test('A connector saved before the heads gets an open arrow at its end', async ({ page }) => {
+		await openEditor(page)
+		const k = connector('k', { x: 300, y: 300 }, { x: 500, y: 400 })
+		const opened = await openFile(page, buildTtufx({ document: { shapes: [k] } }))
+		await expect(opened.locator('[data-shape-id="k"] [data-part="head-end"]')).toHaveCount(1)
+		expect(await readHead(opened, 'k', 'start')).toBeNull()
+		expect((await readHead(opened, 'k', 'end'))?.kind).toBe('arrow')
+		expect(await opened.title()).toBe('TimeToUnfix')
+		expect(await readHistory(opened)).toMatchObject({ undo: 0, redo: 0 })
+		const saved = readTtufx((await saveFile(opened)).bytes)
+		const shapes = (saved.document as unknown as { shapes: Record<string, unknown>[] }).shapes
+		const written = shapes.find((s) => s.id === 'k') as { connector: Record<string, unknown> }
+		expect(written.connector).not.toHaveProperty('startHead')
+		expect(written.connector).not.toHaveProperty('endHead')
+	})
+})
+
+test.describe('An arrowhead follows the line and its width', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	/** A and B at (100, 100) and (400, 100), joined from the right of A to the left of B. */
+	const facing = (heads: { startHead?: HeadWord; endHead?: HeadWord } = {}) =>
+		free([
+			rect('A', 100, 100),
+			rect('B', 400, 100),
+			connector(
+				'k',
+				{ shape: 'A', anchor: 'right' },
+				{ shape: 'B', anchor: 'left' },
+				'elbow',
+				heads,
+			),
+		])
+
+	test('An open arrow points along the last segment', async ({ page }) => {
+		await seed(page, facing())
+		await expectRoute(page, 'k', [
+			[260, 150],
+			[400, 150],
+		])
+		const end = await readHead(page, 'k', 'end')
+		expect(end?.kind).toBe('arrow')
+		expect(end?.tag).toBe('path')
+		expect(end?.fill).toBe('none')
+		// Two strokes from the tip (400, 150) to (390, 145) and (390, 155).
+		expect(pointSet(end?.points ?? [])).toEqual([
+			[390, 145],
+			[390, 155],
+			[400, 150],
+		])
+		expect(end?.points[1]).toEqual([400, 150])
+		expect(end?.linecap).toBe('round')
+		expect(end?.linejoin).toBe('round')
+		expect(await readHead(page, 'k', 'start')).toBeNull()
+	})
+
+	test('A start head points away from the line', async ({ page }) => {
+		await seed(page, facing({ startHead: 'triangle' }))
+		const start = await readHead(page, 'k', 'start')
+		expect(start?.kind).toBe('triangle')
+		expect(start?.fill).toBe('#000000')
+		expect(pointSet(start?.points ?? [])).toEqual([
+			[260, 150],
+			[270, 145],
+			[270, 155],
+		])
+	})
+
+	test('A head follows the turn of the route', async ({ page }) => {
+		await seed(page, joined([400, 300], 'top'))
+		await expectRoute(page, 'k', [
+			[260, 150],
+			[480, 150],
+			[480, 300],
+		])
+		const end = await readHead(page, 'k', 'end')
+		expect(pointSet(end?.points ?? [])).toEqual([
+			[475, 290],
+			[480, 300],
+			[485, 290],
+		])
+	})
+
+	test('A head scales with the width of the line', async ({ page }) => {
+		const doc = facing()
+		const k = doc.shapes.find((s) => s.id === 'k')
+		if (k) k.strokeWidth = 4
+		const opened = await openFile(page, buildTtufx({ document: doc }))
+		const end = await readHead(opened, 'k', 'end')
+		expect(end?.strokeWidth).toBe(4)
+		expect(pointSet(end?.points ?? [])).toEqual([
+			[380, 140],
+			[380, 160],
+			[400, 150],
+		])
+	})
+
+	test('The circle and the diamond sit on the end point', async ({ page }) => {
+		await seed(page, facing({ endHead: 'circle' }))
+		const circle = await readHead(page, 'k', 'end')
+		expect(circle?.kind).toBe('circle')
+		expect(circle?.tag).toBe('circle')
+		expect(circle?.points).toEqual([[396, 150]])
+		expect(circle?.r).toBe(4)
+		await seed(page, facing({ endHead: 'diamond' }))
+		const diamond = await readHead(page, 'k', 'end')
+		expect(diamond?.kind).toBe('diamond')
+		expect(diamond?.points).toEqual([
+			[400, 150],
+			[394, 145],
+			[388, 150],
+			[394, 155],
+		])
+	})
+
+	test('A head is not part of the hit band', async ({ page }) => {
+		await seed(page, facing({ endHead: 'triangle' }))
+		await expect(page.locator('[data-shape-id="k"] [data-part="head-end"]')).toHaveCount(1)
+		await setCamera(page, { x: 300, y: 100, zoom: 4 })
+		// Inside the triangle, 4 document units (16 screen pixels) from the line.
+		await click(page, { x: 391, y: 154 })
+		expect(await selectedIds(page)).toEqual([])
 	})
 })
 
@@ -872,6 +1008,15 @@ test.describe('A selected connector shows a handle on each end', () => {
 		expect(await editingId(page)).toBeNull()
 		expect(await selectedIds(page)).toEqual(['k'])
 	})
+
+	test('A selected connector shows no shape toolbar', async ({ page }) => {
+		await click(page, { x: 400, y: 300 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		await expect(page.getByTestId('connector-style-toolbar')).toBeVisible()
+		await expect(page.getByTestId('shape-toolbar')).toHaveCount(0)
+		await expect(page.getByTestId('shape-style-toolbar')).toHaveCount(0)
+		await expect(page.locator('[data-part="end-handle"]')).toHaveCount(2)
+	})
 })
 
 // ------------------------------------------------------------------ connectors-draw
@@ -1447,5 +1592,145 @@ test.describe('Drawing a connector and moving an end are one undo step each', ()
 		expect(await readHistory(page)).toEqual(before)
 		await redo(page)
 		expect((await readShape(page, 'A')).y).toBe(150)
+	})
+})
+
+test.describe('The curve route leaves each anchor perpendicular to its side', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	/** A and B at (100, 100) and `b`, joined by a curve from the right of A to `to` of B. */
+	const curved = (b: P, to: Anchor = 'left') =>
+		free([
+			rect('A', 100, 100),
+			rect('B', b[0], b[1]),
+			connector('k', { shape: 'A', anchor: 'right' }, { shape: 'B', anchor: to }, 'curve'),
+		])
+
+	const S: P[] = [
+		[260, 150],
+		[360, 150],
+		[280, 310],
+		[380, 310],
+	]
+
+	test('The curve leaves the anchors perpendicular', async ({ page }) => {
+		await seed(page, curved([380, 260]))
+		await expectRoute(page, 'k', S)
+		// Drawn as one cubic curve through those control points, from the box of the route.
+		const d = (await line(page, 'k').getAttribute('d')) ?? ''
+		expect(d).toMatch(/^M [-\d.]+ [-\d.]+ C /)
+		const s = await readShape(page, 'k')
+		const numbers = d.match(/-?[\d.]+/g)?.map(Number) ?? []
+		const absolute = [0, 2, 4, 6].map(
+			(i): P => [round((numbers[i] ?? 0) + s.x), round((numbers[i + 1] ?? 0) + s.y)],
+		)
+		expect(absolute).toEqual(S)
+	})
+
+	test('The curve leaves a turned anchor along its turned direction', async ({ page }) => {
+		// A rectangle of 160 by 100 at (100, 100) turned by 30 degrees about its centre (180, 150).
+		const t = (30 * Math.PI) / 180
+		const x = 180 - (80 * Math.cos(t) - 50 * Math.sin(t))
+		const y = 150 - (80 * Math.sin(t) + 50 * Math.cos(t))
+		await seed(
+			page,
+			free([
+				{ ...rect('A', x, y), angle: 30 },
+				connector('k', { shape: 'A', anchor: 'top' }, { x: 405, y: 106.7 }, 'curve'),
+			]),
+		)
+		const [start, control] = await readRoute(page, 'k')
+		expect(start?.x).toBeCloseTo(205, 2)
+		expect(start?.y).toBeCloseTo(106.7, 2)
+		expect(control?.x).toBeCloseTo(255, 2)
+		expect(control?.y).toBeCloseTo(20.1, 2)
+	})
+
+	test('A free end of a curve pulls towards the other end', async ({ page }) => {
+		await seed(
+			page,
+			free([
+				rect('A', 100, 100),
+				connector('k', { shape: 'A', anchor: 'right' }, { x: 460, y: 300 }, 'curve'),
+			]),
+		)
+		await expectRoute(page, 'k', [
+			[260, 150],
+			[385, 150],
+			[360, 225],
+			[460, 300],
+		])
+	})
+
+	test('Two free ends give a straight curve', async ({ page }) => {
+		await seed(page, free([connector('k', { x: 300, y: 300 }, { x: 500, y: 300 }, 'curve')]))
+		await expectRoute(page, 'k', [
+			[300, 300],
+			[400, 300],
+			[400, 300],
+			[500, 300],
+		])
+	})
+
+	test('The pull of the curve is clamped', async ({ page }) => {
+		await seed(
+			page,
+			free([
+				rect('A', 100, 100),
+				rect('B', 1060, 100),
+				connector('long', { shape: 'A', anchor: 'right' }, { shape: 'B', anchor: 'left' }, 'curve'),
+				connector('short', { shape: 'A', anchor: 'right' }, { x: 270, y: 150 }, 'curve'),
+			]),
+		)
+		await expectRoute(page, 'long', [
+			[260, 150],
+			[460, 150],
+			[860, 150],
+			[1060, 150],
+		])
+		await expectRoute(page, 'short', [
+			[260, 150],
+			[280, 150],
+			[250, 150],
+			[270, 150],
+		])
+	})
+
+	test('A curve follows a moved element', async ({ page }) => {
+		await seed(page, curved([380, 260]))
+		await drawFrom(page, { x: 460, y: 310 }, { x: 460, y: 410 }, { release: false })
+		const during = await readRoute(page, 'k')
+		expect(during[3]).toEqual({ x: 380, y: 410 })
+		expect(during[2]?.y).toBeCloseTo(410, 6)
+		expect(during[2]?.x ?? 0).toBeLessThan(380)
+		await page.mouse.up()
+		await undo(page)
+		await expectRoute(page, 'k', S)
+	})
+
+	test('A curve is hit along its length', async ({ page }) => {
+		await seed(page, curved([380, 260]))
+		await click(page, { x: 307, y: 175 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		await click(page, { x: 700, y: 600 })
+		expect(await selectedIds(page)).toEqual([])
+		await click(page, { x: 307, y: 212 })
+		expect(await selectedIds(page)).toEqual([])
+	})
+
+	test('The box of a curve holds the curve and not its control points', async ({ page }) => {
+		await seed(page, curved([100, 300], 'right'))
+		await expectRoute(page, 'k', [
+			[260, 150],
+			[360, 150],
+			[360, 350],
+			[260, 350],
+		])
+		const s = await readShape(page, 'k')
+		expect([round(s.x), round(s.y), round(s.x + s.w), round(s.y + s.h)]).toEqual([
+			260, 150, 335, 350,
+		])
 	})
 })

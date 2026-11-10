@@ -260,6 +260,8 @@ mod tests {
             to: end(last),
             route: board_model::Route::Elbow,
             points: points.iter().map(|p| [p.0, p.1]).collect(),
+            start_head: None,
+            end_head: None,
         });
         s
     }

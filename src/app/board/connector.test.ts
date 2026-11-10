@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { ShapeDef } from '../../core-pkg/board'
 import init, { Board } from '../../core-pkg/board'
-import { connectorAttributes, connectorPath } from './connector'
+import { connectorAttributes, connectorHeads, connectorPath } from './connector'
 
 /** Spec `connectors` (change `connectors-model`, design D12): the drawing of a connector. */
 
@@ -31,6 +31,33 @@ describe('A connector is drawn black, 2 wide and solid by default', () => {
 		expect(attrs['stroke-dasharray']).toBeUndefined()
 		expect(attrs['marker-start']).toBeUndefined()
 		expect(attrs['marker-end']).toBeUndefined()
+		// The default heads (spec `connectors` changed by `connector-style`, design D9): no head at
+		// the start and an open arrow at the end, two strokes 10 long and 10 wide at the width 2,
+		// drawn from the box of the route.
+		const heads = connectorHeads(def(), {
+			x: 300,
+			y: 300,
+			connector: {
+				from: { x: 300, y: 300 },
+				to: { x: 500, y: 400 },
+				route: 'elbow',
+				points: [
+					[300, 300],
+					[500, 300],
+					[500, 400],
+				],
+			},
+		})
+		expect(heads.map((h) => [h.end, h.kind])).toEqual([['end', 'arrow']])
+		expect(heads[0]?.tag).toBe('path')
+		expect(heads[0]?.attrs).toEqual({
+			d: 'M 205 90 L 200 100 L 195 90',
+			stroke: '#000000',
+			'stroke-width': 2,
+			fill: 'none',
+			'stroke-linecap': 'round',
+			'stroke-linejoin': 'round',
+		})
 	})
 
 	it('A style read from a file is drawn on a connector', () => {
@@ -58,5 +85,22 @@ describe('Each end of a connector is free or attached at an anchor', () => {
 				{ x: 300, y: 300 },
 			),
 		).toBe('M 0 0 L 200 0 L 200 100')
+	})
+})
+
+describe('The curve route leaves each anchor perpendicular to its side', () => {
+	it('A curve is drawn as one cubic curve', () => {
+		expect(
+			connectorPath(
+				[
+					[260, 150],
+					[360, 150],
+					[280, 310],
+					[380, 310],
+				],
+				{ x: 260, y: 150 },
+				'curve',
+			),
+		).toBe('M 0 0 C 100 0 20 160 120 160')
 	})
 })

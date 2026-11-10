@@ -21,6 +21,7 @@ import {
 	exportSize,
 	formatOption,
 	gridToggleOfExport,
+	type HeadWord,
 	connector as joint,
 	labelGaps,
 	NO_SHADOWS,
@@ -791,6 +792,11 @@ test.describe('The connectors are in the file', () => {
 		expect(line?.attrs.stroke).toBe('#000000')
 		expect(line?.attrs['stroke-width']).toBe('2')
 		expect(line?.attrs.d).toBe('M 0 0 L 300 0')
+		// The open arrow at its end (spec `export` changed by `connector-style`): the default head.
+		const heads = await svgQuery(page, svg, '[data-shape-id="k"] [data-part^="head-"]')
+		expect(heads.map((h) => [h.attrs['data-part'], h.attrs['data-head']])).toEqual([
+			['head-end', 'arrow'],
+		])
 	})
 
 	test('A connector casts no shadow in the file', async ({ page }) => {
@@ -863,5 +869,167 @@ test.describe('The connectors are in the file', () => {
 		expect(await svgQuery(page, svg, '[data-shape-id="k"] [data-part="line"]')).toHaveLength(1)
 		expect(await svgQuery(page, svg, '[data-part="end-handle"]')).toHaveLength(0)
 		expect(svg).not.toContain('end-handle')
+	})
+})
+
+test.describe('Every style of a connector is exported as drawn', () => {
+	const viewBox = (svg: string) =>
+		(/viewBox="([^"]+)"/.exec(svg)?.[1] ?? '').trim().split(/\s+/).map(Number)
+
+	/** The vertices of a head of the file, from its data-points, sorted. */
+	const pointsOf = (attrs: Record<string, string>) =>
+		(attrs['data-points'] ?? '')
+			.trim()
+			.split(/\s+/)
+			.map((p) => p.split(',').map((v) => Math.round(Number(v) * 100) / 100) as [number, number])
+			.sort((a, b) => a[0] - b[0] || a[1] - b[1])
+
+	/** Opens a palette of the connector style bar and presses one of its entries. */
+	const choose = async (page: import('@playwright/test').Page, trigger: string, entry: string) => {
+		await page.getByTestId(trigger).click()
+		await page.getByTestId(entry).click()
+	}
+
+	const joinedAB = (
+		b: [number, number],
+		heads: { startHead?: HeadWord; endHead?: HeadWord } = {},
+	) => ({
+		shapes: [
+			box160('A', 100, 100),
+			box160('B', b[0], b[1]),
+			joint('k', { shape: 'A', anchor: 'right' }, { shape: 'B', anchor: 'left' }, 'elbow', heads),
+		],
+		settings: { ...NO_SHADOWS, nonOverlap: false, guides: false },
+	})
+
+	test('The line color and the dash of a connector are exported', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				{
+					...joint('k', { x: 300, y: 300 }, { x: 500, y: 300 }),
+					stroke: '#bf3a39',
+					dash: 'dashed',
+				},
+			],
+			settings: NO_SHADOWS,
+		})
+		const svg = svgText(await exportAs(page, { format: 'svg' }))
+		const [line] = await svgQuery(page, svg, '[data-shape-id="k"] [data-part="line"]')
+		expect(line?.attrs.stroke).toBe('#bf3a39')
+		expect(line?.attrs['stroke-dasharray']).toBe('20 12')
+		const [head] = await svgQuery(page, svg, '[data-shape-id="k"] [data-part="head-end"]')
+		expect(head?.attrs['data-head']).toBe('arrow')
+		expect(head?.attrs.stroke).toBe('#bf3a39')
+		expect(head?.attrs['stroke-dasharray']).toBeUndefined()
+	})
+
+	test('The arrowheads of a connector are exported', async ({ page }) => {
+		await seed(page, joinedAB([400, 100], { startHead: 'triangle', endHead: 'diamond' }))
+		const svg = svgText(await exportAs(page, { format: 'svg' }))
+		const [start] = await svgQuery(page, svg, '[data-shape-id="k"] [data-part="head-start"]')
+		const [end] = await svgQuery(page, svg, '[data-shape-id="k"] [data-part="head-end"]')
+		expect(start?.tag).toBe('polygon')
+		expect(start?.attrs.fill).toBe('#000000')
+		expect(pointsOf(start?.attrs ?? {})).toEqual([
+			[260, 150],
+			[270, 145],
+			[270, 155],
+		])
+		expect(end?.tag).toBe('polygon')
+		expect(end?.attrs.fill).toBe('#000000')
+		expect(pointsOf(end?.attrs ?? {})).toEqual([
+			[388, 150],
+			[394, 145],
+			[394, 155],
+			[400, 150],
+		])
+		// The polygon is drawn relative to the group of the connector, placed at the corner of its
+		// box (260, 150).
+		expect(start?.attrs.points).toBe('0,0 10,5 10,-5')
+		const [group] = await svgQuery(page, svg, '[data-shape-id="k"]')
+		expect((group?.attrs.transform ?? '').replace(/\s+/g, ' ')).toMatch(/translate\(260[ ,]150\)/)
+	})
+
+	test('Each head is exported at each end', async ({ page }) => {
+		await seed(page, {
+			shapes: [joint('k', { x: 300, y: 300 }, { x: 500, y: 300 })],
+			settings: NO_SHADOWS,
+		})
+		await click(page, { x: 400, y: 300 })
+		const expected: Record<string, { tag: string; fill: string } | null> = {
+			none: null,
+			arrow: { tag: 'path', fill: 'none' },
+			triangle: { tag: 'polygon', fill: '#000000' },
+			circle: { tag: 'circle', fill: '#000000' },
+			diamond: { tag: 'polygon', fill: '#000000' },
+		}
+		for (const [kind, drawn] of Object.entries(expected)) {
+			for (const end of ['start', 'end'] as const) {
+				await choose(page, `connector-${end}-head`, `head-${kind}`)
+				const svg = svgText(await exportAs(page, { format: 'svg' }))
+				const heads = await svgQuery(page, svg, `[data-shape-id="k"] [data-part="head-${end}"]`)
+				if (drawn === null) {
+					expect(heads, `${kind} at the ${end}`).toHaveLength(0)
+				} else {
+					expect(heads, `${kind} at the ${end}`).toHaveLength(1)
+					expect(heads[0]?.attrs['data-head']).toBe(kind)
+					expect(heads[0]?.tag).toBe(drawn.tag)
+					expect(heads[0]?.attrs.fill).toBe(drawn.fill)
+				}
+			}
+		}
+	})
+
+	test('Each path is exported', async ({ page }) => {
+		await seed(page, joinedAB([380, 260]))
+		await click(page, { x: 320, y: 230 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		const lineOf = async () => {
+			const svg = svgText(await exportAs(page, { format: 'svg' }))
+			const [line] = await svgQuery(page, svg, '[data-shape-id="k"] [data-part="line"]')
+			return line?.attrs.d ?? ''
+		}
+		// The group of the connector is placed at the corner of its box, (260, 150).
+		expect(await lineOf()).toBe('M 0 0 L 60 0 L 60 160 L 120 160')
+		await choose(page, 'connector-route', 'route-straight')
+		expect(await lineOf()).toBe('M 0 0 L 120 160')
+		await choose(page, 'connector-route', 'route-curve')
+		expect(await lineOf()).toBe('M 0 0 C 100 0 20 160 120 160')
+	})
+
+	test('The PNG shows an arrowhead', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				joint('k', { x: 100, y: 100 }, { x: 300, y: 100 }, 'elbow', { endHead: 'triangle' }),
+			],
+			settings: NO_SHADOWS,
+		})
+		const [vx, vy] = viewBox(svgText(await exportAs(page, { format: 'svg' }))) as [number, number]
+		const file = await exportAs(page, { format: 'png', scale: 2, background: true })
+		const image = await decodePng(page, file.bytes)
+		const at = (x: number, y: number) => {
+			const i = (Math.round((y - vy) * 2) * image.w + Math.round((x - vx) * 2)) * 4
+			return [image.data[i], image.data[i + 1], image.data[i + 2]] as number[]
+		}
+		// Inside the triangle and off the line, then below the triangle.
+		expect(Math.max(...at(292, 103))).toBeLessThan(100)
+		expect(at(292, 110)).toEqual([0xf2, 0xf2, 0xf2])
+	})
+
+	test('The view box holds the curve and the heads', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				box160('A', 100, 100),
+				box160('B', 100, 300),
+				joint('k', { shape: 'A', anchor: 'right' }, { shape: 'B', anchor: 'right' }, 'curve'),
+			],
+			settings: { ...NO_SHADOWS, nonOverlap: false },
+		})
+		const [vx, , vw] = viewBox(svgText(await exportAs(page, { format: 'svg' }))) as [
+			number,
+			number,
+			number,
+		]
+		expect(vx + vw).toBeGreaterThanOrEqual(335 + 32)
 	})
 })

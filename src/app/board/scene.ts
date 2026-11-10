@@ -18,7 +18,7 @@ import type { TextLayout } from '../text/layout'
 import { exactText, textSpecFor, textSpecOf } from '../text/spec'
 import { effectiveVerticalAlign } from '../text/valign'
 import { badgeNumber } from './badge'
-import { connectorAttributes, connectorPath } from './connector'
+import { connectorAttributes, connectorHeads, connectorPath } from './connector'
 import { avatarLayer, DISC_FILL, figure, fillLayer, iconLayer, markerLayer, svg } from './figure'
 import { drawImage } from './image-layer'
 import type { LegendLayout } from './legend'
@@ -543,7 +543,7 @@ export class Scene {
 		// D12): a route changed by the settle of the core redraws it during a gesture.
 		const line =
 			def?.primitive.type === 'connector'
-				? `${JSON.stringify(s.connector?.points ?? [])},${s.stroke ?? ''},${s.strokeWidth ?? ''},${s.dash ?? ''},${s.x},${s.y}`
+				? `${JSON.stringify(s.connector?.points ?? [])},${s.connector?.route ?? ''},${s.connector?.startHead ?? ''},${s.connector?.endHead ?? ''},${s.stroke ?? ''},${s.strokeWidth ?? ''},${s.dash ?? ''},${s.x},${s.y}`
 				: ''
 		const content = `${line},${styleKey},${picture ?? ''},${s.asset ?? ''},${legend},${s.kind},${s.w},${h},${s.h},${s.text ?? ''},${hidden},${s.avatar?.face ?? ''},${s.avatar?.lead ?? false},${fill ?? ''},${s.textFit === true},${this.shadows},${iconFill ?? ''},${s.font ?? ''},${s.textColor ?? ''},${s.verticalAlign ?? ''},${box},${marker},${s.number ?? ''},${this.language},${angle}`
 		if (entry.content !== content) {
@@ -650,10 +650,19 @@ export class Scene {
 				// The open line of the route, from the box of the route (connectors-model, design D12).
 				const path = svg('path', {
 					...connectorAttributes(def, s),
-					d: connectorPath(s.connector?.points ?? [], s),
+					d: connectorPath(s.connector?.points ?? [], s, s.connector?.route),
 				})
 				path.setAttribute('data-part', 'line')
-				skin = [path]
+				// The arrowheads over the line, in its group, so that the export draws them too
+				// (connector-style, design D5); their vertices in document units for a test to read.
+				const heads = connectorHeads(def, s).map((h) => {
+					const node = svg(h.tag, h.attrs)
+					node.setAttribute('data-part', `head-${h.end}`)
+					node.setAttribute('data-head', h.kind)
+					node.setAttribute('data-points', h.points.map((p) => `${p.x},${p.y}`).join(' '))
+					return node
+				})
+				skin = [path, ...heads]
 			} else if (person) {
 				const nodes = avatarLayer(person, s.avatar, s.w, h)
 				skin = nodes.filter((n) => n.getAttribute('data-part') !== 'face')
@@ -815,6 +824,9 @@ export class Scene {
 					h: Math.max(...ys) + half - top,
 				},
 				shadow: node.querySelector('[data-part="surface"][filter]') !== null,
+				...(def?.primitive.type === 'connector'
+					? { line: shape.strokeWidth ?? def.style.strokeWidth }
+					: {}),
 			})
 		}
 		return parts

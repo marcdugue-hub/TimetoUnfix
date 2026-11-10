@@ -31,7 +31,7 @@ pub mod textbox;
 
 pub use board_model::{
     Anchor, AssetRef, Avatar, Connector, Definitions, Document, DocumentProperties, End,
-    ExportFormat, ExportSettings, Fragment, Group, GroupId, HitArea, KindId, Primitive, Role,
+    ExportFormat, ExportSettings, Fragment, Group, GroupId, Head, HitArea, KindId, Primitive, Role,
     Route, Settings, Shape, ShapeDef, ShapeId, TextBox, definition,
 };
 pub use delta::{
@@ -39,7 +39,10 @@ pub use delta::{
 };
 pub use editor::Editor;
 pub use geometry::Pt;
-pub use input::{ComposeCommand, ImageItem, Input, Mods, StackCommand, StyleChange, TextMin};
+pub use input::{
+    ComposeCommand, ConnectorStyleChange, ImageItem, Input, Mods, StackCommand, StyleChange,
+    TextMin,
+};
 pub use legend::LegendRow;
 pub use richtext::RichText;
 
