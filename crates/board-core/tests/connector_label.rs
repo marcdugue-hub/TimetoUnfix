@@ -711,3 +711,32 @@ fn the_slide_is_a_running_gesture() {
     let after = release_with(&mut e, 360.0, 150.0, mods());
     assert!(!after.dragging);
 }
+
+/// Emptying the label of a connector removes it: a label of empty paragraphs, as the editor writes
+/// an emptied centred paragraph, has no letter and is removed with its fraction.
+#[test]
+fn a_label_of_empty_paragraphs_is_removed() {
+    for empty in [
+        "::center::",
+        "::center::\n::center::",
+        "::center:: \n::left::",
+    ] {
+        let mut e = joined(Some("::center:: Yes"), Some(0.75));
+        open_label(&mut e);
+        commit(&mut e, empty);
+        assert_eq!(get(&e, "k").text, None, "{empty:?}");
+        assert_eq!(connector_of(&e, "k").label_at, None, "{empty:?}");
+    }
+}
+
+/// Emptying the label of a connector removes it › An empty label left at once adds no step, when
+/// the editor hands back an empty centred paragraph.
+#[test]
+fn an_empty_centred_paragraph_left_at_once_adds_no_step() {
+    let mut e = joined(None, None);
+    open_label(&mut e);
+    let (steps, redos) = (e.undo_count(), e.redo_count());
+    commit(&mut e, "::center::");
+    assert_eq!((e.undo_count(), e.redo_count()), (steps, redos));
+    assert_eq!(get(&e, "k").text, None);
+}
