@@ -867,8 +867,16 @@ mod tests {
     /// Rectangles A at (100, 100) and B at (400, 100), 160 by 100, front to back: B, A.
     fn a_and_b() -> Vec<(ShapeId, Primitive, BoxSpec)> {
         vec![
-            (id("B"), Primitive::Rect, upright(400.0, 100.0, 160.0, 100.0)),
-            (id("A"), Primitive::Rect, upright(100.0, 100.0, 160.0, 100.0)),
+            (
+                id("B"),
+                Primitive::Rect,
+                upright(400.0, 100.0, 160.0, 100.0),
+            ),
+            (
+                id("A"),
+                Primitive::Rect,
+                upright(100.0, 100.0, 160.0, 100.0),
+            ),
         ]
     }
 
@@ -903,7 +911,12 @@ mod tests {
         let b = turned(100.0, 100.0, 160.0, 100.0, 90.0);
         assert_near(
             &handles(&b, 1.0),
-            &[(244.0, 150.0), (180.0, 244.0), (116.0, 150.0), (180.0, 56.0)],
+            &[
+                (244.0, 150.0),
+                (180.0, 244.0),
+                (116.0, 150.0),
+                (180.0, 56.0),
+            ],
             1e-9,
         );
     }
@@ -968,8 +981,8 @@ mod tests {
     fn a_tie_goes_to_the_front_element_then_top_right_bottom_left() {
         let tiny = upright(0.0, 0.0, 2.0, 2.0);
         let front_back = vec![
-            (id("front"), Primitive::Rect, tiny.clone()),
-            (id("back"), Primitive::Rect, tiny.clone()),
+            (id("front"), Primitive::Rect, tiny),
+            (id("back"), Primitive::Rect, tiny),
         ];
         // The centre of the tiny box is 14 from its four handles.
         assert_eq!(
@@ -977,7 +990,12 @@ mod tests {
             Some((id("front"), Anchor::Top))
         );
         assert_eq!(
-            snap(pt(1.0, 1.0), 1.0, &front_back, Some((&id("front"), Anchor::Top))),
+            snap(
+                pt(1.0, 1.0),
+                1.0,
+                &front_back,
+                Some((&id("front"), Anchor::Top))
+            ),
             Some((id("front"), Anchor::Right))
         );
     }
@@ -988,7 +1006,12 @@ mod tests {
     fn an_end_is_not_attached_to_the_anchor_of_the_other_end() {
         let candidates = a_and_b();
         assert_eq!(
-            snap(pt(274.0, 150.0), 1.0, &candidates, Some((&id("A"), Anchor::Right))),
+            snap(
+                pt(274.0, 150.0),
+                1.0,
+                &candidates,
+                Some((&id("A"), Anchor::Right))
+            ),
             None
         );
         assert_eq!(
