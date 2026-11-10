@@ -492,8 +492,11 @@ fn slide(e: &mut Editor, from: (f64, f64), to: (f64, f64)) {
     release_with(e, to.0, to.1, mods());
 }
 
+/// Points as pairs of coordinates.
+type Points = Vec<(f64, f64)>;
+
 /// The positions of every shape and the route of `k`, to tell that a slide moved nothing else.
-fn layout(e: &Editor) -> (Vec<(f64, f64)>, Vec<(f64, f64)>) {
+fn layout(e: &Editor) -> (Points, Points) {
     (
         e.document().shapes.iter().map(|s| (s.x, s.y)).collect(),
         route_of(e, "k"),
