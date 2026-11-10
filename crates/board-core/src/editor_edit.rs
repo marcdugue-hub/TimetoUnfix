@@ -107,6 +107,13 @@ impl Editor {
         if richtext::canonical(before.text.as_deref().unwrap_or("")) != canonical {
             after.text = (!canonical.is_empty()).then_some(canonical);
         }
+        // An emptied label of a connector forgets its place too, in the same entry, so that a
+        // later one starts in the middle (connector-label, design D6).
+        if after.text.is_none()
+            && let Some(c) = after.connector.as_mut()
+        {
+            c.label_at = None;
+        }
         if min_height.is_finite() && text_grows(&before.kind) {
             after.h = if exact_text(&before.kind, before.text_fit) {
                 // The auto mode holds the height of the wrapped text, one line at least.
