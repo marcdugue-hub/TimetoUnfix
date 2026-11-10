@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 import type { Shape } from '../src/core-pkg/board'
 import {
 	addCard,
+	attachmentOf,
 	bar,
 	base,
 	buildTtufx,
@@ -11,9 +12,11 @@ import {
 	click,
 	connectionHandlePoints,
 	connector,
+	connectorIds,
 	cornersOfBox,
 	drag,
 	dragRect,
+	drawFrom,
 	drawLasso,
 	drawnOrder,
 	duplicateShortcut,
@@ -32,6 +35,7 @@ import {
 	postIt,
 	press,
 	pressEscape,
+	readConnectionHandles,
 	readDocument,
 	readHistory,
 	readRoute,
@@ -1005,5 +1009,62 @@ test.describe('The connection handles turn with the element', () => {
 		expect(top[1]).toBe('top')
 		expect(Math.abs(top[2] - 314)).toBeLessThan(0.5)
 		expect(Math.abs(top[3] - 200)).toBeLessThan(0.5)
+	})
+})
+
+test.describe('The connection handles turn with the element', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	test('A connector drawn from a turned element starts on its turned anchor', async ({ page }) => {
+		await seed(page, {
+			shapes: [{ ...rect('A', 230, 70), angle: 90 }],
+			settings: { nonOverlap: false, guides: false },
+		})
+		await click(page, { x: 180, y: 150 })
+		await drawFrom(page, { x: 244, y: 150 }, { x: 600, y: 150 })
+		const [k] = await connectorIds(page)
+		expect(k).toBeDefined()
+		if (!k) return
+		expect(await attachmentOf(page, k, 'from')).toBe('A:top')
+		const route = await readRoute(page, k)
+		expect(route.map((p) => [Math.round(p.x), Math.round(p.y)])).toEqual([
+			[230, 150],
+			[600, 150],
+		])
+	})
+
+	test('A press on the rotation handle still turns', async ({ page }) => {
+		await seed(page, {
+			shapes: [postIt('P', 100, 100)],
+			settings: { nonOverlap: false, guides: false },
+		})
+		await click(page, { x: 200, y: 200 })
+		await rotateTo(page, 'P', 30)
+		expect(Math.round((await readShape(page, 'P')).angle ?? 0)).toBe(30)
+		expect(await connectorIds(page)).toEqual([])
+	})
+
+	test('The rotation handle wins over a connection handle', async ({ page }) => {
+		await seed(page, {
+			shapes: [postIt('P', 4000, 3000, 60, 60)],
+			settings: { nonOverlap: false, guides: false },
+		})
+		await setCamera(page, { x: 0, y: 0, zoom: 0.1 })
+		// At 10 %, the Post-it is 6 screen pixels wide, at (400, 300) on the screen.
+		await click(page, { x: 4030, y: 3030 })
+		expect(await selectedIds(page)).toEqual(['P'])
+		const rotate = await rotationHandle(page)
+		const left = (await readConnectionHandles(page)).find((h) => h.anchor === 'left')
+		if (!rotate || !left) throw new Error('no handle')
+		const half = { x: (rotate.x + left.x) / 2, y: (rotate.y + left.y) / 2 }
+		const centre = { x: 4030, y: 3030 }
+		const r = Math.hypot(half.x - centre.x, half.y - centre.y)
+		const start = Math.atan2(half.y - centre.y, half.x - centre.x)
+		const end = start + Math.PI / 2
+		await drag(page, half, { x: centre.x + r * Math.cos(end), y: centre.y + r * Math.sin(end) })
+		expect((await readShape(page, 'P')).angle ?? 0).not.toBe(0)
+		expect(await connectorIds(page)).toEqual([])
 	})
 })

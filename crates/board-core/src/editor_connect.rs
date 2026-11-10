@@ -63,6 +63,12 @@ impl Editor {
             .collect()
     }
 
+    /// Starts drawing a connector when a press hits a connection handle (design D3).
+    pub(super) fn press_on_connection_handle(&mut self, screen: crate::geometry::Pt) -> bool {
+        let _ = screen;
+        false
+    }
+
     /// The connection handles of the delta (design D6).
     pub(super) fn connection_handles(&self) -> Vec<ConnectionHandle> {
         self.connection_source()

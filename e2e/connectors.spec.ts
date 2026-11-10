@@ -3,13 +3,16 @@ import type { Document } from '../src/core-pkg/board'
 import {
 	type Anchor,
 	armTool,
+	attachmentOf,
 	bar,
 	base,
 	buildTtufx,
 	click,
 	connectionHandlePoints,
 	connector,
+	connectorIds,
 	drag,
+	drawFrom,
 	editingId,
 	exportAs,
 	freeText,
@@ -1079,5 +1082,92 @@ test.describe('A selected element shows four connection handles', () => {
 		expect(await svgQuery(page, svg, '[data-shape-id="A"]')).toHaveLength(1)
 		expect(await svgQuery(page, svg, '[data-part="connection-handle"]')).toHaveLength(0)
 		expect(svg).not.toContain('connection-handle')
+	})
+})
+
+const A_RIGHT = { x: 274, y: 150 }
+
+test.describe('Dragging a connection handle draws a connector', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+		await seed(page, free([rect('A', 100, 100)]))
+		await click(page, { x: 180, y: 150 })
+		expect(await selectedIds(page)).toEqual(['A'])
+	})
+
+	test('A drag to an empty point leaves a free end', async ({ page }) => {
+		await drawFrom(page, A_RIGHT, { x: 500, y: 400 })
+		const [k] = await connectorIds(page)
+		expect(k).toBeDefined()
+		if (!k) return
+		expect(await attachmentOf(page, k, 'from')).toBe('A:right')
+		expect(await attachmentOf(page, k, 'to')).toBe('free')
+		const to = (await endsOf(page, k)).to
+		expect(to.x).toBeCloseTo(500, 0)
+		expect(to.y).toBeCloseTo(400, 0)
+		const route = await readRoute(page, k)
+		expect(route.map((p) => [Math.round(p.x), Math.round(p.y)])).toEqual([
+			[260, 150],
+			[500, 150],
+			[500, 400],
+		])
+	})
+
+	test('The route is drawn during the drag', async ({ page }) => {
+		await drawFrom(page, A_RIGHT, { x: 500, y: 400 }, { release: false })
+		const [k] = await connectorIds(page)
+		expect(k).toBeDefined()
+		if (!k) return
+		expect(await attachmentOf(page, k, 'from')).toBe('A:right')
+		await expect(line(page, k)).toHaveCount(1)
+		const route = await readRoute(page, k)
+		expect(route.map((p) => [Math.round(p.x), Math.round(p.y)])).toEqual([
+			[260, 150],
+			[500, 150],
+			[500, 400],
+		])
+		await release(page)
+	})
+
+	test('A drawn connector is an elbow with the default look and is selected', async ({ page }) => {
+		await drawFrom(page, A_RIGHT, { x: 500, y: 400 })
+		const [k] = await connectorIds(page)
+		expect(k).toBeDefined()
+		if (!k) return
+		const s = await readShape(page, k)
+		expect((s as { connector?: { route: string } }).connector?.route).toBe('elbow')
+		expect(s.stroke).toBeUndefined()
+		expect(s.strokeWidth).toBeUndefined()
+		await expect(line(page, k)).toHaveAttribute('stroke', '#000000')
+		await expect(line(page, k)).toHaveAttribute('stroke-width', '2')
+		expect(await selectedIds(page)).toEqual([k])
+		await expect(page.locator('[data-part="end-handle"]')).toHaveCount(2)
+		await expect(connectionHandles(page)).toHaveCount(0)
+	})
+
+	test('A drawn connector goes on top of the free stack', async ({ page }) => {
+		await seed(page, free([rect('A', 100, 100), postIt('P', 600, 100)]))
+		await click(page, { x: 180, y: 150 })
+		await drawFrom(page, A_RIGHT, { x: 500, y: 400 })
+		const [k] = await connectorIds(page)
+		expect(k).toBeDefined()
+		const shapes = await readShapes(page)
+		expect(shapes[shapes.length - 1]?.id).toBe(k)
+		expect(shapes[shapes.length - 1]?.parent).toBeUndefined()
+	})
+
+	test('The magnet does not move a free end', async ({ page }) => {
+		await seed(page, {
+			shapes: [rect('A', 100, 100)],
+			settings: { nonOverlap: false, guides: false, snap: true },
+		} as Document)
+		await click(page, { x: 180, y: 150 })
+		await drawFrom(page, A_RIGHT, { x: 507, y: 413 })
+		const [k] = await connectorIds(page)
+		expect(k).toBeDefined()
+		if (!k) return
+		const to = (await endsOf(page, k)).to
+		expect(to.x).toBeCloseTo(507, 0)
+		expect(to.y).toBeCloseTo(413, 0)
 	})
 })

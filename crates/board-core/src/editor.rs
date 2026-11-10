@@ -1056,6 +1056,11 @@ impl Editor {
         if self.press_on_handle(screen, mods) {
             return;
         }
+        // A connection handle wins over the shape under it, whatever modifier is held
+        // (connectors-draw, design D3).
+        if self.press_on_connection_handle(screen) {
+            return;
+        }
         // The modifiers are read once, here, in this order (design D1): Control, then Alt on a
         // shape, then Shift, then the target of a plain press.
         let target = self.hit(press_doc);

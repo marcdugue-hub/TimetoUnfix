@@ -62,3 +62,48 @@ export function connectionPoint(
 			return { x: box.x - d, y: box.y + box.h / 2 }
 	}
 }
+
+/** The ids of the connectors of the current page, in the paint order. */
+export async function connectorIds(page: Page): Promise<string[]> {
+	return page.evaluate(() => {
+		const hook = window.__e2e
+		if (!hook) throw new Error('hook not ready')
+		return hook
+			.readDocument()
+			.shapes.filter((s) => s.kind === 'connector')
+			.map((s) => s.id)
+	})
+}
+
+/** The attachment of an end of the connector `id`: `shape:anchor`, or `free` for a free end. */
+export async function attachmentOf(page: Page, id: string, end: 'from' | 'to'): Promise<string> {
+	return page.evaluate(
+		([i, e]) => {
+			const hook = window.__e2e
+			if (!hook) throw new Error('hook not ready')
+			const s = hook.readDocument().shapes.find((x) => x.id === i) as
+				| { connector?: Record<string, { shape?: string; anchor?: string }> }
+				| undefined
+			const c = s?.connector?.[e]
+			if (!c) throw new Error(`no connector ${i}`)
+			return c.shape ? `${c.shape}:${c.anchor}` : 'free'
+		},
+		[id, end] as const,
+	)
+}
+
+/** Presses at a document point, moves to another in steps, and holds the button down. */
+export async function drawFrom(
+	page: Page,
+	from: { x: number; y: number },
+	to: { x: number; y: number },
+	opts: { release?: boolean; steps?: number } = {},
+): Promise<void> {
+	const a = await page.evaluate((p) => window.__e2e?.toScreen(p), from)
+	const b = await page.evaluate((p) => window.__e2e?.toScreen(p), to)
+	if (!a || !b) throw new Error('hook not ready')
+	await page.mouse.move(a.x, a.y)
+	await page.mouse.down()
+	await page.mouse.move(b.x, b.y, { steps: opts.steps ?? 12 })
+	if (opts.release !== false) await page.mouse.up()
+}

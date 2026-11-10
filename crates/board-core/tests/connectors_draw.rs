@@ -440,3 +440,342 @@ fn hovering_an_element_shows_no_connection_handle() {
     assert_eq!(sel(&e), Vec::<String>::new());
     assert_eq!(handles_in(&d), []);
 }
+
+// ------------------------------------------------------------------ drawing a connector
+
+/// The ids of the connectors of the page, in the paint order.
+fn connectors(e: &Editor) -> Vec<String> {
+    e.document()
+        .shapes
+        .iter()
+        .filter(|s| s.kind.as_str() == "connector")
+        .map(|s| s.id.0.clone())
+        .collect()
+}
+
+/// The only connector of the page.
+fn only_connector(e: &Editor) -> String {
+    let all = connectors(e);
+    assert_eq!(all.len(), 1, "connectors: {all:?}");
+    all[0].clone()
+}
+
+/// Presses at `from`, moves to `to` in ten steps holding `m`, and releases unless `release` is
+/// false. Returns the delta of the last input.
+fn draw(e: &mut Editor, from: (f64, f64), to: (f64, f64), m: Mods, release: bool) -> Delta {
+    e.handle(Input::PointerDown {
+        x: from.0,
+        y: from.1,
+        button: 0,
+        mods: m,
+        t: 0.0,
+    });
+    let mut last = Delta::default();
+    for i in 1..=10 {
+        let t = f64::from(i) / 10.0;
+        last = e.handle(Input::PointerMove {
+            x: from.0 + (to.0 - from.0) * t,
+            y: from.1 + (to.1 - from.1) * t,
+            mods: m,
+            t: 0.0,
+        });
+    }
+    if release {
+        last = e.handle(Input::PointerUp {
+            x: to.0,
+            y: to.1,
+            button: 0,
+            mods: m,
+            t: 0.0,
+        });
+    }
+    last
+}
+
+/// The rectangle A selected alone.
+fn a_selected() -> Editor {
+    let mut e = rect_a();
+    click(&mut e, 180.0, 150.0);
+    assert_eq!(sel(&e), ["A"]);
+    e
+}
+
+/// The right connection handle of A.
+const A_RIGHT: (f64, f64) = (274.0, 150.0);
+
+/// Dragging a connection handle draws a connector › A drag to an empty point leaves a free end.
+#[test]
+fn a_drag_to_an_empty_point_leaves_a_free_end() {
+    let mut e = a_selected();
+    draw(&mut e, A_RIGHT, (500.0, 400.0), mods(), true);
+    let k = only_connector(&e);
+    let c = connector_of(&e, &k);
+    assert_eq!(
+        c.from.attachment().map(|(id, a)| (id.0.clone(), a)),
+        Some(("A".to_owned(), Anchor::Right))
+    );
+    assert_eq!(c.to.attachment(), None);
+    assert_eq!(point_of(&c.to), (500.0, 400.0));
+    assert_eq!(
+        route_of(&e, &k),
+        [(260.0, 150.0), (500.0, 150.0), (500.0, 400.0)]
+    );
+}
+
+/// Dragging a connection handle draws a connector › The route is drawn during the drag.
+#[test]
+fn the_route_is_drawn_during_the_drag() {
+    let mut e = a_selected();
+    let d = draw(&mut e, A_RIGHT, (500.0, 400.0), mods(), false);
+    let k = only_connector(&e);
+    assert!(
+        d.changed.iter().any(|s| s.id.0 == k),
+        "the connector is in the delta of the move"
+    );
+    assert_eq!(
+        route_of(&e, &k),
+        [(260.0, 150.0), (500.0, 150.0), (500.0, 400.0)]
+    );
+}
+
+/// Dragging a connection handle draws a connector › A drawn connector is an elbow with the default
+/// look and is selected.
+#[test]
+fn a_drawn_connector_is_an_elbow_with_the_default_look_and_is_selected() {
+    let mut e = a_selected();
+    let d = draw(&mut e, A_RIGHT, (500.0, 400.0), mods(), true);
+    let k = only_connector(&e);
+    let s = get(&e, &k);
+    assert_eq!(connector_of(&e, &k).route, board_core::Route::Elbow);
+    assert_eq!(
+        (s.stroke.clone(), s.stroke_width, s.dash),
+        (None, None, None)
+    );
+    assert_eq!(sel(&e), [k]);
+    assert_eq!(handles_in(&d), []);
+}
+
+/// Dragging a connection handle draws a connector › A drawn connector goes on top of the free
+/// stack.
+#[test]
+fn a_drawn_connector_goes_on_top_of_the_free_stack() {
+    let mut e = editor_free(vec![
+        rect("A", 100.0, 100.0),
+        shape("P", "postIt", None, (600.0, 100.0, 200.0, 200.0)),
+    ]);
+    guides_off(&mut e);
+    click(&mut e, 180.0, 150.0);
+    draw(&mut e, A_RIGHT, (500.0, 400.0), mods(), true);
+    let k = only_connector(&e);
+    assert_eq!(ids(&e).last(), Some(&k));
+    assert_eq!(get(&e, &k).parent, None);
+}
+
+/// Dragging a connection handle draws a connector › The magnet does not move a free end.
+#[test]
+fn the_magnet_does_not_move_a_free_end() {
+    let mut e = a_selected();
+    e.handle(Input::SetSnap {
+        enabled: true,
+        t: 0.0,
+    });
+    draw(&mut e, A_RIGHT, (507.0, 413.0), mods(), true);
+    let k = only_connector(&e);
+    assert_eq!(point_of(&connector_of(&e, &k).to), (507.0, 413.0));
+}
+
+// ------------------------------------------------------------------ board-interaction
+
+/// A press on a connection handle draws a connector › A press on a connection handle over another
+/// shape draws.
+#[test]
+fn a_press_on_a_connection_handle_over_another_shape_draws() {
+    let mut e = editor_free(vec![
+        rect("A", 100.0, 100.0),
+        shape("P", "postIt", None, (265.0, 100.0, 200.0, 200.0)),
+    ]);
+    guides_off(&mut e);
+    click(&mut e, 180.0, 150.0);
+    assert_eq!(sel(&e), ["A"]);
+    draw(&mut e, A_RIGHT, (374.0, 150.0), mods(), true);
+    let k = only_connector(&e);
+    assert_eq!(
+        connector_of(&e, &k)
+            .from
+            .attachment()
+            .map(|(id, a)| (id.0.clone(), a)),
+        Some(("A".to_owned(), Anchor::Right))
+    );
+    assert!(!sel(&e).contains(&"P".to_owned()));
+    assert_eq!(pos(&e, "P"), (265.0, 100.0));
+}
+
+/// A press on a connection handle draws a connector › A small movement on a connection handle
+/// draws nothing.
+#[test]
+fn a_small_movement_on_a_connection_handle_draws_nothing() {
+    let mut e = a_selected();
+    let steps = e.undo_count();
+    down(&mut e, A_RIGHT.0, A_RIGHT.1);
+    mv(&mut e, A_RIGHT.0 + 3.0, A_RIGHT.1);
+    up(&mut e, A_RIGHT.0 + 3.0, A_RIGHT.1);
+    assert_eq!(connectors(&e), Vec::<String>::new());
+    assert_eq!(sel(&e), ["A"]);
+    assert_eq!(e.undo_count(), steps);
+}
+
+/// A press on a connection handle draws a connector › A modifier does not change a press on a
+/// connection handle.
+#[test]
+fn a_modifier_does_not_change_a_press_on_a_connection_handle() {
+    let mut e = a_selected();
+    let held = [
+        Mods {
+            alt: true,
+            ..Mods::default()
+        },
+        shift(),
+        Mods {
+            ctrl: true,
+            ..Mods::default()
+        },
+    ];
+    for (i, m) in held.into_iter().enumerate() {
+        click_at(&mut e, 180.0, 150.0, 1000.0 * (i as f64 + 1.0));
+        assert_eq!(sel(&e), ["A"], "{m:?}");
+        let d = draw(&mut e, A_RIGHT, (500.0, 400.0 + 50.0 * i as f64), m, false);
+        assert_eq!(d.brush, None, "no rectangle or lasso with {m:?}");
+        up(&mut e, 500.0, 400.0 + 50.0 * i as f64);
+    }
+    let all = connectors(&e);
+    assert_eq!(all.len(), 3, "{all:?}");
+    for k in &all {
+        assert_eq!(
+            connector_of(&e, k)
+                .from
+                .attachment()
+                .map(|(id, a)| (id.0.clone(), a)),
+            Some(("A".to_owned(), Anchor::Right))
+        );
+    }
+    assert_eq!(kinds(&e).iter().filter(|k| *k == "shapeRect").count(), 1);
+    assert_eq!(pos(&e, "A"), (100.0, 100.0));
+}
+
+/// A press on a connection handle draws a connector › Escape cancels the drawing of a connector.
+#[test]
+fn escape_cancels_the_drawing_of_a_connector() {
+    let mut e = a_selected();
+    let steps = e.undo_count();
+    draw(&mut e, A_RIGHT, (374.0, 150.0), mods(), false);
+    assert_eq!(connectors(&e).len(), 1, "drawn before Escape");
+    key(&mut e, "Escape", mods());
+    mv(&mut e, 450.0, 300.0);
+    up(&mut e, 450.0, 300.0);
+    assert_eq!(connectors(&e), Vec::<String>::new());
+    assert_eq!(sel(&e), ["A"]);
+    assert_eq!(e.undo_count(), steps);
+}
+
+// ------------------------------------------------------------------ shape-resize
+
+/// The resize handles keep their place beside the connection handles › A press on a resize handle
+/// resizes and draws nothing.
+#[test]
+fn a_press_on_a_resize_handle_resizes_and_draws_nothing() {
+    let mut e = a_selected();
+    draw(&mut e, (260.0, 150.0), (300.0, 150.0), mods(), true);
+    let a = get(&e, "A");
+    assert_eq!((a.x, a.w), (100.0, 200.0));
+    assert_eq!(connectors(&e), Vec::<String>::new());
+}
+
+/// The resize handles keep their place beside the connection handles › A press on a connection
+/// handle draws and does not resize.
+#[test]
+fn a_press_on_a_connection_handle_draws_and_does_not_resize() {
+    let mut e = a_selected();
+    draw(&mut e, A_RIGHT, (374.0, 150.0), mods(), true);
+    let k = only_connector(&e);
+    assert_eq!(
+        connector_of(&e, &k)
+            .from
+            .attachment()
+            .map(|(id, a)| (id.0.clone(), a)),
+        Some(("A".to_owned(), Anchor::Right))
+    );
+    let a = get(&e, "A");
+    assert_eq!((a.x, a.y, a.w, a.h), (100.0, 100.0, 160.0, 100.0));
+}
+
+// ------------------------------------------------------------------ rotation
+
+/// The connection handles turn with the element › A connector drawn from a turned element starts
+/// on its turned anchor.
+#[test]
+fn a_connector_drawn_from_a_turned_element_starts_on_its_turned_anchor() {
+    let mut r = rect("A", 230.0, 70.0);
+    r.angle = Some(90.0);
+    let mut e = editor_free(vec![r]);
+    guides_off(&mut e);
+    select_all(&mut e);
+    draw(&mut e, (244.0, 150.0), (600.0, 150.0), mods(), true);
+    let k = only_connector(&e);
+    let c = connector_of(&e, &k);
+    assert_eq!(
+        c.from.attachment().map(|(id, a)| (id.0.clone(), a)),
+        Some(("A".to_owned(), Anchor::Top))
+    );
+    assert_eq!(point_of(&c.from), (230.0, 150.0));
+    assert_eq!(route_of(&e, &k), [(230.0, 150.0), (600.0, 150.0)]);
+}
+
+/// The connection handles turn with the element › A press on the rotation handle still turns.
+#[test]
+fn a_press_on_the_rotation_handle_still_turns() {
+    let mut e = editor_free(vec![shape(
+        "P",
+        "postIt",
+        None,
+        (100.0, 100.0, 200.0, 200.0),
+    )]);
+    click(&mut e, 200.0, 200.0);
+    turn_by(&mut e, 30.0, mods(), false);
+    assert!((get(&e, "P").angle.unwrap_or(0.0) - 30.0).abs() < 1e-6);
+    assert_eq!(connectors(&e), Vec::<String>::new());
+}
+
+/// The connection handles turn with the element › The rotation handle wins over a connection
+/// handle.
+#[test]
+fn the_rotation_handle_wins_over_a_connection_handle() {
+    let mut e = editor_free(vec![shape("P", "postIt", None, (100.0, 100.0, 60.0, 60.0))]);
+    e.handle(Input::ZoomTo {
+        level: 0.1,
+        x: 0.0,
+        y: 0.0,
+        t: 0.0,
+    });
+    let (cx, cy) = e.to_screen(130.0, 130.0);
+    click(&mut e, cx, cy);
+    assert_eq!(sel(&e), ["P"]);
+    let rotate = rotate_handle(&mut e).expect("a rotation handle");
+    let left = handles(&mut e)
+        .into_iter()
+        .find(|h| h.1 == Anchor::Left)
+        .expect("a left connection handle");
+    let half = ((rotate.0 + left.2) / 2.0, (rotate.1 + left.3) / 2.0);
+    let (sx, sy) = e.to_screen(half.0, half.1);
+    // Around the centre (130, 130), a quarter turn on the screen.
+    let (scx, scy) = e.to_screen(130.0, 130.0);
+    let (rx, ry) = (sx - scx, sy - scy);
+    down(&mut e, sx, sy);
+    for i in 1..=10 {
+        let a = std::f64::consts::FRAC_PI_2 * f64::from(i) / 10.0;
+        let (sin, cos) = (a.sin(), a.cos());
+        mv(&mut e, scx + rx * cos - ry * sin, scy + rx * sin + ry * cos);
+    }
+    up(&mut e, scx - ry, scy + rx);
+    assert!(get(&e, "P").angle.is_some(), "the Post-it turns");
+    assert_eq!(connectors(&e), Vec::<String>::new());
+}

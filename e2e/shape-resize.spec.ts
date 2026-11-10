@@ -2,12 +2,15 @@ import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import type { Shape } from '../src/core-pkg/board'
 import {
+	attachmentOf,
 	bar,
 	base,
 	boxOf,
 	click,
 	connectionHandlePoints,
+	connectorIds,
 	drag,
+	drawFrom,
 	editingId,
 	fontSizeOf,
 	freeText,
@@ -1409,5 +1412,33 @@ test.describe('The resize handles keep their place beside the connection handles
 			['A', 'bottom', 180, 214],
 			['A', 'left', 86, 150],
 		])
+	})
+})
+
+test.describe('The resize handles keep their place beside the connection handles', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+		await seed(page, {
+			shapes: [rect('A', 100, 100)],
+			settings: { nonOverlap: false, guides: false },
+		})
+		await click(page, { x: 180, y: 150 })
+	})
+
+	test('A press on a resize handle resizes and draws nothing', async ({ page }) => {
+		await drawFrom(page, { x: 260, y: 150 }, { x: 300, y: 150 })
+		const a = await readShape(page, 'A')
+		expect([a.x, a.w]).toEqual([100, 200])
+		expect(await connectorIds(page)).toEqual([])
+	})
+
+	test('A press on a connection handle draws and does not resize', async ({ page }) => {
+		await drawFrom(page, { x: 274, y: 150 }, { x: 374, y: 150 })
+		const [k] = await connectorIds(page)
+		expect(k).toBeDefined()
+		if (!k) return
+		expect(await attachmentOf(page, k, 'from')).toBe('A:right')
+		const a = await readShape(page, 'A')
+		expect([a.x, a.y, a.w, a.h]).toEqual([100, 100, 160, 100])
 	})
 })
