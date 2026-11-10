@@ -52,8 +52,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 9. Handles of a selected connector (connectors: "A selected connector shows a handle on each end")
 
-- [ ] 9.1 Write the failing Playwright tests in `e2e/connectors.spec.ts`: `A selected connector shows a handle on each end › A selected connector shows two end handles` (two `[data-part="end-handle"]` at the screen points of the ends, no resize handle, no rotation handle, no box outline), `› A connector opens no text`. Run `npx playwright test e2e/connectors.spec.ts --project=chromium -g "end handles|opens no text"`; expected failure: no end handle (locator not found), a box outline drawn; "A connector opens no text" may pass (a guard, say so).
-- [ ] 9.2 Implement design D12 (selection part): the end handles in the selection layer for a shape whose role hits on a line, no box outline for it; a press on an end handle reaches the core as a press on the line. Verify the command of 9.1, `npx playwright test e2e/board-interaction.spec.ts e2e/rotation.spec.ts e2e/shape-resize.spec.ts --project=chromium`.
+- [x] 9.1 Write the failing Playwright tests in `e2e/connectors.spec.ts`: `A selected connector shows a handle on each end › A selected connector shows two end handles` (two `[data-part="end-handle"]` at the screen points of the ends, no resize handle, no rotation handle, no box outline), `› A connector opens no text`. Run `npx playwright test e2e/connectors.spec.ts --project=chromium -g "end handles|opens no text"`; expected failure: no end handle (locator not found), a box outline drawn; "A connector opens no text" may pass (a guard, say so).
+- [x] 9.2 Implement design D12 (selection part): the end handles in the selection layer for a shape whose role hits on a line, no box outline for it; a press on an end handle reaches the core as a press on the line. Verify the command of 9.1, `npx playwright test e2e/board-interaction.spec.ts e2e/rotation.spec.ts e2e/shape-resize.spec.ts --project=chromium`.
 
 ## 10. Deletion cascade (shape-lifecycle: "Deleting an element deletes the connectors attached to it")
 
