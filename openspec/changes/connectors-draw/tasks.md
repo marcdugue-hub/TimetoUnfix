@@ -50,9 +50,9 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 10. The whole suites
 
-- [ ] 10.1 Run `npm run test:e2e` and `npm run test:unit`; for every failure, decide whether a spec of this change legitimately changed its expectation (a press 14 pixels outside a selected connectable shape now lands on a connection handle; a press on an end handle now moves the end and not the connector): if so, edit it with the same intention and name the spec change in its commit; otherwise it is a regression: fix the code, not the test. Verify both suites green.
+- [x] 10.1 Run `npm run test:e2e` and `npm run test:unit`; for every failure, decide whether a spec of this change legitimately changed its expectation (a press 14 pixels outside a selected connectable shape now lands on a connection handle; a press on an end handle now moves the end and not the connector): if so, edit it with the same intention and name the spec change in its commit; otherwise it is a regression: fix the code, not the test. Verify both suites green.
 
 ## 11. Docs and final checks
 
 - [x] 11.1 Write `docs/decisions/0075-connectors-draw.md` (next free number; design D13) and its row in `docs/decisions/README.md`. Fill "Choices made during apply" in `design.md`. No edit under `unfix/`. Verify `npm run lint` and the decisions index lists 0075.
-- [ ] 11.2 Final checks: `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `npm run test:e2e`, `TTUFX_PORT=5191 npx playwright test e2e/fluidity.spec.ts --project=chromium-fluidity --no-deps`, `npm run build && npm run build:electron && npm run test:desktop` (the gate runs with `--desktop`), `openspec validate connectors-draw --strict`. Verify all green and the history passes `tdd-check.sh`.
+- [x] 11.2 Final checks: `npm run lint`, `npm run lint:rust`, `npm run typecheck`, `npm run test:core`, `npm run test:unit`, `npm run test:e2e`, `TTUFX_PORT=5191 npx playwright test e2e/fluidity.spec.ts --project=chromium-fluidity --no-deps`, `npm run build && npm run build:electron && npm run test:desktop` (the gate runs with `--desktop`), `openspec validate connectors-draw --strict`. Verify all green and the history passes `tdd-check.sh`.
