@@ -3,7 +3,13 @@ import { join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { ShapeDef } from '../../core-pkg/board'
 import init, { Board } from '../../core-pkg/board'
-import { connectorAttributes, connectorHeads, connectorPath } from './connector'
+import {
+	connectorAttributes,
+	connectorHeads,
+	connectorPath,
+	labelCut,
+	labelWidth,
+} from './connector'
 
 /** Spec `connectors` (change `connectors-model`, design D12): the drawing of a connector. */
 
@@ -102,5 +108,47 @@ describe('The curve route leaves each anchor perpendicular to its side', () => {
 				'curve',
 			),
 		).toBe('M 0 0 C 100 0 20 160 120 160')
+	})
+})
+
+/** Spec `connectors` (change `connector-label`, design D7): the field of a label and its cut. */
+describe('The line of a connector is cut behind its label', () => {
+	it('The line is cut behind the field', () => {
+		const cut = labelCut(
+			{ x: 330, y: 150 },
+			{ w: 24, h: 18.2 },
+			{ x: 260, y: 150, w: 140, h: 0 },
+			12,
+		)
+		expect(cut).not.toBeNull()
+		if (!cut) return
+		expect(cut.field.x).toBeCloseTo(318, 9)
+		expect(cut.field.y).toBeCloseTo(140.9, 9)
+		expect(cut.field.w).toBeCloseTo(24, 9)
+		expect(cut.field.h).toBeCloseTo(18.2, 9)
+		// The hole is the field grown by 4 document units on each side.
+		expect(cut.hole.x).toBeCloseTo(314, 9)
+		expect(cut.hole.y).toBeCloseTo(136.9, 9)
+		expect(cut.hole.w).toBeCloseTo(32, 9)
+		expect(cut.hole.h).toBeCloseTo(26.2, 9)
+		// The outer rectangle holds the route grown by the reach of the heads and the stroke.
+		expect(cut.outer.x).toBeLessThanOrEqual(260 - 12)
+		expect(cut.outer.y).toBeLessThanOrEqual(150 - 12)
+		expect(cut.outer.x + cut.outer.w).toBeGreaterThanOrEqual(400 + 12)
+		expect(cut.outer.y + cut.outer.h).toBeGreaterThanOrEqual(150 + 12)
+	})
+
+	it('A connector with no label is drawn whole', () => {
+		expect(labelCut({ x: 330, y: 150 }, null, { x: 260, y: 150, w: 140, h: 0 }, 12)).toBeNull()
+	})
+})
+
+describe('The label of a connector wraps at 200 units', () => {
+	it('A short label is one line narrower than its maximum width', () => {
+		expect(labelWidth([24.5])).toBe(24.5)
+		expect(labelWidth([120, 180, 90])).toBe(180)
+		// Never wider than the maximum width of the kind.
+		expect(labelWidth([120, 230])).toBe(200)
+		expect(labelWidth([])).toBe(0)
 	})
 })
