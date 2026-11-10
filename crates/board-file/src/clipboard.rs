@@ -118,6 +118,16 @@ pub fn read(text: &str) -> Option<Fragment> {
         if shape.group.as_ref().is_some_and(|g| !group_ids.contains(g)) {
             shape.group = None;
         }
+        // An end of a connector that names a shape the copy does not hold is a free end at its
+        // point; the copy is not refused for it (connectors-model, design D10).
+        if let Some(c) = shape.connector.as_mut() {
+            for end in [&mut c.from, &mut c.to] {
+                if end.shape.as_ref().is_some_and(|s| !ids.contains(s)) {
+                    end.shape = None;
+                    end.anchor = None;
+                }
+            }
+        }
     }
     // A group whose parent is not part of the copy is a root group.
     for group in &mut groups {

@@ -166,6 +166,21 @@ pub(crate) fn attached_to(doc: &Document, removed: &BTreeSet<ShapeId>) -> Vec<Sh
         .collect()
 }
 
+/// The ends of a copied connector given to the copies (design D10): an end attached to a shape that
+/// `map` gives a copy of is attached to that copy, at the same anchor; any other end becomes free
+/// at its point.
+pub(crate) fn remap_ends(c: &mut Connector, map: impl Fn(&ShapeId) -> Option<ShapeId>) {
+    for end in [&mut c.from, &mut c.to] {
+        match end.shape.as_ref().and_then(&map) {
+            Some(copy) if end.anchor.is_some() => end.shape = Some(copy),
+            _ => {
+                end.shape = None;
+                end.anchor = None;
+            }
+        }
+    }
+}
+
 /// The connector of a moved shape, its ends and its route moved by the offset (design D7). The
 /// attached ends are put back on their anchors by the next settle, so that only the free ends
 /// move.
