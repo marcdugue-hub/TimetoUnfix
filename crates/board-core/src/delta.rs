@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(feature = "ts")]
 use tsify::Tsify;
 
-use board_model::{GroupId, KindId, Shape, ShapeId};
+use board_model::{Anchor, GroupId, KindId, Shape, ShapeId};
 
 use crate::geometry::Pt;
 
@@ -62,6 +62,18 @@ pub enum BaseMarkerCommand {
 #[serde(rename_all = "camelCase")]
 pub struct RotateHandle {
     pub id: ShapeId,
+    pub x: f64,
+    pub y: f64,
+}
+
+/// A connection handle the page draws (connectors-draw, design D6): the shape and the anchor it
+/// belongs to, and its centre in document units. Session view data: never in the document.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct ConnectionHandle {
+    pub id: ShapeId,
+    pub anchor: Anchor,
     pub x: f64,
     pub y: f64,
 }
@@ -268,4 +280,7 @@ pub struct Delta {
     /// A right click hit a shape: the page opens the context menu (`stacking-order`, design D5).
     /// Transient session view, true only in the delta of that input.
     pub context_menu: bool,
+    /// The connection handles to draw (connectors-draw, design D6): the four of the only selected
+    /// connectable shape when idle, those of the lit elements while a connector end is dragged.
+    pub connection_handles: Vec<ConnectionHandle>,
 }

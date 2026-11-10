@@ -958,6 +958,7 @@ impl Editor {
             pages: self.page_infos(),
             page: self.current_page_id().0,
             context_menu: std::mem::take(&mut self.context_menu),
+            connection_handles: Vec::new(),
         }
     }
 
