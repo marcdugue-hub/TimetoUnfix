@@ -972,3 +972,134 @@ fn drawing_between_two_bases_moves_no_base() {
     );
     assert_eq!(end_attachment(&e), Some(("B2".to_owned(), Anchor::Left)));
 }
+
+// ------------------------------------------------------------------ moving an end
+
+/// Rectangles A at (100, 100) and B at (400, 100), joined by the elbow connector `k` from the
+/// right anchor of A to the left anchor of B, with `extra` shapes, and `k` selected.
+fn joined_selected(extra: Vec<board_core::Shape>) -> Editor {
+    let mut shapes = vec![rect("A", 100.0, 100.0), rect("B", 400.0, 100.0)];
+    shapes.extend(extra);
+    shapes.push(elbow("k", on("A", Anchor::Right), on("B", Anchor::Left)));
+    let mut e = editor_free(shapes);
+    guides_off(&mut e);
+    click(&mut e, 330.0, 150.0);
+    assert_eq!(sel(&e), ["k"]);
+    e
+}
+
+/// `(shape, anchor)` of an end, or `None` when it is free.
+fn att(end: &board_core::End) -> Option<(String, Anchor)> {
+    end.attachment().map(|(id, a)| (id.0.clone(), a))
+}
+
+/// Dragging an end of a selected connector detaches and attaches it › Dragging an attached end
+/// leaves it free.
+#[test]
+fn dragging_an_attached_end_leaves_it_free() {
+    let mut e = joined_selected(Vec::new());
+    draw(&mut e, (400.0, 150.0), (500.0, 400.0), mods(), true);
+    let c = connector_of(&e, "k");
+    assert_eq!(att(&c.from), Some(("A".to_owned(), Anchor::Right)));
+    assert_eq!(att(&c.to), None);
+    assert_eq!(point_of(&c.to), (500.0, 400.0));
+    assert_eq!(
+        route_of(&e, "k"),
+        [(260.0, 150.0), (500.0, 150.0), (500.0, 400.0)]
+    );
+    assert_eq!(sel(&e), ["k"]);
+    assert_eq!(pos(&e, "A"), (100.0, 100.0));
+    assert_eq!(pos(&e, "B"), (400.0, 100.0));
+}
+
+/// Dragging an end of a selected connector detaches and attaches it › Dropping a free end on a
+/// handle attaches it.
+#[test]
+fn dropping_a_free_end_on_a_handle_attaches_it() {
+    let mut e = editor_free(vec![
+        rect("A", 100.0, 100.0),
+        rect("B", 400.0, 100.0),
+        elbow("k", on("A", Anchor::Right), at(500.0, 400.0)),
+    ]);
+    guides_off(&mut e);
+    click(&mut e, 500.0, 300.0);
+    assert_eq!(sel(&e), ["k"]);
+    draw(&mut e, (500.0, 400.0), (480.0, 214.0), mods(), true);
+    let c = connector_of(&e, "k");
+    assert_eq!(att(&c.to), Some(("B".to_owned(), Anchor::Bottom)));
+    assert_eq!(point_of(&c.to), (480.0, 200.0));
+}
+
+/// Dragging an end of a selected connector detaches and attaches it › Moving the start of a
+/// connector to another element.
+#[test]
+fn moving_the_start_of_a_connector_to_another_element() {
+    let mut e = joined_selected(vec![rect("C", 100.0, 300.0)]);
+    draw(&mut e, (260.0, 150.0), (274.0, 350.0), mods(), true);
+    let c = connector_of(&e, "k");
+    assert_eq!(att(&c.from), Some(("C".to_owned(), Anchor::Right)));
+    assert_eq!(point_of(&c.from), (260.0, 350.0));
+    assert_eq!(att(&c.to), Some(("B".to_owned(), Anchor::Left)));
+}
+
+/// Dragging an end of a selected connector detaches and attaches it › A press on an end handle
+/// over an element drags the end.
+#[test]
+fn a_press_on_an_end_handle_over_an_element_drags_the_end() {
+    let mut e = joined_selected(Vec::new());
+    draw(&mut e, (400.0, 150.0), (400.0, 250.0), mods(), false);
+    let c = connector_of(&e, "k");
+    assert_eq!(att(&c.to), None);
+    assert_eq!(point_of(&c.to), (400.0, 250.0));
+    assert_eq!(sel(&e), ["k"]);
+    assert_eq!(pos(&e, "B"), (400.0, 100.0));
+    up(&mut e, 400.0, 250.0);
+    assert_eq!(sel(&e), ["k"]);
+}
+
+/// Dragging an end of a selected connector detaches and attaches it › A press on an end handle
+/// without moving changes nothing.
+#[test]
+fn a_press_on_an_end_handle_without_moving_changes_nothing() {
+    let mut e = joined_selected(Vec::new());
+    let steps = e.undo_count();
+    down(&mut e, 400.0, 150.0);
+    mv(&mut e, 403.0, 150.0);
+    up(&mut e, 403.0, 150.0);
+    assert_eq!(
+        att(&connector_of(&e, "k").to),
+        Some(("B".to_owned(), Anchor::Left))
+    );
+    assert_eq!(sel(&e), ["k"]);
+    assert_eq!(e.undo_count(), steps);
+}
+
+/// Dragging an end of a selected connector detaches and attaches it › Escape gives the end back.
+#[test]
+fn escape_gives_the_end_back() {
+    let mut e = joined_selected(Vec::new());
+    let steps = e.undo_count();
+    draw(&mut e, (400.0, 150.0), (500.0, 400.0), mods(), false);
+    assert_eq!(att(&connector_of(&e, "k").to), None, "free during the drag");
+    key(&mut e, "Escape", mods());
+    mv(&mut e, 600.0, 500.0);
+    up(&mut e, 600.0, 500.0);
+    assert_eq!(
+        att(&connector_of(&e, "k").to),
+        Some(("B".to_owned(), Anchor::Left))
+    );
+    assert_eq!(route_of(&e, "k"), [(260.0, 150.0), (400.0, 150.0)]);
+    assert_eq!(e.undo_count(), steps);
+}
+
+/// Dragging an end of a selected connector detaches and attaches it › An end is not attached to the
+/// anchor of the other end.
+#[test]
+fn an_end_is_not_attached_to_the_anchor_of_the_other_end() {
+    let mut e = joined_selected(Vec::new());
+    draw(&mut e, (400.0, 150.0), (274.0, 150.0), mods(), true);
+    let c = connector_of(&e, "k");
+    assert_eq!(att(&c.from), Some(("A".to_owned(), Anchor::Right)));
+    assert_eq!(att(&c.to), None);
+    assert_eq!(point_of(&c.to), (274.0, 150.0));
+}

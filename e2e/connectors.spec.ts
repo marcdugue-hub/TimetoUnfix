@@ -1274,3 +1274,111 @@ test.describe('An end snaps to the connection handle of an element', () => {
 		expect(end.y).toBeCloseTo(132, 0)
 	})
 })
+
+test.describe('Dragging an end of a selected connector detaches and attaches it', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	/** `joined` from (400, 100) with `extra` shapes, the connector `k` selected by its line. */
+	async function selectJoined(page: Page, extra: Document['shapes'] = []): Promise<void> {
+		const doc = joined([400, 100])
+		await seed(page, {
+			...doc,
+			shapes: [...doc.shapes.slice(0, 2), ...extra, ...doc.shapes.slice(2)],
+		})
+		await click(page, { x: 330, y: 150 })
+		expect(await selectedIds(page)).toEqual(['k'])
+	}
+
+	test('Dragging an attached end leaves it free', async ({ page }) => {
+		await selectJoined(page)
+		await drawFrom(page, { x: 400, y: 150 }, { x: 500, y: 400 })
+		expect(await attachmentOf(page, 'k', 'from')).toBe('A:right')
+		expect(await attachmentOf(page, 'k', 'to')).toBe('free')
+		await expectRoute(page, 'k', [
+			[260, 150],
+			[500, 150],
+			[500, 400],
+		])
+		expect(await selectedIds(page)).toEqual(['k'])
+		const a = await readShape(page, 'A')
+		const b = await readShape(page, 'B')
+		expect([a.x, a.y, b.x, b.y]).toEqual([100, 100, 400, 100])
+	})
+
+	test('Dropping a free end on a handle attaches it', async ({ page }) => {
+		await seed(
+			page,
+			free([
+				rect('A', 100, 100),
+				rect('B', 400, 100),
+				connector('k', { shape: 'A', anchor: 'right' }, { x: 500, y: 400 }),
+			]),
+		)
+		await click(page, { x: 500, y: 300 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		await drawFrom(page, { x: 500, y: 400 }, { x: 480, y: 214 })
+		expect(await attachmentOf(page, 'k', 'to')).toBe('B:bottom')
+		const to = (await endsOf(page, 'k')).to
+		expect([round(to.x), round(to.y)]).toEqual([480, 200])
+	})
+
+	test('Moving the start of a connector to another element', async ({ page }) => {
+		await selectJoined(page, [rect('C', 100, 300)])
+		await drawFrom(page, { x: 260, y: 150 }, { x: 274, y: 350 })
+		expect(await attachmentOf(page, 'k', 'from')).toBe('C:right')
+		const from = (await endsOf(page, 'k')).from
+		expect([round(from.x), round(from.y)]).toEqual([260, 350])
+		expect(await attachmentOf(page, 'k', 'to')).toBe('B:left')
+	})
+
+	test('A press on an end handle over an element drags the end', async ({ page }) => {
+		await selectJoined(page)
+		await drawFrom(page, { x: 400, y: 150 }, { x: 400, y: 250 }, { release: false })
+		const to = (await endsOf(page, 'k')).to
+		expect(to.x).toBeCloseTo(400, 0)
+		expect(to.y).toBeCloseTo(250, 0)
+		expect(await selectedIds(page)).toEqual(['k'])
+		await release(page)
+		expect(await selectedIds(page)).toEqual(['k'])
+		const b = await readShape(page, 'B')
+		expect([b.x, b.y]).toEqual([400, 100])
+	})
+
+	test('A press on an end handle without moving changes nothing', async ({ page }) => {
+		await selectJoined(page)
+		const before = await readHistory(page)
+		await drawFrom(page, { x: 400, y: 150 }, { x: 403, y: 150 }, { steps: 3 })
+		expect(await attachmentOf(page, 'k', 'to')).toBe('B:left')
+		expect(await selectedIds(page)).toEqual(['k'])
+		expect(await readHistory(page)).toEqual(before)
+	})
+
+	test('Escape gives the end back', async ({ page }) => {
+		await selectJoined(page)
+		const before = await readHistory(page)
+		await drawFrom(page, { x: 400, y: 150 }, { x: 500, y: 400 }, { release: false })
+		expect(await attachmentOf(page, 'k', 'to')).toBe('free')
+		await page.keyboard.press('Escape')
+		const far = await toScreen(page, { x: 600, y: 500 })
+		await page.mouse.move(far.x, far.y, { steps: 4 })
+		await release(page)
+		expect(await attachmentOf(page, 'k', 'to')).toBe('B:left')
+		await expectRoute(page, 'k', [
+			[260, 150],
+			[400, 150],
+		])
+		expect(await readHistory(page)).toEqual(before)
+	})
+
+	test('An end is not attached to the anchor of the other end', async ({ page }) => {
+		await selectJoined(page)
+		await drawFrom(page, { x: 400, y: 150 }, { x: 274, y: 150 })
+		expect(await attachmentOf(page, 'k', 'from')).toBe('A:right')
+		expect(await attachmentOf(page, 'k', 'to')).toBe('free')
+		const to = (await endsOf(page, 'k')).to
+		expect(to.x).toBeCloseTo(274, 0)
+		expect(to.y).toBeCloseTo(150, 0)
+	})
+})

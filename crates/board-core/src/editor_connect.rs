@@ -92,6 +92,13 @@ impl Editor {
             .collect()
     }
 
+    /// Starts the drag of an end of a selected connector when a press hits its end handle (design
+    /// D3).
+    pub(super) fn press_on_end_handle(&mut self, screen: Pt) -> bool {
+        let _ = screen;
+        false
+    }
+
     /// Starts drawing a connector when a press lands within `CONNECT_HANDLE_HIT` screen pixels of
     /// a connection handle of the source shape, the nearest one winning (design D3). Modifiers
     /// change nothing to it.

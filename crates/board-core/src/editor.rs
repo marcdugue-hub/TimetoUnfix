@@ -1058,8 +1058,11 @@ impl Editor {
         if self.press_on_handle(screen, mods) {
             return;
         }
-        // A connection handle wins over the shape under it, whatever modifier is held
-        // (connectors-draw, design D3).
+        // An end handle of a selected connector, then a connection handle, win over the shape
+        // under them, whatever modifier is held (connectors-draw, design D3).
+        if self.press_on_end_handle(screen) {
+            return;
+        }
         if self.press_on_connection_handle(screen) {
             return;
         }
