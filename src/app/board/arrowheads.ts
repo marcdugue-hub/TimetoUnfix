@@ -117,3 +117,8 @@ export function headDirections(
 	if (!after || !before) return null
 	return { start: [first, after], end: [last, before] }
 }
+
+/** How far a head reaches beyond the line it ends. */
+export function headReach(_width: number): number {
+	throw new Error('not implemented')
+}

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { headReach } from '../board/arrowheads'
 import { SHADOW } from '../board/shadow'
 import { exportBox, MARGIN, shadowExtent } from './box'
 
@@ -44,5 +45,22 @@ describe('the box of the export', () => {
 		expect(box?.x).toBe(-e - 32)
 		// The right side is the one of the shape without shadow: 110 + 32.
 		expect((box?.x ?? 0) + (box?.w ?? 0)).toBe(142)
+	})
+})
+
+describe('Every style of a connector is exported as drawn', () => {
+	it('The view box holds the curve and the heads', () => {
+		// The farthest a head reaches beyond its line: 2.5 widths on each side and half its outline.
+		expect(headReach(2)).toBe(6)
+		expect(headReach(20)).toBe(60)
+		const rect = { x: 100, y: 100, w: 200, h: 0 }
+		const plain = exportBox([{ rect, shadow: false }])
+		const line = exportBox([{ rect, shadow: false, line: 20 }])
+		expect(line).toEqual({
+			x: (plain?.x ?? 0) - 60,
+			y: (plain?.y ?? 0) - 60,
+			w: (plain?.w ?? 0) + 120,
+			h: (plain?.h ?? 0) + 120,
+		})
 	})
 })

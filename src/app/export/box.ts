@@ -15,6 +15,8 @@ export interface Rect {
 export interface Part {
 	rect: Rect
 	shadow: boolean
+	/** The width of the line of a connector, whose arrowheads reach beyond its route. */
+	line?: number
 }
 
 /** The margin around the drawing, in document units (spec `export`, "The file holds the whole drawing"). */
