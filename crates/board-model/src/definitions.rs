@@ -20,6 +20,8 @@ use crate::stages::{STAGES, Stage};
 pub enum HitArea {
     Outline,
     Surface,
+    /// On the line of its route: the connector (connectors-model, design D2).
+    Line,
 }
 
 /// What a kind does in the rules (nested-containment, design D1). The three parts are
@@ -118,6 +120,8 @@ pub enum Family {
     Teaming,
     /// The four free shapes of the Shapes group (shapes-core, design D1).
     Shape,
+    /// The connector (connectors-model, design D1): named by no palette group.
+    Connector,
 }
 
 /// The geometric figure inscribed in the box of a shape.
@@ -152,6 +156,8 @@ pub enum Primitive {
     /// An isosceles triangle, its apex at the middle of the top side of its box and its base along
     /// the bottom side (shapes-core, D2).
     Triangle,
+    /// An open line through the points of a route (connectors-model, design D1).
+    Connector,
 }
 
 /// A width and a height, in document units.
@@ -544,6 +550,8 @@ pub struct ShapeDef {
     /// (shapes-core, design D8). Data of the view.
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub tile_icon: Option<&'static str>,
+    /// A connector may be attached to the shapes of the kind (connectors-model, design D2).
+    pub connectable: bool,
 }
 
 // ---------------------------------------------------------------------- rows
@@ -692,6 +700,7 @@ const fn base(
         unique: false,
         draw: None,
         tile_icon: None,
+        connectable: false,
         image: None,
     }
 }
@@ -743,6 +752,7 @@ const fn forum(
         unique: false,
         draw: None,
         tile_icon: None,
+        connectable: false,
         image: None,
     }
 }
@@ -793,6 +803,7 @@ const fn bar(
         unique: false,
         draw: None,
         tile_icon: None,
+        connectable: false,
         image: None,
     }
 }
@@ -843,6 +854,7 @@ const fn vertical(
         unique: false,
         draw: None,
         tile_icon: None,
+        connectable: false,
         image: None,
     }
 }
@@ -895,6 +907,7 @@ const fn turf(
         unique: false,
         draw: None,
         tile_icon: None,
+        connectable: false,
         image: None,
     }
 }
@@ -975,6 +988,7 @@ const fn avatar(
         unique: false,
         draw: None,
         tile_icon: None,
+        connectable: false,
         image: None,
     }
 }
@@ -1045,6 +1059,7 @@ const fn star(
         unique: false,
         draw: None,
         tile_icon: None,
+        connectable: false,
         image: None,
     }
 }
@@ -1105,6 +1120,7 @@ const fn team(
         unique: false,
         draw: None,
         tile_icon: None,
+        connectable: false,
         image: None,
     }
 }
@@ -1153,6 +1169,7 @@ const LIFECYCLE_BADGE: ShapeDef = ShapeDef {
     unique: false,
     draw: None,
     tile_icon: None,
+    connectable: false,
     image: None,
 };
 
@@ -1230,6 +1247,7 @@ const fn free_shape(
         unique: false,
         draw: Some(draw),
         tile_icon: Some(tile_icon),
+        connectable: false,
         image: None,
     }
 }
@@ -1457,6 +1475,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         unique: false,
         draw: None,
         tile_icon: None,
+        connectable: false,
         image: None,
     },
     // A person: a face on a disc, a member of a Base like a Crew, in front of the Crews. The four
@@ -1560,6 +1579,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         unique: false,
         draw: None,
         tile_icon: None,
+        connectable: false,
         image: Some(ImageSpec {
             max_side: 400.0,
             cascade: 24.0,
@@ -1613,6 +1633,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         unique: false,
         draw: None,
         tile_icon: None,
+        connectable: false,
         image: Some(ImageSpec {
             max_side: 200.0,
             cascade: 24.0,
@@ -1684,6 +1705,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         unique: false,
         draw: None,
         tile_icon: None,
+        connectable: false,
         image: None,
     },
     // The legend (legend, design D1): a free shape of automatic size that lists the symbols of the
@@ -1731,6 +1753,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         unique: true,
         draw: None,
         tile_icon: None,
+        connectable: false,
         image: None,
     },
     // The free text (free-text, design D1): text alone, with no fill and no outline, a free
@@ -1795,6 +1818,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         unique: false,
         draw: None,
         tile_icon: None,
+        connectable: false,
         image: None,
     },
     // The four free shapes (shapes-core, design D1): editor choices, not unFIX symbols. Shift
@@ -1887,7 +1911,7 @@ mod tests {
     }
 
     /// The palette groups of the page, in their order, as the kinds the tests name them by.
-    const KEYS: [&str; 49] = [
+    const KEYS: [&str; 50] = [
         "base",
         "baseStronglyAligned",
         "baseLooselyAligned",
@@ -1937,6 +1961,7 @@ mod tests {
         "shapeRect",
         "shapeDiamond",
         "shapeTriangle",
+        "connector",
     ];
 
     /// The four free shapes of the Shapes group, in the order of the palette (spec `shapes`).
@@ -1970,9 +1995,9 @@ mod tests {
     ];
 
     #[test]
-    fn the_table_holds_49_kinds_and_32_in_the_palette() {
-        // Spec `shape-definitions` changed by `shapes-core`: 49 kinds, 32 shown, 17 hidden.
-        assert_eq!(DEFINITIONS.len(), 49);
+    fn the_table_holds_50_kinds_and_32_in_the_palette() {
+        // Spec `shape-definitions` changed by `connectors-model`: 50 kinds, 32 shown, 18 hidden.
+        assert_eq!(DEFINITIONS.len(), 50);
         for (i, a) in DEFINITIONS.iter().enumerate() {
             for b in &DEFINITIONS[i + 1..] {
                 assert_ne!(a.key, b.key);
@@ -2019,6 +2044,7 @@ mod tests {
             "teamDynamic",
             "teamMission",
             "teamLiquid",
+            "connector",
         ] {
             assert!(!visible.contains(&key), "{key} is hidden");
         }
@@ -2118,9 +2144,14 @@ mod tests {
             assert_eq!(d.resize.and_then(|r| r.keep_ratio), ratio, "{}", d.key);
             // The image and the card are left out of the footprint too (image-import, design D1),
             // and so are the free shapes, contained like an image (shapes-core, design D1).
+            // The connector takes no part in the footprint either (connectors-model, design D1).
             assert_eq!(
                 d.role.footprint,
-                !(annotation || d.key == "image" || d.key == "card" || d.family == Family::Shape),
+                !(annotation
+                    || d.key == "image"
+                    || d.key == "card"
+                    || d.family == Family::Shape
+                    || d.family == Family::Connector),
                 "{}",
                 d.key
             );
@@ -2432,7 +2463,7 @@ mod tests {
             [
                 20, 20, 20, 20, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 40, 40, 40, 40, 40, 50, 60,
                 60, 70, 70, 70, 70, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 100,
-                100, 100, 100, 100, 100, 100, 100, 100
+                100, 100, 100, 100, 100, 100, 100, 100, 100
             ]
         );
         assert!(layers.windows(2).all(|w| w[0] <= w[1]));
@@ -2441,7 +2472,7 @@ mod tests {
         // design D1).
         assert_eq!(layers.iter().filter(|l| **l == 90).count(), 0);
         assert_eq!(layers.iter().filter(|l| **l == 110).count(), 0);
-        for key in ["image", "card", "postIt", "legend", "text"]
+        for key in ["image", "card", "postIt", "legend", "text", "connector"]
             .iter()
             .chain(SHAPES.iter())
         {
@@ -2475,6 +2506,8 @@ mod tests {
             ("shapeRect", 100),
             ("shapeDiamond", 100),
             ("shapeTriangle", 100),
+            // The connector is new: no document written before the free stack holds one.
+            ("connector", 100),
         ];
         for (key, former) in free {
             assert_eq!(get(key).layer, FREE_LAYER, "{key}");
@@ -2536,6 +2569,7 @@ mod tests {
                 k if k.starts_with("star") || k == "lifecycleBadge" => Family::Annotation,
                 k if k.starts_with("team") => Family::Teaming,
                 k if k.starts_with("shape") => Family::Shape,
+                "connector" => Family::Connector,
                 _ => Family::Note,
             };
             assert_eq!(d.family, expected, "{}", d.key);
@@ -2548,16 +2582,19 @@ mod tests {
         // neither (nested-containment, design D1).
         for d in DEFINITIONS {
             let role = d.role;
-            // The Post-it and the legend are the only kinds that are neither, so every other kind
-            // states one part.
+            // The Post-it, the legend and the connector are the only kinds that are neither, so
+            // every other kind states one part (connectors-model adds the connector).
             assert_eq!(
                 role.contains || role.contained,
-                !["postIt", "legend"].contains(&d.key),
+                !["postIt", "legend", "connector"].contains(&d.key),
                 "{}",
                 d.key
             );
             assert!(
-                matches!(role.hit, HitArea::Outline | HitArea::Surface),
+                matches!(
+                    role.hit,
+                    HitArea::Outline | HitArea::Surface | HitArea::Line
+                ),
                 "{}",
                 d.key
             );
@@ -2593,15 +2630,18 @@ mod tests {
             let expected = matches!(d.family, Family::Forum | Family::Crew);
             assert_eq!(d.role.peer, expected, "{}", d.key);
         }
-        assert_eq!(DEFINITIONS.iter().filter(|d| !d.role.peer).count(), 32);
+        // 33 since `connectors-model` adds the connector, which is no peer.
+        assert_eq!(DEFINITIONS.iter().filter(|d| !d.role.peer).count(), 33);
     }
 
     #[test]
     fn every_kind_but_the_post_it_and_the_legend_can_be_contained() {
+        // Since `connectors-model` the connector is never contained either: it follows the shapes
+        // its ends are attached to and no container.
         for d in DEFINITIONS {
             assert_eq!(
                 d.role.contained,
-                !["postIt", "legend"].contains(&d.key),
+                !["postIt", "legend", "connector"].contains(&d.key),
                 "{}",
                 d.key
             );
@@ -2611,8 +2651,11 @@ mod tests {
     #[test]
     fn only_a_base_is_hit_by_its_outline() {
         for d in DEFINITIONS {
+            // The connector is hit on its line (connectors-model, design D2).
             let expected = if d.family == Family::Base {
                 HitArea::Outline
+            } else if d.family == Family::Connector {
+                HitArea::Line
             } else {
                 HitArea::Surface
             };
@@ -2630,6 +2673,7 @@ mod tests {
                 Family::Turf | Family::Note | Family::Annotation | Family::Teaming => false,
                 // The oval is an ellipse; the rectangle, the diamond and the triangle are not.
                 Family::Shape => d.key == "shapeOval",
+                Family::Connector => false,
             };
             assert_eq!(d.primitive == Primitive::Ellipse, ellipse, "{}", d.key);
         }
@@ -2736,7 +2780,11 @@ mod tests {
             let without = ["postIt", "text", "legend", "image", "card"].contains(&d.key)
                 || matches!(
                     d.family,
-                    Family::Person | Family::Annotation | Family::Teaming | Family::Shape
+                    Family::Person
+                        | Family::Annotation
+                        | Family::Teaming
+                        | Family::Shape
+                        | Family::Connector
                 );
             assert_eq!(d.icon.is_none(), without, "{}", d.key);
         }
@@ -2868,7 +2916,7 @@ mod tests {
                 && d.image.is_none()
                 && !matches!(
                     d.family,
-                    Family::Person | Family::Annotation | Family::Teaming
+                    Family::Person | Family::Annotation | Family::Teaming | Family::Connector
                 )
         }) {
             let text = d.text.expect(d.key);
@@ -2923,7 +2971,10 @@ mod tests {
                 && d.key != "text"
                 && d.layout.is_none()
                 && d.image.is_none()
-                && !matches!(d.family, Family::Annotation | Family::Teaming)
+                && !matches!(
+                    d.family,
+                    Family::Annotation | Family::Teaming | Family::Connector
+                )
         }) {
             let expected = if ["crewBar", "crewGovernance", "crewPlatform"].contains(&d.key) {
                 TextAlign::Left
@@ -2943,7 +2994,10 @@ mod tests {
                 && d.key != "text"
                 && d.layout.is_none()
                 && d.image.is_none()
-                && !matches!(d.family, Family::Annotation | Family::Teaming)
+                && !matches!(
+                    d.family,
+                    Family::Annotation | Family::Teaming | Family::Connector
+                )
         }) {
             let white = ["crewFacilitation", "crewCapability"].contains(&d.key);
             // The label of a free shape is black, written `#000000` as the brief gives it.
@@ -3114,6 +3168,9 @@ mod tests {
         for d in DEFINITIONS {
             match d.family {
                 Family::Person => assert_eq!(d.resize, None, "{}", d.key),
+                // The box of a connector is the box of its route: no resize part
+                // (connectors-model, design D1).
+                Family::Connector => assert_eq!(d.resize, None, "{}", d.key),
                 Family::Note => {}
                 // A free shape stops at 20 by 20 and keeps no ratio (shapes-core, design D1).
                 Family::Shape => assert_eq!(
@@ -3188,6 +3245,12 @@ mod tests {
     #[test]
     fn every_default_size_is_positive_and_holds_the_minimum() {
         for d in DEFINITIONS {
+            // The connector is never created by a tool: its box is the box of its route, so its
+            // row holds no size (connectors-model, design D1).
+            if d.family == Family::Connector {
+                assert_eq!(d.default_size, Size { w: 0.0, h: 0.0 }, "{}", d.key);
+                continue;
+            }
             assert!(
                 d.default_size.w > 0.0 && d.default_size.h > 0.0,
                 "{}",
@@ -3271,7 +3334,7 @@ mod tests {
                 && d.image.is_none()
                 && !matches!(
                     d.family,
-                    Family::Person | Family::Annotation | Family::Teaming
+                    Family::Person | Family::Annotation | Family::Teaming | Family::Connector
                 )
         }) {
             let text = d.text.unwrap();
@@ -3311,8 +3374,14 @@ mod tests {
     /// robot avatar (see `the_table_holds_every_kind`).
     #[test]
     fn every_definition_casts_the_shadow() {
+        // Spec `shape-definitions` changed by `connectors-model`: every row but the connector.
         for d in DEFINITIONS {
-            assert!(d.style.shadow, "{} casts the shadow", d.key);
+            assert_eq!(
+                d.style.shadow,
+                d.key != "connector",
+                "{} casts the shadow",
+                d.key
+            );
         }
     }
 
@@ -3416,7 +3485,7 @@ mod tests {
                 Family::Teaming => Some(LegendHeading::Team),
                 Family::Annotation if d.key == "lifecycleBadge" => Some(LegendHeading::Stage),
                 Family::Annotation => Some(LegendHeading::Star),
-                Family::Person | Family::Note | Family::Shape => None,
+                Family::Person | Family::Note | Family::Shape | Family::Connector => None,
             };
             assert_eq!(d.legend_heading, expected, "{}", d.key);
         }
@@ -3435,8 +3504,10 @@ mod tests {
     }
 
     #[test]
-    fn seventeen_kinds_are_hidden_from_the_palette() {
-        assert_eq!(DEFINITIONS.iter().filter(|d| !d.in_palette).count(), 17);
+    fn eighteen_kinds_are_hidden_from_the_palette() {
+        // 18 since `connectors-model` adds the connector, hidden from the palette.
+        assert_eq!(DEFINITIONS.iter().filter(|d| !d.in_palette).count(), 18);
+        assert!(!get("connector").in_palette);
         assert!(!get("legend").in_palette);
         assert!(!get("image").in_palette);
         assert!(!get("card").in_palette);
@@ -3644,6 +3715,136 @@ mod tests {
         );
         assert_eq!(share("shapeDiamond"), Some(insets(0.25, 0.25, 0.25, 0.25)));
         assert_eq!(share("shapeTriangle"), Some(insets(0.5, 0.25, 0.0, 0.25)));
+    }
+
+    /// The kinds a connector may be attached to (spec `connectors`, `shape-definitions`): the
+    /// elements of the diagram and the free elements, not the small markers.
+    const CONNECTABLE: [&str; 31] = [
+        "base",
+        "baseStronglyAligned",
+        "baseLooselyAligned",
+        "baseFullySegregated",
+        "forumBusinessModel",
+        "forumChannel",
+        "forumCustomerJourney",
+        "forumFunctional",
+        "forumMarket",
+        "forumOrganizational",
+        "forumProduct",
+        "forumRegional",
+        "forumSeasonal",
+        "forumTechnological",
+        "turf",
+        "turfTeamOfTeams",
+        "turfHouse",
+        "turfProductArea",
+        "turfBusinessUnit",
+        "crewBar",
+        "crewGovernance",
+        "crewPlatform",
+        "crewFacilitation",
+        "crewExperience",
+        "crewPartnership",
+        "crewCapability",
+        "image",
+        "card",
+        "postIt",
+        "text",
+        "shapeOval",
+    ];
+
+    /// Spec `connectors`, "The connector is a free element of the table › The table holds the
+    /// connector".
+    #[test]
+    fn the_table_holds_the_connector() {
+        let d = definition(&KindId::new("connector")).expect("the connector is defined");
+        assert_eq!(d.name_key, "kind.connector");
+        assert_eq!(d.family, Family::Connector);
+        assert!(!d.in_palette && !d.legacy);
+        assert_eq!(d.layer, FREE_LAYER);
+        assert!(!d.role.contained && !d.role.contains);
+        assert_eq!(d.role.hit, HitArea::Line);
+        assert!(!d.style.shadow);
+        assert!(!d.rotatable);
+        assert_eq!(d.resize, None);
+        assert_eq!(d.text, None);
+        assert_eq!(d.legend_heading, None);
+        assert_eq!(d.primitive, Primitive::Connector);
+        // The default look: black, 2 document units wide, solid, no fill (design D1).
+        assert_eq!(d.style.stroke, "#000000");
+        assert_eq!(d.style.stroke_width, 2.0);
+        assert_eq!(d.style.dash, None);
+        assert_eq!(d.style.fill, None);
+    }
+
+    /// Spec `connectors`, "The connector is a free element of the table › The connectable kinds
+    /// are marked in the table".
+    #[test]
+    fn the_connectable_kinds_are_marked_in_the_table() {
+        for key in CONNECTABLE
+            .iter()
+            .chain(["shapeRect", "shapeDiamond", "shapeTriangle"].iter())
+        {
+            assert!(get(key).connectable, "{key} is connectable");
+        }
+        for key in AVATARS
+            .iter()
+            .chain(STARS.iter())
+            .chain(TEAMS.iter())
+            .chain(["lifecycleBadge", "legend", "connector", "avatarSmiling"].iter())
+        {
+            assert!(!get(key).connectable, "{key} is not connectable");
+        }
+    }
+
+    /// Spec `shape-definitions`, "Every kind has a definition › The connector is a free element hit
+    /// on its line that is never contained".
+    #[test]
+    fn the_connector_is_a_free_element_hit_on_its_line_that_is_never_contained() {
+        let d = get("connector");
+        assert_eq!(
+            d.role,
+            Role {
+                contains: false,
+                contained: false,
+                hit: HitArea::Line,
+                peer: false,
+                footprint: false,
+            }
+        );
+        assert_eq!(d.legend_heading, None);
+        assert!(!d.style.shadow && !d.rotatable && !d.in_palette && !d.connectable);
+        assert!(d.text.is_none() && d.resize.is_none());
+        assert_eq!((d.layer, d.legacy_layer), (FREE_LAYER, 100));
+        assert!(d.icon.is_none() && d.avatar.is_none() && d.marker.is_none());
+        assert!(d.image.is_none() && d.layout.is_none() && d.draw.is_none());
+        assert!(!d.unique && !d.numbered && d.letter.is_none() && d.tile_icon.is_none());
+    }
+
+    /// Spec `shape-definitions`, "Every kind has a definition › The connectable kinds are the
+    /// elements and not the markers": the rows of the brief and no other.
+    #[test]
+    fn the_connectable_kinds_are_the_elements_and_not_the_markers() {
+        let connectable: Vec<&str> = DEFINITIONS
+            .iter()
+            .filter(|d| d.connectable)
+            .map(|d| d.key)
+            .collect();
+        let mut expected: Vec<&str> = CONNECTABLE.to_vec();
+        expected.extend(["shapeRect", "shapeDiamond", "shapeTriangle"]);
+        let mut sorted = connectable.clone();
+        sorted.sort_unstable();
+        expected.sort_unstable();
+        assert_eq!(sorted, expected);
+        for d in DEFINITIONS {
+            if matches!(
+                d.family,
+                Family::Person | Family::Annotation | Family::Teaming | Family::Connector
+            ) || d.key == "legend"
+            {
+                assert!(!d.connectable, "{} is not connectable", d.key);
+            }
+        }
     }
 
     #[test]

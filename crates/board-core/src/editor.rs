@@ -381,7 +381,8 @@ pub(super) fn kind_polygon(kind: &KindId, b: &BoxSpec) -> Poly {
             | Primitive::Rect
             | Primitive::Star8
             | Primitive::Badge
-            | Primitive::Team { .. },
+            | Primitive::Team { .. }
+            | Primitive::Connector,
         )
         | None => rect_polygon(b),
     }
@@ -971,7 +972,7 @@ impl Editor {
                         || distance_to_outline(p, &poly) <= margin
                         || (is_marker(s) && self.name_hit(s, p, margin))
                 }
-                HitArea::Surface => {
+                HitArea::Surface | HitArea::Line => {
                     point_in_convex(p, &poly)
                         || distance_to_outline(p, &poly) <= margin
                         || self.name_hit(s, p, margin)

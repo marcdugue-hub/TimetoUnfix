@@ -89,7 +89,7 @@ impl Editor {
                 }
                 match role_of(s).hit {
                     HitArea::Outline => region.touches_outline(&poly),
-                    HitArea::Surface => region.touches_surface(&poly),
+                    HitArea::Surface | HitArea::Line => region.touches_surface(&poly),
                 }
             })
             .map(|s| s.id.clone())
