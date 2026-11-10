@@ -395,8 +395,9 @@ pub enum Anchor {
     Left,
 }
 
-/// The route of a connector (connectors-model, design D3 and D5): orthogonal segments, the
-/// default, or one straight segment.
+/// The route of a connector (connectors-model, design D3 and D5; connector-style, design D3):
+/// orthogonal segments, the default, one straight segment, or one cubic curve whose points are its
+/// start, its two control points and its end.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(Tsify))]
 #[serde(rename_all = "camelCase")]
@@ -407,7 +408,8 @@ pub enum Route {
     Curve,
 }
 
-/// The arrowhead of an end of a connector (connector-style, design D2).
+/// The arrowhead of an end of a connector (connector-style, design D2): none, an open arrow of two
+/// strokes, or a filled triangle, circle or diamond. The page draws them; the model holds the word.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(Tsify))]
 #[serde(rename_all = "camelCase")]
@@ -457,15 +459,28 @@ impl End {
 pub struct Connector {
     pub from: End,
     pub to: End,
-    /// Always written; missing or not one of the two words reads as `elbow` (`route`).
+    /// Always written; missing or not one of the three words reads as `elbow` (`route`).
     #[serde(default, deserialize_with = "route")]
     pub route: Route,
     #[serde(default)]
     pub points: Vec<[f64; 2]>,
-    #[serde(default)]
+    /// The arrowhead of the start (connector-style, design D2), written as `startHead` only when
+    /// it differs from the default of the start, none; a word that is not one of the five reads
+    /// as absent (`head`).
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "head"
+    )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub start_head: Option<Head>,
-    #[serde(default)]
+    /// The arrowhead of the end, written as `endHead` only when it differs from the default of the
+    /// end, the open arrow (`Some(Head::None)` is the explicit bare end).
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "head"
+    )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub end_head: Option<Head>,
 }
@@ -476,15 +491,33 @@ impl Connector {
         [&self.from, &self.to]
     }
 
-    /// The arrowhead of the start.
+    /// The arrowhead of the start: the one it holds, or none, the default of the start.
     pub fn start_head(&self) -> Head {
-        todo!()
+        self.start_head.unwrap_or(Head::None)
     }
 
-    /// The arrowhead of the end.
+    /// The arrowhead of the end: the one it holds, or the open arrow, the default of the end.
     pub fn end_head(&self) -> Head {
-        todo!()
+        self.end_head.unwrap_or(Head::Arrow)
     }
+}
+
+/// An arrowhead, or `None` for a value that is not one of the five words (connector-style, design
+/// D2): the file is not refused for it.
+fn head<'de, D>(deserializer: D) -> Result<Option<Head>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Lenient {
+        Known(Head),
+        Other(serde::de::IgnoredAny),
+    }
+    Ok(match Option::<Lenient>::deserialize(deserializer)? {
+        Some(Lenient::Known(value)) => Some(value),
+        _ => None,
+    })
 }
 
 /// A route kind, or `Elbow` for a value that is not one (connectors-model, design D3).
