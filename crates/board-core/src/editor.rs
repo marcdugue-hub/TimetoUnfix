@@ -995,7 +995,8 @@ impl Editor {
                     });
                     let band = (LINE_BAND / self.camera.zoom).max(width / 2.0);
                     s.connector.as_ref().is_some_and(|c| {
-                        crate::connectors::distance_to_polyline(p, &c.points) <= band
+                        let line = crate::connectors::line_points(c.route, &c.points);
+                        crate::connectors::distance_to_polyline(p, &line) <= band
                     })
                 }
                 HitArea::Surface => {

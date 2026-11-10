@@ -8,8 +8,8 @@ use std::collections::BTreeSet;
 use board_model::{Connector, Document, End, HitArea, Route, Shape, ShapeId, definition};
 
 use super::Editor;
-use crate::connectors::{EndGeom, anchor_direction, anchor_point, route};
-use crate::geometry::{BoxSpec, Pt, polygon_bounds, pt, rect_polygon};
+use crate::connectors::{EndGeom, anchor_direction, anchor_point, outward, route, route_bounds};
+use crate::geometry::{BoxSpec, Pt, pt, rect_polygon};
 use crate::rotation;
 
 /// True when the kind of the shape is hit on its line: a connector (design D2). Read from the role,
@@ -44,7 +44,7 @@ fn end_geom(shapes: &[Shape], end: &End) -> EndGeom {
                 point: anchor_point(primitive, &b, anchor),
                 dir: Some(anchor_direction(b.rotation, anchor)),
                 outline: Some(rect_polygon(&b)),
-                normal: None,
+                normal: Some(outward(b.rotation, anchor)),
             }
         }
         None => EndGeom {
@@ -63,7 +63,7 @@ fn settled(shapes: &[Shape], s: &Shape) -> Option<Shape> {
     let start = end_geom(shapes, &c.from);
     let end = end_geom(shapes, &c.to);
     let points = route(&start, &end, c.route);
-    let b = polygon_bounds(&points);
+    let b = route_bounds(c.route, &points);
     let at = |e: &End, g: &EndGeom| End {
         x: g.point.x,
         y: g.point.y,
@@ -77,10 +77,8 @@ fn settled(shapes: &[Shape], s: &Shape) -> Option<Shape> {
         connector: Some(Connector {
             from: at(&c.from, &start),
             to: at(&c.to, &end),
-            route: c.route,
             points: points.iter().map(|p| [p.x, p.y]).collect(),
-            start_head: None,
-            end_head: None,
+            ..c.clone()
         }),
         ..s.clone()
     })
@@ -199,14 +197,12 @@ pub(crate) fn moved(c: &Connector, offset: Pt) -> Connector {
     Connector {
         from: shift(&c.from),
         to: shift(&c.to),
-        route: c.route,
         points: c
             .points
             .iter()
             .map(|p| [p[0] + offset.x, p[1] + offset.y])
             .collect(),
-        start_head: None,
-        end_head: None,
+        ..c.clone()
     }
 }
 
