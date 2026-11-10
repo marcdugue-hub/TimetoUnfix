@@ -121,27 +121,54 @@ pub const SNAP_DISTANCE: f64 = 16.0;
 /// The four anchors in the order a tie is decided: top, right, bottom, left (design D5).
 pub const ANCHORS: [Anchor; 4] = [Anchor::Top, Anchor::Right, Anchor::Bottom, Anchor::Left];
 
-/// The exact outward unit vector of an anchor of a shape turned by `rotation` radians (design D1).
+/// The exact outward unit vector of an anchor of a shape turned by `rotation` radians (design D1):
+/// up, right, down or left turned by the angle, not the nearest axis that `anchor_direction` gives.
 pub fn outward(rotation: f64, anchor: Anchor) -> Pt {
-    let _ = (rotation, anchor);
-    pt(0.0, 0.0)
+    let v = match anchor {
+        Anchor::Top => Dir::Up,
+        Anchor::Right => Dir::Right,
+        Anchor::Bottom => Dir::Down,
+        Anchor::Left => Dir::Left,
+    }
+    .vector();
+    let (sin, cos) = (libm::sin(rotation), libm::cos(rotation));
+    pt(v.x * cos - v.y * sin, v.x * sin + v.y * cos)
 }
 
-/// The centre of the connection handle of an anchor, in document units (design D1).
+/// The centre of the connection handle of an anchor, in document units (design D1): the anchor
+/// point moved `CONNECT_HANDLE_DISTANCE` screen pixels along its exact outward direction, so that
+/// its distance does not follow the zoom.
 pub fn handle_point(primitive: Primitive, b: &BoxSpec, anchor: Anchor, zoom: f64) -> Pt {
-    let _ = zoom;
-    anchor_point(primitive, b, anchor)
+    let at = anchor_point(primitive, b, anchor);
+    let out = outward(b.rotation, anchor);
+    let d = CONNECT_HANDLE_DISTANCE / zoom;
+    pt(at.x + out.x * d, at.y + out.y * d)
 }
 
-/// The anchor a dragged end attaches to at `pointer` (design D5).
+/// The anchor a dragged end attaches to at `pointer` (design D5): the nearest connection handle of
+/// the candidates within `SNAP_DISTANCE` screen pixels, the first one on a tie (the candidates come
+/// front to back, the anchors top, right, bottom, left), never the anchor `exclude` names.
 pub fn snap(
     pointer: Pt,
     zoom: f64,
     candidates: &[(ShapeId, Primitive, BoxSpec)],
     exclude: Option<(&ShapeId, Anchor)>,
 ) -> Option<(ShapeId, Anchor)> {
-    let _ = (pointer, zoom, candidates, exclude);
-    None
+    let reach = SNAP_DISTANCE / zoom;
+    let mut best: Option<(f64, &ShapeId, Anchor)> = None;
+    for (id, primitive, b) in candidates {
+        for anchor in ANCHORS {
+            if exclude.is_some_and(|(other, a)| other == id && a == anchor) {
+                continue;
+            }
+            let h = handle_point(*primitive, b, anchor, zoom);
+            let d = libm::hypot(h.x - pointer.x, h.y - pointer.y);
+            if d <= reach && best.is_none_or(|(nearest, _, _)| d < nearest) {
+                best = Some((d, id, anchor));
+            }
+        }
+    }
+    best.map(|(_, id, anchor)| (id.clone(), anchor))
 }
 
 /// The smallest distance from a point to an open line through `points` (design D8): what the hit
