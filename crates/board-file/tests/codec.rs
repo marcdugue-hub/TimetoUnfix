@@ -1627,3 +1627,38 @@ fn an_unknown_dash_word_is_ignored_by_the_codec() {
     assert!(!text.contains("wavy"), "{text}");
     assert!(!text.contains(r#""dash""#), "{text}");
 }
+
+// Spec `document-file`, "The label of a connector travels in the file" (connector-label, design
+// D2, D11): the text and the text color in the fields of every text, the fraction in `labelAt`.
+
+/// The label of a connector travels in the file › A label is written with its text and its
+/// fraction.
+#[test]
+fn a_label_is_written_with_its_text_and_its_fraction() {
+    let mut doc = with_connector();
+    doc.shapes[1].text = Some("::center:: Yes".to_owned());
+    doc.shapes[1].text_color = Some("#bf3a39".to_owned());
+    doc.shapes[1].connector.as_mut().unwrap().label_at = Some(0.25);
+    let file = save(&doc);
+    let value = document_value(&file);
+    let written = &value["pages"][0]["shapes"][1];
+    assert_eq!(written["text"], "::center:: Yes");
+    assert_eq!(written["textColor"], "#bf3a39");
+    assert_eq!(written["connector"]["labelAt"], serde_json::json!(0.25));
+    let opened = decode(&file).unwrap().document;
+    assert_eq!(opened.shapes, doc.shapes);
+}
+
+/// The label of a connector travels in the file › A connector with no label writes no text.
+#[test]
+fn a_connector_with_no_label_writes_no_text() {
+    let first = save(&with_connector());
+    let second = save(&with_connector());
+    assert_eq!(first, second, "byte for byte");
+    let value = document_value(&first);
+    let written = &value["pages"][0]["shapes"][1];
+    for key in ["text", "textColor"] {
+        assert!(written.get(key).is_none(), "{key}: {written}");
+    }
+    assert!(written["connector"].get("labelAt").is_none(), "{written}");
+}
