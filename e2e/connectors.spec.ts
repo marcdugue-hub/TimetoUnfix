@@ -1382,3 +1382,70 @@ test.describe('Dragging an end of a selected connector detaches and attaches it'
 		expect(to.y).toBeCloseTo(150, 0)
 	})
 })
+
+test.describe('Drawing a connector and moving an end are one undo step each', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	test('Drawing a connector is one undo step', async ({ page }) => {
+		await seed(page, free([rect('A', 100, 100), rect('B', 400, 100)]))
+		await click(page, { x: 180, y: 150 })
+		const before = await readHistory(page)
+		await drawFrom(page, A_RIGHT, { x: 386, y: 150 })
+		const [k] = await connectorIds(page)
+		if (!k) throw new Error('no connector')
+		expect((await readHistory(page)).undo).toBe(before.undo + 1)
+		await undo(page)
+		expect(await connectorIds(page)).toEqual([])
+		await redo(page)
+		expect(await connectorIds(page)).toEqual([k])
+		expect(await attachmentOf(page, k, 'from')).toBe('A:right')
+		expect(await attachmentOf(page, k, 'to')).toBe('B:left')
+		await expectRoute(page, k, [
+			[260, 150],
+			[400, 150],
+		])
+	})
+
+	test('Moving an end is one undo step', async ({ page }) => {
+		await seed(page, joined([400, 100]))
+		await click(page, { x: 330, y: 150 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		const before = await readHistory(page)
+		await drawFrom(page, { x: 400, y: 150 }, { x: 500, y: 400 })
+		expect((await readHistory(page)).undo).toBe(before.undo + 1)
+		await undo(page)
+		expect(await attachmentOf(page, 'k', 'to')).toBe('B:left')
+		await expectRoute(page, 'k', [
+			[260, 150],
+			[400, 150],
+		])
+		await redo(page)
+		expect(await attachmentOf(page, 'k', 'to')).toBe('free')
+		await expectRoute(page, 'k', [
+			[260, 150],
+			[500, 150],
+			[500, 400],
+		])
+	})
+
+	test('A canceled drawing leaves no step', async ({ page }) => {
+		await seed(page, free([rect('A', 100, 100)]))
+		await drawFrom(page, { x: 180, y: 150 }, { x: 180, y: 200 })
+		expect((await readShape(page, 'A')).y).toBe(150)
+		await undo(page)
+		expect((await readShape(page, 'A')).y).toBe(100)
+		const before = await readHistory(page)
+		await page.waitForTimeout(600)
+		await click(page, { x: 180, y: 150 })
+		expect(await selectedIds(page)).toEqual(['A'])
+		await drawFrom(page, A_RIGHT, { x: 374, y: 150 }, { release: false })
+		await page.keyboard.press('Escape')
+		await release(page)
+		expect(await connectorIds(page)).toEqual([])
+		expect(await readHistory(page)).toEqual(before)
+		await redo(page)
+		expect((await readShape(page, 'A')).y).toBe(150)
+	})
+})

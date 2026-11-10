@@ -1103,3 +1103,68 @@ fn an_end_is_not_attached_to_the_anchor_of_the_other_end() {
     assert_eq!(att(&c.to), None);
     assert_eq!(point_of(&c.to), (274.0, 150.0));
 }
+
+// ------------------------------------------------------------------ undo and redo
+
+/// Drawing a connector and moving an end are one undo step each › Drawing a connector is one undo
+/// step.
+#[test]
+fn drawing_a_connector_is_one_undo_step() {
+    let mut e = a_and_b();
+    let steps = e.undo_count();
+    draw(&mut e, A_RIGHT, (386.0, 150.0), mods(), true);
+    let k = only_connector(&e);
+    let drawn = get(&e, &k).clone();
+    assert_eq!(e.undo_count(), steps + 1, "one step for the gesture");
+    undo(&mut e);
+    assert_eq!(connectors(&e), Vec::<String>::new());
+    redo(&mut e);
+    assert_eq!(connectors(&e), [k.clone()]);
+    assert_eq!(get(&e, &k), &drawn);
+    let c = connector_of(&e, &k);
+    assert_eq!(att(&c.from), Some(("A".to_owned(), Anchor::Right)));
+    assert_eq!(att(&c.to), Some(("B".to_owned(), Anchor::Left)));
+    assert_eq!(route_of(&e, &k), [(260.0, 150.0), (400.0, 150.0)]);
+}
+
+/// Drawing a connector and moving an end are one undo step each › Moving an end is one undo step.
+#[test]
+fn moving_an_end_is_one_undo_step() {
+    let mut e = joined_selected(Vec::new());
+    let steps = e.undo_count();
+    draw(&mut e, (400.0, 150.0), (500.0, 400.0), mods(), true);
+    assert_eq!(e.undo_count(), steps + 1, "one step for the gesture");
+    undo(&mut e);
+    let c = connector_of(&e, "k");
+    assert_eq!(att(&c.to), Some(("B".to_owned(), Anchor::Left)));
+    assert_eq!(route_of(&e, "k"), [(260.0, 150.0), (400.0, 150.0)]);
+    redo(&mut e);
+    let c = connector_of(&e, "k");
+    assert_eq!(att(&c.to), None);
+    assert_eq!(point_of(&c.to), (500.0, 400.0));
+    assert_eq!(
+        route_of(&e, "k"),
+        [(260.0, 150.0), (500.0, 150.0), (500.0, 400.0)]
+    );
+}
+
+/// Drawing a connector and moving an end are one undo step each › A canceled drawing leaves no
+/// step.
+#[test]
+fn a_canceled_drawing_leaves_no_step() {
+    let mut e = rect_a();
+    drag(&mut e, (180.0, 150.0), (180.0, 200.0));
+    assert_eq!(pos(&e, "A"), (100.0, 150.0));
+    undo(&mut e);
+    assert_eq!(pos(&e, "A"), (100.0, 100.0));
+    let (undos, redos) = (e.undo_count(), e.redo_count());
+    click_at(&mut e, 180.0, 150.0, 1000.0);
+    assert_eq!(sel(&e), ["A"]);
+    draw(&mut e, A_RIGHT, (374.0, 150.0), mods(), false);
+    key(&mut e, "Escape", mods());
+    up(&mut e, 374.0, 150.0);
+    assert_eq!(connectors(&e), Vec::<String>::new());
+    assert_eq!((e.undo_count(), e.redo_count()), (undos, redos));
+    redo(&mut e);
+    assert_eq!(pos(&e, "A"), (100.0, 150.0));
+}
