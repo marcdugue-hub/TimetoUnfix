@@ -213,6 +213,8 @@ enum Gesture {
     ResizingTextBox(ResizingTextBox),
     /// A press on the rotation handle of the selected note (see `editor_rotate.rs`).
     Rotating(rotating::Rotating),
+    /// A press on a connection handle (see `editor_connect.rs`).
+    Connecting(connect::Connecting),
     /// Escape was pressed: ignore everything until the pointer is released.
     Canceled,
 }
@@ -1230,6 +1232,10 @@ impl Editor {
                 self.rotate_move(&mut r, screen);
                 self.gesture = Gesture::Rotating(r);
             }
+            Gesture::Connecting(mut c) => {
+                self.connect_move(&mut c, screen);
+                self.gesture = Gesture::Connecting(c);
+            }
             Gesture::Creating(c) => {
                 let (dx, dy) = (screen.x - c.press_screen.x, screen.y - c.press_screen.y);
                 // A press that becomes a drag draws a kind drawn by a drag; for any other kind it
@@ -1274,6 +1280,7 @@ impl Editor {
             }
             Gesture::ResizingTextBox(r) => self.finish_text_box_resize(&r),
             Gesture::Rotating(r) => self.finish_rotating(r),
+            Gesture::Connecting(c) => self.finish_connecting(c),
             Gesture::Pointing(p) => self.finish_pointing(p),
             Gesture::Brushing(_) | Gesture::Canceled | Gesture::Idle => {}
         }
@@ -1727,6 +1734,10 @@ impl Editor {
                 }
                 Gesture::Rotating(r) => {
                     self.cancel_rotating(&r);
+                    self.gesture = Gesture::Canceled;
+                }
+                Gesture::Connecting(c) => {
+                    self.cancel_connecting(c);
                     self.gesture = Gesture::Canceled;
                 }
                 Gesture::Brushing(b) => self.cancel_brushing(b),
