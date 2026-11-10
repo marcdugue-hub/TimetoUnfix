@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { Route } from '../core-pkg/board'
 import type { Key } from '../i18n'
 import { type HeadKind, headAt } from './board/arrowheads'
 import type { ConnectorStyleSession } from './board/gateway'
@@ -15,10 +16,14 @@ interface Props {
 	onStroke: (stroke: string) => void
 	onDash: (dash: StrokeStyle) => void
 	onHead: (end: 'start' | 'end', head: HeadKind) => void
+	onRoute: (route: Route) => void
 }
 
 /** The five arrowheads of a palette, in order (spec `connectors`). */
 const HEADS: readonly HeadKind[] = ['none', 'arrow', 'triangle', 'circle', 'diamond']
+
+/** The three paths of a palette, in order: right angle, straight, curve (spec `connectors`). */
+const ROUTES: readonly Route[] = ['elbow', 'straight', 'curve']
 
 /** The sub-menus of the bar: at most one of them is open (`sub-palettes`, design D2). */
 type OpenPalette = 'stroke' | 'dash' | 'startHead' | 'endHead' | 'route' | null
@@ -70,7 +75,7 @@ export function HeadSample({ kind, end }: { kind: HeadKind; end: 'start' | 'end'
 }
 
 /** The picture of a path: an L for the right angle, a diagonal for straight, an S for the curve. */
-export function RouteSample({ route }: { route: 'elbow' | 'straight' | 'curve' }) {
+export function RouteSample({ route }: { route: Route }) {
 	const d =
 		route === 'elbow'
 			? 'M 3 5 L 10 5 L 10 15 L 17 15'
@@ -92,7 +97,7 @@ export function RouteSample({ route }: { route: 'elbow' | 'straight' | 'curve' }
  * and the path. No thickness control: the width of a connector stays 2. It decides no rule: a
  * choice sends one command to the gateway and the core makes the one history entry.
  */
-export function ConnectorStyleToolbar({ session, t, onStroke, onDash, onHead }: Props) {
+export function ConnectorStyleToolbar({ session, t, onStroke, onDash, onHead, onRoute }: Props) {
 	const { anchor, values } = session
 	const ref = useRef<HTMLDivElement>(null)
 	const [palette, setPalette] = useState<OpenPalette>(null)
@@ -238,7 +243,25 @@ export function ConnectorStyleToolbar({ session, t, onStroke, onDash, onHead }: 
 				onToggle={toggle('route')}
 				onClose={close}
 				icon={<RouteSample route={route} />}
-			/>
+			>
+				<div style={ENTRIES}>
+					{ROUTES.map((kind) => (
+						<IconButton
+							key={kind}
+							label={t(`connectorStyle.route.${kind}`)}
+							testId={`route-${kind}`}
+							pressed={values.route === kind}
+							onMouseDown={(e) => e.preventDefault()}
+							onClick={() => {
+								close()
+								onRoute(kind)
+							}}
+						>
+							<RouteSample route={kind} />
+						</IconButton>
+					))}
+				</div>
+			</ListPalette>
 		</div>
 	)
 }

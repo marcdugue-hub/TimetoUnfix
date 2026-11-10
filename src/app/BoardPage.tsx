@@ -505,6 +505,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 								value,
 							})
 						}
+						onRoute={(value) => gateway.current?.setConnectorStyle({ field: 'route', value })}
 					/>
 				)}
 				{base && (

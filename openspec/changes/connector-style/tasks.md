@@ -53,8 +53,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 9. Path (connectors: "The path of a connector is right angle, straight or curve")
 
-- [ ] 9.1 Write the failing Playwright tests in `e2e/connector-style.spec.ts`: `The path of a connector is right angle, straight or curve › The three paths are in order`, `› Straight draws one segment`, `› Curve draws a curve`, `› Right angle gives the elbow back`. Run `npx playwright test e2e/connector-style.spec.ts --project=chromium -g "right angle, straight or curve"`; expected failure: the palette `route-palette` holds no entry (timeout on `route-elbow`).
-- [ ] 9.2 Implement the path button and its `route-palette` (an L, a diagonal and an S as samples), wired to `Route`. Verify the command of 9.1 and `npx playwright test e2e/connectors.spec.ts --project=chromium`.
+- [x] 9.1 Write the failing Playwright tests in `e2e/connector-style.spec.ts`: `The path of a connector is right angle, straight or curve › The three paths are in order`, `› Straight draws one segment`, `› Curve draws a curve`, `› Right angle gives the elbow back`. Run `npx playwright test e2e/connector-style.spec.ts --project=chromium -g "right angle, straight or curve"`; expected failure: the palette `route-palette` holds no entry (timeout on `route-elbow`).
+- [x] 9.2 Implement the path button and its `route-palette` (an L, a diagonal and an S as samples), wired to `Route`. Verify the command of 9.1 and `npx playwright test e2e/connectors.spec.ts --project=chromium`.
 - [ ] 9.3 Write the failing Playwright test in `e2e/shape-toolbar.spec.ts`, `Every sub-menu of a toolbar opens in a secondary palette › The sub-menus of the connector style bar open in a secondary palette`. Run `npx playwright test e2e/shape-toolbar.spec.ts --project=chromium -g "connector style bar open"`; expected: it passes after groups 6 to 9 (the bar uses `SubPalette`): commit as a guard and say so; a failure (two palettes at once, a palette below the bar with room above) is fixed in 9.4.
 - [ ] 9.4 Implement whatever 9.3 shows missing. Verify the command of 9.3.
 
