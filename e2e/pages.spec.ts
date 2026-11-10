@@ -9,6 +9,7 @@ import {
 	behaviorSwitch,
 	click,
 	confirmExportAll,
+	connector,
 	createPage,
 	createShape,
 	currentPage,
@@ -37,6 +38,7 @@ import {
 	readGuides,
 	readHistory,
 	readShapes,
+	rect,
 	redo,
 	release,
 	renamePage,
@@ -751,5 +753,53 @@ test.describe('The board draws the current page and the export takes it', () => 
 		const text = svgText(file)
 		expect(text).toContain('data-shape-id="F"')
 		expect(text).not.toContain('data-shape-id="G"')
+	})
+})
+
+test.describe('A connector belongs to the page of its elements', () => {
+	type Ends = {
+		from: { x: number; y: number; shape?: string }
+		to: { x: number; y: number; shape?: string }
+	}
+	const ends = (s: Shape) => (s as unknown as { connector: Ends }).connector
+	const shapes = [
+		rect('A', 100, 100),
+		rect('B', 400, 300),
+		connector('k', { shape: 'A', anchor: 'right' }, { shape: 'B', anchor: 'left' }),
+		connector('f', { x: 300, y: 600 }, { x: 500, y: 700 }),
+	]
+
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+		await seed(page, paged(shapes, []))
+	})
+
+	test('Duplicating a page keeps the connectors attached to the copies', async ({ page }) => {
+		const first = await pageShapes(page, 'page-0')
+		await duplicatePage(page, 'page-0')
+		const copy = await readShapes(page)
+		expect(copy).toHaveLength(4)
+		for (const s of copy) expect(['A', 'B', 'k', 'f']).not.toContain(s.id)
+		const [a, b, k, f] = copy
+		if (!a || !b || !k || !f) throw new Error('four shapes')
+		expect([ends(k).from.shape, ends(k).to.shape]).toEqual([a.id, b.id])
+		expect([ends(f).from, ends(f).to]).toEqual([
+			{ x: 300, y: 600 },
+			{ x: 500, y: 700 },
+		])
+		const original = await pageShapes(page, 'page-0')
+		expect(original).toEqual(first)
+		const kept = original.find((s) => s.id === 'k')
+		if (!kept) throw new Error('k')
+		expect([ends(kept).from.shape, ends(kept).to.shape]).toEqual(['A', 'B'])
+	})
+
+	test('Undoing a page duplicate removes its connectors', async ({ page }) => {
+		const first = await pageShapes(page, 'page-0')
+		await duplicatePage(page, 'page-0')
+		expect(await pageIds(page)).toHaveLength(2)
+		await undo(page)
+		expect(await pageIds(page)).toEqual(['page-0'])
+		expect(await readShapes(page)).toEqual(first)
 	})
 })
