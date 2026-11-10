@@ -17,6 +17,8 @@ use crate::rotation;
 pub(super) enum ConnectMode {
     /// Draws a new connector from the anchor of the source shape.
     Draw { source: ShapeId, anchor: Anchor },
+    /// Moves one end of a selected connector: its start when `start` is true, its end otherwise.
+    MoveEnd { start: bool },
 }
 
 /// A press on a connection handle (design D4). Nothing changes until the pointer has travelled
@@ -32,6 +34,8 @@ pub(super) struct Connecting {
     counter: u64,
     /// The selection at the press, which Escape gives back.
     before: Vec<ShapeId>,
+    /// The moved connector at the press (`MoveEnd`), which Escape gives back.
+    snapshot: Option<Shape>,
     /// The elements whose handles are lit, front to back (design D5 and D6).
     targets: Vec<ShapeId>,
 }
@@ -95,8 +99,37 @@ impl Editor {
     /// Starts the drag of an end of a selected connector when a press hits its end handle (design
     /// D3).
     pub(super) fn press_on_end_handle(&mut self, screen: Pt) -> bool {
-        let _ = screen;
-        false
+        let press = self.screen_to_doc(screen);
+        let zoom = self.camera.zoom;
+        let mut best: Option<(f64, &Shape, bool)> = None;
+        for s in self.selection.iter().filter_map(|id| self.doc.find(id)) {
+            let Some(c) = s.connector.as_ref() else {
+                continue;
+            };
+            let ends = [(c.points.first(), true), (c.points.last(), false)];
+            for (point, start) in ends {
+                let Some(p) = point else { continue };
+                let d = libm::hypot(p[0] - press.x, p[1] - press.y) * zoom;
+                if d <= CONNECT_HANDLE_HIT && best.is_none_or(|(b, _, _)| d < b) {
+                    best = Some((d, s, start));
+                }
+            }
+        }
+        let Some((_, s, start)) = best else {
+            return false;
+        };
+        let snapshot = s.clone();
+        self.gesture = Gesture::Connecting(Connecting {
+            mode: ConnectMode::MoveEnd { start },
+            press_screen: screen,
+            started: false,
+            connector: Some(snapshot.id.clone()),
+            counter: self.doc.next_id,
+            before: self.selection.clone(),
+            snapshot: Some(snapshot),
+            targets: Vec::new(),
+        });
+        true
     }
 
     /// Starts drawing a connector when a press lands within `CONNECT_HANDLE_HIT` screen pixels of
@@ -130,6 +163,7 @@ impl Editor {
             connector: None,
             counter: self.doc.next_id,
             before: self.selection.clone(),
+            snapshot: None,
             targets: Vec::new(),
         });
         true
@@ -144,27 +178,45 @@ impl Editor {
                 return;
             }
             c.started = true;
-            let ConnectMode::Draw { source, anchor } = c.mode.clone();
-            c.connector = Some(self.create_connector(source, anchor));
+            if let ConnectMode::Draw { source, anchor } = c.mode.clone() {
+                c.connector = Some(self.create_connector(source, anchor));
+            }
         }
         let pointer = self.screen_to_doc(screen);
         let Some(id) = c.connector.clone() else {
             return;
         };
+        let start = matches!(c.mode, ConnectMode::MoveEnd { start: true });
+        // The anchor the other end holds is never a target (design D5).
+        let other = self
+            .doc
+            .find(&id)
+            .and_then(|s| s.connector.as_ref())
+            .and_then(|k| {
+                let end = if start { &k.to } else { &k.from };
+                end.attachment().map(|(t, a)| (t.clone(), a))
+            });
         let candidates = self.connect_targets(pointer, &id);
-        let exclude = match &c.mode {
-            ConnectMode::Draw { source, anchor } => Some((source, *anchor)),
-        };
-        let target = snap(pointer, self.camera.zoom, &candidates, exclude);
+        let target = snap(
+            pointer,
+            self.camera.zoom,
+            &candidates,
+            other.as_ref().map(|(t, a)| (t, *a)),
+        );
         c.targets = candidates.into_iter().map(|(t, _, _)| t).collect();
         let (shape, anchor) = target.map_or((None, None), |(t, a)| (Some(t), Some(a)));
         if let Some(conn) = self.doc.find_mut(&id).and_then(|s| s.connector.as_mut()) {
-            conn.to = End {
+            let end = End {
                 x: pointer.x,
                 y: pointer.y,
                 shape,
                 anchor,
             };
+            if start {
+                conn.from = end;
+            } else {
+                conn.to = end;
+            }
             self.dirty.insert(id);
         }
     }
@@ -235,7 +287,7 @@ impl Editor {
 
     /// The release of a connector gesture: a drawn connector becomes the only selected shape.
     pub(super) fn finish_connecting(&mut self, c: Connecting) {
-        if let Some(id) = c.connector {
+        if let (ConnectMode::Draw { .. }, Some(id)) = (&c.mode, c.connector) {
             self.selection = vec![id];
         }
     }
@@ -243,6 +295,13 @@ impl Editor {
     /// Escape: a drawn connector leaves the document, the id counter and the selection are those
     /// of the press. No step.
     pub(super) fn cancel_connecting(&mut self, c: Connecting) {
+        if let Some(snapshot) = c.snapshot {
+            if let Some(s) = self.doc.find_mut(&snapshot.id) {
+                *s = snapshot.clone();
+            }
+            self.dirty.insert(snapshot.id);
+            return;
+        }
         if let Some(id) = c.connector {
             self.doc.shapes.retain(|s| s.id != id);
             self.dirty.insert(id);
