@@ -1008,6 +1008,15 @@ test.describe('A selected connector shows a handle on each end', () => {
 		expect(await editingId(page)).toBeNull()
 		expect(await selectedIds(page)).toEqual(['k'])
 	})
+
+	test('A selected connector shows no shape toolbar', async ({ page }) => {
+		await click(page, { x: 400, y: 300 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		await expect(page.getByTestId('connector-style-toolbar')).toBeVisible()
+		await expect(page.getByTestId('shape-toolbar')).toHaveCount(0)
+		await expect(page.getByTestId('shape-style-toolbar')).toHaveCount(0)
+		await expect(page.locator('[data-part="end-handle"]')).toHaveCount(2)
+	})
 })
 
 // ------------------------------------------------------------------ connectors-draw

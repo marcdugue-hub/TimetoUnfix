@@ -1,0 +1,222 @@
+import type { Locator, Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
+import type { Document, Shape } from '../src/core-pkg/board'
+import {
+	click,
+	connectionPoint,
+	connector,
+	connectorIds,
+	drawFrom,
+	type HeadWord,
+	moveTo,
+	openEditor,
+	press,
+	readShape,
+	rect,
+	release,
+	screenBox,
+	seed,
+	selectedIds,
+} from './helpers'
+
+/**
+ * Spec `connectors` (change `connector-style`): the connector style bar of the selected connectors,
+ * its controls, the line color, the dash style, the arrowheads, the path, the selection of several
+ * connectors, undo, and the style kept by copy, duplicate and the file.
+ */
+
+test.use({ locale: 'en-US' })
+
+test.beforeEach(async ({ page }) => {
+	await openEditor(page)
+})
+
+/** A document with the guides and the non-overlap rule off. */
+function free(shapes: Document['shapes']): Document {
+	return { shapes, settings: { nonOverlap: false, guides: false } } as Document
+}
+
+/** A connector `id` with two free ends from (300, y) to (500, y), with the fields given. */
+function line(
+	id: string,
+	y: number,
+	fields: Partial<Shape> = {},
+	heads: { startHead?: HeadWord; endHead?: HeadWord } = {},
+): Shape {
+	return { ...connector(id, { x: 300, y }, { x: 500, y }, 'elbow', heads), ...fields }
+}
+
+const styleBar = (page: Page): Locator => page.getByTestId('connector-style-toolbar')
+
+/** The test ids of the controls of the bar, in order. */
+async function controls(page: Page): Promise<(string | null)[]> {
+	return styleBar(page)
+		.locator('button, input')
+		.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
+}
+
+async function barBox(page: Page) {
+	const box = await styleBar(page).boundingBox()
+	if (!box) throw new Error('the connector style bar is not drawn')
+	return box
+}
+
+/** The test id of the element that has the keyboard focus. */
+async function focused(page: Page): Promise<string> {
+	return page.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? '')
+}
+
+/** Presses Tab until the element of the test id has the focus. */
+async function tabTo(page: Page, testId: string): Promise<void> {
+	for (let i = 0; i < 40; i++) {
+		if ((await focused(page)) === testId) return
+		await page.keyboard.press('Tab')
+	}
+	expect(await focused(page)).toBe(testId)
+}
+
+/** The two ends of the connector `id`, as the core holds them. */
+async function endsOf(page: Page, id: string) {
+	const s = (await readShape(page, id)) as Shape & {
+		connector?: { from: { x: number; y: number }; to: { x: number; y: number } }
+	}
+	if (!s.connector) throw new Error(`not a connector: ${id}`)
+	return { from: s.connector.from, to: s.connector.to }
+}
+
+const CONTROLS = [
+	'connector-stroke',
+	'connector-dash',
+	'connector-start-head',
+	'connector-end-head',
+	'connector-route',
+]
+
+test.describe('Selecting connectors shows the connector style bar', () => {
+	test('The style bar appears for a selected connector', async ({ page }) => {
+		await seed(page, free([line('k', 300)]))
+		await click(page, { x: 400, y: 300 })
+		await expect(styleBar(page)).toBeVisible()
+		expect(await controls(page)).toEqual(CONTROLS)
+		await expect(styleBar(page).getByTestId('shape-thickness')).toHaveCount(0)
+		expect(await selectedIds(page)).toEqual(['k'])
+		await expect(page.locator('[data-part="end-handle"]')).toHaveCount(2)
+		const anchor = await screenBox(page, 'k')
+		const box = await barBox(page)
+		expect(Math.abs(box.y + box.height - (anchor.y - 12))).toBeLessThanOrEqual(1)
+		expect(Math.abs(box.x + box.width / 2 - (anchor.x + anchor.w / 2))).toBeLessThanOrEqual(1)
+	})
+
+	test('The style bar appears for several connectors', async ({ page }) => {
+		await seed(page, free([line('a', 300), line('b', 400)]))
+		await click(page, { x: 400, y: 300 })
+		await click(page, { x: 400, y: 400 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['a', 'b'])
+		await expect(styleBar(page)).toBeVisible()
+		const palette = await page.getByTestId('composition-palette').boundingBox()
+		if (palette) {
+			const box = await barBox(page)
+			const overlap =
+				box.x < palette.x + palette.width &&
+				palette.x < box.x + box.width &&
+				box.y < palette.y + palette.height &&
+				palette.y < box.y + box.height
+			expect(overlap).toBe(false)
+		}
+	})
+
+	test('The style bar is not shown for a connector and another shape', async ({ page }) => {
+		await seed(page, free([line('k', 300), rect('R', 600, 500)]))
+		await click(page, { x: 400, y: 300 })
+		await expect(styleBar(page)).toBeVisible()
+		await click(page, { x: 680, y: 550 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['k', 'R'])
+		await expect(styleBar(page)).toHaveCount(0)
+		await expect(page.getByTestId('shape-style-toolbar')).toHaveCount(0)
+	})
+
+	test('The style bar hides while a connector is drawn', async ({ page }) => {
+		await seed(page, free([rect('R', 300, 300)]))
+		await click(page, { x: 380, y: 350 })
+		expect(await selectedIds(page)).toEqual(['R'])
+		const handle = connectionPoint({ x: 300, y: 300, w: 160, h: 100 }, 'right')
+		await drawFrom(page, handle, { x: 700, y: 500 }, { release: false })
+		expect(await connectorIds(page)).toHaveLength(1)
+		await expect(styleBar(page)).toHaveCount(0)
+		await release(page)
+		const [k] = await connectorIds(page)
+		expect(await selectedIds(page)).toEqual([k])
+		await expect(styleBar(page)).toBeVisible()
+	})
+
+	test('The style bar hides while an end is dragged', async ({ page }) => {
+		await seed(page, free([line('k', 300)]))
+		await click(page, { x: 400, y: 300 })
+		await expect(styleBar(page)).toBeVisible()
+		await press(page, { x: 500, y: 300 })
+		await moveTo(page, { x: 500, y: 400 })
+		expect((await endsOf(page, 'k')).to).toMatchObject({ x: 500, y: 400 })
+		await expect(styleBar(page)).toHaveCount(0)
+		await release(page)
+		await expect(styleBar(page)).toBeVisible()
+		const anchor = await screenBox(page, 'k')
+		const box = await barBox(page)
+		expect(Math.abs(box.y + box.height - (anchor.y - 12))).toBeLessThanOrEqual(1)
+	})
+
+	test('The style bar goes under the connector when there is no room', async ({ page }) => {
+		await seed(page, free([line('k', 5)]))
+		await click(page, { x: 400, y: 5 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		await expect(styleBar(page)).toBeVisible()
+		const anchor = await screenBox(page, 'k')
+		const box = await barBox(page)
+		expect(box.y).toBeGreaterThanOrEqual(anchor.y + anchor.h + 12 - 1)
+		const board = await page.getByTestId('board').boundingBox()
+		expect(box.y + box.height).toBeLessThanOrEqual((board?.y ?? 0) + (board?.height ?? 0))
+	})
+
+	test('A press on the connector style bar keeps the selection', async ({ page }) => {
+		await seed(page, free([line('k', 300)]))
+		await click(page, { x: 400, y: 300 })
+		await expect(styleBar(page)).toBeVisible()
+		const box = await barBox(page)
+		// The padding of the bar, left of its first button.
+		await page.mouse.move(box.x + 2, box.y + box.height / 2)
+		await page.mouse.down()
+		await page.mouse.move(box.x + 42, box.y + box.height / 2, { steps: 8 })
+		await page.mouse.up()
+		expect(await selectedIds(page)).toEqual(['k'])
+		expect(await endsOf(page, 'k')).toEqual({ from: { x: 300, y: 300 }, to: { x: 500, y: 300 } })
+		await expect(styleBar(page)).toBeVisible()
+	})
+
+	test('The connector style bar works with the keyboard', async ({ page }) => {
+		await seed(page, free([line('k', 300)]))
+		await click(page, { x: 400, y: 300 })
+		await expect(styleBar(page)).toBeVisible()
+		await tabTo(page, 'connector-stroke')
+		await page.keyboard.press('Enter')
+		await expect(page.getByTestId('color-palette')).toBeVisible()
+		await expect(page.getByTestId('connector-stroke')).toHaveAttribute('aria-expanded', 'true')
+	})
+
+	test('The connector style bar has no visible word', async ({ page }) => {
+		await seed(page, free([line('k', 300)]))
+		await click(page, { x: 400, y: 300 })
+		await expect(styleBar(page)).toBeVisible()
+		const all = styleBar(page).locator('button, input')
+		const n = await all.count()
+		expect(n).toBe(5)
+		for (let i = 0; i < n; i++) {
+			const control = all.nth(i)
+			const label = ((await control.getAttribute('aria-label')) ?? '').trim()
+			expect(label, `${i}`).not.toBe('')
+			await control.hover()
+			await expect(page.getByRole('tooltip')).toHaveText(label)
+		}
+		await page.mouse.move(5, 5)
+		await expect(page.getByRole('tooltip')).toHaveCount(0)
+		expect((await styleBar(page).innerText()).trim()).toBe('')
+	})
+})
