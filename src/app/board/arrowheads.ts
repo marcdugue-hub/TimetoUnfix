@@ -97,7 +97,7 @@ const same = (a: Pt, b: Pt) => Math.abs(a.x - b.x) <= SAME && Math.abs(a.y - b.y
  * a control point lies on its end. None when the route has no length.
  */
 export function headDirections(
-	route: string,
+	route: string | undefined,
 	points: readonly (readonly [number, number])[],
 ): { start: [Pt, Pt]; end: [Pt, Pt] } | null {
 	const p = points.map(([x, y]) => ({ x, y }))

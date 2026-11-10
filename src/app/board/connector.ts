@@ -1,25 +1,32 @@
 /**
- * The drawing of a connector (spec `connectors`, change `connectors-model`, design D12): an open
- * line through the points of its route, with no fill and no arrowhead, sharp corners, in the stroke
- * colour, the width in document units and the dash style of the shape over the defaults of its
- * kind (black, 2, solid), read from the same fields as a free shape. Pure functions, so that a
- * unit test checks them without a browser.
+ * The drawing of a connector (spec `connectors`, change `connectors-model`, design D12, and change
+ * `connector-style`, design D5 and D6): an open line through the points of its route, or one cubic
+ * curve for a curve route, with no fill, sharp corners, in the stroke colour, the width in document
+ * units and the dash style of the shape over the defaults of its kind (black, 2, solid), read from
+ * the same fields as a free shape, and the arrowhead of each end drawn over the line, in the line
+ * colour and always solid. Pure functions, so that a unit test checks them without a browser.
  */
 
 import type { Route, Shape, ShapeDef } from '../../core-pkg/board'
-import type { HeadKind } from './arrowheads'
+import { DEFAULT_HEADS, type HeadKind, headAt, headDirections, type Pt } from './arrowheads'
 import type { ShapeStyle } from './shapes'
 import { dashArray } from './strokes'
 
 /**
  * The `d` of the path of the line through `points` (document units), relative to `origin`, the
- * corner of the box of the route, where the group of the shape is placed.
+ * corner of the box of the route, where the group of the shape is placed. A curve route is one
+ * cubic curve from its start to its end through its two control points.
  */
 export function connectorPath(
 	points: readonly (readonly [number, number])[],
 	origin: { x: number; y: number },
-	_route?: Route,
+	route?: Route,
 ): string {
+	const at = ([x, y]: readonly [number, number]) => `${x - origin.x} ${y - origin.y}`
+	const [p0, c1, c2, p3] = points
+	if (route === 'curve' && points.length === 4 && p0 && c1 && c2 && p3) {
+		return `M ${at(p0)} C ${at(c1)} ${at(c2)} ${at(p3)}`
+	}
 	return points
 		.map(([x, y], i) => `${i === 0 ? 'M' : 'L'} ${x - origin.x} ${y - origin.y}`)
 		.join(' ')
@@ -43,18 +50,89 @@ export function connectorAttributes(
 	return attrs
 }
 
-/** One arrowhead of a connector as it is drawn. */
+/**
+ * One arrowhead of a connector as it is drawn: the end it is at, its kind, its element and its
+ * attributes relative to the corner of the box of the route, and its vertices in document units
+ * (the centre of a circle), which the board writes for a test to read.
+ */
 export interface HeadPart {
 	end: 'start' | 'end'
 	kind: HeadKind
 	tag: 'path' | 'polygon' | 'circle'
 	attrs: Record<string, string | number>
+	points: Pt[]
 }
 
-/** The arrowheads of a connector. */
+/**
+ * The arrowheads of a connector (design D5): the one it holds at each end, or the default one (no
+ * head at the start, the open arrow at the end), with its tip on the end point and pointing along
+ * the line there, sized by the width of the line, in its colour and never dashed. The open arrow
+ * is two strokes with round ends and joins; a filled head is filled and outlined in the line colour
+ * with round joins, so that the end of the line is hidden under it. None at an end of a route with
+ * no length.
+ */
 export function connectorHeads(
-	_def: ShapeDef,
-	_shape: Pick<Shape, 'x' | 'y' | 'stroke' | 'strokeWidth' | 'connector'>,
+	def: ShapeDef,
+	shape: Pick<Shape, 'x' | 'y' | 'stroke' | 'strokeWidth' | 'connector'>,
 ): HeadPart[] {
-	throw new Error('not implemented')
+	const c = shape.connector
+	if (!c) return []
+	const directions = headDirections(c.route, c.points ?? [])
+	if (!directions) return []
+	const width = shape.strokeWidth ?? def.style.strokeWidth
+	const color = shape.stroke ?? def.style.stroke
+	const rel = (p: Pt) => `${p.x - shape.x} ${p.y - shape.y}`
+	const parts: HeadPart[] = []
+	for (const end of ['start', 'end'] as const) {
+		const kind: HeadKind = (end === 'start' ? c.startHead : c.endHead) ?? DEFAULT_HEADS[end]
+		const [tip, from] = directions[end]
+		const head = headAt(kind, tip, from, width)
+		if (!head) continue
+		const paint = { stroke: color, 'stroke-width': width }
+		if (head.shape === 'arrow') {
+			const [a, b, d] = head.points as [Pt, Pt, Pt]
+			parts.push({
+				end,
+				kind,
+				tag: 'path',
+				attrs: {
+					d: `M ${rel(a)} L ${rel(b)} L ${rel(d)}`,
+					...paint,
+					fill: 'none',
+					'stroke-linecap': 'round',
+					'stroke-linejoin': 'round',
+				},
+				points: head.points,
+			})
+		} else if (head.shape === 'circle') {
+			const [centre] = head.points as [Pt]
+			parts.push({
+				end,
+				kind,
+				tag: 'circle',
+				attrs: {
+					cx: centre.x - shape.x,
+					cy: centre.y - shape.y,
+					r: head.radius ?? 0,
+					...paint,
+					fill: color,
+				},
+				points: head.points,
+			})
+		} else {
+			parts.push({
+				end,
+				kind,
+				tag: 'polygon',
+				attrs: {
+					points: head.points.map((p) => `${p.x - shape.x},${p.y - shape.y}`).join(' '),
+					...paint,
+					fill: color,
+					'stroke-linejoin': 'round',
+				},
+				points: head.points,
+			})
+		}
+	}
+	return parts
 }
