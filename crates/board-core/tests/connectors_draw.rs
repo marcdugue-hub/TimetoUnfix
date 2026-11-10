@@ -48,6 +48,24 @@ fn rect_a() -> Editor {
     e
 }
 
+/// A click at `t` milliseconds, so that two clicks a second apart are not a double click.
+fn click_at(e: &mut Editor, x: f64, y: f64, t: f64) {
+    e.handle(Input::PointerDown {
+        x,
+        y,
+        button: 0,
+        mods: mods(),
+        t,
+    });
+    e.handle(Input::PointerUp {
+        x,
+        y,
+        button: 0,
+        mods: mods(),
+        t,
+    });
+}
+
 /// Selects every shape of the page (Cmd/Ctrl+A).
 fn select_all(e: &mut Editor) {
     key(e, "a", accel());
@@ -285,8 +303,8 @@ fn two_selected_elements_show_no_connection_handle() {
     shift_click(&mut e, 480.0, 150.0);
     assert_eq!(sel(&e), ["A", "B"]);
     assert_eq!(handles(&mut e), []);
-    click(&mut e, 600.0, 600.0);
-    click(&mut e, 180.0, 150.0);
+    click_at(&mut e, 180.0, 150.0, 1000.0);
+    assert_eq!(sel(&e), ["A"]);
     assert_eq!(handles(&mut e), four("A", A_HANDLES), "A alone again");
 }
 
@@ -327,7 +345,7 @@ fn a_selected_group_shows_no_connection_handle() {
 fn a_shape_reached_inside_a_group_shows_its_handles() {
     let mut e = grouped_ab();
     click(&mut e, 180.0, 150.0);
-    click(&mut e, 180.0, 150.0);
+    click_at(&mut e, 180.0, 150.0, 1000.0);
     assert_eq!(sel(&e), ["A"]);
     assert_eq!(handles(&mut e), four("A", A_HANDLES));
 }
