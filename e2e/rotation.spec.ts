@@ -1000,7 +1000,8 @@ test.describe('The connection handles turn with the element', () => {
 		expect(Math.round((await readShape(page, 'P')).angle ?? 0)).toBe(90)
 		await expect(handles).toHaveCount(4)
 		// Turned by 90 degrees, the top anchor faces right: its handle is 14 outside (300, 200).
-		const [top] = await connectionHandlePoints(page)
+		const top = (await connectionHandlePoints(page))[0]
+		if (!top) throw new Error('no connection handle')
 		expect(top[1]).toBe('top')
 		expect(Math.abs(top[2] - 314)).toBeLessThan(0.5)
 		expect(Math.abs(top[3] - 200)).toBeLessThan(0.5)
