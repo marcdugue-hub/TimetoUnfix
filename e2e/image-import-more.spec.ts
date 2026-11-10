@@ -673,8 +673,8 @@ test.describe('An image keeps the ratio of its picture when it is resized', () =
 test.describe('Every kind has a definition (images)', () => {
 	test('The image is the only kind that shows an asset', async ({ page }) => {
 		const defs = await page.evaluate(() => window.__e2e?.definitions() ?? [])
-		// 49 kinds since `shapes-core` (spec `shape-definitions` changed).
-		expect(defs).toHaveLength(49)
+		// 50 kinds since `connectors-model` (spec `shape-definitions` changed).
+		expect(defs).toHaveLength(50)
 		// The card is the only other kind that shows an asset (spec `unfix-cards`): it keeps the
 		// fixed ratio of 200 to 214 and a banner strip, the image keeps the ratio of its picture.
 		expect(defs.filter((d) => d.image).map((d) => d.key)).toEqual(['image', 'card'])

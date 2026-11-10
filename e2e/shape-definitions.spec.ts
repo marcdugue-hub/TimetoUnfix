@@ -43,7 +43,8 @@ test.describe('Every kind has a definition', () => {
 	test('Every definition casts the shadow', async ({ page }) => {
 		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
 		expect(kinds.length).toBeGreaterThan(0)
-		expect(kinds.filter((d) => !d.style.shadow).map((d) => d.key)).toEqual([])
+		// Every one but the connector since `connectors-model` (spec `shape-definitions` changed).
+		expect(kinds.filter((d) => !d.style.shadow).map((d) => d.key)).toEqual(['connector'])
 	})
 
 	test('Only four definitions rotate', async ({ page }) => {
@@ -62,18 +63,21 @@ test.describe('Every kind has a definition', () => {
 			]),
 		)
 		expect(kinds.filter((d) => d.rotatable)).toHaveLength(8)
+		// The connector is never turned (connectors-model).
+		expect(kinds.find((d) => d.key === 'connector')?.rotatable).toBe(false)
 	})
 
 	test('The table holds 32 kinds', async ({ page }) => {
-		// The name of the scenario is historic: the table holds 49 kinds since `shapes-core`.
+		// The name of the scenario is historic: the table holds 50 kinds since `connectors-model`.
 		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
-		expect(kinds).toHaveLength(49)
+		expect(kinds).toHaveLength(50)
 		expect(kinds.filter((d) => d.inPalette)).toHaveLength(32)
-		expect(kinds.filter((d) => !d.inPalette)).toHaveLength(17)
-		// The seventeen hidden kinds: the three Base types the palette does not show, the three other
+		expect(kinds.filter((d) => !d.inPalette)).toHaveLength(18)
+		// The eighteen hidden kinds: the three Base types the palette does not show, the three other
 		// Turf types, the old `turf` kind and the old Smiling avatar that only old files hold, the three stars that the
-		// toolbar of a star reaches, the three teaming options that the toolbar of a team reaches and the
-		// legend, which a button of the Facilitation tools group inserts.
+		// toolbar of a star reaches, the three teaming options that the toolbar of a team reaches, the
+		// legend, which a button of the Facilitation tools group inserts, and the connector, which
+		// comes from a document, a file or the clipboard.
 		expect(kinds.filter((d) => !d.inPalette).map((d) => d.key)).toEqual([
 			'base',
 			'baseLooselyAligned',
@@ -92,6 +96,7 @@ test.describe('Every kind has a definition', () => {
 			'image',
 			'card',
 			'legend',
+			'connector',
 		])
 		expect(kinds.filter((d) => d.legacy).map((d) => d.key)).toEqual(['turf', 'avatarSmiling'])
 	})
@@ -127,6 +132,8 @@ test.describe('Every kind has a definition', () => {
 		expect(keys.slice(0, 2)).toEqual(['baseStronglyAligned', 'turfTeamOfTeams'])
 		expect(keys.slice(-6, -4)).toEqual(['postIt', 'text'])
 		expect(keys.slice(-4)).toEqual(['shapeOval', 'shapeRect', 'shapeDiamond', 'shapeTriangle'])
+		// No tile for the connector (connectors-model).
+		expect(keys).not.toContain('connector')
 	})
 
 	test('A hidden kind keeps its definition', async ({ page }) => {
@@ -343,7 +350,8 @@ test.describe('Every kind has a definition', () => {
 
 	test('Only the legend has an automatic size', async ({ page }) => {
 		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
-		expect(kinds).toHaveLength(49)
+		// 50 kinds since `connectors-model` (spec `shape-definitions` changed).
+		expect(kinds).toHaveLength(50)
 		expect(kinds.filter((d) => d.layout).map((d) => d.key)).toEqual(['legend'])
 		expect(kinds.filter((d) => d.unique).map((d) => d.key)).toEqual(['legend'])
 	})
@@ -369,6 +377,7 @@ test.describe('Every kind has a definition', () => {
 			'shapeRect',
 			'shapeDiamond',
 			'shapeTriangle',
+			'connector',
 		]) {
 			expect(stated(key), key).toBeUndefined()
 		}
@@ -563,6 +572,8 @@ test.describe('Every kind has a definition', () => {
 			shapeRect: 100,
 			shapeDiamond: 100,
 			shapeTriangle: 100,
+			// The connector is new (connectors-model): no document before the free stack holds one.
+			connector: 100,
 		}
 		for (const [key, rank] of Object.entries(former)) {
 			const d = defs.find((x) => x.key === key)
@@ -611,6 +622,53 @@ test.describe('Every kind has a definition', () => {
 			expect(d?.legendHeading, key).toBeUndefined()
 			expect(d?.layer, key).toBe(100)
 		}
+	})
+
+	test('The connector is a free element hit on its line that is never contained', async ({
+		page,
+	}) => {
+		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
+		const d = kinds.find((x) => x.key === 'connector')
+		expect(d).toBeDefined()
+		expect(d?.role).toEqual({
+			contained: false,
+			contains: false,
+			hit: 'line',
+			peer: false,
+			footprint: false,
+		})
+		expect(d?.legendHeading).toBeUndefined()
+		expect(d?.style.shadow).toBe(false)
+		expect(d?.rotatable).toBe(false)
+		expect(d?.text).toBeUndefined()
+		expect(d?.resize).toBeUndefined()
+		expect(d?.inPalette).toBe(false)
+		expect(d?.connectable).toBe(false)
+		expect(d?.layer).toBe(100)
+	})
+
+	test('The connectable kinds are the elements and not the markers', async ({ page }) => {
+		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
+		const connectable = kinds.filter((d) => d.connectable)
+		expect(new Set(connectable.map((d) => d.family))).toEqual(
+			new Set(['base', 'turf', 'crew', 'forum', 'shape', 'note']),
+		)
+		// The four Bases, five Turfs, seven Crews, ten Forums, four free shapes, and in the Note
+		// family the image, the card, the Post-it and the free text (not the legend).
+		expect(connectable).toHaveLength(4 + 5 + 7 + 10 + 4 + 4)
+		expect(
+			connectable
+				.filter((d) => d.family === 'note')
+				.map((d) => d.key)
+				.sort(),
+		).toEqual(['card', 'image', 'postIt', 'text'])
+		for (const d of kinds.filter((x) =>
+			['person', 'annotation', 'teaming', 'connector'].includes(x.family),
+		)) {
+			expect(d.connectable, d.key).toBe(false)
+		}
+		expect(kinds.find((d) => d.key === 'legend')?.connectable).toBe(false)
+		expect(kinds.find((d) => d.key === 'avatarSmiling')?.connectable).toBe(false)
 	})
 
 	test('A free shape keeps its default style in its definition', async ({ page }) => {
@@ -987,14 +1045,14 @@ test.describe('A definition says whether a kind is a Crew or a Forum for the car
 
 	test('Every Crew and every Forum says it', async ({ page }) => {
 		const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
-		// 49 kinds since `shapes-core` (spec `shape-definitions` changed).
-		expect(kinds).toHaveLength(49)
+		// 50 kinds since `connectors-model` (spec `shape-definitions` changed).
+		expect(kinds).toHaveLength(50)
 		const peers = kinds
 			.filter((d) => d.role.peer)
 			.map((d) => d.key)
 			.sort()
 		expect(peers).toEqual([...CREWS, ...FORUMS].sort())
-		expect(kinds.filter((d) => !d.role.peer)).toHaveLength(32)
+		expect(kinds.filter((d) => !d.role.peer)).toHaveLength(33)
 	})
 
 	test('A kind of the class leaves its inner Crews in place', async ({ page }) => {

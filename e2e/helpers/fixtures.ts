@@ -12,6 +12,53 @@ export function bar(
 	return { id, kind: 'crewBar', parent, x, y, w, h }
 }
 
+/** A free rectangle of the Shapes group (spec `shapes`), 160 by 100 unless said. */
+export function rect(id: string, x: number, y: number, w = 160, h = 100): Shape {
+	return { id, kind: 'shapeRect', x, y, w, h }
+}
+
+/** An anchor of a connectable shape (spec `connectors`). */
+export type Anchor = 'top' | 'right' | 'bottom' | 'left'
+
+/** An end of a connector as a test gives it: a free point, or a shape and one of its anchors. */
+export type EndInput = { x: number; y: number } | { shape: string; anchor: Anchor }
+
+/** The data of a connector as `document.json` holds it (spec `document-file`). */
+export interface ConnectorData {
+	from: { x: number; y: number; shape?: string; anchor?: Anchor }
+	to: { x: number; y: number; shape?: string; anchor?: Anchor }
+	route: 'elbow' | 'straight'
+	points: [number, number][]
+}
+
+/**
+ * A connector between two ends (spec `connectors`): a free end at its point, an attached end on a
+ * shape and an anchor, whose point the core computes. The box and the points are left for the core
+ * to compute from the ends (design D6): the builder gives the box of the free points it knows.
+ */
+export function connector(
+	id: string,
+	from: EndInput,
+	to: EndInput,
+	route: 'elbow' | 'straight' = 'elbow',
+): Shape & { connector: ConnectorData } {
+	const end = (e: EndInput) => ('shape' in e ? { x: 0, y: 0, shape: e.shape, anchor: e.anchor } : e)
+	const free = [from, to].filter((e): e is { x: number; y: number } => !('shape' in e))
+	const xs = free.map((p) => p.x)
+	const ys = free.map((p) => p.y)
+	const x = xs.length ? Math.min(...xs) : 0
+	const y = ys.length ? Math.min(...ys) : 0
+	return {
+		id,
+		kind: 'connector',
+		x,
+		y,
+		w: xs.length ? Math.max(...xs) - x : 0,
+		h: ys.length ? Math.max(...ys) - y : 0,
+		connector: { from: end(from), to: end(to), route, points: [] },
+	}
+}
+
 /** A Turf: the free kind (hit on its surface, no parent, no footprint). */
 export function turf(id: string, x: number, y: number, w: number, h: number): Shape {
 	return { id, kind: 'turf', x, y, w, h }
