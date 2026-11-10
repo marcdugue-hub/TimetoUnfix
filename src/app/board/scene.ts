@@ -18,6 +18,7 @@ import type { TextLayout } from '../text/layout'
 import { exactText, textSpecFor, textSpecOf } from '../text/spec'
 import { effectiveVerticalAlign } from '../text/valign'
 import { badgeNumber } from './badge'
+import { connectorAttributes, connectorPath } from './connector'
 import { avatarLayer, DISC_FILL, figure, fillLayer, iconLayer, markerLayer, svg } from './figure'
 import { drawImage } from './image-layer'
 import type { LegendLayout } from './legend'
@@ -404,8 +405,16 @@ export class Scene {
 		for (const [id, shape] of this.data) {
 			const def = this.definitions.get(shape.kind)
 			// A card draws its banner in the language of the window (`unfix-cards`, design D5).
-			// A free shape carries the name of its kind (shapes-core).
-			if (def?.numbered || def?.primitive.type === 'team' || def?.layout || def?.image || def?.draw)
+			// A free shape and a connector carry the name of their kind (shapes-core,
+			// connectors-model).
+			if (
+				def?.numbered ||
+				def?.primitive.type === 'team' ||
+				def?.layout ||
+				def?.image ||
+				def?.draw ||
+				def?.primitive.type === 'connector'
+			)
 				this.redraw(id)
 		}
 	}
@@ -510,7 +519,13 @@ export class Scene {
 		const styleKey = def?.draw
 			? `${s.stroke ?? ''},${s.strokeWidth ?? ''},${s.dash ?? ''},${s.radius ?? ''},${s.noFill === true}`
 			: ''
-		const content = `${styleKey},${picture ?? ''},${s.asset ?? ''},${legend},${s.kind},${s.w},${h},${s.h},${s.text ?? ''},${hidden},${s.avatar?.face ?? ''},${s.avatar?.lead ?? false},${fill ?? ''},${s.textFit === true},${this.shadows},${iconFill ?? ''},${s.font ?? ''},${s.textColor ?? ''},${s.verticalAlign ?? ''},${box},${marker},${s.number ?? ''},${this.language},${angle}`
+		// The route and the style of a connector are what it looks like (connectors-model, design
+		// D12): a route changed by the settle of the core redraws it during a gesture.
+		const line =
+			def?.primitive.type === 'connector'
+				? `${JSON.stringify(s.connector?.points ?? [])},${s.stroke ?? ''},${s.strokeWidth ?? ''},${s.dash ?? ''},${s.x},${s.y}`
+				: ''
+		const content = `${line},${styleKey},${picture ?? ''},${s.asset ?? ''},${legend},${s.kind},${s.w},${h},${s.h},${s.text ?? ''},${hidden},${s.avatar?.face ?? ''},${s.avatar?.lead ?? false},${fill ?? ''},${s.textFit === true},${this.shadows},${iconFill ?? ''},${s.font ?? ''},${s.textColor ?? ''},${s.verticalAlign ?? ''},${box},${marker},${s.number ?? ''},${this.language},${angle}`
 		if (entry.content !== content) {
 			entry.content = content
 			entry.node.setAttribute('data-kind', s.kind)
@@ -560,9 +575,15 @@ export class Scene {
 				const tip = svg('title')
 				tip.textContent = name
 				title.push(tip)
-			} else if (def?.primitive.type === 'team' || def?.image || def?.draw) {
+			} else if (
+				def?.primitive.type === 'team' ||
+				def?.image ||
+				def?.draw ||
+				def?.primitive.type === 'connector'
+			) {
 				// A team stamp and an image have no text: the name of its kind is its tooltip and its
-				// accessible name. A free shape is named the same way (spec `i18n`, shapes-core).
+				// accessible name. A free shape and a connector are named the same way (spec `i18n`,
+				// shapes-core, connectors-model).
 				const name = translate(this.language, def.nameKey as Key)
 				entry.node.removeAttribute('data-number')
 				entry.node.setAttribute('aria-label', name)
@@ -605,6 +626,14 @@ export class Scene {
 							}
 						: undefined
 				skin = drawImage({ w: s.w, h }, picture || undefined, { strip })
+			} else if (def?.primitive.type === 'connector') {
+				// The open line of the route, from the box of the route (connectors-model, design D12).
+				const path = svg('path', {
+					...connectorAttributes(def, s),
+					d: connectorPath(s.connector?.points ?? [], s),
+				})
+				path.setAttribute('data-part', 'line')
+				skin = [path]
 			} else if (person) {
 				const nodes = avatarLayer(person, s.avatar, s.w, h)
 				skin = nodes.filter((n) => n.getAttribute('data-part') !== 'face')

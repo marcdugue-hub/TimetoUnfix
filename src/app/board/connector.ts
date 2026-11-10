@@ -1,18 +1,42 @@
+/**
+ * The drawing of a connector (spec `connectors`, change `connectors-model`, design D12): an open
+ * line through the points of its route, with no fill and no arrowhead, sharp corners, in the stroke
+ * colour, the width in document units and the dash style of the shape over the defaults of its
+ * kind (black, 2, solid), read from the same fields as a free shape. Pure functions, so that a
+ * unit test checks them without a browser.
+ */
+
 import type { ShapeDef } from '../../core-pkg/board'
 import type { ShapeStyle } from './shapes'
+import { dashArray } from './strokes'
 
-/** The path of the line of a connector through `points`, relative to the box origin. */
+/**
+ * The `d` of the path of the line through `points` (document units), relative to `origin`, the
+ * corner of the box of the route, where the group of the shape is placed.
+ */
 export function connectorPath(
-	_points: readonly (readonly [number, number])[],
-	_origin: { x: number; y: number },
+	points: readonly (readonly [number, number])[],
+	origin: { x: number; y: number },
 ): string {
-	return ''
+	return points
+		.map(([x, y], i) => `${i === 0 ? 'M' : 'L'} ${x - origin.x} ${y - origin.y}`)
+		.join(' ')
 }
 
-/** The attributes of the line of a connector. */
+/** The attributes of the line of a connector, from the fields of its shape and its kind. */
 export function connectorAttributes(
-	_def: ShapeDef,
-	_style: Pick<ShapeStyle, 'stroke' | 'strokeWidth' | 'dash'>,
+	def: ShapeDef,
+	style: Pick<ShapeStyle, 'stroke' | 'strokeWidth' | 'dash'>,
 ): Record<string, string | number> {
-	return {}
+	const width = style.strokeWidth ?? def.style.strokeWidth
+	const attrs: Record<string, string | number> = {
+		stroke: style.stroke ?? def.style.stroke,
+		'stroke-width': width,
+		fill: 'none',
+		'stroke-linejoin': 'miter',
+	}
+	const { dasharray, linecap } = dashArray(style.dash, width)
+	if (dasharray) attrs['stroke-dasharray'] = dasharray
+	if (linecap === 'round') attrs['stroke-linecap'] = linecap
+	return attrs
 }
