@@ -5,9 +5,9 @@
 use board_model::{Anchor, Connector, End, KindId, Primitive, Route, Shape, ShapeId, definition};
 
 use super::{DRAG_DISTANCE, Editor, Gesture};
-use crate::connectors::{ANCHORS, CONNECT_HANDLE_HIT, handle_point};
+use crate::connectors::{ANCHORS, CONNECT_HANDLE_HIT, SNAP_DISTANCE, handle_point, snap};
 use crate::delta::ConnectionHandle;
-use crate::geometry::{BoxSpec, Pt};
+use crate::geometry::{BoxSpec, Pt, distance_to_outline, point_in_convex};
 use crate::ids::issue_id;
 use crate::membership::is_marker;
 use crate::rotation;
@@ -32,7 +32,12 @@ pub(super) struct Connecting {
     counter: u64,
     /// The selection at the press, which Escape gives back.
     before: Vec<ShapeId>,
+    /// The elements whose handles are lit, front to back (design D5 and D6).
+    targets: Vec<ShapeId>,
 }
+
+/// Screen pixels around the outline of a shape that still count as a hit, as for a click.
+const TARGET_MARGIN: f64 = 3.0;
 
 /// The box of a shape, turned by its angle, as the anchors read it.
 pub(super) fn box_of(s: &Shape) -> BoxSpec {
@@ -118,6 +123,7 @@ impl Editor {
             connector: None,
             counter: self.doc.next_id,
             before: self.selection.clone(),
+            targets: Vec::new(),
         });
         true
     }
@@ -138,15 +144,54 @@ impl Editor {
         let Some(id) = c.connector.clone() else {
             return;
         };
+        let candidates = self.connect_targets(pointer, &id);
+        let exclude = match &c.mode {
+            ConnectMode::Draw { source, anchor } => Some((source, *anchor)),
+        };
+        let target = snap(pointer, self.camera.zoom, &candidates, exclude);
+        c.targets = candidates.into_iter().map(|(t, _, _)| t).collect();
+        let (shape, anchor) = target.map_or((None, None), |(t, a)| (Some(t), Some(a)));
         if let Some(conn) = self.doc.find_mut(&id).and_then(|s| s.connector.as_mut()) {
             conn.to = End {
                 x: pointer.x,
                 y: pointer.y,
-                shape: None,
-                anchor: None,
+                shape,
+                anchor,
             };
             self.dirty.insert(id);
         }
+    }
+
+    /// The target elements at `pointer` (design D5): the attachable shapes of the page, front to
+    /// back, but the dragged connector, that a click there would hit or that have a handle within
+    /// `SNAP_DISTANCE` screen pixels of it.
+    fn connect_targets(
+        &self,
+        pointer: Pt,
+        dragged: &ShapeId,
+    ) -> Vec<(ShapeId, Primitive, BoxSpec)> {
+        let zoom = self.camera.zoom;
+        let reach = SNAP_DISTANCE / zoom;
+        self.doc
+            .shapes
+            .iter()
+            .rev()
+            .filter(|s| &s.id != dragged && attachable(s))
+            .filter_map(|s| {
+                let b = box_of(s);
+                let primitive = primitive_of(s);
+                let poly = super::shape_polygon(s);
+                let hit = point_in_convex(pointer, &poly)
+                    || distance_to_outline(pointer, &poly) <= TARGET_MARGIN / zoom;
+                let near = || {
+                    ANCHORS.iter().any(|&a| {
+                        let h = handle_point(primitive, &b, a, zoom);
+                        libm::hypot(h.x - pointer.x, h.y - pointer.y) <= reach
+                    })
+                };
+                (hit || near()).then(|| (s.id.clone(), primitive, b))
+            })
+            .collect()
     }
 
     /// The new connector of a drawing, on top of the free stack, its start on the anchor of the
@@ -200,8 +245,17 @@ impl Editor {
         self.selection = c.before;
     }
 
-    /// The connection handles of the delta (design D6).
+    /// The connection handles of the delta (design D6): those of the lit elements while a
+    /// connector end is dragged, those of the source shape otherwise.
     pub(super) fn connection_handles(&self) -> Vec<ConnectionHandle> {
+        if let Gesture::Connecting(c) = &self.gesture {
+            return c
+                .targets
+                .iter()
+                .filter_map(|id| self.doc.find(id))
+                .flat_map(|s| self.handles_of(s))
+                .collect();
+        }
         self.connection_source()
             .map(|s| self.handles_of(s))
             .unwrap_or_default()
