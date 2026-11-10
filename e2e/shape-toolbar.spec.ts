@@ -615,6 +615,32 @@ test.describe('The color palette holds three neutrals and twelve hues in a stron
 		await expect(palette(page)).toBeVisible()
 		await expect(palette(page).locator('button')).toHaveCount(15)
 		for (const hex of LIGHT_SWATCHES) await expect(button(page, hex)).toHaveCount(0)
+		// The line color palette of a connector asks for no fill either (spec changed by
+		// connector-style).
+		await pressEscape(page)
+		await seed(page, {
+			shapes: [
+				{
+					id: 'k',
+					kind: 'connector',
+					x: 300,
+					y: 300,
+					w: 200,
+					h: 0,
+					connector: {
+						from: { x: 300, y: 300 },
+						to: { x: 500, y: 300 },
+						route: 'elbow',
+						points: [],
+					},
+				},
+			],
+		})
+		await click(page, { x: 400, y: 300 })
+		await page.getByTestId('connector-stroke').click()
+		await expect(palette(page)).toBeVisible()
+		await expect(palette(page).locator('button')).toHaveCount(15)
+		for (const hex of LIGHT_SWATCHES) await expect(button(page, hex)).toHaveCount(0)
 	})
 
 	test('The fill picker of a free shape shows the light block', async ({ page }) => {

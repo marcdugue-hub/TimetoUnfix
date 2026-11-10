@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import type { Document, Shape } from '../src/core-pkg/board'
 import {
+	buildTtufx,
 	click,
 	connectionPoint,
 	connector,
@@ -10,7 +11,9 @@ import {
 	type HeadWord,
 	moveTo,
 	openEditor,
+	openFile,
 	press,
+	readHead,
 	readShape,
 	rect,
 	release,
@@ -218,5 +221,95 @@ test.describe('Selecting connectors shows the connector style bar', () => {
 		await page.mouse.move(5, 5)
 		await expect(page.getByRole('tooltip')).toHaveCount(0)
 		expect((await styleBar(page).innerText()).trim()).toBe('')
+	})
+})
+
+/** The fifteen swatches of the shared palette, three neutrals then the strong tones. */
+const SWATCHES = [
+	'000000',
+	'6b6b6b',
+	'ffffff',
+	'bf3a39',
+	'a85104',
+	'896301',
+	'6a6d00',
+	'227901',
+	'057957',
+	'087679',
+	'0470a5',
+	'334fb8',
+	'6c3faf',
+	'a243a1',
+	'b63a79',
+]
+
+const colorPalette = (page: Page): Locator => page.getByTestId('color-palette')
+
+/** The test ids of the entries of an open palette, in order, and of the pressed ones. */
+async function entries(palette: Locator): Promise<(string | null)[]> {
+	return palette
+		.locator('button')
+		.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
+}
+
+async function pressedEntries(palette: Locator): Promise<(string | null)[]> {
+	return palette
+		.locator('button[aria-pressed="true"]')
+		.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
+}
+
+/** Opens a palette of the bar and presses one of its entries. */
+async function choose(page: Page, trigger: string, entry: string): Promise<void> {
+	await page.getByTestId(trigger).click()
+	await page.getByTestId(entry).click()
+}
+
+/** The line of the connector `id` as the board draws it. */
+const lineOf = (page: Page, id: string) =>
+	page.locator(`[data-shape-id="${id}"] [data-part="line"]`)
+
+/** A `.ttufx` file of version 1 holding the shapes given. */
+function fileOf(shapes: Shape[]): Uint8Array {
+	return buildTtufx({ document: free(shapes) })
+}
+
+test.describe('The line color of a connector is chosen among the fifteen swatches', () => {
+	test('The line color palette shows the fifteen swatches', async ({ page }) => {
+		await seed(page, free([line('k', 300)]))
+		await click(page, { x: 400, y: 300 })
+		await page.getByTestId('connector-stroke').click()
+		await expect(colorPalette(page)).toBeVisible()
+		await expect(page.getByTestId('connector-stroke')).toHaveAttribute('aria-expanded', 'true')
+		expect(await entries(colorPalette(page))).toEqual(SWATCHES.map((hex) => `color-${hex}`))
+		expect(await pressedEntries(colorPalette(page))).toEqual(['color-000000'])
+	})
+
+	test('Choosing a line color colors the line and its heads', async ({ page }) => {
+		await seed(page, free([line('k', 300)]))
+		await click(page, { x: 400, y: 300 })
+		await choose(page, 'connector-stroke', 'color-bf3a39')
+		await expect(lineOf(page, 'k')).toHaveAttribute('stroke', '#bf3a39')
+		expect(await readHead(page, 'k', 'end')).toMatchObject({ kind: 'arrow', stroke: '#bf3a39' })
+		expect((await readShape(page, 'k')).stroke).toBe('#bf3a39')
+		await expect(colorPalette(page)).toHaveCount(0)
+		await expect(page.getByTestId('connector-stroke')).toHaveAttribute('data-color', '#bf3a39')
+	})
+
+	test('Black gives the default line color', async ({ page }) => {
+		await seed(page, free([line('k', 300, { stroke: '#0470a5' })]))
+		await click(page, { x: 400, y: 300 })
+		await expect(lineOf(page, 'k')).toHaveAttribute('stroke', '#0470a5')
+		await choose(page, 'connector-stroke', 'color-000000')
+		await expect(lineOf(page, 'k')).toHaveAttribute('stroke', '#000000')
+		expect(await readShape(page, 'k')).not.toHaveProperty('stroke')
+	})
+
+	test('A line color outside the palette keeps no swatch pressed', async ({ page }) => {
+		const opened = await openFile(page, fileOf([line('k', 300, { stroke: '#123456' })]))
+		await click(opened, { x: 400, y: 300 })
+		await opened.getByTestId('connector-stroke').click()
+		await expect(colorPalette(opened)).toBeVisible()
+		await expect(lineOf(opened, 'k')).toHaveAttribute('stroke', '#123456')
+		expect(await pressedEntries(colorPalette(opened))).toEqual([])
 	})
 })
