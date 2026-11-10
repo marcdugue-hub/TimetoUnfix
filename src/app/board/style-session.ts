@@ -6,7 +6,8 @@
  * Pure: it reads the fields of the shapes and the defaults of their definitions, never a key.
  */
 
-import type { Shape, ShapeDef } from '../../core-pkg/board'
+import type { Route, Shape, ShapeDef } from '../../core-pkg/board'
+import type { HeadKind } from './arrowheads'
 import type { StrokeStyle } from './strokes'
 
 /** A value every selected shape shares, or `mixed` when they differ. */
@@ -58,4 +59,20 @@ export function shapeStyleValues(
 		fillShown: first?.fill ?? '#ffffff',
 		radius: resolved.find((r) => r.radius !== undefined)?.radius,
 	}
+}
+
+export interface ConnectorStyleValues {
+	stroke: Shared<string>
+	dash: Shared<StrokeStyle>
+	startHead: Shared<HeadKind>
+	endHead: Shared<HeadKind>
+	route: Shared<Route>
+	strokeShown: string
+}
+
+export function connectorStyleValues(
+	_shapes: readonly Shape[],
+	_definitions: readonly ShapeDef[],
+): ConnectorStyleValues {
+	throw new Error('not implemented')
 }

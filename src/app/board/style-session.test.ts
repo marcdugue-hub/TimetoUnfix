@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { Shape, ShapeDef } from '../../core-pkg/board'
 import init, { Board } from '../../core-pkg/board'
-import { shapeStyleValues } from './style-session'
+import { connectorStyleValues, shapeStyleValues } from './style-session'
 
 let kinds: ShapeDef[] = []
 
@@ -71,5 +71,70 @@ describe('The style bar applies to every free shape of the selection', () => {
 			kinds,
 		)
 		expect(one.noFill).toBe(false)
+	})
+})
+
+/** A connector with two free ends and the fields given (change `connector-style`). */
+function line(id: string, style: Partial<Shape> = {}, heads: Record<string, string> = {}): Shape {
+	return {
+		id,
+		kind: 'connector',
+		x: 0,
+		y: 0,
+		w: 200,
+		h: 0,
+		connector: {
+			from: { x: 0, y: 0 },
+			to: { x: 200, y: 0 },
+			route: 'elbow',
+			points: [
+				[0, 0],
+				[200, 0],
+			],
+			...heads,
+		},
+		...style,
+	} as Shape
+}
+
+describe('Selecting connectors shows the connector style bar', () => {
+	it('The style bar marks the defaults of a new connector', () => {
+		expect(connectorStyleValues([line('k')], kinds)).toEqual({
+			stroke: '#000000',
+			dash: 'solid',
+			startHead: 'none',
+			endHead: 'arrow',
+			route: 'elbow',
+			strokeShown: '#000000',
+		})
+	})
+})
+
+describe('The connector style bar applies to every connector of the selection', () => {
+	it('Mixed heads press no entry', () => {
+		const values = connectorStyleValues(
+			[
+				line('a', { stroke: '#bf3a39' }, { endHead: 'triangle', startHead: 'circle' }),
+				line(
+					'b',
+					{ stroke: '#0470a5', dash: 'dotted' },
+					{ endHead: 'circle', startHead: 'circle' },
+				),
+			],
+			kinds,
+		)
+		expect(values).toEqual({
+			stroke: 'mixed',
+			dash: 'mixed',
+			startHead: 'circle',
+			endHead: 'mixed',
+			route: 'elbow',
+			strokeShown: '#bf3a39',
+		})
+		const routes = connectorStyleValues(
+			[line('a', {}, { route: 'curve' }), line('b', {}, { route: 'straight' })],
+			kinds,
+		)
+		expect(routes.route).toBe('mixed')
 	})
 })
