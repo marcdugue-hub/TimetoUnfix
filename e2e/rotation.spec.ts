@@ -924,6 +924,24 @@ test.describe('A connector follows a turned element', () => {
 		await page.keyboard.up('Shift')
 	})
 
+	test('A turn and its connector are undone together', async ({ page }) => {
+		await click(page, { x: 480, y: 150 })
+		await rotateTo(page, 'B', 90, { shift: true })
+		expect((await readShape(page, 'B')).angle).toBe(90)
+		const turned = await readRoute(page, 'k')
+		expect(turned[turned.length - 1]?.x).toBeCloseTo(480, 2)
+		expect(turned[turned.length - 1]?.y).toBeCloseTo(70, 2)
+		await undo(page)
+		expect((await readShape(page, 'B')).angle).toBeUndefined()
+		expect(await readRoute(page, 'k')).toEqual([
+			{ x: 260, y: 150 },
+			{ x: 400, y: 150 },
+		])
+		await redo(page)
+		expect((await readShape(page, 'B')).angle).toBe(90)
+		expect(await readRoute(page, 'k')).toEqual(turned)
+	})
+
 	test('A connector shows no rotation handle', async ({ page }) => {
 		await click(page, { x: 330, y: 150 })
 		expect(await selectedIds(page)).toEqual(['k'])

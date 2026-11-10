@@ -10,11 +10,15 @@ import {
 	freeText,
 	openEditor,
 	openFile,
+	postIt,
 	readGuides,
 	readHistory,
 	readRoute,
 	readShape,
+	readShapes,
 	rect,
+	redo,
+	rotateTo,
 	seed,
 	selectedIds,
 	undo,
@@ -735,5 +739,78 @@ test.describe('Moving a connector moves its free ends only', () => {
 		expect((await readGuides(page)).lines).toEqual([])
 		await page.mouse.up()
 		expect((await readShape(page, 'C')).y).toBe(302)
+	})
+})
+
+test.describe('A connector follows its elements live', () => {
+	test('Moving an element and its connector is one undo step', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, joined([400, 100]))
+		const history = await readHistory(page)
+		await drag(page, { x: 480, y: 150 }, { x: 480, y: 250 })
+		expect((await readHistory(page)).undo).toBe(history.undo + 1)
+		await undo(page)
+		expect((await readShape(page, 'B')).y).toBe(100)
+		await expectRoute(page, 'k', [
+			[260, 150],
+			[400, 150],
+		])
+		await redo(page)
+		expect((await readShape(page, 'B')).y).toBe(200)
+		await expectRoute(page, 'k', [
+			[260, 150],
+			[330, 150],
+			[330, 250],
+			[400, 250],
+		])
+	})
+})
+
+test.describe('Every change of a connector is one undo step', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	test('Turning an element and its connector is one undo step', async ({ page }) => {
+		await seed(
+			page,
+			free([
+				rect('A', 100, 100),
+				connector('k', { shape: 'A', anchor: 'right' }, { x: 600, y: 400 }),
+			]),
+		)
+		const before = await readRoute(page, 'k')
+		await click(page, { x: 180, y: 150 })
+		await rotateTo(page, 'A', 90, { shift: true })
+		expect((await readShape(page, 'A')).angle).toBe(90)
+		const turned = await readRoute(page, 'k')
+		expect(turned).not.toEqual(before)
+		await undo(page)
+		expect((await readShape(page, 'A')).angle).toBeUndefined()
+		expect(await readRoute(page, 'k')).toEqual(before)
+		await redo(page)
+		expect((await readShape(page, 'A')).angle).toBe(90)
+		expect(await readRoute(page, 'k')).toEqual(turned)
+	})
+
+	test('Bringing a connector to the front is one undo step', async ({ page }) => {
+		// The connector, then a Post-it that its line crosses, in the free stack.
+		await seed(
+			page,
+			free([
+				connector('k', { x: 100, y: 300 }, { x: 700, y: 300 }),
+				postIt('P', 300, 200, 200, 200),
+			]),
+		)
+		const order = async () => (await readShapes(page)).map((s) => s.id)
+		expect(await order()).toEqual(['k', 'P'])
+		await click(page, { x: 150, y: 300 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		await page.keyboard.press(']')
+		expect(await order()).toEqual(['P', 'k'])
+		await undo(page)
+		expect(await order()).toEqual(['k', 'P'])
+		await redo(page)
+		expect(await order()).toEqual(['P', 'k'])
 	})
 })
