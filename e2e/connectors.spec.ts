@@ -1013,10 +1013,13 @@ test.describe('A selected connector shows a handle on each end', () => {
 	})
 
 	test('A connector opens no text', async ({ page }) => {
-		const at = await toScreen(page, { x: 400, y: 300 })
-		await page.mouse.dblclick(at.x, at.y)
+		// Spec `connectors` changed by `connector-label` (design D1): the scenario keeps its name;
+		// a click on the line then Enter opens the empty label of the connector.
+		await click(page, { x: 400, y: 300 })
+		expect(await selectedIds(page)).toEqual(['k'])
 		await page.keyboard.press('Enter')
-		expect(await editingId(page)).toBeNull()
+		expect(await editingId(page)).toBe('k')
+		await expect(page.getByTestId('text-editor-input')).toHaveText('')
 		expect(await selectedIds(page)).toEqual(['k'])
 	})
 
