@@ -705,8 +705,9 @@ test.describe('A session with connectors replays without a browser', () => {
 		const file = `${DIR}${CONNECTORS.name}.json`
 		expect(existsSync(file), 'the connectors fixture is recorded').toBe(true)
 		const committed = JSON.parse(readFileSync(file, 'utf8'))
-		const types = (committed.log as { type: string }[]).map((e) => e.type)
-		expect(types).toContain('deleteSelection')
+		const log = committed.log as { type: string; key?: string }[]
+		// The Crew bar is deleted by the key, which the log holds as a key press.
+		expect(log.some((e) => e.type === 'keyDown' && e.key === 'Delete')).toBe(true)
 		const joints = (committed.expected.document.shapes as (Shape & Joint)[]).filter(
 			(s) => s.kind === 'connector',
 		)
