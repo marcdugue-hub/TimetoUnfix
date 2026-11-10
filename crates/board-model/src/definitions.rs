@@ -1911,9 +1911,12 @@ pub const DEFINITIONS: &[ShapeDef] = &[
     // connectors, relations being read from position and overlap (V9,
     // `unfix/02-lire-le-schema.md`); connectors are a free annotation layer outside the norm,
     // chosen by the owner (issue #143), with no warning. A free element of the free stack, never
-    // contained, hit on its line, with no shadow, no turn, no resize, no text and no legend
-    // heading; hidden from the palette (a later change adds the gesture that draws one). Its box
-    // is the box of its route, so the row holds no size. Black, 2 document units wide, solid.
+    // contained, hit on its line, with no shadow, no turn, no resize and no legend heading;
+    // hidden from the palette (a later change adds the gesture that draws one). Its box is the box
+    // of its route, so the row holds no size. Black, 2 document units wide, solid. It carries one
+    // text, its label (connector-label, design D2): a fixed font of 14 with the line height 1.3,
+    // centred, black, on its line with the maximum width 200, the short toolbar of a label, no
+    // vertical alignment.
     ShapeDef {
         key: "connector",
         name_key: "kind.connector",
@@ -1937,7 +1940,23 @@ pub const DEFINITIONS: &[ShapeDef] = &[
             shadow: false,
         },
         icon: None,
-        text: None,
+        text: Some(TextSpec {
+            min_font: 14.0,
+            max_font: 14.0,
+            padding: 0.0,
+            line_height: 1.3,
+            area: insets(0.0, 0.0, 0.0, 0.0),
+            align: TextAlign::Center,
+            color: "#000000",
+            grow: false,
+            opens_on_create: false,
+            placement: TextPlacement::OnLine { max_width: 200.0 },
+            plain: false,
+            auto_font: None,
+            vertical_align: None,
+            area_share: None,
+            short_toolbar: true,
+        }),
         resize: None,
         avatar: None,
         marker: None,
