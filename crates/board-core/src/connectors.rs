@@ -283,18 +283,70 @@ pub fn line_points(kind: Route, points: &[[f64; 2]]) -> Vec<[f64; 2]> {
         .collect()
 }
 
+/// The lengths of the segments of a polyline.
+fn segment_lengths(line: &[[f64; 2]]) -> Vec<f64> {
+    line.windows(2)
+        .map(|s| libm::hypot(s[1][0] - s[0][0], s[1][1] - s[0][1]))
+        .collect()
+}
+
 /// The point at the fraction `t` of the length of the line a route draws, from its start
-/// (connector-label, design D3): where the centre of the field of a label sits.
+/// (connector-label, design D3): where the centre of the field of a label sits. `t` is clamped to
+/// `[0, 1]`; a line of no length gives its first point. A curve is read through its flattening, the
+/// line the board draws and hits.
 pub fn point_at(kind: Route, points: &[[f64; 2]], t: f64) -> Pt {
-    let _ = (kind, points, t);
-    todo!()
+    let line = line_points(kind, points);
+    let Some(first) = line.first() else {
+        return pt(0.0, 0.0);
+    };
+    let lengths = segment_lengths(&line);
+    let total: f64 = lengths.iter().sum();
+    if total <= SAME {
+        return pt(first[0], first[1]);
+    }
+    let target = t.clamp(0.0, 1.0) * total;
+    let mut walked = 0.0;
+    for (s, length) in line.windows(2).zip(&lengths) {
+        if *length > SAME && walked + length >= target {
+            let u = ((target - walked) / length).clamp(0.0, 1.0);
+            return pt(
+                s[0][0] + u * (s[1][0] - s[0][0]),
+                s[0][1] + u * (s[1][1] - s[0][1]),
+            );
+        }
+        walked += length;
+    }
+    let last = line[line.len() - 1];
+    pt(last[0], last[1])
 }
 
 /// The fraction of the length of the line a route draws at its nearest point to `p`
-/// (connector-label, design D3): what the slide of a label gives.
+/// (connector-label, design D3): what the slide of a label gives. When two points are as near, the
+/// one nearer to the start wins. A line of no length gives 0.5, the default, so that a slide on it
+/// changes nothing.
 pub fn fraction_of(kind: Route, points: &[[f64; 2]], p: Pt) -> f64 {
-    let _ = (kind, points, p);
-    todo!()
+    let line = line_points(kind, points);
+    let lengths = segment_lengths(&line);
+    let total: f64 = lengths.iter().sum();
+    if total <= SAME {
+        return 0.5;
+    }
+    let mut walked = 0.0;
+    let mut best: Option<(f64, f64)> = None;
+    for (s, length) in line.windows(2).zip(&lengths) {
+        if *length > SAME {
+            let (dx, dy) = (s[1][0] - s[0][0], s[1][1] - s[0][1]);
+            let u =
+                (((p.x - s[0][0]) * dx + (p.y - s[0][1]) * dy) / (length * length)).clamp(0.0, 1.0);
+            let foot = pt(s[0][0] + u * dx, s[0][1] + u * dy);
+            let distance = libm::hypot(p.x - foot.x, p.y - foot.y);
+            if best.is_none_or(|(d, _)| distance < d) {
+                best = Some((distance, walked + u * length));
+            }
+        }
+        walked += length;
+    }
+    best.map_or(0.5, |(_, along)| (along / total).clamp(0.0, 1.0))
 }
 
 /// The box of the line a route draws (design D3): the box of its points, and for a curve the exact
