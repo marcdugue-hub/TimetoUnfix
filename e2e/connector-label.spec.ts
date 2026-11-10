@@ -8,10 +8,13 @@ import {
 	drawFrom,
 	editingId,
 	lettersOf,
+	moveTo,
 	openEditor,
 	type Pt,
+	press,
 	type Rect,
 	readCamera,
+	readHistory,
 	readRoute,
 	readShape,
 	rect,
@@ -527,5 +530,168 @@ test.describe('A click on the label of a connector selects the connector', () =>
 		expect(await selectedIds(page)).toEqual(['A'])
 		await click(page, { x: centre(field).x + 6, y: field.y + field.h - 2 }, { shift: true })
 		expect(await selectedIds(page)).toEqual(['A', 'k'])
+	})
+})
+
+/** Drags the field of the label of `id` by `by` at 100 % zoom, from its centre. */
+async function slideBy(page: Page, by: Pt, opts: { release?: boolean } = {}): Promise<void> {
+	const from = centre(await fieldOf(page))
+	await drag(page, from, { x: from.x + by.x, y: from.y + by.y }, opts)
+}
+
+/** The route of `id` as pairs. */
+async function routeOf(page: Page, id = 'k'): Promise<[number, number][]> {
+	return (await readRoute(page, id)).map((p) => [p.x, p.y])
+}
+
+/** The smallest distance from `p` to the cubic curve of the four points, sampled finely. */
+function distanceToCurve(p: Pt, c: [number, number][]): number {
+	const [p0, p1, p2, p3] = c as [
+		[number, number],
+		[number, number],
+		[number, number],
+		[number, number],
+	]
+	let best = Number.POSITIVE_INFINITY
+	for (let i = 0; i <= 2000; i++) {
+		const t = i / 2000
+		const u = 1 - t
+		const x = u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0]
+		const y = u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1]
+		best = Math.min(best, Math.hypot(p.x - x, p.y - y))
+	}
+	return best
+}
+
+test.describe('Dragging the label of a connector slides it along its line', () => {
+	test('The label slides along a straight run', async ({ page }) => {
+		await seed(page, joined('::center:: Yes'))
+		const route = await routeOf(page)
+		await slideBy(page, { x: 30, y: 40 }, { release: false })
+		expectCentredOn(await fieldOf(page), { x: 360, y: 150 })
+		await release(page)
+		expectCentredOn(await fieldOf(page), { x: 360, y: 150 })
+		expect(Math.abs((await fractionOf(page)) - 5 / 7)).toBeLessThan(0.001)
+		expect(await routeOf(page)).toEqual(route)
+		const [a, b] = [await readShape(page, 'A'), await readShape(page, 'B')]
+		expect([a.x, a.y, b.x, b.y]).toEqual([100, 100, 400, 100])
+	})
+
+	test('The label slides around a corner', async ({ page }) => {
+		await seed(
+			page,
+			free([
+				rect('A', 100, 100),
+				labelled(
+					connector('k', { shape: 'A', anchor: 'right' }, { x: 500, y: 400 }),
+					'::center:: Yes',
+				),
+			]),
+		)
+		expectCentredOn(await fieldOf(page), { x: 500, y: 155 })
+		await slideBy(page, { x: 0, y: 100 })
+		expectCentredOn(await fieldOf(page), { x: 500, y: 255 })
+		expect(Math.abs((await fractionOf(page)) - 345 / 490)).toBeLessThan(0.001)
+	})
+
+	test('The label stops at the end of the line', async ({ page }) => {
+		await seed(page, joined('::center:: Yes'))
+		await slideBy(page, { x: 200, y: 0 })
+		expectCentredOn(await fieldOf(page), { x: 400, y: 150 })
+		expect(await fractionOf(page)).toBe(1)
+	})
+
+	test('A drag across the line keeps the label on it', async ({ page }) => {
+		await seed(page, joined('::center:: Yes'))
+		const before = await readHistory(page)
+		await slideBy(page, { x: 0, y: -80 })
+		expectCentredOn(await fieldOf(page), { x: 330, y: 150 })
+		expect(await readHistory(page)).toEqual(before)
+	})
+
+	test('The label slides along a curve', async ({ page }) => {
+		await seed(page, joined('::center:: Yes', undefined, 'curve', { x: 380, y: 260 }))
+		const route = await routeOf(page)
+		await slideBy(page, { x: 60, y: 0 })
+		expect(await routeOf(page)).toEqual(route)
+		expect(await fractionOf(page)).toBeGreaterThan(0.5)
+		expect(distanceToCurve(centre(await fieldOf(page)), route)).toBeLessThanOrEqual(0.5)
+	})
+
+	test('A press on the label of an unselected connector slides it', async ({ page }) => {
+		await seed(page, joined('::center:: Yes'))
+		expect(await selectedIds(page)).toEqual([])
+		const route = await routeOf(page)
+		await slideBy(page, { x: 30, y: 0 })
+		expectCentredOn(await fieldOf(page), { x: 360, y: 150 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		expect(await routeOf(page)).toEqual(route)
+	})
+
+	test('The selection and the other shapes stay during the slide', async ({ page }) => {
+		await seed(page, joined('::center:: Yes'))
+		const field = await fieldOf(page)
+		await click(page, { x: 180, y: 130 })
+		await click(page, { x: centre(field).x + 6, y: field.y + field.h - 2 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['A', 'k'])
+		await slideBy(page, { x: 30, y: 0 })
+		const a = await readShape(page, 'A')
+		expect([a.x, a.y]).toEqual([100, 100])
+		expect(await selectedIds(page)).toEqual(['A', 'k'])
+		expectCentredOn(await fieldOf(page), { x: 360, y: 150 })
+	})
+
+	test('The style bar hides during the slide', async ({ page }) => {
+		await seed(page, joined('::center:: Yes'))
+		await click(page, { x: 290, y: 150 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		await expect(page.getByTestId('connector-style-toolbar')).toBeVisible()
+		await expect(page.locator('[data-part="end-handle"]')).toHaveCount(2)
+		await slideBy(page, { x: 30, y: 0 }, { release: false })
+		await expect(page.getByTestId('connector-style-toolbar')).toHaveCount(0)
+		await expect(page.locator('[data-part="end-handle"]')).toHaveCount(0)
+		await release(page)
+		await expect(page.getByTestId('connector-style-toolbar')).toBeVisible()
+		await expect(page.locator('[data-part="end-handle"]')).toHaveCount(2)
+	})
+
+	test('Escape cancels the slide', async ({ page }) => {
+		await seed(page, joined('::center:: Yes'))
+		const before = await readHistory(page)
+		await slideBy(page, { x: 30, y: 0 }, { release: false })
+		expectCentredOn(await fieldOf(page), { x: 360, y: 150 })
+		await page.keyboard.press('Escape')
+		await moveTo(page, { x: 400, y: 150 })
+		await release(page)
+		expectCentredOn(await fieldOf(page), { x: 330, y: 150 })
+		const k = (await readShape(page, 'k')) as ConnectorShape & { connector: { labelAt?: number } }
+		expect(k.connector.labelAt).toBeUndefined()
+		expect(await readHistory(page)).toEqual(before)
+	})
+
+	test('A press on the label without moving changes nothing', async ({ page }) => {
+		await seed(page, joined('::center:: Yes'))
+		const before = await readHistory(page)
+		const field = await fieldOf(page)
+		await press(page, centre(field))
+		await moveTo(page, { x: centre(field).x + 3, y: centre(field).y })
+		await release(page)
+		expectSameRect(await fieldOf(page), field, 0.01)
+		expect(await selectedIds(page)).toEqual(['k'])
+		expect(await readHistory(page)).toEqual(before)
+	})
+
+	test('A connector carries no text box', async ({ page }) => {
+		await seed(page, joined('::center:: Yes'))
+		await click(page, { x: 290, y: 150 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		const field = await fieldOf(page)
+		await click(page, { x: centre(field).x + 6, y: field.y + field.h - 2 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		const box = await textBoxOf(page)
+		expect(box.box).toBeNull()
+		expect(box.handles).toEqual([])
+		await expect(page.getByTestId('reset-text-box')).toHaveCount(0)
+		expect((await readShape(page, 'k')).textBox).toBeUndefined()
 	})
 })
