@@ -283,6 +283,20 @@ pub fn line_points(kind: Route, points: &[[f64; 2]]) -> Vec<[f64; 2]> {
         .collect()
 }
 
+/// The point at the fraction `t` of the length of the line a route draws, from its start
+/// (connector-label, design D3): where the centre of the field of a label sits.
+pub fn point_at(kind: Route, points: &[[f64; 2]], t: f64) -> Pt {
+    let _ = (kind, points, t);
+    todo!()
+}
+
+/// The fraction of the length of the line a route draws at its nearest point to `p`
+/// (connector-label, design D3): what the slide of a label gives.
+pub fn fraction_of(kind: Route, points: &[[f64; 2]], p: Pt) -> f64 {
+    let _ = (kind, points, p);
+    todo!()
+}
+
 /// The box of the line a route draws (design D3): the box of its points, and for a curve the exact
 /// box of the curve, from its ends and the extremes of each coordinate inside the curve, not the
 /// box of its control points.
