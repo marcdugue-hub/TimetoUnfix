@@ -6,8 +6,8 @@ use std::io::{Cursor, Read, Write};
 
 use board_file::{EncodeError, FORMAT_VERSION, OpenError, decode, encode};
 use board_model::{
-    Anchor, AssetRef, Connector, Document, End, ExportFormat, ExportSettings, KindId, Meta, Route,
-    Settings, Shape, ShapeId,
+    Anchor, AssetRef, Connector, Document, End, ExportFormat, ExportSettings, Head, KindId, Meta,
+    Route, Settings, Shape, ShapeId,
 };
 use sha2::{Digest, Sha256};
 use zip::write::SimpleFileOptions;
@@ -469,6 +469,45 @@ fn a_connector_survives_an_encode_and_a_decode() {
     let doc = with_connector();
     let opened = decode(&save(&doc)).unwrap().document;
     assert_eq!(opened.shapes, doc.shapes);
+}
+
+// Spec `document-file`, "A connector travels in the file" (connector-style, design D2): the heads
+// and the curve.
+
+/// A connector travels in the file › The heads and the curve are written in the file.
+#[test]
+fn the_heads_and_the_curve_are_written_in_the_file() {
+    let mut doc = with_connector();
+    let c = doc.shapes[1].connector.as_mut().unwrap();
+    c.route = Route::Curve;
+    c.points = vec![
+        [260.0, 150.0],
+        [385.0, 150.0],
+        [360.0, 225.0],
+        [500.0, 400.0],
+    ];
+    c.start_head = Some(Head::Circle);
+    c.end_head = Some(Head::None);
+    let file = save(&doc);
+    let value = document_value(&file);
+    let written = &value["pages"][0]["shapes"][1]["connector"];
+    assert_eq!(written["startHead"], "circle");
+    assert_eq!(written["endHead"], "none");
+    assert_eq!(written["route"], "curve");
+    assert_eq!(written["points"].as_array().map(Vec::len), Some(4));
+    let opened = decode(&file).unwrap().document;
+    assert_eq!(opened.shapes, doc.shapes);
+}
+
+/// A connector travels in the file › A connector with the default heads writes no head field.
+#[test]
+fn a_connector_with_the_default_heads_writes_no_head_field() {
+    let first = save(&with_connector());
+    let second = save(&with_connector());
+    assert_eq!(first, second, "byte for byte");
+    let text = String::from_utf8(entry(&first, "document.json")).unwrap();
+    assert!(!text.contains("startHead"), "{text}");
+    assert!(!text.contains("endHead"), "{text}");
 }
 
 #[test]
