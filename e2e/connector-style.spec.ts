@@ -434,3 +434,119 @@ test.describe('Each end of a connector takes an arrowhead', () => {
 		expect(c).not.toHaveProperty('endHead')
 	})
 })
+
+const routePalette = (page: Page): Locator => page.getByTestId('route-palette')
+
+type P = [number, number]
+
+/** The route of the connector `id`, its points to a hundredth. */
+async function routeOf(page: Page, id: string): Promise<P[]> {
+	const round = (v: number) => Math.round(v * 100) / 100
+	return ((await connectorField(page, id)).points as P[]).map(([x, y]): P => [round(x), round(y)])
+}
+
+/** A and B at (100, 100) and `b`, both 160 by 100, joined from the right of A to the left of B. */
+function joined(b: P, route: 'elbow' | 'straight' | 'curve' = 'elbow'): Document {
+	return free([
+		rect('A', 100, 100),
+		rect('B', b[0], b[1]),
+		connector('k', { shape: 'A', anchor: 'right' }, { shape: 'B', anchor: 'left' }, route),
+	])
+}
+
+const ELBOW: P[] = [
+	[260, 150],
+	[320, 150],
+	[320, 310],
+	[380, 310],
+]
+
+const CURVE: P[] = [
+	[260, 150],
+	[360, 150],
+	[280, 310],
+	[380, 310],
+]
+
+test.describe('The path of a connector is right angle, straight or curve', () => {
+	test('The three paths are in order', async ({ page }) => {
+		await seed(page, free([line('k', 300)]))
+		await click(page, { x: 400, y: 300 })
+		await page.getByTestId('connector-route').click()
+		await expect(page.getByTestId('route-elbow')).toBeVisible()
+		await expect(page.getByTestId('connector-route')).toHaveAttribute('aria-expanded', 'true')
+		expect(await entries(routePalette(page))).toEqual([
+			'route-elbow',
+			'route-straight',
+			'route-curve',
+		])
+		expect(await pressedEntries(routePalette(page))).toEqual(['route-elbow'])
+	})
+
+	test('Straight draws one segment', async ({ page }) => {
+		await seed(page, joined([400, 300]))
+		await click(page, { x: 330, y: 250 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		await choose(page, 'connector-route', 'route-straight')
+		await expect(routePalette(page)).toHaveCount(0)
+		expect(await routeOf(page, 'k')).toEqual([
+			[260, 150],
+			[400, 350],
+		])
+		const c = await connectorField(page, 'k')
+		expect(c.route).toBe('straight')
+		expect([(c.from as { shape?: string }).shape, (c.to as { shape?: string }).shape]).toEqual([
+			'A',
+			'B',
+		])
+	})
+
+	test('Curve draws a curve', async ({ page }) => {
+		await seed(page, joined([380, 260]))
+		expect(await routeOf(page, 'k')).toEqual(ELBOW)
+		await click(page, { x: 320, y: 230 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		await choose(page, 'connector-route', 'route-curve')
+		expect(await routeOf(page, 'k')).toEqual(CURVE)
+		expect((await connectorField(page, 'k')).route).toBe('curve')
+		const s = await readShape(page, 'k')
+		await expect(lineOf(page, 'k')).toHaveAttribute(
+			'd',
+			`M ${260 - s.x} ${150 - s.y} C ${360 - s.x} ${150 - s.y} ${280 - s.x} ${310 - s.y} ${380 - s.x} ${310 - s.y}`,
+		)
+	})
+
+	test('Right angle gives the elbow back', async ({ page }) => {
+		await seed(page, joined([380, 260], 'curve'))
+		expect(await routeOf(page, 'k')).toEqual(CURVE)
+		await click(page, { x: 307, y: 175 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		await choose(page, 'connector-route', 'route-elbow')
+		expect(await routeOf(page, 'k')).toEqual(ELBOW)
+		expect((await connectorField(page, 'k')).route).toBe('elbow')
+	})
+})
+
+test.describe('Selecting connectors shows the connector style bar', () => {
+	test('The style bar marks the defaults of a new connector', async ({ page }) => {
+		await seed(page, free([rect('R', 300, 300)]))
+		await click(page, { x: 380, y: 350 })
+		const handle = connectionPoint({ x: 300, y: 300, w: 160, h: 100 }, 'right')
+		await drawFrom(page, handle, { x: 700, y: 500 })
+		const [k] = await connectorIds(page)
+		expect(await selectedIds(page)).toEqual([k])
+		await expect(styleBar(page)).toBeVisible()
+		await expect(page.getByTestId('connector-stroke')).toHaveAttribute('data-color', '#000000')
+		await page.getByTestId('connector-stroke').click()
+		expect(await pressedEntries(colorPalette(page))).toEqual(['color-000000'])
+		await page.getByTestId('connector-dash').click()
+		expect(await pressedEntries(dashPalette(page))).toEqual(['dash-solid'])
+		await page.getByTestId('connector-start-head').click()
+		expect(await pressedEntries(headPalette(page))).toEqual(['head-none'])
+		await page.getByTestId('connector-end-head').click()
+		expect(await pressedEntries(headPalette(page))).toEqual(['head-arrow'])
+		await page.getByTestId('connector-route').click()
+		await expect(routePalette(page)).toBeVisible()
+		expect(await pressedEntries(routePalette(page))).toEqual(['route-elbow'])
+	})
+})
