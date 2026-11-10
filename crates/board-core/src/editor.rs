@@ -695,6 +695,7 @@ impl Editor {
             Input::SetShapeStyle {
                 change, preview, ..
             } => self.set_shape_style(change, preview),
+            Input::SetConnectorStyle { change, .. } => self.set_connector_style(change),
             Input::Paste { fragment, x, y, .. } => {
                 if matches!(self.gesture, Gesture::Idle) {
                     self.paste_fragment(&fragment, pt(x, y));
@@ -1912,6 +1913,9 @@ mod shape_style;
 
 #[path = "editor_connect.rs"]
 mod connect;
+
+#[path = "editor_connector_style.rs"]
+mod connector_style;
 
 #[path = "editor_connectors.rs"]
 pub(crate) mod connectors_edit;

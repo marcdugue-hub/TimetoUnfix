@@ -39,7 +39,10 @@ pub use delta::{
 };
 pub use editor::Editor;
 pub use geometry::Pt;
-pub use input::{ComposeCommand, ImageItem, Input, Mods, StackCommand, StyleChange, TextMin};
+pub use input::{
+    ComposeCommand, ConnectorStyleChange, ImageItem, Input, Mods, StackCommand, StyleChange,
+    TextMin,
+};
 pub use legend::LegendRow;
 pub use richtext::RichText;
 

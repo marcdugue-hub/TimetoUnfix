@@ -2,7 +2,7 @@
 //!
 //! Timestamps are data: the core never reads a clock, so a recorded log replays identically.
 
-use board_model::{Dash, ExportSettings, Fragment, ShapeId, VerticalAlign};
+use board_model::{Dash, ExportSettings, Fragment, Head, Route, ShapeId, VerticalAlign};
 
 use crate::geometry::Pt;
 use serde::{Deserialize, Serialize};
@@ -62,6 +62,19 @@ pub enum StyleChange {
     Width(f64),
     Dash(Dash),
     Radius(f64),
+}
+
+/// One choice of the connector style bar (connector-style, design D4), applied to every selected
+/// connector.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(tag = "field", content = "value", rename_all = "camelCase")]
+pub enum ConnectorStyleChange {
+    Stroke(Option<String>),
+    Dash(Dash),
+    StartHead(Head),
+    EndHead(Head),
+    Route(Route),
 }
 
 /// The height the text of a shape needs at a width, measured by the page (design D4). The core has
@@ -389,6 +402,12 @@ pub enum Input {
         change: StyleChange,
         #[serde(default)]
         preview: bool,
+        t: f64,
+    },
+    /// One choice of the connector style bar (connector-style, design D4).
+    #[serde(rename_all = "camelCase")]
+    SetConnectorStyle {
+        change: ConnectorStyleChange,
         t: f64,
     },
     /// One composition command of the palette (`selection-composition`, design D2): align or give
