@@ -95,7 +95,7 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 16. Fluidity after (connectors: "Connectors keep the board fluid")
 
-- [ ] 16.1 Write the fluidity test in `e2e/fluidity.spec.ts`: `connectorsBaseline()` (design D18) and `test.describe('Connectors keep the board fluid')` `test('Free drag with connectors at baseline size')`, same thresholds. Run `TTUFX_PORT=5191 npx playwright test e2e/fluidity.spec.ts --project=chromium-fluidity --no-deps -g "connectors"` three times; expected: it passes (a guard written after the following exists; say so); if it fails, 16.2 profiles and fixes it.
+- [x] 16.1 Write the fluidity test in `e2e/fluidity.spec.ts`: `connectorsBaseline()` (design D18) and `test.describe('Connectors keep the board fluid')` `test('Free drag with connectors at baseline size')`, same thresholds. Run `TTUFX_PORT=5191 npx playwright test e2e/fluidity.spec.ts --project=chromium-fluidity --no-deps -g "connectors"` three times; expected: it passes (a guard written after the following exists; say so); if it fails, 16.2 profiles and fixes it.
 - [ ] 16.2 Measure after: run the whole fluidity file three times; write the "After" column of the table of design D18 and the runs under "Choices made during apply". If a case breaks the budget, profile `settle_connectors` first, add the index of design D18, and re-measure. Verify: every case passes its thresholds three runs in a row.
 
 ## 17. Tests changed by the specs, and the whole suites
