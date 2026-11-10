@@ -1119,7 +1119,7 @@ fn drawing_a_connector_is_one_undo_step() {
     undo(&mut e);
     assert_eq!(connectors(&e), Vec::<String>::new());
     redo(&mut e);
-    assert_eq!(connectors(&e), [k.clone()]);
+    assert_eq!(connectors(&e), std::slice::from_ref(&k));
     assert_eq!(get(&e, &k), &drawn);
     let c = connector_of(&e, &k);
     assert_eq!(att(&c.from), Some(("A".to_owned(), Anchor::Right)));
