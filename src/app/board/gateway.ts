@@ -3,6 +3,7 @@ import type {
 	BaseMarkerCommand,
 	Camera,
 	ComposeCommand,
+	ConnectorStyleChange,
 	Delta,
 	Document,
 	DocumentProperties,
@@ -1583,6 +1584,15 @@ export class BoardGateway {
 	 */
 	setShapeStyle(change: StyleChange, preview = false): void {
 		this.send({ type: 'setShapeStyle', change, preview, t: performance.now() })
+	}
+
+	/**
+	 * One choice of the connector style bar, for every selected connector (spec `connectors`,
+	 * connector-style design D4): the core applies it as one history entry, the default removing
+	 * the field, and routes the connector again for a path.
+	 */
+	setConnectorStyle(change: ConnectorStyleChange): void {
+		this.send({ type: 'setConnectorStyle', change, t: performance.now() })
 	}
 
 	/** The Group command: Cmd+G / Ctrl+G and the Group button. One input, one history entry. */

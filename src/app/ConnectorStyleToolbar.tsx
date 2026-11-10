@@ -10,6 +10,7 @@ import { clearOfZoomCluster } from './zoom'
 interface Props {
 	session: ConnectorStyleSession
 	t: (key: Key) => string
+	onStroke: (stroke: string) => void
 }
 
 /** The sub-menus of the bar: at most one of them is open (`sub-palettes`, design D2). */
@@ -84,7 +85,7 @@ export function RouteSample({ route }: { route: 'elbow' | 'straight' | 'curve' }
  * and the path. No thickness control: the width of a connector stays 2. It decides no rule: a
  * choice sends one command to the gateway and the core makes the one history entry.
  */
-export function ConnectorStyleToolbar({ session, t }: Props) {
+export function ConnectorStyleToolbar({ session, t, onStroke }: Props) {
 	const { anchor, values } = session
 	const ref = useRef<HTMLDivElement>(null)
 	const [palette, setPalette] = useState<OpenPalette>(null)
@@ -144,7 +145,7 @@ export function ConnectorStyleToolbar({ session, t }: Props) {
 				open={palette === 'stroke'}
 				onToggle={toggle('stroke')}
 				onClose={close}
-				onChoose={() => {}}
+				onChoose={onStroke}
 			/>
 			<ListPalette
 				label={t('shapeStyle.dash')}
