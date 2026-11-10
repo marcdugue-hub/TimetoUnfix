@@ -1,17 +1,23 @@
 import { expect, type Page, test } from '@playwright/test'
 import type { Document } from '../src/core-pkg/board'
 import {
+	type Anchor,
+	armTool,
 	bar,
 	base,
 	buildTtufx,
 	click,
+	connectionHandlePoints,
 	connector,
 	drag,
 	editingId,
+	exportAs,
 	freeText,
 	openEditor,
 	openFile,
+	paged,
 	postIt,
+	readConnectionHandles,
 	readGuides,
 	readHistory,
 	readRoute,
@@ -19,9 +25,15 @@ import {
 	readShapes,
 	rect,
 	redo,
+	release,
 	rotateTo,
 	seed,
+	selectAllShortcut,
 	selectedIds,
+	setCamera,
+	svgQuery,
+	svgText,
+	switchPage,
 	toScreen,
 	undo,
 } from './helpers'
@@ -856,5 +868,214 @@ test.describe('A selected connector shows a handle on each end', () => {
 		await page.keyboard.press('Enter')
 		expect(await editingId(page)).toBeNull()
 		expect(await selectedIds(page)).toEqual(['k'])
+	})
+})
+
+// ------------------------------------------------------------------ connectors-draw
+
+/**
+ * Spec `connectors` (change `connectors-draw`): the four connection handles of the only selected
+ * connectable shape, drawing a connector from them, the snap of a dragged end, moving an end, and
+ * the one undo step of each gesture. The tests press a handle by its document point (`toScreen`).
+ */
+
+/** The four handles of the rectangle A of 160 by 100 at (100, 100), at 100 % zoom. */
+const A_HANDLES: [string, Anchor, number, number][] = [
+	['A', 'top', 180, 86],
+	['A', 'right', 274, 150],
+	['A', 'bottom', 180, 214],
+	['A', 'left', 86, 150],
+]
+
+const connectionHandles = (page: Page) => page.locator('[data-part="connection-handle"]')
+
+test.describe('A selected element shows four connection handles', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	test('The handles sit just outside the middles of the sides', async ({ page }) => {
+		await seed(page, free([rect('A', 100, 100)]))
+		await click(page, { x: 180, y: 150 })
+		expect(await selectedIds(page)).toEqual(['A'])
+		await expect(connectionHandles(page)).toHaveCount(4)
+		expect(await connectionHandlePoints(page)).toEqual(A_HANDLES)
+		// Each disc is drawn where its document point lies on the screen.
+		for (const [, anchor, x, y] of A_HANDLES) {
+			const box = await page
+				.locator(`[data-part="connection-handle"][data-anchor="${anchor}"]`)
+				.boundingBox()
+			const at = await toScreen(page, { x, y })
+			expect(box, anchor).not.toBeNull()
+			if (!box) continue
+			expect(Math.abs(box.x + box.width / 2 - at.x), anchor).toBeLessThan(1)
+			expect(Math.abs(box.y + box.height / 2 - at.y), anchor).toBeLessThan(1)
+		}
+	})
+
+	test('The handles are blue discs with a white ring', async ({ page }) => {
+		await seed(page, free([rect('A', 100, 100)]))
+		await click(page, { x: 180, y: 150 })
+		const handles = await readConnectionHandles(page)
+		expect(handles).toHaveLength(4)
+		for (const h of handles) {
+			expect(h.r * 2, h.anchor).toBe(10)
+			expect(h.fill.toLowerCase(), h.anchor).toBe('#2f80ed')
+			expect(['#fff', '#ffffff', 'white']).toContain(h.stroke.toLowerCase())
+			expect(h.strokeWidth, h.anchor).toBe(1.5)
+		}
+		// Hidden from screen readers like the other handles.
+		for (const hidden of await connectionHandles(page).evaluateAll((n) =>
+			n.map((el) => el.closest('[aria-hidden="true"]') !== null),
+		))
+			expect(hidden).toBe(true)
+	})
+
+	test('The handles keep their size and their distance at every zoom', async ({ page }) => {
+		await seed(page, free([rect('A', 100, 100)]))
+		await setCamera(page, { x: 0, y: 0, zoom: 2 })
+		await click(page, { x: 180, y: 150 })
+		expect(await selectedIds(page)).toEqual(['A'])
+		expect(await connectionHandlePoints(page)).toEqual([
+			['A', 'top', 180, 93],
+			['A', 'right', 267, 150],
+			['A', 'bottom', 180, 207],
+			['A', 'left', 93, 150],
+		])
+		for (const h of await readConnectionHandles(page)) expect(h.r * 2).toBe(10)
+		const box = await connectionHandles(page).first().boundingBox()
+		expect(Math.round(box?.width ?? 0)).toBe(10)
+	})
+
+	test('Every connectable kind shows the handles', async ({ page }) => {
+		const kinds: [string, number, number][] = [
+			['baseStronglyAligned', 400, 300],
+			['turfTeamOfTeams', 400, 300],
+			['crewBar', 300, 44],
+			['forumProduct', 300, 200],
+			['shapeOval', 160, 100],
+			['shapeRect', 160, 100],
+			['shapeDiamond', 160, 100],
+			['shapeTriangle', 120, 104],
+			['image', 200, 150],
+			['postIt', 200, 200],
+			['text', 200, 40],
+			['card', 200, 280],
+		]
+		for (const [kind, w, h] of kinds) {
+			await seed(page, free([{ id: 's', kind, x: 100, y: 100, w, h }]))
+			await selectAllShortcut(page)
+			expect(await selectedIds(page), kind).toEqual(['s'])
+			await expect(connectionHandles(page), kind).toHaveCount(4)
+			const anchors = (await readConnectionHandles(page)).map((x) => `${x.shape}:${x.anchor}`)
+			expect(anchors, kind).toEqual(['s:top', 's:right', 's:bottom', 's:left'])
+		}
+	})
+
+	test('The small markers show no connection handle', async ({ page }) => {
+		const kinds: [string, number, number][] = [
+			['base', 64, 64],
+			['avatarSmiling', 48, 48],
+			['starMaintenance', 40, 40],
+			['lifecycleBadge', 40, 40],
+			['teamSteady', 60, 60],
+		]
+		for (const [kind, w, h] of kinds) {
+			await seed(page, free([{ id: 's', kind, x: 100, y: 100, w, h }]))
+			await selectAllShortcut(page)
+			expect(await selectedIds(page), kind).toEqual(['s'])
+			await expect(connectionHandles(page), kind).toHaveCount(0)
+		}
+	})
+
+	test('The legend and a connector show no connection handle', async ({ page }) => {
+		await seed(page, free([{ id: 'L', kind: 'legend', x: 100, y: 100, w: 200, h: 200 }]))
+		await selectAllShortcut(page)
+		expect(await selectedIds(page)).toEqual(['L'])
+		await expect(connectionHandles(page)).toHaveCount(0)
+		await seed(page, free([connector('k', { x: 300, y: 300 }, { x: 500, y: 400 })]))
+		await click(page, { x: 400, y: 300 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		await expect(connectionHandles(page)).toHaveCount(0)
+	})
+
+	test('The handles go with a deleted element', async ({ page }) => {
+		await seed(page, free([rect('A', 100, 100)]))
+		await click(page, { x: 180, y: 150 })
+		await expect(connectionHandles(page)).toHaveCount(4)
+		await page.keyboard.press('Delete')
+		expect(await readShapes(page)).toHaveLength(0)
+		await expect(connectionHandles(page)).toHaveCount(0)
+	})
+
+	test('The handles go with a Base reduced to a marker', async ({ page }) => {
+		await seed(page, free([base('B', 100, 100, 416, 400)]))
+		await click(page, { x: 300, y: 450 })
+		expect(await selectedIds(page)).toEqual(['B'])
+		await expect(connectionHandles(page)).toHaveCount(4)
+		await page.getByTestId('base-marker').click()
+		expect((await readShape(page, 'B')).w).toBe(64)
+		await expect(connectionHandles(page)).toHaveCount(0)
+		expect(await selectedIds(page)).toEqual(['B'])
+	})
+
+	test('The handles stay on their page', async ({ page }) => {
+		await seed(page, {
+			...paged([rect('A', 100, 100)], [{ id: 'page-5', name: 'Page 2', shapes: [] }]),
+			settings: { nonOverlap: false, guides: false },
+		} as Document)
+		await click(page, { x: 180, y: 150 })
+		await expect(connectionHandles(page)).toHaveCount(4)
+		await switchPage(page, 'page-5')
+		await expect(connectionHandles(page)).toHaveCount(0)
+		await switchPage(page, 'page-0')
+		await expect(connectionHandles(page)).toHaveCount(4)
+		expect(await connectionHandlePoints(page)).toEqual(A_HANDLES)
+	})
+
+	test('The handles hide while the text is open', async ({ page }) => {
+		await seed(page, free([postIt('P', 100, 100)]))
+		await click(page, { x: 200, y: 200 })
+		await expect(connectionHandles(page)).toHaveCount(4)
+		const at = await toScreen(page, { x: 200, y: 200 })
+		await page.mouse.dblclick(at.x, at.y)
+		await expect.poll(() => editingId(page)).toBe('P')
+		await expect(connectionHandles(page)).toHaveCount(0)
+		await page.keyboard.press('Escape')
+		await expect.poll(() => editingId(page)).toBeNull()
+		await expect(connectionHandles(page)).toHaveCount(4)
+	})
+
+	test('The handles hide while the element is dragged', async ({ page }) => {
+		await seed(page, free([rect('A', 100, 100)]))
+		await click(page, { x: 180, y: 150 })
+		await expect(connectionHandles(page)).toHaveCount(4)
+		await drag(page, { x: 180, y: 150 }, { x: 280, y: 150 }, { release: false })
+		await expect(connectionHandles(page)).toHaveCount(0)
+		await release(page)
+		expect(await connectionHandlePoints(page)).toEqual([
+			['A', 'top', 280, 86],
+			['A', 'right', 374, 150],
+			['A', 'bottom', 280, 214],
+			['A', 'left', 186, 150],
+		])
+	})
+
+	test('The handles hide while a creation tool is armed', async ({ page }) => {
+		await seed(page, free([rect('A', 100, 100)]))
+		await click(page, { x: 180, y: 150 })
+		await expect(connectionHandles(page)).toHaveCount(4)
+		await armTool(page, 'postIt')
+		await expect(connectionHandles(page)).toHaveCount(0)
+	})
+
+	test('The connection handles are not in an export', async ({ page }) => {
+		await seed(page, free([rect('A', 100, 100)]))
+		await click(page, { x: 180, y: 150 })
+		await expect(connectionHandles(page)).toHaveCount(4)
+		const svg = svgText(await exportAs(page, { format: 'svg' }))
+		expect(await svgQuery(page, svg, '[data-shape-id="A"]')).toHaveLength(1)
+		expect(await svgQuery(page, svg, '[data-part="connection-handle"]')).toHaveLength(0)
+		expect(svg).not.toContain('connection-handle')
 	})
 })

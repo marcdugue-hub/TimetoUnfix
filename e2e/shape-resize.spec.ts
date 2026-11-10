@@ -6,10 +6,12 @@ import {
 	base,
 	boxOf,
 	click,
+	connectionHandlePoints,
 	drag,
 	editingId,
 	fontSizeOf,
 	freeText,
+	handleBox,
 	letterBox,
 	markerOf,
 	moveTo,
@@ -24,6 +26,7 @@ import {
 	readDocument,
 	readHistory,
 	readShape,
+	rect,
 	release,
 	rotateTo,
 	rotationHandle,
@@ -1372,5 +1375,39 @@ test.describe('A Base that ends a resize as a marker takes 64 by 64', () => {
 		await release(page)
 		expect(await readShape(page, 'A')).toMatchObject({ x: 100, y: 100, w: 416, h: 400 })
 		expect(await readHistory(page)).toEqual({ undo: 0, redo: 0 })
+	})
+})
+
+/**
+ * Spec `shape-resize` (change `connectors-draw`): the eight resize handles keep their place, their
+ * size and their meaning beside the four connection handles.
+ */
+test.describe('The resize handles keep their place beside the connection handles', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+		await seed(page, {
+			shapes: [rect('A', 100, 100)],
+			settings: { nonOverlap: false, guides: false },
+		})
+		await click(page, { x: 180, y: 150 })
+	})
+
+	test('The resize handles stay on the box beside the connection handles', async ({ page }) => {
+		const box = { x: 100, y: 100, w: 160, h: 100 }
+		for (const name of ['tl', 't', 'tr', 'r', 'br', 'b', 'bl', 'l'] as const) {
+			const drawn = await handleBox(page, name)
+			const at = await toScreen(page, handlePoint(name, box))
+			expect(drawn, name).not.toBeNull()
+			if (!drawn) continue
+			expect(Math.round(drawn.width), name).toBe(8)
+			expect(Math.abs(drawn.x + drawn.width / 2 - at.x), name).toBeLessThan(1)
+			expect(Math.abs(drawn.y + drawn.height / 2 - at.y), name).toBeLessThan(1)
+		}
+		expect(await connectionHandlePoints(page)).toEqual([
+			['A', 'top', 180, 86],
+			['A', 'right', 274, 150],
+			['A', 'bottom', 180, 214],
+			['A', 'left', 86, 150],
+		])
 	})
 })

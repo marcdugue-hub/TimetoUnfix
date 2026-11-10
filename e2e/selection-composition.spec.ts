@@ -1117,3 +1117,64 @@ test.describe('The composition commands leave the connectors aside', () => {
 		expect(await readShape(page, 'k')).toEqual(before)
 	})
 })
+
+/**
+ * Spec `selection-composition` (change `connectors-draw`): the connection handles are drawn for one
+ * selected shape alone, never beside the composition palette.
+ */
+test.describe('The connection handles are for one element alone', () => {
+	const handles = (page: Page) => page.locator('[data-part="connection-handle"]')
+	/** Rectangles A at (100, 100) and B at (400, 100), grouped as `g` when asked. */
+	function twoRects(grouped: boolean): Document {
+		const group = grouped ? { group: 'g' } : {}
+		return {
+			shapes: [
+				{ ...rect('A', 100, 100), ...group },
+				{ ...rect('B', 400, 100), ...group },
+			],
+			groups: grouped ? [{ id: 'g' }] : [],
+			settings: { nonOverlap: false, guides: false },
+		} as Document
+	}
+
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	test('Two selected elements show no connection handle', async ({ page }) => {
+		await seed(page, twoRects(false))
+		await click(page, { x: 180, y: 150 })
+		await expect(handles(page)).toHaveCount(4)
+		await click(page, { x: 480, y: 150 }, { shift: true })
+		expect(await selectedIds(page)).toEqual(['A', 'B'])
+		await expect(palette(page)).toBeVisible()
+		await expect(handles(page)).toHaveCount(0)
+		// A second apart, so that the click on A is not a double click.
+		await page.waitForTimeout(600)
+		await click(page, { x: 180, y: 150 })
+		expect(await selectedIds(page)).toEqual(['A'])
+		await expect(palette(page)).toBeHidden()
+		await expect(handles(page)).toHaveCount(4)
+	})
+
+	test('A selected group shows no connection handle', async ({ page }) => {
+		await seed(page, twoRects(true))
+		await click(page, { x: 180, y: 150 })
+		expect(await selectedIds(page)).toEqual(['A', 'B'])
+		await expect(palette(page).getByTestId('compose-ungroup')).toBeVisible()
+		await expect(handles(page)).toHaveCount(0)
+	})
+
+	test('A shape reached inside a group shows its handles', async ({ page }) => {
+		await seed(page, twoRects(true))
+		await click(page, { x: 180, y: 150 })
+		await page.waitForTimeout(600)
+		await click(page, { x: 180, y: 150 })
+		expect(await selectedIds(page)).toEqual(['A'])
+		await expect(handles(page)).toHaveCount(4)
+		const anchors = await handles(page).evaluateAll((n) =>
+			n.map((el) => `${el.getAttribute('data-shape')}:${el.getAttribute('data-anchor')}`),
+		)
+		expect(anchors).toEqual(['A:top', 'A:right', 'A:bottom', 'A:left'])
+	})
+})

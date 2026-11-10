@@ -1803,3 +1803,24 @@ test.describe('A connector is selected by its line or by both of its ends', () =
 		expect(await selectedIds(page)).toEqual(['C', 'k'])
 	})
 })
+
+/**
+ * Spec `board-interaction` (change `connectors-draw`): a press on a connection handle draws a
+ * connector; hovering a shape shows no handle.
+ */
+test.describe('A press on a connection handle draws a connector', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	test('Hovering an element shows no connection handle', async ({ page }) => {
+		await seed(page, { shapes: [rect('A', 100, 100)], settings: NO_RULES })
+		const at = await toScreen(page, { x: 180, y: 150 })
+		await page.mouse.move(at.x, at.y, { steps: 4 })
+		expect(await selectedIds(page)).toEqual([])
+		await expect(page.locator('[data-part="connection-handle"]')).toHaveCount(0)
+		// The handles appear on selection only.
+		await page.mouse.click(at.x, at.y)
+		await expect(page.locator('[data-part="connection-handle"]')).toHaveCount(4)
+	})
+})

@@ -9,6 +9,7 @@ import {
 	cardBanner,
 	cardPicture,
 	click,
+	connectionHandlePoints,
 	connector,
 	cornersOfBox,
 	drag,
@@ -947,5 +948,61 @@ test.describe('A connector follows a turned element', () => {
 		expect(await selectedIds(page)).toEqual(['k'])
 		expect(await rotationHandle(page)).toBeNull()
 		expect((await readShape(page, 'k')).angle).toBeUndefined()
+	})
+})
+
+/**
+ * Spec `rotation` (change `connectors-draw`): the connection handles turn with a turned shape, hide
+ * while it turns, and the rotation handle keeps its meaning.
+ */
+test.describe('The connection handles turn with the element', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	test('The connection handles of a turned element turn with it', async ({ page }) => {
+		// A rectangle of 160 by 100 at (100, 100) turned by 90 degrees about its centre (180, 150).
+		await seed(page, {
+			shapes: [{ ...rect('A', 230, 70), angle: 90 }],
+			settings: { nonOverlap: false, guides: false },
+		})
+		await click(page, { x: 180, y: 150 })
+		expect(await selectedIds(page)).toEqual(['A'])
+		expect(await connectionHandlePoints(page)).toEqual([
+			['A', 'top', 244, 150],
+			['A', 'right', 180, 244],
+			['A', 'bottom', 116, 150],
+			['A', 'left', 180, 56],
+		])
+	})
+
+	test('The connection handles hide while the element turns', async ({ page }) => {
+		await seed(page, {
+			shapes: [postIt('P', 100, 100)],
+			settings: { nonOverlap: false, guides: false },
+		})
+		await click(page, { x: 200, y: 200 })
+		const handles = page.locator('[data-part="connection-handle"]')
+		await expect(handles).toHaveCount(4)
+		const handle = await rotationHandle(page)
+		if (!handle) throw new Error('no rotation handle')
+		const centre = { x: 200, y: 200 }
+		const radius = Math.hypot(handle.x - centre.x, handle.y - centre.y)
+		const end = Math.atan2(handle.y - centre.y, handle.x - centre.x) + Math.PI / 2
+		await drag(
+			page,
+			{ x: handle.x, y: handle.y },
+			{ x: centre.x + radius * Math.cos(end), y: centre.y + radius * Math.sin(end) },
+			{ release: false },
+		)
+		await expect(handles).toHaveCount(0)
+		await release(page)
+		expect(Math.round((await readShape(page, 'P')).angle ?? 0)).toBe(90)
+		await expect(handles).toHaveCount(4)
+		// Turned by 90 degrees, the top anchor faces right: its handle is 14 outside (300, 200).
+		const [top] = await connectionHandlePoints(page)
+		expect(top[1]).toBe('top')
+		expect(Math.abs(top[2] - 314)).toBeLessThan(0.5)
+		expect(Math.abs(top[3] - 200)).toBeLessThan(0.5)
 	})
 })
