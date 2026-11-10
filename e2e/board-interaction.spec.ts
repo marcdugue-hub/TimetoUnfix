@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 import type { Document, Shape } from '../src/core-pkg/board'
 import {
 	armTool,
+	attachmentOf,
 	avatar,
 	BASES_ONLY,
 	bar,
@@ -10,9 +11,11 @@ import {
 	brushRectBox,
 	click,
 	connector,
+	connectorIds,
 	copyShortcut,
 	drag,
 	dragRect,
+	drawFrom,
 	drawLasso,
 	drawnBrush,
 	editingId,
@@ -1801,5 +1804,116 @@ test.describe('A connector is selected by its line or by both of its ends', () =
 		await click(page, { x: 200, y: 522 })
 		await click(page, { x: 400, y: 302 }, { shift: true })
 		expect(await selectedIds(page)).toEqual(['C', 'k'])
+	})
+})
+
+/**
+ * Spec `board-interaction` (change `connectors-draw`): a press on a connection handle draws a
+ * connector; hovering a shape shows no handle.
+ */
+test.describe('A press on a connection handle draws a connector', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	test('Hovering an element shows no connection handle', async ({ page }) => {
+		await seed(page, { shapes: [rect('A', 100, 100)], settings: NO_RULES })
+		const at = await toScreen(page, { x: 180, y: 150 })
+		await page.mouse.move(at.x, at.y, { steps: 4 })
+		expect(await selectedIds(page)).toEqual([])
+		await expect(page.locator('[data-part="connection-handle"]')).toHaveCount(0)
+		// The handles appear on selection only.
+		await page.mouse.click(at.x, at.y)
+		await expect(page.locator('[data-part="connection-handle"]')).toHaveCount(4)
+	})
+})
+
+test.describe('A press on a connection handle draws a connector', () => {
+	const A_RIGHT = { x: 274, y: 150 }
+
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	test('A press on a connection handle over another shape draws', async ({ page }) => {
+		await seed(page, { shapes: [rect('A', 100, 100), postIt('P', 265, 100)], settings: NO_RULES })
+		await click(page, { x: 180, y: 150 })
+		expect(await selectedIds(page)).toEqual(['A'])
+		await drawFrom(page, A_RIGHT, { x: 374, y: 150 })
+		const [k] = await connectorIds(page)
+		expect(k).toBeDefined()
+		if (!k) return
+		expect(await attachmentOf(page, k, 'from')).toBe('A:right')
+		expect(await selectedIds(page)).not.toContain('P')
+		const p = await readShape(page, 'P')
+		expect([p.x, p.y]).toEqual([265, 100])
+	})
+
+	test('A small movement on a connection handle draws nothing', async ({ page }) => {
+		await seed(page, { shapes: [rect('A', 100, 100)], settings: NO_RULES })
+		await click(page, { x: 180, y: 150 })
+		const before = await readHistory(page)
+		await drawFrom(page, A_RIGHT, { x: A_RIGHT.x + 3, y: A_RIGHT.y }, { steps: 3 })
+		expect(await connectorIds(page)).toEqual([])
+		expect(await selectedIds(page)).toEqual(['A'])
+		expect(await readHistory(page)).toEqual(before)
+	})
+
+	test('A modifier does not change a press on a connection handle', async ({ page }) => {
+		await seed(page, { shapes: [rect('A', 100, 100)], settings: NO_RULES })
+		for (const [i, held] of (['Alt', 'Shift', 'Control'] as const).entries()) {
+			await page.waitForTimeout(600)
+			await click(page, { x: 180, y: 150 })
+			expect(await selectedIds(page), held).toEqual(['A'])
+			await page.keyboard.down(held)
+			try {
+				await drawFrom(page, A_RIGHT, { x: 500, y: 400 + 50 * i }, { release: false })
+				expect(await drawnBrush(page), held).toBeNull()
+				await release(page)
+			} finally {
+				await page.keyboard.up(held)
+			}
+		}
+		const ks = await connectorIds(page)
+		expect(ks).toHaveLength(3)
+		for (const k of ks) expect(await attachmentOf(page, k, 'from')).toBe('A:right')
+		const rects = (await readShapes(page)).filter((s) => s.kind === 'shapeRect')
+		expect(rects.map((s) => [s.id, s.x, s.y])).toEqual([['A', 100, 100]])
+	})
+
+	test('Escape cancels the drawing of a connector', async ({ page }) => {
+		await seed(page, { shapes: [rect('A', 100, 100)], settings: NO_RULES })
+		await click(page, { x: 180, y: 150 })
+		await drawFrom(page, A_RIGHT, { x: 374, y: 150 }, { release: false })
+		expect(await connectorIds(page)).toHaveLength(1)
+		await page.keyboard.press('Escape')
+		const far = await toScreen(page, { x: 450, y: 300 })
+		await page.mouse.move(far.x, far.y, { steps: 4 })
+		await release(page)
+		expect(await connectorIds(page)).toEqual([])
+		expect(await selectedIds(page)).toEqual(['A'])
+	})
+})
+
+test.describe('A press on a connection handle draws a connector', () => {
+	test('Drawing between two Bases moves no Base', async ({ page }) => {
+		await openEditor(page)
+		const b1 = base('B1', 100, 100, 400, 300, { kind: 'baseStronglyAligned' })
+		const b2 = base('B2', 520, 100, 400, 300, { kind: 'baseStronglyAligned' })
+		await seed(page, { shapes: [b1, b2], settings: { nonOverlap: true, guides: false } })
+		await click(page, { x: 300, y: 250 })
+		expect(await selectedIds(page)).toEqual(['B1'])
+		// From the right handle of B1 across B2 and back onto the left handle of B2.
+		await drawFrom(page, { x: 514, y: 250 }, { x: 800, y: 250 }, { release: false })
+		await moveTo(page, { x: 506, y: 250 }, 10)
+		await release(page)
+		for (const b of [b1, b2]) {
+			const s = await readShape(page, b.id)
+			expect([s.x, s.y, s.w, s.h], b.id).toEqual([b.x, b.y, b.w, b.h])
+		}
+		const [k] = await connectorIds(page)
+		if (!k) throw new Error('no connector')
+		expect(await attachmentOf(page, k, 'from')).toBe('B1:right')
+		expect(await attachmentOf(page, k, 'to')).toBe('B2:left')
 	})
 })

@@ -239,3 +239,24 @@ fn replay_reproduces_the_connectors_session() {
     assert_eq!(routes, 2, "the two connectors left, with their routes");
     assert_replays(f);
 }
+
+/// `connectors` / A session that draws connectors replays without a browser / Replay of a drawing
+/// session needs no browser: the drawn connectors, their ends and routes, the selection and the ids
+/// of the recorded session are reproduced bit for bit (change `connectors-draw`).
+#[test]
+fn replay_of_a_drawing_session_needs_no_browser() {
+    let f = fixtures()
+        .into_iter()
+        .find(|f| f.name == "connectors-draw")
+        .expect("the connectors-draw fixture, recorded by e2e/replay-fixtures.spec.ts");
+    let routes = f
+        .expected
+        .document
+        .shapes
+        .iter()
+        .filter_map(|s| s.connector.as_ref())
+        .filter(|c| c.points.len() >= 2)
+        .count();
+    assert_eq!(routes, 2, "the two drawn connectors, with their routes");
+    assert_replays(f);
+}

@@ -34,7 +34,9 @@ pub use board_model::{
     ExportFormat, ExportSettings, Fragment, Group, GroupId, HitArea, KindId, Primitive, Role,
     Route, Settings, Shape, ShapeDef, ShapeId, TextBox, definition,
 };
-pub use delta::{Brush, Camera, Composition, Delta, GroupOutline, Outline, PageInfo};
+pub use delta::{
+    Brush, Camera, Composition, ConnectionHandle, Delta, GroupOutline, Outline, PageInfo,
+};
 pub use editor::Editor;
 pub use geometry::Pt;
 pub use input::{ComposeCommand, ImageItem, Input, Mods, StackCommand, StyleChange, TextMin};

@@ -430,7 +430,9 @@ test.describe('Every kind has a definition', () => {
 			[{ x: 700, y: 150 }, 'T'],
 			[{ x: 970, y: 200 }, 'F'],
 			[{ x: 700, y: 400 }, 'P'],
-			[{ x: 700, y: 510 }, 'X'],
+			// Away from the bottom connection handle of the selected Post-it, at (700, 514), which a
+			// press now draws from (spec `connectors`, change `connectors-draw`).
+			[{ x: 650, y: 510 }, 'X'],
 		] as const) {
 			const s = await toScreen(page, at)
 			await page.mouse.dblclick(s.x, s.y)

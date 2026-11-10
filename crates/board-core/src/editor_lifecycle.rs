@@ -60,7 +60,14 @@ impl Editor {
 
     /// A new shape of `kind` at `(x, y)`, at the default size of its kind, with no parent: the
     /// fields every creation starts from (a click and a drawing).
-    fn new_shape(&mut self, kind: &KindId, def: &ShapeDef, id: ShapeId, x: f64, y: f64) -> Shape {
+    pub(super) fn new_shape(
+        &mut self,
+        kind: &KindId,
+        def: &ShapeDef,
+        id: ShapeId,
+        x: f64,
+        y: f64,
+    ) -> Shape {
         Shape {
             id,
             kind: kind.clone(),

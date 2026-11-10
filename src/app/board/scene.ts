@@ -144,6 +144,11 @@ const TEXT_HANDLE_ZONE = 8
 const HANDLE_COLOR = '#2f80ed'
 /** The radius of the disc on each end of a selected connector, in screen pixels (design D12). */
 const END_HANDLE_RADIUS = 5
+/** A connection handle (connectors-draw, design D7): a disc 10 screen pixels wide, ringed white. */
+const CONNECT_HANDLE_RADIUS = 5
+const CONNECT_HANDLE_RING = 1.5
+/** The radius around a connection handle or an end handle that a press hits (design D1). */
+const CONNECT_HANDLE_HIT = 7
 /**
  * The rotation handle (spec `rotation`, design D4): a disc of `ROTATE_RADIUS` screen pixels in the
  * light green of the Platform Crew of the unFIX palette (V2, `unfix/02-lire-le-schema.md`), a
@@ -215,6 +220,9 @@ export class Scene {
 	private readonly handles: SVGGElement
 	/** The end handles of the selected connectors (connectors-model, design D12). */
 	private readonly endHandles: SVGGElement
+	/** The connection handles of the only selected shape or of the lit elements (connectors-draw). */
+	private readonly connectionHandles: SVGGElement
+	private connectionHandlesSignature = ''
 	/**
 	 * The outline and the eight handles of the selected text box, above the handles of the shape so
 	 * that the box wins the press when the two overlap (spec `text-box`, design D4).
@@ -303,6 +311,8 @@ export class Scene {
 		this.brush = svg('g', { 'pointer-events': 'none' })
 		this.handles = svg('g')
 		this.endHandles = svg('g', { 'pointer-events': 'none' })
+		this.connectionHandles = svg('g')
+		this.connectionHandles.setAttribute('aria-hidden', 'true')
 		this.textBoxLayer = svg('g')
 		// The grid sits after `<defs>` and before the camera group: no dot is ever painted over a
 		// shape, and a Base with no fill lets it show through (design D2).
@@ -314,6 +324,7 @@ export class Scene {
 			this.brush,
 			this.handles,
 			this.endHandles,
+			this.connectionHandles,
 			this.textBoxLayer,
 		)
 	}
@@ -387,6 +398,7 @@ export class Scene {
 		this.drawBrush(delta.brush, delta.camera)
 		this.drawHandles(delta)
 		this.drawEndHandles(delta)
+		this.drawConnectionHandles(delta)
 		this.drawTextBox(delta)
 	}
 
@@ -1033,6 +1045,44 @@ export class Scene {
 				node.setAttribute('data-part', 'end-handle')
 				node.setAttribute('data-end', e.end)
 				node.setAttribute('data-shape', e.id)
+				return node
+			}),
+		)
+	}
+
+	/**
+	 * The connection handles the core lists (connectors-draw, design D7): a blue disc with a white
+	 * ring per handle, in screen pixels, carrying its shape, its anchor and its document point as
+	 * data. A transparent hit circle shows the crosshair cursor; the press itself goes to the core
+	 * through the pointer listener of the board, which decides. Hidden from screen readers.
+	 */
+	private drawConnectionHandles(delta: Delta): void {
+		const c = delta.camera
+		const handles = delta.connectionHandles
+		const signature = `${handles.map((h) => `${h.id},${h.anchor},${h.x},${h.y}`).join('|')}#${c.x},${c.y},${c.zoom}`
+		if (signature === this.connectionHandlesSignature) return
+		this.connectionHandlesSignature = signature
+		this.connectionHandles.replaceChildren(
+			...handles.map((h) => {
+				const cx = (h.x - c.x) * c.zoom
+				const cy = (h.y - c.y) * c.zoom
+				const node = svg('g', { style: 'cursor: crosshair' })
+				const zone = svg('circle', { cx, cy, r: CONNECT_HANDLE_HIT, fill: 'transparent' })
+				const disc = svg('circle', {
+					cx,
+					cy,
+					r: CONNECT_HANDLE_RADIUS,
+					fill: HANDLE_COLOR,
+					stroke: '#fff',
+					'stroke-width': CONNECT_HANDLE_RING,
+					'pointer-events': 'none',
+				})
+				disc.setAttribute('data-part', 'connection-handle')
+				disc.setAttribute('data-shape', h.id)
+				disc.setAttribute('data-anchor', h.anchor)
+				disc.setAttribute('data-x', String(h.x))
+				disc.setAttribute('data-y', String(h.y))
+				node.append(zone, disc)
 				return node
 			}),
 		)

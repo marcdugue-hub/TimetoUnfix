@@ -1,17 +1,26 @@
 import { expect, type Page, test } from '@playwright/test'
 import type { Document } from '../src/core-pkg/board'
 import {
+	type Anchor,
+	armTool,
+	attachmentOf,
 	bar,
 	base,
 	buildTtufx,
 	click,
+	connectionHandlePoints,
 	connector,
+	connectorIds,
 	drag,
+	drawFrom,
 	editingId,
+	exportAs,
 	freeText,
 	openEditor,
 	openFile,
+	paged,
 	postIt,
+	readConnectionHandles,
 	readGuides,
 	readHistory,
 	readRoute,
@@ -19,9 +28,15 @@ import {
 	readShapes,
 	rect,
 	redo,
+	release,
 	rotateTo,
 	seed,
+	selectAllShortcut,
 	selectedIds,
+	setCamera,
+	svgQuery,
+	svgText,
+	switchPage,
 	toScreen,
 	undo,
 } from './helpers'
@@ -856,5 +871,581 @@ test.describe('A selected connector shows a handle on each end', () => {
 		await page.keyboard.press('Enter')
 		expect(await editingId(page)).toBeNull()
 		expect(await selectedIds(page)).toEqual(['k'])
+	})
+})
+
+// ------------------------------------------------------------------ connectors-draw
+
+/**
+ * Spec `connectors` (change `connectors-draw`): the four connection handles of the only selected
+ * connectable shape, drawing a connector from them, the snap of a dragged end, moving an end, and
+ * the one undo step of each gesture. The tests press a handle by its document point (`toScreen`).
+ */
+
+/** The four handles of the rectangle A of 160 by 100 at (100, 100), at 100 % zoom. */
+const A_HANDLES: [string, Anchor, number, number][] = [
+	['A', 'top', 180, 86],
+	['A', 'right', 274, 150],
+	['A', 'bottom', 180, 214],
+	['A', 'left', 86, 150],
+]
+
+const connectionHandles = (page: Page) => page.locator('[data-part="connection-handle"]')
+
+test.describe('A selected element shows four connection handles', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	test('The handles sit just outside the middles of the sides', async ({ page }) => {
+		await seed(page, free([rect('A', 100, 100)]))
+		await click(page, { x: 180, y: 150 })
+		expect(await selectedIds(page)).toEqual(['A'])
+		await expect(connectionHandles(page)).toHaveCount(4)
+		expect(await connectionHandlePoints(page)).toEqual(A_HANDLES)
+		// Each disc is drawn where its document point lies on the screen.
+		for (const [, anchor, x, y] of A_HANDLES) {
+			const box = await page
+				.locator(`[data-part="connection-handle"][data-anchor="${anchor}"]`)
+				.boundingBox()
+			const at = await toScreen(page, { x, y })
+			expect(box, anchor).not.toBeNull()
+			if (!box) continue
+			expect(Math.abs(box.x + box.width / 2 - at.x), anchor).toBeLessThan(1)
+			expect(Math.abs(box.y + box.height / 2 - at.y), anchor).toBeLessThan(1)
+		}
+	})
+
+	test('The handles are blue discs with a white ring', async ({ page }) => {
+		await seed(page, free([rect('A', 100, 100)]))
+		await click(page, { x: 180, y: 150 })
+		const handles = await readConnectionHandles(page)
+		expect(handles).toHaveLength(4)
+		for (const h of handles) {
+			expect(h.r * 2, h.anchor).toBe(10)
+			expect(h.fill.toLowerCase(), h.anchor).toBe('#2f80ed')
+			expect(['#fff', '#ffffff', 'white']).toContain(h.stroke.toLowerCase())
+			expect(h.strokeWidth, h.anchor).toBe(1.5)
+		}
+		// Hidden from screen readers like the other handles.
+		for (const hidden of await connectionHandles(page).evaluateAll((n) =>
+			n.map((el) => el.closest('[aria-hidden="true"]') !== null),
+		))
+			expect(hidden).toBe(true)
+	})
+
+	test('The handles keep their size and their distance at every zoom', async ({ page }) => {
+		await seed(page, free([rect('A', 100, 100)]))
+		await setCamera(page, { x: 0, y: 0, zoom: 2 })
+		await click(page, { x: 180, y: 150 })
+		expect(await selectedIds(page)).toEqual(['A'])
+		expect(await connectionHandlePoints(page)).toEqual([
+			['A', 'top', 180, 93],
+			['A', 'right', 267, 150],
+			['A', 'bottom', 180, 207],
+			['A', 'left', 93, 150],
+		])
+		for (const h of await readConnectionHandles(page)) expect(h.r * 2).toBe(10)
+		// The drawn box holds the disc of 10 and its white ring of 1.5 centred on its edge: 11.5
+		// screen pixels at every zoom (it would be twice as wide if it followed the zoom).
+		const box = await connectionHandles(page).first().boundingBox()
+		expect(box?.width ?? 0).toBeCloseTo(11.5, 0)
+	})
+
+	test('Every connectable kind shows the handles', async ({ page }) => {
+		const kinds: [string, number, number][] = [
+			['baseStronglyAligned', 400, 300],
+			['turfTeamOfTeams', 400, 300],
+			['crewBar', 300, 44],
+			['forumProduct', 300, 200],
+			['shapeOval', 160, 100],
+			['shapeRect', 160, 100],
+			['shapeDiamond', 160, 100],
+			['shapeTriangle', 120, 104],
+			['image', 200, 150],
+			['postIt', 200, 200],
+			['text', 200, 40],
+			['card', 200, 280],
+		]
+		for (const [kind, w, h] of kinds) {
+			await seed(page, free([{ id: 's', kind, x: 100, y: 100, w, h }]))
+			await selectAllShortcut(page)
+			expect(await selectedIds(page), kind).toEqual(['s'])
+			await expect(connectionHandles(page), kind).toHaveCount(4)
+			const anchors = (await readConnectionHandles(page)).map((x) => `${x.shape}:${x.anchor}`)
+			expect(anchors, kind).toEqual(['s:top', 's:right', 's:bottom', 's:left'])
+		}
+	})
+
+	test('The small markers show no connection handle', async ({ page }) => {
+		const kinds: [string, number, number][] = [
+			['base', 64, 64],
+			['avatarSmiling', 48, 48],
+			['starMaintenance', 40, 40],
+			['lifecycleBadge', 40, 40],
+			['teamSteady', 60, 60],
+		]
+		for (const [kind, w, h] of kinds) {
+			await seed(page, free([{ id: 's', kind, x: 100, y: 100, w, h }]))
+			await selectAllShortcut(page)
+			expect(await selectedIds(page), kind).toEqual(['s'])
+			await expect(connectionHandles(page), kind).toHaveCount(0)
+		}
+	})
+
+	test('The legend and a connector show no connection handle', async ({ page }) => {
+		await seed(page, free([{ id: 'L', kind: 'legend', x: 100, y: 100, w: 200, h: 200 }]))
+		await selectAllShortcut(page)
+		expect(await selectedIds(page)).toEqual(['L'])
+		await expect(connectionHandles(page)).toHaveCount(0)
+		await seed(page, free([connector('k', { x: 300, y: 300 }, { x: 500, y: 400 })]))
+		await click(page, { x: 400, y: 300 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		await expect(connectionHandles(page)).toHaveCount(0)
+	})
+
+	test('The handles go with a deleted element', async ({ page }) => {
+		await seed(page, free([rect('A', 100, 100)]))
+		await click(page, { x: 180, y: 150 })
+		await expect(connectionHandles(page)).toHaveCount(4)
+		await page.keyboard.press('Delete')
+		expect(await readShapes(page)).toHaveLength(0)
+		await expect(connectionHandles(page)).toHaveCount(0)
+	})
+
+	test('The handles go with a Base reduced to a marker', async ({ page }) => {
+		await seed(page, free([base('B', 100, 100, 416, 400)]))
+		await click(page, { x: 300, y: 450 })
+		expect(await selectedIds(page)).toEqual(['B'])
+		await expect(connectionHandles(page)).toHaveCount(4)
+		await page.getByTestId('base-marker').click()
+		expect((await readShape(page, 'B')).w).toBe(64)
+		await expect(connectionHandles(page)).toHaveCount(0)
+		expect(await selectedIds(page)).toEqual(['B'])
+	})
+
+	test('The handles stay on their page', async ({ page }) => {
+		await seed(page, {
+			...paged([rect('A', 100, 100)], [{ id: 'page-5', name: 'Page 2', shapes: [] }]),
+			settings: { nonOverlap: false, guides: false },
+		} as Document)
+		await click(page, { x: 180, y: 150 })
+		await expect(connectionHandles(page)).toHaveCount(4)
+		await switchPage(page, 'page-5')
+		await expect(connectionHandles(page)).toHaveCount(0)
+		await switchPage(page, 'page-0')
+		await expect(connectionHandles(page)).toHaveCount(4)
+		expect(await connectionHandlePoints(page)).toEqual(A_HANDLES)
+	})
+
+	test('The handles hide while the text is open', async ({ page }) => {
+		await seed(page, free([postIt('P', 100, 100)]))
+		await click(page, { x: 200, y: 200 })
+		await expect(connectionHandles(page)).toHaveCount(4)
+		const at = await toScreen(page, { x: 200, y: 200 })
+		await page.mouse.dblclick(at.x, at.y)
+		await expect.poll(() => editingId(page)).toBe('P')
+		await expect(connectionHandles(page)).toHaveCount(0)
+		await page.keyboard.press('Escape')
+		await expect.poll(() => editingId(page)).toBeNull()
+		await expect(connectionHandles(page)).toHaveCount(4)
+	})
+
+	test('The handles hide while the element is dragged', async ({ page }) => {
+		await seed(page, free([rect('A', 100, 100)]))
+		await click(page, { x: 180, y: 150 })
+		await expect(connectionHandles(page)).toHaveCount(4)
+		await drag(page, { x: 180, y: 150 }, { x: 280, y: 150 }, { release: false })
+		await expect(connectionHandles(page)).toHaveCount(0)
+		await release(page)
+		expect(await connectionHandlePoints(page)).toEqual([
+			['A', 'top', 280, 86],
+			['A', 'right', 374, 150],
+			['A', 'bottom', 280, 214],
+			['A', 'left', 186, 150],
+		])
+	})
+
+	test('The handles hide while a creation tool is armed', async ({ page }) => {
+		await seed(page, free([rect('A', 100, 100)]))
+		await click(page, { x: 180, y: 150 })
+		await expect(connectionHandles(page)).toHaveCount(4)
+		await armTool(page, 'postIt')
+		await expect(connectionHandles(page)).toHaveCount(0)
+	})
+
+	test('The connection handles are not in an export', async ({ page }) => {
+		await seed(page, free([rect('A', 100, 100)]))
+		await click(page, { x: 180, y: 150 })
+		await expect(connectionHandles(page)).toHaveCount(4)
+		const svg = svgText(await exportAs(page, { format: 'svg' }))
+		expect(await svgQuery(page, svg, '[data-shape-id="A"]')).toHaveLength(1)
+		expect(await svgQuery(page, svg, '[data-part="connection-handle"]')).toHaveLength(0)
+		expect(svg).not.toContain('connection-handle')
+	})
+})
+
+const A_RIGHT = { x: 274, y: 150 }
+
+test.describe('Dragging a connection handle draws a connector', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+		await seed(page, free([rect('A', 100, 100)]))
+		await click(page, { x: 180, y: 150 })
+		expect(await selectedIds(page)).toEqual(['A'])
+	})
+
+	test('A drag to an empty point leaves a free end', async ({ page }) => {
+		await drawFrom(page, A_RIGHT, { x: 500, y: 400 })
+		const [k] = await connectorIds(page)
+		expect(k).toBeDefined()
+		if (!k) return
+		expect(await attachmentOf(page, k, 'from')).toBe('A:right')
+		expect(await attachmentOf(page, k, 'to')).toBe('free')
+		const to = (await endsOf(page, k)).to
+		expect(to.x).toBeCloseTo(500, 0)
+		expect(to.y).toBeCloseTo(400, 0)
+		const route = await readRoute(page, k)
+		expect(route.map((p) => [Math.round(p.x), Math.round(p.y)])).toEqual([
+			[260, 150],
+			[500, 150],
+			[500, 400],
+		])
+	})
+
+	test('The route is drawn during the drag', async ({ page }) => {
+		await drawFrom(page, A_RIGHT, { x: 500, y: 400 }, { release: false })
+		const [k] = await connectorIds(page)
+		expect(k).toBeDefined()
+		if (!k) return
+		expect(await attachmentOf(page, k, 'from')).toBe('A:right')
+		await expect(line(page, k)).toHaveCount(1)
+		const route = await readRoute(page, k)
+		expect(route.map((p) => [Math.round(p.x), Math.round(p.y)])).toEqual([
+			[260, 150],
+			[500, 150],
+			[500, 400],
+		])
+		await release(page)
+	})
+
+	test('A drawn connector is an elbow with the default look and is selected', async ({ page }) => {
+		await drawFrom(page, A_RIGHT, { x: 500, y: 400 })
+		const [k] = await connectorIds(page)
+		expect(k).toBeDefined()
+		if (!k) return
+		const s = await readShape(page, k)
+		expect((s as { connector?: { route: string } }).connector?.route).toBe('elbow')
+		expect(s.stroke).toBeUndefined()
+		expect(s.strokeWidth).toBeUndefined()
+		await expect(line(page, k)).toHaveAttribute('stroke', '#000000')
+		await expect(line(page, k)).toHaveAttribute('stroke-width', '2')
+		expect(await selectedIds(page)).toEqual([k])
+		await expect(page.locator('[data-part="end-handle"]')).toHaveCount(2)
+		await expect(connectionHandles(page)).toHaveCount(0)
+	})
+
+	test('A drawn connector goes on top of the free stack', async ({ page }) => {
+		await seed(page, free([rect('A', 100, 100), postIt('P', 600, 100)]))
+		await click(page, { x: 180, y: 150 })
+		await drawFrom(page, A_RIGHT, { x: 500, y: 400 })
+		const [k] = await connectorIds(page)
+		expect(k).toBeDefined()
+		const shapes = await readShapes(page)
+		expect(shapes[shapes.length - 1]?.id).toBe(k)
+		expect(shapes[shapes.length - 1]?.parent).toBeUndefined()
+	})
+
+	test('The magnet does not move a free end', async ({ page }) => {
+		await seed(page, {
+			shapes: [rect('A', 100, 100)],
+			settings: { nonOverlap: false, guides: false, snap: true },
+		} as Document)
+		await click(page, { x: 180, y: 150 })
+		await drawFrom(page, A_RIGHT, { x: 507, y: 413 })
+		const [k] = await connectorIds(page)
+		expect(k).toBeDefined()
+		if (!k) return
+		const to = (await endsOf(page, k)).to
+		expect(to.x).toBeCloseTo(507, 0)
+		expect(to.y).toBeCloseTo(413, 0)
+	})
+})
+
+test.describe('An end snaps to the connection handle of an element', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+		await seed(page, free([rect('A', 100, 100), rect('B', 400, 100)]))
+		await click(page, { x: 180, y: 150 })
+		expect(await selectedIds(page)).toEqual(['A'])
+	})
+
+	/** The end of the only connector of the page: its attachment and its point. */
+	async function theEnd(page: Page) {
+		const [k] = await connectorIds(page)
+		if (!k) throw new Error('no connector')
+		const to = (await endsOf(page, k)).to
+		return { k, at: await attachmentOf(page, k, 'to'), x: to.x, y: to.y }
+	}
+
+	test('The handles under the pointer light up', async ({ page }) => {
+		await drawFrom(page, A_RIGHT, { x: 480, y: 150 }, { release: false })
+		expect(await connectionHandlePoints(page)).toEqual([
+			['B', 'top', 480, 86],
+			['B', 'right', 574, 150],
+			['B', 'bottom', 480, 214],
+			['B', 'left', 386, 150],
+		])
+		await release(page)
+	})
+
+	test('A release on the handle of another element attaches the end', async ({ page }) => {
+		await drawFrom(page, A_RIGHT, { x: 386, y: 150 })
+		const end = await theEnd(page)
+		expect(end.at).toBe('B:left')
+		expect(await attachmentOf(page, end.k, 'from')).toBe('A:right')
+		await expectRoute(page, end.k, [
+			[260, 150],
+			[400, 150],
+		])
+	})
+
+	test('A release within 16 screen pixels attaches the end', async ({ page }) => {
+		await drawFrom(page, A_RIGHT, { x: 386, y: 162 })
+		const end = await theEnd(page)
+		expect(end.at).toBe('B:left')
+		expect([round(end.x), round(end.y)]).toEqual([400, 150])
+	})
+
+	test('A release farther than 16 screen pixels leaves the end free', async ({ page }) => {
+		await drawFrom(page, A_RIGHT, { x: 386, y: 170 })
+		const end = await theEnd(page)
+		expect(end.at).toBe('free')
+		expect(end.x).toBeCloseTo(386, 0)
+		expect(end.y).toBeCloseTo(170, 0)
+	})
+
+	test('The snap distance does not follow the zoom', async ({ page }) => {
+		await setCamera(page, { x: 0, y: 0, zoom: 2 })
+		await click(page, { x: 180, y: 150 })
+		// At 200 % the right handle of A is at (267, 150), the left handle of B at (393, 150); 12
+		// screen pixels are 6 document units, 20 are 10.
+		await drawFrom(page, { x: 267, y: 150 }, { x: 393, y: 156 })
+		await page.waitForTimeout(600)
+		await click(page, { x: 180, y: 150 })
+		expect(await selectedIds(page)).toEqual(['A'])
+		await drawFrom(page, { x: 267, y: 150 }, { x: 393, y: 160 })
+		const [first, second] = await connectorIds(page)
+		if (!first || !second) throw new Error('two connectors expected')
+		expect(await attachmentOf(page, first, 'to')).toBe('B:left')
+		expect(await attachmentOf(page, second, 'to')).toBe('free')
+		const to = (await endsOf(page, second)).to
+		expect(to.x).toBeCloseTo(393, 0)
+		expect(to.y).toBeCloseTo(160, 0)
+	})
+
+	test('The nearest handle wins', async ({ page }) => {
+		await seed(page, free([rect('A', 100, 100), rect('B', 400, 100), rect('C', 330, 180, 100, 60)]))
+		await click(page, { x: 180, y: 150 })
+		await drawFrom(page, A_RIGHT, { x: 384, y: 160 })
+		const end = await theEnd(page)
+		expect(end.at).toBe('C:top')
+		expect([round(end.x), round(end.y)]).toEqual([380, 180])
+	})
+
+	test('A release on a handle of the same element attaches the end', async ({ page }) => {
+		await drawFrom(page, A_RIGHT, { x: 180, y: 214 })
+		const end = await theEnd(page)
+		expect(await attachmentOf(page, end.k, 'from')).toBe('A:right')
+		expect(end.at).toBe('A:bottom')
+	})
+
+	test('A Base drawn as a marker is no target', async ({ page }) => {
+		await seed(page, free([rect('A', 100, 100), base('M', 400, 100, 64, 64)]))
+		await click(page, { x: 180, y: 150 })
+		// 14 screen pixels to the right of the middle of the right side of the marker.
+		await drawFrom(page, A_RIGHT, { x: 478, y: 132 }, { release: false })
+		const lit = await readConnectionHandles(page)
+		expect(lit.filter((h) => h.shape === 'M')).toEqual([])
+		await release(page)
+		const end = await theEnd(page)
+		expect(end.at).toBe('free')
+		expect(end.x).toBeCloseTo(478, 0)
+		expect(end.y).toBeCloseTo(132, 0)
+	})
+})
+
+test.describe('Dragging an end of a selected connector detaches and attaches it', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	/** `joined` from (400, 100) with `extra` shapes, the connector `k` selected by its line. */
+	async function selectJoined(page: Page, extra: Document['shapes'] = []): Promise<void> {
+		const doc = joined([400, 100])
+		await seed(page, {
+			...doc,
+			shapes: [...doc.shapes.slice(0, 2), ...extra, ...doc.shapes.slice(2)],
+		})
+		await click(page, { x: 330, y: 150 })
+		expect(await selectedIds(page)).toEqual(['k'])
+	}
+
+	test('Dragging an attached end leaves it free', async ({ page }) => {
+		await selectJoined(page)
+		await drawFrom(page, { x: 400, y: 150 }, { x: 500, y: 400 })
+		expect(await attachmentOf(page, 'k', 'from')).toBe('A:right')
+		expect(await attachmentOf(page, 'k', 'to')).toBe('free')
+		await expectRoute(page, 'k', [
+			[260, 150],
+			[500, 150],
+			[500, 400],
+		])
+		expect(await selectedIds(page)).toEqual(['k'])
+		const a = await readShape(page, 'A')
+		const b = await readShape(page, 'B')
+		expect([a.x, a.y, b.x, b.y]).toEqual([100, 100, 400, 100])
+	})
+
+	test('Dropping a free end on a handle attaches it', async ({ page }) => {
+		await seed(
+			page,
+			free([
+				rect('A', 100, 100),
+				rect('B', 400, 100),
+				connector('k', { shape: 'A', anchor: 'right' }, { x: 500, y: 400 }),
+			]),
+		)
+		await click(page, { x: 500, y: 300 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		await drawFrom(page, { x: 500, y: 400 }, { x: 480, y: 214 })
+		expect(await attachmentOf(page, 'k', 'to')).toBe('B:bottom')
+		const to = (await endsOf(page, 'k')).to
+		expect([round(to.x), round(to.y)]).toEqual([480, 200])
+	})
+
+	test('Moving the start of a connector to another element', async ({ page }) => {
+		await selectJoined(page, [rect('C', 100, 300)])
+		await drawFrom(page, { x: 260, y: 150 }, { x: 274, y: 350 })
+		expect(await attachmentOf(page, 'k', 'from')).toBe('C:right')
+		const from = (await endsOf(page, 'k')).from
+		expect([round(from.x), round(from.y)]).toEqual([260, 350])
+		expect(await attachmentOf(page, 'k', 'to')).toBe('B:left')
+	})
+
+	test('A press on an end handle over an element drags the end', async ({ page }) => {
+		await selectJoined(page)
+		await drawFrom(page, { x: 400, y: 150 }, { x: 400, y: 250 }, { release: false })
+		const to = (await endsOf(page, 'k')).to
+		expect(to.x).toBeCloseTo(400, 0)
+		expect(to.y).toBeCloseTo(250, 0)
+		expect(await selectedIds(page)).toEqual(['k'])
+		await release(page)
+		expect(await selectedIds(page)).toEqual(['k'])
+		const b = await readShape(page, 'B')
+		expect([b.x, b.y]).toEqual([400, 100])
+	})
+
+	test('A press on an end handle without moving changes nothing', async ({ page }) => {
+		await selectJoined(page)
+		const before = await readHistory(page)
+		await drawFrom(page, { x: 400, y: 150 }, { x: 403, y: 150 }, { steps: 3 })
+		expect(await attachmentOf(page, 'k', 'to')).toBe('B:left')
+		expect(await selectedIds(page)).toEqual(['k'])
+		expect(await readHistory(page)).toEqual(before)
+	})
+
+	test('Escape gives the end back', async ({ page }) => {
+		await selectJoined(page)
+		const before = await readHistory(page)
+		await drawFrom(page, { x: 400, y: 150 }, { x: 500, y: 400 }, { release: false })
+		expect(await attachmentOf(page, 'k', 'to')).toBe('free')
+		await page.keyboard.press('Escape')
+		const far = await toScreen(page, { x: 600, y: 500 })
+		await page.mouse.move(far.x, far.y, { steps: 4 })
+		await release(page)
+		expect(await attachmentOf(page, 'k', 'to')).toBe('B:left')
+		await expectRoute(page, 'k', [
+			[260, 150],
+			[400, 150],
+		])
+		expect(await readHistory(page)).toEqual(before)
+	})
+
+	test('An end is not attached to the anchor of the other end', async ({ page }) => {
+		await selectJoined(page)
+		await drawFrom(page, { x: 400, y: 150 }, { x: 274, y: 150 })
+		expect(await attachmentOf(page, 'k', 'from')).toBe('A:right')
+		expect(await attachmentOf(page, 'k', 'to')).toBe('free')
+		const to = (await endsOf(page, 'k')).to
+		expect(to.x).toBeCloseTo(274, 0)
+		expect(to.y).toBeCloseTo(150, 0)
+	})
+})
+
+test.describe('Drawing a connector and moving an end are one undo step each', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	test('Drawing a connector is one undo step', async ({ page }) => {
+		await seed(page, free([rect('A', 100, 100), rect('B', 400, 100)]))
+		await click(page, { x: 180, y: 150 })
+		const before = await readHistory(page)
+		await drawFrom(page, A_RIGHT, { x: 386, y: 150 })
+		const [k] = await connectorIds(page)
+		if (!k) throw new Error('no connector')
+		expect((await readHistory(page)).undo).toBe(before.undo + 1)
+		await undo(page)
+		expect(await connectorIds(page)).toEqual([])
+		await redo(page)
+		expect(await connectorIds(page)).toEqual([k])
+		expect(await attachmentOf(page, k, 'from')).toBe('A:right')
+		expect(await attachmentOf(page, k, 'to')).toBe('B:left')
+		await expectRoute(page, k, [
+			[260, 150],
+			[400, 150],
+		])
+	})
+
+	test('Moving an end is one undo step', async ({ page }) => {
+		await seed(page, joined([400, 100]))
+		await click(page, { x: 330, y: 150 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		const before = await readHistory(page)
+		await drawFrom(page, { x: 400, y: 150 }, { x: 500, y: 400 })
+		expect((await readHistory(page)).undo).toBe(before.undo + 1)
+		await undo(page)
+		expect(await attachmentOf(page, 'k', 'to')).toBe('B:left')
+		await expectRoute(page, 'k', [
+			[260, 150],
+			[400, 150],
+		])
+		await redo(page)
+		expect(await attachmentOf(page, 'k', 'to')).toBe('free')
+		await expectRoute(page, 'k', [
+			[260, 150],
+			[500, 150],
+			[500, 400],
+		])
+	})
+
+	test('A canceled drawing leaves no step', async ({ page }) => {
+		await seed(page, free([rect('A', 100, 100)]))
+		await drawFrom(page, { x: 180, y: 150 }, { x: 180, y: 200 })
+		expect((await readShape(page, 'A')).y).toBe(150)
+		await undo(page)
+		expect((await readShape(page, 'A')).y).toBe(100)
+		const before = await readHistory(page)
+		await page.waitForTimeout(600)
+		await click(page, { x: 180, y: 150 })
+		expect(await selectedIds(page)).toEqual(['A'])
+		await drawFrom(page, A_RIGHT, { x: 374, y: 150 }, { release: false })
+		await page.keyboard.press('Escape')
+		await release(page)
+		expect(await connectorIds(page)).toEqual([])
+		expect(await readHistory(page)).toEqual(before)
+		await redo(page)
+		expect((await readShape(page, 'A')).y).toBe(150)
 	})
 })
