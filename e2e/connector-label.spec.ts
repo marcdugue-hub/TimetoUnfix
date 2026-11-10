@@ -5,6 +5,7 @@ import {
 	connector,
 	drag,
 	editingId,
+	lettersOf,
 	openEditor,
 	type Pt,
 	type Rect,
@@ -291,5 +292,152 @@ test.describe('The label of a connector sits on its line', () => {
 		expect(await label(page).getAttribute('transform')).toBeNull()
 		const turned = await page.getByTestId('text-k').evaluate((el) => getComputedStyle(el).transform)
 		expect(['none', '']).toContain(turned)
+	})
+})
+
+/** The long label of the wrapping scenario. */
+const LONG = 'The platform team funds the shared payment service every quarter of the year'
+
+/** The hole of the cut of the line of `id`, in document units, or null when its line is whole. */
+async function holeOf(page: Page, id = 'k'): Promise<Rect | null> {
+	const group = page.locator(`[data-shape-id="${id}"]`)
+	const line = group.locator('[data-part="line"]')
+	const ref = await line.getAttribute('mask')
+	if (ref === null) return null
+	const maskId = /^url\(#(.+)\)$/.exec(ref)?.[1]
+	if (!maskId) throw new Error(`not a mask reference: ${ref}`)
+	const s = await readShape(page, id)
+	return group.locator(`mask[id="${maskId}"] rect[fill="#000"]`).evaluate(
+		(r, origin) => ({
+			x: Number(r.getAttribute('x')) + origin.x,
+			y: Number(r.getAttribute('y')) + origin.y,
+			w: Number(r.getAttribute('width')),
+			h: Number(r.getAttribute('height')),
+		}),
+		{ x: s.x, y: s.y },
+	)
+}
+
+/** `r` grown by `d` on each side. */
+const grown = (r: Rect, d: number): Rect => ({
+	x: r.x - d,
+	y: r.y - d,
+	w: r.w + 2 * d,
+	h: r.h + 2 * d,
+})
+
+/** `a` and `b` are the same rectangle within `tolerance` document units. */
+function expectSameRect(a: Rect, b: Rect, tolerance = 0.5): void {
+	for (const key of ['x', 'y', 'w', 'h'] as const) {
+		expect(Math.abs(a[key] - b[key]), `${key}: ${a[key]} for ${b[key]}`).toBeLessThanOrEqual(
+			tolerance,
+		)
+	}
+}
+
+test.describe('The label of a connector wraps at 200 units', () => {
+	test('A short label is one line narrower than its maximum width', async ({ page }) => {
+		await seed(page, joined('::center:: Yes'))
+		const field = await fieldOf(page)
+		expect(Math.abs(field.h - 18.2)).toBeLessThanOrEqual(0.5)
+		expect(field.w).toBeLessThan(40)
+		expectCentredOn(field, { x: 330, y: 150 })
+	})
+
+	test('A long label wraps at 200', async ({ page }) => {
+		await seed(page, joined(`::center:: ${LONG}`))
+		const field = await fieldOf(page)
+		expect(field.w).toBeLessThanOrEqual(200)
+		expect(field.w).toBeGreaterThan(150)
+		expect(field.h).toBeGreaterThanOrEqual(2 * 18.2 - 0.5)
+		expectCentredOn(field, { x: 330, y: 150 })
+		const letters = await lettersOf(page, 'k')
+		if (!letters) throw new Error('no letters drawn')
+		expect(letters.x).toBeGreaterThanOrEqual(field.x - 0.5)
+		expect(letters.y).toBeGreaterThanOrEqual(field.y - 0.5)
+		expect(letters.x + letters.w).toBeLessThanOrEqual(field.x + field.w + 0.5)
+		expect(letters.y + letters.h).toBeLessThanOrEqual(field.y + field.h + 0.5)
+	})
+
+	test('The field follows the text', async ({ page }) => {
+		await seed(page, joined('::center:: Yes'))
+		const before = await fieldOf(page)
+		await dblclick(page, centre(before))
+		expect(await editingId(page)).toBe('k')
+		await page.keyboard.press('End')
+		await page.keyboard.type(' and no')
+		await page.keyboard.press('Escape')
+		expect(await editingId(page)).toBeNull()
+		const after = await fieldOf(page)
+		expect(after.w).toBeGreaterThan(before.w)
+		expect(Math.abs(after.h - 18.2)).toBeLessThanOrEqual(0.5)
+		expectCentredOn(after, { x: 330, y: 150 })
+	})
+
+	test('The label is drawn with no fill and no outline', async ({ page }) => {
+		await seed(page, joined('::center:: Yes'))
+		await expect(label(page)).toHaveCount(1)
+		expect(await label(page).locator('rect, path, polygon, circle').count()).toBe(0)
+		const look = await page.getByTestId('text-k').evaluate((el) => {
+			const style = getComputedStyle(el)
+			return {
+				background: style.backgroundColor,
+				border: style.borderStyle,
+				outline: style.outlineStyle,
+			}
+		})
+		expect(look).toEqual({ background: 'rgba(0, 0, 0, 0)', border: 'none', outline: 'none' })
+		await expect(page.getByTestId('text-k')).toHaveText('Yes')
+	})
+})
+
+test.describe('The line of a connector is cut behind its label', () => {
+	test('The line is cut behind the field', async ({ page }) => {
+		await seed(page, joined('::center:: Yes'))
+		const field = await fieldOf(page)
+		const hole = await holeOf(page)
+		expect(hole).not.toBeNull()
+		if (!hole) return
+		expectSameRect(hole, grown(field, 4))
+		// The open arrow is cut by the same mask, and no filled rectangle lies over the line.
+		const group = page.locator('[data-shape-id="k"]')
+		expect(await group.locator('[data-part="head-end"]').getAttribute('mask')).toBe(
+			await group.locator('[data-part="line"]').getAttribute('mask'),
+		)
+		expect(
+			await group.locator('rect').evaluateAll((rs) => rs.filter((r) => !r.closest('mask')).length),
+		).toBe(0)
+	})
+
+	test('The line is cut behind the open editor', async ({ page }) => {
+		await seed(page, joined())
+		await dblclick(page, { x: 290, y: 150 })
+		await page.keyboard.type('Yes')
+		expect(await editingId(page)).toBe('k')
+		const box = await page.getByTestId('text-editor').boundingBox()
+		if (!box) throw new Error('no editor')
+		const editor = await toDocument(page, box)
+		const hole = await holeOf(page)
+		expect(hole).not.toBeNull()
+		if (!hole) return
+		expectSameRect(hole, grown(editor, 4), 1)
+	})
+
+	test('The cut follows the label on a moved route', async ({ page }) => {
+		await seed(page, joined('::center:: Yes'))
+		await dragBDown(page)
+		await release(page)
+		const hole = await holeOf(page)
+		expect(hole).not.toBeNull()
+		if (!hole) return
+		expectCentredOn(hole, { x: 330, y: 200 })
+		expectSameRect(hole, grown(await fieldOf(page), 4))
+	})
+
+	test('A connector with no label is drawn whole', async ({ page }) => {
+		await seed(page, joined())
+		await expect(page.locator('[data-shape-id="k"] [data-part="line"]')).toHaveCount(1)
+		expect(await holeOf(page)).toBeNull()
+		await expect(page.locator('[data-shape-id="k"] mask')).toHaveCount(0)
 	})
 })
