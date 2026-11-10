@@ -24,26 +24,315 @@ pub struct EndGeom {
     pub outline: Option<Poly>,
 }
 
+/// The length of the first and the last segment of an elbow route at an attached end, in document
+/// units (design D5): the route leaves its anchor along its direction at least this far.
+pub const STUB: f64 = 20.0;
+
+/// Below this, two lengths of routes are the same length (design D5): the ranking then takes the
+/// candidate that turns in the middle, which comes first.
+const LENGTH_TOLERANCE: f64 = 1e-6;
+
+/// Below this, two coordinates are the same (a zero-length segment, a collinear point).
+const SAME: f64 = 1e-9;
+
+impl Dir {
+    /// The unit vector of the direction, y pointing down.
+    pub fn vector(self) -> Pt {
+        match self {
+            Dir::Up => pt(0.0, -1.0),
+            Dir::Right => pt(1.0, 0.0),
+            Dir::Down => pt(0.0, 1.0),
+            Dir::Left => pt(-1.0, 0.0),
+        }
+    }
+
+    fn opposite(self) -> Dir {
+        match self {
+            Dir::Up => Dir::Down,
+            Dir::Right => Dir::Left,
+            Dir::Down => Dir::Up,
+            Dir::Left => Dir::Right,
+        }
+    }
+}
+
+/// The point of an anchor in the frame of a box of `w` by `h` (design D4): the middles of its
+/// sides, except for a figure whose box has corners off its outline, the triangle, whose `left`
+/// and `right` anchors are the middles of its slanted sides. Read from the primitive, never from a
+/// key.
+fn local_anchor(primitive: Primitive, w: f64, h: f64, anchor: Anchor) -> Pt {
+    match (primitive, anchor) {
+        (_, Anchor::Top) => pt(w / 2.0, 0.0),
+        (_, Anchor::Bottom) => pt(w / 2.0, h),
+        (Primitive::Triangle, Anchor::Left) => pt(w / 4.0, h / 2.0),
+        (Primitive::Triangle, Anchor::Right) => pt(3.0 * w / 4.0, h / 2.0),
+        (_, Anchor::Left) => pt(0.0, h / 2.0),
+        (_, Anchor::Right) => pt(w, h / 2.0),
+    }
+}
+
 /// The point of an anchor of a shape of `primitive` placed in the box `b` (turned by
-/// `b.rotation` about its origin, as every shape is).
-pub fn anchor_point(_primitive: Primitive, b: &BoxSpec, _anchor: Anchor) -> Pt {
-    let poly = crate::geometry::rect_polygon(b);
-    let bounds = polygon_bounds(&poly);
+/// `b.rotation` about its origin, as every shape is), so that the anchors turn with the shape
+/// (design D4).
+pub fn anchor_point(primitive: Primitive, b: &BoxSpec, anchor: Anchor) -> Pt {
+    let local = local_anchor(primitive, b.w, b.h, anchor);
+    let (sin, cos) = (libm::sin(b.rotation), libm::cos(b.rotation));
     pt(
-        (bounds.min_x + bounds.max_x) / 2.0,
-        (bounds.min_y + bounds.max_y) / 2.0,
+        b.x + local.x * cos - local.y * sin,
+        b.y + local.x * sin + local.y * cos,
     )
 }
 
 /// The axis direction along which a route leaves an anchor of a shape turned by `rotation`
-/// radians.
-pub fn anchor_direction(_rotation: f64, _anchor: Anchor) -> Dir {
-    Dir::Right
+/// radians (design D4): the outward direction of the anchor turned with the shape, then the
+/// horizontal or vertical direction nearest to it, the horizontal one when both are as near.
+pub fn anchor_direction(rotation: f64, anchor: Anchor) -> Dir {
+    let outward = match anchor {
+        Anchor::Top => Dir::Up,
+        Anchor::Right => Dir::Right,
+        Anchor::Bottom => Dir::Down,
+        Anchor::Left => Dir::Left,
+    }
+    .vector();
+    let (sin, cos) = (libm::sin(rotation), libm::cos(rotation));
+    let x = outward.x * cos - outward.y * sin;
+    let y = outward.x * sin + outward.y * cos;
+    if x.abs() + 1e-9 >= y.abs() {
+        if x > 0.0 { Dir::Right } else { Dir::Left }
+    } else if y > 0.0 {
+        Dir::Down
+    } else {
+        Dir::Up
+    }
 }
 
-/// The route of a connector from `start` to `end`, the points its line passes through.
-pub fn route(start: &EndGeom, end: &EndGeom, _kind: Route) -> Vec<Pt> {
-    vec![start.point, end.point]
+/// The route of a connector from `start` to `end`, the points its line passes through (design D5).
+/// `Straight` is the one segment between the two points. `Elbow` is the best of a fixed list of
+/// orthogonal candidates that leave each attached end along its direction: a Z through the middle
+/// on each axis, the two L, and four routes around the box of both shapes. The ranking key is, the
+/// smallest first: the segments that cross the inside of the source or the target plus the
+/// reversals and the ends left against their direction, then the number of segments, then the
+/// length, then the place in the list.
+pub fn route(start: &EndGeom, end: &EndGeom, kind: Route) -> Vec<Pt> {
+    match kind {
+        Route::Straight => vec![start.point, end.point],
+        Route::Elbow => elbow(start, end),
+    }
+}
+
+/// The end of the stub of an end: for an attached end, `STUB` beyond the side of the axis-aligned
+/// box of its outline that its direction faces, along its direction (an upright shape has its
+/// anchor on that side, so the stub is `STUB` long; a turned shape has corners beyond its anchor,
+/// which the stub clears); the point itself for a free end.
+fn stub(end: &EndGeom) -> Pt {
+    let Some(d) = end.dir else {
+        return end.point;
+    };
+    let p = end.point;
+    let beyond = end.outline.as_ref().map_or(0.0, |outline| {
+        let b = polygon_bounds(outline);
+        match d {
+            Dir::Up => p.y - b.min_y,
+            Dir::Down => b.max_y - p.y,
+            Dir::Left => p.x - b.min_x,
+            Dir::Right => b.max_x - p.x,
+        }
+        .max(0.0)
+    });
+    let v = d.vector();
+    let length = beyond + STUB;
+    pt(p.x + length * v.x, p.y + length * v.y)
+}
+
+fn elbow(start: &EndGeom, end: &EndGeom) -> Vec<Pt> {
+    let (p1, p2) = (start.point, end.point);
+    let (q1, q2) = (stub(start), stub(end));
+    // The box of both outlines and both points, for the routes that go around.
+    let mut all: Vec<Pt> = vec![p1, p2, q1, q2];
+    for outline in [&start.outline, &end.outline].into_iter().flatten() {
+        all.extend(outline.iter().copied());
+    }
+    let u = polygon_bounds(&all);
+    let (cx, cy) = ((q1.x + q2.x) / 2.0, (q1.y + q2.y) / 2.0);
+    let (left, right) = (u.min_x - STUB, u.max_x + STUB);
+    let (top, bottom) = (u.min_y - STUB, u.max_y + STUB);
+    let middles: [Vec<Pt>; 8] = [
+        vec![pt(cx, q1.y), pt(cx, q2.y)],
+        vec![pt(q1.x, cy), pt(q2.x, cy)],
+        vec![pt(q2.x, q1.y)],
+        vec![pt(q1.x, q2.y)],
+        vec![pt(left, q1.y), pt(left, q2.y)],
+        vec![pt(right, q1.y), pt(right, q2.y)],
+        vec![pt(q1.x, top), pt(q2.x, top)],
+        vec![pt(q1.x, bottom), pt(q2.x, bottom)],
+    ];
+    // The direct segment first, when the two points are aligned: it may reach the other end
+    // directly along the direction of each (spec: "unless a straight segment reaches the other
+    // end directly").
+    let mut candidates: Vec<Vec<Pt>> = vec![vec![p1, p2]];
+    for middle in middles {
+        let mut c = vec![p1, q1];
+        c.extend(middle);
+        c.extend([q2, p2]);
+        candidates.push(c);
+    }
+    let mut best: Option<(Key, Vec<Pt>)> = None;
+    for (index, candidate) in candidates.into_iter().enumerate() {
+        let points = simplified(&candidate);
+        let Some(key) = key(&points, start, end, index) else {
+            continue;
+        };
+        if best.as_ref().is_none_or(|(b, _)| key.before(b)) {
+            best = Some((key, points));
+        }
+    }
+    best.map_or_else(|| vec![p1, p2], |(_, points)| points)
+}
+
+/// The ranking key of a candidate (design D5).
+struct Key {
+    faults: usize,
+    segments: usize,
+    length: f64,
+    index: usize,
+}
+
+impl Key {
+    fn before(&self, other: &Key) -> bool {
+        (self.faults, self.segments)
+            .cmp(&(other.faults, other.segments))
+            .then_with(|| {
+                if (self.length - other.length).abs() <= LENGTH_TOLERANCE {
+                    std::cmp::Ordering::Equal
+                } else {
+                    self.length.total_cmp(&other.length)
+                }
+            })
+            .then(self.index.cmp(&other.index))
+            .is_lt()
+    }
+}
+
+/// The key of a simplified candidate, or `None` when one of its segments is not horizontal or
+/// vertical (the direct segment between two points that are not aligned).
+fn key(points: &[Pt], start: &EndGeom, end: &EndGeom, index: usize) -> Option<Key> {
+    let dirs: Vec<Option<Dir>> = points.windows(2).map(|s| axis(s[0], s[1])).collect();
+    if points.len() >= 2 && dirs.iter().any(Option::is_none) {
+        return None;
+    }
+    let dirs: Vec<Dir> = dirs.into_iter().flatten().collect();
+    let mut faults = 0;
+    // A reversal: a segment that goes back over the one before it.
+    faults += dirs.windows(2).filter(|d| d[1] == d[0].opposite()).count();
+    // An attached end left or reached against its direction.
+    if let (Some(d), Some(first)) = (start.dir, dirs.first()) {
+        faults += usize::from(*first != d);
+    }
+    if let (Some(d), Some(last)) = (end.dir, dirs.last()) {
+        faults += usize::from(*last != d.opposite());
+    }
+    // A segment through the inside of the source or the target.
+    for segment in points.windows(2) {
+        for outline in [&start.outline, &end.outline].into_iter().flatten() {
+            faults += usize::from(crosses_inside(segment[0], segment[1], outline));
+        }
+    }
+    let length = points
+        .windows(2)
+        .map(|s| (s[1].x - s[0].x).abs() + (s[1].y - s[0].y).abs())
+        .sum();
+    Some(Key {
+        faults,
+        segments: dirs.len(),
+        length,
+        index,
+    })
+}
+
+/// The axis direction from `a` to `b`, or `None` when the segment is not horizontal or vertical
+/// or has no length.
+fn axis(a: Pt, b: Pt) -> Option<Dir> {
+    let (dx, dy) = (b.x - a.x, b.y - a.y);
+    if dy.abs() <= SAME && dx.abs() > SAME {
+        Some(if dx > 0.0 { Dir::Right } else { Dir::Left })
+    } else if dx.abs() <= SAME && dy.abs() > SAME {
+        Some(if dy > 0.0 { Dir::Down } else { Dir::Up })
+    } else {
+        None
+    }
+}
+
+/// The points without the zero-length segments and without the middle points of a straight run
+/// in one direction (a run that turns back keeps its point, so that the ranking sees the
+/// reversal). Two points at least: a route between two equal points is that point twice.
+fn simplified(points: &[Pt]) -> Vec<Pt> {
+    let mut out: Vec<Pt> = Vec::with_capacity(points.len());
+    for &p in points {
+        if out
+            .last()
+            .is_some_and(|q| (q.x - p.x).abs() <= SAME && (q.y - p.y).abs() <= SAME)
+        {
+            continue;
+        }
+        if out.len() >= 2 {
+            let (a, b) = (out[out.len() - 2], out[out.len() - 1]);
+            let (d1, d2) = (axis(a, b), axis(b, p));
+            if d1.is_some() && d1 == d2 {
+                out.pop();
+            }
+        }
+        out.push(p);
+    }
+    if out.len() < 2 {
+        let only = points.first().copied().unwrap_or(pt(0.0, 0.0));
+        return vec![only, only];
+    }
+    out
+}
+
+/// True when the segment shares a point with the strict inside of the convex outline (design D5):
+/// touching the outline is allowed. The part of the segment inside the closed outline is clipped
+/// (Cyrus-Beck); the segment crosses the inside when the middle of that part lies inside, away
+/// from the outline.
+fn crosses_inside(a: Pt, b: Pt, outline: &[Pt]) -> bool {
+    if outline.len() < 3 {
+        return false;
+    }
+    // The orientation of the polygon, so that the inside is on the same side of every edge.
+    let area: f64 = (0..outline.len())
+        .map(|i| {
+            let (p, q) = (outline[i], outline[(i + 1) % outline.len()]);
+            p.x * q.y - q.x * p.y
+        })
+        .sum();
+    let sign = if area >= 0.0 { 1.0 } else { -1.0 };
+    let (mut t0, mut t1) = (0.0_f64, 1.0_f64);
+    let d = pt(b.x - a.x, b.y - a.y);
+    for i in 0..outline.len() {
+        let (p, q) = (outline[i], outline[(i + 1) % outline.len()]);
+        // The inward normal of the edge.
+        let n = pt(-(q.y - p.y) * sign, (q.x - p.x) * sign);
+        let num = n.x * (a.x - p.x) + n.y * (a.y - p.y);
+        let den = n.x * d.x + n.y * d.y;
+        if den.abs() <= SAME {
+            if num < 0.0 {
+                return false;
+            }
+            continue;
+        }
+        let t = -num / den;
+        if den > 0.0 {
+            t0 = t0.max(t);
+        } else {
+            t1 = t1.min(t);
+        }
+        if t0 > t1 {
+            return false;
+        }
+    }
+    let t = (t0 + t1) / 2.0;
+    let m = pt(a.x + d.x * t, a.y + d.y * t);
+    crate::geometry::distance_to_outline(m, outline) > 1e-6
 }
 
 #[cfg(test)]
