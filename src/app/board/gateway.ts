@@ -66,7 +66,12 @@ import { modalDialogOpen } from './modal-dialog'
 import { type PasteFile, planPaste } from './paste-plan'
 import { boundsOf } from './rotation'
 import { Scene } from './scene'
-import { type ShapeStyleValues, shapeStyleValues } from './style-session'
+import {
+	type ConnectorStyleValues,
+	connectorStyleValues,
+	type ShapeStyleValues,
+	shapeStyleValues,
+} from './style-session'
 
 const PLATFORM = platformNow()
 const IS_MAC = PLATFORM === 'darwin'
@@ -237,6 +242,19 @@ export interface ShapeStyleSession {
 }
 
 /**
+ * The selected connectors, while the connector style bar is shown (spec `connectors`,
+ * connector-style design D7): their ids, the values the bar marks (`connectorStyleValues`), whether
+ * the composition palette is shown above the same box, and the union of the boxes of their routes
+ * in screen pixels.
+ */
+export interface ConnectorStyleSession {
+	ids: readonly string[]
+	values: ConnectorStyleValues
+	composition: boolean
+	anchor: { x: number; y: number; w: number; h: number }
+}
+
+/**
  * Two or more selected shapes, or exactly one selected group, while the composition palette is
  * shown: the bounding box of the selection in screen pixels, the number of units and the number of
  * selected groups, so that the palette picks its buttons without knowing a rule (`groups`, design
@@ -290,6 +308,11 @@ export interface UiState {
 	 * and no text open (spec `shapes`, shape-style design D8).
 	 */
 	shapeStyle: ShapeStyleSession | null
+	/**
+	 * The connector style bar: one or more shapes selected, every one a connector, no gesture
+	 * running and no text open (spec `connectors`, connector-style design D7).
+	 */
+	connectorStyle: ConnectorStyleSession | null
 	/** The text being edited, while a shape is open for editing. */
 	editing: EditSession | null
 	nonOverlap: boolean
@@ -2190,6 +2213,65 @@ export class BoardGateway {
 		return next
 	}
 
+	private lastConnectorStyle: ConnectorStyleSession | null = null
+
+	/**
+	 * The connector style bar (spec `connectors`, connector-style design D7): one or more shapes are
+	 * selected, every one of a kind whose primitive is a connector (never a key), no gesture runs (a
+	 * drag, a rectangle or a lasso, the drawing of a connector, the drag of an end) and no text is
+	 * open. The anchor is the union of the boxes of the routes in screen pixels. The same object
+	 * while nothing in it changed.
+	 */
+	private connectorStyleSession(delta: Delta): ConnectorStyleSession | null {
+		const selection = delta.selection
+		const lines = selection.every(
+			(o) => this.definitions.find((d) => d.key === o.kind)?.primitive.type === 'connector',
+		)
+		if (
+			selection.length < 1 ||
+			!lines ||
+			delta.dragging ||
+			delta.connecting ||
+			delta.resizing ||
+			delta.brush ||
+			delta.editing
+		) {
+			this.lastConnectorStyle = null
+			return null
+		}
+		const c = delta.camera
+		let left = Number.POSITIVE_INFINITY
+		let top = Number.POSITIVE_INFINITY
+		let right = Number.NEGATIVE_INFINITY
+		let bottom = Number.NEGATIVE_INFINITY
+		for (const o of selection) {
+			const b = boundsOf(o)
+			left = Math.min(left, b.x)
+			top = Math.min(top, b.y)
+			right = Math.max(right, b.x + b.w)
+			bottom = Math.max(bottom, b.y + b.h)
+		}
+		const anchor = {
+			x: (left - c.x) * c.zoom,
+			y: (top - c.y) * c.zoom,
+			w: (right - left) * c.zoom,
+			h: (bottom - top) * c.zoom,
+		}
+		const shapes = selection.flatMap((o) => {
+			const data = this.scene.dataOf(o.id)
+			return data ? [data] : []
+		})
+		const values = connectorStyleValues(shapes, this.definitions)
+		const ids = selection.map((o) => o.id)
+		const { units, groups } = delta.composition
+		const composition = units >= 2 || groups >= 1
+		const next: ConnectorStyleSession = { ids, values, composition, anchor }
+		const last = this.lastConnectorStyle
+		if (last && JSON.stringify(last) === JSON.stringify(next)) return last
+		this.lastConnectorStyle = next
+		return next
+	}
+
 	private publish(): void {
 		const delta = this.lastDelta
 		if (!delta) return
@@ -2203,6 +2285,7 @@ export class BoardGateway {
 			text: this.textSession(delta),
 			composition: this.compositionSession(delta),
 			shapeStyle: this.shapeStyleSession(delta),
+			connectorStyle: this.connectorStyleSession(delta),
 			editing: this.session(delta),
 			nonOverlap: delta.nonOverlap,
 			memberNonOverlap: delta.memberNonOverlap,

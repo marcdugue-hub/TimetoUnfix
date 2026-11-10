@@ -41,9 +41,9 @@ export const THICKNESSES: readonly { name: 'thin' | 'medium' | 'thick'; width: n
 ]
 
 /** The three stroke styles of the bar, in order: the keys of the one constant of `strokes.ts`. */
-const DASHES: readonly StrokeStyle[] = ['solid', 'dashed', 'dotted']
+export const DASHES: readonly StrokeStyle[] = ['solid', 'dashed', 'dotted']
 
-const ENTRIES: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 2 }
+export const ENTRIES: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 2 }
 
 /** The padding of the bar and its border, around the row of controls. */
 const PADDING = 4
@@ -52,7 +52,7 @@ const BORDER = 1
 export const RADIUS_MIN = 0
 export const RADIUS_MAX = 32
 
-const BAR: CSSProperties = {
+export const BAR: CSSProperties = {
 	position: 'absolute',
 	display: 'flex',
 	alignItems: 'center',
@@ -65,7 +65,7 @@ const BAR: CSSProperties = {
 	userSelect: 'none',
 }
 
-const DIVIDER: CSSProperties = {
+export const DIVIDER: CSSProperties = {
 	width: 1,
 	alignSelf: 'stretch',
 	background: '#e0e0e0',
@@ -111,8 +111,8 @@ function NoFillIcon() {
 	)
 }
 
-/** A button of the bar that opens one of the two list palettes. */
-function ListPalette({
+/** A button of the bar that opens one of its list palettes (shared with the connector style bar). */
+export function ListPalette({
 	label,
 	paletteLabel,
 	testId,

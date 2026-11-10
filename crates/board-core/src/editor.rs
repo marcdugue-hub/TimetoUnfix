@@ -949,6 +949,7 @@ impl Editor {
                     | Gesture::ResizingTextBox(_)
                     | Gesture::Rotating(_)
             ),
+            connecting: matches!(self.gesture, Gesture::Connecting(_)),
             brush: self.brush_view(),
             measure,
             composition,

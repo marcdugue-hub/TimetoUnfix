@@ -246,6 +246,10 @@ pub struct Delta {
     /// A drag of the selection, or a rectangle or lasso that changes it, is running, so that the
     /// page hides what it shows next to the selected shape (the toolbar of an avatar) until it ends.
     pub dragging: bool,
+    /// A connector is being drawn from a connection handle or one of its ends is dragged
+    /// (connector-style, design D7), so that the page hides the connector style bar until the
+    /// gesture ends.
+    pub connecting: bool,
     /// The rectangle or lasso being drawn, while a selection by region runs.
     pub brush: Option<Brush>,
     /// The shapes whose drawn text the page must measure and report (`Input::TextExtent`): a kind
