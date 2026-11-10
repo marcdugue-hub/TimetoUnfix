@@ -1062,6 +1062,7 @@ export class BoardGateway {
 				this.overlay.close()
 				this.scene.setEditing(null)
 				this.scene.setGrowth(null)
+				this.scene.setLabelEdit(null)
 			}
 			this.overlayId = null
 			if (id === null || !outline) return
@@ -1092,6 +1093,10 @@ export class BoardGateway {
 					// A text that grows its shape (a post-it, a free text) draws it at the height it
 					// needs while typing: exactly so in the auto mode, upwards only once fitted.
 					if (spec.grow) this.scene.setGrowth({ id, h })
+					// The line of a connector is cut behind the open editor of its label, which grows
+					// as the user types (connector-label, design D8).
+					const size = this.overlay.labelSize()
+					if (size) this.scene.setLabelEdit({ id, ...size })
 					this.publish()
 				},
 				data?.font,

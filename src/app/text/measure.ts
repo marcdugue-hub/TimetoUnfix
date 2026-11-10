@@ -17,7 +17,7 @@ export interface LineRect {
 export function usedOf(
 	lines: readonly LineRect[],
 	block: LineRect,
-): { width: number; height: number } {
+): { width: number; height: number; left: number } {
 	let left = Number.POSITIVE_INFINITY
 	let right = Number.NEGATIVE_INFINITY
 	let top = Number.POSITIVE_INFINITY
@@ -32,6 +32,9 @@ export function usedOf(
 		// The block height is the height the fit reads at the same width, so the tight box finds the
 		// same font size again; the first line's top is the top of the block.
 		height: Number.isFinite(top) ? block.bottom - top : 0,
+		// Where the widest line starts in the content box: the label of a connector is drawn so
+		// that its letters land on the field the measure gives (connector-label, design D7).
+		left: Number.isFinite(left) ? left - block.left : 0,
 	}
 }
 
@@ -121,7 +124,7 @@ export class DomMeasure implements ContentMeasure {
 	 * draws it: the widest line and the height of the block (`text-box-autofit`, design D3). The
 	 * width of the element is its content width: its padding is zero.
 	 */
-	used(fontSize: number, width: number): { width: number; height: number } {
+	used(fontSize: number, width: number): { width: number; height: number; left?: number } {
 		this.element.style.fontSize = `${fontSize}px`
 		this.element.style.width = `${width}px`
 		const lines: LineRect[] = []

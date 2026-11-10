@@ -17,7 +17,7 @@ export interface Measure extends ContentMeasure {
 	setHtml(html: string): void
 	natural(fontSize: number): { width: number; height: number }
 	/** The rectangle the text takes laid out at a size in a content width (`usedOf`). */
-	used(fontSize: number, width: number): { width: number; height: number }
+	used(fontSize: number, width: number): { width: number; height: number; left?: number }
 }
 
 /**
@@ -172,12 +172,20 @@ export class TextLayout {
 	 * never wider than that width, as high as its lines. The scene draws it, the core hits it and
 	 * the editor grows to it, so that the three agree.
 	 */
-	label(spec: TextSpec, text: string, font = SYSTEM_STACK): { width: number; height: number } {
+	label(
+		spec: TextSpec,
+		text: string,
+		font = SYSTEM_STACK,
+	): { width: number; height: number; left: number; max: number } {
 		const max = spec.placement.type === 'onLine' ? spec.placement.maxWidth : 200
 		this.measure.setFont(font)
 		this.measure.setHtml(this.htmlOf(text))
 		const used = this.measure.used(spec.maxFont, max)
-		return { width: labelWidth([used.width], max), height: used.height }
+		const width = labelWidth([used.width], max)
+		// `left` is where the widest line starts when the text is laid out in the maximum width:
+		// the scene lays it out there too and shifts it by that much, so that the letters fill the
+		// field exactly whatever the alignment of the paragraphs.
+		return { width, height: used.height, left: used.left ?? (max - width) / 2, max }
 	}
 
 	/**
@@ -198,7 +206,10 @@ export class TextLayout {
 			const area = textArea(spec, w, h, box)
 			return this.extent(spec, text, area.w, area.h, font)
 		}
-		if (spec.placement.type === 'onLine') return this.label(spec, text, font)
+		if (spec.placement.type === 'onLine') {
+			const { width, height } = this.label(spec, text, font)
+			return { width, height }
+		}
 		if (box) return undefined
 		const area = textArea(spec, w, h)
 		return this.used(spec, text, area.w, area.h, font)

@@ -85,6 +85,16 @@ export class TextOverlay {
 		return this.spec?.plain === true
 	}
 
+	/**
+	 * The size of the open editor of a label on a line, in document units, or null for any other
+	 * text: the line is cut behind it (connector-label, design D8).
+	 */
+	labelSize(): { w: number; h: number } | null {
+		const { element, spec } = this
+		if (!element || spec?.placement.type !== 'onLine') return null
+		return { w: element.offsetWidth, h: element.offsetHeight }
+	}
+
 	/** The editor of the open shape, for the toolbar. */
 	get current(): Editor | null {
 		return this.editor

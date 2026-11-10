@@ -285,6 +285,11 @@ export class Scene {
 	 * gateway asks the core, so that the label is drawn where the core hits it.
 	 */
 	private labelPoint: ((connector: Connector) => { x: number; y: number }) | undefined
+	/**
+	 * The size of the open editor of a label, in document units, while a label is open: the line is
+	 * cut behind it (connector-label, design D8). View state, never in the document.
+	 */
+	private labelEdit: { id: string; w: number; h: number } | null = null
 
 	constructor(
 		root: SVGSVGElement,
@@ -367,6 +372,17 @@ export class Scene {
 	/** Gives the scene the way to place the label of a connector on its route. */
 	setLabelPoint(source: (connector: Connector) => { x: number; y: number }): void {
 		this.labelPoint = source
+	}
+
+	/**
+	 * The size of the open editor of the label of `id`, or null when no label is open: the cut of
+	 * its line follows it as the text grows (connector-label, design D8).
+	 */
+	setLabelEdit(edit: { id: string; w: number; h: number } | null): void {
+		const before = this.labelEdit
+		if (before?.id === edit?.id && before?.w === edit?.w && before?.h === edit?.h) return
+		this.labelEdit = edit
+		for (const changed of new Set([before?.id ?? null, edit?.id ?? null])) this.redraw(changed)
 	}
 
 	/** Gives the scene the way to read the rows of the legend. */
@@ -560,7 +576,7 @@ export class Scene {
 		// D12): a route changed by the settle of the core redraws it during a gesture.
 		const line =
 			def?.primitive.type === 'connector'
-				? `${JSON.stringify(s.connector?.points ?? [])},${s.connector?.route ?? ''},${s.connector?.startHead ?? ''},${s.connector?.endHead ?? ''},${s.stroke ?? ''},${s.strokeWidth ?? ''},${s.dash ?? ''},${s.x},${s.y},${s.connector?.labelAt ?? ''}`
+				? `${JSON.stringify(s.connector?.points ?? [])},${s.connector?.route ?? ''},${s.connector?.startHead ?? ''},${s.connector?.endHead ?? ''},${s.stroke ?? ''},${s.strokeWidth ?? ''},${s.dash ?? ''},${s.x},${s.y},${s.connector?.labelAt ?? ''},${this.labelEdit?.id === s.id ? `${this.labelEdit.w}x${this.labelEdit.h}` : ''}`
 				: ''
 		const content = `${line},${styleKey},${picture ?? ''},${s.asset ?? ''},${legend},${s.kind},${s.w},${h},${s.h},${s.text ?? ''},${hidden},${s.avatar?.face ?? ''},${s.avatar?.lead ?? false},${fill ?? ''},${s.textFit === true},${this.shadows},${iconFill ?? ''},${s.font ?? ''},${s.textColor ?? ''},${s.verticalAlign ?? ''},${box},${marker},${s.number ?? ''},${this.language},${angle}`
 		if (entry.content !== content) {
@@ -679,9 +695,12 @@ export class Scene {
 					node.setAttribute('data-points', h.points.map((p) => `${p.x},${p.y}`).join(' '))
 					return node
 				})
-				// The label on the line (connector-label, design D7).
+				// The label on the line and the cut of the line and its heads behind it
+				// (connector-label, design D7): a mask of the group, never a filled rectangle.
 				const cut = this.labelCutOf(s)
-				skin = [path, ...heads, ...this.labelNodes(s, cut, hidden)]
+				const mask = cut ? this.cutMask(s, cut) : undefined
+				if (mask) for (const node of [path, ...heads]) node.setAttribute('mask', `url(#${mask.id})`)
+				skin = [...(mask ? [mask] : []), path, ...heads, ...this.labelNodes(s, cut, hidden)]
 			} else if (person) {
 				const nodes = avatarLayer(person, s.avatar, s.w, h)
 				skin = nodes.filter((n) => n.getAttribute('data-part') !== 'face')
@@ -791,8 +810,8 @@ export class Scene {
 
 	/**
 	 * The field and the cut of the label of a connector, in document units (connector-label, design
-	 * D7): the measured field of its text centred on the point of its fraction; null for a
-	 * connector with no label.
+	 * D7): the measured field of its text centred on the point of its fraction, or the box of the
+	 * open editor while the label is open; null for a connector with no label.
 	 */
 	private labelCutOf(s: Shape): LabelCut | null {
 		const def = this.definitions.get(s.kind)
@@ -800,8 +819,9 @@ export class Scene {
 		const c = s.connector
 		if (!def || !spec || spec.placement.type !== 'onLine' || !c || !this.labelPoint) return null
 		const text = s.text ?? ''
-		let extent: { w: number; h: number } | null = null
-		if (text !== '') {
+		const open = this.labelEdit?.id === s.id ? this.labelEdit : null
+		let extent: { w: number; h: number } | null = open
+		if (!extent && text !== '') {
 			const measured = this.layout.label(spec, text, fontStack(s.font))
 			extent = { w: measured.width, h: measured.height }
 		}
@@ -813,6 +833,28 @@ export class Scene {
 	}
 
 	/**
+	 * The mask that cuts the line and the heads of a connector behind its label: white over the
+	 * route and its heads, black over the field grown by 4 units, in the coordinates of the group.
+	 * It lives in the group, so that an export that copies the group keeps it.
+	 */
+	private cutMask(s: Shape, cut: LabelCut): SVGElement {
+		const rel = (b: { x: number; y: number; w: number; h: number }) => ({
+			x: b.x - s.x,
+			y: b.y - s.y,
+			width: b.w,
+			height: b.h,
+		})
+		const mask = svg('mask', { id: `cut-${s.id}`, maskUnits: 'userSpaceOnUse', ...rel(cut.outer) })
+		mask.setAttribute('data-part', 'cut')
+		mask.setAttribute('data-hole', `${cut.hole.x},${cut.hole.y},${cut.hole.w},${cut.hole.h}`)
+		mask.append(
+			svg('rect', { ...rel(cut.outer), fill: '#fff' }),
+			svg('rect', { ...rel(cut.hole), fill: '#000' }),
+		)
+		return mask
+	}
+
+	/**
 	 * The label of a connector in a `foreignObject` the size of its field, centred on its point,
 	 * horizontal, at the fixed size of its kind, with no fill and no outline; not drawn while it is
 	 * open. The element takes no pointer event: the core hits the field.
@@ -820,7 +862,7 @@ export class Scene {
 	private labelNodes(s: Shape, cut: LabelCut | null, hidden: boolean): SVGElement[] {
 		const spec = textSpecFor(this.definitions.get(s.kind), s)
 		const text = s.text ?? ''
-		if (!spec || !cut || text === '') return []
+		if (!spec || !cut || text === '' || this.labelEdit?.id === s.id) return []
 		const field = cut.field
 		const object = svg('foreignObject', {
 			'data-part': 'label',
@@ -838,9 +880,10 @@ export class Scene {
 		const color = s.textColor ?? spec.color
 		div.setAttribute('data-text-color', color)
 		const face = fontFamily(s.font) === undefined ? '' : `;font-family:${fontStack(s.font)}`
-		// One unit more than the widest line, half on each side, so that a rounding never wraps a
-		// line the measure kept whole.
-		div.style.cssText = `box-sizing:border-box;width:${field.w + 1}px;margin-left:-0.5px;padding:0;font-size:${spec.maxFont}px;color:${color}${face}${hidden ? ';visibility:hidden' : ''}`
+		// Laid out in the maximum width, as the measure did, and shifted so that the widest line
+		// starts at the left edge of the field: the lines break and sit where they were measured.
+		const laid = this.layout.label(spec, text, fontStack(s.font))
+		div.style.cssText = `box-sizing:border-box;width:${laid.max}px;margin-left:${-laid.left}px;padding:0;font-size:${spec.maxFont}px;color:${color}${face}${hidden ? ';visibility:hidden' : ''}`
 		div.innerHTML = this.layout.htmlOf(text)
 		object.append(div)
 		return [object]
