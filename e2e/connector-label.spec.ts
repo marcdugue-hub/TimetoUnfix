@@ -4,19 +4,23 @@ import {
 	click,
 	connector,
 	connectorIds,
+	copyShortcut,
 	drag,
 	drawFrom,
+	duplicateShortcut,
 	editingId,
 	lettersOf,
 	moveTo,
 	openEditor,
 	type Pt,
+	pasteShortcut,
 	press,
 	type Rect,
 	readCamera,
 	readHistory,
 	readRoute,
 	readShape,
+	readShapes,
 	rect,
 	redo,
 	release,
@@ -26,6 +30,7 @@ import {
 	textBoxOf,
 	toScreen,
 	undo,
+	watchClipboard,
 } from './helpers'
 
 /**
@@ -881,5 +886,92 @@ test.describe('The label of a connector has a short formatting toolbar', () => {
 		}
 		expect(Math.abs((sizes[0]?.w ?? 0) - (sizes[1]?.w ?? -1))).toBeLessThan(1)
 		expect(Math.abs((sizes[0]?.h ?? 0) - (sizes[1]?.h ?? -1))).toBeLessThan(1)
+	})
+})
+
+/** A straight connector `k` with two free ends at (100, 100) and (300, 100), its label in Red at 0.25. */
+function redLabel(): Document {
+	const k = labelled(
+		connector('k', { x: 100, y: 100 }, { x: 300, y: 100 }, 'straight'),
+		'::center:: Yes',
+		0.25,
+	)
+	return free([{ ...k, textColor: '#bf3a39' }])
+}
+
+/** The connectors of the page other than `except`. */
+async function otherConnectors(page: Page, except: string[]): Promise<ConnectorShape[]> {
+	return (await readShapes(page)).filter(
+		(s) => s.kind === 'connector' && !except.includes(s.id),
+	) as ConnectorShape[]
+}
+
+test.describe('The label of a connector is copied with it', () => {
+	test('Copy and paste keep the label of a connector', async ({ page }) => {
+		await seed(page, redLabel())
+		await click(page, { x: 250, y: 100 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		const first = await readShape(page, 'k')
+		await watchClipboard(page)
+		await copyShortcut(page)
+		const at = await toScreen(page, { x: 500, y: 400 })
+		await page.mouse.move(at.x, at.y)
+		await pasteShortcut(page)
+		const [pasted] = await otherConnectors(page, ['k'])
+		expect(pasted).toBeDefined()
+		if (!pasted) return
+		expect(letters(pasted.text)).toBe('Yes')
+		expect(pasted.textColor).toBe('#bf3a39')
+		expect(await fractionOf(page, pasted.id)).toBe(0.25)
+		await expect(page.getByTestId(`text-${pasted.id}`)).toHaveAttribute(
+			'data-text-color',
+			'#bf3a39',
+		)
+		const route = await readRoute(page, pasted.id)
+		const [a, b] = [route[0], route[route.length - 1]]
+		if (!a || !b) throw new Error('no route')
+		expectCentredOn(await fieldOf(page, pasted.id), {
+			x: a.x + 0.25 * (b.x - a.x),
+			y: a.y + 0.25 * (b.y - a.y),
+		})
+		expect(await readShape(page, 'k')).toEqual(first)
+	})
+
+	test('Duplicate keeps the label of a connector', async ({ page }) => {
+		await seed(page, redLabel())
+		await click(page, { x: 250, y: 100 })
+		expect(await selectedIds(page)).toEqual(['k'])
+		await duplicateShortcut(page)
+		const [copy] = await otherConnectors(page, ['k'])
+		expect(copy).toBeDefined()
+		if (!copy) return
+		expect(letters(copy.text)).toBe('Yes')
+		expect(await fractionOf(page, copy.id)).toBe(0.25)
+		expectCentredOn(await fieldOf(page, copy.id), { x: 174, y: 124 })
+	})
+
+	test('A duplicate of joined elements keeps the label on the new connector', async ({ page }) => {
+		await seed(page, joined('::center:: Yes', 0.25))
+		await page.keyboard.press('ControlOrMeta+a')
+		expect((await selectedIds(page)).sort()).toEqual(['A', 'B', 'k'])
+		await duplicateShortcut(page)
+		const [copy] = await otherConnectors(page, ['k'])
+		expect(copy).toBeDefined()
+		if (!copy) return
+		const ids = (await readShapes(page))
+			.map((x) => x.id)
+			.filter((id) => !['A', 'B', 'k'].includes(id))
+		expect([copy.connector.from.shape, copy.connector.to.shape].sort()).toEqual(
+			ids.filter((id) => id !== copy.id).sort(),
+		)
+		expect(letters(copy.text)).toBe('Yes')
+		expect(await fractionOf(page, copy.id)).toBe(0.25)
+		const route = await readRoute(page, copy.id)
+		const [a, b] = [route[0], route[route.length - 1]]
+		if (!a || !b) throw new Error('no route')
+		expectCentredOn(await fieldOf(page, copy.id), {
+			x: a.x + 0.25 * (b.x - a.x),
+			y: a.y + 0.25 * (b.y - a.y),
+		})
 	})
 })

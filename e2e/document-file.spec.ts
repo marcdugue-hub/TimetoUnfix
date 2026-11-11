@@ -3553,3 +3553,154 @@ test.describe('A connector travels in the file', () => {
 		expect(saved.connector).not.toHaveProperty('endHead')
 	})
 })
+
+test.describe('The label of a connector travels in the file', () => {
+	type Label = {
+		text?: string
+		textColor?: string
+		connector: { labelAt?: number; points: [number, number][] }
+	}
+	const labelOf = async (page: Page, id: string) => (await shapeOf(page, id)) as unknown as Label
+	const fileShapes = (doc: unknown) =>
+		(doc as { pages: { shapes: (Record<string, unknown> & { id: string })[] }[] }).pages[0]
+			?.shapes ?? []
+	/** Two rectangles joined by `k`, its label "Yes" in Red at 0.25 unless told otherwise. */
+	const labelled = (labelAt: number | null = 0.25, color: string | null = '#bf3a39') => {
+		const k = joint('k', { shape: 'A', anchor: 'right' }, { shape: 'B', anchor: 'left' })
+		return {
+			shapes: [
+				box160('A', 100, 100),
+				box160('B', 400, 300),
+				{
+					...k,
+					text: '::center:: Yes',
+					...(color ? { textColor: color } : {}),
+					connector: { ...k.connector, ...(labelAt === null ? {} : { labelAt }) },
+				},
+			],
+			settings: { nonOverlap: false, guides: false },
+		} as Document
+	}
+	/** The field of the drawn label of `id`, its centre in document units. */
+	const fieldCentre = async (page: Page, id: string) => {
+		const box = await page.locator(`[data-shape-id="${id}"] [data-part="label"]`).boundingBox()
+		const board = await page.getByTestId('board').boundingBox()
+		const camera = await page.evaluate(() => window.__e2e?.readCamera())
+		if (!box || !board || !camera) throw new Error('no label drawn')
+		return {
+			x: (box.x + box.width / 2 - board.x) / camera.zoom + camera.x,
+			y: (box.y + box.height / 2 - board.y) / camera.zoom + camera.y,
+		}
+	}
+	/** The point at the fraction `t` of the length of a polyline. */
+	const along = (points: [number, number][], t: number) => {
+		const lengths = points.slice(1).map((p, i) => {
+			const q = points[i] ?? p
+			return Math.hypot(p[0] - q[0], p[1] - q[1])
+		})
+		let target = t * lengths.reduce((a, b) => a + b, 0)
+		for (const [i, length] of lengths.entries()) {
+			const [a, b] = [points[i], points[i + 1]]
+			if (!a || !b) break
+			if (target <= length) {
+				const u = length === 0 ? 0 : target / length
+				return { x: a[0] + u * (b[0] - a[0]), y: a[1] + u * (b[1] - a[1]) }
+			}
+			target -= length
+		}
+		const last = points[points.length - 1] ?? [0, 0]
+		return { x: last[0], y: last[1] }
+	}
+
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	test('A label survives a save and an open', async ({ page }) => {
+		await seed(page, labelled())
+		const saved = await saveOf(page)
+		const opened = await openOf(page, saved.bytes, saved.name)
+		const k = await labelOf(opened, 'k')
+		expect(k.text).toBe('::center:: Yes')
+		expect(k.textColor).toBe('#bf3a39')
+		expect(k.connector.labelAt).toBe(0.25)
+		await expect(opened.getByTestId('text-k')).toHaveAttribute('data-text-color', '#bf3a39')
+		const at = await fieldCentre(opened, 'k')
+		const want = along(k.connector.points, 0.25)
+		expect(Math.abs(at.x - want.x)).toBeLessThanOrEqual(0.5)
+		expect(Math.abs(at.y - want.y)).toBeLessThanOrEqual(0.5)
+		expect(
+			await opened.locator('[data-shape-id="k"] [data-part="line"]').getAttribute('mask'),
+		).not.toBeNull()
+	})
+
+	test('A label is written with its text and its fraction', async ({ page }) => {
+		await seed(page, labelled())
+		const k = fileShapes(ttufxRead((await saveOf(page)).bytes).document).find(
+			(s) => s.id === 'k',
+		) as unknown as Label
+		expect(k.text?.replace(/^::center::\s*/, '')).toBe('Yes')
+		expect(k.textColor).toBe('#bf3a39')
+		expect(k.connector.labelAt).toBe(0.25)
+	})
+
+	test('A label in the middle writes no fraction', async ({ page }) => {
+		// The time is fixed before the page starts, so that a save is a function of the document.
+		await fresh(page)
+		await seed(page, labelled(null, null))
+		const first = await saveOf(page)
+		const second = await saveOf(page)
+		expect(Buffer.from(first.bytes).equals(Buffer.from(second.bytes))).toBe(true)
+		const k = fileShapes(ttufxRead(first.bytes).document).find(
+			(s) => s.id === 'k',
+		) as unknown as Label
+		expect(k.text).toBe('::center:: Yes')
+		expect('labelAt' in k.connector).toBe(false)
+	})
+
+	test('A connector with no label writes no text', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				box160('A', 100, 100),
+				box160('B', 400, 300),
+				joint('k', { shape: 'A', anchor: 'right' }, { shape: 'B', anchor: 'left' }),
+			],
+		} as Document)
+		const k = fileShapes(ttufxRead((await saveOf(page)).bytes).document).find(
+			(s) => s.id === 'k',
+		) as unknown as Label
+		expect('text' in k).toBe(false)
+		expect('textColor' in k).toBe(false)
+		expect('labelAt' in k.connector).toBe(false)
+	})
+
+	test('A fraction that cannot be read opens in the middle', async ({ page }) => {
+		const half = joint('k', { x: 100, y: 100 }, { x: 300, y: 100 }, 'straight')
+		const seven = joint('m', { x: 100, y: 300 }, { x: 300, y: 300 }, 'straight')
+		const opened = await openOf(
+			page,
+			ttufxOf({
+				document: {
+					shapes: [
+						{
+							...half,
+							text: '::center:: Yes',
+							// A word where a number is expected: the file is written by hand.
+							connector: { ...half.connector, labelAt: 'half' as unknown as number },
+						},
+						{ ...seven, text: '::center:: No', connector: { ...seven.connector, labelAt: 7 } },
+					],
+				},
+			}),
+		)
+		expect(await historyOf(opened)).toMatchObject({ undo: 0, redo: 0 })
+		expect(await opened.title()).toBe('TimeToUnfix')
+		const k = await fieldCentre(opened, 'k')
+		expect(Math.abs(k.x - 200)).toBeLessThanOrEqual(0.5)
+		expect(Math.abs(k.y - 100)).toBeLessThanOrEqual(0.5)
+		const m = await fieldCentre(opened, 'm')
+		expect(Math.abs(m.x - 300)).toBeLessThanOrEqual(0.5)
+		expect(Math.abs(m.y - 300)).toBeLessThanOrEqual(0.5)
+		expect((await labelOf(opened, 'm')).connector.labelAt).toBe(1)
+	})
+})
