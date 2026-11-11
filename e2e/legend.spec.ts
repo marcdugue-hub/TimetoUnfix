@@ -18,6 +18,7 @@ import {
 	drawnOrder,
 	duplicatePage,
 	editingId,
+	frame,
 	freeText,
 	connector as joint,
 	legendButton,
@@ -1056,6 +1057,36 @@ test.describe('The legend does not list the connectors', () => {
 		})
 		await pressLegend(page)
 		const read = await readLegend(page, (await theLegend(page)).id)
+		expect(read.rows.map((r) => r.name)).toEqual(['Value Stream Crew'])
+	})
+})
+
+test.describe('The legend does not list the frames', () => {
+	test('A page of frames gives an empty legend', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				frame({ id: 'F', x: 0, y: 0, name: 'Intro' }),
+				frame({ id: 'G', x: 2000, y: 0, name: 'Detail' }),
+			],
+		})
+		await pressLegend(page)
+		const read = await readLegend(page, (await theLegend(page)).id)
+		expect(read.empty).toBe('No symbol yet')
+		expect(read.rows).toEqual([])
+	})
+
+	test('A frame adds no row beside a symbol', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				frame({ id: 'F', x: 0, y: 0, name: 'Intro' }),
+				bar('C', undefined, 100, 100, 300, 44),
+				{ id: 'L', kind: 'legend', x: 500, y: 100, w: 240, h: 84 },
+			],
+		})
+		await setCamera(page, { x: -200, y: -50, zoom: 0.5 })
+		await armTool(page, 'frame')
+		await click(page, { x: 1800, y: 900 })
+		const read = await readLegend(page, 'L')
 		expect(read.rows.map((r) => r.name)).toEqual(['Value Stream Crew'])
 	})
 })

@@ -205,3 +205,31 @@ fn duplicating_waits_for_the_gesture_and_the_text() {
     duplicate_page(&mut e, "page-0", None);
     assert_eq!(e.document().pages.len(), 3);
 }
+
+/// A frame belongs to its page › Duplicating a page copies its frames (spec `pages` changed by
+/// `frames`).
+#[test]
+fn duplicating_a_page_copies_its_frames() {
+    let mut intro = shape("F", "frame", None, (0.0, 0.0, 1280.0, 720.0));
+    intro.name = Some("Intro".to_owned());
+    let mut detail = shape("G", "frame", None, (2000.0, 0.0, 1280.0, 720.0));
+    detail.name = Some("Detail".to_owned());
+    let bar = shape("C", "crewBar", None, (100.0, 100.0, 300.0, 44.0));
+    let mut e = paged_editor(vec![intro, detail, bar], vec![], 10);
+    duplicate_page(&mut e, "page-0", None);
+    let copies = e.document().shapes.clone();
+    let kinds: Vec<&str> = copies.iter().map(|s| s.kind.as_str()).collect();
+    assert_eq!(kinds, ["frame", "frame", "crewBar"]);
+    let names: Vec<Option<&str>> = copies.iter().map(|s| s.name.as_deref()).collect();
+    assert_eq!(names, [Some("Intro"), Some("Detail"), None]);
+    for c in &copies {
+        assert!(
+            !["F", "G", "C"].contains(&c.id.0.as_str()),
+            "{} is new",
+            c.id.0
+        );
+    }
+    let first = &e.document().pages[0].shapes;
+    let originals: Vec<&str> = first.iter().map(|s| s.id.0.as_str()).collect();
+    assert_eq!(originals, ["F", "G", "C"]);
+}
