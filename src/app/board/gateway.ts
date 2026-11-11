@@ -30,6 +30,7 @@ import init, {
 	connector_label_point,
 	is_marked_copy,
 	link_address,
+	pasted_plain_structure,
 	plain_text,
 	read_clipboard,
 	read_text,
@@ -493,7 +494,13 @@ export class BoardGateway {
 		this.overlay = new TextOverlay(
 			root.parentElement ?? document.body,
 			layout,
-			{ read: read_text, write: write_text, linkAddress: link_address },
+			{
+				read: read_text,
+				write: write_text,
+				linkAddress: link_address,
+				pastedPlain: pasted_plain_structure,
+				isMarkedCopy: is_marked_copy,
+			},
 			(e) => this.forwardWheel(e),
 			(e) => this.openLinkAt(e),
 			() => this.endEdit(),
@@ -1386,7 +1393,13 @@ export class BoardGateway {
 	 * writes with. The page's text modules get them from here and import types only (layering).
 	 */
 	textCodec(): TextCodec {
-		return { read: read_text, write: write_text, linkAddress: link_address }
+		return {
+			read: read_text,
+			write: write_text,
+			linkAddress: link_address,
+			pastedPlain: pasted_plain_structure,
+			isMarkedCopy: is_marked_copy,
+		}
 	}
 
 	/** Reads the properties from the core and gives the title to the host. */
