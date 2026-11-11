@@ -84,6 +84,7 @@ export const en = {
 	'kind.connector': 'Connector',
 	'kind.frame': 'Frame',
 	'frame.defaultName': 'Frame',
+	'frame.nameField': 'Frame name',
 	'kind.legend': 'Legend',
 	'kind.image': 'Image',
 	'kind.card': 'Card',

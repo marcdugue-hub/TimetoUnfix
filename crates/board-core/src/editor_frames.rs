@@ -5,6 +5,10 @@ use board_model::{FrameRatio, Shape, ShapeDef, ShapeId, definition, frame_word};
 
 use super::Editor;
 use crate::geometry::{Poly, Pt, distance_to_outline, point_in_convex, pt};
+use crate::history::{Entry, Op};
+
+/// The longest name of a frame, in characters (as the name of a page).
+const MAX_FRAME_NAME: usize = 80;
 
 /// The gap between the top edge of a frame and the bottom of its drawn name, in screen pixels.
 const NAME_GAP: f64 = 4.0;
@@ -143,5 +147,34 @@ impl Editor {
                 fit(s);
             }
         }
+    }
+
+    /// Renames a frame (design D7): the name trimmed and cut at 80 characters, an empty result
+    /// keeping the former name; one `Op::Modify` when it changes, nothing otherwise. The field of the
+    /// name closes, the frame stays selected.
+    pub(super) fn rename_frame(&mut self, id: &str, raw: &str) {
+        let id = ShapeId::new(id);
+        if self.editing.as_ref() == Some(&id) {
+            self.editing = None;
+        }
+        let Some(before) = self.doc.find(&id).cloned() else {
+            return;
+        };
+        if !definition(&before.kind).is_some_and(|d| d.frame.is_some()) {
+            return;
+        }
+        let name: String = raw.trim().chars().take(MAX_FRAME_NAME).collect();
+        if name.is_empty() || before.name.as_deref() == Some(name.as_str()) {
+            return;
+        }
+        let mut after = before.clone();
+        after.name = Some(name);
+        if let Some(slot) = self.doc.find_mut(&id) {
+            *slot = after.clone();
+        }
+        self.history.record(Entry {
+            ops: vec![Op::Modify { before, after }],
+        });
+        self.dirty.insert(id);
     }
 }

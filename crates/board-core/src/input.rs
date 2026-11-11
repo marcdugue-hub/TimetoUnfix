@@ -483,8 +483,7 @@ pub enum Input {
         t: f64,
     },
     /// The new name of a frame (spec `frames`, design D7): trimmed, cut at 80 characters, an empty
-    /// result keeping the former name; one undo step when it changes. Stub (frames, task 11.1):
-    /// ignored.
+    /// result keeping the former name; one undo step when it changes. It also closes the field.
     #[serde(rename_all = "camelCase")]
     RenameFrame { id: String, name: String, t: f64 },
     /// The frame ratio of the document, `"16:9"` or `"4:3"` (spec `frames`, design D11): a setting

@@ -1581,6 +1581,11 @@ export class Scene {
 		return out
 	}
 
+	/** The last data of a frame of the page, or undefined for any other shape. */
+	frameOf(id: string): Shape | undefined {
+		return this.frameData.get(id)
+	}
+
 	/** The frames of the page, in paint order. */
 	private framesInOrder(): Shape[] {
 		const ordered = this.frameOrder.filter((id) => this.frameData.has(id))

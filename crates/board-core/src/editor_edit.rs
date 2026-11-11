@@ -99,6 +99,26 @@ impl Editor {
         });
         if double {
             self.last_click = None;
+            // A frame opens its name only when the press is on its drawn name (frames, D4, D7).
+            let is_frame = self
+                .doc
+                .find(&id)
+                .and_then(|s| definition(&s.kind))
+                .is_some_and(|d| d.frame.is_some());
+            if is_frame {
+                let p = self.screen_to_doc(screen);
+                let on_name = self
+                    .doc
+                    .find(&id)
+                    .and_then(|s| self.frame_name_box(s))
+                    .is_some_and(|b| crate::geometry::point_in_convex(p, &b));
+                if on_name {
+                    self.editing = Some(id.clone());
+                    self.selection = vec![id];
+                    self.text_box = None;
+                }
+                return;
+            }
             self.open_for_editing(&id);
         } else {
             self.last_click = Some(Click { id, screen, t });

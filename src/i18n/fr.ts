@@ -86,6 +86,7 @@ export const fr: Record<Key, string> = {
 	'kind.connector': 'Connecteur',
 	'kind.frame': 'Cadre',
 	'frame.defaultName': 'Cadre',
+	'frame.nameField': 'Nom du cadre',
 	'kind.legend': 'Légende',
 	'kind.image': 'Image',
 	'kind.card': 'Carte',

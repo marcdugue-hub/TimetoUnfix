@@ -39,6 +39,11 @@ import init, {
 	write_text,
 } from '../../core-pkg/board'
 import type { HostAdapter, HostCommand, HostFile, HostImage, SaveMode } from '../../host'
+import type { FrameNameSession } from '../frames/FrameNameField'
+
+/** The height of the name field of a frame, in pixels (its CSS). */
+const FRAME_FIELD_HEIGHT = 20
+
 import { readImageFiles } from '../../host/read-images'
 import { DEFAULT_LANGUAGE, isLanguage, type Language } from '../../i18n'
 import type { Card, Deck } from '../cards/catalog'
@@ -323,6 +328,8 @@ export interface UiState {
 	connectorStyle: ConnectorStyleSession | null
 	/** The text being edited, while a shape is open for editing. */
 	editing: EditSession | null
+	/** The name of a frame open for renaming, and where its field goes (spec `frames`, D7). */
+	frameName: FrameNameSession | null
 	nonOverlap: boolean
 	/** The member resize rule, independent of `nonOverlap`. */
 	memberNonOverlap: boolean
@@ -1167,7 +1174,16 @@ export class BoardGateway {
 	 * the core stores them and closes the mode.
 	 */
 	endEdit(): void {
-		if (this.editing() === null) return
+		const editing = this.editing()
+		if (editing === null) return
+		// The name of a frame is applied as a blur of its field would (frames, design D7).
+		if (this.scene.frameOf(editing)) {
+			const read = this.frameNameReader
+			this.frameNameReader = null
+			if (read) this.finishFrameName(editing, read())
+			else this.finishFrameName(editing, null)
+			return
+		}
 		const { text, minHeight } = this.overlay.commit()
 		this.send({ type: 'commitText', text, minHeight, t: performance.now() })
 	}
@@ -1775,6 +1791,48 @@ export class BoardGateway {
 		this.publish()
 	}
 
+	private lastFrameName: FrameNameSession | null = null
+	/** Reads the text of the open name field of a frame (frames, design D7). */
+	private frameNameReader: (() => string) | null = null
+
+	setFrameNameReader(read: (() => string) | null): void {
+		this.frameNameReader = read
+	}
+
+	/**
+	 * The frame open for renaming (design D7): the core says which shape is open; a shape of a kind
+	 * with the frame part opens the name field over its drawn name, in client pixels. The same object
+	 * while nothing in it moved.
+	 */
+	private frameNameSession(delta: Delta): FrameNameSession | null {
+		const id = delta.editing
+		const shape = id ? this.scene.frameOf(id) : undefined
+		if (!id || !shape) {
+			this.lastFrameName = null
+			return null
+		}
+		const r = this.root.getBoundingClientRect()
+		const c = delta.camera
+		const left = r.left + (shape.x - c.x) * c.zoom
+		const top = r.top + (shape.y - c.y) * c.zoom - FRAME_FIELD_HEIGHT - 2
+		const name = shape.name ?? ''
+		const last = this.lastFrameName
+		if (last && last.id === id && last.name === name && last.left === left && last.top === top)
+			return last
+		this.lastFrameName = { id, name, left, top }
+		return this.lastFrameName
+	}
+
+	/**
+	 * The name field of a frame closed (design D7): Enter or a blur rename it, one undo step when
+	 * the name changes; Escape closes the field with nothing applied.
+	 */
+	finishFrameName(id: string, value: string | null): void {
+		if (value === null)
+			this.send({ type: 'commitText', text: '', minHeight: 0, t: performance.now() })
+		else this.send({ type: 'renameFrame', id, name: value, t: performance.now() })
+	}
+
 	private lastSession: EditSession | null = null
 
 	/** The session of the open text, the same object while nothing in it moved. */
@@ -2372,6 +2430,7 @@ export class BoardGateway {
 			shapeStyle: this.shapeStyleSession(delta),
 			connectorStyle: this.connectorStyleSession(delta),
 			editing: this.session(delta),
+			frameName: this.frameNameSession(delta),
 			nonOverlap: delta.nonOverlap,
 			memberNonOverlap: delta.memberNonOverlap,
 			scaleMembers: delta.scaleMembers,

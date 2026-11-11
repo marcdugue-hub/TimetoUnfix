@@ -37,6 +37,7 @@ import { CardsDialog } from './cards/CardsDialog'
 import { exposeE2E, isE2E, isStarterRequested } from './e2e-hook'
 import type { Choices } from './export/choices'
 import { ExportDialog } from './export/ExportDialog'
+import { FrameNameField, type FrameNameSession } from './frames/FrameNameField'
 import { HelpDialog } from './help/HelpDialog'
 import { LaserLayer } from './laser/LaserLayer'
 import type { LaserPointer } from './laser/LaserPointer'
@@ -80,6 +81,10 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	const [imageRefusals, setImageRefusals] = useState<readonly ImageRefusal[]>([])
 	const [blockedWindow, setBlockedWindow] = useState<'document' | 'blank' | null>(null)
 	const [session, setSession] = useState<EditSession | null>(null)
+	const [frameName, setFrameName] = useState<FrameNameSession | null>(null)
+	const registerFrameName = useCallback((read: (() => string) | null) => {
+		gateway.current?.setFrameNameReader(read)
+	}, [])
 	const [avatar, setAvatar] = useState<AvatarSession | null>(null)
 	const [base, setBase] = useState<BaseSession | null>(null)
 	const [starToolbar, setStarToolbar] = useState<StarSession | null>(null)
@@ -326,6 +331,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				setImageRefusals(s.imageRefusals)
 				setBlockedWindow(s.blockedWindow)
 				setSession(s.editing)
+				setFrameName(s.frameName)
 				setAvatar(s.avatar)
 				setBase(s.base)
 				setStarToolbar(s.star)
@@ -636,6 +642,15 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				onClose={closeHelp}
 				onOpenLink={(url) => host.openExternal(url)}
 			/>
+			{frameName && (
+				<FrameNameField
+					key={frameName.id}
+					session={frameName}
+					label={t('frame.nameField')}
+					onDone={(value) => gateway.current?.finishFrameName(frameName.id, value)}
+					register={registerFrameName}
+				/>
+			)}
 			{exportInfo && (
 				<ExportDialog
 					open={exportOpen}
