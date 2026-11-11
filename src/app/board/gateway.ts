@@ -31,6 +31,7 @@ import init, {
 	is_marked_copy,
 	link_address,
 	pasted_plain_structure,
+	pasted_rich,
 	plain_text,
 	read_clipboard,
 	read_text,
@@ -57,6 +58,7 @@ import { starterFrame } from '../starter'
 import { loadFonts } from '../text/fonts'
 import { type TextCodec, TextLayout } from '../text/layout'
 import { TextOverlay } from '../text/overlay'
+import { pastedStructure } from '../text/paste'
 import { textSpecFor } from '../text/spec'
 import { effectiveVerticalAlign } from '../text/valign'
 import { badgeNumber } from './badge'
@@ -992,14 +994,18 @@ export class BoardGateway {
 	}
 
 	/**
-	 * Pastes a plain text that this application did not copy as one free Text where the pointer
-	 * last was over the board (spec `clipboard`, "Pasting what this application did not copy"): the
-	 * core gives the canonical paragraphs, cut at its limit, and the page measures the height they
-	 * need at the width of the kind. A blank text pastes nothing. A text that was cut says so in
-	 * the alert, which any other successful paste or import takes away.
+	 * Pastes a text that this application did not copy as one free Text where the pointer last was
+	 * over the board (spec `clipboard`, "Pasting what this application did not copy"): the source
+	 * is chosen once for both paste paths (`pastedStructure`, paste-markdown design D1), the HTML
+	 * converted by the page or the plain text read by the core; the core gives the canonical
+	 * paragraphs, cut at its limit, and the page measures the height they need at the width of the
+	 * kind. A blank text pastes nothing. A text that was cut says so in the alert, which any other
+	 * successful paste or import takes away.
 	 */
-	pasteForeignText(text: string): void {
-		const pasted = plain_text(text)
+	pasteForeignText(text: string, html: string): void {
+		const structure = pastedStructure(text, html, { pastedPlain: pasted_plain_structure })
+		if (!structure) return
+		const pasted = structure.html ? pasted_rich(structure.text) : plain_text(text)
 		if (!pasted) return
 		const minHeight = this.scene.neededHeightFor('text', pasted.text) ?? 0
 		this.refusals = []
@@ -2561,7 +2567,7 @@ export class BoardGateway {
 					void this.pastePictures(plan.files)
 					break
 				case 'text':
-					this.pasteForeignText(plan.text)
+					this.pasteForeignText(plan.text, plan.html)
 					break
 				case 'none':
 					break
