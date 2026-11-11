@@ -39,6 +39,13 @@ fn underline(text: &str) -> Run {
     }
 }
 
+fn strike(text: &str) -> Run {
+    Run {
+        strike: true,
+        ..run(text)
+    }
+}
+
 fn link(text: &str, url: &str) -> Run {
     Run {
         link: Some(url.to_owned()),
@@ -547,7 +554,7 @@ impl Rng {
 
 const ATOMS: &[&str] = &[
     "a", "b", " ", "  ", "é", "😀", "*", "**", "***", "+", "++", "[", "]", "(", ")", "\\", "#",
-    "-", ":", "::", "!", "<b>", "\"", "0", ".",
+    "-", ":", "::", "!", "<b>", "\"", "0", ".", "~", "~~", "\\~",
 ];
 
 fn random_text(rng: &mut Rng) -> String {
@@ -583,6 +590,7 @@ fn random_structure(rng: &mut Rng) -> RichText {
                     bold: rng.below(3) == 0,
                     italic: rng.below(3) == 0,
                     underline: rng.below(3) == 0,
+                    strike: rng.below(3) == 0,
                     link: (rng.below(3) == 0).then(|| rng.pick(URLS).to_owned()),
                 })
                 .collect(),
@@ -624,6 +632,9 @@ const SOURCE_PIECES: &[&str] = &[
     "https://a.org",
     "javascript:",
     "😀",
+    "~",
+    "~~",
+    "\\~",
 ];
 
 fn random_source(rng: &mut Rng) -> String {
@@ -865,4 +876,133 @@ fn every_format_character_reads_back_as_typed() {
     let (read_back, cut) = pasted(&input);
     assert!(!cut);
     assert_eq!(read_back, lines);
+}
+
+// ---------------------------------------------------------------- strikethrough (text-marks)
+
+/// Text is stored as one string in a Markdown-inspired format.
+#[test]
+fn strikethrough_is_written() {
+    assert_eq!(
+        write(&text(vec![para(vec![
+            run("un "),
+            strike("deux"),
+            run(" trois")
+        ])])),
+        "un ~~deux~~ trois"
+    );
+}
+
+/// Text is stored as one string in a Markdown-inspired format.
+#[test]
+fn strikethrough_takes_its_place_in_the_fixed_order() {
+    let all = Run {
+        bold: true,
+        italic: true,
+        underline: true,
+        strike: true,
+        ..run("mot")
+    };
+    assert_eq!(
+        write(&text(vec![para(vec![all.clone()])])),
+        "++~~***mot***~~++"
+    );
+    let linked = Run {
+        link: Some("https://a.org".to_owned()),
+        ..all
+    };
+    assert_eq!(
+        write(&text(vec![para(vec![linked])])),
+        "[++~~***mot***~~++](https://a.org)"
+    );
+}
+
+/// Text is stored as one string in a Markdown-inspired format.
+#[test]
+fn the_reader_reads_strikethrough() {
+    assert_eq!(
+        read("a ~~b~~ c"),
+        text(vec![para(vec![run("a "), strike("b"), run(" c")])])
+    );
+    let struck_bold = Run {
+        bold: true,
+        ..strike("b")
+    };
+    assert_eq!(read("~~**b**~~"), text(vec![para(vec![struck_bold])]));
+}
+
+/// Text is stored as one string in a Markdown-inspired format.
+#[test]
+fn tildes_typed_as_text_are_kept_as_text() {
+    let t = text(vec![para(vec![run("~~a~~ ~b \\~")])]);
+    let written = write(&t);
+    assert_eq!(written, "\\~\\~a\\~\\~ \\~b \\\\\\~");
+    assert_eq!(read(&written), t);
+}
+
+/// Text is stored as one string in a Markdown-inspired format.
+#[test]
+fn a_malformed_strikethrough_is_read_as_its_characters() {
+    let s = "~~~~ ~~ouvert ~ seul [a](https://unfix.com";
+    assert_eq!(read(s), text(vec![para(vec![run(s)])]));
+}
+
+/// Text is stored as one string in a Markdown-inspired format.
+#[test]
+fn every_mark_survives_a_save_and_an_open() {
+    let s = "~~a~~ [b](https://unfix.com) [++~~***c***~~++](mailto:team@unfix.com)";
+    assert_eq!(canonical(s), s);
+    let c = Run {
+        bold: true,
+        italic: true,
+        underline: true,
+        strike: true,
+        link: Some("mailto:team@unfix.com".to_owned()),
+        ..run("c")
+    };
+    assert_eq!(
+        read(s),
+        text(vec![para(vec![
+            strike("a"),
+            run(" "),
+            link("b", "https://unfix.com"),
+            run(" "),
+            c,
+        ])])
+    );
+}
+
+/// Links.
+#[test]
+fn the_text_of_a_link_keeps_its_marks() {
+    let s = "[**un** ~~deux~~](https://unfix.com)";
+    let url = Some("https://unfix.com".to_owned());
+    assert_eq!(
+        read(s),
+        text(vec![para(vec![
+            Run {
+                bold: true,
+                link: url.clone(),
+                ..run("un")
+            },
+            link(" ", "https://unfix.com"),
+            Run {
+                strike: true,
+                link: url,
+                ..run("deux")
+            },
+        ])])
+    );
+    assert_eq!(canonical(s), s);
+}
+
+/// Links.
+#[test]
+fn only_http_https_and_mailto_links_are_kept() {
+    assert_eq!(
+        canonical(
+            "[a](http://unfix.com) [b](mailto:team@unfix.com) [c](ftp://unfix.com) [d](file:///etc/hosts) [e](data:text/html,x)"
+        ),
+        "[a](http://unfix.com) [b](mailto:team@unfix.com) c d e"
+    );
 }

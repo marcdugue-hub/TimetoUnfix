@@ -55,6 +55,9 @@ pub struct Run {
     pub bold: bool,
     pub italic: bool,
     pub underline: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub strike: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub link: Option<String>,
@@ -393,6 +396,7 @@ fn flatten(nodes: &[Node], marks: &Marks, out: &mut Vec<Run>) {
                 bold: marks.bold,
                 italic: marks.italic,
                 underline: marks.underline,
+                strike: false,
                 link: marks.link.clone(),
             }),
             Node::Span {
