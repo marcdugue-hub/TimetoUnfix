@@ -783,14 +783,15 @@ mod tests {
 
     #[test]
     fn a_pasted_text_becomes_canonical_paragraphs() {
+        // A plain text with no construct of Markdown (paste-markdown): `#` inside the line.
         assert_eq!(
-            plain_text("Un\r\n# Deux\n"),
-            Some(("Un\n\\# Deux".to_owned(), false))
+            pasted_plain("Un\r\na # Deux\n"),
+            Some(("Un\na # Deux".to_owned(), false))
         );
-        assert_eq!(plain_text("  \n "), None);
-        assert_eq!(plain_text(""), None);
+        assert_eq!(pasted_plain("  \n "), None);
+        assert_eq!(pasted_plain(""), None);
         let long = "a".repeat(10_001);
-        let (text, cut) = plain_text(&long).expect("a text");
+        let (text, cut) = pasted_plain(&long).expect("a text");
         assert!(cut);
         assert_eq!(text.chars().count(), 10_000);
     }
