@@ -21,6 +21,7 @@ import {
 	exportShortcut,
 	exportSize,
 	formatOption,
+	frame,
 	freeText,
 	gridToggleOfExport,
 	type HeadWord,
@@ -102,6 +103,20 @@ test.describe('The Export button opens the Export dialog', () => {
 		await exportShortcut(page)
 		await expect(exportDialog(page)).toHaveCount(0)
 		await exportButton(page).click({ force: true })
+		await expect(exportDialog(page)).toHaveCount(0)
+	})
+
+	test('A page of frames only disables the button', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				frame({ id: 'F1', x: 0, y: 0, name: 'Intro' }),
+				frame({ id: 'F2', x: 2000, y: 0, name: 'Detail' }),
+			],
+		})
+		await expect(exportButton(page)).toBeDisabled()
+		await exportButton(page).hover()
+		await expect(page.getByRole('tooltip')).toHaveText('Nothing to export')
+		await exportShortcut(page)
 		await expect(exportDialog(page)).toHaveCount(0)
 	})
 
