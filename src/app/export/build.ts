@@ -22,6 +22,10 @@ import { assembleSvg, richTextCss } from './svg'
  */
 export interface ExportSource {
 	parts: readonly ExportPart[]
+	/** The box of a scope that sets its own (a frame, design D12 of `frames`); else the parts'. */
+	box?: Rect
+	/** The rectangle the shapes are clipped to (a frame). */
+	clip?: Rect
 	shadowFilter: SVGElement | undefined
 	assets: AssetLookup
 	/** The blob URL of the picture of an asset, which a PNG draws pictures from (design D4). */
@@ -64,6 +68,8 @@ export type SnapshotLayer = SnapshotRun | { type: 'picture'; url: string; rect: 
  */
 export interface ExportSnapshot {
 	box: Rect
+	/** The rectangle the shapes are clipped to: the frame of a Frame export (`frames`). */
+	clip?: Rect
 	shadowFilter: SVGElement | undefined
 	layers: SnapshotLayer[]
 }
@@ -87,11 +93,17 @@ function runOf(
  * when there is nothing to export (design D1). The bytes are built later by `buildFromSnapshot`.
  */
 export function snapshotExport(source: ExportSource, format: ExportFormat): ExportSnapshot | null {
-	const box = exportBox(source.parts)
+	const box = source.parts.length === 0 ? null : (source.box ?? exportBox(source.parts))
 	if (!box) return null
 	const { assets } = source
+	const clip = source.clip ? { clip: source.clip } : {}
 	if (format === 'svg') {
-		return { box, shadowFilter: source.shadowFilter, layers: [runOf(source.parts, assets, {})] }
+		return {
+			box,
+			...clip,
+			shadowFilter: source.shadowFilter,
+			layers: [runOf(source.parts, assets, {})],
+		}
 	}
 	// The same drawing as layers in paint order (design D4 of `export`): a run of shapes is the SVG
 	// file it would be, with its texts as SVG text so that the canvas stays readable, and a picture
@@ -134,7 +146,7 @@ export function snapshotExport(source: ExportSource, format: ExportFormat): Expo
 		}
 	}
 	flush()
-	return { box, shadowFilter: source.shadowFilter, layers }
+	return { box, ...clip, shadowFilter: source.shadowFilter, layers }
 }
 
 /** The SVG file of a run as text. */
@@ -143,6 +155,7 @@ async function svgOfRun(
 	box: Rect,
 	shadowFilter: SVGElement | undefined,
 	choices: Pick<Choices, 'background' | 'grid'>,
+	clip?: Rect,
 ): Promise<string> {
 	const families = familiesUsed(run.fontKeys)
 	const css = [await fontFaceCss(families), richTextCss(pageRules())]
@@ -155,6 +168,7 @@ async function svgOfRun(
 		css,
 		defs: defsMarkup(shadowFilter, run.shadow),
 		body: run.groups.map(groupMarkup).join(''),
+		...(clip ? { clip } : {}),
 	})
 }
 
@@ -166,7 +180,9 @@ export async function buildFromSnapshot(
 	const { box, shadowFilter } = snapshot
 	if (choices.format === 'svg') {
 		const run = snapshot.layers[0] as SnapshotRun
-		return new TextEncoder().encode(DECLARATION + (await svgOfRun(run, box, shadowFilter, choices)))
+		return new TextEncoder().encode(
+			DECLARATION + (await svgOfRun(run, box, shadowFilter, choices, snapshot.clip)),
+		)
 	}
 	const size = pixelSize(box, choices.scale)
 	if (checkSize(size) === 'tooLarge') throw new TooLargeError()
@@ -180,7 +196,7 @@ export async function buildFromSnapshot(
 		const drawn = first ? choices : { background: false, grid: false }
 		layers.push({
 			type: 'svg',
-			svg: DECLARATION + (await svgOfRun(layer, box, shadowFilter, drawn)),
+			svg: DECLARATION + (await svgOfRun(layer, box, shadowFilter, drawn, snapshot.clip)),
 		})
 	}
 	return rasterize(layers, box, size)

@@ -16,6 +16,28 @@ import { checkSize, pixelSize, SCALES } from './size'
  */
 export type ExportAnswer = 'written' | 'canceled' | 'failed' | 'tooLarge' | { tooLargePage: string }
 
+/** What an export takes from the board (spec `export`, change `frames`, design D12). */
+export type ExportScope =
+	| { type: 'page' }
+	| { type: 'selection' }
+	| { type: 'frame'; frameId: string }
+
+/** What the dialog reads from the board when it opens. */
+export interface ExportInfo {
+	/** The box of the whole drawing. */
+	box: { w: number; h: number }
+	initial: Choices
+	/** The box of the selection, or null when it holds no shape but frames. */
+	selectionBox: { w: number; h: number } | null
+	/** The frames of the page, in paint order, with their boxes. */
+	frames: { id: string; name: string; box: { w: number; h: number } }[]
+	/** The first selected frame, preselected by the Frame scope. */
+	selectedFrame: string | null
+	/** The scope it opens on: the whole drawing, or a frame from its selection bar. */
+	scope: 'page' | 'frame'
+	frameId: string | null
+}
+
 export interface ExportDialogProps {
 	/** The dialog is open while the page says so (spec `export`). */
 	open: boolean
@@ -24,17 +46,30 @@ export interface ExportDialogProps {
 	initial: Choices
 	/** The size of the box of the export in document units; the dialog shows the PNG size from it. */
 	box: { w: number; h: number }
+	/** The scopes the dialog offers (change `frames`). */
+	info: ExportInfo
 	/**
 	 * Confirm: the page builds the file and gives it to the host. Resolves when the host has
 	 * written it or the user canceled its dialog; the dialog then closes. Rejects never.
 	 */
-	onConfirm: (choices: Choices, started: Choices, allPages: boolean) => Promise<ExportAnswer>
+	onConfirm: (
+		choices: Choices,
+		started: Choices,
+		allPages: boolean,
+		scope: ExportScope,
+	) => Promise<ExportAnswer>
 	/** Called from the dialog's own `close` event, whichever way it was closed. */
 	onClose: () => void
 }
 
 /** The controls of the dialog, in the tab order. */
-const FOCUSABLE = 'input, button'
+const FOCUSABLE = 'input, button, select'
+
+const SCOPES: readonly { scope: 'page' | 'selection' | 'frame'; label: Key }[] = [
+	{ scope: 'page', label: 'export.scopePage' },
+	{ scope: 'selection', label: 'export.scopeSelection' },
+	{ scope: 'frame', label: 'export.scopeFrame' },
+]
 
 const FORMATS: readonly { format: ExportFormat; label: Key }[] = [
 	{ format: 'svg', label: 'export.formatSvg' },
@@ -54,7 +89,15 @@ const sizeText = (template: string, w: number, h: number) =>
  * holds four choices and the two buttons. Changing a choice changes nothing but the dialog; Export
  * is the only write.
  */
-export function ExportDialog({ open, t, initial, box, onConfirm, onClose }: ExportDialogProps) {
+export function ExportDialog({
+	open,
+	t,
+	initial,
+	box,
+	info,
+	onConfirm,
+	onClose,
+}: ExportDialogProps) {
 	const dialog = useRef<HTMLDialogElement>(null)
 	const [choices, setChoices] = useState<Choices>(initial)
 	const [busy, setBusy] = useState(false)
@@ -64,6 +107,9 @@ export function ExportDialog({ open, t, initial, box, onConfirm, onClose }: Expo
 	// The page of an export of all pages that is too large for a PNG at the chosen scale, once the
 	// user pressed Export; cleared by a change of the format, the scale or the checkbox.
 	const [pageTooLarge, setPageTooLarge] = useState<string | null>(null)
+	// The scope and the frame chosen: never recorded (design D12 of `frames`).
+	const [scope, setScope] = useState<'page' | 'selection' | 'frame'>('page')
+	const [frameId, setFrameId] = useState<string | null>(null)
 	const started = useRef<Choices>(initial)
 	const busyRef = useRef(false)
 	busyRef.current = busy
@@ -79,11 +125,13 @@ export function ExportDialog({ open, t, initial, box, onConfirm, onClose }: Expo
 			setAllPages(false)
 			setPageTooLarge(null)
 			setBusy(false)
+			setScope(info.scope)
+			setFrameId(info.frameId)
 			element.showModal()
 		} else if (!open && element.open) {
 			element.close()
 		}
-	}, [open, initial])
+	}, [open, initial, info])
 
 	useEffect(() => {
 		const element = dialog.current
@@ -101,7 +149,22 @@ export function ExportDialog({ open, t, initial, box, onConfirm, onClose }: Expo
 		}
 	}, [onClose])
 
-	const size = pixelSize(box, choices.scale)
+	// The box of the scope gives the size of the PNG (design D12 of `frames`).
+	const chosenFrame = info.frames.find((f) => f.id === frameId) ?? info.frames[0]
+	const scopeBox =
+		scope === 'selection'
+			? (info.selectionBox ?? box)
+			: scope === 'frame' && chosenFrame
+				? chosenFrame.box
+				: box
+	const size = pixelSize(scopeBox, choices.scale)
+	const chooseScope = (next: 'page' | 'selection' | 'frame') => {
+		setPageTooLarge(null)
+		setScope(next)
+		if (next !== 'page') setAllPages(false)
+		if (next === 'frame' && frameId === null)
+			setFrameId(info.selectedFrame ?? info.frames[0]?.id ?? null)
+	}
 	const tooLarge = choices.format === 'png' && checkSize(size) === 'tooLarge'
 
 	const change = (patch: Partial<Choices>) => {
@@ -113,7 +176,13 @@ export function ExportDialog({ open, t, initial, box, onConfirm, onClose }: Expo
 	const confirm = async () => {
 		if (busy || tooLarge || pageTooLarge !== null) return
 		setBusy(true)
-		const answer = await onConfirm(choices, started.current, allPages)
+		const chosen: ExportScope =
+			scope === 'frame' && chosenFrame
+				? { type: 'frame', frameId: chosenFrame.id }
+				: scope === 'selection'
+					? { type: 'selection' }
+					: { type: 'page' }
+		const answer = await onConfirm(choices, started.current, allPages && scope === 'page', chosen)
 		busyRef.current = false
 		setBusy(false)
 		if (typeof answer === 'object') setPageTooLarge(answer.tooLargePage)
@@ -178,6 +247,45 @@ export function ExportDialog({ open, t, initial, box, onConfirm, onClose }: Expo
 				<h2 className="export-heading">{t('export.title')}</h2>
 			</header>
 			<div className="export-body">
+				<fieldset className="export-field" disabled={busy} data-testid="export-scope">
+					<legend className="export-label">{t('export.scope')}</legend>
+					<div className="export-options" role="radiogroup" aria-label={t('export.scope')}>
+						{SCOPES.map(({ scope: value, label }) => (
+							<label key={value} className="export-option">
+								<input
+									type="radio"
+									name="export-scope"
+									value={value}
+									checked={scope === value}
+									disabled={
+										(value === 'selection' && info.selectionBox === null) ||
+										(value === 'frame' && info.frames.length === 0)
+									}
+									data-testid={`export-scope-${value}`}
+									onChange={() => chooseScope(value)}
+								/>
+								{t(label)}
+							</label>
+						))}
+					</div>
+					{scope === 'frame' && chosenFrame && (
+						<label className="export-row">
+							<span className="export-label">{t('export.frameChoice')}</span>
+							<select
+								className="export-select"
+								data-testid="export-frame"
+								value={chosenFrame.id}
+								onChange={(event) => setFrameId(event.target.value)}
+							>
+								{info.frames.map((f) => (
+									<option key={f.id} value={f.id}>
+										{f.name}
+									</option>
+								))}
+							</select>
+						</label>
+					)}
+				</fieldset>
 				<fieldset className="export-field" disabled={busy} data-testid="export-format">
 					<legend className="export-label">{t('export.format')}</legend>
 					<div className="export-options" role="radiogroup" aria-label={t('export.format')}>
@@ -224,7 +332,7 @@ export function ExportDialog({ open, t, initial, box, onConfirm, onClose }: Expo
 						type="checkbox"
 						checked={allPages}
 						data-testid="export-all-pages"
-						disabled={busy}
+						disabled={busy || scope !== 'page'}
 						onChange={(event) => {
 							setPageTooLarge(null)
 							setAllPages(event.target.checked)

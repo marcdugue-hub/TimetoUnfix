@@ -1587,7 +1587,7 @@ export class Scene {
 	}
 
 	/** The frames of the page, in paint order. */
-	private framesInOrder(): Shape[] {
+	framesInOrder(): Shape[] {
 		const ordered = this.frameOrder.filter((id) => this.frameData.has(id))
 		for (const id of this.frameData.keys()) if (!ordered.includes(id)) ordered.push(id)
 		return ordered.map((id) => this.frameData.get(id)).filter((s): s is Shape => !!s)

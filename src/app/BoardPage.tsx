@@ -35,8 +35,7 @@ import { CompositionPalette } from './CompositionPalette'
 import { ConnectorStyleToolbar } from './ConnectorStyleToolbar'
 import { CardsDialog } from './cards/CardsDialog'
 import { exposeE2E, isE2E, isStarterRequested } from './e2e-hook'
-import type { Choices } from './export/choices'
-import { ExportDialog } from './export/ExportDialog'
+import { ExportDialog, type ExportInfo } from './export/ExportDialog'
 import { FrameNameField, type FrameNameSession } from './frames/FrameNameField'
 import { HelpDialog } from './help/HelpDialog'
 import { LaserLayer } from './laser/LaserLayer'
@@ -124,10 +123,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	// gateway reads when it opens (the box and the choices), and the Export key opens it too.
 	const exportButtonRef = useRef<HTMLButtonElement>(null)
 	const [exportOpen, setExportOpen] = useState(false)
-	const [exportInfo, setExportInfo] = useState<{
-		box: { w: number; h: number }
-		initial: Choices
-	} | null>(null)
+	const [exportInfo, setExportInfo] = useState<ExportInfo | null>(null)
 	const [shapeCount, setShapeCount] = useState(0)
 	const [alertName, setAlertName] = useState<string | null>(null)
 	// The context menu of the board (change `stacking-order`, design D8): page state, opened by the
@@ -249,9 +245,10 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 
 	// The Export command: one dialog at a time, only when there is something to export. The gateway
 	// ends an open text edit and reads the box and the choices (spec `export`).
-	const openExport = useCallback(() => {
+	const openExport = useCallback((frameId?: unknown) => {
 		if (modalDialogOpen()) return
-		const info = gateway.current?.exportInfo()
+		// A button passes its event: only a string names the frame to open the dialog on.
+		const info = gateway.current?.exportInfo(typeof frameId === 'string' ? frameId : undefined)
 		if (!info) return
 		setCardsOpen(false)
 		setExportInfo(info)
@@ -657,8 +654,10 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					t={t}
 					initial={exportInfo.initial}
 					box={exportInfo.box}
-					onConfirm={(choices, started, allPages) =>
-						gateway.current?.exportFile(choices, started, allPages) ?? Promise.resolve('failed')
+					info={exportInfo}
+					onConfirm={(choices, started, allPages, scope) =>
+						gateway.current?.exportFile(choices, started, allPages, scope) ??
+						Promise.resolve('failed')
 					}
 					onClose={closeExport}
 				/>

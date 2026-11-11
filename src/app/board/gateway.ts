@@ -39,6 +39,8 @@ import init, {
 	write_text,
 } from '../../core-pkg/board'
 import type { HostAdapter, HostCommand, HostFile, HostImage, SaveMode } from '../../host'
+import type { ExportInfo, ExportScope } from '../export/ExportDialog'
+import { frameBox, frameParts, partsOfIds, type ScopeShape, selectionIds } from '../export/scope'
 import type { FrameNameSession } from '../frames/FrameNameField'
 
 /** The height of the name field of a frame, in pixels (its CSS). */
@@ -1268,12 +1270,53 @@ export class BoardGateway {
 	 * ended before, as for Save. The box is measured on the drawn groups, the choices come from
 	 * the document and, for a document with none, from the grid setting of the moment (design D9).
 	 */
-	exportInfo(): { box: { w: number; h: number }; initial: Choices } | null {
+	exportInfo(frameId?: string): ExportInfo | null {
 		this.endEdit()
-		const box = boxOfParts(this.scene.exportParts())
+		const parts = this.scene.exportParts()
+		const box = boxOfParts(parts)
 		if (!box) return null
 		const recorded = this.board.export_settings()
-		return { box, initial: initialChoices(recorded, this.lastDelta?.grid ?? false) }
+		const frames = this.scene
+			.framesInOrder()
+			.map((f) => ({ id: f.id, name: f.name ?? '', box: frameBox(f) }))
+		const selection = this.lastDelta?.selection.map((o) => o.id) ?? []
+		const selectionBox = boxOfParts(partsOfIds(parts, selectionIds(selection, this.scopeShapes())))
+		const selectedFrame = selection.find((id) => frames.some((f) => f.id === id)) ?? null
+		return {
+			box,
+			initial: initialChoices(recorded, this.lastDelta?.grid ?? false),
+			selectionBox,
+			frames,
+			selectedFrame,
+			scope: frameId !== undefined && frames.some((f) => f.id === frameId) ? 'frame' : 'page',
+			frameId: frameId ?? null,
+		}
+	}
+
+	/** The shapes of the page as the scopes read them (design D12): ids, parents, frames. */
+	private scopeShapes(): ScopeShape[] {
+		return this.board.document().shapes.map((s) => ({
+			id: s.id,
+			parent: s.parent ?? undefined,
+			frame: this.definitions.find((d) => d.key === s.kind)?.frame !== undefined,
+		}))
+	}
+
+	/** What a single file of a scope reads from the board (design D12 of `frames`). */
+	private scopedSource(scope: ExportScope): ExportSource | null {
+		const source = this.exportSource()
+		if (scope.type === 'selection') {
+			const selection = this.lastDelta?.selection.map((o) => o.id) ?? []
+			const ids = selectionIds(selection, this.scopeShapes())
+			return { ...source, parts: partsOfIds(source.parts, ids) }
+		}
+		if (scope.type === 'frame') {
+			const shape = this.scene.framesInOrder().find((f) => f.id === scope.frameId)
+			if (!shape) return null
+			const rect = frameBox(shape)
+			return { ...source, parts: frameParts(source.parts, rect), box: rect, clip: rect }
+		}
+		return source
 	}
 
 	/**
@@ -1283,15 +1326,30 @@ export class BoardGateway {
 	 * file and one of the four values differs from the one the dialog started with; a canceled
 	 * dialog or a failed write leaves the document as it was. Answers what happened.
 	 */
-	async exportFile(choices: Choices, started: Choices, allPages = false): Promise<ExportAnswer> {
-		if (allPages) return this.exportAllPages(choices, started)
+	async exportFile(
+		choices: Choices,
+		started: Choices,
+		allPages = false,
+		scope: ExportScope = { type: 'page' },
+	): Promise<ExportAnswer> {
+		if (allPages && scope.type === 'page') return this.exportAllPages(choices, started)
+		// The file of a frame is named after the document and the frame (design D12).
+		const frameName =
+			scope.type === 'frame'
+				? this.scene.framesInOrder().find((f) => f.id === scope.frameId)?.name
+				: undefined
 		const name = exportFileName(
-			{ title: this.props.title, file: this.fileName ?? undefined },
+			{
+				title: this.props.title,
+				file: this.fileName ?? undefined,
+				...(frameName ? { extra: frameName } : {}),
+			},
 			choices.format,
 		)
 		let saved: { name: string } | null
 		try {
-			const snapshot = snapshotExport(this.exportSource(), choices.format)
+			const source = this.scopedSource(scope)
+			const snapshot = source ? snapshotExport(source, choices.format) : null
 			if (!snapshot) throw new Error('There is nothing to export')
 			const bytes = await buildFromSnapshot(snapshot, choices)
 			saved = await this.host.saveExport({ name, bytes }, choices.format)
