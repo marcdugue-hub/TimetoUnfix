@@ -17,6 +17,9 @@ export type FormattingControl =
  * text, or the short row of the label of a connector, which its kind asks for.
  */
 export function formattingControls(short: boolean): FormattingControl[] {
-	void short
-	throw new Error('not implemented')
+	return short ? [...MARKS, ...ALIGNS] : [...MARKS, ...BLOCKS, 'link', ...ALIGNS]
 }
+
+const MARKS: FormattingControl[] = ['bold', 'italic', 'underline']
+const BLOCKS: FormattingControl[] = ['h1', 'h2', 'h3', 'bullet']
+const ALIGNS: FormattingControl[] = ['left', 'center', 'right']
