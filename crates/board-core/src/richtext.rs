@@ -85,7 +85,7 @@ pub struct RichText {
 const SCHEMES: [&str; 3] = ["http://", "https://", "mailto:"];
 
 /// True for an address a link may hold: an accepted scheme and no space or control character.
-fn valid_link(url: &str) -> bool {
+pub(crate) fn valid_link(url: &str) -> bool {
     let lower = url.to_ascii_lowercase();
     SCHEMES.iter().any(|s| lower.starts_with(s))
         && !url.chars().any(|c| c.is_whitespace() || c.is_control())
