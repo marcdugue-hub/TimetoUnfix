@@ -7,6 +7,10 @@ import {
 	chooseLanguage,
 	click,
 	connector,
+	copiedFragment,
+	copiedText,
+	copyShortcut,
+	duplicateShortcut,
 	editingId,
 	editorFontSize,
 	editorSelection,
@@ -20,15 +24,19 @@ import {
 	openEditor,
 	openFile,
 	openProperties,
+	pasteShortcut,
 	postIt,
 	propertiesDescription,
 	readShape,
+	readShapes,
 	readTtufx,
 	rect,
 	redo,
 	saveFile,
 	seed,
+	toScreen,
 	undo,
+	watchClipboard,
 	words,
 } from './helpers'
 
@@ -559,5 +567,83 @@ test.describe('Strikethrough', () => {
 		await redo(page)
 		await expect.poll(async () => (await readShape(page, 'P')).text).toBe('~~mot~~')
 		await expect(drawn(page).locator('s')).toHaveText('mot')
+	})
+})
+
+// ---------------------------------------------------------------- copy and paste
+
+test.describe('A copy keeps the marks of a text', () => {
+	const MARKED = '~~Plan~~ [unFIX](https://unfix.com)'
+
+	/** The text of `id` draws "Plan" struck through and "unFIX" as an underlined Blue strong link. */
+	async function expectMarksDrawn(page: Page, id: string): Promise<void> {
+		const look = await looks(page, `[data-testid="text-${id}"]`)
+		expect(look.Plan?.struck, id).toBe(true)
+		expect(look.unFIX, id).toEqual({
+			color: BLUE_STRONG,
+			underline: true,
+			struck: false,
+			bold: false,
+			href: 'https://unfix.com',
+		})
+	}
+
+	/** The ids of the document that are not P, in paint order. */
+	const others = async (page: Page) =>
+		(await readShapes(page)).filter((s) => s.id !== 'P').map((s) => s.id)
+
+	test.beforeEach(async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100, 200, 200, MARKED)] })
+	})
+
+	test('A duplicate keeps the marks', async ({ page }) => {
+		await click(page, { x: 200, y: 200 })
+		await duplicateShortcut(page)
+		const [copy] = await others(page)
+		expect(copy).toBeDefined()
+		expect((await readShape(page, copy ?? '')).text).toBe(MARKED)
+		await expectMarksDrawn(page, copy ?? '')
+		expect((await readShape(page, 'P')).text).toBe(MARKED)
+	})
+
+	test('The copy holds the marks', async ({ page }) => {
+		await click(page, { x: 200, y: 200 })
+		await watchClipboard(page)
+		await copyShortcut(page)
+		expect(await copiedText(page)).toContain(JSON.stringify(MARKED).slice(1, -1))
+		expect((await copiedFragment(page))?.shapes[0]?.text).toBe(MARKED)
+	})
+
+	test('A pasted shape keeps the marks', async ({ page }) => {
+		await click(page, { x: 200, y: 200 })
+		await copyShortcut(page)
+		const at = await toScreen(page, { x: 700, y: 500 })
+		await page.mouse.move(at.x, at.y)
+		await pasteShortcut(page)
+		const [pasted] = await others(page)
+		expect(pasted).toBeDefined()
+		expect((await readShape(page, pasted ?? '')).text).toBe(MARKED)
+		await expectMarksDrawn(page, pasted ?? '')
+		expect((await readShape(page, 'P')).text).toBe(MARKED)
+	})
+
+	test('Formatted text copied inside a text keeps its marks', async ({ page }) => {
+		await seed(page, {
+			shapes: [postIt('P', 100, 100, 200, 200, MARKED), postIt('Q', 400, 100, 200, 200)],
+		})
+		await open(page)
+		await selectAll(page)
+		await copyShortcut(page)
+		await page.keyboard.press('Escape')
+		expect(await editingId(page)).toBeNull()
+		await click(page, { x: 500, y: 200 })
+		await page.keyboard.press('Enter')
+		expect(await editingId(page)).toBe('Q')
+		await pasteShortcut(page)
+		await expect(editor(page)).toContainText('unFIX')
+		await page.keyboard.press('Escape')
+		expect(await editingId(page)).toBeNull()
+		expect((await readShape(page, 'Q')).text).toBe(MARKED)
+		expect((await readShape(page, 'P')).text).toBe(MARKED)
 	})
 })

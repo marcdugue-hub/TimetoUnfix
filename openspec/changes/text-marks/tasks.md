@@ -49,8 +49,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 10. Copy and paste (clipboard: "A copy keeps the marks of a text")
 
-- [ ] 10.1 Write the Playwright tests in `e2e/text-marks.spec.ts`: `A copy keeps the marks of a text › A duplicate keeps the marks`, `› The copy holds the marks` (`watchClipboard` of `e2e/helpers/clipboard.ts`), `› A pasted shape keeps the marks`, `› Formatted text copied inside a text keeps its marks` (select all with the accelerator and A in the open post-it, copy, Escape, a new empty post-it opened, paste, Escape). Run `npx playwright test e2e/text-marks.spec.ts --project=chromium -g "copy keeps the marks"`; expected: the shapes carry their text as a string and the editor parses `s` and `a` (design D9), so they pass after group 4 (guards, say which); a failure (the strikethrough lost on a paste inside a text) is fixed in 10.2.
-- [ ] 10.2 Implement whatever 10.1 shows missing (expected: the `parseHTML` rules of the `strike` mark). Verify the command of 10.1 and `npx playwright test e2e/clipboard.spec.ts --project=chromium`.
+- [x] 10.1 Write the Playwright tests in `e2e/text-marks.spec.ts`: `A copy keeps the marks of a text › A duplicate keeps the marks`, `› The copy holds the marks` (`watchClipboard` of `e2e/helpers/clipboard.ts`), `› A pasted shape keeps the marks`, `› Formatted text copied inside a text keeps its marks` (select all with the accelerator and A in the open post-it, copy, Escape, a new empty post-it opened, paste, Escape). Run `npx playwright test e2e/text-marks.spec.ts --project=chromium -g "copy keeps the marks"`; expected: the shapes carry their text as a string and the editor parses `s` and `a` (design D9), so they pass after group 4 (guards, say which); a failure (the strikethrough lost on a paste inside a text) is fixed in 10.2.
+- [x] 10.2 Implement whatever 10.1 shows missing (expected: the `parseHTML` rules of the `strike` mark). Verify the command of 10.1 and `npx playwright test e2e/clipboard.spec.ts --project=chromium`.
 
 ## 11. Whole suites, docs and final checks
 
