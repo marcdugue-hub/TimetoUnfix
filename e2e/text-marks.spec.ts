@@ -6,9 +6,14 @@ import {
 	buildTtufx,
 	chooseLanguage,
 	click,
+	connector,
 	editingId,
+	editorFontSize,
 	editorSelection,
 	editorText,
+	fontSizeOf,
+	freeText,
+	lineStarts,
 	modifier,
 	openEditor,
 	openFile,
@@ -17,8 +22,10 @@ import {
 	propertiesDescription,
 	readShape,
 	readTtufx,
+	rect,
 	saveFile,
 	seed,
+	words,
 } from './helpers'
 
 /**
@@ -307,5 +314,91 @@ test.describe('The description of the document uses the formatting of a text', (
 		await applyProperties(opened)
 		const saved = readTtufx((await saveFile(opened)).bytes)
 		expect(saved.document.description).toBe(description)
+	})
+})
+
+// ---------------------------------------------------------------- the drawing
+
+test.describe('Strikethrough', () => {
+	test('The line through is drawn in the editor and on the board', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100, 200, 200, '~~Alpha~~ beta')] })
+		const board = '[data-testid="text-P"]'
+		const inEditor = '[data-testid="text-editor-input"]'
+		expect(await struckWords(page, board)).toEqual(['Alpha'])
+		const size = await fontSizeOf(page, 'P')
+		const lines = await lineStarts(page, board)
+		await open(page)
+		expect(await struckWords(page, inEditor)).toEqual(['Alpha'])
+		expect(await editorFontSize(page)).toBe(size)
+		expect(await lineStarts(page, inEditor)).toEqual(lines)
+		expect(await leave(page)).toBe('~~Alpha~~ beta')
+		expect(await struckWords(page, board)).toEqual(['Alpha'])
+		expect(await fontSizeOf(page, 'P')).toBe(size)
+		expect(await lineStarts(page, board)).toEqual(lines)
+	})
+
+	test('Strikethrough does not change the fit', async ({ page }) => {
+		const text = words(40)
+		await seed(page, {
+			shapes: [
+				postIt('A', 100, 100, 200, 200, text),
+				postIt('B', 400, 100, 200, 200, `~~${text}~~`),
+			],
+		})
+		expect(await struckWords(page, '[data-testid="text-B"]')).toEqual(text.split(' '))
+		expect(await fontSizeOf(page, 'B')).toBe(await fontSizeOf(page, 'A'))
+		const starts = await lineStarts(page, '[data-testid="text-A"]')
+		expect(starts.length).toBeGreaterThan(1)
+		expect(await lineStarts(page, '[data-testid="text-B"]')).toEqual(starts)
+	})
+
+	test('A free text and a label are struck through', async ({ page }) => {
+		const cases = [
+			{ shape: freeText('T', 100, 100, { text: 'Ops' }), at: { x: 200, y: 110 } },
+			{
+				shape: {
+					id: 'L',
+					kind: 'crewGovernance',
+					x: 300,
+					y: 300,
+					w: 452,
+					h: 44,
+					text: 'Ops',
+				} as never,
+				at: { x: 350, y: 322 },
+			},
+		]
+		for (const { shape, at } of cases) {
+			const id = (shape as { id: string }).id
+			await seed(page, { shapes: [shape] })
+			await click(page, at)
+			await page.keyboard.press('Enter')
+			expect(await editingId(page)).toBe(id)
+			await selectAll(page)
+			await strikeButton(page).click()
+			await page.keyboard.press('Escape')
+			expect(await editingId(page)).toBeNull()
+			expect((await readShape(page, id)).text, id).toBe('~~Ops~~')
+			expect(await struckWords(page, `[data-testid="text-${id}"]`), id).toEqual(['Ops'])
+		}
+	})
+
+	test('The label of a connector draws a strikethrough it holds', async ({ page }) => {
+		const k = {
+			...connector('k', { shape: 'A', anchor: 'right' }, { shape: 'B', anchor: 'left' }),
+			text: '::center:: ~~Yes~~',
+		}
+		await seed(page, {
+			shapes: [rect('A', 100, 100), rect('B', 400, 100), k],
+			settings: { nonOverlap: false, guides: false },
+		} as never)
+		expect(await struckWords(page, '[data-testid="text-k"]')).toEqual(['Yes'])
+		const box = await page.getByTestId('text-k').boundingBox()
+		if (!box) throw new Error('no label drawn')
+		await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2)
+		expect(await editingId(page)).toBe('k')
+		await expect(toolbar(page)).toBeVisible()
+		expect(await struckWords(page, '[data-testid="text-editor-input"]')).toEqual(['Yes'])
+		await expect(strikeButton(page)).toHaveCount(0)
 	})
 })
