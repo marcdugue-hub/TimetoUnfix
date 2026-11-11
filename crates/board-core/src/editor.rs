@@ -456,6 +456,9 @@ impl Editor {
             self.doc.switch_to(index);
             self.settle_legend();
         }
+        // The height of every frame follows the ratio of the document, whatever the file wrote
+        // (frames, design D3): derived data, so the open marks nothing modified.
+        self.settle_frames();
         self.assets = assets;
         self.history.clear();
         self.style_preview = None;
@@ -623,8 +626,7 @@ impl Editor {
             Input::SetGrid { enabled, .. } => self.doc.settings.grid = enabled,
             Input::SetSnap { enabled, .. } => self.doc.settings.snap = enabled,
             Input::SetGuides { enabled, .. } => self.doc.settings.guides = enabled,
-            // Stub (frames, task 9.1).
-            Input::SetFrameRatio { .. } => {}
+            Input::SetFrameRatio { ratio, .. } => self.set_frame_ratio(&ratio),
             Input::SetDocumentProperties {
                 title,
                 author,
@@ -875,6 +877,8 @@ impl Editor {
         // The legend is settled after every call that may have changed the shapes: a gesture, an
         // undo, a redo, an open, a seed (design D4). Derived data, never a history operation.
         self.settle_legend();
+        // The height of every frame follows the frame ratio of the document (frames, design D3).
+        self.settle_frames();
         let reset = std::mem::take(&mut self.reset);
         let dirty = std::mem::take(&mut self.dirty);
         // Computed here, not at the deletion, so that a shape deleted and restored within one

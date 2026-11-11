@@ -483,7 +483,7 @@ pub enum Input {
         t: f64,
     },
     /// The frame ratio of the document, `"16:9"` or `"4:3"` (spec `frames`, design D11): a setting
-    /// like the switches, never an undo step. Stub (frames, task 9.1): ignored.
+    /// like the switches, never an undo step; any other value is ignored.
     #[serde(rename_all = "camelCase")]
     SetFrameRatio { ratio: String, t: f64 },
     /// The page measured the drawn name of a frame: `width` by `height` screen pixels (spec

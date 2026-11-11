@@ -1,7 +1,7 @@
 //! The frame (spec `frames`, change `frames`): its size from the frame ratio of the document and its
 //! default name in the language of the document (design D3, D5 and D6).
 
-use board_model::{Shape, ShapeDef, ShapeId, definition, frame_word};
+use board_model::{FrameRatio, Shape, ShapeDef, ShapeId, definition, frame_word};
 
 use super::Editor;
 use crate::geometry::{Poly, Pt, distance_to_outline, point_in_convex, pt};
@@ -104,6 +104,44 @@ impl Editor {
         match definition(&s.kind).and_then(|d| d.frame) {
             Some(f) => (f.min_width, f.min_width / self.frame_ratio()),
             None => crate::membership::minimum_size(&self.doc, s),
+        }
+    }
+
+    /// The frame ratio of the document (design D11): a setting, never an undo step. A value that
+    /// is not a ratio of the two is ignored.
+    pub(super) fn set_frame_ratio(&mut self, ratio: &str) {
+        self.doc.settings.frame_ratio = match ratio {
+            "16:9" => FrameRatio::Wide,
+            "4:3" => FrameRatio::Standard,
+            _ => return,
+        };
+    }
+
+    /// Gives every frame of every page the height its width and the frame ratio of the document
+    /// give it, its top left corner kept (design D3). Derived data, never a history operation: a
+    /// frame already right is not touched.
+    pub(super) fn settle_frames(&mut self) {
+        let ratio = self.frame_ratio();
+        let fit = |s: &mut Shape| -> bool {
+            if !definition(&s.kind).is_some_and(|d| d.frame.is_some()) {
+                return false;
+            }
+            let h = s.w / ratio;
+            if (s.h - h).abs() <= 1e-9 {
+                return false;
+            }
+            s.h = h;
+            true
+        };
+        for s in &mut self.doc.shapes {
+            if fit(s) {
+                self.dirty.insert(s.id.clone());
+            }
+        }
+        for page in &mut self.doc.pages {
+            for s in &mut page.shapes {
+                fit(s);
+            }
         }
     }
 }
