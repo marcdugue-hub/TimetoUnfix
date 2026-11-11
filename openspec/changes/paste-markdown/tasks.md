@@ -19,8 +19,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 4. Core: code is left raw (clipboard: "A pasted Markdown text is read as formatting")
 
-- [ ] 4.1 Write the failing Rust tests `a_fenced_code_block_is_pasted_raw` (the fence with `**gras**` and `- point` gives `None`; also a fence of `~~~` and a fence indented by three spaces), `a_text_that_is_mostly_code_is_pasted_raw` (`const a = 2 * 3;`, `if (a) {`, `  **b** = a;`, `}` gives `None`; a list nested with four spaces is not code: `- a`, `    - b` gives `Some`). Run `cargo test -p board-core --test markdown -- raw`; expected failure: assertions (`Some` where `None` is expected).
-- [ ] 4.2 Implement design D2 (fence and mostly-code test). Verify `cargo test -p board-core --test markdown`, `npm run lint:rust`.
+- [x] 4.1 Write the failing Rust tests `a_fenced_code_block_is_pasted_raw` (the fence with `**gras**` and `- point` gives `None`; also a fence of `~~~` and a fence indented by three spaces), `a_text_that_is_mostly_code_is_pasted_raw` (`const a = 2 * 3;`, `if (a) {`, `  **b** = a;`, `}` gives `None`; a list nested with four spaces is not code: `- a`, `    - b` gives `Some`). Run `cargo test -p board-core --test markdown -- raw`; expected failure: assertions (`Some` where `None` is expected).
+- [x] 4.2 Implement design D2 (fence and mostly-code test). Verify `cargo test -p board-core --test markdown`, `npm run lint:rust`.
 
 ## 5. Core: the cut on drawn characters and the pasted texts (clipboard: "Pasting what this application did not copy")
 

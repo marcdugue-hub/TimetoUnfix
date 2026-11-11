@@ -13,6 +13,9 @@ pub fn read_markdown(input: &str) -> Option<RichText> {
     let normalized = input.replace("\r\n", "\n").replace('\r', "\n");
     let body = normalized.trim_end_matches('\n');
     let lines: Vec<&str> = body.split('\n').collect();
+    if lines.iter().any(|l| fence(l)) || mostly_code(&lines) {
+        return None;
+    }
     let mut found = false;
     let mut paragraphs: Vec<Paragraph> = Vec::new();
     let mut i = 0;
@@ -33,6 +36,34 @@ pub fn read_markdown(input: &str) -> Option<RichText> {
         i += 1;
     }
     found.then(|| richtext::normalize(RichText { paragraphs }))
+}
+
+// ---------------------------------------------------------------- code
+
+/// A line that opens or closes a fenced code block: three backticks or three tildes after at most
+/// three spaces.
+fn fence(line: &str) -> bool {
+    let rest = line.trim_start_matches(' ');
+    line.len() - rest.len() <= 3 && (rest.starts_with("```") || rest.starts_with("~~~"))
+}
+
+/// True when at least half of the lines that are not blank look like code: they end with `;`,
+/// `{` or `}`, or start with a tab or four spaces and are not a bullet or a numbered line.
+fn mostly_code(lines: &[&str]) -> bool {
+    let filled: Vec<&&str> = lines.iter().filter(|l| !l.trim().is_empty()).collect();
+    let code = filled
+        .iter()
+        .filter(|line| {
+            let end = line.trim_end();
+            let indented = line.starts_with('\t') || line.starts_with("    ");
+            let item = {
+                let rest = line.trim_start_matches([' ', '\t']);
+                ["- ", "* ", "+ "].iter().any(|b| rest.starts_with(b)) || numbered(rest).is_some()
+            };
+            end.ends_with([';', '{', '}']) || (indented && !item)
+        })
+        .count();
+    !filled.is_empty() && code * 2 >= filled.len()
 }
 
 // ---------------------------------------------------------------- tables
