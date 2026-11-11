@@ -18,6 +18,7 @@ import {
 	readRoute,
 	readShape,
 	rect,
+	redo,
 	release,
 	seed,
 	selectedIds,
@@ -693,5 +694,56 @@ test.describe('Dragging the label of a connector slides it along its line', () =
 		expect(box.handles).toEqual([])
 		await expect(page.getByTestId('reset-text-box')).toHaveCount(0)
 		expect((await readShape(page, 'k')).textBox).toBeUndefined()
+	})
+})
+
+test.describe('Editing and sliding the label of a connector are one undo step each', () => {
+	test('Editing the label is one undo step', async ({ page }) => {
+		await seed(page, joined())
+		await dblclick(page, { x: 290, y: 150 })
+		await page.keyboard.type('Yes')
+		await page.keyboard.press('Escape')
+		expect(await editingId(page)).toBeNull()
+		const before = await readHistory(page)
+		await undo(page)
+		expect((await readShape(page, 'k')).text).toBeUndefined()
+		await expect(label(page)).toHaveCount(0)
+		expect(await holeOf(page)).toBeNull()
+		await redo(page)
+		expect(await readHistory(page)).toEqual(before)
+		expect(letters((await readShape(page, 'k')).text)).toBe('Yes')
+		const field = await fieldOf(page)
+		expectCentredOn(field, { x: 330, y: 150 })
+		const hole = await holeOf(page)
+		expect(hole).not.toBeNull()
+		if (hole) expectSameRect(hole, grown(field, 4))
+	})
+
+	test('Sliding the label is one undo step', async ({ page }) => {
+		await seed(page, joined('::center:: Yes'))
+		const before = await readHistory(page)
+		await slideBy(page, { x: 30, y: 0 })
+		expect((await readHistory(page)).undo).toBe(before.undo + 1)
+		await undo(page)
+		expectCentredOn(await fieldOf(page), { x: 330, y: 150 })
+		const k = (await readShape(page, 'k')) as ConnectorShape & { connector: { labelAt?: number } }
+		expect(k.connector.labelAt).toBeUndefined()
+		await redo(page)
+		expectCentredOn(await fieldOf(page), { x: 360, y: 150 })
+		expect(Math.abs((await fractionOf(page)) - 5 / 7)).toBeLessThan(0.001)
+	})
+
+	test('Emptying the label is one undo step', async ({ page }) => {
+		await seed(page, joined('::center:: Yes'))
+		const before = await readHistory(page)
+		await emptyLabel(page)
+		expect((await readHistory(page)).undo).toBe(before.undo + 1)
+		await undo(page)
+		expect(letters((await readShape(page, 'k')).text)).toBe('Yes')
+		const field = await fieldOf(page)
+		expectCentredOn(field, { x: 330, y: 150 })
+		const hole = await holeOf(page)
+		expect(hole).not.toBeNull()
+		if (hole) expectSameRect(hole, grown(field, 4))
 	})
 })

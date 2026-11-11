@@ -65,8 +65,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 12. Undo and redo of the edit and the slide (connectors: "Editing and sliding the label of a connector are one undo step each", "Every change of a connector is one undo step")
 
-- [ ] 12.1 Write the Playwright tests in `e2e/connector-label.spec.ts`: `Editing and sliding the label of a connector are one undo step each › Editing the label is one undo step`, `› Sliding the label is one undo step`, `› Emptying the label is one undo step` (with the Cmd/Ctrl+Z and the redo shortcuts of `undo-redo`). Run `npx playwright test e2e/connector-label.spec.ts --project=chromium -g "one undo step each"`; expected: they pass after groups 5, 6, 8 and 9 (one entry per session and per slide): commit as guards and say so; a failure (the cut not redrawn after an undo, two entries for one slide) is fixed in 12.2.
-- [ ] 12.2 Implement whatever 12.1 shows missing. Verify the command of 12.1 and `npx playwright test e2e/undo-redo.spec.ts --project=chromium`.
+- [x] 12.1 Write the Playwright tests in `e2e/connector-label.spec.ts`: `Editing and sliding the label of a connector are one undo step each › Editing the label is one undo step`, `› Sliding the label is one undo step`, `› Emptying the label is one undo step` (with the Cmd/Ctrl+Z and the redo shortcuts of `undo-redo`). Run `npx playwright test e2e/connector-label.spec.ts --project=chromium -g "one undo step each"`; expected: they pass after groups 5, 6, 8 and 9 (one entry per session and per slide): commit as guards and say so; a failure (the cut not redrawn after an undo, two entries for one slide) is fixed in 12.2.
+- [x] 12.2 Implement whatever 12.1 shows missing. Verify the command of 12.1 and `npx playwright test e2e/undo-redo.spec.ts --project=chromium`.
 
 ## 13. The short toolbar (rich-text: "The label of a connector has a short formatting toolbar")
 
