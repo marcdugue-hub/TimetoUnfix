@@ -98,8 +98,8 @@ describe('Dictionaries', () => {
 	)
 
 	it('holds the name of every defined kind in both languages', () => {
-		// 50 kinds since `connectors-model` (spec `shape-definitions` changed).
-		expect(kinds).toHaveLength(50)
+		// 51 kinds since `frames` (spec `shape-definitions` changed).
+		expect(kinds).toHaveLength(51)
 		for (const def of kinds) {
 			expect(dictionaries.en, def.nameKey).toHaveProperty([def.nameKey])
 			expect(dictionaries.fr, def.nameKey).toHaveProperty([def.nameKey])
@@ -112,9 +112,9 @@ describe('Dictionaries', () => {
 		expect(names.filter((k) => !defined.has(k))).toEqual([])
 	})
 
-	it.each(['en', 'fr'] as const)('gives the 50 kinds 50 different names in %s', (language) => {
+	it.each(['en', 'fr'] as const)('gives the 51 kinds 51 different names in %s', (language) => {
 		const names = kinds.map((d) => nameOf(language, d))
-		expect(new Set(names).size).toBe(50)
+		expect(new Set(names).size).toBe(51)
 		expect(names.filter((n) => !n)).toEqual([])
 	})
 
@@ -314,8 +314,9 @@ describe('Dictionaries', () => {
 				else if (def.family === 'teaming') expect(name, def.key).toMatch(/team|quipe/i)
 				// The free shapes are not unFIX symbols: their names carry no unFIX term (spec
 				// `i18n`, change `shapes-core`).
-				else if (def.family === 'shape' || def.family === 'connector')
-					// The connector is no unFIX symbol either (V9, change `connectors-model`).
+				else if (def.family === 'shape' || def.family === 'connector' || def.family === 'frame')
+					// The connector is no unFIX symbol either (V9, change `connectors-model`), nor
+					// the frame, a presentation aid (change `frames`).
 					for (const t of Object.values(term)) expect(name, def.key).not.toContain(t)
 				else expect(name, def.key).toContain(term[def.family])
 			}
