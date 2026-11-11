@@ -627,6 +627,8 @@ impl Editor {
             Input::SetSnap { enabled, .. } => self.doc.settings.snap = enabled,
             Input::SetGuides { enabled, .. } => self.doc.settings.guides = enabled,
             Input::SetFrameRatio { ratio, .. } => self.set_frame_ratio(&ratio),
+            // Stub (frames, task 11.1).
+            Input::RenameFrame { .. } => {}
             Input::SetDocumentProperties {
                 title,
                 author,

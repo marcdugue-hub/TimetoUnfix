@@ -634,3 +634,98 @@ fn a_frame_pasted_from_a_document_of_the_other_ratio_takes_its_ratio() {
         bx(f)
     );
 }
+
+// ------------------------------------------------------ Double clicking the name renames the frame
+
+fn rename(e: &mut Editor, id: &str, name: &str) {
+    e.handle(board_core::Input::RenameFrame {
+        id: id.to_owned(),
+        name: name.to_owned(),
+        t: 0.0,
+    });
+}
+
+fn name_of(e: &Editor, id: &str) -> Option<String> {
+    get(e, id).name.clone()
+}
+
+/// Double clicking the name renames the frame › A double click on the name opens the field.
+#[test]
+fn a_double_click_on_the_name_opens_the_frame_for_editing() {
+    let mut e = editor(vec![intro()]);
+    measure_name(&mut e, "F", "Intro");
+    click(&mut e, 120.0, 89.0);
+    click(&mut e, 120.0, 89.0);
+    let d = now(&mut e);
+    assert_eq!(
+        d.editing.as_ref().map(|i| i.0.clone()),
+        Some("F".to_owned())
+    );
+    assert_eq!(sel(&e), vec!["F"]);
+}
+
+/// Double clicking the name renames the frame › A double click on the line opens nothing.
+#[test]
+fn a_double_click_on_the_line_opens_nothing() {
+    let mut e = editor(vec![intro()]);
+    measure_name(&mut e, "F", "Intro");
+    click(&mut e, 103.0, 400.0);
+    click(&mut e, 103.0, 400.0);
+    assert_eq!(now(&mut e).editing, None);
+    assert_eq!(sel(&e), vec!["F"]);
+}
+
+/// Double clicking the name renames the frame › Enter applies the name (the field sends the name
+/// trimmed by the core).
+#[test]
+fn rename_frame_applies_a_trimmed_name() {
+    let mut e = editor(vec![intro()]);
+    measure_name(&mut e, "F", "Intro");
+    click(&mut e, 120.0, 89.0);
+    click(&mut e, 120.0, 89.0);
+    rename(&mut e, "F", "  Target  ");
+    assert_eq!(name_of(&e, "F").as_deref(), Some("Target"));
+    assert_eq!(now(&mut e).editing, None);
+    assert_eq!(sel(&e), vec!["F"]);
+}
+
+/// Double clicking the name renames the frame › The name is trimmed and cut at 80 characters.
+#[test]
+fn rename_frame_cuts_the_name_at_80_characters() {
+    let mut e = editor(vec![intro()]);
+    let long: String = "é".repeat(60) + &"a".repeat(40);
+    rename(&mut e, "F", &long);
+    let name = name_of(&e, "F").unwrap_or_default();
+    assert_eq!(name.chars().count(), 80);
+    assert_eq!(name, long.chars().take(80).collect::<String>());
+}
+
+/// Double clicking the name renames the frame › An empty name keeps the former name.
+#[test]
+fn an_empty_name_keeps_the_former_name() {
+    let mut e = editor(vec![intro()]);
+    rename(&mut e, "F", "   ");
+    assert_eq!(name_of(&e, "F").as_deref(), Some("Intro"));
+    assert!(!e.can_undo());
+}
+
+/// Double clicking the name renames the frame › Applying the same name records nothing.
+#[test]
+fn the_same_name_records_nothing() {
+    let mut e = editor(vec![intro()]);
+    rename(&mut e, "F", " Intro ");
+    assert_eq!(name_of(&e, "F").as_deref(), Some("Intro"));
+    assert!(!e.can_undo());
+}
+
+/// Double clicking the name renames the frame › Renaming is one undo step.
+#[test]
+fn renaming_is_one_undo_step() {
+    let mut e = editor(vec![intro()]);
+    rename(&mut e, "F", "Target");
+    assert_eq!(e.undo_count(), 1);
+    undo(&mut e);
+    assert_eq!(name_of(&e, "F").as_deref(), Some("Intro"));
+    redo(&mut e);
+    assert_eq!(name_of(&e, "F").as_deref(), Some("Target"));
+}

@@ -21,6 +21,7 @@ import {
 	readFrames,
 	readHistory,
 	readShapes,
+	redo,
 	release,
 	rotationHandle,
 	saveFile,
@@ -29,6 +30,7 @@ import {
 	selectedIds,
 	setCamera,
 	switchPage,
+	toScreen,
 	undo,
 } from './helpers'
 
@@ -511,5 +513,115 @@ test.describe('The frame ratio of the document re-fits every frame', () => {
 		await chooseFrameRatio(page, '4:3')
 		await undo(page)
 		expect((await frames(page))[0]).toMatchObject({ w: 1280, h: 960 })
+	})
+})
+
+test.describe('Double clicking the name renames the frame', () => {
+	const field = (page: Page) => page.getByTestId('frame-name-field')
+
+	/** A frame named `name` at (0, 0) on the screen, and its name double clicked. */
+	async function openField(page: Page, name = 'Frame 1'): Promise<void> {
+		await seed(page, { shapes: [frame({ id: 'F', x: 0, y: 0, name })] })
+		await at100(page)
+		const at = await frameNameCenter(page, 'F')
+		await page.mouse.dblclick(at.x, at.y)
+		await expect(field(page)).toBeVisible()
+	}
+
+	async function nameOfF(page: Page): Promise<string | undefined> {
+		return (await frames(page)).find((f) => f.id === 'F')?.name
+	}
+
+	test('A double click on the name opens the field', async ({ page }) => {
+		await openField(page)
+		await expect(field(page)).toHaveValue('Frame 1')
+		await expect(field(page)).toBeFocused()
+		await expect(field(page)).toHaveAccessibleName('Frame name')
+		const selected = await field(page).evaluate((n) => {
+			const input = n as HTMLInputElement
+			return (input.selectionEnd ?? 0) - (input.selectionStart ?? 0)
+		})
+		expect(selected).toBe('Frame 1'.length)
+		expect(await selectedIds(page)).toEqual(['F'])
+	})
+
+	test('Enter applies the name', async ({ page }) => {
+		await openField(page)
+		await page.keyboard.type('Intro')
+		await page.keyboard.press('Enter')
+		await expect(field(page)).toHaveCount(0)
+		expect(await nameOfF(page)).toBe('Intro')
+		expect((await readFrames(page))[0]?.name).toBe('Intro')
+		expect(await selectedIds(page)).toEqual(['F'])
+	})
+
+	test('Escape keeps the name', async ({ page }) => {
+		await openField(page)
+		const before = await readHistory(page)
+		await page.keyboard.type('Intro')
+		await page.keyboard.press('Escape')
+		await expect(field(page)).toHaveCount(0)
+		expect(await nameOfF(page)).toBe('Frame 1')
+		expect(await readHistory(page)).toEqual(before)
+	})
+
+	test('A press outside the field applies the name', async ({ page }) => {
+		await openField(page)
+		await page.keyboard.type('Target')
+		await click(page, { x: 600, y: 900 })
+		await expect(field(page)).toHaveCount(0)
+		expect(await nameOfF(page)).toBe('Target')
+	})
+
+	test('The name is trimmed and cut at 80 characters', async ({ page }) => {
+		await openField(page)
+		await page.keyboard.type('  Target  ')
+		await page.keyboard.press('Enter')
+		expect(await nameOfF(page)).toBe('Target')
+		const at = await frameNameCenter(page, 'F')
+		await page.mouse.dblclick(at.x, at.y)
+		await expect(field(page)).toBeVisible()
+		const long = 'abcdefghij'.repeat(10)
+		await field(page).fill(long)
+		await page.keyboard.press('Enter')
+		expect(await nameOfF(page)).toBe(long.slice(0, 80))
+	})
+
+	test('An empty name keeps the former name', async ({ page }) => {
+		await openField(page, 'Intro')
+		const before = await readHistory(page)
+		await page.keyboard.press('Backspace')
+		await page.keyboard.type('   ')
+		await page.keyboard.press('Enter')
+		expect(await nameOfF(page)).toBe('Intro')
+		expect(await readHistory(page)).toEqual(before)
+	})
+
+	test('The keys of the board do nothing while the field is open', async ({ page }) => {
+		await openField(page)
+		await page.keyboard.press('Delete')
+		await selectAllShortcut(page)
+		expect(await frames(page)).toHaveLength(1)
+		await expect(field(page)).toBeVisible()
+		expect(await selectedIds(page)).toEqual(['F'])
+	})
+
+	test('A double click on the line opens nothing', async ({ page }) => {
+		await seed(page, { shapes: [frame({ id: 'F', x: 0, y: 0, name: 'Frame 1' })] })
+		await at100(page)
+		const at = await toScreen(page, { x: 2, y: 400 })
+		await page.mouse.dblclick(at.x, at.y)
+		expect(await selectedIds(page)).toEqual(['F'])
+		await expect(field(page)).toHaveCount(0)
+	})
+
+	test('Renaming is one undo step', async ({ page }) => {
+		await openField(page)
+		await page.keyboard.type('Intro')
+		await page.keyboard.press('Enter')
+		await undo(page)
+		expect(await nameOfF(page)).toBe('Frame 1')
+		await redo(page)
+		expect(await nameOfF(page)).toBe('Intro')
 	})
 })
