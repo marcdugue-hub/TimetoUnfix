@@ -568,7 +568,8 @@ test.describe('Double clicking the name renames the frame', () => {
 	test('A press outside the field applies the name', async ({ page }) => {
 		await openField(page)
 		await page.keyboard.type('Target')
-		await click(page, { x: 600, y: 900 })
+		// An empty place of the board, inside the frame and away from its line.
+		await click(page, { x: 900, y: 400 })
 		await expect(field(page)).toHaveCount(0)
 		expect(await nameOfF(page)).toBe('Target')
 	})
