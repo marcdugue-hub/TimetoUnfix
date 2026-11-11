@@ -5,6 +5,7 @@ import {
 	bar,
 	base,
 	chooseFrameRatio,
+	chooseLanguage,
 	click,
 	drag,
 	frame,
@@ -27,6 +28,7 @@ import {
 	selectAllShortcut,
 	selectedIds,
 	setCamera,
+	switchPage,
 	undo,
 } from './helpers'
 
@@ -233,6 +235,31 @@ test.describe('A new frame is named Frame N in the language of the document', ()
 		await armTool(page, 'frame')
 		await click(page, { x: 7000, y: 1000 })
 		expect((await frames(page)).map((f) => f.name)).toEqual(['Frame 2', 'Frame 3', 'Frame 1'])
+	})
+})
+
+test.describe('A new frame is named Frame N in the language of the document', () => {
+	test('Each page counts its own frames', async ({ page }) => {
+		await seed(
+			page,
+			pagesNamed(['A', 'B'], [[frame({ id: 'F', x: 0, y: 0, name: 'Frame 1' })], []]),
+		)
+		await switchPage(page, 'p2')
+		await at100(page)
+		await armTool(page, 'frame')
+		await click(page, { x: 500, y: 300 })
+		expect((await frames(page)).map((f) => f.name)).toEqual(['Frame 1'])
+	})
+
+	test('The name keeps its language', async ({ page }) => {
+		await seed(page, { shapes: [], language: 'en' })
+		await at100(page)
+		await armTool(page, 'frame')
+		await click(page, { x: 500, y: 300 })
+		await chooseLanguage(page, 'fr')
+		await armTool(page, 'frame')
+		await click(page, { x: 600, y: 600 })
+		expect((await frames(page)).map((f) => f.name)).toEqual(['Frame 1', 'Cadre 1'])
 	})
 })
 

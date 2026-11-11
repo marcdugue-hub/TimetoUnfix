@@ -393,11 +393,32 @@ test.describe('The document holds no interface text', () => {
 			documents.push(await readDocument(page))
 			await context.close()
 		}
-		// The French user chose French, which the document records; nothing else differs.
+		// The French user chose French, which the document records; nothing else differs. None of
+		// the shapes is a frame, whose default name is written in the language of the document
+		// (spec `i18n` changed by `frames`).
 		expect(withoutLanguage(documents[0] as Document)).toEqual(
 			withoutLanguage(documents[1] as Document),
 		)
 		expect(JSON.stringify(documents[0])).not.toMatch(/Crew bar|Barre/)
+	})
+})
+
+test.describe('The document holds no interface text', () => {
+	test('The default name of a frame is written in the language of the document', async ({
+		page,
+	}) => {
+		const names: (string | undefined)[] = []
+		for (const language of ['en', 'fr']) {
+			await openEditor(page)
+			await seed(page, { shapes: [], language })
+			await createShape(page, 'frame', { x: 400, y: 350 })
+			const { document } = readTtufx((await saveFile(page)).bytes)
+			const frame = (document.shapes as { kind: string; name?: string }[]).find(
+				(s) => s.kind === 'frame',
+			)
+			names.push(frame?.name)
+		}
+		expect(names).toEqual(['Frame 1', 'Cadre 1'])
 	})
 })
 
