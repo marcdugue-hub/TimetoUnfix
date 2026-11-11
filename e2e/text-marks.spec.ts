@@ -1,0 +1,221 @@
+import type { Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
+import {
+	chooseLanguage,
+	click,
+	editingId,
+	editorSelection,
+	modifier,
+	openEditor,
+	postIt,
+	readShape,
+	seed,
+} from './helpers'
+
+/**
+ * Change `text-marks` (issue #147): the strikethrough mark and the drawing of links, in the
+ * editor, on the board, in the files, the exports and the clipboard (spec `rich-text`,
+ * "Strikethrough", "Links", "Text is stored as one string in a Markdown-inspired format").
+ */
+
+test.beforeEach(async ({ page }) => {
+	await openEditor(page)
+	await seed(page, { shapes: [postIt('P', 100, 100)] })
+})
+
+// ---------------------------------------------------------------- helpers
+
+/** Selects the post-it and opens it for editing; the caret is at the end of its text. */
+async function open(page: Page): Promise<void> {
+	await click(page, { x: 200, y: 200 })
+	await page.keyboard.press('Enter')
+	expect(await editingId(page)).toBe('P')
+}
+
+/** Leaves the edit mode and returns the text of the post-it as the document holds it. */
+async function leave(page: Page): Promise<string | undefined> {
+	await page.keyboard.press('Escape')
+	expect(await editingId(page)).toBeNull()
+	return (await readShape(page, 'P')).text
+}
+
+/** Presses a shortcut with the accelerator key of the platform (Cmd on macOS, Ctrl elsewhere). */
+async function accel(page: Page, keys: string): Promise<void> {
+	await page.keyboard.press(`${await modifier(page)}+${keys}`)
+}
+
+const selectedText = async (page: Page) => (await editorSelection(page))?.text ?? ''
+
+/** Selects the `n` characters before the caret, and waits until the editor has the selection. */
+async function selectBack(page: Page, n: number): Promise<void> {
+	for (let i = 0; i < n; i++) await page.keyboard.press('Shift+ArrowLeft')
+	await expect.poll(async () => (await selectedText(page)).length).toBe(n)
+}
+
+async function selectAll(page: Page): Promise<void> {
+	await accel(page, 'a')
+	await expect.poll(async () => (await editorSelection(page))?.from).toBe(0)
+}
+
+/** Waits until the editor itself has the caret at a position (a collapsed selection). */
+async function waitForCaret(page: Page, pos: number): Promise<void> {
+	await expect
+		.poll(async () => {
+			const s = await editorSelection(page)
+			return s && s.from === s.to ? s.from : -1
+		})
+		.toBe(pos)
+}
+
+/** Seeds a post-it holding `text`, then opens it. */
+async function openWith(page: Page, text: string): Promise<void> {
+	await seed(page, { shapes: [postIt('P', 100, 100, 200, 200, text)] })
+	await open(page)
+}
+
+const toolbar = (page: Page) => page.getByTestId('text-toolbar')
+const strikeButton = (page: Page) => page.getByTestId('toolbar-strike')
+
+/** The words drawn with a line through them inside `selector`, read from the computed style. */
+async function struckWords(page: Page, selector: string): Promise<string[]> {
+	return page.evaluate((sel) => {
+		const root = document.querySelector(sel)
+		if (!root) return []
+		const out: string[] = []
+		const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+		for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+			let struck = false
+			for (let el = node.parentElement; el && el !== root.parentElement; el = el.parentElement) {
+				if (getComputedStyle(el).textDecorationLine.includes('line-through')) struck = true
+			}
+			if (struck) out.push(...(node.textContent ?? '').split(/\s+/).filter((w) => w !== ''))
+		}
+		return out
+	}, selector)
+}
+
+// ---------------------------------------------------------------- Strikethrough
+
+test.describe('Strikethrough', () => {
+	test('The strikethrough button strikes the selection', async ({ page }) => {
+		await open(page)
+		await page.keyboard.type('un deux')
+		await selectBack(page, 4)
+		await strikeButton(page).click()
+		expect(await editingId(page)).toBe('P')
+		expect(await leave(page)).toBe('un ~~deux~~')
+		expect(await struckWords(page, '[data-testid="text-P"]')).toEqual(['deux'])
+	})
+
+	test('The strikethrough button toggles', async ({ page }) => {
+		await open(page)
+		await page.keyboard.type('mot')
+		await selectAll(page)
+		await strikeButton(page).click()
+		await strikeButton(page).click()
+		expect(await leave(page)).toBe('mot')
+	})
+
+	test('Strikethrough on a mixed selection strikes all', async ({ page }) => {
+		await openWith(page, 'un ~~deux~~')
+		await selectAll(page)
+		await strikeButton(page).click()
+		expect(await leave(page)).toBe('~~un deux~~')
+	})
+
+	test('The strikethrough button with a collapsed caret strikes what is typed next', async ({
+		page,
+	}) => {
+		await open(page)
+		await strikeButton(page).click()
+		await page.keyboard.type('ab')
+		await strikeButton(page).click()
+		await page.keyboard.type('cd')
+		expect(await leave(page)).toBe('~~ab~~cd')
+	})
+
+	test('The strikethrough button shows the format', async ({ page }) => {
+		await openWith(page, '~~Alpha~~ beta')
+		const pressed = async () => (await strikeButton(page).getAttribute('aria-pressed')) === 'true'
+		await page.keyboard.press('End')
+		await waitForCaret(page, 11)
+		// The caret inside "Alpha".
+		for (let i = 1; i <= 8; i++) {
+			await page.keyboard.press('ArrowLeft')
+			await waitForCaret(page, 11 - i)
+		}
+		await expect.poll(pressed).toBe(true)
+		// "Al" is selected.
+		await selectBack(page, 2)
+		await expect.poll(pressed).toBe(true)
+		// "beta" is selected.
+		await page.keyboard.press('ArrowRight')
+		await waitForCaret(page, 3)
+		for (let i = 4; i <= 11; i++) {
+			await page.keyboard.press('ArrowRight')
+			await waitForCaret(page, i)
+		}
+		await selectBack(page, 4)
+		await expect.poll(pressed).toBe(false)
+	})
+
+	test('The strikethrough button has a pictogram and a name', async ({ page }) => {
+		await openWith(page, 'Alpha')
+		const shown = async () =>
+			strikeButton(page).evaluate((b) => ({
+				pictogram: b.querySelector('svg, img') !== null,
+				words: (b as HTMLElement).innerText.trim(),
+				name: b.getAttribute('aria-label'),
+				tooltip: b.getAttribute('title'),
+			}))
+		expect(await shown()).toEqual({
+			pictogram: true,
+			words: '',
+			name: 'Strikethrough',
+			tooltip: 'Strikethrough',
+		})
+		await page.keyboard.press('Escape')
+		await chooseLanguage(page, 'fr')
+		await open(page)
+		expect(await shown()).toEqual({ pictogram: true, words: '', name: 'Barré', tooltip: 'Barré' })
+	})
+})
+
+// ---------------------------------------------------------------- the toolbar
+
+test.describe('A formatting toolbar while editing', () => {
+	test('The strikethrough button follows the underline button', async ({ page }) => {
+		await openWith(page, 'Alpha')
+		const ids = await toolbar(page)
+			.locator('[data-testid^="toolbar-"]')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid') ?? ''))
+		const marks = ['toolbar-bold', 'toolbar-italic', 'toolbar-underline', 'toolbar-strike']
+		const at = ids.indexOf('toolbar-bold')
+		expect(at).toBeGreaterThanOrEqual(0)
+		expect(ids.slice(at, at + 5)).toEqual([...marks, 'toolbar-h1'])
+	})
+})
+
+// ---------------------------------------------------------------- the stored format
+
+test.describe('Text is stored as one string in a Markdown-inspired format', () => {
+	test('Strikethrough is written', async ({ page }) => {
+		await open(page)
+		await page.keyboard.type('un deux trois')
+		for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowLeft')
+		await selectBack(page, 4)
+		await strikeButton(page).click()
+		expect(await leave(page)).toBe('un ~~deux~~ trois')
+	})
+
+	test('Strikethrough takes its place in the fixed order', async ({ page }) => {
+		await open(page)
+		await page.keyboard.type('mot')
+		await selectAll(page)
+		await strikeButton(page).click()
+		await accel(page, 'i')
+		await accel(page, 'u')
+		await accel(page, 'b')
+		expect(await leave(page)).toBe('++~~***mot***~~++')
+	})
+})

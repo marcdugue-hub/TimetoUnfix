@@ -353,6 +353,7 @@ test.describe('The description is formatted with the text toolbar', () => {
 			'Bold',
 			'Italic',
 			'Underline',
+			'Strikethrough',
 			'Heading 1',
 			'Heading 2',
 			'Heading 3',
@@ -368,6 +369,22 @@ test.describe('The description is formatted with the text toolbar', () => {
 		await expect(propertiesFormat(page, 'text-color')).toHaveCount(0)
 		await expect(page.getByTestId('font-palette')).toHaveCount(0)
 		await expect(page.getByTestId('text-color')).toHaveCount(0)
+	})
+
+	test('The strikethrough button strikes the description', async ({ page }) => {
+		await openProperties(page)
+		await typeDescription(page, 'ancien plan')
+		await page.keyboard.press('Home')
+		for (let i = 0; i < 6; i++) await page.keyboard.press('Shift+ArrowRight')
+		await propertiesFormat(page, 'strike').click()
+		await applyProperties(page)
+		const { document } = readTtufx((await saveFile(page)).bytes)
+		expect(document.description).toBe('~~ancien~~ plan')
+		await openProperties(page)
+		await propertiesDescription(page).click()
+		await page.keyboard.press('Home')
+		for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight')
+		await expect(propertiesFormat(page, 'strike')).toHaveAttribute('aria-pressed', 'true')
 	})
 
 	test('A description read from a file shows its formatting', async ({ page }) => {
