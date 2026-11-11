@@ -8,10 +8,11 @@ import {
 	chooseLanguage,
 	click,
 	copyShortcut,
-	cutShortcut,
 	drag,
 	duplicateShortcut,
+	exportDialog,
 	frame,
+	frameChoice,
 	frameNameCenter,
 	framesOf,
 	moveTo,
@@ -29,6 +30,7 @@ import {
 	release,
 	rotationHandle,
 	saveFile,
+	scopeOption,
 	seed,
 	selectAllShortcut,
 	selectedIds,
@@ -755,5 +757,47 @@ test.describe('Every frame gesture is one undo step', () => {
 		expect(await frames(page)).toHaveLength(2)
 		await undo(page)
 		expect((await frames(page)).map((f) => f.id)).toEqual(['F'])
+	})
+})
+
+test.describe('The selection bar of a frame offers its export', () => {
+	const exportFrame = (page: Page) => page.getByTestId('frame-export')
+
+	test('A selected frame shows the Export frame button', async ({ page }) => {
+		await seed(page, {
+			shapes: [frame({ id: 'F', x: 0, y: 0, name: 'Intro' }), postIt('P', 300, 300)],
+		})
+		await at100(page)
+		await click(page, { x: 3, y: 300 })
+		await expect(page.getByTestId('frame-toolbar')).toBeVisible()
+		await expect(page.getByTestId('frame-toolbar').getByRole('button')).toHaveCount(1)
+		await expect(exportFrame(page)).toHaveAccessibleName('Export frame')
+	})
+
+	test('Export frame opens the dialog on the frame', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				frame({ id: 'F1', x: 0, y: 0, w: 640, h: 360, name: 'Intro' }),
+				frame({ id: 'F2', x: 0, y: 400, w: 640, h: 360, name: 'Detail' }),
+				postIt('P', 1000, 300),
+			],
+		})
+		await at100(page)
+		await click(page, { x: 2, y: 600 })
+		expect(await selectedIds(page)).toEqual(['F2'])
+		await exportFrame(page).click()
+		await expect(exportDialog(page)).toBeVisible()
+		await expect(scopeOption(page, 'frame')).toBeChecked()
+		await expect(frameChoice(page)).toHaveValue('F2')
+	})
+
+	test('A frame among several selected shapes shows no frame bar', async ({ page }) => {
+		await seed(page, {
+			shapes: [frame({ id: 'F', x: 0, y: 0, name: 'Intro' }), postIt('P', 300, 300)],
+		})
+		await at100(page)
+		await selectAllShortcut(page)
+		expect((await selectedIds(page)).sort()).toEqual(['F', 'P'])
+		await expect(exportFrame(page)).toHaveCount(0)
 	})
 })
