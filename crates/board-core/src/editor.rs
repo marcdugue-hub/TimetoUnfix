@@ -1945,6 +1945,9 @@ mod connector_label;
 #[path = "editor_connectors.rs"]
 pub(crate) mod connectors_edit;
 
+#[path = "editor_frames.rs"]
+pub(crate) mod frames_edit;
+
 #[cfg(test)]
 #[path = "editor_tests.rs"]
 mod tests;
