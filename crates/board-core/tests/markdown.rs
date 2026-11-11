@@ -1,0 +1,103 @@
+//! The Markdown reader of a pasted plain text (paste-markdown, spec `clipboard`, "A pasted
+//! Markdown text is read as formatting"): a pure function of the core, `None` when the text is to
+//! be pasted as typed.
+
+use board_core::markdown::read_markdown;
+use board_core::richtext::{Align, Block, Paragraph, RichText, Run, write};
+
+fn run(text: &str) -> Run {
+    Run {
+        text: text.to_owned(),
+        ..Run::default()
+    }
+}
+
+fn bold(text: &str) -> Run {
+    Run {
+        bold: true,
+        ..run(text)
+    }
+}
+
+fn para(runs: Vec<Run>) -> Paragraph {
+    Paragraph {
+        align: Align::Left,
+        block: Block::Plain,
+        runs,
+    }
+}
+
+fn rich(paragraphs: Vec<Paragraph>) -> RichText {
+    RichText { paragraphs }
+}
+
+/// The written text of what the reader gives, `None` when the text is pasted as typed.
+fn written(input: &str) -> Option<String> {
+    read_markdown(input).map(|text| write(&text))
+}
+
+/// A pasted Markdown text is read as formatting › Markdown marks are converted
+#[test]
+fn markdown_marks_are_converted() {
+    assert_eq!(
+        written("**gras** __fort__ *penché* _incliné_ ~~barré~~ ***les deux***").as_deref(),
+        Some("**gras** **fort** *penché* *incliné* ~~barré~~ ***les deux***")
+    );
+}
+
+/// A pasted Markdown text is read as formatting › A Markdown link is converted
+#[test]
+fn a_markdown_link_is_converted() {
+    assert_eq!(
+        written("Voir [unFIX](https://unfix.com) et [écrire](mailto:team@unfix.com)").as_deref(),
+        Some("Voir [unFIX](https://unfix.com) et [écrire](mailto:team@unfix.com)")
+    );
+}
+
+/// A pasted Markdown text is read as formatting › A Markdown link of another scheme keeps its
+/// text only
+#[test]
+fn a_markdown_link_of_another_scheme_keeps_its_text_only() {
+    assert_eq!(
+        written("**Note** [clic](javascript:alert(1))").as_deref(),
+        Some("**Note** clic")
+    );
+}
+
+/// A pasted Markdown text is read as formatting › A Markdown image is dropped
+#[test]
+fn a_markdown_image_is_dropped() {
+    assert_eq!(
+        written("**Plan** ![logo](https://unfix.com/logo.png) fin").as_deref(),
+        Some("**Plan**  fin")
+    );
+}
+
+/// A pasted Markdown text is read as formatting › An isolated star or underscore is never
+/// converted
+#[test]
+fn an_isolated_star_or_underscore_is_never_converted() {
+    assert_eq!(
+        read_markdown("**Prix** : 2*3*4 = 24, a * b, snake_case_name et _x"),
+        Some(rich(vec![para(vec![
+            bold("Prix"),
+            run(" : 2*3*4 = 24, a * b, snake_case_name et _x"),
+        ])]))
+    );
+}
+
+/// A pasted Markdown text is read as formatting › A backslash escapes a Markdown character
+#[test]
+fn a_backslash_escapes_a_markdown_character() {
+    assert_eq!(
+        read_markdown("**gras** et \\*étoiles\\*"),
+        Some(rich(vec![para(vec![bold("gras"), run(" et *étoiles*")])]))
+    );
+}
+
+/// A pasted Markdown text is read as formatting › A text with no Markdown construct is pasted as
+/// typed
+#[test]
+fn a_text_with_no_markdown_construct_is_pasted_as_typed() {
+    assert_eq!(read_markdown("Prix: 2*3 et snake_case"), None);
+}
