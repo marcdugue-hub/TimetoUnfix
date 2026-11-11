@@ -172,7 +172,8 @@ test.describe('The toolbar shows icons, not text', () => {
 		// Change `top-bar-tidy`: the seven switches are in the panel of the settings button, which
 		// adds one button (7 + 1 + 7 in the top bar).
 		// Change `shapes-core`: the four tiles of the Shapes group join the palette (32 tiles).
-		expect(names).toHaveLength(15 + 32 + 3)
+		// Change `frames`: the Frame tile joins the Facilitation tools group (33 tiles).
+		expect(names).toHaveLength(15 + 33 + 3)
 		expect(names.every((n) => n.trim() !== '')).toBe(true)
 		await expect(behaviorButton(page)).toHaveAttribute('aria-label', 'Behavior settings')
 		await expect(page.getByRole('button', { name: 'New', exact: true })).toBeVisible()
@@ -185,8 +186,8 @@ test.describe('The toolbar shows icons, not text', () => {
 		).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Help', exact: true })).toBeVisible()
-		await expect(paletteButtons(page)).toHaveCount(32 + 3)
-		expect(await tiles(page).count()).toBe(32)
+		await expect(paletteButtons(page)).toHaveCount(33 + 3)
+		expect(await tiles(page).count()).toBe(33)
 		// The seven switches are named once the panel is unfolded.
 		await openBehaviorPanel(page)
 		const switches = page.getByRole('switch')
@@ -1261,8 +1262,8 @@ test.describe('A tile looks like the shape it creates', () => {
 			'data-icon',
 			'turf-team-of-teams',
 		)
-		// No other Turf type has a tile (32 tiles since `shapes-core`, spec `icon-toolbar` changed).
-		await expect(tiles(page)).toHaveCount(32)
+		// No other Turf type has a tile (33 tiles since `frames`, spec `icon-toolbar` changed).
+		await expect(tiles(page)).toHaveCount(33)
 		for (const kind of ['turf', 'turfHouse', 'turfProductArea', 'turfBusinessUnit']) {
 			await expect(tile(page, kind), kind).toHaveCount(0)
 		}
