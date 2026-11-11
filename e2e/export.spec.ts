@@ -22,6 +22,7 @@ import {
 	exportSize,
 	formatOption,
 	frame,
+	frameChoice,
 	freeText,
 	gridToggleOfExport,
 	type HeadWord,
@@ -31,6 +32,7 @@ import {
 	openEditor,
 	openExport,
 	openFile,
+	pagesNamed,
 	postIt,
 	pressBehaviorSwitch,
 	pressEscape,
@@ -40,6 +42,7 @@ import {
 	readShapes,
 	scaleGroup,
 	scaleOption,
+	scopeOption,
 	seed,
 	selectedIds,
 	setCamera,
@@ -312,6 +315,102 @@ test.describe('The Export dialog offers the format, the scale, the background an
 		await setExportChoices(page, { format: 'png', scale: 4, background: false, grid: true })
 		expect(await readDocument(page)).toEqual(before)
 		await expect(exportConfirm(page)).toBeEnabled()
+	})
+
+	test('The scope starts on the whole drawing', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				frame({ id: 'F', x: 0, y: 0, name: 'Intro' }),
+				bar('C', undefined, 100, 100, 300, 44),
+			],
+		})
+		await setCamera(page, { x: -200, y: -50, zoom: 1 })
+		await click(page, { x: 2, y: 200 })
+		await openExport(page)
+		await expect(scopeOption(page, 'page')).toBeChecked()
+		await scopeOption(page, 'frame').check()
+		await exportCancel(page).click()
+		await openExport(page)
+		await expect(scopeOption(page, 'page')).toBeChecked()
+		await exportCancel(page).click()
+		expect(JSON.stringify((await readDocument(page)).export ?? {})).not.toContain('scope')
+	})
+
+	test('The Selection scope needs a selection', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 300, 300)] })
+		await openExport(page)
+		await expect(scopeOption(page, 'selection')).toBeDisabled()
+		await exportCancel(page).click()
+		await setCamera(page, { x: -200, y: -50, zoom: 1 })
+		await click(page, { x: 400, y: 400 })
+		await openExport(page)
+		await expect(scopeOption(page, 'selection')).toBeEnabled()
+	})
+
+	test('The Frame scope needs a frame on the page', async ({ page }) => {
+		await seed(page, { shapes: [bar('C', undefined, 100, 100, 300, 44)] })
+		await openExport(page)
+		await expect(scopeOption(page, 'frame')).toBeDisabled()
+	})
+
+	test('The frames are listed in the order of the page', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				frame({ id: 'F1', x: 0, y: 0, name: 'Intro' }),
+				frame({ id: 'F2', x: 2000, y: 0, name: 'Detail' }),
+				frame({ id: 'F3', x: 4000, y: 0, name: 'End' }),
+			],
+		})
+		await openExport(page)
+		await scopeOption(page, 'frame').check()
+		const names = await frameChoice(page)
+			.locator('option')
+			.evaluateAll((nodes) => nodes.map((n) => n.textContent))
+		expect(names).toEqual(['Intro', 'Detail', 'End'])
+		await expect(frameChoice(page)).toHaveValue('F1')
+	})
+
+	test('The Frame scope preselects the selected frame', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				frame({ id: 'F1', x: 0, y: 0, w: 640, h: 360, name: 'Intro' }),
+				frame({ id: 'F2', x: 0, y: 400, w: 640, h: 360, name: 'Detail' }),
+			],
+		})
+		await setCamera(page, { x: -200, y: -50, zoom: 1 })
+		await click(page, { x: 2, y: 600 })
+		expect(await selectedIds(page)).toEqual(['F2'])
+		await openExport(page)
+		await scopeOption(page, 'frame').check()
+		await expect(frameChoice(page)).toHaveValue('F2')
+	})
+
+	test('The size follows the scope', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				frame({ id: 'F', x: 0, y: 0, name: 'Intro' }),
+				bar('C', undefined, 2000, 100, 300, 44),
+			],
+		})
+		await openExport(page)
+		await formatOption(page, 'png').check()
+		await scaleOption(page, 2).check()
+		await scopeOption(page, 'frame').check()
+		await expect(exportSize(page)).toContainText('2560')
+		await expect(exportSize(page)).toContainText('1440')
+	})
+
+	test('Another scope disables All pages', async ({ page }) => {
+		await seed(page, pagesNamed(['A', 'B'], [[postIt('P', 300, 300)], [postIt('Q', 300, 300)]]))
+		await setCamera(page, { x: -200, y: -50, zoom: 1 })
+		await click(page, { x: 400, y: 400 })
+		await openExport(page)
+		await allPagesCheckbox(page).check()
+		await scopeOption(page, 'selection').check()
+		await expect(allPagesCheckbox(page)).not.toBeChecked()
+		await expect(allPagesCheckbox(page)).toBeDisabled()
+		await scopeOption(page, 'page').check()
+		await expect(allPagesCheckbox(page)).toBeEnabled()
 	})
 
 	test('The All pages checkbox follows the language', async ({ page }) => {
