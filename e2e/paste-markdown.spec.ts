@@ -1,14 +1,29 @@
 import { expect, type Page, test } from '@playwright/test'
 import type { Shape } from '../src/core-pkg/board'
 import {
+	applyProperties,
+	avatar,
+	click,
+	copyShortcut,
+	editingId,
 	externalOpened,
+	freeText,
 	installHostCommands,
 	modifier,
 	openEditor,
+	openProperties,
 	type PasteSpec,
 	pasteData,
+	pasteShortcut,
+	postIt,
+	propertiesDescription,
+	readShape,
 	readShapes,
+	readTtufx,
+	saveFile,
+	seed,
 	toScreen,
+	turf,
 } from './helpers'
 
 /**
@@ -345,5 +360,117 @@ test.describe('A pasted Markdown text is read as formatting', () => {
 		const pasted = await pasteOnBoard(page, { text: 'Prix: 2*3 et snake_case' })
 		expect(await drawnLines(page, pasted.id)).toEqual(['Prix: 2*3 et snake_case'])
 		await expect(drawn(page, pasted.id).locator('strong, em, s, u, a, li')).toHaveCount(0)
+	})
+})
+
+// ---------------------------------------------------------------- into an open text
+
+/** Selects a shape by a click on a document point and opens its text with Enter. */
+async function openAt(page: Page, id: string, at: { x: number; y: number }): Promise<void> {
+	await click(page, at)
+	await page.keyboard.press('Enter')
+	expect(await editingId(page)).toBe(id)
+}
+
+/** Leaves the edit mode with Escape; gives the text of the shape as the document holds it. */
+async function leave(page: Page, id: string): Promise<string | undefined> {
+	await page.keyboard.press('Escape')
+	expect(await editingId(page)).toBeNull()
+	return (await readShape(page, id)).text
+}
+
+/** Pastes into the text being edited, as the paste shortcut does in a text. */
+const pasteInto = (page: Page, spec: PasteSpec) => pasteData(page, spec, { target: 'focus' })
+
+const P_AT = { x: 200, y: 200 }
+
+test.describe('A formatted text pasted into an open text is converted like a paste on the board', () => {
+	test('A formatted HTML pasted into an open post-it keeps its marks', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100, 200, 200, 'Avant ')] })
+		await openAt(page, 'P', P_AT)
+		await pasteInto(page, { html: '<b>gras</b> et <a href="https://unfix.com">lien</a>' })
+		expect(await leave(page, 'P')).toBe('Avant **gras** et [lien](https://unfix.com)')
+	})
+
+	test('A Markdown text pasted into an open free text is converted', async ({ page }) => {
+		await seed(page, { shapes: [freeText('T', 100, 100)] })
+		const t = await readShape(page, 'T')
+		await openAt(page, 'T', { x: t.x + t.w / 2, y: t.y + t.h / 2 })
+		await pasteInto(page, { text: '- **Un**\n- Deux' })
+		expect(await leave(page, 'T')).toBe('- **Un**\n- Deux')
+	})
+
+	test('A paste on the board and a paste into an open text give the same text', async ({
+		page,
+	}) => {
+		await seed(page, { shapes: [postIt('P', 100, 100)] })
+		const spec = {
+			html: '<h2>Plan</h2><ul><li><b>Un</b></li><li><a href="https://unfix.com">Deux</a></li></ul><table><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr></table>',
+		}
+		const board = await pasteOnBoard(page, spec)
+		await openAt(page, 'P', P_AT)
+		await pasteInto(page, spec)
+		const expected = '**Plan**\n- **Un**\n- [Deux](https://unfix.com)\n**A — B**\n1 — 2'
+		expect(await leave(page, 'P')).toBe(expected)
+		expect((await readShape(page, board.id)).text).toBe(expected)
+	})
+
+	test('A code text pasted into an open text stays raw', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100)] })
+		await openAt(page, 'P', P_AT)
+		await pasteInto(page, { text: '```\n**gras**\n```' })
+		await leave(page, 'P')
+		expect(await drawnLines(page, 'P')).toEqual(['```', '**gras**', '```'])
+		await expect(drawn(page, 'P').locator('strong')).toHaveCount(0)
+	})
+
+	test('Pasted paragraphs take the alignment of the text', async ({ page }) => {
+		await seed(page, { shapes: [turf('U', 200, 200, 500, 300)] })
+		await openAt(page, 'U', { x: 450, y: 350 })
+		await pasteInto(page, { html: '<p>Un</p><p>Deux</p>' })
+		expect(await leave(page, 'U')).toBe('::center:: Un\n::center:: Deux')
+	})
+
+	test('The marks at the caret are not given to the pasted text', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100)] })
+		await openAt(page, 'P', P_AT)
+		await page.keyboard.press(`${await modifier(page)}+b`)
+		await pasteInto(page, { text: 'Plan' })
+		expect(await leave(page, 'P')).toBe('Plan')
+	})
+
+	test('A copy made inside a text keeps its headings and alignment', async ({ page }) => {
+		const text = '::center:: # Titre\n- ~~Point~~'
+		await seed(page, {
+			shapes: [postIt('P', 100, 100, 200, 200, text), postIt('Q', 400, 100, 200, 200)],
+		})
+		await openAt(page, 'P', P_AT)
+		await page.keyboard.press(`${await modifier(page)}+a`)
+		await copyShortcut(page)
+		await leave(page, 'P')
+		await openAt(page, 'Q', { x: 500, y: 200 })
+		await pasteShortcut(page)
+		await expect(page.getByTestId('text-editor-input')).toContainText('Point')
+		expect(await leave(page, 'Q')).toBe(text)
+		expect((await readShape(page, 'P')).text).toBe(text)
+	})
+
+	test('A formatted paste into the description is converted', async ({ page }) => {
+		await openProperties(page)
+		await propertiesDescription(page).click()
+		await pasteInto(page, { html: '<b>Plan</b> <s>ancien</s>' })
+		await applyProperties(page)
+		const saved = readTtufx((await saveFile(page)).bytes)
+		expect(saved.document.description).toBe('**Plan** ~~ancien~~')
+	})
+
+	test('The name of an avatar keeps a plain paste', async ({ page }) => {
+		await seed(page, { shapes: [avatar('V', 600, 300)], settings: { nonOverlap: true } })
+		const v = await readShape(page, 'V')
+		await openAt(page, 'V', { x: v.x + v.w / 2, y: v.y + v.h / 2 })
+		await pasteInto(page, { html: '<b>Ana</b>', text: 'Ana' })
+		await page.keyboard.press('Enter')
+		expect(await editingId(page)).toBeNull()
+		expect((await readShape(page, 'V')).text).toBe('Ana')
 	})
 })

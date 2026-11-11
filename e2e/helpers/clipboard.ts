@@ -107,13 +107,15 @@ export interface PasteSpec {
  * Raises a `paste` event that carries the formats and the files a test chooses (a screenshot, a
  * text next to a picture, HTML), as the browser raises it for the paste shortcut and the desktop
  * app for the Paste item of the Edit menu. When the paste imports pictures, waits for the import to
- * end, as a drop does (`imports: false` for a paste that must import nothing). Returns whether the page canceled the event, so that the browser did not
- * also act.
+ * end, as a drop does (`imports: false` for a paste that must import nothing). The event is
+ * raised on the document, or with `target: 'focus'` on the focused element (the text being
+ * edited), as the browser does for the paste shortcut in a text. Returns whether the page canceled
+ * the event, so that the browser did not also act.
  */
 export async function pasteData(
 	page: Page,
 	spec: PasteSpec,
-	options: { imports?: boolean } = {},
+	options: { imports?: boolean; target?: 'document' | 'focus' } = {},
 ): Promise<boolean> {
 	const files = spec.files ?? []
 	const imports =
@@ -122,7 +124,7 @@ export async function pasteData(
 		!(spec.text ?? '').includes('"ttufx":"clipboard"')
 	const before = await importsSoFar(page)
 	const canceled = await page.evaluate(
-		({ text, html, list }) => {
+		({ text, html, list, focus }) => {
 			const data = new DataTransfer()
 			if (text !== undefined) data.setData('text/plain', text)
 			if (html !== undefined) data.setData('text/html', html)
@@ -135,12 +137,14 @@ export async function pasteData(
 				bubbles: true,
 				cancelable: true,
 			})
-			document.dispatchEvent(event)
+			const target = focus ? (document.activeElement ?? document) : document
+			target.dispatchEvent(event)
 			return event.defaultPrevented
 		},
 		{
 			text: spec.text,
 			html: spec.html,
+			focus: options.target === 'focus',
 			list: files.map((f): { name: string; mimeType: string; bytes?: number[]; size?: number } =>
 				'buffer' in f
 					? { name: f.name, mimeType: f.mimeType, bytes: Array.from(f.buffer) }
