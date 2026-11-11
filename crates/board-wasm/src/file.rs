@@ -85,6 +85,23 @@ pub fn plain_text(text: &str) -> Option<(String, bool)> {
     richtext::from_plain(text)
 }
 
+/// The canonical text of a plain text the user pasted on the board (read as Markdown when it
+/// holds a construct, as typed otherwise) and whether it was cut, or `None` when it is blank.
+pub fn pasted_plain(_text: &str) -> Option<(String, bool)> {
+    todo!()
+}
+
+/// The canonical text of a structure the page read from a pasted HTML and whether it was cut,
+/// or `None` when it holds no text.
+pub fn pasted_rich(_text: richtext::RichText) -> Option<(String, bool)> {
+    todo!()
+}
+
+/// The structure of a plain text pasted into an open text (no cut).
+pub fn pasted_plain_structure(_text: &str) -> richtext::RichText {
+    todo!()
+}
+
 /// Checks a file without opening it: the answer `open_bytes` would give, with no session
 /// touched. The page uses it before it asks the host for a new window.
 pub fn check_file(bytes: &[u8]) -> Result<(), OpenError> {
@@ -776,6 +793,41 @@ mod tests {
         let (text, cut) = plain_text(&long).expect("a text");
         assert!(cut);
         assert_eq!(text.chars().count(), 10_000);
+    }
+
+    #[test]
+    fn a_pasted_plain_text_is_read_as_markdown_or_as_typed() {
+        assert_eq!(
+            pasted_plain("- **Un**\r\n# Deux\n"),
+            Some(("- **Un**\n**Deux**".to_owned(), false))
+        );
+        assert_eq!(
+            pasted_plain("Un\r\na # b\n"),
+            Some(("Un\na # b".to_owned(), false))
+        );
+        assert_eq!(pasted_plain("  \n "), None);
+    }
+
+    #[test]
+    fn a_pasted_structure_is_cut_and_written() {
+        let mut text = richtext::read("**Plan** x");
+        text.paragraphs[0].runs[1].link = Some("javascript:y".to_owned());
+        assert_eq!(pasted_rich(text), Some(("**Plan** x".to_owned(), false)));
+        let long = richtext::read(&format!("**{}**", "a".repeat(10_001)));
+        let (text, cut) = pasted_rich(long).expect("a text");
+        assert!(cut);
+        assert_eq!(text, format!("**{}**", "a".repeat(10_000)));
+        assert_eq!(pasted_rich(richtext::RichText::default()), None);
+    }
+
+    #[test]
+    fn a_pasted_plain_structure_is_given_whole() {
+        let text = pasted_plain_structure(&format!("**{}**", "a".repeat(12_000)));
+        assert_eq!(text.paragraphs.len(), 1);
+        assert!(text.paragraphs[0].runs[0].bold);
+        assert_eq!(text.paragraphs[0].runs[0].text.chars().count(), 12_000);
+        let raw = pasted_plain_structure("Un\r\n2 * 3\n");
+        assert_eq!(richtext::write(&raw), "Un\n2 \\* 3");
     }
 
     // ------------------------------------------------------------ the properties (document-properties)

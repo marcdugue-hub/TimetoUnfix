@@ -740,3 +740,23 @@ pub fn from_plain(input: &str) -> Option<(String, bool)> {
         .collect();
     Some((write(&RichText { paragraphs }), cut))
 }
+
+/// The text of a paste cut after `limit` drawn characters, and whether it was cut.
+pub fn cut(_text: RichText, _limit: usize) -> Option<(RichText, bool)> {
+    todo!()
+}
+
+/// The canonical text of a pasted plain text, read as Markdown or as typed, and whether it was cut.
+pub fn from_pasted_plain(_input: &str) -> Option<(String, bool)> {
+    todo!()
+}
+
+/// The canonical text of a structure pasted from HTML, and whether it was cut.
+pub fn from_pasted_rich(_text: RichText) -> Option<(String, bool)> {
+    todo!()
+}
+
+/// The structure of a pasted plain text, for the editor: Markdown or plain paragraphs, no cut.
+pub fn pasted_plain_structure(_input: &str) -> RichText {
+    todo!()
+}
