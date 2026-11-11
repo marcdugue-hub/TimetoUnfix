@@ -64,7 +64,21 @@ export function textExtensions(defaultAlignment: Align = 'left'): AnyExtension[]
 			autolink: false,
 			linkOnPaste: false,
 			enableClickSelection: false,
-		}).extend({ inclusive: () => false }),
+		}).extend({
+			inclusive: () => false,
+			// The address is shown as a tooltip while the text is edited (text-marks, design D5).
+			addAttributes() {
+				return {
+					...this.parent?.(),
+					title: {
+						default: null,
+						parseHTML: () => null,
+						renderHTML: (attributes) =>
+							typeof attributes.href === 'string' ? { title: attributes.href } : {},
+					},
+				}
+			},
+		}),
 		TextAlign.configure({
 			types: ['heading', 'paragraph'],
 			alignments: ['left', 'center', 'right'],

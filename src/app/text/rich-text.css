@@ -48,7 +48,8 @@
 }
 
 .rich-text a {
-	color: #1a5fb4;
+	/* Blue strong, a tone of the shared palette (shape-toolbar), whatever the text color (text-marks D5). */
+	color: #0470a5;
 	text-decoration: underline;
 	/* The drawn text takes no pointer event, except a link: a press on it with the accelerator key opens it. */
 	pointer-events: auto;
