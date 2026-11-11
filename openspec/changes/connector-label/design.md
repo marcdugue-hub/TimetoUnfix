@@ -122,6 +122,17 @@ Nothing of this change depends on the shell: no `HostAdapter`, IPC, preload or m
 - Emptying the label also forgets its fraction.
 - The field is not part of the box of the connector: the rectangle selection and the lasso keep taking a connector by its route.
 
+### D14. Choices made during apply
+
+- **The binding** takes the whole `connector` field: `connector_label_point(connector)` returns the point at its own `label_at()`, so that the default 0.5 is decided in one place (Rust).
+- **`shortToolbar`** reaches the page as an optional field written only when true; `TextPlacement::OnLine` reaches it as `{ type: 'onLine', maxWidth }`.
+- **An empty label** is a text with no letter, not only the empty string: the editor hands back an emptied centred paragraph as `::center::`, which the core stores as no text for a text placed on a line (and then forgets `labelAt`).
+- **The drawn label** is laid out in the maximum width 200, as the measure does, and shifted left by where its widest line starts (`left` of the measure), inside a `foreignObject` the size of the field: with `pre-wrap` a hanging space moves a centred line by a few tenths of a unit in a box narrower than 200, so laying out at 200 is the only way to break and place the lines exactly as measured. The SVG text of a PNG export follows that shift.
+- **The export part** of a connector is measured by its route (plus the half stroke and the reach of its heads) and carries the field of its label apart (`label`), so that the view box reaches exactly 32 beyond the field.
+- **The end handles** hide while a text is open and while any gesture runs (`delta.dragging`), as the style bar does; the slide of a label is reported as a running gesture.
+- **The anchor of the toolbar** of an open label is the box of its editor, centred on the point of the label.
+- **The overlay** gives the scene the size of its editor after each change of the text (`setLabelEdit`), and the cut follows it; it is view state, never an input of the core.
+
 ## Risks / Trade-offs
 
 - [The extent of a label arrives one input after its text] → until then the field is not hit and the page draws from its own measure; the e2e tests wait for the field before pressing it, and the replay records the `TextExtent` input like the name of an avatar.
