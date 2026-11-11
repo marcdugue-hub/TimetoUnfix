@@ -16,9 +16,14 @@ import { Text } from '@tiptap/extension-text'
 import { TextAlign } from '@tiptap/extension-text-align'
 import { Underline } from '@tiptap/extension-underline'
 import { UndoRedo } from '@tiptap/extensions'
+import { closeHistory } from '@tiptap/pm/history'
+import { DOMSerializer, Node, type Schema, Slice } from '@tiptap/pm/model'
 import { Plugin } from '@tiptap/pm/state'
 import type { Align } from '../../core-pkg/board'
 import { Blocks } from './blocks'
+import { toDoc } from './convert'
+import type { TextCodec } from './layout'
+import { pastedStructure } from './paste'
 
 /**
  * The extensions of the text editor (rich-post-it, design D6): exactly the nodes and marks of the
@@ -33,8 +38,12 @@ import { Blocks } from './blocks'
  * Inline ones (`**x**`) are removed: what the user types as characters of the format stays text
  * (spec `rich-text`, "Inline markers typed stay text").
  */
-export function textExtensions(defaultAlignment: Align = 'left'): AnyExtension[] {
+export function textExtensions(
+	defaultAlignment: Align = 'left',
+	paste?: { codec: PasteCodec },
+): AnyExtension[] {
 	return [
+		...(paste ? [pasteConvert(defaultAlignment, paste.codec)] : []),
 		Document,
 		Paragraph,
 		Text,
@@ -130,6 +139,75 @@ const Strike = Mark.create({
 		}
 	},
 })
+
+/** What the conversion of a paste needs from the core. */
+export type PasteCodec = Pick<TextCodec, 'pastedPlain' | 'isMarkedCopy'>
+
+/** The attribute the editor writes on the HTML it copies, so that its own copy is known again. */
+const OWN_COPY = 'data-ttufx-text'
+
+/**
+ * The serializer of the editor's copy: the one of the schema, with the mark of the editor on every
+ * element at the top of the copied HTML (paste-markdown, design D7).
+ */
+function markedSerializer(schema: Schema): DOMSerializer {
+	const base = DOMSerializer.fromSchema(schema)
+	const serializer = new DOMSerializer(base.nodes, base.marks)
+	const serialize = serializer.serializeFragment.bind(serializer)
+	serializer.serializeFragment = (fragment, options, target) => {
+		const out = serialize(fragment, options, target)
+		for (const child of Array.from(out.childNodes))
+			if (child.nodeType === 1) (child as Element).setAttribute(OWN_COPY, '')
+		return out
+	}
+	return serializer
+}
+
+/** True when an HTML is a copy made inside an open text of this application (read inertly). */
+function isOwnCopy(html: string): boolean {
+	if (!html.includes(OWN_COPY)) return false
+	const doc = new DOMParser().parseFromString(html, 'text/html')
+	return doc.querySelector(`[${OWN_COPY}]`) !== null
+}
+
+/**
+ * A paste into an open text converted like a paste on the board (paste-markdown, design D6): the
+ * same choice of the source and the same conversions (`pastedStructure`), every paragraph given
+ * the alignment of a new paragraph of the text, inserted as one step of the editor's history and
+ * without the marks of the caret. The editor's own copy and a copy of shapes keep the editor's
+ * own paste.
+ */
+function pasteConvert(align: Align, codec: PasteCodec): AnyExtension {
+	return Extension.create({
+		name: 'pasteConvert',
+		addProseMirrorPlugins() {
+			return [
+				new Plugin({
+					props: {
+						clipboardSerializer: markedSerializer(this.editor.schema),
+						handlePaste: (view, event) => {
+							const data = event.clipboardData
+							if (!data) return false
+							const html = data.getData('text/html')
+							const text = data.getData('text/plain')
+							if (isOwnCopy(html) || codec.isMarkedCopy(text)) return false
+							const structure = pastedStructure(text, html, codec)
+							if (!structure) return true
+							const paragraphs = structure.text.paragraphs.map((p) => ({ ...p, align }))
+							const doc = Node.fromJSON(view.state.schema, toDoc({ paragraphs }, align))
+							const tr = closeHistory(view.state.tr)
+								.replaceSelection(Slice.maxOpen(doc.content))
+								.setMeta('paste', true)
+								.setMeta('uiEvent', 'paste')
+							view.dispatch(tr.scrollIntoView())
+							return true
+						},
+					},
+				}),
+			]
+		},
+	})
+}
 
 /** Shift and Enter act as Enter: there is no hard break in the format. */
 const ShiftEnter = Extension.create({

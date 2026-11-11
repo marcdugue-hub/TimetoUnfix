@@ -132,7 +132,9 @@ export class TextOverlay {
 		this.element = element
 		this.editor = new Editor({
 			element,
-			extensions: spec.plain ? plainExtensions(this.onEnter) : textExtensions(spec.align),
+			extensions: spec.plain
+				? plainExtensions(this.onEnter)
+				: textExtensions(spec.align, { codec: this.codec }),
 			content: toDoc(this.codec.read(text), spec.align),
 			editorProps: {
 				attributes: {
