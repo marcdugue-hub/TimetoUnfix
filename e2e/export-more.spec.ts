@@ -488,8 +488,9 @@ test.describe('Every shadow of the board is in the file', () => {
 	const png = () => new Uint8Array(fixture('red-200x100.png'))
 
 	test('Every shape of the file refers to the one shadow', async ({ page }) => {
+		// The frame of the palette is never drawn in a file (spec `export` changed by `frames`).
 		const kinds = await page.evaluate(() =>
-			(window.__e2e?.definitions() ?? []).filter((d) => d.inPalette).map((d) => d.key),
+			(window.__e2e?.definitions() ?? []).filter((d) => d.inPalette && !d.frame).map((d) => d.key),
 		)
 		const picture = png()
 		const id = sha256(picture)

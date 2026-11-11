@@ -106,9 +106,12 @@ const CREWS_ON_THE_BOARD: Shape[] = [
 test.describe('The Legend button inserts the legend or finds it', () => {
 	test('The Legend button follows the Text tile', async ({ page }) => {
 		const buttons = page.getByTestId('palette-group-facilitation').locator('button')
-		await expect(buttons).toHaveCount(5)
+		// Six since `frames`: the Frame tile sits between the Text tile and the Legend button (spec
+		// `icon-toolbar` changed).
+		await expect(buttons).toHaveCount(6)
 		await expect(buttons.nth(1)).toHaveAttribute('data-testid', 'palette-text')
-		await expect(buttons.nth(2)).toHaveAttribute('data-testid', 'palette-legend')
+		await expect(buttons.nth(2)).toHaveAttribute('data-testid', 'palette-frame')
+		await expect(buttons.nth(3)).toHaveAttribute('data-testid', 'palette-legend')
 		await expect(legendButton(page)).toHaveAccessibleName('Legend')
 		expect((await legendButton(page).innerText()).trim()).toBe('')
 		const tiles = page
@@ -116,8 +119,8 @@ test.describe('The Legend button inserts the legend or finds it', () => {
 			.locator(
 				'button[data-testid^="palette-"]:not([data-testid="palette-legend"]):not([data-testid="palette-cards"]):not([data-testid="palette-import-image"])',
 			)
-		// 32 shape tiles since `shapes-core` (spec `icon-toolbar` changed).
-		await expect(tiles).toHaveCount(32)
+		// 33 shape tiles since `frames` (spec `icon-toolbar` changed).
+		await expect(tiles).toHaveCount(33)
 	})
 
 	test('The button inserts a legend on an empty board', async ({ page }) => {
