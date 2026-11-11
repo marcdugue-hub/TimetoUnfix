@@ -18,6 +18,8 @@ export interface Part {
 	shadow: boolean
 	/** The width of the line of a connector, whose arrowheads reach beyond its route. */
 	line?: number
+	/** The field of the label of a connector, in document coordinates (connector-label, D10). */
+	label?: Rect
 }
 
 /** The margin around the drawing, in document units (spec `export`, "The file holds the whole drawing"). */

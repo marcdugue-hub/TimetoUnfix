@@ -64,3 +64,21 @@ describe('Every style of a connector is exported as drawn', () => {
 		})
 	})
 })
+
+/** Spec `export` (change `connector-label`, design D10): the box holds the label of a connector. */
+describe('The label of a connector is exported with its cut', () => {
+	it('The view box holds the label', () => {
+		// A straight connector from (100, 100) to (300, 100) whose label of three lines, 54.6 high
+		// and 80 wide, is centred on (200, 100): its field reaches 27.3 above and below the route.
+		const rect = { x: 100, y: 100, w: 200, h: 0 }
+		const label = { x: 160, y: 72.7, w: 80, h: 54.6 }
+		const box = exportBox([{ rect, shadow: false, line: 2, label }])
+		expect(box).not.toBeNull()
+		if (!box) return
+		expect(box.y).toBeCloseTo(72.7 - MARGIN, 9)
+		expect(box.y + box.h).toBeCloseTo(72.7 + 54.6 + MARGIN, 9)
+		// Sideways, the heads still reach farther than the field.
+		expect(box.x).toBe(100 - headReach(2) - MARGIN)
+		expect(box.x + box.w).toBe(300 + headReach(2) + MARGIN)
+	})
+})
