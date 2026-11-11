@@ -40,6 +40,7 @@ fn baseline() -> Document {
             number: None,
             asset: None,
             text_fit: false,
+            name: None,
             group: None,
         });
         for i in 0..19 {
@@ -69,6 +70,7 @@ fn baseline() -> Document {
                 number: None,
                 asset: None,
                 text_fit: false,
+                name: None,
                 group: None,
             });
         }

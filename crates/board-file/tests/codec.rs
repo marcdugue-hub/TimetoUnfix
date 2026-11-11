@@ -44,6 +44,7 @@ fn shape(id: &str, kind: &str, parent: Option<&str>, x: f64, y: f64) -> Shape {
         number: None,
         asset: None,
         text_fit: false,
+        name: None,
         group: None,
     }
 }
@@ -62,6 +63,7 @@ fn sample() -> Document {
             grid: false,
             snap: false,
             guides: true,
+            frame_ratio: Default::default(),
         },
         next_id: 2,
         ..Document::default()

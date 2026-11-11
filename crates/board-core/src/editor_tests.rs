@@ -32,6 +32,7 @@ fn shape(id: &str, kind: &str, parent: Option<&str>, b: (f64, f64, f64, f64)) ->
         number: None,
         asset: None,
         text_fit: false,
+        name: None,
         group: None,
     }
 }

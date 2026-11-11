@@ -22,6 +22,9 @@ pub enum HitArea {
     Surface,
     /// On the line of its route: the connector (connectors-model, design D2).
     Line,
+    /// On a band of a few screen pixels on either side of its outline, and on its name: the frame
+    /// (frames, design D1 and D4).
+    Band,
 }
 
 /// What a kind does in the rules (nested-containment, design D1). The three parts are
@@ -132,6 +135,8 @@ pub enum Family {
     Shape,
     /// The connector (connectors-model, design D1): named by no palette group.
     Connector,
+    /// The frame, a marker of a slide (frames, design D1).
+    Frame,
 }
 
 /// The geometric figure inscribed in the box of a shape.
@@ -373,6 +378,24 @@ pub struct ResizeSpec {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub keep_own_ratio: bool,
+    /// The edge handles are neither drawn nor hit: the four corners only (frames, design D1).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub corners_only: bool,
+}
+
+/// A kind with this part is a frame (frames, design D1): its width over height is the frame ratio
+/// of the document, it is drawn by a drag with that ratio, its name is hit, and no export draws it.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct FrameSpec {
+    /// The height of a frame created by a click, in document units; its width follows the ratio.
+    pub default_height: f64,
+    /// The smallest width of a frame, in document units; its height follows the ratio.
+    pub min_width: f64,
+    /// Half the width of the band of its line that a press hits, in screen pixels.
+    pub band: f64,
 }
 
 /// A kind with this part is drawn by a drag of its tool, takes the style fields of a free shape and
@@ -576,6 +599,9 @@ pub struct ShapeDef {
     pub tile_icon: Option<&'static str>,
     /// A connector may be attached to the shapes of the kind (connectors-model, design D2).
     pub connectable: bool,
+    /// Present when the kind is a frame (frames, design D1). The rules read the part, never the key.
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub frame: Option<FrameSpec>,
 }
 
 // ---------------------------------------------------------------------- rows
@@ -596,6 +622,7 @@ const MIN_SIZE: ResizeSpec = ResizeSpec {
     min_h: 40.0,
     keep_ratio: None,
     keep_own_ratio: false,
+    corners_only: false,
 };
 
 const fn insets(top: f64, right: f64, bottom: f64, left: f64) -> Insets {
@@ -727,6 +754,7 @@ const fn base(
         draw: None,
         tile_icon: None,
         connectable: true,
+        frame: None,
         image: None,
     }
 }
@@ -779,6 +807,7 @@ const fn forum(
         draw: None,
         tile_icon: None,
         connectable: true,
+        frame: None,
         image: None,
     }
 }
@@ -830,6 +859,7 @@ const fn bar(
         draw: None,
         tile_icon: None,
         connectable: true,
+        frame: None,
         image: None,
     }
 }
@@ -881,6 +911,7 @@ const fn vertical(
         draw: None,
         tile_icon: None,
         connectable: true,
+        frame: None,
         image: None,
     }
 }
@@ -934,6 +965,7 @@ const fn turf(
         draw: None,
         tile_icon: None,
         connectable: true,
+        frame: None,
         image: None,
     }
 }
@@ -1016,6 +1048,7 @@ const fn avatar(
         draw: None,
         tile_icon: None,
         connectable: false,
+        frame: None,
         image: None,
     }
 }
@@ -1075,6 +1108,7 @@ const fn star(
             min_h: 16.0,
             keep_ratio: Some(1.0),
             keep_own_ratio: false,
+            corners_only: false,
         }),
         avatar: None,
         marker: None,
@@ -1087,6 +1121,7 @@ const fn star(
         draw: None,
         tile_icon: None,
         connectable: false,
+        frame: None,
         image: None,
     }
 }
@@ -1136,6 +1171,7 @@ const fn team(
             min_h: 16.0,
             keep_ratio: Some(2.0),
             keep_own_ratio: false,
+            corners_only: false,
         }),
         avatar: None,
         marker: None,
@@ -1148,6 +1184,7 @@ const fn team(
         draw: None,
         tile_icon: None,
         connectable: false,
+        frame: None,
         image: None,
     }
 }
@@ -1185,6 +1222,7 @@ const LIFECYCLE_BADGE: ShapeDef = ShapeDef {
         min_h: 16.0,
         keep_ratio: Some(1.0),
         keep_own_ratio: false,
+        corners_only: false,
     }),
     avatar: None,
     marker: None,
@@ -1197,6 +1235,7 @@ const LIFECYCLE_BADGE: ShapeDef = ShapeDef {
     draw: None,
     tile_icon: None,
     connectable: false,
+    frame: None,
     image: None,
 };
 
@@ -1264,6 +1303,7 @@ const fn free_shape(
             min_h: 20.0,
             keep_ratio: None,
             keep_own_ratio: false,
+            corners_only: false,
         }),
         avatar: None,
         marker: None,
@@ -1276,6 +1316,7 @@ const fn free_shape(
         draw: Some(draw),
         tile_icon: Some(tile_icon),
         connectable: true,
+        frame: None,
         image: None,
     }
 }
@@ -1504,6 +1545,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         draw: None,
         tile_icon: None,
         connectable: true,
+        frame: None,
         image: None,
     },
     // A person: a face on a disc, a member of a Base like a Crew, in front of the Crews. The four
@@ -1596,6 +1638,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
             min_h: 24.0,
             keep_ratio: None,
             keep_own_ratio: true,
+            corners_only: false,
         }),
         avatar: None,
         marker: None,
@@ -1608,6 +1651,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         draw: None,
         tile_icon: None,
         connectable: true,
+        frame: None,
         image: Some(ImageSpec {
             max_side: 400.0,
             cascade: 24.0,
@@ -1650,6 +1694,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
             min_h: 25.68,
             keep_ratio: Some(200.0 / 214.0),
             keep_own_ratio: false,
+            corners_only: false,
         }),
         avatar: None,
         marker: None,
@@ -1662,6 +1707,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         draw: None,
         tile_icon: None,
         connectable: true,
+        frame: None,
         image: Some(ImageSpec {
             max_side: 200.0,
             cascade: 24.0,
@@ -1723,6 +1769,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
             min_h: 60.0,
             keep_ratio: None,
             keep_own_ratio: false,
+            corners_only: false,
         }),
         avatar: None,
         marker: None,
@@ -1735,6 +1782,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         draw: None,
         tile_icon: None,
         connectable: true,
+        frame: None,
         image: None,
     },
     // The legend (legend, design D1): a free shape of automatic size that lists the symbols of the
@@ -1783,6 +1831,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         draw: None,
         tile_icon: None,
         connectable: false,
+        frame: None,
         image: None,
     },
     // The free text (free-text, design D1): text alone, with no fill and no outline, a free
@@ -1837,6 +1886,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
             min_h: 20.8,
             keep_ratio: None,
             keep_own_ratio: false,
+            corners_only: false,
         }),
         avatar: None,
         marker: None,
@@ -1849,6 +1899,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         draw: None,
         tile_icon: None,
         connectable: true,
+        frame: None,
         image: None,
     },
     // The four free shapes (shapes-core, design D1): editor choices, not unFIX symbols. Shift
@@ -1971,6 +2022,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
         tile_icon: None,
         image: None,
         connectable: false,
+        frame: None,
     },
 ];
 
@@ -2006,7 +2058,8 @@ mod tests {
     }
 
     /// The palette groups of the page, in their order, as the kinds the tests name them by.
-    const KEYS: [&str; 50] = [
+    const KEYS: [&str; 51] = [
+        "frame",
         "base",
         "baseStronglyAligned",
         "baseLooselyAligned",
@@ -2090,9 +2143,9 @@ mod tests {
     ];
 
     #[test]
-    fn the_table_holds_50_kinds_and_32_in_the_palette() {
-        // Spec `shape-definitions` changed by `connectors-model`: 50 kinds, 32 shown, 18 hidden.
-        assert_eq!(DEFINITIONS.len(), 50);
+    fn the_table_holds_51_kinds_and_33_in_the_palette() {
+        // Spec `shape-definitions` changed by `frames`: 51 kinds, 33 shown, 18 hidden.
+        assert_eq!(DEFINITIONS.len(), 51);
         for (i, a) in DEFINITIONS.iter().enumerate() {
             for b in &DEFINITIONS[i + 1..] {
                 assert_ne!(a.key, b.key);
@@ -2104,8 +2157,9 @@ mod tests {
             .filter(|d| d.in_palette)
             .map(|d| d.key)
             .collect();
-        assert_eq!(visible.len(), 32);
+        assert_eq!(visible.len(), 33);
         for key in [
+            "frame",
             "shapeOval",
             "shapeRect",
             "shapeDiamond",
@@ -2189,7 +2243,8 @@ mod tests {
                     min_w: 16.0,
                     min_h: 16.0,
                     keep_ratio: Some(1.0),
-                    keep_own_ratio: false
+                    keep_own_ratio: false,
+                    corners_only: false
                 }),
                 "{key}"
             );
@@ -2246,7 +2301,8 @@ mod tests {
                     || d.key == "image"
                     || d.key == "card"
                     || d.family == Family::Shape
-                    || d.family == Family::Connector),
+                    || d.family == Family::Connector
+                    || d.family == Family::Frame),
                 "{}",
                 d.key
             );
@@ -2323,7 +2379,8 @@ mod tests {
                     min_w: 32.0,
                     min_h: 16.0,
                     keep_ratio: Some(2.0),
-                    keep_own_ratio: false
+                    keep_own_ratio: false,
+                    corners_only: false
                 }),
                 "{key}"
             );
@@ -2385,7 +2442,8 @@ mod tests {
                 min_w: 16.0,
                 min_h: 16.0,
                 keep_ratio: Some(1.0),
-                keep_own_ratio: false
+                keep_own_ratio: false,
+                corners_only: false
             })
         );
         assert_eq!(d.text, None, "a badge carries no text");
@@ -2556,9 +2614,9 @@ mod tests {
         assert_eq!(
             layers,
             [
-                20, 20, 20, 20, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 40, 40, 40, 40, 40, 50, 60,
-                60, 70, 70, 70, 70, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 100,
-                100, 100, 100, 100, 100, 100, 100, 100, 100
+                10, 20, 20, 20, 20, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 40, 40, 40, 40, 40, 50,
+                60, 60, 70, 70, 70, 70, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80,
+                100, 100, 100, 100, 100, 100, 100, 100, 100, 100
             ]
         );
         assert!(layers.windows(2).all(|w| w[0] <= w[1]));
@@ -2665,6 +2723,7 @@ mod tests {
                 k if k.starts_with("team") => Family::Teaming,
                 k if k.starts_with("shape") => Family::Shape,
                 "connector" => Family::Connector,
+                "frame" => Family::Frame,
                 _ => Family::Note,
             };
             assert_eq!(d.family, expected, "{}", d.key);
@@ -2677,18 +2736,19 @@ mod tests {
         // neither (nested-containment, design D1).
         for d in DEFINITIONS {
             let role = d.role;
-            // The Post-it, the legend and the connector are the only kinds that are neither, so
-            // every other kind states one part (connectors-model adds the connector).
+            // The Post-it, the legend, the connector and the frame are the only kinds that are
+            // neither, so every other kind states one part (connectors-model adds the connector,
+            // frames the frame).
             assert_eq!(
                 role.contains || role.contained,
-                !["postIt", "legend", "connector"].contains(&d.key),
+                !["postIt", "legend", "connector", "frame"].contains(&d.key),
                 "{}",
                 d.key
             );
             assert!(
                 matches!(
                     role.hit,
-                    HitArea::Outline | HitArea::Surface | HitArea::Line
+                    HitArea::Outline | HitArea::Surface | HitArea::Line | HitArea::Band
                 ),
                 "{}",
                 d.key
@@ -2725,18 +2785,18 @@ mod tests {
             let expected = matches!(d.family, Family::Forum | Family::Crew);
             assert_eq!(d.role.peer, expected, "{}", d.key);
         }
-        // 33 since `connectors-model` adds the connector, which is no peer.
-        assert_eq!(DEFINITIONS.iter().filter(|d| !d.role.peer).count(), 33);
+        // 34 since `frames` adds the frame, which is no peer.
+        assert_eq!(DEFINITIONS.iter().filter(|d| !d.role.peer).count(), 34);
     }
 
     #[test]
     fn every_kind_but_the_post_it_and_the_legend_can_be_contained() {
         // Since `connectors-model` the connector is never contained either: it follows the shapes
-        // its ends are attached to and no container.
+        // its ends are attached to and no container. Since `frames` the frame is not either.
         for d in DEFINITIONS {
             assert_eq!(
                 d.role.contained,
-                !["postIt", "legend", "connector"].contains(&d.key),
+                !["postIt", "legend", "connector", "frame"].contains(&d.key),
                 "{}",
                 d.key
             );
@@ -2751,6 +2811,9 @@ mod tests {
                 HitArea::Outline
             } else if d.family == Family::Connector {
                 HitArea::Line
+            } else if d.family == Family::Frame {
+                // The frame is hit on the band of its line and on its name (frames, design D1).
+                HitArea::Band
             } else {
                 HitArea::Surface
             };
@@ -2768,7 +2831,7 @@ mod tests {
                 Family::Turf | Family::Note | Family::Annotation | Family::Teaming => false,
                 // The oval is an ellipse; the rectangle, the diamond and the triangle are not.
                 Family::Shape => d.key == "shapeOval",
-                Family::Connector => false,
+                Family::Connector | Family::Frame => false,
             };
             assert_eq!(d.primitive == Primitive::Ellipse, ellipse, "{}", d.key);
         }
@@ -2880,6 +2943,7 @@ mod tests {
                         | Family::Teaming
                         | Family::Shape
                         | Family::Connector
+                        | Family::Frame
                 );
             assert_eq!(d.icon.is_none(), without, "{}", d.key);
         }
@@ -3011,7 +3075,11 @@ mod tests {
                 && d.image.is_none()
                 && !matches!(
                     d.family,
-                    Family::Person | Family::Annotation | Family::Teaming | Family::Connector
+                    Family::Person
+                        | Family::Annotation
+                        | Family::Teaming
+                        | Family::Connector
+                        | Family::Frame
                 )
         }) {
             let text = d.text.expect(d.key);
@@ -3073,7 +3141,7 @@ mod tests {
                 && d.image.is_none()
                 && !matches!(
                     d.family,
-                    Family::Annotation | Family::Teaming | Family::Connector
+                    Family::Annotation | Family::Teaming | Family::Connector | Family::Frame
                 )
         }) {
             let expected = if ["crewBar", "crewGovernance", "crewPlatform"].contains(&d.key) {
@@ -3096,7 +3164,7 @@ mod tests {
                 && d.image.is_none()
                 && !matches!(
                     d.family,
-                    Family::Annotation | Family::Teaming | Family::Connector
+                    Family::Annotation | Family::Teaming | Family::Connector | Family::Frame
                 )
         }) {
             let white = ["crewFacilitation", "crewCapability"].contains(&d.key);
@@ -3148,7 +3216,8 @@ mod tests {
                 min_w: 40.0,
                 min_h: 20.8,
                 keep_ratio: None,
-                keep_own_ratio: false
+                keep_own_ratio: false,
+                corners_only: false
             })
         );
     }
@@ -3197,7 +3266,8 @@ mod tests {
                 min_w: 60.0,
                 min_h: 60.0,
                 keep_ratio: None,
-                keep_own_ratio: false
+                keep_own_ratio: false,
+                corners_only: false
             })
         );
     }
@@ -3253,7 +3323,8 @@ mod tests {
                     min_w: 40.0,
                     min_h: 40.0,
                     keep_ratio: None,
-                    keep_own_ratio: false
+                    keep_own_ratio: false,
+                    corners_only: false
                 }),
                 "{}",
                 d.key
@@ -3271,6 +3342,19 @@ mod tests {
                 // The box of a connector is the box of its route: no resize part
                 // (connectors-model, design D1).
                 Family::Connector => assert_eq!(d.resize, None, "{}", d.key),
+                // A frame stops at 160 wide, by its four corners only (frames, design D1).
+                Family::Frame => assert_eq!(
+                    d.resize,
+                    Some(ResizeSpec {
+                        min_w: 160.0,
+                        min_h: 90.0,
+                        keep_ratio: None,
+                        keep_own_ratio: false,
+                        corners_only: true
+                    }),
+                    "{}",
+                    d.key
+                ),
                 Family::Note => {}
                 // A free shape stops at 20 by 20 and keeps no ratio (shapes-core, design D1).
                 Family::Shape => assert_eq!(
@@ -3279,7 +3363,8 @@ mod tests {
                         min_w: 20.0,
                         min_h: 20.0,
                         keep_ratio: None,
-                        keep_own_ratio: false
+                        keep_own_ratio: false,
+                        corners_only: false
                     }),
                     "{}",
                     d.key
@@ -3291,7 +3376,8 @@ mod tests {
                         min_w: 16.0,
                         min_h: 16.0,
                         keep_ratio: Some(1.0),
-                        keep_own_ratio: false
+                        keep_own_ratio: false,
+                        corners_only: false
                     }),
                     "{}",
                     d.key
@@ -3303,7 +3389,8 @@ mod tests {
                         min_w: 32.0,
                         min_h: 16.0,
                         keep_ratio: Some(2.0),
-                        keep_own_ratio: false
+                        keep_own_ratio: false,
+                        corners_only: false
                     }),
                     "{}",
                     d.key
@@ -3314,7 +3401,8 @@ mod tests {
                         min_w: 40.0,
                         min_h: 40.0,
                         keep_ratio: None,
-                        keep_own_ratio: false
+                        keep_own_ratio: false,
+                        corners_only: false
                     }),
                     "{}",
                     d.key
@@ -3335,7 +3423,8 @@ mod tests {
                     min_w: 40.0,
                     min_h: 40.0,
                     keep_ratio: None,
-                    keep_own_ratio: false
+                    keep_own_ratio: false,
+                    corners_only: false
                 }),
                 "{key}"
             );
@@ -3434,7 +3523,11 @@ mod tests {
                 && d.image.is_none()
                 && !matches!(
                     d.family,
-                    Family::Person | Family::Annotation | Family::Teaming | Family::Connector
+                    Family::Person
+                        | Family::Annotation
+                        | Family::Teaming
+                        | Family::Connector
+                        | Family::Frame
                 )
         }) {
             let text = d.text.unwrap();
@@ -3474,11 +3567,12 @@ mod tests {
     /// robot avatar (see `the_table_holds_every_kind`).
     #[test]
     fn every_definition_casts_the_shadow() {
-        // Spec `shape-definitions` changed by `connectors-model`: every row but the connector.
+        // Spec `shape-definitions` changed by `connectors-model`: every row but the connector,
+        // and by `frames`: every row but the connector and the frame.
         for d in DEFINITIONS {
             assert_eq!(
                 d.style.shadow,
-                d.key != "connector",
+                !["connector", "frame"].contains(&d.key),
                 "{} casts the shadow",
                 d.key
             );
@@ -3585,7 +3679,11 @@ mod tests {
                 Family::Teaming => Some(LegendHeading::Team),
                 Family::Annotation if d.key == "lifecycleBadge" => Some(LegendHeading::Stage),
                 Family::Annotation => Some(LegendHeading::Star),
-                Family::Person | Family::Note | Family::Shape | Family::Connector => None,
+                Family::Person
+                | Family::Note
+                | Family::Shape
+                | Family::Connector
+                | Family::Frame => None,
             };
             assert_eq!(d.legend_heading, expected, "{}", d.key);
         }
@@ -3983,5 +4081,92 @@ mod tests {
     #[test]
     fn a_key_with_no_definition_is_not_found() {
         assert!(definition(&KindId::new("nope")).is_none());
+    }
+
+    // Spec `shape-definitions` changed by `frames`: "Every kind has a definition".
+
+    #[test]
+    fn the_table_holds_51_kinds_33_shown() {
+        assert_eq!(DEFINITIONS.len(), 51);
+        assert_eq!(DEFINITIONS.iter().filter(|d| d.in_palette).count(), 33);
+        assert_eq!(DEFINITIONS.iter().filter(|d| !d.in_palette).count(), 18);
+        assert!(get("frame").in_palette);
+    }
+
+    /// "The frame is a marker hit on its line that is never contained".
+    #[test]
+    fn the_frame_is_a_marker_hit_on_its_line_that_is_never_contained() {
+        let d = get("frame");
+        assert_eq!(d.name_key, "kind.frame");
+        assert_eq!(d.family, Family::Frame);
+        assert!(!d.role.contains);
+        assert!(!d.role.contained);
+        assert_eq!(d.role.hit, HitArea::Band);
+        assert!(!d.role.peer);
+        assert!(!d.role.footprint);
+        assert_eq!((d.layer, d.legacy_layer), (10, 10));
+        assert!(!d.style.shadow);
+        assert!(!d.rotatable);
+        assert!(!d.connectable);
+        assert_eq!(d.legend_heading, None);
+        assert!(d.in_palette);
+        assert!(!d.legacy);
+        assert_eq!(d.text, None);
+        assert_eq!(d.draw, None);
+        assert_eq!(d.primitive, Primitive::Rect);
+        assert_eq!(
+            d.default_size,
+            Size {
+                w: 1280.0,
+                h: 720.0
+            }
+        );
+        let resize = d.resize.expect("the frame is resizable");
+        assert_eq!(resize.min_w, 160.0);
+        assert!(resize.corners_only);
+        assert_eq!(resize.keep_ratio, None);
+        assert!(!resize.keep_own_ratio);
+        assert_eq!(
+            d.frame,
+            Some(FrameSpec {
+                default_height: 720.0,
+                min_width: 160.0,
+                band: 6.0,
+            })
+        );
+    }
+
+    /// "Every definition casts the shadow": every row but the connector and the frame.
+    #[test]
+    fn every_definition_but_the_connector_and_the_frame_casts_the_shadow() {
+        assert!(!get("frame").style.shadow);
+        for d in DEFINITIONS {
+            assert_eq!(
+                d.style.shadow,
+                !["connector", "frame"].contains(&d.key),
+                "{}",
+                d.key
+            );
+        }
+    }
+
+    #[test]
+    fn only_the_frame_shows_its_corners_only() {
+        assert!(get("frame").resize.is_some_and(|r| r.corners_only));
+        for d in DEFINITIONS {
+            assert_eq!(
+                d.resize.is_some_and(|r| r.corners_only),
+                d.key == "frame",
+                "{}",
+                d.key
+            );
+            assert_eq!(d.frame.is_some(), d.key == "frame", "{}", d.key);
+        }
+    }
+
+    #[test]
+    fn the_frame_is_the_first_row_of_the_table() {
+        assert_eq!(DEFINITIONS[0].key, "frame");
+        assert!(DEFINITIONS[1..].iter().all(|d| d.layer > 10));
     }
 }
