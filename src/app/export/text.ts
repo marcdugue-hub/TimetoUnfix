@@ -34,8 +34,25 @@ function ascentOf(style: CSSStyleDeclaration): number {
 	return metrics.fontBoundingBoxAscent || size * 0.8
 }
 
+/**
+ * The decoration lines of a text node: those of its ancestors up to the root of the text. CSS
+ * decorations are propagated to the descendants, not inherited, so the parent of a text inside
+ * `<s><strong>` reports none (text-marks, design D6).
+ */
+function decorationOf(node: Text, root: Element): string {
+	const lines = new Set<string>()
+	for (let el = node.parentElement; el; el = el.parentElement) {
+		for (const line of ['underline', 'line-through']) {
+			if (getComputedStyle(el).textDecorationLine.includes(line)) lines.add(line)
+		}
+		if (el === root) break
+	}
+	return [...lines].join(' ')
+}
+
 function textElement(
 	style: CSSStyleDeclaration,
+	decoration: string,
 	text: string,
 	xs: number[],
 	baseline: number,
@@ -49,24 +66,29 @@ function textElement(
 	node.setAttribute('font-weight', style.fontWeight)
 	node.setAttribute('font-style', style.fontStyle)
 	node.setAttribute('fill', style.color)
-	if (style.textDecorationLine.includes('underline'))
-		node.setAttribute('text-decoration', 'underline')
+	if (decoration !== '') node.setAttribute('text-decoration', decoration)
 	node.textContent = text
 	return node
 }
 
 /** The runs of one text node: its characters grouped by line, each at its laid out x. */
-function runsOf(node: Text, origin: Origin, offset: { x: number; y: number }): SVGElement[] {
+function runsOf(
+	node: Text,
+	root: Element,
+	origin: Origin,
+	offset: { x: number; y: number },
+): SVGElement[] {
 	const parent = node.parentElement
 	if (!parent) return []
 	const style = getComputedStyle(parent)
+	const decoration = decorationOf(node, root)
 	const ascent = ascentOf(style)
 	const range = document.createRange()
 	const runs: SVGElement[] = []
 	let line: { top: number; text: string; xs: number[] } | null = null
 	const flush = () => {
 		if (line && line.text.trim() !== '') {
-			runs.push(textElement(style, line.text, line.xs, line.top + ascent))
+			runs.push(textElement(style, decoration, line.text, line.xs, line.top + ascent))
 		}
 		line = null
 	}
@@ -140,7 +162,7 @@ export function svgTextOf(live: Element): SVGElement | null {
 		group.setAttribute('data-part', 'label')
 		const walker = document.createTreeWalker(copy, NodeFilter.SHOW_TEXT)
 		for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-			group.append(...runsOf(node as Text, origin, offset))
+			group.append(...runsOf(node as Text, copy, origin, offset))
 		}
 		for (const item of copy.querySelectorAll('ul > li')) {
 			if (item instanceof HTMLElement) group.append(bullet(item, origin, offset))
