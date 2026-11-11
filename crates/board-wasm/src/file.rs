@@ -79,12 +79,6 @@ pub fn is_marked_copy(text: &str) -> bool {
     clipboard::is_marked(text)
 }
 
-/// The canonical text of a plain text the user pasted and whether it was cut at the limit, or
-/// `None` when it holds nothing but spaces and line breaks.
-pub fn plain_text(text: &str) -> Option<(String, bool)> {
-    richtext::from_plain(text)
-}
-
 /// The canonical text of a plain text the user pasted on the board (read as Markdown when it
 /// holds a construct, as typed otherwise) and whether it was cut, or `None` when it is blank.
 pub fn pasted_plain(text: &str) -> Option<(String, bool)> {

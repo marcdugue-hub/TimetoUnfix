@@ -141,22 +141,12 @@ pub fn is_marked_copy(text: &str) -> bool {
     file::is_marked_copy(text)
 }
 
-/// A pasted plain text as the core stores it, and whether it was cut at the limit.
+/// A pasted text as the core stores it, and whether it was cut at the limit.
 #[derive(Debug, Clone, PartialEq, Serialize, Tsify)]
 #[serde(rename_all = "camelCase")]
 pub struct PastedText {
     pub text: String,
     pub cut: bool,
-}
-
-/// The canonical paragraphs of a plain text the user pasted (line breaks kept, format characters
-/// as typed, at most 10 000 characters), or nothing when the text is blank.
-#[wasm_bindgen]
-pub fn plain_text(text: &str) -> Result<Option<Ts<PastedText>>, JsError> {
-    file::plain_text(text)
-        .map(|(text, cut)| PastedText { text, cut }.into_ts())
-        .transpose()
-        .map_err(JsError::from)
 }
 
 /// The canonical text of a plain text pasted on the board (read as Markdown when it holds a

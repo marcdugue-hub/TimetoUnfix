@@ -30,9 +30,9 @@ import init, {
 	connector_label_point,
 	is_marked_copy,
 	link_address,
+	pasted_plain,
 	pasted_plain_structure,
 	pasted_rich,
-	plain_text,
 	read_clipboard,
 	read_text,
 	write_text,
@@ -1005,7 +1005,7 @@ export class BoardGateway {
 	pasteForeignText(text: string, html: string): void {
 		const structure = pastedStructure(text, html, { pastedPlain: pasted_plain_structure })
 		if (!structure) return
-		const pasted = structure.html ? pasted_rich(structure.text) : plain_text(text)
+		const pasted = structure.html ? pasted_rich(structure.text) : pasted_plain(text)
 		if (!pasted) return
 		const minHeight = this.scene.neededHeightFor('text', pasted.text) ?? 0
 		this.refusals = []
