@@ -1033,3 +1033,139 @@ test.describe('Every style of a connector is exported as drawn', () => {
 		expect(vx + vw).toBeGreaterThanOrEqual(335 + 32)
 	})
 })
+
+test.describe('The label of a connector is exported with its cut', () => {
+	const viewBox = (svg: string) =>
+		(/viewBox="([^"]+)"/.exec(svg)?.[1] ?? '').trim().split(/\s+/).map(Number)
+
+	/** A connector `k` with its label, between A and B or between two free ends. */
+	const withLabel = (text: string | null, free = false) => {
+		const k = free
+			? joint('k', { x: 100, y: 100 }, { x: 300, y: 100 }, 'straight')
+			: joint('k', { shape: 'A', anchor: 'right' }, { shape: 'B', anchor: 'left' })
+		return {
+			shapes: [
+				...(free ? [] : [box160('A', 100, 100), box160('B', 400, 100)]),
+				text === null ? k : { ...k, text },
+			],
+			settings: { ...NO_SHADOWS, nonOverlap: false, guides: false },
+		}
+	}
+
+	/** The field of the label of `k` as the board draws it, in document units. */
+	const boardField = async (page: import('@playwright/test').Page) => {
+		const label = page.locator('[data-shape-id="k"] [data-part="label"]')
+		await expect(label).toHaveCount(1)
+		const box = await label.boundingBox()
+		const board = await page.getByTestId('board').boundingBox()
+		const camera = await readCamera(page)
+		if (!box || !board) throw new Error('no label drawn')
+		return {
+			x: (box.x - board.x) / camera.zoom + camera.x,
+			y: (box.y - board.y) / camera.zoom + camera.y,
+			w: box.width / camera.zoom,
+			h: box.height / camera.zoom,
+		}
+	}
+
+	/** The translation of the group of `k` in the file. */
+	const origin = async (page: import('@playwright/test').Page, svg: string) => {
+		const [group] = await svgQuery(page, svg, '[data-shape-id="k"]')
+		const m = /translate\(\s*([-\d.]+)[ ,]+([-\d.]+)\s*\)/.exec(group?.attrs.transform ?? '')
+		return { x: Number(m?.[1]), y: Number(m?.[2]) }
+	}
+
+	test('The label is in the SVG as text', async ({ page }) => {
+		await seed(page, withLabel('::center:: Yes'))
+		await boardField(page)
+		const svg = svgText(await exportAs(page, { format: 'svg' }))
+		const [label] = await svgQuery(page, svg, '[data-shape-id="k"] [data-part="label"]')
+		expect(label?.tag).toBe('foreignObject')
+		expect(label?.text).toContain('Yes')
+		const o = await origin(page, svg)
+		const cx = o.x + Number(label?.attrs.x) + Number(label?.attrs.width) / 2
+		const cy = o.y + Number(label?.attrs.y) + Number(label?.attrs.height) / 2
+		expect(Math.abs(cx - 330)).toBeLessThanOrEqual(0.5)
+		expect(Math.abs(cy - 150)).toBeLessThanOrEqual(0.5)
+		// The export drops the test ids of the page: the text is the rich text of the label.
+		const [text] = await svgQuery(page, svg, '[data-shape-id="k"] [data-part="label"] .rich-text')
+		expect(text?.attrs['data-text-color']).toBe('#000000')
+		expect(text?.attrs.style).toContain('font-size: 14px')
+	})
+
+	test('The cut is in the SVG', async ({ page }) => {
+		await seed(page, withLabel('::center:: Yes'))
+		const field = await boardField(page)
+		const svg = svgText(await exportAs(page, { format: 'svg' }))
+		const [line] = await svgQuery(page, svg, '[data-shape-id="k"] [data-part="line"]')
+		const [head] = await svgQuery(page, svg, '[data-shape-id="k"] [data-part="head-end"]')
+		const ref = line?.attrs.mask ?? ''
+		expect(ref).toMatch(/^url\(#.+\)$/)
+		expect(head?.attrs.mask).toBe(ref)
+		const id = /^url\(#(.+)\)$/.exec(ref)?.[1] ?? ''
+		const [hole] = await svgQuery(
+			page,
+			svg,
+			`[data-shape-id="k"] mask[id="${id}"] rect[fill="#000"]`,
+		)
+		expect(hole).toBeDefined()
+		const o = await origin(page, svg)
+		const got = {
+			x: o.x + Number(hole?.attrs.x),
+			y: o.y + Number(hole?.attrs.y),
+			w: Number(hole?.attrs.width),
+			h: Number(hole?.attrs.height),
+		}
+		const want = { x: field.x - 4, y: field.y - 4, w: field.w + 8, h: field.h + 8 }
+		for (const key of ['x', 'y', 'w', 'h'] as const)
+			expect(Math.abs(got[key] - want[key]), key).toBeLessThanOrEqual(0.5)
+		// No filled rectangle over the line, and every reference of the file is to the file itself.
+		const rects = await svgQuery(page, svg, '[data-shape-id="k"] rect')
+		const masked = await svgQuery(page, svg, '[data-shape-id="k"] mask rect')
+		expect(rects.length).toBe(masked.length)
+		for (const [, target] of svg.matchAll(/url\(#([^)]+)\)/g))
+			expect(await svgQuery(page, svg, `[id="${target}"]`), target).toHaveLength(1)
+	})
+
+	test('The PNG shows the label and the cut', async ({ page }) => {
+		await seed(page, withLabel('::center:: Yes', true))
+		const field = await boardField(page)
+		const [vx, vy] = viewBox(svgText(await exportAs(page, { format: 'svg' }))) as [number, number]
+		const file = await exportAs(page, { format: 'png', scale: 2, background: true })
+		const image = await decodePng(page, file.bytes)
+		const at = (x: number, y: number) => {
+			const i = (Math.round((y - vy) * 2) * image.w + Math.round((x - vx) * 2)) * 4
+			return [image.data[i], image.data[i + 1], image.data[i + 2]] as number[]
+		}
+		expect(at(field.x - 2, 100)).toEqual([0xf2, 0xf2, 0xf2])
+		expect(Math.max(...at(field.x - 20, 100))).toBeLessThan(100)
+		let dark = 0
+		for (let y = field.y; y <= field.y + field.h; y += 0.5)
+			for (let x = field.x; x <= field.x + field.w; x += 0.5)
+				if (Math.max(...at(x, y)) < 100) dark++
+		expect(dark).toBeGreaterThan(0)
+	})
+
+	test('The view box holds the label', async ({ page }) => {
+		await seed(page, withLabel('::center:: One\n::center:: Two\n::center:: Three', true))
+		const field = await boardField(page)
+		expect(field.h).toBeGreaterThan(3 * 18.2 - 1)
+		const [, vy, , vh] = viewBox(svgText(await exportAs(page, { format: 'svg' }))) as [
+			number,
+			number,
+			number,
+			number,
+		]
+		expect(Math.abs(vy - (field.y - 32))).toBeLessThanOrEqual(0.5)
+		expect(Math.abs(vy + vh - (field.y + field.h + 32))).toBeLessThanOrEqual(0.5)
+	})
+
+	test('A connector with no label is exported whole', async ({ page }) => {
+		await seed(page, withLabel(null))
+		const svg = svgText(await exportAs(page, { format: 'svg' }))
+		const [line] = await svgQuery(page, svg, '[data-shape-id="k"] [data-part="line"]')
+		expect(line).toBeDefined()
+		expect(line?.attrs.mask).toBeUndefined()
+		expect(await svgQuery(page, svg, '[data-shape-id="k"] mask')).toHaveLength(0)
+	})
+})
