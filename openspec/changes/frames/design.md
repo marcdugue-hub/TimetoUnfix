@@ -138,9 +138,9 @@ Nothing new goes through the `HostAdapter`: the frame and its gestures are point
 
 | Case (p95 move ms / p95 draw ms / median frame ms / idle ms) | Before | After |
 |---|---|---|
-| Free drag at baseline size | 0.8 / 0.3 / 16.7 / 16.7 | |
-| Dragging a shape across a page of many frames (new) | – | |
-| Drawing a frame on a page of many frames (new) | – | |
+| Free drag at baseline size | 0.8 / 0.3 / 16.7 / 16.7 | 0.7 / 0.3 / 16.7 / 16.7 |
+| Dragging a shape across a page of many frames (new) | – | 0.7 / 0.3 / 16.7 / 16.7 |
+| Drawing a frame on a page of many frames (new) | – | 0.7 / 0.5 / 16.7 / 16.7 |
 
 ### D18. The decision record
 
@@ -166,5 +166,6 @@ No migration: two optional fields with defaults, the format version unchanged; a
 - **Moving a frame** (tasks 7.1 and 7.2): no code was needed; the role of the row (`contains: false`, `contained: false`, `footprint: false`) already makes a frame move alone, never a parent, and no obstacle for a Base. The eight tests of group 7 are guards.
 - **The frames in the file** (tasks 13.1 and 13.2): `settle_frames` at the open of a document was written with the rest of design D3 in task 9.2 (the open is where `settle_legend` already ran), so the tests of group 13 pass at once and are guards; the serde of `name` and `frameRatio` came with group 2. The clipboard scenarios run while another Playwright run wrote `test-results/` failed on a missing trace file (ENOENT) and pass alone.
 - **The legend and the pages** (tasks 14.1 and 14.2): no code was needed; the row states no legend heading and the page duplicate copies every shape in paint order. The five tests of group 14 are guards.
-- **A list of frames needs a shape to export**: the spec scenarios "The frames are listed in the order of the page" seed frames only, but a page of frames only disables the Export button ("A page of frames only disables the button"); the tests add a Post-it. Task 15.3 stays unticked: its desktop scenario (`e2e-desktop/export.spec.ts`, the native save dialog proposes the name of the frame) is not written yet.
+- **A list of frames needs a shape to export**: the spec scenarios "The frames are listed in the order of the page" seed frames only, but a page of frames only disables the Export button ("A page of frames only disables the button"); the tests add a Post-it. The desktop scenario of task 15.3 (`e2e-desktop/export.spec.ts`, "Desktop: the save dialog proposes the name of the frame") was written after the Scope of task 15.4 (a resumed apply): it passes on its own commit and was seen failing on 4bebe46b, the commit before the Scope (no `export-scope-frame` in the dialog); its commit says so.
 - **The words in both languages** (tasks 17.1 and 17.2): every key was added with the group that uses it (9, 10, 11, 15, 16), so the five Playwright scenarios and the Vitest test of group 17 pass at once (guards) and task 17.2 needs no code. A modal dialog owns the window in the web build (the language command does nothing while one is open), so "The scope is named in both languages" switches the language between two openings of the Export dialog.
+- **Fluidity after** (tasks 19.1 and 19.2): the two frame cases passed at once (guards), so no profiling or fix was needed. The whole `e2e/fluidity.spec.ts` ran three times on port 5191 (`TTUFX_PORT=5191 npx playwright test e2e/fluidity.spec.ts --project=chromium-fluidity --no-deps`), 12 cases passed in each run. Free drag: move p95 0.7 / 0.7 / 0.8 ms, draw p95 0.3 ms each, median frame and idle frame 16.7 ms each. Dragging a shape across a page of many frames: move p95 0.7 / 0.7 / 0.8 ms, draw p95 0.3 ms each, 16.7 ms each. Drawing a frame on a page of many frames: move p95 0.7 ms each, draw p95 0.5 ms each, 16.7 ms each. The first full run failed on the case "Free drag with every shadow at baseline size", which checks that every kind of the table is drawn by reading the shape groups only; the frame is drawn by its own layer (D10), so the check reads that layer too (a test commit with the same intention; only the chromium-fluidity project runs it).
