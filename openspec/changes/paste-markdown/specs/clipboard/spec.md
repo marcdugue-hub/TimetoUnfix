@@ -98,7 +98,7 @@ The system SHALL paste, when the user presses Cmd+V on macOS or Ctrl+V elsewhere
 
 #### Scenario: A formatted paste is one undo step
 - **WHEN** the clipboard holds the HTML `<h2>Plan</h2><ul><li><i>Un</i></li></ul>`, the user pastes, presses undo, then presses redo
-- **THEN** after the undo the document holds no free Text, and after the redo it holds one free Text whose text is the two lines `**Plan**` and `- *Un*`, selected
+- **THEN** after the undo the document holds no free Text, and after the redo it holds one free Text whose text is the two lines `**Plan**` and `- *Un*`, and nothing is selected (undo and redo select nothing, see `undo-redo`)
 
 #### Scenario: A paste of a text while a text is open belongs to the open text
 - **WHEN** a post-it is open for editing, the clipboard holds the text "Plan" and the user pastes
