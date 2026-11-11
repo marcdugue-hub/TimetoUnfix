@@ -20,6 +20,11 @@ export interface ToolbarSession {
 	anchor: { x: number; y: number; w: number; h: number }
 	/** The text is plain (the name of an avatar): only the two text sub-menus are shown. */
 	plain: boolean
+	/**
+	 * The short toolbar of the label of a connector (spec `rich-text`, connector-label design D9):
+	 * the text colour, the marks and the alignments, no font, no block and no link.
+	 */
+	short: boolean
 	/** The font key of the shape, or `undefined` for the system font. */
 	font: string | undefined
 	/** The text colour of the shape, or `undefined` for Automatic. */
@@ -190,11 +195,16 @@ export function TextToolbar({ session, t, onFont, onTextColor, onVerticalAlign }
 							? undefined
 							: { value: session.verticalAlign, onChange: onVerticalAlign }
 					}
+					short={session.short}
 					leading={
-						<>
-							{font}
-							{color}
-						</>
+						session.short ? (
+							color
+						) : (
+							<>
+								{font}
+								{color}
+							</>
+						)
 					}
 				/>
 			)}

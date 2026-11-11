@@ -5,8 +5,8 @@ pub mod file;
 
 use board_core::stacking::StackCommands;
 use board_core::{
-    Camera, Definitions, Delta, Document, DocumentProperties, Editor, ExportSettings, Fragment,
-    HistoryCounts, Input, LegendRow, Pt, RichText, richtext,
+    Camera, Connector, Definitions, Delta, Document, DocumentProperties, Editor, ExportSettings,
+    Fragment, HistoryCounts, Input, LegendRow, Pt, RichText, richtext,
 };
 use board_file::OpenError;
 use board_file::image::{self, ImageError};
@@ -113,6 +113,14 @@ pub fn write_text(text: Ts<RichText>) -> Result<String, JsError> {
 #[wasm_bindgen]
 pub fn link_address(input: &str) -> Option<String> {
     richtext::link_address(input)
+}
+
+/// The point of the label of a connector on its route, at the fraction it holds (connector-label,
+/// design D7): the page draws the label where the core hits it, from one function.
+#[wasm_bindgen]
+pub fn connector_label_point(connector: Ts<Connector>) -> Result<Ts<Pt>, JsError> {
+    let c = connector.to_rust()?;
+    Ok(board_core::connectors::point_at(c.route, &c.points, c.label_at()).into_ts()?)
 }
 
 /// The fragment a clipboard text holds, or nothing when the text is not a valid copy of this

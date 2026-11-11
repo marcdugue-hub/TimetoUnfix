@@ -143,7 +143,18 @@ test.describe('The connector is a free element of the table', () => {
 		expect(d?.style.shadow).toBe(false)
 		expect(d?.rotatable).toBe(false)
 		expect(d?.resize).toBeUndefined()
-		expect(d?.text).toBeUndefined()
+		// Spec `connectors` changed by `connector-label` (design D1): the connector carries a
+		// label placed on its line.
+		expect(d?.text).toMatchObject({
+			minFont: 14,
+			maxFont: 14,
+			lineHeight: 1.3,
+			align: 'center',
+			color: '#000000',
+			placement: { type: 'onLine', maxWidth: 200 },
+			shortToolbar: true,
+		})
+		expect(d?.text?.verticalAlign).toBeUndefined()
 		expect(d?.legendHeading).toBeUndefined()
 	})
 
@@ -1002,10 +1013,13 @@ test.describe('A selected connector shows a handle on each end', () => {
 	})
 
 	test('A connector opens no text', async ({ page }) => {
-		const at = await toScreen(page, { x: 400, y: 300 })
-		await page.mouse.dblclick(at.x, at.y)
+		// Spec `connectors` changed by `connector-label` (design D1): the scenario keeps its name;
+		// a click on the line then Enter opens the empty label of the connector.
+		await click(page, { x: 400, y: 300 })
+		expect(await selectedIds(page)).toEqual(['k'])
 		await page.keyboard.press('Enter')
-		expect(await editingId(page)).toBeNull()
+		expect(await editingId(page)).toBe('k')
+		await expect(page.getByTestId('text-editor-input')).toHaveText('')
 		expect(await selectedIds(page)).toEqual(['k'])
 	})
 

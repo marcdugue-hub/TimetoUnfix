@@ -21,10 +21,16 @@ fn spec_of(shape: &Shape) -> Option<TextSpec> {
 }
 
 /// True when the kind may carry a text box: it carries text, its text does not grow its shape
-/// (a Post-it and a free text have no box of their own, design D1) and it is not a marker, whose
+/// (a Post-it and a free text have no box of their own, design D1), it does not sit on the line of
+/// a connector, and it is not a marker, whose
 /// name is below its ring and whose four numbers wait for the Base (spec `base-marker`).
 pub fn storable(shape: &Shape) -> bool {
-    !crate::membership::is_marker(shape) && spec_of(shape).is_some_and(|spec| !spec.grow)
+    !crate::membership::is_marker(shape)
+        && spec_of(shape).is_some_and(|spec| {
+            // The label of a connector carries no text box: its fraction is its only place
+            // (connector-label, design D5).
+            !spec.grow && !matches!(spec.placement, TextPlacement::OnLine { .. })
+        })
 }
 
 /// True when the text of the kind lies outside its box (the name of an avatar).
@@ -79,6 +85,14 @@ fn area_of(shape: &Shape) -> Rect {
             y: shape.h + gap,
             w: width,
             h: spec.line_height * spec.max_font,
+        },
+        // The label of a connector sits on its route, not in the box of its shape: it has no area
+        // there and carries no text box (connector-label, design D4, D5).
+        TextPlacement::OnLine { .. } => Rect {
+            x: 0.0,
+            y: 0.0,
+            w: 0.0,
+            h: 0.0,
         },
     }
 }
@@ -424,6 +438,7 @@ mod tests {
                 width,
                 spec.line_height * spec.max_font,
             ),
+            TextPlacement::OnLine { .. } => todo!(),
         }
     }
 

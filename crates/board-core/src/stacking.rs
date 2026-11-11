@@ -262,6 +262,7 @@ mod tests {
             points: points.iter().map(|p| [p.0, p.1]).collect(),
             start_head: None,
             end_head: None,
+            label_at: None,
         });
         s
     }

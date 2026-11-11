@@ -27,6 +27,7 @@ fn a_connector(start_head: Option<Head>, end_head: Option<Head>) -> Shape {
         points: vec![[260.0, 150.0], [500.0, 150.0], [500.0, 400.0]],
         start_head,
         end_head,
+        label_at: None,
     });
     s
 }

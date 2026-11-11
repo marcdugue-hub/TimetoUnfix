@@ -258,6 +258,10 @@ pub enum TextPlacement {
     /// Outside the box, under it: a rectangle `width` wide, centered on the box, starting `gap`
     /// under it, one line high (the name of an avatar, avatar-smileys, design D4).
     Below { gap: f64, width: f64 },
+    /// On the line of a connector: a field centred on a point of its route, as wide as its widest
+    /// line and at most `max_width` (connector-label, design D2).
+    #[serde(rename_all = "camelCase")]
+    OnLine { max_width: f64 },
 }
 
 /// How the text of a kind is fitted to its box and where it sits (rich-post-it, design D1; labels:
@@ -308,6 +312,16 @@ pub struct TextSpec {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub area_share: Option<Insets>,
+    /// The formatting toolbar of the text is the short toolbar of a label (connector-label,
+    /// design D2 and D9): the page reads this field, never the key of the kind.
+    #[serde(default, skip_serializing_if = "is_false")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub short_toolbar: bool,
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref)]
+const fn is_false(b: &bool) -> bool {
+    !*b
 }
 
 /// Where the pictogram of a shape sits. The anchor is given by the kind, not by the proportions.
@@ -611,6 +625,7 @@ const fn label(area: Insets, align: TextAlign, color: &'static str, padding: f64
         auto_font: None,
         vertical_align: Some(VerticalAlign::Top),
         area_share: None,
+        short_toolbar: false,
     }
 }
 
@@ -700,6 +715,7 @@ const fn base(
                 auto_font: None,
                 vertical_align: None,
                 area_share: None,
+                short_toolbar: false,
             },
         }),
         rotatable: false,
@@ -977,6 +993,7 @@ const fn avatar(
             auto_font: None,
             vertical_align: None,
             area_share: None,
+            short_toolbar: false,
         }),
         resize: None,
         avatar: Some(AvatarSpec {
@@ -1240,6 +1257,7 @@ const fn free_shape(
             auto_font: None,
             vertical_align: Some(VerticalAlign::Middle),
             area_share,
+            short_toolbar: false,
         }),
         resize: Some(ResizeSpec {
             min_w: 20.0,
@@ -1698,6 +1716,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
             auto_font: None,
             vertical_align: None,
             area_share: None,
+            short_toolbar: false,
         }),
         resize: Some(ResizeSpec {
             min_w: 60.0,
@@ -1811,6 +1830,7 @@ pub const DEFINITIONS: &[ShapeDef] = &[
             auto_font: Some(16.0),
             vertical_align: None,
             area_share: None,
+            short_toolbar: false,
         }),
         resize: Some(ResizeSpec {
             min_w: 40.0,
@@ -1892,9 +1912,12 @@ pub const DEFINITIONS: &[ShapeDef] = &[
     // connectors, relations being read from position and overlap (V9,
     // `unfix/02-lire-le-schema.md`); connectors are a free annotation layer outside the norm,
     // chosen by the owner (issue #143), with no warning. A free element of the free stack, never
-    // contained, hit on its line, with no shadow, no turn, no resize, no text and no legend
-    // heading; hidden from the palette (a later change adds the gesture that draws one). Its box
-    // is the box of its route, so the row holds no size. Black, 2 document units wide, solid.
+    // contained, hit on its line, with no shadow, no turn, no resize and no legend heading;
+    // hidden from the palette (a later change adds the gesture that draws one). Its box is the box
+    // of its route, so the row holds no size. Black, 2 document units wide, solid. It carries one
+    // text, its label (connector-label, design D2): a fixed font of 14 with the line height 1.3,
+    // centred, black, on its line with the maximum width 200, the short toolbar of a label, no
+    // vertical alignment.
     ShapeDef {
         key: "connector",
         name_key: "kind.connector",
@@ -1918,7 +1941,23 @@ pub const DEFINITIONS: &[ShapeDef] = &[
             shadow: false,
         },
         icon: None,
-        text: None,
+        text: Some(TextSpec {
+            min_font: 14.0,
+            max_font: 14.0,
+            padding: 0.0,
+            line_height: 1.3,
+            area: insets(0.0, 0.0, 0.0, 0.0),
+            align: TextAlign::Center,
+            color: "#000000",
+            grow: false,
+            opens_on_create: false,
+            placement: TextPlacement::OnLine { max_width: 200.0 },
+            plain: false,
+            auto_font: None,
+            vertical_align: None,
+            area_share: None,
+            short_toolbar: true,
+        }),
         resize: None,
         avatar: None,
         marker: None,
@@ -3013,7 +3052,12 @@ mod tests {
             assert!(area.bottom >= icon.size, "{}", d.key);
             assert!(area.top + area.bottom < d.default_size.h, "{}", d.key);
         }
-        for d in DEFINITIONS.iter().filter(|d| d.text.is_some()) {
+        // The label of a connector lies on its line, not in a box (connector-label, design D2):
+        // its row has no default size and its area is not read.
+        for d in DEFINITIONS.iter().filter(|d| {
+            d.text
+                .is_some_and(|t| !matches!(t.placement, TextPlacement::OnLine { .. }))
+        }) {
             let area = d.text.unwrap().area;
             assert!(area.left + area.right < d.default_size.w, "{}", d.key);
             assert!(area.top + area.bottom < d.default_size.h, "{}", d.key);
@@ -3823,7 +3867,9 @@ mod tests {
         assert!(!d.style.shadow);
         assert!(!d.rotatable);
         assert_eq!(d.resize, None);
-        assert_eq!(d.text, None);
+        // Spec `connectors` changed by `connector-label` (design D1, D2): the connector carries a
+        // text, its label, placed on its line.
+        assert_connector_label(d);
         assert_eq!(d.legend_heading, None);
         assert_eq!(d.primitive, Primitive::Connector);
         // The default look: black, 2 document units wide, solid, no fill (design D1).
@@ -3870,11 +3916,42 @@ mod tests {
         );
         assert_eq!(d.legend_heading, None);
         assert!(!d.style.shadow && !d.rotatable && !d.in_palette && !d.connectable);
-        assert!(d.text.is_none() && d.resize.is_none());
+        // Spec `shape-definitions` changed by `connector-label` (design D1): a text placed on its
+        // line, with a fixed font, the short toolbar and no vertical alignment.
+        assert_connector_label(d);
+        assert!(d.resize.is_none());
         assert_eq!((d.layer, d.legacy_layer), (FREE_LAYER, 100));
         assert!(d.icon.is_none() && d.avatar.is_none() && d.marker.is_none());
         assert!(d.image.is_none() && d.layout.is_none() && d.draw.is_none());
         assert!(!d.unique && !d.numbered && d.letter.is_none() && d.tile_icon.is_none());
+    }
+
+    /// The text part of the connector row (connector-label, design D2): the fixed font 14, the
+    /// line height 1.3, centred, black, on the line with the maximum width 200, the short toolbar,
+    /// no vertical alignment, never growing its shape, rich, not opened at creation.
+    fn assert_connector_label(d: &ShapeDef) {
+        let text = d.text.expect("the connector carries a text part");
+        assert_eq!((text.min_font, text.max_font), (14.0, 14.0));
+        assert_eq!(text.line_height, 1.3);
+        assert_eq!(text.align, TextAlign::Center);
+        assert_eq!(text.color, "#000000");
+        assert_eq!(text.placement, TextPlacement::OnLine { max_width: 200.0 });
+        assert!(text.short_toolbar);
+        assert_eq!(text.vertical_align, None);
+        assert!(!text.grow && !text.plain && !text.opens_on_create);
+        assert_eq!(text.auto_font, None);
+    }
+
+    /// Spec `rich-text`, "The label of a connector has a short formatting toolbar": which toolbar
+    /// a text gets is read from the row; only the connector row says short.
+    #[test]
+    fn only_the_connector_has_the_short_toolbar() {
+        for d in DEFINITIONS {
+            if let Some(text) = d.text {
+                assert_eq!(text.short_toolbar, d.key == "connector", "{}", d.key);
+            }
+        }
+        assert!(get("connector").text.is_some_and(|t| t.short_toolbar));
     }
 
     /// Spec `shape-definitions`, "Every kind has a definition › The connectable kinds are the

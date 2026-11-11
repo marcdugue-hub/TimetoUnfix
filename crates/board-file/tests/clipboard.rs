@@ -385,6 +385,7 @@ fn a_copied_connector_names_its_ends_by_local_ids() {
         points: vec![[260.0, 150.0], [500.0, 150.0], [500.0, 400.0]],
         start_head: None,
         end_head: None,
+        label_at: None,
     });
     let fragment = Fragment {
         shapes: vec![shape("c0", "shapeRect", None, 100.0, 100.0), k],

@@ -136,3 +136,54 @@ export function connectorHeads(
 	}
 	return parts
 }
+
+/** A rectangle in document units. */
+export interface Box {
+	x: number
+	y: number
+	w: number
+	h: number
+}
+
+/** The margin of the cut of the line around the field of its label, in document units. */
+export const LABEL_CUT = 4
+
+/** The field of the label of a connector, the hole of its cut and the rectangle the mask covers. */
+export interface LabelCut {
+	field: Box
+	hole: Box
+	outer: Box
+}
+
+/**
+ * The field of a label centred on `point`, the hole of the cut of its line (the field grown by 4
+ * document units) and the outer rectangle of the mask (the box of the route grown by `reach`), or
+ * null for a connector with no measured label (connector-label, design D7).
+ */
+export function labelCut(
+	point: Pt,
+	extent: { w: number; h: number } | null,
+	routeBox: Box,
+	reach: number,
+): LabelCut | null {
+	if (!extent) return null
+	const field = { x: point.x - extent.w / 2, y: point.y - extent.h / 2, w: extent.w, h: extent.h }
+	const hole = {
+		x: field.x - LABEL_CUT,
+		y: field.y - LABEL_CUT,
+		w: field.w + 2 * LABEL_CUT,
+		h: field.h + 2 * LABEL_CUT,
+	}
+	const outer = {
+		x: routeBox.x - reach,
+		y: routeBox.y - reach,
+		w: routeBox.w + 2 * reach,
+		h: routeBox.h + 2 * reach,
+	}
+	return { field, hole, outer }
+}
+
+/** The width of a laid out label: its widest line, at most `max` (connector-label, design D7). */
+export function labelWidth(lineWidths: readonly number[], max = 200): number {
+	return Math.min(max, Math.max(0, ...lineWidths))
+}

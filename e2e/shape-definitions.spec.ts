@@ -642,7 +642,12 @@ test.describe('Every kind has a definition', () => {
 		expect(d?.legendHeading).toBeUndefined()
 		expect(d?.style.shadow).toBe(false)
 		expect(d?.rotatable).toBe(false)
-		expect(d?.text).toBeUndefined()
+		// Spec `shape-definitions` changed by `connector-label` (design D1): a text placed on its
+		// line with a fixed font, the short toolbar and no vertical alignment.
+		expect(d?.text?.placement).toEqual({ type: 'onLine', maxWidth: 200 })
+		expect(d?.text?.minFont).toBe(d?.text?.maxFont)
+		expect(d?.text?.shortToolbar).toBe(true)
+		expect(d?.text?.verticalAlign).toBeUndefined()
 		expect(d?.resize).toBeUndefined()
 		expect(d?.inPalette).toBe(false)
 		expect(d?.connectable).toBe(false)

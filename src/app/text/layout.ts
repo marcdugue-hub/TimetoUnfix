@@ -1,4 +1,5 @@
 import type { RichText, VerticalAlign } from '../../core-pkg/board'
+import { labelWidth } from '../board/connector'
 import { type StoredBox, textArea } from './area'
 import type { ContentMeasure } from './fit'
 import { FitCache, fitFontSize, neededHeight, type TextSpec } from './fit'
@@ -16,7 +17,7 @@ export interface Measure extends ContentMeasure {
 	setHtml(html: string): void
 	natural(fontSize: number): { width: number; height: number }
 	/** The rectangle the text takes laid out at a size in a content width (`usedOf`). */
-	used(fontSize: number, width: number): { width: number; height: number }
+	used(fontSize: number, width: number): { width: number; height: number; left?: number }
 }
 
 /**
@@ -166,6 +167,28 @@ export class TextLayout {
 	}
 
 	/**
+	 * The field of the label of a connector (connector-label, design D7): the text laid out at the
+	 * fixed size of its kind in the maximum width of its placement, as wide as its widest line and
+	 * never wider than that width, as high as its lines. The scene draws it, the core hits it and
+	 * the editor grows to it, so that the three agree.
+	 */
+	label(
+		spec: TextSpec,
+		text: string,
+		font = SYSTEM_STACK,
+	): { width: number; height: number; left: number; max: number } {
+		const max = spec.placement.type === 'onLine' ? spec.placement.maxWidth : 200
+		this.measure.setFont(font)
+		this.measure.setHtml(this.htmlOf(text))
+		const used = this.measure.used(spec.maxFont, max)
+		const width = labelWidth([used.width], max)
+		// `left` is where the widest line starts when the text is laid out in the maximum width:
+		// the scene lays it out there too and shifts it by that much, so that the letters fill the
+		// field exactly whatever the alignment of the paragraphs.
+		return { width, height: used.height, left: used.left ?? (max - width) / 2, max }
+	}
+
+	/**
 	 * The rectangle the core is told about the text of a shape (`text-box-autofit`, design D3):
 	 * the used rectangle of a label that carries no text box, the natural extent of a name (the
 	 * hit area of the name of an avatar), and nothing for a shape whose box the user stored or a
@@ -182,6 +205,10 @@ export class TextLayout {
 		if (spec.placement.type === 'below') {
 			const area = textArea(spec, w, h, box)
 			return this.extent(spec, text, area.w, area.h, font)
+		}
+		if (spec.placement.type === 'onLine') {
+			const { width, height } = this.label(spec, text, font)
+			return { width, height }
 		}
 		if (box) return undefined
 		const area = textArea(spec, w, h)

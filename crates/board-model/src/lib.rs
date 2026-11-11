@@ -483,6 +483,17 @@ pub struct Connector {
     )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub end_head: Option<Head>,
+    /// The place of the label along the route (connector-label, design D2): the fraction of the
+    /// length of the route from its start, written as `labelAt` only when the connector carries a
+    /// label and it is not 0.5, its default. A value that is not a number reads as absent, and a
+    /// number is clamped to `[0, 1]` (`fraction`).
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "fraction"
+    )]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub label_at: Option<f64>,
 }
 
 impl Connector {
@@ -500,6 +511,11 @@ impl Connector {
     pub fn end_head(&self) -> Head {
         self.end_head.unwrap_or(Head::Arrow)
     }
+
+    /// The fraction of the length of the route where the label sits: the one it holds, or 0.5.
+    pub fn label_at(&self) -> f64 {
+        self.label_at.unwrap_or(0.5)
+    }
 }
 
 /// An arrowhead, or `None` for a value that is not one of the five words (connector-style, design
@@ -516,6 +532,24 @@ where
     }
     Ok(match Option::<Lenient>::deserialize(deserializer)? {
         Some(Lenient::Known(value)) => Some(value),
+        _ => None,
+    })
+}
+
+/// A fraction between 0 and 1, clamped, or `None` for a value that is not a number
+/// (connector-label, design D2): the file is not refused for it.
+fn fraction<'de, D>(deserializer: D) -> Result<Option<f64>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Lenient {
+        Number(f64),
+        Other(serde::de::IgnoredAny),
+    }
+    Ok(match Option::<Lenient>::deserialize(deserializer)? {
+        Some(Lenient::Number(value)) if value.is_finite() => Some(value.clamp(0.0, 1.0)),
         _ => None,
     })
 }
@@ -1143,6 +1177,7 @@ mod tests {
             points: vec![[260.0, 150.0], [500.0, 150.0], [500.0, 400.0]],
             start_head: None,
             end_head: None,
+            label_at: None,
         });
         s
     }

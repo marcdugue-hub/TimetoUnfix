@@ -129,7 +129,13 @@ export function svgTextOf(live: Element): SVGElement | null {
 	try {
 		const box = copy.getBoundingClientRect()
 		const origin = { left: box.left, top: box.top }
-		const offset = { x: area.x, y: area.y }
+		// A label shifted by a margin in its area (the label of a connector, laid out in its
+		// maximum width) is drawn shifted on the board: its runs are shifted the same.
+		const margin = getComputedStyle(copy)
+		const offset = {
+			x: area.x + (Number.parseFloat(margin.marginLeft) || 0),
+			y: area.y + (Number.parseFloat(margin.marginTop) || 0),
+		}
 		const group = document.createElementNS(SVG_NS, 'g')
 		group.setAttribute('data-part', 'label')
 		const walker = document.createTreeWalker(copy, NodeFilter.SHOW_TEXT)

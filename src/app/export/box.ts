@@ -18,6 +18,8 @@ export interface Part {
 	shadow: boolean
 	/** The width of the line of a connector, whose arrowheads reach beyond its route. */
 	line?: number
+	/** The field of the label of a connector, in document coordinates (connector-label, D10). */
+	label?: Rect
 }
 
 /** The margin around the drawing, in document units (spec `export`, "The file holds the whole drawing"). */
@@ -43,13 +45,20 @@ export function exportBox(parts: readonly Part[]): Rect | null {
 	let top = Number.POSITIVE_INFINITY
 	let right = Number.NEGATIVE_INFINITY
 	let bottom = Number.NEGATIVE_INFINITY
-	for (const { rect, shadow, line } of parts) {
+	for (const { rect, shadow, line, label } of parts) {
 		// The arrowheads of a connector reach beyond its route (connector-style, design D5).
 		const reach = Math.max(shadow ? shadowExtent() : 0, line === undefined ? 0 : headReach(line))
 		left = Math.min(left, rect.x - reach)
 		top = Math.min(top, rect.y - reach)
 		right = Math.max(right, rect.x + rect.w + reach)
 		bottom = Math.max(bottom, rect.y + rect.h + reach)
+		// The label of a connector may reach beyond its route and its heads (connector-label, D10).
+		if (label) {
+			left = Math.min(left, label.x)
+			top = Math.min(top, label.y)
+			right = Math.max(right, label.x + label.w)
+			bottom = Math.max(bottom, label.y + label.h)
+		}
 	}
 	return {
 		x: left - MARGIN,
