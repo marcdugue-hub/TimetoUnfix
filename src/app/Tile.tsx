@@ -6,6 +6,7 @@ import {
 	discDiameter,
 	discNode,
 	figure,
+	frameTile,
 	pictogram,
 	svg,
 } from './board/figure'
@@ -59,6 +60,12 @@ export function Tile({ def, stages = [] }: { def: ShapeDef; stages?: readonly St
 		// and the face come from the definition, so the tile cannot disagree with its avatar.
 		// An annotation tile is its pictogram alone, tinted with the colour of its kind: no figure,
 		// no disc, no text (investment-stars, design D7).
+		// A Frame tile is a small frame: a dashed 16:9 rectangle and the bar of its name (frames).
+		if (def.frame) {
+			group.append(...frameTile(inner))
+			root.replaceChildren(group)
+			return
+		}
 		if (def.numbered) {
 			group.append(
 				...figure(def, inner, inner, false, 1, undefined, { number: 1, stages, vector: true }),
