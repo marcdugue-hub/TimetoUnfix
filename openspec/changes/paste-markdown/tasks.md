@@ -9,8 +9,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 2. Core: Markdown bullets, numbered lines and headings (clipboard: "A pasted Markdown text is read as formatting")
 
-- [ ] 2.1 Write the failing Rust tests in `crates/board-core/tests/markdown.rs`: `markdown_bullets_become_flat_bullets` (four `Block::Bullet` paragraphs "Un", "Deux", "Trois", "Sous"), `markdown_numbered_lines_stay_numbered_lines` (plain paragraphs `1. Un`, `2. ` + bold "Deux", `3. Trois`), `markdown_headings_become_bold_lines` (`**Titre**`, `**Petit**`, and `#pas-un-titre` as typed, no `Block::H*`), and a detection test in the same doc comment: a text made of `1. Un` alone gives `Some`. Run `cargo test -p board-core --test markdown -- bullets numbered headings`; expected failure: assertions (the markers read as characters, `None` for the numbered line alone).
-- [ ] 2.2 Implement design D2 (block part): bullet, numbered and heading lines, their detection. Verify `cargo test -p board-core --test markdown`.
+- [x] 2.1 Write the failing Rust tests in `crates/board-core/tests/markdown.rs`: `markdown_bullets_become_flat_bullets` (four `Block::Bullet` paragraphs "Un", "Deux", "Trois", "Sous"), `markdown_numbered_lines_stay_numbered_lines` (plain paragraphs `1. Un`, `2. ` + bold "Deux", `3. Trois`), `markdown_headings_become_bold_lines` (`**Titre**`, `**Petit**`, and `#pas-un-titre` as typed, no `Block::H*`), and a detection test in the same doc comment: a text made of `1. Un` alone gives `Some`. Run `cargo test -p board-core --test markdown -- bullets numbered headings`; expected failure: assertions (the markers read as characters, `None` for the numbered line alone).
+- [x] 2.2 Implement design D2 (block part): bullet, numbered and heading lines, their detection. Verify `cargo test -p board-core --test markdown`.
 
 ## 3. Core: Markdown tables (clipboard: "A pasted Markdown text is read as formatting")
 

@@ -6,7 +6,7 @@
 //! a text is read as Markdown only when the reading finds at least one construct. Detection and
 //! reading are the same pass: `read_markdown` answers `None` when nothing was found.
 
-use crate::richtext::{self, Paragraph, RichText, Run, valid_link};
+use crate::richtext::{self, Block, Paragraph, RichText, Run, valid_link};
 
 /// The structure of a pasted plain text read as Markdown, or `None` when it is pasted as typed.
 pub fn read_markdown(input: &str) -> Option<RichText> {
@@ -16,15 +16,73 @@ pub fn read_markdown(input: &str) -> Option<RichText> {
     let paragraphs: Vec<Paragraph> = body
         .split('\n')
         .map(|line| {
-            let inline = read_inline(line);
-            found |= inline.found;
-            Paragraph {
-                runs: inline.runs,
-                ..Paragraph::default()
-            }
+            let (paragraph, construct) = read_line(line);
+            found |= construct;
+            paragraph
         })
         .collect();
     found.then(|| richtext::normalize(RichText { paragraphs }))
+}
+
+// ---------------------------------------------------------------- lines
+
+/// The paragraph of one line, and whether a construct of Markdown was read in it.
+fn read_line(line: &str) -> (Paragraph, bool) {
+    let indented = line.trim_start_matches([' ', '\t']);
+    for bullet in ["- ", "* ", "+ "] {
+        if let Some(rest) = indented.strip_prefix(bullet) {
+            let inline = read_inline(rest);
+            let paragraph = Paragraph {
+                block: Block::Bullet,
+                runs: inline.runs,
+                ..Paragraph::default()
+            };
+            return (paragraph, true);
+        }
+    }
+    if let Some((number, rest)) = numbered(indented) {
+        let mut runs = vec![plain(&format!("{number}. "))];
+        runs.extend(read_inline(rest).runs);
+        let paragraph = Paragraph {
+            runs,
+            ..Paragraph::default()
+        };
+        return (paragraph, true);
+    }
+    if let Some(rest) = heading(line) {
+        let mut runs = read_inline(rest).runs;
+        runs.iter_mut().for_each(|r| r.bold = true);
+        let paragraph = Paragraph {
+            runs,
+            ..Paragraph::default()
+        };
+        return (paragraph, true);
+    }
+    let inline = read_inline(line);
+    let paragraph = Paragraph {
+        runs: inline.runs,
+        ..Paragraph::default()
+    };
+    (paragraph, inline.found)
+}
+
+/// A line that starts with a whole number, a period and a space: the number and the rest.
+fn numbered(line: &str) -> Option<(&str, &str)> {
+    let digits = line.len() - line.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+    if digits == 0 {
+        return None;
+    }
+    let rest = line[digits..].strip_prefix(". ")?;
+    Some((&line[..digits], rest))
+}
+
+/// A line that starts with one to six `#` and a space: the rest.
+fn heading(line: &str) -> Option<&str> {
+    let hashes = line.len() - line.trim_start_matches('#').len();
+    if !(1..=6).contains(&hashes) {
+        return None;
+    }
+    line[hashes..].strip_prefix(' ')
 }
 
 // ---------------------------------------------------------------- inline
