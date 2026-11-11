@@ -119,6 +119,10 @@ export interface ExportPart {
 	/** The box of what the group draws, in document coordinates. */
 	rect: { x: number; y: number; w: number; h: number }
 	shadow: boolean
+	/** The width of the line of a connector. */
+	line?: number
+	/** The field of the label of a connector, which the box of the export holds (connector-label). */
+	label?: { x: number; y: number; w: number; h: number }
 }
 
 interface Drawn {
@@ -926,15 +930,18 @@ export class Scene {
 				[local.x + local.width, local.y + local.height],
 				[local.x, local.y + local.height],
 			].map(([u, v]) => turnedPoint(origin, { x: u ?? 0, y: v ?? 0 }))
-			const xs = corners.map((c) => c.x)
-			const ys = corners.map((c) => c.y)
+			const def = this.definitions.get(shape.kind)
+			const connector = def?.primitive.type === 'connector'
+			// A connector is measured by its route, not by its group, which holds its label: the
+			// label is a part of its own, and the heads reach beyond the route (connector-label).
+			const xs = connector ? [shape.x, shape.x + shape.w] : corners.map((c) => c.x)
+			const ys = connector ? [shape.y, shape.y + shape.h] : corners.map((c) => c.y)
 			// A connector draws its line half its width beyond its route (connectors-model, spec
 			// `export`): the box of the file holds the whole line.
-			const def = this.definitions.get(shape.kind)
-			const half =
-				def?.primitive.type === 'connector' ? (shape.strokeWidth ?? def.style.strokeWidth) / 2 : 0
+			const half = connector && def ? (shape.strokeWidth ?? def.style.strokeWidth) / 2 : 0
 			const left = Math.min(...xs) - half
 			const top = Math.min(...ys) - half
+			const label = connector ? this.labelCutOf(shape)?.field : undefined
 			parts.push({
 				id,
 				node,
@@ -948,6 +955,7 @@ export class Scene {
 				...(def?.primitive.type === 'connector'
 					? { line: shape.strokeWidth ?? def.style.strokeWidth }
 					: {}),
+				...(label ? { label } : {}),
 			})
 		}
 		return parts
