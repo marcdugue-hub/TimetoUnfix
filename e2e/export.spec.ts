@@ -359,6 +359,8 @@ test.describe('The Export dialog offers the format, the scale, the background an
 				frame({ id: 'F1', x: 0, y: 0, name: 'Intro' }),
 				frame({ id: 'F2', x: 2000, y: 0, name: 'Detail' }),
 				frame({ id: 'F3', x: 4000, y: 0, name: 'End' }),
+				// A page of frames only has nothing to export: a Post-it keeps the button enabled.
+				postIt('P', 300, 300),
 			],
 		})
 		await openExport(page)
@@ -375,6 +377,7 @@ test.describe('The Export dialog offers the format, the scale, the background an
 			shapes: [
 				frame({ id: 'F1', x: 0, y: 0, w: 640, h: 360, name: 'Intro' }),
 				frame({ id: 'F2', x: 0, y: 400, w: 640, h: 360, name: 'Detail' }),
+				postIt('P', 1000, 300),
 			],
 		})
 		await setCamera(page, { x: -200, y: -50, zoom: 1 })
