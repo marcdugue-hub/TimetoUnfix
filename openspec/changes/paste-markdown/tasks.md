@@ -29,8 +29,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 6. Page, pure: the plan carries the HTML (clipboard: "Pasting what this application did not copy")
 
-- [ ] 6.1 Write the failing Vitest tests in `src/app/board/paste-plan.test.ts`, `describe('Pasting what this application did not copy')`: `it('HTML without plain text pastes its text')` (`{ text: '', html: '<b>Bonjour</b>' }` plans `{ kind: 'text', text: '', html: '<b>Bonjour</b>' }`), `it('A picture keeps priority over a formatted text')` (a PNG with HTML and text plans `pictures`), and the existing tests that pass `html: true` edited with the same intention (spec changed: the plan carries the HTML string). Stub: `PasteData.html` typed `string` and the gateway passing `data?.getData('text/html') ?? ''` (no behavior: `planPaste` still ignores it). Run `npx vitest run src/app/board/paste-plan.test.ts`; expected failure: assertions (`none` for HTML alone, no `html` in the plan).
-- [ ] 6.2 Implement design D1 (plan part) in `src/app/board/paste-plan.ts`. Verify the command of 6.1, `npm run typecheck`.
+- [x] 6.1 Write the failing Vitest tests in `src/app/board/paste-plan.test.ts`, `describe('Pasting what this application did not copy')`: `it('HTML without plain text pastes its text')` (`{ text: '', html: '<b>Bonjour</b>' }` plans `{ kind: 'text', text: '', html: '<b>Bonjour</b>' }`), `it('A picture keeps priority over a formatted text')` (a PNG with HTML and text plans `pictures`), and the existing tests that pass `html: true` edited with the same intention (spec changed: the plan carries the HTML string). Stub: `PasteData.html` typed `string` and the gateway passing `data?.getData('text/html') ?? ''` (no behavior: `planPaste` still ignores it). Run `npx vitest run src/app/board/paste-plan.test.ts`; expected failure: assertions (`none` for HTML alone, no `html` in the plan).
+- [x] 6.2 Implement design D1 (plan part) in `src/app/board/paste-plan.ts`. Verify the command of 6.1, `npm run typecheck`.
 
 ## 7. Page, pure: the HTML converter, marks and links (clipboard: "A pasted HTML keeps the formatting the text format can hold")
 
