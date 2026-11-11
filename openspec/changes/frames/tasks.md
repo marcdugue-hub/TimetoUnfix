@@ -4,7 +4,7 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 1. Measure the fluidity before
 
-- [ ] 1.1 Run `TTUFX_PORT=5191 npx playwright test e2e/fluidity.spec.ts --project=chromium-fluidity --no-deps -g "Free drag at baseline size"` three times on the branch before any implementation; write the medians in the "Before" column of the table of design D17 and the three runs under "Choices made during apply". Commit `docs(openspec): measure fluidity before frames` after the first Red commit of the step (the first commit of the step must be a test commit). Verify: the table holds the "Before" row.
+- [x] 1.1 Run `TTUFX_PORT=5191 npx playwright test e2e/fluidity.spec.ts --project=chromium-fluidity --no-deps -g "Free drag at baseline size"` three times on the branch before any implementation; write the medians in the "Before" column of the table of design D17 and the three runs under "Choices made during apply". Commit `docs(openspec): measure fluidity before frames` after the first Red commit of the step (the first commit of the step must be a test commit). Verify: the table holds the "Before" row.
 
 ## 2. The row, the fields and the setting in the model (shape-definitions; document-file)
 

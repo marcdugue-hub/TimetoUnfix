@@ -138,7 +138,7 @@ Nothing new goes through the `HostAdapter`: the frame and its gestures are point
 
 | Case (p95 move ms / p95 draw ms / median frame ms / idle ms) | Before | After |
 |---|---|---|
-| Free drag at baseline size | | |
+| Free drag at baseline size | 0.8 / 0.3 / 16.7 / 16.7 | |
 | Dragging a shape across a page of many frames (new) | – | |
 | Drawing a frame on a page of many frames (new) | – | |
 
@@ -161,4 +161,4 @@ No migration: two optional fields with defaults, the format version unchanged; a
 
 ## Choices made during apply
 
-(filled during apply)
+- **Fluidity before** (task 1.1): `TTUFX_PORT=5191 npx playwright test e2e/fluidity.spec.ts --project=chromium-fluidity --no-deps -g "Free drag at baseline size"`, three runs, measured after the model row of group 2 (the board-core of the first Red commit does not build, the shape literals lacking the new `name` field; the row changes no behaviour, the frame being absent from the baseline): move p95 0.8 / 0.8 / 0.7 ms, draw p95 0.3 / 0.3 / 0.3 ms, median frame 16.7 ms each, idle frame 16.7 ms each.
