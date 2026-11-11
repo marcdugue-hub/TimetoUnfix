@@ -1005,7 +1005,8 @@ impl Editor {
                         crate::connectors::distance_to_polyline(p, &line) <= band
                     }) || self.label_hit(s, p)
                 }
-                HitArea::Surface => {
+                // The frame takes the behaviour of a surface until its band (frames, group 6).
+                HitArea::Surface | HitArea::Band => {
                     point_in_convex(p, &poly)
                         || distance_to_outline(p, &poly) <= margin
                         || self.name_hit(s, p, margin)

@@ -97,6 +97,7 @@ impl Editor {
             no_fill: None,
             connector: None,
             text_fit: false,
+            name: None,
             group: None,
             number: def.numbered.then(|| self.next_number(kind)),
             asset: None,

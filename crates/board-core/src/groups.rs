@@ -324,6 +324,7 @@ mod tests {
             number: None,
             asset: None,
             text_fit: false,
+            name: None,
             group: group.map(GroupId::new),
         }
     }

@@ -383,7 +383,11 @@ pub struct Shape {
     pub connector: Option<Connector>,
     /// The name of a frame (frames, design D2), written only when present, so that a document with
     /// no frame is written exactly as before. A value that is not a string reads as none.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "lenient_name"
+    )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub name: Option<String>,
 }
@@ -677,7 +681,11 @@ pub struct Settings {
     #[serde(default = "enabled")]
     pub guides: bool,
     /// The width over height of every frame of the document (spec `frames`): 16:9 by default.
-    #[serde(default, deserialize_with = "frame_ratio")]
+    #[serde(
+        default,
+        skip_serializing_if = "FrameRatio::is_wide",
+        deserialize_with = "frame_ratio"
+    )]
     pub frame_ratio: FrameRatio,
 }
 
@@ -695,6 +703,11 @@ pub enum FrameRatio {
 }
 
 impl FrameRatio {
+    /// The default, written as no field.
+    pub fn is_wide(&self) -> bool {
+        *self == FrameRatio::Wide
+    }
+
     /// The ratio as a number, width over height.
     pub fn value(self) -> f64 {
         match self {
@@ -704,19 +717,48 @@ impl FrameRatio {
     }
 }
 
-/// Stub (frames, task 2.1): reads every value as 16:9.
+/// Every value but the string `"4:3"` reads as 16:9, with no error (frames, design D2).
 fn frame_ratio<'de, D>(deserializer: D) -> Result<FrameRatio, D::Error>
 where
     D: serde::Deserializer<'de>,
 {
-    serde::de::IgnoredAny::deserialize(deserializer)?;
-    Ok(FrameRatio::Wide)
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Lenient {
+        Text(String),
+        Other(serde::de::IgnoredAny),
+    }
+    Ok(match Lenient::deserialize(deserializer)? {
+        Lenient::Text(t) if t == "4:3" => FrameRatio::Standard,
+        _ => FrameRatio::Wide,
+    })
+}
+
+/// A name that is not a string reads as none (frames, design D2).
+fn lenient_name<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Lenient {
+        Text(String),
+        Other(serde::de::IgnoredAny),
+    }
+    Ok(match Option::<Lenient>::deserialize(deserializer)? {
+        Some(Lenient::Text(t)) => Some(t),
+        _ => None,
+    })
 }
 
 /// The word of the default name of a frame in the language of the document (frames, design D6).
-/// Stub (frames, task 2.1).
-pub fn frame_word(_language: Option<&str>) -> &'static str {
-    ""
+/// The word is document data keyed by the language code, beside `default_page_name`; the
+/// dictionaries of the page hold the same words (guarded by a test of the gateway).
+pub fn frame_word(language: Option<&str>) -> &'static str {
+    match language {
+        Some("fr") => "Cadre",
+        _ => "Frame",
+    }
 }
 
 fn enabled() -> bool {

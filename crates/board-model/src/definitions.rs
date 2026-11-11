@@ -105,6 +105,16 @@ const LINE: Role = Role {
     footprint: false,
 };
 
+/// The role of the frame (frames, design D1): neither contains nor is contained, hit on a band of
+/// its line and on its name, no part in the footprint of a Base.
+const FRAME: Role = Role {
+    contains: false,
+    contained: false,
+    hit: HitArea::Band,
+    peer: false,
+    footprint: false,
+};
+
 /// The role of the Post-it: the only kind that neither contains nor is contained.
 const FREE: Role = Role {
     contains: false,
@@ -1327,6 +1337,64 @@ const OVAL_SHARE: f64 = 0.1464;
 
 /// Every kind the board knows, in layer order, back to front. The palette follows this order.
 pub const DEFINITIONS: &[ShapeDef] = &[
+    // The frame (frames, design D1): a marker of a slide, not an element of the diagram and
+    // outside the unFIX norm (a presentation aid). Behind every other kind (rank 10), never
+    // contained and containing nothing, no footprint, no shadow, no turn, not connectable, no
+    // legend heading. Hit on a band of its line and on its name; its ratio is the frame ratio of
+    // the document; resized by its four corners only; drawn in no export. The size is the one of
+    // a 16:9 slide; the height follows the ratio of the document.
+    ShapeDef {
+        key: "frame",
+        name_key: "kind.frame",
+        family: Family::Frame,
+        in_palette: true,
+        legacy: false,
+        role: FRAME,
+        primitive: Primitive::Rect,
+        layer: 10,
+        // No document written before the free stack holds a frame.
+        legacy_layer: 10,
+        default_size: Size {
+            w: 1280.0,
+            h: 720.0,
+        },
+        style: Style {
+            fill: None,
+            fill_source: FillSource::Kind,
+            stroke: "#2f80ed",
+            stroke_width: 1.0,
+            dash: Some("6 4"),
+            linecap: None,
+            rim: None,
+            shadow: false,
+        },
+        icon: None,
+        text: None,
+        resize: Some(ResizeSpec {
+            min_w: 160.0,
+            min_h: 90.0,
+            keep_ratio: None,
+            keep_own_ratio: false,
+            corners_only: true,
+        }),
+        avatar: None,
+        marker: None,
+        rotatable: false,
+        letter: None,
+        numbered: false,
+        legend_heading: None,
+        layout: None,
+        unique: false,
+        draw: None,
+        tile_icon: None,
+        image: None,
+        connectable: false,
+        frame: Some(FrameSpec {
+            default_height: 720.0,
+            min_width: 160.0,
+            band: 6.0,
+        }),
+    },
     // The four Bases differ only by the pattern of their outline. `base` is the Fully Integrated
     // Base; the dash patterns are placeholders to look at on screen, only their order matters.
     // One tile only, the Strongly Aligned type: the three others are reached from the Base toolbar

@@ -84,6 +84,7 @@ export const fr: Record<Key, string> = {
 	'kind.shapeDiamond': 'Losange',
 	'kind.shapeTriangle': 'Triangle',
 	'kind.connector': 'Connecteur',
+	'kind.frame': 'Cadre',
 	'kind.legend': 'Légende',
 	'kind.image': 'Image',
 	'kind.card': 'Carte',

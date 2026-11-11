@@ -89,7 +89,8 @@ impl Editor {
                 }
                 match role_of(s).hit {
                     HitArea::Outline => region.touches_outline(&poly),
-                    HitArea::Surface => region.touches_surface(&poly),
+                    // The frame takes the behaviour of a surface until its band (frames, group 6).
+                    HitArea::Surface | HitArea::Band => region.touches_surface(&poly),
                     // A connector is taken when the region holds both ends of its route, never by
                     // a region that only crosses its line (connectors-model, design D8).
                     HitArea::Line => s.connector.as_ref().is_some_and(|c| {
