@@ -199,7 +199,7 @@ The system SHALL let the user turn the selected text into a link with the link b
 
 #### Scenario: The text of a link keeps its marks
 - **WHEN** a document is opened whose post-it text is `[**un** ~~deux~~](https://unfix.com)`, and the user opens the post-it, types "!" at the end and leaves the edit mode
-- **THEN** "un" is drawn bold and "deux" struck through, both underlined and `#0470a5`, in the edit mode and outside it, and the text in the document is `[**un** ~~deux~~](https://unfix.com)!`
+- **THEN** "un" is drawn bold and "deux" struck through, both underlined and `#0470a5`, in the edit mode and outside it, and the text in the document is `[**un** ~~deux~~](https://unfix.com)~~!~~` (the "!" typed after the link is outside it, a link not being continued, and struck, the strikethrough being continued like the other marks)
 
 #### Scenario: The address of a link is shown on hover in the editor
 - **WHEN** a post-it holding `[unFIX](https://unfix.com)` is open for editing and the user rests the pointer on "unFIX"

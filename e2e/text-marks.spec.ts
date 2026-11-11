@@ -488,7 +488,9 @@ test.describe('Links', () => {
 		expect(await looks(page, '[data-testid="text-editor-input"]')).toEqual(want)
 		await page.keyboard.press('End')
 		await page.keyboard.type('!')
-		expect(await leave(page)).toBe('[**un** ~~deux~~](https://unfix.com)!')
+		// The "!" is outside the link (a link is not continued) and struck (the strikethrough is
+		// continued like bold, italic and underline): the spec scenario was corrected at apply.
+		expect(await leave(page)).toBe('[**un** ~~deux~~](https://unfix.com)~~!~~')
 		const board = await looks(page, '[data-testid="text-P"]')
 		expect({ un: board.un, deux: board['deux'] }).toEqual(want)
 	})
