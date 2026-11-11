@@ -114,6 +114,8 @@ export interface EditSession {
 	anchor: { x: number; y: number; w: number; h: number }
 	/** The text is plain (the name of an avatar): it has no marks, only the two text sub-menus. */
 	plain: boolean
+	/** The short toolbar of the label of a connector, read from the row of its kind. */
+	short: boolean
 	/** The font key of the shape, or `undefined` for the system font (spec `text-style`). */
 	font: string | undefined
 	/** The text colour of the shape, or `undefined` for Automatic, the colour of its kind. */
@@ -1739,9 +1741,17 @@ export class BoardGateway {
 		const c = delta.camera
 		// The formatting toolbar is anchored above the axis-aligned bounding box of the turned
 		// outline, as every other toolbar is (spec `rotation`, design D7).
-		const anchor = screenAnchor({ ...o, h: this.overlay.drawnHeight }, c)
 		const data = this.scene.dataOf(o.id)
 		const def = this.definitions.find((d) => d.key === o.kind)
+		// The label of a connector is anchored to the field of its open editor, centred on its
+		// point (spec `rich-text`, connector-label design D9).
+		const size = this.overlay.labelSize()
+		const centre = size ? this.labelCentre(data) : undefined
+		const anchor =
+			size && centre
+				? screenAnchor({ x: centre.x - size.w / 2, y: centre.y - size.h / 2, ...size }, c)
+				: screenAnchor({ ...o, h: this.overlay.drawnHeight }, c)
+		const short = def?.text?.shortToolbar === true
 		const font = data?.font
 		const textColor = data?.textColor
 		const automaticColor = def?.text?.color ?? '#1f1f1f'
@@ -1758,6 +1768,7 @@ export class BoardGateway {
 			last.anchor.w === anchor.w &&
 			last.anchor.h === anchor.h &&
 			last.plain === this.overlay.plain &&
+			last.short === short &&
 			last.font === font &&
 			last.textColor === textColor &&
 			last.automaticColor === automaticColor &&
@@ -1768,6 +1779,7 @@ export class BoardGateway {
 			editor,
 			anchor,
 			plain: this.overlay.plain,
+			short,
 			font,
 			textColor,
 			automaticColor,

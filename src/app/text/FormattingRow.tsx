@@ -1,9 +1,17 @@
 import type { Editor } from '@tiptap/core'
-import { type CSSProperties, type ReactNode, useEffect, useReducer, useState } from 'react'
+import {
+	type CSSProperties,
+	Fragment,
+	type ReactNode,
+	useEffect,
+	useReducer,
+	useState,
+} from 'react'
 import type { Block, VerticalAlign } from '../../core-pkg/board'
 import type { Key } from '../../i18n'
 import { UiIcon } from '../IconButton'
 import { commonAlign, commonBlock } from './blocks'
+import { controlGroup, type FormattingControl, formattingControls } from './controls'
 
 /** Screen pixels between two controls of the row. */
 const ROW: CSSProperties = { display: 'flex', alignItems: 'center', gap: 2 }
@@ -70,6 +78,11 @@ export interface FormattingRowProps {
 	 * description of the document): the group is then not drawn.
 	 */
 	verticalAlign?: { value: VerticalAlign; onChange: (value: VerticalAlign) => void }
+	/**
+	 * The short row of the label of a connector (spec `rich-text`, connector-label design D9):
+	 * bold, italic, underline and the three alignments, no heading, no bullet and no link.
+	 */
+	short?: boolean
 }
 
 /**
@@ -86,6 +99,7 @@ export function FormattingRow({
 	linkAddress,
 	leading,
 	verticalAlign,
+	short = false,
 }: FormattingRowProps) {
 	const [, refresh] = useReducer((n: number) => n + 1, 0)
 	// The address being typed in the link field, or `null` when the field is closed.
@@ -158,45 +172,53 @@ export function FormattingRow({
 		</button>
 	)
 
-	return (
-		<div className="formatting-row" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-			<div style={ROW}>
-				{leading}
-				{leading !== undefined && <span style={SEPARATOR} />}
-				{item(
+	// Each control of the row, by its name (connector-label, design D9: the row lists them).
+	const button = (control: FormattingControl): ReactNode => {
+		switch (control) {
+			case 'bold':
+				return item(
 					'bold',
 					'text.bold',
 					<b>B</b>,
 					() => editor.chain().toggleBold().run(),
 					editor.isActive('bold'),
-				)}
-				{item(
+				)
+			case 'italic':
+				return item(
 					'italic',
 					'text.italic',
 					<i>I</i>,
 					() => editor.chain().toggleItalic().run(),
 					editor.isActive('italic'),
-				)}
-				{item(
+				)
+			case 'underline':
+				return item(
 					'underline',
 					'text.underline',
 					<u>U</u>,
 					() => editor.chain().toggleUnderline().run(),
 					editor.isActive('underline'),
-				)}
-				<span style={SEPARATOR} />
-				{item('h1', 'text.h1', 'H1', () => editor.commands.setBlock('h1'), block === 'h1')}
-				{item('h2', 'text.h2', 'H2', () => editor.commands.setBlock('h2'), block === 'h2')}
-				{item('h3', 'text.h3', 'H3', () => editor.commands.setBlock('h3'), block === 'h3')}
-				{item(
+				)
+			case 'h1':
+			case 'h2':
+			case 'h3':
+				return item(
+					control,
+					`text.${control}`,
+					control.toUpperCase(),
+					() => editor.commands.setBlock(control),
+					block === control,
+				)
+			case 'bullet':
+				return item(
 					'bullet',
 					'text.bullet',
 					'•',
 					() => editor.commands.setBlock('bullet'),
 					block === 'bullet',
-				)}
-				<span style={SEPARATOR} />
-				{item(
+				)
+			case 'link':
+				return item(
 					'link',
 					'text.link',
 					'↗',
@@ -206,29 +228,50 @@ export function FormattingRow({
 					},
 					editor.isActive('link'),
 					!selected,
-				)}
-				<span style={SEPARATOR} />
-				{item(
+				)
+			case 'left':
+				return item(
 					'left',
 					'text.alignLeft',
 					<Lines align="left" />,
 					() => editor.chain().setTextAlign('left').run(),
 					align === 'left',
-				)}
-				{item(
+				)
+			case 'center':
+				return item(
 					'center',
 					'text.alignCenter',
 					<Lines align="center" />,
 					() => editor.chain().setTextAlign('center').run(),
 					align === 'center',
-				)}
-				{item(
+				)
+			case 'right':
+				return item(
 					'right',
 					'text.alignRight',
 					<Lines align="right" />,
 					() => editor.chain().setTextAlign('right').run(),
 					align === 'right',
-				)}
+				)
+		}
+	}
+
+	return (
+		<div className="formatting-row" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+			<div style={ROW}>
+				{leading}
+				{leading !== undefined && <span style={SEPARATOR} />}
+				{formattingControls(short).map((control, i, all) => {
+					const previous = all[i - 1]
+					const separate =
+						previous !== undefined && controlGroup(previous) !== controlGroup(control)
+					return (
+						<Fragment key={control}>
+							{separate && <span style={SEPARATOR} />}
+							{button(control)}
+						</Fragment>
+					)
+				})}
 				{verticalAlign && (
 					<>
 						<span style={SEPARATOR} />

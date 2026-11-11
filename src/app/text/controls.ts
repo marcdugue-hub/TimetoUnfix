@@ -23,3 +23,10 @@ export function formattingControls(short: boolean): FormattingControl[] {
 const MARKS: FormattingControl[] = ['bold', 'italic', 'underline']
 const BLOCKS: FormattingControl[] = ['h1', 'h2', 'h3', 'bullet']
 const ALIGNS: FormattingControl[] = ['left', 'center', 'right']
+
+/** The group of a control: the row draws a separator between two groups. */
+export function controlGroup(control: FormattingControl): 'marks' | 'blocks' | 'link' | 'align' {
+	if (MARKS.includes(control)) return 'marks'
+	if (BLOCKS.includes(control)) return 'blocks'
+	return control === 'link' ? 'link' : 'align'
+}
