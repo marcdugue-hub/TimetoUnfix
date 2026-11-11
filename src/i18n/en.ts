@@ -83,6 +83,7 @@ export const en = {
 	'kind.shapeTriangle': 'Triangle',
 	'kind.connector': 'Connector',
 	'kind.frame': 'Frame',
+	'frame.defaultName': 'Frame',
 	'kind.legend': 'Legend',
 	'kind.image': 'Image',
 	'kind.card': 'Card',
