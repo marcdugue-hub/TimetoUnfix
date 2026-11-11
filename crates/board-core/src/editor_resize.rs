@@ -18,8 +18,8 @@ use crate::guides;
 use crate::history::{Entry, Op};
 use crate::input::Mods;
 use crate::membership::{
-    base_owner, contains, descendants_of, in_footprint, is_base, is_marker, role_of,
-    settle_mode, snap_marker,
+    base_owner, contains, descendants_of, in_footprint, is_base, is_marker, role_of, settle_mode,
+    snap_marker,
 };
 use crate::resize::{Handle, Limits, Rect, Scale, resized, scale_fixed_center, scale_member};
 use crate::rotation;

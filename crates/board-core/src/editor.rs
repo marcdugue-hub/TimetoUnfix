@@ -623,6 +623,8 @@ impl Editor {
             Input::SetGrid { enabled, .. } => self.doc.settings.grid = enabled,
             Input::SetSnap { enabled, .. } => self.doc.settings.snap = enabled,
             Input::SetGuides { enabled, .. } => self.doc.settings.guides = enabled,
+            // Stub (frames, task 9.1).
+            Input::SetFrameRatio { .. } => {}
             Input::SetDocumentProperties {
                 title,
                 author,

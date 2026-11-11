@@ -520,3 +520,117 @@ fn a_press_on_the_middle_of_an_edge_moves_the_frame() {
     drag(&mut e, (1380.0, 460.0), (1480.0, 460.0));
     close(bx(get(&e, "F")), (200.0, 100.0, 1280.0, 720.0));
 }
+
+// ------------------------------------------- The frame ratio of the document re-fits every frame
+
+fn set_ratio(e: &mut Editor, ratio: &str) {
+    e.handle(board_core::Input::SetFrameRatio {
+        ratio: ratio.to_owned(),
+        t: 0.0,
+    });
+}
+
+/// The frame ratio of the document re-fits every frame › Changing the ratio re-fits every frame.
+#[test]
+fn changing_the_ratio_re_fits_every_frame() {
+    let other = page(
+        "page-1",
+        "Page 2",
+        vec![frame("G", 0.0, 0.0, 1280.0, 720.0, "Frame 1")],
+    );
+    let mut e = paged_editor(
+        vec![frame("F", 0.0, 0.0, 1280.0, 720.0, "Frame 1")],
+        vec![other],
+        10,
+    );
+    set_ratio(&mut e, "4:3");
+    assert_eq!(e.document().settings.frame_ratio, FrameRatio::Standard);
+    close(bx(get(&e, "F")), (0.0, 0.0, 1280.0, 960.0));
+    switch(&mut e, "page-1");
+    close(bx(get(&e, "G")), (0.0, 0.0, 1280.0, 960.0));
+}
+
+/// The frame ratio of the document re-fits every frame › Changing the ratio is not an undo step.
+#[test]
+fn changing_the_ratio_is_not_an_undo_step() {
+    let mut e = editor(vec![intro()]);
+    guides_off(&mut e);
+    drag(&mut e, (101.0, 400.0), (201.0, 400.0));
+    assert_eq!(e.undo_count(), 1);
+    set_ratio(&mut e, "4:3");
+    assert_eq!(e.undo_count(), 1);
+    close(bx(get(&e, "F")), (200.0, 100.0, 1280.0, 960.0));
+    undo(&mut e);
+    close(bx(get(&e, "F")), (100.0, 100.0, 1280.0, 960.0));
+    assert_eq!(e.document().settings.frame_ratio, FrameRatio::Standard);
+}
+
+/// The frame ratio of the document re-fits every frame › Changing the ratio marks the document
+/// modified.
+#[test]
+fn changing_the_ratio_marks_the_document_modified() {
+    let mut e = editor(vec![intro()]);
+    e.mark_saved();
+    assert!(!e.modified());
+    set_ratio(&mut e, "4:3");
+    assert!(e.modified());
+}
+
+/// The frame ratio of the document re-fits every frame › A new frame follows the ratio of the
+/// document.
+#[test]
+fn a_new_frame_follows_the_ratio_of_the_document() {
+    let mut e = editor(vec![]);
+    set_ratio(&mut e, "4:3");
+    arm(&mut e, "frame");
+    draw(&mut e, (100.0, 100.0), (900.0, 200.0));
+    close(bx(the_frame(&e)), (100.0, 100.0, 800.0, 600.0));
+}
+
+/// The frame ratio of the document re-fits every frame › An undone resize takes the current ratio.
+#[test]
+fn an_undone_resize_takes_the_current_ratio() {
+    let mut e = selected_intro();
+    drag(&mut e, (1380.0, 820.0), (1700.0, 1000.0));
+    close(bx(get(&e, "F")), (100.0, 100.0, 1600.0, 900.0));
+    set_ratio(&mut e, "4:3");
+    close(bx(get(&e, "F")), (100.0, 100.0, 1600.0, 1200.0));
+    undo(&mut e);
+    close(bx(get(&e, "F")), (100.0, 100.0, 1280.0, 960.0));
+}
+
+/// The document knows whether it has changed since it was saved › A change of the frame ratio marks
+/// the document (spec `undo-redo`).
+#[test]
+fn a_change_of_the_frame_ratio_marks_the_document() {
+    let mut e = editor(vec![intro()]);
+    e.mark_saved();
+    set_ratio(&mut e, "4:3");
+    assert!(e.modified());
+    set_ratio(&mut e, "16:9");
+    assert!(!e.modified());
+    assert!(!e.can_undo());
+}
+
+/// The frame ratio of the document re-fits every frame › A frame read from a file or pasted from
+/// another document takes the height of the ratio of the document.
+#[test]
+fn a_frame_pasted_from_a_document_of_the_other_ratio_takes_its_ratio() {
+    let mut e = editor_4_3(vec![]);
+    e.handle(board_core::Input::Paste {
+        fragment: board_core::Fragment {
+            shapes: vec![frame("x", 0.0, 0.0, 1280.0, 720.0, "Intro")],
+            groups: Vec::new(),
+        },
+        x: 1000.0,
+        y: 1000.0,
+        t: 0.0,
+    });
+    let f = the_frame(&e);
+    assert_eq!(f.name.as_deref(), Some("Intro"));
+    assert!(
+        (f.w - 1280.0).abs() < 1e-6 && (f.h - 960.0).abs() < 1e-6,
+        "{:?}",
+        bx(f)
+    );
+}
