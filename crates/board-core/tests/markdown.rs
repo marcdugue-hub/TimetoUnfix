@@ -101,3 +101,58 @@ fn a_backslash_escapes_a_markdown_character() {
 fn a_text_with_no_markdown_construct_is_pasted_as_typed() {
     assert_eq!(read_markdown("Prix: 2*3 et snake_case"), None);
 }
+
+fn bullet(runs: Vec<Run>) -> Paragraph {
+    Paragraph {
+        block: Block::Bullet,
+        ..para(runs)
+    }
+}
+
+/// A pasted Markdown text is read as formatting › Markdown bullets become flat bullets
+#[test]
+fn markdown_bullets_become_flat_bullets() {
+    assert_eq!(
+        read_markdown("- Un\n* Deux\n+ Trois\n    - Sous"),
+        Some(rich(vec![
+            bullet(vec![run("Un")]),
+            bullet(vec![run("Deux")]),
+            bullet(vec![run("Trois")]),
+            bullet(vec![run("Sous")]),
+        ]))
+    );
+}
+
+/// A pasted Markdown text is read as formatting › Markdown numbered lines stay numbered lines
+///
+/// A numbered line alone is a construct: the text `1. Un` is read as Markdown.
+#[test]
+fn markdown_numbered_lines_stay_numbered_lines() {
+    assert_eq!(
+        read_markdown("1. Un\n2. **Deux**\n   3. Trois"),
+        Some(rich(vec![
+            para(vec![run("1. Un")]),
+            para(vec![run("2. "), bold("Deux")]),
+            para(vec![run("3. Trois")]),
+        ]))
+    );
+    assert_eq!(
+        read_markdown("1. Un"),
+        Some(rich(vec![para(vec![run("1. Un")])]))
+    );
+}
+
+/// A pasted Markdown text is read as formatting › Markdown headings become bold lines
+#[test]
+fn markdown_headings_become_bold_lines() {
+    let text = read_markdown("# Titre\n###### Petit\n#pas-un-titre").expect("Markdown");
+    assert_eq!(
+        text,
+        rich(vec![
+            para(vec![bold("Titre")]),
+            para(vec![bold("Petit")]),
+            para(vec![run("#pas-un-titre")]),
+        ])
+    );
+    assert_eq!(write(&text), "**Titre**\n**Petit**\n\\#pas-un-titre");
+}
