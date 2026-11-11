@@ -2285,7 +2285,8 @@ test.describe('Pasting what this application did not copy', () => {
 		await redo(page)
 		const [again] = await texts(page, before)
 		expect(again?.text).toBe('**Plan**\n- *Un*')
-		expect(await selectedIds(page)).toEqual([again?.id])
+		// Undo and redo select nothing (undo-redo, "Duplicate, paste and cut are undo steps").
+		expect(await selectedIds(page)).toEqual([])
 	})
 
 	test('A blank text pastes nothing', async ({ page }) => {
