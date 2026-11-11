@@ -896,3 +896,38 @@ fn pasting_a_frame_is_one_undo_step() {
     undo(&mut e);
     assert_eq!(ids(&e), vec!["F"]);
 }
+
+// ------------------------------------------------ The frames and the frame ratio travel in the file
+
+/// The frames and the frame ratio travel in the file › The height of a frame is fitted when the
+/// file is opened (spec `document-file`).
+#[test]
+fn the_height_of_a_frame_is_fitted_when_the_file_is_opened() {
+    let mut e = Editor::new();
+    e.open(
+        Document {
+            shapes: vec![frame("F", 40.0, 60.0, 1280.0, 500.0, "Intro")],
+            ..Document::default()
+        },
+        Default::default(),
+    );
+    close(bx(get(&e, "F")), (40.0, 60.0, 1280.0, 720.0));
+    assert!(!e.can_undo());
+    assert!(!e.modified());
+}
+
+/// The frames and the frame ratio travel in the file › A frame with no name opens unnamed.
+#[test]
+fn a_frame_with_no_name_opens_unnamed() {
+    let mut e = Editor::new();
+    e.open(
+        Document {
+            shapes: vec![frame("F", 100.0, 100.0, 1280.0, 720.0, "")],
+            ..Document::default()
+        },
+        Default::default(),
+    );
+    assert_eq!(get(&e, "F").name, None);
+    click(&mut e, 103.0, 400.0);
+    assert_eq!(sel(&e), vec!["F"]);
+}
