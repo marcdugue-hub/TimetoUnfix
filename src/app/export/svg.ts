@@ -17,6 +17,9 @@ export const GRID_PATTERN_ID = 'export-grid'
 
 export const SVG_NS = 'http://www.w3.org/2000/svg'
 
+/** The id of the clip of a Frame export (spec `export`, change `frames`, design D12). */
+export const CLIP_ID = 'ttufx-frame-clip'
+
 /** A number as the file writes it: at most three decimals, no `-0`, no exponent. */
 export function numberText(value: number): string {
 	const rounded = Math.round(value * 1000) / 1000
@@ -34,7 +37,7 @@ export interface SvgInput {
 	defs: string
 	/** The shape groups, in paint order. */
 	body: string
-	/** The rectangle the shapes are clipped to: the frame of a Frame export (design D12). Stub. */
+	/** The rectangle the shapes are clipped to: the frame of a Frame export (design D12). */
 	clip?: Rect
 }
 
@@ -51,14 +54,22 @@ export function assembleSvg(input: SvgInput): string {
 	const pattern = input.grid
 		? `<pattern id="${GRID_PATTERN_ID}" x="${-half}" y="${-half}" width="${GRID_DOT_SPACING}" height="${GRID_DOT_SPACING}" patternUnits="userSpaceOnUse"><circle cx="${half}" cy="${half}" r="${GRID_DOT_RADIUS}" fill="${GRID_DOT_COLOR}"/></pattern>`
 		: ''
-	const defs = input.defs === '' && pattern === '' ? '' : `<defs>${input.defs}${pattern}</defs>`
+	// A Frame export clips the shapes at the edge of the frame, with a clip defined in the file.
+	const clip = input.clip
+		? `<clipPath id="${CLIP_ID}"><rect x="${numberText(input.clip.x)}" y="${numberText(input.clip.y)}" width="${numberText(input.clip.w)}" height="${numberText(input.clip.h)}"/></clipPath>`
+		: ''
+	const defs =
+		input.defs === '' && pattern === '' && clip === ''
+			? ''
+			: `<defs>${input.defs}${pattern}${clip}</defs>`
+	const body = input.clip ? `<g clip-path="url(#${CLIP_ID})">${input.body}</g>` : input.body
 	const background = input.background
 		? `<rect data-part="export-background" ${frame} fill="${BOARD_COLOR}"/>`
 		: ''
 	const dots = input.grid
 		? `<rect data-part="export-grid" ${frame} fill="url(#${GRID_PATTERN_ID})"/>`
 		: ''
-	return `<svg xmlns="${SVG_NS}" width="${w}" height="${h}" viewBox="${x} ${y} ${w} ${h}">${style}${defs}${background}${dots}${input.body}</svg>`
+	return `<svg xmlns="${SVG_NS}" width="${w}" height="${h}" viewBox="${x} ${y} ${w} ${h}">${style}${defs}${background}${dots}${body}</svg>`
 }
 
 /** Bytes as a base64 `data:` address of a media type. Chunked: a font is hundreds of kilobytes. */
