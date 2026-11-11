@@ -30,7 +30,6 @@ import {
 	fontSizeOf,
 	formatOption,
 	frame,
-	frameNameCenter,
 	framesOf,
 	freeText,
 	gridToggleOfExport,
