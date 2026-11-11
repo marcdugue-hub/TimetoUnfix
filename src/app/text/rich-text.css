@@ -58,6 +58,11 @@
 	text-decoration: underline;
 }
 
+/* The line through takes no room and the color of the text it crosses (text-marks, design D4). */
+.rich-text s {
+	text-decoration: line-through;
+}
+
 /* The editor: it fills the element placed over the shape, so a press anywhere in the note puts the caret in the text. */
 /*
  * TipTap injects its own rules for `.ProseMirror` (`white-space: break-spaces`, no ligatures). With

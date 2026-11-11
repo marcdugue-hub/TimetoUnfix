@@ -1,4 +1,10 @@
-import { type AnyExtension, Extension, wrappingInputRule } from '@tiptap/core'
+import {
+	type AnyExtension,
+	Extension,
+	Mark,
+	mergeAttributes,
+	wrappingInputRule,
+} from '@tiptap/core'
 import { Bold } from '@tiptap/extension-bold'
 import { Document } from '@tiptap/extension-document'
 import { Heading } from '@tiptap/extension-heading'
@@ -16,7 +22,7 @@ import { Blocks } from './blocks'
 
 /**
  * The extensions of the text editor (rich-post-it, design D6): exactly the nodes and marks of the
- * format, and nothing else. No hard break, code, quote, strike, ordered list or rule; a bullet
+ * format, and nothing else. No hard break, code, quote, ordered list or rule; a bullet
  * item holds one paragraph, so a list cannot be nested.
  *
  * The alignment a new paragraph takes is the one of the kind (unfix-shapes-icon-toolbar, design
@@ -51,6 +57,7 @@ export function textExtensions(defaultAlignment: Align = 'left'): AnyExtension[]
 			addPasteRules: () => [],
 		}),
 		Underline,
+		Strike,
 		// The address is checked by the core before it reaches the editor (`link_address`).
 		Link.configure({
 			openOnClick: false,
@@ -68,6 +75,47 @@ export function textExtensions(defaultAlignment: Align = 'left'): AnyExtension[]
 		ShiftEnter,
 	]
 }
+
+declare module '@tiptap/core' {
+	interface Commands<ReturnType> {
+		strike: {
+			/** Strikes the selection through, or takes the line off when it is all struck. */
+			toggleStrike: () => ReturnType
+		}
+	}
+}
+
+/**
+ * The strikethrough (text-marks, design D4): a local mark with no keyboard shortcut (Cmd/Ctrl+Shift+S
+ * is Save As, Cmd/Ctrl+Shift+X is Export) and no input or paste rule, so that `~~x~~` typed stays
+ * text. It reads `s`, `del`, `strike` and a line-through style, which a paste inside a text gives.
+ */
+const Strike = Mark.create({
+	name: 'strike',
+	parseHTML() {
+		return [
+			{ tag: 's' },
+			{ tag: 'del' },
+			{ tag: 'strike' },
+			{
+				style: 'text-decoration',
+				consuming: false,
+				getAttrs: (style) => (String(style).includes('line-through') ? {} : false),
+			},
+		]
+	},
+	renderHTML({ HTMLAttributes }) {
+		return ['s', mergeAttributes(HTMLAttributes), 0]
+	},
+	addCommands() {
+		return {
+			toggleStrike:
+				() =>
+				({ commands }) =>
+					commands.toggleMark(this.name),
+		}
+	},
+})
 
 /** Shift and Enter act as Enter: there is no hard break in the format. */
 const ShiftEnter = Extension.create({
