@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type {
 	DocumentProperties,
+	FrameRatio,
 	PageInfo,
 	ShapeDef,
 	StackCommand,
@@ -110,6 +111,8 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	// dialog. Its fields start from the properties the gateway holds, read once when it opens.
 	const propertiesButtonRef = useRef<HTMLButtonElement>(null)
 	const [propertiesOpen, setPropertiesOpen] = useState(false)
+	// The frame ratio of the document when the Properties dialog opened (change `frames`).
+	const [frameRatio, setFrameRatio] = useState<FrameRatio>('16:9')
 	const [properties, setProperties] = useState<DocumentProperties>({})
 	const [textCodec, setTextCodec] = useState<TextCodec | null>(null)
 	// The Export dialog (spec `export`): page state like the Help dialog. It starts from what the
@@ -235,6 +238,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 		if (modalDialogOpen()) return
 		setCardsOpen(false)
 		setProperties(gateway.current?.properties() ?? {})
+		setFrameRatio(gateway.current?.frameRatio() ?? '16:9')
 		setPropertiesOpen(true)
 	}, [])
 
@@ -262,10 +266,17 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	}, [])
 
 	const applyProperties = useCallback(
-		(values: { title?: string; author?: string; description?: string; language?: Language }) => {
-			const { language: chosen, ...properties } = values
+		(values: {
+			title?: string
+			author?: string
+			description?: string
+			language?: Language
+			frameRatio?: FrameRatio
+		}) => {
+			const { language: chosen, frameRatio: ratio, ...properties } = values
 			gateway.current?.setProperties(properties)
 			if (chosen) gateway.current?.setLanguage(chosen)
+			if (ratio) gateway.current?.setFrameRatio(ratio)
 		},
 		[],
 	)
@@ -651,6 +662,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					values={properties}
 					textCodec={textCodec}
 					language={language}
+					frameRatio={frameRatio}
 					t={t}
 					onApply={applyProperties}
 					onClose={closeProperties}

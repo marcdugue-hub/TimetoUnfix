@@ -6,7 +6,7 @@ import {
 	useRef,
 	useState,
 } from 'react'
-import type { DocumentProperties } from '../../core-pkg/board'
+import type { DocumentProperties, FrameRatio } from '../../core-pkg/board'
 import { type Key, LANGUAGES, type Language } from '../../i18n'
 import { fromDoc, toDoc } from '../text/convert'
 import { textExtensions } from '../text/extensions'
@@ -22,6 +22,8 @@ export interface PropertiesDialogProps {
 	textCodec: TextCodec
 	/** The language of the window: what the selector shows when the dialog opens (design D3). */
 	language: Language
+	/** The frame ratio of the document: what the Frame ratio selector shows at opening (frames). */
+	frameRatio: FrameRatio
 	t: (key: Key) => string
 	/** Apply: the page writes the three fields as one input and closes the dialog. */
 	onApply: (properties: {
@@ -30,10 +32,15 @@ export interface PropertiesDialogProps {
 		description?: string
 		/** Only when the selector differs from the language it showed at opening (design D3). */
 		language?: Language
+		/** Only when the selector differs from the ratio it showed at opening (frames, D11). */
+		frameRatio?: FrameRatio
 	}) => void
 	/** Called from the dialog's own `close` event, whichever way it was closed. */
 	onClose: () => void
 }
+
+/** The two frame ratios, written the same in both languages (spec `document-properties`). */
+const FRAME_RATIOS: readonly FrameRatio[] = ['16:9', '4:3']
 
 /** The controls of the dialog, in the tab order of the reading order (design D4). */
 const FOCUSABLE = 'input, select, button, [contenteditable="true"]'
@@ -51,6 +58,7 @@ export function PropertiesDialog({
 	values,
 	textCodec,
 	language,
+	frameRatio,
 	t,
 	onApply,
 	onClose,
@@ -63,6 +71,9 @@ export function PropertiesDialog({
 	const [chosenLanguage, setChosenLanguage] = useState<Language>(language)
 	// The language shown at opening: Apply writes a language only when the selector moved away from it.
 	const openedLanguage = useRef<Language>(language)
+	const [chosenRatio, setChosenRatio] = useState<FrameRatio>(frameRatio)
+	// The ratio shown at opening: Apply writes a ratio only when the selector moved away from it.
+	const openedRatio = useRef<FrameRatio>(frameRatio)
 	const [editor, setEditor] = useState<Editor | null>(null)
 	const initialDescription = values.description ?? ''
 	// The name of the description field, read when the dialog opens: the language cannot change
@@ -80,12 +91,14 @@ export function PropertiesDialog({
 			setAuthor(values.author ?? '')
 			setChosenLanguage(language)
 			openedLanguage.current = language
+			setChosenRatio(frameRatio)
+			openedRatio.current = frameRatio
 			element.showModal()
 			titleField.current?.focus()
 		} else if (!open && element.open) {
 			element.close()
 		}
-	}, [open, values, language])
+	}, [open, values, language, frameRatio])
 
 	// The state is cleared from the element's own event only, so that Escape, Cancel and Apply
 	// cannot disagree.
@@ -172,6 +185,7 @@ export function PropertiesDialog({
 			author: author.trim() === '' ? undefined : author.trim(),
 			description: trimmed === '' ? undefined : description,
 			language: chosenLanguage === openedLanguage.current ? undefined : chosenLanguage,
+			frameRatio: chosenRatio === openedRatio.current ? undefined : chosenRatio,
 		})
 		close()
 	}
@@ -241,6 +255,30 @@ export function PropertiesDialog({
 					)}
 					<div ref={host} className="properties-description" />
 				</div>
+				<section
+					className="properties-section"
+					data-testid="properties-presentation"
+					aria-labelledby="properties-presentation-heading"
+				>
+					<h3 id="properties-presentation-heading" className="properties-subheading">
+						{t('properties.presentation')}
+					</h3>
+					<label className="properties-field">
+						<span className="properties-label">{t('properties.frameRatio')}</span>
+						<select
+							className="properties-input"
+							data-testid="properties-frame-ratio"
+							value={chosenRatio}
+							onChange={(event) => setChosenRatio(event.target.value as FrameRatio)}
+						>
+							{FRAME_RATIOS.map((ratio) => (
+								<option key={ratio} value={ratio}>
+									{ratio}
+								</option>
+							))}
+						</select>
+					</label>
+				</section>
 			</div>
 			<div className="properties-actions">
 				<button

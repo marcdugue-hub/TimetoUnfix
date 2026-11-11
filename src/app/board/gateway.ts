@@ -7,6 +7,7 @@ import type {
 	Delta,
 	Document,
 	DocumentProperties,
+	FrameRatio,
 	ImageCode,
 	ImageItem,
 	ImageResult,
@@ -1423,6 +1424,19 @@ export class BoardGateway {
 	}
 
 	/** Reads the properties from the core and gives the title to the host. */
+	/** The frame ratio of the document, 16:9 when it records none (spec `frames`, design D11). */
+	frameRatio(): FrameRatio {
+		return this.board.document().settings?.frameRatio ?? '16:9'
+	}
+
+	/**
+	 * Writes the frame ratio of the document (design D11): one input, a setting like the switches,
+	 * never an undo step; the core re-fits every frame.
+	 */
+	setFrameRatio(ratio: FrameRatio): void {
+		this.send({ type: 'setFrameRatio', ratio, t: performance.now() })
+	}
+
 	private readProperties(): void {
 		this.props = this.board.properties()
 		this.host.setDocumentTitle(this.props.title ?? null)

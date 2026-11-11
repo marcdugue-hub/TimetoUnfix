@@ -323,6 +323,8 @@ export const en = {
 	'properties.author': 'Author',
 	'properties.language': 'Language',
 	'properties.description': 'Description',
+	'properties.presentation': 'Presentation',
+	'properties.frameRatio': 'Frame ratio',
 	'properties.apply': 'Apply',
 	'properties.cancel': 'Cancel',
 	'error.fileFormatTooNew': 'This file was written by a newer version of the application.',

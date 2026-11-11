@@ -325,6 +325,8 @@ export const fr: Record<Key, string> = {
 	'properties.author': 'Auteur',
 	'properties.language': 'Langue',
 	'properties.description': 'Description',
+	'properties.presentation': 'Présentation',
+	'properties.frameRatio': 'Format des cadres',
 	'properties.apply': 'Appliquer',
 	'properties.cancel': 'Annuler',
 	'error.fileFormatTooNew': "Ce fichier a été écrit par une version plus récente de l'application.",
