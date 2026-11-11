@@ -388,3 +388,55 @@ fn a_selected_frame_shows_no_rotation_handle_and_no_connection_handle() {
     assert!(d.rotate.is_none());
     assert!(d.connection_handles.is_empty());
 }
+
+// ------------------------------------------------------------- Moving a frame moves nothing else
+
+/// Moving a frame moves nothing else › Dragging the border moves the frame alone.
+#[test]
+fn dragging_the_border_moves_the_frame_alone() {
+    let bar = shape("C", "crewBar", None, (400.0, 400.0, 300.0, 44.0));
+    let mut e = editor(vec![intro(), bar]);
+    guides_off(&mut e);
+    drag(&mut e, (101.0, 400.0), (201.0, 400.0));
+    assert_eq!(pos(&e, "F"), (200.0, 100.0));
+    assert_eq!(pos(&e, "C"), (400.0, 400.0));
+}
+
+/// Moving a frame moves nothing else › The arrow keys move a selected frame.
+#[test]
+fn the_arrow_keys_move_a_selected_frame() {
+    let bar = shape("C", "crewBar", None, (400.0, 400.0, 300.0, 44.0));
+    let mut e = editor(vec![intro(), bar]);
+    click(&mut e, 103.0, 400.0);
+    assert_eq!(sel(&e), vec!["F"]);
+    key(&mut e, "ArrowRight", mods());
+    assert!(get(&e, "F").x > 100.0);
+    assert_eq!(get(&e, "F").y, 100.0);
+    assert_eq!(pos(&e, "C"), (400.0, 400.0));
+}
+
+/// Moving a frame moves nothing else › A Base moves across a frame.
+#[test]
+fn a_base_moves_across_a_frame() {
+    let b = shape("B", "base", None, (2000.0, 300.0, 200.0, 200.0));
+    let mut e = editor_with(vec![intro(), b], true, true);
+    guides_off(&mut e);
+    drag(&mut e, (2100.0, 400.0), (700.0, 400.0));
+    assert_eq!(pos(&e, "B"), (600.0, 300.0));
+    assert_eq!(pos(&e, "F"), (100.0, 100.0));
+}
+
+/// Moving a frame moves nothing else › A frame is never a parent.
+#[test]
+fn a_frame_is_never_a_parent() {
+    let text = shape("T", "text", None, (400.0, 400.0, 200.0, 21.0));
+    let mut e = editor(vec![intro(), text]);
+    guides_off(&mut e);
+    drag(&mut e, (101.0, 400.0), (201.0, 400.0));
+    assert_eq!(pos(&e, "F"), (200.0, 100.0));
+    assert_eq!(pos(&e, "T"), (400.0, 400.0));
+    assert_eq!(get(&e, "T").parent, None);
+    // A shape dropped inside a frame takes no parent from it.
+    drag(&mut e, (500.0, 410.0), (700.0, 510.0));
+    assert_eq!(get(&e, "T").parent, None);
+}

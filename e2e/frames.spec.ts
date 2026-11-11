@@ -311,3 +311,61 @@ test.describe('A frame is a discreet marker drawn only while editing', () => {
 		await expect(page.locator('[data-part="connection-handle"]')).toHaveCount(0)
 	})
 })
+
+test.describe('Moving a frame moves nothing else', () => {
+	test('Dragging the border moves the frame alone', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				frame({ id: 'F', x: 0, y: 0, name: 'Intro' }),
+				bar('C', undefined, 300, 300, 300, 44),
+			],
+			settings: { nonOverlap: true, guides: false },
+		})
+		await at100(page)
+		await drag(page, { x: 1, y: 300 }, { x: 101, y: 300 })
+		expect((await frames(page))[0]).toMatchObject({ x: 100, y: 0 })
+		expect((await readShapes(page)).find((s) => s.id === 'C')).toMatchObject({ x: 300, y: 300 })
+	})
+
+	test('The arrow keys move a selected frame', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				frame({ id: 'F', x: 0, y: 0, name: 'Intro' }),
+				bar('C', undefined, 300, 300, 300, 44),
+			],
+		})
+		await at100(page)
+		await click(page, { x: 3, y: 300 })
+		await page.keyboard.press('ArrowRight')
+		const [f] = await frames(page)
+		expect(f?.x ?? 0).toBeGreaterThan(0)
+		expect(f?.y).toBe(0)
+		expect((await readShapes(page)).find((s) => s.id === 'C')).toMatchObject({ x: 300, y: 300 })
+	})
+
+	test('A Base moves across a frame', async ({ page }) => {
+		await seed(page, {
+			shapes: [frame({ id: 'F', x: 0, y: 0, w: 640, h: 360, name: 'Intro' }), base('B', 750, 100)],
+			settings: { nonOverlap: true, guides: false },
+		})
+		await at100(page)
+		await drag(page, { x: 850, y: 200 }, { x: 320, y: 180 })
+		expect((await readShapes(page)).find((s) => s.id === 'B')).toMatchObject({ x: 220, y: 80 })
+		expect((await frames(page))[0]).toMatchObject({ x: 0, y: 0 })
+	})
+
+	test('A frame is never a parent', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				frame({ id: 'F', x: 0, y: 0, name: 'Intro' }),
+				{ id: 'T', kind: 'text', x: 300, y: 300, w: 200, h: 21, text: 'Plan' },
+			],
+			settings: { nonOverlap: true, guides: false },
+		})
+		await at100(page)
+		await drag(page, { x: 1, y: 300 }, { x: 101, y: 300 })
+		const text = (await readShapes(page)).find((s) => s.id === 'T')
+		expect(text).toMatchObject({ x: 300, y: 300 })
+		expect(text?.parent).toBeUndefined()
+	})
+})
