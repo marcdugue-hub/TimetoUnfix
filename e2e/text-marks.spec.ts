@@ -1,14 +1,23 @@
+import { readFile } from 'node:fs/promises'
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import {
+	applyProperties,
+	buildTtufx,
 	chooseLanguage,
 	click,
 	editingId,
 	editorSelection,
+	editorText,
 	modifier,
 	openEditor,
+	openFile,
+	openProperties,
 	postIt,
+	propertiesDescription,
 	readShape,
+	readTtufx,
+	saveFile,
 	seed,
 } from './helpers'
 
@@ -74,6 +83,17 @@ async function openWith(page: Page, text: string): Promise<void> {
 }
 
 const toolbar = (page: Page) => page.getByTestId('text-toolbar')
+const editor = (page: Page) => page.getByTestId('text-editor-input')
+const drawn = (page: Page) => page.getByTestId('text-P')
+
+/** Opens a file whose only shape is the post-it P holding `text`; returns the new window. */
+async function openText(page: Page, text: string): Promise<Page> {
+	return openFile(
+		page,
+		buildTtufx({ document: { shapes: [postIt('P', 100, 100, 200, 200, text)] } }),
+		'plan.ttufx',
+	)
+}
 const strikeButton = (page: Page) => page.getByTestId('toolbar-strike')
 
 /** The words drawn with a line through them inside `selector`, read from the computed style. */
@@ -217,5 +237,75 @@ test.describe('Text is stored as one string in a Markdown-inspired format', () =
 		await accel(page, 'u')
 		await accel(page, 'b')
 		expect(await leave(page)).toBe('++~~***mot***~~++')
+	})
+})
+
+test.describe('Text is stored as one string in a Markdown-inspired format', () => {
+	test('Tildes typed as text are kept as text', async ({ page }) => {
+		const typed = '~~a~~ ~b \\~'
+		await open(page)
+		await page.keyboard.type(typed)
+		expect(await editorText(page)).toBe(typed)
+		await expect(editor(page).locator('s')).toHaveCount(0)
+		expect(await leave(page)).toBe('\\~\\~a\\~\\~ \\~b \\\\\\~')
+		await expect(drawn(page)).toHaveText(typed)
+		await expect(drawn(page).locator('s')).toHaveCount(0)
+		// And the same after the document is saved and opened again.
+		const opened = await openFile(page, (await saveFile(page)).bytes)
+		await expect(drawn(opened)).toHaveText(typed)
+		await expect(drawn(opened).locator('s')).toHaveCount(0)
+	})
+
+	test('A malformed strikethrough is read as its characters', async ({ page }) => {
+		const text = '~~~~ ~~ouvert ~ seul [a](https://unfix.com'
+		const opened = await openText(page, text)
+		await expect(drawn(opened)).toHaveText(text)
+		await expect(drawn(opened).locator('s, a')).toHaveCount(0)
+	})
+
+	test('Every mark survives a save and an open', async ({ page }) => {
+		const text = '~~a~~ [b](https://unfix.com) [++~~***c***~~++](mailto:team@unfix.com)'
+		const opened = await openText(page, text)
+		const saved = readTtufx((await saveFile(opened)).bytes)
+		expect(saved.document.shapes[0]?.text).toBe(text)
+		const again = await openFile(opened, (await saveFile(opened)).bytes)
+		await expect(drawn(again).locator('s')).toHaveCount(2)
+		await expect(drawn(again).locator('s').first()).toHaveText('a')
+		await expect(drawn(again).locator('a').first()).toHaveText('b')
+		await expect(drawn(again).locator('a u s strong em')).toHaveText('c')
+		expect(
+			await drawn(again)
+				.locator('a')
+				.evaluateAll((links) => links.map((l) => l.getAttribute('href'))),
+		).toEqual(['https://unfix.com', 'mailto:team@unfix.com'])
+	})
+})
+
+test.describe('Strikethrough', () => {
+	test('No shortcut strikes the text', async ({ page }) => {
+		await open(page)
+		await page.keyboard.type('mot')
+		await selectAll(page)
+		const download = page.waitForEvent('download')
+		await page.keyboard.press(`${await modifier(page)}+Shift+s`)
+		// The Save As of the web build: the file is downloaded.
+		const saved = readTtufx(new Uint8Array(await readFile(await (await download).path())))
+		expect(saved.document.shapes[0]?.text).toBe('mot')
+		if ((await editingId(page)) !== null) await page.keyboard.press('Escape')
+		expect((await readShape(page, 'P')).text).toBe('mot')
+		await expect(drawn(page).locator('s')).toHaveCount(0)
+	})
+})
+
+test.describe('The description of the document uses the formatting of a text', () => {
+	test('A struck description of a file is written back unchanged', async ({ page }) => {
+		const description = '~~ancien~~ [plan](https://unfix.com)'
+		const opened = await openFile(page, buildTtufx({ document: { shapes: [], description } }))
+		await openProperties(opened)
+		await expect(propertiesDescription(opened).locator('s')).toHaveText('ancien')
+		await expect(propertiesDescription(opened).locator('a')).toHaveText('plan')
+		await applyProperties(opened)
+		const saved = readTtufx((await saveFile(opened)).bytes)
+		expect(saved.document.description).toBe(description)
 	})
 })
