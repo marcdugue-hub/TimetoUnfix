@@ -97,4 +97,13 @@ impl Editor {
                 .frame_name_box(s)
                 .is_some_and(|b| point_in_convex(p, &b))
     }
+
+    /// The minimum size of a resize: a frame stops at its minimum width and the height the ratio
+    /// of the document gives it (frames, design D8); every other kind at its own minimum.
+    pub(super) fn resize_minimum(&self, s: &Shape) -> (f64, f64) {
+        match definition(&s.kind).and_then(|d| d.frame) {
+            Some(f) => (f.min_width, f.min_width / self.frame_ratio()),
+            None => crate::membership::minimum_size(&self.doc, s),
+        }
+    }
 }

@@ -18,7 +18,7 @@ use crate::guides;
 use crate::history::{Entry, Op};
 use crate::input::Mods;
 use crate::membership::{
-    base_owner, contains, descendants_of, in_footprint, is_base, is_marker, minimum_size, role_of,
+    base_owner, contains, descendants_of, in_footprint, is_base, is_marker, role_of,
     settle_mode, snap_marker,
 };
 use crate::resize::{Handle, Limits, Rect, Scale, resized, scale_fixed_center, scale_member};
@@ -72,7 +72,11 @@ pub(super) fn member_box(member: &Shape, start: Rect, next: Rect, scale: Scale) 
 /// its definition (investment-stars, design D3; teaming-options, design D3), never its key, or,
 /// for a kind that keeps its own ratio, the one the box has when the gesture begins, which is the
 /// ratio of its picture (image-import, design D9).
-fn kept_ratio(snapshot: &Shape) -> Option<f64> {
+fn kept_ratio(snapshot: &Shape, frame_ratio: f64) -> Option<f64> {
+    // A frame keeps the frame ratio of the document (frames, design D8).
+    if definition(&snapshot.kind).is_some_and(|d| d.frame.is_some()) {
+        return Some(frame_ratio);
+    }
     let spec = definition(&snapshot.kind).and_then(|d| d.resize)?;
     if spec.keep_own_ratio && snapshot.w > 0.0 && snapshot.h > 0.0 {
         return Some(snapshot.w / snapshot.h);
@@ -254,7 +258,12 @@ impl Editor {
                 .min_by(|a, b| a.1.total_cmp(&b.1))
                 .map(|(h, _)| h)
         };
-        let Some(handle) = nearest(&Handle::CORNERS).or_else(|| nearest(&Handle::EDGES)) else {
+        // A kind that shows its corners only is resized by them alone (frames, design D8).
+        let corners_only = definition(&snapshot.kind)
+            .and_then(|d| d.resize)
+            .is_some_and(|r| r.corners_only);
+        let edges: &[Handle] = if corners_only { &[] } else { &Handle::EDGES };
+        let Some(handle) = nearest(&Handle::CORNERS).or_else(|| nearest(edges)) else {
             return false;
         };
         // A container carries its whole subtree: every shape it holds, at every depth, is taken
@@ -449,11 +458,11 @@ impl Editor {
         } else {
             0.0
         };
-        let (min_w, min_h) = minimum_size(&self.doc, &r.snapshot);
+        let (min_w, min_h) = self.resize_minimum(&r.snapshot);
         let limits = Limits {
             min_w,
             min_h: min_h.max(text_min),
-            ratio: kept_ratio(&r.snapshot),
+            ratio: kept_ratio(&r.snapshot, self.frame_ratio()),
             // Shift forces the proportion of a free shape (shapes-core, design D6).
             shift_ratio: definition(&r.snapshot.kind)
                 .and_then(|d| d.draw)
@@ -560,11 +569,11 @@ impl Editor {
         } else {
             0.0
         };
-        let (min_w, min_h) = minimum_size(&self.doc, &r.snapshot);
+        let (min_w, min_h) = self.resize_minimum(&r.snapshot);
         let limits = Limits {
             min_w,
             min_h: min_h.max(text_min),
-            ratio: kept_ratio(&r.snapshot),
+            ratio: kept_ratio(&r.snapshot, self.frame_ratio()),
             // Shift forces the proportion of a free shape (shapes-core, design D6).
             shift_ratio: definition(&r.snapshot.kind)
                 .and_then(|d| d.draw)

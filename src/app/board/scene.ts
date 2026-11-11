@@ -1154,7 +1154,10 @@ export class Scene {
 			this.handles.replaceChildren()
 			return
 		}
-		const nodes: SVGGElement[] = HANDLES.map(({ name, col, row, cursor }) => {
+		// A kind that shows its corners only (the frame) draws no handle on its edges (frames, D8).
+		const cornersOnly = this.definitions.get(o.kind)?.resize?.cornersOnly === true
+		const shown = cornersOnly ? HANDLES.filter((h) => h.name.length === 2) : HANDLES
+		const nodes: SVGGElement[] = shown.map(({ name, col, row, cursor }) => {
 			// The handles sit on the corners and the edge middles of the shape in its own frame, so
 			// that they follow a turned outline (spec `shape-resize`).
 			const at = turnedPoint(o, { x: o.w * col, y: o.h * row })
