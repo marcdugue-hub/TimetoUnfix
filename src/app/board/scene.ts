@@ -1154,8 +1154,9 @@ export class Scene {
 	private drawEndHandles(delta: Delta): void {
 		const c = delta.camera
 		const ends: { id: string; end: 'from' | 'to'; x: number; y: number }[] = []
-		// Hidden while a text is open, as the style bar is (connector-label, design D13).
-		for (const o of delta.editing ? [] : delta.selection) {
+		// Hidden while a text is open and while a gesture runs (the slide of a label), as the style
+		// bar is (connector-label, design D13).
+		for (const o of delta.editing || delta.dragging ? [] : delta.selection) {
 			const points = this.data.get(o.id)?.connector?.points ?? []
 			const first = points[0]
 			const last = points[points.length - 1]
