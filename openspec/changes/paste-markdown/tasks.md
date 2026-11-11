@@ -14,8 +14,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 3. Core: Markdown tables (clipboard: "A pasted Markdown text is read as formatting")
 
-- [ ] 3.1 Write the failing Rust test `a_markdown_table_is_flattened_with_its_header_in_bold` (the three lines `**Équipe — Rôle**`, `Ops — **Run**`, `Dev — a | b`), plus in the same doc comment a line with `|` and no separator line staying as typed. Run `cargo test -p board-core --test markdown -- table`; expected failure: assertion (the lines read as typed).
-- [ ] 3.2 Implement design D2 (tables). Verify `cargo test -p board-core --test markdown`.
+- [x] 3.1 Write the failing Rust test `a_markdown_table_is_flattened_with_its_header_in_bold` (the three lines `**Équipe — Rôle**`, `Ops — **Run**`, `Dev — a | b`), plus in the same doc comment a line with `|` and no separator line staying as typed. Run `cargo test -p board-core --test markdown -- table`; expected failure: assertion (the lines read as typed).
+- [x] 3.2 Implement design D2 (tables). Verify `cargo test -p board-core --test markdown`.
 
 ## 4. Core: code is left raw (clipboard: "A pasted Markdown text is read as formatting")
 

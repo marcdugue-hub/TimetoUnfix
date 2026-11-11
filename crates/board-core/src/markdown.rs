@@ -12,16 +12,88 @@ use crate::richtext::{self, Block, Paragraph, RichText, Run, valid_link};
 pub fn read_markdown(input: &str) -> Option<RichText> {
     let normalized = input.replace("\r\n", "\n").replace('\r', "\n");
     let body = normalized.trim_end_matches('\n');
+    let lines: Vec<&str> = body.split('\n').collect();
     let mut found = false;
-    let paragraphs: Vec<Paragraph> = body
-        .split('\n')
-        .map(|line| {
-            let (paragraph, construct) = read_line(line);
-            found |= construct;
-            paragraph
-        })
-        .collect();
+    let mut paragraphs: Vec<Paragraph> = Vec::new();
+    let mut i = 0;
+    while i < lines.len() {
+        if has_pipe(lines[i]) && lines.get(i + 1).is_some_and(|l| separator(l)) {
+            found = true;
+            paragraphs.extend(row(lines[i], true));
+            i += 2;
+            while i < lines.len() && has_pipe(lines[i]) {
+                paragraphs.extend(row(lines[i], false));
+                i += 1;
+            }
+            continue;
+        }
+        let (paragraph, construct) = read_line(lines[i]);
+        found |= construct;
+        paragraphs.push(paragraph);
+        i += 1;
+    }
     found.then(|| richtext::normalize(RichText { paragraphs }))
+}
+
+// ---------------------------------------------------------------- tables
+
+/// The cells of a line, split on the `|` that are not escaped, each trimmed, still escaped.
+fn cells(line: &str) -> Vec<String> {
+    let mut cells = vec![String::new()];
+    let mut chars = line.chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '\\' => {
+                let cell = cells.last_mut().expect("one cell at least");
+                cell.push(c);
+                if let Some(next) = chars.next() {
+                    cell.push(next);
+                }
+            }
+            '|' => cells.push(String::new()),
+            _ => cells.last_mut().expect("one cell at least").push(c),
+        }
+    }
+    cells.iter().map(|c| c.trim().to_owned()).collect()
+}
+
+fn has_pipe(line: &str) -> bool {
+    cells(line).len() > 1
+}
+
+/// A separator line of a table: `|`, `-`, `:` and spaces, with a `-` in every cell.
+fn separator(line: &str) -> bool {
+    line.contains('|')
+        && line
+            .chars()
+            .all(|c| matches!(c, '|' | '-' | ':' | ' ' | '\t'))
+        && cells(line)
+            .iter()
+            .filter(|c| !c.is_empty())
+            .all(|c| c.contains('-'))
+        && line.contains('-')
+}
+
+/// The paragraph of a row: its cells that are not empty joined by an em dash, bold for the
+/// header; `None` for a row with no text.
+fn row(line: &str, header: bool) -> Option<Paragraph> {
+    let mut runs: Vec<Run> = Vec::new();
+    for cell in cells(line).iter().filter(|c| !c.is_empty()) {
+        if !runs.is_empty() {
+            runs.push(plain(" — "));
+        }
+        runs.extend(read_inline(cell).runs);
+    }
+    if runs.is_empty() {
+        return None;
+    }
+    if header {
+        runs.iter_mut().for_each(|r| r.bold = true);
+    }
+    Some(Paragraph {
+        runs,
+        ..Paragraph::default()
+    })
 }
 
 // ---------------------------------------------------------------- lines
