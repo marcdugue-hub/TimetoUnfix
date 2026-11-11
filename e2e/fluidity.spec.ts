@@ -332,10 +332,12 @@ test.describe('The shadows keep the board fluid', () => {
 		})
 		await setCamera(page, { x: 0, y: 0, zoom: 0.6 })
 		await page.waitForTimeout(300)
-		// Every kind of the table is drawn, with the shadows switch on.
-		const drawn = await page.evaluate(() =>
-			[...document.querySelectorAll('[data-shape-id]')].map((n) => n.getAttribute('data-kind')),
-		)
+		// Every kind of the table is drawn, with the shadows switch on. A frame is drawn by the frame
+		// layer, not as a shape (spec `frames`, "A frame is a discreet marker drawn only while editing").
+		const drawn = await page.evaluate(() => [
+			...[...document.querySelectorAll('[data-shape-id]')].map((n) => n.getAttribute('data-kind')),
+			...[...document.querySelectorAll('[data-part="frame"]')].map(() => 'frame'),
+		])
 		expect(new Set(drawn)).toEqual(new Set(definitions.map((d) => d.key)))
 		expect((await readDocument(page)).settings?.shadows ?? true).toBe(true)
 		await expect(page.locator('[data-part="picture"][data-state="loaded"]').first()).toBeVisible()
