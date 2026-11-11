@@ -17,8 +17,8 @@ export interface PasteFile {
 export interface PasteData<F extends PasteFile = PasteFile> {
 	/** The `text/plain` content, or an empty string. */
 	text: string
-	/** The clipboard carries `text/html`. Read as its plain text only, so this decides nothing. */
-	html: boolean
+	/** The `text/html` content, or an empty string. */
+	html: string
 	files: readonly F[]
 }
 

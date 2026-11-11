@@ -2535,7 +2535,7 @@ export class BoardGateway {
 			const plan = planPaste<File & PasteFile>(
 				{
 					text: data?.getData('text/plain') ?? '',
-					html: data?.types.includes('text/html') ?? false,
+					html: data?.getData('text/html') ?? '',
 					files,
 				},
 				is_marked_copy,

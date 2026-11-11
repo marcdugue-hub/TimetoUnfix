@@ -7,7 +7,7 @@ const marked = (text: string): boolean => text.startsWith('{"ttufx":"clipboard"'
 const file = (name: string, type: string) => ({ name, type, size: 10 })
 const data = (over: Partial<PasteData<ReturnType<typeof file>>> = {}) => ({
 	text: '',
-	html: false,
+	html: '',
 	files: [],
 	...over,
 })
@@ -35,7 +35,7 @@ describe('What a paste holds', () => {
 			data({ text: 'rapport.pdf', files: [file('rapport.pdf', 'application/pdf')] }),
 			marked,
 		)
-		expect(plan).toEqual({ kind: 'text', text: 'rapport.pdf' })
+		expect(plan).toEqual({ kind: 'text', text: 'rapport.pdf', html: '' })
 	})
 
 	it('pastes nothing for a file that is not a picture and no text', () => {
@@ -44,13 +44,14 @@ describe('What a paste holds', () => {
 		})
 	})
 
-	it('uses the plain text of HTML that carries one', () => {
-		const plan = planPaste(data({ text: 'Bonjour le lien', html: true }), marked)
-		expect(plan).toEqual({ kind: 'text', text: 'Bonjour le lien' })
+	it('carries the HTML with the plain text', () => {
+		const html = '<b>Bonjour</b> le lien'
+		const plan = planPaste(data({ text: 'Bonjour le lien', html }), marked)
+		expect(plan).toEqual({ kind: 'text', text: 'Bonjour le lien', html })
 	})
 
-	it('pastes nothing for HTML alone', () => {
-		expect(planPaste(data({ html: true }), marked)).toEqual({ kind: 'none' })
+	it('pastes nothing for an empty HTML and no text', () => {
+		expect(planPaste(data({ html: '' }), marked)).toEqual({ kind: 'none' })
 	})
 
 	it('pastes nothing for a blank text', () => {
@@ -62,6 +63,7 @@ describe('What a paste holds', () => {
 		expect(planPaste(data({ text: '  Plan \n' }), marked)).toEqual({
 			kind: 'text',
 			text: '  Plan \n',
+			html: '',
 		})
 	})
 
@@ -80,5 +82,21 @@ describe('What a paste holds', () => {
 			kind: 'pictures',
 			files: [upper],
 		})
+	})
+})
+
+describe('Pasting what this application did not copy', () => {
+	it('HTML without plain text pastes its text', () => {
+		expect(planPaste(data({ text: '', html: '<b>Bonjour</b>' }), marked)).toEqual({
+			kind: 'text',
+			text: '',
+			html: '<b>Bonjour</b>',
+		})
+	})
+
+	it('A picture keeps priority over a formatted text', () => {
+		const png = file('a.png', 'image/png')
+		const plan = planPaste(data({ text: 'Plan', html: '<b>Plan</b>', files: [png] }), marked)
+		expect(plan).toEqual({ kind: 'pictures', files: [png] })
 	})
 })
