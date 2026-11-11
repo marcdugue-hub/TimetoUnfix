@@ -172,3 +172,28 @@ fn a_markdown_table_is_flattened_with_its_header_in_bold() {
         Some("**Note**\n| Ops | Run |")
     );
 }
+
+/// A pasted Markdown text is read as formatting › A fenced code block is pasted raw
+///
+/// A fence of tildes, and a fence indented by three spaces, are fences too.
+#[test]
+fn a_fenced_code_block_is_pasted_raw() {
+    assert_eq!(read_markdown("```\n**gras**\n- point\n```"), None);
+    assert_eq!(read_markdown("~~~\n**gras**\n~~~"), None);
+    assert_eq!(
+        read_markdown("**avant**\n   ```rust\n- point\n   ```"),
+        None
+    );
+}
+
+/// A pasted Markdown text is read as formatting › A text that is mostly code is pasted raw
+///
+/// A list nested with four spaces is not code: its lines are bullets.
+#[test]
+fn a_text_that_is_mostly_code_is_pasted_raw() {
+    assert_eq!(
+        read_markdown("const a = 2 * 3;\nif (a) {\n  **b** = a;\n}"),
+        None
+    );
+    assert!(read_markdown("- a\n    - b").is_some());
+}
