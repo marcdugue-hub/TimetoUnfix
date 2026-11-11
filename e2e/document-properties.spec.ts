@@ -669,7 +669,8 @@ test.describe('The Properties dialog sets the frame ratio of the document', () =
 		await openProperties(page)
 		await propertiesFrameRatio(page).focus()
 		await expect(propertiesFrameRatio(page)).toBeFocused()
-		await page.keyboard.press('ArrowDown')
+		// Typing the first character of a choice picks it, whether or not the platform opens the list.
+		await page.keyboard.press('4')
 		await expect(propertiesFrameRatio(page)).toHaveValue('4:3')
 		await propertiesApply(page).click()
 		expect((await readDocument(page)).settings?.frameRatio).toBe('4:3')
