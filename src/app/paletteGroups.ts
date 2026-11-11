@@ -30,7 +30,7 @@ export interface PaletteGroup {
 	label: string
 	/** The commands of the group, drawn after its tiles, in order. */
 	commands: readonly PaletteCommandId[]
-	/** The visible kinds of the group, in the order of the table. */
+	/** The visible kinds of the group, family by family, each in the order of the table. */
 	tiles: ShapeDef[]
 }
 
@@ -72,7 +72,8 @@ const GROUPS: readonly Omit<PaletteGroup, 'tiles'>[] = [
 	},
 	{
 		key: 'facilitation',
-		families: ['note'],
+		// The Frame tile after the Post-it and the Text tiles (change `frames`, design D14).
+		families: ['note', 'frame'],
 		testId: 'palette-group-facilitation',
 		label: 'palette.family.facilitation',
 		commands: ['legend', 'cards', 'importImage'],
@@ -96,6 +97,8 @@ export function paletteGroups(definitions: readonly ShapeDef[]): PaletteGroup[] 
 	const visible = definitions.filter((definition) => definition.inPalette && !definition.legacy)
 	return GROUPS.map((group) => ({
 		...group,
-		tiles: visible.filter((definition) => group.families.includes(definition.family)),
+		tiles: group.families.flatMap((family) =>
+			visible.filter((definition) => definition.family === family),
+		),
 	}))
 }
