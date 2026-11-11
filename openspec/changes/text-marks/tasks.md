@@ -39,8 +39,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 8. Undo and redo (rich-text: "Strikethrough"; undo-redo: "Editing text and resizing are undo steps")
 
-- [ ] 8.1 Write the Playwright tests in `e2e/text-marks.spec.ts`: `Strikethrough › Undo inside the session takes the strikethrough off` (Cmd/Ctrl+Z then the redo shortcut while the post-it is open), `› A session that strikes is one undo step` (after Escape, one undo gives `mot`, one redo gives `~~mot~~`, read from the hook). Run `npx playwright test e2e/text-marks.spec.ts --project=chromium -g "undo"`; expected: they pass after group 4 (the editor's history inside the session, one core step for the session, design D8): commit as guards and say so; a failure is fixed in 8.2.
-- [ ] 8.2 Implement whatever 8.1 shows missing. Verify the command of 8.1 and `npx playwright test e2e/undo-redo.spec.ts --project=chromium`.
+- [x] 8.1 Write the Playwright tests in `e2e/text-marks.spec.ts`: `Strikethrough › Undo inside the session takes the strikethrough off` (Cmd/Ctrl+Z then the redo shortcut while the post-it is open), `› A session that strikes is one undo step` (after Escape, one undo gives `mot`, one redo gives `~~mot~~`, read from the hook). Run `npx playwright test e2e/text-marks.spec.ts --project=chromium -g "undo"`; expected: they pass after group 4 (the editor's history inside the session, one core step for the session, design D8): commit as guards and say so; a failure is fixed in 8.2.
+- [x] 8.2 Implement whatever 8.1 shows missing. Verify the command of 8.1 and `npx playwright test e2e/undo-redo.spec.ts --project=chromium`.
 
 ## 9. Export (export: "The marks of a text are exported as drawn")
 

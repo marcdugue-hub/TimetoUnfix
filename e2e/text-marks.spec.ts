@@ -25,8 +25,10 @@ import {
 	readShape,
 	readTtufx,
 	rect,
+	redo,
 	saveFile,
 	seed,
+	undo,
 	words,
 } from './helpers'
 
@@ -492,7 +494,7 @@ test.describe('Links', () => {
 		// continued like bold, italic and underline): the spec scenario was corrected at apply.
 		expect(await leave(page)).toBe('[**un** ~~deux~~](https://unfix.com)~~!~~')
 		const board = await looks(page, '[data-testid="text-P"]')
-		expect({ un: board.un, deux: board['deux'] }).toEqual(want)
+		expect({ un: board.un, deux: board.deux }).toEqual(want)
 	})
 
 	test('The address of a link is shown on hover in the editor', async ({ page }) => {
@@ -524,5 +526,38 @@ test.describe('Links', () => {
 		expect(page.url()).toBe(url)
 		expect(page.context().pages()).toHaveLength(1)
 		expect(await leave(page)).toBe('[unFIX](https://unfix.com) fin')
+	})
+})
+
+// ---------------------------------------------------------------- undo and redo
+
+test.describe('Strikethrough', () => {
+	test('Undo inside the session takes the strikethrough off', async ({ page }) => {
+		await open(page)
+		await page.keyboard.type('mot')
+		await selectAll(page)
+		await strikeButton(page).click()
+		await expect(editor(page).locator('s')).toHaveText('mot')
+		await undo(page)
+		await expect(editor(page).locator('s')).toHaveCount(0)
+		expect(await editorText(page)).toBe('mot')
+		expect(await editingId(page)).toBe('P')
+		await redo(page)
+		await expect(editor(page).locator('s')).toHaveText('mot')
+		expect(await editingId(page)).toBe('P')
+		expect(await leave(page)).toBe('~~mot~~')
+	})
+
+	test('A session that strikes is one undo step', async ({ page }) => {
+		await openWith(page, 'mot')
+		await selectAll(page)
+		await strikeButton(page).click()
+		expect(await leave(page)).toBe('~~mot~~')
+		await undo(page)
+		await expect.poll(async () => (await readShape(page, 'P')).text).toBe('mot')
+		await expect(drawn(page).locator('s')).toHaveCount(0)
+		await redo(page)
+		await expect.poll(async () => (await readShape(page, 'P')).text).toBe('~~mot~~')
+		await expect(drawn(page).locator('s')).toHaveText('mot')
 	})
 })
