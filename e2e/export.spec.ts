@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test'
+import { expect, type Page, test } from '@playwright/test'
+import { scanSvg } from '../src/app/export/svg'
 import {
 	allPagesCheckbox,
 	backgroundToggle,
@@ -20,6 +21,7 @@ import {
 	exportShortcut,
 	exportSize,
 	formatOption,
+	freeText,
 	gridToggleOfExport,
 	type HeadWord,
 	connector as joint,
@@ -1167,5 +1169,185 @@ test.describe('The label of a connector is exported with its cut', () => {
 		expect(line).toBeDefined()
 		expect(line?.attrs.mask).toBeUndefined()
 		expect(await svgQuery(page, svg, '[data-shape-id="k"] mask')).toHaveLength(0)
+	})
+})
+
+// ------------------------------------------------------------- the marks of a text (text-marks)
+
+test.describe('The marks of a text are exported as drawn', () => {
+	interface Look {
+		color: string
+		underline: boolean
+		struck: boolean
+	}
+
+	/**
+	 * The look of each word of the text of `id` in an exported SVG, read the way a browser draws
+	 * the file: the file is mounted in a shadow root, out of reach of the page's own stylesheets,
+	 * so that only the file itself draws it.
+	 */
+	async function fileLooks(page: Page, svg: string, id: string): Promise<Record<string, Look>> {
+		return page.evaluate(
+			([source, shapeId]) => {
+				const host = document.createElement('div')
+				host.style.cssText = 'position:fixed;left:0;top:0;visibility:hidden'
+				document.body.append(host)
+				const root = host.attachShadow({ mode: 'open' })
+				root.innerHTML = source as string
+				try {
+					const rich = root.querySelector(`[data-shape-id="${shapeId}"] .rich-text`)
+					if (!rich) throw new Error(`no text in the file for ${shapeId}`)
+					const out: Record<string, Look> = {}
+					const walker = document.createTreeWalker(rich, NodeFilter.SHOW_TEXT)
+					for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+						const el = node.parentElement
+						if (!el) continue
+						let underline = false
+						let struck = false
+						for (let e: Element | null = el; e && e !== rich.parentElement; e = e.parentElement) {
+							const line = getComputedStyle(e).textDecorationLine
+							if (line.includes('underline')) underline = true
+							if (line.includes('line-through')) struck = true
+						}
+						for (const word of (node.textContent ?? '').split(/\s+/).filter((w) => w !== ''))
+							out[word] = { color: getComputedStyle(el).color, underline, struck }
+					}
+					return out
+				} finally {
+					host.remove()
+				}
+			},
+			[svg, id] as const,
+		)
+	}
+
+	/** The box of the letters of `word` in the drawn text of `id`, in document units (zoom 1). */
+	async function wordBox(
+		page: Page,
+		id: string,
+		word: string,
+	): Promise<{ x: number; y: number; w: number; h: number }> {
+		await setCamera(page, { x: 0, y: 0, zoom: 1 })
+		const origin = await toScreen(page, { x: 0, y: 0 })
+		const r = await page.evaluate(
+			([shapeId, w]) => {
+				const el = document.querySelector(`[data-testid="text-${shapeId}"]`)
+				if (!el) return null
+				const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+				for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+					const at = (node.textContent ?? '').indexOf(w as string)
+					if (at < 0) continue
+					const range = document.createRange()
+					range.setStart(node, at)
+					range.setEnd(node, at + (w as string).length)
+					const b = range.getBoundingClientRect()
+					return { x: b.left, y: b.top, w: b.width, h: b.height }
+				}
+				return null
+			},
+			[id, word] as const,
+		)
+		if (!r) throw new Error(`no ${word} drawn in ${id}`)
+		return { x: r.x - origin.x, y: r.y - origin.y, w: r.w, h: r.h }
+	}
+
+	/** The PNG at x2 with the Background on, decoded, and the view box of the same export. */
+	async function png(page: Page) {
+		const svg = svgText(await exportAs(page, { format: 'svg' }))
+		const [vx, vy] = (/viewBox="(-?[\d.]+) (-?[\d.]+) /.exec(svg) ?? []).slice(1).map(Number)
+		const file = await exportAs(page, { format: 'png', scale: 2, background: true })
+		const image = await decodePng(page, file.bytes)
+		/** The RGB of the pixel at a document point. */
+		const at = (x: number, y: number): [number, number, number] => {
+			const i = (Math.round((y - (vy ?? 0)) * 2) * image.w + Math.round((x - (vx ?? 0)) * 2)) * 4
+			return [image.data[i] ?? 0, image.data[i + 1] ?? 0, image.data[i + 2] ?? 0]
+		}
+		return { image, at }
+	}
+
+	test('The SVG draws the line through', async ({ page }) => {
+		await seed(page, {
+			shapes: [postIt('P', 100, 100, 200, 200, '~~Alpha~~ beta')],
+			settings: NO_SHADOWS,
+		})
+		const svg = svgText(await exportAs(page, { format: 'svg' }))
+		const looks = await fileLooks(page, svg, 'P')
+		expect(looks.Alpha?.struck).toBe(true)
+		expect(looks.beta?.struck).toBe(false)
+		const [struck] = await svgQuery(page, svg, '[data-shape-id="P"] s')
+		expect(struck?.text).toBe('Alpha')
+		expect(scanSvg(svg)).toEqual([])
+	})
+
+	test('The SVG draws a link as underlined blue text without its address', async ({ page }) => {
+		await seed(page, {
+			shapes: [postIt('P', 100, 100, 200, 200, '[unFIX](https://unfix.com)')],
+			settings: NO_SHADOWS,
+		})
+		const svg = svgText(await exportAs(page, { format: 'svg' }))
+		const [link] = await svgQuery(page, svg, '[data-shape-id="P"] a')
+		expect(link?.text).toBe('unFIX')
+		expect((await fileLooks(page, svg, 'P')).unFIX).toEqual({
+			color: 'rgb(4, 112, 165)',
+			underline: true,
+			struck: false,
+		})
+		expect(scanSvg(svg)).toEqual([])
+		expect(svg).not.toContain('unfix.com')
+		expect(svg).not.toContain('https:')
+	})
+
+	test('The PNG draws the line through', async ({ page }) => {
+		/** The dark pixels of each row, in the columns of the gap between "Alpha" and "Beta". */
+		const gapRows = async (text: string): Promise<number[]> => {
+			await seed(page, { shapes: [freeText('T', 100, 100, { text })], settings: NO_SHADOWS })
+			const alpha = await wordBox(page, 'T', 'Alpha')
+			const beta = await wordBox(page, 'T', 'Beta')
+			const { at } = await png(page)
+			const from = alpha.x + alpha.w + 2
+			const to = beta.x - 2
+			expect(to - from).toBeGreaterThan(10)
+			const rows: number[] = []
+			for (let y = alpha.y; y <= alpha.y + alpha.h; y += 0.5) {
+				let dark = 0
+				let all = 0
+				for (let x = from; x <= to; x += 0.5) {
+					all++
+					if (Math.max(...at(x, y)) < 100) dark++
+				}
+				rows.push(dark / all)
+			}
+			return rows
+		}
+		const struck = await gapRows('~~Alpha     Beta~~')
+		expect(Math.max(...struck)).toBeGreaterThan(0.9)
+		const plain = await gapRows('Alpha     Beta')
+		expect(Math.max(...plain)).toBe(0)
+	})
+
+	test('The PNG draws a link underlined and blue', async ({ page }) => {
+		await seed(page, {
+			shapes: [freeText('T', 100, 100, { text: '[unFIX](https://unfix.com)' })],
+			settings: NO_SHADOWS,
+		})
+		const word = await wordBox(page, 'T', 'unFIX')
+		const { at } = await png(page)
+		const blue = (p: [number, number, number]) =>
+			Math.abs(p[0] - 4) <= 8 && Math.abs(p[1] - 112) <= 8 && Math.abs(p[2] - 165) <= 8
+		let found = 0
+		let widest = 0
+		for (let y = word.y; y <= word.y + word.h + 2; y += 0.5) {
+			let row = 0
+			for (let x = word.x; x <= word.x + word.w; x += 0.5) {
+				if (blue(at(x, y))) {
+					found++
+					row++
+				}
+			}
+			widest = Math.max(widest, row / (word.w * 2 + 1))
+		}
+		expect(found).toBeGreaterThan(20)
+		// The underline: a row of blue under the letters, as wide as the word.
+		expect(widest).toBeGreaterThan(0.9)
 	})
 })
