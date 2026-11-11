@@ -34,6 +34,8 @@ export interface SvgInput {
 	defs: string
 	/** The shape groups, in paint order. */
 	body: string
+	/** The rectangle the shapes are clipped to: the frame of a Frame export (design D12). Stub. */
+	clip?: Rect
 }
 
 /**

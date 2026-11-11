@@ -174,3 +174,20 @@ describe('scanning a file for what it must not hold', () => {
 		).toEqual([])
 	})
 })
+
+describe('The Frame scope exports the rectangle of a frame, clipped at its edge', () => {
+	it('The clip is defined in the file and wraps the shapes', () => {
+		const svg = assembleSvg({ ...input, clip: { x: 0, y: 0, w: 1280, h: 720 } })
+		expect(svg).toMatch(
+			/<defs>.*<clipPath id="ttufx-frame-clip"><rect x="0" y="0" width="1280" height="720"\/><\/clipPath>.*<\/defs>/,
+		)
+		const wrap = svg.indexOf('<g clip-path="url(#ttufx-frame-clip)">')
+		expect(wrap).toBeGreaterThan(-1)
+		expect(wrap).toBeLessThan(svg.indexOf('data-shape-id'))
+		expect(svg.endsWith('</g></svg>')).toBe(true)
+		// The background is not clipped: it covers the view box.
+		expect(svg.indexOf('fill="#f2f2f2"')).toBeLessThan(wrap)
+		// No clip without a frame.
+		expect(assembleSvg(input)).not.toContain('clipPath')
+	})
+})
