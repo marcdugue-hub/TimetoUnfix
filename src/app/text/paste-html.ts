@@ -1,14 +1,255 @@
 /**
- * The HTML converter of a paste (paste-markdown, design D3): the HTML of the clipboard read into
- * an inert document and converted to the text format of the core. Pure; types only from
- * `src/core-pkg`.
+ * The HTML converter of a paste (paste-markdown, design D3; spec `clipboard`, "A pasted HTML
+ * keeps the formatting the text format can hold"): the HTML of the clipboard is read into an
+ * inert document (`DOMParser`: no browsing context, so no script runs, no handler is called and
+ * nothing is fetched), its nodes are walked, and only what the text format of the core can hold
+ * is kept. The HTML is never written back anywhere: no `innerHTML`, no CSSOM, no live document.
+ * Pure; types only from `src/core-pkg`.
  */
-import type { RichText } from '../../core-pkg/board'
+import type { Paragraph, RichText, Run } from '../../core-pkg/board'
 
-/** The structure an HTML gives, and whether the HTML is a copy of code. */
+/** What an element gives the text inside it. */
+interface State {
+	bold: boolean
+	italic: boolean
+	underline: boolean
+	strike: boolean
+	link: string | undefined
+	/** The white space is kept (a `pre`, or a `white-space: pre` style). */
+	pre: boolean
+}
+
+const PLAIN: State = {
+	bold: false,
+	italic: false,
+	underline: false,
+	strike: false,
+	link: undefined,
+	pre: false,
+}
+
+/** The elements that start and end a paragraph. */
+const BLOCKS = new Set([
+	'p',
+	'div',
+	'h1',
+	'h2',
+	'h3',
+	'h4',
+	'h5',
+	'h6',
+	'li',
+	'tr',
+	'blockquote',
+	'pre',
+	'section',
+	'article',
+	'header',
+	'footer',
+	'nav',
+	'aside',
+	'main',
+	'figure',
+	'figcaption',
+	'dl',
+	'dt',
+	'dd',
+	'address',
+	'hr',
+	'ul',
+	'ol',
+	'table',
+	'thead',
+	'tbody',
+	'tfoot',
+])
+
+const SCHEMES = ['http://', 'https://', 'mailto:']
+
+/** The address of a link when its scheme is accepted, else nothing. */
+function linkOf(href: string | null): string | undefined {
+	const address = href?.trim() ?? ''
+	const lower = address.toLowerCase()
+	if (!SCHEMES.some((s) => lower.startsWith(s))) return undefined
+	if (/[\s\p{Cc}]/u.test(address)) return undefined
+	return address
+}
+
+/** The declarations of a `style` attribute, read by hand (no CSSOM): property → value. */
+function styleOf(el: Element): Map<string, string> {
+	const out = new Map<string, string>()
+	for (const declaration of (el.getAttribute('style') ?? '').split(';')) {
+		const colon = declaration.indexOf(':')
+		if (colon < 0) continue
+		const property = declaration.slice(0, colon).trim().toLowerCase()
+		const value = declaration
+			.slice(colon + 1)
+			.replace(/!\s*important/i, '')
+			.trim()
+			.toLowerCase()
+		if (property !== '') out.set(property, value)
+	}
+	return out
+}
+
+/** Whether a `font-weight` value is bold, or nothing for a value that says nothing. */
+function weight(value: string): boolean | undefined {
+	if (value === 'bold' || value === 'bolder') return true
+	if (value === 'normal' || value === 'lighter') return false
+	const n = Number(value)
+	return Number.isFinite(n) && value !== '' ? n >= 600 : undefined
+}
+
+/** The state inside an element: its tag sets its mark, its own style decides over both. */
+function enter(el: Element, outer: State): State {
+	const tag = el.nodeName.toLowerCase()
+	const style = styleOf(el)
+	const state = { ...outer }
+	if (tag === 'b' || tag === 'strong') state.bold = true
+	if (tag === 'i' || tag === 'em') state.italic = true
+	let ownUnderline = tag === 'u'
+	let ownStrike = tag === 's' || tag === 'del' || tag === 'strike'
+	if (tag === 'a') state.link = linkOf(el.getAttribute('href'))
+	const fontWeight = style.get('font-weight')
+	const bold = fontWeight === undefined ? undefined : weight(fontWeight)
+	if (bold !== undefined) state.bold = bold
+	const fontStyle = style.get('font-style')
+	if (fontStyle === 'italic' || fontStyle?.startsWith('oblique')) state.italic = true
+	else if (fontStyle === 'normal') state.italic = false
+	const decoration = style.get('text-decoration-line') ?? style.get('text-decoration')
+	if (decoration !== undefined) {
+		ownUnderline = decoration.includes('underline')
+		ownStrike = decoration.includes('line-through')
+	}
+	state.underline ||= ownUnderline
+	state.strike ||= ownStrike
+	const whiteSpace = style.get('white-space')
+	if (tag === 'pre') state.pre = true
+	if (whiteSpace !== undefined)
+		state.pre = whiteSpace.startsWith('pre') || whiteSpace === 'break-spaces'
+	return state
+}
+
+const sameMarks = (a: Run, b: Run): boolean =>
+	a.bold === b.bold &&
+	a.italic === b.italic &&
+	a.underline === b.underline &&
+	a.strike === b.strike &&
+	a.link === b.link
+
+/** The paragraphs as the walk makes them. */
+class Builder {
+	readonly paragraphs: Paragraph[] = []
+	private runs: Run[] | undefined
+	private pre = false
+
+	private get last(): string {
+		const run = this.runs?.[this.runs.length - 1]
+		return run?.text[run.text.length - 1] ?? ''
+	}
+
+	text(raw: string, state: State): void {
+		if (state.pre) {
+			const lines = raw.replace(/\r\n?/g, '\n').split('\n')
+			lines.forEach((piece, i) => {
+				if (i > 0) this.br()
+				this.add(piece, state, true)
+			})
+			return
+		}
+		let text = raw.replace(/[ \t\n\r\f]+/g, ' ')
+		if ((this.runs === undefined || this.last === ' ' || this.last === '') && !this.pre)
+			text = text.replace(/^ /, '')
+		this.add(text, state, false)
+	}
+
+	private add(text: string, state: State, pre: boolean): void {
+		if (text === '') return
+		this.runs ??= []
+		this.pre ||= pre
+		const run: Run = {
+			text,
+			bold: state.bold,
+			italic: state.italic,
+			underline: state.underline && state.link === undefined,
+			strike: state.strike,
+		}
+		if (state.link !== undefined) run.link = state.link
+		const previous = this.runs[this.runs.length - 1]
+		if (previous !== undefined && sameMarks(previous, run)) previous.text += text
+		else this.runs.push(run)
+	}
+
+	/** Ends the paragraph being made, if any; one that holds no text gives nothing. */
+	boundary(): void {
+		const runs = this.finish()
+		if (runs !== undefined && runs.length > 0) this.push(runs)
+	}
+
+	/** A line break: ends the paragraph being made, or gives an empty one when none is made. */
+	br(): void {
+		this.push(this.finish() ?? [])
+	}
+
+	private finish(): Run[] | undefined {
+		const runs = this.runs
+		const pre = this.pre
+		this.runs = undefined
+		this.pre = false
+		if (runs === undefined) return undefined
+		const end = runs[runs.length - 1]
+		if (!pre && end !== undefined) end.text = end.text.replace(/ $/, '')
+		for (const run of runs) run.text = run.text.replace(/ /g, ' ')
+		return runs.filter((r) => r.text !== '')
+	}
+
+	private push(runs: Run[]): void {
+		this.paragraphs.push({ align: 'left', block: 'plain', runs })
+	}
+
+	result(): RichText {
+		this.boundary()
+		const paragraphs = [...this.paragraphs]
+		while (paragraphs[0]?.runs.length === 0) paragraphs.shift()
+		while (paragraphs[paragraphs.length - 1]?.runs.length === 0) paragraphs.pop()
+		return { paragraphs }
+	}
+}
+
+function walk(node: Node, state: State, out: Builder): void {
+	for (const child of Array.from(node.childNodes)) {
+		if (child.nodeType === 3) {
+			out.text(child.nodeValue ?? '', state)
+			continue
+		}
+		if (child.nodeType !== 1) continue
+		const el = child as Element
+		const tag = el.nodeName.toLowerCase()
+		if (tag === 'br') {
+			out.br()
+			continue
+		}
+		const inner = enter(el, state)
+		const block = BLOCKS.has(tag)
+		if (block) out.boundary()
+		walk(el, inner, out)
+		if (block) out.boundary()
+	}
+}
+
+const parseInert = (html: string): Document => new DOMParser().parseFromString(html, 'text/html')
+
+/** The structure an HTML gives, and whether the HTML is a copy of code. It never fails. */
 export function htmlToRichText(
-	_html: string,
-	_parse?: (html: string) => Document,
+	html: string,
+	parse: (html: string) => Document = parseInert,
 ): { text: RichText; code: boolean } {
-	throw new Error('not implemented')
+	try {
+		const doc = parse(html)
+		const out = new Builder()
+		if (doc.body) walk(doc.body, PLAIN, out)
+		return { text: out.result(), code: false }
+	} catch {
+		return { text: { paragraphs: [] }, code: false }
+	}
 }
