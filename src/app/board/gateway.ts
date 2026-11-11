@@ -42,6 +42,7 @@ import type { HostAdapter, HostCommand, HostFile, HostImage, SaveMode } from '..
 import type { ExportInfo, ExportScope } from '../export/ExportDialog'
 import { frameBox, frameParts, partsOfIds, type ScopeShape, selectionIds } from '../export/scope'
 import type { FrameNameSession } from '../frames/FrameNameField'
+import type { FrameSession } from '../frames/FrameToolbar'
 
 /** The height of the name field of a frame, in pixels (its CSS). */
 const FRAME_FIELD_HEIGHT = 20
@@ -332,6 +333,8 @@ export interface UiState {
 	editing: EditSession | null
 	/** The name of a frame open for renaming, and where its field goes (spec `frames`, D7). */
 	frameName: FrameNameSession | null
+	/** The selection bar of a frame: exactly one frame selected, no gesture (`frames`, D13). */
+	frame: FrameSession | null
 	nonOverlap: boolean
 	/** The member resize rule, independent of `nonOverlap`. */
 	memberNonOverlap: boolean
@@ -1850,6 +1853,40 @@ export class BoardGateway {
 	}
 
 	private lastFrameName: FrameNameSession | null = null
+	private lastFrameBar: FrameSession | null = null
+
+	/**
+	 * The selection bar of a frame (design D13): exactly one selected shape, a frame, no gesture,
+	 * nothing open. Anchored on the box of the frame in screen pixels.
+	 */
+	private frameSession(delta: Delta): FrameSession | null {
+		const [o, ...rest] = delta.selection
+		const isFrame = o && this.definitions.find((d) => d.key === o.kind)?.frame !== undefined
+		if (
+			!o ||
+			rest.length > 0 ||
+			!isFrame ||
+			delta.dragging ||
+			delta.resizing ||
+			delta.brush ||
+			delta.editing
+		) {
+			this.lastFrameBar = null
+			return null
+		}
+		const c = delta.camera
+		const anchor = {
+			x: (o.x - c.x) * c.zoom,
+			y: (o.y - c.y) * c.zoom,
+			w: o.w * c.zoom,
+			h: o.h * c.zoom,
+		}
+		const next: FrameSession = { id: o.id, anchor }
+		const last = this.lastFrameBar
+		if (last && JSON.stringify(last) === JSON.stringify(next)) return last
+		this.lastFrameBar = next
+		return next
+	}
 	/** Reads the text of the open name field of a frame (frames, design D7). */
 	private frameNameReader: (() => string) | null = null
 
@@ -2489,6 +2526,7 @@ export class BoardGateway {
 			connectorStyle: this.connectorStyleSession(delta),
 			editing: this.session(delta),
 			frameName: this.frameNameSession(delta),
+			frame: this.frameSession(delta),
 			nonOverlap: delta.nonOverlap,
 			memberNonOverlap: delta.memberNonOverlap,
 			scaleMembers: delta.scaleMembers,

@@ -37,6 +37,7 @@ import { CardsDialog } from './cards/CardsDialog'
 import { exposeE2E, isE2E, isStarterRequested } from './e2e-hook'
 import { ExportDialog, type ExportInfo } from './export/ExportDialog'
 import { FrameNameField, type FrameNameSession } from './frames/FrameNameField'
+import { type FrameSession, FrameToolbar } from './frames/FrameToolbar'
 import { HelpDialog } from './help/HelpDialog'
 import { LaserLayer } from './laser/LaserLayer'
 import type { LaserPointer } from './laser/LaserPointer'
@@ -81,6 +82,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	const [blockedWindow, setBlockedWindow] = useState<'document' | 'blank' | null>(null)
 	const [session, setSession] = useState<EditSession | null>(null)
 	const [frameName, setFrameName] = useState<FrameNameSession | null>(null)
+	const [frameBar, setFrameBar] = useState<FrameSession | null>(null)
 	const registerFrameName = useCallback((read: (() => string) | null) => {
 		gateway.current?.setFrameNameReader(read)
 	}, [])
@@ -329,6 +331,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				setBlockedWindow(s.blockedWindow)
 				setSession(s.editing)
 				setFrameName(s.frameName)
+				setFrameBar(s.frame)
 				setAvatar(s.avatar)
 				setBase(s.base)
 				setStarToolbar(s.star)
@@ -503,6 +506,14 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						onFont={(font) => gateway.current?.setFont(font)}
 						onTextColor={(color) => gateway.current?.setTextColor(color)}
 						onResetTextBox={() => gateway.current?.resetTextBox()}
+					/>
+				)}
+				{frameBar && (
+					<FrameToolbar
+						key={frameBar.id}
+						session={frameBar}
+						t={t}
+						onExport={(id) => openExport(id)}
 					/>
 				)}
 				{connectorStyle && (

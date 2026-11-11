@@ -84,8 +84,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 16. The selection bar of a frame (frames: "The selection bar of a frame offers its export")
 
-- [ ] 16.1 Write the failing Playwright tests in `e2e/frames.spec.ts`: `The selection bar of a frame offers its export › A selected frame shows the Export frame button`, `› Export frame opens the dialog on the frame`, `› A frame among several selected shapes shows no frame bar`. Run `npx playwright test e2e/frames.spec.ts --project=chromium -g "offers its export"`; expected failure: no `[data-testid="frame-export"]` (a missing element); "A frame among several selected shapes shows no frame bar" passes already (a guard, say so).
-- [ ] 16.2 Implement design D13 (`frameSession`, `FrameToolbar.tsx`, the keys `frame.bar` and `frame.export`). Verify the command of 16.1, `npx playwright test e2e/shape-toolbar.spec.ts e2e/shape-style.spec.ts --project=chromium`.
+- [x] 16.1 Write the failing Playwright tests in `e2e/frames.spec.ts`: `The selection bar of a frame offers its export › A selected frame shows the Export frame button`, `› Export frame opens the dialog on the frame`, `› A frame among several selected shapes shows no frame bar`. Run `npx playwright test e2e/frames.spec.ts --project=chromium -g "offers its export"`; expected failure: no `[data-testid="frame-export"]` (a missing element); "A frame among several selected shapes shows no frame bar" passes already (a guard, say so).
+- [x] 16.2 Implement design D13 (`frameSession`, `FrameToolbar.tsx`, the keys `frame.bar` and `frame.export`). Verify the command of 16.1, `npx playwright test e2e/shape-toolbar.spec.ts e2e/shape-style.spec.ts --project=chromium`.
 
 ## 17. The words in both languages (i18n: "The frames and the export scope are named in both languages")
 

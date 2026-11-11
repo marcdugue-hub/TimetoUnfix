@@ -85,6 +85,8 @@ export const en = {
 	'kind.frame': 'Frame',
 	'frame.defaultName': 'Frame',
 	'frame.nameField': 'Frame name',
+	'frame.bar': 'Frame',
+	'frame.export': 'Export frame',
 	'kind.legend': 'Legend',
 	'kind.image': 'Image',
 	'kind.card': 'Card',
