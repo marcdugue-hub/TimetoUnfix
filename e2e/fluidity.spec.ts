@@ -495,3 +495,70 @@ test.describe('Drawing a connector keeps the board fluid', () => {
 		expect(median(stats.frames)).toBeLessThanOrEqual(idle * FRAME_TOLERANCE)
 	})
 })
+
+/**
+ * The mixed baseline and 40 frames of 1280 by 720 tiled over it (change `frames`, design D17): eight
+ * columns and five rows, 1400 by 800 apart, behind every shape.
+ */
+function framesBaseline(): Document {
+	const doc = mixedBaseline()
+	const frames: Shape[] = []
+	for (let i = 0; i < 40; i++) {
+		frames.push({
+			id: `frame-b${i}`,
+			kind: 'frame',
+			x: (i % 8) * 1400 - 200,
+			y: Math.floor(i / 8) * 800 - 200,
+			w: 1280,
+			h: 720,
+			name: `Frame ${i + 1}`,
+		})
+	}
+	doc.shapes = [...frames, ...doc.shapes]
+	return doc
+}
+
+test.describe('Frames keep the board fluid', () => {
+	const frameCount = async (page: Page) =>
+		(await readShapes(page)).filter((s) => s.kind === 'frame').length
+
+	test('Dragging a shape across a page of many frames', async ({ page }, testInfo) => {
+		await prepare(page, framesBaseline())
+		expect(await frameCount(page)).toBe(40)
+		const idle = await idleFrame(page)
+		const start = leftOf(await readShape(page, 'D'))
+		await startPerf(page)
+		await press(page, start)
+		for (let i = 1; i <= MOVES; i++) {
+			const a = (i / MOVES) * Math.PI * 2
+			const to: Pt = { x: start.x + 40 * Math.sin(a), y: start.y + 40 * (1 - Math.cos(a)) }
+			await moveTo(page, to, 1)
+		}
+		await release(page)
+		const stats = await stopPerf(page)
+		await report('dragging a shape across many frames', idle, stats, testInfo)
+		expect(stats.moves.length).toBeGreaterThanOrEqual(MOVES)
+		expect(percentile(stats.moves, 0.95)).toBeLessThanOrEqual(MOVE_P95_MS)
+		expect(median(stats.frames)).toBeLessThanOrEqual(idle * FRAME_TOLERANCE)
+	})
+
+	test('Drawing a frame on a page of many frames', async ({ page }, testInfo) => {
+		await prepare(page, framesBaseline())
+		expect(await frameCount(page)).toBe(40)
+		const idle = await idleFrame(page)
+		await page.getByTestId('palette-frame').click()
+		const start: Pt = { x: 40, y: 800 }
+		await startPerf(page)
+		await press(page, start)
+		for (let i = 1; i <= MOVES; i++) {
+			await moveTo(page, { x: start.x + (400 * i) / MOVES, y: start.y + (150 * i) / MOVES }, 1)
+		}
+		await release(page)
+		const stats = await stopPerf(page)
+		await report('drawing a frame on many frames', idle, stats, testInfo)
+		expect(await frameCount(page)).toBe(41)
+		expect(stats.moves.length).toBeGreaterThanOrEqual(MOVES)
+		expect(percentile(stats.moves, 0.95)).toBeLessThanOrEqual(MOVE_P95_MS)
+		expect(median(stats.frames)).toBeLessThanOrEqual(idle * FRAME_TOLERANCE)
+	})
+})
