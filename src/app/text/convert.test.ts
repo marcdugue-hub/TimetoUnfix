@@ -161,7 +161,14 @@ describe('Schema of the editor', () => {
 		expect(Object.keys(schema.nodes).sort()).toEqual(
 			['bulletList', 'doc', 'heading', 'listItem', 'paragraph', 'text'].sort(),
 		)
-		expect(Object.keys(schema.marks).sort()).toEqual(['bold', 'italic', 'link', 'underline'])
+		// The strikethrough is a mark of the format since change `text-marks`.
+		expect(Object.keys(schema.marks).sort()).toEqual([
+			'bold',
+			'italic',
+			'link',
+			'strike',
+			'underline',
+		])
 	})
 })
 
