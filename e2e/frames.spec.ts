@@ -7,13 +7,17 @@ import {
 	chooseFrameRatio,
 	chooseLanguage,
 	click,
+	copyShortcut,
+	cutShortcut,
 	drag,
+	duplicateShortcut,
 	frame,
 	frameNameCenter,
 	framesOf,
 	moveTo,
 	openEditor,
 	pagesNamed,
+	pasteShortcut,
 	postIt,
 	press,
 	pressedTools,
@@ -624,5 +628,132 @@ test.describe('Double clicking the name renames the frame', () => {
 		expect(await nameOfF(page)).toBe('Frame 1')
 		await redo(page)
 		expect(await nameOfF(page)).toBe('Intro')
+	})
+})
+
+test.describe('Copying, pasting, duplicating and deleting a frame', () => {
+	test('Delete removes a frame and leaves what lies in it', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				frame({ id: 'F', x: 0, y: 0, name: 'Intro' }),
+				bar('C', undefined, 300, 300, 300, 44),
+			],
+		})
+		await at100(page)
+		await click(page, { x: 3, y: 300 })
+		await page.keyboard.press('Delete')
+		expect((await readShapes(page)).map((s) => s.id)).toEqual(['C'])
+		expect((await readShapes(page))[0]).toMatchObject({ x: 300, y: 300 })
+	})
+
+	test('A pasted frame keeps its name and goes behind every shape', async ({ page }) => {
+		await seed(page, {
+			shapes: [frame({ id: 'F', x: 0, y: 0, name: 'Intro' }), postIt('P', 300, 300)],
+		})
+		await at100(page)
+		await click(page, { x: 3, y: 300 })
+		await copyShortcut(page)
+		await pasteShortcut(page)
+		const shapes = await readShapes(page)
+		expect(shapes.map((s) => s.kind)).toEqual(['frame', 'frame', 'postIt'])
+		expect(framesOf(shapes).map((f) => f.name)).toEqual(['Intro', 'Intro'])
+		expect(await selectedIds(page)).toEqual([shapes[1]?.id])
+	})
+
+	test('Duplicating a frame', async ({ page }) => {
+		await seed(page, { shapes: [frame({ id: 'F', x: 0, y: 0, name: 'Intro' })] })
+		await at100(page)
+		await click(page, { x: 3, y: 300 })
+		await duplicateShortcut(page)
+		const all = await frames(page)
+		expect(all).toHaveLength(2)
+		expect(all[1]).toMatchObject({ name: 'Intro', w: 1280, h: 720 })
+		expect(await selectedIds(page)).toEqual([all[1]?.id])
+	})
+
+	test('Alt and a drag duplicate a frame', async ({ page }) => {
+		await seed(page, {
+			shapes: [frame({ id: 'F', x: 0, y: 0, name: 'Intro' })],
+			settings: { nonOverlap: true, guides: false },
+		})
+		await at100(page)
+		await page.keyboard.down('Alt')
+		await drag(page, { x: 1, y: 300 }, { x: 201, y: 300 })
+		await page.keyboard.up('Alt')
+		const all = await frames(page)
+		expect(all).toHaveLength(2)
+		expect(all[0]).toMatchObject({ id: 'F', x: 0, y: 0 })
+		expect(all[1]).toMatchObject({ name: 'Intro', x: 200, y: 0 })
+	})
+})
+
+test.describe('Every frame gesture is one undo step', () => {
+	test('Creating a frame by a click is one undo step', async ({ page }) => {
+		await at100(page)
+		await armTool(page, 'frame')
+		await click(page, { x: 500, y: 300 })
+		const [made] = await frames(page)
+		await undo(page)
+		expect(await frames(page)).toHaveLength(0)
+		await redo(page)
+		expect(await frames(page)).toEqual([made])
+	})
+
+	test('Drawing a frame is one undo step', async ({ page }) => {
+		await at100(page)
+		const before = await readHistory(page)
+		await armTool(page, 'frame')
+		await drag(page, { x: 100, y: 100 }, { x: 900, y: 200 })
+		expect((await readHistory(page)).undo).toBe(before.undo + 1)
+		await undo(page)
+		expect(await frames(page)).toHaveLength(0)
+		expect(await readHistory(page)).toEqual({ undo: before.undo, redo: 1 })
+	})
+
+	test('Moving a frame is one undo step', async ({ page }) => {
+		await seed(page, {
+			shapes: [frame({ id: 'F', x: 0, y: 0, name: 'Intro' })],
+			settings: { nonOverlap: true, guides: false },
+		})
+		await at100(page)
+		await drag(page, { x: 1, y: 300 }, { x: 101, y: 300 })
+		await undo(page)
+		expect((await frames(page))[0]).toMatchObject({ x: 0, y: 0 })
+	})
+
+	test('Resizing a frame is one undo step', async ({ page }) => {
+		await seed(page, {
+			shapes: [frame({ id: 'F', x: 0, y: 0, name: 'Intro' })],
+			settings: { nonOverlap: true, guides: false },
+		})
+		await setCamera(page, { x: -200, y: -100, zoom: 0.5 })
+		await click(page, { x: 3, y: 300 })
+		await drag(page, { x: 1280, y: 720 }, { x: 1600, y: 900 })
+		await undo(page)
+		expect((await frames(page))[0]).toMatchObject({ x: 0, y: 0, w: 1280, h: 720 })
+	})
+
+	test('Deleting a frame is one undo step', async ({ page }) => {
+		await seed(page, {
+			shapes: [frame({ id: 'F', x: 0, y: 0, name: 'Intro' }), postIt('P', 300, 300)],
+		})
+		await at100(page)
+		await click(page, { x: 3, y: 300 })
+		await page.keyboard.press('Delete')
+		await undo(page)
+		const shapes = await readShapes(page)
+		expect(shapes.map((s) => s.id)).toEqual(['F', 'P'])
+		expect(shapes[0]).toMatchObject({ name: 'Intro', x: 0, y: 0 })
+	})
+
+	test('Pasting a frame is one undo step', async ({ page }) => {
+		await seed(page, { shapes: [frame({ id: 'F', x: 0, y: 0, name: 'Intro' })] })
+		await at100(page)
+		await click(page, { x: 3, y: 300 })
+		await copyShortcut(page)
+		await pasteShortcut(page)
+		expect(await frames(page)).toHaveLength(2)
+		await undo(page)
+		expect((await frames(page)).map((f) => f.id)).toEqual(['F'])
 	})
 })

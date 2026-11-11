@@ -729,3 +729,170 @@ fn renaming_is_one_undo_step() {
     redo(&mut e);
     assert_eq!(name_of(&e, "F").as_deref(), Some("Target"));
 }
+
+// -------------------------------------------- Copying, pasting, duplicating and deleting a frame
+
+fn delete(e: &mut Editor) {
+    key(e, "Delete", mods());
+}
+
+/// Copying, pasting, duplicating and deleting a frame › Delete removes a frame and leaves what lies
+/// in it.
+#[test]
+fn delete_removes_a_frame_and_leaves_what_lies_in_it() {
+    let bar = shape("C", "crewBar", None, (400.0, 400.0, 300.0, 44.0));
+    let mut e = editor(vec![intro(), bar]);
+    click(&mut e, 103.0, 400.0);
+    delete(&mut e);
+    assert_eq!(ids(&e), vec!["C"]);
+    assert_eq!(pos(&e, "C"), (400.0, 400.0));
+}
+
+/// Copying, pasting, duplicating and deleting a frame › A pasted frame keeps its name and goes
+/// behind every shape.
+#[test]
+fn a_pasted_frame_keeps_its_name_and_goes_behind_every_shape() {
+    let p = shape("P", "postIt", None, (400.0, 400.0, 100.0, 100.0));
+    let mut e = editor(vec![intro(), p]);
+    e.handle(board_core::Input::Paste {
+        fragment: board_core::Fragment {
+            shapes: vec![frame("x", 100.0, 100.0, 1280.0, 720.0, "Intro")],
+            groups: Vec::new(),
+        },
+        x: 900.0,
+        y: 600.0,
+        t: 0.0,
+    });
+    assert_eq!(kinds(&e), vec!["frame", "frame", "postIt"]);
+    assert_eq!(names(&e), vec!["Intro", "Intro"]);
+    let pasted = e.document().shapes[1].id.0.clone();
+    assert_eq!(sel(&e), vec![pasted]);
+}
+
+/// Copying, pasting, duplicating and deleting a frame › Duplicating a frame.
+#[test]
+fn duplicating_a_frame() {
+    let mut e = selected_intro();
+    key(&mut e, "d", accel());
+    let all = frames(&e);
+    assert_eq!(all.len(), 2);
+    let copy = all[1];
+    assert_eq!(copy.name.as_deref(), Some("Intro"));
+    assert_eq!((copy.w, copy.h), (1280.0, 720.0));
+    assert_eq!(sel(&e), vec![copy.id.0.clone()]);
+}
+
+/// Copying, pasting, duplicating and deleting a frame › Alt and a drag duplicate a frame.
+#[test]
+fn alt_and_a_drag_duplicate_a_frame() {
+    let mut e = editor(vec![intro()]);
+    guides_off(&mut e);
+    let alt = board_core::Mods {
+        alt: true,
+        ..board_core::Mods::default()
+    };
+    e.handle(board_core::Input::PointerDown {
+        x: 101.0,
+        y: 400.0,
+        button: 0,
+        mods: alt,
+        t: 0.0,
+    });
+    for i in 1..=10 {
+        e.handle(board_core::Input::PointerMove {
+            x: 101.0 + 20.0 * f64::from(i),
+            y: 400.0,
+            mods: alt,
+            t: 0.0,
+        });
+    }
+    e.handle(board_core::Input::PointerUp {
+        x: 301.0,
+        y: 400.0,
+        button: 0,
+        mods: alt,
+        t: 0.0,
+    });
+    let all = frames(&e);
+    assert_eq!(all.len(), 2, "{:?}", ids(&e));
+    assert_eq!(pos(&e, "F"), (100.0, 100.0));
+    assert_eq!(all[1].name.as_deref(), Some("Intro"));
+    assert_eq!((all[1].x, all[1].y), (300.0, 100.0));
+}
+
+// ------------------------------------------------------------- Every frame gesture is one undo step
+
+/// Every frame gesture is one undo step › Creating a frame by a click is one undo step.
+#[test]
+fn creating_a_frame_by_a_click_is_one_undo_step() {
+    let mut e = editor(vec![]);
+    create(&mut e, "frame", 2000.0, 1000.0);
+    let made = the_frame(&e).clone();
+    undo(&mut e);
+    assert!(frames(&e).is_empty());
+    redo(&mut e);
+    assert_eq!(the_frame(&e), &made);
+}
+
+/// Every frame gesture is one undo step › Drawing a frame is one undo step.
+#[test]
+fn drawing_a_frame_is_one_undo_step() {
+    let mut e = editor(vec![]);
+    arm(&mut e, "frame");
+    draw(&mut e, (100.0, 100.0), (900.0, 200.0));
+    assert_eq!(e.undo_count(), 1);
+    undo(&mut e);
+    assert!(frames(&e).is_empty());
+    assert!(!e.can_undo());
+}
+
+/// Every frame gesture is one undo step › Moving a frame is one undo step.
+#[test]
+fn moving_a_frame_is_one_undo_step() {
+    let mut e = editor(vec![intro()]);
+    guides_off(&mut e);
+    drag(&mut e, (101.0, 400.0), (201.0, 400.0));
+    assert_eq!(e.undo_count(), 1);
+    undo(&mut e);
+    assert_eq!(pos(&e, "F"), (100.0, 100.0));
+}
+
+/// Every frame gesture is one undo step › Resizing a frame is one undo step.
+#[test]
+fn resizing_a_frame_is_one_undo_step() {
+    let mut e = selected_intro();
+    drag(&mut e, (1380.0, 820.0), (1700.0, 1000.0));
+    assert_eq!(e.undo_count(), 1);
+    undo(&mut e);
+    close(bx(get(&e, "F")), (100.0, 100.0, 1280.0, 720.0));
+}
+
+/// Every frame gesture is one undo step › Deleting a frame is one undo step.
+#[test]
+fn deleting_a_frame_is_one_undo_step() {
+    let p = shape("P", "postIt", None, (400.0, 400.0, 100.0, 100.0));
+    let mut e = editor(vec![intro(), p]);
+    click(&mut e, 103.0, 400.0);
+    delete(&mut e);
+    undo(&mut e);
+    assert_eq!(ids(&e), vec!["F", "P"]);
+    assert_eq!(name_of(&e, "F").as_deref(), Some("Intro"));
+}
+
+/// Every frame gesture is one undo step › Pasting a frame is one undo step.
+#[test]
+fn pasting_a_frame_is_one_undo_step() {
+    let mut e = editor(vec![intro()]);
+    e.handle(board_core::Input::Paste {
+        fragment: board_core::Fragment {
+            shapes: vec![frame("x", 100.0, 100.0, 1280.0, 720.0, "Intro")],
+            groups: Vec::new(),
+        },
+        x: 900.0,
+        y: 600.0,
+        t: 0.0,
+    });
+    assert_eq!(frames(&e).len(), 2);
+    undo(&mut e);
+    assert_eq!(ids(&e), vec!["F"]);
+}
