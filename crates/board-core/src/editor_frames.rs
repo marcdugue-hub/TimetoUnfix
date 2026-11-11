@@ -1,9 +1,13 @@
 //! The frame (spec `frames`, change `frames`): its size from the frame ratio of the document and its
 //! default name in the language of the document (design D3, D5 and D6).
 
-use board_model::{Shape, ShapeDef, frame_word};
+use board_model::{Shape, ShapeDef, ShapeId, definition, frame_word};
 
 use super::Editor;
+use crate::geometry::{Poly, Pt, distance_to_outline, point_in_convex, pt};
+
+/// The gap between the top edge of a frame and the bottom of its drawn name, in screen pixels.
+const NAME_GAP: f64 = 4.0;
 
 /// The default name of a new frame on a page: `"<word> N"`, N the smallest whole number from 1
 /// that no frame of the page carries with that word (design D6). A pure function of the shapes of
@@ -44,5 +48,53 @@ impl Editor {
                 self.doc.language.as_deref(),
             ));
         }
+    }
+
+    /// Keeps the size of the drawn name of a frame the page measured, in screen pixels. Ignored for
+    /// a shape that is not a frame, for a name that is not its current one and for a size that is
+    /// not a size.
+    pub(super) fn name_extent(&mut self, id: &str, name: &str, w: f64, h: f64) {
+        if !(w.is_finite() && h.is_finite() && w > 0.0 && h > 0.0) {
+            return;
+        }
+        let id = ShapeId::new(id);
+        let Some(shape) = self.doc.find(&id) else {
+            return;
+        };
+        let is_frame = definition(&shape.kind).is_some_and(|d| d.frame.is_some());
+        if !is_frame || shape.name.as_deref() != Some(name) {
+            return;
+        }
+        self.name_extents.insert(id, (name.to_owned(), w, h));
+    }
+
+    /// The box of the drawn name of a frame in document units, as a polygon: on its left edge, its
+    /// bottom `NAME_GAP` screen pixels above its top edge, of the measured size. None before a
+    /// measure of its current name arrives.
+    pub(super) fn frame_name_box(&self, s: &Shape) -> Option<Poly> {
+        let (name, w, h) = self.name_extents.get(&s.id)?;
+        if s.name.as_deref() != Some(name.as_str()) {
+            return None;
+        }
+        let zoom = self.camera.zoom;
+        let bottom = s.y - NAME_GAP / zoom;
+        let (w, h) = (w / zoom, h / zoom);
+        Some(vec![
+            pt(s.x, bottom - h),
+            pt(s.x + w, bottom - h),
+            pt(s.x + w, bottom),
+            pt(s.x, bottom),
+        ])
+    }
+
+    /// A frame is hit within `band` screen pixels of its line, on either side, and on its name.
+    pub(super) fn frame_hit(&self, s: &Shape, poly: &Poly, p: Pt) -> bool {
+        let band = definition(&s.kind)
+            .and_then(|d| d.frame)
+            .map_or(0.0, |f| f.band);
+        distance_to_outline(p, poly) <= band / self.camera.zoom
+            || self
+                .frame_name_box(s)
+                .is_some_and(|b| point_in_convex(p, &b))
     }
 }

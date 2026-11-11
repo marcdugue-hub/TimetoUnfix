@@ -260,6 +260,9 @@ pub struct Editor {
     /// What the page reported about the drawn text of the shapes that ask for it (`TextExtent`),
     /// by shape. Session state, never a record: not saved, not in the history.
     extents: BTreeMap<ShapeId, Extent>,
+    /// The drawn size of the name of each frame, in screen pixels, as the page measured it
+    /// (`NameExtent`, frames design D4), with the name it was measured for. Session state.
+    name_extents: BTreeMap<ShapeId, (String, f64, f64)>,
     /// The text each shape was last listed for in `Delta::measure`, so that it is listed once per
     /// change of its text.
     asked: BTreeMap<ShapeId, String>,
@@ -723,8 +726,13 @@ impl Editor {
                 height,
                 ..
             } => self.text_extent(&id, &text, width, height),
-            // Stub (frames, task 6.1): the measure of the name of a frame is accepted and ignored.
-            Input::NameExtent { .. } => {}
+            Input::NameExtent {
+                id,
+                name,
+                width,
+                height,
+                ..
+            } => self.name_extent(&id, &name, width, height),
             Input::Compose {
                 command, text_mins, ..
             } => self.compose(command, &text_mins),
@@ -1008,8 +1016,10 @@ impl Editor {
                         crate::connectors::distance_to_polyline(p, &line) <= band
                     }) || self.label_hit(s, p)
                 }
-                // The frame takes the behaviour of a surface until its band (frames, group 6).
-                HitArea::Surface | HitArea::Band => {
+                // A frame is hit on a band of its line, of a fixed screen size, and on its drawn
+                // name (frames, design D4): a press inside it goes on to what lies under it.
+                HitArea::Band => self.frame_hit(s, &poly, p),
+                HitArea::Surface => {
                     point_in_convex(p, &poly)
                         || distance_to_outline(p, &poly) <= margin
                         || self.name_hit(s, p, margin)
