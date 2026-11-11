@@ -69,3 +69,19 @@ describe('HTML of a text', () => {
 		expect(out).not.toContain('"1"')
 	})
 })
+
+describe('Strikethrough', () => {
+	it('The line through is drawn in the editor and on the board', () => {
+		expect(html(plain(run('un '), run('deux', { strike: true })))).toBe('<p>un <s>deux</s></p>')
+		const all = run('x', {
+			bold: true,
+			italic: true,
+			underline: true,
+			strike: true,
+			link: 'https://a.org',
+		})
+		expect(html(plain(all))).toBe(
+			'<p><a href="https://a.org" rel="noopener noreferrer"><u><s><strong><em>x</em></strong></s></u></a></p>',
+		)
+	})
+})

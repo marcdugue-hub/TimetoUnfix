@@ -14,6 +14,7 @@ function marks(run: Run): NonNullable<JSONContent['marks']> {
 	const out: NonNullable<JSONContent['marks']> = []
 	if (run.link) out.push({ type: 'link', attrs: { href: run.link } })
 	if (run.underline) out.push({ type: 'underline' })
+	if (run.strike) out.push({ type: 'strike' })
 	if (run.bold) out.push({ type: 'bold' })
 	if (run.italic) out.push({ type: 'italic' })
 	return out
@@ -84,6 +85,7 @@ function readRuns(content: JSONContent[] | undefined): Run[] {
 			bold: names.has('bold'),
 			italic: names.has('italic'),
 			underline: names.has('underline'),
+			...(names.has('strike') && { strike: true }),
 			...(typeof link === 'string' && link !== '' && { link }),
 		})
 	}

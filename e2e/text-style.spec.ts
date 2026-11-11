@@ -489,12 +489,40 @@ test.describe('The text color is chosen among the fifteen swatches and Automatic
 		await select(page, 'P')
 		await chooseTextColor(page, '6c3faf')
 		expect(await textColorOf(page, 'P')).toBe(rgb(VIOLET))
-		expect(await linkColorOf(page, 'P')).toBe(rgb('#1a5fb4'))
+		// The Blue strong tone of the shared palette (change `text-marks`).
+		expect(await linkColorOf(page, 'P')).toBe(rgb('#0470a5'))
 		const decoration = await page
 			.getByTestId('text-P')
 			.locator('a')
 			.evaluate((a) => getComputedStyle(a).textDecorationLine)
 		expect(decoration).toContain('underline')
+	})
+
+	test('The line through takes the text color', async ({ page }) => {
+		await seed(page, {
+			shapes: [postIt('P', 200, 200, 300, 250, '~~Alpha~~ [~~Beta~~](https://unfix.com)')],
+		})
+		await select(page, 'P')
+		await chooseTextColor(page, 'bf3a39')
+		const look = await page.getByTestId('text-P').evaluate((root) => {
+			const out: Record<string, { color: string; struck: boolean }> = {}
+			const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+			for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+				const word = (node.textContent ?? '').trim()
+				const el = node.parentElement
+				if (word === '' || !el) continue
+				let struck = false
+				for (let e: Element | null = el; e && e !== root.parentElement; e = e.parentElement) {
+					if (getComputedStyle(e).textDecorationLine.includes('line-through')) struck = true
+				}
+				out[word] = { color: getComputedStyle(el).color, struck }
+			}
+			return out
+		})
+		expect(look).toEqual({
+			Alpha: { color: rgb(RED), struck: true },
+			Beta: { color: rgb('#0470a5'), struck: true },
+		})
 	})
 
 	test('A color outside the palette keeps no swatch pressed', async ({ page }) => {

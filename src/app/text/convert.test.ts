@@ -161,7 +161,14 @@ describe('Schema of the editor', () => {
 		expect(Object.keys(schema.nodes).sort()).toEqual(
 			['bulletList', 'doc', 'heading', 'listItem', 'paragraph', 'text'].sort(),
 		)
-		expect(Object.keys(schema.marks).sort()).toEqual(['bold', 'italic', 'link', 'underline'])
+		// The strikethrough is a mark of the format since change `text-marks`.
+		expect(Object.keys(schema.marks).sort()).toEqual([
+			'bold',
+			'italic',
+			'link',
+			'strike',
+			'underline',
+		])
 	})
 })
 
@@ -186,5 +193,40 @@ describe('The alignment of an empty label', () => {
 	it('does not move a text that has words: a left paragraph stays left in a centered kind', () => {
 		const left: RichText = { paragraphs: [para([run('Design')])] }
 		expect(fromDoc(toDoc(left, 'center'))).toEqual(left)
+	})
+})
+
+describe('Text is stored as one string in a Markdown-inspired format', () => {
+	it('Strikethrough takes its place in the fixed order', () => {
+		const all = run('mot', {
+			bold: true,
+			italic: true,
+			underline: true,
+			strike: true,
+			link: 'https://a.org',
+		})
+		const doc = toDoc({ paragraphs: [para([all])] })
+		const text = doc.content?.[0]?.content?.[0]
+		expect(text?.marks?.map((m) => m.type)).toEqual([
+			'link',
+			'underline',
+			'strike',
+			'bold',
+			'italic',
+		])
+		const back = fromDoc({
+			type: 'doc',
+			content: [
+				{
+					type: 'paragraph',
+					content: [
+						{ type: 'text', text: 'a', marks: [{ type: 'strike' }] },
+						{ type: 'text', text: 'b' },
+					],
+				},
+			],
+		})
+		expect(back.paragraphs[0]?.runs[0]?.strike).toBe(true)
+		expect(back.paragraphs[0]?.runs[1]?.strike ?? false).toBe(false)
 	})
 })

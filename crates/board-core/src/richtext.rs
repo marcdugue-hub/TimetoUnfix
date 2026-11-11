@@ -5,7 +5,7 @@
 //!
 //! | Meaning | Written |
 //! |---|---|
-//! | bold, italic, underline | `**x**`, `*x*`, `++x++` |
+//! | bold, italic, underline, strikethrough | `**x**`, `*x*`, `++x++`, `~~x~~` |
 //! | heading 1, 2, 3 | `# `, `## `, `### ` at the start of the line |
 //! | bullet item | `- ` at the start of the line (flat) |
 //! | link | `[x](url)`, schemes `http`, `https`, `mailto` |
@@ -15,7 +15,7 @@
 //! Reading is **total**: a delimiter without a match is a literal character, an unknown
 //! `::word::` is text, a link of another scheme keeps its text and loses the link, so a file is
 //! never refused because of a text. Writing is **canonical**: marks open from the outside to the
-//! inside in the order link, underline, bold, italic, neighbours share the marks they have in
+//! inside in the order link, underline, strikethrough, bold, italic, neighbours share the marks they have in
 //! common, and every literal character of the format is written after a backslash.
 
 use serde::{Deserialize, Serialize};
@@ -55,6 +55,9 @@ pub struct Run {
     pub bold: bool,
     pub italic: bool,
     pub underline: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub strike: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub link: Option<String>,
@@ -136,7 +139,11 @@ pub fn normalize(text: RichText) -> RichText {
 }
 
 fn same_marks(a: &Run, b: &Run) -> bool {
-    a.bold == b.bold && a.italic == b.italic && a.underline == b.underline && a.link == b.link
+    a.bold == b.bold
+        && a.italic == b.italic
+        && a.underline == b.underline
+        && a.strike == b.strike
+        && a.link == b.link
 }
 
 fn normalize_runs(runs: Vec<Run>) -> Vec<Run> {
@@ -166,6 +173,7 @@ enum Kind {
     Bold,
     Italic,
     Underline,
+    Strike,
     Link,
 }
 
@@ -289,17 +297,28 @@ impl Parser {
     }
 
     /// A run of `n` plus signs: pairs toggle the underline, a single one is a character.
-    fn pluses(&mut self, mut n: usize) {
+    fn pluses(&mut self, n: usize) {
+        self.pairs(n, Kind::Underline, "++", "+");
+    }
+
+    /// A run of `n` tildes: pairs toggle the strikethrough, a single one is a character.
+    fn tildes(&mut self, n: usize) {
+        self.pairs(n, Kind::Strike, "~~", "~");
+    }
+
+    /// A run of `n` identical characters where each pair closes `kind` on top of the stack or
+    /// opens it, and a single one left is the character it is.
+    fn pairs(&mut self, mut n: usize, kind: Kind, pair: &'static str, single: &str) {
         while n >= 2 {
-            if self.top() == Some(Kind::Underline) {
-                self.close("++", None);
+            if self.top() == Some(kind) {
+                self.close(pair, None);
             } else {
-                self.open(Kind::Underline, "++");
+                self.open(kind, pair);
             }
             n -= 2;
         }
         if n == 1 {
-            self.text("+");
+            self.text(single);
         }
     }
 
@@ -339,7 +358,7 @@ impl Parser {
 fn escapable(c: char) -> bool {
     matches!(
         c,
-        '\\' | '*' | '+' | '[' | ']' | '(' | ')' | '#' | '-' | ':' | '!'
+        '\\' | '*' | '+' | '~' | '[' | ']' | '(' | ')' | '#' | '-' | ':' | '!'
     )
 }
 
@@ -382,6 +401,7 @@ struct Marks {
     bold: bool,
     italic: bool,
     underline: bool,
+    strike: bool,
     link: Option<String>,
 }
 
@@ -393,6 +413,7 @@ fn flatten(nodes: &[Node], marks: &Marks, out: &mut Vec<Run>) {
                 bold: marks.bold,
                 italic: marks.italic,
                 underline: marks.underline,
+                strike: marks.strike,
                 link: marks.link.clone(),
             }),
             Node::Span {
@@ -405,6 +426,7 @@ fn flatten(nodes: &[Node], marks: &Marks, out: &mut Vec<Run>) {
                     Kind::Bold => inner.bold = true,
                     Kind::Italic => inner.italic = true,
                     Kind::Underline => inner.underline = true,
+                    Kind::Strike => inner.strike = true,
                     Kind::Link => inner.link.clone_from(url),
                 }
                 flatten(children, &inner, out);
@@ -433,12 +455,12 @@ fn read_inline(line: &str) -> Vec<Run> {
                     i += 1;
                 }
             },
-            '*' | '+' => {
+            '*' | '+' | '~' => {
                 let n = chars[i..].iter().take_while(|&&x| x == c).count();
-                if c == '*' {
-                    parser.stars(n);
-                } else {
-                    parser.pluses(n);
+                match c {
+                    '*' => parser.stars(n),
+                    '+' => parser.pluses(n),
+                    _ => parser.tildes(n),
                 }
                 i += n;
             }
@@ -527,6 +549,7 @@ pub fn read(text: &str) -> RichText {
 enum Mark {
     Link(String),
     Underline,
+    Strike,
     Bold,
     Italic,
 }
@@ -539,6 +562,9 @@ fn marks_of(run: &Run) -> Vec<Mark> {
     }
     if run.underline {
         marks.push(Mark::Underline);
+    }
+    if run.strike {
+        marks.push(Mark::Strike);
     }
     if run.bold {
         marks.push(Mark::Bold);
@@ -573,6 +599,7 @@ impl Out {
                 self.delimiter("[");
             }
             Mark::Underline => self.delimiter("++"),
+            Mark::Strike => self.delimiter("~~"),
             Mark::Bold => self.delimiter("**"),
             Mark::Italic => self.delimiter("*"),
         }
@@ -591,6 +618,7 @@ impl Out {
                 self.delimiter(")");
             }
             Mark::Underline => self.delimiter("++"),
+            Mark::Strike => self.delimiter("~~"),
             Mark::Bold => self.delimiter("**"),
             Mark::Italic => self.delimiter("*"),
         }
@@ -598,7 +626,7 @@ impl Out {
 
     fn literal(&mut self, s: &str) {
         for c in s.chars() {
-            if matches!(c, '\\' | '*' | '+' | '[' | ']') {
+            if matches!(c, '\\' | '*' | '+' | '~' | '[' | ']') {
                 self.text.push('\\');
             }
             self.text.push(c);

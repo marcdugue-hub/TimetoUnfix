@@ -117,8 +117,9 @@ as no shape: it belongs to the document and not to its drawing.
 
 The dialog SHALL give the Description the formatting of a text: the same stored format, the same
 writing rules and the same button row as the toolbar of an open text — bold, italic, underline,
-heading 1, 2 and 3, bullet list, link, and align left, center and right — with the same effect as
-their shortcuts, each with an accessible name and a tooltip in the language of the interface, and a
+strikethrough, heading 1, 2 and 3, bullet list, link, and align left, center and right — with the
+same effect as their shortcuts (the strikethrough button, which has no shortcut, with the effect of
+"Strikethrough" in `rich-text`), each with an accessible name and a tooltip in the language of the interface, and a
 button shown pressed when the caret or the selection has that format. The board's formatting
 shortcuts SHALL act inside the Description field while the dialog is open, as they do in an open
 text. The row SHALL NOT change the size or the place of the dialog. The font sub-menu and the text
@@ -143,12 +144,17 @@ no shape (see `text-style` and `rich-text`).
 #### Scenario: The description has no font or text colour menu
 
 - **WHEN** the Properties dialog is open
-- **THEN** the toolbar of the Description holds the marks, the three headings, the bullet, the link and the three alignments, and holds no font button and no text colour button
+- **THEN** the toolbar of the Description holds the marks (bold, italic, underline and strikethrough), the three headings, the bullet, the link and the three alignments, and holds no font button and no text colour button
 
 #### Scenario: A description read from a file shows its formatting
 
 - **WHEN** a file whose description is `::center:: ## Plan` is opened and the user presses the Properties button
 - **THEN** the Description field shows "Plan" as a centered heading 2
+
+#### Scenario: The strikethrough button strikes the description
+
+- **WHEN** the user writes "ancien plan" in the Description, selects "ancien", presses the strikethrough button of the dialog's toolbar, presses Apply, saves and reads `document.json`
+- **THEN** the description of the document is `~~ancien~~ plan`, and the strikethrough button is pressed when the caret is inside "ancien" after the dialog is opened again
 
 ### Requirement: The window title shows the title of the document
 

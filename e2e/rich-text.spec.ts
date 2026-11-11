@@ -637,15 +637,15 @@ test.describe('Links', () => {
 				return {
 					underline: getComputedStyle(a).textDecorationLine.includes('underline'),
 					differs: getComputedStyle(a).color !== getComputedStyle(p).color,
+					color: getComputedStyle(a).color,
 				}
 			}, selector)
-		expect(await style('[data-testid="text-P"]')).toEqual({ underline: true, differs: true })
+		// The Blue strong tone of the shared palette, #0470a5 (change `text-marks`).
+		const shown = { underline: true, differs: true, color: 'rgb(4, 112, 165)' }
+		expect(await style('[data-testid="text-P"]')).toEqual(shown)
 		await click(page, { x: 200, y: 200 })
 		await page.keyboard.press('Enter')
-		expect(await style('[data-testid="text-editor-input"]')).toEqual({
-			underline: true,
-			differs: true,
-		})
+		expect(await style('[data-testid="text-editor-input"]')).toEqual(shown)
 	})
 })
 

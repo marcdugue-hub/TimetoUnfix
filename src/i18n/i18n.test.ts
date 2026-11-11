@@ -439,6 +439,8 @@ describe('The text controls', () => {
 			'bold',
 			'italic',
 			'underline',
+			// The strikethrough button (change `text-marks`).
+			'strike',
 			'h1',
 			'h2',
 			'h3',
@@ -515,6 +517,14 @@ describe('The vertical alignment control is named in both languages', () => {
 		expect(words('fr')['text.valignTop']).toBe('Aligner le texte en haut')
 		expect(words('fr')['text.valignMiddle']).toBe('Aligner le texte au milieu')
 		expect(words('fr')['text.valignBottom']).toBe('Aligner le texte en bas')
+	})
+})
+
+describe('Strikethrough', () => {
+	it('The strikethrough button has a pictogram and a name', () => {
+		const words = (language: 'en' | 'fr') => dictionaries[language] as Record<string, string>
+		expect(words('en')['text.strike']).toBe('Strikethrough')
+		expect(words('fr')['text.strike']).toBe('Barré')
 	})
 })
 

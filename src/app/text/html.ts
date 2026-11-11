@@ -3,7 +3,7 @@ import type { Paragraph, RichText, Run } from '../../core-pkg/board'
 /**
  * The HTML of a text structure (rich-post-it, design D6). It has the shape of what the text editor
  * renders (paragraphs, headings, a list of items that each hold a paragraph, and the marks as
- * `a`, `u`, `strong`, `em`), so that the same stylesheet gives the same lines to the drawn text,
+ * `a`, `u`, `s`, `strong`, `em`), so that the same stylesheet gives the same lines to the drawn text,
  * to the text being edited and to the measure. It holds no rule of the format: the structure comes
  * from the core.
  */
@@ -27,6 +27,7 @@ function runHtml(run: Run): string {
 	let out = escapeText(run.text)
 	if (run.italic) out = `<em>${out}</em>`
 	if (run.bold) out = `<strong>${out}</strong>`
+	if (run.strike) out = `<s>${out}</s>`
 	if (run.underline) out = `<u>${out}</u>`
 	if (run.link) out = `<a href="${escapeAttribute(run.link)}" rel="noopener noreferrer">${out}</a>`
 	return out

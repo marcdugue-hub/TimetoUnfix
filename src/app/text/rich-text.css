@@ -48,7 +48,8 @@
 }
 
 .rich-text a {
-	color: #1a5fb4;
+	/* Blue strong, a tone of the shared palette (shape-toolbar), whatever the text color (text-marks D5). */
+	color: #0470a5;
 	text-decoration: underline;
 	/* The drawn text takes no pointer event, except a link: a press on it with the accelerator key opens it. */
 	pointer-events: auto;
@@ -56,6 +57,11 @@
 
 .rich-text u {
 	text-decoration: underline;
+}
+
+/* The line through takes no room and the color of the text it crosses (text-marks, design D4). */
+.rich-text s {
+	text-decoration: line-through;
 }
 
 /* The editor: it fills the element placed over the shape, so a press anywhere in the note puts the caret in the text. */

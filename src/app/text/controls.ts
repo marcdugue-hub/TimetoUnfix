@@ -3,6 +3,7 @@ export type FormattingControl =
 	| 'bold'
 	| 'italic'
 	| 'underline'
+	| 'strike'
 	| 'h1'
 	| 'h2'
 	| 'h3'
@@ -17,10 +18,12 @@ export type FormattingControl =
  * text, or the short row of the label of a connector, which its kind asks for.
  */
 export function formattingControls(short: boolean): FormattingControl[] {
-	return short ? [...MARKS, ...ALIGNS] : [...MARKS, ...BLOCKS, 'link', ...ALIGNS]
+	return short ? [...SHORT_MARKS, ...ALIGNS] : [...MARKS, ...BLOCKS, 'link', ...ALIGNS]
 }
 
-const MARKS: FormattingControl[] = ['bold', 'italic', 'underline']
+const MARKS: FormattingControl[] = ['bold', 'italic', 'underline', 'strike']
+/** The marks of the short row of a connector label: the owner's set, no strikethrough (text-marks D7). */
+const SHORT_MARKS: FormattingControl[] = ['bold', 'italic', 'underline']
 const BLOCKS: FormattingControl[] = ['h1', 'h2', 'h3', 'bullet']
 const ALIGNS: FormattingControl[] = ['left', 'center', 'right']
 

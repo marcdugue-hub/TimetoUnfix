@@ -88,7 +88,7 @@ export interface FormattingRowProps {
 /**
  * The formatting row of a text, shared by the toolbar of an open text and by the description of
  * the document (spec `rich-text`, `document-properties` design D5): bold, italic, underline,
- * heading 1, 2 and 3, bullet list, link, and align left, center and right, with the link field
+ * strikethrough, heading 1, 2 and 3, bullet list, link, and align left, center and right, with the link field
  * that the link button opens. It decides no rule of the format: every button is a command of the
  * editor. A press on a button keeps the focus and the selection in the text.
  */
@@ -198,6 +198,14 @@ export function FormattingRow({
 					<u>U</u>,
 					() => editor.chain().toggleUnderline().run(),
 					editor.isActive('underline'),
+				)
+			case 'strike':
+				return item(
+					'strike',
+					'text.strike',
+					<UiIcon name="ui-text-strike" size={16} />,
+					() => editor.chain().toggleStrike().run(),
+					editor.isActive('strike'),
 				)
 			case 'h1':
 			case 'h2':
