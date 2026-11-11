@@ -4,9 +4,11 @@ import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import type { Document, Shape } from '../src/core-pkg/board'
 import {
+	armTool,
 	BASES_ONLY,
 	bar,
 	base,
+	chooseFrameRatio,
 	click,
 	connector,
 	copyShortcut,
@@ -23,12 +25,14 @@ import {
 	duplicateShortcut,
 	editingId,
 	eventLog,
+	frameNameCenter,
 	leftOf,
 	letterBox,
 	moveTo,
 	openEditor,
 	pageList,
 	pasteShortcut,
+	postIt,
 	press,
 	pressBehaviorSwitch,
 	pressEscape,
@@ -411,6 +415,50 @@ const CONNECTORS_DRAW: Session = {
 	},
 }
 
+/**
+ * A session with frames (spec `frames`, "A session with frames replays without a browser"): two
+ * frames drawn by a drag, one selected by its line and moved, one selected by its name, resized
+ * and renamed, the ratio 4:3 applied, a duplicate made and deleted, undo and redo. The measured
+ * size of a name is data of the log.
+ */
+const FRAMES: Session = {
+	name: 'frames',
+	document: {
+		shapes: [postIt('P', 650, 380, 100, 100)],
+		settings: { nonOverlap: false, guides: false },
+		language: 'en',
+	} as Document,
+	async play(page) {
+		const pause = () => page.waitForTimeout(600)
+		await armTool(page, 'frame')
+		await drag(page, { x: 100, y: 100 }, { x: 420, y: 280 })
+		await armTool(page, 'frame')
+		await drag(page, { x: 500, y: 100 }, { x: 820, y: 280 })
+		await pause()
+		// The first frame, by its line, moved.
+		await click(page, { x: 101, y: 190 })
+		await drag(page, { x: 101, y: 190 }, { x: 121, y: 210 })
+		await pause()
+		// The second frame, by its name, resized by its bottom right corner.
+		const name = await frameNameCenter(page, 'frame-1')
+		await page.mouse.click(name.x, name.y)
+		await drag(page, { x: 820, y: 280 }, { x: 900, y: 325 })
+		await pause()
+		// Renamed from its field.
+		const renamed = await frameNameCenter(page, 'frame-1')
+		await page.mouse.dblclick(renamed.x, renamed.y)
+		await page.keyboard.type('Intro')
+		await page.keyboard.press('Enter')
+		await chooseFrameRatio(page, '4:3')
+		await pause()
+		await click(page, { x: 121, y: 250 })
+		await duplicateShortcut(page)
+		await page.keyboard.press('Delete')
+		await undo(page)
+		await redo(page)
+	},
+}
+
 function sameWithin(a: unknown, b: unknown, tolerance: number, path = 'state'): string[] {
 	if (typeof a === 'number' && typeof b === 'number') {
 		return Math.abs(a - b) <= tolerance ? [] : [`${path}: ${a} vs ${b}`]
@@ -772,5 +820,27 @@ test.describe('A session that draws connectors replays without a browser', () =>
 		)
 		expect(joints).toHaveLength(2)
 		for (const j of joints) expect(j.connector?.points.length ?? 0).toBeGreaterThanOrEqual(2)
+	})
+})
+
+test.describe('A session with frames replays without a browser', () => {
+	const file = `${DIR}${FRAMES.name}.json`
+
+	test('Replay reproduces a session with frames', async ({ page }) => {
+		if (!UPDATE) expect(existsSync(file), 'the frames fixture is recorded').toBe(true)
+		await verify(page, FRAMES)
+		const frames = (await readDocument(page)).shapes.filter((s) => s.kind === 'frame')
+		expect(frames.map((f) => f.name)).toEqual(['Frame 1', 'Intro'])
+	})
+
+	test('Replay of a frames session needs no browser', async () => {
+		expect(existsSync(file), 'the frames fixture is recorded').toBe(true)
+		const committed = JSON.parse(readFileSync(file, 'utf8'))
+		const log = committed.log as { type: string }[]
+		for (const type of ['nameExtent', 'renameFrame', 'setFrameRatio'])
+			expect(
+				log.some((e) => e.type === type),
+				type,
+			).toBe(true)
 	})
 })

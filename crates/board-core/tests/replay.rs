@@ -260,3 +260,23 @@ fn replay_of_a_drawing_session_needs_no_browser() {
     assert_eq!(routes, 2, "the two drawn connectors, with their routes");
     assert_replays(f);
 }
+
+/// `frames` / A session with frames replays without a browser / Replay of a frames session needs
+/// no browser: the frames, their names, the ratio and the ids of the recorded session are
+/// reproduced bit for bit (change `frames`).
+#[test]
+fn replay_of_a_frames_session_needs_no_browser() {
+    let f = fixtures()
+        .into_iter()
+        .find(|f| f.name == "frames")
+        .expect("the frames fixture, recorded by e2e/replay-fixtures.spec.ts");
+    let frames = f
+        .expected
+        .document
+        .shapes
+        .iter()
+        .filter(|s| s.kind.as_str() == "frame")
+        .count();
+    assert_eq!(frames, 2, "the two frames of the session");
+    assert_replays(f);
+}
