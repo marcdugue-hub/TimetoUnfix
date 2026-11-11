@@ -156,3 +156,19 @@ fn markdown_headings_become_bold_lines() {
     );
     assert_eq!(write(&text), "**Titre**\n**Petit**\n\\#pas-un-titre");
 }
+
+/// A pasted Markdown text is read as formatting › A Markdown table is flattened with its header
+/// in bold
+///
+/// A line with a `|` and no separator line after it is not a table: it stays as typed.
+#[test]
+fn a_markdown_table_is_flattened_with_its_header_in_bold() {
+    assert_eq!(
+        written("| Équipe | Rôle |\n|---|:--:|\n| Ops | **Run** |\n| Dev | a \\| b |").as_deref(),
+        Some("**Équipe — Rôle**\nOps — **Run**\nDev — a | b")
+    );
+    assert_eq!(
+        written("**Note**\n| Ops | Run |").as_deref(),
+        Some("**Note**\n| Ops | Run |")
+    );
+}
