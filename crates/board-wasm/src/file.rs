@@ -87,19 +87,19 @@ pub fn plain_text(text: &str) -> Option<(String, bool)> {
 
 /// The canonical text of a plain text the user pasted on the board (read as Markdown when it
 /// holds a construct, as typed otherwise) and whether it was cut, or `None` when it is blank.
-pub fn pasted_plain(_text: &str) -> Option<(String, bool)> {
-    todo!()
+pub fn pasted_plain(text: &str) -> Option<(String, bool)> {
+    richtext::from_pasted_plain(text)
 }
 
 /// The canonical text of a structure the page read from a pasted HTML and whether it was cut,
 /// or `None` when it holds no text.
-pub fn pasted_rich(_text: richtext::RichText) -> Option<(String, bool)> {
-    todo!()
+pub fn pasted_rich(text: richtext::RichText) -> Option<(String, bool)> {
+    richtext::from_pasted_rich(text)
 }
 
 /// The structure of a plain text pasted into an open text (no cut).
-pub fn pasted_plain_structure(_text: &str) -> richtext::RichText {
-    todo!()
+pub fn pasted_plain_structure(text: &str) -> richtext::RichText {
+    richtext::pasted_plain_structure(text)
 }
 
 /// Checks a file without opening it: the answer `open_bytes` would give, with no session

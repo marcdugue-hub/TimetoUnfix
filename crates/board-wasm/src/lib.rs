@@ -159,6 +159,33 @@ pub fn plain_text(text: &str) -> Result<Option<Ts<PastedText>>, JsError> {
         .map_err(JsError::from)
 }
 
+/// The canonical text of a plain text pasted on the board (read as Markdown when it holds a
+/// construct, as typed otherwise, at most 10 000 drawn characters), or nothing when it is blank
+/// (paste-markdown, design D4).
+#[wasm_bindgen]
+pub fn pasted_plain(text: &str) -> Result<Option<Ts<PastedText>>, JsError> {
+    file::pasted_plain(text)
+        .map(|(text, cut)| PastedText { text, cut }.into_ts())
+        .transpose()
+        .map_err(JsError::from)
+}
+
+/// The canonical text of a structure the page read from a pasted HTML (at most 10 000 drawn
+/// characters), or nothing when it holds no text.
+#[wasm_bindgen]
+pub fn pasted_rich(text: Ts<RichText>) -> Result<Option<Ts<PastedText>>, JsError> {
+    file::pasted_rich(text.to_rust()?)
+        .map(|(text, cut)| PastedText { text, cut }.into_ts())
+        .transpose()
+        .map_err(JsError::from)
+}
+
+/// The structure of a plain text pasted into an open text: Markdown or plain paragraphs, no cut.
+#[wasm_bindgen]
+pub fn pasted_plain_structure(text: &str) -> Result<Ts<RichText>, JsError> {
+    Ok(file::pasted_plain_structure(text).into_ts()?)
+}
+
 /// One board: a document, its history and the session state.
 #[wasm_bindgen]
 pub struct Board {

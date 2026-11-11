@@ -741,22 +741,100 @@ pub fn from_plain(input: &str) -> Option<(String, bool)> {
     Some((write(&RichText { paragraphs }), cut))
 }
 
-/// The text of a paste cut after `limit` drawn characters, and whether it was cut.
-pub fn cut(_text: RichText, _limit: usize) -> Option<(RichText, bool)> {
-    todo!()
+/// True when a paragraph holds no character.
+fn empty(p: &Paragraph) -> bool {
+    p.runs.iter().all(|r| r.text.is_empty())
 }
 
-/// The canonical text of a pasted plain text, read as Markdown or as typed, and whether it was cut.
-pub fn from_pasted_plain(_input: &str) -> Option<(String, bool)> {
-    todo!()
+fn drop_trailing_empty(paragraphs: &mut Vec<Paragraph>) {
+    while paragraphs.last().is_some_and(empty) {
+        paragraphs.pop();
+    }
 }
 
-/// The canonical text of a structure pasted from HTML, and whether it was cut.
-pub fn from_pasted_rich(_text: RichText) -> Option<(String, bool)> {
-    todo!()
+/// The text of a paste cut after `limit` drawn characters, and whether it was cut. The
+/// characters counted are those of the runs plus one per paragraph break (the markers of the
+/// format are not counted); the runs and marks of what is kept are unchanged, so a cut inside a
+/// link keeps the link on the kept text. The empty paragraphs at the end are dropped, before and
+/// after the cut; `None` when nothing but spaces is left.
+pub fn cut(text: RichText, limit: usize) -> Option<(RichText, bool)> {
+    let mut source = text.paragraphs;
+    drop_trailing_empty(&mut source);
+    let mut budget = limit;
+    let mut cut = false;
+    let mut kept: Vec<Paragraph> = Vec::new();
+    'paragraphs: for (i, paragraph) in source.into_iter().enumerate() {
+        if i > 0 {
+            if budget == 0 {
+                cut = true;
+                break;
+            }
+            budget -= 1;
+        }
+        let mut runs = Vec::new();
+        for mut run in paragraph.runs {
+            let n = run.text.chars().count();
+            if n > budget {
+                let end = run
+                    .text
+                    .char_indices()
+                    .nth(budget)
+                    .map_or(run.text.len(), |(at, _)| at);
+                run.text.truncate(end);
+                runs.push(run);
+                kept.push(Paragraph { runs, ..paragraph });
+                cut = true;
+                break 'paragraphs;
+            }
+            budget -= n;
+            runs.push(run);
+        }
+        kept.push(Paragraph { runs, ..paragraph });
+    }
+    drop_trailing_empty(&mut kept);
+    let blank = kept
+        .iter()
+        .flat_map(|p| &p.runs)
+        .all(|r| r.text.trim().is_empty());
+    (!blank).then_some((RichText { paragraphs: kept }, cut))
 }
 
-/// The structure of a pasted plain text, for the editor: Markdown or plain paragraphs, no cut.
-pub fn pasted_plain_structure(_input: &str) -> RichText {
-    todo!()
+/// The plain paragraphs of a plain text, every character as typed: the line breaks (CRLF, CR,
+/// LF) separate paragraphs and those at the end are dropped.
+fn plain_paragraphs(input: &str) -> RichText {
+    let normalized = input.replace("\r\n", "\n").replace('\r', "\n");
+    let paragraphs = normalized
+        .trim_end_matches('\n')
+        .split('\n')
+        .map(|line| Paragraph {
+            runs: vec![Run {
+                text: line.to_owned(),
+                ..Run::default()
+            }],
+            ..Paragraph::default()
+        })
+        .collect();
+    RichText { paragraphs }
+}
+
+/// The canonical text of a pasted plain text, read as Markdown when it holds a construct and as
+/// typed otherwise, and whether it was cut at [`PASTED_TEXT_LIMIT`]; `None` when it is blank.
+/// A text with no construct gives exactly what [`from_plain`] gives.
+pub fn from_pasted_plain(input: &str) -> Option<(String, bool)> {
+    let (text, was_cut) = cut(pasted_plain_structure(input), PASTED_TEXT_LIMIT)?;
+    Some((write(&text), was_cut))
+}
+
+/// The canonical text of a structure pasted from HTML (normalized again here, so a link of
+/// another scheme is dropped whatever the page did), and whether it was cut; `None` when it
+/// holds no text.
+pub fn from_pasted_rich(text: RichText) -> Option<(String, bool)> {
+    let (text, was_cut) = cut(normalize(text), PASTED_TEXT_LIMIT)?;
+    Some((write(&text), was_cut))
+}
+
+/// The structure of a pasted plain text, for the editor: Markdown when it holds a construct,
+/// plain paragraphs otherwise, never cut.
+pub fn pasted_plain_structure(input: &str) -> RichText {
+    crate::markdown::read_markdown(input).unwrap_or_else(|| plain_paragraphs(input))
 }
