@@ -17,8 +17,8 @@ export interface PasteFile {
 export interface PasteData<F extends PasteFile = PasteFile> {
 	/** The `text/plain` content, or an empty string. */
 	text: string
-	/** The clipboard carries `text/html`. Read as its plain text only, so this decides nothing. */
-	html: boolean
+	/** The `text/html` content, or an empty string. */
+	html: string
 	files: readonly F[]
 }
 
@@ -26,14 +26,14 @@ export interface PasteData<F extends PasteFile = PasteFile> {
 export type PastePlan<F extends PasteFile = PasteFile> =
 	| { kind: 'copy'; text: string }
 	| { kind: 'pictures'; files: F[] }
-	| { kind: 'text'; text: string }
+	| { kind: 'text'; text: string; html: string }
 	| { kind: 'none' }
 
 /**
  * Decides in the order of the brief: the application's own marked copy (a marked text that cannot
- * be read is still `copy`, so it is never pasted as a text), then the pictures, then a text that
- * is not blank, otherwise nothing. HTML is never read: its plain text, when the clipboard has
- * one, is the text.
+ * be read is still `copy`, so it is never pasted as a text), then the pictures, then a text (a
+ * plain text that is not blank, or any HTML: its conversion decides later whether it gives a
+ * text, paste-markdown design D1), otherwise nothing.
  */
 export function planPaste<F extends PasteFile>(
 	data: PasteData<F>,
@@ -42,6 +42,7 @@ export function planPaste<F extends PasteFile>(
 	if (isMarkedCopy(data.text)) return { kind: 'copy', text: data.text }
 	const pictures = data.files.filter((f) => f.type.toLowerCase().startsWith('image/'))
 	if (pictures.length > 0) return { kind: 'pictures', files: pictures }
-	if (data.text.trim() !== '') return { kind: 'text', text: data.text }
+	if (data.text.trim() !== '' || data.html !== '')
+		return { kind: 'text', text: data.text, html: data.html }
 	return { kind: 'none' }
 }

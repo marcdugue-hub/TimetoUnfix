@@ -19,6 +19,7 @@
 			"!target",
 			"!crates",
 			"!src/core-pkg",
+			"!src/app/text/paste-samples",
 			"!electron/dist",
 			"!release"
 		]

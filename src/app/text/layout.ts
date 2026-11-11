@@ -30,6 +30,10 @@ export interface TextCodec {
 	write(text: RichText): string
 	/** The address a link gets from what the user typed, or nothing when its scheme is not accepted. */
 	linkAddress(input: string): string | undefined
+	/** The structure of a pasted plain text: Markdown when it holds a construct, as typed otherwise. */
+	pastedPlain(text: string): RichText
+	/** True when a clipboard text claims to be a copy of shapes of this application. */
+	isMarkedCopy(text: string): boolean
 }
 
 /**

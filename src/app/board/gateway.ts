@@ -30,7 +30,9 @@ import init, {
 	connector_label_point,
 	is_marked_copy,
 	link_address,
-	plain_text,
+	pasted_plain,
+	pasted_plain_structure,
+	pasted_rich,
 	read_clipboard,
 	read_text,
 	write_text,
@@ -56,6 +58,7 @@ import { starterFrame } from '../starter'
 import { loadFonts } from '../text/fonts'
 import { type TextCodec, TextLayout } from '../text/layout'
 import { TextOverlay } from '../text/overlay'
+import { pastedStructure } from '../text/paste'
 import { textSpecFor } from '../text/spec'
 import { effectiveVerticalAlign } from '../text/valign'
 import { badgeNumber } from './badge'
@@ -493,7 +496,13 @@ export class BoardGateway {
 		this.overlay = new TextOverlay(
 			root.parentElement ?? document.body,
 			layout,
-			{ read: read_text, write: write_text, linkAddress: link_address },
+			{
+				read: read_text,
+				write: write_text,
+				linkAddress: link_address,
+				pastedPlain: pasted_plain_structure,
+				isMarkedCopy: is_marked_copy,
+			},
 			(e) => this.forwardWheel(e),
 			(e) => this.openLinkAt(e),
 			() => this.endEdit(),
@@ -985,14 +994,18 @@ export class BoardGateway {
 	}
 
 	/**
-	 * Pastes a plain text that this application did not copy as one free Text where the pointer
-	 * last was over the board (spec `clipboard`, "Pasting what this application did not copy"): the
-	 * core gives the canonical paragraphs, cut at its limit, and the page measures the height they
-	 * need at the width of the kind. A blank text pastes nothing. A text that was cut says so in
-	 * the alert, which any other successful paste or import takes away.
+	 * Pastes a text that this application did not copy as one free Text where the pointer last was
+	 * over the board (spec `clipboard`, "Pasting what this application did not copy"): the source
+	 * is chosen once for both paste paths (`pastedStructure`, paste-markdown design D1), the HTML
+	 * converted by the page or the plain text read by the core; the core gives the canonical
+	 * paragraphs, cut at its limit, and the page measures the height they need at the width of the
+	 * kind. A blank text pastes nothing. A text that was cut says so in the alert, which any other
+	 * successful paste or import takes away.
 	 */
-	pasteForeignText(text: string): void {
-		const pasted = plain_text(text)
+	pasteForeignText(text: string, html: string): void {
+		const structure = pastedStructure(text, html, { pastedPlain: pasted_plain_structure })
+		if (!structure) return
+		const pasted = structure.html ? pasted_rich(structure.text) : pasted_plain(text)
 		if (!pasted) return
 		const minHeight = this.scene.neededHeightFor('text', pasted.text) ?? 0
 		this.refusals = []
@@ -1386,7 +1399,13 @@ export class BoardGateway {
 	 * writes with. The page's text modules get them from here and import types only (layering).
 	 */
 	textCodec(): TextCodec {
-		return { read: read_text, write: write_text, linkAddress: link_address }
+		return {
+			read: read_text,
+			write: write_text,
+			linkAddress: link_address,
+			pastedPlain: pasted_plain_structure,
+			isMarkedCopy: is_marked_copy,
+		}
 	}
 
 	/** Reads the properties from the core and gives the title to the host. */
@@ -2535,7 +2554,7 @@ export class BoardGateway {
 			const plan = planPaste<File & PasteFile>(
 				{
 					text: data?.getData('text/plain') ?? '',
-					html: data?.types.includes('text/html') ?? false,
+					html: data?.getData('text/html') ?? '',
 					files,
 				},
 				is_marked_copy,
@@ -2548,7 +2567,7 @@ export class BoardGateway {
 					void this.pastePictures(plan.files)
 					break
 				case 'text':
-					this.pasteForeignText(plan.text)
+					this.pasteForeignText(plan.text, plan.html)
 					break
 				case 'none':
 					break

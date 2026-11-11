@@ -866,6 +866,30 @@ test.describe('A free text can be created by pasting a text', () => {
 		expect(await fontSizeOf(page, pasted.id)).toBe(16)
 	})
 
+	test('A pasted formatted text is drawn with its formatting', async ({ page }) => {
+		const pasted = await pasteAt(page, '# Plan\n- **Un**\n- [Deux](https://unfix.com)')
+		const text = page.getByTestId(`text-${pasted.id}`)
+		// "Plan" is a bold plain line, then two bullets: "Un" in bold and "Deux" as a link.
+		await expect(text.locator('h1, h2, h3')).toHaveCount(0)
+		await expect(text.locator(':scope p:not(li p) strong')).toHaveText('Plan')
+		await expect(text.locator('li')).toHaveCount(2)
+		await expect(text.locator('li strong')).toHaveText('Un')
+		const link = text.locator('li a')
+		await expect(link).toHaveText('Deux')
+		const color = await link.evaluate((a) => getComputedStyle(a).color)
+		const [r, g, b] = (color.match(/\d+/g) ?? []).map(Number)
+		expect(color).not.toBe(rgb('1f1f1f'))
+		expect(b ?? 0).toBeGreaterThan(r ?? 0)
+		expect(b ?? 0).toBeGreaterThan(g ?? 0)
+		// Every line inside the box, and a height that holds the three lines with no empty band.
+		const box = await screenBox(page, pasted.id)
+		const drawnBox = await textBox(page, pasted.id)
+		expect(drawnBox?.y ?? 0).toBeGreaterThanOrEqual(box.y - 1)
+		expect((drawnBox?.y ?? 0) + (drawnBox?.h ?? 0)).toBeLessThanOrEqual(box.y + box.h + 1)
+		expect(pasted.h).toBeGreaterThanOrEqual(3 * ONE_LINE - 0.2)
+		expect(Math.abs(box.h - (drawnBox?.h ?? 0))).toBeLessThan(ONE_LINE)
+	})
+
 	test('A pasted free Text is not open for editing', async ({ page }) => {
 		const pasted = await pasteAt(page, 'Plan')
 		expect(await selectedIds(page)).toEqual([pasted.id])

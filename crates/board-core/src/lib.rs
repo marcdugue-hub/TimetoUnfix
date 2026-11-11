@@ -20,6 +20,7 @@ pub mod history;
 pub mod ids;
 pub mod input;
 pub mod legend;
+pub mod markdown;
 pub mod membership;
 pub mod pages;
 pub mod placement;

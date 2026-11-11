@@ -106,7 +106,7 @@ export function PropertiesDialog({
 		if (!element) return
 		const instance = new Editor({
 			element,
-			extensions: textExtensions('left'),
+			extensions: textExtensions('left', { codec: textCodec }),
 			content: toDoc(textCodec.read(initialDescription), 'left'),
 			editorProps: {
 				attributes: {

@@ -2120,17 +2120,20 @@ test.describe('Pasting what this application did not copy', () => {
 	test('Format characters are pasted as typed', async ({ page }) => {
 		await hover(page, P)
 		const before = await readShapes(page)
-		await pasteData(page, { text: '# Titre\n- point\n**gras**' })
+		// None of these lines is a construct of Markdown (paste-markdown): they stay as typed.
+		const lines = ['a # b', '2 * 3 = 6', '-tiret', '++plus++', '::center:: x']
+		await pasteData(page, { text: lines.join('\n') })
 		const [pasted] = await texts(page, before)
 		// Written after a backslash in the document, drawn as the characters they are.
-		expect(pasted?.text).toBe('\\# Titre\n\\- point\n\\*\\*gras\\*\\*')
+		expect(pasted?.text).toBe('a # b\n2 \\* 3 = 6\n\\-tiret\n\\+\\+plus\\+\\+\n\\::center:: x')
 		const drawn = page.getByTestId(`text-${pasted?.id}`)
-		expect(await drawn.locator('p').evaluateAll((ps) => ps.map((p) => p.textContent))).toEqual([
-			'# Titre',
-			'- point',
-			'**gras**',
-		])
-		expect(await drawn.locator('h1, h2, h3, li, strong, em, u, a').count()).toBe(0)
+		expect(await drawn.locator('p').evaluateAll((ps) => ps.map((p) => p.textContent))).toEqual(
+			lines,
+		)
+		expect(await drawn.locator('h1, h2, h3, li, strong, em, u, s, a').count()).toBe(0)
+		expect(
+			await drawn.locator('p').evaluateAll((ps) => ps.map((p) => getComputedStyle(p).textAlign)),
+		).toEqual(['left', 'left', 'left', 'left', 'left'])
 	})
 
 	test('A pasted text replaces the selection', async ({ page }) => {
@@ -2196,23 +2199,105 @@ test.describe('Pasting what this application did not copy', () => {
 	test('HTML is read as its plain text', async ({ page }) => {
 		await hover(page, P)
 		const before = await readShapes(page)
+		// A copy of code (paste-markdown): a code editor's HTML is read from its plain text.
 		await pasteData(page, {
-			text: 'Bonjour le lien',
-			html: '<b>Bonjour</b> <a href="https://example.com">le lien</a>',
+			text: 'const a = 2 * 3;',
+			html: '<div style="color: #cccccc;font-family: Menlo, monospace;font-size: 30px;white-space: pre;"><div><span style="color: #569cd6;">const</span><span style="color: #9cdcfe;"> a = </span><span style="color: #b5cea8;font-weight: bold;">2 * 3</span><span>;</span></div></div>',
 		})
 		const [pasted] = await texts(page, before)
-		expect(pasted?.text).toBe('Bonjour le lien')
+		expect(pasted?.text).toBe('const a = 2 \\* 3;')
 		const drawn = page.getByTestId(`text-${pasted?.id}`)
-		expect(await drawn.locator('strong, a').count()).toBe(0)
+		expect(await drawn.locator('p').evaluateAll((ps) => ps.map((p) => p.textContent))).toEqual([
+			'const a = 2 * 3;',
+		])
+		expect(await drawn.locator('strong, em, u, s, a').count()).toBe(0)
+		expect(pasted?.textColor).toBeUndefined()
+		expect(pasted?.font).toBeUndefined()
 	})
 
 	test('HTML without plain text pastes nothing', async ({ page }) => {
 		await click(page, ON_F1)
 		const before = await readDocument(page)
-		await pasteData(page, { html: '<b>Bonjour</b>' })
+		// An HTML that gives no text (paste-markdown): an HTML with a text now pastes it.
+		await pasteData(page, { html: '<img src="https://unfix.com/a.png">' })
 		expect(await readDocument(page)).toEqual(before)
 		expect(await selectedIds(page)).toEqual(['f1'])
 		expect(await readHistory(page)).toEqual({ undo: 0, redo: 0 })
+	})
+
+	test('HTML is read for its formatting', async ({ page }) => {
+		await hover(page, P)
+		const before = await readShapes(page)
+		await pasteData(page, {
+			text: 'Bonjour le lien',
+			html: '<b>Bonjour</b> <a href="https://example.com">le lien</a>',
+		})
+		const [pasted] = await texts(page, before)
+		expect(pasted?.text).toBe('**Bonjour** [le lien](https://example.com)')
+		const drawn = page.getByTestId(`text-${pasted?.id}`)
+		await expect(drawn.locator('strong')).toHaveText('Bonjour')
+		await expect(drawn.locator('a')).toHaveText('le lien')
+	})
+
+	test('HTML without plain text pastes its text', async ({ page }) => {
+		await hover(page, P)
+		const before = await readShapes(page)
+		await pasteData(page, { html: '<b>Bonjour</b>' })
+		const added = await addedSince(page, before)
+		expect(added).toHaveLength(1)
+		expect(added[0]).toMatchObject({ kind: 'text', text: '**Bonjour**' })
+	})
+
+	test('HTML that gives no text falls back on the plain text', async ({ page }) => {
+		await hover(page, P)
+		const before = await readShapes(page)
+		await pasteData(page, { text: 'Plan', html: '<img src="https://unfix.com/a.png">' })
+		const added = await addedSince(page, before)
+		expect(added.map((s) => [s.kind, s.text])).toEqual([['text', 'Plan']])
+	})
+
+	test('A picture keeps priority over a formatted text', async ({ page }) => {
+		await hover(page, P)
+		const before = await readShapes(page)
+		await pasteData(page, { text: 'Plan', html: '<b>Plan</b>', files: [png200x100()] })
+		const added = await addedSince(page, before)
+		expect(added.map((s) => s.kind)).toEqual(['image'])
+	})
+
+	test('The markers of the format are not counted', async ({ page }) => {
+		await hover(page, P)
+		const before = await readShapes(page)
+		const letters = 'a'.repeat(10_000)
+		await pasteData(page, { text: `**${letters}**` })
+		const [pasted] = await texts(page, before)
+		expect(pasted?.text).toBe(`**${letters}**`)
+		await expect(page.getByTestId(`text-${pasted?.id}`).locator('strong')).toHaveCount(1)
+		expect(await fileAlert(page)).toBeNull()
+	})
+
+	test('A long formatted HTML is cut with a message', async ({ page }) => {
+		await hover(page, P)
+		const before = await readShapes(page)
+		const letters = 'a'.repeat(12_000)
+		await pasteData(page, { text: letters, html: `<b>${letters}</b>` })
+		const [pasted] = await texts(page, before)
+		expect(pasted?.text).toBe(`**${'a'.repeat(10_000)}**`)
+		expect(await fileAlert(page)).toBe('The text was cut to 10 000 characters.')
+	})
+
+	test('A formatted paste is one undo step', async ({ page }) => {
+		await hover(page, P)
+		const before = await readShapes(page)
+		await pasteData(page, { html: '<h2>Plan</h2><ul><li><i>Un</i></li></ul>' })
+		const [pasted] = await texts(page, before)
+		expect(pasted?.text).toBe('**Plan**\n- *Un*')
+		await undo(page)
+		expect(await texts(page, before)).toEqual([])
+		await redo(page)
+		const [again] = await texts(page, before)
+		expect(again?.text).toBe('**Plan**\n- *Un*')
+		// Undo and redo select nothing (undo-redo, "Duplicate, paste and cut are undo steps").
+		expect(await selectedIds(page)).toEqual([])
 	})
 
 	test('A blank text pastes nothing', async ({ page }) => {
@@ -2231,7 +2316,7 @@ test.describe('Pasting what this application did not copy', () => {
 		const text = (await copiedText(page)) ?? ''
 		const before = await readShapes(page)
 		await hover(page, P)
-		await pasteData(page, { text, files: [png200x100()] })
+		await pasteData(page, { text, html: '<b>Plan</b>', files: [png200x100()] })
 		const added = await addedSince(page, before)
 		expect(added.map((s) => s.kind)).toEqual(['crewBar'])
 	})

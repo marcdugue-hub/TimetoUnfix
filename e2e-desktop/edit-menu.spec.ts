@@ -218,3 +218,26 @@ test.describe('The Edit menu pastes what the application did not copy', () => {
 		}
 	})
 })
+
+test.describe('Pasting what this application did not copy', () => {
+	test('A formatted text is pasted from the Edit menu of the desktop app', async () => {
+		const { app, page } = await launch()
+		try {
+			await page.waitForFunction(() => window.__e2e?.ready === true)
+			// The shell writes HTML and a plain text in one item of the system clipboard.
+			await app.evaluate(async ({ clipboard, ClipboardItem }) => {
+				await clipboard.write([
+					new ClipboardItem({
+						'text/html': new Blob(['<b>Plan</b>'], { type: 'text/html' }),
+						'text/plain': new Blob(['Plan'], { type: 'text/plain' }),
+					}),
+				])
+			})
+			await chooseMenuItem(app, 'paste')
+			await expect.poll(async () => (await readShapes(page)).length).toBe(1)
+			expect((await readShapes(page))[0]).toMatchObject({ kind: 'text', text: '**Plan**' })
+		} finally {
+			await app.close()
+		}
+	})
+})
