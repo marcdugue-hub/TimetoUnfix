@@ -15,6 +15,9 @@ export const propertiesTitle = (page: Page) => page.getByTestId('properties-titl
 export const propertiesAuthor = (page: Page) => page.getByTestId('properties-author')
 export const propertiesDescription = (page: Page) => page.getByTestId('properties-description')
 export const propertiesLanguage = (page: Page) => page.getByTestId('properties-language')
+/** The Frame ratio selector of the Presentation section (spec `document-properties`, `frames`). */
+export const propertiesFrameRatio = (page: Page) => page.getByTestId('properties-frame-ratio')
+export const propertiesPresentation = (page: Page) => page.getByTestId('properties-presentation')
 export const propertiesApply = (page: Page) => page.getByTestId('properties-apply')
 export const propertiesCancel = (page: Page) => page.getByTestId('properties-cancel')
 /** A button of the description's formatting row, by its name: `bold`, `h2`, `center`, … */
@@ -102,4 +105,11 @@ export async function openEditorInFrench(page: Page, query = ''): Promise<void> 
 export async function openEditorFor(page: Page, locale: string, query = ''): Promise<void> {
 	if (/^fr(-|$)/i.test(locale)) await openEditorInFrench(page, query)
 	else await openEditor(page, query)
+}
+
+/** Opens the Properties dialog, chooses a frame ratio and applies: one gesture of the user. */
+export async function chooseFrameRatio(page: Page, ratio: '16:9' | '4:3'): Promise<void> {
+	await openProperties(page)
+	await propertiesFrameRatio(page).selectOption(ratio)
+	await applyProperties(page)
 }

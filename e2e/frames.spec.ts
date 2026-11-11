@@ -4,6 +4,7 @@ import {
 	armTool,
 	bar,
 	base,
+	chooseFrameRatio,
 	click,
 	drag,
 	frame,
@@ -11,18 +12,22 @@ import {
 	framesOf,
 	moveTo,
 	openEditor,
+	pagesNamed,
 	postIt,
 	press,
 	pressedTools,
+	readDocument,
 	readFrames,
 	readHistory,
 	readShapes,
 	release,
 	rotationHandle,
+	saveFile,
 	seed,
 	selectAllShortcut,
 	selectedIds,
 	setCamera,
+	undo,
 } from './helpers'
 
 const BLUE = '#2f80ed'
@@ -409,5 +414,75 @@ test.describe('A frame keeps the ratio of the document when it is resized', () =
 		await selected(page, '4:3')
 		await drag(page, { x: 960, y: 720 }, { x: 10, y: 10 })
 		expect((await frames(page))[0]).toMatchObject({ x: 0, y: 0, w: 160, h: 120 })
+	})
+})
+
+test.describe('The frame ratio of the document re-fits every frame', () => {
+	test('Changing the ratio re-fits every frame', async ({ page }) => {
+		await seed(
+			page,
+			pagesNamed(
+				['A', 'B'],
+				[
+					[frame({ id: 'F', x: 0, y: 0, name: 'Frame 1' })],
+					[frame({ id: 'G', x: 0, y: 0, name: 'Frame 1' })],
+				],
+			),
+		)
+		await chooseFrameRatio(page, '4:3')
+		const doc = await readDocument(page)
+		const all = [...(doc.shapes ?? []), ...(doc.pages ?? []).flatMap((p) => p.shapes ?? [])]
+		const boxes = framesOf(all).map((f) => [f.id, f.x, f.y, f.w, f.h])
+		expect(boxes).toEqual(
+			expect.arrayContaining([
+				['F', 0, 0, 1280, 960],
+				['G', 0, 0, 1280, 960],
+			]),
+		)
+	})
+
+	test('Changing the ratio is not an undo step', async ({ page }) => {
+		await seed(page, {
+			shapes: [frame({ id: 'F', x: 0, y: 0, name: 'Intro' })],
+			settings: { nonOverlap: true, guides: false },
+		})
+		await at100(page)
+		await drag(page, { x: 1, y: 300 }, { x: 101, y: 300 })
+		expect((await readHistory(page)).undo).toBe(1)
+		await chooseFrameRatio(page, '4:3')
+		expect((await readHistory(page)).undo).toBe(1)
+		await undo(page)
+		expect((await frames(page))[0]).toMatchObject({ x: 0, y: 0, w: 1280, h: 960 })
+		expect((await readDocument(page)).settings?.frameRatio).toBe('4:3')
+	})
+
+	test('Changing the ratio marks the document modified', async ({ page }) => {
+		await seed(page, { shapes: [frame({ id: 'F', x: 0, y: 0, name: 'Intro' })] })
+		await saveFile(page)
+		expect(await page.title()).toBe('TimeToUnfix')
+		await chooseFrameRatio(page, '4:3')
+		expect(await page.title()).toBe('• TimeToUnfix')
+	})
+
+	test('A new frame follows the ratio of the document', async ({ page }) => {
+		await chooseFrameRatio(page, '4:3')
+		await at100(page)
+		await armTool(page, 'frame')
+		await drag(page, { x: 100, y: 100 }, { x: 900, y: 200 })
+		expect((await frames(page))[0]).toMatchObject({ x: 100, y: 100, w: 800, h: 600 })
+	})
+
+	test('An undone resize takes the current ratio', async ({ page }) => {
+		await seed(page, {
+			shapes: [frame({ id: 'F', x: 0, y: 0, name: 'Intro' })],
+			settings: { nonOverlap: true, guides: false },
+		})
+		await setCamera(page, { x: -200, y: -100, zoom: 0.5 })
+		await click(page, { x: 3, y: 300 })
+		await drag(page, { x: 1280, y: 720 }, { x: 1600, y: 900 })
+		expect((await frames(page))[0]).toMatchObject({ w: 1600, h: 900 })
+		await chooseFrameRatio(page, '4:3')
+		await undo(page)
+		expect((await frames(page))[0]).toMatchObject({ w: 1280, h: 960 })
 	})
 })
