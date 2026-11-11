@@ -64,6 +64,8 @@ const KINDS = [
 	'teamSteady',
 	'postIt',
 	'text',
+	// The Frame tile after the Text tile (change `frames`).
+	'frame',
 	'shapeOval',
 	'shapeRect',
 	'shapeDiamond',
@@ -71,7 +73,7 @@ const KINDS = [
 ]
 
 /** The four tiles of the Shapes group, in their order (spec `icon-toolbar`, change `shapes-core`). */
-const SHAPES = KINDS.slice(28, 32)
+const SHAPES = KINDS.slice(29, 33)
 
 /** The ten Forum tiles and the four Avatar tiles, by their place in `KINDS`. */
 const FORUMS = KINDS.slice(9, 19)
@@ -87,9 +89,10 @@ const GROUPS = [
 	['palette-group-forum', 10],
 	['palette-group-person', 4],
 	['palette-group-annotation', 3],
-	// The Post-it and the Text tiles, then the Legend, Cards and Import image buttons, which are
-	// commands (spec `legend`, spec `unfix-cards`, spec `image-import`).
-	['palette-group-facilitation', 5],
+	// The Post-it, the Text and the Frame tiles (change `frames`), then the Legend, Cards and
+	// Import image buttons, which are commands (spec `legend`, spec `unfix-cards`, spec
+	// `image-import`).
+	['palette-group-facilitation', 6],
 	// The four free shapes (change `shapes-core`).
 	['palette-group-shapes', 4],
 ] as const
@@ -931,10 +934,10 @@ test.describe('The palette is a side panel of tiles grouped by family', () => {
 	})
 
 	test('The palette holds no laser pointer tile', async ({ page }) => {
-		// The 32 shape tiles, the Legend, Cards and Import image buttons, nothing else: the laser
-		// pointer is a page mode, not a kind.
-		await expect(tiles(page)).toHaveCount(32)
-		await expect(paletteButtons(page)).toHaveCount(32 + 3)
+		// The 33 shape tiles (the Frame tile since `frames`), the Legend, Cards and Import image
+		// buttons, nothing else: the laser pointer is a page mode, not a kind.
+		await expect(tiles(page)).toHaveCount(33)
+		await expect(paletteButtons(page)).toHaveCount(33 + 3)
 		await expect(page.getByTestId('palette').locator('[data-laser-tile]')).toHaveCount(0)
 		await expect(page.getByTestId('palette-group-laser')).toHaveCount(0)
 		const names = await paletteButtons(page).evaluateAll((nodes) =>
@@ -963,14 +966,15 @@ test.describe('The palette is a side panel of tiles grouped by family', () => {
 		expect(ids).toEqual([
 			'palette-postIt',
 			'palette-text',
+			'palette-frame',
 			'palette-legend',
 			'palette-cards',
 			'palette-import-image',
 		])
-		// The two tiles show a pressed state, the three buttons never do.
-		for (const id of ids.slice(0, 2))
+		// The three tiles show a pressed state, the three buttons never do (change `frames`).
+		for (const id of ids.slice(0, 3))
 			await expect(page.getByTestId(id ?? ''), id ?? '').toHaveAttribute('aria-pressed', 'false')
-		for (const id of ids.slice(2))
+		for (const id of ids.slice(3))
 			await expect(page.getByTestId(id ?? ''), id ?? '').not.toHaveAttribute('aria-pressed', /.*/)
 	})
 
@@ -1043,6 +1047,8 @@ test.describe('The palette is a side panel of tiles grouped by family', () => {
 			...KINDS.slice(0, 26),
 			'postIt',
 			'text',
+			// The Frame tile after the Text tile (change `frames`).
+			'frame',
 			'legend',
 			'cards',
 			'import-image',
@@ -1125,6 +1131,15 @@ test.describe('The palette is a side panel of tiles grouped by family', () => {
 		// Four tiles and no button: every item shows a pressed state.
 		for (const id of ids)
 			await expect(page.getByTestId(id ?? ''), id ?? '').toHaveAttribute('aria-pressed', 'false')
+	})
+
+	test('The Frame tile arms the frame tool', async ({ page }) => {
+		await tile(page, 'frame').click()
+		expect(await pressedTools(page)).toEqual(['frame'])
+		await click(page, { x: 640, y: 360 })
+		const shapes = await readShapes(page)
+		expect(shapes.map((s) => s.kind)).toEqual(['frame'])
+		expect(await pressedTools(page)).toEqual([])
 	})
 
 	test('A Shapes tile arms its tool', async ({ page }) => {
@@ -1625,10 +1640,10 @@ test.describe('The Text tile shows lines on a transparent square', () => {
 		const keys = await tiles(page).evaluateAll((nodes) =>
 			nodes.map((n) => n.getAttribute('data-testid')?.replace('palette-', '') ?? ''),
 		)
-		// 32 shape tiles since `shapes-core` (spec `icon-toolbar` changed).
-		expect(keys).toHaveLength(32)
+		// 33 shape tiles since `frames` (spec `icon-toolbar` changed).
+		expect(keys).toHaveLength(33)
 		expect(keys.indexOf('text')).toBe(keys.indexOf('postIt') + 1)
-		await expect(page.getByTestId('palette-group-facilitation').locator('button')).toHaveCount(5)
+		await expect(page.getByTestId('palette-group-facilitation').locator('button')).toHaveCount(6)
 	})
 
 	test('The Text tile arms the creation of a free text', async ({ page }) => {
@@ -1764,6 +1779,56 @@ test.describe('The Shapes tiles show the outline of their shape', () => {
 		await click(page, { x: 640, y: 360 })
 		const shapes = await readShapes(page)
 		expect(shapes.map((s) => [s.kind, s.w, s.h])).toEqual([['shapeTriangle', 120, 104]])
+		expect(await pressedTools(page)).toEqual([])
+	})
+})
+
+test.describe('The Frame tile shows a dashed rectangle', () => {
+	test.beforeEach(async ({ page }) => {
+		await openEditor(page)
+	})
+
+	test('The Frame tile shows a dashed blue rectangle', async ({ page }) => {
+		const button = tile(page, 'frame')
+		await expect(button).toHaveText('')
+		const facts = await button.evaluate((n) => {
+			const rect = n.querySelector('svg [data-part="tile-frame"]')
+			const bar = n.querySelector('svg [data-part="tile-frame-name"]')
+			return {
+				fill: rect ? getComputedStyle(rect).fill : null,
+				stroke: rect?.getAttribute('stroke') ?? null,
+				dash: rect?.getAttribute('stroke-dasharray') ?? null,
+				w: Number(rect?.getAttribute('width')),
+				h: Number(rect?.getAttribute('height')),
+				x: Number(rect?.getAttribute('x')),
+				y: Number(rect?.getAttribute('y')),
+				bar: bar
+					? {
+							stroke: bar.getAttribute('stroke'),
+							x1: Number(bar.getAttribute('x1')),
+							y1: Number(bar.getAttribute('y1')),
+						}
+					: null,
+			}
+		})
+		expect(facts.fill).toBe('none')
+		expect(facts.stroke).toBe('#2f80ed')
+		expect(facts.dash).not.toBeNull()
+		expect(facts.w / facts.h).toBeCloseTo(16 / 9, 6)
+		// A bar of the same blue above the top left corner stands for the name.
+		expect(facts.bar?.stroke).toBe('#2f80ed')
+		expect(facts.bar?.x1).toBe(facts.x)
+		expect(facts.bar?.y1 ?? 0).toBeLessThan(facts.y)
+		await expect(button).toHaveAttribute('aria-label', 'Frame')
+	})
+
+	test('The Frame tile works with the keyboard', async ({ page }) => {
+		await tile(page, 'frame').focus()
+		await page.keyboard.press('Enter')
+		expect(await pressedTools(page)).toEqual(['frame'])
+		await click(page, { x: 640, y: 360 })
+		const shapes = await readShapes(page)
+		expect(shapes.map((s) => [s.kind, s.w, s.h])).toEqual([['frame', 1280, 720]])
 		expect(await pressedTools(page)).toEqual([])
 	})
 })

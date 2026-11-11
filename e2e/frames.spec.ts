@@ -1,0 +1,227 @@
+import { expect, type Page, test } from '@playwright/test'
+import {
+	armTool,
+	base,
+	click,
+	drag,
+	frame,
+	framesOf,
+	moveTo,
+	openEditor,
+	postIt,
+	press,
+	pressedTools,
+	readFrames,
+	readHistory,
+	readShapes,
+	release,
+	seed,
+	selectedIds,
+	setCamera,
+} from './helpers'
+
+const BLUE = '#2f80ed'
+
+/** Puts the camera at the zoom 100 %, the document point (x, y) at the top left of the board. */
+async function at100(page: Page, x = -200, y = -50): Promise<void> {
+	await setCamera(page, { x, y, zoom: 1 })
+}
+
+/** The frames of the document, in paint order. */
+async function frames(page: Page) {
+	return framesOf(await readShapes(page))
+}
+
+test.beforeEach(async ({ page }) => {
+	await openEditor(page)
+})
+
+test.describe('A frame is a discreet marker drawn only while editing', () => {
+	test('The frame is a thin dashed blue rectangle', async ({ page }) => {
+		await seed(page, { shapes: [frame({ id: 'F', x: 0, y: 0, name: 'Intro' })] })
+		await at100(page)
+		const [drawn] = await readFrames(page)
+		expect(drawn?.id).toBe('F')
+		expect(drawn?.box).toEqual({ x: 0, y: 0, w: 1280, h: 720 })
+		expect(drawn?.fill).toBe('none')
+		expect(drawn?.stroke).toBe(BLUE)
+		expect(drawn?.strokeWidth).toBe(1)
+		expect(drawn?.dash).toBe('6 4')
+		// The frame carries the name of its kind as its tooltip and its accessible name.
+		expect(drawn?.label).toBe('Frame')
+		expect(drawn?.title).toBe('Frame')
+	})
+
+	test('The name sits above the top left corner', async ({ page }) => {
+		await seed(page, { shapes: [frame({ id: 'F', x: 0, y: 0, name: 'Intro' })] })
+		await at100(page)
+		const [drawn] = await readFrames(page)
+		expect(drawn?.name).toBe('Intro')
+		expect(drawn?.nameFill).toBe(BLUE)
+		expect(drawn?.fontSize).toBe(12)
+		expect(drawn?.nameX).toBe(drawn?.left)
+		expect(drawn?.nameY).toBe((drawn?.top ?? 0) - 4)
+	})
+
+	test('The line and the name keep their screen size at every zoom', async ({ page }) => {
+		await seed(page, { shapes: [frame({ id: 'F', x: 0, y: 0, w: 640, h: 360, name: 'Intro' })] })
+		for (const zoom of [2, 0.25]) {
+			await setCamera(page, { x: -100, y: -100, zoom })
+			const [drawn] = await readFrames(page)
+			expect(drawn?.strokeWidth, `${zoom}`).toBe(1)
+			expect(drawn?.dash, `${zoom}`).toBe('6 4')
+			expect(drawn?.fontSize, `${zoom}`).toBe(12)
+			expect(drawn?.box.w, `${zoom}`).toBeCloseTo(640, 6)
+		}
+	})
+
+	test('A frame casts no shadow', async ({ page }) => {
+		await seed(page, {
+			shapes: [frame({ id: 'F', x: 0, y: 0, name: 'Intro' }), postIt('P', 100, 100)],
+			settings: { nonOverlap: true, shadows: true },
+		})
+		await expect(page.locator('[data-shape-id="P"] [data-part="surface"][filter]')).toHaveCount(1)
+		const [drawn] = await readFrames(page)
+		expect(drawn?.id).toBe('F')
+		expect(drawn?.shadow).toBe(false)
+		// The frame is not a shape group of the board: nothing of it is in the drawn shapes.
+		await expect(page.locator('[data-shape-id="F"]')).toHaveCount(0)
+	})
+})
+
+test.describe('The Frame tile creates a frame of the document ratio', () => {
+	test('A click places a frame of the default size', async ({ page }) => {
+		await setCamera(page, { x: 1500, y: 700, zoom: 1 })
+		await armTool(page, 'frame')
+		await click(page, { x: 2000, y: 1000 })
+		const [f] = await frames(page)
+		expect(f).toMatchObject({ x: 1360, y: 640, w: 1280, h: 720 })
+		expect(await selectedIds(page)).toEqual([f?.id])
+		expect(await pressedTools(page)).toEqual([])
+		expect((await readFrames(page)).map((d) => d.id)).toEqual([f?.id])
+	})
+
+	test('A click in a 4:3 document places a 960 by 720 frame', async ({ page }) => {
+		await seed(page, { shapes: [], settings: { nonOverlap: true, frameRatio: '4:3' } })
+		await setCamera(page, { x: 1500, y: 700, zoom: 1 })
+		await armTool(page, 'frame')
+		await click(page, { x: 2000, y: 1000 })
+		const [f] = await frames(page)
+		expect(f).toMatchObject({ x: 1520, y: 640, w: 960, h: 720 })
+	})
+
+	test('A drag draws a frame with the locked ratio', async ({ page }) => {
+		await at100(page)
+		await armTool(page, 'frame')
+		await drag(page, { x: 100, y: 100 }, { x: 900, y: 200 })
+		const [f] = await frames(page)
+		expect(f).toMatchObject({ x: 100, y: 100, w: 800, h: 450 })
+		expect(await selectedIds(page)).toEqual([f?.id])
+		expect((await readFrames(page))[0]?.box).toEqual({ x: 100, y: 100, w: 800, h: 450 })
+	})
+
+	test('A tall drag takes its width from the height', async ({ page }) => {
+		await at100(page, -300, 50)
+		await armTool(page, 'frame')
+		await drag(page, { x: 100, y: 100 }, { x: 200, y: 700 })
+		const [f] = await frames(page)
+		expect(f?.x).toBe(100)
+		expect(f?.y).toBe(100)
+		expect(f?.h).toBeCloseTo(600, 6)
+		expect(f?.w).toBeCloseTo((600 * 16) / 9, 6)
+	})
+
+	test('A drag towards the top left draws from the press', async ({ page }) => {
+		await at100(page)
+		await armTool(page, 'frame')
+		await drag(page, { x: 900, y: 550 }, { x: 100, y: 100 })
+		const [f] = await frames(page)
+		expect(f).toMatchObject({ x: 100, y: 100, w: 800, h: 450 })
+	})
+
+	test('A short drag gives the minimum size', async ({ page }) => {
+		await at100(page)
+		await armTool(page, 'frame')
+		await drag(page, { x: 100, y: 100 }, { x: 120, y: 110 })
+		const [f] = await frames(page)
+		expect(f).toMatchObject({ x: 100, y: 100, w: 160, h: 90 })
+	})
+
+	test('Escape cancels the drawing of a frame', async ({ page }) => {
+		await at100(page)
+		const before = await readHistory(page)
+		await armTool(page, 'frame')
+		await press(page, { x: 100, y: 100 })
+		await moveTo(page, { x: 600, y: 300 })
+		expect(await frames(page)).toHaveLength(1)
+		await page.keyboard.press('Escape')
+		await release(page)
+		expect(await frames(page)).toHaveLength(0)
+		expect(await readFrames(page)).toHaveLength(0)
+		expect(await pressedTools(page)).toEqual([])
+		expect(await readHistory(page)).toEqual(before)
+	})
+})
+
+test.describe('A frame lies behind every other shape', () => {
+	test('A frame is drawn behind a Base', async ({ page }) => {
+		await at100(page)
+		await seed(page, { shapes: [base('B', 200, 100, 600, 400)] })
+		await armTool(page, 'frame')
+		await click(page, { x: 500, y: 300 })
+		const kinds = (await readShapes(page)).map((s) => s.kind)
+		expect(kinds).toEqual(['frame', 'base'])
+		// The frame layer is drawn under the shapes layer of the board.
+		const under = await page.evaluate(() => {
+			const f = document.querySelector('[data-part="frame"]')
+			const b = document.querySelector('[data-shape-id="B"]')
+			return !!f && !!b && (f.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+		})
+		expect(under).toBe(true)
+	})
+
+	test('A frame created after a Post-it stays behind it', async ({ page }) => {
+		await at100(page)
+		await seed(page, { shapes: [postIt('P', 400, 200)] })
+		await armTool(page, 'frame')
+		await click(page, { x: 500, y: 300 })
+		expect((await readShapes(page)).map((s) => s.id)).toEqual([(await frames(page))[0]?.id, 'P'])
+		await click(page, { x: 500, y: 300 })
+		expect(await selectedIds(page)).toEqual(['P'])
+	})
+})
+
+test.describe('A new frame is named Frame N in the language of the document', () => {
+	test('The first frame is named Frame 1', async ({ page }) => {
+		await at100(page)
+		await armTool(page, 'frame')
+		await click(page, { x: 500, y: 300 })
+		expect((await frames(page)).map((f) => f.name)).toEqual(['Frame 1'])
+		expect((await readFrames(page)).map((f) => f.name)).toEqual(['Frame 1'])
+	})
+
+	test('A French document names it Cadre 1', async ({ page }) => {
+		await seed(page, { shapes: [], language: 'fr' })
+		await at100(page)
+		await armTool(page, 'frame')
+		await click(page, { x: 500, y: 300 })
+		expect((await frames(page)).map((f) => f.name)).toEqual(['Cadre 1'])
+	})
+
+	test('The number is the smallest one free on the page', async ({ page }) => {
+		await setCamera(page, { x: -3000, y: 0, zoom: 0.1 })
+		for (const x of [1000, 3000, 5000]) {
+			await armTool(page, 'frame')
+			await click(page, { x, y: 1000 })
+		}
+		expect((await frames(page)).map((f) => f.name)).toEqual(['Frame 1', 'Frame 2', 'Frame 3'])
+		const first = (await frames(page))[0]?.id
+		// Select the first one by its line and delete it.
+		await click(page, { x: 365, y: 1000 })
+		expect(await selectedIds(page)).toEqual([first])
+		await page.keyboard.press('Delete')
+		await armTool(page, 'frame')
+		await click(page, { x: 7000, y: 1000 })
+		expect((await frames(page)).map((f) => f.name)).toEqual(['Frame 2', 'Frame 3', 'Frame 1'])
+	})
+})
