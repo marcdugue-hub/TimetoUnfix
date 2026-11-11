@@ -20,10 +20,12 @@ import {
 	readShape,
 	readShapes,
 	readTtufx,
+	redo,
 	saveFile,
 	seed,
 	toScreen,
 	turf,
+	undo,
 } from './helpers'
 
 /**
@@ -472,5 +474,55 @@ test.describe('A formatted text pasted into an open text is converted like a pas
 		await page.keyboard.press('Enter')
 		expect(await editingId(page)).toBeNull()
 		expect((await readShape(page, 'V')).text).toBe('Ana')
+	})
+})
+
+// ---------------------------------------------------------------- undo and redo of a paste into an open text
+
+/** The paragraphs of the text being edited, and the texts of its bold runs. */
+async function editorContent(page: Page): Promise<{ lines: string[]; bold: string[] }> {
+	const input = page.getByTestId('text-editor-input')
+	return {
+		lines: await input.locator('p').evaluateAll((ps) => ps.map((p) => p.textContent ?? '')),
+		bold: await input.locator('strong').evaluateAll((ns) => ns.map((n) => n.textContent ?? '')),
+	}
+}
+
+test.describe('A formatted text pasted into an open text is converted like a paste on the board', () => {
+	test('A paste into an open text is one undo step', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100)] })
+		await openAt(page, 'P', P_AT)
+		await page.keyboard.type('Avant ')
+		await page.waitForTimeout(600)
+		await pasteInto(page, { html: '<b>gras</b><p>suite</p>' })
+		expect(await editorContent(page)).toEqual({ lines: ['Avant gras', 'suite'], bold: ['gras'] })
+		await undo(page)
+		expect(await editingId(page)).toBe('P')
+		expect(await editorContent(page)).toEqual({ lines: ['Avant '], bold: [] })
+		await redo(page)
+		expect(await editingId(page)).toBe('P')
+		expect(await editorContent(page)).toEqual({ lines: ['Avant gras', 'suite'], bold: ['gras'] })
+		expect(await leave(page, 'P')).toBe('Avant **gras**\nsuite')
+	})
+
+	test('A paste into an open text is one undo step, right after typing', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100)] })
+		await openAt(page, 'P', P_AT)
+		await page.keyboard.type('Avant ')
+		await pasteInto(page, { html: '<b>gras</b><p>suite</p>' })
+		await undo(page)
+		expect(await editorContent(page)).toEqual({ lines: ['Avant '], bold: [] })
+	})
+
+	test('A paste into an open text is undone with its session', async ({ page }) => {
+		await seed(page, { shapes: [postIt('P', 100, 100, 200, 200, 'Plan')] })
+		await openAt(page, 'P', P_AT)
+		await page.keyboard.press(`${await modifier(page)}+a`)
+		await pasteInto(page, { html: '<i>Plan</i>' })
+		expect(await leave(page, 'P')).toBe('*Plan*')
+		await undo(page)
+		expect((await readShape(page, 'P')).text).toBe('Plan')
+		await redo(page)
+		expect((await readShape(page, 'P')).text).toBe('*Plan*')
 	})
 })
