@@ -97,6 +97,7 @@ export const fr: Record<Key, string> = {
 	'text.bold': 'Gras',
 	'text.italic': 'Italique',
 	'text.underline': 'Souligné',
+	'text.strike': 'Barré',
 	'text.h1': 'Titre 1',
 	'text.h2': 'Titre 2',
 	'text.h3': 'Titre 3',

@@ -4,7 +4,7 @@ Images used or considered by the editor, with the license of each set. Read this
 
 | Folder | Content | License |
 |---|---|---|
-| [`pictos/`](pictos/README.md) | Placeholder pictograms for Base, Turf, Crews and Forums, and the glyphs of the toolbar (among them the three vertical alignments of a label, Lucide `align-vertical-justify-start`, `-center` and `-end`, ISC) and the Post-it tile | ISC (Lucide), MIT (Tabler) |
+| [`pictos/`](pictos/README.md) | Placeholder pictograms for Base, Turf, Crews and Forums, and the glyphs of the toolbar (among them the three vertical alignments of a label, Lucide `align-vertical-justify-start`, `-center` and `-end`, ISC, and the strikethrough button, Lucide `strikethrough`, ISC) and the Post-it tile | ISC (Lucide), MIT (Tabler) |
 | [`cards/`](#official-unfix-cards) | The official unFIX cards, English (82) and French (79), eight decks, 740 by 740 PNG, copied unchanged from `unfix/cartes/`. **Bundled in the application** (loaded on demand; the build ships their notice in `THIRD_PARTY_NOTICES`) | CC BY-NC-SA (unFIX / M3K) |
 | `avatars/smyley/` | Fluent Emoji faces, `flat/` and `color/` styles, 125 faces. **Bundled in the application** (`flat/` only; the build ships the notice as `THIRD_PARTY_NOTICES`) | MIT |
 | `avatars/twemoji/` | Twemoji faces, same 125 faces | CC BY 4.0 (attribution required) |

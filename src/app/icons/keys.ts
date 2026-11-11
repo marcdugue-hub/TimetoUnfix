@@ -42,6 +42,7 @@ export const UI_ICON_KEYS = [
 	'ui-text-valign-top',
 	'ui-text-valign-middle',
 	'ui-text-valign-bottom',
+	'ui-text-strike',
 	'ui-zoom-out',
 	'ui-zoom-in',
 	'ui-compose-same-width',

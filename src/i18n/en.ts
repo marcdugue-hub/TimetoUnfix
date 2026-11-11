@@ -95,6 +95,7 @@ export const en = {
 	'text.bold': 'Bold',
 	'text.italic': 'Italic',
 	'text.underline': 'Underline',
+	'text.strike': 'Strikethrough',
 	'text.h1': 'Heading 1',
 	'text.h2': 'Heading 2',
 	'text.h3': 'Heading 3',
