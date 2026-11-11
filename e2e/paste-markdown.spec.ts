@@ -242,3 +242,108 @@ test.describe('A pasted HTML keeps the formatting the text format can hold', () 
 		expect(pasted.text).toBe('**gras**')
 	})
 })
+
+// ---------------------------------------------------------------- Markdown
+
+test.describe('A pasted Markdown text is read as formatting', () => {
+	test('Markdown marks are converted', async ({ page }) => {
+		const pasted = await pasteOnBoard(page, {
+			text: '**gras** __fort__ *penché* _incliné_ ~~barré~~ ***les deux***',
+		})
+		expect(await marked(page, pasted.id, 'strong')).toEqual(['gras', 'fort', 'les deux'])
+		expect(await marked(page, pasted.id, 'em')).toEqual(['penché', 'incliné', 'les deux'])
+		expect(await marked(page, pasted.id, 's')).toEqual(['barré'])
+		expect(pasted.text).toBe('**gras** **fort** *penché* *incliné* ~~barré~~ ***les deux***')
+	})
+
+	test('A Markdown link is converted', async ({ page }) => {
+		const text = 'Voir [unFIX](https://unfix.com) et [écrire](mailto:team@unfix.com)'
+		const pasted = await pasteOnBoard(page, { text })
+		expect(await marked(page, pasted.id, 'a')).toEqual(['unFIX', 'écrire'])
+		expect(pasted.text).toBe(text)
+	})
+
+	test('A Markdown link of another scheme keeps its text only', async ({ page }) => {
+		const pasted = await pasteOnBoard(page, { text: '**Note** [clic](javascript:alert(1))' })
+		expect(pasted.text).toBe('**Note** clic')
+		await expect(drawn(page, pasted.id).locator('a')).toHaveCount(0)
+	})
+
+	test('A Markdown image is dropped', async ({ page }) => {
+		const pasted = await pasteOnBoard(page, {
+			text: '**Plan** ![logo](https://unfix.com/logo.png) fin',
+		})
+		expect(pasted.text).toBe('**Plan**  fin')
+		expect((await readShapes(page)).filter((s) => s.kind === 'image')).toEqual([])
+	})
+
+	test('Markdown bullets become flat bullets', async ({ page }) => {
+		const pasted = await pasteOnBoard(page, { text: '- Un\n* Deux\n+ Trois\n    - Sous' })
+		expect(pasted.text).toBe('- Un\n- Deux\n- Trois\n- Sous')
+		const items = drawn(page, pasted.id).locator('li')
+		await expect(items).toHaveCount(4)
+		const lefts = await items.evaluateAll((lis) =>
+			lis.map((li) => Math.round(li.getBoundingClientRect().left)),
+		)
+		expect(new Set(lefts).size).toBe(1)
+	})
+
+	test('Markdown numbered lines stay numbered lines', async ({ page }) => {
+		const pasted = await pasteOnBoard(page, { text: '1. Un\n2. **Deux**\n   3. Trois' })
+		expect(await drawnLines(page, pasted.id)).toEqual(['1. Un', '2. Deux', '3. Trois'])
+		expect(await marked(page, pasted.id, 'strong')).toEqual(['Deux'])
+		await expect(drawn(page, pasted.id).locator('li')).toHaveCount(0)
+	})
+
+	test('Markdown headings become bold lines', async ({ page }) => {
+		const pasted = await pasteOnBoard(page, { text: '# Titre\n###### Petit\n#pas-un-titre' })
+		expect(pasted.text).toBe('**Titre**\n**Petit**\n\\#pas-un-titre')
+		expect(await drawnLines(page, pasted.id)).toEqual(['Titre', 'Petit', '#pas-un-titre'])
+		await expect(drawn(page, pasted.id).locator('h1, h2, h3')).toHaveCount(0)
+	})
+
+	test('A Markdown table is flattened with its header in bold', async ({ page }) => {
+		const pasted = await pasteOnBoard(page, {
+			text: '| Équipe | Rôle |\n|---|:--:|\n| Ops | **Run** |\n| Dev | a \\| b |',
+		})
+		expect(pasted.text).toBe('**Équipe — Rôle**\nOps — **Run**\nDev — a | b')
+	})
+
+	test('An isolated star or underscore is never converted', async ({ page }) => {
+		const pasted = await pasteOnBoard(page, {
+			text: '**Prix** : 2*3*4 = 24, a * b, snake_case_name et _x',
+		})
+		expect(await marked(page, pasted.id, 'strong')).toEqual(['Prix'])
+		await expect(drawn(page, pasted.id).locator('em')).toHaveCount(0)
+		expect(await drawnLines(page, pasted.id)).toEqual([
+			'Prix : 2*3*4 = 24, a * b, snake_case_name et _x',
+		])
+	})
+
+	test('A backslash escapes a Markdown character', async ({ page }) => {
+		const pasted = await pasteOnBoard(page, { text: '**gras** et \\*étoiles\\*' })
+		expect(await marked(page, pasted.id, 'strong')).toEqual(['gras'])
+		await expect(drawn(page, pasted.id).locator('em')).toHaveCount(0)
+		expect(await drawnLines(page, pasted.id)).toEqual(['gras et *étoiles*'])
+	})
+
+	test('A fenced code block is pasted raw', async ({ page }) => {
+		const lines = ['```', '**gras**', '- point', '```']
+		const pasted = await pasteOnBoard(page, { text: lines.join('\n') })
+		expect(await drawnLines(page, pasted.id)).toEqual(lines)
+		await expect(drawn(page, pasted.id).locator('strong, li')).toHaveCount(0)
+	})
+
+	test('A text that is mostly code is pasted raw', async ({ page }) => {
+		const lines = ['const a = 2 * 3;', 'if (a) {', '  **b** = a;', '}']
+		const pasted = await pasteOnBoard(page, { text: lines.join('\n') })
+		expect(await drawnLines(page, pasted.id)).toEqual(lines)
+		await expect(drawn(page, pasted.id).locator('strong')).toHaveCount(0)
+	})
+
+	test('A text with no Markdown construct is pasted as typed', async ({ page }) => {
+		const pasted = await pasteOnBoard(page, { text: 'Prix: 2*3 et snake_case' })
+		expect(await drawnLines(page, pasted.id)).toEqual(['Prix: 2*3 et snake_case'])
+		await expect(drawn(page, pasted.id).locator('strong, em, s, u, a, li')).toHaveCount(0)
+	})
+})

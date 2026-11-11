@@ -2264,6 +2264,17 @@ test.describe('Pasting what this application did not copy', () => {
 		expect(added.map((s) => s.kind)).toEqual(['image'])
 	})
 
+	test('The markers of the format are not counted', async ({ page }) => {
+		await hover(page, P)
+		const before = await readShapes(page)
+		const letters = 'a'.repeat(10_000)
+		await pasteData(page, { text: `**${letters}**` })
+		const [pasted] = await texts(page, before)
+		expect(pasted?.text).toBe(`**${letters}**`)
+		await expect(page.getByTestId(`text-${pasted?.id}`).locator('strong')).toHaveCount(1)
+		expect(await fileAlert(page)).toBeNull()
+	})
+
 	test('A long formatted HTML is cut with a message', async ({ page }) => {
 		await hover(page, P)
 		const before = await readShapes(page)
