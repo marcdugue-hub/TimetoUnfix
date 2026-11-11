@@ -440,3 +440,83 @@ fn a_frame_is_never_a_parent() {
     drag(&mut e, (500.0, 410.0), (700.0, 510.0));
     assert_eq!(get(&e, "T").parent, None);
 }
+
+// ------------------------------- A frame keeps the ratio of the document when it is resized
+
+/// The frame "F" of `intro()`, selected by its border.
+fn selected_intro() -> Editor {
+    let mut e = editor(vec![intro()]);
+    guides_off(&mut e);
+    click(&mut e, 103.0, 400.0);
+    assert_eq!(sel(&e), vec!["F"]);
+    e
+}
+
+/// A frame keeps the ratio of the document when it is resized › A selected frame shows four corner
+/// handles: a press on each corner starts a resize.
+#[test]
+fn a_selected_frame_shows_four_corner_handles() {
+    for corner in [
+        (100.0, 100.0),
+        (1380.0, 100.0),
+        (1380.0, 820.0),
+        (100.0, 820.0),
+    ] {
+        let mut e = selected_intro();
+        assert!(now(&mut e).handles);
+        let before = bx(get(&e, "F"));
+        // Outwards, off the diagonal: the ratio of the document is kept all the same.
+        let to = (
+            corner.0 + if corner.0 > 500.0 { 160.0 } else { -160.0 },
+            corner.1 + if corner.1 > 500.0 { 10.0 } else { -10.0 },
+        );
+        drag(&mut e, corner, to);
+        let after = bx(get(&e, "F"));
+        assert!(after.2 > before.2, "{corner:?}: {after:?}");
+        assert!(
+            (after.2 / after.3 - 16.0 / 9.0).abs() < 1e-9,
+            "{corner:?}: {after:?}"
+        );
+    }
+}
+
+/// A frame keeps the ratio of the document when it is resized › Dragging a corner keeps the ratio.
+#[test]
+fn dragging_a_corner_keeps_the_ratio() {
+    let mut e = selected_intro();
+    drag(&mut e, (1380.0, 820.0), (1700.0, 1000.0));
+    close(bx(get(&e, "F")), (100.0, 100.0, 1600.0, 900.0));
+    // A pointer off the diagonal still gives the ratio.
+    let mut e = selected_intro();
+    drag(&mut e, (1380.0, 820.0), (1700.0, 830.0));
+    let f = get(&e, "F");
+    assert!((f.w / f.h - 16.0 / 9.0).abs() < 1e-9, "{:?}", bx(f));
+}
+
+/// A frame keeps the ratio of the document when it is resized › Dragging a corner inwards keeps the
+/// ratio.
+#[test]
+fn dragging_a_corner_inwards_keeps_the_ratio() {
+    let mut e = selected_intro();
+    drag(&mut e, (1380.0, 820.0), (740.0, 460.0));
+    close(bx(get(&e, "F")), (100.0, 100.0, 640.0, 360.0));
+}
+
+/// A frame keeps the ratio of the document when it is resized › The minimum size of a frame.
+#[test]
+fn the_minimum_size_of_a_frame() {
+    let mut e = editor_4_3(vec![frame("F", 100.0, 100.0, 960.0, 720.0, "Intro")]);
+    guides_off(&mut e);
+    click(&mut e, 103.0, 400.0);
+    drag(&mut e, (1060.0, 820.0), (110.0, 110.0));
+    close(bx(get(&e, "F")), (100.0, 100.0, 160.0, 120.0));
+}
+
+/// Eight handles on a selected resizable shape › A frame shows its four corners only (spec
+/// `shape-resize`): a press in the middle of an edge starts no resize, it moves the frame.
+#[test]
+fn a_press_on_the_middle_of_an_edge_moves_the_frame() {
+    let mut e = selected_intro();
+    drag(&mut e, (1380.0, 460.0), (1480.0, 460.0));
+    close(bx(get(&e, "F")), (200.0, 100.0, 1280.0, 720.0));
+}

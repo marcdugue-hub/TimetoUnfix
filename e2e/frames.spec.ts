@@ -369,3 +369,45 @@ test.describe('Moving a frame moves nothing else', () => {
 		expect(text?.parent).toBeUndefined()
 	})
 })
+
+test.describe('A frame keeps the ratio of the document when it is resized', () => {
+	/** A frame of 1280 by 720 at (0, 0), selected by its border, the whole frame on the screen. */
+	async function selected(page: Page, ratio: '16:9' | '4:3' = '16:9'): Promise<void> {
+		const w = ratio === '16:9' ? 1280 : 960
+		await seed(page, {
+			shapes: [frame({ id: 'F', x: 0, y: 0, w, h: 720, name: 'Intro' })],
+			settings: { nonOverlap: true, guides: false, frameRatio: ratio },
+		})
+		// The frame does not fit the window at 100 %: the scenarios run at 50 %, the pointer moving
+		// by the same document distances.
+		await setCamera(page, { x: -200, y: -100, zoom: 0.5 })
+		await click(page, { x: 3, y: 300 })
+		expect(await selectedIds(page)).toEqual(['F'])
+	}
+
+	test('A selected frame shows four corner handles', async ({ page }) => {
+		await selected(page)
+		for (const name of ['tl', 'tr', 'br', 'bl'])
+			await expect(page.getByTestId(`handle-${name}`), name).toHaveCount(1)
+		for (const name of ['t', 'r', 'b', 'l'])
+			await expect(page.getByTestId(`handle-${name}`), name).toHaveCount(0)
+	})
+
+	test('Dragging a corner keeps the ratio', async ({ page }) => {
+		await selected(page)
+		await drag(page, { x: 1280, y: 720 }, { x: 1600, y: 900 })
+		expect((await frames(page))[0]).toMatchObject({ x: 0, y: 0, w: 1600, h: 900 })
+	})
+
+	test('Dragging a corner inwards keeps the ratio', async ({ page }) => {
+		await selected(page)
+		await drag(page, { x: 1280, y: 720 }, { x: 640, y: 360 })
+		expect((await frames(page))[0]).toMatchObject({ x: 0, y: 0, w: 640, h: 360 })
+	})
+
+	test('The minimum size of a frame', async ({ page }) => {
+		await selected(page, '4:3')
+		await drag(page, { x: 960, y: 720 }, { x: 10, y: 10 })
+		expect((await frames(page))[0]).toMatchObject({ x: 0, y: 0, w: 160, h: 120 })
+	})
+})

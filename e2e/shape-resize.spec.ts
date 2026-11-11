@@ -13,6 +13,7 @@ import {
 	drawFrom,
 	editingId,
 	fontSizeOf,
+	frame,
 	freeText,
 	handleBox,
 	letterBox,
@@ -85,6 +86,23 @@ test.beforeEach(async ({ page }) => {
 })
 
 test.describe('Eight handles on a selected resizable shape', () => {
+	test('A frame shows its four corners only', async ({ page }) => {
+		await seed(page, { shapes: [frame({ id: 'F', x: 0, y: 0, w: 640, h: 360, name: 'Intro' })] })
+		await setCamera(page, { x: -200, y: -50, zoom: 1 })
+		await click(page, { x: 2, y: 200 })
+		expect(await selectedIds(page)).toEqual(['F'])
+		await expect(handles(page)).toHaveCount(4)
+		for (const name of ['tl', 'tr', 'br', 'bl']) {
+			const box = await handleBox(page, name)
+			expect(box?.width, name).toBeCloseTo(8, 0)
+		}
+		for (const name of ['t', 'r', 'b', 'l'])
+			await expect(page.getByTestId(`handle-${name}`)).toHaveCount(0)
+		// A press in the middle of an edge starts no resize: it moves the frame.
+		await drag(page, { x: 640, y: 180 }, { x: 740, y: 180 })
+		expect(await readShape(page, 'F')).toMatchObject({ x: 100, y: 0, w: 640, h: 360 })
+	})
+
 	test('A selected post-it shows eight handles', async ({ page }) => {
 		await selectPostIt(page)
 		await expect(handles(page)).toHaveCount(8)
