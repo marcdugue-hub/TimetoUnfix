@@ -22,6 +22,7 @@ import {
 	release,
 	seed,
 	selectedIds,
+	setCamera,
 	textBoxOf,
 	toScreen,
 	undo,
@@ -745,5 +746,140 @@ test.describe('Editing and sliding the label of a connector are one undo step ea
 		const hole = await holeOf(page)
 		expect(hole).not.toBeNull()
 		if (hole) expectSameRect(hole, grown(field, 4))
+	})
+})
+
+/** Opens the empty label of `k` with a double click on its line and types `text`. */
+async function typeLabel(page: Page, text: string): Promise<void> {
+	await seed(page, joined())
+	await dblclick(page, { x: 290, y: 150 })
+	expect(await editingId(page)).toBe('k')
+	await page.keyboard.type(text)
+}
+
+const toolbar = (page: Page) => page.getByTestId('text-toolbar')
+
+test.describe('The label of a connector has a short formatting toolbar', () => {
+	test('The label toolbar holds the short set of controls', async ({ page }) => {
+		await seed(page, joined())
+		await dblclick(page, { x: 290, y: 150 })
+		await expect(toolbar(page)).toBeVisible()
+		const ids = await toolbar(page)
+			.locator('button[data-testid]')
+			.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')))
+		expect(ids).toEqual([
+			'text-color',
+			'toolbar-bold',
+			'toolbar-italic',
+			'toolbar-underline',
+			'toolbar-left',
+			'toolbar-center',
+			'toolbar-right',
+		])
+		for (const id of [
+			'text-font',
+			'toolbar-h1',
+			'toolbar-h2',
+			'toolbar-h3',
+			'toolbar-bullet',
+			'toolbar-link',
+			'text-valign',
+		])
+			await expect(page.getByTestId(id), id).toHaveCount(0)
+	})
+
+	test('The bold button formats the label', async ({ page }) => {
+		await typeLabel(page, 'Yes')
+		await page.keyboard.press('ControlOrMeta+a')
+		await page.getByTestId('toolbar-bold').click()
+		await page.keyboard.press('Escape')
+		expect((await readShape(page, 'k')).text).toBe('::center:: **Yes**')
+		await expect(page.getByTestId('text-k').locator('strong, b')).toHaveText('Yes')
+	})
+
+	test('The italic and underline shortcuts work in the label', async ({ page }) => {
+		await typeLabel(page, 'Yes')
+		await page.keyboard.press('ControlOrMeta+a')
+		await page.keyboard.press('ControlOrMeta+i')
+		await page.keyboard.press('ControlOrMeta+u')
+		await page.keyboard.press('Escape')
+		expect((await readShape(page, 'k')).text).toBe('::center:: ++*Yes*++')
+	})
+
+	test('The alignment buttons align the paragraphs of the label', async ({ page }) => {
+		await typeLabel(page, 'Yes')
+		await page.keyboard.press('Enter')
+		await page.keyboard.type('No')
+		await page.keyboard.press('ControlOrMeta+a')
+		await page.getByTestId('toolbar-left').click()
+		await page.keyboard.press('Escape')
+		expect((await readShape(page, 'k')).text).toBe('Yes\nNo')
+		const aligns = await page
+			.getByTestId('text-k')
+			.locator('p')
+			.evaluateAll((ps) => ps.map((p) => getComputedStyle(p).textAlign))
+		expect(aligns).toHaveLength(2)
+		for (const a of aligns) expect(['left', 'start']).toContain(a)
+	})
+
+	test('A text color is given to the label', async ({ page }) => {
+		await typeLabel(page, 'Yes')
+		await page.getByTestId('text-color').click()
+		await page.getByTestId('color-bf3a39').click()
+		await expect(page.getByTestId('text-editor-input')).toHaveAttribute(
+			'data-text-color',
+			'#bf3a39',
+		)
+		expect(await editingId(page)).toBe('k')
+		await page.keyboard.press('Escape')
+		const k = await readShape(page, 'k')
+		expect(k.textColor).toBe('#bf3a39')
+		expect(k.stroke).toBeUndefined()
+		await expect(page.locator('[data-shape-id="k"] [data-part="line"]')).toHaveAttribute(
+			'stroke',
+			'#000000',
+		)
+	})
+
+	test('Automatic gives the label its default color', async ({ page }) => {
+		const doc = joined('::center:: Yes')
+		const k = doc.shapes.find((x) => x.id === 'k')
+		if (k) k.textColor = '#bf3a39'
+		await seed(page, doc)
+		await openLabel(page)
+		await page.getByTestId('text-color').click()
+		await page.getByTestId('color-automatic').click()
+		await expect(page.getByTestId('text-editor-input')).toHaveAttribute(
+			'data-text-color',
+			'#000000',
+		)
+		await page.keyboard.press('Escape')
+		await expect(page.getByTestId('text-k')).toHaveAttribute('data-text-color', '#000000')
+		expect((await readShape(page, 'k')).textColor).toBeUndefined()
+	})
+
+	test('The label toolbar is anchored to the label', async ({ page }) => {
+		const sizes: { w: number; h: number }[] = []
+		for (const zoom of [1, 2]) {
+			await seed(page, joined('::center:: Yes'))
+			await setCamera(page, { x: 0, y: 0, zoom })
+			await openLabel(page)
+			await expect(toolbar(page)).toBeVisible()
+			const bar = await toolbar(page).boundingBox()
+			const field = await editorBox(page)
+			const top = await toScreen(page, { x: field.x, y: field.y })
+			const middle = await toScreen(page, centre(field))
+			const board = await page.getByTestId('board').boundingBox()
+			if (!bar || !board) throw new Error('no toolbar')
+			// Above the field, centred on it, inside the board.
+			expect(bar.y + bar.height, `zoom ${zoom}`).toBeLessThanOrEqual(top.y)
+			expect(top.y - (bar.y + bar.height), `zoom ${zoom}`).toBeLessThan(40)
+			expect(Math.abs(bar.x + bar.width / 2 - middle.x), `zoom ${zoom}`).toBeLessThan(2)
+			expect(bar.y).toBeGreaterThanOrEqual(board.y)
+			sizes.push({ w: bar.width, h: bar.height })
+			await page.keyboard.press('Escape')
+		}
+		expect(Math.abs((sizes[0]?.w ?? 0) - (sizes[1]?.w ?? -1))).toBeLessThan(1)
+		expect(Math.abs((sizes[0]?.h ?? 0) - (sizes[1]?.h ?? -1))).toBeLessThan(1)
 	})
 })
