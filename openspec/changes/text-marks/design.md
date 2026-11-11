@@ -97,6 +97,8 @@ No `HostAdapter`, IPC, preload or menu change. The only host function involved, 
 - Strikethrough is not added to the short toolbar of a connector label (D7).
 - The link tooltip is in the editor only (D5).
 - Decision record number: `0078-text-marks`.
+- Found at apply: the PNG path needs no drawn rectangle for the lines (D6): Chromium draws the SVG `text-decoration` of a run across its positioned spaces, as the PNG scenario checks; the run takes the lines of every ancestor of its text node.
+- Found at apply: the link tooltip is a `title` attribute of the editor's `Link` mark, rendered from `href` and never parsed (D5).
 - Found at apply: the strikethrough is continued like the other marks (inclusive), and a link is not (`inclusive: false` since `rich-post-it`). A character typed right after a struck link text is therefore struck and outside the link. The scenario "The text of a link keeps its marks" expected `…(https://unfix.com)!`; it is corrected to `…(https://unfix.com)~~!~~` rather than making the strikethrough non-inclusive, which would stop the button with a collapsed caret from striking more than one typed character.
 
 ## Risks / Trade-offs
