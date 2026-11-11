@@ -120,6 +120,17 @@ No `HostAdapter` function, IPC channel, preload function or menu item changes. T
 - **Editor cut.** No cut and no alert in an open text, as built.
 - **Scenario names.** OpenSpec refuses a MODIFIED requirement that drops a scenario name. "HTML is read as its plain text" keeps its name and now covers a copy of code read from its plain text; "HTML without plain text pastes nothing" keeps its name and now covers an HTML that gives no text; "Format characters are pasted as typed" keeps its name with characters that are not Markdown constructs. Their tests in `e2e/clipboard.spec.ts` are edited with the same intention, the reason in the commit message.
 
+### D12. Choices made during apply
+
+- **Code copy on blocks only.** A `white-space: pre` or `pre-wrap` style makes a copy of code only on a block element (`div`, `p`, …). Google Docs writes `white-space: pre-wrap` on every span of a copy; read on spans, every Google Docs copy would have been taken for code and lost its formatting. Inside such a span the white space is still kept as written.
+- **Source of a paste.** `pastedStructure` answers `{ text, html }`, `html` saying whether the structure came from the HTML, so that the board sends a structure from HTML to `pasted_rich` and a plain text, raw, to `pasted_plain` (D5).
+- **Text decoration.** A `text-decoration` style on an element decides over that element's own tag (`<u style="text-decoration:none">` is not underlined) but never takes away a decoration inherited from an ancestor, as CSS draws it.
+- **Line breaks.** A `br` with no paragraph being made gives an empty paragraph (so Google Docs' `<br>` between two paragraphs, and `<p><br></p>`, keep their empty line); a `br` at the end of a paragraph only ends it.
+- **Word numbered items.** A Word list paragraph that does not start with a bullet glyph keeps its text, its non-breaking spaces turned to spaces (`1.  Premier`).
+- **Redo of a board paste.** The scenario "A formatted paste is one undo step" said the redone free Text is selected; `undo-redo` says undo and redo select nothing. The scenario was corrected to follow `undo-redo`.
+- **Removed `plain_text`.** Its glue test moved to `pasted_plain` with the same intention, with a sample line that is not a Markdown construct (`a # Deux`).
+- **Desktop smoke.** Electron 45's main-process clipboard writes `ClipboardItem`s; the smoke writes one item holding `text/html` and `text/plain`.
+
 ## Risks / Trade-offs
 
 - [A sample written from documentation differs from what an application really puts on the clipboard] → the converter reads only semantic tags and five style properties, which every source uses; the samples are files that can be replaced by captured ones without touching the tests' expectations.
