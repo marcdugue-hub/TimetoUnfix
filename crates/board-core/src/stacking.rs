@@ -163,14 +163,17 @@ pub fn available(doc: &Document, selection: &[ShapeId]) -> StackCommands {
 /// each zone in the order of the file; with `legacy`, a file written before the free stack, the
 /// free elements stable-sorted by the rank their kind had before.
 pub fn normalise(doc: &mut Document, legacy: bool) {
-    let (unfix, mut free): (Vec<Shape>, Vec<Shape>) = std::mem::take(&mut doc.shapes)
+    // The frames first, behind every other shape, whatever the file lists (frames, design D9).
+    let (frames, rest): (Vec<Shape>, Vec<Shape>) = std::mem::take(&mut doc.shapes)
         .into_iter()
-        .partition(|s| !is_free(s));
+        .partition(|s| board_model::definition(&s.kind).is_some_and(|d| d.frame.is_some()));
+    let (unfix, mut free): (Vec<Shape>, Vec<Shape>) = rest.into_iter().partition(|s| !is_free(s));
     if legacy {
         // `sort_by_key` is stable: each kind keeps the relative order of the file.
         free.sort_by_key(|s| board_model::definition(&s.kind).map_or(0, |d| d.legacy_layer));
     }
-    doc.shapes = unfix;
+    doc.shapes = frames;
+    doc.shapes.extend(unfix);
     doc.shapes.extend(free);
 }
 
