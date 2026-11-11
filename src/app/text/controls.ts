@@ -3,6 +3,7 @@ export type FormattingControl =
 	| 'bold'
 	| 'italic'
 	| 'underline'
+	| 'strike'
 	| 'h1'
 	| 'h2'
 	| 'h3'

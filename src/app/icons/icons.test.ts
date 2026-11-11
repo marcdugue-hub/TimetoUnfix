@@ -191,4 +191,16 @@ describe('The keys', () => {
 		})
 		expect(new Set(drawings).size).toBe(3)
 	})
+
+	it('declares the pictogram of the strikethrough, with its set and its license', () => {
+		// Change `text-marks`, design D7: Lucide strikethrough.
+		const key = 'ui-text-strike'
+		expect(UI_ICON_KEYS as readonly string[]).toContain(key)
+		expect(existsSync(join(PICTOS, `${key}.svg`)), `${key}.svg`).toBe(true)
+		const row = readmeRows().find((r) => r.file === `${key}.svg`)
+		expect(row, `a row for ${key}.svg in assets/pictos/README.md`).toBeDefined()
+		expect(row?.upstream).toContain('strikethrough')
+		expect(row?.set).toContain('Lucide')
+		expect(row?.license).toBe('ISC')
+	})
 })
