@@ -2120,17 +2120,20 @@ test.describe('Pasting what this application did not copy', () => {
 	test('Format characters are pasted as typed', async ({ page }) => {
 		await hover(page, P)
 		const before = await readShapes(page)
-		await pasteData(page, { text: '# Titre\n- point\n**gras**' })
+		// None of these lines is a construct of Markdown (paste-markdown): they stay as typed.
+		const lines = ['a # b', '2 * 3 = 6', '-tiret', '++plus++', '::center:: x']
+		await pasteData(page, { text: lines.join('\n') })
 		const [pasted] = await texts(page, before)
 		// Written after a backslash in the document, drawn as the characters they are.
-		expect(pasted?.text).toBe('\\# Titre\n\\- point\n\\*\\*gras\\*\\*')
+		expect(pasted?.text).toBe('a # b\n2 \\* 3 = 6\n\\-tiret\n\\+\\+plus\\+\\+\n\\::center:: x')
 		const drawn = page.getByTestId(`text-${pasted?.id}`)
-		expect(await drawn.locator('p').evaluateAll((ps) => ps.map((p) => p.textContent))).toEqual([
-			'# Titre',
-			'- point',
-			'**gras**',
-		])
-		expect(await drawn.locator('h1, h2, h3, li, strong, em, u, a').count()).toBe(0)
+		expect(await drawn.locator('p').evaluateAll((ps) => ps.map((p) => p.textContent))).toEqual(
+			lines,
+		)
+		expect(await drawn.locator('h1, h2, h3, li, strong, em, u, s, a').count()).toBe(0)
+		expect(
+			await drawn.locator('p').evaluateAll((ps) => ps.map((p) => getComputedStyle(p).textAlign)),
+		).toEqual(['left', 'left', 'left', 'left', 'left'])
 	})
 
 	test('A pasted text replaces the selection', async ({ page }) => {
@@ -2196,20 +2199,27 @@ test.describe('Pasting what this application did not copy', () => {
 	test('HTML is read as its plain text', async ({ page }) => {
 		await hover(page, P)
 		const before = await readShapes(page)
+		// A copy of code (paste-markdown): a code editor's HTML is read from its plain text.
 		await pasteData(page, {
-			text: 'Bonjour le lien',
-			html: '<b>Bonjour</b> <a href="https://example.com">le lien</a>',
+			text: 'const a = 2 * 3;',
+			html: '<div style="color: #cccccc;font-family: Menlo, monospace;font-size: 30px;white-space: pre;"><div><span style="color: #569cd6;">const</span><span style="color: #9cdcfe;"> a = </span><span style="color: #b5cea8;font-weight: bold;">2 * 3</span><span>;</span></div></div>',
 		})
 		const [pasted] = await texts(page, before)
-		expect(pasted?.text).toBe('Bonjour le lien')
+		expect(pasted?.text).toBe('const a = 2 \\* 3;')
 		const drawn = page.getByTestId(`text-${pasted?.id}`)
-		expect(await drawn.locator('strong, a').count()).toBe(0)
+		expect(await drawn.locator('p').evaluateAll((ps) => ps.map((p) => p.textContent))).toEqual([
+			'const a = 2 * 3;',
+		])
+		expect(await drawn.locator('strong, em, u, s, a').count()).toBe(0)
+		expect(pasted?.textColor).toBeUndefined()
+		expect(pasted?.font).toBeUndefined()
 	})
 
 	test('HTML without plain text pastes nothing', async ({ page }) => {
 		await click(page, ON_F1)
 		const before = await readDocument(page)
-		await pasteData(page, { html: '<b>Bonjour</b>' })
+		// An HTML that gives no text (paste-markdown): an HTML with a text now pastes it.
+		await pasteData(page, { html: '<img src="https://unfix.com/a.png">' })
 		expect(await readDocument(page)).toEqual(before)
 		expect(await selectedIds(page)).toEqual(['f1'])
 		expect(await readHistory(page)).toEqual({ undo: 0, redo: 0 })
@@ -2231,7 +2241,7 @@ test.describe('Pasting what this application did not copy', () => {
 		const text = (await copiedText(page)) ?? ''
 		const before = await readShapes(page)
 		await hover(page, P)
-		await pasteData(page, { text, files: [png200x100()] })
+		await pasteData(page, { text, html: '<b>Plan</b>', files: [png200x100()] })
 		const added = await addedSince(page, before)
 		expect(added.map((s) => s.kind)).toEqual(['crewBar'])
 	})
