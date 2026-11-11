@@ -14,7 +14,9 @@ export async function installHostCommands(page: Page): Promise<void> {
 		const w = window as unknown as {
 			ttufx?: unknown
 			__deliverCommand?: (payload: unknown) => void
+			__externalOpened?: string[]
 		}
+		w.__externalOpened = []
 		w.ttufx = Object.freeze({
 			openFile: async () => null,
 			openImages: async () => null,
@@ -23,7 +25,10 @@ export async function installHostCommands(page: Page): Promise<void> {
 			openInNewWindow: async () => 'blocked',
 			newWindow: async () => 'blocked',
 			initialFile: async () => null,
-			openExternal: noop,
+			// A spy: what the page asked the host to open outside it (`externalOpened`).
+			openExternal: (url: string) => {
+				w.__externalOpened?.push(url)
+			},
 			setDocumentTitle: noop,
 			setDocumentModified: noop,
 			setDocumentLanguage: noop,
@@ -61,4 +66,11 @@ export async function sendStepPageCommand(
 	direction: 'previous' | 'next',
 ): Promise<void> {
 	await sendHostPayload(page, { name: 'stepPage', direction })
+}
+
+/** The addresses the page asked the host of `installHostCommands` to open outside it, in order. */
+export async function externalOpened(page: Page): Promise<string[]> {
+	return page.evaluate(
+		() => (window as unknown as { __externalOpened?: string[] }).__externalOpened ?? [],
+	)
 }

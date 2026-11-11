@@ -11,8 +11,10 @@ import {
 	editorFontSize,
 	editorSelection,
 	editorText,
+	externalOpened,
 	fontSizeOf,
 	freeText,
+	installHostCommands,
 	lineStarts,
 	modifier,
 	openEditor,
@@ -400,5 +402,125 @@ test.describe('Strikethrough', () => {
 		await expect(toolbar(page)).toBeVisible()
 		expect(await struckWords(page, '[data-testid="text-editor-input"]')).toEqual(['Yes'])
 		await expect(strikeButton(page)).toHaveCount(0)
+	})
+})
+
+// ---------------------------------------------------------------- Links
+
+/** The computed look of the elements holding each word of the text in `selector`. */
+async function looks(
+	page: Page,
+	selector: string,
+): Promise<
+	Record<
+		string,
+		{ color: string; underline: boolean; struck: boolean; bold: boolean; href: string | null }
+	>
+> {
+	return page.evaluate((sel) => {
+		const root = document.querySelector(sel)
+		const out: Record<
+			string,
+			{ color: string; underline: boolean; struck: boolean; bold: boolean; href: string | null }
+		> = {}
+		if (!root) return out
+		const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+		for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+			const el = node.parentElement
+			if (!el) continue
+			let underline = false
+			let struck = false
+			for (let e: Element | null = el; e && e !== root.parentElement; e = e.parentElement) {
+				const line = getComputedStyle(e).textDecorationLine
+				if (line.includes('underline')) underline = true
+				if (line.includes('line-through')) struck = true
+			}
+			for (const word of (node.textContent ?? '').split(/\s+/).filter((w) => w !== '')) {
+				out[word] = {
+					color: getComputedStyle(el).color,
+					underline,
+					struck,
+					bold: Number(getComputedStyle(el).fontWeight) >= 600,
+					href: el.closest('a')?.getAttribute('href') ?? null,
+				}
+			}
+		}
+		return out
+	}, selector)
+}
+
+const BLUE_STRONG = 'rgb(4, 112, 165)'
+
+test.describe('Links', () => {
+	test('Only http, https and mailto links are kept', async ({ page }) => {
+		await openWith(
+			page,
+			'[a](http://unfix.com) [b](mailto:team@unfix.com) [c](ftp://unfix.com) [d](file:///etc/hosts) [e](data:text/html,x)',
+		)
+		await page.keyboard.press('End')
+		await page.keyboard.type('!')
+		expect(await leave(page)).toBe('[a](http://unfix.com) [b](mailto:team@unfix.com) c d e!')
+		const look = await looks(page, '[data-testid="text-P"]')
+		expect(look.a?.href).toBe('http://unfix.com')
+		expect(look.b?.href).toBe('mailto:team@unfix.com')
+		expect(look['e!']?.href).toBeNull()
+		await expect(drawn(page).locator('a')).toHaveCount(2)
+	})
+
+	test('The text of a link keeps its marks', async ({ page }) => {
+		await openWith(page, '[**un** ~~deux~~](https://unfix.com)')
+		const want = {
+			un: {
+				color: BLUE_STRONG,
+				underline: true,
+				struck: false,
+				bold: true,
+				href: 'https://unfix.com',
+			},
+			deux: {
+				color: BLUE_STRONG,
+				underline: true,
+				struck: true,
+				bold: false,
+				href: 'https://unfix.com',
+			},
+		}
+		expect(await looks(page, '[data-testid="text-editor-input"]')).toEqual(want)
+		await page.keyboard.press('End')
+		await page.keyboard.type('!')
+		expect(await leave(page)).toBe('[**un** ~~deux~~](https://unfix.com)!')
+		const board = await looks(page, '[data-testid="text-P"]')
+		expect({ un: board.un, deux: board['deux'] }).toEqual(want)
+	})
+
+	test('The address of a link is shown on hover in the editor', async ({ page }) => {
+		await openWith(page, '[unFIX](https://unfix.com)')
+		const link = editor(page).locator('a')
+		await link.hover()
+		await expect(link).toHaveAttribute('title', 'https://unfix.com')
+	})
+
+	test('A click on a link in the editor follows nothing', async ({ page }) => {
+		await installHostCommands(page)
+		await openEditor(page)
+		await openWith(page, '[unFIX](https://unfix.com) fin')
+		const url = page.url()
+		const link = editor(page).locator('a')
+		const box = await link.boundingBox()
+		if (!box) throw new Error('no link in the editor')
+		await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+		// The caret is inside "unFIX" (positions 1 to 6 of the paragraph).
+		await expect
+			.poll(async () => {
+				const s = await editorSelection(page)
+				return s !== null && s.from === s.to && s.from > 1 && s.from < 6
+			})
+			.toBe(true)
+		expect(await editingId(page)).toBe('P')
+		await page.waitForTimeout(300)
+		expect(await externalOpened(page)).toEqual([])
+		expect(page.url()).toBe(url)
+		expect(page.context().pages()).toHaveLength(1)
+		expect(await leave(page)).toBe('[unFIX](https://unfix.com) fin')
 	})
 })
