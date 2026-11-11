@@ -34,6 +34,7 @@ import {
 	exportSize,
 	fileOf,
 	formatOption,
+	frame,
 	freeText,
 	gridToggleOfExport,
 	installHostCommands,
@@ -65,16 +66,20 @@ import {
 	pressedTools,
 	propertiesAuthor,
 	propertiesDescription,
+	propertiesFrameRatio,
 	propertiesLanguage,
+	propertiesPresentation,
 	propertiesTitle,
 	readDocument,
 	readShape,
 	readTtufx,
 	saveFile,
 	scaleOption,
+	scopeOption,
 	seed,
 	selectedIds,
 	sendLanguageCommand,
+	setCamera,
 	setExportChoices,
 	setProperties,
 	thumb,
@@ -2684,5 +2689,75 @@ test.describe('The connector style bar is named in both languages', () => {
 				await page.keyboard.press('Escape')
 			}
 		})
+	})
+})
+
+test.describe('The frames and the export scope are named in both languages', () => {
+	test('The Frame tile is named in both languages', async ({ page }) => {
+		await openEditor(page)
+		const tile = page.getByTestId('palette-frame')
+		await expect(tile).toHaveAttribute('aria-label', 'Frame')
+		await chooseLanguage(page, 'fr')
+		await expect(tile).toHaveAttribute('aria-label', 'Cadre')
+		await tile.hover()
+		await expect(page.getByRole('tooltip')).toHaveText('Cadre')
+	})
+
+	test('The Export frame button is named in both languages', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, {
+			shapes: [frame({ id: 'F', x: 0, y: 0, name: 'Intro' }), postIt('P', 300, 300)],
+		})
+		await setCamera(page, { x: -200, y: -50, zoom: 1 })
+		await click(page, { x: 2, y: 200 })
+		await expect(page.getByTestId('frame-export')).toHaveAccessibleName('Export frame')
+		await chooseLanguage(page, 'fr')
+		await click(page, { x: 2, y: 200 })
+		await expect(page.getByTestId('frame-export')).toHaveAccessibleName('Exporter le cadre')
+	})
+
+	test('The Presentation section is named in both languages', async ({ page }) => {
+		await openEditorInFrench(page)
+		await openProperties(page)
+		await expect(propertiesPresentation(page).getByRole('heading')).toHaveText('Présentation')
+		await expect(propertiesFrameRatio(page)).toHaveAccessibleName('Format des cadres')
+		const options = await propertiesFrameRatio(page)
+			.locator('option')
+			.evaluateAll((nodes) => nodes.map((n) => n.textContent))
+		expect(options).toEqual(['16:9', '4:3'])
+	})
+
+	test('The scope is named in both languages', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, { shapes: [postIt('P', 300, 300)] })
+		const names = async () =>
+			Promise.all(
+				(['page', 'selection', 'frame'] as const).map(async (scope) =>
+					(await scopeOption(page, scope).locator('xpath=..').innerText()).trim(),
+				),
+			)
+		await openExport(page)
+		await expect(page.getByTestId('export-scope').locator('legend')).toHaveText('Scope')
+		expect(await names()).toEqual(['Whole drawing', 'Selection', 'Frame'])
+		await exportCancel(page).click()
+		// A modal dialog owns the window in the web build: the language is switched between two
+		// openings of the dialog.
+		await chooseLanguage(page, 'fr')
+		await openExport(page)
+		await expect(page.getByTestId('export-scope').locator('legend')).toHaveText('Étendue')
+		expect(await names()).toEqual(['Tout le dessin', 'Sélection', 'Cadre'])
+	})
+
+	test('The frame keys exist in both dictionaries', async () => {
+		const keys = (Object.keys(dictionaries.en) as Key[]).filter((k) =>
+			/^(frame\.|kind\.frame$|properties\.(presentation|frameRatio)$|export\.(scope|frameChoice))/.test(
+				k,
+			),
+		)
+		expect(keys.length).toBeGreaterThanOrEqual(12)
+		for (const key of keys) {
+			expect(dictionaries.fr[key], key).toBeTruthy()
+			expect(dictionaries.en[key], key).toBeTruthy()
+		}
 	})
 })

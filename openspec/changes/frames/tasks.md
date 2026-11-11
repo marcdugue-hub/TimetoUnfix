@@ -89,8 +89,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 17. The words in both languages (i18n: "The frames and the export scope are named in both languages")
 
-- [ ] 17.1 Write the failing tests: `e2e/i18n.spec.ts` the five scenarios of `The frames and the export scope are named in both languages`, and a Vitest test in `src/i18n/` `The frames and the export scope are named in both languages › The frame keys exist in both dictionaries` (every key `frame.*`, `properties.presentation`, `properties.frameRatio`, `export.scope*`, non-empty in both). Run `npx playwright test e2e/i18n.spec.ts --project=chromium -g "frames and the export scope"` and `npx vitest run src/i18n`; expected failure: the French names are missing or fall back to a key (assertions); the keys added by groups 9, 11, 15 and 16 make some tests pass already (guards, list them).
-- [ ] 17.2 Implement the missing keys and texts of both dictionaries. Verify the commands of 17.1, `npm run test:unit`.
+- [x] 17.1 Write the failing tests: `e2e/i18n.spec.ts` the five scenarios of `The frames and the export scope are named in both languages`, and a Vitest test in `src/i18n/` `The frames and the export scope are named in both languages › The frame keys exist in both dictionaries` (every key `frame.*`, `properties.presentation`, `properties.frameRatio`, `export.scope*`, non-empty in both). Run `npx playwright test e2e/i18n.spec.ts --project=chromium -g "frames and the export scope"` and `npx vitest run src/i18n`; expected failure: the French names are missing or fall back to a key (assertions); the keys added by groups 9, 11, 15 and 16 make some tests pass already (guards, list them).
+- [x] 17.2 Implement the missing keys and texts of both dictionaries. Verify the commands of 17.1, `npm run test:unit`.
 
 ## 18. The recorded session (frames: "A session with frames replays without a browser")
 

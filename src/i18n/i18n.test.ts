@@ -947,3 +947,28 @@ describe('The connector style bar is named in both languages', () => {
 		expect(read('fr', 'shapeStyle.dash')).toBe('Style de trait')
 	})
 })
+
+describe('The frames and the export scope are named in both languages', () => {
+	it('The frame keys exist in both dictionaries', () => {
+		const wanted: Key[] = [
+			'kind.frame',
+			'frame.defaultName',
+			'frame.nameField',
+			'frame.bar',
+			'frame.export',
+			'properties.presentation',
+			'properties.frameRatio',
+			'export.scope',
+			'export.scopePage',
+			'export.scopeSelection',
+			'export.scopeFrame',
+			'export.frameChoice',
+		] as Key[]
+		for (const language of ['en', 'fr'] as const) {
+			for (const key of wanted) {
+				expect((dictionaries[language][key] ?? '').trim(), `${language} ${key}`).not.toBe('')
+			}
+		}
+		expect(Object.keys(dictionaries.en).sort()).toEqual(Object.keys(dictionaries.fr).sort())
+	})
+})
