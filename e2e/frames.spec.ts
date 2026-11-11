@@ -1,10 +1,13 @@
 import { expect, type Page, test } from '@playwright/test'
+import type { Shape } from '../src/core-pkg/board'
 import {
 	armTool,
+	bar,
 	base,
 	click,
 	drag,
 	frame,
+	frameNameCenter,
 	framesOf,
 	moveTo,
 	openEditor,
@@ -15,7 +18,9 @@ import {
 	readHistory,
 	readShapes,
 	release,
+	rotationHandle,
 	seed,
+	selectAllShortcut,
 	selectedIds,
 	setCamera,
 } from './helpers'
@@ -223,5 +228,86 @@ test.describe('A new frame is named Frame N in the language of the document', ()
 		await armTool(page, 'frame')
 		await click(page, { x: 7000, y: 1000 })
 		expect((await frames(page)).map((f) => f.name)).toEqual(['Frame 2', 'Frame 3', 'Frame 1'])
+	})
+})
+
+test.describe('A frame is selected by its border and its name', () => {
+	/** A frame of 1280 by 720 at (0, 0) named "Intro", at the zoom 100 %. */
+	async function intro(page: Page, more: Shape[] = []): Promise<void> {
+		await seed(page, { shapes: [frame({ id: 'F', x: 0, y: 0, name: 'Intro' }), ...more] })
+		await at100(page)
+	}
+
+	test('A click on the border selects the frame', async ({ page }) => {
+		await intro(page)
+		await click(page, { x: 3, y: 300 })
+		expect(await selectedIds(page)).toEqual(['F'])
+	})
+
+	test('A click on the name selects the frame', async ({ page }) => {
+		await intro(page)
+		const at = await frameNameCenter(page, 'F')
+		await page.mouse.click(at.x, at.y)
+		expect(await selectedIds(page)).toEqual(['F'])
+	})
+
+	test('A click inside the frame selects what lies under it', async ({ page }) => {
+		await intro(page, [bar('C', undefined, 300, 300, 300, 44)])
+		await click(page, { x: 450, y: 322 })
+		expect(await selectedIds(page)).toEqual(['C'])
+	})
+
+	test('A click inside an empty frame clears the selection', async ({ page }) => {
+		await intro(page)
+		await click(page, { x: 3, y: 300 })
+		expect(await selectedIds(page)).toEqual(['F'])
+		await click(page, { x: 100, y: 300 })
+		expect(await selectedIds(page)).toEqual([])
+	})
+
+	test('A rectangle inside a frame does not select it', async ({ page }) => {
+		await intro(page, [postIt('P', 300, 200, 100, 100), postIt('Q', 500, 200, 100, 100)])
+		await drag(page, { x: 200, y: 100 }, { x: 700, y: 400 })
+		expect((await selectedIds(page)).sort()).toEqual(['P', 'Q'])
+		expect((await frames(page))[0]).toMatchObject({ x: 0, y: 0 })
+	})
+
+	test('A rectangle around the frame selects it', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				frame({ id: 'F', x: 0, y: 0, w: 640, h: 360, name: 'Intro' }),
+				postIt('P', 100, 100),
+			],
+		})
+		await at100(page)
+		await drag(page, { x: -100, y: -40 }, { x: 700, y: 400 })
+		expect((await selectedIds(page)).sort()).toEqual(['F', 'P'])
+	})
+
+	test('The hit band keeps its screen size', async ({ page }) => {
+		await seed(page, { shapes: [frame({ id: 'F', x: 0, y: 0, w: 640, h: 360, name: 'Intro' })] })
+		await setCamera(page, { x: -100, y: -50, zoom: 2 })
+		// 5 and then 10 screen pixels inside the top edge, that is 2.5 and 5 document units.
+		await click(page, { x: 200, y: 2.5 })
+		expect(await selectedIds(page)).toEqual(['F'])
+		await click(page, { x: 200, y: 5 })
+		expect(await selectedIds(page)).toEqual([])
+	})
+
+	test('Select all selects the frames', async ({ page }) => {
+		await intro(page, [bar('C', undefined, 300, 300, 300, 44)])
+		await selectAllShortcut(page)
+		expect((await selectedIds(page)).sort()).toEqual(['C', 'F'])
+	})
+})
+
+test.describe('A frame is a discreet marker drawn only while editing', () => {
+	test('A selected frame shows no rotation handle and no connection handle', async ({ page }) => {
+		await seed(page, { shapes: [frame({ id: 'F', x: 0, y: 0, name: 'Intro' })] })
+		await at100(page)
+		await click(page, { x: 3, y: 300 })
+		expect(await selectedIds(page)).toEqual(['F'])
+		expect(await rotationHandle(page)).toBeNull()
+		await expect(page.locator('[data-part="connection-handle"]')).toHaveCount(0)
 	})
 })

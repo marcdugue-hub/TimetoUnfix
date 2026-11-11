@@ -586,6 +586,7 @@ impl Editor {
                 | Input::PasteText { .. }
                 | Input::TextMeasured { .. }
                 | Input::TextExtent { .. }
+                | Input::NameExtent { .. }
         );
         match input {
             Input::PointerDown {
@@ -722,6 +723,8 @@ impl Editor {
                 height,
                 ..
             } => self.text_extent(&id, &text, width, height),
+            // Stub (frames, task 6.1): the measure of the name of a frame is accepted and ignored.
+            Input::NameExtent { .. } => {}
             Input::Compose {
                 command, text_mins, ..
             } => self.compose(command, &text_mins),

@@ -102,3 +102,12 @@ export async function readFrames(page: Page): Promise<FrameReadout[]> {
 export function framesOf(shapes: readonly Shape[]): Shape[] {
 	return shapes.filter((s) => s.kind === 'frame')
 }
+
+/** The middle of the drawn name of a frame, in client coordinates (for the Playwright mouse). */
+export async function frameNameCenter(page: Page, id: string): Promise<{ x: number; y: number }> {
+	const box = await page
+		.locator(`[data-part="frame"][data-shape="${id}"] [data-part="frame-name"]`)
+		.boundingBox()
+	if (!box) throw new Error(`no name drawn for ${id}`)
+	return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+}

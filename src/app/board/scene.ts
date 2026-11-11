@@ -276,6 +276,8 @@ export class Scene {
 	private readonly frameData = new Map<string, Shape>()
 	private frameOrder: string[] = []
 	private frameSignature = ''
+	/** The name of each frame as last measured for the core (`NameExtent`, design D4). */
+	private readonly measuredNames = new Map<string, string>()
 	private readonly outlines = new Map<string, Outlined>()
 	private cameraSignature = ''
 	private handlesSignature = ''
@@ -1546,6 +1548,34 @@ export class Scene {
 		this.gridDot.setAttribute('cy', String(half))
 		this.gridDot.setAttribute('r', String(GRID_DOT_RADIUS))
 		this.gridDot.setAttribute('fill', GRID_DOT_COLOR)
+	}
+
+	/**
+	 * The drawn names of the frames that the core has not had measured yet, in screen pixels (spec
+	 * `frames`, design D4): the page sends each one as a `NameExtent`. A name is measured again only
+	 * when it changes, since its size does not follow the zoom.
+	 */
+	frameNameExtents(): { id: string; name: string; width: number; height: number }[] {
+		const out: { id: string; name: string; width: number; height: number }[] = []
+		for (const id of this.measuredNames.keys())
+			if (!this.frameData.has(id)) this.measuredNames.delete(id)
+		for (const node of this.frameLayer.querySelectorAll<SVGTextElement>(
+			'[data-part="frame-name"]',
+		)) {
+			const id = node.parentElement?.getAttribute('data-shape') ?? ''
+			const name = node.textContent ?? ''
+			if (!id || this.measuredNames.get(id) === name) continue
+			let box: { width: number; height: number }
+			try {
+				box = node.getBBox()
+			} catch {
+				continue
+			}
+			if (!(box.width > 0 && box.height > 0)) continue
+			this.measuredNames.set(id, name)
+			out.push({ id, name, width: box.width, height: box.height })
+		}
+		return out
 	}
 
 	/** The frames of the page, in paint order. */

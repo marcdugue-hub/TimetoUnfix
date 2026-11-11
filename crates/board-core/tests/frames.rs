@@ -259,3 +259,132 @@ fn a_frame_created_after_a_post_it_stays_behind_it() {
     click(&mut e, 1000.0, 1000.0);
     assert_eq!(sel(&e), vec![post_it]);
 }
+
+// ---------------------------------------------------- A frame is selected by its border and its name
+
+/// A frame of 1280 by 720 at (100, 100) named "Intro", and the name measured by the page as 40 by
+/// 14 screen pixels.
+fn intro() -> Shape {
+    frame("F", 100.0, 100.0, 1280.0, 720.0, "Intro")
+}
+
+fn measure_name(e: &mut Editor, id: &str, name: &str) {
+    e.handle(board_core::Input::NameExtent {
+        id: id.to_owned(),
+        name: name.to_owned(),
+        width: 40.0,
+        height: 14.0,
+        t: 0.0,
+    });
+}
+
+/// The delta of a no-op input: what the editor shows now.
+fn now(e: &mut Editor) -> board_core::Delta {
+    e.handle(board_core::Input::KeyUp {
+        key: "Shift".to_owned(),
+        mods: mods(),
+        t: 0.0,
+    })
+}
+
+/// A frame is selected by its border and its name › A click on the border selects the frame.
+#[test]
+fn a_click_on_the_border_selects_the_frame() {
+    let mut e = editor(vec![intro()]);
+    click(&mut e, 103.0, 400.0);
+    assert_eq!(sel(&e), vec!["F"]);
+}
+
+/// A frame is selected by its border and its name › A click on the name selects the frame.
+#[test]
+fn a_click_on_the_name_selects_the_frame() {
+    let mut e = editor(vec![intro()]);
+    measure_name(&mut e, "F", "Intro");
+    // The name: 40 by 14 from the left edge, its bottom 4 pixels above the top edge.
+    click(&mut e, 120.0, 89.0);
+    assert_eq!(sel(&e), vec!["F"]);
+}
+
+/// A frame is selected by its border and its name › A click inside the frame selects what lies
+/// under it.
+#[test]
+fn a_click_inside_the_frame_selects_what_lies_under_it() {
+    let bar = shape("C", "crewBar", None, (400.0, 400.0, 300.0, 44.0));
+    let mut e = editor(vec![intro(), bar]);
+    click(&mut e, 550.0, 422.0);
+    assert_eq!(sel(&e), vec!["C"]);
+}
+
+/// A frame is selected by its border and its name › A click inside an empty frame clears the
+/// selection.
+#[test]
+fn a_click_inside_an_empty_frame_clears_the_selection() {
+    let mut e = editor(vec![intro()]);
+    click(&mut e, 103.0, 400.0);
+    assert_eq!(sel(&e), vec!["F"]);
+    click(&mut e, 200.0, 400.0);
+    assert!(sel(&e).is_empty(), "{:?}", sel(&e));
+}
+
+/// A frame is selected by its border and its name › A rectangle inside a frame does not select it.
+#[test]
+fn a_rectangle_inside_a_frame_does_not_select_it() {
+    let a = shape("P", "postIt", None, (400.0, 400.0, 100.0, 100.0));
+    let b = shape("Q", "postIt", None, (600.0, 400.0, 100.0, 100.0));
+    let mut e = editor(vec![intro(), a, b]);
+    drag(&mut e, (300.0, 300.0), (900.0, 700.0));
+    assert_eq!(sel(&e), vec!["P", "Q"]);
+    assert_eq!(pos(&e, "F"), (100.0, 100.0));
+}
+
+/// A frame is selected by its border and its name › A rectangle around the frame selects it.
+#[test]
+fn a_rectangle_around_the_frame_selects_it() {
+    let a = shape("P", "postIt", None, (400.0, 400.0, 100.0, 100.0));
+    let mut e = editor(vec![intro(), a]);
+    drag(&mut e, (50.0, 50.0), (1450.0, 900.0));
+    assert_eq!(sel(&e), vec!["F", "P"]);
+}
+
+/// A frame is selected by its border and its name › The hit band keeps its screen size.
+#[test]
+fn the_hit_band_keeps_its_screen_size() {
+    let mut e = editor(vec![frame("F", 100.0, 100.0, 640.0, 360.0, "Intro")]);
+    e.handle(board_core::Input::ZoomTo {
+        level: 2.0,
+        x: 0.0,
+        y: 0.0,
+        t: 0.0,
+    });
+    let zoom = now(&mut e).camera.zoom;
+    assert_eq!(zoom, 2.0);
+    let c = now(&mut e).camera;
+    // The top edge, at the document y 100, on the screen; 5 and then 10 screen pixels inside it.
+    let top = (100.0 - c.y) * zoom;
+    let x = (400.0 - c.x) * zoom;
+    click(&mut e, x, top + 5.0);
+    assert_eq!(sel(&e), vec!["F"]);
+    click(&mut e, x, top + 10.0);
+    assert!(sel(&e).is_empty(), "{:?}", sel(&e));
+}
+
+/// A frame is selected by its border and its name › Select all selects the frames.
+#[test]
+fn select_all_selects_the_frames() {
+    let bar = shape("C", "crewBar", None, (400.0, 400.0, 300.0, 44.0));
+    let mut e = editor(vec![intro(), bar]);
+    key(&mut e, "a", accel());
+    assert_eq!(sel(&e), vec!["F", "C"]);
+}
+
+/// A frame is a discreet marker drawn only while editing › A selected frame shows no rotation
+/// handle and no connection handle.
+#[test]
+fn a_selected_frame_shows_no_rotation_handle_and_no_connection_handle() {
+    let mut e = editor(vec![intro()]);
+    click(&mut e, 103.0, 400.0);
+    assert_eq!(sel(&e), vec!["F"]);
+    let d = now(&mut e);
+    assert!(d.rotate.is_none());
+    assert!(d.connection_handles.is_empty());
+}

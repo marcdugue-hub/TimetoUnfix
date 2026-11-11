@@ -482,6 +482,16 @@ pub enum Input {
         height: f64,
         t: f64,
     },
+    /// The page measured the drawn name of a frame: `width` by `height` screen pixels (spec
+    /// `frames`, design D4). Data of the log, like `TextExtent`. Stub (frames, task 6.1): ignored.
+    #[serde(rename_all = "camelCase")]
+    NameExtent {
+        id: String,
+        name: String,
+        width: f64,
+        height: f64,
+        t: f64,
+    },
     /// Makes the page `id` current (spec `pages`, "Switching the current page", design D4). Not an
     /// undo step and not a change of the document: session state like the camera. Ignored during a
     /// gesture, with a text open, for an unknown page and for the current page.

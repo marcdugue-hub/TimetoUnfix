@@ -558,7 +558,19 @@ export class BoardGateway {
 		// intermediate state is never painted. A replay carries these inputs in its log.
 		if (record && input.type === 'pointerMove' && delta.resizing) return this.measureResized(delta)
 		if (record && delta.measure.length > 0) return this.measureExtents(delta)
+		if (record) return this.measureFrameNames(delta)
 		return delta
+	}
+
+	/**
+	 * The core hits the name of a frame from the size the page measures (spec `frames`, design D4):
+	 * a new or renamed name is measured and sent in the same task, so that the log holds it.
+	 */
+	private measureFrameNames(delta: Delta): Delta {
+		let last = delta
+		for (const extent of this.scene.frameNameExtents())
+			last = this.send({ type: 'nameExtent', ...extent, t: performance.now() })
+		return last
 	}
 
 	/**
@@ -607,6 +619,7 @@ export class BoardGateway {
 		this.readLanguage()
 		this.emit(delta)
 		this.measureExtents(delta)
+		this.measureFrameNames(delta)
 		this.readProperties()
 	}
 
@@ -1198,6 +1211,7 @@ export class BoardGateway {
 		this.readLanguage()
 		this.emit(result.ok)
 		this.measureExtents(result.ok)
+		this.measureFrameNames(result.ok)
 		this.readProperties()
 	}
 
