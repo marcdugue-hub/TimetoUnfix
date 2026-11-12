@@ -688,7 +688,11 @@ pub struct Settings {
     )]
     pub frame_ratio: FrameRatio,
     /// The transition of the presentation (spec `presentation`, design D1): animated by default.
-    #[serde(default, deserialize_with = "transition")]
+    #[serde(
+        default,
+        skip_serializing_if = "Transition::is_animated",
+        deserialize_with = "transition"
+    )]
     pub transition: Transition,
 }
 
@@ -711,13 +715,39 @@ impl Transition {
     }
 }
 
-/// Stub (presentation-sequence, task 2.1): every value reads as animated.
+/// Every value but the string `"cut"` reads as animated, with no error (design D1).
 fn transition<'de, D>(deserializer: D) -> Result<Transition, D::Error>
 where
     D: serde::Deserializer<'de>,
 {
-    serde::de::IgnoredAny::deserialize(deserializer)?;
-    Ok(Transition::Animated)
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Lenient {
+        Text(String),
+        Other(serde::de::IgnoredAny),
+    }
+    Ok(match Lenient::deserialize(deserializer)? {
+        Lenient::Text(t) if t == "cut" => Transition::Cut,
+        _ => Transition::Animated,
+    })
+}
+
+/// A presentation that is not a list of strings reads as empty, with no error (design D1): the
+/// core then builds the default order.
+fn lenient_presentation<'de, D>(deserializer: D) -> Result<Vec<ShapeId>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Lenient {
+        Ids(Vec<String>),
+        Other(serde::de::IgnoredAny),
+    }
+    Ok(match Option::<Lenient>::deserialize(deserializer)? {
+        Some(Lenient::Ids(ids)) => ids.into_iter().map(ShapeId).collect(),
+        _ => Vec::new(),
+    })
 }
 
 /// The frame ratio of a document (frames, design D2).
@@ -960,8 +990,13 @@ pub struct Document {
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub stack: Option<u32>,
     /// The sequence of the slides of the presentation: the ids of the frames of every page, in
-    /// order (spec `presentation`, design D1).
-    #[serde(default)]
+    /// order (spec `presentation`, design D1). Written only when the document holds a frame (the
+    /// core keeps it full then), so a document without a frame is written exactly as before.
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "lenient_presentation"
+    )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub presentation: Vec<ShapeId>,
     /// Written to and read from the manifest of the file, never the document JSON.
