@@ -388,3 +388,118 @@ fn opening_and_seeding_record_no_slides_step() {
     assert!(!e.can_undo());
     assert!(!e.modified());
 }
+
+// ------------------------------------------------ Reordering the slides (ReorderSlide)
+
+fn reorder(e: &mut Editor, id: &str, index: usize) -> board_core::Delta {
+    e.handle(Input::ReorderSlide {
+        id: id.to_owned(),
+        index,
+        t: 0.0,
+    })
+}
+
+/// Dragging a slide reorders the sequence › A drag moves a slide to the front (the core input).
+#[test]
+fn reorder_slide_moves_a_slide_to_the_front() {
+    let mut e = abc();
+    reorder(&mut e, "C", 0);
+    assert_eq!(seq(&e), ["C", "A", "B"]);
+    assert_eq!(e.undo_count(), 1);
+}
+
+/// Move up and Move down reorder the sequence: an index past the end is the last place.
+#[test]
+fn reorder_slide_clamps_beyond_the_end() {
+    let mut e = abc();
+    reorder(&mut e, "A", 99);
+    assert_eq!(seq(&e), ["B", "C", "A"]);
+    assert_eq!(e.undo_count(), 1);
+}
+
+/// Dragging a slide reorders the sequence › A slide drag released at its place changes nothing.
+#[test]
+fn a_reorder_to_the_same_place_records_nothing() {
+    let mut e = abc();
+    reorder(&mut e, "B", 1);
+    reorder(&mut e, "C", 7);
+    assert_eq!(seq(&e), ["A", "B", "C"]);
+    assert_eq!(e.undo_count(), 0);
+    assert!(!e.modified());
+}
+
+/// Dragging a slide reorders the sequence: an id that names no slide changes nothing.
+#[test]
+fn an_unknown_slide_is_ignored() {
+    let mut e = editor(vec![
+        frame("A", 100.0, 100.0, "A"),
+        frame("B", 600.0, 100.0, "B"),
+        shape("K", "crewBar", None, (100.0, 600.0, 300.0, 44.0)),
+    ]);
+    reorder(&mut e, "zz", 0);
+    reorder(&mut e, "K", 0);
+    assert_eq!(seq(&e), ["A", "B"]);
+    assert_eq!(e.undo_count(), 0);
+}
+
+/// Dragging a slide reorders the sequence › A reorder by drag is one undo step.
+#[test]
+fn a_reorder_is_one_undo_step() {
+    let mut e = abc();
+    reorder(&mut e, "C", 0);
+    assert_eq!(e.undo_count(), 1);
+    assert!(e.modified());
+    undo(&mut e);
+    assert_eq!(seq(&e), ["A", "B", "C"]);
+    redo(&mut e);
+    assert_eq!(seq(&e), ["C", "A", "B"]);
+    assert_eq!((e.undo_count(), e.redo_count()), (1, 0));
+}
+
+/// The order of the slides follows undo and redo › Undoing a reorder of the slides does not switch
+/// the page.
+#[test]
+fn undoing_a_reorder_of_the_slides_does_not_switch_the_page() {
+    let mut e = paged_editor(
+        vec![frame("A", 100.0, 100.0, "A")],
+        vec![page(
+            "page-5",
+            "Page 2",
+            vec![frame("C", 100.0, 100.0, "C")],
+        )],
+        6,
+    );
+    switch(&mut e, "page-5");
+    reorder(&mut e, "C", 0);
+    assert_eq!(seq(&e), ["C", "A"]);
+    switch(&mut e, "page-0");
+    pan(&mut e, 40.0, 30.0);
+    let camera = e.camera();
+    undo(&mut e);
+    assert_eq!(seq(&e), ["A", "C"]);
+    assert_eq!(current(&e), "page-0");
+    assert_eq!(e.camera(), camera);
+    redo(&mut e);
+    assert_eq!(seq(&e), ["C", "A"]);
+    assert_eq!(current(&e), "page-0");
+    assert_eq!(e.camera(), camera);
+}
+
+/// Dragging a slide reorders the sequence: a reorder changes no frame, no page, no selection and
+/// no camera.
+#[test]
+fn a_reorder_changes_no_frame_page_selection_or_camera() {
+    let mut e = abc();
+    select_frame(&mut e, "A");
+    pan(&mut e, 40.0, 30.0);
+    let shapes = e.document().shapes.clone();
+    let pages = e.document().pages.clone();
+    let camera = e.camera();
+    let d = reorder(&mut e, "C", 0);
+    assert_eq!(seq(&e), ["C", "A", "B"]);
+    assert_eq!(e.document().shapes, shapes);
+    assert_eq!(e.document().pages, pages);
+    assert_eq!(sel(&e), ["A"]);
+    assert_eq!(e.camera(), camera);
+    assert!(d.changed.is_empty() && d.removed.is_empty() && d.order.is_none());
+}

@@ -490,6 +490,11 @@ pub enum Input {
     /// like the switches, never an undo step; any other value is ignored.
     #[serde(rename_all = "camelCase")]
     SetFrameRatio { ratio: String, t: f64 },
+    /// Moves the slide `id` to the position `index` of the sequence of the presentation, 0 for the
+    /// first, clamped to the last (spec `presentation`, design D3). Stub (presentation-sequence,
+    /// task 5.1): ignored.
+    #[serde(rename_all = "camelCase")]
+    ReorderSlide { id: String, index: usize, t: f64 },
     /// The page measured the drawn name of a frame: `width` by `height` screen pixels (spec
     /// `frames`, design D4). Data of the log, like `TextExtent`. Stub (frames, task 6.1): ignored.
     #[serde(rename_all = "camelCase")]
