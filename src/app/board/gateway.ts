@@ -39,7 +39,7 @@ import init, {
 	read_text,
 	write_text,
 } from '../../core-pkg/board'
-import type { HostAdapter, HostCommand, HostFile, HostImage, SaveMode } from '../../host'
+import type { HostAdapter, HostCommand, HostFile, HostImage, PdfPage, SaveMode } from '../../host'
 import type { ExportInfo, ExportScope } from '../export/ExportDialog'
 import { frameBox, frameParts, partsOfIds, type ScopeShape, selectionIds } from '../export/scope'
 import type { FrameNameSession } from '../frames/FrameNameField'
@@ -59,9 +59,16 @@ import {
 	snapshotExport,
 	TooLargeError,
 } from '../export/build'
-import { type Choices, initialChoices, shouldRecord } from '../export/choices'
+import {
+	type Choices,
+	type DialogChoices,
+	initialChoices,
+	recordedChoices,
+	shouldRecord,
+} from '../export/choices'
 import type { ExportAnswer } from '../export/ExportDialog'
-import { exportFileName, exportFileNames } from '../export/name'
+import { exportFileName, exportFileNames, PRESENTATION_PART } from '../export/name'
+import { boxPageSize, framePageSize } from '../export/pdf'
 import { checkSize, pixelSize } from '../export/size'
 import { stepTarget } from '../pages/navigation'
 import { type Box, slideCamera } from '../presentation/fit'
@@ -1344,6 +1351,8 @@ export class BoardGateway {
 			selectedFrame,
 			scope: frameId !== undefined && frames.some((f) => f.id === frameId) ? 'frame' : 'page',
 			frameId: frameId ?? null,
+			slides: this.slides.length,
+			pdf: this.host.exportPdf !== undefined,
 		}
 	}
 
@@ -1358,6 +1367,7 @@ export class BoardGateway {
 
 	/** What a single file of a scope reads from the board (design D12 of `frames`). */
 	private scopedSource(scope: ExportScope): ExportSource | null {
+		if (scope.type === 'presentation') return null
 		const source = this.exportSource()
 		if (scope.type === 'selection') {
 			const selection = this.lastDelta?.selection.map((o) => o.id) ?? []
@@ -1381,11 +1391,13 @@ export class BoardGateway {
 	 * dialog or a failed write leaves the document as it was. Answers what happened.
 	 */
 	async exportFile(
-		choices: Choices,
+		dialogChoices: DialogChoices,
 		started: Choices,
 		allPages = false,
 		scope: ExportScope = { type: 'page' },
 	): Promise<ExportAnswer> {
+		if (dialogChoices.format === 'pdf') return this.exportPdf(dialogChoices, started, scope)
+		const choices: Choices = { ...dialogChoices, format: dialogChoices.format }
 		if (allPages && scope.type === 'page') return this.exportAllPages(choices, started)
 		// The file of a frame is named after the document and the frame (design D12).
 		const frameName =
@@ -1413,6 +1425,109 @@ export class BoardGateway {
 		}
 		if (!saved) return 'canceled'
 		return this.exportWritten(started, choices)
+	}
+
+	/**
+	 * A PDF of a scope (spec `export`, "A PDF holds the pages of its scope, drawn as the SVG export
+	 * draws them"; change `presentation-pdf`, design D5): the SVG that an SVG export of the scope
+	 * gives, with the Background and the Grid of the dialog, on a page of the size of its scope
+	 * (the frame ratio for a frame, the box otherwise), given to the host with the name of the
+	 * export. The host prints and writes it; the choices are recorded with the started format in
+	 * place of PDF (design D7).
+	 */
+	private async exportPdf(
+		choices: DialogChoices,
+		started: Choices,
+		scope: ExportScope,
+	): Promise<ExportAnswer> {
+		const svgChoices: Choices = { ...choices, format: 'svg' }
+		const frameName =
+			scope.type === 'frame'
+				? this.scene.framesInOrder().find((f) => f.id === scope.frameId)?.name
+				: undefined
+		// The presentation adds a fixed part, the same in every language (design D8).
+		const extra = scope.type === 'presentation' ? PRESENTATION_PART : frameName
+		const name = exportFileName(
+			{ title: this.props.title, file: this.fileName ?? undefined, ...(extra ? { extra } : {}) },
+			'pdf',
+		)
+		let saved: { name: string } | null
+		try {
+			const exportPdf = this.host.exportPdf?.bind(this.host)
+			// Every snapshot is taken before anything is built (design D5).
+			const snapshots =
+				scope.type === 'presentation' ? this.snapshotSlides() : this.snapshotScope(scope)
+			if (!exportPdf || snapshots.length === 0) throw new Error('There is nothing to export')
+			const framed = scope.type === 'frame' || scope.type === 'presentation'
+			const pages: PdfPage[] = []
+			for (const snapshot of snapshots) {
+				const svg = new TextDecoder().decode(await buildFromSnapshot(snapshot, svgChoices))
+				const size = framed ? framePageSize(this.frameRatio()) : boxPageSize(snapshot.box)
+				pages.push({ svg, ...size })
+			}
+			saved = await exportPdf(pages, name)
+		} catch {
+			return this.exportFailed(name)
+		}
+		if (!saved) return 'canceled'
+		return this.exportWritten(started, recordedChoices(started, choices))
+	}
+
+	/** The SVG snapshot of one scope, or none when it holds nothing. */
+	private snapshotScope(scope: ExportScope): ExportSnapshot[] {
+		const source = this.scopedSource(scope)
+		const snapshot = source ? snapshotExport(source, 'svg') : null
+		return snapshot ? [snapshot] : []
+	}
+
+	/**
+	 * The SVG snapshot of every slide of the sequence, in its order, across the pages (spec `export`,
+	 * "The Presentation scope gives one page per slide"; design D5): in one task with no `await`,
+	 * the page of each slide is entered through the normal `switchPage`, the frame is read as the
+	 * Frame scope reads it, and the page that was current is entered again at the end, as
+	 * `snapshotPages` does. A frame that meets no shape gives a snapshot of its rectangle alone, so
+	 * that its page holds the background and the grid.
+	 */
+	private snapshotSlides(): ExportSnapshot[] {
+		const slides = [...this.slides]
+		return this.readPages(
+			slides.map((slide) => slide.page),
+			(index) => {
+				const slide = slides[index] as SlideInfo
+				// The rectangle of the slide, as the sequence gives it: the frame may be outside the
+				// view, where the board does not draw it.
+				const rect = { x: slide.x, y: slide.y, w: slide.w, h: slide.h }
+				const source = this.exportSource()
+				const parts = frameParts(source.parts, rect)
+				const snapshot = snapshotExport({ ...source, parts, box: rect, clip: rect }, 'svg')
+				return (
+					snapshot ?? {
+						box: rect,
+						clip: rect,
+						shadowFilter: undefined,
+						layers: [{ type: 'svg', groups: [], fontKeys: [], shadow: false }],
+					}
+				)
+			},
+		)
+	}
+
+	/**
+	 * Reads the board on a list of pages, in order, in one task with no `await` (design D1 of
+	 * `pages-export`): each page is entered through the normal `switchPage` when it is not current,
+	 * so that the scene draws it as it would on display, and the page that was current is entered
+	 * again at the end. Nothing is painted in between.
+	 */
+	private readPages<T>(pageIds: readonly string[], read: (index: number) => T): T[] {
+		const original = this.currentPage()
+		const results = pageIds.map((id, index) => {
+			if (id !== this.currentPage()) this.send({ type: 'switchPage', id, t: performance.now() })
+			return read(index)
+		})
+		if (this.currentPage() !== original) {
+			this.send({ type: 'switchPage', id: original, t: performance.now() })
+		}
+		return results
 	}
 
 	/** An export that could not be written: the alert names the file (spec `export`). */
@@ -1487,17 +1602,14 @@ export class BoardGateway {
 	 * shows another page, and each page keeps the camera and the selection it remembered.
 	 */
 	private snapshotPages(format: Choices['format']): { page: string; snapshot: ExportSnapshot }[] {
-		const original = this.currentPage()
-		const snapshots: { page: string; snapshot: ExportSnapshot }[] = []
-		for (const { id, name } of this.pages()) {
-			if (id !== this.currentPage()) this.send({ type: 'switchPage', id, t: performance.now() })
-			const snapshot = snapshotExport(this.exportSource(), format)
-			if (snapshot) snapshots.push({ page: name, snapshot })
-		}
-		if (this.currentPage() !== original) {
-			this.send({ type: 'switchPage', id: original, t: performance.now() })
-		}
-		return snapshots
+		const pages = this.pages()
+		return this.readPages(
+			pages.map((p) => p.id),
+			(index) => ({
+				page: pages[index]?.name ?? '',
+				snapshot: snapshotExport(this.exportSource(), format),
+			}),
+		).filter((s): s is { page: string; snapshot: ExportSnapshot } => s.snapshot !== null)
 	}
 
 	/** What the export reads from the board for the page on display (design D1 of `pages-export`). */

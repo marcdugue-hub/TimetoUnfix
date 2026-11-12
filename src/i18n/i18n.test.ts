@@ -1032,3 +1032,18 @@ describe('The presentation is accessible and speaks both languages', () => {
 		}
 	})
 })
+
+describe('The PDF format needs the desktop application', () => {
+	it('Web: the tooltip of the PDF format follows the language', () => {
+		expect(dictionaries.en['export.formatPdf' as Key]).toBe('PDF')
+		expect(dictionaries.fr['export.formatPdf' as Key]).toBe('PDF')
+		expect(dictionaries.en['export.scopePresentation' as Key]).toBe('Presentation')
+		expect(dictionaries.fr['export.scopePresentation' as Key]).toBe('Présentation')
+		expect(dictionaries.en['export.pdfNeedsDesktop' as Key]).toBe(
+			'PDF export needs the desktop application.',
+		)
+		expect(dictionaries.fr['export.pdfNeedsDesktop' as Key]).toBe(
+			"L'export PDF nécessite l'application de bureau.",
+		)
+	})
+})

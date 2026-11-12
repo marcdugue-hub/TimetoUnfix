@@ -11,8 +11,8 @@ export function withExtension(path: string): string {
 	return `${path.endsWith('.') ? path.slice(0, -1) : path}${EXTENSION}`
 }
 
-/** The two formats an export is written in (spec `export`). */
-export type ExportFormat = 'svg' | 'png'
+/** The formats an export is written in (spec `export`). */
+export type ExportFormat = 'svg' | 'png' | 'pdf'
 
 /**
  * A path chosen in the export dialog, with the extension of the format added when the name does not

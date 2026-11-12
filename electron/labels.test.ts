@@ -174,3 +174,10 @@ describe('The View menu starts the presentation', () => {
 		})
 	})
 })
+
+describe('A PDF is printed by the shell from the pages the page built', () => {
+	it('Desktop: the French save dialog of a PDF', () => {
+		expect(LABELS.en).toMatchObject({ export: 'Export', pdfDocument: 'PDF document' })
+		expect(LABELS.fr).toMatchObject({ export: 'Exporter', pdfDocument: 'Document PDF' })
+	})
+})

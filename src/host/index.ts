@@ -45,6 +45,13 @@ export interface SavedFile {
  * written, in order, and the name of the file whose write failed (the writing stopped there), or
  * `null` when every file was written. Names only, never a path.
  */
+/** A page of a PDF export: an SVG document as text and its size in points. */
+export interface PdfPage {
+	svg: string
+	width: number
+	height: number
+}
+
 export interface ExportSetResult {
 	written: string[]
 	failed: string | null
@@ -123,6 +130,14 @@ export interface HostAdapter {
 		files: Pick<HostFile, 'name' | 'bytes'>[],
 		format: 'svg' | 'png',
 	): Promise<ExportSetResult | null>
+	/**
+	 * Gives the host the pages of a PDF to print and write (spec `export`, `desktop-shell`; change
+	 * `presentation-pdf`, design D2): each page an SVG document as text with its size in points, and
+	 * a suggested file name. Only the desktop shell has it: the web build cannot print a PDF, and the
+	 * dialog disables the format where it is missing. Answers the name written, `null` when the user
+	 * canceled the save dialog; rejects when the print or the write fails. It is not a save.
+	 */
+	exportPdf?(pages: PdfPage[], name: string): Promise<SavedFile | null>
 	/**
 	 * Opens an address outside the page: a link of a text. The caller has checked the scheme (the
 	 * core owns that rule); the host only opens what it is given, in its own way.

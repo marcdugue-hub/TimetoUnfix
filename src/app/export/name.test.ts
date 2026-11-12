@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { exportFileName, exportFileNames } from './name'
+import { exportFileName, exportFileNames, PRESENTATION_PART } from './name'
 
 const REQ = 'The suggested name of an export follows the document'
 
@@ -131,5 +131,26 @@ describe(FRAME_NAME, () => {
 
 	it('An untitled new document names the file of a frame', () => {
 		expect(exportFileName({ extra: 'Frame 1' }, 'svg')).toBe('TimeToUnfix-Frame 1.svg')
+	})
+})
+
+const PDF_NAME = 'The PDF file is named after the document, the frame or the presentation'
+
+describe(PDF_NAME, () => {
+	it('Desktop: the PDF of the whole drawing is named after the document', () => {
+		expect(exportFileName({ title: 'Plan' }, 'pdf')).toBe('Plan.pdf')
+	})
+
+	it('Desktop: the PDF of a frame is named after the document and the frame', () => {
+		expect(exportFileName({ title: 'Plan', extra: 'Q1/Q2: plan?' }, 'pdf')).toBe(
+			'Plan-Q1-Q2- plan-.pdf',
+		)
+	})
+
+	it('Desktop: the PDF of the presentation is named after the document', () => {
+		expect(exportFileName({ title: 'Plan', extra: PRESENTATION_PART }, 'pdf')).toBe(
+			'Plan-presentation.pdf',
+		)
+		expect(exportFileName({ extra: PRESENTATION_PART }, 'pdf')).toBe('TimeToUnfix-presentation.pdf')
 	})
 })

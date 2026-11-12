@@ -26,6 +26,8 @@ export interface MenuLabels {
 	/** The names of the two filters of the export dialog. */
 	svgImage: string
 	pngImage: string
+	/** The name of the filter of the save dialog of a PDF export. */
+	pdfDocument: string
 	/** The title and the confirm button of the folder chooser of an export of all pages. */
 	exportAll: string
 	exportAllButton: string
@@ -84,6 +86,7 @@ export const LABELS: Record<'en' | 'fr', MenuLabels> = {
 		export: 'Export',
 		svgImage: 'SVG image',
 		pngImage: 'PNG image',
+		pdfDocument: 'PDF document',
 		exportAll: 'Export all pages',
 		exportAllButton: 'Export',
 		close: 'Close Window',
@@ -134,6 +137,7 @@ export const LABELS: Record<'en' | 'fr', MenuLabels> = {
 		export: 'Exporter',
 		svgImage: 'Image SVG',
 		pngImage: 'Image PNG',
+		pdfDocument: 'Document PDF',
 		exportAll: 'Exporter toutes les pages',
 		exportAllButton: 'Exporter',
 		close: 'Fermer la fenêtre',

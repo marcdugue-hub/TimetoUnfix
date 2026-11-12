@@ -18,6 +18,7 @@ const CHANNELS = {
 	command: 'ttufx:command',
 	setFullScreen: 'ttufx:set-full-screen',
 	fullScreenLeft: 'ttufx:full-screen-left',
+	exportPdf: 'ttufx:export-pdf',
 }
 
 /**
@@ -39,6 +40,10 @@ contextBridge.exposeInMainWorld(
 			ipcRenderer.invoke(CHANNELS.saveExport, file, format),
 		saveExports: (files: unknown, format: unknown): Promise<unknown> =>
 			ipcRenderer.invoke(CHANNELS.saveExports, files, format),
+		// A PDF export (spec `desktop-shell`, "A PDF is printed by the shell from the pages the page
+		// built"): the pages and the suggested name as they come; the shell checks them.
+		exportPdf: (pages: unknown, name: unknown): Promise<unknown> =>
+			ipcRenderer.invoke(CHANNELS.exportPdf, pages, name),
 		openInNewWindow: (file: unknown): Promise<unknown> =>
 			ipcRenderer.invoke(CHANNELS.openInNewWindow, file),
 		newWindow: (): Promise<unknown> => ipcRenderer.invoke(CHANNELS.newWindow),
