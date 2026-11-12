@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type {
 	DocumentProperties,
+	FrameRatio,
 	PageInfo,
 	ShapeDef,
 	StackCommand,
@@ -34,8 +35,9 @@ import { CompositionPalette } from './CompositionPalette'
 import { ConnectorStyleToolbar } from './ConnectorStyleToolbar'
 import { CardsDialog } from './cards/CardsDialog'
 import { exposeE2E, isE2E, isStarterRequested } from './e2e-hook'
-import type { Choices } from './export/choices'
-import { ExportDialog } from './export/ExportDialog'
+import { ExportDialog, type ExportInfo } from './export/ExportDialog'
+import { FrameNameField, type FrameNameSession } from './frames/FrameNameField'
+import { type FrameSession, FrameToolbar } from './frames/FrameToolbar'
 import { HelpDialog } from './help/HelpDialog'
 import { LaserLayer } from './laser/LaserLayer'
 import type { LaserPointer } from './laser/LaserPointer'
@@ -79,6 +81,11 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	const [imageRefusals, setImageRefusals] = useState<readonly ImageRefusal[]>([])
 	const [blockedWindow, setBlockedWindow] = useState<'document' | 'blank' | null>(null)
 	const [session, setSession] = useState<EditSession | null>(null)
+	const [frameName, setFrameName] = useState<FrameNameSession | null>(null)
+	const [frameBar, setFrameBar] = useState<FrameSession | null>(null)
+	const registerFrameName = useCallback((read: (() => string) | null) => {
+		gateway.current?.setFrameNameReader(read)
+	}, [])
 	const [avatar, setAvatar] = useState<AvatarSession | null>(null)
 	const [base, setBase] = useState<BaseSession | null>(null)
 	const [starToolbar, setStarToolbar] = useState<StarSession | null>(null)
@@ -110,16 +117,15 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	// dialog. Its fields start from the properties the gateway holds, read once when it opens.
 	const propertiesButtonRef = useRef<HTMLButtonElement>(null)
 	const [propertiesOpen, setPropertiesOpen] = useState(false)
+	// The frame ratio of the document when the Properties dialog opened (change `frames`).
+	const [frameRatio, setFrameRatio] = useState<FrameRatio>('16:9')
 	const [properties, setProperties] = useState<DocumentProperties>({})
 	const [textCodec, setTextCodec] = useState<TextCodec | null>(null)
 	// The Export dialog (spec `export`): page state like the Help dialog. It starts from what the
 	// gateway reads when it opens (the box and the choices), and the Export key opens it too.
 	const exportButtonRef = useRef<HTMLButtonElement>(null)
 	const [exportOpen, setExportOpen] = useState(false)
-	const [exportInfo, setExportInfo] = useState<{
-		box: { w: number; h: number }
-		initial: Choices
-	} | null>(null)
+	const [exportInfo, setExportInfo] = useState<ExportInfo | null>(null)
 	const [shapeCount, setShapeCount] = useState(0)
 	const [alertName, setAlertName] = useState<string | null>(null)
 	// The context menu of the board (change `stacking-order`, design D8): page state, opened by the
@@ -235,14 +241,16 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 		if (modalDialogOpen()) return
 		setCardsOpen(false)
 		setProperties(gateway.current?.properties() ?? {})
+		setFrameRatio(gateway.current?.frameRatio() ?? '16:9')
 		setPropertiesOpen(true)
 	}, [])
 
 	// The Export command: one dialog at a time, only when there is something to export. The gateway
 	// ends an open text edit and reads the box and the choices (spec `export`).
-	const openExport = useCallback(() => {
+	const openExport = useCallback((frameId?: unknown) => {
 		if (modalDialogOpen()) return
-		const info = gateway.current?.exportInfo()
+		// A button passes its event: only a string names the frame to open the dialog on.
+		const info = gateway.current?.exportInfo(typeof frameId === 'string' ? frameId : undefined)
 		if (!info) return
 		setCardsOpen(false)
 		setExportInfo(info)
@@ -262,10 +270,17 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	}, [])
 
 	const applyProperties = useCallback(
-		(values: { title?: string; author?: string; description?: string; language?: Language }) => {
-			const { language: chosen, ...properties } = values
+		(values: {
+			title?: string
+			author?: string
+			description?: string
+			language?: Language
+			frameRatio?: FrameRatio
+		}) => {
+			const { language: chosen, frameRatio: ratio, ...properties } = values
 			gateway.current?.setProperties(properties)
 			if (chosen) gateway.current?.setLanguage(chosen)
+			if (ratio) gateway.current?.setFrameRatio(ratio)
 		},
 		[],
 	)
@@ -315,6 +330,8 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				setImageRefusals(s.imageRefusals)
 				setBlockedWindow(s.blockedWindow)
 				setSession(s.editing)
+				setFrameName(s.frameName)
+				setFrameBar(s.frame)
 				setAvatar(s.avatar)
 				setBase(s.base)
 				setStarToolbar(s.star)
@@ -491,6 +508,14 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 						onResetTextBox={() => gateway.current?.resetTextBox()}
 					/>
 				)}
+				{frameBar && (
+					<FrameToolbar
+						key={frameBar.id}
+						session={frameBar}
+						t={t}
+						onExport={(id) => openExport(id)}
+					/>
+				)}
 				{connectorStyle && (
 					// After the composition palette, so that the bar is placed once that palette is.
 					<ConnectorStyleToolbar
@@ -625,14 +650,25 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				onClose={closeHelp}
 				onOpenLink={(url) => host.openExternal(url)}
 			/>
+			{frameName && (
+				<FrameNameField
+					key={frameName.id}
+					session={frameName}
+					label={t('frame.nameField')}
+					onDone={(value) => gateway.current?.finishFrameName(frameName.id, value)}
+					register={registerFrameName}
+				/>
+			)}
 			{exportInfo && (
 				<ExportDialog
 					open={exportOpen}
 					t={t}
 					initial={exportInfo.initial}
 					box={exportInfo.box}
-					onConfirm={(choices, started, allPages) =>
-						gateway.current?.exportFile(choices, started, allPages) ?? Promise.resolve('failed')
+					info={exportInfo}
+					onConfirm={(choices, started, allPages, scope) =>
+						gateway.current?.exportFile(choices, started, allPages, scope) ??
+						Promise.resolve('failed')
 					}
 					onClose={closeExport}
 				/>
@@ -651,6 +687,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					values={properties}
 					textCodec={textCodec}
 					language={language}
+					frameRatio={frameRatio}
 					t={t}
 					onApply={applyProperties}
 					onClose={closeProperties}

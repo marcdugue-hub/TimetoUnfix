@@ -26,7 +26,16 @@ import {
 	type LabelCut,
 	labelCut,
 } from './connector'
-import { avatarLayer, DISC_FILL, figure, fillLayer, iconLayer, markerLayer, svg } from './figure'
+import {
+	avatarLayer,
+	DISC_FILL,
+	figure,
+	fillLayer,
+	iconLayer,
+	markerLayer,
+	SELECTION_COLOR,
+	svg,
+} from './figure'
 import { drawImage } from './image-layer'
 import type { LegendLayout } from './legend'
 import { legendLayer } from './legend-layer'
@@ -153,6 +162,14 @@ const HANDLE_ZONE = 12
  * one line high and the middle of it must stay a press on the box (`text-box-autofit`, D6). */
 const TEXT_HANDLE_ZONE = 8
 const HANDLE_COLOR = '#2f80ed'
+/** The blue of the interface, the line and the name of a frame (spec `frames`). */
+const FRAME_COLOR = SELECTION_COLOR
+/** The name of a frame: its size and its gap above the top edge, in screen pixels. */
+const FRAME_NAME_SIZE = 12
+const FRAME_NAME_GAP = 4
+/** The font of the interface. */
+const FRAME_FONT =
+	'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
 /** The radius of the disc on each end of a selected connector, in screen pixels (design D12). */
 const END_HANDLE_RADIUS = 5
 /** A connection handle (connectors-draw, design D7): a disc 10 screen pixels wide, ringed white. */
@@ -250,6 +267,17 @@ export class Scene {
 	private readonly groupOutlines: SVGGElement
 	private groupOutlinesSignature = ''
 	private readonly drawn = new Map<string, Drawn>()
+	/**
+	 * The frames of the page (spec `frames`, design D10): in screen pixels, under the shapes, so that
+	 * the line, the dashes and the name keep their screen size; never a group of the shapes layer,
+	 * so that no export draws them.
+	 */
+	private readonly frameLayer: SVGGElement
+	private readonly frameData = new Map<string, Shape>()
+	private frameOrder: string[] = []
+	private frameSignature = ''
+	/** The name of each frame as last measured for the core (`NameExtent`, design D4). */
+	private readonly measuredNames = new Map<string, string>()
 	private readonly outlines = new Map<string, Outlined>()
 	private cameraSignature = ''
 	private handlesSignature = ''
@@ -335,11 +363,15 @@ export class Scene {
 		this.connectionHandles = svg('g')
 		this.connectionHandles.setAttribute('aria-hidden', 'true')
 		this.textBoxLayer = svg('g')
+		this.frameLayer = svg('g', { 'pointer-events': 'none' })
+		this.frameLayer.setAttribute('data-testid', 'frame-layer')
 		// The grid sits after `<defs>` and before the camera group: no dot is ever painted over a
-		// shape, and a Base with no fill lets it show through (design D2).
+		// shape, and a Base with no fill lets it show through (design D2). The frames lie between
+		// them, behind every shape (spec `frames`).
 		root.replaceChildren(
 			defs,
 			this.gridLayer,
+			this.frameLayer,
 			this.camera,
 			this.groupOutlines,
 			this.brush,
@@ -402,12 +434,15 @@ export class Scene {
 			this.drawn.clear()
 			this.data.clear()
 			this.legendIds.clear()
+			this.frameData.clear()
+			this.frameOrder = []
 		}
 		for (const id of delta.removed) {
 			this.drawn.get(id)?.node.remove()
 			this.drawn.delete(id)
 			this.data.delete(id)
 			this.legendIds.delete(id)
+			this.frameData.delete(id)
 		}
 		// A change to any shape may change a row of the legend, with the legend itself untouched:
 		// the rows are read again and the legends drawn again (only the one whose rows changed
@@ -416,7 +451,12 @@ export class Scene {
 		const holdsLegend =
 			this.legendIds.size > 0 || delta.changed.some((s) => this.definitions.get(s.kind)?.layout)
 		if (touched && holdsLegend) this.legendRows = this.legendSource?.() ?? []
-		for (const shape of delta.changed) this.drawShape(shape)
+		for (const shape of delta.changed) {
+			// A frame is drawn by the frame layer, never as a shape group (design D10).
+			if (this.definitions.get(shape.kind)?.frame) this.frameData.set(shape.id, shape)
+			else this.drawShape(shape)
+		}
+		if (delta.order) this.frameOrder = delta.order.filter((id) => this.frameData.has(id))
 		if (touched && holdsLegend) {
 			const drawnNow = new Set(delta.changed.map((s) => s.id))
 			for (const id of this.legendIds) if (!drawnNow.has(id)) this.redraw(id)
@@ -431,6 +471,7 @@ export class Scene {
 		this.drawGrid(delta.grid, delta.camera)
 		this.drawGroupOutlines(delta.groupOutlines, delta.camera)
 		this.drawCamera(delta.camera)
+		this.drawFrames(delta.camera)
 		this.drawGuides(delta.guides, delta.sizeGuides)
 		this.drawBrush(delta.brush, delta.camera)
 		this.drawHandles(delta)
@@ -1113,7 +1154,10 @@ export class Scene {
 			this.handles.replaceChildren()
 			return
 		}
-		const nodes: SVGGElement[] = HANDLES.map(({ name, col, row, cursor }) => {
+		// A kind that shows its corners only (the frame) draws no handle on its edges (frames, D8).
+		const cornersOnly = this.definitions.get(o.kind)?.resize?.cornersOnly === true
+		const shown = cornersOnly ? HANDLES.filter((h) => h.name.length === 2) : HANDLES
+		const nodes: SVGGElement[] = shown.map(({ name, col, row, cursor }) => {
 			// The handles sit on the corners and the edge middles of the shape in its own frame, so
 			// that they follow a turned outline (spec `shape-resize`).
 			const at = turnedPoint(o, { x: o.w * col, y: o.h * row })
@@ -1507,6 +1551,93 @@ export class Scene {
 		this.gridDot.setAttribute('cy', String(half))
 		this.gridDot.setAttribute('r', String(GRID_DOT_RADIUS))
 		this.gridDot.setAttribute('fill', GRID_DOT_COLOR)
+	}
+
+	/**
+	 * The drawn names of the frames that the core has not had measured yet, in screen pixels (spec
+	 * `frames`, design D4): the page sends each one as a `NameExtent`. A name is measured again only
+	 * when it changes, since its size does not follow the zoom.
+	 */
+	frameNameExtents(): { id: string; name: string; width: number; height: number }[] {
+		const out: { id: string; name: string; width: number; height: number }[] = []
+		for (const id of this.measuredNames.keys())
+			if (!this.frameData.has(id)) this.measuredNames.delete(id)
+		for (const node of this.frameLayer.querySelectorAll<SVGTextElement>(
+			'[data-part="frame-name"]',
+		)) {
+			const id = node.parentElement?.getAttribute('data-shape') ?? ''
+			const name = node.textContent ?? ''
+			if (!id || this.measuredNames.get(id) === name) continue
+			let box: { width: number; height: number }
+			try {
+				box = node.getBBox()
+			} catch {
+				continue
+			}
+			if (!(box.width > 0 && box.height > 0)) continue
+			this.measuredNames.set(id, name)
+			out.push({ id, name, width: box.width, height: box.height })
+		}
+		return out
+	}
+
+	/** The last data of a frame of the page, or undefined for any other shape. */
+	frameOf(id: string): Shape | undefined {
+		return this.frameData.get(id)
+	}
+
+	/** The frames of the page, in paint order. */
+	framesInOrder(): Shape[] {
+		const ordered = this.frameOrder.filter((id) => this.frameData.has(id))
+		for (const id of this.frameData.keys()) if (!ordered.includes(id)) ordered.push(id)
+		return ordered.map((id) => this.frameData.get(id)).filter((s): s is Shape => !!s)
+	}
+
+	/**
+	 * Every frame as a thin dashed rectangle in the blue of the interface with its name above its
+	 * top left corner, in screen pixels (spec `frames`, design D10): rebuilt when a frame, its name,
+	 * the camera or the language changes.
+	 */
+	private drawFrames(c: Camera): void {
+		const frames = this.framesInOrder()
+		const signature = `${frames.map((f) => `${f.id},${f.x},${f.y},${f.w},${f.h},${f.name ?? ''}`).join('|')}#${c.x},${c.y},${c.zoom},${this.language}`
+		if (signature === this.frameSignature) return
+		this.frameSignature = signature
+		const nodes = frames.map((f) => {
+			const def = this.definitions.get(f.kind)
+			const kind = def ? translate(this.language, def.nameKey as Key) : ''
+			const x = (f.x - c.x) * c.zoom
+			const y = (f.y - c.y) * c.zoom
+			const group = svg('g', { 'aria-label': kind })
+			group.setAttribute('data-part', 'frame')
+			group.setAttribute('data-shape', f.id)
+			const tip = svg('title')
+			tip.textContent = kind
+			const rect = svg('rect', {
+				x,
+				y,
+				width: f.w * c.zoom,
+				height: f.h * c.zoom,
+				fill: 'none',
+				stroke: FRAME_COLOR,
+				'stroke-width': 1,
+				'stroke-dasharray': '6 4',
+			})
+			group.append(tip, rect)
+			if (f.name) {
+				const text = svg('text', {
+					x,
+					y: y - FRAME_NAME_GAP,
+					fill: FRAME_COLOR,
+					style: `font-size:${FRAME_NAME_SIZE}px;font-family:${FRAME_FONT}`,
+				})
+				text.setAttribute('data-part', 'frame-name')
+				text.textContent = f.name
+				group.append(text)
+			}
+			return group
+		})
+		this.frameLayer.replaceChildren(...nodes)
 	}
 
 	private drawCamera(c: Camera): void {

@@ -5,6 +5,7 @@ import {
 	addCard,
 	armTool,
 	bar,
+	base,
 	buildTtufx,
 	buildTtufxV2,
 	chooseLanguage,
@@ -17,6 +18,7 @@ import {
 	drawnOrder,
 	duplicateShortcut,
 	eventLog,
+	frame,
 	freeText,
 	importImages,
 	make,
@@ -38,7 +40,9 @@ import {
 	saveFile,
 	screenBox,
 	seed,
+	selectAllShortcut,
 	selectedIds,
+	setCamera,
 	switchPage,
 	toScreen,
 	viewCenter,
@@ -908,5 +912,29 @@ test.describe('A connector takes its place in the free stack by its line', () =>
 		await drag(page, { x: 180, y: 150 }, { x: 180, y: 250 })
 		expect(await readRoute(page, 'k')).not.toEqual(route)
 		expect(await ids(page)).toEqual(['R', 'k', 'P'])
+	})
+})
+
+test.describe('The free elements form one stack above every unFIX element', () => {
+	test('A frame stays behind every unFIX element', async ({ page }) => {
+		await seed(page, { shapes: [base('B', 100, 100), bar('K', undefined, 120, 180, 160, 44)] })
+		await setCamera(page, { x: -200, y: -50, zoom: 1 })
+		await armTool(page, 'frame')
+		await click(page, { x: 200, y: 200 })
+		const kinds = (await readShapes(page)).map((s) => s.kind)
+		expect(kinds[0]).toBe('frame')
+		expect(kinds).toHaveLength(3)
+	})
+
+	test('The stacking commands leave a frame in place', async ({ page }) => {
+		await seed(page, {
+			shapes: [frame({ id: 'F', x: 0, y: 0, name: 'Intro' }), postIt('P', 300, 300)],
+		})
+		await setCamera(page, { x: -200, y: -50, zoom: 1 })
+		await selectAllShortcut(page)
+		for (const key of [']', 'Alt+BracketRight', 'Alt+BracketLeft', '[']) {
+			await page.keyboard.press(key)
+			expect((await readShapes(page))[0]?.id, key).toBe('F')
+		}
 	})
 })

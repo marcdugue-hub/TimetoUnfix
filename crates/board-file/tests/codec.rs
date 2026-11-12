@@ -44,6 +44,7 @@ fn shape(id: &str, kind: &str, parent: Option<&str>, x: f64, y: f64) -> Shape {
         number: None,
         asset: None,
         text_fit: false,
+        name: None,
         group: None,
     }
 }
@@ -62,6 +63,7 @@ fn sample() -> Document {
             grid: false,
             snap: false,
             guides: true,
+            frame_ratio: Default::default(),
         },
         next_id: 2,
         ..Document::default()
@@ -1661,4 +1663,99 @@ fn a_connector_with_no_label_writes_no_text() {
         assert!(written.get(key).is_none(), "{key}: {written}");
     }
     assert!(written["connector"].get("labelAt").is_none(), "{written}");
+}
+
+// ---------------------------------------- spec `document-file` changed by `frames`
+
+fn a_frame(id: &str, name: Option<&str>) -> Shape {
+    let mut s = shape(id, "frame", None, 0.0, 0.0);
+    s.w = 1280.0;
+    s.h = 720.0;
+    s.name = name.map(str::to_owned);
+    s
+}
+
+/// The shapes of the first page of a saved `document.json`.
+fn saved_shapes(bytes: &[u8]) -> Vec<serde_json::Value> {
+    let doc: serde_json::Value = serde_json::from_slice(&entry(bytes, "document.json")).unwrap();
+    doc["pages"][0]["shapes"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default()
+}
+
+/// The frames and the frame ratio travel in the file › A frame writes its kind, its box and its
+/// name only.
+#[test]
+fn a_frame_writes_its_kind_its_box_and_its_name_only() {
+    let doc = Document {
+        shapes: vec![a_frame("F", Some("Intro"))],
+        ..Document::default()
+    };
+    let bytes = save(&doc);
+    let shapes = saved_shapes(&bytes);
+    let frame = shapes[0].as_object().expect("a frame");
+    let mut keys: Vec<&str> = frame.keys().map(String::as_str).collect();
+    keys.sort_unstable();
+    assert_eq!(keys, ["h", "id", "kind", "name", "parent", "w", "x", "y"]);
+    assert_eq!(frame["kind"], "frame");
+    assert_eq!(frame["name"], "Intro");
+    assert!(frame["parent"].is_null());
+    let opened = decode(&bytes).expect("opens");
+    assert_eq!(opened.document.shapes[0].name.as_deref(), Some("Intro"));
+}
+
+/// The frames and the frame ratio travel in the file › A 16:9 document writes no ratio.
+#[test]
+fn a_16_9_document_writes_no_ratio() {
+    let doc = Document {
+        shapes: vec![a_frame("F", Some("Intro"))],
+        ..Document::default()
+    };
+    let json = String::from_utf8(entry(&save(&doc), "document.json")).unwrap();
+    assert!(!json.contains("frameRatio"), "{json}");
+    let mut four = doc.clone();
+    four.settings.frame_ratio = board_model::FrameRatio::Standard;
+    let value: serde_json::Value =
+        serde_json::from_slice(&entry(&save(&four), "document.json")).unwrap();
+    assert_eq!(value["settings"]["frameRatio"], "4:3");
+    let opened = decode(&save(&four)).expect("opens");
+    assert_eq!(
+        opened.document.settings.frame_ratio,
+        board_model::FrameRatio::Standard
+    );
+}
+
+/// The frames and the frame ratio travel in the file › An unknown ratio reads as 16:9.
+#[test]
+fn an_unknown_ratio_reads_as_16_9() {
+    let doc = Document {
+        shapes: vec![a_frame("F", None)],
+        ..Document::default()
+    };
+    let mut value: serde_json::Value =
+        serde_json::from_slice(&entry(&save(&doc), "document.json")).unwrap();
+    value["settings"]["frameRatio"] = serde_json::json!("21:9");
+    let bytes = archive(&[
+        ("manifest.json", &manifest_json(FORMAT_VERSION)),
+        ("document.json", &serde_json::to_vec(&value).unwrap()),
+    ]);
+    let opened = decode(&bytes).expect("opens with no error");
+    assert_eq!(
+        opened.document.settings.frame_ratio,
+        board_model::FrameRatio::Wide
+    );
+    let json = String::from_utf8(entry(&save(&opened.document), "document.json")).unwrap();
+    assert!(!json.contains("frameRatio"), "{json}");
+}
+
+/// The frames and the frame ratio travel in the file › Saving frames is repeatable.
+#[test]
+fn saving_frames_is_repeatable() {
+    let mut doc = Document {
+        shapes: vec![a_frame("F", Some("Intro")), a_frame("G", Some("Detail"))],
+        ..Document::default()
+    };
+    doc.settings.frame_ratio = board_model::FrameRatio::Standard;
+    assert_eq!(save(&doc), save(&doc));
 }

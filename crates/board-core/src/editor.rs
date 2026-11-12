@@ -260,6 +260,9 @@ pub struct Editor {
     /// What the page reported about the drawn text of the shapes that ask for it (`TextExtent`),
     /// by shape. Session state, never a record: not saved, not in the history.
     extents: BTreeMap<ShapeId, Extent>,
+    /// The drawn size of the name of each frame, in screen pixels, as the page measured it
+    /// (`NameExtent`, frames design D4), with the name it was measured for. Session state.
+    name_extents: BTreeMap<ShapeId, (String, f64, f64)>,
     /// The text each shape was last listed for in `Delta::measure`, so that it is listed once per
     /// change of its text.
     asked: BTreeMap<ShapeId, String>,
@@ -453,6 +456,9 @@ impl Editor {
             self.doc.switch_to(index);
             self.settle_legend();
         }
+        // The height of every frame follows the ratio of the document, whatever the file wrote
+        // (frames, design D3): derived data, so the open marks nothing modified.
+        self.settle_frames();
         self.assets = assets;
         self.history.clear();
         self.style_preview = None;
@@ -586,6 +592,7 @@ impl Editor {
                 | Input::PasteText { .. }
                 | Input::TextMeasured { .. }
                 | Input::TextExtent { .. }
+                | Input::NameExtent { .. }
         );
         match input {
             Input::PointerDown {
@@ -619,6 +626,8 @@ impl Editor {
             Input::SetGrid { enabled, .. } => self.doc.settings.grid = enabled,
             Input::SetSnap { enabled, .. } => self.doc.settings.snap = enabled,
             Input::SetGuides { enabled, .. } => self.doc.settings.guides = enabled,
+            Input::SetFrameRatio { ratio, .. } => self.set_frame_ratio(&ratio),
+            Input::RenameFrame { id, name, .. } => self.rename_frame(&id, &name),
             Input::SetDocumentProperties {
                 title,
                 author,
@@ -722,6 +731,13 @@ impl Editor {
                 height,
                 ..
             } => self.text_extent(&id, &text, width, height),
+            Input::NameExtent {
+                id,
+                name,
+                width,
+                height,
+                ..
+            } => self.name_extent(&id, &name, width, height),
             Input::Compose {
                 command, text_mins, ..
             } => self.compose(command, &text_mins),
@@ -862,6 +878,8 @@ impl Editor {
         // The legend is settled after every call that may have changed the shapes: a gesture, an
         // undo, a redo, an open, a seed (design D4). Derived data, never a history operation.
         self.settle_legend();
+        // The height of every frame follows the frame ratio of the document (frames, design D3).
+        self.settle_frames();
         let reset = std::mem::take(&mut self.reset);
         let dirty = std::mem::take(&mut self.dirty);
         // Computed here, not at the deletion, so that a shape deleted and restored within one
@@ -1005,6 +1023,9 @@ impl Editor {
                         crate::connectors::distance_to_polyline(p, &line) <= band
                     }) || self.label_hit(s, p)
                 }
+                // A frame is hit on a band of its line, of a fixed screen size, and on its drawn
+                // name (frames, design D4): a press inside it goes on to what lies under it.
+                HitArea::Band => self.frame_hit(s, &poly, p),
                 HitArea::Surface => {
                     point_in_convex(p, &poly)
                         || distance_to_outline(p, &poly) <= margin
@@ -1943,6 +1964,9 @@ mod connector_label;
 
 #[path = "editor_connectors.rs"]
 pub(crate) mod connectors_edit;
+
+#[path = "editor_frames.rs"]
+pub(crate) mod frames_edit;
 
 #[cfg(test)]
 #[path = "editor_tests.rs"]

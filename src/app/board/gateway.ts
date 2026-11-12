@@ -7,6 +7,7 @@ import type {
 	Delta,
 	Document,
 	DocumentProperties,
+	FrameRatio,
 	ImageCode,
 	ImageItem,
 	ImageResult,
@@ -38,6 +39,14 @@ import init, {
 	write_text,
 } from '../../core-pkg/board'
 import type { HostAdapter, HostCommand, HostFile, HostImage, SaveMode } from '../../host'
+import type { ExportInfo, ExportScope } from '../export/ExportDialog'
+import { frameBox, frameParts, partsOfIds, type ScopeShape, selectionIds } from '../export/scope'
+import type { FrameNameSession } from '../frames/FrameNameField'
+import type { FrameSession } from '../frames/FrameToolbar'
+
+/** The height of the name field of a frame, in pixels (its CSS). */
+const FRAME_FIELD_HEIGHT = 20
+
 import { readImageFiles } from '../../host/read-images'
 import { DEFAULT_LANGUAGE, isLanguage, type Language } from '../../i18n'
 import type { Card, Deck } from '../cards/catalog'
@@ -322,6 +331,10 @@ export interface UiState {
 	connectorStyle: ConnectorStyleSession | null
 	/** The text being edited, while a shape is open for editing. */
 	editing: EditSession | null
+	/** The name of a frame open for renaming, and where its field goes (spec `frames`, D7). */
+	frameName: FrameNameSession | null
+	/** The selection bar of a frame: exactly one frame selected, no gesture (`frames`, D13). */
+	frame: FrameSession | null
 	nonOverlap: boolean
 	/** The member resize rule, independent of `nonOverlap`. */
 	memberNonOverlap: boolean
@@ -558,7 +571,19 @@ export class BoardGateway {
 		// intermediate state is never painted. A replay carries these inputs in its log.
 		if (record && input.type === 'pointerMove' && delta.resizing) return this.measureResized(delta)
 		if (record && delta.measure.length > 0) return this.measureExtents(delta)
+		if (record) return this.measureFrameNames(delta)
 		return delta
+	}
+
+	/**
+	 * The core hits the name of a frame from the size the page measures (spec `frames`, design D4):
+	 * a new or renamed name is measured and sent in the same task, so that the log holds it.
+	 */
+	private measureFrameNames(delta: Delta): Delta {
+		let last = delta
+		for (const extent of this.scene.frameNameExtents())
+			last = this.send({ type: 'nameExtent', ...extent, t: performance.now() })
+		return last
 	}
 
 	/**
@@ -607,6 +632,7 @@ export class BoardGateway {
 		this.readLanguage()
 		this.emit(delta)
 		this.measureExtents(delta)
+		this.measureFrameNames(delta)
 		this.readProperties()
 	}
 
@@ -1153,7 +1179,16 @@ export class BoardGateway {
 	 * the core stores them and closes the mode.
 	 */
 	endEdit(): void {
-		if (this.editing() === null) return
+		const editing = this.editing()
+		if (editing === null) return
+		// The name of a frame is applied as a blur of its field would (frames, design D7).
+		if (this.scene.frameOf(editing)) {
+			const read = this.frameNameReader
+			this.frameNameReader = null
+			if (read) this.finishFrameName(editing, read())
+			else this.finishFrameName(editing, null)
+			return
+		}
 		const { text, minHeight } = this.overlay.commit()
 		this.send({ type: 'commitText', text, minHeight, t: performance.now() })
 	}
@@ -1198,6 +1233,7 @@ export class BoardGateway {
 		this.readLanguage()
 		this.emit(result.ok)
 		this.measureExtents(result.ok)
+		this.measureFrameNames(result.ok)
 		this.readProperties()
 	}
 
@@ -1237,12 +1273,53 @@ export class BoardGateway {
 	 * ended before, as for Save. The box is measured on the drawn groups, the choices come from
 	 * the document and, for a document with none, from the grid setting of the moment (design D9).
 	 */
-	exportInfo(): { box: { w: number; h: number }; initial: Choices } | null {
+	exportInfo(frameId?: string): ExportInfo | null {
 		this.endEdit()
-		const box = boxOfParts(this.scene.exportParts())
+		const parts = this.scene.exportParts()
+		const box = boxOfParts(parts)
 		if (!box) return null
 		const recorded = this.board.export_settings()
-		return { box, initial: initialChoices(recorded, this.lastDelta?.grid ?? false) }
+		const frames = this.scene
+			.framesInOrder()
+			.map((f) => ({ id: f.id, name: f.name ?? '', box: frameBox(f) }))
+		const selection = this.lastDelta?.selection.map((o) => o.id) ?? []
+		const selectionBox = boxOfParts(partsOfIds(parts, selectionIds(selection, this.scopeShapes())))
+		const selectedFrame = selection.find((id) => frames.some((f) => f.id === id)) ?? null
+		return {
+			box,
+			initial: initialChoices(recorded, this.lastDelta?.grid ?? false),
+			selectionBox,
+			frames,
+			selectedFrame,
+			scope: frameId !== undefined && frames.some((f) => f.id === frameId) ? 'frame' : 'page',
+			frameId: frameId ?? null,
+		}
+	}
+
+	/** The shapes of the page as the scopes read them (design D12): ids, parents, frames. */
+	private scopeShapes(): ScopeShape[] {
+		return this.board.document().shapes.map((s) => ({
+			id: s.id,
+			parent: s.parent ?? undefined,
+			frame: this.definitions.find((d) => d.key === s.kind)?.frame !== undefined,
+		}))
+	}
+
+	/** What a single file of a scope reads from the board (design D12 of `frames`). */
+	private scopedSource(scope: ExportScope): ExportSource | null {
+		const source = this.exportSource()
+		if (scope.type === 'selection') {
+			const selection = this.lastDelta?.selection.map((o) => o.id) ?? []
+			const ids = selectionIds(selection, this.scopeShapes())
+			return { ...source, parts: partsOfIds(source.parts, ids) }
+		}
+		if (scope.type === 'frame') {
+			const shape = this.scene.framesInOrder().find((f) => f.id === scope.frameId)
+			if (!shape) return null
+			const rect = frameBox(shape)
+			return { ...source, parts: frameParts(source.parts, rect), box: rect, clip: rect }
+		}
+		return source
 	}
 
 	/**
@@ -1252,15 +1329,30 @@ export class BoardGateway {
 	 * file and one of the four values differs from the one the dialog started with; a canceled
 	 * dialog or a failed write leaves the document as it was. Answers what happened.
 	 */
-	async exportFile(choices: Choices, started: Choices, allPages = false): Promise<ExportAnswer> {
-		if (allPages) return this.exportAllPages(choices, started)
+	async exportFile(
+		choices: Choices,
+		started: Choices,
+		allPages = false,
+		scope: ExportScope = { type: 'page' },
+	): Promise<ExportAnswer> {
+		if (allPages && scope.type === 'page') return this.exportAllPages(choices, started)
+		// The file of a frame is named after the document and the frame (design D12).
+		const frameName =
+			scope.type === 'frame'
+				? this.scene.framesInOrder().find((f) => f.id === scope.frameId)?.name
+				: undefined
 		const name = exportFileName(
-			{ title: this.props.title, file: this.fileName ?? undefined },
+			{
+				title: this.props.title,
+				file: this.fileName ?? undefined,
+				...(frameName ? { extra: frameName } : {}),
+			},
 			choices.format,
 		)
 		let saved: { name: string } | null
 		try {
-			const snapshot = snapshotExport(this.exportSource(), choices.format)
+			const source = this.scopedSource(scope)
+			const snapshot = source ? snapshotExport(source, choices.format) : null
 			if (!snapshot) throw new Error('There is nothing to export')
 			const bytes = await buildFromSnapshot(snapshot, choices)
 			saved = await this.host.saveExport({ name, bytes }, choices.format)
@@ -1409,6 +1501,19 @@ export class BoardGateway {
 	}
 
 	/** Reads the properties from the core and gives the title to the host. */
+	/** The frame ratio of the document, 16:9 when it records none (spec `frames`, design D11). */
+	frameRatio(): FrameRatio {
+		return this.board.document().settings?.frameRatio ?? '16:9'
+	}
+
+	/**
+	 * Writes the frame ratio of the document (design D11): one input, a setting like the switches,
+	 * never an undo step; the core re-fits every frame.
+	 */
+	setFrameRatio(ratio: FrameRatio): void {
+		this.send({ type: 'setFrameRatio', ratio, t: performance.now() })
+	}
+
 	private readProperties(): void {
 		this.props = this.board.properties()
 		this.host.setDocumentTitle(this.props.title ?? null)
@@ -1745,6 +1850,82 @@ export class BoardGateway {
 		this.modified = delta.modified
 		this.reportModified()
 		this.publish()
+	}
+
+	private lastFrameName: FrameNameSession | null = null
+	private lastFrameBar: FrameSession | null = null
+
+	/**
+	 * The selection bar of a frame (design D13): exactly one selected shape, a frame, no gesture,
+	 * nothing open. Anchored on the box of the frame in screen pixels.
+	 */
+	private frameSession(delta: Delta): FrameSession | null {
+		const [o, ...rest] = delta.selection
+		const isFrame = o && this.definitions.find((d) => d.key === o.kind)?.frame !== undefined
+		if (
+			!o ||
+			rest.length > 0 ||
+			!isFrame ||
+			delta.dragging ||
+			delta.resizing ||
+			delta.brush ||
+			delta.editing
+		) {
+			this.lastFrameBar = null
+			return null
+		}
+		const c = delta.camera
+		const anchor = {
+			x: (o.x - c.x) * c.zoom,
+			y: (o.y - c.y) * c.zoom,
+			w: o.w * c.zoom,
+			h: o.h * c.zoom,
+		}
+		const next: FrameSession = { id: o.id, anchor }
+		const last = this.lastFrameBar
+		if (last && JSON.stringify(last) === JSON.stringify(next)) return last
+		this.lastFrameBar = next
+		return next
+	}
+	/** Reads the text of the open name field of a frame (frames, design D7). */
+	private frameNameReader: (() => string) | null = null
+
+	setFrameNameReader(read: (() => string) | null): void {
+		this.frameNameReader = read
+	}
+
+	/**
+	 * The frame open for renaming (design D7): the core says which shape is open; a shape of a kind
+	 * with the frame part opens the name field over its drawn name, in client pixels. The same object
+	 * while nothing in it moved.
+	 */
+	private frameNameSession(delta: Delta): FrameNameSession | null {
+		const id = delta.editing
+		const shape = id ? this.scene.frameOf(id) : undefined
+		if (!id || !shape) {
+			this.lastFrameName = null
+			return null
+		}
+		const r = this.root.getBoundingClientRect()
+		const c = delta.camera
+		const left = r.left + (shape.x - c.x) * c.zoom
+		const top = r.top + (shape.y - c.y) * c.zoom - FRAME_FIELD_HEIGHT - 2
+		const name = shape.name ?? ''
+		const last = this.lastFrameName
+		if (last && last.id === id && last.name === name && last.left === left && last.top === top)
+			return last
+		this.lastFrameName = { id, name, left, top }
+		return this.lastFrameName
+	}
+
+	/**
+	 * The name field of a frame closed (design D7): Enter or a blur rename it, one undo step when
+	 * the name changes; Escape closes the field with nothing applied.
+	 */
+	finishFrameName(id: string, value: string | null): void {
+		if (value === null)
+			this.send({ type: 'commitText', text: '', minHeight: 0, t: performance.now() })
+		else this.send({ type: 'renameFrame', id, name: value, t: performance.now() })
 	}
 
 	private lastSession: EditSession | null = null
@@ -2344,6 +2525,8 @@ export class BoardGateway {
 			shapeStyle: this.shapeStyleSession(delta),
 			connectorStyle: this.connectorStyleSession(delta),
 			editing: this.session(delta),
+			frameName: this.frameNameSession(delta),
+			frame: this.frameSession(delta),
 			nonOverlap: delta.nonOverlap,
 			memberNonOverlap: delta.memberNonOverlap,
 			scaleMembers: delta.scaleMembers,

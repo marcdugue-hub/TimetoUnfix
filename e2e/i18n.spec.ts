@@ -34,6 +34,7 @@ import {
 	exportSize,
 	fileOf,
 	formatOption,
+	frame,
 	freeText,
 	gridToggleOfExport,
 	installHostCommands,
@@ -65,16 +66,20 @@ import {
 	pressedTools,
 	propertiesAuthor,
 	propertiesDescription,
+	propertiesFrameRatio,
 	propertiesLanguage,
+	propertiesPresentation,
 	propertiesTitle,
 	readDocument,
 	readShape,
 	readTtufx,
 	saveFile,
 	scaleOption,
+	scopeOption,
 	seed,
 	selectedIds,
 	sendLanguageCommand,
+	setCamera,
 	setExportChoices,
 	setProperties,
 	thumb,
@@ -341,15 +346,15 @@ test.describe('unFIX terms are not translated', () => {
 						'button[data-testid^="palette-"]:not([data-testid="palette-legend"]):not([data-testid="palette-cards"]):not([data-testid="palette-import-image"])',
 					)
 					.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label')))
-				expect(names).toHaveLength(32)
-				expect(new Set(names).size).toBe(32)
-				// The 50 kinds (since `connectors-model`): the 32 tiles and the eighteen kinds the toolbars, the files, the Legend button, the Import image button, the cards dialog and the clipboard reach.
+				expect(names).toHaveLength(33)
+				expect(new Set(names).size).toBe(33)
+				// The 51 kinds (since `frames`): the 33 tiles and the eighteen kinds the toolbars, the files, the Legend button, the Import image button, the cards dialog and the clipboard reach.
 				const kinds = await page.evaluate(() => window.__e2e?.definitions() ?? [])
-				expect(kinds).toHaveLength(50)
+				expect(kinds).toHaveLength(51)
 				const language = (await page.locator('html').getAttribute('lang')) === 'fr' ? 'fr' : 'en'
 				const all = kinds.map((d) => dictionaries[language][d.nameKey as Key])
 				for (const name of all) expect((name ?? '').trim()).not.toBe('')
-				expect(new Set(all).size).toBe(50)
+				expect(new Set(all).size).toBe(51)
 			})
 		})
 	}
@@ -393,11 +398,32 @@ test.describe('The document holds no interface text', () => {
 			documents.push(await readDocument(page))
 			await context.close()
 		}
-		// The French user chose French, which the document records; nothing else differs.
+		// The French user chose French, which the document records; nothing else differs. None of
+		// the shapes is a frame, whose default name is written in the language of the document
+		// (spec `i18n` changed by `frames`).
 		expect(withoutLanguage(documents[0] as Document)).toEqual(
 			withoutLanguage(documents[1] as Document),
 		)
 		expect(JSON.stringify(documents[0])).not.toMatch(/Crew bar|Barre/)
+	})
+})
+
+test.describe('The document holds no interface text', () => {
+	test('The default name of a frame is written in the language of the document', async ({
+		page,
+	}) => {
+		const names: (string | undefined)[] = []
+		for (const language of ['en', 'fr']) {
+			await openEditor(page)
+			await seed(page, { shapes: [], language })
+			await createShape(page, 'frame', { x: 400, y: 350 })
+			const { document } = readTtufx((await saveFile(page)).bytes)
+			const frame = (document.shapes as { kind: string; name?: string }[]).find(
+				(s) => s.kind === 'frame',
+			)
+			names.push(frame?.name)
+		}
+		expect(names).toEqual(['Frame 1', 'Cadre 1'])
 	})
 })
 
@@ -2663,5 +2689,75 @@ test.describe('The connector style bar is named in both languages', () => {
 				await page.keyboard.press('Escape')
 			}
 		})
+	})
+})
+
+test.describe('The frames and the export scope are named in both languages', () => {
+	test('The Frame tile is named in both languages', async ({ page }) => {
+		await openEditor(page)
+		const tile = page.getByTestId('palette-frame')
+		await expect(tile).toHaveAttribute('aria-label', 'Frame')
+		await chooseLanguage(page, 'fr')
+		await expect(tile).toHaveAttribute('aria-label', 'Cadre')
+		await tile.hover()
+		await expect(page.getByRole('tooltip')).toHaveText('Cadre')
+	})
+
+	test('The Export frame button is named in both languages', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, {
+			shapes: [frame({ id: 'F', x: 0, y: 0, name: 'Intro' }), postIt('P', 300, 300)],
+		})
+		await setCamera(page, { x: -200, y: -50, zoom: 1 })
+		await click(page, { x: 2, y: 200 })
+		await expect(page.getByTestId('frame-export')).toHaveAccessibleName('Export frame')
+		await chooseLanguage(page, 'fr')
+		await click(page, { x: 2, y: 200 })
+		await expect(page.getByTestId('frame-export')).toHaveAccessibleName('Exporter le cadre')
+	})
+
+	test('The Presentation section is named in both languages', async ({ page }) => {
+		await openEditorInFrench(page)
+		await openProperties(page)
+		await expect(propertiesPresentation(page).getByRole('heading')).toHaveText('Présentation')
+		await expect(propertiesFrameRatio(page)).toHaveAccessibleName('Format des cadres')
+		const options = await propertiesFrameRatio(page)
+			.locator('option')
+			.evaluateAll((nodes) => nodes.map((n) => n.textContent))
+		expect(options).toEqual(['16:9', '4:3'])
+	})
+
+	test('The scope is named in both languages', async ({ page }) => {
+		await openEditor(page)
+		await seed(page, { shapes: [postIt('P', 300, 300)] })
+		const names = async () =>
+			Promise.all(
+				(['page', 'selection', 'frame'] as const).map(async (scope) =>
+					(await scopeOption(page, scope).locator('xpath=..').innerText()).trim(),
+				),
+			)
+		await openExport(page)
+		await expect(page.getByTestId('export-scope').locator('legend')).toHaveText('Scope')
+		expect(await names()).toEqual(['Whole drawing', 'Selection', 'Frame'])
+		await exportCancel(page).click()
+		// A modal dialog owns the window in the web build: the language is switched between two
+		// openings of the dialog.
+		await chooseLanguage(page, 'fr')
+		await openExport(page)
+		await expect(page.getByTestId('export-scope').locator('legend')).toHaveText('Étendue')
+		expect(await names()).toEqual(['Tout le dessin', 'Sélection', 'Cadre'])
+	})
+
+	test('The frame keys exist in both dictionaries', async () => {
+		const keys = (Object.keys(dictionaries.en) as Key[]).filter((k) =>
+			/^(frame\.|kind\.frame$|properties\.(presentation|frameRatio)$|export\.(scope|frameChoice))/.test(
+				k,
+			),
+		)
+		expect(keys.length).toBeGreaterThanOrEqual(12)
+		for (const key of keys) {
+			expect(dictionaries.fr[key], key).toBeTruthy()
+			expect(dictionaries.en[key], key).toBeTruthy()
+		}
 	})
 })

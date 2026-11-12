@@ -381,6 +381,15 @@ pub struct Shape {
     )]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub connector: Option<Connector>,
+    /// The name of a frame (frames, design D2), written only when present, so that a document with
+    /// no frame is written exactly as before. A value that is not a string reads as none.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "lenient_name"
+    )]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub name: Option<String>,
 }
 
 /// An anchor of a connectable shape: the middle of a side of its box, turned with the shape
@@ -671,6 +680,85 @@ pub struct Settings {
     /// the guides on.
     #[serde(default = "enabled")]
     pub guides: bool,
+    /// The width over height of every frame of the document (spec `frames`): 16:9 by default.
+    #[serde(
+        default,
+        skip_serializing_if = "FrameRatio::is_wide",
+        deserialize_with = "frame_ratio"
+    )]
+    pub frame_ratio: FrameRatio,
+}
+
+/// The frame ratio of a document (frames, design D2).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(Tsify))]
+pub enum FrameRatio {
+    /// 16:9, the default.
+    #[default]
+    #[serde(rename = "16:9")]
+    Wide,
+    /// 4:3.
+    #[serde(rename = "4:3")]
+    Standard,
+}
+
+impl FrameRatio {
+    /// The default, written as no field.
+    pub fn is_wide(&self) -> bool {
+        *self == FrameRatio::Wide
+    }
+
+    /// The ratio as a number, width over height.
+    pub fn value(self) -> f64 {
+        match self {
+            FrameRatio::Wide => 16.0 / 9.0,
+            FrameRatio::Standard => 4.0 / 3.0,
+        }
+    }
+}
+
+/// Every value but the string `"4:3"` reads as 16:9, with no error (frames, design D2).
+fn frame_ratio<'de, D>(deserializer: D) -> Result<FrameRatio, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Lenient {
+        Text(String),
+        Other(serde::de::IgnoredAny),
+    }
+    Ok(match Lenient::deserialize(deserializer)? {
+        Lenient::Text(t) if t == "4:3" => FrameRatio::Standard,
+        _ => FrameRatio::Wide,
+    })
+}
+
+/// A name that is not a string reads as none (frames, design D2).
+fn lenient_name<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Lenient {
+        Text(String),
+        Other(serde::de::IgnoredAny),
+    }
+    Ok(match Option::<Lenient>::deserialize(deserializer)? {
+        Some(Lenient::Text(t)) => Some(t),
+        _ => None,
+    })
+}
+
+/// The word of the default name of a frame in the language of the document (frames, design D6).
+/// The word is document data keyed by the language code, beside `default_page_name`; the
+/// dictionaries of the page hold the same words (guarded by a test of the gateway).
+pub fn frame_word(language: Option<&str>) -> &'static str {
+    match language {
+        Some("fr") => "Cadre",
+        _ => "Frame",
+    }
 }
 
 fn enabled() -> bool {
@@ -687,6 +775,7 @@ impl Default for Settings {
             grid: false,
             snap: false,
             guides: true,
+            frame_ratio: FrameRatio::Wide,
         }
     }
 }
@@ -1094,6 +1183,7 @@ mod tests {
             number: None,
             asset: None,
             text_fit: false,
+            name: None,
             group: None,
         }
     }
@@ -2097,5 +2187,75 @@ mod tests {
         assert!(!json.contains("angle"), "{json}");
         // Two saves of the opened document are byte for byte identical.
         assert_eq!(serde_json::to_string(&doc).unwrap(), json);
+    }
+
+    // Spec `document-file` changed by `frames`: "The frames and the frame ratio travel in the file".
+
+    #[test]
+    fn a_frame_ratio_of_4_3_is_written_and_read() {
+        let settings = Settings {
+            frame_ratio: FrameRatio::Standard,
+            ..Settings::default()
+        };
+        let json = serde_json::to_string(&settings).unwrap();
+        assert!(json.contains(r#""frameRatio":"4:3""#), "{json}");
+        let back: Settings = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.frame_ratio, FrameRatio::Standard);
+        assert_eq!(FrameRatio::Standard.value(), 4.0 / 3.0);
+        assert_eq!(FrameRatio::Wide.value(), 16.0 / 9.0);
+    }
+
+    #[test]
+    fn a_16_9_document_writes_no_frame_ratio() {
+        let json = serde_json::to_string(&Settings::default()).unwrap();
+        assert!(!json.contains("frameRatio"), "{json}");
+        let doc: Document = serde_json::from_str(r#"{"shapes":[]}"#).unwrap();
+        assert_eq!(doc.settings.frame_ratio, FrameRatio::Wide);
+    }
+
+    #[test]
+    fn an_unknown_frame_ratio_reads_as_16_9() {
+        for value in [r#""3:2""#, "12", "null", r#"{"a":1}"#, r#""16:9""#] {
+            let json =
+                format!(r#"{{"shapes":[],"settings":{{"nonOverlap":true,"frameRatio":{value}}}}}"#);
+            let doc: Document = serde_json::from_str(&json).unwrap();
+            assert_eq!(doc.settings.frame_ratio, FrameRatio::Wide, "{value}");
+        }
+        let doc: Document = serde_json::from_str(
+            r#"{"shapes":[],"settings":{"nonOverlap":true,"frameRatio":"4:3"}}"#,
+        )
+        .unwrap();
+        assert_eq!(doc.settings.frame_ratio, FrameRatio::Standard);
+    }
+
+    #[test]
+    fn a_shape_name_is_written_only_when_present() {
+        let mut frame = shape("F", "frame", None);
+        let value = serde_json::to_value(&frame).unwrap();
+        assert!(value.get("name").is_none(), "{value}");
+        frame.name = Some("Intro".into());
+        let value = serde_json::to_value(&frame).unwrap();
+        assert_eq!(value["name"], "Intro");
+        let back: Shape = serde_json::from_value(value).unwrap();
+        assert_eq!(back.name.as_deref(), Some("Intro"));
+    }
+
+    #[test]
+    fn a_name_that_is_not_a_string_reads_as_none() {
+        for name in ["12", "true", "{}", "[]", "null"] {
+            let json =
+                format!(r#"{{"id":"F","kind":"frame","x":0,"y":0,"w":160,"h":90,"name":{name}}}"#);
+            let shape: Shape =
+                serde_json::from_str(&json).unwrap_or_else(|e| panic!("{name}: {e}"));
+            assert_eq!(shape.name, None, "{name}");
+        }
+    }
+
+    #[test]
+    fn frame_word_is_cadre_in_french_and_frame_otherwise() {
+        assert_eq!(frame_word(Some("fr")), "Cadre");
+        assert_eq!(frame_word(Some("en")), "Frame");
+        assert_eq!(frame_word(None), "Frame");
+        assert_eq!(frame_word(Some("de")), "Frame");
     }
 }

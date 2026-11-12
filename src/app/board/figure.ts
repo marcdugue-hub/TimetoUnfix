@@ -566,3 +566,35 @@ export function markerLayer(
 	node.setAttribute('data-icon-color', color)
 	return [discNode(at, size, discColor), node]
 }
+
+/**
+ * The figure of the Frame tile (spec `icon-toolbar`, change `frames`, design D10): a 16:9 rectangle
+ * with no fill and a dashed outline in the blue of the interface, and a short bar of the same blue
+ * above its top left corner standing for the name. `side` is the inner side of the tile.
+ */
+export function frameTile(side: number): SVGElement[] {
+	const w = side
+	const h = (side * 9) / 16
+	const y = (side - h) / 2 + 2
+	const rect = svg('rect', {
+		x: 0,
+		y,
+		width: w,
+		height: h,
+		fill: 'none',
+		stroke: SELECTION_COLOR,
+		'stroke-width': 1.5,
+		'stroke-dasharray': '3 2',
+	})
+	rect.setAttribute('data-part', 'tile-frame')
+	const bar = svg('line', {
+		x1: 0,
+		y1: y - 3,
+		x2: side * 0.4,
+		y2: y - 3,
+		stroke: SELECTION_COLOR,
+		'stroke-width': 2,
+	})
+	bar.setAttribute('data-part', 'tile-frame-name')
+	return [rect, bar]
+}

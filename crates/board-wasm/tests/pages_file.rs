@@ -33,6 +33,7 @@ fn shape(id: &str, kind: &str, x: f64) -> Shape {
         number: None,
         asset: None,
         text_fit: false,
+        name: None,
         group: None,
     }
 }

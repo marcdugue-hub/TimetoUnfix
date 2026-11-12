@@ -332,10 +332,12 @@ test.describe('The shadows keep the board fluid', () => {
 		})
 		await setCamera(page, { x: 0, y: 0, zoom: 0.6 })
 		await page.waitForTimeout(300)
-		// Every kind of the table is drawn, with the shadows switch on.
-		const drawn = await page.evaluate(() =>
-			[...document.querySelectorAll('[data-shape-id]')].map((n) => n.getAttribute('data-kind')),
-		)
+		// Every kind of the table is drawn, with the shadows switch on. A frame is drawn by the frame
+		// layer, not as a shape (spec `frames`, "A frame is a discreet marker drawn only while editing").
+		const drawn = await page.evaluate(() => [
+			...[...document.querySelectorAll('[data-shape-id]')].map((n) => n.getAttribute('data-kind')),
+			...[...document.querySelectorAll('[data-part="frame"]')].map(() => 'frame'),
+		])
 		expect(new Set(drawn)).toEqual(new Set(definitions.map((d) => d.key)))
 		expect((await readDocument(page)).settings?.shadows ?? true).toBe(true)
 		await expect(page.locator('[data-part="picture"][data-state="loaded"]').first()).toBeVisible()
@@ -490,6 +492,73 @@ test.describe('Drawing a connector keeps the board fluid', () => {
 		await report('drawing a connector', idle, stats, testInfo)
 		expect(lit, 'connection handles lit during the moves').toBeGreaterThan(0)
 		expect((await readShapes(page)).filter((s) => s.kind === 'connector')).toHaveLength(51)
+		expect(stats.moves.length).toBeGreaterThanOrEqual(MOVES)
+		expect(percentile(stats.moves, 0.95)).toBeLessThanOrEqual(MOVE_P95_MS)
+		expect(median(stats.frames)).toBeLessThanOrEqual(idle * FRAME_TOLERANCE)
+	})
+})
+
+/**
+ * The mixed baseline and 40 frames of 1280 by 720 tiled over it (change `frames`, design D17): eight
+ * columns and five rows, 1400 by 800 apart, behind every shape.
+ */
+function framesBaseline(): Document {
+	const doc = mixedBaseline()
+	const frames: Shape[] = []
+	for (let i = 0; i < 40; i++) {
+		frames.push({
+			id: `frame-b${i}`,
+			kind: 'frame',
+			x: (i % 8) * 1400 - 200,
+			y: Math.floor(i / 8) * 800 - 200,
+			w: 1280,
+			h: 720,
+			name: `Frame ${i + 1}`,
+		})
+	}
+	doc.shapes = [...frames, ...doc.shapes]
+	return doc
+}
+
+test.describe('Frames keep the board fluid', () => {
+	const frameCount = async (page: Page) =>
+		(await readShapes(page)).filter((s) => s.kind === 'frame').length
+
+	test('Dragging a shape across a page of many frames', async ({ page }, testInfo) => {
+		await prepare(page, framesBaseline())
+		expect(await frameCount(page)).toBe(40)
+		const idle = await idleFrame(page)
+		const start = leftOf(await readShape(page, 'D'))
+		await startPerf(page)
+		await press(page, start)
+		for (let i = 1; i <= MOVES; i++) {
+			const a = (i / MOVES) * Math.PI * 2
+			const to: Pt = { x: start.x + 40 * Math.sin(a), y: start.y + 40 * (1 - Math.cos(a)) }
+			await moveTo(page, to, 1)
+		}
+		await release(page)
+		const stats = await stopPerf(page)
+		await report('dragging a shape across many frames', idle, stats, testInfo)
+		expect(stats.moves.length).toBeGreaterThanOrEqual(MOVES)
+		expect(percentile(stats.moves, 0.95)).toBeLessThanOrEqual(MOVE_P95_MS)
+		expect(median(stats.frames)).toBeLessThanOrEqual(idle * FRAME_TOLERANCE)
+	})
+
+	test('Drawing a frame on a page of many frames', async ({ page }, testInfo) => {
+		await prepare(page, framesBaseline())
+		expect(await frameCount(page)).toBe(40)
+		const idle = await idleFrame(page)
+		await page.getByTestId('palette-frame').click()
+		const start: Pt = { x: 40, y: 800 }
+		await startPerf(page)
+		await press(page, start)
+		for (let i = 1; i <= MOVES; i++) {
+			await moveTo(page, { x: start.x + (400 * i) / MOVES, y: start.y + (150 * i) / MOVES }, 1)
+		}
+		await release(page)
+		const stats = await stopPerf(page)
+		await report('drawing a frame on many frames', idle, stats, testInfo)
+		expect(await frameCount(page)).toBe(41)
 		expect(stats.moves.length).toBeGreaterThanOrEqual(MOVES)
 		expect(percentile(stats.moves, 0.95)).toBeLessThanOrEqual(MOVE_P95_MS)
 		expect(median(stats.frames)).toBeLessThanOrEqual(idle * FRAME_TOLERANCE)

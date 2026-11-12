@@ -18,6 +18,7 @@ import {
 	drawnOrder,
 	duplicatePage,
 	editingId,
+	frame,
 	freeText,
 	connector as joint,
 	legendButton,
@@ -105,9 +106,12 @@ const CREWS_ON_THE_BOARD: Shape[] = [
 test.describe('The Legend button inserts the legend or finds it', () => {
 	test('The Legend button follows the Text tile', async ({ page }) => {
 		const buttons = page.getByTestId('palette-group-facilitation').locator('button')
-		await expect(buttons).toHaveCount(5)
+		// Six since `frames`: the Frame tile sits between the Text tile and the Legend button (spec
+		// `icon-toolbar` changed).
+		await expect(buttons).toHaveCount(6)
 		await expect(buttons.nth(1)).toHaveAttribute('data-testid', 'palette-text')
-		await expect(buttons.nth(2)).toHaveAttribute('data-testid', 'palette-legend')
+		await expect(buttons.nth(2)).toHaveAttribute('data-testid', 'palette-frame')
+		await expect(buttons.nth(3)).toHaveAttribute('data-testid', 'palette-legend')
 		await expect(legendButton(page)).toHaveAccessibleName('Legend')
 		expect((await legendButton(page).innerText()).trim()).toBe('')
 		const tiles = page
@@ -115,8 +119,8 @@ test.describe('The Legend button inserts the legend or finds it', () => {
 			.locator(
 				'button[data-testid^="palette-"]:not([data-testid="palette-legend"]):not([data-testid="palette-cards"]):not([data-testid="palette-import-image"])',
 			)
-		// 32 shape tiles since `shapes-core` (spec `icon-toolbar` changed).
-		await expect(tiles).toHaveCount(32)
+		// 33 shape tiles since `frames` (spec `icon-toolbar` changed).
+		await expect(tiles).toHaveCount(33)
 	})
 
 	test('The button inserts a legend on an empty board', async ({ page }) => {
@@ -1056,6 +1060,36 @@ test.describe('The legend does not list the connectors', () => {
 		})
 		await pressLegend(page)
 		const read = await readLegend(page, (await theLegend(page)).id)
+		expect(read.rows.map((r) => r.name)).toEqual(['Value Stream Crew'])
+	})
+})
+
+test.describe('The legend does not list the frames', () => {
+	test('A page of frames gives an empty legend', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				frame({ id: 'F', x: 0, y: 0, name: 'Intro' }),
+				frame({ id: 'G', x: 2000, y: 0, name: 'Detail' }),
+			],
+		})
+		await pressLegend(page)
+		const read = await readLegend(page, (await theLegend(page)).id)
+		expect(read.empty).toBe('No symbol yet')
+		expect(read.rows).toEqual([])
+	})
+
+	test('A frame adds no row beside a symbol', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				frame({ id: 'F', x: 0, y: 0, name: 'Intro' }),
+				bar('C', undefined, 100, 100, 300, 44),
+				{ id: 'L', kind: 'legend', x: 500, y: 100, w: 240, h: 84 },
+			],
+		})
+		await setCamera(page, { x: -200, y: -50, zoom: 0.5 })
+		await armTool(page, 'frame')
+		await click(page, { x: 1800, y: 900 })
+		const read = await readLegend(page, 'L')
 		expect(read.rows.map((r) => r.name)).toEqual(['Value Stream Crew'])
 	})
 })

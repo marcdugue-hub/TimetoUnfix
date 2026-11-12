@@ -19,6 +19,7 @@ import {
 	duplicatePage,
 	exportAs,
 	fillProperties,
+	frame,
 	openEditor,
 	openExport,
 	openFile,
@@ -28,12 +29,14 @@ import {
 	pageList,
 	pageNames,
 	pageShapes,
+	pagesNamed,
 	postIt,
 	press,
 	pressBehaviorSwitch,
 	propertiesTitle,
 	readCamera,
 	readDocument,
+	readFrames,
 	readGrid,
 	readGuides,
 	readHistory,
@@ -801,5 +804,49 @@ test.describe('A connector belongs to the page of its elements', () => {
 		await undo(page)
 		expect(await pageIds(page)).toEqual(['page-0'])
 		expect(await readShapes(page)).toEqual(first)
+	})
+})
+
+test.describe('A frame belongs to its page', () => {
+	test('A frame is drawn on its page only', async ({ page }) => {
+		await seed(
+			page,
+			pagesNamed(
+				['A', 'B'],
+				[
+					[frame({ id: 'F', x: 0, y: 0, name: 'Intro' })],
+					[frame({ id: 'G', x: 0, y: 0, name: 'Detail' })],
+				],
+			),
+		)
+		await switchPage(page, 'p2')
+		expect((await readFrames(page)).map((f) => f.name)).toEqual(['Detail'])
+		await switchPage(page, 'p1')
+		expect((await readFrames(page)).map((f) => f.name)).toEqual(['Intro'])
+	})
+
+	test('Duplicating a page copies its frames', async ({ page }) => {
+		await seed(
+			page,
+			pagesNamed(
+				['A'],
+				[
+					[
+						frame({ id: 'F', x: 0, y: 0, name: 'Intro' }),
+						frame({ id: 'G', x: 2000, y: 0, name: 'Detail' }),
+						bar('C', undefined, 100, 100, 300, 44),
+					],
+				],
+			),
+		)
+		await duplicatePage(page, 'p1')
+		const doc = await readDocument(page)
+		const copies = doc.shapes ?? []
+		expect(copies.map((s) => s.kind)).toEqual(['frame', 'frame', 'crewBar'])
+		expect(copies.map((s) => s.name ?? null)).toEqual(['Intro', 'Detail', null])
+		for (const c of copies) expect(['F', 'G', 'C']).not.toContain(c.id)
+		expect((await readFrames(page)).map((f) => f.name)).toEqual(['Intro', 'Detail'])
+		const first = (doc.pages ?? []).find((p) => p.id === 'p1')?.shapes ?? []
+		expect(first.map((s) => s.id)).toEqual(['F', 'G', 'C'])
 	})
 })

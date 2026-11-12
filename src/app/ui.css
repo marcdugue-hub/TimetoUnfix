@@ -1311,3 +1311,25 @@
 .context-menu-shortcut {
 	color: #595959;
 }
+
+/* The field of the name of a frame (spec `frames`, design D7): over the drawn name. */
+.frame-name-field {
+	position: fixed;
+	z-index: 20;
+	height: 20px;
+	min-width: 160px;
+	padding: 0 4px;
+	font:
+		12px system-ui,
+		-apple-system,
+		"Segoe UI",
+		Roboto,
+		"Helvetica Neue",
+		Arial,
+		sans-serif;
+	color: #2f80ed;
+	border: 1px solid #2f80ed;
+	border-radius: 3px;
+	background: #fff;
+	box-sizing: border-box;
+}

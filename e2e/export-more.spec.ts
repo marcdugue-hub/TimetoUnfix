@@ -18,6 +18,7 @@ import {
 	exportSize,
 	fixture,
 	formatOption,
+	frame,
 	freeText,
 	importImages,
 	jpeg300x200,
@@ -78,6 +79,23 @@ test.describe('The file holds the whole drawing and nothing else', () => {
 		expect(facts.width).toBe('364')
 		expect(facts.height).toBe('108')
 		expect(file.name).toBe('TimeToUnfix.svg')
+	})
+
+	test('Frames are not drawn and do not widen the box', async ({ page }) => {
+		await seed(page, {
+			shapes: [
+				frame({ id: 'F', x: 0, y: 0, name: 'Intro' }),
+				bar('A', undefined, 100, 200, 300, 44),
+			],
+			settings: NO_SHADOWS,
+		})
+		const text = svgText(await exportAs(page, { format: 'svg' }))
+		const facts = await svgFacts(page, text)
+		expect(facts.viewBox).toBe('68 168 364 108')
+		expect(text).not.toContain('Intro')
+		expect(text).not.toContain('stroke-dasharray="6 4"')
+		expect(await svgQuery(page, text, '[data-part="frame"]')).toHaveLength(0)
+		expect(await svgQuery(page, text, '[data-shape-id="F"]')).toHaveLength(0)
 	})
 
 	test('The shadows widen the box', async ({ page }) => {
@@ -190,6 +208,8 @@ test.describe('The file holds the whole drawing and nothing else', () => {
 			)
 		).map((d) => ({ key: d.key, w: d.defaultSize.w, h: d.defaultSize.h }))
 		expect(kinds.length).toBeGreaterThan(20)
+		// The frame is in the table and is never drawn in a file (spec `export` changed by `frames`).
+		expect(kinds.map((k) => k.key)).toContain('frame')
 		const shapes = kinds.map((k, i) => ({
 			id: `K${i}`,
 			kind: k.key,
@@ -212,6 +232,11 @@ test.describe('The file holds the whole drawing and nothing else', () => {
 		expect(board.map((b) => b.kind)).toContain('image')
 		const text = svgText(await exportAs(page, { format: 'svg' }))
 		const groups = await svgQuery(page, text, 'svg > g')
+		// One group for each shape of the document but the frame.
+		const documentIds = (await readShapes(page))
+			.filter((shape) => shape.kind !== 'frame')
+			.map((shape) => shape.id)
+		expect(groups.map((g) => g.attrs['data-shape-id'])).toEqual(documentIds)
 		expect(groups.map((g) => g.attrs['data-shape-id'])).toEqual(board.map((b) => b.id))
 		expect(groups.map((g) => g.attrs['data-kind'])).toEqual(board.map((b) => b.kind))
 		const counts = await page.evaluate((source) => {
@@ -463,8 +488,9 @@ test.describe('Every shadow of the board is in the file', () => {
 	const png = () => new Uint8Array(fixture('red-200x100.png'))
 
 	test('Every shape of the file refers to the one shadow', async ({ page }) => {
+		// The frame of the palette is never drawn in a file (spec `export` changed by `frames`).
 		const kinds = await page.evaluate(() =>
-			(window.__e2e?.definitions() ?? []).filter((d) => d.inPalette).map((d) => d.key),
+			(window.__e2e?.definitions() ?? []).filter((d) => d.inPalette && !d.frame).map((d) => d.key),
 		)
 		const picture = png()
 		const id = sha256(picture)

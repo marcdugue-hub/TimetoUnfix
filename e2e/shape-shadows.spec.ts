@@ -166,9 +166,10 @@ test.describe('Every element casts the same soft shadow', () => {
 		await seed(page, { shapes: [] })
 		await setCamera(page, { x: 0, y: 0, zoom: 0.2 })
 		const kinds = await page.evaluate(() =>
-			(window.__e2e?.definitions() ?? []).filter((d) => d.inPalette).map((d) => d.key),
+			(window.__e2e?.definitions() ?? []).filter((d) => d.inPalette && !d.frame).map((d) => d.key),
 		)
-		// 32 kinds of the palette since `shapes-core` (spec `shape-shadows` changed).
+		// 32 kinds of the palette since `shapes-core` (spec `shape-shadows` changed), the frame
+		// left out since `frames`: it is a marker that casts no shadow (spec `frames`).
 		expect(kinds).toHaveLength(32)
 		const made: string[] = []
 		for (const [i, kind] of kinds.entries()) {

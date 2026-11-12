@@ -536,3 +536,55 @@ fn opening_an_older_file_adds_no_step_and_leaves_it_unmodified() {
     assert_eq!(e.undo_count(), 0);
     assert!(!e.modified());
 }
+
+// ------------------------------------------------ spec `stacking-order` changed by `frames`
+
+/// The free elements form one stack above every unFIX element › A frame stays behind every unFIX
+/// element.
+#[test]
+fn a_frame_stays_behind_every_unfix_element() {
+    let mut e = with_assets(vec![]);
+    create(&mut e, "baseStronglyAligned", 500.0, 300.0);
+    create(&mut e, "crewBar", 500.0, 300.0);
+    create(&mut e, "frame", 500.0, 300.0);
+    create(&mut e, "frame", 3000.0, 300.0);
+    let kinds = kinds(&e);
+    assert_eq!(&kinds[..2], ["frame", "frame"], "{kinds:?}");
+}
+
+/// The free elements form one stack above every unFIX element › The stacking commands leave a frame
+/// in place.
+#[test]
+fn the_stacking_commands_leave_a_frame_in_place() {
+    let frame = shape("F", "frame", None, (0.0, 0.0, 1280.0, 720.0));
+    let p = shape("P", "postIt", None, (400.0, 400.0, 100.0, 100.0));
+    let mut e = editor(vec![frame, p]);
+    key(&mut e, "a", accel());
+    for command in [
+        StackCommand::BringToFront,
+        StackCommand::BringForward,
+        StackCommand::SendBackward,
+        StackCommand::SendToBack,
+    ] {
+        arrange(&mut e, command);
+        assert_eq!(ids(&e)[0], "F", "{command:?}");
+    }
+}
+
+/// The free elements form one stack above every unFIX element › A file listing a frame after a
+/// Base draws it behind (design D9).
+#[test]
+fn a_file_listing_a_frame_after_a_base_draws_it_behind() {
+    let base = shape("B", "base", None, (100.0, 100.0, 200.0, 200.0));
+    let frame = shape("F", "frame", None, (0.0, 0.0, 1280.0, 720.0));
+    let p = shape("P", "postIt", None, (400.0, 400.0, 100.0, 100.0));
+    let mut e = Editor::new();
+    e.open(
+        board_core::Document {
+            shapes: vec![base, p, frame],
+            ..board_core::Document::default()
+        },
+        Default::default(),
+    );
+    assert_eq!(ids(&e), vec!["F", "B", "P"]);
+}

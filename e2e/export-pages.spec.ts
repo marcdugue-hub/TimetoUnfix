@@ -14,6 +14,7 @@ import {
 	exportDialog,
 	exportMessage,
 	formatOption,
+	frame,
 	NO_SHADOWS,
 	openEditor,
 	openExport,
@@ -167,6 +168,16 @@ test.describe('The All pages checkbox exports every page, one file each', () => 
 		await setProperties(page, { title: 'Plan' })
 		const files = await exportAllPages(page, { format: 'svg' }, 2)
 		expect(files.map((f) => f.name)).toEqual(['Plan-A.svg', 'Plan-C.svg'])
+	})
+
+	test('A page of frames only gives no file', async ({ page }) => {
+		await seed(
+			page,
+			pagesNamed(['A', 'B'], [[crewBar('A1')], [frame({ id: 'F', x: 0, y: 0, name: 'Intro' })]]),
+		)
+		await setProperties(page, { title: 'Plan' })
+		const files = await exportAllPages(page, { format: 'svg' }, 1)
+		expect(files.map((f) => f.name)).toEqual(['Plan-A.svg'])
 	})
 
 	test('All pages with one page gives one named file', async ({ page }) => {

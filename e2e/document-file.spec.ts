@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 import type { Document } from '../src/core-pkg/board'
 import {
 	applyProperties,
+	armTool,
 	backgroundToggle,
 	badge,
 	bar,
@@ -12,6 +13,7 @@ import {
 	buildTtufx,
 	buildTtufxV2,
 	chooseFill,
+	chooseFrameRatio,
 	chooseLanguage,
 	choosePostItColor,
 	click,
@@ -27,6 +29,8 @@ import {
 	fontFamilyOf,
 	fontSizeOf,
 	formatOption,
+	frame,
+	framesOf,
 	freeText,
 	gridToggleOfExport,
 	readHistory as historyOf,
@@ -68,10 +72,12 @@ import {
 	propertiesAuthor,
 	propertiesDescription,
 	propertiesFormat,
+	propertiesFrameRatio,
 	propertiesTitle,
 	readAssets,
 	readCamera,
 	readDocument,
+	readFrames,
 	readGrid,
 	readGuides,
 	readHistory,
@@ -3702,5 +3708,135 @@ test.describe('The label of a connector travels in the file', () => {
 		expect(Math.abs(m.x - 300)).toBeLessThanOrEqual(0.5)
 		expect(Math.abs(m.y - 300)).toBeLessThanOrEqual(0.5)
 		expect((await labelOf(opened, 'm')).connector.labelAt).toBe(1)
+	})
+})
+
+test.describe('The frames and the frame ratio travel in the file', () => {
+	/** A frame created by a click at the document point (500, 300), with the camera at 100 %. */
+	async function createFrame(page: Page): Promise<void> {
+		await setCamera(page, { x: -200, y: -50, zoom: 1 })
+		await armTool(page, 'frame')
+		await click(page, { x: 500, y: 300 })
+	}
+
+	test('A frame survives a save and an open', async ({ page }) => {
+		await fresh(page)
+		await seed(page, {
+			shapes: [frame({ id: 'F', x: 0, y: 0, name: 'Intro' }), postIt('P', 300, 300)],
+		})
+		await setCamera(page, { x: -200, y: -50, zoom: 1 })
+		await drag(page, { x: 1, y: 200 }, { x: 101, y: 200 })
+		const before = framesOf(await readShapes(page))
+		const opened = await openFile(page, (await saveFile(page)).bytes)
+		const shapes = await readShapes(opened)
+		expect(framesOf(shapes)).toEqual(before)
+		expect(shapes[0]?.kind).toBe('frame')
+		expect((await readFrames(opened)).map((f) => f.name)).toEqual(['Intro'])
+	})
+
+	test('A frame writes its kind, its box and its name only', async ({ page }) => {
+		await fresh(page)
+		await seed(page, { shapes: [frame({ id: 'F', x: 10, y: 20, name: 'Intro' })] })
+		const { document, manifest } = readTtufx((await saveFile(page)).bytes)
+		const [written] = document.shapes as unknown as Record<string, unknown>[]
+		expect(written).toMatchObject({ kind: 'frame', x: 10, y: 20, w: 1280, h: 720, name: 'Intro' })
+		for (const key of ['text', 'fill', 'angle', 'stroke', 'strokeWidth', 'dash', 'radius'])
+			expect(written, key).not.toHaveProperty(key)
+		expect(written?.parent ?? null).toBeNull()
+		expect(manifest.formatVersion).toBe(2)
+	})
+
+	test('The 4:3 ratio survives a save and an open', async ({ page }) => {
+		await fresh(page)
+		await chooseFrameRatio(page, '4:3')
+		const opened = await openFile(page, (await saveFile(page)).bytes)
+		await openProperties(opened)
+		await expect(propertiesFrameRatio(opened)).toHaveValue('4:3')
+		await opened.keyboard.press('Escape')
+		await createFrame(opened)
+		expect(framesOf(await readShapes(opened))[0]).toMatchObject({ w: 960, h: 720 })
+	})
+
+	test('A 16:9 document writes no ratio', async ({ page }) => {
+		await fresh(page)
+		await createFrame(page)
+		const { document } = readTtufx((await saveFile(page)).bytes)
+		expect(document.settings).not.toHaveProperty('frameRatio')
+	})
+
+	test('A file without the ratio opens in 16:9', async ({ page }) => {
+		await fresh(page)
+		const opened = await openFile(
+			page,
+			buildTtufx({ document: { shapes: [], settings: { nonOverlap: true } } }),
+		)
+		await openProperties(opened)
+		await expect(propertiesFrameRatio(opened)).toHaveValue('16:9')
+		await opened.keyboard.press('Escape')
+		await createFrame(opened)
+		expect(framesOf(await readShapes(opened))[0]).toMatchObject({ w: 1280, h: 720 })
+	})
+
+	test('An unknown ratio reads as 16:9', async ({ page }) => {
+		await fresh(page)
+		const opened = await openFile(
+			page,
+			buildTtufx({
+				document: {
+					shapes: [],
+					settings: { nonOverlap: true, frameRatio: '21:9' },
+				} as unknown as Document,
+			}),
+		)
+		await expect(opened.getByRole('alert')).toHaveCount(0)
+		await openProperties(opened)
+		await expect(propertiesFrameRatio(opened)).toHaveValue('16:9')
+		await opened.keyboard.press('Escape')
+		const { document } = readTtufx((await saveFile(opened)).bytes)
+		expect(document.settings).not.toHaveProperty('frameRatio')
+	})
+
+	test('The height of a frame is fitted when the file is opened', async ({ page }) => {
+		await fresh(page)
+		const opened = await openFile(
+			page,
+			buildTtufx({
+				document: {
+					shapes: [{ id: 'F', kind: 'frame', x: 40, y: 60, w: 1280, h: 500, name: 'Intro' }],
+				},
+			}),
+		)
+		expect((await readShapes(opened))[0]).toMatchObject({ x: 40, y: 60, w: 1280, h: 720 })
+		expect(await readHistory(opened)).toEqual({ undo: 0, redo: 0 })
+		expect(await opened.title()).not.toContain('•')
+	})
+
+	test('A frame with no name opens unnamed', async ({ page }) => {
+		await fresh(page)
+		const opened = await openFile(
+			page,
+			buildTtufx({
+				document: { shapes: [{ id: 'F', kind: 'frame', x: 0, y: 0, w: 1280, h: 720 }] },
+			}),
+		)
+		const [drawn] = await readFrames(opened)
+		expect(drawn?.name).toBeNull()
+		await setCamera(opened, { x: -200, y: -50, zoom: 1 })
+		await click(opened, { x: 2, y: 300 })
+		expect(await selectedIds(opened)).toEqual(['F'])
+	})
+
+	test('Saving frames is repeatable', async ({ page }) => {
+		await fresh(page)
+		await seed(page, {
+			shapes: [
+				frame({ id: 'F', x: 0, y: 0, name: 'Intro' }),
+				frame({ id: 'G', x: 2000, y: 0, name: 'Detail' }),
+			],
+			settings: { nonOverlap: true, frameRatio: '4:3' },
+		})
+		const first = (await saveFile(page)).bytes
+		const second = (await saveFile(page)).bytes
+		expect(Buffer.from(first).equals(Buffer.from(second))).toBe(true)
 	})
 })

@@ -9,6 +9,7 @@ import {
 	bar,
 	base,
 	chooseFill,
+	chooseFrameRatio,
 	chooseLanguage,
 	choosePostItColor,
 	click,
@@ -2253,6 +2254,15 @@ test.describe('The document knows whether it has changed since it was saved', ()
 		expect(await page.title()).toBe(CLEAR)
 		await drag(page, A_OUTLINE, { x: 130, y: 200 })
 		expect(await page.title()).toBe(MODIFIED)
+	})
+
+	test('A change of the frame ratio marks the document', async ({ page }) => {
+		await saveFile(page)
+		expect(await page.title()).toBe(CLEAR)
+		const history = await readHistory(page)
+		await chooseFrameRatio(page, '4:3')
+		expect(await page.title()).toBe(MODIFIED)
+		expect(await readHistory(page)).toEqual(history)
 	})
 
 	test('Saving clears the modified state', async ({ page }) => {

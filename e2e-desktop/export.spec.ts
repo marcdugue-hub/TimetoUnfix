@@ -9,6 +9,7 @@ import {
 	exportDialog,
 	fixture,
 	formatOption,
+	frame,
 	freeText,
 	images,
 	NO_SHADOWS,
@@ -18,6 +19,7 @@ import {
 	postIt,
 	readDocument,
 	readHistory,
+	scopeOption,
 	seed,
 	setExportChoices,
 	setProperties,
@@ -313,6 +315,27 @@ test.describe('A PNG is rasterized from the same SVG at the chosen scale', () =>
 test.describe('The file is given to the host with a suggested name', () => {
 	test('A canceled native dialog writes nothing', async ({ start }) => {
 		await expectCanceledWritesNothing(await start())
+	})
+})
+
+test.describe('The file of a frame is named after the document and the frame', () => {
+	test('Desktop: the save dialog proposes the name of the frame', async ({ start }) => {
+		const s = await start()
+		await seed(s.page, {
+			shapes: [frame({ id: 'F', x: 0, y: 0, name: 'Intro' }), postIt('P', 600, 300)],
+		})
+		await setProperties(s.page, { title: 'Plan' })
+		await s.dialogs.answerSave(join(s.dialogs.dir, 'out.png'))
+		await exportButton(s.page).click()
+		await exportDialog(s.page).waitFor()
+		await scopeOption(s.page, 'frame').check()
+		await formatOption(s.page, 'png').check()
+		await exportConfirm(s.page).click()
+		await exportDialog(s.page).waitFor({ state: 'hidden' })
+		const calls = await s.dialogs.saveCalls()
+		expect(calls).toHaveLength(1)
+		expect(basename(calls[0]?.defaultPath ?? '')).toBe('Plan-Intro.png')
+		expect(await readdir(s.dialogs.dir)).toEqual(['out.png'])
 	})
 })
 

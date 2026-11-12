@@ -25,13 +25,15 @@ impl Editor {
         // The magnet puts the top-left corner of the new shape on the nearest dots, at the default
         // size; the center used for the parent and the Base placement is the one of that box, so
         // the placement wins over the magnet when it moves the Base (design D3).
-        let mut x = center.x - def.default_size.w / 2.0;
-        let mut y = center.y - def.default_size.h / 2.0;
+        // A frame takes the ratio of the document (frames, design D5).
+        let (w, h) = self.default_size_of(def);
+        let mut x = center.x - w / 2.0;
+        let mut y = center.y - h / 2.0;
         if self.doc.settings.snap {
             x = grid::snap(x);
             y = grid::snap(y);
         }
-        let mut center = pt(x + def.default_size.w / 2.0, y + def.default_size.h / 2.0);
+        let mut center = pt(x + w / 2.0, y + h / 2.0);
         let mut shape = self.new_shape(kind, def, id.clone(), x, y);
         if is_base(&shape) && self.doc.settings.non_overlap {
             // Only a Base is subject to the rule. The place found is the place recorded, so redo
@@ -68,14 +70,15 @@ impl Editor {
         x: f64,
         y: f64,
     ) -> Shape {
-        Shape {
+        let (w, h) = self.default_size_of(def);
+        let mut shape = Shape {
             id,
             kind: kind.clone(),
             parent: None,
             x,
             y,
-            w: def.default_size.w,
-            h: def.default_size.h,
+            w,
+            h,
             angle: None,
             text: None,
             // A kind that is an avatar starts with the face and the role of its kind.
@@ -97,10 +100,13 @@ impl Editor {
             no_fill: None,
             connector: None,
             text_fit: false,
+            name: None,
             group: None,
             number: def.numbered.then(|| self.next_number(kind)),
             asset: None,
-        }
+        };
+        self.name_new_frame(def, &mut shape);
+        shape
     }
 
     /// Records the creation of `shape`, already in the document at `index`, as one undo step,
@@ -125,7 +131,8 @@ impl Editor {
     /// the shape is inserted on top of its rank, with no parent and no history entry. `None` for a
     /// kind that is not drawn by a drag.
     pub(super) fn start_drawing(&mut self, kind: &KindId, press_doc: Pt) -> Option<Drawing> {
-        let def = definition(kind).filter(|d| d.draw.is_some())?;
+        // A frame is drawn by a drag as well, with the ratio of the document (frames, design D5).
+        let def = definition(kind).filter(|d| d.draw.is_some() || d.frame.is_some())?;
         let counter = self.doc.next_id;
         let id = issue_id(&mut self.doc, kind);
         let shape = self.new_shape(kind, def, id.clone(), press_doc.x, press_doc.y);
@@ -161,13 +168,22 @@ impl Editor {
         let Some(def) = definition(&d.kind) else {
             return;
         };
-        let (min_w, min_h) = def.resize.map_or((1.0, 1.0), |r| (r.min_w, r.min_h));
-        let ratio = def.draw.map_or(1.0, |p| p.ratio);
+        let (mut min_w, mut min_h) = def.resize.map_or((1.0, 1.0), |r| (r.min_w, r.min_h));
+        let mut ratio = def.draw.map_or(1.0, |p| p.ratio);
+        let mut shift = mods.shift;
+        // A frame forces the ratio of the document whatever Shift is, from its minimum width
+        // (frames, design D5).
+        if let Some(f) = def.frame {
+            ratio = self.frame_ratio();
+            shift = true;
+            min_w = f.min_width;
+            min_h = f.min_width / ratio;
+        }
         let pointer = self.screen_to_doc(screen);
         let b = drawn_box(
             d.press_doc,
             pointer,
-            mods.shift,
+            shift,
             ratio,
             (min_w, min_h),
             self.doc.settings.snap,

@@ -51,7 +51,7 @@ describe('The palette groups', () => {
 			'lifecycleBadge',
 			'teamSteady',
 		])
-		expect(groups.flatMap((g) => g.tiles)).toHaveLength(32)
+		expect(groups.flatMap((g) => g.tiles)).toHaveLength(33)
 	})
 
 	it('the_annotations_group_holds_the_star_the_badge_and_the_steady_team', () => {
@@ -62,13 +62,13 @@ describe('The palette groups', () => {
 			'lifecycleBadge',
 			'teamSteady',
 		])
-		expect(groups.flatMap((g) => g.tiles)).toHaveLength(32)
+		expect(groups.flatMap((g) => g.tiles)).toHaveLength(33)
 	})
 
 	it('the_facilitation_group_holds_its_tiles_and_commands_in_order', () => {
 		const groups = paletteGroups(kinds)
 		const facilitation = groups.find((g) => g.key === 'facilitation')
-		expect(facilitation?.tiles.map((t) => t.key)).toEqual(['postIt', 'text'])
+		expect(facilitation?.tiles.map((t) => t.key)).toEqual(['postIt', 'text', 'frame'])
 		expect(facilitation?.commands).toEqual(['legend', 'cards', 'importImage'])
 		// No other group holds a command.
 		for (const group of groups.filter((g) => g.key !== 'facilitation')) {
@@ -82,13 +82,13 @@ describe('The palette groups', () => {
 		expect(keys('baseTurf')).toEqual(['baseStronglyAligned', 'turfTeamOfTeams'])
 		expect(keys('forum')).toHaveLength(10)
 		expect(keys('crew')).toHaveLength(7)
-		expect(keys('facilitation')).toEqual(['postIt', 'text'])
+		expect(keys('facilitation')).toEqual(['postIt', 'text', 'frame'])
 		expect(keys('person')).toEqual(['avatar', 'avatarSlightlySmiling', 'avatarRobot', 'avatarLead'])
 		expect(keys('annotation')).toEqual(['starMaintenance', 'lifecycleBadge', 'teamSteady'])
 		expect(keys('shapes')).toEqual(['shapeOval', 'shapeRect', 'shapeDiamond', 'shapeTriangle'])
-		// 32 shape tiles in all, and no hidden or legacy kind among them.
+		// 33 shape tiles in all since `frames` (the Frame tile), and no hidden or legacy kind among them.
 		const tiles = groups.flatMap((g) => g.tiles)
-		expect(tiles).toHaveLength(32)
+		expect(tiles).toHaveLength(33)
 		expect(tiles.map((t) => t.key)).not.toContain('starExtension')
 		expect(tiles.map((t) => t.key)).not.toContain('teamDynamic')
 		expect(tiles.map((t) => t.key)).not.toContain('base')

@@ -329,6 +329,7 @@ impl Editor {
         self.last_click = None;
         self.last_handle_click = None;
         self.extents.clear();
+        self.name_extents.clear();
         self.asked.clear();
         self.paste_repeat = None;
         self.dirty = self.doc.shapes.iter().map(|s| s.id.clone()).collect();

@@ -85,6 +85,7 @@ impl Editor {
             no_fill: None,
             connector: None,
             text_fit: false,
+            name: None,
             group: None,
             number: None,
             asset: None,

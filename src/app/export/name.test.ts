@@ -113,3 +113,23 @@ describe(SET, () => {
 		).toEqual(['Plan-Target.svg', 'Plan-Target-2.svg', 'Plan-Target-3.svg', 'Plan-Target-4.svg'])
 	})
 })
+
+const FRAME_NAME = 'The file of a frame is named after the document and the frame'
+
+describe(FRAME_NAME, () => {
+	it('The file of a frame is named after the document and the frame', () => {
+		expect(exportFileName({ title: 'Plan', extra: 'Intro' }, 'svg')).toBe('Plan-Intro.svg')
+		expect(exportFileName({ title: 'Plan', extra: 'Intro' }, 'png')).toBe('Plan-Intro.png')
+	})
+
+	it('The name of the frame is cleaned', () => {
+		expect(exportFileName({ title: 'Plan', extra: ' Q1/Q2: today? ' }, 'svg')).toBe(
+			'Plan-Q1-Q2- today-.svg',
+		)
+		expect(exportFileName({ title: 'Plan', extra: '   ' }, 'svg')).toBe('Plan.svg')
+	})
+
+	it('An untitled new document names the file of a frame', () => {
+		expect(exportFileName({ extra: 'Frame 1' }, 'svg')).toBe('TimeToUnfix-Frame 1.svg')
+	})
+})

@@ -4,10 +4,12 @@ import {
 	armTool,
 	base,
 	buildTtufx,
+	chooseFrameRatio,
 	chooseLanguage,
 	click,
 	drag,
 	fillProperties,
+	frame,
 	isMac,
 	manifestOf,
 	openEditor,
@@ -24,8 +26,10 @@ import {
 	propertiesDescription,
 	propertiesDialog,
 	propertiesFormat,
+	propertiesFrameRatio,
 	propertiesLanguage,
 	propertiesLinkInput,
+	propertiesPresentation,
 	propertiesTitle,
 	readCamera,
 	readDocument,
@@ -36,6 +40,7 @@ import {
 	saveFile,
 	seed,
 	selectedIds,
+	setCamera,
 	setProperties,
 	typeDescription,
 	undo,
@@ -580,5 +585,94 @@ test.describe('The Properties dialog sets the language of a document that starts
 			await expect(propertiesLanguage(page).locator('option:checked')).toHaveText('English')
 			expect((await readDocument(page)).language).toBeUndefined()
 		})
+	})
+})
+
+test.describe('The Properties dialog sets the frame ratio of the document', () => {
+	test('The dialog holds a Presentation section with the ratio', async ({ page }) => {
+		await openProperties(page)
+		await expect(propertiesPresentation(page)).toBeVisible()
+		await expect(propertiesPresentation(page).getByRole('heading')).toHaveText('Presentation')
+		const options = await propertiesFrameRatio(page)
+			.locator('option')
+			.evaluateAll((nodes) => nodes.map((n) => n.textContent))
+		expect(options).toEqual(['16:9', '4:3'])
+		await expect(propertiesFrameRatio(page)).toHaveAccessibleName('Frame ratio')
+		// After the Description field.
+		const after = await page.evaluate(() => {
+			const description = document.querySelector('[data-testid="properties-description"]')
+			const section = document.querySelector('[data-testid="properties-presentation"]')
+			return (
+				!!description &&
+				!!section &&
+				(description.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+			)
+		})
+		expect(after).toBe(true)
+	})
+
+	test('The selector shows the ratio of the document', async ({ page }) => {
+		await seed(page, { shapes: [], settings: { nonOverlap: true, frameRatio: '4:3' } })
+		await openProperties(page)
+		await expect(propertiesFrameRatio(page)).toHaveValue('4:3')
+	})
+
+	test('A new document shows 16:9', async ({ page }) => {
+		await openProperties(page)
+		await expect(propertiesFrameRatio(page)).toHaveValue('16:9')
+	})
+
+	test('Apply with 4:3 sets the ratio', async ({ page }) => {
+		await seed(page, { shapes: [frame({ id: 'F', x: 0, y: 0, name: 'Intro' })] })
+		await chooseFrameRatio(page, '4:3')
+		expect((await readShapes(page))[0]).toMatchObject({ w: 1280, h: 960 })
+		await openProperties(page)
+		await expect(propertiesFrameRatio(page)).toHaveValue('4:3')
+	})
+
+	test('Cancel keeps the ratio', async ({ page }) => {
+		await seed(page, { shapes: [frame({ id: 'F', x: 0, y: 0, name: 'Intro' })] })
+		await openProperties(page)
+		await propertiesFrameRatio(page).selectOption('4:3')
+		await propertiesCancel(page).click()
+		expect((await readShapes(page))[0]).toMatchObject({ w: 1280, h: 720 })
+		await openProperties(page)
+		await expect(propertiesFrameRatio(page)).toHaveValue('16:9')
+	})
+
+	test('A selector left alone records no ratio', async ({ page }) => {
+		await setProperties(page, { title: 'Plan' })
+		const { document } = readTtufx((await saveFile(page)).bytes)
+		expect(document.settings).not.toHaveProperty('frameRatio')
+		expect((await readDocument(page)).settings?.frameRatio ?? '16:9').toBe('16:9')
+		// The section is there whatever the page holds.
+		await openProperties(page)
+		await expect(propertiesFrameRatio(page)).toHaveValue('16:9')
+	})
+
+	test('Applying a ratio is not an undo step', async ({ page }) => {
+		await seed(page, {
+			shapes: [base('B', 100, 100)],
+			settings: { nonOverlap: true, guides: false },
+		})
+		await setCamera(page, { x: -200, y: -50, zoom: 1 })
+		await drag(page, { x: 200, y: 200 }, { x: 300, y: 200 })
+		expect((await readHistory(page)).undo).toBe(1)
+		await chooseFrameRatio(page, '4:3')
+		expect((await readHistory(page)).undo).toBe(1)
+		await undo(page)
+		expect((await readShapes(page))[0]).toMatchObject({ x: 100 })
+		expect((await readDocument(page)).settings?.frameRatio).toBe('4:3')
+	})
+
+	test('The ratio selector works with the keyboard', async ({ page }) => {
+		await openProperties(page)
+		await propertiesFrameRatio(page).focus()
+		await expect(propertiesFrameRatio(page)).toBeFocused()
+		// Typing the first character of a choice picks it, whether or not the platform opens the list.
+		await page.keyboard.press('4')
+		await expect(propertiesFrameRatio(page)).toHaveValue('4:3')
+		await propertiesApply(page).click()
+		expect((await readDocument(page)).settings?.frameRatio).toBe('4:3')
 	})
 })

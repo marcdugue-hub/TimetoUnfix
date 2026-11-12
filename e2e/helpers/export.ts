@@ -215,3 +215,24 @@ export async function decodePng(
 		}
 	}, Array.from(bytes))
 }
+
+/** The Scope choices of the Export dialog (spec `export`, change `frames`). */
+export type ExportScope = 'page' | 'selection' | 'frame'
+export const scopeOption = (page: Page, scope: ExportScope) =>
+	page.getByTestId(`export-scope-${scope}`)
+/** The list of the frames of the page, for the Frame scope. */
+export const frameChoice = (page: Page) => page.getByTestId('export-frame')
+
+/** Opens the dialog, chooses a scope (and a frame), the choices, confirms, and returns the file. */
+export async function exportScoped(
+	page: Page,
+	scope: ExportScope,
+	choices: Partial<ExportChoices> = {},
+	frameId?: string,
+): Promise<SavedFile> {
+	await openExport(page)
+	await scopeOption(page, scope).check()
+	if (frameId !== undefined) await frameChoice(page).selectOption(frameId)
+	await setExportChoices(page, choices)
+	return confirmExport(page)
+}

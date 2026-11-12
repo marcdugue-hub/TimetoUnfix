@@ -127,6 +127,7 @@ mod field {
             number: None,
             asset: None,
             text_fit: false,
+            name: None,
             group: None,
         }
     }
