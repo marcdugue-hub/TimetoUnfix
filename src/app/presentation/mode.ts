@@ -1,6 +1,7 @@
 import type { SlideInfo } from '../../core-pkg/board'
 import type { HostAdapter } from '../../host'
 import { presentationAction } from '../board/key-bindings'
+import type { LaserPointer, LaserReadout } from '../laser/LaserPointer'
 import { type Box, fitSlide, type View } from './fit'
 import { HIGHLIGHTER_COLOR, HIGHLIGHTER_OPACITY, Highlighter, strokePath } from './highlighter'
 import { startSlide } from './start'
@@ -81,6 +82,8 @@ export class PresentationMode {
 	private readonly highlighter = new Highlighter()
 	private strokesCamera: SVGGElement | null = null
 	private strokesGroup: SVGGElement | null = null
+	/** The drawing of the laser pointer, fed by the presentation (design D9). */
+	private laser: LaserPointer | null = null
 
 	constructor(private readonly o: PresentationOptions) {}
 
@@ -100,6 +103,16 @@ export class PresentationMode {
 		strokes?.setAttribute('opacity', String(HIGHLIGHTER_OPACITY))
 		this.drawStrokes()
 		this.paint()
+	}
+
+	/** The drawing of the laser of the view, or null when the view unmounts. */
+	attachLaser(laser: LaserPointer | null): void {
+		this.laser = laser
+	}
+
+	/** What the laser of the presentation draws, for the test hook; null when none runs. */
+	laserRead(): Omit<LaserReadout, 'on'> | null {
+		return this.running && this.laser ? this.laser.read() : null
 	}
 
 	/** True while the highlighter is on. */
@@ -165,6 +178,9 @@ export class PresentationMode {
 		this.highlighting = false
 		this.highlighter.erase()
 		this.drawStrokes()
+		// The laser goes with the presentation at once (spec `laser-pointer`).
+		this.laser?.stop()
+		this.laser = null
 		this.o.onEnd()
 		const focus = this.snapshot.focus
 		if (focus instanceof HTMLElement && focus.isConnected) focus.focus()
@@ -244,6 +260,8 @@ export class PresentationMode {
 				if (e.repeat) return
 				this.highlighting = !this.highlighting
 				this.highlighter.end()
+				// The highlighter hides the laser: no dot, no trail, no ring.
+				if (this.highlighting) this.laser?.clear()
 				this.pressed = false
 				this.o.onChange()
 				return
@@ -262,17 +280,25 @@ export class PresentationMode {
 		if (e.button !== 0) return
 		this.pressed = true
 		const view = this.viewNow()
-		if (this.highlighting && view) {
+		if (!this.highlighting) {
+			this.laser?.pressAt(this.screenPoint(e))
+			return
+		}
+		if (view) {
 			this.highlighter.begin(this.o.board.currentPage(), this.screenPoint(e), view)
 			this.drawStrokes()
 		}
 	}
 
-	/** A drag with the highlighter on extends its stroke. */
+	/** The laser follows the pointer; a drag with the highlighter on extends its stroke instead. */
 	private readonly pointermove = (e: PointerEvent): void => {
 		this.consume(e)
+		if (!this.highlighting) {
+			this.laser?.pointAt(this.screenPoint(e))
+			return
+		}
 		const view = this.viewNow()
-		if (!this.highlighting || !this.pressed || !view) return
+		if (!this.pressed || !view) return
 		this.highlighter.extend(this.screenPoint(e), view)
 		this.drawStrokes()
 	}

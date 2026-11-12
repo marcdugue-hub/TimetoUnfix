@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { UiIcon } from '../IconButton'
+import { LaserPointer } from '../laser/LaserPointer'
 import type { PresentationMode } from './mode'
 
 /** The board background (V1): the color of the cover around the frame. */
@@ -24,6 +25,21 @@ export function PresentationView({ mode, index, total, highlighter }: Props) {
 	const cover = useRef<SVGPathElement>(null)
 	const camera = useRef<SVGGElement>(null)
 	const strokes = useRef<SVGGElement>(null)
+	const root = useRef<HTMLDivElement>(null)
+	const laser = useRef<HTMLCanvasElement>(null)
+
+	// The laser is drawn by the presentation, with no input of its own (design D9).
+	useEffect(() => {
+		const area = root.current
+		const canvas = laser.current
+		if (!area || !canvas) return
+		const pointer = new LaserPointer({ area, canvas, onLeave: () => {}, inputs: false })
+		mode.attachLaser(pointer)
+		return () => {
+			pointer.stop()
+			mode.attachLaser(null)
+		}
+	}, [mode])
 
 	useEffect(() => {
 		mode.attachStrokes(camera.current, strokes.current)
@@ -36,9 +52,11 @@ export function PresentationView({ mode, index, total, highlighter }: Props) {
 
 	return (
 		<div
+			ref={root}
 			className="presentation-view"
 			data-testid="presentation-view"
-			style={{ cursor: highlighter ? 'crosshair' : undefined }}
+			// The laser dot replaces the system cursor; the highlighter shows a crosshair.
+			style={{ cursor: highlighter ? 'crosshair' : 'none' }}
 		>
 			<svg className="presentation-layer" aria-hidden="true">
 				{/* The strokes of the highlighter, above the shapes and under the cover (design D8). */}
@@ -47,6 +65,7 @@ export function PresentationView({ mode, index, total, highlighter }: Props) {
 				</g>
 				<path ref={cover} data-testid="presentation-cover" fill={COVER} fillRule="evenodd" />
 			</svg>
+			<canvas ref={laser} className="presentation-layer" data-testid="presentation-laser" />
 			<div
 				className="presentation-progress"
 				data-testid="presentation-progress"

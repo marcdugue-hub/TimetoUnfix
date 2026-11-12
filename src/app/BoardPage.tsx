@@ -251,9 +251,12 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 		laserPointer.current = pointer
 	}, [])
 	const readLaser = useCallback(() => {
-		const counts = laserPointer.current?.read()
+		// During a presentation the laser is the one the presentation draws (change
+		// `presentation-mode`, design D9).
+		const presented = presentation.current?.laserRead() ?? null
+		const counts = presented ?? laserPointer.current?.read()
 		return {
-			on: laserOn.current,
+			on: laserOn.current || presented !== null,
 			...counts,
 			trailPoints: counts?.trailPoints ?? 0,
 			rings: counts?.rings ?? 0,
