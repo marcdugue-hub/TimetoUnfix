@@ -112,8 +112,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 22. The presentation in the file through the interface (document-file: "The order of the slides and the transition travel in the file")
 
-- [ ] 22.1 Write the failing Playwright tests in `e2e/document-file.spec.ts`: the eight scenarios of `The order of the slides and the transition travel in the file`. Run `npx playwright test e2e/document-file.spec.ts --project=chromium -g "order of the slides"`; expected failure: none from the rules of groups 2, 3 and 9; every test that passes at once is a guard (say so); a failure (for instance the transition not read back into the panel of the new window) is fixed in 22.2.
-- [ ] 22.2 Implement whatever 22.1 showed failing. Verify the command of 22.1, `npx playwright test e2e/document-file.spec.ts --project=chromium`.
+- [x] 22.1 Write the failing Playwright tests in `e2e/document-file.spec.ts`: the eight scenarios of `The order of the slides and the transition travel in the file`. Run `npx playwright test e2e/document-file.spec.ts --project=chromium -g "order of the slides"`; expected failure: none from the rules of groups 2, 3 and 9; every test that passes at once is a guard (say so); a failure (for instance the transition not read back into the panel of the new window) is fixed in 22.2.
+- [x] 22.2 Implement whatever 22.1 showed failing. Verify the command of 22.1, `npx playwright test e2e/document-file.spec.ts --project=chromium`.
 
 ## 23. The words in both languages (i18n: "The Presentation panel is named in both languages")
 
