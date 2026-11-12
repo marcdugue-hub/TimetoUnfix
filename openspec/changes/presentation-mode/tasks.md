@@ -4,8 +4,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 1. The fitted view of a slide (presentation: "The presentation shows the slide alone, full screen")
 
-- [ ] 1.1 Write the failing Vitest tests in `src/app/presentation/fit.test.ts`: `The presentation shows the slide alone, full screen › The slide fills the screen` (a 1280 by 720 frame in 1280 by 800: zoom 1, the frame from y 40 to y 760), `› The zoom of a slide is not bound by the editor` (an 80 by 45 frame in 1280 by 800: zoom 16), `› The slide follows a resize of the window` (the same frame in 1000 by 800: 1000 wide, centred). Stub in the same Red commit: `fitSlide(frame, screen)` in `fit.ts` returning `{ x: 0, y: 0, zoom: 1 }` (design D4). Run `npx vitest run src/app/presentation/fit.test.ts`; expected failure: the zoom and the top left are not the expected ones (assertions); the 1280 by 720 case may pass with the stub zoom (say which in the commit).
-- [ ] 1.2 Implement `fitSlide` of design D4 (no clamp). Verify the command of 1.1, `npm run test:unit`.
+- [x] 1.1 Write the failing Vitest tests in `src/app/presentation/fit.test.ts`: `The presentation shows the slide alone, full screen › The slide fills the screen` (a 1280 by 720 frame in 1280 by 800: zoom 1, the frame from y 40 to y 760), `› The zoom of a slide is not bound by the editor` (an 80 by 45 frame in 1280 by 800: zoom 16), `› The slide follows a resize of the window` (the same frame in 1000 by 800: 1000 wide, centred). Stub in the same Red commit: `fitSlide(frame, screen)` in `fit.ts` returning `{ x: 0, y: 0, zoom: 1 }` (design D4). Run `npx vitest run src/app/presentation/fit.test.ts`; expected failure: the zoom and the top left are not the expected ones (assertions); the 1280 by 720 case may pass with the stub zoom (say which in the commit).
+- [x] 1.2 Implement `fitSlide` of design D4 (no clamp). Verify the command of 1.1, `npm run test:unit`.
 
 ## 2. The transition (presentation: "The transition follows the setting of the document")
 
