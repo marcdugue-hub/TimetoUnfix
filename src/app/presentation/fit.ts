@@ -46,3 +46,15 @@ export function slideCamera(
 		zoom,
 	}
 }
+
+/** A view of the board: the document point at the top left of the screen, and the zoom. */
+export interface View {
+	x: number
+	y: number
+	zoom: number
+}
+
+/** Stub (change `presentation-mode`, design D4): the view that fits a slide to the screen. */
+export function fitSlide(_frame: Box, _screen: { w: number; h: number }): View {
+	throw new Error('not implemented')
+}
