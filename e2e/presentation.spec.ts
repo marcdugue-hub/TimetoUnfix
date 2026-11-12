@@ -3,11 +3,15 @@ import type { Document } from '../src/core-pkg/board'
 import {
 	armTool,
 	bar,
+	buildTtufxV2,
 	cardsButton,
 	cardsDialog,
+	chooseFrameRatio,
 	click,
+	copyShortcut,
 	currentPage,
 	drag,
+	duplicateShortcut,
 	editingId,
 	frame,
 	frameNameCenter,
@@ -15,7 +19,9 @@ import {
 	moveTo,
 	openCards,
 	openEditor,
+	openFile,
 	openPanel,
+	pasteShortcut,
 	presentationButton,
 	presentationClose,
 	presentationEmpty,
@@ -1028,5 +1034,105 @@ test.describe('The Presentation panel is accessible', () => {
 		for (const r of ratios.buttons) expect(r).toBeGreaterThanOrEqual(4.5)
 		expect(ratios.ringStyle).not.toBe('none')
 		expect(ratios.ring).toBeGreaterThanOrEqual(3)
+	})
+})
+
+/** Selects a frame of the current page by a click on its left line, at the zoom of the camera. */
+async function selectFrame(page: import('@playwright/test').Page, id: string): Promise<void> {
+	const f = await readShape(page, id)
+	await click(page, { x: f.x + 1, y: f.y + f.h / 2 })
+	expect(await selectedIds(page)).toEqual([id])
+}
+
+test.describe('The document holds one ordered sequence of slides', () => {
+	test('The default order runs across two pages', async ({ page }) => {
+		const file = buildTtufxV2(
+			[
+				{
+					id: 'page-0',
+					name: 'Page 1',
+					shapes: [slide('A', 100, 100, 'A'), slide('B', 500, 100, 'B')],
+				},
+				{ id: 'page-5', name: 'Page 2', shapes: [slide('C', 100, 100, 'C')] },
+			],
+			{ nextId: 100 },
+		)
+		const opened = await openFile(page, file)
+		expect(await readSequence(opened)).toEqual(['A', 'B', 'C'])
+		await openPanel(opened)
+		expect(await slideNames(opened)).toEqual(['A', 'B', 'C'])
+	})
+
+	test('A new frame joins the end', async ({ page }) => {
+		await seed(page, {
+			nextId: 100,
+			settings: FREE,
+			shapes: [slide('A', 100, 100, 'A')],
+			pages: [
+				{ id: 'page-0', name: 'Page 1', shapes: [] },
+				{ id: 'page-5', name: 'Page 2', shapes: [slide('B', 100, 100, 'B')] },
+			],
+		})
+		await setCamera(page, { x: 0, y: 0, zoom: 1 })
+		await armTool(page, 'frame')
+		await click(page, { x: 300, y: 500 })
+		expect(await sequenceNames(page)).toEqual(['A', 'B', 'Frame 1'])
+	})
+
+	test('Deleting a frame removes its slide', async ({ page }) => {
+		await seed(page, abc())
+		await setCamera(page, { x: 0, y: 0, zoom: 1 })
+		await selectFrame(page, 'B')
+		await page.keyboard.press('Delete')
+		expect(await readSequence(page)).toEqual(['A', 'C'])
+	})
+
+	test('A pasted frame joins the end', async ({ page }) => {
+		await seed(page, {
+			nextId: 100,
+			settings: FREE,
+			shapes: [slide('A', 100, 100, 'A'), slide('B', 500, 100, 'B')],
+		})
+		await setCamera(page, { x: 0, y: 0, zoom: 1 })
+		await selectFrame(page, 'A')
+		await copyShortcut(page)
+		await pasteShortcut(page)
+		const sequence = await readSequence(page)
+		expect(sequence.slice(0, 2)).toEqual(['A', 'B'])
+		expect(sequence).toHaveLength(3)
+		expect(await sequenceNames(page)).toEqual(['A', 'B', 'A'])
+	})
+
+	test('A duplicated frame joins the end', async ({ page }) => {
+		await seed(page, {
+			nextId: 100,
+			settings: FREE,
+			shapes: [slide('A', 100, 100, 'A'), slide('B', 500, 100, 'B')],
+		})
+		await setCamera(page, { x: 0, y: 0, zoom: 1 })
+		await selectFrame(page, 'A')
+		await duplicateShortcut(page)
+		const sequence = await readSequence(page)
+		expect(sequence.slice(0, 2)).toEqual(['A', 'B'])
+		expect(sequence).toHaveLength(3)
+		expect(await sequenceNames(page)).toEqual(['A', 'B', 'A'])
+	})
+
+	test('Moving and renaming keep the order', async ({ page }) => {
+		await seed(page, {
+			nextId: 100,
+			settings: FREE,
+			shapes: [slide('A', 100, 100, 'A'), slide('B', 500, 100, 'B')],
+		})
+		await setCamera(page, { x: 0, y: 0, zoom: 1 })
+		await drag(page, { x: 101, y: 190 }, { x: 101, y: 390 })
+		expect((await readShape(page, 'A')).y).toBe(300)
+		const at = await frameNameCenter(page, 'A')
+		await page.mouse.dblclick(at.x, at.y)
+		await page.keyboard.type('Intro')
+		await page.keyboard.press('Enter')
+		await chooseFrameRatio(page, '4:3')
+		expect(await readSequence(page)).toEqual(['A', 'B'])
+		expect(await sequenceNames(page)).toEqual(['Intro', 'B'])
 	})
 })

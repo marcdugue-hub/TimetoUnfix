@@ -24,6 +24,7 @@ import {
 	openExport,
 	openFile,
 	openProperties,
+	pageAction,
 	paged,
 	pageIds,
 	pageList,
@@ -40,6 +41,7 @@ import {
 	readGrid,
 	readGuides,
 	readHistory,
+	readSequence,
 	readShapes,
 	rect,
 	redo,
@@ -848,5 +850,86 @@ test.describe('A frame belongs to its page', () => {
 		expect((await readFrames(page)).map((f) => f.name)).toEqual(['Intro', 'Detail'])
 		const first = (doc.pages ?? []).find((p) => p.id === 'p1')?.shapes ?? []
 		expect(first.map((s) => s.id)).toEqual(['F', 'G', 'C'])
+	})
+})
+
+/** A frame of 320 by 180 at (x, y), named `name`. */
+const slide = (id: string, x: number, name: string) =>
+	frame({ id, x, y: 100, w: 320, h: 180, name })
+
+/** The names of the slides with the name of the page that holds each frame. */
+async function slidesWithPages(page: Page): Promise<[string, string][]> {
+	const doc = await readDocument(page)
+	const pages = doc.pages ?? []
+	return (doc.presentation ?? []).map((id) => {
+		const current = pages[doc.currentPage ?? 0]
+		const inCurrent = doc.shapes.find((s) => s.id === id)
+		if (inCurrent) return [inCurrent.name ?? '', current?.name ?? '']
+		const holder = pages.find((p) => (p.shapes ?? []).some((s) => s.id === id))
+		const shape = holder?.shapes?.find((s) => s.id === id)
+		return [shape?.name ?? '', holder?.name ?? '']
+	})
+}
+
+/** "A" and "B" on the page "Today", "C" on the page "Target", in the sequence `order`. */
+function todayAndTarget(order?: string[]) {
+	return {
+		nextId: 100,
+		shapes: [slide('A', 100, 'A'), slide('B', 500, 'B')],
+		pages: [
+			{ id: 'page-0', name: 'Today', shapes: [] },
+			{ id: 'p2', name: 'Target', shapes: [slide('C', 100, 'C')] },
+		],
+		...(order ? { presentation: order } : {}),
+	}
+}
+
+test.describe('The slides follow the operations on the pages', () => {
+	test('Duplicating a page puts its slides after the slides of the page', async ({ page }) => {
+		await seed(page, todayAndTarget())
+		await pageAction(page, 'Today', 'duplicate')
+		await expect.poll(() => pageNames(page)).toEqual(['Today', 'Today copy', 'Target'])
+		expect(await slidesWithPages(page)).toEqual([
+			['A', 'Today'],
+			['B', 'Today'],
+			['A', 'Today copy'],
+			['B', 'Today copy'],
+			['C', 'Target'],
+		])
+	})
+
+	test('The copies follow the order of the slides, not the paint order', async ({ page }) => {
+		await seed(page, todayAndTarget(['B', 'C', 'A']))
+		await pageAction(page, 'Today', 'duplicate')
+		await expect.poll(() => pageNames(page)).toEqual(['Today', 'Today copy', 'Target'])
+		expect(await slidesWithPages(page)).toEqual([
+			['B', 'Today'],
+			['C', 'Target'],
+			['A', 'Today'],
+			['B', 'Today copy'],
+			['A', 'Today copy'],
+		])
+	})
+
+	test('Deleting a page removes its slides', async ({ page }) => {
+		await seed(page, todayAndTarget(['A', 'C', 'B']))
+		await pageAction(page, 'Target', 'delete')
+		await page.getByTestId('delete-page-confirm').click()
+		await expect.poll(() => pageNames(page)).toEqual(['Today'])
+		expect(await readSequence(page)).toEqual(['A', 'B'])
+	})
+
+	test('Reordering the pages leaves the order of the slides', async ({ page }) => {
+		await seed(page, {
+			nextId: 100,
+			shapes: [slide('A', 100, 'A')],
+			pages: [
+				{ id: 'page-0', name: 'Today', shapes: [] },
+				{ id: 'p2', name: 'Target', shapes: [slide('C', 100, 'C')] },
+			],
+		})
+		await pageAction(page, 'Target', 'moveUp')
+		await expect.poll(() => pageNames(page)).toEqual(['Target', 'Today'])
+		expect(await readSequence(page)).toEqual(['A', 'C'])
 	})
 })
