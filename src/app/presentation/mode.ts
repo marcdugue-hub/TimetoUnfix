@@ -214,6 +214,10 @@ export class PresentationMode {
 		window.addEventListener('pointerdown', this.pointerdown, true)
 		window.addEventListener('pointerup', this.pointerup, true)
 		window.addEventListener('pointermove', this.pointermove, true)
+		// The wheel and a right press do nothing: neither the board nor the browser (its zoom, its
+		// menu) acts on them.
+		window.addEventListener('wheel', this.consume, { capture: true, passive: false })
+		window.addEventListener('contextmenu', this.consume, true)
 	}
 
 	private unlisten(): void {
@@ -222,6 +226,8 @@ export class PresentationMode {
 		window.removeEventListener('pointerdown', this.pointerdown, true)
 		window.removeEventListener('pointerup', this.pointerup, true)
 		window.removeEventListener('pointermove', this.pointermove, true)
+		window.removeEventListener('wheel', this.consume, true)
+		window.removeEventListener('contextmenu', this.consume, true)
 		this.pressed = false
 	}
 
