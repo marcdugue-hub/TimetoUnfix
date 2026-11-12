@@ -36,7 +36,7 @@ pub use board_model::{
     Primitive, Role, Route, Settings, Shape, ShapeDef, ShapeId, TextBox, definition,
 };
 pub use delta::{
-    Brush, Camera, Composition, ConnectionHandle, Delta, GroupOutline, Outline, PageInfo,
+    Brush, Camera, Composition, ConnectionHandle, Delta, GroupOutline, Outline, PageInfo, SlideInfo,
 };
 pub use editor::Editor;
 pub use geometry::Pt;

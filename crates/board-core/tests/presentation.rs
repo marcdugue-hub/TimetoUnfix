@@ -666,3 +666,141 @@ fn an_unknown_transition_is_ignored() {
     }
     assert_eq!(e.undo_count(), 0);
 }
+
+// ------------------------------------------------ The slides and the transition in the delta (D6)
+
+/// The page "Today" (`page-0`, current) holds the frames "Intro" and "Detail" and the Crew bar
+/// "K"; the page "Target" (`page-5`) holds the frame "Plan".
+fn today_target() -> Editor {
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![
+            frame("A", 100.0, 100.0, "Intro"),
+            frame("B", 600.0, 100.0, "Detail"),
+            shape("K", "crewBar", None, (100.0, 600.0, 300.0, 44.0)),
+        ],
+        pages: vec![
+            page("page-0", "Today", Vec::new()),
+            page("page-5", "Target", vec![frame("C", 3000.0, 2000.0, "Plan")]),
+        ],
+        next_id: 6,
+        ..Document::default()
+    });
+    e
+}
+
+/// The delta lists the slides in the order of the sequence, each with the name of its frame, the
+/// id and the name of its page and the box of its frame (design D6).
+#[test]
+fn the_delta_lists_the_slides_with_their_pages() {
+    let mut e = today_target();
+    reorder(&mut e, "C", 1);
+    let slides = e.full_delta().slides.expect("the slides on a reset");
+    let rows: Vec<(String, String, String, String, f64, f64, f64, f64)> = slides
+        .iter()
+        .map(|s| {
+            (
+                s.id.clone(),
+                s.name.clone(),
+                s.page.clone(),
+                s.page_name.clone(),
+                s.x,
+                s.y,
+                s.w,
+                s.h,
+            )
+        })
+        .collect();
+    let row = |id: &str, name: &str, page: &str, page_name: &str, x: f64, y: f64| {
+        (
+            id.to_owned(),
+            name.to_owned(),
+            page.to_owned(),
+            page_name.to_owned(),
+            x,
+            y,
+            320.0,
+            180.0,
+        )
+    };
+    assert_eq!(
+        rows,
+        [
+            row("A", "Intro", "page-0", "Today", 100.0, 100.0),
+            row("C", "Plan", "page-5", "Target", 3000.0, 2000.0),
+            row("B", "Detail", "page-0", "Today", 600.0, 100.0),
+        ]
+    );
+    let json = serde_json::to_value(&slides[0]).unwrap();
+    assert_eq!(json["pageName"], "Today", "camelCase on the wire: {json}");
+}
+
+/// The delta sends the slides when they change and only then: a drag of a Crew bar sends none, a
+/// rename, a drag of a frame and a rename of a page do.
+#[test]
+fn the_delta_sends_the_slides_only_when_they_change() {
+    let mut e = today_target();
+    assert!(e.full_delta().slides.is_some(), "a reset sends them");
+    down(&mut e, 250.0, 620.0);
+    for i in 1..=5 {
+        let d = e.handle(Input::PointerMove {
+            x: 250.0 + 20.0 * f64::from(i),
+            y: 620.0,
+            mods: mods(),
+            t: 0.0,
+        });
+        assert!(d.slides.is_none(), "move {i} of the Crew bar");
+    }
+    let d = e.handle(Input::PointerUp {
+        x: 350.0,
+        y: 620.0,
+        button: 0,
+        mods: mods(),
+        t: 0.0,
+    });
+    assert!(d.slides.is_none(), "the release of the Crew bar");
+    assert_eq!(pos(&e, "K"), (200.0, 600.0), "the Crew bar moved");
+    let d = e.handle(Input::RenameFrame {
+        id: "B".to_owned(),
+        name: "Plan B".to_owned(),
+        t: 0.0,
+    });
+    let names: Vec<String> = d
+        .slides
+        .expect("a rename sends them")
+        .into_iter()
+        .map(|s| s.name)
+        .collect();
+    assert_eq!(names, ["Intro", "Plan B", "Plan"]);
+    down(&mut e, 100.0, 190.0);
+    let d = e.handle(Input::PointerMove {
+        x: 100.0,
+        y: 290.0,
+        mods: mods(),
+        t: 0.0,
+    });
+    let first = d.slides.expect("a drag of a frame sends them");
+    assert_eq!(first[0].y, 200.0);
+    up(&mut e, 100.0, 290.0);
+    let d = rename_page(&mut e, "page-5", "Goal");
+    let pages: Vec<String> = d
+        .slides
+        .expect("a rename of a page sends them")
+        .into_iter()
+        .map(|s| s.page_name)
+        .collect();
+    assert_eq!(pages, ["Today", "Today", "Goal"]);
+    assert!(
+        transition(&mut e, "cut").slides.is_none(),
+        "nothing changed in them"
+    );
+}
+
+/// The delta relays the transition of the document on every delta (design D6).
+#[test]
+fn the_delta_relays_the_transition() {
+    let mut e = ab();
+    assert_eq!(e.full_delta().transition, "animated");
+    assert_eq!(transition(&mut e, "cut").transition, "cut");
+    assert_eq!(reorder(&mut e, "A", 1).transition, "cut");
+}
