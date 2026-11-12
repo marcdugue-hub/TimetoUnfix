@@ -92,8 +92,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 18. The Present button (presentation: "The Present button starts the presentation")
 
-- [ ] 18.1 Write the failing Playwright tests in `e2e/presentation.spec.ts`: `The Present button starts the presentation › The Present button is disabled without frames`, `› The Present button is enabled with a frame`, `› Present changes nothing in the document yet`. Run `npx playwright test e2e/presentation.spec.ts --project=chromium -g "Present button starts"`; expected failure: no Present button (a missing element).
-- [ ] 18.2 Implement design D12 (the button with `ui-play.svg` and its row in `assets/pictos/README.md`, `aria-disabled` and its tooltip, the empty `onPresent`). Verify the command of 18.1.
+- [x] 18.1 Write the failing Playwright tests in `e2e/presentation.spec.ts`: `The Present button starts the presentation › The Present button is disabled without frames`, `› The Present button is enabled with a frame`, `› Present changes nothing in the document yet`. Run `npx playwright test e2e/presentation.spec.ts --project=chromium -g "Present button starts"`; expected failure: no Present button (a missing element).
+- [x] 18.2 Implement design D12 (the button with `ui-play.svg` and its row in `assets/pictos/README.md`, `aria-disabled` and its tooltip, the empty `onPresent`). Verify the command of 18.1.
 
 ## 19. The panel leaves the board usable (presentation: "The panel leaves the board usable")
 

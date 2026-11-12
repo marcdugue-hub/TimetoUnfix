@@ -149,6 +149,9 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	const reorderSlide = useCallback((id: string, index: number) => {
 		gateway.current?.reorderSlide(id, index)
 	}, [])
+	// The Present button (design D12): the presentation of `presentation-mode` starts here. Until
+	// that change it changes nothing: no input is sent.
+	const present = useCallback(() => {}, [])
 	const chooseTransition = useCallback((value: Transition) => {
 		gateway.current?.setTransition(value)
 	}, [])
@@ -702,6 +705,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				onRenameSlide={renameSlide}
 				transition={transition}
 				onTransition={chooseTransition}
+				onPresent={present}
 				onClose={closePresentation}
 			/>
 			<CardsDialog

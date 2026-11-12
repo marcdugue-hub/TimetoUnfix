@@ -32,6 +32,8 @@ export const en = {
 	'presentation.close': 'Close',
 	'presentation.slides': 'Slides',
 	'presentation.empty': 'No slide yet. Add a frame with the Frame tile of the palette.',
+	'presentation.present': 'Present',
+	'presentation.presentEmpty': 'Add a frame to present',
 	'presentation.transition': 'Transition',
 	'presentation.animated': 'Animated',
 	'presentation.cut': 'Cut',

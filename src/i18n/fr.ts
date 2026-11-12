@@ -35,6 +35,8 @@ export const fr: Record<Key, string> = {
 	'presentation.slides': 'Diapositives',
 	'presentation.empty':
 		"Aucune diapositive pour l'instant. Ajoutez un cadre avec la tuile Cadre de la palette.",
+	'presentation.present': 'Présenter',
+	'presentation.presentEmpty': 'Ajoutez un cadre pour présenter',
 	'presentation.transition': 'Transition',
 	'presentation.animated': 'Animée',
 	'presentation.cut': 'Coupe franche',

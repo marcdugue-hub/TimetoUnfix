@@ -11,6 +11,7 @@ import type { SlideInfo } from '../../core-pkg/board'
 import type { Key } from '../../i18n'
 import type { Transition } from '../board/gateway'
 import { dropIndex } from './drag'
+import { PresentButton } from './PresentButton'
 import { type SlidePart, SlideRow } from './SlideRow'
 
 /** The distance a pressed row must move vertically before it is dragged, in pixels (as pages). */
@@ -43,6 +44,8 @@ export interface PresentationPanelProps {
 	/** The transition of the document, and its choice (design D5). */
 	transition: Transition
 	onTransition: (transition: Transition) => void
+	/** Starts the presentation (design D12): `presentation-mode` fills it. */
+	onPresent: () => void
 	/** Closes the panel: by its close button or Escape inside it, which focus the Presentation button. */
 	onClose: () => void
 }
@@ -64,6 +67,7 @@ export function PresentationPanel({
 	onRenameSlide,
 	transition,
 	onTransition,
+	onPresent,
 	onClose,
 }: PresentationPanelProps) {
 	const headingId = useId()
@@ -273,6 +277,11 @@ export function PresentationPanel({
 				</button>
 			</header>
 			<div className="presentation-controls">
+				<PresentButton
+					label={t('presentation.present')}
+					disabledReason={slides.length === 0 ? t('presentation.presentEmpty') : null}
+					onPresent={onPresent}
+				/>
 				{/* Two native radios: the arrows move between them and check, as a radio group does. */}
 				<div
 					role="radiogroup"
