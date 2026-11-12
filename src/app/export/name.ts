@@ -11,7 +11,11 @@ const MAX_BASE = 120
 /** The name used when the document has neither a title nor a saved file. */
 export const DEFAULT_NAME = 'TimeToUnfix'
 
-export const PRESENTATION_PART = ''
+/**
+ * The part a PDF of the presentation adds to the name (design D8): the same in every language, as
+ * no file name is translated.
+ */
+export const PRESENTATION_PART = 'presentation'
 
 /** What a suggested name is made of. */
 export interface NameSources {

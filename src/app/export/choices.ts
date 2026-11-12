@@ -35,6 +35,10 @@ export function shouldRecord(start: Choices, chosen: Choices): boolean {
 	)
 }
 
-export function recordedChoices(_started: Choices, _chosen: DialogChoices): Choices {
-	throw new Error('not implemented')
+/**
+ * The choices a confirmed export compares and records (design D7): the chosen ones, with the format
+ * the dialog started with in place of PDF, so that the recorded format stays SVG or PNG.
+ */
+export function recordedChoices(started: Choices, chosen: DialogChoices): Choices {
+	return { ...chosen, format: chosen.format === 'pdf' ? started.format : chosen.format }
 }
