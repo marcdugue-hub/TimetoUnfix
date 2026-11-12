@@ -34,6 +34,7 @@ import {
 	readDocument,
 	readFrames,
 	readHistory,
+	readPresentation,
 	readSequence,
 	readShape,
 	readShapes,
@@ -725,10 +726,31 @@ test.describe('The Present button starts the presentation', () => {
 			history: await readHistory(page),
 		}
 		await presentButton(page).click()
+		// The press now starts the presentation (change `presentation-mode`): Escape ends it.
+		await page.keyboard.press('Escape')
 		expect(await readDocument(page)).toEqual(before.doc)
 		expect(await selectedIds(page)).toEqual(before.selection)
 		expect(await readCamera(page)).toEqual(before.camera)
 		expect(await currentPage(page)).toBe(before.page)
+		expect(await readHistory(page)).toEqual(before.history)
+	})
+
+	test('Present starts the presentation at the first slide', async ({ page }) => {
+		await seed(page, {
+			nextId: 100,
+			settings: FREE,
+			shapes: [slide('A', 100, 100, 'A'), slide('B', 500, 100, 'B'), slide('C', 900, 100, 'C')],
+		})
+		await setCamera(page, { x: 0, y: 0, zoom: 1 })
+		const name = await frameNameCenter(page, 'B')
+		await page.mouse.click(name.x, name.y)
+		expect(await selectedIds(page)).toEqual(['B'])
+		await openPanel(page)
+		const before = { doc: await readDocument(page), history: await readHistory(page) }
+		await presentButton(page).click()
+		await expect.poll(async () => (await readPresentation(page)).slideId).toBe('A')
+		expect((await readPresentation(page)).running).toBe(true)
+		expect(await readDocument(page)).toEqual(before.doc)
 		expect(await readHistory(page)).toEqual(before.history)
 	})
 })

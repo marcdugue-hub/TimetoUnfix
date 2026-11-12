@@ -15,8 +15,12 @@ export async function installHostCommands(page: Page): Promise<void> {
 			ttufx?: unknown
 			__deliverCommand?: (payload: unknown) => void
 			__externalOpened?: string[]
+			__fullScreenCalls?: boolean[]
+			__wasFullScreen?: boolean
+			__leaveFullScreen?: () => void
 		}
 		w.__externalOpened = []
+		w.__fullScreenCalls = []
 		w.ttufx = Object.freeze({
 			openFile: async () => null,
 			openImages: async () => null,
@@ -34,6 +38,17 @@ export async function installHostCommands(page: Page): Promise<void> {
 			setDocumentLanguage: noop,
 			onCommand: (listener: (payload: unknown) => void) => {
 				w.__deliverCommand = listener
+				return noop
+			},
+			// Full screen for a presentation (change `presentation-mode`, design D11): a spy that
+			// records each call and answers `__wasFullScreen`; `__leaveFullScreen()` tells the page
+			// that the window left full screen, as the shell does.
+			setFullScreen: async (on: boolean) => {
+				w.__fullScreenCalls?.push(on)
+				return w.__wasFullScreen ?? false
+			},
+			onFullScreenLeft: (listener: () => void) => {
+				w.__leaveFullScreen = listener
 				return noop
 			},
 		})

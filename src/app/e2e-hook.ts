@@ -63,6 +63,18 @@ export interface E2EHook {
 	duplicatePage(id: string, name?: string): void
 	reorderPage(id: string, index: number): void
 	switchPage(id: string): void
+	/** Stub (change `presentation-mode`, design D18). */
+	presentation(): {
+		running: boolean
+		index: number
+		slideId: string | null
+		total: number
+		view: { x: number; y: number; zoom: number } | null
+		transitioning: boolean
+		highlighter: boolean
+		strokes: number
+		strokesOnPage: number
+	}
 }
 
 declare global {
@@ -128,5 +140,8 @@ export function exposeE2E(c: BoardGateway, laser: () => LaserReadout): void {
 		duplicatePage: (id, name) => c.duplicatePage(id, name),
 		reorderPage: (id, index) => c.reorderPage(id, index),
 		switchPage: (id) => c.switchPage(id),
+		presentation: () => {
+			throw new Error('not implemented')
+		},
 	}
 }
