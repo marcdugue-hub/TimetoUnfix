@@ -106,6 +106,17 @@ A PDF export adds no gesture: it reads the document like every export (`An expor
 
 The apply step writes `docs/decisions/0083-presentation-pdf.md` (the next free number at the time of the proposal; take the next free one then) and its row in `docs/decisions/README.md`: D1 with the three options, D2, D3 and D7.
 
+## Choices made during apply
+
+- **The margins of Electron 45**: `PrintToPDFOptions.margins` no longer has `marginType`; `PRINT_OPTIONS` sets `top`, `bottom`, `left` and `right` to 0 (D3).
+- **Each page keeps its own ids** (D3): the export SVG of every page names its clip and its shadow filter alike, and in the one print document `url(#…)` of a later page resolved to the clip of the first page (the second slide printed empty). `printHtml` prefixes the ids of each page (`p<i>-`) and their references (`url(#…)`, quoted or not, and `href="#…"`). This is a textual rewrite of the ids only; the SVG is otherwise put in the document as it was given.
+- **A slide is read from the rectangle of the sequence** (D5): the board does not draw a frame outside the view (`framesInOrder`), so `snapshotSlides` takes the rectangle from `SlideInfo` and the parts that meet it, with that rectangle as box and clip, instead of `scopedSource({ type: 'frame' })`.
+- **`ExportInfo.pdf` is read by the gateway** from its host (`host.exportPdf !== undefined`), not passed by `BoardPage` (D6): the gateway already holds the host.
+- **The copies of an export live in an inert document**: `fileGroup` imports the groups into a document with no browsing context, so that a picture given its `data:` address is never loaded by the page, whose policy refuses `data:` images (the desktop scenario "a PDF export reports no policy violation" showed the console report).
+- **The undo scenario of the sequence** reorders with one drag of the row (one gesture), so that one undo gives the order back as the scenario says; the other reorder scenario uses Move up twice.
+- **The packaged test answers Don't Save before it closes**: the document it leaves is modified, and the stubbed message box waits for an answer.
+- **A test reader of PDF files** (`e2e-desktop/helpers/pdf.ts`, D10): Electron 45's Skia writes no object streams for these files; the reader handles `/ObjStm` anyway, and reads the text of form XObjects too.
+
 ## Risks / Trade-offs
 
 - [Chromium may print a text in a fallback font when the print starts before the `@font-face` of `data:` addresses are loaded] → the shell awaits `document.fonts.ready` after `did-finish-load` (D3); the scenario with Lora checks that the font is embedded.
