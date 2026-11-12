@@ -59,9 +59,16 @@ import {
 	snapshotExport,
 	TooLargeError,
 } from '../export/build'
-import { type Choices, type DialogChoices, initialChoices, shouldRecord } from '../export/choices'
+import {
+	type Choices,
+	type DialogChoices,
+	initialChoices,
+	recordedChoices,
+	shouldRecord,
+} from '../export/choices'
 import type { ExportAnswer } from '../export/ExportDialog'
 import { exportFileName, exportFileNames } from '../export/name'
+import { boxPageSize, framePageSize } from '../export/pdf'
 import { checkSize, pixelSize } from '../export/size'
 import { stepTarget } from '../pages/navigation'
 import { type Box, slideCamera } from '../presentation/fit'
@@ -1360,6 +1367,7 @@ export class BoardGateway {
 
 	/** What a single file of a scope reads from the board (design D12 of `frames`). */
 	private scopedSource(scope: ExportScope): ExportSource | null {
+		if (scope.type === 'presentation') return null
 		const source = this.exportSource()
 		if (scope.type === 'selection') {
 			const selection = this.lastDelta?.selection.map((o) => o.id) ?? []
@@ -1388,8 +1396,7 @@ export class BoardGateway {
 		allPages = false,
 		scope: ExportScope = { type: 'page' },
 	): Promise<ExportAnswer> {
-		// The PDF export comes with group 5 of the tasks of `presentation-pdf`.
-		if (dialogChoices.format === 'pdf') throw new Error('not implemented')
+		if (dialogChoices.format === 'pdf') return this.exportPdf(dialogChoices, started, scope)
 		const choices: Choices = { ...dialogChoices, format: dialogChoices.format }
 		if (allPages && scope.type === 'page') return this.exportAllPages(choices, started)
 		// The file of a frame is named after the document and the frame (design D12).
@@ -1418,6 +1425,49 @@ export class BoardGateway {
 		}
 		if (!saved) return 'canceled'
 		return this.exportWritten(started, choices)
+	}
+
+	/**
+	 * A PDF of a scope (spec `export`, "A PDF holds the pages of its scope, drawn as the SVG export
+	 * draws them"; change `presentation-pdf`, design D5): the SVG that an SVG export of the scope
+	 * gives, with the Background and the Grid of the dialog, on a page of the size of its scope
+	 * (the frame ratio for a frame, the box otherwise), given to the host with the name of the
+	 * export. The host prints and writes it; the choices are recorded with the started format in
+	 * place of PDF (design D7).
+	 */
+	private async exportPdf(
+		choices: DialogChoices,
+		started: Choices,
+		scope: ExportScope,
+	): Promise<ExportAnswer> {
+		const svgChoices: Choices = { ...choices, format: 'svg' }
+		const frameName =
+			scope.type === 'frame'
+				? this.scene.framesInOrder().find((f) => f.id === scope.frameId)?.name
+				: undefined
+		const name = exportFileName(
+			{
+				title: this.props.title,
+				file: this.fileName ?? undefined,
+				...(frameName ? { extra: frameName } : {}),
+			},
+			'pdf',
+		)
+		let saved: { name: string } | null
+		try {
+			const exportPdf = this.host.exportPdf?.bind(this.host)
+			const source = this.scopedSource(scope)
+			const snapshot = source ? snapshotExport(source, 'svg') : null
+			if (!exportPdf || !snapshot) throw new Error('There is nothing to export')
+			const svg = new TextDecoder().decode(await buildFromSnapshot(snapshot, svgChoices))
+			const size =
+				scope.type === 'frame' ? framePageSize(this.frameRatio()) : boxPageSize(snapshot.box)
+			saved = await exportPdf([{ svg, ...size }], name)
+		} catch {
+			return this.exportFailed(name)
+		}
+		if (!saved) return 'canceled'
+		return this.exportWritten(started, recordedChoices(started, choices))
 	}
 
 	/** An export that could not be written: the alert names the file (spec `export`). */

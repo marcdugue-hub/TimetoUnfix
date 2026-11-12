@@ -20,6 +20,14 @@ function stripPointerEvents(element: Element): void {
 	}
 }
 
+let inert: XMLDocument | undefined
+
+/** A document with no browsing context, which loads nothing, made once. */
+function inertDocument(): XMLDocument {
+	inert ??= document.implementation.createDocument('http://www.w3.org/2000/svg', 'svg')
+	return inert
+}
+
 /**
  * A copy of a group of the board, ready to be written: the attributes of the page are gone
  * (`data-testid`, `pointer-events`), the picture of an image is a `data:` address, and a link of a
@@ -31,7 +39,10 @@ export function fileGroup(
 	assets: AssetLookup,
 	options: { textAsSvg?: boolean } = {},
 ): SVGGElement {
-	const group = part.node.cloneNode(true) as SVGGElement
+	// The copy lives in a document of its own, with no window: a picture given a `data:` address
+	// there is never loaded by the page, whose policy allows no `data:` image (change
+	// `presentation-pdf`: the SVG of a PDF of an image reported a violation).
+	const group = inertDocument().importNode(part.node, true) as SVGGElement
 	// The PNG path replaces each text `foreignObject` by SVG text read from the live layout (see
 	// `text.ts`): the order of the two lists is the order of the group.
 	if (options.textAsSvg) {
