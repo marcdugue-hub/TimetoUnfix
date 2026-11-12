@@ -164,3 +164,13 @@ describe('menuLanguage', () => {
 		}
 	})
 })
+
+describe('The View menu starts the presentation', () => {
+	it('The French View menu names the presentation entries', () => {
+		expect(LABELS.en).toMatchObject({ present: 'Present', presentFromHere: 'Present from here' })
+		expect(LABELS.fr).toMatchObject({
+			present: 'Présenter',
+			presentFromHere: "Présenter à partir d'ici",
+		})
+	})
+})

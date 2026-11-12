@@ -55,6 +55,9 @@ export interface MenuLabels {
 	/** The two entries of the View menu that change the page (change `pages-ui`). */
 	previousPage: string
 	nextPage: string
+	/** Stub (change `presentation-mode`, design D12). */
+	present: string
+	presentFromHere: string
 	toggleDevTools: string
 	window: string
 	minimize: string
@@ -105,6 +108,8 @@ export const LABELS: Record<'en' | 'fr', MenuLabels> = {
 		language: 'Language',
 		previousPage: 'Previous page',
 		nextPage: 'Next page',
+		present: '',
+		presentFromHere: '',
 		toggleDevTools: 'Toggle Developer Tools',
 		window: 'Window',
 		minimize: 'Minimize',
@@ -153,6 +158,8 @@ export const LABELS: Record<'en' | 'fr', MenuLabels> = {
 		language: 'Langue',
 		previousPage: 'Page précédente',
 		nextPage: 'Page suivante',
+		present: '',
+		presentFromHere: '',
 		toggleDevTools: 'Outils de développement',
 		window: 'Fenêtre',
 		minimize: 'Réduire',

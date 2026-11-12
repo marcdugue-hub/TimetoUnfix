@@ -43,6 +43,8 @@ export interface MenuOptions {
 	 * the entry was chosen in, else the focused one.
 	 */
 	stepPage: (direction: 'previous' | 'next', from?: ClickedWindow) => void
+	/** Stub (change `presentation-mode`, design D12). */
+	present?: (from: 'first' | 'here', win?: ClickedWindow) => void
 	/** Does the application have a window? Without one the language and page items are disabled. */
 	hasWindow: boolean
 }
