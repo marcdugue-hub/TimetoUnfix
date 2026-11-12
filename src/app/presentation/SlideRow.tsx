@@ -52,6 +52,10 @@ export const SlideRow = memo(function SlideRow({
 			className="slide-row"
 			data-testid="slide-row"
 			data-slide={slide.id}
+			aria-label={t('presentation.slide')
+				.replace('{number}', String(number))
+				.replace('{name}', slide.name)
+				.replace('{page}', slide.pageName)}
 			// biome-ignore lint/a11y/noNoninteractiveTabindex: the row is focusable, it goes to its slide
 			tabIndex={0}
 			onClick={(event) => {

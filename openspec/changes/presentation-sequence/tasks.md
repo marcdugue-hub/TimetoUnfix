@@ -102,8 +102,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 20. Accessibility of the panel (presentation: "The Presentation panel is accessible")
 
-- [ ] 20.1 Write the failing Playwright tests in `e2e/presentation.spec.ts`: `The Presentation panel is accessible › The roles and the names of the panel are exposed`, `› The focus is visible in the panel`, `› The colors of the panel meet WCAG AA` (with the contrast helpers used by `e2e/pages-ui.spec.ts`). Run `npx playwright test e2e/presentation.spec.ts --project=chromium -g "accessible"`; expected failure: whatever groups 11 to 19 left out (a name, a focus indicator or a contrast; assertions); the tests that pass at once are guards (say so).
-- [ ] 20.2 Implement what 20.1 showed failing (names, `:focus-visible` styles, colors). Verify the command of 20.1.
+- [x] 20.1 Write the failing Playwright tests in `e2e/presentation.spec.ts`: `The Presentation panel is accessible › The roles and the names of the panel are exposed`, `› The focus is visible in the panel`, `› The colors of the panel meet WCAG AA` (with the contrast helpers used by `e2e/pages-ui.spec.ts`). Run `npx playwright test e2e/presentation.spec.ts --project=chromium -g "accessible"`; expected failure: whatever groups 11 to 19 left out (a name, a focus indicator or a contrast; assertions); the tests that pass at once are guards (say so).
+- [x] 20.2 Implement what 20.1 showed failing (names, `:focus-visible` styles, colors). Verify the command of 20.1.
 
 ## 21. The sequence through the interface (presentation: "The document holds one ordered sequence of slides"; pages; undo-redo)
 

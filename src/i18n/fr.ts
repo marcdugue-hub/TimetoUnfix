@@ -33,6 +33,7 @@ export const fr: Record<Key, string> = {
 	'presentation.title': 'Présentation',
 	'presentation.close': 'Fermer',
 	'presentation.slides': 'Diapositives',
+	'presentation.slide': 'Diapositive {number} : {name}, {page}',
 	'presentation.empty':
 		"Aucune diapositive pour l'instant. Ajoutez un cadre avec la tuile Cadre de la palette.",
 	'presentation.present': 'Présenter',
