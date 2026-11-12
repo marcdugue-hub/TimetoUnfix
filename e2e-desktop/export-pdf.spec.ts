@@ -3,6 +3,7 @@ import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
+import { bar, frame, pagesNamed, seed } from '../e2e/helpers'
 import { readPdf } from './helpers/pdf'
 import { expect, type Session, test } from './helpers/session'
 
@@ -205,5 +206,103 @@ test.describe(SHELL, () => {
 		expect(answers).toEqual(['rejected', 'rejected', 'rejected'])
 		expect(await s.dialogs.counts()).toEqual({ open: 0, save: 0 })
 		expect(await readdir(s.dialogs.dir)).toEqual([])
+	})
+})
+
+/** The controls of the Export dialog that this change adds or reads. */
+const pdfOption = (page: Page) => page.getByTestId('export-format-pdf')
+const presentationOption = (page: Page) => page.getByTestId('export-scope-presentation')
+const allPages = (page: Page) => page.getByTestId('export-all-pages')
+
+/** Opens the Export dialog with its button. */
+async function openExportDialog(page: Page): Promise<void> {
+	await page.getByTestId('export-button').click()
+	await page.getByTestId('export-dialog').waitFor()
+}
+
+const NEEDS = 'The PDF format needs the desktop application'
+
+test.describe(NEEDS, () => {
+	test('Desktop: the PDF format is enabled', async ({ start }) => {
+		const s = await start()
+		await seed(s.page, { shapes: [bar('C', undefined, 100, 200, 300, 44)] })
+		await openExportDialog(s.page)
+		await expect(pdfOption(s.page)).toBeEnabled()
+		await s.page.locator('label', { has: pdfOption(s.page) }).hover()
+		// Longer than the rest of a tooltip (400 ms): none shows.
+		await s.page.waitForTimeout(800)
+		await expect(s.page.getByRole('tooltip')).toHaveCount(0)
+		await pdfOption(s.page).check()
+		await expect(pdfOption(s.page)).toBeChecked()
+	})
+})
+
+const OFFERS = 'The Export dialog offers the format, the scale, the background and the grid'
+
+test.describe(OFFERS, () => {
+	test('Desktop: the PDF format offers the Presentation scope', async ({ start }) => {
+		const s = await start()
+		await seed(s.page, {
+			shapes: [
+				frame({ id: 'F', x: 0, y: 0, name: 'Intro' }),
+				bar('C', undefined, 1600, 200, 300, 44),
+			],
+		})
+		await openExportDialog(s.page)
+		await expect(presentationOption(s.page)).toBeDisabled()
+		await pdfOption(s.page).check()
+		const formats = await s.page
+			.locator('input[name="export-format"]')
+			.evaluateAll((inputs) => inputs.map((i) => (i as HTMLInputElement).value))
+		expect(formats).toEqual(['svg', 'png', 'pdf'])
+		await expect(s.page.getByTestId('export-format')).toContainText('SVG')
+		await expect(s.page.getByTestId('export-format')).toContainText('PDF')
+		await expect(presentationOption(s.page)).toBeEnabled()
+		await expect(s.page.getByTestId('export-scale')).toHaveCount(0)
+		await expect(allPages(s.page)).not.toBeChecked()
+		await expect(allPages(s.page)).toBeDisabled()
+	})
+
+	test('Desktop: another format leaves the Presentation scope', async ({ start }) => {
+		const s = await start()
+		await seed(s.page, {
+			shapes: [
+				frame({ id: 'F', x: 0, y: 0, name: 'Intro' }),
+				bar('C', undefined, 1600, 200, 300, 44),
+			],
+		})
+		await openExportDialog(s.page)
+		await pdfOption(s.page).check()
+		await presentationOption(s.page).check()
+		await expect(presentationOption(s.page)).toBeChecked()
+		await s.page.getByTestId('export-format-svg').check()
+		await expect(s.page.getByTestId('export-scope-page')).toBeChecked()
+		await expect(presentationOption(s.page)).toBeDisabled()
+	})
+
+	test('Desktop: a document without a slide disables the Presentation scope', async ({ start }) => {
+		const s = await start()
+		await seed(s.page, pagesNamed(['One', 'Two'], [[bar('C', undefined, 100, 200, 300, 44)], []]))
+		await openExportDialog(s.page)
+		await pdfOption(s.page).check()
+		await expect(presentationOption(s.page)).toBeDisabled()
+	})
+
+	test('Desktop: the PDF format disables All pages', async ({ start }) => {
+		const s = await start()
+		await seed(
+			s.page,
+			pagesNamed(
+				['One', 'Two'],
+				[[bar('C', undefined, 100, 200, 300, 44)], [bar('D', undefined, 100, 200, 300, 44)]],
+			),
+		)
+		await openExportDialog(s.page)
+		await allPages(s.page).check()
+		await pdfOption(s.page).check()
+		await expect(allPages(s.page)).not.toBeChecked()
+		await expect(allPages(s.page)).toBeDisabled()
+		await s.page.getByTestId('export-format-svg').check()
+		await expect(allPages(s.page)).toBeEnabled()
 	})
 })
