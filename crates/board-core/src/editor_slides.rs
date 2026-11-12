@@ -1,9 +1,57 @@
 //! The sequence of the slides of the presentation (spec `presentation`, change
 //! `presentation-sequence`, design D2): one slide per frame of any page, kept in order by the core.
 
+use std::collections::BTreeSet;
+
+use board_model::{Shape, ShapeId, definition};
+
 use super::Editor;
 
+/// True for a shape whose definition has the `frame` part: a slide of the presentation.
+pub(super) fn is_frame(s: &Shape) -> bool {
+    definition(&s.kind).is_some_and(|d| d.frame.is_some())
+}
+
 impl Editor {
-    /// Stub (presentation-sequence, task 3.1): does nothing yet.
-    pub(super) fn reconcile_slides(&mut self) {}
+    /// The frames of every page in the default order of the slides: the pages in their order, and
+    /// on each page its frames in paint order (design D2).
+    pub(super) fn frames_in_page_order(&self) -> Vec<ShapeId> {
+        let current = self.doc.current_page;
+        self.doc
+            .pages
+            .iter()
+            .enumerate()
+            .flat_map(|(i, p)| {
+                if i == current {
+                    self.doc.shapes.iter()
+                } else {
+                    p.shapes.iter()
+                }
+            })
+            .filter(|s| is_frame(s))
+            .map(|s| s.id.clone())
+            .collect()
+    }
+
+    /// Brings the sequence in step with the frames of the document (design D2): the ids that name
+    /// a frame are kept in their order, the repeats after their first place and every other id
+    /// dropped, and the frames the sequence does not hold are appended in the default order. A new
+    /// document and a file with no list therefore get the default order, and a new frame lands at
+    /// the end.
+    pub(super) fn reconcile_slides(&mut self) {
+        let frames = self.frames_in_page_order();
+        let known: BTreeSet<&ShapeId> = frames.iter().collect();
+        let mut seen: BTreeSet<ShapeId> = BTreeSet::new();
+        let mut next: Vec<ShapeId> = self
+            .doc
+            .presentation
+            .iter()
+            .filter(|id| known.contains(id) && seen.insert((*id).clone()))
+            .cloned()
+            .collect();
+        next.extend(frames.iter().filter(|id| !seen.contains(*id)).cloned());
+        if next != self.doc.presentation {
+            self.doc.presentation = next;
+        }
+    }
 }
