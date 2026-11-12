@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { dictionaries, type Key } from '../../i18n'
-import { commandFor, KEY_BINDINGS, type KeyBinding, type Platform } from '../board/key-bindings'
+import {
+	commandFor,
+	KEY_BINDINGS,
+	type KeyBinding,
+	type Platform,
+	PRESENTATION_KEYS,
+} from '../board/key-bindings'
 import { alternativesFor, renderKeys, SHORTCUT_GROUPS, type Token } from './shortcuts'
 
 /**
@@ -13,6 +19,7 @@ const GROUPS = [
 	'selection',
 	'camera',
 	'pages',
+	'presentation',
 	'history',
 	'clipboard',
 	'move',
@@ -56,14 +63,14 @@ function pressOfTokens(tokens: readonly Token[], platform: Platform) {
 }
 
 describe('The shortcut table', () => {
-	it('has the nine groups in the order of the spec', () => {
+	it('has the ten groups in the order of the spec', () => {
 		expect(SHORTCUT_GROUPS.map((group) => group.id)).toEqual(GROUPS)
 	})
 
-	it('has 44 rows, with no repeated id', () => {
+	it('has 52 rows, with no repeated id', () => {
 		const ids = rows().map((row) => row.id)
-		expect(ids).toHaveLength(44)
-		expect(new Set(ids).size).toBe(44)
+		expect(ids).toHaveLength(52)
+		expect(new Set(ids).size).toBe(52)
 	})
 
 	it('lists the stacking shortcuts in the Arrange group, after Move', () => {
@@ -217,5 +224,43 @@ describe('The labels of the shortcut table', () => {
 		]) {
 			expect(dictionaries.en[key as Key], key).toBeDefined()
 		}
+	})
+})
+
+describe('The Shortcuts tab lists the commands in groups', () => {
+	it('The Presentation group lists the presentation keys', () => {
+		const ids = SHORTCUT_GROUPS.map((group) => group.id)
+		expect(ids.indexOf('presentation')).toBe(ids.indexOf('pages') + 1)
+		const group = SHORTCUT_GROUPS.find((g) => g.id === 'presentation')
+		expect(group?.label).toBe('help.group.presentation')
+		expect(group?.shortcuts.map((row) => [row.id, row.command, row.label])).toEqual([
+			['present', 'present', 'help.shortcut.present'],
+			['next-slide', undefined, 'help.shortcut.nextSlide'],
+			['previous-slide', undefined, 'help.shortcut.previousSlide'],
+			['first-slide', undefined, 'help.shortcut.firstSlide'],
+			['last-slide', undefined, 'help.shortcut.lastSlide'],
+			['highlighter', undefined, 'help.shortcut.highlighter'],
+			['erase-highlights', undefined, 'help.shortcut.eraseHighlights'],
+			['end-presentation', undefined, 'help.shortcut.endPresentation'],
+		])
+		const rendered = (platform: Platform) =>
+			group?.shortcuts.map((row) => renderKeys(row.keys, platform))
+		expect(rendered('darwin')).toEqual([
+			'Cmd+Enter',
+			'Right, Down, Page Down, Space, Click',
+			'Left, Up, Page Up, Backspace',
+			'Home',
+			'End',
+			'H',
+			'E',
+			'Escape',
+		])
+		expect(rendered('other')?.[0]).toBe('Ctrl+Enter')
+		expect(rendered('other')?.slice(1)).toEqual(rendered('darwin')?.slice(1))
+		// The keys of the slide rows are the keys the presentation applies (one table).
+		const keyRows = group?.shortcuts.slice(1) ?? []
+		expect(keyRows.map((row) => row.keys.filter((k) => isKeys(k as readonly Token[])))).toEqual(
+			PRESENTATION_KEYS.map(({ keys }) => keys.map((k) => [k.key])),
+		)
 	})
 })

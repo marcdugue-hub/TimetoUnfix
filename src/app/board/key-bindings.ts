@@ -25,6 +25,7 @@ export type KeyCommand =
 	| 'sendBackward'
 	| 'sendToBack'
 	| 'contextMenu'
+	| 'present'
 
 /** The two families of keyboards the interface names: macOS and the others. */
 export type Platform = 'darwin' | 'other'
@@ -141,4 +142,25 @@ export function commandFor(press: KeyPress, platform: Platform): KeyCommand | nu
 /** The platform of the session, the one the interface names: macOS by its user agent. */
 export function platformNow(): Platform {
 	return /Mac/i.test(navigator.platform) ? 'darwin' : 'other'
+}
+
+/** Stub (change `presentation-mode`, design D6): the actions of the keys of a presentation. */
+export type PresentationAction =
+	| 'next'
+	| 'previous'
+	| 'first'
+	| 'last'
+	| 'highlighter'
+	| 'erase'
+	| 'exit'
+
+export interface PresentationKeys {
+	action: PresentationAction
+	keys: readonly { key: string; code?: string }[]
+}
+
+export const PRESENTATION_KEYS: readonly PresentationKeys[] = []
+
+export function presentationAction(_press: KeyPress): PresentationAction | null {
+	throw new Error('not implemented')
 }
