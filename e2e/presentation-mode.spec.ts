@@ -6,10 +6,12 @@ import {
 	click,
 	currentPage,
 	editingId,
+	expectShown,
 	frame,
 	frameNameCenter,
 	frameOnScreen,
 	installHostCommands,
+	modifier,
 	openCards,
 	openEditor,
 	paged,
@@ -17,6 +19,7 @@ import {
 	postIt,
 	presentShortcut,
 	readCamera,
+	readDocument,
 	readHistory,
 	readPresentation,
 	readShape,
@@ -334,5 +337,120 @@ test.describe('The presentation shows the slide alone, full screen (web build)',
 		expectBox(await frameDrawn(page, 'A'), { x: 0, y: 40, w: 1280, h: 720 })
 		expectBox(await drawnBox(page, 'K'), { x: 100, y: 140, w: 300, h: 44 }, 2)
 		await expect(page.getByRole('alert')).toHaveCount(0)
+	})
+})
+
+/** Selects the frame `id` with a press on its name, and starts the presentation from here. */
+async function presentFrom(page: Page, id: string): Promise<void> {
+	await setCamera(page, { x: 0, y: -400, zoom: 0.25 })
+	const name = await frameNameCenter(page, id)
+	await page.mouse.click(name.x, name.y)
+	expect(await selectedIds(page)).toEqual([id])
+	await startPresentation(page, 'here')
+	await expectShown(page, id)
+}
+
+test.describe('The keys and the click move through the slides', () => {
+	test.beforeEach(async ({ page }) => {
+		await openWithHost(page)
+	})
+
+	test('Right, Down, Page Down and Space go to the next slide', async ({ page }) => {
+		await seed(page, oneDeck(['A', 'B', 'C', 'D', 'E']))
+		await presentShortcut(page)
+		await expectShown(page, 'A')
+		const seen: (string | null)[] = []
+		for (const key of ['ArrowRight', 'ArrowDown', 'PageDown', 'Space']) {
+			await page.keyboard.press(key)
+			seen.push(await shownSlide(page))
+		}
+		expect(seen).toEqual(['B', 'C', 'D', 'E'])
+	})
+
+	test('Left, Up, Page Up and Backspace go to the previous slide', async ({ page }) => {
+		await seed(page, oneDeck(['A', 'B', 'C', 'D', 'E']))
+		await presentFrom(page, 'E')
+		const seen: (string | null)[] = []
+		for (const key of ['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace']) {
+			await page.keyboard.press(key)
+			seen.push(await shownSlide(page))
+		}
+		expect(seen).toEqual(['D', 'C', 'B', 'A'])
+	})
+
+	test('A click goes to the next slide', async ({ page }) => {
+		await seed(page, oneDeck(['A', 'B']))
+		await presentShortcut(page)
+		await expectShown(page, 'A')
+		await page.mouse.click(640, 360)
+		expect(await shownSlide(page)).toBe('B')
+	})
+
+	test('Home and End go to the first and the last slide', async ({ page }) => {
+		await seed(page, oneDeck(['A', 'B', 'C']))
+		await presentFrom(page, 'B')
+		await page.keyboard.press('End')
+		expect(await shownSlide(page)).toBe('C')
+		await page.keyboard.press('Home')
+		expect(await shownSlide(page)).toBe('A')
+	})
+
+	test('The ends do not wrap', async ({ page }) => {
+		await seed(page, oneDeck(['A', 'B']))
+		await presentShortcut(page)
+		await expectShown(page, 'A')
+		await page.keyboard.press('ArrowLeft')
+		expect(await shownSlide(page)).toBe('A')
+		await page.keyboard.press('End')
+		expect(await shownSlide(page)).toBe('B')
+		await page.keyboard.press('ArrowRight')
+		expect(await shownSlide(page)).toBe('B')
+		expect((await readPresentation(page)).running).toBe(true)
+	})
+
+	test('A slide on another page switches the page', async ({ page }) => {
+		await seed(
+			page,
+			paged(
+				[slide('A', 0)],
+				[
+					{
+						id: 'page-5',
+						name: 'Page 2',
+						shapes: [slide('B', 0), bar('K', undefined, 100, 100, 300, 44)],
+					},
+				],
+				{ settings: { ...FREE, transition: 'cut' } },
+			),
+		)
+		await presentShortcut(page)
+		await expectShown(page, 'A')
+		await expect(page.getByTestId('shape-K')).toHaveCount(0)
+		await page.keyboard.press('ArrowRight')
+		expect(await shownSlide(page)).toBe('B')
+		expect(await currentPage(page)).toBe('page-5')
+		await expect(page.getByTestId('shape-K')).toBeVisible()
+	})
+
+	test('Other keys do nothing', async ({ page }) => {
+		await seed(page, oneDeck(['A', 'B'], 'cut', [bar('K', undefined, 100, 100, 300, 44)]))
+		await setCamera(page, { x: 0, y: 0, zoom: 0.5 })
+		await click(page, { x: 250, y: 122 })
+		expect(await selectedIds(page)).toEqual(['K'])
+		const before = { doc: await readDocument(page), history: await readHistory(page) }
+		await presentShortcut(page)
+		await expectShown(page, 'A')
+		let chooser = false
+		page.on('filechooser', () => {
+			chooser = true
+		})
+		const mod = await modifier(page)
+		for (const key of ['Delete', `${mod}+A`, `${mod}+S`, 'Tab', '?']) await page.keyboard.press(key)
+		expect(await shownSlide(page)).toBe('A')
+		await expect(page.getByTestId('help-dialog')).toBeHidden()
+		expect(chooser).toBe(false)
+		expect(await readDocument(page)).toEqual(before.doc)
+		expect(await readHistory(page)).toEqual(before.history)
+		expect(await selectedIds(page)).toEqual(['K'])
 	})
 })

@@ -1044,6 +1044,30 @@ test.describe('Page Up and Page Down change the page', () => {
 		expect(await currentPage(page)).toBe('p2')
 		await expect(pageListMenu(page)).toBeHidden()
 	})
+
+	test('The keys belong to a presentation', async ({ page }) => {
+		const frame = (id: string, x: number) =>
+			({ id, kind: 'frame', x, y: 0, w: 1280, h: 720, name: id }) as const
+		await seed(
+			page,
+			paged(
+				[frame('A', 0), frame('B', 2000)],
+				[{ id: 'page-5', name: 'Page 2', shapes: [frame('C', 0)] }],
+				{
+					settings: { nonOverlap: true, transition: 'cut' },
+				},
+			),
+		)
+		await page.keyboard.press(`${await modifier(page)}+Enter`)
+		await expect
+			.poll(async () => (await page.evaluate(() => window.__e2e?.presentation()))?.slideId)
+			.toBe('A')
+		await page.keyboard.press('PageDown')
+		await expect
+			.poll(async () => (await page.evaluate(() => window.__e2e?.presentation()))?.slideId)
+			.toBe('B')
+		expect(await currentPage(page)).toBe('page-0')
+	})
 })
 
 test.describe('A menu command with no key reaches the page through a typed command channel', () => {
