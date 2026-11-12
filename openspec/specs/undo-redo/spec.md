@@ -617,7 +617,7 @@ it SHALL NOT be steps.
 The system SHALL record whether the document is modified since it was last saved or opened. The
 document SHALL be modified once a history step has been recorded, once a setting of the document has
 changed — the seven switches of `base-non-overlap`, `shape-resize`, `shape-shadows`, `grid-snap` and
-`alignment-guides`, the frame ratio of `frames` and `document-properties`, and the language of `i18n` — and once one of the three properties of
+`alignment-guides`, the frame ratio of `frames` and `document-properties`, the transition of `presentation`, and the language of `i18n` — and once one of the three properties of
 `document-properties` has changed; a change that gives a setting or a property the value it already
 has SHALL NOT modify it. The document SHALL stop being modified when it returns to the state it had
 at its last save or open: a Save, a Save As and an Open SHALL mark the state they leave, and an undo
@@ -678,6 +678,10 @@ interface.
 #### Scenario: A change of the frame ratio marks the document
 - **WHEN** the user applies the frame ratio 4:3 in the Properties dialog of a document that is not modified, and then applies 16:9 again
 - **THEN** the document is modified after the first Apply and unmodified after the second
+
+#### Scenario: A change of the transition marks the document
+- **WHEN** the user chooses "Cut" in the Presentation panel of a document that is not modified, and then chooses "Animated" again
+- **THEN** the document is modified after the first choice and unmodified after the second, and the history holds no new step
 
 ### Requirement: Resizing a Base across the threshold is one undo step
 
@@ -1082,3 +1086,27 @@ The system SHALL record one undo step for each command of `stacking-order` (brin
 #### Scenario: A stacking command marks the document as modified
 - **WHEN** a document is saved, then the user brings a free element to the front
 - **THEN** the document is marked as modified, and undoing the command marks it as unmodified again
+
+### Requirement: The order of the slides follows undo and redo
+
+The system SHALL make the order of the slides (see `presentation`) part of every undo step that changes it, so that undo gives back the order exactly as it was before the step and redo the order after it, every slide at its former position: a reorder from the Presentation panel, by a drag or by Move up or Move down; the creation, the drawing, the paste, the duplicate and the copy by a drag with Alt of a frame, which add a slide at the end; the deletion and the cut of a frame, which take its slide away; and the duplicate and the deletion of a page that holds frames (see "The slides follow the operations on the pages" in `pages`). A reorder of the slides SHALL be one undo step that belongs to no page: its undo and its redo SHALL NOT switch the current page and SHALL NOT change the camera. A step that does not change the order SHALL leave it as it is when it is undone or redone. The change of the transition, going to a slide, and opening or closing the panel SHALL NOT be undo steps.
+
+#### Scenario: Undoing the deletion of a frame gives back its place
+- **WHEN** the sequence is "A", "B", "C", the user deletes the frame "B" and presses the undo shortcut, then the redo shortcut
+- **THEN** the sequence is "A", "B", "C" after the undo and "A", "C" after the redo
+
+#### Scenario: Undoing the creation of a frame takes its slide away
+- **WHEN** the sequence is "A", "B" and the user creates a frame and presses the undo shortcut, then the redo shortcut
+- **THEN** the sequence is "A", "B" after the undo, and after the redo it is "A", "B" and the frame, with the same id
+
+#### Scenario: Undoing the deletion of a page gives back its slides at their places
+- **WHEN** the sequence is "A" of the first page, "C" of the second page and "B" of the first page, the user deletes the second page and presses the undo shortcut
+- **THEN** the second page is back and the sequence is "A", "C", "B"
+
+#### Scenario: Undoing the duplicate of a page takes its slides away
+- **WHEN** the sequence is "A" of the page "Today" and "C" of another page, the user duplicates the page "Today" and presses the undo shortcut
+- **THEN** the copy of the page is gone and the sequence is "A", "C"
+
+#### Scenario: Undoing a reorder of the slides does not switch the page
+- **WHEN** the sequence is "A" of the first page and "C" of the second page, the second page is current, the user presses Move up on the row "C", switches to the first page, and presses the undo shortcut
+- **THEN** the sequence is "A", "C", the first page is still current, and the camera is unchanged

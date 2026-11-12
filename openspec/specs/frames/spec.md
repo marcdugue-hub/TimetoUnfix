@@ -199,7 +199,7 @@ The system SHALL give a created frame the name "Frame N" when the language of th
 
 ### Requirement: Double clicking the name renames the frame
 
-The system SHALL open a single-line field over the name of a frame when the user double clicks that name, the field holding the whole name selected, with an accessible name in the language of the interface (see `i18n`). A double click on the line of a frame SHALL select it and open nothing. While the field is open, the keys SHALL type into it and SHALL NOT act on the board. Enter, and a press anywhere outside the field, SHALL apply the name; Escape SHALL close the field and keep the former name. The applied name SHALL be trimmed of the spaces at both ends and cut at 80 characters; a name that is empty after the trim SHALL keep the former name and record nothing. Applying a name different from the former one SHALL be one undo step; applying the same name SHALL record nothing. Two frames MAY share a name. The frame SHALL stay selected after the field closes. The name MAY also be changed from the panel of the later `presentation-sequence` change, with the same rules.
+The system SHALL open a single-line field over the name of a frame when the user double clicks that name, the field holding the whole name selected, with an accessible name in the language of the interface (see `i18n`). A double click on the line of a frame SHALL select it and open nothing. While the field is open, the keys SHALL type into it and SHALL NOT act on the board. Enter, and a press anywhere outside the field, SHALL apply the name; Escape SHALL close the field and keep the former name. The applied name SHALL be trimmed of the spaces at both ends and cut at 80 characters; a name that is empty after the trim SHALL keep the former name and record nothing. Applying a name different from the former one SHALL be one undo step; applying the same name SHALL record nothing. Two frames MAY share a name. The frame SHALL stay selected after the field closes. The name SHALL also be changed from the Presentation panel, with the same rules (see "Renaming a slide in the panel" in `presentation`), and a rename from either place SHALL be shown at once in the other: the board draws the name the panel applied, and the panel lists the name the board applied.
 
 #### Scenario: A double click on the name opens the field
 - **WHEN** the board holds a frame named "Frame 1" and the user double clicks its name
@@ -236,6 +236,10 @@ The system SHALL open a single-line field over the name of a frame when the user
 #### Scenario: Renaming is one undo step
 - **WHEN** the user renames a frame "Intro" and presses undo once, then redo once
 - **THEN** the frame is named "Frame 1" after the undo and "Intro" after the redo
+
+#### Scenario: A rename on the board is shown in the panel
+- **WHEN** the Presentation panel is open on the slide "Frame 1" and the user renames the frame "Intro" by a double click on its name on the board
+- **THEN** the row of the slide in the panel shows "Intro"
 
 ### Requirement: Copying, pasting, duplicating and deleting a frame
 
