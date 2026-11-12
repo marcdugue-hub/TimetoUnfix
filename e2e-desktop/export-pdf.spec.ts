@@ -775,14 +775,13 @@ test.describe(SLIDES, () => {
 test.describe(NAMED, () => {
 	test('Desktop: the PDF of the presentation is named after the document', async ({ start }) => {
 		const s = await start()
-		await seed(s.page, { shapes: [frame({ id: 'F', x: 0, y: 0, name: 'Intro' })] })
+		// A page of frames only disables the Export button (spec `export`): each frame holds a Post-it.
+		const slide = [frame({ id: 'F', x: 0, y: 0, name: 'Intro' }), postIt('P', 100, 100)]
+		await seed(s.page, { shapes: slide })
 		await setProperties(s.page, { title: 'Plan' })
 		await exportedPdf(s, { scope: 'presentation' })
 		const french = await start()
-		await seed(french.page, {
-			shapes: [frame({ id: 'F', x: 0, y: 0, name: 'Intro' })],
-			language: 'fr',
-		})
+		await seed(french.page, { shapes: slide, language: 'fr' })
 		await exportedPdf(french, { scope: 'presentation' })
 		expect(basename((await s.dialogs.saveCalls())[0]?.defaultPath ?? '')).toBe(
 			'Plan-presentation.pdf',
