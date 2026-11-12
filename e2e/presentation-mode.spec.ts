@@ -187,9 +187,16 @@ test.describe('The presentation starts from the panel, the keyboard and the menu
 	})
 })
 
-/** The box a shape is drawn in, in client pixels. */
+/**
+ * The box the body of a shape is drawn in, in client pixels: the body alone, since the icon disc
+ * of a Crew bar reaches beyond it.
+ */
 async function drawnBox(page: Page, id: string) {
-	const box = await page.getByTestId(`shape-${id}`).boundingBox()
+	const box = await page
+		.getByTestId(`shape-${id}`)
+		.locator('[data-part="body"]')
+		.first()
+		.boundingBox()
 	if (!box) throw new Error(`${id} is not drawn`)
 	return box
 }
