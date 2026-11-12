@@ -46,6 +46,13 @@ pub enum Op {
     },
     /// A page moved in the list from `from` to `to`.
     PageMove { id: PageId, from: usize, to: usize },
+    /// The sequence of the slides of the presentation changed from `before` to `after` (spec
+    /// `presentation`, design D2): a document-level list like `Groups`, applied last on redo and
+    /// first on undo.
+    Slides {
+        before: Vec<ShapeId>,
+        after: Vec<ShapeId>,
+    },
 }
 
 impl Op {
@@ -55,6 +62,7 @@ impl Op {
             Op::Modify { after, .. } => Some(&after.id),
             Op::Reorder { id, .. } => Some(id),
             Op::Groups { .. }
+            | Op::Slides { .. }
             | Op::PageCreate { .. }
             | Op::PageDelete { .. }
             | Op::PageRename { .. }
@@ -99,6 +107,9 @@ impl Op {
             }
             (Op::Groups { before, after }, forward) => {
                 doc.groups = if forward { after } else { before }.clone();
+            }
+            (Op::Slides { before, after }, forward) => {
+                doc.presentation = if forward { after } else { before }.clone();
             }
             // The operations on the pages need the session (the current page, the views): the
             // editor applies them (`editor_pages.rs`).
@@ -211,6 +222,9 @@ impl History {
         self.undos.push(Stamped { entry, page });
         self.redos.clear();
     }
+
+    /// Stub (presentation-sequence, task 4.1): does nothing yet.
+    pub fn amend_last(&mut self, _op: Op) {}
 
     /// Tells the history the current page (design D5): the page of the entries recorded next.
     pub fn set_page(&mut self, page: PageId) {

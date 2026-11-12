@@ -254,3 +254,137 @@ fn an_order_that_names_unknown_ids_is_cleaned() {
     assert_eq!(e.undo_count(), 0);
     assert!(!e.modified());
 }
+
+// ------------------------------------------------ The order of the slides follows undo and redo
+
+fn undo(e: &mut Editor) {
+    key(e, "z", accel());
+}
+
+fn redo(e: &mut Editor) {
+    key(
+        e,
+        "z",
+        Mods {
+            accel: true,
+            shift: true,
+            ..Mods::default()
+        },
+    );
+}
+
+/// The order of the slides follows undo and redo › Undoing the deletion of a frame gives back its
+/// place.
+#[test]
+fn undoing_the_deletion_of_a_frame_gives_back_its_place() {
+    let mut e = abc();
+    select_frame(&mut e, "B");
+    e.handle(Input::DeleteSelection { t: 0.0 });
+    assert_eq!(seq(&e), ["A", "C"]);
+    undo(&mut e);
+    assert_eq!(seq(&e), ["A", "B", "C"]);
+    redo(&mut e);
+    assert_eq!(seq(&e), ["A", "C"]);
+    assert_eq!((e.undo_count(), e.redo_count()), (1, 0));
+}
+
+/// The order of the slides follows undo and redo › Undoing the creation of a frame takes its slide
+/// away.
+#[test]
+fn undoing_the_creation_of_a_frame_takes_its_slide_away() {
+    // The order is not the paint order, so that a rule that rebuilt it would show.
+    let mut e = Editor::new();
+    e.seed(Document {
+        shapes: vec![frame("A", 100.0, 100.0, "A"), frame("B", 600.0, 100.0, "B")],
+        presentation: vec![ShapeId::new("B"), ShapeId::new("A")],
+        ..Document::default()
+    });
+    let start = seq(&e);
+    assert_eq!(start, ["B", "A"]);
+    create(&mut e, "frame", 2000.0, 1000.0);
+    let created = seq(&e);
+    assert_eq!(created.len(), start.len() + 1);
+    undo(&mut e);
+    assert_eq!(seq(&e), start);
+    redo(&mut e);
+    assert_eq!(seq(&e), created, "the same id at the end");
+}
+
+/// The order of the slides follows undo and redo › Undoing a cut gives back the place of the
+/// slide.
+#[test]
+fn undoing_a_cut_gives_back_the_place_of_the_slide() {
+    let mut e = abc();
+    select_frame(&mut e, "A");
+    let _ = e.copy_fragment().expect("a copy");
+    e.handle(Input::DeleteSelection { t: 0.0 });
+    assert_eq!(seq(&e), ["B", "C"]);
+    undo(&mut e);
+    assert_eq!(seq(&e), ["A", "B", "C"]);
+}
+
+/// The order of the slides follows undo and redo › Undoing a paste takes the slide away.
+#[test]
+fn undoing_a_paste_takes_the_slide_away() {
+    let mut e = abc();
+    select_frame(&mut e, "B");
+    let fragment = e.copy_fragment().expect("a copy");
+    e.handle(Input::Paste {
+        fragment,
+        x: 900.0,
+        y: 900.0,
+        t: 0.0,
+    });
+    let pasted = seq(&e);
+    assert_eq!(pasted.len(), 4);
+    // The deletion of "A" then its undo: the pasted slide keeps its place after the others.
+    select_frame(&mut e, "A");
+    e.handle(Input::DeleteSelection { t: 0.0 });
+    undo(&mut e);
+    assert_eq!(seq(&e), pasted);
+    undo(&mut e);
+    assert_eq!(seq(&e), ["A", "B", "C"]);
+    redo(&mut e);
+    assert_eq!(seq(&e), pasted);
+}
+
+/// The order of the slides follows undo and redo › An undo never amends a step: undo and redo
+/// give back the same orders however many times they run.
+#[test]
+fn an_undo_never_amends_a_step() {
+    let mut e = abc();
+    drag(&mut e, (100.0, 190.0), (100.0, 590.0));
+    select_frame(&mut e, "B");
+    e.handle(Input::DeleteSelection { t: 0.0 });
+    assert_eq!(seq(&e), ["A", "C"]);
+    for _ in 0..2 {
+        undo(&mut e);
+        assert_eq!(seq(&e), ["A", "B", "C"]);
+        undo(&mut e);
+        assert_eq!(seq(&e), ["A", "B", "C"]);
+        assert_eq!(pos(&e, "A"), (100.0, 100.0));
+        assert_eq!((e.undo_count(), e.redo_count()), (0, 2));
+        redo(&mut e);
+        redo(&mut e);
+        assert_eq!(seq(&e), ["A", "C"]);
+        assert_eq!(pos(&e, "A"), (100.0, 500.0));
+        assert_eq!((e.undo_count(), e.redo_count()), (2, 0));
+    }
+}
+
+/// The order of the slides follows undo and redo › Opening and seeding record no slides step
+/// (spec `document-file`: building or cleaning the order at the open is not an undo step).
+#[test]
+fn opening_and_seeding_record_no_slides_step() {
+    let mut e = Editor::new();
+    e.open(two_page_file(&["B", "zz"]), BTreeMap::new());
+    assert_eq!(seq(&e), ["B", "A", "C"]);
+    assert!(!e.can_undo());
+    undo(&mut e);
+    assert_eq!(seq(&e), ["B", "A", "C"]);
+    let mut e = Editor::new();
+    e.seed(two_page_file(&["C"]));
+    assert_eq!(seq(&e), ["C", "A", "B"]);
+    assert!(!e.can_undo());
+    assert!(!e.modified());
+}
