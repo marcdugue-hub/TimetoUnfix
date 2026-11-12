@@ -573,7 +573,8 @@ describe('A PDF is printed by the shell from the pages the page built', () => {
 			expect(parsePdfExport([bad], 'Plan.pdf'), String(bad)).toBeNull()
 		}
 		for (const svg of [5, null, undefined, new Uint8Array([1])]) {
-			expect(parsePdfExport([page(svg)], 'Plan.pdf'), String(svg)).toBeNull()
+			// Built by hand: `page(undefined)` would take the default SVG.
+			expect(parsePdfExport([{ svg, width: 960, height: 540 }], 'Plan.pdf'), String(svg)).toBeNull()
 		}
 		for (const size of [0, -5, 20_000, 14_400.5, Number.NaN, Number.POSITIVE_INFINITY, '960']) {
 			expect(parsePdfExport([page('<svg/>', size, 540)], 'Plan.pdf'), String(size)).toBeNull()
