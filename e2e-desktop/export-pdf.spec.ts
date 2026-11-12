@@ -18,10 +18,14 @@ import {
 	readCamera,
 	readDocument,
 	readHistory,
+	readSlides,
 	seed,
 	selectedIds,
 	setCamera,
 	setProperties,
+	slideButton,
+	slideRow,
+	switchPage,
 	undo,
 } from '../e2e/helpers'
 import { isFill, readPdf } from './helpers/pdf'
@@ -673,5 +677,161 @@ test.describe(SHELL, () => {
 		expect(pdf.header.startsWith('%PDF-')).toBe(true)
 		expect(s.problems.filter((p) => /Content Security Policy|Refused|violat/i.test(p))).toEqual([])
 		expect(await policy()).toBe(before)
+	})
+})
+
+/** Three frames "A", "B" and "C" on one page, created in that order, holding "One", "Two", "Three". */
+const THREE_FRAMES = [
+	frame({ id: 'A', x: 0, y: 0, name: 'A' }),
+	frame({ id: 'B', x: 2000, y: 0, name: 'B' }),
+	frame({ id: 'C', x: 4000, y: 0, name: 'C' }),
+	postIt('P1', 100, 100, 200, 200, 'One'),
+	postIt('P2', 2100, 100, 200, 200, 'Two'),
+	postIt('P3', 4100, 100, 200, 200, 'Three'),
+]
+
+/** The texts of the pages of a PDF, each reduced to which of the words it holds. */
+function wordsOfPages(pdf: { pages: { text: string }[] }, words: string[]): string[][] {
+	return pdf.pages.map((page) => words.filter((word) => page.text.includes(word)))
+}
+
+const SLIDES = 'The Presentation scope gives one page per slide'
+
+test.describe(SLIDES, () => {
+	test('Desktop: three slides across two pages give three pages in the order of the sequence', async ({
+		start,
+	}) => {
+		const s = await start()
+		await seed(
+			s.page,
+			pagesNamed(
+				['First', 'Second'],
+				[
+					[
+						frame({ id: 'A', x: 0, y: 0, name: 'A' }),
+						frame({ id: 'B', x: 2000, y: 0, name: 'B' }),
+						postIt('P1', 100, 100, 200, 200, 'One'),
+						postIt('P2', 2100, 100, 200, 200, 'Two'),
+					],
+					[frame({ id: 'C', x: 0, y: 0, name: 'C' }), postIt('P3', 100, 100, 200, 200, 'Three')],
+				],
+			),
+		)
+		const pdf = await exportedPdf(s, { scope: 'presentation' })
+		expect(pdf.pages).toHaveLength(3)
+		for (const page of pdf.pages) expectSize(page, 960, 540)
+		expect(wordsOfPages(pdf, ['One', 'Two', 'Three'])).toEqual([['One'], ['Two'], ['Three']])
+	})
+
+	test('Desktop: an empty slide gives an empty page', async ({ start }) => {
+		const s = await start()
+		await seed(s.page, {
+			shapes: [
+				frame({ id: 'A', x: 0, y: 0, name: 'A' }),
+				frame({ id: 'B', x: 2000, y: 0, name: 'B' }),
+				postIt('P1', 100, 100, 200, 200, 'One'),
+			],
+		})
+		const pdf = await exportedPdf(s, { scope: 'presentation' })
+		expect(pdf.pages).toHaveLength(2)
+		expect(pdf.pages[0]?.text).toContain('One')
+		expect(pdf.pages[1]?.text.trim()).toBe('')
+		expectSize(pdf.pages[1], 960, 540)
+	})
+
+	test('Desktop: exporting the presentation changes nothing', async ({ start }) => {
+		const s = await start()
+		await seed(
+			s.page,
+			pagesNamed(
+				['First', 'Second'],
+				[
+					[frame({ id: 'A', x: 0, y: 0, name: 'A' }), postIt('P1', 100, 100, 200, 200, 'One')],
+					[frame({ id: 'B', x: 0, y: 0, name: 'B' }), bar('C', undefined, 2000, 200, 300, 44)],
+				],
+			),
+		)
+		await switchPage(s.page, 'p2')
+		await setCamera(s.page, { x: 1800, y: 0, zoom: 1.5 })
+		await click(s.page, { x: 2100, y: 222 })
+		expect(await selectedIds(s.page)).toEqual(['C'])
+		const before = {
+			doc: await readDocument(s.page),
+			history: await readHistory(s.page),
+			camera: await readCamera(s.page),
+			title: await windowTitle(s),
+		}
+		const pdf = await exportedPdf(s, { scope: 'presentation' })
+		expect(pdf.pages).toHaveLength(2)
+		await expect(s.page.getByTestId('page-control')).toContainText('Second')
+		expect(await selectedIds(s.page)).toEqual(['C'])
+		expect(await readCamera(s.page)).toEqual(before.camera)
+		expect(await readDocument(s.page)).toEqual(before.doc)
+		expect(await readHistory(s.page)).toEqual(before.history)
+		expect(await windowTitle(s)).toBe(before.title)
+	})
+})
+
+test.describe(NAMED, () => {
+	test('Desktop: the PDF of the presentation is named after the document', async ({ start }) => {
+		const s = await start()
+		await seed(s.page, { shapes: [frame({ id: 'F', x: 0, y: 0, name: 'Intro' })] })
+		await setProperties(s.page, { title: 'Plan' })
+		await exportedPdf(s, { scope: 'presentation' })
+		const french = await start()
+		await seed(french.page, {
+			shapes: [frame({ id: 'F', x: 0, y: 0, name: 'Intro' })],
+			language: 'fr',
+		})
+		await exportedPdf(french, { scope: 'presentation' })
+		expect(basename((await s.dialogs.saveCalls())[0]?.defaultPath ?? '')).toBe(
+			'Plan-presentation.pdf',
+		)
+		expect(basename((await french.dialogs.saveCalls())[0]?.defaultPath ?? '')).toBe(
+			'TimeToUnfix-presentation.pdf',
+		)
+	})
+})
+
+const SEQUENCE = 'The sequence gives the pages of the PDF of the presentation'
+
+test.describe(SEQUENCE, () => {
+	test('Desktop: a reordered sequence is the order of the PDF', async ({ start }) => {
+		const s = await start()
+		await seed(s.page, { shapes: THREE_FRAMES })
+		await s.page.getByTestId('presentation-button').click()
+		await s.page.getByTestId('presentation-panel').waitFor()
+		await slideButton(s.page, 'C', 'up').click()
+		await slideButton(s.page, 'C', 'up').click()
+		const pdf = await exportedPdf(s, { scope: 'presentation' })
+		expect(wordsOfPages(pdf, ['One', 'Two', 'Three'])).toEqual([['Three'], ['One'], ['Two']])
+		await expect(s.page.getByTestId('presentation-panel')).toBeVisible()
+		expect((await readSlides(s.page)).map((slide) => slide.name)).toEqual(['C', 'A', 'B'])
+	})
+
+	test('Desktop: an undone reorder gives back the order of the PDF', async ({ start }) => {
+		const s = await start()
+		await seed(s.page, { shapes: THREE_FRAMES })
+		await s.page.getByTestId('presentation-button').click()
+		await s.page.getByTestId('presentation-panel').waitFor()
+		// One gesture reorders to C, A, B: the row of C dragged above the row of A.
+		const target = await slideRow(s.page, 'A').boundingBox()
+		const row = await slideRow(s.page, 'C').boundingBox()
+		if (!target || !row) throw new Error('no rows')
+		const x = row.x + 16
+		const y = row.y + row.height / 2
+		await s.page.mouse.move(x, y)
+		await s.page.mouse.down()
+		for (let i = 1; i <= 8; i++) await s.page.mouse.move(x, y + (target.y + 2 - y) * (i / 8))
+		await s.page.mouse.up()
+		await expect
+			.poll(async () => (await readSlides(s.page)).map((slide) => slide.name))
+			.toEqual(['C', 'A', 'B'])
+		await undo(s.page)
+		await expect
+			.poll(async () => (await readSlides(s.page)).map((slide) => slide.name))
+			.toEqual(['A', 'B', 'C'])
+		const pdf = await exportedPdf(s, { scope: 'presentation' })
+		expect(wordsOfPages(pdf, ['One', 'Two', 'Three'])).toEqual([['One'], ['Two'], ['Three']])
 	})
 })

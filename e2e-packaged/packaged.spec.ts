@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { expect, type Page, test } from '@playwright/test'
 import { readTtufx } from '../e2e/helpers/files'
 import { stubDialogs } from '../e2e-desktop/helpers/dialogs'
+import { readPdf } from '../e2e-desktop/helpers/pdf'
 import pkg from '../package.json' with { type: 'json' }
 import { editorReady, launchPackaged, packagedExecutable } from './helpers/app'
 
@@ -367,6 +368,52 @@ test.describe('The icon is shown where the application shows one', () => {
 			expect(problems).toEqual([])
 		} finally {
 			await app.close()
+		}
+	})
+})
+
+test.describe('The packaged app writes a PDF', () => {
+	test('The packaged app writes a PDF of the presentation', async () => {
+		const { app, page, requests } = await launchPackaged()
+		const dialogs = await stubDialogs(app)
+		try {
+			await editorReady(page)
+			// Two frames with the Frame tile, as the user draws them: the tile, then a click.
+			const frames = page.locator('[data-part="frame"]')
+			for (const position of [
+				{ x: 300, y: 250 },
+				{ x: 900, y: 650 },
+			]) {
+				const before = await frames.count()
+				await page.getByTestId('palette-frame').click()
+				await page.getByTestId('board').click({ position })
+				await expect(frames).toHaveCount(before + 1)
+			}
+			await placeShape(page)
+			const path = join(dialogs.dir, 'slides.pdf')
+			await dialogs.answerSave(path)
+			await page.getByTestId('export-button').click()
+			await page.getByTestId('export-format-pdf').check()
+			await page.getByTestId('export-scope-presentation').check()
+			await page.getByTestId('export-confirm').click()
+			await expect
+				.poll(async () => {
+					try {
+						return (await readFile(path)).byteLength
+					} catch {
+						return 0
+					}
+				})
+				.toBeGreaterThan(0)
+			await expect(page.getByTestId('export-dialog')).toBeHidden()
+			const pdf = readPdf(new Uint8Array(await readFile(path)))
+			expect(pdf.header.startsWith('%PDF-')).toBe(true)
+			expect(pdf.endsWithEof).toBe(true)
+			expect(pdf.pages).toHaveLength(2)
+			expect(requests.filter((u) => !u.startsWith('app://ttufx/'))).toEqual([])
+		} finally {
+			await app.close()
+			await dialogs.dispose()
 		}
 	})
 })
