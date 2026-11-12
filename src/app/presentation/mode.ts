@@ -2,6 +2,7 @@ import type { SlideInfo } from '../../core-pkg/board'
 import type { HostAdapter } from '../../host'
 import { presentationAction } from '../board/key-bindings'
 import { type Box, fitSlide, type View } from './fit'
+import { HIGHLIGHTER_COLOR, HIGHLIGHTER_OPACITY, Highlighter, strokePath } from './highlighter'
 import { startSlide } from './start'
 import { type Glide, TRANSITION_MS, transitionBox, transitionView } from './transition'
 
@@ -75,6 +76,11 @@ export class PresentationMode {
 	private stopLeave: (() => void) | null = null
 	/** The cover of the outside of the frame (design D4), given by the view once it is mounted. */
 	private cover: SVGPathElement | null = null
+	/** The highlighter (design D8): on or off, its strokes, and the group that draws them. */
+	private highlighting = false
+	private readonly highlighter = new Highlighter()
+	private strokesCamera: SVGGElement | null = null
+	private strokesGroup: SVGGElement | null = null
 
 	constructor(private readonly o: PresentationOptions) {}
 
@@ -82,6 +88,23 @@ export class PresentationMode {
 	attachCover(cover: SVGPathElement | null): void {
 		this.cover = cover
 		this.paint()
+	}
+
+	/**
+	 * The group that follows the view and the group of the strokes inside it, or null when the view
+	 * unmounts. The strokes are one group at 45 % opacity, so that overlaps do not darken.
+	 */
+	attachStrokes(camera: SVGGElement | null, strokes: SVGGElement | null): void {
+		this.strokesCamera = camera
+		this.strokesGroup = strokes
+		strokes?.setAttribute('opacity', String(HIGHLIGHTER_OPACITY))
+		this.drawStrokes()
+		this.paint()
+	}
+
+	/** True while the highlighter is on. */
+	isHighlighting(): boolean {
+		return this.running && this.highlighting
 	}
 
 	/** True while the presentation runs. */
@@ -105,6 +128,8 @@ export class PresentationMode {
 		this.running = true
 		this.slides = [...slides]
 		this.wasFullScreen = false
+		this.highlighting = false
+		this.highlighter.erase()
 		window.addEventListener('resize', this.refit)
 		this.listen()
 		this.show(index, false)
@@ -136,6 +161,10 @@ export class PresentationMode {
 		if (board.currentPage() !== this.snapshot.page) board.switchPage(this.snapshot.page)
 		this.view = null
 		this.box = null
+		// The strokes go with the presentation (design D8).
+		this.highlighting = false
+		this.highlighter.erase()
+		this.drawStrokes()
 		this.o.onEnd()
 		const focus = this.snapshot.focus
 		if (focus instanceof HTMLElement && focus.isConnected) focus.focus()
@@ -168,6 +197,7 @@ export class PresentationMode {
 		window.addEventListener('keyup', this.consume, true)
 		window.addEventListener('pointerdown', this.pointerdown, true)
 		window.addEventListener('pointerup', this.pointerup, true)
+		window.addEventListener('pointermove', this.pointermove, true)
 	}
 
 	private unlisten(): void {
@@ -175,6 +205,7 @@ export class PresentationMode {
 		window.removeEventListener('keyup', this.consume, true)
 		window.removeEventListener('pointerdown', this.pointerdown, true)
 		window.removeEventListener('pointerup', this.pointerup, true)
+		window.removeEventListener('pointermove', this.pointermove, true)
 		this.pressed = false
 	}
 
@@ -209,6 +240,18 @@ export class PresentationMode {
 			case 'exit':
 				this.end()
 				return
+			case 'highlighter':
+				if (e.repeat) return
+				this.highlighting = !this.highlighting
+				this.highlighter.end()
+				this.pressed = false
+				this.o.onChange()
+				return
+			case 'erase':
+				this.highlighter.erase()
+				this.drawStrokes()
+				this.o.onChange()
+				return
 			default:
 				return
 		}
@@ -216,15 +259,62 @@ export class PresentationMode {
 
 	private readonly pointerdown = (e: PointerEvent): void => {
 		this.consume(e)
-		if (e.button === 0) this.pressed = true
+		if (e.button !== 0) return
+		this.pressed = true
+		const view = this.viewNow()
+		if (this.highlighting && view) {
+			this.highlighter.begin(this.o.board.currentPage(), this.screenPoint(e), view)
+			this.drawStrokes()
+		}
 	}
 
-	/** A primary click on the screen goes to the next slide. */
+	/** A drag with the highlighter on extends its stroke. */
+	private readonly pointermove = (e: PointerEvent): void => {
+		this.consume(e)
+		const view = this.viewNow()
+		if (!this.highlighting || !this.pressed || !view) return
+		this.highlighter.extend(this.screenPoint(e), view)
+		this.drawStrokes()
+	}
+
+	/**
+	 * A primary click on the screen goes to the next slide; with the highlighter on, the release
+	 * ends the stroke instead.
+	 */
 	private readonly pointerup = (e: PointerEvent): void => {
 		this.consume(e)
 		if (e.button !== 0 || !this.pressed) return
 		this.pressed = false
+		if (this.highlighting) {
+			this.highlighter.end()
+			this.o.onChange()
+			return
+		}
 		this.go(this.index + 1)
+	}
+
+	/** A pointer event in screen pixels of the board, which covers the window. */
+	private screenPoint(e: { clientX: number; clientY: number }): { x: number; y: number } {
+		return { x: e.clientX, y: e.clientY }
+	}
+
+	/** Draws the strokes of the current page, in document units, inside the group of the view. */
+	private drawStrokes(): void {
+		const group = this.strokesGroup
+		if (!group) return
+		const paths = this.running
+			? this.highlighter.strokesOn(this.o.board.currentPage()).map((stroke) => {
+					const path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+					path.setAttribute('d', strokePath(stroke))
+					path.setAttribute('stroke', HIGHLIGHTER_COLOR)
+					path.setAttribute('stroke-width', String(stroke.width))
+					path.setAttribute('stroke-linecap', 'round')
+					path.setAttribute('stroke-linejoin', 'round')
+					path.setAttribute('fill', 'none')
+					return path
+				})
+			: []
+		group.replaceChildren(...paths)
 	}
 
 	/**
@@ -239,7 +329,10 @@ export class PresentationMode {
 		this.finishGlide()
 		this.index = index
 		const samePage = slide.page === this.o.board.currentPage()
-		if (!samePage) this.o.board.switchPage(slide.page)
+		if (!samePage) {
+			this.o.board.switchPage(slide.page)
+			this.drawStrokes()
+		}
 		const target = fitSlide(slide, this.o.screen())
 		const from = this.view
 		const fromBox = this.box
@@ -304,6 +397,10 @@ export class PresentationMode {
 		const view = this.view
 		if (!this.running || !view || !slide) return
 		this.o.board.setView(view)
+		this.strokesCamera?.setAttribute(
+			'transform',
+			`scale(${view.zoom}) translate(${-view.x} ${-view.y})`,
+		)
 		const { w, h } = this.o.screen()
 		const left = (slide.x - view.x) * view.zoom
 		const top = (slide.y - view.y) * view.zoom
@@ -332,9 +429,11 @@ export class PresentationMode {
 			total: this.running ? this.slides.length : 0,
 			view: this.running ? this.viewNow() : null,
 			transitioning: glide !== null && performance.now() - glide.start < TRANSITION_MS,
-			highlighter: false,
-			strokes: 0,
-			strokesOnPage: 0,
+			highlighter: this.isHighlighting(),
+			strokes: this.highlighter.count(),
+			strokesOnPage: this.running
+				? this.highlighter.strokesOn(this.o.board.currentPage()).length
+				: 0,
 		}
 	}
 }

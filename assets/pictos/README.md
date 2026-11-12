@@ -80,6 +80,7 @@ redistributed in this repository.
 | `ui-arrow-down.svg` | Move down button of a slide of the Presentation panel | `arrow-down` | Lucide 1.55.0 | ISC |
 | `ui-pencil.svg` | Rename button of a slide of the Presentation panel | `pencil` | Lucide 1.55.0 | ISC |
 | `ui-play.svg` | Present button of the Presentation panel | `play` | Lucide 1.55.0 | ISC |
+| `ui-highlighter.svg` | Highlighter indicator of the presentation, next to the slide number | `highlighter` | Lucide 1.55.0 | ISC |
 | `ui-help.svg` | Help button of the Display group | `circle-help` | Lucide 1.55.0 | ISC |
 | `note.svg` | Post-it tile | `sticky-note` | Lucide 1.55.0 | ISC |
 | `ui-role-member.svg` | Role button of an avatar, Member | `user` | Lucide 0.517.0 | ISC |

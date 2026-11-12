@@ -1551,10 +1551,23 @@
 }
 
 /* The number of the slide and the progress bar (design D7): small, discreet, always visible. */
-.presentation-number {
+.presentation-status {
 	position: absolute;
 	right: 12px;
 	bottom: 12px;
+	display: flex;
+	align-items: flex-end;
+	gap: 8px;
+	pointer-events: none;
+}
+
+.presentation-indicator {
+	display: inline-flex;
+	color: #1f1f1f;
+	opacity: 0.7;
+}
+
+.presentation-number {
 	font-size: 13px;
 	line-height: 1;
 	color: #1f1f1f;

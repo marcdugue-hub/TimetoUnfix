@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { UiIcon } from '../IconButton'
 import type { PresentationMode } from './mode'
 
 /** The board background (V1): the color of the cover around the frame. */
@@ -9,6 +10,8 @@ interface Props {
 	/** The index of the slide shown, from 0, and the number of slides. */
 	index: number
 	total: number
+	/** The highlighter is on: its indicator is shown and the pointer is a crosshair. */
+	highlighter: boolean
 }
 
 /**
@@ -16,18 +19,32 @@ interface Props {
  * cover that hides the outside of the frame, the number of the slide and the progress bar. It
  * exists only while the presentation runs.
  */
-export function PresentationView({ mode, index, total }: Props) {
+export function PresentationView({ mode, index, total, highlighter }: Props) {
 	const position = total > 0 ? (index + 1) / total : 0
 	const cover = useRef<SVGPathElement>(null)
+	const camera = useRef<SVGGElement>(null)
+	const strokes = useRef<SVGGElement>(null)
 
 	useEffect(() => {
+		mode.attachStrokes(camera.current, strokes.current)
 		mode.attachCover(cover.current)
-		return () => mode.attachCover(null)
+		return () => {
+			mode.attachCover(null)
+			mode.attachStrokes(null, null)
+		}
 	}, [mode])
 
 	return (
-		<div className="presentation-view">
+		<div
+			className="presentation-view"
+			data-testid="presentation-view"
+			style={{ cursor: highlighter ? 'crosshair' : undefined }}
+		>
 			<svg className="presentation-layer" aria-hidden="true">
+				{/* The strokes of the highlighter, above the shapes and under the cover (design D8). */}
+				<g ref={camera}>
+					<g ref={strokes} data-testid="presentation-strokes" />
+				</g>
 				<path ref={cover} data-testid="presentation-cover" fill={COVER} fillRule="evenodd" />
 			</svg>
 			<div
@@ -35,9 +52,16 @@ export function PresentationView({ mode, index, total }: Props) {
 				data-testid="presentation-progress"
 				style={{ width: `${position * 100}%` }}
 			/>
-			<span className="presentation-number" data-testid="presentation-number">
-				{`${index + 1} / ${total}`}
-			</span>
+			<div className="presentation-status">
+				{highlighter && (
+					<span className="presentation-indicator" data-testid="presentation-highlighter">
+						<UiIcon name="ui-highlighter" size={16} />
+					</span>
+				)}
+				<span className="presentation-number" data-testid="presentation-number">
+					{`${index + 1} / ${total}`}
+				</span>
+			</div>
 		</div>
 	)
 }
