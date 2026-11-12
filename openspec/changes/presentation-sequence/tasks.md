@@ -70,8 +70,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 14. Move up, Move down and the announcement (presentation: "Move up and Move down reorder the sequence", "A reorder is announced")
 
-- [ ] 14.1 Write the failing Playwright tests in `e2e/presentation.spec.ts`: `Move up and Move down reorder the sequence › Move up and Move down`, `› Move up and Move down are disabled at the ends of the sequence`, `› A reorder by the buttons is one undo step` (undo and redo), `› The focus follows the moved slide`; `A reorder is announced › A reorder is announced`. Run `npx playwright test e2e/presentation.spec.ts --project=chromium -g "Move up and Move down|A reorder is announced"`; expected failure: no Move up button in a row (a missing element).
-- [ ] 14.2 Implement design D8 (the two buttons with their pictograms `ui-arrow-up.svg` and `ui-arrow-down.svg` and their rows in `assets/pictos/README.md`, `aria-disabled` and the tooltips at the ends, `ReorderSlide` through the gateway, the focus kept on the moved row by key, the live region). Verify the command of 14.1.
+- [x] 14.1 Write the failing Playwright tests in `e2e/presentation.spec.ts`: `Move up and Move down reorder the sequence › Move up and Move down`, `› Move up and Move down are disabled at the ends of the sequence`, `› A reorder by the buttons is one undo step` (undo and redo), `› The focus follows the moved slide`; `A reorder is announced › A reorder is announced`. Run `npx playwright test e2e/presentation.spec.ts --project=chromium -g "Move up and Move down|A reorder is announced"`; expected failure: no Move up button in a row (a missing element).
+- [x] 14.2 Implement design D8 (the two buttons with their pictograms `ui-arrow-up.svg` and `ui-arrow-down.svg` and their rows in `assets/pictos/README.md`, `aria-disabled` and the tooltips at the ends, `ReorderSlide` through the gateway, the focus kept on the moved row by key, the live region). Verify the command of 14.1.
 
 ## 15. Dragging a slide (presentation: "Dragging a slide reorders the sequence", "A reorder is announced")
 

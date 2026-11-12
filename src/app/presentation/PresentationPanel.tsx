@@ -1,7 +1,14 @@
-import { type KeyboardEvent as ReactKeyboardEvent, useId, useLayoutEffect, useRef } from 'react'
+import {
+	type KeyboardEvent as ReactKeyboardEvent,
+	useCallback,
+	useId,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from 'react'
 import type { SlideInfo } from '../../core-pkg/board'
 import type { Key } from '../../i18n'
-import { SlideRow } from './SlideRow'
+import { type SlidePart, SlideRow } from './SlideRow'
 
 export interface PresentationPanelProps {
 	/** The id the Presentation button names in `aria-controls`. */
@@ -13,6 +20,8 @@ export interface PresentationPanelProps {
 	slides: readonly SlideInfo[]
 	/** Goes to a slide: its page and its frame in the view (design D7). */
 	onGo: (slide: SlideInfo) => void
+	/** Moves the slide `id` to `index` of the sequence (design D3). */
+	onReorder: (id: string, index: number) => void
 	/** Closes the panel: by its close button or Escape inside it, which focus the Presentation button. */
 	onClose: () => void
 }
@@ -24,10 +33,52 @@ export interface PresentationPanelProps {
  * pointer, its keys and its clipboard while it is open. A modal dialog of the page makes it inert
  * with the rest of the page and leaves it open.
  */
-export function PresentationPanel({ id, open, t, slides, onGo, onClose }: PresentationPanelProps) {
+export function PresentationPanel({
+	id,
+	open,
+	t,
+	slides,
+	onGo,
+	onReorder,
+	onClose,
+}: PresentationPanelProps) {
 	const headingId = useId()
 	const closeButton = useRef<HTMLButtonElement>(null)
 	const list = useRef<HTMLOListElement>(null)
+	// After a reorder sent from the panel: the slide that moved and the control that keeps the
+	// focus, and the text of the live region (design D8).
+	const moved = useRef<{ id: string; part: SlidePart } | null>(null)
+	const [announcement, setAnnouncement] = useState('')
+
+	const move = useCallback(
+		(slide: SlideInfo, index: number, part: SlidePart) => {
+			moved.current = { id: slide.id, part }
+			onReorder(slide.id, index)
+		},
+		[onReorder],
+	)
+
+	// The next list after a reorder: the moved slide keeps the focus on the same control, and the
+	// live region says where it went.
+	useLayoutEffect(() => {
+		const target = moved.current
+		if (!target) return
+		const position = slides.findIndex((s) => s.id === target.id)
+		if (position < 0) return
+		moved.current = null
+		const row = list.current?.querySelector<HTMLElement>(`[data-slide="${CSS.escape(target.id)}"]`)
+		const control =
+			target.part === 'row'
+				? row
+				: row?.querySelector<HTMLElement>(`[data-testid="slide-${target.part}"]`)
+		if (control && document.activeElement !== control) control.focus()
+		setAnnouncement(
+			t('presentation.moved')
+				.replace('{name}', slides[position]?.name ?? '')
+				.replace('{position}', String(position + 1))
+				.replace('{count}', String(slides.length)),
+		)
+	}, [slides, t])
 
 	// Opening puts the focus on the first slide, or on the close button when there is none (D8).
 	useLayoutEffect(() => {
@@ -80,10 +131,21 @@ export function PresentationPanel({ id, open, t, slides, onGo, onClose }: Presen
 					aria-label={t('presentation.slides')}
 				>
 					{slides.map((slide, i) => (
-						<SlideRow key={slide.id} slide={slide} number={i + 1} onGo={onGo} />
+						<SlideRow
+							key={slide.id}
+							slide={slide}
+							number={i + 1}
+							count={slides.length}
+							t={t}
+							onGo={onGo}
+							onMove={move}
+						/>
 					))}
 				</ol>
 			)}
+			<div className="visually-hidden" data-testid="presentation-live" aria-live="polite">
+				{announcement}
+			</div>
 		</section>
 	)
 }

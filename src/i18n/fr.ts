@@ -35,6 +35,13 @@ export const fr: Record<Key, string> = {
 	'presentation.slides': 'Diapositives',
 	'presentation.empty':
 		"Aucune diapositive pour l'instant. Ajoutez un cadre avec la tuile Cadre de la palette.",
+	'presentation.moveUp': 'Monter',
+	'presentation.moveDown': 'Descendre',
+	'presentation.moveUpNamed': 'Monter {name}',
+	'presentation.moveDownNamed': 'Descendre {name}',
+	'presentation.firstSlide': 'Déjà la première diapositive',
+	'presentation.lastSlide': 'Déjà la dernière diapositive',
+	'presentation.moved': '« {name} » est maintenant en position {position} sur {count}',
 	'palette.family.baseTurf': 'Base et Turf',
 	'palette.family.forum': 'Forums',
 	'palette.family.crew': 'Crews',

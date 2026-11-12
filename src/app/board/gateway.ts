@@ -1825,6 +1825,15 @@ export class BoardGateway {
 	}
 
 	/**
+	 * Moves the slide `id` to `index` of the sequence (change `presentation-sequence`, design D3):
+	 * one input, one undo step that belongs to no page. A text still being typed ends first.
+	 */
+	reorderSlide(id: string, index: number): void {
+		this.endEdit()
+		this.send({ type: 'reorderSlide', id, index, t: performance.now() })
+	}
+
+	/**
 	 * Goes to a slide (change `presentation-sequence`, design D7): its page becomes current and the
 	 * camera frames its frame in `visible`, the part of the board the panels leave, in client
 	 * pixels. Two inputs of session state, never a step. A text still being typed ends first.

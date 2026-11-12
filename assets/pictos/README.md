@@ -76,6 +76,8 @@ redistributed in this repository.
 | `ui-legend.svg` | Legend button of the Notes group | `list` | Lucide 1.55.0 | ISC |
 | `ui-cards.svg` | Cards button of the Notes group | `layout-grid` | Lucide 1.55.0 | ISC |
 | `ui-presentation.svg` | Presentation button of the Display group, which opens the Presentation panel | `presentation` | Lucide 1.55.0 | ISC |
+| `ui-arrow-up.svg` | Move up button of a slide of the Presentation panel | `arrow-up` | Lucide 1.55.0 | ISC |
+| `ui-arrow-down.svg` | Move down button of a slide of the Presentation panel | `arrow-down` | Lucide 1.55.0 | ISC |
 | `ui-help.svg` | Help button of the Display group | `circle-help` | Lucide 1.55.0 | ISC |
 | `note.svg` | Post-it tile | `sticky-note` | Lucide 1.55.0 | ISC |
 | `ui-role-member.svg` | Role button of an avatar, Member | `user` | Lucide 0.517.0 | ISC |
