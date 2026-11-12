@@ -400,3 +400,94 @@ test.describe('A reorder is announced', () => {
 		await expect(presentationLive(page)).toHaveText('\u201cC\u201d is now at position 2 of 3')
 	})
 })
+
+/**
+ * Drags the row of `name` with the mouse, from its number (away from its buttons), to the client
+ * height `toY`, in steps; with `escape`, Escape is pressed before the release.
+ */
+async function dragRow(
+	page: import('@playwright/test').Page,
+	name: string,
+	toY: number,
+	cancel = false,
+): Promise<void> {
+	const box = await slideRow(page, name).boundingBox()
+	if (!box) throw new Error(`no row ${name}`)
+	const x = box.x + 16
+	const y = box.y + box.height / 2
+	await page.mouse.move(x, y)
+	await page.mouse.down()
+	for (let i = 1; i <= 8; i++) await page.mouse.move(x, y + ((toY - y) * i) / 8)
+	if (cancel) await page.keyboard.press('Escape')
+	await page.mouse.up()
+}
+
+/** The top and the bottom of the row of `name`, in client pixels. */
+async function rowEdges(page: import('@playwright/test').Page, name: string) {
+	const box = await slideRow(page, name).boundingBox()
+	if (!box) throw new Error(`no row ${name}`)
+	return { top: box.y, bottom: box.y + box.height }
+}
+
+test.describe('Dragging a slide reorders the sequence', () => {
+	test('A drag moves a slide to the front', async ({ page }) => {
+		await seed(page, abc())
+		await openPanel(page)
+		const camera = await readCamera(page)
+		const before = await readHistory(page)
+		await dragRow(page, 'C', (await rowEdges(page, 'A')).top + 2)
+		expect(await sequenceNames(page)).toEqual(['C', 'A', 'B'])
+		await expect.poll(() => slideNames(page)).toEqual(['C', 'A', 'B'])
+		expect(await currentPage(page)).toBe('page-0')
+		expect(await readCamera(page)).toEqual(camera)
+		expect(await readHistory(page)).toEqual({ undo: before.undo + 1, redo: 0 })
+		await expect(slideRow(page, 'C')).toBeFocused()
+	})
+
+	test('A slide drag released at its place changes nothing', async ({ page }) => {
+		await seed(page, abc())
+		await openPanel(page)
+		const camera = await readCamera(page)
+		const before = await readHistory(page)
+		const box = await slideRow(page, 'B').boundingBox()
+		if (!box) throw new Error('no row B')
+		// More than the 4 pixels that make a drag, still over its own middle.
+		await dragRow(page, 'B', box.y + box.height / 2 + 8)
+		expect(await sequenceNames(page)).toEqual(['A', 'B', 'C'])
+		expect(await readHistory(page)).toEqual(before)
+		// A drag does not go to the slide.
+		expect(await readCamera(page)).toEqual(camera)
+	})
+
+	test('Escape cancels a slide drag', async ({ page }) => {
+		await seed(page, abc())
+		await openPanel(page)
+		const before = await readHistory(page)
+		await dragRow(page, 'C', (await rowEdges(page, 'A')).top + 2, true)
+		expect(await sequenceNames(page)).toEqual(['A', 'B', 'C'])
+		await expect(page.getByTestId('slide-drop-line')).toHaveCount(0)
+		expect(await readHistory(page)).toEqual(before)
+		await expect(presentationPanel(page)).toBeVisible()
+	})
+
+	test('A reorder by drag is one undo step', async ({ page }) => {
+		await seed(page, abc())
+		await openPanel(page)
+		await dragRow(page, 'C', (await rowEdges(page, 'A')).top + 2)
+		expect(await sequenceNames(page)).toEqual(['C', 'A', 'B'])
+		await undo(page)
+		expect(await sequenceNames(page)).toEqual(['A', 'B', 'C'])
+		await redo(page)
+		expect(await sequenceNames(page)).toEqual(['C', 'A', 'B'])
+	})
+})
+
+test.describe('A reorder is announced', () => {
+	test('A drag is announced', async ({ page }) => {
+		await seed(page, abc())
+		await openPanel(page)
+		await dragRow(page, 'A', (await rowEdges(page, 'C')).bottom - 2)
+		expect(await sequenceNames(page)).toEqual(['B', 'C', 'A'])
+		await expect(presentationLive(page)).toHaveText('\u201cA\u201d is now at position 3 of 3')
+	})
+})
