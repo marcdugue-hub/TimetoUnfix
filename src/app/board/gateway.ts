@@ -1489,31 +1489,45 @@ export class BoardGateway {
 	 * that its page holds the background and the grid.
 	 */
 	private snapshotSlides(): ExportSnapshot[] {
+		const slides = [...this.slides]
+		return this.readPages(
+			slides.map((slide) => slide.page),
+			(index) => {
+				const slide = slides[index] as SlideInfo
+				// The rectangle of the slide, as the sequence gives it: the frame may be outside the
+				// view, where the board does not draw it.
+				const rect = { x: slide.x, y: slide.y, w: slide.w, h: slide.h }
+				const source = this.exportSource()
+				const parts = frameParts(source.parts, rect)
+				const snapshot = snapshotExport({ ...source, parts, box: rect, clip: rect }, 'svg')
+				return (
+					snapshot ?? {
+						box: rect,
+						clip: rect,
+						shadowFilter: undefined,
+						layers: [{ type: 'svg', groups: [], fontKeys: [], shadow: false }],
+					}
+				)
+			},
+		)
+	}
+
+	/**
+	 * Reads the board on a list of pages, in order, in one task with no `await` (design D1 of
+	 * `pages-export`): each page is entered through the normal `switchPage` when it is not current,
+	 * so that the scene draws it as it would on display, and the page that was current is entered
+	 * again at the end. Nothing is painted in between.
+	 */
+	private readPages<T>(pageIds: readonly string[], read: (index: number) => T): T[] {
 		const original = this.currentPage()
-		const snapshots: ExportSnapshot[] = []
-		for (const slide of [...this.slides]) {
-			if (slide.page !== this.currentPage()) {
-				this.send({ type: 'switchPage', id: slide.page, t: performance.now() })
-			}
-			// The rectangle of the slide, as the sequence gives it: the frame may be outside the view,
-			// where the board does not draw it.
-			const rect = { x: slide.x, y: slide.y, w: slide.w, h: slide.h }
-			const source = this.exportSource()
-			const parts = frameParts(source.parts, rect)
-			const snapshot = snapshotExport({ ...source, parts, box: rect, clip: rect }, 'svg')
-			snapshots.push(
-				snapshot ?? {
-					box: rect,
-					clip: rect,
-					shadowFilter: undefined,
-					layers: [{ type: 'svg', groups: [], fontKeys: [], shadow: false }],
-				},
-			)
-		}
+		const results = pageIds.map((id, index) => {
+			if (id !== this.currentPage()) this.send({ type: 'switchPage', id, t: performance.now() })
+			return read(index)
+		})
 		if (this.currentPage() !== original) {
 			this.send({ type: 'switchPage', id: original, t: performance.now() })
 		}
-		return snapshots
+		return results
 	}
 
 	/** An export that could not be written: the alert names the file (spec `export`). */
@@ -1588,17 +1602,14 @@ export class BoardGateway {
 	 * shows another page, and each page keeps the camera and the selection it remembered.
 	 */
 	private snapshotPages(format: Choices['format']): { page: string; snapshot: ExportSnapshot }[] {
-		const original = this.currentPage()
-		const snapshots: { page: string; snapshot: ExportSnapshot }[] = []
-		for (const { id, name } of this.pages()) {
-			if (id !== this.currentPage()) this.send({ type: 'switchPage', id, t: performance.now() })
-			const snapshot = snapshotExport(this.exportSource(), format)
-			if (snapshot) snapshots.push({ page: name, snapshot })
-		}
-		if (this.currentPage() !== original) {
-			this.send({ type: 'switchPage', id: original, t: performance.now() })
-		}
-		return snapshots
+		const pages = this.pages()
+		return this.readPages(
+			pages.map((p) => p.id),
+			(index) => ({
+				page: pages[index]?.name ?? '',
+				snapshot: snapshotExport(this.exportSource(), format),
+			}),
+		).filter((s): s is { page: string; snapshot: ExportSnapshot } => s.snapshot !== null)
 	}
 
 	/** What the export reads from the board for the page on display (design D1 of `pages-export`). */
