@@ -535,7 +535,7 @@ The system SHALL make the page control and the page list operable with the keybo
 
 ### Requirement: Page Up and Page Down change the page
 
-The system SHALL switch to the page before the current page when the user presses Page Up, and to the page after it when the user presses Page Down, as "Switching the current page" does: not an undo step, the document not marked as changed, the view of each page kept. On the first page Page Up, and on the last page Page Down, SHALL do nothing: the keys do not wrap. The keys SHALL act only when they are pressed with no modifier: with Shift, Alt, Control or Cmd they SHALL do nothing. They SHALL act when the focus is on the board, on the page itself or on a button of the page (the top bar, the palette, the page control), and SHALL do nothing, leaving the key to its owner, while a shape is open for editing, while the focus is in a text field (the rename field, a field of a dialog, the number field of a badge), while a modal dialog of the page is open, while the focus is inside the page list, and while the laser pointer is on. When they act, the browser SHALL NOT scroll or do anything else with them. The keys are read by their name, not by a character, so every keyboard layout (AZERTY and QWERTY alike) gives them; on a Mac keyboard that has no Page Up and Page Down keys, the system gives them with Fn and the up and down arrows.
+The system SHALL switch to the page before the current page when the user presses Page Up, and to the page after it when the user presses Page Down, as "Switching the current page" does: not an undo step, the document not marked as changed, the view of each page kept. On the first page Page Up, and on the last page Page Down, SHALL do nothing: the keys do not wrap. The keys SHALL act only when they are pressed with no modifier: with Shift, Alt, Control or Cmd they SHALL do nothing. They SHALL act when the focus is on the board, on the page itself or on a button of the page (the top bar, the palette, the page control), and SHALL do nothing, leaving the key to its owner, while a shape is open for editing, while the focus is in a text field (the rename field, a field of a dialog, the number field of a badge), while a modal dialog of the page is open, while the focus is inside the page list, while the laser pointer is on, and while a presentation runs, where Page Up and Page Down go to the previous and the next slide (see `presentation`, "The keys and the click move through the slides"). When they act, the browser SHALL NOT scroll or do anything else with them. The keys are read by their name, not by a character, so every keyboard layout (AZERTY and QWERTY alike) gives them; on a Mac keyboard that has no Page Up and Page Down keys, the system gives them with Fn and the up and down arrows.
 
 #### Scenario: Page Down shows the next page and Page Up the previous one
 - **WHEN** a document holds three pages, the first is current and the focus is on the board, and the user presses Page Down twice and then Page Up
@@ -564,6 +564,10 @@ The system SHALL switch to the page before the current page when the user presse
 #### Scenario: The keys work from a button of the page
 - **WHEN** the first of two pages is current, the page list is closed, the focus is on the page control and the user presses Page Down
 - **THEN** the second page is current
+
+#### Scenario: The keys belong to a presentation
+- **WHEN** the first of two pages holds the frames "A" and "B", the second holds the frame "C", the presentation shows "A" with the transition cut, and the user presses Page Down
+- **THEN** the presentation shows "B" and the first page is still current
 
 ### Requirement: The page control fits a narrow window
 
