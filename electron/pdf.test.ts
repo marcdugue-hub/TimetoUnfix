@@ -60,4 +60,31 @@ describe(REQ, () => {
 			displayHeaderFooter: false,
 		})
 	})
+
+	it('Desktop: the shell prints one page per page given (each page keeps its own ids)', () => {
+		// The export of every page names its clip and its shadow the same way: in one print document
+		// the second page would use the clip of the first. Each page gets ids of its own.
+		const page = (x: number) =>
+			`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="${x} 0 1280 720"><defs><clipPath id="export-clip"><rect x="${x}" width="1280" height="720"/></clipPath><filter id="shadow"/></defs><g clip-path="url(#export-clip)"><g filter="url('#shadow')"><use href="#export-clip"/><use xlink:href="#shadow"/></g></g></svg>`
+		const html = printHtml([
+			{ svg: page(0), width: 960, height: 540 },
+			{ svg: page(2000), width: 960, height: 540 },
+		])
+		const sections = [...html.matchAll(/<section[^>]*>([\s\S]*?)<\/section>/g)].map(
+			(m) => m[1] ?? '',
+		)
+		const ids = sections.map((svg) => [...svg.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]))
+		expect(ids[0]).toHaveLength(2)
+		expect(ids[1]).toHaveLength(2)
+		const all = [...(ids[0] ?? []), ...(ids[1] ?? [])]
+		expect(new Set(all).size).toBe(4)
+		for (const [index, svg] of sections.entries()) {
+			const [clip, shadow] = ids[index] ?? []
+			expect(svg).toContain(`clip-path="url(#${clip})"`)
+			expect(svg).toContain(`filter="url('#${shadow}')"`)
+			expect(svg).toContain(`<use href="#${clip}"/>`)
+			expect(svg).toContain(`<use xlink:href="#${shadow}"/>`)
+			expect(svg).not.toMatch(/url\(['"]?#(export-clip|shadow)['"]?\)/)
+		}
+	})
 })
