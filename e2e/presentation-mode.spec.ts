@@ -17,6 +17,8 @@ import {
 	paged,
 	pixelAt,
 	postIt,
+	presentationNumber,
+	presentationProgress,
 	presentShortcut,
 	readCamera,
 	readDocument,
@@ -564,5 +566,66 @@ test.describe('The transition follows the setting of the document', () => {
 		expect(await currentPage(page)).toBe('page-5')
 		await expectView(page, fitted({ x: 3000, y: 500, w: 1280, h: 720 }))
 		expect((await readPresentation(page)).transitioning).toBe(false)
+	})
+})
+
+/** The box of an element, which must be drawn. */
+async function boxOf(locator: import('@playwright/test').Locator) {
+	const box = await locator.boundingBox()
+	if (!box) throw new Error('not drawn')
+	return box
+}
+
+test.describe('The slide number and the progress bar show the position', () => {
+	test.use({ viewport: { width: 1200, height: 800 } })
+
+	test.beforeEach(async ({ page }) => {
+		await openWithHost(page)
+	})
+
+	test('The number and the bar show the position', async ({ page }) => {
+		await seed(page, oneDeck(['A', 'B', 'C', 'D']))
+		await presentShortcut(page)
+		await expectShown(page, 'A')
+		await expect(presentationNumber(page)).toHaveText('1 / 4')
+		const number = await boxOf(presentationNumber(page))
+		expect(Math.abs(number.x + number.width - (1200 - 12))).toBeLessThanOrEqual(1)
+		expect(Math.abs(number.y + number.height - (800 - 12))).toBeLessThanOrEqual(1)
+		const bar = await boxOf(presentationProgress(page))
+		expect(bar).toEqual({ x: 0, y: 797, width: 300, height: 3 })
+		const style = await presentationNumber(page).evaluate((n) => {
+			const c = getComputedStyle(n)
+			return { size: c.fontSize, color: c.color, opacity: c.opacity, events: c.pointerEvents }
+		})
+		expect(style).toEqual({
+			size: '13px',
+			color: 'rgb(31, 31, 31)',
+			opacity: '0.7',
+			events: 'none',
+		})
+		const barStyle = await presentationProgress(page).evaluate((n) => {
+			const c = getComputedStyle(n)
+			return { color: c.backgroundColor, opacity: c.opacity, events: c.pointerEvents }
+		})
+		expect(barStyle).toEqual({ color: 'rgb(47, 128, 237)', opacity: '0.6', events: 'none' })
+	})
+
+	test('The number and the bar follow the navigation', async ({ page }) => {
+		await seed(page, oneDeck(['A', 'B', 'C', 'D']))
+		await presentShortcut(page)
+		await expectShown(page, 'A')
+		await page.keyboard.press('End')
+		await expect(presentationNumber(page)).toHaveText('4 / 4')
+		expect((await boxOf(presentationProgress(page))).width).toBe(1200)
+	})
+
+	test('The number and the bar stay visible', async ({ page }) => {
+		await page.clock.install()
+		await seed(page, oneDeck(['A', 'B']))
+		await presentShortcut(page)
+		await expectShown(page, 'A')
+		await page.clock.runFor(10_000)
+		await expect(presentationNumber(page)).toBeVisible()
+		await expect(presentationProgress(page)).toBeVisible()
 	})
 })
