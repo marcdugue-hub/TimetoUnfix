@@ -110,7 +110,7 @@ export async function leaveFullScreen(page: Page): Promise<void> {
 }
 
 /** The elements of the presentation (design D7 and D18). */
-export const presentationRegion = (page: Page) => page.getByTestId('presentation-region')
+export const presentationRegion = (page: Page) => page.getByTestId('presentation-view')
 export const presentationCover = (page: Page) => page.getByTestId('presentation-cover')
 export const presentationNumber = (page: Page) => page.getByTestId('presentation-number')
 export const presentationProgress = (page: Page) => page.getByTestId('presentation-progress')
