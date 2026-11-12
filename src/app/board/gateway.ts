@@ -1293,6 +1293,11 @@ export class BoardGateway {
 		return this.slides
 	}
 
+	/** The transition of the presentation, as the last delta gave it (spec `presentation`). */
+	transition(): Transition {
+		return this.lastDelta?.transition === 'cut' ? 'cut' : 'animated'
+	}
+
 	/** The selected shapes, as the core holds them. */
 	selection(): string[] {
 		return this.board.selection()

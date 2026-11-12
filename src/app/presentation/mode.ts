@@ -3,6 +3,7 @@ import type { HostAdapter } from '../../host'
 import { presentationAction } from '../board/key-bindings'
 import { type Box, fitSlide, type View } from './fit'
 import { startSlide } from './start'
+import { type Glide, TRANSITION_MS, transitionBox, transitionView } from './transition'
 
 /**
  * The running presentation (change `presentation-mode`, design D1): page state only. It reaches
@@ -25,6 +26,8 @@ export interface PresentationBoard {
 	endEdit(): void
 	/** Draws the board under the view of the presentation, or under the editor camera (null). */
 	setView(view: View | null): void
+	/** The transition of the document (spec `presentation`, a setting of the document). */
+	transition(): 'animated' | 'cut'
 }
 
 export type PresentFrom = 'first' | 'here'
@@ -58,6 +61,11 @@ export class PresentationMode {
 	private slides: readonly SlideInfo[] = []
 	private index = 0
 	private view: View | null = null
+	/** The frame box the hole of the cover follows, in document units (design D4 and D5). */
+	private box: Box | null = null
+	/** The running transition, or null (design D5). */
+	private glide: Glide | null = null
+	private frame = 0
 	/** The cover of the outside of the frame (design D4), given by the view once it is mounted. */
 	private cover: SVGPathElement | null = null
 
@@ -90,7 +98,7 @@ export class PresentationMode {
 		this.slides = [...slides]
 		window.addEventListener('resize', this.refit)
 		this.listen()
-		this.show(index)
+		this.show(index, false)
 		void this.o.host.setFullScreen(true)
 		this.o.onChange()
 	}
@@ -99,7 +107,7 @@ export class PresentationMode {
 	private go(index: number): void {
 		const target = Math.min(this.slides.length - 1, Math.max(0, index))
 		if (target === this.index) return
-		this.show(target)
+		this.show(target, true)
 		this.o.onChange()
 	}
 
@@ -166,21 +174,71 @@ export class PresentationMode {
 		this.go(this.index + 1)
 	}
 
-	/** Shows the slide `index`, with a cut: its page made current, its frame fitted to the screen. */
-	private show(index: number): void {
+	/**
+	 * Shows the slide `index` (design D5): its page made current and its frame fitted to the screen.
+	 * A transition that runs first jumps to its end. The move glides when it may (the transition of
+	 * the document is animated, the slide is on the same page and the system does not ask for
+	 * reduced motion), else it cuts.
+	 */
+	private show(index: number, move: boolean): void {
 		const slide = this.slides[index]
 		if (!slide) return
+		this.finishGlide()
 		this.index = index
-		if (slide.page !== this.o.board.currentPage()) this.o.board.switchPage(slide.page)
-		this.view = fitSlide(slide, this.o.screen())
+		const samePage = slide.page === this.o.board.currentPage()
+		if (!samePage) this.o.board.switchPage(slide.page)
+		const target = fitSlide(slide, this.o.screen())
+		const from = this.view
+		const fromBox = this.box
+		if (move && samePage && from && fromBox && this.animated()) {
+			this.glide = { from, to: target, fromBox, toBox: slide, start: performance.now() }
+			this.frame = requestAnimationFrame(this.tick)
+			return
+		}
+		this.view = target
+		this.box = slide
 		this.paint()
+	}
+
+	/** True when a move glides: the setting is animated and no reduced motion is asked for. */
+	private animated(): boolean {
+		if (this.o.board.transition() !== 'animated') return false
+		return !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+	}
+
+	/** Ends a running transition at once, at the slide it was reaching. */
+	private finishGlide(): void {
+		const glide = this.glide
+		if (!glide) return
+		cancelAnimationFrame(this.frame)
+		this.glide = null
+		this.view = glide.to
+		this.box = glide.toBox
+		this.paint()
+	}
+
+	/** One frame of a transition: the view and the hole of the cover at the time elapsed. */
+	private readonly tick = (): void => {
+		const glide = this.glide
+		if (!glide) return
+		const elapsed = performance.now() - glide.start
+		if (elapsed >= TRANSITION_MS) {
+			this.finishGlide()
+			return
+		}
+		this.view = transitionView(glide.from, glide.to, elapsed, this.o.screen())
+		this.box = transitionBox(glide.fromBox, glide.toBox, elapsed)
+		this.paint()
+		this.frame = requestAnimationFrame(this.tick)
 	}
 
 	/** The window changed size: the slide is fitted again at once (design D4). */
 	private readonly refit = (): void => {
 		const slide = this.slides[this.index]
 		if (!this.running || !slide) return
+		this.finishGlide()
 		this.view = fitSlide(slide, this.o.screen())
+		this.box = slide
 		this.paint()
 	}
 
@@ -189,7 +247,7 @@ export class PresentationMode {
 	 * the frame lies, filled with the board background (design D4).
 	 */
 	private paint(): void {
-		const slide = this.slides[this.index]
+		const slide = this.box
 		const view = this.view
 		if (!this.running || !view || !slide) return
 		this.o.board.setView(view)
@@ -201,15 +259,26 @@ export class PresentationMode {
 		this.cover?.setAttribute('d', `M0 0H${w}V${h}H0Z M${left} ${top}h${fw}v${fh}h${-fw}Z`)
 	}
 
+	/** The view at this moment: during a transition, the one of the time elapsed (design D5). */
+	private viewNow(): View | null {
+		const glide = this.glide
+		if (!glide) return this.view
+		const elapsed = performance.now() - glide.start
+		return elapsed >= TRANSITION_MS
+			? glide.to
+			: transitionView(glide.from, glide.to, elapsed, this.o.screen())
+	}
+
 	read(): PresentationReadout {
 		const slide = this.running ? this.slides[this.index] : undefined
+		const glide = this.glide
 		return {
 			running: this.running,
 			index: this.index,
 			slideId: slide?.id ?? null,
 			total: this.running ? this.slides.length : 0,
-			view: this.running ? this.view : null,
-			transitioning: false,
+			view: this.running ? this.viewNow() : null,
+			transitioning: glide !== null && performance.now() - glide.start < TRANSITION_MS,
 			highlighter: false,
 			strokes: 0,
 			strokesOnPage: 0,

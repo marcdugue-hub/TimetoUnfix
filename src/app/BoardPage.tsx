@@ -439,6 +439,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					visible: () => c.visibleBox(),
 					endEdit: () => c.endEdit(),
 					setView: (view) => c.setViewOverride(view),
+					transition: () => c.transition(),
 				},
 				host,
 				screen: () => ({ w: window.innerWidth, h: window.innerHeight }),
