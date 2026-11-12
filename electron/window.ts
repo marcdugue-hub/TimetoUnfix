@@ -1,3 +1,5 @@
+import { CHANNELS } from './ipc'
+
 /** The name of the application: the title of a window that has no file, and the page's own title. */
 export const APP_TITLE = 'TimeToUnfix'
 
@@ -65,4 +67,21 @@ export function cascade(
 		x + size.width <= work.x + work.width &&
 		y + size.height <= work.y + work.height
 	return inside ? { x, y } : { x: work.x, y: work.y }
+}
+
+/** What `relayFullScreenLeft` needs of a window: a test double is enough. */
+export interface RelayWindow {
+	on(event: 'leave-full-screen', listener: () => void): unknown
+	isDestroyed(): boolean
+	webContents: { send(channel: string, ...args: unknown[]): void }
+}
+
+/**
+ * Tells the page of a window, and only that page, when its window leaves full screen, whatever
+ * made it leave (change `presentation-mode`, design D11): the presentation ends there.
+ */
+export function relayFullScreenLeft(window: RelayWindow): void {
+	window.on('leave-full-screen', () => {
+		if (!window.isDestroyed()) window.webContents.send(CHANNELS.fullScreenLeft)
+	})
 }

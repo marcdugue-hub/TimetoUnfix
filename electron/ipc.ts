@@ -17,6 +17,8 @@ export const CHANNELS = {
 	setDocumentModified: 'ttufx:set-document-modified',
 	setDocumentLanguage: 'ttufx:set-document-language',
 	command: 'ttufx:command',
+	setFullScreen: 'ttufx:set-full-screen',
+	fullScreenLeft: 'ttufx:full-screen-left',
 }
 
 /** The largest file that crosses the bridge, either way. IPC copies it, so the limit is a bound. */
@@ -101,6 +103,7 @@ export function parseLanguage(value: unknown): 'en' | 'fr' | null | undefined {
 export type HostCommand =
 	| { name: 'setLanguage'; language: 'en' | 'fr' }
 	| { name: 'stepPage'; direction: 'previous' | 'next' }
+	| { name: 'present'; from: 'first' | 'here' }
 
 /**
  * A command checked: a name of the closed list with exactly its keys and an argument of the
@@ -109,13 +112,16 @@ export type HostCommand =
 export function parseHostCommand(value: unknown): HostCommand | undefined {
 	if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined
 	const keys = Object.keys(value)
-	const { name, language, direction } = value as Record<string, unknown>
+	const { name, language, direction, from } = value as Record<string, unknown>
 	if (name === 'setLanguage' && keys.length === 2 && keys.includes('language')) {
 		const code = parseLanguage(language)
 		return code === 'en' || code === 'fr' ? { name, language: code } : undefined
 	}
 	if (name === 'stepPage' && keys.length === 2 && keys.includes('direction')) {
 		return direction === 'previous' || direction === 'next' ? { name, direction } : undefined
+	}
+	if (name === 'present' && keys.length === 2 && keys.includes('from')) {
+		return from === 'first' || from === 'here' ? { name, from } : undefined
 	}
 	return undefined
 }
@@ -220,4 +226,25 @@ export function parseExports(
 		files.push({ name: parsed.name, bytes: parsed.bytes })
 	}
 	return { files, format: rawFormat }
+}
+
+/** What `applyFullScreen` needs of a window: a test double is enough. */
+export interface FullScreenWindow {
+	isFullScreen(): boolean
+	setFullScreen(on: boolean): void
+}
+
+/**
+ * The full screen call of a page (spec `desktop-shell`, "The window goes full screen for a
+ * presentation"): with a boolean, answers whether the window was full screen and puts it in or out
+ * of full screen; anything else, or no window, is ignored and answers `undefined`.
+ */
+export function applyFullScreen(
+	window: FullScreenWindow | null | undefined,
+	raw: unknown,
+): boolean | undefined {
+	if (typeof raw !== 'boolean' || !window) return undefined
+	const was = window.isFullScreen()
+	window.setFullScreen(raw)
+	return was
 }

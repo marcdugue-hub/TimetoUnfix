@@ -21,6 +21,8 @@ function fakeApi(overrides: Partial<TtufxApi> = {}): TtufxApi {
 		setDocumentModified: vi.fn(),
 		setDocumentLanguage: vi.fn(),
 		onCommand: vi.fn(() => () => undefined),
+		setFullScreen: vi.fn(async () => false),
+		onFullScreenLeft: vi.fn(() => () => undefined),
 		...overrides,
 	}
 }
@@ -234,6 +236,34 @@ describe('Electron host', () => {
 			expect(listener).not.toHaveBeenCalled()
 		})
 
+		it('A valid present command is applied', () => {
+			const { api, send } = commandApi()
+			const listener = vi.fn()
+			electronHost(api).onCommand(listener)
+			send({ name: 'present', from: 'first' })
+			send({ name: 'present', from: 'here' })
+			expect(listener.mock.calls).toEqual([
+				[{ name: 'present', from: 'first' }],
+				[{ name: 'present', from: 'here' }],
+			])
+		})
+
+		it('An unknown command is ignored', () => {
+			const { api, send } = commandApi()
+			const listener = vi.fn()
+			electronHost(api).onCommand(listener)
+			for (const payload of [
+				{ name: 'present' },
+				{ name: 'present', from: 'last' },
+				{ name: 'present', from: 1 },
+				{ name: 'present', from: null },
+				{ name: 'present', from: 'first', extra: true },
+				{ name: 'present', direction: 'next' },
+			])
+				send(payload)
+			expect(listener).not.toHaveBeenCalled()
+		})
+
 		it('› A valid command is applied: the listener hears it once and the remover stops delivery', () => {
 			const { api, remove, send } = commandApi()
 			const listener = vi.fn()
@@ -241,6 +271,34 @@ describe('Electron host', () => {
 			send({ name: 'setLanguage', language: 'fr' })
 			expect(listener).toHaveBeenCalledExactlyOnceWith({ name: 'setLanguage', language: 'fr' })
 			expect(remove).not.toHaveBeenCalled()
+			stop()
+			expect(remove).toHaveBeenCalledOnce()
+		})
+	})
+
+	describe('The window goes full screen for a presentation', () => {
+		it('Presenting asks the host for full screen and Escape gives it back', async () => {
+			const setFullScreen = vi.fn(async (on: boolean) => !on)
+			const host = electronHost(fakeApi({ setFullScreen }))
+			expect(await host.setFullScreen(true)).toBe(false)
+			expect(await host.setFullScreen(false)).toBe(true)
+			expect(setFullScreen.mock.calls).toEqual([[true], [false]])
+		})
+
+		it('The host tells the page that the window left full screen', () => {
+			const remove = vi.fn()
+			let deliver: (...args: unknown[]) => void = () => undefined
+			const onFullScreenLeft = vi.fn((listener: (...args: unknown[]) => void) => {
+				deliver = listener
+				return remove
+			})
+			const host = electronHost(
+				fakeApi({ onFullScreenLeft: onFullScreenLeft as unknown as TtufxApi['onFullScreenLeft'] }),
+			)
+			const listener = vi.fn()
+			const stop = host.onFullScreenLeft(listener)
+			deliver('anything the shell would send')
+			expect(listener).toHaveBeenCalledExactlyOnceWith()
 			stop()
 			expect(remove).toHaveBeenCalledOnce()
 		})

@@ -59,6 +59,7 @@ export interface ExportSetResult {
 export type HostCommand =
 	| { name: 'setLanguage'; language: Language }
 	| { name: 'stepPage'; direction: 'previous' | 'next' }
+	| { name: 'present'; from: 'first' | 'here' }
 
 /**
  * A command checked: a name of the closed list with exactly its keys and an argument of the
@@ -67,12 +68,15 @@ export type HostCommand =
 export function parseHostCommand(value: unknown): HostCommand | undefined {
 	if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined
 	const keys = Object.keys(value)
-	const { name, language, direction } = value as Record<string, unknown>
+	const { name, language, direction, from } = value as Record<string, unknown>
 	if (name === 'setLanguage' && keys.length === 2 && keys.includes('language')) {
 		return language === 'en' || language === 'fr' ? { name, language } : undefined
 	}
 	if (name === 'stepPage' && keys.length === 2 && keys.includes('direction')) {
 		return direction === 'previous' || direction === 'next' ? { name, direction } : undefined
+	}
+	if (name === 'present' && keys.length === 2 && keys.includes('from')) {
+		return from === 'first' || from === 'here' ? { name, from } : undefined
 	}
 	return undefined
 }
@@ -166,4 +170,15 @@ export interface HostAdapter {
 	 * delivery. The web build has no menu and never calls it.
 	 */
 	onCommand(listener: (command: HostCommand) => void): () => void
+	/**
+	 * Puts the window full screen, or takes it out of full screen, for a presentation (spec
+	 * `desktop-shell`, "The window goes full screen for a presentation"). Answers whether the window
+	 * was full screen before the call, and never rejects: a browser that refuses answers too.
+	 */
+	setFullScreen(on: boolean): Promise<boolean>
+	/**
+	 * Tells the page that the window left full screen, whatever made it leave (the system, the
+	 * browser or the page itself); the returned function stops the listening.
+	 */
+	onFullScreenLeft(listener: () => void): () => void
 }

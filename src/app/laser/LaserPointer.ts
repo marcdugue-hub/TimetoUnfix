@@ -51,6 +51,11 @@ export interface LaserPointerOptions {
 	onLeave: () => void
 	/** The clock, `performance.now` by default. */
 	now?: () => number
+	/**
+	 * False for the drawing alone, with no listener (change `presentation-mode`, design D9): the
+	 * presentation feeds the pointer with `pointAt` and `pressAt`. True by default.
+	 */
+	inputs?: boolean
 }
 
 /** A point of the trail or a ring of a press, with the time it was recorded. */
@@ -97,6 +102,8 @@ export class LaserPointer {
 		this.resize()
 		this.observer = new ResizeObserver(() => this.resize())
 		this.observer.observe(o.area)
+		this.frame = requestAnimationFrame(this.tick)
+		if (o.inputs === false) return
 		window.addEventListener('pointerdown', this.down, true)
 		window.addEventListener('pointermove', this.move, true)
 		window.addEventListener('pointerup', this.up, true)
@@ -107,7 +114,26 @@ export class LaserPointer {
 		window.addEventListener('copy', this.clipboard, true)
 		window.addEventListener('cut', this.clipboard, true)
 		window.addEventListener('paste', this.clipboard, true)
-		this.frame = requestAnimationFrame(this.tick)
+	}
+
+	/** The pointer is at a point of the overlay: the dot follows it and the trail grows. */
+	pointAt(point: { x: number; y: number }): void {
+		if (this.stopped) return
+		const at = { ...point, t: this.now() }
+		this.dot = at
+		this.points.push(at)
+	}
+
+	/** A primary press at a point of the overlay makes a ring there. */
+	pressAt(point: { x: number; y: number }): void {
+		if (!this.stopped) this.rings.push({ ...point, t: this.now() })
+	}
+
+	/** Takes the dot, the trail and the rings away at once. */
+	clear(): void {
+		this.points.length = 0
+		this.rings.length = 0
+		this.dot = null
 	}
 
 	/** The live counts, pruned by the clock so that a read is never a stale number. */

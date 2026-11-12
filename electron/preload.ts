@@ -16,6 +16,8 @@ const CHANNELS = {
 	setDocumentModified: 'ttufx:set-document-modified',
 	setDocumentLanguage: 'ttufx:set-document-language',
 	command: 'ttufx:command',
+	setFullScreen: 'ttufx:set-full-screen',
+	fullScreenLeft: 'ttufx:full-screen-left',
 }
 
 /**
@@ -70,6 +72,21 @@ contextBridge.exposeInMainWorld(
 			ipcRenderer.on(CHANNELS.command, handler)
 			return () => {
 				ipcRenderer.removeListener(CHANNELS.command, handler)
+			}
+		},
+		// Full screen for a presentation (spec `desktop-shell`, "The window goes full screen for a
+		// presentation"): the shell checks the argument and answers whether the window was full screen.
+		setFullScreen: (on: unknown): Promise<unknown> =>
+			ipcRenderer.invoke(CHANNELS.setFullScreen, on),
+		// The window left full screen: the listener is called with nothing, never the IPC event.
+		onFullScreenLeft: (listener: unknown): (() => void) => {
+			if (typeof listener !== 'function') return () => undefined
+			const handler = (): void => {
+				listener()
+			}
+			ipcRenderer.on(CHANNELS.fullScreenLeft, handler)
+			return () => {
+				ipcRenderer.removeListener(CHANNELS.fullScreenLeft, handler)
 			}
 		},
 	}),

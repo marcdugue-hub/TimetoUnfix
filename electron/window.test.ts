@@ -1,5 +1,12 @@
-import { describe, expect, it } from 'vitest'
-import { APP_TITLE, bringToFront, CASCADE_STEP, cascade, titleFor } from './window'
+import { describe, expect, it, vi } from 'vitest'
+import {
+	APP_TITLE,
+	bringToFront,
+	CASCADE_STEP,
+	cascade,
+	relayFullScreenLeft,
+	titleFor,
+} from './window'
 
 const WORK = { x: 0, y: 25, width: 1920, height: 1055 }
 const SIZE = { width: 1280, height: 800 }
@@ -118,5 +125,38 @@ describe('bringToFront', () => {
 		const { calls, window } = fakeWindow(false)
 		bringToFront(window)
 		expect(calls).toEqual(['focus'])
+	})
+})
+
+describe('The window goes full screen for a presentation', () => {
+	/** A window that keeps its listeners, so that the test can raise its events. */
+	const windowFake = () => {
+		const listeners = new Map<string, (() => void)[]>()
+		const send = vi.fn()
+		return {
+			send,
+			emit: (event: string) => {
+				for (const listener of listeners.get(event) ?? []) listener()
+			},
+			window: {
+				on: (event: string, listener: () => void) => {
+					listeners.set(event, [...(listeners.get(event) ?? []), listener])
+				},
+				isDestroyed: () => false,
+				webContents: { send },
+			},
+		}
+	}
+
+	it('The host tells the page that the window left full screen', () => {
+		const first = windowFake()
+		const second = windowFake()
+		relayFullScreenLeft(first.window)
+		relayFullScreenLeft(second.window)
+		first.emit('leave-full-screen')
+		expect(first.send).toHaveBeenCalledExactlyOnceWith('ttufx:full-screen-left')
+		expect(second.send).not.toHaveBeenCalled()
+		first.emit('enter-full-screen')
+		expect(first.send).toHaveBeenCalledOnce()
 	})
 })

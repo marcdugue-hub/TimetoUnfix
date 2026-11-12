@@ -455,6 +455,11 @@ export class BoardGateway {
 	private failedExport: string | null = null
 	/** Opens the Export dialog: the page gives it, the key of the command calls it. */
 	private exportOpener: (() => void) | null = null
+	/**
+	 * Starts the presentation (change `presentation-mode`): the page gives it, the shortcut and the
+	 * present command of the View menu call it.
+	 */
+	private presentOpener: ((from: 'first' | 'here') => void) | null = null
 	/** The context menu of the page: opens it at a client point, and says whether it is open. */
 	private contextMenu: ContextMenuHost | null = null
 	/** The files the last import refused, shown as the lines of the alert. */
@@ -1279,6 +1284,40 @@ export class BoardGateway {
 		this.exportOpener = open
 	}
 
+	setPresentOpener(open: ((from: 'first' | 'here') => void) | null): void {
+		this.presentOpener = open
+	}
+
+	/** The slides of the sequence, in order, as the core sent them last (change `presentation-mode`). */
+	presentationSlides(): readonly SlideInfo[] {
+		return this.slides
+	}
+
+	/** The transition of the presentation, as the last delta gave it (spec `presentation`). */
+	transition(): Transition {
+		return this.lastDelta?.transition === 'cut' ? 'cut' : 'animated'
+	}
+
+	/** The selected shapes, as the core holds them. */
+	selection(): string[] {
+		return this.board.selection()
+	}
+
+	/**
+	 * The view of a running presentation, or null to give the board back to the camera of the core
+	 * (change `presentation-mode`, design D1): no input, nothing recorded.
+	 */
+	setViewOverride(view: Camera | null): void {
+		this.scene.setViewOverride(view)
+	}
+
+	/** The part of the document the editor camera shows on the board, in document units. */
+	visibleBox(): Box {
+		const c = this.board.camera()
+		const r = this.root.getBoundingClientRect()
+		return { x: c.x, y: c.y, w: r.width / c.zoom, h: r.height / c.zoom }
+	}
+
 	/**
 	 * What the Export dialog needs when it opens (spec `export`): the box of the drawing, the
 	 * choices it starts from, and nothing when the document holds no shape. The text edit has
@@ -1548,6 +1587,10 @@ export class BoardGateway {
 			case 'stepPage':
 				// The View menu acts whatever has the focus: an open text ends first (switchPage).
 				this.stepPage(command.direction)
+				return
+			case 'present':
+				// The presentation ends an open text itself when it starts (change `presentation-mode`).
+				this.presentOpener?.(command.from)
 				return
 		}
 	}
@@ -2859,6 +2902,16 @@ export class BoardGateway {
 			if (command === 'export') {
 				e.preventDefault()
 				if (!e.repeat) this.exportOpener?.()
+				return
+			}
+			// The presentation shortcut (change `presentation-mode`, design D2): on the board, the page
+			// and its buttons, never in an open text or a text field, which keep the key. It is matched
+			// before the core, which would open the selected shape on Enter.
+			if (command === 'present') {
+				if (this.editing() !== null) return
+				if (!pageKeyOwner(e.target instanceof Element ? e.target : null)) return
+				e.preventDefault()
+				if (!e.repeat) this.presentOpener?.('first')
 				return
 			}
 			if (command !== null && FILE_COMMANDS.has(command)) {

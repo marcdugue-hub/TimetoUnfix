@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { commandFor, KEY_BINDINGS, type KeyBinding, type Platform } from './key-bindings'
+import {
+	commandFor,
+	KEY_BINDINGS,
+	type KeyBinding,
+	type Platform,
+	presentationAction,
+} from './key-bindings'
 
 /**
  * The bindings the page executes itself, or blocks the browser default of (change `help-dialog`,
@@ -157,5 +163,61 @@ describe('The four commands have keyboard shortcuts', () => {
 			expect(commandFor({ key: 'ContextMenu' }, platform), platform).toBe('contextMenu')
 			expect(commandFor({ key: 'F10' }, platform), platform).toBeNull()
 		}
+	})
+})
+
+describe('The presentation starts from the panel, the keyboard and the menu', () => {
+	it('The shortcut starts at the first slide', () => {
+		// Cmd+Enter on macOS, Ctrl+Enter elsewhere (where the accelerator is the Control key).
+		expect(commandFor({ key: 'enter', accel: true }, 'darwin')).toBe('present')
+		expect(commandFor({ key: 'enter', accel: true, ctrl: true }, 'other')).toBe('present')
+		for (const platform of ['darwin', 'other'] as const) {
+			expect(commandFor({ key: 'enter' }, platform), platform).toBeNull()
+			expect(commandFor({ key: 'enter', accel: true, shift: true }, platform), platform).toBeNull()
+			expect(commandFor({ key: 'enter', accel: true, alt: true }, platform), platform).toBeNull()
+		}
+		// The physical Control key on macOS is not the accelerator.
+		expect(commandFor({ key: 'enter', ctrl: true }, 'darwin')).toBeNull()
+	})
+})
+
+describe('The keys and the click move through the slides', () => {
+	it('Right, Down, Page Down and Space go to the next slide', () => {
+		for (const key of ['ArrowRight', 'ArrowDown', 'PageDown', ' ']) {
+			expect(presentationAction({ key }), key).toBe('next')
+			expect(presentationAction({ key, shift: true }), key).toBeNull()
+			expect(presentationAction({ key, accel: true }), key).toBeNull()
+		}
+	})
+
+	it('Left, Up, Page Up and Backspace go to the previous slide', () => {
+		for (const key of ['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace']) {
+			expect(presentationAction({ key }), key).toBe('previous')
+			expect(presentationAction({ key, alt: true }), key).toBeNull()
+			expect(presentationAction({ key, ctrl: true }), key).toBeNull()
+		}
+	})
+
+	it('Home and End go to the first and the last slide', () => {
+		expect(presentationAction({ key: 'Home' })).toBe('first')
+		expect(presentationAction({ key: 'End' })).toBe('last')
+		expect(presentationAction({ key: 'End', shift: true })).toBeNull()
+		// Escape ends the presentation; any other key has no action.
+		expect(presentationAction({ key: 'Escape' })).toBe('exit')
+		for (const key of ['Delete', 'Tab', '?', 'a', 'Enter'])
+			expect(presentationAction({ key }), key).toBeNull()
+	})
+})
+
+describe('The highlighter draws over the slides until the end', () => {
+	it('H turns the highlighter on and off', () => {
+		// The physical key: QWERTY and AZERTY type h there, another layout another character.
+		expect(presentationAction({ key: 'h', code: 'KeyH' })).toBe('highlighter')
+		expect(presentationAction({ key: 'H', code: 'KeyH' })).toBe('highlighter')
+		expect(presentationAction({ key: 'р', code: 'KeyH' })).toBe('highlighter')
+		expect(presentationAction({ key: 'e', code: 'KeyE' })).toBe('erase')
+		expect(presentationAction({ key: 'у', code: 'KeyE' })).toBe('erase')
+		expect(presentationAction({ key: 'h', code: 'KeyH', accel: true })).toBeNull()
+		expect(presentationAction({ key: 'h', code: 'KeyJ' })).toBeNull()
 	})
 })

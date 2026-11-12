@@ -13,7 +13,7 @@ import { installMenu, type RecentMenu, refreshMenu } from './menu'
 import { fileForPath, mimeOf } from './paths'
 import { pushRecent, readRecent, withoutRecent, writeRecent } from './recent'
 import { type HandedFile, Tokens, Windows } from './registry'
-import { APP_TITLE, bringToFront, cascade, titleFor } from './window'
+import { APP_TITLE, bringToFront, cascade, relayFullScreenLeft, titleFor } from './window'
 
 /** The build of the page (`npm run build`), next to the compiled shell: electron/dist/../../dist. */
 const PAGE_ROOT = join(__dirname, '..', '..', 'dist')
@@ -218,6 +218,8 @@ function openWindow(document?: HandedFile, path?: string): BrowserWindow {
 	windows.opened(win.webContents)
 	// The page's own <title> must not rename a window that is named for its file.
 	win.on('page-title-updated', (event) => event.preventDefault())
+	// A window that leaves full screen tells its page, which ends a running presentation.
+	relayFullScreenLeft(win)
 	// A closed window releases its file, so that the file opens again in a new window (spec
 	// `desktop-shell`, "A file is open in at most one window"). With no window left, the menu falls
 	// back to English (design D7).

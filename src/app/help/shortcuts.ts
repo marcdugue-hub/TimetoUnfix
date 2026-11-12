@@ -1,5 +1,10 @@
 import type { Key } from '../../i18n'
-import type { KeyCommand, Platform } from '../board/key-bindings'
+import {
+	type KeyCommand,
+	type Platform,
+	PRESENTATION_KEYS,
+	type PresentationAction,
+} from '../board/key-bindings'
 
 /**
  * The one table of the Shortcuts tab (change `help-dialog`, design D4). The dialog maps over it,
@@ -76,6 +81,9 @@ const KEY_NAMES: Record<string, string> = {
 	doubleclick: 'Double click',
 	pageup: 'Page Up',
 	pagedown: 'Page Down',
+	space: 'Space',
+	home: 'Home',
+	end: 'End',
 	rightclick: 'Right click',
 	contextmenu: 'Menu',
 }
@@ -102,7 +110,27 @@ const SHIFT_ARROWS: readonly Alternative[] = [
 	['shift', 'arrowdown'],
 ]
 
-/** The commands of the editor, in nine groups, in the order of the requirement. */
+/** The row of each action of a presentation: its id and its label (change `presentation-mode`). */
+const PRESENTATION_ROWS: Record<PresentationAction, { id: string; label: Key }> = {
+	next: { id: 'next-slide', label: 'help.shortcut.nextSlide' },
+	previous: { id: 'previous-slide', label: 'help.shortcut.previousSlide' },
+	first: { id: 'first-slide', label: 'help.shortcut.firstSlide' },
+	last: { id: 'last-slide', label: 'help.shortcut.lastSlide' },
+	highlighter: { id: 'highlighter', label: 'help.shortcut.highlighter' },
+	erase: { id: 'erase-highlights', label: 'help.shortcut.eraseHighlights' },
+	exit: { id: 'end-presentation', label: 'help.shortcut.endPresentation' },
+}
+
+/**
+ * The rows of the keys of a presentation, built from the table the presentation applies
+ * (design D13), so that the dialog cannot drift from it. A click also goes to the next slide.
+ */
+const presentationRows: readonly Shortcut[] = PRESENTATION_KEYS.map(({ action, keys }) => ({
+	...PRESENTATION_ROWS[action],
+	keys: [...keys.map((k) => [k.key]), ...(action === 'next' ? [['click']] : [])],
+}))
+
+/** The commands of the editor, in ten groups, in the order of the requirement. */
 export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
 	{
 		id: 'selection',
@@ -166,6 +194,19 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
 				label: 'help.shortcut.nextPage',
 				keys: [['pagedown']],
 			},
+		],
+	},
+	{
+		id: 'presentation',
+		label: 'help.group.presentation',
+		shortcuts: [
+			{
+				id: 'present',
+				command: 'present',
+				label: 'help.shortcut.present',
+				keys: [['mod', 'enter']],
+			},
+			...presentationRows,
 		],
 	},
 	{

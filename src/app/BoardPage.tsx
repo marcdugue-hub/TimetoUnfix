@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import type {
 	DocumentProperties,
 	FrameRatio,
@@ -47,7 +48,9 @@ import { ContextMenu } from './menu/ContextMenu'
 import { Palette } from './Palette'
 import { PostItToolbar } from './PostItToolbar'
 import { PageControl } from './pages/PageControl'
+import { PresentationMode, type PresentFrom } from './presentation/mode'
 import { PresentationPanel } from './presentation/PresentationPanel'
+import { PresentationView } from './presentation/PresentationView'
 import { PropertiesDialog } from './properties/PropertiesDialog'
 import { ShapeStyleToolbar } from './ShapeStyleToolbar'
 import { ShapeToolbar } from './ShapeToolbar'
@@ -149,9 +152,40 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	const reorderSlide = useCallback((id: string, index: number) => {
 		gateway.current?.reorderSlide(id, index)
 	}, [])
-	// The Present button (design D12): the presentation of `presentation-mode` starts here. Until
-	// that change it changes nothing: no input is sent.
-	const present = useCallback(() => {}, [])
+	// The presentation (change `presentation-mode`, design D1): one controller per page, created
+	// once the gateway is ready. The Present button, the shortcut and the View menu start it; a
+	// modal dialog owns the window, so nothing starts under one.
+	const presentation = useRef<PresentationMode | null>(null)
+	// While it runs the interface is hidden, not closed (design D4): `data-presenting` on the page.
+	const [presenting, setPresenting] = useState(false)
+	// The slide shown and the number of slides, published by the controller on every move.
+	const [slidePosition, setSlidePosition] = useState({
+		index: 0,
+		total: 0,
+		name: '',
+		highlighter: false,
+	})
+	const present = useCallback((from: PresentFrom) => {
+		if (modalDialogOpen()) return
+		presentation.current?.start(from)
+	}, [])
+	const presentFirst = useCallback(() => present('first'), [present])
+	const readPresentation = useCallback(
+		() =>
+			presentation.current?.read() ?? {
+				running: false,
+				index: 0,
+				slideId: null,
+				slideName: '',
+				total: 0,
+				view: null,
+				transitioning: false,
+				highlighter: false,
+				strokes: 0,
+				strokesOnPage: 0,
+			},
+		[],
+	)
 	const chooseTransition = useCallback((value: Transition) => {
 		gateway.current?.setTransition(value)
 	}, [])
@@ -218,13 +252,17 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 		laserOn.current = false
 		setLaser(false)
 	}, [])
+	const leaveLaserRef = useRef(leaveLaser)
 	const registerLaserPointer = useCallback((pointer: LaserPointer | null) => {
 		laserPointer.current = pointer
 	}, [])
 	const readLaser = useCallback(() => {
-		const counts = laserPointer.current?.read()
+		// During a presentation the laser is the one the presentation draws (change
+		// `presentation-mode`, design D9).
+		const presented = presentation.current?.laserRead() ?? null
+		const counts = presented ?? laserPointer.current?.read()
 		return {
-			on: laserOn.current,
+			on: laserOn.current || presented !== null,
 			...counts,
 			trailPoints: counts?.trailPoints ?? 0,
 			rings: counts?.rings ?? 0,
@@ -404,6 +442,38 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 			})
 			detach = c.attach()
 			c.setExportOpener(openExport)
+			presentation.current = new PresentationMode({
+				board: {
+					slides: () => c.presentationSlides(),
+					currentPage: () => c.currentPage(),
+					switchPage: (id) => c.switchPage(id),
+					selection: () => c.selection(),
+					visible: () => c.visibleBox(),
+					endEdit: () => c.endEdit(),
+					setView: (view) => c.setViewOverride(view),
+					transition: () => c.transition(),
+				},
+				host,
+				screen: () => ({ w: window.innerWidth, h: window.innerHeight }),
+				// Starting turns the laser pointer mode off (spec `laser-pointer`).
+				onStart: () => {
+					leaveLaserRef.current()
+					setPresenting(true)
+				},
+				// The interface comes back before the focus is given back to the element that had it.
+				onEnd: () => flushSync(() => setPresenting(false)),
+				onChange: () => {
+					const state = presentation.current?.read()
+					if (state)
+						setSlidePosition({
+							index: state.index,
+							total: state.total,
+							name: state.slideName,
+							highlighter: state.highlighter,
+						})
+				},
+			})
+			c.setPresentOpener(present)
 			c.setContextMenu({ open: openContextMenu, isOpen: () => contextMenuOpen.current })
 			// A window opened for a document starts on it; a window without a file starts on the
 			// starting board (one Base, framed once), except the test hook alone, which stays empty.
@@ -417,24 +487,34 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					c.startBoard(base.defaultSize)
 				}
 			}
-			exposeE2E(c, readLaser)
+			exposeE2E(c, readLaser, readPresentation)
 		})
 		return () => {
 			cancelled = true
 			detach?.()
 			unsubscribe?.()
 		}
-	}, [host, readLaser, openExport, openContextMenu])
+	}, [host, readLaser, readPresentation, openExport, openContextMenu, present])
 
 	// The menu commands that have no key (spec `desktop-shell`, "A menu command with no key reaches
 	// the page through a typed command channel"): the host delivers them already checked, and the
 	// gateway acts on them. The web host never delivers one.
-	useEffect(() => host.onCommand((command) => gateway.current?.command(command)), [host])
+	// While a presentation runs, the page ignores every command of the channel (change
+	// `presentation-mode`, design D6).
+	useEffect(
+		() =>
+			host.onCommand((command) => {
+				if (presentation.current?.isRunning()) return
+				gateway.current?.command(command)
+			}),
+		[host],
+	)
 
 	return (
 		<div
 			ref={pageRef}
 			data-testid="board-page"
+			data-presenting={presenting ? '' : undefined}
 			style={{ position: 'fixed', inset: 0, background: PAGE_BACKGROUND }}
 		>
 			{/* The bar comes first, so that the keyboard path follows the reading order of the page:
@@ -498,7 +578,14 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 			<div
 				ref={areaRef}
 				data-testid="board-area"
-				style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: PALETTE_COLUMN }}
+				style={{
+					position: 'absolute',
+					top: 0,
+					right: 0,
+					bottom: 0,
+					// A presentation covers the whole window (change `presentation-mode`, design D4).
+					left: presenting ? 0 : PALETTE_COLUMN,
+				}}
 			>
 				{/* The page control comes first in the area, so that the keyboard path goes from the
 				    Display group to it (change `pages-ui`, design D1). */}
@@ -705,7 +792,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				onRenameSlide={renameSlide}
 				transition={transition}
 				onTransition={chooseTransition}
-				onPresent={present}
+				onPresent={presentFirst}
 				onClose={closePresentation}
 			/>
 			<CardsDialog
@@ -751,6 +838,16 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 					at={contextMenu.at}
 					onChoose={chooseStackCommand}
 					onClose={closeContextMenu}
+				/>
+			)}
+			{presenting && presentation.current && (
+				<PresentationView
+					mode={presentation.current}
+					index={slidePosition.index}
+					total={slidePosition.total}
+					name={slidePosition.name}
+					highlighter={slidePosition.highlighter}
+					t={t}
 				/>
 			)}
 			{textCodec && (

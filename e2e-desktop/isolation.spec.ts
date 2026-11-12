@@ -12,6 +12,8 @@ const API = [
 	'newWindow',
 	// The menu commands that have no key (change `language-menu`, design D1).
 	'onCommand',
+	// The full screen of a presentation (change `presentation-mode`, design D11).
+	'onFullScreenLeft',
 	'openExternal',
 	'openFile',
 	// The Import image command (change `image-import`, design D6).
@@ -26,6 +28,7 @@ const API = [
 	'setDocumentModified',
 	// The title of the document (change `document-properties`, design D6).
 	'setDocumentTitle',
+	'setFullScreen',
 ]
 
 test.describe('The page is isolated from the system', () => {

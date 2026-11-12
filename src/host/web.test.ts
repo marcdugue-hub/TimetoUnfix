@@ -348,4 +348,74 @@ describe('Web host', () => {
 		expect(() => stop()).not.toThrow()
 		expect(listener).not.toHaveBeenCalled()
 	})
+
+	describe('The window goes full screen for a presentation', () => {
+		/** A document whose full screen the test drives: the element shown full screen, or none. */
+		function fullScreenDocument(request?: () => Promise<void>) {
+			const listeners: (() => void)[] = []
+			const doc = {
+				fullscreenElement: null as object | null,
+				documentElement: {
+					requestFullscreen: vi.fn(
+						request ??
+							(async () => {
+								doc.fullscreenElement = doc.documentElement
+							}),
+					),
+				},
+				exitFullscreen: vi.fn(async () => {
+					doc.fullscreenElement = null
+				}),
+				addEventListener: vi.fn((type: string, listener: () => void) => {
+					if (type === 'fullscreenchange') listeners.push(listener)
+				}),
+				removeEventListener: vi.fn((type: string, listener: () => void) => {
+					const at = listeners.indexOf(listener)
+					if (type === 'fullscreenchange' && at >= 0) listeners.splice(at, 1)
+				}),
+			}
+			const change = (element: object | null) => {
+				doc.fullscreenElement = element
+				for (const listener of [...listeners]) listener()
+			}
+			return { doc, change }
+		}
+
+		it('Presenting asks the host for full screen and Escape gives it back', async () => {
+			const { doc } = fullScreenDocument()
+			vi.stubGlobal('document', doc)
+			const host = webHost()
+			expect(await host.setFullScreen(true)).toBe(false)
+			expect(doc.documentElement.requestFullscreen).toHaveBeenCalledOnce()
+			expect(await host.setFullScreen(false)).toBe(true)
+			expect(doc.exitFullscreen).toHaveBeenCalledOnce()
+			// Leaving when nothing is full screen asks the browser nothing.
+			expect(await host.setFullScreen(false)).toBe(false)
+			expect(doc.exitFullscreen).toHaveBeenCalledOnce()
+		})
+
+		it('The host tells the page that the window left full screen', () => {
+			const { doc, change } = fullScreenDocument()
+			vi.stubGlobal('document', doc)
+			const listener = vi.fn()
+			const stop = webHost().onFullScreenLeft(listener)
+			change(doc.documentElement)
+			expect(listener).not.toHaveBeenCalled()
+			change(null)
+			expect(listener).toHaveBeenCalledOnce()
+			stop()
+			change(doc.documentElement)
+			change(null)
+			expect(listener).toHaveBeenCalledOnce()
+		})
+
+		it('A refused full screen resolves', async () => {
+			const { doc } = fullScreenDocument(async () => {
+				throw new TypeError('Permissions check failed')
+			})
+			vi.stubGlobal('document', doc)
+			await expect(webHost().setFullScreen(true)).resolves.toBe(false)
+			expect(doc.documentElement.requestFullscreen).toHaveBeenCalledOnce()
+		})
+	})
 })

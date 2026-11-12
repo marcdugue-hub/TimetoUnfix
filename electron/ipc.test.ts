@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import {
+	applyFullScreen,
 	CHANNELS,
 	isOwnPage,
 	MAX_EXPORT_BYTES,
@@ -431,6 +432,72 @@ describe('A menu command with no key reaches the page through a typed command ch
 			name: 'stepPage',
 			direction: 'next',
 		})
+	})
+})
+
+describe('A menu command with no key reaches the page through a typed command channel', () => {
+	it('A valid present command is applied', () => {
+		expect(parseHostCommand({ name: 'present', from: 'first' })).toEqual({
+			name: 'present',
+			from: 'first',
+		})
+		expect(parseHostCommand({ name: 'present', from: 'here' })).toEqual({
+			name: 'present',
+			from: 'here',
+		})
+		const send = vi.fn()
+		sendCommand(
+			{ isDestroyed: () => false, webContents: { send } },
+			{ name: 'present', from: 'here' },
+		)
+		expect(send).toHaveBeenCalledExactlyOnceWith('ttufx:command', { name: 'present', from: 'here' })
+	})
+
+	it('An unknown command is ignored', () => {
+		for (const v of [
+			{ name: 'present' },
+			{ name: 'present', from: 'last' },
+			{ name: 'present', from: 'FIRST' },
+			{ name: 'present', from: 1 },
+			{ name: 'present', from: null },
+			{ name: 'present', direction: 'next' },
+			{ name: 'present', from: 'first', path: '/etc/passwd' },
+			{ name: 'stepPage', from: 'first' },
+		])
+			expect(parseHostCommand(v), JSON.stringify(v)).toBeUndefined()
+	})
+})
+
+describe('The window goes full screen for a presentation', () => {
+	/** A window whose full screen state the test reads. */
+	const windowFake = (full: boolean) => {
+		const state = { full }
+		return {
+			state,
+			window: {
+				isFullScreen: vi.fn(() => state.full),
+				setFullScreen: vi.fn((on: boolean) => {
+					state.full = on
+				}),
+			},
+		}
+	}
+
+	it('Presenting asks the host for full screen and Escape gives it back', () => {
+		const { state, window } = windowFake(false)
+		expect(applyFullScreen(window, true)).toBe(false)
+		expect(state.full).toBe(true)
+		expect(applyFullScreen(window, false)).toBe(true)
+		expect(state.full).toBe(false)
+		expect(window.setFullScreen.mock.calls).toEqual([[true], [false]])
+	})
+
+	it('A malformed full screen call is ignored', () => {
+		const { window } = windowFake(false)
+		for (const raw of ['true', 1, 0, null, undefined, {}, [true]])
+			expect(applyFullScreen(window, raw), JSON.stringify(raw)).toBeUndefined()
+		expect(window.setFullScreen).not.toHaveBeenCalled()
+		expect(applyFullScreen(null, true)).toBeUndefined()
 	})
 })
 

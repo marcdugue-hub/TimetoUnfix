@@ -35,6 +35,8 @@ export interface TtufxApi {
 	setDocumentModified(modified: boolean): void
 	setDocumentLanguage(language: Language | null): void
 	onCommand(listener: (payload: unknown) => void): () => void
+	setFullScreen(on: boolean): Promise<boolean>
+	onFullScreenLeft(listener: (...args: unknown[]) => void): () => void
 }
 
 declare global {
@@ -85,5 +87,8 @@ export function electronHost(api: TtufxApi | undefined = window.ttufx): HostAdap
 				const command = parseHostCommand(payload)
 				if (command) listener(command)
 			}),
+		setFullScreen: async (on) => (await api.setFullScreen(on)) === true,
+		// The listener hears nothing of what the shell sends: leaving is the whole message.
+		onFullScreenLeft: (listener) => api.onFullScreenLeft(() => listener()),
 	}
 }

@@ -13,13 +13,16 @@ import {
 	connector,
 	connectorIds,
 	copyShortcut,
+	cutShortcut,
 	drag,
 	dragRect,
 	drawFrom,
 	drawLasso,
 	drawnBrush,
+	duplicateShortcut,
 	editingId,
 	editorSelection,
+	frame,
 	freeText,
 	keyCanceled,
 	leftOf,
@@ -29,12 +32,14 @@ import {
 	outlineOf,
 	pasteShortcut,
 	postIt,
+	presentShortcut,
 	press,
 	pressBehaviorSwitch,
 	pressEscape,
 	readCamera,
 	readDocument,
 	readHistory,
+	readPresentation,
 	readShape,
 	readShapes,
 	rect,
@@ -1915,5 +1920,142 @@ test.describe('A press on a connection handle draws a connector', () => {
 		if (!k) throw new Error('no connector')
 		expect(await attachmentOf(page, k, 'from')).toBe('B1:right')
 		expect(await attachmentOf(page, k, 'to')).toBe('B2:left')
+	})
+})
+
+/** One frame "A" of 1280 by 720 at the origin, which fills the window at 100 %, and its content. */
+function slideWith(shapes: Shape[]): Document {
+	return {
+		nextId: 100,
+		settings: { nonOverlap: true, guides: false, transition: 'cut' },
+		shapes: [frame({ id: 'A', x: 0, y: 0, name: 'A' }), ...shapes],
+	}
+}
+
+/** Starts the presentation with its shortcut and waits until it shows "A". */
+async function presentA(page: Page): Promise<void> {
+	await presentShortcut(page)
+	await expect.poll(async () => (await readPresentation(page)).slideId).toBe('A')
+}
+
+/**
+ * Records, for each event of the given types that reaches the window, whether its default action
+ * was prevented once its dispatch ended: a wheel with Control whose default is not prevented zooms
+ * the browser, a right press whose default is not prevented opens the menu of the browser.
+ */
+async function watchDefaults(page: Page, types: string[]): Promise<void> {
+	await page.evaluate((names) => {
+		const w = window as unknown as { __defaults?: [string, boolean][] }
+		w.__defaults = []
+		for (const name of names)
+			window.addEventListener(
+				name,
+				(e) => {
+					setTimeout(() => w.__defaults?.push([e.type, e.defaultPrevented]))
+				},
+				{ capture: true, passive: true },
+			)
+	}, types)
+}
+
+async function readDefaults(page: Page): Promise<[string, boolean][]> {
+	return page.evaluate(
+		() => (window as unknown as { __defaults?: [string, boolean][] }).__defaults ?? [],
+	)
+}
+
+test.describe('The board is read-only during a presentation', () => {
+	test('A drag on a shape moves nothing during a presentation', async ({ page }) => {
+		await seed(page, slideWith([bar('K', undefined, 100, 100, 300, 44)]))
+		const before = { shape: await readShape(page, 'K'), history: await readHistory(page) }
+		const selection = await selectedIds(page)
+		await presentA(page)
+		// "A" fills the window at 100 %: the bar is drawn at (100, 100) of the window.
+		await page.mouse.move(250, 122)
+		await page.mouse.down()
+		await page.mouse.move(350, 122, { steps: 5 })
+		await page.mouse.up()
+		await page.keyboard.press('Escape')
+		expect(await readShape(page, 'K')).toEqual(before.shape)
+		expect(await selectedIds(page)).toEqual(selection)
+		expect(await readHistory(page)).toEqual(before.history)
+	})
+
+	test('A double press opens nothing during a presentation', async ({ page }) => {
+		await seed(page, slideWith([postIt('P', 300, 200)]))
+		await presentA(page)
+		await page.mouse.dblclick(400, 300)
+		expect(await editingId(page)).toBeNull()
+		await page.keyboard.press('Escape')
+		expect((await readPresentation(page)).running).toBe(false)
+		expect(await editingId(page)).toBeNull()
+	})
+
+	test('A right press opens no menu during a presentation', async ({ page }) => {
+		await seed(page, {
+			...slideWith([bar('K', undefined, 100, 100, 300, 44)]),
+			shapes: [
+				frame({ id: 'A', x: 0, y: 0, name: 'A' }),
+				frame({ id: 'B', x: 2000, y: 0, name: 'B' }),
+				bar('K', undefined, 100, 100, 300, 44),
+			],
+		})
+		await presentA(page)
+		await watchDefaults(page, ['contextmenu'])
+		await page.mouse.click(250, 122, { button: 'right' })
+		await expect(page.getByTestId('context-menu')).toHaveCount(0)
+		expect((await readPresentation(page)).slideId).toBe('A')
+		// Nor the menu of the browser.
+		await expect.poll(() => readDefaults(page)).toEqual([['contextmenu', true]])
+	})
+
+	test('The clipboard does nothing during a presentation', async ({ page }) => {
+		await seed(page, slideWith([bar('K', undefined, 100, 300, 300, 44)]))
+		await setCamera(page, { x: 0, y: 0, zoom: 1 })
+		await click(page, { x: 250, y: 322 })
+		expect(await selectedIds(page)).toEqual(['K'])
+		await copyShortcut(page)
+		const before = { shapes: await readShapes(page), history: await readHistory(page) }
+		await presentA(page)
+		await pasteShortcut(page)
+		await cutShortcut(page)
+		await duplicateShortcut(page)
+		await page.keyboard.press('Escape')
+		expect(await readShapes(page)).toEqual(before.shapes)
+		expect(await readHistory(page)).toEqual(before.history)
+	})
+
+	test('The wheel does nothing during a presentation', async ({ page }) => {
+		await seed(page, slideWith([bar('K', undefined, 100, 100, 300, 44)]))
+		await setCamera(page, { x: 10, y: 20, zoom: 0.5 })
+		const camera = await readCamera(page)
+		await presentA(page)
+		const view = (await readPresentation(page)).view
+		await watchDefaults(page, ['wheel'])
+		await page.mouse.move(640, 360)
+		await page.mouse.wheel(0, 300)
+		await page.keyboard.down('Control')
+		await page.mouse.wheel(0, 300)
+		await page.keyboard.up('Control')
+		expect((await readPresentation(page)).view).toEqual(view)
+		// The browser does not zoom or scroll either.
+		await expect
+			.poll(() => readDefaults(page))
+			.toEqual([
+				['wheel', true],
+				['wheel', true],
+			])
+		await page.keyboard.press('Escape')
+		expect(await readCamera(page)).toEqual(camera)
+	})
+
+	test('The board reacts again after a presentation', async ({ page }) => {
+		await seed(page, slideWith([bar('K', undefined, 100, 300, 300, 44)]))
+		await setCamera(page, { x: 0, y: 0, zoom: 1 })
+		await presentA(page)
+		await page.keyboard.press('Escape')
+		expect((await readPresentation(page)).running).toBe(false)
+		await click(page, { x: 250, y: 322 })
+		expect(await selectedIds(page)).toEqual(['K'])
 	})
 })

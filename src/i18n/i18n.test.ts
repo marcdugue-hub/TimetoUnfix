@@ -980,8 +980,10 @@ describe('The Presentation panel is named in both languages', () => {
 		const keys = en.filter((k) => k.startsWith('presentation.') || k === 'toolbar.presentation')
 		// The button, the heading, the close button, Present and its tooltip, the transition and its
 		// two choices, the list, a row, the three buttons with their names and tooltips, the two
-		// disabled tooltips, the field, the empty message and the announcement.
-		expect(keys).toHaveLength(21)
+		// disabled tooltips, the field, the empty message and the announcement; and the three words
+		// of the running presentation (change `presentation-mode`): its region, the announcement of
+		// a slide and the highlighter.
+		expect(keys).toHaveLength(24)
 		for (const key of keys) {
 			expect(dictionaries.en[key as Key].trim(), key).not.toBe('')
 			expect(dictionaries.fr[key as Key].trim(), key).not.toBe('')
@@ -992,5 +994,41 @@ describe('The Presentation panel is named in both languages', () => {
 		expect(dictionaries.fr['presentation.moved' as Key]).toBe(
 			'« {name} » est maintenant en position {position} sur {count}',
 		)
+	})
+})
+
+describe('The presentation is accessible and speaks both languages', () => {
+	/** The dictionaries read by any key, so that a missing key is an assertion, not a type error. */
+	const words = (language: Language) => dictionaries[language] as Record<string, string | undefined>
+
+	it('The presentation speaks French', () => {
+		const pairs: [string, string, string][] = [
+			['presentation.region', 'Presentation', 'Présentation'],
+			[
+				'presentation.announce',
+				'Slide {n} of {total}: {name}',
+				'Diapositive {n} sur {total} : {name}',
+			],
+			['presentation.highlighter', 'Highlighter', 'Surligneur'],
+			['help.group.presentation', 'Presentation', 'Présentation'],
+			['help.shortcut.present', 'Start the presentation', 'Lancer la présentation'],
+			['help.shortcut.highlighter', 'Highlighter', 'Surligneur'],
+			['help.shortcut.eraseHighlights', 'Erase the highlights', 'Effacer le surlignage'],
+		]
+		for (const [key, en, fr] of pairs) {
+			expect(words('en')[key], key).toBe(en)
+			expect(words('fr')[key], key).toBe(fr)
+		}
+		for (const key of [
+			'help.shortcut.nextSlide',
+			'help.shortcut.previousSlide',
+			'help.shortcut.firstSlide',
+			'help.shortcut.lastSlide',
+			'help.shortcut.endPresentation',
+		]) {
+			expect(words('en')[key]?.trim(), key).toBeTruthy()
+			expect(words('fr')[key]?.trim(), key).toBeTruthy()
+			expect(words('fr')[key], key).not.toBe(words('en')[key])
+		}
 	})
 })

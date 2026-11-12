@@ -46,3 +46,25 @@ export function slideCamera(
 		zoom,
 	}
 }
+
+/** A view of the board: the document point at the top left of the screen, and the zoom. */
+export interface View {
+	x: number
+	y: number
+	zoom: number
+}
+
+/**
+ * The view that shows a slide alone on the screen (change `presentation-mode`, design D4): the
+ * frame centred, at the largest zoom at which it fits the screen, with no margin and no bound on
+ * the zoom, so that a small frame still fills the screen. `frame` is in document units, `screen`
+ * in screen pixels; the view has the shape of the camera of the core.
+ */
+export function fitSlide(frame: Box, screen: { w: number; h: number }): View {
+	const zoom = Math.min(screen.w / frame.w, screen.h / frame.h)
+	return {
+		x: frame.x + frame.w / 2 - screen.w / 2 / zoom,
+		y: frame.y + frame.h / 2 - screen.h / 2 / zoom,
+		zoom,
+	}
+}

@@ -195,6 +195,9 @@ describe('The View menu holds a Language submenu', () => {
 			'separator',
 			'previousPage',
 			'nextPage',
+			'separator',
+			'present',
+			'presentFromHere',
 		])
 	})
 
@@ -206,9 +209,12 @@ describe('The View menu holds a Language submenu', () => {
 			'previousPage',
 			'nextPage',
 			'separator',
+			'present',
+			'presentFromHere',
+			'separator',
 			'devtools',
 		])
-		expect(view[5]?.role).toBe('toggleDevTools')
+		expect(view[8]?.role).toBe('toggleDevTools')
 	})
 
 	it('› The View menu holds two radio items and checks the current one', () => {
@@ -532,6 +538,69 @@ describe('The View menu changes the page', () => {
 			const items = byId(build({ platform: 'darwin', hasWindow }))
 			expect(items.get('previousPage')?.enabled, String(hasWindow)).toBe(hasWindow)
 			expect(items.get('nextPage')?.enabled, String(hasWindow)).toBe(hasWindow)
+		}
+	})
+})
+
+describe('The View menu starts the presentation', () => {
+	const build = (o: Partial<Parameters<typeof menuTemplate>[0]> = {}) =>
+		menuTemplate({
+			labels: LABELS.en,
+			platform: 'linux',
+			packaged: true,
+			appName: APP_TITLE,
+			send: () => {},
+			recent: [],
+			openRecent: () => {},
+			clearRecent: () => {},
+			language: 'en',
+			chooseLanguage: () => {},
+			stepPage: () => {},
+			present: () => {},
+			hasWindow: true,
+			...o,
+		})
+	const viewOf = (items: readonly MenuItem[]) => {
+		const view = items.find((i) => i.id === 'view')
+		return Array.isArray(view?.submenu) ? view.submenu : []
+	}
+
+	it('The View menu shows the presentation entries', () => {
+		for (const platform of ['darwin', 'linux', 'win32'] as const) {
+			const view = viewOf(build({ platform }))
+			expect(
+				view.slice(2, 7).map((i) => i.id ?? i.type),
+				platform,
+			).toEqual(['previousPage', 'nextPage', 'separator', 'present', 'presentFromHere'])
+			const [present, here] = [view[5], view[6]]
+			expect(present?.label).toBe('Present')
+			expect(present?.accelerator).toBe('CmdOrCtrl+Enter')
+			expect(present?.registerAccelerator).toBe(false)
+			expect(here?.label).toBe('Present from here')
+			expect(here?.accelerator).toBeUndefined()
+		}
+		const presented: unknown[][] = []
+		const items = byId(build({ present: (...args) => presented.push(args) }))
+		const win = { webContents: {} }
+		items.get('present')?.click?.({} as never, win as never, {} as never)
+		items.get('presentFromHere')?.click?.({} as never, undefined, {} as never)
+		expect(presented).toEqual([
+			['first', win],
+			['here', undefined],
+		])
+	})
+
+	it('The French View menu names the presentation entries', () => {
+		const items = byId(build({ labels: LABELS.fr, language: 'fr' }))
+		expect(items.get('present')?.label).toBe('Présenter')
+		expect(items.get('presentFromHere')?.label).toBe("Présenter à partir d'ici")
+	})
+
+	it('macOS: the presentation entries are disabled with no window', () => {
+		for (const hasWindow of [true, false]) {
+			const items = byId(build({ platform: 'darwin', hasWindow }))
+			expect(items.get('present')?.enabled, String(hasWindow)).toBe(hasWindow)
+			expect(items.get('presentFromHere')?.enabled, String(hasWindow)).toBe(hasWindow)
 		}
 	})
 })
