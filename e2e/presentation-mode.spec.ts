@@ -4,6 +4,7 @@ import {
 	armTool,
 	BOARD,
 	bar,
+	chooseLanguage,
 	click,
 	currentPage,
 	drag,
@@ -21,6 +22,7 @@ import {
 	paged,
 	pixelAt,
 	postIt,
+	presentationAnnounce,
 	presentationIndicator,
 	presentationNumber,
 	presentationProgress,
@@ -937,5 +939,46 @@ test.describe('The highlighter draws over the slides until the end (saved file)'
 		expect(JSON.stringify(saved.document)).not.toContain('ffe14d')
 		await undo(page)
 		expect((await readShape(page, 'K')).y).toBe(300)
+	})
+})
+
+/** Two frames named "Intro" and "Plan", the transition cut. */
+function introAndPlan(): Document {
+	return {
+		nextId: 100,
+		settings: { ...FREE, transition: 'cut' },
+		shapes: [
+			frame({ id: 'A', x: 0, y: 0, name: 'Intro' }),
+			frame({ id: 'B', x: 2000, y: 0, name: 'Plan' }),
+		],
+	}
+}
+
+test.describe('The presentation is accessible and speaks both languages', () => {
+	test.beforeEach(async ({ page }) => {
+		await openWithHost(page)
+	})
+
+	test('The slide is announced', async ({ page }) => {
+		await seed(page, introAndPlan())
+		await presentShortcut(page)
+		await expectShown(page, 'A')
+		const region = page.getByRole('region', { name: 'Presentation', exact: true })
+		await expect(region).toBeVisible()
+		await expect(presentationAnnounce(page)).toHaveAttribute('aria-live', 'polite')
+		await expect(region.getByTestId('presentation-announce')).toHaveText('Slide 1 of 2: Intro')
+		await page.keyboard.press('ArrowRight')
+		await expect(presentationAnnounce(page)).toHaveText('Slide 2 of 2: Plan')
+	})
+
+	test('The presentation speaks French', async ({ page }) => {
+		await chooseLanguage(page, 'fr')
+		await seed(page, introAndPlan())
+		await presentShortcut(page)
+		await expectShown(page, 'A')
+		await page.keyboard.press('h')
+		await expect(page.getByRole('region', { name: 'Présentation', exact: true })).toBeVisible()
+		await expect(presentationAnnounce(page)).toHaveText('Diapositive 1 sur 2 : Intro')
+		await expect(page.getByRole('img', { name: 'Surligneur', exact: true })).toBeVisible()
 	})
 })

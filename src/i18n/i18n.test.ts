@@ -994,3 +994,39 @@ describe('The Presentation panel is named in both languages', () => {
 		)
 	})
 })
+
+describe('The presentation is accessible and speaks both languages', () => {
+	/** The dictionaries read by any key, so that a missing key is an assertion, not a type error. */
+	const words = (language: Language) => dictionaries[language] as Record<string, string | undefined>
+
+	it('The presentation speaks French', () => {
+		const pairs: [string, string, string][] = [
+			['presentation.region', 'Presentation', 'Présentation'],
+			[
+				'presentation.announce',
+				'Slide {n} of {total}: {name}',
+				'Diapositive {n} sur {total} : {name}',
+			],
+			['presentation.highlighter', 'Highlighter', 'Surligneur'],
+			['help.group.presentation', 'Presentation', 'Présentation'],
+			['help.shortcut.present', 'Start the presentation', 'Lancer la présentation'],
+			['help.shortcut.highlighter', 'Highlighter', 'Surligneur'],
+			['help.shortcut.eraseHighlights', 'Erase the highlights', 'Effacer le surlignage'],
+		]
+		for (const [key, en, fr] of pairs) {
+			expect(words('en')[key], key).toBe(en)
+			expect(words('fr')[key], key).toBe(fr)
+		}
+		for (const key of [
+			'help.shortcut.nextSlide',
+			'help.shortcut.previousSlide',
+			'help.shortcut.firstSlide',
+			'help.shortcut.lastSlide',
+			'help.shortcut.endPresentation',
+		]) {
+			expect(words('en')[key]?.trim(), key).toBeTruthy()
+			expect(words('fr')[key]?.trim(), key).toBeTruthy()
+			expect(words('fr')[key], key).not.toBe(words('en')[key])
+		}
+	})
+})
