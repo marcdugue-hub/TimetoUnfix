@@ -1091,6 +1091,8 @@ test.describe('A menu command with no key reaches the page through a typed comma
 	})
 
 	test('An unknown command is ignored', async ({ page }) => {
+		// A frame on the first page, so that a present command would have a slide to show.
+		await seed(page, pagesNamed(['Today', 'Target'], [[slideFrame('F', 0)]]))
 		const document = await readDocument(page)
 		const history = await readHistory(page)
 		for (const payload of [
@@ -1099,18 +1101,57 @@ test.describe('A menu command with no key reaches the page through a typed comma
 			{ name: 'stepPage', direction: 1 },
 			{ name: 'stepPage' },
 			{ name: 'stepPage', direction: 'next', extra: true },
+			{ name: 'present', from: 'last' },
+			{ name: 'present', from: 1 },
+			{ name: 'present' },
+			{ name: 'present', from: 'first', extra: true },
 		]) {
 			await sendHostPayload(page, payload)
 		}
 		expect(await currentPage(page)).toBe('p1')
 		expect(await readDocument(page)).toEqual(document)
 		expect(await readHistory(page)).toEqual(history)
+		expect((await presentation(page))?.running).toBe(false)
 		await expect(page.getByRole('alert')).toHaveCount(0)
 		// The valid command does act: the payloads above reached the page and were refused.
 		await sendStepPageCommand(page, 'next')
 		await expect.poll(() => currentPage(page)).toBe('p2')
 	})
+
+	test('A valid present command is applied', async ({ page }) => {
+		await seed(page, pagesNamed(['Today', 'Target'], [[slideFrame('F', 0)], [slideFrame('G', 0)]]))
+		const history = await readHistory(page)
+		await sendHostPayload(page, { name: 'present', from: 'first' })
+		await expect.poll(async () => (await presentation(page))?.slideId).toBe('F')
+		expect((await presentation(page))?.running).toBe(true)
+		expect(await readHistory(page)).toEqual(history)
+	})
+
+	test('The channel is silent during a presentation', async ({ page }) => {
+		await seed(page, pagesNamed(['Today', 'Target'], [[slideFrame('F', 0)], [slideFrame('G', 0)]]))
+		const language = (await readDocument(page)).language
+		await sendHostPayload(page, { name: 'present', from: 'first' })
+		await expect.poll(async () => (await presentation(page))?.slideId).toBe('F')
+		await sendHostPayload(page, { name: 'setLanguage', language: 'fr' })
+		await sendStepPageCommand(page, 'next')
+		expect((await presentation(page))?.slideId).toBe('F')
+		expect(await currentPage(page)).toBe('p1')
+		await page.keyboard.press('Escape')
+		expect((await presentation(page))?.running).toBe(false)
+		expect((await readDocument(page)).language).toBe(language)
+		expect(await currentPage(page)).toBe('p1')
+	})
 })
+
+/** A frame of 1280 by 720, named after its id. */
+function slideFrame(id: string, x: number) {
+	return { id, kind: 'frame', x, y: 0, w: 1280, h: 720, name: id } as const
+}
+
+/** What the test hook says about the presentation. */
+async function presentation(page: Page) {
+	return page.evaluate(() => window.__e2e?.presentation())
+}
 
 test.describe('The page control fits a narrow window', () => {
 	const LONG = 'A long page name that goes on and on, far past what the compact control can show'
