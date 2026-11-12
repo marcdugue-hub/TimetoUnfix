@@ -37,6 +37,8 @@ export interface PresentationPanelProps {
 	onGo: (slide: SlideInfo) => void
 	/** Moves the slide `id` to `index` of the sequence (design D3). */
 	onReorder: (id: string, index: number) => void
+	/** Renames the frame of the slide `id` (design D8). */
+	onRenameSlide: (id: string, name: string) => void
 	/** Closes the panel: by its close button or Escape inside it, which focus the Presentation button. */
 	onClose: () => void
 }
@@ -55,6 +57,7 @@ export function PresentationPanel({
 	slides,
 	onGo,
 	onReorder,
+	onRenameSlide,
 	onClose,
 }: PresentationPanelProps) {
 	const headingId = useId()
@@ -77,6 +80,36 @@ export function PresentationPanel({
 		},
 		[onGo],
 	)
+
+	// The slide whose name is a rename field, and the row that takes the focus once it closes.
+	const [renaming, setRenaming] = useState<string | null>(null)
+	const focusRow = useRef<string | null>(null)
+
+	const rename = useCallback(
+		(slide: SlideInfo, goFirst: boolean) => {
+			// The Rename button goes to the slide first, so that its frame is on the current page.
+			if (goFirst) onGo(slide)
+			setRenaming(slide.id)
+		},
+		[onGo],
+	)
+
+	const renamed = useCallback(
+		(slide: SlideInfo, value: string | null) => {
+			focusRow.current = slide.id
+			setRenaming(null)
+			if (value !== null) onRenameSlide(slide.id, value)
+		},
+		[onRenameSlide],
+	)
+
+	// Once the field closes, the row of the slide takes the focus.
+	useLayoutEffect(() => {
+		const id = focusRow.current
+		if (renaming !== null || id === null) return
+		focusRow.current = null
+		list.current?.querySelector<HTMLElement>(`[data-slide="${CSS.escape(id)}"]`)?.focus()
+	}, [renaming])
 
 	const move = useCallback(
 		(slide: SlideInfo, index: number, part: SlidePart) => {
@@ -256,6 +289,9 @@ export function PresentationPanel({
 							t={t}
 							onGo={go}
 							onMove={move}
+							renaming={renaming === slide.id}
+							onRename={rename}
+							onRenamed={renamed}
 						/>
 					))}
 					{dropLine !== null && (

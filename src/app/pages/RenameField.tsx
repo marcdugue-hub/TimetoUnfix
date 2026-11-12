@@ -5,6 +5,9 @@ interface Props {
 	initial: string
 	/** Enter and a blur give the text of the field; Escape gives `null`. */
 	onDone: (value: string | null) => void
+	/** The test id and the class of the field: the page list's by default. */
+	testId?: string
+	className?: string
 }
 
 /**
@@ -14,7 +17,7 @@ interface Props {
  * the list or the board (Backspace and Delete would otherwise delete the selection of the board).
  */
 export const RenameField = forwardRef<HTMLInputElement, Props>(function RenameField(
-	{ label, initial, onDone },
+	{ label, initial, onDone, testId = 'page-name-field', className = 'page-name-field' },
 	ref,
 ) {
 	const input = useRef<HTMLInputElement>(null)
@@ -36,8 +39,8 @@ export const RenameField = forwardRef<HTMLInputElement, Props>(function RenameFi
 		<input
 			ref={input}
 			type="text"
-			className="page-name-field"
-			data-testid="page-name-field"
+			className={className}
+			data-testid={testId}
 			aria-label={label}
 			defaultValue={initial}
 			onKeyDown={(e) => {

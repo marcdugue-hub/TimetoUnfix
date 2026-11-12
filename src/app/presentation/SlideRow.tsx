@@ -2,6 +2,7 @@ import { memo } from 'react'
 import type { SlideInfo } from '../../core-pkg/board'
 import type { Key } from '../../i18n'
 import { IconButton, UiIcon } from '../IconButton'
+import { RenameField } from '../pages/RenameField'
 
 /** The parts of a row that keep the focus across a reorder (design D8). */
 export type SlidePart = 'row' | 'up' | 'down'
@@ -17,6 +18,12 @@ interface Props {
 	onGo: (slide: SlideInfo) => void
 	/** Moves the slide to `index` of the sequence; `part` is the control that asked. */
 	onMove: (slide: SlideInfo, index: number, part: SlidePart) => void
+	/** The name of the row is a rename field (design D8). */
+	renaming: boolean
+	/** Opens the rename field: `go` goes to the slide first (the Rename button). */
+	onRename: (slide: SlideInfo, go: boolean) => void
+	/** The rename field closed: its text, or `null` for Escape. */
+	onRenamed: (slide: SlideInfo, value: string | null) => void
 }
 
 /**
@@ -24,7 +31,17 @@ interface Props {
  * slide, the name of its frame and the name of its page, and its Move up and Move down buttons.
  * Memoized, so that a delta that does not change the slide does not draw the row again.
  */
-export const SlideRow = memo(function SlideRow({ slide, number, count, t, onGo, onMove }: Props) {
+export const SlideRow = memo(function SlideRow({
+	slide,
+	number,
+	count,
+	t,
+	onGo,
+	onMove,
+	renaming,
+	onRename,
+	onRenamed,
+}: Props) {
 	const index = number - 1
 	const first = index === 0
 	const last = index === count - 1
@@ -38,7 +55,7 @@ export const SlideRow = memo(function SlideRow({ slide, number, count, t, onGo, 
 			// biome-ignore lint/a11y/noNoninteractiveTabindex: the row is focusable, it goes to its slide
 			tabIndex={0}
 			onClick={(event) => {
-				if ((event.target as Element).closest('button')) return
+				if ((event.target as Element).closest('button, input')) return
 				onGo(slide)
 			}}
 			onKeyDown={(event) => {
@@ -54,14 +71,39 @@ export const SlideRow = memo(function SlideRow({ slide, number, count, t, onGo, 
 				{number}
 			</span>
 			<span className="slide-text">
-				<span className="slide-name" data-part="slide-name">
-					{slide.name}
-				</span>
+				{renaming ? (
+					<RenameField
+						label={t('presentation.nameField')}
+						initial={slide.name}
+						testId="slide-name-field"
+						className="slide-name-field"
+						onDone={(value) => onRenamed(slide, value)}
+					/>
+				) : (
+					// The first click of a double click has gone to the slide already.
+					// biome-ignore lint/a11y/noStaticElementInteractions: the row is the control, the double click is its pointer shortcut to the Rename button
+					<span
+						className="slide-name"
+						data-part="slide-name"
+						onDoubleClick={() => onRename(slide, false)}
+					>
+						{slide.name}
+					</span>
+				)}
 				<span className="slide-page" data-part="slide-page">
 					{slide.pageName}
 				</span>
 			</span>
 			<span className="slide-actions">
+				<IconButton
+					className="slide-button"
+					label={named('presentation.renameNamed')}
+					hint={t('presentation.rename')}
+					testId="slide-rename"
+					onClick={() => onRename(slide, true)}
+				>
+					<UiIcon name="ui-pencil" size={16} />
+				</IconButton>
 				{/* At the ends the button stays in the keyboard path and says why it does nothing. */}
 				<IconButton
 					className="slide-button"

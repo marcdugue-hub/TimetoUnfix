@@ -1834,6 +1834,16 @@ export class BoardGateway {
 	}
 
 	/**
+	 * Renames the frame of a slide from the panel (change `presentation-sequence`, design D8): the
+	 * `renameFrame` input of the frames, with its rules (trim, 80 characters, an empty name kept).
+	 * The panel went to the slide first, so the frame is on the current page.
+	 */
+	renameSlide(id: string, name: string): void {
+		this.endEdit()
+		this.send({ type: 'renameFrame', id, name, t: performance.now() })
+	}
+
+	/**
 	 * Goes to a slide (change `presentation-sequence`, design D7): its page becomes current and the
 	 * camera frames its frame in `visible`, the part of the board the panels leave, in client
 	 * pixels. Two inputs of session state, never a step. A text still being typed ends first.

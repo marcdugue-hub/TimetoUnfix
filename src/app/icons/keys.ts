@@ -33,6 +33,7 @@ export const UI_ICON_KEYS = [
 	'ui-presentation',
 	'ui-arrow-up',
 	'ui-arrow-down',
+	'ui-pencil',
 	'note',
 	'star',
 	'ui-badge-minus',

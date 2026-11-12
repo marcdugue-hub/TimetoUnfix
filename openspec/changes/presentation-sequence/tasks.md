@@ -82,8 +82,8 @@ Strict TDD (AGENTS.md, Workflow; `.agents/skills/opencode-batch/scripts/tdd-prot
 
 ## 16. Renaming a slide in the panel (presentation: "Renaming a slide in the panel")
 
-- [ ] 16.1 Write the failing Playwright tests in `e2e/presentation.spec.ts`: `Renaming a slide in the panel › Rename a slide by a double click`, `› Rename a slide with the Rename button`, `› Escape cancels a rename in the panel`, `› A rename in the panel is trimmed and an empty name is refused`, `› The keys of the slide field stay in the field`, `› A rename in the panel is one undo step` (undo and redo). Run `npx playwright test e2e/presentation.spec.ts --project=chromium -g "Renaming a slide"`; expected failure: no field named "Slide name" opens (a missing element).
-- [ ] 16.2 Implement design D8 "Rename" (the field, the Rename button with `ui-pencil.svg` and its row in `assets/pictos/README.md`, going to the slide first, `RenameFrame` through the gateway, the focus back on the row). Verify the command of 16.1, `npx playwright test e2e/frames.spec.ts e2e/pages-ui.spec.ts --project=chromium`.
+- [x] 16.1 Write the failing Playwright tests in `e2e/presentation.spec.ts`: `Renaming a slide in the panel › Rename a slide by a double click`, `› Rename a slide with the Rename button`, `› Escape cancels a rename in the panel`, `› A rename in the panel is trimmed and an empty name is refused`, `› The keys of the slide field stay in the field`, `› A rename in the panel is one undo step` (undo and redo). Run `npx playwright test e2e/presentation.spec.ts --project=chromium -g "Renaming a slide"`; expected failure: no field named "Slide name" opens (a missing element).
+- [x] 16.2 Implement design D8 "Rename" (the field, the Rename button with `ui-pencil.svg` and its row in `assets/pictos/README.md`, going to the slide first, `RenameFrame` through the gateway, the focus back on the row). Verify the command of 16.1, `npx playwright test e2e/frames.spec.ts e2e/pages-ui.spec.ts --project=chromium`.
 
 ## 17. The transition in the panel (presentation: "The transition is a setting of the document"; undo-redo)
 

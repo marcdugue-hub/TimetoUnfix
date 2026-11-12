@@ -147,6 +147,9 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 	const reorderSlide = useCallback((id: string, index: number) => {
 		gateway.current?.reorderSlide(id, index)
 	}, [])
+	const renameSlide = useCallback((id: string, name: string) => {
+		gateway.current?.renameSlide(id, name)
+	}, [])
 	// Closing by the close button or by Escape gives the focus back to the Presentation button.
 	const closePresentation = useCallback(() => {
 		setPresentationOpen(false)
@@ -690,6 +693,7 @@ export function BoardPage({ host }: { host: HostAdapter }) {
 				slides={slides}
 				onGo={goToSlide}
 				onReorder={reorderSlide}
+				onRenameSlide={renameSlide}
 				onClose={closePresentation}
 			/>
 			<CardsDialog
