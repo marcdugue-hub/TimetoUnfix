@@ -1,11 +1,31 @@
-import { readdir, readFile } from 'node:fs/promises'
+import { readdir, readFile, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import type { Page } from '@playwright/test'
-import { bar, frame, pagesNamed, seed } from '../e2e/helpers'
-import { readPdf } from './helpers/pdf'
-import { expect, type Session, test } from './helpers/session'
+import {
+	bar,
+	chooseFrameRatio,
+	click,
+	fixture,
+	frame,
+	freeText,
+	images,
+	make,
+	NO_SHADOWS,
+	pagesNamed,
+	postIt,
+	readCamera,
+	readDocument,
+	readHistory,
+	seed,
+	selectedIds,
+	setCamera,
+	setProperties,
+	undo,
+} from '../e2e/helpers'
+import { isFill, readPdf } from './helpers/pdf'
+import { expect, openThrough, type Session, test, writeDoc } from './helpers/session'
 
 /** An SVG page of 1280 by 720 units holding one text. */
 const svgPage = (text: string, extra = '') =>
@@ -304,5 +324,354 @@ test.describe(OFFERS, () => {
 		await expect(allPages(s.page)).toBeDisabled()
 		await s.page.getByTestId('export-format-svg').check()
 		await expect(allPages(s.page)).toBeEnabled()
+	})
+})
+
+/** The options of a PDF export through the dialog. */
+interface PdfExport {
+	scope?: 'page' | 'selection' | 'frame' | 'presentation'
+	background?: boolean
+	/** What the native save dialog answers: a path, or null to cancel. */
+	answer: string | null
+}
+
+/** Opens the Export dialog of a page, chooses PDF and the scope, and presses Export. */
+async function exportPdfThrough(s: Session, page: Page, opts: PdfExport): Promise<void> {
+	await s.dialogs.answerSave(opts.answer)
+	await openExportDialog(page)
+	await pdfOption(page).check()
+	if (opts.scope) await page.getByTestId(`export-scope-${opts.scope}`).check()
+	if (opts.background === false) await page.getByTestId('export-background').click()
+	await page.getByTestId('export-confirm').click()
+	await page.getByTestId('export-dialog').waitFor({ state: 'hidden' })
+}
+
+/** Exports a PDF through the dialog and reads the file written. */
+async function exportedPdf(s: Session, opts: Omit<PdfExport, 'answer'> & { name?: string } = {}) {
+	const path = join(s.dialogs.dir, opts.name ?? 'out.pdf')
+	await exportPdfThrough(s, s.page, { ...opts, answer: path })
+	await expect.poll(async () => (await readdir(s.dialogs.dir)).includes(basename(path))).toBe(true)
+	return pdfAt(path)
+}
+
+/** A size read in the file is the expected one within one point. */
+function expectSize(page: { width: number; height: number } | undefined, w: number, h: number) {
+	expect(Math.abs((page?.width ?? 0) - w), `width ${page?.width} for ${w}`).toBeLessThanOrEqual(1)
+	expect(Math.abs((page?.height ?? 0) - h), `height ${page?.height} for ${h}`).toBeLessThanOrEqual(
+		1,
+	)
+}
+
+/** The title of the window of a page. */
+async function windowTitle(s: Session, page: Page = s.page): Promise<string> {
+	return (await s.app.browserWindow(page)).evaluate((w) => w.getTitle())
+}
+
+const DRAWN = 'A PDF holds the pages of its scope, drawn as the SVG export draws them'
+
+test.describe(DRAWN, () => {
+	test('Desktop: a PDF of the whole drawing has one page', async ({ start }) => {
+		const s = await start()
+		await seed(s.page, {
+			shapes: [bar('C', undefined, 100, 200, 300, 44), postIt('P', 500, 100, 200, 200, 'Alpha')],
+		})
+		const pdf = await exportedPdf(s)
+		expect(pdf.header.startsWith('%PDF-')).toBe(true)
+		expect(pdf.endsWithEof).toBe(true)
+		expect(pdf.pages).toHaveLength(1)
+		expect(pdf.pages[0]?.text).toContain('Alpha')
+	})
+
+	test('Desktop: a PDF of the selection holds the selection only', async ({ start }) => {
+		const s = await start()
+		await seed(s.page, {
+			shapes: [postIt('A', 100, 100, 200, 200, 'Alpha'), postIt('B', 500, 100, 200, 200, 'Beta')],
+		})
+		await setCamera(s.page, { x: 0, y: 0, zoom: 1 })
+		await click(s.page, { x: 120, y: 280 })
+		expect(await selectedIds(s.page)).toEqual(['A'])
+		const pdf = await exportedPdf(s, { scope: 'selection' })
+		expect(pdf.pages).toHaveLength(1)
+		expect(pdf.pages[0]?.text).toContain('Alpha')
+		expect(pdf.pages[0]?.text).not.toContain('Beta')
+	})
+
+	test('Desktop: a PDF of a frame holds the frame only', async ({ start }) => {
+		const s = await start()
+		await seed(s.page, {
+			shapes: [
+				frame({ id: 'F', x: 0, y: 0, name: 'Intro' }),
+				postIt('I', 100, 100, 200, 200, 'Inside'),
+				postIt('W', 3000, 3000, 200, 200, 'Away'),
+			],
+		})
+		const pdf = await exportedPdf(s, { scope: 'frame' })
+		expect(pdf.pages).toHaveLength(1)
+		expect(pdf.pages[0]?.text).toContain('Inside')
+		expect(pdf.pages[0]?.text).not.toContain('Away')
+		expect(pdf.pages[0]?.text).not.toContain('Intro')
+	})
+
+	test('Desktop: the text of the drawing is searchable in the PDF', async ({ start }) => {
+		const s = await start()
+		await seed(s.page, {
+			shapes: [
+				{ ...postIt('P', 100, 100, 220, 120, 'Alpha'), font: 'lora', textColor: '#000000' },
+				freeText('T', 100, 300, { text: 'Beta', w: 200 }),
+			],
+			settings: NO_SHADOWS,
+		})
+		const pdf = await exportedPdf(s)
+		expect(pdf.pages[0]?.text).toContain('Alpha')
+		expect(pdf.pages[0]?.text).toContain('Beta')
+		expect(
+			pdf.fonts.some((font) => /lora/i.test(font)),
+			pdf.fonts.join(', '),
+		).toBe(true)
+	})
+
+	test('Desktop: the background fills the page with the color of the board', async ({ start }) => {
+		const s = await start()
+		await seed(s.page, { shapes: [bar('C', undefined, 100, 200, 300, 44)], settings: NO_SHADOWS })
+		const on = await exportedPdf(s, { name: 'on.pdf' })
+		const fills = on.pages[0]?.fills ?? []
+		// The board colour is the first fill, then the Crew bar draws in its own colours.
+		expect(fills.length).toBeGreaterThan(1)
+		expect(isFill(fills[0] ?? [0, 0, 0], '#f2f2f2'), JSON.stringify(fills)).toBe(true)
+		expect(fills.slice(1).some((fill) => !isFill(fill, '#f2f2f2'))).toBe(true)
+		const off = await exportedPdf(s, { name: 'off.pdf', background: false })
+		expect(off.pages[0]?.fills.some((fill) => isFill(fill, '#f2f2f2'))).toBe(false)
+		expect(off.pages[0]?.fills.length).toBeGreaterThan(0)
+	})
+
+	test('Desktop: a canceled save dialog writes no PDF', async ({ start }) => {
+		const s = await start()
+		await seed(s.page, { shapes: [bar('C', undefined, 100, 200, 300, 44)] })
+		const before = { doc: await readDocument(s.page), history: await readHistory(s.page) }
+		const title = await windowTitle(s)
+		await exportPdfThrough(s, s.page, { answer: null })
+		expect(await s.dialogs.counts()).toEqual({ open: 0, save: 1 })
+		expect(await readdir(s.dialogs.dir)).toEqual([])
+		await expect(s.page.getByTestId('export-dialog')).toBeHidden()
+		await expect(s.page.getByRole('alert')).toHaveCount(0)
+		expect(await readDocument(s.page)).toEqual(before.doc)
+		expect(await readHistory(s.page)).toEqual(before.history)
+		expect(await windowTitle(s)).toBe(title)
+	})
+
+	test('Desktop: a PDF export is not an undo step', async ({ start }) => {
+		const s = await start()
+		const id = await make(s.page, 'crewBar', { x: 300, y: 300 })
+		expect(await selectedIds(s.page)).toEqual([id])
+		const camera = await readCamera(s.page)
+		const history = await readHistory(s.page)
+		const pdf = await exportedPdf(s)
+		expect(pdf.pages).toHaveLength(1)
+		expect(await selectedIds(s.page)).toEqual([id])
+		expect(await readCamera(s.page)).toEqual(camera)
+		expect(await readHistory(s.page)).toEqual(history)
+		await undo(s.page)
+		await expect.poll(async () => (await readDocument(s.page)).shapes.length).toBe(0)
+		expect(await readHistory(s.page)).toEqual({ undo: 0, redo: 1 })
+		await undo(s.page)
+		expect((await readDocument(s.page)).shapes).toEqual([])
+		expect(await readHistory(s.page)).toEqual({ undo: 0, redo: 1 })
+	})
+})
+
+const SIZE = 'The pages of a PDF have the size of their scope'
+
+test.describe(SIZE, () => {
+	test('Desktop: a frame of a 16:9 document gives a page of 960 by 540 points', async ({
+		start,
+	}) => {
+		const s = await start()
+		await seed(s.page, {
+			shapes: [frame({ id: 'F', x: 0, y: 0, w: 640, h: 360 }), postIt('P', 100, 100)],
+		})
+		const pdf = await exportedPdf(s, { scope: 'frame' })
+		expect(pdf.pages).toHaveLength(1)
+		expectSize(pdf.pages[0], 960, 540)
+	})
+
+	test('Desktop: a frame of a 4:3 document gives a page of 960 by 720 points', async ({
+		start,
+	}) => {
+		const s = await start()
+		await seed(s.page, { shapes: [frame({ id: 'F', x: 0, y: 0 }), postIt('P', 100, 100)] })
+		await chooseFrameRatio(s.page, '4:3')
+		const shape = (await readDocument(s.page)).shapes.find((f) => f.id === 'F')
+		expect((shape?.w ?? 0) / (shape?.h ?? 1)).toBeCloseTo(4 / 3, 3)
+		const pdf = await exportedPdf(s, { scope: 'frame' })
+		expectSize(pdf.pages[0], 960, 720)
+	})
+
+	test('Desktop: the whole drawing gives a page of its box', async ({ start }) => {
+		const s = await start()
+		await seed(s.page, { shapes: [bar('C', undefined, 100, 200, 300, 44)], settings: NO_SHADOWS })
+		const pdf = await exportedPdf(s)
+		expectSize(pdf.pages[0], 273, 81)
+	})
+
+	test('Desktop: a very large drawing is scaled down to the largest page', async ({ start }) => {
+		const s = await start()
+		await seed(s.page, {
+			shapes: [postIt('W', 0, 0, 200, 200, 'West'), postIt('E', 39_800, 0, 200, 200, 'East')],
+			settings: NO_SHADOWS,
+		})
+		const pdf = await exportedPdf(s)
+		// The box of the export: 32 units of margin around the two Post-its.
+		const box = { w: 39_800 + 200 + 64, h: 200 + 64 }
+		expectSize(pdf.pages[0], 14_400, (box.h * 14_400) / box.w)
+		expect(pdf.pages[0]?.text).toContain('West')
+		expect(pdf.pages[0]?.text).toContain('East')
+	})
+})
+
+const NAMED = 'The PDF file is named after the document, the frame or the presentation'
+
+test.describe(NAMED, () => {
+	test('Desktop: the PDF of the whole drawing is named after the document', async ({ start }) => {
+		const s = await start()
+		await seed(s.page, { shapes: [bar('C', undefined, 100, 200, 300, 44)] })
+		await setProperties(s.page, { title: 'Plan' })
+		await exportedPdf(s)
+		const [call] = await s.dialogs.saveCalls()
+		expect(basename(call?.defaultPath ?? '')).toBe('Plan.pdf')
+	})
+
+	test('Desktop: the PDF of a frame is named after the document and the frame', async ({
+		start,
+	}) => {
+		const s = await start()
+		await seed(s.page, {
+			shapes: [frame({ id: 'F', x: 0, y: 0, name: 'Q1/Q2: plan?' }), postIt('P', 100, 100)],
+		})
+		await setProperties(s.page, { title: 'Plan' })
+		await exportedPdf(s, { scope: 'frame' })
+		const [call] = await s.dialogs.saveCalls()
+		expect(basename(call?.defaultPath ?? '')).toBe('Plan-Q1-Q2- plan-.pdf')
+	})
+})
+
+const KEPT = 'The choices of the dialog are kept in the document'
+
+test.describe(KEPT, () => {
+	test('Desktop: a PDF export keeps the recorded format', async ({ start }) => {
+		const s = await start()
+		await seed(s.page, {
+			shapes: [bar('C', undefined, 100, 200, 300, 44)],
+			export: { format: 'png', scale: 4, background: true, grid: false },
+		})
+		await exportedPdf(s, { background: false })
+		await openExportDialog(s.page)
+		await expect(s.page.getByTestId('export-format-png')).toBeChecked()
+		await expect(s.page.getByTestId('export-scale-4')).toBeChecked()
+		await expect(s.page.getByTestId('export-background')).toHaveAttribute('aria-checked', 'false')
+		expect((await readDocument(s.page)).export).toEqual({
+			format: 'png',
+			scale: 4,
+			background: false,
+			grid: false,
+		})
+	})
+
+	test('Desktop: a PDF export with the values it started with records nothing', async ({
+		start,
+	}) => {
+		const s = await start()
+		await seed(s.page, { shapes: [bar('C', undefined, 100, 200, 300, 44)] })
+		await exportedPdf(s)
+		expect((await readDocument(s.page)).export).toBeUndefined()
+	})
+})
+
+test.describe(SHELL, () => {
+	test('Desktop: the save dialog offers a PDF', async ({ start }) => {
+		const s = await start()
+		const plan = await writeDoc(s.dialogs.dir, 'workshop.ttufx', {
+			document: { shapes: [bar('C', undefined, 100, 200, 300, 44)] },
+		})
+		const opened = await openThrough(s, s.page, plan)
+		await setProperties(opened, { title: 'Plan 2027' })
+		const path = join(s.dialogs.dir, 'out.pdf')
+		await exportPdfThrough(s, opened, { answer: path })
+		await expect.poll(async () => (await readdir(s.dialogs.dir)).includes('out.pdf')).toBe(true)
+		const calls = await s.dialogs.saveCalls()
+		expect(calls).toHaveLength(1)
+		expect(calls[0]?.attached).toBe(true)
+		expect(calls[0]?.title).toBe('Export')
+		expect(calls[0]?.filters).toEqual([{ name: 'PDF document', extensions: ['pdf'] }])
+		expect(calls[0]?.defaultPath).toBe(join(s.dialogs.dir, 'Plan 2027.pdf'))
+	})
+
+	test('Desktop: the French save dialog of a PDF', async ({ start }) => {
+		const s = await start()
+		await seed(s.page, { shapes: [bar('C', undefined, 100, 200, 300, 44)], language: 'fr' })
+		await exportedPdf(s)
+		const [call] = await s.dialogs.saveCalls()
+		expect(call?.title).toBe('Exporter')
+		expect(call?.filters).toEqual([{ name: 'Document PDF', extensions: ['pdf'] }])
+	})
+
+	test('Desktop: a PDF that cannot be written is reported', async ({ start }) => {
+		const s = await start()
+		await seed(s.page, { shapes: [bar('C', undefined, 100, 200, 300, 44)] })
+		const before = await readDocument(s.page)
+		await exportPdfThrough(s, s.page, { answer: join(s.dialogs.dir, 'missing', 'plan.pdf') })
+		await expect(s.page.getByRole('alert')).toHaveText(
+			'TimeToUnfix.pdf: The export could not be written.',
+		)
+		await expect(s.page.getByTestId('export-dialog')).toBeHidden()
+		expect(await s.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(
+			1,
+		)
+		expect(await readDocument(s.page)).toEqual(before)
+		expect(await readdir(s.dialogs.dir)).toEqual([])
+	})
+
+	test('Desktop: a PDF export is not a save', async ({ start }) => {
+		const s = await start()
+		await seed(s.page, { shapes: [bar('C', undefined, 100, 200, 300, 44)] })
+		const plan = join(s.dialogs.dir, 'plan.ttufx')
+		await s.dialogs.answerSave(plan)
+		await s.page.getByTestId('save-button').click()
+		await expect.poll(async () => (await readdir(s.dialogs.dir)).includes('plan.ttufx')).toBe(true)
+		const title = await windowTitle(s)
+		expect(title).toContain('plan.ttufx')
+		await exportPdfThrough(s, s.page, { answer: join(s.dialogs.dir, 'plan.pdf') })
+		await expect.poll(async () => (await readdir(s.dialogs.dir)).includes('plan.pdf')).toBe(true)
+		expect(await windowTitle(s)).toBe(title)
+		expect(title).not.toContain('•')
+		// A Save writes into plan.ttufx without asking again.
+		await s.page.getByTestId('save-button').click()
+		await expect.poll(async () => (await s.dialogs.counts()).save).toBe(2)
+		const userData = await s.app.evaluate(({ app }) => app.getPath('userData'))
+		const recent = await readFile(join(userData, 'recent.json'), 'utf8').catch(() => '')
+		expect(recent).not.toContain('plan.pdf')
+	})
+
+	test('Desktop: a PDF export reports no policy violation', async ({ start }) => {
+		const s = await start()
+		await seed(s.page, {
+			shapes: [{ ...postIt('P', 100, 100, 220, 120, 'Alpha'), font: 'lora' }],
+			settings: NO_SHADOWS,
+		})
+		const picture = join(s.dialogs.dir, 'red.png')
+		await writeFile(picture, fixture('red-200x100.png'))
+		await s.dialogs.answerOpen([picture])
+		await s.page.getByTestId('palette-import-image').click()
+		await expect.poll(async () => (await images(s.page)).length).toBe(1)
+		const policy = () =>
+			s.page.evaluate(async () =>
+				(await fetch(location.href)).headers.get('content-security-policy'),
+			)
+		const before = await policy()
+		expect(before).toContain("default-src 'none'")
+		s.problems.length = 0
+		const pdf = await exportedPdf(s, { name: 'policy.pdf' })
+		expect(pdf.header.startsWith('%PDF-')).toBe(true)
+		expect(s.problems.filter((p) => /Content Security Policy|Refused|violat/i.test(p))).toEqual([])
+		expect(await policy()).toBe(before)
 	})
 })
