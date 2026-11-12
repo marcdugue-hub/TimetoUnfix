@@ -43,7 +43,10 @@ export interface MenuOptions {
 	 * the entry was chosen in, else the focused one.
 	 */
 	stepPage: (direction: 'previous' | 'next', from?: ClickedWindow) => void
-	/** Stub (change `presentation-mode`, design D12). */
+	/**
+	 * Starts the presentation in a window (spec `desktop-shell`, "The View menu starts the
+	 * presentation"): the window the entry was chosen in, else the focused one.
+	 */
 	present?: (from: 'first' | 'here', win?: ClickedWindow) => void
 	/** Does the application have a window? Without one the language and page items are disabled. */
 	hasWindow: boolean
@@ -162,6 +165,35 @@ function pageEntries(o: MenuOptions): MenuItem[] {
 }
 
 /**
+ * The two entries that start the presentation (change `presentation-mode`, design D12). Present
+ * shows the shortcut of the page, `CmdOrCtrl+Enter`, and does not register it: the key goes to the
+ * page, whose own handler applies it. Present from here has no key. The click goes through the
+ * typed command channel, so that the entry acts whatever has the focus in the window.
+ */
+function presentEntries(o: MenuOptions): MenuItem[] {
+	const click =
+		(from: 'first' | 'here'): MenuItem['click'] =>
+		(_item, win) =>
+			o.present?.(from, (win ?? undefined) as ClickedWindow | undefined)
+	return [
+		{
+			id: 'present',
+			label: o.labels.present,
+			accelerator: 'CmdOrCtrl+Enter',
+			registerAccelerator: false,
+			enabled: o.hasWindow,
+			click: click('first'),
+		},
+		{
+			id: 'presentFromHere',
+			label: o.labels.presentFromHere,
+			enabled: o.hasWindow,
+			click: click('here'),
+		},
+	]
+}
+
+/**
  * The application menu as data: the words come from `labels` (the host's language), the commands
  * from the keys of the page. Pure, so that its shape is tested without Electron.
  */
@@ -223,6 +255,8 @@ export function menuTemplate(o: MenuOptions): MenuItem[] {
 				languageMenu(o),
 				{ type: 'separator' },
 				...pageEntries(o),
+				{ type: 'separator' },
+				...presentEntries(o),
 				...(devToolsAllowed(o.packaged)
 					? [
 							{ type: 'separator' } as const,

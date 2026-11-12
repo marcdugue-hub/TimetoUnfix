@@ -63,6 +63,18 @@ function stepPage(direction: 'previous' | 'next', from?: ClickedWindow): void {
 	sendCommand(win, { name: 'stepPage', direction })
 }
 
+/**
+ * A presentation entry chosen in the View menu (change `presentation-mode`, design D12): the
+ * present command goes to the window the entry was chosen in, else to the focused one, and to that
+ * window only. The page ignores it when the document holds no frame.
+ */
+function present(from: 'first' | 'here', win?: ClickedWindow): void {
+	const target = win
+		? BrowserWindow.fromWebContents(win.webContents)
+		: BrowserWindow.getFocusedWindow()
+	sendCommand(target, { name: 'present', from })
+}
+
 /** The windows' memory and the recent files; set at ready. */
 let windows: Windows | undefined
 let recents: RecentMenu | undefined
@@ -120,6 +132,7 @@ export function refreshMenu(win?: BrowserWindow, options: { rebuild?: boolean } 
 				hasWindow: target !== undefined,
 				chooseLanguage,
 				stepPage,
+				present,
 			}),
 		),
 	)
