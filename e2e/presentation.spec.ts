@@ -12,6 +12,7 @@ import {
 	frame,
 	frameNameCenter,
 	make,
+	moveTo,
 	openCards,
 	openEditor,
 	openPanel,
@@ -21,6 +22,7 @@ import {
 	presentationLive,
 	presentationPanel,
 	presentButton,
+	press,
 	pressedTools,
 	readCamera,
 	readDocument,
@@ -31,6 +33,7 @@ import {
 	readShapes,
 	readSlides,
 	redo,
+	release,
 	saveFile,
 	seed,
 	selectAllShortcut,
@@ -721,5 +724,176 @@ test.describe('The Present button starts the presentation', () => {
 		expect(await readCamera(page)).toEqual(before.camera)
 		expect(await currentPage(page)).toBe(before.page)
 		expect(await readHistory(page)).toEqual(before.history)
+	})
+})
+
+/** The frames "A" and "B" and the Crew bar "K" on the first page, a frame "C" on the second. */
+function barAndSlides(): Document {
+	return {
+		nextId: 100,
+		settings: FREE,
+		shapes: [
+			slide('A', 100, 100, 'A'),
+			slide('B', 500, 100, 'B'),
+			bar('K', undefined, 200, 400, 300, 44),
+		],
+		pages: [
+			{ id: 'page-0', name: 'Page 1', shapes: [] },
+			{ id: 'page-5', name: 'Page 2', shapes: [slide('C', 3000, 2000, 'C')] },
+		],
+	}
+}
+
+/** The board with the Crew bar "K" selected, at the zoom 100 %. */
+async function withBarSelected(page: import('@playwright/test').Page): Promise<void> {
+	await seed(page, barAndSlides())
+	await setCamera(page, { x: 0, y: 0, zoom: 1 })
+	await click(page, { x: 250, y: 420 })
+	expect(await selectedIds(page)).toEqual(['K'])
+}
+
+test.describe('The panel leaves the board usable', () => {
+	test('A shape can be moved while the panel is open', async ({ page }) => {
+		await seed(page, barAndSlides())
+		await setCamera(page, { x: 0, y: 0, zoom: 1 })
+		await openPanel(page)
+		await drag(page, { x: 250, y: 420 }, { x: 350, y: 420 })
+		expect((await readShape(page, 'K')).x).toBe(300)
+		await undo(page)
+		expect((await readShape(page, 'K')).x).toBe(200)
+		await expect(presentationPanel(page)).toBeVisible()
+	})
+
+	test('The keys of the board work with the focus in the panel', async ({ page }) => {
+		await withBarSelected(page)
+		await openPanel(page)
+		await slideButton(page, 'A', 'down').focus()
+		// The arrows nudge the selection, as on the board (design D8).
+		await page.keyboard.press('ArrowRight')
+		expect((await readShape(page, 'K')).x).toBe(201)
+		await page.keyboard.press('Delete')
+		expect((await readShapes(page)).map((s) => s.id)).not.toContain('K')
+		await undo(page)
+		expect((await readShapes(page)).map((s) => s.id)).toContain('K')
+		await expect(presentationPanel(page)).toBeVisible()
+	})
+
+	test('Escape in the panel closes it', async ({ page }) => {
+		await withBarSelected(page)
+		const before = { shapes: await readShapes(page), history: await readHistory(page) }
+		await openPanel(page)
+		await slideRow(page, 'B').focus()
+		await page.keyboard.press('Escape')
+		await expect(presentationPanel(page)).toBeHidden()
+		await expect(presentationButton(page)).toBeFocused()
+		expect(await selectedIds(page)).toEqual(['K'])
+		expect(await readShapes(page)).toEqual(before.shapes)
+		expect(await readHistory(page)).toEqual(before.history)
+	})
+
+	test('Escape on the board leaves the panel open', async ({ page }) => {
+		await seed(page, barAndSlides())
+		await setCamera(page, { x: 0, y: 0, zoom: 1 })
+		await openPanel(page)
+		await press(page, { x: 250, y: 420 })
+		await moveTo(page, { x: 350, y: 420 })
+		await page.keyboard.press('Escape')
+		await release(page)
+		expect((await readShape(page, 'K')).x).toBe(200)
+		await expect(presentationPanel(page)).toBeVisible()
+	})
+
+	test('The close button closes the panel', async ({ page }) => {
+		await openPanel(page)
+		await presentationClose(page).click()
+		await expect(presentationPanel(page)).toBeHidden()
+		await expect(presentationButton(page)).toBeFocused()
+	})
+
+	test('Tab is not trapped in the panel', async ({ page }) => {
+		await seed(page, barAndSlides())
+		await openPanel(page)
+		const last = slideButton(page, 'C', 'down')
+		for (let i = 0; i < 40; i++) {
+			if (await last.evaluate((node) => node === document.activeElement)) break
+			await page.keyboard.press('Tab')
+		}
+		await expect(last).toBeFocused()
+		await page.keyboard.press('Tab')
+		const inside = await page.evaluate(
+			() => document.activeElement?.closest('[data-testid="presentation-panel"]') != null,
+		)
+		expect(inside).toBe(false)
+		await expect(presentationPanel(page)).toBeVisible()
+	})
+
+	test('A modal dialog leaves the panel open', async ({ page }) => {
+		await seed(page, barAndSlides())
+		await setCamera(page, { x: 0, y: 0, zoom: 1 })
+		await openPanel(page)
+		const camera = await readCamera(page)
+		await page.getByTestId('help-button').click()
+		await expect(page.getByTestId('help-dialog')).toBeVisible()
+		const row = await slideRow(page, 'C').boundingBox()
+		if (!row) throw new Error('no row C')
+		await page.mouse.click(row.x + 16, row.y + row.height / 2)
+		expect(await currentPage(page)).toBe('page-0')
+		expect(await readCamera(page)).toEqual(camera)
+		await page.keyboard.press('Escape')
+		await expect(page.getByTestId('help-dialog')).toBeHidden()
+		await expect(presentationPanel(page)).toBeVisible()
+		await slideRow(page, 'C').click()
+		await expect.poll(() => currentPage(page)).toBe('page-5')
+	})
+
+	test('The panel sits on the right of the board', async ({ page }) => {
+		await page.setViewportSize({ width: 1280, height: 800 })
+		await seed(page, barAndSlides())
+		await openPanel(page)
+		const box = async (id: string) => {
+			const b = await page.getByTestId(id).boundingBox()
+			if (!b) throw new Error(`${id} is not shown`)
+			return b
+		}
+		const panel = await box('presentation-panel')
+		const bar = await box('toolbar')
+		const zoom = await box('zoom-controls')
+		const palette = await box('palette')
+		expect(panel.width).toBeCloseTo(280, 0)
+		expect(panel.x + panel.width).toBeCloseTo(1280 - 12, 0)
+		expect(panel.y).toBeGreaterThanOrEqual(bar.y + bar.height)
+		expect(panel.y + panel.height).toBeLessThanOrEqual(zoom.y)
+		expect(panel.x).toBeGreaterThanOrEqual(palette.x + palette.width)
+	})
+
+	test('The panel fits a narrow window', async ({ page }) => {
+		await page.setViewportSize({ width: 360, height: 640 })
+		await seed(page, { nextId: 100, shapes: [slide('A', 100, 100, 'A')] })
+		await openPanel(page)
+		const panel = await presentationPanel(page).boundingBox()
+		const palette = await page.getByTestId('palette').boundingBox()
+		if (!panel || !palette) throw new Error('not shown')
+		expect(panel.x).toBeGreaterThanOrEqual(0)
+		expect(panel.y).toBeGreaterThanOrEqual(0)
+		expect(panel.x + panel.width).toBeLessThanOrEqual(360)
+		expect(panel.y + panel.height).toBeLessThanOrEqual(640)
+		expect(panel.x).toBeGreaterThanOrEqual(palette.x + palette.width + 12 - 0.5)
+		for (const control of [presentationClose(page), presentButton(page), slideRow(page, 'A')]) {
+			await expect(control).toBeInViewport({ ratio: 1 })
+		}
+		for (const action of ['rename', 'up', 'down'] as const) {
+			await expect(slideButton(page, 'A', action)).toBeInViewport({ ratio: 1 })
+		}
+	})
+
+	test('Opening and closing the panel add no undo step', async ({ page }) => {
+		await seed(page, barAndSlides())
+		await setCamera(page, { x: 0, y: 0, zoom: 1 })
+		await drag(page, { x: 250, y: 420 }, { x: 350, y: 420 })
+		await openPanel(page)
+		await presentationClose(page).click()
+		await undo(page)
+		expect((await readShape(page, 'K')).x).toBe(200)
+		expect(await readHistory(page)).toEqual({ undo: 0, redo: 1 })
 	})
 })
