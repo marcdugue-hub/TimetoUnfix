@@ -496,6 +496,11 @@ pub enum Input {
     /// Ignored during a gesture.
     #[serde(rename_all = "camelCase")]
     ReorderSlide { id: String, index: usize, t: f64 },
+    /// The transition of the presentation, `"animated"` or `"cut"` (spec `presentation`, design
+    /// D5): a setting like the frame ratio, never an undo step. Stub (presentation-sequence, task
+    /// 7.1): ignored.
+    #[serde(rename_all = "camelCase")]
+    SetTransition { transition: String, t: f64 },
     /// The page measured the drawn name of a frame: `width` by `height` screen pixels (spec
     /// `frames`, design D4). Data of the log, like `TextExtent`. Stub (frames, task 6.1): ignored.
     #[serde(rename_all = "camelCase")]

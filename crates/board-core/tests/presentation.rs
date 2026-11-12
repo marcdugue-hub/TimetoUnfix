@@ -578,3 +578,91 @@ fn reordering_the_pages_leaves_the_order_of_the_slides() {
     switch(&mut e, "page-0");
     assert_eq!(seq(&e), ["A", "C", "B"]);
 }
+
+// ------------------------------------------------ The transition is a setting of the document
+
+fn transition(e: &mut Editor, value: &str) -> board_core::Delta {
+    e.handle(Input::SetTransition {
+        transition: value.to_owned(),
+        t: 0.0,
+    })
+}
+
+fn the_transition(e: &Editor) -> board_model::Transition {
+    e.document().settings.transition
+}
+
+/// The transition is a setting of the document › Choosing Cut sets the transition.
+#[test]
+fn set_transition_sets_the_transition() {
+    let mut e = ab();
+    assert_eq!(the_transition(&e), board_model::Transition::Animated);
+    transition(&mut e, "cut");
+    assert_eq!(the_transition(&e), board_model::Transition::Cut);
+    transition(&mut e, "animated");
+    assert_eq!(the_transition(&e), board_model::Transition::Animated);
+}
+
+/// The transition is a setting of the document › The transition is not an undo step: the undo and
+/// the redo stacks are kept.
+#[test]
+fn the_transition_is_not_an_undo_step() {
+    let mut e = ab();
+    drag(&mut e, (100.0, 190.0), (100.0, 590.0));
+    assert_eq!((e.undo_count(), e.redo_count()), (1, 0));
+    transition(&mut e, "cut");
+    assert_eq!(the_transition(&e), board_model::Transition::Cut);
+    assert_eq!((e.undo_count(), e.redo_count()), (1, 0));
+    undo(&mut e);
+    assert_eq!(
+        pos(&e, "A"),
+        (100.0, 100.0),
+        "the undo moves the frame back"
+    );
+    assert_eq!(the_transition(&e), board_model::Transition::Cut);
+    transition(&mut e, "animated");
+    assert_eq!(
+        (e.undo_count(), e.redo_count()),
+        (0, 1),
+        "the redo stack is kept"
+    );
+    redo(&mut e);
+    assert_eq!(pos(&e, "A"), (100.0, 500.0));
+}
+
+/// The document knows whether it has changed since it was saved › A change of the transition marks
+/// the document.
+#[test]
+fn a_change_of_the_transition_marks_the_document() {
+    let mut e = ab();
+    assert!(!e.modified());
+    let d = transition(&mut e, "cut");
+    assert!(e.modified());
+    assert!(d.modified);
+}
+
+/// The document knows whether it has changed since it was saved › A change of the transition marks
+/// the document: brought back to its saved value it leaves no marker.
+#[test]
+fn the_transition_back_to_its_saved_value_leaves_no_marker() {
+    let mut e = ab();
+    transition(&mut e, "cut");
+    assert_eq!(the_transition(&e), board_model::Transition::Cut);
+    e.mark_saved();
+    transition(&mut e, "animated");
+    assert!(e.modified());
+    transition(&mut e, "cut");
+    assert!(!e.modified());
+}
+
+/// The transition is a setting of the document: a value that is not one of the two is ignored.
+#[test]
+fn an_unknown_transition_is_ignored() {
+    let mut e = ab();
+    transition(&mut e, "cut");
+    for value in ["fade", "Cut", "", "animated "] {
+        transition(&mut e, value);
+        assert_eq!(the_transition(&e), board_model::Transition::Cut, "{value}");
+    }
+    assert_eq!(e.undo_count(), 0);
+}
