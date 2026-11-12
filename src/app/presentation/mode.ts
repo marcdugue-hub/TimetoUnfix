@@ -1,5 +1,6 @@
 import type { SlideInfo } from '../../core-pkg/board'
 import type { HostAdapter } from '../../host'
+import { presentationAction } from '../board/key-bindings'
 import { type Box, fitSlide, type View } from './fit'
 import { startSlide } from './start'
 
@@ -88,9 +89,81 @@ export class PresentationMode {
 		this.running = true
 		this.slides = [...slides]
 		window.addEventListener('resize', this.refit)
+		this.listen()
 		this.show(index)
 		void this.o.host.setFullScreen(true)
 		this.o.onChange()
+	}
+
+	/** Goes to the slide `index`, held within the sequence: the ends do not wrap. */
+	private go(index: number): void {
+		const target = Math.min(this.slides.length - 1, Math.max(0, index))
+		if (target === this.index) return
+		this.show(target)
+		this.o.onChange()
+	}
+
+	// ---------------------------------------------------------------- input (design D6)
+
+	/** True between a primary press and its release. */
+	private pressed = false
+
+	/**
+	 * The presentation owns the input while it runs: it listens on the window in the capture phase
+	 * and consumes every key and press, so that neither the board, nor the page, nor the browser
+	 * sees them.
+	 */
+	private listen(): void {
+		window.addEventListener('keydown', this.keydown, true)
+		window.addEventListener('keyup', this.consume, true)
+		window.addEventListener('pointerdown', this.pointerdown, true)
+		window.addEventListener('pointerup', this.pointerup, true)
+	}
+
+	private readonly consume = (e: Event): void => {
+		e.preventDefault()
+		e.stopPropagation()
+	}
+
+	private readonly keydown = (e: KeyboardEvent): void => {
+		this.consume(e)
+		const action = presentationAction({
+			key: e.key,
+			code: e.code,
+			accel: e.metaKey,
+			shift: e.shiftKey,
+			alt: e.altKey,
+			ctrl: e.ctrlKey,
+		})
+		switch (action) {
+			case 'next':
+				this.go(this.index + 1)
+				return
+			case 'previous':
+				this.go(this.index - 1)
+				return
+			case 'first':
+				this.go(0)
+				return
+			case 'last':
+				this.go(this.slides.length - 1)
+				return
+			default:
+				return
+		}
+	}
+
+	private readonly pointerdown = (e: PointerEvent): void => {
+		this.consume(e)
+		if (e.button === 0) this.pressed = true
+	}
+
+	/** A primary click on the screen goes to the next slide. */
+	private readonly pointerup = (e: PointerEvent): void => {
+		this.consume(e)
+		if (e.button !== 0 || !this.pressed) return
+		this.pressed = false
+		this.go(this.index + 1)
 	}
 
 	/** Shows the slide `index`, with a cut: its page made current, its frame fitted to the screen. */
