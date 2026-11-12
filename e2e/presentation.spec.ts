@@ -211,6 +211,7 @@ test.describe('The panel lists the slides', () => {
 		expect(panel.y + panel.height).toBeLessThanOrEqual(800)
 		await expect(presentationClose(page)).toBeInViewport({ ratio: 1 })
 		await expect(page.getByRole('heading', { name: 'Presentation' })).toBeInViewport({ ratio: 1 })
+		await expect(page.getByRole('radiogroup', { name: 'Transition' })).toBeInViewport({ ratio: 1 })
 	})
 })
 
@@ -616,5 +617,50 @@ test.describe('Renaming a slide in the panel', () => {
 		await redo(page)
 		expect(await frameName(page, 'F')).toBe('Intro')
 		await expect.poll(() => slideNames(page)).toEqual(['Intro'])
+	})
+})
+
+const radio = (page: import('@playwright/test').Page, name: 'Animated' | 'Cut') =>
+	page.getByRole('radio', { name, exact: true })
+
+test.describe('The transition is a setting of the document', () => {
+	test('A new document is animated', async ({ page }) => {
+		await openPanel(page)
+		await expect(page.getByRole('radiogroup', { name: 'Transition' })).toBeVisible()
+		await expect(radio(page, 'Animated')).toBeChecked()
+		await expect(radio(page, 'Cut')).not.toBeChecked()
+	})
+
+	test('Choosing Cut sets the transition', async ({ page }) => {
+		await openPanel(page)
+		expect(await page.title()).toBe('TimeToUnfix')
+		await radio(page, 'Cut').click()
+		await expect(radio(page, 'Cut')).toBeChecked()
+		expect((await readDocument(page)).settings?.transition).toBe('cut')
+		expect(await page.title()).toBe('\u2022 TimeToUnfix')
+	})
+
+	test('The transition is not an undo step', async ({ page }) => {
+		await seed(page, { shapes: [bar('K', undefined, 200, 300, 300, 44)], settings: FREE })
+		await setCamera(page, { x: 0, y: 0, zoom: 1 })
+		await drag(page, { x: 250, y: 320 }, { x: 350, y: 320 })
+		expect((await readShape(page, 'K')).x).toBe(300)
+		await openPanel(page)
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		await radio(page, 'Cut').click()
+		expect(await readHistory(page)).toEqual({ undo: 1, redo: 0 })
+		await undo(page)
+		expect((await readShape(page, 'K')).x).toBe(200)
+		await expect(radio(page, 'Cut')).toBeChecked()
+		expect((await readDocument(page)).settings?.transition).toBe('cut')
+	})
+
+	test('The transition is chosen with the keyboard', async ({ page }) => {
+		await openPanel(page)
+		await radio(page, 'Animated').focus()
+		await page.keyboard.press('ArrowDown')
+		await expect(radio(page, 'Cut')).toBeChecked()
+		await expect(radio(page, 'Cut')).toBeFocused()
+		expect((await readDocument(page)).settings?.transition).toBe('cut')
 	})
 })
